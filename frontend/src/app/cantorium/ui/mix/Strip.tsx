@@ -17,7 +17,7 @@ export function Strip({ id, name, role, chain, fallbackGain, state, peakDb, sele
   role: TrackRole;
   chain: TrackChain;
   fallbackGain: number;
-  state: StripState;
+  state: StripState | 'silent';
   peakDb: number | null;
   selected: boolean;
   narrow: boolean;

@@ -1,10 +1,10 @@
 /**
- * 2026-12-25 — RIGHT AFTER A TAKE (documentation/CANTORIUM.md "Recording engine", order §1.4–§1.6): the take being sealed into the
- * studio with its progress; then what came out of it — how many lanes (a cycle gives one per pass), the level advice from its
- * loudest peak (`engine/meters.ts` `gainAdvice`), frames the capture could not hand over, and the bleed check of every lane
- * against what the headphones played (`engine/calibrate.ts` `bleedCheck`). With bleed the person chooses: "Usuń przesłuch" makes a
- * cleaned NEW take beside the original (`bleed.ts`), "Zostaw" keeps the take as recorded — its mark stays on the lane. Nothing is
- * changed silently. The analysis of every saved lane runs in the background (`session/analyse.ts`).
+ * 2026-12-25 — RIGHT AFTER A TAKE (documentation/CANTORIUM.md "Recording engine", order §1.4–§1.6): what came out of it — how many lanes (a
+ * cycle gives one per pass), the level advice from its loudest peak (`engine/meters.ts` `gainAdvice`), frames the capture could not
+ * hand over, and the bleed check of every lane against what the headphones played (`engine/calibrate.ts` `bleedCheck`). With bleed
+ * the person chooses: "Usuń przesłuch" makes a cleaned NEW take beside the original (`bleed.ts`), "Zostaw" keeps the take as recorded
+ * — its mark stays on the lane. Nothing is changed silently.
+ * 2026-12-27 — First it plays and asks: keep or discard (`Decide.tsx`); the bleed is asked about only for what was kept.
  */
 
 import { useState } from 'react';
@@ -12,44 +12,34 @@ import { useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
 import { WorkButton } from '../../../ui/WorkButton';
 import type { LibraryStore } from '../../../library/libraryStore';
-import type { MixSource } from '../../engine/headphoneMix';
 import { gainAdvice } from '../../engine/meters';
-import type { RecordedTake } from '../../engine/recovery';
 import { studioIndex } from '../../store/docs';
 import { errorWords, valueWords } from '../errors';
 import { analyseInBackground } from '../session/analyse';
 import { cleanTake, saveCleaned } from './bleed';
-import type { SavedLane } from './rig';
+import { DecideTake } from './Decide';
+import { useUndecided, type Undecided, type UndecidedLane } from './undecided';
 
-export interface AfterState {
-  readonly take: RecordedTake;
-  /** What the headphones played (the bleed reference). */
-  readonly sources: readonly MixSource[];
-  readonly phase: 'saving' | 'saved' | 'failed';
-  readonly done: number;
-  readonly total: number;
-  readonly lanes: readonly SavedLane[];
-  readonly error?: unknown;
-}
-
-export function AfterTake({ store, state, onClose }: { store: LibraryStore; state: AfterState; onClose: () => void }) {
+export function AfterTake({ store, made, playing, onPlay, onAgain, onClose, canWrite }: {
+  store: LibraryStore; made: Undecided; playing: string | null; onPlay: (g: Undecided, l: UndecidedLane) => void; onAgain: () => void; onClose: () => void; canWrite: boolean;
+}) {
   const t = useT();
   const [cleaned, setCleaned] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<string | null>(null);
-  const { take, phase } = state;
+  const group = useUndecided().find((g) => g.takeId === made.takeId) ?? null, { take } = made, { takes } = studioIndex(store);
   const advice = gainAdvice(take.peakDb, take.clipped, take.truePeakDb);
-  const bleeding = state.lanes.filter((l) => l.bleed !== null && l.bleed.level !== 'none');
-  const pct = state.total > 0 ? Math.round((state.done / state.total) * 100) : 0;
+  const kept = made.lanes.filter((l) => takes.has(l.id)), bleeding = kept.filter((l) => l.bleed !== null && l.bleed.level !== 'none');
+  const open = group !== null && group.lanes.some((l) => l.state === 'open'), saving = group !== null && group.lanes.some((l) => l.state === 'saving');
+  const phase = open ? 'undecided' : saving ? 'saving' : kept.length > 0 ? 'saved' : group !== null && group.lanes.some((l) => l.state === 'waiting') ? 'waiting' : 'discarded';
 
-  const clean = async (lane: SavedLane) => {
+  const clean = async (lane: UndecidedLane) => {
     setFailed(null);
     try {
-      const original = studioIndex(store).takes.get(lane.id);
-      const mono = lane.channels[0];
+      const original = takes.get(lane.id), mono = lane.channels[0];
       if (original === undefined || mono === undefined || lane.bleed === null) return;
-      const out = await cleanTake(mono, state.sources, take.sr, lane.at);
-      const made = await saveCleaned(store, original, out, take.sr, lane.bleed.correlation, t('cantoriumRecord.after.cleanedNote'));
-      analyseInBackground(store, made.id);
+      const out = await cleanTake(mono, made.sources, take.sr, lane.at);
+      const one = await saveCleaned(store, original, out, take.sr, lane.bleed.correlation, t('cantoriumRecord.after.cleanedNote'));
+      analyseInBackground(store, one.id);
       setCleaned(new Set([...cleaned, lane.id]));
     } catch (e) {
       setFailed(errorWords(e, t));
@@ -58,28 +48,23 @@ export function AfterTake({ store, state, onClose }: { store: LibraryStore; stat
   };
 
   return (
-    <section className="wk-box ct-after" data-ct="after-take" data-phase={phase} aria-live="polite">
+    <section className="wk-box ct-after" data-ct="after-take" data-phase={phase}>
       <div className="ct-headrow">
-        <h2 className="wk-h3">{t(phase === 'saving' ? 'cantoriumRecord.after.saving' : phase === 'failed' ? 'cantoriumRecord.after.failed' : 'cantoriumRecord.after.saved', { count: Math.max(1, state.lanes.length) })}</h2>
-        {phase !== 'saving' && (
-          <button type="button" className="wk-icon-btn" aria-label={t('common.close')} title={t('common.close')} onClick={onClose}><Icon name="x" /></button>
-        )}
+        <h2 className="wk-h3">{phase === 'saved' ? t('cantoriumRecord.after.saved', { count: kept.length }) : t(`cantoriumRecord.after.phase.${phase}`)}</h2>
+        {!open && !saving && <button type="button" className="wk-icon-btn" aria-label={t('common.close')} title={t('common.close')} onClick={onClose}><Icon name="x" /></button>}
       </div>
-      {phase === 'saving' && <progress className="ct-progressbar" max={100} value={pct} aria-label={t('cantoriumRecord.after.progress', { pct })} />}
-      {phase === 'failed' && <p className="wk-error" role="alert">{t('cantoriumRecord.after.failedBody', { why: errorWords(state.error, t) })}</p>}
-      {phase !== 'failed' && (
-        <ul className="ct-after-list">
-          <li className={`ct-advice is-${advice.state}`}>{valueWords(t, advice.key, advice.values)}</li>
-          {take.dropped > 0 && <li className="ct-warn">{t('cantoriumRecord.after.dropped', { ms: Math.round((take.dropped / take.sr) * 1000) })}</li>}
-          {take.missing > 0 && <li className="ct-warn">{t('cantoriumRecord.after.missing', { ms: Math.round((take.missing / take.sr) * 1000) })}</li>}
-          {state.lanes.length > 1 && <li>{t('cantoriumRecord.after.lanes', { count: state.lanes.length })}</li>}
-          {state.lanes.filter((l) => l.bleed !== null).length > 0 && bleeding.length === 0 && <li>{t('cantoriumEngine.bleed.none', { percent: 0, ms: 0 })}</li>}
-        </ul>
-      )}
-      {phase === 'saved' && bleeding.map((lane) => (
+      {group !== null && <DecideTake store={store} group={group} playing={playing} onPlay={onPlay} onAgain={onAgain} canWrite={canWrite} keys />}
+      <ul className="ct-after-list">
+        <li className={`ct-advice is-${advice.state}`}>{valueWords(t, advice.key, advice.values)}</li>
+        {take.dropped > 0 && <li className="ct-warn">{t('cantoriumRecord.after.dropped', { ms: Math.round((take.dropped / take.sr) * 1000) })}</li>}
+        {take.missing > 0 && <li className="ct-warn">{t('cantoriumRecord.after.missing', { ms: Math.round((take.missing / take.sr) * 1000) })}</li>}
+        {made.lanes.length > 1 && <li>{t('cantoriumRecord.after.lanes', { count: made.lanes.length })}</li>}
+        {made.lanes.some((l) => l.bleed !== null) && made.lanes.every((l) => l.bleed === null || l.bleed.level === 'none') && <li>{t('cantoriumEngine.bleed.none', { percent: 0, ms: 0 })}</li>}
+      </ul>
+      {bleeding.map((lane) => (
         <div key={lane.id} className="ct-bleed-box" data-ct="bleed">
           <p className="wk-note ct-warn">
-            <Icon name="alert" /> {state.lanes.length > 1 ? `${t('cantoriumRecord.after.pass', { n: lane.pass + 1 })} · ` : ''}{valueWords(t, lane.bleed!.key, lane.bleed!.values)}
+            <Icon name="alert" /> {made.lanes.length > 1 ? `${t('cantoriumRecord.after.pass', { n: lane.pass + 1 })} · ` : ''}{valueWords(t, lane.bleed!.key, lane.bleed!.values)}
           </p>
           {cleaned.has(lane.id) ? (
             <p className="wk-note">{t('cantoriumRecord.after.cleaned')}</p>

@@ -136,7 +136,7 @@ The files are a private transcription (`permitted_usage: private`): they stay ou
 
 ## Circles (2026-12-25)
 
-Liturgia collections take part in circles like the others (LIBRARY.md, "Circles"): a narrower Liturgia collection may say
+Liturgia collections take part in circles like the others (the rule: ARCHITECTURE.md, "Public is the base"; the model: LIBRARY.md, "Circles"): a narrower Liturgia collection may say
 which wider one it belongs to (its statement comes with a set import; the Liturgia view has no circle line yet), and a set import (`recreatio/collection-set`) may carry a part `liturgy`, saved with the usual
 Liturgia import. Moving an edition outwards is refused wherever it is offered when its `permitted_usage` lacks `share`. Additions of a Liturgia
 collection are not part of its AI copy (its copy is the canonical `recreatio/liturgy` export).
@@ -193,6 +193,51 @@ Bibliographic links use existing readable Library peers and entry UUIDs. AI acce
 
 Resource routes are `#/workspace/library/<collection>/resource/<canonical-id-or-entry-uuid>`. Existing cross-module links using the entry UUID directly also resolve. Resource IDs cannot take over navigation tabs.
 
+## Texts to choose from (2026-12-27)
+
+An assignment may name `alternatives` (`{ "id", "antiphon_ref", "label", "when" }`): other texts for the same place, or the same text with another antiphon. A place that has more than one text **today** (`when` holds) shows a switch; without a choice the text of the assignment stands, as before. The choice belongs to the person: a sealed setting of the account (`lit.pick:<set>`, `core/prefs.ts`), found by the **set of texts offered**, not by the day, so whoever takes the second hymn takes it wherever the same two are offered. The page, the screen, „Together", a songbook and print all read the same choice; print holds the chosen text once.
+
+- The cycle of weekday readings (I, II) follows the **liturgical** year: 28 November 2026 is year II, 29 November 2026 is year I.
+- A slot of a template may carry `explanation`, a few sentences on what this part of the hour is; whoever writes in the collection changes them on the page of the template (`OwnHand.tsx`), the reader sees them with „Explain" on.
+
+## On the screen (2026-12-27, `show/`)
+
+One view for every text, read or sung from a distance: `#/workspace/library/<collection>/screen/text/<id>` and `…/screen/hour/<date>/<hour>/<profile|->/<observance|->[/complementary]`. The address also opens on a second device of the same account („Second device": the address as a QR code).
+
+- **What is never cut** (`steps.ts`): a stanza, a verse of a psalm with both halves, a line of an exchange, a paragraph of a reading. A refrain stands once in the text and comes back after every stanza unless `performance` says another order.
+- **How large** (`fit.ts`, pure): „farther" shows one step as large as it goes, the refrain with it if both fit; „nearer" the whole text in one to four columns, only while its letters stay large enough. The limit is measured against the shorter side of the screen. A line breaks only if a smaller size does not avoid it; a step that is too long even then is divided at the end of a line near its middle and says „1/2".
+- **No controls on it**: arrows, space, page keys (a presenter's remote), a tap on the right or left half. A tap at the very top, or `s`, opens the settings of this screen (kept on the device); `b` or `.` darkens it. The screen of the device stays awake.
+- Measured by `app-liturgy-show-check` over all shapes of songs (2 to 12 lines, short and long, with and without a refrain): „farther" uses 86 % of the fuller side at 1280×720 and 1920×1080, 87 % at 1024×768, 91 % on a phone upright; „nearer" 78 to 86 % of the width.
+
+## Together (2026-12-27, migration 0161, `#/razem`)
+
+One leads, the others follow by a link, a QR code or a short code, **without an account**: they see the text and the marked line, on their phones and on the big screen (`#/razem?…&screen=1`, a window of its own). It is a session of the one live system (`cogita/live.ts`, kind `together`, `Cogita.Together.cs`), no second one.
+
+- **What travels**: the finished text once, in sealed pieces; then only the place (part, step, line). The key stands in the link behind `#`. The short code has twelve characters: six find the session at the service, six open the key on the device (PBKDF2). The service holds sealed bytes and sees no word, no title and no place.
+- **What the leader does**: a tap marks a line; next and back go by step; „Only the page" takes the mark away; „Pause" darkens the big screens; „End" deletes the session with its text. The tab that leads can be reloaded. A session whose tab is gone can be ended from the „Together" window of any text of that area.
+- **What a follower may do**: read, scroll away and come back. A follower sends nothing, and has no printing.
+- **Who may be shown it**: an edition is closed until its owner opens it on its page („Show live to invited people", `permitted_usage: live`, how many devices `live_devices`, 30 without another number). An import never changes that switch of an edition that stands there. The service has its own list (`library_live`): a request naming an edition that is not open is refused, whoever wrote it. It cannot see what is inside the sealed text; that a closed text is not sent under the name of an open one is a matter of the app.
+- **Limits**: 15 minutes to 4 hours; at most five open sessions of one host; 1 to 500 devices, the smallest number of the editions used. A session of a collection one only reads belongs to one's own area.
+- **Load, measured with 100 devices on one computer**: with a WebSocket 80 requests a minute together, a new place on all devices after 22 ms; without one 477 requests and 100 attempts to connect a minute, half of the devices after 6.5 s, the last after 12.6 s. A device that was offline catches up about a second after its line is back.
+
+## Songs and songbooks (2026-12-27)
+
+**The words of a song live here**, as a hymn (`text_resource`, `resource_type: hymn`) with its refrain written once (`kind: "response"`, label „Ref."). Two versions are two editions of one work. A piece of music in the Library points at its words (`words`); its old field `lyrics` is no longer offered. Where one still holds something, the page of the piece shows „Move the words to Liturgy" (`songs/MoveWords.tsx`): the collection and the edition are chosen, stanzas and refrain recognised (`songs/songModel.ts`), and the plan of the ordinary import is the preview. Nothing moves by itself. The page of a song and the page of its piece show words, sheet music and recordings together (`songs/SongMusic.tsx`), from every collection open to the reader.
+
+The tab **Songs** of a collection finds a song by number, first line or any line; „Make a songbook of these" takes the ticked ones, or all that are shown.
+
+**A songbook is a selection**: a project of the Scriptorium with `projectType: "songbook"` (`scriptorium/songbook/`). It copies no words, so a corrected word appears in it by itself. An evening is the same thing.
+
+| in a node | meaning |
+| --- | --- |
+| `number`, `order` | its own number here ("27", "12a"), its place |
+| `title` | only when it is called something else here; a node that points at nothing is a heading |
+| `materials[0]` `source` | `ref`: a text of Liturgia in any collection (choosing an edition chooses the version); `locator`: the stanzas ("1, 3-4"; empty: all) |
+| `materials[0]` `hour` | `url`: the address of an hour of a certain day, composed when it is shown |
+| `text` | a text of my own |
+
+Its page (`…/scriptorium/<id>/<songbook>`) shows the list: drag a row, or use the arrow keys on its handle; change number, version, stanzas and heading; add songs, an hour, a text, a heading. „On the screen" and „Together" run the whole selection from the first to the last, `/piesn/<node>` one song; a text that cannot be read here is left out and said. „Print a booklet" (A5, A4) has a list of contents and never cuts a stanza; an edition without `print` refuses. „Finished" puts it on the shelf (entrance „Songbooks", LIBRARY.md), where the search finds its songs by number and by line. „All fields" is the ordinary editor.
+
 ## Offline and output
 
 Resources are local, imported content; reading and composition never fetch daily text from an external publisher. The Library's encrypted device cache follows existing account settings. The new resource view also downloads a standalone HTML file containing texts, resolved divisions, metadata and re-importable JSON, which opens without a connection.
@@ -210,6 +255,9 @@ node scripts/app-liturgy-check.mjs
 node scripts/app-liturgy-hours-check.mjs
 node scripts/app-json-liturgy-check.mjs
 node scripts/app-liturgy-page-check.mjs   # a browser: choirs, roles, pauses on the page, in print, offline
+node scripts/app-liturgy-choice-check.mjs # texts to choose from
+node scripts/app-liturgy-show-check.mjs   # a browser: every shape of a song on four screens
+node scripts/app-songbook-check.mjs       # songbooks, finding, the booklet, words of older pieces
 npx tsc -p tsconfig.json --noEmit
 ```
 

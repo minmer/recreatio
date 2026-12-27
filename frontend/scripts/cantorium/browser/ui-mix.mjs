@@ -156,8 +156,8 @@ async function nodeRows(kit, row) {
       measures: [{ id: 'n1', pitchError: 0, onsetMs: 5 }, { id: 'n2', pitchError: 30, onsetMs: -12 }],
       suggestions: [{ id: 's2', note: 'n2', kind: 'pitch', strength: 'clear', confidence: 0.9, reason: { key: 'pitchSharp', values: { cents: 30 } }, edit: null, at: 1.2, size: 30 }]
     };
-    const rows = m.reportRows([{ id: 't', name: 'Sopran', role: 'lead', targets: [{ index: 0, measure: 1, beat: 1, midi: 67 }, { index: 1, measure: 1, beat: 2, midi: 69 }], takes: [{ id: 'k', lane: 1, doc: take, analysis, played: true }] }]);
-    const csv = m.reportCsv(rows, { header: m.REPORT_COLUMNS.map(String), decision: (d) => d, suggestion: (s) => s.reason.key, yes: 'yes', no: 'no', noteNames: 'C C# D D# E F F# G G# A A# B' });
+    const rows = m.reportRows([{ id: 't', name: 'Sopran', role: 'lead', takes: [{ id: 'k', lane: 1, doc: take, analysis, played: true, transpose: 0, targets: [{ index: 0, measure: 1, beat: 1, midi: 67 }, { index: 1, measure: 1, beat: 2, midi: 69 }] }] }]);
+    const csv = m.reportCsv(rows, { header: m.REPORT_COLUMNS.map(String), decision: (d) => d, suggestion: (s) => s.reason.key, yes: 'yes', no: 'no', target: (name) => name, noteNames: 'C C# D D# E F F# G G# A A# B' });
     const lines = csv.split('\r\n');
     row('deviation CSV: BOM, header of 16, one line per note, quoted cells', `${lines.length - 2} lines`, '', '2 notes; n2: 30 ct → 0 ct after the correction, accepted', csv.charCodeAt(0) === 0xfeff && lines[0].split(',').length === 16 && lines.length === 4 && /"ve, ""x"""/.test(lines[2]) && /,30,0,/.test(lines[2]) && lines[2].endsWith(',accepted') && rows[1].correctedCents === 0);
     const midi = m.sessionMidi([{ name: 'Sopran', role: 'lead', takes: [{ doc: take, analysis }] }, { name: 'VP', role: 'vp', takes: [] }], null, 440);
@@ -332,6 +332,7 @@ export async function loadLibraries() { return { libraries: [(globalThis as any)
 export async function openLibraries() { return [(globalThis as any).__libOpen]; }
 `;
 const STUB_STORE = `export function storeOf() { return (globalThis as any).__libStore; }
+export const loadedStores = () => [(globalThis as any).__libStore];
 `;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ts': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -362,7 +363,7 @@ async function buildPageFiles(kit, dir) {
     nodePaths: [join(fe, 'node_modules')], loader: { '.json': 'json', '.woff2': 'empty', '.woff': 'empty', '.ttf': 'empty', '.png': 'empty', '.svg': 'empty', '.wasm': 'empty', '.onnx': 'empty' },
     define: { 'import.meta.env': JSON.stringify({ DEV: false, BASE_URL: '/', VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
   };
-  const fromPublish = (a) => /PublishDialog\.tsx$/.test(a.importer);
+  const fromPublish = (a) => /(PublishDialog\.tsx|songPlaces\.ts)$/.test(a.importer);
   await build({
     ...common, entryPoints: { page: join(dir, 'entry.ts') }, outdir: join(dir, 'out'),
     plugins: [{ name: 'stub', setup(b) {
@@ -555,11 +556,15 @@ export async function run(kit) {
     const pub = await b.until(`__t.has('[data-ct-publish-go]')`, 20000);
     await shot('publish', 1440, 900, false);
     if (pub) {
+      /* Every voice is finished first, here in the window, then all of them and the ready mix go. */
+      await b.until(`document.querySelectorAll('.ct-out-row [data-ct="finish"]').length === 4`, 10000);
+      for (let i = 4; i > 0; i -= 1) { await b.eval(`__t.click('.ct-out-row [data-ct="finish"]')`); await b.until(`document.querySelectorAll('.ct-out-row [data-ct="finish"]').length < ${i}`, 60000); }
+      await b.eval(`__t.click('[data-ct-publish-mix]')`);
       await b.until(`!document.querySelector('[data-ct-publish-go]').disabled`, 10000);
       await b.eval(`__t.click('[data-ct-publish-go]')`);
       const done = await b.until(`__t.has('[data-ct-published]')`, 120000);
       const recs = await b.eval('__t.recordings()');
-      r('publish to a Library: a recording with the whole and a stem per voice', recs?.[0]?.tracks ?? 0, 'tracks', `5 (${recs?.[0]?.labels?.join(', ')}); link ${await b.eval(`document.querySelector('[data-ct-published] a')?.getAttribute('href')`)}`, done && recs?.length === 1 && recs[0].tracks === 5 && recs[0].labels[0] === 'Whole');
+      r('publish to a Library: a recording with the ready mix and a line per finished voice', recs?.[0]?.tracks ?? 0, 'tracks', `5 (${recs?.[0]?.labels?.join(', ')}); link ${await b.eval(`document.querySelector('[data-ct-published] a')?.getAttribute('href')`)}`, done && recs?.length === 1 && recs[0].tracks === 5 && recs[0].labels[0] === 'Whole');
       await b.key('Escape');
       await sleep(300);
     } else r('publish to a Library', 'no dialog', '', 'opens', false);

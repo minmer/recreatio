@@ -1,0 +1,88 @@
+{
+  "title": "Głosy dla innych",
+  "passOn": "Pokaż ten głos …",
+  "to": "Biblioteka",
+  "toEveryone": "{library} · czytają ją wszyscy",
+  "toArea": "{library} · tylko jej członkowie",
+  "noLibrary": "Nie ma Biblioteki, w której możesz pisać.",
+  "voices": "Głosy tej sesji",
+  "voice": "Głos",
+  "stands": {
+    "here": "W „{library}”, wersja z {day}.",
+    "older": "W „{library}”, wersja z {day}. Tutaj jest nowsza.",
+    "moves": "Przejdzie z „{library}” do „{to}”. Głos stoi tylko raz."
+  },
+  "saidNo": "{name} nie wyraża zgody. Głos zostaje w środku.",
+  "out": {
+    "press": "Wyjmij",
+    "title": "Wyjąć „{name}”?",
+    "body": "Wiersz i jego pliki znikną z „{library}”. Głos tutaj zostaje bez zmian.",
+    "yes": "Wyjmij",
+    "done": "Głosu nie ma już w Bibliotece."
+  },
+  "mix": {
+    "switch": "Gotowy miks obok głosów",
+    "label": "Całość"
+  },
+  "old": {
+    "switch": {
+      "one": "Wyjmij starszą ścieżkę",
+      "few": "Wyjmij {count} starsze ścieżki",
+      "many": "Wyjmij {count} starszych ścieżek",
+      "other": "Wyjmij {count} starszej ścieżki"
+    },
+    "note": "Z wcześniejszej publikacji: {list}"
+  },
+  "into": "Nagranie",
+  "intoNew": "Nowe nagranie",
+  "intoWider": "{title}, w „{library}” (twoje głosy dojdą tutaj, tylko dla tej Biblioteki)",
+  "intoOwn": "Trafią do nagrania „{title}”.",
+  "opens": "Nagranie przejdzie z tymi głosami do „{library}”. Pozostałe zostają tam, gdzie są.",
+  "recordingTitle": "Tytuł nagrania",
+  "replace": {
+    "title": {
+      "one": "Zastąpić wersję „{name}”?",
+      "few": "Zastąpić {count} wersje?",
+      "many": "Zastąpić {count} wersji?",
+      "other": "Zastąpić {count} wersji?"
+    },
+    "line": "{name}, wersja z {day}",
+    "yes": "Zastąp"
+  },
+  "go": {
+    "everyone": "Opublikuj dla wszystkich",
+    "area": "Włóż do „{library}”",
+    "move": "Przenieś do „{library}”"
+  },
+  "done": {
+    "everyone": "Teraz mogą tego słuchać wszyscy.",
+    "area": "Jest teraz w „{library}”.",
+    "listen": "Posłuchaj na stronie pieśni",
+    "open": "Otwórz w Bibliotece"
+  },
+  "who": {
+    "title": "Kto śpiewa „{name}”?"
+  },
+  "consent": {
+    "title": "{name}: czy wszyscy mogą słyszeć ten głos?",
+    "name": "Najpierw zapytaj. Jakie imię może tam stać?",
+    "child": "Najpierw zapytaj rodziców. Głos dziecka nigdy nie ma na zewnątrz imienia.",
+    "full": "{name}",
+    "none": "bez imienia",
+    "shows": "Wszyscy przeczytają „{name}”.",
+    "showsNone": "Nikt nie przeczyta imienia.",
+    "yes": "{name}: jest zgoda",
+    "no": "Nie",
+    "who": "Kto się zgodził: {names}",
+    "withdraw": "{name}: wycofaj wszystkie głosy z publicznych",
+    "withdrawTitle": "{name}: wyjąć wszystkie głosy?",
+    "withdrawBody": {
+      "one": "Zniknie {count} ścieżka, której mogą słuchać wszyscy, razem z plikami. Miks z tym głosem też.",
+      "few": "Znikną {count} ścieżki, których mogą słuchać wszyscy, razem z plikami. Miksy z tym głosem też.",
+      "many": "Zniknie {count} ścieżek, których mogą słuchać wszyscy, razem z plikami. Miksy z tym głosem też.",
+      "other": "Zniknie {count} ścieżki, których mogą słuchać wszyscy, razem z plikami. Miksy z tym głosem też."
+    },
+    "withdrawYes": "Wyjmij",
+    "withdrawn": "Nic z tego głosu nie jest już publiczne."
+  }
+}

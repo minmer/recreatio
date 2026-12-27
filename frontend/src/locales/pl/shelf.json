@@ -13,7 +13,8 @@
     "temat": "Temat",
     "dzien": "Dzień",
     "dla-kogo": "Dla kogo",
-    "droga": "Droga"
+    "droga": "Droga",
+    "spiewniki": "Śpiewniki"
   },
   "line": {
     "temat": {
@@ -63,6 +64,12 @@
       "few": "{count} grupy odbiorców",
       "many": "{count} grup odbiorców",
       "other": "{count} grupy odbiorców"
+    },
+    "spiewniki": {
+      "one": "{count} śpiewnik",
+      "few": "{count} śpiewniki",
+      "many": "{count} śpiewników",
+      "other": "{count} śpiewniki"
     }
   },
   "search": {

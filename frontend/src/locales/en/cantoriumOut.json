@@ -1,0 +1,82 @@
+{
+  "title": "Voices for others",
+  "passOn": "Show this voice to …",
+  "to": "Library",
+  "toEveryone": "{library} · everyone reads it",
+  "toArea": "{library} · only its members",
+  "noLibrary": "There is no Library you may write in.",
+  "voices": "The voices of this session",
+  "voice": "Voice",
+  "stands": {
+    "here": "In “{library}”, version of {day}.",
+    "older": "In “{library}”, version of {day}. There is a newer one here.",
+    "moves": "It moves from “{library}” to “{to}”. A voice stands only once."
+  },
+  "saidNo": "{name} did not agree. The voice stays inside.",
+  "out": {
+    "press": "Take out",
+    "title": "Take “{name}” out?",
+    "body": "The line and its files leave “{library}”. The voice here stays as it is.",
+    "yes": "Take out",
+    "done": "The voice is out of the Library."
+  },
+  "mix": {
+    "switch": "A ready mix beside the voices",
+    "label": "Whole"
+  },
+  "old": {
+    "switch": {
+      "one": "Take the older track out",
+      "other": "Take the {count} older tracks out"
+    },
+    "note": "From an earlier publication: {list}"
+  },
+  "into": "Recording",
+  "intoNew": "A new recording",
+  "intoWider": "{title}, in “{library}” (yours are added here, only for this Library)",
+  "intoOwn": "They go into the recording “{title}”.",
+  "opens": "The recording moves to “{library}” with these voices. The others stay where they are.",
+  "recordingTitle": "Title of the recording",
+  "replace": {
+    "title": {
+      "one": "Replace the version of “{name}”?",
+      "other": "Replace {count} versions?"
+    },
+    "line": "{name}, version of {day}",
+    "yes": "Replace"
+  },
+  "go": {
+    "everyone": "Publish for everyone",
+    "area": "Put into “{library}”",
+    "move": "Move to “{library}”"
+  },
+  "done": {
+    "everyone": "Everyone can hear it now.",
+    "area": "It is in “{library}” now.",
+    "listen": "Listen on the page of the song",
+    "open": "Open in the Library"
+  },
+  "who": {
+    "title": "Who sings “{name}”?"
+  },
+  "consent": {
+    "title": "May everyone hear the voice of {name}?",
+    "name": "Ask first. Which name may stand there?",
+    "child": "Ask the parents first. A child’s voice never has a name outside.",
+    "full": "{name}",
+    "none": "no name",
+    "shows": "Everyone will read “{name}”.",
+    "showsNone": "Everyone will read no name.",
+    "yes": "{name} agrees",
+    "no": "No",
+    "who": "Who agreed: {names}",
+    "withdraw": "Take every voice of {name} out of the public",
+    "withdrawTitle": "Take every voice of {name} out?",
+    "withdrawBody": {
+      "one": "{count} track that everyone can hear goes away, with its files. A mix with this voice goes too.",
+      "other": "{count} tracks that everyone can hear go away, with their files. Mixes with this voice go too."
+    },
+    "withdrawYes": "Take out",
+    "withdrawn": "Nothing of this voice is public any more."
+  }
+}

@@ -8,6 +8,7 @@
 
 import type { DeviceProfile } from '../store/model';
 import { bleedCheck, playedDuring, type BleedResult } from './calibrate';
+import type { TakeAbout } from './chunks';
 import type { HeadphonePlayer } from './player';
 import { lanesOfTake, type RecordedTake } from './recovery';
 import type { Recorder, TakeHandle } from './recorder';
@@ -16,7 +17,7 @@ import type { Lane, TakePlan } from './transport';
 /** Lead time between the start command and t0 (scheduling margin), s. */
 const MARGIN_S = 0.25;
 
-interface FinishedLane {
+export interface FinishedLane {
   readonly lane: Lane;
   readonly channels: Float32Array[];
   readonly bleed: BleedResult | null;
@@ -43,6 +44,7 @@ interface StartOptions {
   readonly live?: { readonly a4: number };
   readonly session?: string;
   readonly track?: string;
+  readonly about?: TakeAbout;
   readonly silenceStopS?: number;
   /** Check each lane for bleed (default true). */
   readonly bleed?: boolean;
@@ -57,7 +59,7 @@ export async function startTake(rec: Recorder, player: HeadphonePlayer, plan: Ta
   try {
     handle = await rec.record({
       takeId: o.takeId, at: t0 + plan.recordFrom, stopAt: plan.recordTo === null ? undefined : t0 + plan.recordTo, profile: o.profile,
-      live: o.live, session: o.session, track: o.track, plan: { plan, t0 }, silenceStopS: o.silenceStopS
+      live: o.live, session: o.session, track: o.track, plan: { plan, t0 }, about: o.about, silenceStopS: o.silenceStopS
     });
   } catch (e) {
     player.stop();

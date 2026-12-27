@@ -254,7 +254,8 @@
       "shared": "Otwarty link",
       "lesson": "Lekcja",
       "task": "Zadanie",
-      "contest": "Zawody"
+      "contest": "Zawody",
+      "together": "Wspólna modlitwa i śpiew"
     },
     "connectFailed": "Nie udało się połączyć z sesją."
   },

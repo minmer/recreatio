@@ -55,9 +55,3 @@ export function matched(a: Float32Array, b: Float32Array, sr: number): { readonl
   const scaled = (x: Float32Array, db: number): Float32Array => { if (db === 0) return x; const g = 10 ** (db / 20); return x.map((v) => v * g); };
   return { a: scaled(a, ga), b: scaled(b, gb), gains: [ga, gb] };
 }
-
-/** One bar before and after a phrase, in s: what is played around it. */
-export const around = (from: number, to: number, barS: number, end = Infinity): [number, number] => {
-  const m = Math.min(3, Math.max(0.8, barS));
-  return [Math.max(0, from - m), Math.min(end, to + m)];
-};

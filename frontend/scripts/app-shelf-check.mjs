@@ -99,6 +99,9 @@ const hrefs = (markup) => [...markup.matchAll(/href="([^"]+)"/g)].map((m) => m[1
   const lines = SM.entranceLines([part], '2026-12-25', dayOf);
   eq(lines.map((l) => l.entrance), ['temat', 'dzien', 'dla-kogo', 'droga'], 'entrances: four lines in their order');
   eq([lines[0].words.questions, lines[0].words.filled], [2, 1], 'entrances: Temat says how many questions and how many have something behind them');
+  const book = { id: 'sbk', kind: 'project', data: { projectType: 'songbook', status: 'done', title: 'Invented songs' } };
+  const withBook = SM.shelfPart({ ...store, all: () => [...list, book, { ...book, id: 'sbk2', data: { ...book.data, status: 'writing' } }], get: (id) => (id === 'sbk' ? book : store.get(id)) }, { libraryId: LIB, name: 'x' }, dayOf);
+  eq([withBook.songbooks.map((e) => e.id), SM.entranceLines([withBook], '2026-12-25', dayOf).at(-1).entrance], [['sbk'], 'spiewniki'], 'entrances: a finished songbook has an entrance of its own, one in the making does not stand there');
   const empty = SM.shelfPart({ ...store, all: () => [] }, { libraryId: 'x', name: 'x' }, dayOf);
   eq(SM.entranceLines([empty], '2026-12-25', dayOf), [], 'entrances: an empty Scriptorium has none');
   eq(html(X.createElement(X.ShelfTop, { shelf: shelfOf([empty]) })), '', 'entrances: a Library with only books looks as it did (nothing drawn)');

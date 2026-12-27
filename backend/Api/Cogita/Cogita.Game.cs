@@ -561,6 +561,8 @@ public sealed class CogitaClock(Db db, IHubContext<CogitaHub> hub, ILogger<Cogit
         await using var connection = await db.OpenAsync(ct);
         /* 0147 — vorübergehende Sitzungen enden nicht, sie gehen. */
         await Cogita.SweepTemporaryAsync(connection, ct);
+        /* 2026-12-27 (0161) — together: at its time the session goes, with its text. */
+        await Cogita.SweepTogetherAsync(connection, hub, ct);
         /* 2026-12-23 (§14.6) — Links ohne Ende (vom Dienst davor, oder sie liefen beim Ausrollen) bekommen eines: jetzt + 2 h. */
         await Cogita.GiveLinksAnEndAsync(connection, DateTimeOffset.UtcNow, ct);
         await using var cmd = new SqlCommand("""

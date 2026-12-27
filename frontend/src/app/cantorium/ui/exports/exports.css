@@ -23,6 +23,16 @@
 .ct-ex-done p { margin: 0; }
 .ct-ex-warnings { margin: 0; padding-inline-start: var(--wk-space-5); color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
 
+/* -- Voices for others ----------------------------------------------------------------------------------------------------------- */
+
+.ct-out-list { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
+.ct-out-row { display: grid; gap: var(--wk-space-1); padding-block-end: var(--wk-space-2); border-bottom: 1px solid var(--wk-line); min-width: 0; }
+.ct-out-row .wk-check { min-height: 2.75rem; }
+.ct-out-name { font-weight: 600; overflow-wrap: anywhere; }
+.ct-out-note { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.ct-out-ask { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); }
+.ct-out-ask > h3, .ct-out-ask > p { margin: 0; }
+
 /* -- The report on paper ------------------------------------------------------------------------------------------------------- */
 
 .ct-rp-paper { display: grid; gap: var(--wk-space-4); color: var(--wk-ink); }

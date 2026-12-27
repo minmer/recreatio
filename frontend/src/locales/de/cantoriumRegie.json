@@ -107,7 +107,7 @@
     "weak": "genug Takes; bei den schwachen Stellen hilft die Wiederholungsliste mehr"
   },
   "map": {
-    "tile": "Takt {bar}, {words}: {state}"
+    "tile": "Zeile {n}, Takt {bar}, {words}: {state}"
   },
   "state": {
     "good": "gut",
@@ -137,7 +137,10 @@
     "release": "Wieder freigeben",
     "releaseNote": "Das Cantorium darf hier wieder wählen.",
     "again": "Noch einmal singen",
-    "listed": "Steht auf der Wiederholungsliste."
+    "listed": "Steht auf der Wiederholungsliste.",
+    "line": "Zeile {n} · Takt {bar}",
+    "note": "Ton",
+    "reach": "Näher gibt es keinen sauberen Wechsel, deshalb spielt der andere Take von Takt {from} bis Takt {to}."
   },
   "misplaced": {
     "far": "{take} liegt wohl an der falschen Stelle: {count} von {of} Tönen sind mehr als 0,4 s von den notierten entfernt. Er wird nicht bewertet.",
@@ -349,14 +352,10 @@
       "noise": "Etwas näher ans Mikrofon.",
       "unsteady": "Halte {word} ruhig."
     },
-    "compareWhy": "Die beste neue Runde gegen das, was bisher spielte. Erst deine Antwort setzt sie ein.",
     "apart": "Die neue Aufnahme klingt deutlich anders als die alte Sitzung (Klang, Abstand oder Raum). Eine einzelne Phrase würde auffallen.",
     "longer": "Längere Passage singen",
-    "longerNote": "Takt {from}–{to}",
-    "anyway": "Trotzdem weiter",
     "stop": "Aufhören",
     "stuck": "Viele Runden, und es wird nicht besser. Das ist normal; mehr Versuche helfen jetzt selten.",
-    "notYetWhy": "Keine dieser Runden ist besser als das, was schon da ist. Die alte Fassung bleibt.",
     "ideaPause": "Mach eine Pause und trink etwas.",
     "ideaSlow": "Übe es erst langsam oder in einer tieferen Tonart.",
     "toPractice": "Zum Üben",
@@ -381,12 +380,32 @@
       "other": "{count} Stellen"
     },
     "sing": "Noch einmal singen",
-    "how": "Ein Druck, dann hast du die Hände frei: Die Musik beginnt etwas früher, die Aufnahme startet und endet von selbst, und dann kommt die nächste Runde.",
     "rounds": "Runden",
     "melody": "Vorher einmal die Melodie spielen",
     "headphones": "Mikrofon und Kopfhörer",
     "entry": "Takt {bar}, {words}:",
     "now": "Jetzt diese",
-    "dropped": "Es bleibt, wie es ist."
+    "dropped": "Es bleibt, wie es ist.",
+    "roundN": "Runde {n}",
+    "before": "Wie es war",
+    "askEach": "Nach jeder Runde fragen",
+    "placed": "Es steht jetzt an seinem Platz.",
+    "noJoin": "Als Take behalten. Hier lässt es sich nicht sauber einfügen, deshalb bleibt die Stelle, wie sie war."
+  },
+  "border": {
+    "edit": "Zeilengrenzen ändern",
+    "done": "Fertig",
+    "how": "Tippe zwischen zwei Wörter. Es gilt für alle Stimmen der Session.",
+    "set": "Mit „{word}“ beginnt eine neue Zeile",
+    "take": "Die Zeilen vor „{word}“ verbinden"
+  },
+  "width": {
+    "word": "nur das Wort",
+    "near": "mit Nachbarn",
+    "line": "die Zeile"
+  },
+  "range": {
+    "label": "Wörter, die du noch einmal singst",
+    "how": "Nur die markierten Wörter werden aufgenommen. Tippe auf ein Wort, um das Stück länger oder kürzer zu machen."
   }
 }

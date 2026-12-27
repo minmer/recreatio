@@ -187,7 +187,7 @@ export async function saveAnalysis(store: LibraryStore, takeId: string, analysis
   const gone = [refOf(now.doc.analysis?.file), ...(now.doc.renders ?? []).map((r) => refOf(r.file))].filter((r) => r !== null);
   const { renders: _renders, ...rest } = now.doc;
   void _renders;
-  const doc: TakeDoc = { ...rest, analysis: { file: ref, v: analysis.v } };
+  const doc: TakeDoc = { ...rest, analysis: { file: ref, v: analysis.v, ...((analysis.align.octave ?? 0) === 0 ? {} : { octave: analysis.align.octave! }) } };
   try {
     await store.save(saveOf(takeId, TAKE, doc));
   } catch (e) {

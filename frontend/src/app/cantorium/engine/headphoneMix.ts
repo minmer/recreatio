@@ -57,13 +57,17 @@ interface GuideVoice {
   readonly levelDb: number;
   readonly pan: number;
   readonly timbre?: 'soft' | 'bright' | 'hum';
+  /** Semitones from the written notes: the octave the row sings in. */
+  readonly transpose?: number;
 }
+
+const movedBy = (notes: TimedNote[], by: number): TimedNote[] => (by === 0 ? notes : notes.map((n) => ({ ...n, midi: n.midi + by })));
 
 /** The guide synth of each chosen voice of the score, from session time 0. */
 export function guideSources(score: Score, voices: readonly GuideVoice[], sr: number, settings: Pick<SessionSettings, 'a4'>): MixSource[] {
   return voices.map((v) => ({
     id: `guide:${v.partId}/${v.voice}`, kind: 'guide' as const, at: 0, levelDb: v.levelDb, pan: v.pan,
-    audio: [renderGuide(timedNotes(score, v.partId, v.voice), sr, { a4: settings.a4, timbre: v.timbre ?? 'soft' })]
+    audio: [renderGuide(movedBy(timedNotes(score, v.partId, v.voice), v.transpose ?? 0), sr, { a4: settings.a4, timbre: v.timbre ?? 'soft' })]
   }));
 }
 

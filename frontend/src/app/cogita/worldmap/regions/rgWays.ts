@@ -4,7 +4,7 @@
  * <code>
  *   strands   every stretch of ground a road or a path lies on, once each (`rgTrails.ts`): ALL of them, at every level and distance,
  *             whatever is chosen, told, open or asked — nothing here looks at the focus, the zoom, a story, a mode or a guardian
- *   walked    the learner has gone here (a lane walked, or a road whose tower is conquered): the same earth, a little more worn. The
+ *   walked    the learner has gone here (a lane walked, or a road whose tower is conquered): paved, twice as wide (2026-12-27). The
  *             only thing about a way that changes by itself, and only by walking it
  *   lit       a CHOSEN way to a tower (`RegionLayer.lanesShown`: the way the learner is on or asked for; `chosenPath`: the path picked
  *             from its tower; a road by its key: `start:<tower>`, the way to a first tower): its colour lies on the same strands — same

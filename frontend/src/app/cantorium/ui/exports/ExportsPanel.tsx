@@ -16,7 +16,9 @@ import type { OpenStudio } from '../../store/studio';
 import { exportName } from '../../store/studioJson';
 import { reasonText } from '../../dsp/suggest/words';
 import { errorWords } from '../errors';
-import { playedTakes, takeInput } from '../mix/mixSources';
+import { targetWords } from '../rowNames';
+import { playedTakes } from '../../store/finished';
+import { takeInput } from '../mix/mixSources';
 import type { Mixer } from '../mix/useMixer';
 import { dbtpText, lufsText, timeText } from '../mix/mixWords';
 import { saveFile } from './download';
@@ -70,7 +72,7 @@ export default function ExportsPanel({ studio, session, tracks, takes, mixer, on
       header: REPORT_COLUMNS.map((c) => t(`cantoriumMix.report.col.${c}`)),
       decision: (d) => t(`cantoriumMix.report.decision.${d}`),
       suggestion: (s) => reasonText(s.reason, t.lang),
-      yes: t('cantoriumMix.report.yes'), no: t('cantoriumMix.report.no'), noteNames: t('cantoriumMix.notes.names')
+      yes: t('cantoriumMix.report.yes'), no: t('cantoriumMix.report.no'), noteNames: t('cantoriumMix.notes.names'), target: (note, written, by) => targetWords(t, note, written, by)
     });
     const fileName = exportName(name(t('cantoriumMix.fileName.report')), 'csv');
     saveFile(new Blob([text], { type: 'text/csv;charset=utf-8' }), fileName);

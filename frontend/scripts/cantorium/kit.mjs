@@ -29,7 +29,12 @@ export async function bundle(code, label = 'entry') {
   await build({
     entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error', jsx: 'automatic',
     nodePaths: [join(FRONTEND, 'node_modules')], loader: { '.json': 'json', '.wasm': 'file', '.onnx': 'file' },
-    define: { 'import.meta.env': JSON.stringify({ DEV: false, BASE_URL: '/', VITE_APP_API: '' }) }
+    define: { 'import.meta.env': JSON.stringify({ DEV: false, BASE_URL: '/', VITE_APP_API: '' }) },
+    /* Vite's worker addresses (`?worker&url`) are empty: nothing here opens a microphone. */
+    plugins: [{ name: 'worker-url', setup(b) {
+      b.onResolve({ filter: /\?worker&url$/ }, (a) => ({ path: a.path, namespace: 'worker-url' }));
+      b.onLoad({ filter: /.*/, namespace: 'worker-url' }, () => ({ contents: "export default '';", loader: 'js' }));
+    } }]
   });
   return import(pathToFileURL(out).href);
 }

@@ -57,11 +57,14 @@ export function Answer({ label, onClick, note = null, icon = null, keyName = nul
   );
 }
 
-export function Card({ id, where, words, count = null, play, why = null, details = null, children }: {
+export function Card({ id, where, words, text = null, count = null, play, why = null, details = null, children }: {
   id: string;
-  /** Bar and place. */
-  where: string;
-  words: string;
+  /** Line and bar. */
+  where: ReactNode;
+  /** A text, or the word it is about (`LineCard.tsx` `WordHead`). */
+  words: ReactNode;
+  /** The open line. */
+  text?: ReactNode;
   /** „3 of 7”. */
   count?: string | null;
   play: ReactNode;
@@ -74,7 +77,8 @@ export function Card({ id, where, words, count = null, play, why = null, details
   return (
     <section className="wk-box ct-rg-card mo-next" data-ct="rg-card" data-card={id}>
       <p className="ct-rg-where"><span>{where}</span>{count !== null && <span>{count}</span>}</p>
-      <h2 className="ct-rg-words">{words}</h2>
+      {text}
+      {typeof words === 'string' ? <h2 className="ct-rg-words">{words}</h2> : words}
       <div className="ct-rg-playrow">{play}</div>
       {why !== null && <div className="ct-rg-why" aria-live="polite">{why}</div>}
       {children}

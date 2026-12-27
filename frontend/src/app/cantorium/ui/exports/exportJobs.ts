@@ -18,7 +18,8 @@ import type { LibraryStore } from '../../../library/libraryStore';
 import { uniqueNames, zipStore } from '../../../phone/zipStore';
 import type { MixClient } from '../../analysis/mixClient';
 import type { EncodeFormat } from '../../analysis/mix.worker';
-import { sessionScore, takeAudio, trackTargets } from '../../analysis/client';
+import { sessionScore, takeAudio, takeTargets } from '../../analysis/client';
+import { sungOf } from '../../store/sung';
 import type { TakeSamples } from '../../dsp/regie/versions';
 import type { BusChain, TrackChain } from '../../dsp/mix/types';
 import type { Doc } from '../../store/docs';
@@ -26,7 +27,8 @@ import type { SessionDoc, TakeDoc, TrackDoc } from '../../store/model';
 import { exportName } from '../../store/studioJson';
 import type { MixTrack, TrackInput } from '../mix/mixEngine';
 import { MIX_RATE } from '../mix/mixAudio';
-import { playedTakes, takeAnalysis, type FinalRenderer } from '../mix/mixSources';
+import { playedTakes } from '../../store/finished';
+import { takeAnalysis, type FinalRenderer } from '../mix/mixSources';
 import { alignedComp, alignedSpan, alignedTake } from './aligned';
 import { sessionMidi, type MidiTrackIn } from './midiExport';
 import type { ReportTrack } from './report';
@@ -143,10 +145,12 @@ export async function reportTracks(store: LibraryStore, tracks: readonly Doc<Tra
     for (const [i, id] of tr.doc.takes.entries()) {
       const take = takes.get(id);
       if (take === undefined) continue;
-      list.push({ id, lane: i + 1, doc: take.doc, analysis: await takeAnalysis(store, take.doc), played: played.has(id) });
+      list.push({
+        id, lane: i + 1, doc: take.doc, analysis: await takeAnalysis(store, take.doc), played: played.has(id),
+        targets: await takeTargets(store, id).catch(() => []), transpose: sungOf(take.doc, tr.doc).transpose ?? 0
+      });
     }
-    const targets = await trackTargets(store, tr.id).catch(() => []);
-    out.push({ id: tr.id, name: tr.doc.name, role: tr.doc.role, takes: list, targets });
+    out.push({ id: tr.id, name: tr.doc.name, role: tr.doc.role, takes: list });
   }
   return out;
 }

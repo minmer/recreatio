@@ -25,7 +25,8 @@ import {
 
 export type StudioErrorCode =
   | 'noStudio' | 'notFound' | 'wrongKind' | 'notInSession' | 'noAudio' | 'channelsDiffer' | 'audioUnopenable' | 'audioMismatch'
-  | 'tooBig' | 'notSession' | 'newerFormat' | 'brokenFile' | 'noJson' | 'recoveredNoTrack' | 'trackOfOtherSession' | 'noGzip';
+  | 'tooBig' | 'notSession' | 'newerFormat' | 'brokenFile' | 'noJson' | 'recoveredNoTrack' | 'trackOfOtherSession' | 'noGzip'
+  | 'noConsent' | 'notFinished' | 'publishedElsewhere' | 'voiceInside' | 'voiceOld' | 'scoreGone' | 'scoreAway';
 
 /**
  * A refusal of the studio's store, as a code (and its values). Words live with the interface: `cantoriumStore.errors.<code>`.
@@ -145,7 +146,10 @@ export function filesOfDoc(kind: string, data: EntryData, libraryId: string): Me
     if (Array.isArray(data.renders)) for (const r of data.renders) if (isObject(r)) add(r.file);
   } else if (kind === SESSION) {
     if (isObject(data.score)) add(data.score.file);
+    if (Array.isArray(data.earlier)) for (const s of data.earlier) if (isObject(s)) add(s.file);
     if (isObject(data.roomTone)) add(data.roomTone.file);
+  } else if (kind === TRACK) {
+    if (isObject(data.finished)) add(data.finished.file);
   } else if (kind === MODEL) {
     add(data.file);
   }

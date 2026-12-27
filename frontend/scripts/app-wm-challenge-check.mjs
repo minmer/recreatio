@@ -32,6 +32,8 @@
  *      keep; a wrong answer: a warm light and growth, the easier question only among the lit ones (never a guest, never a new one);
  *      its answers (VIA.repeat) are review answers: after a reload they are known; 2026-12-26 (owner) — what a won tower has to repeat
  *      is what its circle counts (`repeatAt`), and his dots have the colour of how well each question is known now (`repeatDots`)
+ *  12. 2026-12-27 (owner: "so that there's always a change of the question") — the only open question is never asked twice in a row: in
+ *      between the least known other ones of the tower, each right answer puts out one of the extra red dots
  *
  *   node scripts/app-wm-challenge-check.mjs
  */
@@ -592,6 +594,39 @@ function agree(name, cw, who, before, r) {
     check('repeatDots: a conquest has none (its dots stay red and green)', M.repeatDots(c4, M.startChallenge(c4, s4, { kind: 'tower', tower: 'N' }, T0, 'r10'), 'N'), null);
   }
   check('repeat: nothing due — done at once', M.startChallenge(cw, st, { kind: 'repeat', at: 'home', key: 'reg', due: new Map() }, T0, 'rep3').done, true);
+}
+
+/* == 12. 2026-12-27 — always a change of the question ============================================================================ */
+{
+  const mw = world([['T', [], 6], ['Z', [], 1]], { regions: [{ key: 'reg', parent: null, towers: ['T', 'Z'] }] }), cw = M.challengeWorldOf(mw);
+  /* T/1 … T/5 known; how well: 3 the least (hours ago), then 1, the others fresh; T/0 is the only open question. */
+  const recs = [ans('g/T/3', T0 - 120 * MIN, 1, 'rev'), ans('g/T/1', T0 - 60 * MIN, 1, 'rev'), ...[2, 4, 5].map((i) => ans(`g/T/${i}`, T0 - MIN - i, 1, 'rev'))];
+  const st = M.buildModel(mw, recs, T0), base = M.startChallenge(cw, st, { kind: 'tower', tower: 'T' }, T0, 'chg');
+  const Q = 'g/T/0', twice = (l) => l.some((x, i) => i > 0 && x === l[i - 1]);
+  check('change: at the start only the one open question', [base.guardians.get('T').lights.map((l) => l.group), M.nextAsk(cw, base).group], [[Q], Q]);
+  const run = (s0, knows, max = 60) => { let s = s0; const list = [], dots = []; for (let i = 0; i < max && !s.done; i += 1) { const a = M.nextAsk(cw, s); if (a === null) break; list.push(a.group); s = M.answerChallenge(cw, s, a, knows(a.group, i, list), 3000, T0 + (i + 1) * 1000).state; dots.push(s.guardians.get('T').lights.length); } return { s, list, dots }; };
+  /* Four times wrong in a row at the guardian (as if nothing came in between): five red dots. */
+  let five = base;
+  for (let i = 0; i < 4; i += 1) five = M.answerChallenge(cw, five, { tower: 'T', group: Q }, false, 3000, T0 + i).state;
+  check('change: four mistakes on it — five red dots', five.guardians.get('T').lights.length, 5);
+  const r = run({ ...five, trail: [] }, () => true);
+  check('change: five red dots, everything right: the question, another, the question, another, the question — all won', [r.list, r.dots, r.s.done], [[Q, 'g/T/3', Q, 'g/T/1', Q], [4, 3, 2, 1, 0], true]);
+  const after = M.nextAsk(cw, five);
+  check('change: right after a mistake another question comes, the least known one of his tower', [after.tower, after.group], ['T', 'g/T/3']);
+  let n = 0;
+  const slow = run(base, (g) => g !== Q || (n += 1) > 5);
+  check('change: five times wrong, played as it comes: never the same twice in a row, all won', [twice(slow.list), slow.s.done, slow.list.filter((x) => x === Q).length > 5], [false, true, true]);
+  const rnd = rng(7);
+  const wild = run(base, () => rnd() < 0.6, 400);
+  check('change: 60 of 100 right at random: never the same twice in a row, it ends', [twice(wild.list), wild.s.done], [false, true]);
+  check('change: a question in between that was asked and not answered is still his (he left and came back)', M.stillAsks(cw, five, after), true);
+  /* A repetition: only what was learnt before comes in between; a tower with one question: the same again (nothing else is there). */
+  const rep = (tower, group, recs2) => { const s0 = M.buildModel(mw, recs2, T0), c0 = M.startChallenge(cw, s0, { kind: 'repeat', at: 'tower', key: tower, due: new Map([[tower, [group]]]) }, T0, 'rp'); return M.nextAsk(cw, M.answerChallenge(cw, c0, M.nextAsk(cw, c0), false, 3000, T0 + 1).state).group; };
+  check('change: in a repetition only a question learnt before comes in between, never a new one; with none the same again', [rep('T', 'g/T/3', recs), rep('T', 'g/T/3', recs.slice(0, 1)), rep('Z', 'g/Z/0', [ans('g/Z/0', T0 - 60 * MIN, 1, 'rev')])], ['g/T/1', 'g/T/3', 'g/Z/0']);
+  /* Another guardian with an open question goes first when his own tower has nothing else. */
+  const two = M.startChallenge(cw, M.buildModel(mw, recs.slice(0, 1), T0), { kind: 'region', region: 'reg' }, T0, 'two');
+  const z = M.answerChallenge(cw, M.preferGuardian(two, 'Z'), { tower: 'Z', group: 'g/Z/0' }, false, 3000, T0 + 1).state;
+  check('change: a tower with a single question — somebody else of the round first', M.nextAsk(cw, z).tower, 'T');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

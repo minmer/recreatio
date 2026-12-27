@@ -62,6 +62,6 @@ export function useShelf(me: Me, rows: readonly OpenLibrary[] | null): Shelf {
   return {
     parts, lookOf, storeOf: storeById, dayOf, liturgy,
     books: stores.filter((s) => bookRows.some((r) => r.libraryId === s.libraryId) && s.loaded),
-    opening: stores.some((s) => !s.loaded), any: parts.some((p) => p.finished.length > 0)
+    opening: stores.some((s) => !s.loaded), any: parts.some((p) => p.finished.length > 0 || p.songbooks.length > 0)
   };
 }

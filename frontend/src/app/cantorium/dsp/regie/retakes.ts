@@ -5,8 +5,9 @@
  * close together are sung in one go; the list begins easily, and a demanding place is followed by an easier one. Pure.
  */
 
-import type { ReviewDoc, ReviewRetake } from '../../store/model';
+import type { CompSegment, ReviewDoc, ReviewRetake } from '../../store/model';
 import { median } from '../suggest/stats';
+import { mainTake } from '../takes';
 import type { TargetNote } from '../types';
 import { REGIE } from './constants';
 import type { Place } from './state';
@@ -107,7 +108,7 @@ export function retakesOf(facts: Facts, places: readonly Place[], review: Review
   const joined: RetakePlace[] = [];
   for (const r of single.sort((a, b) => a.from - b.from)) {
     const top = joined[joined.length - 1];
-    if (top !== undefined && r.from - top.to <= REGIE.joinGapS && r.to - top.from <= REGIE.joinMaxS && r.phrases[0] === top.phrases[top.phrases.length - 1]! + 1) {
+    if (top !== undefined && r.from - top.to <= REGIE.joinGapS && r.to - top.from <= REGIE.placeS[1] && r.reasons[0]?.note === undefined && top.reasons[top.reasons.length - 1]?.note === undefined && r.phrases[0] === top.phrases[top.phrases.length - 1]! + 1) {
       joined[joined.length - 1] = { ids: [...top.ids, ...r.ids], from: top.from, to: r.to, phrases: [...top.phrases, ...r.phrases], reasons: [...top.reasons, ...r.reasons], by: top.by === 'me' || r.by === 'me' ? 'me' : 'analysis', rounds: Math.max(top.rounds, r.rounds), demand: Math.max(top.demand, r.demand) };
     } else joined.push(r);
   }
@@ -120,6 +121,20 @@ export function verdictOf(before: number, now: number): Verdict {
   if (now >= REGIE.clearlyGood && now >= before + REGIE.better) return 'clear';
   if (now >= before + REGIE.better) return 'better';
   return now >= before - REGIE.better ? 'similar' : 'notYet';
+}
+
+/**
+ * How a whole recording compares with what plays now, over the places it sings to the end (or, when it sings none, those it has any of):
+ * points by the number of notes. Verdict null: nothing plays there yet.
+ */
+export function verdictOver(facts: Facts, take: string, segments: readonly CompSegment[]): { readonly verdict: Verdict | null; readonly value: number } {
+  const rows = facts.phrases.flatMap((p) => {
+    const now = p.takes.find((x) => x.take === take), other = mainTake(segments, p.from, p.to), before = p.takes.find((x) => x.take === other);
+    return now === undefined || now.sung === 0 ? [] : [{ whole: now.missing.length === 0, n: Math.max(1, p.targets.length), now: now.value, before: before === undefined || before.sung === 0 ? null : before.value }];
+  });
+  const used = rows.some((r) => r.whole) ? rows.filter((r) => r.whole) : rows, both = used.filter((r) => r.before !== null);
+  const mean = (list: typeof used, of: (r: (typeof used)[number]) => number): number => list.reduce((s, r) => s + of(r) * r.n, 0) / Math.max(1, list.reduce((s, r) => s + r.n, 0));
+  return { value: mean(used, (r) => r.now), verdict: both.length === 0 ? null : verdictOf(mean(both, (r) => r.before!), mean(both, (r) => r.now)) };
 }
 
 /** The one hint after a round: its clearest fault that was measured surely; null: nothing to say. */

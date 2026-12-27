@@ -84,7 +84,9 @@
       "done": "przeanalizowane",
       "failed": "analiza nieudana",
       "unavailable": "analiza przy otwarciu"
-    }
+    },
+    "sheet": "wcześniejsze nuty {version}",
+    "sheetHint": "Śpiewane z „{name}”, zanim sesja dostała nowsze nuty. Ujęcie jest nadal mierzone według tamtych nut."
   },
   "hear": {
     "title": "W moich słuchawkach, gdy śpiewam",
@@ -155,26 +157,12 @@
     "skip": "Nie teraz"
   },
   "after": {
-    "saving": {
-      "one": "Zapisywanie ujęcia",
-      "few": "Zapisywanie {count} pasów",
-      "many": "Zapisywanie {count} pasów",
-      "other": "Zapisywanie {count} pasa"
-    },
     "saved": {
       "one": "Ujęcie zapisane",
       "few": "Zapisano {count} pasy",
       "many": "Zapisano {count} pasów",
       "other": "Zapisano {count} pasa"
     },
-    "failed": {
-      "one": "Nie udało się zapisać ujęcia",
-      "few": "Nie udało się zapisać {count} pasów",
-      "many": "Nie udało się zapisać {count} pasów",
-      "other": "Nie udało się zapisać {count} pasa"
-    },
-    "failedBody": "{why} Ujęcie zostaje na tym komputerze; strona studia zaproponuje ponowne zapisanie.",
-    "progress": "Zapisano {pct} %",
     "dropped": "{ms} ms nie zdążyło zostać przekazane i brakuje ich.",
     "missing": "{ms} ms wypełniono ciszą.",
     "lanes": {
@@ -187,7 +175,8 @@
     "removeBleed": "Usuń przesłuch",
     "keep": "Zachowaj tak, jak nagrano",
     "cleaned": "Oczyszczone ujęcie zapisano obok oryginału; teraz to ono gra.",
-    "cleanedNote": "przesłuch usunięty"
+    "cleanedNote": "przesłuch usunięty",
+    "phase": { "undecided": "Zachować?", "saving": "Zapisywanie", "waiting": "Zachowane na tym urządzeniu", "discarded": "Odrzucone" }
   },
   "devices": {
     "title": "Urządzenia",
@@ -279,5 +268,26 @@
     },
     "sharp": "średnio o {cents} centów za wysoko",
     "flat": "średnio o {cents} centów za nisko"
+  },
+  "decide": {
+    "title": { "one": "1 nagranie czeka na twoją decyzję", "few": "{count} nagrania czekają na twoją decyzję", "many": "{count} nagrań czeka na twoją decyzję", "other": "{count} nagrania czeka na twoją decyzję" },
+    "titleDone": "Rozstrzygnięte przed chwilą",
+    "note": "Leżą tylko na tym urządzeniu. Nic nie zostanie wysłane ani usunięte, dopóki tego nie powiesz.",
+    "play": "Posłuchaj",
+    "pause": "Zatrzymaj",
+    "keep": "Zachowaj",
+    "discard": "Odrzuć",
+    "again": "Odrzuć i zaśpiewaj jeszcze raz",
+    "best": "Zachowaj tylko najlepsze",
+    "discardAll": "Odrzuć wszystkie",
+    "allAgain": "Odrzuć wszystkie i zaśpiewaj jeszcze raz",
+    "delete": "Del",
+    "discarded": { "one": "Odrzucone. Możesz je przywrócić jeszcze przez {count} minutę.", "few": "Odrzucone. Możesz je przywrócić jeszcze przez {count} minuty.", "many": "Odrzucone. Możesz je przywrócić jeszcze przez {count} minut.", "other": "Odrzucone. Możesz je przywrócić jeszcze przez {count} minuty." },
+    "back": "Przywróć",
+    "saving": "Zapisywanie, {pct} %",
+    "kept": "Zachowane.",
+    "waiting": "Zachowane na tym urządzeniu. Trafi na twoje konto, gdy tylko będzie to możliwe. {why}",
+    "later": "Zachowane na tym urządzeniu; zostanie wysłane, gdy tylko będzie to możliwe.",
+    "verdict": { "wait": "Słucham …", "first": "Pierwsze ujęcie w tym miejscu", "clear": "Wyraźnie lepiej", "better": "Lepiej niż to, co gra teraz", "similar": "Mniej więcej tak jak teraz", "notYet": "Jeszcze nie" }
   }
 }

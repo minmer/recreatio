@@ -6,7 +6,9 @@
  */
 
 import type { LibraryStore } from '../../../library/libraryStore';
-import { analyseFirst, ensembleOf, freeTargets, openAnalysis, trackTargets } from '../../analysis/client';
+import { studioIndex } from '../../store/docs';
+import { againstOf, sungAs, sungOf } from '../../store/sung';
+import { analyseFirst, ensembleOf, freeTargets, openAnalysis, takeTargets, trackTargets } from '../../analysis/client';
 import type { Suggestion, TakeAnalysis, TargetNote } from '../../dsp/types';
 
 export type SlotState = 'waiting' | 'running' | 'ready' | 'failed';
@@ -89,16 +91,18 @@ export class EditDesk {
 
   analysis(takeId: string): TakeAnalysis | null { return this.slots.get(takeId)?.analysis ?? null; }
 
-  /** The written notes of a track (session time); null while they are read. */
-  written(trackId: string): readonly TargetNote[] | null {
-    if (!this.targets.has(trackId)) {
-      this.targets.set(trackId, null);
-      trackTargets(this.store, trackId).then(
-        (t) => { this.targets.set(trackId, t); this.emit(); },
-        () => { this.targets.set(trackId, []); this.emit(); }
+  /** The written notes of a row, or of a take of it as it was sung (session time); null while they are read. */
+  written(trackId: string, takeId: string | null = null): readonly TargetNote[] | null {
+    const { tracks, takes } = studioIndex(this.store), track = tracks.get(trackId)?.doc, take = takeId === null ? undefined : takes.get(takeId)?.doc;
+    const key = `${trackId}|${track === undefined ? '' : againstOf(take === undefined ? sungAs(track) : sungOf(take, track))}`;
+    if (!this.targets.has(key)) {
+      this.targets.set(key, null);
+      (takeId === null || take === undefined ? trackTargets(this.store, trackId) : takeTargets(this.store, takeId)).then(
+        (t) => { this.targets.set(key, t); this.emit(); },
+        () => { this.targets.set(key, []); this.emit(); }
       );
     }
-    return this.targets.get(trackId) ?? null;
+    return this.targets.get(key) ?? null;
   }
 
   /** The free-mode targets of an analysed take (matched by note id); null while they are computed. */

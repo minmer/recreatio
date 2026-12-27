@@ -26,7 +26,8 @@ type Words = (key: string, params?: Readonly<Record<string, string | number>>) =
 /** Every code of the studio's store — each has its words (the check reads this list). */
 export const STUDIO_ERROR_CODES = Object.keys({
   noStudio: 1, notFound: 1, wrongKind: 1, notInSession: 1, noAudio: 1, channelsDiffer: 1, audioUnopenable: 1, audioMismatch: 1,
-  tooBig: 1, notSession: 1, newerFormat: 1, brokenFile: 1, noJson: 1, recoveredNoTrack: 1, trackOfOtherSession: 1, noGzip: 1
+  tooBig: 1, notSession: 1, newerFormat: 1, brokenFile: 1, noJson: 1, recoveredNoTrack: 1, trackOfOtherSession: 1, noGzip: 1,
+  noConsent: 1, notFinished: 1, publishedElsewhere: 1, voiceInside: 1, voiceOld: 1, scoreGone: 1, scoreAway: 1
 } satisfies Record<StudioErrorCode, 1>) as StudioErrorCode[];
 
 /** The codes `music/score/*` throws as `Error.message` (`score.<code>`). */

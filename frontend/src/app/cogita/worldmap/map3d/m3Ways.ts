@@ -10,12 +10,15 @@
  *              empty, there it costs one texture read
  *   built      once per island (the strands never change with a choice, the zoom or the learner); what is walked or coloured is one
  *              byte per piece (`wayState`), eased with everything that glides (GLIDE_MS)
- *   sharp      lines, not a picture of lines: the same clean edge at every zoom; far away never thinner than WAY_MIN_PX
+ *   sharp      lines, not a picture of lines: the same clean edge at every zoom; far away never thinner than WAY_MIN_PX (paved:
+ *              WAY_MIN_PAVED_PX)
+ *   paved      2026-12-27 — a walked way is paved and twice as wide; where it meets a trodden one the pixel belongs to the way whose
+ *              edge is further outside (the distance less the half width), so a trodden way never cuts into the stones
  * </code>
  */
 
 import { straighten, type GroundWays } from '../regions/rgWays';
-import { WAY_MIN_PX, WAY_W } from './m3Own';
+import { PAVING, WAY_MIN_PAVED_PX, WAY_MIN_PX, WAY_W } from './m3Own';
 
 export interface WayField {
   readonly x0: number; readonly y0: number; readonly cell: number; readonly w: number; readonly h: number;
@@ -55,8 +58,8 @@ export function wayFieldOf(strands: GroundWays['strands']): WayField | null {
   let out: WayField | null = null;
   if (segs.length > 0) {
     const span = Math.max(x1 - x0, y1 - y0, 1);
-    /* The reach: a way with its edge close up, and WAY_MIN_PX wide where the whole island lies in a phone's width. */
-    const reach = Math.max(WAY_W.walked * 0.5 + 6, Math.min(36, (span / 340) * WAY_MIN_PX * 0.5 * 1.7));
+    /* The reach: a way with its edge close up, and a paved one as wide as it is from afar where the whole island lies in a phone's width. */
+    const reach = Math.max(WAY_W.walked * 0.5 + 6, Math.min(48, (span / 340) * WAY_MIN_PAVED_PX * 0.5 * 1.5));
     const cell = Math.max(28, reach * 1.6, span / 420);
     x0 -= reach + 1; y0 -= reach + 1;
     const w = Math.ceil((x1 + reach + 1 - x0) / cell), h = Math.ceil((y1 + reach + 1 - y0) / cell);
@@ -130,12 +133,26 @@ uniform vec3 uWayEarth;
 uniform vec3 uWayWorn;
 uniform vec3 uWayLit;
 const float WAY_HALF = ${(WAY_W.unwalked / 2).toFixed(3)};
-const float WAY_HALF_WORN = ${(WAY_W.walked / 2).toFixed(3)};
+const float WAY_HALF_PAVED = ${(WAY_W.walked / 2).toFixed(3)};
 const float WAY_MIN_PX = ${WAY_MIN_PX.toFixed(3)};
+const float WAY_MIN_PAVED = ${WAY_MIN_PAVED_PX.toFixed(3)};
+const float WAY_STONE = ${PAVING.stone.toFixed(3)};
+/* Paving stones of every shape: how far the joint is (0: on it), and the stone's own shade (0 … 1). */
+vec2 paving(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  float a = 8.0, b = 8.0, id = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 o = vec2(float(x), float(y)), c = i + o;
+    vec2 v = o + 0.5 + 0.6 * (vec2(hash21(c), hash21(c + 17.3)) - 0.5) - f;
+    float d = dot(v, v);
+    if (d < a) { b = a; a = d; id = hash21(c + 5.7); } else if (d < b) b = d;
+  }
+  return vec2(sqrt(b) - sqrt(a), id);
+}
 /*
   The ground's colour with the way that lies here (col unchanged where none does). g: the ground point, gx/gy: its change per pixel,
   blade: the grass here (1 on average) — the way is trodden into the same grass: its edge frays where blades grow in, its middle is
-  bare earth, the grass beside it a little pressed. A walked way: the same, a little barer and wider. Coloured: the same way, tinted.
+  bare earth, the grass beside it a little pressed. A walked way (look.x): paved, twice as wide. Coloured: the same way, tinted.
 */
 vec3 withWays(vec3 col, vec2 g, vec2 gx, vec2 gy, float blade) {
   vec2 q = (g - uWayBox.xy) / uWayBox.z;
@@ -143,8 +160,11 @@ vec3 withWays(vec3 col, vec2 g, vec2 gx, vec2 gy, float blade) {
   vec4 c = texelFetch(uWayCells, ivec2(q), 0) * 255.0 + 0.5;
   int n = int(c.a);
   if (n == 0) return col;
-  int first = int(c.r) + 256 * int(c.g) + 65536 * int(c.b), at = first;
-  float best = 1e12;
+  int first = int(c.r) + 256 * int(c.g) + 65536 * int(c.b);
+  /* How much nearer the edge of a paved way is than that of a trodden one at the same distance. */
+  float more = max(WAY_HALF_PAVED - WAY_HALF, 0.5 * (WAY_MIN_PAVED - WAY_MIN_PX) * uDpr * sqrt(abs(gx.x * gy.y - gx.y * gy.x)));
+  float best = 1e6, d = 1e6;
+  vec4 st = vec4(0.0);
   vec2 r = vec2(1.0, 0.0);
   for (int i = 0; i < ${WAY_MAX}; i++) {
     if (i >= n) break;
@@ -152,31 +172,44 @@ vec3 withWays(vec3 col, vec2 g, vec2 gx, vec2 gy, float blade) {
     vec4 s = texelFetch(uWaySegs, ivec2(e % ${WAY_ROW}, e / ${WAY_ROW}), 0);
     vec2 ab = s.zw - s.xy, ap = g - s.xy;
     vec2 v = ap - ab * clamp(dot(ap, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-    float d2 = dot(v, v);
-    if (d2 < best) { best = d2; at = e; r = v; }
+    float dv = length(v);
+    if (dv - more >= best) continue;
+    vec4 se = texelFetch(uWayState, ivec2(e % ${WAY_ROW}, e / ${WAY_ROW}), 0);
+    float edge = dv - more * mix(se.b, se.r, uWayK);
+    if (edge < best) { best = edge; d = dv; r = v; st = se; }
   }
-  float d = sqrt(best);
   if (d >= uWayBox.w) return col;
-  vec4 st = texelFetch(uWayState, ivec2(at % ${WAY_ROW}, at / ${WAY_ROW}), 0);
   vec2 look = mix(st.ba, st.rg, uWayK);
   /* How many world units one pixel spans ACROSS the way (seen flat, a way running away from the eye does not grow wider). */
   vec2 across = d > 1e-3 ? r / d : vec2(0.70710678);
   float px = max(length(vec2(dot(across, gx), dot(across, gy))), 1e-5);
   float near = 1.0 - smoothstep(0.45, 1.6, px * uDpr);
-  float own = mix(WAY_HALF, WAY_HALF_WORN, look.x), want = max(own, 0.5 * WAY_MIN_PX * uDpr * px), hw = min(want, uWayBox.w * 0.8);
-  float fray = near * ((vnoise(g / 6.5) - 0.5) * 1.5 + (vnoise(g / 2.1 + 31.0) - 0.5) * 0.9 + (blade - 1.0) * 0.9) * (1.0 - 0.35 * look.x);
-  float e = d + fray, soft = max(px * 0.75, near * 0.9);
+  float own = mix(WAY_HALF, WAY_HALF_PAVED, look.x), want = max(own, 0.5 * mix(WAY_MIN_PX, WAY_MIN_PAVED, look.x) * uDpr * px), hw = min(want, uWayBox.w * 0.8);
+  float fray = near * ((vnoise(g / 6.5) - 0.5) * 1.5 + (vnoise(g / 2.1 + 31.0) - 0.5) * 0.9 + (blade - 1.0) * 0.9) * (1.0 - 0.9 * look.x);
+  float e = d + fray, soft = max(px * 0.75, near * mix(0.9, 0.3, look.x));
   float body = (1.0 - smoothstep(hw - soft, hw + soft, e)) * (hw / want);
   /* The pressed grass beside it: darker, never a line. */
   float rim = (1.0 - smoothstep(hw, min(hw + max(2.4, px * 1.5), uWayBox.w), d)) * (hw / want);
   if (rim + body <= 0.002) return col;
   col *= 1.0 - 0.2 * rim;
   float mid = 1.0 - smoothstep(0.1, 0.95, d / hw);
-  vec3 earth = mix(uWayEarth, uWayWorn, look.x);
+  vec3 earth = uWayEarth;
   earth *= 1.0 + near * (0.1 * (vnoise(g / 4.0 + 9.0) - 0.5) + 0.07 * (vnoise(g / 1.1) - 0.5));
-  earth *= mix(1.0, blade, near * mix(0.3, 0.12, look.x) * (1.0 - 0.6 * mid));
+  earth *= mix(1.0, blade, near * 0.3 * (1.0 - 0.6 * mid));
   earth *= 0.94 + 0.08 * mid;
-  earth = mix(earth, uWayLit * (0.94 + 0.08 * mid), 0.92 * look.y);
+  /* The paving: stones with their joints between two rows of kerb; from afar one even band. */
+  float stone = 1.0;
+  if (look.x > 0.0) {
+    float seen = 1.0 - smoothstep(WAY_STONE / ${(PAVING.px * 2).toFixed(1)}, WAY_STONE / ${PAVING.px.toFixed(1)}, px * uDpr);
+    if (seen > 0.0) {
+      vec2 p = paving(g / WAY_STONE);
+      float line = max(0.05, 0.6 * px / WAY_STONE), kerb = smoothstep(hw - 1.5, hw - 1.1, d), joint = 1.0 - smoothstep(line, line + 0.12, p.x);
+      float slab = mix((0.92 + 0.15 * p.y) * (1.0 - 0.38 * joint), 0.8, kerb);
+      stone = mix(1.0, slab, seen);
+    }
+    earth = mix(earth, uWayWorn * stone, look.x);
+  }
+  earth = mix(earth, uWayLit * mix(0.94 + 0.08 * mid, stone, look.x), 0.92 * look.y);
   return mix(col, earth, body);
 }
 `;

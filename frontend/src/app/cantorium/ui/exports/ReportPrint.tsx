@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 import { fmtNumber, useT } from '../../../core/i18n';
 import { Modal } from '../../../ui/Modal';
 import { reasonText } from '../../dsp/suggest/words';
+import { targetWords } from '../rowNames';
 import { noteName, reportSummary, REPORT_COLUMNS, type ReportRow } from './report';
 import './exports.css';
 
@@ -93,7 +94,7 @@ export default function ReportPrint({ title, rows, onClose }: { title: string; r
                         <td>{num(r.measure)}</td>
                         <td>{num(r.beat, 1)}</td>
                         <td className="is-text">{r.syllable ?? ''}</td>
-                        <td>{r.targetCents === null ? '' : noteName(r.targetCents, names)}</td>
+                        <td>{r.targetCents === null ? '' : targetWords(t, noteName(r.targetCents, names), r.transpose === 0 ? null : noteName(r.targetCents - 100 * r.transpose, names), r.transpose)}</td>
                         <td>{r.sungCents === null ? '' : noteName(r.sungCents, names)}</td>
                         <td>{num(r.errorCents)}</td>
                         <td>{num(r.correctedCents)}</td>

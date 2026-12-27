@@ -22,6 +22,9 @@ import { dbText, dbtpText, lufsText, timeText } from './mixWords';
 import { Strip } from './Strip';
 import { useMixer, type Mixer } from './useMixer';
 import { useStudioIndex, type ModeProps } from '../modeProps';
+import { rowName } from '../rowNames';
+import { useBase } from '../session/baseVoices';
+import { baseName, MixGuests } from './MixGuests';
 import { sessionPath } from '../paths';
 import './mix.css';
 
@@ -95,13 +98,17 @@ export function MixMode({ me, studio, sessionId, canWrite }: ModeProps) {
 function MixScreen({ me, studio, index, sessionId, canWrite, t }: Pick<ModeProps, 'me' | 'studio' | 'sessionId' | 'canWrite'> & { index: ReturnType<typeof useStudioIndex>; t: ReturnType<typeof useT> }) {
   const session = index.sessions.get(sessionId)!;
   const tracks = index.tracksOf.get(sessionId) ?? [];
+  /* Outside the mixer a row goes by its whole name: voice, singer, octave. */
+  const named = tracks.map((tr) => ({ ...tr, doc: { ...tr.doc, name: rowName(t, index, tr.id) } }));
   const mixDoc = index.mixes.get(sessionId)?.doc;
-  const mixer = useMixer({ store: studio.store, session, tracks, takes: index.takes, mixDoc, canWrite, t });
+  const mixer = useMixer({ store: studio.store, session, tracks, takes: index.takes, mixDoc, base: useBase(), canWrite, t });
   const [boxRef, width] = useWidth();
   const narrow = width > 0 && width < NARROW_PX;
   const [selected, setSelected] = useState<string>(() => tracks[0]?.id ?? 'bus');
   const [dialog, setDialog] = useState<Dialog>(null);
-  const chosen = tracks.find((tr) => tr.id === selected) ?? null;
+  /* My tracks and the finished voices of the base beside them. */
+  const strips = [...tracks.map((tr) => ({ track: tr, name: rowName(t, index, tr.id) })), ...mixer.guests.map((g) => ({ track: g.track, name: g.now.voice === undefined ? g.track.doc.name : baseName(t, g.now.voice) }))];
+  const chosen = strips.find((x) => x.track.id === selected) ?? null;
   const states = mixer.states;
   const unrendered = tracks.filter((tr) => states[tr.id] === 'unrendered' || states[tr.id] === 'rendering').length;
 
@@ -129,18 +136,19 @@ function MixScreen({ me, studio, index, sessionId, canWrite, t }: Pick<ModeProps
       {mixer.error !== null && <p className="wk-error" role="alert">{mixer.error}</p>}
       {!canWrite && <p className="ct-mx-quiet">{t('cantoriumMix.readOnly')}</p>}
       {unrendered > 0 && <p className="ct-mx-quiet" data-ct-mx-unrendered={unrendered}>{t('cantoriumMix.unrendered', { count: unrendered })}</p>}
-      {tracks.length === 0 && <p className="wk-note">{t('cantoriumMix.noTracks')}</p>}
+      <MixGuests mixer={mixer} tracks={tracks} canWrite={canWrite} />
+      {strips.length === 0 && <p className="wk-note">{t('cantoriumMix.noTracks')}</p>}
 
-      {!mixer.ready && tracks.length > 0
-        ? <Loading shape="list" rows={Math.min(6, tracks.length)} />
+      {!mixer.ready && strips.length > 0
+        ? <Loading shape="list" rows={Math.min(6, strips.length)} />
         : (
           <div className="ct-mx-console" role="group" aria-label={t('cantoriumMix.console')}>
-            {tracks.map((tr) => {
+            {strips.map(({ track: tr, name }) => {
               const chain = mixer.chainOf(tr);
               return (
                 <Strip
-                  key={tr.id} id={tr.id} name={tr.doc.name} role={tr.doc.role} chain={chain} fallbackGain={fullChain(tr.doc.role).gainDb}
-                  state={states[tr.id] ?? 'loading'} peakDb={mixer.summary?.tracks[tr.id]?.peakDb ?? null} selected={selected === tr.id} narrow={narrow}
+                  key={tr.id} id={tr.id} name={name} role={tr.doc.role} chain={chain} fallbackGain={fullChain(tr.doc.role).gainDb}
+                  state={mixer.guests.some((g) => g.track.id === tr.id) && states[tr.id] === 'empty' ? 'silent' : states[tr.id] ?? 'loading'} peakDb={mixer.summary?.tracks[tr.id]?.peakDb ?? null} selected={selected === tr.id} narrow={narrow}
                   meterRef={mixer.meterRef(tr.id)} onChange={(c) => mixer.setChain(tr.id, c)} onSelect={() => setSelected(tr.id)}
                 />
               );
@@ -168,14 +176,14 @@ function MixScreen({ me, studio, index, sessionId, canWrite, t }: Pick<ModeProps
           ? <BusPanel bus={mixer.bus} defaults={fullBus()} last={mixer.summary} onChange={mixer.setBus} onReset={mixer.resetBus} />
           : (
             <ChainPanel
-              key={chosen.id} name={chosen.doc.name} chain={mixer.chainOf(chosen)} stats={mixer.summary?.tracks[chosen.id]?.stats ?? null}
-              defaults={fullChain(chosen.doc.role)} hasGrid={session.doc.score !== undefined} onChange={(c) => mixer.setChain(chosen.id, c)} onReset={() => mixer.resetChain(chosen)}
-              model={mixer.modelOf(chosen.id)} onModel={(on) => mixer.setModel(chosen, on)} onPreview={(k) => { void mixer.preview(chosen, k); }}
+              key={chosen.track.id} name={chosen.name} chain={mixer.chainOf(chosen.track)} stats={mixer.summary?.tracks[chosen.track.id]?.stats ?? null}
+              defaults={fullChain(chosen.track.doc.role)} hasGrid={session.doc.score !== undefined} onChange={(c) => mixer.setChain(chosen.track.id, c)} onReset={() => mixer.resetChain(chosen.track)}
+              model={mixer.modelOf(chosen.track.id)} onModel={(on) => mixer.setModel(chosen.track, on)} onPreview={(k) => { void mixer.preview(chosen.track, k); }}
             />
           ))}
 
       <Suspense fallback={null}>
-        {dialog === 'exports' && <ExportsPanel studio={studio} session={session} tracks={tracks} takes={index.takes} mixer={mixer} onClose={() => setDialog(null)} />}
+        {dialog === 'exports' && <ExportsPanel studio={studio} session={session} tracks={named} takes={index.takes} mixer={mixer} onClose={() => setDialog(null)} />}
         {dialog === 'publish' && <PublishDialog me={me} studio={studio} session={session} tracks={tracks} mixer={mixer} onClose={() => setDialog(null)} />}
         {dialog === 'session' && <SessionFileDialog studio={studio} session={session} onClose={() => setDialog(null)} />}
         {dialog === 'import' && <SessionImportDialog studio={studio} onClose={() => setDialog(null)} onImported={(id) => { setDialog(null); window.location.hash = sessionPath(studio.library.libraryId, id, 'mix'); }} />}

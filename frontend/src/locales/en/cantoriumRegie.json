@@ -107,7 +107,7 @@
     "weak": "enough takes; for the weak places the retake list helps more"
   },
   "map": {
-    "tile": "Bar {bar}, {words}: {state}"
+    "tile": "Line {n}, bar {bar}, {words}: {state}"
   },
   "state": {
     "good": "good",
@@ -137,7 +137,10 @@
     "release": "Give it back",
     "releaseNote": "The Cantorium may choose here again.",
     "again": "Sing it again",
-    "listed": "It is on the retake list."
+    "listed": "It is on the retake list.",
+    "line": "Line {n} · bar {bar}",
+    "note": "note",
+    "reach": "There is no clean change nearer, so the other take plays from bar {from} to bar {to}."
   },
   "misplaced": {
     "far": "{take} seems to lie in the wrong place: {count} of its {of} notes are more than 0.4 s from the written ones. It is not judged.",
@@ -349,14 +352,10 @@
       "noise": "A little closer to the microphone.",
       "unsteady": "Hold {word} calmly."
     },
-    "compareWhy": "The best new round against what played before. Only your answer puts it in place.",
     "apart": "The new recording sounds clearly different from the old session (tone, distance or room). A single phrase would stand out.",
     "longer": "Sing a longer passage",
-    "longerNote": "Bars {from}–{to}",
-    "anyway": "Go on anyway",
     "stop": "Stop",
     "stuck": "Many rounds, and it is not getting better. That is normal; more attempts rarely help now.",
-    "notYetWhy": "None of these rounds beats what is there already. The old version stays.",
     "ideaPause": "Take a break and drink something.",
     "ideaSlow": "Practise it slowly first, or in a lower key.",
     "toPractice": "To practice",
@@ -381,12 +380,32 @@
       "other": "{count} places"
     },
     "sing": "Sing it again",
-    "how": "One press, then your hands are free: the music starts a little earlier, recording begins and ends by itself, and it comes round again.",
     "rounds": "Rounds",
     "melody": "Play the melody once first",
     "headphones": "Microphone and headphones",
     "entry": "Bar {bar}, {words}:",
     "now": "This one now",
-    "dropped": "It stays as it is."
+    "dropped": "It stays as it is.",
+    "roundN": "Round {n}",
+    "before": "As it was",
+    "askEach": "Ask me after every round",
+    "placed": "It is in its place now.",
+    "noJoin": "Kept as a take. It cannot be joined cleanly here, so the place stays as it was."
+  },
+  "border": {
+    "edit": "Correct where the lines end",
+    "done": "Done",
+    "how": "Tap between two words. It holds for every voice of the session.",
+    "set": "A new line begins with “{word}”",
+    "take": "Join the lines before “{word}”"
+  },
+  "width": {
+    "word": "just the word",
+    "near": "with neighbours",
+    "line": "the line"
+  },
+  "range": {
+    "label": "Words to sing again",
+    "how": "Only the marked words are recorded. Tap a word to make the piece longer or shorter."
   }
 }

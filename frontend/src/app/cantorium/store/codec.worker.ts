@@ -1,12 +1,14 @@
 /**
  * 2026-12-25 — THE STUDIO'S CODING WORKER (`store/audio.ts`): FLAC encoding and decoding of takes, renders and room tone off the
- * page's thread. One job per message; the answer names the job. No DOM.
+ * page's thread; the small copy for listening too. One job per message; the answer names the job. No DOM.
  */
 
 import { decodeFlac, encodeFlac } from '../dsp/codec/flac';
+import { encodeMp3 } from '../dsp/codec/mp3';
 
 export type CodecJob =
   | { readonly op: 'encode'; readonly channels: Float32Array[]; readonly sr: number; readonly bits: 16 | 24 }
+  | { readonly op: 'listen'; readonly channels: Float32Array[]; readonly kbps: 128 | 192 }
   | { readonly op: 'decode'; readonly bytes: Uint8Array };
 
 export type CodecRequest = CodecJob & { readonly id: number };
@@ -23,8 +25,8 @@ const scope = self as unknown as { onmessage: ((e: MessageEvent<CodecRequest>) =
 scope.onmessage = (e) => {
   const job = e.data;
   try {
-    if (job.op === 'encode') {
-      const bytes = encodeFlac(job.channels, job.sr, job.bits);
+    if (job.op !== 'decode') {
+      const bytes = job.op === 'listen' ? encodeMp3(job.channels, 48000, job.kbps) : encodeFlac(job.channels, job.sr, job.bits);
       scope.postMessage({ id: job.id, bytes }, [bytes.buffer as ArrayBuffer]);
     } else {
       const audio = decodeFlac(job.bytes);

@@ -59,7 +59,7 @@ function sentences(line: Line): ShowLine[] {
   }
   close();
   /* Pieces of one sentence that the match divided are one segment again. */
-  return out.map((l) => ({ ...l, segs: l.segs.reduce<ShowSeg[]>((all, s) => { const b = all[all.length - 1]; if (b !== undefined && b.mark === undefined && !s.cross && b.style === s.style) all[all.length - 1] = { ...b, text: `${b.text} ${s.text}`, ...(s.mark === undefined ? {} : { mark: s.mark }) }; else all.push(s); return all; }, []) }));
+  return out.map((l) => ({ ...l, segs: l.segs.reduce<ShowSeg[]>((all, s) => { const b = all[all.length - 1]; if (b !== undefined && b.mark === undefined && !s.cross && b.style === s.style) all[all.length - 1] = { ...b, text: `${b.text} ${s.text}`, ...(s.mark === undefined ? {} : { mark: s.mark }) }; else all.push(s); return all; }, []) })); // i18n-ignore — the words of the text itself
 }
 const plainLine = (l: Line): ShowLine => ({ segs: l.segs.map((s) => ({ ...s, text: s.text.replace(/\s+/g, ' ').trim() })), ...(l.second ? { second: true } : {}), ...(l.role === undefined ? {} : { role: l.role }) });
 /** A line whose text still holds blank lines (a reading nobody divided) as its paragraphs. */

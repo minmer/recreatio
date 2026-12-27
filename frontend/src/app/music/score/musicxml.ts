@@ -13,7 +13,7 @@
  * repeats and jumps (not expanded), articulations, slurs, layout. Errors are stable codes: `score.badXml`, `score.notMusicXml`.
  */
 
-import type { DynamicMark, KeySignature, Measure, Score, ScoreLyric, ScoreNote, ScorePart, ScoreVoice, Syllabic, TempoPoint, TimeSignature } from './score';
+import type { BreakMark, DynamicMark, KeySignature, Measure, Score, ScoreLyric, ScoreNote, ScorePart, ScoreVoice, Syllabic, TempoPoint, TimeSignature } from './score';
 import { child, childrenOf, numberOf, parseXml, textOf, type XmlElement } from './xml';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };

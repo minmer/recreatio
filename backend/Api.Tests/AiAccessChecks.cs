@@ -207,7 +207,7 @@ internal static class AiAccessChecks
                 && formatLast.NextPart is null && formatLast.Contents.Count == 0,
                 "MCP get_import_format: the page format part by part — the first with the contents (each module kind and its part), the last without a next part");
             static string Fails(Action run) { try { run(); return "ran"; } catch (ModelContextProtocol.McpException e) { return e.Message.Split(':')[0]; } }
-            check(Fails(() => AiMcpTools.GetImportFormat("nie-ma")) == "not_found" && Fails(() => AiMcpTools.GetImportFormat("library", 0)) == "not_found" && Fails(() => AiMcpTools.GetImportFormat("library", 2)) == "not_found",
+            check(Fails(() => AiMcpTools.GetImportFormat("nie-ma")) == "not_found" && Fails(() => AiMcpTools.GetImportFormat("library", 0)) == "not_found" && Fails(() => AiMcpTools.GetImportFormat("library", AiMcpTools.GetImportFormat("library").Parts + 1)) == "not_found",
                 "MCP get_import_format: an unknown format or part says not_found");
             check(AiMcp.Instructions.Contains("list_import_formats") && AiMcp.Instructions.Contains("get_import_format"), "MCP instructions: read the format before preparing an import");
             /* 2026-11-15 — die Seiten der freigegebenen Bereiche: die Worte eines Bausteins, ohne Kennungen, Tags und Bildverweise. */

@@ -195,7 +195,7 @@ export function problemLine(p: Problem): string {
  * Der Plan: `current` ist, was gilt (eigene und eingebaute, `effectiveEntities`), `owned`, was diese Sammlung gespeichert
  * hat — nur das lässt sich löschen.
  */
-export function planLiturgyImport(doc: unknown, current: readonly LitEntity[], owned?: readonly LitEntity[]): LiturgyPlan | { error: string } {
+export function planLiturgyImport(doc: unknown, current: readonly LitEntity[], owned?: readonly LitEntity[], hand: { readonly live?: boolean } = {}): LiturgyPlan | { error: string } {
   const read = readLiturgyDoc(doc);
   if ('error' in read) return read;
   const warnings = [...read.warnings];
@@ -309,6 +309,15 @@ export function planLiturgyImport(doc: unknown, current: readonly LitEntity[], o
       for (const [key, value] of Object.entries(given)) {
         if (key === 'id' || key === 'entity_type') continue;
         if (value === null) delete record[key]; else record[key] = value;
+      }
+      /* 2026-12-27 — whether an edition may be shown live is said by its owner at the edition itself, never by a file: an import leaves it as it is. */
+      if (before.entity_type === 'text_edition' && hand.live !== true) {
+        const was = before.permitted_usage.includes('live'), usage = Array.isArray(record.permitted_usage) ? record.permitted_usage as unknown[] : null;
+        if (usage !== null && usage.includes('live') !== was) record.permitted_usage = was ? [...usage, 'live'] : usage.filter((u) => u !== 'live');
+        const devices = record.live_devices;
+        if (before.live_devices === undefined) delete record.live_devices; else record.live_devices = before.live_devices;
+        if ((usage !== null && usage.includes('live') !== was) || devices !== before.live_devices) warnings.push(t('liturgy.json.warn.liveKept', { id }));
+        if (Array.isArray(record.permitted_usage) && record.permitted_usage.length === 0) record.permitted_usage = before.permitted_usage;
       }
     } else {
       if (typeof given.entity_type !== 'string' || !TYPES.includes(given.entity_type as EntityType)) {
@@ -516,7 +525,8 @@ export const NOTE_KEYS = ['type', 'text', 'at', 'source'] as const;
 export const VARIANT_KEYS = ['id', 'replaces', 'text', 'when', 'source'] as const;
 export const RANGE_KEYS = ['start_verse', 'end_verse'] as const;
 export const REF_KEYS = ['id', 'type'] as const;
-export const SLOT_KEYS = ['name', 'label', 'required', 'conditions', 'resource_ref', 'source_order', 'doxology', 'antiphon_repeat'] as const;
+export const SLOT_KEYS = ['name', 'label', 'required', 'conditions', 'resource_ref', 'source_order', 'doxology', 'antiphon_repeat', 'explanation'] as const;
+export const ALTERNATIVE_KEYS = ['id', 'antiphon_ref', 'label', 'when'] as const;
 export const CONDITION_KEYS = ['dates', 'seasons', 'weekdays', 'psalter_weeks', 'weeks', 'observances', 'commemorations', 'scopes', 'hours', 'sunday_cycles', 'weekday_cycles', 'vespers', 'psalmody', 'common', 'te_deum', 'after_invitatory', 'edition_id', 'language', 'office_cycle', 'from', 'until'] as const;
 export const DATE_RULES = ['fixed', 'easter', 'advent', 'christmas-sunday', 'baptism', 'nth-weekday', 'sunday-after', 'date'] as const;
 export const RULE_ACTIONS = ['date_override', 'transfer', 'replace', 'omit'] as const;
@@ -571,6 +581,19 @@ const liturgySample = () => {
         antiphon_ref: 'sample.antiphon', antiphon_repeat: 'around', doxology: true, source_layer: 'psalter', target_context: { hours: ['lauds'], weekdays: [1], psalter_weeks: [1] }, authority_reference: s('authority')
       },
       {
+        entity_type: 'text_resource', id: 'sample.hymn', title: s('hymnTitle'), resource_type: 'hymn', edition_id: 'sample.edition', language: 'pl-PL', complete: true,
+        text: `${s('line', { n: 1 })}\n${s('line', { n: 2 })}\n\n${s('refrain')}\n\n${s('line', { n: 3 })}\n${s('line', { n: 4 })}`,
+        layout: [
+          { text: s('line', { n: 1 }), label: '1', end: 'line' }, { text: s('line', { n: 2 }), end: 'stanza' }, { text: s('refrain'), kind: 'response', label: 'Ref.', end: 'stanza' },
+          { text: s('line', { n: 3 }), label: '2', end: 'line' }, { text: s('line', { n: 4 }), end: 'stanza' }
+        ]
+      },
+      { entity_type: 'text_resource', id: 'sample.hymn.folk', title: s('folkTitle'), resource_type: 'hymn', edition_id: 'sample.edition', language: 'pl-PL', complete: true, text: s('folk', { n: 1 }) + '\n' + s('folk', { n: 2 }), layout: [{ text: s('folk', { n: 1 }), label: '1', end: 'line' }, { text: s('folk', { n: 2 }), end: 'stanza' }] },
+      {
+        entity_type: 'liturgical_assignment', id: 'sample.lauds.hymn', title: s('hymnAssignment'), slot_name: 'hymn', resource_ref: { id: 'sample.hymn' }, alternatives: [{ id: 'sample.hymn.folk', label: s('folkLabel') }],
+        source_layer: 'psalter', target_context: { hours: ['lauds'], weekdays: [1], psalter_weeks: [1] }, authority_reference: s('authority')
+      },
+      {
         entity_type: 'calendar_observance', id: 'sample.patron', title: s('observance'), precedence_class: 4, liturgical_rank: 'solemnity',
         date_rule: { r: 'fixed', month: 9, day: 29 }, calendar_scope: 'parish.sample', liturgical_color: 'white', first_vespers: true, authority_reference: s('authority')
       }
@@ -614,6 +637,7 @@ const PARTS_JSON: JsonNode = {
   text: () => [
     t('liturgy.json.parts.range'), keyLines(listed(RANGE_KEYS, 'range')),
     '', t('liturgy.json.parts.ref'), keyLines(listed(REF_KEYS, 'ref')),
+    '', t('liturgy.json.parts.alternatives'), keyLines(listed(ALTERNATIVE_KEYS, 'alternative')),
     '', t('liturgy.json.parts.slot'), keyLines(listed(SLOT_KEYS, 'slot', { source_order: quoted(LAYERS), antiphon_repeat: quoted(ANTIPHON_REPEATS) })),
     '', t('liturgy.json.parts.conditions'), keyLines(listed(CONDITION_KEYS, 'cond', { seasons: quoted(SEASONS), hours: quoted(HOURS) })),
     '', t('liturgy.json.parts.date'), ...DATE_RULES.map((r) => `  ${t(`liturgy.json.date.${r}`)}`),

@@ -57,7 +57,8 @@
     "unrendered": "Poprawki niewyrenderowane",
     "rendering": "Poprawki się renderują",
     "loading": "Otwieram",
-    "empty": "Brak ujęcia"
+    "empty": "Brak ujęcia",
+    "silent": "Cisza"
   },
   "strip": {
     "meter": "Poziom: {name}",
@@ -307,34 +308,10 @@
     }
   },
   "publish": {
-    "title": "Opublikuj w Bibliotece",
-    "library": "Biblioteka",
-    "noLibrary": "Nie ma Biblioteki, do której możesz pisać. Nagranie przyjmie Biblioteka obszaru, który edytujesz.",
-    "piece": "Utwór",
-    "noPiece": "Bez utworu",
-    "scorePiece": "{title} (z nut)",
-    "recordingTitle": "Tytuł nagrania",
-    "performers": "Wykonawcy",
-    "performersHint": "Imiona i nazwiska, oddzielone przecinkami",
-    "year": "Rok",
-    "voicing": "Obsada",
-    "voicingHint": "np. SATB z VP",
-    "stems": "Opublikuj też ślady",
-    "stemsNote": {
-      "one": "{count} głos jako osobna ścieżka nagrania",
-      "few": "{count} głosy, każdy jako osobna ścieżka nagrania",
-      "many": "{count} głosów, każdy jako osobna ścieżka nagrania",
-      "other": "{count} głosu, każdy jako osobna ścieżka nagrania"
-    },
     "targetNote": {
       "demo": "Miks idzie jako demo (−14 LUFS, −1 dBTP), zapieczętowany jako FLAC 24 bity.",
       "master": "Miks idzie jako master (bez limitera), zapieczętowany jako FLAC 24 bity."
-    },
-    "go": "Opublikuj",
-    "whole": "Całość",
-    "done": "Nagranie jest w Bibliotece.",
-    "open": "Otwórz nagranie",
-    "close": "Zamknij"
+    }
   },
   "session": {
     "title": "Sesja jako plik",
@@ -398,5 +375,17 @@
       "denoise": "Model odszumiania",
       "align-A": "Dopasowanie tekstu"
     }
+  },
+  "guests": {
+    "title": "Głosy z szerszego kręgu w tym miksie",
+    "add": "Dodaj gotowy głos",
+    "addOne": "{name} ({circle})",
+    "drop": "Wyjmij z miksu",
+    "dropName": "Wyjmij {name} z miksu",
+    "replaced": "Jest już nowsza wersja tego głosu. Miks nadal gra tę, z którą powstał.",
+    "replacedSilent": "Jest już nowsza wersja tego głosu. Starej nie ma już na tym urządzeniu, więc tu milczy.",
+    "take": "Weź nową",
+    "gone": "Ten głos usunięto tam, gdzie był. W miksie milczy.",
+    "unread": "Tego głosu nie da się teraz odczytać. W miksie milczy."
   }
 }

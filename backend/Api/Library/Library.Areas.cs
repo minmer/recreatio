@@ -194,7 +194,9 @@ public static partial class Library
             areaId = Ids.ToText(library.Value.AreaId),
             nameSealed = Base64Url.Encode(name),
             nameEpoch,
-            entries
+            entries,
+            /* 2026-12-27 (0162) — the voices of singers who agreed (`Library.Voices.cs`): a reader without an account shows no other. */
+            voices = await VoiceFilesAsync(connection, id, ctx.RequestAborted)
         });
     }
 

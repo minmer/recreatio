@@ -5,6 +5,9 @@
  * (debounced, the newest only) and swapped into the playing mix at the same place, the mix document saved a second after the last
  * change (only with write access; flushed on leaving), and the meters following the playhead.
  *
+ * FINISHED VOICES OF THE BASE (2026-12-27, `session/baseVoices.ts`) stand among the tracks as guests (id `base:<line>`): the mix only
+ * points at their files (`MixDoc.voices`). A replaced one keeps playing as it was mixed until the new one is taken; one that is gone is silent.
+ *
  * THE DENOISE MODEL (DeepFilterNet3, `models/ortClient.ts` `denoiseModel`) is called FROM THE MAIN THREAD — `ortClient` runs its own
  * worker; the mix worker gives the track's input (`client.input`), the model's result goes back (`client.setDenoised`) and stands in
  * for the chain's own gating. It is offered only when installed (`models/loader.ts` `isCached` on its files) and allowed
@@ -25,16 +28,19 @@ import { denoiseModel } from '../../models/ortClient';
 import { modelById } from '../../models/registry';
 import { isAllowed, readSettings, subscribeSettings } from '../../models/settings';
 import type { Doc } from '../../store/docs';
-import type { MixDoc, SessionDoc, TakeDoc, TrackDoc } from '../../store/model';
+import type { MixDoc, MixVoice, SessionDoc, TakeDoc, TrackDoc } from '../../store/model';
 import { saveMix } from '../../store/sessions';
 import { errorWords } from '../errors';
+import { baseMaster, mixVoiceNow, mixVoiceOf, type Base, type BaseVoice, type MixVoiceNow } from '../session/baseVoices';
 import { fullBus, fullChain, usesDenoiseModel, withDenoiseModel } from './chainEdit';
 import type { DenoiseModelState } from './ChainPanel';
 import { envelopeDb, fitLength, MIX_RATE, voiceCutDb } from './mixAudio';
-import type { MixResult, MixTrack } from './mixEngine';
+import type { MixResult, MixTrack, TrackInput } from './mixEngine';
 import { MixPlayer } from './mixPlayer';
 import { loadSessionRoomTone, loadTrackSource, sourceSignature, type FinalRenderer, type SourceState } from './mixSources';
 
+/** A track of the console: mine, or a guest. */
+type Row = Pick<Doc<TrackDoc>, 'id' | 'doc'>;
 export type StripState = SourceState | 'loading' | 'rendering';
 
 interface MixSummary {
@@ -83,13 +89,20 @@ async function denoiseModelReady(): Promise<boolean> {
   }
 }
 
+/** A finished voice of the base in this mix. */
+export interface Guest {
+  /** As a track of the mixer; its takes are none. */
+  readonly track: Row;
+  readonly now: MixVoiceNow;
+}
+
 export interface Mixer {
   readonly client: MixClient;
   readonly player: MixPlayer;
-  readonly chainOf: (track: Doc<TrackDoc>) => TrackChain;
+  readonly chainOf: (track: Row) => TrackChain;
   readonly bus: BusChain;
   readonly setChain: (track: string, chain: TrackChain) => void;
-  readonly resetChain: (track: Doc<TrackDoc>) => void;
+  readonly resetChain: (track: Row) => void;
   readonly setBus: (bus: BusChain) => void;
   readonly resetBus: () => void;
   readonly states: Readonly<Record<string, StripState>>;
@@ -98,23 +111,29 @@ export interface Mixer {
   readonly error: string | null;
   readonly playing: boolean;
   readonly modelOf: (track: string) => DenoiseModelState;
-  readonly setModel: (track: Doc<TrackDoc>, on: boolean) => void;
-  readonly preview: (track: Doc<TrackDoc>, kind: 'model' | 'gating') => Promise<void>;
+  readonly setModel: (track: Row, on: boolean) => void;
+  readonly preview: (track: Row, kind: 'model' | 'gating') => Promise<void>;
   readonly meterRef: (key: string) => (el: HTMLElement | null) => void;
   /** The tracks in mix order with their chains (for exports). */
   readonly order: () => MixTrack[];
   readonly renderer: FinalRenderer;
   readonly roomTone: () => Promise<{ readonly audio: Float32Array; readonly sr: number } | null>;
+  /** The finished voices of the base in this mix. */
+  readonly guests: readonly Guest[];
+  /** One more, or the version that stands there now in place of the old one; `role` for a new one. */
+  readonly addGuest: (voice: BaseVoice, role: TrackDoc['role']) => void;
+  readonly dropGuest: (id: string) => void;
   /** Every track has been sent once. */
   readonly ready: boolean;
 }
 
-export function useMixer({ store, session, tracks, takes, mixDoc, canWrite, t }: {
+export function useMixer({ store, session, tracks: own, takes, mixDoc, base, canWrite, t }: {
   store: LibraryStore;
   session: Doc<SessionDoc>;
-  tracks: readonly Doc<TrackDoc>[];
+  tracks: readonly Row[];
   takes: ReadonlyMap<string, Doc<TakeDoc>>;
   mixDoc: MixDoc | undefined;
+  base: Base;
   canWrite: boolean;
   t: (key: string, values?: Readonly<Record<string, string | number>>) => string;
 }): Mixer {
@@ -126,17 +145,24 @@ export function useMixer({ store, session, tracks, takes, mixDoc, canWrite, t }:
   /* -- The mix as edited ---------------------------------------------------------------------------------------------------------- */
   const [chains, setChains] = useState<Readonly<Record<string, TrackChain>>>(() => {
     const out: Record<string, TrackChain> = {};
-    for (const tr of tracks) out[tr.id] = fullChain(tr.doc.role, mixDoc?.tracks[tr.id]);
+    for (const tr of own) out[tr.id] = fullChain(tr.doc.role, mixDoc?.tracks[tr.id]);
+    for (const id of Object.keys(mixDoc?.voices ?? {})) out[id] = fullChain(mixDoc!.tracks[id]?.role ?? 'harmony', mixDoc!.tracks[id]);
     return out;
   });
+  const [voices, setVoices] = useState<Readonly<Record<string, MixVoice>>>(() => mixDoc?.voices ?? {});
+  const roles = Object.keys(voices).map((id) => chains[id]?.role ?? 'harmony').join(' ');
+  const guests = useMemo(() => Object.entries(voices).map(([id, v], i): Guest => ({
+    track: { id, doc: { v: 1, session: session.id, name: v.name, role: roles.split(' ')[i] as TrackDoc['role'], takes: [] } }, now: mixVoiceNow(id, v, base)
+  })), [voices, roles, base, session.id]);
+  const tracks = useMemo(() => [...own, ...guests.map((g) => g.track)], [own, guests]);
   const [bus, setBusState] = useState<BusChain>(() => fullBus(mixDoc?.bus));
   const dirty = useRef(false);
-  const chainOf = useCallback((tr: Doc<TrackDoc>): TrackChain => {
+  const chainOf = useCallback((tr: Row): TrackChain => {
     const c = chains[tr.id] ?? fullChain(tr.doc.role, mixDoc?.tracks[tr.id]);
     return c.role === tr.doc.role ? c : fullChain(tr.doc.role, c);
   }, [chains, mixDoc]);
   const setChain = useCallback((track: string, chain: TrackChain) => { dirty.current = true; setChains((cs) => ({ ...cs, [track]: chain })); }, []);
-  const resetChain = useCallback((tr: Doc<TrackDoc>) => {
+  const resetChain = useCallback((tr: Row) => {
     dirty.current = true;
     setChains((cs) => {
       const now = cs[tr.id];
@@ -144,6 +170,16 @@ export function useMixer({ store, session, tracks, takes, mixDoc, canWrite, t }:
       /* The fader, pan, mute and solo stay: "reset" is about the chain. */
       return { ...cs, [tr.id]: now === undefined ? d : { ...d, gainDb: now.gainDb, pan: now.pan, mute: now.mute, solo: now.solo } };
     });
+  }, []);
+  const addGuest = useCallback((voice: BaseVoice, role: TrackDoc['role']) => {
+    dirty.current = true;
+    setChains((cs) => (cs[voice.id] === undefined ? { ...cs, [voice.id]: fullChain(role) } : cs));
+    setVoices((vs) => ({ ...vs, [voice.id]: mixVoiceOf(voice) }));
+  }, []);
+  const dropGuest = useCallback((id: string) => {
+    dirty.current = true;
+    setVoices(({ [id]: _out, ...rest }) => { void _out; return rest; });
+    setChains(({ [id]: _out, ...rest }) => { void _out; return rest; });
   }, []);
   const setBus = useCallback((b: BusChain) => { dirty.current = true; setBusState(b); }, []);
   const resetBus = useCallback(() => { dirty.current = true; setBusState((b) => ({ ...fullBus(), target: b.target })); }, []);
@@ -153,19 +189,21 @@ export function useMixer({ store, session, tracks, takes, mixDoc, canWrite, t }:
   orderRef.current = order;
   const busRef = useRef(bus);
   busRef.current = bus;
+  const voicesRef = useRef(voices);
+  voicesRef.current = voices;
 
   /* -- Saving ------------------------------------------------------------------------------------------------------------------- */
   const saveNow = useCallback(() => {
     if (!canWrite || !dirty.current) return;
     dirty.current = false;
-    const doc: MixDoc = { v: 1, session: session.id, tracks: Object.fromEntries(orderRef.current().map((m) => [m.track, m.chain])), bus: busRef.current };
+    const doc: MixDoc = { v: 1, session: session.id, tracks: Object.fromEntries(orderRef.current().map((m) => [m.track, m.chain])), bus: busRef.current, ...(Object.keys(voicesRef.current).length === 0 ? {} : { voices: voicesRef.current }) };
     void saveMix(store, doc).catch(() => { dirty.current = true; });
   }, [canWrite, session.id, store]);
   useEffect(() => {
     if (!dirty.current) return undefined;
     const timer = window.setTimeout(saveNow, SAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [chains, bus, saveNow]);
+  }, [chains, bus, voices, saveNow]);
   const saveRef = useRef(saveNow);
   saveRef.current = saveNow;
   useEffect(() => () => saveRef.current(), []);
@@ -193,6 +231,11 @@ export function useMixer({ store, session, tracks, takes, mixDoc, canWrite, t }:
     if (tone.current === null || tone.current.key !== key) tone.current = { key, p: loadSessionRoomTone(store, session.doc) };
     return tone.current.p;
   }, [store, session.doc]);
+  const guestSource = async (g: Guest, at: number, q: Float64Array | undefined): Promise<{ readonly state: 'raw' | 'empty'; readonly input: TrackInput }> => {
+    /* What cannot be read is silent; the other voices sound. */
+    const x = g.now.file === null ? null : await baseMaster(store, g.now.file, g.now.voice === undefined ? [] : [g.now.voice.line.library]).catch(() => null);
+    return { state: x === null ? 'empty' : 'raw', input: { pieces: x === null ? [] : [{ audio: x.audio, sr: x.sr, at }], ...(q === undefined ? {} : { quarters: q }) } };
+  };
   const quarters = useCallback(async (): Promise<Float64Array | undefined> => {
     if (!tracks.some((tr) => tr.doc.role === 'vp')) return undefined;
     const score = await sessionScore(store, session.doc).catch(() => null);
@@ -203,8 +246,9 @@ export function useMixer({ store, session, tracks, takes, mixDoc, canWrite, t }:
     return q;
   }, [store, session.doc, tracks]);
 
-  const sigs = useMemo(() => new Map(tracks.map((tr) => [tr.id, sourceSignature(tr.doc, takes)])), [tracks, takes]);
-  const sigKey = useMemo(() => JSON.stringify([...sigs.entries(), session.doc.roomTone?.file.file ?? '', session.doc.score?.file?.file ?? '']), [sigs, session.doc]);
+  const guestOf = (id: string) => guests.find((g) => g.track.id === id);
+  const sigs = useMemo(() => new Map(tracks.map((tr) => { const g = guests.find((x) => x.track.id === tr.id); return [tr.id, g === undefined ? sourceSignature(tr.doc, takes) : g.now.file?.file ?? '']; })), [tracks, guests, takes]);
+  const sigKey = useMemo(() => JSON.stringify([...sigs.entries(), session.doc.roomTone?.file.file ?? '', session.doc.score?.file?.file ?? '', guests.length > 0 && base.known]), [sigs, session.doc, guests, base.known]);
   useEffect(() => {
     const g = gen.current;
     let stop = false;
@@ -213,16 +257,18 @@ export function useMixer({ store, session, tracks, takes, mixDoc, canWrite, t }:
       try {
         const room = await roomTone();
         const q = await quarters();
-        const unrendered: Doc<TrackDoc>[] = [];
+        const unrendered: Row[] = [];
         for (const tr of tracks) {
           const sig = sigs.get(tr.id) ?? '';
           if (sent.current.get(tr.id) === sig) continue;
           setStates((s) => (s[tr.id] === undefined ? { ...s, [tr.id]: 'loading' } : s));
-          const src = await loadTrackSource(store, session.doc, tr, takes, { roomTone: room, ...(q === undefined ? {} : { quarters: q }) });
+          const guest = guestOf(tr.id);
+          const src = guest === undefined ? await loadTrackSource(store, session.doc, tr, takes, { roomTone: room, ...(q === undefined ? {} : { quarters: q }) }) : await guestSource(guest, voicesRef.current[tr.id]?.at ?? 0, q);
           if (!live()) return;
           if (src.state === 'empty') await client.dropTrack(tr.id); else await client.setTrack(tr.id, src.input);
           if (!live()) return;
-          sent.current.set(tr.id, sig);
+          /* A voice of the base that could not be read is asked for again once the Libraries are there. */
+          if (guest !== undefined && src.state === 'empty' && guest.now.file !== null) sent.current.delete(tr.id); else sent.current.set(tr.id, sig);
           setStates((s) => ({ ...s, [tr.id]: src.state === 'unrendered' ? 'rendering' : src.state }));
           sentInput(tr.id);
           if (src.state === 'unrendered') unrendered.push(tr);
@@ -262,7 +308,7 @@ export function useMixer({ store, session, tracks, takes, mixDoc, canWrite, t }:
   const [models, setModels] = useState<Readonly<Record<string, Omit<DenoiseModelState, 'available'>>>>({});
   const modelDone = useRef(new Map<string, string>());
   const modelOf = useCallback((track: string): DenoiseModelState => (modelReady ? { ...NO_MODEL, ...models[track], available: true } : NO_MODEL), [modelReady, models]);
-  const setModel = useCallback((tr: Doc<TrackDoc>, on: boolean) => setChain(tr.id, withDenoiseModel(chainOf(tr), on)), [chainOf, setChain]);
+  const setModel = useCallback((tr: Row, on: boolean) => setChain(tr.id, withDenoiseModel(chainOf(tr), on)), [chainOf, setChain]);
   const modelWants = useMemo(() => (modelReady ? tracks.filter((tr) => { const c = chainOf(tr); return usesDenoiseModel(c) && c.denoise.on; }).map((tr) => `${tr.id}:${chainOf(tr).denoise.maxDb}:${versions[tr.id] ?? 0}`) : []), [modelReady, tracks, chainOf, versions]);
   useEffect(() => {
     const g = gen.current;
@@ -291,7 +337,7 @@ export function useMixer({ store, session, tracks, takes, mixDoc, canWrite, t }:
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when what the model must do changes
   }, [modelWants.join(','), client]);
 
-  const preview = useCallback(async (tr: Doc<TrackDoc>, kind: 'model' | 'gating') => {
+  const preview = useCallback(async (tr: Row, kind: 'model' | 'gating') => {
     const chain = withDenoiseModel({ ...chainOf(tr), mute: false, solo: false }, kind === 'model');
     const [y] = await client.stem(tr.id, chain, true);
     if (y === undefined || y.length === 0) return;
@@ -371,6 +417,6 @@ export function useMixer({ store, session, tracks, takes, mixDoc, canWrite, t }:
 
   return {
     client, player, chainOf, bus, setChain, resetChain, setBus, resetBus, states, summary, mixing, error, playing,
-    modelOf, setModel, preview, meterRef, order, renderer, roomTone, ready
+    modelOf, setModel, preview, meterRef, order, renderer, roomTone, guests, addGuest, dropGuest, ready
   };
 }

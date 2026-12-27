@@ -133,7 +133,8 @@
     "best": "bestes",
     "auto": "Auto-Comp",
     "fade": "Überblendung",
-    "autoNote": "Der Comp wurde automatisch gewählt; jede Änderung macht ihn zu deinem."
+    "autoNote": "Der Comp wurde automatisch gewählt; jede Änderung macht ihn zu deinem.",
+    "stretched": "Dieser Take spielt jetzt von {from} bis {to}: Dazwischen gibt es keine saubere Schnittstelle."
   },
   "double": {
     "lede": "Passe diesen Take an seine Führungsstimme an: Einsätze, Enden und Konsonanten folgen ihr so eng, wie du willst.",

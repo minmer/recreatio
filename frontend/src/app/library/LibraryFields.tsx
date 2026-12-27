@@ -61,7 +61,7 @@ function FieldInput({ store, kind, field, data, set, readOnly, extra }: {
       <div className={`wk-field lib-field${wide ? ' is-wide' : ''}`}>
         {label}
         <RefPicker store={store} kinds={field.to ?? []} value={ids(data, field.key)} multiple={field.type === 'refs'} busy={readOnly}
-          only={field.pick?.only} makeWith={field.pick?.makeWith}
+          only={field.pick?.only} makeWith={field.pick?.makeWith} canMake={field.pick?.canMake}
           onChange={(next) => set({ [field.key]: field.type === 'ref' ? (next[0] ?? '') : next })} />
       </div>
     );

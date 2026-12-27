@@ -27,18 +27,24 @@ import { Loading } from '../../../ui/Loading';
 import { Segment } from '../../../ui/Segment';
 import { toast } from '../../../ui/dialogs';
 import { useWidth } from '../../../ui/useWidth';
-import { alignToGuide, autoCompOf } from '../../analysis/client';
+import { alignToGuide, autoCompOf, patchFrom } from '../../analysis/client';
+import { bordersOf as placeBorders } from '../../analysis/inputs';
 import { reloadForRender, tierCReady } from '../../analysis/renderClient';
 import {
   accept, clearNoteEdit, mergeNotes, reject, removeRegion, setNoteEdit, setRegion, splitNote, withWarp,
   type NoteEditPatch, type Selector
 } from '../../dsp/editList';
-import { phrasesFromNotes, phrasesOf, type Phrase } from '../../dsp/takes';
+import { placesIn, placesOfNotes } from '../../dsp/regie/places';
+import { pieceOf, wordIndex } from '../../dsp/regie/window';
+import { wordsOf as voiceWords } from '../../dsp/regie/words';
+import { phrasesFromNotes, type Phrase } from '../../dsp/takes';
 import type { EditList, Suggestion, TargetNote, Tier } from '../../dsp/types';
 import { forgetLearned, learnedFor, learnLatency } from '../../engine/devices';
 import type { Doc } from '../../store/docs';
-import type { TakeDoc, TrackDoc } from '../../store/model';
+import type { CompSegment, TakeDoc, TrackDoc } from '../../store/model';
 import { updateTrack } from '../../store/sessions';
+import { belongs } from '../../store/sung';
+import { rowName } from '../rowNames';
 import { updateTake } from '../../store/takes';
 import type { ModeProps } from '../modeProps';
 import { useStudioIndex } from '../modeProps';
@@ -171,7 +177,7 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
   /* -- targets -------------------------------------------------------------------------------------------------------------- */
   const free = sessionDoc?.mode === 'free';
   const targetsOf = useCallback((tr: Doc<TrackDoc>, takeId: string): readonly TargetNote[] | null => {
-    const written = free ? [] : kit.desk.written(tr.id);
+    const written = free ? [] : kit.desk.written(tr.id, takeId);
     if (written === null) return null;
     if (written.length > 0) return written;
     return kit.desk.freeOf(takeId);
@@ -224,14 +230,18 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
   }), [pic.play, takesMap]);
   const playNow = useMemo<readonly PlayTrack[]>(() => (trying === null ? pic.play : alone(trying)), [trying, pic.play, alone]);
   useEffect(() => { kit.player.setTracks(playNow); }, [kit, playNow]);
-  /** Play a stretch of one take alone (session s), a moment of air around it; `original`: A or B, else as chosen. */
-  const listenTo = useCallback((take: string, from: number, to: number, original?: boolean) => {
+  /** The loop that was set before a piece was heard again and again. */
+  const loopBefore = useRef<{ readonly loop: { from: number; to: number } | null; readonly on: boolean } | null>(null);
+  /** Play a stretch of one take alone (session s), a moment of air around it; `original`: A or B, else as chosen; `again`: exactly this
+   *  piece, over and over until it is stopped. */
+  const listenTo = useCallback((take: string, from: number, to: number, original?: boolean, again = false) => {
     const doc = takesMap.get(take);
     if (selTrack === null || doc === undefined) return;
-    const x: Trying = { track: selTrack.id, take, from: Math.max(doc.at, from - 0.15), to: Math.min(doc.at + doc.samples / Math.max(1, doc.sampleRate), to + 0.25) };
+    const x: Trying = { track: selTrack.id, take, from: Math.max(doc.at, from - (again ? 0 : 0.15)), to: Math.min(doc.at + doc.samples / Math.max(1, doc.sampleRate), to + (again ? 0 : 0.25)) };
     tried.current = null;
     transport.stop();
-    if (transport.state().loopOn) transport.setLoopOn(false);
+    if (loopBefore.current === null) loopBefore.current = { loop: transport.state().loop, on: transport.state().loopOn };
+    if (again) { transport.setLoop({ from: x.from, to: x.to }); transport.setLoopOn(true); } else if (transport.state().loopOn) transport.setLoopOn(false);
     if (original !== undefined) setBypass(original);
     setTrying(x);
     kit.player.setTracks(alone(x));
@@ -242,6 +252,9 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
     if (ts.playing || x === null) return;
     tried.current = null;
     setTrying(null);
+    const was = loopBefore.current;
+    loopBefore.current = null;
+    if (was !== null) { transport.setLoop(was.loop); transport.setLoopOn(was.on && was.loop !== null); }
     transport.seek(x.from);
   }, [ts.playing, transport]);
   useEffect(() => { if (editedId !== null && live !== null) kit.player.correctedChanged(editedId); }, [kit, editedId, live?.snap.version]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -277,13 +290,13 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
   const dragNote = useCallback((key: string): DragNote | null => {
     const n = byKey.get(key);
     if (n === undefined || edits === null) return null;
-    const written = selTrack === null || free ? null : kit.desk.written(selTrack.id);
+    const written = selTrack === null || free ? null : kit.desk.written(selTrack.id, editedId);
     const tg = written?.find((x) => n.target !== null && Math.abs(x.midi * 100 - n.target) < 1e-6 && x.start < n.to + 1 && x.end > n.from - 1);
     return {
       id: n.id, edit: edits.notes[n.id], center: n.center, target: n.target,
       writtenStart: tg?.start ?? null, writtenEnd: tg?.end ?? null, start: n.start, end: n.to
     };
-  }, [byKey, edits, selTrack, free, kit]);
+  }, [byKey, edits, selTrack, editedId, free, kit]);
 
   const review = useCallback((selector: Selector, yes: boolean) => {
     if (live === null) return;
@@ -299,13 +312,22 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
     return phrasesFromNotes(analysis, 0).find((p) => p.from <= local + 1e-6 && p.to >= local - 1e-6) ?? null;
   }, [selectedBoxes, analysis, at]);
 
+  const borders = useMemo(() => (sessionDoc === null ? [] : placeBorders(sessionDoc, score)), [sessionDoc, score]);
+  /** The word of a correction with a word before and after it, as this take sings them (`dsp/regie/window.ts`), session s. */
+  const pieceAround = useCallback((c: { readonly note: string | null; readonly from: number; readonly to: number }): readonly [number, number] => {
+    const written = selTrack === null || free ? [] : (kit.desk.written(selTrack.id) ?? []), sung = (analysis?.align.notes ?? []).map((n) => ({ id: n.id, target: n.target, pre: at + n.pre, start: at + n.start, end: at + n.end }));
+    const words = written.length > 0 ? voiceWords(written) : sung.map((n) => ({ text: '', notes: [], from: n.start, to: n.end, midi: 0 }));
+    if (words.length === 0 || c.note === null) return [at + c.from - 0.35, at + c.to + 0.35];
+    const mid = at + (c.from + c.to) / 2, p = pieceOf(words, sung, wordIndex(words, sung.find((n) => n.id === c.note)?.target, mid), 'near', { from: mid, to: mid });
+    return [p.from, p.to];
+  }, [selTrack, free, kit, analysis, at]);
   const phrasesForPick = useCallback((takeId: string): Phrase[] => {
     if (selTrack === null) return [];
     const written = free ? [] : (kit.desk.written(selTrack.id) ?? []);
-    if (written.length > 0) return phrasesOf(written);
+    if (written.length > 0) return placesIn(written, borders);
     const a = kit.desk.analysis(takeId), d = index.takes.get(takeId)?.doc;
-    return a === null || d === undefined ? [] : phrasesFromNotes(a, d.at);
-  }, [selTrack, free, kit, index]);
+    return a === null || d === undefined ? [] : placesOfNotes(a.align.notes, d.at, borders);
+  }, [selTrack, free, kit, index, borders]);
 
   /* -- a take that sits off as a whole: one move of the take (and, uncalibrated, the latency learned for new takes) ----------- */
   const placement = analysis?.placement?.sure === true ? analysis.placement : null;
@@ -346,6 +368,16 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
     return updateTrack(store, selTrack.id, patch).then(() => undefined, () => toast(t('cantoriumEdit.error.save')));
   }, [selTrack, props.canWrite, store, t]);
 
+  /** This place sung by this take: from clean cut to clean cut; where a legato has none near, the longer stretch, and it is said. */
+  const pickPlace = useCallback(async (takeId: string, ph: Phrase) => {
+    if (selTrack === null) return;
+    const d = selTrack.doc, active = d.active === undefined ? undefined : takesMap.get(d.active);
+    const now: readonly CompSegment[] = (d.comp?.segments.length ?? 0) > 0 ? d.comp!.segments
+      : active === undefined || d.active === undefined ? [] : [{ take: d.active, from: active.at, to: active.at + active.samples / Math.max(1, active.sampleRate), fadeMs: 10 }];
+    const r = now.length === 0 ? null : await patchFrom(store, now, takeId, ph.from, ph.to, -Infinity, Infinity).catch(() => null);
+    await saveTrack({ comp: r === null ? pickForPhrase(d, takesMap, takeId, ph) : { segments: r.segments } });
+    if (r !== null && (r.from < ph.from - 0.8 || r.to > ph.to + 0.8)) toast(t('cantoriumEdit.takes.stretched', { from: clockLabel(Math.max(0, r.from)), to: clockLabel(r.to) }));
+  }, [selTrack, takesMap, store, saveTrack, t]);
   const laneTakes = selTrack === null ? EMPTY_TAKES : takesOf(selTrack.id);
   const onLane = useCallback((row: number, time: number, double: boolean) => {
     const tk = laneTakes[row];
@@ -353,8 +385,8 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
     if (!double) { setPicked((o) => ({ ...o, [selTrack.id]: tk.id })); return; }
     if (!props.canWrite) return;
     const ph = phrasesForPick(tk.id).find((p) => p.from <= time && p.to > time);
-    if (ph !== undefined) void saveTrack({ comp: pickForPhrase(selTrack.doc, takesMap, tk.id, ph) });
-  }, [laneTakes, selTrack, props.canWrite, phrasesForPick, saveTrack, takesMap]);
+    if (ph !== undefined) void pickPlace(tk.id, ph);
+  }, [laneTakes, selTrack, props.canWrite, phrasesForPick, pickPlace]);
 
   const onBorder = useCallback((i: number, time: number, done: boolean) => {
     const comp = selTrack?.doc.comp;
@@ -364,8 +396,9 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
   }, [selTrack, compDraft, saveTrack]);
 
   /* -- the overview: what plays, why, and what is open ---------------------------------------------------------------------- */
-  const readyIds = laneTakes.filter((x) => kit.desk.analysis(x.id) !== null).map((x) => x.id);
-  const { scores, failed: scoresFailed } = useTakeScores(store, selTrack?.id ?? null, readyIds, readyIds.map((id) => String(kit.desk.analysis(id)?.offset ?? '')).join(','));
+  /* Only takes sung as the row says are compared and joined by the app. */
+  const readyIds = laneTakes.filter((x) => kit.desk.analysis(x.id) !== null && (selTrack === null || belongs(x.doc, selTrack.doc))).map((x) => x.id);
+  const { scores, failed: scoresFailed } = useTakeScores(store, selTrack?.id ?? null, readyIds, `${readyIds.map((id) => String(kit.desk.analysis(id)?.offset ?? '')).join(',')}|${JSON.stringify(borders)}`);
   const why = useMemo(() => (scores === null || selTrack === null ? null
     : whyPhrases(scores.phrases, scores.takes, readyIds, selTrack.doc.comp, selTrack.doc.active ?? editedId)), [scores, selTrack, editedId]); // eslint-disable-line react-hooks/exhaustive-deps
   const selPieces = useMemo(() => pic.play.find((x) => x.id === selTrack?.id)?.pieces ?? [], [pic.play, selTrack]);
@@ -376,7 +409,7 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
   const takeName = useCallback((id: string): string => {
     const tr = tracks.find((x) => x.id === takesMap.get(id)?.track);
     const n = numberOf(id);
-    return tr === undefined || tr.id === selTrack?.id ? t('cantoriumEdit.takes.take', { n }) : t('cantoriumEdit.takes.takeOf', { n, track: tr.doc.name });
+    return tr === undefined || tr.id === selTrack?.id ? t('cantoriumEdit.takes.take', { n }) : t('cantoriumEdit.takes.takeOf', { n, track: rowName(t, index, tr.id) });
   }, [tracks, takesMap, numberOf, selTrack, t]);
   /** The suggestions, decisions and corrections of a take of this voice — the edited one as it is on screen. */
   const stateOf = useCallback((id: string) => {
@@ -569,7 +602,7 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
         {tracks.map((tr) => (
           <span key={tr.id} className={`ct-ed-track${tr.id === selTrack?.id ? ' is-on' : ''}${audible(tr.id) ? '' : ' is-silent'}`} data-track={tr.id}>
             <button type="button" className="ct-ed-track-name" aria-pressed={tr.id === selTrack?.id} onClick={() => setTrackPick(tr.id)}>
-              {tr.doc.name}
+              {rowName(t, index, tr.id)}
               <span className="ct-ed-track-role">{t(`cantoriumEdit.role.${tr.doc.role}`)}</span>
             </button>
             <button type="button" className="ct-ed-sm" aria-pressed={solo.has(tr.id)} title={t('cantoriumEdit.solo')}
@@ -690,7 +723,7 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
                 analysis={analysis} edits={edits} suggestions={suggestions} accepted={marks.accepted} take={numberOf(editedId)} editable={props.canWrite && live !== null}
                 whereOf={(s) => whereOf(at + s)}
                 onGo={(c) => { if (c.note !== null) setSelection(new Set([`${editedId}:${c.note}`])); api.current?.reveal(at + c.from); }}
-                onListen={(c, original) => { api.current?.reveal(at + c.from); listenTo(editedId, at + c.from - 0.35, at + c.to + 0.35, original); }}
+                onListen={(c, original) => { const [from, to] = pieceAround(c); api.current?.reveal(at + c.from); listenTo(editedId, from, to, original, true); }}
                 onBack={takeBack}
               />
             ) : panelNow === 'sugg' ? (
@@ -702,7 +735,7 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
             ) : panelNow === 'macro' && analysis !== null && edits !== null ? (
               <MacroPanel
                 key={editedId ?? ''} analysis={analysis} edits={edits} editable={editable}
-                targets={free || selTrack === null ? undefined : (kit.desk.written(selTrack.id) ?? undefined)}
+                targets={free || selTrack === null ? undefined : (kit.desk.written(selTrack.id, editedId) ?? undefined)}
                 thresholds={undefined}
                 start={selTrack?.doc.voice === undefined ? null : (index.voices.get(selTrack.doc.voice)?.doc.strengths ?? null)}
                 onApply={(next) => change(next)}
@@ -713,14 +746,14 @@ function EditScreen(props: ModeProps & { readonly kit: Kit }) {
                 onListen={(id, ph) => { api.current?.reveal(ph.from); listenTo(id, ph.from, ph.to); }}
                 edited={editedId} editable={props.canWrite}
                 onEdit={pickTake}
-                onPick={(id, ph) => void saveTrack({ comp: pickForPhrase(selTrack.doc, takesMap, id, ph) })}
+                onPick={(id, ph) => void pickPlace(id, ph)}
                 onAuto={autoComp}
                 onFade={(ms) => { if (selTrack.doc.comp !== undefined) void saveTrack({ comp: withFades(selTrack.doc.comp, ms) }); }}
                 onOnly={(id) => void saveTrack({ comp: { segments: [] }, active: id })}
               />
             ) : panelNow === 'double' && selTrack !== null ? (
               <DoublePanel
-                track={selTrack} others={otherTracks} guideTake={guideTake} aligned={edits?.warp !== undefined} editable={editable && live !== null}
+                track={selTrack} others={otherTracks} nameOf={(id) => rowName(t, index, id)} guideTake={guideTake} aligned={edits?.warp !== undefined} editable={editable && live !== null}
                 onGuide={(g) => void saveTrack({ guide: g })}
                 onAlign={async (o) => {
                   if (guideTake === null || editedId === null || live === null) return;

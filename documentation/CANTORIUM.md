@@ -28,7 +28,7 @@ The shared score core it reads music with is described in [MUSIC.md](MUSIC.md).
 ## Where it lives
 
 - Menu: "Meine Arbeit" block after the Scriptorium (`app.view.cantorium`, icon `mic`); route `#/workspace/cantorium` →
-  `cantorium/<studio>/<session>/<mode>` with the modes `nagrywanie` (record), `edycja` (edit) and `miks` (mix); further
+  `cantorium/<studio>/<session>/<mode>` with the modes `nagrywanie` (record), `rezyserka` (control room), `edycja` (edit) and `miks` (mix); further
   `cantorium/<studio>/urzadzenia` (devices and calibration) and `cantorium/<studio>/licencje` (about / licences).
 - Code: `frontend/src/app/cantorium/` — `dsp/` (pure signal processing: pitch, features, alignment, decomposition,
   suggestions, rendering, mix, codecs; runs in workers and in Node), `engine/` (browser audio: capture worklet, writer worker,
@@ -48,28 +48,30 @@ Moving entries works only studio → studio (`Library.MayMove`). Studio rows nev
 
 | entry kind | what | holds |
 |---|---|---|
-| `session` | one piece (or free singing) | title, work and number (for grouping: "Musical Dębniki", "Nr 1"), mode `score`/`free`, the score source, settings (A4, pure intervals, stacked thresholds, count-in, pre-roll, click), track order, room tone, where it was published |
-| `track` | one voice: a score voice or an extra (double, VP, harmony not in the score) | role (lead, harmony, bass, vp, double, extra), score voice, voice profile, guide (for doubles: track/take, tightness, endings, consonants), take lanes, comp, tier, hard tuning |
-| `take` | one recording | the raw FLAC (sealed file), sample rate, length, bit depth, session time of the first sample, latency and drift taken off, device profile, peak/clipped, the analysis cache (sealed file + algorithm version), **the edit list**, accepted/rejected suggestions, bleed result, finished renders (sealed files, a cache) |
-| `mix` | the session's mix | one chain per track, the bus |
-| `voice` | a singer's voice profile | range, vibrato statistics, tendencies, preferred macro strengths, what the singer's answers taught (comparisons, reaction times) |
+| `session` | one piece (or free singing) | title, work and number (for grouping: "Musical Dębniki", "Nr 1"), mode `score`/`free`, the score source and earlier versions some takes still need (`earlier`), settings (A4, pure intervals, stacked thresholds, count-in, pre-roll, click), track order, room tone, borders of places corrected by hand (`borders`), the common length of the finished voices (`span`), which track is which line in a Library (`published`) |
+| `track` | one **row**: one written voice (or an extra: double, VP, harmony not in the score), one singer, one octave | role (lead, harmony, bass, vp, double, extra), score voice, singer (`voice`), `transpose` in semitones, the finished voice (`finished`), guide (for doubles: track/take, tightness, endings, consonants), take lanes, comp, tier, hard tuning |
+| `take` | one recording | the raw FLAC (sealed file), sample rate, length, bit depth, session time of the first sample, latency and drift taken off, device profile, what it was sung as (`sung`: voice, singer, octave), the score version it was sung with (`score`, when it is not the session's), peak/clipped, the analysis cache (sealed file + algorithm version), **the edit list**, accepted/rejected suggestions, bleed result, finished renders (sealed files, a cache) |
+| `mix` | the session's mix | one chain per track, the bus, the finished voices of the base it points at (`voices`) |
+| `voice` | a singer's voice profile | name, child or not, the answer about public areas (`consent`), range, vibrato statistics, tendencies, preferred macro strengths, what the singer's answers taught (comparisons, reaction times) |
 | `review` | the control room of one track | marks, answers, locks, the retake list, the pace, a summary for the assistant, the steps Undo takes back |
 
 Types: `cantorium/store/model.ts`. Files: takes as FLAC 24-bit (`audio/flac`, sealed in pieces up to 500 MB), analysis caches
 and renders as sealed files. What the service sees: ciphertext, sizes, times. Nothing else — no audio, no score, no names,
 no lyrics, no analysis.
 
-**Score sources.** A MusicXML (or `.mxl`) imported into the session is stored sealed in the studio. A score attached to a
-Library `score` work (also reached from a Scriptorium text whose material it is) is copied into the studio as well, and the
-session keeps the link (library, entry, file, version) and the SHA-256 of the bytes it recorded against.
+**Score sources.** A MusicXML (or `.mxl`) brought as a file is stored sealed in the studio and belongs to the session. Sheet music of a
+Library `score` work (also reached from a Scriptorium text whose material it is) is used **where it stands** when everybody in the
+studio can read it, else copied; the session keeps the link (library, entry, file, version) and the SHA-256 of the bytes it
+recorded against ("A song of a wider circle").
 
 **Links.** The Cantorium points at the Library and the Scriptorium; they never point back. The score work's page shows
 "recordings in the Cantorium" computed from the studios the reader can open (`store/refs.ts`; nothing is stored on the
-Library side). A finished mix is **published to the Library** as a `recording` with voice tracks (the mix as `whole`, the
-stems as `part` per voice); Cogita can then use the recording like any other.
+Library side). Finished voices are **published to the Library** as lines of one `recording` ("Publishing"); Cogita can then use the
+recording like any other.
 
 **JSON / ZIP.** A session exports as JSON (`recreatio.cantorium.session`, documents with stable local names) or as ZIP
-(the JSON plus the FLAC files and the score); importing makes new ids and uploads the files again (`store/studioJson.ts`).
+(the JSON plus the FLAC files and the score, also one that stands in a wider circle; a singer's answer about public areas never
+travels); importing makes new ids and uploads the files again (`store/studioJson.ts`).
 
 **MCP.** A studio can be part of an AI link (Account → AI access). Its snapshot carries the brief `studio`
 (`cantorium/links/aiBrief.ts`, built by `aiStudio.ts`, loaded only when a link holds a studio): per session the score and the
@@ -113,6 +115,26 @@ marks with their chips, the places to sing again with reasons, and what was deci
   line.
 - While recording: a light live pitch line over the target notes (karaoke); display frames are dropped when the machine is
   busy, audio never.
+
+### Rows: one written voice, one singer, one octave (2026-12-27)
+
+- A track is a **row**. Two singers of the soprano are two rows under one heading, and so is one singer once as written and once an octave
+  lower ("Another singer for this voice"). Singer and octave are chosen on the row before singing.
+- **Every take carries the three itself** (`TakeDoc.sung`, `store/sung.ts`). Changing the row later leaves its takes as they were sung, and the
+  lane says so. Takes are compared, chosen and joined only within one row, and only those sung as the row says.
+- A take that lies an octave away from the choice gets one sentence ("This take lies an octave lower than chosen") and one button that
+  corrects take and row (`Alignment.octave`).
+- In the headphones another singer of the voice being sung is silent; the guide sounds in the octave of the row.
+- Mix, exports, report, Library and the AI summary name rows by voice, singer and octave (`ui/rowNames.ts`); the AI summary says "singer 1, 2 …".
+- Room is left for a voice computed an octave away (a row is data); nothing of it is built.
+
+### Keep or discard (2026-12-27)
+
+After every recording one question: **Keep** (Enter), **Discard** (Delete) or discard and sing again (R), Space to hear it; big buttons on a phone. Of
+several recordings (a cycle, the rounds of a place) each is decided by itself, the best one first. Until then the recording lies on this device only (`engine/decisions.ts`, `ui/record/undecided.ts`), can be heard and is judged,
+and nothing goes to the account (`store/drafts.ts`). Keep puts it in place; that can be undone. Discard can be taken back for ten minutes, then the
+sound is overwritten and deleted. Nothing decides by itself: after a closed tab or a crash the question comes back, in the
+recording screen, the control room and on the studio's first page. Without a network "keep" is remembered and carried out later.
 
 ## Analysis
 
@@ -210,6 +232,15 @@ sung. It answers one question, *what next?*, and works like a recording producer
 notes what the singer marks, asks short questions, and says what to sing again and how. The editor stays for detailed work.
 Address: `…/<session>/rezyserka/<voice>/<odsluch|uwagi|pytania|powtorki>`.
 
+**Places** (2026-12-27, `dsp/regie/places.ts`): what the singer hears, marks and sings again is a line of 3 to 8 s, never cut inside a word or a
+melisma. It ends at a rest, a breath mark, the punctuation of the words, after a long note, else between two words. The borders can be corrected
+by hand, once for all voices of the session. A **card leads to the word**: the doubtful word stands between its neighbours, the loop is the
+word with a little around it (at most 4 s), and only this piece is rendered. **Sing again** asks for the marked words with a lead-in and
+puts in only these; where no clean cut is near, the cut goes outwards to the next one and says how far (`stretchFrom`).
+
+**An octave lower is not the wrong place** (`dsp/align.ts`): takes sung an octave away are matched by their course and their words;
+only a take whose notes lie elsewhere in time is "matched to the wrong place".
+
 **The order of repair** for a weak place: leave it → another take of the phrase → another take of a part of it (only with a
 clean cut) → a small correction (at most 35 ct, 3 dB, never timing) → sing it again. What the singer decided is never touched
 by an automatic step.
@@ -289,6 +320,45 @@ Exports: takes dry or processed as WAV or FLAC (24-bit / 48 kHz), **all takes of
 ZIP of WAV files that begin together** (`ui/exports/aligned.ts`, at the takes' own rate, sample for sample), stems, the mix as WAV and MP3, corrected notes as MIDI, the
 deviation report as CSV and as a printable page (PDF through the browser's print).
 
+## Finished voices (2026-12-27)
+
+"Finish this voice" on a row makes the chosen takes, cuts and corrections **one file** (`store/finished.ts`): FLAC 24-bit, mono, 48 kHz, the voice alone
+without the effects of the mix, sealed beside the takes, which stay as they are. All finished voices of a session begin at the same moment (one second before
+the first beat) and are equally long (`SessionDoc.span` only grows; shorter ones are padded with silence), so any choice of them fits together.
+The file says who is heard in it, also when a cut brought in somebody else. When a take, a cut or a correction changes, the row says "changed since then"
+and offers to finish again (a print of what it was made of); nothing is computed by itself. Doubles are finished like every other row.
+
+## Publishing (2026-12-27)
+
+- **Per voice.** "Voices for others" (from a row, or from the mix) shows every row with where its voice stands now. Ticked ones go to the chosen
+  Library. The song has one recording there and every track one line; publishing again asks "replace the version of …?" and replaces exactly
+  that line, the old files go. The session remembers which line is whose (`SessionDoc.published`); the Library says nothing about the Cantorium.
+  A ready mix may stand beside the voices. Fields, player, link and offset: [LIBRARY.md](LIBRARY.md) "Voices of a recording".
+- **A voice stands once.** Publishing it into another circle of the same song moves it: outwards ("Show this voice to …") the line
+  leaves the addition and stands in the base, its files sealed for that area, in one save with the session; back in the same way. A recording of ours
+  that holds nothing any more goes into the circle that still adds to it, or away.
+- **A voice is a person.** Before a public area the app asks once per singer: may it be heard by everybody, and which name may stand there (full,
+  first, none)? Without a yes it stays inside, also through an import or a changed request. A child never has a name outside the studio's area. Everybody
+  heard in a voice or a mix must have agreed. "Take all voices of … out" removes lines, mixes and files of one singer and turns the answer into a no.
+
+## A song of a wider circle (2026-12-27)
+
+The rule is [ARCHITECTURE.md](ARCHITECTURE.md), "Public is the base". A Library is a **base** for a studio when everybody in the studio reads it: the
+same area, a public one, or a circle the area's own collections belong to (`ui/libraryScores.ts` `isBaseFor`).
+
+- **Sheet music** (`store/score.ts`) is used where it stands: the session names file and SHA-256 and copies nothing; the device keeps it for work
+  without a network. If the work moved to another circle, it is found by the same entry, item and bytes; another file is never taken for it. When a
+  newer version stands there, the session says so and asks (it waits while recordings are undecided). A take whose own notes read differently in the
+  new version keeps the one it was sung with. A session with a copy of its own opens as before and is offered the one that stands there, with a preview.
+- **Finished voices of the base** (`ui/session/baseVoices.ts`) are quiet rows with the name of their circle in the recording screen: heard in the
+  headphones there and in the control room, one singer for every voice not sung here, others by choice (kept per device). They are read each time and
+  never stored in the session; nobody changes them from here.
+- **A mix of both** points at the file of such a voice (`MixDoc.voices`) and copies nothing. Replaced there: the mix says so, keeps the old one while this
+  device still has it, and offers the new one. Taken away: it says so and is silent. Moved to another circle: it is the same voice.
+- **What I add** (takes, finished voices, mixes) stays in the studio, and in the Library as an addition to the recording of the base. Whoever reads both sees one
+  song. A mix with voices of others goes no further than those voices, only with their current version, and the service takes their singers over, so
+  that each of them can take the mix out too.
+
 ## Models and licences
 
 Code in the Cantorium's bundles is permissive only (MIT, BSD, Apache-2.0, ISC, zlib); no GPL, AGPL or LGPL — Rubber Band is
@@ -336,7 +406,7 @@ also not from the account (`models/settings.ts` `offeredHere`, `fileAllowedHere`
   a take placed 70 ms late as a whole: found, sure, no per-note correction, right after the move), `suggest`, `regie` (the
   control room: choice, marks, questions, retakes, learning, locks, Undo, the round to the sample, the aligned export), `render`,
   `world`, `codec`, `mix`, `engine`, `hearing` (what the singer hears: presets, levels, the real headphone sources per preset on
-  the quartet, time labels), `models`, `models-account` (the account copies: install from file incl. the runtime and
+  the quartet, time labels), `places` (places, focus, cuts, octave), `voices` (publishing, moving, consent), `base` (a session on a public song), `models`, `models-account` (the account copies: install from file incl. the runtime and
   its package, load order, sealed round trip and resume, duplicates, NC switch, phones, the 20 MB question; in Edge SwiftF0 from
   file + account in the worker, then offline; `ORT_PACKAGE=<tgz>` adds the official package), `store`, `aibrief`, `ui` (the Cantorium's CSS classes and custom
   properties shared with no other part — the Cogita contest also uses `ct-`), `browser`, `perf`; part of `npm run app:check`
@@ -444,7 +514,8 @@ F2) by 16.6 % (tier A) and 16.8 % (tier B), and the editor's frame time while zo
     is pYIN's wherever it has one. Measured on the stable synthetic notes: pYIN within 0.4 ct, SwiftF0, FCPE and CREPE tiny up
     to 16–30 ct off (worst at 42–45 Hz).
 37. **After a take the playhead goes back to where the take began**, so "Record take n" right away records the same passage
-    again (the retake is the common next step; the armed track stays armed too).
+    again (the retake is the common next step; the armed track stays armed too). The new take plays at once; hearing it does not
+    move that place (`SessionTransport.listen`), a seek meanwhile does.
 38. **A calibration run without a clear echo** is listed as such, not with its numbers (`CLEAR_RUN`, peak ≥ 3 times the rest).
 39. **The account step runs on the page.** A worker holds no keys, so the page makes every file local (cache → origin →
     account) before it asks the worker to prepare; the worker reads the cache and keeps its origin fallback. The page also
@@ -509,3 +580,25 @@ F2) by 16.6 % (tier A) and 16.8 % (tier B), and the editor's frame time while zo
 59. **The choice must be quick, because it is asked again for every question** (`regieFacts`): a cut looks only at the notes around its
     window, and the noise floor and the tone of a take are measured once per analysis. Eight takes of 40 phrases: about 0.2 s, was 5 s,
     with exactly the same result.
+
+### From the two orders of 2026-12-27
+
+60. **"Keep" always puts the recording in place**, as recording did before; one Undo takes it out again. Discarded ones can be taken back for ten minutes.
+61. **An unnamed singer is no difference.** The first name given to a row also names the takes sung on it until then. Changing singer or octave later
+    does not touch them.
+62. **The choice of a take by hand in the editor stays free**, also of a take sung otherwise; only the automatic choice keeps to the row.
+63. **Finished voices begin one second before the first beat and end three seconds after the score.** The length only grows, so files made earlier
+    still fit; a voice finished before is padded when it is used beside a longer one.
+64. **One small format for listening** (MP3 128 kbit/s mono), because every browser and the Android app open it. The lossless file lies beside it.
+65. **All voices sound from memory on one clock** instead of as streams: that costs memory (about 23 MB for a voice of two minutes) and makes the offset zero.
+66. **Everybody heard must agree**, also in a cut or in a mix. The answer belongs to the studio; it does not travel with a session file.
+67. **An imported singer with the same name is the same singer** in that studio.
+68. **Publishing to a public area needs the new service** (0162). With an older one the app says so and publishes nothing there.
+69. **Sheet music is used without a copy only when everybody in the studio can read it.** Otherwise a colleague in the studio would find a session
+    without a score.
+70. **Which voices of the base I hear is a matter of this device**, not of the session; otherwise two singers would switch each other's headphones.
+71. **A mix never plays a voice that was taken away**, even where this device still has the file: the "no" of a singer counts more than the mix.
+72. **Whoever may not write in an area can still take their singer's voice off the public page there** (the declaration goes, the file stays with
+    those who look after it).
+73. **The editor fits its view again when the analysis arrives**, as long as nobody has moved it; before, high notes could lie above the
+    picture until "Fit" was pressed.

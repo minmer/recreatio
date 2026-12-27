@@ -13,7 +13,7 @@
  * IndexedDB — `opfs.ts`; a folder in Node for the checks). Pure.
  */
 
-import type { DeviceProfile } from '../store/model';
+import type { DeviceProfile, SungAs } from '../store/model';
 import type { TakePlan } from './transport';
 
 /** Where the recordings lie (relative to the storage root). */
@@ -50,6 +50,12 @@ export interface JournalPlan {
   readonly t0: number;
 }
 
+/** What the take will carry: what its row said when it was recorded, and, sung again, the words it is for (session s). */
+export interface TakeAbout {
+  readonly sung?: SungAs;
+  readonly words?: { readonly from: number; readonly to: number };
+}
+
 /** What the recorder knows when a take begins. */
 export interface JournalStart {
   readonly takeId: string;
@@ -65,6 +71,7 @@ export interface JournalStart {
   readonly session?: string;
   readonly track?: string;
   readonly plan?: JournalPlan;
+  readonly about?: TakeAbout;
 }
 
 export interface RecJournal extends JournalStart {

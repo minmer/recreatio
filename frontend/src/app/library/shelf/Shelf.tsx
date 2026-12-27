@@ -9,6 +9,7 @@
  *   #/workspace/library/polka/dzien[/&lt;day&gt; | /kalendarz]  today and Sunday first, the year; a day with its years side by side
  *   #/workspace/library/polka/dla-kogo[/&lt;library&gt;/&lt;node | a:audience&gt;]
  *   #/workspace/library/polka/droga[/&lt;filter&gt;]            the places of service; series · booklets · articles · films
+ *   #/workspace/library/polka/spiewniki                  2026-12-27 — the finished songbooks; each opens its own page
  * </code>
  *
  *   #/workspace/library/polka/zdanie                    2026-12-26 — the same search, mode „a sentence" (`sermons/sentence/`): first what
@@ -17,7 +18,7 @@
  * Every row opens the same page as in the Scriptorium (`itemHref`, `sermonPath`), under the same address.
  */
 
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 
 import { useT, type T } from '../../core/i18n';
 import { saveBlob } from '../../core/platform';
@@ -48,6 +49,8 @@ import {
   type DayGroup, type DrogaFilter, type Entrance, type EntranceLine, type ShelfPart, type Theme
 } from './shelfModel';
 import { todayIso, type Shelf } from './useShelf';
+
+const SongbookHits = lazy(() => import('./SongbookHits').then((m) => ({ default: m.SongbookHits })));
 import { WHERE, WhereIsWhat } from './WhereIsWhat';
 
 export const SHELF = 'polka';
@@ -63,6 +66,7 @@ function lineWords(line: EntranceLine, t: T): string {
     case 'temat': return w.topics !== undefined ? t('shelf.line.tematTopics', { count: Number(w.topics) }) : t('shelf.line.temat', { count: Number(w.questions), filled: Number(w.filled) });
     case 'dzien': return Number(w.today) > 0 ? t('shelf.line.dzienToday', { count: Number(w.days), today: Number(w.today) }) : t('shelf.line.dzien', { count: Number(w.days) });
     case 'dla-kogo': return w.audiences !== undefined ? t('shelf.line.dlaKogoAudiences', { count: Number(w.audiences) }) : t('shelf.line.dlaKogo', { count: Number(w.occasions) });
+    case 'spiewniki': return t('shelf.line.spiewniki', { count: Number(w.songbooks) });
     default: return Number(w.stations) > 0 ? t('shelf.line.droga', { count: Number(w.stations), texts: Number(w.texts) }) : t('shelf.line.drogaNone', { count: Number(w.texts) });
   }
 }
@@ -170,11 +174,22 @@ export function ShelfPage({ shelf, trail }: { shelf: Shelf; trail: readonly stri
         : entrance === 'dla-kogo' ? <IndexEntrance shelf={shelf} entrance="occasion" route="dla-kogo" arg={rest} />
         : entrance === 'dzien' ? <DayEntrance shelf={shelf} arg={rest} />
         : entrance === 'droga' ? <WayEntrance shelf={shelf} filter={isDrogaFilter(rest[0]) ? rest[0] : 'all'} />
+        : entrance === 'spiewniki' ? <ul className="sh-rows" data-shelf-songbooks="">{shelf.parts.flatMap((p) => p.songbooks.map((b) => bookLink(p, b, t)))}</ul>
         : <SearchPage key={rest[0] ?? ''} shelf={shelf} words={rest[0] ?? ''} />}
       <p className="sh-links"><a className="wk-link" href={shelfPath(WHERE)} data-shelf-where-link="">{t('shelf.where')}</a></p>
     </div>
   );
 }
+
+/** A finished songbook. */
+const bookLink = (part: ShelfPart, book: LibEntry, t: T) => (
+  <li key={book.id}>
+    <a className="sh-row" href={viewPath('scriptorium', part.libraryId, book.id)}>
+      <span className="sh-row-title">{str(book.data, 'title') || t('common.untitled')}</span>
+      <span className="sh-row-meta">{part.name}</span>
+    </a>
+  </li>
+);
 
 /* -- One row of actions ------------------------------------------------------------------------------------------------------------ */
 
@@ -515,7 +530,8 @@ function SearchPage({ shelf, words }: { shelf: Shelf; words: string }) {
       <SearchBar words={words} />
       {words.trim() === '' ? <p className="wk-empty">{t('shelf.search.hint')}</p> : (
         <>
-          {nothing && <p className="wk-empty">{t('shelf.search.none')}</p>}
+          {shelf.parts.some((p) => p.songbooks.length > 0) ? <Suspense fallback={null}><SongbookHits parts={shelf.parts} words={words} none={nothing} /></Suspense>
+            : nothing && <p className="wk-empty">{t('shelf.search.none')}</p>}
           <Section title={t('shelf.search.finished')} count={found.finished.length}><ul className="sh-hits" data-shelf-hits="finished">{found.finished.map(hitRow)}</ul></Section>
           <Section title={t('shelf.search.workshop')} count={found.workshop.length}><ul className="sh-hits" data-shelf-hits="workshop">{found.workshop.map(hitRow)}</ul></Section>
           <Section title={t('shelf.search.books')} count={books.length}><ul className="sh-rows" data-shelf-hits="books">{books.map(bookRow)}</ul></Section>

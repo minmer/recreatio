@@ -82,7 +82,9 @@
       "done": "analysed",
       "failed": "analysis failed",
       "unavailable": "analysed when opened"
-    }
+    },
+    "sheet": "earlier score {version}",
+    "sheetHint": "Sung from “{name}”, before the session got newer sheet music. The take is still measured against those notes."
   },
   "hear": {
     "title": "In my headphones while I sing",
@@ -149,20 +151,10 @@
     "skip": "Not now"
   },
   "after": {
-    "saving": {
-      "one": "Saving the take",
-      "other": "Saving {count} lanes"
-    },
     "saved": {
       "one": "Take saved",
       "other": "{count} lanes saved"
     },
-    "failed": {
-      "one": "The take could not be saved",
-      "other": "The {count} lanes could not be saved"
-    },
-    "failedBody": "{why} The take stays on this computer; the studio's page offers to save it again.",
-    "progress": "{pct} % saved",
     "dropped": "{ms} ms could not be passed on in time and are missing.",
     "missing": "{ms} ms were filled with silence.",
     "lanes": {
@@ -173,7 +165,8 @@
     "removeBleed": "Remove the bleed",
     "keep": "Keep as recorded",
     "cleaned": "A cleaned take was saved beside the original; it plays now.",
-    "cleanedNote": "bleed removed"
+    "cleanedNote": "bleed removed",
+    "phase": { "undecided": "Keep it?", "saving": "Saving", "waiting": "Kept on this device", "discarded": "Discarded" }
   },
   "devices": {
     "title": "Devices",
@@ -259,5 +252,26 @@
     },
     "sharp": "on average {cents} cents high",
     "flat": "on average {cents} cents low"
+  },
+  "decide": {
+    "title": { "one": "1 recording waits for your decision", "other": "{count} recordings wait for your decision" },
+    "titleDone": "Decided just now",
+    "note": "They lie only on this device. Nothing is uploaded or deleted until you say so.",
+    "play": "Listen",
+    "pause": "Stop",
+    "keep": "Keep",
+    "discard": "Discard",
+    "again": "Discard and sing again",
+    "best": "Keep only the best",
+    "discardAll": "Discard all",
+    "allAgain": "Discard all and sing again",
+    "delete": "Del",
+    "discarded": { "one": "Discarded. You can take it back for {count} more minute.", "other": "Discarded. You can take it back for {count} more minutes." },
+    "back": "Take back",
+    "saving": "Saving, {pct} %",
+    "kept": "Kept.",
+    "waiting": "Kept on this device. It goes into your account as soon as that works. {why}",
+    "later": "Kept on this device; it is uploaded as soon as that works.",
+    "verdict": { "wait": "Listening to it …", "first": "The first take here", "clear": "Clearly better", "better": "Better than what plays now", "similar": "About the same as now", "notYet": "Not yet" }
   }
 }

@@ -97,13 +97,23 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
 | what | rule (as built) |
 |------|-----------------|
 | his life | **one row of dots** over his head, one for each question of his tower: a **light green** one for each question that is **known** (knowness ≥ 10 %, `knownAt`) when the round starts, also when it is due for repetition, and for each one answered right (or proven by another one, W3) in this round; a **light red** one for each other question, also when its last answer was right (`lifeOf`; `takenOf` counts the green ones). The green ones stand first from the left. A row too wide for his room: the dots come closer down to 62 % of their pitch, then wrap into a second row. ONE dot size and spacing per arena, chosen so the longest life fits (`arenaLives`). 2026-12-25 (coordinator: the dots were tiny and wrapped into many rows): a dot is never smaller than **8 px** on the screen (its ring included, at the farthest guardian: `DOT_MIN_PX`, `ArenaLayout.px`); when the longest life would need more than two rows of such dots, **every guardian of the arena shows one segmented bar** instead: the same dark frame as wide as his room over everybody (1.5 px round the segments), in it one 7 px high segment per question of his (light green first), 1 px apart while a segment is at least 4 px wide (else they join into one filled bar). The turn (W4) grows a segment's height only; a new one (W5) grows in. The camera keeps room for three rows |
-| known questions | are not asked (2026-12-26, the owner), also when they are due; what is due comes in a repetition round (§4), whose dots have their own colours |
+| known questions | are not asked (2026-12-26, the owner), also when they are due — except in between, so that the only open question never comes twice in a row (below); what is due comes in a repetition round (§4), whose dots have their own colours |
 | a right answer | puts out the question's light at every guardian of the round that holds it (and what it covers), as before: that dot turns green **and stays green until the round ends, however long it takes**. At the asker without such a light: one of his warm lights goes out (the total stays) |
-| his strength | a wrong answer gives the asking guardian one warm light (at most as many as his tower has questions): **a new light red dot in the same row**, and he grows one step (at most 3). The growth shows the strength; no strength column any more. His chip and the line beside "‹ Map" name it ("Strength: 2") |
+| his strength | a wrong answer to a question still red gives the asking guardian one warm light (at most as many as his tower has questions): **a new light red dot in the same row**, and he grows one step (at most 3). The growth shows the strength; no strength column any more. His chip and the line beside "‹ Map" name it ("Strength: 2") |
 | the learner's tries | at the start: the number of distinct questions missing across every guardian of the round (all of them stand; groups or not) (one per fact: `oneEach`), `ChallengeState.tries`. Every wrong answer takes one, a guest's easier question too (`wrongs`) |
 | tries spent | after that answer's reaction the round ends calmly (end `tries`: "Your tries for this round are used up", what came over stays, the close ones, "Get to know what was missing" first, the time) |
 
 The order of the questions is unchanged; the tries only decide when the round ends.
+
+**Always a change of the question** (2026-12-27, owner: "if one question is the only question that is false … the remaining dots can be answered by
+other questions, the less known questions from this group, so that there is every time a change"). The same question never comes twice in a
+row while there is another one. A guardian with extra red dots and only the question just asked puts another question of his tower in
+between: one not asked in this round yet, among those the least known (`fillersOf`). A right answer to it turns one of the extra red dots
+green; then the open question comes again. Five red dots from one question: the question, another, the question, another, the question — won.
+The open question itself still has to be answered right for its own dot. In a repetition only questions learnt before come in between; a
+tower with a single question lets another guardian of the round go first (not in a repetition, nor at a tower conquered before), and only
+when nobody else has anything the same question comes again. **One mistake is one red dot:** a wrong answer to a question whose dot was
+green turns it red, without an extra one.
 
 **What a round wins** (2026-12-26, owner: "knowness is the one measure for winning and keeping towers"): the guardian gives way when all his
 dots are green; his tower is won at that moment with every level (the mark `~gave.<run>.<tower>`), also when a question answered early in a

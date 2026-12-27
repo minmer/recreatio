@@ -18,6 +18,10 @@ import { sessionTracks } from '../../store/sessions';
 import { errorWords } from '../errors';
 import { useStudioIndex, type ModeProps } from '../modeProps';
 import { sessionPath } from '../paths';
+import { rowsOfVoice } from '../../store/sung';
+import { SungNotes } from '../record/SungNotes';
+import { rowName } from '../rowNames';
+import { restore, resume } from '../record/undecided';
 import { scoreSeconds, timelineOf, useSessionScore } from '../session/sessionScore';
 import { transportOf } from '../session/transport';
 import { voiceClass, voiceSlot } from '../voices';
@@ -28,6 +32,7 @@ import { MarkCards } from './MarkCards';
 import { QuestionCards } from './QuestionCards';
 import { RetakeRoom } from './RetakeRoom';
 import { ControlRoom, type RoomView } from './room';
+import { heardSources, useBase } from '../session/baseVoices';
 import { RoomSound, type Company } from './roomSound';
 import './regie.css';
 
@@ -70,10 +75,15 @@ export function RegieMode(props: ModeProps) {
   const [kit, setKit] = useState<{ readonly room: ControlRoom; readonly sound: RoomSound } | null>(null);
   useEffect(() => {
     if (trackId === null || timeline === null) { setKit(null); return undefined; }
-    const room = new ControlRoom(store, sessionId, trackId, timeline, end, canWrite), sound = new RoomSound(store, sessionId, trackId, score, a4);
+    const room = new ControlRoom(store, sessionId, trackId, timeline, end, canWrite, score), sound = new RoomSound(store, sessionId, trackId, score, a4);
     setKit({ room, sound });
     return () => { room.dispose(); sound.dispose(); };
   }, [store, sessionId, trackId, timeline, end, canWrite, score, a4]);
+
+  /* The others are also the finished voices of the base that are heard here. */
+  const base = useBase(), heard = [...base.heard].join(' ');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `heard` names them
+  useEffect(() => { kit?.sound.setBase(heardSources(base)); }, [kit, heard]);
 
   const lib = studio.library.libraryId;
   const go = useCallback((to: Screen) => {
@@ -84,11 +94,13 @@ export function RegieMode(props: ModeProps) {
   if (session === null || track === undefined) return <p className="wk-empty">{t('cantoriumRegie.noVoice')}</p>;
   return (
     <div className="ct-rg" data-ct="regie" data-screen={screen}>
+      {screen === 'home' && <SungNotes store={store} trackId={track.id} canWrite={canWrite} />}
+      {tracks.length > 1 && screen !== 'home' && rowsOfVoice(index, track.id).length > 1 && <p className="ct-quiet" data-ct="rg-whose">{rowName(t, index, track.id)}</p>}
       {tracks.length > 1 && screen === 'home' && (
         <nav className="ct-rg-voices" aria-label={t('cantoriumRegie.voices')}>
           {tracks.map((x, i) => (
             <a key={x.id} className={`ct-rg-voice ${voiceClass(voiceSlot(x.doc, i))}`} href={sessionPath(lib, sessionId, 'regie', x.id)} aria-current={x.id === trackId ? 'page' : undefined}>
-              <span className="ct-swatch" aria-hidden="true" /> {x.doc.name}
+              <span className="ct-swatch" aria-hidden="true" /> {rowName(t, index, x.id)}
             </a>
           ))}
         </nav>
@@ -104,6 +116,14 @@ function Inside({ kit, screen, phone, go, mode }: { kit: { readonly room: Contro
   useSyncExternalStore(room.subscribe, room.version, room.version);
   useSound(sound);
   const view = room.view();
+  /* Recordings that still wait for a word, and kept ones that are not uploaded yet. */
+  useEffect(() => {
+    const { studio, sessionId, canWrite } = mode;
+    void restore(studio.store, sessionId, canWrite);
+    const on = () => { if (canWrite) void resume(studio.store, sessionId); };
+    window.addEventListener('online', on);
+    return () => window.removeEventListener('online', on);
+  }, [mode.studio.store, mode.sessionId, mode.canWrite]); // eslint-disable-line react-hooks/exhaustive-deps
   const fail = useCallback((e: unknown) => toast(errorWords(e, t), { kind: 'error' }), [t]);
 
   /* Another screen: what played stops. */
@@ -148,7 +168,7 @@ function Inside({ kit, screen, phone, go, mode }: { kit: { readonly room: Contro
     <>
       <div className="ct-rg-bar">
         {screen !== 'home' && <button type="button" className="wk-btn wk-btn-quiet" onClick={() => go('home')} data-ct="rg-map"><Icon name="back" /> {t('cantoriumRegie.toMap')}</button>}
-        {sound.hasCompany() && <Segment<Company> busy={false} now={sound.company} options={companies} onPick={(c) => sound.setCompany(c)} />}
+        {sound.hasCompany() && <Segment<Company> busy={false} now={sound.companyNow()} options={companies} onPick={(c) => sound.setCompany(c)} />}
         {mode.canWrite && (
           <button type="button" className="wk-btn wk-btn-quiet ct-rg-undo" disabled={last === undefined} onClick={undo} data-ct="rg-undo">
             <Icon name="undo" /> {last === undefined ? t('cantoriumRegie.undo.none') : t('cantoriumRegie.undo.step', { step: t(`cantoriumRegie.step.${last.label}`) })}

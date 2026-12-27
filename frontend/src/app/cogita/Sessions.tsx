@@ -59,6 +59,7 @@ import { CogitaContext, CogitaProvider, useAsync, useBusy, useCtx } from './ui';
 import { askText } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
+import { useWakeLock } from '../ui/wakeLock';
 import { FollowScreen } from './follow/FollowScreen';
 import { FOLLOW_LEAD, followTab } from './follow/followHost';
 import { followNow } from './follow/followModel';
@@ -96,16 +97,6 @@ const DEVICE = 'recreatio:cogita:device';
 const deviceId = (): string => {
   try { let d = localStorage.getItem(DEVICE); if (d === null) { d = newId(); localStorage.setItem(DEVICE, d); } return d; } catch { return 'tab'; }
 };
-
-/** Der Bildschirm bleibt an, solange die Ansicht steht (wo es der Browser kann). Kommt die Sperre erst nach dem Verlassen, wird sie gleich wieder gelöst. */
-function useWakeLock(): void {
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    let gone = false;
-    void (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen').then((l) => { if (gone) void l.release().catch(() => undefined); else lock = l; }).catch(() => undefined);
-    return () => { gone = true; void lock?.release().catch(() => undefined); };
-  }, []);
-}
 
 /* -- Die Liste ------------------------------------------------------------------------------- */
 

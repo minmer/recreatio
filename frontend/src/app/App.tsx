@@ -59,6 +59,8 @@ const LinkCalendar = lazy(() => import('./calendar/LinkCalendar').then((m) => ({
 const JoinLink = lazy(() => import('./links/JoinLink').then((m) => ({ default: m.JoinLink })));
 const JoinWithoutAccount = lazy(() => import('./links/JoinLink').then((m) => ({ default: m.JoinWithoutAccount })));
 /* 0137 — wohin ein persönlicher Link einer Wspólnota führt (ohne Konto). */
+const SongPage = lazy(() => import('./library/voices/SongPage').then((m) => ({ default: m.SongPage })));
+const TogetherPage = lazy(() => import('./library/liturgy/show/TogetherPage').then((m) => ({ default: m.TogetherPage })));
 const ContestJoinPage = lazy(() => import('./cogita/contest/ContestPlay').then((m) => ({ default: m.ContestJoinPage })));
 const MyUnits = lazy(() => import('./communities/MyUnits').then((m) => ({ default: m.MyUnits })));
 const SeatPortal = lazy(() => import('./seats/SeatPortal').then((m) => ({ default: m.SeatPortal })));
@@ -357,6 +359,16 @@ export function App() {
   /* 2026-12-02 (0146) — ZAWODY: mitmachen ohne Konto, mit dem QR der Leinwand oder dem Code. */
   if (address.route === 'zawody') {
     return <PlainFrame><Suspense fallback={<Loading />}><ContestJoinPage /></Suspense></PlainFrame>;
+  }
+
+  /* 2026-12-27 (0161) — TOGETHER: follow a text of the Liturgia without an account, with the QR code or the short code; the leader's page too. */
+  if (address.route === 'razem') {
+    return <PlainFrame><Suspense fallback={<Loading />}><TogetherPage /></Suspense></PlainFrame>;
+  }
+
+  /* 2026-12-27 — the page of a song: its voices to choose, its words and sheet music, for everybody who may read it. */
+  if (address.route === 'piesn') {
+    return <PublicFrame><Suspense fallback={<Loading />}><SongPage address={address} /></Suspense></PublicFrame>;
   }
 
   if (address.route === 'zglos') {

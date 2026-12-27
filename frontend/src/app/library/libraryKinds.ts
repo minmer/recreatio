@@ -108,7 +108,9 @@ export interface LibField {
    * 2026-10-26 — bei `ref`/`refs`: nur diese Einträge zur Wahl, und was ein dort neu angelegter bekommt
    * („Utwór" eines Nagrania: nur Utwory; ein neuer ist ein Utwór).
    */
-  readonly pick?: { readonly only?: (entry: LibEntry) => boolean; readonly makeWith?: EntryData };
+  readonly pick?: { readonly only?: (entry: LibEntry) => boolean; readonly makeWith?: EntryData; /** `false`: only chosen, nothing new made here. */ readonly canMake?: boolean };
+  /** 2026-12-27 — no longer offered: not in the description of the format; an import that fills it anew is told what to use instead (`says`). */
+  readonly old?: boolean;
   /** Nur gezeigt, wenn — etwa Seitenzahlen nur bei Kapitel und Artikel. */
   readonly when?: (data: EntryData) => boolean;
   /**
@@ -330,7 +332,18 @@ const TRACK_ITEM: readonly LibField[] = [
     key: 'role', label: 'libraryKinds.trackItem.role.label', type: 'select', options: TRACK_ROLES,
     says: 'libraryKinds.trackItem.role.says'
   },
-  { key: 'file', label: 'libraryKinds.trackItem.file.label', type: 'media', says: 'libraryKinds.trackItem.file.says' }
+  { key: 'file', label: 'libraryKinds.trackItem.file.label', type: 'media', says: 'libraryKinds.trackItem.file.says' },
+  /* 2026-12-27 — a finished voice (LIBRARY.md „Voices of a recording"; read by `voices/lines.ts`): all optional, a track without them stays what it was. */
+  { key: 'voice', label: 'libraryKinds.trackItem.voice.label', type: 'line', says: 'libraryKinds.trackItem.voice.says' },
+  { key: 'part', label: 'libraryKinds.trackItem.part.label', type: 'line', says: 'libraryKinds.trackItem.part.says' },
+  { key: 'singer', label: 'libraryKinds.trackItem.singer.label', type: 'line', says: 'libraryKinds.trackItem.singer.says' },
+  { key: 'transpose', label: 'libraryKinds.trackItem.transpose.label', type: 'number', says: 'libraryKinds.trackItem.transpose.says' },
+  { key: 'date', label: 'libraryKinds.trackItem.date.label', type: 'line', says: 'libraryKinds.trackItem.date.says' },
+  { key: 'gain', label: 'libraryKinds.trackItem.gain.label', type: 'number', says: 'libraryKinds.trackItem.gain.says' },
+  { key: 'listen', label: 'libraryKinds.trackItem.listen.label', type: 'media', says: 'libraryKinds.trackItem.listen.says' },
+  { key: 'lead', label: 'libraryKinds.trackItem.lead.label', type: 'number', says: 'libraryKinds.trackItem.lead.says' },
+  { key: 'seconds', label: 'libraryKinds.trackItem.seconds.label', type: 'number', says: 'libraryKinds.trackItem.seconds.says' },
+  { key: 'sung', label: 'libraryKinds.trackItem.sung.label', type: 'select', options: [{ value: 'yes', label: 'libraryKinds.yesNo.yes' }], says: 'libraryKinds.trackItem.sung.says' }
 ];
 
 const BINDINGS = [
@@ -400,6 +413,12 @@ const WORK: LibKind = {
       says: 'libraryKinds.work.fields.album.says',
       pick: { only: ofType('album'), makeWith: { workType: 'album' } }
     },
+    /* 2026-12-27 — the sheet music a recording was sung from: its words and notes move along (`voices/songScore.ts`). */
+    {
+      key: 'score', label: 'libraryKinds.work.fields.score.label', type: 'ref', to: ['work'], when: typeIs('recording'),
+      says: 'libraryKinds.work.fields.score.says', pick: { only: ofType('score'), canMake: false }
+    },
+    { key: 'scoreFile', label: 'libraryKinds.work.fields.scoreFile.label', type: 'line', says: 'libraryKinds.work.fields.scoreFile.says', when: (d) => typeIs('recording')(d) && str(d, 'score') !== '' },
     { key: 'track', label: 'libraryKinds.work.fields.track.label', type: 'line', says: 'libraryKinds.work.fields.track.says', hint: 'libraryKinds.work.fields.track.hint', when: typeIs('recording') },
     { key: 'container', label: 'libraryKinds.work.fields.container.label', type: 'ref', to: ['work'], says: 'libraryKinds.work.fields.container.says', when: isPart },
     { key: 'volume', label: 'libraryKinds.work.fields.volume.label', type: 'line', says: 'libraryKinds.work.fields.volume.says', hint: 'libraryKinds.work.fields.volume.hint', when: typeIsNot('piece', 'recording', 'album') },
@@ -429,7 +448,9 @@ const WORK: LibKind = {
     { key: 'url', label: 'libraryKinds.work.fields.url.label', type: 'url', says: 'libraryKinds.work.fields.url.says' },
     { key: 'accessed', label: 'libraryKinds.work.fields.accessed.label', type: 'date', says: 'libraryKinds.work.fields.accessed.says', when: (d) => str(d, 'workType') === 'web' || str(d, 'url') !== '' },
     { key: 'language', label: 'libraryKinds.work.fields.language.label', type: 'line', says: 'libraryKinds.work.fields.language.says', when: typeIsNot('album') },
-    { key: 'lyrics', label: 'libraryKinds.work.fields.lyrics.label', type: 'text', says: 'libraryKinds.work.fields.lyrics.says', when: typeIs('piece') },
+    /* 2026-12-27 — the words of a song stand in Liturgia (a hymn, `text_resource`); the piece points at them. `lyrics` is only shown where it still holds something. */
+    { key: 'words', label: 'libraryKinds.work.fields.words.label', type: 'ref', to: ['lit_text'], says: 'libraryKinds.work.fields.words.says', when: typeIs('piece'), pick: { only: (e) => e.data.resource_type === 'hymn', canMake: false } },
+    { key: 'lyrics', label: 'libraryKinds.work.fields.lyrics.label', type: 'text', says: 'libraryKinds.work.fields.lyrics.says', when: (d) => typeIs('piece')(d) && str(d, 'lyrics') !== '', old: true },
     /* 2026-10-24 — wie Stellen in diesem Werk gelesen werden, und wovon es eine Ausgabe ist (`locations.ts`, `sourceText.ts`). */
     {
       key: 'scheme', label: 'libraryKinds.work.fields.scheme.label', type: 'select', options: TEXT_SCHEMES.map((s) => ({ value: s.id, get label() { return s.label; } })),
@@ -664,7 +685,9 @@ export const MATERIAL_KINDS = [
   { value: 'source', label: 'libraryKinds.materialKinds.source' },
   { value: 'text', label: 'libraryKinds.materialKinds.text' },
   { value: 'picture', label: 'libraryKinds.materialKinds.picture' },
-  { value: 'handout', label: 'libraryKinds.materialKinds.handout' }
+  { value: 'handout', label: 'libraryKinds.materialKinds.handout' },
+  /* 2026-12-27 — an hour of a certain day from Liturgia (`url`: its address), in a songbook or an evening. */
+  { value: 'hour', label: 'libraryKinds.materialKinds.hour' }
 ] as const;
 
 export const PARALLEL_KINDS = [
@@ -1091,12 +1114,14 @@ const PROJECT_TYPES = [
   /* 2026-12-25 — an entrance to the archive (by theme or by occasion), never a structure of sermons; and a musical (Akt / Numer / Część). */
   { value: 'index', label: 'libraryKinds.projectTypes.index' },
   { value: 'musical', label: 'libraryKinds.projectTypes.musical' },
+  /* 2026-12-27 — a selection of songs, prayers, readings and hours, also for one evening (`scriptorium/songbook/`); it copies no words. */
+  { value: 'songbook', label: 'libraryKinds.projectTypes.songbook' },
   { value: 'other', label: 'libraryKinds.projectTypes.other' }
 ] as const;
 
 /** 2026-12-25 — what a project type counts as: 'series', 'book' or '' (decided by what its parts are). */
 const PROJECT_TYPE_COUNTS: Readonly<Record<string, 'series' | 'book'>> = {
-  book: 'book', collection: 'book', article: 'book', program: 'book', series: 'series', retreat: 'series', roraty: 'series'
+  book: 'book', collection: 'book', article: 'book', program: 'book', songbook: 'book', series: 'series', retreat: 'series', roraty: 'series'
 };
 export const projectTypeCounts = (value: string): 'series' | 'book' | '' => PROJECT_TYPE_COUNTS[value] ?? '';
 
@@ -1422,6 +1447,7 @@ const NODE: LibKind = {
     { key: 'project', label: 'libraryKinds.node.fields.project.label', type: 'ref', to: ['project'], says: 'libraryKinds.node.fields.project.says' },
     { key: 'parent', label: 'libraryKinds.node.fields.parent.label', type: 'ref', to: ['node'], says: 'libraryKinds.node.fields.parent.says' },
     { key: 'order', label: 'libraryKinds.node.fields.order.label', type: 'number', says: 'libraryKinds.node.fields.order.says' },
+    { key: 'number', label: 'libraryKinds.node.fields.number.label', type: 'line', says: 'libraryKinds.node.fields.number.says' },
     { key: 'title', label: 'libraryKinds.node.fields.title.label', type: 'line', says: 'libraryKinds.node.fields.title.says' },
     { key: 'purpose', label: 'libraryKinds.node.fields.purpose.label', type: 'text', says: 'libraryKinds.node.fields.purpose.says' },
     { key: 'synopsis', label: 'libraryKinds.node.fields.synopsis.label', type: 'text', says: 'libraryKinds.node.fields.synopsis.says' },
@@ -1467,7 +1493,8 @@ const NODE: LibKind = {
     /* 2026-12-25 — the draft of a new version of this node (`library/finished.ts`). */
     { key: 'revises', label: 'libraryKinds.shared.revises.label', type: 'ref', to: ['node'], says: 'libraryKinds.shared.revises.says' }
   ],
-  title: (data) => str(data, 'title').trim() || t('libraryKinds.untitled'),
+  /* 2026-12-27 — a node of a songbook has no title of its own: it is called what it points at, so a corrected title appears here too. */
+  title: (data, look) => str(data, 'title').trim() || itemsOf(data, 'materials').flatMap((m) => ids(m, 'ref')).map((id) => look?.get(id)).filter((e) => e !== undefined && e.kind.startsWith('lit_')).map((e) => str(e!.data, 'title').trim())[0] || t('libraryKinds.untitled'),
   sort: (entry) => `${String(Math.round((num(entry.data, 'order') ?? 0) * 1000)).padStart(12, '0')} ${str(entry.data, 'title').toLowerCase().slice(0, 40)}`,
   example: {
     key: 'r1',

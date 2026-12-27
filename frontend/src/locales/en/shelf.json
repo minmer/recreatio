@@ -11,7 +11,8 @@
     "temat": "Topic",
     "dzien": "Day",
     "dla-kogo": "For whom",
-    "droga": "The way"
+    "droga": "The way",
+    "spiewniki": "Songbooks"
   },
   "line": {
     "temat": {
@@ -45,6 +46,10 @@
     "dlaKogoAudiences": {
       "one": "{count} audience",
       "other": "{count} audiences"
+    },
+    "spiewniki": {
+      "one": "{count} songbook",
+      "other": "{count} songbooks"
     }
   },
   "search": {

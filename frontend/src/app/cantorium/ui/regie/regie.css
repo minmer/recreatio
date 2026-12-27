@@ -3,7 +3,7 @@
 
 .ct-rg { display: grid; gap: var(--wk-space-4); min-width: 0; container-type: inline-size; }
 .ct-rg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); min-height: 3rem; }
-.ct-rg .wk-btn, .ct-rg-bar .wk-seg-opt { min-height: 3rem; }
+.ct-rg .wk-btn, .ct-rg .wk-seg-opt { min-height: 3rem; }
 .ct-rg .ui-switch-words { display: grid; align-content: center; min-height: 3rem; }
 .ct-rg-undo { margin-left: auto; white-space: normal; text-align: left; }
 .ct-rg-wait { display: grid; justify-items: center; padding: var(--wk-space-7) 0; }
@@ -51,8 +51,25 @@
 
 /* -- the card ------------------------------------------------------------------------------------------------------------------ */
 .ct-rg-card { display: grid; gap: var(--wk-space-3); justify-items: center; padding: var(--wk-space-4); text-align: center; }
-.ct-rg-where { display: flex; justify-content: space-between; gap: var(--wk-space-3); width: 100%; margin: 0; font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.ct-rg-where { display: flex; justify-content: space-between; align-items: center; gap: var(--wk-space-3); width: 100%; margin: 0; font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
 .ct-rg-words { margin: 0; font-size: var(--wk-text-2xl); line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+/* The word a card is about, large, its neighbours small beside it; the line, open, with the borders of the places. */
+.ct-rg-word { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: baseline; gap: var(--wk-space-3); width: 100%; margin: 0; font-weight: 400; }
+.ct-rg-word > :first-child { text-align: right; }
+.ct-rg-word > :last-child { text-align: left; }
+.ct-rg-word .ct-rg-words { font-size: var(--wk-text-3xl, var(--wk-text-2xl)); max-width: 24rem; }
+.ct-rg-beside { font-size: var(--wk-text-lg); color: var(--wk-ink-2); overflow-wrap: anywhere; }
+.ct-rg .ct-rg-line { min-height: 3rem; text-align: left; }
+.ct-rg-text { width: 100%; max-width: 44rem; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); text-align: left; }
+.ct-rg-text p { margin: 0; padding: var(--wk-space-1) 0; color: var(--wk-ink-2); }
+.ct-rg-text p.is-here { color: var(--wk-ink); }
+.ct-rg-text-n { display: inline-block; min-width: 1.6em; font-size: var(--wk-text-xs); color: var(--wk-ink-2); }
+.ct-rg-text-edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.ct-rg-text-edit .wk-link-btn { min-height: 3rem; }
+.ct-rg-border { display: inline-grid; place-items: center; width: 3rem; height: 3rem; margin: 0 -0.4rem; padding: 0; border: 0; background: none; cursor: pointer; vertical-align: middle; }
+.ct-rg-border::before { content: ''; width: 4px; height: 1.6rem; border-radius: var(--wk-radius-xs); background: var(--wk-line-strong); }
+.ct-rg-border[aria-pressed='true']::before { width: 8px; background: var(--wk-accent); }
+.ct-rg-range { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--wk-space-1); }
 .ct-rg-playrow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--wk-space-2); }
 .ct-rg-why { margin: 0; max-width: 40rem; min-height: 1.5rem; }
 .ct-rg-why p { margin: 0; }
@@ -98,6 +115,15 @@
 .ct-rg-list { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
 .ct-rg-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-2) 0; border-top: 1px solid var(--wk-line); }
 .ct-rg-list-main { flex: 1 1 18rem; min-width: 0; }
+/* Keep or discard: the same large answers after a take and after the rounds. */
+.ct-rg-decide { width: 100%; }
+.ct-rg-decide-one { display: grid; justify-items: center; gap: var(--wk-space-2); text-align: center; }
+.ct-rg-decide .ct-rg-answer { min-height: 4.5rem; font-size: var(--wk-text-lg); }
+.ct-rg-decide .ct-rg-list > li { text-align: left; }
+.ct-undecided { display: grid; gap: var(--wk-space-3); }
+.ct-undecided > * { margin: 0; }
+.ct-undecided-one { display: grid; gap: var(--wk-space-2); padding-top: var(--wk-space-2); border-top: 1px solid var(--wk-line); }
+.ct-undecided-one > p { margin: 0; }
 .ct-rg-ideas { margin: 0; text-align: left; }
 .ct-rg-phase { display: inline-flex; align-items: center; gap: var(--wk-space-2); margin: 0; min-height: 2rem; font-size: var(--wk-text-xl); font-weight: 600; }
 .ct-rg-singing.is-sing { border-color: var(--wk-danger); }

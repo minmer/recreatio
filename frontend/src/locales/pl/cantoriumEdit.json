@@ -133,7 +133,8 @@
     "best": "najlepsze",
     "auto": "Auto-comp",
     "fade": "Przenikanie",
-    "autoNote": "Comp wybrano automatycznie; każda zmiana czyni go twoim."
+    "autoNote": "Comp wybrano automatycznie; każda zmiana czyni go twoim.",
+    "stretched": "To ujęcie gra teraz od {from} do {to}: pomiędzy nie ma czystego miejsca na cięcie."
   },
   "double": {
     "lede": "Dopasuj to ujęcie do prowadzącego: wejścia, zakończenia i spółgłoski idą za nim tak ściśle, jak wybierzesz.",

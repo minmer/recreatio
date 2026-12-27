@@ -178,7 +178,7 @@ export class FileStore extends MemoryStore {
   {
     /* Two versions as sound: 6 dB apart, brought together. */
     const quiet = tB.rd.audio.map((x) => x * 0.5), src = { A: { audio: tA.rd.audio, sr: tA.rd.sr, at: 0 }, B: { audio: quiet, sr: tB.rd.sr, at: 0 } };
-    const p = phrases[1], [lo, hi] = m.around(p.from, p.to, 2), sr = tA.rd.sr;
+    const p = phrases[1], lo = Math.max(0, p.from - 2), hi = p.to + 2, sr = tA.rd.sr;
     const v = m.matched(m.assembled([{ take: 'A', from: 0, to: 99, fadeMs: 10 }], (id) => src[id], lo, hi, sr), m.assembled([{ take: 'B', from: 0, to: 99, fadeMs: 10 }], (id) => src[id], lo, hi, sr), sr);
     const d = Math.abs(m.loudnessOf(v.a, sr) - m.loudnessOf(v.b, sr));
     row('questions: both versions equally loud', d, 'dB', `≤ ${m.REGIE.loudnessDb}; before ${Math.abs(v.gains[0] - v.gains[1]).toFixed(1)} dB apart`, d <= m.REGIE.loudnessDb && Math.abs(v.gains[0] - v.gains[1]) > 4);

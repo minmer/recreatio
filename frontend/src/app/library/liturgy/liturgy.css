@@ -70,3 +70,11 @@
 .lit-part.is-antiphon .lit-lines,.lit-part.is-antiphon_repeat .lit-lines { flex: 1; min-width: 0; }
 .lit-ant-label { font-weight: 700; color: var(--wk-danger); flex: none; }
 .lit-part.is-doxology { color: var(--wk-ink-2); }
+/* 2026-12-27 — texts to choose from: the first words of each, quietly under the heading; one tap changes the text below it, the heading stays where it is. */
+.lit-choice { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin: 0 0 .5rem; }
+.lit-choice-one { appearance: none; min-height: var(--wk-control-h-sm); max-width: 100%; padding: .2rem .7rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); background: none; color: var(--wk-muted); font: var(--wk-text-sm)/1.3 var(--wk-font); text-align: left; cursor: pointer; }
+.lit-choice-one[aria-pressed="true"] { border-color: var(--wk-accent); background: var(--wk-accent-soft); color: var(--wk-ink); }
+.lit-show-actions { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); margin: var(--wk-space-3) 0; }
+.lit-own { margin: var(--wk-space-4) 0; }
+.lit-own > summary { cursor: pointer; font-weight: 600; }
+.lit-own textarea { width: 100%; box-sizing: border-box; }

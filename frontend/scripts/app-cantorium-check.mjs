@@ -14,6 +14,8 @@
  *   models-account   the copies in the account: install from file (runtime, package), load order, sealed round trip, resume,
  *             no duplicates, NC switch, phones, the question above 20 MB; in Edge the worker from file + account, then offline;
  *   store     JSON round trip, the analysis cache, the voice profile;
+ *   voices    finished voices in the Library: one recording per song, moving between circles, consent;
+ *   base      a session on a song of a wider circle: its score without a copy, its voices in the headphones and in a mix;
  *   aibrief   the session summary of the AI link and MCP (per note: bar, syllable, cents, ms, corrected, open);
  *   browser   (headless Edge, `NO_BROWSER=1` skips) OfflineAudioContext loopback, worklet capture into OPFS, the editor's frame rate;
  *   perf      analysis and render times of a 3-minute take against the budgets of §10.
@@ -34,7 +36,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as kit from './cantorium/kit.mjs';
 
-const AREAS = ['score', 'pitch', 'align', 'suggest', 'regie', 'places', 'render', 'world', 'codec', 'mix', 'engine', 'hearing', 'models', 'models-account', 'store', 'aibrief', 'ui', 'browser', 'perf'];
+const AREAS = ['score', 'pitch', 'align', 'suggest', 'regie', 'places', 'render', 'world', 'codec', 'mix', 'engine', 'hearing', 'models', 'models-account', 'store', 'voices', 'base', 'aibrief', 'ui', 'browser', 'perf'];
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const areas = wanted.length === 0 ? AREAS : AREAS.filter((a) => wanted.includes(a));
 

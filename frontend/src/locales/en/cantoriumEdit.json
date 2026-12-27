@@ -133,7 +133,8 @@
     "best": "best",
     "auto": "Auto-comp",
     "fade": "Crossfade",
-    "autoNote": "The comp was chosen automatically; any change makes it yours."
+    "autoNote": "The comp was chosen automatically; any change makes it yours.",
+    "stretched": "This take now plays from {from} to {to}: there is no clean place for a cut in between."
   },
   "double": {
     "lede": "Fit this take to its guide: onsets, endings and consonants follow the guide as tightly as you choose.",

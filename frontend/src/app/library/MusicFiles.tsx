@@ -6,7 +6,8 @@
  * wenn jemand sie hören oder sehen will (`openFile`) — eine Seite mit fünf Spuren lädt nicht fünf Dateien.
  * Eine Spur heisst nach ihrem Dateinamen, so gut es geht („Barka - Sopran.mp3" → Sopran, `guessVoice`).
  *
- * Zusammen gespielt wird hier nichts: das tut später der Spieler einer öffentlichen Seite (`partsOf`, `wholeOf`).
+ * Zusammen gespielt wird hier nichts: das tut die Seite des Liedes (`voices/VoicePlayer.tsx`). Hat eine Spur eine kleine Kopie zum
+ * Hören (`listen`), klingt hier diese.
  */
 
 import { useEffect, useId, useState } from 'react';
@@ -132,12 +133,13 @@ export function MusicFiles({ store, data, set, commit, readOnly, which, entryId 
       setBusy(t('libraryData.music.uploading', { name: file.name }));
       const ref = await store.upload(file);
       try {
-        await keep(items.map((item, i) => (i === index ? { ...item, file: ref } : item)));
+        /* Die Kopie zum Hören gehört zur alten Datei; ohne sie wird die neue selbst gehört. */
+        await keep(items.map((item, i) => { if (i !== index) return item; const { listen: _old, lead: _lead, seconds: _seconds, ...rest } = item; return { ...rest, file: ref }; }));
       } catch (e) {
         await removeFile(store.libraryId, ref.file).catch(() => undefined);
         throw e;
       }
-      if (before !== null && own(before)) await removeFile(store.libraryId, before.file).catch(() => undefined);
+      for (const old of [before, mediaOf(items[index]?.listen)]) if (old !== null && own(old)) await removeFile(store.libraryId, old.file).catch(() => undefined);
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('libraryData.music.uploadFailed'));
     } finally {
@@ -156,12 +158,12 @@ export function MusicFiles({ store, data, set, commit, readOnly, which, entryId 
       confirm: t('common.delete'),
       danger: true
     }))) return;
-    const ref = mediaOf(item.file);
+    const files = [mediaOf(item.file), mediaOf(item.listen)];
     setFailed(null);
     setBusy(t('libraryData.music.removing'));
     try {
       await keep(items.filter((_, i) => i !== index));
-      if (ref !== null && own(ref)) await removeFile(store.libraryId, ref.file).catch(() => undefined);
+      for (const ref of files) if (ref !== null && own(ref)) await removeFile(store.libraryId, ref.file).catch(() => undefined);
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('libraryData.music.removeFailed'));
     } finally {
@@ -217,7 +219,7 @@ export function MusicFiles({ store, data, set, commit, readOnly, which, entryId 
                     </span>
                   )}
                 </div>
-                {shown === id && ref !== null && <FileView store={store} media={ref} />}
+                {shown === id && ref !== null && <FileView store={store} media={(tracks ? mediaOf(item.listen) : null) ?? ref} />}
               </li>
             );
           })}

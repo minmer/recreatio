@@ -3,7 +3,10 @@
  * do, kept outside React. It opens the analyses of all takes, asks the worker for every phrase of every take (`Facts`), and from
  * these, the track's comp and its review makes the VIEW: the map, the open marks, the questions, the places to sing again, the one
  * next step and the minutes left. Every action is one step of `store/review.ts` (one write, one Undo). What the singer decided is
- * handed to every automatic step as locked, and an answer about one phrase leaves all others exactly as they are. Browser glue.
+ * handed to every automatic step as locked, and an answer about one phrase leaves all others exactly as they are.
+ * 2026-12-27 — Its phrases are the voice's places (`dsp/regie/places.ts`); a card is about one word of a place, and only the piece
+ * around it (`dsp/regie/window.ts`) is rendered and heard. A place from another take reaches to the next clean cuts; the choice says how
+ * far. A few words sung again are judged and put in by themselves. Browser glue.
  */
 
 import type { LibraryStore } from '../../../library/libraryStore';
@@ -12,27 +15,32 @@ import { newId } from '../../../core/ids';
 import {
   analysisQueue, openAnalysis, patchFrom, recutNear, regieFacts, rematch, subscribeQueue, takeAudio, toneOfTake, trackTargets
 } from '../../analysis/client';
-import { thresholdsOf } from '../../analysis/inputs';
-import { reloadForRender, renderFinal } from '../../analysis/renderClient';
+import { bordersOf, quartersOf, thresholdsOf } from '../../analysis/inputs';
+import { reloadForRender, renderPart } from '../../analysis/renderClient';
 import { isEmpty } from '../../dsp/editList';
 import { REGIE } from '../../dsp/regie/constants';
 import { gentleEdits, scaledNotes, sizeOf, withoutNotes } from '../../dsp/regie/edits';
 import { heardBefore, phraseBefore, playedNotes, reactionOf, type Heard } from '../../dsp/regie/marks';
 import { differenceOf, fitPreference, strengthOf, weightsOf } from '../../dsp/regie/prefs';
-import { moreNatural, nextPair, questionId, questionsOf, type OtherCut, type Question } from '../../dsp/regie/questions';
+import { toggled, type Border } from '../../dsp/regie/places';
+import { moreNatural, nextPair, questionsOf, type OtherCut, type Question } from '../../dsp/regie/questions';
 import { remediesFor, type Remedy } from '../../dsp/regie/remedies';
 import { reasonOf, retakesOf, type RetakePlace } from '../../dsp/regie/retakes';
 import { lockedSpans, minutesLeft, nextStep, pacedWith, placesOf, sectionsOf, type NextStep, type PaceKind, type Place, type Section } from '../../dsp/regie/state';
 import { toneDistance } from '../../dsp/regie/tone';
 import type { Comparison, Facts, NoteFact, PhraseFact, Preference } from '../../dsp/regie/types';
-import { around, assembled, matched, type TakeSamples } from '../../dsp/regie/versions';
-import { phraseWords } from '../../dsp/regie/words';
+import { assembled, matched, type TakeSamples } from '../../dsp/regie/versions';
+import { joinable, mostApart, pieceOf, sungSpan, wordIndex, wordsIn, type Piece, type Width } from '../../dsp/regie/window';
+import { phraseWords, wordsOf, type Word } from '../../dsp/regie/words';
 import { mainTake } from '../../dsp/takes';
 import { STACK_THRESHOLDS, type EditList, type TargetNote, type Thresholds } from '../../dsp/types';
 import { studioIndex } from '../../store/docs';
+import { rowTakes, sungAs } from '../../store/sung';
+import { isDraft, takeDocOf } from '../../store/drafts';
 import type { Chip, CompSegment, ReviewDoc, ReviewMark, ReviewSummary, TakeDoc, TrackDoc } from '../../store/model';
 import { commitReview, forgetLearned, learnedOf, reviewOf, undoReview, type ReviewChange, type Undone } from '../../store/review';
 import { takeNumbers } from '../record/recordPlan';
+import { updateSession } from '../../store/sessions';
 import { barBeatAt } from '../session/sessionScore';
 import { countInSeconds } from '../../engine/headphoneMix';
 
@@ -56,17 +64,26 @@ export interface RoomView {
   readonly misplaced: readonly string[];
   readonly numbers: ReadonlyMap<string, number>;
   readonly end: number;
+  /** The words of the voice (`dsp/regie/words.ts`), and the notes that sound now, in order. */
+  readonly words: readonly Word[];
+  readonly sung: readonly NoteFact[];
 }
 
-/** Two versions ready to be heard: the same stretch, equally loud, from the same session time. */
+/** Two versions of the voice, and how far the change of the second reaches (session s) when that is more than its place. */
+export interface Choice {
+  readonly makes: readonly [Make, Make];
+  readonly reach: { readonly from: number; readonly to: number } | null;
+}
+
+/** Two versions ready to be heard: the same piece, equally loud, from the same session time, a short pause behind it. */
 export interface Pair {
   readonly a: Float32Array;
   readonly b: Float32Array;
   readonly sr: number;
   readonly from: number;
+  /** Where the sound ends; the pause follows. */
   readonly to: number;
-  /** What each version makes of the voice when it is chosen. */
-  readonly makes: readonly [Make, Make];
+  readonly choice: Choice;
 }
 
 export interface Make {
@@ -79,10 +96,17 @@ export interface Make {
 
 export interface Prepared {
   readonly remedy: Remedy;
-  readonly pair: Pair;
+  readonly choice: Choice;
 }
 
+/** Words of the voice sung again: by position, first and last. */
+export type WordRange = readonly [number, number];
+
 const SR = 48000;
+/** A piece begins and ends softly, s. */
+const EDGE_S = 0.012;
+/** A take that reaches this far (s) beyond its place is worth saying. */
+const REACH_S = 0.8;
 
 export class ControlRoom {
   private readonly listeners = new Set<() => void>();
@@ -94,12 +118,13 @@ export class ControlRoom {
   private cuts: readonly OtherCut[] = [];
   private cutsKey = '';
   private built: { key: string; view: RoomView | null } = { key: '', view: null };
-  private pairs = new Map<string, Promise<Pair | null>>();
+  private choices = new Map<string, Promise<Choice | null>>();
+  private pairs = new Map<string, Promise<Pair>>();
   private summaryTimer: ReturnType<typeof setTimeout> | null = null;
   private gone = false;
   failed: unknown = null;
 
-  constructor(readonly store: LibraryStore, readonly sessionId: string, readonly trackId: string, readonly timeline: Score, readonly end: number, readonly canWrite: boolean) {
+  constructor(readonly store: LibraryStore, readonly sessionId: string, readonly trackId: string, readonly timeline: Score, readonly end: number, readonly canWrite: boolean, readonly score: Score | null = null) {
     this.offs.push(store.subscribe(() => this.look()), subscribeQueue(() => { if (this.facts === null) this.emit(); }));
     this.look();
   }
@@ -118,8 +143,8 @@ export class ControlRoom {
   /* -- what is known ----------------------------------------------------------------------------------------------------------- */
 
   private track(): TrackDoc | null { return studioIndex(this.store).tracks.get(this.trackId)?.doc ?? null; }
-  private takeIds(): string[] { return (studioIndex(this.store).takesOf.get(this.trackId) ?? []).map((t) => t.id); }
-  takeDoc(id: string): TakeDoc | null { return studioIndex(this.store).takes.get(id)?.doc ?? null; }
+  private takeIds(): string[] { return rowTakes(studioIndex(this.store), this.trackId).map((t) => t.id); }
+  takeDoc(id: string): TakeDoc | null { return studioIndex(this.store).takes.get(id)?.doc ?? (isDraft(id) ? takeDocOf(this.store, id) : null); }
   editsOf(id: string): EditList { return this.takeDoc(id)?.edits ?? { v: 1, notes: {}, regions: [] }; }
   private thresholds(): Thresholds {
     const s = studioIndex(this.store).sessions.get(this.sessionId)?.doc;
@@ -140,7 +165,7 @@ export class ControlRoom {
   private look(): void {
     const ids = this.takeIds();
     const weights = weightsOf(this.pref());
-    const key = JSON.stringify([ids.map((id) => [id, this.takeDoc(id)?.at]), weights, this.thresholds()]);
+    const key = JSON.stringify([ids.map((id) => [id, this.takeDoc(id)?.at]), sungAs(this.track() ?? {}), weights, this.thresholds(), studioIndex(this.store).sessions.get(this.sessionId)?.doc.borders ?? []]);
     if (key !== this.factsKey) {
       this.factsKey = key;
       void this.load(key, ids, weights);
@@ -171,8 +196,9 @@ export class ControlRoom {
 
   /** What plays: the comp, or the one take that plays without one. */
   private segmentsNow(track: TrackDoc): readonly CompSegment[] {
-    if ((track.comp?.segments.length ?? 0) > 0) return track.comp!.segments;
-    const ids = this.takeIds(), id = track.active !== undefined && ids.includes(track.active) ? track.active : ids[ids.length - 1];
+    const ids = this.takeIds(), comp = (track.comp?.segments ?? []).filter((s) => ids.includes(s.take));
+    if (comp.length > 0) return comp.length === track.comp!.segments.length ? track.comp!.segments : comp;
+    const id = track.active !== undefined && ids.includes(track.active) ? track.active : ids[ids.length - 1];
     const t = id === undefined ? null : this.takeDoc(id);
     return t === null || id === undefined ? [] : [{ take: id, from: t.at, to: t.at + t.samples / Math.max(1, t.sampleRate), fadeMs: 10 }];
   }
@@ -192,10 +218,13 @@ export class ControlRoom {
     const places = placesOf({ ...base, asked: new Set(questions.map((q) => q.index)) });
     const marks = Object.entries(review.marks).filter(([, m]) => m.kind === 'wrong' && m.state === 'open').map(([id, mark]) => ({ id, mark, place: this.placeAt(places, mark.from, mark.to) })).sort((a, b) => a.mark.at - b.mark.at);
     const retakes = retakesOf(facts, places, review, this.targets);
+    const sung = playedNotes(facts, segments).map((n) => n.note);
+    /* Free singing has no written words: every sung note stands for itself. */
+    const words = this.targets.length > 0 ? wordsOf(this.targets) : sung.map((n) => ({ text: '', notes: [], from: n.start, to: n.end, midi: NaN }));
     const heard = review.heard !== undefined;
     const listenS = heard ? 0 : segments.reduce((s, x) => s + x.to - x.from, 0);
     const view: RoomView = {
-      track, facts, targets: this.targets, review, segments, places, pref,
+      track, facts, targets: this.targets, review, segments, places, pref, words, sung,
       sections: sectionsOf(places, this.barAt(places[0]?.from ?? 0)), marks, questions, retakes,
       step: nextStep({ places, built: isBuilt, marks: marks.length, questions: questions.length, retakes: retakes.length, heard }),
       minutes: minutesLeft(review, { listenS, marks: marks.length, questions: Math.min(REGIE.sitting, questions.length), retakes: retakes.length }),
@@ -240,35 +269,80 @@ export class ControlRoom {
 
   /* -- versions as sound -------------------------------------------------------------------------------------------------------- */
 
-  /** The samples of a take as this version has it: its finished render, or as sung. */
-  private async samples(take: string, make: Make): Promise<TakeSamples | null> {
+  /** The samples of a take between two session times as this version has it: corrected there, or as sung. */
+  private async samples(take: string, make: Make, from: number, to: number): Promise<TakeSamples | null> {
     const doc = this.takeDoc(take);
     if (doc === null) return null;
     const edits = make.edits[take] ?? doc.edits;
     if (make.raw === true || isEmpty(edits)) { const a = await takeAudio(this.store, take); return { audio: a.audio, sr: a.sr, at: doc.at }; }
-    const f = await renderFinal(this.store, take, { edits, keep: make.edits[take] === undefined });
-    return { audio: f.audio, sr: f.sr, at: doc.at };
+    const f = await renderPart(this.store, take, edits, from - doc.at - 0.2, to - doc.at + 0.2);
+    return { audio: f.audio, sr: f.sr, at: doc.at + f.at };
   }
 
   private async sound(make: Make, from: number, to: number): Promise<Float32Array> {
     const held = new Map<string, TakeSamples | null>();
-    for (const s of make.segments) if (s.to > from - 0.1 && s.from < to + 0.1 && !held.has(s.take)) held.set(s.take, await this.samples(s.take, make));
+    for (const s of make.segments) if (s.to > from - 0.1 && s.from < to + 0.1 && !held.has(s.take)) held.set(s.take, await this.samples(s.take, make, from, to));
     return assembled(make.segments, (id) => held.get(id) ?? null, from, to, SR);
   }
 
-  private async pairOf(place: Place, a: Make, b: Make): Promise<Pair> {
-    const [from, to] = around(place.from, place.to, this.barAt(place.from), this.end);
-    const v = matched(await this.sound(a, from, to), await this.sound(b, from, to), SR);
-    return { a: v.a, b: v.b, sr: SR, from, to, makes: [a, b] };
+  /** What plays now, as a choice of its own (heard while a remedy is prepared). */
+  asItIs(view: RoomView): Choice { const now: Make = { segments: view.segments, edits: {} }; return { makes: [now, now], reach: null }; }
+
+  /** THE PIECE OF A CHOICE AS SOUND: both versions, only between these two times, equally loud, with the pause of a loop behind them. */
+  async hear(choice: Choice, piece: Piece): Promise<Pair> {
+    const [x, y] = choice.makes, { from, to } = piece;
+    const one = await this.sound(x, from, to), v = x === y ? { a: one, b: one } : matched(one, await this.sound(y, from, to), SR);
+    const n = Math.round(EDGE_S * SR), pause = Math.round(REGIE.loopPauseS * SR);
+    const shaped = (s: Float32Array): Float32Array => {
+      const out = new Float32Array(s.length + pause);
+      out.set(s);
+      for (let i = 0; i < Math.min(n, s.length >> 1); i += 1) { const g = (i + 0.5) / n; out[i]! *= g; out[s.length - 1 - i]! *= g; }
+      return out;
+    };
+    const a = shaped(v.a);
+    return { a, b: v.a === v.b ? a : shaped(v.b), sr: SR, from, to, choice };
   }
 
-  /** The voice with one phrase sung by another take; everything else exactly as it is. */
-  private async withTake(view: RoomView, index: number, take: string): Promise<readonly CompSegment[]> {
+  /** The piece around word `focus`, in what plays now, and wide enough for the other version's own consonants. */
+  piece(focus: number, width: Width, other?: readonly CompSegment[]): Piece {
+    const view = this.view()!, word = view.words[focus]!, place = view.places[this.placeAt(view.places, word.from, word.to)] ?? { from: word.from, to: word.to };
+    const p = pieceOf(view.words, view.sung, focus, width, place);
+    if (other === undefined || other === view.segments) return p;
+    const [from, to] = sungSpan(view.words, playedNotes(view.facts, other).map((n) => n.note), p.first, p.last);
+    return { ...p, from: Math.max(p.from - 0.12, Math.min(p.from, from)), to: Math.min(p.to + 0.12, Math.max(p.to, to)) };
+  }
+
+  /** The word a mark, a question or a place to sing again is about. */
+  wordOf(note: number | null | undefined, at: number): number { return wordIndex(this.view()!.words, note, at); }
+  wordOfMark(m: OpenMark): number { const a = this.about(m); return this.wordOf(a.note?.target, a.note === null ? m.mark.at - this.reaction() : (a.note.start + a.note.end) / 2); }
+  wordOfQuestion(q: Question): number {
+    const view = this.view()!, takes = view.facts.phrases[q.index]?.takes ?? [], of = (t: string): readonly NoteFact[] => takes.find((x) => x.take === t)?.notes ?? [];
+    if (q.kind === 'cut') return this.wordOf(null, ((q.a.cut ?? q.from) + (q.b.cut ?? q.from)) / 2);
+    const edits = q.kind === 'take' ? null : this.fullEdits(view, q.index).edits;
+    const note = edits === null ? mostApart(of(q.a.take), of(q.b.take))
+      : [...of(q.a.take)].sort((a, b) => Math.abs(edits.notes[b.id]?.centerOffsetCents ?? 0) + 10 * Math.abs(edits.notes[b.id]?.gainDb ?? 0) - Math.abs(edits.notes[a.id]?.centerOffsetCents ?? 0) - 10 * Math.abs(edits.notes[a.id]?.gainDb ?? 0))[0] ?? null;
+    return this.wordOf(note?.target, note === null ? (q.from + q.to) / 2 : (note.start + note.end) / 2);
+  }
+
+  /** Where the takes around a place may be changed for it: up to what the singer decided. */
+  private limits(view: RoomView, index: number): [number, number] {
+    const kept = lockedSpans(view.facts, view.places.map((x) => (x.index === index ? { ...x, take: null } : x)), view.segments), p = view.places[index]!;
+    return [Math.max(-Infinity, ...kept.filter((k) => k.to <= p.from + 0.3).map((k) => k.to)), Math.min(Infinity, ...kept.filter((k) => k.from >= p.to - 0.3).map((k) => k.from))];
+  }
+
+  /** The voice with one place sung by another take, from clean cut to clean cut; a note that take has not stays with the one that had it. */
+  private async withTake(view: RoomView, index: number, take: string): Promise<{ readonly segments: readonly CompSegment[]; readonly reach: Choice['reach'] } | null> {
     const p = view.places[index]!;
-    if (p.take === take) return view.segments;
-    const locked = lockedSpans(view.facts, view.places.map((x) => (x.index === index ? { ...x, take: null } : x)), view.segments, true);
-    const f = await regieFacts(this.store, this.trackId, this.takeIds(), { weights: weightsOf(view.pref), locked, only: [{ from: p.from, to: p.to, take }] });
-    return f.plan.segments;
+    if (p.take === take) return { segments: view.segments, reach: null };
+    const [lo, hi] = this.limits(view, index), r = await patchFrom(this.store, view.segments, take, p.from, p.to, lo, hi);
+    if (r === null) return null;
+    let segments = r.segments;
+    for (const n of view.facts.phrases[index]!.takes.find((t) => t.take === take)?.missing ?? []) {
+      const mine = p.fact?.notes.find((x) => x.target === n);
+      if (mine === undefined || p.take === null) continue;
+      segments = (await patchFrom(this.store, segments, p.take, mine.pre, mine.end, p.from - 0.4, p.to + 0.4))?.segments ?? segments;
+    }
+    return { segments, reach: r.from < p.from - REACH_S || r.to > p.to + REACH_S ? { from: r.from, to: r.to } : null };
   }
 
   /** The full correction of a phrase: what is on it, or the gentle one. */
@@ -277,33 +351,60 @@ export class ControlRoom {
     return { take, ids, edits: sizeOf(now, ids) > 0 ? now : gentleEdits(now, p.fact?.notes ?? [], 1, this.thresholds()).edits };
   }
 
-  /** The two versions of a question, prepared once (the next question is prepared while this one is answered). */
-  versions(q: Question): Promise<Pair | null> {
+  /** The two versions of a question around its word, prepared once (the next question is prepared while this one is answered). */
+  versions(q: Question, width: Width): Promise<Pair | null> {
     const key = `${this.factsKey}|${JSON.stringify(this.view()?.segments)}|${q.id}`;
-    let p = this.pairs.get(key);
+    let p = this.choices.get(key);
     if (p === undefined) {
       p = this.makeVersions(q);
-      p.catch(() => this.pairs.delete(key));
-      this.pairs.set(key, p);
-      while (this.pairs.size > 4) this.pairs.delete(this.pairs.keys().next().value!);
+      p.catch(() => this.choices.delete(key));
+      this.choices.set(key, p);
+      while (this.choices.size > 4) this.choices.delete(this.choices.keys().next().value!);
     }
-    return p;
+    return p.then((c) => {
+      if (c === null || this.gone) return null;
+      const name = `${key}|${width}`;
+      let made = this.pairs.get(name);
+      if (made === undefined) {
+        made = this.hear(c, this.piece(this.wordOfQuestion(q), width, c.makes[1].segments));
+        made.catch(() => this.pairs.delete(name));
+        this.pairs.set(name, made);
+        while (this.pairs.size > 6) this.pairs.delete(this.pairs.keys().next().value!);
+      }
+      return made;
+    });
   }
 
-  private async makeVersions(q: Question): Promise<Pair | null> {
+  private async makeVersions(q: Question): Promise<Choice | null> {
     const view = this.view(), place = view?.places[q.index];
     if (view === null || place === undefined) return null;
     if (q.kind === 'take') {
-      const [a, b] = [await this.withTake(view, q.index, q.a.take), await this.withTake(view, q.index, q.b.take)];
-      return this.pairOf(place, { segments: a, edits: {}, raw: true }, { segments: b, edits: {}, raw: true });
+      const a = await this.withTake(view, q.index, q.a.take), b = await this.withTake(view, q.index, q.b.take);
+      return a === null || b === null ? null : { makes: [{ segments: a.segments, edits: {}, raw: true }, { segments: b.segments, edits: {}, raw: true }], reach: b.reach ?? a.reach };
     }
     if (q.kind === 'cut') {
       const r = await recutNear(this.store, view.segments, q.a.cut!, q.a.cut! - 1.2, q.a.cut! + 1.2);
-      return r === null ? null : this.pairOf(place, { segments: view.segments, edits: {} }, { segments: r.segments, edits: {} });
+      return r === null ? null : { makes: [{ segments: view.segments, edits: {} }, { segments: r.segments, edits: {} }], reach: null };
     }
     const full = this.fullEdits(view, q.index);
     const at = (s: number): EditList => (s === 0 ? withoutNotes(full.edits, full.ids) : s === 1 ? full.edits : scaledNotes(full.edits, full.ids, s));
-    return this.pairOf(place, { segments: view.segments, edits: { [full.take]: at(q.a.strength ?? 0) } }, { segments: view.segments, edits: { [full.take]: at(q.b.strength ?? 0) } });
+    return { makes: [{ segments: view.segments, edits: { [full.take]: at(q.a.strength ?? 0) } }, { segments: view.segments, edits: { [full.take]: at(q.b.strength ?? 0) } }], reach: null };
+  }
+
+  /* -- places ------------------------------------------------------------------------------------------------------------------- */
+
+  borders(): readonly Border[] {
+    const s = studioIndex(this.store).sessions.get(this.sessionId)?.doc;
+    return s === undefined ? [] : bordersOf(s, this.score);
+  }
+
+  /** A tap between two words: a border there, or none (for every voice of the session). `word`: the word a place would begin with. */
+  async toggleBorder(word: number): Promise<void> {
+    const view = this.view(), s = studioIndex(this.store).sessions.get(this.sessionId)?.doc, w = view?.words[word];
+    if (view === null || s === undefined || w === undefined || !this.canWrite) return;
+    const there = view.places.some((p, i) => i > 0 && wordsIn(view.words, p.from, p.to)[0] === word);
+    const borders = toggled(this.borders(), w.from, !there).map((b) => ({ at: quartersOf(s, this.score, b.at), on: b.on }));
+    await updateSession(this.store, this.sessionId, { borders });
   }
 
   /* -- steps -------------------------------------------------------------------------------------------------------------------- */
@@ -372,18 +473,18 @@ export class ControlRoom {
     });
   }
 
-  /** A remedy made ready to be heard against what plays now; null: it cannot be done cleanly here. */
+  /** A remedy made ready against what plays now; null: it cannot be done cleanly here. */
   async prepare(m: OpenMark, r: Remedy): Promise<Prepared | null> {
     const view = this.view(), place = view?.places[m.place];
     if (view === null || place === undefined || r.kind === 'again') return null;
     const now: Make = { segments: view.segments, edits: {} };
-    let next: Make | null = null;
+    let next: Make | null = null, reach: Choice['reach'] = null;
     if (r.kind === 'original' || r.kind === 'gentle') next = { segments: view.segments, edits: { [r.take]: r.edits } };
-    else if (r.kind === 'take') next = { segments: await this.withTake(view, place.index, r.take), edits: {} };
+    else if (r.kind === 'take') { const t = await this.withTake(view, place.index, r.take); if (t !== null) { next = { segments: t.segments, edits: {} }; reach = t.reach; } }
     else if (r.kind === 'recut') { const c = await recutNear(this.store, view.segments, r.at, place.from - 0.6, place.to + 0.6); if (c !== null) next = { segments: c.segments, edits: {} }; }
-    else { const s = await patchFrom(this.store, view.segments, r.take, r.from, r.to, place.from - 0.4, place.to + 0.4); if (s !== null) next = { segments: s, edits: {} }; }
+    else { const s = await patchFrom(this.store, view.segments, r.take, r.from, r.to, place.from - 0.4, place.to + 0.4); if (s !== null) next = { segments: s.segments, edits: {} }; }
     if (next === null || (next.segments === now.segments && Object.keys(next.edits).length === 0)) return null;
-    return { remedy: r, pair: await this.pairOf(place, now, next) };
+    return { remedy: r, choice: { makes: [now, next], reach } };
   }
 
   /** The reaction time a confirmed mark shows. */
@@ -394,7 +495,7 @@ export class ControlRoom {
 
   /** The remedy is taken: it is what plays now, and stays. */
   async takeRemedy(m: OpenMark, p: Prepared, seconds: number): Promise<void> {
-    const view = this.view()!, place = view.places[m.place]!, made = new Date().toISOString(), make = p.pair.makes[1], r = p.remedy;
+    const view = this.view()!, place = view.places[m.place]!, made = new Date().toISOString(), make = p.choice.makes[1], r = p.remedy;
     const mine = place.fact, other = r.kind === 'take' ? view.facts.phrases[place.index]!.takes.find((t) => t.take === r.take) : undefined;
     const comparisons: Comparison[] = [];
     const of = (f: PhraseFact, edits: number, pitch = f.aspects.pitch) => ({ pitch, timing: f.aspects.timing, stability: f.aspects.stability, noise: Math.min(f.aspects.noise, f.aspects.clipping), cuts: 0, edits });
@@ -456,7 +557,7 @@ export class ControlRoom {
       learn: { comparisons: choice === 'neither' ? [] : [{ id: newId(), diff: q.diff, won: choice === 'a' ? 1 : choice === 'b' ? 0 : 0.5 }] }, ...more
     };
     if (won !== null) {
-      const make = pair.makes[won === 'a' ? 0 : 1];
+      const make = pair.choice.makes[won === 'a' ? 0 : 1];
       if (make.segments !== view.segments) change.comp = { segments: make.segments, auto: true };
       if (Object.keys(make.edits).length > 0) change.edits = make.edits;
       change.locks = { [newId()]: { from: place.from, to: place.to, by: 'chosen', made } };
@@ -531,16 +632,70 @@ export class ControlRoom {
   known(): ReviewChange['set'] { return { known: this.takeIds() }; }
   quietly(set: ReviewChange['set']): Promise<ReviewDoc> { return this.commit({ label: 'known', ...(set === undefined ? {} : { set }), quiet: true }); }
 
-  /** The question that compares a new take with what plays (a proposal, never put in place by itself). */
-  proposal(index: number, take: string): Question | null {
-    const view = this.view(), place = view?.places[index];
-    if (view === null || place === undefined || place.take === null || place.take === take) return null;
-    const takes = view.facts.phrases[index]!.takes, mine = takes.find((t) => t.take === place.take), theirs = takes.find((t) => t.take === take);
-    if (theirs === undefined) return null;
-    const of = (f: PhraseFact) => ({ pitch: f.aspects.pitch, timing: f.aspects.timing, stability: f.aspects.stability, noise: Math.min(f.aspects.noise, f.aspects.clipping), cuts: 0, edits: 0 });
-    const a = { take: place.take }, b = { take }, id = questionId('take', place.from, a, b);
-    if (view.review.answers[id] !== undefined) return null;
-    return { id, index, from: place.from, to: place.to, kind: 'take', a, b, diff: mine === undefined ? differenceOf(of(theirs), of(theirs)) : differenceOf(of(mine), of(theirs)), chance: 0.5, gain: 1 };
+  /** The words a place to sing again is about: the one its reason names, else the place; made wider until both ends can be joined. */
+  rangeOf(r: RetakePlace): WordRange {
+    const view = this.view()!, note = r.reasons[0]?.note, whole = wordsIn(view.words, r.from, r.to);
+    if (note === undefined || r.reasons.length > 1) return this.joined(whole);
+    const i = this.wordOf(note, r.from);
+    return this.joined([i, i]);
+  }
+  /** These words, made wider until both ends can be joined, at most to the ends of the places they lie in. */
+  joined(range: WordRange): WordRange {
+    const view = this.view()!, at = (i: number): number => this.placeAt(view.places, view.words[i]!.from, view.words[i]!.to);
+    const a = view.places[at(range[0])]!, b = view.places[at(range[1])]!;
+    return joinable(view.words, view.sung, range, [wordsIn(view.words, a.from, a.to)[0], wordsIn(view.words, b.from, b.to)[1]]);
+  }
+  /** Where these words lie as they are written (what is recorded; the margins come with the round). */
+  spanOfWords(range: WordRange): { readonly from: number; readonly to: number } {
+    const words = this.view()!.words;
+    return { from: words[range[0]]!.from, to: words[range[1]]!.to };
+  }
+
+  /** The words between two session times (where a round was sung for them). */
+  wordsAt(from: number, to: number): WordRange { return wordsIn(this.view()!.words, from, to); }
+  /** These words with one on either side, as they sound now: what a new recording of them is heard in. */
+  around(range: WordRange): Piece {
+    const view = this.view()!, first = Math.max(0, range[0] - 1), last = Math.min(view.words.length - 1, range[1] + 1), [from, to] = sungSpan(view.words, view.sung, first, last);
+    return { from, to, first, last, focus: range[0] };
+  }
+
+  /** How well takes sing exactly these words, and the notes of each (`takes`: drafts too). */
+  async judgeWords(range: WordRange, takes: readonly string[]): Promise<readonly PhraseFact[]> {
+    const view = this.view()!, span = this.spanOfWords(range), notes = view.words.slice(range[0], range[1] + 1).flatMap((w) => w.notes);
+    const f = await regieFacts(this.store, this.trackId, takes, { weights: weightsOf(view.pref) }, [{ ...span, targets: notes }]);
+    return f.phrases[0]?.takes ?? [];
+  }
+  /** What sings these words now. */
+  playsWords(range: WordRange): string | null { const v = this.view()!, s = this.spanOfWords(range); return mainTake(v.segments, s.from, s.to); }
+
+  /** The voice with these words from another take; null: they cannot be joined cleanly. */
+  async withWords(range: WordRange, take: string): Promise<Choice | null> {
+    const view = this.view()!, span = this.spanOfWords(range), first = this.limits(view, this.placeAt(view.places, span.from, span.from + 0.05)), last = this.limits(view, this.placeAt(view.places, span.to - 0.05, span.to));
+    const r = await patchFrom(this.store, view.segments, take, span.from, span.to, first[0], last[1]);
+    return r === null ? null : { makes: [{ segments: view.segments, edits: {} }, { segments: r.segments, edits: {} }], reach: { from: r.from, to: r.to } };
+  }
+
+  /** A recording of these words by itself, when it cannot be joined: what was there, and it alone. */
+  async alone(range: WordRange, take: string): Promise<Choice> {
+    const view = this.view()!, span = this.spanOfWords(range), now: Make = { segments: view.segments, edits: {} };
+    return { makes: [now, { segments: [{ take, from: span.from - REGIE.marginS, to: span.to + REGIE.marginS, fadeMs: 10 }], edits: {}, raw: true }], reach: null };
+  }
+
+  /** The place on the list that these words belong to, else one made of them. */
+  retakeAt(range: WordRange): RetakePlace {
+    const view = this.view()!, span = this.spanOfWords(range), there = view.retakes.find((r) => r.from < span.to - 0.01 && r.to > span.from + 0.01);
+    if (there !== undefined) return there;
+    const phrases = view.places.filter((p) => p.from < span.to - 0.01 && p.to > span.from + 0.01).map((p) => p.index);
+    return { ids: [], from: span.from, to: span.to, phrases, reasons: phrases.map(() => ({ key: 'asked' })), by: 'me', rounds: 0, demand: 0.5 };
+  }
+
+  /** Words sung again are put in place: they play now and stay, and the place is off the list. */
+  async putWords(r: RetakePlace, choice: Choice, rounds: number): Promise<void> {
+    const view = this.view()!, made = new Date().toISOString();
+    await this.commit({
+      label: 'retake', comp: { segments: choice.makes[1].segments, auto: true }, retakes: this.retakesWith(r, 'done', rounds),
+      locks: Object.fromEntries(r.phrases.map((i) => { const p = view.places[i]!; return [newId(), { from: p.from, to: p.to, by: 'chosen' as const, made }]; })), set: { known: this.takeIds() }
+    });
   }
 
   /** How far a new take sounds from the voice as it was (tone, distance, room); null: cannot be said. */

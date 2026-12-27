@@ -14,15 +14,11 @@
  *                                (`HeadphoneLevels`, made from the singer's choice in `hearing.ts`);
  *   SessionPlayback              the record mode's transport driver: the same sources from the playhead, looped in a loop region;
  *                                its playhead is what is heard (the output latency the browser reports taken off);
- *   saveLanes(…)                 every lane of a finished take saved as a take (`store/takes.ts` `saveTake`, the lane id fixed by
- *                                `laneTakeId`), a punch written into the track's comp (`engine/transport.ts` `punchComp`), and only
- *                                then the take's chunks on this device deleted (`Capture.discard`, which also frees its lock).
  *
  * The guide voices are rendered once per voice, rate and A4; decoded takes are kept per take (resampled to the context's rate when
  * recorded at another). In free mode the click covers three minutes from the start of a take. Browser glue.
  */
 
-import { timedNotes } from '../../../music/score/tempo';
 import type { Score } from '../../../music/score/score';
 import type { LibraryStore } from '../../../library/libraryStore';
 import { resample } from '../../dsp/resample';
@@ -31,15 +27,14 @@ import { clickSource, countInSource, firstNoteFrom, guideSources, referenceSourc
 import { SoftMonitor } from '../../engine/monitor';
 import { HeadphonePlayer } from '../../engine/player';
 import { Recorder } from '../../engine/recorder';
-import type { FinishedTake } from '../../engine/takeRun';
-import { outputDelayS, planTake, punchComp, sessionAt, type TakePlan } from '../../engine/transport';
+import { outputDelayS, planTake, sessionAt, type TakePlan } from '../../engine/transport';
 import { studioIndex, type Doc } from '../../store/docs';
-import type { CompSegment, DeviceProfile, SessionDoc, TakeDoc, TrackDoc } from '../../store/model';
-import { updateTrack } from '../../store/sessions';
-import { laneTakeId, loadTakeAudio, saveTake } from '../../store/takes';
+import { targetsOf } from '../../analysis/inputs';
+import { againstOf, sungAs } from '../../store/sung';
+import type { DeviceProfile, SessionDoc, SungAs, TakeDoc, TrackDoc } from '../../store/model';
+import { loadTakeAudio } from '../../store/takes';
 import type { DeviceChoice } from '../devices/choice';
 import type { LoopRegion, PlaybackDriver } from '../session/transport';
-import { releaseTake } from './inFlight';
 import { uncalibratedProfile } from './recordPlan';
 
 /** How long after opening the input before a take's first sample, ms. */
@@ -122,13 +117,13 @@ export const DEFAULT_LEVELS: HeadphoneLevels = { guideDb: -12, ownGuideDb: null,
 const guides = new WeakMap<Score, Map<string, MixSource>>();
 
 /** The guide synth of one voice (rendered once per score, voice, rate and A4). */
-function guideOf(score: Score, part: { readonly partId: string; readonly voice: string }, sr: number, a4: number): MixSource {
+function guideOf(score: Score, sung: SungAs & { readonly part: NonNullable<SungAs['part']> }, sr: number, a4: number): MixSource {
   let byKey = guides.get(score);
   if (byKey === undefined) { byKey = new Map(); guides.set(score, byKey); }
-  const key = `${part.partId}/${part.voice}@${sr}:${a4}`;
+  const { part, transpose = 0 } = sung, key = `${againstOf(sung)}@${sr}:${a4}`;
   let s = byKey.get(key);
   if (s === undefined) {
-    s = guideSources(score, [{ partId: part.partId, voice: part.voice, levelDb: 0, pan: 0 }], sr, { a4 })[0]!;
+    s = guideSources(score, [{ partId: part.partId, voice: part.voice, levelDb: 0, pan: 0, transpose }], sr, { a4 })[0]!;
     byKey.set(key, s);
   }
   return s;
@@ -158,6 +153,13 @@ export function playingTake(store: LibraryStore, track: Doc<TrackDoc>): Doc<Take
 /** Spread the guide voices over the stereo field (−0.6 … 0.6). Pure. */
 const panOf = (i: number, n: number): number => (n <= 1 ? 0 : -0.6 + (1.2 * i) / (n - 1));
 
+/** A finished voice of the base that is heard (`session/baseVoices.ts`). */
+export interface BaseSource {
+  readonly id: string;
+  readonly part?: NonNullable<TrackDoc['part']>;
+  readonly sound: (sr: number) => Promise<{ readonly audio: Float32Array; readonly at: number }>;
+}
+
 interface SourceInput {
   readonly store: LibraryStore;
   readonly session: SessionDoc;
@@ -175,37 +177,53 @@ interface SourceInput {
   readonly end: number;
   /** A take's plan: the count-in and the reference tone are added. */
   readonly plan?: TakePlan;
-  /** Play only this take (a lane's play button). */
-  readonly solo?: Doc<TakeDoc>;
+  /** Play only this take (a lane's play button), or only this voice of the base. */
+  readonly solo?: Doc<TakeDoc> | BaseSource;
+  /** Finished voices of the base heard with the session's own. */
+  readonly base?: readonly BaseSource[];
 }
+
+const sameVoice = (a: Pick<TrackDoc, 'part'>, b: Pick<TrackDoc, 'part'>): boolean => a.part !== undefined && b.part !== undefined && a.part.partId === b.part.partId && a.part.voice === b.part.voice;
+/** Another row of the same written voice, neither of them a double. Pure. */
+export const otherSinger = (a: TrackDoc, b: TrackDoc): boolean => sameVoice(a, b) && a.role !== 'double' && b.role !== 'double';
+
+const mono = (s: { readonly audio: Float32Array; readonly at: number }) => ({ at: s.at, audio: [s.audio] });
 
 /** Every source of the headphone mix for a take or for playback. */
 export async function headphoneSources(o: SourceInput): Promise<MixSource[]> {
   const out: MixSource[] = [];
   const { session, score, sr, levels } = o;
   const a4 = session.settings.a4;
+  if (o.solo !== undefined && 'sound' in o.solo) {
+    out.push({ id: o.solo.id, kind: 'track', levelDb: 0, pan: 0, ...mono(await o.solo.sound(sr)) });
+    return out;
+  }
   if (o.solo !== undefined) {
     out.push({ id: `take:${o.solo.id}`, kind: 'track', at: o.solo.doc.at, levelDb: 0, pan: 0, audio: await takeAt(o.store, o.solo, sr) });
     return out;
   }
   const armedTrack = o.armed === null ? undefined : o.tracks.find((x) => x.id === o.armed);
+  /* A voice of the base that is sung now would only lie on the singer, as another row of it would. */
+  const base = levels.tracksDb === null ? [] : (o.base ?? []).filter((b) => armedTrack === undefined || !sameVoice(armedTrack.doc, b));
   if (score !== null) {
-    const voiced = o.tracks.filter((x) => x.doc.part !== undefined && x.doc.role !== 'double');
+    /* One guide per written voice, in the octave of the row it stands for: the armed row's own, else its first row. */
+    const voiced = o.tracks.filter((x, i) => x.doc.part !== undefined && x.doc.role !== 'double' && o.tracks.findIndex((y) => y.doc.role !== 'double' && sameVoice(x.doc, y.doc)) === i);
     for (const [i, x] of voiced.entries()) {
-      const own = armedTrack?.doc.part !== undefined && armedTrack.doc.part.partId === x.doc.part!.partId && armedTrack.doc.part.voice === x.doc.part!.voice;
+      const own = armedTrack !== undefined && sameVoice(armedTrack.doc, x.doc);
       const db = own ? levels.ownGuideDb : levels.guideDb;
       if (db === null) continue;
       /* A recorded voice is heard as itself, not as its guide (during playback, and while another voice records) — unless the
          recorded tracks are switched off: then its guide stands in for it. */
-      if (!own && levels.tracksDb !== null && playingTake(o.store, x) !== null) continue;
-      const g = guideOf(score, x.doc.part!, sr, a4);
+      if (!own && levels.tracksDb !== null && (o.tracks.some((y) => sameVoice(x.doc, y.doc) && playingTake(o.store, y) !== null) || base.some((b) => sameVoice(x.doc, b)))) continue;
+      const g = guideOf(score, { part: x.doc.part!, transpose: (own ? armedTrack : x).doc.transpose ?? 0 }, sr, a4);
       out.push({ ...g, id: `guide:${x.id}`, levelDb: db, pan: panOf(i, voiced.length) });
     }
   }
   for (const [i, x] of o.tracks.entries()) {
     /* The armed track's own take only when asked ("my earlier take"): it is the take being replaced. */
     const db = x.id === o.armed ? levels.ownTakeDb : levels.tracksDb;
-    if (db === null) continue;
+    /* Another singer of the voice that is sung now would only lie on it (a double is meant to). */
+    if (db === null || (armedTrack !== undefined && x.id !== o.armed && otherSinger(armedTrack.doc, x.doc))) continue;
     const take = playingTake(o.store, x);
     if (take === null) continue;
     try {
@@ -214,6 +232,11 @@ export async function headphoneSources(o: SourceInput): Promise<MixSource[]> {
       /* An unreadable take is left out of the headphones; the lane says so when it is played. */
     }
   }
+  for (const [i, b] of base.entries()) {
+    /* One that cannot be loaded now is left out, as an unreadable take is. */
+    const s = await b.sound(sr).catch(() => null);
+    if (s !== null) out.push({ id: b.id, kind: 'track', levelDb: levels.tracksDb!, pan: panOf(i, base.length) * -0.5, ...mono(s) });
+  }
   const clickTo = Number.isFinite(o.end) ? o.end : o.from + FREE_CLICK_S;
   const settings = { click: { ...session.settings.click, on: o.metronome } };
   if (clickTo > o.from) out.push(clickSource(o.timeline, sr, Math.max(0, o.from), clickTo, settings));
@@ -221,7 +244,7 @@ export async function headphoneSources(o: SourceInput): Promise<MixSource[]> {
     const ci = countInSource(o.timeline, session.settings.countInBars, sr, o.plan, { click: { ...session.settings.click, on: true } });
     if (ci !== null) out.push(ci);
     if (levels.reference && score !== null && armedTrack?.doc.part !== undefined) {
-      const first = firstNoteFrom(timedNotes(score, armedTrack.doc.part.partId, armedTrack.doc.part.voice), o.plan.playFrom);
+      const first = firstNoteFrom(targetsOf(score, sungAs(armedTrack.doc)), o.plan.playFrom);
       const ref = first === null ? null : referenceSource(first.midi, sr, o.plan, a4);
       if (ref !== null) out.push(ref);
     }
@@ -296,68 +319,4 @@ export class SessionPlayback implements PlaybackDriver {
     void this.own?.close().catch(() => undefined);
     this.own = null;
   }
-}
-
-/* -- saving a finished take ------------------------------------------------------------------------------------------------------ */
-
-export interface SavedLane {
-  readonly id: string;
-  readonly pass: number;
-  readonly at: number;
-  readonly channels: Float32Array[];
-  readonly bleed: FinishedTake['lanes'][number]['bleed'];
-}
-
-/** Every lane of a finished take as a take of the track; a punch goes into the track's comp. Then the chunks are deleted. */
-export async function saveLanes(store: LibraryStore, rig: RecordRig, fin: FinishedTake, o: {
-  readonly sessionId: string;
-  readonly trackId: string;
-  readonly profile: DeviceProfile;
-  readonly plan: TakePlan;
-  /** False: what the track plays stays as it is (a retake is only a proposal). */
-  readonly activate?: boolean;
-  readonly onProgress?: (done: number, total: number) => void;
-}): Promise<SavedLane[]> {
-  const take = fin.take;
-  const saved: SavedLane[] = [];
-  const lanes = fin.lanes.filter((l) => l.lane.length > 0);
-  try {
-    for (const [i, lane] of lanes.entries()) {
-      const id = laneTakeId(take.takeId, lane.lane.pass);
-      await saveTake(store, {
-        id, session: o.sessionId, track: o.trackId, channels: lane.channels, sr: take.sr, at: lane.lane.at,
-        latencyMs: take.latencyMs, driftPpm: take.driftPpm, device: o.profile,
-        ...(lanes.length === 1 ? { peakDb: take.peakDb, clipped: take.clipped } : {}),
-        ...(lane.bleed === null ? {} : { bleed: { correlation: lane.bleed.correlation, removed: false } })
-      }, {
-        ...(o.plan.punch !== null || o.activate === false ? { activate: false } : lanes.length > 1 ? {} : { activate: true }),
-        onProgress: (done, total) => o.onProgress?.(i * total + done, lanes.length * total)
-      });
-      saved.push({ id, pass: lane.lane.pass, at: lane.lane.at, channels: lane.channels, bleed: lane.bleed });
-    }
-    const punch = o.plan.punch;
-    const first = saved[0];
-    if (punch !== null && first !== undefined) {
-      const index = studioIndex(store);
-      const track = index.tracks.get(o.trackId);
-      if (track !== undefined) {
-        await updateTrack(store, o.trackId, { comp: { segments: punchComp(compBase(store, track, first.id), first.id, punch.from, punch.to, punch.fadeMs), auto: false } });
-      }
-    }
-  } finally {
-    if (saved.length === lanes.length) {
-      /* Sealed in the studio: the plaintext chunks on this device go (a failure leaves them to the recovery, which only discards). */
-      await rig.rec.capture.discard(take.takeId).catch(() => undefined);
-    }
-    releaseTake(take.takeId);
-  }
-  return saved;
-}
-
-/** The segments a punch cuts into: the track's comp, else its playing take whole. */
-function compBase(store: LibraryStore, track: Doc<TrackDoc>, punched: string): CompSegment[] {
-  if (track.doc.comp !== undefined) return [...track.doc.comp.segments];
-  const take = playingTake(store, track);
-  if (take === null || take.id === punched) return [];
-  return [{ take: take.id, from: take.doc.at, to: take.doc.at + take.doc.samples / take.doc.sampleRate, fadeMs: 10 }];
 }

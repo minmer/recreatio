@@ -10,6 +10,8 @@
  *   tr.now()                                  the playhead in session seconds — live while playing (read it in animation frames)
  *   usePlayhead(tr, (t) => draw(t))           calls back every animation frame while playing and once after each change
  *   await tr.play(from?)                      start at `from` (default: the position); with loopOn inside the loop region
+ *   await tr.listen(from)                     hear something in between: when it ends or is stopped, the playhead stands where it stood
+ *                                             before (a seek meanwhile moves that place)
  *   tr.stop()                                 stop where it is (a take being followed is stopped as well)
  *   tr.toggle()                               play or stop
  *   tr.seek(t)                                move the playhead (while playing: go on from there)
@@ -21,7 +23,7 @@
  *   tr.follow(run, recording?)                something already sounding (a take) drives the playhead until it ends or is stopped
  * </code>
  *
- * State: `{ playing, recording, position, loop, loopOn, metronome, end, driver }` — `position` is where the playhead stands when
+ * State: `{ playing, starting, recording, position, back, loop, loopOn, metronome, end, driver }` — `starting`: asked to play, not sounding yet; `position` is where the playhead stands when
  * stopped, and where it started while playing. A driver is `{ start(from, loop), stop(), now() }`: `start` may be async (decoding),
  * `now()` is the session time being heard, or null once its audio ended by itself (then the transport stops at that point).
  * Pure apart from `performance.now()` and `requestAnimationFrame` in the hooks.
@@ -50,8 +52,12 @@ export interface FollowRun {
 
 interface TransportState {
   readonly playing: boolean;
+  /** Asked to play and not sounding yet (a seek while playing passes through it as well). */
+  readonly starting: boolean;
   readonly recording: boolean;
   readonly position: number;
+  /** While something is heard in between (`listen`): where the playhead stands again afterwards. */
+  readonly back: number | null;
   readonly loop: LoopRegion | null;
   readonly loopOn: boolean;
   readonly metronome: boolean;
@@ -78,7 +84,7 @@ export function cleanLoop(region: LoopRegion | null, end: number): LoopRegion | 
 }
 
 export class SessionTransport {
-  private s: TransportState = { playing: false, recording: false, position: 0, loop: null, loopOn: false, metronome: true, end: Number.POSITIVE_INFINITY, driver: false };
+  private s: TransportState = { playing: false, starting: false, recording: false, position: 0, back: null, loop: null, loopOn: false, metronome: true, end: Number.POSITIVE_INFINITY, driver: false };
   private readonly listeners = new Set<() => void>();
   private readonly drivers: PlaybackDriver[] = [];
   /** What drives the playhead now: the active driver, a followed run, or the clock from `clockAt`. */
@@ -137,7 +143,7 @@ export class SessionTransport {
     if (this.watch !== null) { clearInterval(this.watch); this.watch = null; }
     if (src?.kind === 'driver') src.driver.stop();
     else if (src?.kind === 'follow') src.run.stop();
-    this.set({ playing: false, recording: false, position: Math.max(0, at) });
+    this.set({ playing: false, recording: false, position: Math.max(0, this.s.back ?? at), back: null });
   }
 
   private watchEnd(): void {
@@ -148,6 +154,15 @@ export class SessionTransport {
 
   /** Start playing at `from` (default: the position). */
   async play(from?: number): Promise<void> {
+    await this.begin(from, null);
+  }
+
+  /** Hear something in between: afterwards the playhead stands where it stood before. */
+  async listen(from: number): Promise<void> {
+    await this.begin(from, this.s.back ?? this.now());
+  }
+
+  private async begin(from: number | undefined, back: number | null): Promise<void> {
     const serial = (this.serial += 1);
     if (this.s.playing) this.halt(this.now());
     let at = Math.max(0, from ?? this.s.position);
@@ -157,21 +172,29 @@ export class SessionTransport {
     const driver = this.drivers[this.drivers.length - 1];
     this.lastSeen = at;
     if (driver !== undefined) {
-      this.set({ position: at });
-      await driver.start(at, loop);
+      this.set({ position: at, starting: true, back });
+      try {
+        await driver.start(at, loop);
+      } catch (e) {
+        if (serial === this.serial) this.set({ starting: false, position: back ?? at, back: null });
+        throw e;
+      }
       /* Another play or stop came while the driver was starting. */
       if (serial !== this.serial) { driver.stop(); return; }
       this.source = { kind: 'driver', driver };
     } else {
       this.source = { kind: 'clock', at: clockS(), from: at };
     }
-    this.set({ playing: true, position: at });
+    this.set({ playing: true, starting: false, position: at, back });
     this.watchEnd();
   }
 
   stop(): void {
     this.serial += 1;
-    if (!this.s.playing) return;
+    if (!this.s.playing) {
+      if (this.s.starting) this.set({ starting: false, position: this.s.back ?? this.s.position, back: null });
+      return;
+    }
     this.halt(this.now());
   }
 
@@ -182,7 +205,7 @@ export class SessionTransport {
 
   seek(t: number): void {
     const at = Math.max(0, Number.isFinite(this.s.end) ? Math.min(t, this.s.end) : t);
-    if (this.s.playing && this.source?.kind !== 'follow') { void this.play(at); return; }
+    if ((this.s.playing || this.s.starting) && this.source?.kind !== 'follow') { void this.begin(at, this.s.back === null ? null : at); return; }
     if (!this.s.playing) this.set({ position: at });
   }
 
@@ -221,6 +244,7 @@ export class SessionTransport {
   follow(run: FollowRun, recording = false): void {
     this.serial += 1;
     if (this.s.playing) this.halt(this.now());
+    this.set({ starting: false, back: null });
     this.source = { kind: 'follow', run };
     this.lastSeen = run.now() ?? this.s.position;
     this.set({ playing: true, recording, position: this.lastSeen });

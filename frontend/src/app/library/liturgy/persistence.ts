@@ -23,10 +23,11 @@ export async function entryIdFor(library: string, canonicalId: string): Promise<
 }
 
 /** Ein Dokument importieren: der Plan und wie viele Encjen sich geändert haben. */
-export async function commitImport(store: LibraryStore, doc: unknown, areaPublic = false): Promise<LiturgyPlan & { readonly saved: number }> {
+/** `hand.live`: the owner's own switch at the edition — only it changes who may see it live (`planLiturgyImport`). */
+export async function commitImport(store: LibraryStore, doc: unknown, areaPublic = false, hand: { readonly live?: boolean } = {}): Promise<LiturgyPlan & { readonly saved: number }> {
   await store.sync();
   const own = entitiesOf(store.all());
-  const plan = planLiturgyImport(doc, effectiveEntities(own), own);
+  const plan = planLiturgyImport(doc, effectiveEntities(own), own, hand);
   if ('error' in plan) throw new WorkspaceError(plan.error);
   if (plan.problems.length > 0) throw new WorkspaceError([t('liturgy.json.blocked'), ...plan.problems.map(problemLine)].join('\n'));
   const changes = [...plan.create, ...plan.update.map(p => p.after)];

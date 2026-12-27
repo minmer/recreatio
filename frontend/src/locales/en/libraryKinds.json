@@ -110,7 +110,17 @@
     "file": {
       "label": "File",
       "says": "An audio file uploaded in the app (MP3, OGG, M4A, WAV, FLAC)"
-    }
+    },
+    "voice": { "label": "Written voice", "says": "The written voice this track sings, as in the sheet music (Soprano, Alto …) — tracks with a voice are played together, one singer per voice" },
+    "part": { "label": "Part in the score", "says": "The part and voice in the MusicXML file, \"P1/1\" — sets the order of the voices" },
+    "singer": { "label": "Singer", "says": "Who sings, as this person agreed to be named; omitted — nobody is named" },
+    "transpose": { "label": "Octave", "says": "Semitones from the written notes: -12 is an octave lower; omitted — as written" },
+    "date": { "label": "Date", "says": "When this voice was finished, \"2026-12-27\"" },
+    "gain": { "label": "Suggested loudness", "says": "Decibels to add when the voices are played together, so that they fit; omitted — 0" },
+    "listen": { "label": "Copy for listening", "says": "A smaller copy (MP3) for listening; the file itself stays as it is" },
+    "lead": { "label": "Lead-in", "says": "Seconds in the file before the first beat of the music" },
+    "seconds": { "label": "Length", "says": "Length of the file in seconds" },
+    "sung": { "label": "Singers in it", "says": "\"yes\" — a finished mix with the voices of singers; in a public area it is only heard when all of them agreed" }
   },
   "bindings": {
     "soft": "Paperback",
@@ -317,8 +327,8 @@
         "says": "Language (e.g. \"pl\", \"la\"; for music — the language of the lyrics)"
       },
       "lyrics": {
-        "label": "Lyrics",
-        "says": "Lyrics of the piece — verses separated by an empty line"
+        "label": "Words (old field)",
+        "says": "no longer used: the words of a song stand in Liturgia as a hymn, and the piece points at them with \"words\""
       },
       "scheme": {
         "label": "Place layout",
@@ -348,7 +358,13 @@
       "status": {
         "label": "Progress",
         "says": "Only for a work that is still being made (a composition, an arrangement): {list}. Empty means finished"
-      }
+      },
+      "words": {
+        "label": "Words",
+        "says": "The words of the song — a reference to its text in Liturgia (a hymn, a \"text_resource\"); they are never written here. The page of the song then shows words, sheet music and recordings together"
+      },
+      "score": { "label": "Sung from", "says": "The sheet music (a work with \"workType\": \"score\") this recording was sung from — its words and notes move along while listening" },
+      "scoreFile": { "label": "File of the sheet music", "says": "The \"id\" of the MusicXML file in the sheet music's \"files\"" }
     },
     "more": {
       "piece": "music — a piece",
@@ -725,7 +741,8 @@
     "retreat": "Retreat",
     "roraty": "Rorate",
     "index": "Index (an entrance)",
-    "musical": "Musical"
+    "musical": "Musical",
+    "songbook": "Songbook or evening"
   },
   "projectStatus": {
     "planned": "Planned",
@@ -1253,6 +1270,10 @@
       "about": {
         "label": "Knowledge entries",
         "says": "What this part is about, as entries of the knowledge bases: \"@name\" or IDs; texts pointing at the same entries appear beside it"
+      },
+      "number": {
+        "label": "Own number",
+        "says": "In a songbook (\"projectType\": \"songbook\"): the number of the song there, as text (\"27\", \"12a\"). The song itself stands in \"materials\": { \"kind\": \"source\", \"ref\": \"@id-of-the-text-in-Liturgia\", \"locator\": \"1, 3-4\" } — the locator names the stanzas (without it: all; the refrain always stays); another version of the song is another \"ref\". An hour of a day: { \"kind\": \"hour\", \"url\": \"#/workspace/library/<collection>/screen/hour/<YYYY-MM-DD>/<hour>/-/-\" }. Never copy the words"
       }
     }
   },
@@ -1753,7 +1774,8 @@
     "source": "Source",
     "text": "Own text",
     "picture": "Picture",
-    "handout": "Handout"
+    "handout": "Handout",
+    "hour": "Hour of a day (Liturgia)"
   },
   "parallelKinds": {
     "audience": "Same theme, another audience",

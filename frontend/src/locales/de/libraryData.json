@@ -391,7 +391,7 @@
       },
       "songbook": {
         "what": "Ein Liederbuch, ein Gebetbuch",
-        "how": "eine Auswahl: ein Projekt, dessen Knoten auf Lieder und Gebete zeigen (\"materials\" mit \"ref\" und \"locator\"), in eigener Reihenfolge und mit eigenen Nummern, mit Fassung und Strophen; es kopiert keine Worte"
+        "how": "eine Auswahl: ein Projekt (\"projectType\": \"songbook\"), dessen Knoten auf Lieder, Gebete und Horen zeigen (\"materials\" mit \"ref\" und \"locator\"), in eigener Reihenfolge und mit eigenen Nummern (\"number\"), mit Fassung und Strophen; es kopiert keine Worte. Ein Abend ist dasselbe. Fertig steht es im Regal"
       },
       "sources": {
         "what": "Bücher, Zitate, Autoren",
@@ -411,7 +411,7 @@
       },
       "songWords": {
         "what": "Die Worte eines Liedes",
-        "how": "noch nicht entschieden: nichts Neues auf \"lyrics\" eines Stücks bauen, und nie zugleich \"lyrics\" und einen Hymnus in Liturgia füllen"
+        "how": "ein Hymnus (\"text_resource\"), der Refrain einmal geschrieben; zwei Fassungen sind zwei Ausgaben eines Werks. Ein Stück der Musik zeigt mit \"words\" darauf; \"lyrics\" eines Stücks wird nicht mehr verwendet"
       },
       "knowledge": {
         "what": "Was ein Wort bedeutet, Fragen, Wege, Welten",

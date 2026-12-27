@@ -15,7 +15,14 @@
     "noJson": "Die Datei ist kein lesbares JSON.",
     "recoveredNoTrack": "Wähle die Sitzung und die Spur für diesen Take.",
     "trackOfOtherSession": "Die Spur gehört zu einer anderen Sitzung.",
-    "noGzip": "Dieser Browser kann die Analyse nicht entpacken (kein gzip)."
+    "noGzip": "Dieser Browser kann die Analyse nicht entpacken (kein gzip).",
+    "noConsent": "Jemand, der hier zu hören ist, hat noch nicht zugestimmt. Ohne ein Ja bleibt die Stimme innen.",
+    "notFinished": "„{name}“ ist noch nicht fertig.",
+    "publishedElsewhere": "„{name}“ steht schon in einer Bibliothek, in der du nicht schreiben darfst, und eine Stimme steht nur einmal.",
+    "voiceInside": "„{name}“ in diesem Mix ist eine Stimme eines engeren Kreises. Ob sie weiter hinausgeht, entscheidet, wer sie dort betreut.",
+    "scoreGone": "Diese Fassung von „{name}“ ist nicht mehr in der Bibliothek.",
+    "scoreAway": "„{name}“ liegt in einer Bibliothek und ist noch nicht auf diesem Gerät. Mit Netz öffnet sie sich.",
+    "voiceOld": "„{name}“ steht in diesem Mix in einer älteren Fassung. Nimm die neue oder nimm die Stimme heraus, dann veröffentliche."
   },
   "importWarnings": {
     "takeWithoutAudio": "Take „{take}“ kam ohne sein Audio und wurde ausgelassen.",

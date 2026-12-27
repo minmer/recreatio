@@ -19,7 +19,7 @@ import { ANALYSIS_VERSION } from '../dsp/types';
 import { loadAnalysis } from '../store/analysisCache';
 import { refOf, studioIndex } from '../store/docs';
 import type { TakeDoc } from '../store/model';
-import { loadScoreFile } from '../store/sessions';
+import { loadScoreFile } from '../store/score';
 import { studioStore } from '../store/studio';
 import {
   briefPlan, digestOf, studioBrief, studioSnapshotDoc,
@@ -72,7 +72,7 @@ export async function loadStudioBrief(store: LibraryStore, options: BriefOptions
         const known = scores.get(ref.file);
         if (known !== undefined) { found.set(session.id, known); return; }
         try {
-          const blob = await loadScoreFile(store, session.doc);
+          const blob = await loadScoreFile(store, session.doc.score);
           if (blob === null) { found.set(session.id, 'unreadable'); return; }
           const score = await readScoreFile(new Uint8Array(await blob.arrayBuffer()), name);
           keep(scores, ref.file, score, KEEP_SCORES);

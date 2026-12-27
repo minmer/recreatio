@@ -72,7 +72,8 @@
     "calendar": "Kalendarz i czytanie",
     "import": "Import / eksport",
     "history": "Historia importów",
-    "settings": "Ustawienia"
+    "settings": "Ustawienia",
+    "songs": "Pieśni"
   },
   "types": {
     "canonical_work": "Dzieła kanoniczne",
@@ -178,7 +179,9 @@
     "incipit_unit": "Incipit wskazuje jednostkę „{unit}”, której nie ma",
     "variant_unit": "Wariant „{variant}” zastępuje jednostkę „{unit}”, której nie ma",
     "division_stale": "Podział „{division}” powstał dla innej wersji „{text}” — wyślij jego fragmenty ponownie",
-    "layout_unknown": "„{text}” nie ma poświadczonego podziału „{layout}”"
+    "layout_unknown": "„{text}” nie ma poświadczonego podziału „{layout}”",
+    "alternative_empty": "Tekst do wyboru nr {n} nie wskazuje ani tekstu, ani antyfony",
+    "alternative_twice": "Tekst do wyboru nr {n} jest podany dwa razy: {text}"
   },
   "diagnostic": {
     "calendar_partial": "Zakres kalendarza nie został w pełni sprawdzony",
@@ -319,7 +322,7 @@
       "publication_year": "Rok wydania",
       "copyright_holder": "Kto ma prawa",
       "license": "Licencja albo zgoda, na podstawie której teksty są używane",
-      "permitted_usage": "Na co pozwala licencja; bez \"share\" zbiór nie może być w obszarze publicznym",
+      "permitted_usage": "Na co pozwala licencja; bez \"share\" zbiór nie może być w obszarze publicznym; \"live\": teksty wolno pokazywać na żywo osobom zaproszonym przez właściciela (link lub kod, bez druku i pobierania). Import nigdy nie zmienia \"live\" istniejącego wydania — robi to tylko właściciel, przy samym wydaniu",
       "resource_type": "Czym jest tekst, jednym angielskim słowem: \"psalm\", \"antiphon\" (potrzebne dla \"antiphon_ref\"), \"prayer\", \"reading\", \"hymn\", \"responsory\"…",
       "work_id": "\"id\" jego dzieła (potrzebne dla psalmu)",
       "edition_id": "\"id\" jego wydania",
@@ -375,7 +378,6 @@
       "response_ref": "Odpowiedź zgromadzenia jako osobny tekst wielokrotnego użytku (wezwanie próśb, Amen)",
       "doxology": "Psalm albo kantyk: \"after\" — „Chwała Ojcu” następuje tam, gdzie wymaga tego miejsce; \"none\" — poświadczone bez (np. kantyk z własnym zakończeniem)",
       "doxology_ref": "Który tekst doksologii (inaczej doksologia tego samego wydania)",
-      "variant_group": "Teksty z tą samą grupą są poświadczonymi alternatywami (np. hymny do wyboru)",
       "aliases": "Id identycznych tekstów scalonych z tym — odwołania do nich nadal działają",
       "missing": "Czego jeszcze brakuje albo co wywnioskowano i trzeba sprawdzić (kody); wypełnia aplikacja, pusta lista potwierdza wywnioskowane części",
       "numbering": "Według której numeracji jest \"label\" wersetów (np. \"as_printed\", \"hebrew\")",
@@ -389,7 +391,9 @@
       "main_layout": "Który poświadczony podział tekstu głównego",
       "liturgical_assignment": {
         "doxology": "false: bez „Chwała Ojcu”, choć miejsce jej wymaga (poświadczony wyjątek); true: z „Chwała Ojcu”, choć miejsce jej nie wymaga"
-      }
+      },
+      "alternatives": "Inne teksty podane na to samo miejsce, w kolejności księgi (najwyżej 20); \"resource_ref\" pozostaje pierwszy",
+      "live_devices": "Przy \"live\": ile urządzeń może towarzyszyć jednocześnie (1–500, domyślnie 30)"
     },
     "parts": {
       "title": "Części wpisów",
@@ -398,7 +402,8 @@
       "slot": "\"slots\" — części szablonu, po kolei:",
       "conditions": "Warunki (\"applicability\", \"conditions\", \"target_context\" i \"conditions\" miejsca) — każdy podany klucz musi pasować; lista oznacza jedną z jej wartości:",
       "date": "\"date_rule\" (także \"earliest\" i \"latest\" przeniesienia) — jedna z:",
-      "action": "\"action\" reguły — jedno z:"
+      "action": "\"action\" reguły — jedno z:",
+      "alternatives": "\"alternatives\" przypisania — po jednym wpisie na każdy kolejny tekst; czego nie podaje, zostaje jak w przypisaniu:"
     },
     "range": {
       "start_verse": "Pierwszy werset",
@@ -416,7 +421,8 @@
       "resource_ref": "Stały tekst dla tego miejsca",
       "source_order": "Gdzie szukać jego tekstów, w tej kolejności: {values}",
       "doxology": "true: „Chwała Ojcu” po psalmie albo kantyku tego miejsca",
-      "antiphon_repeat": "Gdzie tu wracają antyfony, jeśli przypisanie nie mówi inaczej: {values}"
+      "antiphon_repeat": "Gdzie tu wracają antyfony, jeśli przypisanie nie mówi inaczej: {values}",
+      "explanation": "Czym jest ta część, słowami właściciela — dla kogoś, kto modli się tą godziną pierwszy raz"
     },
     "cond": {
       "dates": "Dokładne daty (RRRR-MM-DD)",
@@ -481,7 +487,8 @@
       "alias": "„{alias}” scalono z „{id}” — czytane jako „{id}”.",
       "candidatePrefix": "„{a}” jest początkiem „{b}” — porównaj: tekst skrócony czy prawidłowy wariant?",
       "candidateIncipit": "„{a}” i „{b}” zaczynają się tak samo — porównaj (nie scalono).",
-      "moreCandidates": "…i jeszcze {count} kandydatów do porównania."
+      "moreCandidates": "…i jeszcze {count} kandydatów do porównania.",
+      "liveKept": "{id}: o tym, czy to wydanie wolno pokazywać na żywo, decyduje właściciel przy samym wydaniu — import zostawia to bez zmian."
     },
     "err": {
       "notFormat": "To nie jest dokument liturgii: potrzebne są \"format\": \"{format}\" i lista \"entities\".",
@@ -519,7 +526,14 @@
       "prayerBody": "Przykładowa modlitwa końcowa dnia.",
       "prayerEnd": "Przez długie przykładowe zakończenie.",
       "prayerShortEnd": "Przez krótkie przykładowe zakończenie.",
-      "amen": "Amen."
+      "amen": "Amen.",
+      "hymnTitle": "Pieśń z refrenem",
+      "line": "Wers {n} pieśni",
+      "refrain": "Refren, zapisany raz",
+      "folkTitle": "Inna pieśń na to samo miejsce",
+      "folk": "Wers ludowy {n}",
+      "folkLabel": "tekst ludowy",
+      "hymnAssignment": "Hymn, dwa do wyboru"
     },
     "wording": {
       "title": "Brzmienie i struktura",
@@ -571,11 +585,17 @@
     },
     "hours": {
       "title": "Jak składa się godzinę",
-      "text": "- Miejsce bierze tekst najlepszego przypisania (warstwy według \"source_order\", potem priorytet); fragment czyta tylko swoje wersety.\n- Antyfona przypisania (\"antiphon_ref\", podział \"antiphon_layout\") wraca tak, jak mówi \"antiphon_repeat\": {repeats}. Przy powtórzeniu jej mediant pokazuje się jako „/”; \"pause\" zostaje „/”. Przy \"after\" była już śpiewana, więc stoi jako powtórzona.\n- W psalmie i kantyku co drugi werset stoi głębiej (dwa chóry), a „Chwała Ojcu” idzie dalej tą samą zmianą; nie tam, gdzie jednostki kończą się na \"stanza\" (Wezwanie).\n- Kto mówi (\"role\"), stoi we własnej kolumnie. W prośbach zwykle: wezwanie \"cantor\", jego drugi człon \"cantor_or_all\", wspólna odpowiedź \"all\".\n- „Chwała Ojcu” następuje po psalmie albo kantyku (i po każdej części psalmu podzielonego) tam, gdzie wymaga tego miejsce albo przypisanie (\"doxology\"), chyba że tekst ma \"doxology\": \"none\" albo przypisanie false. Widok samego psalmu nigdy jej nie pokazuje.\n- Modlitwa bierze wariant, którego \"when\" pasuje (np. krótkie zakończenie); jej zakończenie i Amen pozostają osobnymi jednostkami; błogosławieństwo albo rozesłanie to osobny tekst w osobnym miejscu.\n- Responsoria, dialogi i prośby idą według swojego \"performance\"; wspólna odpowiedź pada tam, gdzie mówią kroki.\n- Dialog otwarcia, wersety, błogosławieństwo i rozesłanie to pojedyncze teksty wielokrotnego użytku, do których odwołują się przypisania."
+      "text": "- Miejsce bierze tekst najlepszego przypisania (warstwy według \"source_order\", potem priorytet); fragment czyta tylko swoje wersety.\n- Antyfona przypisania (\"antiphon_ref\", podział \"antiphon_layout\") wraca tak, jak mówi \"antiphon_repeat\": {repeats}. Przy powtórzeniu jej mediant pokazuje się jako „/”; \"pause\" zostaje „/”. Przy \"after\" była już śpiewana, więc stoi jako powtórzona.\n- W psalmie i kantyku co drugi werset stoi głębiej (dwa chóry), a „Chwała Ojcu” idzie dalej tą samą zmianą; nie tam, gdzie jednostki kończą się na \"stanza\" (Wezwanie).\n- Kto mówi (\"role\"), stoi we własnej kolumnie. W prośbach zwykle: wezwanie \"cantor\", jego drugi człon \"cantor_or_all\", wspólna odpowiedź \"all\".\n- „Chwała Ojcu” następuje po psalmie albo kantyku (i po każdej części psalmu podzielonego) tam, gdzie wymaga tego miejsce albo przypisanie (\"doxology\"), chyba że tekst ma \"doxology\": \"none\" albo przypisanie false. Widok samego psalmu nigdy jej nie pokazuje.\n- Modlitwa bierze wariant, którego \"when\" pasuje (np. krótkie zakończenie); jej zakończenie i Amen pozostają osobnymi jednostkami; błogosławieństwo albo rozesłanie to osobny tekst w osobnym miejscu.\n- Responsoria, dialogi i prośby idą według swojego \"performance\"; wspólna odpowiedź pada tam, gdzie mówią kroki.\n- Dialog otwarcia, wersety, błogosławieństwo i rozesłanie to pojedyncze teksty wielokrotnego użytku, do których odwołują się przypisania.\n- Przypisanie z \"alternatives\" podaje na swoim miejscu kilka tekstów: czytający wybiera jeden dotknięciem, a aplikacja pamięta to dla tej osoby wszędzie, gdzie podane są te same teksty. Ekran, druk i eksport biorą wybrany.\n- Pieśń: każdy wers kończy się \"line\", każda zwrotka \"stanza\"; refren stoi raz, jako jednostki rodzaju \"response\" z etykietą \"Ref.\", po zwrotce, po której występuje pierwszy raz. Pokazywany jest po każdej zwrotce, chyba że \"performance\" podaje inną kolejność."
     },
     "migration": {
       "title": "Wcześniejsze formaty",
       "text": "- Wersja 1 (\"recreatio/liturgy\", 1) i pierwszy format (\"recreatio.liturgy\" 1.0/1.1 z \"operations\") są odczytywane i zapisywane jako wersja 2.\n- Bloki (\"structured_content\") stają się jednym brzmieniem: zwrotki i akapity jako akapity, odpowiedzi jako linie; bloki rubryk i nagłówków stają się \"notes\". \" * \" i \" † \" w tekście stają się końcami jednostek i znikają z brzmienia.\n- \"metadata.performance_markers\" ({\"at\", \"mark\"} na blok) stają się jednostkami: * mediant, † flex, / mediant (pokazywany przy powtórzeniu), ✢ ✣ znak krzyża; inne poświadczone pozycje (\"recitation_mark_variants\") stają się \"layouts\".\n- Mówiący P/K/V stają się K. (cantor), W/R stają się W. (all); powtarzane linie stają się krokami \"performance\" zamiast drugiej kopii.\n- Psalmy bez granic wersetów dostają wersety wywnioskowane z pauz; hymny — linijki z wielkich liter, jeśli ich liczba zgadza się z drukiem — jedno i drugie zaznaczone w \"missing\", dopóki nie zostanie sprawdzone.\n- Prośby „A, — B.” stają się wprowadzeniem, wezwaniem i drugim członem; refren (refrain_resource_id) staje się \"response_ref\". Modlitwy dostają treść, zakończenie i Amen; \"introduction_formula\" staje się \"intro_formula\". Czytania dostają \"origin\", \"reference\", tytuł jako nagłówek, a linie nagłówka przechodzące w tekst — jako incipit.\n- Rodzaje: psalm_fragment → psalm, gospel_canticle → canticle, intercession_refrain → response, blessing_and_conclusion → blessing, office_rubric → dialog (z mówiącymi) albo rubric.\n- \"metadata\" zostaje bez zmian (źródła, użycia, poświadczone różnice). Zapisany rekord wersji 1 jest czytany jako wersja 2; import, który go wymienia, zapisuje go jako wersję 2."
+    },
+    "alternative": {
+      "id": "Inny tekst na to miejsce",
+      "antiphon_ref": "Inna antyfona (sama albo razem z \"id\")",
+      "label": "Krótkie słowo obok pierwszych słów, np. „tekst ludowy”",
+      "when": "Kiedy w ogóle jest podany (warunki jak niżej); bez tego zawsze"
     }
   },
   "view": {
@@ -633,5 +653,102 @@
     "possibly_truncated": "możliwy ubytek: inny tekst zaczyna się tak samo i jest dłuższy",
     "links_pending": "odsyłacz (doksologia, wspólna odpowiedź) czeka na swój tekst — połączy się, gdy ten tekst zostanie zaimportowany",
     "marks_unverified": "znak pauzy wypada w środku słowa — sprawdzić"
+  },
+  "show": {
+    "open": "Na ekran",
+    "refrain": "Ref.",
+    "hint": "Strzałki, spacja lub dotknięcie: dalej. Dotknięcie górnej krawędzi: ustawienia.",
+    "next": "Dalej: {title}",
+    "settings": "Ustawienia tego ekranu",
+    "distance": "Jak daleko siedzą ludzie",
+    "nearer": "Siedzą bliżej",
+    "farther": "Siedzą dalej",
+    "whole": "Cały tekst, jeśli się mieści",
+    "wholeNote": "W przeciwnym razie zwrotka po zwrotce, jak największa.",
+    "dark": "Ciemny ekran",
+    "close": "Zamknij widok ekranu",
+    "device": "Drugie urządzenie",
+    "deviceNote": "Ten adres otwiera ten sam tekst na innym urządzeniu, na którym jesteś po zalogowaniu."
+  },
+  "choice": {
+    "label": "Tekst na: {slot}"
+  },
+  "rolesFull": {
+    "presider": "Przewodniczący",
+    "cantor": "Kantor",
+    "cantor_or_all": "Kantor lub wszyscy",
+    "reader": "Lektor",
+    "all": "Wszyscy",
+    "choir1": "Pierwszy chór",
+    "choir2": "Drugi chór"
+  },
+  "live": {
+    "title": "Wolno pokazywać na żywo osobom, które zaproszę",
+    "note": "Dla funkcji „Razem”: link lub kod, który sam wygasa. Bez strony publicznej, wyszukiwania, druku i pobierania dla innych.",
+    "devices": "Najwyżej tyle urządzeń jednocześnie",
+    "save": "Zapisz liczbę"
+  },
+  "explain": {
+    "title": "Czym są poszczególne części (dla kogoś, kto modli się pierwszy raz)",
+    "note": "Twoje własne słowa. W trybie „Razem” widzi je ten, kto włączy „Objaśnienia”. Puste pola nie są pokazywane.",
+    "save": "Zapisz",
+    "saved": "Zapisano."
+  },
+  "together": {
+    "name": "Razem",
+    "intro": "Inni widzą na swoich urządzeniach ten sam tekst w tym samym miejscu, bez konta. Prowadzisz dotknięciem. Wychodzi tylko gotowy tekst, zaszyfrowany; nic więcej z twojego zbioru.",
+    "howLong": "Link wygasa po",
+    "most": "Najwyżej {count} urządzeń jednocześnie.",
+    "start": "Rozpocznij",
+    "runs": "Prowadzisz teraz „{title}” — przejdź",
+    "closed": "Tego tekstu nie wolno jeszcze wysłać innym. Nie pozwala na to jego wydanie:",
+    "closedNote": "Otwórz wydanie i zezwól tam, jeśli licencja na to pozwala. Własny ekran działa bez tego.",
+    "nothing": "Nie ma tu tekstu do pokazania.",
+    "noArea": "Klucz twojego obszaru nie jest tu otwarty.",
+    "tooLong": "To za długie na jedno spotkanie. Wybierz mniej tekstów.",
+    "stillRunning": "Jeszcze trwa",
+    "codeTitle": "Dołącz",
+    "code": "Kod (12 znaków)",
+    "enter": "Otwórz",
+    "wrongCode": "Ten kod niczego nie otwiera. Sprawdź wszystkie dwanaście znaków.",
+    "opening": "Otwieranie tekstu…",
+    "full": "Jest już tyle urządzeń, ile wolno. Ta strona sama spróbuje ponownie.",
+    "over": "Spotkanie się skończyło. Na tym urządzeniu nic nie zostało z tekstu.",
+    "ended": "Spotkanie się skończyło. Link już niczego nie otwiera.",
+    "other": "Wpisz inny kod",
+    "toText": "Wróć do tekstu",
+    "back": "Wróć do pozostałych",
+    "lost": "Brak połączenia",
+    "smaller": "Mniejsze litery",
+    "larger": "Większe litery",
+    "look": "Wygląd na tym urządzeniu",
+    "explain": "Objaśnienia",
+    "explainNote": "Kto mówi, jest napisane pełnym słowem, a każda część mówi, czym jest.",
+    "dark": "Ciemny",
+    "paused": "Przerwa",
+    "devices": {
+      "one": "{count} urządzenie",
+      "few": "{count} urządzenia",
+      "many": "{count} urządzeń",
+      "other": "{count} urządzenia"
+    },
+    "until": "do {time}",
+    "invite": "Zaproś",
+    "inviteText": "Zeskanuj kod albo otwórz link. Konto nie jest potrzebne.",
+    "copy": "Kopiuj link",
+    "copied": "Skopiowano",
+    "codeAt": "Albo wpisz pod adresem {address}:",
+    "screen": "Otwórz duży ekran",
+    "screenNote": "Otwiera się w osobnym oknie i sam podąża za tobą.",
+    "pause": "Przerwa",
+    "goOn": "Wznów",
+    "end": "Zakończ",
+    "endAsk": "Zakończyć teraz? Link przestanie działać, a tekst zniknie z innych urządzeń.",
+    "onlyPage": "Tylko strona",
+    "onlyPageNote": "Inni podążają bez zaznaczonego wersu.",
+    "notSent": "Miejsce jeszcze nie dotarło. Zostanie wysłane ponownie.",
+    "previous": "Wstecz",
+    "next": "Dalej",
+    "openUntil": "Otwarte do {time}."
   }
 }

@@ -71,9 +71,8 @@ export const REGIE = {
   pauseS: 1.5,
   better: 4,
   clearlyGood: 88,
-  /** Weak phrases closer than this (s) are sung together, up to this length (s). */
+  /** Weak phrases closer than this (s) are sung together, up to the length of a place. */
   joinGapS: 2.5,
-  joinMaxS: 20,
   /** Tone distance from which a new recording does not fit the old session. */
   toneApart: 1.1,
 

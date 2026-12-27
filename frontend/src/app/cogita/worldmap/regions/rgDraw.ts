@@ -25,7 +25,7 @@ import type { HelperState, ReliefGrid } from './rgEffort';
 import { contoursOf, shadeAt } from './rgEffort';
 import type { AnchorSpot, IslandEdge } from './rgIsland';
 import { hubInner, hubOutline, hubShape, hubTiers, type HubRank } from './hubShape';
-import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, pathLook2d, RING_PX, WAY_MIN_PX, WAY_W, type PathLook } from '../map3d/m3Own';
+import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, pathLook2d, PAVING, RING_PX, WAY_MIN_PAVED_PX, WAY_MIN_PX, WAY_W, type PathLook } from '../map3d/m3Own';
 import { wayLinesOf, wayLod, type GroundWays } from './rgWays';
 import type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';
 import type { KnowCircle } from '../map3d/m3Circle';
@@ -710,30 +710,44 @@ export function drawBorders(ctx: CanvasRenderingContext2D, v: View, layer: Regio
 
 /**
  * 2026-12-26 (the owner: "displayed directly on the grass … staying for all time") — THE WAYS of the simple map (`rgWays.ts`; the 3D
- * ground shader paints the same ones): every way flat on the land, over the borders and under everything that stands — walked a little
- * more worn, a chosen way in the choice's gold on the same line at the same width. At most three strokes with their soft edge, whatever
- * the number of ways; only those in the picture. Returns how many strands lie in it and how many of them are coloured.
+ * ground shader paints the same ones): every way flat on the land, over the borders and under everything that stands — a walked one paved
+ * and twice as wide (2026-12-27: its kerb, close up its joints), a chosen way in the choice's gold on the same line at the same width. At
+ * most four looks with their edge, whatever the number of ways; only those in the picture. Returns how many strands lie in it and how many of them are coloured.
  */
 export function drawWays(ctx: CanvasRenderingContext2D, v: View, ways: GroundWays, pal: MapPalette, seen: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }, only: Uint8Array | null = null): { readonly drawn: number; readonly lit: number } {
   const L = pathLookOn(pal), lod = wayLod(v.s), lines = wayLinesOf(ways.strands);
-  const earth = new Path2D(), worn = new Path2D(), lit = new Path2D();
+  const earth = new Path2D(), paved = new Path2D(), litEarth = new Path2D(), litPaved = new Path2D();
   let drawn = 0, nLit = 0;
   lines.forEach((l, n) => {
     if (only !== null && only[n] === 0) return;
     if (l.box[2] < seen.x0 || l.box[0] > seen.x1 || l.box[3] < seen.y0 || l.box[1] > seen.y1) return;
     drawn += 1;
-    const on = ways.lit[n] === 1;
-    screenPath(on ? lit : ways.walked[n] === 1 ? worn : earth, v, l.lods[lod]!);
+    const on = ways.lit[n] === 1, stone = ways.walked[n] === 1;
+    screenPath(on ? (stone ? litPaved : litEarth) : stone ? paved : earth, v, l.lods[lod]!);
     if (on) nLit += 1;
   });
-  const wEarth = Math.max(WAY_MIN_PX, WAY_W.unwalked * v.s), wWorn = Math.max(WAY_MIN_PX * 1.15, WAY_W.walked * v.s);
+  const wEarth = Math.max(WAY_MIN_PX, WAY_W.unwalked * v.s), wPaved = Math.max(WAY_MIN_PAVED_PX, WAY_W.walked * v.s), stone = PAVING.stone * v.s;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
   const lay = (p: Path2D, c: Rgb, w: number): void => {
     ctx.strokeStyle = `rgba(${c.map(Math.round).join(',')},0.35)`; ctx.lineWidth = w * 1.25 + 1.2; ctx.stroke(p);
     ctx.strokeStyle = rgbCss(c); ctx.lineWidth = w; ctx.stroke(p);
   };
-  lay(earth, L.earth, wEarth); lay(worn, L.worn, wWorn);
-  if (nLit > 0) lay(lit, pal.lit, wWorn);
+  /* Stone: the kerb, the stones, and — when a stone is large enough to be seen — the joints across and along. */
+  const pave = (p: Path2D, c: Rgb): void => {
+    const kerb = c.map((x) => x * 0.8) as unknown as Rgb, edge = Math.min(2, Math.max(0.5, wPaved * 0.12));
+    ctx.strokeStyle = rgbCss(kerb); ctx.lineWidth = wPaved; ctx.stroke(p);
+    ctx.strokeStyle = rgbCss(c); ctx.lineWidth = wPaved - 2 * edge; ctx.stroke(p);
+    if (stone < PAVING.px * 1.5) return;
+    ctx.strokeStyle = rgbCss(kerb); ctx.lineCap = 'butt';
+    const joint = Math.max(0.7, stone * 0.1);
+    ctx.setLineDash([joint, stone * 1.3 - joint]); ctx.lineWidth = wPaved - 2 * edge; ctx.stroke(p);
+    ctx.setLineDash([]); ctx.lineWidth = joint; ctx.stroke(p);
+    ctx.lineCap = 'round';
+  };
+  lay(earth, L.earth, wEarth);
+  if (nLit > 0) lay(litEarth, pal.lit, wEarth);
+  pave(paved, L.worn);
+  if (nLit > 0) pave(litPaved, pal.lit);
   return { drawn, lit: nLit };
 }
 

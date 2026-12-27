@@ -1,0 +1,82 @@
+{
+  "title": "Stimmen für andere",
+  "passOn": "Diese Stimme zeigen …",
+  "to": "Bibliothek",
+  "toEveryone": "{library} · alle lesen sie",
+  "toArea": "{library} · nur ihre Mitglieder",
+  "noLibrary": "Es gibt keine Bibliothek, in der du schreiben darfst.",
+  "voices": "Die Stimmen dieser Session",
+  "voice": "Stimme",
+  "stands": {
+    "here": "In „{library}“, Fassung vom {day}.",
+    "older": "In „{library}“, Fassung vom {day}. Hier gibt es eine neuere.",
+    "moves": "Sie zieht von „{library}“ nach „{to}“. Eine Stimme steht nur einmal."
+  },
+  "saidNo": "{name} hat nicht zugestimmt. Die Stimme bleibt innen.",
+  "out": {
+    "press": "Herausnehmen",
+    "title": "„{name}“ herausnehmen?",
+    "body": "Die Zeile und ihre Dateien verlassen „{library}“. Die Stimme hier bleibt, wie sie ist.",
+    "yes": "Herausnehmen",
+    "done": "Die Stimme ist nicht mehr in der Bibliothek."
+  },
+  "mix": {
+    "switch": "Ein fertiger Mix neben den Stimmen",
+    "label": "Ganzes"
+  },
+  "old": {
+    "switch": {
+      "one": "Die ältere Spur herausnehmen",
+      "other": "Die {count} älteren Spuren herausnehmen"
+    },
+    "note": "Aus einer früheren Veröffentlichung: {list}"
+  },
+  "into": "Aufnahme",
+  "intoNew": "Eine neue Aufnahme",
+  "intoWider": "{title}, in „{library}“ (deine Stimmen kommen hier dazu, nur für diese Bibliothek)",
+  "intoOwn": "Sie kommen in die Aufnahme „{title}“.",
+  "opens": "Die Aufnahme zieht mit diesen Stimmen nach „{library}“. Die anderen bleiben, wo sie sind.",
+  "recordingTitle": "Titel der Aufnahme",
+  "replace": {
+    "title": {
+      "one": "Die Fassung von „{name}“ ersetzen?",
+      "other": "{count} Fassungen ersetzen?"
+    },
+    "line": "{name}, Fassung vom {day}",
+    "yes": "Ersetzen"
+  },
+  "go": {
+    "everyone": "Für alle veröffentlichen",
+    "area": "In „{library}“ legen",
+    "move": "Nach „{library}“ verschieben"
+  },
+  "done": {
+    "everyone": "Jetzt können es alle hören.",
+    "area": "Es ist jetzt in „{library}“.",
+    "listen": "Auf der Seite des Liedes anhören",
+    "open": "In der Bibliothek öffnen"
+  },
+  "who": {
+    "title": "Wer singt „{name}“?"
+  },
+  "consent": {
+    "title": "Dürfen alle die Stimme von {name} hören?",
+    "name": "Frag zuerst. Welcher Name darf dort stehen?",
+    "child": "Frag zuerst die Eltern. Eine Kinderstimme hat außen nie einen Namen.",
+    "full": "{name}",
+    "none": "kein Name",
+    "shows": "Alle lesen „{name}“.",
+    "showsNone": "Alle lesen keinen Namen.",
+    "yes": "{name} ist einverstanden",
+    "no": "Nein",
+    "who": "Wer zugestimmt hat: {names}",
+    "withdraw": "Alle Stimmen von {name} aus dem Öffentlichen nehmen",
+    "withdrawTitle": "Alle Stimmen von {name} herausnehmen?",
+    "withdrawBody": {
+      "one": "{count} Spur, die alle hören können, geht mit ihren Dateien weg. Ein Mix mit dieser Stimme geht auch.",
+      "other": "{count} Spuren, die alle hören können, gehen mit ihren Dateien weg. Mixe mit dieser Stimme gehen auch."
+    },
+    "withdrawYes": "Herausnehmen",
+    "withdrawn": "Von dieser Stimme ist nichts mehr öffentlich."
+  }
+}

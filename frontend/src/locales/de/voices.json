@@ -1,0 +1,40 @@
+{
+  "title": "Die Stimmen zusammen",
+  "play": "Anhören",
+  "pause": "Pause",
+  "place": "Stelle im Lied",
+  "mine": "Meine Stimme",
+  "off": "aus",
+  "together": "mehrere zugleich",
+  "singer": "Person {n}",
+  "from": "Fertig seit {date}",
+  "loading": "Stimme {n} von {total} wird geladen …",
+  "notes": "Noten der Stimme {voice}",
+  "missing": { "one": "{count} Stimme lässt sich nicht öffnen. Die anderen klingen.", "other": "{count} Stimmen lassen sich nicht öffnen. Die anderen klingen." },
+  "mode": {
+    "all": "alle",
+    "without": "ohne meine Stimme",
+    "only": "nur meine Stimme"
+  },
+  "where": {
+    "lower": "{who}, eine Oktave tiefer",
+    "higher": "{who}, eine Oktave höher",
+    "below": { "one": "{who}, {count} Halbton tiefer", "other": "{who}, {count} Halbtöne tiefer" },
+    "above": { "one": "{who}, {count} Halbton höher", "other": "{who}, {count} Halbtöne höher" }
+  },
+  "link": {
+    "copy": "Link zu dieser Auswahl",
+    "copied": "Link kopiert. Er öffnet das Lied mit diesen Stimmen.",
+    "copiedWithout": "Link kopiert, ohne die Stimmen aus deinem eigenen Kreis. Sie bleiben unter euch.",
+    "copiedMembers": "Link kopiert. Öffnen kann ihn nur, wer diesen Bereich lesen darf."
+  },
+  "page": {
+    "closed": "Dieses Lied lässt sich hier nicht öffnen",
+    "closedNote": "Es ist nicht mehr da, oder es gehört zu einem Bereich, den du nicht lesen darfst."
+  },
+  "consent": {
+    "refused": "Eine Stimme bleibt innen, bis die Person zugestimmt hat. Veröffentliche sie im Cantorium, dort fragt die App danach.",
+    "notYet": "Der Dienst konnte die Zustimmung nicht festhalten, darum wurde nichts veröffentlicht.",
+    "notMixed": "Bei einer der fertigen Stimmen in diesem Mix ist dort, wo sie steht, keine Zustimmung vermerkt. Der Mix wurde darum nicht veröffentlicht."
+  }
+}

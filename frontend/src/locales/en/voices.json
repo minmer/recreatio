@@ -1,0 +1,40 @@
+{
+  "title": "The voices together",
+  "play": "Listen",
+  "pause": "Pause",
+  "place": "Place in the song",
+  "mine": "My voice",
+  "off": "off",
+  "together": "several at once",
+  "singer": "Singer {n}",
+  "from": "Finished on {date}",
+  "loading": "Loading voice {n} of {total} …",
+  "notes": "Notes of the voice {voice}",
+  "missing": { "one": "{count} voice cannot be opened. The others play.", "other": "{count} voices cannot be opened. The others play." },
+  "mode": {
+    "all": "all",
+    "without": "without my voice",
+    "only": "only my voice"
+  },
+  "where": {
+    "lower": "{who}, an octave lower",
+    "higher": "{who}, an octave higher",
+    "below": { "one": "{who}, {count} semitone lower", "other": "{who}, {count} semitones lower" },
+    "above": { "one": "{who}, {count} semitone higher", "other": "{who}, {count} semitones higher" }
+  },
+  "link": {
+    "copy": "Link to this choice",
+    "copied": "Link copied. It opens the song with these voices.",
+    "copiedWithout": "Link copied, without the voices of your own circle. They stay among you.",
+    "copiedMembers": "Link copied. Only those who may read this area can open it."
+  },
+  "page": {
+    "closed": "This song cannot be opened here",
+    "closedNote": "It is no longer there, or it belongs to an area you may not read."
+  },
+  "consent": {
+    "refused": "A voice stays inside until the singer has agreed. Publish it from the Cantorium, there the app asks.",
+    "notYet": "The service could not note the singer’s consent, so nothing was published.",
+    "notMixed": "One of the finished voices in this mix has no consent noted where it stands, so the mix was not published."
+  }
+}

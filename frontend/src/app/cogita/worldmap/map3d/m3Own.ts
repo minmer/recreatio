@@ -160,8 +160,10 @@ float vnoise(vec2 p) {
   HOW WAYS AND BORDERS LOOK, the same numbers for both pictures (3D: painted into the ground, `m3Ways.ts`; 2D: `rgDraw.drawWays`):
     earth     every way — sandy earth trodden into the grass (the owner's photo of a footpath, 2026-12-25), its edge frayed, no outline.
               One colour on every ground: nothing chosen, coloured or won beside it changes it
-    worn      walked (`SceneLane.style === 'walked'`; a road whose tower is conquered) — the same earth a little barer: lighter, a
-              little wider. Never stone, never a kerb
+    worn      walked (`SceneLane.style === 'walked'`; a road whose tower is conquered) — PAVED, twice as wide (2026-12-27, the owner:
+              "it should be a paved path … around 2 times wider than the normal path, so that you see clearly that after longer
+              learning the whole map gets more civilised"): warm grey stones with joints and a kerb close up, a clear light band from
+              afar. Its edge is firm, not frayed
     lit       a chosen way: the choice's gold on the same line, the same width (`M3Roles.choice`; 2D `pal.lit`)
   On the 2D land (much lighter than any grass) the earth takes its lightness from the land (`pathLook2d`).
   Borders: one continuous cool slate line (h ≈ 245–255°, never brown, stone or orange — orange is the frontier of one's own land), the
@@ -184,8 +186,12 @@ export interface PathLook {
   readonly glow: Rgb;
 }
 /** Widths of the ways in world units, and the least width on the screen (CSS px) — seen from afar too. The same in both pictures. */
-export const WAY_W = { unwalked: 5, walked: 6 } as const;
+export const WAY_W = { unwalked: 5, walked: 10 } as const;
 export const WAY_MIN_PX = 2;
+/** 2026-12-27 — a paved way stays about twice as wide as a trodden one from afar too (CSS px). */
+export const WAY_MIN_PAVED_PX = 3.6;
+/** A paving stone (world units) and how many CSS px it needs on the screen before stones and joints are drawn. */
+export const PAVING = { stone: 3.1, px: 3 } as const;
 /** Borders: CSS px and opacity (2D and 3D alike). */
 export const BORDER_PX = { top: 2.4, sub: 1.3, focus: 2.8 } as const;
 export const BORDER_A = { top: 0.95, sub: 0.75 } as const;
@@ -199,14 +205,14 @@ const LOOKS: Readonly<Record<'light' | 'dark', PathLook>> = {
   /* Light: the 3D ground lies at OKLab L 0.54–0.74 (grass, tints, mine) — the earth lighter than the grass (the photo), the border
      darkest of all and cool. The 2D land (0.79–0.92) takes the earth darker (`pathLook2d`). */
   light: {
-    earth: oklch(0.82, 0.06, 78), worn: oklch(0.89, 0.045, 84),
+    earth: oklch(0.82, 0.06, 78), worn: oklch(0.9, 0.012, 85),
     border: oklch(0.28, 0.08, 255), borderSub: oklch(0.33, 0.065, 255), chosenEdge: oklch(0.985, 0.01, 95),
     ring: oklch(0.99, 0, 0), ringCasing: oklch(0.22, 0.01, 250), glow: oklch(0.95, 0.09, 95)
   },
   /* Dark: the 3D ground at L 0.36–0.56, the 2D land at 0.28–0.42 — the earth a muted tan above it (night takes the colour out), the
      border a light steel blue far from it in hue. */
   dark: {
-    earth: oklch(0.63, 0.05, 74), worn: oklch(0.72, 0.045, 80),
+    earth: oklch(0.63, 0.05, 74), worn: oklch(0.76, 0.012, 85),
     border: oklch(0.75, 0.1, 240), borderSub: oklch(0.71, 0.08, 240), chosenEdge: oklch(0.97, 0.01, 95),
     ring: oklch(0.99, 0, 0), ringCasing: oklch(0.16, 0.01, 250), glow: oklch(0.92, 0.1, 95)
   }
@@ -216,18 +222,18 @@ export const pathLook = (dark: boolean): PathLook => LOOKS[dark ? 'dark' : 'ligh
 /**
  * The ways on the 2D land: the flat 2D land is lighter than any grass (L 0.79–0.92 by day) — so the 2D earth keeps its hue and chroma and
  * takes its lightness from the land: WAY_2D_STEP darker on light land, lighter on dark land and at dusk (land below L 0.6, where darker earth would
- * be lost), a walked way further than one not walked. Kept
+ * be lost), a paved way further than a trodden one and almost without colour (stone). Kept
  * per land colour (a palette changes rarely); the group colours on the land never change it.
  */
-export const WAY_2D_STEP = { light: { earth: 0.215, worn: 0.285 }, dark: { earth: 0.24, worn: 0.36 } } as const;
+export const WAY_2D_STEP = { light: { earth: 0.215, worn: 0.25 }, dark: { earth: 0.24, worn: 0.45 } } as const;
 const LOOK_2D = new Map<string, PathLook>();
 export function pathLook2d(land: Rgb, dark: boolean): PathLook {
   const key = `${land.join(',')}|${dark ? 1 : 0}`;
   let L = LOOK_2D.get(key);
   if (L === undefined) {
     const base = LOOKS[dark ? 'dark' : 'light'], l = oklab(land)[0], up = dark || l < 0.6, q = WAY_2D_STEP[up ? 'dark' : 'light'];
-    const at = (d: number): Rgb => (up ? oklch(Math.min(0.87, l + d), 0.046, 78) : oklch(Math.max(0.36, l - d), 0.044, 78));
-    L = { ...base, earth: at(q.earth), worn: at(q.worn) };
+    const at = (d: number, c: number): Rgb => (up ? oklch(Math.min(0.9, l + d), c, 78) : oklch(Math.max(0.36, l - d), c, 78));
+    L = { ...base, earth: at(q.earth, up ? 0.046 : 0.044), worn: at(q.worn, 0.012) };
     LOOK_2D.set(key, L);
     if (LOOK_2D.size > 16) LOOK_2D.delete(LOOK_2D.keys().next().value!);
   }

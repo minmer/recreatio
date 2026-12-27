@@ -153,6 +153,8 @@ export type RenderJob =
   | { readonly op: 'preview'; readonly take: string; readonly edits: EditList; readonly targets?: Readonly<Record<string, number>>; readonly fresh?: boolean }
   /** `tierC`: the page may run tier C (allowed and installed); without it notes asking for C get B. */
   | { readonly op: 'final'; readonly take: string; readonly edits: EditList; readonly tierC: boolean; readonly targets?: Readonly<Record<string, number>> }
+  /** Only this stretch of the corrected take (take s), in final quality: the notes in it, not the whole take. */
+  | { readonly op: 'part'; readonly take: string; readonly edits: EditList; readonly tierC: boolean; readonly from: number; readonly to: number; readonly targets?: Readonly<Record<string, number>> }
   | { readonly op: 'tierAnswer'; readonly call: number; readonly audio?: Float32Array; readonly error?: string };
 
 export type RenderRequest = RenderJob & { readonly id: number };
@@ -173,6 +175,7 @@ export interface RenderReply {
   readonly id: number;
   readonly preview?: PreviewResult;
   readonly final?: FinalResult;
+  readonly part?: Float32Array;
   /** The take is not loaded in this worker (restarted): `load` it and ask again. */
   readonly notLoaded?: boolean;
   readonly error?: string;

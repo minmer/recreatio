@@ -8,6 +8,7 @@
  */
 
 import { decodeFlac, encodeFlac } from '../dsp/codec/flac';
+import { encodeMp3 } from '../dsp/codec/mp3';
 import type { CodecJob, CodecReply, CodecRequest } from './codec.worker';
 import { StudioError } from './docs';
 
@@ -95,6 +96,20 @@ export const FLAC_CODEC: AudioCodec = {
     return reply.audio;
   }
 };
+
+/** THE SMALL COPY FOR LISTENING: MP3 at 48 kHz (128 kbit/s for one voice, 192 for a mix), the one format every browser plays. */
+export async function listeningFile(channels: readonly Float32Array[], name: string): Promise<File> {
+  const kbps = channels.length > 1 ? 192 : 128;
+  let bytes: Uint8Array;
+  if (codecWorker() === null) bytes = encodeMp3(channels, 48000, kbps);
+  else {
+    const copies = channels.map((c) => c.slice());
+    const reply = await viaWorker({ op: 'listen', channels: copies, kbps }, copies.map((c) => c.buffer as ArrayBuffer))!;
+    if (reply.bytes === undefined) throw replyError(reply);
+    bytes = reply.bytes;
+  }
+  return new File([bytes as BlobPart], `${name}.mp3`, { type: 'audio/mpeg' });
+}
 
 /* -- Files --------------------------------------------------------------------------------------------------------------------- */
 

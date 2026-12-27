@@ -403,7 +403,7 @@ export function serve(dir) {
 
 /** The page (`page` = its TSX text) with the dictionaries, and every worker built apart as Vite builds them. `record`: with the
  *  recorder's worklet and writer too. */
-export async function buildPage(kit, dir, page, { record = false } = {}) {
+export async function buildPage(kit, dir, page, { record = false, mix = false, plugins = [] } = {}) {
   const fe = kit.FRONTEND;
   await mkdir(join(dir, 'out'), { recursive: true });
   await writeFile(join(dir, 'dicts.ts'), await DICTS(fe, 'en')());
@@ -418,9 +418,10 @@ export async function buildPage(kit, dir, page, { record = false } = {}) {
   if (record) await writeFile(assets, `export const captureWorklet = (): string => '/out/worklet.js';\nexport const makeWriter = (): Worker => new Worker('/out/writer.js', { type: 'module' });\n`);
   await build({
     ...common, entryPoints: { page: join(dir, 'entry.ts') }, outdir: join(dir, 'out'),
-    plugins: record ? [{ name: 'assets', setup(b) { b.onResolve({ filter: /\.\/engineAssets$/ }, () => ({ path: assets })); } }] : []
+    plugins: [...plugins, ...(record ? [{ name: 'assets', setup(b) { b.onResolve({ filter: /\.\/engineAssets$/ }, () => ({ path: assets })); } }] : [])]
   });
   const workers = [['analysis.worker.ts', 'cantorium/analysis/analysis.worker.ts'], ['render.worker.ts', 'cantorium/analysis/render.worker.ts'], ['codec.worker.ts', 'cantorium/store/codec.worker.ts'],
+    ...(mix ? [['mix.worker.ts', 'cantorium/analysis/mix.worker.ts']] : []),
     ...(record ? [['bleed.worker.ts', 'cantorium/ui/record/bleed.worker.ts'], ['worklet.js', 'cantorium/engine/capture.worklet.ts'], ['writer.js', 'cantorium/engine/writer.worker.ts']] : [])];
   for (const [name, src] of workers) await build({ ...common, entryPoints: [join(kit.APP, src)], outfile: join(dir, 'out', name) });
   await writeFile(join(dir, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/out/page.css"><style>body{margin:0}#frame{min-height:100vh;padding:16px;box-sizing:border-box}</style></head><body><div id="root"></div><script type="module" src="/out/page.js"></script></body></html>');
@@ -494,7 +495,10 @@ export async function run(kit) {
     r('Edycja opens: the roll drawn, the notes counted', (Date.now() - t0) / 1000, 's', `≤ 5 s; ${await b.eval('__t.notes()')} notes, ${await b.eval('__t.canvas()?.frames')} frames`, drawn && Date.now() - t0 <= 5000);
     await b.eval(`__t.click('[data-track=${JSON.stringify(ids.bass)}] .ct-ed-track-name')`);
     const stages = new Set();
+    const stageOf = (s) => { if (s) stages.add(s.replace(/\s*\(\d+ %\).*$/, '').replace(/^Analysing the take: /, '')); };
     const tb = Date.now();
+    /* Every stage the page shows, however short: a look from here every 0.1 s misses them on a quick machine. */
+    await b.eval(`(() => { const seen = window.__stages = []; const look = () => { const s = document.querySelector('[data-analysis]')?.textContent?.trim(); if (s && seen.at(-1) !== s) seen.push(s); }; new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true }); look(); return true; })()`);
     /* Leave while it runs and come back: the analysis went on, and the editor says at once where it is (it once joined a stopped one: "waiting 0 %"). */
     await b.until(`__t.has('[data-analysis="running"]')`, 10000);
     await sleep(500);
@@ -505,15 +509,17 @@ export async function run(kit) {
     await b.eval(`__t.click('[data-track=${JSON.stringify(ids.bass)}] .ct-ed-track-name')`);
     const rejoined = await b.until(`__t.has('[data-analysis="running"]') || (__t.notes() > 0 && !__t.has('[data-analysis]'))`, 1500);
     const afterLeave = await b.eval(`__t.text('[data-analysis]')`);
+    stageOf(beforeLeave); stageOf(afterLeave);
     const pctOf = (s) => Number(/(\d+) %/.exec(s ?? '')?.[1] ?? 100);
     r('left while a take is analysed and opened again: it goes on where it was', `${pctOf(beforeLeave)} % → ${pctOf(afterLeave)} %`, '', `not back to the start; "${beforeLeave}" → "${afterLeave ?? 'ready'}"`, rejoined && pctOf(afterLeave) >= pctOf(beforeLeave));
     await shot('flow-running', 1440, 900, false);
     while (Date.now() - tb < 60000) {
       const s = await b.eval(`__t.text('[data-analysis]')`);
-      if (s) stages.add(s.replace(/\s*\(\d+ %\).*$/, '').replace(/^Analysing the take: /, ''));
+      stageOf(s);
       if (await b.eval('__t.notes() > 0 && !__t.has("[data-analysis]")')) break;
       await sleep(120);
     }
+    for (const s of (await b.eval('window.__stages')) ?? []) stageOf(s);
     const bassNotes = await b.eval('__t.notes()');
     r('a take not analysed yet: analysed when the editor asks, progress shown per stage', stages.size, 'stages seen', `≥ 2 (${[...stages].join(' → ')}); then ${bassNotes} notes in ${((Date.now() - tb) / 1000).toFixed(1)} s`, stages.size >= 2 && bassNotes > 0);
     await b.eval(`__t.click('[data-track=${JSON.stringify(ids.lead)}] .ct-ed-track-name')`);
@@ -645,7 +651,7 @@ export async function run(kit) {
     await dragTo(b, gL.x, gL.top + 6, gR.x, gR.bottom - 4);
     await sleep(200);
     const lassoed = Number(await b.eval(`__t.text('[data-panel="note"] .wk-tab-n')`) ?? 0);
-    r('lasso on empty ground selects the notes inside it', lassoed, 'notes', '4 (the first four, 0.3–5.2 s)', lassoed === 4);
+    r('lasso on empty ground selects the notes inside it', lassoed, 'notes', `4 (the first four, 0.3–5.2 s); from ${gL.x.toFixed(0)}, ${gL.top.toFixed(0)} to ${gR.x.toFixed(0)}, ${gR.bottom.toFixed(0)}, view ${JSON.stringify(await b.eval('(({ t0, top, pps, pxs, left, topPx, w, h }) => ({ t0, top, pps, pxs, left, topPx, w, h }))(__t.canvas())'))}, notes ${JSON.stringify(await b.eval(`Promise.all([0, 1, 2, 3, 4].map((k) => __t.note(${JSON.stringify(ids.lead1)}, k))).then((l) => l.map((n) => [n.start, n.end, n.x, n.y].map((x) => Math.round(x * 10) / 10)))`))}`, lassoed === 4);
     await b.eval(`__t.click('[data-panel="note"]')`);
     await sleep(300);
     const fields = await b.eval(`__t.count('.ct-ed-panel [data-field]')`);

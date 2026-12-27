@@ -45,7 +45,7 @@ export async function run(kit) {
   const A = kit.APP;
   const S = `${A}cantorium/store/`;
   const m = await kit.bundle(`
-    export { createSession, attachScore } from '${S}sessions';
+    export { createSession } from '${S}sessions'; export { attachScore } from '${S}score';
     export { saveTake, updateTake } from '${S}takes';
     export { saveAnalysis } from '${S}analysisCache';
     export { studioIndex } from '${S}docs';

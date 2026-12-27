@@ -243,7 +243,8 @@
 .ct-meter-row { display: flex; align-items: center; gap: var(--wk-space-2); }
 .ct-meter-canvas {
   display: block;
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  width: 0;
   min-width: 0;
   height: 1.25rem;
   border-radius: var(--wk-radius-xs);
@@ -341,6 +342,29 @@
 .ct-trackrow.is-armed { background: linear-gradient(90deg, var(--ct-voice-soft), var(--wk-surface) 40%); }
 .ct-track-head { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: var(--wk-space-2); }
 .ct-track-name { flex: 1 1 10rem; min-width: 6rem; font-weight: 600; }
+/* The rows stand under their written voice; who sings and where is a line of its own on the row. */
+.ct-voice-head { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; justify-content: space-between; gap: var(--wk-space-2); margin-top: var(--wk-space-2); }
+/* Finished voices of the base: quiet rows, nothing to change on them here. */
+.ct-base { display: grid; gap: var(--wk-space-2); }
+.ct-base-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.ct-base-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-1) 0; border-bottom: 1px solid var(--wk-line); color: var(--wk-muted); }
+.ct-base-name { flex: 1 1 10rem; min-width: 0; }
+.ct-base-name .wk-tag { margin-left: var(--wk-space-2); }
+.ct-base-news { flex: 1 1 100%; margin: 0; color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
+.ct-voice-name { margin: 0; font-size: var(--wk-text-md, 1rem); }
+.ct-track-who { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: var(--wk-space-2) var(--wk-space-4); font-size: var(--wk-text-sm); }
+.ct-track-singer { display: flex; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.ct-track-singer select { min-width: 0; max-width: 14rem; }
+.ct-track-where { max-width: 100%; }
+.ct-track-where .wk-seg { flex-wrap: wrap; }
+.ct-track-notes { grid-column: 1 / -1; }
+.ct-track-notes:empty { display: none; }
+.ct-finished { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-3); font-size: var(--wk-text-sm); }
+.ct-finished-words { display: inline-flex; align-items: center; gap: var(--wk-space-1); }
+.ct-finished-words.is-changed { font-weight: 600; }
+.ct-finish-big { min-height: 48px; }
+.ct-sung-note { margin: 0; }
+.ct-sung-note .wk-btn { margin-left: var(--wk-space-1); }
 .ct-lanes { display: grid; grid-column: 1 / -1; gap: var(--wk-space-1) var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
 .ct-lanes-empty { grid-column: 1 / -1; margin: 0; font-size: var(--wk-text-sm); }
 .ct-lane {

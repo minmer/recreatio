@@ -19,7 +19,7 @@ import { newId } from '../core/ids';
 import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import {
-  forgetEntries, forgetLibraryNames, loadEntries, loadLibraries, moveEntry, knownLibrariesFrom, NOTE_ROW_KIND, notesRowOf, onLibraryGone, openedLibraryKind, openEntry, openLibraries, putEntries, putEntry, putTogether, removeEntries, removeEntry, sealEntry, withdrawEntries,
+  forgetEntries, forgetLibraryNames, loadEntries, loadLibraries, moveEntry, knownLibrariesFrom, NOTE_ROW_KIND, notesRowOf, onLibraryGone, openedLibraryKind, openedLibraryRow, openEntry, openLibraries, putEntries, putEntry, putTogether, removeEntries, removeEntry, sealEntry, withdrawEntries,
   type EntryDoc, type EntrySource, type LibraryRow, type PublishedAs, type PutEntryRow, type SealedEntry
 } from './library';
 import { planForget } from './forget';
@@ -38,6 +38,7 @@ import type { MediaRef } from '../cogita/schema';
 import { mediaOf } from './music';
 import { ADDITION_KIND } from './additions';
 import { openVersion, type VersionRow } from '../cogita/versions';
+import { mayStandThere } from './voices/consent';
 import { fold } from '../shell/search';
 
 export interface Entry extends LibEntry {
@@ -486,6 +487,16 @@ export class LibraryStore implements Lookup {
     const opened = await openLibraries(ring, (await loadLibraries()).libraries);
     await Promise.all(opened.map((row) => storeOf(ring, row).sync().catch(() => undefined)));
     return opened.length;
+  }
+
+  /** 2026-12-27 — another collection of this account, opened when it is not yet: a session of the Cantorium uses sheet music where it stands. */
+  async elsewhere(libraryId: string): Promise<LibraryStore | null> {
+    const id = libraryId.toLowerCase(), open = () => [...stores.values()].find((s) => s.libraryId.toLowerCase() === id);
+    if (open() !== undefined || this.ring === null) return open() ?? null;
+    const row = (await loadLibraries().catch(() => null))?.libraries.find((r) => r.libraryId.toLowerCase() === id);
+    if (row === undefined) return null;
+    const [opened] = await openLibraries(this.ring, [row]);
+    return opened === undefined ? null : storeOf(this.ring, opened);
   }
 
   /** Wer auf einen Eintrag zeigt — hier und in den Nachbarn. */
@@ -1130,6 +1141,8 @@ export class LibraryStore implements Lookup {
     /* Der bisherige Schlüssel bleibt als alter Schlüssel — ein Text, der ihn noch nennt, findet den Eintrag weiter. */
     const aliases = nextAliases(before?.key, key, [...aliasesOf(before?.data ?? {}), ...aliasesOf(data)]);
     if (aliases.length > 0) data[ALIASES] = aliases; else delete data[ALIASES];
+    /* 2026-12-27 (0162) — no singer's voice into a public area without a yes, whichever way it comes. */
+    await mayStandThere(this.libraryId, openedLibraryRow(this.libraryId)?.areaPublic === true, input.kind, data, before?.data);
     const doc: EntryDoc = { v: 1, id, kind: input.kind, ...(key === undefined ? {} : { key }), data };
     return {
       row: { entryId: id, kind: this.notes ? NOTE_ROW_KIND : input.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: before?.version ?? input.restoreVersion ?? this.returning.get(id) ?? 0 },
@@ -1412,7 +1425,7 @@ export class LibraryStore implements Lookup {
    * Bereichs (der Dienst erlaubt das nur so). Kennung bleibt; Verweise im Zapis
    * werden drüben Kennungen wie bei jedem Speichern.
    */
-  async moveTo(id: string, target: LibraryStore, as?: { readonly kind: string; readonly data: EntryData }): Promise<{ entry: Entry; keyChanged: boolean; from?: string; pinned: number }> {
+  async moveTo(id: string, target: LibraryStore, as?: { readonly kind: string; readonly data: EntryData; /** The data as it will lie there, its files new: before anything is moved. */ readonly before?: (data: EntryData) => Promise<void> }): Promise<{ entry: Entry; keyChanged: boolean; from?: string; pinned: number }> {
     this.mustBeWhole();
     if (this.notes || target.notes) throw new WorkspaceError(t('libraryData.notes.noMove'));
     if (this.entries.get(id) === undefined) throw new WorkspaceError(t('libraryData.store.otherLibrary'));
@@ -1436,6 +1449,8 @@ export class LibraryStore implements Lookup {
     const doc: EntryDoc = { v: 1, id, kind, ...(key === undefined ? {} : { key }), data };
     let done;
     try {
+      await as?.before?.(data);
+      await mayStandThere(target.libraryId, openedLibraryRow(target.libraryId)?.areaPublic === true, kind, data, undefined);
       done = await moveEntry(this.libraryId, id, {
         toLibrary: target.libraryId, kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: entry.version
       });

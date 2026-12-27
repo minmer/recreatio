@@ -1,6 +1,6 @@
 /**
- * 2026-12-25 — THE SESSION'S SCORE AND TIME LINE ON SCREEN (documentation/CANTORIUM.md "Data model", MUSIC.md): the sealed score copy
- * of a session read once per file (`store/sessions.ts` `loadScoreFile` → `music/score/mxl.ts` `readScoreFile`, cached by the file's
+ * 2026-12-25 — THE SESSION'S SCORE AND TIME LINE ON SCREEN (documentation/CANTORIUM.md "Data model", MUSIC.md): the sheet
+ * music of a session read once per file (`store/score.ts` `loadScoreFile` → `music/score/mxl.ts` `readScoreFile`, cached by the file's
  * SHA-256), and the time line every screen draws against. In free mode there is no MusicXML: the time line is a score of empty bars
  * at the session's tempo and meter (`engine/headphoneMix.ts` `meterScore`), so the click, the count-in and the bar numbers come from
  * the same score core.
@@ -17,7 +17,7 @@ import { beatOf, quartersAt, secondsAt } from '../../../music/score/tempo';
 import type { LibraryStore } from '../../../library/libraryStore';
 import { meterScore } from '../../engine/headphoneMix';
 import type { SessionDoc, SessionSettings } from '../../store/model';
-import { loadScoreFile } from '../../store/sessions';
+import { loadScoreFile } from '../../store/score';
 
 /** The tempo and meter of a session without a score. */
 export interface FreeMeter {
@@ -90,7 +90,7 @@ export function sessionScore(store: LibraryStore, session: SessionDoc): Promise<
   let p = parsed.get(key);
   if (p === undefined) {
     p = (async () => {
-      const blob = await loadScoreFile(store, session);
+      const blob = await loadScoreFile(store, src);
       if (blob === null) throw new Error('score.notMusicXml');
       return readScoreFile(new Uint8Array(await blob.arrayBuffer()), src.fileName);
     })();

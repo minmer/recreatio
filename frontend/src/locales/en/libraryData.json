@@ -391,7 +391,7 @@
       },
       "songbook": {
         "what": "A songbook, a prayer book",
-        "how": "a selection: a project whose nodes point at songs and prayers (\"materials\" with \"ref\" and \"locator\") in its own order and with its own numbers, saying which version and which stanzas; it copies no words"
+        "how": "a selection: a project (\"projectType\": \"songbook\") whose nodes point at songs, prayers and hours (\"materials\" with \"ref\" and \"locator\") in its own order and with its own numbers (\"number\"), saying which version and which stanzas; it copies no words. An evening is the same thing. Finished, it stands on the shelf"
       },
       "sources": {
         "what": "Books, quotations, authors",
@@ -411,7 +411,7 @@
       },
       "songWords": {
         "what": "The words of a song",
-        "how": "not decided yet: build nothing new on \"lyrics\" of a piece, and never fill both \"lyrics\" and a hymn in Liturgia"
+        "how": "a hymn (\"text_resource\") with its refrain written once; two versions are two editions of one work. A piece of music points at it with \"words\"; \"lyrics\" of a piece is no longer used"
       },
       "knowledge": {
         "what": "What a word means, questions, paths, worlds",

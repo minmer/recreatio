@@ -27,7 +27,8 @@ import { stripInteractive } from './interactive';
 
 /* 2026-11-22 (Part B) — `lesson`: eine Erzählung, die die Klasse zusammen geht (der Leiter führt, alle stimmen ab); `task`: eine Zadanie (Ziel + Klasse + Frist). */
 /* 2026-12-02 (0146) — `contest`: Zawody über Türme einer Weltkarte (`contest/`). */
-export type SessionKind = 'live' | 'async' | 'sync' | 'story' | 'game' | 'shared' | 'lesson' | 'task' | 'contest';
+/* 2026-12-27 (0161) — `together`: one text and the place where everybody is (`library/liturgy/show/together.ts`); not a session of Cogita, so no list shows it. */
+export type SessionKind = 'live' | 'async' | 'sync' | 'story' | 'game' | 'shared' | 'lesson' | 'task' | 'contest' | 'together';
 type SessionState = 'lobby' | 'running' | 'paused' | 'finished' | 'closed';
 
 export const SESSION_KIND_LABEL: Readonly<Record<SessionKind, string>> = texts({
@@ -39,7 +40,8 @@ export const SESSION_KIND_LABEL: Readonly<Record<SessionKind, string>> = texts({
   shared: 'cogitaViewsRewards.session.kind.shared',
   lesson: 'cogitaViewsRewards.session.kind.lesson',
   task: 'cogitaViewsRewards.session.kind.task',
-  contest: 'cogitaViewsRewards.session.kind.contest'
+  contest: 'cogitaViewsRewards.session.kind.contest',
+  together: 'cogitaViewsRewards.session.kind.together'
 });
 
 export interface SessionRow {
@@ -231,6 +233,9 @@ interface NewSession {
   readonly endsAt?: string | null;
   /** 2026-12-23 (§14.6) — wie lange Link und Code gelten, 15–240 Minuten; ohne: 2 h (der Dienst setzt die Grenze). */
   readonly joinMinutes?: number;
+  /** 2026-12-27 — only `together`: the entries of the editions shown (the service checks that they may be), and at most how many devices. */
+  readonly texts?: readonly string[];
+  readonly maxDevices?: number;
 }
 
 /** Eine Sitzung anlegen. Gibt sie zurück — und das Geheimnis des Links (nur hier, nie beim Dienst). */
@@ -245,7 +250,8 @@ export async function createSession(input: NewSession, areaKey: Uint8Array): Pro
       titleSealed: await sealTitle(key, sessionId, input.title.trim() || 'Sesja'), hostRoleId: input.hostRoleId,
       pagePath: input.pagePath ?? null, joinHash: secret === null ? null : toBase64Url(await sha256(secret)),
       joinCode: input.joinCode, endsAt: input.endsAt ?? null,
-      ...(input.joinMinutes === undefined ? {} : { joinMinutes: input.joinMinutes })
+      ...(input.joinMinutes === undefined ? {} : { joinMinutes: input.joinMinutes }),
+      ...(input.texts === undefined ? {} : { texts: input.texts }), ...(input.maxDevices === undefined ? {} : { maxDevices: input.maxDevices })
     })
   });
   return { session, secret, key };
@@ -296,9 +302,11 @@ export async function carriedSecret(row: SessionRow, carried: unknown): Promise<
   return toBase64Url(await sha256(carried)) === row.joinHash ? carried : null;
 }
 
-export const loadSessions = (areaId?: string, libraryId?: string): Promise<{ sessions: readonly SessionRow[] }> => {
+/** The sessions of the areas I read. `together` is asked for by name: it is nothing to learn with, and every other list would only stumble over it. */
+export const loadSessions = async (areaId?: string, libraryId?: string, together = false): Promise<{ sessions: readonly SessionRow[] }> => {
   const q = [areaId === undefined ? '' : `areaId=${encodeURIComponent(areaId)}`, libraryId === undefined ? '' : `libraryId=${encodeURIComponent(libraryId)}`].filter(Boolean).join('&');
-  return call(`/workspace/cogita/sessions${q === '' ? '' : `?${q}`}`);
+  const all = await call<{ sessions: readonly SessionRow[] }>(`/workspace/cogita/sessions${q === '' ? '' : `?${q}`}`);
+  return { ...all, sessions: all.sessions.filter((s) => (s.kind === 'together') === together) };
 };
 
 export const loadSession = (id: string, cred: Credentials = {}): Promise<{ session: SessionRow; seatId: string | null; keys: readonly { epoch: number; keySealed: string }[]; intake: boolean }> =>
@@ -309,6 +317,8 @@ export interface Pulse {
   readonly now: number;
   readonly hostAgo: number | null;
   readonly present: readonly { readonly participant: string; readonly ago: number }[] | null;
+  /** 2026-12-27 — `together`: how long a device without a WebSocket waits before it asks again (longer the more there are). */
+  readonly every?: number | null;
 }
 
 /**
@@ -461,6 +471,8 @@ export interface Listen {
   readonly onError?: (message: string) => void;
   /** 2026-12-21 — der Dienst kennt die Sitzung nicht (mehr): gelöscht, abgelaufen oder durch eine neue ersetzt. */
   readonly onGone?: () => void;
+  /** 2026-12-27 — the service answered, but not with the events (429: as many devices as allowed are here). */
+  readonly onRefused?: (status: number) => void;
   /** 2026-11-25 (LiveRoom) — nach jedem Abruf: der Raum, und wie weit die Uhr dieses Geräts von der des Dienstes abweicht. */
   readonly onPulse?: (pulse: Pulse | null, offset: number) => void;
   /** 2026-12-02 (Zawody) — nach jedem Abruf: ob alles da ist (der Dienst gibt höchstens 2000 je Abruf; ist die Seite voll, kommt gleich die nächste). */
@@ -473,7 +485,15 @@ export interface Listen {
  */
 export interface ConnectOptions {
   readonly room?: boolean;
+  /**
+   * 2026-12-27 — QUIET ON THE LINE (many phones behind one address): with the WebSocket one request a minute, without it one every 5 s or as
+   * the service says (`Pulse.every`), always spread in time; a WebSocket that does not open is tried again after 10 s, 30 s … 5 min.
+   */
+  readonly quiet?: boolean;
 }
+/** How long a quiet device waits: `live` (the WebSocket carries), `every` (what the service said), `random` in 0…1. */
+export const quietWait = (live: boolean, every: number | null | undefined, random: number): number => (live ? 60_000 + random * 15_000 : Math.max(5000, every ?? 0) * (1 + random * 0.3));
+export const quietRetry = (tries: number, random: number): number => Math.min(300_000, 10_000 * 3 ** Math.max(0, tries - 1)) * (0.8 + random * 0.4);
 
 /**
  * MIT DER SITZUNG VERBUNDEN BLEIBEN: der Hub schickt, was neu ist; fällt er
@@ -493,6 +513,8 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
   /* 2026-12-21 — how many times in a row it failed, and how long the last one took: a slow line gets more time and fewer requests. */
   let failures = 0;
   let took = 0;
+  let every: number | null | undefined;
+  let tries = 0;
 
   const deliver = (events: readonly SessionEvent[]) => {
     const fresh = events.filter((e) => e.seq > last).sort((a, b) => a.seq - b.seq);
@@ -510,6 +532,7 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
       /* The first one may be long (the whole stream, with all questions); later ones are small. */
       const done = await loadEvents(sessionId, last, cred, Math.min(60_000, (last === after ? 30_000 : 10_000) * 2 ** failures));
       failures = 0;
+      every = done.pulse?.every;
       took = Date.now() - asked;
       gone = false;
       deliver(done.events);
@@ -521,10 +544,13 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
       /* Ein Dienst ohne Raum (noch nicht ausgerollt) schickt keinen — dann zählt nur, dass der Abruf gelang. */
       listen.onPulse?.(done.pulse ?? null, done.pulse === undefined ? 0 : done.pulse.now - Math.round((asked + Date.now()) / 2));
     } catch (e) {
-      if ((e as { status?: unknown } | null)?.status === 404) { gone = true; listen.onGone?.(); }
+      const status = (e as { status?: unknown } | null)?.status;
+      if (status === 404) { gone = true; listen.onGone?.(); } else if (typeof status === 'number') listen.onRefused?.(status);
       failures = Math.min(4, failures + 1);
       /* Broken off in the middle of the answer: the browser's own words help nobody. */
       listen.onError?.(e instanceof WorkspaceError ? e.message : t('cogitaViewsRewards.session.connectFailed'));
+      /* A quiet device whose question failed asks again soon, not in a minute. */
+      if (options.quiet === true) schedule();
     } finally {
       fetching = false;
       if (again) { again = false; void pull(); }
@@ -535,7 +561,7 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
     if (closed) return;
     if (timer !== null) window.clearTimeout(timer);
     /* Eine Sitzung, die es nicht mehr gibt, wird nicht jede Sekunde gefragt. */
-    const wait = gone ? 15_000 : options.room === true ? (document.visibilityState === 'hidden' ? 5000 : Math.max(1000, Math.min(3000, took * 2))) : live ? 15_000 : 2000;
+    const wait = options.quiet === true ? (gone ? 60_000 : quietWait(live && failures === 0, every, Math.random()) * 2 ** failures) : gone ? 15_000 : options.room === true ? (document.visibilityState === 'hidden' ? 5000 : Math.max(1000, Math.min(3000, took * 2))) : live ? 15_000 : 2000;
     timer = window.setTimeout(() => { void pull().finally(schedule); }, wait);
   };
 
@@ -555,15 +581,16 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
         if (!handshaken) {
           handshaken = true;
           if (parsed.error !== undefined) { ws.close(); return; }
-          ws.send(`${JSON.stringify({ type: 1, invocationId: '1', ...(cred.host === undefined
+          ws.send(`${JSON.stringify({ type: 1, invocationId: '1', ...(options.quiet === true && cred.join !== undefined ? { target: 'JoinAs', arguments: [sessionId, cred.join, cred.participant ?? null] } : cred.host === undefined
             ? { target: 'Join', arguments: [sessionId, cred.links ?? null, cred.seat ?? null, cred.join ?? null] }
             : { target: 'JoinHost', arguments: [sessionId, cred.host] }) })}${RS}`);
           continue;
         }
         if (parsed.type === 3 && parsed.invocationId === '1') {
           live = parsed.result?.ok === true;
-          if (!live) ws.close();
-          void pull();
+          if (!live) ws.close(); else tries = 0;
+          /* What came between the first question and this moment: a quiet device asks a little later, so that not all do at once. */
+          if (options.quiet === true) window.setTimeout(() => void pull(), Math.random() * 1500); else void pull();
           schedule();
           continue;
         }
@@ -582,10 +609,15 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
       live = false;
       socket = null;
       schedule();
-      if (!closed) window.setTimeout(open, 5000 + Math.random() * 5000);
+      tries += 1;
+      if (!closed) window.setTimeout(open, options.quiet === true ? quietRetry(tries, Math.random()) : 5000 + Math.random() * 5000);
     };
     ws.onerror = () => { /* onclose folgt */ };
   };
+
+  /* The line is back, or the window: a quiet device does not wait for its minute. */
+  const back = () => { if (document.visibilityState !== 'hidden') { void pull(); if (socket === null) { tries = 0; open(); } } };
+  if (options.quiet === true) { window.addEventListener('online', back); document.addEventListener('visibilitychange', back); }
 
   void pull();
   schedule();
@@ -596,6 +628,8 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
     poke: () => { void pull(); },
     close: () => {
       closed = true;
+      window.removeEventListener('online', back);
+      document.removeEventListener('visibilitychange', back);
       if (timer !== null) window.clearTimeout(timer);
       socket?.close();
     }

@@ -46,7 +46,7 @@ async function nodeRows(kit, row) {
   `, 'ui-studio');
 
   /* Every code in words, in the three languages. */
-  const VALUES = { audioMismatch: { samples: 100, expected: 120 }, tooBig: { bytes: 5 * 1048576, max: 4 * 1048576 }, noStudio: { area: 'a' }, notFound: { id: 'x' }, wrongKind: { id: 'x' }, newerFormat: { version: '2' }, recoveredNoTrack: { take: 't' }, trackOfOtherSession: { track: 't' } };
+  const VALUES = { audioMismatch: { samples: 100, expected: 120 }, tooBig: { bytes: 5 * 1048576, max: 4 * 1048576 }, noStudio: { area: 'a' }, notFound: { id: 'x' }, wrongKind: { id: 'x' }, newerFormat: { version: '2' }, recoveredNoTrack: { take: 't' }, trackOfOtherSession: { track: 't' }, notFinished: { name: 'Alt' }, publishedElsewhere: { name: 'Alt' }, voiceInside: { name: 'Alt' }, voiceOld: { name: 'Alt' }, scoreGone: { name: 'song.mxl' }, scoreAway: { name: 'song.mxl' } };
   const bad = (s) => s === '' || /\{\w+\}/.test(s) || /^cantorium[A-Za-z]*\./.test(s);
   for (const lang of ['en', 'de', 'pl']) {
     const t = (key, params) => m.tIn(lang, key, params);
@@ -227,6 +227,8 @@ const STUBS = {
 export function studioStore(_ring: unknown, row: { libraryId: string }) { return (globalThis as any).__stores.get(row.libraryId); }\n`,
   'library.ts': `export const libraryKindOf = () => 'books';
 export async function loadLibraries() { return { libraries: [] }; }
+export const openedLibraryRow = () => undefined;
+export const openedLibraryRows = () => [];
 export async function openLibraries() { return []; }\n`,
   'assets.ts': `export const captureWorklet = (): string => '/out/worklet.js';
 export const makeWriter = (): Worker => new Worker('/out/writer.js', { type: 'module' });\n`
@@ -530,7 +532,12 @@ export async function run(kit) {
     const stopAt = await b.eval(`__t.pos(${JSON.stringify(sid)})`);
     const s0 = Date.now();
     await tap('[data-ct="stop"]');
-    const laned = await b.until(`__t.count('[data-ct="track"]:first-child [data-ct="lane"]') === 1`, 60000);
+    /* It is asked first: kept with one tap. */
+    const asked = await b.until(`__t.has('[data-ct="after-take"] [data-ct="rg-keep-take"]')`, 30000);
+    const none = await b.eval(`__t.count('[data-ct="voice-head"]:first-child + [data-ct="track"] [data-ct="lane"]')`);
+    r('a finished recording is no take before it is kept', none, 'lanes', '0', asked && none === 0);
+    await tap('[data-ct="after-take"] [data-ct="rg-keep-take"]');
+    const laned = await b.until(`__t.count('[data-ct="voice-head"]:first-child + [data-ct="track"] [data-ct="lane"]') === 1`, 60000);
     const saveS = (Date.now() - s0) / 1000;
     const saved = await b.until(`/saved/i.test(__t.text('[data-ct="after-take"]') ?? '')`, 30000);
     const takes = (await b.eval(`__t.takes('studio-choir', ${JSON.stringify(sid)})`)) ?? [];

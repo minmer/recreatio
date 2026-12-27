@@ -319,6 +319,8 @@ export interface TakeAnalysis {
   readonly lyrics?: LyricCheck;
   /** The session time of the take's first sample it was analysed at (`TakeDoc.at`): a take moved since is analysed again. */
   readonly offset?: number;
+  /** What the notes were measured against: the written voice and the octave (`store/sung.ts` `againstOf`; absent: as written). */
+  readonly against?: string;
   /** Where the take sits as a whole (only with written notes). */
   readonly placement?: TakePlacement;
 }

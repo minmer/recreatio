@@ -242,7 +242,8 @@
       "shared": "Offener Link",
       "lesson": "Unterrichtsstunde",
       "task": "Aufgabe",
-      "contest": "Wettbewerb"
+      "contest": "Wettbewerb",
+      "together": "Gemeinsam beten und singen"
     },
     "connectFailed": "Verbindung zur Sitzung nicht möglich."
   },

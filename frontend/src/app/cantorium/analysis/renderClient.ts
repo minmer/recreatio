@@ -28,7 +28,7 @@ import { isAllowed, readSettings } from '../models/settings';
 import { mustGet, studioIndex } from '../store/docs';
 import { keepRender, loadRender, renderKey } from '../store/renders';
 import { Channel } from './channel';
-import { freeTargets, openAnalysis, takeAudio, trackTargets } from './client';
+import { freeTargets, openAnalysis, takeAudio, takeTargets } from './client';
 import { pitchTargets } from './inputs';
 import type { FinalResult, PreviewResult, RenderJob, RenderReply } from './protocol';
 import { renderWorker } from './spawn';
@@ -86,7 +86,7 @@ async function hardTargets(store: LibraryStore, takeId: string, edits: EditList)
   if (edits.track?.hard !== true) return undefined;
   const take = mustGet(studioIndex(store).takes, takeId).doc;
   const analysis = await openAnalysis(store, takeId);
-  const written = await trackTargets(store, take.track);
+  const written = await takeTargets(store, takeId);
   const local = written.length > 0 ? written.map((t) => ({ ...t, start: t.start - take.at, end: t.end - take.at })) : await freeTargets(store, takeId);
   return pitchTargets(applySplits(analysis.align, edits).notes, local);
 }
@@ -234,6 +234,22 @@ export async function renderFinal(store: LibraryStore, takeId: string, options: 
     try { await keepRender(store, takeId, key, { channels: [r.final.audio], sr }); } catch { /* read-only or offline: a render is only a cache */ }
   }
   return { audio: r.final.audio, sr, key, from: 'rendered', result: r.final, tier };
+}
+
+/**
+ * A STRETCH OF THE CORRECTED TAKE (`from`–`to`, take s) in final quality, without rendering the rest: what a card of the control room
+ * plays. Runs in the preview lane, so a whole render in the background never holds it back. `at`: where the first sample lies.
+ */
+export async function renderPart(store: LibraryStore, takeId: string, edits: EditList, from: number, to: number): Promise<{ readonly audio: Float32Array; readonly sr: number; readonly at: number }> {
+  const take = mustGet(studioIndex(store).takes, takeId).doc, sr = take.sampleRate, first = Math.max(0, Math.floor(Math.max(0, from) * sr));
+  if (isEmpty(edits)) { const a = await takeAudio(store, takeId); return { audio: a.audio, sr: a.sr, at: 0 }; }
+  const useC = asksTierC(edits) && (await tierCReady());
+  const kept = await loadRender(store, take, renderKey(edits, useC ? 'C' : 'B', ANALYSIS_VERSION));
+  if (kept !== null && kept.channels[0] !== undefined) return { audio: kept.channels[0], sr: kept.sr, at: 0 };
+  const targets = await hardTargets(store, takeId, edits);
+  const r = await run(preview, store, takeId, { op: 'part', take: takeId, edits, tierC: useC, from: Math.max(0, from), to, ...(targets === undefined ? {} : { targets }) });
+  if (r.part === undefined) throw new Error('cantorium: no render');
+  return { audio: r.part, sr, at: first / sr };
 }
 
 /** Keep a final render made earlier with `keep: false` (the editor keeps its background render when leaving). */

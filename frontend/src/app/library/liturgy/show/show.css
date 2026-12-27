@@ -1,0 +1,30 @@
+/* 2026-12-27 — the big screen (ShowScreen.tsx). Every row is worked out in fit.ts, so nothing wraps here; all lengths are letter sizes. */
+.lit-show { --show-paper: #08090b; --show-ink: #fff; --show-quiet: #9aa0a8; --show-accent: #ffcf6b; position: fixed; inset: 0; z-index: var(--wk-z-dialog); display: grid; grid-template-rows: var(--show-strip) minmax(0, 1fr) var(--show-strip);
+  background: var(--show-paper); color: var(--show-ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-weight: 600; cursor: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; overflow: hidden; }
+.lit-show.is-light { --show-paper: #fff; --show-ink: #000; --show-quiet: #5d6167; --show-accent: #9a4a00; }
+.lit-show:has(.lit-show-settings) { cursor: auto; }
+.lit-show[data-off] { --show-paper: #000; }
+.lit-show-top, .lit-show-foot { padding: 0 var(--show-side); color: var(--show-quiet); font-size: calc(var(--show-strip) * 0.5); line-height: var(--show-strip); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lit-show-body { display: grid; place-content: safe center; min-width: 0; min-height: 0; font-size: var(--show-size); line-height: var(--show-row); }
+.lit-show-columns { display: flex; align-items: flex-start; gap: 1.6em; }
+.lit-show-column { display: grid; gap: calc(var(--show-gap) * 1em); justify-items: start; }
+.lit-show-step { display: grid; grid-template-columns: calc(var(--show-label) * 1em) max-content; }
+.lit-show-label { grid-column: 1; font-weight: 800; color: var(--show-accent); white-space: nowrap; }
+.lit-show-label small { display: block; font-size: calc(var(--show-size) * 0.5); font-weight: 600; line-height: 1.2; }
+.lit-show-rows { grid-column: 2; position: relative; padding-left: calc(var(--show-roles) * 1em); }
+.lit-show-step.is-refrain .lit-show-rows::before { content: ""; position: absolute; left: -0.36em; top: 0.12em; bottom: 0.12em; width: 0.1em; background: var(--show-accent); }
+.lit-show-row { position: relative; white-space: pre; }
+.lit-show-row.is-hang { padding-left: calc(var(--show-hang) * 1em); }
+.lit-show[data-show="near"] .lit-show-row.is-second { padding-left: 1em; }
+.lit-show-row.is-marked::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 0.07em; background: var(--show-accent); }
+.lit-show-role { position: absolute; left: calc(var(--show-roles) * -1em); font-weight: 800; color: var(--show-accent); }
+.lit-show-mark { color: var(--show-accent); }
+.lit-show-row .is-bold { font-weight: 800; }
+.lit-show-row .is-italic { font-style: italic; }
+/* Where a step ends: a short line after its last word; after the last step of the text a double one. */
+.lit-show-end { display: inline-block; width: 0.75em; height: 0.07em; margin-left: 0.35em; vertical-align: 0.28em; background: var(--show-quiet); }
+.lit-show-end.is-last { height: 0.22em; vertical-align: 0.2em; background: linear-gradient(var(--show-accent) 0 30%, transparent 30% 70%, var(--show-accent) 70%); }
+.lit-show-step.is-quiet { opacity: 0.5; }
+.lit-show-settings { position: absolute; top: var(--wk-space-3); left: 50%; translate: -50% 0; box-sizing: border-box; width: min(26rem, calc(100vw - 1.5rem)); display: grid; gap: var(--wk-space-3); padding: var(--wk-space-4); background: var(--wk-surface); color: var(--wk-ink); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); font: 400 var(--wk-text-md) var(--wk-font); }
+.lit-show-distance { display: flex; gap: var(--wk-space-2); }
+.lit-show-distance button { flex: 1; }

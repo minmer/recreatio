@@ -9,6 +9,8 @@
  *              soprano armed and recorded once, the alto recorded: for every preset exactly the guides and takes it names, the
  *              soprano's own guide at its own level, a recorded voice heard as its take (or as its guide when the recorded tracks
  *              are off), the soprano's earlier take only when asked, playback outside a take with every voice;
+ *   between    a new recording heard in between leaves the playhead where the singer stood — ended by itself, stopped, or started over
+ *              another one; a seek meanwhile moves that place; ordinary playback stays where it stopped, as before;
  *   clock      the time label rounds to tenths before it pads (9.96 s is 0:10.0, never 0:010.0).
  */
 import { build } from 'esbuild';
@@ -47,13 +49,17 @@ export async function run(kit) {
     export * from '${A}cantorium/ui/record/hearing';
     export { headphoneSources, playingTake } from '${A}cantorium/ui/record/rig';
     export { clockLabel, scoreSeconds } from '${A}cantorium/ui/session/sessionScore';
-    export { createSession } from '${A}cantorium/store/sessions';
+    export { createSession, updateTrack } from '${A}cantorium/store/sessions';
     export { saveTake } from '${A}cantorium/store/takes';
     export { FLAC_CODEC } from '${A}cantorium/store/audio';
+    export { targetsOf } from '${A}cantorium/analysis/inputs';
+    export { sungAs, sungOf } from '${A}cantorium/store/sung';
+    export { renderGuide } from '${A}music/score/guideSynth';
     export { studioIndex } from '${A}cantorium/store/docs';
+    export { SessionTransport } from '${A}cantorium/ui/session/transport';
     export { planTake } from '${A}cantorium/engine/transport';
     export { parseMusicXml } from '${A}music/score/musicxml';
-    export { voicesOf } from '${A}music/score/tempo';
+    export { voicesOf, timedNotes } from '${A}music/score/tempo';
     import { MemoryStore } from '${A}cogita/memoryBase';
     import type { MediaRef } from '${A}cogita/schema';
 
@@ -154,7 +160,41 @@ async function checks(kit, m) {
     R('the reference tone when asked; the count-in always', `${reference ? 'reference' : 'no reference'}, ${countIn ? 'count-in' : 'no count-in'}`, '', 'reference, count-in', reference && countIn);
 
     const playback = heard(await sources(m.playbackLevels(m.withPreset(D, 'me')), null));
+    /* One written soprano, two rows: the one an octave lower, the other as written. */
+    {
+      const written = m.timedNotes(score, voices[0].partId, voices[0].voice), two = new m.FileStore('studio-2', 'area-2');
+      const s2 = await m.createSession(two, { title: 'Dwa', mode: 'free', tracks: [-12, 0].map((transpose) => ({ name: 'S', role: 'lead', part: { partId: voices[0].partId, voice: voices[0].voice }, transpose })) });
+      const idx = m.studioIndex(two), rowsOf = s2.tracks.map((id) => idx.tracks.get(id)), sess = idx.sessions.get(s2.id).doc;
+      const out = [];
+      for (const [i, by] of [-12, 0].entries()) {
+        const line = m.targetsOf(score, m.sungAs(rowsOf[i].doc));
+        const lineOk = line.length === written.length && line.every((n, k) => n.unpitched === true || n.midi === written[k].midi + by);
+        const list = await m.headphoneSources({ store: two, session: sess, tracks: rowsOf, score, timeline: score, armed: s2.tracks[i], sr: SR, levels: m.takeLevels(m.withPreset(D, 'part')), metronome: false, from: 0, end, plan });
+        const guides = list.filter((x) => x.kind === 'guide'), want = m.renderGuide(written.map((n) => ({ ...n, midi: n.midi + by })), SR, { a4: 440, timbre: 'soft' });
+        const heardOk = guides.length === 1 && guides[0].audio[0].length === want.length && guides[0].audio[0].every((x, k) => Math.abs(x - want[k]) < 1e-6);
+        out.push(`${by}: line ${lineOk ? 'right' : 'wrong'}, guide ${heardOk ? 'right' : `wrong (${guides.length})`}`);
+      }
+      R('two rows of one written voice: the line and the guide lie in the octave of their row', out.join('; '), '', 'all right', out.every((x) => !x.includes('wrong')));
+    }
     R('playback outside a take ("only my voice" chosen): every voice, recorded ones as their takes', playback, '', 'guide:B guide:T track:A track:S', playback === 'guide:B guide:T track:A track:S');
+  }
+
+  /* -- heard in between ------------------------------------------------------------------------------------------------------ */
+  {
+    const make = () => {
+      const tr = new m.SessionTransport(), at = { now: 0, over: false };
+      tr.setDriver({ start: async (from) => { await Promise.resolve(); at.now = from; at.over = false; }, stop: () => undefined, now: () => (at.over ? null : at.now) });
+      return { tr, at };
+    };
+    const got = {};
+    { const { tr, at } = make(); tr.seek(4); await tr.listen(2); at.now = 9; tr.stop(); got.stopped = tr.state().position; }
+    { const { tr, at } = make(); tr.seek(4); await tr.listen(2); at.now = 9; tr.now(); at.over = true; tr.now(); await new Promise((r) => { setTimeout(r, 0); }); got.ended = tr.state().playing ? 'plays' : tr.state().position; }
+    { const { tr, at } = make(); tr.seek(4); await tr.listen(2); at.now = 9; await tr.listen(1); at.now = 12; tr.stop(); got.another = tr.state().position; }
+    { const { tr, at } = make(); tr.seek(4); await tr.listen(2); at.now = 9; tr.seek(0); await new Promise((r) => { setTimeout(r, 0); }); at.now = 7; got.seekBack = tr.state().back; tr.stop(); got.sought = tr.state().position; }
+    { const { tr, at } = make(); tr.seek(4); await tr.play(); at.now = 9; tr.stop(); got.plain = tr.state().position; }
+    { const { tr } = make(); tr.seek(4); const p = tr.listen(2); tr.stop(); await p; got.early = tr.state().playing || tr.state().starting ? 'plays' : tr.state().position; }
+    const say = JSON.stringify(got), want = JSON.stringify({ stopped: 4, ended: 4, another: 4, seekBack: 0, sought: 0, plain: 9, early: 4 });
+    R('a recording heard in between: the playhead stands afterwards where the singer stood', say, '', want, say === want);
   }
 
   /* -- the clock label ------------------------------------------------------------------------------------------------------ */

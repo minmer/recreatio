@@ -110,7 +110,17 @@
     "file": {
       "label": "Plik",
       "says": "Plik dźwiękowy wgrany w aplikacji (MP3, OGG, M4A, WAV, FLAC)"
-    }
+    },
+    "voice": { "label": "Głos z nut", "says": "Głos zapisany w nutach, który śpiewa ta ścieżka (Sopran, Alt …) — ścieżki z głosem brzmią razem, na głos jedna osoba" },
+    "part": { "label": "Partia w partyturze", "says": "Partia i głos w pliku MusicXML, „P1/1” — ustala kolejność głosów" },
+    "singer": { "label": "Kto śpiewa", "says": "Kto śpiewa, tak jak ta osoba zgodziła się być nazwana; pominięte — nikt nie jest nazwany" },
+    "transpose": { "label": "Oktawa", "says": "Półtony od nut: -12 to oktawa niżej; pominięte — jak w nutach" },
+    "date": { "label": "Data", "says": "Kiedy ten głos był gotowy, „2026-12-27”" },
+    "gain": { "label": "Proponowana głośność", "says": "Decybele dodawane przy wspólnym odtwarzaniu, żeby głosy do siebie pasowały; pominięte — 0" },
+    "listen": { "label": "Kopia do słuchania", "says": "Mniejsza kopia (MP3) do słuchania; sam plik pozostaje bez zmian" },
+    "lead": { "label": "Rozbieg", "says": "Sekundy w pliku przed pierwszą miarą muzyki" },
+    "seconds": { "label": "Długość", "says": "Długość pliku w sekundach" },
+    "sung": { "label": "Śpiewają w nim", "says": "„yes” — gotowy miks z głosami osób; w obszarze publicznym słychać go tylko wtedy, gdy wszyscy się zgodzili" }
   },
   "bindings": {
     "soft": "Miękka",
@@ -317,8 +327,8 @@
         "says": "Język (np. \"pl\", \"la\"; przy muzyce — język słów)"
       },
       "lyrics": {
-        "label": "Słowa",
-        "says": "Słowa utworu — zwrotki oddzielone pustym wierszem"
+        "label": "Słowa (stare pole)",
+        "says": "już nieużywane: słowa pieśni stoją w Liturgii jako hymn, a utwór wskazuje je przez \"words\""
       },
       "scheme": {
         "label": "Układ miejsc",
@@ -348,7 +358,13 @@
       "status": {
         "label": "Stan",
         "says": "Tylko dla dzieła, które dopiero powstaje (kompozycja, opracowanie): {list}. Puste znaczy gotowe"
-      }
+      },
+      "words": {
+        "label": "Słowa",
+        "says": "Słowa pieśni — odesłanie do jej tekstu w Liturgii (hymn, \"text_resource\"); tutaj ich się nie wpisuje. Strona pieśni pokazuje wtedy razem słowa, nuty i nagrania"
+      },
+      "score": { "label": "Śpiewane z nut", "says": "Nuty (dzieło z „workType”: „score”), z których śpiewano to nagranie — słowa i nuty przesuwają się podczas słuchania" },
+      "scoreFile": { "label": "Plik nut", "says": "„id” pliku MusicXML w „files” nut" }
     },
     "more": {
       "piece": "muzyka — utwór",
@@ -725,7 +741,8 @@
     "retreat": "Rekolekcje",
     "roraty": "Roraty",
     "index": "Indeks (wejście)",
-    "musical": "Musical"
+    "musical": "Musical",
+    "songbook": "Śpiewnik albo wieczór"
   },
   "projectStatus": {
     "planned": "Planowany",
@@ -1253,6 +1270,10 @@
       "about": {
         "label": "Wpisy wiedzy",
         "says": "O czym jest ta część, jako wpisy baz wiedzy: „@nazwa\" lub identyfikatory; teksty wskazujące te same wpisy pojawiają się obok"
+      },
+      "number": {
+        "label": "Własny numer",
+        "says": "W śpiewniku (\"projectType\": \"songbook\"): numer pieśni w tym śpiewniku, jako tekst (\"27\", \"12a\"). Sama pieśń stoi w \"materials\": { \"kind\": \"source\", \"ref\": \"@identyfikator-tekstu-w-Liturgii\", \"locator\": \"1, 3-4\" } — locator podaje zwrotki (bez niego: wszystkie; refren zostaje zawsze); inna wersja pieśni to inny \"ref\". Godzina danego dnia: { \"kind\": \"hour\", \"url\": \"#/workspace/library/<collection>/screen/hour/<RRRR-MM-DD>/<hour>/-/-\" }. Nigdy nie kopiuj słów"
       }
     }
   },
@@ -1753,7 +1774,8 @@
     "source": "Źródło",
     "text": "Własny tekst",
     "picture": "Obraz",
-    "handout": "Kartka do rozdania"
+    "handout": "Kartka do rozdania",
+    "hour": "Godzina dnia (Liturgia)"
   },
   "parallelKinds": {
     "audience": "Ten sam temat, inni słuchacze",

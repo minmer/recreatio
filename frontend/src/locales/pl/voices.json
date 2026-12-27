@@ -1,0 +1,40 @@
+{
+  "title": "Głosy razem",
+  "play": "Słuchaj",
+  "pause": "Pauza",
+  "place": "Miejsce w pieśni",
+  "mine": "Mój głos",
+  "off": "wyłączony",
+  "together": "kilka naraz",
+  "singer": "Osoba {n}",
+  "from": "Gotowe {date}",
+  "loading": "Wczytuję głos {n} z {total} …",
+  "notes": "Nuty głosu {voice}",
+  "missing": { "one": "{count} głosu nie da się otworzyć. Pozostałe brzmią.", "few": "{count} głosów nie da się otworzyć. Pozostałe brzmią.", "many": "{count} głosów nie da się otworzyć. Pozostałe brzmią.", "other": "{count} głosu nie da się otworzyć. Pozostałe brzmią." },
+  "mode": {
+    "all": "wszystkie",
+    "without": "bez mojego głosu",
+    "only": "tylko mój głos"
+  },
+  "where": {
+    "lower": "{who}, oktawę niżej",
+    "higher": "{who}, oktawę wyżej",
+    "below": { "one": "{who}, {count} półton niżej", "few": "{who}, {count} półtony niżej", "many": "{who}, {count} półtonów niżej", "other": "{who}, {count} półtonu niżej" },
+    "above": { "one": "{who}, {count} półton wyżej", "few": "{who}, {count} półtony wyżej", "many": "{who}, {count} półtonów wyżej", "other": "{who}, {count} półtonu wyżej" }
+  },
+  "link": {
+    "copy": "Link do tego wyboru",
+    "copied": "Link skopiowany. Otwiera pieśń z tymi głosami.",
+    "copiedWithout": "Link skopiowany, bez głosów z twojego kręgu. Zostają między wami.",
+    "copiedMembers": "Link skopiowany. Otworzy go tylko ten, kto może czytać ten obszar."
+  },
+  "page": {
+    "closed": "Tej pieśni nie da się tu otworzyć",
+    "closedNote": "Już jej tu nie ma albo należy do obszaru, którego nie możesz czytać."
+  },
+  "consent": {
+    "refused": "Głos zostaje wewnątrz, dopóki ta osoba się nie zgodzi. Opublikuj go w Cantorium, tam aplikacja o to zapyta.",
+    "notYet": "Serwis nie mógł zapisać zgody, więc nic nie zostało opublikowane.",
+    "notMixed": "Przy jednym z gotowych głosów w tym miksie nie ma tam, gdzie jest, zapisanej zgody. Dlatego miks nie został opublikowany."
+  }
+}

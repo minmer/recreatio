@@ -108,7 +108,8 @@ try {
   check(day('2026-05-03').selected.id!=='PL.queen-mary','the solemnity is not left on the original date');
   equal(day('2024-04-08').selected.id,'roman.annunciation','Annunciation in Holy Week transfers beyond the Easter octave');
   equal(day('2008-03-15').selected.id,'roman.joseph','Saint Joseph in Holy Week transfers before Palm Sunday');
-  equal([day('2026-11-28').liturgicalYear,day('2026-11-29').liturgicalYear,day('2026-11-29').sundayCycle,day('2026-11-29').weekdayCycle],[2026,2027,'B','II'],'Advent changes the Sunday cycle independently of the calendar-year weekday cycle');
+  equal([day('2026-11-28').liturgicalYear,day('2026-11-29').liturgicalYear,day('2026-11-29').sundayCycle,day('2026-11-29').weekdayCycle],[2026,2027,'B','I'],'Advent changes the Sunday cycle and the weekday cycle');
+  equal([day('2026-11-28').weekdayCycle,day('2026-12-31').weekdayCycle,day('2027-01-01').weekdayCycle],['II','I','I'],'the weekday cycle follows the liturgical year, not the first of January');
   equal(day('2026-11-29').psalterWeek,1,'Advent resets the psalter');
   equal(day('2026-02-22').psalterWeek,1,'Lent I resets the psalter');
   equal(day('2026-06-08').psalterWeek,2,'Ordinary Time resumes its own numbered week after Pentecost');

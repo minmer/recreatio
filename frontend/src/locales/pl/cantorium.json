@@ -83,7 +83,7 @@
     "libraryPick": "Nuty z Biblioteki",
     "libraryOption": "{title} · {label} ({library})",
     "libraryOptionCurrent": "{title} · {label} ({library}) — aktualna wersja",
-    "libraryNote": "Sesja zachowuje zapieczętowaną kopię i pamięta, wobec której wersji dzieła nagrywano.",
+    "libraryNote": "Nuty, które wszyscy tutaj mogą czytać, zostają w swojej Bibliotece: sesja korzysta z nich tam, w tej wersji. Inne nuty są kopiowane do sesji.",
     "scoreRead": {
       "one": "„{name}”: {count} głos.",
       "few": "„{name}”: {count} głosy.",
@@ -146,9 +146,18 @@
     "scoreNewer": "Biblioteka ma nowszą wersję tych nut ({label}). Sesja zachowuje wersję, wobec której nagrywano.",
     "useNewer": "Użyj nowszej wersji",
     "useNewerTitle": "Użyć nowszych nut?",
-    "useNewerBody": "Sesja dostanie nowszą wersję ({label}). Ujęcia zostają tam, gdzie leżą na osi czasu; sprawdź je z nowymi nutami.",
+    "useNewerBody": "Sesja dostanie nowszą wersję ({label}). Ujęcie, którego nuty są tam inne, zachowa wersję, z którą było śpiewane. Żadne ujęcie się nie przesunie.",
     "usedNewer": "Sesja używa teraz nowszych nut.",
-    "editNeedsComputer": "Edycja wymaga komputera: edytor jest za drobny na telefon. Tu działa nagrywanie szkiców, odtwarzanie i ćwiczenie."
+    "editNeedsComputer": "Edycja wymaga komputera: edytor jest za drobny na telefon. Tu działa nagrywanie szkiców, odtwarzanie i ćwiczenie.",
+    "usedNewerKept": { "one": "Sesja korzysta teraz z nowszych nut. {count} ujęcie zachowuje wersję, z którą było śpiewane.", "few": "Sesja korzysta teraz z nowszych nut. {count} ujęcia zachowują wersję, z którą były śpiewane.", "many": "Sesja korzysta teraz z nowszych nut. {count} ujęć zachowuje wersję, z którą było śpiewane.", "other": "Sesja korzysta teraz z nowszych nut. {count} ujęcia zachowują wersję, z którą były śpiewane." },
+    "decideFirst": "Najpierw zdecyduj o nowych nagraniach.",
+    "scoreThere": "Te same nuty są w „{library}”. Sesja może korzystać z nich tam, zamiast trzymać własną kopię.",
+    "useThere": "Korzystaj stamtąd",
+    "useThereTitle": "Korzystać z nut tam, gdzie leżą?",
+    "useThereFile": "{file} z „{title}” w „{library}”, ten sam plik co do bajtu",
+    "useThereCopy": "Kopia w tej sesji znika.",
+    "useThereTakes": "Ujęcia, poprawki i gotowe głosy zostają bez zmian.",
+    "usedThere": "Sesja korzysta teraz z nut z „{library}”."
   },
   "settings": {
     "title": "Ustawienia sesji",
@@ -240,5 +249,40 @@
     "NotFoundError": "Nie znaleziono na tym urządzeniu.",
     "NotReadableError": "Nie udało się odczytać urządzenia (używa go inny program?).",
     "SecurityError": "Przeglądarka odmówiła tego na tej stronie."
+  },
+  "row": {
+    "written": "jak w nutach",
+    "octave": { "lower": { "one": "oktawę niżej", "few": "{count} oktawy niżej", "many": "{count} oktaw niżej", "other": "{count} oktawy niżej" }, "higher": { "one": "oktawę wyżej", "few": "{count} oktawy wyżej", "many": "{count} oktaw wyżej", "other": "{count} oktawy wyżej" } },
+    "semitones": { "lower": { "one": "półton niżej", "few": "{count} półtony niżej", "many": "{count} półtonów niżej", "other": "{count} półtonu niżej" }, "higher": { "one": "półton wyżej", "few": "{count} półtony wyżej", "many": "{count} półtonów wyżej", "other": "{count} półtonu wyżej" } },
+    "singer": "Kto śpiewa",
+    "noSinger": "bez nazwiska",
+    "newSinger": "Nowy głos",
+    "editSinger": "Zmień osobę",
+    "singerName": "Imię",
+    "child": "To dziecko",
+    "childNote": "Poza tym obszarem głos dziecka nigdy nie ma imienia.",
+    "another": "Kolejna osoba do tego głosu",
+    "anotherFor": "Kolejna osoba do głosu {voice}",
+    "lies": { "one": "To ujęcie leży {where}, niż wybrano.", "few": "Te {count} ujęcia leżą {where}, niż wybrano.", "many": "Te {count} ujęć leży {where}, niż wybrano.", "other": "Te {count} ujęcia leżą {where}, niż wybrano." },
+    "tell": "Popraw: {where}",
+    "otherwise": { "one": "{count} ujęcie zaśpiewano tu jako „{as}”; nie jest porównywane z innymi.", "few": "{count} ujęcia zaśpiewano tu jako „{as}”; nie są porównywane z innymi.", "many": "{count} ujęć zaśpiewano tu jako „{as}”; nie są porównywane z innymi.", "other": "{count} ujęcia zaśpiewano tu jako „{as}”; nie są porównywane z innymi." },
+    "tellAll": { "one": "To też było „{as}”", "few": "To też było „{as}”", "many": "To też było „{as}”", "other": "To też było „{as}”" },
+    "under": "{note}, {where} niż zapisane {written}"
+  },
+  "finished": {
+    "work": "W pracy",
+    "finished": "Gotowe od {day}",
+    "changed": "Zmienione po {day}",
+    "finish": "Ukończ ten głos",
+    "renew": "Odnów",
+    "note": "Jeden plik od pierwszej do ostatniej sekundy, w najlepszej jakości. Twoje ujęcia zostają bez zmian."
+  },
+  "base": {
+    "title": "Głosy, które już są",
+    "lede": "Gotowe głosy z szerszego kręgu. Słychać je w słuchawkach razem z innymi; opiekuje się nimi ten krąg, w którym są.",
+    "play": "Odtwórz {name} osobno",
+    "hear": "{name} w moich słuchawkach",
+    "heard": "słychać",
+    "silent": "cicho"
   }
 }

@@ -12,10 +12,11 @@ import type { LibraryStore, SaveInput } from '../../library/libraryStore';
 import { newId } from '../../core/ids';
 import type { TrackRole } from '../dsp/types';
 import {
-  DEFAULT_SETTINGS, MIX, REVIEW, SESSION, TRACK, VOICE,
+  DEFAULT_SETTINGS, MIX, REVIEW, SESSION, TAKE, TRACK, VOICE,
   type MixDoc, type ScoreSource, type SessionDoc, type SessionSettings, type TakeDoc, type TrackDoc, type VoiceDoc
 } from './model';
-import { filesOfEntries, mustGet, refOf, saveOf, studioIndex, StudioError, type Doc } from './docs';
+import { keepSung } from './sung';
+import { filesOfEntries, mustGet, saveOf, studioIndex, StudioError, type Doc } from './docs';
 
 /* -- Sessions ----------------------------------------------------------------------------------------------------------------- */
 
@@ -28,6 +29,8 @@ interface NewTrack {
   readonly color?: string;
   readonly tier?: TrackDoc['tier'];
   readonly hard?: boolean;
+  /** Semitones from the written notes. */
+  readonly transpose?: number;
 }
 
 export interface NewSession {
@@ -44,7 +47,7 @@ export interface NewSession {
 
 const trackDoc = (session: string, t: NewTrack): TrackDoc => ({
   v: 1, session, name: t.name, role: t.role, takes: [],
-  ...(t.part === undefined ? {} : { part: t.part }), ...(t.voice === undefined ? {} : { voice: t.voice }),
+  ...(t.part === undefined ? {} : { part: t.part }), ...(t.voice === undefined ? {} : { voice: t.voice }), ...(t.transpose === undefined || t.transpose === 0 ? {} : { transpose: t.transpose }),
   ...(t.guide === undefined ? {} : { guide: t.guide }), ...(t.color === undefined ? {} : { color: t.color }),
   ...(t.tier === undefined ? {} : { tier: t.tier }), ...(t.hard === undefined ? {} : { hard: t.hard })
 });
@@ -66,7 +69,7 @@ export async function createSession(store: LibraryStore, input: NewSession): Pro
 }
 
 /** What may change on a session (its tracks change through the track functions). */
-type SessionPatch = Partial<Pick<SessionDoc, 'title' | 'work' | 'number' | 'mode' | 'settings' | 'published'>>;
+type SessionPatch = Partial<Pick<SessionDoc, 'title' | 'work' | 'number' | 'mode' | 'settings' | 'published' | 'borders'>>;
 
 export async function updateSession(store: LibraryStore, id: string, patch: SessionPatch): Promise<SessionDoc> {
   const now = mustGet(studioIndex(store).sessions, id).doc;
@@ -96,32 +99,6 @@ export async function deleteSession(store: LibraryStore, id: string): Promise<vo
   await store.removeFiles(files);
 }
 
-/** THE SCORE OF A SESSION: the file sealed into this studio (the session uses this copy), its version noted; the copy before goes. */
-export async function attachScore(
-  store: LibraryStore, sessionId: string, file: File, from: Omit<ScoreSource, 'file' | 'fileName' | 'sha256'>
-): Promise<SessionDoc> {
-  mustGet(studioIndex(store).sessions, sessionId);
-  const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  const ref = await store.upload(file);
-  const now = mustGet(studioIndex(store).sessions, sessionId).doc;
-  const before = refOf(now.score?.file);
-  const doc: SessionDoc = { ...now, mode: 'score', score: { ...from, file: ref, fileName: file.name, sha256 } };
-  try {
-    await store.save(saveOf(sessionId, SESSION, doc));
-  } catch (e) {
-    await store.removeFiles([ref]).catch(() => undefined);
-    throw e;
-  }
-  if (before !== null && before.file !== ref.file) await store.removeFiles([before]).catch(() => undefined);
-  return doc;
-}
-
-/** The score file of a session, as stored. */
-export async function loadScoreFile(store: LibraryStore, session: SessionDoc): Promise<Blob | null> {
-  const ref = refOf(session.score?.file);
-  return ref === null ? null : store.fileBlob(ref);
-}
-
 /* -- Tracks ------------------------------------------------------------------------------------------------------------------- */
 
 /** The tracks of a session in their order. */
@@ -147,14 +124,16 @@ export async function addTrack(store: LibraryStore, sessionId: string, track: Ne
 }
 
 /** What may change on a track (its takes change through `takes.ts`). */
-type TrackPatch = Partial<Pick<TrackDoc, 'name' | 'role' | 'part' | 'voice' | 'guide' | 'comp' | 'active' | 'color' | 'tier' | 'hard'>>;
+type TrackPatch = Partial<Pick<TrackDoc, 'name' | 'role' | 'part' | 'voice' | 'transpose' | 'guide' | 'comp' | 'active' | 'color' | 'tier' | 'hard'>>;
 
 export async function updateTrack(store: LibraryStore, id: string, patch: TrackPatch): Promise<TrackDoc> {
-  const now = mustGet(studioIndex(store).tracks, id).doc;
+  const index = studioIndex(store), now = mustGet(index.tracks, id).doc;
   const next: Record<string, unknown> = { ...now };
   for (const [key, value] of Object.entries(patch)) { if (value === undefined) delete next[key]; else next[key] = value; }
   const doc = next as unknown as TrackDoc;
-  await store.save(saveOf(id, TRACK, doc));
+  /* Another singer, voice or octave: the takes that are there keep what they were sung as. */
+  const kept = ['part', 'voice', 'transpose'].some((k) => k in patch) ? keepSung(index, id, doc) : [];
+  await store.saveAll([...kept, saveOf(id, TRACK, doc)]);
   return doc;
 }
 
@@ -231,6 +210,12 @@ export async function removeVoice(store: LibraryStore, id: string): Promise<void
     void _voice;
     return saveOf(t.id, TRACK, rest);
   });
+  for (const t of index.takes.values()) {
+    if (t.doc.sung?.voice !== id) continue;
+    const { voice: _voice, ...sung } = t.doc.sung;
+    void _voice;
+    saves.push(saveOf(t.id, TAKE, { ...t.doc, sung }));
+  }
   await store.saveAll(saves, undefined, [id]);
 }
 

@@ -41,7 +41,7 @@ Status: decided on 2026-10-15 from your answers on the page “Cogita rebuild qu
   - **libraries, for references only**: their works, quotes and persons can be pointed at in fields and cited, and card templates over them make cards of their entries;
   - **Scriptoria** (2026-10-23): their texts, deliveries and projects are material like a library's, and their **text types are kinds of the base** (§2.2);
   - **other knowledge bases, for reuse**: their kinds, entries, templates, revisions, flows, looks, rules, values and dependencies count here, and they are changed only there.
-- **Rules for sources.**
+- **Rules for sources** (the rule for all parts: [ARCHITECTURE.md](ARCHITECTURE.md), "Public is the base").
   - A reused base brings its own sources along, up to 12, with no circles.
   - Each source is read with access to its own area. Whoever cannot read it simply does not see it.
   - Nothing is copied, and the service does not learn about references.
@@ -848,6 +848,10 @@ Phones stay awake.
 - Sessions can be planned in the calendar, with a join link [I11, P02].
 
 **Shared revisions** are revision modules on a page at a generated address (`c/<id>`) [I13, F20]; who can use them is decided by the base's area (§13).
+
+**Together (2026-12-27, migration 0161).** A session of kind `together` carries one finished text and the place where everybody is;
+followers come by link or short code without an account and send nothing. It uses this live system; the rules stand in
+[LITURGY.md](LITURGY.md) "Together".
 
 **Competitions (Zawody, 2026-12-02, migration 0146, `cogita/contest/`).** A session of kind `contest`:
 - *Start:* anyone who reads the base's area (not only writers), from the world map menu ☰ → Competition: a dialog (live or race; three times, each its own and each in effect (2026-12-04): the time of a whole question (optional), the time left after the first answer (when "after the first answer" is set to shorten the time; the earlier end wins), and the wait until the next question when it comes by itself (also after "reveal and go on"); what the first answer, "everyone answered" and the end of the time do; points: correct, first, speed, streaks, penalty; templates from `rules.ts`), then towers are toggled on the map (mode `contestPickMode`; order tower by tower / random / alternating, questions per tower; only computer-checked answers). At most 5 open contests per host role.

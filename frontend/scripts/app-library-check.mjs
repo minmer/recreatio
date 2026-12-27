@@ -127,8 +127,9 @@ try {
   for (const def of m.LIBRARY_KINDS) {
     for (const field of def.fields) {
       assert.ok(typeof field.says === 'string' && field.says.length > 3, `${def.kind}.${field.key} is described`);
-      assert.ok(description.includes(`"${field.key}" — ${field.label}`), `description explains ${def.kind}.${field.key}`);
-      if (field.type === 'ref' || field.type === 'refs') assert.ok(field.to?.every((k) => m.LIBRARY_KINDS.some((x) => x.kind === k)), `${def.kind}.${field.key} points only at sources`);
+      /* 2026-12-27 — a field no longer offered (`old`) is read, and is not in the description. */
+      assert.equal(description.includes(`"${field.key}" — ${field.label}`), field.old !== true, `description explains ${def.kind}.${field.key}`);
+      if (field.type === 'ref' || field.type === 'refs') assert.ok(field.to?.every((k) => m.LIBRARY_KINDS.some((x) => x.kind === k) || (field.key === 'words' && k === 'lit_text')), `${def.kind}.${field.key} points only at sources (a song also at its words in Liturgia)`);
     }
     for (const key of Object.keys(def.example.data)) assert.ok(def.fields.some((f) => f.key === key), `${def.kind} example uses only fields (${key})`);
     assert.ok(description.includes(`### "${def.kind}" — ${def.label}`), `description lists ${def.kind}`);
@@ -1376,8 +1377,8 @@ try {
     const hasNone = (workType, keys) => keys.every((k) => !shown(workType).includes(k));
     assert.deepEqual(m.WORK_TYPES.filter((t) => t.group === m.MUSIC_GROUP).map((t) => t.value), ['piece', 'score', 'recording', 'album'], 'four kinds of music, under their own heading');
     assert.ok(m.isMusic({ workType: 'recording' }) && !m.isMusic({ workType: 'book' }) && !m.isMusic({}), 'a work is music by its kind');
-    assert.ok(has('piece', ['composers', 'lyricists', 'arrangers', 'otherTitles', 'catalogue', 'musicKey', 'voicing', 'genre', 'lyrics', 'translators'])
-      && hasNone('piece', ['authors', 'isbn', 'scheme', 'files', 'tracks', 'pageCount', 'binding', 'publisher', 'performers', 'editionOf']), 'a piece: composer, words, arrangement, catalogue, key, voicing, genre, lyrics — no shelf, no files');
+    assert.ok(has('piece', ['composers', 'lyricists', 'arrangers', 'otherTitles', 'catalogue', 'musicKey', 'voicing', 'genre', 'words', 'translators'])
+      && hasNone('piece', ['authors', 'isbn', 'scheme', 'files', 'tracks', 'pageCount', 'binding', 'publisher', 'performers', 'editionOf', 'lyrics']), 'a piece: composer, words, arrangement, catalogue, key, voicing, genre, its words in Liturgia (no lyrics of its own) — no shelf, no files');
     assert.ok(has('score', ['composers', 'piece', 'files', 'ismn', 'pageCount', 'binding', 'libraryNumber', 'editors', 'publisher', 'edition'])
       && hasNone('score', ['tracks', 'isbn', 'performers', 'otherTitles', 'lyrics']), 'a score: its piece, its files, ISMN and the shelf');
     assert.ok(has('recording', ['tracks', 'performers', 'piece', 'album', 'track', 'duration', 'otherTitles', 'composers'])

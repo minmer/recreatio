@@ -35,7 +35,11 @@ public sealed class CogitaHub(Db db) : Hub
     public Task<JoinResult> JoinHost(string sessionId, string? host) =>
         EnterAsync(sessionId, new Cogita.Credentials(null, null, null, host));
 
-    private async Task<JoinResult> EnterAsync(string sessionId, Cogita.Credentials cred)
+    /// <summary>2026-12-27 (0161) — a device that follows „together" by link: it names itself, so that not more come than their owner allows.</summary>
+    public Task<JoinResult> JoinAs(string sessionId, string? join, string? participant) =>
+        EnterAsync(sessionId, new Cogita.Credentials(null, null, join), LiveRoom.NameOf(participant));
+
+    private async Task<JoinResult> EnterAsync(string sessionId, Cogita.Credentials cred, string? participant = null)
     {
         var http = Context.GetHttpContext();
         if (http is null || !Guid.TryParse(sessionId, out var id)) return new JoinResult(false, false, null);
@@ -43,6 +47,8 @@ public sealed class CogitaHub(Db db) : Hub
         await using var connection = await db.OpenAsync(Context.ConnectionAborted);
         var presence = await Cogita.PresenceAsync(http, db, connection, id, cred);
         if (presence is null) return new JoinResult(false, false, null);
+        if (await Cogita.TogetherRoomAsync(connection, presence, participant, Context.ConnectionAborted) is not null) return new JoinResult(false, false, null);
+        if (participant is not null && presence.ByJoin) Context.Items["together"] = (id, participant);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, All(id), Context.ConnectionAborted);
         if (presence.Host) await Groups.AddToGroupAsync(Context.ConnectionId, Hosts(id), Context.ConnectionAborted);
@@ -50,6 +56,12 @@ public sealed class CogitaHub(Db db) : Hub
         /* 2026-12-23 (§14.6) — wer nur mit dem Link da ist, verlässt die Gruppe, wenn der Link endet (Cogita.Session.cs). */
         if (presence.ByJoin && !presence.Host) Cogita.NoteLinkConnection(id, Context.ConnectionId);
         return new JoinResult(true, presence.Host, presence.Session.State);
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        if (Context.Items.TryGetValue("together", out var was) && was is (Guid id, string participant)) LiveRoom.Leave(id, participant);
+        return base.OnDisconnectedAsync(exception);
     }
 
     public async Task Leave(string sessionId)

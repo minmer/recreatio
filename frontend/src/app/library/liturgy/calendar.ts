@@ -1,7 +1,7 @@
 /** Date resolution is independent of texts and rendering. Particular norms are explicit imported rules. */
 import { addDays, adventStart, datesOf, dayInfo, diffDays, easter, isDate, weekdayOf, yearOf } from '../../calendar/flow/liturgy';
 import type { DateRule as ExistingDateRule } from '../../calendar/flow/flowModel';
-import type { CalendarContext, Conditions, DateRule, Hour, LitEntity, OfType, Season } from './schema';
+import { DEFAULT_CONTEXT, type CalendarContext, type Conditions, type DateRule, type Hour, type LitEntity, type OfType, type Season } from './schema';
 
 export const NORMS = 'https://kkbids-old.episkopat.pl/index.php?id=301';
 export const GILH = 'https://liturgyoffice.org.uk/Resources/Rites/GILH.pdf';
@@ -151,3 +151,8 @@ export const todayIn = (timeZone: string, now = new Date()): string => {
 };
 // Re-export date helpers for consumers without exposing scheduling internals.
 export { addDays, isDate, weekdayOf };
+/** The calendar of a chosen profile (`-` or empty: the usual one), with an optional observance. */
+export const contextOf = (entities: readonly LitEntity[], profile: string, optional: string): CalendarContext => {
+  const chosen = entities.find(e => e.entity_type === 'calendar_profile' && e.id === profile);
+  return { ...(chosen?.entity_type === 'calendar_profile' ? chosen : DEFAULT_CONTEXT), ...(optional !== '' && optional !== '-' ? { optional_observance: optional } : {}) };
+};

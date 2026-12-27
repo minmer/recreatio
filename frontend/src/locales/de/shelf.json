@@ -11,7 +11,8 @@
     "temat": "Thema",
     "dzien": "Tag",
     "dla-kogo": "Für wen",
-    "droga": "Der Weg"
+    "droga": "Der Weg",
+    "spiewniki": "Liederbücher"
   },
   "line": {
     "temat": {
@@ -45,6 +46,10 @@
     "dlaKogoAudiences": {
       "one": "{count} Zielgruppe",
       "other": "{count} Zielgruppen"
+    },
+    "spiewniki": {
+      "one": "{count} Liederbuch",
+      "other": "{count} Liederbücher"
     }
   },
   "search": {

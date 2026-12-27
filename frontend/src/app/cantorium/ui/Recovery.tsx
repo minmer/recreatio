@@ -9,6 +9,8 @@
  * Lock per take). A take that cannot be read yet (a crashed tab's locks free some seconds later) is never discarded: the box looks
  * again when the window gets the focus back, once 9 s after it opened, and on "Szukaj ponownie". A take whose lanes are already in
  * the studio (a save whose discard failed) is only discarded, never saved twice.
+ * 2026-12-27 — Every new recording waits in the same folder until it is kept or discarded (`record/undecided.ts`): what was said about it
+ * already holds here too — kept ones go into the account, discarded ones are not offered again, and only undecided lanes are saved.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -16,12 +18,15 @@ import { fmtDate, useT } from '../../core/i18n';
 import { ask, toast } from '../../ui/dialogs';
 import { WorkButton } from '../../ui/WorkButton';
 import { recoveryStores } from '../engine/opfs';
-import { discardTake, findTakes, lanesOfTake, recoverTake, type FoundTake } from '../engine/recovery';
+import { discardTake, findTakes, type FoundTake } from '../engine/recovery';
+import { readDecisions } from '../engine/decisions';
 import { studioIndex } from '../store/docs';
 import type { OpenStudio } from '../store/studio';
 import { laneTakeId, saveRecoveredTake } from '../store/takes';
 import { errorWords } from './errors';
+import { rowName } from './rowNames';
 import { takeInFlight } from './record/inFlight';
+import { forget, lookAt, restore } from './record/undecided';
 import { uncalibratedProfile } from './record/recordPlan';
 import { clockLabel } from './session/sessionScore';
 
@@ -51,10 +56,16 @@ export function RecoveryBox({ studio, canWrite }: { studio: OpenStudio; canWrite
       if (takes.has(laneTakeId(f.takeId, 0))) { await discardTake(f.store, f.takeId).catch(() => undefined); continue; }
       const session = j.session ?? null;
       if (session !== null && !sessions.has(session)) continue;
+      /* Something was decided already: that is carried out first, and only what is still open is offered. */
+      if (session !== null && Object.keys(await readDecisions(f.store, f.takeId)).length > 0) {
+        await restore(studio.store, session, canWrite);
+        const left = await lookAt(studio.store, f).catch(() => null);
+        if (left === null || left.lanes.every((l) => l.decision !== undefined)) continue;
+      }
       mine.push({ found: f, session, track: j.track ?? null, seconds: j.frames / Math.max(1, j.sr), started: j.started });
     }
     setList(mine);
-  }, [studio.store]);
+  }, [studio.store, canWrite]);
 
   useEffect(() => {
     const again = () => { void look().catch(() => undefined); };
@@ -73,13 +84,13 @@ export function RecoveryBox({ studio, canWrite }: { studio: OpenStudio; canWrite
     const session = row.session ?? choice?.session;
     const track = row.track ?? choice?.track;
     try {
-      const take = await recoverTake(row.found).catch(() => null);
-      if (take === null) { setFailed(t('cantorium.recovery.notYet')); throw new Error('cantorium: take not readable yet'); }
-      const lanes = lanesOfTake(take);
+      const left = await lookAt(studio.store, row.found).catch(() => null);
+      if (left === null) { setFailed(t('cantorium.recovery.notYet')); throw new Error('cantorium: take not readable yet'); }
+      const { take } = left, lanes = left.lanes.filter((l) => l.decision?.say !== 'discard');
       const device = take.journal.device ?? uncalibratedProfile({ inputId: null, outputId: null, channel: take.journal.inputChannels[0] ?? 0 }, take.sr, take.latencyMs);
       for (const [i, { lane, channels }] of lanes.entries()) {
         await saveRecoveredTake(studio.store, {
-          takeId: take.takeId, channels, sr: take.sr, journal: { ...take.journal }, latencyMs: take.latencyMs, driftPpm: take.driftPpm,
+          takeId: take.takeId, channels, sr: take.sr, journal: { ...take.journal }, latencyMs: take.latencyMs, driftPpm: take.driftPpm, ...(take.journal.about?.sung === undefined ? {} : { sung: take.journal.about.sung }),
           ...(lanes.length === 1 ? { peakDb: take.peakDb, clipped: take.clipped } : {})
         }, {
           pass: lane.pass, at: lane.at, device,
@@ -87,7 +98,9 @@ export function RecoveryBox({ studio, canWrite }: { studio: OpenStudio; canWrite
         }, { onProgress: (done, total) => report(i * total + done, lanes.length * total) });
       }
       /* Saved: a failed discard leaves the chunks, which the next look discards (the lanes are in the studio). */
-      await discardTake(row.found.store, take.takeId).catch(() => undefined);
+      forget(take.takeId);
+      /* A lane that was discarded can still be taken back: its folder goes when that time is over. */
+      if (lanes.length === left.lanes.length) await discardTake(row.found.store, take.takeId).catch(() => undefined);
       toast(t('cantorium.recovery.saved', { count: lanes.length }));
       await look().catch(() => undefined);
     } catch (e) {
@@ -99,6 +112,7 @@ export function RecoveryBox({ studio, canWrite }: { studio: OpenStudio; canWrite
   const drop = async (row: Found) => {
     const yes = await ask({ title: t('cantorium.recovery.dropTitle'), body: t('cantorium.recovery.dropBody'), confirm: t('cantorium.recovery.drop'), danger: true });
     if (!yes) return;
+    forget(row.found.takeId);
     await discardTake(row.found.store, row.found.takeId).catch(() => undefined);
     await look().catch(() => undefined);
   };
@@ -118,7 +132,7 @@ export function RecoveryBox({ studio, canWrite }: { studio: OpenStudio; canWrite
             <li key={row.found.takeId} className="ct-list-row">
               <span className="ct-list-main">
                 <strong>{s?.doc.title ?? t('cantorium.recovery.unknownSession')}</strong>
-                {' · '}{tr?.doc.name ?? t('cantorium.recovery.unknownTrack')}
+                {' · '}{tr === undefined ? t('cantorium.recovery.unknownTrack') : rowName(t, index, tr.id)}
                 <span className="ct-quiet"> · {clockLabel(row.seconds)} · {date}{row.found.journal?.finished === false ? ` · ${t('cantorium.recovery.cut')}` : ''}</span>
               </span>
               {(row.session === null || tr === undefined) && canWrite && (
@@ -135,7 +149,7 @@ export function RecoveryBox({ studio, canWrite }: { studio: OpenStudio; canWrite
                     onChange={(e) => setWhere({ ...where, [row.found.takeId]: { session: choice?.session ?? row.session ?? '', track: e.target.value } })}
                   >
                     <option value="">{t('cantorium.recovery.track')}</option>
-                    {(index.tracksOf.get(choice?.session ?? row.session ?? '') ?? []).map((one) => <option key={one.id} value={one.id}>{one.doc.name}</option>)}
+                    {(index.tracksOf.get(choice?.session ?? row.session ?? '') ?? []).map((one) => <option key={one.id} value={one.id}>{rowName(t, index, one.id)}</option>)}
                   </select>
                 </span>
               )}

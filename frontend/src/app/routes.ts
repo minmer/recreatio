@@ -131,7 +131,16 @@ export const ROUTES = {
    * 2026-12-02 (0146) — ZAWODY: `#/zawody?sesja=…&j=…&k=…&e=…` (der QR der Leinwand) oder `#/zawody` (den Code tippen).
    * Ohne Konto: wer mitmacht, ist das Geheimnis seines Geräts (`cogita/contest/ContestPlay.tsx`).
    */
-  zawody: { slugged: false, needsIdentity: false }
+  zawody: { slugged: false, needsIdentity: false },
+
+  /*
+   * 2026-12-27 (0161) — TOGETHER: `#/razem?sesja=…&j=…&k=…&e=…` (QR; `&screen=1` the big screen) or `#/razem` (the short code; in the tab that
+   * leads one: the leader's page). Without an account (`library/liturgy/show/TogetherPage.tsx`).
+   */
+  razem: { slugged: false, needsIdentity: false },
+
+  /* 2026-12-27 — A SONG FOR EVERYBODY WHO MAY READ IT: `#/piesn/<collection>/<recording>?glosy=…` (`library/voices/SongPage.tsx`), without an account. */
+  piesn: { slugged: true, needsIdentity: false }
 } as const satisfies Readonly<Record<string, RouteDef>>;
 
 export type Route = keyof typeof ROUTES;

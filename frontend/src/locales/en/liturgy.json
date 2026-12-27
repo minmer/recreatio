@@ -72,7 +72,8 @@
     "calendar": "Calendar and reading",
     "import": "Import / export",
     "history": "Import history",
-    "settings": "Settings"
+    "settings": "Settings",
+    "songs": "Songs"
   },
   "types": {
     "canonical_work": "Canonical works",
@@ -178,7 +179,9 @@
     "incipit_unit": "The incipit points to unit \"{unit}\", which does not exist",
     "variant_unit": "Variant \"{variant}\" replaces unit \"{unit}\", which does not exist",
     "division_stale": "Division \"{division}\" was made for another version of \"{text}\" — send its passages again",
-    "layout_unknown": "\"{text}\" has no attested division \"{layout}\""
+    "layout_unknown": "\"{text}\" has no attested division \"{layout}\"",
+    "alternative_empty": "Text to choose from no. {n} names neither a text nor an antiphon",
+    "alternative_twice": "Text to choose from no. {n} is offered twice: {text}"
   },
   "diagnostic": {
     "calendar_partial": "Calendar coverage is not fully reviewed",
@@ -317,7 +320,7 @@
       "publication_year": "Year of publication",
       "copyright_holder": "Who holds the rights",
       "license": "The licence or permission the texts are used under",
-      "permitted_usage": "What the licence permits; without \"share\" the collection cannot be in a public area",
+      "permitted_usage": "What the licence permits; without \"share\" the collection cannot be in a public area; \"live\": the texts may be shown live to people the owner invites (link or code, no print, no download). An import never changes \"live\" of an edition that exists — only the owner does, at the edition itself",
       "resource_type": "What the text is, one English word: \"psalm\", \"antiphon\" (needed for \"antiphon_ref\"), \"prayer\", \"reading\", \"hymn\", \"responsory\"…",
       "work_id": "The \"id\" of its work (needed for a psalm)",
       "edition_id": "The \"id\" of its edition",
@@ -373,7 +376,6 @@
       "response_ref": "The assembly's response as its own reusable text (the response of the intercessions, Amen)",
       "doxology": "Psalm or canticle: \"after\" — Glory be follows where the slot asks for it; \"none\" — attested without (e.g. a canticle with its own ending)",
       "doxology_ref": "Which doxology text (otherwise the doxology of the same edition)",
-      "variant_group": "Texts with the same group are attested alternatives of one another (e.g. hymns offered as a choice)",
       "aliases": "Ids of identical texts merged into this one — references to them still work",
       "missing": "What is still missing or inferred and must be checked (codes); filled by the app, an empty list confirms the inferred parts",
       "numbering": "Which numbering the \"label\" of verses follows (e.g. \"as_printed\", \"hebrew\")",
@@ -387,7 +389,9 @@
       "main_layout": "Which attested division of the main text",
       "liturgical_assignment": {
         "doxology": "false: no Glory be here although the slot asks for it (an attested exception); true: Glory be although the slot does not"
-      }
+      },
+      "alternatives": "Other texts offered for the same place, in the order of the book (at most 20); \"resource_ref\" stays the first",
+      "live_devices": "With \"live\": how many devices may follow at one time (1–500, default 30)"
     },
     "parts": {
       "title": "Parts of entities",
@@ -396,7 +400,8 @@
       "slot": "\"slots\" — the parts of a template, in order:",
       "conditions": "Conditions (\"applicability\", \"conditions\", \"target_context\" and a slot's \"conditions\") — every key named must match; a list means one of its values:",
       "date": "\"date_rule\" (also \"earliest\" and \"latest\" of a transfer) — one of:",
-      "action": "\"action\" of a rule — one of:"
+      "action": "\"action\" of a rule — one of:",
+      "alternatives": "\"alternatives\" of an assignment — one entry per further text; what it leaves out stays as in the assignment:"
     },
     "range": {
       "start_verse": "First verse",
@@ -414,7 +419,8 @@
       "resource_ref": "A fixed text for this slot",
       "source_order": "Where its texts are looked for, in this order: {values}",
       "doxology": "true: Glory be after the psalm or canticle of this slot",
-      "antiphon_repeat": "Where antiphons return here unless the assignment says otherwise: {values}"
+      "antiphon_repeat": "Where antiphons return here unless the assignment says otherwise: {values}",
+      "explanation": "What this part is, in the owner’s words — shown to somebody who prays the hour for the first time"
     },
     "cond": {
       "dates": "Exact dates (YYYY-MM-DD)",
@@ -479,7 +485,8 @@
       "alias": "\"{alias}\" was merged into \"{id}\" — read as \"{id}\".",
       "candidatePrefix": "„{a}” is the beginning of „{b}” — compare: a shortened text or a valid variant?",
       "candidateIncipit": "„{a}” and „{b}” begin alike — compare (not merged).",
-      "moreCandidates": "…and {count} more candidates to compare."
+      "moreCandidates": "…and {count} more candidates to compare.",
+      "liveKept": "{id}: whether this edition may be shown live is said by its owner at the edition itself — the import leaves it as it is."
     },
     "err": {
       "notFormat": "This is not a liturgy document: it needs \"format\": \"{format}\" and a list \"entities\".",
@@ -517,7 +524,14 @@
       "prayerBody": "Example concluding prayer of the day.",
       "prayerEnd": "Through the long example ending.",
       "prayerShortEnd": "Through the short example ending.",
-      "amen": "Amen."
+      "amen": "Amen.",
+      "hymnTitle": "A song with a refrain",
+      "line": "Line {n} of the song",
+      "refrain": "The refrain, written once",
+      "folkTitle": "Another song for the same place",
+      "folk": "Folk line {n}",
+      "folkLabel": "folk text",
+      "hymnAssignment": "Hymn, two to choose from"
     },
     "wording": {
       "title": "Wording and structure",
@@ -569,11 +583,17 @@
     },
     "hours": {
       "title": "How an hour is composed",
-      "text": "- A slot takes the text of the best assignment (layers in \"source_order\", then priority); a passage reads only its verses.\n- The antiphon of an assignment (\"antiphon_ref\", division \"antiphon_layout\") comes back as \"antiphon_repeat\" says: {repeats}. When repeated, its mediant is shown as \"/\"; a \"pause\" stays \"/\". With \"after\" it has been sung before, so it is shown as repeated.\n- In a psalm or canticle every second verse stands further in (two choirs), and Glory be goes on in the same alternation; not where units end with \"stanza\" (the Invitatory).\n- Who speaks (\"role\") stands in a column of its own. In the intercessions usually: petition \"cantor\", its second part \"cantor_or_all\", the common response \"all\".\n- Glory be follows a psalm or canticle (and each part of a divided psalm) where the slot or the assignment asks for it (\"doxology\"), unless the text says \"doxology\": \"none\" or the assignment says false. The psalm's own view never shows it.\n- A prayer takes the variant whose \"when\" matches (e.g. the short ending); its conclusion and the Amen stay distinct units; a blessing or dismissal is its own text in its own slot.\n- Responsories, dialogues and intercessions follow their \"performance\"; the common response is said where the steps say.\n- The opening dialogue, versicles, the blessing and the dismissal are single reusable texts referred to by assignments."
+      "text": "- A slot takes the text of the best assignment (layers in \"source_order\", then priority); a passage reads only its verses.\n- The antiphon of an assignment (\"antiphon_ref\", division \"antiphon_layout\") comes back as \"antiphon_repeat\" says: {repeats}. When repeated, its mediant is shown as \"/\"; a \"pause\" stays \"/\". With \"after\" it has been sung before, so it is shown as repeated.\n- In a psalm or canticle every second verse stands further in (two choirs), and Glory be goes on in the same alternation; not where units end with \"stanza\" (the Invitatory).\n- Who speaks (\"role\") stands in a column of its own. In the intercessions usually: petition \"cantor\", its second part \"cantor_or_all\", the common response \"all\".\n- Glory be follows a psalm or canticle (and each part of a divided psalm) where the slot or the assignment asks for it (\"doxology\"), unless the text says \"doxology\": \"none\" or the assignment says false. The psalm's own view never shows it.\n- A prayer takes the variant whose \"when\" matches (e.g. the short ending); its conclusion and the Amen stay distinct units; a blessing or dismissal is its own text in its own slot.\n- Responsories, dialogues and intercessions follow their \"performance\"; the common response is said where the steps say.\n- The opening dialogue, versicles, the blessing and the dismissal are single reusable texts referred to by assignments.\n- An assignment with \"alternatives\" offers several texts at its place: the reader takes one with a tap, and the app remembers it for this person wherever the same texts are offered. Screen, print and export take the chosen one.\n- A song: every line ends with \"line\", every stanza with \"stanza\"; the refrain stands once, as units of kind \"response\" with the label \"Ref.\", after the stanza it follows first. It is shown after every stanza unless \"performance\" gives another order."
     },
     "migration": {
       "title": "Earlier formats",
       "text": "- Version 1 (\"recreatio/liturgy\", 1) and the first format (\"recreatio.liturgy\" 1.0/1.1 with \"operations\") are read and written as version 2.\n- Blocks (\"structured_content\") become one wording: stanzas and paragraphs as paragraphs, responses as lines; rubric and heading blocks become \"notes\". \" * \" and \" † \" inside a text become unit ends and leave the wording.\n- \"metadata.performance_markers\" ({\"at\", \"mark\"} per block) become units: * mediant, † flex, / mediant (shown on repetition), ✢ ✣ a sign of the cross; other attested positions (\"recitation_mark_variants\") become \"layouts\".\n- Speakers P/K/V become V. (cantor), W/R become R. (all); repeated lines become steps of \"performance\" instead of a second copy.\n- Psalms without verse boundaries get verses inferred from the pauses; hymns get lines from capital letters when their number matches the print — both marked in \"missing\" until checked.\n- Intercessions \"A, — B.\" become introduction, petition and second part; the refrain (refrain_resource_id) becomes \"response_ref\". Prayers get body, conclusion and Amen; \"introduction_formula\" becomes \"intro_formula\". Readings get \"origin\", \"reference\", the title as a heading and heading lines that continue into the text as incipit.\n- Kinds: psalm_fragment → psalm, gospel_canticle → canticle, intercession_refrain → response, blessing_and_conclusion → blessing, office_rubric → dialog (with speakers) or rubric.\n- \"metadata\" stays unchanged (sources, usages, attested differences). A stored record of version 1 is read as version 2; an import that names it writes it as version 2."
+    },
+    "alternative": {
+      "id": "Another text for this place",
+      "antiphon_ref": "Another antiphon (alone or together with \"id\")",
+      "label": "A short word beside its first words, e.g. \"folk text\"",
+      "when": "When it is offered at all (conditions as below); without it always"
     }
   },
   "view": {
@@ -631,5 +651,100 @@
     "possibly_truncated": "possibly shortened: another text begins the same and is longer",
     "links_pending": "a link (doxology, common response) waits for its text — it is connected when that text is imported",
     "marks_unverified": "a pause mark falls inside a word — check"
+  },
+  "show": {
+    "open": "On the screen",
+    "refrain": "Ref.",
+    "hint": "Arrows, space or a tap go on. A tap at the top: settings.",
+    "next": "Next: {title}",
+    "settings": "Settings of this screen",
+    "distance": "How far people sit",
+    "nearer": "Nearer",
+    "farther": "Farther",
+    "whole": "The whole text, if it fits",
+    "wholeNote": "Otherwise one stanza at a time, as large as possible.",
+    "dark": "Dark screen",
+    "close": "Leave the screen view",
+    "device": "Second device",
+    "deviceNote": "This address opens the same text on another device where you are signed in."
+  },
+  "choice": {
+    "label": "Text for: {slot}"
+  },
+  "rolesFull": {
+    "presider": "Presider",
+    "cantor": "Cantor",
+    "cantor_or_all": "Cantor or all",
+    "reader": "Reader",
+    "all": "All",
+    "choir1": "First choir",
+    "choir2": "Second choir"
+  },
+  "live": {
+    "title": "May be shown live to people I invite",
+    "note": "For „Together”: a link or a code that ends by itself. No public page, no search, no print or download for the others.",
+    "devices": "At most this many devices at one time",
+    "save": "Save the number"
+  },
+  "explain": {
+    "title": "What each part is (for somebody who prays it for the first time)",
+    "note": "Your own words. In „Together” they are shown to whoever switches „Explain” on. What is empty is not shown.",
+    "save": "Save",
+    "saved": "Saved."
+  },
+  "together": {
+    "name": "Together",
+    "intro": "Others see the same text at the same place on their own devices, without an account. You lead with a tap. Only the finished text goes out, sealed; nothing else of your collection.",
+    "howLong": "The link ends after",
+    "most": "At most {count} devices at one time.",
+    "start": "Start",
+    "runs": "You are leading “{title}” now — go to it",
+    "closed": "This text may not be sent to others yet. Its edition does not allow it:",
+    "closedNote": "Open the edition and allow it there, if its licence permits it. Your own screen works without it.",
+    "nothing": "There is no text here to show.",
+    "noArea": "The key of your own area is not open here.",
+    "tooLong": "This is too long for one meeting. Choose fewer texts.",
+    "stillRunning": "Still running",
+    "codeTitle": "Join",
+    "code": "Code (12 characters)",
+    "enter": "Open",
+    "wrongCode": "This code does not open anything. Check all twelve characters.",
+    "opening": "Opening the text …",
+    "full": "As many devices as allowed are already here. This page tries again by itself.",
+    "over": "It has ended. Nothing of the text is left on this device.",
+    "ended": "It has ended. The link no longer opens anything.",
+    "other": "Enter another code",
+    "toText": "Back to the text",
+    "back": "Back to the others",
+    "lost": "No connection",
+    "smaller": "Smaller letters",
+    "larger": "Larger letters",
+    "look": "How it looks here",
+    "explain": "Explain",
+    "explainNote": "Who speaks is written in full, and each part says what it is.",
+    "dark": "Dark",
+    "paused": "Pause",
+    "devices": {
+      "one": "{count} device",
+      "other": "{count} devices"
+    },
+    "until": "until {time}",
+    "invite": "Invite",
+    "inviteText": "Scan the code or open the link. No account is needed.",
+    "copy": "Copy the link",
+    "copied": "Copied",
+    "codeAt": "Or type at {address}:",
+    "screen": "Open the big screen",
+    "screenNote": "It opens in a window of its own and follows you by itself.",
+    "pause": "Pause",
+    "goOn": "Go on",
+    "end": "End",
+    "endAsk": "End it now? The link stops working and the text disappears from the other devices.",
+    "onlyPage": "Only the page",
+    "onlyPageNote": "The others go along without a marked line.",
+    "notSent": "The place has not arrived yet. It is sent again.",
+    "previous": "Back",
+    "next": "Next",
+    "openUntil": "It is open until {time}."
   }
 }

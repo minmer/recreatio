@@ -24,6 +24,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../core/i18n';
 import { TexText } from '../../ui/tex/Tex';
 import { Loading } from '../../ui/Loading';
+import { useWakeLock } from '../../ui/wakeLock';
 import { AnswerInput, answerText, Verdict } from '../CardFace';
 import { CalcScope, CalcWay } from '../calc/calcHost';
 import { checkCard } from '../cards';
@@ -281,13 +282,7 @@ export function LessonScreen({ opened, title, join }: { opened: readonly Opened[
   const now = lessonNow(opened);
   const v = now.vote;
   const step = now.step;
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    let gone = false;
-    /* Kam die Sperre erst nach dem Aufräumen an, wird sie gleich wieder gelöst. */
-    void (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen').then((l) => { lock = l; if (gone) void l.release().catch(() => undefined); }).catch(() => undefined);
-    return () => { gone = true; void lock?.release().catch(() => undefined); };
-  }, []);
+  useWakeLock();
   const onStepVote = v !== null && step !== null && (v.kind === 'question' ? v.q.step : v.p.step) === step.step;
   /* 2026-11-25 — ohne Zwischenstand (die geführte Klasse schickt keinen): die Stimmen selbst gezählt, je Teilnehmer eine. */
   const voteIndex = v === null ? -1 : v.kind === 'question' ? v.q.index : v.p.index;

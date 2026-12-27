@@ -199,7 +199,19 @@ export function RollCanvas(p: RollProps) {
     const zy = Math.max(-4, Math.min(10, Math.floor(4 * Math.log2(L.roll.h / Math.max(1, span) / 14))));
     const top = b.hi - Math.max(0, ((b.hi - b.lo) - (L.roll.h / pxsOf(zy)) * 100) / 2);
     setView({ ...v, zx, zy, t0: b.t0 - 0.02 * (b.t1 - b.t0), top });
+    fitted.current = { view: view.current!, bounds: b };
   }, [layout, setView]);
+
+  /* The analyses and the written notes may come after the first drawing: a view nobody has moved since is fitted to them again, or the
+     high notes would lie above the picture. */
+  const fitted = useRef<{ readonly view: View; readonly bounds: Bounds } | null>(null);
+  const { t1: endOf, lo: lowest, hi: highest } = p.bounds;
+  useEffect(() => {
+    const f = fitted.current, v = view.current;
+    if (f === null || v === null || gesture.current.kind !== 'none') return;
+    if (v.t0 !== f.view.t0 || v.top !== f.view.top || v.zx !== f.view.zx || v.zy !== f.view.zy) return;
+    if (highest > f.bounds.hi || lowest < f.bounds.lo || endOf > f.bounds.t1) fit();
+  }, [endOf, lowest, highest, fit]);
 
   useEffect(() => {
     p.apiRef.current = {

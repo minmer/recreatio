@@ -12,7 +12,7 @@
 import { openMic } from '../../core/mic';
 import type { DeviceProfile } from '../store/model';
 import { detectCaps, type WorkerCaps } from './caps';
-import { chunkFramesFor, type JournalPlan, type StoreKind } from './chunks';
+import { chunkFramesFor, type JournalPlan, type StoreKind, type TakeAbout } from './chunks';
 import { captureWorklet, makeWriter } from './engineAssets';
 import { EngineError } from './engineError';
 import type { PitchFrame } from './liveFeed';
@@ -63,6 +63,7 @@ export interface BeginOptions {
   readonly session?: string;
   readonly track?: string;
   readonly plan?: JournalPlan;
+  readonly about?: TakeAbout;
   /** Stop after this many seconds of silence (once something was sung). */
   readonly silenceStopS?: number;
 }
@@ -233,7 +234,7 @@ export class Capture {
       type: 'begin', memory: o.memory === true, live: o.live ?? null,
       journal: {
         takeId: o.takeId, sr, channels: this.channels.length, inputChannels: this.channels, chunkFrames: chunkFramesFor(sr), device: profile,
-        latencyMs: profile?.latencyMs ?? o.latencyMs ?? 0, driftPpm: profile?.driftPpm ?? 0, session: o.session, track: o.track, plan: o.plan
+        latencyMs: profile?.latencyMs ?? o.latencyMs ?? 0, driftPpm: profile?.driftPpm ?? 0, session: o.session, track: o.track, plan: o.plan, ...(o.about === undefined ? {} : { about: o.about })
       }
     } satisfies ToWriter);
     await begun;

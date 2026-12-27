@@ -17,6 +17,9 @@ interface ReportTake {
   readonly analysis: TakeAnalysis | null;
   /** Plays in the mix (the active take, or a take of the comp). */
   readonly played: boolean;
+  /** The written notes it was sung to, in its octave, in session time (empty in free mode). */
+  readonly targets: readonly TargetNote[];
+  readonly transpose: number;
 }
 
 export interface ReportTrack {
@@ -24,8 +27,6 @@ export interface ReportTrack {
   readonly name: string;
   readonly role: TrackRole;
   readonly takes: readonly ReportTake[];
-  /** The score voice's notes in session time (empty in free mode). */
-  readonly targets: readonly TargetNote[];
 }
 
 export type Decision = 'accepted' | 'rejected' | 'open' | 'none';
@@ -44,6 +45,8 @@ export interface ReportRow {
   readonly syllable: string | null;
   /** Cents on the MIDI scale at the session's A4. */
   readonly targetCents: number | null;
+  /** Semitones the target lies from the written note. */
+  readonly transpose: number;
   readonly sungCents: number | null;
   readonly errorCents: number | null;
   /** The error that remains after the edit list's pitch correction of this note. */
@@ -68,8 +71,8 @@ function decisionOf(list: readonly Suggestion[], take: TakeDoc): Decision {
 export function reportRows(tracks: readonly ReportTrack[]): ReportRow[] {
   const rows: ReportRow[] = [];
   for (const tr of tracks) {
-    const byIndex = new Map(tr.targets.map((t) => [t.index, t]));
     for (const tk of tr.takes) {
+      const byIndex = new Map(tk.targets.map((t) => [t.index, t]));
       const a = tk.analysis;
       if (a === null) continue;
       const shapes = new Map<string, NoteShape>(a.shapes.map((s) => [s.id, s]));
@@ -90,7 +93,7 @@ export function reportRows(tracks: readonly ReportTrack[]): ReportRow[] {
         rows.push({
           track: tr.name, trackId: tr.id, take: tk.lane, takeId: tk.id, played: tk.played, note: n.id, at: tk.doc.at + n.start,
           measure: target?.measure ?? null, beat: target?.beat ?? null, syllable: n.syllable ?? target?.lyric ?? null,
-          targetCents, sungCents: sung, errorCents: error,
+          targetCents, transpose: tk.transpose, sungCents: sung, errorCents: error,
           correctedCents: error === null ? null : error + (edit?.centerOffsetCents ?? 0),
           onsetMs: onset, correctedOnsetMs: onset === null ? null : onset + (edit?.onsetShiftMs ?? 0),
           suggestions: list, decision: decisionOf(list, tk.doc)
@@ -119,6 +122,8 @@ interface CsvWords {
   readonly yes: string;
   readonly no: string;
   readonly noteNames: string;
+  /** The note to sing, and the written one when it is sung elsewhere: „E4, an octave lower than the written E5”. */
+  readonly target: (note: string, written: string | null, transpose: number) => string;
 }
 
 const cell = (v: string | number | null): string => {
@@ -133,7 +138,7 @@ export function reportCsv(rows: readonly ReportRow[], w: CsvWords): string {
   for (const r of rows) {
     lines.push([
       r.track, r.take, r.played ? w.yes : w.no, r.note, round1(r.at), r.measure, r.beat === null ? null : round1(r.beat), r.syllable,
-      r.targetCents === null ? null : noteName(r.targetCents, w.noteNames), r.sungCents === null ? null : noteName(r.sungCents, w.noteNames),
+      r.targetCents === null ? null : w.target(noteName(r.targetCents, w.noteNames), r.transpose === 0 ? null : noteName(r.targetCents - 100 * r.transpose, w.noteNames), r.transpose), r.sungCents === null ? null : noteName(r.sungCents, w.noteNames),
       r.errorCents === null ? null : round1(r.errorCents), r.correctedCents === null ? null : round1(r.correctedCents),
       r.onsetMs === null ? null : Math.round(r.onsetMs), r.correctedOnsetMs === null ? null : Math.round(r.correctedOnsetMs),
       r.suggestions.map(w.suggestion).join('; '), w.decision(r.decision)

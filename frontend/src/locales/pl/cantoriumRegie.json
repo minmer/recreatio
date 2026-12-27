@@ -127,7 +127,7 @@
     "weak": "ujęć wystarczy; w słabych miejscach więcej da lista powtórek"
   },
   "map": {
-    "tile": "Takt {bar}, {words}: {state}"
+    "tile": "Wiersz {n}, takt {bar}, {words}: {state}"
   },
   "state": {
     "good": "dobrze",
@@ -157,7 +157,10 @@
     "release": "Zwolnij",
     "releaseNote": "Cantorium może tu znowu wybierać.",
     "again": "Do powtórki",
-    "listed": "Dopisano do listy powtórek."
+    "listed": "Dopisano do listy powtórek.",
+    "line": "Wiersz {n} · takt {bar}",
+    "note": "dźwięk",
+    "reach": "Bliżej nie ma czystego miejsca na zmianę, dlatego drugie ujęcie gra od taktu {from} do taktu {to}."
   },
   "misplaced": {
     "far": "Wygląda na to, że {take} leży w złym miejscu. Dalej niż 0,4 s od zapisanych: {count} z {of} dźwięków. Nie jest oceniane.",
@@ -401,14 +404,10 @@
       "noise": "Trochę bliżej mikrofonu.",
       "unsteady": "{word}: trzymaj spokojnie."
     },
-    "compareWhy": "Najlepsza nowa próba i to, co grało dotąd. Dopiero twoja odpowiedź coś zmieni.",
     "apart": "Nowe nagranie brzmi wyraźnie inaczej niż dawna sesja (barwa, odległość albo pomieszczenie). Pojedyncza fraza by się wyróżniała.",
     "longer": "Zaśpiewaj dłuższy fragment",
-    "longerNote": "Takty {from}–{to}",
-    "anyway": "Mimo to dalej",
     "stop": "Zakończ",
     "stuck": "Wiele prób i nie jest lepiej. To normalne; kolejne próby rzadko teraz pomagają.",
-    "notYetWhy": "Żadna z tych prób nie jest lepsza od tego, co już jest. Zostaje dawna wersja.",
     "ideaPause": "Zrób przerwę i napij się czegoś.",
     "ideaSlow": "Poćwicz najpierw powoli albo w niższej tonacji.",
     "toPractice": "Do ćwiczenia",
@@ -435,12 +434,32 @@
       "other": "{count} miejsca"
     },
     "sing": "Zaśpiewaj jeszcze raz",
-    "how": "Jedno naciśnięcie i masz wolne ręce: muzyka zacznie się trochę wcześniej, nagranie samo się włączy i wyłączy, a potem przyjdzie następna próba.",
     "rounds": "Próby",
     "melody": "Najpierw raz zagraj melodię",
     "headphones": "Mikrofon i słuchawki",
     "entry": "Takt {bar}, {words}:",
     "now": "Teraz to",
-    "dropped": "Zostaje tak, jak jest."
+    "dropped": "Zostaje tak, jak jest.",
+    "roundN": "Runda {n}",
+    "before": "Jak było",
+    "askEach": "Pytaj mnie po każdej rundzie",
+    "placed": "Jest już na swoim miejscu.",
+    "noJoin": "Zachowane jako ujęcie. Nie da się go tu czysto wstawić, więc miejsce zostaje takie, jak było."
+  },
+  "border": {
+    "edit": "Popraw, gdzie kończą się wiersze",
+    "done": "Gotowe",
+    "how": "Dotknij miejsca między dwoma słowami. Dotyczy to wszystkich głosów sesji.",
+    "set": "Od „{word}” zaczyna się nowy wiersz",
+    "take": "Połącz wiersze przed „{word}”"
+  },
+  "width": {
+    "word": "tylko słowo",
+    "near": "z sąsiednimi",
+    "line": "cały wiersz"
+  },
+  "range": {
+    "label": "Słowa do ponownego zaśpiewania",
+    "how": "Nagrywane są tylko zaznaczone słowa. Dotknij słowa, żeby wydłużyć lub skrócić fragment."
   }
 }

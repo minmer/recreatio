@@ -462,6 +462,7 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
         continue;
       }
       if (field === undefined) { warnings.push(t('libraryData.import.unknownField', { where })); continue; }
+      if (field.old === true && value !== null && value !== '' && data[name] !== value) warnings.push(`${where}: ${field.says}`);
       /* 2026-12-23 — ONE record (a picture, a board) changes key by key over what is stored; `null` removes the whole field or one key. */
       if (field.type === 'object' && value !== null) {
         const next = coerce(field, value, where);
@@ -609,7 +610,7 @@ export const markupDoc = (): string => t('libraryData.describe.markup', { bible:
 /** Die Arten eines Formats in der Beschreibung — Felder und ein ausgefülltes Beispiel. */
 export function kindsDoc(kinds: readonly LibKind[]): string {
   return kinds.map((def) => {
-    const fields = def.fields.map((f) => fieldDoc(f, '  ')).join('\n');
+    const fields = def.fields.filter((f) => f.old !== true).map((f) => fieldDoc(f, '  ')).join('\n');
     const example = { kind: def.kind, ...(def.example.key === undefined ? {} : { key: def.example.key }), data: def.example.data };
     /* 2026-10-26 — weitere Beispiele (ein Werk der Musik, sein Komponist und Chor). */
     const more = (def.more ?? []).map((one) => `\n${t('libraryData.kindsDoc.exampleOf', { label: one.label })}\n${JSON.stringify({ kind: def.kind, ...(one.key === undefined ? {} : { key: one.key }), data: one.data }, null, 2)}`).join('');

@@ -6,16 +6,18 @@
  * and snaps them to the key it detects. Pure: page, workers and Node.
  */
 
-import type { Score } from '../../music/score/score';
+import type { Score, TimedNote } from '../../music/score/score';
 import { beatGrid, quartersAt, secondsAt, timedNotes } from '../../music/score/tempo';
 import { SOLO_THRESHOLDS, type SungNote, type TargetNote, type Thresholds } from '../dsp/types';
 import type { Border } from '../dsp/regie/places';
-import type { SessionDoc, TrackDoc } from '../store/model';
+import type { SessionDoc, SungAs } from '../store/model';
 
-/** The written notes a track sings (session time); none in free mode, for a track without a voice, or a voice the score lacks. */
-export function targetsOf(score: Score | null, track: Pick<TrackDoc, 'part'>): TargetNote[] {
-  if (score === null || track.part === undefined) return [];
-  return timedNotes(score, track.part.partId, track.part.voice);
+/** The written notes a row or a take sings (session time), in the octave it is sung in; none in free mode, without a voice, or for a
+ *  voice the score lacks. */
+export function targetsOf(score: Score | null, sung: SungAs): TimedNote[] {
+  if (score === null || sung.part === undefined) return [];
+  const notes = timedNotes(score, sung.part.partId, sung.part.voice), by = sung.transpose ?? 0;
+  return by === 0 ? notes : notes.map((n) => (n.unpitched === true ? n : { ...n, midi: n.midi + by }));
 }
 
 /** The borders the singer corrected, in session seconds (free singing: at the session's own tempo). */

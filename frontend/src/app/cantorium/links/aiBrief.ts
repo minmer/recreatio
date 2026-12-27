@@ -20,6 +20,7 @@
 import type { Score, TimedNote } from '../../music/score/score';
 import { beatOf, quartersAt, voicesOf } from '../../music/score/tempo';
 import { targetsOf } from '../analysis/inputs';
+import { rowsOfVoice, sameSung, sungAs, sungOf } from '../store/sung';
 import {
   SOLO_THRESHOLDS, STACK_THRESHOLDS,
   type DetectedKey, type EditList, type NoteEdit, type NoteMeasure, type SuggestionKind, type Suggestion, type TakeAnalysis, type Thresholds, type TrackRole, type VpKind
@@ -113,6 +114,8 @@ interface NoteBrief {
   /** Session time, seconds. */
   readonly at: number;
   readonly bar?: string;
+  /** The written note, where the row is sung in another octave than `pitch`. */
+  readonly written?: string;
   readonly beat?: number;
   readonly syl?: string;
   readonly words?: string;
@@ -142,7 +145,11 @@ interface TrackBrief {
   readonly guide?: string;
   readonly hard?: true;
   readonly takes: number;
-  readonly counts: readonly { readonly lane: number; readonly take: string; readonly recorded: string; readonly from?: string; readonly to?: string; readonly analysis: 'ok' | NoAnalysis }[];
+  /** How the row is sung: semitones from the written notes (absent: as written), and which singer of the voice (1, 2 …; never a name). */
+  readonly transpose?: number;
+  readonly singerNo?: number;
+  /** `sungElsewhere`: this take was sung as something else than the row (its semitones); it is not compared with the others. */
+  readonly counts: readonly { readonly sungElsewhere?: number; readonly lane: number; readonly take: string; readonly recorded: string; readonly from?: string; readonly to?: string; readonly analysis: 'ok' | NoAnalysis }[];
   readonly key?: string;
   /** The "leave" thresholds of this track: deviations below them are not worth a correction. */
   readonly limits: { readonly ct: number; readonly ms: number };
@@ -422,7 +429,7 @@ function trackBrief(plan: BriefPlan, loaded: BriefLoaded, session: Doc<SessionDo
   const limits = thresholdsFor(session.doc, track.doc.role);
   /* How large a size is against the track's thresholds — so 25 ct and 40 ms can be ordered. */
   const rel = (o: OpenBrief): number => o.size / (DB_KINDS.has(o.kind) ? DB_STEP : CT_KINDS.has(o.kind) ? limits.pitchLeave : limits.timeLeave);
-  const targets = targetsOf(score, track.doc);
+  const row = sungAs(track.doc), targets = targetsOf(score, row);
   const byIndex = new Map(targets.map((t) => [t.index, t]));
   const lyric = lyricWords(targets);
   const measureLabel = new Map((score?.measures ?? []).map((m) => [m.index, m.label]));
@@ -444,7 +451,7 @@ function trackBrief(plan: BriefPlan, loaded: BriefLoaded, session: Doc<SessionDo
   const openKinds: Partial<Record<SuggestionKind, number>> = {};
   let openTotal = 0, openClear = 0;
   let key: string | undefined;
-  const counts: { lane: number; take: string; recorded: string; from?: string; to?: string; analysis: 'ok' | NoAnalysis }[] = [];
+  const counts: { sungElsewhere?: number; lane: number; take: string; recorded: string; from?: string; to?: string; analysis: 'ok' | NoAnalysis }[] = [];
 
   /* Where a written note stands: its bar, beat, syllable, words and pitch. */
   const written = (target: number | null): Partial<NoteBrief> => {
@@ -454,7 +461,7 @@ function trackBrief(plan: BriefPlan, loaded: BriefLoaded, session: Doc<SessionDo
     return {
       bar: measureLabel.get(t.measure) ?? String(t.measure), beat: dec(t.beat, 2),
       ...(t.lyric === undefined || t.lyric.trim() === '' ? {} : { syl: t.lyric.trim() }), ...(words === undefined ? {} : { words }),
-      ...(t.unpitched === true || !Number.isFinite(t.midi) ? {} : { pitch: pitchName(t.midi, flatsAt(t.startQ)) })
+      ...(t.unpitched === true || !Number.isFinite(t.midi) ? {} : { pitch: pitchName(t.midi, flatsAt(t.startQ)), ...((row.transpose ?? 0) === 0 ? {} : { written: pitchName(t.midi - row.transpose!, flatsAt(t.startQ)) }) })
     };
   };
 
@@ -462,7 +469,8 @@ function trackBrief(plan: BriefPlan, loaded: BriefLoaded, session: Doc<SessionDo
     const take = c.take.doc;
     const span = c.from === undefined ? {} : { from: barAt(score, c.from)?.bar ?? `${dec(c.from, 1)} s`, to: barAt(score, c.to ?? c.from)?.bar ?? `${dec(c.to ?? c.from, 1)} s` };
     const digest = loaded.takes.get(c.take.id) ?? 'missing';
-    counts.push({ lane: c.lane, take: c.take.id, recorded: date(take.recordedAt), ...span, analysis: typeof digest === 'string' ? digest : 'ok' });
+    const as = sungOf(take, track.doc);
+    counts.push({ ...(sameSung(as, row) ? {} : { sungElsewhere: as.transpose ?? 0 }), lane: c.lane, take: c.take.id, recorded: date(take.recordedAt), ...span, analysis: typeof digest === 'string' ? digest : 'ok' });
     /* Track-wide parts of the edit list (the first counting take's, for the track settings). */
     const edits: EditList = take.edits;
     regions += edits.regions.length;
@@ -587,6 +595,7 @@ function trackBrief(plan: BriefPlan, loaded: BriefLoaded, session: Doc<SessionDo
   const pitch = spread(pitches), onset = spread(onsets);
   const voice = score === null || track.doc.part === undefined ? undefined : voicesOf(score).find((v) => v.partId === track.doc.part!.partId && v.voice === track.doc.part!.voice)?.name;
   const singer = track.doc.voice === undefined ? undefined : index.voices.get(track.doc.voice)?.doc;
+  const rows = rowsOfVoice(index, track.id);
   const guide = track.doc.guide === undefined ? undefined : index.tracks.get(track.doc.guide.track)?.doc.name;
   const meanAbs = (v: readonly number[]) => dec(v.reduce((s, x) => s + Math.abs(x), 0) / v.length, 1);
   const regie = regieBrief(index.reviews.get(track.id)?.doc, {
@@ -596,7 +605,8 @@ function trackBrief(plan: BriefPlan, loaded: BriefLoaded, session: Doc<SessionDo
 
   return {
     id: track.id, name: track.doc.name, role: track.doc.role,
-    ...(voice === undefined ? {} : { voice }),
+    ...(voice === undefined ? {} : { voice }), ...((row.transpose ?? 0) === 0 ? {} : { transpose: row.transpose! }),
+    ...(rows.length < 2 ? {} : { singerNo: rows.findIndex((x) => x.id === track.id) + 1 }),
     ...(singer === undefined || singer.tendencies.length === 0 ? {} : { singer: { tendencies: singer.tendencies.slice(0, 5).map((x) => ({ key: x.key, size: int(x.size) })) } }),
     ...(guide === undefined ? {} : { guide }), ...(track.doc.hard === true ? { hard: true as const } : {}),
     takes: lanes.length, counts, ...(key === undefined ? {} : { key }),

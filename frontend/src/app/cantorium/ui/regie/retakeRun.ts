@@ -1,8 +1,8 @@
 /**
  * 2026-12-26 — ONE ROUND OF SINGING AGAIN (documentation/CANTORIUM.md "Control room"): the voice as it is now plays from a few bars
  * before the place and falls silent where the singer comes in; the others go on as chosen for the headphones; the recording begins
- * `REGIE.marginS` before the place and ends as much after it, by itself (`engine/transport.ts` `planRetake`, to the sample). The round is
- * saved as an ordinary take of the voice — a lane, with nothing put in its place. `playMelody` lets the written notes sound once
+ * `REGIE.marginS` before the place and ends as much after it, by itself (`engine/transport.ts` `planRetake`, to the sample). The round
+ * then waits to be kept or discarded (`record/undecided.ts`); it knows the words it was sung for. `playMelody` lets the written notes sound once
  * first. Browser glue over the record mode's rig.
  */
 
@@ -15,9 +15,11 @@ import type { TakePlan } from '../../engine/transport';
 import { studioIndex } from '../../store/docs';
 import type { CompSegment } from '../../store/model';
 import { sessionTracks } from '../../store/sessions';
+import { sungAs } from '../../store/sung';
 import { loadHearing, takeLevels } from '../record/hearing';
 import { holdTake, releaseTake } from '../record/inFlight';
-import { headphoneSources, saveLanes, takeAt, type RecordRig } from '../record/rig';
+import { headphoneSources, takeAt, type BaseSource, type RecordRig } from '../record/rig';
+import { register, type Undecided } from '../record/undecided';
 import type { LibraryStore } from '../../../library/libraryStore';
 import { roundPlan } from './roundPlan';
 
@@ -32,6 +34,8 @@ export interface RoundInput {
   readonly segments: readonly CompSegment[];
   readonly from: number;
   readonly to: number;
+  /** Finished voices of the base that are heard with it. */
+  readonly base?: readonly BaseSource[];
 }
 
 export interface Round {
@@ -39,8 +43,8 @@ export interface Round {
   readonly plan: TakePlan;
   readonly startAt: number;
   readonly latencyMs: number;
-  /** The saved take. */
-  readonly saved: Promise<string | null>;
+  /** The recording, waiting for its decision; null: nothing worth it. */
+  readonly made: Promise<Undecided | null>;
 }
 
 const takeIdOf = (): string => crypto.randomUUID();
@@ -69,7 +73,7 @@ export async function singRound(o: RoundInput): Promise<Round> {
   const levels = { ...takeLevels(loadHearing()), ownTakeDb: null };
   const sources = await headphoneSources({
     store: o.store, session, tracks: sessionTracks(o.store, o.sessionId), score: o.score, timeline: o.timeline, armed: o.trackId, sr: rig.sr, levels,
-    metronome: session.settings.click.on, from: Math.max(0, plan.playFrom), end: o.end, plan
+    metronome: session.settings.click.on, from: Math.max(0, plan.playFrom), end: o.end, plan, ...(o.base === undefined ? {} : { base: o.base })
   });
   const before = await voiceBefore(o, plan);
   rig.player.setSources(before === null ? sources : [...sources, before]);
@@ -77,23 +81,24 @@ export async function singRound(o: RoundInput): Promise<Round> {
   holdTake(takeId);
   let run: TakeRun;
   try {
-    run = await startTake(rig.rec, rig.player, plan, { takeId, profile, live: { a4: session.settings.a4 }, session: o.sessionId, track: o.trackId });
+    run = await startTake(rig.rec, rig.player, plan, { takeId, profile, live: { a4: session.settings.a4 }, session: o.sessionId, track: o.trackId, about: { sung: sungAs(studioIndex(o.store).tracks.get(o.trackId)!.doc), words: { from: o.from, to: o.to } } });
   } catch (e) { releaseTake(takeId); throw e; }
-  const saved = run.finished.then(async (fin) => {
+  const made = run.finished.then(async (fin) => {
     /* Stopped before the place was sung: nothing worth keeping. */
     if (fin.take.sr > 0 && (fin.lanes[0]?.lane.length ?? 0) / fin.take.sr < REGIE.marginS + 0.4) { await rig.rec.capture.discard(takeId).catch(() => undefined); releaseTake(takeId); return null; }
-    const lanes = await saveLanes(o.store, rig, fin, { sessionId: o.sessionId, trackId: o.trackId, profile, plan, activate: false });
-    return lanes[0]?.id ?? null;
-  });
-  return { run, plan, startAt: run.handle.startAt, latencyMs: profile.latencyMs, saved };
+    const waits = register(o.store, fin, { session: o.sessionId, track: o.trackId, profile, sources: [] });
+    releaseTake(takeId);
+    return waits;
+  }, (e: unknown) => { releaseTake(takeId); throw e; });
+  return { run, plan, startAt: run.handle.startAt, latencyMs: profile.latencyMs, made };
 }
 
 /** The written notes of the place, once; resolves when they have sounded (or `stopped`). */
 export async function playMelody(o: RoundInput, stopped: () => boolean): Promise<void> {
-  const part = studioIndex(o.store).tracks.get(o.trackId)?.doc.part, session = studioIndex(o.store).sessions.get(o.sessionId)?.doc;
+  const { part, transpose = 0 } = studioIndex(o.store).tracks.get(o.trackId)?.doc ?? {}, session = studioIndex(o.store).sessions.get(o.sessionId)?.doc;
   if (o.score === null || part === undefined || session === undefined) return;
   const { player, rec } = o.rig;
-  player.setSources(guideSources(o.score, [{ partId: part.partId, voice: part.voice, levelDb: -9, pan: 0 }], o.rig.sr, { a4: session.settings.a4 }));
+  player.setSources(guideSources(o.score, [{ partId: part.partId, voice: part.voice, levelDb: -9, pan: 0, transpose }], o.rig.sr, { a4: session.settings.a4 }));
   const t0 = rec.ctx.currentTime + 0.1;
   player.play(Math.max(0, o.from), t0);
   while (!stopped() && rec.ctx.currentTime < t0 + (o.to - o.from) + 0.2) await new Promise((r) => setTimeout(r, 60));

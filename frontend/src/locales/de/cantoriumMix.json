@@ -55,7 +55,8 @@
     "unrendered": "Korrekturen nicht gerendert",
     "rendering": "Korrekturen werden gerendert",
     "loading": "Wird geöffnet",
-    "empty": "Kein Take"
+    "empty": "Kein Take",
+    "silent": "Stumm"
   },
   "strip": {
     "meter": "Pegel von {name}",
@@ -297,32 +298,10 @@
     }
   },
   "publish": {
-    "title": "In der Bibliothek veröffentlichen",
-    "library": "Bibliothek",
-    "noLibrary": "Es gibt keine Bibliothek, in die du schreiben darfst. Die Bibliothek eines Bereichs, den du bearbeitest, kann die Aufnahme aufnehmen.",
-    "piece": "Stück",
-    "noPiece": "Kein Stück",
-    "scorePiece": "{title} (aus den Noten)",
-    "recordingTitle": "Titel der Aufnahme",
-    "performers": "Ausführende",
-    "performersHint": "Namen, durch Kommas getrennt",
-    "year": "Jahr",
-    "voicing": "Besetzung",
-    "voicingHint": "z. B. SATB mit VP",
-    "stems": "Auch die Stems veröffentlichen",
-    "stemsNote": {
-      "one": "{count} Stimme als eigene Spur der Aufnahme",
-      "other": "{count} Stimmen, jede als eigene Spur der Aufnahme"
-    },
     "targetNote": {
       "demo": "Der Mix geht als Demo (−14 LUFS, −1 dBTP), versiegelt als FLAC 24 Bit.",
       "master": "Der Mix geht als Master (ohne Limiter), versiegelt als FLAC 24 Bit."
-    },
-    "go": "Veröffentlichen",
-    "whole": "Gesamt",
-    "done": "Die Aufnahme ist in der Bibliothek.",
-    "open": "Aufnahme öffnen",
-    "close": "Schließen"
+    }
   },
   "session": {
     "title": "Sitzung als Datei",
@@ -384,5 +363,17 @@
       "denoise": "Entrauschungsmodell",
       "align-A": "Textausrichtung"
     }
+  },
+  "guests": {
+    "title": "Stimmen aus einem weiteren Kreis in diesem Mix",
+    "add": "Fertige Stimme dazunehmen",
+    "addOne": "{name} ({circle})",
+    "drop": "Aus dem Mix nehmen",
+    "dropName": "{name} aus dem Mix nehmen",
+    "replaced": "Von dieser Stimme gibt es jetzt eine neuere Fassung. Der Mix spielt weiter die, mit der er gemacht wurde.",
+    "replacedSilent": "Von dieser Stimme gibt es jetzt eine neuere Fassung. Die alte ist nicht mehr auf diesem Gerät, darum ist sie hier stumm.",
+    "take": "Die neue nehmen",
+    "gone": "Diese Stimme wurde dort, wo sie stand, weggenommen. Im Mix ist sie stumm.",
+    "unread": "Diese Stimme lässt sich gerade nicht lesen. Im Mix ist sie stumm."
   }
 }

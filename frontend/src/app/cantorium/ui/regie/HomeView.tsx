@@ -18,8 +18,11 @@ import type { Place, StepKind } from '../../dsp/regie/state';
 import type { PhraseState } from '../../store/model';
 import { sessionPath } from '../paths';
 import { Answer, Card, PlayButton, useKeys } from './Card';
-import { barWords, quoted, takeWords } from './regieWords';
+import { quoted, takeWords } from './regieWords';
 import type { ScreenProps } from './RegieMode';
+import { Waiting } from './Waiting';
+import { FinishedLine } from '../session/FinishedLine';
+import { LineButton, LineText } from './LineCard';
 
 const ICONS: Readonly<Record<PhraseState, IconName>> = { good: 'check', mine: 'star', question: 'info', again: 'mic', missing: 'circle' };
 
@@ -69,6 +72,8 @@ export function HomeView(p: ScreenProps) {
         </div>
       </section>
 
+      <FinishedLine store={p.mode.studio.store} trackId={room.trackId} canWrite={canWrite} big />
+      <Waiting {...p} />
       {view.misplaced.map((id) => <Misplaced key={id} {...p} take={id} />)}
 
       {place !== undefined && <PlaceCard {...p} place={place} onPlay={() => play(place)} onClose={() => { sound.stop(); setOpen(null); }} />}
@@ -89,9 +94,9 @@ export function HomeView(p: ScreenProps) {
                     <button
                       type="button" className={`ct-rg-tile mo-press is-${one.state}`} aria-pressed={open === one.index} data-ct="rg-tile" data-state={one.state} data-index={one.index}
                       onClick={() => { setOpen(one.index); play(one); }}
-                      aria-label={t('cantoriumRegie.map.tile', { bar: room.bar(one.from), words: quoted(t, room.words(one.index)), state: t(`cantoriumRegie.state.${one.state}`) })}
+                      aria-label={t('cantoriumRegie.map.tile', { n: one.index + 1, bar: room.bar(one.from), words: quoted(t, room.words(one.index)), state: t(`cantoriumRegie.state.${one.state}`) })}
                     >
-                      <span className="ct-rg-tile-top"><Icon name={ICONS[one.state]} /> {barWords(t, room, one.from)}</span>
+                      <span className="ct-rg-tile-top"><Icon name={ICONS[one.state]} /> {t('cantoriumRegie.place.line', { n: one.index + 1, bar: room.bar(one.from) })}</span>
                       <span className="ct-rg-tile-words">{quoted(t, room.words(one.index))}</span>
                       <span className="ct-rg-tile-state">{t(`cantoriumRegie.state.${one.state}`)}{one.take !== null && ` · ${takeWords(t, view, one.take)}`}</span>
                     </button>
@@ -112,13 +117,15 @@ function PlaceCard({ room, sound, view, canWrite, go, edit, fail, place, onPlay,
   const t = useT();
   const kept = place.lock !== null || place.byHand;
   const choice = place.choice;
+  const [open, setOpen] = useState(false);
   useKeys({ ' ': onPlay, escape: onClose });
   const whyKey = place.byHand ? 'byHand' : place.lock?.by === 'kept' ? 'kept' : place.lock !== null ? 'chosen' : place.state === 'again' ? 'weak'
     : choice === null || choice.rival === null ? 'only' : choice.confidence >= REGIE.sure ? 'sure' : 'unsure';
   const why = place.take === null ? null : t(`cantoriumRegie.why.${whyKey}`, { take: takeWords(t, view, place.take), other: takeWords(t, view, choice?.rival ?? null), points: fmtNumber(choice?.margin ?? 0, { maximumFractionDigits: 0 }, t.lang) });
   return (
     <Card
-      key={place.index} id={`place-${place.index}`} where={barWords(t, room, place.from)} words={quoted(t, room.words(place.index))} why={why}
+      key={place.index} id={`place-${place.index}`} where={<LineButton room={room} index={place.index} at={place.from} open={open} onOpen={() => setOpen((x) => !x)} />} words={quoted(t, room.words(place.index))} why={why}
+      text={open ? <LineText room={room} view={view} index={place.index} focus={-1} canWrite={canWrite} fail={fail} /> : null}
       play={<PlayButton on={sound.what === `place:${place.index}`} label={t('cantoriumRegie.card.play')} onClick={onPlay} keyName={t('cantoriumRegie.key.space')} />}
       details={edit === null || place.take === null ? null : () => edit(place.from)}
     >

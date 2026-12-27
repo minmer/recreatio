@@ -433,6 +433,14 @@ the original, the store's history keeps the old version — and the draft goes. 
   'series' (series, retreat, Roraty), 'book' (book, collection, article, program), neither (decided by whether its parts were
   preached). Project types the owner defines as entries are not built yet (see the status file).
 
+## Songbooks (2026-12-27)
+
+A project with `projectType: "songbook"` is a selection of songs, texts and hours and has a page of its own
+(`songbook/SongbookView.tsx`, model `songbook.ts`): order, own numbers, version, stanzas, the screen, „Together", a booklet.
+It stands in the list of works under „Songbooks", not among the works with progress. The format and the rules:
+[LITURGY.md](LITURGY.md) "Songs and songbooks". A `ref` of a material reaches a text of Liturgia in another collection, by id
+or `@key`, with the usual checks of an import; one that is not there is reported.
+
 ## A safe import: where things belong, the preview, the public tick (2026-12-25)
 
 - **One table "what belongs where"** lives in code: `library/belongs.ts` (`BELONGS`, 16 rows: a contact, office notes, my
@@ -531,7 +539,8 @@ with the original. Code: `sermons/recording/`, `core/sha256.ts`, `cogita/media/m
 
 Where to write: open the circle that should read it and write there („Gdzie co jest"). Old collections from before are
 tidied up in Settings → „Tidy up collections" (LIBRARY.md, "Tidy up what was there before"): compare, take over, redirect,
-remove; from a public one things leave at once and completely, the undo copy lies in a private collection.
+remove; from a public one things leave at once and completely, the undo copy lies in a private collection. The rule for all parts:
+[ARCHITECTURE.md](ARCHITECTURE.md), "Public is the base".
 
 A Scriptorium can belong to wider ones (Settings → who sees → „Belongs to"); the model is in
 [LIBRARY.md](LIBRARY.md), "Circles". In the Scriptorium it means:

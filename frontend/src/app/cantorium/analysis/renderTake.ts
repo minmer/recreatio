@@ -237,6 +237,20 @@ export function previewOf(take: HeldRender, edits: EditList, targets?: Readonly<
   };
 }
 
+/** Room around a stretch: a note that only touches it is corrected too (splices, level ramps), s. */
+const PART_ROOM = 0.4;
+
+/** The edits a stretch of a take needs: everything on the notes in it; of the others only what moves time, so that it stays in place. */
+export function editsWithin(take: HeldRender, edits: EditList, from: number, to: number): EditList {
+  const near = new Set(editedNotes(take, edits).align.notes.filter((n) => n.end > from - PART_ROOM && n.pre < to + PART_ROOM).map((n) => n.id));
+  const notes: Record<string, NoteEdit> = {};
+  for (const [id, e] of Object.entries(edits.notes)) {
+    if (near.has(id)) notes[id] = e;
+    else if (timed(e)) notes[id] = { ...(e.onsetShiftMs === undefined ? {} : { onsetShiftMs: e.onsetShiftMs }), ...(e.endShiftMs === undefined ? {} : { endShiftMs: e.endShiftMs }) };
+  }
+  return { ...edits, notes, regions: edits.regions.filter((r) => r.to > from - PART_ROOM && r.from < to + PART_ROOM) };
+}
+
 /** The tier each edited note asks for by its edit or the track (absent: chosen by size in the frame). */
 function askedTiers(edits: EditList): Map<string, Tier> {
   const out = new Map<string, Tier>();

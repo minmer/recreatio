@@ -11,6 +11,7 @@
  *   Dzień       today and the coming Sunday first, each with everything of that day of the church year from all years; then the
  *               whole year in its order (`litOrder`); a day's page shows the years beside each other
  *   Droga       the places of service (`homeModel.drogaOf`), with filters for series, booklets, articles and films
+ *   Songbooks   the finished selections of songs, texts and hours (2026-12-27)
  *   search      one search: finished things first, then what lies in the workshop (`searchArchive`), then books and sources
  * </code>
  *
@@ -25,9 +26,10 @@ import { archiveItems, drogaOf, searchArchive, WRITTEN_KINDS, type ArchiveItem, 
 import { litOrder } from '../../scriptorium/sermons/litDay';
 import { hasRecording, sermonsIn, structuresOf, type DayOf, type Sermon, type SermonLook } from '../../scriptorium/sermons/sermonModel';
 import { stationsIn, type Station } from '../../scriptorium/sermons/stations';
+import { isSongbook } from '../../scriptorium/songbook/kind';
 import { readWork, type WorkModel, type WorkNode } from '../../scriptorium/work/workModel';
 
-export const ENTRANCES = ['temat', 'dzien', 'dla-kogo', 'droga'] as const;
+export const ENTRANCES = ['temat', 'dzien', 'dla-kogo', 'droga', 'spiewniki'] as const;
 export type Entrance = (typeof ENTRANCES)[number];
 export const isEntrance = (word: string | undefined): word is Entrance => (ENTRANCES as readonly string[]).includes(word ?? '');
 
@@ -49,6 +51,8 @@ export interface ShelfPart {
   readonly indexes: readonly WorkModel[];
   /** The finished explanations (`use: block`): never sermons or loose texts, but they open a theme and the search finds them. */
   readonly explanations: readonly ArchiveItem[];
+  /** 2026-12-27 — the finished songbooks (selections of songs, texts and hours). */
+  readonly songbooks: readonly LibEntry[];
 }
 
 export function shelfPart(look: SermonLook, library: { readonly libraryId: string; readonly name: string }, dayOf: DayOf): ShelfPart {
@@ -72,7 +76,8 @@ export function shelfPart(look: SermonLook, library: { readonly libraryId: strin
   const indexes = look.all().filter((e) => e.kind === 'project' && str(e.data, 'projectType') === 'index' && !isRevisionDraft(e)).map((p) => readWork(p, look));
   return {
     libraryId: library.libraryId, name: library.name, look, sermons, byId: new Map(sermons.map((s) => [s.id, s])), structures: structuresOf(look),
-    stations: stationsIn(look), items, finished, dayOf: itemDay, indexes, explanations
+    stations: stationsIn(look), items, finished, dayOf: itemDay, indexes, explanations,
+    songbooks: look.all().filter((e) => isSongbook(e) && !isRevisionDraft(e) && isFinished(e, look, delivered))
   };
 }
 
@@ -291,6 +296,8 @@ export function entranceLines(parts: readonly ShelfPart[], today: string, dayOf:
   const stations = parts.reduce((n, p) => n + p.stations.length, 0);
   const finished = parts.reduce((n, p) => n + p.finished.length, 0);
   if (stations > 0 || finished > 0) out.push({ entrance: 'droga', count: stations, words: { stations, texts: finished } });
+  const songbooks = parts.reduce((n, p) => n + p.songbooks.length, 0);
+  if (songbooks > 0) out.push({ entrance: 'spiewniki', count: songbooks, words: { songbooks } });
   return out;
 }
 

@@ -33,8 +33,10 @@ import { placesIn, placesOfNotes } from '../dsp/regie/places';
 import type { LyricVowel } from '../dsp/align/lyricCheck';
 import { loadAnalysis, saveAnalysis } from '../store/analysisCache';
 import { mustGet, refOf, studioIndex } from '../store/docs';
-import type { Comp, CompSegment, SessionDoc, TakeDoc, TrackDoc } from '../store/model';
-import { loadScoreFile } from '../store/sessions';
+import { draftFileId, isDraft, takeBytes, takeDocOf } from '../store/drafts';
+import type { Comp, CompSegment, ScoreSource, SessionDoc, TakeDoc, TrackDoc } from '../store/model';
+import { loadScoreFile, scoreOfTake } from '../store/score';
+import { againstOf, sungAs, sungOf } from '../store/sung';
 import { Channel } from './channel';
 import { beatsOf, bordersOf, targetsOf, thresholdsOf } from './inputs';
 import type { Peaks } from './peaks';
@@ -48,17 +50,23 @@ const channel = new Channel<AnalysisJob, AnalysisReply>(analysisWorker);
 const scores = new Map<string, Promise<Score | null>>();
 
 /** The session's score, parsed (once per stored file); `null` in free mode or when the file cannot be read. */
-export function sessionScore(store: LibraryStore, session: SessionDoc): Promise<Score | null> {
-  const ref = refOf(session.score?.file);
+export const sessionScore = (store: LibraryStore, session: SessionDoc): Promise<Score | null> => scoreAt(store, session.score);
+/** … and the version a take was sung with. */
+const takeScore = (store: LibraryStore, session: SessionDoc, take: TakeDoc): Promise<Score | null> => scoreAt(store, scoreOfTake(session, take));
+
+function scoreAt(store: LibraryStore, source: ScoreSource | undefined): Promise<Score | null> {
+  const ref = refOf(source?.file);
   if (ref === null) return Promise.resolve(null);
   let p = scores.get(ref.file);
   if (p === undefined) {
     p = (async () => {
-      const blob = await loadScoreFile(store, session);
+      const blob = await loadScoreFile(store, source);
       if (blob === null) return null;
-      return readScoreFile(new Uint8Array(await blob.arrayBuffer()), session.score?.fileName ?? '');
+      return readScoreFile(new Uint8Array(await blob.arrayBuffer()), source?.fileName ?? '');
     })().catch(() => null);
     scores.set(ref.file, p);
+    /* Not here now (no network yet): asked again next time. */
+    void p.then((s) => { if (s === null) scores.delete(ref.file); });
   }
   return p;
 }
@@ -71,19 +79,19 @@ interface TakeContext {
 
 function contextOf(store: LibraryStore, takeId: string): TakeContext {
   const index = studioIndex(store);
-  const take = mustGet(index.takes, takeId).doc;
+  const take = takeDocOf(store, takeId);
   const track = mustGet(index.tracks, take.track).doc;
   const session = mustGet(index.sessions, take.session).doc;
   return { take, track, session };
 }
 
 async function paramsOf(store: LibraryStore, c: TakeContext): Promise<AnalyseParams> {
-  const score = await sessionScore(store, c.session);
+  const score = await takeScore(store, c.session, c.take);
   const thresholds = thresholdsOf(c.session);
   /* The singer's profile makes a suggestion that matches a known tendency surer. */
-  const profile = c.track.voice === undefined ? undefined : studioIndex(store).voices.get(c.track.voice)?.doc;
+  const sung = sungOf(c.take, c.track), profile = sung.voice === undefined ? undefined : studioIndex(store).voices.get(sung.voice)?.doc;
   return {
-    role: c.track.role, a4: c.session.settings.a4, targets: targetsOf(score, c.track), beats: beatsOf(score), offset: c.take.at,
+    role: c.track.role, a4: c.session.settings.a4, targets: targetsOf(score, sung), beats: beatsOf(score), offset: c.take.at,
     ...(thresholds === undefined ? {} : { thresholds }),
     ...(profile === undefined ? {} : { profile })
   };
@@ -107,15 +115,9 @@ function rememberAudio(file: string, a: TakeAudio): void {
   while (audios.size > AUDIO_KEPT) audios.delete(audios.keys().next().value!);
 }
 
-async function bytesOf(store: LibraryStore, take: TakeDoc): Promise<Uint8Array> {
-  const blob = await store.fileBlob(take.file);
-  if (blob === null) throw new Error('cantorium: take audio unreadable');
-  return new Uint8Array(await blob.arrayBuffer());
-}
-
 /** Decode in the worker (it keeps the samples for an analysis that follows). */
 async function openInWorker(store: LibraryStore, takeId: string, take: TakeDoc): Promise<TakeAudio> {
-  const bytes = await bytesOf(store, take);
+  const bytes = await takeBytes(store, take);
   const r = await channel.ask({ op: 'open', key: takeId, bytes, samples: take.samples }, [bytes.buffer as ArrayBuffer]);
   if (r.opened === undefined) throw new Error('cantorium: take not opened');
   const a: TakeAudio = { sr: r.opened.sr, audio: r.opened.audio, peaks: r.opened.peaks };
@@ -125,7 +127,7 @@ async function openInWorker(store: LibraryStore, takeId: string, take: TakeDoc):
 
 /** A TAKE'S SAMPLES AND WAVEFORM PEAKS, exactly as stored (decoded once, then kept on the page). */
 export function takeAudio(store: LibraryStore, takeId: string): Promise<TakeAudio> {
-  const take = mustGet(studioIndex(store).takes, takeId).doc;
+  const take = takeDocOf(store, takeId);
   const known = audios.get(take.file.file);
   if (known !== undefined) return Promise.resolve(known);
   let p = opening.get(take.file.file);
@@ -317,14 +319,14 @@ async function runJob(job: Job): Promise<TakeAnalysis> {
   let r = await ask();
   if (r.notOpen === true) { await openInWorker(job.store, job.takeId, c.take); r = await ask(); }
   if (r.analysis === undefined) throw new Error('cantorium: no analysis');
-  const analysis = r.analysis;
-  /* The take was moved meanwhile: its notes meet the written ones elsewhere now. */
-  if (!placedAt(analysis, contextOf(job.store, job.takeId).take)) return runJob(job);
+  const analysis: TakeAnalysis = { ...r.analysis, against: againstOf(sungOf(c.take, c.track)) };
+  /* The take was moved or told otherwise meanwhile: its notes meet others now. */
+  if (!placedAt(job.store, analysis, contextOf(job.store, job.takeId).take)) return runJob(job);
   say(job, 'save', 0.97);
   let file = `mem:${c.take.file.file}`;
   try {
-    const saved = await saveAnalysis(job.store, job.takeId, analysis);
-    file = saved.analysis?.file.file ?? file;
+    /* An undecided recording: its measurements stay in this tab. */
+    if (!isDraft(job.takeId)) file = (await saveAnalysis(job.store, job.takeId, analysis)).analysis?.file.file ?? file;
   } catch {
     /* Read-only studio or offline: the analysis stays in this tab and is made again next time. */
   }
@@ -408,20 +410,43 @@ export async function analyseTake(store: LibraryStore, takeId: string, options: 
   return enqueue(store, takeId, options);
 }
 
-/** An analysis made where the take sits now (a take moved since — `TakeDoc.at` — is analysed again: its notes meet the written ones
- *  elsewhere). */
-const placedAt = (analysis: TakeAnalysis, take: TakeDoc): boolean => analysis.offset === undefined || Math.abs(analysis.offset - take.at) < 1e-6;
+/** An analysis made where the take sits now and against what it was sung as (a take moved or told otherwise since is analysed again:
+ *  its notes meet other written ones). */
+function placedAt(store: LibraryStore, analysis: TakeAnalysis, take: TakeDoc): boolean {
+  if (analysis.offset !== undefined && Math.abs(analysis.offset - take.at) >= 1e-6) return false;
+  const track = studioIndex(store).tracks.get(take.track)?.doc, sung = track === undefined ? take.sung : sungOf(take, track);
+  return sung === undefined || (analysis.against === undefined ? (sung.transpose ?? 0) === 0 : analysis.against === againstOf(sung));
+}
 
 /** The analysis of the current version (and of where the take sits) if this tab or the studio has it. */
 async function cachedAnalysis(store: LibraryStore, takeId: string): Promise<TakeAnalysis | null> {
-  const take = mustGet(studioIndex(store).takes, takeId).doc;
+  const take = takeDocOf(store, takeId);
   const mine = pageAnalyses.get(takeId);
   const file = take.analysis?.file.file;
-  if (mine !== undefined && mine.analysis.v === ANALYSIS_VERSION && placedAt(mine.analysis, take) && (mine.file === file || (file === undefined && mine.file.startsWith('mem:')))) return mine.analysis;
+  if (mine !== undefined && mine.analysis.v === ANALYSIS_VERSION && placedAt(store, mine.analysis, take) && (mine.file === file || (file === undefined && mine.file.startsWith('mem:')))) return mine.analysis;
   const cached = await loadAnalysis(store, take, ANALYSIS_VERSION);
-  if (cached.state !== 'ok' || !placedAt(cached.analysis, take)) return null;
+  if (cached.state !== 'ok' || !placedAt(store, cached.analysis, take)) return null;
   rememberAnalysis(takeId, file ?? '', cached.analysis);
   return cached.analysis;
+}
+
+/** A recording that was judged before it was kept: its analysis goes into the studio with it. */
+export async function keepAnalysis(store: LibraryStore, takeId: string): Promise<void> {
+  const analysis = await analyseTake(store, takeId), take = studioIndex(store).takes.get(takeId)?.doc, heard = audios.get(draftFileId(takeId));
+  if (take !== undefined && heard !== undefined) { audios.delete(draftFileId(takeId)); rememberAudio(take.file.file, heard); }
+  if (take === undefined || take.analysis !== undefined || !placedAt(store, analysis, take)) return;
+  const saved = await saveAnalysis(store, takeId, analysis);
+  rememberAnalysis(takeId, saved.analysis?.file.file ?? `mem:${take.file.file}`, analysis);
+}
+
+/** Nothing of a discarded recording stays in this tab: not its sound, not its measurements. */
+export async function forgetTake(takeId: string): Promise<void> {
+  const waiting = jobs.get(takeId);
+  if (waiting !== undefined) dropWaiting(waiting);
+  await jobs.get(takeId)?.promise.catch(() => undefined);
+  audios.delete(draftFileId(takeId));
+  pageAnalyses.delete(takeId);
+  if (channel.alive) await channel.ask({ op: 'drop', keys: [takeId] });
 }
 
 /** THE ANALYSIS OF A TAKE: the cache when it is of this version, otherwise analysed again (queued like `analyseTake`). */
@@ -445,7 +470,7 @@ async function across(store: LibraryStore, job: AnalysisJob, keys: readonly stri
   return r;
 }
 
-const heldOf = (store: LibraryStore, takeId: string): HeldTake => ({ key: takeId, at: mustGet(studioIndex(store).takes, takeId).doc.at });
+const heldOf = (store: LibraryStore, takeId: string): HeldTake => ({ key: takeId, at: takeDocOf(store, takeId).at });
 
 /** The free-mode targets of a take (snapped to its key's scale), take-relative. */
 export async function freeTargets(store: LibraryStore, takeId: string): Promise<readonly TargetNote[]> {
@@ -453,12 +478,18 @@ export async function freeTargets(store: LibraryStore, takeId: string): Promise<
   return r.targets ?? [];
 }
 
-/** The written notes a track sings (session time) — none in free mode. */
+/** The written notes a take was sung to (session time), in its own octave — none in free mode. */
+export async function takeTargets(store: LibraryStore, takeId: string): Promise<readonly TargetNote[]> {
+  const { take, track, session } = contextOf(store, takeId);
+  return targetsOf(await takeScore(store, session, take), sungOf(take, track));
+}
+
+/** The written notes a row sings (session time), in its octave — none in free mode. */
 export async function trackTargets(store: LibraryStore, trackId: string): Promise<readonly TargetNote[]> {
   const index = studioIndex(store);
   const track = mustGet(index.tracks, trackId).doc;
   const session = mustGet(index.sessions, track.session).doc;
-  return targetsOf(await sessionScore(store, session), track);
+  return targetsOf(await sessionScore(store, session), sungAs(track));
 }
 
 /** THE PLACES OF A TRACK (`dsp/regie/places.ts`): of its written voice, or, singing freely, of its first take. */
@@ -467,7 +498,7 @@ export async function trackPlaces(store: LibraryStore, trackId: string, takeIds:
   const borders = bordersOf(session, await sessionScore(store, session)), targets = await trackTargets(store, trackId);
   if (targets.length > 0) return placesIn(targets, borders);
   const first = takeIds[0];
-  return first === undefined ? [] : placesOfNotes((await openAnalysis(store, first)).align.notes, mustGet(studioIndex(store).takes, first).doc.at, borders);
+  return first === undefined ? [] : placesOfNotes((await openAnalysis(store, first)).align.notes, takeDocOf(store, first).at, borders);
 }
 
 /** EVERY TAKE OF A TRACK SCORED PER PHRASE (the same phrases for all: the track's places). */

@@ -16,6 +16,7 @@ import { loadAnalysis } from '../../store/analysisCache';
 import { loadRoomTone, loadTakeAudio } from '../../store/takes';
 import { loadRender, renderKey } from '../../store/renders';
 import type { Doc } from '../../store/docs';
+import { playedTakes } from '../../store/finished';
 import type { SessionDoc, TakeDoc, TrackDoc } from '../../store/model';
 import { monoOf, type PlacedAnalysis, type TrackPiece } from './mixAudio';
 import type { TrackInput } from './mixEngine';
@@ -39,14 +40,6 @@ interface TrackSource {
 type RoomTone = { readonly audio: Float32Array; readonly sr: number } | null;
 
 const TIER_ORDER: readonly Tier[] = ['C', 'B', 'A'];
-
-/** The takes a track plays and where: the comp's segments, else the active take whole. */
-export function playedTakes(track: TrackDoc): { readonly take: string; readonly from?: number; readonly to?: number; readonly fadeMs?: number }[] {
-  if (track.comp !== undefined && track.comp.segments.length > 0) {
-    return track.comp.segments.map((s) => ({ take: s.take, from: s.from, to: s.to, fadeMs: s.fadeMs }));
-  }
-  return track.active === undefined ? [] : [{ take: track.active }];
-}
 
 /** A kept render of exactly these edits (any tier, the highest first), or null. */
 async function keptRender(store: LibraryStore, take: TakeDoc): Promise<Float32Array | null> {
@@ -93,7 +86,7 @@ async function openTake(store: LibraryStore, take: Doc<TakeDoc>, render?: FinalR
 
 /** EVERYTHING ONE TRACK PLAYS, read from the studio. `render` makes a final render where none is kept (optional). */
 export async function loadTrackSource(
-  store: LibraryStore, session: SessionDoc, track: Doc<TrackDoc>, takes: ReadonlyMap<string, Doc<TakeDoc>>,
+  store: LibraryStore, session: SessionDoc, track: Pick<Doc<TrackDoc>, 'id' | 'doc'>, takes: ReadonlyMap<string, Doc<TakeDoc>>,
   options: { readonly render?: FinalRenderer; readonly roomTone?: RoomTone; readonly quarters?: Float64Array } = {}
 ): Promise<TrackSource> {
   const pieces: TrackPiece[] = [];

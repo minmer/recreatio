@@ -55,7 +55,8 @@
     "unrendered": "Corrections not rendered",
     "rendering": "Rendering corrections",
     "loading": "Opening",
-    "empty": "No take"
+    "empty": "No take",
+    "silent": "Silent"
   },
   "strip": {
     "meter": "Level of {name}",
@@ -297,32 +298,10 @@
     }
   },
   "publish": {
-    "title": "Publish to the Library",
-    "library": "Library",
-    "noLibrary": "There is no Library you may write in. A Library of an area where you edit can take the recording.",
-    "piece": "Piece",
-    "noPiece": "No piece",
-    "scorePiece": "{title} (from the score)",
-    "recordingTitle": "Title of the recording",
-    "performers": "Performers",
-    "performersHint": "Names, separated by commas",
-    "year": "Year",
-    "voicing": "Voicing",
-    "voicingHint": "e.g. SATB with VP",
-    "stems": "Publish the stems too",
-    "stemsNote": {
-      "one": "{count} voice as its own track of the recording",
-      "other": "{count} voices, each as its own track of the recording"
-    },
     "targetNote": {
       "demo": "The mix goes as a demo (−14 LUFS, −1 dBTP), sealed as FLAC 24-bit.",
       "master": "The mix goes as a master (no limiting), sealed as FLAC 24-bit."
-    },
-    "go": "Publish",
-    "whole": "Whole",
-    "done": "The recording is in the Library.",
-    "open": "Open the recording",
-    "close": "Close"
+    }
   },
   "session": {
     "title": "Session as a file",
@@ -384,5 +363,17 @@
       "denoise": "Denoise model",
       "align-A": "Lyrics alignment"
     }
+  },
+  "guests": {
+    "title": "Voices from a wider circle in this mix",
+    "add": "Add a finished voice",
+    "addOne": "{name} ({circle})",
+    "drop": "Take out of the mix",
+    "dropName": "Take {name} out of the mix",
+    "replaced": "A newer version of this voice is there now. The mix still plays the one it was made with.",
+    "replacedSilent": "A newer version of this voice is there now. The old one is no longer on this device, so it is silent here.",
+    "take": "Take the new one",
+    "gone": "This voice was taken away where it stood. It is silent in the mix.",
+    "unread": "This voice cannot be read right now. It is silent in the mix."
   }
 }

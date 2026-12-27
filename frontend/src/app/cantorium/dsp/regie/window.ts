@@ -28,10 +28,13 @@ const APART_S = 1;
 /** Kept of the silence around a word, s. */
 const EDGE = 0.04;
 
-const inWord = (w: Word, n: NoteFact): boolean => (n.target !== null && w.notes.length > 0 ? w.notes.includes(n.target) : (n.start + n.end) / 2 >= w.from - 0.02 && (n.start + n.end) / 2 < w.to + 0.02);
+/** A note as a take sings it. */
+export type Sung = Pick<NoteFact, 'target' | 'pre' | 'start' | 'end'>;
+
+const inWord = (w: Word, n: Sung): boolean => (n.target !== null && w.notes.length > 0 ? w.notes.includes(n.target) : (n.start + n.end) / 2 >= w.from - 0.02 && (n.start + n.end) / 2 < w.to + 0.02);
 
 /** From the first consonant of word `a` to the end of word `b` as this take sings them (as written where it does not). */
-export function sungSpan(words: readonly Word[], sung: readonly NoteFact[], a: number, b: number): [number, number] {
+export function sungSpan(words: readonly Word[], sung: readonly Sung[], a: number, b: number): [number, number] {
   const first = words[a]!, last = words[b]!;
   const mineA = sung.filter((n) => inWord(first, n)), mineB = sung.filter((n) => inWord(last, n));
   const from = mineA.length > 0 ? Math.min(...mineA.map((n) => n.pre)) : first.from, to = mineB.length > 0 ? Math.max(...mineB.map((n) => n.end)) : last.to;
@@ -57,7 +60,7 @@ export function wordsIn(words: readonly Word[], from: number, to: number): [numb
 }
 
 /** THE PIECE (see the header). `line`: the place the word stands in. */
-export function pieceOf(words: readonly Word[], sung: readonly NoteFact[], focus: number, width: Width, line: { readonly from: number; readonly to: number }): Piece {
+export function pieceOf(words: readonly Word[], sung: readonly Sung[], focus: number, width: Width, line: { readonly from: number; readonly to: number }): Piece {
   const [lineA, lineB] = wordsIn(words, line.from, line.to);
   const at = (a: number, b: number): Piece => { const [from, to] = sungSpan(words, sung, a, b); return { from, to, first: a, last: b, focus }; };
   if (width === 'line') return at(Math.min(lineA, focus), Math.max(lineB, focus));

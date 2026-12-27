@@ -2,8 +2,8 @@
  * 2026-12-26 — THE CONTROL ROOM IN THE BROWSER (area `browser`; documentation/CANTORIUM.md "Control room"): the whole way of the order in
  * headless Edge, on the real session screen over a studio in memory. Three synthetic takes of a soprano of six phrases (one wrong
  * note in the first, everything late in the second, one phrase off the pitch in all three) → the voice put together → the listening
- * pass in real time with two presses → their cards → the questions → one place sung again into a simulated microphone, hands-free →
- * finished; Undo over the cards; the listening pass with a finger at 390 × 844; German and Polish words. Screenshots in
+ * pass in real time with two presses → their cards → the questions → a few words sung again into a simulated microphone, hands-free,
+ * discarded, taken back and kept (2026-12-27) → finished; Undo over the cards; the listening pass with a finger at 390 × 844; German and Polish words. Screenshots in
  * `CANTORIUM_SHOTS` (default a temp folder). The singer of the microphone starts with the headphones (`HeadphonePlayer.play`), as a
  * person would. NO_BROWSER=1 skips it.
  */
@@ -19,14 +19,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The phrase that is off in every take, and the phrases marked while listening. */
 const WEAK = 4, MARKED = [0, 2];
 
-const PAGE = (app) => `
+export const PAGE = (app) => `
 import { createRoot } from 'react-dom/client';
 import { createElement, useEffect, useState } from 'react';
 import '${app}styles/base.css';
 import '${app}ui/ui.css';
 import '${app}cantorium/ui/cantorium.css';
 import { MemoryStore } from '${app}cogita/memoryBase';
-import { attachScore, createSession, updateTrack } from '${app}cantorium/store/sessions';
+import { addTrack, createSession, saveVoice, updateTrack } from '${app}cantorium/store/sessions';
+import { attachScore } from '${app}cantorium/store/score';
 import { saveTake } from '${app}cantorium/store/takes';
 import { studioIndex } from '${app}cantorium/store/docs';
 import { reviewOf } from '${app}cantorium/store/review';
@@ -36,10 +37,14 @@ import { SessionScreen } from '${app}cantorium/ui/session/SessionScreen';
 import { MODE_WORDS } from '${app}cantorium/ui/paths';
 import { UiHosts } from '${app}ui/dialogs';
 import { ControlRoom } from '${app}cantorium/ui/regie/room';
+import { undecidedNow } from '${app}cantorium/ui/record/undecided';
 
 class FileStore extends MemoryStore {
   files = new Map();
+  sent = 0; measured = 0;
   async upload(file) {
+    if (w.__offline === true) throw new Error('offline');
+    if (file.type.startsWith('audio/')) this.sent += 1; else this.measured += 1;
     const id = crypto.randomUUID();
     this.files.set(id, new Blob([await file.arrayBuffer()], { type: file.type }));
     return { file: id, type: file.type.startsWith('audio/') ? 'audio' : 'document', name: file.name, mime: file.type, library: this.libraryId };
@@ -48,6 +53,16 @@ class FileStore extends MemoryStore {
   async removeFiles(files) { for (const f of files) this.files.delete(f.file); }
 }
 
+const late = Number(new URLSearchParams(location.search).get('later') ?? 0);
+if (late > 0) { const real = Date.now.bind(Date); Date.now = () => real() + late * 60000; }
+/* The same ids after a reload: what lies on this device then finds its session again. */
+if (new URLSearchParams(location.search).has('same')) {
+  let n = 0;
+  const D = window.Date, values = crypto.getRandomValues.bind(crypto);
+  class Fixed extends D { constructor(...a) { super(...(a.length > 0 ? a : [1.7e12 + (n += 1)])); } }
+  window.__same = (on) => { window.Date = on ? Fixed : D; crypto.getRandomValues = on ? (x) => { x.fill(0); return x; } : values; };
+  window.__same(true);
+}
 const w = window, SR = ${SR}, WEAK = ${WEAK};
 const PH = 6, BAR = 2, MIDI = [67, 69, 71, 72, 71];
 /* A hyphen: the word goes on. */
@@ -71,11 +86,11 @@ function xml() {
   return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>Witaj, pokarmie</work-title></work><part-list><score-part id="P1"><part-name>Sopran</part-name></score-part><score-part id="P2"><part-name>Bas</part-name></score-part></part-list>' + part('P1', 0, true) + part('P2', 1, false) + '</score-partwise>';
 }
 /** The voice of the whole piece; \`fault(phrase, note)\` → { detune, late } or nothing. */
-const sing = (seed, fault = () => null) => {
+const sing = (seed, fault = () => null, by = 0) => {
   const notes = [];
   for (let p = 0; p < PH; p += 1) for (let k = 0; k < 5; k += 1) {
     const t = p * 2 * BAR + k * 0.5, f = fault(p, k) ?? {}, late = f.late ?? 0;
-    notes.push({ midi: MIDI[k], start: Math.max(0.02, t + late), end: t + (k === 4 ? 0.92 : 0.44) + late, vowel: ['a', 'o', 'e', 'i', 'u'][k], consonant: k % 2 === 0 ? 'm' : 't', consonantMs: 45, detune: f.detune ?? 0 });
+    notes.push({ midi: MIDI[k] + by, start: Math.max(0.02, t + late), end: t + (k === 4 ? 0.92 : 0.44) + late, vowel: ['a', 'o', 'e', 'i', 'u'][k], consonant: k % 2 === 0 ? 'm' : 't', consonantMs: 45, detune: f.detune ?? 0 });
   }
   const x = synthVoice(notes, { sr: SR, vibrato: { rate: 5.5, extent: 25 }, driftRange: 4, seed, tail: 0.5, noiseDb: -62, levelDb: -12 }).audio;
   const y = new Float32Array(PH * 2 * BAR * SR); y.set(x.subarray(0, y.length)); return y;
@@ -107,6 +122,8 @@ HeadphonePlayer.prototype.play = function (from, when, to) {
 };
 HeadphonePlayer.prototype.stop = function (...a) { try { mic.src?.stop(); } catch { /* ended */ } return stopP.apply(this, a); };
 
+const rooms = [], seen = ControlRoom.prototype.view;
+ControlRoom.prototype.view = function () { if (rooms.at(-1) !== this) rooms.push(this); return seen.call(this); };
 /* The room on screen, read for the reasons of a judgement. */
 const judged = ControlRoom.prototype.judged;
 let room = null;
@@ -138,15 +155,33 @@ w.__t = {
     const t3 = await tk(sing(3, mix(weak(-58), (p, k) => (p === 3 ? { late: 0.09, detune: 24 } : p === 0 && k === 2 ? { detune: 48 } : null))));
     await updateTrack(store, made.tracks[0], { active: t1 });
     ids = { track: made.tracks[0], t1, t2, t3 };
+    /* A second row of the soprano, sung an octave lower: the same three takes (rows=wrong: the row says "as written"). */
+    const rows = new URLSearchParams(location.search).get('rows');
+    if (rows !== null) {
+      const who = async (name) => saveVoice(store, { v: 1, name, tendencies: [], strengths: { center: 0.7, drift: 0.3, timing: 0.5, leveling: 0.5 }, takes: 0 });
+      await updateTrack(store, made.tracks[0], { voice: await who('Anna') });
+      const low = await addTrack(store, sid, { name: 'Sopran', role: 'lead', part: { partId: 'P1', voice: '1' }, voice: await who('Michał'), ...(rows === 'wrong' ? {} : { transpose: -12 }) }, 1);
+      const faults = [mix(weak(-62), (p, k) => (p === 0 && k === 2 ? { detune: 55 } : p === 2 && k === 1 ? { detune: -20 } : null)), mix(weak(-70), (p, k) => (p === 1 || p === 5 ? { late: 0.11 } : p === 2 ? { late: 0.035 } : p === 0 && k === 2 ? { detune: 45 } : null)), mix(weak(-58), (p, k) => (p === 3 ? { late: 0.09, detune: 24 } : p === 0 && k === 2 ? { detune: 48 } : null))];
+      for (const [i, f] of faults.entries()) await saveTake(store, { session: sid, track: low, channels: [sing(i + 1, f, -12)], sr: SR, at: 0, latencyMs: 9.8, driftPpm: 0, device });
+      ids.low = low;
+    }
     mic.voice = sing(9);
     studio = { library: { libraryId: 'studio-rg', areaId: 'area-rg', epoch: 1, nameSealed: '', createdAt: '2026-12-26T00:00:00Z', updatedAt: '2026-12-26T00:00:00Z', entries: 0, published: 0, writes: true, kind: 'studio', name: 'Studio' }, store };
     location.hash = '#/workspace/cantorium/studio-rg/' + sid;
+    w.__same?.(false); w.__offline = w.__offlineNext === true;
     root.render(createElement(Shell));
     return ids;
   },
+  sent() { return studio.store.sent; }, measured() { return studio.store.measured; },
+  waiting() { return undecidedNow().map((g) => ({ takeId: g.takeId, words: g.about.words ?? null, sung: g.about.sung ?? null, at: g.lanes[0]?.at, s: g.lanes[0] === undefined ? 0 : g.lanes[0].channels[0].length / g.take.sr, lanes: g.lanes.map((l) => l.state) })); },
+  async recs() { try { let d = await navigator.storage.getDirectory(); for (const n of ['cantorium', 'rec']) d = await d.getDirectoryHandle(n); const out = []; for await (const [n] of d.entries()) out.push(n); return out; } catch { return []; } },
   dark(on) { document.documentElement.dataset.mode = on ? 'dark' : 'light'; return true; },
   review() { return JSON.parse(JSON.stringify(doc())); },
   comp() { return JSON.stringify(track().comp ?? null); },
+  /** A row of the session, whole: its document, its takes' information, its phrases as judged. */
+  row(id) { const i = studioIndex(studio.store), t = i.tracks.get(id).doc; return { voice: i.voices.get(t.voice)?.doc.name ?? null, transpose: t.transpose ?? 0, takes: t.takes, comp: (t.comp?.segments ?? []).map((s) => s.take), sung: t.takes.map((x) => { const d = i.takes.get(x).doc; return { who: i.voices.get(d.sung?.voice)?.doc.name ?? null, by: d.sung?.transpose ?? null, octave: d.analysis?.octave ?? 0 }; }) }; },
+  facts() { const f = rooms.at(-1)?.facts; return f == null ? null : { of: rooms.at(-1).trackId, phrases: f.phrases.map((p) => p.takes.map((t) => Math.round(t.value))), aspects: f.phrases.map((p) => p.takes.map((t) => Object.fromEntries(Object.entries(t.aspects).map(([k, v]) => [k, Math.round(v)])))) }; },
+  go(...trail) { location.hash = '#/workspace/cantorium/studio-rg/' + [sid, ...trail].join('/'); return true; },
   /** Everything the room can change, to compare before and after. */
   state() { const i = studioIndex(studio.store), { undo, summary, pace, ...r } = doc(); return JSON.stringify([track().comp ?? null, track().takes.map((t) => i.takes.get(t).doc.edits ?? null), r.marks, r.locks, r.answers, r.retakes, r.skipped ?? null]); },
   takes() { const i = studioIndex(studio.store); return track().takes.map((t) => { const d = i.takes.get(t).doc; return { id: t, at: d.at, s: d.samples / d.sampleRate, latency: d.latencyMs }; }); },
@@ -245,7 +280,7 @@ export async function run(kit) {
     await press(b, 'z', { ctrl: true });
     await b.until(`Object.values(__t.review().marks).filter((m) => m.state === 'open').length === 2`, 10000);
     const undone = await b.eval('__t.state()');
-    r('taking the remedy, then one Undo: exactly as before', switched && after !== before && undone === before ? 'the same' : 'different', '', 'the same comp, corrections, marks and locks', switched && after !== before && undone === before);
+    r('taking the remedy, then one Undo: exactly as before', switched && after !== before && undone === before ? 'the same' : 'different', '', undone === before ? 'the same comp, corrections, marks and locks' : `the same; ${[...before].findIndex((c, i) => c !== undone[i])}: ${before.slice(Math.max(0, [...before].findIndex((c, i) => c !== undone[i]) - 60)).slice(0, 160)} → ${undone.slice(Math.max(0, [...before].findIndex((c, i) => c !== undone[i]) - 60)).slice(0, 160)}`, switched && after !== before && undone === before);
     await b.until(`['looking', null].indexOf(__t.attr('[data-ct="rg-offer"]', 'data-offer')) < 0`, 40000);
     await press(b, '1');
     await b.until(`Object.values(__t.review().marks).some((m) => m.state === 'fixed')`, 15000);
@@ -291,27 +326,30 @@ export async function run(kit) {
     const say = await b.eval(`__t.text('[data-ct="rg-list"]')`);
     await sizes('retakes');
     await shot('retake-list-de');
-    const compWas = await b.eval('__t.comp()'), activeWas = await b.eval('__t.active()');
+    const sentWas = await b.eval('__t.sent()'), compWas = await b.eval('__t.comp()'), activeWas = await b.eval('__t.active()');
     await click('rg-sing');
     const sings = await b.until(`__t.attr('[data-ct="rg-phase"]', 'data-key') === 'sing'`, 30000);
     await sleep(1200);
     await shot('retake-sing-de');
-    const result = await b.until(`['clear', 'better', 'similar', 'notYet'].includes(__t.attr('[data-ct="rg-phase"]', 'data-key')) || __t.has('[data-ct="rg-anyway"]')`, 60000);
-    const verdict = await b.eval(`__t.attr('[data-ct="rg-phase"]', 'data-key')`);
-    const takes = await b.eval('__t.takes()'), fresh = takes.filter((x) => ![ids.t1, ids.t2, ids.t3].includes(x.id));
-    r('retake: one press, the round runs by itself and is judged', verdict ?? 'none', '', `list “${(say ?? '').slice(0, 110)}”; next was ${next}; ${await b.eval('__t.why(' + JSON.stringify(fresh[0]?.id ?? '') + ')')}`, next === 'retakes' && sings && result && fresh.length >= 1 && ['clear', 'better'].includes(verdict));
-    const want = [WEAK * 4 - 0.35, 3 + 0.7], got = fresh[0];
-    r('the round starts and ends with its margins', got === undefined ? 'none' : `${got.at.toFixed(4)} s, ${got.s.toFixed(3)} s long`, '', `${want[0].toFixed(4)} s, at least ${want[1].toFixed(2)} s`, got !== undefined && Math.abs(got.at - want[0]) < 0.0005 && Math.abs(got.s - want[1]) < 0.15);
-    r('the new take is a lane; what plays is unchanged until the answer', await b.eval('__t.comp()') === compWas && await b.eval('__t.active()') === activeWas ? 'unchanged' : 'changed', '', 'unchanged', await b.eval('__t.comp()') === compWas && await b.eval('__t.active()') === activeWas);
-    /* A fixed coin: the old version is called 1, the new one 2. */
-    await b.eval('__t.coin(0.9)');
-    const compare = await b.until(`document.querySelector('[data-ct="rg-one"]')?.disabled === false`, 60000);
-    await shot('retake-compare-de');
-    if (compare) await press(b, '2');
-    await b.eval('__t.coin(null)');
-    await b.until(`Object.values(__t.review().retakes).some((x) => x.state === 'done') || __t.has('[data-ct="rg-finished"]')`, 15000);
+    const result = await b.until(`__t.has('[data-ct="decide"]')`, 90000);
+    await b.until(`__t.attr('[data-ct="decide"] [data-ct="rg-play"]', 'aria-pressed') === 'true'`, 20000);
+    const verdict = await b.eval(`__t.attr('[data-ct="verdict"]', 'data-verdict')`), got = (await b.eval('__t.waiting()'))[0], sent = await b.eval('__t.sent()');
+    r('sung again: one press, the round runs by itself, is judged and plays at once', verdict ?? 'none', '', `list “${(say ?? '').slice(0, 110)}”; next was ${next}`, next === 'retakes' && sings && result && ['clear', 'better'].includes(verdict) && await b.eval(`__t.attr('[data-ct="decide"] [data-ct="rg-play"]', 'aria-pressed')`) === 'true');
+    r('only the marked words are recorded, with their margins', got === undefined ? 'none' : `${got.at.toFixed(4)} s, ${got.s.toFixed(3)} s long`, '', `words ${got?.words?.from.toFixed(2)}–${got?.words?.to.toFixed(2)} s of the line ${WEAK * 4}–${WEAK * 4 + 3}`, got !== undefined && got.words !== null && Math.abs(got.at - (got.words.from - 0.35)) < 0.0005 && Math.abs(got.s - (got.words.to - got.words.from + 0.7)) < 0.15 && got.words.from >= WEAK * 4 - 0.01 && got.words.to <= WEAK * 4 + 3.01);
+    await sizes('decide');
+    await shot('decide-de');
+    const same = async () => (await b.eval('__t.comp()')) === compWas && (await b.eval('__t.active()')) === activeWas && (await b.eval('__t.takes()')).length === 3 && (await b.eval('__t.sent()')) === sentWas;
+    r('until the answer it is no take, nothing is sent, and what plays is unchanged', `${(await b.eval('__t.takes()')).length} takes, ${sent - sentWas} files sent`, '', '3 takes, 0 sent', await same());
+    await press(b, 'Delete');
+    const gone = await b.until(`__t.attr('[data-ct="settled"]', 'data-state') === 'discarded'`, 10000);
+    await shot('discarded-de');
+    const back = await click('take-back'), open2 = await b.until(`__t.has('[data-ct="rg-keep-take"]')`, 10000);
+    r('discarded, and taken back', `${gone ? 'discarded' : '—'}, ${back && open2 ? 'taken back' : '—'}`, '', 'still no take, nothing sent', gone && back && open2 && await same());
+    await click('rg-keep-take');
+    const placed = await b.until(`Object.values(__t.review().retakes).some((x) => x.state === 'done') || __t.has('[data-ct="rg-finished"]')`, 30000);
     await sleep(800);
-    r('the best round is compared once with the old version; the place is done', compare ? Object.values((await review()).retakes).map((x) => x.state).join(' ') : 'no comparison', '', 'done', compare && Object.values((await review()).retakes).every((x) => x.state === 'done'));
+    const fresh = (await b.eval('__t.takes()')).filter((x) => ![ids.t1, ids.t2, ids.t3].includes(x.id));
+    r('kept: it is a take, and it plays in its place', `${fresh.length} new; ${Object.values((await review()).retakes).map((x) => x.state).join(' ')}`, '', 'one new take, the place is done', placed && fresh.length === 1 && (await b.eval('__t.comp()')).includes(fresh[0].id) && (await b.eval('__t.waiting()')).length === 0 && (await b.eval('__t.recs()')).length === 0);
     await b.eval(`__t.click('[data-ct="rg-finished-map"]') || __t.click('[data-ct="rg-map"]')`);
     await on('home');
     await sleep(1200);

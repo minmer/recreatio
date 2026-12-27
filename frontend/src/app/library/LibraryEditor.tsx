@@ -34,6 +34,7 @@ import { MergeBox } from './DuplicateBoxes';
 import { SourceBox, type SourceTargets } from './SourceBox';
 
 /* 2026-12-25 — the sessions of the Cantorium recorded against a score (lazy: the Library's bundle does not carry the Cantorium). */
+const SongOfPiece = lazy(() => import('./liturgy/songs/SongMusic').then((m) => ({ default: m.SongOfPiece })));
 const ScoreRecordings = lazy(() => import('../cantorium/links/ScoreRecordings'));
 import { ThingElsewhere } from './AdditionEditor';
 
@@ -140,6 +141,8 @@ function Editor({ store, library, existing, kind, preset, sources }: {
 
       <div className="lib-editor-grid">
         <div className="lib-editor-main">
+          {/* 2026-12-27 — a song: its words (in Liturgia), its sheet music and its recordings on one page */}
+          {workType === 'piece' && saved !== undefined && <Suspense fallback={null}><SongOfPiece piece={saved} readOnly={readOnly} store={store} /></Suspense>}
           <FieldList store={store} kind={kind} data={data} set={set} readOnly={readOnly} extras={extras} />
           {music && files !== null && (saved !== undefined
             ? <>

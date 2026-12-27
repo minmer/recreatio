@@ -10,8 +10,9 @@
  *   useAnalysisState(takeId)             'queued' | 'running' | 'done' | 'failed' | 'unavailable' | null (not started in this tab).
  */
 
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { LibraryStore } from '../../../library/libraryStore';
+import type { Judgement } from '../../analysis/verdict';
 
 type AnalysisState = 'queued' | 'running' | 'done' | 'failed' | 'unavailable';
 
@@ -43,6 +44,29 @@ export function analyseInBackground(store: LibraryStore, takeId: string): void {
       setState(takeId, 'failed');
     }
   })();
+}
+
+/** A recording that was kept: what was measured before goes into the studio with it. */
+export function keepAnalysis(store: LibraryStore, takeId: string): void {
+  void import('../../analysis/client').then((c) => c.keepAnalysis(store, takeId)).then(() => setState(takeId, 'done'), () => undefined);
+}
+
+/** A discarded recording: nothing measured of it stays in this tab. */
+export async function forgetAnalysis(takeId: string): Promise<void> {
+  if (!states.delete(takeId)) return;
+  await import('../../analysis/client').then((c) => c.forgetTake(takeId)).catch(() => undefined);
+}
+
+/** What a new recording is against what plays now (`sung`: what it was sung as, in one word — told otherwise, it is judged again; null: still being listened to, or it cannot be said). */
+export function useVerdict(store: LibraryStore, trackId: string, id: string, sung: string): Judgement | null {
+  const [verdict, setVerdict] = useState<Judgement | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setVerdict(null);
+    import('../../analysis/verdict').then((m) => m.verdictOfDraft(store, trackId, id)).then((v) => { if (alive) setVerdict(v); }, () => undefined);
+    return () => { alive = false; };
+  }, [store, trackId, id, sung]);
+  return verdict;
 }
 
 const subscribe = (fn: () => void): (() => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };

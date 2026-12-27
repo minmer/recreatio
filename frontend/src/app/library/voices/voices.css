@@ -1,0 +1,45 @@
+/*
+ * 2026-12-27 — THE PLAYER OF THE VOICES (`VoicePlayer.tsx`) and the page of a song for everyone (`SongPage.tsx`). Tokens only; no movement of its
+ * own: the level is five marks that are on or off, the words change their line.
+ */
+
+.vp { display: grid; gap: var(--wk-space-3); min-width: 0; padding: var(--wk-space-3) 0; }
+.vp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
+.vp-scrub { flex: 1 1 10rem; min-width: 6rem; min-height: var(--wk-control-h-sm); accent-color: var(--wk-accent); }
+.vp-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vp-modes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
+.vp-mine { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.vp-note { min-height: 1.4em; margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.vp-rows { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
+.vp-row { display: grid; grid-template-columns: minmax(5.5rem, 9rem) minmax(0, 1fr) auto; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
+.vp-name { font-weight: 600; overflow-wrap: anywhere; }
+.vp-chips { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); min-width: 0; }
+.vp-chips .ui-filter { max-width: 100%; min-height: 2.75rem; height: auto; text-align: left; overflow-wrap: anywhere; }
+.vp-level { display: inline-flex; align-items: flex-end; gap: 2px; height: 1.25rem; }
+.vp-level > i { width: 4px; background: var(--wk-line-strong); }
+.vp-level > i:nth-child(1) { height: 25%; }
+.vp-level > i:nth-child(2) { height: 40%; }
+.vp-level > i:nth-child(3) { height: 60%; }
+.vp-level > i:nth-child(4) { height: 80%; }
+.vp-level > i:nth-child(5) { height: 100%; }
+.vp-level:is([data-level="1"], [data-level="2"], [data-level="3"], [data-level="4"], [data-level="5"]) > i:nth-child(1),
+.vp-level:is([data-level="2"], [data-level="3"], [data-level="4"], [data-level="5"]) > i:nth-child(2),
+.vp-level:is([data-level="3"], [data-level="4"], [data-level="5"]) > i:nth-child(3),
+.vp-level:is([data-level="4"], [data-level="5"]) > i:nth-child(4),
+.vp-level[data-level="5"] > i:nth-child(5) { background: var(--wk-accent); }
+.vp-words { display: grid; gap: var(--wk-space-1); margin: 0; font-size: var(--wk-text-xl); line-height: 1.4; }
+.vp-line { display: block; min-height: 1.4em; }
+.vp-next { color: var(--wk-muted); font-size: var(--wk-text-md); }
+.vp-line .is-now { color: var(--wk-accent); font-weight: 700; }
+.vp-voice { --ct-voice: var(--wk-accent); --ct-voice-soft: var(--wk-accent-soft); }
+.vp-notes { min-width: 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); overflow: hidden; }
+.vp-notes canvas { display: block; width: 100%; height: 11rem; }
+
+.vp-page { display: grid; gap: var(--wk-space-4); max-width: var(--wk-content); margin: 0 auto; padding: var(--wk-space-4); min-width: 0; }
+.vp-page h1, .vp-page h2 { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 40rem) {
+  .vp-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .vp-chips { grid-column: 1 / -1; grid-row: 2; }
+  .vp-notes canvas { height: 8rem; }
+}

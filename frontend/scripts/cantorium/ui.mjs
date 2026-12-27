@@ -32,7 +32,9 @@ export async function run(kit) {
     const text = strip(readFileSync(f, 'utf8'));
     if (mine(f)) { for (const m of text.matchAll(/--(ct-[\w-]+)\s*:/g)) ownVars.add(m[1]); continue; }
     for (const m of text.matchAll(/\.(ct-[\w-]+)/g)) if (used.has(m[1])) styledElsewhere.set(m[1], relative(kit.FRONTEND, f));
-    for (const m of text.matchAll(/--(ct-[\w-]+)\s*:/g)) otherVars.set(m[1], relative(kit.FRONTEND, f));
+    /* The player of the finished voices shows the notes with the Cantorium's own picture (`Karaoke.tsx`) and gives it its colour — for its
+       own box (`.vp-voice`) and nowhere else. */
+    for (const m of text.replace(/\.vp-voice\s*\{[^}]*\}/g, '').matchAll(/--(ct-[\w-]+)\s*:/g)) otherVars.set(m[1], relative(kit.FRONTEND, f));
   }
   const clash = [...styledElsewhere].map(([c, f]) => `${c} (${f})`);
   R(`classes the Cantorium uses (${used.size}) styled by no other stylesheet`, clash.length === 0 ? 'none' : clash.join(', '), '', 'none', clash.length === 0);

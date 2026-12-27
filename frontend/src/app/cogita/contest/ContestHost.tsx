@@ -52,6 +52,7 @@ import { ClassRoster, type RosterFacts } from '../classes/ClassRoster';
 import type { ClassOf } from '../classes/classModel';
 import { myClasses } from '../classes/classes';
 import { Marker } from '../../ui/useMarker';
+import { useWakeLock } from '../../ui/wakeLock';
 import './contest.css';
 
 /* -- Der Reiter ----------------------------------------------------------------------------------------------------------- */
@@ -757,13 +758,3 @@ function Countdown({ seconds }: { seconds: number }) {
 }
 
 const clockText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-
-/** Der Bildschirm bleibt an, solange die Leinwand steht (wo es der Browser kann). */
-export function useWakeLock(): void {
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    let gone = false;
-    void (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen').then((l) => { if (gone) void l.release().catch(() => undefined); else lock = l; }).catch(() => undefined);
-    return () => { gone = true; void lock?.release().catch(() => undefined); };
-  }, []);
-}

@@ -242,7 +242,8 @@
       "shared": "Open link",
       "lesson": "Lesson",
       "task": "Assignment",
-      "contest": "Competition"
+      "contest": "Competition",
+      "together": "Pray and sing together"
     },
     "connectFailed": "Could not connect to the session."
   },

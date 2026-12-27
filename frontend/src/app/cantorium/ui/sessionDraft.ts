@@ -27,7 +27,7 @@ const VP = /\b(vp|perc\w*|perkus\w*|beat\s?box\w*|drums?|schlag\w*)\b/i;
 const UPPER = /^(s|a|t|sop\w*|alt\w*|ten\w*|mezzo\w*|countert\w*)\b/i;
 
 /** The role a voice of this name suggests (without the "first upper voice is lead" rule). Pure. */
-function roleOfVoice(name: string, percussion = false): TrackRole {
+export function roleOfVoice(name: string, percussion = false): TrackRole {
   const n = name.trim();
   if (percussion || VP.test(n)) return 'vp';
   if (LEAD.test(n)) return 'lead';

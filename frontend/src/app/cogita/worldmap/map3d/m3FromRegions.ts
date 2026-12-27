@@ -6,8 +6,8 @@
  * <code>
  *   heights   the layer's factor per tower × the classic full height inside the focused deepest region; every other tower LOW_H
  *             (2026-12-19 evening); a conquered tower in focus is a low plinth — 2026-12-25 the pale plaza with its banner (`held`, `m3Banner.ts`)
- *   ways      2026-12-26 — every way of the island at every level, painted into the ground (`regions/rgWays.ts`, `m3Ways.ts`): walked a
- *             little more worn, a chosen way to a tower in its colour; nothing else ever changes them
+ *   ways      2026-12-26 — every way of the island at every level, painted into the ground (`regions/rgWays.ts`, `m3Ways.ts`): walked
+ *             ones paved and twice as wide, a chosen way to a tower in its colour; nothing else ever changes them
  *   ribbons   the station look's own lines (`stationLines`); the landscape has none
  * </code>
  */

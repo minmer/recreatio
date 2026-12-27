@@ -1,8 +1,8 @@
 /**
  * 2026-12-25 — THE SESSION SCREEN (documentation/CANTORIUM.md "Where it lives", order §7): one frame for the modes of a
  * session — Nagrywanie (`record/RecordMode.tsx`), Reżyserka (`regie/RegieMode.tsx`, with its own player), Edycja (`edit/EditMode.tsx`) and Miks (`mix/MixMode.tsx`), each loaded lazily —
- * with the session's head (title, work · number, the score's file and version), a warning when the Library holds a newer version of
- * the score than the one recorded against (`store/refs.ts` `onCurrentScore`, with the choice to switch), the tabs (the M4 marker),
+ * with the session's head (title, work · number, the score's file and version), a word when the Library holds a newer version of the
+ * score, or the session's copy too (`libraryScores.ts` `scoreNews`, each with its choice), the tabs (the M4 marker),
  * the settings, and the transport bar every mode shares (`transport.ts`). On a phone the editor says calmly that it needs a
  * computer; recording rough takes, playing and mixing stay.
  */
@@ -17,12 +17,16 @@ import { PageHeader } from '../../../ui/PageHeader';
 import { Marker } from '../../../ui/useMarker';
 import { detectCaps } from '../../engine/caps';
 import type { SessionDoc } from '../../store/model';
-import { attachScore, sessionTracks, updateSession } from '../../store/sessions';
+import { studioIndex } from '../../store/docs';
+import { sessionTracks, updateSession } from '../../store/sessions';
 import type { OpenStudio } from '../../store/studio';
 import { errorWords } from '../errors';
-import { libraryLink, scoreFileOf, scoreIsCurrent, type ScoreFileChoice } from '../libraryScores';
+import { chooseScore, scoreFileOf, scoreNews, type ScoreFileChoice, type ScoreNews } from '../libraryScores';
 import { useStudioIndex, type ModeProps } from '../modeProps';
+import { useUndecided } from '../record/undecided';
 import { MODES, modeOf, sessionPath, studioPath, type SessionMode } from '../paths';
+import { BaseContext, useBaseVoices } from './baseVoices';
+import { PassOnContext } from './passOn';
 import { SessionSettingsDialog } from './SessionSettings';
 import { scoreSeconds, timelineOf, useSessionScore } from './sessionScore';
 import { TransportBar } from './TransportBar';
@@ -31,6 +35,7 @@ import { transportOf, useTransport } from './transport';
 const RecordMode = lazy(() => import('../record/RecordMode').then((m) => ({ default: m.RecordMode })));
 const RegieMode = lazy(() => import('../regie/RegieMode').then((m) => ({ default: m.RegieMode })));
 const EditMode = lazy(() => import('../edit/EditMode').then((m) => ({ default: m.EditMode })));
+const PublishDialog = lazy(() => import('../exports/PublishDialog'));
 const MixMode = lazy(() => import('../mix/MixMode').then((m) => ({ default: m.MixMode })));
 
 export function SessionScreen({ me, studio, sessionId, modeWord, trail, canWrite }: {
@@ -53,7 +58,9 @@ export function SessionScreen({ me, studio, sessionId, modeWord, trail, canWrite
   const tr = transportOf(sessionId);
   const ts = useTransport(tr);
   const [settings, setSettings] = useState(false);
+  const [passed, setPassed] = useState<string | null>(null);
   const phone = useMemo(() => detectCaps().phone, []);
+  const base = useBaseVoices(me, studio, sessionId, session);
 
   useEffect(() => {
     if (session === null || timeline === null) return;
@@ -91,7 +98,7 @@ export function SessionScreen({ me, studio, sessionId, modeWord, trail, canWrite
           </button>
         )}
       />
-      {session.score?.from === 'library' && <NewerScore me={me} studio={studio} sessionId={sessionId} session={session} canWrite={canWrite} />}
+      {session.score?.from === 'library' && <LibraryScoreNews me={me} studio={studio} sessionId={sessionId} session={session} canWrite={canWrite} />}
       {load.state === 'failed' && <p className="wk-error" role="alert">{t('cantorium.session.scoreFailed', { why: errorWords(load.error, t) })}</p>}
 
       <nav className="wk-tabs mo-bar ct-mode-tabs" aria-label={t('cantorium.session.modesLabel')} data-ct="mode-tabs">
@@ -110,7 +117,8 @@ export function SessionScreen({ me, studio, sessionId, modeWord, trail, canWrite
 
       <div className="ct-mode" data-ct={`mode-${mode}`}>
         <Suspense fallback={fallback}>
-          <ModeBody mode={mode} props={props} phone={phone} scoreLoading={load.state === 'loading'} />
+          <BaseContext.Provider value={base}><PassOnContext.Provider value={setPassed}><ModeBody mode={mode} props={props} phone={phone} scoreLoading={load.state === 'loading'} /></PassOnContext.Provider></BaseContext.Provider>
+          {passed !== null && <PublishDialog me={me} studio={studio} session={index.sessions.get(sessionId)!} tracks={sessionTracks(studio.store, sessionId)} first={passed} onClose={() => setPassed(null)} />}
         </Suspense>
       </div>
 
@@ -145,42 +153,53 @@ function SessionMeta({ session, work }: { session: SessionDoc; work: string }) {
   );
 }
 
-/** "The Library has a newer version" — and the switch to it (the takes stay where they are on the time line). */
-function NewerScore({ me, studio, sessionId, session, canWrite }: { me: Me; studio: OpenStudio; sessionId: string; session: SessionDoc; canWrite: boolean }) {
-  const t = useT();
-  const [current, setCurrent] = useState<ScoreFileChoice | null>(null);
+/** WHAT THE LIBRARY SAYS ABOUT THE SHEET MUSIC: a newer version, or that the session's own copy stands in the base too. Nothing changes by itself. */
+function LibraryScoreNews({ me, studio, sessionId, session, canWrite }: { me: Me; studio: OpenStudio; sessionId: string; session: SessionDoc; canWrite: boolean }) {
+  const t = useT(), waiting = useUndecided().some((u) => u.session === sessionId);
+  const [news, setNews] = useState<ScoreNews | null>(null);
   const source = session.score;
-  const key = source === undefined ? '' : `${source.sha256}:${source.library?.entryId ?? ''}`;
+  const key = source === undefined ? '' : `${source.sha256}:${source.file.file}:${source.library?.entryId ?? ''}`;
 
   useEffect(() => {
     if (source === undefined) return undefined;
     let alive = true;
-    scoreIsCurrent(me.ring, source).then(
-      (r) => { if (alive) setCurrent(r !== null && !r.same ? r.current : null); },
-      () => { if (alive) setCurrent(null); }
-    );
+    scoreNews(me.ring, studio, source).then((r) => { if (alive) setNews(r); }, () => { if (alive) setNews(null); });
     return () => { alive = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me.ring, key]);
+  }, [me.ring, studio, key]);
 
-  if (current === null) return null;
-  const take = async () => {
-    const yes = await ask({
-      title: t('cantorium.session.useNewerTitle'), body: t('cantorium.session.useNewerBody', { label: current.label || current.fileName }),
-      confirm: t('cantorium.session.useNewer')
-    });
-    if (!yes) return;
+  if (news === null || source === undefined || (news.newer === null && news.there === null)) return null;
+  const { newer, there } = news, label = newer === null ? '' : newer.label || newer.fileName;
+  const take = async (choice: ScoreFileChoice, words: Parameters<typeof ask>[0], done: (kept: number) => string) => {
+    if (!(await ask(words))) return;
     try {
-      await attachScore(studio.store, sessionId, await scoreFileOf(me.ring, current), { from: 'library', library: libraryLink(current) });
-      toast(t('cantorium.session.usedNewer'));
+      await chooseScore(studio, sessionId, await scoreFileOf(me.ring, choice), choice);
+      toast(done([...studioIndex(studio.store).takes.values()].filter((x) => x.doc.session === sessionId && x.doc.score !== undefined).length));
     } catch (e) {
       toast(errorWords(e, t), { kind: 'error' });
     }
   };
+  const useNewer = (choice: ScoreFileChoice) => take(choice, {
+    title: t('cantorium.session.useNewerTitle'), body: t('cantorium.session.useNewerBody', { label }), confirm: t('cantorium.session.useNewer')
+  }, (kept) => (kept === 0 ? t('cantorium.session.usedNewer') : t('cantorium.session.usedNewerKept', { count: kept })));
+  const useThere = (choice: ScoreFileChoice) => take(choice, {
+    title: t('cantorium.session.useThereTitle'), confirm: t('cantorium.session.useThere'),
+    list: [t('cantorium.session.useThereFile', { file: choice.fileName, title: choice.title, library: choice.libraryName }), t('cantorium.session.useThereCopy'), t('cantorium.session.useThereTakes')]
+  }, () => t('cantorium.session.usedThere', { library: choice.libraryName }));
   return (
-    <p className="wk-note ct-warn" role="status" data-ct="score-newer">
-      <Icon name="alert" /> {t('cantorium.session.scoreNewer', { label: current.label || current.fileName })}
-      {canWrite && <> <button type="button" className="wk-link-btn" onClick={() => void take()}>{t('cantorium.session.useNewer')}</button></>}
-    </p>
+    <>
+      {newer !== null && (
+        <p className="wk-note ct-warn" role="status" data-ct="score-newer">
+          <Icon name="alert" /> {t('cantorium.session.scoreNewer', { label })}
+          {canWrite && !waiting && <> <button type="button" className="wk-link-btn" onClick={() => void useNewer(newer)} data-ct="score-use-newer">{t('cantorium.session.useNewer')}</button></>}
+          {canWrite && waiting && <> {t('cantorium.session.decideFirst')}</>}
+        </p>
+      )}
+      {newer === null && there !== null && canWrite && (
+        <p className="wk-note" data-ct="score-there">
+          <Icon name="info" /> {t('cantorium.session.scoreThere', { library: there.libraryName })} <button type="button" className="wk-link-btn" onClick={() => void useThere(there)} data-ct="score-use-there">{t('cantorium.session.useThere')}</button>
+        </p>
+      )}
+    </>
   );
 }

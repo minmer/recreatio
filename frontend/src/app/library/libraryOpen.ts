@@ -33,7 +33,11 @@ import { fieldRefs, type LibEntry } from './libraryKinds';
 import { refsOf } from './refIndex';
 import { accountStore, libraryCacheOn, readOnlyStore, type Entry, type LibraryStore } from './libraryStore';
 import { visitorData } from './visitorSees';
+import { shownToVisitors } from './voices/lines';
 import { TEXT_KINDS } from './sourceText';
+
+/** 0162 — the voices whose singers agreed to be heard by everyone. */
+const agreedIn = (r: OpenRead): ReadonlySet<string> => new Set((r.voices ?? []).map((v) => v.toLowerCase()));
 
 let reader: AreaReader | null = null;
 const readerOf = (): AreaReader => (reader ??= areaReader());
@@ -112,11 +116,14 @@ async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore
     open = true;
     openWay.add(libraryId);
     let pending: OpenRead | null = first;
+    let agreed: ReadonlySet<string> = agreedIn(first);
     store = readOnlyStore({ libraryId, areaId: first.areaId }, async (since, ids, kinds) => {
       if (pending !== null && since === null && ids === undefined && kinds === undefined) { const r = pending; pending = null; return r; }
-      return loadOpen(libraryId, since, ids, kinds);
+      const r = await loadOpen(libraryId, since, ids, kinds);
+      agreed = agreedIn(r);
+      return r;
     }, keysOf);
-    store.dressAs(visitorData);
+    store.dressAs((kind, data) => shownToVisitors(kind, visitorData(kind, data), agreed));
   } else {
     /* Der Weg eines Mitglieds (oder eines Links): die Liste der Bibliotheken nennt den Bereich — 2026-10-22 auch einer Baza wiedzy. */
     const row = await memberRow(libraryId);

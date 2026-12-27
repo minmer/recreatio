@@ -13,7 +13,7 @@
 
 import type { AsyncTierRenderer, TierRenderer } from '../dsp/render/render';
 import type { RenderReply, RenderRequest } from './protocol';
-import { finalOf, previewOf, type HeldRender } from './renderTake';
+import { editsWithin, finalOf, previewOf, type HeldRender } from './renderTake';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -80,12 +80,19 @@ async function handle(req: RenderRequest): Promise<void> {
       post({ id, preview: p, done: true }, transfer);
       return;
     }
+    case 'part':
     case 'final': {
       const take = takes.get(req.take);
       if (take === undefined) { post({ id, notLoaded: true, done: true }); return; }
       const b = await loadTierB();
       const failed = { value: false };
-      const f = await finalOf(take, req.edits, { B: b, ...(req.tierC ? { C: tierCThroughPage(b, failed), cFailed: () => failed.value } : {}) }, req.targets);
+      const edits = req.op === 'part' ? editsWithin(take, req.edits, req.from, req.to) : req.edits;
+      const f = await finalOf(take, edits, { B: b, ...(req.tierC ? { C: tierCThroughPage(b, failed), cFailed: () => failed.value } : {}) }, req.targets);
+      if (req.op === 'part') {
+        const part = f.audio.slice(Math.max(0, Math.floor(req.from * take.sr)), Math.max(0, Math.ceil(req.to * take.sr)));
+        post({ id, part, done: true }, [part.buffer]);
+        return;
+      }
       post({ id, final: f, done: true }, [f.audio.buffer as ArrayBuffer]);
       return;
     }

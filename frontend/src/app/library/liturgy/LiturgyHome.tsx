@@ -4,6 +4,7 @@ import type { Me } from '../../core/me';
 import { useT } from '../../core/i18n';
 import { viewPath } from '../../routes';
 import { Loading } from '../../ui/Loading';
+import { setValue, useRememberedAll } from '../../core/prefs';
 import { CircleLine } from '../CircleUi';
 import { type OpenLibrary } from '../library';
 import { useLibraryStore, type Entry, type LibraryStore } from '../libraryStore';
@@ -12,16 +13,23 @@ import { dependencies, entitiesOf, indexOf, passageSource, resolveText, allUsage
 import { inStanzas, layoutOf, modeOf, paragraphs, resourceLines, sliceOf, unitLines, type Line } from './text';
 import { LinesView, PlainView, ViewSwitch, type View } from './LiturgyText';
 import { effectiveEntities } from './defaults';
-import { calendarRange, isDate, PRECEDENCE, resolveLiturgicalDay, todayIn } from './calendar';
+import { calendarRange, contextOf, isDate, PRECEDENCE, resolveLiturgicalDay, todayIn } from './calendar';
 import { composeAllHours, composeOffice, type Composition } from './compose';
 import { LiturgyJsonPanel } from './LiturgyJsonPanel';
-import { download, offlineDocument, openPrint, printDocument, slotTitle } from './export';
+import { download, offlineDocument, openPrint, printDocument } from './export';
+import { slotTitle } from './slotTitle';
+import { EditionLive, SlotWords } from './OwnHand';
+import { ShowActions } from './show/ShowActions';
+import { MusicOfSong } from './songs/SongMusic';
+import { SongsTab } from './songs/SongsTab';
+import { ShowScreen } from './show/ShowScreen';
+import { sourceOfHour, sourceOfText, type ShowSource } from './show/source';
 import { docEntity, LITURGY_FORMAT, LITURGY_VERSION } from './liturgyJson';
 import { commitImport } from './persistence';
 import { Marker } from '../../ui/useMarker';
 import './liturgy.css';
 
-const TABS = ['resources', 'calendar', 'import', 'history', 'settings'] as const;
+const TABS = ['resources', 'songs', 'calendar', 'import', 'history', 'settings'] as const;
 /** `settings`: the Library's own settings (name, who sees it, deleting the collection), given by LibraryView. */
 export function LiturgyHome({ me, library, trail, settings }: { me: Me; library: OpenLibrary; trail: readonly string[]; settings: (store: LibraryStore) => ReactNode }) {
   const { store, revision, failed } = useLibraryStore(me.ring, library);
@@ -31,6 +39,7 @@ export function LiturgyHome({ me, library, trail, settings }: { me: Me; library:
   if (!store || !store.loaded) return failed ? <p className="wk-error">{failed}</p> : <Loading label={t('common.loading')} />;
   const first = trail[0] ?? 'resources';
   const resourceId = first === 'resource' ? trail[1] : TABS.includes(first as typeof TABS[number]) ? undefined : first;
+  if (first === 'screen') return <ScreenRoute entities={entities} library={library} trail={trail.slice(1)} />;
   const row = resourceId ? store.own(resourceId) : undefined;
   const selected = resourceId ? entities.find(e => e.id === row?.data.id || e.id === resourceId) : undefined;
   const tab = TABS.includes(first as typeof TABS[number]) ? first : 'resources';
@@ -39,10 +48,11 @@ export function LiturgyHome({ me, library, trail, settings }: { me: Me; library:
     <h1 className="wk-h1">{library.name}</h1><p className="wk-lede">{t('liturgy.lede')}</p>
     <CircleLine library={library} store={store} rest={trail} />
     {failed && <p className="wk-note">{t('liturgy.cached')}</p>}
-    <nav className="wk-tabs mo-bar" aria-label={t('liturgy.sections')}>{TABS.map(name => <a key={name} className={`wk-tab${!selected && tab === name ? ' wk-tab-on' : ''}`} href={viewPath('library', library.libraryId, name)}>{t(`liturgy.tabs.${name}`)}</a>)}<Marker on={selected ? '' : tab} /></nav>
+    <nav className="wk-tabs mo-bar" aria-label={t('liturgy.sections')}>{TABS.filter(name => name !== 'songs' || tab === 'songs' || own.some(e => e.entity_type === 'text_resource' && e.resource_type === 'hymn')).map(name => <a key={name} className={`wk-tab${!selected && tab === name ? ' wk-tab-on' : ''}`} href={viewPath('library', library.libraryId, name)}>{t(`liturgy.tabs.${name}`)}</a>)}<Marker on={selected ? '' : tab} /></nav>
     <div className="wk-panel">
-      {selected ? <ResourceDetail key={selected.id} entity={selected} entities={entities} store={store} library={library} revision={revision} />
-        : tab === 'calendar' ? <CalendarReader entities={entities} libraryId={library.libraryId} initial={isDate(trail[1] ?? '') ? trail[1] : undefined} />
+      {selected ? <ResourceDetail key={selected.id} me={me} entity={selected} entities={entities} store={store} library={library} revision={revision} />
+        : tab === 'calendar' ? <CalendarReader entities={entities} libraryId={library.libraryId} act={{ me, store, writes: library.writes }} initial={isDate(trail[1] ?? '') ? trail[1] : undefined} />
+        : tab === 'songs' ? <SongsTab me={me} store={store} library={library} />
         : tab === 'import' ? <LiturgyJsonPanel store={store} library={library} revision={revision} open />
         : tab === 'history' ? <ImportHistory store={store} library={library} />
         : tab === 'settings' ? settings(store)
@@ -109,7 +119,7 @@ export function ResourceText({ resource, entities, units, initialView = 'liturgi
     {(resource.aliases?.length ?? 0) > 0 && <p className="lit-meta">{t('liturgy.view.aliases', { list: resource.aliases!.join(', ') })}</p>}
   </section>;
 }
-function ResourceDetail({ entity, entities, store, library, revision }: { entity: LitEntity; entities: LitEntity[]; store: LibraryStore; library: OpenLibrary; revision: number }) {
+function ResourceDetail({ me, entity, entities, store, library, revision }: { me: Me; entity: LitEntity; entities: LitEntity[]; store: LibraryStore; library: OpenLibrary; revision: number }) {
   const t = useT(), [versions, setVersions] = useState<readonly VersionRow[] | null>(null), [failed, setFailed] = useState(''), [note, setNote] = useState(''), [busy, setBusy] = useState(false);
   const index = indexOf(entities), resolved = resolveText(entity.id, index), uses = allUsageOf(entity.id, entities);
   /* Eine frühere Fassung zurück: als Import dieser Encja — geprüft wie jeder Import, gespeichert als neue Revision. */
@@ -133,7 +143,11 @@ function ResourceDetail({ entity, entities, store, library, revision }: { entity
     <p className="lit-meta">{t(`liturgy.types.${entity.entity_type}`)} · <code>{entity.id}</code> · {t('liturgy.revision', { revision: entity.revision })} · {t(`liturgy.status.${entity.status}`)}</p>
     {edition?.entity_type === 'text_edition' && <p className="wk-note">{link(edition.id)} · {edition.language} · {edition.license} · {edition.copyright_holder}</p>}
     {entity.entity_type === 'canonical_work' && entity.numbering_systems && <dl className="lit-facts">{Object.entries(entity.numbering_systems).map(([system, number]) => <div key={system}><dt>{system}</dt><dd>{Array.isArray(number) ? number.join(', ') : number}</dd></div>)}</dl>}
+    {resolved && (entity.entity_type === 'text_resource' || entity.entity_type === 'passage_definition') && <ShowActions me={me} store={store} writes={library.writes} href={viewPath('library', library.libraryId, 'screen', 'text', entity.id)} source={() => sourceOfText(entity.id, entities, library.libraryId)} />}
+    {entity.entity_type === 'text_edition' && <EditionLive key={`${entity.id}/${entity.revision}`} edition={entity} store={store} library={library} />}
+    {entity.entity_type === 'liturgical_template' && library.writes && <SlotWords key={`${entity.id}/${entity.revision}`} template={entity} store={store} library={library} />}
     {entity.entity_type === 'text_resource' && <ResourceText key={entity.id} resource={entity} entities={entities} />}
+    {entity.entity_type === 'text_resource' && stored && <MusicOfSong text={stored} />}
     {entity.entity_type === 'passage_definition' && resolved && <ResourceText key={entity.id} resource={resolved.resource} entities={entities} units={resolved.units} />}
     {entity.entity_type === 'passage_definition' && <p>{t('liturgy.passageHint')} {link(resolved?.resource.id ?? entity.resource_id ?? entity.work_id)}</p>}
     {entity.source_reference && <p className="lit-meta">{entity.source_reference}</p>}
@@ -156,19 +170,39 @@ function ResourceDetail({ entity, entities, store, library, revision }: { entity
     <LiturgyJsonPanel store={store} library={library} revision={revision} entity={entity} />
   </>;
 }
+const PICK = 'lit.pick:';
+/** 2026-12-27 — which of several texts this person takes: a setting of the account, sealed, by the set of texts offered (`SlotChoice.key`). */
+const useChoices = () => useRememberedAll(PICK);
+const choose = (key: string, token: string) => setValue(PICK + key, token);
+
+/**
+ * 2026-12-27 — THE SCREEN AS AN ADDRESS, also for a second device of mine: `screen/text/<id>` and
+ * `screen/hour/<date>/<hour>/<profile|->/<observance|->[/complementary]`. Leaving it leads back to the page it belongs to.
+ */
+function ScreenRoute({ entities, library, trail }: { entities: readonly LitEntity[]; library: OpenLibrary; trail: readonly string[] }) {
+  const t = useT(), choices = useChoices(), key = trail.join('/');
+  const found = useMemo<ShowSource | null>(() => {
+    if (trail[0] === 'text' && trail[1]) return sourceOfText(trail[1], entities, library.libraryId);
+    const [kind, date = '', hour = '', profile = '-', optional = '-', psalmody] = trail;
+    if (kind !== 'hour' || !isDate(date) || !(HOURS as readonly string[]).includes(hour)) return null;
+    return sourceOfHour(composeOffice(date, hour as Hour, contextOf(entities, profile, optional), entities, { psalmody: psalmody === 'complementary' ? 'complementary' : 'current', choices }), entities, library.libraryId);
+  }, [key, entities, choices, library.libraryId]);
+  const back = trail[0] === 'text' ? viewPath('library', library.libraryId, 'resource', trail[1] ?? '') : viewPath('library', library.libraryId, 'calendar', trail[1] ?? '');
+  if (found === null) return <><p className="wk-note">{t('liturgy.together.nothing')}</p><a href={back}>{t('liturgy.back')}</a></>;
+  return <ShowScreen doc={found.doc} onClose={() => { window.location.hash = back.replace(/^#/, ''); }} />;
+}
 /** `initial` (2026-12-25): the day to open with (`calendar/<YYYY-MM-DD>`, from the shelf's „Dzień"); else today. */
-export function CalendarReader({ entities, libraryId, initial }: { entities: readonly LitEntity[]; libraryId: string; initial?: string }) {
-  const t = useT();
+export function CalendarReader({ entities, libraryId, initial, act }: { entities: readonly LitEntity[]; libraryId: string; initial?: string; act?: { me: Me; store: LibraryStore; writes: boolean } }) {
+  const t = useT(), choices = useChoices();
   const [date, setDate] = useState(() => initial ?? todayIn(DEFAULT_CONTEXT.time_zone)), [until, setUntil] = useState(date), [hour, setHour] = useState<Hour | 'all'>('lauds');
   const [profile, setProfile] = useState(''), [optional, setOptional] = useState(''), [psalmody, setPsalmody] = useState<'current' | 'complementary'>('current');
   const [paper, setPaper] = useState<'A4' | 'A5'>('A4'), [details, setDetails] = useState(false), [error, setError] = useState(''), [view, setView] = useState<View>('liturgical');
   const profiles = entities.filter(e => e.entity_type === 'calendar_profile');
-  const chosen = profiles.find(e => e.id === profile);
-  const context = useMemo<CalendarContext>(() => ({ ...(chosen?.entity_type === 'calendar_profile' ? chosen : DEFAULT_CONTEXT), ...(optional ? { optional_observance: optional } : {}) }), [chosen, optional]);
+  const context = useMemo<CalendarContext>(() => contextOf(entities, profile, optional), [entities, profile, optional]);
   const valid = isDate(date) && Number(date.slice(0, 4)) >= 1583 && Number(date.slice(0, 4)) <= 4099;
   /* Die Rechnung nur, wenn sich Tag, Hore, Wahl oder Bestand ändern — nicht bei jedem Haken in der Ansicht. */
   const day = useMemo(() => (valid ? resolveLiturgicalDay(date, context, entities) : null), [valid, date, context, entities]);
-  const compositions = useMemo(() => (valid ? hour === 'all' ? composeAllHours(date, context, entities) : [composeOffice(date, hour, context, entities, { psalmody })] : []), [valid, date, hour, psalmody, context, entities]);
+  const compositions = useMemo(() => (valid ? hour === 'all' ? composeAllHours(date, context, entities, choices) : [composeOffice(date, hour, context, entities, { psalmody, choices })] : []), [valid, date, hour, psalmody, context, entities, choices]);
   return <>
     <div className="lit-controls">
       <label className="wk-field"><span>{t('liturgy.date')}</span><input type="date" value={date} min="1583-01-01" max="4099-12-31" onChange={e => { setDate(e.target.value); setUntil(e.target.value); setOptional(''); }} /></label>
@@ -195,7 +229,7 @@ export function CalendarReader({ entities, libraryId, initial }: { entities: rea
         <label className="wk-field"><span>{t('liturgy.paper')}</span><select value={paper} onChange={e => setPaper(e.target.value as 'A4' | 'A5')}><option>A4</option><option>A5</option></select></label>
         <button className="wk-btn wk-btn-quiet" onClick={() => { try {
           const days = calendarRange(date, until, context, entities);
-          const docs = days.flatMap(d => hour === 'all' ? composeAllHours(d.date, context, entities) : [composeOffice(d.date, hour, context, entities, { psalmody })]);
+          const docs = days.flatMap(d => hour === 'all' ? composeAllHours(d.date, context, entities, choices) : [composeOffice(d.date, hour, context, entities, { psalmody, choices })]);
           const editions = new Set(docs.flatMap(c => c.slots.flatMap(s => [...(s.editionId ? [s.editionId] : []), ...(s.antiphon ? [s.antiphon.editionId] : [])])));
           if (entities.some(e => e.entity_type === 'text_edition' && editions.has(e.id) && !e.permitted_usage.includes('print'))) { setError(t('liturgy.errors.print_usage')); return; }
           openPrint(printDocument(docs, paper)); setError('');
@@ -203,18 +237,23 @@ export function CalendarReader({ entities, libraryId, initial }: { entities: rea
         <button className="wk-btn wk-btn-quiet" onClick={() => download(`${date}-${hour}.json`, JSON.stringify(compositions, null, 2))}>{t('liturgy.exportResolved')}</button>
       </div>
       {error && <p className="wk-error">{error}</p>}
-      {compositions.map(c => <CompositionView key={c.hour} composition={c} libraryId={libraryId} details={details} view={view} />)}
+      {compositions.map(c => <CompositionView key={c.hour} composition={c} libraryId={libraryId} details={details} view={view} onChoice={choose} actions={act && c.slots.some(s => s.parts.length > 0)
+        ? <ShowActions me={act.me} store={act.store} writes={act.writes} href={viewPath('library', libraryId, 'screen', 'hour', date, c.hour, profile || '-', optional || '-', ...(c.hour === hour && psalmody === 'complementary' ? ['complementary'] : []))} source={() => sourceOfHour(c, entities, libraryId)} /> : undefined} />)}
     </>}
   </>;
 }
 /** Eine zusammengesetzte Hore: jeder Platz mit seinen Teilen (Antiphon, Text, Doxologie, Antiphon) in der gewählten Ansicht. */
-export function CompositionView({ composition: c, libraryId, details, view }: { composition: Composition; libraryId: string; details: boolean; view: View }) {
+export function CompositionView({ composition: c, libraryId, details, view, onChoice, actions }: { composition: Composition; libraryId: string; details: boolean; view: View; onChoice?: (key: string, token: string) => void; actions?: ReactNode }) {
   const t = useT();
   return <article className="lit-office"><h2>{t(`liturgy.hours.${c.hour}`)}{c.vespers ? ` · ${t(`liturgy.${c.vespers}Vespers`)}` : ''}</h2>
+    {actions}
     {c.day.date !== c.requestedDate && <p>{c.day.date} · {c.day.selected.title}</p>}
     {!c.complete && <p className="wk-note">{t('liturgy.incomplete')}</p>}
     {c.slots.map(s => s.status === 'omitted' && !details || !s.required && s.status === 'missing' && !details ? null : <section key={s.name} className={`lit-slot is-${s.status}`}>
       <h3>{slotTitle(s.label, t)}</h3>
+      {s.choice && onChoice && <div className="lit-choice" role="group" aria-label={t('liturgy.choice.label', { slot: slotTitle(s.label, t) })} data-lit-choice={s.name}>
+        {s.choice.offered.map(o => <button key={o.token} type="button" className="lit-choice-one" aria-pressed={o.token === s.choice!.chosen} onClick={() => onChoice(s.choice!.key, o.token)}>{o.words}{o.label !== undefined && <small> · {o.label}</small>}</button>)}
+      </div>}
       {s.status !== 'ready' && <p className="lit-status">{t(`liturgy.status.${s.status}`)}</p>}
       {s.parts.map((p, i) => <div key={i} className={`lit-part is-${p.kind}`} data-lit-part={p.kind}>
         {view === 'liturgical' && (p.kind === 'antiphon' || p.kind === 'antiphon_repeat') && <span className="lit-ant-label">{t('liturgy.view.ant')} </span>}

@@ -609,7 +609,7 @@ export async function run(kit) {
     const toneGone = await b.until(`!document.querySelector('[data-ct="room-tone"]')`, 30000);
     r('room tone before the first take', toneShown && toneGone ? 'recorded' : 'not done', '', say('room tone'), toneShown && toneGone);
 
-    const lead = '[data-ct="track"]:first-child';
+    const lead = '[data-ct="voice-head"]:first-child + [data-ct="track"]';
     let pre = PRE;
     const takes = [];
     /* The fake microphone's file as the open stream reads it: its singing starts at `filePre`, it loops every `fileLen` s. */
@@ -666,7 +666,9 @@ export async function run(kit) {
       await shot(`take-${n}-recording`);
       const tStop = Date.now();
       await tap('[data-ct="stop"]');
-      const saved = await b.until(`['saved', 'failed'].includes(document.querySelector('[data-ct="after-take"]')?.getAttribute('data-phase'))`, 240000, 200);
+      await b.until(`document.querySelector('[data-ct="after-take"] [data-ct="rg-keep-take"]') !== null`, 60000, 200);
+      await tap('[data-ct="after-take"] [data-ct="rg-keep-take"]');
+      const saved = await b.until(`['saved', 'waiting'].includes(document.querySelector('[data-ct="after-take"]')?.getAttribute('data-phase'))`, 240000, 200);
       const savedS = (Date.now() - tStop) / 1000;
       const phaseNow = await b.eval(`__e2e.attr('[data-ct="after-take"]', 'data-phase')`);
       const afterText = ((await text('[data-ct="after-take"]')) ?? '').replace(/\s+/g, ' ').slice(0, 200);

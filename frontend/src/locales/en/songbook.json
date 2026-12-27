@@ -1,0 +1,100 @@
+{
+  "books": "Songbooks",
+  "new": "New songbook",
+  "newTitle": "Name of a songbook or an evening",
+  "title": "Name of the songbook",
+  "scriptorium": "In which Scriptorium",
+  "collection": "Collection",
+  "back": "Back to the songbook",
+  "nothing": "There is nothing here to show yet.",
+  "missing": "Cannot be read here",
+  "missingNote": "The text was removed, or it lies in a collection you do not see.",
+  "missingSome": {
+    "one": "{count} item cannot be shown and is left out.",
+    "other": "{count} items cannot be shown and are left out."
+  },
+  "count": {
+    "one": "{count} song",
+    "other": "{count} songs"
+  },
+  "items": {
+    "one": "{count} item",
+    "other": "{count} items"
+  },
+  "allFields": "All fields",
+  "print": "Print a booklet",
+  "noPrint": "Printing is not allowed for: {list}. The edition of the text decides this.",
+  "find": "Number, first line or any line",
+  "findAll": "Find a song in all collections",
+  "notFound": "Nothing found.",
+  "empty": "No songs yet. Add the first one below.",
+  "drag": "Move: {title}",
+  "dragHint": "Drag, or use the arrow keys",
+  "movedTo": "{title}: place {at} of {n}",
+  "numberOf": "Number of {title}",
+  "numberAll": "Number from 1",
+  "numberAsk": "Every song gets its number from the order of the list. The numbers it has now are replaced.",
+  "change": "Change: {title}",
+  "stanzasAre": "stanzas {list}",
+  "stanzas": "Stanzas sung here",
+  "version": "Version",
+  "heading": "Its heading here",
+  "remove": "Remove from the songbook",
+  "removeAsk": "Remove “{title}” from this songbook? The text itself stays.",
+  "ownText": "my own text",
+  "itsPage": "The page of this text",
+  "itsText": "Open the text",
+  "itsDay": "The day in the calendar",
+  "beside": "Before and after",
+  "add": "Add",
+  "addOne": "Add",
+  "addAgain": "Add once more",
+  "every": "Also readings, prayers and psalms",
+  "noLiturgy": "There is no collection of Liturgy open here.",
+  "day": "Day",
+  "hour": "Hour",
+  "kinds": {
+    "song": "A song",
+    "hour": "An hour",
+    "own": "My own text",
+    "heading": "A heading"
+  },
+  "noSongs": "No songs in this collection yet.",
+  "noScriptorium": "A songbook lies in a Scriptorium. You do not write in one yet.",
+  "ticked": {
+    "one": "{count} ticked",
+    "other": "{count} ticked"
+  },
+  "untick": "Untick all",
+  "take": "Take: {title}",
+  "make": {
+    "one": "Make a songbook of this song",
+    "other": "Make a songbook of these {count}"
+  },
+  "music": {
+    "versions": "Other versions of the words",
+    "pieces": "The piece of music",
+    "scores": "Sheet music",
+    "recordings": "Recordings"
+  },
+  "move": {
+    "why": "This piece still holds its words itself. They belong in Liturgy, where they can be sung from the screen and stand in songbooks.",
+    "open": "Move the words to Liturgy",
+    "noPlace": "You do not write in any collection of Liturgy yet.",
+    "pointed": "The piece points at words in Liturgy already. Moving these makes it point at the new text.",
+    "newEdition": "A new edition",
+    "editionName": "Name of the edition",
+    "license": "Rights (who wrote the words, may they be used)",
+    "needsEdition": "Name the edition and its rights to see the preview.",
+    "same": "Is it a song that stands there already?",
+    "another": "No, a song of its own",
+    "versionOf": "Yes, another version of: {title}",
+    "known": "A song like this stands there already:",
+    "takeIt": "Point at it and drop the words here",
+    "preview": "This is how it will stand there. The refrain is written once and sung after every stanza.",
+    "go": "Move the words",
+    "changed": "The words were changed meanwhile. Nothing was removed here: look at the preview again.",
+    "provenance": "Words of the piece “{title}” from the Library",
+    "edition": "Edition"
+  }
+}

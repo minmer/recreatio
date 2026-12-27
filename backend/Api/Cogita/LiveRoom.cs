@@ -38,9 +38,11 @@ internal static class LiveRoom
     public static readonly TimeSpan PresentFor = TimeSpan.FromSeconds(30);
 
     /// <summary>Die Kennung eines Teilnehmers aus dem Kopf — kurz und harmlos, sonst keine.</summary>
-    public static string? ParticipantOf(HttpContext ctx)
+    public static string? ParticipantOf(HttpContext ctx) => NameOf(ctx.Request.Headers[ParticipantHeader].ToString());
+
+    public static string? NameOf(string? given)
     {
-        var raw = ctx.Request.Headers[ParticipantHeader].ToString().Trim();
+        var raw = (given ?? string.Empty).Trim();
         if (raw.Length is 0 or > 64) return null;
         foreach (var c in raw) if (!(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or ':')) return null;
         return raw.ToLowerInvariant();
@@ -76,9 +78,10 @@ internal static class LiveRoom
     }
 
     /// <summary>Wer gerade da ist (ohne Gastgeber), wie lange her in ms — und wann der Gastgeber zuletzt da war.</summary>
-    public static (IReadOnlyList<(string Participant, long Ago)> Present, long? HostAgo) Read(Guid session)
+    public static (IReadOnlyList<(string Participant, long Ago)> Present, long? HostAgo) Read(Guid session, TimeSpan? presentFor = null)
     {
         var now = DateTimeOffset.UtcNow;
+        var within = presentFor ?? PresentFor;
         if (!Rooms.TryGetValue(session, out var room)) return ([], null);
         var present = new List<(string, long)>();
         long? hostAgo = null;
@@ -86,7 +89,7 @@ internal static class LiveRoom
         {
             var ago = (long)(now - seen.At).TotalMilliseconds;
             if (seen.Host) { hostAgo = hostAgo is null ? ago : Math.Min(hostAgo.Value, ago); continue; }
-            if (now - seen.At <= PresentFor) present.Add((who, ago));
+            if (now - seen.At <= within) present.Add((who, ago));
         }
         return (present, hostAgo);
     }
@@ -100,6 +103,29 @@ internal static class LiveRoom
         if (!Rooms.TryGetValue(session, out var room)) return 0;
         var now = DateTimeOffset.UtcNow;
         return room.Values.Count(seen => seen.ByJoin && now - seen.At <= PresentFor);
+    }
+
+    /// <summary>
+    /// 2026-12-27 (0161) — ROOM FOR ONE MORE? A device that is here may stay; a new one comes in while fewer than <paramref name="most"/> are here.
+    /// Decided and noted in one step: two that come in the same moment do not both take the last place.
+    /// </summary>
+    public static bool Admit(Guid session, string participant, int most, TimeSpan within)
+    {
+        var room = Rooms.GetOrAdd(session, _ => new ConcurrentDictionary<string, Seen>(StringComparer.Ordinal));
+        var now = DateTimeOffset.UtcNow;
+        lock (room)
+        {
+            var here = room.TryGetValue(participant, out var had) && now - had.At <= within;
+            if (!here && room.Values.Count(seen => !seen.Host && now - seen.At <= within) >= most) return false;
+            room[participant] = new Seen(now, false, true);
+            return true;
+        }
+    }
+
+    /// <summary>2026-12-27 — this device has gone (its connection closed): its place is free. If it still asks, it is back with its next question.</summary>
+    public static void Leave(Guid session, string participant)
+    {
+        if (Rooms.TryGetValue(session, out var room)) room.TryRemove(participant, out _);
     }
 
     /// <summary>Die Sitzung ist zu (oder gelöscht): ihr Raum geht.</summary>

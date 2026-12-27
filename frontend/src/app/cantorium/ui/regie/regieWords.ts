@@ -52,6 +52,9 @@ export function remedyWords(t: T, view: RoomView, r: Remedy): string {
   return t(`cantoriumRegie.remedy.${r.kind}`);
 }
 
+/** A take that reaches beyond its line, because nothing can be cut nearer. */
+export const reachWords = (t: T, room: ControlRoom, reach: { readonly from: number; readonly to: number }): string => t('cantoriumRegie.place.reach', { from: room.bar(Math.max(0, reach.from)), to: room.bar(reach.to - 0.05) });
+
 /** What a version of a question was (said after the answer). */
 export function versionWords(t: T, view: RoomView, kind: QuestionKind, v: VersionRef, other: VersionRef): string {
   if (kind === 'take') return takeWords(t, view, v.take);

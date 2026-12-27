@@ -45,7 +45,7 @@ public static partial class Cogita
 
     /// <summary>2026-11-22 (0144) — dazu <c>lesson</c> (die Klasse geht eine Erzählung zusammen) und <c>task</c> (eine Zadanie: Ziel, Klasse, Frist).</summary>
     /// <summary>2026-12-02 (0146) — dazu <c>contest</c> (Zawody, Cogita.Contest.cs).</summary>
-    private static readonly HashSet<string> SessionKinds = new(StringComparer.Ordinal) { "live", "async", "sync", "story", "game", "shared", "lesson", "task", "contest" };
+    private static readonly HashSet<string> SessionKinds = new(StringComparer.Ordinal) { "live", "async", "sync", "story", "game", "shared", "lesson", "task", "contest", Together };
 
     /// <summary>Gibt es diese Art einer Sitzung? (geprüft ohne Datenbank, <c>Api.Tests/CogitaChecks.cs</c>)</summary>
     public static bool IsSessionKind(string kind) => SessionKinds.Contains(kind);
@@ -87,6 +87,8 @@ public static partial class Cogita
         MapContest(app);
         /* 2026-12-21 (0147) — die vorübergehende Sitzung einer Seite, ohne Konto. */
         MapTemporary(app);
+        /* 2026-12-27 (0161) — pray and sing together: which editions may be shown live (Cogita.Together.cs). */
+        MapTogether(app);
     }
 
     /* -- Die Sitzung ---------------------------------------------------------------------------- */
@@ -248,7 +250,9 @@ public static partial class Cogita
     /// <summary>2026-12-23 (§14.6) — <c>JoinMinutes</c>: wie lange Link und Code leben (15–240, ohne Angabe 120).</summary>
     public sealed record SessionRequest(
         string? SessionId, string? AreaId, string? LibraryId, string? Kind, int Epoch, string? TitleSealed, string? HostRoleId,
-        string? PagePath, string? JoinHash, bool JoinCode, DateTimeOffset? EndsAt, int? JoinMinutes = null);
+        string? PagePath, string? JoinHash, bool JoinCode, DateTimeOffset? EndsAt, int? JoinMinutes = null,
+        /* 2026-12-27 (0161) — only `together`: the entries of the editions shown, and at most how many devices. */
+        IReadOnlyList<string>? Texts = null, int? MaxDevices = null);
 
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -344,6 +348,16 @@ public static partial class Cogita
             }
         }
 
+        int? maxDevices = null;
+        if (kind == Together)
+        {
+            if (joinHash is null) { await Fail(ctx, StatusCodes.Status400BadRequest, "Bez linku nikt nie dołączy."); return; }
+            var gate = await TogetherGateAsync(connection, new Caller(who.Value.AccountId, mine), body.Texts, ctx.RequestAborted);
+            if (gate.Message is not null) { await Fail(ctx, gate.Status, gate.Message); return; }
+            if (await OpenTogetherAsync(connection, host, ctx.RequestAborted) >= MaxOpenTogether) { await Fail(ctx, StatusCodes.Status429TooManyRequests, $"Prowadzisz już {MaxOpenTogether} takich spotkań — zakończ któreś."); return; }
+            maxDevices = Math.Clamp(Math.Min(body.MaxDevices ?? 30, gate.Devices ?? MostDevices), 1, MostDevices);
+        }
+
         if (Guid.TryParse(body.LibraryId, out var library))
         {
             var libraryArea = await LibraryAreaAsync(connection, library, ctx.RequestAborted);
@@ -394,6 +408,14 @@ public static partial class Cogita
             }
         }
 
+        /* The column of 0161 is only touched by its own kind: everything else works before the migration has run. */
+        if (maxDevices is { } most)
+        {
+            await using var limit = new SqlCommand("UPDATE app.cogita_session SET max_devices = @most WHERE id = @id;", connection);
+            limit.Parameters.AddWithValue("@most", most);
+            limit.Parameters.AddWithValue("@id", id);
+            await limit.ExecuteNonQueryAsync(ctx.RequestAborted);
+        }
         var made = await SessionAsync(connection, id, ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(Told(made!, true));
     }
@@ -416,7 +438,7 @@ public static partial class Cogita
             await using var cmd = new SqlCommand($"""
                 SELECT TOP 200 {SessionColumns} FROM app.cogita_session
                 WHERE area_id IN ({names}) {(Guid.TryParse(libraryId, out _) ? "AND library_id = @library" : "")}
-                  AND host_role_id IS NOT NULL
+                  AND host_role_id IS NOT NULL AND kind <> N'together'
                   AND (state <> N'closed' OR updated_at > DATEADD(day, -60, SYSDATETIMEOFFSET()))
                 ORDER BY updated_at DESC;
                 """, connection);
@@ -446,7 +468,7 @@ public static partial class Cogita
         var rows = new List<SessionRow>();
         await using (var cmd = new SqlCommand($"""
             SELECT TOP 100 {SessionColumns} FROM app.cogita_session s
-            WHERE s.state NOT IN (N'closed') AND s.host_role_id IS NOT NULL
+            WHERE s.state NOT IN (N'closed') AND s.host_role_id IS NOT NULL AND s.kind <> N'together'
               AND (s.area_id = @area
                    OR EXISTS (SELECT 1 FROM app.access_grant g WHERE g.access_id = @seat AND g.area_id = s.area_id)
                    OR EXISTS (SELECT 1 FROM app.access_role_area r WHERE r.access_id = @seat AND r.area_id = s.area_id)
@@ -641,7 +663,9 @@ public static partial class Cogita
     private static async Task EndLinkAsync(HttpContext ctx, Db db, IHubContext<CogitaHub> hub, Guid id)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        if (await LinkHostAsync(ctx, db, connection, id) is null) return;
+        if (await LinkHostAsync(ctx, db, connection, id) is not { } leads) return;
+        /* 0161 — `together` lives by its link: its end is the end of all. */
+        if (leads.Session.Kind == Together) { await EndTogetherAsync(connection, hub, leads.Session, ctx.RequestAborted); await ctx.Response.WriteAsJsonAsync(Told(leads.Session with { State = "closed" }, true)); return; }
         await EndLinkRowAsync(connection, id, DateTimeOffset.UtcNow, ctx.RequestAborted);
         await LinkChangedAsync(ctx, connection, hub, id);
     }
@@ -669,6 +693,7 @@ public static partial class Cogita
         var presence = await LinkHostAsync(ctx, db, connection, id);
         if (presence is null) return;
         var s = presence.Session;
+        if (s.Kind == Together) { await Fail(ctx, StatusCodes.Status409Conflict, "To spotkanie ma jeden link — zacznij nowe."); return; }
         byte[]? hash = null;
         if (s.JoinHash is not null && (!Blob(body.JoinHash, 32, out hash) || hash.Length != 32 || CryptographicOperations.FixedTimeEquals(hash, s.JoinHash)))
         {

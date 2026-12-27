@@ -651,7 +651,7 @@ selected to get to a tower, then it's shown."
 | Older decision | Now |
 |---|---|
 | Paths end with the distance from the focus, none on the whole island | **Every way, at every level, always the same** (`regions/rgWays.ts`) |
-| Trodden earth / paved stone with a kerb | One earth; **walked is only a little more worn** |
+| Trodden earth / paved stone with a kerb | One earth; **walked is only a little more worn** — 2026-12-27, the owner: walked is **paved again, and twice as wide** (PATHS.md §4) |
 | A tapped tower draws its way, its foundation and its links | A tap changes no way. Gold only on a **chosen way**: the one the learner is on, the one asked for ("Show the way"), a path picked from its tower |
 | A chosen, told or today's story and the self-study flow have a coloured line | No line; flags, stops and checkpoints stay |
 | The next step's path blinks | Only the ring at its tower (W8) |

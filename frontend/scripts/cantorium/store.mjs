@@ -3,8 +3,7 @@
  * in-memory file layer — the shared store's `upload`/`fileBlob`/`removeFiles` — written below), a session with 3 tracks and 4 takes of
  * synthetic singing (`synthVoice`), reloaded through JSON like a sealed envelope; the take audio round trip (24-bit, bit-exact); the
  * analysis cache (typed arrays bit for bit, NaN included; version mismatch → recompute); the render cache (3 kept); 300 steps of
- * undo history; JSON and ZIP export → import into a second studio (same structure, same bytes); publishing a mix to a second store
- * acting as a Library collection (a `recording` with voice tracks); "recordings in the Cantorium" for a score; a take recovered after
+ * undo history; JSON and ZIP export → import into a second studio (same structure, same bytes; publishing: `voices.mjs`); "recordings in the Cantorium" for a score; a take recovered after
  * a crash; deleting takes, tracks and sessions leaves no file behind. FLAC is agent "codec"'s encoder when it is built, otherwise a
  * 24-bit WAV stand-in written here (the row `codec in use` says which).
  */
@@ -14,21 +13,22 @@ export async function run(kit) {
   const m = await kit.bundle(`
     export * from '${S}docs';
     export * from '${S}sessions';
+    export { attachScore, loadScoreFile } from '${S}score';
     export * from '${S}takes';
     export * from '${S}audio';
     export * from '${S}analysisCache';
     export * from '${S}renders';
     export * from '${S}history';
     export * from '${S}studioJson';
-    export * from '${S}publish';
     export * from '${S}refs';
+    export * from '${S}finished';
+    export { sungOf } from '${S}sung';
     export { pickStudio } from '${S}studio';
     export { synthVoice } from '${kit.APP}cantorium/bench/synthVoice';
     export { encodeFlac, decodeFlac } from '${kit.APP}cantorium/dsp/codec/flac';
     /* The analysis version as dsp/pipeline.ts writes it; the store takes it as a parameter, so a fixed number does here. */
     export const ANALYSIS_VERSION = 1;
     export { EMPTY_EDITS } from '${kit.APP}cantorium/dsp/types';
-    export { tracksOf as recordingTracks } from '${kit.APP}library/music';
     export { newId } from '${kit.APP}core/ids';
     export { isUuid } from '${kit.APP}library/library';
     import { MemoryStore } from '${kit.APP}cogita/memoryBase';
@@ -268,7 +268,7 @@ export async function run(kit) {
   /* -- the rest of the session API: score and room tone back, tracks added/moved, mix, voices, list rows, export names ------------ */
   {
     const s = m.studioIndex(A).sessions.get(created.id).doc;
-    const xmlBack = await (await m.loadScoreFile(A, s)).text();
+    const xmlBack = await (await m.loadScoreFile(A, s.score)).text();
     const tone = await m.loadRoomTone(A, s, opts);
     const filesOk = xmlBack.startsWith('<?xml') && xmlBack.includes('score-partwise') && tone !== null && tone.channels[0].length === 3 * SR && s.roomTone?.noiseDb === -78;
     row('score file and room tone read back as stored', filesOk ? 'yes' : 'no', '', 'yes', filesOk);
@@ -349,27 +349,53 @@ export async function run(kit) {
     row('ZIP export + import of the session (in memory)', ms, 'ms', `ZIP ${Math.round(zip.size / 1024)} KiB`, null);
     const h = m.loadHistory(C, m.trackTakes(C, m.sessionTracks(C, imported.session)[1].id)[0].id);
     row('import keeps the undo histories', h.past.length === 250 && h.future.length === 50 ? 'yes' : 'no', '', 'yes', h.past.length === 250 && h.future.length === 50);
+    /* Every take says the written voice, the singer and the octave, also after export and import as JSON. */
+    {
+      const D = new m.FileStore('studio-d', 'area-d'), part = { partId: 'P1', voice: '1' };
+      const anna = await m.saveVoice(D, { v: 1, name: 'Anna', tendencies: [], strengths: { center: 0.7, drift: 0.3, timing: 0.5, leveling: 0.5 }, takes: 0 });
+      const michal = await m.saveVoice(D, { v: 1, name: 'Michał', tendencies: [], strengths: { center: 0.7, drift: 0.3, timing: 0.5, leveling: 0.5 }, takes: 0 });
+      const s = await m.createSession(D, { title: 'Dwa wiersze', mode: 'free', tracks: [{ name: 'S', role: 'lead', part, voice: michal, transpose: -12 }, { name: 'S', role: 'lead', part, voice: anna }] });
+      for (const track of [s.tracks[0], s.tracks[0], s.tracks[1]]) await m.saveTake(D, { session: s.id, track, channels: [audios[0].slice(0, SR)], sr: SR, at: 0, latencyMs: 0, driftPpm: 0, device }, opts);
+      /* The row changes afterwards: its takes keep theirs. */
+      await m.updateTrack(D, s.tracks[0], { transpose: 0 });
+      const E = new m.FileStore('studio-e', 'area-e'), back = await m.importSessionZip(E, await m.sessionZip(D, s.id));
+      const say = (st, id) => m.sessionTracks(st, id).flatMap((t) => m.trackTakes(st, t.id).map((x) => `${x.doc.sung?.part?.partId}/${x.doc.sung?.part?.voice} ${m.studioIndex(st).voices.get(x.doc.sung?.voice)?.doc.name} ${x.doc.sung?.transpose}`)).join('; ');
+      const was = say(D, s.id), is = say(E, back.session);
+      row('export and import: every take says voice, singer and octave (the row changed since)', is, '', 'P1/1 Michał -12 twice; P1/1 Anna 0', was === is && is === 'P1/1 Michał -12; P1/1 Michał -12; P1/1 Anna 0');
+    }
+    /* Two singers on one voice, both finished: one file each, equally long; one more correction, and the row says so. */
+    {
+      const D = new m.FileStore('studio-f', 'area-f'), part = { partId: 'P1', voice: '1' };
+      const s = await m.createSession(D, { title: 'Dwoje', mode: 'free', tracks: [{ name: 'S', role: 'lead', part, transpose: -12 }, { name: 'S', role: 'lead', part }] });
+      const [low, high] = s.tracks, tone = (seconds, hz) => q24(Float32Array.from({ length: Math.round(seconds * SR) }, (_, i) => 0.2 * Math.sin((2 * Math.PI * hz * i) / SR)));
+      const a = await m.saveTake(D, { session: s.id, track: low, channels: [tone(4, 220)], sr: SR, at: -0.25, latencyMs: 0, driftPpm: 0, device }, opts);
+      const b = await m.saveTake(D, { session: s.id, track: low, channels: [tone(4, 330)], sr: SR, at: 0.5, latencyMs: 0, driftPpm: 0, device }, opts);
+      const c = await m.saveTake(D, { session: s.id, track: high, channels: [tone(9.3, 440)], sr: SR, at: 0.1, latencyMs: 0, driftPpm: 0, device }, opts);
+      await m.updateTrack(D, low, { comp: { segments: [{ take: a.id, from: 0, to: 2, fadeMs: 0 }, { take: b.id, from: 2, to: 4.4, fadeMs: 20 }] } });
+      const render = async (id) => { const t = m.studioIndex(D).takes.get(id).doc, x = await m.loadTakeAudio(D, t, opts); return { audio: x.channels[0], sr: x.sr, at: t.at }; };
+      const state = (id) => m.finishedState(m.studioIndex(D), id).kind, was = state(low), input = { render, songEnd: null, codec };
+      const one = await m.finishVoice(D, low, input), first = await m.finishedAudio(D, one, codec);
+      await m.finishVoice(D, high, input);
+      const docs = () => s.tracks.map((id) => m.studioIndex(D).tracks.get(id).doc.finished), now = docs(), xs = await Promise.all(now.map((f) => m.finishedAudio(D, f, codec)));
+      const freq = (x, at) => { const i = Math.round((at + 1) * SR); let n = 0; for (let k = i; k < i + SR / 2; k++) if (x[k] <= 0 && x[k + 1] > 0) n += 1; return n * 2; };
+      const grown = first.every((v, i) => v === xs[0][i]) && xs[0].slice(first.length).every((v) => v === 0);
+      row('two singers on one voice, both finished: one file each, from the same moment, equally long', `${xs.map((x) => (x.length / SR).toFixed(2)).join(' s, ')} s from ${now.map((f) => f.from).join(', ')}`, '', 'the same twice; the shorter one only longer by silence', xs[0].length === xs[1].length && now[0].from === now[1].from && now[0].to === now[1].to && grown);
+      row('the finished voice is the chosen version: takes, cut and place', `${freq(xs[0], 1)} Hz, ${freq(xs[0], 3)} Hz, ${freq(xs[1], 3)} Hz`, '', '220, 330, 440 Hz', Math.abs(freq(xs[0], 1) - 220) <= 2 && Math.abs(freq(xs[0], 3) - 330) <= 2 && Math.abs(freq(xs[1], 3) - 440) <= 2);
+      const done = state(low);
+      await m.updateTake(D, a.id, { edits: { v: 1, notes: { n1: { centerOffsetCents: -20 } }, regions: [] } });
+      const after = state(low), other = state(high);
+      const E = new m.FileStore('studio-g', 'area-g'), back = await m.importSessionZip(E, await m.sessionZip(D, s.id)), there = m.sessionTracks(E, back.session).map((t) => m.finishedState(m.studioIndex(E), t.id).kind).join(', ');
+      const filesBefore = D.files.size;
+      await m.finishVoice(D, low, input);
+      row('in work → finished → one more correction → changed since then → renewed; the old file is gone', `${was} → ${done} → ${after} (the other: ${other}) → ${state(low)}; ${D.files.size - filesBefore} files more`, '', 'work → finished → changed (finished) → finished; 0', was === 'work' && done === 'finished' && after === 'changed' && other === 'finished' && state(low) === 'finished' && D.files.size === filesBefore);
+      row('export and import keep the finished voices and what they are', there, '', 'changed, finished', there === 'changed, finished');
+      const takesKept = m.trackTakes(D, low).length === 2;
+      await m.removeTrack(D, low);
+      row('the takes stay; a deleted row takes its finished file along', takesKept && !D.files.has(m.studioIndex(D).tracks.get(high).doc.finished.file.file + 'x') ? `${D.files.size} files` : 'no', '', '2 (one take, one finished voice)', takesKept && D.files.size === 2);
+    }
     let refused = '';
     try { await m.importSession(C, { format: 'recreatio.cantorium.session', version: 99, session: {} }); } catch (e) { refused = e.code ?? String(e); }
     row('a newer export version is refused, not guessed', refused, '', 'newerFormat', refused === 'newerFormat');
-  }
-
-  /* -- publish a mix to a Library collection -------------------------------------------------------------------------------------- */
-  {
-    const mixAudio = q24(audios[0].map((x, i) => 0.5 * (x + audios[2][i] + audios[3][i])));
-    const filesBefore = L.files.size;
-    const entryId = await m.publishToLibrary(A, L, {
-      session: created.id, mix: { channels: [mixAudio, mixAudio], sr: SR }, codec, wholeLabel: 'Tutti',
-      stems: [leadId, harmId, bassId].map((track, i) => ({ track, audio: { channels: [audios[[0, 2, 3][i]]], sr: SR } }))
-    });
-    const rec = L.own(entryId);
-    const tracks = m.recordingTracks(rec.data);
-    const ok = rec.kind === 'work' && rec.data.workType === 'recording' && rec.data.piece === piece.id && tracks.length === 4 && tracks[0].role === 'whole'
-      && tracks.slice(1).every((t) => t.role === 'part') && tracks.map((t) => t.label).join() === 'Tutti,Lead,Harmony,Bass'
-      && tracks.every((t) => t.file !== null && L.files.has(t.file.file) && t.file.library === L.libraryId) && L.files.size === filesBefore + 4;
-    row('publish: a Library recording with the whole and 3 voice tracks, files sealed into the Library', `${tracks.length} tracks (${tracks.map((t) => t.role).join('/')})`, '', 'whole + 3 parts', ok);
-    const published = m.studioIndex(A).sessions.get(created.id).doc.published ?? [];
-    row('publish: the session records where its mix went (the Library stores no link back)', published.length === 1 && published[0].entryId === entryId && JSON.stringify(rec.data).indexOf(created.id) < 0 ? 'yes' : 'no', '', 'yes', published.length === 1 && published[0].entryId === entryId && JSON.stringify(rec.data).indexOf(created.id) < 0);
   }
 
   /* -- a take recovered after a crash --------------------------------------------------------------------------------------------- */

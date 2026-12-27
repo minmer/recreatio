@@ -135,7 +135,7 @@ function StudioPage({ me, studio, library, page, session, areaName, rest }: {
   }
   return (
     <Suspense fallback={fallback}>
-      <SessionScreen me={me} studio={studio} sessionId={session.id} modeWord={rest[1]} trail={rest.slice(2)} canWrite={canWrite} />
+      <SessionScreen key={session.id} me={me} studio={studio} sessionId={session.id} modeWord={rest[1]} trail={rest.slice(2)} canWrite={canWrite} />
     </Suspense>
   );
 }

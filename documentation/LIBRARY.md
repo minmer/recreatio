@@ -413,7 +413,7 @@ Texts on pages come from the Scriptorium (`writing`, `writings` — SCRIPTORIUM.
 can read its library; a reader who cannot sees "Tej biblioteki nie widzisz". A module whose library has gone shows a
 notice instead of an error.
 
-## The shelf: one search, four entrances (2026-12-25)
+## The shelf: one search, its entrances (2026-12-25)
 
 The Library list page shows, above the libraries, **one search over everything I can read** and four entrance cards —
 only when something finished exists; a Library with only books looks as before. Address `library/polka/…`
@@ -426,6 +426,8 @@ everything is read from the open stores of all my areas (writing stores, Liturgi
 - **A sentence** (`polka/zdanie`, 2026-12-26): the second mode of the same search — do these words stand in something published,
   and where (SCRIPTORIUM.md, "Check a sentence"). The answer is what a visitor gets from my public Scriptoria; hits of the
   other circles stand under it, marked.
+- **Songbooks** (`polka/spiewniki`, 2026-12-27): the finished songbooks ([LITURGY.md](LITURGY.md) "Songs and songbooks"); the
+  search finds one by name and a song in it by number, first line or any line. Without a finished one there is no such entrance.
 - **Temat** (`polka/temat[/<node>]`): the nodes of an index structure of kind theme (my questions); a question's page
   lists its explanations by chapter with ▶ where a recording exists, then sermons, booklets and articles on it. When
   the question names towers of a world (`about`), one button „Ucz się” at the end opens the world at the one next tower
@@ -490,7 +492,7 @@ select groups the kinds under „Teksty i wystąpienia” and „Muzyka”). The
 
 | kind | what it is | its own fields |
 |---|---|---|
-| `piece` — Utwór muzyczny | the piece as such: what one names when asked „what is this?” | composer, lyricist, arrangement, translation of the words, other titles and incipit, catalogue number (KV 618, BWV 147), key, voicing, genre, year written, language, lyrics |
+| `piece` — Utwór muzyczny | the piece as such: what one names when asked „what is this?” | composer, lyricist, arrangement, translation of the words, other titles and incipit, catalogue number (KV 618, BWV 147), key, voicing, genre, year written, language, and `words`: the hymn in Liturgia that holds its words (2026-12-27; the old field `lyrics` is only shown where it still holds something, with a button that moves it, [LITURGY.md](LITURGY.md) "Songs and songbooks") |
 | `score` — Nuty | an edition of the notation | its piece, composer, lyricist, arrangement, editors, edition, volume, publisher, place, year, catalogue number, ISMN, pages, binding, size, shelf number — and its **files** |
 | `recording` — Nagranie | a performance | its piece, performers (a choir, a conductor, soloists), album and track number, arrangement, key, voicing, other titles, duration, publisher, year — and its **tracks** |
 | `album` — Płyta, album | a CD or album of recordings | performers, publisher, year, catalogue number, duration, shelf number |
@@ -568,13 +570,7 @@ the same library changes nothing.
 
 **Built for what comes later** (not built now; the data is ready):
 
-1. **A player on a public page that plays the voices together.** A page module will take a recording. It plays its
-   parts (`partsOf`: tracks with role `part` and a file) in sync, one volume and mute or solo per voice, so a singer
-   hears all voices or practises one. The whole (`wholeOf`) plays alone. Visitors of a public area open the files
-   sealed under its published key (`/library/{id}/file/{fileId}/sealed`), as they open its entries. Moving a recording
-   into a public library carries its files.
-   Still to decide then: a shared start offset per track (if files do not start together), and whether the score is
-   shown beside the player.
+1. A page module with the voices of a recording (the player exists, "Voices of a recording" below; a page links to the song's address).
 2. **Listening cards in Cogita.** A card template will play a recording from a moment and ask for the piece:
    - choosing among several pieces (wrong answers from other pieces of the same library or genre), or typing the
      title;
@@ -590,16 +586,62 @@ the same library changes nothing.
 The Cantorium (CANTORIUM.md) records against the Library's scores and publishes into it; the Library stores nothing of the
 Cantorium.
 
+- 2026-12-27: sheet music that everybody in the studio can read is used where it stands, without a copy; finished voices are
+  published line by line ("Voices of a recording" below).
 - **„Nagraj w Cantorium”** stands at every MusicXML file (.musicxml, .xml, .mxl) of a `score` work (`MusicFiles.tsx`). It opens
-  `#/workspace/cantorium/nowa?nuty=<library>~<entry>~<item>`. The new session copies that file, sealed in the studio, and keeps
+  `#/workspace/cantorium/nowa?nuty=<library>~<entry>~<item>`. The new session uses that file where it stands (a sealed copy only where not everybody in the studio can read it) and keeps
   `{ libraryId, entryId, fileId, version }` and the file's SHA-256, so it always knows which version it was recorded against.
 - **„Nagrania w Cantorium”** under the files of a score lists the sessions of every studio this account may read that recorded
   against this work, each with its tracks and takes and whether it used the current score file
   (`cantorium/links/ScoreRecordings.tsx` over `cantorium/store/refs.ts`, loaded lazily; nothing is stored in the Library).
   Readers who cannot open a studio see nothing of it.
-- **Publishing a mix** makes an ordinary `recording` work: the mix as the whole track, stems as voice tracks, linked to its
-  `piece` when one is chosen (`cantorium/store/publish.ts`). From then on it is a Library recording like any other: Cogita
-  episodes and pages use it, and moving it moves its files.
+- **Publishing** makes or feeds an ordinary `recording` work (`cantorium/store/publish.ts`): one per song and Library, a line per finished
+  voice, a ready mix beside them when wished. It is a Library recording like any other: Cogita episodes and pages use it, and
+  moving it moves its files.
+
+### Voices of a recording (2026-12-27, 0162)
+
+A track of a recording that names its written voice is a **line**. Fields of an item of `tracks` beside `id`, `label`, `role`, `file`:
+
+| field | what |
+|---|---|
+| `voice` | the written voice in words ("Sopran"); it makes the track a line |
+| `part` | the voice of the score (`<part>/<voice>`), for the order and for the words |
+| `singer` | the name that may stand here; absent: "Singer 1, 2 …" |
+| `transpose` | semitones from the written notes (−12: an octave lower) |
+| `date`, `gain` | when it was finished; suggested loudness in dB (every voice alone at −23 LUFS) |
+| `listen` | the small copy for listening (MP3 128 kbit/s mono); `file` stays the lossless one |
+| `lead`, `seconds` | seconds in the file before the first beat; its length. All lines of a song begin and end together |
+| `sung` | `yes` on a ready mix: singers are heard in it, though it is no single voice |
+
+The recording also names its `score` and the file of it (`scoreFile`). All are optional: older recordings open as before, and their
+parts play together too when there are at least two. **Replacing a file by hand** drops `listen`, `lead` and `seconds`, which belonged to the old one.
+
+**One page, one player** (`library/voices/`: `RecordingVoices.tsx` on the entry's page and the song's sheet, `SongPage.tsx` at
+`#/piesn/<collection>/<recording>` without an account where the area is public). A row per written voice; first one singer each; another
+singer, several at once, nobody, "without my voice" and "only my voice" while it plays, the place stays. The words and the notes
+(karaoke bars) move along when the recording names a score the reader can open. The link carries the choice (`glosy`, `tryb`, `moj`,
+`t`); lines of a narrower circle are left out of it, and the page says so.
+
+**Together to the sample** (`voiceEngine.ts`): every voice is one decoded buffer on one clock, all started at one moment of it; nothing can
+run apart. The gap an MP3 begins with is taken out by comparing the decoded with the written length (decoders differ). Only the chosen
+voices are loaded. When another choice is ready while it plays, all voices start again together at the running place and fade into each other:
+one that joined by itself came 40 ms late on a busy machine (Firefox), started together they stay together. Limit 10 ms at the beginning and after three minutes; measured
+less than 0.01 ms in Edge and Firefox.
+
+**Circles.** A line stands once. A narrower circle adds lines through its addition (`items.tracks`); whoever reads both sees one
+song, the private lines marked, everybody else no trace of them. "Show this voice to …" moves the line and its files outwards and back.
+
+**A voice is a person** (`consent.ts`, `Library.Voices.cs`, table `library_voice`). A public area shows a voice only when it was declared: this
+file holds the voice of a singer who agreed. The singer is a hash made in the studio's browser; the service never learns who. A
+writer declares with `POST /workspace/library/{id}/voices` (`singer`, `agreed: true`, `files`); a mix with finished voices of others in it names their files instead
+(`of`), and the service takes their singers over. The opening of a public collection (`/library/{id}/open`) lists the declared files; a
+visitor's browser shows no other voice or mix. Imports, moves, additions and hand-made entries go through the same check before saving (`mayStandThere`).
+`POST /workspace/library/voices/withdraw` takes every file of one singer away where the caller may write, mixes included; where they may not, the
+declaration goes, so visitors no longer get it. An older service refuses a declaration, and then nothing is published.
+
+Checks: `app-voices-check.mjs` (areas `voices` and `base` of `app-cantorium-check.mjs`), `browser/ui-voices.mjs` (the dialog, the page, the
+offset in Edge and Firefox; `VOICES_LONG=1`: three minutes without a break), `Api.Tests/VoiceChecks.cs` (LocalDB).
 
 ## Quotes from a book
 
@@ -720,6 +762,8 @@ area, and nothing of other areas), chooses how long it lasts (a week, a month, t
     view at its entry).
 
 ## Circles: collections that belong together (2026-12-25)
+
+The rule behind it holds for every part and is written in [ARCHITECTURE.md](ARCHITECTURE.md), "Public is the base".
 
 A **circle** is an ordinary collection (Library, Scriptorium; the model takes any store) that says it belongs to
 wider ones. Rights stay with the areas: who reads a collection reads its area, nothing else decides. A thing stands

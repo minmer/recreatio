@@ -1,12 +1,12 @@
 /**
  * 2026-12-25 — A NEW SESSION (documentation/CANTORIUM.md "Data model", order §7 "Studio · Sessions"): title, work and number (the
  * studio home groups by them), score or free singing. A score comes from a MusicXML file (.musicxml / .mxl / .xml, read by
- * `music/score/mxl.ts`) or from a `score` work of the Library (its current file preselected; `libraryScores.ts`); either way the
- * session keeps a sealed copy with its SHA-256 (`store/sessions.ts` `attachScore`), a Library score also where it came from. The
+ * `music/score/mxl.ts`) or from a `score` work of the Library (its current file preselected; `libraryScores.ts`): sheet
+ * music of the base stays there and is only named, everything else becomes a sealed copy of the session (`store/score.ts`). The
  * tracks start one per voice with a role from the voice's name (`sessionDraft.ts`), every one editable; doubles, vocal percussion and
  * harmonies are added by hand. The mix starts with the defaults per role (`dsp/mix/chain.ts` `defaultChain` / `defaultBus`).
  *
- * Made in this order: the session with its tracks and mix in one write → the doubles' guides → the score copy. When the score copy
+ * Made in this order: the session with its tracks and mix in one write → the doubles' guides → the score. When the score
  * fails the session is removed again (a session that says "score" without a file would be a half thing). A double's guide starts
  * at tightness 0.6 with endings and consonants aligned (the editor changes it).
  */
@@ -24,10 +24,11 @@ import { WorkButton } from '../../ui/WorkButton';
 import { Icon } from '../../ui/icons';
 import type { TrackRole } from '../dsp/types';
 import { DEFAULT_SETTINGS } from '../store/model';
-import { attachScore, createSession, deleteSession, updateTrack } from '../store/sessions';
+import { attachScore } from '../store/score';
+import { createSession, deleteSession, updateTrack } from '../store/sessions';
 import type { OpenStudio } from '../store/studio';
 import { errorWords } from './errors';
-import { libraryLink, libraryScoreFiles, scoreFileOf, type ScoreFileChoice } from './libraryScores';
+import { chooseScore, libraryScoreFiles, scoreFileOf, type ScoreFileChoice } from './libraryScores';
 import { draftKey, isScoreName, orderedTracks, titleFrom, tracksFromScore, type DraftTrack } from './sessionDraft';
 import { DEFAULT_FREE, METERS, withFreeMeter, type FreeMeter } from './session/sessionScore';
 import { ROLES, slotColor, voiceClass, voiceSlot } from './voices';
@@ -163,7 +164,7 @@ export function NewSession({ me, studio, onClose, onMade, preset }: {
         if (id !== undefined && guide !== undefined) await updateTrack(store, id, { guide: { track: guide, ...GUIDE } });
       }
       if (mode === 'score' && chosen !== null) {
-        await attachScore(store, result.id, chosen.file, chosen.library === undefined ? { from: 'import' } : { from: 'library', library: libraryLink(chosen.library) });
+        await (chosen.library === undefined ? attachScore(store, result.id, chosen.file, { from: 'import' }) : chooseScore(studio, result.id, chosen.file, chosen.library));
       }
       onMade(result.id);
     } catch (e) {

@@ -65,7 +65,7 @@ export interface ReviewChange extends ListPatch {
 const same = (a: unknown, b: unknown): boolean => canonicalJson(a ?? null) === canonicalJson(b ?? null);
 
 /** A short print of a value: whether it is still what a step left behind. */
-function printOf(value: unknown): string {
+export function printOf(value: unknown): string {
   const s = canonicalJson(value ?? null);
   let a = 0x811c9dc5, b = 0x9e3779b9;
   for (let i = 0; i < s.length; i += 1) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b + c, 0x85ebca6b) ^ (b >>> 13); }

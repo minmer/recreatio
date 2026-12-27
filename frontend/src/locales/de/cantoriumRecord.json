@@ -82,7 +82,9 @@
       "done": "analysiert",
       "failed": "Analyse fehlgeschlagen",
       "unavailable": "wird beim Öffnen analysiert"
-    }
+    },
+    "sheet": "frühere Noten {version}",
+    "sheetHint": "Gesungen aus „{name}“, bevor die Sitzung neuere Noten bekam. Der Take wird weiter an jenen Noten gemessen."
   },
   "hear": {
     "title": "In meinen Kopfhörern, während ich singe",
@@ -149,20 +151,10 @@
     "skip": "Jetzt nicht"
   },
   "after": {
-    "saving": {
-      "one": "Der Take wird gespeichert",
-      "other": "{count} Bahnen werden gespeichert"
-    },
     "saved": {
       "one": "Take gespeichert",
       "other": "{count} Bahnen gespeichert"
     },
-    "failed": {
-      "one": "Der Take konnte nicht gespeichert werden",
-      "other": "Die {count} Bahnen konnten nicht gespeichert werden"
-    },
-    "failedBody": "{why} Der Take bleibt auf diesem Computer; die Seite des Studios bietet an, ihn erneut zu speichern.",
-    "progress": "{pct} % gespeichert",
     "dropped": "{ms} ms konnten nicht rechtzeitig weitergegeben werden und fehlen.",
     "missing": "{ms} ms wurden mit Stille gefüllt.",
     "lanes": {
@@ -173,7 +165,8 @@
     "removeBleed": "Das Übersprechen entfernen",
     "keep": "So behalten, wie aufgenommen",
     "cleaned": "Ein bereinigter Take wurde neben dem Original gespeichert; er spielt jetzt.",
-    "cleanedNote": "Übersprechen entfernt"
+    "cleanedNote": "Übersprechen entfernt",
+    "phase": { "undecided": "Behalten?", "saving": "Wird gespeichert", "waiting": "Auf diesem Gerät behalten", "discarded": "Verworfen" }
   },
   "devices": {
     "title": "Geräte",
@@ -259,5 +252,26 @@
     },
     "sharp": "im Mittel {cents} Cent zu hoch",
     "flat": "im Mittel {cents} Cent zu tief"
+  },
+  "decide": {
+    "title": { "one": "1 Aufnahme wartet auf deine Entscheidung", "other": "{count} Aufnahmen warten auf deine Entscheidung" },
+    "titleDone": "Eben entschieden",
+    "note": "Sie liegen nur auf diesem Gerät. Nichts wird hochgeladen oder gelöscht, bevor du es sagst.",
+    "play": "Anhören",
+    "pause": "Anhalten",
+    "keep": "Behalten",
+    "discard": "Verwerfen",
+    "again": "Verwerfen und noch einmal singen",
+    "best": "Nur den besten behalten",
+    "discardAll": "Alle verwerfen",
+    "allAgain": "Alle verwerfen und noch einmal singen",
+    "delete": "Entf",
+    "discarded": { "one": "Verworfen. Du kannst es noch {count} Minute lang zurückholen.", "other": "Verworfen. Du kannst es noch {count} Minuten lang zurückholen." },
+    "back": "Zurückholen",
+    "saving": "Wird gespeichert, {pct} %",
+    "kept": "Behalten.",
+    "waiting": "Auf diesem Gerät behalten. Es kommt in dein Konto, sobald das geht. {why}",
+    "later": "Auf diesem Gerät behalten; hochgeladen wird, sobald das geht.",
+    "verdict": { "wait": "Wird angehört …", "first": "Der erste Take hier", "clear": "Deutlich besser", "better": "Besser als das, was jetzt spielt", "similar": "Etwa wie jetzt", "notYet": "Noch nicht" }
   }
 }

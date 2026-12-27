@@ -39,6 +39,8 @@ public static partial class Cogita
         /* 2026-12-23 (§14.6) — wer allein mit dem Link da ist, ist mit seinem Ende draußen, auch während der 20 s des Raums. */
         var presence = StillIn(await LiveRoom.PresenceAsync(ctx, db, connection, id, cred), cred);
         if (presence is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej sesji nie ma."); return; }
+        /* 2026-12-27 (0161) — together: only so many devices as their owner allows. */
+        if (await TogetherRoomAsync(connection, presence, LiveRoom.ParticipantOf(ctx), ctx.RequestAborted) is { } full) { await Fail(ctx, full.Status, full.Message); return; }
         /* 2026-12-02 — in Zawody zählt die Kennung aus dem Geheimnis des Geräts (niemand meldet sich als ein anderer an). */
         if (presence.Session.State is "running" or "paused" or "lobby") LiveRoom.Mark(id, presence, EntrantOf(ctx) ?? LiveRoom.ParticipantOf(ctx));
 
@@ -68,7 +70,8 @@ public static partial class Cogita
             }
         }
 
-        var (present, hostAgo) = LiveRoom.Read(id);
+        var together = presence.Session.Kind == Together;
+        var (present, hostAgo) = LiveRoom.Read(id, together ? TogetherPresentFor : null);
         await ctx.Response.WriteAsJsonAsync(new
         {
             session = Told(presence.Session, presence.Host), events, last,
@@ -77,6 +80,8 @@ public static partial class Cogita
             {
                 now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 hostAgo,
+                /* 0161 — how long a device without a WebSocket waits before it asks again. */
+                every = together ? TogetherEvery(present.Count) : (int?)null,
                 present = presence.Host ? present.Select(p => new { participant = p.Participant, ago = p.Ago }).ToArray() : null
             }
         });
@@ -211,6 +216,13 @@ public static partial class Cogita
             parsed.Add((eventId, kind, role, person, presence.SeatId, e.Epoch, sealedBytes, plain));
         }
 
+        /* 2026-12-27 (0161) — together: only the leader writes, and only sealed. */
+        if (presence.Session.Kind == Together && TogetherRefuses(presence.Host, parsed.Select(e => (e.Kind, e.Sealed is not null, e.Plain is not null))) is { } refusal)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, refusal);
+            return;
+        }
+
         /* 2026-12-02 (0146) — Zawody: wer antwortet, ist der, den sein Gerät nennt; höchstens 30 (Cogita.Contest.cs). */
         if (presence.Session.Kind == "contest" && await ContestGateAsync(ctx, connection, presence, parsed) is { } refused)
         {
@@ -237,6 +249,7 @@ public static partial class Cogita
         }
 
         await BroadcastAsync(hub, id, rows, ctx.RequestAborted);
+        if (presence.Session.Kind == Together) await KeepNewestAsync(connection, id, rows, ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { events = rows.Select(r => new { eventId = Ids.ToText(r.Id), seq = r.Seq }) });
     }
 
@@ -261,6 +274,13 @@ public static partial class Cogita
 
         var state = (body.State ?? presence.Session.State).Trim();
         if (!States.Contains(state)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieznany stan sesji."); return; }
+        /* 0161 — together: its end takes the text with it. */
+        if (presence.Session.Kind == Together && state is ("finished" or "closed"))
+        {
+            await EndTogetherAsync(connection, hub, presence.Session, ctx.RequestAborted);
+            await ctx.Response.WriteAsJsonAsync(Told(presence.Session with { State = "closed" }, true));
+            return;
+        }
         /* 0147 — das Ende einer vorübergehenden Sitzung steht fest. */
         var ends = presence.Session.HostRoleId is null ? null : body.EndsAt;
         byte[]? title = null;

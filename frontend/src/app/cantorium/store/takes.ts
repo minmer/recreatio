@@ -15,10 +15,11 @@ import { isUuid } from '../../library/library';
 import { newId } from '../../core/ids';
 import { isObject } from '../../core/jsonKit';
 import { EMPTY_EDITS, type EditList } from '../dsp/types';
-import { REVIEW, SESSION, TAKE, TRACK, type DeviceProfile, type SessionDoc, type TakeDoc, type TrackDoc } from './model';
+import { REVIEW, SESSION, TAKE, TRACK, type DeviceProfile, type SessionDoc, type SungAs, type TakeDoc, type TrackDoc } from './model';
 import { reviewWithoutTake } from './review';
 import { audioFile, checkChannels, FLAC_CODEC, levelOf, readAudio, type AudioCodec, type DecodedAudio } from './audio';
 import { filesOfDoc, mustGet, refOf, saveOf, studioIndex, StudioError, type Doc } from './docs';
+import { sungAs } from './sung';
 
 /* -- Saving a take ------------------------------------------------------------------------------------------------------------ */
 
@@ -41,6 +42,10 @@ interface NewTake {
   readonly bleed?: TakeDoc['bleed'];
   readonly edits?: EditList;
   readonly aligned?: boolean;
+  /** What it was sung as (default: what its row says now). */
+  readonly sung?: SungAs;
+  /** Its sound, already as a file. */
+  readonly file?: File;
   /** An id chosen before (a recovered take keeps the id it was recorded under). */
   readonly id?: string;
 }
@@ -80,7 +85,7 @@ export async function saveTake(store: LibraryStore, take: NewTake, options: Save
   const bits = take.bits ?? 24;
   const codec = options.codec ?? FLAC_CODEC;
   const level = take.peakDb === undefined || take.clipped === undefined ? levelOf(take.channels) : null;
-  const file = await audioFile(take.channels, take.sr, bits, 'take', codec);
+  const file = take.file ?? await audioFile(take.channels, take.sr, bits, 'take', codec);
   const ref = await store.upload(file, options.onProgress, options.signal);
   const id = take.id ?? newId();
   const doc: TakeDoc = {
@@ -88,7 +93,8 @@ export async function saveTake(store: LibraryStore, take: NewTake, options: Save
     latencyMs: take.latencyMs, driftPpm: take.driftPpm, device: take.device,
     peakDb: take.peakDb ?? level!.peakDb, clipped: take.clipped ?? level!.clipped,
     recordedAt: take.recordedAt ?? new Date().toISOString(), edits: take.edits ?? EMPTY_EDITS, accepted: [], rejected: [],
-    ...(take.bleed === undefined ? {} : { bleed: take.bleed }), ...(take.aligned === undefined ? {} : { aligned: take.aligned })
+    ...(take.bleed === undefined ? {} : { bleed: take.bleed }), ...(take.aligned === undefined ? {} : { aligned: take.aligned }),
+    sung: take.sung ?? sungAs(track.doc)
   };
   try {
     const now = mustGet(studioIndex(store).tracks, take.track);
@@ -169,6 +175,7 @@ interface RecoveredTake {
   readonly driftPpm?: number;
   readonly peakDb?: number;
   readonly clipped?: boolean;
+  readonly sung?: SungAs;
 }
 
 /**
@@ -239,7 +246,7 @@ export async function saveRecoveredTake(
     id, session, track, channels: recovered.channels, sr: recovered.sr, at: where.at ?? num(j.at) ?? 0, latencyMs,
     driftPpm: num(recovered.driftPpm) ?? 0, device,
     ...(recovered.peakDb === undefined || recovered.clipped === undefined ? {} : { peakDb: recovered.peakDb, clipped: recovered.clipped }),
-    ...(recordedAt === undefined ? {} : { recordedAt })
+    ...(recordedAt === undefined ? {} : { recordedAt }), ...(recovered.sung === undefined ? {} : { sung: recovered.sung })
   }, { ...options, activate: false });
   return { take, already: false };
 }

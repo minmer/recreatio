@@ -1,0 +1,100 @@
+{
+  "books": "Liederbücher",
+  "new": "Neues Liederbuch",
+  "newTitle": "Name eines Liederbuchs oder eines Abends",
+  "title": "Name des Liederbuchs",
+  "scriptorium": "In welchem Skriptorium",
+  "collection": "Sammlung",
+  "back": "Zurück zum Liederbuch",
+  "nothing": "Hier gibt es noch nichts zu zeigen.",
+  "missing": "Hier nicht lesbar",
+  "missingNote": "Der Text wurde entfernt oder liegt in einer Sammlung, die du nicht siehst.",
+  "missingSome": {
+    "one": "{count} Stück lässt sich nicht zeigen und fehlt.",
+    "other": "{count} Stücke lassen sich nicht zeigen und fehlen."
+  },
+  "count": {
+    "one": "{count} Lied",
+    "other": "{count} Lieder"
+  },
+  "items": {
+    "one": "{count} Stück",
+    "other": "{count} Stücke"
+  },
+  "allFields": "Alle Felder",
+  "print": "Heft drucken",
+  "noPrint": "Drucken ist nicht erlaubt für: {list}. Das bestimmt die Ausgabe des Textes.",
+  "find": "Nummer, Liedanfang oder eine Zeile",
+  "findAll": "Ein Lied in allen Sammlungen finden",
+  "notFound": "Nichts gefunden.",
+  "empty": "Noch keine Lieder. Füge unten das erste hinzu.",
+  "drag": "Verschieben: {title}",
+  "dragHint": "Ziehen oder Pfeiltasten benutzen",
+  "movedTo": "{title}: Platz {at} von {n}",
+  "numberOf": "Nummer von {title}",
+  "numberAll": "Ab 1 nummerieren",
+  "numberAsk": "Jedes Lied bekommt seine Nummer nach der Reihenfolge der Liste. Die jetzigen Nummern werden ersetzt.",
+  "change": "Ändern: {title}",
+  "stanzasAre": "Strophen {list}",
+  "stanzas": "Strophen, die hier gesungen werden",
+  "version": "Fassung",
+  "heading": "Überschrift hier",
+  "remove": "Aus dem Liederbuch nehmen",
+  "removeAsk": "„{title}“ aus diesem Liederbuch nehmen? Der Text selbst bleibt.",
+  "ownText": "eigener Text",
+  "itsPage": "Die Seite dieses Textes",
+  "itsText": "Den Text öffnen",
+  "itsDay": "Der Tag im Kalender",
+  "beside": "Davor und danach",
+  "add": "Hinzufügen",
+  "addOne": "Hinzufügen",
+  "addAgain": "Noch einmal hinzufügen",
+  "every": "Auch Lesungen, Gebete und Psalmen",
+  "noLiturgy": "Hier ist keine Sammlung der Liturgie offen.",
+  "day": "Tag",
+  "hour": "Hore",
+  "kinds": {
+    "song": "Ein Lied",
+    "hour": "Eine Hore",
+    "own": "Eigener Text",
+    "heading": "Eine Überschrift"
+  },
+  "noSongs": "Noch keine Lieder in dieser Sammlung.",
+  "noScriptorium": "Ein Liederbuch liegt in einem Skriptorium. Du schreibst noch in keinem.",
+  "ticked": {
+    "one": "{count} angehakt",
+    "other": "{count} angehakt"
+  },
+  "untick": "Alle abwählen",
+  "take": "Nehmen: {title}",
+  "make": {
+    "one": "Aus diesem Lied ein Liederbuch machen",
+    "other": "Aus diesen {count} ein Liederbuch machen"
+  },
+  "music": {
+    "versions": "Andere Fassungen des Textes",
+    "pieces": "Das Musikstück",
+    "scores": "Noten",
+    "recordings": "Aufnahmen"
+  },
+  "move": {
+    "why": "Dieses Stück hält seinen Text noch selbst. Er gehört in die Liturgie: dort lässt er sich vom Bildschirm singen und in Liederbücher stellen.",
+    "open": "Text in die Liturgie verschieben",
+    "noPlace": "Du schreibst noch in keiner Sammlung der Liturgie.",
+    "pointed": "Das Stück zeigt schon auf einen Text in der Liturgie. Nach dem Verschieben zeigt es auf den neuen.",
+    "newEdition": "Eine neue Ausgabe",
+    "editionName": "Name der Ausgabe",
+    "license": "Rechte (von wem ist der Text, darf man ihn nutzen)",
+    "needsEdition": "Nenne die Ausgabe und ihre Rechte, dann kommt die Vorschau.",
+    "same": "Ist es ein Lied, das dort schon steht?",
+    "another": "Nein, ein eigenes Lied",
+    "versionOf": "Ja, eine andere Fassung von: {title}",
+    "known": "Ein solches Lied steht dort schon:",
+    "takeIt": "Darauf zeigen und den Text hier leeren",
+    "preview": "So wird es dort stehen. Der Kehrvers steht einmal und wird nach jeder Strophe gesungen.",
+    "go": "Text verschieben",
+    "changed": "Der Text wurde inzwischen geändert. Hier wurde nichts entfernt: sieh dir die Vorschau noch einmal an.",
+    "provenance": "Text des Stücks „{title}“ aus der Bibliothek",
+    "edition": "Ausgabe"
+  }
+}

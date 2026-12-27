@@ -407,7 +407,7 @@
       },
       "songbook": {
         "what": "Śpiewnik, modlitewnik",
-        "how": "wybór: projekt, którego węzły wskazują pieśni i modlitwy (\"materials\" z \"ref\" i \"locator\") we własnej kolejności i z własnymi numerami, z wersją i zwrotkami; nie kopiuje słów"
+        "how": "wybór: projekt (\"projectType\": \"songbook\"), którego węzły wskazują pieśni, modlitwy i godziny (\"materials\" z \"ref\" i \"locator\") we własnej kolejności i z własnymi numerami (\"number\"), z wersją i zwrotkami; nie kopiuje słów. Wieczór to to samo. Gotowy stoi na półce"
       },
       "sources": {
         "what": "Książki, cytaty, autorzy",
@@ -427,7 +427,7 @@
       },
       "songWords": {
         "what": "Słowa pieśni",
-        "how": "jeszcze nie rozstrzygnięte: nic nowego na \"lyrics\" utworu i nigdy jednocześnie \"lyrics\" i hymnu w Liturgii"
+        "how": "hymn (\"text_resource\"), refren zapisany raz; dwie wersje to dwa wydania jednego dzieła. Utwór muzyczny wskazuje go przez \"words\"; \"lyrics\" utworu nie jest już używane"
       },
       "knowledge": {
         "what": "Co znaczy słowo, pytania, ścieżki, światy",

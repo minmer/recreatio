@@ -60,7 +60,7 @@ The owner: "The paths that went and the not went paths should be displayed direc
 isn't changing. The only thing, if a path is selected to get to a tower, then it's shown." So one list feeds both pictures
 (`regions/rgWays.ts` `groundWaysOf`): every strand of the trails, at every level and distance, with two marks per strand:
 
-- **walked** — a lane walked, or a road whose tower is conquered (a laboratory's road: the tower it comes from). The only thing about a way
+- **walked** — a lane walked, or a road whose tower is conquered (a laboratory's road: the tower it comes from): paved (section 4). The only thing about a way
   that changes, and only by walking it;
 - **lit** — a CHOSEN way to a tower: the way the learner is on (or the picked step of the strip), the way asked for ("Show the way"), the
   path picked from its tower.
@@ -80,7 +80,7 @@ Focus, zoom, a chosen tower, a story, a mode, an open box: nothing else is asked
 
 The paths' end with the distance from the focus and at the island; the gold edge when a tower is merely tapped; the pale walked part of a
 way; the coloured lines of stories, lessons and the self-study flow (flags, stops and checkpoints stay); the foundation's links, the hubs'
-spokes, a laboratory's docking lines; paved stone and its kerb; locks, arrows, parted lines and the progress along a lane in the simple map,
+spokes, a laboratory's docking lines; paved stone and its kerb (back since 2026-12-27, section 4); locks, arrows, parted lines and the progress along a lane in the simple map,
 its glow under the pointer; the picker's hidden paths in grey; the red line along the next step's path (its ring stays, W8).
 
 Kept from 2026-12-26 (morning): **a path keeps its place** — left in the middle, it opens again at the slide where it was left, its box says so
@@ -89,17 +89,21 @@ conquered tower its questions come from, with no such tower nothing is marked.
 
 ## 4. The look (`m3Own.pathLook`, `pathLook2d`, `WAY_W`, `WAYS_GLSL`)
 
-- **Every way is sandy earth trodden into the grass**, as in the photo: light 0.82 / 0.06 / 78°, dark 0.63 / 0.05 / 74° (OKLCh); on the flat 2D land
+- **A way not walked yet is sandy earth trodden into the grass**, as in the photo: light 0.82 / 0.06 / 78°, dark 0.63 / 0.05 / 74° (OKLCh); on the flat 2D land
   the same earth with the lightness taken from the land. Its edge is frayed by the same blades as the grass, the middle barer, the grass
   beside it a little pressed. No outline, one colour on every ground.
-- **Walked** is the same earth **a little** more worn: lighter, 6 instead of 5 units wide. No stone, no kerb.
+- **Walked is paved and twice as wide** (2026-12-27, the owner: "if a path was gone, then it should be a paved path, and this paved path should be
+  around 2 times wider than the normal path. So that you see clearly that after longer learning the whole map gets more civilized"):
+  10 instead of 5 units, light warm grey stones of every shape with joints between two rows of kerb (`m3Ways.paving`), a firm edge. The stones
+  appear when one is a few pixels large (`PAVING`); from afar it is one even light band, at least 3.6 px wide (`WAY_MIN_PAVED_PX`) against
+  2 px. In 2D: kerb, stone, joints across and along. Where a trodden way meets a paved one the stones go through.
 - **Chosen**: the choice's gold on the same line, the same width.
 - Never thinner than `WAY_MIN_PX` (2 px), so the whole island shows its ways; reckoned across the way, so one running away from the eye does
   not grow wider.
 - A way goes on over the line of a border.
 
 `app-wm-paths-look-check` measures earth, worn, chosen, borders and frontier against each other and every ground, light and dark, 3D and 2D, also
-under colour blindness (walked and not walked at least 4 and at most 16 apart: told apart, but one family).
+under colour blindness (walked and not walked at least 4 apart in colour; the paving and the double width tell them apart, too).
 
 ## 5. The stories' routes: curved, bundled, faded (2026-12-25)
 

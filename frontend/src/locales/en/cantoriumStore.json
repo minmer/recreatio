@@ -15,7 +15,14 @@
     "noJson": "The file is not readable JSON.",
     "recoveredNoTrack": "Choose the session and the track for this take.",
     "trackOfOtherSession": "The track belongs to another session.",
-    "noGzip": "This browser cannot unpack the analysis (no gzip)."
+    "noGzip": "This browser cannot unpack the analysis (no gzip).",
+    "noConsent": "Somebody heard here has not agreed yet. Without a yes the voice stays inside.",
+    "notFinished": "“{name}” is not finished yet.",
+    "publishedElsewhere": "“{name}” already stands in a Library where you may not write, and a voice stands only once.",
+    "voiceInside": "“{name}” in this mix is a voice of a narrower circle. Whoever looks after it there decides whether it goes further.",
+    "scoreGone": "This version of “{name}” is no longer in the Library.",
+    "scoreAway": "“{name}” lies in a Library and is not on this device yet. It opens with a network.",
+    "voiceOld": "“{name}” is in this mix in an older version. Take the new one or take the voice out, then publish."
   },
   "importWarnings": {
     "takeWithoutAudio": "Take “{take}” came without its audio and was left out.",

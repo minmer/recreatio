@@ -15,7 +15,14 @@
     "noJson": "Plik nie jest czytelnym JSON-em.",
     "recoveredNoTrack": "Wybierz sesję i ścieżkę dla tego ujęcia.",
     "trackOfOtherSession": "Ścieżka należy do innej sesji.",
-    "noGzip": "Ta przeglądarka nie umie rozpakować analizy (brak gzip)."
+    "noGzip": "Ta przeglądarka nie umie rozpakować analizy (brak gzip).",
+    "noConsent": "Ktoś, kogo tu słychać, jeszcze się nie zgodził. Bez zgody głos zostaje w środku.",
+    "notFinished": "„{name}” nie jest jeszcze gotowy.",
+    "publishedElsewhere": "„{name}” jest już w Bibliotece, w której nie możesz pisać, a głos stoi tylko raz.",
+    "voiceInside": "„{name}” w tym miksie to głos z węższego kręgu. Czy pójdzie dalej, decyduje ten, kto się nim tam opiekuje.",
+    "scoreGone": "Tej wersji „{name}” nie ma już w Bibliotece.",
+    "scoreAway": "„{name}” leży w Bibliotece i nie ma jej jeszcze na tym urządzeniu. Otworzy się z siecią.",
+    "voiceOld": "„{name}” jest w tym miksie w starszej wersji. Weź nową albo wyjmij głos, potem opublikuj."
   },
   "importWarnings": {
     "takeWithoutAudio": "Ujęcie „{take}” przyszło bez dźwięku i zostało pominięte.",

@@ -165,6 +165,8 @@ await ReleaseChecks.RunAsync(Check);
 await ClassChecks.RunAsync(Check);
 await CommunityChecks.RunAsync(Check);
 await SessionLinkChecks.RunAsync(Check);
+/* 2026-12-27 (0161) — pray and sing together: who writes, how many devices, what stays, what the end takes with it. */
+await TogetherChecks.RunAsync(Check);
 await ChatDeleteChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 1 (PEOPLE-AND-GROUPS.md §17): signed changes of pages, modules, menus; message record version 2. */
 await ChangeChecks.RunAsync(Check);
@@ -178,6 +180,8 @@ await GroupChecks.RunAsync(Check);
 await OwnKeysChecks.RunAsync(Check);
 /* 2026-12-25 (0151) — my own notes and forgetting (Library & Scriptorium, package 5). */
 await NotesChecks.RunAsync(Check);
+/* 0162 — the voice of a singer who was not asked never becomes public. */
+await VoiceChecks.RunAsync(Check);
 /* 2026-12-26 — many entries into another base of the same area in one step, and kinds= of a learner's own lists (COGITA-WORLDS.md). */
 await MoveTogetherChecks.RunAsync(Check);
 /* 2026-12-25 — 0153: whom an appointment names; one household by its id. */

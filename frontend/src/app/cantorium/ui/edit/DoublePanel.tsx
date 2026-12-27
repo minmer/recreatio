@@ -18,6 +18,7 @@ interface DoubleProps {
   readonly track: Doc<TrackDoc>;
   /** The session's other tracks (the guide is one of them). */
   readonly others: readonly Doc<TrackDoc>[];
+  readonly nameOf: (trackId: string) => string;
   /** The guide take the alignment would use (null: the guide track has no take). */
   readonly guideTake: string | null;
   readonly aligned: boolean;
@@ -47,7 +48,7 @@ export function DoublePanel(p: DoubleProps) {
         <span>{t('cantoriumEdit.double.guide')}</span>
         <select value={guideId} disabled={!p.editable} onChange={(e) => keep({ track: e.target.value })}>
           <option value="" disabled>{t('cantoriumEdit.double.pick')}</option>
-          {p.others.map((o) => <option key={o.id} value={o.id}>{o.doc.name}</option>)}
+          {p.others.map((o) => <option key={o.id} value={o.id}>{p.nameOf(o.id)}</option>)}
         </select>
       </label>
       <label className="ct-ed-macro">

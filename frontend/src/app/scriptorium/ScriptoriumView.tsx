@@ -32,7 +32,7 @@ import { ReplaceEditions } from './sermons/ReplaceEditions';
 import { CollectionSetImport } from '../library/CollectionSetImport';
 import { TidyUp } from '../library/TidyUp';
 import { useMissingGate, usePlanOnce } from '../library/MissingLinks';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
 import { AreaPick } from '../areas/AreaPick';
@@ -66,6 +66,9 @@ import { PackagePanel } from './sermons/pictures/PackagePanel';
 import { SermonsView } from './sermons/SermonsView';
 import { structuresOf } from './sermons/sermonModel';
 import { WritingEditor } from './WritingEditor';
+import { BOOK_ROUTES, isSongbook, newSongbook } from './songbook/kind';
+
+const SongbookView = lazy(() => import('./songbook/SongbookView').then((m) => ({ default: m.SongbookView })));
 import { stepText } from './work/GuideBar';
 import { NewWork } from './work/NewWork';
 import { BalanceBar } from './work/OverviewView';
@@ -249,7 +252,10 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
   if (failed !== null && !store.loaded) return <p className="wk-error">{failed}</p>;
   if (!store.loaded) return <p className="wk-lede">{t('scriptorium.view.opening')}</p>;
 
-  if (isUuid(first)) return <WritingEditor me={me} who={who} store={store} library={library} entryId={first} kind={store.get(first)?.kind ?? null} trail={trail.slice(1)} />;
+  /* 2026-12-27 — a songbook is a selection and has a page of its own; „All fields" and everything else opens the editor as before. */
+  const chosen = isUuid(first) ? store.get(first) : undefined;
+  if (chosen !== undefined && isSongbook(chosen) && BOOK_ROUTES.includes(trail[1])) return <Suspense fallback={<Loading />}><SongbookView me={me} store={store} library={library} book={chosen} trail={trail.slice(1)} /></Suspense>;
+  if (isUuid(first)) return <WritingEditor me={me} who={who} store={store} library={library} entryId={first} kind={store.get(first)?.kind ?? null} trail={chosen !== undefined && isSongbook(chosen) && trail[1] === 'dane' ? [] : trail.slice(1)} />;
   if (first === 'nowy' && isWritingKind(trail[1] ?? '')) {
     return <WritingEditor me={me} who={who} store={store} library={library} entryId={null} kind={trail[1]!} preset={presetFrom(trail[2])} />;
   }
@@ -317,7 +323,7 @@ export function WorksList({ store, library }: { store: LibraryStore; library: Op
    * stand below with what they hold and open on their page in Kazania → Cykle. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const series = useMemo(() => new Set(structuresOf(store).map((m) => m.project.id)), [store, revision]);
-  const rows = useMemo(() => store.ofKind('project').filter((p) => !series.has(p.id)).map((p) => workSummary(p, store))
+  const rows = useMemo(() => store.ofKind('project').filter((p) => !series.has(p.id) && !isSongbook(p)).map((p) => workSummary(p, store))
     .sort((a, b) => b.lastAt.localeCompare(a.lastAt) || store.title(a.project).localeCompare(store.title(b.project), t.locale)),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [store, revision, series]);
@@ -349,8 +355,36 @@ export function WorksList({ store, library }: { store: LibraryStore; library: Op
           ))}
         </ul>
       )}
+      <Songbooks store={store} library={library} />
       <SeriesList store={store} libraryId={library.libraryId} />
     </>
+  );
+}
+
+/** 2026-12-27 — songbooks and evenings: selections, not works with progress; a new one opens empty. */
+function Songbooks({ store, library }: { store: LibraryStore; library: OpenLibrary }) {
+  const t = useT();
+  const [title, setTitle] = useState(''), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
+  const books = store.ofKind('project').filter(isSongbook);
+  if (books.length === 0 && !library.writes) return null;
+  const make = async () => {
+    setBusy(true); setFailed(null);
+    try {
+      const book = newSongbook(title, []);
+      await store.saveAll(book.inputs);
+      window.location.hash = viewPath('scriptorium', library.libraryId, book.id);
+    } catch (e) { setFailed(e instanceof WorkspaceError ? e.message : t('common.failed')); setBusy(false); }
+  };
+  return (
+    <section data-songbooks={books.length}>
+      <h2 className="wk-h2">{t('songbook.books')}</h2>
+      {books.length > 0 && <ul className="works-list">{books.map((b) => <li key={b.id} className="works-item"><a className="works-title" href={viewPath('scriptorium', library.libraryId, b.id)}>{store.title(b)}</a></li>)}</ul>}
+      {library.writes && <form className="lib-toolbar" onSubmit={(e) => { e.preventDefault(); if (title.trim() !== '' && !busy) void make(); }}>
+        <input value={title} placeholder={t('songbook.newTitle')} aria-label={t('songbook.newTitle')} onChange={(e) => setTitle(e.target.value)} />
+        <button type="submit" className="wk-btn wk-btn-quiet" disabled={busy || title.trim() === ''}>{t('songbook.new')}</button>
+      </form>}
+      {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+    </section>
   );
 }
 

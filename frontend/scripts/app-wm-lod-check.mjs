@@ -142,7 +142,7 @@ const big = (() => {
   const base = big.scene.lanes[0];
   const lane = (o) => ({ ...base, ...o });
   /* 2026-12-26 (the owner: "all the paths are staying for all time. It isn't changing"; replaces: thinner, dashed, bolder by state) — a lane's
-     state is only a word now; what the grass shows is the same for all, the walked ones a little more worn. */
+     state is only a word now; what the grass shows is the same for all, the walked ones paved. */
   const tone = (o, f = null) => SC.laneStroke(lane(o), f).tone;
   check('lanes: the word for each state', [tone({ state: 'locked', style: 'new' }), tone({ state: 'travelled', style: 'walked' }), tone({ state: 'idle', style: 'known' }), tone({ state: 'grow', style: 'new' })], ['locked', 'walked', 'known', 'new']);
   const f = { remaining: new Set(['x']), done: new Set([base.section]), current: null };

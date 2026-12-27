@@ -557,6 +557,8 @@ export interface OpenRead {
   readonly nameSealed: string;
   readonly nameEpoch: number;
   readonly entries: readonly SealedEntry[];
+  /** 0162 — the files of singers who agreed to be heard by everyone; an older service does not say it (then none are shown). */
+  readonly voices?: readonly string[] | null;
 }
 
 /** Eine öffentliche Bibliothek lesen — viele Kennungen in Stücken zu 50 (der öffentliche Weg kennt kein `pick`). */
@@ -566,7 +568,7 @@ export async function loadOpen(libraryId: string, since: string | null, ids?: re
   let head: OpenRead | null = null;
   const got = await pickEntries(ids, null, async (chunk) => { const r = await call<OpenRead>(path(entriesQuery(null, chunk))); head ??= r; return r; });
   const first = head as OpenRead | null;
-  return { libraryId, areaId: first?.areaId ?? '', nameSealed: first?.nameSealed ?? '', nameEpoch: first?.nameEpoch ?? 0, now: got.now, entries: got.entries };
+  return { libraryId, areaId: first?.areaId ?? '', nameSealed: first?.nameSealed ?? '', nameEpoch: first?.nameEpoch ?? 0, now: got.now, entries: got.entries, voices: first?.voices ?? null };
 }
 
 /** Wo diese Einträge liegen — nur die, die dieser Browser lesen darf; die anderen fehlen in der Antwort. */
