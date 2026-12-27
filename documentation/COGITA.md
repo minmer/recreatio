@@ -3075,6 +3075,29 @@ connections in both directions, own fields, „Forget what I know about this per
   export of a base, the AI snapshot (refused) or the class screen; only `people/sectionsAll.ts` imports it.
   Check: `scripts/app-notes-content-check.mjs`.
 
+## Map telemetry (2026-12-27, 0164)
+
+Every device that opens the world map tells how long it took and what went wrong, so that a slow phone can be understood from outside.
+Sent by `worldmap/wmTelemetry.ts`, kept by `Cogita/MapTelemetry.cs` in `app.map_telemetry`, read by everybody at `#/telemetria`
+(`telemetry/TelemetryPage.tsx`; the same as JSON: `GET /telemetry/map?days=7`, at most 60 days and 1000 reports).
+
+| kind | when | what |
+| --- | --- | --- |
+| `load` | 4 s after the map opened | the four phases, the time since the page was opened, program files / server data / pictures fetched, the calculation of the map, preparing 3D, the first 3D picture, the size of the world, tasks that blocked the page |
+| `move` | after 20 s of moving, and when the page is left | the time between pictures in 3D (middle, 95 %, worst, share over 50 ms), the drawing of the simple map, blocking tasks, slow taps |
+| `error` | at once, each reason once per page | the 3D map gave up, a phase failed, the map's program did not arrive, nothing stood after 45 s |
+| `left` | the page was left after more than 3 s of loading | the phase it was in |
+| `crash` | on the next page of the same tab | the page before ended without a word while the map loaded or stood (mostly too little memory) |
+
+- `problem` names the main cause: the longest phase (`slow-world`, `slow-map`, `slow-progress`, `slow-draw`, or `slow-app` before the map), or what
+  made moving hard (`slow-frames`, `slow-drawing`, `blocked`, `slow-taps`). A load under 3 s has none.
+- **Anonymous, because everybody may read it**: numbers and technical words from a fixed list (`Keys` in the service; the check compares both sides).
+  No account, name, base, answer or page address; the sender's address only limits the number of reports, in memory. `visit` is a random number of
+  one page load. Rows go after 60 days.
+- The map never waits for it and never shows its failures; no cookie; nothing is sent in development or under automation
+  (`localStorage['wm-telemetry'] = 'on'` for a check). Blocking tasks, memory and the network are told by Chrome-like browsers only.
+- Check: `scripts/app-wm-telemetry-check.mjs`.
+
 ## Appendix A — definitions kept from the former specification
 
 The code cites these four sections of the removed `CogitaAim.md` (“Cogita — Final Post-Recreation Product Specification”). They are quoted here unchanged so that the citations keep a target.

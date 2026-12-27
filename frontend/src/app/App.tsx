@@ -69,6 +69,7 @@ const AiConnect = lazy(() => import('./aiAccess/AiConnect').then((m) => ({ defau
 const AiUpload = lazy(() => import('./aiAccess/AiUpload').then((m) => ({ default: m.AiUpload })));
 const SharedFile = lazy(() => import('./phone/SharedFile').then((m) => ({ default: m.SharedFile })));
 const ReportPage = lazy(() => import('./reports/ReportPage').then((m) => ({ default: m.ReportPage })));
+const TelemetryPage = lazy(() => import('./telemetry/TelemetryPage').then((m) => ({ default: m.TelemetryPage })));
 const AloneShell = lazy(() => import('./shell/AloneShell'));
 
 /** Wie lange die Frage nach dem Konto dauern darf, bevor die SMS ohne es aufgehen. */
@@ -369,6 +370,11 @@ export function App() {
   /* 2026-12-27 — the page of a song: its voices to choose, its words and sheet music, for everybody who may read it. */
   if (address.route === 'piesn') {
     return <PublicFrame><Suspense fallback={<Loading />}><SongPage address={address} /></Suspense></PublicFrame>;
+  }
+
+  /* 2026-12-27 (0164) — how the map loads and moves on people's devices: anonymous numbers, for everybody. */
+  if (address.route === 'telemetria') {
+    return <PlainFrame><Suspense fallback={<Loading />}><TelemetryPage /></Suspense></PlainFrame>;
   }
 
   if (address.route === 'zglos') {

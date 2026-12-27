@@ -1,0 +1,12 @@
+/* 2026-12-27 — #/telemetria: the reports of the map. */
+.tm-page { display: grid; gap: 1rem; min-width: 0; }
+.tm-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.tm-row .wk-btn { min-height: 44px; }
+.tm-scroll { overflow-x: auto; }
+.tm-table { border-collapse: collapse; font-size: var(--wk-text-sm); }
+.tm-table th, .tm-table td { padding: 0.4rem 0.75rem 0.4rem 0; text-align: left; border-bottom: 1px solid var(--wk-line-strong); }
+.tm-table th { font-weight: 600; color: var(--wk-muted); }
+.tm-list { list-style: none; margin: 0; padding: 0; }
+.tm-list li { border-bottom: 1px solid var(--wk-line-strong); }
+.tm-list summary { min-height: 44px; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: center; cursor: pointer; font-size: var(--wk-text-sm); }
+.tm-pre { margin: 0 0 0.75rem; overflow-x: auto; font-size: var(--wk-text-sm); }

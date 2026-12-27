@@ -26,6 +26,7 @@ import type { LearnerLoading } from '../holders';
 import type { Learner } from '../learn';
 import type { CogitaCtx } from '../ui';
 import { allDone, NO_FACTS, phasesOf, worldScreenLoadId, type LoadFacts, type Phase, type PhaseId } from './worldLoad';
+import { loadBegun, mapFailed } from './wmTelemetry';
 import './worldLoading.css';
 
 /** Whose progress loads: the own, a place's (a link), or a named person's. */
@@ -95,6 +96,10 @@ export function WorldLoading({ id, facts, whose, retry, actions, mode, leaving =
   const fraction = now?.fraction ?? null;
   useEffect(() => { setStage(id, { state, line, fraction }); }, [id, state, line, fraction]);
   const slot = useCallback((el: HTMLDivElement | null) => setStage(id, { slot: el }), [id]);
+  /* 2026-12-27 — how long it takes on this device, or what failed (`wmTelemetry.ts`). */
+  useEffect(() => loadBegun(id), [id]);
+  const failedPhase = now?.status === 'failed' ? now.id : null;
+  useEffect(() => { if (failedPhase !== null) mapFailed(`phase-${failedPhase}`); }, [failedPhase]);
   return (
     <LoadPanel id={id} title={t('cogitaWorldLoad.title')} readyText={t('cogitaWorldLoad.ready')} offline={facts.offline} actions={actions} mode={mode} leaving={leaving}
       className="cg-wl" mark="world" {...(held && mode === 'over' && !leaving ? { instead: <div ref={slot} data-early-slot="" /> } : {})}
@@ -106,6 +111,7 @@ export function WorldLoading({ id, facts, whose, retry, actions, mode, leaving =
 export class WorldChunkBoundary extends Component<{ readonly children: ReactNode; readonly fallback: (retry: () => void) => ReactNode; readonly onRetry: () => void }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { mapFailed('code'); }
   render() {
     if (!this.state.failed) return this.props.children;
     return this.props.fallback(() => { this.setState({ failed: false }); this.props.onRetry(); });

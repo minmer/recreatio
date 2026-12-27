@@ -260,15 +260,28 @@ export function slowFallback(): boolean {
 /** Test harnesses (headless browsers render WebGL in software): accept a software context there. */
 const softwareOk = (): boolean => (globalThis as { __wmGlSoftware?: boolean }).__wmGlSoftware === true;
 
+/** The graphics chip's name as the browser tells it (2026-12-27, `wmTelemetry.ts`); read while `glSupport` has a context anyway. */
+let gpu = '';
+export const gpuName = (): string => gpu;
+function gpuOf(gl: WebGL2RenderingContext): string {
+  try {
+    const plain = String(gl.getParameter(gl.RENDERER) ?? '');
+    if (plain !== '' && !/^(webkit )?webgl$/i.test(plain)) return plain;
+    const more = gl.getExtension('WEBGL_debug_renderer_info');
+    return more === null ? plain : String(gl.getParameter(more.UNMASKED_RENDERER_WEBGL) ?? plain);
+  } catch { return ''; }
+}
+
 /** Can this device draw the full map? null: yes; otherwise why not (asked once per page load: it opens short-lived contexts). */
 export function glSupport(): 'nowebgl' | 'blocked' | null {
   try {
     const c = document.createElement('canvas');
     const strict = c.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
-    if (strict !== null) { strict.getExtension('WEBGL_lose_context')?.loseContext(); return null; }
+    if (strict !== null) { gpu = gpuOf(strict); strict.getExtension('WEBGL_lose_context')?.loseContext(); return null; }
     const c2 = document.createElement('canvas');
     const any = c2.getContext('webgl2');
     if (any === null) return 'nowebgl';
+    gpu = gpuOf(any);
     any.getExtension('WEBGL_lose_context')?.loseContext();
     /* Only a software (or blocklisted) GPU: the simple map is smoother there. */
     return softwareOk() ? null : 'blocked';

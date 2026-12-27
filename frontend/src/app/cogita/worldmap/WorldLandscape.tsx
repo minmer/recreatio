@@ -129,6 +129,7 @@ import { lastPausedPath, pathPausedAt } from './pausedPath';
 import { readClassSession, readWorksheet } from '../layers/layers';
 import { labLevelFrom } from '../workspace/taskLevels';
 import { finishedTasks, isWorkshop, labStagesFor } from './model/labStage';
+import { loadDone } from './wmTelemetry';
 import './worldmap.css';
 
 /* 2026-12-22 (STAGE) — the places the world opens on the stage that the map does not need until they are entered. */
@@ -493,10 +494,11 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     const session = sessionOf(loadKey);
     const fade = session.shown && motion === 'full';
     session.finished = true;
+    loadDone(session, loadFacts, firstBuild.current);
     setGateOpen(true);
     if (fade) setLeaving(true);
     return undefined;
-  }, [loadedAll, gateOpen, asking, loadKey, motion]);
+  }, [loadedAll, gateOpen, asking, loadKey, motion]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!leaving) return undefined;
     const id = window.setTimeout(() => setLeaving(false), FADE_MS);

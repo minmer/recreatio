@@ -140,7 +140,10 @@ export const ROUTES = {
   razem: { slugged: false, needsIdentity: false },
 
   /* 2026-12-27 — A SONG FOR EVERYBODY WHO MAY READ IT: `#/piesn/<collection>/<recording>?glosy=…` (`library/voices/SongPage.tsx`), without an account. */
-  piesn: { slugged: true, needsIdentity: false }
+  piesn: { slugged: true, needsIdentity: false },
+
+  /* 2026-12-27 (0164) — HOW THE MAP LOADS on people's devices: anonymous numbers, for everybody (`telemetry/TelemetryPage.tsx`). */
+  telemetria: { slugged: false, needsIdentity: false }
 } as const satisfies Readonly<Record<string, RouteDef>>;
 
 export type Route = keyof typeof ROUTES;

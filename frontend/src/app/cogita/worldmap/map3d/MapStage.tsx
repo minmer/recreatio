@@ -25,11 +25,12 @@ import { GraphicsQuestion } from '../GraphicsQuestion';
 import { NO_NAMES, WorldPillars, type PillarsHandle, type PillarsProps, type PlayEvent } from '../WorldPillars';
 import { hourOf, keepLight, keptLight, mapPalette, type MapLight, type MapPalette } from '../wmDaylight';
 import { glSupportOnce, reportFrame, useFiguresWanted, useGraphics, type GlFailure } from '../wmGraphics';
+import { mapDraws, mapFailed, mapFrame, mapReady } from '../wmTelemetry';
 import type { RgTarget } from '../regions/rgDraw';
 import { noteMovingFrame, type GroundView } from '../regions/mapFeel';
 import type { Island } from '../regions/rgIsland';
 import { map3DInputOf } from './m3FromRegions';
-import type { Box, M3FailReason, M3Stats, Map3DInput } from './m3Types';
+import type { Box, M3FailReason, M3Ready, M3Stats, Map3DInput } from './m3Types';
 import { Map3D, type Map3DStoryHandle } from './Map3D';
 import { NO_INSET, type Inset, type InsetRef } from './m3Inset';
 
@@ -155,10 +156,11 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     return () => { keep(); window.removeEventListener('pagehide', keep); document.removeEventListener('visibilitychange', hidden); };
   }, [slot]);
 
-  const onReady = useCallback(() => { setReady(true); }, []);
+  const onReady = useCallback((r: M3Ready) => { setReady(true); mapReady(r); }, []);
   const onFail = useCallback((why: M3FailReason, detail?: string) => {
     setReady(false);
     lastError.current = detail ?? why;
+    mapFailed(`gl-${why}`, detail);
     if (why === 'lost' && !lostOnce.current) {
       /* Lost once: the simple map at once, a fresh 3D map (a new context) a second later; lost again → simple with a notice. */
       lostOnce.current = true;
@@ -169,7 +171,12 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     lastFallback.current = `${why}${detail === undefined ? '' : `: ${detail}`}`;
     setFailure(why);
   }, []);
-  const onFrameTime = useCallback((ms: number, now: number) => { reportFrame(ms, now); noteMovingFrame(now); }, []);
+  const onFrameTime = useCallback((ms: number, now: number) => { reportFrame(ms, now); noteMovingFrame(now); mapFrame(ms); }, []);
+
+  /* 2026-12-27 — which picture this device draws, told to the telemetry when it asks (`wmTelemetry.ts`). */
+  const drawnBy = useRef({ mode: '', choice: '', notice: '' });
+  drawnBy.current = { mode: graphics.mode, choice: graphics.choice, notice: graphics.notice ?? '' };
+  useEffect(() => mapDraws(() => ({ ...drawnBy.current, stats: readyRef.current ? m3.current?.stats() ?? null : null })), []);
 
   /* -- Never an empty stage -------------------------------------------------------------------------------------------------- */
   useEffect(() => {

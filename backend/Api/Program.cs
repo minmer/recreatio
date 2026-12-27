@@ -196,6 +196,9 @@ AiMcpConnections.Map(app);
 
 /* 0109 — Cogita: Antworten und Kenntnis (versiegelt, an die Annahme), direkt veröffentlichte Bausteine, Sitzungen, Spiele. */
 Cogita.Map(app);
+
+/* 0164 — how the world map loads and moves on people's devices: anonymous numbers, readable for everybody. */
+MapTelemetry.Map(app);
 app.MapHub<CogitaHub>("/cogita/hub");
 
 /* 0067 — Powiadomienia: was neu ist, als Zahlen; Geräte für die App im Hintergrund. */

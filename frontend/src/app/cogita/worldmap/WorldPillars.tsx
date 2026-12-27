@@ -59,6 +59,7 @@ import { walkerAt, walkerHeight, walkersOf, WALKER_GREY } from './map3d/m3Walker
 import { drawFlower, drawGuardDot, drawGuardWall, drawLights, drawPerson, drawRunLight, drawTalkNow, TalkTrack } from './regions/rgGuardians';
 import { bannerPx, heldOfPlace, STAR_OPEN_PX, starOf, stoneOf } from './map3d/m3Banner';
 import { drawBannerSprite, drawStarOpen } from './regions/rgBanner';
+import { mapDraw } from './wmTelemetry';
 
 
 const FORE_FIRST = Math.sin((50 * Math.PI) / 180);
@@ -1833,7 +1834,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmRgBusy = rgBusy ? '1' : '';
     canvas.dataset.wmGraphics = 'simple';
     frames.current.count += 1;
-    frames.current.ms.push(performance.now() - t0);
+    const drawMs = performance.now() - t0;
+    frames.current.ms.push(drawMs);
+    mapDraw(drawMs);
     if (frames.current.ms.length > 600) frames.current.ms.splice(0, frames.current.ms.length - 600);
     canvas.dataset.wmFrame = String(frames.current.count);
     /* 2026-11-24 — für Prüfungen: wohin die Kamera schaut (geführt: dieselbe Mitte wie bei der Lehrerin). */

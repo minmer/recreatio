@@ -91,6 +91,12 @@ const inkOf = (p: M3Palette): Rgb => p.ink;
 
 export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onLost: () => void): M3Renderer | 'nowebgl' {
   let renderer: WebGLRenderer;
+  /* Asked once: the question waits until the graphics chip has finished everything. */
+  let samplesKnown: number | null = null;
+  const samplesOf = (): number => {
+    if (samplesKnown === null) { const gl = renderer.getContext(); samplesKnown = gl.getParameter(gl.SAMPLES) as number; }
+    return samplesKnown;
+  };
   try {
     renderer = new WebGLRenderer({
       canvas, antialias: true, alpha: false, powerPreference: tier === 'phone' ? 'low-power' : 'default',
@@ -415,7 +421,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const r = renderer.info.render, tw = towers.drawn();
       return {
         calls: r.calls, triangles: r.triangles, programs: renderer.info.programs?.length ?? 0, ms: lastMs, trees: trees.count(), tiles: ground.tiles(),
-        samples: renderer.getContext().getParameter(renderer.getContext().SAMPLES) as number, fine: lastModel?.terrain.fine != null, fineBorders: ground.fineBorderField() !== null,
+        samples: samplesOf(), fine: lastModel?.terrain.fine != null, fineBorders: ground.fineBorderField() !== null,
         banners: tw.banners, stars: tw.stars, starsOpen: tw.open, bannerPx: Number.isFinite(tw.minPx) ? Math.round(tw.minPx * 10) / 10 : null, bannerIds: tw.ids
       };
     },
