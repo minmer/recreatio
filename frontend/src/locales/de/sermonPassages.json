@@ -1,0 +1,29 @@
+{
+  "check": {
+    "twice": "„{title}“, Stellen: Die id \"{id}\" steht zweimal. Siehe guide-sermon.",
+    "noTime": "„{title}“, Stelle \"{id}\": \"from\" und \"to\" sind Sekunden, und \"to\" liegt nach \"from\". Siehe guide-sermon.",
+    "outside": "„{title}“, Stelle \"{id}\" ({at}) liegt außerhalb der Aufnahme ({length}). Siehe guide-sermon.",
+    "tooLong": "„{title}“, Stelle \"{id}\" ({at}) endet nach der Aufnahme ({length}); sie hört mit ihr auf.",
+    "noTarget": "„{title}“, Stelle \"{id}\" ({at}) zeigt auf nichts (\"on\").",
+    "boardUnknown": "„{title}“, Stelle \"{id}\": Die Tafel \"{board}\" gibt es weder in der Datei noch in einer offenen Basis. Siehe guide-sermon.",
+    "itemUnknown": "„{title}“, Stelle \"{id}\": Die Tafel „{board}“ hat kein Element \"{item}\". Sie hat: {has}. Siehe guide-sermon.",
+    "linkUnknown": "„{title}“, Stelle \"{id}\": Die Tafel „{board}“ hat keine Verbindung \"{link}\". Sie hat: {has}. Siehe guide-sermon.",
+    "coreNeeds": "„{title}“, Stelle \"{id}\" ist der Kern einer Antwort, aber was sie braucht, fehlt: {list}.",
+    "needs": "„{title}“, Stelle \"{id}\" braucht Stellen, die es nicht gibt: {list}.",
+    "quoteElsewhere": "„{title}“, Stelle \"{id}\": „{quote}“ steht nicht bei {at}; die nächste Stelle ist {nearest}.",
+    "quoteNowhere": "„{title}“, Stelle \"{id}\": „{quote}“ steht nirgends in den Untertiteln.",
+    "noQuote": "„{title}“, Stelle \"{id}\" ({at}) hat kein \"quote\"; ihr Ort lässt sich nicht prüfen.",
+    "noCues": "„{title}“: Es gibt Stellen, aber keine genauen Zeiten (\"cues\" oder \"vttPackage\"); die Zitate wurden nicht geprüft.",
+    "issueElsewhere": "„{title}“: Diese Fragen stehen an Stellen, aber nicht unter den \"issues\" des Textes: {list}.",
+    "kinds": "„{title}“: unbekannte \"kinds\": {list}. Bekannt: {all}."
+  },
+  "times": {
+    "missing": "Noch keine genauen Zeiten. Mit der Untertiteldatei der Aufnahme (VTT, SRT oder Whisper-JSON) finden Stellen ihren Platz auf die Zehntelsekunde.",
+    "there": "Genaue Zeiten: {count} Zeilen, bis {to}",
+    "take": "Aus der Untertiteldatei übernehmen",
+    "again": "Untertiteldatei neu lesen",
+    "file": "Datei wählen…",
+    "none": "In dieser Datei stehen keine Zeiten.",
+    "failed": "Die Datei ließ sich nicht lesen."
+  }
+}

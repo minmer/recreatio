@@ -27,7 +27,8 @@
     "vline": "Linia odniesienia {label}: x = {at}",
     "axisX": "oś x: {name}",
     "axisY": "oś y: {name}",
-    "series": "Serie: {names}"
+    "series": "Serie: {names}",
+    "board": "Tablica"
   },
   "warn": {
     "chartType": "Nieznany rodzaj wykresu „{type}” — narysowany jako kolumny (bar, hbar, line, stacked, share, scatter).",
@@ -118,7 +119,10 @@
     "cellB": "co znaczy",
     "mapTitle": "Polska",
     "mapPin": "Warszawa",
-    "mapLine": "Warszawa – Kraków"
+    "mapLine": "Warszawa – Kraków",
+    "boardTitle": "Jak do tego doszło",
+    "boardA": "pierwsza przyczyna",
+    "boardB": "druga przyczyna"
   },
   "insert": {
     "button": "Wstaw grafikę",
@@ -128,8 +132,9 @@
     "tree": "Drzewo (wcięte wiersze)",
     "timeline": "Oś czasu",
     "table": "Tabela",
-    "help": "Grafika to blok między liniami ```: ```chart, ```plot, ```diagram, ```tree, ```timeline, ```map. Podgląd poniżej pokazuje ją tak, jak zobaczą ją uczący się.",
-    "map": "Mapa (OpenStreetMap)"
+    "help": "Grafika to blok między liniami ```: ```chart, ```plot, ```diagram, ```tree, ```timeline, ```map, ```board. Podgląd poniżej pokazuje ją tak, jak zobaczą ją uczący się.",
+    "map": "Mapa (OpenStreetMap)",
+    "board": "Tablica (rzeczy i to, co je łączy)"
   },
   "map": {
     "zoomIn": "Przybliż",

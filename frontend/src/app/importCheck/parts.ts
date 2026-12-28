@@ -7,7 +7,7 @@
  */
 
 import type { MissingLink } from '../library/findName';
-import { missingCheckLines } from '../library/namePlaces';
+import { knowledgePlace, missingCheckLines } from '../library/namePlaces';
 import { t } from '../core/i18n';
 import { readDoc, restoreBase, type KnowledgeSnapshot } from './knowledge';
 import { thrown, type RawCheck } from './check';
@@ -30,6 +30,7 @@ import { planQuotes, type QuoteBase } from '../library/libraryQuotes';
 import { planScriptoriumImport } from '../scriptorium/scriptoriumJson';
 import { packageLines, packageWarnings, preparePackage } from '../scriptorium/sermons/package';
 import { candidateOf, planCombinedImport, splitKnowledge } from '../scriptorium/work/combinedImport';
+import { entryRefOf, passageLookOf } from '../scriptorium/sermons/passages/passageLook';
 import { readTemplate, templateError, type WorkTemplateDoc } from '../scriptorium/work/workTemplate';
 import { MemoryStore } from '../cogita/memoryBase';
 import { CogitaLibrary } from '../cogita/store';
@@ -172,13 +173,13 @@ export const checkLibrary = (doc: unknown): RawCheck => {
   return planned(NOTE_EMPTY(), () => planLibraryImport(read.value, UNSEEN));
 };
 
-export const checkScriptorium = async (doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>): Promise<RawCheck> => {
+export const checkScriptorium = async (doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>, libs?: readonly CogitaLibrary[]): Promise<RawCheck> => {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
   /* 2026-12-23 — a ZIP package (`scriptorium.json` + files, `sermons/package.ts`): the files it names, missing, unused. */
   if (packageFiles !== undefined) {
     const pack = preparePackage(read.value, packageFiles.map((path) => ({ path, size: 0 })), packageTexts === undefined ? {} : { texts: packageTexts });
-    const out = await checkScriptorium(pack.doc, base);
+    const out = await checkScriptorium(pack.doc, base, undefined, undefined, libs);
     return { ...out, changes: [...(out.changes ?? []), ...packageLines(pack.report)], warnings: [...(out.warnings ?? []), ...packageWarnings(pack.report)] };
   }
   /*
@@ -197,7 +198,11 @@ export const checkScriptorium = async (doc: unknown, base?: KnowledgeSnapshot, p
     const candidate = candidateOf(lib, base?.name ?? '');
     return withRemovals(planned(`${NOTE_EMPTY()} ${note}`, () => planCombinedImport(read.value, NO_ENTRIES, { bases: () => [candidate], onlyBase: true, emptyBase: true, places: () => [], complete: false })), read.value);
   }
-  return withRemovals(planned(NOTE_EMPTY(), () => planScriptoriumImport(read.value, NO_ENTRIES, { emptyBase: true, places: () => [], complete: false })), read.value);
+  /* 2026-12-27 — boards, cards and issues a sermon names: against the base (its snapshot, or the parts of a set before this one). */
+  const known = libs ?? (base === undefined ? [] : [(await restoreBase(base)).lib]);
+  const note = known.length === 0 ? NOTE_EMPTY() : `${NOTE_EMPTY()} ${t('importCheck.combinedBase', { base: base?.name ?? '' })}`;
+  const names = known.length === 0 ? {} : { entryRef: entryRefOf(known), boards: passageLookOf(known) };
+  return withRemovals(planned(note, () => planScriptoriumImport(read.value, NO_ENTRIES, { emptyBase: true, ...names, places: () => known.map((l) => knowledgePlace(l, base?.name ?? '', l.settings().handle ?? '')), complete: false })), read.value);
 };
 
 /**

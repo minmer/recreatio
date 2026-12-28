@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { EntryData, LibEntry } from '../../../library/libraryKinds';
-import { makePlayerBus, type PlayerBus } from '../playerBus';
+import { makePlayerBus, type PlayerBus, type PlayerNow } from '../playerBus';
 import { usePlayer, type PlayerHandle } from '../SermonPlayer';
 
 const EMPTY: EntryData = {};
@@ -39,13 +39,15 @@ export function useBlockPlayer(deliveries: ReadonlyMap<string, LibEntry>): Block
   const stretch = useRef<{ from: number; to: number | null; reached: boolean } | null>(null);
   const pending = useRef<number | null>(null);
 
-  const bus = useMemo(() => makePlayerBus({
+  const bus: PlayerBus & { set(now: PlayerNow): void } = useMemo(() => makePlayerBus({
     play(id, from, to) {
       stretch.current = { from, to, reached: false };
       if (id !== live.current.delivery) { pending.current = from; setChosen(id); return; }
       setPlayable(live.current.player.seek(from));
     },
-    pause() { live.current.player.media.current?.pause(); }
+    pause() { live.current.player.media.current?.pause(); },
+    /* a building block has no boards: only the first place is played */
+    playAll(pieces, at) { const p = pieces[at]; if (p !== undefined) bus.play(p.delivery, p.from, p.to); }
   }), []);
 
   useEffect(() => { bus.set({ delivery: delivery?.id ?? null, seconds: 0, playing: false }); }, [bus, delivery?.id]);

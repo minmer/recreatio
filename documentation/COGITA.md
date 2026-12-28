@@ -3137,6 +3137,8 @@ Sent by `worldmap/wmTelemetry.ts`, kept by `Cogita/MapTelemetry.cs` in `app.map_
   changes, `content` in `library/libraryStore.ts`); the learner's batches were taken in one by one, each copying all answers (now a page of them at once, `answers-in`); a resolution once lowered never came back (now one
   step up after 40 quick pictures, once per page), and pictures late because the page did something else no longer lower it (`LateFrames`); a map whose canvas was out of the page for a moment gave up (`detached`; now it
   waits). New names: `learner-copy`, `read-library-entries` and the like (words of the address only, never an id).
+  Each time the map came to rest it stood still for 0.2 to 0.5 s on slow devices: the finer raster of the fields around the middle (`fieldRaster`, now half the time and named `fine-raster`; where it still takes over 60 ms
+  the next one is coarser), and slow devices wait 450 instead of 180 ms before the picture at rest.
 - Check: `scripts/app-wm-telemetry-check.mjs` (parts: `load`, `broken`, `again`), `scripts/app-kept-rows-check.mjs`.
 
 ## Appendix A — definitions kept from the former specification

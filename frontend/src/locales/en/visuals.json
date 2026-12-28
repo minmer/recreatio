@@ -25,7 +25,8 @@
     "vline": "Reference line {label}: x = {at}",
     "axisX": "x axis: {name}",
     "axisY": "y axis: {name}",
-    "series": "Series: {names}"
+    "series": "Series: {names}",
+    "board": "Board"
   },
   "warn": {
     "chartType": "Unknown chart type “{type}” — drawn as columns (bar, hbar, line, stacked, share, scatter).",
@@ -116,7 +117,10 @@
     "cellB": "what it means",
     "mapTitle": "Poland",
     "mapPin": "Warsaw",
-    "mapLine": "Warsaw – Kraków"
+    "mapLine": "Warsaw – Kraków",
+    "boardTitle": "How it came about",
+    "boardA": "a first cause",
+    "boardB": "a second cause"
   },
   "insert": {
     "button": "Insert graphic",
@@ -126,8 +130,9 @@
     "tree": "Tree (indented lines)",
     "timeline": "Timeline",
     "table": "Table",
-    "help": "A graphic is a block between ``` lines: ```chart, ```plot, ```diagram, ```tree, ```timeline, ```map. The preview below shows it as learners will see it.",
-    "map": "Map (OpenStreetMap)"
+    "help": "A graphic is a block between ``` lines: ```chart, ```plot, ```diagram, ```tree, ```timeline, ```map, ```board. The preview below shows it as learners will see it.",
+    "map": "Map (OpenStreetMap)",
+    "board": "Board (things and how they are connected)"
   },
   "map": {
     "zoomIn": "Zoom in",

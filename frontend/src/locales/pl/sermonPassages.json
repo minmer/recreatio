@@ -1,0 +1,29 @@
+{
+  "check": {
+    "twice": "„{title}”, fragmenty: id \"{id}\" występuje dwa razy. Zob. guide-sermon.",
+    "noTime": "„{title}”, fragment \"{id}\": \"from\" i \"to\" to sekundy, a \"to\" jest po \"from\". Zob. guide-sermon.",
+    "outside": "„{title}”, fragment \"{id}\" ({at}) leży poza nagraniem ({length}). Zob. guide-sermon.",
+    "tooLong": "„{title}”, fragment \"{id}\" ({at}) kończy się po nagraniu ({length}); skończy się razem z nim.",
+    "noTarget": "„{title}”, fragment \"{id}\" ({at}) na nic nie wskazuje (\"on\").",
+    "boardUnknown": "„{title}”, fragment \"{id}\": tablicy \"{board}\" nie ma ani w pliku, ani w otwartej bazie. Zob. guide-sermon.",
+    "itemUnknown": "„{title}”, fragment \"{id}\": tablica „{board}” nie ma elementu \"{item}\". Ma: {has}. Zob. guide-sermon.",
+    "linkUnknown": "„{title}”, fragment \"{id}\": tablica „{board}” nie ma połączenia \"{link}\". Ma: {has}. Zob. guide-sermon.",
+    "coreNeeds": "„{title}”, fragment \"{id}\" jest rdzeniem odpowiedzi, ale brakuje tego, czego wymaga: {list}.",
+    "needs": "„{title}”, fragment \"{id}\" wymaga fragmentów, których nie ma: {list}.",
+    "quoteElsewhere": "„{title}”, fragment \"{id}\": „{quote}” nie stoi w {at}; najbliższe miejsce to {nearest}.",
+    "quoteNowhere": "„{title}”, fragment \"{id}\": „{quote}” nie ma nigdzie w napisach.",
+    "noQuote": "„{title}”, fragment \"{id}\" ({at}) nie ma \"quote\"; nie da się sprawdzić jego miejsca.",
+    "noCues": "„{title}”: są fragmenty, ale brak dokładnych czasów (\"cues\" albo \"vttPackage\"); cytatów nie sprawdzono.",
+    "issueElsewhere": "„{title}”: te zagadnienia są przy fragmentach, ale nie w \"issues\" tekstu: {list}.",
+    "kinds": "„{title}”: nieznane \"kinds\": {list}. Znane: {all}."
+  },
+  "times": {
+    "missing": "Nie ma jeszcze dokładnych czasów. Z plikiem napisów nagrania (VTT, SRT albo JSON z Whispera) fragmenty trafiają w swoje miejsce co do dziesiątej sekundy.",
+    "there": "Dokładne czasy: wierszy {count}, do {to}",
+    "take": "Weź z pliku napisów",
+    "again": "Wczytaj plik napisów ponownie",
+    "file": "Wybierz plik…",
+    "none": "W tym pliku nie ma czasów.",
+    "failed": "Nie udało się odczytać pliku."
+  }
+}

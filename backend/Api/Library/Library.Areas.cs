@@ -205,7 +205,7 @@ public static partial class Library
     /// entries with their old words) and the import records (with the old values to undo). Members of the area still read
     /// them; a visitor without an account does not, not even as a tombstone.
     /// </summary>
-    private const string HiddenFromVisitors = "N'trash', N'importlog'";
+    private const string HiddenFromVisitors = "N'trash', N'importlog', N'proposal'";
 
     /// <summary>2026-12-21 — darf dieser Rufer (oder jeder) diese Bibliothek lesen? Für die vorübergehende Sitzung einer Seite (<c>Cogita.Temporary.cs</c>).</summary>
     internal static async Task<bool> ReadableAsync(SqlConnection connection, Caller? caller, Guid id, Guid areaId, CancellationToken ct) =>

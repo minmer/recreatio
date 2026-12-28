@@ -379,7 +379,8 @@ export function planCutOf(read: ReadWorld, choice: CutChoice, options: PlanOptio
   for (const id of towers) home.set(id, sideOfTower(id));
   for (const e of own) {
     if (COMMON_KINDS.has(e.kind)) home.set(e.id, 'common');
-    else if (OWN_KINDS.has(e.kind) || (!isDocKind(e.kind) && !entities.has(e.id))) home.set(e.id, 'here');
+    /* 2026-12-27 — boards, their cards and issues are no part of a world that is cut: they stay */
+    else if (OWN_KINDS.has(e.kind) || (!isDocKind(e.kind) && !entities.has(e.id)) || e.kind === 'board' || lib.forBoards(entities.get(e.id)?.kinds ?? []) !== null) home.set(e.id, 'here');
     else if (net.tags.has(e.id) && !home.has(e.id)) home.set(e.id, 'common');
   }
   /** Where most of them are; equal: where the deepest is, `null` when that says nothing either. */

@@ -2,13 +2,14 @@
  * THE ONE PLAYER OF A SERMON PAGE (2026-12-23) — the page holds one `SermonPlayer` for the chosen delivery and gives every view a
  * `PlayerBus` (`playerBus.ts`): the views read the time with `usePlayerNow`, and ask `play(delivery, from, to)`. Asking for another
  * delivery chooses it first (the page's address keeps it); with `to`, the recording stops there (exactly one point's stretch) —
- * unless the listener moved away from the stretch by hand.
+ * unless the listener moved away from the stretch by hand. 2026-12-28 — several stretches (`playAll`): at the end of one the next begins, also
+ * in another recording.
  */
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import type { EntryData, LibEntry } from '../../../library/libraryKinds';
-import { makePlayerBus, type PlayerBus } from '../playerBus';
+import { makePlayerBus, type PlayedPiece, type PlayerBus } from '../playerBus';
 import { hasRecording } from '../sermonModel';
 import { usePlayer, type PlayerHandle } from '../SermonPlayer';
 
@@ -36,14 +37,23 @@ export function usePageBus(deliveries: readonly LibEntry[], chosen: string | nul
   /** The stretch asked for: stop at `to`; `reached` once the time is inside it. */
   const stretch = useRef<{ from: number; to: number | null; reached: boolean } | null>(null);
   const pending = useRef<number | null>(null);
+  const list = useRef<{ readonly pieces: readonly PlayedPiece[]; at: number } | null>(null);
+  const begin = useRef<(id: string, from: number, to: number | null) => void>(() => undefined);
+  begin.current = (id, from, to) => {
+    stretch.current = { from, to, reached: false };
+    if (id !== live.current.delivery) { pending.current = from; live.current.choose(id); return; }
+    live.current.player.seek(from);
+  };
 
   const bus = useMemo(() => makePlayerBus({
-    play(id, from, to) {
-      stretch.current = { from, to, reached: false };
-      if (id !== live.current.delivery) { pending.current = from; live.current.choose(id); return; }
-      live.current.player.seek(from);
-    },
-    pause() { live.current.player.media.current?.pause(); }
+    play(id, from, to) { list.current = null; begin.current(id, from, to); },
+    pause() { live.current.player.media.current?.pause(); },
+    playAll(pieces, at) {
+      const p = pieces[at];
+      if (p === undefined) return;
+      list.current = { pieces, at };
+      begin.current(p.delivery, p.from, p.to);
+    }
   }), []);
 
   /* another delivery in the player: the bus says so; a stretch asked for it starts now */
@@ -61,14 +71,18 @@ export function usePageBus(deliveries: readonly LibEntry[], chosen: string | nul
     if (st !== null) {
       const inside = seconds >= st.from - 1.5 && (st.to === null || seconds <= st.to + 1.5);
       if (inside && !st.reached) st.reached = true;
-      if (st.reached && st.to !== null && seconds >= st.to && seconds <= st.to + 1.5) { stretch.current = null; el?.pause(); }
-      else if (st.reached && !inside) stretch.current = null;
+      if (st.reached && st.to !== null && seconds >= st.to && seconds <= st.to + 1.5) {
+        const l = list.current;
+        const next = l?.pieces[l.at + 1];
+        stretch.current = null;
+        if (l !== null && next !== undefined) { l.at += 1; begin.current(next.delivery, next.from, next.to); } else { list.current = null; el?.pause(); }
+      } else if (st.reached && !inside) { stretch.current = null; list.current = null; }
     }
-    bus.set({ delivery: live.current.delivery, seconds, playing: el !== null && !el.paused });
+    bus.set({ delivery: live.current.delivery, seconds, playing: el !== null && !el.paused, ...(list.current === null ? {} : { piece: list.current.at }) });
   }, [bus]);
   const onPlaying = useCallback((playing: boolean) => {
     const el = live.current.player.media.current;
-    bus.set({ delivery: live.current.delivery, seconds: el?.currentTime ?? bus.now().seconds, playing });
+    bus.set({ delivery: live.current.delivery, seconds: el?.currentTime ?? bus.now().seconds, playing, ...(list.current === null ? {} : { piece: list.current.at }) });
   }, [bus]);
 
   return { bus, delivery, player, onTime, onPlaying };

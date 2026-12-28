@@ -20,6 +20,7 @@ import { pointAt, stretchesOf, type Stretch } from '../stretch';
 import { headingAttrs, leadingAttrs } from '../strands';
 import { segmentsOf, type Segment } from '../transcript';
 import { hasRecording } from '../sermonModel';
+import { boardsOfText } from '../passages/passages';
 
 /* -- Deliveries ---------------------------------------------------------------------------------------------------------- */
 
@@ -182,9 +183,12 @@ export function articleChunks(body: string): Chunk[] {
 
 /* -- Which view first -------------------------------------------------------------------------------------------------------- */
 
-/** Tafla when there is a plan; else the transcript of a recording; else the article; else the plan (to start writing). */
+/** 2026-12-28 — a text that names boards of a knowledge base (`cogita/boards/ui/SermonBoards.tsx`): its Tafla is the walk through them. */
+export const hasBoardsOf = (text: LibEntry): boolean => boardsOfText(text.data).length > 0;
+
+/** Tafla when there is a plan or a board; else the transcript of a recording; else the article; else the plan (to start writing). */
 export function defaultView(text: LibEntry, deliveries: readonly LibEntry[]): SermonViewKind {
-  if (planOf(text.data).length > 0) return 'tafla';
+  if (planOf(text.data).length > 0 || hasBoardsOf(text)) return 'tafla';
   if (deliveries.some((d) => str(d.data, 'transcript').trim() !== '')) return 'transkrypt';
   if (str(text.data, 'body').trim() !== '') return 'artykul';
   return 'plan';
@@ -199,7 +203,7 @@ export function viewsOf(text: LibEntry, deliveries: readonly LibEntry[]): Sermon
   const plan = planOf(text.data).length > 0;
   const board = text.data.board !== undefined && text.data.board !== null && text.data.board !== '';
   const out: SermonViewKind[] = [];
-  if (plan || board) out.push('tafla');
+  if (plan || board || hasBoardsOf(text)) out.push('tafla');
   if (deliveries.some((d) => str(d.data, 'transcript').trim() !== '' || hasRecording(d))) out.push('transkrypt');
   if (str(text.data, 'body').trim() !== '') out.push('artykul');
   if (plan) out.push('plan');

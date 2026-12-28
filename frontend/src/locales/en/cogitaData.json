@@ -608,7 +608,9 @@
     "worksheet": "Worksheet",
     "classsession": "Class session",
     "kit": "Scene kit",
-    "benchshow": "Benches shown in a debrief"
+    "benchshow": "Benches shown in a debrief",
+    "board": "Board",
+    "proposal": "Waiting proposal"
   },
   "questionGroup": {
     "write": "You write the answer",

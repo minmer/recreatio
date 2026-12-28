@@ -13,7 +13,7 @@
  *       and the ring are at least 44 x 44 px with 8 px between the buttons; only one box; no two overlays overlap (box, ring, way
  *       card, host menu, tabs, fit/light); a tower's box hangs above it and never covers it; the same tap (touch on phones, the
  *       mouse otherwise) closes it, one tap opens it; Escape and the sea close; "More" is a full page with one way back; the ring
- *       opens the travel book with five sections;
+ *       opens the travel book with six sections;
  *   - 2026-12-24 (GUARDIANS-ORDER §4–§6) a challenge in the full screen: one tap starts it (no prediction, no self-rating, no size
  *     page) -> the guardians gather (one line over the map, a tap skips) -> the question with the whole screen, no clock, "?" and the
  *     book hidden -> every guardian gives way -> the end inside the stage -> back to the map, the full view staying; 2026-12-25
@@ -219,11 +219,11 @@ async function scenario(api, vp, m, query, tag) {
     /* the page shrinks back into the box first (240 ms) */
     ok(await api.until(`!document.querySelector('.rg-more') && !!document.querySelector('.rg-box')`, 3000), `${tag}: back leaves the page, the box stays`);
   }
-  /* 5. the ring opens the travel book with its five sections; Escape closes it */
+  /* 5. the ring opens the travel book with its six sections (2026-12-27: the 2D/3D switch came first); Escape closes it */
   await api.eval(`document.querySelector('.rg-ring').click()`);
   await api.sleep(400);
   const secs = JSON.parse(await api.eval(`JSON.stringify([...document.querySelectorAll('[data-rg-book] [data-rg-book-sec]')].map((e) => e.dataset.rgBookSec))`));
-  ok(secs.length === 5, `${tag}: the travel book has five sections (${secs.join(',')})`);
+  ok(secs.length === 6, `${tag}: the travel book has six sections (${secs.join(',')})`);
   await shot(api, `${tag}-book`);
   await api.key('Escape');
   await api.sleep(300);

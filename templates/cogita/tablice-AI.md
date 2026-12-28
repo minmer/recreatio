@@ -15,6 +15,8 @@
 | 7 | From the kind of sermon to its boards |
 | 8 | How it is built: a few layouts, many templates |
 | 9 | What it rests on |
+| 10 | Writing it: the exact keys, checking, reading what is there |
+| 11 | The same drawing without a base: a block in any text |
 
 Marked **[R]**: rests on research or a standard (part 9). Marked **[H]**: taken from real blackboards of a teacher of religion and physics. The rest is design judgement.
 
@@ -175,6 +177,12 @@ Places: persons (two to four), acts, `between`. Small: the persons and the one a
 
 `outline` for a structure without a drawing yet, `net` for freely named connections. More than about seven connections in a `net` mean that two boards are hiding in it.
 
+### The forms with their places, as the app has them
+
+*Generated from the app; it decides where this guide and the list differ. `place/<…>`: this place belongs to one item of that place, written `under/p1`.*
+
+<!--board-templates-->
+
 ### What goes together
 
 A template may hold others: a table cell a chain, a word a branch, a pole a list. On the screen only two levels are visible, so choose the inner one **simpler** than the outer. The same kind of thought gets the same template through all sermons, so that people learn to read the shapes. **[R5]**
@@ -182,6 +190,10 @@ A template may hold others: a table cell a chain, a word a branch, a pole a list
 ---
 
 ## 4. Lines, arrows, signs
+
+*The kinds of a connection in a file, with their sign (generated from the app):*
+
+<!--board-relations-->
 
 **An arrow changes what people read.** The same drawing without arrows is taken as "this is how it is built", with arrows as "this is what happens". **[R6]** So: **no arrowhead where something merely belongs.**
 
@@ -311,7 +323,7 @@ A starting point, never a rule. The question is always: what is the centre of **
 
 ## 8. A few layouts, many templates
 
-*(For whoever builds or extends the app, and for whoever adds a template.)* There are about ten layouts that measure words and know their connections. A template is **data**: name, places, layout, options, default relation, default movement. So a new one can be added by an import without code.
+*(For whoever builds or extends the app, and for whoever adds a template.)* There are about ten layouts that measure words and know their connections. A template is **data**: name, places, layout, options, default relation, default movement. So a new one can be added by an import without code: a row of `boards` with `template` and `layout` instead of `items`. A built-in name is never replaced, so take a new one. What the row leaves out comes from the nearest built-in template of the same layout.
 
 | Layout | Carries |
 |---|---|
@@ -327,8 +339,8 @@ A starting point, never a rule. The question is always: what is the centre of **
 | `net` | argument, net |
 | `list` | outline |
 
-```json
-{ "template": "poles", "layout": "facing",
+```json template
+{ "template": "two-under-one", "layout": "facing", "name": "Two under one",
   "places": [ { "name": "left", "max": 1 }, { "name": "middle", "max": 3 }, { "name": "right", "max": 1 },
               { "name": "underLeft" }, { "name": "underRight" } ],
   "relation": { "left>middle": "therefore", "right>middle": "therefore" },
@@ -337,9 +349,8 @@ A starting point, never a rule. The question is always: what is the centre of **
 
 - **Phone:** every template says how it stands in a narrow place: `lanes` stay beside each other as long as the words allow, `table` with three things turns its questions into headings, `ways` stay beside each other, `poles` stand one above the other with the middle between them, `words` scroll part by part with the whole sentence always on top.
 - The layout knows the connections **before** it places anything: what is connected faces its partner, and siblings are ordered so that lines do not cross.
-- For the app, first to build: `words`, `callout`, `chain`, `stairs`, `turn`, `ways`, `converge`, `table`, `lanes`, `balance`, `instead`, `poles`, `match`, `scale`, `whole`, `layers`, `persons`, `argument`, `centre`, `outline`. The others follow on the same layouts.
-- Look at the 17 forms of `scene-module.md` first; grid, strip, tree, ring and the level axis exist there.
-- `check_import` warns: more than three kinds of arrow; an arrow in a `row` or `table`; a line without a relation; more than seven own elements; an element longer than three lines; `centre` where the links say something stronger; the same thought pattern drawn in two different templates.
+- An unknown form is drawn as `outline` and named by the check; nothing is lost.
+- `check_import` stops: an item, a connection, a card or a board that points nowhere. It warns: more than three kinds of arrow; an arrow in a `row` or `table`; a connection without a known kind; more than seven own elements; an element longer than three lines; `centre` where the connections say something stronger; and, from a trial drawing on a phone, held upright and sideways, and on a desktop: words that lie on each other, words that become too small, lines that run through words.
 
 ---
 
@@ -362,3 +373,63 @@ A starting point, never a rule. The question is always: what is the centre of **
 
 Most of this research was done with charts, machines and lessons, not with sermons. It gives a direction. What counts in the end: does somebody who sees the board for the first time say the thought back correctly?
 
+
+
+---
+
+## 10. Writing it
+
+**Read first what is there.** Over MCP: `get_boards` gives all issues, cards and boards with the places where they were said, in one or a few calls. In the app: the button that copies this guide copies the map with it. A thought that exists is used again under its name; a second card for the same thought is the commonest mistake.
+
+**Where it stands.** Cards and issues are entries of a knowledge base, boards the list `boards` beside them (format `knowledge-base`; in a set: the part `knowledge`). An empty base takes the schema `scheme-boards` first, or carries its `kinds` in the same file. Every name (`"ref": "@tab/…"`; `"key"` is read too) is lasting: later files change the same thing under the same name.
+
+| On a board | |
+|---|---|
+| `name`, `short` | the title, and the thought in one sentence |
+| `about` | the issues it treats; `depth` 1 simple, 2 closer, 3 in full |
+| `form`, `up` | the template; `"up": true`: stairs that rise |
+| `columns`, `rows` | for `table`: `[{ "id", "name" }]`, the place of a cell is `row/column` |
+| `items` | `id`, `place`, and one of `card`, `board`, `part` (a piece of the text itself, for `words`, `callout`, `phrases`); also `label` (other words here), `role` (a small word above), `at` (scale, time), `level` and `joint` (in `phrases`: how deep, and the small word in front) |
+| `inside` | on an item with `board`: how the child looks here: `form`, `items` with `of` = the item of the child, `links` |
+| `links` | `id`, `from`, `to` (an item, or `item/element of inside`), `kind`, `label` |
+| `variants` | the same board with other words: `[{ "id", "name", "labels": { "<item>": "…" } }]` |
+
+Without `inside` a child shows its title, its `short` and at most its first three or four elements.
+
+```json boards
+{ "boards": [
+  { "ref": "@tab/z-zewnatrz", "name": "Skąd to przyszło", "short": "Nic nie zaczyna się od razu", "about": ["@zag/przyklad"], "depth": 2,
+    "form": "chain", "items": [
+      { "id": "a", "place": "step", "card": "@mysl/pierwsze" },
+      { "id": "b", "place": "step", "card": "@mysl/drugie" },
+      { "id": "c", "place": "step", "card": "@mysl/trzecie" } ] },
+  { "ref": "@tab/razem", "name": "Oba naraz", "short": "Jedno trzyma dwa", "about": ["@zag/przyklad"], "depth": 1,
+    "form": "poles", "items": [
+      { "id": "l", "place": "left", "card": "@mysl/lewe" },
+      { "id": "m", "place": "middle", "card": "@mysl/srodek" },
+      { "id": "p", "place": "right", "card": "@mysl/prawe" },
+      { "id": "skad", "place": "underLeft", "board": "@tab/z-zewnatrz",
+        "inside": { "form": "row", "items": [ { "id": "x", "of": "a" }, { "id": "y", "of": "c", "label": "na końcu" } ] } } ],
+    "links": [ { "id": "l1", "from": "skad/y", "to": "p", "kind": "leads-to" } ] } ] }
+```
+
+**A later file changes only what it names.** Fields that are not there stay, `null` clears one; items and connections are matched by `id`; `{ "id": "a", "remove": true }` takes one out; `"items$": "replace"` takes the list of the file alone.
+
+**Nothing is accepted by an import.** Cards, issues, boards and passages wait for the author; visitors never see them until then. When a later file words an accepted card differently, that is a new proposal beside the old words. What the author said no to is left out when the same file comes again. A `gap` stays a gap: never fill it.
+
+**Check it** with `check_import` until nothing is left. A complete made-up example with two sermons: `example-sermon-boards`.
+
+## 11. A block in any text
+
+The same forms and signs draw where no base is concerned: in an explanation, on a slide, in a question, on a page, on a worksheet. There the words stand in the block itself, there are no cards, nothing is accepted or said.
+
+````text
+```board poles Title
+left: one side
+middle #m: what holds both
+right: the other side
+underLeft: what follows here
+```
+````
+
+The first word is the form, the rest the title; each line is a place and its words; `#m` names an element for a connection (`#m stands-for #x`). The syntax in full: `guide-visuals`.

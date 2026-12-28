@@ -26,6 +26,7 @@ import { t } from '../../core/i18n';
 import type { MediaRef } from '../../cogita/schema';
 import { zipData, zipEntries, ZipError, type ZipEntry } from '../../cogita/media/zipRead';
 import { kindOf, slug, str, type EntryData, type LibEntry } from '../../library/libraryKinds';
+import { cuesField } from './passages/cues';
 import { transcriptFrom } from './transcript';
 import { fileLimit } from '../../cogita/media/fileLimit';
 import { deliveryFor } from './home/folderMatch';
@@ -346,8 +347,14 @@ export function preparePackage(doc: unknown, files: readonly PackFile[], options
   list.forEach((raw) => {
     if (!isObj(raw) || raw.kind !== 'delivery' || !isObj(raw.data)) return;
     const data = raw.data;
+    /* 2026-12-27 — the exact times of the same file (`passages/cues.ts`), where the delivery has none; the transcript stays the text one reads. */
+    const stored = storedOf(raw, options.look)?.data ?? {};
+    const text0 = (r: Json): string => { const vtt = typeof r.vttPackage === 'string' ? find(r.vttPackage) : undefined; return vtt === undefined ? '' : options.texts?.get(vtt) ?? options.texts?.get(cleanPath(r.vttPackage as string)) ?? ''; };
+    if (str(data, 'cues').trim() === '' && str(stored, 'cues').trim() === '') {
+      for (const r of Array.isArray(data.recordings) ? data.recordings.filter(isObj) : []) { const cues = cuesField(text0(r)); if (cues !== null && cues !== '') { data.cues = cues; break; } }
+    }
     if (str(data, 'transcript').trim() !== '') return;
-    if (str(storedOf(raw, options.look)?.data ?? {}, 'transcript').trim() !== '') return;
+    if (str(stored, 'transcript').trim() !== '') return;
     const recordings = Array.isArray(data.recordings) ? data.recordings.filter(isObj) : [];
     for (const r of recordings) {
       const vtt = typeof r.vttPackage === 'string' ? find(r.vttPackage) : undefined;

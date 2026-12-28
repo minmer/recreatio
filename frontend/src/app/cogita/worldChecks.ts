@@ -256,7 +256,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   const findings: WorldFinding[] = [];
   const look = lib.look;
   const named = nameIn(lib);
-  const own = lib.entities().filter((e) => lib.isOwn(e.id));
+  const own = lib.learningEntities().filter((e) => lib.isOwn(e.id));
   const byId = new Map(own.map((e) => [e.id, e] as const));
   /* 2026-12-26 — each name is worked out once per run (it was half of the time in a world of 10,000 entries). */
   const labels = new Map<string, string>();

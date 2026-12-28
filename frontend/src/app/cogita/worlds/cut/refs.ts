@@ -110,7 +110,7 @@ export const swapIds = (text: string, to: (id: string) => string | undefined): s
 
 /** Which sort of document a "@name" under this key means (`json.ts` PREFER); an entry of knowledge otherwise. */
 const WANTS: Readonly<Record<string, DocKind>> = {
-  collection: 'collection', collections: 'collection', view: 'view', views: 'view', revision: 'revision', flow: 'flow', template: 'template', templates: 'template',
+  board: 'board', collection: 'collection', collections: 'collection', view: 'view', views: 'view', revision: 'revision', flow: 'flow', template: 'template', templates: 'template',
   look: 'look', rules: 'rules', form: 'addform', addform: 'addform', next: 'revision', reward: 'reward', rewards: 'reward', graphic: 'graphic', drawing: 'graphic',
   kits: 'kit', kit: 'kit', media: 'media', episode: 'episode', worksheet: 'worksheet', audio: 'media', music: 'media', video: 'media', image: 'media'
 };

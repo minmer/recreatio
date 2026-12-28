@@ -45,7 +45,8 @@
       "one": "One link points into a base that is not open here — not checked.",
       "other": "{count} links point into bases that are not open here — not checked."
     },
-    "versionKept": "“{title}”: a stored version of the score never changes — kept as it was: {versions}. Add a new version beside it."
+    "versionKept": "“{title}”: a stored version of the score never changes — kept as it was: {versions}. Add a new version beside it.",
+    "notCues": "{where}: these are no subtitles with times (VTT, SRT or the JSON of Whisper); left out."
   },
   "patch": {
     "otherFormat": "Another format: “{given}”, but here \"{format}\" is accepted.",

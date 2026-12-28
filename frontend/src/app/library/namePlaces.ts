@@ -36,16 +36,16 @@ export function storePlaces(store: LibraryStore, writing: boolean): NamePlace[] 
   return [storePlace(store, t(writing ? 'libraryData.missing.here' : 'libraryData.missing.hereLibrary')), ...store.peers().map((p) => storePlace(p))];
 }
 
-/** A knowledge base as a place: an entry (or a flow, a view) by its lasting name or id. */
-export function knowledgePlace(lib: Pick<CogitaLibrary, 'libraryId' | 'entity' | 'byImportRef'>, name: string, handle: string): NamePlace {
+/** A knowledge base as a place: an entry (or a flow, a view, a board) by its lasting name or id. */
+export function knowledgePlace(lib: Pick<CogitaLibrary, 'libraryId' | 'entity' | 'byImportRef' | 'docs'>, name: string, handle: string): NamePlace {
   return {
     id: lib.libraryId,
     name,
     ...(handle === '' ? {} : { handle }),
     find: (token) => {
-      if (isUuid(token)) return lib.entity(token)?.id;
+      if (isUuid(token)) return lib.entity(token)?.id ?? lib.docs('board').find((d) => d.id === token)?.id;
       const wanted = token.toLowerCase();
-      return lib.byImportRef(wanted, 'entity')?.id ?? lib.byImportRef(wanted, 'flow')?.id ?? lib.byImportRef(wanted, 'view')?.id;
+      return lib.byImportRef(wanted, 'entity')?.id ?? lib.byImportRef(wanted, 'flow')?.id ?? lib.byImportRef(wanted, 'view')?.id ?? lib.byImportRef(wanted, 'board')?.id;
     }
   };
 }

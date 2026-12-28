@@ -38,6 +38,8 @@ import { sermonExample } from './sermons/formatExample';
 import { archiveFormatGuide } from './sermons/archiveFormat';
 import { markProposals, mergeProposals } from './sermons/proposals';
 import { sermonDocProblems } from './sermons/docCheck';
+import { inFull } from './sermons/passages/shortForm';
+import type { PassageLook } from './sermons/passages/passageCheck';
 import { anchorPassage, plainUnitsOfBody } from './work/workPassages';
 import { applyFixes, onlyOps, previewGroups, readFixOps, titleOf as fixTitle, type FixResult, type PreviewGroup } from './importFix';
 import type { NamePlace } from '../library/findName';
@@ -55,6 +57,8 @@ interface ScriptoriumContext {
   readonly entryByName?: (name: string, kinds: readonly string[]) => string | null;
   /** 2026-11-15 — ein Eintrag von Nauka beim bleibenden Namen („@anna") oder Namen: Marken an Knoten, Regeln zu einem Eintrag. */
   readonly entryRef?: (token: string) => LibEntry | undefined;
+  /** 2026-12-27 — a board of a base by its written name or id: its items and connections (without it: no base is open to ask). */
+  readonly boards?: PassageLook;
   /** 2026-12-08 — ein gemeinsamer Import darf nur die Baza ändern (Abschnitt `knowledge`, keine `entries`). */
   readonly allowEmpty?: boolean;
   /** 2026-12-23 — the Scriptorium lies in a public area: a "quoted" text cannot come in (`sermons/docCheck.ts`). */
@@ -433,12 +437,13 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   const kept = ops.kept.filter((raw) => !onlyOps(raw, ops.requests));
   /* 2026-12-06 — ein Abschnitt mit `"remove": true` wird gelöscht (nur ohne Urteil des Autors), nicht als Feld gelesen. */
   const removedPassages = new Map<string, Set<string>>();
-  const cleaned = kept.map((raw) => stripPassageRemovals(raw, removedPassages));
+  /* 2026-12-27 — "@tab/x#l1" of a passage is written in full first (`passages/shortForm.ts`). */
+  const cleaned = kept.map((raw) => inFull(stripPassageRemovals(raw, removedPassages)));
   const lifted = liftTexts(Array.isArray(doc) ? cleaned : { ...rootDoc, entries: cleaned }, base);
   /* 2026-12-23 — boards, notes, blocks, strands, pictures, places of service: errors stop the import (sermons/docCheck.ts) — also
    * for texts written inside a node, so after they are lifted out. */
   const liftedEntries = Array.isArray(lifted) ? lifted : (lifted as { entries?: unknown }).entries;
-  const sermonProblems = sermonDocProblems(Array.isArray(liftedEntries) ? liftedEntries : kept, base as ImportBase & { all?: () => readonly LibEntry[] }, { isPublic: ctx.isPublic });
+  const sermonProblems = sermonDocProblems(Array.isArray(liftedEntries) ? liftedEntries : kept, base as ImportBase & { all?: () => readonly LibEntry[] }, { isPublic: ctx.isPublic, boards: ctx.boards });
   if (sermonProblems.errors.length > 0) return { error: sermonProblems.errors.join('\n') };
   /* Ein Dokument, das nur löscht, ist ein Import ohne Einträge. */
   const onlyRemoves = kept.length === 0 && (rawList.length > 0 || (ctx.allowEmpty === true && (Array.isArray(doc) || Array.isArray(rootDoc.entries))));

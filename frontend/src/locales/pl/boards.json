@@ -1,0 +1,126 @@
+{
+  "missing": "Tej tablicy nie można tu odczytać.",
+  "path": "Droga do tego miejsca",
+  "back": "Wstecz",
+  "variant": "Wersja słów",
+  "ownWords": "Zwykłe słowa",
+  "about": "O tej tablicy",
+  "ownForm": "Wróć do własnego układu",
+  "otherForm": "Pokaż jako: {form}",
+  "large": "Sama tablica",
+  "tip": {
+    "more": {
+      "one": "i jeszcze {count}",
+      "few": "i jeszcze {count}",
+      "many": "i jeszcze {count}",
+      "other": "i jeszcze {count}"
+    }
+  },
+  "box": {
+    "hereCalled": "Tutaj: {name}",
+    "stands": "Oznacza:",
+    "open": "Otwórz jego tablicę",
+    "said": "Gdzie to powiedziano",
+    "where": "Na innych tablicach",
+    "called": "jako „{name}”",
+    "allAnswers": "Wszystkie miejsca obok siebie",
+    "play": "Odtwórz {time}",
+    "playAll": {
+      "one": "Odtwórz wszystkie ({count})",
+      "few": "Odtwórz wszystkie ({count})",
+      "many": "Odtwórz wszystkie ({count})",
+      "other": "Odtwórz wszystkie ({count})"
+    }
+  },
+  "said": {
+    "not": "Jeszcze nie powiedziane",
+    "here": "Powiedziane w tym kazaniu",
+    "elsewhere": "Powiedziane gdzie indziej",
+    "waits": "do sprawdzenia"
+  },
+  "depth": {
+    "one": "Prosto",
+    "two": "Dokładniej",
+    "three": "W pełni"
+  },
+  "bar": {
+    "jump": "Z {from} dalej do {to}",
+    "other": "Inne kazanie",
+    "previous": "Poprzednie miejsce",
+    "next": "Następne miejsce",
+    "piece": "{n} z {count}",
+    "whole": "Całe kazanie, od {time}"
+  },
+  "walk": {
+    "line": "Fragmenty nagrania",
+    "only": "Tylko to, co tu powiedziano",
+    "previous": "Poprzedni fragment",
+    "next": "Następny fragment",
+    "read": "Bez dźwięku",
+    "listen": "Z nagraniem",
+    "back": "Wróć do kazania",
+    "count": {
+      "one": "{count} fragment",
+      "few": "{count} fragmenty",
+      "many": "{count} fragmentów",
+      "other": "{count} fragmentów"
+    }
+  },
+  "answers": {
+    "title": "Odpowiedzi",
+    "sermons": {
+      "one": "w {count} kazaniu",
+      "few": "w {count} kazaniach",
+      "many": "w {count} kazaniach",
+      "other": "w {count} kazaniach"
+    },
+    "hear": "Posłuchaj odpowiedzi",
+    "hearThis": "Posłuchaj tej",
+    "support": "Także to, co ją wspiera",
+    "isSupport": "wspiera odpowiedź",
+    "isNeeded": "potrzebne do zrozumienia",
+    "onlySupport": "Tu tylko wspomniane.",
+    "whole": "Całe kazanie"
+  },
+  "issue": {
+    "missing": "Tego zagadnienia nie można tu odczytać.",
+    "larger": "Należy do",
+    "smaller": "Mniejsze pytania",
+    "aliases": "Inaczej:",
+    "learn": "Tu można się tego nauczyć:"
+  },
+  "card": {
+    "missing": "Tej karty nie można tu odczytać."
+  },
+  "list": {
+    "title": "Tablice",
+    "issues": "Zagadnienia",
+    "boards": "Tablice",
+    "cards": "Karty",
+    "search": "Szukaj",
+    "all": "Wszystkie",
+    "unsaid": "Jeszcze nie powiedziane",
+    "gaps": "Luki",
+    "said": {
+      "one": "w {count} kazaniu",
+      "few": "w {count} kazaniach",
+      "many": "w {count} kazaniach",
+      "other": "w {count} kazaniach"
+    },
+    "more": {
+      "one": "Pokaż jeszcze {count}",
+      "few": "Pokaż jeszcze {count}",
+      "many": "Pokaż jeszcze {count}",
+      "other": "Pokaż jeszcze {count}"
+    },
+    "none": {
+      "issues": "Nie ma jeszcze zagadnień.",
+      "boards": "Nie ma jeszcze tablic.",
+      "cards": "Nie ma jeszcze kart."
+    },
+    "notFound": "Nic nie znaleziono."
+  },
+  "here": {
+    "title": "Tablice na ten temat"
+  }
+}

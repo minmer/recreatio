@@ -1,0 +1,114 @@
+{
+  "missing": "Diese Tafel ist hier nicht zu lesen.",
+  "path": "Der Weg hierher",
+  "back": "Zurück",
+  "variant": "Fassung der Worte",
+  "ownWords": "Übliche Worte",
+  "about": "Über diese Tafel",
+  "ownForm": "Zurück zur eigenen Form",
+  "otherForm": "Zeigen als: {form}",
+  "large": "Nur die Tafel",
+  "tip": {
+    "more": {
+      "one": "und noch {count}",
+      "other": "und noch {count}"
+    }
+  },
+  "box": {
+    "hereCalled": "Hier: {name}",
+    "stands": "Steht für:",
+    "open": "Seine Tafel öffnen",
+    "said": "Wo es gesagt wurde",
+    "where": "Auf anderen Tafeln",
+    "called": "als „{name}“",
+    "allAnswers": "Alle Stellen nebeneinander",
+    "play": "{time} abspielen",
+    "playAll": {
+      "one": "Alle abspielen ({count})",
+      "other": "Alle abspielen ({count})"
+    }
+  },
+  "said": {
+    "not": "Noch nicht gesagt",
+    "here": "In dieser Predigt gesagt",
+    "elsewhere": "Anderswo gesagt",
+    "waits": "zu prüfen"
+  },
+  "depth": {
+    "one": "Einfach",
+    "two": "Genauer",
+    "three": "Ausführlich"
+  },
+  "bar": {
+    "jump": "Von {from} weiter zu {to}",
+    "other": "Eine andere Predigt",
+    "previous": "Vorige Stelle",
+    "next": "Nächste Stelle",
+    "piece": "{n} von {count}",
+    "whole": "Die ganze Predigt, ab {time}"
+  },
+  "walk": {
+    "line": "Abschnitte der Aufnahme",
+    "only": "Nur was hier gesagt wurde",
+    "previous": "Voriger Abschnitt",
+    "next": "Nächster Abschnitt",
+    "read": "Ohne Ton",
+    "listen": "Mit der Aufnahme",
+    "back": "Zurück zur Predigt",
+    "count": {
+      "one": "{count} Abschnitt",
+      "other": "{count} Abschnitte"
+    }
+  },
+  "answers": {
+    "title": "Antworten",
+    "sermons": {
+      "one": "in {count} Predigt",
+      "other": "in {count} Predigten"
+    },
+    "hear": "Die Antwort hören",
+    "hearThis": "Diese hören",
+    "support": "Auch was sie stützt",
+    "isSupport": "stützt die Antwort",
+    "isNeeded": "nötig zum Verstehen",
+    "onlySupport": "Hier nur gestreift.",
+    "whole": "Die ganze Predigt"
+  },
+  "issue": {
+    "missing": "Diese Frage ist hier nicht zu lesen.",
+    "larger": "Gehört zu",
+    "smaller": "Kleinere Fragen",
+    "aliases": "Auch genannt:",
+    "learn": "Hier lernen:"
+  },
+  "card": {
+    "missing": "Diese Karte ist hier nicht zu lesen."
+  },
+  "list": {
+    "title": "Tafeln",
+    "issues": "Fragen",
+    "boards": "Tafeln",
+    "cards": "Karten",
+    "search": "Suchen",
+    "all": "Alle",
+    "unsaid": "Noch nicht gesagt",
+    "gaps": "Lücken",
+    "said": {
+      "one": "in {count} Predigt",
+      "other": "in {count} Predigten"
+    },
+    "more": {
+      "one": "{count} weitere zeigen",
+      "other": "{count} weitere zeigen"
+    },
+    "none": {
+      "issues": "Noch keine Fragen.",
+      "boards": "Noch keine Tafeln.",
+      "cards": "Noch keine Karten."
+    },
+    "notFound": "Nichts gefunden."
+  },
+  "here": {
+    "title": "Tafeln dazu"
+  }
+}

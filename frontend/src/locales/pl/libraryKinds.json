@@ -111,16 +111,46 @@
       "label": "Plik",
       "says": "Plik dźwiękowy wgrany w aplikacji (MP3, OGG, M4A, WAV, FLAC)"
     },
-    "voice": { "label": "Głos z nut", "says": "Głos zapisany w nutach, który śpiewa ta ścieżka (Sopran, Alt …) — ścieżki z głosem brzmią razem, na głos jedna osoba" },
-    "part": { "label": "Partia w partyturze", "says": "Partia i głos w pliku MusicXML, „P1/1” — ustala kolejność głosów" },
-    "singer": { "label": "Kto śpiewa", "says": "Kto śpiewa, tak jak ta osoba zgodziła się być nazwana; pominięte — nikt nie jest nazwany" },
-    "transpose": { "label": "Oktawa", "says": "Półtony od nut: -12 to oktawa niżej; pominięte — jak w nutach" },
-    "date": { "label": "Data", "says": "Kiedy ten głos był gotowy, „2026-12-27”" },
-    "gain": { "label": "Proponowana głośność", "says": "Decybele dodawane przy wspólnym odtwarzaniu, żeby głosy do siebie pasowały; pominięte — 0" },
-    "listen": { "label": "Kopia do słuchania", "says": "Mniejsza kopia (MP3) do słuchania; sam plik pozostaje bez zmian" },
-    "lead": { "label": "Rozbieg", "says": "Sekundy w pliku przed pierwszą miarą muzyki" },
-    "seconds": { "label": "Długość", "says": "Długość pliku w sekundach" },
-    "sung": { "label": "Śpiewają w nim", "says": "„yes” — gotowy miks z głosami osób; w obszarze publicznym słychać go tylko wtedy, gdy wszyscy się zgodzili" }
+    "voice": {
+      "label": "Głos z nut",
+      "says": "Głos zapisany w nutach, który śpiewa ta ścieżka (Sopran, Alt …) — ścieżki z głosem brzmią razem, na głos jedna osoba"
+    },
+    "part": {
+      "label": "Partia w partyturze",
+      "says": "Partia i głos w pliku MusicXML, „P1/1” — ustala kolejność głosów"
+    },
+    "singer": {
+      "label": "Kto śpiewa",
+      "says": "Kto śpiewa, tak jak ta osoba zgodziła się być nazwana; pominięte — nikt nie jest nazwany"
+    },
+    "transpose": {
+      "label": "Oktawa",
+      "says": "Półtony od nut: -12 to oktawa niżej; pominięte — jak w nutach"
+    },
+    "date": {
+      "label": "Data",
+      "says": "Kiedy ten głos był gotowy, „2026-12-27”"
+    },
+    "gain": {
+      "label": "Proponowana głośność",
+      "says": "Decybele dodawane przy wspólnym odtwarzaniu, żeby głosy do siebie pasowały; pominięte — 0"
+    },
+    "listen": {
+      "label": "Kopia do słuchania",
+      "says": "Mniejsza kopia (MP3) do słuchania; sam plik pozostaje bez zmian"
+    },
+    "lead": {
+      "label": "Rozbieg",
+      "says": "Sekundy w pliku przed pierwszą miarą muzyki"
+    },
+    "seconds": {
+      "label": "Długość",
+      "says": "Długość pliku w sekundach"
+    },
+    "sung": {
+      "label": "Śpiewają w nim",
+      "says": "„yes” — gotowy miks z głosami osób; w obszarze publicznym słychać go tylko wtedy, gdy wszyscy się zgodzili"
+    }
   },
   "bindings": {
     "soft": "Miękka",
@@ -363,8 +393,14 @@
         "label": "Słowa",
         "says": "Słowa pieśni — odesłanie do jej tekstu w Liturgii (hymn, \"text_resource\"); tutaj ich się nie wpisuje. Strona pieśni pokazuje wtedy razem słowa, nuty i nagrania"
       },
-      "score": { "label": "Śpiewane z nut", "says": "Nuty (dzieło z „workType”: „score”), z których śpiewano to nagranie — słowa i nuty przesuwają się podczas słuchania" },
-      "scoreFile": { "label": "Plik nut", "says": "„id” pliku MusicXML w „files” nut" }
+      "score": {
+        "label": "Śpiewane z nut",
+        "says": "Nuty (dzieło z „workType”: „score”), z których śpiewano to nagranie — słowa i nuty przesuwają się podczas słuchania"
+      },
+      "scoreFile": {
+        "label": "Plik nut",
+        "says": "„id” pliku MusicXML w „files” nut"
+      }
     },
     "more": {
       "piece": "muzyka — utwór",
@@ -637,6 +673,14 @@
       "picture": {
         "label": "Obraz",
         "says": "Własny obraz; bez niego pokazywany jest obraz dnia lub struktury."
+      },
+      "boards": {
+        "label": "Tablice",
+        "says": "Tablice z bazy wiedzy, przez które przechodzi ten tekst, po kolei: [{ \"board\": \"@…\", \"role\": \"main\" | \"side\" }]. Tekst z tablicami pokazuje je w widoku Tafla."
+      },
+      "issues": {
+        "label": "Zagadnienia",
+        "says": "Pytania, na które odpowiada ten tekst: [{ \"issue\": \"@…\", \"role\": \"main\" | \"side\" }]"
       }
     }
   },
@@ -728,6 +772,14 @@
       "gaps": {
         "label": "Miejsca, których nie słychać",
         "says": "Wyciszone i pominięte miejsca nagrania: gdzie, jak długo i dlaczego. Zawsze publiczne razem z nagraniem, żeby luka nigdy nie wyglądała na ukrywanie"
+      },
+      "passages": {
+        "label": "Fragmenty",
+        "says": "Co i kiedy jest mówione, i o czym. Łączone po \"id\"; fragmenty mogą na siebie zachodzić. Najpierw przeczytaj guide-sermon."
+      },
+      "cues": {
+        "label": "Dokładne czasy",
+        "says": "Plik napisów (VTT, SRT albo JSON z Whispera) jako tekst: każdy napis z czasami. Dołączony \"vttPackage\" jest czytany sam."
       }
     }
   },
@@ -1474,6 +1526,22 @@
     "hold": {
       "label": "Wstrzymaj",
       "says": "\"yes\": ten tekst albo wygłoszenie nie zostanie opublikowane, dopóki sprawa się nie wyjaśni"
+    },
+    "from": {
+      "label": "Od",
+      "says": "Źle usłyszane: początek miejsca w sekundach"
+    },
+    "to": {
+      "label": "Do",
+      "says": "Źle usłyszane: koniec miejsca w sekundach"
+    },
+    "heard": {
+      "label": "W transkrypcji",
+      "says": "Słowa dokładnie tak, jak w transkrypcji"
+    },
+    "likely": {
+      "label": "Pewnie powiedziano",
+      "says": "Co pewnie naprawdę powiedziano. Błąd maszyny to nie sprostowanie mówcy."
     }
   },
   "changeKinds": {
@@ -1809,6 +1877,10 @@
     "proposed": {
       "label": "Propozycja",
       "says": "Ustawia aplikacja: \"yes\" — zaproponowane przez import i niesprawdzone przez autora; takiej pozycji nigdy się nie publikuje. Pomiń."
+    },
+    "before": {
+      "label": "Wcześniej przyjęte",
+      "says": "Ustawia aplikacja; plik tego nie zapisuje."
     }
   },
   "materialItem": {
@@ -1968,6 +2040,10 @@
     "questions": {
       "label": "Otwarte sprawy",
       "says": "Co jeszcze trzeba sprawdzić: pytanie, miejsce w nagraniu, moja odpowiedź; \"hold\": \"yes\" zatrzymuje to przed publicznością, aż sprawa się wyjaśni. Import może dodawać sprawy, ale nigdy nie odpowiada, nie otwiera ponownie ani nie usuwa sprawy z odpowiedzią. Nigdy publiczne"
+    },
+    "refused": {
+      "label": "Odmówione",
+      "says": "Czemu odmówiono, żeby ten sam plik nie pytał znowu. Zapisują to tylko odpowiedzi w aplikacji."
     }
   },
   "publication": {
@@ -2329,6 +2405,105 @@
     "reason": {
       "label": "Powód",
       "says": "Dlaczego, słowami dla każdego czytelnika, np. \"nazwisko osoby\"; nigdy same ukryte słowa"
+    }
+  },
+  "mainSide": {
+    "main": "Główne",
+    "side": "Obok"
+  },
+  "coreSupport": {
+    "core": "Rdzeń odpowiedzi",
+    "support": "Pomaga"
+  },
+  "textBoard": {
+    "board": {
+      "label": "Tablica",
+      "says": "Tablica z bazy wiedzy, \"@tab/…\""
+    },
+    "role": {
+      "label": "Rola",
+      "says": "\"main\" (główna tablica tego tekstu) albo \"side\""
+    }
+  },
+  "textIssue": {
+    "issue": {
+      "label": "Zagadnienie",
+      "says": "Zagadnienie z bazy wiedzy, \"@zag/…\""
+    },
+    "role": {
+      "label": "Rola",
+      "says": "\"main\" (naprawdę omówione) albo \"side\" (dotknięte)"
+    }
+  },
+  "spokenKinds": {
+    "explanation": "Wyjaśnienie",
+    "example": "Przykład",
+    "witness": "Świadectwo",
+    "question": "Pytanie",
+    "thesis": "Teza",
+    "story": "Opowieść",
+    "appeal": "Wezwanie",
+    "attention": "Przyciągnięcie uwagi"
+  },
+  "spoken": {
+    "id": {
+      "says": "Trwały identyfikator, jedyny w tym wygłoszeniu"
+    },
+    "from": {
+      "label": "Od",
+      "says": "Sekundy z ułamkiem: gdzie się zaczyna"
+    },
+    "to": {
+      "label": "Do",
+      "says": "Sekundy z ułamkiem: gdzie się kończy"
+    },
+    "quote": {
+      "label": "Pierwsze słowa",
+      "says": "Pierwsze słowa fragmentu, jak stoją w napisach; import sprawdza je z czasem"
+    },
+    "on": {
+      "label": "Na tablicy",
+      "says": "O czym mowa: [{ \"board\": \"@…\", \"item\": \"…\" }] albo \"@…#element\""
+    },
+    "item": {
+      "label": "Element",
+      "says": "Identyfikator elementu na tej tablicy (\"element/element\" dla inside)"
+    },
+    "kinds": {
+      "label": "Co robi",
+      "says": "explanation, example, witness, question, thesis, story, appeal, attention; kilka naraz to norma"
+    },
+    "issues": {
+      "label": "Odpowiada na",
+      "says": "Dla którego zagadnienia jest rdzeniem albo pomocą: [{ \"issue\": \"@…\", \"role\": \"core\" }]"
+    },
+    "issueRole": {
+      "label": "Rola",
+      "says": "\"core\" (bez tego nie rozumie się odpowiedzi) albo \"support\" (pomaga)"
+    },
+    "needs": {
+      "label": "Wymaga",
+      "says": "Identyfikatory fragmentów, które trzeba usłyszeć wcześniej"
+    },
+    "own": {
+      "label": "Moimi słowami",
+      "says": "Konkretne słowa tego kazania dla tej karty, krótko"
+    },
+    "links": {
+      "label": "Rysowane połączenia",
+      "says": "Połączenia tablicy rysowane w tym czasie: \"@…#l1\" albo [{ \"board\", \"link\" }]"
+    },
+    "link": {
+      "label": "Połączenie",
+      "says": "Identyfikator połączenia na tej tablicy"
+    },
+    "caption": {
+      "label": "Podpis",
+      "says": "Kilka słów widocznych w tym czasie"
+    },
+    "doubt": {
+      "label": "Niepewne",
+      "says": "Tylko gdy nie masz pewności: na co autor ma zwrócić uwagę, jednym zdaniem"
     }
   }
 }

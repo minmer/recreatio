@@ -7,8 +7,10 @@
    Nothing moves while typing, scrolling, with keyboard navigation, when a page is first shown, on the answers of a question, and on
    anything only touched by the mouse pointer.
 
-   A new movement uses a rule M1 to M9 (here) or W1 to W9 (the world's renderer). If none fits, there is no movement — or the owner
+   A new movement uses a rule M1 to M9 (here) or W1 to W12 (the renderers). If none fits, there is no movement — or the owner
    is asked first. `npm run app:style` refuses times outside this file.
+   W11 (a thing travels from its small place to its large one) and W12 (a connection grows) are drawn step by step, because lines stay
+   attached to what moves; their times stand in one place, `pages/motion/scene/scheme/engine.ts` (1150 ms; reduced 240 ms fading; off none).
    =========================================================================== */
 
 /* -- the values, exactly as ordered (§2) ------------------------------------------------------------------------------------------ */

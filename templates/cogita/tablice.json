@@ -1,0 +1,148 @@
+{
+  "format": "recreatio.cogita.schema",
+  "version": 1,
+  "name": "Tablice",
+  "kinds": [
+    {
+      "ref": "@tablice/mysl",
+      "name": "Myśl",
+      "label": "{nazwa}",
+      "says": "Jedna myśl, przykład, obraz, zarzut albo cytat. Istnieje raz, a stoi na wielu tablicach.",
+      "boards": {
+        "as": "card",
+        "role": "rola",
+        "gap": "luka",
+        "explains": "wyjasnienie",
+        "stands": "znaczy",
+        "source": "skad"
+      },
+      "fields": [
+        {
+          "key": "nazwa",
+          "label": "Nazwa",
+          "type": "line",
+          "required": true,
+          "says": "Hasło, najwyżej trzy krótkie wiersze"
+        },
+        {
+          "key": "rola",
+          "label": "Rola",
+          "type": "choice",
+          "options": [
+            {
+              "value": "teza",
+              "label": "teza"
+            },
+            {
+              "value": "racja",
+              "label": "racja"
+            },
+            {
+              "value": "przyklad",
+              "label": "przykład"
+            },
+            {
+              "value": "obraz",
+              "label": "obraz"
+            },
+            {
+              "value": "zarzut",
+              "label": "zarzut"
+            },
+            {
+              "value": "odpowiedz",
+              "label": "odpowiedź"
+            },
+            {
+              "value": "rozroznienie",
+              "label": "rozróżnienie"
+            },
+            {
+              "value": "skutek",
+              "label": "skutek"
+            },
+            {
+              "value": "swiadek",
+              "label": "świadek"
+            },
+            {
+              "value": "pytanie",
+              "label": "pytanie"
+            },
+            {
+              "value": "luka",
+              "label": "luka — tu brakuje mojej myśli"
+            }
+          ]
+        },
+        {
+          "key": "wyjasnienie",
+          "label": "Wyjaśnienie",
+          "type": "markup",
+          "says": "Dłuższe słowa do tej myśli"
+        },
+        {
+          "key": "znaczy",
+          "label": "Co ma pokazać",
+          "type": "line",
+          "says": "Przy przykładzie i obrazie: zdanie, które za nim stoi. Przykład można wymienić, zdanie zostaje."
+        },
+        {
+          "key": "skad",
+          "label": "Skąd",
+          "type": "line",
+          "says": "Przy cytacie: miejsce, np. „J 1,1”"
+        }
+      ]
+    },
+    {
+      "ref": "@tablice/zagadnienie",
+      "name": "Zagadnienie",
+      "label": "{pytanie}",
+      "says": "Pytanie, z którym ktoś przychodzi.",
+      "boards": {
+        "as": "issue",
+        "aliases": "szukane",
+        "explains": "wyjasnienie",
+        "learn": "nauka"
+      },
+      "fields": [
+        {
+          "key": "pytanie",
+          "label": "Pytanie",
+          "type": "line",
+          "required": true
+        },
+        {
+          "key": "szukane",
+          "label": "Czego ktoś szuka",
+          "type": "list",
+          "says": "Inne słowa, które ktoś wpisze"
+        },
+        {
+          "key": "nalezy",
+          "label": "Należy do",
+          "type": "ref",
+          "multi": true,
+          "structure": "up",
+          "to": [
+            "@tablice/zagadnienie"
+          ],
+          "says": "Szersze pytania; może być kilka"
+        },
+        {
+          "key": "wyjasnienie",
+          "label": "Wyjaśnienie",
+          "type": "markup"
+        },
+        {
+          "key": "nauka",
+          "label": "Gdzie się tego nauczyć",
+          "type": "ref",
+          "multi": true,
+          "says": "Wieże, które tego uczą — w tej bazie albo w innej (\"@@świat:@wieża\"); wieża pokazuje wtedy tablice o tym zagadnieniu"
+        }
+      ]
+    }
+  ]
+}

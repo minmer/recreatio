@@ -78,6 +78,8 @@ export interface CaptureSave {
   readonly litDay: string;
   readonly litCycle: string;
   readonly transcript: string;
+  /** The exact times of a subtitle file (`passages/cues.ts`). */
+  readonly cues?: string;
   readonly url: string;
   readonly video: boolean;
   readonly recordings: readonly { readonly label: string; readonly file: unknown }[];
@@ -94,7 +96,7 @@ export function captureInputs(one: CaptureSave): { textId: string; inputs: SaveI
     ...(one.litDay === '' ? {} : { litDay: one.litDay, litCycle: one.litCycle })
   };
   const delivery: EntryData = {
-    texts: [textId], date: one.date, occasion: one.occasion.trim(), place: one.place.trim(), transcript: one.transcript,
+    texts: [textId], date: one.date, occasion: one.occasion.trim(), place: one.place.trim(), transcript: one.transcript, ...((one.cues ?? '') === '' ? {} : { cues: one.cues }),
     recordings: one.recordings.map((r, i) => ({ id: `n${i + 1}`, label: r.label, file: r.file })),
     ...(one.url.trim() === '' ? {} : { [one.video ? 'video' : 'audio']: one.url.trim() })
   };

@@ -1,0 +1,64 @@
+{
+  "what": "Board “{name}”",
+  "check": {
+    "badTemplate": "\"boards\": the template \"{name}\" cannot be used. It needs a name in small letters and one of the layouts of guide-boards, part 8.",
+    "templateBuiltIn": "\"boards\": the template \"{name}\" is built in; the one in the file is not used.",
+    "noName": "Board “{board}” has no \"name\".",
+    "noShort": "Board “{board}” has no \"short\": the whole thought in one sentence with one verb.",
+    "unknownKeys": "Board “{board}”: these keys are not read: {list}.",
+    "aboutUnknown": "Board “{board}”: \"about\" names \"{name}\", which is neither in the file nor in the base.",
+    "itemEmpty": "Board “{board}”, item \"{item}\": it needs a \"card\", a \"board\" or a \"part\" (guide-boards, part 8).",
+    "itemTwoTargets": "Board “{board}”, item \"{item}\": only one of \"card\", \"board\", \"part\".",
+    "cardUnknown": "Board “{board}”, item \"{item}\": the card \"{name}\" is neither in the file nor in the base. Check the spelling, or write it into \"entities\".",
+    "cardIsBoard": "Board “{board}”, item \"{item}\": \"{name}\" is a board; write it as \"board\", not as \"card\".",
+    "boardUnknown": "Board “{board}”, item \"{item}\": the board \"{name}\" is neither in the file nor in the base.",
+    "itself": "Board “{board}”, item \"{item}\": the board stands in itself.",
+    "partElsewhere": "Board “{board}”, item \"{item}\": \"part\" is for forms made of a text (words, callout, phrases, mirror, root); in \"{form}\" use a card.",
+    "variantItem": "Board “{board}”, variant “{variant}”: there is no item \"{item}\".",
+    "insideCard": "Board “{board}”, item \"{item}\": \"inside\" is only for a \"board\".",
+    "insideUnknown": "Board “{board}”, \"{item}\": the child “{child}” has no item \"{of}\". It has: {has}.",
+    "insideTwice": "Board “{board}”: the id \"{item}\" stands twice in \"inside\".",
+    "insideEmpty": "Board “{board}”, item \"{item}\": \"inside\" has no items; only name and sentence of the child will be seen.",
+    "insideMany": "Board “{board}”, item \"{item}\": {count} elements in \"inside\"; take at most {max}, what this parent needs.",
+    "insideForm": "Board “{board}”, item \"{item}\": the form \"{form}\" does not exist; it is shown as \"{fallback}\".",
+    "insideLink": "Board “{board}”, connection \"{link}\": \"{end}\" is no element of this \"inside\".",
+    "sameThought": "The boards “{a}” ({formA}) and “{b}” ({formB}) hold exactly the same cards in two forms. The same kind of thought should always look the same.",
+    "lonely": {
+      "one": "{count} new card stands on no board: {list}.",
+      "other": "{count} new cards stand on no board: {list}."
+    },
+    "twinCard": "The new card “{a}” is close to “{b}”. If it is the same thought, use the existing one.",
+    "twinIssue": "The new issue “{a}” is close to “{b}”. If it is the same question, use the existing one.",
+    "waiting": {
+      "one": "{count} card or board waits as a proposal until you accept it.",
+      "other": "{count} cards and boards wait as proposals until you accept them."
+    },
+    "wholeWorldLeft": {
+      "one": "{count} card or board stays: the file has no list \"boards\", so it does not speak about them.",
+      "other": "{count} cards and boards stay: the file has no list \"boards\", so it does not speak about them."
+    },
+    "refused": "Not asked again, because you said no to it: {list}. A better thought needs a name of its own.",
+    "guide": "See guide-boards."
+  },
+  "format": {
+    "s01": "BOARDS (\"boards\"): a board arranges cards and other boards. It says WHAT is connected and how, never where something stands or how large it is. Read guide-boards before writing one.",
+    "s02": "Keys: \"ref\" (lasting), \"name\", \"short\" (the thought in one sentence), \"about\" (the issues it treats), \"depth\" 1 to 3, \"form\", \"up\" (stairs that rise), \"columns\" and \"rows\" [{ \"id\", \"name\" }] for a table, \"items\", \"links\", \"variants\" [{ \"id\", \"name\", \"labels\": { \"<item>\": \"…\" } }].",
+    "s03": "An item: { \"id\", \"place\", and one of \"card\": \"@…\", \"board\": \"@…\", \"part\": \"a piece of the text\" }, also \"label\", \"role\", \"at\", \"level\", \"joint\". A board in a board may carry \"inside\": { \"form\", \"items\": [{ \"id\", \"of\": \"<item of the child>\", \"label\" }], \"links\" }.",
+    "s04": "A connection: { \"id\", \"from\", \"to\", \"kind\", \"label\" }; its ends are items, or \"item/element of inside\". Kinds: {kinds}.",
+    "s05": "Forms and their places: {forms}.",
+    "s06": "An import changes a board only where the file names something: other fields stay, items and connections are matched by \"id\", { \"id\": \"a\", \"remove\": true } takes one out, \"items$\": \"replace\" takes the list of the file alone. A row with \"template\" and \"layout\" instead of \"items\" adds a form to this base.",
+    "s07": "A kind whose entries stand on boards carries \"boards\": { \"as\": \"card\" or \"issue\", and the names of its fields \"role\", \"explains\", \"stands\", \"source\", \"aliases\"; \"gap\": the value of the role that means a gap }. Cards, issues and boards from a file wait as proposals until the owner accepts them; an import never accepts anything."
+  },
+  "trial": {
+    "phone": "on a phone held upright",
+    "sideways": "on a phone held sideways",
+    "desktop": "on a desktop screen",
+    "overlap": "Board “{board}” {screen}: words lie on each other ({list}). Shorter labels, or fewer elements on this board.",
+    "crossed": "Board “{board}” {screen}: the connection {list} runs through words ({over}). Another place for one of its ends, or another form.",
+    "small": "Board “{board}” {screen}: it does not fit; to see all of it at once, the words of {list} would be {px} px high. Shorter labels, fewer elements, or a part of it on a board of its own.",
+    "rest": {
+      "one": "{count} more board was not tried on the screens, because the file is large.",
+      "other": "{count} more boards were not tried on the screens, because the file is large."
+    }
+  }
+}

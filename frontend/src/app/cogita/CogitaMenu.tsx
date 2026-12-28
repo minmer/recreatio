@@ -46,7 +46,7 @@ const stepsOf = (slug: string): string[] => slug.split('/');
 /* -- What the menu has to know ------------------------------------------------------------------- */
 
 /** What the base itself says. Whoever only reads: the stories and flows of their mode (`story/storyMode.ts`) — no entry opens an empty list. */
-export function baseFacts(lib: CogitaLibrary, writes: boolean, teaching: boolean): Pick<MenuFacts, 'world' | 'rewards' | 'stories' | 'labs' | 'flows' | 'classSessions' | 'landscapes' | 'templates' | 'oldEntries' | 'groups'> {
+export function baseFacts(lib: CogitaLibrary, writes: boolean, teaching: boolean): Pick<MenuFacts, 'world' | 'rewards' | 'stories' | 'labs' | 'flows' | 'classSessions' | 'landscapes' | 'templates' | 'oldEntries' | 'groups' | 'boards'> {
   const views = lib.docs('view').map((d) => ({ id: d.id, data: d.data as { mode?: unknown; landscape?: { style?: unknown } } }));
   const world = baseWorldViewOf(lib);
   const known = (_kind: string, entry: Parameters<typeof isOldInBase>[0]) => !isOldInBase(entry, (id) => lib.kind(id));
@@ -61,7 +61,9 @@ export function baseFacts(lib: CogitaLibrary, writes: boolean, teaching: boolean
     landscapes: views.filter((v) => (v.data.mode === 'landscape' || v.data.landscape !== undefined) && v.data.landscape?.style !== 'world').length,
     templates: lib.docs('template').length,
     oldEntries: writes ? oldEntriesOf(lib.store, known).length : 0,
-    groups: lib.settings().groups?.length ?? 0
+    groups: lib.settings().groups?.length ?? 0,
+    /* the kinds alone count for the author only: there is nothing to look at yet */
+    boards: lib.docs('board').length + (writes && lib.kinds.some((k) => k.boards !== undefined) ? 1 : 0)
   };
 }
 
@@ -104,8 +106,8 @@ export function useBaseMenu(part: CogitaPart, trail: readonly string[], joined: 
   const base = useMemo(() => {
     const own = baseFacts(lib, writes, choice === 'lead');
     if (joined === null) return own;
-    const { world, rewards, stories, labs, flows } = baseFacts(joined, false, false);
-    return { ...own, world, rewards, stories, labs, flows };
+    const { world, rewards, stories, labs, flows, boards } = baseFacts(joined, false, false);
+    return { ...own, world, rewards, stories, labs, flows, boards: Math.max(own.boards, boards) };
   }, [lib, lib.revision, joined, joined?.revision, writes, choice]); // eslint-disable-line react-hooks/exhaustive-deps
   const needs = !writes && asksLeads(trail);
   const facts = useMemo<MenuFacts>(() => ({

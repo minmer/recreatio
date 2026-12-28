@@ -9,6 +9,7 @@
  *   ?lk=  ?la=  ?lt=   Rodzaj, Hörer, Thema      ?ld=  ?lc=   Tag, Lesejahr      ?lb=J 6,24-35  Stelle der Schrift
  *   ?ls=<struktura>    ?lq=  Suche
  *   ?lv=zdanie  „a sentence" (`sentence/`): does it stand here?     ?lz=<words>&lzd=<day>  only in a link somebody copied   — 2026-12-26
+ *   ?lzg=<id>   the page of a question of a knowledge base, over the sermons here (`cogita/boards/ui/RoomIssue.tsx`)   — 2026-12-28
  *   ?lg=pl  language    ?lr=<strand>  one strand (with ?ls= read through all days)   — 2026-12-23
  * </code>
  */

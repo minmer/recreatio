@@ -83,6 +83,12 @@ export { VARIANTS_EXAMPLE } from './variantsExample';
 import { feedbackLeftOpen, feedbackResolutions } from './feedbackImport';
 import { isCross } from './worlds';
 import { quantitiesDescription } from '../core/quantities';
+import { mergeBoard } from './boards/boardModel';
+import { withoutRefused } from './boards/refused';
+import { boardWithout, checkBoards } from './boards/boardCheck';
+import { tryDrawings } from './boards/trialDrawing';
+import { boardsDescription } from './boards/boardFormat';
+import { proposedState } from './boards/proposal';
 import { generatorExprDescription } from '../pages/motion/expr';
 import { THESIS_LIMIT } from '../library/blocks';
 import { isObject, trimmed as str } from '../core/jsonKit';
@@ -116,7 +122,9 @@ const LIST_OF: Record<DocKind, string> = {
   /* 2026-12-20 — kits of scenes (`pages/motion/scene/kitRefs.ts`). */
   kit: 'kits',
   /* 2026-12-11 (Schichten, `layers/layers.ts`) — Medien, Odcinki, Arkusze, Zajęcia. */
-  media: 'media', episode: 'episodes', worksheet: 'worksheets', classsession: 'classSessions'
+  media: 'media', episode: 'episodes', worksheet: 'worksheets', classsession: 'classSessions',
+  /* 2026-12-27 — boards that arrange cards (`boards/boardModel.ts`); what waits for the author is never a list of its own in a file. */
+  board: 'boards', proposal: 'proposals'
 };
 
 /** 2026-12-26 — a list under a word no import reads ("entites", "towers"): what stands in it would be lost without a word. A note ("_…") is none. */
@@ -258,11 +266,11 @@ export function exportCourse(lib: CogitaLibrary, name: string, only?: { entities
   const docs: Record<string, unknown[]> = {};
   for (const kind of DOC_KINDS) {
     /* 2026-11-09 — die Lage der Weltkarte ist gerechnet (nie im JSON eines Kurses, spec §9.7). */
-    if (kind === 'kind' || kind === 'merge' || kind === 'contribution' || kind === 'worldmap' || kind === 'worldindex' || kind === 'benchshow' || kind === 'feedback' || kind === 'qpath') continue;
+    if (kind === 'kind' || kind === 'merge' || kind === 'contribution' || kind === 'worldmap' || kind === 'worldindex' || kind === 'benchshow' || kind === 'feedback' || kind === 'qpath' || kind === 'proposal') continue;
     if (only?.docs !== undefined && !only.docs.has(kind)) continue;
     /* 2026-12-11 (Schichten) — in der Abschrift (`docIds`) tragen Odcinki, Arkusze, Zajęcia auch ihre Kennung: der "owner" ihrer Fragen nennt sie (`restoreBase`); Medien ebenso — der Dienst kennt ihre Dateien nach der Kennung. */
-    const withId = only?.docIds === true && (kind === 'media' || (OWNER_DOC_KINDS as readonly DocKind[]).includes(kind));
-    docs[LIST_OF[kind]] = lib.docs(kind).filter((e) => lib.isOwn(e.id)).map((e) => ({ ...docJson(lib, kind, e.id, e.data, only?.keepFiles === true), ...(withId ? { id: e.id } : {}) }));
+    const withId = only?.docIds === true && (kind === 'media' || kind === 'board' || (OWNER_DOC_KINDS as readonly DocKind[]).includes(kind));
+    docs[LIST_OF[kind]] = lib.docs(kind).filter((e) => lib.isOwn(e.id)).map((e) => ({ ...docJson(lib, kind, e.id, e.data, only?.keepFiles === true), ...(withId ? { id: e.id } : {}), ...(kind === 'board' && only?.docIds === true && proposedState(e.data) !== null ? { proposed: true } : {}) }));
   }
   return {
     format: COURSE_FORMAT,
@@ -474,7 +482,7 @@ export function exportFlow(lib: CogitaLibrary, flowId: string): Record<string, u
 
 /** 2026-12-26 — the checkers of `planImport`, by what they look at ("file": reading the file itself — names, kinds, entries, documents, deletions). */
 export type WarnSource = 'file' | 'lists' | 'wholeWorld' | 'feedback' | 'names' | 'structure' | 'flow' | 'unit' | 'landscape' | 'mapView' | 'generator' | 'reading' | 'slides' | 'places' | 'kits'
-  | 'bench' | 'interactive' | 'questionDrawing' | 'drawingLayout' | 'cross' | 'implied' | 'variants' | 'covers' | 'notes' | 'questionMap' | 'factors' | 'levels';
+  | 'bench' | 'interactive' | 'questionDrawing' | 'drawingLayout' | 'cross' | 'implied' | 'variants' | 'covers' | 'notes' | 'questionMap' | 'factors' | 'levels' | 'boards';
 export interface WarnMark { readonly at: number; readonly source: WarnSource }
 
 export interface ImportPlan {
@@ -587,7 +595,7 @@ function docKindsOf(kind: DocKind, data: Readonly<Record<string, unknown>>, map:
  * Eintrag „@q" stehen; der Schritt „source.collection" meint dann den Zbiór.
  */
 const PREFER: Readonly<Record<string, DocKind>> = {
-  collection: 'collection', collections: 'collection', view: 'view', views: 'view', revision: 'revision', flow: 'flow',
+  board: 'board', collection: 'collection', collections: 'collection', view: 'view', views: 'view', revision: 'revision', flow: 'flow',
   template: 'template', templates: 'template', look: 'look', rules: 'rules', form: 'addform', addform: 'addform',
   /* 2026-11-01 — die nächste Lektion einer Powtórka („Następna lekcja"). */
   next: 'revision',
@@ -600,8 +608,12 @@ const PREFER: Readonly<Record<string, DocKind>> = {
   /* 2026-12-11 (Schichten) — das Medium eines Odcinek/Segments, ein Odcinek oder Arkusz in Zajęcia. */
   media: 'media', episode: 'episode', worksheet: 'worksheet',
   /* 2026-12-13 (Geschichten, P4) — die Medien eines Schrittes (und einer Folie): Erzählung, Musik, Film, Bild. */
-  audio: 'media', music: 'media', video: 'media', image: 'media'
+  audio: 'media', music: 'media', video: 'media', image: 'media',
 };
+/** 2026-12-27 — a board may be written with "key", like the entries of the Scriptorium beside it. */
+const boardRow = (raw: unknown): unknown => { if (!isObject(raw) || raw.ref !== undefined || typeof raw.key !== 'string') return raw; const { key, ...rest } = raw; return { ref: key, ...rest }; };
+/** 2026-12-27 — where a board points somewhere; everything else in it is words, places and ids of its own. */
+const BOARD_REFS = new Set(['card', 'board', 'about']);
 /** Wo in einem Dokument freier Text steht — ein „@a/b" dort ist Text, kein Verweis. */
 /* 2026-12-13 (Geschichten) — "alt": was ein Bild zeigt; "syncFile": ein Pfad im Paket. */
 const FREE_TEXT = new Set(['name', 'query', 'says', 'note', 'label', 'text', 'title', 'summary', 'description', 'prompt', 'direction', 'hint', 'promise', 'why', 'poll', 'alt', 'syncFile']);
@@ -615,7 +627,7 @@ const STEP_MEDIA_REF = new Set(['audio', 'music', 'video', 'image']);
  * Ein Export, als ganze Welt wieder eingelesen, löscht darum nichts — ausser alten Wegen zu einer Frage (`qpath`, seit 2026-12-20
  * abgeschafft): die trägt kein Export mehr, also gehen sie mit dem ersten Import der ganzen Welt.
  */
-export const WHOLE_WORLD_DOCS: readonly DocKind[] = ['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'addform', 'anchor', 'reward', 'qpath', 'unit', 'graphic', 'kit', 'media', 'episode', 'worksheet', 'classsession'];
+export const WHOLE_WORLD_DOCS: readonly DocKind[] = ['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'addform', 'anchor', 'reward', 'qpath', 'unit', 'graphic', 'kit', 'media', 'episode', 'worksheet', 'classsession', 'board'];
 /** Wie lang der Name eines Teils höchstens ist. */
 const PART_MAX = 100;
 
@@ -670,6 +682,10 @@ function wholeWorldOf(
   const out: ImportRemoval[] = [];
   const kept: string[] = [];
   let loose = 0;
+  /* 2026-12-27 — cards, issues and boards are no part of the learning world: a file without a list "boards" (a world written before, or by somebody who only knows its towers) never takes them away. */
+  const boardsToo = Array.isArray(doc.boards);
+  const ofBoards = (kinds: readonly string[]): boolean => kinds.some((k) => lib.kind(k)?.boards !== undefined);
+  let boardsLeft = 0;
   /* Gehört es zu dem, was hier gelöscht werden darf? Ohne Teil: alles Eigene. Mit Teil: nur, was diesen Teil trägt. */
   const belongs = (data: Readonly<Record<string, unknown>> | undefined): boolean => {
     if (part === '') return true;
@@ -677,14 +693,18 @@ function wholeWorldOf(
     return data._part === part;
   };
   for (const e of lib.entities()) {
-    if (!lib.isOwn(e.id) || named.has(e.id) || !belongs(lib.entry(e.id)?.data ?? e.data)) continue;
+    if (!lib.isOwn(e.id) || named.has(e.id)) continue;
+    if (!boardsToo && ofBoards(e.kinds)) { boardsLeft += 1; continue; }
+    if (!belongs(lib.entry(e.id)?.data ?? e.data)) continue;
     const title = lib.label(e) || e.id;
     if (pointed.has(e.id)) { kept.push(title); continue; }
     out.push({ id: e.id, target: 'entity', title, world: true });
   }
   for (const kind of WHOLE_WORLD_DOCS) {
     for (const d of lib.docs(kind)) {
-      if (!lib.isOwn(d.id) || named.has(d.id) || !belongs(d.data)) continue;
+      if (!lib.isOwn(d.id) || named.has(d.id)) continue;
+      if (kind === 'board' && !boardsToo) { boardsLeft += 1; continue; }
+      if (!belongs(d.data)) continue;
       const title = docTitle(kind, d.data);
       if (kind !== 'qpath' && pointed.has(d.id)) { kept.push(title); continue; }
       out.push({ id: d.id, target: 'doc', kind, title, world: true });
@@ -692,6 +712,7 @@ function wholeWorldOf(
   }
   if (kept.length > 0) warnings.push(t('cogitaData.import.wholeWorldKept', { count: kept.length, list: listedNames(kept) }));
   if (loose > 0) warnings.push(t('cogitaData.import.partLoose', { count: loose, part }));
+  if (boardsLeft > 0) warnings.push(t('cogitaBoards.check.wholeWorldLeft', { count: boardsLeft }));
   const entries = out.filter((r) => r.target === 'entity').length;
   const structures = out.length - entries;
   return {
@@ -704,10 +725,12 @@ function wholeWorldOf(
  * EIN DOKUMENT PLANEN — was angelegt, was geändert würde, und was nicht geht.
  * Nichts wird gespeichert; das tut `applyImport` nach der Rückfrage.
  */
-export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly ids?: ImportIds; readonly pointedBy?: PointedBy } = {}): ImportPlan | { error: string } {
-  if (!isObject(doc)) return { error: t('cogitaData.import.notJson') };
+export function planImport(lib: CogitaLibrary, given: unknown, opts: { readonly ids?: ImportIds; readonly pointedBy?: PointedBy } = {}): ImportPlan | { error: string } {
+  if (!isObject(given)) return { error: t('cogitaData.import.notJson') };
   /* 2026-11-03 — eine neue Kennung je Stelle im Dokument, bei jeder Planung dieselbe (`importIds`). */
-  const memo = opts.ids ?? importIds(lib, doc);
+  const memo = opts.ids ?? importIds(lib, given);
+  /* 2026-12-27 — what the author did not want is not asked again (`boards/refused.ts`). */
+  const { doc, left: refusedRows } = withoutRefused(lib.refusedNames(), given, lib.joinedNames());
   const mint = (slot: string): string => {
     const had = memo.get(slot);
     if (had !== undefined && lib.entry(had) === undefined && lib.kind(had) === undefined) return had;
@@ -723,6 +746,7 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     return { error: t('cogitaData.import.unknownFormat', { format: format || '—', course: COURSE_FORMAT, schema: SCHEMA_FORMAT, entities: ENTITIES_FORMAT, flow: FLOW_FORMAT }) };
   }
   const warnings: string[] = [];
+  if (refusedRows.length > 0) warnings.push(t('cogitaBoards.check.refused', { count: refusedRows.length, list: refusedRows.slice(0, 12).join(', ') }));
   const warningMarks: WarnMark[] = [{ at: 0, source: 'lists' }];
   const from = (source: WarnSource): void => { warningMarks.push({ at: warnings.length, source }); };
   /* 2026-12-26 — a file of a newer format: read as far as this app knows it, and said. */
@@ -864,13 +888,15 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     const system = 'system' in raw ? def.system : before.system;
     /* 2026-10-31 — der Wzór tekstu bleibt, wenn das Dokument ihn nicht nennt; "reading": "" nimmt ihn ab. */
     const reading = 'reading' in raw ? def.reading : before.reading;
+    /* 2026-12-27 — "boards" (this kind serves the boards) stays when the document does not name it. */
+    const boards = 'boards' in raw ? def.boards : before.boards;
     if (name !== before.name) warnings.push(t('cogitaData.import.kindRenamed', { from: before.name, to: name }));
     if (label !== before.label) warnings.push(t('cogitaData.import.labelChanged', { kind: name, from: before.label, to: label }));
     if (tells !== before.tells) warnings.push(t('cogitaData.import.tellsChanged', { kind: name, from: before.tells ?? '—', to: tells ?? '—' }));
     if (system !== before.system) warnings.push(t('cogitaData.import.systemChanged', { kind: name, from: before.system ?? '—', to: system ?? '—' }));
     if (reading !== before.reading) warnings.push(reading === undefined ? t('cogitaData.import.readingRemoved', { kind: name }) : t('cogitaData.import.readingNew', { kind: name }));
-    const { reading: _named, ...rest } = def;
-    kinds.push({ id, isNew, ...withMarks, def: { ...rest, name, fields: merged, label, tells, system, ...(reading === undefined ? {} : { reading }) } });
+    const { reading: _named, boards: _boards, ...rest } = def;
+    kinds.push({ id, isNew, ...withMarks, def: { ...rest, name, fields: merged, label, tells, system, ...(reading === undefined ? {} : { reading }), ...(boards === undefined ? {} : { boards }) } });
   }
   /* Wie ein Feld eines Eintrags seine Werte meint: aus den Rodzajen dieses Dokuments, sonst der Baza. */
   const planKinds = new Map(kinds.map((k) => [k.id, k.def]));
@@ -1016,7 +1042,9 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     ['media', doc.media], ['episode', doc.episodes], ['worksheet', doc.worksheets],
     /* 2026-12-13 (Arbeitsräume, P3) — "workspaces" ist ein anderer Name für "worksheets" (derselbe Doc `worksheet`; der Export schreibt "worksheets"). */
     ['worksheet', doc.workspaces],
-    ['classsession', doc.classSessions]
+    ['classsession', doc.classSessions],
+    /* 2026-12-27 — boards last: they name entries and each other. */
+    ['board', Array.isArray(doc.boards) ? doc.boards.map(boardRow) : doc.boards]
   ];
   type Incoming = { kind: DocKind; raw: Record<string, unknown>; r: string | null; at: number; lastingRef?: string; id?: string; isNew?: boolean; byName?: true };
   const incoming: Incoming[] = [];
@@ -1129,6 +1157,11 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     } else if (kind === 'kit') {
       /* 2026-12-20 — a kit is taken as it is (its words are expressions, "@" in them is text); what is wrong with it says `kitImportWarnings`. */
       data = { ...rest, ...(d.r === null ? {} : { ref: d.r }) };
+    } else if (kind === 'board') {
+      /* 2026-12-27 — merged, not replaced (`mergeBoard`); what points nowhere stays as "@name" and stops the import (`boardCheck.ts`). */
+      const { proposed: _waits, ...file } = refsIn(rest, resolveDocRef, () => 'keep', (path) => (BOARD_REFS.has([...path].reverse().find((p) => !/^\d+$/.test(p)) ?? '') ? 'all' : 'none'));
+      const had = isNew ? undefined : docs.find((x) => x.id === id && x.kind === kind)?.data ?? lib.docs('board').find((x) => x.id === id)?.data;
+      data = mergeBoard(had === undefined ? undefined : plainData(had), file);
     } else if (LAYER_DOC_KINDS.includes(kind)) {
       /* 2026-12-11 (Schichten, D37) — ein Verweis ins Leere bleibt als "@name" stehen: die Prüfung nennt ihn (layer.linkGone), und der Zapis geht nicht. */
       data = refsIn(withPlaces(rest), resolveDocRef, () => 'keep', docModeAt);
@@ -1331,6 +1364,9 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   /* 2026-12-24 (guardians order §5) — "covers": a target that is not a question, a question covering itself, circles (A → B → … → A). */
   from('covers');
   warnings.push(...coversImportWarnings(lib, { kinds, entities }));
+  /* 2026-12-27 — boards, their cards and issues (`boards/boardCheck.ts`; what stops the import: `importProblems`). */
+  from('boards');
+  warnings.push(...checkBoards(lib, { kinds, entities, docs, removals }).warnings, ...tryDrawings(lib, { kinds, entities, docs, removals }));
   /* 2026-12-26 — the teacher's notes at a wrong place, where they would be lost or everybody would see them (`lesson/teacherNotes.ts`). */
   from('notes');
   warnings.push(...misplacedNotes(doc));
@@ -1882,6 +1918,8 @@ export function importProblems(lib: CogitaLibrary, plan: ImportPlan, media?: Lay
   blocked.push(...crossImportProblems(lib, plan));
   /* 2026-12-26 — a kind or template that lives in a source (the home of an addition), and a home that would name its addition (`worlds/homeChecks.ts`). */
   blocked.push(...homeImportProblems(lib, plan));
+  /* 2026-12-27 — a board that points at a card, a board or an item that is not there. */
+  blocked.push(...checkBoards(lib, plan).blocking);
   for (const d of plan.docs) {
     if (d.kind !== 'view') continue;
     const title = docTitle(d.kind, d.data);
@@ -1995,7 +2033,7 @@ export function removalEffects(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds
     darf auf eine Frage zeigen, die dieselbe Datei löscht — die Uwaga bleibt mit ihrer Notiz, ihr Ziel fehlt dann (wie bei jeder
     gespeicherten Uwaga, deren Eintrag gelöscht wurde).
   */
-  const historyKind = (k: DocKind) => k === 'merge' || k === 'contribution' || k === 'kind' || k === 'worldmap' || k === 'worldindex' || k === 'benchshow' || k === 'feedback';
+  const historyKind = (k: DocKind) => k === 'merge' || k === 'contribution' || k === 'kind' || k === 'worldmap' || k === 'worldindex' || k === 'benchshow' || k === 'feedback' || k === 'proposal';
   for (const k of DOC_KINDS) {
     if (historyKind(k)) continue;
     for (const d of lib.docs(k)) if (lib.isOwn(d.id) && !gone.has(d.id)) afterDocs.set(d.id, { kind: k, data: d.data });
@@ -2015,6 +2053,16 @@ export function removalEffects(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds
       const rest = new Set<string>();
       for (const [key, value] of Object.entries(d.data)) if (key !== 'list' && !key.startsWith('_')) hits(value, rest);
       for (const g of rest) block(g, title, t('cogitaData.import.removeBlockedDoc', { title, target: nameOf(g) }));
+      continue;
+    }
+    /* 2026-12-27 — a card that goes leaves the boards it stands on (with its connections), a board its parents. */
+    if (d.kind === 'board') {
+      const data = boardWithout(d.data, gone);
+      if (data === null) continue;
+      const found = new Set<string>();
+      hits(d.data, found);
+      for (const g of found) note(g, title);
+      docs.set(id, { kind: d.kind, data });
       continue;
     }
     for (const [key, value] of Object.entries(d.data)) {
@@ -2051,7 +2099,7 @@ const DOC_ORDER: Readonly<Record<DocKind, number>> = {
   collection: 0, graphic: 0, kit: 0, template: 1, addform: 1, look: 1, rules: 1, values: 1, settings: 1, reward: 1, kind: 1,
   view: 2, revision: 3, flow: 4, anchor: 5, qpath: 5, unit: 6, merge: 6, contribution: 6, worldmap: 7, worldindex: 7, benchshow: 7, feedback: 7,
   /* 2026-12-11 (Schichten) — Medien vor den Odcinki, Zajęcia zuletzt. */
-  media: 0, episode: 6, worksheet: 6, classsession: 7
+  media: 0, episode: 6, worksheet: 6, classsession: 7, board: 7, proposal: 8
 };
 
 /**
@@ -2087,13 +2135,16 @@ export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage:
 
   const docs = plan.docs.map((d, i) => ({ d, i })).sort((a, b) => DOC_ORDER[a.d.kind] - DOC_ORDER[b.d.kind] || a.i - b.i).map((x) => x.d);
   const kindItem = (k: ImportPlan['kinds'][number]): BatchItem => ({ sort: 'kind', def: k.def, ...(k.marks === undefined ? {} : { marks: k.marks }) });
-  const entityItem = (e: ImportPlan['entities'][number]): BatchItem => ({ sort: 'entity', id: e.id, kinds: e.kinds, data: e.data, ...(e.marks === undefined ? {} : { marks: e.marks }) });
+  /* 2026-12-27 — cards, issues and boards from a file wait for the author (`boards/proposal.ts`). */
+  const planKind = new Map(plan.kinds.map((k) => [k.id, k.def]));
+  const waits = (kinds: readonly string[]): boolean => kinds.some((k) => (planKind.get(k) ?? lib.kind(k))?.boards !== undefined);
+  const entityItem = (e: ImportPlan['entities'][number]): BatchItem => ({ sort: 'entity', id: e.id, kinds: e.kinds, data: e.data, ...(e.marks === undefined ? {} : { marks: e.marks }), ...(waits(e.kinds) ? { proposal: true } : {}) });
   const items: BatchItem[] = [
     ...plan.kinds.filter((k) => k.isNew).map(kindItem),
     ...plan.kinds.filter((k) => !k.isNew).map(kindItem),
     ...plan.entities.filter((e) => e.isNew).map(entityItem),
     ...plan.entities.filter((e) => !e.isNew).map(entityItem),
-    ...docs.map((d): BatchItem => ({ sort: 'doc', kind: d.kind, id: d.id, data: d.data }))
+    ...docs.map((d): BatchItem => ({ sort: 'doc', kind: d.kind, id: d.id, data: d.data, ...(d.kind === 'board' ? { proposal: true } : {}) }))
   ];
   if (items.length === 0 && gone.length === 0 && also.length === 0) return { lines: [t('cogitaData.import.nothingToSave')], warnings };
 
@@ -2138,6 +2189,8 @@ export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage:
   };
   const parts = [both(t('cogitaData.import.kindsLabel'), plan.kinds), both(t('cogitaData.import.entriesLabel'), plan.entities), ...DOC_KINDS.map((k) => both(DOC_LABEL[k], plan.docs.filter((d) => d.kind === k))), gone.length === 0 ? '' : t('cogitaData.import.removedCount', { count: gone.length })].filter(Boolean);
   const lines = [t('cogitaData.import.savedAll', { count: items.length + gone.length, parts: parts.join('; ') })];
+  const waiting = plan.entities.filter((e) => waits(e.kinds)).length + plan.docs.filter((d) => d.kind === 'board').length;
+  if (waiting > 0) lines.push(t('cogitaBoards.check.waiting', { count: waiting }));
   for (const one of also) lines.push(...one.lines);
 
   stage(t('cogitaData.import.refreshingAi'));
@@ -2393,6 +2446,7 @@ ${rewardsSection()}
 ${impliedSection()}
 ${variantsSection()}
 ${layersDescription()}
+${boardsDescription()}
 ${t('cogitaDataFormat.course.anchors.s01Anchors')}
 ${t('cogitaDataFormat.course.anchors.s02')}
 ${t('cogitaDataFormat.course.anchors.s03')}

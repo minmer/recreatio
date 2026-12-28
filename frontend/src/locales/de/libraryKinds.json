@@ -111,16 +111,46 @@
       "label": "Datei",
       "says": "Eine in der App hochgeladene Audiodatei (MP3, OGG, M4A, WAV, FLAC)"
     },
-    "voice": { "label": "Notierte Stimme", "says": "Die notierte Stimme, die diese Spur singt, wie in den Noten (Sopran, Alt …) — Spuren mit einer Stimme klingen zusammen, je Stimme eine Person" },
-    "part": { "label": "Stimme in der Partitur", "says": "Part und Stimme in der MusicXML-Datei, „P1/1\" — ordnet die Stimmen" },
-    "singer": { "label": "Person", "says": "Wer singt, so wie die Person genannt werden will; ausgelassen — niemand wird genannt" },
-    "transpose": { "label": "Oktave", "says": "Halbtöne von den notierten Tönen: -12 ist eine Oktave tiefer; ausgelassen — wie notiert" },
-    "date": { "label": "Datum", "says": "Wann diese Stimme fertig wurde, „2026-12-27\"" },
-    "gain": { "label": "Vorgeschlagene Lautstärke", "says": "Dezibel, die beim gemeinsamen Hören dazukommen, damit die Stimmen passen; ausgelassen — 0" },
-    "listen": { "label": "Fassung zum Hören", "says": "Eine kleinere Fassung (MP3) zum Hören; die Datei selbst bleibt, wie sie ist" },
-    "lead": { "label": "Vorlauf", "says": "Sekunden in der Datei vor dem ersten Schlag der Musik" },
-    "seconds": { "label": "Länge", "says": "Länge der Datei in Sekunden" },
-    "sung": { "label": "Personen darin", "says": "„yes\" — eine fertige Mischung mit den Stimmen von Personen; in einem öffentlichen Bereich nur zu hören, wenn alle zugestimmt haben" }
+    "voice": {
+      "label": "Notierte Stimme",
+      "says": "Die notierte Stimme, die diese Spur singt, wie in den Noten (Sopran, Alt …) — Spuren mit einer Stimme klingen zusammen, je Stimme eine Person"
+    },
+    "part": {
+      "label": "Stimme in der Partitur",
+      "says": "Part und Stimme in der MusicXML-Datei, „P1/1\" — ordnet die Stimmen"
+    },
+    "singer": {
+      "label": "Person",
+      "says": "Wer singt, so wie die Person genannt werden will; ausgelassen — niemand wird genannt"
+    },
+    "transpose": {
+      "label": "Oktave",
+      "says": "Halbtöne von den notierten Tönen: -12 ist eine Oktave tiefer; ausgelassen — wie notiert"
+    },
+    "date": {
+      "label": "Datum",
+      "says": "Wann diese Stimme fertig wurde, „2026-12-27\""
+    },
+    "gain": {
+      "label": "Vorgeschlagene Lautstärke",
+      "says": "Dezibel, die beim gemeinsamen Hören dazukommen, damit die Stimmen passen; ausgelassen — 0"
+    },
+    "listen": {
+      "label": "Fassung zum Hören",
+      "says": "Eine kleinere Fassung (MP3) zum Hören; die Datei selbst bleibt, wie sie ist"
+    },
+    "lead": {
+      "label": "Vorlauf",
+      "says": "Sekunden in der Datei vor dem ersten Schlag der Musik"
+    },
+    "seconds": {
+      "label": "Länge",
+      "says": "Länge der Datei in Sekunden"
+    },
+    "sung": {
+      "label": "Personen darin",
+      "says": "„yes\" — eine fertige Mischung mit den Stimmen von Personen; in einem öffentlichen Bereich nur zu hören, wenn alle zugestimmt haben"
+    }
   },
   "bindings": {
     "soft": "Broschur",
@@ -363,8 +393,14 @@
         "label": "Worte",
         "says": "Die Worte des Liedes — ein Verweis auf seinen Text in Liturgia (ein Hymnus, eine \"text_resource\"); hier stehen sie nie. Die Seite des Liedes zeigt dann Worte, Noten und Aufnahmen zusammen"
       },
-      "score": { "label": "Gesungen aus", "says": "Die Noten (ein Werk mit „workType\": „score\"), aus denen diese Aufnahme gesungen wurde — Worte und Noten laufen beim Hören mit" },
-      "scoreFile": { "label": "Datei der Noten", "says": "Die „id\" der MusicXML-Datei in den „files\" der Noten" }
+      "score": {
+        "label": "Gesungen aus",
+        "says": "Die Noten (ein Werk mit „workType\": „score\"), aus denen diese Aufnahme gesungen wurde — Worte und Noten laufen beim Hören mit"
+      },
+      "scoreFile": {
+        "label": "Datei der Noten",
+        "says": "Die „id\" der MusicXML-Datei in den „files\" der Noten"
+      }
     },
     "more": {
       "piece": "Musik — ein Stück",
@@ -637,6 +673,14 @@
       "picture": {
         "label": "Bild",
         "says": "Ein eigenes Bild; ohne es wird das Bild seines Tags oder seiner Struktur gezeigt."
+      },
+      "boards": {
+        "label": "Tafeln",
+        "says": "Die Tafeln einer Wissensbasis, durch die dieser Text geht, der Reihe nach: [{ \"board\": \"@…\", \"role\": \"main\" | \"side\" }]. Ein Text mit Tafeln zeigt sie in der Ansicht Tafel."
+      },
+      "issues": {
+        "label": "Fragen",
+        "says": "Die Fragen, auf die dieser Text antwortet: [{ \"issue\": \"@…\", \"role\": \"main\" | \"side\" }]"
       }
     }
   },
@@ -728,6 +772,14 @@
       "gaps": {
         "label": "Stellen, die nicht zu hören sind",
         "says": "Die stummgeschalteten und ausgelassenen Stellen der Aufnahme: wo, wie lang und warum. Immer öffentlich mit der Aufnahme, damit eine Lücke nie wie Verbergen aussieht"
+      },
+      "passages": {
+        "label": "Stellen",
+        "says": "Was wann gesagt wird und wovon. Zusammengeführt über \"id\"; Stellen dürfen sich überschneiden. Lies zuerst guide-sermon."
+      },
+      "cues": {
+        "label": "Genaue Zeiten",
+        "says": "Die Untertiteldatei (VTT, SRT oder Whisper-JSON) als Text: jede Zeile mit ihren Zeiten. Ein beigelegtes \"vttPackage\" wird von selbst gelesen."
       }
     }
   },
@@ -1474,6 +1526,22 @@
     "hold": {
       "label": "Zurückhalten",
       "says": "\"yes\": dieser Text oder Vortrag wird nicht veröffentlicht, bis der Punkt geklärt ist"
+    },
+    "from": {
+      "label": "Von",
+      "says": "Verhörtes: der Anfang der Stelle in Sekunden"
+    },
+    "to": {
+      "label": "Bis",
+      "says": "Verhörtes: das Ende der Stelle in Sekunden"
+    },
+    "heard": {
+      "label": "Im Transkript",
+      "says": "Die Worte genau so, wie das Transkript sie hat"
+    },
+    "likely": {
+      "label": "Wohl gesagt",
+      "says": "Was wohl wirklich gesagt wurde. Ein Hörfehler der Maschine ist keine Berichtigung des Sprechers."
     }
   },
   "changeKinds": {
@@ -1809,6 +1877,10 @@
     "proposed": {
       "label": "Vorgeschlagen",
       "says": "Setzt die App: \"yes\" — von einem Import vorgeschlagen und vom Autor nicht geprüft; so etwas wird nie veröffentlicht. Weglassen."
+    },
+    "before": {
+      "label": "Vorher angenommen",
+      "says": "Setzt die App; eine Datei schreibt es nie."
     }
   },
   "materialItem": {
@@ -1968,6 +2040,10 @@
     "questions": {
       "label": "Offene Punkte",
       "says": "Was noch zu prüfen ist: eine Frage, eine Stelle in der Aufnahme, meine Antwort; \"hold\": \"yes\" hält es von der Öffentlichkeit fern, bis es geklärt ist. Ein Import darf Punkte hinzufügen, beantwortet, öffnet oder entfernt aber nie einen beantworteten. Nie öffentlich"
+    },
+    "refused": {
+      "label": "Nein gesagt",
+      "says": "Wozu du Nein gesagt hast, damit dieselbe Datei nicht noch einmal fragt. Nur deine Antworten in der App schreiben es."
     }
   },
   "publication": {
@@ -2329,6 +2405,105 @@
     "reason": {
       "label": "Grund",
       "says": "Warum, in Worten für alle Leser, z. B. \"der Name einer Person\"; nie die verborgenen Worte selbst"
+    }
+  },
+  "mainSide": {
+    "main": "Haupt",
+    "side": "Daneben"
+  },
+  "coreSupport": {
+    "core": "Kern der Antwort",
+    "support": "Hilft"
+  },
+  "textBoard": {
+    "board": {
+      "label": "Tafel",
+      "says": "Eine Tafel einer Wissensbasis, \"@tab/…\""
+    },
+    "role": {
+      "label": "Rolle",
+      "says": "\"main\" (eine Haupttafel dieses Textes) oder \"side\""
+    }
+  },
+  "textIssue": {
+    "issue": {
+      "label": "Frage",
+      "says": "Eine Frage einer Wissensbasis, \"@zag/…\""
+    },
+    "role": {
+      "label": "Rolle",
+      "says": "\"main\" (wirklich behandelt) oder \"side\" (gestreift)"
+    }
+  },
+  "spokenKinds": {
+    "explanation": "Erklärung",
+    "example": "Beispiel",
+    "witness": "Zeugnis",
+    "question": "Frage",
+    "thesis": "These",
+    "story": "Erzählung",
+    "appeal": "Appell",
+    "attention": "Aufmerksamkeit"
+  },
+  "spoken": {
+    "id": {
+      "says": "Eine dauerhafte Kennung, einmalig in diesem Vortrag"
+    },
+    "from": {
+      "label": "Von",
+      "says": "Sekunden mit Nachkommastellen: wo es beginnt"
+    },
+    "to": {
+      "label": "Bis",
+      "says": "Sekunden mit Nachkommastellen: wo es endet"
+    },
+    "quote": {
+      "label": "Erste Worte",
+      "says": "Die ersten Worte der Stelle, wie sie in den Untertiteln stehen; der Import prüft sie an der Zeit"
+    },
+    "on": {
+      "label": "Auf der Tafel",
+      "says": "Wovon gesprochen wird: [{ \"board\": \"@…\", \"item\": \"…\" }] oder \"@…#Element\""
+    },
+    "item": {
+      "label": "Element",
+      "says": "Die Kennung des Elements auf dieser Tafel (\"Element/Element\" bei inside)"
+    },
+    "kinds": {
+      "label": "Was es tut",
+      "says": "explanation, example, witness, question, thesis, story, appeal, attention; mehrere zugleich sind normal"
+    },
+    "issues": {
+      "label": "Antwortet auf",
+      "says": "Für welche Frage es Kern oder Hilfe ist: [{ \"issue\": \"@…\", \"role\": \"core\" }]"
+    },
+    "issueRole": {
+      "label": "Rolle",
+      "says": "\"core\" (ohne es versteht man die Antwort nicht) oder \"support\" (hilft)"
+    },
+    "needs": {
+      "label": "Braucht",
+      "says": "Die Kennungen der Stellen, die man vorher gehört haben muss"
+    },
+    "own": {
+      "label": "In meinen Worten",
+      "says": "Die konkreten Worte dieser Predigt für die Karte, kurz"
+    },
+    "links": {
+      "label": "Gezogene Verbindungen",
+      "says": "Verbindungen der Tafel, die dabei gezogen werden: \"@…#l1\" oder [{ \"board\", \"link\" }]"
+    },
+    "link": {
+      "label": "Verbindung",
+      "says": "Die Kennung der Verbindung auf dieser Tafel"
+    },
+    "caption": {
+      "label": "Überschrift",
+      "says": "Ein paar Worte, die dabei zu sehen sind"
+    },
+    "doubt": {
+      "label": "Unsicher",
+      "says": "Nur wenn du unsicher bist: worauf der Autor hören soll, in einem Satz"
     }
   }
 }

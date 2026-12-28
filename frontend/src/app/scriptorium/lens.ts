@@ -15,6 +15,9 @@ import { useEffect, useState } from 'react';
 
 import { CogitaLibrary, type Source } from '../cogita/store';
 import type { KindDef } from '../cogita/schema';
+import { seenOf } from '../cogita/boards/proposal';
+import { boardNames, readBoard } from '../cogita/boards/boardModel';
+import type { PassageLook } from './sermons/passages/passageCheck';
 import type { Me } from '../core/me';
 import { t } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
@@ -85,6 +88,17 @@ export function kindRefIn(lens: CogitaLibrary | null): ((token: string) => strin
   };
 }
 
+/** 2026-12-27 — the boards of the open bases, for the check of an import (`sermons/passages/passageCheck.ts`). */
+export function passageLookIn(lens: CogitaLibrary | null): PassageLook | undefined {
+  if (lens === null || !lens.sourceList().some((s) => s.kind === 'knowledge')) return undefined;
+  const find = entryRefIn(lens)!;
+  const at = (token: string) => lens.entry(token) ?? find(token) ?? lens.sourceList().map((s) => seenOf(s.store).refused.get(token)).find((e) => e !== undefined);
+  return {
+    idOf: (token) => at(token)?.id ?? token.replace(/^@/, '').toLowerCase(),
+    board: (token) => { const e = at(token); return e === undefined || e.kind !== 'board' ? null : boardNames(readBoard(e.id, e.data), e.data); }
+  };
+}
+
 /** Ein Eintrag von Nauka beim Namen, unter den Einträgen dieser Rodzaje — eindeutig, sonst keiner. */
 export function entryByNameIn(lens: CogitaLibrary | null): ((name: string, kinds: readonly string[]) => string | null) | undefined {
   if (lens === null) return undefined;
@@ -106,7 +120,8 @@ export function entryRefIn(lens: CogitaLibrary | null): ((token: string) => Entr
     if (wanted === '') return undefined;
     for (const source of lens.sourceList()) {
       if (source.kind !== 'knowledge') continue;
-      for (const e of source.store.all()) {
+      /* 2026-12-27 — also what waits as a proposal: a sermon names the boards that came with it. */
+      for (const e of [...seenOf(source.store).list, ...seenOf(source.store).refused.values()]) {
         const refs = [e.data._ref, ...(Array.isArray(e.data._refs) ? e.data._refs : [])];
         if (refs.some((r) => typeof r === 'string' && r.toLowerCase() === wanted)) return e;
       }

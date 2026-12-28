@@ -28,7 +28,7 @@ const isEmpty = (v: unknown): boolean => v === undefined || v === null || v === 
 const isProposed = (v: unknown): boolean => record(v).proposed === 'yes';
 
 /** The author's marks: said to the author, never to a visitor. */
-const MARKS = ['aiUnchecked', 'aiFields'] as const;
+const MARKS = ['aiUnchecked', 'aiFields', 'refused'] as const;
 const PRIVATE_LISTS: ReadonlySet<string> = new Set(Object.values(PRIVATE_WORK).flat());
 
 export interface HeldBack {
@@ -57,7 +57,8 @@ export function heldBack(kind: string, data: EntryData): HeldBack | null {
       if (out.length === 0) continue;
       items[list] = out;
       if (isPrivate(list)) privateCount += out.length; else proposedCount += out.length;
-      const left = value.filter((x) => !out.includes(x));
+      /* 2026-12-27 — over an accepted item (`before`) only the new words go; the accepted ones stay for everybody. */
+      const left = value.flatMap((x) => { if (!out.includes(x)) return [x]; const b = isPrivate(list) ? undefined : record(x).before; return typeof b === 'object' && b !== null ? [b] : []; });
       if (left.length === 0) delete next[list]; else next[list] = left;
     }
     return next;
@@ -137,7 +138,7 @@ export function contextLeft(libraryId: string, entries: readonly LibEntry[], nar
 }
 
 /** Bookkeeping a visitor never receives (`Library.Areas.cs` HiddenFromVisitors) or that carries no content. */
-const NOT_COUNTED: ReadonlySet<string> = new Set(['trash', 'importlog', 'circle']);
+const NOT_COUNTED: ReadonlySet<string> = new Set(['trash', 'importlog', 'circle', 'proposal']);
 
 /** What a collection would show to everyone, and what in it should be looked at first. */
 export function openingOf(entries: readonly LibEntry[]): OpeningOf {

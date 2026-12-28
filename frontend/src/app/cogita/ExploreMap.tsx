@@ -35,7 +35,7 @@ export function ExploreMap({ learner, cards }: { learner: Learner | null; cards:
   const [learning, setLearning] = useState<string | null>(null);
   const [kindId, setKindId] = useState('');
   const t = useT();
-  const kinds = lib.kinds.filter((k) => k.id !== 'question' && lib.ofKind(k.id).length > 0);
+  const kinds = lib.kinds.filter((k) => k.id !== 'question' && k.boards === undefined && lib.ofKind(k.id).length > 0);
 
   const { nodes, edges, place } = useMemo(() => {
     const chosenKinds = kindId === '' ? kinds : kinds.filter((k) => k.id === kindId);
@@ -53,7 +53,7 @@ export function ExploreMap({ learner, cards }: { learner: Learner | null; cards:
       }
     }
     for (const d of lib.dependencies()) if (ids.has(d.parent) && ids.has(d.child)) links.push({ from: d.parent, to: d.child });
-    if (ids.size === 0) for (const e of lib.entities().slice(0, 120)) ids.add(e.id);
+    if (ids.size === 0) for (const e of lib.learningEntities().slice(0, 120)) ids.add(e.id);
     const list = [...ids].slice(0, 300).map((id) => {
       const e = lib.entity(id)!;
       const landmark = fieldsOf(e, look).find((f) => f.key === 'landmark');

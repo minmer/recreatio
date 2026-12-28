@@ -27,6 +27,8 @@ import { isUuid } from '../../library/library';
 import type { ImportBase } from '../../library/libraryJson';
 import { ids, itemsOf, str, type LibEntry } from '../../library/libraryKinds';
 import { planScriptoriumImport, type ScriptoriumImportPlan } from '../scriptoriumJson';
+import { passageLookOf } from '../sermons/passages/passageLook';
+import type { PassageLook } from '../sermons/passages/passageCheck';
 import { baseFollows, idSet, scriptoriumFollows } from './linkedImport';
 
 /** Eine Baza wiedzy, in die der Abschnitt gehen kann. */
@@ -62,6 +64,8 @@ export interface CombinedContext {
   readonly kindRef?: (token: string) => string | null;
   readonly entryByName?: (name: string, kinds: readonly string[]) => string | null;
   readonly entryRef?: (token: string) => LibEntry | undefined;
+  /** 2026-12-27 — the boards a passage may name (`sermons/passages/passageCheck.ts`). */
+  readonly boards?: PassageLook;
   readonly bases?: () => readonly KnowledgeCandidate[];
   /** Die Prüfung ohne App (`importCheck`): die eine Baza ist das Ziel, was immer das Dokument nennt. */
   readonly onlyBase?: boolean;
@@ -293,7 +297,9 @@ export function planCombinedImport(doc: unknown, base: ImportBase, ctx: Combined
   })();
   const places = ctx.places === undefined && sectionPlace === null ? undefined
     : () => [...(sectionPlace === null ? [] : [sectionPlace]), ...(ctx.places?.() ?? []).filter((p) => p.id !== sectionPlace?.id)];
-  const planned = planScriptoriumImport(section === null ? doc : passageRefsToIds(rest, refs), base, { ...scriptoriumCtx, entryRef, allowEmpty: section !== null, ...(places === undefined ? {} : { places }) });
+  /* 2026-12-27 — the boards of the same document first, then those of its base. */
+  const boards = knowledge === undefined || kplan === undefined ? ctx.boards : passageLookOf([knowledge.lib], { refs, board: (id) => kplan.docs.find((d) => d.id === id && d.kind === 'board')?.data });
+  const planned = planScriptoriumImport(section === null ? doc : passageRefsToIds(rest, refs), base, { ...scriptoriumCtx, entryRef, ...(boards === undefined ? {} : { boards }), allowEmpty: section !== null, ...(places === undefined ? {} : { places }) });
   if ('error' in planned) return planned;
 
   /*

@@ -23,7 +23,7 @@ import { partOfTab, type CogitaPart } from './parts';
 export type MenuSide = 'learn' | 'write';
 export type MenuWho = 'learner' | 'teacher' | 'author';
 export type MenuPlaceId = 'world' | 'stories' | 'labs' | 'reviews' | 'progress' | 'order' | 'flows' | 'oldMap' | 'lessons' | 'classes' | 'live'
-  | 'entries' | 'import' | 'suggestions' | 'setup' | 'lookUp' | 'suggest' | 'fromClass' | 'classSessions' | 'oldEntries' | 'worlds';
+  | 'entries' | 'import' | 'suggestions' | 'setup' | 'lookUp' | 'suggest' | 'fromClass' | 'classSessions' | 'oldEntries' | 'worlds' | 'boards';
 
 /** What the menu has to know of the base and of who is looking. */
 export interface MenuFacts {
@@ -48,6 +48,8 @@ export interface MenuFacts {
   readonly oldEntries: number;
   /** 2026-12-26 — groups of worlds this base belongs to (`worlds/groups.ts`). */
   readonly groups: number;
+  /** 2026-12-28 — boards of thoughts (`boards/`); a base without them shows no entrance. */
+  readonly boards: number;
   /** Sessions, homework and competitions of my classes that are open now — asked only when "More" opens. */
   readonly openForMe: number;
 }
@@ -95,6 +97,8 @@ export const MENU: readonly MenuEntry[] = [
   { id: 'order', who: 'learner', slug: 'sciezka', covers: [], place: 'bar', when: (f) => !f.world },
   { id: 'flows', who: 'learner', slug: 'przebiegi', covers: [], place: 'bar', when: (f) => !f.world && (f.flows > 0 || f.writes) },
   { id: 'oldMap', who: 'learner', slug: 'mapa', covers: [], place: 'bar', name: 'map', when: (f) => !f.world },
+  /* 2026-12-28 — boards of thoughts are no part of the learning world: an entrance of their own, for whoever reads here and for whoever writes. */
+  { id: 'boards', who: 'learner', slug: 'tablice', covers: [], place: 'bar', when: (f) => f.boards > 0 && !f.writes },
   /* -- with teacher mode -- */
   { id: 'lessons', who: 'teacher', slug: 'lekcje', covers: [], place: 'bar', when: () => BUILT.lessons },
   { id: 'classes', who: 'teacher', slug: 'klasy', covers: ['postepy'], place: 'bar', tabs: [{ slug: 'klasy', key: 'classes' }, { slug: 'postepy', key: 'classProgress' }] },
@@ -113,6 +117,7 @@ export const MENU: readonly MenuEntry[] = [
     id: 'import', who: 'author', slug: 'json', covers: ['do-zrobienia', 'przeglad'], place: 'bar',
     tabs: [{ slug: 'json', key: 'import' }, { slug: 'do-zrobienia', key: 'todo' }, { slug: 'przeglad', key: 'lookThrough' }]
   },
+  { id: 'boards', who: 'author', slug: 'tablice', covers: [], place: 'bar', when: (f) => f.boards > 0 },
   { id: 'suggestions', who: 'author', slug: 'propozycje', covers: [], place: 'bar' },
   {
     id: 'setup', who: 'author', slug: 'ustawienia', place: 'bar',

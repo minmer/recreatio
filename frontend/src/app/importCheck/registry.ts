@@ -16,7 +16,7 @@
 import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 import { finishCheck, thrown, type ImportCheck, type RawCheck } from './check';
-import { checkKnowledge, checkKnowledgeForms, type KnowledgeSnapshot } from './knowledge';
+import { baseFor, checkKnowledge, checkKnowledgeForms, type CheckedBase, type KnowledgeSnapshot } from './knowledge';
 import type { WorldRefs } from './outer';
 import { checkCollectionSet } from './collectionSetCheck';
 import {
@@ -80,14 +80,31 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   persons: checkPersons,
   'workspace-view': checkWorkspaceView,
   /* 2026-12-25 (order „Circles”, package 5) — a whole set of circles: every part with its own check, per circle. */
-  'collection-set': (doc, ctx) => checkCollectionSet(doc, async (format, part) => CHECKERS[format]!(part, {}), (path) => ctx.packageTexts?.get(path), ctx.packageFiles)
+  /* 2026-12-27 — the parts meet each other as in the app: a knowledge base of the set is laid out in memory (the given one first, when there is one), so the boards a sermon names are really looked up. */
+  'collection-set': async (doc, ctx) => {
+    const bases = new Map<string, CheckedBase>();
+    let stopped = false;
+    return checkCollectionSet(doc, async (format, part, circle) => {
+      if (format === 'knowledge-base') {
+        const into = bases.get(circle) ?? await baseFor(bases.size === 0 ? ctx.base : undefined);
+        bases.set(circle, into);
+        const said = await checkKnowledge(part, undefined, undefined, undefined, undefined, undefined, into);
+        /* a base that cannot come in is not there for the sermons either: they are not told that every board is missing */
+        if ((said.errors ?? []).length > 0) stopped = true;
+        return said;
+      }
+      if (format !== 'scriptorium') return CHECKERS[format]!(part, {});
+      if (bases.size === 0 && ctx.base !== undefined) bases.set('', await baseFor(ctx.base));
+      return checkScriptorium(part, undefined, undefined, undefined, stopped ? [] : [...bases.values()].map((b) => b.lib));
+    }, (path) => ctx.packageTexts?.get(path), ctx.packageFiles);
+  }
 };
 
 export const CHECK_FORMATS: readonly string[] = Object.keys(CHECKERS);
 
 /** Die Beispiele und Schemata, die als „knowledge-base" (oder „page") importiert werden — dieselbe Prüfung. */
 const ALIAS: Readonly<Record<string, string>> = {
-  'example-world-page': 'page', 'example-story-page': 'page', 'example-liturgy': 'liturgy', 'example-collection-set': 'collection-set'
+  'example-world-page': 'page', 'example-story-page': 'page', 'example-liturgy': 'liturgy', 'example-collection-set': 'collection-set', 'example-sermon-boards': 'collection-set'
 };
 
 const formatOf = (id: string): string => {

@@ -170,3 +170,6 @@
   .vz-moment { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 .vz-yname { margin: 0 0 calc(-1 * var(--wk-space-1)); font-size: var(--wk-text-xs); color: var(--wk-muted); }
+
+/* 2026-12-28 — the place of a board while its drawing loads. */
+.vz-board-wait { min-height: 8rem; }

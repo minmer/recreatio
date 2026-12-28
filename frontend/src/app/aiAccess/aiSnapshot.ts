@@ -53,6 +53,8 @@ import { isBoundScope, readEpisode, readOwner, readScope, scopeOfOwnerKind, type
 import { episodeBindingsOf, episodeMediaRefs, longFileSpans, lookupOfLib, mediaDocOf, readStepMedia, shownSlideOf } from '../cogita/story/storyCore';
 import { spansWithin } from '../cogita/story/sync';
 import { readFlow } from '../cogita/flow';
+import { movesOf } from '../cogita/boards/join';
+import { boardsForAi, type BoardsForAi } from '../cogita/boards/boardsForAi';
 import { feedbackForAi } from '../cogita/feedback';
 import { CogitaLibrary } from '../cogita/store';
 import { drawnFrom, MAX_SOURCES } from '../cogita/sources';
@@ -129,6 +131,8 @@ export interface SnapshotSetup extends KnowledgeSetup {
   readonly worldChecks?: SnapshotWorldChecks;
   /** 2026-12-26 — what this base says of other worlds (`worlds/aiWorld.ts`): the service reads it, nobody gets it as it is. A home has nothing here about its additions. */
   readonly world?: AiWorld;
+  /** 2026-12-27 — the cards and issues of the boards in short lines (`boards/boardsForAi.ts`): MCP `get_boards`. */
+  readonly boards?: BoardsForAi;
 }
 
 /**
@@ -719,7 +723,11 @@ export function snapshotDoc(parts: readonly ScopePart[], libraryId: string, made
 /** 2026-12-20 — die Kazania eines Skryptorium (`get_sermons`); eigene Feiern aus den Liturgia-Bibliotheken dieses Links. */
 function sermonsOf(parts: readonly ScopePart[], part: ScopePart, look: Lookup): SermonBrief | null {
   const feasts = parts.filter((p) => p.kind === 'liturgy').flatMap((p) => p.store.all());
-  return sermonBrief(part.store, (date) => litDayOf(date, feasts), (id) => { const e = look.get(id); return e === undefined ? null : entryTitle(e, look); });
+  const additions = new Map<string, LibEntry['data'][]>();
+  for (const p of parts) if (p.kind === 'writing') for (const e of p.store.all()) if (e.kind === ADDITION_KIND && typeof e.data.of === 'string') additions.set(e.data.of.toLowerCase(), [...(additions.get(e.data.of.toLowerCase()) ?? []), e.data]);
+  return sermonBrief(part.store, (date) => litDayOf(date, feasts), (id) => { const e = look.get(id); return e === undefined ? null : entryTitle(e, look); },
+    /* 2026-12-27 — what waits for a sermon of a public circle lies in the addition of a narrower one, when that is shared here too */
+    (id) => additions.get(id.toLowerCase()) ?? [], movesOf(parts.filter((p) => p.kind === 'knowledge').flatMap((p) => p.store.all())));
 }
 
 /**
@@ -822,7 +830,7 @@ export async function snapshotSetup(
   const extra = { ...(scopes === null ? {} : { scopes }), ...(episodeMedia === null ? {} : { episodeMedia }) };
   return {
     ...setup, ...(Object.keys(extra).length === 0 ? {} : { cards: { ...setup.cards, ...extra } }), ...(landscapes.length === 0 ? {} : { landscapes }), ...(tags.length === 0 ? {} : { tags }), ...(feedback.length === 0 ? {} : { feedback }),
-    ...(part.readers === undefined ? {} : { readers: part.readers }), ...(checks === undefined ? {} : { worldChecks: checks }), ...(world === undefined ? {} : { world })
+    ...(part.readers === undefined ? {} : { readers: part.readers }), ...(checks === undefined ? {} : { worldChecks: checks }), ...(world === undefined ? {} : { world }), ...((b) => (b === undefined ? {} : { boards: b }))(boardsForAi(lib))
   };
 }
 

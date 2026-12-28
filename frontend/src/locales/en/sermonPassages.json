@@ -1,0 +1,29 @@
+{
+  "check": {
+    "twice": "“{title}”, passages: the id \"{id}\" stands twice. See guide-sermon.",
+    "noTime": "“{title}”, passage \"{id}\": \"from\" and \"to\" are seconds, and \"to\" lies after \"from\". See guide-sermon.",
+    "outside": "“{title}”, passage \"{id}\" ({at}) lies outside the recording ({length}). See guide-sermon.",
+    "tooLong": "“{title}”, passage \"{id}\" ({at}) ends after the recording ({length}); it stops with it.",
+    "noTarget": "“{title}”, passage \"{id}\" ({at}) points at nothing (\"on\").",
+    "boardUnknown": "“{title}”, passage \"{id}\": the board \"{board}\" is neither in the file nor in an open base. See guide-sermon.",
+    "itemUnknown": "“{title}”, passage \"{id}\": the board “{board}” has no item \"{item}\". It has: {has}. See guide-sermon.",
+    "linkUnknown": "“{title}”, passage \"{id}\": the board “{board}” has no connection \"{link}\". It has: {has}. See guide-sermon.",
+    "coreNeeds": "“{title}”, passage \"{id}\" is the core of an answer, but what it needs is missing: {list}.",
+    "needs": "“{title}”, passage \"{id}\" needs passages that do not exist: {list}.",
+    "quoteElsewhere": "“{title}”, passage \"{id}\": “{quote}” does not stand at {at}; the nearest place is {nearest}.",
+    "quoteNowhere": "“{title}”, passage \"{id}\": “{quote}” does not stand in the cues at all.",
+    "noQuote": "“{title}”, passage \"{id}\" ({at}) has no \"quote\"; its place cannot be checked.",
+    "noCues": "“{title}”: there are passages but no exact times (\"cues\" or \"vttPackage\"); the quotes were not checked.",
+    "issueElsewhere": "“{title}”: these issues stand on passages but not among the \"issues\" of the text: {list}.",
+    "kinds": "“{title}”: unknown \"kinds\": {list}. Known: {all}."
+  },
+  "times": {
+    "missing": "No exact times yet. With the subtitle file of the recording (VTT, SRT or Whisper JSON) passages find their place to the tenth of a second.",
+    "there": "Exact times: {count} lines, up to {to}",
+    "take": "Take them from the subtitle file",
+    "again": "Read the subtitle file again",
+    "file": "Choose a file…",
+    "none": "There are no times in this file.",
+    "failed": "The file could not be read."
+  }
+}

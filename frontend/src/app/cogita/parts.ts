@@ -10,6 +10,7 @@
  *       schematy/rodzaje              Rodzaje wpisów — was es gibt, welche Felder und Verweise
  *       schematy/dodawanie            Sposoby dodawania — die Formularze dodawania
  *       schematy/wyswietlanie         Sposoby wyświetlania — was gezeigt wird und wie (die Widoki)
+ *       tablice[/t/<board>… | /z/<issue> | /m/<card>]   (2026-12-28) boards, questions and cards of a base: where they were said (`boards/ui/BoardsPage.tsx`)
  *       ustawienia, json, do-zrobienia, propozycje, wejscia (Wejścia z Biblioteki), stare; wer nur liest: zaproponuj
  *   #/workspace/learn/&lt;baza&gt;/…       NAUKA — aus diesem Wissen lernen
  *       nauka                         was jetzt dran ist: Powtórki, Przebiegi
@@ -41,7 +42,7 @@ export type CogitaPart = 'knowledge' | 'learn';
 export const SCHEMA_PARTS = ['rodzaje', 'dodawanie', 'wyswietlanie'] as const;
 export type SchemaPart = (typeof SCHEMA_PARTS)[number];
 
-export const KNOWLEDGE: ReadonlySet<string> = new Set(['wpisy', 'dodaj', 'schematy', 'schemat', 'json', 'do-zrobienia', 'propozycje', 'zaproponuj', 'stare', 'ustawienia', 'wejscia']);
+export const KNOWLEDGE: ReadonlySet<string> = new Set(['wpisy', 'dodaj', 'schematy', 'schemat', 'json', 'do-zrobienia', 'propozycje', 'zaproponuj', 'stare', 'ustawienia', 'wejscia', 'tablice']);
 /* 2026-11-22 — `klasy` (Klassen, ihre Planungen) gehört zur Nauka: `href('klasy', …)` führt dorthin. 2026-12-26 — `lekcje` (Stunden), `swiaty` (die Karte der Gruppe, `worlds/WorldsPage.tsx`). */
 export const LEARN: ReadonlySet<string> = new Set(['nauka', 'swiat', 'sciezka', 'powtorki', 'przebiegi', 'sesje', 'zawody', 'postepy', 'mapa', 'karty', 'grafiki', 'nagrody', 'klasy', 'przeglad', 'odcinki', 'arkusze', 'zajecia', 'lekcje', 'swiaty']);
 

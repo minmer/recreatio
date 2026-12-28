@@ -104,6 +104,8 @@ const WorksheetTab = lazy(() => import('./worksheet/WorksheetTab').then((m) => (
 const ClassSessionTab = lazy(() => import('./classSession/ClassSessionTab').then((m) => ({ default: m.ClassSessionTab })));
 /* 2026-12-26 — the map of the group of worlds this base belongs to. */
 const WorldsPage = lazy(() => import('./worlds/WorldsPage').then((m) => ({ default: m.WorldsPage })));
+/* 2026-12-28 — the boards of a base: loaded when somebody goes there. */
+const BoardsPage = lazy(() => import('./boards/ui/BoardsPage'));
 /* 2026-12-26 (4d) — a large world becomes two, two become one again. */
 const CutWorld = lazy(() => import('./worlds/cut/CutWorld').then((m) => ({ default: m.CutWorld })));
 
@@ -227,6 +229,7 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
       {tab === 'wejscia' && <AnchorsTab key={tail[0] ?? ''} chosen={tail[0]} />}
       {tab === 'zaproponuj' && <Propose />}
       {tab === 'json' && <CogitaJson />}
+      {tab === 'tablice' && <Suspense fallback={<Loading />}><BoardsPage trail={tail} /></Suspense>}
       {tab === 'stare' && <OldEntries store={lib.store} known={known} writes={writes} labelOf={oldInBaseLabel}
         where={t('cogitaViews.home.oldWhere')} />}
       {/* -- Nauka -- */}

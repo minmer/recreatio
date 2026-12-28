@@ -13,6 +13,7 @@
  */
 
 import { secondsOf, timeText } from '../sermon';
+import { cuesFrom } from './passages/cues';
 
 export interface Segment {
   /** Sekunden — `null`: der Absatz nennt keine Zeit. */
@@ -40,34 +41,8 @@ export function segmentsOf(transcript: string): Segment[] {
   return out.map((s) => ({ at: s.at, text: s.lines.join('\n').trim() })).filter((s) => s.text !== '' || s.at !== null);
 }
 
-/** Die Cues eines Untertitels (SRT, VTT) oder die Stücke eines Whisper-JSON — `null`: keines davon. */
-function cuesOf(raw: string): { at: number; text: string }[] | null {
-  const text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  if (/^\s*[{[]/.test(text)) {
-    try {
-      const doc = JSON.parse(text) as unknown;
-      const list = Array.isArray(doc) ? doc : (doc as { segments?: unknown }).segments;
-      if (!Array.isArray(list)) return null;
-      const cues = list.flatMap((s) => {
-        const o = s as { start?: unknown; text?: unknown };
-        return typeof o.start === 'number' && typeof o.text === 'string' ? [{ at: Math.floor(o.start), text: o.text.trim() }] : [];
-      });
-      return cues.length === 0 ? null : cues;
-    } catch { return null; }
-  }
-  const arrow = new RegExp(String.raw`^\s*(${STAMP})\s*-->\s*${STAMP}`);
-  if (!text.split('\n').some((line) => arrow.test(line))) return null;
-  const out: { at: number; text: string }[] = [];
-  for (const block of text.split(/\n{2,}/)) {
-    const lines = block.split('\n');
-    const i = lines.findIndex((line) => arrow.test(line));
-    if (i < 0) continue;
-    const at = seconds(arrow.exec(lines[i]!)![1]!);
-    const words = lines.slice(i + 1).map((l) => l.replace(/<[^>]+>/g, '').trim()).filter((l) => l !== '').join(' ');
-    if (at !== null && words !== '') out.push({ at, text: words });
-  }
-  return out;
-}
+/** Die Cues eines Untertitels (SRT, VTT) oder die Stücke eines Whisper-JSON, auf ganze Sekunden — `null`: keines davon. Die genauen Zeiten: `passages/cues.ts`. */
+const cuesOf = (raw: string): { at: number; text: string }[] | null => cuesFrom(raw)?.map((c) => ({ at: Math.floor(c.at / 1000), text: c.words })) ?? null;
 
 /** Untertitel zu Absätzen: ein Absatz endet mit einem Satz nach etwa 40 Sekunden, spätestens nach 90. */
 function paragraphs(cues: readonly { at: number; text: string }[]): Segment[] {

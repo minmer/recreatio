@@ -14,6 +14,7 @@ import { useT } from '../../core/i18n';
 import { keyOf } from '../../core/dayMath';
 import { newId } from '../../core/ids';
 import { ids, itemsOf, str, type EntryData } from '../../library/libraryKinds';
+import type { MediaRef } from '../../cogita/schema';
 import { useEntryDraft } from '../../library/entryDraft';
 import { viewPath } from '../../routes';
 import { JsonPanel, type JsonPreview } from '../../ui/JsonPanel';
@@ -31,6 +32,8 @@ import { sermonPrompt } from './prompt';
 import { sharedAt, positionOf, type Sermon } from './sermonModel';
 import { SermonPlayer, usePlayer, type OpenFile } from './SermonPlayer';
 import { sermonPath, sermonsPath } from './modes';
+import { cuesField } from './passages/cues';
+import { TimesField, timeFiles, timesFromFiles } from './passages/TimesField';
 import { segmentsOf, transcriptFrom } from './transcript';
 import type { SermonDesk } from './useSermonDesk';
 
@@ -55,7 +58,14 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
   const player = usePlayer(said.data);
   const openFile = useCallback<OpenFile>((ref) => store.openFile(ref), [store]);
   const commitText = (patch: EntryData) => { void text.commit(patch); };
-  const commitSaid = (patch: EntryData) => { void said.commit(patch); };
+  const blobOf = useCallback((ref: MediaRef) => store.fileBlob(ref), [store]);
+  /* 2026-12-27 — a subtitle file attached now brings its exact times (and the transcript, where there is none). */
+  const commitSaid = (patch: EntryData) => {
+    const before = new Set(timeFiles(said.data).map((r) => r.file));
+    const next = { ...said.data, ...patch };
+    void said.commit(patch);
+    if (str(said.data, 'cues') === '' && timeFiles(next).some((r) => !before.has(r.file))) void timesFromFiles(next, blobOf).then((times) => { if (times !== null) said.set(times); });
+  };
   const seekText = (at: string) => { const s = secondsOf(at); if (s !== null) player.seek(s); };
   const date = str(said.data, 'date') || str(text.data, 'date');
   const proposals = uncheckedCount('text', text.data) + (hasSaid ? uncheckedCount('delivery', said.data) : 0);
@@ -115,7 +125,8 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
           </section>
           {hasSaid && (
             <Part title={t('sermons.page.transcript')} kind="delivery" data={said.data} set={said.set} fields={['transcript']} readOnly={readOnly}>
-              <TranscriptEditor value={str(said.data, 'transcript')} readOnly={readOnly} onChange={(v) => said.set({ transcript: v })} onSeek={(s) => player.seek(s)} />
+              <TranscriptEditor value={str(said.data, 'transcript')} readOnly={readOnly} onChange={(v) => said.set({ transcript: v })} onTimes={(cues) => said.set({ cues })} onSeek={(s) => player.seek(s)} />
+              {!readOnly && <TimesField data={said.data} blobOf={blobOf} take={(patch) => said.set(patch)} />}
             </Part>
           )}
         </div>
@@ -163,7 +174,7 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
 }
 
 /** Das Transkript lesen und ändern: gelesen mit Zeiten zum Springen, geschrieben als Text (was man einfügt, wird umgewandelt). */
-function TranscriptEditor({ value, readOnly, onChange, onSeek }: { value: string; readOnly: boolean; onChange: (next: string) => void; onSeek: (seconds: number) => void }) {
+function TranscriptEditor({ value, readOnly, onChange, onTimes, onSeek }: { value: string; readOnly: boolean; onChange: (next: string) => void; /** The exact times of what was pasted. */ onTimes: (cues: string) => void; onSeek: (seconds: number) => void }) {
   const t = useT();
   const [edit, setEdit] = useState(value === '');
   const segments = useMemo(() => segmentsOf(value), [value]);
@@ -171,7 +182,7 @@ function TranscriptEditor({ value, readOnly, onChange, onSeek }: { value: string
     return (
       <>
         <textarea className="sm-transcript-area" rows={14} value={value} placeholder={t('sermons.transcript.placeholder')} aria-label={t('sermons.page.transcript')}
-          onPaste={(e) => { const raw = e.clipboardData.getData('text'); const made = transcriptFrom(raw); if (value === '' && made !== raw.trim()) { e.preventDefault(); onChange(made); } }}
+          onPaste={(e) => { const raw = e.clipboardData.getData('text'); const made = transcriptFrom(raw); if (value === '' && made !== raw.trim()) { e.preventDefault(); onChange(made); const cues = cuesField(raw); if (cues !== null && cues !== '') onTimes(cues); } }}
           onChange={(e) => onChange(e.target.value)} />
         {value !== '' && <button type="button" className="wk-link-btn" onClick={() => setEdit(false)}>{t('sermons.transcript.read')}</button>}
       </>

@@ -9,8 +9,8 @@
  * die Gestalt und schlägt fehl, wenn sie sich ohne neue Fassung geändert hat.
  */
 
-/* 6 (2026-12-26): what a knowledge base says of other worlds (`setup.world`). */
-export const SNAPSHOT_FORMAT = 6;
+/* 7 (2026-12-27): boards, cards and issues of a base (`setup.boards`), what is said when in a sermon (`sermons.spoken`). */
+export const SNAPSHOT_FORMAT = 7;
 
 const SUFFIX = /:f(\d+)$/u;
 

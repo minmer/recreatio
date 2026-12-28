@@ -17,7 +17,7 @@
 
 import { sceneRunsOf } from '../cogita/sceneRuns';
 import { changeSummary, importSession, type Decisions, type ImportChange } from '../cogita/importReview';
-import { COURSE_FORMAT, importProblems, planFormImport, planImport, structurePreview, withRemovals, type ImportIds, type ImportPlan } from '../cogita/json';
+import { applyImport, COURSE_FORMAT, importProblems, planFormImport, planImport, structurePreview, withRemovals, type ImportIds, type ImportPlan } from '../cogita/json';
 import { isBaseKind, DOC_KINDS } from '../cogita/kinds';
 import { MemoryStore } from '../cogita/memoryBase';
 import { CogitaLibrary, type BatchItem } from '../cogita/store';
@@ -54,7 +54,8 @@ const DOC_LISTS: readonly (readonly [string, string])[] = [
   ['media', 'media'], ['episode', 'episodes'], ['worksheet', 'worksheets'],
   /* 2026-12-13 (Arbeitsräume, P3) — der andere Name der Arkusze, an derselben Stelle wie in `planImport`. */
   ['worksheet', 'workspaces'],
-  ['classsession', 'classSessions']
+  ['classsession', 'classSessions'],
+  ['board', 'boards']
 ];
 
 /** Eine leere Baza im Speicher. */
@@ -176,7 +177,8 @@ const editLine = (c: ImportChange): string => (c.target === 'kind'
 const acceptAll = (changes: readonly ImportChange[]): Decisions => ({ accepted: new Set(changes.map((c) => c.id)), edited: new Map() });
 
 /** Woran geprüft wurde. */
-async function baseFor(base: KnowledgeSnapshot | undefined): Promise<{ lib: CogitaLibrary; note: string; warnings: string[] }> {
+export interface CheckedBase { readonly lib: CogitaLibrary; readonly note: string; readonly warnings: string[] }
+export async function baseFor(base: KnowledgeSnapshot | undefined): Promise<CheckedBase> {
   if (base === undefined) return { lib: emptyBase(), note: t('importCheck.againstEmptyBase'), warnings: [] };
   const made = await restoreBase(base);
   return {
@@ -187,10 +189,10 @@ async function baseFor(base: KnowledgeSnapshot | undefined): Promise<{ lib: Cogi
 }
 
 /** `knowledge-base`: ein Kurs, ein Schemat, Einträge, ein Ablauf — gegen die Baza (oder eine leere). */
-export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>, run?: number, worldRefs?: WorldRefs): Promise<RawCheck> {
+export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>, run?: number, worldRefs?: WorldRefs, into?: CheckedBase): Promise<RawCheck> {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
-  const { lib, note, warnings: baseWarnings0 } = await baseFor(base);
+  const { lib, note, warnings: baseWarnings0 } = into ?? await baseFor(base);
   /*
     2026-12-13 (Geschichten, S7) — die VTT-Dateien eines ZIP-Pakets: wie der Import der App liest die Prüfung sie in "sync" (Schritte,
     Folien, Odcinki), bevor sie plant; was an ihnen nicht stimmt, warnt (Zeile und Grund).
@@ -233,6 +235,8 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, pac
   ];
   const removals = changes.filter((c) => c.remove === true).map((c) => (c.afterText === '' ? c.title : t('importCheck.removal', { title: c.title, what: c.afterText })));
   if ('error' in decided) return { changes: lines, removals, errors: [decided.error], warnings: [...baseWarnings, ...plan.warnings], note, ...advice };
+  /* 2026-12-27 — a set of parts: the next part meets what this one brings. */
+  if (into !== undefined && decided.blocked.length === 0) await applyImport(lib, decided.plan, () => undefined);
   return {
     changes: lines, removals, note, ...advice, ...(run === undefined ? {} : { runs: sceneRunsOf(plan, run, (ref) => lib.namedGraphic(ref, false), (name) => lib.kit(name)) }),
     errors: [...decided.invalid, ...decided.blocked],

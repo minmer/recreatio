@@ -62,7 +62,7 @@ export const LEGACY_KNOWLEDGE = 'knowledge';
 
 /** Was das Schema, die Karten, die Abläufe und die Einstellungen beschreibt — kein Eintrag, den man lernt. */
 /* 2026-11-09 — `worldmap`: die gespeicherte Lage der Weltkarte (nur Schreibende legen sie ab; nie im JSON des Kurses). */
-export const DOC_KINDS = ['kind', 'template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'settings', 'merge', 'contribution', 'addform', 'anchor', 'reward', 'worldmap', 'qpath', 'feedback', 'unit', 'graphic', 'kit', 'worldindex', 'benchshow', 'media', 'episode', 'worksheet', 'classsession'] as const;
+export const DOC_KINDS = ['kind', 'template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'settings', 'merge', 'contribution', 'addform', 'anchor', 'reward', 'worldmap', 'qpath', 'feedback', 'unit', 'graphic', 'kit', 'worldindex', 'benchshow', 'media', 'episode', 'worksheet', 'classsession', 'board', 'proposal'] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
 export const DOC_LABEL: Readonly<Record<DocKind, string>> = texts({
@@ -102,7 +102,10 @@ export const DOC_LABEL: Readonly<Record<DocKind, string>> = texts({
   media: 'cogitaData.docKind.media',
   episode: 'cogitaData.docKind.episode',
   worksheet: 'cogitaData.docKind.worksheet',
-  classsession: 'cogitaData.docKind.classsession'
+  classsession: 'cogitaData.docKind.classsession',
+  /* 2026-12-27 — a board that arranges cards (`boards/boardModel.ts`), and what an import proposes for one (`boards/proposal.ts`). */
+  board: 'cogitaData.docKind.board',
+  proposal: 'cogitaData.docKind.proposal'
 });
 
 export const isDocKind = (kind: string): kind is DocKind => (DOC_KINDS as readonly string[]).includes(kind);
@@ -371,6 +374,7 @@ export function kindDoc(kind: KindDef): Record<string, unknown> {
     label: kind.label,
     ...(kind.tells === undefined ? {} : { tells: kind.tells }),
     ...(kind.reading === undefined ? {} : { reading: kind.reading }),
+    ...(kind.boards === undefined ? {} : { boards: kind.boards }),
     ...(kind.system === undefined ? {} : { system: kind.system }),
     fields: kind.fields.map((f) => {
       const out: Record<string, unknown> = { key: f.key, label: f.label, type: f.type };

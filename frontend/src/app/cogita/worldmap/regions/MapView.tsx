@@ -3544,7 +3544,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
             <div className="wk-above-head">
               {box.mark}
               <strong className="wk-above-title">{box.title}</strong>
-              {box.rows !== true && box.more != null && <button type="button" className="rg-box-close rg-box-more" aria-label={t('cogitaRegions.box.more')} title={t('cogitaRegions.box.more')} onClick={() => openMore(box.key)} data-rg-action="more" data-rg-more={box.key}>⋯</button>}
+              {box.more != null && <button type="button" className="rg-box-close rg-box-more" aria-label={t('cogitaRegions.box.more')} title={t('cogitaRegions.box.more')} onClick={() => openMore(box.key)} data-rg-action="more" data-rg-more={box.key}>⋯</button>}
               <button type="button" className="rg-box-close" aria-label={t('common.close')} onClick={box.close} data-rg-box-close="">×</button>
             </div>
             {box.line != null && box.line !== '' && <p className="wk-above-line" data-rg-box-line="">{box.line}</p>}

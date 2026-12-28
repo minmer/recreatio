@@ -5,6 +5,7 @@
  * Only the files of the recording whose save failed are removed again.
  */
 
+import { str } from '../../../library/libraryKinds';
 import { removeFile } from '../../../cogita/files';
 import type { MediaRef } from '../../../cogita/schema';
 import { WorkspaceError } from '../../../core/session';
@@ -12,6 +13,7 @@ import type { LibEntry } from '../../../library/libraryKinds';
 import type { SaveInput } from '../../../library/libraryStore';
 import { progressText, retrying } from '../../../library/uploadRun';
 import { patchNode } from '../../work/workModel';
+import { cuesField } from '../passages/cues';
 import { ownFiles, recordingsWith, replacedIn, type FileMatch } from './folderMatch';
 
 /** What the run needs of the library store. */
@@ -64,7 +66,9 @@ export async function runFolder(
         if (d === undefined) throw new WorkspaceError(failText);
         const again = replace.has(m.file.name);
         const old = again ? replacedIn(d.data, m.file.name) : null;
-        await retrying(() => store.saveAll([patchNode(d, { recordings: recordingsWith(d.data, { name: m.file.name, file, vtt }, again) })]));
+        /* 2026-12-27 — the exact times come with the subtitle file, where the delivery has none (or this recording gives way to a new one). */
+        const cues = m.vtt === null || (str(d.data, 'cues') !== '' && !again) ? null : cuesField(await m.vtt.text());
+        await retrying(() => store.saveAll([patchNode(d, { ...(cues === null || cues === '' ? {} : { cues }), recordings: recordingsWith(d.data, { name: m.file.name, file, vtt }, again) })]));
         saved.add(m.file.name);
         /* The files of the recording that gave way — only after the save went through (as publishRun.ts does). */
         const left = old === null ? [] : ownFiles(old, libraryId).filter((f) => !made.includes(f));

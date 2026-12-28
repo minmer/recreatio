@@ -148,6 +148,7 @@ TextWordChecks.Run(Check);
 await TextWordChecks.LabAsync(Check);
 WorkMcpChecks.Run(Check);
 SermonMcpChecks.Run(Check);
+BoardMcpChecks.Run(Check);
 /* 2026-12-25 — get_cantorium_sessions: the Cantorium's sessions per track and note (AiMcp.Studio.cs). */
 StudioMcpChecks.Run(Check);
 SchemeChecks.Run(Check);

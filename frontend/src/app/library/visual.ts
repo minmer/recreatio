@@ -19,6 +19,7 @@
  *   ```diagram                      ein Schema: A -> B: Beschriftung · A -- B · A ..> B (gestrichelt)
  *   ```tree                         ein Baum aus Einrückungen
  *   ```timeline                     1815: Narodziny
+ *   ```board chain Titel            eine Tafel: Form, dann `place: words`, `#a leads-to #b` (`scheme/schemeText.ts`)
  *   | a | b |                       eine Tabelle (ohne Zaun)
  * </code>
  *
@@ -28,9 +29,13 @@
  */
 
 import { t } from '../core/i18n';
+import { plainWords } from '../pages/motion/scene/scheme/ink';
+import { checkScheme, type Scheme } from '../pages/motion/scene/scheme/scheme';
+import { readSchemeText, schemePlain } from '../pages/motion/scene/scheme/schemeText';
+import { builtInBook } from '../pages/motion/scene/scheme/templates';
 import { readMapText, type MapSpec } from '../ui/geo/mapSpec';
 
-export const VISUAL_KINDS = ['chart', 'plot', 'diagram', 'tree', 'timeline', 'map'] as const;
+export const VISUAL_KINDS = ['chart', 'plot', 'diagram', 'tree', 'timeline', 'map', 'board'] as const;
 export type VisualKind = (typeof VISUAL_KINDS)[number];
 const isVisualKind = (lang: string): lang is VisualKind => (VISUAL_KINDS as readonly string[]).includes(lang);
 
@@ -42,6 +47,8 @@ const KIND_ALIASES: Readonly<Record<string, VisualKind>> = {
   drzewo: 'tree', baum: 'tree',
   /* 2026-12-06 — die Karte (`ui/geo/mapSpec.ts`). */
   mapa: 'map', karte: 'map', mappa: 'map',
+  /* 2026-12-28 — die Tafel (`pages/motion/scene/scheme`). */
+  tablica: 'board', tafel: 'board',
   'oś-czasu': 'timeline', osczasu: 'timeline', zeitleiste: 'timeline', chronologia: 'timeline' // i18n-ignore (Schreibweisen, keine Anzeige)
 };
 export const visualKindOf = (lang: string): VisualKind | null => {
@@ -173,7 +180,13 @@ export interface MapVisual {
   readonly spec: MapSpec;
 }
 
-export type Visual = ChartVisual | PlotVisual | DiagramVisual | TimelineVisual | MapVisual;
+/** 2026-12-28 — a board: things in places and what connects them, laid out from its structure (`pages/motion/scene/scheme`). */
+export interface BoardVisual {
+  readonly kind: 'board';
+  readonly scheme: Scheme;
+}
+
+export type Visual = ChartVisual | PlotVisual | DiagramVisual | TimelineVisual | MapVisual | BoardVisual;
 interface ReadVisual { readonly visual: Visual | null; readonly warnings: readonly string[] }
 
 /* -- Kleine Leser ----------------------------------------------------------------------------------------- */
@@ -606,6 +619,20 @@ function readTimeline(info: string, lines: readonly string[], warnings: string[]
   return { kind: 'timeline', title: opts.title ?? '', source: opts.source ?? '', items };
 }
 
+/* -- Tafel ------------------------------------------------------------------------------------------------ */
+
+function readBoard(info: string, body: string): ReadVisual {
+  const { scheme, bad } = readSchemeText(info, body.replace(/\r\n?/g, '\n'));
+  const where = t('scheme.what', { name: scheme.name === '' ? scheme.form : plainWords(scheme.name) });
+  const words = new Map(scheme.items.map((x) => [x.id, plainWords(x.text)]));
+  const inner = new Map(scheme.items.map((x) => [x.id, (x.child?.items ?? []).map((k) => k.id)]));
+  const warnings = [
+    ...bad.map((b) => t('scheme.check.line', { where, line: b.line, text: b.text })),
+    ...checkScheme(scheme, builtInBook, (id) => words.get(id) ?? '', (id) => inner.get(id) ?? []).map((p) => t(`scheme.check.${p.key}`, { where, ...p.values }))
+  ];
+  return { visual: scheme.items.length === 0 ? null : { kind: 'board', scheme }, warnings };
+}
+
 /* -- Ganz ------------------------------------------------------------------------------------------------- */
 
 /** Ein umzäunter Block als Grafik: `lang` die Art nach den drei Backticks, `info` der Rest der Zeile (der Titel). */
@@ -619,6 +646,7 @@ export function readVisual(lang: string, info: string, body: string): ReadVisual
     const read = readMapText(title, body);
     return { visual: read.spec === null ? null : { kind: 'map', spec: read.spec }, warnings: [...read.warnings] };
   }
+  if (kind === 'board') return readBoard(title, body);
   const visual = kind === 'chart' ? readChart(title, lines, warnings)
     : kind === 'plot' ? readPlot(title, lines, warnings)
     : kind === 'timeline' ? readTimeline(title, lines, warnings)
@@ -640,6 +668,7 @@ export function visualPlain(lang: string, info: string, body: string): string {
     case 'timeline': return [head(t('visuals.plain.timeline'), visual.title), ...visual.items.map((i) => `${i.when}: ${i.what}`)].join('\n');
     /* 2026-12-06 — nie Koordinaten: eine Karte als Text sind ihr Titel und ihre Beschriftungen. */
     case 'map': return [head(t('visuals.plain.map'), visual.spec.title), ...visual.spec.shapes.map((x) => x.label).filter((x) => x !== '')].join('\n');
+    case 'board': return [head(t('visuals.plain.board'), plainWords(visual.scheme.name)), ...schemePlain({ ...visual.scheme, name: '' }, (kind) => t(`scheme.relation.${kind}`))].join('\n');
     case 'diagram': {
       const label = new Map(visual.nodes.map((n) => [n.id, n.label] as const));
       const linked = new Set(visual.edges.flatMap((e) => [e.from, e.to]));
@@ -676,6 +705,7 @@ export function visualTemplate(kind: VisualKind | 'table'): string {
     case 'tree': return [`\`\`\`tree ${t('visuals.template.treeTitle')}`, t('visuals.template.root'), `  ${t('visuals.template.branch')} 1`, `    ${t('visuals.template.leaf')} 1a`, `    ${t('visuals.template.leaf')} 1b`, `  ${t('visuals.template.branch')} 2`, '```'].join('\n');
     case 'timeline': return [`\`\`\`timeline ${t('visuals.template.timelineTitle')}`, `1815: ${t('visuals.template.eventA')}`, `1841: ${t('visuals.template.eventB')}`, `1859–1888: ${t('visuals.template.eventC')}`, '```'].join('\n');
     case 'map': return [`\`\`\`map ${t('visuals.template.mapTitle')}`, 'view: 52.1, 19.4 @ 5', 'area: 48.5, 13.5 .. 55.5, 25.5', 'zoom: 4..9', 'layers: water, land, borders', `pin: 52.23, 21.01 ${t('visuals.template.mapPin')}`, `line: 52.23, 21.01; 50.06, 19.94 ${t('visuals.template.mapLine')}`, '```'].join('\n');
+    case 'board': return [`\`\`\`board converge ${t('visuals.template.boardTitle')}`, `cause: ${t('visuals.template.boardA')}`, `cause: ${t('visuals.template.boardB')}`, `result: ${t('visuals.template.result')}`, '```'].join('\n');
     case 'table': return [`| ${t('visuals.template.colA')} | ${t('visuals.template.colB')} |`, '|---|---|', `| ${t('visuals.template.cellA')} | ${t('visuals.template.cellB')} |`].join('\n');
   }
 }

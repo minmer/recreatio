@@ -111,16 +111,46 @@
       "label": "File",
       "says": "An audio file uploaded in the app (MP3, OGG, M4A, WAV, FLAC)"
     },
-    "voice": { "label": "Written voice", "says": "The written voice this track sings, as in the sheet music (Soprano, Alto …) — tracks with a voice are played together, one singer per voice" },
-    "part": { "label": "Part in the score", "says": "The part and voice in the MusicXML file, \"P1/1\" — sets the order of the voices" },
-    "singer": { "label": "Singer", "says": "Who sings, as this person agreed to be named; omitted — nobody is named" },
-    "transpose": { "label": "Octave", "says": "Semitones from the written notes: -12 is an octave lower; omitted — as written" },
-    "date": { "label": "Date", "says": "When this voice was finished, \"2026-12-27\"" },
-    "gain": { "label": "Suggested loudness", "says": "Decibels to add when the voices are played together, so that they fit; omitted — 0" },
-    "listen": { "label": "Copy for listening", "says": "A smaller copy (MP3) for listening; the file itself stays as it is" },
-    "lead": { "label": "Lead-in", "says": "Seconds in the file before the first beat of the music" },
-    "seconds": { "label": "Length", "says": "Length of the file in seconds" },
-    "sung": { "label": "Singers in it", "says": "\"yes\" — a finished mix with the voices of singers; in a public area it is only heard when all of them agreed" }
+    "voice": {
+      "label": "Written voice",
+      "says": "The written voice this track sings, as in the sheet music (Soprano, Alto …) — tracks with a voice are played together, one singer per voice"
+    },
+    "part": {
+      "label": "Part in the score",
+      "says": "The part and voice in the MusicXML file, \"P1/1\" — sets the order of the voices"
+    },
+    "singer": {
+      "label": "Singer",
+      "says": "Who sings, as this person agreed to be named; omitted — nobody is named"
+    },
+    "transpose": {
+      "label": "Octave",
+      "says": "Semitones from the written notes: -12 is an octave lower; omitted — as written"
+    },
+    "date": {
+      "label": "Date",
+      "says": "When this voice was finished, \"2026-12-27\""
+    },
+    "gain": {
+      "label": "Suggested loudness",
+      "says": "Decibels to add when the voices are played together, so that they fit; omitted — 0"
+    },
+    "listen": {
+      "label": "Copy for listening",
+      "says": "A smaller copy (MP3) for listening; the file itself stays as it is"
+    },
+    "lead": {
+      "label": "Lead-in",
+      "says": "Seconds in the file before the first beat of the music"
+    },
+    "seconds": {
+      "label": "Length",
+      "says": "Length of the file in seconds"
+    },
+    "sung": {
+      "label": "Singers in it",
+      "says": "\"yes\" — a finished mix with the voices of singers; in a public area it is only heard when all of them agreed"
+    }
   },
   "bindings": {
     "soft": "Paperback",
@@ -363,8 +393,14 @@
         "label": "Words",
         "says": "The words of the song — a reference to its text in Liturgia (a hymn, a \"text_resource\"); they are never written here. The page of the song then shows words, sheet music and recordings together"
       },
-      "score": { "label": "Sung from", "says": "The sheet music (a work with \"workType\": \"score\") this recording was sung from — its words and notes move along while listening" },
-      "scoreFile": { "label": "File of the sheet music", "says": "The \"id\" of the MusicXML file in the sheet music's \"files\"" }
+      "score": {
+        "label": "Sung from",
+        "says": "The sheet music (a work with \"workType\": \"score\") this recording was sung from — its words and notes move along while listening"
+      },
+      "scoreFile": {
+        "label": "File of the sheet music",
+        "says": "The \"id\" of the MusicXML file in the sheet music's \"files\""
+      }
     },
     "more": {
       "piece": "music — a piece",
@@ -637,6 +673,14 @@
       "picture": {
         "label": "Picture",
         "says": "Its own picture; without it the picture of its day or structure is shown."
+      },
+      "boards": {
+        "label": "Boards",
+        "says": "The boards of a knowledge base this text walks through, in order: [{ \"board\": \"@…\", \"role\": \"main\" | \"side\" }]. A text with boards shows them in the view Tafla."
+      },
+      "issues": {
+        "label": "Issues",
+        "says": "The questions this text answers: [{ \"issue\": \"@…\", \"role\": \"main\" | \"side\" }]"
       }
     }
   },
@@ -728,6 +772,14 @@
       "gaps": {
         "label": "Places that cannot be heard",
         "says": "The muted and left-out places of the recording: where, how long and why. Always public with the recording, so that a gap never looks like hiding something"
+      },
+      "passages": {
+        "label": "Passages",
+        "says": "What is said when, and of what. Merged by \"id\"; passages may overlap. Read guide-sermon first."
+      },
+      "cues": {
+        "label": "Exact times",
+        "says": "The subtitle file (VTT, SRT or Whisper JSON) as text: every cue with its times. An attached \"vttPackage\" is read by itself."
       }
     }
   },
@@ -1474,6 +1526,22 @@
     "hold": {
       "label": "Hold back",
       "says": "\"yes\": this text or delivery is not published until the point is settled"
+    },
+    "from": {
+      "label": "From",
+      "says": "Misheard words: the beginning of the place, in seconds"
+    },
+    "to": {
+      "label": "To",
+      "says": "Misheard words: the end of the place, in seconds"
+    },
+    "heard": {
+      "label": "In the transcript",
+      "says": "The words as the transcript has them, exactly"
+    },
+    "likely": {
+      "label": "Probably said",
+      "says": "What was probably said instead. A mishearing of the machine is no correction of the speaker."
     }
   },
   "changeKinds": {
@@ -1809,6 +1877,10 @@
     "proposed": {
       "label": "Proposed",
       "says": "Set by the app: \"yes\" — proposed by an import and not checked by the author; such an item is never published. Leave it out."
+    },
+    "before": {
+      "label": "Accepted before",
+      "says": "Set by the app; a file never writes it."
     }
   },
   "materialItem": {
@@ -1968,6 +2040,10 @@
     "questions": {
       "label": "Open points",
       "says": "What is still to be checked: a question, a moment in the recording, my answer; \"hold\": \"yes\" keeps it from the public until settled. An import may add points but never answers, reopens or removes one that is answered. Never public"
+    },
+    "refused": {
+      "label": "Said no to",
+      "says": "What you said no to, so that the same file does not ask again. Only your answers in the app write it."
     }
   },
   "publication": {
@@ -2329,6 +2405,105 @@
     "reason": {
       "label": "Reason",
       "says": "Why, in words every reader may see, e.g. \"the name of a person\"; never the hidden words themselves"
+    }
+  },
+  "mainSide": {
+    "main": "Main",
+    "side": "Beside it"
+  },
+  "coreSupport": {
+    "core": "Core of the answer",
+    "support": "Helps"
+  },
+  "textBoard": {
+    "board": {
+      "label": "Board",
+      "says": "A board of a knowledge base, \"@tab/…\""
+    },
+    "role": {
+      "label": "Role",
+      "says": "\"main\" (a board of its own for this text) or \"side\""
+    }
+  },
+  "textIssue": {
+    "issue": {
+      "label": "Issue",
+      "says": "An issue of a knowledge base, \"@zag/…\""
+    },
+    "role": {
+      "label": "Role",
+      "says": "\"main\" (really treated) or \"side\" (touched)"
+    }
+  },
+  "spokenKinds": {
+    "explanation": "Explanation",
+    "example": "Example",
+    "witness": "Witness",
+    "question": "Question",
+    "thesis": "Thesis",
+    "story": "Story",
+    "appeal": "Appeal",
+    "attention": "Attention"
+  },
+  "spoken": {
+    "id": {
+      "says": "A lasting id, unique in this delivery"
+    },
+    "from": {
+      "label": "From",
+      "says": "Seconds with decimals: where it begins"
+    },
+    "to": {
+      "label": "To",
+      "says": "Seconds with decimals: where it ends"
+    },
+    "quote": {
+      "label": "First words",
+      "says": "The first words of the passage as they stand in the cues; the import checks them against the time"
+    },
+    "on": {
+      "label": "On the board",
+      "says": "The items being spoken of: [{ \"board\": \"@…\", \"item\": \"…\" }] or \"@…#item\""
+    },
+    "item": {
+      "label": "Item",
+      "says": "The id of the item on this board (\"item/element\" for an element of inside)"
+    },
+    "kinds": {
+      "label": "What it does",
+      "says": "explanation, example, witness, question, thesis, story, appeal, attention; several at once are normal"
+    },
+    "issues": {
+      "label": "Answers",
+      "says": "For which issue it is core or support: [{ \"issue\": \"@…\", \"role\": \"core\" }]"
+    },
+    "issueRole": {
+      "label": "Role",
+      "says": "\"core\" (without it the answer is not understood) or \"support\" (helps)"
+    },
+    "needs": {
+      "label": "Needs",
+      "says": "The ids of passages one must have heard first"
+    },
+    "own": {
+      "label": "In my words",
+      "says": "The concrete words of this sermon for that card, short"
+    },
+    "links": {
+      "label": "Connections drawn",
+      "says": "Connections of the board drawn while this is said: \"@…#l1\" or [{ \"board\", \"link\" }]"
+    },
+    "link": {
+      "label": "Connection",
+      "says": "The id of the connection on this board"
+    },
+    "caption": {
+      "label": "Caption",
+      "says": "A few words shown while it is said"
+    },
+    "doubt": {
+      "label": "Unsure",
+      "says": "Only when you are not sure: what the author should listen for, in one sentence"
     }
   }
 }

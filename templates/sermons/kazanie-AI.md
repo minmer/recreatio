@@ -51,7 +51,7 @@ These spoken words are worth much: they belong on the board, marked as not said 
 ## 5. What you do, step by step
 
 ### Step 1: read
-First the whole map, the vocabulary and the context notes, then the transcript twice: once for the thought, once for the words. Collect misheard words, above all where a missing "not" turns the meaning.
+First the whole map (over MCP: `get_boards`, all pages), the vocabulary and the context notes (`get_sermons`), then the transcript twice: once for the thought, once for the words. Collect misheard words, above all where a missing "not" turns the meaning.
 
 ### Step 2: understand
 Answer for yourself in one sentence each:
@@ -63,11 +63,11 @@ Answer for yourself in one sentence each:
 There may be two main subjects, several main boards and many side boards. Subjects are labels, not necessarily headings.
 
 ### Step 3: cut into passages
-From the times of the VTT, half a second of air on both sides. Each passage gets labels, and they may lie on top of each other:
+From the times of the VTT, exactly: `from` is the start of the first word, `to` the end of the last (over MCP: `get_cues`). The app itself adds half a second of air on both sides when it plays. Each passage gets labels, and they may lie on top of each other:
 
 | Label | Says |
 |---|---|
-| **what it does** | explanation, example, picture, witness, question, thesis, story, appeal, attention |
+| **what it does** | explanation, example, witness, question, thesis, story, appeal, attention |
 | **which thought** | the card on the board |
 | **which issue, and how important for it** | *core*: without it one does not understand the answer · *support*: helps · otherwise it belongs elsewhere |
 | **what must be heard first** | the passage it depends on |
@@ -161,7 +161,7 @@ So prepare the import for this minute: few open points, each with its exact plac
 
 | From – to | Does | On the card | Living together | Free decision |
 |---|---|---|---|---|
-| 1:10 – 1:45 | picture, attention | the doctor | support | – |
+| 1:10 – 1:45 | example, attention | the doctor | support | – |
 | 1:45 – 2:20 | explanation | the Church recognises, it does not invent | core | – |
 | 4:00 – 5:30 | explanation | evil is not yet sin | – | – |
 | 8:15 – 9:40 | explanation | I give my life | support | **core** |
@@ -172,15 +172,15 @@ Whoever asks about living together hears four of these, one after the other, and
 
 **A child within its parent, as data:**
 
-```json
+```json boards
 { "boards": [
-  { "key": "@tab/wslizgnac-sie", "name": "Jak się w to wślizguje", "short": "Małe kroki, żadnej decyzji",
+  { "ref": "@tab/wslizgnac-sie", "name": "Jak się w to wślizguje", "short": "Małe kroki, żadnej decyzji",
     "form": "chain", "items": [
       { "id": "kroki",  "card": "@mysl/male-kroki",       "place": "step" },
       { "id": "nigdy",  "card": "@mysl/nigdy-nie-wybrane", "place": "step" },
       { "id": "tak",    "card": "@mysl/tak-juz-jest",     "place": "step" },
       { "id": "przyjac","card": "@mysl/przyjac",          "place": "step" } ] },
-  { "key": "@tab/wolne-tak", "name": "Wolne „tak”", "short": "Czy mogę się dać, czy jestem już związany?",
+  { "ref": "@tab/wolne-tak", "name": "Wolne „tak”", "short": "Czy mogę się dać, czy jestem już związany?",
     "form": "table",
     "columns": [ { "id": "secure", "name": "zabezpieczyć" }, { "id": "give", "name": "dać siebie" } ],
     "rows": [ { "id": "what", "name": "Co nas trzyma?" }, { "id": "how", "name": "Jak do tego doszło?" } ],
@@ -196,5 +196,45 @@ Whoever asks about living together hears four of these, one after the other, and
 
 In the parent one sees two steps and a line to the other side. Opened, the board has its four steps, and the line is gone.
 
-**Places to listen to.** A transcription loses small words. *"This does not leave me indifferent"* had become *"this leaves me indifferent"*. Such a place turns the meaning, so it is asked, with its exact time and the likely words.
+**Places to listen to.** A transcription sometimes loses small words. *"This does not leave me indifferent"* had become *"this leaves me indifferent"*. Such a place turns the meaning, so it is asked, with its exact time and the likely words.
 
+
+
+---
+
+## 11. Writing it down
+
+One file in the format `collection-set`: the part `knowledge` with cards, issues and boards (`guide-boards` 10), the part `scriptorium` with the sermon. For a sermon that is stored already, send only its `id` (or `key`) with the new fields; everything else stays.
+
+**On the text**: `boards` in the order in which the sermon walks through them, and `issues`. `"main"` is really treated, `"side"` touched or a help.
+
+**On the delivery**: `cues` = the subtitle file as text (or `vttPackage` with a ZIP), `passages`, and in `questions` the misheard words.
+
+| A passage | |
+|---|---|
+| `id` | lasting, unique in this delivery |
+| `from`, `to` | seconds with decimals, from the cues |
+| `quote` | its first words exactly as they stand in the cues; the check compares them with the time |
+| `on` | what is being spoken of: `"@tab/…#item"`, or `"@tab/…#item/element"` for an element of `inside`; several are allowed |
+| `kinds` | <!--spoken-kinds--> |
+| `issues` | `[{ "issue": "@zag/…", "role": "core" }]`: `core` or `support` |
+| `needs` | ids of passages one must have heard first |
+| `own` | the concrete words of this sermon for the card, short: "400 thousand" |
+| `links` | connections that grow while this is said: `"@tab/…#l1"` |
+| `caption` | a few words beneath the board while it is said |
+| `doubt` | only when you are not sure: one sentence, what the author should listen for. It becomes a place to listen to |
+
+A misheard word is an open point of the delivery: `{ "id", "text", "from", "to", "heard", "likely" }`. `heard` stands exactly so in the transcript, `likely` is what was probably said. The author hears the place and chooses; the transcript changes only then. Never correct a transcript by yourself.
+
+```json delivery
+{ "passages": [
+    { "id": "p1", "from": 12.4, "to": 21.9, "quote": "And then somebody asks me", "on": ["@tab/razem#l"], "kinds": ["question", "attention"],
+      "issues": [ { "issue": "@zag/przyklad", "role": "support" } ] },
+    { "id": "p2", "from": 22.3, "to": 48.75, "quote": "The answer is short", "on": ["@tab/razem#m", "@tab/razem#skad/y"], "kinds": ["explanation"],
+      "issues": [ { "issue": "@zag/przyklad", "role": "core" } ], "needs": ["p1"], "own": "a short answer", "links": ["@tab/razem#l1"] } ],
+  "questions": [ { "id": "h1", "text": "Is a small word missing here?", "from": 30.1, "to": 33.4, "heard": "it leaves me cold", "likely": "it does not leave me cold" } ] }
+```
+
+**How the author's minute is built from this.** Subjects come from `issues`, the board in small from `boards`, the places to listen to from `doubt` and the misheard words, "what is not from him" from cards that no passage carries. So set `doubt` rarely and precisely, and let no card stand without a passage unless the author's other texts carry it.
+
+**Check it** with `check_import` (format `collection-set`, `collection` = the base when several are shared). It compares every quote with its time, every item and connection with its board, and says when the core of an answer needs a passage that is missing. A complete made-up example: `example-sermon-boards`.

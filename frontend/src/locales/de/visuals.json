@@ -25,7 +25,8 @@
     "vline": "Bezugslinie {label}: x = {at}",
     "axisX": "x-Achse: {name}",
     "axisY": "y-Achse: {name}",
-    "series": "Reihen: {names}"
+    "series": "Reihen: {names}",
+    "board": "Tafel"
   },
   "warn": {
     "chartType": "Unbekannte Diagrammart „{type}“ — als Säulen gezeichnet (bar, hbar, line, stacked, share, scatter).",
@@ -116,7 +117,10 @@
     "cellB": "was es bedeutet",
     "mapTitle": "Polen",
     "mapPin": "Warschau",
-    "mapLine": "Warschau – Krakau"
+    "mapLine": "Warschau – Krakau",
+    "boardTitle": "Wie es dazu kam",
+    "boardA": "eine erste Ursache",
+    "boardB": "eine zweite Ursache"
   },
   "insert": {
     "button": "Grafik einfügen",
@@ -126,8 +130,9 @@
     "tree": "Baum (eingerückte Zeilen)",
     "timeline": "Zeitleiste",
     "table": "Tabelle",
-    "help": "Eine Grafik ist ein Block zwischen ```-Zeilen: ```chart, ```plot, ```diagram, ```tree, ```timeline, ```map. Die Vorschau darunter zeigt sie so, wie Lernende sie sehen.",
-    "map": "Karte (OpenStreetMap)"
+    "help": "Eine Grafik ist ein Block zwischen ```-Zeilen: ```chart, ```plot, ```diagram, ```tree, ```timeline, ```map, ```board. Die Vorschau darunter zeigt sie so, wie Lernende sie sehen.",
+    "map": "Karte (OpenStreetMap)",
+    "board": "Tafel (Dinge und wie sie zusammenhängen)"
   },
   "map": {
     "zoomIn": "Vergrössern",

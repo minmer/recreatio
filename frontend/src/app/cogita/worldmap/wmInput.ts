@@ -60,7 +60,7 @@ export function worldInputOf(lib: CogitaLibrary, cards: readonly Card[], opts: I
   const entries: WmEntry[] = [];
   /* 2026-12-26 — what an addition needs in its home, written as a plain id, binds like "@@home:…" (`CogitaLibrary.intoHome`). */
   const into = lib.intoHome();
-  for (const e of lib.entities()) {
+  for (const e of lib.learningEntities()) {
     const refs: WmRef[] = [];
     for (const f of fieldsOf(e, look)) {
       if (f.type !== 'ref') continue;

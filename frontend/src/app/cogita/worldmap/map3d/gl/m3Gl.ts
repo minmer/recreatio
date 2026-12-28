@@ -17,6 +17,7 @@
  */
 
 import { Group, NoToneMapping, PerspectiveCamera, Scene, SRGBColorSpace, Color, WebGLRenderer } from 'three';
+import { nowMs, step } from '../../../../core/steps';
 import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
@@ -90,6 +91,8 @@ export interface M3Renderer {
 }
 
 const inkOf = (p: M3Palette): Rgb => p.ink;
+/** The raster close up (`fineBorders`): slower than this, and the next one is coarser, down to the least size (texels a side). */
+const FINE_SLOW_MS = 60, FINE_LEAST = 384;
 
 export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onLost: () => void, plain = false, lean = plain): M3Renderer | 'nowebgl' {
   let renderer: WebGLRenderer;
@@ -166,6 +169,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   let treeList: TreeDraw[] = [];
   let lastFineV = -1;
   let fineFrom: RegionRaster | null = null;
+  /* 2026-12-28 (telemetry: 0.2 to 0.5 s without an answer each time the map came to rest) — the raster close up is made in one go: a device that needs long for it gets a coarser one next time. */
+  let fineSize = tier === 'phone' ? 768 : 1024;
   let lastMs = 0;
   const t0 = performance.now();
   const ready = renderer.compileAsync(scene, camera).then(() => performance.now() - t0, () => performance.now() - t0);
@@ -266,12 +271,12 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     if (f.sharp === true && f.focus !== undefined) {
       const R = model.raster, F = f.focus, pxPerUnit = 1 / (pxK * Math.max(1, F.dist));
       if (R.texel * pxPerUnit > 2.5) {
-        const half = Math.max(120, F.dist * 1.5), size = tier === 'phone' ? 768 : 1024;
+        const half = Math.max(120, F.dist * 1.5), size = fineSize;
         const have: RegionRaster | null = fineFrom === R ? ground.fineBorderField() : null;
         const texel = (2 * half) / size;
         const ok = have !== null && F.x - half * 0.8 >= have.x0 && F.x + half * 0.8 <= have.x0 + have.w * have.texel && F.y - half * 0.8 >= have.y0 && F.y + half * 0.8 <= have.y0 + have.h * have.texel
           && have.texel < texel * 1.5;
-        if (!ok) { fineFrom = R; const wb = [F.x - half, F.y - half, F.x + half, F.y + half] as const; ground.fineBorders(model.input.fields !== undefined ? fieldRaster(model.input.regions, model.input.fields, wb, size, false) : regionRaster(model.input.regions, wb, size)); }
+        if (!ok) { fineFrom = R; const wb = [F.x - half, F.y - half, F.x + half, F.y + half] as const; const from = nowMs(); ground.fineBorders(step('fine-raster', () => (model.input.fields !== undefined ? fieldRaster(model.input.regions, model.input.fields, wb, size, false) : regionRaster(model.input.regions, wb, size)))); if (nowMs() - from > FINE_SLOW_MS) fineSize = Math.max(FINE_LEAST, Math.round(fineSize / 1.5)); }
       } else if (ground.fineBorderField() !== null) ground.fineBorders(null);
     }
     if (modelChanged && fineFrom !== model.raster && ground.fineBorderField() !== null) { ground.fineBorders(null); fineFrom = null; }
@@ -392,8 +397,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     /* Trees: rebuilt when the model, the relief or the share changes; r8 Part 4: never more than 1 300 (phone 900) — the budget. */
     const treeShare = station ? 0 : Math.min(f.detail.trees, (tier === 'phone' ? 900 : 1300) / Math.max(1, model.trees.length));
     if (modelChanged || fineChanged || Math.abs(amp - lastAmp) > 0.01) {
-      treeList = model.trees.map((t) => ({ x: t[0], y: t[1], foot: groundAt(model, t[0], t[1], amp), size: t[2] }));
-      trees.update(treeList, treeShare, pal, true);
+      step('trees', () => { treeList = model.trees.map((t) => ({ x: t[0], y: t[1], foot: groundAt(model, t[0], t[1], amp), size: t[2] })); trees.update(treeList, treeShare, pal, true); });
     } else trees.update(treeList, treeShare, pal);
     lastAmp = amp;
     lastModel = model;

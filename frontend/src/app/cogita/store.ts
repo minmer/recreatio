@@ -53,6 +53,8 @@ import type { WorldInput } from './worldmap/wmTypes';
 import { labelOf, lookupOf, plainOf, refIndex, replaceRef, tellOf, valuesOf, fieldsOf, type Backlink, type Entity, type KindDef, type Lookup } from './schema';
 import { readRule, ruleMatches, type RuleGroup, type SelectContext } from './selection';
 import { readView } from './views';
+import { movesOf, type Moves } from './boards/join';
+import { proposalRow, seenOf, withoutShown } from './boards/proposal';
 import { t, texts } from '../core/i18n';
 import { isObject, str } from '../core/jsonKit';
 import { fold } from '../shell/search';
@@ -296,10 +298,10 @@ export const BOOK_KINDS: ReadonlySet<string> = new Set(LIBRARY_KINDS.map((k) => 
 
 /** Was eine wiederverwendete Baza wiedzy mitbringt — Einstellungen, Widoki, Vorschläge und Arten (die kommen über das Schema) bleiben ihre. */
 /* 2026-12-11 (Schichten) — auch Odcinki, Arkusze, Zajęcia und Medien: ihre gebundenen Fragen kommen als Einträge mit. */
-const SHARED_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'merge', 'addform', 'reward', 'unit', 'graphic', 'kit', 'episode', 'worksheet', 'classsession', 'media']);
+const SHARED_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'merge', 'addform', 'reward', 'unit', 'graphic', 'kit', 'episode', 'worksheet', 'classsession', 'media', 'board']);
 
 /** 2026-12-26 — what a base takes from a source that is only lent (`Source.lent`): what its own entries are made and shown with. */
-const LENT_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'look', 'rules', 'values', 'addform', 'graphic', 'kit', 'media']);
+const LENT_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'look', 'rules', 'values', 'addform', 'graphic', 'kit', 'media', 'board']);
 
 /* -- Zbiory: gespeicherte Filter und Listen [F1, F19] -------------------------------------- */
 
@@ -363,8 +365,9 @@ const cardsDone = new WeakMap<LibraryStore, Map<string, { readonly stamp: string
 /** 2026-11-03 — was ein Import in einem Zug speichert (`saveBatch`): ein Rodzaj, eine Entität, ein Dokument. */
 export type BatchItem =
   | { readonly sort: 'kind'; readonly def: KindDef; readonly marks?: Readonly<Record<string, unknown>> }
-  | { readonly sort: 'entity'; readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>>; readonly marks?: Readonly<Record<string, unknown>> }
-  | { readonly sort: 'doc'; readonly kind: DocKind; readonly id: string; readonly data: Readonly<Record<string, unknown>> };
+  /* `proposal` (2026-12-27) — what an import brings for the boards waits for the author (`boards/proposal.ts`). */
+  | { readonly sort: 'entity'; readonly id: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>>; readonly marks?: Readonly<Record<string, unknown>>; readonly proposal?: boolean }
+  | { readonly sort: 'doc'; readonly kind: DocKind; readonly id: string; readonly data: Readonly<Record<string, unknown>>; readonly proposal?: boolean };
 
 /**
  * 2026-12-25 (Cogita package 2) — THE NAMES OF AN ENTRY SURVIVE EVERY SAVE: the lasting name it has (`_ref`) stays, and the
@@ -406,6 +409,7 @@ interface Memo {
   backlinks: Map<string, Backlink[]> | null;
   /** 2026-10-25 — die eigenen Einträge nach ihrem Namen aus einem Import (`_ref`, dazu `_refs` zusammengeführter). */
   refs2: Map<string, Entry[]> | null;
+  moves: Moves | null;
   /** 2026-12-26 — the same of the sources of kind `knowledge`, with the source each stands in (`namedInSource`). */
   refs3: Map<string, { readonly entry: Entry; readonly source: Source }[]> | null;
   /** 2026-10-25 — die beantworteten Fragen (Aussagen, auf die eine Aussage zeigt oder unter denen ein Schritt liegt). */
@@ -490,9 +494,10 @@ export class CogitaLibrary {
   private fresh(): Memo {
     const stamp = this.stamp();
     if (this.memo !== null && this.memo.stamp === stamp) return this.memo;
-    const own = this.store.all();
-    const theirs = this.sources.filter((s) => s.kind === 'knowledge' && s.lent !== true).flatMap((s) => s.store.all());
-    const lent = this.sources.filter((s) => s.kind === 'knowledge' && s.lent === true).flatMap((s) => s.store.all());
+    /* 2026-12-27 (boards) — with what waits for the author's yes, as it would be (`boards/proposal.ts`). */
+    const own = seenOf(this.store).list;
+    const theirs = this.sources.filter((s) => s.kind === 'knowledge' && s.lent !== true).flatMap((s) => seenOf(s.store).list);
+    const lent = this.sources.filter((s) => s.kind === 'knowledge' && s.lent === true).flatMap((s) => seenOf(s.store).list);
     const books = this.sources.filter((s) => s.kind === 'books' || s.kind === 'writing' || s.kind === 'liturgy').flatMap((s) => s.kind === 'liturgy' ? projectLiturgyEntries(s.store.all()) : s.store.all());
     const merged = new Set<string>();
     for (const e of [...own, ...theirs, ...lent]) if (e.kind === 'merge' && typeof e.data.from === 'string') merged.add(e.data.from);
@@ -513,7 +518,7 @@ export class CogitaLibrary {
     const origin = new Map<string, Origin>();
     const mark = (store: LibraryStore, name: string, kind: SourceKind, mine: boolean) => {
       const from: Origin = { libraryId: store.libraryId, areaId: store.areaId, name, own: mine, kind };
-      for (const e of store.all()) if (!origin.has(e.id)) origin.set(e.id, from);
+      for (const e of seenOf(store).list) if (!origin.has(e.id)) origin.set(e.id, from);
     };
     mark(this.store, t('cogitaData.store.thisBase'), 'knowledge', true);
     for (const s of this.sources) mark(s.store, s.name, s.kind, false);
@@ -524,7 +529,7 @@ export class CogitaLibrary {
         wo es Einträge von ihnen gibt. Die Maschine kennt sie trotzdem (`look`).
       */
       stamp, kinds, contentKinds: kinds.filter((k) => !foreign.has(k.id) && (!isBaseKind(k.id) || byKind.has(k.id) || added.has(k.id))), entities, refs,
-      look: lookupOf(kinds, [...entities, ...refs]), byKind, docs, origin, backlinks: null, refs2: null, refs3: null, answered: null, search: null, refSearch: null, markup: null, materialKinds: null, foreign, links: null, deps: null
+      look: lookupOf(kinds, [...entities, ...refs]), byKind, docs, origin, backlinks: null, refs2: null, moves: null, refs3: null, answered: null, search: null, refSearch: null, markup: null, materialKinds: null, foreign, links: null, deps: null
     };
     return this.memo;
   }
@@ -662,14 +667,33 @@ export class CogitaLibrary {
   entities(): readonly Entity[] { return this.fresh().entities; }
   entity(id: string): Entity | undefined { return this.fresh().look.entity(id); }
   entry(id: string): Entry | undefined {
+    for (const s of [this.store, ...this.sources.map((x) => x.store)]) { const waiting = seenOf(s).byId.get(id); if (waiting !== undefined) return waiting; }
     return this.store.get(id) ?? this.sources.map((s) => s.store.get(id)).find((e) => e !== undefined);
   }
+  /** 2026-12-27 — what these kinds are for the boards: a card, an issue. Such an entry is no part of the learning world (map, cards, progress, checks). */
+  forBoards(kinds: readonly string[]): 'card' | 'issue' | null { return (kinds[0] === undefined ? undefined : this.kind(kinds[0]))?.boards?.as ?? null; }
+  /** The entries of the learning world: all but those that only serve the boards. */
+  learningEntities(): readonly Entity[] {
+    const only = new Set(this.kinds.filter((k) => k.boards !== undefined).map((k) => k.id));
+    return only.size === 0 ? this.entities() : this.entities().filter((e) => !only.has(e.kinds[0] ?? ''));
+  }
+  /** The names the author said no to in this base (`boards/settle.ts`), small letters, without "@". */
+  refusedNames(): ReadonlySet<string> { return new Set([...seenOf(this.store).refused.values()].flatMap((e) => (this.store.own(e.id) === undefined && e.data._to === undefined && typeof e.data._ref === 'string' ? [e.data._ref.toLowerCase()] : []))); }
+  /** 2026-12-28 — the names of entries that were joined with another one (`boards/join.ts`): their rows in a file are left out, what names them finds the one that stayed. */
+  joinedNames(): ReadonlySet<string> {
+    return new Set([...[...seenOf(this.store).refused.values()].flatMap((e) => (typeof e.data._to === 'string' && typeof e.data._ref === 'string' ? [e.data._ref.toLowerCase()] : [])),
+      ...this.docs('merge').flatMap((e) => (Array.isArray(e.data.names) && this.store.own(e.id) !== undefined ? e.data.names.filter((x): x is string => typeof x === 'string').map((x) => x.toLowerCase()) : []))]);
+  }
+  /** Where a joined card, issue, board or element is now. */
+  moves(): Moves { const m = this.fresh(); return (m.moves ??= movesOf([this.store, ...this.sources.flatMap((s) => (s.kind === 'knowledge' ? [s.store] : []))].flatMap((s) => [...s.all()]))); }
+  /** An entry of this base itself, also one that only waits for the author's yes. */
+  private mine(id: string): Entry | undefined { return seenOf(this.store).byId.get(id) ?? this.store.own(id); }
 
   /**
    * Gehört der Eintrag dieser Baza wiedzy (und lässt sich hier ändern)? 2026-10-25 — nur die eigenen:
    * `LibraryStore.get` reicht seit 2026-10-22 auch in die anderen geladenen Bazy wiedzy.
    */
-  isOwn(id: string): boolean { return this.store.own(id) !== undefined; }
+  isOwn(id: string): boolean { return this.mine(id) !== undefined; }
   /** Woher er kommt — `undefined`: es gibt ihn hier nicht. */
   origin(id: string): Origin | undefined { return this.fresh().origin.get(id); }
   /** In welchem Bereich eine Bibliothek liegt (diese oder eine Quelle) — für ihre Schlüssel und Dateien. */
@@ -684,7 +708,7 @@ export class CogitaLibrary {
    */
   resolveDeclared(token: string): string | undefined {
     for (const store of [this.store, ...this.sources.map((s) => s.store)]) {
-      if (store.own(token) !== undefined) return token;
+      if (store.own(token) !== undefined || seenOf(store).byId.has(token)) return token;
       const found = store.ownByKey(token);
       if (found !== undefined) return found.id;
     }
@@ -708,10 +732,11 @@ export class CogitaLibrary {
         if (!list.includes(e)) list.push(e);
         map.set(name.toLowerCase(), list);
       };
-      const all = this.store.all();
+      const all = seenOf(this.store).list;
       /* Erst die eigenen Namen, dann die mitgetragenen — ein eigener geht vor. */
       for (const e of all) add(e.data._ref, e);
       for (const e of all) if (Array.isArray(e.data._refs)) for (const name of e.data._refs) add(name, e);
+      for (const e of seenOf(this.store).refused.values()) { const to = typeof e.data._to === 'string' ? this.mine(this.moves().id(e.data._to)) : e; if (to !== undefined) add(e.data._ref, to); }
       m.refs2 = map;
     }
     const list = m.refs2.get(ref.replace(/^@/, '').toLowerCase()) ?? [];
@@ -728,7 +753,7 @@ export class CogitaLibrary {
       const map = new Map<string, { entry: Entry; source: Source }[]>();
       for (const source of this.sources) {
         if (source.kind !== 'knowledge') continue;
-        for (const entry of source.store.all()) for (const name of [entry.data._ref, ...(Array.isArray(entry.data._refs) ? entry.data._refs : [])]) {
+        for (const entry of seenOf(source.store).list) for (const name of [entry.data._ref, ...(Array.isArray(entry.data._refs) ? entry.data._refs : [])]) {
           if (typeof name !== 'string' || name === '') continue;
           const list = map.get(name.toLowerCase());
           if (list === undefined) map.set(name.toLowerCase(), [{ entry, source }]); else list.push({ entry, source });
@@ -901,7 +926,7 @@ export class CogitaLibrary {
    */
   selectContext(): SelectContext {
     return {
-      entities: () => this.entities(),
+      entities: () => this.learningEntities(),
       material: (kind) => this.material(kind),
       entity: (id) => this.entity(id),
       look: this.look,
@@ -964,7 +989,7 @@ export class CogitaLibrary {
 
   /** 0110 — was aus einer Quelle kommt, wird dort geändert: hier geht nur die eigene Baza wiedzy. */
   private ownOnly(id: string | undefined): void {
-    if (id === undefined || this.store.own(id) !== undefined) return;
+    if (id === undefined || this.mine(id) !== undefined) return;
     const from = this.origin(id);
     if (from !== undefined) throw new Error(t('cogitaData.store.fromSource', { name: from.name }));
   }
@@ -974,17 +999,44 @@ export class CogitaLibrary {
    * `marks` — Buchhaltung mit `_` (der Name aus einem Import, `_ref`), die mitgespeichert wird.
    */
   async saveEntity(input: { readonly id?: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>>; readonly marks?: Readonly<Record<string, unknown>> }): Promise<Entry> {
-    return this.store.save(this.entityInput(input));
+    return this.saveOwn(this.entityInput(input));
+  }
+
+  /** The author's own hand: what waited under this id is settled with it (`boards/proposal.ts`). */
+  private async saveOwn(input: SaveInput): Promise<Entry> {
+    const waiting = input.id === undefined ? undefined : seenOf(this.store).pending.get(input.id);
+    if (waiting === undefined) return this.store.save(input);
+    const done = await this.store.saveAll([input], undefined, [waiting.id]);
+    return done[0]!;
+  }
+
+  /** What a batch writes: a proposal as an entry of its own, everything else as it is (and what waited under its id goes). */
+  private batchInputs(items: readonly BatchItem[], remove: readonly string[]): { readonly inputs: SaveInput[]; readonly remove: string[] } {
+    for (const id of remove) this.ownOnly(id);
+    const { pending, refused } = seenOf(this.store);
+    const gone = new Set(remove.flatMap((id) => { const p = pending.get(id); return [...(this.store.own(id) === undefined ? [] : [id]), ...(p === undefined ? [] : [p.id])]; }));
+    const inputs: SaveInput[] = [];
+    for (const item of items) {
+      if (item.sort === 'kind') { inputs.push(this.kindInput(item.def, item.marks)); continue; }
+      const input = item.sort === 'entity' ? this.entityInput(item) : this.docInput(item.kind, item.data, item.id);
+      const waiting = pending.get(item.id) ?? (refused.has(item.id) ? this.store.own(String(refused.get(item.id)!.data._pid)) : undefined);
+      if (item.proposal === true) {
+        const row = proposalRow(input, this.store.own(item.id), waiting, newId);
+        if (row !== null) { if (JSON.stringify(row.data) !== JSON.stringify(waiting?.data)) inputs.push(row); continue; }
+      } else inputs.push(input);
+      if (waiting !== undefined && !inputs.some((x) => x.id === waiting.id)) gone.add(waiting.id);
+    }
+    return { inputs, remove: [...gone].filter((id) => !inputs.some((x) => x.id === id)) };
   }
 
   /** Wie eine Entität in den Speicher geht — geprüft (eigene Baza, dieselbe Sorte), noch nicht geschrieben. */
   private entityInput(input: { readonly id?: string; readonly kinds: readonly string[]; readonly data: Readonly<Record<string, unknown>>; readonly marks?: Readonly<Record<string, unknown>> }): SaveInput {
     this.ownOnly(input.id);
-    const before = input.id === undefined ? undefined : this.store.own(input.id);
+    const before = input.id === undefined ? undefined : this.mine(input.id);
     sameSort(before, 'entity');
     const plain = before?.kind ?? plainKindOf(input.kinds);
     const data = keepNames(before?.data, entryData({ kinds: input.kinds, data: input.data }, plain, { ...(before?.data ?? {}), ...(input.marks ?? {}) }));
-    return { ...(input.id === undefined ? {} : { id: input.id }), kind: plain, ...(before?.key === undefined ? {} : { key: before.key }), data };
+    return { ...(input.id === undefined ? {} : { id: input.id }), kind: plain, ...(before?.key === undefined ? {} : { key: before.key }), data: withoutShown(data) };
   }
 
   /**
@@ -994,10 +1046,9 @@ export class CogitaLibrary {
    */
   async saveBatch(items: readonly BatchItem[], progress?: (done: number, total: number) => void, remove: readonly string[] = [], sent?: (done: number, total: number) => void): Promise<Entry[]> {
     /* 2026-11-03 — `remove`: Einträge und Dokumente dieser Baza, die derselbe Zapis löscht (alle oder keiner). */
-    for (const id of remove) this.ownOnly(id);
-    const inputs = items.map((item) => (item.sort === 'kind' ? this.kindInput(item.def, item.marks) : item.sort === 'entity' ? this.entityInput(item) : this.docInput(item.kind, item.data, item.id)));
+    const batch = this.batchInputs(items, remove);
     /* 2026-11-22 (A4) — `sent`: ein grosser Zapis geht in Stücken (je Stück einmal). */
-    return this.store.saveAll(inputs, progress, remove, sent);
+    return this.store.saveAll(batch.inputs, progress, batch.remove, sent);
   }
 
   /**
@@ -1005,9 +1056,8 @@ export class CogitaLibrary {
    * Transaktion geht (`saveTogether`: ein Werk und seine Baza wiedzy ändern sich zusammen oder gar nicht).
    */
   async prepareBatch(items: readonly BatchItem[], progress?: (done: number, total: number) => void, remove: readonly string[] = []): Promise<PreparedSave> {
-    for (const id of remove) this.ownOnly(id);
-    const inputs = items.map((item) => (item.sort === 'kind' ? this.kindInput(item.def, item.marks) : item.sort === 'entity' ? this.entityInput(item) : this.docInput(item.kind, item.data, item.id)));
-    return this.store.prepareSave(inputs, remove, progress);
+    const batch = this.batchInputs(items, remove);
+    return this.store.prepareSave(batch.inputs, batch.remove, progress);
   }
 
   /**
@@ -1057,16 +1107,16 @@ export class CogitaLibrary {
   }
 
   saveDoc(kind: DocKind, data: Readonly<Record<string, unknown>>, id?: string): Promise<Entry> {
-    return this.store.save(this.docInput(kind, data, id));
+    return this.saveOwn(this.docInput(kind, data, id));
   }
 
   private docInput(kind: DocKind, data: Readonly<Record<string, unknown>>, id?: string): SaveInput {
     this.ownOnly(id);
-    const before = id === undefined ? undefined : this.store.own(id);
+    const before = id === undefined ? undefined : this.mine(id);
     sameSort(before, kind);
     /* 2026-10-25 — was das Dokument mit `_` trug (der bleibende Name aus einem Import `_ref`, sein Dokument `_refDoc`), überlebt das Ändern im Editor: sonst verdoppelte der nächste Import das Dokument. */
     const keep = Object.fromEntries(Object.entries(before?.data ?? {}).filter(([key]) => key.startsWith('_')));
-    return { id: id ?? newId(), kind, data: keepNames(before?.data, { ...keep, ...data }) };
+    return { id: id ?? newId(), kind, data: withoutShown(keepNames(before?.data, { ...keep, ...data })) };
   }
 
   async saveSettings(patch: Partial<Record<keyof CogitaSettings, unknown>>): Promise<Entry> {
@@ -1076,7 +1126,9 @@ export class CogitaLibrary {
 
   async remove(id: string): Promise<void> {
     this.ownOnly(id);
-    return this.store.remove(id);
+    const waiting = seenOf(this.store).pending.get(id);
+    if (waiting === undefined) return this.store.remove(id);
+    await this.store.saveAll([], undefined, [waiting.id, ...(this.store.own(id) === undefined ? [] : [id])]);
   }
 
   /** 2026-10-18 — was es heisst, diesen Rodzaj zu entfernen (`kindRemoval.ts`). */
@@ -1206,7 +1258,7 @@ export class CogitaLibrary {
       /* 2026-12-27 — the awaits below never let the browser in by themselves: a large base stood still for seconds on a phone (no
          picture, no taps). Now it gives way every 40 ms. */
       const pace = o.quiet === true ? new Pace('cards', 10, true) : new Pace('cards', 40);
-      for (const entity of this.entities()) {
+      for (const entity of this.learningEntities()) {
         if (pace.due()) await pace.rest();
         /* 2026-12-11 (Schichten) — eine gebundene Frage gibt keine Karten einer Vorlage: Karten aus Vorlagen sind immer Basis. */
         const boundQuestion = entity.kinds.includes('question') && isBoundScope(readScope(entity.data.scope));

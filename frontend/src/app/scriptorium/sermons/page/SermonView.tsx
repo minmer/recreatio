@@ -17,11 +17,12 @@
  * Provides the `PlayerBus`: every view follows the one player (`usePlayerNow`) and asks it to play a stretch.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { Me } from '../../../core/me';
 import type { Who } from '../../../core/session';
 import { useT } from '../../../core/i18n';
+import { Loading } from '../../../ui/Loading';
 import type { MediaRef } from '../../../cogita/schema';
 import { CORRECTION_KINDS, ids, itemsOf, MATERIAL_KINDS, PARALLEL_KINDS, str, TERM_KINDS, type LibEntry } from '../../../library/libraryKinds';
 import { mediaOf } from '../../../library/music';
@@ -42,7 +43,7 @@ import { RecordingFacts, RecordingGaps } from '../recording/RecordingFacts';
 import { measureRecordings, unmeasured } from '../recording/facts';
 import { whereOf } from '../stations';
 import type { SermonDesk } from '../useSermonDesk';
-import { deliveryAt, defaultView, momentInHash, pointRows, viewsOf, withMoment, type DeliveryAt, type PointRow } from './pageModel';
+import { deliveryAt, defaultView, hasBoardsOf, momentInHash, pointRows, viewsOf, withMoment, type DeliveryAt, type PointRow } from './pageModel';
 import { usePageBus } from './pagePlayer';
 import { ArticleView, deliveryNames, Markup, NowBar, PlanView, PointPanel, TranscriptView, useArticle, ViewTabs } from './SermonViews';
 import { TextFactsLine } from './TextFacts';
@@ -54,6 +55,9 @@ import { DESK_WORDS } from '../../workshop/workshopModel';
 import { isContext, notesByPoint, passageAt } from '../context';
 import { ContextNote, ContextNow, type CopySource } from './ContextNote';
 import { noteDelivery, notePlaced, pageWork, withNotes, type PageWork } from './pageWork';
+
+/* 2026-12-28 — the walk through the boards of a base: a part of its own, only for a text that names some */
+const SermonBoards = lazy(() => import('../../../cogita/boards/ui/SermonBoards'));
 
 /** The page as another reader sees it („Show as …”): nothing to change; for a visitor what `visitorSees.ts` decides. */
 const asVisitor = (e: LibEntry): LibEntry => ({ ...e, data: visitorData(e.kind, e.data) });
@@ -84,10 +88,10 @@ export function SermonView({ desk: given, textId, view, point, delivery }: { des
       </div>
     );
   }
-  return <Page key={textId} desk={desk} sermon={seen} view={view} point={point} delivery={delivery} />;
+  return <Page key={textId} desk={desk} sermon={seen} view={view} point={point} delivery={delivery} visitor={as === 'visitor'} />;
 }
 
-function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermon: Sermon; view: SermonViewKind | null; point: string | null; delivery: string | null }) {
+function Page({ desk, sermon, view, point, delivery, visitor }: { desk: SermonDesk; sermon: Sermon; view: SermonViewKind | null; point: string | null; delivery: string | null; visitor: boolean }) {
   const t = useT();
   const { store, library } = desk;
   const lib = library.libraryId;
@@ -186,6 +190,12 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
   /* what stands at its place on this page is not said a second time in „Added in other circles" */
   const placed = (key: string, item: Record<string, unknown>): boolean =>
     key === 'questions' ? !isAnswered(item) : key === 'corrections' ? true : key === 'improve' && (str(item, 'state') === 'done' || str(item, 'state') === 'dropped' || notePlaced({ point: str(item, 'point').trim(), at: str(item, 'at').trim(), delivery: str(item, 'delivery').trim() }, (id) => rowMap.has(id), sermon.deliveries));
+  const sermonAt = useCallback((of: { readonly id: string; readonly sermon: string }, s: number) => withMoment(sermonPath((store.homeOf(of.sermon) ?? store).libraryId, of.sermon, 'tafla', null, of.id), s), [store]);
+  const withBoards = (tafla: ReactNode): ReactNode => (!hasBoardsOf(text) ? tafla : (
+    <Suspense fallback={<Loading />}>
+      <SermonBoards text={text} deliveries={sermon.deliveries} delivery={pbDelivery} store={store} look={store} sermon={sermonAt} visitor={visitor} fallback={tafla} />
+    </Suspense>
+  ));
   const empty = (words: string, write: boolean): ReactNode => (
     <>
       <p className="wk-empty">{words}</p>
@@ -218,8 +228,8 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
             <div className={shown === 'tafla' ? 'sm-pg-view is-tafla' : row === undefined ? 'sm-pg-view' : 'sm-pg-view has-panel'}>
               <div className="sm-pg-view-main">
                 {shown === 'tafla' ? (
-                  <TaflaView text={boardText} look={store} deliveries={sermon.deliveries} point={chosen} onPoint={choosePoint} author={author || work.notes.length > 0}
-                    {...(author ? { save } : {})} openFile={openFile} hrefOf={hrefOf} contexts={contextPoints} />
+                  withBoards(<TaflaView text={boardText} look={store} deliveries={sermon.deliveries} point={chosen} onPoint={choosePoint} author={author || work.notes.length > 0}
+                    {...(author ? { save } : {})} openFile={openFile} hrefOf={hrefOf} contexts={contextPoints} />)
                 ) : shown === 'transkrypt' ? (
                   <>
                     {sermon.deliveries.length > 1 && <DeliverySwitch dels={dels} names={names} chosenId={current?.delivery.id ?? null} href={(d) => at('transkrypt', chosen, d)} />}

@@ -45,7 +45,8 @@
       "one": "Ein Verweis zeigt in eine Basis, die hier nicht offen ist — nicht geprüft.",
       "other": "{count} Verweise zeigen in Basen, die hier nicht offen sind — nicht geprüft."
     },
-    "versionKept": "„{title}“: eine gespeicherte Fassung der Noten ändert sich nie — so belassen: {versions}. Eine neue Fassung daneben hinzufügen."
+    "versionKept": "„{title}“: eine gespeicherte Fassung der Noten ändert sich nie — so belassen: {versions}. Eine neue Fassung daneben hinzufügen.",
+    "notCues": "{where}: Das sind keine Untertitel mit Zeiten (VTT, SRT oder das JSON von Whisper); weggelassen."
   },
   "patch": {
     "otherFormat": "Anderes Format: „{given}“, hier wird aber \"{format}\" angenommen.",

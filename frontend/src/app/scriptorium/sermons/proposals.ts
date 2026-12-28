@@ -15,6 +15,7 @@
 
 import type { ImportBase } from '../../library/libraryJson';
 import { ids, itemsOf, str, tagsOf, type EntryData } from '../../library/libraryKinds';
+import { refusedMark } from './passages/settlePieces';
 import { sameNote } from './context';
 
 /** Je Art: die Felder, die öffentlich werden und darum eine Prüfung brauchen, und die Listen, deren Punkte einzeln zählen. */
@@ -24,14 +25,20 @@ export const CHECKED_FIELDS: Readonly<Record<string, readonly string[]>> = {
   node: ['intro', 'konspekt', 'readings', 'terms', 'tags'],
   project: ['intro', 'konspekt', 'readings', 'terms', 'kinds', 'topics']
 };
-export const ITEM_LISTS: Readonly<Record<string, readonly string[]>> = { text: ['materials', 'parallels', 'improve'], delivery: ['corrections'], node: ['materials'], project: ['materials'] };
+export const ITEM_LISTS: Readonly<Record<string, readonly string[]>> = { text: ['materials', 'parallels', 'improve', 'boards', 'issues'], delivery: ['corrections', 'passages'], node: ['materials'], project: ['materials'] };
 
 type Item = Record<string, unknown>;
 /** What an item says, whatever its id and its mark: two items that say the same are one. */
-export const bareItem = (item: Item): string => JSON.stringify(Object.entries(item).filter(([k, v]) => k !== 'proposed' && k !== 'id' && v !== '' && v !== undefined).sort(([a], [b]) => a.localeCompare(b)));
+export const bareItem = (item: Item): string => JSON.stringify(Object.entries(item).filter(([k, v]) => k !== 'proposed' && k !== 'id' && k !== 'before' && v !== '' && v !== undefined).sort(([a], [b]) => a.localeCompare(b)));
 
 /** Whether `there` is an accepted context note about the same words as `coming`. */
 export const acceptedNote = (there: Item, coming: Item): boolean => there.proposed !== 'yes' && sameNote(there, coming);
+
+/** 2026-12-27 — items that are the same thing when they point at the same board or issue, whatever their id. */
+const POINTS_AT = ['board', 'issue'] as const;
+const sameTarget = (a: Item, b: Item): boolean => POINTS_AT.some((k) => typeof a[k] === 'string' && a[k] === b[k]);
+/** A passage (it has a beginning and an end), a board or an issue of a text: the file changes only what it names, and the accepted words stay beside the new ones. */
+const isPiece = (x: Item): boolean => typeof x.from === 'number' || POINTS_AT.some((k) => typeof x[k] === 'string');
 
 /** Die Punkte einer Liste nach einem Import: bekannte behalten ihre Kennung, neue und geänderte sind Vorschläge, ungenannte bleiben. */
 export function mergeItems(before: readonly Item[], incoming: readonly Item[]): Item[] {
@@ -48,16 +55,26 @@ export function mergeItems(before: readonly Item[], incoming: readonly Item[]): 
     /* 2026-12-26 — a context note I accepted is mine, also with words I changed: the file does not bring its own words back */
     const mine = before.find((b) => !used.has(b) && acceptedNote(b, one));
     if (mine !== undefined) { used.add(mine); return mine; }
-    const match = before.find((b) => !used.has(b) && b.id === one.id) ?? before.find((b) => !used.has(b) && bareItem(b) === bareItem(one));
+    const match = before.find((b) => !used.has(b) && b.id === one.id) ?? before.find((b) => !used.has(b) && bareItem(b) === bareItem(one)) ?? before.find((b) => !used.has(b) && sameTarget(b, one));
     if (match !== undefined) used.add(match);
-    const { proposed: _given, ...rest } = one;
+    const { proposed: _given, before: _never, ...rest } = one;
+    if (match !== undefined && isPiece(match)) {
+      const { proposed, before: old, ...was } = match;
+      const now = { ...was, ...rest, ...(match.id === undefined ? {} : { id: match.id }) };
+      if (bareItem(now) === bareItem(match)) return match;
+      /* back to the accepted words: nothing waits any more */
+      const accepted = proposed === 'yes' ? old : was;
+      if (typeof accepted === 'object' && accepted !== null && bareItem(accepted as Item) === bareItem(now)) return { ...(accepted as Item) };
+      return { ...now, proposed: 'yes', ...(accepted === undefined ? {} : { before: accepted }) };
+    }
     if (match !== undefined && bareItem(match) === bareItem(one)) return match;
     return { ...rest, ...(match === undefined ? {} : { id: match.id }), proposed: 'yes' };
   });
   /* Erst, was schon da war (an seiner Stelle), dann das Neue. */
   for (const b of before) put(used.has(b) ? next.find((n) => n.id === b.id) ?? b : b);
   for (const n of next) if (!before.some((b) => b.id === n.id && used.has(b))) put(n);
-  return out;
+  /* passages stand in the order they are said */
+  return out.length > 0 && out.every((x) => typeof x.from === 'number') ? [...out].sort((a, b) => (a.from as number) - (b.from as number)) : out;
 }
 
 const emptyAsNull = (v: unknown): unknown => (v === undefined || v === '' || (Array.isArray(v) && v.length === 0) ? null : v);
@@ -77,7 +94,9 @@ export function mergeProposals(drafts: readonly Draft[], base: ImportBase): void
     const before: EntryData = draft.existing ? base.get(draft.id)?.data ?? {} : {};
     const data = draft.data as Record<string, unknown>;
     for (const list of ITEM_LISTS[draft.kind] ?? []) {
-      const merged = mergeItems(itemsOf(before, list), itemsOf(data, list));
+      /* 2026-12-27 — a board, an issue, a passage the author said no to is not asked again (`passages/settlePieces.ts`). */
+      const refused = new Set(tagsOf(before, 'refused'));
+      const merged = mergeItems(itemsOf(before, list), refused.size === 0 ? itemsOf(data, list) : itemsOf(data, list).filter((x) => !refused.has(refusedMark(list, x))));
       if (merged.length === 0) delete data[list]; else data[list] = merged;
     }
   }
@@ -131,7 +150,7 @@ export function checkedPatch(kind: string, data: EntryData, what?: { readonly fi
   for (const list of ITEM_LISTS[kind] ?? []) {
     if (what !== undefined && what.list !== list) continue;
     if (!itemsOf(data, list).some((i) => str(i, 'proposed') === 'yes')) continue;
-    out[list] = itemsOf(data, list).map((i) => { if (what?.id !== undefined && str(i, 'id') !== what.id) return i; const { proposed: _p, ...rest } = i; return rest; });
+    out[list] = itemsOf(data, list).map((i) => { if (what?.id !== undefined) { if (str(i, 'id') !== what.id) return i; const { proposed: _q, before: _c, doubt: _d, ...sure } = i; return sure; } /* 2026-12-27 — a place somebody was unsure of is asked for one by one, never taken along. */ if (what === undefined && str(i, 'doubt') !== '') return i; const { proposed: _p, before: _b, ...rest } = i; return rest; });
   }
   return out;
 }

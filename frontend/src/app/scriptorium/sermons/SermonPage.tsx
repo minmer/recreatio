@@ -18,7 +18,7 @@
  * in the views (each with its own footnotes); the page counts the rest.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useT, type T } from '../../core/i18n';
 import { bibliography, workBehind } from '../../library/libraryCite';
@@ -27,6 +27,7 @@ import { parseMarkup, type Block } from '../../library/libraryMarkup';
 import { Blocks, countNotes, MarkupLinks, NoteList, Segs, type MarkupLinkTo, type Notes } from '../../library/markupView';
 import { mediaOf } from '../../library/music';
 import { toast } from '../../ui/dialogs';
+import { Loading } from '../../ui/Loading';
 import { dateWords, secondsOf, timeText } from '../sermon';
 import { OpenedEntry } from '../TextArticle';
 import { flatPlan } from './blocks';
@@ -35,7 +36,7 @@ import { litDayName } from './litDay';
 import { isContext, notesByPoint, passageAt } from './context';
 import type { SermonViewKind } from './modes';
 import { ContextNote, ContextNow, type CopySource } from './page/ContextNote';
-import { deliveryAt, defaultView, pointRows, viewsOf } from './page/pageModel';
+import { deliveryAt, defaultView, hasBoardsOf, pointRows, viewsOf } from './page/pageModel';
 import { usePageBus } from './page/pagePlayer';
 import { ArticleView, deliveryNames, Markup, NowBar, PlanView, PointPanel, TranscriptView, useArticle, ViewTabs } from './page/SermonViews';
 import { TextFactsLine } from './page/TextFacts';
@@ -48,6 +49,9 @@ import { SermonPlayer, tracksOf, type OpenFile } from './SermonPlayer';
 import { segmentsOf } from './transcript';
 import { aroundOf, audienceLabel, correctionsOf, kindLabel, sameReading, sharedAt, variantName, type Sermon, type SharedPart } from './sermonModel';
 
+/* 2026-12-28 — the walk through the boards of a base: only for a text that names some */
+const SermonBoards = lazy(() => import('../../cogita/boards/ui/SermonBoards'));
+
 type MediaRef = NonNullable<ReturnType<typeof mediaOf>>;
 
 /** Wohin ein Schritt auf dieser Seite führt. */
@@ -59,6 +63,9 @@ export interface SermonWays {
   readonly link?: (at: number | null) => string;
   /** 2026-12-26 — to „does this sentence stand here?" of the room; a preview has none. */
   readonly sentence?: () => void;
+  /** 2026-12-28 — the addresses of a second of another sermon here, and of a question; a preview has none. */
+  readonly at?: (sermonId: string, deliveryId: string, seconds: number) => string;
+  readonly issue?: (id: string) => string;
 }
 
 const labelOf = (list: readonly { readonly value: string; readonly label: string }[], value: string): string => list.find((x) => x.value === value)?.label ?? '';
@@ -136,6 +143,14 @@ export function SermonPage({ sermon, room, openFile, blobOf, ways, prefix, deliv
   const picture = pictureOfText(sermon.text, sermon.places, look);
   const noHref = useCallback(() => null, []);
 
+  const given = useMemo(() => room.sermons.flatMap((s) => s.deliveries.map((x) => ({ text: s.text, delivery: x }))), [room]);
+  const sermonAt = useCallback((of: { readonly id: string; readonly sermon: string }, s: number) => ways.at?.(of.sermon, of.id, s) ?? null, [ways]);
+  const withBoards = (tafla: ReactNode): ReactNode => (!hasBoardsOf(sermon.text) ? tafla : (
+    <Suspense fallback={<Loading />}>
+      <SermonBoards text={sermon.text} deliveries={sermon.deliveries} delivery={pb.delivery?.id ?? null} look={look} given={given} openFile={file} sermon={sermonAt} {...(ways.issue === undefined ? {} : { issue: ways.issue })} fallback={tafla} />
+    </Suspense>
+  ));
+
   const shared = useMemo(() => {
     const seen = new Set<string>();
     return sermon.places.flatMap((p) => sharedAt(p, look)).filter((s) => { if (seen.has(s.id)) return false; seen.add(s.id); return true; });
@@ -173,7 +188,7 @@ export function SermonPage({ sermon, room, openFile, blobOf, ways, prefix, deliv
   const draw = (blocks: readonly Block[], numbered: Notes | null = notes): ReactNode => <Blocks blocks={blocks} look={look} notes={numbered} prefix={prefix} />;
   const summary = str(said, 'summary') || str(d, 'summary');
   const projectLang = sermon.places.map((p) => str(look.get(p.model.project.id)?.data ?? p.model.project.data, 'lang')).find((x) => x !== '') ?? '';
-  const hasViews = rows.length > 0 || dels.some((x) => x.segments.length > 0) || art.chunks.length > 0;
+  const hasViews = hasBoardsOf(sermon.text) || rows.length > 0 || dels.some((x) => x.segments.length > 0) || art.chunks.length > 0;
 
   return (
     <PlayerBusContext.Provider value={pb.bus}>
@@ -223,7 +238,7 @@ export function SermonPage({ sermon, room, openFile, blobOf, ways, prefix, deliv
             <div className={shown === 'tafla' ? 'sm-pg-view is-tafla' : row === undefined ? 'sm-pg-view' : 'sm-pg-view has-panel'}>
               <div className="sm-pg-view-main">
                 {shown === 'tafla' ? (
-                  <TaflaView text={sermon.text} look={look} deliveries={sermon.deliveries} point={chosen} onPoint={setPoint} author={false} openFile={file} hrefOf={noHref} contexts={contextPoints} />
+                  withBoards(<TaflaView text={sermon.text} look={look} deliveries={sermon.deliveries} point={chosen} onPoint={setPoint} author={false} openFile={file} hrefOf={noHref} contexts={contextPoints} />)
                 ) : shown === 'transkrypt' ? (
                   <TranscriptView d={current} rows={rowMap} chosen={chosen} onPoint={setPoint} hit={startAt} look={look} prefix={`${prefix}t-`} source={source} empty={<p className="wk-empty">{t('sermonPage.transcript.empty')}</p>} />
                 ) : shown === 'artykul' ? (

@@ -36,11 +36,15 @@ export function privateCircleOf(store: Pick<LibraryStore, 'libraryId'>, opening?
 
 const said = (list: string, i: Item): string => (list === 'questions' ? str(i, 'text').trim().replace(/\s+/g, ' ').toLowerCase() : bareItem(i));
 
+const SAME_THING: ReadonlySet<string> = new Set(['passages', 'boards', 'issues']);
+
 /**
  * Items that come from the wider entry get ids of their own here („w…"): „q1" of the sermon and „q1" of my addition are two points, also
  * for the next import of either. The same words are the same item; a point whose words were changed in the file is known by its id.
  */
 function ownIds(list: string, had: readonly Item[], coming: readonly Item[]): Item[] {
+  /* 2026-12-27 — a passage, a board, an issue is the same thing on both sides: passages need each other by id. */
+  if (SAME_THING.has(list)) return [...coming];
   const taken = new Set(had.map((x) => str(x, 'id')).filter((x) => x !== ''));
   let n = 1;
   return coming.map((item) => {
@@ -60,6 +64,8 @@ export function joinAside(of: string, had: EntryData | undefined, aside: Pick<He
   const fields: Item = { ...record(had?.fields) };
   for (const [k, v] of Object.entries(aside.fields)) {
     const was = fields[k];
+    /* the times of a recording are one table, never two behind each other */
+    if (k === 'cues') { fields[k] = v; continue; }
     fields[k] = was === undefined || was === '' || was === v ? v : typeof was === 'string' && typeof v === 'string' ? (was.includes(v) ? was : `${was}\n\n${v}`) : was;
   }
   return additionData(of, { fields, items, fill: record(had?.fill), note: str(had ?? {}, 'note') });
@@ -132,7 +138,8 @@ export function holdBackPlan<P extends LibraryImportPlan & { readonly changes?: 
         const fresh = listOf(coming).filter((c) => !old.some((o) => o.id === c.id));
         pieces += fresh.length;
         if (d.kind === ADDITION_KIND) { const lists = { ...record(data.items) }; lists[list] = [...listOf(lists[list]).filter((x) => !fresh.includes(x))]; data.items = Object.fromEntries(Object.entries(lists).filter(([, v]) => !(Array.isArray(v) && v.length === 0))); continue; }
-        const left = listOf(data[list]).filter((x) => !fresh.includes(x));
+        /* 2026-12-27 — new words over an accepted item: the accepted ones stay */
+        const left = listOf(data[list]).flatMap((x) => (!fresh.includes(x) ? [x] : Object.keys(record(x.before)).length > 0 ? [record(x.before)] : []));
         if (left.length === 0) delete data[list]; else data[list] = left;
       }
       for (const [k, v] of Object.entries(aside.fields)) if (!same(before?.[k], v)) { pieces += 1; if (before?.[k] === undefined) delete data[k]; else data[k] = before[k]; }

@@ -45,7 +45,7 @@ const { MENU: M, PARTS } = await import(pathToFileURL(join(work, 'bundle.mjs')).
 
 /* -- Who looks ----------------------------------------------------------------------------------- */
 
-const NOTHING = { writes: false, leads: false, teaching: false, world: false, rewards: false, stories: 0, labs: 0, flows: 0, classSessions: 0, landscapes: 0, templates: 0, oldEntries: 0, openForMe: 0, groups: 0 };
+const NOTHING = { writes: false, leads: false, teaching: false, world: false, rewards: false, stories: 0, labs: 0, flows: 0, classSessions: 0, landscapes: 0, templates: 0, oldEntries: 0, openForMe: 0, groups: 0, boards: 0 };
 const WORLD = { ...NOTHING, world: true, stories: 2, labs: 1, rewards: true };
 const FACTS = { ...NOTHING, flows: 1 };
 /** Somebody who only reads, a teacher who may not write, an author, an author who teaches — each in a world and in a base of facts. */
@@ -223,14 +223,17 @@ const ADDRESSES = [];
     ['author, side Write', 'write', W.author, ['entries import suggestions setup', '', '']],
     ['author who teaches, side Learn', 'learn', W.both, ['world stories labs reviews progress lessons classes live', '', '']],
     ['author who teaches, side Write', 'write', W.both, ['entries import suggestions setup', '', '']],
-    ['author, facts', 'learn', F.author, ['reviews labs progress order flows oldMap', '', '']]
+    ['author, facts', 'learn', F.author, ['reviews labs progress order flows oldMap', '', '']],
+    ['learner, a base with boards', 'learn', { ...WORLD, boards: 2 }, ['world stories labs reviews progress boards', 'lookUp suggest', '']],
+    ['author, a base with boards', 'write', { ...W.author, boards: 2 }, ['entries import boards suggestions setup', '', '']],
+    ['author, a base with boards, side Learn', 'learn', { ...W.author, boards: 2 }, ['world stories labs reviews progress', '', '']]
   ];
   for (const [name, side, f, want] of table) check(`${name}: bar · more · older`, sees(side, f), want);
   /* Never another person's entries — in every mixture of facts. */
   const keys = ['writes', 'leads', 'world', 'rewards'];
   const all = [];
   for (let n = 0; n < 2 ** keys.length; n += 1) for (const count of [0, 1]) {
-    const f = { ...NOTHING, ...Object.fromEntries(keys.map((k, i) => [k, (n >> i) % 2 === 1])), stories: count, labs: count, flows: count, classSessions: count, landscapes: count, templates: count, oldEntries: count, openForMe: count, groups: count };
+    const f = { ...NOTHING, ...Object.fromEntries(keys.map((k, i) => [k, (n >> i) % 2 === 1])), stories: count, labs: count, flows: count, classSessions: count, landscapes: count, templates: count, oldEntries: count, openForMe: count, groups: count, boards: count };
     all.push(f); if (f.leads) all.push({ ...f, teaching: true });
   }
   const shown = (f) => ['learn', 'write'].flatMap((s) => { const m = M.menuOf(s, f); return [...m.bar, ...m.more, ...m.older]; });

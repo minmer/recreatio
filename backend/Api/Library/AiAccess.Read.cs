@@ -267,7 +267,7 @@ public static partial class AiAccess
                     foreach (var one in e.EnumerateArray()) Walk(one, depth + 1);
                     break;
                 case JsonValueKind.Object:
-                    foreach (var p in e.EnumerateObject()) if (!p.Name.StartsWith('_') && p.Name is not "type" and not "id") Walk(p.Value, depth + 1);
+                    foreach (var p in e.EnumerateObject()) if (!p.Name.StartsWith('_') && p.Name is not "type" and not "id" and not "cues") Walk(p.Value, depth + 1);
                     break;
             }
         }
@@ -735,7 +735,7 @@ public static partial class AiAccess
         {
             foreach (var p in item.Data.EnumerateObject())
             {
-                if (p.Name.StartsWith('_') || p.Value.ValueKind == JsonValueKind.Null) continue;
+                if (p.Name.StartsWith('_') || p.Name == "cues" || p.Value.ValueKind == JsonValueKind.Null) continue;
                 var label = item.From.Field(kinds, p.Name) is JsonElement f ? Str(f, "label") ?? p.Name : p.Name;
                 var text = Value(p.Value, 0);
                 if (text.Length == 0) continue;

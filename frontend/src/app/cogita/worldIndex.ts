@@ -221,7 +221,10 @@ export function buildWorldIndex(input: IndexInput): Record<string, unknown> {
   /* Alles andere: für alle. */
   const inSome = new Set<string>();
   for (const set of attached.values()) for (const id of set) inSome.add(id);
-  for (const id of own.keys()) if (!places.has(id) && !inSome.has(id)) shared.add(id);
+  /* 2026-12-27 — the boards of the base, their cards and issues come with their own page, not with a part of the world (`boards/`). */
+  const boardKinds = new Set([...own].filter(([, e]) => e.kind === 'kind' && typeof e.data.boards === 'object' && e.data.boards !== null).map(([id]) => id));
+  const ofBoards = (e: { readonly kind: string; readonly data: Readonly<Record<string, unknown>> }) => e.kind === 'board' || e.kind === 'proposal' || (boardKinds.size > 0 && Array.isArray(e.data._kinds) && typeof e.data._kinds[0] === 'string' && boardKinds.has(low(e.data._kinds[0])));
+  for (const [id, e] of own) if (!places.has(id) && !inSome.has(id) && !ofBoards(e)) shared.add(id);
 
   /* Kompakt schreiben: eine Tabelle der Kennungen, kurze UUID zuerst, andere roh. */
   const all = [...own.keys()];

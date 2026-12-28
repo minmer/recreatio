@@ -20,6 +20,8 @@ import { flatPlan, includeCycle, isBlock } from './blocks';
 import { LINK_KINDS, mergeBoard, NOTE_KINDS } from './boardData';
 import { readStation, stationName, stationOverlaps } from './stations';
 import { strandKeysIn, strandsOf } from './strands';
+import { passageProblems, type PassageLook } from './passages/passageCheck';
+import { mergeItems } from './proposals';
 
 export interface DocProblems { readonly errors: string[]; readonly warnings: string[] }
 
@@ -42,6 +44,8 @@ function lookOver(list: readonly Record<string, unknown>[], base: ImportBase & {
     /* a board and a picture change key by key (libraryJson mergeObjectField): check what the import will leave */
     if (isObj(given.board)) { const merged = mergeBoard(before.board, given.board); if (merged === undefined) delete (data as Record<string, unknown>).board; else (data as Record<string, unknown>).board = merged; }
     if (isObj(given.picture) && isObj(before.picture)) (data as Record<string, unknown>).picture = { ...before.picture, ...given.picture };
+    /* 2026-12-27 — passages, boards and issues are merged by their ids: check what the import will leave */
+    for (const list of ['passages', 'boards', 'issues'] as const) if (given[`${list}$`] !== 'replace' && Array.isArray(given[list]) && Array.isArray(before[list])) (data as Record<string, unknown>)[list] = mergeItems(itemsOf(before, list), itemsOf(given, list).filter((x) => x.remove !== true));
     mine.push({ id: stored?.id ?? (id || (key === '' ? `#${i + 1}` : `@${key}`)), kind, key: key || stored?.key, data } as LibEntry);
   });
   const find = (token: string): LibEntry | undefined => {
@@ -56,7 +60,7 @@ function lookOver(list: readonly Record<string, unknown>[], base: ImportBase & {
 
 const titleOf = (e: LibEntry): string => str(e.data, 'title').trim() || str(e.data, 'place').trim() || (e.key ?? e.id);
 
-export function sermonDocProblems(list: readonly unknown[], base: ImportBase & { all?: () => readonly LibEntry[] }, options: { readonly isPublic?: boolean } = {}): DocProblems {
+export function sermonDocProblems(list: readonly unknown[], base: ImportBase & { all?: () => readonly LibEntry[] }, options: { readonly isPublic?: boolean; readonly boards?: PassageLook } = {}): DocProblems {
   const errors: string[] = [];
   const warnings: string[] = [];
   const { look, mine } = lookOver(list.filter(isObj), base);
@@ -138,6 +142,9 @@ export function sermonDocProblems(list: readonly unknown[], base: ImportBase & {
     if (e.kind === 'delivery') {
       const texts = Array.isArray(d.texts) ? d.texts : [];
       const text = look.get(typeof texts[0] === 'string' ? texts[0] : '');
+      const spoken = passageProblems([text === undefined ? '' : titleOf(text), str(d, 'date')].filter((x) => x !== '').join(' · ') || e.id, d, text?.data, options.boards ?? { board: () => undefined, idOf: (x) => x.replace(/^@/, '').toLowerCase() });
+      errors.push(...spoken.errors);
+      warnings.push(...spoken.warnings);
       if (text !== undefined) {
         const said = itemsOf(d, 'coverage').map((c) => str(c, 'point').trim());
         unknown(text, t('sermonImport.whereCoverage', { date: str(d, 'date') }), said);

@@ -15,7 +15,7 @@ import { PUBLICATION_KIND } from '../library/libraryKinds';
 import type { NamePlace } from '../library/findName';
 import { holdBackPlan, privateCircleOf } from '../library/heldAside';
 import { knowledgePlace, storePlaces } from '../library/namePlaces';
-import { entryByNameIn, entryRefIn, kindRefIn, type ScriptoriumLens } from './lens';
+import { entryByNameIn, entryRefIn, kindRefIn, passageLookIn, type ScriptoriumLens } from './lens';
 import { exportScriptorium, scriptoriumDescription } from './scriptoriumJson';
 import { candidateOf, knowledgeSectionDescription, planCombinedImport, type KnowledgeCandidate } from './work/combinedImport';
 
@@ -73,7 +73,7 @@ function publishedIn(store: LibraryStore): (id: string) => boolean {
  */
 export const scriptoriumFormat = (store: LibraryStore, name: string, lens: ScriptoriumLens | null, isPublic = false, aside?: LibraryStore | null): EntryFormat => ({
   plan: (doc) => {
-    const plan = planCombinedImport(doc, store, { kindRef: kindRefIn(lens), entryByName: entryByNameIn(lens), entryRef: entryRefIn(lens), bases: basesIn(lens), isPublic, published: publishedIn(store), places: placesIn(store, lens) });
+    const plan = planCombinedImport(doc, store, { kindRef: kindRefIn(lens), entryByName: entryByNameIn(lens), entryRef: entryRefIn(lens), boards: passageLookIn(lens), bases: basesIn(lens), isPublic, published: publishedIn(store), places: placesIn(store, lens) });
     return !isPublic || 'error' in plan ? plan : holdBackPlan(plan, store, aside === undefined ? privateCircleOf(store) : aside);
   },
   exportDoc: (entries) => exportScriptorium(name, entries, store),

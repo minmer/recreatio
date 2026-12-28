@@ -12,7 +12,11 @@ export interface PlayerNow {
   readonly delivery: string | null;
   readonly seconds: number;
   readonly playing: boolean;
+  /** 2026-12-28 — which of several places is playing (`playAll`); absent: none of them. */
+  readonly piece?: number;
 }
+/** One place of a recording. */
+export interface PlayedPiece { readonly delivery: string; readonly from: number; readonly to: number }
 
 export interface PlayerBus {
   now(): PlayerNow;
@@ -20,6 +24,8 @@ export interface PlayerBus {
   /** Play a delivery's recording from `from` seconds; with `to`, stop there (exactly a point's stretch). */
   play(delivery: string, from: number, to?: number | null): void;
   pause(): void;
+  /** 2026-12-28 — several places one after another, also of different recordings; `at`: with which it begins. Whoever seeks by hand leaves them. */
+  playAll(pieces: readonly PlayedPiece[], at?: number): void;
 }
 
 export const PlayerBusContext = createContext<PlayerBus | null>(null);
@@ -36,7 +42,7 @@ export function usePlayerNow(): PlayerNow {
 }
 
 /** A bus over listeners, for the page that owns the `<audio>`: `set` from its events, `control` does what views ask. */
-export function makePlayerBus(control: { play(delivery: string, from: number, to: number | null): void; pause(): void }): PlayerBus & { set(now: PlayerNow): void } {
+export function makePlayerBus(control: { play(delivery: string, from: number, to: number | null): void; pause(): void; playAll(pieces: readonly PlayedPiece[], at: number): void }): PlayerBus & { set(now: PlayerNow): void } {
   let state: PlayerNow = IDLE;
   const listeners = new Set<() => void>();
   return {
@@ -44,8 +50,9 @@ export function makePlayerBus(control: { play(delivery: string, from: number, to
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     play: (delivery, from, to = null) => control.play(delivery, from, to),
     pause: () => control.pause(),
+    playAll: (pieces, at = 0) => control.playAll(pieces, at),
     set(next) {
-      if (next.delivery === state.delivery && next.playing === state.playing && Math.abs(next.seconds - state.seconds) < 0.05) return;
+      if (next.delivery === state.delivery && next.playing === state.playing && next.piece === state.piece && Math.abs(next.seconds - state.seconds) < 0.05) return;
       state = next;
       for (const l of listeners) l();
     }

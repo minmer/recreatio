@@ -96,7 +96,9 @@ async function appTexts() {
       /* 2026-12-13 (Geschichten, P5) — das kurze Beispiel eines Odcinek auf einem Ablauf (example-story). */
       `export { STORY_EXAMPLE } from '${app}cogita/story/storyExample';`,
       /* 2026-12-13 (Arbeitsräume, P4) — das kurze Beispiel eines Arbeitsraums (example-workspace). */
-      `export { WORKSPACE_EXAMPLE } from '${app}cogita/workspace/workspaceFormat';`
+      `export { WORKSPACE_EXAMPLE } from '${app}cogita/workspace/workspaceFormat';`,
+      /* 2026-12-27 — the forms, connections and passage kinds inside guide-sermon and guide-boards. */
+      `export { filledGuide } from '${app}cogita/boards/guideParts';`
     ].join('\n'));
     await build({
       entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outdir: out, logLevel: 'error', jsx: 'automatic',
@@ -111,6 +113,7 @@ async function appTexts() {
       library: m.libraryDescription(),
       where: m.belongsTable(),
       collectionSet: m.collectionSetDescription(),
+      filledGuide: m.filledGuide,
       workWithText: m.workWithTextPrompt(),
       sourceText: m.sourceTextDescription(),
       knowledge: m.courseDescription(),
@@ -291,6 +294,7 @@ export async function formats() {
   const liturgyExample = await readFile('../templates/liturgy/complete-example.json', 'utf8');
   const collectionSetExample = (await readFile('../templates/library/collection-set-example.json', 'utf8')).replace(/\r\n/g, '\n');
   const liturgyWhere = 'Biblioteka → zbiór rodzaju Liturgia → zakładka „Import / eksport” → „JSON liturgii — eksport i import” (#/workspace/library/<id>/import); także przy każdym wpisie („Ten wpis jako JSON”). Bieżące dane zbioru dokładnie: get_liturgy_library.';
+  const guides = await sermonGuides(t.filledGuide);
   const list = [
     { id: 'liturgy', group: 'Biblioteka — Liturgia', title: 'Liturgia — cały zbiór (dzieła, wydania, teksty, fragmenty, szablony, obchody, przypisania, reguły, profile)', what: 'Wszystkie dziewięć rodzajów wpisów Liturgii. Znane "id" zmienia w miejscu tylko podane pola (null czyści), nowe "id" dodaje, {"id", "remove": true} usuwa; wszystko sprawdzane razem i zapisywane naraz; nic poza tym nie jest usuwane.', where: liturgyWhere, text: t.liturgy },
     { id: 'example-liturgy', group: 'Biblioteka — Liturgia', title: 'Przykład całej biblioteki liturgicznej', what: 'Spójny, importowalny zbiór w formacie "liturgy": każdy rodzaj wpisu, wszystkie godziny i Msza, wspólny tekst z podziałem, antyfona, wydanie i profil. Teksty zmyślone.', where: liturgyWhere, text: liturgyExample },
@@ -301,6 +305,8 @@ export async function formats() {
     { id: 'knowledge-forms', group: 'Cogita', title: 'Formularze dodawania (Cogita)', what: 'Sposoby dodawania wpisów do bazy wiedzy: pola, wiersze, wartości wybierane raz dla wielu wierszy.', where: 'Baza wiedzy → „Tworzenie” → „Ustawienia” → „Sposoby dodawania” → „Formularz” → „Z JSON (wklej)…”, albo formularz → „Formularz jako JSON”.', text: t.forms },
     { id: 'scriptorium', group: 'Skryptorium', title: 'Skryptorium — własne teksty, wygłoszenia, projekty', what: 'Teksty (np. kazania z planem), ich wygłoszenia, projekty i rodzaje tekstów.', where: 'Skryptorium → skryptorium → zakładka „Import / eksport” → „JSON skryptorium — eksport i import” (#/workspace/scriptorium/<id>/json); także przy każdym wpisie.', text: t.scriptorium },
     { id: 'collection-set', group: 'Biblioteka', title: 'Zestaw zbiorów — kręgi publiczne i prywatne w jednym pliku', what: 'Kilka kręgów (np. wszyscy ← uczestnicy ← animatorzy), każdy z częściami Biblioteki, Skryptorium, Liturgii albo bazy wiedzy w ich własnych formatach; węższe kręgi uzupełniają rzeczy szerszych wpisami "addition". Plik nie nazywa obszarów: osoba przypisuje kręgi w aplikacji.', where: 'Biblioteka albo Skryptorium → zbiór → Ustawienia → „Importuj zestaw zbiorów” (JSON albo ZIP).', text: t.collectionSet },
+    /* 2026-12-27 (order „Boards, and a sermon that walks through them”) */
+    { id: 'example-sermon-boards', group: 'Skryptorium', title: 'Przykład: dwa kazania i ich tablice', what: 'Zmyślony, kompletny dokument w formacie „collection-set”: myśli, zagadnienia i tablice bazy wiedzy, dwa kazania z dokładnym czasem, fragmentami, miejscem do posłuchania i przesłyszanym słowem.', where: 'Jak „collection-set”; plik templates/sermons/przyklad-tablice.json.', text: (await readFile('../templates/sermons/przyklad-tablice.json', 'utf8')).replace(/\r\n/g, '\n'), whole: true },
     { id: 'example-collection-set', group: 'Biblioteka', title: 'Przykład zestawu z czterema kręgami', what: 'Zmyślona grupa: publiczne spotkanie z otwartym miejscem, ulotka dla uczestników, plan animatorów, uwaga kapłanów — jeden oryginał i trzy uzupełnienia.', where: 'Jak "collection-set".', text: collectionSetExample },
     { id: 'page', group: 'Strony', title: 'Strona (JSON strony)', what: 'Strona publiczna albo z dostępem: moduły w siatce, slajdy albo prezentacja, menu, wygląd, logika.', where: 'Strony → strona → „Edytuj” → „JSON strony — eksport i import” (#/workspace/pages/<ścieżka>).', text: t.page },
     { id: 'community', group: 'Obszary', title: 'Wspólnota — drzewo jednostek z pozycjami, osobami i ustawieniami (grupa, szkoła z klasami, Domowy Kościół, oaza, turnus, chór, grupa nauki)', what: 'Cała wspólnota naraz: jednostki (obszary pod obszarami), plany budowy podobnych jednostek, pozycje z prawami (prowadzenie, towarzyszenie, współpraca, członkostwo, uczestnictwo), osoby z miejscami (każda dostaje jeden osobisty link z wszystkimi swoimi rolami), ustawienia pięciu kroków (życie, podział, kto co robi, dołączanie, narzędzia i widoczność, strona publiczna). Ten sam dokument zmienia później to samo po kluczach: przeniesienia, nowe osoby, nowa obsada, „remove”.', where: 'Wspólnoty (#/workspace/wspolnoty) → „Nowa wspólnota z JSON”; istniejąca — wspólnota → zakładka „JSON” (#/workspace/wspolnoty/<id>/json). Przewodnik: „guide-community”, przykłady: „example-community-…”.', text: t.community },
@@ -340,6 +346,9 @@ export async function formats() {
     { id: 'guide-visuals', group: 'Przewodniki dla AI', title: 'Przewodnik: grafiki, rysunki i kolory (tabela, wykres, wykres funkcji, schemat, drzewo, oś czasu, mapa OpenStreetMap, rysunek z kształtów "drawing" z propozycjami, kolor tekstu)', what: '2026-12-14 — ```chart do odczytu z przyrządów (§2): data: off, pointer: off|crosshair (tylko położenie kursora), stałe osie x:/y: ze step, linia do 400 wierszy bez kropek (markers), hline/vline — linie odniesienia, słupki niepewności (±kolumna albo „3,1 ± 0,2”), band — pas między seriami. 2026-12-06 — mapa ```map i klucz "map" pytania (OpenStreetMap przez OpenFreeMap): widok na początku, dostępny obszar, zakres przybliżenia, wybrane warstwy (bez nazw domyślnie), pinezki, punkty, koła, obszary, linie; pytanie "point" na takiej mapie i „Co to za miejsce?” (§6b). 2026-11-22 — rysunki z kształtów ("drawing" w kroku "show", w pytaniu "interactive" i w module „Animacja”: ramka z osiami, strzałki, wielokąty, symbole, opis słowami "alt") i 12 sprawdzonych propozycji z „kiedy użyć” (siły na równi, wektory prędkości, v(t), ogrzewanie i topnienie, obwód, soczewka i lustro, cień, dźwignia i bloczek, oś liczbowa z niepewnością, tabela ze słupkami z pomiarów, oś czasu, drzewo) — propozycje, nie szablony. Jak w każdym tekście z zapisem (wpisy bazy wiedzy, wyjaśnienia i podpowiedzi pytań, slajdy, kroki przebiegu, teksty Biblioteki i Skryptorium) pokazać strukturę: tabela z "|", płoty ```chart (bar, hbar, line, stacked, share, scatter — dane jako tabela), ```plot (funkcje y = …, zakres, punkty), ```diagram (A -> B: opis, kierunek), ```tree (wcięcia), ```timeline (data: wydarzenie); limity, jedna oś, kiedy grafika pomaga, typowe błędy; kolor tekstu [słowa]{.red} (stała paleta red, orange, yellow, green, teal, blue, purple, pink, gray, mark — zakreślacz; czytelna w jasnym i ciemnym wyglądzie; nieznany kolor — bez koloru i ostrzeżenie importu).', where: 'Plik templates/cogita/grafiki-AI.md; grafika to tekst w polu z zapisem — import jak „knowledge-base”, „page”, „scriptorium”.', text: await expandScenes(await file('grafiki-AI.md')) },
     /* 2026-12-20 — every behaviour of a scene is a kit: how to write one, scenes that run, lab tasks; its five examples come from the fixtures. */
     { id: 'guide-kits', group: 'Przewodniki dla AI', title: 'Przewodnik: zestawy i laboratorium — jak napisać zestaw, scenę, która liczy, i zadanie (po angielsku)', what: 'Jeden silnik bez wiedzy o przedmiocie, a każde zachowanie w zestawie (kit) zapisanym w JSON: co płynie między częściami ("domains"), równania, zmiany w czasie ("state", "rate"), stany z granicami i uszkodzeniem, krzywe z kart katalogowych, czynności (przelej, wymień), reguły; zestawy aplikacji (electronics, heat, solutions, concepts, board, network); własny zestaw krok po kroku; słowa wyrażeń, także te, które patrzą wstecz (period, high, happened); scena: pudełko z częściami, miejsca, pola do wpisania, dobrze/źle/jeszcze nie przy każdym elemencie, wykresy w czasie, kroki nauczyciela ("do", "pace", "run"); zadanie "build" z "goal", "run", "solved"; ustalenie z wartością zmierzoną ("take"); sprawdzanie check_drawing z "run"; pięć całych przykładów (migacz, prąd przemienny, zlewki, data Bożego Narodzenia, tabela darów); co w zestawach nie jest sprawdzone; zestawy stołu roboczego (narzędzia, skrzynka narzędzi, zaznaczenia, sprawdzenia z próbkami, program, cała metoda „lab” z miejscami na materiał, zestawy klawiszy kalkulatora; oryginały brane do świata przez "take"; próby w oknie importu), jak pisać dobre ograniczenia (dobrze, prawie dobrze, źle) i jedna metoda użyta dla dwóch tekstów.', where: 'Plik templates/cogita/zestawy-AI.md; import jako „knowledge-base” (lista "kits", "graphics", pytania "interactive", "worksheets") albo „page” (lista "kits"); przykład do zaimportowania: „example-scenes”.', text: await expandScenes(await file('zestawy-AI.md')) },
+    /* 2026-12-27 — a sermon with its recording becomes thoughts, boards and passages; both filled in from the app (`cogita/boards/guideParts.ts`). */
+    { id: 'guide-sermon', group: 'Przewodniki dla AI', title: 'Przewodnik: kazanie z nagraniem — myśli, tablice, zagadnienia, fragmenty z czasem (po angielsku)', what: 'Od nagrania i pliku VTT do jednego pliku JSON: najpierw cała mapa (get_boards), potem fragmenty z dokładnym czasem (get_cues), każdy przy swojej myśli i przy swoim pytaniu; co AI rozstrzyga sama, a o co pyta autora; miejsca do posłuchania; co jest propozycją. Przeczytaj go przed każdym kazaniem z nagraniem albo VTT, potem guide-boards.', where: 'Plik templates/sermons/kazanie-AI.md; import jako „collection-set” albo „scriptorium”.', text: guides.sermon },
+    { id: 'guide-boards', group: 'Przewodniki dla AI', title: 'Przewodnik: jak z myśli powstaje tablica (po angielsku)', what: 'Najpierw jak rzeczy są połączone, potem który szablon to mówi, na końcu rysunek: rodziny relacji, wszystkie szablony z miejscami (z aplikacji), linie i znaki, pismo i kolor, ruch, dziecko w rodzicu ("inside"), dokładne klucze i pełny przykład; także blok ```board w dowolnym tekście.', where: 'Plik templates/cogita/tablice-AI.md; import jako „knowledge-base” (lista „boards”) albo część „knowledge” w „collection-set”.', text: guides.boards },
     { id: 'guide-parts', group: 'Przewodniki dla AI', title: 'Przewodnik: pytania z części (wspólne fakty)', what: 'Jak pisać pytania, których części (pary, zdania, luki, nazwane fakty) liczą się osobno i dzielą odpowiedzi między pytaniami i kartami szablonów: "show", "share", "fact", "#strona"; „Kilka z kilku”, w którym dobre są wszystkie, kilka albo żadne ("correct": []). Warianty jednego kroku łączy nie to, lecz "group".', where: 'Plik templates/cogita/czesci-AI.md; import jako „knowledge-base” (pytania w "entities").', text: await file('czesci-AI.md') },
     /* 2026-11-03 — Übungen, die bei jedem Zeigen neu entstehen: Parameter, gezogene Einträge, Bedingungen, der Knoten "generate". */
     { id: 'guide-generators', group: 'Przewodniki dla AI', title: 'Przewodnik: ćwiczenia generowane (nowe przy każdym pokazaniu)', what: 'Jak opisać ćwiczenie raz, żeby przy każdym pokazaniu powstawała nowa wersja: "params" (liczby z zakresów, wartości z listy, wylosowane wpisy "entry"/"entries"), "let", "require", wartości w tekstach i wzorach, węzeł "generate" w szablonie ("texts", "only", wejścia karty "hints" i "solution"); co zaczyna historię karty od nowa; cztery wzory (fizyka z jednostkami, chemia z listy jonów, matematyka od końca, logika na datach), dystraktory, jednostki, normalizacja tekstu, sprawdzanie podglądem, typowe błędy. Ćwiczenia, które są wariantami jednego kroku wieży, łączy "group".', where: 'Plik templates/cogita/generatory-AI.md; import jako „knowledge-base” (pytania w "entities", szablony w "templates"); wszystkie wzory razem: „example-generators”.', text: await file('generatory-AI.md') },
@@ -396,6 +405,7 @@ export async function formats() {
   });
   /* 2026-11-03 — dazu: die vier Muster der Generatoren als ein Kurs, und die Welt des Wissens (Krajobraz + Generatoren). */
   const EXAMPLE_WHAT = {
+    'scheme-boards': 'Dwa rodzaje wpisów dla tablic: „Myśl” (jedna myśl, przykład, obraz, zarzut … z rolą, w tym „luka”) i „Zagadnienie” (pytanie, z którym ktoś przychodzi, z innymi słowami do wyszukania i wieżami, które tego uczą). Same tablice są listą „boards” (guide-boards). Można dodać do każdej bazy: nie zmienia mapy świata, powtórek ani nauki.',
     'scheme-dzielo': 'Gotowe rodzaje wiedzy dzieła (Skryptorium → projekt → „Wiedza dzieła”): Osoba, Miejsce, Termin (definicja, użycie, forma zalecana, zakazane synonimy i formy, formy w tekście, wymaga, część, przeciwieństwo), Idea, Motyw, Przedmiot, Wydarzenie, Faza (czego, od/do węzła dzieła, czas opowieści, opis) i Notatka do tematu. Bez szablonów kart — ta baza służy strukturze dzieła, nie nauce (Ustawienia → „Do czego służy”: Wiedza dzieła).',
     'example-atom': 'Mała, kompletna baza wiedzy (rodzaje, wpisy, pytania, powtórka) — wzór dokumentu w formacie „knowledge-base”.',
     'example-generators': 'Cztery wzory ćwiczeń generowanych z przewodnika „guide-generators” jako jeden kurs: prędkość z jednostkami, wzór i nazwa soli z listy jonów, równanie i logarytm liczone od końca, które wydarzenie było wcześniej i kolejność czterech — do zaimportowania i przećwiczenia.',
@@ -406,7 +416,7 @@ export async function formats() {
     /* 2026-12-13 — bis dahin „example-story"; der Name gehört jetzt dem kurzen Beispiel eines Odcinek auf einem Ablauf (documentation/cogita-stories, P5-2). */
     'example-story-unit':'Starszy wzór — nadal czytany; w nowym świecie ścieżka prowadzi do jednej wieży („example-adaptive”), a opowieść przez kilka wież jest odcinkiem („example-story”, „example-lesson”). Tu widać, jak przebieg jest stroną-prezentacją (przewodnik „guide-stories”, części 1–11): jednostka, która wymaga tematu „Stany skupienia wody” (do tego czasu przebieg jest zamknięty), początek, rozwidlenie na trzy drogi i krok, który je łączy, trzy pytania (po jednym na drogę, "about" — tylko tematy), przebieg {"look": "scenes", "presentation", "unit"} bez przeglądu na końcu, starszy krajobraz jednostek i widok z warunkiem „przebieg ukończony”; strona do niej — „example-story-page”. Najpierw utwórz stronę (adres), wpisz go w "presentation", potem importuj.'
   };
-  for (const [id, name] of [['scheme-fakty', 'fakty.json'], ['scheme-zbior', 'zbior.json'], ['scheme-wywod', 'wywod.json'], ['scheme-podstawy', 'podstawy.json'], ['scheme-dzielo', 'dzielo.json'], ['scheme-pytania', 'pytania.json'], ['example-atom', 'przyklad-atom.json'], ['example-generators', 'przyklad-generatory.json'], ['example-world', 'przyklad-swiat.json'], ['example-story-unit', 'przyklad-opowiesc.json'], ['example-adaptive', 'przyklad-adaptacyjny.json'], ['example-lesson', 'przyklad-lekcja.json'], ['example-unit', 'przyklad-jednostka.json']]) {
+  for (const [id, name] of [['scheme-fakty', 'fakty.json'], ['scheme-zbior', 'zbior.json'], ['scheme-boards', 'tablice.json'], ['scheme-wywod', 'wywod.json'], ['scheme-podstawy', 'podstawy.json'], ['scheme-dzielo', 'dzielo.json'], ['scheme-pytania', 'pytania.json'], ['example-atom', 'przyklad-atom.json'], ['example-generators', 'przyklad-generatory.json'], ['example-world', 'przyklad-swiat.json'], ['example-story-unit', 'przyklad-opowiesc.json'], ['example-adaptive', 'przyklad-adaptacyjny.json'], ['example-lesson', 'przyklad-lekcja.json'], ['example-unit', 'przyklad-jednostka.json']]) {
     const s = await schemeOf(name);
     list.push({
       id, group: id.startsWith('example') ? 'Przykłady' : 'Gotowe schematy baz wiedzy',
@@ -486,15 +496,29 @@ export async function formats() {
   return { about: `Formaty JSON importów Recreatio, wygenerowane z aplikacji (frontend/scripts/import-formats.mjs). ${IMPORT_NOTE}`, formats, contextual };
 }
 
+/** 2026-12-27 — both guides filled in; the app keeps them too (its button copies them): `GUIDES`. */
+const GUIDES = 'src/app/scriptorium/sermons/guides.json';
+let sermonGuidesMade = null;
+async function sermonGuides(fill) {
+  const read = async (name) => fill((await readFile(`../templates/${name}`, 'utf8')).replace(/\r\n/g, '\n'));
+  sermonGuidesMade = { sermon: await read('sermons/kazanie-AI.md'), boards: await read('cogita/tablice-AI.md') };
+  return sermonGuidesMade;
+}
+
 export const render = (doc) => `${JSON.stringify(doc, null, 1)}\n`;
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const next = render(await formats());
+  const guidesNext = `${JSON.stringify(sermonGuidesMade, null, 1)}\n`;
+  let guidesHad = '';
+  try { guidesHad = (await readFile(GUIDES, 'utf8')).replace(/\r\n/g, '\n'); } catch { /* not written yet */ }
+  if (!process.argv.includes('--check') && guidesHad !== guidesNext) await writeFile(GUIDES, guidesNext);
   let had = '';
   try { had = (await readFile(OUT, 'utf8')).replace(/\r\n/g, '\n'); } catch { had = ''; }
   if (process.argv.includes('--check')) {
-    console.log(next === had ? 'Formaty importu dla MCP stimmen.' : 'ImportFormats.json weicht von der App ab — node scripts/import-formats.mjs');
-    process.exit(next === had ? 0 : 1);
+    const same = next === had && guidesNext === guidesHad;
+    console.log(same ? 'Formaty importu dla MCP stimmen.' : 'ImportFormats.json weicht von der App ab — node scripts/import-formats.mjs');
+    process.exit(same ? 0 : 1);
   }
   await writeFile(OUT, next);
   const sizes = JSON.parse(next).formats.map((f) => `${f.id} ${Math.round(f.size / 1024)}k/${f.parts.length}`).join(', ');

@@ -43,9 +43,9 @@ export interface Addable {
 }
 
 export const ADDABLE: Readonly<Record<string, Addable>> = {
-  text: { fields: ['summary', 'konspekt', 'further', 'source', 'fictionNote', 'body'], items: ['materials', 'parallels', 'improve', 'questions'], places: ['body', 'further', 'konspekt', 'source'], itemPlaces: ['materials'],
+  text: { fields: ['summary', 'konspekt', 'further', 'source', 'fictionNote', 'body'], items: ['materials', 'parallels', 'improve', 'questions', 'boards', 'issues'], places: ['body', 'further', 'konspekt', 'source'], itemPlaces: ['materials'],
     kept: ['textType', 'project', 'status', 'targetWords', 'revises'] },
-  delivery: { fields: ['summary', 'transcript', 'audio', 'video'], items: ['recordings', 'corrections', 'gaps', 'questions'], places: ['transcript'], itemPlaces: ['recordings'],
+  delivery: { fields: ['summary', 'transcript', 'audio', 'video', 'cues'], items: ['recordings', 'corrections', 'gaps', 'questions', 'passages'], places: ['transcript'], itemPlaces: ['recordings'],
     kept: ['classArea', 'state', 'homework'] },
   node: { fields: ['purpose', 'synopsis', 'notes', 'why', 'intro', 'konspekt'], items: ['materials', 'terms', 'thread', 'decisions', 'questions', 'sources'], places: ['intro', 'konspekt'], itemPlaces: ['materials'],
     kept: ['role', 'brings', 'targetWords', 'targetMinutes', 'targetPages', 'status', 'skip', 'template', 'marks', 'review', 'passages', 'about', 'revises'] },
@@ -60,7 +60,8 @@ export const ADDABLE: Readonly<Record<string, Addable>> = {
 /** What never lies in a circle other people read — kept in my private addition when I work in a wider circle. */
 export const PRIVATE_WORK: Readonly<Record<string, readonly string[]>> = {
   text: ['improve', 'questions'],
-  delivery: ['questions'],
+  /* 2026-12-27 — `cues`: the words as they were heard, before anything was corrected or taken out. */
+  delivery: ['questions', 'cues'],
   node: ['notes', 'thread', 'decisions', 'questions', 'why'],
   project: ['thread', 'decisions', 'questions']
 };

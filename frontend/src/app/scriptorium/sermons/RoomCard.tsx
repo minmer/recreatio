@@ -13,7 +13,7 @@
  * words come into the address only by „Copy link". Öffnen ist ein Schritt in der Geschichte des Browsers — „zurück" führt zur Liste, nicht von der Seite.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useT, type T } from '../../core/i18n';
 import { AUDIENCES, itemsOf, SERMON_KINDS, str } from '../../library/libraryKinds';
@@ -44,16 +44,20 @@ import { audienceLabel, hasRecording, kindLabel, positionOf, variantName, type S
 import type { OpenFile } from './SermonPlayer';
 import type { WorkModel, WorkNode } from '../work/workModel';
 
+/* 2026-12-28 — the page of a question (`?lzg=<id>`): what was said to it in every sermon of this room */
+const RoomIssue = lazy(() => import('../../cogita/boards/ui/RoomIssue'));
+const ISSUE = 'lzg';
+
 const PAGE = 40;
 /** Punkte einer Liste in einer Zeile: „Wolno płakać · Przygotowane mieszkanie". */
 const inOneLine = (text: string): string => text.trim().replace(/^(\d+[.)]|[-*])\s+/, '').replace(/\n+\s*(\d+[.)]|[-*])\s+/g, ' · ');
 const sameWord = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-interface Where { readonly open: string | null; readonly moment: number | null; readonly delivery: string | null; readonly view: RoomMode | null; readonly filter: RoomFilter }
+interface Where { readonly open: string | null; readonly moment: number | null; readonly delivery: string | null; readonly view: RoomMode | null; readonly issue: string | null; readonly filter: RoomFilter }
 
 function readWhere(): Where {
   const filter = Object.fromEntries((Object.keys(FILTER_PARAMS) as (keyof RoomFilter)[]).map((k) => [k, hashParam(FILTER_PARAMS[k]) ?? ''])) as unknown as RoomFilter;
-  return { open: hashParam('lo'), moment: momentOf(hashParam('lm')), delivery: hashParam('lw'), view: viewOf(hashParam('lv')), filter };
+  return { open: hashParam('lo'), moment: momentOf(hashParam('lm')), delivery: hashParam('lw'), view: viewOf(hashParam('lv')), issue: hashParam(ISSUE), filter };
 }
 
 /** Die Adresse dieser Seite mit diesem Zustand. */
@@ -64,6 +68,7 @@ function addressOf(w: Where): string {
   put('lo', w.open);
   put('lm', w.moment === null ? null : String(w.moment));
   put('lw', w.delivery);
+  put(ISSUE, w.issue);
   put('lv', w.view === null ? null : viewWord(w.view));
   for (const key of Object.keys(FILTER_PARAMS) as (keyof RoomFilter)[]) put(FILTER_PARAMS[key], w.filter[key]);
   const next = params.toString();
@@ -97,7 +102,7 @@ function useWhere(): [Where, (patch: Partial<Where>) => void] {
   const go = useCallback((patch: Partial<Where>) => {
     const was = readWhere();
     const next = { ...was, ...patch };
-    const step = next.open !== was.open || (next.view === 'sentence') !== (was.view === 'sentence');
+    const step = next.open !== was.open || next.issue !== was.issue || (next.view === 'sentence') !== (was.view === 'sentence');
     window.history[step ? 'pushState' : 'replaceState'](window.history.state, '', addressOf(next));
     setWhere(next);
   }, []);
@@ -157,11 +162,26 @@ function RoomView({ room, whole, library, title, initial, openFile, blobOf, size
     filter: (patch) => { go({ open: null, moment: null, delivery: null, filter: { ...NO_FILTER, ...patch } }); toTop(); },
     delivery: (id) => go({ delivery: id, moment: null }),
     link: (at) => `${window.location.origin}${withWords(addressOf({ ...readWhere(), moment: at }), '', '')}`,
+    at: (id, delivery, seconds) => withWords(addressOf({ ...readWhere(), issue: null, open: id, delivery, moment: Math.floor(seconds) }), '', ''),
+    issue: (id) => withWords(addressOf({ ...readWhere(), open: null, moment: null, delivery: null, issue: id }), '', ''),
     sentence: () => { go({ open: null, moment: null, delivery: null, view: 'sentence' }); toTop(); }
   }), [go, toTop]);
 
   /* 2026-12-23 — the picture of a series lives in the public room: its file is the edition's copy. */
   const roomFile = useCallback<OpenFile>((ref) => openFile(room.fileOf(ref)), [openFile, room]);
+
+  const given = useMemo(() => (where.issue === null ? [] : whole.sermons.flatMap((s) => s.deliveries.map((delivery) => ({ text: s.text, delivery })))), [where.issue, whole]);
+  const sermonAt = useCallback((of: { readonly id: string; readonly sermon: string }, s: number) => ways.at!(of.sermon, of.id, s), [ways]);
+  if (where.issue !== null && where.open === null) {
+    return (
+      <div className="sm-room" ref={top}>
+        <button type="button" className="wk-link-btn" onClick={() => { go({ issue: null }); toTop(); }}>{t('sermons.room.back')}</button>
+        <Suspense fallback={<Loading label={t('common.loading')} />}>
+          <RoomIssue key={where.issue} issue={where.issue} given={given} look={whole.look} openFile={roomFile} sermon={sermonAt} issueWay={ways.issue!} />
+        </Suspense>
+      </div>
+    );
+  }
 
   if (where.open !== null) {
     /* a sentence is looked for in everything that is published — its sermon opens also where the page shows only some */

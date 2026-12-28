@@ -92,16 +92,16 @@ public sealed partial class AiMcpTools
     {
         var f = format.Trim().ToLowerInvariant();
         return f is "knowledge-base" or "knowledge-forms" || f.StartsWith("scheme-", StringComparison.Ordinal)
-            || (f.StartsWith("example-", StringComparison.Ordinal) && !f.StartsWith("example-community-", StringComparison.Ordinal) && !f.StartsWith("example-work-", StringComparison.Ordinal) && f is not ("example-world-page" or "example-story-page" or "example-space-page" or "example-liturgy"));
+            || (f.StartsWith("example-", StringComparison.Ordinal) && !f.StartsWith("example-community-", StringComparison.Ordinal) && !f.StartsWith("example-work-", StringComparison.Ordinal) && f is not ("example-sermon-boards" or "example-world-page" or "example-story-page" or "example-space-page" or "example-liturgy"));
     }
 
     [McpServerTool(Name = "check_import", Title = "Sprawdź import JSON", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Check a JSON document BEFORE the user imports it — for every import format (ids from list_import_formats: knowledge-base, knowledge-forms, page, form, area, community, library, work-with-text, source-text, quotes, liturgy, scriptorium, calendar, calendar-scheme, calendar-plan, tasks, masses, bookings, registry, form-entries, contacts, roles, chat, lamps, persons, addresses, workspace-view, learn-progress; schemes and examples are checked as their format). It runs the app's own import preview on the server and returns what the import would do (changes: the preview's lines, also every changed field of an existing item; removals: every item it would delete, by name), ALL errors at once (an error blocks the import) and all warnings, identical messages grouped with a count and examples. Nothing is written. A knowledge-base document is checked against that knowledge base as its AI snapshot shows it (collection: id, name or handle; may be empty when only one knowledge base is authorized) — if SnapshotCurrent is false the base changed after the snapshot and the check may miss the newest changes; without an authorized base, or for other formats, it is checked against an empty state (the note says what was checked against). Check, fix every error, check again, then hand the document to the user. ImportIn says where in the app the user imports it — and so what they choose there (the calendar, the library, the page, the form …); the check itself assumes what the note says. A document too long for one call goes as its JSON text in parts: document = a string with one piece, part = 1…of (2…500 parts, any size each — as large as one call of yours can carry, e.g. 50–200 kB; in any order; sending a part again replaces it), the same upload id; the check runs when the last part arrives (PartsMissing until then); up to 32 MiB in total. Instead of parts: start_upload gives an address — POST the file there from a shell, or, when that is blocked, let the owner send it from their browser (BrowserUrl of start_upload) — then check_import with upload and without document. A ZIP package sent there (course.json + media files and .vtt timing files, guide-layers) is checked as its course.json (its .vtt files are read into sync like the app's import); a media file it names in media[].package but does not contain is a warning — files are optional, the JSON alone imports and the files can be attached later by importing the same JSON again with them. A Scriptorium package (format scriptorium: scriptorium.json at the top + recordings, .vtt, pictures, PDFs) is checked as its scriptorium.json with the paths of the package: every \"package\" path that is missing, x.vtt paired with x.mp3, PDFs no field names (they become materials of their project, role original).")]
+    [Description("A sermon with a recording or a VTT: read guide-sermon first, then guide-boards. Check a JSON document BEFORE the user imports it — for every import format (ids from list_import_formats: knowledge-base, knowledge-forms, page, form, area, community, library, work-with-text, source-text, quotes, liturgy, scriptorium, calendar, calendar-scheme, calendar-plan, tasks, masses, bookings, registry, form-entries, contacts, roles, chat, lamps, persons, addresses, workspace-view, learn-progress; schemes and examples are checked as their format). It runs the app's own import preview on the server and returns what the import would do (changes: the preview's lines, also every changed field of an existing item; removals: every item it would delete, by name), ALL errors at once (an error blocks the import) and all warnings, identical messages grouped with a count and examples. Nothing is written. A knowledge-base document is checked against that knowledge base as its AI snapshot shows it (collection: id, name or handle; may be empty when only one knowledge base is authorized) — if SnapshotCurrent is false the base changed after the snapshot and the check may miss the newest changes; without an authorized base, or for other formats, it is checked against an empty state (the note says what was checked against). Check, fix every error, check again, then hand the document to the user. ImportIn says where in the app the user imports it — and so what they choose there (the calendar, the library, the page, the form …); the check itself assumes what the note says. A document too long for one call goes as its JSON text in parts: document = a string with one piece, part = 1…of (2…500 parts, any size each — as large as one call of yours can carry, e.g. 50–200 kB; in any order; sending a part again replaces it), the same upload id; the check runs when the last part arrives (PartsMissing until then); up to 32 MiB in total. Instead of parts: start_upload gives an address — POST the file there from a shell, or, when that is blocked, let the owner send it from their browser (BrowserUrl of start_upload) — then check_import with upload and without document. A ZIP package sent there (course.json + media files and .vtt timing files, guide-layers) is checked as its course.json (its .vtt files are read into sync like the app's import); a media file it names in media[].package but does not contain is a warning — files are optional, the JSON alone imports and the files can be attached later by importing the same JSON again with them. A Scriptorium package (format scriptorium: scriptorium.json at the top + recordings, .vtt, pictures, PDFs) is checked as its scriptorium.json with the paths of the package: every \"package\" path that is missing, x.vtt paired with x.mp3, PDFs no field names (they become materials of their project, role original).")]
     public static async Task<CheckImportResult> CheckImport(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Format id from list_import_formats, e.g. knowledge-base, page, calendar, scriptorium.")] string format,
         [Description("The JSON document to check — as a JSON object, or as a string holding the JSON text. Leave it out when the document was sent to the address of start_upload (then give upload).")] JsonElement? document = null,
-        [Description("For knowledge-base / knowledge-forms, and for a scriptorium document with a \"knowledge\" section: the knowledge base to check against (id, name or handle). Empty: the base the section names, else the only authorized knowledge base, if there is exactly one; otherwise an empty base.")] string? collection = null,
+        [Description("For knowledge-base / knowledge-forms, for a scriptorium document with a \"knowledge\" section, and for a collection-set or scriptorium document that names boards or issues: the knowledge base to check against (id, name or handle). Empty: the base the section names, else the only authorized knowledge base, if there is exactly one; otherwise an empty base.")] string? collection = null,
         [Description("Language of the messages: pl (default), en or de.")] string? language = null,
         [Description("A long document in parts: this part's number (1…of). Send the JSON TEXT split into pieces as strings in document, every part with the same upload id; the check runs when the last missing part arrives.")] int? part = null,
         [Description("A long document in parts: how many parts there are (2…500).")] int? of = null,
@@ -151,11 +151,14 @@ public sealed partial class AiMcpTools
         bool? current = null;
         /* 2026-12-06 (C49) — ein Dokument des Skryptorium mit dem Abschnitt "knowledge": das Wissen gegen die genannte Baza. */
         var section = KnowledgeSectionBase(format, documentJson);
-        if (IsKnowledgeFormat(format) || section is not null)
+        var boards = SpeaksOfBoards(format, documentJson);
+        if (IsKnowledgeFormat(format) || section is not null || boards)
         {
             using var o = await OpenAsync(http, db, config, cancellationToken);
             AiAccess.Snapshot? p;
-            if (section is not null && string.IsNullOrWhiteSpace(collection))
+            /* 2026-12-27 — a set or a sermon that speaks of boards: against the only base, or the one that is named; without one the check says so itself. */
+            if (section is null && boards && string.IsNullOrWhiteSpace(collection)) p = BoardsBaseOf(o);
+            else if (section is not null && string.IsNullOrWhiteSpace(collection))
             {
                 try { p = KnowledgeBaseFor(o, string.IsNullOrWhiteSpace(section) ? null : section); }
                 catch (McpException) { p = null; }
@@ -225,6 +228,20 @@ public sealed partial class AiMcpTools
         root.ValueKind == JsonValueKind.Object && root.TryGetProperty("knowledge", out var k) && k.ValueKind == JsonValueKind.Object
             ? (k.TryGetProperty("base", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString() ?? "" : "")
             : null;
+
+    /// <summary>2026-12-27 — a set of collections or a Scriptorium document in which boards, issues or passages stand: they name what lies in a base.</summary>
+    public static bool SpeaksOfBoards(string format, string documentJson) =>
+        format.Trim().ToLowerInvariant() is "collection-set" or "example-sermon-boards"
+        || string.Equals(format.Trim(), "scriptorium", StringComparison.OrdinalIgnoreCase) && System.Text.RegularExpressions.Regex.IsMatch(documentJson, "\\\\?\"(boards|issues|passages)\\\\?\"\\s*:");
+
+    /// <summary>The only base, else the only one that has boards.</summary>
+    private static AiAccess.Snapshot? BoardsBaseOf(AiAccess.Opened o)
+    {
+        var bases = o.Parts.Where(x => x.Part == "knowledge").ToList();
+        if (bases.Count == 1) return bases[0];
+        var with = bases.Where(x => x.Setup.ValueKind == JsonValueKind.Object && x.Setup.TryGetProperty("boards", out var b) && b.ValueKind == JsonValueKind.Object).ToList();
+        return with.Count == 1 ? with[0] : null;
+    }
 
     /// <summary>Welche Baza: die genannte (Kennung, Name, Handle), sonst die einzige — oder keine (dann gegen eine leere).</summary>
     private static AiAccess.Snapshot? KnowledgeBaseFor(AiAccess.Opened o, string? collection)

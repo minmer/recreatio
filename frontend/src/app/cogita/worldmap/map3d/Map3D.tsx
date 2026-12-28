@@ -524,7 +524,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         drawFrame(now, false, true);
         schedulePulse();
       });
-    }, 180);
+    /* 2026-12-28: a device already drawing with fewer pixels waits longer — the picture at rest must not fall between two swipes. */
+    }, framePace.step > 0 ? 450 : 180);
   }
 
   /** Round 4 — the slow pulse of contested fields at rest (stops with any movement, reduced motion, or no contested field). */

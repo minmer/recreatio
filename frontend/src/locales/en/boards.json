@@ -1,0 +1,114 @@
+{
+  "missing": "This board cannot be read here.",
+  "path": "The way here",
+  "back": "Back",
+  "variant": "Wording",
+  "ownWords": "Usual words",
+  "about": "About this board",
+  "ownForm": "Back to its own form",
+  "otherForm": "Show as: {form}",
+  "large": "The board alone",
+  "tip": {
+    "more": {
+      "one": "and {count} more",
+      "other": "and {count} more"
+    }
+  },
+  "box": {
+    "hereCalled": "Here: {name}",
+    "stands": "Stands for:",
+    "open": "Open its board",
+    "said": "Where it was said",
+    "where": "On other boards",
+    "called": "as “{name}”",
+    "allAnswers": "All places side by side",
+    "play": "Play {time}",
+    "playAll": {
+      "one": "Play all ({count})",
+      "other": "Play all ({count})"
+    }
+  },
+  "said": {
+    "not": "Not said yet",
+    "here": "Said in this sermon",
+    "elsewhere": "Said elsewhere",
+    "waits": "to be checked"
+  },
+  "depth": {
+    "one": "Simple",
+    "two": "Closer",
+    "three": "In full"
+  },
+  "bar": {
+    "jump": "From {from} on to {to}",
+    "other": "Another sermon",
+    "previous": "Previous place",
+    "next": "Next place",
+    "piece": "{n} of {count}",
+    "whole": "The whole sermon, from {time}"
+  },
+  "walk": {
+    "line": "Passages of the recording",
+    "only": "Only what was said here",
+    "previous": "Previous passage",
+    "next": "Next passage",
+    "read": "Without sound",
+    "listen": "With the recording",
+    "back": "Back to the sermon",
+    "count": {
+      "one": "{count} passage",
+      "other": "{count} passages"
+    }
+  },
+  "answers": {
+    "title": "Answers",
+    "sermons": {
+      "one": "in {count} sermon",
+      "other": "in {count} sermons"
+    },
+    "hear": "Hear the answer",
+    "hearThis": "Hear this one",
+    "support": "Also what supports it",
+    "isSupport": "supports the answer",
+    "isNeeded": "needed to understand it",
+    "onlySupport": "Only touched on here.",
+    "whole": "The whole sermon"
+  },
+  "issue": {
+    "missing": "This question cannot be read here.",
+    "larger": "Belongs to",
+    "smaller": "Smaller questions",
+    "aliases": "Also called:",
+    "learn": "Learn it here:"
+  },
+  "card": {
+    "missing": "This card cannot be read here."
+  },
+  "list": {
+    "title": "Boards",
+    "issues": "Questions",
+    "boards": "Boards",
+    "cards": "Cards",
+    "search": "Search",
+    "all": "All",
+    "unsaid": "Not said yet",
+    "gaps": "Gaps",
+    "said": {
+      "one": "in {count} sermon",
+      "other": "in {count} sermons"
+    },
+    "more": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    },
+    "none": {
+      "issues": "No questions yet.",
+      "boards": "No boards yet.",
+      "cards": "No cards yet."
+    },
+    "notFound": "Nothing found."
+  },
+  "here": {
+    "title": "Boards on this"
+  }
+}

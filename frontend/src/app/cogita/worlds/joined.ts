@@ -63,7 +63,7 @@ export function homeSource(addition: CogitaLibrary): Source | null {
 /* -- What of the addition comes along -------------------------------------------------------------------------------------------- */
 
 /** Documents that come along; of everything else only entries (`entityOf`). */
-const COMES: ReadonlySet<string> = new Set(['kind', 'template', 'flow', 'episode', 'worksheet', 'graphic', 'kit', 'media', 'collection', 'merge']);
+const COMES: ReadonlySet<string> = new Set(['kind', 'template', 'flow', 'episode', 'worksheet', 'graphic', 'kit', 'media', 'collection', 'merge', 'board']);
 /** Things of the home one walks through: they stay a way into it ("@@home:…"), with their own places. */
 const WALKED: ReadonlySet<string> = new Set(['flow', 'episode', 'worksheet', 'revision', 'view']);
 /** What of the home belongs to classes and authors, or was computed for the home alone. */

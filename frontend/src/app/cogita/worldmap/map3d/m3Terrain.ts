@@ -896,13 +896,16 @@ function stampLine(out: Uint8Array, ch: number, pts: readonly number[], g: { rea
     const j0 = clamp(Math.floor((Math.min(ay, by) - reach - g.y0) / g.texel), 0, g.h - 1), j1 = clamp(Math.ceil((Math.max(ay, by) + reach - g.y0) / g.texel), 0, g.h - 1);
     const L2 = (bx - ax) ** 2 + (by - ay) ** 2;
     n += 1;
+    /* 2026-12-28: outside this window (close up most of the arcs) there is nothing to draw. */
+    if (Math.max(ax, bx) + reach < g.x0 || Math.max(ay, by) + reach < g.y0 || Math.min(ax, bx) - reach > g.x0 + g.w * g.texel || Math.min(ay, by) - reach > g.y0 + g.h * g.texel) continue;
     for (let j = j0; j <= j1; j += 1) {
       const py = g.y0 + (j + 0.5) * g.texel;
       for (let i = i0; i <= i1; i += 1) {
         const px = g.x0 + (i + 0.5) * g.texel;
         const u = L2 === 0 ? 0 : clamp(((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / L2, 0, 1);
-        const d = Math.hypot(px - (ax + (bx - ax) * u), py - (ay + (by - ay) * u));
-        if (d >= reach) continue;
+        const ex = px - (ax + (bx - ax) * u), ey = py - (ay + (by - ay) * u), d2 = ex * ex + ey * ey;
+        if (d2 >= reach * reach) continue;
+        const d = Math.sqrt(d2);
         const o = (j * g.w + i) * 4 + ch;
         const v = Math.round((d / reach) * 255);
         if (v < out[o]!) out[o] = v;
@@ -986,9 +989,11 @@ export function fieldRaster(regions: readonly M3Region[], F: M3Fields, box: Box,
     const o = j * w + i;
     if (idAt[o] === 0) { fedge[o] = 0; continue; }
     const k = regOf[o]!, f = idAt[o]!;
-    const nb = [i > 0 ? o - 1 : -1, i < w - 1 ? o + 1 : -1, j > 0 ? o - w : -1, j < h - 1 ? o + w : -1];
-    if (nb.some((q) => q >= 0 && regOf[q] !== k)) edge[o] = 0;
-    if (nb.some((q) => q >= 0 && idAt[q] !== f)) fedge[o] = 0;
+    /* 2026-12-28: four plain comparisons — a list and two functions per texel were a third of this raster's time (it is made anew when the map comes to rest). */
+    const l = i > 0 ? o - 1 : o, r = i < w - 1 ? o + 1 : o, u = j > 0 ? o - w : o, b = j < h - 1 ? o + w : o;
+    if (idAt[l] === f && idAt[r] === f && idAt[u] === f && idAt[b] === f) continue;
+    fedge[o] = 0;
+    if (regOf[l] !== k || regOf[r] !== k || regOf[u] !== k || regOf[b] !== k) edge[o] = 0;
   }
   const fade = signedDistance(edge, w, h, texel, TINT_FADE, true);
   for (let o = 0; o < w * h; o += 1) borders[o * 4 + 3] = clamp(Math.round((Math.max(0, fade[o]! + texel * 0.5) / TINT_FADE) * 255), 0, 255);

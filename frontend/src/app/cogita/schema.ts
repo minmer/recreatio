@@ -261,6 +261,33 @@ export interface KindDef {
   */
   /** Eine der festen Arten des Motors. */
   readonly system?: SystemKind;
+  /**
+   * 2026-12-27 — THIS KIND SERVES THE BOARDS („Tablice"), not the learning: a card (one thought) or an issue (what somebody looks for). Its
+   * entries stand on no map, are not asked and not counted, lists of the learning part leave them out, and what an import brings waits for the
+   * author. The other keys say which FIELD carries what the boards show; no name of a kind, field or role stands in the code.
+   */
+  readonly boards?: KindForBoards;
+}
+
+export interface KindForBoards {
+  readonly as: 'card' | 'issue';
+  /** The field with the role (a choice), and the value that means "my piece is missing here". */
+  readonly role?: string;
+  readonly gap?: string;
+  /** The longer explanation; the statement behind an example; the place a quoted text comes from. */
+  readonly explains?: string;
+  readonly stands?: string;
+  readonly source?: string;
+  /** Of an issue: other words somebody would type; the towers where one can learn it. */
+  readonly aliases?: string;
+  readonly learn?: string;
+}
+export const BOARD_FIELDS = ['role', 'explains', 'stands', 'source', 'aliases', 'learn'] as const;
+export function readForBoards(raw: unknown, fields: ReadonlySet<string>): KindForBoards | undefined {
+  if (!isObject(raw) || (raw.as !== 'card' && raw.as !== 'issue')) return undefined;
+  const out: Record<string, string> = {};
+  for (const key of BOARD_FIELDS) { const f = raw[key]; if (typeof f === 'string' && fields.has(f)) out[key] = f; }
+  return { as: raw.as, ...out, ...(typeof raw.gap === 'string' && raw.gap !== '' ? { gap: raw.gap } : {}) };
 }
 
 export interface Entity {
@@ -425,12 +452,14 @@ export function readKind(id: string, raw: unknown): KindDef {
   const name = clip(str(doc.name).trim(), 80) || 'Rodzaj';
   const tells = str(doc.tells);
   const reading = clip(str(doc.reading).replace(/\r\n?/g, '\n').trim(), 4000);
+  const boards = readForBoards(doc.boards, seen);
   return {
     id,
     name,
     label: clip(str(doc.label).trim(), 200) || (fields[0] ? `{${fields[0].key}}` : ''),
     tells: seen.has(tells) ? tells : undefined,
     ...(reading === '' ? {} : { reading }),
+    ...(boards === undefined ? {} : { boards }),
     fields,
     system: pick(SYSTEM_KINDS, doc.system)
   };

@@ -26,6 +26,7 @@ import { DayFields } from './SermonEditors';
 import { variantName } from './sermonModel';
 import { sermonsPath } from './modes';
 import { placeInputs, slotsOf } from './structure';
+import { cuesField } from './passages/cues';
 import { transcriptFrom } from './transcript';
 import { TagsInput } from '../../ui/TagsInput';
 import type { SermonDesk } from './useSermonDesk';
@@ -45,6 +46,8 @@ interface Row {
   readonly media: readonly File[];
   readonly transcript: string;
   readonly transcriptName: string;
+  /** 2026-12-27 — the exact times, when the text came from a subtitle file. */
+  readonly cues: string;
   readonly url: string;
   /** Der Knoten einer Struktur — leer: keiner. */
   readonly slot: string;
@@ -67,7 +70,7 @@ export function CaptureMode({ desk }: { desk: SermonDesk }) {
     return key === null ? [] : key.t === 'feast' ? ['feast'] : key.t === 'season' && key.weekday === 7 ? ['sunday'] : ['weekday'];
   };
   const empty = (date: string): Row => ({
-    id: newId(), title: '', date, sure: true, kinds: kindOfDate(date), occasion: '', place: rows[rows.length - 1]?.place ?? desk.places[0] ?? '', litDay: '', litCycle: '', media: [], transcript: '', transcriptName: '', url: '', slot: ''
+    id: newId(), title: '', date, sure: true, kinds: kindOfDate(date), occasion: '', place: rows[rows.length - 1]?.place ?? desk.places[0] ?? '', litDay: '', litCycle: '', media: [], transcript: '', transcriptName: '', cues: '', url: '', slot: ''
   });
 
   const take = async (files: readonly File[]) => {
@@ -75,8 +78,9 @@ export function CaptureMode({ desk }: { desk: SermonDesk }) {
     if (good.length < files.length) toast(t('sermons.capture.skipped', { count: files.length - good.length }));
     const made: Row[] = [];
     for (const g of groupFiles(good)) {
+      const raw = g.text === null ? '' : await g.text.text();
       made.push({
-        ...empty(g.date), title: g.title, sure: g.sure, media: g.media, transcript: g.text === null ? '' : transcriptFrom(await g.text.text()), transcriptName: g.text?.name ?? ''
+        ...empty(g.date), title: g.title, sure: g.sure, media: g.media, transcript: transcriptFrom(raw), cues: cuesField(raw) ?? '', transcriptName: g.text?.name ?? ''
       });
     }
     setSaved([]);
@@ -175,7 +179,7 @@ export function CaptureMode({ desk }: { desk: SermonDesk }) {
                 <details className="wk-fold" open={r.media.length === 0 && r.transcript === ''}>
                   <summary>{r.transcript === '' ? t('sermons.capture.paste') : t('sermons.capture.transcriptReady', { count: r.transcript.split(/\s+/).length })}</summary>
                   <textarea rows={5} value={r.transcript} placeholder={t('sermons.transcript.placeholder')} aria-label={t('sermons.page.transcript')}
-                    onChange={(e) => change(r.id, { transcript: e.target.value })} onBlur={(e) => change(r.id, { transcript: transcriptFrom(e.target.value) })} />
+                    onChange={(e) => change(r.id, { transcript: e.target.value })} onBlur={(e) => { const cues = cuesField(e.target.value) ?? ''; change(r.id, { transcript: transcriptFrom(e.target.value), ...(cues === '' ? {} : { cues }) }); }} />
                   <label className="wk-field"><span>{t('sermons.capture.url')}</span><input type="url" value={r.url} onChange={(e) => change(r.id, { url: e.target.value })} /></label>
                 </details>
                 <div className="sm-item-acts"><button type="button" className="wk-link-btn lib-danger-link" disabled={busy !== null} onClick={() => setRows((was) => was.filter((x) => x.id !== r.id))}>{t('common.remove')}</button></div>

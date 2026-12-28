@@ -10,7 +10,7 @@
  * short / skipped with its stretch in seconds) and repeat hints. Bounded by `BRIEF_LIMITS`; notes to improve only as a count.
  */
 
-import { ids, itemsOf, PUBLICATION_KIND, str, tagsOf, type LibEntry } from '../../library/libraryKinds';
+import { ids, itemsOf, PUBLICATION_KIND, str, tagsOf, type EntryData, type LibEntry } from '../../library/libraryKinds';
 import { planOf } from '../sermon';
 import { readWork, type WorkModel } from '../work/workModel';
 import { isBlock } from './blocks';
@@ -18,6 +18,8 @@ import { blockUsage, derivationsOf, listenersOfText, repeatsFor, usedIn } from '
 import { notesOf } from './boardData';
 import { companionsOf } from './companions';
 import { litDayName } from './litDay';
+import type { PassageMoves } from './passages/passages';
+import { passagesForAi } from './passages/passagesForAi';
 import { pictureOfText, readPicture, type Picture, type PictureAt } from './picture';
 import { uncheckedOf } from './proposals';
 import { missingIn } from './publish';
@@ -49,6 +51,8 @@ export interface SermonBrief {
   /** How many writings / blocks the Scriptorium has — more than the lists hold when the archive was cut to its budget. */
   readonly writingsTotal?: number;
   readonly blocksTotal?: number;
+  /** 2026-12-27 (MCP `get_boards`) — per delivery what is said when, on which card and for which issue (`passages/passagesForAi.ts`). */
+  readonly spoken?: readonly Json[];
   /** Something was cut to the bounds (`BRIEF_LIMITS`): a list, or a long list inside a writing or block. */
   readonly truncated?: boolean;
 }
@@ -231,7 +235,7 @@ function sharedIn(m: WorkModel, look: SermonLook): SharedPart[] {
 }
 
 /** `look`: die Einträge dieses Skryptorium (mit `updatedAt`, wo der Dienst es kennt). `null`: hier gibt es keine Kazania. */
-export function sermonBrief(look: SermonLook, dayOf: DayOf, nameOf: (id: string) => string | null): SermonBrief | null {
+export function sermonBrief(look: SermonLook, dayOf: DayOf, nameOf: (id: string) => string | null, added: (id: string) => readonly EntryData[] = () => [], moves?: PassageMoves): SermonBrief | null {
   const sermons = sermonsIn(look, dayOf);
   const published = look.all().filter((e) => e.kind === PUBLICATION_KIND).map((e) => ({ of: str(e.data, 'of'), source: str(e.data, 'source'), title: str(e.data, 'title'), at: str(e.data, 'publishedAt') }));
   const structures = structuresOf(look);
@@ -242,7 +246,10 @@ export function sermonBrief(look: SermonLook, dayOf: DayOf, nameOf: (id: string)
   const { rows: writings, total: writingsTotal } = writingsOf(look, stations, updated, c);
   const { rows: blocks, total: blocksTotal } = blocksOf(look, stations, c);
   if (sermons.length === 0 && structures.length === 0 && published.length === 0 && writings.length === 0 && blocks.length === 0 && stations.length === 0) return null;
+  const spoken = passagesForAi(look.all(), added, moves);
+  if (spoken.cut) c.cut = true;
   const archive = {
+    ...(spoken.rows.length === 0 ? {} : { spoken: spoken.rows }),
     writings, writingsTotal, projects: projectsOf(look, c), stations: stationsDoc(stations, writings), blocks, blocksTotal,
     ...(stations.length < 2 ? {} : (() => { const o = stationOverlaps(stations).map(([a, b]) => [a.id, b.id] as const); return o.length === 0 ? {} : { stationOverlaps: o }; })()),
     truncated: c.cut

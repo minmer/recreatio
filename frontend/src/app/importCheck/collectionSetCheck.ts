@@ -12,7 +12,7 @@ import { inwardLine, inwardNames, namesWithin, PART_FORMAT, readSet, type SetPar
 import { allotFiles, namedPaths } from '../library/collectionSetFiles';
 import type { RawCheck } from './check';
 
-type PartCheck = (format: string, doc: unknown) => Promise<RawCheck>;
+type PartCheck = (format: string, doc: unknown, circle: string) => Promise<RawCheck>;
 
 /** `checkPart`: the registry's check of one format (passed in, so this file does not import the registry). */
 export async function checkCollectionSet(doc: unknown, checkPart: PartCheck, packageText?: (path: string) => string | undefined, packageFiles?: readonly string[]): Promise<RawCheck> {
@@ -40,8 +40,9 @@ export async function checkCollectionSet(doc: unknown, checkPart: PartCheck, pac
     }
     const within = namesWithin(set, p, docOf);
     const known = (line: string) => [...line.matchAll(/@([^\s"'„”,;:)]+)/g)].some((m) => within.has(m[1]!.toLowerCase()));
-    const raw = await checkPart(PART_FORMAT[p.part], document);
-    for (const e of raw.errors ?? []) if (!known(e)) errors.push(`${head}: ${e}`);
+    const raw = await checkPart(PART_FORMAT[p.part], document, p.circle);
+    /* 2026-12-27 — what a passage says about a board of the same set was really looked up (it names its guide): it is never a name „made elsewhere". */
+    for (const e of raw.errors ?? []) if ((p.part === 'scriptorium' && e.includes('guide-sermon')) || !known(e)) errors.push(`${head}: ${e}`);
     for (const w of raw.warnings ?? []) if (!known(w)) warnings.push(`${head}: ${w}`);
     for (const c of raw.changes ?? []) changes.push(`${head}: ${c}`);
     for (const r of raw.removals ?? []) removals.push(`${head}: ${r}`);

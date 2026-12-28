@@ -18,7 +18,7 @@ import { homeIdOf } from './home';
 import { homeSource, JOINED_ON, JoinedLibrary } from './joined';
 import { basesOf } from './near';
 
-export const TOGETHER: ReadonlySet<string> = new Set(['swiat', 'nauka', 'sciezka', 'przebiegi', 'odcinki', 'arkusze', 'postepy', 'nagrody']);
+export const TOGETHER: ReadonlySet<string> = new Set(['swiat', 'nauka', 'sciezka', 'przebiegi', 'odcinki', 'arkusze', 'postepy', 'nagrody', 'tablice']);
 
 /** Who wants to see an addition by itself, as long as this tab is open. */
 const ALONE = new Set<string>();

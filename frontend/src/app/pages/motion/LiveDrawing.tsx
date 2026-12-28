@@ -60,6 +60,7 @@ import { motionLevel } from '../../ui/motion';
 import { SceneField } from './scene/SceneField';
 import { SolverClient } from './scene/solverClient';
 import { ScenePanel } from './scene/ScenePanel';
+import { clampBox, mapBox, panBox, pinchBox, zoomBox } from './scene/viewControl';
 import { SceneBox, SceneTools } from './scene/SceneTools';
 import { ThumbBar, ThumbExtras, type BenchMode } from './scene/ThumbBar';
 import { feel } from './scene/feel';
@@ -468,17 +469,12 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     };
     /* -- 2026-12-21 — ON A BENCH the learner zooms and pans the scene: pinch, two fingers, double tap, Ctrl+wheel, „fit" ------- */
     const SCENE_ZOOM = Math.max(8, (zoomSpec?.near ?? 0) * 1.25);
-    const clampView = (b: Box): Box => {
-      const w = Math.max(all.w / SCENE_ZOOM, Math.min(all.w, b.w));
-      const h = w * (all.h / all.w);
-      return { x: Math.max(all.x, Math.min(all.x + all.w - w, b.x)), y: Math.max(all.y, Math.min(all.y + all.h - h, b.y)), w, h };
-    };
+    const clampView = (b: Box): Box => clampBox(all, b, SCENE_ZOOM);
     /** How the stage maps the view: pixels per unit and the letterbox. */
     const mapping = (v: Box) => {
       const r = root.getBoundingClientRect();
-      const s = Math.min(r.width / v.w, r.height / v.h) || 1;
       /* on an upright phone the scene stands at the top of its place: when the sheet drops at the start of a drag, nothing moves away under the finger */
-      return { r, s, ox: (r.width - v.w * s) / 2, oy: benchRef.current?.layout === 'phone' ? 0 : (r.height - v.h * s) / 2 };
+      return { r, ...mapBox(v, r.width, r.height, benchRef.current?.layout === 'phone') };
     };
     /** On a bench the stage is larger than the scene: what is laid down beside it lands at its edge, never out of the picture. */
     const within = (cx: number, cy: number): readonly [number, number] => {
@@ -496,14 +492,10 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const zoomed = () => view.w < all.w - 1e-6;
     /** Zoom by `factor` around a point of the screen: what is under it stays under it. */
     const zoomScene = (factor: number, cx: number, cy: number) => {
-      const p = unitAt(view, cx, cy);
-      const w = view.w / factor;
-      const k = w / view.w;
-      setView(clampView({ x: p[0] - (p[0] - view.x) * k, y: p[1] - (p[1] - view.y) * k, w, h: view.h * k }));
+      setView(zoomBox(all, view, factor, unitAt(view, cx, cy), SCENE_ZOOM));
     };
     const panScene = (dx: number, dy: number) => {
-      const s = mapping(view).s;
-      setView(clampView({ ...view, x: view.x - dx / s, y: view.y - dy / s }));
+      setView(panBox(all, view, dx, dy, mapping(view).s, SCENE_ZOOM));
     };
     const fitScene = () => flyTo(all, true);
     /*
@@ -1836,12 +1828,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         const [a, b] = [...fingers.values()] as [readonly [number, number], readonly [number, number]];
         const k = Math.hypot(a[0] - b[0], a[1] - b[1]) / pinchView.dist;
         const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
-        const v0 = pinchView.v;
-        const w = Math.max(all.w / SCENE_ZOOM, Math.min(all.w, v0.w / k));
-        const m = mapping(v0);
-        const s1 = m.s * (v0.w / w);
         /* the point that was under the fingers stays under their middle (the letterbox does not change with the zoom) */
-        setView(clampView({ x: pinchView.p[0] - (mid[0] - m.r.left - m.ox) / s1, y: pinchView.p[1] - (mid[1] - m.r.top - m.oy) / s1, w, h: w * (all.h / all.w) }));
+        const r = root.getBoundingClientRect();
+        setView(pinchBox(all, pinchView.v, k, pinchView.p, [mid[0] - r.left, mid[1] - r.top], { w: r.width, h: r.height }, SCENE_ZOOM, benchRef.current?.layout === 'phone'));
         return;
       }
       if (pinch !== null && pointers.size === 2) {

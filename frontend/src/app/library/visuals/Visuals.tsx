@@ -14,7 +14,7 @@
  * passt, rollt in seinem Kasten seitwärts, nie die Seite.
  */
 
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import { useT } from '../../core/i18n';
 import { texPlain } from '../../core/tex';
@@ -22,7 +22,7 @@ import { isExprError, toNum } from '../../pages/motion/expr';
 import { niceTicks, plotFrame, plotSamples, pointLabel, snapToTick, stepTicks } from '../plotLayout';
 import { placeWords } from '../placeLink';
 import { VisualInQuestion } from '../visualPlace';
-import { chartBoundOnly, chartNumericX, chartPlain, LINE_MARKERS_UP_TO, MAX_ROWS, readVisual, type ChartVisual, type DiagramVisual, type PlotVisual, type TimelineVisual } from '../visual';
+import { chartBoundOnly, chartNumericX, chartPlain, LINE_MARKERS_UP_TO, MAX_ROWS, readVisual, type BoardVisual, type ChartVisual, type DiagramVisual, type PlotVisual, type TimelineVisual } from '../visual';
 import './visuals.css';
 import { MapView } from '../../ui/geo/MapView';
 import { useWidth } from '../../ui/useWidth';
@@ -755,6 +755,27 @@ function Timeline({ v, label }: { v: TimelineVisual; label: LabelOf }) {
   );
 }
 
+/* -- Tafel -------------------------------------------------------------------------------------------------- */
+
+/** Ein eigenes Bündel: nur ein Text mit einer Tafel lädt ihre Zeichnung. */
+const SchemeStage = lazy(() => import('../../pages/motion/scene/scheme/SchemeStage'));
+const SchemeOutline = lazy(() => import('../../pages/motion/scene/scheme/SchemeOutline').then((m) => ({ default: m.SchemeOutline })));
+
+function Board({ v }: { v: BoardVisual }) {
+  const t = useT();
+  return (
+    <figure className="vz vz-is-board" data-visual="board">
+      <Suspense fallback={<div className="vz-board-wait" aria-busy="true" />}>
+        <SchemeStage scheme={v.scheme} height="content" />
+        <details className="vz-data">
+          <summary>{t('scheme.ui.asText')}</summary>
+          <SchemeOutline scheme={v.scheme} />
+        </details>
+      </Suspense>
+    </figure>
+  );
+}
+
 /* -- Ganz ---------------------------------------------------------------------------------------------------- */
 
 function Warnings({ list }: { list: readonly string[] }) {
@@ -780,6 +801,7 @@ export default function Visual({ lang, info, body, label }: { lang: string; info
           <pre className="lib-code"><code>{body}</code></pre>
         </div>
       ) : v.kind === 'map' ? <MapView spec={v.spec} />
+        : v.kind === 'board' ? <Board v={v} />
         : v.kind === 'chart' ? <Chart v={v} label={label} />
         : v.kind === 'plot' ? <Plot v={v} label={label} />
         : v.kind === 'timeline' ? <Timeline v={v} label={label} />

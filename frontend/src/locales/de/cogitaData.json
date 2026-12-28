@@ -608,7 +608,9 @@
     "worksheet": "Arbeitsblatt",
     "classsession": "Unterrichtsstunde",
     "kit": "Szenen-Kit",
-    "benchshow": "Gezeigte Arbeitstische einer Nachbesprechung"
+    "benchshow": "Gezeigte Arbeitstische einer Nachbesprechung",
+    "board": "Tafel",
+    "proposal": "Wartender Vorschlag"
   },
   "questionGroup": {
     "write": "Du schreibst die Antwort",

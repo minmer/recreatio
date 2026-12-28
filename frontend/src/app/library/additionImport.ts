@@ -58,8 +58,8 @@ export function joinList(list: string, before: readonly Item[], incoming: readon
   const out = new Set(outside.map(bareItem));
   const coming = incoming.map((i) => keepFile(before, i)).filter((i) => !out.has(bareItem(i)) && !outside.some((o) => acceptedNote(o, i)));
   const merged = mergeItems(before, coming);
-  if (list === 'corrections') return merged;
-  /* Only a correction waits for my yes here; elsewhere the mark stands when the file (or the stored item) carries it. */
+  if (list === 'corrections' || list === 'passages' || list === 'boards' || list === 'issues') return merged;
+  /* Only a correction (2026-12-27: and a passage, a board, an issue) waits for my yes here; elsewhere the mark stands when the file (or the stored item) carries it. */
   const marked = new Set([...before, ...coming].filter((i) => i.proposed === 'yes').map(bareItem));
   return merged.map((i) => { if (i.proposed !== 'yes' || marked.has(bareItem(i))) return i; const { proposed: _p, ...rest } = i; return rest; });
 }

@@ -33,6 +33,7 @@ import { TEXT_SCHEMES, workLocatorKey } from './locations';
 import { t, texts } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 import { addressTarget } from './addressRead';
+import { cuesField } from '../scriptorium/sermons/passages/cues';
 
 export type EntryData = Record<string, unknown>;
 
@@ -950,9 +951,69 @@ export const QUESTION_ITEM: readonly LibField[] = [
   { key: 'id', label: 'libraryKinds.questionItem.id.label', type: 'line', says: 'libraryKinds.questionItem.id.says' },
   { key: 'text', label: 'libraryKinds.questionItem.text.label', type: 'text', says: 'libraryKinds.questionItem.text.says' },
   { key: 'at', label: 'libraryKinds.questionItem.at.label', type: 'line', says: 'libraryKinds.questionItem.at.says', hint: 'libraryKinds.questionItem.at.hint' },
+  /* 2026-12-27 — words that were misheard: the place in seconds, what the transcript says, what was probably said. */
+  { key: 'from', label: 'libraryKinds.questionItem.from.label', type: 'number', says: 'libraryKinds.questionItem.from.says' },
+  { key: 'to', label: 'libraryKinds.questionItem.to.label', type: 'number', says: 'libraryKinds.questionItem.to.says' },
+  { key: 'heard', label: 'libraryKinds.questionItem.heard.label', type: 'line', says: 'libraryKinds.questionItem.heard.says' },
+  { key: 'likely', label: 'libraryKinds.questionItem.likely.label', type: 'line', says: 'libraryKinds.questionItem.likely.says' },
   { key: 'answer', label: 'libraryKinds.questionItem.answer.label', type: 'text', says: 'libraryKinds.questionItem.answer.says' },
   { key: 'hold', label: 'libraryKinds.questionItem.hold.label', type: 'select', options: YES_NO, says: 'libraryKinds.questionItem.hold.says' },
   { key: 'done', label: 'libraryKinds.questionItem.done.label', type: 'select', options: YES_NO, says: 'libraryKinds.questionItem.done.says' }
+];
+
+/* -- 2026-12-27: boards, issues and passages (documentation/SCRIPTORIUM.md "Boards and passages") ---------------------------------- */
+
+/** What an import says anew over an accepted item: the accepted one stays here until the author decides (never written by a file). */
+const BEFORE = { key: 'before', label: 'libraryKinds.sermonItem.before.label', type: 'json', says: 'libraryKinds.sermonItem.before.says', read: () => null, old: true } as const satisfies LibField;
+const MAIN_SIDE = [{ value: 'main', label: 'libraryKinds.mainSide.main' }, { value: 'side', label: 'libraryKinds.mainSide.side' }] as const;
+const TEXT_BOARD_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'board', label: 'libraryKinds.textBoard.board.label', type: 'ref', to: [], says: 'libraryKinds.textBoard.board.says' },
+  { key: 'role', label: 'libraryKinds.textBoard.role.label', type: 'select', options: MAIN_SIDE, says: 'libraryKinds.textBoard.role.says' },
+  PROPOSED, BEFORE
+];
+const TEXT_ISSUE_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'issue', label: 'libraryKinds.textIssue.issue.label', type: 'ref', to: [], says: 'libraryKinds.textIssue.issue.says' },
+  { key: 'role', label: 'libraryKinds.textIssue.role.label', type: 'select', options: MAIN_SIDE, says: 'libraryKinds.textIssue.role.says' },
+  PROPOSED, BEFORE
+];
+/** What a passage does; several at once are normal. */
+export const SPOKEN_KINDS = [
+  { value: 'explanation', label: 'libraryKinds.spokenKinds.explanation' },
+  { value: 'example', label: 'libraryKinds.spokenKinds.example' },
+  { value: 'witness', label: 'libraryKinds.spokenKinds.witness' },
+  { value: 'question', label: 'libraryKinds.spokenKinds.question' },
+  { value: 'thesis', label: 'libraryKinds.spokenKinds.thesis' },
+  { value: 'story', label: 'libraryKinds.spokenKinds.story' },
+  { value: 'appeal', label: 'libraryKinds.spokenKinds.appeal' },
+  { value: 'attention', label: 'libraryKinds.spokenKinds.attention' }
+] as const;
+const CORE_SUPPORT = [{ value: 'core', label: 'libraryKinds.coreSupport.core' }, { value: 'support', label: 'libraryKinds.coreSupport.support' }] as const;
+/** From when to when something is said, and of what (`sermons/passages/passages.ts` reads it). */
+const SPOKEN_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.spoken.id.says' },
+  { key: 'from', label: 'libraryKinds.spoken.from.label', type: 'number', says: 'libraryKinds.spoken.from.says' },
+  { key: 'to', label: 'libraryKinds.spoken.to.label', type: 'number', says: 'libraryKinds.spoken.to.says' },
+  { key: 'quote', label: 'libraryKinds.spoken.quote.label', type: 'line', says: 'libraryKinds.spoken.quote.says' },
+  { key: 'on', label: 'libraryKinds.spoken.on.label', type: 'items', says: 'libraryKinds.spoken.on.says', item: [
+    { key: 'board', label: 'libraryKinds.textBoard.board.label', type: 'ref', to: [], says: 'libraryKinds.textBoard.board.says' },
+    { key: 'item', label: 'libraryKinds.spoken.item.label', type: 'line', says: 'libraryKinds.spoken.item.says' }
+  ] },
+  { key: 'kinds', label: 'libraryKinds.spoken.kinds.label', type: 'tags', options: SPOKEN_KINDS, says: 'libraryKinds.spoken.kinds.says' },
+  { key: 'issues', label: 'libraryKinds.spoken.issues.label', type: 'items', says: 'libraryKinds.spoken.issues.says', item: [
+    { key: 'issue', label: 'libraryKinds.textIssue.issue.label', type: 'ref', to: [], says: 'libraryKinds.textIssue.issue.says' },
+    { key: 'role', label: 'libraryKinds.spoken.issueRole.label', type: 'select', options: CORE_SUPPORT, says: 'libraryKinds.spoken.issueRole.says' }
+  ] },
+  { key: 'needs', label: 'libraryKinds.spoken.needs.label', type: 'tags', says: 'libraryKinds.spoken.needs.says' },
+  { key: 'own', label: 'libraryKinds.spoken.own.label', type: 'line', says: 'libraryKinds.spoken.own.says' },
+  { key: 'links', label: 'libraryKinds.spoken.links.label', type: 'items', says: 'libraryKinds.spoken.links.says', item: [
+    { key: 'board', label: 'libraryKinds.textBoard.board.label', type: 'ref', to: [], says: 'libraryKinds.textBoard.board.says' },
+    { key: 'link', label: 'libraryKinds.spoken.link.label', type: 'line', says: 'libraryKinds.spoken.link.says' }
+  ] },
+  { key: 'caption', label: 'libraryKinds.spoken.caption.label', type: 'line', says: 'libraryKinds.spoken.caption.says' },
+  { key: 'doubt', label: 'libraryKinds.spoken.doubt.label', type: 'line', says: 'libraryKinds.spoken.doubt.says' },
+  PROPOSED, BEFORE
 ];
 
 const TEXT: LibKind = {
@@ -995,6 +1056,10 @@ const TEXT: LibKind = {
     /* 2026-12-23 — building blocks, the board and the notes to improve; the archive: origin, fiction, language, picture. */
     { key: 'use', label: 'libraryKinds.text.fields.use.label', type: 'select', options: TEXT_USES, says: 'libraryKinds.text.fields.use.says' },
     { key: 'board', label: 'libraryKinds.text.fields.board.label', type: 'object', item: BOARD_ITEM, says: 'libraryKinds.text.fields.board.says' },
+    /* 2026-12-27 — the boards of a base this text walks through, and the questions it answers. */
+    { key: 'boards', label: 'libraryKinds.text.fields.boards.label', type: 'items', item: TEXT_BOARD_ITEM, says: 'libraryKinds.text.fields.boards.says' },
+    { key: 'issues', label: 'libraryKinds.text.fields.issues.label', type: 'items', item: TEXT_ISSUE_ITEM, says: 'libraryKinds.text.fields.issues.says' },
+    { key: 'refused', label: 'libraryKinds.shared.refused.label', type: 'tags', says: 'libraryKinds.shared.refused.says', old: true },
     { key: 'improve', label: 'libraryKinds.text.fields.improve.label', type: 'items', item: IMPROVE_ITEM, says: 'libraryKinds.text.fields.improve.says' },
     { key: 'origin', label: 'libraryKinds.text.fields.origin.label', type: 'select', options: TEXT_ORIGINS, says: 'libraryKinds.text.fields.origin.says' },
     { key: 'source', label: 'libraryKinds.text.fields.source.label', type: 'markup', says: 'libraryKinds.text.fields.source.says' },
@@ -1064,6 +1129,10 @@ const DELIVERY: LibKind = {
     /* 2026-12-20 — das Nagranie als Datei, und was daran falsch war, an seiner Stelle. */
     { key: 'recordings', label: 'libraryKinds.delivery.fields.recordings.label', type: 'items', item: RECORDING_ITEM, says: 'libraryKinds.delivery.fields.recordings.says' },
     { key: 'corrections', label: 'libraryKinds.delivery.fields.corrections.label', type: 'items', item: CORRECTION_ITEM, says: 'libraryKinds.delivery.fields.corrections.says' },
+    /* 2026-12-27 — what is said when (`sermons/passages/`), and the exact times of the recording. */
+    { key: 'passages', label: 'libraryKinds.delivery.fields.passages.label', type: 'items', item: SPOKEN_ITEM, says: 'libraryKinds.delivery.fields.passages.says' },
+    { key: 'cues', label: 'libraryKinds.delivery.fields.cues.label', type: 'json', says: 'libraryKinds.delivery.fields.cues.says', read: (value, warn, where) => { const made = typeof value === 'string' ? cuesField(value) : null; if (made === null) { warn(t('libraryData.import.notCues', { where })); return null; } return made; } },
+    { key: 'refused', label: 'libraryKinds.shared.refused.label', type: 'tags', says: 'libraryKinds.shared.refused.says', old: true },
     { key: 'gaps', label: 'libraryKinds.delivery.fields.gaps.label', type: 'items', item: GAP_ITEM, says: 'libraryKinds.delivery.fields.gaps.says' },
     /* 0134 — eine Lekcja in einer Klasse. */
     { key: 'classArea', label: 'libraryKinds.delivery.fields.classArea.label', type: 'line', says: 'libraryKinds.delivery.fields.classArea.says' },
@@ -1931,9 +2000,8 @@ export function fieldRefs(entry: LibEntry): string[] {
     if (field.type === 'ref' || field.type === 'refs') out.push(...ids(entry.data, field.key));
     if (field.type === 'outline') for (const item of outline(entry.data, field.key)) if ('text' in item) out.push(item.text);
     if (field.type === 'items') {
-      for (const item of itemsOf(entry.data, field.key)) {
-        for (const sub of field.item ?? []) if (sub.type === 'ref' || sub.type === 'refs') out.push(...ids(item, sub.key));
-      }
+      const within = (subs: readonly LibField[] | undefined, item: Record<string, unknown>): void => { for (const sub of subs ?? []) { if (sub.type === 'ref' || sub.type === 'refs') out.push(...ids(item, sub.key)); else if (sub.type === 'items') for (const one of itemsOf(item, sub.key)) within(sub.item, one); } };
+      for (const item of itemsOf(entry.data, field.key)) within(field.item, item);
     }
     if (field.type === 'blocks') out.push(...blockRefs(blocksOf(entry.data, field.key)).map((r) => r.ref));
   }
