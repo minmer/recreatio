@@ -7,6 +7,7 @@
  *   proposal   a field or list item an import changed and nobody checked (text, delivery, node, structure)
  *   coverage   a delivery with recording or transcript but no marks which plan points were said
  *   note       an open note "to improve" (the board's layer), not proposed
+ *   heard, card   2026-12-28 — the check of a sermon with boards (`passages/check/`)
  * </code>
  *
  * A stop is one place to look at: a structure (its own and its nodes' proposals) or a sermon (the text and all its deliveries).
@@ -15,11 +16,15 @@
 import { itemsOf, str, type EntryData, type LibEntry } from '../../../library/libraryKinds';
 import type { WorkModel } from '../../work/workModel';
 import { notesOf, type ImproveNote } from '../boardData';
+import { isContextItem } from '../context';
+import { misheardIn } from '../passages/misheard';
+import { PIECE_LISTS } from '../passages/settlePieces';
 import { uncheckedOf } from '../proposals';
 import type { Sermon, SermonLook } from '../sermonModel';
 import { lacksCoverage, structureTree, treeRows } from '../home/homeModel';
 
-export type TaskKind = 'field' | 'item' | 'coverage' | 'note';
+/** 2026-12-28 — `heard`: a word that was probably misheard; `card`: a card on its boards that nobody said (`passages/check/`). */
+export type TaskKind = 'field' | 'item' | 'coverage' | 'note' | 'heard' | 'card';
 
 export interface ReviewTask {
   readonly kind: TaskKind;
@@ -52,19 +57,25 @@ const proposalTasks = (entry: LibEntry): ReviewTask[] => {
 };
 
 /** What one sermon still needs: proposals on the text and every delivery, deliveries without coverage, open notes. */
-export function sermonTasks(s: Sermon, look: SermonLook): ReviewTask[] {
+export function sermonTasks(s: Sermon, look: SermonLook, cards = 0): ReviewTask[] {
   const text = look.get(s.id) ?? s.text;
   const deliveries = s.deliveries.map((d) => look.get(d.id) ?? d);
   return [
     ...proposalTasks(text),
     ...deliveries.flatMap(proposalTasks),
+    ...deliveries.flatMap((entry) => misheardIn(entry.data).map((m): ReviewTask => ({ kind: 'heard', entry, item: m.id }))),
+    ...Array.from({ length: cards }, (): ReviewTask => ({ kind: 'card', entry: text })),
     ...deliveries.filter((d) => lacksCoverage(text, d)).map((entry): ReviewTask => ({ kind: 'coverage', entry })),
     ...notesOf(text.data).filter((n) => n.state === 'open' && !n.proposed).map((note): ReviewTask => ({ kind: 'note', entry: text, note }))
   ];
 }
 
+/** Whether a task belongs to the check view of a sermon (`passages/check/SermonCheck.tsx`), not to the list. */
+export const inCheck = (task: ReviewTask): boolean => task.kind === 'heard' || task.kind === 'card'
+  || (task.kind === 'item' && ((PIECE_LISTS as readonly string[]).includes(task.list ?? '') || (task.list === 'corrections' && itemsOf(task.entry.data, 'corrections').some((c) => str(c, 'id') === task.item && isContextItem(c)))));
+
 /** The queue: each structure (its own proposals, then its sermons in reading order), then the single sermons, newest first. */
-export function reviewQueue(sermons: readonly Sermon[], structures: readonly WorkModel[], look: SermonLook): ReviewGroup[] {
+export function reviewQueue(sermons: readonly Sermon[], structures: readonly WorkModel[], look: SermonLook, cards: ReadonlyMap<string, number> = new Map()): ReviewGroup[] {
   const byId = new Map(sermons.map((s) => [s.id, s]));
   const placed = new Set<string>();
   const groups: ReviewGroup[] = [];
@@ -75,12 +86,12 @@ export function reviewQueue(sermons: readonly Sermon[], structures: readonly Wor
     for (const row of treeRows(structureTree(model, look, byId))) {
       if (row.sermon === null || placed.has(row.sermon.id)) continue;
       placed.add(row.sermon.id);
-      const tasks = sermonTasks(row.sermon, look);
+      const tasks = sermonTasks(row.sermon, look, cards.get(row.sermon.id));
       if (tasks.length > 0) stops.push({ id: row.sermon.id, sermon: row.sermon, structure: model, tasks });
     }
     if (stops.length > 0) groups.push({ structure: model, stops, left: stops.reduce((n, x) => n + x.tasks.length, 0) });
   }
-  const loose: ReviewStop[] = sermons.filter((s) => !placed.has(s.id)).flatMap((s) => { const tasks = sermonTasks(s, look); return tasks.length === 0 ? [] : [{ id: s.id, sermon: s, structure: null, tasks }]; });
+  const loose: ReviewStop[] = sermons.filter((s) => !placed.has(s.id)).flatMap((s) => { const tasks = sermonTasks(s, look, cards.get(s.id)); return tasks.length === 0 ? [] : [{ id: s.id, sermon: s, structure: null, tasks }]; });
   if (loose.length > 0) groups.push({ structure: null, stops: loose, left: loose.reduce((n, x) => n + x.tasks.length, 0) });
   return groups;
 }

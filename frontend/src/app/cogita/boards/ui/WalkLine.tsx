@@ -17,15 +17,17 @@ export function WalkLine({ passages, length, at, current, lit, words, onGo }: {
   const t = useT();
   const whole = Number.isFinite(length) && length > 0 ? length : Math.max(1, ...passages.map((p) => p.to));
   const pc = (s: number): string => `${Math.min(100, Math.max(0, (s / whole) * 100)).toFixed(3)}%`;
-  const wide = (r: Range): string => `${Math.max(0.4, ((r.to - r.from) / whole) * 100).toFixed(3)}%`;
+  /** Where on the line a stretch of the recording lies. */
+  const spot = (r: Range) => ({ left: pc(r.from), width: `${Math.max(0.4, ((r.to - r.from) / whole) * 100).toFixed(3)}%` });
+  const now = { left: pc(at ?? 0) };
   return (
     <div className="bd-line" role="group" aria-label={t('boards.walk.line')}>
       {passages.map((p) => (
-        <button key={p.id} type="button" className={`bd-line-piece${p.id === current ? ' is-now' : ''}`} style={{ left: pc(p.from), width: wide(p) }} onClick={() => onGo(p)} aria-current={p.id === current ? 'step' : undefined}
+        <button key={p.id} type="button" className={`bd-line-piece${p.id === current ? ' is-now' : ''}`} style={spot(p)} onClick={() => onGo(p)} aria-current={p.id === current ? 'step' : undefined}
           aria-label={`${rangeText(p)} ${words(p)}`} title={`${rangeText(p)} ${words(p)}`} data-walk-piece={p.id} />
       ))}
-      {lit.map((r) => <i key={r.from} className="bd-line-lit" style={{ left: pc(r.from), width: wide(r) }} />)}
-      {at !== null && <i className="bd-line-at" style={{ left: pc(at) }} />}
+      {lit.map((r) => <i key={r.from} className="bd-line-lit" style={spot(r)} />)}
+      {at !== null && <i className="bd-line-at" style={now} />}
     </div>
   );
 }

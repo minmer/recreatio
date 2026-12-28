@@ -119,8 +119,8 @@ export function passageWrites<S extends WriteStore>(sheet: Sheet, id: string, an
   return together([...pieceWrites(sheet.entry, writings, new Map([[pieceKey('passages', id), answer]])), ...(answer.yes ? baseWrites(bases, yes(named)) : [])]);
 }
 
-/** Which questions a text is about, chosen by hand: the author's own words, nothing of it waits. */
-export function subjectsWrites<S extends WriteStore>(text: Sheet, to: readonly { readonly issue: string; readonly role: 'main' | 'side' }[], writings: readonly S[], bases: readonly S[]): Written<S>[] {
+/** Which questions a text is about, chosen by hand: the author's own words, nothing of it waits. `words`: other names for questions that waited. */
+export function subjectsWrites<S extends WriteStore>(text: Sheet, to: readonly { readonly issue: string; readonly role: 'main' | 'side' }[], writings: readonly S[], bases: readonly S[], words: ReadonlyMap<string, EntryData> = new Map()): Written<S>[] {
   const home = writings.find((s) => s.own(text.entry.id) !== undefined);
   const live = home?.own(text.entry.id);
   if (home === undefined || live === undefined) return [];
@@ -143,7 +143,7 @@ export function subjectsWrites<S extends WriteStore>(text: Sheet, to: readonly {
   });
   const row = withData(live, { ...data, issues: next });
   const others = settled.map((w) => (w === at ? { ...w, save: w.save.filter((x) => x.id !== live.id) } : w));
-  return together([{ store: home, save: [row], remove: [] }, ...others, ...baseWrites(bases, yes(to.map((x) => x.issue)))]);
+  return together([{ store: home, save: [row], remove: [] }, ...others, ...baseWrites(bases, new Map(to.map((x) => { const own = words.get(x.issue); return [x.issue, own === undefined ? { yes: true } : { yes: true, words: own }]; })))]);
 }
 
 /* -- The way back ------------------------------------------------------------------------------------------------------------------------ */

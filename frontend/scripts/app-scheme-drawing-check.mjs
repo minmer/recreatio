@@ -9,6 +9,7 @@ import { useLocale } from './i18n-node.mjs';
 await useLocale('en');
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -129,6 +130,21 @@ check('every scheme can stand as an outline, nothing is lost', () => { for (cons
 check('a sequence offers sequences, a way out of the circle forbids them', () => { assert.ok(M.formsFor(SAMPLES.ALL.find((s) => s.form === 'chain')).includes('stairs')); assert.deepEqual(M.formsFor(SAMPLES.ALL.find((s) => s.form === 'cycle')), ['outline']); });
 
 /* ── 6. the block ── */
+check('the blocks in the guides are read without a mistake and fit a phone', () => {
+  let seen = 0;
+  for (const file of ['grafiki-AI.md', 'tablice-AI.md']) {
+    const text = readFileSync(new URL(`../../templates/cogita/${file}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    for (const [, head, body] of text.matchAll(/^```board ?(.*)\n([\s\S]*?)\n```$/gm)) {
+      const r = M.V.readVisual('board', head, body);
+      assert.deepEqual(r.warnings, [], `${file}: ${head}`);
+      const l = M.layoutScheme(M.readSchemeText(head, body).scheme, { width: 360, height: 640 });
+      assert.deepEqual(M.faultsOf(l, { width: 360, height: 640 }), { overlaps: [], small: [], crossed: [] }, `${file}: ${head}`);
+      seen += 1;
+    }
+  }
+  assert.ok(seen >= 4, String(seen));
+});
+
 check('the block ```board', () => {
   const r = M.readSchemeText('poles True God and true man', 'left #a @0.2: true God\nmiddle #one: one person\nright: true man\n  underRight: sleeps\n#one stands-for #a: a word\nshort: Both at once.\n?!');
   assert.equal(r.scheme.name, 'True God and true man'); assert.equal(r.scheme.items.length, 4); assert.deepEqual(r.scheme.links[0], { id: 'l1', from: 'one', to: 'a', kind: 'stands-for', label: 'a word' });

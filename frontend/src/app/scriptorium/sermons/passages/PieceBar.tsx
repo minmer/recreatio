@@ -39,12 +39,13 @@ function PieceBar({ pieces, said, home, onClose }: { pieces: readonly PlayedPiec
   const [chosen, setChosen] = useState<string | null>(pieces[0]!.delivery);
   const pb = usePageBus(deliveries, chosen, setChosen);
   const started = useRef(false);
+  const seen = useRef(false);
   useEffect(() => { if (started.current) return; started.current = true; pb.bus.playAll(pieces); }, [pb.bus, pieces]);
   const openFile = useMemo<OpenFile>(() => (pb.delivery === null ? () => Promise.resolve(null) : home.openFile(pb.delivery)), [home, pb.delivery]);
   if (pb.delivery === null) return null;
   return (
     <PlayerBusContext.Provider value={pb.bus}>
-      <div className="bd-bar" role="region" aria-label={said.get(pb.delivery.id)?.title ?? ''} data-pieces={pieces.length}>
+      <div className="bd-bar" ref={(e) => { if (e !== null && !seen.current) { seen.current = true; e.scrollIntoView({ block: 'nearest' }); } }} role="region" aria-label={said.get(pb.delivery.id)?.title ?? ''} data-pieces={pieces.length}>
         <BarWords bus={pb.bus} pieces={pieces} said={said} current={pb.delivery} home={home} onClose={onClose} />
         {tracksOf(pb.delivery.data).length > 0 && <SermonPlayer key={pb.delivery.id} data={pb.delivery.data} player={pb.player} openFile={openFile} onTime={pb.onTime} onPlaying={pb.onPlaying} />}
       </div>
@@ -80,7 +81,7 @@ function BarWords({ bus, pieces, said, current, home, onClose }: { bus: PlayerBu
             <button type="button" className="wk-icon-btn" disabled={at >= pieces.length - 1} onClick={() => bus.playAll(pieces, at + 1)} aria-label={t('boards.bar.next')}><Icon name="next" /></button>
           </span>
         )}
-        <button type="button" className="wk-icon-btn" onClick={() => { bus.pause(); onClose(); }} aria-label={t('common.close')}><Icon name="x" /></button>
+        <button type="button" className="wk-icon-btn bd-bar-close" onClick={() => { bus.pause(); onClose(); }} aria-label={t('common.close')}><Icon name="x" /></button>
       </div>
       {jump !== null && <p className="bd-jump" key={at} data-piece-jump=""><Icon name="forward" /> {jump}</p>}
       <ContextNow d={d} notes={notes} passage={null} look={home.look} prefix={`pb-${current.id}-`} />

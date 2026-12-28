@@ -110,5 +110,29 @@
   },
   "here": {
     "title": "Boards on this"
+  },
+  "change": {
+    "title": "Change",
+    "label": "Label here",
+    "words": "Words everywhere",
+    "other": "Another card",
+    "same": "The same as…",
+    "split": "Split in two",
+    "labelSays": "What it is called on this board. Empty: its own words.",
+    "wordsSays": "Changes on every board.",
+    "otherBase": "They lie in two different knowledge bases, so they cannot become one.",
+    "joinSays": "“{goes}” becomes one with “{stays}”. These words stay: “{stays}”.",
+    "join": "Join them",
+    "asked": {
+      "one": "{count} passage points there and will be asked again:",
+      "other": "{count} passages point there and will be asked again:"
+    },
+    "noneAsked": "No passage points there.",
+    "askJoined": "“{name}” became one with “{with}”. Does it still fit?",
+    "askSplit": "“{name}” became two; the second is “{new}”. Which one is meant here?",
+    "splitSays": "“{name}” stays. The words of the second one:",
+    "staysOld": "stays as it is",
+    "staysNew": "the new one stands here",
+    "staysBoth": "both stand here"
   }
 }

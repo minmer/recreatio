@@ -5,7 +5,7 @@
  * (`reviewPath`). The marks are those of C56 (`proposals.ts`); checking is `checkedPatch`, nothing new is stored.
  */
 
-import { useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { useT, type T } from '../../../core/i18n';
 import { IMPROVE_KINDS, itemsOf, kindOf, str, type LibEntry } from '../../../library/libraryKinds';
@@ -14,9 +14,16 @@ import { dateWords } from '../../sermon';
 import { patchNode } from '../../work/workModel';
 import { reviewPath, sermonPath, structurePath } from '../modes';
 import { viewPath } from '../../../routes';
+import { Loading } from '../../../ui/Loading';
+import { useWritings } from '../../../cogita/boards/bases';
+import { sheetLook } from '../passages/check/checkModel';
+import { useCardsWaiting } from '../passages/check/Waiting';
 import { checkedPatch } from '../proposals';
 import type { SermonDesk } from '../useSermonDesk';
-import { proposedValue, reviewQueue, stopIndex, stopsOf, tasksLeft, type ReviewStop, type ReviewTask } from './reviewModel';
+import { inCheck, proposedValue, reviewQueue, stopIndex, stopsOf, tasksLeft, type ReviewStop, type ReviewTask } from './reviewModel';
+
+/* 2026-12-28 — a sermon with boards and passages is checked step by step */
+const SermonCheck = lazy(() => import('../passages/check/SermonCheck'));
 
 const fieldName = (kind: string, field: string): string => kindOf(kind)?.fields.find((f) => f.key === field)?.label ?? field;
 
@@ -33,7 +40,8 @@ function entryName(entry: LibEntry, t: T): string {
 export function ReviewQueue({ desk, at }: { desk: SermonDesk; at: string }) {
   const t = useT();
   const id = desk.library.libraryId;
-  const groups = reviewQueue(desk.sermons, desk.structures, desk.store);
+  const cards = useCardsWaiting(desk.sermons);
+  const groups = reviewQueue(desk.sermons, desk.structures, sheetLook(desk.store, useWritings()), cards);
   const stops = stopsOf(groups);
   const left = tasksLeft(groups);
   /* Progress of this sitting: what was left when the queue opened. */
@@ -41,7 +49,14 @@ export function ReviewQueue({ desk, at }: { desk: SermonDesk; at: string }) {
   if (left > start.current) start.current = left;
   const done = start.current - left;
 
-  if (stops.length === 0) {
+  /* a sermon that is being checked stays until one goes on, also when its last answer took it out of the queue */
+  const [pin, setPin] = useState<{ readonly at: string; readonly stop: ReviewStop; readonly index: number } | null>(null);
+  const found = stops[stopIndex(stops, pin?.at === at ? pin.stop.id : at)];
+  const kept = pin !== null && pin.at === at && found?.id !== pin.stop.id ? pin : null;
+  const checking = kept === null && found?.sermon != null && found.tasks.some(inCheck) ? found : null;
+  useEffect(() => { if (checking !== null && (pin?.at !== at || pin.stop.id !== checking.id)) setPin({ at, stop: { ...checking, tasks: [] }, index: stops.indexOf(checking) }); });
+
+  if (stops.length === 0 && kept === null) {
     return (
       <div className="sr-queue" data-review-left="0">
         <p className="sh-crumbs"><a className="wk-link" href={viewPath('scriptorium', id)}>{t('workshop.queue.back')}</a></p>
@@ -49,10 +64,11 @@ export function ReviewQueue({ desk, at }: { desk: SermonDesk; at: string }) {
       </div>
     );
   }
-  const index = stopIndex(stops, at);
-  const stop = stops[index]!;
+  const index = kept === null ? stops.indexOf(found!) : Math.min(kept.index, stops.length);
+  const stop = kept?.stop ?? found!;
   const prev = stops[index - 1];
-  const next = stops[index + 1];
+  const next = kept === null ? stops[index + 1] : stops[index];
+  const inSteps = kept !== null || checking !== null || pin?.stop.id === stop.id;
   const nameOf = (s: ReviewStop): string => (s.sermon !== null ? s.sermon.title || t('common.untitled') : str(s.structure?.project.data ?? {}, 'title') || t('common.untitled'));
 
   const save = async (entry: LibEntry, what?: { field?: string; list?: string; id?: string }, then?: string) => {
@@ -61,11 +77,12 @@ export function ReviewQueue({ desk, at }: { desk: SermonDesk; at: string }) {
     if (ok && then !== undefined) window.location.hash = reviewPath(id, then);
   };
   const acceptStop = async () => {
-    const entries = [...new Map(stop.tasks.filter((x) => x.kind === 'field' || x.kind === 'item').map((x) => [x.entry.id, desk.store.get(x.entry.id) ?? x.entry])).values()];
+    const entries = [...new Map(stop.tasks.filter((x) => (x.kind === 'field' || x.kind === 'item') && !inCheck(x)).map((x) => [x.entry.id, desk.store.get(x.entry.id) ?? x.entry])).values()];
     const ok = await desk.save(entries.map((e) => patchNode(e, checkedPatch(e.kind, e.data))), t('sermonHome.review.accepted'));
     if (ok && next !== undefined) window.location.hash = reviewPath(id, next.id);
   };
-  const proposals = stop.tasks.filter((x) => x.kind === 'field' || x.kind === 'item');
+  const proposals = stop.tasks.filter((x) => (x.kind === 'field' || x.kind === 'item') && !inCheck(x));
+  const live = stop.sermon === null ? null : desk.byId.get(stop.sermon.id) ?? stop.sermon;
   const work = stop.tasks.filter((x) => x.kind === 'coverage' || x.kind === 'note');
 
   return (
@@ -93,7 +110,7 @@ export function ReviewQueue({ desk, at }: { desk: SermonDesk; at: string }) {
       <nav className="sr-step" aria-label={t('sermonHome.review.step')}>
         {prev === undefined ? <span className="wk-btn wk-btn-small wk-btn-line is-off" aria-disabled="true">{t('sermonHome.review.prev')}</span>
           : <a className="wk-btn wk-btn-small wk-btn-line" href={reviewPath(id, prev.id)} rel="prev" data-review-prev="">{t('sermonHome.review.prev')}</a>}
-        <span className="sr-step-at">{t('sermonHome.review.stop', { n: index + 1, count: stops.length })}</span>
+        <span className="sr-step-at">{t('sermonHome.review.stop', { n: index + 1, count: Math.max(index + 1, stops.length) })}</span>
         {next === undefined ? <span className="wk-btn wk-btn-small wk-btn-line is-off" aria-disabled="true">{t('sermonHome.review.next')}</span>
           : <a className="wk-btn wk-btn-small wk-btn-line" href={reviewPath(id, next.id)} rel="next" data-review-next="">{t('sermonHome.review.next')}</a>}
       </nav>
@@ -104,6 +121,18 @@ export function ReviewQueue({ desk, at }: { desk: SermonDesk; at: string }) {
           {stop.sermon !== null ? <a href={sermonPath(id, stop.sermon.id)}>{nameOf(stop)}</a> : nameOf(stop)}
         </h3>
         {stop.sermon !== null && stop.sermon.date !== '' && <p className="sh-row-meta">{dateWords(stop.sermon.date, t.lang)}</p>}
+        {inSteps && live !== null ? (
+          <Suspense fallback={<Loading label={t('common.loading')} />}>
+            <SermonCheck key={live.id} desk={desk} sermon={live} restLeft={proposals.length + work.length} rest={rest()} next={next === undefined ? null : reviewPath(id, next.id)} />
+          </Suspense>
+        ) : rest()}
+      </section>
+    </div>
+  );
+
+  function rest() {
+    return (
+      <>
         {proposals.length > 0 && (
           <>
             <div className="sr-acts">
@@ -139,9 +168,9 @@ export function ReviewQueue({ desk, at }: { desk: SermonDesk; at: string }) {
             </ul>
           </>
         )}
-      </section>
-    </div>
-  );
+      </>
+    );
+  }
 }
 
 function TaskRow({ desk, task, onCheck }: { desk: SermonDesk; task: ReviewTask; onCheck: (what: { field?: string; list?: string; id?: string }) => void }) {

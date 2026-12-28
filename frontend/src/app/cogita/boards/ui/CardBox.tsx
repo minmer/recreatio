@@ -63,7 +63,7 @@ export function CardBox({ world, said, here, thing, shownOn, onClose, onGo, onOp
       {extra}
       <section>
         <h4>{t('boards.box.said')}</h4>
-        <p className="bd-muted" data-board-said={places.length}>{places.length === 0 ? t('boards.said.not') : places.some((x) => x.of.id === here) ? t('boards.said.here') : t('boards.said.elsewhere')}</p>
+        <p className="bd-muted" data-board-said={places.length}>{places.length === 0 ? t('boards.said.not') : here === null ? '' : places.some((x) => x.of.id === here) ? t('boards.said.here') : t('boards.said.elsewhere')}</p>
         <Places places={places} here={here} {...(play === undefined ? {} : { play })} {...(ways === undefined ? {} : { ways })} />
         {cardWay !== null && places.length > 1 && <p><a className="wk-link" href={cardWay}>{t('boards.box.allAnswers')}</a></p>}
       </section>

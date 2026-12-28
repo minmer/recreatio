@@ -20,12 +20,17 @@ const send = async (parts: readonly Written<LibraryStore>[]): Promise<boolean> =
   }
 };
 
-/** `done`: said when it is saved, with "Undo". Nothing to write counts as done. */
-export async function sendAnswer(parts: readonly Written<LibraryStore>[], done: string, undone?: () => void): Promise<boolean> {
+/** Saves; what comes back takes it back. `null`: it failed (and was said). Nothing to write counts as saved. */
+export async function sendWithBack(parts: readonly Written<LibraryStore>[]): Promise<(() => Promise<boolean>) | null> {
   const all = together(parts);
-  if (all.length === 0) return true;
   const back = undoOf(all);
-  if (!(await send(all))) return false;
-  toast(done, { kind: 'ok', ms: 6000, action: { label: t('common.undo'), run: () => { void send(back).then((ok) => { if (ok) undone?.(); }); } } });
+  if (all.length > 0 && !(await send(all))) return null;
+  return () => send(back);
+}
+/** The same with a message that offers the way back. */
+export async function sendAnswer(parts: readonly Written<LibraryStore>[], done: string): Promise<boolean> {
+  const back = await sendWithBack(parts);
+  if (back === null) return false;
+  toast(done, { kind: 'ok', ms: 6000, action: { label: t('sermonCheck.undo'), run: () => { void back(); } } });
   return true;
 }

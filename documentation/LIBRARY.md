@@ -433,7 +433,8 @@ everything is read from the open stores of all my areas (writing stores, Liturgi
   the question names towers of a world (`about`), one button „Ucz się” at the end opens the world at the one next tower
   and ‹ brings back to this page (Cogita's `learnHere/LearnHere.tsx`, COGITA.md §14 „Joint 9”).
   2026-12-25: nothing needs an index. Without one, Temat gathers the topics the finished texts carry (`themesOf`), the most
-  used first, then A–Z; a new sermon brings its own. A theme's page (`polka/temat/<library>/t:<word>`) lists explanations
+  used first, then A–Z; a new sermon brings its own. 2026-12-28: questions of a knowledge base with boards that the texts answer
+  come first in the same list, with a way to all answers; a topic word that is one of their names is not listed again. A theme's page (`polka/temat/<library>/t:<word>`) lists explanations
   (`use: block`), sermons, booklets, articles. More than 24 themes: the first 24, a filter by the folded word and one
   button for all. Finished explanations are no loose texts, but they open their theme and the search finds them. A node
   keeps `topics` and `about` (the import used to drop them).

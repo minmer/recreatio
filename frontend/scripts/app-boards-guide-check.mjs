@@ -5,6 +5,8 @@
  *   ```json boards     boards of a base; the cards and issues they name are made up around them
  *   ```json template   a template as data, then a board in it
  *   ```json delivery   passages and misheard words of a sermon that walks through the boards of guide-boards
+ *   ```json entities   a card and an issue
+ *   ```json set        the smallest whole file, into an empty base
  *   ```board           a block in a text
  *
  *   node scripts/app-boards-guide-check.mjs
@@ -98,6 +100,22 @@ for (const delivery of blocks(guides.sermon, 'delivery')) {
   checks += 1;
 }
 for (const m of guides.boards.matchAll(/```board ([^\n]*)\n([\s\S]*?)\n```/g)) { const r = readSchemeText(m[1], m[2]); ok(r.bad.length === 0 && r.scheme.items.length > 1, `the block „${m[1]}” is read`); }
+
+/* the smallest whole file, into an empty base (with its kinds) */
+for (const set of blocks(guides.sermon, 'set')) {
+  set.parts.find((p) => p.part === 'knowledge').document.kinds = kinds;
+  const out = await checkImport('collection-set', set);
+  assert.deepEqual(out.messages.map((m) => m.text), [], 'the smallest set of guide-sermon imports without a word');
+  checks += 1;
+}
+for (const some of blocks(guides.boards, 'entities')) {
+  const out = await checkImport('knowledge-base', { ...course([]), ...some });
+  assert.deepEqual(errors(out), [], 'the cards and the issue of guide-boards import');
+  const known = new Map(kinds.map((k) => [k.ref, new Set(k.fields.map((f) => f.key))]));
+  ok(some.entities.every((e) => Object.keys(e.data).every((k) => known.get(e.kind).has(k))), 'with fields of the scheme');
+}
+for (const k of kinds) for (const f of k.fields) ok(guides.boards.includes(`\`${f.key}\``), `guide-boards explains ${k.ref}.${f.key}`);
+for (const o of kinds.find((k) => k.ref === CARD).fields.find((f) => f.key === 'rola').options) ok(guides.boards.includes(`\`${o.value}\``), `and the role ${o.value}`);
 
 const pointer = /guide-sermon.{0,80}guide-boards/s;
 ok(pointer.test(format('scriptorium')) && format('knowledge-base').includes('guide-boards'), 'the formats lead to the guides');

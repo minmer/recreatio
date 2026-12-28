@@ -2,6 +2,8 @@
 
 /* -- Reiter: Arbeit, dann Werkzeuge ------------------------------------------------------------------- */
 .work-tabs-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1); margin-left: auto; padding-left: var(--wk-space-2); border-left: 1px solid var(--wk-line); }
+/* on a phone the row scrolls sideways; the tools do not stack up in it */
+@media (max-width: 48rem) { .work-tabs-tools { flex: none; flex-wrap: nowrap; } }
 .work-tabs-tools .wk-tab { font-size: var(--wk-text-sm); }
 .work-tabs-tools-label { font-size: var(--wk-text-xs); color: var(--wk-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 

@@ -20,7 +20,7 @@ import { dateWords } from '../sermon';
 import { patchNode, type WorkModel, type WorkNode } from '../work/workModel';
 import { litDayName } from './litDay';
 import { sermonsPath } from './modes';
-import { checkedPatch, uncheckedCount } from './proposals';
+import { askedItself, checkedPatch, uncheckedCount } from './proposals';
 import { PictureDrop } from './pictures/SeriesPicture';
 import { missingIn, uncheckedIn, type Missing } from './publish';
 import { searchText } from './room';
@@ -221,7 +221,7 @@ function SermonTable({ desk }: { desk: SermonDesk }) {
     if (await desk.save(inputs, t('sermons.organize.tagged', { count: inputs.length }))) setWords([]);
   };
   const checkAll = () => {
-    const inputs = on.flatMap((s) => [s.text, ...s.deliveries]).flatMap((e): SaveInput[] => (uncheckedCount(e.kind, e.data) === 0 ? [] : [patchNode(e, checkedPatch(e.kind, e.data) as EntryData)]));
+    const inputs = on.flatMap((s) => [s.text, ...s.deliveries]).flatMap((e): SaveInput[] => (uncheckedCount(e.kind, e.data) === askedItself(e.kind, e.data) ? [] : [patchNode(e, checkedPatch(e.kind, e.data) as EntryData)]));
     void desk.save(inputs, t('sermons.organize.checked', { count: on.length }));
   };
   const toggle = (id: string) => setPicked((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next; });

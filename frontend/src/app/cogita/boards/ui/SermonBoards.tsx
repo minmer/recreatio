@@ -20,6 +20,7 @@ import { homeIn, storeHolding, useBoardBase, useSaid, useWritings } from '../bas
 import { cogitaPath } from '../../parts';
 import type { BoardPlaceProps, BoardWays } from './BoardPlace';
 import { BoardWalk } from './BoardWalk';
+import { useChange } from './ChangeItem';
 import { BOARDS_WORD } from './words';
 
 const NO_STORES: readonly LibraryStore[] = [];
@@ -69,6 +70,8 @@ export default function SermonBoards(p: SermonBoardsProps) {
   const { look, openFile } = p;
   const home = useMemo<PieceHome>(() => ({ openFile: (d) => openFile ?? ((ref) => (storeHolding(stores, d.id) ?? store)?.openFile(ref) ?? Promise.resolve(null)), look, sermon: p.sermon }), [openFile, stores, store, look, p.sermon]);
   const { play, bar } = usePieces(said, home);
+  const canChange = useChange(visitor || given !== undefined ? null : base, said);
+  const change = p.change ?? canChange;
 
   if (base === undefined) return <Loading label={t('common.loading')} />;
   const world = base?.world;
@@ -78,7 +81,7 @@ export default function SermonBoards(p: SermonBoardsProps) {
   return (
     <>
       {issues.length > 0 && <p className="bd-chips">{issues.map((i) => { const href = ways.issue?.(i.id) ?? null; return href === null ? <span key={i.id} className="ui-tag">{i.name}</span> : <a key={i.id} className="ui-tag" href={href}>{i.name}</a>; })}</p>}
-      <BoardWalk world={world} said={said} delivery={p.delivery} roots={roots} play={play} ways={ways} {...(p.change === undefined ? {} : { change: p.change })} />
+      <BoardWalk world={world} said={said} delivery={p.delivery} roots={roots} play={play} ways={ways} {...(change === undefined ? {} : { change })} />
       {bar}
     </>
   );

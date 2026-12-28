@@ -425,6 +425,14 @@
       "forSome": {
         "what": "A part only some may read: a song's words, a full text, the leaders' notes",
         "how": "an addition in the narrower circle, at a named open place of the wider text (which keeps only a description); it never changes the wider one's words"
+      },
+      "boards": {
+        "what": "A thought in a few words, a question people ask, a board that shows how thoughts hang together",
+        "how": "cards, questions and boards of a knowledge base (guide-boards), once for all sermons: a renamed card is renamed everywhere; never asked while learning"
+      },
+      "passages": {
+        "what": "Where in a recording which thought was said",
+        "how": "\"passages\" of the delivery (from, to, the words, the element of the board), the questions it answers as \"issues\" of the text (guide-sermon); proposals until I accept them"
       }
     }
   },

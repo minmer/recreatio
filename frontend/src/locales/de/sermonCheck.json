@@ -1,0 +1,94 @@
+{
+  "steps": "Schritte der Prüfung",
+  "step": {
+    "subjects": "Themen",
+    "board": "Tafel",
+    "listen": "Hören",
+    "mine": "Nicht von mir",
+    "rest": "Der Rest"
+  },
+  "fits": "Passt",
+  "change": "Ändern",
+  "later": "Später",
+  "new": "neu",
+  "saved": "Gespeichert",
+  "undo": "Rückgängig",
+  "done": "Hier ist alles geprüft.",
+  "nothing": "Hier gibt es nichts zu fragen.",
+  "laterLeft": {
+    "one": "{count} Sache bleibt für später.",
+    "other": "{count} Sachen bleiben für später."
+  },
+  "noBase": "Die Wissensbasis mit diesen Tafeln lässt sich hier nicht öffnen. Prüfen lassen sich nur die Stellen zum Hören.",
+  "readOnly": "Du liest diese Wissensbasis nur. Antworten zu Karten und Tafeln lassen sich hier nicht speichern.",
+  "subjects": {
+    "title": "Worum geht es in dieser Predigt?",
+    "none": "Noch ist keine Frage genannt.",
+    "side": "Es berührt auch",
+    "more": "Mit genannt: {list}",
+    "isMain": "Hauptthema",
+    "isSide": "Nebenthema",
+    "add": "Eine Frage hinzufügen"
+  },
+  "board": {
+    "title": "Passt diese Tafel?",
+    "news": "Neu: {boards}, {cards}, {passages}.",
+    "boards": {
+      "one": "{count} Tafel",
+      "other": "{count} Tafeln"
+    },
+    "cards": {
+      "one": "{count} Karte",
+      "other": "{count} Karten"
+    },
+    "passages": {
+      "one": "{count} Passage",
+      "other": "{count} Passagen"
+    },
+    "hint": "Tippe an, was anders sein soll."
+  },
+  "listen": {
+    "heard": "Verhört?",
+    "passage": "Stimmt diese Passage?",
+    "context": "Leicht misszuverstehen",
+    "play": "Ab {time} hören",
+    "again": "Noch einmal",
+    "otherWords": "Etwas anderes",
+    "whatSaid": "Was hast du gesagt?",
+    "notSo": "So nicht",
+    "fromEarlier": "Früher beginnen",
+    "fromLater": "Später beginnen",
+    "toEarlier": "Früher enden",
+    "toLater": "Später enden",
+    "here": "Hier",
+    "core": "Kern",
+    "support": "Stütze",
+    "about": "Worum es geht",
+    "sounds": "Für sich allein klingt es so:",
+    "meant": "Gemeint war:",
+    "keepNote": "Hinweis behalten",
+    "noNote": "Kein Hinweis nötig"
+  },
+  "mine": {
+    "card": "In keiner Predigt gesagt",
+    "gap": "Hier scheint etwas zu fehlen",
+    "mine": "Meins",
+    "notMine": "Nicht meins",
+    "differently": "Ich sage es anders",
+    "myWords": "In deinen Worten",
+    "noGap": "Hier fehlt nichts",
+    "stands": "Auf: {list}"
+  },
+  "queue": {
+    "boards": "Tafeln und Passagen"
+  },
+  "waiting": {
+    "title": {
+      "one": "{count} Tafel wartet auf deine Antwort.",
+      "other": "{count} Tafeln warten auf deine Antwort."
+    },
+    "start": "Jetzt prüfen",
+    "board": "Diese Tafel wartet auf deine Antwort."
+  },
+  "nextSermon": "Weiter zum nächsten"
+}

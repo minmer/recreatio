@@ -10,6 +10,8 @@
 import { useMissingGate, usePlanOnce } from '../../library/MissingLinks';
 import { useCallback, useMemo, useState } from 'react';
 
+import { saveBlob } from '../../core/platform';
+import { toast } from '../../ui/dialogs';
 import { useT } from '../../core/i18n';
 import { keyOf } from '../../core/dayMath';
 import { newId } from '../../core/ids';
@@ -27,11 +29,11 @@ import { EntityPick } from '../work/EntityPick';
 import { EMPTY_KNOWLEDGE } from '../work/workKnowledge';
 import { WritingArea } from '../WritingTools';
 import { CorrectionsEditor, DayFields, MaterialsEditor, ParallelsEditor, Part, RecordingsEditor, TagFields, TextFactsFields } from './SermonEditors';
-import { checkedPatch, uncheckedCount } from './proposals';
+import { askedItself, checkedPatch, uncheckedCount } from './proposals';
 import { sermonPrompt } from './prompt';
 import { sharedAt, positionOf, type Sermon } from './sermonModel';
 import { SermonPlayer, usePlayer, type OpenFile } from './SermonPlayer';
-import { sermonPath, sermonsPath } from './modes';
+import { reviewPath, sermonPath, sermonsPath } from './modes';
 import { cuesField } from './passages/cues';
 import { TimesField, timeFiles, timesFromFiles } from './passages/TimesField';
 import { segmentsOf, transcriptFrom } from './transcript';
@@ -68,7 +70,9 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
   };
   const seekText = (at: string) => { const s = secondsOf(at); if (s !== null) player.seek(s); };
   const date = str(said.data, 'date') || str(text.data, 'date');
-  const proposals = uncheckedCount('text', text.data) + (hasSaid ? uncheckedCount('delivery', said.data) : 0);
+  /* 2026-12-28 — boards, passages and context notes are asked in their own check */
+  const pieces = askedItself('text', text.data) + (hasSaid ? askedItself('delivery', said.data) : 0);
+  const proposals = uncheckedCount('text', text.data) + (hasSaid ? uncheckedCount('delivery', said.data) : 0) - pieces;
 
   const addDelivery = async () => {
     const id = newId();
@@ -90,6 +94,7 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
             {!readOnly && <button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={checkAll}>{t('sermons.proposal.checkAll')}</button>}
           </p>
         )}
+        {pieces > 0 && <p className="sm-proposals" data-sermon-pieces={pieces}><span className="sm-proposal">{t('sermons.proposal.count', { count: pieces })}</span> <a className="wk-link" href={reviewPath(library.libraryId, sermon.id)}>{t('sermonCheck.queue.boards')}</a></p>}
       </header>
 
       <div className="sm-two">
@@ -255,6 +260,8 @@ export function AiPanel({ desk, sermon, deliveryId }: { desk: SermonDesk; sermon
   const gate = useMissingGate();
   const plan = usePlanOnce(format.plan);
   return (
+    <>
+    <GuideButtons store={store} />
     <JsonPanel
       summary={t('sermons.ai.summary')} lead={t('sermons.ai.lead')} fileName={`kazanie-${sermon.date || sermon.id.slice(0, 8)}.json`}
       exportDoc={() => exportScriptorium(library.name, [sermon.text, ...sermon.deliveries], store)}
@@ -270,5 +277,26 @@ export function AiPanel({ desk, sermon, deliveryId }: { desk: SermonDesk; sermon
         return { lines: [...done.lines, t('sermons.ai.checkNow')], warnings: done.warnings };
       }}
     />
+    </>
+  );
+}
+
+/** 2026-12-28 — for a chat that is not connected (MCP): both guides with the map of cards and boards, to copy or as one file. */
+function GuideButtons({ store }: { store: SermonDesk['store'] }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const run = async (what: (text: string) => Promise<string | null>) => {
+    setBusy(true);
+    try { const { guideFile } = await import('./passages/guideFile'); const says = await what(await guideFile(store)); if (says !== null) toast(says, { kind: 'ok' }); } catch { toast(t('common.failed'), { kind: 'error' }); } finally { setBusy(false); }
+  };
+  return (
+    <section className="sm-edit" data-sermon-guides="">
+      <h3 className="sm-edit-title">{t('sermons.ai.guides')}</h3>
+      <p className="wk-note">{t('sermons.ai.guidesSay')}</p>
+      <p className="sm-links">
+        <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={busy} onClick={() => void run(async (text) => { await navigator.clipboard.writeText(text); return t('common.copied'); })} data-guides-copy="">{t('sermons.ai.guidesCopy')}</button>
+        <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={busy} onClick={() => void run(async (text) => { await saveBlob(new Blob([text], { type: 'text/markdown' }), 'recreatio-guides.md'); return null; })} data-guides-save="">{t('sermons.ai.guidesSave')}</button>
+      </p>
+    </section>
   );
 }

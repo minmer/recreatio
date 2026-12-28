@@ -178,7 +178,11 @@
     "summary": "Przygotuj z AI",
     "lead": "Skopiuj polecenie do własnego czatu z AI (dołącz nagranie, jeśli nie ma jeszcze transkrypcji) i wklej tutaj odpowiedź. Wszystko, co zaproponuje, czeka na Twoje sprawdzenie.",
     "import": "Zaimportuj jako propozycje",
-    "checkNow": "Propozycje są oznaczone — sprawdź je po kolei."
+    "checkNow": "Propozycje są oznaczone — sprawdź je po kolei.",
+    "guides": "Do rozmowy z AI bez połączenia",
+    "guidesSay": "Oba przewodniki (do kazania i do tablic), formy i połączenia oraz pytania, karty i tablice w obecnym stanie. Podaj to w rozmowie razem z plikiem napisów nagrania.",
+    "guidesCopy": "Kopiuj przewodniki i przegląd",
+    "guidesSave": "Zapisz jako jeden plik"
   },
   "missing": {
     "recording": "bez nagrania",

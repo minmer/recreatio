@@ -6,20 +6,24 @@
 
 import { useMemo } from 'react';
 
+import type { NamedIssue } from '../../../cogita/boards/issuesFor';
+import { useIssues } from '../../../cogita/boards/useIssues';
 import { useT } from '../../../core/i18n';
 import { str } from '../../../library/libraryKinds';
+import { viewPath } from '../../../routes';
 import { dateWords } from '../../sermon';
 import { blockPath, homePath, sermonPath, topicPath } from '../modes';
 import type { SermonDesk } from '../useSermonDesk';
 import { ItemRow } from './HomeBits';
 import { blockUses, topicOf, topicsOf, type ArchiveItem } from './homeModel';
 
-const topicName = (desk: SermonDesk, key: string, fallback: string): string => (key.startsWith('@') ? desk.nameOf(key.slice(1)) ?? fallback : key);
+const topicName = (desk: SermonDesk, key: string, fallback: string, issues: readonly NamedIssue[] = []): string => (key.startsWith('@') ? issues.find((i) => `@${i.id}` === key)?.name ?? desk.nameOf(key.slice(1)) ?? fallback : key);
 
 export function HomeTopics({ desk, items, topic }: { desk: SermonDesk; items: readonly ArchiveItem[]; topic: string }) {
   const t = useT();
   const id = desk.library.libraryId;
-  const topics = useMemo(() => topicsOf(items, desk.blocks), [items, desk.blocks]);
+  const issues = useIssues(items);
+  const topics = useMemo(() => topicsOf(items, desk.blocks, issues), [items, desk.blocks, issues]);
   const chosen = topic === '' ? undefined : topicOf(topics, topic);
   if (chosen === undefined) {
     return (
@@ -29,7 +33,7 @@ export function HomeTopics({ desk, items, topic }: { desk: SermonDesk; items: re
             {topics.map((x) => (
               <li key={x.key}>
                 <a className={x.key.startsWith('@') ? 'ui-tag is-own' : 'ui-tag'} href={topicPath(id, x.key)} data-topic={x.key}>
-                  {topicName(desk, x.key, t('sermonHome.topics.entry'))} <small>{t('sermonHome.topics.uses', { count: x.items.length + x.blocks.length })}</small>
+                  {topicName(desk, x.key, t('sermonHome.topics.entry'), issues)} <small>{t('sermonHome.topics.uses', { count: x.items.length + x.blocks.length })}</small>
                 </a>
               </li>
             ))}
@@ -38,12 +42,14 @@ export function HomeTopics({ desk, items, topic }: { desk: SermonDesk; items: re
       </div>
     );
   }
+  const issue = issues.find((i) => `@${i.id}` === chosen.key);
   const sermons = chosen.items.filter((i) => i.preached);
   const others = chosen.items.filter((i) => !i.preached);
   return (
     <div className="sh-topic">
       <p className="sh-crumbs"><a className="wk-link" href={homePath(id, 'tematy')}>{t('sermonHome.entries.tematy')}</a></p>
-      <h2 className="wk-h2">{topicName(desk, chosen.key, t('sermonHome.topics.entry'))}</h2>
+      <h2 className="wk-h2">{topicName(desk, chosen.key, t('sermonHome.topics.entry'), issues)}</h2>
+      {issue !== undefined && <p><a className="wk-link" href={viewPath('knowledge', issue.library, 'tablice', 'z', issue.id)} data-topic-issue="">{t('sermonHome.topics.answers')}</a></p>}
       <p className="sh-facts">{[sermons.length > 0 ? t('sermonHome.counts.sermons', { count: sermons.length }) : '', chosen.blocks.length > 0 ? t('sermonHome.counts.blocks', { count: chosen.blocks.length }) : '', others.length > 0 ? t('sermonHome.counts.others', { count: others.length }) : ''].filter((x) => x !== '').join(' · ')}</p>
       {chosen.blocks.length > 0 && (
         <section className="sh-section" aria-label={t('sermonHome.entries.bloki')}>

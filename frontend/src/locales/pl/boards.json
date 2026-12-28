@@ -122,5 +122,31 @@
   },
   "here": {
     "title": "Tablice na ten temat"
+  },
+  "change": {
+    "title": "Zmień",
+    "label": "Podpis tutaj",
+    "words": "Słowa wszędzie",
+    "other": "Inna karta",
+    "same": "To samo co…",
+    "split": "Podziel na dwie",
+    "labelSays": "Tak nazywa się na tej tablicy. Puste: własne słowa.",
+    "wordsSays": "Zmieni się na każdej tablicy.",
+    "otherBase": "Leżą w dwóch różnych bazach wiedzy, więc nie mogą stać się jednym.",
+    "joinSays": "„{goes}” łączy się z „{stays}”. Zostają te słowa: „{stays}”.",
+    "join": "Połącz",
+    "asked": {
+      "one": "{count} fragment na to wskazuje i będzie sprawdzony ponownie:",
+      "few": "{count} fragmenty na to wskazują i będą sprawdzone ponownie:",
+      "many": "{count} fragmentów na to wskazuje i będzie sprawdzonych ponownie:",
+      "other": "{count} fragmenty na to wskazują i będą sprawdzone ponownie:"
+    },
+    "noneAsked": "Żaden fragment na to nie wskazuje.",
+    "askJoined": "„{name}” połączyło się z „{with}”. Czy nadal pasuje?",
+    "askSplit": "Z „{name}” powstały dwie; druga to „{new}”. O którą tu chodzi?",
+    "splitSays": "„{name}” zostaje. Słowa drugiej:",
+    "staysOld": "zostaje, jak jest",
+    "staysNew": "tu stoi nowa",
+    "staysBoth": "tu stoją obie"
   }
 }

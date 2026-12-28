@@ -42,7 +42,7 @@ Marked **[R]**: rests on research or a standard (part 9). Marked **[H]**: taken 
 
 ## 2. From the connection to the template
 
-Say the board in **one sentence with one verb**. Then ask, from the top; the first yes wins:
+Say the board in **one sentence with one verb**. Then ask, from the top; the first yes wins, unless the description of a later form says your sentence more exactly:
 
 1. Is a **sentence or word itself** the subject? → `words`, `callout`, `root`, `phrases`, `mirror`
 2. Would the meaning change if I swapped two elements? There is an **order** → `chain`, `stairs`, `time`, `cycle`, `turn`, `derive`
@@ -255,7 +255,7 @@ A template may hold others: a table cell a chain, a word a branch, a pole a list
 ### Space
 
 - Nearness is the first connection. What belongs together stands closer than what does not, at least 1 : 2. Often that replaces a line.
-- Five to seven own elements on a main board, three or four per child. More: split.
+- Five to seven own elements on a main board (a child counts as one), three or four of a child within its parent. More: split.
 - Reading runs from left to right and top to bottom; put cause before effect, before after after. Up is more, higher, earlier in rank; down is consequence or depth. Never against it.
 - Do not fill the empty place. If one column is short, that is a statement.
 - The whole thought stays visible on one board, as good blackboards keep the whole lesson. **[R9]**
@@ -298,7 +298,7 @@ A template may hold others: a table cell a chain, a word a branch, a pole a list
 
 ## 7. From the kind of sermon to its boards
 
-A starting point, never a rule. The question is always: what is the centre of **this** one?
+A starting point, never a rule. Where this table and the questions of part 2 lead to different templates, part 2 decides. The question is always: what is the centre of **this** one?
 
 | The sermon | Main board | Beside it |
 |---|---|---|
@@ -383,6 +383,30 @@ Most of this research was done with charts, machines and lessons, not with sermo
 
 **Where it stands.** Cards and issues are entries of a knowledge base, boards the list `boards` beside them (format `knowledge-base`; in a set: the part `knowledge`). An empty base takes the schema `scheme-boards` first, or carries its `kinds` in the same file. Every name (`"ref": "@tab/…"`; `"key"` is read too) is lasting: later files change the same thing under the same name.
 
+**A card and an issue**, with the fields of `scheme-boards`. A base may name its fields differently; then its own `kinds` hold (they stand with the map).
+
+```json entities
+{ "entities": [
+  { "ref": "@zag/przyklad-pytania", "kind": "@tablice/zagadnienie", "data": { "pytanie": "Czy odwaga to brak lęku?", "szukane": ["jak się nie bać", "strach"], "nalezy": [] } },
+  { "ref": "@mysl/nurek", "kind": "@tablice/mysl", "data": { "nazwa": "nurek przed skokiem", "rola": "obraz", "znaczy": "Odważny też się boi, ale wie po co skacze" } },
+  { "ref": "@mysl/lek-zostaje", "kind": "@tablice/mysl", "data": { "nazwa": "lęk zostaje, krok też", "rola": "teza", "wyjasnienie": "Odwaga nie usuwa lęku, idzie razem z nim." } } ] }
+```
+
+| Of a card | |
+|---|---|
+| `nazwa` | the keyword, at most three short lines |
+| `rola` | `teza` claim · `racja` ground · `przyklad` example · `obraz` picture · `zarzut` objection · `odpowiedz` reply · `rozroznienie` distinction · `skutek` consequence, also an appeal: what follows for us · `swiadek` witness · `pytanie` question · `luka` gap: here a thought of the author is missing |
+| `wyjasnienie` | longer words on it |
+| `znaczy` | with an example or a picture: the sentence behind it. The picture can be exchanged, the sentence stays. If the author did not say the sentence, propose it and name it in the ten lines |
+| `skad` | with a quotation: its place, "J 1,1"; you may add it when the words are plainly from there |
+
+| Of an issue | |
+|---|---|
+| `pytanie` | the question somebody comes with |
+| `szukane` | other words he may type |
+| `nalezy` | wider questions it belongs to; several are allowed |
+| `wyjasnienie`, `nauka` | longer words; where one can learn it |
+
 | On a board | |
 |---|---|
 | `name`, `short` | the title, and the thought in one sentence |
@@ -391,7 +415,7 @@ Most of this research was done with charts, machines and lessons, not with sermo
 | `columns`, `rows` | for `table`: `[{ "id", "name" }]`, the place of a cell is `row/column` |
 | `items` | `id`, `place`, and one of `card`, `board`, `part` (a piece of the text itself, for `words`, `callout`, `phrases`); also `label` (other words here), `role` (a small word above), `at` (scale, time), `level` and `joint` (in `phrases`: how deep, and the small word in front) |
 | `inside` | on an item with `board`: how the child looks here: `form`, `items` with `of` = the item of the child, `links` |
-| `links` | `id`, `from`, `to` (an item, or `item/element of inside`), `kind`, `label` |
+| `links` | `id`, `from`, `to` (an item, or `item/element of inside`), `kind`, `label`. Only connections **beyond** the form: what the form itself says (the steps of a `chain`, the two sides of `poles`, claim and grounds) it draws alone |
 | `variants` | the same board with other words: `[{ "id", "name", "labels": { "<item>": "…" } }]` |
 
 Without `inside` a child shows its title, its `short` and at most its first three or four elements.

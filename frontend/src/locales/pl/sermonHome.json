@@ -226,7 +226,8 @@
       "few": "wygłoszone {count}×:",
       "many": "wygłoszone {count}×:",
       "other": "wygłoszone {count}×:"
-    }
+    },
+    "answers": "Wszystkie odpowiedzi na to pytanie"
   },
   "blocks": {
     "none": "Nie ma jeszcze klocków. W edytorze planu „Zrób z tego klocek” zamienia punkty w klocek.",

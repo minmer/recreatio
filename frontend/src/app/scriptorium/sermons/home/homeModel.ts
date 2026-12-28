@@ -20,6 +20,7 @@ import type { WorkLook, WorkModel, WorkNode } from '../../work/workModel';
 import { usedIn, type UsageLook } from '../blockUsage';
 import { isBlock } from '../blocks';
 import { notesOf } from '../boardData';
+import { issuesOfText } from '../passages/passages';
 import { uncheckedCount } from '../proposals';
 import { uncheckedIn, type PublishState } from '../publish';
 import { audienceDimension, hasRecording, placesOf, structuresOf, type Sermon, type SermonLook } from '../sermonModel';
@@ -317,10 +318,19 @@ export interface Topic {
   readonly blocks: readonly LibEntry[];
 }
 
-/** Topics (tags) and Cogita entries the archive points at, the most used first. */
-export function topicsOf(items: readonly ArchiveItem[], blocks: readonly LibEntry[]): Topic[] {
+/** 2026-12-28 — a question of a base with boards: its name, and the topic words that mean the same. */
+export interface TopicIssue { readonly id: string; readonly name: string; readonly aliases: readonly string[] }
+
+/**
+ * Topics (tags) and Cogita entries the archive points at, the most used first. 2026-12-28 — one list with the questions the texts answer:
+ * they come first, and a topic word that is one of their names is not listed beside them.
+ */
+export function topicsOf(items: readonly ArchiveItem[], blocks: readonly LibEntry[], issues: readonly TopicIssue[] = []): Topic[] {
+  const isIssue = new Set(issues.map((i) => `@${i.id}`));
+  const called = new Map(issues.flatMap((i) => [i.name, ...i.aliases].map((w): [string, string] => [w.trim().toLowerCase(), `@${i.id}`])));
   const map = new Map<string, { key: string; items: ArchiveItem[]; blocks: LibEntry[] }>();
-  const add = (key: string, to: 'items' | 'blocks', what: ArchiveItem | LibEntry) => {
+  const add = (word: string, to: 'items' | 'blocks', what: ArchiveItem | LibEntry) => {
+    const key = called.get(word.trim().toLowerCase()) ?? word;
     const k = key.startsWith('@') ? key : key.toLowerCase();
     const at = map.get(k) ?? { key, items: [], blocks: [] };
     if (to === 'items') { if (!at.items.includes(what as ArchiveItem)) at.items.push(what as ArchiveItem); } else if (!at.blocks.includes(what as LibEntry)) at.blocks.push(what as LibEntry);
@@ -329,12 +339,13 @@ export function topicsOf(items: readonly ArchiveItem[], blocks: readonly LibEntr
   for (const i of items) {
     for (const w of i.topics) add(w, 'items', i);
     for (const id of ids(i.entry.data, 'about')) add(`@${id}`, 'items', i);
+    if (isIssue.size > 0) for (const x of issuesOfText(i.entry.data)) if (!x.proposed && isIssue.has(`@${x.issue}`)) add(`@${x.issue}`, 'items', i);
   }
   for (const b of blocks) {
     for (const w of tagsOf(b.data, 'topics')) add(w, 'blocks', b);
     for (const id of ids(b.data, 'about')) add(`@${id}`, 'blocks', b);
   }
-  return [...map.values()].sort((a, b) => (b.items.length + b.blocks.length) - (a.items.length + a.blocks.length) || a.key.localeCompare(b.key));
+  return [...map.values()].sort((a, b) => Number(isIssue.has(b.key)) - Number(isIssue.has(a.key)) || (b.items.length + b.blocks.length) - (a.items.length + a.blocks.length) || a.key.localeCompare(b.key));
 }
 
 export const topicOf = (topics: readonly Topic[], key: string): Topic | undefined => topics.find((x) => (key.startsWith('@') ? x.key === key : sameWord(x.key, key)));

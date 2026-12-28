@@ -15,7 +15,7 @@
  * Kazania: ein Buch oder ein Artikel hat seine eigenen Stufen (`work/WorkView.tsx`).
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { Me } from '../../core/me';
 import type { Who } from '../../core/session';
@@ -32,7 +32,7 @@ import { keepMode, keptHome, readSermonTrail, reviewPath, SERMON_MODES, sermonPa
 import { SermonHome } from './home/SermonHome';
 import { shelfAddress } from './oldAddresses';
 import { SermonView } from './page/SermonView';
-import { ReviewQueue } from './review/ReviewQueue';
+import { Loading } from '../../ui/Loading';
 import { StrandView } from './archive/StrandView';
 import { OrganizeMode } from './OrganizeMode';
 import { uncheckedIn } from './publish';
@@ -43,12 +43,15 @@ import { str } from '../../library/libraryKinds';
 import { fold } from './transcript';
 import { useSermonDesk, type SermonDesk } from './useSermonDesk';
 
+/* 2026-12-28 — with the boards of the check view: loaded when somebody checks */
+const ReviewQueue = lazy(() => import('./review/ReviewQueue').then((m) => ({ default: m.ReviewQueue })));
+
 export function SermonsView({ me, who, store, library, trail }: { me: Me; who: Who; store: LibraryStore; library: OpenLibrary; trail: readonly string[] }) {
   const desk = useSermonDesk(me, store, library);
   const route = readSermonTrail(trail);
   /* 2026-12-23 — the home, the one sermon page, a strand, the review queue; the five ways of working stay at their addresses. */
   if (route.kind === 'sermon') return <SermonView desk={desk} me={me} who={who} textId={route.id} view={route.view} point={route.point} delivery={route.delivery} />;
-  if (route.kind === 'review') return <ReviewQueue desk={desk} at={route.at} />;
+  if (route.kind === 'review') return <Suspense fallback={<Loading />}><ReviewQueue desk={desk} at={route.at} /></Suspense>;
   if (route.kind === 'strand') return <StrandPage desk={desk} project={route.project} strand={route.strand} />;
   if (route.kind === 'home') {
     /* 2026-12-25 (package 6) — the entrances moved to the Library's shelf; a kept address opens the nearest one there. */

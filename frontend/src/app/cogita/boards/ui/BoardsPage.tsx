@@ -14,7 +14,9 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { useT } from '../../../core/i18n';
 
-import { storeHolding, useSaid, useWritings } from '../bases';
+import { storeHolding, useSaid, useWritings, type BoardBase } from '../bases';
+import { boardsWaiting, WaitingBoard } from '../../../scriptorium/sermons/passages/check/Waiting';
+import { useChange } from './ChangeItem';
 import { usePieces, type PieceHome } from '../../../scriptorium/sermons/passages/PieceBar';
 import type { SaidAll } from '../../../scriptorium/sermons/passages/said';
 import { sermonPath } from '../../../scriptorium/sermons/modes';
@@ -54,21 +56,33 @@ export default function BoardsPage({ trail }: { trail: readonly string[] }) {
     return e === undefined ? null : { name: lib.label(e), href: towerHash(href, e.id, null, null) };
   }, [lib, href]);
   const about = { world, said, play, ways, look: home.look, learn };
+  const base = useMemo<BoardBase>(() => ({ lib, world, moves }), [lib, world, moves]);
+  const change = useChange(base, said);
   const [what = '', ...rest] = trail;
   const back = <p className="bd-chips"><a className="wk-link" href={href(BOARDS_WORD)}>‹ {t('boards.list.title')}</a></p>;
   return (
     <div className="bd-page" data-boards-page={what === '' ? 'list' : what}>
       {what === 'z' && rest[0] !== undefined ? <>{back}<IssueView key={rest[0]} issue={moves.id(rest[0])} {...about} /></>
         : what === 'm' && rest[0] !== undefined ? <>{back}<CardView key={rest[0]} card={moves.id(rest[0])} {...about} /></>
-          : what === 't' && rest[0] !== undefined ? <>{back}<OneBoard ids={rest.map((id) => moves.id(id))} world={world} said={said} play={play} ways={ways} /></>
-            : <List world={world} said={said} ways={ways} />}
+          : what === 't' && rest[0] !== undefined ? <>{back}<OneBoard ids={rest.map((id) => moves.id(id))} world={world} said={said} play={play} ways={ways} change={change} /><WaitingBoard key={rest[0]} base={base} said={said} board={moves.id(rest[0])} /></>
+            : <>{change !== undefined && <WaitingLine base={base} />}<List world={world} said={said} ways={ways} /></>}
       {bar}
     </div>
   );
 }
 
+/** For whoever writes here: that something on the boards still waits, and the way to the first of them. */
+function WaitingLine({ base }: { base: BoardBase }) {
+  const t = useT();
+  const { href } = useCtx();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const list = useMemo(() => boardsWaiting(base.lib), [base]);
+  if (list[0] === undefined) return null;
+  return <p className="bd-chips" data-boards-waiting={list.length}><span>{t('sermonCheck.waiting.title', { count: list.length })}</span> <a className="wk-link" href={href(BOARDS_WORD, 't', list[0])}>{t('sermonCheck.waiting.start')}</a></p>;
+}
+
 /** One board, its way in the address: `#<item>` of a marked element rides in the state of the step. */
-function OneBoard({ ids, world, said, play, ways }: { ids: readonly string[]; world: BoardWorld; said: SaidAll | null; play: NonNullable<BoardPlaceProps['play']>; ways: BoardWays }) {
+function OneBoard({ ids, world, said, play, ways, change }: { change: BoardPlaceProps['change'] | undefined; ids: readonly string[]; world: BoardWorld; said: SaidAll | null; play: NonNullable<BoardPlaceProps['play']>; ways: BoardWays }) {
   const { href } = useCtx();
   const key = ids.join('/');
   const trail = useMemo(() => key.split('/').map((board, i, all) => {
@@ -85,18 +99,19 @@ function OneBoard({ ids, world, said, play, ways }: { ids: readonly string[]; wo
     window.location.hash = href(BOARDS_WORD, 't', ...to);
     if (by === 'open') window.history.replaceState({ ...(window.history.state as object | null), bdIn: true }, '');
   }, [key, href]);
-  return <BoardPlace world={world} said={said} trail={trail} onTrail={onTrail} mark={mark !== null && mark.at === key ? mark.item : null} play={play} ways={ways} />;
+  return <BoardPlace world={world} said={said} trail={trail} onTrail={onTrail} mark={mark !== null && mark.at === key ? mark.item : null} play={play} ways={ways} {...(change === undefined ? {} : { change })} />;
 }
 
 type Tab = 'issues' | 'boards' | 'cards';
 type Only = 'all' | 'unsaid' | 'gaps';
+type Counts = Map<string, number>;
 const folded = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** In how many sermons a thing was said: counted once for all, over the passages. */
 function countsOf(said: SaidAll | null, world: BoardWorld): { readonly issues: ReadonlyMap<string, number>; readonly things: ReadonlyMap<string, number> } {
-  const issues = new Map<string, number>();
-  const things = new Map<string, number>();
-  const add = (map: Map<string, number>, ids: ReadonlySet<string>) => { for (const id of ids) map.set(id, (map.get(id) ?? 0) + 1); };
+  const issues: Counts = new Map();
+  const things: Counts = new Map();
+  const add = (ids: Set<string>, map: Counts) => { ids.forEach((id) => map.set(id, (map.get(id) ?? 0) + 1)); };
   const items = new Map([...world.boards.values()].map((b) => [b.id, new Map(b.items.map((x) => [x.id, x]))]));
   for (const s of said?.sermons ?? []) {
     const is = new Set<string>();
@@ -105,7 +120,7 @@ function countsOf(said: SaidAll | null, world: BoardWorld): { readonly issues: R
       for (const i of p.issues) is.add(i.issue);
       for (const o of p.on) { th.add(o.board); const x = items.get(o.board)?.get(o.item.split('/')[0]!); const id = x?.card ?? x?.board; if (id !== undefined) th.add(id); }
     }
-    add(issues, is); add(things, th);
+    add(is, issues); add(th, things);
   }
   return { issues, things };
 }

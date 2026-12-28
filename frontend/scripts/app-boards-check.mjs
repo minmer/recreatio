@@ -40,6 +40,10 @@ export * as Q from '${app}scriptorium/sermons/passages/passages';
 export * as C from '${app}scriptorium/sermons/passages/cues';
 export * as A from '${app}scriptorium/sermons/passages/settlePieces';
 export * as H from '${app}scriptorium/sermons/passages/misheard';
+export * as I from '${app}scriptorium/sermons/passages/said';
+export * as K from '${app}scriptorium/sermons/passages/check/checkModel';
+export * as L from '${app}scriptorium/sermons/passages/check/checkAnswers';
+export { groupSermons } from '${app}scriptorium/sermons/room';
 export { checkedPatch } from '${app}scriptorium/sermons/proposals';
 export { checkImport } from '${app}importCheck/registry';
 export { CogitaLibrary } from '${app}cogita/store';
@@ -55,7 +59,7 @@ await build({
   outfile: join(workspace, 'entry.mjs'), define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
 });
 globalThis.BroadcastChannel = undefined;
-const { R, U, S, V, M, P, T, J, W, Q, C, A, H, checkedPatch, checkImport, CogitaLibrary, boardWorld, schemeOf, boardsForAi, passagesForAi, layoutScheme } = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+const { R, U, S, V, M, P, T, J, W, Q, C, A, H, I, K, L, groupSermons, checkedPatch, checkImport, CogitaLibrary, boardWorld, schemeOf, boardsForAi, passagesForAi, layoutScheme } = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 
 let checks = 0;
 const ok = (cond, what) => { assert.ok(cond, what); checks += 1; };
@@ -206,11 +210,11 @@ const home = place();
   const third = joined.passages.find((p) => p.id !== one.id).id;
   const out = A.settlePieces(aside.keep, addition, new Map([[A.pieceKey('passages', third), { yes: true }]]));
   ok(out.entry.passages.some((p) => p.id === third && p.proposed === undefined) && !out.addition.items.passages.some((p) => p.id === third), 'accepted there, it moves out into the entry');
-  /* everything ordinary at once, the unsure one stays */
+  /* a yes to everything else of a delivery takes no passage along: they have their own check */
   const unsure = { ...desk.own(d.id).data };
   unsure.passages = unsure.passages.map((p, i) => (i === 2 ? { ...p, doubt: 'maybe another thought' } : p));
   const patch = checkedPatch('delivery', unsure);
-  eq(patch.passages.filter((p) => p.proposed === 'yes').length, unsure.passages.filter((p) => p.proposed === 'yes' && p.doubt).length, 'one yes to all leaves the passage somebody was unsure of');
+  eq((patch.passages ?? unsure.passages).filter((p) => p.proposed === 'yes').length, unsure.passages.filter((p) => p.proposed === 'yes').length, 'one yes to all leaves the passages to their check');
 }
 
 /* == times ============================================================================================================================ */
@@ -255,6 +259,16 @@ const home = place();
     const said = Q.saidIndex(list, (id) => boards.get(id));
     for (const b of boards.values()) for (const x of b.items) if (x.board !== undefined) for (const p of said.board(x.board)) ok(said.board(b.id).includes(p), 'a parent gathers what its children say');
   }
+}
+
+/* == topics: the questions first ====================================================================================================== */
+{
+  const issue = { id: '11111111-1111-4111-8111-111111111111', library: 'x', name: 'Why ask?', aliases: ['Asking'] };
+  const sermon = (id, topics, issues) => ({ id, topics, text: { id, kind: 'text', data: { issues } } });
+  const list = [sermon('a', ['asking', 'Zebra'], []), sermon('b', [], [{ id: 'i1', issue: [issue.id], role: 'main' }]), sermon('c', ['apple'], [{ id: 'i1', issue: [issue.id], role: 'main', proposed: 'yes' }]), sermon('d', [], [])];
+  const groups = groupSermons(list, 'topics', [], [issue]);
+  eq(groups.map((g) => [g.title, g.issue ?? '', g.sermons.map((s) => s.id)]), [['Why ask?', issue.id, ['a', 'b']], ['apple', '', ['c']], ['Zebra', '', ['a']], ['', '', ['d']]], 'the public room: the question first, its other name is not listed again, a proposed one is not there');
+  eq(groupSermons(list, 'topics', []).map((g) => g.title), ['apple', 'asking', 'Zebra', ''], 'without questions the topics are as before');
 }
 
 /* == drawn, and read by an assistant ================================================================================================== */
@@ -386,6 +400,105 @@ const home = place();
     }
     ok(late === 0, `the board is there before the words (${late} late)`);
   }
+}
+
+/* == the check of a sermon ============================================================================================================== */
+{
+  const fresh = place();
+  await bring(example, fresh);
+  const base = baseOf(fresh);
+  const desk = deskOf(fresh);
+  const lib = new CogitaLibrary(base, true);
+  const write = async (parts) => { for (const p of parts) await p.store.saveAll(p.save, undefined, p.remove); };
+  const look = (text) => {
+    const world = boardWorld(lib);
+    const moves = lib.moves();
+    const stores = fresh.made.size > 0 ? [...fresh.made.values()].map((x) => x.store).filter((x) => x !== base) : [];
+    const said = I.saidAll(I.givenIn(stores), world.board, moves);
+    const sheets = { text: K.sheetOf(desk.own(text), stores), deliveries: desk.all().filter((e) => e.kind === 'delivery' && e.data.texts.includes(text)).map((e) => K.sheetOf(e, stores)) };
+    const dataOf = (id) => lib.entry(id)?.data;
+    return { ...sheets, world, moves, said, stores, dataOf, asked: K.sermonCheck({ ...sheets, world, dataOf, moves, said }) };
+  };
+  const texts = desk.all().filter((e) => e.kind === 'text' && Q.boardsOfText(e.data).length > 0).map((e) => e.id);
+  const kinds = new Set();
+  let answers = 0;
+  for (const text of texts) {
+    let now = look(text);
+    ok(now.asked.left.subjects > 0 && now.asked.left.board > 0, 'after an import: subjects and board are asked');
+    const doubts = now.asked.listen.length;
+    const before = { desk: copy(real(desk)), base: copy(real(base)) };
+    const first = L.subjectsFit(now.asked, now.text, now.stores, [base]);
+    const back = L.undoOf(first);
+    await write(first);
+    now = look(text);
+    eq(now.asked.left.subjects, 0, 'one yes: the subjects are answered');
+    await write(back);
+    eq(real(desk).map((e) => [e.id, e.data]), before.desk.map((e) => [e.id, e.data]), 'the way back: as it was');
+    await write(L.subjectsFit(look(text).asked, look(text).text, now.stores, [base]));
+    now = look(text);
+    await write(L.boardFits(now.asked, now.text, now.deliveries, now.stores, [base]));
+    now = look(text);
+    eq(now.asked.left.board, 0, `one yes: board, labels and ordinary passages (${JSON.stringify(now.asked.news)})`);
+    eq(now.asked.left.listen, doubts, 'what somebody was unsure of is still asked');
+    answers += 2;
+    for (let guard = 0; now.asked.listen.length > 0 && guard < 40; guard += 1) {
+      const p = now.asked.listen[0];
+      kinds.add(p.kind);
+      const sheet = now.deliveries.find((d) => d.entry.id === p.delivery);
+      if (p.kind === 'heard') await write(L.heardWrites(sheet, now.stores, p.one.id, { how: 'likely' }).writes);
+      else if (p.kind === 'passage') await write(L.passageWrites(sheet, p.passage.id, { yes: true, change: { from: p.from + 0.5 } }, L.namedBy(p.passage, now.world, now.moves, now.dataOf), now.stores, [base]));
+      else await write(L.pieceWrites(sheet.entry, now.stores, new Map([[`corrections:${p.note.id}`, { yes: true }]])));
+      answers += 1;
+      now = look(text);
+      ok(!now.asked.listen.some((x) => x.key === p.key), `${p.kind}: answered, the next one comes`);
+      if (p.kind === 'heard') { const d = now.deliveries.find((x) => x.entry.id === p.delivery); ok(d.data.transcript.includes(p.one.likely), 'the transcript has the right word'); }
+      if (p.kind === 'passage') { const d = now.deliveries.find((x) => x.entry.id === p.delivery); const q = d.data.passages.find((x) => x.id === p.passage.id); ok(q.proposed === undefined && q.doubt === undefined && q.from === p.from + 0.5, 'the passage stands where it was moved to'); }
+    }
+    for (const m of now.asked.mine) { kinds.add(m.gap ? 'gap' : 'card'); }
+  }
+  ok(['heard', 'passage', 'gap'].every((k) => kinds.has(k)), `the example shows every kind of question: ${[...kinds]}`);
+  /* a gap: only my own words fill it */
+  const text = texts.find((x) => look(x).asked.mine.some((m) => m.gap));
+  const gap = look(text).asked.mine.find((m) => m.gap);
+  const role = lib.kind(lib.entity(gap.card).kinds[0]).boards;
+  await write(L.baseWrites([base], new Map([[gap.card, { yes: true, words: { [role.role]: '', nazwa: 'moje własne słowa' } }]])));
+  ok(!look(text).asked.mine.some((m) => m.card === gap.card) && boardWorld(lib).card(gap.card).gap === false && boardWorld(lib).card(gap.card).text === 'moje własne słowa', 'a gap with my words is a card like any other');
+  /* what waits outside a check is not taken along by "accept all" */
+  const other = place();
+  await bring(example, other);
+  const waits = deskOf(other).all().find((e) => e.kind === 'delivery' && (e.data.passages ?? []).some((p) => p.proposed));
+  ok((checkedPatch('delivery', waits.data).passages ?? waits.data.passages).every((p, i) => p.proposed === waits.data.passages[i].proposed), '"accept all" elsewhere leaves passages to their check');
+  /* two become one: their passages, and only those, are asked again */
+  const world = boardWorld(lib);
+  const { said, stores } = look(texts[0]);
+  const [keep, drop] = world.cards().filter((id) => said.card(id).length > 0);
+  const hit = L.pointingAt(said, [drop], world);
+  await write(L.askAgainWrites(stores, hit, 'one with another'));
+  const again = desk.all().filter((e) => e.kind === 'delivery').flatMap((e) => e.data.passages.filter((p) => p.doubt === 'one with another').map((p) => `${e.id} ${p.id}`)).sort();
+  eq(again, hit.flatMap((x) => x.passages.map((p) => `${x.delivery} ${p.id}`)).sort(), 'asked again: exactly the passages that pointed there');
+  ok(keep !== drop && again.length > 0, 'and there were some');
+  /* a card nobody said keeps its sermon in the queue */
+  const waiting = K.cardsWaiting(texts.map((id) => desk.own(id)), world, (id) => lib.entry(id)?.data, lib.moves(), said);
+  eq([...waiting].filter(([, n]) => n < 1), [], 'only texts with something open are named');
+
+  /* in a public area what waits lies in the addition of a narrower circle: the same questions, the same answers */
+  const pub = place();
+  await bring(example, pub);
+  const shelf = deskOf(pub);
+  const d = shelf.all().find((e) => e.kind === 'delivery' && (e.data.questions ?? []).some((q) => q.heard));
+  const aside = V.heldBack('delivery', d.data);
+  const near = await pub.create('near', 'scriptorium');
+  await shelf.saveAll([{ id: d.id, kind: 'delivery', data: aside.keep }]);
+  await near.saveAll([{ id: '20000000-0000-4000-8000-000000000001', kind: 'addition', data: { of: d.id, items: aside.items, fields: aside.fields } }]);
+  const both = [shelf, near];
+  const sheet = () => K.sheetOf(shelf.own(d.id), both);
+  const [m] = H.misheardIn(sheet().data);
+  ok(m !== undefined, 'the misheard place is found in the addition');
+  await write(L.heardWrites(sheet(), both, m.id, { how: 'likely' }).writes);
+  ok(H.misheardIn(sheet().data).every((x) => x.id !== m.id) && shelf.own(d.id).data.transcript.includes(m.likely) && shelf.own(d.id).data.questions === undefined, 'answered there, corrected in the transcript, and no open point lies in the public entry');
+  const p = sheet().data.passages.find((x) => x.proposed === 'yes');
+  await write(L.pieceWrites(d, both, new Map([[`passages:${p.id}`, { yes: true }]])));
+  ok(shelf.own(d.id).data.passages.some((x) => x.id === p.id && x.proposed === undefined) && !near.all()[0].data.items.passages.some((x) => x.id === p.id), 'a yes moves the passage into the entry');
 }
 
 /* == undo ============================================================================================================================= */

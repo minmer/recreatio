@@ -9,6 +9,7 @@
  *   ?lk=  ?la=  ?lt=   Rodzaj, Hörer, Thema      ?ld=  ?lc=   Tag, Lesejahr      ?lb=J 6,24-35  Stelle der Schrift
  *   ?ls=<struktura>    ?lq=  Suche
  *   ?lv=zdanie  „a sentence" (`sentence/`): does it stand here?     ?lz=<words>&lzd=<day>  only in a link somebody copied   — 2026-12-26
+ *               2026-12-28 — tematy: the questions of a base that the sermons answer come first (`cogita/boards/issueTopics.ts`)
  *   ?lzg=<id>   the page of a question of a knowledge base, over the sermons here (`cogita/boards/ui/RoomIssue.tsx`)   — 2026-12-28
  *   ?lg=pl  language    ?lr=<strand>  one strand (with ?ls= read through all days)   — 2026-12-23
  * </code>
@@ -17,6 +18,7 @@
 import { anyOverlap, bibleKey, formatSpan, parseBible } from '../../library/bible';
 import { ids, itemsOf, str, type LibEntry, type Lookup } from '../../library/libraryKinds';
 import { mediaOf } from '../../library/music';
+import { topicWords, type TopicIssue } from '../../cogita/boards/issueTopics';
 import { plainText } from '../../library/libraryMarkup';
 import { appLang } from '../../core/i18n';
 import { litDayName, litOrder, litSeasonOf } from './litDay';
@@ -204,10 +206,11 @@ export function choicesFor(list: readonly Sermon[], f: RoomFilter, key: 'kind' |
 
 /* -- Gruppen -------------------------------------------------------------------------------------------------------- */
 
-export interface Group { readonly key: string; readonly title: string; readonly sermons: readonly Sermon[]; readonly model?: WorkModel }
+export interface Group { readonly key: string; readonly title: string; readonly sermons: readonly Sermon[]; readonly model?: WorkModel; /** 2026-12-28 — in the view of topics: the group is this question of a base. */ readonly issue?: string }
 
 /** Die Liste in der gewählten Ordnung. Was keine Stelle hat (kein Tag, keine Czytania, kein Thema), steht zuletzt unter ''. */
-export function groupSermons(list: readonly Sermon[], view: RoomView, structures: readonly WorkModel[]): Group[] {
+export function groupSermons(list: readonly Sermon[], view: RoomView, structures: readonly WorkModel[], issues: readonly TopicIssue[] = []): Group[] {
+  const wordsOf = topicWords(issues);
   const groups = new Map<string, { title: string; sort: string; sermons: Sermon[]; model?: WorkModel }>();
   const add = (key: string, title: string, sort: string, s: Sermon, model?: WorkModel) => {
     let g = groups.get(key);
@@ -221,8 +224,10 @@ export function groupSermons(list: readonly Sermon[], view: RoomView, structures
       if (s.spans.length === 0) add('', '', '~', s);
       for (const span of s.spans) { const at = formatSpan(span); add(at, at, bibleKey(at), s); }
     } else if (view === 'topics') {
-      if (s.topics.length === 0) add('', '', '~', s);
-      for (const topic of s.topics) add(topic.toLowerCase(), topic, fold(topic), s);
+      /* 2026-12-28 — one list: the questions first (a space sorts before every letter), then the remaining words */
+      const words = wordsOf(s.topics, s.text.data);
+      if (words.length === 0) add('', '', '~', s);
+      for (const w of words) add(w.key, w.title, w.issue === undefined ? w.key : ` ${fold(w.title)}`, s);
     } else {
       if (s.places.length === 0) add('', '', '~', s);
       for (const p of s.places) add(p.model.project.id, str(p.model.project.data, 'title'), fold(str(p.model.project.data, 'title')), s, p.model);
@@ -241,7 +246,8 @@ export function groupSermons(list: readonly Sermon[], view: RoomView, structures
     return [...groups].sort(([, a], [, b]) => (a.sort === '~' ? 1 : b.sort === '~' ? -1 : newest(b).localeCompare(newest(a)))).map(([key, g]) => ({ key, title: g.title, sermons: g.sermons, model: structures.find((m) => m.project.id === key) }));
   }
   /* Was keinen Platz hat („~"), steht am Ende: `localeCompare` allein setzt das Zeichen VOR die Ziffern. */
-  return [...groups].sort(([, a], [, b]) => (a.sort === b.sort ? 0 : a.sort === '~' ? 1 : b.sort === '~' ? -1 : a.sort.localeCompare(b.sort))).map(([key, g]) => ({ key, title: g.title, sermons: g.sermons }));
+  const first = (g: { sort: string }): number => (g.sort.startsWith(' ') ? 0 : g.sort === '~' ? 2 : 1);
+  return [...groups].sort(([, a], [, b]) => first(a) - first(b) || a.sort.localeCompare(b.sort)).map(([key, g]) => ({ key, title: g.title, sermons: g.sermons, ...(view === 'topics' && key.startsWith('@') ? { issue: key.slice(1) } : {}) }));
 }
 
 /** Unter welchem Abschnitt des Kirchenjahrs eine Gruppe steht. */

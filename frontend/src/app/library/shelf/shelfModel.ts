@@ -19,10 +19,12 @@
  */
 
 import { fold } from '../../scriptorium/sermons/transcript';
+import { topicWords, type TopicIssue } from '../../cogita/boards/issueTopics';
 import { isFinished, isRevisionDraft } from '../finished';
 import { ids, str, tagsOf, type LibEntry, type Lookup } from '../libraryKinds';
 import { isBlock } from '../../scriptorium/sermons/blocks';
 import { archiveItems, drogaOf, searchArchive, WRITTEN_KINDS, type ArchiveItem, type SearchHit, type StationPart } from '../../scriptorium/sermons/home/homeModel';
+import { issuesOfText } from '../../scriptorium/sermons/passages/passages';
 import { litOrder } from '../../scriptorium/sermons/litDay';
 import { hasRecording, sermonsIn, structuresOf, type DayOf, type Sermon, type SermonLook } from '../../scriptorium/sermons/sermonModel';
 import { stationsIn, type Station } from '../../scriptorium/sermons/stations';
@@ -164,27 +166,30 @@ export interface Theme {
   readonly booklets: readonly ArchiveItem[];
   readonly articles: readonly ArchiveItem[];
   readonly count: number;
+  /** 2026-12-28 — it is a question of a base with boards: there all answers to it stand beside each other. */
+  readonly issue?: { readonly id: string; readonly library: string };
 }
 
 /**
  * 2026-12-25 — Temat without a list made by hand: the topics my finished texts carry (explanations included), the most used
  * first, then A–Z. A new sermon brings its topics along; an index (`projectType: index`) still wins when there is one, but
- * nothing needs it.
+ * nothing needs it. 2026-12-28 — one list with the questions my texts answer: they come first, and a topic word that is one of
+ * their names is not listed beside them (key `@<id>`).
  */
-export function themesOf(part: ShelfPart): Theme[] {
-  const by = new Map<string, { title: string; explanations: ArchiveItem[]; sermons: ArchiveItem[]; booklets: ArchiveItem[]; articles: ArchiveItem[] }>();
+export function themesOf(part: ShelfPart, issues: readonly TopicIssue[] = []): Theme[] {
+  const wordsOf = topicWords(issues);
+  const by = new Map<string, { title: string; issue?: TopicIssue; explanations: ArchiveItem[]; sermons: ArchiveItem[]; booklets: ArchiveItem[]; articles: ArchiveItem[] }>();
   const put = (i: ArchiveItem, list: 'explanations' | 'sermons' | 'booklets' | 'articles'): void => {
-    for (const topic of new Map(i.topics.map((w) => [fold(w).trim(), w.trim()] as const))) {
-      if (topic[0] === '') continue;
-      const theme = by.get(topic[0]) ?? { title: topic[1], explanations: [], sermons: [], booklets: [], articles: [] };
+    for (const { key, ...word } of wordsOf(i.topics, i.entry.data)) {
+      const theme = by.get(key) ?? { ...word, explanations: [], sermons: [], booklets: [], articles: [] };
       theme[list].push(i);
-      by.set(topic[0], theme);
+      by.set(key, theme);
     }
   };
   for (const i of part.explanations) put(i, 'explanations');
   for (const i of part.finished) put(i, i.preached ? 'sermons' : isBooklet(i, part) ? 'booklets' : 'articles');
   return [...by.entries()].map(([key, x]) => ({ key, ...x, count: x.explanations.length + x.sermons.length + x.booklets.length + x.articles.length }))
-    .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
+    .sort((a, b) => Number(b.issue !== undefined) - Number(a.issue !== undefined) || b.count - a.count || a.title.localeCompare(b.title));
 }
 
 /** Dla kogo without an occasion index: the audiences the finished texts carry, the most used first. */
@@ -280,7 +285,9 @@ export function entranceLines(parts: readonly ShelfPart[], today: string, dayOf:
   const themes = parts.flatMap((p) => { const m = indexOf(p, 'theme'); return m === undefined ? [] : questionsOf(p, m); });
   if (themes.length > 0) out.push({ entrance: 'temat', count: themes.length, words: { questions: themes.length, filled: themes.filter((q) => q.count > 0).length } });
   else {
-    const topics = new Set(parts.flatMap((p) => themesOf(p).map((x) => x.key))).size;
+    const words = new Set(parts.flatMap((p) => themesOf(p).map((x) => x.key))).size;
+    /* texts without a topic word, but with a question of a base: the entrance is there all the same */
+    const topics = words > 0 ? words : new Set(parts.flatMap((p) => p.finished.flatMap((i) => issuesOfText(i.entry.data).filter((x) => !x.proposed).map((x) => x.issue)))).size;
     if (topics > 0) out.push({ entrance: 'temat', count: topics, words: { topics } });
   }
   const groups = dayGroups(parts);

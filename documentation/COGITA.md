@@ -1249,7 +1249,7 @@ followers come by link or short code without an account and send nothing. It use
 #### The motion rules (MOTION-ORDER, 2026-12-24)
 
 These rules hold for every movement in the whole app, not only in Cogita. A new movement uses a rule M1 to M9 (controls,
-`ui/moves.css`) or W1 to W10 (the world's renderer; W10 is a page layer over the map). If none fits, there is no movement, or the owner is asked first.
+`ui/moves.css`) or W1 to W12 (the world's renderer; W10 is a page layer over the map; W11 and W12 belong to boards, `pages/motion/scene/scheme/engine.ts`). If none fits, there is no movement, or the owner is asked first.
 `npm run app:style` counts what goes against them (`transition` of all, `ease-in`, size or place moved, times outside
 `ui/moves.css`); the places from before stand in its baseline and may only fall. The order itself:
 `documentation/world-map/MOTION-ORDER.md`. The text after these rules (Prompt 17) describes the landscape's playback.
@@ -1382,6 +1382,8 @@ These run in the renderer (`map3d/m3Anim.ts`), not in CSS. The simple 2D picture
 | **W8 Next step** | always, at one thing only: the running way's next step or the step picked in its strip: a tower is a ring at its foot, a path is the path itself, along its whole line (2026-12-27, the owner: "when I select the path itself should be shown"; until then a path blinked at its tower); a path chosen on the map the same; else the house. The ways on the grass stay as they are | it blinks red (2026-12-25, the owner: "should be more clear … for example, a blinking red"; until then a soft light breathed, 50 % to 100 % in 2.4 s) | 60 % to 100 % and back in 1.2 s, only the red core (so red leads in every phase; the owner, later that day: "I'm not sure whether the red blinking … is implemented"). A small page element with CSS above the map (a red line with a dark edge and a thin white halo that stay, written by the picture after each drawn frame), so that the map itself stands still. Reduced and off: steady red |
 | **W9 The centre fills up** | a tower is won | the water in the basin of the region rises to the share of won towers | 800 ms, once, after W6. No waves |
 | **W10 Something is finished** (the owner's change, 2026-12-26: "a small firework … to show the victory") | a tower is conquered or a part of the way is done, and the map is seen again | twelve small dots fly apart once from where the thing stands on the map and fade (`ui/Burst.tsx`, `.mo-burst`; on the map `worldmap/Firework.tsx`). Also in a laboratory, around the ✓ of a finished task (`worksheet/bench/DoneRise.tsx`) | 700 ms, once per thing, never over the arena or a running part. Reduced, off: none |
+| **W11 A thing travels** (boards, 2026-12-28) | a board opens out of another, closes, or changes its form | what is the same on both sides moves from its small place to its large one and grows; the rest leaves first, the new comes last; lines stay attached | 1150 ms; can be interrupted, goes on from where it is. Reduced: 240 ms fading. Off: at once |
+| **W12 A connection grows** (boards, 2026-12-28) | its words are being said | the line grows from its source to its target, its word appears on the way | as long as the words, 400 to 1500 ms. Reduced, off: it is simply there |
 
 **The way goes on by itself** (owner, 2026-12-26). When a step of a running way ends, the map shows what was done with W10 (1.7 s, a tower 2.8 s), then where it goes (the next step is picked in the strip and on the map, 1.8 s), and then the step starts. "Go to the step" starts it at once; "Stay on the map" or any other touch, key or wheel stops it for this time. A step left in the middle never goes on by itself. Paths open as stories; conquests and repetitions open in the arena, without an end page in between (`WorldLandscape`, `NextView` `leg`).
 
@@ -3088,6 +3090,49 @@ connections in both directions, own fields, „Forget what I know about this per
 - **Nowhere else**: never in `loadedStores()`, so not in Wiedza/Nauka, the map, tower lists, Ctrl K, „points here", the
   export of a base, the AI snapshot (refused) or the class screen; only `people/sectionsAll.ts` imports it.
   Check: `scripts/app-notes-content-check.mjs`.
+
+## Boards (2026-12-28, `cogita/boards/`)
+
+A base can hold **boards**: pictures of how thoughts hang together, made of cards that stand once in the base. They were built for
+sermons ([SCRIPTORIUM.md](SCRIPTORIUM.md) "A sermon walks through its boards"), but a base may have them without any sermon.
+
+- **Data.** Two kinds of entries with a mark in the kind itself (`"boards": {"as": "card" | "issue", "role", "gap", "explains",
+  "stands", "source", "aliases", "learn"}`): a card is a thought in a few words, an issue a question people ask, with other names and
+  larger questions (`within`). Names and roles are data of the kinds (`templates/cogita/tablice.json`), never code. The document
+  `board` has `name`, `short`, `about`, `depth` 1 to 3, `form`, `items` (a card or another board at a place of the form), `links`,
+  `variants` (`boardModel.ts`). A board inside another shows a small picture of itself (`inside`), which may have another form and
+  other words; opened, it stands alone. Never more than two levels are drawn.
+- **Entrance** „Tablice" (`knowledge/<base>/tablice`): questions by size, boards, cards; `/t/<board>` a board with its way,
+  `/z/<issue>` a question with its boards by depth and every answer given to it side by side, `/m/<card>` a card and where it stands.
+  A tower and the page of an entry show „Boards on this" (`pointsHere/BoardsHere.tsx`). „Show as a visitor" hides what waits.
+- **Not part of the learning world.** `learningEntities()` leaves these kinds out: no tower, no question, no progress, no finding of
+  the world check changes (`app-boards-scale-check` compares a world before and after). An issue may name where it is learned
+  (`learn`), then its page leads there.
+- **A proposal is an entry of its own** (kind `proposal`: what a card, issue or board should become). Everything imported waits so,
+  also other words over accepted ones; the accepted one stays as it is until the author says yes (`settle.ts`). The service never
+  hands the kind out to visitors (`Library.Areas.cs`), so **the API is published before the first import into a public base**. A
+  board accepted while some of its cards wait is stored without them. A "no" is remembered: the same file does not ask again.
+- **Joining and splitting** (`join.ts`): two cards, issues, boards or elements become one, or one card two. What pointed there is
+  found through a `merge` document; the passages of sermons that pointed there are asked again, and only those.
+- **Import and export**: the list `boards` of the knowledge-base format, merged by `id`; a template of one's own is a row with
+  `template` and `layout`. The preview lays every new board out for a phone and names what does not fit (`trialDrawing.ts`).
+- **For assistants**: `guide-boards`, `get_boards` ([MCP.md](MCP.md)); without a connection the button „Guides and map" in Describe.
+- **Checks**: `app-boards-check`, `app-boards-guide-check`, `app-boards-scale-check` (300 deliveries, 3 000 cards, 600 boards: every
+  step below 60 ms in Node), `app-scheme-drawing-check`; pictures: `app-scheme-pictures`.
+
+### The drawing is a module of its own
+
+`pages/motion/scene/scheme/` draws **things in places and what connects them** and knows no card, sermon or base. Its input is a
+*scheme*: a form, items with words and places, links with a kind. It measures words, avoids crossing them with lines, turns
+itself for a narrow screen, shows the same as an outline, and moves between two pictures by what they share. So it serves
+wherever something of this kind is drawn, because the rules are the same:
+
+- a block ```` ```board ```` in any text the shared markup reader draws: slides, questions, pages, worksheets, the Library, printed
+  texts as an outline (guide `grafiki-AI.md`);
+- a surface of its own needs only a `Scheme` and `SchemeStage`: the argument of a work, the structure of a sermon series, a lesson
+  plan, who belongs to whom, a way with stations, a comparison of versions.
+
+New forms and relations are data (`templates.json`, `relations.json`), in a base also by import.
 
 ## Map telemetry (2026-12-27, 0164)
 

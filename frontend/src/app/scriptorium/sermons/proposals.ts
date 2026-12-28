@@ -15,8 +15,8 @@
 
 import type { ImportBase } from '../../library/libraryJson';
 import { ids, itemsOf, str, tagsOf, type EntryData } from '../../library/libraryKinds';
-import { refusedMark } from './passages/settlePieces';
-import { sameNote } from './context';
+import { PIECE_LISTS, refusedMark } from './passages/settlePieces';
+import { isContextItem, sameNote } from './context';
 
 /** Je Art: die Felder, die öffentlich werden und darum eine Prüfung brauchen, und die Listen, deren Punkte einzeln zählen. */
 export const CHECKED_FIELDS: Readonly<Record<string, readonly string[]>> = {
@@ -139,6 +139,10 @@ export function uncheckedOf(kind: string, data: EntryData): Unchecked {
 }
 export const uncheckedCount = (kind: string, data: EntryData): number => { const u = uncheckedOf(kind, data); return u.fields.length + u.items.length; };
 
+/** What is asked in the check of a sermon, not taken along by „accept all". */
+const asksItself = (list: string, item: Item): boolean => (PIECE_LISTS as readonly string[]).includes(list) || (list === 'corrections' && isContextItem(item));
+export const askedItself = (kind: string, data: EntryData): number => (ITEM_LISTS[kind] ?? []).reduce((n, list) => n + itemsOf(data, list).filter((i) => str(i, 'proposed') === 'yes' && asksItself(list, i)).length, 0);
+
 /** Geprüft: ein Feld, ein Punkt — oder alles (`what` fehlt). */
 export function checkedPatch(kind: string, data: EntryData, what?: { readonly field?: string; readonly list?: string; readonly id?: string }): EntryData {
   const out: EntryData = {};
@@ -150,7 +154,7 @@ export function checkedPatch(kind: string, data: EntryData, what?: { readonly fi
   for (const list of ITEM_LISTS[kind] ?? []) {
     if (what !== undefined && what.list !== list) continue;
     if (!itemsOf(data, list).some((i) => str(i, 'proposed') === 'yes')) continue;
-    out[list] = itemsOf(data, list).map((i) => { if (what?.id !== undefined) { if (str(i, 'id') !== what.id) return i; const { proposed: _q, before: _c, doubt: _d, ...sure } = i; return sure; } /* 2026-12-27 — a place somebody was unsure of is asked for one by one, never taken along. */ if (what === undefined && str(i, 'doubt') !== '') return i; const { proposed: _p, before: _b, ...rest } = i; return rest; });
+    out[list] = itemsOf(data, list).map((i) => { if (what?.id !== undefined) { if (str(i, 'id') !== what.id) return i; const { proposed: _q, before: _c, doubt: _d, ...sure } = i; return sure; } /* 2026-12-28 — boards, issues, passages and context notes have their own check (`passages/check/`): one yes to everything does not take them along. */ if (what === undefined && asksItself(list, i)) return i; const { proposed: _p, before: _b, ...rest } = i; return rest; });
   }
   return out;
 }

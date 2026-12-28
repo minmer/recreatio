@@ -137,7 +137,7 @@ try {
   assert.deepEqual(m.LIBRARY_KINDS.map((k) => k.kind), ['work', 'quote', 'person'], 'the library holds sources only');
   assert.ok(description.includes('[@ratzinger2007, s. 23]') && !description.includes('### "text"') && !description.includes('### "comment"') && !description.includes('### "topic"'), 'the description: how one cites the library, and no other kinds');
   const writingDoc = m.kindsDoc(m.WRITING_KINDS);
-  for (const def of m.WRITING_KINDS) for (const field of def.fields) assert.ok(writingDoc.includes(`"${field.key}" — ${field.label}`), `the writing kinds are described too (${def.kind}.${field.key})`);
+  for (const def of m.WRITING_KINDS) for (const field of def.fields) assert.equal(writingDoc.includes(`"${field.key}" — ${field.label}`), field.old !== true, `the writing kinds are described too (${def.kind}.${field.key})`);
 
   const exampleDoc = { format: m.LIBRARY_FORMAT, version: m.LIBRARY_VERSION, entries: m.LIBRARY_KINDS.map((def) => ({ kind: def.kind, key: def.example.key, data: def.example.data })) };
   const empty = { get: () => undefined, byKey: () => undefined };
@@ -508,7 +508,7 @@ try {
     /* Die Arten und ihre Beispiele: alle zusammen importierbar (Quellen aus der Bibliothek daneben). */
     const told = m.scriptoriumDescription();
     for (const def of m.WRITING_KINDS) {
-      for (const field of def.fields) assert.ok(told.includes(`"${field.key}" — ${field.label}`), `the Scriptorium description explains ${def.kind}.${field.key}`);
+      for (const field of def.fields) assert.equal(told.includes(`"${field.key}" — ${field.label}`), field.old !== true, `the Scriptorium description explains ${def.kind}.${field.key}`);
       assert.ok(told.includes(`### "${def.kind}" — ${def.label}`), `the Scriptorium description lists ${def.kind}`);
     }
     assert.deepEqual(m.WRITING_KINDS.map((k) => k.kind), ['text', 'delivery', 'project', 'texttype', 'node', 'rule', 'unittemplate', 'importlog', 'worktemplate', 'station']);

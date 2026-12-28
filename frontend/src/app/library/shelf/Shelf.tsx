@@ -44,6 +44,7 @@ import { circleGroup, findHref, fromSermon, publicRoom } from '../../scriptorium
 import { openedLibraryRow } from '../library';
 import { latexFileName, textToLatex } from '../../scriptorium/latex';
 import { LearnHere } from '../../cogita/learnHere/LearnHere';
+import { useIssues } from '../../cogita/boards/useIssues';
 import {
   audiencesOf, bookHits, dayGroups, DROGA_FILTERS, drogaItems, entranceLines, firstDays, indexOf, isDrogaFilter, isEntrance, playable, questionPage, questionsOf, shelfSearch, themesOf,
   type DayGroup, type DrogaFilter, type Entrance, type EntranceLine, type ShelfPart, type Theme
@@ -279,6 +280,8 @@ function IndexEntrance({ shelf, entrance, route, arg }: { shelf: Shelf; entrance
   const t = useT();
   const [libraryId, nodeId] = arg;
   const part = shelf.parts.find((p) => p.libraryId === libraryId);
+  const texts = useMemo(() => (entrance === 'theme' ? shelf.parts.flatMap((p) => [...p.finished, ...p.explanations]) : []), [entrance, shelf.parts]);
+  const issues = useIssues(texts);
   if (part !== undefined && nodeId !== undefined && nodeId.startsWith('a:')) {
     const audience = audiencesOf(part).find((a) => a.value === nodeId.slice(2));
     return (
@@ -290,11 +293,12 @@ function IndexEntrance({ shelf, entrance, route, arg }: { shelf: Shelf; entrance
     );
   }
   if (part !== undefined && nodeId !== undefined && nodeId.startsWith('t:')) {
-    const theme = themesOf(part).find((x) => x.key === nodeId.slice(2));
+    const theme = themesOf(part, issues).find((x) => x.key === nodeId.slice(2));
     return (
       <div className="sh-body" data-shelf-theme={nodeId.slice(2)}>
         <p className="sh-crumbs"><a href={shelfPath(route)}>{t(`shelf.entrance.${route}`)}</a></p>
-        <h1 className="wk-h1">{theme?.title ?? nodeId.slice(2)}</h1>
+        <h1 className="wk-h1">{theme?.title ?? (nodeId.startsWith('t:@') ? '' : nodeId.slice(2))}</h1>
+        {theme?.issue !== undefined && <p><a className="wk-link" href={viewPath('knowledge', theme.issue.library, 'tablice', 'z', theme.issue.id)} data-shelf-issue="">{t('sermonHome.topics.answers')}</a></p>}
         {theme === undefined ? <p className="wk-empty">{t('shelf.none')}</p> : <>
           <Section title={t('shelf.question.chapters')} count={theme.explanations.length}><Rows shelf={shelf} part={part} items={theme.explanations} /></Section>
           <Section title={t('shelf.question.sermons')} count={theme.sermons.length}><Rows shelf={shelf} part={part} items={theme.sermons} /></Section>
@@ -350,11 +354,14 @@ function IndexEntrance({ shelf, entrance, route, arg }: { shelf: Shelf; entrance
     );
   }
   if (withIndex.length === 0) {
-    const themes = shelf.parts.flatMap((p) => themesOf(p).map((theme) => ({ part: p, theme })));
+    const each = shelf.parts.flatMap((p) => themesOf(p, issues).map((theme) => ({ part: p, theme })));
+    const themes = [...each.filter((x) => x.theme.issue !== undefined), ...each.filter((x) => x.theme.issue === undefined)];
     return themes.length === 0 ? <p className="wk-empty">{t('shelf.none')}</p> : <ThemeList themes={themes} route={route} many={shelf.parts.length > 1} />;
   }
+  const asked = shelf.parts.flatMap((p) => themesOf(p, issues).filter((x) => x.issue !== undefined).map((theme) => ({ part: p, theme })));
   return (
     <div className="sh-body">
+      {asked.length > 0 && <ThemeList themes={asked} route={route} many={shelf.parts.length > 1} />}
       {withIndex.map(({ part: p, model: m }) => (
         <section key={p.libraryId} className="sh-section">
           {withIndex.length > 1 && <h2 className="sh-sub">{str(m!.project.data, 'title') || p.name}</h2>}

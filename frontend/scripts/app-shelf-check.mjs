@@ -125,6 +125,13 @@ const hrefs = (markup) => [...markup.matchAll(/href="([^"]+)"/g)].map((m) => m[1
   ok(SM.themesOf(crowd).length > 30 && (many.match(/class="sh-row"/g) ?? []).length === 24 && many.includes('data-shelf-themes-all') && many.includes('data-shelf-theme-filter'), 'Temat: more than 24 themes — the first 24, a filter and „show all"');
   const few = html(X.createElement(X.ShelfPage, { shelf: shelfOf([noIndex]), trail: ['temat'] }));
   ok(!few.includes('data-shelf-theme-filter') && !few.includes('data-shelf-themes-all'), 'Temat: a few themes need no filter');
+  /* 2026-12-28 — one list with the questions of a base: they come first, their other names are not listed beside them */
+  const ask = '11111111-1111-4111-8111-111111111111', other = '22222222-2222-4222-8222-222222222222';
+  const word = SM.themesOf(withBlock).find((x) => x.key !== 'oltarz');
+  const answering = SM.shelfPart({ ...store, all: () => [...list.filter((e) => e.id !== 'idx'), block, { id: 'ans', kind: 'text', data: { status: 'final', use: 'block', title: 'Bez słowa', issues: [{ issue: [ask] }] } }, { id: 'prop', kind: 'text', data: { status: 'final', use: 'block', title: 'Propozycja', issues: [{ issue: [other], proposed: 'yes' }] } }] }, { libraryId: LIB, name: 'x' }, dayOf);
+  const listed = SM.themesOf(answering, [{ id: ask, library: 'kb', name: 'Co znaczy ołtarz?', aliases: ['Ołtarz'] }, { id: other, library: 'kb', name: 'Nic', aliases: [] }]);
+  eq([listed[0].key, listed[0].title, listed[0].issue?.library, listed[0].explanations.map((i) => i.id).sort()], [`@${ask}`, 'Co znaczy ołtarz?', 'kb', ['ans', 'blk']], 'Temat: a question stands first, with the texts of its other names and those that answer it');
+  ok(!listed.some((x) => x.key === 'oltarz' || x.key === `@${other}`) && (word === undefined || listed.some((x) => x.key === word.key)), 'Temat: its other name is not listed again, a question that was only proposed is not there, the remaining words are');
   const forWhom = SM.entranceLines([noIndex], '2026-12-25', dayOf).find((l) => l.entrance === 'dla-kogo');
   ok(forWhom !== undefined && forWhom.words.audiences > 0 && forWhom.words.occasions === undefined, 'Dla kogo without an index counts audiences, and says so (not „occasions")');
   ok(['topics', 'about'].every((k) => X.kindOf('node').fields.some((f) => f.key === k)), 'a node keeps topics and about (the import no longer drops them)');

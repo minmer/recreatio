@@ -20,15 +20,25 @@ import { isContextItem } from '../../context';
 import { misheardIn, type Misheard } from '../misheard';
 import { boardsOfText, issuesOfText, passagesOf, type PassageMoves, type SaidPassage, type TextIssue } from '../passages';
 import type { SaidAll } from '../said';
-import { PIECE_LISTS, withAllPieces } from '../settlePieces';
+import { withAllPieces } from '../settlePieces';
 
 /** What the check reads and writes of a collection; a `LibraryStore` is one. */
 export interface CheckStore { readonly libraryId: string; all(): readonly LibEntry[]; own(id: string): LibEntry | undefined }
 /** An entry with the pieces of the narrower circles laid over it. */
 export interface Sheet { readonly entry: LibEntry; readonly data: EntryData }
 
-export function sheetOf(entry: LibEntry, stores: readonly CheckStore[]): Sheet {
-  const more = additionsOf(entry.id, stores).map((x) => x.entry.data);
+export const sheetOf = (entry: LibEntry, stores: readonly CheckStore[]): Sheet => laid(entry, additionsOf(entry.id, stores).map((x) => x.entry.data));
+/** The same for a whole archive: every entry with its pieces, the additions looked up once. */
+export function sheetLook<L extends { get(id: string): LibEntry | undefined }>(store: L, stores: readonly CheckStore[]): L {
+  const by = new Map<string, EntryData[]>();
+  for (const s of stores) for (const e of s.all()) if (e.kind === ADDITION_KIND) { const of = str(e.data, 'of').toLowerCase(); const had = by.get(of); if (had === undefined) by.set(of, [e.data]); else had.push(e.data); }
+  if (by.size === 0) return store;
+  const get = (id: string): LibEntry | undefined => { const e = store.get(id); const more = e === undefined ? undefined : by.get(e.id.toLowerCase()); return e === undefined || more === undefined ? e : { ...e, data: laid(e, more).data }; };
+  return Object.create(store, { get: { value: get } }) as L;
+}
+function laid(entry: LibEntry, all: readonly EntryData[]): Sheet {
+  /* an ordinary correction in an addition has its own place (the desk) */
+  const more = all.map((m): EntryData => { const items = (m.items ?? {}) as EntryData; return itemsOf(items, 'corrections').length === 0 ? m : { ...m, items: { ...items, corrections: itemsOf(items, 'corrections').filter(isContextItem) } }; });
   if (more.length === 0) return { entry, data: entry.data };
   const data: Record<string, unknown> = { ...withAllPieces(entry.data, more) };
   const points = more.flatMap((m) => itemsOf((m.items ?? {}) as EntryData, 'questions'));
@@ -38,9 +48,6 @@ export function sheetOf(entry: LibEntry, stores: readonly CheckStore[]): Sheet {
 }
 export const additionsOf = <S extends CheckStore>(id: string, stores: readonly S[]): { readonly store: S; readonly entry: LibEntry }[] =>
   stores.flatMap((store) => store.all().filter((e) => e.kind === ADDITION_KIND && str(e.data, 'of').toLowerCase() === id.toLowerCase()).map((entry) => ({ store, entry })));
-
-/** Whether a text or a delivery holds something the check view asks about; cheap enough for a whole archive. */
-export const hasPieces = (data: EntryData): boolean => PIECE_LISTS.some((list) => itemsOf(data, list).some((x) => str(x, 'proposed') === 'yes')) || misheardIn(data).length > 0;
 
 export type ListenPoint =
   | { readonly kind: 'heard'; readonly delivery: string; readonly from: number; readonly to: number; readonly key: string; readonly one: Misheard }
@@ -138,4 +145,24 @@ export function sermonCheck(input: { readonly text: Sheet; readonly deliveries: 
       listen: listen.length, mine: mine.length
     }
   };
+}
+
+/** For a whole archive: how many cards nobody said yet lie on the boards of each text, and wait. Gaps are not counted: they may stay open. */
+export function cardsWaiting(texts: readonly LibEntry[], world: BoardWorld, dataOf: (id: string) => EntryData | undefined, moves: PassageMoves, said: SaidAll): Map<string, number> {
+  const open = new Set(world.cards().filter((id) => proposedState(dataOf(id)) !== null && world.card(id)?.gap !== true && said.card(id).length === 0));
+  const out = new Map<string, number>();
+  if (open.size === 0) return out;
+  const on = new Map<string, ReadonlySet<string>>();
+  const under = (id: string): ReadonlySet<string> => {
+    const had = on.get(id);
+    if (had !== undefined) return had;
+    const all = new Set<string>();
+    const seen = new Set<string>();
+    const walk = (b: string): void => { if (seen.has(b)) return; seen.add(b); for (const x of world.board(b)?.items ?? []) { if (x.card !== undefined && open.has(x.card)) all.add(x.card); if (x.board !== undefined) walk(x.board); } };
+    walk(id);
+    on.set(id, all);
+    return all;
+  };
+  for (const t of texts) { const n = new Set(boardsOfText(t.data).flatMap((b) => [...under(moves.id(b.board))])).size; if (n > 0) out.set(t.id, n); }
+  return out;
 }

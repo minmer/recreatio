@@ -24,6 +24,7 @@ import { AccentScope, SeriesPicture } from './pictures/SeriesPicture';
 import { strandsOf } from './strands';
 import { fictionOf, originOf } from './textFacts';
 import { usePageLibrary } from '../../library/libraryOpen';
+import { useIssues } from '../../cogita/boards/useIssues';
 import type { PartSize } from '../../pages/part';
 import { toast } from '../../ui/dialogs';
 import { Loading } from '../../ui/Loading';
@@ -259,7 +260,9 @@ function Browse({ room, where, initial, go, ways, openFile, prefix }: { room: Ro
   const f = where.filter;
   const set = (patch: Partial<RoomFilter>) => go({ filter: { ...f, ...patch } });
   const rows = useMemo(() => filterSermons(room.sermons, f), [room, f]);
-  const groups = useMemo(() => groupSermons(rows, view, room.structures), [rows, view, room]);
+  const asked = useMemo(() => (view === 'topics' ? room.sermons.map((s) => ({ entry: s.text })) : []), [view, room]);
+  const issues = useIssues(asked);
+  const groups = useMemo(() => groupSermons(rows, view, room.structures, issues), [rows, view, room, issues]);
   const [shown, setShown] = useState(PAGE);
   useEffect(() => { setShown(PAGE); }, [view, f]);
   const active = (Object.keys(f) as (keyof RoomFilter)[]).filter((k) => f[k] !== '');
@@ -324,7 +327,7 @@ function Browse({ room, where, initial, go, ways, openFile, prefix }: { room: Ro
             {view === 'year' && g.key !== '' && seasonOfGroup(g) !== (i === 0 ? '' : seasonOfGroup(pages[i - 1]!)) && <h3 className="sm-season">{t(`sermons.seasons.${seasonOfGroup(g)}`)}</h3>}
             {view === 'series' && g.model !== undefined
               ? <Series model={g.model} room={room} rows={g.sermons} onOpen={ways.open} openFile={openFile} onWhole={() => ways.filter({ series: g.key })} />
-              : <><h4 className="sm-group-title">{g.key === '' ? t(`sermons.room.without.${view}`) : g.title}</h4><ul className="sm-list">{g.sermons.map((s) => <Row key={s.id} sermon={s} lead onOpen={ways.open} day={view !== 'year'} openFile={openFile} />)}</ul></>}
+              : <><h4 className="sm-group-title">{g.key === '' ? t(`sermons.room.without.${view}`) : g.issue !== undefined && ways.issue !== undefined ? <a className="wk-link" href={ways.issue(g.issue)} data-room-issue={g.issue}>{g.title}</a> : g.title}</h4><ul className="sm-list">{g.sermons.map((s) => <Row key={s.id} sermon={s} lead onOpen={ways.open} day={view !== 'year'} openFile={openFile} />)}</ul></>}
           </section>
         ))}
       {series === undefined && groups.reduce((n, g) => n + g.sermons.length, 0) > shown && <p><button type="button" className="wk-btn wk-btn-quiet" onClick={() => setShown((n) => n + PAGE)}>{t('sermons.room.more')}</button></p>}

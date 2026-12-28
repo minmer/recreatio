@@ -493,6 +493,40 @@ Code: `sermons/context.ts` (what it is, where its passage begins, the text to co
 - **Before an area is opened** (`areas/OpenArea.tsx`) every sermon with context notes nobody accepted is named, with the way there.
 - Check: `app-context-check` (PART=flow | views).
 
+## A sermon walks through its boards (2026-12-28)
+
+A sermon can say which boards of a knowledge base it uses and where in the recording it speaks of what. The view „Tafla" then
+follows the recording from board to board; every other sermon keeps its board made from the plan. Boards, cards and questions
+stand once in the base ([COGITA.md](COGITA.md) "Boards"); here lies only what was said. Code: `sermons/passages/`,
+`cogita/boards/ui/`.
+
+- **Data.** On the text `boards` (`board`, `role` main / side) and `issues` (the questions it answers). On the delivery `passages`:
+  `from`, `to`, `quote` (the exact words), `on` (elements of boards, an element of a board inside another, a connection), `issues`
+  with `role` core / support, `needs` (passages without which a core one misleads), `own`, `caption`, `kinds`. `cues` keeps the exact
+  times of the subtitle file, sealed. For older deliveries a button reads them from the attached VTT (`TimesField.tsx`).
+- **The walk** (`walk.ts`, `BoardWalk.tsx`): the picture is there before the words, at most one movement at a time, connections grow
+  while they are said (W11, W12), the rest stays readable. With the recording, by itself without sound, or step by step; a
+  line shows all passages. „Only what was said here" leaves out what this sermon did not touch. Tapping an element shows its
+  places in every sermon.
+- **Places one after another** (`PieceBar.tsx`): „Hear the answer" on the page of a question plays the core passages and what they
+  need, across sermons, names date and occasion, marks every jump and shows the context note of what is heard.
+- **Everything imported is a proposal.** The check (`kazania/sprawdz/<text>`, `passages/check/`) is a task of the review queue with
+  four steps: the subjects; the board; places to listen to (words probably misheard, places the assistant was unsure of);
+  sentences that are not from the author, and gaps. „Fits" takes the ordinary things of the first two in one save; the other
+  two are asked one by one, and there is no "accept everything". One tap plays two seconds before the place, the answer
+  changes the transcript, the next place plays by itself. Nothing about the check is stored: its steps follow from what is
+  unanswered, so one can stop anywhere. In a public area what waits lies in the narrower circle's addition.
+- **Change** (`ChangeItem.tsx`): other words, another card, split one, join two, where it stands. Passages that pointed there are
+  listed and asked again.
+- **Topics**: „Tematy" on the shelf and in the public room lists the questions first and the remaining topic words below. A
+  word that is another name of a question is not listed beside it (`cogita/boards/issueTopics.ts`).
+- **For visitors** (`RoomCard.tsx`): the same Tafla; `?lzg=<id>` is the page of a question over the sermons of this room. Nothing
+  that waits for the author's yes is on the page or in what the service hands out.
+- **For an assistant**: `guide-sermon` (from the subtitle file to the import), `guide-boards`, `get_boards`, `get_cues`. Without a connection:
+  Describe → „For a chat without a connection" copies or saves both guides with the vocabulary and the map as one Markdown file.
+- Checks: `app-boards-check`, `app-boards-guide-check`, `app-boards-scale-check`. Example, all made up:
+  `templates/sermons/przyklad-tablice.json` (`example-sermon-boards`).
+
 ## Check a sentence (2026-12-26)
 
 "Did he say this?" — somebody pastes a sentence and sees whether these words stand in a published recording or text, what

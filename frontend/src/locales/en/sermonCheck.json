@@ -1,0 +1,94 @@
+{
+  "steps": "Steps of the check",
+  "step": {
+    "subjects": "Subjects",
+    "board": "Board",
+    "listen": "Listen",
+    "mine": "Not from me",
+    "rest": "The rest"
+  },
+  "fits": "Fits",
+  "change": "Change",
+  "later": "Later",
+  "new": "new",
+  "saved": "Saved",
+  "undo": "Undo",
+  "done": "Everything here is checked.",
+  "nothing": "Nothing to ask here.",
+  "laterLeft": {
+    "one": "{count} thing is left for later.",
+    "other": "{count} things are left for later."
+  },
+  "noBase": "The knowledge base with these boards cannot be opened here. Only the places to listen to can be checked.",
+  "readOnly": "You only read this knowledge base. Your answers about cards and boards cannot be saved here.",
+  "subjects": {
+    "title": "What is this sermon about?",
+    "none": "No question is named yet.",
+    "side": "It also touches on",
+    "more": "Named along with it: {list}",
+    "isMain": "Main",
+    "isSide": "Side",
+    "add": "Add a question"
+  },
+  "board": {
+    "title": "Does this board fit?",
+    "news": "New: {boards}, {cards}, {passages}.",
+    "boards": {
+      "one": "{count} board",
+      "other": "{count} boards"
+    },
+    "cards": {
+      "one": "{count} card",
+      "other": "{count} cards"
+    },
+    "passages": {
+      "one": "{count} passage",
+      "other": "{count} passages"
+    },
+    "hint": "Tap what should be different."
+  },
+  "listen": {
+    "heard": "Was this misheard?",
+    "passage": "Is this passage right?",
+    "context": "Easily misunderstood",
+    "play": "Listen from {time}",
+    "again": "Once more",
+    "otherWords": "Something else",
+    "whatSaid": "What did you say?",
+    "notSo": "Not so",
+    "fromEarlier": "Begin earlier",
+    "fromLater": "Begin later",
+    "toEarlier": "End earlier",
+    "toLater": "End later",
+    "here": "Here",
+    "core": "Core",
+    "support": "Support",
+    "about": "What it is about",
+    "sounds": "On its own it sounds like:",
+    "meant": "Meant was:",
+    "keepNote": "Keep the note",
+    "noNote": "No note needed"
+  },
+  "mine": {
+    "card": "Not said in any sermon",
+    "gap": "Something seems to be missing here",
+    "mine": "Mine",
+    "notMine": "Not mine",
+    "differently": "I say it differently",
+    "myWords": "In your own words",
+    "noGap": "Nothing is missing",
+    "stands": "On: {list}"
+  },
+  "queue": {
+    "boards": "Boards and passages"
+  },
+  "waiting": {
+    "title": {
+      "one": "{count} board waits for your answer.",
+      "other": "{count} boards wait for your answer."
+    },
+    "start": "Check them",
+    "board": "This board waits for your answer."
+  },
+  "nextSermon": "On to the next"
+}

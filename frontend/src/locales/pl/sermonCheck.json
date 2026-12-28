@@ -1,0 +1,104 @@
+{
+  "steps": "Kroki sprawdzania",
+  "step": {
+    "subjects": "Tematy",
+    "board": "Tablica",
+    "listen": "Posłuchaj",
+    "mine": "Nie ode mnie",
+    "rest": "Reszta"
+  },
+  "fits": "Pasuje",
+  "change": "Zmień",
+  "later": "Później",
+  "new": "nowe",
+  "saved": "Zapisane",
+  "undo": "Cofnij",
+  "done": "Tu wszystko jest sprawdzone.",
+  "nothing": "Tu nie ma o co pytać.",
+  "laterLeft": {
+    "one": "{count} rzecz zostaje na później.",
+    "few": "{count} rzeczy zostają na później.",
+    "many": "{count} rzeczy zostaje na później.",
+    "other": "{count} rzeczy zostają na później."
+  },
+  "noBase": "Bazy wiedzy z tymi tablicami nie można tu otworzyć. Sprawdzić można tylko miejsca do posłuchania.",
+  "readOnly": "Tę bazę wiedzy tylko czytasz. Odpowiedzi o kartach i tablicach nie zapiszą się tutaj.",
+  "subjects": {
+    "title": "O czym jest to kazanie?",
+    "none": "Nie nazwano jeszcze żadnego pytania.",
+    "side": "Dotyka też",
+    "more": "Przy okazji nazwane: {list}",
+    "isMain": "Główny",
+    "isSide": "Poboczny",
+    "add": "Dodaj pytanie"
+  },
+  "board": {
+    "title": "Czy ta tablica pasuje?",
+    "news": "Nowe: {boards}, {cards}, {passages}.",
+    "boards": {
+      "one": "{count} tablica",
+      "few": "{count} tablice",
+      "many": "{count} tablic",
+      "other": "{count} tablice"
+    },
+    "cards": {
+      "one": "{count} karta",
+      "few": "{count} karty",
+      "many": "{count} kart",
+      "other": "{count} karty"
+    },
+    "passages": {
+      "one": "{count} fragment",
+      "few": "{count} fragmenty",
+      "many": "{count} fragmentów",
+      "other": "{count} fragmenty"
+    },
+    "hint": "Dotknij tego, co ma być inaczej."
+  },
+  "listen": {
+    "heard": "Źle usłyszane?",
+    "passage": "Czy ten fragment się zgadza?",
+    "context": "Łatwo źle zrozumieć",
+    "play": "Posłuchaj od {time}",
+    "again": "Jeszcze raz",
+    "otherWords": "Coś innego",
+    "whatSaid": "Co zostało powiedziane?",
+    "notSo": "Nie tak",
+    "fromEarlier": "Zacznij wcześniej",
+    "fromLater": "Zacznij później",
+    "toEarlier": "Skończ wcześniej",
+    "toLater": "Skończ później",
+    "here": "Tutaj",
+    "core": "Sedno",
+    "support": "Wsparcie",
+    "about": "O czym jest",
+    "sounds": "Wyrwane z całości brzmi tak:",
+    "meant": "Chodziło o to:",
+    "keepNote": "Zostaw notatkę",
+    "noNote": "Bez notatki"
+  },
+  "mine": {
+    "card": "Nie padło w żadnym kazaniu",
+    "gap": "Tu chyba czegoś brakuje",
+    "mine": "Moje",
+    "notMine": "Nie moje",
+    "differently": "Mówię to inaczej",
+    "myWords": "Własnymi słowami",
+    "noGap": "Niczego nie brakuje",
+    "stands": "Na: {list}"
+  },
+  "queue": {
+    "boards": "Tablice i fragmenty"
+  },
+  "waiting": {
+    "title": {
+      "one": "{count} tablica czeka na odpowiedź.",
+      "few": "{count} tablice czekają na odpowiedź.",
+      "many": "{count} tablic czeka na odpowiedź.",
+      "other": "{count} tablice czekają na odpowiedź."
+    },
+    "start": "Sprawdź",
+    "board": "Ta tablica czeka na odpowiedź."
+  },
+  "nextSermon": "Dalej do następnego"
+}

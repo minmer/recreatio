@@ -465,7 +465,7 @@ function drawRule(r: LaidRule, u: number): SVGElement {
 function markOf(mark: string, q: LaidText, u: number, id: string): SVGElement {
   /* at the upper corner, where no arrow arrives */
   const first = q.ink.lines[0]?.w ?? q.w;
-  const [cx, cy, s] = [q.x + (q.align === 'c' ? (q.w - first) / 2 : q.align === 'l' ? 0 : q.w - first) - u * 0.3, q.y + u * 0.14, u * 0.18];
+  const [cx, cy, s] = [q.x + (q.align === 'c' ? (q.w - first) / 2 : q.align === 'l' ? 0 : q.w - first) - u * 0.36, q.y + u * 0.02, u * 0.18];
   if (mark === 'gap') { const g = el('rect', 'sch-mark is-gap', { x: r2(q.x - u * 0.4), y: r2(q.y - u * 0.22), width: r2(q.w + u * 0.8), height: r2(q.h + u * 0.44), rx: r2(u * 0.3) }); g.dataset.id = id; return g; }
   const g = mark === 'changed' ? el('path', 'sch-mark is-changed', { d: `M${r2(cx)} ${r2(cy - s)}A${r2(s)} ${r2(s)} 0 0 0 ${r2(cx)} ${r2(cy + s)}ZM${r2(cx)} ${r2(cy - s)}A${r2(s)} ${r2(s)} 0 0 1 ${r2(cx)} ${r2(cy + s)}` }) : el('circle', `sch-mark is-${mark}`, { cx: r2(cx), cy: r2(cy), r: r2(s) });
   g.dataset.id = id;

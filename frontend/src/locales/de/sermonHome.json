@@ -184,7 +184,8 @@
     "held": {
       "one": "{count}× gehalten:",
       "other": "{count}× gehalten:"
-    }
+    },
+    "answers": "Alle Antworten auf diese Frage"
   },
   "blocks": {
     "none": "Noch keine Bausteine. Im Plan macht „Baustein daraus machen\" aus Punkten einen.",

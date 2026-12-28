@@ -441,6 +441,14 @@
       "forSome": {
         "what": "Część, którą mogą czytać tylko niektórzy: słowa pieśni, pełny tekst, notatki prowadzących",
         "how": "uzupełnienie w węższym kręgu, w nazwanym otwartym miejscu szerszego tekstu (który zachowuje tylko opis); nigdy nie zmienia słów szerszego"
+      },
+      "boards": {
+        "what": "Myśl w kilku słowach, pytanie, które ludzie zadają, tablica pokazująca, jak myśli się łączą",
+        "how": "karty, zagadnienia i tablice bazy wiedzy (guide-boards), raz dla wszystkich kazań: karta po zmianie nazwy zmienia się wszędzie; w nauce nigdy o nią nie pytamy"
+      },
+      "passages": {
+        "what": "Gdzie w nagraniu padła która myśl",
+        "how": "\"passages\" wygłoszenia (od, do, słowa, element tablicy), pytania, na które odpowiada, jako \"issues\" tekstu (guide-sermon); propozycje, dopóki ich nie przyjmę"
       }
     }
   },

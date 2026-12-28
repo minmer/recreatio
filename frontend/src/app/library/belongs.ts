@@ -40,7 +40,9 @@ export const BELONGS: readonly Belongs[] = [
   row('prayers', 'liturgy'),
   row('versions', 'liturgy'),
   row('songWords', 'liturgy'),
-  row('knowledge', 'cogita')
+  row('knowledge', 'cogita'),
+  row('boards', 'cogita'),
+  row('passages', 'scriptorium')
 ];
 
 export const homeLabel = (home: Home): string => t(`libraryData.belongs.home.${home}`);

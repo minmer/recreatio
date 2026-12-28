@@ -258,6 +258,42 @@ source: OpenStreetMap
 - **Gry.** To samo miejsce można pytać w obie strony (gdzie leży / co to jest) — to warianty jednej grupy (`"group"`). Trudność ustawiasz mapą: mniejszy promień, granice wyłączone, mniej przybliżenia (`zoom`), szerszy `area`.
 - Jako tekst (wyszukiwanie, streszczenia, MCP) mapa to tytuł i podpisy kształtów — **nigdy współrzędne**. Bez połączenia z internetem albo bez WebGL mapa mówi, że nie może się narysować; reszta tekstu zostaje.
 
+## 6c. Tablica — ```board (2026-12-28)
+
+Kiedy ważne jest, **jak rzeczy się trzymają**: dwie strony i to, co je łączy; zwykłe zdanie i zamiast niego prawdziwe; schody, droga z wyborem, argument z zarzutem, spojrzenie z kilku stron. Rysunek sam mierzy słowa, prowadzi linie obok nich i układa się na nowo na wąskim ekranie. Też `tablica`, `tafel`.
+
+````
+```board poles Cisza przed odpowiedzią
+short: Cisza należy do rozmowy
+left: pytam
+middle #m: cisza
+right: słyszę
+underLeft: mówię, co wiem
+#m leads-to #o: dopiero wtedy
+underRight #o: odpowiadam
+```
+
+```board chain
+- burza
+- robią, co umieją
+- budzą Go
+```
+
+```board table Dwa sposoby
+|            | fale     | Ten w łodzi |
+| na co patrzę | na wodę | na Niego    |
+| co rośnie  | strach   | odwaga      |
+```
+````
+
+- **Pierwsze słowo to forma**, potem tytuł. Formy i ich miejsca: `guide-boards` („The forms with their places”).
+- Wiersz to `miejsce: słowa`; `-` bierze pierwsze miejsce formy. Najwyżej trzy krótkie wiersze słów na rzecz.
+- `#nazwa` po miejscu nazywa element, `#a leads-to #b: słowo` łączy dwa (rodzaje połączeń: `guide-boards`). `@0.3` albo `@1885` ustawia na skali, `@0.2,0.8` w polu, `~1` wcina zdanie podrzędne.
+- Wiersz wcięty należy do tego nad nim. `short: …` to myśl w jednym zdaniu. `up` sprawia, że schody rosną.
+- Wiersze z `|` robią tabelę: pierwszy nazywa kolumny, pierwsza komórka wiersza jest jego pytaniem. Zamiast wierszy może stać JSON schematu.
+- To rysunek w tekście: nie ma kart, propozycji ani nagrania. Tablice, które mają być wspólne dla wielu tekstów, stoją w bazie wiedzy (`guide-boards`).
+- Zwykły przebieg pól ze strzałkami to dalej `diagram` (§4), podział to `tree` (§5), daty to `timeline` (§6).
+
 ## 7. Gdzie to działa i co z tego wynika
 
 - Wszędzie, gdzie stoi zapis: pola `"markup"`, akapity `"blocks"`, `"explanation"` i treść pytania, slajdy, kroki przebiegu, teksty Biblioteki i Skryptorium. Podgląd w edytorze pokazuje grafikę od razu; przycisk „Wstaw grafikę” wstawia przykład.

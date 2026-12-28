@@ -77,6 +77,10 @@ What each import may do, in short (the descriptions say it in full):
   `::: pominięte {źródło= powód=}`; the ZIP package (`scriptorium.json` + files, `"package"` on file fields) through
   Import / eksport, `check_import` and `start_upload`. Chapter „Archiwum autora" from `scriptorium/sermons/archiveFormat.ts`;
   examples `example-sermon-tafla-2026-06-07`, `example-sermon-droga`, `example-sermon-rodzaje-tekstow`.
+- **scriptorium — a sermon on boards** (2026-12-28, [SCRIPTORIUM.md](SCRIPTORIUM.md) → "A sermon walks through its boards"): on a `text`
+  `boards`, `issues`; on a `delivery` `passages`, `cues` (the text of a VTT, SRT or Whisper JSON; kept as exact times) and on a question `from`, `to`, `heard`, `likely` for a
+  word probably misheard. The base's part of the same document has the list `boards` (merged by `id`, `"items$": "replace"`) beside
+  its entities. Everything waits as a proposal; a file without `boards` never deletes boards.
 - **scriptorium — passages, kinds, one import for both parts** (2026-12-06, C49, [WORK.md](WORK.md)) — a node's
   `passages` (id, kind, `at` = the exact words, `plan`, `says`, `refs` to a source / part / entry) merge by id, then by
   identical `at`; an import sets only `proposal`, `proposalNote`, `proposalAt`, never a verdict. The project carries

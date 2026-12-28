@@ -926,7 +926,8 @@ export class CogitaLibrary {
    */
   selectContext(): SelectContext {
     return {
-      entities: () => this.learningEntities(),
+      /* 2026-12-28 — a base with nothing but boards: "all entries" are its cards and questions, not an empty list */
+      entities: () => { const learning = this.learningEntities(); return learning.length > 0 ? learning : this.entities(); },
       material: (kind) => this.material(kind),
       entity: (id) => this.entity(id),
       look: this.look,

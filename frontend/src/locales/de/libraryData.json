@@ -425,6 +425,14 @@
       "forSome": {
         "what": "Ein Teil, den nur einige lesen dürfen: die Worte eines Liedes, ein voller Text, die Notizen der Leitung",
         "how": "eine Ergänzung im engeren Kreis, an einer benannten offenen Stelle des weiteren Textes (der nur eine Beschreibung behält); sie ändert nie die Worte des weiteren"
+      },
+      "boards": {
+        "what": "Ein Gedanke in wenigen Worten, eine Frage, die Menschen stellen, eine Tafel, die zeigt, wie Gedanken zusammenhängen",
+        "how": "Karten, Fragen und Tafeln einer Wissensbasis (guide-boards), einmal für alle Predigten: eine umbenannte Karte heißt überall so; beim Lernen nie gefragt"
+      },
+      "passages": {
+        "what": "Wo in einer Aufnahme welcher Gedanke gesagt wurde",
+        "how": "\"passages\" des Vortrags (von, bis, die Worte, das Element der Tafel), die beantworteten Fragen als \"issues\" des Textes (guide-sermon); Vorschläge, bis ich sie annehme"
       }
     }
   },

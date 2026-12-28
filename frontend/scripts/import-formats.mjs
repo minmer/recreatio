@@ -501,7 +501,7 @@ const GUIDES = 'src/app/scriptorium/sermons/guides.json';
 let sermonGuidesMade = null;
 async function sermonGuides(fill) {
   const read = async (name) => fill((await readFile(`../templates/${name}`, 'utf8')).replace(/\r\n/g, '\n'));
-  sermonGuidesMade = { sermon: await read('sermons/kazanie-AI.md'), boards: await read('cogita/tablice-AI.md') };
+  sermonGuidesMade = { sermon: await read('sermons/kazanie-AI.md'), boards: await read('cogita/tablice-AI.md'), kinds: JSON.parse(await readFile('../templates/cogita/tablice.json', 'utf8')).kinds };
   return sermonGuidesMade;
 }
 

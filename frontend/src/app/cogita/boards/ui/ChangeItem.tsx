@@ -13,7 +13,7 @@ import { dateWords } from '../../../scriptorium/sermon';
 import { askAgainWrites, pointingAt, type Written } from '../../../scriptorium/sermons/passages/check/checkAnswers';
 import { sendAnswer, writtenBases } from '../../../scriptorium/sermons/passages/check/send';
 import type { SaidAll } from '../../../scriptorium/sermons/passages/said';
-import { readTemplatePlaces } from '../../../pages/motion/scene/scheme/templates';
+import { templateOf } from '../../../pages/motion/scene/scheme/templates';
 import { openedLibraryWrites } from '../../../library/library';
 import { patternKeys } from '../../schema';
 import type { CogitaLibrary } from '../../store';
@@ -85,7 +85,7 @@ export function ChangeItem({ base, said, writings, board, item }: { base: BoardB
           const stay = stays(all, to, id!);
           const drop = stay === to ? id! : to;
           const label = nameOf(base, drop);
-          const place = (form: string): string => readTemplatePlaces(world.book, form)[0] ?? '';
+          const place = (form: string): string => templateOf(world.book, form).places[0]?.name ?? '';
           return [{ store, ...(thing.card === undefined ? joinBoards(all, stay, drop, { label, place }) : joinEntries(all, stay, drop, { label })) }, ...askAgainWrites(writings, pointingAt(said, [drop], world), t('boards.change.askJoined', { name: label, with: nameOf(base, stay) }))];
         })} />
       )}
@@ -93,7 +93,7 @@ export function ChangeItem({ base, said, writings, board, item }: { base: BoardB
         const entry = lib.entry(thing.card!);
         const key = wordsKey(lib, thing.card!);
         if (entry === undefined || key === null) return [];
-        const data = Object.fromEntries(Object.entries(withoutShown(entry.data)).filter(([k]) => !k.startsWith('_')));
+        const data = Object.fromEntries(Object.entries(withoutShown(entry.data)).filter(([k]) => k === '_kinds' || !k.startsWith('_')));
         return [...inBase(thing.card!, (all) => splitCard(all, thing.card!, { id: newId(), kind: entry.kind, data: { ...data, [key]: words } }, places)), ...askAgainWrites(writings, pointingAt(said, [thing.card!], world), t('boards.change.askSplit', { name, new: words }))];
       })} />}
     </section>

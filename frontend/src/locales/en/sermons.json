@@ -166,7 +166,11 @@
     "summary": "Prepare with an AI",
     "lead": "Copy the request into your own chat with an AI (attach the recording if there is no transcript yet) and paste its answer here. Everything it proposes waits for your check.",
     "import": "Import as proposals",
-    "checkNow": "Proposals are marked — check them one by one."
+    "checkNow": "Proposals are marked — check them one by one.",
+    "guides": "For a chat with an AI that is not connected",
+    "guidesSay": "Both guides (for a sermon and for boards), the forms and connections, and your questions, cards and boards as they are now. Give it to the chat together with the subtitle file of the recording.",
+    "guidesCopy": "Copy guides and overview",
+    "guidesSave": "Save as one file"
   },
   "missing": {
     "recording": "no recording",

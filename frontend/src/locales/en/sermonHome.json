@@ -184,7 +184,8 @@
     "held": {
       "one": "held {count}×:",
       "other": "held {count}×:"
-    }
+    },
+    "answers": "All answers to this question"
   },
   "blocks": {
     "none": "No building blocks yet. In the plan editor, \"Make a block from this\" turns points into one.",

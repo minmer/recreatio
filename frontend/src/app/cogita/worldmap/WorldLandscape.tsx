@@ -44,6 +44,7 @@ import { useWorlds, WorldsSection } from '../WorldLinks';
 import { baseWorldViewOf } from '../classes/subWorld';
 import { CopyAddress } from '../pointsHere/CopyAddress';
 import { QuestionsHere } from '../pointsHere/QuestionsHere';
+import { BoardsHere } from '../pointsHere/BoardsHere';
 import { TextsHere } from '../pointsHere/TextsHere';
 import { fullAddress, towerHash } from '../pointsHere/towerAddress';
 import { FlagIcon } from '../WorldMap';
@@ -1899,7 +1900,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               tasks={mm.draw.tasks ?? null} portals={portals} modeLit={mm.draw.lit ?? null}
               intercept={mm.intercept} onChoose={onChoose} focusOn={following ? focusOn : null} wayRoute={wayRoute} wayPick={wayPick} wayStep={mm.intercept == null && !following ? wayStep : null} ways={mm.intercept == null && !following ? waysNow.ways : null}
               {...(resume === undefined ? {} : { initial: resume })}
-              towerExtra={(id) => <>{readingAt(id)}<WorldsSection data={lib.entry(id)?.data} compact /><QuestionsHere targets={[id]} /><TextsHere targets={[id]} /><CopyAddress address={fullAddress(towerHash(href, id, viewKey, baseWorldViewOf(lib)), window.location)} /></>} outerNeeds={outerNeeds} corner={fullButtons} onDrawn={onDrawn}
+              towerExtra={(id) => <>{readingAt(id)}<WorldsSection data={lib.entry(id)?.data} compact /><QuestionsHere targets={[id]} /><BoardsHere target={id} /><TextsHere targets={[id]} /><CopyAddress address={fullAddress(towerHash(href, id, viewKey, baseWorldViewOf(lib)), window.location)} /></>} outerNeeds={outerNeeds} corner={fullButtons} onDrawn={onDrawn}
               {...(onPick !== null || following ? {} : { enterItem: (kind: 'lab' | 'story' | 'lesson', id: string, how?: 'walker') => enterThing(kind, id, 'enter', how === 'walker') })}
               {...(canTeach && teachChoice === 'lead' && !following && BUILT.lessons ? { teachStory: (id: string) => { window.location.hash = href('lekcje', id).replace(/^#/, ''); } } : {})}
               {...(labStagesOnMap === null ? {} : { labStages: labStagesOnMap })} {...(labLevels === null ? {} : { labLevels })} book={mapBook} />}

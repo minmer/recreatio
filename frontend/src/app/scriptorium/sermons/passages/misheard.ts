@@ -46,6 +46,16 @@ export function heardAt(data: EntryData, heard: string, from: number): { readonl
   return best === null ? null : { start: best.start, end: best.end };
 }
 
+/** Where `heard` stands among words that are shown, nearest to a moment (ms); `to` 0: nowhere. */
+export function heardAmong(words: readonly { readonly word: string; readonly at: number }[], heard: string, near: number): { readonly from: number; readonly to: number } {
+  const wanted = heard.split(/\s+/).map(foldWord).filter((w) => w !== '');
+  let best = { from: 0, to: 0, away: Infinity };
+  if (wanted.length === 0) return best;
+  const folded = words.map((w) => foldWord(w.word));
+  for (let i = 0; i + wanted.length <= folded.length; i += 1) { const away = Math.abs(words[i]!.at - near); if (away < best.away && wanted.every((w, k) => folded[i + k] === w)) best = { from: i, to: i + wanted.length, away }; }
+  return best;
+}
+
 /** The new words in the place of the old, with the sign that closed the old ones and their capital letter. */
 function fitting(old: string, words: string): string {
   const close = /[.,;:!?…”"»)]+$/u.exec(old)?.[0] ?? '';

@@ -51,31 +51,31 @@ These spoken words are worth much: they belong on the board, marked as not said 
 ## 5. What you do, step by step
 
 ### Step 1: read
-First the whole map (over MCP: `get_boards`, all pages), the vocabulary and the context notes (`get_sermons`), then the transcript twice: once for the thought, once for the words. Collect misheard words, above all where a missing "not" turns the meaning.
+First the whole map (over MCP: `get_boards`, all pages; without a connection it stands in the file the author gave you, after the guides), the vocabulary and the context notes (`get_sermons`), then the transcript twice: once for the thought, once for the words. Collect misheard words, above all where a missing "not" turns the meaning.
 
 ### Step 2: understand
 Answer for yourself in one sentence each:
 - What is this sermon **about**, so that somebody who searches for it and listens would say: yes, that was treated?
 - What is its **centre**? A subject, the Gospel, one verse, a feast, a rite, a person?
-- Which subjects are really **discussed**, and which are only touched? Only the first become issues of the sermon.
+- Which subjects are really **discussed**, and which are only touched? Only the first become issues of the sermon; one that merely flashes by stays out.
 - Which questions are answered **without ever being asked**?
 
 There may be two main subjects, several main boards and many side boards. Subjects are labels, not necessarily headings.
 
 ### Step 3: cut into passages
-From the times of the VTT, exactly: `from` is the start of the first word, `to` the end of the last (over MCP: `get_cues`). The app itself adds half a second of air on both sides when it plays. Each passage gets labels, and they may lie on top of each other:
+From the times of the VTT, exactly: `from` is the start of the first word, `to` the end of the last (over MCP: `get_cues`; without a connection: from the VTT itself, `00:04:12.500` is 252.5). The app itself adds half a second of air on both sides when it plays. Each passage gets labels, and they may lie on top of each other:
 
 | Label | Says |
 |---|---|
 | **what it does** | explanation, example, witness, question, thesis, story, appeal, attention |
 | **which thought** | the card on the board |
 | **which issue, and how important for it** | *core*: without it one does not understand the answer · *support*: helps · otherwise it belongs elsewhere |
-| **what must be heard first** | the passage it depends on |
+| **what it needs** | the passage without which it would be misunderstood: usually an earlier one, for a provocation its later resolution |
 
 - One explanation may be scattered: it starts, ten sentences of something else follow, it goes on.
 - One and the same passage is core for one issue and unimportant for another.
 - One thought has **a list of places**, all equal.
-- **Provocation and resolution.** Many preachers provoke first and resolve afterwards. The sentence that makes people sit up and its resolution belong into one passage, or the second is `needed` by the first. Such a sentence is never offered alone, and gets a context note.
+- **Provocation and resolution.** Many preachers provoke first and resolve afterwards. The sentence that makes people sit up and its resolution belong into one passage; if too much lies between them, make two and let the provocation name its resolution in `needs`. Such a sentence is never offered alone, and gets a context note (11).
 
 ### Step 4: hang it into the map
 For every thought ask first: does it exist already? Under another name? Only then make a new card. An example belongs to the statement behind it, not to its costume: for example, a doctor with a hard diagnosis and a plumber with an expensive bill are the same card in two dresses (*the truth is needed so that something can become better*).
@@ -99,7 +99,7 @@ Name the connections and their kind. Mark which of them are really **spoken** in
 - Every card marked as said: did he really say that, or is it your conclusion?
 - Does the general wording fit his other sermons on it?
 - Listen in your mind to the core passages alone: is the answer understandable, and is it still what he meant?
-- `check_import`, until nothing is left.
+- `check_import`, until nothing is left. Without a connection the app runs the same check when the author imports the file; then go once more through every `ref`, every place of a form, every `id` in `on`, `links` and `needs`, and every quote with its time.
 
 ### Step 9: hand over
 One JSON (`collection-set`), and at most ten lines for the author: main and side subjects, what is new on the map, what you were unsure of, where a piece is missing.
@@ -122,7 +122,7 @@ If something was not discussed, take the most probable and say so. Do not ask hi
 3. The places to listen to: one tap plays exactly that place, he answers, the next one comes.
 4. What is not from him: mine / not mine / I say it differently.
 
-So prepare the import for this minute: few open points, each with its exact place and two or three possible answers.
+So prepare the import for this minute: few open points, each with its exact place. The app offers the answers itself (as it stands, the likely words, his own words).
 
 ## 8. What the listener sees
 
@@ -204,11 +204,48 @@ In the parent one sees two steps and a line to the other side. Opened, the board
 
 ## 11. Writing it down
 
-One file in the format `collection-set`: the part `knowledge` with cards, issues and boards (`guide-boards` 10), the part `scriptorium` with the sermon. For a sermon that is stored already, send only its `id` (or `key`) with the new fields; everything else stays.
+One file in the format `collection-set`: the part `knowledge` with cards, issues and boards (`guide-boards` 10), the part `scriptorium` with the sermon. 
 
-**On the text**: `boards` in the order in which the sermon walks through them, and `issues`. `"main"` is really treated, `"side"` touched or a help.
+**The whole file, as small as it can be.** `circles` says for whom; `suggest` is `public`, `members` or `private`; the author chooses the real place at the import. One circle is enough for one sermon. If the base is still empty, the part `knowledge` also carries `kinds`.
 
-**On the delivery**: `cues` = the subtitle file as text (or `vttPackage` with a ZIP), `passages`, and in `questions` the misheard words.
+```json set
+{ "format": "recreatio/collection-set", "version": 1, "name": "One sermon",
+  "circles": [ { "id": "all", "name": "Everybody", "suggest": "public", "belongsTo": [] } ],
+  "parts": [
+    { "circle": "all", "part": "knowledge", "document": {
+        "format": "recreatio.cogita.course", "version": 1, "name": "Boards",
+        "entities": [
+          { "ref": "@zag/mapa", "kind": "@tablice/zagadnienie", "data": { "pytanie": "Po co mapa, skoro znam drogę?", "szukane": ["zgubić się"] } },
+          { "ref": "@mysl/znana-droga", "kind": "@tablice/mysl", "data": { "nazwa": "znam drogę", "rola": "zarzut" } },
+          { "ref": "@mysl/objazd", "kind": "@tablice/mysl", "data": { "nazwa": "aż do objazdu", "rola": "odpowiedz" } } ],
+        "boards": [
+          { "ref": "@tab/mapa", "name": "Po co mapa?", "short": "Znana droga kończy się przy pierwszym objeździe", "about": ["@zag/mapa"], "depth": 1,
+            "form": "question", "items": [
+              { "id": "znam", "place": "usual", "card": "@mysl/znana-droga" },
+              { "id": "objazd", "place": "answer", "card": "@mysl/objazd" } ] } ] } },
+    { "circle": "all", "part": "scriptorium", "document": {
+        "format": "recreatio/scriptorium", "version": 1,
+        "entries": [
+          { "kind": "text", "key": "kazanie-mapa", "data": {
+              "title": "Mapa", "date": "2031-01-05", "status": "final", "kinds": ["sunday"], "audience": ["adults"], "topics": ["droga"], "summary": "Po co mapa komuś, kto zna drogę.",
+              "boards": [ { "board": "@tab/mapa", "role": "main" } ], "issues": [ { "issue": "@zag/mapa", "role": "main" } ] } },
+          { "kind": "delivery", "key": "mapa-niedziela", "data": {
+              "texts": ["@kazanie-mapa"], "date": "2031-01-05", "occasion": "Niedziela", "audience": "dorośli",
+              "transcript": "[0:01] Mapy nie potrzebuję, przecież znam drogę. Tak mówi każdy, aż do pierwszego objazdu.",
+              "cues": "WEBVTT\n\n00:00:01.200 --> 00:00:04.000\nMapy nie potrzebuję, przecież znam drogę.\n\n00:00:04.300 --> 00:00:07.900\nTak mówi każdy, aż do pierwszego objazdu.",
+              "passages": [
+                { "id": "p1", "from": 1.2, "to": 4.0, "quote": "Mapy nie potrzebuję", "on": ["@tab/mapa#znam"], "kinds": ["attention"], "issues": [ { "issue": "@zag/mapa", "role": "support" } ], "needs": ["p2"] },
+                { "id": "p2", "from": 4.3, "to": 7.9, "quote": "Tak mówi każdy", "on": ["@tab/mapa#objazd"], "kinds": ["explanation"], "issues": [ { "issue": "@zag/mapa", "role": "core" } ] } ],
+              "corrections": [ { "id": "c1", "at": "0:01", "quote": "Mapy nie potrzebuję", "was": "Alone it sounds like his own opinion", "right": "He repeats what others say; the next sentence answers it", "kind": "context" } ] } } ] } } ] }
+```
+
+The words of the fields are in the author's language, as his cards are, and so are the ten lines. The `name` of a document only names the file; the author chooses the base when he imports.
+
+Values of `kinds`: <!--sermon-kinds-->. Of `audience`: <!--audiences-->. For a sermon that is stored already, send only its `id` (or `key`) with the new fields; everything else stays.
+
+**On the text**: `title`, `date`, `status` (`idea`, `draft`, `revision`, `final`), `summary` in a sentence or two, `topics` as the author writes them, `boards` in the order in which the sermon walks through them, and `issues`. `"main"` is a centre of the sermon, `"side"` is discussed as well, or helps. List every board the passages point to, a passing one as `"side"`. A side board may hang in no parent; the sermon leads to it.
+
+**On the delivery**: `texts` with the text it belongs to, `date`, `occasion`, `place`, `audience`, `transcript` (paragraphs that begin with their time, `[4:12]`), `cues` = the subtitle file as text (or `vttPackage` with a ZIP), `passages`, in `corrections` the context notes (`"kind": "context"`; `at`: the second in which the quoted words begin, `"6:12"`, from the cues; `was`: how the words sound alone, `right`: what was meant), and in `questions` the misheard words.
 
 | A passage | |
 |---|---|
@@ -218,8 +255,8 @@ One file in the format `collection-set`: the part `knowledge` with cards, issues
 | `on` | what is being spoken of: `"@tab/…#item"`, or `"@tab/…#item/element"` for an element of `inside`; several are allowed |
 | `kinds` | <!--spoken-kinds--> |
 | `issues` | `[{ "issue": "@zag/…", "role": "core" }]`: `core` or `support` |
-| `needs` | ids of passages one must have heard first |
-| `own` | the concrete words of this sermon for the card, short: "400 thousand" |
+| `needs` | ids of passages without which this one is misunderstood; they are played with it, and what those need too, in the order of the recording |
+| `own` | the concrete words of this sermon for the card, short: "400 thousand". With several places in `on` they belong to the first card |
 | `links` | connections that grow while this is said: `"@tab/…#l1"` |
 | `caption` | a few words beneath the board while it is said |
 | `doubt` | only when you are not sure: one sentence, what the author should listen for. It becomes a place to listen to |
@@ -235,6 +272,8 @@ A misheard word is an open point of the delivery: `{ "id", "text", "from", "to",
   "questions": [ { "id": "h1", "text": "Is a small word missing here?", "from": 30.1, "to": 33.4, "heard": "it leaves me cold", "likely": "it does not leave me cold" } ] }
 ```
 
-**How the author's minute is built from this.** Subjects come from `issues`, the board in small from `boards`, the places to listen to from `doubt` and the misheard words, "what is not from him" from cards that no passage carries. So set `doubt` rarely and precisely, and let no card stand without a passage unless the author's other texts carry it.
+**How the author's minute is built from this.** Subjects come from `issues`, the board in small from `boards`, the places to listen to from `doubt` and the misheard words, "what is not from him" from cards that no passage carries. So set `doubt` rarely and precisely, and let no card stand without a passage unless the author's other texts carry it. The passages need not cover the whole recording, and one that answers no issue has no `issues`.
+
+**When he speaks about a gap.** If this sermon says what a `gap` was waiting for, make an ordinary card of his words, with its passage, and name it in the ten lines; the gap itself stays until he removes it. If he only says that he does not know, hang the passage on the gap with a `doubt`.
 
 **Check it** with `check_import` (format `collection-set`, `collection` = the base when several are shared). It compares every quote with its time, every item and connection with its board, and says when the core of an answer needs a passage that is missing. A complete made-up example: `example-sermon-boards`.

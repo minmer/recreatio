@@ -166,7 +166,11 @@
     "summary": "Mit einer KI vorbereiten",
     "lead": "Kopiere den Auftrag in deinen eigenen KI-Chat (hänge die Aufnahme an, wenn es noch kein Transkript gibt) und füge die Antwort hier ein. Alles Vorgeschlagene wartet auf deine Prüfung.",
     "import": "Als Vorschläge übernehmen",
-    "checkNow": "Vorschläge sind markiert — prüfe sie einzeln."
+    "checkNow": "Vorschläge sind markiert — prüfe sie einzeln.",
+    "guides": "Für ein Gespräch mit einer KI ohne Verbindung",
+    "guidesSay": "Beide Anleitungen (für eine Predigt und für Tafeln), die Formen und Verbindungen und deine Fragen, Karten und Tafeln, wie sie jetzt sind. Gib es dem Gespräch zusammen mit der Untertiteldatei der Aufnahme.",
+    "guidesCopy": "Anleitungen und Übersicht kopieren",
+    "guidesSave": "Als eine Datei speichern"
   },
   "missing": {
     "recording": "keine Aufnahme",

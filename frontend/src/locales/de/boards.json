@@ -110,5 +110,29 @@
   },
   "here": {
     "title": "Tafeln dazu"
+  },
+  "change": {
+    "title": "Ändern",
+    "label": "Wort hier",
+    "words": "Worte überall",
+    "other": "Andere Karte",
+    "same": "Dasselbe wie…",
+    "split": "In zwei teilen",
+    "labelSays": "So heißt es auf dieser Tafel. Leer: die eigenen Worte.",
+    "wordsSays": "Ändert sich auf jeder Tafel.",
+    "otherBase": "Sie liegen in zwei verschiedenen Wissensbasen und können darum nicht eins werden.",
+    "joinSays": "„{goes}“ wird eins mit „{stays}“. Es bleiben diese Worte: „{stays}“.",
+    "join": "Zusammenlegen",
+    "asked": {
+      "one": "{count} Passage zeigt darauf und wird neu gefragt:",
+      "other": "{count} Passagen zeigen darauf und werden neu gefragt:"
+    },
+    "noneAsked": "Keine Passage zeigt darauf.",
+    "askJoined": "„{name}“ wurde eins mit „{with}“. Passt es noch?",
+    "askSplit": "Aus „{name}“ wurden zwei; die zweite ist „{new}“. Welche ist hier gemeint?",
+    "splitSays": "„{name}“ bleibt. Die Worte der zweiten:",
+    "staysOld": "bleibt, wie es ist",
+    "staysNew": "hier steht die neue",
+    "staysBoth": "hier stehen beide"
   }
 }

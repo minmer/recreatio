@@ -32,6 +32,7 @@ import { emptySays, loadedStores } from '../library/libraryStore';
 import { referenceIndex } from '../library/refIndex';
 import { hitHref, hitTitle, isBooksStore, whereText } from '../library/refLabels';
 import { openedLibraryKind } from '../library/library';
+import { BoardsHere } from './pointsHere/BoardsHere';
 import { TextsHere } from './pointsHere/TextsHere';
 import { Loading } from '../ui/Loading';
 import { WORK_READY, WorkButton, type WorkState } from '../ui/WorkButton';
@@ -189,6 +190,7 @@ export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
         {existing !== undefined && isSlideEntity(lib, existing.id) && <div className="cg-card" data-entry-slide=""><SlideActions lib={lib} entity={existing} /></div>}
         {existing !== undefined && <Backlinks entity={existing} onOpen={onOpen} />}
         {/* 2026-12-25 (Common goal, package 2) — „Where I spoke about this": the texts of the Scriptorium that point here, as in a tower's „More". */}
+        {existing !== undefined && <BoardsHere target={existing.id} className="cg-card" />}
         {existing !== undefined && <TextsHere targets={[existing.id]} className="cg-card" />}
         {/* 2026-11-05 (Prompt 24) — „W innych światach": die Ziele dieses Eintrags dort, mit Stand (der Autor sieht auch zerwane). */}
         {existing !== undefined && <WorldsSection data={existing.data} />}
