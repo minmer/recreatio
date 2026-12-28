@@ -1,4 +1,4 @@
-.lit-home { --lit-accent: var(--wk-accent,#79582d); }
+.lit-home { min-width: 0; max-width: 100%; --lit-accent: var(--wk-accent,#79582d); }
 .lit-eyebrow { font-size: var(--wk-text-sm); color: var(--wk-muted,#716b61); }
 .lit-controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin: 1rem 0; }
 .lit-controls .wk-field { flex: 1 1 180px; min-width: 0; }

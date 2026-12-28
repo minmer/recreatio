@@ -64,10 +64,10 @@
     "crossed": "Tablica „{board}” {screen}: połączenie {list} przechodzi przez słowa ({over}). Inne miejsce dla jednego z końców albo inna forma.",
     "small": "Tablica „{board}” {screen}: nie mieści się; żeby zobaczyć ją całą, słowa {list} miałyby {px} px wysokości. Krótsze podpisy, mniej elementów albo część na osobnej tablicy.",
     "rest": {
-      "one": "{count} kolejna tablica nie została sprawdzona na ekranach, bo plik jest duży.",
-      "few": "{count} kolejne tablice nie zostały sprawdzone na ekranach, bo plik jest duży.",
-      "many": "{count} kolejnych tablic nie zostało sprawdzonych na ekranach, bo plik jest duży.",
-      "other": "{count} kolejnej tablicy nie sprawdzono na ekranach, bo plik jest duży."
+      "one": "{count} kolejna tablica nie została sprawdzona na ekranach, bo zabrakło czasu. Przy mniejszej liczbie tablic naraz sprawdzą się wszystkie.",
+      "few": "{count} kolejne tablice nie zostały sprawdzone na ekranach, bo zabrakło czasu. Przy mniejszej liczbie tablic naraz sprawdzą się wszystkie.",
+      "many": "{count} kolejnych tablic nie zostało sprawdzonych na ekranach, bo zabrakło czasu. Przy mniejszej liczbie tablic naraz sprawdzą się wszystkie.",
+      "other": "{count} kolejnej tablicy nie sprawdzono na ekranach, bo zabrakło czasu. Przy mniejszej liczbie tablic naraz sprawdzą się wszystkie."
     }
   }
 }

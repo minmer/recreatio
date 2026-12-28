@@ -58,8 +58,8 @@
     "crossed": "Tafel „{board}“ {screen}: Die Verbindung {list} läuft durch Wörter ({over}). Ein anderer Platz für eines ihrer Enden oder eine andere Form.",
     "small": "Tafel „{board}“ {screen}: Sie passt nicht; um sie ganz zu sehen, wären die Wörter von {list} nur {px} px hoch. Kürzere Beschriftungen, weniger Elemente oder ein Teil davon auf einer eigenen Tafel.",
     "rest": {
-      "one": "{count} weitere Tafel wurde nicht auf den Bildschirmen geprüft, weil die Datei gross ist.",
-      "other": "{count} weitere Tafeln wurden nicht auf den Bildschirmen geprüft, weil die Datei gross ist."
+      "one": "{count} weitere Tafel wurde nicht auf den Bildschirmen geprüft, weil die Zeit nicht reichte. Mit weniger Tafeln auf einmal werden alle geprüft.",
+      "other": "{count} weitere Tafeln wurden nicht auf den Bildschirmen geprüft, weil die Zeit nicht reichte. Mit weniger Tafeln auf einmal werden alle geprüft."
     }
   }
 }

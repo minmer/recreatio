@@ -58,8 +58,8 @@
     "crossed": "Board “{board}” {screen}: the connection {list} runs through words ({over}). Another place for one of its ends, or another form.",
     "small": "Board “{board}” {screen}: it does not fit; to see all of it at once, the words of {list} would be {px} px high. Shorter labels, fewer elements, or a part of it on a board of its own.",
     "rest": {
-      "one": "{count} more board was not tried on the screens, because the file is large.",
-      "other": "{count} more boards were not tried on the screens, because the file is large."
+      "one": "{count} more board was not tried on the screens, because there was no time left. Checking fewer boards at once shows them all.",
+      "other": "{count} more boards were not tried on the screens, because there was no time left. Checking fewer boards at once shows them all."
     }
   }
 }

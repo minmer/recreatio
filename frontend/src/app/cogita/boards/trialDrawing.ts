@@ -15,7 +15,8 @@ import { schemeOf, type BoardLookup } from './boardScheme';
 import { spelled } from '../../pages/motion/scene/scheme/spelled';
 
 const SCREENS = [{ key: 'phone', width: 390, height: 640 }, { key: 'sideways', width: 844, height: 350 }, { key: 'desktop', width: 1280, height: 680 }] as const;
-const TIME_MS = 2500;
+/** A browser needs about 5 ms for a board, the check of the service (Jint) and a busy machine many times that. */
+const TIME_MS = 10_000;
 const NAMES = 4;
 
 export function tryDrawings(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds' | 'entities' | 'docs' | 'removals'>, time = TIME_MS): string[] {
