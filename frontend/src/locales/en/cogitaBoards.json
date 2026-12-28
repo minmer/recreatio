@@ -38,12 +38,13 @@
       "other": "{count} cards and boards stay: the file has no list \"boards\", so it does not speak about them."
     },
     "refused": "Not asked again, because you said no to it: {list}. A better thought needs a name of its own.",
-    "guide": "See guide-boards."
+    "guide": "See guide-boards.",
+    "asideInside": "Board “{board}”, item \"{item}\": an \"aside\" shows only its name; its \"inside\" is not seen."
   },
   "format": {
     "s01": "BOARDS (\"boards\"): a board arranges cards and other boards. It says WHAT is connected and how, never where something stands or how large it is. Read guide-boards before writing one.",
-    "s02": "Keys: \"ref\" (lasting), \"name\", \"short\" (the thought in one sentence), \"about\" (the issues it treats), \"depth\" 1 to 3, \"form\", \"up\" (stairs that rise), \"columns\" and \"rows\" [{ \"id\", \"name\" }] for a table, \"items\", \"links\", \"variants\" [{ \"id\", \"name\", \"labels\": { \"<item>\": \"…\" } }].",
-    "s03": "An item: { \"id\", \"place\", and one of \"card\": \"@…\", \"board\": \"@…\", \"part\": \"a piece of the text\" }, also \"label\", \"role\", \"at\", \"level\", \"joint\". A board in a board may carry \"inside\": { \"form\", \"items\": [{ \"id\", \"of\": \"<item of the child>\", \"label\" }], \"links\" }.",
+    "s02": "Keys: \"ref\" (lasting), \"name\", \"short\" (the thought in one sentence), \"about\" (the issues it treats), \"depth\" 1 to 3, \"form\", \"up\" (stairs that rise), \"signs\": false (without ≙ in match), \"columns\" and \"rows\" [{ \"id\", \"name\", \"sign\": \"+\" or \"=\" before this column }] for a table, \"items\", \"links\", \"variants\" [{ \"id\", \"name\", \"labels\": { \"<item>\": \"…\" } }].",
+    "s03": "An item: { \"id\", \"place\", and one of \"card\": \"@…\", \"board\": \"@…\", \"part\": \"a piece of the text\" }, also \"label\", \"role\", \"at\", \"level\", \"joint\", \"weight\": \"main\" (at most one). The place \"aside\" exists in every form: a quiet name beside the board, at most two. A board in a board may carry \"inside\": { \"form\", \"items\": [{ \"id\", \"of\": \"<item of the child>\", \"label\" }], \"links\", \"flat\": true (a block of this board, no level of its own) }.",
     "s04": "A connection: { \"id\", \"from\", \"to\", \"kind\", \"label\" }; its ends are items, or \"item/element of inside\". Kinds: {kinds}.",
     "s05": "Forms and their places: {forms}.",
     "s06": "An import changes a board only where the file names something: other fields stay, items and connections are matched by \"id\", { \"id\": \"a\", \"remove\": true } takes one out, \"items$\": \"replace\" takes the list of the file alone. A row with \"template\" and \"layout\" instead of \"items\" adds a form to this base.",

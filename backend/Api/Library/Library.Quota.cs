@@ -67,7 +67,7 @@ public static partial class Library
     }
 
     /// <summary>Bleibt auf dem Laufwerk der Dateien genug frei für <paramref name="needed"/> Bytes mehr?</summary>
-    private static bool DiskRoom(IConfiguration config, long needed) => DiskFits(FreeBytes(FileRoot(config)), needed, KeepFree(config));
+    internal static bool DiskRoom(IConfiguration config, long needed) => DiskFits(FreeBytes(FileRoot(config)), needed, KeepFree(config));
 
     private static string GbText(long bytes) => (bytes / (double)Gb).ToString("0.#", CultureInfo.InvariantCulture);
 
@@ -85,7 +85,7 @@ public static partial class Library
     }
 
     /// <summary>Der Datenträger des Dienstes ist voll — nicht dasselbe wie eine volle Bibliothek.</summary>
-    private static Task FailDiskFull(HttpContext ctx)
+    internal static Task FailDiskFull(HttpContext ctx)
     {
         ctx.Response.StatusCode = StatusCodes.Status507InsufficientStorage;
         return ctx.Response.WriteAsJsonAsync(new

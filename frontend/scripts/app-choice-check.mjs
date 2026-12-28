@@ -96,7 +96,7 @@ check('die Wertung bleibt (nicht richtig, teilweise)', [outcome.correct, outcome
   check('tidyQuestion behält es, füllt nichts dazu', [QT.tidyQuestion(question([]).data).correct, 'correct' in QT.tidyQuestion(question(undefined).data)], [[], false]);
   check('was fehlt: ohne correct ein Hinweis, mit [] keiner', [QT.questionProblems(question(undefined).data).length, QT.questionProblems(question([]).data).length], [1, 0]);
   /* Der Import sagt, wenn "correct" fehlt — nicht bei einer Abstimmung. */
-  const warned = (data) => W.generatorImportWarnings({ kind: () => undefined, entity: () => undefined }, { kinds: [], entities: [{ id: 'q1', kinds: ['question'], data }], docs: [] }).length;
+  const warned = (data) => W.generatorImportWarnings({ kind: () => undefined, entity: () => undefined, docs: () => [] }, { kinds: [], entities: [{ id: 'q1', kinds: ['question'], data }], docs: [] }).length;
   check('Import: many ohne correct wird genannt; mit [] nicht, für eine Abstimmung nicht', [warned(question(undefined).data), warned(question([]).data), warned({ ...question(undefined).data, use: 'lesson' })], [1, 0, 0]);
   check('Fingerabdruck der Antwort (Lernen für eine Aufgabe): nicht leer, je Frage ihrer', [TE.answerSig(question([]).data) !== '', TE.answerSig(question(undefined).data), TE.answerSig({ ...question([]).data, options: ['X', 'Y'] }) !== TE.answerSig(question([]).data)], [true, '', true]);
 }

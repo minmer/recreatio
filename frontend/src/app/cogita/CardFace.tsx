@@ -37,6 +37,7 @@ import { StatementCard } from '../library/markupView';
 import { blocksField } from './statements';
 import { TexText } from '../ui/tex/Tex';
 import { VisualInQuestion } from '../library/visualPlace';
+import { useCrossOut } from './crossOut';
 import { answerWords, CHOICE_CLASS, CHOICE_GLYPH, choiceMark, choiceWords, noneWords, type ChoiceMark } from './choiceMarks';
 import { baseLang, type Lang } from './lang';
 import { motionWords } from './motionWords';
@@ -305,6 +306,8 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
   /* 2026-11-01 — eine Datumsantwort, die sich nicht lesen liess: gesagt, nicht gezählt. */
   const [unread, setUnread] = useState(false);
   const [many, setMany] = useState<ReadonlySet<number>>(new Set());
+  /* 2026-12-28 — options the learner crossed out (held, right-clicked): a note for the one who thinks, never part of the answer. */
+  const crossed = useCrossOut(`${card.key}:${card.fingerprint}`, (i) => setMany((was) => (was.has(i) ? togglePick(was, i) : was)));
   const [order, setOrder] = useState<readonly string[]>([]);
   const [pairing, setPairing] = useState<Pairing>(NO_PAIRS);
   const [flipped, setFlipped] = useState(false);
@@ -457,6 +460,10 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
       const picked = pickedOf(a.options, reveal === undefined ? chosen : reveal.given) ?? many;
       const toggle = (i: number) => setMany((was) => togglePick(was, i));
       const noPick = picked.has(NONE_OF_THESE);
+      const isOut = (i: number) => !shut && crossed.out.has(i);
+      const box = (i: number) => (picked.has(i) ? '☑' : isOut(i) ? '☒' : '☐');
+      const outNote = (i: number) => (isOut(i) ? <span className="cg-sr"> — {t('cogitaLearn.choice.out')}</span> : null);
+      const hold = (i: number) => (shut ? {} : { ...crossed.holdOf(i), title: t('cogitaLearn.choice.outHow'), 'data-choice-out': isOut(i) ? '1' : '0' });
       const noneMark = reveal === undefined ? null : choiceMark(a.correct.length === 0, noPick);
       return (
         <div className={`cg-answer${revealed}`}>
@@ -466,10 +473,10 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
               const m = reveal === undefined ? null : choiceMark(a.correct.includes(i), picked.has(i));
               const g = m === null ? '' : CHOICE_GLYPH[m];
               const button = (
-                <button key={i} type="button" className={`cg-option${m === null ? (picked.has(i) ? ' is-on' : '') : CHOICE_CLASS[m]}`} aria-pressed={picked.has(i)} disabled={shut}
-                  data-choice={m ?? undefined} onClick={() => toggle(i)}>
-                  <span aria-hidden>{picked.has(i) ? '☑' : '☐'}</span>
-                  <span className="cg-option-text">{pictured && <OptionDrawing text={card.optionDrawings?.[i] ?? ''} identity={`${card.key}:o${i}`} />}<RichText text={a.options[i] ?? ''} />
+                <button key={i} type="button" className={`cg-option${m === null ? (picked.has(i) ? ' is-on' : isOut(i) ? ' is-out' : '') : CHOICE_CLASS[m]}`} aria-pressed={picked.has(i)} disabled={shut}
+                  data-choice={m ?? undefined} {...hold(i)} onClick={(e) => { if (crossed.tapped(i, e)) toggle(i); }}>
+                  <span aria-hidden>{box(i)}</span>
+                  <span className="cg-option-text">{pictured && <OptionDrawing text={card.optionDrawings?.[i] ?? ''} identity={`${card.key}:o${i}`} />}<RichText text={a.options[i] ?? ''} />{outNote(i)}
                     {(m === 'missed' || m === 'left') && <span className={`cg-option-note${m === 'left' ? ' is-quiet' : ''}`}>{words[m]}</span>}
                   </span>
                   {m !== null && g !== '' && <span className="cg-option-mark" aria-label={words[m]}>{g}</span>}
@@ -479,10 +486,10 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
               return note === null ? button : <div key={i} className="cg-option-cell">{button}{note}</div>;
             })}
             {/* 2026-12-26 — „nichts davon": an every „many" question (its presence never gives the answer away), last in the group. */}
-            <button type="button" className={`cg-option cg-option-none${noneMark === null ? (noPick ? ' is-on' : '') : CHOICE_CLASS[noneMark]}`} aria-pressed={noPick} disabled={shut}
-              data-choice-none={noneMark ?? ''} onClick={() => toggle(NONE_OF_THESE)}>
-              <span aria-hidden>{noPick ? '☑' : '☐'}</span>
-              <span className="cg-option-text">{none.button}{noneMark === 'missed' && <span className="cg-option-note">{none.missed}</span>}</span>
+            <button type="button" className={`cg-option cg-option-none${noneMark === null ? (noPick ? ' is-on' : isOut(NONE_OF_THESE) ? ' is-out' : '') : CHOICE_CLASS[noneMark]}`} aria-pressed={noPick} disabled={shut}
+              data-choice-none={noneMark ?? ''} {...hold(NONE_OF_THESE)} onClick={(e) => { if (crossed.tapped(NONE_OF_THESE, e)) toggle(NONE_OF_THESE); }}>
+              <span aria-hidden>{box(NONE_OF_THESE)}</span>
+              <span className="cg-option-text">{none.button}{outNote(NONE_OF_THESE)}{noneMark === 'missed' && <span className="cg-option-note">{none.missed}</span>}</span>
               {noneMark !== null && CHOICE_GLYPH[noneMark] !== '' && <span className="cg-option-mark" aria-label={words[noneMark]}>{CHOICE_GLYPH[noneMark]}</span>}
             </button>
           </div>

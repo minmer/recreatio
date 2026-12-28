@@ -958,6 +958,8 @@
     "wrongAnswer": "zła odpowiedź",
     "none": "Żadna z tych odpowiedzi",
     "noneMissed": "to była dobra odpowiedź — żadna z nich nie pasuje",
+    "out": "oznaczona przez ciebie jako błędna",
+    "outHow": "Przytrzymaj (albo kliknij prawym przyciskiem lub naciśnij Delete), aby oznaczyć jako błędną — to tylko notatka dla ciebie",
     "all": "Zaznacz wszystko, co jest prawdą — mogą to być wszystkie odpowiedzi, niektóre albo żadna"
   },
   "home": {

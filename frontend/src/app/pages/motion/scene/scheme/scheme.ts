@@ -11,7 +11,7 @@
  * The forms are data (`templates.json`), the connections too (`relations.json`).
  */
 
-import { ARROWS, FALLBACK, RELATION, splitPlace, templateOf, type BoardTemplate, type Sign, type TemplateBook } from './templates';
+import { ARROWS, ASIDE, FALLBACK, RELATION, splitPlace, templateOf, type BoardTemplate, type Sign, type TemplateBook } from './templates';
 
 export interface SchemeLink {
   readonly id: string;
@@ -21,7 +21,8 @@ export interface SchemeLink {
   readonly kind: string;
   readonly label?: string;
 }
-export interface Axis { readonly id: string; readonly name: string }
+/** `sign` (columns): what stands between this one and the one before it, in every row. */
+export interface Axis { readonly id: string; readonly name: string; readonly sign?: '+' | '=' }
 
 /** What a sign beside a word may say; the drawing knows only how each one looks. */
 export type SchemeMark = 'new' | 'changed' | 'gap' | 'own';
@@ -42,6 +43,10 @@ export interface SchemeItem {
   readonly at?: number | readonly [number, number];
   readonly level?: number;
   readonly joint?: string;
+  /** What weighs most on this board: one step larger. At most one. */
+  readonly weight?: 'main';
+  /** Its child is a block of this board, not a level: in the size of the parent, under a small heading. */
+  readonly flat?: boolean;
   /** Another scheme that stands in this place, in its own form; `opens`: what a click goes into. */
   readonly child?: Scheme;
   readonly opens?: string;
@@ -56,6 +61,8 @@ export interface Scheme {
   readonly short?: string;
   readonly form: string;
   readonly up?: boolean;
+  /** `false`: the signs a form sets between its pairs are left out. */
+  readonly signs?: false;
   readonly columns: readonly Axis[];
   readonly rows: readonly Axis[];
   readonly items: readonly SchemeItem[];
@@ -69,13 +76,17 @@ export const ELEMENT_MAX = 66;
 export const ITEMS_MAX = 7;
 export const ARROW_KINDS_MAX = 3;
 export const NET_MAX = 7;
+/** Quiet words beside a board; blocks on it (its own form is one). */
+export const ASIDE_MAX = 2; export const BLOCKS_MAX = 3;
+/** Things that stand in the form itself: neither beside it nor a block of their own. */
+export const ownThing = (x: { readonly place: string; readonly flat?: boolean }): boolean => x.flat !== true && x.place !== ASIDE;
 
 /** What the check reads: a scheme, or a board before its cards are looked up. */
 export interface SchemeShape {
   readonly form: string;
   readonly columns: readonly Axis[];
   readonly rows: readonly Axis[];
-  readonly items: readonly { readonly id: string; readonly place: string; readonly part?: string }[];
+  readonly items: readonly { readonly id: string; readonly place: string; readonly part?: string; readonly weight?: 'main'; readonly inside?: { readonly form: string; readonly flat?: boolean } }[];
   readonly links: readonly SchemeLink[];
 }
 /** `key` in `scheme.check.*`; `stop`: it would be drawn wrongly without a word. */
@@ -98,20 +109,26 @@ export function checkScheme(s: SchemeShape, book: TemplateBook, words: (id: stri
   if (!known) hint('formUnknown', { form: s.form, fallback: FALLBACK });
   const ids = new Set<string>();
   const counts = new Map<string, number>();
+  const own = s.items.filter((x) => ownThing({ place: x.place, ...(x.inside?.flat === true ? { flat: true } : {}) }));
   for (const x of s.items) {
     if (ids.has(x.id)) stop('itemTwice', { item: x.id });
     ids.add(x.id);
+    if (!own.includes(x)) continue;
     const name = splitPlace(x.place).name;
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   for (const x of s.items) {
-    if (known) placeOf(s, template, x, ids, hint);
+    if (known && own.includes(x)) placeOf(s, template, x, ids, hint);
     const text = words(x.id);
     if (text.length > ELEMENT_MAX && x.part === undefined) hint('long', { item: x.id, text: text.slice(0, 40), count: text.length, max: ELEMENT_MAX });
   }
   if (known) for (const p of template.places) { const n = counts.get(p.name) ?? 0; if (p.max !== undefined && n > p.max) hint('placeFull', { place: p.name, count: n, max: p.max, form: s.form }); }
-  const own = s.items.filter((x) => x.part === undefined).length;
-  if (own > ITEMS_MAX && template.axes !== true) hint('many', { count: own, max: ITEMS_MAX });
+  const count = own.filter((x) => x.part === undefined).length;
+  if (count > ITEMS_MAX && template.axes !== true) hint('many', { count, max: ITEMS_MAX });
+  const [asides, flats, weights] = [s.items.filter((x) => x.place === ASIDE), s.items.filter((x) => x.inside?.flat === true), s.items.filter((x) => x.weight === 'main')];
+  if (asides.length > ASIDE_MAX) hint('asideMany', { count: asides.length, max: ASIDE_MAX });
+  if (flats.length + (own.length > 0 ? 1 : 0) > BLOCKS_MAX) hint('blocksMany', { count: flats.length + (own.length > 0 ? 1 : 0), max: BLOCKS_MAX });
+  if (weights.length > 1) hint('weightTwice', { list: some(weights.map((x) => x.id)) });
   if (s.items.length === 0) hint('empty');
   /* the connections */
   const there = (end: string): boolean => { if (ids.has(end)) return true; const { name, of } = splitPlace(end); return of !== '' && ids.has(name) && inner(name).includes(of); };

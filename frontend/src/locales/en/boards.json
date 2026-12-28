@@ -31,8 +31,9 @@
   "said": {
     "not": "Not said yet",
     "here": "Said in this sermon",
-    "elsewhere": "Said elsewhere",
-    "waits": "to be checked"
+    "elsewhere": "Not said in this sermon, but elsewhere",
+    "waits": "to be checked",
+    "notHere": "Not said in this sermon"
   },
   "depth": {
     "one": "Simple",
@@ -134,5 +135,13 @@
     "staysOld": "stays as it is",
     "staysNew": "the new one stands here",
     "staysBoth": "both stand here"
+  },
+  "thoughts": {
+    "one": "{count} thought is waiting for you",
+    "other": "{count} thoughts are waiting for you"
+  },
+  "movement": {
+    "show": "Show the movement",
+    "stop": "Stop the movement"
   }
 }

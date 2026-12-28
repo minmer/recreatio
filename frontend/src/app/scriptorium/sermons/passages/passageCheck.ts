@@ -5,20 +5,22 @@
  * <code>
  *   errors     a passage without a beginning and an end, or that ends before it begins · outside the recording · an item or a connection
  *              the board does not have
- *   warnings   without a target · the first words do not stand there (with the nearest place) · `needs` nobody finds · a board that is not
- *              among the boards of the text · an issue that is not among the issues of the text
+ *   warnings   without a target · the first words do not stand there (with the nearest place) · `needs` nobody finds · an issue that is not
+ *              among the issues of the text · too many boards, or one the main board does not lead to (`homeCheck.ts`)
  * </code>
  */
 
 import { t } from '../../../core/i18n';
 import { itemsOf, str, type EntryData } from '../../../library/libraryKinds';
+import type { Board } from '../../../cogita/boards/boardModel';
 import { cuesField, quoteAt, readCues, timedWords, type TimedWord } from './cues';
+import { homeProblems } from './homeCheck';
 import { readPassage, SPOKEN_ALL } from './passages';
 
 /** What the check has to know of a board a passage names: by its written name ("@tab/x") or id; `null`: it is not there; `undefined`: cannot be told. */
 export interface BoardNames { readonly name: string; readonly items: ReadonlySet<string>; readonly links: ReadonlySet<string> }
 export type FindBoard = (token: string) => BoardNames | null | undefined;
-export interface PassageLook { readonly board: FindBoard; /** The id behind a written name; the name itself when nobody knows it. */ readonly idOf: (token: string) => string }
+export interface PassageLook { readonly board: FindBoard; /** The id behind a written name; the name itself when nobody knows it. */ readonly idOf: (token: string) => string; /** The board itself, by its id, for the way through the boards. */ readonly view?: (id: string) => Board | undefined }
 
 const time = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const tokenOf = (v: unknown): string => (Array.isArray(v) ? tokenOf(v[0]) : typeof v === 'string' ? v.trim() : '');
@@ -80,6 +82,7 @@ export function passageProblems(title: string, d: EntryData, text: EntryData | u
   if (words.length === 0) say(warnings, 'noCues');
   if (strange.size > 0) say(warnings, 'issueElsewhere', { list: [...strange].join(', ') });
   if (odd.size > 0) say(warnings, 'kinds', { list: [...odd].join(', '), all: [...SPOKEN_ALL].join(', ') });
+  warnings.push(...homeProblems(title, d, text, look, length));
 
   return { errors, warnings };
 }

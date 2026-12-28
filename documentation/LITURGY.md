@@ -207,16 +207,35 @@ One view for every text, read or sung from a distance: `#/workspace/library/<col
 - **What is never cut** (`steps.ts`): a stanza, a verse of a psalm with both halves, a line of an exchange, a paragraph of a reading. A refrain stands once in the text and comes back after every stanza unless `performance` says another order.
 - **How large** (`fit.ts`, pure): „farther" shows one step as large as it goes, the refrain with it if both fit; „nearer" the whole text in one to four columns, only while its letters stay large enough. The limit is measured against the shorter side of the screen. A line breaks only if a smaller size does not avoid it; a step that is too long even then is divided at the end of a line near its middle and says „1/2".
 - **No controls on it**: arrows, space, page keys (a presenter's remote), a tap on the right or left half. A tap at the very top, or `s`, opens the settings of this screen (kept on the device); `b` or `.` darkens it. The screen of the device stays awake.
+- **Sheet music on the screen** (2026-12-28, `SheetView.tsx`, `sheets.ts`): where a song has a piece with sheet music (`words` of the piece), `m` or the settings change between the words and the pages. A piece or a score of the Library has its own address, `#/workspace/library/<collection>/<entry>/ekran`, and begins with the sheet music. Two pages stand side by side where they fit, else one; on a phone lying on its side a page takes the whole width and goes on in slices. How a file becomes pages: MUSIC.md, „Sheet music as pages".
 - Measured by `app-liturgy-show-check` over all shapes of songs (2 to 12 lines, short and long, with and without a refrain): „farther" uses 86 % of the fuller side at 1280×720 and 1920×1080, 87 % at 1024×768, 91 % on a phone upright; „nearer" 78 to 86 % of the width.
+
+## Share by link (2026-12-28, `show/ShareWindow.tsx`)
+
+One button at every text, hour, song, songbook, piece and score: a link, its QR code, „Copy the link". Whoever opens it needs **no account and no access to the area**. The key stands behind `#` and never reaches the service, which keeps sealed bytes only. Two ways:
+
+| | At their own pace | I lead |
+| --- | --- | --- |
+| what happens | everybody reads, turns pages and uses the screen view for themselves (`doc.own`) | „Together" below: the others see the place, the page and the view (words or sheet music) of whoever leads |
+| ends after | a day, a week, a month | 15 minutes to 4 hours |
+| who may give it | who writes in every collection it takes from | who reads there |
+| open at one time | 20 per host | 5 per host |
+
+- **Sheet music goes along** as pictures of pages, made in the browser of the sender and sealed there again under a key of its own per page (`derive(key of the link, session and file)`; every piece of 1 MiB knows its file, its number and whether it is the last). At most 100 MB in one link, said before sending. All pages are made first, then sent with a percentage; a break or „Cancel" takes the half link away. The receiver fetches a page when it is needed. More than eight files (a songbook) are not chosen by themselves. What cannot be drawn is named; it stays out, or goes as the file itself, and then the window says that the other browser shows it with buttons of its own.
+- **At the service** (no migration): a session of kind `together`; `ends_at` is set only for „At their own pace" (`joinDays`, 1 to 31). The pages lie as files in `<Cogita:FileDirectory>/together/<session>/` (`Cogita.TogetherFiles.cs`) and go with the session; the clock takes away what is past its time and folders nobody owns. Like the Library's files they are not in the database backup.
+- **My open links**, at the foot of the window, from every area: the link again, and „End", which deletes the sealed text and pages at once. A dead or ended link says so and leaves nothing on the device.
+- **What is still closed** (below) is named with its collection. Whoever writes there opens exactly these editions and scores with the same press that makes the link, after a sentence saying what that means; whoever does not write is told who can. Closing an edition or a score later does not end links that are open; „End" does.
+- The receiver has no print and no download button. A picture of what one sees can always be taken; the app does not pretend otherwise.
+- Checked by `app-share-link-check`, `app-liturgy-choice-check` and `TogetherChecks`.
 
 ## Together (2026-12-27, migration 0161, `#/razem`)
 
 One leads, the others follow by a link, a QR code or a short code, **without an account**: they see the text and the marked line, on their phones and on the big screen (`#/razem?…&screen=1`, a window of its own). It is a session of the one live system (`cogita/live.ts`, kind `together`, `Cogita.Together.cs`), no second one.
 
-- **What travels**: the finished text once, in sealed pieces; then only the place (part, step, line). The key stands in the link behind `#`. The short code has twelve characters: six find the session at the service, six open the key on the device (PBKDF2). The service holds sealed bytes and sees no word, no title and no place.
-- **What the leader does**: a tap marks a line; next and back go by step; „Only the page" takes the mark away; „Pause" darkens the big screens; „End" deletes the session with its text. The tab that leads can be reloaded. A session whose tab is gone can be ended from the „Together" window of any text of that area.
+- **What travels**: the finished text once, in sealed pieces; then only the place (part, step, line; with sheet music the file and the page). The key stands in the link behind `#`. The short code has twelve characters: six find the session at the service, six open the key on the device (PBKDF2). The service holds sealed bytes and sees no word, no title and no place.
+- **What the leader does**: a tap marks a line; next and back go by step; „Only the page" takes the mark away; „Pause" darkens the big screens; „End" deletes the session with its text. The tab that leads can be reloaded. A session whose tab is gone can be ended under „My open links" in any „Share by link" window.
 - **What a follower may do**: read, scroll away and come back. A follower sends nothing, and has no printing.
-- **Who may be shown it**: an edition is closed until its owner opens it on its page („Show live to invited people", `permitted_usage: live`, how many devices `live_devices`, 30 without another number). An import never changes that switch of an edition that stands there. The service has its own list (`library_live`): a request naming an edition that is not open is refused, whoever wrote it. It cannot see what is inside the sealed text; that a closed text is not sent under the name of an open one is a matter of the app.
+- **Who may be shown it**: an edition is closed until its owner opens it on its page („Show live to invited people", `permitted_usage: live`, how many devices `live_devices`, 30 without another number). An import never changes that switch of an edition that stands there. The service has its own list (`library_live`): a request naming an edition that is not open is refused, whoever wrote it. Since 2026-12-28 the same holds for sheet music: a score has the switch „This sheet music may be shown to people I invite" on its page in the Library, kept by the service alone. It cannot see what is inside the sealed text; that a closed text is not sent under the name of an open one is a matter of the app.
 - **Limits**: 15 minutes to 4 hours; at most five open sessions of one host; 1 to 500 devices, the smallest number of the editions used. A session of a collection one only reads belongs to one's own area.
 - **Load, measured with 100 devices on one computer**: with a WebSocket 80 requests a minute together, a new place on all devices after 22 ms; without one 477 requests and 100 attempts to connect a minute, half of the devices after 6.5 s, the last after 12.6 s. A device that was offline catches up about a second after its line is back.
 
@@ -236,7 +255,7 @@ The tab **Songs** of a collection finds a song by number, first line or any line
 | `materials[0]` `hour` | `url`: the address of an hour of a certain day, composed when it is shown |
 | `text` | a text of my own |
 
-Its page (`…/scriptorium/<id>/<songbook>`) shows the list: drag a row, or use the arrow keys on its handle; change number, version, stanzas and heading; add songs, an hour, a text, a heading. „On the screen" and „Together" run the whole selection from the first to the last, `/piesn/<node>` one song; a text that cannot be read here is left out and said. „Print a booklet" (A5, A4) has a list of contents and never cuts a stanza; an edition without `print` refuses. „Finished" puts it on the shelf (entrance „Songbooks", LIBRARY.md), where the search finds its songs by number and by line. „All fields" is the ordinary editor.
+Its page (`…/scriptorium/<id>/<songbook>`) shows the list: drag a row, or use the arrow keys on its handle; change number, version, stanzas and heading; add songs, an hour, a text, a heading. „On the screen" and „Share by link" run the whole selection from the first to the last, `/piesn/<node>` one song; a text that cannot be read here is left out and said. „Print a booklet" (A5, A4) has a list of contents and never cuts a stanza; an edition without `print` refuses. „Finished" puts it on the shelf (entrance „Songbooks", LIBRARY.md), where the search finds its songs by number and by line. „All fields" is the ordinary editor.
 
 ## Offline and output
 

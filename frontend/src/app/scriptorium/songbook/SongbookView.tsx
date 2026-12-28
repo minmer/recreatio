@@ -22,8 +22,11 @@ import { openPrint, printBooklet } from '../../library/liturgy/export';
 import { liturgyStores, roomById, roomOfStore, storeById } from '../../library/liturgy/rooms';
 import { DEFAULT_CONTEXT, HOURS, type Hour } from '../../library/liturgy/schema';
 import { DocView } from '../../library/liturgy/show/DocView';
-import { editionIn, ShowActions } from '../../library/liturgy/show/ShowActions';
+import { editionIn } from '../../library/liturgy/show/share';
+import { ShowActions } from '../../library/liturgy/show/ShowActions';
+import { useOwnBook } from '../../library/liturgy/show/ownSheets';
 import { ShowScreen } from '../../library/liturgy/show/ShowScreen';
+import type { ShowSource } from '../../library/liturgy/show/source';
 import { START, stanzaNames } from '../../library/liturgy/show/steps';
 import { viewPath } from '../../routes';
 import { ask, askText } from '../../ui/dialogs';
@@ -53,7 +56,7 @@ export function SongbookView({ me, store, library, book, trail }: BookProps) {
   if (page === 'ekran') {
     const back = here(...(nodeId === undefined ? [] : ['piesn', nodeId]));
     if (whole.source === null) return <><p className="wk-note">{t('songbook.nothing')}</p><a href={here()}>{t('songbook.back')}</a></>;
-    return <ShowScreen doc={whole.source.doc} begin={{ ...START, part: whole.partAt.get(nodeId ?? '') ?? 0 }} onClose={() => go(back)} />;
+    return <BookScreen source={whole.source} part={whole.partAt.get(nodeId ?? '') ?? 0} onClose={() => go(back)} />;
   }
   if (page === 'piesn') {
     const at = items.findIndex((i) => i.node.id === nodeId);
@@ -87,6 +90,10 @@ function SongPage({ me, store, library, items, at, title, choices, here }: { me:
 
 /* -- The list ------------------------------------------------------------------------------------------ */
 
+function BookScreen({ source, part, onClose }: { source: ShowSource; part: number; onClose: () => void }) {
+  const { doc, book } = useOwnBook(source);
+  return doc === null ? null : <ShowScreen doc={doc} book={book} begin={{ ...START, part }} onClose={onClose} />;
+}
 function List({ me, store, library, book, items, title, whole, here }: { me: Me; store: LibraryStore; library: OpenLibrary; book: LibEntry; items: readonly Item[]; title: string; whole: ReturnType<typeof showOf>; here: (...rest: string[]) => string }) {
   const t = useT(), writes = library.writes && store.own(book.id) !== undefined;
   const [query, setQuery] = useState(''), [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null), [adding, setAdding] = useState(false), [said, setSaid] = useState('');

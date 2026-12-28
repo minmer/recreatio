@@ -234,7 +234,10 @@ Use them so: **in a path**, when a graphic helps at all, the base graphic, which
 - **`"difficulty"` — how hard the answer is to find** for the learner in `settings.audience` who has just walked the path. 1 is ordinary; 0.7–0.9 means that he only recognises something; 1.3–1.5 means several steps of thought, a trap, or two things from different places to join; 2 and more is only for the few hardest.
 - **Keep the two apart.** Long but simple raises only `"time"`, short but tricky only `"difficulty"`.
 
-**Calculator and mode on every question that asks for a number — a must.** Write `"calculator"` (`true`, `false` or a key set, guide-kits 13.8) and `"mode"`, which says how the number is meant: `"estimate"` (a rough value is enough; give the question a `"tolerance"` that fits), `"mental"` (in the head) or `"calculator"`. The learner sees it as a quiet word beside the field and knows what is expected before he begins. With `"estimate"` and `"mental"` belongs `"calculator": false`: then there is no calculator button.
+**Calculator on every question that asks for a number — a must; mode only where something is calculated.** First decide which kind of number it is:
+
+- **A known amount** — how old somebody was, in which year, how many there were: the learner knows it or does not, there is nothing to calculate. Write `"calculator": false` and **no `"mode"`**. "In your head" beside "How old was Abraham?" would only confuse.
+- **A number to be worked out:** write `"calculator"` (`true`, `false` or a key set, guide-kits 13.8) and `"mode"`, which says how it is meant: `"mental"` (calculated in the head), `"estimate"` (a rough value is enough; give the question a `"tolerance"` that fits) or `"calculator"`. The learner sees it as a quiet word beside the field and knows what is expected before he begins. With `"estimate"` and `"mental"` belongs `"calculator": false`: then there is no calculator button.
 
 | Question | `time` | `difficulty` |
 |---|---|---|
@@ -479,7 +482,7 @@ Without teacher mode a learner never sees a lesson-only story, and a story for b
 
 Not every lesson needs every step, and the order may follow the topic. It is good to begin with a question instead of a lecture.
 
-**Class questions** show the teacher what the class thinks: votes, predictions ("Which ball lands first?"), opinions.
+**Class questions** show the teacher what the class thinks: votes and predictions ("Which ball lands first?"). Each has a right answer (`correct`): a question without one makes no card, and the step that asks it is passed over. **An opinion without a right answer is a `choice` step**, not a question: `of` (what it is about), `"hold": true`, options with `label` and `hint`, and `"ask"` for your own line above them (guide-stories, part 8); the class votes on it all the same.
 - Separate question entries with `"use": "lesson"` and **without `about`**: they belong to no tower and never appear in a tower's run, its levels, reviews or the learner's knowledge. `get_world_checks` reports a class question inside a tower (`question.classInTower`).
 - One decision, four options, and every wrong option a typical preconception of the class with a tag, each with its explanation step.
 - Never use a tower question as a class question, and never a class question as an understanding question.

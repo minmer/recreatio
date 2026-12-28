@@ -6,11 +6,13 @@
 
 import { t } from '../core/i18n';
 import { rngOf } from './cardBasics';
+import { generatorProblem, questionCard } from './cards';
 import { drawInstance, readParamsSpec, RESERVED_NAMES, shownNames, specErrors, type GenWorld, type ParamsSpec } from './generator';
 import { readGraph } from './graph';
 import type { DocKind } from './kinds';
-import { isPredict, readUse, stepEntryOf } from './modes';
-import { choicesOf, noneRight } from './questionTypes';
+import { readUse, stepEntryOf } from './modes';
+import { planGraphicLookup, planWithKits } from './questionGraphic';
+import { choicesOf, noneRight, questionProblems } from './questionTypes';
 import type { Entity, KindDef, Lookup } from './schema';
 import type { CogitaLibrary } from './store';
 
@@ -79,21 +81,56 @@ function probe(spec: ParamsSpec, world: GenWorld, salt: string): { failed: numbe
  * 2026-12-26 — „KILKA Z KILKU" OHNE RICHTIGE: fehlt "correct", gibt die Frage keine Karte — und das war still. Ist keine der Möglichkeiten
  * richtig, sagt es die leere Liste (`noneRight`). Nicht gemeint: Fragen für eine Abstimmung (`use: lesson`, eine Vorhersage im Ablauf)
  * und gebundene Fragen (`scope`: was für sie gilt, prüft `layers/layerChecks.ts`).
+ * 2026-12-28 — a question that a story asks is not said here a second time: its step says it (`noCardReason`, `json.ts` `flowIssues`).
  */
-function openMany(plan: PlanPart): string[] {
-  const predicted = new Set(plan.docs.flatMap((d) => (d.kind === 'flow' ? readGraph(d.data.graph).nodes.filter(isPredict).map(stepEntryOf) : [])));
+function openMany(lib: CogitaLibrary, plan: PlanPart): string[] {
+  const replaced = new Set(plan.docs.map((d) => d.id));
+  const flows = [...plan.docs.filter((d) => d.kind === 'flow'), ...lib.docs('flow').filter((d) => !replaced.has(d.id))];
+  const asked = new Set(flows.flatMap((d) => readGraph(d.data.graph).nodes.filter((n) => n.type === 'question').map(stepEntryOf)));
   return plan.entities.flatMap((e) => {
     const d = e.data;
-    if (!e.kinds.includes('question') || d.form !== 'many' || d.scope !== undefined || readUse(d.use) === 'lesson' || predicted.has(e.id)) return [];
+    if (!e.kinds.includes('question') || d.form !== 'many' || d.scope !== undefined || readUse(d.use) === 'lesson' || asked.has(e.id)) return [];
     const { options, correct } = choicesOf(d);
     if (options.length < 2 || correct.length > 0 || noneRight(d)) return [];
     return [t('cogitaData.questionProblem.manyOpen', { name: t('cogitaData.generator.question', { name: clip(typeof d.prompt === 'string' ? d.prompt : e.id, 60) }) })];
   });
 }
 
+/**
+ * 2026-12-28 — MAKES A QUESTION A CARD, asked the way a story asks it (`FlowPlayer` `contentOfLibrary`: seed 'flow', the entries, kits and
+ * graphics as they stand after the import)? `null`: yes, or it is no question; otherwise why not, with what to do. Without a card the
+ * learner reads that the question is not here, and the story goes on as if the answer were right — `flowIssues` names every such step.
+ */
+export function noCardReason(lib: CogitaLibrary, plan: PlanPart): (id: string) => string | null {
+  const known = new Map<string, string | null>();
+  let world: GenWorld | null = null;
+  const worldNow = (): GenWorld => (world ??= {
+    ...plannedWorld(lib, plan),
+    graphic: planGraphicLookup(plan.docs, (ref) => lib.namedGraphic(ref, false), (name) => lib.kit(name)),
+    withKits: planWithKits(plan.docs, (name) => lib.kit(name))
+  });
+  const why = (id: string): string | null => {
+    const e = worldNow().look.entity(id);
+    if (e === undefined || !e.kinds.includes('question')) return null;
+    let made = false;
+    try { made = questionCard(e, 'flow', worldNow()) !== null; } catch { /* a question the player cannot read either */ }
+    if (made) return null;
+    const d = e.data;
+    if (d.form === 'one' || d.form === 'many') {
+      const c = choicesOf(d);
+      if (c.options.length >= 2 && c.correct.length === 0) return `${t('cogitaData.import.noCardOpinion')}${d.form === 'many' ? ` ${t('cogitaData.import.noCardNone')}` : ''}`;
+    }
+    return generatorProblem(e, 'flow', worldNow()) ?? questionProblems(d)[0] ?? t('cogitaData.import.noCardOther');
+  };
+  return (id) => {
+    if (!known.has(id)) known.set(id, why(id));
+    return known.get(id) ?? null;
+  };
+}
+
 /** DIE WARNUNGEN der Generatoren eines geplanten Imports (und Fragen „kilka z kilku" ohne Antwort) — leer: alles gut. */
 export function generatorImportWarnings(lib: CogitaLibrary, plan: PlanPart): string[] {
-  const out: string[] = openMany(plan);
+  const out: string[] = openMany(lib, plan);
   let world: GenWorld | null = null;
   const worldNow = (): GenWorld => (world ??= plannedWorld(lib, plan));
   for (const e of plan.entities) {

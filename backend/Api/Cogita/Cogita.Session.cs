@@ -252,7 +252,9 @@ public static partial class Cogita
         string? SessionId, string? AreaId, string? LibraryId, string? Kind, int Epoch, string? TitleSealed, string? HostRoleId,
         string? PagePath, string? JoinHash, bool JoinCode, DateTimeOffset? EndsAt, int? JoinMinutes = null,
         /* 2026-12-27 (0161) — only `together`: the entries of the editions shown, and at most how many devices. */
-        IReadOnlyList<string>? Texts = null, int? MaxDevices = null);
+        IReadOnlyList<string>? Texts = null, int? MaxDevices = null,
+        /* 2026-12-28 — only `together`: everybody at their own pace, for so many days (without: led, at most 4 hours). */
+        int? JoinDays = null);
 
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -349,12 +351,15 @@ public static partial class Cogita
         }
 
         int? maxDevices = null;
+        /* 2026-12-28 — a link everybody reads at their own pace: its end stands in ends_at, which a led one leaves empty (Cogita.Together.cs). */
+        DateTimeOffset? ownPace = kind == Together && body.JoinDays is { } days ? OwnPaceUntil(DateTimeOffset.UtcNow, days) : null;
         if (kind == Together)
         {
             if (joinHash is null) { await Fail(ctx, StatusCodes.Status400BadRequest, "Bez linku nikt nie dołączy."); return; }
-            var gate = await TogetherGateAsync(connection, new Caller(who.Value.AccountId, mine), body.Texts, ctx.RequestAborted);
+            var gate = await TogetherGateAsync(connection, new Caller(who.Value.AccountId, mine), body.Texts, ownPace is not null, ctx.RequestAborted);
             if (gate.Message is not null) { await Fail(ctx, gate.Status, gate.Message); return; }
-            if (await OpenTogetherAsync(connection, host, ctx.RequestAborted) >= MaxOpenTogether) { await Fail(ctx, StatusCodes.Status429TooManyRequests, $"Prowadzisz już {MaxOpenTogether} takich spotkań — zakończ któreś."); return; }
+            var most = ownPace is null ? MaxOpenTogether : MaxOpenOwnPace;
+            if (await OpenTogetherAsync(connection, host, ownPace is not null, ctx.RequestAborted) >= most) { await Fail(ctx, StatusCodes.Status429TooManyRequests, ownPace is null ? $"Prowadzisz już {most} takich spotkań — zakończ któreś." : $"Masz już {most} otwartych linków — zakończ któryś."); return; }
             maxDevices = Math.Clamp(Math.Min(body.MaxDevices ?? 30, gate.Devices ?? MostDevices), 1, MostDevices);
         }
 
@@ -369,7 +374,7 @@ public static partial class Cogita
         }
 
         /* 2026-12-23 (§14.6) — Link und Code leben ab jetzt so lange, wie gewählt (höchstens 4 h), nie länger. */
-        DateTimeOffset? joinUntil = joinHash is not null || body.JoinCode ? JoinUntilFrom(DateTimeOffset.UtcNow, body.JoinMinutes) : null;
+        DateTimeOffset? joinUntil = ownPace is not null ? ownPace : joinHash is not null || body.JoinCode ? JoinUntilFrom(DateTimeOffset.UtcNow, body.JoinMinutes) : null;
         string? code = null;
         for (var attempt = 0; attempt < 10; attempt++)
         {
@@ -390,7 +395,7 @@ public static partial class Cogita
             insert.Parameters.AddWithValue("@page", (object?)pagePath ?? DBNull.Value);
             insert.Parameters.Add("@hash", System.Data.SqlDbType.VarBinary, 32).Value = (object?)joinHash ?? DBNull.Value;
             insert.Parameters.AddWithValue("@code", (object?)code ?? DBNull.Value);
-            insert.Parameters.AddWithValue("@ends", (object?)body.EndsAt ?? DBNull.Value);
+            insert.Parameters.AddWithValue("@ends", (object?)(kind == Together ? ownPace : body.EndsAt) ?? DBNull.Value);
             try
             {
                 await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
@@ -409,10 +414,10 @@ public static partial class Cogita
         }
 
         /* The column of 0161 is only touched by its own kind: everything else works before the migration has run. */
-        if (maxDevices is { } most)
+        if (maxDevices is { } atMost)
         {
             await using var limit = new SqlCommand("UPDATE app.cogita_session SET max_devices = @most WHERE id = @id;", connection);
-            limit.Parameters.AddWithValue("@most", most);
+            limit.Parameters.AddWithValue("@most", atMost);
             limit.Parameters.AddWithValue("@id", id);
             await limit.ExecuteNonQueryAsync(ctx.RequestAborted);
         }

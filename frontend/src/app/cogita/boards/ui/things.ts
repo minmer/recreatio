@@ -3,6 +3,7 @@
 import type { SaidAll, SaidPlace } from '../../../scriptorium/sermons/passages/said';
 import { timeText } from '../../../scriptorium/sermon';
 import type { Range } from '../../../scriptorium/sermons/passages/passages';
+import { shownOf } from '../boardScheme';
 import type { BoardWorld } from '../boardWorld';
 
 /** A thing that can be asked about: a card, a board, or a piece of the text of a board. */
@@ -15,7 +16,8 @@ export function thingAt(world: BoardWorld, board: string, id: string): Thing | n
   if (x === undefined) return null;
   if (inner !== undefined && x.board !== undefined) {
     const child = world.board(x.board);
-    const of = x.inside === undefined ? child?.items.find((i) => i.id === inner) : child?.items.find((i) => i.id === x.inside!.items.find((n) => n.id === inner)?.of);
+    const seen = here === undefined || child === undefined ? undefined : shownOf(here, x, child).find((n) => n.id === inner)?.of;
+    const of = child?.items.find((i) => i.id === seen);
     if (child === undefined || of === undefined) return null;
     return { ...(of.card === undefined ? {} : { card: of.card }), ...(of.board === undefined ? {} : { board: of.board }), at: { board: child.id, item: of.id }, words: x.inside?.items.find((n) => n.id === inner)?.label ?? wordsAt(world, child.id, of.id) };
   }
@@ -26,6 +28,17 @@ export function thingAt(world: BoardWorld, board: string, id: string): Thing | n
 export function wordsAt(world: BoardWorld, board: string, item: string): string {
   const x = world.board(board)?.items.find((i) => i.id === item);
   return x === undefined ? '' : x.label ?? (x.card !== undefined ? world.card(x.card)?.text : x.board !== undefined ? world.board(x.board)?.name : x.part) ?? '';
+}
+
+/** The thoughts on these boards, and on all beneath them, whose author has not answered yet. */
+export function thoughtsWaiting(world: BoardWorld, roots: readonly string[]): number {
+  const boards = [...new Set(roots)];
+  const cards = new Set<string>();
+  for (let i = 0; i < boards.length; i += 1) for (const x of world.board(boards[i]!)?.items ?? []) {
+    if (x.card !== undefined && world.card(x.card)?.mark !== undefined) cards.add(x.card);
+    if (x.board !== undefined && !boards.includes(x.board)) boards.push(x.board);
+  }
+  return cards.size;
 }
 
 export const placesOf = (said: SaidAll | null, thing: Thing, first: string | null): SaidPlace[] =>

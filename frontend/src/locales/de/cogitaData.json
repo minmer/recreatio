@@ -194,6 +194,12 @@
     "flowUseUnknown": "unbekanntes \"use\" des Pfads: „{value}“ — erlaubt: self, lesson (oder nichts: beides)",
     "transitionUnknown": "unbekannte \"transition\" „{value}“ ({step}) — erlaubt: fade, slide, zoom, none",
     "drawingAtUnknown": "unbekanntes \"drawingAt\" „{value}“ ({step}) — erlaubt: above, below (ohne: below)",
+    "askUnknown": "\"ask\": {value} ({step}) ist weder ein Text noch false — über den Möglichkeiten steht die Zeile der App",
+    "hideWorkUnknown": "\"hideWork\": {value} ({step}) ist weder true noch false — was hinter jeder Möglichkeit wartet, wird gezeigt",
+    "stepNoCard": "Schritt „{step}“ stellt die Frage „{question}“, die keine Karte ergibt — der Lernende liest, dass es die Frage hier nicht gibt, und die Geschichte geht weiter, als wäre die Antwort richtig. {why}",
+    "noCardOpinion": "Keine Möglichkeit ist als richtig genannt (\"correct\" fehlt): nenne sie — auch ein Schritt mit \"predict\" braucht sie. Für eine Meinung ohne richtige Antwort nimm stattdessen einen Schritt \"choice\": \"of\", \"hold\": true und Möglichkeiten mit \"label\" und \"hint\".",
+    "noCardNone": "Ist keine der Möglichkeiten richtig, schreibe \"correct\": [].",
+    "noCardOther": "Etwas, das ihre Antwort braucht, fehlt.",
     "implied": {
       "notObject": "Mitgewusst: \"settings.implied\" ist kein Objekt — übergangen.",
       "unknownKey": "Mitgewusst: unbekannter Schlüssel \"{key}\" in \"settings.implied\" — übergangen (bekannt: on, weight, decay, threshold, spotCheck, placement).",
@@ -542,7 +548,7 @@
       "owner": "Die Episode, das Arbeitsblatt oder die Unterrichtsstunde, die diese Frage stellt (ihre Kennung; im JSON ihr @name) — nötig, wenn der Kontext nicht base ist, und von der passenden Art.",
       "sigFigs": "Wie viele gültige Ziffern die Antwort haben darf, [min, max], z. B. [2, 4] (number); leer: nicht geprüft",
       "calculator": "Der Rechner neben der Antwort: true (die Tasten des Labors oder der Baza), false (keiner), ein Tastensatz (\"basic\", \"school\", \"science\") oder { \"keys\", \"also\", \"constants\" }; leer: da, wenn eine Zahl gefragt ist",
-      "mode": "Wie die Frage gerechnet werden soll — ein kleines Wort neben der Antwort: \"estimate\" (Schätze), \"mental\" (Im Kopf), \"calculator\" (Mit dem Taschenrechner); leer: kein Wort. Wo \"calculator\" nicht steht, sagt es auch, ob der Rechner da ist"
+      "mode": "Wie die Frage gerechnet werden soll — ein kleines Wort neben der Antwort: \"estimate\" (Schätze), \"mental\" (Im Kopf), \"calculator\" (Mit dem Taschenrechner); leer: kein Wort — so bei einer bekannten Zahl (wie alt, in welchem Jahr), bei der nichts gerechnet wird. Wo \"calculator\" nicht steht, sagt es auch, ob der Rechner da ist"
     },
     "inverse": {
       "about": "Fragen",

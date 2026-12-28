@@ -4,7 +4,7 @@
  * says least and is therefore never wrong. What a form SAYS stays the author's choice: this only draws, it never writes a board.
  */
 
-import type { Scheme, SchemeItem } from './scheme';
+import { ownThing, type Scheme, type SchemeItem } from './scheme';
 import { builtInBook, FALLBACK, splitPlace, templateOf, type TemplateBook } from './templates';
 
 const SHAPES: readonly (readonly string[])[] = [
@@ -21,6 +21,13 @@ export function formsFor(s: Scheme, book: TemplateBook = builtInBook): string[] 
 
 export function inForm(s: Scheme, form: string, book: TemplateBook = builtInBook): Scheme | null {
   if (form === s.form) return s;
+  /* blocks of their own and what stands beside keep their place in every form */
+  const apart = s.items.filter((x) => !ownThing(x));
+  if (apart.length === 0) return changed(s, form, book);
+  const made = changed({ ...s, items: s.items.filter(ownThing) }, form, book);
+  return made === null ? null : { ...made, items: [...made.items, ...apart] };
+}
+function changed(s: Scheme, form: string, book: TemplateBook): Scheme | null {
   if (form === FALLBACK) return asOutline(s, book);
   const shape = SHAPES.find((l) => l.includes(s.form) && l.includes(form));
   if (shape === undefined) return null;

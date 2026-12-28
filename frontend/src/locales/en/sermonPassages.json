@@ -15,7 +15,13 @@
     "noQuote": "“{title}”, passage \"{id}\" ({at}) has no \"quote\"; its place cannot be checked.",
     "noCues": "“{title}”: there are passages but no exact times (\"cues\" or \"vttPackage\"); the quotes were not checked.",
     "issueElsewhere": "“{title}”: these issues stand on passages but not among the \"issues\" of the text: {list}.",
-    "kinds": "“{title}”: unknown \"kinds\": {list}. Known: {all}."
+    "kinds": "“{title}”: unknown \"kinds\": {list}. Known: {all}.",
+    "mains": "“{title}” names several main boards: {list}. One sermon has one main board; the first counts (“{first}”), the others are treated as side boards.",
+    "noMain": "“{title}”: the passages point at boards, but the text names no main board (\"boards\": [{ \"board\", \"role\": \"main\" }]). The first board stands in for it.",
+    "unreachable": "“{title}”: the board “{board}” cannot be reached from the main board “{main}”. Put it there as a child, or under one of its children.",
+    "boardsMany": "“{title}”: {count} boards in one sermon; more than {max} are hard to follow.",
+    "changesMany": "“{title}”: {count} changes of board, on average one every {every} s. Fewer are calmer: at most one every {least} s. A mark on the board that is already open is often enough.",
+    "shortStay": "“{title}”: the sermon stays less than {least} s on these boards: {list}. Mark the thing on the board before instead."
   },
   "times": {
     "missing": "No exact times yet. With the subtitle file of the recording (VTT, SRT or Whisper JSON) passages find their place to the tenth of a second.",

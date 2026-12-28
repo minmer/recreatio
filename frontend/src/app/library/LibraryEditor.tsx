@@ -21,6 +21,7 @@ import type { Entry, LibraryStore } from './libraryStore';
 import { QuoteFigure } from './LibraryText';
 import { viewPath } from '../routes';
 import { useT } from '../core/i18n';
+import type { Me } from '../core/me';
 import { QuoteIntake } from './QuoteIntake';
 import { AreaBox } from './LibraryAreaBox';
 import { CircleTools } from './CircleTools';
@@ -33,6 +34,8 @@ import { useEntryDraft } from './entryDraft';
 import { MergeBox } from './DuplicateBoxes';
 import { SourceBox, type SourceTargets } from './SourceBox';
 
+/* 2026-12-28 — a piece or a score on the screen, and by a link. */
+const WorkActions = lazy(() => import('./liturgy/show/WorkShow').then((m) => ({ default: m.WorkActions })));
 /* 2026-12-25 — the sessions of the Cantorium recorded against a score (lazy: the Library's bundle does not carry the Cantorium). */
 const SongOfPiece = lazy(() => import('./liturgy/songs/SongMusic').then((m) => ({ default: m.SongOfPiece })));
 const ScoreRecordings = lazy(() => import('../cantorium/links/ScoreRecordings'));
@@ -53,7 +56,9 @@ const libraryFormat = (store: LibraryStore, name: string): EntryFormat => ({
   describe: libraryDescription
 });
 
-export function LibraryEditor({ store, library, entryId, kind, preset = {}, sources }: {
+export function LibraryEditor({ me, store, library, entryId, kind, preset = {}, sources }: {
+  /** Without: nothing here can be shown to others (a new entry). */
+  me?: Me;
   store: LibraryStore;
   library: OpenLibrary;
   entryId: string | null;
@@ -77,7 +82,7 @@ export function LibraryEditor({ store, library, entryId, kind, preset = {}, sour
   if (!isLibraryKind(existing?.kind ?? kind ?? '')) {
     return <p className="wk-note">{t('library.editor.oldKind')} <a href={viewPath('library', library.libraryId, 'stare')}>{t('library.home.old')}</a></p>;
   }
-  return <Editor key={entryId ?? `new-${kind}`} store={store} library={library} existing={existing} kind={existing?.kind ?? kind!} preset={preset} sources={sources} />;
+  return <Editor key={entryId ?? `new-${kind}`} me={me} store={store} library={library} existing={existing} kind={existing?.kind ?? kind!} preset={preset} sources={sources} />;
 }
 
 /** The score's current file: the item marked current, else the last MusicXML. */
@@ -87,7 +92,8 @@ function currentScoreFile(data: EntryData): { readonly fileId: string } | null {
   return pick === undefined ? null : { fileId: (pick.file as { file: string }).file };
 }
 
-function Editor({ store, library, existing, kind, preset, sources }: {
+function Editor({ me, store, library, existing, kind, preset, sources }: {
+  me: Me | undefined;
   store: LibraryStore;
   library: OpenLibrary;
   existing: Entry | undefined;
@@ -141,6 +147,7 @@ function Editor({ store, library, existing, kind, preset, sources }: {
 
       <div className="lib-editor-grid">
         <div className="lib-editor-main">
+          {me !== undefined && (workType === 'piece' || workType === 'score') && saved !== undefined && <Suspense fallback={null}><WorkActions me={me} entry={saved} store={store} library={library} /></Suspense>}
           {/* 2026-12-27 — a song: its words (in Liturgia), its sheet music and its recordings on one page */}
           {workType === 'piece' && saved !== undefined && <Suspense fallback={null}><SongOfPiece piece={saved} readOnly={readOnly} store={store} /></Suspense>}
           <FieldList store={store} kind={kind} data={data} set={set} readOnly={readOnly} extras={extras} />

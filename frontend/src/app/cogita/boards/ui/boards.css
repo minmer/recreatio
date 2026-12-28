@@ -39,9 +39,27 @@
   }
 }
 
+/* the language of the boards */
+.bd-language { display: grid; gap: var(--wk-space-4); min-width: 0; }
+.bd-language > section { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.bd-language :is(h2, h3, h4, p) { margin: 0; }
+.bd-forms { display: grid; gap: var(--wk-space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
+.bd-form { display: grid; gap: var(--wk-space-1); align-content: start; min-width: 0; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
+.bd-form > p { color: var(--wk-ink-2); }
+.bd-form-head { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2); }
+.bd-form-head h4 { font-size: var(--wk-text-lg); }
+.bd-form-stage { min-height: 12rem; min-width: 0; display: grid; align-items: center; cursor: pointer; }
+.bd-relations { display: grid; gap: var(--wk-space-1) var(--wk-space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.bd-relation { display: grid; grid-template-columns: 9rem minmax(0, 1fr); align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.bd-relation-sign { min-height: 3rem; min-width: 0; }
+
 /* the walk of a sermon */
 .bd-walk { display: grid; gap: var(--wk-space-2); min-width: 0; }
 .bd-under { display: grid; gap: var(--wk-space-2); min-width: 0; }
+/* the words of the sermon: always in this place, always two lines high */
+.bd-said { --bd-said-lines: 2; margin: 0; height: calc(var(--bd-said-lines) * 1.4em); line-height: 1.4; font-size: var(--wk-text-lg); text-align: center; text-wrap: balance; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--bd-said-lines); }
+.is-large .bd-said { font-size: clamp(1.2rem, 2.2vw, 2rem); }
+.bd-waits { margin: 0; font-size: var(--wk-text-sm); }
 .bd-line { position: relative; height: 1.75rem; border-bottom: 1px solid var(--wk-line); }
 .bd-line-piece { position: absolute; bottom: 0; min-width: 3px; height: 1.4rem; padding: 0; border: 0; background: none; cursor: pointer; }
 .bd-line-piece::after { content: ''; position: absolute; left: 0; right: 1px; bottom: 0; height: 0.45rem; background: var(--wk-line-strong); }

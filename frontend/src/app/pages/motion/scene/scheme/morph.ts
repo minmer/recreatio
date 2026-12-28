@@ -20,13 +20,20 @@ export function keyOf(s: Scheme, id: string): string {
 /** The same for a piece of text: the words of an item, its small word, its source, a heading of a row. */
 export function textKey(s: Scheme, q: Pick<LaidText, 'id' | 'of' | 'key'>): string {
   if (q.id === '#title') return s.key ?? `${s.id}#`;
+  /* the way back is the title of the board one came from; the thought of a board is the thought of the child it was */
+  if (q.id === '#back') return q.key ?? '#back';
+  if (q.id === '#short') return `${s.key ?? `${s.id}#`}~short`;
   if (q.of === '') return `${s.id}|${q.id}`;
   return q.id === q.of ? q.key ?? keyOf(s, q.of) : `${keyOf(s, q.of)}~${q.id.slice(q.id.indexOf('#') + 1)}`;
 }
 
 export interface Side { readonly scheme: Scheme; readonly laid: Laid }
 /** new text id → old text id, new item id → old item id. */
-export interface Pairs { readonly texts: ReadonlyMap<string, string>; readonly blocks: ReadonlyMap<string, string> }
+export interface Pairs {
+  readonly texts: ReadonlyMap<string, string>; readonly blocks: ReadonlyMap<string, string>;
+  /** Going in (or out): the thing of the parent that opens or closes, as an item of the parent. Everything else moves away from it, or comes from it. */
+  readonly way?: 'in' | 'out'; readonly through?: string;
+}
 
 /**
  * The same thing on both sides. If one side holds the other (a child is opened, or closed again), what lies inside that child comes
@@ -46,9 +53,21 @@ export function pairUp(a: Side, b: Side): Pairs {
   };
   const texts = (s: Side) => s.laid.texts.map((q) => ({ id: q.id, k: textKey(s.scheme, q) }));
   const blocks = (s: Side) => [...s.laid.boxes.keys()].map((id) => ({ id, k: keyOf(s.scheme, id) }));
-  return { texts: match(texts(a), texts(b)), blocks: match(blocks(a), blocks(b)) };
+  return { texts: match(texts(a), texts(b)), blocks: match(blocks(a), blocks(b)), ...(opened !== null ? { way: 'in' as const, through: opened } : closed !== null ? { way: 'out' as const, through: closed } : {}) };
 }
 
+/** How far the rest goes: away from the opened thing (nearer to it on the way out), and from where the new comes. */
+export const AWAY = { in: { leave: 1.5, come: 0.72 }, out: { leave: 0.72, come: 1.35 } } as const;
+/** A box seen from a point, nearer or farther. */
+export const seenFrom = (r: Rect, o: P, f: number): Rect => ({ x: o[0] + (r.x - o[0]) * f, y: o[1] + (r.y - o[1]) * f, w: r.w * f, h: r.h * f });
+
+/** The curve of a change of board, cubic-bezier(.6, 0, .2, 1): gentle at both ends, and slow where one arrives. */
+export const travel = (t: number): number => {
+  if (t <= 0) return 0; if (t >= 1) return 1;
+  let u = t;
+  for (let i = 0; i < 8; i += 1) { const x = 3 * (1 - u) ** 2 * u * 0.6 + 3 * (1 - u) * u * u * 0.2 + u ** 3 - t; const d = 1.8 * (1 - u) ** 2 - 2.4 * (1 - u) * u + 1.2 * (1 - u) * u + 2.4 * u * u; if (Math.abs(x) < 1e-5 || Math.abs(d) < 1e-6) break; u = Math.max(0, Math.min(1, u - x / d)); }
+  return 3 * (1 - u) * u * u + u ** 3;
+};
 /** Gentle at both ends. */
 export const glide = (t: number): number => { const u = Math.max(0, Math.min(1, t)); return u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2; };
 export const part = (t: number, from: number, to: number): number => Math.max(0, Math.min(1, (t - from) / (to - from)));

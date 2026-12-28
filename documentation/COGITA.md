@@ -517,6 +517,9 @@ fixed in the app and what a scheme declares — and how to build schemes for it 
   (`NONE_OF_THESE`, `check.ts`), `[]` stays „not answered”. None right is written `"correct": []` (`noneRight`,
   `questionTypes.ts`; the store keeps this empty list, `emptySays`); without `correct` the question is unfinished: no card,
   in a class an open vote.
+- **Crossing an option out** (2026-12-28, owner, `crossOut.ts`): in „Kilka z kilku” (also in a contest) a long hold on an option, a
+  right-click, or Delete / X crosses it out — „I think this one is wrong”. A help for the eye only: never sent, kept or judged. A tap
+  ticks it and takes the crossing away. The one long press in Cogita; the keys do the same.
 - **Parts, in general** (2026-11-01, C15, `cards.ts` `partFacts`; guide for agents `templates/cogita/czesci-AI.md`, MCP
   `guide-parts`): every question asks parts and every part is a fact `<set>#<part>` (set = `share` or the question).
   From the content: pairs (match), sentences (many), words of a gap with several gaps — each judged on its own. A
@@ -1382,8 +1385,8 @@ These run in the renderer (`map3d/m3Anim.ts`), not in CSS. The simple 2D picture
 | **W8 Next step** | always, at one thing only: the running way's next step or the step picked in its strip: a tower is a ring at its foot, a path is the path itself, along its whole line (2026-12-27, the owner: "when I select the path itself should be shown"; until then a path blinked at its tower); a path chosen on the map the same; else the house. The ways on the grass stay as they are | it blinks red (2026-12-25, the owner: "should be more clear … for example, a blinking red"; until then a soft light breathed, 50 % to 100 % in 2.4 s) | 60 % to 100 % and back in 1.2 s, only the red core (so red leads in every phase; the owner, later that day: "I'm not sure whether the red blinking … is implemented"). A small page element with CSS above the map (a red line with a dark edge and a thin white halo that stay, written by the picture after each drawn frame), so that the map itself stands still. Reduced and off: steady red |
 | **W9 The centre fills up** | a tower is won | the water in the basin of the region rises to the share of won towers | 800 ms, once, after W6. No waves |
 | **W10 Something is finished** (the owner's change, 2026-12-26: "a small firework … to show the victory") | a tower is conquered or a part of the way is done, and the map is seen again | twelve small dots fly apart once from where the thing stands on the map and fade (`ui/Burst.tsx`, `.mo-burst`; on the map `worldmap/Firework.tsx`). Also in a laboratory, around the ✓ of a finished task (`worksheet/bench/DoneRise.tsx`) | 700 ms, once per thing, never over the arena or a running part. Reduced, off: none |
-| **W11 A thing travels** (boards, 2026-12-28) | a board opens out of another, closes, or changes its form | what is the same on both sides moves from its small place to its large one and grows; the rest leaves first, the new comes last; lines stay attached | 1150 ms; can be interrupted, goes on from where it is. Reduced: 240 ms fading. Off: at once |
-| **W12 A connection grows** (boards, 2026-12-28) | its words are being said | the line grows from its source to its target, its word appears on the way | as long as the words, 400 to 1500 ms. Reduced, off: it is simply there |
+| **W11 A thing travels** (boards, 2026-12-28) | a board opens out of another, closes, or changes its form | what is the same on both sides moves from its small place to its large one and grows, word by word where its lines break differently; the rest leaves first and moves as one, nearer or farther; the new comes last and never over a word that travels; lines stay attached | 1500 ms; can be interrupted, goes on from where it is. Reduced: 240 ms fading. Off: at once |
+| **W12 A form moves** (boards, 2026-12-28) | one of its things is spoken of for the first time | what the form says in `templates.json` (`movement`, `scheme/moves.ts`): a connection grows, partners light up together, the usual is struck out, a point slides to its place, a layer rises … Only this thing and its connection; everything comes to rest where it stood. Later mentions only underline it | once, 400 to 1500 ms, never longer than the passage, no loop, no bouncing. Reduced, off: it is only marked |
 
 **The way goes on by itself** (owner, 2026-12-26). When a step of a running way ends, the map shows what was done with W10 (1.7 s, a tower 2.8 s), then where it goes (the next step is picked in the strip and on the map, 1.8 s), and then the step starts. "Go to the step" starts it at once; "Stay on the map" or any other touch, key or wheel stops it for this time. A step left in the middle never goes on by itself. Paths open as stories; conquests and repetitions open in the arena, without an end page in between (`WorldLandscape`, `NextView` `leg`).
 
@@ -2369,6 +2372,16 @@ Spec, design, decisions and the summary: [cogita-stories/](cogita-stories/SUMMAR
   of the wait before a page turns — and stays silent when it was silent. No internet, or 8 s without a map: one line and "Back".
   The import (`placeImport.ts`, also `check_import`) turns names of the document into ids and reports coordinates it cannot read, unknown
   entries and entries without coordinates; it never refuses. A question's own map is not touched. Check: `app-place-link-check.mjs`.
+- **What is loaded ahead at a question (2026-12-28, owner).** Only the recording of the step that comes *for sure* is laid ready on the
+  silent second element (`listenModel.ts` `sureNext`). At a question, a choice or a condition with several ways out, every slide that may
+  follow is opened (up to 8, `prefetch` with `keep`) and none laid ready or started; the answer plays its own. Checks:
+  `app-story-ahead-check.mjs` (real player), `app-story-listen-check.mjs`, `app-story-media-check.mjs`.
+- **An opinion is a `choice`, not a question (2026-12-28).** A `one` or `many` question without `"correct"` makes no card, so a step that
+  asks it is passed over. The import preview, `check_import` and the world check name every such step (flow, step, question, also with
+  `"predict"`): `generatorImport.ts` `noCardReason` → `json.ts` `flowIssues`. The step for it is `choice` with `"of"`, `"hold"` and options
+  with `"label"` and `"hint"`; `"ask"` replaces the line „Choose the road (1 of 3):” (`false`: no line), `"hideWork": true` hides what waits
+  behind an option (`flow.ts` `choiceAsk`; also in a lesson's vote). The player asks with the base's own world (`lib.genWorld()`), so
+  questions drawn from entries, named graphics and kits have their card in a story too. Check: `app-step-card-check.mjs`.
 - **Questions in a story (2026-12-25).** One calm column everywhere, also in the world's wide full screen (whose two fixed halves
   are for tower runs: `worldmap.css` and `wmRunFit.ts` `RUN_FACE` leave `.cg-ep` out). The check after a story (`episode/CheckpointSheet.tsx`
   `AskRun`, `episode.css`): a header row (count · ↺ „Od początku" · „Zakończ"), then one card as wide as the story: the question
@@ -3102,6 +3115,13 @@ sermons ([SCRIPTORIUM.md](SCRIPTORIUM.md) "A sermon walks through its boards"), 
   `board` has `name`, `short`, `about`, `depth` 1 to 3, `form`, `items` (a card or another board at a place of the form), `links`,
   `variants` (`boardModel.ts`). A board inside another shows a small picture of itself (`inside`), which may have another form and
   other words; opened, it stands alone. Never more than two levels are drawn.
+- **A file says structure, never position** (2026-12-28, "Calm boards"). `weight: "main"` on one item makes it one step larger; the place
+  `aside` exists in every form and holds quiet words beneath the board (examples, a comparison) that point to something behind them;
+  `inside.flat` draws a child as a block of its parent, not as a level (at most three blocks, the own form counted); a column may have a
+  `sign` (`+`, `=`), `signs: false` leaves out the signs of a form. The order of the file is the reading order, on every screen. The form
+  `net` (things and the words between them, readable as sentences along the arrows) is the usual main board of a sermon.
+- **`show` and `check`.** Whoever looks sees no sign of the author's work; new, changed, missing and "not said here" appear only in the check.
+  What is meant is underlined, nothing has a coloured surface. The name of the board one came from stands small above, as the way back.
 - **Entrance** „Tablice" (`knowledge/<base>/tablice`): questions by size, boards, cards; `/t/<board>` a board with its way,
   `/z/<issue>` a question with its boards by depth and every answer given to it side by side, `/m/<card>` a card and where it stands.
   A tower and the page of an entry show „Boards on this" (`pointsHere/BoardsHere.tsx`). „Show as a visitor" hides what waits.
@@ -3117,7 +3137,13 @@ sermons ([SCRIPTORIUM.md](SCRIPTORIUM.md) "A sermon walks through its boards"), 
 - **Import and export**: the list `boards` of the knowledge-base format, merged by `id`; a template of one's own is a row with
   `template` and `layout`. The preview lays every new board out for a phone and names what does not fit (`trialDrawing.ts`).
 - **For assistants**: `guide-boards`, `get_boards` ([MCP.md](MCP.md)); without a connection the button „Guides and map" in Describe.
-- **Checks**: `app-boards-check`, `app-boards-guide-check`, `app-boards-scale-check` (300 deliveries, 3 000 cards, 600 boards: every
+- **"Show the movement"** on a board without a sermon plays it once in the order of reading (`showOf`, `SchemeStage` `showing`).
+- **"The language of the boards"** (`/tablice/jezyk`, `BoardLanguage.tsx`): every form with a made-up sample, when it fits and its movement on a
+  tap, grouped by `family`; below it every relation as it is drawn. For whoever writes here; linked above the list of the boards. Made from
+  `templates.json`, `relations.json` and the forms an import added; the words and samples stand in `locales/*/boardLanguage.json`, so
+  **a new built-in form needs its `fits` and `sample` in three languages** (the check says so).
+- **Checks**: `app-boards-structure-check` (every form, five screens: the same order, neighbours, connections, sizes and entrances, read back
+  from the finished picture), `app-boards-language-check` (the page and every movement, in a browser), `app-boards-walk-check` (a sermon on its three clocks, in a browser), `app-boards-check`, `app-boards-guide-check`, `app-boards-scale-check` (300 deliveries, 3 000 cards, 600 boards: every
   step below 60 ms in Node), `app-scheme-drawing-check`; pictures: `app-scheme-pictures`.
 
 ### The drawing is a module of its own
@@ -3132,7 +3158,8 @@ wherever something of this kind is drawn, because the rules are the same:
 - a surface of its own needs only a `Scheme` and `SchemeStage`: the argument of a work, the structure of a sermon series, a lesson
   plan, who belongs to whom, a way with stations, a comparison of versions.
 
-New forms and relations are data (`templates.json`, `relations.json`), in a base also by import.
+New forms and relations are data (`templates.json`, `relations.json`), in a base also by import. What a row of an import leaves out comes from
+the built-in form of the same layout with the most places in common; a thing in a place the layout does not know stands beneath the drawing.
 
 ## Map telemetry (2026-12-27, 0164)
 

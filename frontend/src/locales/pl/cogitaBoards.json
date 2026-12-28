@@ -44,12 +44,13 @@
       "other": "{count} karty lub tablicy zostaje: plik nie ma listy \"boards\", więc o nich nie mówi."
     },
     "refused": "Bez ponownego pytania, bo już odmówiono: {list}. Lepsza myśl potrzebuje własnej nazwy.",
-    "guide": "Zob. guide-boards."
+    "guide": "Zob. guide-boards.",
+    "asideInside": "Tablica „{board}”, element \"{item}\": \"aside\" pokazuje tylko nazwę; jego \"inside\" nie widać."
   },
   "format": {
     "s01": "TABLICE (\"boards\"): tablica porządkuje karty i inne tablice. Mówi, CO i jak się łączy, nigdy gdzie coś stoi ani jakie jest duże. Zanim ją napiszesz, przeczytaj guide-boards.",
-    "s02": "Klucze: \"ref\" (trwały), \"name\", \"short\" (myśl w jednym zdaniu), \"about\" (zagadnienia), \"depth\" 1 do 3, \"form\", \"up\" (schody w górę), \"columns\" i \"rows\" [{ \"id\", \"name\" }] dla tabeli, \"items\", \"links\", \"variants\" [{ \"id\", \"name\", \"labels\": { \"<item>\": \"…\" } }].",
-    "s03": "Element: { \"id\", \"place\" i jedno z \"card\": \"@…\", \"board\": \"@…\", \"part\": \"fragment tekstu\" }, dalej \"label\", \"role\", \"at\", \"level\", \"joint\". Tablica w tablicy może mieć \"inside\": { \"form\", \"items\": [{ \"id\", \"of\": \"<element tablicy wewnątrz>\", \"label\" }], \"links\" }.",
+    "s02": "Klucze: \"ref\" (trwały), \"name\", \"short\" (myśl w jednym zdaniu), \"about\" (zagadnienia), \"depth\" 1 do 3, \"form\", \"up\" (schody w górę), \"signs\": false (match bez ≙), \"columns\" i \"rows\" [{ \"id\", \"name\", \"sign\": \"+\" lub \"=\" przed tą kolumną }] dla tabeli, \"items\", \"links\", \"variants\" [{ \"id\", \"name\", \"labels\": { \"<item>\": \"…\" } }].",
+    "s03": "Element: { \"id\", \"place\" i jedno z \"card\": \"@…\", \"board\": \"@…\", \"part\": \"fragment tekstu\" }, dalej \"label\", \"role\", \"at\", \"level\", \"joint\", \"weight\": \"main\" (najwyżej jeden). Miejsce \"aside\" jest w każdej formie: cicha nazwa obok tablicy, najwyżej dwie. Tablica w tablicy może mieć \"inside\": { \"form\", \"items\": [{ \"id\", \"of\": \"<element tablicy wewnątrz>\", \"label\" }], \"links\", \"flat\": true (blok tej tablicy, nie osobny poziom) }.",
     "s04": "Połączenie: { \"id\", \"from\", \"to\", \"kind\", \"label\" }; jego końce to elementy albo \"element/element z inside\". Rodzaje: {kinds}.",
     "s05": "Formy i ich miejsca: {forms}.",
     "s06": "Import zmienia tablicę tylko tam, gdzie plik coś podaje: inne pola zostają, elementy i połączenia są dopasowywane po \"id\", { \"id\": \"a\", \"remove\": true } usuwa jeden, \"items$\": \"replace\" bierze samą listę z pliku. Wiersz z \"template\" i \"layout\" zamiast \"items\" dodaje do tej bazy formę.",

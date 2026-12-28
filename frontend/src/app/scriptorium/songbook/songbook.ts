@@ -21,7 +21,7 @@ import type { SaveInput } from '../../library/libraryStore';
 import { composeOffice } from '../../library/liturgy/compose';
 import { contextOf } from '../../library/liturgy/calendar';
 import { HOURS, type Hour, type LitEntity, type TextResource } from '../../library/liturgy/schema';
-import { hourTitle, partOf, partsOf, type From, type ShowSource } from '../../library/liturgy/show/source';
+import { hourTitle, partOf, partsOf, type From, type MusicAt, type ShowSource } from '../../library/liturgy/show/source';
 import { firstWordsOf, partOfText, stanzaNames, type ShowPart } from '../../library/liturgy/show/steps';
 import { layoutOf, sliceOf } from '../../library/liturgy/text';
 import { t } from '../../core/i18n';
@@ -145,11 +145,13 @@ export interface BookShow {
 }
 /** The whole selection (or some of it) as one document, one after the other; `choices`: which of several texts I take in an hour. */
 export function showOf(title: string, items: readonly Item[], rooms: Rooms, choices: Readonly<Record<string, string>> = {}): BookShow {
-  const parts: ShowPart[] = [], from = new Map<string, From>(), partAt = new Map<string, number>(), missing: Item[] = [];
+  const parts: ShowPart[] = [], from = new Map<string, From>(), music: MusicAt[] = [], partAt = new Map<string, number>(), missing: Item[] = [];
   let language = '';
-  const add = (item: Item, made: readonly ShowPart[], sources: readonly From[]) => {
+  /** `texts`: which texts each part is made of — their sheet music is found from there. */
+  const add = (item: Item, made: readonly ShowPart[], sources: readonly From[], libraryId = '', texts: readonly (readonly string[])[] = []) => {
     if (made.length === 0) { missing.push(item); return; }
     partAt.set(item.node.id, parts.length);
+    texts.forEach((ids, i) => ids.forEach((text) => music.push({ part: parts.length + i, libraryId, text })));
     parts.push(...made);
     for (const f of sources) from.set(`${f.libraryId}/${f.edition ?? ''}/${f.entry ?? ''}`, f);
   };
@@ -161,7 +163,7 @@ export function showOf(title: string, items: readonly Item[], rooms: Rooms, choi
       const one = partOf(item.kind === 'song' ? item.resource.id : item.entity, room.index, { ...named, ...(stanzas.length === 0 ? {} : { stanzas }) });
       if (one === null || one.part.steps.length === 0) { missing.push(item); continue; }
       if (language === '') language = one.resource.language.split('-')[0];
-      add(item, [one.part], one.editions.map((edition) => ({ libraryId: item.libraryId, edition })));
+      add(item, [one.part], one.editions.map((edition) => ({ libraryId: item.libraryId, edition })), item.libraryId, [[one.resource.id]]);
     } else if (item.kind === 'hour') {
       const room = rooms(item.at.libraryId);
       if (room === undefined) { missing.push(item); continue; }
@@ -169,13 +171,13 @@ export function showOf(title: string, items: readonly Item[], rooms: Rooms, choi
       const made = partsOf(c, room.entities);
       /* What the hour is called stands before its first part. */
       const [first, ...rest] = made.parts;
-      add(item, first === undefined ? [] : [{ ...first, ...(item.number === '' ? {} : { number: item.number }), steps: [{ ...first.steps[0], notes: [item.heading === '' ? hourTitle(c) : item.heading, ...(first.steps[0].notes ?? [])] }, ...first.steps.slice(1)] }, ...rest], made.editions.map((edition) => ({ libraryId: item.at.libraryId, edition })));
+      add(item, first === undefined ? [] : [{ ...first, ...(item.number === '' ? {} : { number: item.number }), steps: [{ ...first.steps[0], notes: [item.heading === '' ? hourTitle(c) : item.heading, ...(first.steps[0].notes ?? [])] }, ...first.steps.slice(1)] }, ...rest], made.editions.map((edition) => ({ libraryId: item.at.libraryId, edition })), item.at.libraryId, made.texts);
     } else if (item.kind === 'own') {
       const part = ownPart(item.entry, { title: titleOf(item), ...(item.number === '' ? {} : { number: item.number }) });
       add(item, part === null ? [] : [part], [{ libraryId: (item.entry as { readonly libraryId?: string }).libraryId ?? '', entry: item.entry.id }]);
     } else if (item.kind === 'missing') missing.push(item);
   }
-  return { source: parts.length === 0 ? null : { doc: { v: 1, title, language, parts }, from: [...from.values()] }, partAt, missing };
+  return { source: parts.length === 0 ? null : { doc: { v: 1, title, language, parts }, from: [...from.values()], music }, partAt, missing };
 }
 
 /* -- Finding ----------------------------------------------------------------------------------------- */

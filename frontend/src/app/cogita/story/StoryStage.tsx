@@ -36,15 +36,17 @@ import { Switch } from '../../ui/Switch';
 import { Karaoke, createStageClock, useStageTime, type StageClock } from './Karaoke';
 import {
   back10, clampSpeed, clipLength, flowHasMusic, flowHasSound, karaokePieces, listenAction, longFileOf, musicOnStep, OVERLAP, pauseOf,
-  secondChanged, secondsToNext, slideDataOf, SPEEDS, startSecond, stepsAhead, stepSound, turnsEarly, videoEndAction, type StepSound
+  secondChanged, secondsToNext, slideDataOf, SPEEDS, startSecond, stepsAhead, stepSound, sureNext, turnsEarly, videoEndAction, type StepSound
 } from './listenModel';
-import { lookupOfLib, mediaDocOf, readStepMedia, type StoryPlay } from './storyCore';
+import { isInteractionStep, lookupOfLib, mediaDocOf, readStepMedia, type StoryPlay } from './storyCore';
 import { createStorySound, type JoinHow, type StorySound } from './storySound';
 import './stage.css';
 
 const MUSIC_KEY = 'cg-story-music';
 /* Dieselbe Geschwindigkeit wie der Medienspieler (`media/MediaPlayer.tsx`) — je Gerät. */
 const RATE_KEY = 'recreatio.media.rate';
+/** At a question or a choice: so many of the slides that may follow are opened (like their pictures, `../ahead.ts`). */
+const ASKED_AHEAD = 8;
 
 const stored = (key: string): string | null => { try { return globalThis.localStorage?.getItem(key) ?? null; } catch { return null; } };
 const keep = (key: string, v: string): void => { try { globalThis.localStorage?.setItem(key, v); } catch { /* ohne Speicher: bis zum Neuladen */ } };
@@ -347,23 +349,30 @@ export function useStoryStage(input: StageInput): Stage {
     2026-12-24 (owner: "it should really load it in advance") — while this clip plays, the clip of the next shown step is opened and
     buffered on the free deck at its first second (it starts at once, `OVERLAP` before this one ends), the one after it only opened. The
     pictures and everything else of the next two steps come from the player (`../ahead.ts`).
+    2026-12-28 (owner: "all the slides should be loaded, but none of the audio should be started") — only the clip of the step that comes
+    FOR SURE is laid ready (`sureNext`). At a question or a choice every slide that may follow is opened and none laid ready: which one
+    speaks, the answer says.
   */
   useEffect(() => {
     if (lib === null || node === undefined || !active || held || paused) return;
     const a = ensure();
     if (a === null) return;
     const byId = new Map(flow.graph.nodes.map((n) => [n.id, n] as const));
-    const ahead = stepsAhead(flow.graph, node.id);
-    const files = new Set<string>();
-    for (const id of [...ahead.next, ...ahead.then]) {
-      const n = byId.get(id);
-      const clip = n === undefined ? null : stepSound(n, slideOf(n), long, playable).clip;
+    const clipOf = (id: string) => { const n = byId.get(id); return n === undefined ? null : stepSound(n, slideOf(n), long, playable).clip; };
+    const asks = isInteractionStep(node);
+    const ahead = stepsAhead(flow.graph, node.id, asks ? ASKED_AHEAD : 3);
+    let sure = sureNext(flow.graph, node.id);
+    /* A silent slide that comes for sure: what surely follows it is the next to speak. */
+    if (sure !== null && clipOf(sure) === null) sure = sureNext(flow.graph, sure);
+    const files = new Map<string, { readonly doc: MediaDoc; readonly from: number; readonly ready: boolean }>();
+    for (const id of asks ? ahead.next : [...ahead.next, ...ahead.then]) {
+      const clip = clipOf(id);
       const doc = clip === null ? null : mediaDocOf(lib, clip.media);
       if (clip === null || doc === null || files.has(doc.id)) continue;
-      a.prefetch(doc, clip.from, files.size === 0);
-      files.add(doc.id);
-      if (files.size >= 3) break;
+      files.set(doc.id, { doc, from: clip.from, ready: id === sure });
+      if (files.size >= (asks ? ASKED_AHEAD : 3)) break;
     }
+    for (const f of files.values()) a.prefetch(f.doc, f.from, f.ready, Math.max(2, files.size));
   }, [lib, rev, node?.id, flow, held, paused, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => { clearTimer(); audio.current?.dispose(); audio.current = null; }, []); // eslint-disable-line react-hooks/exhaustive-deps

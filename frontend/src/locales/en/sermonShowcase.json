@@ -1,0 +1,102 @@
+{
+  "label": "Sermon gallery",
+  "use": "Published sermons for people who are just passing by: one stands large, with its picture, one sentence and the recording at one press; the others follow as a gallery by date, series, question or church year. For searching and filtering there is the “Sermon reading room”; each sermon opens in the same way from both. What appears here you choose in the Scriptorium, in the tab “Sermons” → “Publishing”.",
+  "missing": "Choose a public Scriptorium.",
+  "shows": {
+    "strip": "The large sermon in one line: title, day and the recording.",
+    "block": "One sermon large: picture, title, one sentence, the recording, its question and its board.",
+    "tall": "One sermon large and below it the others as a gallery; each opens in place."
+  },
+  "says": {
+    "title": "Heading above the gallery",
+    "scriptorium": "Id of the public Scriptorium",
+    "sermon": "The sermon that stands large: its id, key or title; left out — the newest",
+    "group": "Order of the others: \"nowe\" (by date), \"cykle\" (by series), \"tematy\" (by question and topic) or \"rok\" (church year)",
+    "count": "How many of the others at first, 0 to 60 (series or questions, when grouped by them); left out — 12",
+    "kind": "Only this kind, e.g. retreat",
+    "audience": "Only for these listeners, e.g. adults",
+    "topic": "Only this topic",
+    "series": "Only this series: its title or id",
+    "lang": "Only texts in this language, e.g. \"pl\"",
+    "strand": "Only days written in this strand of a booklet (its key)"
+  },
+  "edit": {
+    "title": "Heading",
+    "titleHint": "e.g. Sermons",
+    "scriptorium": "Public Scriptorium",
+    "sermon": "Large sermon",
+    "newest": "always the newest",
+    "group": "The others",
+    "groups": {
+      "new": "by date, newest first",
+      "series": "by series",
+      "topics": "by question and topic",
+      "year": "by church year"
+    },
+    "count": "How many at first",
+    "only": "Show only some sermons",
+    "kind": "Kind",
+    "audience": "For whom",
+    "topic": "Topic",
+    "series": "Series",
+    "lang": "Language",
+    "strand": "Strand of a booklet",
+    "any": "all",
+    "found": {
+      "one": "{count} sermon fits.",
+      "other": "{count} sermons fit."
+    },
+    "none": "No published sermon fits. The gallery stays empty until one does."
+  },
+  "newest": "Newest sermon",
+  "part": "part {index} of {count}",
+  "whole": "Open the sermon",
+  "watch": "Watch",
+  "watchOutside": "Watch on another site ↗",
+  "listenOutside": "Listen on another site ↗",
+  "notes": {
+    "one": "With {count} note on this recording",
+    "other": "With {count} notes on this recording"
+  },
+  "board": "Show the board",
+  "boardClose": "Close the board",
+  "boardGone": "The board cannot be shown here.",
+  "asks": {
+    "one": "The question:",
+    "other": "The questions:"
+  },
+  "player": {
+    "label": "Recording: {title}",
+    "play": "Play the recording",
+    "pause": "Pause",
+    "listen": "Listen",
+    "loading": "Fetching the recording …",
+    "failed": "The recording could not be fetched. Press again to retry.",
+    "position": "Position in the recording",
+    "at": "{time} of {length}"
+  },
+  "more": "Show more",
+  "all": {
+    "one": "All sermons, with search ({count})",
+    "other": "All sermons, with search ({count})"
+  },
+  "wholeSeries": {
+    "one": "The whole series ({count})",
+    "other": "The whole series ({count})"
+  },
+  "rest": {
+    "one": "{count} more",
+    "other": "{count} more"
+  },
+  "restOf": {
+    "one": "{count} more: {name}",
+    "other": "{count} more: {name}"
+  },
+  "single": "Single sermons",
+  "noTopic": "Other sermons",
+  "noDay": "Other days",
+  "back": "‹ Back to the gallery",
+  "empty": "The first sermon will appear here soon.",
+  "closed": "The sermons cannot be shown right now.",
+  "again": "Try again"
+}

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import '../../src/app/app.css';
 import '../../src/app/ui/ui.css';
 import { setAppLang } from '../../src/app/core/i18n';
-import { ALL, OPENED, PARENT } from './schemeSamples';
+import { ABOVE, ALL, OPENED, PARENT } from './schemeSamples';
 import { SchemeStage, type SchemeState } from '../../src/app/pages/motion/scene/scheme/SchemeStage';
 import { SchemeOutline } from '../../src/app/pages/motion/scene/scheme/SchemeOutline';
 import { Blocks } from '../../src/app/library/markupView';
@@ -22,9 +22,11 @@ function One() {
   const [scheme, setScheme] = useState(ALL[Number(q.get('n') ?? 0)]!);
   const [state, setState] = useState<SchemeState | undefined>(undefined);
   const [focus, setFocus] = useState<readonly string[] | null>(null);
+  const above = ALL.find((s) => s.id === ABOVE[scheme.id]);
+  const [showing, setShowing] = useState(0); const [shown, setShown] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
-  G.__s = { all: ALL.map((s) => s.id), show: (id: string) => setScheme(ALL.find((s) => s.id === id)!), form: (form: string) => setScheme((s) => ({ ...s, form })), state: (s: any) => setState(s === null ? undefined : { ...s, ...Object.fromEntries(['now', 'before', 'later', 'never'].filter((k) => s[k]).map((k) => [k, new Set(s[k])])) }), focus: setFocus, now: () => scheme.id, picked: () => picked };
-  return <div style={{ position: 'fixed', inset: 0, background: 'var(--wk-surface)' }}><SchemeStage scheme={scheme} state={state} focus={focus} picked={picked} onPick={setPicked} tip={(id) => (id === 'p' ? ['3:01–3:24', '7:40–8:12'] : null)} onBack={() => setScheme(PARENT)} onOpen={(x) => setScheme(ALL.find((s) => s.id === x.opens) ?? OPENED)} /></div>;
+  G.__s = { all: ALL.map((s) => s.id), show: (id: string) => setScheme(ALL.find((s) => s.id === id)!), form: (form: string) => setScheme((s) => ({ ...s, form })), state: (s: any) => setState(s === null ? undefined : { ...s, ...Object.fromEntries(['now', 'never'].filter((k) => s[k]).map((k) => [k, new Set(s[k])])) }), focus: setFocus, showing: setShowing, shown: () => shown, now: () => scheme.id, picked: () => picked };
+  return <div style={{ position: 'fixed', inset: 0, background: 'var(--wk-surface)' }}><SchemeStage scheme={scheme} purpose={q.get('check') === '1' ? 'check' : 'show'} {...(above?.key === undefined ? {} : { back: { key: above.key, text: above.name } })} state={state} showing={showing} onShown={() => { setShowing(0); setShown((x) => x + 1); }} focus={focus} picked={picked} onPick={setPicked} tip={(id) => (id === 'p' ? ['3:01–3:24', '7:40–8:12'] : null)} onBack={() => setScheme(above ?? PARENT)} onOpen={(x) => setScheme(ALL.find((s) => s.id === x.opens) ?? OPENED)} /></div>;
 }
 function Text() {
   useEffect(() => { G.__ready = true; }, []);

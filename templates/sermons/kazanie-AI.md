@@ -60,10 +60,10 @@ Answer for yourself in one sentence each:
 - Which subjects are really **discussed**, and which are only touched? Only the first become issues of the sermon; one that merely flashes by stays out.
 - Which questions are answered **without ever being asked**?
 
-There may be two main subjects, several main boards and many side boards. Subjects are labels, not necessarily headings.
+There may be two main subjects, but there is always **one main board** (step 5). Subjects are labels, not necessarily headings.
 
 ### Step 3: cut into passages
-From the times of the VTT, exactly: `from` is the start of the first word, `to` the end of the last (over MCP: `get_cues`; without a connection: from the VTT itself, `00:04:12.500` is 252.5). The app itself adds half a second of air on both sides when it plays. Each passage gets labels, and they may lie on top of each other:
+From the times of the VTT, exactly: `from` is the start of the first word, `to` the end of the last (over MCP: `get_cues`; without a connection: from the VTT itself, `00:04:12.500` is 252.5). The app itself adds half a second of air on both sides when it plays. **The end of a VTT line is not the end of speaking:** a line usually ends where the next one begins. Do not read pauses out of it, and do not plan the boards around pauses. Each passage gets labels, and they may lie on top of each other:
 
 | Label | Says |
 |---|---|
@@ -81,12 +81,18 @@ From the times of the VTT, exactly: `from` is the start of the first word, `to` 
 For every thought ask first: does it exist already? Under another name? Only then make a new card. An example belongs to the statement behind it, not to its costume: for example, a doctor with a hard diagnosis and a plumber with an expensive bill are the same card in two dresses (*the truth is needed so that something can become better*).
 
 ### Step 5: choose or build the boards
-With `guide-boards`: first the relation between the thoughts, then the template, then the drawing. Choose the depth this sermon needs: for example the simple board of the Trinity, the closer one, or the full one.
+With `guide-boards`: first the relation between the thoughts, then the template, then the drawing.
 
+**a) Begin with the one main board.** It is the thought of the **whole** sermon in five to seven things and the words between them, usually a `net`. It is complete from the first second, and the listener comes back to it again and again. Read it aloud along the arrows: it must be the sermon in four or five sentences. If it is not, change the board, not the sentences.
+
+**b) Then at most five or six boards beneath it.** Each is a child of the main board, or of one of its children, so that everybody can go there and back. A new board only when the sermon **stays** there; for a thought that passes by, a mark on the board that is already open is enough. As a measure: no change of board more often than every 40 seconds, no board for less than 8 seconds. When a passage is too short for the way, the app stays and marks the thing where it can already be seen.
+
+**c) An example that is told does not move the board.** The examples stand behind an `aside` ("Examples"). The passage points at it (`"@tab/…#examples"`), not into the list, and `own` says the concrete word beneath the board.
+
+- Choose the depth this sermon needs: the simple board of a subject, the closer one, or the full one.
 - Keywords, not sentences.
-- Main board: the subject in the middle of attention; side subjects as short pointers to boards of their own.
-- Objections and arguments that do not hold: a board of their own, with the author's answer, so that the picture stays calm. On the main board only a small pointer.
-- Every board stands alone and has a short version.
+- Objections and arguments that do not hold: a board of their own, with the author's answer, so that the picture stays calm. On the main board only the thing they object to, as a child.
+- Every board stands alone and has a short version (`short`).
 
 ### Step 6: say how a child looks in its parent (`inside`)
 What does this parent need of the child? Often only three or four elements, in another order or form, with **additional connections** to what stands beside it. When the child is opened, none of that counts any more.
@@ -117,8 +123,8 @@ If something was not discussed, take the most probable and say so. Do not ask hi
 
 ## 7. What the author does: one minute
 
-1. The subjects: fits / change.
-2. The board in small, the new things marked: fits / change.
+1. The main board, the new things marked: *is this the way your sermon goes?* Fits / change.
+2. The subjects: fits / change.
 3. The places to listen to: one tap plays exactly that place, he answers, the next one comes.
 4. What is not from him: mine / not mine / I say it differently.
 
@@ -128,7 +134,8 @@ So prepare the import for this minute: few open points, each with its exact plac
 
 - **The board of the subject**, two levels, everything readable.
 - **What was said here**, at the press of a button.
-- **The walk:** the camera goes to where we are going, one reads the title, goes in, the thought spoken of is marked, connections grow. The rest stays and helps to understand.
+- **The walk:** the sermon begins on its main board. Before going in, the thing we go into is marked; it becomes the title, and the way back leads out again, always over the board both have in common. What is spoken of is underlined; what is spoken of for the first time also moves once, in the way of its form. The rest stands still and helps to understand. Without sound and by hand it is the same way, board after board.
+- **The concrete words** of this sermon (`own`, `caption`) stand in one line beneath the board, never on it.
 - **Only what he needs:** the core passages of one question, one after the other, also across several sermons, with the hint on what occasion each was said.
 - Always one tap to the whole sermon. Most people will simply choose by date, and that stays the simplest way.
 
@@ -243,7 +250,7 @@ The words of the fields are in the author's language, as his cards are, and so a
 
 Values of `kinds`: <!--sermon-kinds-->. Of `audience`: <!--audiences-->. For a sermon that is stored already, send only its `id` (or `key`) with the new fields; everything else stays.
 
-**On the text**: `title`, `date`, `status` (`idea`, `draft`, `revision`, `final`), `summary` in a sentence or two, `topics` as the author writes them, `boards` in the order in which the sermon walks through them, and `issues`. `"main"` is a centre of the sermon, `"side"` is discussed as well, or helps. List every board the passages point to, a passing one as `"side"`. A side board may hang in no parent; the sermon leads to it.
+**On the text**: `title`, `date`, `status` (`idea`, `draft`, `revision`, `final`), `summary` in a sentence or two, `topics` as the author writes them, `boards` and `issues`. Of the `boards` **exactly one** is `"main"`; the others the passages point to follow as `"side"`, in the order in which the sermon comes to them, and each can be reached from the main one through its children. Of the `issues`, `"main"` is a centre of the sermon, `"side"` is discussed as well, or helps; there may be two centres.
 
 **On the delivery**: `texts` with the text it belongs to, `date`, `occasion`, `place`, `audience`, `transcript` (paragraphs that begin with their time, `[4:12]`), `cues` = the subtitle file as text (or `vttPackage` with a ZIP), `passages`, in `corrections` the context notes (`"kind": "context"`; `at`: the second in which the quoted words begin, `"6:12"`, from the cues; `was`: how the words sound alone, `right`: what was meant), and in `questions` the misheard words.
 
@@ -252,13 +259,13 @@ Values of `kinds`: <!--sermon-kinds-->. Of `audience`: <!--audiences-->. For a s
 | `id` | lasting, unique in this delivery |
 | `from`, `to` | seconds with decimals, from the cues |
 | `quote` | its first words exactly as they stand in the cues; the check compares them with the time |
-| `on` | what is being spoken of: `"@tab/…#item"`, or `"@tab/…#item/element"` for an element of `inside`; several are allowed |
+| `on` | what is being spoken of: `"@tab/…#item"`, or `"@tab/…#item/element"` for an element of `inside` (also of a `flat` block); several are allowed, usually one to three. An example that is told: the `aside` |
 | `kinds` | <!--spoken-kinds--> |
 | `issues` | `[{ "issue": "@zag/…", "role": "core" }]`: `core` or `support` |
 | `needs` | ids of passages without which this one is misunderstood; they are played with it, and what those need too, in the order of the recording |
 | `own` | the concrete words of this sermon for the card, short: "400 thousand". With several places in `on` they belong to the first card |
 | `links` | connections that grow while this is said: `"@tab/…#l1"` |
-| `caption` | a few words beneath the board while it is said |
+| `caption` | a few words while it is said. `own` and `caption` share one line beneath the board; `own` goes first |
 | `doubt` | only when you are not sure: one sentence, what the author should listen for. It becomes a place to listen to |
 
 A misheard word is an open point of the delivery: `{ "id", "text", "from", "to", "heard", "likely" }`. `heard` stands exactly so in the transcript, `likely` is what was probably said. The author hears the place and chooses; the transcript changes only then. Never correct a transcript by yourself.
@@ -272,8 +279,8 @@ A misheard word is an open point of the delivery: `{ "id", "text", "from", "to",
   "questions": [ { "id": "h1", "text": "Is a small word missing here?", "from": 30.1, "to": 33.4, "heard": "it leaves me cold", "likely": "it does not leave me cold" } ] }
 ```
 
-**How the author's minute is built from this.** Subjects come from `issues`, the board in small from `boards`, the places to listen to from `doubt` and the misheard words, "what is not from him" from cards that no passage carries. So set `doubt` rarely and precisely, and let no card stand without a passage unless the author's other texts carry it. The passages need not cover the whole recording, and one that answers no issue has no `issues`.
+**How the author's minute is built from this.** The main board and its children come from `boards`, the subjects from `issues`, the places to listen to from `doubt` and the misheard words, "what is not from him" from cards that no passage carries. So set `doubt` rarely and precisely, and let no card stand without a passage unless the author's other texts carry it. The passages need not cover the whole recording, and one that answers no issue has no `issues`.
 
 **When he speaks about a gap.** If this sermon says what a `gap` was waiting for, make an ordinary card of his words, with its passage, and name it in the ten lines; the gap itself stays until he removes it. If he only says that he does not know, hang the passage on the gap with a `doubt`.
 
-**Check it** with `check_import` (format `collection-set`, `collection` = the base when several are shared). It compares every quote with its time, every item and connection with its board, and says when the core of an answer needs a passage that is missing. A complete made-up example: `example-sermon-boards`.
+**Check it** with `check_import` (format `collection-set`, `collection` = the base when several are shared). It compares every quote with its time, every item and connection with its board, and says when the core of an answer needs a passage that is missing. It also names every board that cannot be reached from the main board, several main boards, more than six boards, too many changes and stays that are too short. A complete made-up example: `example-sermon-boards`.

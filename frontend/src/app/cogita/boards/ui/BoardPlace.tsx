@@ -23,7 +23,7 @@ import { formsFor, inForm } from '../../../pages/motion/scene/scheme/otherForm';
 import type { SchemeItem } from '../../../pages/motion/scene/scheme/scheme';
 import { SchemeStage, type SchemeState } from '../../../pages/motion/scene/scheme/SchemeStage';
 import { Icon } from '../../../ui/icons';
-import { schemeOf } from '../boardScheme';
+import { boardKey, schemeOf } from '../boardScheme';
 import type { BoardWorld } from '../boardWorld';
 import { CardBox } from './CardBox';
 import { placesOf, rangesText, thingAt } from './things';
@@ -58,7 +58,7 @@ export interface BoardPlaceProps {
   readonly below?: ReactNode;
   /** Something of the author beside the box of an element ("Change"). */
   readonly change?: (board: string, item: string) => ReactNode;
-  /** In the check view: small, without tools. */
+  /** In the check view: small, without tools, with the signs of the author's work. */
   readonly small?: boolean;
 }
 
@@ -75,7 +75,9 @@ export function BoardPlace(p: BoardPlaceProps) {
   const [forms, setForms] = useState<Readonly<Record<string, string>>>({});
   const [variant, setVariant] = useState<Readonly<Record<string, string>>>({});
   const [large, setLarge] = useState(false);
-  useEffect(() => { setPicked(mark); setBox(null); }, [at, mark]);
+  /* a board without a sermon can show its movement once */
+  const [showing, setShowing] = useState(0);
+  useEffect(() => { setPicked(mark); setBox(null); setShowing(0); }, [at, mark]);
 
   const own = useMemo(() => (board === undefined ? null : schemeOf(board, world, variant[at])), [board, world, variant, at]);
   const others = useMemo(() => (own === null ? [] : formsFor(own, world.book)), [own, world.book]);
@@ -108,9 +110,14 @@ export function BoardPlace(p: BoardPlaceProps) {
     return () => { document.removeEventListener('fullscreenchange', left); window.removeEventListener('keydown', key); if (document.fullscreenElement === e && e !== null) void document.exitFullscreen().catch(() => undefined); };
   }, [large]);
 
+  /* the name of the board one came from is the small way back above the title */
+  const from = trail.length > 1 ? world.board(trail[trail.length - 2]!.board) : undefined;
+  const back2 = useMemo(() => (from === undefined ? undefined : { key: boardKey(from.id), text: from.name }), [from]);
+  const focus = p.focus ?? (mark === null ? null : [mark]);
   if (board === undefined || scheme === null) return <p className="wk-empty">{t('boards.missing')}</p>;
   const next = form === undefined ? others[0] : others[others.indexOf(form) + 1];
   const nextWords = next === undefined ? t('boards.ownForm') : t('boards.otherForm', { form: formWord(world.book, next) });
+  const plays = !small && p.state === undefined && board.items.length > 0;
   const change = () => setForms(({ [at]: _was, ...rest }) => (next === undefined ? rest : { ...rest, [at]: next }));
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && back()) e.preventDefault(); };
   const thing = box === 'board' ? { board: at, at: { board: at, item: '' }, words: board.name } : box === 'item' && picked !== null ? thingAt(world, at, picked) : null;
@@ -135,6 +142,7 @@ export function BoardPlace(p: BoardPlaceProps) {
                 </select>
               )}
               <button type="button" className="wk-icon-btn" onClick={() => { setPicked(null); setBox(box === 'board' ? null : 'board'); }} aria-pressed={box === 'board'} aria-label={t('boards.about')} title={t('boards.about')} data-board-about=""><Icon name="info" /></button>
+              {plays && <button type="button" className="wk-icon-btn" onClick={() => setShowing(showing > 0 ? 0 : 1)} aria-pressed={showing > 0} aria-label={t(showing > 0 ? 'boards.movement.stop' : 'boards.movement.show')} title={t(showing > 0 ? 'boards.movement.stop' : 'boards.movement.show')} data-board-show=""><Icon name={showing > 0 ? 'pause' : 'play'} /></button>}
               {others.length > 0 && <button type="button" className="wk-icon-btn" onClick={change} aria-label={nextWords} title={nextWords} data-board-form={form ?? ''}><Icon name="layers" /></button>}
               <button type="button" className="wk-icon-btn" onClick={() => setLarge(!large)} aria-pressed={large} aria-label={t('boards.large')} title={t('boards.large')} data-board-large=""><Icon name={large ? 'x' : 'fit'} /></button>
             </div>
@@ -143,7 +151,7 @@ export function BoardPlace(p: BoardPlaceProps) {
       )}
       <div className={`bd-main${thing === null ? '' : ' has-box'}`}>
         <div className="bd-stage">
-          <SchemeStage scheme={scheme} book={world.book} {...(p.state === undefined ? {} : { state: p.state })} focus={p.focus ?? null} onOpen={openItem} onPick={(id) => { if (id.startsWith('l:')) return; setPicked(id); setBox('item'); }}
+          <SchemeStage scheme={scheme} book={world.book} purpose={small ? 'check' : 'show'} showing={plays ? showing : 0} onShown={() => setShowing(0)} {...(back2 === undefined ? {} : { back: back2 })} {...(p.state === undefined ? {} : { state: p.state })} focus={focus} onOpen={openItem} onPick={(id) => { if (id.startsWith('l:')) return; setPicked(id); setBox('item'); }}
             tip={tip} onNear={near} picked={box === 'board' ? null : picked} onBack={() => { back(); }} label={board.name} {...(p.onRoam === undefined ? {} : { onRoam: p.onRoam })} />
         </div>
         {thing !== null && (

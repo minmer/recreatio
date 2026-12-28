@@ -123,7 +123,7 @@ if (process.env.NO_BROWSER === '1' || findBrowser() === null) {
   const page = await buildPage(work, 'sentence', join(HERE, 'harness/sentence.tsx'), {
     lang: 'en',
     setup: (b) => {
-      b.onResolve({ filter: /library\/libraryOpen$/ }, (a) => (/RoomCard\.tsx$/.test(a.importer) ? { path: join(HERE, 'harness/stubPageWide.ts') } : undefined));
+      b.onResolve({ filter: /library\/libraryOpen$/ }, (a) => (/(RoomCard|roomOpen)\.tsx?$/.test(a.importer) ? { path: join(HERE, 'harness/stubPageWide.ts') } : undefined));
       b.onLoad({ filter: /[\\/]library[\\/]libraryStore\.ts$/ }, async (a) => ({ contents: `${await readFile(a.path, 'utf8')}\nexport const __put = (s: LibraryStore): void => { stores.set(s.libraryId, s); };\n`, loader: 'ts', resolveDir: dirname(a.path) }));
       b.onLoad({ filter: /[\\/]library[\\/]library\.ts$/ }, async (a) => ({ contents: (await readFile(a.path, 'utf8')).replace("let name = 'Biblioteka';", "let name = (globalThis as any).__names?.[row.libraryId] ?? 'Biblioteka';"), loader: 'ts', resolveDir: dirname(a.path) }));
       b.onLoad({ filter: /[\\/]core[\\/]ringOf\.ts$/ }, async (a) => ({ contents: (await readFile(a.path, 'utf8')).replace('=> cached?.keys.ring ?? null;', '=> (globalThis as any).__ring ?? null;'), loader: 'ts', resolveDir: dirname(a.path) }));

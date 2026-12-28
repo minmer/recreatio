@@ -19,7 +19,8 @@
  *   | who acts | it    | I        |
  *   ```
  * </code>
- * Indented under a line: it belongs to that one ("under", "means", "note" …). `point @0.3: words` — where on a scale. `up` alone: a stair
+ * Indented under a line: it belongs to that one ("under", "means", "note" …). `point @0.3: words` — where on a scale. `thing !: words` — weighs
+ * most. `aside: words` — a quiet name beside the board, in every form. `| | a | + b | = c |`: a sign before a column. `up` alone: a stair
  * that rises. `short: …` — the thought in a sentence. The whole may also be the JSON of a scheme. Pure.
  */
 
@@ -28,7 +29,7 @@ import type { Axis, Scheme, SchemeItem, SchemeLink } from './scheme';
 import { builtInBook, FALLBACK, RELATION, splitPlace } from './templates';
 
 const LINK = /^#([\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)?)\s+([a-z][a-z-]*)\s+#([\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)?)\s*(?::\s*(.+))?$/u;
-const ITEM = /^([A-Za-z][A-Za-z0-9-]*(?:\/[\p{L}\p{N}_-]+)?|-)((?:\s+[#@~][^\s:]+)*)\s*(?::\s*|\s+)(.*)$/u;
+const ITEM = /^([A-Za-z][A-Za-z0-9-]*(?:\/[\p{L}\p{N}_-]+)?|-)((?:\s+(?:[#@~][^\s:]+|!))*)\s*(?::\s*|\s+)(.*)$/u;
 
 export interface ReadScheme { readonly scheme: Scheme; /** Lines that could not be read (their number, from 1). */ readonly bad: readonly { readonly line: number; readonly text: string }[] }
 
@@ -67,8 +68,10 @@ export function readSchemeText(info: string, body: string): ReadScheme {
     let id = `i${items.length + 1}`;
     let at: SchemeItem['at'];
     let level: number | undefined;
+    let main = false;
     for (const extra of m[2]!.trim().split(/\s+/)) {
-      if (extra.startsWith('#')) id = extra.slice(1);
+      if (extra === '!') main = true;
+      else if (extra.startsWith('#')) id = extra.slice(1);
       else if (extra.startsWith('@')) { const n = extra.slice(1).split(',').map((x) => Number(x.replace('%', ''))); if (n.every(Number.isFinite)) at = n.length === 2 ? [n[0]!, n[1]!] : n[0]!; } else if (extra.startsWith('~')) { const n = Number(extra.slice(1)); if (Number.isFinite(n)) level = n; }
     }
     let place = m[1]!;
@@ -76,12 +79,12 @@ export function readSchemeText(info: string, body: string): ReadScheme {
     if (place === '-') place = (over === undefined ? places().find((p) => p.of === undefined) : places().find((p) => p.of === owner))?.name ?? places()[0]?.name ?? 'point';
     if (over !== undefined && !place.includes('/') && places().find((p) => p.name === place)?.of !== undefined) place = `${place}/${over.id}`;
     if (over !== undefined && shown === 'phrases' && level === undefined) level = above.length;
-    items.push({ id, place, text: m[3]!.trim(), ...(at === undefined ? {} : { at }), ...(level === undefined ? {} : { level }) });
+    items.push({ id, place, text: m[3]!.trim(), ...(at === undefined ? {} : { at }), ...(level === undefined ? {} : { level }), ...(main ? { weight: 'main' as const } : {}) });
     above.push({ indent, id, place });
   }
   if (table.length > 0) {
     const cells = table.map((l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
-    cells[0]!.slice(1).forEach((name, j) => columns.push({ id: `c${j + 1}`, name }));
+    cells[0]!.slice(1).forEach((head, j) => { const sign = j === 0 ? null : /^([+=])(?:\s+(.*))?$/.exec(head); columns.push(sign === null ? { id: `c${j + 1}`, name: head } : { id: `c${j + 1}`, name: sign[2] ?? '', sign: sign[1] as '+' | '=' }); });
     cells.slice(1).forEach((row, r) => {
       rows.push({ id: `r${r + 1}`, name: row[0] ?? '' });
       row.slice(1).forEach((text, j) => { if (text !== '' && j < columns.length) items.push({ id: `r${r + 1}c${j + 1}`, place: `r${r + 1}/c${j + 1}`, text }); });
@@ -98,14 +101,14 @@ export function fromJson(body: string, form: string, title: string): Scheme | nu
 }
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObject) : []);
 function schemeOf(d: Readonly<Record<string, unknown>>, form: string, title: string, deep: number): Scheme {
-  const axis = (v: unknown): Axis[] => list(v).map((a, i) => ({ id: str(a.id) || `${i + 1}`, name: str(a.name) }));
+  const axis = (v: unknown): Axis[] => list(v).map((a, i) => ({ id: str(a.id) || `${i + 1}`, name: str(a.name), ...(a.sign === '+' || a.sign === '=' ? { sign: a.sign } : {}) }));
   const word = <K extends string>(key: K, v: unknown): Partial<Record<K, string>> => (str(v) === '' ? {} : { [key]: str(v) } as Record<K, string>);
   return {
-    id: str(d.id) || 'text', name: str(d.name) || title, ...word('short', d.short), form: str(d.form) || form || FALLBACK, ...(d.up === true ? { up: true } : {}), columns: axis(d.columns), rows: axis(d.rows),
+    id: str(d.id) || 'text', name: str(d.name) || title, ...word('short', d.short), form: str(d.form) || form || FALLBACK, ...(d.up === true ? { up: true } : {}), ...(d.signs === false ? { signs: false as const } : {}), columns: axis(d.columns), rows: axis(d.rows),
     items: list(d.items).map((x, i): SchemeItem => ({
       id: str(x.id) || `i${i + 1}`, place: str(x.place), text: str(x.text) || str(x.label), ...word('role', x.role), ...word('joint', x.joint), ...word('source', x.source),
       ...(x.quoted === true ? { quoted: true } : {}), ...(typeof x.at === 'number' || (Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === 'number')) ? { at: x.at as number | [number, number] } : {}),
-      ...(typeof x.level === 'number' ? { level: x.level } : {}), ...(deep === 0 && isObject(x.child) ? { child: schemeOf(x.child, '', '', 1) } : {})
+      ...(typeof x.level === 'number' ? { level: x.level } : {}), ...(x.weight === 'main' ? { weight: 'main' as const } : {}), ...(deep === 0 && isObject(x.child) ? { ...(x.flat === true ? { flat: true } : {}), child: schemeOf(x.child, '', '', 1) } : {})
     })),
     links: list(d.links).map((l, i) => ({ id: str(l.id) || `l${i + 1}`, from: str(l.from), to: str(l.to), kind: str(l.kind) || 'belongs', ...word('label', l.label) }))
   };

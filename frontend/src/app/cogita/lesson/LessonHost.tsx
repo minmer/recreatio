@@ -347,7 +347,7 @@ export function LessonScreen({ opened, title, join }: { opened: readonly Opened[
         </>
       ) : v !== null && onStepVote && v.kind === 'poll' ? (
         <>
-          <span className="cg-muted cg-lesson-kicker">{v.p.kind === 'choice' ? t('cogitaLesson.screen.pollWay') : t('cogitaLesson.screen.pollOrder')}</span>
+          {v.p.ask !== false && <span className="cg-muted cg-lesson-kicker">{v.p.ask !== undefined ? <TexText text={v.p.ask} /> : v.p.kind === 'choice' ? t('cogitaLesson.screen.pollWay') : t('cogitaLesson.screen.pollOrder')}</span>}
           <section className="cg-face cg-lesson-card">
             {v.p.title !== null && <div className="cg-prompt"><TexText text={v.p.title} /></div>}
             {v.end === null
@@ -467,7 +467,7 @@ export function LessonPlay({ sessionId, opened, slots, learner, sent, onTheWay =
     const mine = sent.get(index);
     return (
       <LessonFit className="cg-live-screen cg-lesson-student" data={{ 'data-lesson-student': 'poll', 'data-lesson-index': index }} watch={`p:${index}:${mine === undefined ? 0 : 1}:${v.end === null ? 0 : 1}`}>
-        <span className="cg-muted cg-lesson-kicker">{v.p.kind === 'choice' ? t('cogitaLesson.screen.pollWay') : t('cogitaLesson.screen.pollOrder')}</span>
+        {v.p.ask !== false && <span className="cg-muted cg-lesson-kicker">{v.p.ask !== undefined ? <TexText text={v.p.ask} /> : v.p.kind === 'choice' ? t('cogitaLesson.screen.pollWay') : t('cogitaLesson.screen.pollOrder')}</span>}
         {v.end === null && v.p.deadline !== undefined && <VoteClock closesAt={v.p.deadline} seconds={v.p.seconds ?? 60} />}
         <section className="cg-face cg-lesson-card">
         {v.p.title !== null && <div className="cg-prompt"><TexText text={v.p.title} /></div>}

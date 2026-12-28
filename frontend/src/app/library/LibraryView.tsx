@@ -6,6 +6,7 @@
  *   #/workspace/library/&lt;id&gt;                  eine, mit ihren Reitern (Teksty, …)
  *   #/workspace/library/&lt;id&gt;/cytaty           ein Reiter
  *   #/workspace/library/&lt;id&gt;/&lt;eintrag&gt;        ein Eintrag, ganz
+ *   #/workspace/library/&lt;id&gt;/&lt;eintrag&gt;/ekran  a piece or a score on the big screen (2026-12-28)
  *   #/workspace/library/&lt;id&gt;/nowy/&lt;art&gt;      ein neuer
  *   #/workspace/library/&lt;id&gt;/stare           Einträge alter Arten (2026-10-23), zum Löschen
  * </code>
@@ -32,7 +33,7 @@ import { useMissingGate, usePlanOnce } from './MissingLinks';
 import { placedBase } from './namePlaces';
 import { CollectionSetImport } from './CollectionSetImport';
 import { TidyUp } from './TidyUp';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
 import { ensurePrivateArea } from '../calendar/agenda';
@@ -58,6 +59,8 @@ import { audienceWords } from './LibraryAreaBox';
 import { useMe, type Me } from '../core/me';
 import { viewPath } from '../routes';
 import { LibraryMap } from './LibraryMap';
+
+const WorkScreen = lazy(() => import('./liturgy/show/WorkShow').then((m) => ({ default: m.WorkScreen })));
 import { PickBar, PickBox, usePicked } from './EntryPick';
 import { OldEntries, oldEntriesOf } from './OldEntries';
 import { TopicsToIndex } from './TopicsToIndex';
@@ -276,9 +279,12 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
   if (isUuid(first) && trail[1] === 'tekst') {
     return <SourceReader store={store} library={library} workId={first} at={trail.slice(2).join('/')} writable={libraries.filter((l) => l.writes)} />;
   }
+  /* 2026-12-28 — a piece or a score on the big screen. */
+  const showing = isUuid(first) && trail[1] === 'ekran' ? store.get(first) : undefined;
+  if (showing !== undefined) return <Suspense fallback={null}><WorkScreen entry={showing as Entry} store={store} library={library} /></Suspense>;
   /* Ein Eintrag — oder ein neuer. */
   if (isUuid(first)) {
-    return <LibraryEditor store={store} library={library} entryId={first} kind={store.get(first)?.kind ?? null} sources={{ libraries, storeFor: (row) => storeOf(me.ring, row) }} />;
+    return <LibraryEditor me={me} store={store} library={library} entryId={first} kind={store.get(first)?.kind ?? null} sources={{ libraries, storeFor: (row) => storeOf(me.ring, row) }} />;
   }
   if (first === 'nowy' && isLibraryKind(trail[1] ?? '')) {
     return <LibraryEditor store={store} library={library} entryId={null} kind={trail[1]!} preset={presetFrom(trail[2])} />;

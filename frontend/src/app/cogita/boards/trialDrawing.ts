@@ -12,6 +12,7 @@ import { labelOf, type Entity, type KindDef, type Lookup } from '../schema';
 import type { CogitaLibrary } from '../store';
 import { boardsAfter } from './boardCheck';
 import { schemeOf, type BoardLookup } from './boardScheme';
+import { spelled } from '../../pages/motion/scene/scheme/spelled';
 
 const SCREENS = [{ key: 'phone', width: 390, height: 640 }, { key: 'sideways', width: 844, height: 350 }, { key: 'desktop', width: 1280, height: 680 }] as const;
 const TIME_MS = 2500;
@@ -31,7 +32,7 @@ export function tryDrawings(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds' |
   const until = Date.now() + time;
   for (const [n, b] of list.entries()) {
     if (Date.now() > until) { out.push(t('cogitaBoards.trial.rest', { count: list.length - n })); break; }
-    const scheme = schemeOf(b, on);
+    const scheme = spelled(schemeOf(b, on), book);
     const name = b.name || b.id;
     const names = (ids: readonly string[]): string => `${[...new Set(ids)].slice(0, NAMES).map((x) => `"${x}"`).join(', ')}${new Set(ids).size > NAMES ? ' …' : ''}`;
     for (const s of SCREENS) {

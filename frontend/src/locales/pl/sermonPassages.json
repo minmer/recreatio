@@ -15,7 +15,13 @@
     "noQuote": "„{title}”, fragment \"{id}\" ({at}) nie ma \"quote\"; nie da się sprawdzić jego miejsca.",
     "noCues": "„{title}”: są fragmenty, ale brak dokładnych czasów (\"cues\" albo \"vttPackage\"); cytatów nie sprawdzono.",
     "issueElsewhere": "„{title}”: te zagadnienia są przy fragmentach, ale nie w \"issues\" tekstu: {list}.",
-    "kinds": "„{title}”: nieznane \"kinds\": {list}. Znane: {all}."
+    "kinds": "„{title}”: nieznane \"kinds\": {list}. Znane: {all}.",
+    "mains": "„{title}” wymienia kilka tablic głównych: {list}. Jedno kazanie ma jedną tablicę główną; liczy się pierwsza („{first}”), pozostałe są traktowane jako poboczne.",
+    "noMain": "„{title}”: fragmenty wskazują na tablice, ale tekst nie podaje tablicy głównej (\"boards\": [{ \"board\", \"role\": \"main\" }]). Zastępuje ją pierwsza tablica.",
+    "unreachable": "„{title}”: do tablicy „{board}” nie można dojść z tablicy głównej „{main}”. Umieść ją tam jako dziecko albo pod jednym z jej dzieci.",
+    "boardsMany": "„{title}”: {count} tablic w jednym kazaniu; więcej niż {max} trudno śledzić.",
+    "changesMany": "„{title}”: {count} zmian tablicy, średnio co {every} s. Mniej znaczy spokojniej: najwyżej jedna co {least} s. Często wystarczy zaznaczyć coś na tablicy, która już jest otwarta.",
+    "shortStay": "„{title}”: na tych tablicach kazanie zatrzymuje się krócej niż {least} s: {list}. Lepiej zaznaczyć tę rzecz na poprzedniej tablicy."
   },
   "times": {
     "missing": "Nie ma jeszcze dokładnych czasów. Z plikiem napisów nagrania (VTT, SRT albo JSON z Whispera) fragmenty trafiają w swoje miejsce co do dziesiątej sekundy.",

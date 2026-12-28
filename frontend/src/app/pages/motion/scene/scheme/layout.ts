@@ -7,12 +7,12 @@
  */
 
 import type { Rect } from '../wordLayout';
-import { layOut, placed, variantsOf, type Placed } from './forms';
+import { layOut, placed, readingOrder, variantsOf, type Placed } from './forms';
 import { estimate, plainWords, setText, SIZE, type Ink, type Measure } from './ink';
-import { Pic, stack, words, type Ctx, type PicRule, type PicText } from './pic';
+import { beside, cell, flatBlock, Pic, stack, words, type Ctx, type PicRule, type PicText } from './pic';
 import { hits, lengthOf, routeAll, type Need, type P, type Wall } from './route';
-import type { Scheme, SchemeItem } from './scheme';
-import { builtInBook, RELATION, templateOf, type BoardTemplate, type Sign, type TemplateBook } from './templates';
+import { ownThing, type Scheme, type SchemeItem } from './scheme';
+import { ASIDE, builtInBook, RELATION, templateOf, type BoardTemplate, type Sign, type TemplateBook } from './templates';
 
 export type LaidText = PicText;
 export type LaidRule = PicRule;
@@ -38,6 +38,10 @@ export interface Laid {
   readonly texts: readonly LaidText[]; readonly rules: readonly LaidRule[]; readonly links: readonly LaidLink[];
   /** By item id and "item/inner". */
   readonly boxes: ReadonlyMap<string, Rect>;
+  /** In which order it is read: the things of the form, then its blocks, then what stands beside it; the elements of a child after it. */
+  readonly order: readonly string[];
+  /** Where the small sign stands that a thing opens. */
+  readonly opens: ReadonlyMap<string, P>;
   readonly variant: string;
   /** What could not be done well (for the checks): labels or lines without room. */
   readonly tight: number;
@@ -51,10 +55,11 @@ interface Conn { readonly id: string; readonly from: string; readonly to: string
 
 /** The connections of a scheme: the written ones and those its form says without words. */
 function connections(s: Scheme, t: BoardTemplate, p: Placed, id: (item: string) => string, u: number): Conn[] {
+  const quiet = (kind: string): boolean => s.signs === false && GLYPH[RELATION.get(kind)?.sign ?? 'line'] !== undefined;
   const out: Conn[] = s.links.map((l) => ({ id: `l:${id(l.id)}`, from: id(l.from), to: id(l.to), kind: RELATION.has(l.kind) ? l.kind : 'belongs', ...(l.label === undefined || l.label === '' ? {} : { label: l.label }), u, a: [id(l.from)], b: [id(l.to)] }));
   const written = new Set(out.flatMap((l) => [`${l.from}|${l.to}`, `${l.to}|${l.from}`]));
   const link = (from: readonly SchemeItem[], to: readonly SchemeItem[], kind: string, fromName = '', toName = '') => {
-    if (from.length === 0 || to.length === 0) return;
+    if (from.length === 0 || to.length === 0 || quiet(kind)) return;
     const f = from.length === 1 ? id(from[0]!.id) : `@${id(fromName)}`; const g = to.length === 1 ? id(to[0]!.id) : `@${id(toName)}`;
     const a = from.map((x) => id(x.id)); const b = to.map((x) => id(x.id));
     if (a.some((x) => b.some((y) => written.has(`${x}|${y}`)))) return;
@@ -91,9 +96,10 @@ function connections(s: Scheme, t: BoardTemplate, p: Placed, id: (item: string) 
 const within = (list: readonly string[], end: string): boolean => list.some((x) => end === x || end.startsWith(`${x}/`));
 
 interface Made { readonly axis?: 'h' | 'v'; readonly pic: Pic; readonly conns: readonly Conn[]; readonly variant: string }
-interface Plan { readonly v: string; readonly inner: ReadonlyMap<string, string>; readonly wrap: number; readonly air: number; readonly turned: boolean }
+/** `blocks`: flat children beside the form or beneath it. */
+interface Plan { readonly v: string; readonly inner: ReadonlyMap<string, string>; readonly wrap: number; readonly air: number; readonly blocks: 'beside' | 'under' }
 
-export interface LayoutOptions { readonly width: number; readonly height?: number; readonly unit?: number; readonly measure?: Measure; readonly book?: TemplateBook }
+export interface LayoutOptions { /** The board one came from: its name stands small above, as the way back. */ readonly back?: { readonly key: string; readonly text: string }; readonly width: number; readonly height?: number; readonly unit?: number; readonly measure?: Measure; readonly book?: TemplateBook }
 
 export function layoutScheme(s: Scheme, o: LayoutOptions): Laid {
   const unit = o.unit ?? (o.width < 600 ? 14 : 16);
@@ -102,47 +108,32 @@ export function layoutScheme(s: Scheme, o: LayoutOptions): Laid {
   const seen = new Map<string, number>();
   const measure: Measure = (text, size, weight, face) => { const k = `${face}${weight}|${size}|${text}`; const had = seen.get(k); if (had !== undefined) return had; const w = raw(text, size, weight, face); seen.set(k, w); return w; };
   const t = templateOf(book, s.form);
+  /* the form itself, without what stands beneath it */
+  const core: Scheme = s.items.every(ownThing) ? s : { ...s, items: s.items.filter(ownThing) };
+  const flats = s.items.filter((x) => x.flat === true && x.child !== undefined);
   const kids = [...new Map(s.items.filter((x) => x.child !== undefined && x.child.items.length > 0).map((x) => [x.child!.form, x.child!]))];
   /* the ways its children may stand, one way per form (siblings of one form look alike) */
   let inner: ReadonlyMap<string, string>[] = [new Map()];
   for (const [form, child] of kids) { const vs = variantsOf(templateOf(book, form), child).filter((v) => v !== 'w' && v !== 'i').slice(0, 3); inner = inner.flatMap((m) => vs.map((v) => new Map([...m, [form, v]]))).slice(0, 12); }
-  const plans: Plan[] = variantsOf(t, s).flatMap((v) => inner.flatMap((i) => [1, 0.78, 0.6].map((wrap): Plan => ({ v, inner: i, wrap, air: 1, turned: false }))));
-  const tried = plans.map((plan, i) => { const made = build(s, t, book, unit, measure, plan, o.width); return { plan, made, score: scoreOf(made.pic, plan, o, unit) - i * 1e-6 }; }).sort((a, b) => b.score - a.score);
-  let best: { laid: Laid; score: number; order: Scheme } | null = null;
-  const attempt = (scheme: Scheme, plan: Plan, made: Made): Laid => {
-    const laid = finish(made, plan, o, unit, measure);
+  /* the spine of a net runs along the long side of the screen, always */
+  const long = o.width >= (o.height ?? (o.width < 600 ? o.width + 1 : 0)) ? 'h' : 'v';
+  const ways = core.items.length === 0 ? ['v'] : variantsOf(t, core).filter((v) => t.layout !== 'net' || t.options.way === 'argument' || v.startsWith(long));
+  const sets: Plan['blocks'][] = o.width < 600 || flats.length === 0 || (flats.length === 1 && core.items.length === 0) ? ['under'] : long === 'h' ? ['beside', 'under'] : ['under', 'beside'];
+  const plans: Plan[] = ways.flatMap((v) => inner.flatMap((i) => sets.flatMap((blocks) => [1, 0.78, 0.6].map((wrap): Plan => ({ v, inner: i, wrap, air: 1, blocks })))));
+  const tried = plans.map((plan, i) => { const made = build(s, core, t, book, unit, measure, plan, o); return { plan, made, score: scoreOf(made.pic, plan, o, unit) - i * 1e-6 }; }).sort((a, b) => b.score - a.score);
+  let best: { laid: Laid; score: number } | null = null;
+  const attempt = (plan: Plan, made: Made): Laid => {
+    const laid = finish(s, made, plan, o, unit, measure, book);
     const score = scoreOf(made.pic, plan, o, unit) - priceOf(laid, unit);
-    if (best === null || score > best.score + 1e-6) best = { laid, score, order: scheme };
+    if (best === null || score > best.score + 1e-6) best = { laid, score };
     return laid;
   };
-  let left = 5; let wide = 2; let swaps = 3;
+  let left = 5; let wide = 2;
   for (const { plan, made, score } of tried) {
     if (left === 0 || (best !== null && score <= (best as { score: number }).score)) break;
     left -= 1;
-    const laid = attempt(s, plan, made);
-    if (laid.tight > 0 && wide > 0) { wide -= 1; const wider = { ...plan, air: 1.5 }; attempt(s, wider, build(s, t, book, unit, measure, wider, o.width)); }
-  }
-  /* where the order of a place says nothing, its things may stand nearer to what they are connected with */
-  const top = tried[0]!;
-  /* how far apart the connected things are: only what brings them nearer is worth a drawing */
-  const apart = (made: Made): number => { const at = new Map(made.pic.blocks.map((b) => [b.id, b])); return s.links.reduce((n, l) => { const [a, b] = [at.get(l.from), at.get(l.to)]; return a === undefined || b === undefined ? n : n + Math.abs(a.x + a.w / 2 - b.x - b.w / 2) + Math.abs(a.y + a.h / 2 - b.y - b.h / 2); }, 0); };
-  let near = apart(top.made);
-  for (const q of t.places.filter((x) => x.free === true)) {
-    const list = s.items.filter((x) => placed(s, t).place.get(x.id) === q.name);
-    if (list.length < 2 || list.length > 6 || s.links.length === 0) continue;
-    for (let i = 1; i < list.length; i += 1) {
-      const now: Scheme = (best as { order: Scheme } | null)?.order ?? s;
-      const items = [...now.items];
-      const [a, b] = [items.indexOf(list[i - 1]!), items.indexOf(list[i]!)];
-      [items[a], items[b]] = [items[b]!, items[a]!];
-      const other = { ...now, items };
-      const made = build(other, t, book, unit, measure, top.plan, o.width);
-      const far = apart(made);
-      if (far > near - unit || swaps === 0) continue;
-      swaps -= 1;
-      attempt(other, top.plan, made);
-      if ((best as { order: Scheme } | null)?.order === other) near = far;
-    }
+    const laid = attempt(plan, made);
+    if (laid.tight > 0 && wide > 0) { wide -= 1; const wider = { ...plan, air: 1.5 }; attempt(wider, build(s, core, t, book, unit, measure, wider, o)); }
   }
   return best!.laid;
 }
@@ -158,7 +149,7 @@ function scoreOf(p: Pic, plan: Plan, o: LayoutOptions, unit: number): number {
   const base = o.height === undefined ? Math.min(1, s) - Math.max(0, p.h / Math.max(1, o.width)) * 0.05 : Math.min(o.width >= 1600 ? 2.2 : 1.5, s);
   /* own words under 11 px on a phone are no longer read */
   const small = Math.min(s, 1.5) * unit < 11 ? 0.25 : 0;
-  return base - v - (1 - plan.wrap) * 0.12 - small - [...plan.inner.values()].filter((x) => x !== 'v').length * 0.012;
+  return base - v - (1 - plan.wrap) * 0.12 - small - (plan.blocks === 'under' ? 0 : o.width >= (o.height ?? 0) ? -0.05 : 0.05) - [...plan.inner.values()].filter((x) => x !== 'v').length * 0.012;
 }
 function priceOf(l: Laid, unit: number): number {
   let n = l.tight * 0.12;
@@ -166,7 +157,8 @@ function priceOf(l: Laid, unit: number): number {
   return n;
 }
 
-function build(s: Scheme, t: BoardTemplate, book: TemplateBook, unit: number, measure: Measure, plan: Plan, screen: number): Made {
+function build(whole: Scheme, s: Scheme, t: BoardTemplate, book: TemplateBook, unit: number, measure: Measure, plan: Plan, o: LayoutOptions): Made {
+  const screen = o.width;
   const p = placed(s, t);
   const conns: Conn[] = connections(s, t, p, (x) => x, unit);
   const roomOf = (list: readonly Conn[], u: number, m: Measure): Ctx['room'] => (a, b, way) => {
@@ -188,18 +180,14 @@ function build(s: Scheme, t: BoardTemplate, book: TemplateBook, unit: number, me
     if (had !== undefined) return had;
     const k = x.child;
     if (k === undefined) return null;
-    const u = unit * INNER;
-    let pic: Pic;
-    if (k.items.length === 0) pic = k.short === undefined || k.short === '' ? new Pic() : words({ u: unit, measure, wrap: plan.wrap }, `${x.id}#short`, x.id, k.short, { role: 'note', tone: 'muted', max: unit * 13 * plan.wrap });
-    else {
-      const kt = templateOf(book, k.form);
-      const kp = placed(k, kt);
-      const id = (i: string) => `${x.id}/${i}`;
-      const list = connections(k, kt, kp, id, u);
-      if (!conns.some((l) => l.id === list[0]?.id)) conns.push(...list);
-      const tracks = share.get(k.form);
-      pic = layOut({ s: k, t: kt, u, level: 1, measure, wrap: plan.wrap, air: 1, id, child: () => null, room: roomOf(list, u, measure), ...(tracks === undefined ? {} : { tracks }) }, plan.inner.get(k.form) ?? variantsOf(kt, k)[0]!);
-    }
+    const u = x.flat === true ? unit : unit * INNER;
+    const kt = templateOf(book, k.form);
+    const kp = placed(k, kt);
+    const id = (i: string) => `${x.id}/${i}`;
+    const list = connections(k, kt, kp, id, u);
+    if (!conns.some((l) => l.id === list[0]?.id)) conns.push(...list);
+    const tracks = x.flat === true ? undefined : share.get(k.form);
+    const pic = layOut({ s: k, t: kt, u, level: 1, measure, wrap: plan.wrap, air: 1, id, child: () => null, room: roomOf(list, u, measure), ...(tracks === undefined ? {} : { tracks }) }, plan.inner.get(k.form) ?? variantsOf(kt, k)[0]!);
     made.set(x.id, pic);
     return pic;
   };
@@ -216,16 +204,24 @@ function build(s: Scheme, t: BoardTemplate, book: TemplateBook, unit: number, me
   }
   /* a thing that says the same as the title IS the subject */
   const subject = s.name === '' ? undefined : s.items.find((x) => plainWords(x.text).toLowerCase() === plainWords(s.name).toLowerCase() && t.places.find((q) => q.name === p.place.get(x.id))?.max === 1)?.id;
-  const c: Ctx = { ...(subject === undefined ? {} : { subject }), s, t, u: unit, level: 0, measure, wrap: plan.wrap, air: plan.air, id: (x) => x, child, room: roomOf(conns, unit, measure) };
-  const body = layOut(c, plan.v);
+  const c: Ctx = { ...(subject === undefined ? {} : { subject }), lifted: liftedIn(s, t, p), s, t, u: unit, level: 0, measure, wrap: plan.wrap, air: plan.air, id: (x) => x, child, room: roomOf(conns, unit, measure) };
+  const own = s.items.length === 0 ? null : layOut(c, plan.v);
+  const blocks = whole.items.filter((x) => x.flat === true && x.child !== undefined).map((x) => { const pic = child(x)!; return flatBlock(c, x, pic); });
+  const list = [...(own === null ? [] : [own]), ...blocks];
+  const main = list.length === 1 ? list[0]! : plan.blocks === 'beside' ? beside(list, unit * 3.4 * plan.air, 't') : stack(list, unit * 2 * plan.air, 'c');
+  /* the quiet words beneath: they point to something, nothing leads to them */
+  const asides = whole.items.filter((x) => x.place === ASIDE && x.flat !== true).map((x) => cell({ ...c, child: () => null }, { ...bare(x), ...(x.opens === undefined ? {} : { opens: x.opens }) }, { tone: 'muted', align: 'l' }));
+  const body = asides.length === 0 ? main : stack([main, beside(asides, unit * 2.4)], unit * 1.7, 'c');
   /* the subject above, unless a thing on the board says the same words */
   const same = subject === undefined ? undefined : body.texts.find((q) => q.id === subject);
   if (same !== undefined) body.texts = body.texts.map((q) => (q === same ? { ...q, key: s.key ?? `${s.id}#` } : q));
   const head: Pic[] = [];
   const ct = { u: unit, measure, wrap: 1 };
+  /* the way back: small, above everything */
+  if (o.back !== undefined && o.back.text !== '') head.push(words(ct, '#back', '', `‹ ${o.back.text}`, { role: 'note', tone: 'muted', align: 'c', max: unit * 24 }, o.back.key));
   const wide = Math.max(body.w, Math.min(unit * 26, Math.max(unit * 15, screen * 0.92)));
   if (s.name !== '' && same === undefined) head.push(words(ct, '#title', '', s.name, { role: 'subject', align: 'c', max: Math.min(unit * 30, wide) }, s.key ?? `${s.id}#`));
-  if (s.short !== undefined && s.short !== '' && s.short !== s.name) head.push(words(ct, '#short', '', s.short, { role: 'note', tone: 'muted', align: 'c', max: Math.min(unit * 30, wide) }, `${s.key ?? s.id}#short`));
+  if (s.short !== undefined && s.short !== '' && s.short !== s.name) head.push(words(ct, '#short', '', s.short, { role: 'note', tone: 'muted', align: 'c', max: Math.min(unit * 30, wide) }, `${s.key ?? `${s.id}#`}~short`));
   const axis = t.layout === 'branch' || t.layout === 'around' ? { axis: plan.v === 'v' ? 'v' as const : 'h' as const } : {};
   if (head.length === 0) return { pic: body, conns, variant: plan.v, ...axis };
   const pic = stack([stack(head, unit * 0.45, 'c'), body], unit * 1.9, 'c').settle();
@@ -235,14 +231,25 @@ function build(s: Scheme, t: BoardTemplate, book: TemplateBook, unit: number, me
 const labelInk = (text: string, u: number, measure: Measure): Ink => setText(text, { size: u * SIZE.note, lead: 1.2, weight: 400, face: 'sans', max: u * 7.5, measure });
 
 /** The lines: those the layout drew itself, then the others around the words; labels on them, in a gap. */
-function finish(made: Made, plan: Plan, o: LayoutOptions, unit: number, measure: Measure): Laid {
+function finish(s: Scheme, made: Made, plan: Plan, o: LayoutOptions, unit: number, measure: Measure, book: TemplateBook): Laid {
   const { pic, conns } = made;
   const m = unit * MARGIN;
   const boxes = new Map<string, Rect>();
   const wide = new Set<string>();
   for (const b of pic.blocks) { boxes.set(b.id, { x: b.x, y: b.y, w: b.w, h: b.h }); if (b.wide === true) wide.add(b.id); }
   const walls: Wall[] = pic.texts.map((q) => ({ x: q.x, y: q.y + q.ink.size * 0.08, w: q.w, h: q.h - q.ink.size * 0.16 }));
-  for (const r of pic.rules) if (r.kind === 'plate' && r.of !== undefined) walls.push({ x: r.pts[0]![0], y: r.pts[0]![1], w: r.pts[1]![0] - r.pts[0]![0], h: r.pts[1]![1] - r.pts[0]![1], of: r.of });
+  /* a child is a whole: only its own lines run through it */
+  for (const b of pic.blocks) if (b.wide === true && !b.id.startsWith('@')) walls.push({ x: b.x, y: b.y, w: b.w, h: b.h, of: b.id });
+  /* the small sign that a thing opens has its place behind the name */
+  const opens = new Map<string, P>();
+  for (const x of s.items) {
+    const q = x.opens === undefined || x.flat === true ? undefined : pic.texts.find((k) => k.id === x.id);
+    if (q === undefined) continue;
+    const last = q.ink.lines[q.ink.lines.length - 1]; const w = last?.w ?? 0;
+    const at: P = [(q.align === 'l' ? q.x + w : q.align === 'c' ? q.x + (q.w + w) / 2 : q.x + q.w) + unit * 0.45, q.y + q.h - q.ink.size * q.ink.lead / 2 + unit * 0.06];
+    opens.set(x.id, at);
+    walls.push({ x: at[0] - unit * 0.2, y: at[1] - unit * 0.3, w: unit * 0.4, h: unit * 0.6 });
+  }
   for (const r of pic.rules) if (r.kind === 'dot') walls.push({ x: r.pts[0]![0] - 3, y: r.pts[0]![1] - 3, w: 6, h: 6 });
   const l0 = (n: Need, end: 'a' | 'b'): boolean => (end === 'a' ? n.wideA : n.wideB) === true;
   const links: LaidLink[] = [];
@@ -296,10 +303,26 @@ function finish(made: Made, plan: Plan, o: LayoutOptions, unit: number, measure:
   const [w, h] = [x1 - x0 + m * 2, y1 - y0 + m * 2];
   return {
     w, h, unit, scale: Math.min(o.width / w, o.height === undefined ? Infinity : o.height / h), variant: `${plan.v}${[...plan.inner].map(([f, v]) => ` ${f}:${v}`).join('')} ${plan.wrap}`, tight,
+    order: orderOf(s, book), opens: new Map([...opens].map(([id, [x, y]]) => [id, [x + dx, y + dy] as P])),
     texts: pic.texts.map((q) => ({ ...q, ...move(q) })), rules: pic.rules.map((r) => ({ ...r, pts: go(r.pts) })),
     links: out.map((l) => ({ ...l, pts: go(l.pts), ...(l.label === undefined ? {} : { label: { ink: l.label.ink, ...move(l.label) } }), ...(l.glyph === undefined ? {} : { glyph: { ...l.glyph, x: l.glyph.x + dx, y: l.glyph.y + dy } }) })),
     boxes: new Map([...boxes].filter(([id]) => !id.startsWith('@')).map(([id, r]) => [id, move(r)]))
   };
+}
+
+/** What is read after what, with the elements of the children. */
+function orderOf(s: Scheme, book: TemplateBook): string[] {
+  const own = readingOrder({ ...s, items: s.items.filter(ownThing) }, templateOf(book, s.form));
+  const all = [...own, ...s.items.filter((x) => x.flat === true).map((x) => x.id), ...s.items.filter((x) => x.flat !== true && x.place === ASIDE).map((x) => x.id)];
+  return all.flatMap((id) => { const k = s.items.find((x) => x.id === id); return [id, ...(k?.child === undefined || k.place === ASIDE && k.flat !== true ? [] : readingOrder(k.child, templateOf(book, k.child.form)).map((i) => `${id}/${i}`))]; });
+}
+/** An aside is its name, whatever lies behind it. */
+const bare = ({ child: _child, role: _role, weight: _weight, opens: _opens, ...x }: SchemeItem): SchemeItem => x;
+/** Same rank, same look: where one thing of a place has a child, all of this place stand in the size of its name. */
+function liftedIn(s: Scheme, t: BoardTemplate, p: Placed): ReadonlySet<string> {
+  if (t.axes === true) return new Set();
+  const high = new Set(s.items.filter((x) => x.child !== undefined || x.opens !== undefined).map((x) => p.place.get(x.id)));
+  return new Set(s.items.filter((x) => high.has(p.place.get(x.id))).map((x) => x.id));
 }
 
 const templateIsRing = (p: Pic): boolean => p.paths.some((q) => q.pts.length > 8);

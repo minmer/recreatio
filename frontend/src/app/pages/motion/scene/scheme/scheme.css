@@ -25,6 +25,7 @@
 .sch-strike { stroke: var(--sch-soft); stroke-width: 1.4; fill: none; }
 
 /* lines and surfaces */
+.sch-trace { fill: none; stroke: var(--sch-accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .sch-line, .sch-head { fill: none; stroke: var(--sch-line); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .is-double > .sch-line { stroke-width: 1.1; } .is-dashed > .sch-line { stroke-dasharray: 5 4.5; }
 .is-dot > .sch-line, .is-angle > .sch-line { stroke-width: 1; } .is-dot > .sch-head { fill: var(--sch-line); }
@@ -33,14 +34,16 @@
 .sch-rule.is-dash { stroke-dasharray: 3 5; } .sch-rule.is-axis, .sch-rule.is-stair, .sch-rule.is-bracket { stroke: var(--sch-line); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
 .sch-rule.is-tick { stroke: var(--sch-line); } .sch-rule.is-dot { fill: var(--sch-ink); stroke: var(--sch-ground); stroke-width: 1.5; }
 .sch-rule.is-frame { stroke: color-mix(in srgb, var(--wk-ink) 48%, var(--wk-surface)); stroke-width: 1.1; }
-.sch-rule.is-plate { fill: color-mix(in srgb, var(--wk-ink) 3.5%, transparent); stroke: none; }
 .sch-open { fill: none; stroke: var(--sch-soft); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .sch-mark { fill: none; stroke: var(--sch-accent); stroke-width: 1.4; } .sch-mark.is-new, .sch-mark.is-changed { fill: var(--sch-accent); }
 .sch-mark.is-gap { stroke: var(--sch-soft); stroke-dasharray: 3 3; }
 
-/* what is said now, not yet, never here: by strength, a soft surface and a small sign, never by colour alone */
-.sch-now { fill: transparent; stroke: none; } .sch-now.is-now { fill: var(--wk-accent-soft); stroke: color-mix(in srgb, var(--wk-accent) 55%, transparent); stroke-width: 1; }
-.sch-t.is-later text { fill: color-mix(in srgb, var(--wk-ink) 76%, var(--wk-surface)); } .sch-t.is-later.is-accent text { fill: color-mix(in srgb, var(--wk-accent) 86%, var(--wk-surface)); }
+/* what is meant now: its words in the accent colour, and a line beneath them that grows from left to right; no box, no surface */
+.sch-t.is-now text, .sch-t.is-now tspan { fill: var(--sch-accent); } .sch-t text, .sch-t tspan { transition: fill var(--mo-change) var(--mo-out); }
+.sch-under { fill: none; stroke: var(--sch-accent); stroke-width: calc(1.6 * var(--sch-k, 1)); stroke-linecap: round; scale: 0 1; transform-box: fill-box; transform-origin: left; visibility: hidden; }
+.sch-t.is-now .sch-under { scale: 1 1; visibility: visible; transition: scale calc(var(--mo-mark) / var(--n)) var(--mo-move) calc(var(--mo-mark) / var(--n) * var(--i)); }
+.sch-t.is-now .sch-quiet { stroke: var(--sch-accent); } .sch-t.is-quiet .sch-under { display: none; }
+.sch-t.is-now .sch-open { stroke: var(--sch-accent); }
 .sch-never { display: none; fill: none; stroke: var(--sch-soft); stroke-width: 1; } .sch-never.is-never { display: inline; }
 .sch-link.is-now > .sch-line, .sch-link.is-now > .sch-head { stroke: var(--sch-accent); stroke-width: 2.2; } .sch-link.is-now > .sch-label text { fill: var(--sch-ink); }
 .sch-texts .is-away, .sch-links .is-away, .sch-signs .is-away, .sch-rules .is-away { opacity: 0.22; }
@@ -54,17 +57,16 @@
 .sch-stage.is-roamed { cursor: grab; }
 
 /* boxes beside an element */
-.sch-tip, .sch-say { position: absolute; left: 0; top: 0; z-index: 2; max-width: min(18rem, 90%); padding: 0.3rem 0.6rem; border-radius: var(--wk-radius-sm); font-size: var(--wk-text-sm); line-height: 1.35; pointer-events: none; }
+.sch-tip { position: absolute; left: 0; top: 0; z-index: 2; max-width: min(18rem, 90%); padding: 0.3rem 0.6rem; border-radius: var(--wk-radius-sm); font-size: var(--wk-text-sm); line-height: 1.35; pointer-events: none; }
 .sch-tip { display: grid; background: var(--wk-surface); border: 1px solid var(--wk-line); box-shadow: var(--wk-shadow-pop); color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }
-.sch-say { background: var(--wk-accent-soft); color: var(--wk-ink); font-family: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif; font-size: var(--wk-text-md); }
 .sch-home { position: absolute; right: 0.6rem; bottom: 0.6rem; z-index: 3; min-height: var(--wk-control-h-sm); padding: 0 0.9rem; border: 1px solid var(--wk-line-strong); border-radius: 999px; background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); cursor: pointer; }
 
 /* as a list */
 .sch-outline { display: grid; gap: 0.4rem; } .sch-outline ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.25rem; } .sch-outline p { margin: 0; }
 .sch-ol-name { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif; font-size: var(--wk-text-xl); font-weight: 600; } .sch-ol-short, .sch-ol-cell, .sch-ol-links { color: var(--wk-muted); }
 .sch-ol-links { list-style: none; font-size: var(--wk-text-sm); } .sch-ol-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--wk-line-strong); text-underline-offset: 0.2em; cursor: pointer; }
-.sch-outline [data-state='now'] > :is(span, button) { background: var(--wk-accent-soft); } .sch-outline [data-state='never'] { color: var(--wk-muted); }
+.sch-outline [data-state='now'] > :is(span, button) { color: var(--wk-accent); text-decoration: underline; } .sch-outline [data-state='never'] { color: var(--wk-muted); }
 
 @media print {
-  .sch-stage { overflow: visible; break-inside: avoid; } .sch-tip, .sch-say, .sch-home { display: none; } .sch-now { display: none; }
+  .sch-stage { overflow: visible; break-inside: avoid; } .sch-tip, .sch-home { display: none; }
 }

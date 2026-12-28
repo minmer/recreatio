@@ -2,7 +2,7 @@
   "format": "recreatio/collection-set",
   "version": 1,
   "name": "Przykład: dwa kazania i ich tablice (zmyślone)",
-  "circles": [{"id": "public", "name": "Wszyscy", "suggest": "public", "belongsTo": []}],
+  "circles": [ { "id": "public", "name": "Wszyscy", "suggest": "public", "belongsTo": [] } ],
   "parts": [
     {
       "circle": "public",
@@ -17,30 +17,35 @@
             "name": "Myśl",
             "label": "{nazwa}",
             "says": "Jedna myśl, przykład, obraz, zarzut albo cytat. Istnieje raz, a stoi na wielu tablicach.",
-            "boards": {"as": "card", "role": "rola", "gap": "luka", "explains": "wyjasnienie", "stands": "znaczy", "source": "skad"},
+            "boards": { "as": "card", "role": "rola", "gap": "luka", "explains": "wyjasnienie", "stands": "znaczy", "source": "skad" },
             "fields": [
-              {"key": "nazwa", "label": "Nazwa", "type": "line", "required": true,"says": "Hasło, najwyżej trzy krótkie wiersze"},
+              { "key": "nazwa", "label": "Nazwa", "type": "line", "required": true, "says": "Hasło, najwyżej trzy krótkie wiersze" },
               {
                 "key": "rola",
                 "label": "Rola",
                 "type": "choice",
                 "options": [
-                  {"value": "teza", "label": "teza"},
-                  {"value": "racja", "label": "racja"},
-                  {"value": "przyklad", "label": "przykład"},
-                  {"value": "obraz", "label": "obraz"},
-                  {"value": "zarzut", "label": "zarzut"},
-                  {"value": "odpowiedz", "label": "odpowiedź"},
-                  {"value": "rozroznienie", "label": "rozróżnienie"},
-                  {"value": "skutek", "label": "skutek"},
-                  {"value": "swiadek", "label": "świadek"},
-                  {"value": "pytanie", "label": "pytanie"},
-                  {"value": "luka", "label": "luka — tu brakuje mojej myśli"}
+                  { "value": "teza", "label": "teza" },
+                  { "value": "racja", "label": "racja" },
+                  { "value": "przyklad", "label": "przykład" },
+                  { "value": "obraz", "label": "obraz" },
+                  { "value": "zarzut", "label": "zarzut" },
+                  { "value": "odpowiedz", "label": "odpowiedź" },
+                  { "value": "rozroznienie", "label": "rozróżnienie" },
+                  { "value": "skutek", "label": "skutek" },
+                  { "value": "swiadek", "label": "świadek" },
+                  { "value": "pytanie", "label": "pytanie" },
+                  { "value": "luka", "label": "luka — tu brakuje mojej myśli" }
                 ]
               },
-              {"key": "wyjasnienie", "label": "Wyjaśnienie", "type": "markup", "says": "Dłuższe słowa do tej myśli"},
-              {"key": "znaczy", "label": "Co ma pokazać", "type": "line", "says": "Przy przykładzie i obrazie: zdanie, które za nim stoi. Przykład można wymienić, zdanie zostaje."},
-              {"key": "skad", "label": "Skąd", "type": "line", "says": "Przy cytacie: miejsce, np. „J 1,1”"}
+              { "key": "wyjasnienie", "label": "Wyjaśnienie", "type": "markup", "says": "Dłuższe słowa do tej myśli" },
+              {
+                "key": "znaczy",
+                "label": "Co ma pokazać",
+                "type": "line",
+                "says": "Przy przykładzie i obrazie: zdanie, które za nim stoi. Przykład można wymienić, zdanie zostaje."
+              },
+              { "key": "skad", "label": "Skąd", "type": "line", "says": "Przy cytacie: miejsce, np. „J 1,1”" }
             ]
           },
           {
@@ -48,12 +53,20 @@
             "name": "Zagadnienie",
             "label": "{pytanie}",
             "says": "Pytanie, z którym ktoś przychodzi.",
-            "boards": {"as": "issue", "aliases": "szukane", "explains": "wyjasnienie", "learn": "nauka"},
+            "boards": { "as": "issue", "aliases": "szukane", "explains": "wyjasnienie", "learn": "nauka" },
             "fields": [
-              {"key": "pytanie", "label": "Pytanie", "type": "line", "required": true},
-              {"key": "szukane", "label": "Czego ktoś szuka", "type": "list", "says": "Inne słowa, które ktoś wpisze"},
-              {"key": "nalezy", "label": "Należy do", "type": "ref", "multi": true,"structure": "up", "to": ["@tablice/zagadnienie"], "says": "Szersze pytania; może być kilka"},
-              {"key": "wyjasnienie", "label": "Wyjaśnienie", "type": "markup"},
+              { "key": "pytanie", "label": "Pytanie", "type": "line", "required": true },
+              { "key": "szukane", "label": "Czego ktoś szuka", "type": "list", "says": "Inne słowa, które ktoś wpisze" },
+              {
+                "key": "nalezy",
+                "label": "Należy do",
+                "type": "ref",
+                "multi": true,
+                "structure": "up",
+                "to": [ "@tablice/zagadnienie" ],
+                "says": "Szersze pytania; może być kilka"
+              },
+              { "key": "wyjasnienie", "label": "Wyjaśnienie", "type": "markup" },
               {
                 "key": "nauka",
                 "label": "Gdzie się tego nauczyć",
@@ -68,120 +81,203 @@
           {
             "ref": "@zag/po-co-prosic",
             "kind": "@tablice/zagadnienie",
-            "data": {"pytanie": "Po co prosić, skoro Bóg wie?", "szukane": ["modlitwa błagalna", "czy modlitwa coś zmienia"], "nalezy": ["@zag/modlitwa"]}
+            "data": { "pytanie": "Po co prosić, skoro Bóg wie?", "szukane": [ "modlitwa błagalna", "czy modlitwa coś zmienia" ], "nalezy": [ "@zag/modlitwa" ] }
           },
-          {"ref": "@zag/modlitwa", "kind": "@tablice/zagadnienie", "data": {"pytanie": "Czym jest modlitwa?", "szukane": ["jak się modlić"]}},
+          { "ref": "@zag/modlitwa", "kind": "@tablice/zagadnienie", "data": { "pytanie": "Czym jest modlitwa?", "szukane": [ "jak się modlić" ] } },
           {
             "ref": "@zag/cisza-boga",
             "kind": "@tablice/zagadnienie",
-            "data": {"pytanie": "Dlaczego Bóg milczy?", "szukane": ["Bóg nie odpowiada", "nic nie czuję"], "nalezy": ["@zag/modlitwa"]}
+            "data": { "pytanie": "Dlaczego Bóg milczy?", "szukane": [ "Bóg nie odpowiada", "nic nie czuję" ], "nalezy": [ "@zag/modlitwa" ] }
           },
           {
             "ref": "@mysl/informowac",
             "kind": "@tablice/mysl",
-            "data": {"nazwa": "poinformować Boga", "rola": "zarzut", "wyjasnienie": "Tak myśli wielu: modlitwa to lista spraw, o których Bóg by nie wiedział."}
+            "data": { "nazwa": "poinformować Boga", "rola": "zarzut", "wyjasnienie": "Tak myśli wielu: modlitwa to lista spraw, o których Bóg by nie wiedział." }
           },
           {
             "ref": "@mysl/byc-razem",
             "kind": "@tablice/mysl",
-            "data": {"nazwa": "być z Nim w tej sprawie", "rola": "teza", "wyjasnienie": "Proszę nie po to, żeby Bóg się dowiedział, ale żeby nie zostać z tym samemu."}
+            "data": { "nazwa": "być z Nim w tej sprawie", "rola": "teza", "wyjasnienie": "Proszę nie po to, żeby Bóg się dowiedział, ale żeby nie zostać z tym samemu." }
           },
-          {"ref": "@mysl/dziecko", "kind": "@tablice/mysl", "data": {"nazwa": "dziecko pokazuje kolano", "rola": "obraz", "znaczy": "Kto kocha, chce usłyszeć także to, co już widzi"}},
-          {"ref": "@mysl/zaufanie", "kind": "@tablice/mysl", "data": {"nazwa": "rośnie zaufanie", "rola": "skutek"}},
-          {"ref": "@mysl/mowie", "kind": "@tablice/mysl", "data": {"nazwa": "mówię, co mnie boli", "rola": "racja"}},
-          {"ref": "@mysl/slucham", "kind": "@tablice/mysl", "data": {"nazwa": "słucham", "rola": "racja"}},
-          {"ref": "@mysl/zmieniam-sie", "kind": "@tablice/mysl", "data": {"nazwa": "zmienia się moja prośba", "rola": "skutek"}},
-          {"ref": "@mysl/robie", "kind": "@tablice/mysl", "data": {"nazwa": "robię, co mogę", "rola": "skutek"}},
-          {"ref": "@mysl/ponad", "kind": "@tablice/mysl", "data": {"nazwa": "ponad wszystkim", "rola": "teza", "skad": "Mt 6,9"}},
-          {"ref": "@mysl/blisko", "kind": "@tablice/mysl", "data": {"nazwa": "bliżej niż ja sam", "rola": "teza"}},
-          {"ref": "@mysl/ojciec", "kind": "@tablice/mysl", "data": {"nazwa": "jeden Ojciec", "rola": "teza"}},
-          {"ref": "@mysl/szacunek", "kind": "@tablice/mysl", "data": {"nazwa": "mówię z szacunkiem", "rola": "skutek"}},
-          {"ref": "@mysl/smialo", "kind": "@tablice/mysl", "data": {"nazwa": "mówię śmiało", "rola": "skutek"}},
-          {"ref": "@mysl/cisza", "kind": "@tablice/mysl", "data": {"nazwa": "cisza", "rola": "pytanie"}},
-          {"ref": "@mysl/trwac", "kind": "@tablice/mysl", "data": {"nazwa": "zostać", "rola": "racja"}},
-          {"ref": "@mysl/odejsc", "kind": "@tablice/mysl", "data": {"nazwa": "odejść", "rola": "racja"}},
-          {"ref": "@mysl/glebiej", "kind": "@tablice/mysl", "data": {"nazwa": "głębiej, choć trudno", "rola": "skutek"}},
-          {"ref": "@mysl/ulga", "kind": "@tablice/mysl", "data": {"nazwa": "od razu lżej", "rola": "skutek"}},
-          {"ref": "@mysl/pusto", "kind": "@tablice/mysl", "data": {"nazwa": "potem pusto", "rola": "skutek"}},
-          {"ref": "@mysl/nic-nie-daje", "kind": "@tablice/mysl", "data": {"nazwa": "„To nic nie daje”", "rola": "zarzut"}},
-          {"ref": "@mysl/nie-automat", "kind": "@tablice/mysl", "data": {"nazwa": "Bóg nie jest automatem", "rola": "odpowiedz"}},
-          {"ref": "@mysl/prosba-warto", "kind": "@tablice/mysl", "data": {"nazwa": "warto prosić", "rola": "teza"}},
-          {"ref": "@mysl/jezus-prosil", "kind": "@tablice/mysl", "data": {"nazwa": "Jezus też prosił", "rola": "racja", "skad": "Mk 14,36"}},
+          {
+            "ref": "@mysl/dziecko",
+            "kind": "@tablice/mysl",
+            "data": { "nazwa": "dziecko pokazuje kolano", "rola": "obraz", "znaczy": "Kto kocha, chce usłyszeć także to, co już widzi" }
+          },
+          { "ref": "@mysl/zaufanie", "kind": "@tablice/mysl", "data": { "nazwa": "rośnie zaufanie", "rola": "skutek" } },
+          { "ref": "@mysl/mowie", "kind": "@tablice/mysl", "data": { "nazwa": "mówię, co mnie boli", "rola": "racja" } },
+          { "ref": "@mysl/slucham", "kind": "@tablice/mysl", "data": { "nazwa": "słucham", "rola": "racja" } },
+          { "ref": "@mysl/zmieniam-sie", "kind": "@tablice/mysl", "data": { "nazwa": "zmienia się moja prośba", "rola": "skutek" } },
+          { "ref": "@mysl/robie", "kind": "@tablice/mysl", "data": { "nazwa": "robię, co mogę", "rola": "skutek" } },
+          { "ref": "@mysl/ponad", "kind": "@tablice/mysl", "data": { "nazwa": "ponad wszystkim", "rola": "teza", "skad": "Mt 6,9" } },
+          { "ref": "@mysl/blisko", "kind": "@tablice/mysl", "data": { "nazwa": "bliżej niż ja sam", "rola": "teza" } },
+          { "ref": "@mysl/ojciec", "kind": "@tablice/mysl", "data": { "nazwa": "jeden Ojciec", "rola": "teza" } },
+          { "ref": "@mysl/szacunek", "kind": "@tablice/mysl", "data": { "nazwa": "mówię z szacunkiem", "rola": "skutek" } },
+          { "ref": "@mysl/smialo", "kind": "@tablice/mysl", "data": { "nazwa": "mówię śmiało", "rola": "skutek" } },
+          { "ref": "@mysl/cisza", "kind": "@tablice/mysl", "data": { "nazwa": "cisza", "rola": "pytanie" } },
+          { "ref": "@mysl/trwac", "kind": "@tablice/mysl", "data": { "nazwa": "zostać", "rola": "racja" } },
+          { "ref": "@mysl/odejsc", "kind": "@tablice/mysl", "data": { "nazwa": "odejść", "rola": "racja" } },
+          { "ref": "@mysl/glebiej", "kind": "@tablice/mysl", "data": { "nazwa": "głębiej, choć trudno", "rola": "skutek" } },
+          { "ref": "@mysl/ulga", "kind": "@tablice/mysl", "data": { "nazwa": "od razu lżej", "rola": "skutek" } },
+          { "ref": "@mysl/pusto", "kind": "@tablice/mysl", "data": { "nazwa": "potem pusto", "rola": "skutek" } },
+          { "ref": "@mysl/nic-nie-daje", "kind": "@tablice/mysl", "data": { "nazwa": "„To nic nie daje”", "rola": "zarzut" } },
+          { "ref": "@mysl/nie-automat", "kind": "@tablice/mysl", "data": { "nazwa": "Bóg nie jest automatem", "rola": "odpowiedz" } },
+          { "ref": "@mysl/prosba-warto", "kind": "@tablice/mysl", "data": { "nazwa": "warto prosić", "rola": "teza" } },
+          { "ref": "@mysl/jezus-prosil", "kind": "@tablice/mysl", "data": { "nazwa": "Jezus też prosił", "rola": "racja", "skad": "Mk 14,36" } },
           {
             "ref": "@mysl/czemu-nie-zawsze",
             "kind": "@tablice/mysl",
-            "data": {"nazwa": "dlaczego raz tak, raz nie", "rola": "luka", "wyjasnienie": "Brakuje mojej odpowiedzi: czemu jedna prośba zostaje spełniona, a inna nie."}
+            "data": { "nazwa": "dlaczego raz tak, raz nie", "rola": "luka", "wyjasnienie": "Brakuje mojej odpowiedzi: czemu jedna prośba zostaje spełniona, a inna nie." }
           },
-          {"ref": "@mysl/wolna", "kind": "@tablice/mysl", "data": {"nazwa": "zostawia wolność", "rola": "rozroznienie"}},
-          {"ref": "@mysl/stawia-warunki", "kind": "@tablice/mysl", "data": {"nazwa": "stawia warunki", "rola": "rozroznienie"}},
-          {"ref": "@mysl/dziekuje-zawsze", "kind": "@tablice/mysl", "data": {"nazwa": "dziękuje także za „nie”", "rola": "rozroznienie"}},
-          {"ref": "@mysl/odwraca-sie", "kind": "@tablice/mysl", "data": {"nazwa": "odwraca się", "rola": "rozroznienie"}},
-          {"ref": "@mysl/nie-ja", "kind": "@tablice/mysl", "data": {"nazwa": "nie tylko moja sprawa", "rola": "rozroznienie"}}
+          { "ref": "@mysl/wolna", "kind": "@tablice/mysl", "data": { "nazwa": "zostawia wolność", "rola": "rozroznienie" } },
+          { "ref": "@mysl/stawia-warunki", "kind": "@tablice/mysl", "data": { "nazwa": "stawia warunki", "rola": "rozroznienie" } },
+          { "ref": "@mysl/dziekuje-zawsze", "kind": "@tablice/mysl", "data": { "nazwa": "dziękuje także za „nie”", "rola": "rozroznienie" } },
+          { "ref": "@mysl/odwraca-sie", "kind": "@tablice/mysl", "data": { "nazwa": "odwraca się", "rola": "rozroznienie" } },
+          { "ref": "@mysl/nie-ja", "kind": "@tablice/mysl", "data": { "nazwa": "nie tylko moja sprawa", "rola": "rozroznienie" } },
+          { "ref": "@mysl/bog-wie", "kind": "@tablice/mysl", "data": { "nazwa": "Bóg już wie", "rola": "teza", "skad": "Mt 6,8" } },
+          { "ref": "@mysl/jedna-sprawa", "kind": "@tablice/mysl", "data": { "nazwa": "jedna sprawa", "rola": "racja" } },
+          { "ref": "@mysl/jedno-zdanie", "kind": "@tablice/mysl", "data": { "nazwa": "jedno zdanie", "rola": "racja" } },
+          { "ref": "@mysl/chwila-ciszy", "kind": "@tablice/mysl", "data": { "nazwa": "chwila ciszy", "rola": "racja" } },
+          { "ref": "@mysl/telefon", "kind": "@tablice/mysl", "data": { "nazwa": "telefon do przyjaciela", "rola": "przyklad", "znaczy": "Kto dzwoni, nie zostaje sam" } },
+          { "ref": "@mysl/blisko-mamy", "kind": "@tablice/mysl", "data": { "nazwa": "chce, żeby mama była przy nim", "rola": "racja" } },
+          { "ref": "@mysl/nie-niesc-samemu", "kind": "@tablice/mysl", "data": { "nazwa": "nie chce nieść tego samemu", "rola": "racja" } }
         ],
         "boards": [
           {
-            "ref": "@tab/po-co-prosic",
-            "name": "Po co prosić?",
+            "ref": "@tab/prosba",
+            "name": "Po co prosić, skoro Bóg wie",
             "short": "Proszę, żeby nie zostać z tym samemu",
-            "about": ["@zag/po-co-prosic"],
+            "about": [ "@zag/po-co-prosic" ],
             "depth": 1,
-            "form": "instead",
+            "form": "net",
             "items": [
-              {"id": "nie", "place": "usual", "card": "@mysl/informowac"},
-              {"id": "tak", "place": "true", "card": "@mysl/byc-razem"},
-              {"id": "kolano", "place": "why", "card": "@mysl/dziecko"},
-              {
-                "id": "droga",
-                "place": "why",
-                "board": "@tab/co-robi-prosba",
-                "role": "Co się dzieje",
-                "inside": {"form": "row", "items": [{"id": "p", "of": "mowie", "label": "mówię"}, {"id": "k", "of": "zmiana", "label": "zmieniam się"}]}
-              },
-              {"id": "zarzut", "place": "why", "board": "@tab/zarzut", "inside": {"form": "row", "items": [{"id": "z", "of": "nic", "label": "„nic nie daje”"}, {"id": "o", "of": "automat"}]}}
+              { "id": "wie", "place": "thing", "card": "@mysl/bog-wie" },
+              { "id": "prosba", "place": "thing", "board": "@tab/co-robi-prosba", "label": "moja prośba" },
+              { "id": "razem", "place": "thing", "card": "@mysl/byc-razem", "weight": "main" },
+              { "id": "zaufanie", "place": "thing", "card": "@mysl/zaufanie", "label": "zaufanie" },
+              { "id": "zadanie", "place": "thing", "board": "@tab/prosba-zadanie", "label": "żądanie" },
+              { "id": "zarzut", "place": "thing", "board": "@tab/zarzut" },
+              { "id": "przyklady", "place": "aside", "board": "@tab/przyklady-prosby", "label": "Przykłady" }
             ],
-            "links": [{"id": "l1", "from": "droga/k", "to": "tak", "kind": "leads-to"}]
+            "links": [
+              { "id": "czeka", "from": "wie", "to": "prosba", "kind": "leads-to", "label": "a jednak czeka na" },
+              { "id": "to", "from": "prosba", "to": "razem", "kind": "leads-to", "label": "pozwala" },
+              { "id": "rodzi", "from": "razem", "to": "zaufanie", "kind": "leads-to", "label": "rodzi" },
+              { "id": "udaje", "from": "zadanie", "to": "prosba", "kind": "does", "label": "udaje" },
+              { "id": "podwaza", "from": "zarzut", "to": "prosba", "kind": "objects", "label": "podważa" }
+            ]
           },
           {
             "ref": "@tab/co-robi-prosba",
             "name": "Co robi prośba",
             "short": "Prośba zmienia tego, kto prosi",
-            "about": ["@zag/po-co-prosic"],
+            "about": [ "@zag/po-co-prosic" ],
             "depth": 2,
             "form": "chain",
             "items": [
-              {"id": "mowie", "place": "step", "card": "@mysl/mowie"},
-              {"id": "slucham", "place": "step", "card": "@mysl/slucham"},
-              {"id": "zmiana", "place": "step", "card": "@mysl/zmieniam-sie"},
-              {"id": "robie", "place": "step", "card": "@mysl/robie"}
+              { "id": "mowie", "place": "step", "card": "@mysl/mowie" },
+              { "id": "slucham", "place": "step", "card": "@mysl/slucham" },
+              { "id": "zmiana", "place": "step", "card": "@mysl/zmieniam-sie" },
+              { "id": "robie", "place": "step", "card": "@mysl/robie" },
+              {
+                "id": "poczatek",
+                "board": "@tab/jak-zaczac",
+                "inside": { "form": "chain", "flat": true, "items": [ { "id": "s", "of": "sprawa" }, { "id": "z", "of": "zdanie" }, { "id": "c", "of": "cisza" } ] }
+              }
+            ]
+          },
+          {
+            "ref": "@tab/jak-zaczac",
+            "name": "Jak zacząć",
+            "short": "Jedna sprawa, jedno zdanie i chwila ciszy",
+            "about": [ "@zag/po-co-prosic" ],
+            "depth": 3,
+            "form": "chain",
+            "items": [
+              { "id": "sprawa", "place": "step", "card": "@mysl/jedna-sprawa" },
+              { "id": "zdanie", "place": "step", "card": "@mysl/jedno-zdanie" },
+              { "id": "cisza", "place": "step", "card": "@mysl/chwila-ciszy" }
+            ]
+          },
+          {
+            "ref": "@tab/prosba-zadanie",
+            "name": "Prośba czy żądanie",
+            "short": "Prośba zostawia wolność, żądanie stawia warunki",
+            "about": [ "@zag/po-co-prosic" ],
+            "depth": 2,
+            "form": "table",
+            "columns": [ { "id": "prosba", "name": "prośba" }, { "id": "zadanie", "name": "żądanie" } ],
+            "rows": [ { "id": "jak", "name": "Jak mówi?" }, { "id": "potem", "name": "A gdy usłyszy „nie”?" } ],
+            "items": [
+              { "id": "wolna", "place": "jak/prosba", "card": "@mysl/wolna" },
+              { "id": "warunki", "place": "jak/zadanie", "card": "@mysl/stawia-warunki" },
+              { "id": "dziekuje", "place": "potem/prosba", "card": "@mysl/dziekuje-zawsze" },
+              { "id": "odwraca", "place": "potem/zadanie", "card": "@mysl/odwraca-sie" }
             ]
           },
           {
             "ref": "@tab/zarzut",
             "name": "„To nic nie daje”",
             "short": "Bóg odpowiada osobie, nie zamówieniu",
-            "about": ["@zag/po-co-prosic", "@zag/cisza-boga"],
+            "about": [ "@zag/po-co-prosic", "@zag/cisza-boga" ],
             "depth": 2,
             "form": "argument",
             "items": [
-              {"id": "warto", "place": "claim", "card": "@mysl/prosba-warto"},
-              {"id": "jezus", "place": "ground", "card": "@mysl/jezus-prosil"},
-              {"id": "nic", "place": "objection", "card": "@mysl/nic-nie-daje"},
-              {"id": "automat", "place": "reply/nic", "card": "@mysl/nie-automat"},
-              {"id": "luka", "place": "granted", "card": "@mysl/czemu-nie-zawsze"}
+              { "id": "warto", "place": "claim", "card": "@mysl/prosba-warto" },
+              { "id": "jezus", "place": "ground", "card": "@mysl/jezus-prosil" },
+              { "id": "nic", "place": "objection", "card": "@mysl/nic-nie-daje" },
+              { "id": "automat", "place": "reply/nic", "card": "@mysl/nie-automat" },
+              { "id": "luka", "place": "granted", "card": "@mysl/czemu-nie-zawsze" }
             ]
+          },
+          {
+            "ref": "@tab/przyklady-prosby",
+            "name": "Przykłady",
+            "short": "Kto mówi, co go boli, nie zostaje sam",
+            "about": [ "@zag/po-co-prosic" ],
+            "depth": 2,
+            "form": "match",
+            "items": [
+              { "id": "kolano", "place": "picture", "card": "@mysl/dziecko" },
+              { "id": "mama", "place": "meaning/kolano", "card": "@mysl/blisko-mamy" },
+              { "id": "telefon", "place": "picture", "card": "@mysl/telefon" },
+              { "id": "ciezar", "place": "meaning/telefon", "card": "@mysl/nie-niesc-samemu" }
+            ],
+            "signs": false
+          },
+          {
+            "ref": "@tab/modlitwa",
+            "name": "Modlitwa",
+            "short": "Modlitwa to bycie z kimś, nie załatwianie spraw",
+            "about": [ "@zag/modlitwa" ],
+            "depth": 1,
+            "form": "whole",
+            "items": [
+              { "id": "calosc", "place": "whole", "card": "@mysl/byc-razem" },
+              { "id": "ojcze", "place": "part", "board": "@tab/ojcze-nasz", "inside": { "form": "row", "items": [ { "id": "o", "of": "ojcze" }, { "id": "n", "of": "nasz" } ] } },
+              { "id": "cisza", "place": "part", "board": "@tab/gdy-cisza", "inside": { "form": "row", "items": [ { "id": "z", "of": "zostac", "label": "zostać w ciszy" } ] } },
+              { "id": "prosba", "place": "part", "board": "@tab/po-co-prosic", "inside": { "form": "row", "items": [ { "id": "t", "of": "tak", "label": "prosić" } ] } },
+              { "id": "zaufanie", "place": "part", "card": "@mysl/zaufanie" }
+            ],
+            "variants": [ { "id": "dzieci", "name": "Dla dzieci", "labels": { "calosc": "pobyć z Tatą", "zaufanie": "ufam Mu coraz bardziej" } } ]
           },
           {
             "ref": "@tab/ojcze-nasz",
             "name": "„Ojcze nasz”",
             "short": "Dwa słowa mówią, do kogo i z kim się modlę",
-            "about": ["@zag/modlitwa"],
+            "about": [ "@zag/modlitwa" ],
             "depth": 1,
             "form": "words",
             "items": [
-              {"id": "ojcze", "place": "line", "part": "Ojcze"},
-              {"id": "nasz", "place": "line", "part": "nasz"},
-              {"id": "bliskosc", "place": "under/ojcze", "board": "@tab/ponad-i-blisko", "inside": {"form": "row", "items": [{"id": "g", "of": "ponad"}, {"id": "b", "of": "blisko"}]}},
-              {"id": "razem", "place": "under/nasz", "card": "@mysl/nie-ja"}
+              { "id": "ojcze", "place": "line", "part": "Ojcze" },
+              { "id": "nasz", "place": "line", "part": "nasz" },
+              {
+                "id": "bliskosc",
+                "place": "under/ojcze",
+                "board": "@tab/ponad-i-blisko",
+                "inside": { "form": "row", "items": [ { "id": "g", "of": "ponad" }, { "id": "b", "of": "blisko" } ] }
+              },
+              { "id": "razem", "place": "under/nasz", "card": "@mysl/nie-ja" }
             ],
             "links": []
           },
@@ -189,63 +285,45 @@
             "ref": "@tab/ponad-i-blisko",
             "name": "Ponad i blisko",
             "short": "Ten sam Ojciec jest ponad wszystkim i bliżej niż ja sam",
-            "about": ["@zag/modlitwa"],
+            "about": [ "@zag/modlitwa" ],
             "depth": 2,
             "form": "poles",
             "items": [
-              {"id": "ponad", "place": "left", "card": "@mysl/ponad"},
-              {"id": "ojciec", "place": "middle", "card": "@mysl/ojciec"},
-              {"id": "blisko", "place": "right", "card": "@mysl/blisko"},
-              {"id": "szacunek", "place": "underLeft", "card": "@mysl/szacunek"},
-              {"id": "smialo", "place": "underRight", "card": "@mysl/smialo"}
+              { "id": "ponad", "place": "left", "card": "@mysl/ponad" },
+              { "id": "ojciec", "place": "middle", "card": "@mysl/ojciec" },
+              { "id": "blisko", "place": "right", "card": "@mysl/blisko" },
+              { "id": "szacunek", "place": "underLeft", "card": "@mysl/szacunek" },
+              { "id": "smialo", "place": "underRight", "card": "@mysl/smialo" }
             ]
           },
           {
             "ref": "@tab/gdy-cisza",
             "name": "Gdy Bóg milczy",
             "short": "Cisza stawia mnie przed wyborem: zostać albo odejść",
-            "about": ["@zag/cisza-boga"],
+            "about": [ "@zag/cisza-boga" ],
             "depth": 1,
             "form": "ways",
             "items": [
-              {"id": "cisza", "place": "situation", "card": "@mysl/cisza"},
-              {"id": "zostac", "place": "way", "card": "@mysl/trwac"},
-              {"id": "odejsc", "place": "way", "card": "@mysl/odejsc"},
-              {"id": "glebiej", "place": "later/zostac", "card": "@mysl/glebiej"},
-              {"id": "ulga", "place": "now/odejsc", "card": "@mysl/ulga"},
-              {"id": "pusto", "place": "later/odejsc", "card": "@mysl/pusto"}
+              { "id": "cisza", "place": "situation", "card": "@mysl/cisza" },
+              { "id": "zostac", "place": "way", "card": "@mysl/trwac" },
+              { "id": "odejsc", "place": "way", "card": "@mysl/odejsc" },
+              { "id": "glebiej", "place": "later/zostac", "card": "@mysl/glebiej" },
+              { "id": "ulga", "place": "now/odejsc", "card": "@mysl/ulga" },
+              { "id": "pusto", "place": "later/odejsc", "card": "@mysl/pusto" }
             ]
           },
           {
-            "ref": "@tab/prosba-zadanie",
-            "name": "Prośba czy żądanie",
-            "short": "Prośba zostawia wolność, żądanie stawia warunki",
-            "about": ["@zag/po-co-prosic"],
+            "ref": "@tab/po-co-prosic",
+            "name": "Po co prosić?",
+            "short": "Proszę nie po to, żeby Bóg się dowiedział",
+            "about": [ "@zag/po-co-prosic" ],
             "depth": 2,
-            "form": "table",
-            "columns": [{"id": "prosba", "name": "prośba"}, {"id": "zadanie", "name": "żądanie"}],
-            "rows": [{"id": "jak", "name": "Jak mówi?"}, {"id": "potem", "name": "A gdy usłyszy „nie”?"}],
+            "form": "instead",
             "items": [
-              {"id": "wolna", "place": "jak/prosba", "card": "@mysl/wolna"},
-              {"id": "warunki", "place": "jak/zadanie", "card": "@mysl/stawia-warunki"},
-              {"id": "dziekuje", "place": "potem/prosba", "card": "@mysl/dziekuje-zawsze"},
-              {"id": "odwraca", "place": "potem/zadanie", "card": "@mysl/odwraca-sie"}
+              { "id": "nie", "place": "usual", "card": "@mysl/informowac" },
+              { "id": "tak", "place": "true", "card": "@mysl/byc-razem" },
+              { "id": "kolano", "place": "why", "card": "@mysl/dziecko" }
             ]
-          },
-          {
-            "ref": "@tab/modlitwa",
-            "name": "Modlitwa",
-            "short": "Modlitwa to bycie z kimś, nie załatwianie spraw",
-            "about": ["@zag/modlitwa"],
-            "depth": 1,
-            "form": "whole",
-            "items": [
-              {"id": "calosc", "place": "whole", "card": "@mysl/byc-razem"},
-              {"id": "prosba", "place": "part", "board": "@tab/po-co-prosic", "inside": {"form": "row", "items": [{"id": "t", "of": "tak", "label": "prosić"}]}},
-              {"id": "cisza", "place": "part", "board": "@tab/gdy-cisza", "inside": {"form": "row", "items": [{"id": "z", "of": "zostac", "label": "zostać w ciszy"}]}},
-              {"id": "zaufanie", "place": "part", "card": "@mysl/zaufanie"}
-            ],
-            "variants": [{"id": "dzieci", "name": "Dla dzieci", "labels": {"calosc": "pobyć z Tatą", "zaufanie": "ufam Mu coraz bardziej"}}]
           }
         ]
       }
@@ -264,116 +342,229 @@
               "title": "Dziecko pokazuje kolano",
               "date": "2026-07-26",
               "status": "final",
-              "kinds": ["sunday"],
-              "audience": ["adults"],
-              "topics": ["modlitwa"],
+              "kinds": [ "sunday" ],
+              "audience": [ "adults" ],
+              "topics": [ "modlitwa" ],
               "summary": "Zmyślone kazanie: po co prosić, skoro Bóg wie.",
-              "boards": [{"board": "@tab/po-co-prosic", "role": "main"}, {"board": "@tab/co-robi-prosba", "role": "side"}, {"board": "@tab/zarzut", "role": "side"}],
-              "issues": [{"issue": "@zag/po-co-prosic", "role": "main"}]
+              "boards": [
+                { "board": "@tab/prosba", "role": "main" },
+                { "board": "@tab/co-robi-prosba", "role": "side" },
+                { "board": "@tab/prosba-zadanie", "role": "side" },
+                { "board": "@tab/zarzut", "role": "side" }
+              ],
+              "issues": [ { "issue": "@zag/po-co-prosic", "role": "main" } ]
             }
           },
           {
             "kind": "delivery",
             "key": "kolano-niedziela",
             "data": {
-              "texts": ["@kazanie-kolano"],
+              "texts": [ "@kazanie-kolano" ],
               "date": "2026-07-26",
               "occasion": "Niedziela zwykła (zmyślona)",
               "audience": "dorośli",
-              "transcript": "[0:01] Dziecko przewróciło się na podwórku. Mama wszystko widziała przez okno, a ono i tak biegnie i pokazuje kolano. Po co, skoro ona już wie? Wielu myśli, że modlitwa to informowanie Boga. Jakby bez nas czegoś nie zauważył.\n\n[0:24] A ja proszę, żeby nie zostać z tym samemu. Kto kocha, chce to usłyszeć ode mnie. Co się wtedy dzieje? Najpierw mówię, co mnie boli. Potem milknę i słucham. I zwykle zmienia się moja prośba, zanim zmieni się cokolwiek innego. Ktoś powie: próbowałem, to nic nie daje.\n\n[0:57] Bóg nie jest automatem, do którego wrzucam monetę. Nawet Jezus prosił, a kielich go ominął. Prosił i został z Ojcem do końca. Pokaż Mu dziś jedno swoje kolano.",
-              "cues": "WEBVTT\n\n00:00:01.200 --> 00:00:03.750\nDziecko przewróciło się na podwórku.\n\n00:00:04.100 --> 00:00:06.650\nMama wszystko widziała przez okno,\n\n00:00:07.000 --> 00:00:11.050\na ono i tak biegnie i pokazuje kolano.\n\n00:00:11.400 --> 00:00:14.850\nPo co, skoro ona już wie?\n\n00:00:15.200 --> 00:00:19.950\nWielu myśli, że modlitwa to informowanie Boga.\n\n00:00:20.300 --> 00:00:24.250\nJakby bez nas czegoś nie zauważył.\n\n00:00:24.600 --> 00:00:29.750\nA ja proszę, żeby nie zostać z tym samemu.\n\n00:00:30.100 --> 00:00:35.650\nKto kocha, chce to usłyszeć ode mnie.\n\n00:00:36.000 --> 00:00:41.150\nCo się wtedy dzieje? Najpierw mówię, co mnie boli.\n\n00:00:41.500 --> 00:00:44.850\nPotem milknę i słucham.\n\n00:00:45.200 --> 00:00:52.050\nI zwykle zmienia się moja prośba, zanim zmieni się cokolwiek innego.\n\n00:00:52.400 --> 00:00:56.650\nKtoś powie: próbowałem, to nic nie daje.\n\n00:00:57.000 --> 00:01:02.450\nBóg nie jest automatem, do którego wrzucam monetę.\n\n00:01:02.800 --> 00:01:08.550\nNawet Jezus prosił, a kielich go ominął.\n\n00:01:08.900 --> 00:01:13.650\nProsił i został z Ojcem do końca.\n\n00:01:14.000 --> 00:01:17.650\nPokaż Mu dziś jedno swoje kolano.\n",
+              "transcript": "[0:01] Bóg już wie, zanim otworzę usta. Tak mówi Ewangelia i tak mówi zwykły rozsądek. Nie ma sprawy, o której by nie wiedział wcześniej ode mnie. Zna mój kalendarz, moje zmęczenie i to, czego nie powiedziałem nikomu. To po co jeszcze prosić? A jednak ta sama Ewangelia mówi: proście. On wie, a jednak czeka na moją prośbę. Czeka nie na wiadomość, tylko na mnie. I to jest dziwne, bo my zwykle prosimy tych, którzy jeszcze nie wiedzą.\n\n[0:50] Dziecko przewróciło się na podwórku. Mama wszystko widziała przez okno, a ono i tak biegnie i pokazuje kolano. Nie po to, żeby się dowiedziała. Po to, żeby przy nim była. Gdyby mama krzyknęła przez okno: wiem, widziałam, nie przychodź, coś by się między nimi zepsuło. Moja prośba jest właśnie takim pokazaniem kolana. Popatrzmy, co się wtedy dzieje, krok po kroku.\n\n[1:28] Najpierw mówię, co mnie boli. Nie ładnymi słowami, tylko tak, jak jest. Samo powiedzenie tego na głos bywa trudniejsze, niż się wydaje. Czasem mijają tygodnie, zanim nazwę po imieniu to, co mnie gniecie. Dopóki milczę, udaję przed sobą, że sobie radzę. Potem milknę i słucham. To jest ta część, którą najczęściej opuszczamy. Mówimy amen i już nas nie ma, a rozmowa dopiero się zaczęła. Słuchać to znaczy nie wypełniać od razu każdej przerwy własnym głosem. I zwykle zmienia się moja prośba, zanim zmieni się cokolwiek innego. Prosiłem o spokój w domu, a zaczynam prosić o cierpliwość dla siebie. A na końcu robię, co mogę. Prośba nie zastępuje rąk, ona je uruchamia. Kto prosi o zgodę z sąsiadem, ten jeszcze dziś może do niego zapukać. Jak zacząć? Wybierz na dziś jedną sprawę, powiedz ją jednym zdaniem i zostań chwilę w ciszy. Więcej na początek nie trzeba.\n\n[3:02] Po co więc proszę? Proszę, żeby być z Nim w tej sprawie. Żeby nie zostać z tym samemu. To jest cała odpowiedź, wszystko inne z niej wynika. Można ją zapomnieć i znowu sobie przypomnieć, i to też jest modlitwa. Z tego bycia razem rodzi się zaufanie. Nie od razu i nie za każdym razem, ale rośnie jak drzewo, którego nikt nie widzi rosnącego.\n\n[3:42] Jest coś, co udaje prośbę, a nią nie jest: żądanie. Prośba zostawia drugiemu wolność, żądanie stawia warunki. Żądanie zaczyna się od słów: jeżeli naprawdę jesteś. Z daleka brzmią podobnie, obie mówią przecież: daj. Poznać to dopiero wtedy, kiedy usłyszę nie. Kto żądał, odwraca się i trzaska drzwiami. Kto prosił, umie podziękować także za nie, choćby przez zaciśnięte zęby. Dlatego warto czasem sprawdzić, co robię po odmowie.\n\n[4:24] Ktoś powie: próbowałem, to nic nie daje. Słyszę to często i nie chcę tego zbyć byle czym. Ktoś prosił o zdrowie i nie dostał zdrowia. Nie powiem mu, że widocznie prosił za słabo. Bóg nie jest automatem, do którego wrzucam monetę. Automat odpowiada zawsze tak samo, osoba odpowiada mnie. Nawet Jezus prosił, a kielich go ominął. Prosił i został z Ojcem do końca. Nie przestał mówić do Niego: Ojcze. Dlaczego raz tak, a raz nie, tego nie wiem. I wolę to powiedzieć niż udawać, że wiem.\n\n[5:20] Dzwoni do mnie przyjaciel o jedenastej w nocy. Wie, że nic mu nie załatwię. Dzwoni, żeby nie nieść tego samemu. Rozmawiamy pół godziny, nic się nie zmieniło, a jednak jest inaczej. O to właśnie chodzi: być razem w tej sprawie i tak uczyć się zaufania. Nie trzeba do tego pięknych słów ani dobrego dnia. Pokaż Mu dziś jedno swoje kolano. On już wie, a jednak czeka.",
+              "cues": "WEBVTT\n\n00:00:01.200 --> 00:00:05.050\nBóg już wie, zanim otworzę usta.\n\n00:00:05.300 --> 00:00:10.250\nTak mówi Ewangelia i tak mówi zwykły rozsądek.\n\n00:00:10.300 --> 00:00:17.000\nNie ma sprawy, o której by nie wiedział wcześniej ode mnie.\n\n00:00:17.350 --> 00:00:24.050\nZna mój kalendarz, moje zmęczenie i to, czego nie powiedziałem nikomu.\n\n00:00:24.400 --> 00:00:27.650\nTo po co jeszcze prosić?\n\n00:00:27.800 --> 00:00:32.200\nA jednak ta sama Ewangelia mówi: proście.\n\n00:00:32.550 --> 00:00:37.500\nOn wie, a jednak czeka na moją prośbę.\n\n00:00:37.550 --> 00:00:41.950\nCzeka nie na wiadomość, tylko na mnie.\n\n00:00:42.300 --> 00:00:50.150\nI to jest dziwne, bo my zwykle prosimy tych, którzy jeszcze nie wiedzą.\n\n00:00:50.300 --> 00:00:53.550\nDziecko przewróciło się na podwórku.\n\n00:00:53.700 --> 00:01:01.550\nMama wszystko widziała przez okno, a ono i tak biegnie i pokazuje kolano.\n\n00:01:01.700 --> 00:01:05.550\nNie po to, żeby się dowiedziała.\n\n00:01:05.800 --> 00:01:09.650\nPo to, żeby przy nim była.\n\n00:01:09.900 --> 00:01:18.850\nGdyby mama krzyknęła przez okno: wiem, widziałam, nie przychodź, coś by się między nimi zepsuło.\n\n00:01:19.200 --> 00:01:23.600\nMoja prośba jest właśnie takim pokazaniem kolana.\n\n00:01:23.950 --> 00:01:28.900\nPopatrzmy, co się wtedy dzieje, krok po kroku.\n\n00:01:28.950 --> 00:01:32.200\nNajpierw mówię, co mnie boli.\n\n00:01:32.350 --> 00:01:36.750\nNie ładnymi słowami, tylko tak, jak jest.\n\n00:01:37.100 --> 00:01:43.200\nSamo powiedzenie tego na głos bywa trudniejsze, niż się wydaje.\n\n00:01:43.450 --> 00:01:50.150\nCzasem mijają tygodnie, zanim nazwę po imieniu to, co mnie gniecie.\n\n00:01:50.500 --> 00:01:55.450\nDopóki milczę, udaję przed sobą, że sobie radzę.\n\n00:01:55.500 --> 00:01:58.200\nPotem milknę i słucham.\n\n00:01:58.250 --> 00:02:02.650\nTo jest ta część, którą najczęściej opuszczamy.\n\n00:02:03.000 --> 00:02:10.250\nMówimy amen i już nas nie ma, a rozmowa dopiero się zaczęła.\n\n00:02:10.300 --> 00:02:17.000\nSłuchać to znaczy nie wypełniać od razu każdej przerwy własnym głosem.\n\n00:02:17.350 --> 00:02:24.050\nI zwykle zmienia się moja prośba, zanim zmieni się cokolwiek innego.\n\n00:02:24.400 --> 00:02:31.650\nProsiłem o spokój w domu, a zaczynam prosić o cierpliwość dla siebie.\n\n00:02:31.700 --> 00:02:35.550\nA na końcu robię, co mogę.\n\n00:02:35.800 --> 00:02:40.200\nProśba nie zastępuje rąk, ona je uruchamia.\n\n00:02:40.550 --> 00:02:48.400\nKto prosi o zgodę z sąsiadem, ten jeszcze dziś może do niego zapukać.\n\n00:02:48.550 --> 00:02:50.150\nJak zacząć?\n\n00:02:50.400 --> 00:02:58.800\nWybierz na dziś jedną sprawę, powiedz ją jednym zdaniem i zostań chwilę w ciszy.\n\n00:02:59.050 --> 00:03:02.300\nWięcej na początek nie trzeba.\n\n00:03:02.450 --> 00:03:05.150\nPo co więc proszę?\n\n00:03:05.200 --> 00:03:10.150\nProszę, żeby być z Nim w tej sprawie.\n\n00:03:10.200 --> 00:03:14.050\nŻeby nie zostać z tym samemu.\n\n00:03:14.300 --> 00:03:19.850\nTo jest cała odpowiedź, wszystko inne z niej wynika.\n\n00:03:20.000 --> 00:03:27.250\nMożna ją zapomnieć i znowu sobie przypomnieć, i to też jest modlitwa.\n\n00:03:27.300 --> 00:03:31.700\nZ tego bycia razem rodzi się zaufanie.\n\n00:03:32.050 --> 00:03:42.150\nNie od razu i nie za każdym razem, ale rośnie jak drzewo, którego nikt nie widzi rosnącego.\n\n00:03:42.300 --> 00:03:48.400\nJest coś, co udaje prośbę, a nią nie jest: żądanie.\n\n00:03:48.650 --> 00:03:53.050\nProśba zostawia drugiemu wolność, żądanie stawia warunki.\n\n00:03:53.400 --> 00:03:58.350\nŻądanie zaczyna się od słów: jeżeli naprawdę jesteś.\n\n00:03:58.400 --> 00:04:03.350\nZ daleka brzmią podobnie, obie mówią przecież: daj.\n\n00:04:03.400 --> 00:04:07.800\nPoznać to dopiero wtedy, kiedy usłyszę nie.\n\n00:04:08.150 --> 00:04:12.550\nKto żądał, odwraca się i trzaska drzwiami.\n\n00:04:12.900 --> 00:04:19.600\nKto prosił, umie podziękować także za nie, choćby przez zaciśnięte zęby.\n\n00:04:19.950 --> 00:04:24.900\nDlatego warto czasem sprawdzić, co robię po odmowie.\n\n00:04:24.950 --> 00:04:29.350\nKtoś powie: próbowałem, to nic nie daje.\n\n00:04:29.700 --> 00:04:35.800\nSłyszę to często i nie chcę tego zbyć byle czym.\n\n00:04:36.050 --> 00:04:41.000\nKtoś prosił o zdrowie i nie dostał zdrowia.\n\n00:04:41.050 --> 00:04:46.000\nNie powiem mu, że widocznie prosił za słabo.\n\n00:04:46.050 --> 00:04:51.000\nBóg nie jest automatem, do którego wrzucam monetę.\n\n00:04:51.050 --> 00:04:56.000\nAutomat odpowiada zawsze tak samo, osoba odpowiada mnie.\n\n00:04:56.050 --> 00:05:00.450\nNawet Jezus prosił, a kielich go ominął.\n\n00:05:00.800 --> 00:05:05.200\nProsił i został z Ojcem do końca.\n\n00:05:05.550 --> 00:05:09.400\nNie przestał mówić do Niego: Ojcze.\n\n00:05:09.650 --> 00:05:15.200\nDlaczego raz tak, a raz nie, tego nie wiem.\n\n00:05:15.350 --> 00:05:20.300\nI wolę to powiedzieć niż udawać, że wiem.\n\n00:05:20.350 --> 00:05:25.300\nDzwoni do mnie przyjaciel o jedenastej w nocy.\n\n00:05:25.350 --> 00:05:29.200\nWie, że nic mu nie załatwię.\n\n00:05:29.450 --> 00:05:33.300\nDzwoni, żeby nie nieść tego samemu.\n\n00:05:33.550 --> 00:05:40.250\nRozmawiamy pół godziny, nic się nie zmieniło, a jednak jest inaczej.\n\n00:05:40.600 --> 00:05:49.000\nO to właśnie chodzi: być razem w tej sprawie i tak uczyć się zaufania.\n\n00:05:49.250 --> 00:05:54.800\nNie trzeba do tego pięknych słów ani dobrego dnia.\n\n00:05:54.950 --> 00:05:58.800\nPokaż Mu dziś jedno swoje kolano.\n\n00:05:59.050 --> 00:06:02.900\nOn już wie, a jednak czeka.\n",
               "passages": [
                 {
                   "id": "k01",
                   "from": 1.2,
-                  "to": 14.6,
-                  "quote": "Dziecko przewróciło się na podwórku",
-                  "on": ["@tab/po-co-prosic#kolano"],
-                  "kinds": ["story", "attention"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "support"}],
-                  "own": "dziecko biegnie do okna",
-                  "caption": "Po co, skoro ona wie?"
+                  "to": 24.05,
+                  "quote": "Bóg już wie, zanim",
+                  "on": [ "@tab/prosba#wie" ],
+                  "kinds": [ "thesis", "attention" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ]
                 },
                 {
                   "id": "k02",
-                  "from": 15.2,
-                  "to": 24,
-                  "quote": "Wielu myśli, że modlitwa to informowanie",
-                  "on": ["@tab/po-co-prosic#nie"],
-                  "kinds": ["thesis"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "support"}]
+                  "from": 24.4,
+                  "to": 50.15,
+                  "quote": "To po co jeszcze",
+                  "on": [ "@tab/prosba#prosba" ],
+                  "kinds": [ "question" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "core" } ],
+                  "links": [ "@tab/prosba#czeka" ],
+                  "needs": [ "k01" ],
+                  "caption": "Po co prosić, skoro On wie?"
                 },
                 {
                   "id": "k03",
-                  "from": 24.6,
-                  "to": 35.4,
-                  "quote": "A ja proszę, żeby nie zostać",
-                  "on": ["@tab/po-co-prosic#tak"],
-                  "kinds": ["thesis", "explanation"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "core"}],
-                  "needs": ["k02"],
-                  "caption": "Nie zostać z tym samemu"
+                  "from": 50.3,
+                  "to": 78.85,
+                  "quote": "Dziecko przewróciło się na",
+                  "on": [ "@tab/prosba#przyklady" ],
+                  "kinds": [ "story", "example" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ],
+                  "own": "dziecko biegnie do okna"
                 },
                 {
                   "id": "k04",
-                  "from": 36,
-                  "to": 41,
-                  "quote": "Co się wtedy dzieje",
-                  "on": ["@tab/co-robi-prosba#mowie"],
-                  "kinds": ["explanation"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "core"}]
+                  "from": 79.2,
+                  "to": 88.9,
+                  "quote": "Moja prośba jest właśnie",
+                  "on": [ "@tab/prosba#prosba" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "core" } ],
+                  "needs": [ "k03" ]
                 },
                 {
                   "id": "k05",
-                  "from": 41.5,
-                  "to": 44.8,
-                  "quote": "Potem milknę i słucham",
-                  "on": ["@tab/co-robi-prosba#slucham"],
-                  "kinds": ["explanation"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "support"}]
+                  "from": 88.95,
+                  "to": 115.45,
+                  "quote": "Najpierw mówię, co mnie",
+                  "on": [ "@tab/co-robi-prosba#mowie" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "core" } ]
                 },
                 {
                   "id": "k06",
-                  "from": 45.2,
-                  "to": 51.8,
-                  "quote": "I zwykle zmienia się moja prośba",
-                  "on": ["@tab/co-robi-prosba#zmiana"],
-                  "kinds": ["explanation"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "core"}],
-                  "needs": ["k04"],
-                  "links": ["@tab/po-co-prosic#l1"]
+                  "from": 115.5,
+                  "to": 137,
+                  "quote": "Potem milknę i słucham",
+                  "on": [ "@tab/co-robi-prosba#slucham" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ]
                 },
                 {
                   "id": "k07",
-                  "from": 52.4,
-                  "to": 56.6,
-                  "quote": "Ktoś powie: próbowałem",
-                  "on": ["@tab/zarzut#nic"],
-                  "kinds": ["question"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "support"}]
+                  "from": 137.35,
+                  "to": 151.65,
+                  "quote": "I zwykle zmienia się",
+                  "on": [ "@tab/co-robi-prosba#zmiana" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "core" } ],
+                  "needs": [ "k05" ],
+                  "links": [ "@tab/prosba#to" ]
                 },
                 {
                   "id": "k08",
-                  "from": 57,
-                  "to": 62.3,
-                  "quote": "Bóg nie jest automatem",
-                  "on": ["@tab/zarzut#automat"],
-                  "kinds": ["explanation"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "core"}],
-                  "needs": ["k07"]
+                  "from": 151.7,
+                  "to": 168.4,
+                  "quote": "A na końcu robię",
+                  "on": [ "@tab/co-robi-prosba#robie" ],
+                  "kinds": [ "explanation", "appeal" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ]
                 },
                 {
                   "id": "k09",
-                  "from": 62.8,
-                  "to": 73.4,
-                  "quote": "Nawet Jezus prosił",
-                  "on": ["@tab/zarzut#jezus"],
-                  "kinds": ["witness"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "support"}],
+                  "from": 168.55,
+                  "to": 182.3,
+                  "quote": "Jak zacząć",
+                  "on": [ "@tab/co-robi-prosba#poczatek/s", "@tab/co-robi-prosba#poczatek/z", "@tab/co-robi-prosba#poczatek/c" ],
+                  "kinds": [ "appeal" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ]
+                },
+                {
+                  "id": "k10",
+                  "from": 182.45,
+                  "to": 207.25,
+                  "quote": "Po co więc proszę",
+                  "on": [ "@tab/prosba#razem" ],
+                  "kinds": [ "thesis", "explanation" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "core" } ],
+                  "links": [ "@tab/prosba#to" ],
+                  "caption": "Nie zostać z tym samemu"
+                },
+                {
+                  "id": "k11",
+                  "from": 207.3,
+                  "to": 222.15,
+                  "quote": "Z tego bycia razem",
+                  "on": [ "@tab/prosba#zaufanie" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ],
+                  "links": [ "@tab/prosba#rodzi" ],
+                  "needs": [ "k10" ]
+                },
+                {
+                  "id": "k12",
+                  "from": 222.3,
+                  "to": 243.35,
+                  "quote": "Jest coś, co udaje",
+                  "on": [ "@tab/prosba-zadanie#warunki", "@tab/prosba-zadanie#wolna" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "core" } ]
+                },
+                {
+                  "id": "k13",
+                  "from": 243.4,
+                  "to": 264.9,
+                  "quote": "Poznać to dopiero wtedy",
+                  "on": [ "@tab/prosba-zadanie#dziekuje", "@tab/prosba-zadanie#odwraca" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ],
+                  "needs": [ "k12" ]
+                },
+                {
+                  "id": "k14",
+                  "from": 264.95,
+                  "to": 286,
+                  "quote": "Ktoś powie: próbowałem, to",
+                  "on": [ "@tab/zarzut#nic" ],
+                  "kinds": [ "question" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ]
+                },
+                {
+                  "id": "k15",
+                  "from": 286.05,
+                  "to": 296,
+                  "quote": "Bóg nie jest automatem",
+                  "on": [ "@tab/zarzut#automat" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "core" } ],
+                  "needs": [ "k14" ]
+                },
+                {
+                  "id": "k16",
+                  "from": 296.05,
+                  "to": 309.4,
+                  "quote": "Nawet Jezus prosił, a",
+                  "on": [ "@tab/zarzut#jezus" ],
+                  "kinds": [ "witness" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ],
                   "doubt": "Czy to zdanie nie brzmi, jakby Ojciec nie wysłuchał Jezusa?"
+                },
+                {
+                  "id": "k17",
+                  "from": 309.65,
+                  "to": 320.3,
+                  "quote": "Dlaczego raz tak, a",
+                  "on": [ "@tab/zarzut#luka" ],
+                  "kinds": [ "question" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ],
+                  "doubt": "Czy tu brakuje własnej odpowiedzi, czy to miejsce ma zostać otwarte?"
+                },
+                {
+                  "id": "k18",
+                  "from": 320.35,
+                  "to": 340.25,
+                  "quote": "Dzwoni do mnie przyjaciel",
+                  "on": [ "@tab/prosba#przyklady" ],
+                  "kinds": [ "example" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ],
+                  "own": "telefon o jedenastej w nocy"
+                },
+                {
+                  "id": "k19",
+                  "from": 340.6,
+                  "to": 362.9,
+                  "quote": "O to właśnie chodzi",
+                  "on": [ "@tab/prosba#razem", "@tab/prosba#zaufanie" ],
+                  "kinds": [ "thesis", "appeal" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "core" } ],
+                  "needs": [ "k18" ]
                 }
               ],
-              "questions": [{"id": "q1", "text": "„kielich go ominął” — czy powiedziano „nie ominął”?", "from": 62.8, "to": 68.4, "heard": "a kielich go ominął", "likely": "a kielich go nie ominął"}]
+              "questions": [
+                {
+                  "id": "q1",
+                  "text": "„kielich go ominął” — czy powiedziano „nie ominął”?",
+                  "from": 296.05,
+                  "to": 300.45,
+                  "heard": "a kielich go ominął",
+                  "likely": "a kielich go nie ominął"
+                }
+              ]
             }
           },
           {
@@ -383,121 +574,133 @@
               "title": "Dwa słowa",
               "date": "2026-08-09",
               "status": "final",
-              "kinds": ["sunday"],
-              "audience": ["adults"],
-              "topics": ["modlitwa"],
+              "kinds": [ "sunday" ],
+              "audience": [ "adults" ],
+              "topics": [ "modlitwa" ],
               "summary": "Zmyślone kazanie o słowach „Ojcze nasz” i o ciszy.",
-              "boards": [{"board": "@tab/ojcze-nasz", "role": "main"}, {"board": "@tab/gdy-cisza", "role": "main"}, {"board": "@tab/prosba-zadanie", "role": "side"}],
-              "issues": [{"issue": "@zag/modlitwa", "role": "main"}, {"issue": "@zag/cisza-boga", "role": "main"}, {"issue": "@zag/po-co-prosic", "role": "side"}]
+              "boards": [
+                { "board": "@tab/modlitwa", "role": "main" },
+                { "board": "@tab/ojcze-nasz", "role": "side" },
+                { "board": "@tab/gdy-cisza", "role": "side" },
+                { "board": "@tab/po-co-prosic", "role": "side" }
+              ],
+              "issues": [ { "issue": "@zag/modlitwa", "role": "main" }, { "issue": "@zag/cisza-boga", "role": "main" }, { "issue": "@zag/po-co-prosic", "role": "side" } ]
             }
           },
           {
             "kind": "delivery",
             "key": "dwa-slowa-niedziela",
             "data": {
-              "texts": ["@kazanie-dwa-slowa"],
+              "texts": [ "@kazanie-dwa-slowa" ],
               "date": "2026-08-09",
               "occasion": "Niedziela zwykła (zmyślona)",
               "audience": "rodziny",
-              "transcript": "[0:00] Zaczynamy od dwóch słów: Ojcze nasz. Ojcze to znaczy: Ktoś ponad wszystkim, ponad gwiazdami. A zarazem ktoś bliżej mnie niż ja sam. To nie są dwaj różni bogowie, to jeden Ojciec. Dlatego mówię z szacunkiem i mówię śmiało. Nasz, czyli to nie jest tylko moja sprawa.\n\n[0:34] A co, kiedy On milczy? Można odejść. Od razu jest lżej. Tylko że potem jest pusto. Można też zostać, choć trudno, i wejść głębiej. Po co więc prosić, skoro On i tak wie? Bo prośba zostawia wolność, a żądanie stawia warunki.\n\n[1:04] Kto prosi, umie podziękować także za nie. I wtedy rośnie zaufanie.",
-              "cues": "WEBVTT\n\n00:00:00.800 --> 00:00:05.250\nZaczynamy od dwóch słów: Ojcze nasz.\n\n00:00:05.600 --> 00:00:11.550\nOjcze to znaczy: Ktoś ponad wszystkim, ponad gwiazdami.\n\n00:00:11.900 --> 00:00:16.450\nA zarazem ktoś bliżej mnie niż ja sam.\n\n00:00:16.800 --> 00:00:22.350\nTo nie są dwaj różni bogowie, to jeden Ojciec.\n\n00:00:22.700 --> 00:00:27.950\nDlatego mówię z szacunkiem i mówię śmiało.\n\n00:00:28.300 --> 00:00:33.650\nNasz, czyli to nie jest tylko moja sprawa.\n\n00:00:34.000 --> 00:00:36.850\nA co, kiedy On milczy?\n\n00:00:37.200 --> 00:00:41.550\nMożna odejść. Od razu jest lżej.\n\n00:00:41.900 --> 00:00:45.450\nTylko że potem jest pusto.\n\n00:00:45.800 --> 00:00:51.750\nMożna też zostać, choć trudno, i wejść głębiej.\n\n00:00:52.100 --> 00:00:56.950\nPo co więc prosić, skoro On i tak wie?\n\n00:00:57.300 --> 00:01:03.650\nBo prośba zostawia wolność, a żądanie stawia warunki.\n\n00:01:04.000 --> 00:01:09.850\nKto prosi, umie podziękować także za nie.\n\n00:01:10.200 --> 00:01:13.650\nI wtedy rośnie zaufanie.\n",
+              "transcript": "[0:01] Zaczynamy od dwóch słów: Ojcze nasz. Znamy je tak dobrze, że już ich nie słyszymy. Ojcze to znaczy: ktoś ponad wszystkim, ponad gwiazdami. Ktoś, kogo nie mam w kieszeni. A zarazem ktoś bliżej mnie niż ja sam. To nie są dwaj różni bogowie, to jeden Ojciec. Dlatego mówię z szacunkiem i mówię śmiało. Nasz, czyli to nie jest tylko moja sprawa. Kiedy mówię nasz, stoją obok mnie także ci, których nie lubię.\n\n[0:47] A co, kiedy On milczy? Prawie każdy, kto się modli, zna takie tygodnie. Można odejść. Od razu jest lżej, przyznaję. Tylko że potem jest pusto, i nie ma już kogo zapytać dlaczego. Można też zostać, choć trudno, i wejść głębiej. Tak zostaje się przy łóżku chorego: bez słów, ale obok. Cisza we dwoje jest czymś innym niż cisza w pustym pokoju. Kto to raz przeżył, już ich nie pomyli.\n\n[1:31] Po co więc prosić, skoro On i tak wie? Wielu myśli, że modlitwa to informowanie Boga, jakby bez nas czegoś nie zauważył. A ja proszę, żeby być z Nim w tej sprawie. Nie po to, żeby się dowiedział, ale żebym ja nie został z nią sam. Dziecko pokazuje mamie rozbite kolano, chociaż ona wszystko widziała. Kto kocha, chce usłyszeć także to, co już widzi.\n\n[2:12] Tak składa się z tego jedna całość. Modlitwa to bycie z kimś, a nie załatwianie spraw. I w tym byciu rośnie zaufanie.",
+              "cues": "WEBVTT\n\n00:00:01.200 --> 00:00:05.050\nZaczynamy od dwóch słów: Ojcze nasz.\n\n00:00:05.300 --> 00:00:10.850\nZnamy je tak dobrze, że już ich nie słyszymy.\n\n00:00:11.000 --> 00:00:15.950\nOjcze to znaczy: ktoś ponad wszystkim, ponad gwiazdami.\n\n00:00:16.000 --> 00:00:19.850\nKtoś, kogo nie mam w kieszeni.\n\n00:00:20.100 --> 00:00:25.050\nA zarazem ktoś bliżej mnie niż ja sam.\n\n00:00:25.100 --> 00:00:30.650\nTo nie są dwaj różni bogowie, to jeden Ojciec.\n\n00:00:30.800 --> 00:00:35.200\nDlatego mówię z szacunkiem i mówię śmiało.\n\n00:00:35.550 --> 00:00:40.500\nNasz, czyli to nie jest tylko moja sprawa.\n\n00:00:40.550 --> 00:00:47.250\nKiedy mówię nasz, stoją obok mnie także ci, których nie lubię.\n\n00:00:47.600 --> 00:00:50.850\nA co, kiedy On milczy?\n\n00:00:51.000 --> 00:00:55.950\nPrawie każdy, kto się modli, zna takie tygodnie.\n\n00:00:56.000 --> 00:00:57.600\nMożna odejść.\n\n00:00:57.850 --> 00:01:01.100\nOd razu jest lżej, przyznaję.\n\n00:01:01.250 --> 00:01:08.500\nTylko że potem jest pusto, i nie ma już kogo zapytać dlaczego.\n\n00:01:08.550 --> 00:01:13.500\nMożna też zostać, choć trudno, i wejść głębiej.\n\n00:01:13.550 --> 00:01:19.650\nTak zostaje się przy łóżku chorego: bez słów, ale obok.\n\n00:01:19.900 --> 00:01:26.600\nCisza we dwoje jest czymś innym niż cisza w pustym pokoju.\n\n00:01:26.950 --> 00:01:31.900\nKto to raz przeżył, już ich nie pomyli.\n\n00:01:31.950 --> 00:01:37.500\nPo co więc prosić, skoro On i tak wie?\n\n00:01:37.650 --> 00:01:45.500\nWielu myśli, że modlitwa to informowanie Boga, jakby bez nas czegoś nie zauważył.\n\n00:01:45.650 --> 00:01:51.750\nA ja proszę, żeby być z Nim w tej sprawie.\n\n00:01:52.000 --> 00:02:00.400\nNie po to, żeby się dowiedział, ale żebym ja nie został z nią sam.\n\n00:02:00.650 --> 00:02:06.200\nDziecko pokazuje mamie rozbite kolano, chociaż ona wszystko widziała.\n\n00:02:06.350 --> 00:02:11.900\nKto kocha, chce usłyszeć także to, co już widzi.\n\n00:02:12.050 --> 00:02:16.450\nTak składa się z tego jedna całość.\n\n00:02:16.800 --> 00:02:22.350\nModlitwa to bycie z kimś, a nie załatwianie spraw.\n\n00:02:22.500 --> 00:02:26.350\nI w tym byciu rośnie zaufanie.\n",
               "passages": [
-                {"id": "d01", "from": 0.8, "to": 5.2, "quote": "Zaczynamy od dwóch słów", "on": ["@tab/ojcze-nasz"], "kinds": ["attention"], "issues": [{"issue": "@zag/modlitwa", "role": "support"}]},
+                {
+                  "id": "d01",
+                  "from": 1.2,
+                  "to": 10.85,
+                  "quote": "Zaczynamy od dwóch słów",
+                  "on": [ "@tab/ojcze-nasz" ],
+                  "kinds": [ "attention" ],
+                  "issues": [ { "issue": "@zag/modlitwa", "role": "support" } ]
+                },
                 {
                   "id": "d02",
-                  "from": 5.6,
-                  "to": 11.5,
-                  "quote": "Ojcze to znaczy",
-                  "on": ["@tab/ojcze-nasz#ojcze", "@tab/ponad-i-blisko#ponad"],
-                  "kinds": ["explanation"],
-                  "issues": [{"issue": "@zag/modlitwa", "role": "core"}]
+                  "from": 11,
+                  "to": 19.85,
+                  "quote": "Ojcze to znaczy: ktoś",
+                  "on": [ "@tab/ojcze-nasz#ojcze", "@tab/ojcze-nasz#bliskosc/g" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/modlitwa", "role": "core" } ]
                 },
                 {
                   "id": "d03",
-                  "from": 11.9,
-                  "to": 16.4,
+                  "from": 20.1,
+                  "to": 35.2,
                   "quote": "A zarazem ktoś bliżej",
-                  "on": ["@tab/ponad-i-blisko#blisko"],
-                  "kinds": ["explanation"],
-                  "issues": [{"issue": "@zag/modlitwa", "role": "core"}],
-                  "needs": ["d02"]
+                  "on": [ "@tab/ojcze-nasz#ojcze", "@tab/ojcze-nasz#bliskosc/b" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/modlitwa", "role": "core" } ],
+                  "needs": [ "d02" ]
                 },
                 {
                   "id": "d04",
-                  "from": 16.8,
-                  "to": 22.3,
-                  "quote": "To nie są dwaj różni",
-                  "on": ["@tab/ponad-i-blisko#ojciec"],
-                  "kinds": ["thesis"],
-                  "issues": [{"issue": "@zag/modlitwa", "role": "core"}],
-                  "needs": ["d02", "d03"]
+                  "from": 35.55,
+                  "to": 47.25,
+                  "quote": "Nasz, czyli to nie",
+                  "on": [ "@tab/ojcze-nasz#nasz", "@tab/ojcze-nasz#razem" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/modlitwa", "role": "support" } ]
                 },
                 {
                   "id": "d05",
-                  "from": 22.7,
-                  "to": 27.9,
-                  "quote": "Dlatego mówię z szacunkiem",
-                  "on": ["@tab/ponad-i-blisko#szacunek", "@tab/ponad-i-blisko#smialo"],
-                  "kinds": ["explanation"],
-                  "issues": [{"issue": "@zag/modlitwa", "role": "support"}]
+                  "from": 47.6,
+                  "to": 55.95,
+                  "quote": "A co, kiedy On",
+                  "on": [ "@tab/gdy-cisza#cisza" ],
+                  "kinds": [ "question" ],
+                  "issues": [ { "issue": "@zag/cisza-boga", "role": "core" } ]
                 },
                 {
                   "id": "d06",
-                  "from": 28.3,
-                  "to": 33.6,
-                  "quote": "Nasz, czyli to nie jest",
-                  "on": ["@tab/ojcze-nasz#nasz", "@tab/ojcze-nasz#razem"],
-                  "kinds": ["explanation"],
-                  "issues": [{"issue": "@zag/modlitwa", "role": "support"}]
+                  "from": 56,
+                  "to": 68.5,
+                  "quote": "Można odejść",
+                  "on": [ "@tab/gdy-cisza#odejsc", "@tab/gdy-cisza#ulga", "@tab/gdy-cisza#pusto" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/cisza-boga", "role": "core" } ],
+                  "needs": [ "d05" ]
                 },
-                {"id": "d07", "from": 34, "to": 36.8, "quote": "A co, kiedy On milczy", "on": ["@tab/gdy-cisza#cisza"], "kinds": ["question"], "issues": [{"issue": "@zag/cisza-boga", "role": "core"}]},
+                {
+                  "id": "d07",
+                  "from": 68.55,
+                  "to": 91.9,
+                  "quote": "Można też zostać, choć",
+                  "on": [ "@tab/gdy-cisza#zostac", "@tab/gdy-cisza#glebiej" ],
+                  "kinds": [ "explanation", "appeal" ],
+                  "issues": [ { "issue": "@zag/cisza-boga", "role": "core" } ],
+                  "needs": [ "d05" ]
+                },
                 {
                   "id": "d08",
-                  "from": 37.2,
-                  "to": 45.4,
-                  "quote": "Można odejść",
-                  "on": ["@tab/gdy-cisza#odejsc", "@tab/gdy-cisza#ulga", "@tab/gdy-cisza#pusto"],
-                  "kinds": ["explanation"],
-                  "issues": [{"issue": "@zag/cisza-boga", "role": "core"}],
-                  "needs": ["d07"]
+                  "from": 91.95,
+                  "to": 105.5,
+                  "quote": "Po co więc prosić",
+                  "on": [ "@tab/po-co-prosic#nie" ],
+                  "kinds": [ "question", "thesis" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ]
                 },
                 {
                   "id": "d09",
-                  "from": 45.8,
-                  "to": 51.6,
-                  "quote": "Można też zostać",
-                  "on": ["@tab/gdy-cisza#zostac", "@tab/gdy-cisza#glebiej"],
-                  "kinds": ["explanation", "appeal"],
-                  "issues": [{"issue": "@zag/cisza-boga", "role": "core"}],
-                  "needs": ["d07"]
+                  "from": 105.65,
+                  "to": 120.4,
+                  "quote": "A ja proszę, żeby",
+                  "on": [ "@tab/po-co-prosic#tak" ],
+                  "kinds": [ "explanation" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "core" } ],
+                  "needs": [ "d08" ]
                 },
                 {
                   "id": "d10",
-                  "from": 52.1,
-                  "to": 63.6,
-                  "quote": "Po co więc prosić",
-                  "on": ["@tab/prosba-zadanie#wolna", "@tab/prosba-zadanie#warunki"],
-                  "kinds": ["question", "explanation"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "core"}]
+                  "from": 120.65,
+                  "to": 131.9,
+                  "quote": "Dziecko pokazuje mamie rozbite",
+                  "on": [ "@tab/po-co-prosic#kolano" ],
+                  "kinds": [ "example" ],
+                  "issues": [ { "issue": "@zag/po-co-prosic", "role": "support" } ],
+                  "own": "rozbite kolano"
                 },
                 {
                   "id": "d11",
-                  "from": 64,
-                  "to": 69.8,
-                  "quote": "Kto prosi, umie podziękować",
-                  "on": ["@tab/prosba-zadanie#dziekuje"],
-                  "kinds": ["thesis"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "core"}],
-                  "needs": ["d10"]
-                },
-                {
-                  "id": "d12",
-                  "from": 70.2,
-                  "to": 73.6,
-                  "quote": "I wtedy rośnie zaufanie",
-                  "on": ["@tab/modlitwa#zaufanie"],
-                  "kinds": ["thesis"],
-                  "issues": [{"issue": "@zag/po-co-prosic", "role": "support"}, {"issue": "@zag/modlitwa", "role": "support"}]
+                  "from": 132.05,
+                  "to": 146.35,
+                  "quote": "Tak składa się z",
+                  "on": [ "@tab/modlitwa#zaufanie", "@tab/modlitwa#calosc" ],
+                  "kinds": [ "thesis" ],
+                  "issues": [ { "issue": "@zag/modlitwa", "role": "core" } ]
                 }
               ]
             }

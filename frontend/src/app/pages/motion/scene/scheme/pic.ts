@@ -15,7 +15,7 @@ export interface PicText extends Rect {
   readonly id: string; readonly of: string; readonly ink: Ink; readonly role: SizeName; readonly tone: Tone; readonly align: 'l' | 'c' | 'r';
   readonly strike?: boolean; readonly key?: string; readonly main?: boolean;
 }
-export type RuleKind = 'thin' | 'dash' | 'frame' | 'axis' | 'dot' | 'stair' | 'bracket' | 'ring' | 'tick' | 'plate';
+export type RuleKind = 'thin' | 'dash' | 'frame' | 'axis' | 'dot' | 'stair' | 'bracket' | 'ring' | 'tick';
 export interface PicRule { readonly id: string; readonly kind: RuleKind; readonly pts: readonly P[]; readonly of?: string }
 /** A line whose way the layout itself knows (a ring, a bracket, the angle of a detail). */
 export interface PicPath { readonly from: string; readonly to: string; readonly pts: readonly P[]; readonly sign?: Sign }
@@ -70,6 +70,8 @@ export interface Ctx {
   readonly tracks?: readonly number[]; readonly headH?: number;
   /** The item that is the subject itself: it stands in the largest size. */
   readonly subject?: string;
+  /** Things whose neighbours of the same rank open into something: all of them stand in the size of a heading. */
+  readonly lifted?: ReadonlySet<string>;
 }
 
 export interface Style { readonly role?: SizeName; readonly tone?: Tone; readonly align?: 'l' | 'c' | 'r'; readonly strike?: boolean; readonly max?: number; readonly face?: Face; readonly tones?: (word: string) => string | undefined }
@@ -77,7 +79,7 @@ export interface Style { readonly role?: SizeName; readonly tone?: Tone; readonl
 export function words(c: Pick<Ctx, 'u' | 'measure' | 'wrap'>, id: string, of: string, text: string, st: Style = {}, key?: string, main = false): Pic {
   const role = st.role ?? 'element';
   const size = c.u * SIZE[role];
-  const ink = setText(text, { size, lead: LEADING[role], weight: WEIGHT[role], face: st.face ?? (role === 'heading' || role === 'subject' ? 'serif' : 'sans'), max: st.max ?? c.u * (role === 'heading' ? 12.5 : role === 'subject' ? 26 : 11.6) * c.wrap, measure: c.measure, ...(st.tones === undefined ? {} : { tone: st.tones }) });
+  const ink = setText(text, { size, lead: LEADING[role], weight: WEIGHT[role], face: st.face ?? (role === 'heading' || role === 'great' || role === 'subject' ? 'serif' : 'sans'), max: st.max ?? c.u * (role === 'heading' ? 12.5 : role === 'great' ? 15 : role === 'subject' ? 26 : 11.6) * c.wrap, measure: c.measure, ...(st.tones === undefined ? {} : { tone: st.tones }) });
   const p = new Pic();
   p.texts.push({ id, of, ink, role, tone: st.tone ?? 'ink', align: st.align ?? 'l', x: 0, y: 0, w: ink.w, h: ink.h, ...(st.strike === true ? { strike: true } : {}), ...(key === undefined ? {} : { key }), ...(main ? { main } : {}) });
   p.w = ink.w; p.h = ink.h;
@@ -112,21 +114,33 @@ export function beside(ps: readonly Pic[], gap: number | ((i: number) => number)
   return out;
 }
 
+/** One step larger: for what weighs most on a board. */
+const LARGER: Readonly<Record<SizeName, SizeName>> = { note: 'element', element: 'heading', heading: 'great', great: 'great', subject: 'subject' };
+/** Room for the small sign after a name that opens into something. */
+export const OPENS = 0.75;
+
 /** AN ITEM: a small word above it, its words, its source beneath; or the heading of a child with the child's own form under it. */
 export function cell(c: Ctx, x: SchemeItem, st: Style = {}): Pic {
   const id = c.id(x.id);
-  const child = c.level === 0 ? c.child(x) : null;
-  const small = c.level === 1 ? Math.max(0.86, 1) : 1;
+  const kid = c.level === 0 ? x.child : undefined;
+  const child = kid !== undefined && kid.items.length > 0 ? c.child(x) : null;
   const align = child !== null && child.ax !== null ? 'c' : st.align ?? 'l';
   const parts: Pic[] = [];
-  if (x.role !== undefined && x.role !== '') parts.push(words({ ...c, u: c.u * small }, `${id}#role`, id, x.role, { role: 'note', tone: 'muted', align }));
-  const role: SizeName = c.subject === x.id && c.level === 0 ? 'subject' : child !== null || (x.opens !== undefined && c.level === 0 && st.role === undefined) ? 'heading' : st.role ?? 'element';
-  const main = words(c, id, id, x.text === '' ? '—' : x.text, { ...st, role, align, ...(x.quoted === true ? { face: 'serif' as const } : {}) }, x.key, true);
+  if (x.role !== undefined && x.role !== '') parts.push(words(c, `${id}#role`, id, x.role, { role: 'note', tone: 'muted', align }));
+  const plain: SizeName = c.subject === x.id && c.level === 0 ? 'subject' : c.lifted?.has(x.id) === true && (st.role ?? 'element') === 'element' ? 'heading' : st.role ?? 'element';
+  const role = x.weight === 'main' && c.level === 0 ? LARGER[plain] : plain;
+  const { max, ...rest } = st;
+  const main = words(c, id, id, x.text === '' ? '—' : x.text, { ...rest, ...(max === undefined ? {} : { max: role === plain && role !== 'heading' ? max : Math.max(max, c.u * (role === 'element' ? 0 : 10) * c.wrap) }), role, align, ...(x.quoted === true ? { face: 'serif' as const } : {}) }, x.key, true);
+  /* the sign that it opens stands behind the name and has its room there */
+  if (x.opens !== undefined && c.level === 0) {
+    const s = c.u * OPENS;
+    const [w, by] = [main.w + s * (align === 'c' ? 2 : 1), align === 'c' ? s : 0];
+    main.texts = main.texts.map((q) => ({ ...q, x: q.x + by })); main.w = w;
+  }
   parts.push(main);
   if (x.source !== undefined && x.source !== '') parts.push(words(c, `${id}#source`, id, x.source, { role: 'note', tone: 'muted', align }));
-  /* the thought of a child whose own words do not say it */
-  const thought = child !== null && x.child!.items.length > 0 ? x.child!.short : undefined;
-  if (thought !== undefined && thought !== '') parts.push(words(c, `${id}#short`, id, thought, { role: 'note', tone: 'muted', align, max: c.u * 13 * c.wrap }));
+  /* the thought of a child */
+  if (kid?.short !== undefined && kid.short !== '') parts.push(words(c, `${id}#short`, id, kid.short, { role: 'note', tone: 'muted', align, max: c.u * 13 * c.wrap }, kid.key === undefined ? undefined : `${kid.key}~short`));
   const top = stack(parts, c.u * 0.12, align);
   if (child === null) {
     const p = new Pic().add(top, 0, 0);
@@ -135,18 +149,32 @@ export function cell(c: Ctx, x: SchemeItem, st: Style = {}): Pic {
     p.head = top.h;
     return p;
   }
+  /* the heading stands over the middle line of its child, or at its left edge; nearness alone holds the two together */
   const centred = child.ax !== null;
-  /* the heading stands over the middle line of its child, or at its left edge; the child is a pale surface, not a box */
-  const pad = c.u * 0.85;
+  const pad = c.u * 0.35;
   const headH = Math.max(top.h, c.headH ?? 0);
   const p = new Pic();
   const axis = centred ? Math.max(top.w / 2, child.ax!) : 0;
-  p.add(top, pad + (centred ? axis - top.w / 2 : 0), pad * 0.8);
-  p.add(child, pad + (centred ? axis - child.ax! : 0), pad * 0.8 + headH + (child.h > 0 ? c.u * 0.65 : 0));
-  p.w += pad; p.h += pad * 0.85;
+  p.add(top, pad + (centred ? axis - top.w / 2 : 0), pad);
+  p.add(child, pad + (centred ? axis - child.ax! : 0), pad + headH + (child.h > 0 ? c.u * 0.6 : 0));
+  p.w += pad; p.h += pad;
   p.head = top.h; p.tracks = child.tracks;
   if (centred) p.ax = pad + axis;
-  p.rules.unshift({ id: `plate:${id}`, kind: 'plate', of: id, pts: [[0, 0], [p.w, p.h]] });
+  p.block(id, { x: 0, y: 0, w: p.w, h: p.h }, true);
+  return p;
+}
+
+/** A CHILD THAT IS A BLOCK OF THIS BOARD: its name small and muted, its elements as large as those of the parent. */
+export function flatBlock(c: Ctx, x: SchemeItem, body: Pic): Pic {
+  const id = c.id(x.id);
+  const centred = body.ax !== null;
+  const p = new Pic();
+  if (x.text !== '') {
+    const head = words(c, id, id, x.text, { role: 'note', tone: 'muted', align: centred ? 'c' : 'l', max: c.u * 20 }, x.key, true);
+    const axis = centred ? Math.max(head.w / 2, body.ax!) : 0;
+    p.add(head, centred ? axis - head.w / 2 : 0, 0); p.add(body, centred ? axis - body.ax! : 0, head.h + c.u * 0.7);
+    if (centred) p.ax = axis;
+  } else { p.add(body, 0, 0); p.ax = body.ax; }
   p.block(id, { x: 0, y: 0, w: p.w, h: p.h }, true);
   return p;
 }

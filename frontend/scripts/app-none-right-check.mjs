@@ -3,6 +3,7 @@
  * `app-contest-check`, `app-lesson-check`). Headless Edge/Chrome (`harness/cdp.mjs`), the page `harness/noneRight.tsx`:
  *   K  the card: the button stands under every „several of several" question, in the same group, at least 44 px high; it takes the
  *      ticks away and a tick takes it away; nothing chosen stays no answer; after the check its four states
+ *   H  2026-12-28 — crossing out (`crossOut.ts`): held with a finger or the mouse, right-clicked, by the keyboard; never part of the answer
  *   Z  a contest: the button on the device, the field on the screen, how many chose it
  *   L  a lesson: the device keeps the own choice after sending and after the reveal; by the code alone a button too; the screen
  *   E  the editor: „none of these is good" writes an empty list, a tick takes it away
@@ -120,6 +121,43 @@ try {
     await open('at=card&c=none&lang=de&dark=1', NONE); await press(NONE); await checkIt(); await shot('desk-dark-right-de');
     await b.size(390, 844, true);
   }
+
+  /* -- H. crossing out by holding --------------------------------------------------------------------------------------------------- */
+  const at = (words) => b.eval(`(() => { const x = [...document.querySelectorAll('.cg-options .cg-option, .ct-choices .ct-choice')].find((o) => o.textContent.replace(/^[☐☑☒]/u, '').startsWith(${JSON.stringify(words)})); x.scrollIntoView({ block: 'center' }); const r = x.getBoundingClientRect(); return [r.x + 40, r.y + r.height / 2]; })()`);
+  const state = (words) => b.eval(`(() => { const x = [...document.querySelectorAll('.cg-options .cg-option, .ct-choices .ct-choice')].find((o) => o.textContent.replace(/^[☐☑☒]/u, '').startsWith(${JSON.stringify(words)})); return (x.dataset.choiceOut === '1' ? 'out' : '') + (x.getAttribute('aria-pressed') === 'true' ? 'on' : ''); })()`);
+  const finger = async (words, ms, move = 0) => { const [x, y] = await at(words); await b.touch('touchStart', [[x, y]]); if (move !== 0) await b.touch('touchMove', [[x, y + move]]); await b.sleep(ms); await b.touch('touchEnd', []); await b.sleep(80); };
+  const button = async (words, ms) => { const [x, y] = await at(words); await b.mouse('mouseMoved', x, y); await b.mouse('mousePressed', x, y); await b.sleep(ms); await b.mouse('mouseReleased', x, y); await b.sleep(80); };
+  const rightClick = async (words) => { const [x, y] = await at(words); await b.mouse('mousePressed', x, y, { button: 'right' }); await b.mouse('mouseReleased', x, y, { button: 'right' }); await b.sleep(80); };
+  await open('at=card&c=some&lang=en', NONE);
+  await finger('9', 650);
+  check('H held with a finger: crossed out, and the end of the hold ticks nothing', await state('9'), 'out');
+  const look = await b.eval("(() => { const x = document.querySelector('[data-choice-out=\"1\"]'), s = getComputedStyle(x.querySelector('.cg-option-text')); return [s.textDecorationLine, x.firstChild.textContent, x.querySelector('.cg-sr').textContent, x.disabled, x.title !== '']; })()");
+  check('H it is struck through, has the ☒ and its words for a screen reader, and stays a button', look, ['line-through', '☒', ' — you marked it as wrong', false, true]);
+  await shot('hold-1-crossed');
+  await finger('9', 60);
+  check('H a tap on it ticks it: no longer crossed out', await state('9'), 'on');
+  await finger('9', 650);
+  check('H held while ticked: the tick goes', await state('9'), 'out');
+  await finger('9', 650);
+  check('H held once more: as before', await state('9'), '');
+  await finger('9', 650, 40);
+  check('H a finger that moves (the page scrolls) crosses nothing out', await state('9'), '');
+  await button('9', 650);
+  check('H held with the mouse: crossed out', await state('9'), 'out');
+  await button('9', 60); await button('9', 60);
+  check('H two clicks: ticked and not', await state('9'), '');
+  await rightClick('9');
+  check('H a right click crosses out', await state('9'), 'out');
+  await b.eval("[...document.querySelectorAll('.cg-option')].find((o) => o.textContent.includes('15')).focus()");
+  await b.key('Delete');
+  check('H Delete on the option with the focus too', await state('15'), 'out');
+  await button('7', 60); await button('11', 60); await checkIt();
+  check('H the crossings are no part of the answer (only the two ticks), and gone after the check', [(await given()).map((g) => g.length), await b.eval("document.querySelectorAll('.is-out, [data-choice-out]').length"), (await see()).verdict], [[2], 0, 'right']);
+  await open('at=contest&c=some&lang=en', '[data-contest-none]');
+  await finger('9', 650);
+  check('H the device of a contest: the same hold', await state('9'), 'out');
+  await finger('9', 60);
+  check('H … and the same tap', await state('9'), 'on');
 
   /* -- Z. a contest ---------------------------------------------------------------------------------------------------------- */
   const CT = '[data-contest-none]';

@@ -284,7 +284,7 @@ public static partial class Library
 
     /* -- Dateien -------------------------------------------------------------------------------- */
 
-    private static string FileRoot(IConfiguration config) =>
+    internal static string FileRoot(IConfiguration config) =>
         Path.GetFullPath(config["Cogita:FileDirectory"] ?? Path.Combine(AppContext.BaseDirectory, "private-cogita-files"));
 
     private static string FileFolder(IConfiguration config, Guid libraryId) => Path.Combine(FileRoot(config), libraryId.ToString("N"));
@@ -351,7 +351,7 @@ public static partial class Library
     }
 
     /// <summary>Den Leib der Anfrage als Datei ablegen — genau <paramref name="size"/> Bytes, sonst nichts.</summary>
-    private static async Task CopyBodyAsync(HttpContext ctx, string path, long size)
+    internal static async Task CopyBodyAsync(HttpContext ctx, string path, long size)
     {
         await using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
         var buffer = new byte[81920];

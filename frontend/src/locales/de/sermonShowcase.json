@@ -1,0 +1,102 @@
+{
+  "label": "Predigtgalerie",
+  "use": "Veröffentlichte Predigten für alle, die einfach vorbeikommen: Eine steht groß da, mit Bild, einem Satz und der Aufnahme auf einen Druck; die anderen folgen als Galerie nach Datum, Reihe, Frage oder Kirchenjahr. Zum Suchen und Filtern gibt es das „Lektorium“; jede Predigt öffnet sich in beiden gleich. Was hier erscheint, wählst du im Skriptorium im Reiter „Predigten“ → „Veröffentlichung“.",
+  "missing": "Wähle ein öffentliches Skriptorium.",
+  "shows": {
+    "strip": "Die große Predigt in einer Zeile: Titel, Tag und Aufnahme.",
+    "block": "Eine Predigt groß: Bild, Titel, ein Satz, die Aufnahme, ihre Frage und ihre Tafel.",
+    "tall": "Eine Predigt groß und darunter die anderen als Galerie; jede öffnet sich an Ort und Stelle."
+  },
+  "says": {
+    "title": "Überschrift über der Galerie",
+    "scriptorium": "Kennung des öffentlichen Skriptoriums",
+    "sermon": "Die Predigt, die groß steht: Kennung, Schlüssel oder Titel; ohne Angabe — die neueste",
+    "group": "Ordnung der anderen: „nowe“ (nach Datum), „cykle“ (nach Reihen), „tematy“ (nach Fragen und Themen) oder „rok“ (Kirchenjahr)",
+    "count": "Wie viele der anderen zu Beginn, 0 bis 60 (Reihen oder Fragen, wenn danach geordnet); ohne Angabe — 12",
+    "kind": "Nur diese Art, z. B. Exerzitien",
+    "audience": "Nur für diese Hörer, z. B. Erwachsene",
+    "topic": "Nur dieses Thema",
+    "series": "Nur diese Reihe: Titel oder Kennung",
+    "lang": "Nur Texte in dieser Sprache, z. B. „pl“",
+    "strand": "Nur Tage, die in diesem Strang eines Heftes geschrieben sind (sein Schlüssel)"
+  },
+  "edit": {
+    "title": "Überschrift",
+    "titleHint": "z. B. Predigten",
+    "scriptorium": "Öffentliches Skriptorium",
+    "sermon": "Große Predigt",
+    "newest": "immer die neueste",
+    "group": "Die anderen",
+    "groups": {
+      "new": "nach Datum, neueste zuerst",
+      "series": "nach Reihen",
+      "topics": "nach Fragen und Themen",
+      "year": "nach dem Kirchenjahr"
+    },
+    "count": "Wie viele zu Beginn",
+    "only": "Nur bestimmte Predigten zeigen",
+    "kind": "Art",
+    "audience": "Für wen",
+    "topic": "Thema",
+    "series": "Reihe",
+    "lang": "Sprache",
+    "strand": "Strang eines Heftes",
+    "any": "alle",
+    "found": {
+      "one": "{count} Predigt passt.",
+      "other": "{count} Predigten passen."
+    },
+    "none": "Keine veröffentlichte Predigt passt. Die Galerie bleibt leer, bis es eine gibt."
+  },
+  "newest": "Neueste Predigt",
+  "part": "Teil {index} von {count}",
+  "whole": "Predigt öffnen",
+  "watch": "Ansehen",
+  "watchOutside": "Auf einer anderen Seite ansehen ↗",
+  "listenOutside": "Auf einer anderen Seite anhören ↗",
+  "notes": {
+    "one": "Mit {count} Anmerkung zu dieser Aufnahme",
+    "other": "Mit {count} Anmerkungen zu dieser Aufnahme"
+  },
+  "board": "Tafel zeigen",
+  "boardClose": "Tafel schließen",
+  "boardGone": "Die Tafel lässt sich hier nicht zeigen.",
+  "asks": {
+    "one": "Die Frage:",
+    "other": "Die Fragen:"
+  },
+  "player": {
+    "label": "Aufnahme: {title}",
+    "play": "Aufnahme abspielen",
+    "pause": "Anhalten",
+    "listen": "Anhören",
+    "loading": "Die Aufnahme wird geholt …",
+    "failed": "Die Aufnahme ließ sich nicht holen. Ein weiterer Druck versucht es noch einmal.",
+    "position": "Stelle in der Aufnahme",
+    "at": "{time} von {length}"
+  },
+  "more": "Mehr zeigen",
+  "all": {
+    "one": "Alle Predigten, mit Suche ({count})",
+    "other": "Alle Predigten, mit Suche ({count})"
+  },
+  "wholeSeries": {
+    "one": "Die ganze Reihe ({count})",
+    "other": "Die ganze Reihe ({count})"
+  },
+  "rest": {
+    "one": "{count} weitere",
+    "other": "{count} weitere"
+  },
+  "restOf": {
+    "one": "{count} weitere: {name}",
+    "other": "{count} weitere: {name}"
+  },
+  "single": "Einzelne Predigten",
+  "noTopic": "Weitere Predigten",
+  "noDay": "Andere Tage",
+  "back": "‹ Zurück zur Galerie",
+  "empty": "Hier erscheint bald die erste Predigt.",
+  "closed": "Die Predigten lassen sich gerade nicht zeigen.",
+  "again": "Noch einmal versuchen"
+}

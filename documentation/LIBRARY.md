@@ -582,6 +582,10 @@ the same library changes nothing.
      or chosen by the card from the length.
 3. Later still: bars as places in a score (`t. 12–16`, `cz. 2`, `zwr. 3`), and showing MusicXML as notation.
 
+### Shown and shared (2026-12-28)
+
+A piece with sheet music or words, and a score, have „On the screen" (`…/<entry>/ekran`), „Share by link" and „Second device" (`liturgy/show/WorkShow.tsx`; LITURGY.md, „Share by link"). A score goes out only when whoever writes in the collection has opened it: the switch „This sheet music may be shown to people I invite" on its page, or the same yes inside the window of the link. The yes and the number of devices stand at the service (`library_live`), not in the entry, so no import and no export carries them.
+
 ### The Cantorium and the Library (2026-12-25)
 
 The Cantorium (CANTORIUM.md) records against the Library's scores and publishes into it; the Library stores nothing of the

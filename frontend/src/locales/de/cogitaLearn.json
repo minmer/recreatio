@@ -872,6 +872,8 @@
     "wrongAnswer": "falsche Antwort",
     "none": "Nichts davon",
     "noneMissed": "das war die Antwort — nichts davon ist richtig",
+    "out": "von dir als falsch markiert",
+    "outHow": "Halten (oder Rechtsklick oder Entf), um sie als falsch zu markieren — nur eine Notiz für dich",
     "all": "Markiere alles, was richtig ist — es können alle, einige oder keine sein"
   },
   "home": {

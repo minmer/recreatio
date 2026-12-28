@@ -36,7 +36,7 @@ import type { LessonLink, LessonStep } from './lesson/lessonStep';
 import { type Card } from './cardBasics';
 import { appLang, LangScope, rich, useT } from '../core/i18n';
 import {
-  branchFitsMode, chaptersLeftIn, detourRefused, follow, goalsReached, linesNow, markSaid, modeOptions, openOptions, previewAnswer, readFlow, resolveFlow, reviewOf, sessionOf, STEP_LABEL,
+  branchFitsMode, chaptersLeftIn, choiceAsk, detourRefused, follow, goalsReached, linesNow, markSaid, modeOptions, openOptions, previewAnswer, readFlow, resolveFlow, reviewOf, sessionOf, STEP_LABEL,
   takenOptions, tookKept,
   type Flow, type FlowState, type LookType, type PlayContext
 } from './flow';
@@ -179,7 +179,8 @@ export function contentOfLibrary(lib: CogitaLibrary, cards: readonly Card[], con
     card: (id) => {
       const e = lib.entity(id);
       if (e !== undefined && e.kinds.includes('question')) {
-        const made = questionCard(e, 'flow');
+        /* 2026-12-28 — with the base's world: without it a question drawn from entries, or with a named graphic or kits, made no card here (and was passed over). */
+        const made = questionCard(e, 'flow', lib.genWorld());
         /* 2026-12-11 — die zweite Wache: eine gebundene Frage nur im Rahmen ihres Besitzers. */
         return made !== null && made.scope !== undefined && (context?.owner === undefined || made.owner !== context.owner) ? null : made;
       }
@@ -327,7 +328,7 @@ export function episodeScoped(content: FlowContent, lib: CogitaLibrary, flowId: 
       if (got !== null) return got;
       const e = lib.entity(id);
       if (e === undefined || !e.kinds.includes('question')) return null;
-      const made = questionCard(e, 'flow');
+      const made = questionCard(e, 'flow', lib.genWorld());
       return made !== null && made.owner !== undefined && owners.has(made.owner) ? made : null;
     }
   };
@@ -775,7 +776,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       const taken = takenOptions(running, current, state, open);
       const fits = modeOptions(running, current, playMode, ctx);
       const list = Array.isArray(c.options) ? c.options : [];
-      step = { kind: 'choice', flow: flowId, step: current.id, title: titleOf, options: list.flatMap((o, i) => (!fits.has(`o${i}`) ? [] : [{
+      step = { kind: 'choice', flow: flowId, step: current.id, title: titleOf, ...(choiceAsk(c) === undefined ? {} : { ask: choiceAsk(c) }), options: list.flatMap((o, i) => (!fits.has(`o${i}`) ? [] : [{
         exit: `o${i}`, open: open.has(`o${i}`) && !taken.has(`o${i}`),
         label: optionLabel(o) || t('cogitaLearnPath.flow.option', { n: i + 1 })
       }])) };
@@ -1264,6 +1265,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
           {pastOf && showBody(node, stItem, true)}
           <div className="cg-choices cg-choice-list" data-flow-past-choice={entry.exit ?? ''}>
             {pastOf && typeof k.title === 'string' && k.title !== '' && <h3 className="cg-choice-head" data-flow-choice-head=""><TexText text={k.title} /></h3>}
+            {node.type === 'choice' && choiceAsk(k) && <p data-flow-choice-ask="1"><TexText text={choiceAsk(k) || ''} /></p>}
             {again && <p className="cg-muted" data-flow-choose-again="">{W.chooseAgain}</p>}
             {list.map((o, i) => {
               const exit = `${prefix}${i}`;
@@ -1575,13 +1577,14 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
           {withOf && showBody(current, state.item)}
           <div className="cg-choices cg-choice-list" data-flow-choice={list.length} data-flow-choice-of={withOf ? '1' : '0'}>
             {withOf && typeof c.title === 'string' && c.title !== '' && <h3 className="cg-choice-head" data-flow-choice-head=""><TexText text={c.title} /></h3>}
-            <p className="cg-muted">{W.chooseRoad(list.length)}</p>
+            {/* 2026-12-28 — the author's own line ("ask"), none, or ours; what waits behind an option unless "hideWork". */}
+            {choiceAsk(c) !== false && <p className={choiceAsk(c) === undefined ? 'cg-muted' : undefined} data-flow-choice-ask={choiceAsk(c) === undefined ? '0' : '1'}><TexText text={choiceAsk(c) || W.chooseRoad(list.length)} /></p>}
             {list.map((o, i) => [o, i] as const).filter(([, i]) => fits.has(`o${i}`)).map(([o, i]) => {
               const exit = `o${i}`;
               const label = optionLabel(o) || t('cogitaLearnPath.flow.option', { n: i + 1 });
               const branch = fork?.branches.find((x) => x.exit === exit);
               const work = branch === undefined ? null : branchWork(sp, branch, knownStep);
-              const wordsOf = work === null || work.parts === 0 ? '' : W.part({ kind: 'read', slides: work.slides, questions: work.questions }, work.ask);
+              const wordsOf = c.hideWork === true || work === null || work.parts === 0 ? '' : W.part({ kind: 'read', slides: work.slides, questions: work.questions }, work.ask);
               /* 2026-11-04 (Prompt 9) — ein Weg, der schon zu Ende gegangen ist, sagt es (er bleibt wählbar). */
               const parts = branch === undefined ? [] : branchParts(sp, branch.to);
               const walked = parts.length > 0 && parts.every((v) => pathNow.state[v] === 'done');

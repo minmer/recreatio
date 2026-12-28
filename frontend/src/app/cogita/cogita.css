@@ -329,6 +329,11 @@
 /* 2026-12-26 — „nichts davon": last in the group of a „many" question, over all its columns; quieter than an option until it is chosen. */
 .cg-option-none { grid-column: 1 / -1; min-height: 2.75rem; }
 .cg-option-none:not(.is-on, .is-right, .is-wrong, .is-missed) { background: transparent; color: var(--wk-ink-2); }
+/* 2026-12-28 — crossed out by the learner (held; `crossOut.ts`): struck through and quiet, the ☒ beside it; still an ordinary button. */
+.cg-option.is-out, .ct-choice.is-out { border-style: dashed; -webkit-touch-callout: none; }
+.cg-option.is-out { background: transparent; color: var(--wk-muted); }
+.cg-option.is-out .cg-option-text, .ct-choice.is-out .ct-choice-text { text-decoration: line-through; }
+[data-choice-out] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .cg-option.is-right { border-color: var(--wk-ok); background: var(--wk-free-bg); }
 .cg-option.is-wrong { border-color: var(--wk-danger); background: var(--wk-shut-bg); }
 .cg-order { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.375rem; position: relative; }

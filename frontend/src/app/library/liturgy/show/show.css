@@ -28,3 +28,11 @@
 .lit-show-settings { position: absolute; top: var(--wk-space-3); left: 50%; translate: -50% 0; box-sizing: border-box; width: min(26rem, calc(100vw - 1.5rem)); display: grid; gap: var(--wk-space-3); padding: var(--wk-space-4); background: var(--wk-surface); color: var(--wk-ink); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); font: 400 var(--wk-text-md) var(--wk-font); }
 .lit-show-distance { display: flex; gap: var(--wk-space-2); }
 .lit-show-distance button { flex: 1; }
+/* 2026-12-28 — sheet music (SheetView.tsx): white paper, also on the dark screen. A picture takes no clicks: the screen under it goes on and back. */
+.lit-show[data-show="sheet"] .lit-show-body { place-content: center; font-size: var(--wk-text-lg); line-height: 1.4; }
+.lit-sheet-stage { display: flex; width: var(--stage-w); height: var(--stage-h); gap: var(--stage-gap); justify-content: center; align-items: center; }
+.lit-sheet-stage.is-wide { display: block; overflow: hidden; }
+.lit-page { box-sizing: border-box; aspect-ratio: var(--page-shape, auto); display: grid; place-items: center; flex: none; background: #fff; color: #5d6167; overflow: hidden; }
+.lit-page > img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-touch-callout: none; }
+.lit-sheet-raw { width: min(100%, 100vw); height: 80vh; height: 80dvh; border: 0; background: #fff; }
+.lit-show .lit-sheet-raw { width: 96vw; height: calc(100vh - 2 * var(--show-strip)); height: calc(100dvh - 2 * var(--show-strip)); }

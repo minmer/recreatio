@@ -38,6 +38,10 @@ export interface TemplatePlace {
   readonly free?: boolean;
 }
 
+/** The families of the forms, in the order of the page that shows them all. */
+export const FORM_FAMILIES = ['order', 'cause', 'comparison', 'belonging', 'reasoning', 'persons', 'text'] as const;
+export type FormFamily = (typeof FORM_FAMILIES)[number];
+
 export interface BoardTemplate {
   readonly template: string;
   readonly layout: LayoutName;
@@ -50,6 +54,8 @@ export interface BoardTemplate {
   readonly inside: readonly string[];
   readonly narrow: string;
   readonly movement: string;
+  /** The kind of relation it says (`FORM_FAMILIES`): where it stands in "The language of the boards". */
+  readonly family: FormFamily;
   readonly says: string;
   readonly small: string;
   readonly shows: string;
@@ -63,6 +69,8 @@ const KNOWN: ReadonlyMap<string, BoardTemplate> = new Map(BUILT_IN_TEMPLATES.map
 
 /** Anything the app does not know is drawn as this one (with a warning at the import), never refused. */
 export const FALLBACK = 'outline';
+/** The place every form has: a quiet word beneath the board that points to something behind it (examples, a comparison). */
+export const ASIDE = 'aside';
 export const isBuiltIn = (name: string): boolean => KNOWN.has(name);
 
 /** The templates of a base: the built-in ones and those an import added (`own`, by name; a built-in name is never replaced). */
@@ -88,12 +96,15 @@ export function readTemplate(raw: unknown): BoardTemplate | null {
     ? [{ name: str(p.name), ...(typeof p.max === 'number' && p.max > 0 ? { max: Math.floor(p.max) } : {}), ...(str(p.of) === '' ? {} : { of: str(p.of) }), ...(p.free === true ? { free: true } : {}) }] : []));
   const relation = isObject(raw.relation) ? Object.fromEntries(Object.entries(raw.relation).filter((r): r is [string, string] => typeof r[1] === 'string' && RELATION.has(r[1]))) : {};
   const words = (key: string): string => str(raw[key]).slice(0, 300);
+  const says = [raw.family, ...Object.values(relation).map((k) => RELATION.get(k)?.family)];
   /* What a layout needs to know comes from its nearest built-in template, unless the row says otherwise. */
-  const near = BUILT_IN_TEMPLATES.find((t) => t.layout === layout)!;
+  const known = BUILT_IN_TEMPLATES.filter((t) => t.layout === layout);
+  const alike = (t: BoardTemplate): number => t.places.filter((p) => places.some((q) => q.name === p.name)).length;
+  const near = known.reduce((a, b) => (alike(b) > alike(a) ? b : a));
   return {
     template, layout, options: isObject(raw.options) ? raw.options : near.options, places: places.length > 0 ? places : near.places,
     ...(raw.axes === true || (places.length === 0 && near.axes === true) ? { axes: true } : {}),
-    relation, inside: Array.isArray(raw.inside) ? raw.inside.filter((x): x is string => typeof x === 'string') : [], narrow: words('narrow'), movement: words('movement'), says: words('says'), small: words('small'), shows: words('shows'),
+    relation, inside: Array.isArray(raw.inside) ? raw.inside.filter((x): x is string => typeof x === 'string') : [], narrow: words('narrow'), movement: words('movement') || near.movement, family: says.flatMap((f) => FORM_FAMILIES.find((x) => x === f) ?? [])[0] ?? near.family, says: words('says'), small: words('small'), shows: words('shows'),
     ...(str(raw.name) === '' ? {} : { name: str(raw.name).slice(0, 80) })
   };
 }

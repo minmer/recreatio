@@ -10,7 +10,8 @@
  *   times        a passage from a VTT hits its sentence, also after a word was corrected; misheard words: three answers
  *   joined       two cards, issues, elements, boards become one and one card two: no passage is lost, those that pointed there are asked
  *                again and only those, a file that still names the old one finds the new one
- *   walk         the board is there before the words, two levels, never more than one movement at a time
+ *   walk         one plan and three clocks: recording, reading, by hand show the same boards in the same order; no way is cut, no stop left out;
+ *                a hurried change does not happen; the three warnings about it, and the two about the home, are named on made files
  *   questions    the answer to an issue: core and what it needs; a board gathers what lies under it
  *
  *   node scripts/app-boards-check.mjs
@@ -280,7 +281,7 @@ const home = place();
     const s = schemeOf(b, world);
     ok(s.items.length === b.items.length && s.items.every((i) => i.text !== '…' && i.text !== ''), `${b.name}: every item has its words`);
     for (const i of s.items) if (i.child !== undefined) {
-      const opened = schemeOf(world.board(i.opens), world);
+      const opened = schemeOf(world.board(i.opens ?? b.items.find((x) => x.id === i.id).board), world);
       ok(i.child.items.every((k) => opened.items.some((o) => o.key === k.key)), `${b.name} › ${i.text}: every element of the child is found again when it is opened`);
     }
     ok(layoutScheme(s, { width: 390, height: 700 }).texts.length >= s.items.length, `${b.name}: can be laid out`);
@@ -385,20 +386,77 @@ const home = place();
     const text = deskOf(fresh).own(d.data.texts[0]);
     const roots = Q.boardsOfText(text.data).filter((b) => b.role === 'main').map((b) => b.board);
     const passages = Q.passagesOf(d.data);
-    const frames = W.walkOf(passages, roots, look.board);
-    ok(frames.length > 0 && W.boardOf(frames[0]) === roots[0], 'it begins with the main board as a whole');
+    ok(roots.length === 1, 'one main board');
+    walked(passages, roots, look.board, text.data.title);
+  }
+  const main = deskOf(fresh).all().filter((e) => e.kind === 'text' && Q.boardsOfText(e.data).length > 0);
+  ok(main.length === 2, 'two sermons were walked');
+
+  /* one that is made: a home, two boards under it, one more level, and passages of every length */
+  const board = (id, items, more = {}) => ({ id, name: id, short: '', about: [], depth: 1, form: 'net', items: items.map((x) => ({ place: 'thing', ...x })), links: [], variants: [], ...more });
+  const boards = new Map([
+    board('home', [{ id: 'one', card: 'c1' }, { id: 'a', board: 'A' }, { id: 'b', board: 'B' }, { id: 'f', board: 'F', inside: { form: 'chain', flat: true, items: [{ id: 'x', of: 'fx' }], links: [] } }]),
+    board('A', [{ id: 'a1', card: 'c2' }, { id: 'deep', board: 'D' }]), board('B', [{ id: 'b1', card: 'c3' }]), board('D', [{ id: 'd1', card: 'c4' }]), board('F', [{ id: 'fx', card: 'c5' }])
+  ].map((b) => [b.id, b]));
+  const see = (id) => boards.get(id);
+  const said = (rows) => { let at = 0; return rows.map(([where, seconds], i) => { const from = at; at += seconds; const [b, item = ''] = where.split('#'); return { id: `p${i}`, from, to: at, quote: where, on: where === '' ? [] : [{ board: b, item }], links: [], kinds: [], issues: [], needs: [] }; }); };
+  const names = (list) => list.map((f) => f.trail.map((s) => s.board).join('>'));
+  const plan = (rows) => W.planWalk(said(rows), ['home'], see);
+  const long = walked(said([['home#one', 9], ['A#a1', 20], ['B#b1', 20], ['D#d1', 20], ['home#one', 9]]), ['home'], see, 'a made one');
+  eq(long, ['home', 'home>A', 'home', 'home>B', 'home', 'home>A', 'home>A>D', 'home>A', 'home'], 'from one side to the other the way leads over the common board');
+  eq(names(plan([['home#one', 9], ['A#a1', 5], ['home#one', 9]]).stops), ['home', 'home', 'home'], 'a short passage moves nothing');
+  eq(plan([['home#one', 9], ['A#a1', 5], ['home#one', 9]]).stops[1].mark, ['a/a1'], 'its thing is marked where it can already be seen: small, in the child');
+  eq(plan([['home#one', 9], ['D#d1', 5], ['home#one', 9]]).stops[1].mark, ['a'], 'or the child that holds it');
+  eq(names(plan([['home#one', 9], ['A#a1', 4], ['', 4], ['A#a1', 6], ['home#one', 9]]).stops), ['home', 'home>A', 'home>A', 'home>A', 'home'], 'several short ones on the same board are one stay');
+  eq(plan([['F#fx', 30]]).stops.map((s) => [W.boardOf(s), s.mark]), [['home', ['f/x']]], 'a block of the board is no board to go to');
+  eq(names(W.planWalk(said([['A#a1', 20], ['B#b1', 20]]), ['A', 'B'], see).stops), ['A', 'A>B'], 'without a common board the first one stands in for the home');
+}
+/** One sermon on three clocks. Gives the boards it shows, one after the other. */
+function walked(passages, roots, look, name) {
+  const plan = W.planWalk(passages, roots, look);
+  const sound = W.walkOf(plan);
+  const read = W.readWalk(plan, (p) => p.quote);
+  eq(plan.stops.map((s) => s.passage.id), passages.map((p) => p.id), `${name}: every passage is a stop`);
+  /* by hand: from stop to stop, each way in its whole length */
+  const hand = [{ trail: plan.home, mark: [] }];
+  for (const s of plan.stops) { const from = hand[hand.length - 1].trail; hand.push(...W.wayOf(from, s.trail).moves, s); }
+  const shown = (frames) => frames.map((f) => `${f.trail.map((s) => s.board).join('>')} ${f.mark.join(' ')}`);
+  eq(shown(sound), shown(read.frames), `${name}: with the recording and without sound the same frames`);
+  eq(shown(sound), shown(hand), `${name}: and by hand`);
+  for (const [clock, frames, list] of [['recording', sound, passages], ['reading', read.frames, read.passages]]) {
     for (let i = 1; i < frames.length; i += 1) {
       const [a, b] = [frames[i - 1], frames[i]];
-      ok(b.at >= a.at, 'in order');
-      ok(Math.abs(b.trail.length - a.trail.length) <= 1 || b.trail[0].board !== a.trail[0].board, 'one level at a time');
-      if (W.boardOf(a) !== W.boardOf(b)) ok(b.at - a.at >= W.TITLE - 0.01 || a.passage === undefined, 'no two movements at once');
+      ok(b.at >= a.at - 1e-9, `${name}, ${clock}: in order`);
+      ok(W.oneLeg(a.trail, b.trail), `${name}, ${clock}: one level at a time`);
+      if (!W.sameTrail(a.trail, b.trail)) { const next = frames.slice(i + 1).find((f) => !W.sameTrail(f.trail, b.trail) || f.passage !== undefined); if (next !== undefined) ok(next.at - b.at >= W.LEG - 1e-6, `${name}, ${clock}: no change is cut (${(next.at - b.at).toFixed(2)} s)`); }
     }
-    let late = 0;
-    for (const p of passages.filter((x) => x.to - x.from >= W.SHORT && x.on.length > 0)) {
-      const f = frames[W.frameAt(frames, p.from + 0.05)];
-      if (!p.on.some((o) => W.whereOn(W.boardOf(f), o, look.board).length > 0 || W.boardOf(f) === o.board)) late += 1;
+    for (const p of list) {
+      const f = frames.find((x) => x.passage === p.id);
+      ok(f !== undefined, `${name}, ${clock}: ${p.id} is shown`);
+      ok(f.at <= Math.max(p.from + 4.5, p.from), `${name}, ${clock}: ${p.id} is not late (${(f.at - p.from).toFixed(1)} s)`);
+      if (p.on.length > 0) ok(f.mark.length > 0 || p.on.every((o) => o.item === ''), `${name}, ${clock}: something is marked at ${p.id}`);
     }
-    ok(late === 0, `the board is there before the words (${late} late)`);
+  }
+  return sound.map((f) => f.trail.map((s) => s.board).join('>')).filter((b, i, all) => b !== all[i - 1]);
+}
+
+/* == one home, few boards: what an import advises ==================================================================================== */
+{
+  const tell = async (change) => { const doc = copy(example); change(part(doc, 'scriptorium').entries, part(doc, 'knowledge')); const out = await checkImport('collection-set', doc); return { ok: out.ok, texts: out.messages.map((m) => m.text) }; };
+  const first = (entries) => ({ text: entries.find((e) => e.kind === 'text' && e.data.boards?.some((b) => b.board === '@tab/prosba')), said: entries.filter((e) => e.kind === 'delivery')[0] });
+  eq((await tell(() => undefined)).texts, [], 'the example gives no advice');
+  const cases = {
+    'two main boards': ['names several main boards', (e) => { first(e).text.data.boards[1].role = 'main'; }],
+    'no main board': ['names no main board', (e) => { delete first(e).text.data.boards; }],
+    'a board out of reach': ['the board “Gdy Bóg milczy” cannot be reached', (e) => { const s = first(e).said.data.passages; s[s.length - 1].on.push({ board: '@tab/gdy-cisza', item: 'cisza' }); }],
+    'seven boards': ['7 boards in one sermon', (e, k) => { const { text } = first(e); for (let i = 0; i < 3; i += 1) { const ref = `@tab/mehr${i}`; k.boards.push({ ...k.boards.find((b) => b.ref === '@tab/zarzut'), ref, name: `Tablica ${i}` }); k.boards.find((b) => b.ref === '@tab/zarzut').items.push({ id: `m${i}`, place: 'support/nic', board: ref }); text.data.boards.push({ board: ref, role: 'side' }); } }],
+    'a change every few seconds': ['changes of board, on average one every', (e) => { first(e).said.data.passages.forEach((p, i) => { p.on = [i % 2 === 0 ? '@tab/prosba#razem' : '@tab/zarzut#nic']; }); }],
+    'a stay of a few seconds': ['stays less than 8 s on these boards: “„To nic nie daje””', (e) => { const list = first(e).said.data.passages.filter((p) => p.on.some((o) => o.startsWith('@tab/zarzut'))); list.forEach((p, i) => { p.on = i === 0 ? ['@tab/zarzut#nic'] : ['@tab/prosba#zarzut']; }); list[0].to = list[0].from + 4; list[1].from = list[0].to; }]
+  };
+  for (const [what, [words, change]] of Object.entries(cases)) {
+    const out = await tell(change);
+    ok(out.ok, `${what}: it can still be imported — ${out.texts}`);
+    ok(out.texts.some((x) => x.includes(words)), `${what} is said by name — ${JSON.stringify(out.texts)}`);
   }
 }
 

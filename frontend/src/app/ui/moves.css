@@ -10,19 +10,20 @@
    A new movement uses a rule M1 to M9 (here) or W1 to W12 (the renderers). If none fits, there is no movement — or the owner
    is asked first. `npm run app:style` refuses times outside this file.
    W11 (a thing travels from its small place to its large one) and W12 (a connection grows) are drawn step by step, because lines stay
-   attached to what moves; their times stand in one place, `pages/motion/scene/scheme/engine.ts` (1150 ms; reduced 240 ms fading; off none).
+   attached to what moves; their times stand in one place, `pages/motion/scene/scheme/engine.ts` (1500 ms a level; reduced 240 ms fading; off none).
    =========================================================================== */
 
 /* -- the values, exactly as ordered (§2) ------------------------------------------------------------------------------------------ */
 :root {
   --mo-press: 120ms;  --mo-change: 180ms;  --mo-open: 220ms;  --mo-close: 140ms;
+  --mo-mark: 700ms;                               /* W12: the line beneath what is meant now */
   --mo-out: cubic-bezier(0.23, 1, 0.32, 1);      /* something appears or answers a tap */
   --mo-move: cubic-bezier(0.65, 0, 0.35, 1);     /* something travels from one place to another */
   --mo-from: 0.94;                                /* size a box starts from */
   --mo-give: 0.98;                                /* how far a button gives way */
 }
-:root[data-motion='reduced'] { --mo-from: 1; --mo-give: 1; }
-:root[data-motion='off'] { --mo-press: 0ms; --mo-change: 0ms; --mo-open: 0ms; --mo-close: 0ms; --mo-from: 1; --mo-give: 1; }
+:root[data-motion='reduced'] { --mo-from: 1; --mo-give: 1; --mo-mark: 0ms; }
+:root[data-motion='off'] { --mo-press: 0ms; --mo-change: 0ms; --mo-open: 0ms; --mo-close: 0ms; --mo-mark: 0ms; --mo-from: 1; --mo-give: 1; }
 
 /* M1 press */
 .mo-press { transition: scale var(--mo-press) var(--mo-out); }

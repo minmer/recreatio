@@ -12,7 +12,7 @@ import { LITURGY_FORMAT, LITURGY_VERSION } from './liturgyJson';
 import { commitImport } from './persistence';
 import { LIVE_DEVICES, type OfType } from './schema';
 import { slotTitle } from './slotTitle';
-import { editionIn, grantLive } from './show/ShowActions';
+import { editionIn, grantLive } from './show/share';
 
 interface Around { readonly before?: () => Promise<unknown>; readonly after?: () => Promise<unknown> }
 const useSave = (store: LibraryStore, library: OpenLibrary) => {

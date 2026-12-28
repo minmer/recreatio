@@ -38,12 +38,13 @@
       "other": "{count} Karten und Tafeln bleiben: Die Datei hat keine Liste \"boards\", spricht also nicht von ihnen."
     },
     "refused": "Nicht noch einmal gefragt, weil du Nein gesagt hast: {list}. Ein besserer Gedanke braucht einen eigenen Namen.",
-    "guide": "Siehe guide-boards."
+    "guide": "Siehe guide-boards.",
+    "asideInside": "Tafel „{board}”, Element \"{item}\": Ein \"aside\" zeigt nur seinen Namen; sein \"inside\" ist nicht zu sehen."
   },
   "format": {
     "s01": "TAFELN (\"boards\"): Eine Tafel ordnet Karten und andere Tafeln. Sie sagt, WAS zusammenhängt und wie, nie, wo etwas steht oder wie groß es ist. Lies guide-boards, bevor du eine schreibst.",
-    "s02": "Schlüssel: \"ref\" (dauerhaft), \"name\", \"short\" (der Gedanke in einem Satz), \"about\" (die behandelten Fragen), \"depth\" 1 bis 3, \"form\", \"up\" (steigende Treppe), \"columns\" und \"rows\" [{ \"id\", \"name\" }] für eine Tabelle, \"items\", \"links\", \"variants\" [{ \"id\", \"name\", \"labels\": { \"<item>\": \"…\" } }].",
-    "s03": "Ein Element: { \"id\", \"place\" und eines von \"card\": \"@…\", \"board\": \"@…\", \"part\": \"ein Stück des Textes\" }, dazu \"label\", \"role\", \"at\", \"level\", \"joint\". Eine Tafel in einer Tafel kann \"inside\" tragen: { \"form\", \"items\": [{ \"id\", \"of\": \"<Element des Kindes>\", \"label\" }], \"links\" }.",
+    "s02": "Schlüssel: \"ref\" (dauerhaft), \"name\", \"short\" (der Gedanke in einem Satz), \"about\" (die behandelten Fragen), \"depth\" 1 bis 3, \"form\", \"up\" (steigende Treppe), \"signs\": false (in match ohne ≙), \"columns\" und \"rows\" [{ \"id\", \"name\", \"sign\": \"+\" oder \"=\" vor dieser Spalte }] für eine Tabelle, \"items\", \"links\", \"variants\" [{ \"id\", \"name\", \"labels\": { \"<item>\": \"…\" } }].",
+    "s03": "Ein Element: { \"id\", \"place\" und eines von \"card\": \"@…\", \"board\": \"@…\", \"part\": \"ein Stück des Textes\" }, dazu \"label\", \"role\", \"at\", \"level\", \"joint\", \"weight\": \"main\" (höchstens eines). Den Platz \"aside\" gibt es in jeder Form: ein stiller Name neben der Tafel, höchstens zwei. Eine Tafel in einer Tafel kann \"inside\" tragen: { \"form\", \"items\": [{ \"id\", \"of\": \"<Element des Kindes>\", \"label\" }], \"links\", \"flat\": true (ein Block dieser Tafel, keine eigene Ebene) }.",
     "s04": "Eine Verbindung: { \"id\", \"from\", \"to\", \"kind\", \"label\" }; ihre Enden sind Elemente oder \"Element/Element von inside\". Arten: {kinds}.",
     "s05": "Formen und ihre Plätze: {forms}.",
     "s06": "Ein Import ändert eine Tafel nur dort, wo die Datei etwas nennt: Andere Felder bleiben, Elemente und Verbindungen werden über \"id\" zugeordnet, { \"id\": \"a\", \"remove\": true } nimmt eines heraus, \"items$\": \"replace\" nimmt nur die Liste der Datei. Eine Zeile mit \"template\" und \"layout\" statt \"items\" fügt dieser Basis eine Form hinzu.",

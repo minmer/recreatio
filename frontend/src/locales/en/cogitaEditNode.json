@@ -40,6 +40,7 @@
     "detour": "or a story from another world (always optional)",
     "detourLabel": "e.g. Want to know more: the house in Becchi without a father",
     "skipWhen": "If the condition holds, the story goes straight on — no slide where nothing is left to decide. Example: the learner knows the topic, or answered its question in the last 7 days.",
+    "choiceAsk": "Empty: the app’s own line, “Choose the road (1 of 3):”. Your own words fit better where the learner answers, as in a conversation.",
     "holdOne": "Normally a choice with one valid option takes it by itself. Tick this to show the choice anyway."
   },
   "summary": {
@@ -171,6 +172,8 @@
     "page": "Page with the presentation (address)",
     "scene": "Scene (key)",
     "skipWhen": "Skip this step when",
+    "choiceAsk": "Line above the options",
+    "hideWork": "Do not show what waits behind each option",
     "holdOne": "Stop even when only one option is left",
     "gapChoose": "Gaps"
   },

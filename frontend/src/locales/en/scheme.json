@@ -99,7 +99,10 @@
     "placeMissing": "{where}, item \"{item}\": no \"place\". Places of this form: {places}.",
     "placeUnknown": "{where}, item \"{item}\": the form \"{form}\" has no place \"{place}\". Its places: {places}.",
     "placeOf": "{where}, item \"{item}\": \"{place}\" must name the item it belongs to, written \"name/<{of}>\" with its id.",
-    "line": "{where}, line {line}: „{text}” cannot be read (expected \"place: words\" or \"#a relation #b\")."
+    "line": "{where}, line {line}: „{text}” cannot be read (expected \"place: words\" or \"#a relation #b\").",
+    "asideMany": "{where}: {count} items in the place \"aside\". More than {max} are no longer quiet.",
+    "blocksMany": "{where}: {count} blocks (its own form counts as one). More than {max} are two boards; let one be a child that opens.",
+    "weightTwice": "{where}: \"weight\": \"main\" stands on {list}. Only one thing can weigh most."
   },
   "ui": {
     "whole": "Whole drawing",
@@ -113,5 +116,19 @@
     "changed": "changed",
     "gap": "still missing",
     "own": "added by you"
+  },
+  "part": {
+    "reason": "reason",
+    "objection": "objection",
+    "answer": "answer",
+    "granted": "granted"
+  },
+  "sign": {
+    "plus": "plus",
+    "equal": "equals"
+  },
+  "along": {
+    "because": "is the reason for",
+    "grows-out-of": "brings forth"
   }
 }

@@ -93,6 +93,17 @@ RPN 0 = ±2 semitones, and a pitch bend before each note that is off its key by 
 beyond ±200 ct the key moves). Velocity default 80. Bends assume one note at a time per track, as a sung voice is. Times are
 rounded to half a tick at most (≤ 0.5 ms at ♩ ≥ 60); bends to 0.013 ct.
 
+## Sheet music as pages (2026-12-28, `frontend/src/app/music/sheet/`)
+
+`openSheet(file, kind)` gives the size of the pages of a file and one page at a time as a picture (WebP, long side 2300 dots). The big screen and „Share by link" (LITURGY.md) use it, because the PDF view of a browser prints, saves, cannot be led to a page and is missing on many phones.
+
+- **PDF** (`pdfFile`, `pdfFonts`, `pdfDraw`, no dependency): cross-reference tables and streams, damaged tables, Flate, LZW, ASCII85, ASCIIHex, run length, JPEG, scans in CCITT group 3 and 4 (`fax.ts`); TrueType, CFF, Type 1 and Type 3 fonts from the file, the standard fonts from the device; paths, clips, forms, simple transparency, stamps.
+- **It draws right or not at all.** What it does not know (a password, a font that is not in the file, JPEG 2000 and JBIG2, patterns, soft masks, a photograph in four inks) throws `PdfUnsupported`; the screen then uses the browser's own view, and a link asks the sender.
+- **Photographs and scans** (every picture kind the browser opens) are drawn again, so place and camera data do not travel.
+- **MusicXML and MIDI have no pages**: nothing here draws notation. The window says so; a PDF beside it goes along.
+
+Checked by `app-share-link-check`: a PDF printed by the browser against the page it printed, small files made by hand, and what must be refused.
+
 ## Fixtures and checks
 
 `frontend/scripts/fixtures/music/` holds own music and words (free to use; the owner's numbers are not in the repository):

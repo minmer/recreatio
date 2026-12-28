@@ -1,7 +1,8 @@
 /**
  * THE SCHEME ON THE SCREEN — one persistent SVG, drawn by hand (no React inside), so that the same element can stand on both sides of a
- * change: it leaves its small place, travels to its large one and grows on the way (W11); lines stay attached to what they connect, and a
- * line can grow while its words are said (W12). Whatever happens during a movement starts from where everything is at that moment.
+ * change: it leaves its small place, travels to its large one and grows on the way (W11). Going in is coming nearer: the rest moves away from
+ * the opened thing, the new comes out of it; going out is stepping back. Lines, rules and signs go with the words beside them. When an element is
+ * spoken of for the first time, its form moves once (W12, `moves.ts`). Whatever happens during a movement starts from where everything is at that moment.
  *
  * Movement is worked out in `morph.ts`, places in `layout.ts`, zoom and pan in `../viewControl.ts`.
  */
@@ -10,25 +11,28 @@ import { sameBox, type Box } from '../camera';
 import type { Rect } from '../wordLayout';
 import { clampBox, mapBox, panBox, pinchBox, zoomBox } from '../viewControl';
 import type { MotionLevel } from '../../../../ui/motion';
-import { estimate, SIZE, type Ink, type Measure } from './ink';
+import { estimate, type Ink, type Measure } from './ink';
 import { type Laid, type LaidLink, type LaidRule, type LaidText } from './layout';
-import { attached, gapped, glide, grown, linkPairs, mix, mixRect, pairUp, part, pathOf, resample, textKey, type Side } from './morph';
-import type { P } from './route';
+import { attached, AWAY, carry, gapped, glide, grown, linkPairs, mix, mixRect, pairUp, part, pathOf, resample, seenFrom, textKey, travel, type Side } from './morph';
+import { movementMs, movementOf, type MoveStep } from './moves';
+import { lengthOf, type P } from './route';
 import type { Scheme } from './scheme';
+import { builtInBook, type TemplateBook } from './templates';
 
 export interface SchemeState {
-  readonly now?: ReadonlySet<string>; readonly before?: ReadonlySet<string>; readonly later?: ReadonlySet<string>; readonly never?: ReadonlySet<string>;
+  /** What is meant now: its words in the accent colour with a line that grows beneath them. */
+  readonly now?: ReadonlySet<string>;
+  /** What does not belong here; a sign only for the author, but `only` lets it stand back. */
+  readonly never?: ReadonlySet<string>;
   /** Only what belongs here: the others stand back, nothing moves. */
   readonly only?: boolean;
-  /** What is said now, beside the element that is meant. */
-  readonly caption?: string;
-  /** A line that grows while its words are said. */
-  readonly grow?: { readonly id: string; readonly ms: number };
+  /** These are spoken of for the first time: their form moves once. `key`: this occasion; `links`: the connections that are meant; `ms`: no longer than that. */
+  readonly first?: { readonly key: string; readonly ids: readonly string[]; readonly links?: readonly string[]; readonly ms: number };
 }
 
-/** W11: how long an element travels, and how the change is cut into stages: what goes, what travels, what is new. */
-export const TRAVEL_MS = 1150;
-const LEAVE = [0, 0.2] as const; const GO = [0.06, 0.88] as const; const COME = [0.78, 1] as const;
+/** W11: one change of board, one level: what is on both travels all the time, the rest has gone at the half, the new comes when it nearly stands. */
+export const TRAVEL_MS = 1500;
+export const LEAVE = [0, 0.5] as const; export const COME = [0.58, 1] as const;
 export const FADE_MS = 240;
 /** W1: the camera (as the world's map). */
 export const cameraMs = (a: Box, b: Box): number => Math.round(700 + 200 * Math.min(1, (Math.hypot(a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2) / Math.min(a.w, b.w) + Math.abs(Math.log(a.w / b.w))) / 3));
@@ -56,9 +60,15 @@ function drawInk(ink: Ink, align: 'l' | 'c' | 'r', w: number): SVGGElement {
   return g;
 }
 
-/** The same words in other lines: each word travels to its own new place. Offsets from the middle of the whole, in its own size. */
-interface Split { readonly g: SVGGElement; /** Into fewer lines. */ readonly joins: boolean; readonly parts: readonly { readonly e: SVGTextElement; readonly a: P; readonly b: P }[] }
-interface TextActor { readonly split: Split | null; readonly g: SVGGElement; readonly old: SVGGElement | null; readonly fresh: SVGGElement | null; readonly q: LaidText; readonly key: string; readonly a: { cx: number; cy: number; f: number; o: number; w: number } | null; readonly b: { cx: number; cy: number; f: number; w: number } | null }
+/**
+ * The same words in other lines, another face or another colour: each word travels to its own new place and changes there, over itself; never two
+ * different pictures on top of each other. The middle of a word from the middle of the whole, in its own size; `a` null: a sign only one side has.
+ */
+interface Part { readonly e: SVGTextElement; readonly e0: SVGTextElement | null; readonly w: number; readonly w0: number; readonly a: P | null; readonly b: P }
+interface Split { readonly g: SVGGElement; /** Into fewer lines. */ readonly joins: boolean; readonly parts: readonly Part[] }
+interface TextActor { /** When it goes or comes, where that is not the usual time: no word lies on one that travels. */ fade?: readonly [number, number]; /** The colour of its words when another picture came. */ colour?: string; /** A text that only goes or comes: from (to) here, how much nearer or farther. */ readonly far: { readonly o: P; readonly f: number } | null; readonly split: Split | null; readonly g: SVGGElement; readonly old: SVGGElement | null; readonly fresh: SVGGElement | null; readonly q: LaidText; readonly key: string; readonly a: { cx: number; cy: number; f: number; o: number; w: number } | null; readonly b: { cx: number; cy: number; f: number; w: number } | null }
+/** A line of the form: it goes with its own word (`by`), else with everything around it (`far`). */
+interface RuleActor { readonly id: string; readonly g: SVGElement; readonly leaving: boolean; readonly from0: number; readonly far: { readonly o: P; readonly f: number } | null; readonly by: TextActor | null; readonly ref: { readonly cx: number; readonly cy: number; readonly f: number } | null }
 interface LinkActor { readonly g: SVGGElement; readonly l: LaidLink; readonly line: SVGPathElement; readonly head: SVGPathElement; readonly words: SVGGElement | null; readonly hit: SVGPathElement | null; readonly from: readonly [Rect, Rect] | null; readonly to: readonly [Rect, Rect] | null; readonly was: LaidLink | null; readonly wasFrom: readonly [Rect, Rect] | null; readonly wasTo: readonly [Rect, Rect] | null; readonly leaving: boolean; /** How strong it was when it began to leave. */ readonly from0: number }
 
 export interface EngineHooks {
@@ -68,24 +78,33 @@ export interface EngineHooks {
 
 export class SchemeEngine {
   readonly root: SVGGElement;
-  private readonly layers: Record<'rules' | 'soft' | 'links' | 'texts' | 'signs', SVGGElement>;
+  private readonly layers: Record<'rules' | 'links' | 'texts' | 'signs', SVGGElement>;
   private side: Side | null = null;
-  private texts: TextActor[] = []; private links: LinkActor[] = []; private rules: { g: SVGElement; leaving: boolean; from0: number }[] = [];
+  private texts: TextActor[] = []; private links: LinkActor[] = []; private rules: RuleActor[] = [];
   private all: Box = { x: 0, y: 0, w: 1, h: 1 }; private home: Box = this.all; view: Box = this.all;
   private W = 1; private H = 1;
   private frame = 0; private morph: { t0: number; ms: number; level: MotionLevel } | null = null; private at = 1;
   private flight: { from: Box; to: Box; t0: number; ms: number } | null = null;
-  private growing: { id: string; t0: number; ms: number } | null = null; private grownBy = new Map<string, number>();
+  private grownBy = new Map<string, number>();
+  /** The movement of the form that plays, or waits until the board stands. */
+  private play: { readonly steps: readonly MoveStep[]; readonly ms: number; t0: number | null } | null = null;
+  private lit = new Set<string>(); private held = new Set<string>(); private shifted = new Map<string, P>();
+  private readonly loose = new Map<string, { readonly a: TextActor; readonly split: Split }>();
+  private readonly traces = new Map<MoveStep, SVGElement>();
   private state: SchemeState = {};
   /** The reader moved the view: it stays where they put it. */
   roamed = false;
+  /** The signs of the author's work: new, changed, a gap, not said here. Nobody else sees them. */
+  check = false;
+  /** The templates of the base: which movement a form has. */
+  book: TemplateBook = builtInBook;
   /** Moves with the drawing (what is tapped and focused). */
   follower: SVGGElement | null = null;
 
   constructor(private readonly svg: SVGSVGElement, private readonly hooks: EngineHooks, private readonly measure: Measure = estimate) {
     this.root = el('g', 'sch-view');
-    this.layers = { rules: el('g', 'sch-rules'), soft: el('g', 'sch-soft'), links: el('g', 'sch-links'), texts: el('g', 'sch-texts'), signs: el('g', 'sch-signs') };
-    this.root.append(this.layers.rules, this.layers.soft, this.layers.links, this.layers.texts, this.layers.signs);
+    this.layers = { rules: el('g', 'sch-rules'), links: el('g', 'sch-links'), texts: el('g', 'sch-texts'), signs: el('g', 'sch-signs') };
+    this.root.append(this.layers.rules, this.layers.links, this.layers.texts, this.layers.signs);
     svg.prepend(this.root);
   }
   destroy(): void { cancelAnimationFrame(this.frame); this.root.remove(); }
@@ -101,6 +120,7 @@ export class SchemeEngine {
    * too small to read). `level`: how much may move; the first picture never moves.
    */
   show(scheme: Scheme, laid: Laid, stage: { readonly w: number; readonly h: number; readonly rest: number }, level: MotionLevel): void {
+    this.rest();
     const before = this.side;
     const present = before === null ? null : this.present();
     const [W0, H0, view0] = [this.W, this.H, this.view];
@@ -134,9 +154,11 @@ export class SchemeEngine {
   /** Where every text is at this moment (also in the middle of a movement). */
   private present(): { texts: Map<string, { cx: number; cy: number; f: number; o: number; w: number }>; blocks: Map<string, Rect>; actors: readonly TextActor[]; links: readonly LinkActor[]; shown: number } {
     const texts = new Map<string, { cx: number; cy: number; f: number; o: number; w: number }>();
-    for (const a of this.texts) if (a.b !== null) texts.set(a.q.id, this.where(a, this.at));
+    for (const a of this.texts) if (a.b !== null) { texts.set(a.q.id, this.where(a, this.at)); a.colour = colourOf(a); }
     const blocks = new Map<string, Rect>();
     for (const [id, r] of this.side!.laid.boxes) blocks.set(id, this.blockNow.get(id)?.(this.at) ?? r);
+    /* what was still on its way out goes on from there */
+    if (this.at < 1) for (const a of this.texts) if (a.b === null) { const w = this.where(a, this.at); if (w.o > 0.04) texts.set(`<${a.q.id}`, w); }
     return { texts, blocks, actors: this.texts, links: this.links, shown: this.at >= 1 ? 1 : this.morph?.level === 'reduced' ? this.at : glide(part(this.at, COME[0], COME[1])) };
   }
   private blockNow = new Map<string, (t: number) => Rect>();
@@ -151,36 +173,66 @@ export class SchemeEngine {
     this.blockNow = new Map();
     const oldBlock = new Map<string, Rect>();
     if (old !== null) for (const [id, r] of old.blocks) oldBlock.set(id, putRect(r));
-    for (const [id, r] of laid.boxes) { const o = pairs.blocks.get(id); const from = o === undefined ? undefined : oldBlock.get(o); if (from !== undefined) this.blockNow.set(id, (t) => mixRect(from, r, glide(part(t, GO[0], GO[1])))); }
+    for (const [id, r] of laid.boxes) { const o = pairs.blocks.get(id); const from = o === undefined ? undefined : oldBlock.get(o); if (from !== undefined) this.blockNow.set(id, (t) => mixRect(from, r, travel(t))); }
+    /* the thing that leads: where it is in the old picture, where in the new one */
+    const mid = (r: Rect): P => [r.x + r.w / 2, r.y + r.h / 2];
+    const wordOf = (l: Laid, id: string): Rect | undefined => l.texts.find((q) => q.id === id);
+    const way = pairs.way ?? null;
+    const other = old !== null && old.side.scheme.id !== scheme.id;
+    const factor = !other ? null : AWAY[way ?? 'in'];
+    const [was0, now0] = way === 'in' ? [pairs.through!, '#title'] : way === 'out' ? ['#title', pairs.through!] : ['', ''];
+    const center: Rect = { x: this.view.x, y: this.view.y, w: this.view.w, h: this.view.h };
+    const from1 = old === null ? undefined : old.texts.get(was0) ?? (() => { const q = wordOf(old.side.laid, was0); return q === undefined ? undefined : { cx: mid(q)[0], cy: mid(q)[1] }; })();
+    const leaves = factor === null ? null : { o: from1 === undefined ? mid(center) : ((): P => { const q = putRect({ x: from1.cx, y: from1.cy, w: 0, h: 0 }); return [q.x, q.y]; })(), f: factor.leave };
+    const comes = factor === null ? null : { o: mid(wordOf(laid, now0) ?? center), f: factor.come };
     /* rules */
     this.rules = [];
     const u = laid.unit;
-    if (old !== null) for (const r of old.side.laid.rules) { const g = drawRule({ ...r, pts: r.pts.map(([x, y]): P => { const q = putRect({ x, y, w: 0, h: 0 }); return [q.x, q.y]; }) }, old.side.laid.unit * z); this.layers.rules.append(g); this.rules.push({ g, leaving: true, from0: old.shown }); }
-    for (const r of laid.rules) { const g = drawRule(r, u); this.layers.rules.append(g); this.rules.push({ g, leaving: false, from0: 1 }); }
-    /* the soft surface behind what is meant now */
-    for (const [id, r] of laid.boxes) { const p = u * 0.3; this.layers.soft.append(el('rect', 'sch-now', { 'data-id': id, x: r2(r.x - p), y: r2(r.y - p), width: r2(r.w + p * 2), height: r2(r.h + p * 2), rx: r2(u * 0.4) })); }
+
     /* texts */
     this.texts = [];
     const used = new Set(pairs.texts.values());
     const oldActors = new Map((old?.actors ?? []).map((a) => [a.q.id, a]));
     if (old !== null) for (const a of old.actors) {
-      if (a.b === null || used.has(a.q.id)) continue;
-      const p = old.texts.get(a.q.id)!; const c = putRect({ x: p.cx, y: p.cy, w: 0, h: 0 });
+      if (a.b !== null && used.has(a.q.id)) continue;
+      const p = old.texts.get(a.b === null ? `<${a.q.id}` : a.q.id); if (p === undefined) continue;
+      const c = putRect({ x: p.cx, y: p.cy, w: 0, h: 0 });
       const g = el('g', textClass(a.q, 'is-leaving')); g.dataset.id = a.q.of;
       const inner = drawText(a.q); g.append(inner); this.layers.texts.append(g);
-      this.texts.push({ split: null, g, old: inner, fresh: null, q: a.q, key: a.key, a: { cx: c.x, cy: c.y, f: p.f * z, o: p.o, w: p.w }, b: null });
+      if (a.b !== null && old.side.laid.opens.has(a.q.id)) inner.append(chevron(a.q, old.side.laid.opens.get(a.q.id)!, old.side.laid.unit));
+      this.texts.push({ far: a.b === null ? a.far : leaves, split: null, g, old: inner, fresh: null, q: a.q, key: a.key, a: { cx: c.x, cy: c.y, f: p.f * z, o: p.o, w: p.w }, b: null });
     }
     for (const q of laid.texts) {
-      const g = el('g', textClass(q)); if (q.of !== '') g.dataset.id = q.of;
+      const g = el('g', textClass(q)); if (q.of !== '') { g.dataset.id = q.of; g.dataset.main = q.id === q.of ? '1' : '0'; }
       const from = oldActors.get(pairs.texts.get(q.id) ?? ' ');
       const p = from === undefined ? undefined : old!.texts.get(from.q.id);
       const fresh = drawText(q); g.append(fresh);
+      const open = laid.opens.get(q.id);
+      if (open !== undefined) { const s = chevron(q, open, u); s.dataset.id = q.id; g.append(s); }
+      const gone = from === undefined ? undefined : old!.side.laid.opens.get(from.q.id);
+      if (gone !== undefined && open === undefined) { const s = chevron(from!.q, gone, old!.side.laid.unit); s.classList.add('is-gone'); g.append(s); }
       let was: SVGGElement | null = null;
       let split: Split | null = null;
-      if (from !== undefined && !sameInk(from.q.ink, q.ink)) { split = this.split(from, q); if (split === null) { was = drawText(from.q); g.append(was); } else { g.append(split.g); fresh.style.display = 'none'; } }
+      if (from !== undefined && (!sameInk(from.q.ink, q.ink) || from.q.tone !== q.tone || from.g.classList.contains('is-now'))) { split = this.split(from, q); if (split === null) { was = drawText(from.q); g.append(was); } else { g.append(split.g); fresh.style.display = 'none'; } }
       this.layers.texts.append(g);
       const c = p === undefined ? null : putRect({ x: p.cx, y: p.cy, w: 0, h: 0 });
-      this.texts.push({ split, g, old: was, fresh, q, key: textKey(scheme, q), a: p === undefined || c === null ? null : { cx: c.x, cy: c.y, f: p.f * z, o: p.o, w: p.w }, b: { cx: q.x + q.w / 2, cy: q.y + q.h / 2, f: q.ink.size, w: q.w } });
+      this.texts.push({ far: p === undefined ? comes : null, split, g, old: was, fresh, q, key: textKey(scheme, q), a: p === undefined || c === null ? null : { cx: c.x, cy: c.y, f: p.f * z, o: p.o, w: p.w }, b: { cx: q.x + q.w / 2, cy: q.y + q.h / 2, f: q.ink.size, w: q.w } });
+    }
+    if (old !== null && level === 'full') this.makeRoom();
+    /* the lines of the form: with the word they belong to, else with everything around them */
+    const byText = new Map(this.texts.map((a) => [`${a.b === null ? '<' : ''}${a.q.id}`, a]));
+    const owner = (rule: string, l: Laid): string | undefined => { const id = rule.slice(rule.indexOf(':') + 1); return l.boxes.has(id) ? id : undefined; };
+    if (old !== null) for (const r of old.side.laid.rules) {
+      const g = drawRule({ ...r, pts: r.pts.map(([x, y]): P => { const q = putRect({ x, y, w: 0, h: 0 }); return [q.x, q.y]; }) }, old.side.laid.unit * z);
+      this.layers.rules.prepend(g);
+      const id = owner(r.id, old.side.laid);
+      const by = id === undefined ? undefined : byText.get(`<${id}`) ?? this.texts.find((a) => a.b !== null && pairs.texts.get(a.q.id) === id);
+      this.rules.push({ id: r.id, g, leaving: true, from0: old.shown, far: leaves, by: by?.a == null ? null : by, ref: by?.a ?? null });
+    }
+    for (const r of laid.rules) {
+      const g = drawRule(r, u); this.layers.rules.append(g);
+      const id = owner(r.id, laid); const by = id === undefined ? undefined : byText.get(id);
+      this.rules.push({ id: r.id, g, leaving: false, from0: 1, far: comes, by: by ?? null, ref: by?.b ?? null });
     }
     /* lines */
     this.links = [];
@@ -190,31 +242,20 @@ export class SchemeEngine {
     if (old !== null) for (const l0 of old.side.laid.links) {
       if (kept.has(l0.id)) continue;
       const l = pos(l0);
-      const end = (id: string): readonly [Rect, Rect] | null => { const n = back.get(id); const a = old.side.laid.boxes.get(id); const b = n === undefined ? undefined : laid.boxes.get(n); return a === undefined || b === undefined ? null : [putRect(a), b]; };
+      const end = (id: string): readonly [Rect, Rect] | null => { const n = back.get(id); const a = old.side.laid.boxes.get(id); const b = n === undefined ? undefined : laid.boxes.get(n); if (a === undefined) return null; const r = putRect(a); return b !== undefined ? [r, b] : leaves === null ? null : [r, seenFrom(r, leaves.o, leaves.f)]; };
       this.links.push(this.link(l, true, end(l0.from), end(l0.to), null, null, null, old.links.find((k) => k.l.id === l0.id)?.was == null ? old.shown : 1));
     }
     for (const l of laid.links) {
       const w0 = same2.get(l.id); const w = w0 === undefined ? null : pos(w0);
-      const end = (id: string): readonly [Rect, Rect] | null => { const o = pairs.blocks.get(id); const a = o === undefined ? undefined : oldBlock.get(o); const b = laid.boxes.get(id); return a === undefined || b === undefined ? null : [b, a]; };
+      const end = (id: string): readonly [Rect, Rect] | null => { const o = pairs.blocks.get(id); const a = o === undefined ? undefined : oldBlock.get(o); const b = laid.boxes.get(id); if (b === undefined) return null; return a !== undefined ? [b, a] : comes === null ? null : [b, seenFrom(b, comes.o, comes.f)]; };
       const wasEnd = (id: string, oid: string): readonly [Rect, Rect] | null => { const b = laid.boxes.get(id); const a = old?.side.laid.boxes.get(oid); return a === undefined || b === undefined ? null : [putRect(a), b]; };
       this.links.push(this.link(l, false, end(l.from), end(l.to), w, w0 === undefined ? null : wasEnd(l.from, w0.from), w0 === undefined ? null : wasEnd(l.to, w0.to), 1));
     }
-    /* small signs: goes deeper, new, a gap, not said here */
-    for (const x of scheme.items) {
-      const r = laid.boxes.get(x.id); if (r === undefined) continue;
-      const main = laid.texts.find((q) => q.id === x.id);
-      if (main === undefined) continue;
-      if (x.opens !== undefined) {
-        const plate = laid.rules.find((p) => p.kind === 'plate' && p.of === x.id);
-        const s = u * 0.3;
-        const last = main.ink.lines[main.ink.lines.length - 1]!;
-        const right = main.align === 'l' ? main.x + last.w : main.align === 'c' ? main.x + (main.w + last.w) / 2 : main.x + main.w;
-        const [cx, cy] = plate === undefined ? [right + u * 0.5, main.y + main.h - main.ink.size * main.ink.lead / 2 + s * 0.25] : [r.x + r.w - u * 0.62, r.y + u * 0.72];
-        this.layers.signs.append(el('path', 'sch-open', { 'data-id': x.id, d: `M${r2(cx - s * 0.5)} ${r2(cy - s)}L${r2(cx + s * 0.5)} ${r2(cy)}L${r2(cx - s * 0.5)} ${r2(cy + s)}` }));
-      }
-      if (x.mark !== undefined) this.layers.signs.append(markOf(x.mark, main, u, x.id));
+    /* the signs of the author's work */
+    if (this.check) {
+      for (const x of scheme.items) { const main = laid.texts.find((q) => q.id === x.id); if (main !== undefined && x.mark !== undefined) this.layers.signs.append(markOf(x.mark, main, u, x.id)); }
+      for (const [id, r] of laid.boxes) this.layers.signs.append(el('circle', 'sch-never', { 'data-id': id, cx: r2(r.x + r.w + u * 0.28), cy: r2(r.y + u * 0.12), r: r2(u * 0.13) }));
     }
-    for (const [id, r] of laid.boxes) { const g = el('circle', 'sch-never', { 'data-id': id, cx: r2(r.x + r.w + u * 0.28), cy: r2(r.y + u * 0.12), r: r2(u * 0.13) }); this.layers.signs.append(g); }
   }
 
   private link(l: LaidLink, leaving: boolean, from: readonly [Rect, Rect] | null, to: readonly [Rect, Rect] | null, was: LaidLink | null, wasFrom: readonly [Rect, Rect] | null, wasTo: readonly [Rect, Rect] | null, from0: number): LinkActor {
@@ -234,43 +275,85 @@ export class SchemeEngine {
   private wordsNow(a: TextActor): readonly Word[] {
     const all = wordsAt(a.q, this.measure);
     if (a.split === null || this.at >= 1) return all;
-    const k = glide(part(this.at, GO[0], GO[1]));
-    return all.map((w, i) => { const p = a.split!.parts[i]; return p === undefined ? w : { ...w, at: along(p, k, a.split!.joins) }; });
+    const k = travel(this.at);
+    return all.map((w, i) => { const p = a.split!.parts[i]; return p === undefined || p.a === null ? w : { ...w, at: along(p.a, p.b, k, a.split!.joins) }; });
   }
   private split(from: TextActor, q: LaidText): Split | null {
-    if (from.q.ink.face !== q.ink.face) return null;
-    const [was, now] = [this.wordsNow(from), wordsAt(q, this.measure)];
-    if (was.length !== now.length || was.some((w, i) => w.t !== now[i]!.t)) return null;
+    const plain = (list: readonly Word[]) => list.filter((w) => w.t !== BACK);
+    const [was, now] = [plain(this.wordsNow(from)), wordsAt(q, this.measure)];
+    if (was.length !== plain(now).length || plain(now).some((w, i) => w.t !== was[i]!.t)) return null;
     const g = el('g');
-    return { g, joins: q.ink.lines.length <= from.q.ink.lines.length, parts: now.map((w, i) => {
-      const e = el('text', q.ink.face === 'serif' ? 'sch-serif' : '', { 'font-size': r2(q.ink.size), 'font-weight': q.ink.weight });
-      const s = el('tspan', `${w.bold ? 'is-bold' : ''} ${w.tone === undefined ? '' : `is-${w.tone}`}`.trim()); s.textContent = w.t; e.append(s); g.append(e);
-      return { e, a: was[i]!.at, b: w.at };
+    const draw = (w: Word, face: string, weight: number): SVGTextElement => { const e = drawWord(w, face, weight, q.ink.size); g.append(e); return e; };
+    const other = from.q.ink.face !== q.ink.face || from.q.ink.weight !== q.ink.weight || from.q.tone !== q.tone || from.g.classList.contains('is-now');
+    let i = -1;
+    return { g, joins: q.ink.lines.length <= from.q.ink.lines.length, parts: now.map((w): Part => {
+      const e = draw(w, q.ink.face, q.ink.weight);
+      if (w.t === BACK) return { e, e0: null, w: w.w, w0: w.w, a: null, b: w.at };
+      i += 1;
+      const old = was[i]!;
+      const e0 = other ? draw(old, from.q.ink.face, from.q.ink.weight) : null;
+      if (e0 !== null && old.tone === undefined) { const ink = from.colour ?? ''; e0.style.fill = ink; for (const s of e0.children) (s as SVGElement).style.fill = ink; }
+      return { e, e0, w: w.w, w0: old.w, a: old.at, b: w.at };
     }) };
+  }
+  /** What goes is gone before something that travels comes over it; what comes waits until it has passed. */
+  private makeRoom(): void {
+    const boxAt = (a: TextActor, t: number): Rect => { const p = this.where(a, t); const h = (a.q.h * p.f) / a.q.ink.size; return { x: p.cx - p.w / 2, y: p.cy - h / 2, w: p.w, h }; };
+    const lead = this.texts.filter((a) => a.a !== null && a.b !== null);
+    const meets = (a: TextActor, t: number): boolean => { const r = boxAt(a, t); return lead.some((o) => { const q = boxAt(o, t); return q.x < r.x + r.w && r.x < q.x + q.w && q.y < r.y + r.h * 0.85 && r.y < q.y + q.h * 0.85; }); };
+    const n = 12;
+    for (const a of this.texts) {
+      if (a.a !== null && a.b !== null) continue;
+      if (a.b === null) { for (let i = 1; i <= n; i += 1) { const t = LEAVE[0] + ((LEAVE[1] - LEAVE[0]) * i) / n; if (meets(a, t)) { a.fade = [LEAVE[0], Math.max(0.1, t)]; break; } } }
+      else for (let i = 0; i < n; i += 1) { const t = COME[1] - ((COME[1] - COME[0]) * i) / n; if (meets(a, t)) { a.fade = [Math.min(0.86, t), COME[1]]; break; } }
+    }
   }
 
   private where(a: TextActor, t: number): { cx: number; cy: number; f: number; o: number; w: number } {
-    const k = glide(part(t, GO[0], GO[1]));
+    const plain = this.morph?.level === 'reduced';
+    const k = travel(t);
     if (a.a !== null && a.b !== null) return { cx: mix(a.a.cx, a.b.cx, k), cy: mix(a.a.cy, a.b.cy, k), f: a.a.f * (a.b.f / a.a.f) ** k, o: 1, w: mix(a.a.w, a.b.w, k) };
-    if (a.b !== null) return { ...a.b, o: this.morph === null && t >= 1 ? 1 : this.morph?.level === 'reduced' ? t : glide(part(t, COME[0], COME[1])) };
-    return { ...a.a!, o: a.a!.o * (1 - (this.morph?.level === 'reduced' ? t : part(t, LEAVE[0], LEAVE[1]))) };
+    /* the rest of a picture moves as one: nearer or farther, seen from the thing that leads */
+    const seen = (p: { cx: number; cy: number; f: number; w: number }, by: number, o: number) => { const f = a.far === null || plain ? 1 : mix(1, a.far.f, by); const [x, y] = a.far?.o ?? [0, 0]; return { cx: x + (p.cx - x) * f, cy: y + (p.cy - y) * f, f: p.f * f, w: p.w * f, o }; };
+    if (a.b !== null) return seen(a.b, 1 - k, this.morph === null && t >= 1 ? 1 : plain ? t : glide(part(t, ...(a.fade ?? COME))));
+    return seen(a.a!, k, a.a!.o * (1 - (plain ? t : part(t, ...(a.fade ?? LEAVE)))));
   }
 
   /** One moment of a movement. */
   private draw(): void {
     const t = this.at;
     const plain = this.morph?.level === 'reduced';
-    const k = glide(part(t, GO[0], GO[1]));
+    const k = travel(t);
     const come = t >= 1 ? 1 : plain ? t : glide(part(t, COME[0], COME[1])); const leave = plain ? 1 - t : 1 - part(t, LEAVE[0], LEAVE[1]);
     for (const a of this.texts) {
       const p = this.where(a, t);
       const q = a.q;
       const put = (g: SVGGElement, ink: LaidText) => g.setAttribute('transform', `scale(${(p.f / ink.ink.size).toFixed(4)}) translate(${r2(-ink.w / 2)} ${r2(-ink.h / 2)})`);
-      a.g.setAttribute('transform', `translate(${r2(p.cx)} ${r2(p.cy)})`);
+      const by = this.shifted.get(a.q.of) ?? this.shifted.get(a.q.of.split('/')[0]!) ?? HERE;
+      a.g.setAttribute('transform', `translate(${r2(p.cx + by[0])} ${r2(p.cy + by[1])})`);
       a.g.style.opacity = p.o >= 1 ? '' : p.o.toFixed(3);
       if (a.fresh !== null) put(a.fresh, q);
+      if (a.b !== null) for (const s of a.g.querySelectorAll<SVGGElement>(':scope > .sch-open')) {
+        const gone = s.classList.contains('is-gone');
+        const at = (s as SVGGElement & { q?: LaidText }).q!;
+        put(s, at);
+        const o = gone ? 1 - part(t, 0, 0.3) : a.a === null ? 1 : come;
+        s.style.opacity = o >= 1 ? '' : o.toFixed(3);
+        if (gone && t >= 1) s.remove();
+      }
       if (a.split !== null) {
-        if (t >= 1) { a.split.g.remove(); a.fresh!.style.display = ''; } else { a.split.g.setAttribute('transform', `scale(${(p.f / q.ink.size).toFixed(4)})`); for (const w of a.split.parts) { const [x, y] = along(w, k, a.split.joins); w.e.setAttribute('transform', `translate(${r2(x * q.ink.size)} ${r2((y + 0.34) * q.ink.size)})`); } }
+        if (t >= 1) { a.split.g.remove(); a.fresh!.style.display = ''; } else { a.split.g.setAttribute('transform', `scale(${(p.f / q.ink.size).toFixed(4)})`); 
+          const turn = part(t, TURN[0], TURN[1]);
+          for (const w of a.split.parts) {
+            const [x, y] = w.a === null ? w.b : along(w.a, w.b, k, a.split.joins);
+            /* as wide as it is on the way: both faces cover each other, and the words keep their distance */
+            const wide = w.a === null ? w.w : mix(w.w0, w.w, sideways(k, a.split.joins));
+            const at = (own: number): string => `translate(${r2((x - wide / 2) * q.ink.size)} ${r2((y + 0.34) * q.ink.size)})${Math.abs(wide - own) < 0.001 || own === 0 ? '' : ` scale(${(wide / own).toFixed(4)} 1)`}`;
+            w.e.setAttribute('transform', at(w.w));
+            if (w.a === null) w.e.style.opacity = come.toFixed(3);
+            if (w.e0 !== null) { w.e0.setAttribute('transform', at(w.w0)); w.e.style.opacity = turn.toFixed(3); w.e0.style.opacity = (1 - turn).toFixed(3); }
+          }
+        }
       }
       if (a.old !== null && a.fresh !== null) {
         /* other words for the same thing: they change on the way */
@@ -281,31 +364,43 @@ export class SchemeEngine {
         if (t >= 1) a.old.style.display = 'none';
       } else if (a.old !== null) put(a.old, q);
     }
-    for (const r of this.rules) { const o = r.leaving ? leave * r.from0 : come; r.g.style.opacity = o >= 1 ? '' : o.toFixed(3); }
+    for (const r of this.rules) {
+      const o = r.leaving ? leave * r.from0 : come;
+      r.g.style.opacity = o >= 1 ? '' : o.toFixed(3);
+      if (t >= 1 || plain) { const by = this.shifted.get(r.id); if (by === undefined) r.g.removeAttribute('transform'); else r.g.setAttribute('transform', `translate(${r2(by[0])} ${r2(by[1])})`); continue; }
+      if (r.by !== null && r.ref !== null) { const p = this.where(r.by, t); r.g.setAttribute('transform', `translate(${r2(p.cx)} ${r2(p.cy)}) scale(${(p.f / r.ref.f).toFixed(4)}) translate(${r2(-r.ref.cx)} ${r2(-r.ref.cy)})`); }
+      else if (r.far !== null) { const f = mix(1, r.far.f, r.leaving ? k : 1 - k); const [x, y] = r.far.o; r.g.setAttribute('transform', `translate(${r2(x)} ${r2(y)}) scale(${f.toFixed(4)}) translate(${r2(-x)} ${r2(-y)})`); }
+    }
+    type Ends = readonly [Rect, Rect] | null;
     for (const a of this.links) {
       if (a.leaving) {
-        const f = (x: readonly [Rect, Rect] | null): readonly [Rect, Rect] | null => (x === null ? null : [x[0], mixRect(x[0], x[1], k)]);
+        const f = (x: Ends): Ends => (x === null || plain ? null : [x[0], mixRect(x[0], x[1], k)]);
+        const [s, e] = [f(a.from), f(a.to)];
         a.g.style.opacity = (leave * a.from0).toFixed(3);
-        if (leave > 0) paint(a, attached(a.l.pts, f(a.from), f(a.to)), 1, false);
+        /* its word stands between two things that part: it goes first */
+        if (a.words !== null && !plain) a.words.style.opacity = (1 - part(t, 0, 0.22)).toFixed(3);
+        if (leave > 0) paint(a, attached(a.l.pts, s, e), 1, drift(a.l, s, e), true);
         continue;
       }
       const g = this.grownBy.get(a.l.id) ?? 1;
-      if (t >= 1) { a.g.style.opacity = ''; paint(a, a.l.pts, g, true); continue; }
-      const f = (x: readonly [Rect, Rect] | null): readonly [Rect, Rect] | null => (x === null ? null : [x[0], mixRect(x[1], x[0], k)]);
-      const now = attached(a.l.pts, f(a.from), f(a.to));
+      if (t >= 1) { a.g.style.opacity = ''; paint(a, a.l.pts, g, [0, 0]); continue; }
+      const f = (x: Ends): Ends => (x === null || plain ? null : [x[0], mixRect(x[1], x[0], k)]);
+      const [s, e] = [f(a.from), f(a.to)];
+      const now = attached(a.l.pts, s, e);
       if (a.was !== null) {
-        const w = (x: readonly [Rect, Rect] | null): readonly [Rect, Rect] | null => (x === null ? null : [x[0], mixRect(x[0], x[1], k)]);
+        const w = (x: Ends): Ends => (x === null ? null : [x[0], mixRect(x[0], x[1], k)]);
         const old = attached(a.was.pts, w(a.wasFrom), w(a.wasTo));
         const n = 28;
         const [p, q] = [resample(old, n), resample(now, n)];
         a.g.style.opacity = '';
-        paint(a, p.map((x, i): P => [mix(x[0], q[i]![0], k), mix(x[1], q[i]![1], k)]), 1, false);
-      } else { a.g.style.opacity = come.toFixed(3); if (come > 0) paint(a, now, 1, false); }
+        paint(a, p.map((x, i): P => [mix(x[0], q[i]![0], k), mix(x[1], q[i]![1], k)]), 1, null);
+        if (a.words !== null) a.words.style.opacity = come.toFixed(3);
+      } else { a.g.style.opacity = come.toFixed(3); if (come > 0) paint(a, now, 1, drift(a.l, s, e)); }
     }
     this.layers.signs.style.opacity = come >= 1 ? '' : come.toFixed(3);
-    this.layers.soft.style.opacity = come >= 1 ? '' : come.toFixed(3);
     if (t >= 1 && this.morph !== null) {
       for (const g of this.root.querySelectorAll('.is-leaving')) g.remove();
+      for (const r of this.rules) if (r.leaving) r.g.remove();
       this.texts = this.texts.filter((a) => a.b !== null); this.links = this.links.filter((a) => !a.leaving); this.rules = this.rules.filter((r) => !r.leaving);
       for (const a of this.texts) if (a.old !== null) a.old.remove();
       this.morph = null;
@@ -326,11 +421,10 @@ export class SchemeEngine {
     this.frame = 0;
     const now = performance.now();
     if (this.morph !== null) { this.at = Math.min(1, (now - this.morph.t0) / this.morph.ms); this.draw(); }
-    if (this.growing !== null) {
-      const k = Math.min(1, (now - this.growing.t0) / this.growing.ms);
-      this.grownBy.set(this.growing.id, k);
-      if (k >= 1) { this.grownBy.delete(this.growing.id); this.growing = null; }
-      if (this.morph === null) this.draw();
+    if (this.play !== null && this.morph === null) {
+      this.play.t0 ??= now;
+      const k = Math.min(1, (now - this.play.t0) / this.play.ms);
+      if (k >= 1) this.rest(); else this.played(k);
     }
     if (this.flight !== null) {
       const f = this.flight; const k = Math.min(1, (now - f.t0) / f.ms); const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
@@ -340,7 +434,7 @@ export class SchemeEngine {
     }
     this.tick();
   };
-  private tick(): void { if (this.frame === 0 && (this.morph !== null || this.flight !== null || this.growing !== null)) this.frame = requestAnimationFrame(this.step); }
+  private tick(): void { if (this.frame === 0 && (this.morph !== null || this.flight !== null || this.play !== null)) this.frame = requestAnimationFrame(this.step); }
 
   /* -- the view ------------------------------------------------------------------------------------------------------------------- */
 
@@ -350,23 +444,18 @@ export class SchemeEngine {
     this.tick();
   }
   goHome(level: MotionLevel): void { this.roamed = false; this.to(this.home, level === 'full'); this.hooks.onView(false); }
-  /** The camera shows these; it stands still when they are seen and large enough already. */
+  /** What is meant shall be in the picture: the view glides there, as large as it is, and only when it is outside. */
   look(ids: readonly string[] | null, level: MotionLevel): void {
-    if (this.side === null || this.roamed) return;
-    const rects = (ids ?? []).map((id) => this.boxOf(id)).filter((r): r is Rect => r !== null);
-    if (rects.length === 0) { this.to(this.home, level === 'full'); return; }
+    if (this.side === null || this.roamed || ids === null) return;
+    const rects = ids.map((id) => this.boxOf(id)).filter((r): r is Rect => r !== null);
+    if (rects.length === 0) return;
     const x0 = Math.min(...rects.map((r) => r.x)); const y0 = Math.min(...rects.map((r) => r.y)); const x1 = Math.max(...rects.map((r) => r.x + r.w)); const y1 = Math.max(...rects.map((r) => r.y + r.h));
-    const smallest = Math.min(...this.texts.filter((a) => a.b !== null && (ids ?? []).some((id) => a.q.of === id || a.q.of.startsWith(`${id}/`)) && a.q.main === true).map((a) => a.q.ink.size), this.side.laid.unit * SIZE.element);
     const v = this.flight?.to ?? this.view;
-    const seen = x0 >= v.x && y0 >= v.y && x1 <= v.x + v.w && y1 <= v.y + v.h;
-    const px = smallest * (this.W / v.w);
-    if (seen && px >= 11) return;
-    const aspect = this.H / this.W;
+    if (x0 >= v.x - 0.5 && y0 >= v.y - 0.5 && x1 <= v.x + v.w + 0.5 && y1 <= v.y + v.h + 0.5) return;
     const pad = this.side.laid.unit * 2;
-    const need = Math.max(x1 - x0 + pad * 2, (y1 - y0 + pad * 2) / aspect);
-    const w = Math.max(need, Math.min(this.home.w, (this.W * smallest) / 15));
-    const box = clampBox(this.all, { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - (w * aspect) / 2, w, h: w * aspect }, MAX_ZOOM);
-    this.to(box, level === 'full');
+    /* just so far that it is seen with some air; larger than the picture: its beginning */
+    const to = (lo: number, hi: number, at: number, size: number): number => (hi - lo + pad * 2 > size ? lo - pad : lo - pad < at ? lo - pad : hi + pad > at + size ? hi + pad - size : at);
+    this.to(clampBox(this.all, { x: to(x0, x1, v.x, v.w), y: to(y0, y1, v.y, v.h), w: v.w, h: v.h }, MAX_ZOOM), level === 'full');
   }
   /** An element or a line, in the drawing. */
   boxOf(id: string): Rect | null {
@@ -400,20 +489,83 @@ export class SchemeEngine {
   /* -- what is said, seen, meant ---------------------------------------------------------------------------------------------------- */
 
   setState(s: SchemeState, level: MotionLevel): void {
-    const g = s.grow; const was = this.state.grow;
+    const first = s.first; const again = this.state.first?.key === first?.key;
     this.state = s;
-    if (g !== undefined && was?.id !== g.id && level === 'full') { this.growing = { id: g.id, t0: performance.now(), ms: Math.max(400, Math.min(1500, g.ms)) }; this.grownBy.set(g.id, 0); this.draw(); this.tick(); }
-    if (g === undefined && this.growing !== null) { this.grownBy.delete(this.growing.id); this.growing = null; if (this.morph === null) this.draw(); }
+    if (!again) { this.rest(); if (first !== undefined && level === 'full') this.begin(first); }
     this.apply();
+  }
+
+  /* -- a form moves (W12) ----------------------------------------------------------------------------------------------------------- */
+
+  private begin(first: NonNullable<SchemeState['first']>): void {
+    if (this.side === null) return;
+    const { scheme, laid } = this.side;
+    const all = first.ids.flatMap((id) => { const m = movementOf(scheme, laid, this.book, id, first.links ?? []); return m === null ? [] : [m]; });
+    /* a connection that is meant without its things: it is drawn */
+    const alone = (first.links ?? []).filter((id) => laid.links.some((l) => l.id === id) && !all.some((m) => m.steps.some((x) => x.kind === 'draw' && x.link === id)));
+    const steps: MoveStep[] = [...all.flatMap((m) => m.steps), ...alone.map((link): MoveStep => ({ kind: 'draw', link, from: 0, to: 0.8 }))];
+    if (steps.length === 0) return;
+    this.play = { steps, ms: movementMs({ name: 'grow', ms: Math.max(...all.map((m) => m.ms), alone.length > 0 ? 1100 : 0), steps }, first.ms), t0: null };
+    this.held = new Set(steps.flatMap((x) => (x.kind === 'light' && x.at > 0 ? [x.id] : [])));
+    for (const x of steps) if (x.kind === 'words') this.loosen(x); else if (x.kind === 'trace') { const e = el('path', 'sch-trace'); this.layers.rules.append(e); this.traces.set(x, e); }
+    if (this.morph === null) this.played(0);
+    this.tick();
+  }
+  /** One moment of it. */
+  private played(k: number): void {
+    const lit = new Set<string>();
+    for (const x of this.play?.steps ?? []) {
+      if (x.kind === 'light') { if (k >= x.at) lit.add(x.id); continue; }
+      const p = part(k, x.from, x.to);
+      if (x.kind === 'draw') { if (p > 0) lit.add(x.link); this.grownBy.set(x.link, glide(p)); } else if (x.kind === 'strike') {
+        for (const e of this.root.querySelectorAll<SVGPathElement>('.sch-strike')) if (e.closest<SVGElement>('[data-id]')?.dataset.id === x.id) { e.setAttribute('pathLength', '1'); e.style.strokeDasharray = `${glide(p).toFixed(3)} 2`; }
+      } else if (x.kind === 'words') this.loosely(x.id, travel(p));
+      else if (x.kind === 'trace') { const e = this.traces.get(x); e?.setAttribute('d', p <= 0 ? '' : pathOf(p < 1 ? grown(x.pts, glide(p)) : x.pts, 0)); if (e !== undefined) e.style.opacity = (1 - part(k, 0.82, 1)).toFixed(2); }
+      else { const far = x.kind === 'rise' ? Math.sin(Math.PI * glide(p)) : 1 - travel(p); this.shifted.set(x.kind === 'slide' ? x.rule : x.id, [x.by[0] * far, x.by[1] * far]); }
+    }
+    const changed = lit.size !== this.lit.size || [...lit].some((id) => !this.lit.has(id));
+    this.lit = lit;
+    if (changed) this.apply();
+    this.draw();
+  }
+  /** Everything where it belongs: at the end, and whenever something else begins. */
+  private rest(): void {
+    if (this.play === null) return;
+    this.play = null; this.grownBy.clear(); this.shifted.clear(); this.lit.clear(); this.held.clear();
+    for (const e of this.root.querySelectorAll<SVGPathElement>('.sch-strike')) { e.removeAttribute('pathLength'); e.style.strokeDasharray = ''; }
+    for (const { a, split } of this.loose.values()) { split.g.remove(); if (a.fresh !== null) a.fresh.style.display = ''; }
+    this.loose.clear();
+    for (const e of this.traces.values()) e.remove();
+    this.traces.clear();
+    this.apply();
+    if (this.morph === null) this.draw();
+  }
+  /** A line word by word: some of them begin in the line before. */
+  private loosen(x: Extract<MoveStep, { kind: 'words' }>): void {
+    const a = this.texts.find((q) => q.b !== null && q.q.id === x.id);
+    if (a === undefined || a.fresh === null || a.split !== null) return;
+    const { q } = a; const which = new Set(x.which);
+    const g = el('g');
+    const all = wordsAt(q, this.measure); const top = Math.min(...all.map((w) => w.at[1]));
+    /* within a longer line there is less room above a word */
+    const up = (y: number): number => (y > top + 0.5 ? Math.max(-0.2, x.by[1] / q.ink.size) : x.by[1] / q.ink.size);
+    const parts = all.map((w, i): Part => { const e = drawWord(w, q.ink.face, q.ink.weight, q.ink.size); g.append(e); return { e, e0: null, w: w.w, w0: w.w, a: which.has(i) ? [w.at[0] + x.by[0] / q.ink.size, w.at[1] + up(w.at[1])] : w.at, b: w.at }; });
+    a.g.append(g); a.fresh.style.display = 'none';
+    this.loose.set(x.id, { a, split: { g, joins: true, parts } });
+  }
+  private loosely(id: string, k: number): void {
+    const l = this.loose.get(id); if (l === undefined) return;
+    const { size } = l.a.q.ink;
+    for (const w of l.split.parts) if (w.a !== w.b) w.e.style.opacity = part(k, 0, 0.7).toFixed(2);
+    for (const w of l.split.parts) w.e.setAttribute('transform', `translate(${r2((mix(w.a![0], w.b[0], k) - w.w / 2) * size)} ${r2((mix(w.a![1], w.b[1], k) + 0.34) * size)})`);
   }
   private apply(): void {
     const s = this.state;
-    const some = s.now !== undefined || s.before !== undefined || s.later !== undefined || s.never !== undefined;
     for (const e of this.root.querySelectorAll<SVGElement>('[data-id]')) {
       const id = e.dataset.id!;
       const c = e.classList;
-      c.toggle('is-now', s.now?.has(id) === true);
-      c.toggle('is-later', some && s.later?.has(id) === true);
+      /* the words of a thing itself: not the small ones above and beneath them */
+      c.toggle('is-now', (this.lit.has(id) || (s.now?.has(id) === true && !this.held.has(id))) && (e.dataset.main === undefined || e.dataset.main === '1'));
       const never = s.never?.has(id) === true;
       c.toggle('is-never', never);
       c.toggle('is-away', s.only === true && never);
@@ -421,21 +573,48 @@ export class SchemeEngine {
   }
 }
 
+/** The small sign that a thing opens, in the coordinates of its words: it goes wherever they go. */
+function chevron(q: LaidText, at: P, u: number): SVGGElement {
+  const g = el('g', 'sch-open') as SVGGElement & { q?: LaidText };
+  g.q = q;
+  const s = u * 0.3; const [x, y] = [at[0] - q.x, at[1] - q.y];
+  g.append(el('path', '', { d: `M${r2(x - s * 0.5)} ${r2(y - s)}L${r2(x + s * 0.5)} ${r2(y)}L${r2(x - s * 0.5)} ${r2(y + s)}` }));
+  return g;
+}
+/** How far the word of a line has gone with its two ends. */
+function drift(l: LaidLink, a: readonly [Rect, Rect] | null, b: readonly [Rect, Rect] | null): P {
+  const at: P | null = l.label !== undefined ? [l.label.x + l.label.w / 2, l.label.y + l.label.h / 2] : l.glyph !== undefined ? [l.glyph.x, l.glyph.y] : null;
+  if (at === null) return [0, 0];
+  const by = (x: readonly [Rect, Rect] | null): P => { if (x === null) return [0, 0]; const p = carry(at, x[0], x[1]); return [p[0] - at[0], p[1] - at[1]]; };
+  const [p, q] = [by(a), by(b)];
+  return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+}
+
 /** Lines that join first make room beside each other, a line that parts goes down first: no word runs over another. */
-const along = (w: { readonly a: P; readonly b: P }, k: number, joins: boolean): P => {
-  const [first, then] = [glide(part(k, 0, 0.62)), glide(part(k, 0.38, 1))];
-  return joins ? [mix(w.a[0], w.b[0], first), mix(w.a[1], w.b[1], then)] : [mix(w.a[0], w.b[0], then), mix(w.a[1], w.b[1], first)];
-};
-interface Word { readonly t: string; readonly bold: boolean; readonly tone?: string; readonly at: P }
-/** The words of a text one by one, from its middle, in units of its size. */
+const sideways = (k: number, joins: boolean): number => (joins ? glide(part(k, 0, 0.62)) : glide(part(k, 0.38, 1)));
+const along = (a: P, b: P, k: number, joins: boolean): P => [mix(a[0], b[0], sideways(k, joins)), mix(a[1], b[1], sideways(k, !joins))];
+/** The sign of the way back: only one side has it. */
+const BACK = '‹';
+/** When a word takes the face and the colour it will have. */
+const TURN = [0.4, 0.52] as const;
+const colourOf = (a: TextActor): string => { const e = a.g.querySelector('text'); return e === null ? '' : getComputedStyle(e).fill; };
+interface Word { readonly t: string; readonly bold: boolean; readonly tone?: string; readonly at: P; readonly w: number }
+const HERE: P = [0, 0];
+function drawWord(w: Word, face: string, weight: number, size: number): SVGTextElement {
+  const e = el('text', face === 'serif' ? 'sch-serif' : '', { 'font-size': r2(size), 'font-weight': weight });
+  const s = el('tspan', `${w.bold ? 'is-bold' : ''} ${w.tone === undefined ? '' : `is-${w.tone}`}`.trim()); s.textContent = w.t; e.append(s);
+  return e;
+}
+/** The words of a text one by one, their middles from the middle of the whole, in units of its size. */
 function wordsAt(q: LaidText, measure: Measure): Word[] {
   const { ink } = q; const out: Word[] = [];
   ink.lines.forEach((l, i) => {
     let x = q.align === 'l' ? 0 : q.align === 'c' ? (q.w - l.w) / 2 : q.w - l.w;
     for (const r of l.runs) for (const piece of r.t.split(/(\s+)/)) {
       if (piece === '') continue;
-      if (piece.trim() !== '') out.push({ t: piece, bold: r.bold === true, ...(r.tone === undefined ? {} : { tone: r.tone }), at: [(x - q.w / 2) / ink.size, ((i + 0.5) * ink.size * ink.lead - q.h / 2) / ink.size] });
-      x += measure(piece, ink.size, r.bold === true ? Math.max(650, ink.weight) : ink.weight, ink.face);
+      const wide = measure(piece, ink.size, r.bold === true ? Math.max(650, ink.weight) : ink.weight, ink.face);
+      if (piece.trim() !== '') out.push({ t: piece, bold: r.bold === true, w: wide / ink.size, ...(r.tone === undefined ? {} : { tone: r.tone }), at: [(x + wide / 2 - q.w / 2) / ink.size, ((i + 0.5) * ink.size * ink.lead - q.h / 2) / ink.size] });
+      x += wide;
     }
   });
   return out;
@@ -453,11 +632,13 @@ function drawText(q: LaidText): SVGGElement {
   q.ink.lines.forEach((l, i) => { const x = q.align === 'l' ? 0 : q.align === 'c' ? (q.w - l.w) / 2 : q.w - l.w; d += `M${r2(x)} ${r2(i * step + step / 2)}h${r2(l.w)}`; });
   g.append(el('path', 'sch-quiet', { d, 'stroke-width': r2(q.ink.size * 0.28) }));
   if (q.strike === true) g.append(el('path', 'sch-strike', { d }));
+  /* what is meant now: a thin line that grows from left to right, line after line */
+  if (q.main === true) q.ink.lines.forEach((l, i) => { const x = q.align === 'l' ? 0 : q.align === 'c' ? (q.w - l.w) / 2 : q.w - l.w; g.append(el('path', 'sch-under', { d: `M${r2(x)} ${r2(i * step + step / 2 + q.ink.size * 0.56)}h${r2(l.w)}`, style: `--n:${q.ink.lines.length};--i:${i}` })); });
   return g;
 }
 
 function drawRule(r: LaidRule, u: number): SVGElement {
-  if (r.kind === 'frame' || r.kind === 'plate') { const [a, b] = [r.pts[0]!, r.pts[1]!]; const g = el('rect', `sch-rule is-${r.kind}`, { x: r2(a[0]), y: r2(a[1]), width: r2(b[0] - a[0]), height: r2(b[1] - a[1]), rx: r2(u * (r.kind === 'plate' ? 0.55 : 0.9)) }); if (r.of !== undefined) g.dataset.id = r.of; return g; }
+  if (r.kind === 'frame') { const [a, b] = [r.pts[0]!, r.pts[1]!]; const g = el('rect', `sch-rule is-${r.kind}`, { x: r2(a[0]), y: r2(a[1]), width: r2(b[0] - a[0]), height: r2(b[1] - a[1]), rx: r2(u * 0.9) }); if (r.of !== undefined) g.dataset.id = r.of; return g; }
   if (r.kind === 'dot') return el('circle', 'sch-rule is-dot', { cx: r2(r.pts[0]![0]), cy: r2(r.pts[0]![1]), r: r2(u * 0.2) });
   return el('path', `sch-rule is-${r.kind}`, { d: pathOf(r.pts, r.kind === 'bracket' ? u * 0.45 : 0) });
 }
@@ -481,12 +662,13 @@ const beside2 = (pts: readonly P[], d: number): P[] => pts.map((p, i) => {
 });
 
 /** A line as its sign says: single, double, dashed, broken, with a bar; its head; the gap for its words. */
-function paint(a: LinkActor, all: readonly P[], k: number, still: boolean): void {
+function paint(a: LinkActor, all: readonly P[], k: number, off: P | null, going = false): void {
   const { l } = a;
   const u = l.unit;
   const pts = k < 1 ? grown(all, k) : all;
-  if (pts.length < 2) { a.line.setAttribute('d', ''); a.head.setAttribute('d', ''); return; }
-  const hole: Rect | null = !still ? null : l.label !== undefined ? { x: l.label.x - u * 0.32, y: l.label.y - u * 0.12, w: l.label.w + u * 0.64, h: l.label.h + u * 0.24 } : l.glyph !== undefined ? { x: l.glyph.x - l.glyph.size * 0.6, y: l.glyph.y - l.glyph.size * 0.55, w: l.glyph.size * 1.2, h: l.glyph.size * 1.1 } : l.sign === 'broken' ? (() => { const m = resample(all, 3)[1]!; return { x: m[0] - u * 0.45, y: m[1] - u * 0.45, w: u * 0.9, h: u * 0.9 }; })() : null;
+  if (pts.length < 2 || k <= 0) { a.line.setAttribute('d', ''); a.head.setAttribute('d', ''); return; }
+  const [ox, oy] = off ?? [0, 0];
+  const hole: Rect | null = off === null ? null : l.label !== undefined ? { x: l.label.x + ox - u * 0.32, y: l.label.y + oy - u * 0.12, w: l.label.w + u * 0.64, h: l.label.h + u * 0.24 } : l.glyph !== undefined ? { x: l.glyph.x + ox - l.glyph.size * 0.6, y: l.glyph.y + oy - l.glyph.size * 0.55, w: l.glyph.size * 1.2, h: l.glyph.size * 1.1 } : l.sign === 'broken' ? (() => { const m = resample(all, 3)[1]!; return { x: m[0] - u * 0.45, y: m[1] - u * 0.45, w: u * 0.9, h: u * 0.9 }; })() : null;
   const r = u * (l.curved === true ? 0 : l.sign === 'arc' ? 1.4 : l.sign === 'angle' ? 0.25 : 0.55);
   const tip = pts[pts.length - 1]!; const tail = pts[0]!;
   const dir = (p: P, q: P): P => { const n = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / n, (q[1] - p[1]) / n]; };
@@ -507,10 +689,19 @@ function paint(a: LinkActor, all: readonly P[], k: number, still: boolean): void
   }
   a.line.setAttribute('d', d);
   let h = '';
-  if (l.sign === 'bar' && k >= 1) { const [x, y] = dir(before, tip); h = `M${r2(tip[0] - y * u * 0.42)} ${r2(tip[1] + x * u * 0.42)}L${r2(tip[0] + y * u * 0.42)} ${r2(tip[1] - x * u * 0.42)}`; }
+  if (l.sign === 'bar') { const [x, y] = dir(before, tip); h = `M${r2(tip[0] - y * u * 0.42)} ${r2(tip[1] + x * u * 0.42)}L${r2(tip[0] + y * u * 0.42)} ${r2(tip[1] - x * u * 0.42)}`; }
   else { if (!covered && (l.head === 'end' || l.head === 'both')) h += open(tip, dir(before, tip)); if (l.head === 'start' || l.head === 'both') h += open(tail, dir(after, tail)); }
-  if (l.sign === 'broken' && hole !== null && k >= 0.5) { const [x, y, q] = [hole.x + hole.w / 2, hole.y + hole.h / 2, u * 0.2]; h += `M${r2(x - q)} ${r2(y - q)}L${r2(x + q)} ${r2(y + q)}M${r2(x + q)} ${r2(y - q)}L${r2(x - q)} ${r2(y + q)}`; }
+  if (l.sign === 'broken' && hole !== null && k >= 0.5) {
+    /* beside its word, never on it */
+    const free = l.label === undefined ? null : pieces.map((p) => ({ p, n: lengthOf(p) })).sort((a, b) => b.n - a.n)[0];
+    const at = free == null ? [hole.x + hole.w / 2, hole.y + hole.h / 2] as const : resample(free.p, 3)[1]!;
+    const [x, y, q] = [at[0], at[1], u * 0.2];
+    h += `M${r2(x - q)} ${r2(y - q)}L${r2(x + q)} ${r2(y + q)}M${r2(x + q)} ${r2(y - q)}L${r2(x - q)} ${r2(y + q)}`;
+  }
   if (l.sign === 'dot') { const q = u * 0.13; h = `M${r2(tail[0] - q)} ${r2(tail[1])}a${r2(q)} ${r2(q)} 0 1 0 ${r2(q * 2)} 0a${r2(q)} ${r2(q)} 0 1 0 ${r2(-q * 2)} 0`; }
   a.head.setAttribute('d', h);
-  if (a.words !== null) a.words.style.opacity = still && k >= 1 ? '' : still ? part(k, 0.35, 0.8).toFixed(2) : '0';
+  if (a.words === null) return;
+  if (!going) a.words.style.opacity = k >= 1 ? '' : part(k, 0.35, 0.8).toFixed(2);
+  const base = l.label === undefined ? '' : `translate(${r2(l.label.x)} ${r2(l.label.y)}) scale(${r2(l.label.w / (l.label.ink.w || 1))})`;
+  a.words.setAttribute('transform', `${ox === 0 && oy === 0 ? '' : `translate(${r2(ox)} ${r2(oy)}) `}${base}`);
 }

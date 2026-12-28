@@ -233,6 +233,8 @@ interface NewSession {
   readonly endsAt?: string | null;
   /** 2026-12-23 (§14.6) — wie lange Link und Code gelten, 15–240 Minuten; ohne: 2 h (der Dienst setzt die Grenze). */
   readonly joinMinutes?: number;
+  /** 2026-12-28 — only `together`: everybody at their own pace, for so many days (1–31) instead of minutes; the session ends with its link. */
+  readonly joinDays?: number;
   /** 2026-12-27 — only `together`: the entries of the editions shown (the service checks that they may be), and at most how many devices. */
   readonly texts?: readonly string[];
   readonly maxDevices?: number;
@@ -251,6 +253,7 @@ export async function createSession(input: NewSession, areaKey: Uint8Array): Pro
       pagePath: input.pagePath ?? null, joinHash: secret === null ? null : toBase64Url(await sha256(secret)),
       joinCode: input.joinCode, endsAt: input.endsAt ?? null,
       ...(input.joinMinutes === undefined ? {} : { joinMinutes: input.joinMinutes }),
+      ...(input.joinDays === undefined ? {} : { joinDays: input.joinDays }),
       ...(input.texts === undefined ? {} : { texts: input.texts }), ...(input.maxDevices === undefined ? {} : { maxDevices: input.maxDevices })
     })
   });
@@ -302,11 +305,23 @@ export async function carriedSecret(row: SessionRow, carried: unknown): Promise<
   return toBase64Url(await sha256(carried)) === row.joinHash ? carried : null;
 }
 
-/** The sessions of the areas I read. `together` is asked for by name: it is nothing to learn with, and every other list would only stumble over it. */
-export const loadSessions = async (areaId?: string, libraryId?: string, together = false): Promise<{ sessions: readonly SessionRow[] }> => {
+/** 2026-12-28 — my open links of „Together", in every area: what I lead and what I gave out (`show/share.ts`), and how much sheet music lies with it. */
+export const loadMyLinks = (): Promise<{ links: readonly { session: SessionRow; bytes: number }[] }> => call('/workspace/cogita/together');
+/** One sealed piece of the sheet music of such a link. */
+const linkFile = (sessionId: string, fileId: string, n: number): string => `/cogita/session/${encodeURIComponent(sessionId)}/file/${encodeURIComponent(fileId)}/${n}`;
+export const putLinkPiece = (sessionId: string, fileId: string, n: number, sealed: Uint8Array, signal?: AbortSignal): Promise<unknown> =>
+  call(linkFile(sessionId, fileId, n), { method: 'PUT', body: new Blob([sealed as BlobPart]), ...(signal === undefined ? {} : { signal }) }, { 'Content-Type': 'application/octet-stream' });
+export async function getLinkPiece(sessionId: string, fileId: string, n: number, cred: Credentials, signal?: AbortSignal): Promise<Uint8Array> {
+  const answer = await fetch(`${API}${linkFile(sessionId, fileId, n)}`, { credentials: 'include', cache: 'no-store', headers: headersOf(cred), ...(signal === undefined ? {} : { signal }) });
+  if (!answer.ok) throw Object.assign(new WorkspaceError(t('common.failed')), { status: answer.status });
+  return new Uint8Array(await answer.arrayBuffer());
+}
+
+/** The sessions of the areas I read. `together` is not among them (`loadMyLinks`): it is nothing to learn with. */
+export const loadSessions = async (areaId?: string, libraryId?: string): Promise<{ sessions: readonly SessionRow[] }> => {
   const q = [areaId === undefined ? '' : `areaId=${encodeURIComponent(areaId)}`, libraryId === undefined ? '' : `libraryId=${encodeURIComponent(libraryId)}`].filter(Boolean).join('&');
   const all = await call<{ sessions: readonly SessionRow[] }>(`/workspace/cogita/sessions${q === '' ? '' : `?${q}`}`);
-  return { ...all, sessions: all.sessions.filter((s) => (s.kind === 'together') === together) };
+  return { ...all, sessions: all.sessions.filter((s) => s.kind !== 'together') };
 };
 
 export const loadSession = (id: string, cred: Credentials = {}): Promise<{ session: SessionRow; seatId: string | null; keys: readonly { epoch: number; keySealed: string }[]; intake: boolean }> =>

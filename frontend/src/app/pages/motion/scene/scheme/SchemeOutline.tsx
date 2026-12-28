@@ -4,7 +4,8 @@ import { useT } from '../../../../core/i18n';
 import { plainWords } from './ink';
 import type { SchemeState } from './engine';
 import type { Scheme, SchemeItem, SchemeLink } from './scheme';
-import { RELATION, splitPlace } from './templates';
+import { relationWord } from './spelled';
+import { ASIDE, splitPlace } from './templates';
 import './scheme.css';
 
 export interface OutlineProps {
@@ -23,8 +24,8 @@ export function endWords(s: Scheme, end: string): string {
 }
 
 export function SchemeOutline({ scheme, onOpen, onPick, tip, state }: OutlineProps) {
-  const t = useT();
-  const said = (l: SchemeLink): string => l.label ?? t(`scheme.relation.${RELATION.has(l.kind) ? l.kind : 'belongs'}`);
+  useT();
+  const said = (l: SchemeLink): string => l.label ?? relationWord(l.kind);
   const line = (x: SchemeItem, id: string, s: Scheme, deep: boolean) => {
     const { name, of } = splitPlace(x.place);
     const cell = [s.rows.find((r) => r.id === name)?.name, s.columns.find((c) => c.id === of)?.name].filter((v) => v !== undefined && v !== '').join(', ');
@@ -50,7 +51,7 @@ export function SchemeOutline({ scheme, onOpen, onPick, tip, state }: OutlinePro
     <div className="sch-outline">
       {scheme.name !== '' && <p className="sch-ol-name">{plainWords(scheme.name)}</p>}
       {scheme.short !== undefined && scheme.short !== '' && <p className="sch-ol-short">{plainWords(scheme.short)}</p>}
-      <ul>{scheme.items.map((x) => line(x, x.id, scheme, false))}</ul>
+      <ul>{[...scheme.items.filter((x) => x.place !== ASIDE), ...scheme.items.filter((x) => x.place === ASIDE)].map((x) => line(x, x.id, scheme, false))}</ul>
     </div>
   );
 }

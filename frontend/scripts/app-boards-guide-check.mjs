@@ -92,7 +92,7 @@ for (const delivery of blocks(guides.sermon, 'delivery')) {
   const set = {
     format: 'recreatio/collection-set', version: 1, name: 'guide', circles: [{ id: 'all', name: 'All', suggest: 'public', belongsTo: [] }],
     parts: [{ circle: 'all', part: 'knowledge', document: course(walk) }, { circle: 'all', part: 'scriptorium', document: { format: 'recreatio/scriptorium', version: 1, entries: [
-      { kind: 'text', key: 'guide-text', data: { title: 'x', boards: walk.map((b) => ({ board: b.ref, role: 'main' })), issues: [{ issue: walk[0].about[0], role: 'main' }] } },
+      { kind: 'text', key: 'guide-text', data: { title: 'x', boards: [{ board: '@tab/razem', role: 'main' }], issues: [{ issue: walk.find((b) => b.ref === '@tab/razem').about[0], role: 'main' }] } },
       { kind: 'delivery', key: 'guide-said', data: { texts: ['@guide-text'], date: '2031-01-05', transcript: lines.map(([a, , w]) => `[0:${String(Math.floor(a)).padStart(2, '0')}] ${w}`).join('\n\n'), cues, ...delivery } }] } }]
   };
   const out = await checkImport('collection-set', set);

@@ -16,4 +16,9 @@ function tone(): string {
   return url;
 }
 
-export const mediaSource = async (): Promise<{ url: string; release(): void }> => ({ url: tone(), release: () => undefined });
+/** The address ends with `#<name of the file>`: the check sees which one an element holds; `window.__opened` lists what was asked for. */
+export const mediaSource = async (_lib?: unknown, media?: { readonly name?: string }): Promise<{ url: string; release(): void }> => {
+  const name = media?.name ?? '';
+  ((window as unknown as { __opened?: string[] }).__opened ??= []).push(name);
+  return { url: `${tone()}#${name}`, release: () => undefined };
+};

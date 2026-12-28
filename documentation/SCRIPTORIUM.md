@@ -202,6 +202,24 @@ Code: `scriptorium/sermons/`. The tab **Kazania** of a Scriptorium is one worksp
   audience, `lt` topic, `ld` day, `lc` year, `lb` Scripture, `ls` structure, `lq` search. Opening is a step of the browser's
   history, a filter is not. `?lv=zdanie` is "Check a sentence" (below); only there `lz` / `lzd` (its words and date).
 
+### The gallery of sermons
+
+2026-12-28. The page module `sermon-showcase` („Galeria kazań", `pages/parts/sermonShowcase.tsx`, `scriptorium/sermons/showcase/`) is for
+whoever comes by and does not search; searching stays the task of the Lektorium. Both read the public collection the same way
+(`roomOpen.ts`), so nothing appears here that a visitor could not read there.
+
+- **One sermon large**: the picture of the sermon or its series; without one the title takes its place, with a short line in the accent of the
+  series. Day, one sentence (the first of the summary, else of the outline), play with the running position; its board opens in place and
+  follows the recording; its questions stand below. It is the newest that has been held, or a chosen one (`sermon`: id, key or title).
+- **The others** by `group`: `nowe` — by date, neighbours of one series are one tile; `cykle`; `tematy` — questions first, then topics;
+  `rok` — the seasons, from Advent. `count` at first (12), more at one tap. Pictures are fetched when they are near; their place is kept.
+  Where no sermon has a picture, no empty places stand for them. Written texts appear only when `kind` names theirs.
+- **Sizes:** strip — title, day, play; block — the large sermon; tall, fullscreen, slide — the gallery as well.
+- **Opening** a sermon, a question, a series or „all" shows the room of the Lektorium in the same place under the same address
+  (`roomAddress.ts`); the gallery stays unseen behind it, so „back" finds the same place. Where both modules stand on one page, a link to a
+  sermon or a question opens in the gallery, a list or a search in the Lektorium, and a step taken in one module stays there.
+- Check: `scripts/app-sermon-showcase-check.mjs` (page: `harness/showcase.tsx`).
+
 ### Modes
 
 **Decided (own):** five tasks, only for sermons — books have their stages in WORK.md. Each has an address
@@ -504,10 +522,17 @@ stand once in the base ([COGITA.md](COGITA.md) "Boards"); here lies only what wa
   `from`, `to`, `quote` (the exact words), `on` (elements of boards, an element of a board inside another, a connection), `issues`
   with `role` core / support, `needs` (passages without which a core one misleads), `own`, `caption`, `kinds`. `cues` keeps the exact
   times of the subtitle file, sealed. For older deliveries a button reads them from the attached VTT (`TimesField.tsx`).
-- **The walk** (`walk.ts`, `BoardWalk.tsx`): the picture is there before the words, at most one movement at a time, connections grow
-  while they are said (W11, W12), the rest stays readable. With the recording, by itself without sound, or step by step; a
+- **One home** (2026-12-28, "Calm boards"). The board with `role: "main"` is the home of the sermon: the walk begins there, goes to a board
+  beneath it when the sermon stays there, and comes back. Several "main": the first one. A stretch of less than 4 s on another board does
+  not open it, the board that is there marks what is meant. A flat block is no stop. The import advises (`homeCheck.ts`, never refuses):
+  no main board or several, a board that cannot be reached from it, more than six boards, a change more often than every 40 s, a stay
+  under 8 s.
+- **The walk** (`walk.ts`, `BoardWalk.tsx`): one plan (`planWalk`), three clocks — with the recording (`walkOf`), by itself without sound
+  (`readWalk`), step by step (`wayOf`); all three visit the same boards in the same order. The picture is there before the words, at
+  most one movement at a time (W11, W12), the rest stays readable; the words of the sermon stand in two lines under the picture. A
   line shows all passages. „Only what was said here" leaves out what this sermon did not touch. Tapping an element shows its
-  places in every sermon.
+  places in every sermon. With the choice "Animacje" reduced or off nothing travels, so there are no stations on the way either: the
+  next board stands there at once, on all three clocks.
 - **Places one after another** (`PieceBar.tsx`): „Hear the answer" on the page of a question plays the core passages and what they
   need, across sermons, names date and occasion, marks every jump and shows the context note of what is heard.
 - **Everything imported is a proposal.** The check (`kazania/sprawdz/<text>`, `passages/check/`) is a task of the review queue with
@@ -524,7 +549,7 @@ stand once in the base ([COGITA.md](COGITA.md) "Boards"); here lies only what wa
   that waits for the author's yes is on the page or in what the service hands out.
 - **For an assistant**: `guide-sermon` (from the subtitle file to the import), `guide-boards`, `get_boards`, `get_cues`. Without a connection:
   Describe → „For a chat without a connection" copies or saves both guides with the vocabulary and the map as one Markdown file.
-- Checks: `app-boards-check`, `app-boards-guide-check`, `app-boards-scale-check`. Example, all made up:
+- Checks: `app-boards-check` (also a made-up sermon of six minutes on the three clocks), `app-boards-walk-check` (the same in a browser, with a recording that has only a clock), `app-boards-guide-check`, `app-boards-scale-check`. Example, all made up:
   `templates/sermons/przyklad-tablice.json` (`example-sermon-boards`).
 
 ## Check a sentence (2026-12-26)
@@ -618,6 +643,7 @@ them through `writing` and `writings`. Short layout copy (headlines, notices, ho
 |---|---|---|
 | `writing` — Tekst ze skryptorium | one text | strip: a button; block: title, date and opening; tall or fullscreen: the full text — header → Wygłoszenia (choosing one opens its player, summary and transcript) → Plan (numbered 1, 1.1, 2; with a delivery chosen ✓ said / ◐ short / ✕ skipped, times that jump in the player, what was added after its point) → body → further information, footnotes, sources |
 | `sermons` — Lektorium | the published sermons of a public Scriptorium (2026-12-20) | strip: the newest; block: the last ones; tall and fullscreen: the whole room (above, "The public room") |
+| `sermon-showcase` — Galeria kazań | the same sermons for people who do not search: one large, the others as pictures (above, "The gallery of sermons") | strip: title and play; block: the large sermon; tall and fullscreen: the gallery as well |
 | `writings` — Archiwum tekstów | the texts of a Scriptorium or of one project, newest first | strip: the newest; block: recent texts; tall and fullscreen: the whole archive — search, a filter per axis, **Lista** (year headings) and **Drzewo** (the values of an axis with counts); **Tabela** only where it was set as the start before step 10 |
 
 - **The archive's axes are the reference fields of the text types** (`archive.ts`, `ArchiveCard.tsx`; P5): every

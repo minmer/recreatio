@@ -40,6 +40,7 @@
     "detour": "oder eine Erzählung aus einer anderen Welt (immer freiwillig)",
     "detourLabel": "z. B. Mehr erfahren: das Haus in Becchi ohne Vater",
     "skipWhen": "Gilt die Bedingung, geht es gleich weiter — keine Folie, auf der nichts mehr zu entscheiden ist. Beispiel: der Lernende kann das Thema oder hat seine Frage in den letzten 7 Tagen beantwortet.",
+    "choiceAsk": "Leer: die Zeile der App. Eigene Worte passen besser, wo der Lernende antwortet, etwa in einem Gespräch.",
     "holdOne": "Sonst nimmt eine Wahl mit nur einer geltenden Möglichkeit sie von selbst. Haken setzen, um die Wahl trotzdem zu zeigen."
   },
   "summary": {
@@ -171,6 +172,8 @@
     "page": "Seite mit der Präsentation (Adresse)",
     "scene": "Szene (Schlüssel)",
     "skipWhen": "Diesen Schritt überspringen, wenn",
+    "choiceAsk": "Zeile über den Möglichkeiten",
+    "hideWork": "Nicht zeigen, was hinter jeder Möglichkeit wartet",
     "holdOne": "Auch anhalten, wenn nur eine Möglichkeit bleibt",
     "gapChoose": "Lücken"
   },

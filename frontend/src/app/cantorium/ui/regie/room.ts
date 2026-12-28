@@ -22,6 +22,7 @@ import { REGIE } from '../../dsp/regie/constants';
 import { gentleEdits, scaledNotes, sizeOf, withoutNotes } from '../../dsp/regie/edits';
 import { heardBefore, phraseBefore, playedNotes, reactionOf, type Heard } from '../../dsp/regie/marks';
 import { differenceOf, fitPreference, strengthOf, weightsOf } from '../../dsp/regie/prefs';
+import { fittedTo, withFitted } from '../../dsp/regie/older';
 import { toggled, type Border } from '../../dsp/regie/places';
 import { moreNatural, nextPair, questionsOf, type OtherCut, type Question } from '../../dsp/regie/questions';
 import { remediesFor, type Remedy } from '../../dsp/regie/remedies';
@@ -203,13 +204,19 @@ export class ControlRoom {
     return t === null || id === undefined ? [] : [{ take: id, from: t.at, to: t.at + t.samples / Math.max(1, t.sampleRate), fadeMs: 10 }];
   }
 
+  /** The review, with entries from before the lines at their own line (`dsp/regie/older.ts`): only read so, written by the next step. */
+  private reviewNow(facts: Facts | null): ReviewDoc {
+    const review = reviewOf(this.store, this.trackId);
+    return facts === null ? review : withFitted(review, fittedTo(facts, review));
+  }
+
   /** The view (made again only when something it is made of changed); null while the analyses are opened. */
   view(): RoomView | null {
     const track = this.track(), facts = this.facts;
     if (track === null || facts === null) return null;
     const key = `${this.store.revision}:${this.factsKey}:${this.cutsKey}:${facts.takes.length}`;
     if (this.built.key === key && this.built.view !== null && this.built.view.facts === facts) return this.built.view;
-    const review = reviewOf(this.store, this.trackId), segments = this.segmentsNow(track), pref = this.pref();
+    const review = this.reviewNow(facts), segments = this.segmentsNow(track), pref = this.pref();
     const ids = this.takeIds();
     const isBuilt = (review.applied !== undefined || (track.comp !== undefined && track.comp.auto !== true)) && (review.known === undefined ? review.applied === undefined : ids.every((id) => review.known!.includes(id)));
     const base = { facts, comp: track.comp, segments, review };
@@ -409,7 +416,11 @@ export class ControlRoom {
 
   /* -- steps -------------------------------------------------------------------------------------------------------------------- */
 
-  private commit(change: ReviewChange): Promise<ReviewDoc> { return commitReview(this.store, this.trackId, change); }
+  /** One step. Entries from before the lines are put right in the same write, so locks and marks stay together, and Undo takes both back. */
+  private commit(change: ReviewChange): Promise<ReviewDoc> {
+    const facts = this.facts;
+    return commitReview(this.store, this.trackId, change, facts === null || change.quiet === true ? undefined : (now) => fittedTo(facts, now));
+  }
 
   private paced(kind: PaceKind, seconds: number): ReviewChange['set'] {
     return { pace: pacedWith(reviewOf(this.store, this.trackId), kind, seconds) };
@@ -607,7 +618,7 @@ export class ControlRoom {
 
   /** The entries of a place on the retake list, `done` or open, with these rounds more. */
   retakesWith(r: RetakePlace, state: 'open' | 'done' | 'dropped', rounds: number): NonNullable<ReviewChange['retakes']> {
-    const now = reviewOf(this.store, this.trackId), made = new Date().toISOString();
+    const now = this.reviewNow(this.facts), made = new Date().toISOString();
     const known = r.ids.map((id) => [id, now.retakes[id]] as const).filter((x): x is readonly [string, NonNullable<(typeof x)[1]>] => x[1] !== undefined);
     return known.length > 0
       ? Object.fromEntries(known.map(([id, x]) => [id, { ...x, state, rounds: x.rounds + rounds }]))

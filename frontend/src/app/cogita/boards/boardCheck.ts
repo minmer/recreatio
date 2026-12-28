@@ -12,12 +12,14 @@ import { labelOf } from '../schema';
 import type { Entity, KindDef, Lookup } from '../schema';
 import type { CogitaLibrary } from '../store';
 import type { ImportPlan } from '../json';
-import { BOARD_KEYS, ITEM_KEYS, LINK_KEYS, readBoard, type Board, type BoardItem } from './boardModel';
-import { FALLBACK, isBuiltIn, isTemplateRow, readTemplate, splitPlace, templateBook, templateOf, type BoardTemplate, type TemplateBook } from '../../pages/motion/scene/scheme/templates';
+import { AXIS_KEYS, BOARD_KEYS, INNER_KEYS, INSIDE_KEYS, ITEM_KEYS, LINK_KEYS, readBoard, type Board, type BoardItem } from './boardModel';
+import { ASIDE, FALLBACK, isBuiltIn, isTemplateRow, readTemplate, splitPlace, templateBook, templateOf, type BoardTemplate, type TemplateBook } from '../../pages/motion/scene/scheme/templates';
 import { checkScheme } from '../../pages/motion/scene/scheme/scheme';
 
 const NAMES_MAX = 8;
 const INSIDE_MAX = 5;
+/** A block is a part of the board: it may hold as much as a small board. */
+const FLAT_MAX = 7;
 
 export interface BoardChecks { readonly blocking: string[]; readonly warnings: string[] }
 
@@ -108,7 +110,9 @@ export function checkBoards(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds' |
 function unknownKeys(data: Readonly<Record<string, unknown>>, hint: (key: string, v?: Record<string, string | number>) => void): void {
   const strange = Object.keys(data).filter((k) => !k.startsWith('_') && !BOARD_KEYS.has(k));
   const rows = (key: string, allowed: ReadonlySet<string>) => (Array.isArray(data[key]) ? (data[key] as unknown[]) : []).filter(isObject).flatMap((x) => Object.keys(x).filter((k) => !allowed.has(k)).map((k) => `${key}.${k}`));
-  const all = [...new Set([...strange, ...rows('items', ITEM_KEYS), ...rows('links', LINK_KEYS)])];
+  const inside = (Array.isArray(data.items) ? data.items as unknown[] : []).filter(isObject).map((x) => x.inside).filter(isObject);
+  const within = inside.flatMap((x) => [...Object.keys(x).filter((k) => !INSIDE_KEYS.has(k)).map((k) => `inside.${k}`), ...(Array.isArray(x.items) ? x.items as unknown[] : []).filter(isObject).flatMap((i) => Object.keys(i).filter((k) => !INNER_KEYS.has(k)).map((k) => `inside.items.${k}`))]);
+  const all = [...new Set([...strange, ...rows('items', ITEM_KEYS), ...rows('links', LINK_KEYS), ...rows('columns', AXIS_KEYS), ...rows('rows', AXIS_KEYS), ...within])];
   if (all.length > 0) hint('unknownKeys', { list: some(all.map((k) => `"${k}"`)) });
 }
 
@@ -125,7 +129,9 @@ function insideOf(x: BoardItem, boards: ReadonlyMap<string, Board>, book: Templa
     seen.add(i.id);
   }
   if (inside.items.length === 0) hint('insideEmpty', { item: x.id });
-  if (inside.items.length > INSIDE_MAX) hint('insideMany', { item: x.id, count: inside.items.length, max: INSIDE_MAX });
+  const most = inside.flat === true ? FLAT_MAX : INSIDE_MAX;
+  if (inside.items.length > most) hint('insideMany', { item: x.id, count: inside.items.length, max: most });
+  if (x.place === ASIDE && inside.flat !== true) hint('asideInside', { item: x.id });
   if (book(inside.form) === undefined) hint('insideForm', { item: x.id, form: inside.form, fallback: FALLBACK });
   for (const l of inside.links) for (const end of [l.from, l.to]) if (!seen.has(end)) no('insideLink', { link: `${x.id}/${l.id}`, end });
 }

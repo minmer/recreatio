@@ -31,7 +31,7 @@ export type LessonStep =
   | { readonly kind: 'show'; readonly flow: string; readonly step: string; readonly entity: PublicEntity | null; readonly title: string | null; readonly scene?: StepScene }
   /* 2026-11-22 (I3) — `predict`: eine Vorhersage — die Klasse stimmt ab, die Verteilung und die Antwort der Klasse gelten, aber nichts zählt für den Fortschritt. */
   | { readonly kind: 'question'; readonly flow: string; readonly step: string; readonly card: Card; readonly data: Readonly<Record<string, unknown>> | null; readonly predict?: boolean }
-  | { readonly kind: 'choice' | 'chapters'; readonly flow: string; readonly step: string; readonly title: string | null; readonly options: readonly LessonOption[] }
+  | { readonly kind: 'choice' | 'chapters'; readonly flow: string; readonly step: string; readonly title: string | null; readonly options: readonly LessonOption[]; readonly ask?: string | false }
   | { readonly kind: 'other'; readonly flow: string; readonly step: string; readonly type: string }
   | { readonly kind: 'end'; readonly flow: string };
 

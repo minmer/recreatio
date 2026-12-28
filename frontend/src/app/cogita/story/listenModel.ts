@@ -438,3 +438,30 @@ export function stepsAhead(
   const then = [...new Set(next.flatMap(shownAfter))].filter((id) => id !== from && !next.includes(id)).slice(0, max);
   return { next, then };
 }
+
+/**
+ * 2026-12-28 (owner: "if there's a question in the story, you don't know what will be the next slide") — THE STEP THAT COMES FOR SURE
+ * after `from`: `null` at a step that waits for an answer, and where a condition leads to different steps or to the end. Only its
+ * sound may be laid ready; every other possible one is just opened.
+ */
+export function sureNext(
+  graph: { readonly nodes: readonly Pick<GraphNode, 'id' | 'type' | 'config'>[]; readonly edges: readonly { readonly from: string; readonly out: string; readonly to: string }[] },
+  from: string
+): string | null {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n] as const));
+  const start = byId.get(from);
+  if (start === undefined || isInteractionStep(start)) return null;
+  const reached = new Set<string | null>();
+  const seen = new Set<string>([from]);
+  const walk = (id: string) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const n = byId.get(id);
+    if (n !== undefined && SHOWN_TYPES.has(n.type)) { reached.add(id); return; }
+    const outs = graph.edges.filter((e) => e.from === id);
+    if (n === undefined || n.type === 'end' || outs.length === 0) { reached.add(null); return; }
+    for (const e of outs) walk(e.to);
+  };
+  for (const e of graph.edges) if (e.from === from) walk(e.to);
+  return reached.size === 1 ? [...reached][0]! : null;
+}

@@ -21,6 +21,7 @@ import { LINK_KINDS, mergeBoard, NOTE_KINDS } from './boardData';
 import { readStation, stationName, stationOverlaps } from './stations';
 import { strandKeysIn, strandsOf } from './strands';
 import { passageProblems, type PassageLook } from './passages/passageCheck';
+import { mainProblems } from './passages/homeCheck';
 import { mergeItems } from './proposals';
 
 export interface DocProblems { readonly errors: string[]; readonly warnings: string[] }
@@ -103,6 +104,7 @@ export function sermonDocProblems(list: readonly unknown[], base: ImportBase & {
       }
       const cycle = includeCycle(e.id, (id) => { const x = look.get(id); return x === undefined ? undefined : planOf(x.data).map((p) => ({ ...p, include: p.include === undefined ? undefined : look.get(p.include)?.id ?? p.include })); });
       if (cycle !== null) errors.push(t('sermonImport.includeCycle', { list: cycle.map((id) => { const x = look.get(id); return x === undefined ? id : titleOf(x); }).join(' → ') }));
+      if (options.boards !== undefined) warnings.push(...mainProblems(titleOf(e), d, options.boards));
       /* -- board -- */
       if (isObj(d.board)) {
         const groups = itemsOf(d.board, 'groups');

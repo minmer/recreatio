@@ -1,0 +1,133 @@
+/*
+ * THE GALLERY OF SERMONS (2026-12-28; `Showcase.tsx`). It stands on the page itself, without a frame (`styles/part-editor.css`): the order comes
+ * from size and white space, one colour comes from the picture of the series. Everything answers to the width of the module, never of the window.
+ */
+.ss { container: ss / inline-size; flex: 1 1 100%; width: 100%; min-width: 0; --ss-serif: var(--pg-title-font, Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif); }
+.ss, .ss .sp-accent { --ss-colour: var(--sermon-accent, var(--wk-accent)); }
+.ss-in { min-width: 0; outline: none; }
+.ss-all-of-it { display: grid; gap: var(--wk-space-7); min-width: 0; }
+.ss-all-of-it[hidden] { display: none; }
+.ss p, .ss h2, .ss h3, .ss h4, .ss ul { margin: 0; }
+.ss :where(.ss-all-of-it) ul { list-style: none; padding: 0; }
+.ss-head { font-size: var(--pg-module-title-size, var(--wk-text-md)); font-weight: 600; color: var(--pg-module-title-color, var(--wk-muted)); display: flex; align-items: center; min-height: 2.6rem; }
+.ss-all-of-it > .ss-head { margin-bottom: calc(var(--wk-space-5) * -1); }
+
+/* The picture goes to the edge; the button „full screen" lies on it. */
+.wk-card.wk-card-sermon-showcase:not([data-h='strip']) { padding-top: 0; }
+.wk-card.wk-card-sermon-showcase.has-full > .ss:first-child:not(.wk-card-title) { padding-right: 0; }
+
+/* -- Links: words, not buttons ------------------------------------------------------------------------------------------------------------- */
+.ss-title-way, .ss-over-way, .ss-ask { color: inherit; text-decoration: none; }
+.ss-title-way:hover, .ss-over-way:hover, .ss-row:hover .ss-row-title, .ss-ask:hover { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.16em; }
+.ss-quiet { padding: 0; border: 0; background: none; font: inherit; font-size: var(--wk-text-sm); color: var(--wk-muted); text-decoration: underline; text-decoration-color: var(--wk-line); text-underline-offset: 0.25em; cursor: pointer; }
+.ss-quiet:hover { color: var(--wk-ink); text-decoration-color: currentColor; }
+.ss a:focus-visible, .ss-quiet:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 3px; border-radius: var(--wk-radius-xs); }
+
+/* -- Pictures and what stands in their place --------------------------------------------------------------------------------------------------- */
+.ss-picture { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: var(--wk-radius-sm); background: var(--wk-soft); }
+.ss-picture > img, .ss-thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ss-plate { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--wk-space-3); text-align: center; font-family: var(--ss-serif); font-size: clamp(var(--wk-text-lg), 3cqi, var(--wk-text-2xl)); line-height: 1.2; color: var(--wk-ink-2); }
+.ss-plate small { font-size: var(--wk-text-md); color: var(--wk-muted); }
+
+/* -- The large one ------------------------------------------------------------------------------------------------------------------------------ */
+.ss-stage { display: grid; gap: var(--wk-space-5); min-width: 0; align-items: center; }
+.ss-seen { min-width: 0; }
+.ss-seen-way { display: block; }
+.ss-credit { padding-top: var(--wk-space-1); font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.ss-words { display: grid; gap: var(--wk-space-3); min-width: 0; justify-items: start; }
+.ss-over { display: flex; flex-wrap: wrap; gap: 0 var(--wk-space-3); font-size: var(--wk-text-sm); line-height: 1.4; color: var(--wk-muted); }
+.ss-over-way { color: var(--ss-colour); font-weight: 600; }
+.ss-title { font-family: var(--ss-serif); font-weight: 400; font-size: clamp(var(--wk-text-2xl), 1.1rem + 3cqi, 3.4rem); line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: break-word; max-width: 100%; }
+.ss-when, .ss-meta { display: flex; flex-wrap: wrap; gap: 0 var(--wk-space-3); font-size: var(--wk-text-sm); line-height: 1.5; color: var(--wk-muted); }
+.ss-says { font-family: var(--ss-serif); font-size: var(--wk-text-lg); line-height: 1.5; color: var(--wk-ink-2); max-width: 34em; text-wrap: pretty; }
+.ss-ways { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: center; }
+.ss-asks { display: grid; align-content: start; justify-items: start; gap: var(--wk-space-1); min-height: 3.4rem; font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.ss-asks.is-two { min-height: 5.2rem; }
+.ss-ask { font-family: var(--ss-serif); font-size: var(--wk-text-md); font-style: italic; color: var(--wk-ink); text-decoration: underline; text-decoration-color: var(--wk-line); text-underline-offset: 0.25em; }
+.ss-board { min-width: 0; }
+
+/* The recording: a round button, a line, the time. */
+.ss-player { margin-top: var(--wk-space-2); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--wk-space-3); align-items: center; width: 100%; max-width: 30rem; }
+.ss-play.wk-btn { width: 3.5rem; height: 3.5rem; min-height: 0; padding: 0; border-radius: var(--wk-radius-pill); background: var(--ss-colour); border-color: var(--ss-colour); color: var(--wk-surface); }
+.ss-play.wk-btn:hover:not(:disabled) { background: var(--ss-colour); border-color: var(--ss-colour); color: var(--wk-surface); filter: brightness(0.92); }
+.ss-play.wk-btn svg { width: 1.5rem; height: 1.5rem; }
+.ss-line { display: grid; gap: 0; min-width: 0; }
+.ss-line input[type="range"] { width: 100%; min-width: 0; margin: 0; min-height: var(--wk-control-h-sm); accent-color: var(--ss-colour); }
+.ss-time { font-size: var(--wk-text-sm); line-height: 1.4; min-height: 1.4em; color: var(--wk-muted); font-variant-numeric: tabular-nums; }
+
+/* Without a picture the title is the picture: larger, with a short line in the colour of the series. */
+.ss-stage.is-words .ss-title { font-size: clamp(var(--wk-text-2xl), 1rem + 4.6cqi, 4.4rem); max-width: 18em; }
+.ss-stage.is-words .ss-words::before { content: ''; width: 3.5rem; height: 3px; background: var(--ss-colour); }
+
+.ss-stage.is-strip { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--wk-space-2) var(--wk-space-6); }
+.is-strip .ss-words { gap: 0; flex: 1 1 16rem; }
+.is-strip .ss-title { font-size: var(--wk-text-lg); line-height: 1.3; }
+.is-strip .ss-player { flex: 0 1 18rem; width: auto; }
+.is-strip .ss-play.wk-btn { width: 2.75rem; height: 2.75rem; }
+
+/* -- Tiles ----------------------------------------------------------------------------------------------------------------------------------------- */
+.ss-gallery { display: grid; gap: var(--wk-space-7); min-width: 0; }
+.ss-tiles { display: grid; gap: var(--wk-space-7) var(--wk-space-6); align-items: start; }
+.ss-tile { display: grid; gap: var(--wk-space-3); min-width: 0; align-content: start; }
+.ss-tile-seen { display: block; min-width: 0; }
+.ss-tile-words { align-content: start; display: grid; gap: var(--wk-space-1); min-width: 0; }
+.ss-tile-title { font-family: var(--ss-serif); font-weight: 400; font-size: var(--wk-text-xl); line-height: 1.25; text-wrap: balance; overflow-wrap: break-word; }
+.ss-gallery:not([data-pictures]) .ss-tile { border-top: 1px solid var(--wk-line); padding-top: var(--wk-space-4); }
+
+.ss-rows { display: grid; }
+.ss-row { display: grid; gap: 0 var(--wk-space-4); padding: var(--wk-space-2) 0; color: inherit; text-decoration: none; min-width: 0; }
+.ss-row-title { line-height: 1.4; overflow-wrap: break-word; min-width: 0; }
+.ss-tile .ss-row-title { font-size: var(--wk-text-md); }
+.ss-rest { padding-top: var(--wk-space-2); }
+.ss-more, .ss-all { text-align: center; }
+
+/* -- The index ---------------------------------------------------------------------------------------------------------------------------------------- */
+.ss-index { display: grid; gap: var(--wk-space-6); }
+.ss-part { display: grid; gap: var(--wk-space-2) var(--wk-space-6); min-width: 0; padding-top: var(--wk-space-4); border-top: 1px solid var(--wk-line); }
+.ss-part-title { font-family: var(--ss-serif); font-weight: 400; font-size: var(--wk-text-xl); line-height: 1.3; text-wrap: balance; overflow-wrap: break-word; padding-top: var(--wk-space-1); }
+.ss-part-title.is-question { font-style: italic; }
+.ss-part .ss-row:where(.has-seen) { grid-template-columns: 4rem minmax(0, 1fr); align-items: center; }
+.ss-part .has-seen > .ss-thumb { grid-row: 1 / span 2; }
+.ss-part .has-seen > .ss-row-title { align-self: end; }
+.ss-part .has-seen > .ss-meta { align-self: start; }
+.ss-thumb { position: relative; overflow: hidden; width: 4rem; aspect-ratio: 1; border-radius: var(--wk-radius-xs); background: var(--wk-soft); }
+.ss-thumb .ss-plate { padding: 0; font-size: var(--wk-text-lg); line-height: 1.1; }
+.ss-thumb .ss-plate small { display: block; font-size: var(--wk-text-xs); }
+
+.ss-calm { display: grid; gap: var(--wk-space-3); justify-items: start; padding-block: var(--wk-space-5); }
+.ss-calm > p, p.ss-calm { font-family: var(--ss-serif); font-size: var(--wk-text-lg); color: var(--wk-muted); }
+
+/* -- By the width of the module --------------------------------------------------------------------------------------------------------------------- */
+/* narrow: a picture beside its words, so a hand moves past many */
+@container ss (max-width: 34rem) {
+  .ss-all-of-it, .ss-gallery { gap: var(--wk-space-6); }
+  .ss-tiles { gap: var(--wk-space-5); }
+  .ss-gallery[data-pictures] .ss-tile { grid-template-columns: 6rem minmax(0, 1fr); gap: var(--wk-space-4); }
+  .ss-gallery[data-pictures] .ss-tile .ss-picture { aspect-ratio: 1; }
+  .ss-tile-title { font-size: var(--wk-text-lg); }
+  .ss-tile .ss-plate { font-size: var(--wk-text-md); padding: var(--wk-space-1); }
+}
+@container ss (min-width: 34rem) {
+  .ss-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }
+  /* several sermons of one series lie across two places, the picture beside their titles: a row stays as high as one picture */
+  .ss-tile.is-series { grid-column: span 2; }
+  .ss-gallery[data-pictures] .ss-tile.is-series { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--wk-space-6); }
+}
+@container ss (min-width: 46rem) {
+  .ss-stage:not(.is-words):not(.is-strip) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--wk-space-6); }
+  .ss-board { grid-column: 1 / -1; }
+  .ss-part { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+@container ss (min-width: 60rem) {
+  .ss-all-of-it, .ss-gallery { gap: calc(var(--wk-space-8) * 1.25); }
+  .ss-stage:not(.is-words):not(.is-strip) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--wk-space-7); }
+  .ss-seen .ss-picture { aspect-ratio: 3 / 2; }
+  .ss-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* only series: two beside each other, each with its picture and its titles */
+  .ss-gallery[data-show-group='series'] .ss-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ss-gallery[data-show-group='series'] .ss-tile.is-series { grid-column: auto; }
+  .ss-part .ss-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--wk-space-6); }
+}
+@container ss (min-width: 90rem) {
+  .ss-gallery:not([data-show-group='series']) .ss-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

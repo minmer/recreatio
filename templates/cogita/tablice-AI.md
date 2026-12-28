@@ -2,7 +2,23 @@
 
 *Guide `guide-boards` for every AI that builds boards for Recreatio: from the relation between things, to the template, to the drawing. For a sermon read `guide-sermon` first.*
 
-**The order never changes.** First: *how are these things connected?* Then: *which template says exactly that?* Only then: *how does it look?* Whoever starts with the look ends with a star every time.
+**You describe structure, never position.** If you catch yourself thinking "this should stand on the left", ask which relation you mean and name that. The app arranges the same structure on a phone, sideways, on a desktop and on a wall.
+
+| Belongs into the file | Never into the file |
+|---|---|
+| the form: the kind of relation (two ways, a table, a chain …) | x, y, rows or columns of the screen, sizes, line breaks |
+| the role a thing has in that form (`way`, `later`, `claim`) | "left", "right", "above" as a place on the screen |
+| connections: from, to, kind, the word on them | the course of a line, where its word sits |
+| what weighs most (`weight`), what is only an aside (`aside`) | font size, colour, distance |
+| the order in which it is to be read: the order of the items | a position of the camera |
+
+A number stands only where the number **is** the meaning: `at` is a date on `time`, a degree on `scale`, two measures on `field`. The names `left` and `right` in `poles`, `overlap` and `scale` are the roles of two sides; on a narrow screen they may stand one above the other.
+
+| The same on every screen | Free to change |
+|---|---|
+| the order of reading · what belongs together · every connection, its direction and its word · the levels and what weighs most · what can be opened | along or down · beside or beneath each other · line breaks · size |
+
+**The order of work never changes either.** First: *how are these things connected?* Then: *which template says exactly that?* Only then: *how does it look?* Whoever starts with the look ends with a star every time.
 
 | Part | |
 |---|---|
@@ -39,6 +55,7 @@ Marked **[R]**: rests on research or a standard (part 9). Marked **[H]**: taken 
 
 - The linguists' list of relations between parts of a text is close to this (evidence, concession, condition, purpose, contrast, sequence …). **[R1]** It also says something useful: most relations have a **main** and a **serving** side. Draw them unequal. A few (contrast, sequence, list) join equals. Draw these equal.
 - A connection has a verb. If you cannot say the sentence *"A … B"* with a verb, there is no connection yet, only a line. **[R2]**
+- **Every connection must be readable as a sentence** along its arrow: *thing, word, thing*. "Rain **fills** the well." If the sign needs an explanation, write the word.
 
 ## 2. From the connection to the template
 
@@ -53,7 +70,8 @@ Say the board in **one sentence with one verb**. Then ask, from the top; the fir
 7. Is one **in** the other? → `whole`, `layers`, `tree`
 8. Is something **claimed and defended**? → `argument`, `question`
 9. Do **persons** act on each other? → `persons`
-10. Only a subject with its sides? → `centre`, `row`
+10. Several different connections, each with its own word, as in the thought of a whole sermon? → `net`
+11. Only a subject with its sides? → `centre`, `row`
 
 `centre` comes last on purpose. A star says only "all this belongs here", the weakest of all statements.
 
@@ -61,6 +79,8 @@ Say the board in **one sentence with one verb**. Then ask, from the top; the fir
 - *Swap test:* exchange two elements. If nothing changes and the template promises an order, it is the wrong one.
 - *Cover test:* cover all words. Does the shape alone still say what kind of thought this is?
 - *Sentence test:* read the board aloud along its lines. Does it give sentences the author would say?
+
+**Unlike things never stand in one list.** Two ways and "how to say it" are no three ways. Either two blocks (`flat`, below) or a child.
 
 ---
 
@@ -156,7 +176,7 @@ A–B–C–B′–A′: matching steps are indented alike and joined by a brack
 ### F. Reasoning
 
 **`argument` · a claim that is defended**
-Claim on top; grounds beneath it, each with its source; objections from the side, each with its reply; what I **grant** is shown openly ("true, but"). Small: claim and strongest ground. Movement: an objection comes in from the side, the reply answers it at its place.
+Claim on top; grounds beneath it, each with its source; objections from the side, each with its reply; what I **grant** is shown openly ("true, but"). The app writes the small words *reason, objection, answer, granted* itself, in the language of the page; your `role` on the item replaces them. Small: claim and strongest ground. Movement: an objection comes in from the side, the reply answers it at its place.
 
 **`question` · a question and its answer in steps**
 Question; what is usually said; what is missing in that; the answer; what follows for us. Small: question and answer. For the sermon that keeps a question open for long.
@@ -173,9 +193,72 @@ Persons as names, the verb **on** the arrow. What holds between them stands on a
 ```
 Places: persons (two to four), acts, `between`. Small: the persons and the one act. Movement: the arrow grows in the direction of the act, then the answer.
 
-### H. When nothing fits
+### H. The whole of a sermon, and when nothing fits
 
-`outline` for a structure without a drawing yet, `net` for freely named connections. More than about seven connections in a `net` mean that two boards are hiding in it.
+**`net` · things, and the words between them**
+The usual **main board of a sermon**: its thought in five to seven things. The app finds the longest way along the arrows and lays it along the screen; what hangs on one of its things stands beside it. So give the arrows their direction, and give each connection the word that makes it a sentence. A connection without a `label` gets the word of its kind. A child shows its name and its `short`. More than about seven connections mean that two boards are hiding in it.
+
+*Work opens the ground. The ground bears the harvest. The harvest is enough for everybody. The fence protects the harvest.*
+
+```json boards
+{ "boards": [
+  { "ref": "@tab/ogrod", "name": "Wspólny ogród", "short": "Kto pracuje razem, temu starcza", "about": ["@zag/ogrod"], "depth": 1,
+    "form": "net", "items": [
+      { "id": "praca", "place": "thing", "card": "@mysl/praca" },
+      { "id": "ziemia", "place": "thing", "card": "@mysl/ziemia" },
+      { "id": "plon", "place": "thing", "board": "@tab/plon" },
+      { "id": "wszyscy", "place": "thing", "card": "@mysl/starcza-wszystkim", "weight": "main" },
+      { "id": "plot", "place": "thing", "board": "@tab/plot" },
+      { "id": "przyklady", "place": "aside", "board": "@tab/ogrody", "label": "Przykłady" } ],
+    "links": [
+      { "id": "otwiera", "from": "praca", "to": "ziemia", "kind": "leads-to", "label": "otwiera" },
+      { "id": "rodzi", "from": "ziemia", "to": "plon", "kind": "leads-to", "label": "rodzi" },
+      { "id": "dla", "from": "plon", "to": "wszyscy", "kind": "leads-to", "label": "starcza dla" },
+      { "id": "chroni", "from": "plot", "to": "plon", "kind": "does", "label": "chroni" } ] },
+  { "ref": "@tab/plon", "name": "Plon", "short": "Co z zebranego idzie na stół, a co do ziemi", "about": ["@zag/ogrod"], "depth": 2,
+    "form": "table",
+    "columns": [ { "id": "zebrane", "name": "zebrane" }, { "id": "stol", "name": "na stół", "sign": "=" }, { "id": "siew", "name": "na siew", "sign": "+" } ],
+    "rows": [ { "id": "zawsze", "name": "Zawsze" }, { "id": "sucho", "name": "W suchy rok" } ],
+    "items": [
+      { "id": "a", "place": "zawsze/zebrane", "card": "@mysl/caly-zbior" },
+      { "id": "b", "place": "zawsze/stol", "card": "@mysl/chleb" },
+      { "id": "c", "place": "zawsze/siew", "card": "@mysl/ziarno" },
+      { "id": "d", "place": "sucho/zebrane", "card": "@mysl/pol-zbioru" },
+      { "id": "e", "place": "sucho/stol", "card": "@mysl/chudy-chleb" },
+      { "id": "f", "place": "sucho/siew", "card": "@mysl/to-samo-ziarno" } ] },
+  { "ref": "@tab/plot", "name": "Płot", "short": "Chroni, ale może też dzielić", "about": ["@zag/ogrod"], "depth": 2,
+    "form": "ways", "items": [
+      { "id": "granica", "place": "situation", "card": "@mysl/granica" },
+      { "id": "furtka", "place": "way", "card": "@mysl/furtka" },
+      { "id": "mur", "place": "way", "card": "@mysl/mur" },
+      { "id": "sasiad", "place": "later/furtka", "card": "@mysl/sasiad-wchodzi" },
+      { "id": "sam", "place": "later/mur", "card": "@mysl/zostaje-sam" },
+      { "id": "rozmowa", "board": "@tab/rozmowa-o-plocie",
+        "inside": { "form": "chain", "flat": true, "items": [ { "id": "p", "of": "pytam" }, { "id": "s", "of": "slucham" }, { "id": "u", "of": "umowa" } ] } } ] },
+  { "ref": "@tab/rozmowa-o-plocie", "name": "Jak o tym rozmawiać", "short": "Najpierw pytanie, potem deski", "about": ["@zag/ogrod"], "depth": 3,
+    "form": "chain", "items": [
+      { "id": "pytam", "place": "step", "card": "@mysl/zapytac" }, { "id": "slucham", "place": "step", "card": "@mysl/wysluchac" }, { "id": "umowa", "place": "step", "card": "@mysl/umowic-sie" } ] },
+  { "ref": "@tab/ogrody", "name": "Przykłady wspólnych ogrodów", "short": "Każdy ma swój ogród", "about": ["@zag/ogrod"], "depth": 2,
+    "form": "match", "signs": false, "items": [
+      { "id": "kuchnia", "place": "picture", "card": "@mysl/kuchnia" }, { "id": "zmywanie", "place": "meaning/kuchnia", "card": "@mysl/kto-zmywa" },
+      { "id": "chor", "place": "picture", "card": "@mysl/chor" }, { "id": "glosy", "place": "meaning/chor", "card": "@mysl/kto-slucha" } ] } ] }
+```
+
+**`outline`** is for a structure without a drawing yet.
+
+### I. What every form can carry
+
+All five stand in the example above.
+
+| In the file | Says | How it is seen |
+|---|---|---|
+| `"weight": "main"` on one item | this weighs most; at most one on a board | one step larger. Without it nothing is larger; the app does not guess |
+| `"place": "aside"` on an item with a `card` or a `board` | this stands behind the thought: examples, a source, a side subject; at most two on a board | a quiet name after everything else, without a line; a `board` opens on a tap |
+| `"inside": { …, "flat": true }` on a child | a second or third small block of **this** board; the item needs no `place`; at most three blocks with the own form | its name as a small heading, its elements as large as those of the board; nothing opens, and it is no board to go to |
+| `"sign": "+"` or `"="` on a column of a `table` | the sign between this column and the one before | the rows are read across: *harvest = bread + seed*. A second row shows one case of it |
+| `"signs": false` on a board (or in its `inside`) | the form leaves out the sign it sets between its pairs | `match` without ≙ in every row: for a plain list of pairs |
+
+**Examples stand behind, not on the board.** An example or a comparison from daily life is not the thought. The board says the sentence it stands for (`znaczy` of its card); beside it stands one quiet word, "Examples", as `aside`, and behind that a list (`outline` or `match`). When the author tells one, the board does not move: the passage points at the `aside`, and the concrete word (`own`) appears beneath the board. If you need a third "way" to put the examples somewhere, you need an `aside`.
 
 ### The forms with their places, as the app has them
 
@@ -218,7 +301,7 @@ A template may hold others: a table cell a chain, a word a branch, a pole a list
 - These signs are the ones used by hand on a blackboard. **[H]** Keep their meanings the same on every board.
 - **At most three kinds of arrow on one board.**
 - An arrow can point, describe an action, connect or annotate. **[R7]** The reader must see which. Therefore annotations (a line from a word to its note) are the thinnest and have a **dot**, never a head.
-- Label the line when the verb is not obvious: one to three words, on the line, on a small gap in it.
+- Label the line when the verb is not obvious: one to three words, on the line, on a small gap in it. Whoever has to learn a sign before he understands the board does not understand it.
 - A line leaves and arrives in the middle of a side, crosses no word, and bends at most twice. Lines with the same target share their last piece.
 - Head: small, open, as long as about two line widths times three. A filled triangle shouts.
 - **Marks on words:** underline = this word matters · second colour = it returns elsewhere · ring = look here · strike = not this. One kind of mark per board and purpose.
@@ -232,11 +315,12 @@ A template may hold others: a table cell a chain, a word a branch, a pole a list
 | Role | Face | Size | Weight |
 |---|---|---|---|
 | subject | serif | 2.2 | semibold |
-| heading in a template, name of a child | serif | 1.45 | semibold |
+| what weighs most (`weight`), one per board | serif | 1.8 | semibold |
+| heading in a template, and all things of a level as soon as one of them is a child | serif | 1.45 | semibold |
 | element | sans | 1 | regular |
 | note, verb on a line, row question | sans | 0.8 | regular, muted |
 
-- 1 = 14 px on a phone, 16 px on a desktop, before zooming; on the big screen as large as fits. Never more than these four sizes at once: the eye must recognise the level at once.
+- 1 = 14 px on a phone, 16 px on a desktop, before zooming; on the big screen as large as fits. Never more sizes than these: the eye must recognise the level at once. The same rank has the same look, whether a card or a child; that something opens is said by a small chevron only.
 - **Words that are quoted** (Scripture, a Father) in the serif, with their place in the note size. **My words** in the sans. So one sees without quotation marks who speaks.
 - Greek and Hebrew in a face that has them; Hebrew runs from right to left, also inside `words`. Transliteration beneath, in the note size.
 - Two weights, no capitals for whole words (Polish and German need their letters), italics only for foreign words.
@@ -248,14 +332,14 @@ A template may hold others: a table cell a chain, a word a branch, a pole a list
 - **Ink, muted ink, one accent.** Most boards need no more.
 - **A colour is a name, not decoration.** On the physics board every quantity is blue and every unit red, in every line; so one follows it through the whole calculation. **[H]** In `words`, `callout`, `root`, `derive`: each traced thing has its colour wherever it stands, at most four.
 - **Green and red** only for good and price, on the single element, never on a whole side, always with a sign (+ / −).
-- **Now being spoken:** a soft surface behind the element, not another text colour.
-- Said, not said, proposal: by strength and a small sign, not by colour.
+- **Now being spoken:** the words in the accent colour, and a thin line that grows beneath them from left to right. No surface, no frame. Usually one to three elements at a time.
+- Whether something is new, or was not said in this sermon, is never drawn on the board that people see. The author sees it in the check; everybody finds "not said in this sermon" as words in the small box of an element.
 - Contrast at least 4.5 : 1 for words and 3 : 1 for lines and signs that carry meaning; nothing by colour alone. **[R8]** In both modes.
 
 ### Space
 
 - Nearness is the first connection. What belongs together stands closer than what does not, at least 1 : 2. Often that replaces a line.
-- Five to seven own elements on a main board (a child counts as one), three or four of a child within its parent. More: split.
+- Five to seven own elements on a main board (a child counts as one, the elements of a flat block count as own), three or four of a child within its parent. More: split.
 - Reading runs from left to right and top to bottom; put cause before effect, before after after. Up is more, higher, earlier in rank; down is consequence or depth. Never against it.
 - Do not fill the empty place. If one column is short, that is a statement.
 - The whole thought stays visible on one board, as good blackboards keep the whole lesson. **[R9]**
@@ -283,8 +367,9 @@ A template may hold others: a table cell a chain, a word a branch, a pole a list
 
 **How**
 
-- **Travelling takes about a second.** In studies one second per stage was better than half of one, and viewers preferred the calmer version. **[R10]** Small things (a mark, a hover) 100 to 200 ms. **[R11]** The camera keeps rule W1.
-- **In simple stages,** not everything at once, but no long choreography either: many stages made people worse. **[R10]** For opening a child: what does not come along leaves → what is the same travels → the new appears.
+- **Nothing moves when a board arrives:** the whole structure stands there. A form moves **once, when its element is spoken of for the first time**, and only this element with its connection. Later it is only marked. On a board without a sermon the button "Show the movement" plays it once in the order of reading.
+- **From one board to another takes a second and a half per level.** In studies one second per stage was better than half of one, and viewers preferred the calmer version. **[R10]** Small things (a hover) 100 to 200 ms. **[R11]** The camera keeps rule W1.
+- **Going in is coming nearer, going out is stepping back.** The thing we go into is marked; then it travels and becomes the title, the rest moves away from it, and the new comes out of it. The name of the parent becomes the small way back above. Many stages made people worse **[R10]**, so there are no others.
 - People can follow only about four to six independent things. **[R10]** So siblings travel **as one group**, with the same direction and speed.
 - Straight ways, gentle start and stop, no turning, no bouncing, nothing passes over a word that is being read.
 - While someone speaks, the movement comes **with** the words, not after. **[R12]**
@@ -300,7 +385,9 @@ A template may hold others: a table cell a chain, a word a branch, a pole a list
 
 A starting point, never a rule. Where this table and the questions of part 2 lead to different templates, part 2 decides. The question is always: what is the centre of **this** one?
 
-| The sermon | Main board | Beside it |
+**The main board of the sermon** is nearly always a `net`: its whole thought in five to seven things and the words between them (`guide-sermon`, step 5). The table is for its centre, which is one of these things and opens as a child; a short sermon with one thought may take that form as its main board.
+
+| The sermon | Its centre | Beside it |
 |---|---|---|
 | one verse | `words` or `callout` | `root` for a word, `match` for its fulfilment |
 | a Gospel scene | `turn` or `persons` | the readings as `match`, the application as `question` |
@@ -315,7 +402,7 @@ A starting point, never a rule. Where this table and the questions of part 2 lea
 | a saint, a history | `time`, `turn` | `lanes`, `persons` |
 | a retreat day | `centre` of the day | the talks as children |
 
-**A move within a sermon** is usually one child: provocation and resolution → `instead` · story → `turn` · comparison from daily life → `match` or `ways` · "some say" → `argument` · "how did we get there" → `chain` · appeal → the last step, visibly for *us*.
+**A move within a sermon** is usually one child: provocation and resolution → `instead` · story → `turn` · comparison from daily life → an `aside` with a list · "some say" → `argument` · "how did we get there" → `chain` · appeal → the last step, visibly for *us*.
 
 **How a child changes in its parent, example.** Alone, "How one slips into it" is a `chain` of four steps. In "A free yes" it stands as **one** row of a table with only its first and last step, and a line from "never decided" to "decided" on the other side. That line exists only there.
 
@@ -323,7 +410,7 @@ A starting point, never a rule. Where this table and the questions of part 2 lea
 
 ## 8. A few layouts, many templates
 
-*(For whoever builds or extends the app, and for whoever adds a template.)* There are about ten layouts that measure words and know their connections. A template is **data**: name, places, layout, options, default relation, default movement. So a new one can be added by an import without code: a row of `boards` with `template` and `layout` instead of `items`. A built-in name is never replaced, so take a new one. What the row leaves out comes from the nearest built-in template of the same layout.
+*(For whoever builds or extends the app, and for whoever adds a template.)* There are about ten layouts that measure words and know their connections. A template is **data**: name, places, layout, options, default relation, default movement. So a new one can be added by an import without code: a row of `boards` with `template` and `layout` instead of `items`. A built-in name is never replaced, so take a new one. What the row leaves out comes from the nearest built-in template of the same layout (the one with the most places in common). `movement` is one of `grow`, `split`, `join`, `line-up`, `take-the-place`, `exchange`, `glide`, `lift`, `come-in`, `mark`, `none`; an unknown word only marks. `family` (`order`, `cause`, `comparison`, `belonging`, `reasoning`, `persons`, `text`) says under which heading the form stands in "The language of the boards".
 
 | Layout | Carries |
 |---|---|
@@ -347,10 +434,10 @@ A starting point, never a rule. Where this table and the questions of part 2 lea
   "narrow": "stack", "inside": ["middle"], "movement": "join" }
 ```
 
-- **Phone:** every template says how it stands in a narrow place: `lanes` stay beside each other as long as the words allow, `table` with three things turns its questions into headings, `ways` stay beside each other, `poles` stand one above the other with the middle between them, `words` scroll part by part with the whole sentence always on top.
-- The layout knows the connections **before** it places anything: what is connected faces its partner, and siblings are ordered so that lines do not cross.
+- **Phone:** every template says how it stands in a narrow place, always in the same order of reading: `net` runs down instead of along, `table` with three things turns its questions into headings, `ways` stay beside each other as long as the words allow, `poles` stand one above the other with the middle between them, flat blocks stand beneath each other.
+- The layout knows the connections **before** it places anything: what is connected faces its partner, and lines cross nothing where there is any order without crossing.
 - An unknown form is drawn as `outline` and named by the check; nothing is lost.
-- `check_import` stops: an item, a connection, a card or a board that points nowhere. It warns: more than three kinds of arrow; an arrow in a `row` or `table`; a connection without a known kind; more than seven own elements; an element longer than three lines; `centre` where the connections say something stronger; and, from a trial drawing on a phone, held upright and sideways, and on a desktop: words that lie on each other, words that become too small, lines that run through words.
+- `check_import` stops: an item, a connection, a card or a board that points nowhere. It warns: a key it does not know (also every kind of position); more than two `aside`, three blocks or one `weight`; more than three kinds of arrow; an arrow in a `row` or `table`; a connection without a known kind; more than seven own elements; an element longer than three lines; `centre` where the connections say something stronger; and, from a trial drawing on a phone, held upright and sideways, and on a desktop: words that lie on each other, words that become too small, lines that run through words.
 
 ---
 
@@ -412,13 +499,14 @@ Most of this research was done with charts, machines and lessons, not with sermo
 | `name`, `short` | the title, and the thought in one sentence |
 | `about` | the issues it treats; `depth` 1 simple, 2 closer, 3 in full |
 | `form`, `up` | the template; `"up": true`: stairs that rise |
-| `columns`, `rows` | for `table`: `[{ "id", "name" }]`, the place of a cell is `row/column` |
-| `items` | `id`, `place`, and one of `card`, `board`, `part` (a piece of the text itself, for `words`, `callout`, `phrases`); also `label` (other words here), `role` (a small word above), `at` (scale, time), `level` and `joint` (in `phrases`: how deep, and the small word in front) |
-| `inside` | on an item with `board`: how the child looks here: `form`, `items` with `of` = the item of the child, `links` |
+| `columns`, `rows` | for `table`: `[{ "id", "name" }]`, the place of a cell is `row/column`; `sign` on a column: "+" or "=" before it |
+| `signs` | `false`: without the sign the form sets between its pairs |
+| `items` | `id`, `place`, and one of `card`, `board`, `part` (a piece of the text itself, for `words`, `callout`, `phrases`); also `label` (other words here), `role` (a small word above), `at` (scale, time), `level` and `joint` (in `phrases`: how deep, and the small word in front), `weight` (`"main"`: weighs most). The place `aside` exists in every form |
+| `inside` | on an item with `board`: how the child looks here: `form`, `items` with `of` = the item of the child, `links`; `flat`: a block of this board |
 | `links` | `id`, `from`, `to` (an item, or `item/element of inside`), `kind`, `label`. Only connections **beyond** the form: what the form itself says (the steps of a `chain`, the two sides of `poles`, claim and grounds) it draws alone |
 | `variants` | the same board with other words: `[{ "id", "name", "labels": { "<item>": "…" } }]` |
 
-Without `inside` a child shows its title, its `short` and at most its first three or four elements.
+Without `inside` a child shows its title, its `short` and at most its first four elements; in a `net` only its title and its `short`; as an `aside` only its name.
 
 ```json boards
 { "boards": [

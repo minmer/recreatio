@@ -374,6 +374,17 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
   const docTitle = (kind: DocKind, id: string): string => t('worldChecks.layer.doc', { kind: DOC_LABEL[kind], name: quoted(state.docRef(kind, id).label) });
   const nameOfEntity = (id: string): string => (state.entity(id) === undefined ? id : quoted(state.ref(id).label));
 
+  /* 2026-12-28 — a question only predicted ("predict": true on every step that asks it) counts nowhere on purpose: it has a right answer, but needs no group. */
+  const steps = { predicted: new Set<string>(), counted: new Set<string>() };
+  for (const f of state.docs('flow')) {
+    const graph = isObject(f.data.graph) ? f.data.graph : {};
+    for (const n of Array.isArray(graph.nodes) ? graph.nodes : []) {
+      if (!isObject(n) || n.type !== 'question' || !isObject(n.config)) continue;
+      const q = state.question(str(n.config.of) || str(n.config.card));
+      if (q !== undefined) (n.config.predict === true ? steps.predicted : steps.counted).add(q.id);
+    }
+  }
+
   /* -- Gebundene Fragen ------------------------------------------------------------------------------------------------------ */
   for (const q of state.questions) {
     if (!isBoundScope(q.scope) || !state.own(q.id)) continue;
@@ -389,6 +400,7 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     if (!hasCorrectAnswer(q.data)) continue;
     /* 2026-12-26 — a vote written before that day may carry `"correct": []`: without a group it stays a vote, nothing blocks its file. */
     if (q.group === undefined && noneRight(q.data)) continue;
+    if (q.group === undefined && steps.predicted.has(q.id) && !steps.counted.has(q.id)) continue;
     /*
       2026-12-23 (WORKSHEET S9, order §9.3) — A QUESTION OF A LABORATORY (bound to a worksheet) may be linked with nothing or with a group
       that has no normal question: then it counts only in its laboratory, or its group cannot be reviewed outside. Said as a note (same

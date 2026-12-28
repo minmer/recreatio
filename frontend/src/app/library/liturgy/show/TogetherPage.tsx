@@ -1,8 +1,9 @@
 /**
  * 2026-12-27 — `#/razem` („Together", documentation/LITURGY.md): with a link or the short code the page of whoever follows, without an account; in the tab
- * that started it the page of the leader. Both read the same stream; the leader writes the place.
+ * that started it the page of the leader. Both read the same stream; the leader writes the place. 2026-12-28 („Share by link"): a document without a leader
+ * (`doc.own`) opens on `OwnPage` — read freely, with the same screen view; sheet music comes page by page (`sheetBook.ts`).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { fromBase64Url } from '../../../core/crypto';
 import { fmtDate, useT } from '../../../core/i18n';
@@ -12,11 +13,14 @@ import { Icon } from '../../../ui/icons';
 import { Loading } from '../../../ui/Loading';
 import { Modal } from '../../../ui/Modal';
 import { QrCode } from '../../../ui/QrCode';
+import { Segment } from '../../../ui/Segment';
 import { Switch } from '../../../ui/Switch';
 import { useWakeLock } from '../../../ui/wakeLock';
 import { DocView } from './DocView';
-import { ShowScreen } from './ShowScreen';
-import { placeIn, samePlace, START, stepAfter, type Place, type ShowDoc } from './steps';
+import { partTitle, ShowScreen } from './ShowScreen';
+import { linkBook, type SheetBook } from './sheetBook';
+import { SheetPages, sheetName } from './SheetView';
+import { placeIn, samePlace, START, whereAfter, type Place, type SheetPlace, type ShowDoc } from './steps';
 import { CODE_LENGTH, endTogether, enterByCode, invited, justStarted, keepLead, leading, linkOf, placeSender, plainCode, readStream, spacedCode, TOGETHER, type Lead, type Now, type Ticket } from './together';
 
 const TICKETS = 'recreatio:cogita:tickets';
@@ -74,6 +78,15 @@ function useStream(sessionId: string, cred: Credentials, key: Uint8Array | null,
   return stream;
 }
 
+/** The sheet music of this link, closed with the page. */
+function useLinkBook(doc: ShowDoc | null, sessionId: string, key: Uint8Array | null, cred: Credentials): SheetBook | null {
+  const sheets = doc?.sheets;
+  const book = useMemo(() => (sheets === undefined || sheets.length === 0 || key === null ? null : linkBook(sheets, sessionId, key, cred)), [sheets, sessionId, key, cred]);
+  useEffect(() => () => book?.close(), [book]);
+  return book;
+}
+const hasWords = (doc: ShowDoc): boolean => doc.parts.some((p) => p.steps.length > 0);
+
 /** `#/razem`. */
 export function TogetherPage() {
   const [hash, setHash] = useState(() => window.location.hash);
@@ -121,12 +134,13 @@ function CodeForm({ onTicket }: { onTicket: (ticket: Ticket) => void }) {
 
 /* -- Following -------------------------------------------------------------------------------------- */
 
-interface Look { readonly size: number; readonly dark: boolean | null; readonly explain: boolean }
+interface Look { readonly size: number; readonly zoom: number; readonly dark: boolean | null; readonly explain: boolean }
 const LOOK = 'recreatio.together.look';
 const SIZES = [0.85, 1, 1.15, 1.35, 1.6, 1.9, 2.3];
+const ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3];
 const sizeOf = (look: Look) => ({ '--doc-size': SIZES[look.size] }) as CSSProperties;
 function readLook(): Look {
-  try { const l = JSON.parse(localStorage.getItem(LOOK) ?? '{}') as Partial<Look>; return { size: SIZES[l.size ?? 1] === undefined ? 1 : l.size ?? 1, dark: typeof l.dark === 'boolean' ? l.dark : null, explain: l.explain === true }; } catch { return { size: 1, dark: null, explain: false }; }
+  try { const l = JSON.parse(localStorage.getItem(LOOK) ?? '{}') as Partial<Look>; return { size: SIZES[l.size ?? 1] === undefined ? 1 : l.size ?? 1, zoom: ZOOMS[l.zoom ?? 0] === undefined ? 0 : l.zoom ?? 0, dark: typeof l.dark === 'boolean' ? l.dark : null, explain: l.explain === true }; } catch { return { size: 1, zoom: 0, dark: null, explain: false }; }
 }
 
 function FollowPage({ ticket, screen, onOther }: { ticket: Ticket; screen: boolean; onOther: () => void }) {
@@ -134,10 +148,13 @@ function FollowPage({ ticket, screen, onOther }: { ticket: Ticket; screen: boole
   const cred = useMemo<Credentials>(() => ({ join: ticket.join, participant: participantId(ticket.sessionId) }), [ticket]);
   const stream = useStream(ticket.sessionId, cred, ticket.key, true);
   const [look, setLook] = useState(readLook), [open, setOpen] = useState(false);
+  const book = useLinkBook(stream.doc, ticket.sessionId, ticket.key, cred);
   const change = (next: Partial<Look>) => setLook((was) => { const now = { ...was, ...next }; try { localStorage.setItem(LOOK, JSON.stringify(now)); } catch { /* this time only */ } return now; });
   useWakeLock(stream.phase === 'here');
   const over = stream.phase === 'over';
   useEffect(() => { if (over) dropTicket(ticket.sessionId); }, [over, ticket.sessionId]);
+  const wasOwn = useRef(false);
+  if (stream.doc !== null) wasOwn.current = stream.doc.own === true;
   /* Dark or light only here, only as long as this page stands. */
   useEffect(() => {
     if (look.dark === null || screen) return undefined;
@@ -146,27 +163,69 @@ function FollowPage({ ticket, screen, onOther }: { ticket: Ticket; screen: boole
     return () => { if (was === undefined) delete root.dataset.mode; else root.dataset.mode = was; };
   }, [look.dark, screen]);
 
-  if (over) return <div className="lit-follow" data-together-over=""><p className="wk-note" role="status">{t('liturgy.together.over')}</p><button type="button" className="wk-btn wk-btn-quiet" onClick={() => { window.history.replaceState(null, '', `#/${TOGETHER}`); onOther(); }}>{t('liturgy.together.other')}</button></div>;
+  if (over) return <div className="lit-follow" data-together-over=""><p className="wk-note" role="status">{t(wasOwn.current ? 'liturgy.share.over' : 'liturgy.together.over')}</p><button type="button" className="wk-btn wk-btn-quiet" onClick={() => { window.history.replaceState(null, '', `#/${TOGETHER}`); onOther(); }}>{t('liturgy.together.other')}</button></div>;
   if (stream.phase === 'full') return <p className="wk-note" role="status" data-together-full="">{t('liturgy.together.full')}</p>;
   if (stream.doc === null) return <Loading label={t('liturgy.together.opening')} />;
-  const place = stream.now === null ? START : stream.now.place;
-  if (screen) return <ShowScreen doc={stream.doc} place={place} mark={stream.now?.mark === true} paused={stream.now?.paused === true} />;
+  const place = stream.now === null ? START : stream.now.place, sheet = book === null ? null : stream.now?.sheet ?? null;
   const dark = look.dark ?? document.documentElement.dataset.mode === 'dark';
+  /* What stands above the text: how it looks on this device. Sheet music has its own size. */
+  const bar = (notes: boolean, more?: ReactNode) => <>
+    <div className="lit-together-bar">
+      <strong>{stream.doc!.title}</strong>
+      {stream.lost && <span className="lit-meta" role="status">{t('liturgy.together.lost')}</span>}
+      <button type="button" className="wk-btn wk-btn-quiet" aria-label={t(notes ? 'liturgy.sheet.smaller' : 'liturgy.together.smaller')} disabled={(notes ? look.zoom : look.size) === 0} onClick={() => change(notes ? { zoom: look.zoom - 1 } : { size: look.size - 1 })}><Icon name="minus" /></button>
+      <button type="button" className="wk-btn wk-btn-quiet" aria-label={t(notes ? 'liturgy.sheet.larger' : 'liturgy.together.larger')} disabled={notes ? look.zoom === ZOOMS.length - 1 : look.size === SIZES.length - 1} onClick={() => change(notes ? { zoom: look.zoom + 1 } : { size: look.size + 1 })}><Icon name="plus" /></button>
+      <button type="button" className="wk-btn wk-btn-quiet" aria-expanded={open} aria-label={t('liturgy.together.look')} onClick={() => setOpen(!open)}><Icon name="settings" /></button>
+      {more}
+    </div>
+    {open && <div className="lit-together-look">
+      <Switch on={look.explain} onChange={(explain) => change({ explain })} label={t('liturgy.together.explain')} note={t('liturgy.together.explainNote')} />
+      <Switch on={dark} onChange={(on) => change({ dark: on })} label={t('liturgy.together.dark')} />
+    </div>}
+  </>;
+  if (stream.doc.own === true) return <OwnPage doc={stream.doc} book={book} look={look} until={stream.until} bar={bar} screen={screen} />;
+  if (screen) return <ShowScreen doc={stream.doc} place={place} mark={stream.now?.mark === true} paused={stream.now?.paused === true} book={book} sheet={sheet} />;
   return (
     <div className="lit-follow lit-together" data-together-follow="" style={sizeOf(look)}>
-      <div className="lit-together-bar">
-        <strong>{stream.doc.title}</strong>
-        {stream.lost && <span className="lit-meta" role="status">{t('liturgy.together.lost')}</span>}
-        <button type="button" className="wk-btn wk-btn-quiet" aria-label={t('liturgy.together.smaller')} disabled={look.size === 0} onClick={() => change({ size: look.size - 1 })}><Icon name="minus" /></button>
-        <button type="button" className="wk-btn wk-btn-quiet" aria-label={t('liturgy.together.larger')} disabled={look.size === SIZES.length - 1} onClick={() => change({ size: look.size + 1 })}><Icon name="plus" /></button>
-        <button type="button" className="wk-btn wk-btn-quiet" aria-expanded={open} aria-label={t('liturgy.together.look')} onClick={() => setOpen(!open)}><Icon name="settings" /></button>
-      </div>
-      {open && <div className="lit-together-look">
-        <Switch on={look.explain} onChange={(explain) => change({ explain })} label={t('liturgy.together.explain')} note={t('liturgy.together.explainNote')} />
-        <Switch on={dark} onChange={(on) => change({ dark: on })} label={t('liturgy.together.dark')} />
-      </div>}
+      {bar(sheet !== null)}
       {stream.now?.paused === true && <p className="wk-note" role="status">{t('liturgy.together.paused')}</p>}
-      <DocView doc={stream.doc} place={placeIn(stream.doc, place)} mark={stream.now?.mark === true} explain={look.explain} />
+      {sheet !== null && book !== null ? <SheetPages key={sheet.sheet} book={book} sheet={sheet.sheet} at={sheet.page} zoom={ZOOMS[look.zoom]} />
+        : <DocView doc={stream.doc} place={placeIn(stream.doc, place)} mark={stream.now?.mark === true} explain={look.explain} />}
+    </div>
+  );
+}
+
+/** Nobody leads: the words or the sheet music, where one wants, and the same screen view as at home. */
+function OwnPage({ doc, book, look, until, bar, screen }: { doc: ShowDoc; book: SheetBook | null; look: Look; until: Date | null; bar: (notes: boolean, more?: ReactNode) => ReactNode; screen: boolean }) {
+  const t = useT();
+  const words = hasWords(doc), [sheet, setSheet] = useState<number | null>(book === null || (words && doc.first !== 'sheet') ? null : 0), [part, setPart] = useState(0), [big, setBig] = useState(screen);
+  const box = useRef<HTMLDivElement | null>(null);
+  const toPart = (n: number) => {
+    setPart(n);
+    const own = doc.parts[n]?.sheets?.[0];
+    if (sheet !== null && own !== undefined) { setSheet(own); return; }
+    if (sheet !== null) setSheet(null);
+    window.requestAnimationFrame(() => box.current?.querySelector(`[data-doc-part="${n}"]`)?.scrollIntoView({ block: 'start' }));
+  };
+  if (big) return <ShowScreen doc={doc} book={book} begin={{ ...START, part: sheet === null ? part : Math.max(0, doc.parts.findIndex((p) => p.sheets?.includes(sheet) === true)) }} beginSheet={sheet === null ? null : { sheet, page: 0 }} onClose={() => setBig(false)} />;
+  return (
+    <div ref={box} className="lit-follow lit-together" data-together-own="" style={sizeOf(look)}>
+      {bar(sheet !== null, <button type="button" className="wk-btn" data-act="screen" onClick={() => setBig(true)}>{t('liturgy.show.open')}</button>)}
+      <Which doc={doc} book={book} sheet={sheet} part={part} onSheet={setSheet} onPart={toPart} />
+      {sheet !== null && book !== null ? <SheetPages key={sheet} book={book} sheet={sheet} zoom={ZOOMS[look.zoom]} /> : <DocView doc={doc} place={null} mark={false} explain={look.explain} />}
+      {until !== null && <p className="lit-meta">{t('liturgy.share.openUntil', { date: fmtDate(until, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }, t.lang) })}</p>}
+    </div>
+  );
+}
+/** Words or sheet music, which sheet, which part — only what there is to choose. */
+function Which({ doc, book, sheet, part, onSheet, onPart }: { doc: ShowDoc; book: SheetBook | null; sheet: number | null; part: number; onSheet: (sheet: number | null) => void; onPart?: (part: number) => void }) {
+  const t = useT(), count = book?.names.length ?? 0;
+  if (count === 0 && (doc.parts.length < 2 || onPart === undefined)) return null;
+  return (
+    <div className="lit-together-what">
+      {count > 0 && hasWords(doc) && <Segment now={sheet === null ? 'words' : 'sheet'} busy={false} options={[{ value: 'words', label: t('liturgy.sheet.words') }, { value: 'sheet', label: t('liturgy.sheet.sheet') }]} onPick={(v) => onSheet(v === 'words' ? null : doc.parts[part]?.sheets?.[0] ?? 0)} />}
+      {doc.parts.length > 1 && onPart !== undefined && <label className="wk-field"><span>{t('liturgy.sheet.part')}</span><select value={part} onChange={(e) => onPart(Number(e.target.value))}>{doc.parts.map((p, i) => <option key={i} value={i}>{partTitle(p, t)}</option>)}</select></label>}
+      {sheet !== null && count > 1 && book !== null && <label className="wk-field"><span>{t('liturgy.sheet.which')}</span><select value={sheet} data-sheet-which="" onChange={(e) => onSheet(Number(e.target.value))}>{book.names.map((_, i) => <option key={i} value={i}>{sheetName(book, i)}</option>)}</select></label>}
     </div>
   );
 }
@@ -183,11 +242,19 @@ function LeadPage({ lead }: { lead: Lead }) {
   const now: Now = own ?? stream.now ?? { place: START, mark: true, paused: false };
   const nowRef = useRef(now);
   nowRef.current = now;
-  const doc = stream.doc;
+  const doc = stream.doc, book = useLinkBook(doc, lead.sessionId, key, NOBODY), sheet = book === null ? null : now.sheet ?? null;
   useWakeLock(stream.phase === 'here');
   const change = useCallback((next: Partial<Now>) => { const to = { ...nowRef.current, ...next }; nowRef.current = to; setOwn(to); send(to); }, [send]);
-  const step = useCallback((by: 1 | -1) => { if (doc === null) return; const to = stepAfter(doc, placeIn(doc, nowRef.current.place), by); if (to !== null) change({ place: to }); }, [doc, change]);
+  const step = useCallback((by: 1 | -1) => { if (doc === null) return; const to = whereAfter(doc, { place: placeIn(doc, nowRef.current.place), sheet: nowRef.current.sheet ?? null }, by); if (to !== null) change(to); }, [doc, change]);
   const tap = useCallback((place: Place) => { if (!samePlace(place, nowRef.current.place) || !nowRef.current.mark) change({ place, mark: true }); }, [change]);
+  /** Another sheet belongs to another part: the words go along. */
+  const toSheet = (n: number | null) => {
+    if (doc === null) return;
+    if (n === null) { change({ sheet: null }); return; }
+    const at = nowRef.current.place, part = doc.parts[at.part]?.sheets?.includes(n) ? at.part : doc.parts.findIndex((p) => p.sheets?.includes(n) === true);
+    const to: SheetPlace = { sheet: n, page: 0 };
+    change(part < 0 || part === at.part ? { sheet: to } : { place: { part, step: 0, line: 0 }, sheet: to });
+  };
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || invite || (e.target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName))) return;
@@ -218,10 +285,11 @@ function LeadPage({ lead }: { lead: Lead }) {
         <button type="button" className="wk-btn wk-btn-quiet" aria-pressed={now.paused} data-together-pause="" onClick={() => change({ paused: !now.paused })}>{t(now.paused ? 'liturgy.together.goOn' : 'liturgy.together.pause')}</button>
         <button type="button" className="wk-btn wk-btn-quiet" disabled={ending} data-together-end="" onClick={() => void end()}>{t('liturgy.together.end')}</button>
       </div>
-      <Switch on={!now.mark} onChange={(only) => change({ mark: !only })} label={t('liturgy.together.onlyPage')} note={t('liturgy.together.onlyPageNote')} />
+      {doc !== null && <Which doc={doc} book={book} sheet={sheet?.sheet ?? null} part={now.place.part} onSheet={toSheet} />}
+      {sheet === null && <Switch on={!now.mark} onChange={(only) => change({ mark: !only })} label={t('liturgy.together.onlyPage')} note={t('liturgy.together.onlyPageNote')} />}
       {(failed || stream.lost) && <p className="wk-warn" role="status">{t('liturgy.together.notSent')}</p>}
       {error !== null && <p className="wk-error" role="alert">{error}</p>}
-      {doc === null ? <Loading label={t('liturgy.together.opening')} /> : <DocView doc={doc} place={placeIn(doc, now.place)} mark={now.mark} onLine={tap} />}
+      {doc === null ? <Loading label={t('liturgy.together.opening')} /> : sheet !== null && book !== null ? <SheetPages key={sheet.sheet} book={book} sheet={sheet.sheet} at={sheet.page} onPage={(page) => change({ sheet: { sheet: sheet.sheet, page } })} /> : <DocView doc={doc} place={placeIn(doc, now.place)} mark={now.mark} onLine={tap} />}
       <div className="lit-together-steps">
         <button type="button" className="wk-btn wk-btn-quiet" data-together-prev="" onClick={() => step(-1)}><Icon name="prev" /> {t('liturgy.together.previous')}</button>
         <button type="button" className="wk-btn" data-together-next="" onClick={() => step(1)}>{t('liturgy.together.next')} <Icon name="next" /></button>

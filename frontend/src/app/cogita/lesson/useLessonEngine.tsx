@@ -292,12 +292,12 @@ export function useLessonEngine({ session, opened, send, parts, ready = true, le
     await send('question', { index, total: 0, card: stripCard(card), startedAt: Date.now(), deadline: null, ...deadlineNow(), round, step, lesson: true, ...(predict ? { predict: true as const } : {}), ...orderToSend(card) } satisfies LessonQuestionEvent,
       { kind: 'slot', body: { index, form: card.answer.form, count: card.answer.form === 'one' || card.answer.form === 'many' ? card.answer.options.length : card.answer.form === 'truefalse' ? 2 : 0 } });
   };
-  const openPoll = async (step: string, kind: 'choice' | 'chapters', title: string | null, options: readonly LessonOption[], round: number) => {
+  const openPoll = async (step: string, kind: 'choice' | 'chapters', title: string | null, options: readonly LessonOption[], round: number, ask?: string | false) => {
     const index = nextIndex();
-    votes.current = [...votes.current, { index, round, step, kind, options, title, closed: false }];
+    votes.current = [...votes.current, { index, round, step, kind, options, title, closed: false, ...(ask === undefined ? {} : { ask }) }];
     setTick((n) => n + 1);
     if (session.state === 'lobby') await setSessionState(session.sessionId, 'running');
-    await send('poll', { index, round, step, kind, title, options, ...deadlineNow() } satisfies LessonPollEvent, { kind: 'slot', body: { index, form: 'poll', count: options.length } });
+    await send('poll', { index, round, step, kind, title, options, ...(ask === undefined ? {} : { ask }), ...deadlineNow() } satisfies LessonPollEvent, { kind: 'slot', body: { index, form: 'poll', count: options.length } });
   };
 
   /** The step as the class gets it: its fields named one by one — whatever else stands in the story (the teacher's notes) stays here. */
@@ -325,7 +325,7 @@ export function useLessonEngine({ session, opened, send, parts, ready = true, le
       await send('step', eventOf(step, at, again));
       if (step.kind === 'end' || look) return;
       if (step.kind === 'question') await openQuestion(step.step, step.card, step.data, 1, step.predict === true);
-      if ((step.kind === 'choice' || step.kind === 'chapters') && step.options.filter((o) => o.open).length >= 2) await openPoll(step.step, step.kind, step.title, step.options, 1);
+      if ((step.kind === 'choice' || step.kind === 'chapters') && step.options.filter((o) => o.open).length >= 2) await openPoll(step.step, step.kind, step.title, step.options, 1, step.ask);
     });
   };
 

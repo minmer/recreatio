@@ -22,6 +22,8 @@ const root = process.cwd().replace(/\\/g, '/');
 const dir = `${root}/src/app/pages/motion/scene`;
 await writeFile(entry, `
 export * from '${dir}/scheme/layout';
+export * from '${dir}/scheme/moves';
+export * from '${dir}/scheme/spelled';
 export * from '${dir}/scheme/morph';
 export * from '${dir}/scheme/scheme';
 export * from '${dir}/scheme/schemeText';
@@ -171,7 +173,50 @@ check('zoom and pan stay inside the picture', () => {
   assert.deepEqual(zoomBox(all, all, 0.5, [0, 0], 8), all); assert.equal(panBox(all, z, 99999, 0, 1, 8).x, 0); assert.ok(clampBox(all, { x: 0, y: 0, w: 1, h: 0.5 }, 8).w >= 125 - 1e-6);
 });
 
-/* ── 8. how long it takes ── */
+/* ── 8. every form moves as its data says (W12): once, at one element, to where everything stood ── */
+const moved = new Map();
+for (const s0 of SAMPLES.ALL) for (const [width, height] of [[390, 760], [1280, 640]]) {
+  const s = M.spelled(s0, M.builtInBook); const laid = layoutScheme(s, { width, height }); const t = M.builtInBook(s.form);
+  check(`${s.id} ${width}: its movement`, () => {
+    for (const id of laid.order) {
+      const m = M.movementOf(s, laid, M.builtInBook, id); if (m === null) continue;
+      const inner = id.includes('/') ? s.items.find((x) => x.id === id.split('/')[0]).child : s;
+      assert.equal(m.name, M.builtInBook(inner.form).movement, id);
+      moved.set(m.name, (moved.get(m.name) ?? new Set()).add(inner.form));
+      for (const q of m.steps) {
+        const [a, b] = q.kind === 'light' ? [q.at, q.at] : [q.from, q.to];
+        assert.ok(a >= 0 && b <= 1 && a <= b, `${id}: ${JSON.stringify(q)}`);
+        if (q.kind === 'draw') assert.ok(laid.links.some((l) => l.id === q.link), `${id}: the line ${q.link}`);
+        else if (q.kind === 'slide') assert.ok(laid.rules.some((r) => r.id === q.rule), `${id}: the point ${q.rule}`);
+        else if (q.kind === 'trace') assert.ok(q.pts.length === 3);
+        else assert.ok(laid.boxes.has(q.id), `${id}: the thing ${q.id}`);
+      }
+      assert.ok(m.steps.some((q) => q.id === id), `${id}: nothing happens to it`);
+      for (const room of [100, 700, 5000]) { const ms = M.movementMs(m, room); assert.ok(ms >= 400 && ms <= 1500 && ms <= Math.max(400, room)); }
+    }
+    const own = [...laid.order].filter((id) => !id.includes('/')); const mine = own.filter((id) => M.movementOf(s, laid, M.builtInBook, id) !== null);
+    if (['mark', 'none'].includes(t.movement)) assert.equal(mine.length, 0); else assert.ok(mine.length > 0, `"${t.movement}" never happens`);
+    const shown = M.showOf(s, laid, M.builtInBook); assert.ok(shown.length > 0 && shown.length <= own.length + 20); assert.equal(new Set(shown.map((x) => x.id)).size, shown.length);
+    for (const x of shown) assert.ok(x.ms >= 700 && x.ms <= 1850);
+  });
+}
+check('every movement of the data has been seen, an unknown word only marks', () => {
+  for (const t of M.BUILT_IN_TEMPLATES) { assert.ok(M.MOVEMENTS.includes(t.movement), t.template); assert.ok(M.FORM_FAMILIES.includes(t.family), t.template); if (!['mark', 'none'].includes(t.movement)) assert.ok(moved.get(t.movement)?.has(t.template), `${t.template}: ${t.movement}`); }
+  assert.equal(M.movementName('somersault'), 'mark');
+  const own = M.readTemplate({ template: 'two-under-one', layout: 'facing', relation: { 'left>middle': 'therefore' } }); assert.equal(own.family, 'cause'); assert.equal(own.movement, M.BUILT_IN_TEMPLATES.find((t) => t.layout === 'facing').movement);
+});
+
+check('a form an import brought: what it leaves out comes from the nearest one, and nothing is lost', () => {
+  const like = M.readTemplate({ template: 'two-under-one', layout: 'facing', places: [{ name: 'left', max: 1 }, { name: 'middle' }, { name: 'right', max: 1 }, { name: 'underLeft' }] });
+  assert.equal(like.options.way, 'poles');
+  for (const layout of M.LAYOUTS) {
+    const own = M.readTemplate({ template: `own-${layout}`, layout, places: [{ name: 'here' }, { name: 'there' }] }); const book = M.templateBook([own]);
+    const items = ['here', 'here', 'there', 'there', 'nowhere'].map((place, i) => ({ id: `i${i}`, place, text: `thing ${i}` }));
+    for (const width of [390, 1280]) { const l = layoutScheme({ id: layout, name: 'An own form', form: own.template, columns: [], rows: [], items, links: [] }, { width, height: 700, book }); for (const x of items) assert.ok(l.boxes.has(x.id) && l.texts.some((q) => q.id === x.id), `${layout} ${width}: ${x.id} is lost`); }
+  }
+});
+
+/* ── 9. how long it takes ── */
 const child = (id) => ({ id: `k${id}`, name: '', form: 'chain', columns: [], rows: [], items: ['one thing', 'then another', 'and the end'].map((text, i) => ({ id: `s${i}`, place: 'step', text })), links: [] });
 const heavy = (form, place) => ({ id: form, name: 'Seven things with children', form, columns: [], rows: [], items: Array.from({ length: 7 }, (_, i) => ({ id: `i${i}`, place: place(i), text: `Thing number ${i + 1}`, child: child(i) })), links: [{ id: 'l1', from: 'i0/s2', to: 'i4/s0', kind: 'opposite' }, { id: 'l2', from: 'i1', to: 'i5', kind: 'leads-to', label: 'leads there' }] });
 const times = [];

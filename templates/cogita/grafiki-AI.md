@@ -290,7 +290,9 @@ underRight #o: odpowiadam
 - Wiersz to `miejsce: słowa`; `-` bierze pierwsze miejsce formy. Najwyżej trzy krótkie wiersze słów na rzecz.
 - `#nazwa` po miejscu nazywa element, `#a leads-to #b: słowo` łączy dwa (rodzaje połączeń: `guide-boards`). `@0.3` albo `@1885` ustawia na skali, `@0.2,0.8` w polu, `~1` wcina zdanie podrzędne.
 - Wiersz wcięty należy do tego nad nim. `short: …` to myśl w jednym zdaniu. `up` sprawia, że schody rosną.
-- Wiersze z `|` robią tabelę: pierwszy nazywa kolumny, pierwsza komórka wiersza jest jego pytaniem. Zamiast wierszy może stać JSON schematu.
+- Wiersze z `|` robią tabelę: pierwszy nazywa kolumny, pierwsza komórka wiersza jest jego pytaniem. Kolumna, której nazwa zaczyna się od `+ ` albo `= ` (nie pierwsza), dostaje ten znak przed sobą: „a + b = c” czyta się w poprzek. Zamiast wierszy może stać JSON schematu.
+- `!` po miejscu (`thing #a !: słowa`): to waży najwięcej, najwyżej jedno. `aside: słowa` w każdej formie: cicha nazwa obok tablicy, bez linii, najwyżej dwie.
+- Opisujesz budowę, nigdy położenie: gdzie co stoi, wynika z formy i ekranu.
 - To rysunek w tekście: nie ma kart, propozycji ani nagrania. Tablice, które mają być wspólne dla wielu tekstów, stoją w bazie wiedzy (`guide-boards`).
 - Zwykły przebieg pól ze strzałkami to dalej `diagram` (§4), podział to `tree` (§5), daty to `timeline` (§6).
 

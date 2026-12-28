@@ -23,6 +23,7 @@ import { ShowActions } from './show/ShowActions';
 import { MusicOfSong } from './songs/SongMusic';
 import { SongsTab } from './songs/SongsTab';
 import { ShowScreen } from './show/ShowScreen';
+import { useOwnBook } from './show/ownSheets';
 import { sourceOfHour, sourceOfText, type ShowSource } from './show/source';
 import { docEntity, LITURGY_FORMAT, LITURGY_VERSION } from './liturgyJson';
 import { commitImport } from './persistence';
@@ -187,9 +188,10 @@ function ScreenRoute({ entities, library, trail }: { entities: readonly LitEntit
     if (kind !== 'hour' || !isDate(date) || !(HOURS as readonly string[]).includes(hour)) return null;
     return sourceOfHour(composeOffice(date, hour as Hour, contextOf(entities, profile, optional), entities, { psalmody: psalmody === 'complementary' ? 'complementary' : 'current', choices }), entities, library.libraryId);
   }, [key, entities, choices, library.libraryId]);
+  const { doc, book } = useOwnBook(found);
   const back = trail[0] === 'text' ? viewPath('library', library.libraryId, 'resource', trail[1] ?? '') : viewPath('library', library.libraryId, 'calendar', trail[1] ?? '');
-  if (found === null) return <><p className="wk-note">{t('liturgy.together.nothing')}</p><a href={back}>{t('liturgy.back')}</a></>;
-  return <ShowScreen doc={found.doc} onClose={() => { window.location.hash = back.replace(/^#/, ''); }} />;
+  if (doc === null) return <><p className="wk-note">{t('liturgy.together.nothing')}</p><a href={back}>{t('liturgy.back')}</a></>;
+  return <ShowScreen doc={doc} book={book} onClose={() => { window.location.hash = back.replace(/^#/, ''); }} />;
 }
 /** `initial` (2026-12-25): the day to open with (`calendar/<YYYY-MM-DD>`, from the shelf's „Dzień"); else today. */
 export function CalendarReader({ entities, libraryId, initial, act }: { entities: readonly LitEntity[]; libraryId: string; initial?: string; act?: { me: Me; store: LibraryStore; writes: boolean } }) {

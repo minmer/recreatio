@@ -8,9 +8,26 @@ import { SIZE } from './ink';
 import { beside, cell, Pic, stack, words, type Ctx, type Style, type Tone } from './pic';
 import type { P } from './route';
 import type { Scheme, SchemeItem } from './scheme';
-import { splitPlace, type BoardTemplate } from './templates';
+import { ASIDE, RELATION, splitPlace, type BoardTemplate } from './templates';
 
 export interface Group { readonly name: string; readonly items: readonly SchemeItem[] }
+/**
+ * THE ORDER IN WHICH A FORM IS READ — the same on every screen: place after place as the template names them, after each thing what belongs to
+ * it; a table row by row; a line of time and a scale along their axis; a net along its spine, after each thing what hangs on it.
+ */
+export function readingOrder(s: Scheme, t: BoardTemplate): string[] {
+  if (t.axes === true) { const at = (x: SchemeItem): number => { const { name, of } = splitPlace(x.place); const [r, k] = [s.rows.findIndex((q) => q.id === name), s.columns.findIndex((q) => q.id === of)]; return r < 0 || k < 0 ? Infinity : r * 100 + k; }; return [...s.items].sort((a, b) => at(a) - at(b)).map((x) => x.id); }
+  if (t.layout === 'net' && t.options.way !== 'argument') { const n = spines(s); return [...n.parts.flatMap((q) => q.spine.flatMap((id) => [id, ...hangs(q.sides, id)])), ...n.alone]; }
+  const p = placed(s, t);
+  const out: string[] = [];
+  const along = (xs: readonly SchemeItem[]): readonly SchemeItem[] => (t.layout === 'axis' && t.options.way !== 'field' ? [...xs].sort((a, b) => (at1(a) ?? Infinity) - (at1(b) ?? Infinity)) : xs);
+  const put = (x: SchemeItem): void => { if (out.includes(x.id)) return; out.push(x.id); for (const q of t.places) if (q.of !== undefined) for (const y of p.of(q.name, x.id)) put(y); };
+  const names = Array.isArray(t.options.read) ? t.options.read.filter((x): x is string => typeof x === 'string') : t.places.filter((q) => q.of === undefined).map((q) => q.name);
+  for (const name of names) for (const x of along(p.by.get(name) ?? [])) put(x);
+  for (const x of s.items) put(x);
+  return out;
+}
+
 /** The items by place, in their order. A place the form does not know: its first one. `of`: the owner of a "name/<id>". */
 export interface Placed { readonly by: ReadonlyMap<string, readonly SchemeItem[]>; readonly of: (name: string, owner: string) => readonly SchemeItem[]; readonly owner: ReadonlyMap<string, string>; readonly place: ReadonlyMap<string, string> }
 
@@ -54,12 +71,19 @@ export function variantsOf(t: BoardTemplate, s: Scheme): readonly string[] {
     case 'nest': return way === 'frame' ? ['3', '2', '1'] : ['v'];
     case 'around': return ['sides', 'v'];
     case 'text': return way === 'columns' ? ['cols', 'rows'] : ['v'];
-    case 'net': return way === 'argument' ? ['h', 'v'] : ['v', 'h'];
+    case 'net': return way === 'argument' ? ['h', 'v'] : ['h', 'v', 'h1', 'v1'];
     default: return ['v'];
   }
 }
 
+/** A form drawn. Nothing is lost: a thing in a place this layout does not know (a form an import brought) stands beneath it. */
 export function layOut(c: Ctx, variant: string): Pic {
+  const pic = drawn(c, variant);
+  const seen = new Set([...pic.texts.map((q) => q.id), ...pic.blocks.map((b) => b.id)]);
+  const rest = c.s.items.filter((x) => x.place !== ASIDE && x.flat !== true && x.text !== '' && !seen.has(c.id(x.id)));
+  return rest.length === 0 ? pic : stack([pic, flow(cells(c, rest, { align: 'c' }), 3, airH(c), airV(c, rest))], c.u * 1.4 * c.air, 'c');
+}
+function drawn(c: Ctx, variant: string): Pic {
   const p = placed(c.s, c.t);
   switch (c.t.layout) {
     case 'line': return c.t.options.stairs !== undefined ? stairs(c, p, variant) : c.t.options.align === 'left' ? derive(c, p) : line(c, p, variant);
@@ -80,7 +104,7 @@ export function layOut(c: Ctx, variant: string): Pic {
 
 const hasChild = (xs: readonly SchemeItem[]): boolean => xs.some((x) => x.child !== undefined);
 /** Air between two things that merely stand near each other. */
-const airV = (c: Ctx, xs: readonly SchemeItem[]): number => c.u * (c.level === 0 && hasChild(xs) ? 1.3 : 0.62) * c.air;
+const airV = (c: Ctx, xs: readonly SchemeItem[]): number => c.u * (c.level === 0 && hasChild(xs) ? 1.7 : 0.62) * c.air;
 const airH = (c: Ctx): number => c.u * 1.9 * c.air;
 /** Cells of one row or column of siblings: their headings are equally high, so what lies beneath starts on one line. */
 function cells(c: Ctx, xs: readonly SchemeItem[], st: Style | ((x: SchemeItem) => Style) = {}): Pic[] {
@@ -145,7 +169,7 @@ function stairs(c: Ctx, p: Placed, v: string): Pic {
     if (up) {
       pts.push([x, y], [end, y]);
       out.add(q, end - q.w - c.u * 0.35, y - lift - q.h);
-      y -= Math.max(ps[i + 1]?.h ?? 0, least[i + 1] ?? 0) + lift + c.u * 0.7 * c.air;
+      y -= Math.max(q.h, least[i] ?? 0) + lift + c.u * 0.7 * c.air;
     } else {
       y += h;
       pts.push([x, y], [end, y]);
@@ -165,7 +189,7 @@ function derive(c: Ctx, p: Placed): Pic {
     const before = i === 0 ? null : new Set(xs[i - 1]!.text.split(/\s+/).map(bare));
     const fresh = before === null ? 0 : x.text.split(/\s+/).filter((w) => !before.has(bare(w))).length;
     const partly = before !== null && fresh > 0 && fresh < x.text.split(/\s+/).length;
-    return cell(c, x, { max: c.u * 20 * c.wrap, ...(c.level === 0 ? { role: 'heading' as const, face: 'serif' as const } : {}), ...(partly ? { tones: (w: string) => (before!.has(bare(w.trim())) ? undefined : 'accent') } : {}) });
+    return cell(c, x, { max: c.u * 20 * c.wrap, ...(c.level === 0 ? { role: 'heading' as const, face: 'serif' as const } : {}), ...(partly ? { tones: (w: string) => (w.trim().split(/\s+/).every((k) => before!.has(bare(k))) ? undefined : 'accent') } : {}) });
   });
   return stack(ps, c.u * 0.7 * c.air, 'l', c.tracks);
 }
@@ -247,7 +271,8 @@ function scale(c: Ctx, p: Placed): Pic {
 
 function field(c: Ctx, p: Placed): Pic {
   const across = get(p, 'across'); const up = get(p, 'up'); const xs = get(p, 'point');
-  const S = c.u * (c.level === 0 ? 19 : 12) * Math.max(0.8, c.wrap);
+  const ends = (l: readonly SchemeItem[], of: (q: Pic) => number): number => l.slice(0, 2).reduce((n, x) => n + of(cell(c, x, { max: c.u * 7.5 * c.wrap })) + c.u, 0);
+  const S = Math.max(c.u * (c.level === 0 ? 19 : 12) * Math.max(0.8, c.wrap), ends(across, (q) => q.w), ends(up, (q) => q.h));
   const out = new Pic();
   out.rule(`axis:${c.id('')}x`, 'axis', [[0, S], [S, S]]); out.rule(`axis:${c.id('')}y`, 'axis', [[0, S], [0, 0]]);
   const end = (x: SchemeItem | undefined, place: (q: Pic) => P, align: 'l' | 'r' | 'c') => { if (x === undefined) return; const q = cell(c, x, { align, max: c.u * 7.5 * c.wrap }); const [a, b] = place(q); out.add(q, a, b); };
@@ -435,13 +460,13 @@ function table(c: Ctx, v: string): Pic {
   const g = c.u * 1.8; const pad = c.u * 0.6 * c.air;
   const colW = columns.map((_k, j) => Math.max(heads[j]!.w, ...body.map((r) => r[j]!.w)));
   /* room for a connection between two columns */
-  const gaps = columns.map((k, j) => { const next = columns[j + 1]; return next === undefined ? 0 : Math.max(g, c.room(c.s.items.filter((x) => splitPlace(x.place).of === k.id).map((x) => c.id(x.id)), c.s.items.filter((x) => splitPlace(x.place).of === next.id).map((x) => c.id(x.id)), 'h')); });
+  const gaps = columns.map((k, j) => { const next = columns[j + 1]; return next === undefined ? 0 : Math.max(next.sign === undefined ? g : c.u * 2.9, c.room(c.s.items.filter((x) => splitPlace(x.place).of === k.id).map((x) => c.id(x.id)), c.s.items.filter((x) => splitPlace(x.place).of === next.id).map((x) => c.id(x.id)), 'h')); });
   const askW = v === 'left' ? Math.max(0, ...asks.map((a) => a.w)) : 0;
   const x0 = askW > 0 ? askW + g : 0;
   const xs = colW.map((_w, j) => x0 + colW.slice(0, j).reduce((a, b, i) => a + b + gaps[i]!, 0));
   const W = x0 + colW.reduce((a, b, i) => a + b + gaps[i]!, 0);
   const out = new Pic();
-  const headH = Math.max(0, ...heads.map((h) => h.h));
+  const headH = Math.max(0, ...columns.map((k, j) => (k.name === '' ? 0 : heads[j]!.h)));
   heads.forEach((h, j) => out.add(h, xs[j]!, headH - h.h));
   let y = headH + pad;
   rows.forEach((r, i) => {
@@ -452,7 +477,14 @@ function table(c: Ctx, v: string): Pic {
     const base = v === 'left' ? c.u * (SIZE.element - SIZE.note) * 0.65 : 0;
     const h = Math.max(v === 'left' ? ask.h + base : 0, c.tracks?.[i] ?? 0, ...body[i]!.map((q) => q.h));
     if (v === 'left') out.add(ask, 0, y + base);
-    body[i]!.forEach((q, j) => out.add(q, xs[j]!, y));
+    body[i]!.forEach((q, j) => {
+      out.add(q, xs[j]!, y);
+      /* a sum is read across: the sign stands between two cells that are there */
+      const sign = columns[j]!.sign;
+      if (j === 0 || sign === undefined || q.h === 0 || body[i]![j - 1]!.h === 0) return;
+      const pic = words(c, `${c.id('')}@s:${r.id}:${columns[j]!.id}`, '', sign, { align: 'c' });
+      out.add(pic, xs[j]! - (gaps[j - 1]! + pic.w) / 2, y);
+    });
     out.tracks.push(h);
     y += h + pad;
   });
@@ -672,7 +704,7 @@ function around(c: Ctx, p: Placed, v: string): Pic {
   const C = mid === undefined ? new Pic() : cell(c, mid, { role: c.level === 0 ? 'heading' : 'element', face: 'serif', align: 'c', tone: 'accent' });
   const m = mid === undefined ? [] : [c.id(mid.id)];
   if (v === 'sides') {
-    const right = xs.slice(0, Math.ceil(xs.length / 2)); const left = xs.slice(right.length).reverse();
+    const left = xs.slice(0, Math.ceil(xs.length / 2)); const right = xs.slice(left.length);
     const all = cells(c, [...left, ...right], (x) => ({ align: left.includes(x) ? 'r' : 'l' }));
     const [L, R] = [stack(all.slice(0, left.length), airV(c, xs) * 1.7, 'r'), stack(all.slice(left.length), airV(c, xs) * 1.7, 'l')];
     const h = Math.max(L.h, C.h, R.h);
@@ -680,8 +712,9 @@ function around(c: Ctx, p: Placed, v: string): Pic {
     return new Pic().add(L, 0, (h - L.h) / 2).add(C, L.w + gl, (h - C.h) / 2).add(R, L.w + gl + C.w + gr, (h - R.h) / 2).settle();
   }
   /* narrow: the centre above, the sides in two columns along one trunk */
-  const ps = cells(c, xs, (x) => ({ align: xs.indexOf(x) % 2 === 0 ? 'r' : 'l', max: c.u * 9 * c.wrap }));
-  const L = ps.filter((_q, i) => i % 2 === 0); const R = ps.filter((_q, i) => i % 2 === 1);
+  const n = Math.ceil(xs.length / 2);
+  const ps = cells(c, xs, (x) => ({ align: xs.indexOf(x) < n ? 'r' : 'l', max: c.u * 9 * c.wrap }));
+  const L = ps.slice(0, n); const R = ps.slice(n);
   const lw = Math.max(0, ...L.map((q) => q.w)); const g = c.u * 1.5;
   const axis = Math.max(lw + g, C.mid);
   const out = new Pic().add(C, axis - C.mid, 0);
@@ -690,7 +723,7 @@ function around(c: Ctx, p: Placed, v: string): Pic {
     const h = Math.max(L[i]!.h, R[i]?.h ?? 0);
     out.add(L[i]!, axis - g - L[i]!.w, y + (h - L[i]!.h) / 2);
     if (R[i] !== undefined) out.add(R[i]!, axis + g, y + (h - R[i]!.h) / 2);
-    for (const [k, q, s] of [[2 * i, L[i], -1], [2 * i + 1, R[i], 1]] as const) if (q !== undefined && mid !== undefined) out.paths.push({ from: m[0]!, to: c.id(xs[k]!.id), pts: [[axis, C.h + c.u * 0.25], [axis, y + h / 2], [axis + s * (g - c.u * 0.35), y + h / 2]] });
+    for (const [k, q, s] of [[i, L[i], -1], [n + i, R[i], 1]] as const) if (q !== undefined && mid !== undefined) out.paths.push({ from: m[0]!, to: c.id(xs[k]!.id), pts: [[axis, C.h + c.u * 0.25], [axis, y + h / 2], [axis + s * (g - c.u * 0.35), y + h / 2]] });
     y += h + airV(c, xs) * 1.6;
   }
   return out.settle();
@@ -793,7 +826,7 @@ function callout(c: Ctx, p: Placed): Pic {
       out.add(q, nx - q.w / 2, top);
       /* the line leaves its word straight and bends once in its own lane */
       const turn = (above ? -1 : 1) * lift * (list.length > 1 ? 0.3 + 0.4 * (nx < m ? j / list.length : 1 - (j + 1) / list.length) : 0.5);
-      const from = above ? y - c.u * 0.1 : y + h + c.u * 0.1; const to = above ? top + q.h + c.u * 0.3 : top - c.u * 0.3;
+      const from = above ? y + h - W[i]!.h - c.u * 0.1 : y + h + c.u * 0.1; const to = above ? top + q.h + c.u * 0.3 : top - c.u * 0.3;
       for (const o of p.of(b, parts[i]!.id).slice(0, 1)) out.paths.push({ from: c.id(parts[i]!.id), to: c.id(o.id), sign: 'dot', pts: Math.abs(nx - m) < c.u * 0.3 ? [[m, from], [m, to]] : [[m, from], [m, from + turn], [nx, from + turn], [nx, to]] });
     });
     y += h + (above ? c.u * 0.35 : nh > 0 ? lift + nh + c.u * 1.2 : c.u * 0.35);
@@ -884,31 +917,108 @@ function argument(c: Ctx, p: Placed, v: string): Pic {
   return out.settle();
 }
 
-/** Freely connected things: in steps along their connections, each near what it is connected with. */
+/** What hangs beside the spine: on which thing, and whether its connection leads to it (then it stands before it: above, at the left). */
+export interface Hang { readonly id: string; readonly on: string; readonly before: boolean }
+export interface Spine { readonly spine: readonly string[]; readonly sides: readonly Hang[] }
+const hangs = (sides: readonly Hang[], on: string): string[] => sides.filter((x) => x.on === on).flatMap((x) => [x.id, ...hangs(sides, x.id)]);
+
+/**
+ * THE STRUCTURE OF A NET: the longest way along its connections is the spine; every other thing hangs on the thing it is connected with; what is
+ * connected with nothing stands alone. From the connections alone, so it is the same on every screen.
+ */
+export function spines(s: Scheme): { readonly parts: readonly Spine[]; readonly alone: readonly string[] } {
+  const ids = s.items.map((x) => x.id);
+  const at = new Map(ids.map((id, i) => [id, i]));
+  const heavy = s.items.findIndex((x) => x.weight === 'main');
+  const edges = s.links.flatMap((l) => { const a = at.get(splitPlace(l.from).name); const b = at.get(splitPlace(l.to).name); return a === undefined || b === undefined || a === b ? [] : [RELATION.get(l.kind)?.reverse === true ? [b, a] as const : [a, b] as const]; });
+  /* a circle is cut where it closes */
+  const ahead: (readonly [number, number])[] = [];
+  const reach = (from: number, to: number, seen = new Set<number>()): boolean => { if (from === to) return true; if (seen.has(from)) return false; seen.add(from); return ahead.some(([a, b]) => a === from && reach(b, to, seen)); };
+  for (const [a, b] of edges) if (!reach(b, a)) ahead.push([a, b]);
+  const left = new Set(ids.map((_id, i) => i).filter((i) => edges.some((e) => e.includes(i))));
+  const parts: Spine[] = [];
+  while (left.size > 0) {
+    /* the longest way; of equal ones the one with what weighs most, then the one named first */
+    const best = new Map<number, { n: number; next: number }>();
+    const far = (i: number): { n: number; next: number } => {
+      const had = best.get(i); if (had !== undefined) return had;
+      let top = { n: 0, next: -1 };
+      for (const [a, b] of ahead) if (a === i && left.has(b)) { const n = far(b).n; if (n > top.n || (n === top.n && top.next >= 0 && b < top.next)) top = { n, next: b }; }
+      const mine = { n: top.n + 100 + (i === heavy ? 1 : 0), next: top.next };
+      best.set(i, mine); return mine;
+    };
+    let start = -1;
+    for (const i of left) if (start < 0 || far(i).n > far(start).n) start = i;
+    const spine: number[] = [];
+    for (let i = start; i >= 0; i = far(i).next) spine.push(i);
+    const sides: Hang[] = [];
+    const queue = [...spine];
+    const seen = new Set(spine);
+    const before = new Map<number, boolean>();
+    for (let k = 0; k < queue.length; k += 1) {
+      const i = queue[k]!;
+      const near = [...left].filter((j) => !seen.has(j) && edges.some(([a, b]) => (a === i && b === j) || (a === j && b === i))).sort((a, b) => a - b);
+      for (const j of near) {
+        const mine = sides.filter((x) => x.on === ids[i]);
+        const wish = edges.some(([a, b]) => a === j && b === i);
+        /* the free side: the one its connection asks for, unless only the other one is empty */
+        const side = before.get(i) ?? (mine.some((x) => x.before === wish) && !mine.some((x) => x.before !== wish) ? !wish : wish);
+        before.set(j, side); seen.add(j); queue.push(j); sides.push({ id: ids[j]!, on: ids[i]!, before: side });
+      }
+    }
+    for (const i of seen) left.delete(i);
+    parts.push({ spine: spine.map((i) => ids[i]!), sides });
+  }
+  return { parts, alone: ids.filter((_id, i) => !edges.some((e) => e.includes(i))) };
+}
+
+/**
+ * Freely connected things: the spine along the long side of the screen, what hangs on it directly beside its thing, across the spine.
+ * "h", "v": which way the spine runs; "1": everything that hangs stands on one side.
+ */
 function net(c: Ctx, p: Placed, v: string): Pic {
   const xs = get(p, c.t.places[0]?.name ?? 'thing');
-  const ps = cells(c, xs, { align: 'c' });
-  const at = new Map(xs.map((x, i) => [x.id, i]));
-  const edges = c.s.links.flatMap((l) => { const a = at.get(splitPlace(l.from).name); const b = at.get(splitPlace(l.to).name); return a === undefined || b === undefined || a === b ? [] : [[a, b] as const]; });
-  const level = xs.map(() => 0);
-  /* longest way from a start; a circle is cut where it closes */
-  const kept: (readonly [number, number])[] = [];
-  const reach = (from: number, to: number): boolean => { const seen = new Set<number>(); const go = (n: number): boolean => { if (n === to) return true; if (seen.has(n)) return false; seen.add(n); return kept.some(([a, b]) => a === n && go(b)); }; return go(from); };
-  for (const [a, b] of edges) if (!reach(b, a)) kept.push([a, b]);
-  for (let k = 0; k < xs.length; k += 1) for (const [a, b] of kept) level[b] = Math.max(level[b]!, level[a]! + 1);
-  if (kept.length === 0) return flow(ps, 3, airH(c), c.u * 1.4);
-  const steps: number[][] = [];
-  xs.forEach((_x, i) => { (steps[level[i]!] ??= []).push(i); });
-  const order = new Map<number, number>();
-  steps.forEach((l) => l.forEach((n, k) => order.set(n, k - (l.length - 1) / 2)));
-  for (let k = 0; k < 6; k += 1) for (const l of k % 2 === 0 ? steps : [...steps].reverse()) {
-    const want = new Map(l.map((n) => { const near = edges.filter((e) => e.includes(n)).map((e) => order.get(e[0] === n ? e[1] : e[0])!); return [n, near.length === 0 ? order.get(n)! : near.reduce((a, b) => a + b, 0) / near.length] as const; }));
-    l.sort((a, b) => want.get(a)! - want.get(b)! || a - b);
-    l.forEach((n, i) => order.set(n, i - (l.length - 1) / 2));
+  const { parts, alone } = spines({ ...c.s, items: xs });
+  const across = v.startsWith('h'); const one = v.endsWith('1');
+  const all = new Map<string, Hang>(parts.flatMap((q) => q.sides.map((x) => [x.id, one ? { ...x, before: false } : x] as const)));
+  const made = cells(c, xs, (x) => { const h = all.get(x.id); return { align: across || h === undefined ? 'c' : h.before ? 'r' : 'l' }; });
+  const pic = new Map(xs.map((x, i) => [x.id, made[i]!]));
+  /* along the spine, and across it */
+  const along = (id: string): number => (across ? pic.get(id)!.w : pic.get(id)!.h);
+  const deep = (id: string): number => (across ? pic.get(id)!.h : pic.get(id)!.w);
+  const [way, cross] = across ? ['h', 'v'] as const : ['v', 'h'] as const;
+  const gap = across ? airH(c) : c.u * 1.3 * c.air;
+  const kids = (id: string, before?: boolean): string[] => [...all.values()].filter((x) => x.on === id && (before === undefined || x.before === before)).map((x) => x.id);
+  const span = (id: string): number => { const k = kids(id); return Math.max(along(id), group2(k)); };
+  const group2 = (list: readonly string[]): number => list.reduce((n, id) => n + span(id), 0) + Math.max(0, list.length - 1) * gap;
+  const pics = parts.map(({ spine }) => {
+    const out = new Pic();
+    const at: number[] = [];
+    spine.forEach((id, i) => {
+      let x = i === 0 ? 0 : at[i - 1]! + (along(spine[i - 1]!) + along(id)) / 2 + c.room([c.id(spine[i - 1]!)], [c.id(id)], way) * (across ? 1 : 1.1);
+      for (const side of [true, false]) { const w = group2(kids(id, side)); if (w > 0) for (let j = 0; j < i; j += 1) { const o = group2(kids(spine[j]!, side)); if (o > 0) x = Math.max(x, at[j]! + (o + w) / 2 + gap); } }
+      at.push(x);
+    });
+    const put = (id: string, a: number, b: number) => { const q = pic.get(id)!; if (across) out.add(q, a - q.w / 2, b); else out.add(q, b, a - q.h / 2); };
+    spine.forEach((id, i) => put(id, at[i]!, -deep(id) / 2));
+    /* row after row outwards, each as near as its words on the line allow */
+    for (const side of [true, false]) {
+      const hang = (r: { id: string; on: string; at: number }, from: number): void => {
+        const b = from + c.room([c.id(r.on)], [c.id(r.id)], cross);
+        put(r.id, r.at, side ? -b - deep(r.id) : b);
+        for (const k of spread(kids(r.id), r.at)) hang(k, b + deep(r.id));
+      };
+      const edge = (i: number): number => deep(spine[i]!) / 2;
+      spine.forEach((id, i) => { const row = spread(kids(id, side), at[i]!); for (const r of row) { const w = span(r.id) / 2 + c.u * 0.5; hang(r, Math.max(...spine.map((o, j) => (j === i || Math.abs(at[j]! - r.at) < w + along(o) / 2 ? edge(j) : 0)))); } });
+    }
+    return out.settle();
+  });
+  function spread(list: readonly string[], mid: number): { id: string; on: string; at: number }[] {
+    let x = mid - group2(list) / 2;
+    return list.map((id) => { const w = span(id); const r = { id, on: all.get(id)!.on, at: x + w / 2 }; x += w + gap; return r; });
   }
-  const rows = steps.filter((l) => l !== undefined).map((l) => (v === 'v' ? beside(l.map((i) => ps[i]!), airH(c) * 1.1, 'm') : stack(l.map((i) => ps[i]!), c.u * 1.5 * c.air, 'c')));
-  const names = steps.map((l) => l.map((i) => c.id(xs[i]!.id)));
-  return v === 'v' ? stack(rows, (i) => c.room(names[i]!, names[i + 1]!, 'v') * 1.15, 'c') : beside(rows, (i) => c.room(names[i]!, names[i + 1]!, 'h'), 'm');
+  const rest = alone.map((id) => pic.get(id)!);
+  return stack([...pics, ...(rest.length > 0 ? [flow(rest, across ? 4 : 2, airH(c), c.u * 1.4)] : [])], c.u * 2.2, 'c');
 }
 
 /* -- list --------------------------------------------------------------------------------------------------------------------------- */
@@ -920,13 +1030,16 @@ function outline(c: Ctx, p: Placed): Pic {
   const row1 = (x: SchemeItem, deep: number) => {
     const q = cell(c, x, { max: c.u * 20 * c.wrap });
     /* the dot belongs to its words: a line ends before it */
-    if (x.child === undefined) q.blocks = q.blocks.map((b) => (b.id === c.id(x.id) ? { ...b, x: -c.u * 0.98, w: b.w + c.u * 0.98 } : b));
+    if (!q.blocks.some((k) => k.id === c.id(x.id) && k.wide === true)) q.blocks = q.blocks.map((b) => (b.id === c.id(x.id) ? { ...b, x: -c.u * 0.98, w: b.w + c.u * 0.98 } : b));
+    if (y > 0) y += c.u * (deep === 0 ? 0.75 : 0.35) * c.air;
     out.add(q, c.u * (1 + deep * 1.5), y);
-    out.rule(`dot:${c.id(x.id)}`, 'dot', [[c.u * (0.25 + deep * 1.5), y + (x.child === undefined ? c.u * 0.66 : c.u * 1.5)]]);
+    const first = q.texts.find((k) => k.main === true);
+    const dotAt = first === undefined ? c.u * 0.66 : first.y + first.ink.size * first.ink.lead / 2;
+    out.rule(`dot:${c.id(x.id)}`, 'dot', [[c.u * (0.25 + deep * 1.5), y + dotAt]]);
     out.tracks.push(q.h);
-    y += q.h + c.u * (deep === 0 ? 0.6 : 0.4) * c.air;
+    y += q.h;
   };
   for (const x of get(p, a)) { row1(x, 0); for (const k of p.of(b, x.id)) row1(k, 1); }
-  out.h = Math.max(0, y - c.u * 0.5);
+  out.h = y;
   return out;
 }

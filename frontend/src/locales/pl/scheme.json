@@ -99,7 +99,10 @@
     "placeMissing": "{where}, element \"{item}\": brak \"place\". Miejsca tej formy: {places}.",
     "placeUnknown": "{where}, element \"{item}\": forma \"{form}\" nie ma miejsca \"{place}\". Jej miejsca: {places}.",
     "placeOf": "{where}, element \"{item}\": \"{place}\" musi wskazać element, do którego należy, zapisany \"nazwa/<{of}>\" z jego id.",
-    "line": "{where}, wiersz {line}: nie da się odczytać „{text}” (oczekiwane \"miejsce: słowa\" albo \"#a relacja #b\")."
+    "line": "{where}, wiersz {line}: nie da się odczytać „{text}” (oczekiwane \"miejsce: słowa\" albo \"#a relacja #b\").",
+    "asideMany": "{where}: {count} elementy w miejscu „aside”. Więcej niż {max} to już nie cichy dopisek.",
+    "blocksMany": "{where}: {count} bloki (własna forma też się liczy). Więcej niż {max} to już dwie tablice; niech jeden będzie dzieckiem, które się otwiera.",
+    "weightTwice": "{where}: „weight”: „main” stoi przy {list}. Tylko jedna rzecz może ważyć najwięcej."
   },
   "ui": {
     "whole": "Cały rysunek",
@@ -113,5 +116,19 @@
     "changed": "zmienione",
     "gap": "jeszcze brakuje",
     "own": "dodane przez ciebie"
+  },
+  "part": {
+    "reason": "powód",
+    "objection": "zarzut",
+    "answer": "odpowiedź",
+    "granted": "przyznane"
+  },
+  "sign": {
+    "plus": "plus",
+    "equal": "równa się"
+  },
+  "along": {
+    "because": "jest powodem",
+    "grows-out-of": "wydaje z siebie"
   }
 }

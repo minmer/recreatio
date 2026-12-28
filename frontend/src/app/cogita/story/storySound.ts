@@ -10,7 +10,8 @@
  *   lead      `onNearEnd` comes `lead` heard seconds before the end (the player turns the page there and joins the next clip); a clip
  *             shorter than two leads gets none — it ends (`onEnded`) and the next one follows at once
  *   ready     `prefetch(media, from)` opens the next file and buffers it, already at its first second, on the free deck: it starts at once;
- *             `prefetch(media, from, false)` only opens it (the step after the next one) — at most two kept open besides the decks
+ *             `prefetch(media, from, false)` only opens it: the step after the next one, and (2026-12-28) every step that MAY follow a question or a
+ *             choice — which one it is, only the answer says. At most `keep` files stay open besides the decks (two, if nothing is said)
  *   cut       every other `play` (Dalej, a jump, a new start) stops the old clip at once
  *   speed     one rate for both decks, the pitch kept (`preservesPitch`)
  * </code>
@@ -45,8 +46,8 @@ export interface StorySound {
   setMusicOn(on: boolean): void;
   metadata(m: { readonly title: string; readonly artist?: string }): void;
   actions(a: StoryActions): void;
-  /** Open a coming file — `buffer`: and lay it ready on the free deck at `from`, so that it starts at once. */
-  prefetch(media: MediaDoc, from?: number, buffer?: boolean): void;
+  /** Open a coming file — `buffer`: and lay it ready on the free deck at `from`, so that it starts at once. `keep`: how many may stay open. */
+  prefetch(media: MediaDoc, from?: number, buffer?: boolean, keep?: number): void;
   dispose(): void;
 }
 
@@ -395,18 +396,17 @@ export function createStorySound(lib: CogitaLibrary, events: StoryAudioEvents, d
       nearSaid = false;
       lastTime = -1;
       const join = how === 'join' && clipPlaying() && !held;
+      /* What was laid ready is used now (or not wanted any more): the player says what comes next with its next prefetch. */
+      ready = null;
       if (next === null) {
         if (join) { ringOut(cur, bounds.to); cur = otherOf(cur); } else { dropTail(); cur.el.pause(); }
         clip = null;
         ended = true;
         duck();
         playbackState();
-        loadReady();
         return;
       }
       const key = fileKey(next.media);
-      /* What was laid ready is used now (or not wanted any more): the player says what comes next with its next prefetch. */
-      ready = null;
       if (join && cur.src?.key === key) {
         const b = clipBounds(next, knownDuration(cur.el, next.media));
         const at = b.from + Math.max(0, startAt);
@@ -579,14 +579,14 @@ export function createStorySound(lib: CogitaLibrary, events: StoryAudioEvents, d
       set('nexttrack', actionSet.next === undefined ? null : () => actionSet.next?.());
       set('seekto', (d) => { if (typeof d.seekTime === 'number') api.seek(d.seekTime); });
     },
-    prefetch(media: MediaDoc, from = 0, buffer = true) {
+    prefetch(media: MediaDoc, from = 0, buffer = true, keep = 2) {
       if (disposed || media.file === undefined) return;
       const key = fileKey(media);
       if (buffer) ready = { key, from: Math.max(0, from) };
       /* Playing now (the long recording reads on), or already laid ready. */
       if (cur.src?.key === key || otherOf(cur).src?.key === key) return;
       if (!warm.has(key)) {
-        for (const k of [...warm.keys()]) { if (warm.size < 2) break; if (k !== ready?.key) dropWarm(k); }
+        for (const k of [...warm.keys()]) { if (warm.size < Math.max(1, keep)) break; if (k !== ready?.key) dropWarm(k); }
         const p: Promise<Held | null> = source(lib, media).then((got) => ({ key, url: got.url, release: () => got.release() }), () => null);
         warm.set(key, p);
         void p.then((h) => {
@@ -596,6 +596,10 @@ export function createStorySound(lib: CogitaLibrary, events: StoryAudioEvents, d
         });
         return;
       }
+      /* Still wanted: the last one to be let go. */
+      const open = warm.get(key)!;
+      warm.delete(key);
+      warm.set(key, open);
       if (buffer) loadReady();
     },
     dispose() {

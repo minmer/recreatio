@@ -2,8 +2,9 @@
  * 2026-12-27 — THE TEXT AS A PAGE (documentation/LITURGY.md, „Together"): the leader's page, on which a tap marks a line, and the page of everybody who
  * follows. It draws a `ShowDoc` with the lines of the Liturgia page (`liturgy.css`) and knows the place; who scrolls away stays there.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useT } from '../../../core/i18n';
+import { useLeft } from './SheetView';
 import { headingOf } from './source';
 import type { Place, ShowDoc, ShowLine, ShowStep } from './steps';
 import '../liturgy.css';
@@ -12,17 +13,9 @@ import './together.css';
 export function DocView({ doc, place, mark, onLine, explain = false }: { doc: ShowDoc; place: Place | null; mark: boolean; onLine?: (p: Place) => void; explain?: boolean }) {
   const t = useT();
   const box = useRef<HTMLDivElement | null>(null);
-  const [away, setAway] = useState(false);
+  const [away, setAway] = useLeft(onLine === undefined);
   const at = place === null ? '' : `${place.part}.${place.step}.${place.line}`;
   const go = () => box.current?.querySelector('[data-here]')?.scrollIntoView({ block: 'center' });
-  useEffect(() => {
-    if (onLine !== undefined) return undefined;
-    /* Only the reader's own movement counts as leaving: a finger, a wheel, a key — not what the app scrolls. */
-    const left = () => setAway(true);
-    const key = (e: KeyboardEvent) => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key) && !(e.target instanceof HTMLButtonElement)) left(); };
-    window.addEventListener('wheel', left, { passive: true }); window.addEventListener('touchmove', left, { passive: true }); window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('wheel', left); window.removeEventListener('touchmove', left); window.removeEventListener('keydown', key); };
-  }, [onLine]);
   useEffect(() => {
     if (away || at === '') return;
     const here = box.current?.querySelector('[data-here]')?.getBoundingClientRect();
@@ -35,7 +28,7 @@ export function DocView({ doc, place, mark, onLine, explain = false }: { doc: Sh
       {doc.parts.map((p, i) => {
         const roles = p.steps.some((s) => s.lines.some((l) => l.role !== undefined));
         return (
-          <section key={i} className="lit-slot">
+          <section key={i} className="lit-slot" data-doc-part={i}>
             <h3>{p.number !== undefined && <span className="lit-doc-number">{p.number}</span>}{headingOf(p, t)}</h3>
             {explain && p.explanation !== undefined && <p className="lit-doc-explain">{p.explanation}</p>}
             <div className={roles ? 'lit-lines has-roles' : 'lit-lines'}>

@@ -237,6 +237,10 @@ melisma. It ends at a rest, a breath mark, the punctuation of the words, after a
 by hand, once for all voices of the session. A **card leads to the word**: the doubtful word stands between its neighbours, the loop is the
 word with a little around it (at most 4 s), and only this piece is rendered. **Sing again** asks for the marked words with a lead-in and
 puts in only these; where no clean cut is near, the cut goes outwards to the next one and says how far (`stretchFrom`).
+**Entries from before the lines** (2026-12-28, `dsp/regie/older.ts`): a voice without rests used to be one phrase, so its marks, locks and
+places to sing again were kept with the span of the whole song. One that holds the middle of more than one line is read at the line of its
+note (a lock at the line of the mark that was settled with it; what names no note stays). Opening the control room writes nothing: the
+corrected entries go in with the next step, and Undo takes both back.
 
 **An octave lower is not the wrong place** (`dsp/align.ts`): takes sung an octave away are matched by their course and their words;
 only a take whose notes lie elsewhere in time is "matched to the wrong place".

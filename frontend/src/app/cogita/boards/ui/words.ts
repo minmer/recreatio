@@ -7,3 +7,5 @@ export const depthWord = (depth: number): string => t(depth <= 1 ? 'boards.depth
 export const formWord = (book: TemplateBook, form: string): string => (isBuiltIn(form) ? t(`scheme.form.${form}`) : book(form)?.name ?? form);
 /** The word of the entrance in the address of a base. */
 export const BOARDS_WORD = 'tablice';
+/** "The language of the boards", beneath it. */
+export const LANGUAGE_WORD = 'jezyk';

@@ -35,8 +35,9 @@
   "said": {
     "not": "Jeszcze nie powiedziane",
     "here": "Powiedziane w tym kazaniu",
-    "elsewhere": "Powiedziane gdzie indziej",
-    "waits": "do sprawdzenia"
+    "elsewhere": "Nie powiedziane w tym kazaniu, ale gdzie indziej",
+    "waits": "do sprawdzenia",
+    "notHere": "Nie powiedziane w tym kazaniu"
   },
   "depth": {
     "one": "Prosto",
@@ -148,5 +149,15 @@
     "staysOld": "zostaje, jak jest",
     "staysNew": "tu stoi nowa",
     "staysBoth": "tu stoją obie"
+  },
+  "thoughts": {
+    "one": "{count} myśl czeka na ciebie",
+    "few": "{count} myśli czekają na ciebie",
+    "many": "{count} myśli czeka na ciebie",
+    "other": "{count} myśli czeka na ciebie"
+  },
+  "movement": {
+    "show": "Pokaż ruch",
+    "stop": "Zatrzymaj ruch"
   }
 }

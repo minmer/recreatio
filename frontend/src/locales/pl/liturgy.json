@@ -668,7 +668,8 @@
     "dark": "Ciemny ekran",
     "close": "Zamknij widok ekranu",
     "device": "Drugie urządzenie",
-    "deviceNote": "Ten adres otwiera ten sam tekst na innym urządzeniu, na którym jesteś po zalogowaniu."
+    "deviceNote": "Ten adres otwiera ten sam tekst na innym urządzeniu, na którym jesteś po zalogowaniu.",
+    "hintSheets": "Strzałki, spacja lub dotknięcie: dalej. „m”: słowa albo nuty. Dotknięcie górnej krawędzi: ustawienia."
   },
   "choice": {
     "label": "Tekst na: {slot}"
@@ -684,9 +685,10 @@
   },
   "live": {
     "title": "Wolno pokazywać na żywo osobom, które zaproszę",
-    "note": "Dla funkcji „Razem”: link lub kod, który sam wygasa. Bez strony publicznej, wyszukiwania, druku i pobierania dla innych.",
+    "note": "Dla „Udostępnij linkiem”: link, który sam wygasa, najpóźniej po 4 godzinach, gdy ktoś prowadzi. Kto może pisać w tym zbiorze, może też dać link ważny do miesiąca. Bez strony publicznej, wyszukiwania oraz przycisków druku i pobierania dla innych.",
     "devices": "Najwyżej tyle urządzeń jednocześnie",
-    "save": "Zapisz liczbę"
+    "save": "Zapisz liczbę",
+    "score": "Te nuty wolno pokazywać osobom, które zaproszę"
   },
   "explain": {
     "title": "Czym są poszczególne części (dla kogoś, kto modli się pierwszy raz)",
@@ -696,17 +698,12 @@
   },
   "together": {
     "name": "Razem",
-    "intro": "Inni widzą na swoich urządzeniach ten sam tekst w tym samym miejscu, bez konta. Prowadzisz dotknięciem. Wychodzi tylko gotowy tekst, zaszyfrowany; nic więcej z twojego zbioru.",
     "howLong": "Link wygasa po",
-    "most": "Najwyżej {count} urządzeń jednocześnie.",
     "start": "Rozpocznij",
     "runs": "Prowadzisz teraz „{title}” — przejdź",
-    "closed": "Tego tekstu nie wolno jeszcze wysłać innym. Nie pozwala na to jego wydanie:",
-    "closedNote": "Otwórz wydanie i zezwól tam, jeśli licencja na to pozwala. Własny ekran działa bez tego.",
     "nothing": "Nie ma tu tekstu do pokazania.",
     "noArea": "Klucz twojego obszaru nie jest tu otwarty.",
     "tooLong": "To za długie na jedno spotkanie. Wybierz mniej tekstów.",
-    "stillRunning": "Jeszcze trwa",
     "codeTitle": "Dołącz",
     "code": "Kod (12 znaków)",
     "enter": "Otwórz",
@@ -750,5 +747,72 @@
     "previous": "Wstecz",
     "next": "Dalej",
     "openUntil": "Otwarte do {time}."
+  },
+  "sheet": {
+    "words": "Słowa",
+    "sheet": "Nuty",
+    "which": "Które nuty",
+    "part": "Przejdź do",
+    "page": "Strona {page} z {of}",
+    "opening": "Otwieranie nut…",
+    "again": "Spróbuj ponownie",
+    "lost": "Nuty nie dotarły.",
+    "noView": "Ta przeglądarka nie potrafi pokazać tego pliku.",
+    "smaller": "Mniejsza strona",
+    "larger": "Większa strona"
+  },
+  "share": {
+    "name": "Udostępnij linkiem",
+    "own": "Każdy we własnym tempie",
+    "led": "Ja prowadzę",
+    "ownNote": "Kto ma link, otwiera go, kiedy chce, i sam przewraca strony. Konto nie jest potrzebne. Wychodzi tylko to, co tu wybrano, zaszyfrowane; klucz jest częścią linku i nigdy nie trafia do serwisu.",
+    "ledNote": "Wszyscy widzą na swoich urządzeniach to samo miejsce, bez konta, a ty prowadzisz dotknięciem. Wychodzi tylko to, co tu wybrano, zaszyfrowane; klucz jest częścią linku i nigdy nie trafia do serwisu.",
+    "days": {
+      "1": "dniu",
+      "7": "tygodniu",
+      "30": "miesiącu"
+    },
+    "what": "Co zostanie dołączone",
+    "words": "Słowa",
+    "all": "Wszystkie",
+    "none": "Żadne",
+    "limit": "Najwyżej {most} MB stron w jednym linku.",
+    "noPages": "{name}: tego rodzaju pliku nie da się pokazać jako stron.",
+    "who": "Niedopuszczone do pokazywania. Może to zmienić osoba, która ma prawo pisać w zbiorze „{collection}”.",
+    "ownWho": "Link na wiele dni wymaga prawa do pisania w zbiorze „{collection}”. Możesz za to prowadzić.",
+    "stopped": "Tego nie wolno jeszcze pokazywać innym i nie możesz tego tutaj zmienić:",
+    "stoppedOwn": "Z tym nie da się utworzyć linku na wiele dni:",
+    "screenStays": "Własny ekran działa bez tego.",
+    "closed": "To nie jest jeszcze dopuszczone do pokazywania:",
+    "aScore": "nuty w zbiorze „{collection}”",
+    "anEdition": "wydanie w zbiorze „{collection}”",
+    "closedMeans": "Jeśli to dopuścisz, każdy, kto może to czytać w zbiorze, będzie mógł pokazywać to na żywo zaproszonym osobom. Zrób to tylko wtedy, gdy pozwala na to licencja. Na stronie tej pozycji możesz to cofnąć.",
+    "openAndGo": "Dopuść i utwórz link",
+    "go": "Utwórz link",
+    "cannot": {
+      "one": "Aplikacja nie potrafi zamienić tego pliku na strony:",
+      "few": "Aplikacja nie potrafi zamienić tych plików na strony:",
+      "many": "Aplikacja nie potrafi zamienić tych plików na strony:",
+      "other": "Aplikacja nie potrafi zamienić tych plików na strony:"
+    },
+    "asFile": "Wyślij „{name}” jako plik",
+    "asFileNote": "Druga przeglądarka pokaże go wtedy po swojemu, z własnymi przyciskami druku i pobierania. Niektóre telefony wcale go nie pokażą, a strony nie będą podążać za tobą. Wyłączone: plik nie zostanie dołączony.",
+    "takeOver": "Kontynuuj w ten sposób",
+    "opening": "Otwieranie „{title}”…",
+    "making": "„{title}”: strona {page} z {of}",
+    "sending": "Wysyłanie nut: {percent} %",
+    "wait": "Chwileczkę…",
+    "noFile": "Nie udało się otworzyć pliku „{title}”.",
+    "tooLarge": "To więcej niż {most} MB stron. Pomiń część nut.",
+    "openUntil": "Link działa do: {date}.",
+    "whoever": "Każdy, kto ma ten link, może go otworzyć. Możesz go zakończyć w każdej chwili w „Moje otwarte linki”.",
+    "mine": "Moje otwarte linki",
+    "until": "do {date}",
+    "size": "{size} MB",
+    "again": "Pokaż link",
+    "hide": "Ukryj link",
+    "endAsk": "Zakończyć ten link teraz? Przestanie działać, a jego kopia zostanie usunięta z serwisu.",
+    "over": "Ten link wygasł. Na tym urządzeniu nic z niego nie zostało.",
+    "most": "Najwyżej {count} urządzeń jednocześnie."
   }
 }

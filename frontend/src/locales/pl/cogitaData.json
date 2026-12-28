@@ -214,6 +214,12 @@
     "flowUseUnknown": "nieznane \"use\" ścieżki: „{value}” — dozwolone: self, lesson (albo nic: obie)",
     "transitionUnknown": "nieznane \"transition\" „{value}” ({step}) — dozwolone: fade, slide, zoom, none",
     "drawingAtUnknown": "nieznane \"drawingAt\" „{value}” ({step}) — dozwolone: above, below (bez niego: below)",
+    "askUnknown": "\"ask\": {value} ({step}) nie jest ani tekstem, ani false — nad możliwościami stoi zdanie aplikacji",
+    "hideWorkUnknown": "\"hideWork\": {value} ({step}) nie jest ani true, ani false — to, co czeka za każdą możliwością, jest pokazane",
+    "stepNoCard": "krok „{step}” zadaje pytanie „{question}”, z którego nie powstaje karta — uczący się czyta, że tego pytania tu nie ma, a opowieść idzie dalej, jakby odpowiedź była dobra. {why}",
+    "noCardOpinion": "Żadna możliwość nie jest wskazana jako dobra (brak \"correct\"): wskaż ją — krok z \"predict\" też jej potrzebuje. Na opinię bez dobrej odpowiedzi użyj kroku \"choice\": \"of\", \"hold\": true i możliwości z \"label\" i \"hint\".",
+    "noCardNone": "Jeśli żadna z możliwości nie jest dobra, napisz \"correct\": [].",
+    "noCardOther": "Brakuje czegoś, czego potrzebuje odpowiedź.",
     "implied": {
       "notObject": "Wiedza wynikająca: \"settings.implied\" nie jest obiektem — pominięte.",
       "unknownKey": "Wiedza wynikająca: nieznany klucz \"{key}\" w \"settings.implied\" — pominięty (znane: on, weight, decay, threshold, spotCheck, placement).",
@@ -576,7 +582,7 @@
       "owner": "Odcinek, arkusz lub zajęcia, które zadają to pytanie (jego identyfikator; w JSON jego @nazwa) — wymagany, gdy kontekst nie jest base, i odpowiedniego rodzaju.",
       "sigFigs": "Ile cyfr znaczących może mieć odpowiedź, [min, max], np. [2, 4] (number); puste: nie sprawdzane",
       "calculator": "Kalkulator obok odpowiedzi: true (klawisze laboratorium albo bazy), false (bez kalkulatora), zestaw klawiszy (\"basic\", \"school\", \"science\") albo { \"keys\", \"also\", \"constants\" }; puste: jest, gdy pytanie pyta o liczbę",
-      "mode": "Jak pytanie ma być policzone — mały napis obok odpowiedzi: \"estimate\" (Oszacuj), \"mental\" (W pamięci), \"calculator\" (Z kalkulatorem); puste: bez napisu. Gdzie nie ma \"calculator\", mówi też, czy kalkulator jest"
+      "mode": "Jak pytanie ma być policzone — mały napis obok odpowiedzi: \"estimate\" (Oszacuj), \"mental\" (W pamięci), \"calculator\" (Z kalkulatorem); puste: bez napisu — tak przy znanej wielkości (ile lat, w którym roku), gdy nic się nie liczy. Gdzie nie ma \"calculator\", mówi też, czy kalkulator jest"
     },
     "inverse": {
       "about": "pytania",

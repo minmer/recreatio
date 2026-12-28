@@ -15,7 +15,13 @@
     "noQuote": "„{title}“, Stelle \"{id}\" ({at}) hat kein \"quote\"; ihr Ort lässt sich nicht prüfen.",
     "noCues": "„{title}“: Es gibt Stellen, aber keine genauen Zeiten (\"cues\" oder \"vttPackage\"); die Zitate wurden nicht geprüft.",
     "issueElsewhere": "„{title}“: Diese Fragen stehen an Stellen, aber nicht unter den \"issues\" des Textes: {list}.",
-    "kinds": "„{title}“: unbekannte \"kinds\": {list}. Bekannt: {all}."
+    "kinds": "„{title}“: unbekannte \"kinds\": {list}. Bekannt: {all}.",
+    "mains": "„{title}” nennt mehrere Haupttafeln: {list}. Eine Predigt hat eine Haupttafel; die erste zählt („{first}”), die anderen gelten als Nebentafeln.",
+    "noMain": "„{title}”: Die Abschnitte zeigen auf Tafeln, aber der Text nennt keine Haupttafel (\"boards\": [{ \"board\", \"role\": \"main\" }]). Die erste Tafel vertritt sie.",
+    "unreachable": "„{title}”: Die Tafel „{board}” ist von der Haupttafel „{main}” aus nicht zu erreichen. Setze sie dort als Kind ein oder unter eines ihrer Kinder.",
+    "boardsMany": "„{title}”: {count} Tafeln in einer Predigt; mehr als {max} sind schwer zu verfolgen.",
+    "changesMany": "„{title}”: {count} Tafelwechsel, im Schnitt alle {every} s einer. Weniger ist ruhiger: höchstens einer alle {least} s. Oft genügt eine Markierung auf der Tafel, die schon offen ist.",
+    "shortStay": "„{title}”: Auf diesen Tafeln bleibt die Predigt weniger als {least} s: {list}. Markiere das Ding lieber auf der Tafel davor."
   },
   "times": {
     "missing": "Noch keine genauen Zeiten. Mit der Untertiteldatei der Aufnahme (VTT, SRT oder Whisper-JSON) finden Stellen ihren Platz auf die Zehntelsekunde.",

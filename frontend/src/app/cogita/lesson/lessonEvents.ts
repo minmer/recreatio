@@ -37,6 +37,8 @@ export interface LessonPollEvent {
   readonly kind: 'choice' | 'chapters';
   readonly title: string | null;
   readonly options: readonly LessonOption[];
+  /** 2026-12-28 — the author's own line over the options of a choice (`flow.ts` `choiceAsk`); `false`: none. */
+  readonly ask?: string | false;
   readonly deadline?: number;
   readonly seconds?: number;
 }

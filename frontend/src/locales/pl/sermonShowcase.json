@@ -1,0 +1,116 @@
+{
+  "label": "Galeria kazań",
+  "use": "Opublikowane kazania dla tych, którzy po prostu zaglądają: jedno stoi duże, z obrazem, jednym zdaniem i nagraniem na jedno naciśnięcie; pozostałe tworzą galerię według daty, cyklu, pytania albo roku liturgicznego. Do szukania i filtrowania służy „Lektorium”; każde kazanie otwiera się z obu tak samo. Co się tu pojawia, wybierasz w Skryptorium, w zakładce „Kazania” → „Publikacja”.",
+  "missing": "Wybierz publiczne Skryptorium.",
+  "shows": {
+    "strip": "Duże kazanie w jednym wierszu: tytuł, dzień i nagranie.",
+    "block": "Jedno duże kazanie: obraz, tytuł, jedno zdanie, nagranie, jego pytanie i tablica.",
+    "tall": "Jedno duże kazanie, a pod nim pozostałe jako galeria; każde otwiera się na miejscu."
+  },
+  "says": {
+    "title": "Nagłówek nad galerią",
+    "scriptorium": "Identyfikator publicznego Skryptorium",
+    "sermon": "Kazanie, które stoi duże: identyfikator, klucz albo tytuł; bez tego pola — najnowsze",
+    "group": "Układ pozostałych: „nowe” (według daty), „cykle” (według cykli), „tematy” (według pytań i tematów) albo „rok” (rok liturgiczny)",
+    "count": "Ile pozostałych na początek, od 0 do 60 (cykli albo pytań, jeśli tak są ułożone); bez tego pola — 12",
+    "kind": "Tylko ten rodzaj, np. rekolekcje",
+    "audience": "Tylko dla tych słuchaczy, np. dorośli",
+    "topic": "Tylko ten temat",
+    "series": "Tylko ten cykl: tytuł albo identyfikator",
+    "lang": "Tylko teksty w tym języku, np. „pl”",
+    "strand": "Tylko dni napisane w tym wątku książeczki (jego klucz)"
+  },
+  "edit": {
+    "title": "Nagłówek",
+    "titleHint": "np. Kazania",
+    "scriptorium": "Publiczne Skryptorium",
+    "sermon": "Duże kazanie",
+    "newest": "zawsze najnowsze",
+    "group": "Pozostałe",
+    "groups": {
+      "new": "według daty, od najnowszych",
+      "series": "według cykli",
+      "topics": "według pytań i tematów",
+      "year": "według roku liturgicznego"
+    },
+    "count": "Ile na początek",
+    "only": "Pokaż tylko niektóre kazania",
+    "kind": "Rodzaj",
+    "audience": "Dla kogo",
+    "topic": "Temat",
+    "series": "Cykl",
+    "lang": "Język",
+    "strand": "Wątek książeczki",
+    "any": "wszystkie",
+    "found": {
+      "one": "Pasuje {count} kazanie.",
+      "few": "Pasują {count} kazania.",
+      "many": "Pasuje {count} kazań.",
+      "other": "Pasują {count} kazania."
+    },
+    "none": "Żadne opublikowane kazanie nie pasuje. Galeria pozostanie pusta, dopóki się nie pojawi."
+  },
+  "newest": "Najnowsze kazanie",
+  "part": "część {index} z {count}",
+  "whole": "Otwórz kazanie",
+  "watch": "Obejrzyj",
+  "watchOutside": "Obejrzyj na innej stronie ↗",
+  "listenOutside": "Posłuchaj na innej stronie ↗",
+  "notes": {
+    "one": "Z {count} uwagą do tego nagrania",
+    "few": "Z {count} uwagami do tego nagrania",
+    "many": "Z {count} uwagami do tego nagrania",
+    "other": "Z {count} uwagami do tego nagrania"
+  },
+  "board": "Pokaż tablicę",
+  "boardClose": "Zamknij tablicę",
+  "boardGone": "Tej tablicy nie da się tu pokazać.",
+  "asks": {
+    "one": "Pytanie:",
+    "few": "Pytania:",
+    "many": "Pytania:",
+    "other": "Pytania:"
+  },
+  "player": {
+    "label": "Nagranie: {title}",
+    "play": "Odtwórz nagranie",
+    "pause": "Zatrzymaj",
+    "listen": "Posłuchaj",
+    "loading": "Wczytuję nagranie…",
+    "failed": "Nie udało się wczytać nagrania. Naciśnij jeszcze raz, by spróbować ponownie.",
+    "position": "Miejsce w nagraniu",
+    "at": "{time} z {length}"
+  },
+  "more": "Pokaż więcej",
+  "all": {
+    "one": "Wszystkie kazania i wyszukiwarka ({count})",
+    "few": "Wszystkie kazania i wyszukiwarka ({count})",
+    "many": "Wszystkie kazania i wyszukiwarka ({count})",
+    "other": "Wszystkie kazania i wyszukiwarka ({count})"
+  },
+  "wholeSeries": {
+    "one": "Cały cykl ({count})",
+    "few": "Cały cykl ({count})",
+    "many": "Cały cykl ({count})",
+    "other": "Cały cykl ({count})"
+  },
+  "rest": {
+    "one": "jeszcze {count}",
+    "few": "jeszcze {count}",
+    "many": "jeszcze {count}",
+    "other": "jeszcze {count}"
+  },
+  "restOf": {
+    "one": "jeszcze {count}: {name}",
+    "few": "jeszcze {count}: {name}",
+    "many": "jeszcze {count}: {name}",
+    "other": "jeszcze {count}: {name}"
+  },
+  "single": "Pojedyncze kazania",
+  "noTopic": "Inne kazania",
+  "noDay": "Inne dni",
+  "back": "‹ Wróć do galerii",
+  "empty": "Wkrótce pojawi się tu pierwsze kazanie.",
+  "closed": "W tej chwili nie można pokazać kazań.",
+  "again": "Spróbuj ponownie"
+}

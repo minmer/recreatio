@@ -20,6 +20,7 @@ import { Markup } from '../ui';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
 import { choseNone, NONE_OF_THESE } from '../check';
+import { useCrossOut } from '../crossOut';
 import { Shape } from './ContestBoard';
 import { contestOrder, type Tally } from './contestModel';
 import { answeredIn, gapCounts, noneShare, optionCounts, orderCounts, pairCounts, picks, rightOption, shareOf, stableMix } from './contestShares';
@@ -248,6 +249,11 @@ export function ChoiceButtons({ card, onSubmit }: { card: Card; onSubmit: (given
   const a = card.answer;
   const options = contestOrder(card);
   const many = a.form === 'many';
+  /* 2026-12-28 — crossing out by holding, as on every „many" question (`crossOut.ts`): only a note, never sent. */
+  const crossed = useCrossOut(`${card.key}:${card.fingerprint}`, (i) => setChosen((was) => (was.has(i) ? new Set([...was].filter((x) => x !== i)) : was)));
+  const hold = (i: number) => (many ? { ...crossed.holdOf(i), title: t('cogitaLearn.choice.outHow'), 'data-choice-out': crossed.out.has(i) ? '1' : '0' } : {});
+  const outClass = (i: number) => (many && crossed.out.has(i) ? ' is-out' : '');
+  const outNote = (i: number) => (many && crossed.out.has(i) ? <span className="cg-sr"> — {t('cogitaLearn.choice.out')}</span> : null);
   const tap = (i: number) => {
     if (a.form === 'truefalse') onSubmit(i === 0);
     else if (a.form === 'one') onSubmit(i);
@@ -258,15 +264,15 @@ export function ChoiceButtons({ card, onSubmit }: { card: Card; onSubmit: (given
       {many && <p className="ct-muted ct-many-hint">{t('contest.view.pickAll')}</p>}
       <div className={`ct-choices is-device is-tap${options.length > 4 ? ' is-many' : ''}${longOptions(card) ? ' is-long' : ''}`} role={many ? 'group' : undefined} aria-label={many ? t('cogitaLearn.choice.all') : undefined}>
         {options.map((i, at) => (
-          <button key={i} type="button" className={`ct-choice is-c${at % 4}${chosen.has(i) ? ' is-on' : ''}`} aria-pressed={many ? chosen.has(i) : undefined} onClick={() => tap(i)} data-contest-option={i}>
+          <button key={i} type="button" className={`ct-choice is-c${at % 4}${chosen.has(i) ? ' is-on' : ''}${outClass(i)}`} aria-pressed={many ? chosen.has(i) : undefined} {...hold(i)} onClick={(e) => { if (!many || crossed.tapped(i, e)) tap(i); }} data-contest-option={i}>
             <Shape at={at} />
-            <span className="ct-choice-text"><OptionText card={card} i={i} /></span>
+            <span className="ct-choice-text"><OptionText card={card} i={i} />{outNote(i)}</span>
             {many && chosen.has(i) && <span className="ct-choice-mark"><Icon name="check" /></span>}
           </button>
         ))}
         {many && (
-          <button type="button" className={`ct-choice is-none${chosen.has(NONE_OF_THESE) ? ' is-on' : ''}`} aria-pressed={chosen.has(NONE_OF_THESE)} onClick={() => tap(NONE_OF_THESE)} data-contest-none="">
-            <span className="ct-choice-text">{t('cogitaLearn.choice.none')}</span>
+          <button type="button" className={`ct-choice is-none${chosen.has(NONE_OF_THESE) ? ' is-on' : ''}${outClass(NONE_OF_THESE)}`} aria-pressed={chosen.has(NONE_OF_THESE)} {...hold(NONE_OF_THESE)} onClick={(e) => { if (crossed.tapped(NONE_OF_THESE, e)) tap(NONE_OF_THESE); }} data-contest-none="">
+            <span className="ct-choice-text">{t('cogitaLearn.choice.none')}{outNote(NONE_OF_THESE)}</span>
             {chosen.has(NONE_OF_THESE) && <span className="ct-choice-mark"><Icon name="check" /></span>}
           </button>
         )}

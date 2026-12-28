@@ -28,7 +28,7 @@ import type { Card } from './cardBasics';
 import { feedbackOf, type Feedback } from './feedback';
 import type { Flow } from './flow';
 import type { GraphNode } from './graph';
-import { generatorImportWarnings } from './generatorImport';
+import { generatorImportWarnings, noCardReason } from './generatorImport';
 import { interactiveImportWarnings } from './interactiveCheck';
 import { flowIssues, HINT_MAX, nameIn, OPTION_LABEL_MAX, type ImportPlan } from './json';
 import { isBaseKind, type DocKind } from './kinds';
@@ -800,7 +800,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   const docKinds: readonly DocKind[] = ['flow', 'view', 'template', 'revision', 'settings', 'reward', 'collection', 'anchor', 'addform', 'look', 'rules', 'values'];
   const planDocs: ImportPlan['docs'] = docKinds.flatMap((kind) => lib.docs(kind).filter((d) => lib.isOwn(d.id)).map((d) => ({ id: d.id, kind, data: d.data as Record<string, unknown>, isNew: false })));
   /* Ohne Einträge des Plans: alle stehen in der Baza (dort sucht die Prüfung über Kennungen, nicht durch eine Liste). */
-  for (const issue of flowIssues(lib, planDocs, [])) {
+  for (const issue of flowIssues(lib, planDocs, [], noCardReason(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }))) {
     if (coveredByFork.has(issue.text)) continue;
     add({ code: 'flow.preview', weight: issue.level === 'error' ? 'must' : 'should', message: issue.text, fix: t('worldChecks.flow.preview.fix'), ...(issue.flow === undefined ? {} : { entity: flowRef(issue.flow), path: flowRef(issue.flow) }), ...(issue.step === undefined ? {} : { step: issue.step }) });
   }

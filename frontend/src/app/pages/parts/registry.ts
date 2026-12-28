@@ -65,6 +65,7 @@ import { quotesPart } from './quotes';
 import { writingPart } from './writing';
 import { writingsPart } from './writings';
 import { sermonsPart } from './sermons';
+import { sermonShowcasePart } from './sermonShowcase';
 import { viewPart } from './view';
 import { pathPart } from './path';
 
@@ -170,6 +171,7 @@ export const PARTS: readonly PartModule[] = ([
   writingPart,
   writingsPart,
   sermonsPart,
+  sermonShowcasePart,
   quotesPart,
 
   /* 2026-10-21 — eine Frage zum Prüfen; in einer Präsentation ein Schritt des Przebiegs (dobrze / źle). */

@@ -165,6 +165,12 @@ const edge = (from, out, to) => ({ id: `${from}-${out}`, from, out, to, in: 'in'
     [{ next: ['b'], then: ['d', 'e'] }, { next: ['d', 'e'], then: ['f'] }, { next: ['f'], then: [] }, { next: [], then: [] }]);
   const choice = { nodes: [node('o', 'choice'), node('x', 'show'), node('y', 'show')], edges: [{ id: 'o-a', from: 'o', out: 'a', to: 'y' }, edge('o', 'next', 'x')] };
   check('stepsAhead: the step behind "next" comes first', M.stepsAhead(choice, 'o').next, ['x', 'y']);
+  /* 2026-12-28 (owner) — after a question nobody knows the next slide: all of them are opened, none is laid ready. */
+  check('sureNext: the one step that comes for sure — not where a condition decides, not at the end',
+    [M.sureNext(g, 'a'), M.sureNext(g, 'b'), M.sureNext(g, 'd'), M.sureNext(g, 'f'), M.sureNext(g, 'nobody')], ['b', null, 'f', null, null]);
+  check('sureNext: never after a question (even with one way on) or a choice', [M.sureNext(g, 'e'), M.sureNext(choice, 'o')], [null, null]);
+  const same = { nodes: [node('a', 'show'), node('c', 'condition'), node('v', 'set'), node('d', 'question')], edges: [edge('a', 'next', 'c'), { id: 'y', from: 'c', out: 'yes', to: 'v' }, { id: 'n', from: 'c', out: 'no', to: 'd' }, edge('v', 'next', 'd')] };
+  check('sureNext: both ways of a condition meet at the same step — it comes for sure', M.sureNext(same, 'a'), 'd');
 }
 
 /* == 5. Mitlesen ======================================================================================================================= */

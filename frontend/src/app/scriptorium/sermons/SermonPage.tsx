@@ -28,7 +28,7 @@ import { Blocks, countNotes, MarkupLinks, NoteList, Segs, type MarkupLinkTo, typ
 import { mediaOf } from '../../library/music';
 import { toast } from '../../ui/dialogs';
 import { Loading } from '../../ui/Loading';
-import { dateWords, secondsOf, timeText } from '../sermon';
+import { dateWords, timeText } from '../sermon';
 import { OpenedEntry } from '../TextArticle';
 import { flatPlan } from './blocks';
 import { TaflaView } from './board/TaflaView';
@@ -72,8 +72,6 @@ const labelOf = (list: readonly { readonly value: string; readonly label: string
 const hasRecordingHere = (data: EntryData): boolean => tracksOf(data).length > 0;
 const titleOf = (id: string | null | undefined, room: Room): string => (id === null || id === undefined ? '' : room.sermons.find((s) => s.id === id)?.title ?? '');
 
-/** „6:12" aus einer Adresse oder Sekunden. */
-export const momentOf = (raw: string | null): number | null => (raw === null || raw === '' ? null : /^\d+$/.test(raw) ? Number(raw) : secondsOf(raw));
 
 export function SermonPage({ sermon, room, openFile, blobOf, ways, prefix, deliveryId = null, startAt = null, heading = 'h2', view = null, point = null, onWhere }: {
   sermon: Sermon;

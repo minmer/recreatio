@@ -436,6 +436,23 @@ const settle = () => run(M.FADE_MS + 50);
   await flush(); await flush();
   check('prefetch without buffer only opens (no deck takes it); at most two kept open', [[A.src, B.src], opened.includes('O3'), got.includes('O1')], [srcs, true, true]);
 
+  /* 2026-12-28 (owner) — at a question every slide that may follow is opened, none laid ready, none started; the answer plays its own. */
+  await sound.play({ media: media('Q0', { duration: 10 }) });
+  sound.prefetch(media('Old'), 0, true); await flush(); await flush();
+  await sound.play(null);
+  const quiet = [A.src, B.src];
+  const ways = ['W1', 'W2', 'W3', 'W4'];
+  for (const w of ways) sound.prefetch(media(w), 0, false, ways.length);
+  await flush(); await flush();
+  run(5000);
+  check('at a question: every possible next file opened and kept, no deck takes one, nothing plays',
+    [ways.filter((w) => opened.includes(w)).length, ways.filter((w) => got.includes(w)), [A.src, B.src], A.paused && B.paused, sound.playing], [4, [], quiet, true, false]);
+  const before3 = opened.length;
+  await sound.play({ media: media('W3') });
+  check('… the answered one starts from its opened file, no other sounds', [opened.length, [A, B].filter((d) => !d.paused).map((d) => d.src)], [before3, ['blob:W3']]);
+  sound.prefetch(media('N1'), 0, true); sound.prefetch(media('N2'), 0, false); await flush(); await flush();
+  check('… and the ways not taken are let go', ['W1', 'W2', 'W4'].every((w) => got.includes(w)), true);
+
   sound.dispose();
   await flush();
   check('dispose: both decks emptied and silent, listeners off', [A.src, B.src, A.listeners(), B.listeners(), got.includes('O3')], ['', '', 0, 0, true]);

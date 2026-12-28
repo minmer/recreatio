@@ -274,7 +274,12 @@ export function joinBoards(all: readonly Entry[], keep: string, drop: string, ho
   for (const x of rows(goes.items)) {
     const old = str(x.id);
     const there = by.get(target(x));
-    if (there !== undefined || str(x.board) === keep) { items[old] = there ?? rows(seen.items).map((i) => str(i.id))[0] ?? old; continue; }
+    if (there !== undefined || str(x.board) === keep) {
+      items[old] = there ?? rows(seen.items).map((i) => str(i.id))[0] ?? old;
+      /* its own child stays in its place: what stood on it within is now an element itself */
+      if (str(x.board) === keep && isObject(x.inside)) for (const i of rows(x.inside.items)) items[`${old}/${str(i.id) || str(i.of)}`] = str(i.of) || str(i.id);
+      continue;
+    }
     let id = old;
     for (let n = 2; taken.has(id); n += 1) id = `${old}-${n}`;
     taken.add(id);
@@ -285,7 +290,7 @@ export function joinBoards(all: readonly Entry[], keep: string, drop: string, ho
   const placed = fresh.map((x): Row => { const p = splitPlace(str(x.place)); return { ...x, place: !alike ? how.place(str(seen.form)) : p.of === '' ? p.name : `${p.name}/${items[p.of] ?? p.of}` }; });
   const linkNames = new Set(rows(seen.links).map((l) => str(l.id)));
   const links: Record<string, string> = {};
-  const end = (e: unknown): string => { const [first = '', ...rest] = str(e).split('/'); return [items[first] ?? first, ...rest].join('/'); };
+  const end = (e: unknown): string => { if (items[str(e)] !== undefined) return items[str(e)]!; const [first = '', ...rest] = str(e).split('/'); return [items[first] ?? first, ...rest].join('/'); };
   const newLinks = rows(goes.links).map((l, i) => { const old = str(l.id) || `l${i + 1}`; let id = old; for (let n = 2; linkNames.has(id); n += 1) id = `${old}-${n}`; linkNames.add(id); links[old] = id; return { ...l, id, from: end(l.from), to: end(l.to) }; });
   const put = (d: Data): Data => {
     const one = linksOnce([...rows(d.links), ...newLinks]);

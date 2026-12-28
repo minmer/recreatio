@@ -14,10 +14,12 @@ import type { Rect } from '../wordLayout';
 import { SchemeEngine, TAP_PX, type SchemeState } from './engine';
 import { estimate, plainWords, type Measure } from './ink';
 import { layoutScheme } from './layout';
+import { showOf } from './moves';
 import type { P } from './route';
 import type { Scheme, SchemeItem } from './scheme';
+import { relationWord, spelled } from './spelled';
 import { endWords } from './SchemeOutline';
-import { RELATION, splitPlace, type TemplateBook } from './templates';
+import { builtInBook, splitPlace, type TemplateBook } from './templates';
 import './scheme.css';
 
 export type { SchemeState } from './engine';
@@ -26,7 +28,11 @@ export interface SchemeStageProps {
   readonly scheme: Scheme;
   readonly book?: TemplateBook;
   readonly state?: SchemeState;
-  /** What the camera shows: items, "item/inner", "l:<link>"; nothing: the whole. It gives way when the reader moved the view. */
+  /** `show` (default): for whoever looks. `check`: for the author, with the signs of the work (new, changed, a gap, not said here). */
+  readonly purpose?: 'show' | 'check';
+  /** The board one came from: its name stands small above, and leads there (`onBack`). */
+  readonly back?: { readonly key: string; readonly text: string };
+  /** What has to be in the picture: items, "item/inner", "l:<link>". The view glides there only when it is outside, never when the reader moved it. */
   readonly focus?: readonly string[] | null;
   readonly onOpen?: (item: SchemeItem) => void;
   readonly onPick?: (id: string) => void;
@@ -34,10 +40,11 @@ export interface SchemeStageProps {
   readonly tip?: (id: string) => readonly string[] | null;
   readonly picked?: string | null;
   readonly onBack?: () => void;
-  /** The key of what we come from (kept for callers that know it; the pairing finds it by itself). */
-  readonly from?: string;
   readonly height?: 'fill' | 'content';
   readonly label?: string;
+  /** Above 0: the board is played once in the order of reading, each form with its movement; another number begins again, 0 stops. */
+  readonly showing?: number;
+  readonly onShown?: () => void;
   /** The reader moved the view, or put it back. */
   readonly onRoam?: (roamed: boolean) => void;
   /** The element whose small lines are shown (pointed at, focused, picked), or none. */
@@ -59,10 +66,10 @@ export const canvasMeasure: Measure = (text, size, weight, face) => {
 interface Spot { readonly id: string; readonly root: string; readonly inner: boolean; readonly item: SchemeItem; readonly box: Rect }
 
 export function SchemeStage(props: SchemeStageProps) {
-  const { scheme, book, state, focus = null, onOpen, onPick, tip, picked = null, onBack, height = 'fill', label, onRoam, onNear } = props;
+  const { scheme: given, book, state: told, purpose = 'show', back, focus: meant = null, onOpen, onPick, tip, picked = null, onBack, height = 'fill', label, onRoam, onNear, showing = 0, onShown } = props;
   const t = useT();
   const host = useRef<HTMLDivElement>(null); const svg = useRef<SVGSVGElement>(null); const hits = useRef<SVGGElement>(null);
-  const tipBox = useRef<HTMLDivElement>(null); const sayBox = useRef<HTMLDivElement>(null);
+  const tipBox = useRef<HTMLDivElement>(null);
   const engine = useRef<SchemeEngine | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [roamed, setRoamed] = useState(false);
@@ -79,7 +86,10 @@ export function SchemeStage(props: SchemeStageProps) {
     return () => o.disconnect();
   }, [height]);
 
-  const laid = useMemo(() => (size === null || size.w < 40 ? null : layoutScheme(scheme, { width: size.w, ...(height === 'fill' && size.h > 80 ? { height: size.h } : {}), measure: canvasMeasure, ...(book === undefined ? {} : { book }) })), [scheme, book, size, height]);
+  /* the relations in words, in the language of the page */
+  const scheme = useMemo(() => spelled(given, book ?? builtInBook), [given, book, t.lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [backKey, backText] = [back?.key, back?.text];
+  const laid = useMemo(() => (size === null || size.w < 40 ? null : layoutScheme(scheme, { width: size.w, ...(backKey === undefined || backText === undefined ? {} : { back: { key: backKey, text: backText } }), ...(height === 'fill' && size.h > 80 ? { height: size.h } : {}), measure: canvasMeasure, ...(book === undefined ? {} : { book }) })), [scheme, book, size, height, backKey, backText]);
   const rest = useMemo(() => {
     if (laid === null || size === null) return 1;
     if (height === 'content') return Math.min(1.15, size.w / laid.w);
@@ -88,7 +98,7 @@ export function SchemeStage(props: SchemeStageProps) {
   }, [laid, size, height]);
   const tall = laid === null ? undefined : Math.ceil(laid.h * rest);
 
-  /* -- boxes beside an element: its times, what is said */
+  /* -- the box beside an element: its times */
   const beside = useCallback((box: HTMLElement | null, id: string | null) => {
     const e = engine.current; const h = host.current;
     if (box === null || e === null || h === null || id === null) return;
@@ -105,9 +115,8 @@ export function SchemeStage(props: SchemeStageProps) {
   const lines = shown === null || tip === undefined ? null : tip(shown);
   const tellNear = useRef(onNear); tellNear.current = onNear;
   useEffect(() => { tellNear.current?.(shown); }, [shown]);
-  const saidAt = state?.caption === undefined ? null : [...(state.now ?? [])].find((id) => !id.startsWith('l:')) ?? [...(state.now ?? [])][0] ?? null;
   const placeBoxes = useRef<() => void>(() => undefined);
-  placeBoxes.current = () => { beside(tipBox.current, shown); beside(sayBox.current, saidAt); };
+  placeBoxes.current = () => { beside(tipBox.current, shown); };
   useLayoutEffect(() => { placeBoxes.current(); });
 
   /* -- the engine */
@@ -122,8 +131,25 @@ export function SchemeStage(props: SchemeStageProps) {
   }, []);
   useLayoutEffect(() => {
     if (engine.current === null || laid === null || size === null) return;
+    engine.current.check = purpose === 'check';
+    engine.current.book = book ?? builtInBook;
     engine.current.show(scheme, laid, { w: size.w, h: height === 'content' ? Math.ceil(laid.h * rest) : size.h, rest }, motionLevel());
-  }, [laid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [laid, purpose]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* -- shown once without a sermon */
+  const [shot, setShot] = useState<{ readonly id: string; readonly n: number; readonly ms: number } | null>(null);
+  const tellShown = useRef(onShown); tellShown.current = onShown;
+  const shows = useRef(laid); shows.current = laid;
+  const ready = laid !== null;
+  useEffect(() => {
+    if (showing === 0 || shows.current === null) { setShot(null); return undefined; }
+    const list = showOf(scheme, shows.current, book ?? builtInBook);
+    let timer = 0;
+    const go = (n: number) => { const x = list[n]; if (x === undefined) { setShot(null); tellShown.current?.(); return; } setShot({ ...x, n }); timer = window.setTimeout(() => go(n + 1), x.ms); };
+    timer = window.setTimeout(() => go(0), 60);
+    return () => window.clearTimeout(timer);
+  }, [showing, ready, scheme]); // eslint-disable-line react-hooks/exhaustive-deps
+  const state = useMemo((): SchemeState | undefined => (shot === null ? told : { now: new Set([shot.id]), first: { key: `show ${showing} ${shot.n}`, ids: [shot.id], ms: shot.ms } }), [shot, told, showing]);
+  const focus = useMemo(() => (shot === null ? meant : [shot.id]), [shot, meant]);
   useLayoutEffect(() => { engine.current?.setState(state ?? {}, motionLevel()); }, [state, laid]);
   const focusKey = focus === null ? '' : focus.join('|');
   useEffect(() => { if (laid !== null) engine.current?.look(focus, motionLevel()); }, [focusKey, laid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -131,18 +157,22 @@ export function SchemeStage(props: SchemeStageProps) {
   /* -- what can be tapped */
   const spots = useMemo((): Spot[] => {
     if (laid === null) return [];
-    return scheme.items.flatMap((x): Spot[] => {
-      const r = laid.boxes.get(x.id); if (r === undefined) return [];
-      return [{ id: x.id, root: x.id, inner: false, item: x, box: r }, ...(x.child?.items ?? []).flatMap((k): Spot[] => { const b = laid.boxes.get(`${x.id}/${k.id}`); return b === undefined ? [] : [{ id: `${x.id}/${k.id}`, root: x.id, inner: true, item: k, box: b }]; })];
+    /* in the order in which the board is read */
+    return laid.order.flatMap((id): Spot[] => {
+      const { name: root, of } = splitPlace(id);
+      const box = laid.boxes.get(id); const x = scheme.items.find((k) => k.id === root); const item = of === '' ? x : x?.child?.items.find((k) => k.id === of);
+      return box === undefined || item === undefined ? [] : [{ id, root, inner: of !== '', item, box }];
     });
   }, [scheme, laid]);
+  const backBox = laid === null ? undefined : laid.texts.find((q) => q.id === '#back');
   const pickable = onPick !== undefined || onOpen !== undefined || tip !== undefined;
   const dragged = useRef(false);
   const act = (s: Spot) => {
     if (dragged.current) return;
     setActive(s.id);
     const parent = scheme.items.find((x) => x.id === s.root)!;
-    const tiny = s.inner && engine.current !== null && laid !== null && laid.unit * 0.8 * engine.current.scale < TAP_PX;
+    /* the elements of a block are elements of this board */
+    const tiny = s.inner && parent.flat !== true && engine.current !== null && laid !== null && laid.unit * 0.8 * engine.current.scale < TAP_PX;
     if (s.inner && !tiny && onPick !== undefined) { onPick(s.id); return; }
     if (parent.opens !== undefined && onOpen !== undefined) { setNear(null); onOpen(parent); return; }
     onPick?.(s.inner && tiny ? s.root : s.id);
@@ -150,11 +180,12 @@ export function SchemeStage(props: SchemeStageProps) {
   const speech = (s: Spot): string => {
     const of = s.inner ? scheme.items.find((x) => x.id === s.root)!.child! : scheme;
     const own = s.item.id;
-    const said = of.links.filter((l) => l.from === own || l.to === own).map((l) => { const w = l.label ?? t(`scheme.relation.${RELATION.has(l.kind) ? l.kind : 'belongs'}`); return l.from === own ? `${w} ${endWords(of, l.to)}` : `${endWords(of, l.from)} ${w}`; });
-    const mark = s.item.mark === undefined ? [] : [t(`scheme.mark.${s.item.mark}`)];
+    const said = of.links.filter((l) => l.from === own || l.to === own).map((l) => { const w = l.label ?? relationWord(l.kind); return l.from === own ? `${w} ${endWords(of, l.to)}` : `${endWords(of, l.from)} ${w}`; });
+    const mark = purpose === 'show' || s.item.mark === undefined ? [] : [t(`scheme.mark.${s.item.mark}`)];
     const { name: row, of: column } = splitPlace(s.item.place);
     const cell = [of.rows.find((r) => r.id === row)?.name, of.columns.find((c) => c.id === column)?.name].filter((x) => x !== undefined && x !== '').map((x) => plainWords(x!)).join(', ');
-    return [cell, s.item.role, plainWords(s.item.text), s.item.source, s.item.spoken, ...mark, ...(state?.never?.has(s.id) === true ? [t('scheme.ui.never')] : []), ...said, ...(tip?.(s.id) ?? []), ...(!s.inner && s.item.opens !== undefined && onOpen !== undefined ? [t('scheme.ui.opens')] : [])].filter((x) => x !== undefined && x !== '').join('. ');
+    const sign = of.columns.find((c) => c.id === column)?.sign;
+    return [cell, ...(sign === undefined ? [] : [t(sign === '+' ? 'scheme.sign.plus' : 'scheme.sign.equal')]), s.item.role, plainWords(s.item.text), s.item.source, s.item.spoken, ...mark, ...(purpose === 'check' && state?.never?.has(s.id) === true ? [t('scheme.ui.never')] : []), ...said, ...(tip?.(s.id) ?? []), ...(!s.inner && s.item.opens !== undefined && onOpen !== undefined ? [t('scheme.ui.opens')] : [])].filter((x) => x !== undefined && x !== '').join('. ');
   };
   const first = active !== null && spots.some((s) => s.id === active) ? active : spots[0]?.id ?? null;
   const onKey = (event: KeyboardEvent) => {
@@ -219,6 +250,11 @@ export function SchemeStage(props: SchemeStageProps) {
       <svg ref={svg} className="sch-svg" role="group" aria-label={label ?? ([plainWords(scheme.name), scheme.short === undefined ? '' : plainWords(scheme.short)].filter((x) => x !== '').join('. ') || t(`scheme.form.${scheme.form}`))} aria-roledescription={t('scheme.ui.board')}
         onKeyDown={onKey} onClick={(e) => { const id = over(e.target); if (id?.startsWith('l:') === true && !dragged.current) onPick?.(id); }}>
         <g ref={hits} className="sch-hits">
+          {backBox !== undefined && onBack !== undefined && (
+            <g role="button" aria-label={`${t('boards.back')}: ${backText ?? ''}`} tabIndex={-1} className="sch-hit" onClick={(e) => { e.stopPropagation(); if (!dragged.current) onBack(); }} data-scheme-back="">
+              <rect x={backBox.x - 10} y={backBox.y - 6} width={backBox.w + 20} height={backBox.h + 12} rx={6} />
+            </g>
+          )}
           {spots.map((s) => (
             <g key={s.id} data-hit={s.id} role={pickable ? 'button' : 'img'} aria-label={speech(s)} aria-current={state?.now?.has(s.id) === true ? 'step' : undefined} aria-pressed={picked === s.id ? true : undefined} tabIndex={pickable && s.id === first ? 0 : -1}
               className={`sch-hit${picked === s.id ? ' is-picked' : ''}`} onClick={(e) => { e.stopPropagation(); act(s); }} onFocus={(e) => { setActive(s.id); setKeys(e.target.matches(':focus-visible')); }} onBlur={() => setKeys(false)}>
@@ -228,7 +264,6 @@ export function SchemeStage(props: SchemeStageProps) {
         </g>
       </svg>
       {lines !== null && lines.length > 0 && <div ref={tipBox} className="sch-tip" role="status">{lines.map((l, i) => <span key={i}>{l}</span>)}</div>}
-      {saidAt !== null && state?.caption !== undefined && state.caption !== '' && <div ref={sayBox} className="sch-say">{state.caption}</div>}
       {roamed && <button type="button" className="sch-home" onClick={() => { engine.current?.goHome(motionLevel()); if (focus !== null) window.setTimeout(() => engine.current?.look(focus, motionLevel()), 0); }}>{t('scheme.ui.whole')}</button>}
     </div>
   );

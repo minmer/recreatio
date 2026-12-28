@@ -9,11 +9,11 @@ import { textWidth } from '../../axesLayout';
 
 export type Face = 'serif' | 'sans';
 export type Measure = (text: string, size: number, weight: number, face: Face) => number;
-/** The four sizes of a board, in units of an element: the eye must know the level at once. */
-export const SIZE = { subject: 2.2, heading: 1.45, element: 1, note: 0.8 } as const;
+/** The four sizes of a board, in units of an element: the eye must know the level at once. `great`: a heading that weighs most (`weight`). */
+export const SIZE = { subject: 2.2, great: 1.8, heading: 1.45, element: 1, note: 0.8 } as const;
 export type SizeName = keyof typeof SIZE;
-export const LEADING: Readonly<Record<SizeName, number>> = { subject: 1.14, heading: 1.2, element: 1.32, note: 1.35 };
-export const WEIGHT: Readonly<Record<SizeName, number>> = { subject: 600, heading: 600, element: 400, note: 400 };
+export const LEADING: Readonly<Record<SizeName, number>> = { subject: 1.14, great: 1.16, heading: 1.2, element: 1.32, note: 1.35 };
+export const WEIGHT: Readonly<Record<SizeName, number>> = { subject: 600, great: 600, heading: 600, element: 400, note: 400 };
 
 export const estimate: Measure = (text, size, weight, face) => textWidth(text, size, weight) * (face === 'serif' ? 1.02 : 1.03);
 

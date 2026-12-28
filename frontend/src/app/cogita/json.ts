@@ -48,7 +48,7 @@ import type { BatchItem, CogitaLibrary } from './store';
 import { saveTogether, type LibraryStore, type PreparedSave } from '../library/libraryStore';
 import { AXIS_COLUMN, readView, viewJson } from './views';
 import { landscapeImportWarnings } from './landscapeImport';
-import { generatorImportWarnings } from './generatorImport';
+import { generatorImportWarnings, noCardReason } from './generatorImport';
 import { readingImportWarnings } from './reading/readingImport';
 import { slideImportWarnings } from './slideLint';
 import { placeImportWarnings, withPlaceNames } from './placeImport';
@@ -1316,7 +1316,7 @@ export function planImport(lib: CogitaLibrary, given: unknown, opts: { readonly 
   }
   /* 2026-11-04 — die Ścieżka jedes Ablaufs: ein Anfang, ein Ende, keine Sackgassen (`flowCheck.ts`; ohne Anfang oder Ende geht der Zapis nicht). */
   from('flow');
-  warnings.push(...flowWarnings(lib, docs, entities));
+  warnings.push(...flowWarnings(lib, docs, entities, noCardReason(lib, { kinds, entities, docs })));
   from('unit');
   warnings.push(...unitIssues(lib, docs, entities).map((p) => (p.error ? t('cogitaData.import.unitError', { text: p.text }) : p.text)));
   /* 2026-11-03 — der Krajobraz: Kreise in der Reihenfolge des Lernens, unbekannte Achsen, keine Reihenfolge (`landscapeImport.ts`). */
@@ -1644,7 +1644,8 @@ export const HINT_MAX = 100;
 export const OPTION_LABEL_MAX = 32;
 
 /* 2026-11-22 (I2) — auch für die Kontrolle der Welt (`worldChecks.ts`): je Meldung der Ablauf (und der Schritt, wo bekannt). */
-export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entities: ImportPlan['entities'] = []): { level: 'error' | 'warning'; text: string; flow?: string; step?: string }[] {
+/* 2026-12-28 — `noCard` (`generatorImport.ts` `noCardReason`): with it every step that asks a question without a card is named; without it nobody tries the cards. */
+export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entities: ImportPlan['entities'] = [], noCard?: (id: string) => string | null): { level: 'error' | 'warning'; text: string; flow?: string; step?: string }[] {
   /*
     2026-12-10 (Fizyka, Bericht Punkt 7) — DER NAME AUS DEM DOKUMENT: ein Eintrag, den der Import mitbringt, heisst in den Warnungen
     so, wie er NACH dem Zapis heissen wird (seine neuen Daten mit dem Muster seiner Art — eine Frage mit ihrem neuen "prompt"), nicht
@@ -1734,6 +1735,18 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
     const names = (ids: ReadonlySet<string>) => [...ids].map((f) => all.find((x) => x.id === f)?.name ?? f).join(', ');
     return [{ level: 'warning' as const, text: t('cogitaData.modes.predictCounted', { question: label(q), predicted: names(where), counted: names(also) }) }];
   });
+  /*
+    2026-12-28 — A STEP THAT ASKS A QUESTION WITHOUT A CARD (no "correct", an unfinished answer, a generator without a draw): the learner
+    reads „Tego pytania tu nie ma." and the story goes on as if the answer were right. Every such step by its flow, its id and its question —
+    predictions, lessons and episodes too, and the steps of stories the plan does not carry when it changes the question they ask.
+  */
+  const cardless = noCard === undefined ? [] : all.flatMap((f) => f.graph.nodes.flatMap((n) => {
+    if (n.type !== 'question') return [];
+    const q = entityOf(str(n.config.of) || str(n.config.card));
+    if (q === null || (!plannedIds.has(f.id) && !plannedEntry.has(q))) return [];
+    const why = noCard(q);
+    return why === null ? [] : [{ level: 'warning' as const, flow: f.id, step: n.id, text: t('cogitaData.import.flowIssue', { name: f.name, text: t('cogitaData.import.stepNoCard', { step: n.id, question: label(q), why }) }) }];
+  }));
   return [...docs.filter((d) => d.kind === 'flow').flatMap((d) => {
     const flow = readFlow(d.id, d.data);
     const episodic = isEpisodeFlow(bindings, d.id);
@@ -1779,7 +1792,12 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
         .map((n) => ({ level: 'warning' as const, step: n.id, text: t('cogitaData.import.transitionUnknown', { value: String(n.config.transition), step: stepLabel(n.id) }) })),
       /* 2026-12-06 — where a step's drawing stands on a phone ("drawingAt": above | below). */
       ...flow.graph.nodes.filter((n) => n.config.drawingAt !== undefined && readDrawingAt(n.config.drawingAt) === null)
-        .map((n) => ({ level: 'warning' as const, step: n.id, text: t('cogitaData.import.drawingAtUnknown', { value: String(n.config.drawingAt), step: stepLabel(n.id) }) }))
+        .map((n) => ({ level: 'warning' as const, step: n.id, text: t('cogitaData.import.drawingAtUnknown', { value: String(n.config.drawingAt), step: stepLabel(n.id) }) })),
+      /* 2026-12-28 — the line over the options of a choice ("ask": a text, false) and what waits behind them ("hideWork": true). */
+      ...flow.graph.nodes.filter((n) => n.type === 'choice').flatMap((n) => [
+        ...(n.config.ask === undefined || n.config.ask === null || n.config.ask === false || typeof n.config.ask === 'string' ? [] : ['askUnknown'] as const),
+        ...(n.config.hideWork === undefined || n.config.hideWork === null || typeof n.config.hideWork === 'boolean' ? [] : ['hideWorkUnknown'] as const)
+      ].map((key) => ({ level: 'warning' as const, step: n.id, text: t(`cogitaData.import.${key}`, { value: JSON.stringify(key === 'askUnknown' ? n.config.ask : n.config.hideWork), step: stepLabel(n.id) }) })))
     ];
     /* Ein Odcinek: was der Anfang nicht erreicht, sagt `story.unreachable` (must) — hier nicht noch einmal als Warnung. */
     const lost = episodic ? unreachedSteps(flow) : new Set<string>();
@@ -1788,7 +1806,7 @@ export function flowIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
       const step = (p as { step?: unknown }).step;
       return { level: p.level, text: t('cogitaData.import.flowIssue', { name: flow.name, text: p.text }), flow: d.id, ...(typeof step === 'string' && step !== '' ? { step } : {}) };
     });
-  }), ...predictWarnings];
+  }), ...cardless, ...predictWarnings];
 }
 /** 2026-12-13 (Geschichten, P4) — die Schritte, zu denen vom Anfang über die Kanten kein Weg führt. */
 function unreachedSteps(flow: ReturnType<typeof readFlow>): Set<string> {
@@ -1811,7 +1829,7 @@ export function unitIssues(lib: CogitaLibrary, docs: ImportPlan['docs'], entitie
 }
 
 /** 2026-11-04 — die Probleme der Ścieżka jedes Ablaufs eines Plans, beim Namen des Ablaufs und des Schrittes. */
-const flowWarnings = (lib: CogitaLibrary, docs: ImportPlan['docs'], entities: ImportPlan['entities'] = []): string[] => flowIssues(lib, docs, entities).map((p) => (p.level === 'error' ? t('cogitaData.import.flowError', { text: p.text }) : p.text));
+const flowWarnings = (lib: CogitaLibrary, docs: ImportPlan['docs'], entities: ImportPlan['entities'], noCard: (id: string) => string | null): string[] => flowIssues(lib, docs, entities, noCard).map((p) => (p.level === 'error' ? t('cogitaData.import.flowError', { text: p.text }) : p.text));
 
 /** Was ein Widok an Rodzajen nennt — nur, was dort sicher ein Rodzaj ist (Quelle, Gruppe, Achse). */
 function viewKindRefs(data: Readonly<Record<string, unknown>>): { where: string; id: string }[] {

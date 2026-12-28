@@ -80,7 +80,9 @@ What each import may do, in short (the descriptions say it in full):
 - **scriptorium — a sermon on boards** (2026-12-28, [SCRIPTORIUM.md](SCRIPTORIUM.md) → "A sermon walks through its boards"): on a `text`
   `boards`, `issues`; on a `delivery` `passages`, `cues` (the text of a VTT, SRT or Whisper JSON; kept as exact times) and on a question `from`, `to`, `heard`, `likely` for a
   word probably misheard. The base's part of the same document has the list `boards` (merged by `id`, `"items$": "replace"`) beside
-  its entities. Everything waits as a proposal; a file without `boards` never deletes boards.
+  its entities. Everything waits as a proposal; a file without `boards` never deletes boards. New the same evening, all optional: an item
+  `weight: "main"`, the place `aside`, `inside.flat`, a column `sign`, a board `signs: false`, the form `net`; a row with `template` may say
+  `movement` and `family`. The check names several or no main boards, unreachable ones, too many boards or changes, and too short stays.
 - **scriptorium — passages, kinds, one import for both parts** (2026-12-06, C49, [WORK.md](WORK.md)) — a node's
   `passages` (id, kind, `at` = the exact words, `plan`, `says`, `refs` to a source / part / entry) merge by id, then by
   identical `at`; an import sets only `proposal`, `proposalNote`, `proposalAt`, never a verdict. The project carries

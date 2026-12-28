@@ -95,6 +95,7 @@ export function passageLookIn(lens: CogitaLibrary | null): PassageLook | undefin
   const at = (token: string) => lens.entry(token) ?? find(token) ?? lens.sourceList().map((s) => seenOf(s.store).refused.get(token)).find((e) => e !== undefined);
   return {
     idOf: (token) => at(token)?.id ?? token.replace(/^@/, '').toLowerCase(),
+    view: (id) => { const e = at(id); return e === undefined || e.kind !== 'board' ? undefined : readBoard(e.id, e.data); },
     board: (token) => { const e = at(token); return e === undefined || e.kind !== 'board' ? null : boardNames(readBoard(e.id, e.data), e.data); }
   };
 }

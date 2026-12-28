@@ -6,11 +6,12 @@
  *   tablice/t/<board>[/<board>…]     a board; every step in is a step of the address, so Back goes the way one came
  *   tablice/z/<issue>                a question and the answers to it
  *   tablice/m/<card>                 one card and where it was said
+ *   tablice/jezyk                    the language of the boards: every form, every line (for whoever writes here)
  * </code>
  * Loaded only when somebody comes here; the Scriptoria (for "where was this said") come in behind the list.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 
 import { useT } from '../../../core/i18n';
 
@@ -21,6 +22,7 @@ import { usePieces, type PieceHome } from '../../../scriptorium/sermons/passages
 import type { SaidAll } from '../../../scriptorium/sermons/passages/said';
 import { sermonPath } from '../../../scriptorium/sermons/modes';
 import { withMoment } from '../../../scriptorium/sermons/page/pageModel';
+import { Loading } from '../../../ui/Loading';
 import { Segment } from '../../../ui/Segment';
 import { TexText } from '../../../ui/tex/Tex';
 import { useCtx } from '../../ui';
@@ -28,7 +30,10 @@ import { towerHash } from '../../pointsHere/towerAddress';
 import { boardWorld, type BoardWorld, type IssueInfo } from '../boardWorld';
 import { BoardPlace, type BoardPlaceProps, type BoardWays } from './BoardPlace';
 import { CardView, IssueView, type LearnWay } from './IssueView';
-import { BOARDS_WORD, depthWord, formWord } from './words';
+import { boardsOf } from '../boardModel';
+import { BOARDS_WORD, depthWord, formWord, LANGUAGE_WORD } from './words';
+
+const BoardLanguage = lazy(() => import('./BoardLanguage'));
 
 
 const STEP = 60;
@@ -65,10 +70,18 @@ export default function BoardsPage({ trail }: { trail: readonly string[] }) {
       {what === 'z' && rest[0] !== undefined ? <>{back}<IssueView key={rest[0]} issue={moves.id(rest[0])} {...about} /></>
         : what === 'm' && rest[0] !== undefined ? <>{back}<CardView key={rest[0]} card={moves.id(rest[0])} {...about} /></>
           : what === 't' && rest[0] !== undefined ? <>{back}<OneBoard ids={rest.map((id) => moves.id(id))} world={world} said={said} play={play} ways={ways} change={change} /><WaitingBoard key={rest[0]} base={base} said={said} board={moves.id(rest[0])} /></>
-            : <>{change !== undefined && <WaitingLine base={base} />}<List world={world} said={said} ways={ways} /></>}
+            : what === LANGUAGE_WORD ? <>{back}<Suspense fallback={<Loading />}><Language /></Suspense></>
+            : <>{change !== undefined && <WaitingLine base={base} />}{change !== undefined && <p className="bd-chips"><a className="wk-link" href={href(BOARDS_WORD, LANGUAGE_WORD)} data-boards-language="">{t('boardLanguage.title')}</a></p>}<List world={world} said={said} ways={ways} /></>}
       {bar}
     </div>
   );
+}
+
+function Language() {
+  const { lib } = useCtx();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const own = useMemo(() => boardsOf(lib.docs('board')), [lib, lib.revision]);
+  return <BoardLanguage templates={own.templates} book={own.book} />;
 }
 
 /** For whoever writes here: that something on the boards still waits, and the way to the first of them. */

@@ -110,15 +110,16 @@ function takeSaves(store: LibraryStore, takeId: string, edits: EditList | undefi
 
 const FRESH_VOICE: VoiceDoc = { v: 1, name: '', singer: true, tendencies: [], strengths: { center: 0.7, drift: 0.5, timing: 0.6, leveling: 0.4 }, takes: 0 };
 
-/** ONE STEP OF THE CONTROL ROOM, written at once (see the header). */
-export function commitReview(store: LibraryStore, trackId: string, change: ReviewChange): Promise<ReviewDoc> {
+/** ONE STEP OF THE CONTROL ROOM, written at once (see the header). `mend`: entries put right along with it, asked when its turn comes
+ *  (another step may have been written meanwhile); what the step itself says about an entry wins. */
+export function commitReview(store: LibraryStore, trackId: string, change: ReviewChange, mend?: (now: ReviewDoc) => ListPatch | null): Promise<ReviewDoc> {
   return inTurn(store, trackId, async () => {
     const track = mustGet(studioIndex(store).tracks, trackId).doc;
-    const now = reviewOf(store, trackId);
+    const now = reviewOf(store, trackId), mended = mend?.(now) ?? {};
     const saves: SaveInput[] = [];
     const lists: Record<string, unknown> = {}, was: Record<string, unknown> = {};
     for (const k of LISTS) {
-      const p = patched(now[k] as Record<string, unknown>, change[k] as Record<string, unknown> | undefined);
+      const p = patched(now[k] as Record<string, unknown>, { ...mended[k], ...change[k] } as Record<string, unknown>);
       lists[k] = p.next;
       if (Object.keys(p.was).length > 0) was[k] = p.was;
     }

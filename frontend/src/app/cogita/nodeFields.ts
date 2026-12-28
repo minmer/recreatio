@@ -213,7 +213,7 @@ const SKIP = f('skipWhen', K('cogitaEditNode.f.skipWhen'), 'condition', { hint: 
 const FLOW_FIELDS: Record<string, readonly ConfigField[]> = {
   show: [TITLE, f('of', K('cogitaEditNode.f.show'), 'entity'), f('media', K('cogitaEditNode.f.media'), 'media'), OPEN, SKIP],
   question: [TITLE, f('of', K('cogitaEditNode.f.question'), 'entity', { kinds: ['question'] }), f('card', K('cogitaEditNode.f.cardKey'), 'text'), OPEN],
-  choice: [TITLE, f('options', K('cogitaEditNode.f.options'), 'options'), f('hold', K('cogitaEditNode.f.holdOne'), 'bool', { hint: K('cogitaEditNode.hint.holdOne') })],
+  choice: [TITLE, f('options', K('cogitaEditNode.f.options'), 'options'), f('ask', K('cogitaEditNode.f.choiceAsk'), 'text', { hint: K('cogitaEditNode.hint.choiceAsk') }), f('hideWork', K('cogitaEditNode.f.hideWork'), 'bool'), f('hold', K('cogitaEditNode.f.holdOne'), 'bool', { hint: K('cogitaEditNode.hint.holdOne') })],
   condition: [f('condition', K('cogitaEditNode.f.condition'), 'condition')],
   set: [f('actions', K('cogitaEditNode.f.actions'), 'actions')],
   chapters: [TITLE, f('chapters', K('cogitaEditNode.f.chapters'), 'chapters')],

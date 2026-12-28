@@ -862,3 +862,13 @@ export function migratePrerequisites(graph: Graph): Graph {
     edges: graph.edges.map((e) => (!old.has(e.from) ? e : e.out === 'known' ? { ...e, out: 'yes' } : e.out === 'explain' ? { ...e, out: 'no' } : e))
   };
 }
+
+/**
+ * 2026-12-28 — THE LINE OVER THE OPTIONS OF A CHOICE ("ask"): the author's own words where the learner answers rather than chooses a road
+ * (a conversation); `false` — no line; `undefined` — the app's own („Wybierz drogę (1 z 3):"). What waits behind an option ("1 slajd do
+ * przeczytania") is left out with `"hideWork": true`.
+ */
+export function choiceAsk(config: Readonly<Record<string, unknown>>): string | false | undefined {
+  if (config.ask === false) return false;
+  return typeof config.ask === 'string' && config.ask.trim() !== '' ? config.ask.trim() : undefined;
+}

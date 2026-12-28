@@ -7,7 +7,8 @@
  *   ShowPart   one text (a song, a psalm with its antiphon, a reading …) or one place of an hour
  *   ShowStep   what is never cut: one stanza (song), one verse (psalm), one line of an exchange, one paragraph (reading)
  *   ShowLine   a line of it; in a paragraph a sentence (`flow`: it goes on in the same line)
- *   Place      part, step, line — the only thing that travels after the text
+ *   ShowSheet  sheet music of a part, as pictures of its pages (2026-12-28, `sheets.ts`)
+ *   Place      part, step, line — the only thing that travels after the text; `SheetPlace` beside it, when sheet music is shown
  * </code>
  */
 import type { Composition } from '../compose';
@@ -32,9 +33,24 @@ export interface ShowPart {
   readonly number?: string;
   /** A slot of an hour: the word the app translates (`liturgy.slots.*`), and what the owner says it is. */
   readonly slot?: string; readonly explanation?: string;
+  /** Without steps: only sheet music. */
   readonly steps: readonly ShowStep[];
+  /** Its sheet music: places in `ShowDoc.sheets`. */
+  readonly sheets?: readonly number[];
 }
-export interface ShowDoc { readonly v: 1; readonly title: string; readonly language: string; readonly parts: readonly ShowPart[] }
+/** One page as it travels: a sealed file beside the session. */
+export interface ShowPage { readonly id: string; readonly w: number; readonly h: number; readonly mime: string; readonly size: number }
+/** `raw`: a file the app cannot draw as pages, sent as it is because whoever sent it wanted so (one „page", without a size on the paper). */
+export interface ShowSheet { readonly title: string; readonly label?: string; readonly raw?: true; readonly pages: readonly ShowPage[] }
+export interface ShowDoc {
+  readonly v: 1; readonly title: string; readonly language: string; readonly parts: readonly ShowPart[];
+  readonly sheets?: readonly ShowSheet[];
+  /** It begins with the sheet music, not with the words: a score or a piece of the Library. */
+  readonly first?: 'sheet';
+  /** Everybody goes through it at their own pace: nobody leads. */
+  readonly own?: true;
+}
+export interface SheetPlace { readonly sheet: number; readonly page: number }
 export interface Place { readonly part: number; readonly step: number; readonly line: number }
 export const START: Place = { part: 0, step: 0, line: 0 };
 
@@ -122,7 +138,23 @@ export function stepAfter(doc: ShowDoc, at: Place, by: 1 | -1): Place | null {
   const step = at.step + by;
   if (doc.parts[at.part]?.steps[step] !== undefined) return { part: at.part, step, line: 0 };
   const part = at.part + by, next = doc.parts[part];
-  return next === undefined ? null : { part, step: by === 1 ? 0 : next.steps.length - 1, line: 0 };
+  return next === undefined ? null : { part, step: by === 1 ? 0 : Math.max(0, next.steps.length - 1), line: 0 };
+}
+/** 2026-12-28 — on and back for who leads: through the words, or through the pages of the sheet music and then to the next part. */
+export interface Where { readonly place: Place; readonly sheet: SheetPlace | null }
+export function whereAfter(doc: ShowDoc, at: Where, by: 1 | -1): Where | null {
+  const begin = (part: number, words: Place | null): Where | null => {
+    const p = doc.parts[part], s = p?.sheets?.[0];
+    if (p === undefined) return null;
+    if (s !== undefined && (at.sheet !== null || p.steps.length === 0)) return { place: { part, step: 0, line: 0 }, sheet: { sheet: s, page: by === 1 ? 0 : Math.max(0, (doc.sheets?.[s]?.pages.length ?? 1) - 1) } };
+    return { place: words ?? { part, step: 0, line: 0 }, sheet: null };
+  };
+  if (at.sheet !== null) {
+    const page = at.sheet.page + by;
+    return doc.sheets?.[at.sheet.sheet]?.pages[page] !== undefined ? { place: at.place, sheet: { sheet: at.sheet.sheet, page } } : begin(at.place.part + by, null);
+  }
+  const to = stepAfter(doc, at.place, by);
+  return to === null ? null : to.part === at.place.part ? { place: to, sheet: null } : begin(to.part, to);
 }
 export const placeIn = (doc: ShowDoc, p: Place): Place => {
   const part = Math.max(0, Math.min(doc.parts.length - 1, p.part)), steps = doc.parts[part]?.steps ?? [];

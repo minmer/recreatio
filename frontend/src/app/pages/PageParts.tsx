@@ -137,10 +137,25 @@ export function PageParts({ parts, gap: gapRem = 1 }: {
    * läuft beim Zeichnen, wenn die Kacheln noch die alte Gestalt haben, und
    * zwei Messungen derselben Kachel stritten sich dann ohne Ende (#185).
    */
+  /*
+   * 2026-12-28 — A PAGE AS HIGH AS THE WINDOW: with a scroll bar a card with a picture is narrower and so lower, the page fits, the bar goes, the
+   * card is wider and higher, the bar is back — without end (#185). A card that goes to and fro in one breath keeps its larger height.
+   */
+  const swings = useRef(new Map<string, { readonly was: number; readonly times: number }>()).current;
+  const held = useRef(new Map<string, { readonly low: number; readonly high: number; readonly across: number }>()).current;
   const measure = () => {
     let changed = false;
     for (const [id, el] of cards.current) {
-      const h = el.offsetHeight;
+      let h = el.offsetHeight;
+      const hold = held.get(id);
+      if (hold !== undefined && hold.across === window.innerWidth && h >= hold.low && h <= hold.high) h = hold.high; else held.delete(id);
+      const old = heights.get(id);
+      if (old === h) continue;
+      const swing = swings.get(id);
+      const times = swing?.was === h ? swing.times + 1 : 0;
+      if (times === 0 && swings.size === 0) window.requestAnimationFrame(() => swings.clear());
+      if (old !== undefined) swings.set(id, { was: old, times });
+      if (times >= 4 && old !== undefined) { h = Math.max(h, old); held.set(id, { low: Math.min(el.offsetHeight, old), high: h, across: window.innerWidth }); }
       if (heights.get(id) !== h) { heights.set(id, h); changed = true; }
     }
     if (changed) redraw((n) => n + 1);

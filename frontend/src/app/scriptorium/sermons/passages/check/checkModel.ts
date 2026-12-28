@@ -56,7 +56,8 @@ export type ListenPoint =
 export interface MinePoint { readonly key: string; readonly card: string; readonly gap: boolean }
 
 export type CheckStep = 'subjects' | 'board' | 'listen' | 'mine';
-export const CHECK_STEPS: readonly CheckStep[] = ['subjects', 'board', 'listen', 'mine'];
+/** The board first: "is this the way your sermon goes?" */
+export const CHECK_STEPS: readonly CheckStep[] = ['board', 'subjects', 'listen', 'mine'];
 
 export interface SermonCheck {
   readonly issues: readonly TextIssue[];

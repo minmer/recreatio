@@ -99,7 +99,10 @@
     "placeMissing": "{where}, Element \"{item}\": kein \"place\". Plätze dieser Form: {places}.",
     "placeUnknown": "{where}, Element \"{item}\": Die Form \"{form}\" hat keinen Platz \"{place}\". Ihre Plätze: {places}.",
     "placeOf": "{where}, Element \"{item}\": \"{place}\" muss das Element nennen, zu dem es gehört, geschrieben \"name/<{of}>\" mit dessen id.",
-    "line": "{where}, Zeile {line}: „{text}“ ist nicht lesbar (erwartet \"Platz: Worte\" oder \"#a Beziehung #b\")."
+    "line": "{where}, Zeile {line}: „{text}“ ist nicht lesbar (erwartet \"Platz: Worte\" oder \"#a Beziehung #b\").",
+    "asideMany": "{where}: {count} Elemente am Platz „aside“. Mehr als {max} sind nicht mehr leise.",
+    "blocksMany": "{where}: {count} Blöcke (die eigene Form zählt mit). Mehr als {max} sind zwei Tafeln; lass einen davon ein Kind sein, das sich öffnet.",
+    "weightTwice": "{where}: „weight“: „main“ steht bei {list}. Nur eines kann am meisten wiegen."
   },
   "ui": {
     "whole": "Ganze Zeichnung",
@@ -113,5 +116,19 @@
     "changed": "geändert",
     "gap": "fehlt noch",
     "own": "von dir ergänzt"
+  },
+  "part": {
+    "reason": "Grund",
+    "objection": "Einwand",
+    "answer": "Antwort",
+    "granted": "zugegeben"
+  },
+  "sign": {
+    "plus": "plus",
+    "equal": "ergibt"
+  },
+  "along": {
+    "because": "ist der Grund für",
+    "grows-out-of": "bringt hervor"
   }
 }

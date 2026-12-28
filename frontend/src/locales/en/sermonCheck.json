@@ -31,7 +31,7 @@
     "add": "Add a question"
   },
   "board": {
-    "title": "Does this board fit?",
+    "title": "Is this the way your sermon goes?",
     "news": "New: {boards}, {cards}, {passages}.",
     "boards": {
       "one": "{count} board",

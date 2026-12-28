@@ -27,6 +27,10 @@ export const entryRefOf = (libs: readonly CogitaLibrary[]) => (token: string): L
 /** `planned`: what the same document brings (its names to ids, its boards), before the stored ones. */
 export const passageLookOf = (libs: readonly CogitaLibrary[], planned?: { readonly refs: ReadonlyMap<string, string>; readonly board: (id: string) => Readonly<Record<string, unknown>> | undefined }): PassageLook => ({
   idOf: (token) => planned?.refs.get(nameOf(token)) ?? find(libs, token)?.id ?? nameOf(token),
+  view: (id) => {
+    const data = planned?.board(id) ?? find(libs, id)?.data;
+    return data === undefined ? undefined : readBoard(id, data);
+  },
   board: (token) => {
     const id = planned?.refs.get(nameOf(token)) ?? token;
     const data = planned?.board(id);

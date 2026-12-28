@@ -9,6 +9,7 @@
  *   learning    a simulated singer who always prefers natural takes moves the weights within 20 answers, random answers do not;
  *   store       a locked phrase never changes; Undo restores the exact former state (comp, edits, lists, what was learned); JSON
  *               round trip; deleting a take cleans up;
+ *   older       entries kept with the span of the whole voice (before the lines) go to the line of their note, once, with Undo;
  *   round       singing again: margins and pre-roll to the sample at any latency; the sections and words of the map;
  *   export      all takes of a voice and the chosen version begin together, sample for sample as they were sung.
  *
@@ -31,6 +32,8 @@ export * from '${A}dsp/regie/tone';
 export * from '${A}dsp/regie/marks';
 export * from '${A}dsp/regie/edits';
 export * from '${A}dsp/regie/state';
+export * from '${A}dsp/regie/older';
+export { ControlRoom } from '${A}ui/regie/room';
 export * from '${A}dsp/regie/questions';
 export * from '${A}dsp/regie/retakes';
 export * from '${A}dsp/regie/versions';
@@ -302,6 +305,51 @@ export class FileStore extends MemoryStore {
     row('a deleted take: nothing in the review points to it', left.includes(ids[1]) ? 'still named' : 'clean', '', 'clean', !left.includes(ids[1]) && Object.keys(m.R.reviewOf(st, track).marks).length === 2);
     await m.S.deleteSession(st, made.id);
     row('a deleted session takes its reviews along', st.all().filter((e) => e.kind === 'review').length, '', '0', st.all().every((e) => e.kind !== 'review'));
+  }
+
+  /* ---- 8b. Entries from before the lines: they span the whole voice ---- */
+  {
+    const whole = { from: phrases[0].from, to: phrases[7].to }, noteOf = (i, k = 1) => factsAB.phrases[i].takes.find((t) => t.take === 'A').notes[k].id;
+    const mark = (i, state, made) => ({ kind: 'wrong', at: phrases[i].to, made, ...whole, take: 'A', note: noteOf(i), state });
+    const retake = { ...whole, by: 'me', state: 'open', reason: { key: 'asked', note: phrases[0].targets[1] }, rounds: 0, made: '1' };
+    const old = { ...empty, retakes: { r: retake }, locks: { l: { ...whole, by: 'chosen', made: '3' } }, marks: { m5: mark(4, 'fixed', '2'), m7: mark(6, 'open', '4') } };
+    const see = (review) => viewOf(factsAB, planAB.segments, review), list = (places, ok) => places.filter(ok).map((p) => p.index + 1).join(' ');
+    const before = see(old), fitted = m.fittedTo(factsAB, old), next = m.withFitted(old, fitted), after = see(next), none = see(empty);
+    const at = (x, i) => x.from === phrases[i].from && x.to === phrases[i].to;
+    row('older entries, as they were kept: every line to sing again, every line locked', `${list(before, (p) => p.state === 'again')} / ${list(before, (p) => p.lock !== null)}`, '', 'all 8 / all 8', before.length === 8 && before.every((p) => p.state === 'again' && p.lock !== null));
+    row('older entries: the retake goes to the line of its note, the lock to that of its mark, the open mark to its own', `${list(after, (p) => at(next.retakes.r, p.index))} / ${list(after, (p) => p.lock !== null)} / ${list(after, (p) => at(next.marks.m7, p.index))}`, '', '1 / 5 / 7',
+      at(next.retakes.r, 0) && after[0].state === 'again' && list(after, (p) => p.lock !== null) === '5' && after[4].state === 'mine' && at(next.marks.m5, 4) && at(next.marks.m7, 6));
+    row('older entries: all other lines stand as with an empty review', list(after, (p) => p.state !== none[p.index].state), '', 'only 1 5 may differ', after.every((p) => p.index === 0 || p.index === 4 || (p.state === none[p.index].state && p.lock === null)) && none[0].state !== 'again');
+    const usual = { ...empty, retakes: { r: { ...retake, from: phrases[2].from, to: phrases[2].to } }, locks: { k: { from: phrases[3].from, to: phrases[3].to, by: 'kept', made: '1' } }, marks: { a: { ...mark(5, 'open', '1'), from: phrases[5].from, to: phrases[5].to } } };
+    row('older entries: once put right nothing is left to do; a review of today is left alone', [m.fittedTo(factsAB, next), m.fittedTo(factsAB, usual), m.fittedTo(factsAB, empty)].map(String).join(' '), '', 'null null null', m.fittedTo(factsAB, next) === null && m.fittedTo(factsAB, usual) === null && m.fittedTo(factsAB, empty) === null);
+    const { note: _n, ...noNote } = mark(4, 'left', '2');
+    const unsure = [
+      { ...empty, locks: { l: { ...whole, by: 'chosen', made: '3' }, l2: { ...whole, by: 'chosen', made: '4' } }, marks: { a: { ...mark(4, 'fixed', '2'), from: whole.from + 1 } } },
+      { ...empty, locks: { l: { ...whole, by: 'kept', made: '3' } } }, { ...empty, locks: { l: { ...whole, by: 'chosen', made: '3' } }, marks: { a: noNote } }, { ...empty, retakes: { r: { ...retake, reason: { key: 'asked' } } } }
+    ].map((x) => m.fittedTo(factsAB, x));
+    row('older entries: what names no note stays as it is (locks without as many marks, kept, no note)', unsure.map((x) => (x === null ? 'null' : Object.keys(x.locks).length + Object.keys(x.retakes).length)).join(' '), '', '0 null null null', unsure[0] !== null && Object.keys(unsure[0].locks).length === 0 && unsure.slice(1).every((x) => x === null));
+
+    /* The control room itself, over a review with two such locks (its facts put in by hand: there is no worker here). */
+    const st = new m.FileStore('studio-o', 'area-o'), made = await m.S.createSession(st, { title: 'O', mode: 'free', tracks: [{ name: 'Alt', role: 'lead' }] }), track = made.tracks[0];
+    await m.R.commitReview(st, track, { label: 'mark', retakes: old.retakes, locks: { ...old.locks, l3: { ...whole, by: 'chosen', made: '5' } }, marks: { ...old.marks, m3: mark(2, 'left', '1') } });
+    const kept = () => JSON.stringify(m.R.reviewOf(st, track)), was = kept();
+    const room = new m.ControlRoom(st, made.id, track, m.meterScore(96, 4, 4, 40), 60, false);
+    for (let i = 0; i < 100 && room.facts === null; i += 1) await new Promise((r) => { setTimeout(r, 5); });
+    room.facts = factsAB; room.targets = targets;
+    const locked = () => list(room.view().places, (p) => p.lock !== null), opened = locked();
+    row('older entries: opening the control room shows them put right and writes nothing', `${opened}, ${kept() === was ? 'unchanged' : 'written'}`, '', '3 5, unchanged', opened === '3 5' && kept() === was);
+    await room.commit({ label: 'summary', set: { heard: 'x' }, quiet: true });
+    row('older entries: a quiet write leaves them', m.R.reviewOf(st, track).locks.l.to === whole.to ? 'left' : 'changed', '', 'left', m.R.reviewOf(st, track).locks.l.to === whole.to);
+    const start = kept();
+    await room.release(4);
+    const freed = m.R.reviewOf(st, track), left = Object.values(freed.locks);
+    row('older entries: one line given back keeps the lock of the other; all are written with it', `${locked()}, ${left.length} lock`, '', '3, 1 lock', locked() === '3' && left.length === 1 && at(left[0], 2) && at(freed.retakes.r, 0) && m.fittedTo(factsAB, freed) === null);
+    const again = room.view().retakes.find((r) => r.ids.includes('r'));
+    await room.dropRetake(again);
+    row('older entries: a step about one of them wins over putting it right', `${m.R.reviewOf(st, track).retakes.r.state}, line ${list(room.view().places, (p) => at(m.R.reviewOf(st, track).retakes.r, p.index))}`, '', 'dropped, line 1', m.R.reviewOf(st, track).retakes.r.state === 'dropped' && at(m.R.reviewOf(st, track).retakes.r, 0));
+    await room.undo(); await room.undo();
+    row('older entries: Undo brings back exactly what was there', kept() === start ? 'the same' : 'different', '', 'the same', kept() === start && locked() === '3 5');
+    room.dispose();
   }
 
   /* ---- 9. A round of singing again: to the sample ---- */

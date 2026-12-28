@@ -176,7 +176,7 @@ const good = {
     { ref: '@g/q-base', kind: 'question', data: { form: 'one', prompt: 'Z czego jest wapień?', options: ['z węglanu wapnia', 'z gipsu'], correct: [0], group: 'wapien', about: ['@g/t1'], explain: ['@g/s-jaskinia'], core: true } },
     { ref: '@g/q-base2', kind: 'question', data: { form: 'one', prompt: 'Co musuje z octem?', options: ['wapień', 'gips'], correct: [0], group: 'ocet', about: ['@g/t1'], explain: ['@g/s-jaskinia'] } },
     { ref: '@g/q-jan', kind: 'question', data: { form: 'one', prompt: 'Jan, z czego jest ta skała?', options: ['z węglanu wapnia', 'z granitu'], correct: [0], group: 'wapien', scope: 'narrative', owner: '@g/ep' } },
-    { ref: '@g/q-przewid', kind: 'question', data: { form: 'one', prompt: 'Co się stanie z sową Zenona?', options: ['zamusuje', 'nic'], scope: 'narrative', owner: '@g/ep' } }
+    { ref: '@g/q-przewid', kind: 'question', data: { form: 'one', prompt: 'Co się stanie z sową Zenona?', options: ['zamusuje', 'nic'], correct: [0], scope: 'narrative', owner: '@g/ep' } }
   ],
   media: [
     { ref: '@g/m/a1', name: 'Głos', mime: 'audio/mpeg', duration: 20, package: 'media/a1.mp3' },
@@ -281,6 +281,10 @@ const goodMedia = new Map([['media/a1.mp3', 'ok'], ['media/muzyka.mp3', 'ok'], [
       ]
     }
   };
+  /* 2026-12-28 — no step predicts this bound question any more: with a right answer and no group it blocks again; only predicted it does not (the good story above). */
+  const unasked = await M.memoryBase(loops, { media: goodMedia });
+  check('a bound question with a right answer and no group: blocked unless every step that asks it is a prediction', 'error' in unasked && unasked.error.includes('sową Zenona'), true);
+  loops.entities = loops.entities.filter((e) => e.ref !== '@g/q-przewid');
   const made = await M.memoryBase(loops, { media: goodMedia });
   if ('error' in made) throw new Error(made.error);
   const found = M.layerFindings(made.lib, goodMedia).filter((x) => x.code.startsWith('story.'));

@@ -31,8 +31,9 @@
   "said": {
     "not": "Noch nicht gesagt",
     "here": "In dieser Predigt gesagt",
-    "elsewhere": "Anderswo gesagt",
-    "waits": "zu prüfen"
+    "elsewhere": "In dieser Predigt nicht gesagt, aber anderswo",
+    "waits": "zu prüfen",
+    "notHere": "In dieser Predigt nicht gesagt"
   },
   "depth": {
     "one": "Einfach",
@@ -134,5 +135,13 @@
     "staysOld": "bleibt, wie es ist",
     "staysNew": "hier steht die neue",
     "staysBoth": "hier stehen beide"
+  },
+  "thoughts": {
+    "one": "{count} Gedanke wartet auf dich",
+    "other": "{count} Gedanken warten auf dich"
+  },
+  "movement": {
+    "show": "Bewegung zeigen",
+    "stop": "Bewegung anhalten"
   }
 }

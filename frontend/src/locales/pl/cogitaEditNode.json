@@ -40,6 +40,7 @@
     "detour": "albo opowieść z innego świata (zawsze nieobowiązkowa)",
     "detourLabel": "np. Chcesz wiedzieć więcej: Dom w Becchi bez ojca",
     "skipWhen": "Gdy warunek jest spełniony, opowieść idzie od razu dalej — bez slajdu, na którym nie ma już nic do rozstrzygnięcia. Przykład: uczeń zna temat albo odpowiedział na jego pytanie w ciągu ostatnich 7 dni.",
+    "choiceAsk": "Puste: zdanie aplikacji, „Wybierz drogę (1 z 3):”. Własne słowa pasują lepiej tam, gdzie uczący się odpowiada, np. w rozmowie.",
     "holdOne": "Zwykle wybór z jedną obowiązującą możliwością sam ją wybiera. Zaznacz, aby mimo to pokazać wybór."
   },
   "summary": {
@@ -175,6 +176,8 @@
     "page": "Strona z prezentacją (adres)",
     "scene": "Scena (klucz)",
     "skipWhen": "Pomiń ten krok, gdy",
+    "choiceAsk": "Zdanie nad możliwościami",
+    "hideWork": "Nie pokazuj, co czeka za każdą możliwością",
     "holdOne": "Zatrzymaj, nawet gdy zostaje jedna możliwość",
     "gapChoose": "Luki"
   },

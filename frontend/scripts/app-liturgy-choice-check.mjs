@@ -21,7 +21,7 @@ const ok = (label) => { passed += 1; console.log(`ok   ${label}`); };
 try {
   const root = `${resolve('src/app').replaceAll('\\', '/')}/library/liturgy`;
   await writeFile(join(dir, 'entry.tsx'), [
-    ...['liturgyJson', 'resources', 'compose', 'defaults', 'export', 'show/steps', 'show/source', 'show/together'].map((f) => `export * from '${root}/${f}';`),
+    ...['liturgyJson', 'resources', 'compose', 'defaults', 'export', 'show/steps', 'show/source', 'show/together', 'show/share'].map((f) => `export * from '${root}/${f}';`),
     `export { DEFAULT_CONTEXT } from '${root}/schema';`, `export { resolveLiturgicalDay } from '${root}/calendar';`, `export { CompositionView } from '${root}/LiturgyHome';`,
     `export { quietWait, quietRetry } from '${root}/../../cogita/live';`,
     `export { createElement } from 'react';`, `export { renderToStaticMarkup } from 'react-dom/server';`].join('\n'));
@@ -99,10 +99,20 @@ try {
   const live = mine.map((e) => (e.id === 'ed' ? opened : e));
   const later = planned([{ id: 'ed', permitted_usage: ['private'], live_devices: null }], live).update[0].after;
   assert.deepEqual([later.permitted_usage, later.live_devices], [['private', 'live'], 400], 'nor does it close one');
-  const from = [{ libraryId: 'l', edition: 'ed' }, { libraryId: 'w', entry: 'own' }], editionOf = (list) => (f) => list.find((e) => e.id === f.edition);
-  assert.equal(m.rightsOf(from, editionOf(mine)).open, false);
-  assert.deepEqual(m.rightsOf(from, editionOf(live)), { open: true, devices: 400 });
-  ok('an import never changes who may see an edition live; one closed edition closes the whole');
+  const from = [{ libraryId: 'l', edition: 'ed' }, { libraryId: 'w', entry: 'own' }], home = (list) => () => ({ all: () => list.filter((e) => e.entity_type === 'text_edition').map((e) => ({ id: 'E1', kind: 'lit_edition', data: e })) });
+  /* 2026-12-28 — two yeses are asked for: the edition's own word and the service's; whoever only reads gives neither. */
+  const realFetch = globalThis.fetch, asked = [];
+  let atService = [];
+  globalThis.fetch = async (url, init) => { asked.push(init?.method ?? 'GET'); return new Response(JSON.stringify({ live: atService }), { status: 200, headers: { 'content-type': 'application/json' } }); };
+  const stands = async (list) => { const s = await m.standing(from, [], home(list)); return [s.items.map((i) => [i.open, i.mine]), s.own]; };
+  assert.deepEqual(await stands(mine), [[[false, false]], ['own']]);
+  assert.deepEqual(await stands(live), [[[false, false]], ['own']], 'the edition alone is not enough');
+  atService = [{ entryId: 'e1', devices: 400 }];
+  assert.deepEqual(await stands(mine), [[[false, false]], ['own']], 'the service alone is not enough');
+  assert.deepEqual(await stands(live), [[[true, false]], ['own']]);
+  assert.ok(asked.length > 0 && asked.every((x) => x === 'GET'), 'looking opens nothing');
+  globalThis.fetch = realFetch;
+  ok('an import never changes who may see an edition live; it is open only when the edition and the service say so');
 
   /* -- What goes out ------------------------------------------------------------------------------------ */
   const source = m.sourceOfHour(year1, all, 'the-collection');

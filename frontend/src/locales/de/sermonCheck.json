@@ -31,7 +31,7 @@
     "add": "Eine Frage hinzufügen"
   },
   "board": {
-    "title": "Passt diese Tafel?",
+    "title": "Geht deine Predigt so?",
     "news": "Neu: {boards}, {cards}, {passages}.",
     "boards": {
       "one": "{count} Tafel",

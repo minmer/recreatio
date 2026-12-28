@@ -15,7 +15,7 @@ import { IssueView } from './IssueView';
 export default function RoomIssue({ issue, given, look, openFile, sermon, issueWay }: { issue: string; given: readonly SaidGiven[]; look: Lookup; openFile: OpenFile; sermon: (of: SaidSermon, at: number) => string | null; issueWay: (id: string) => string | null }) {
   const t = useT();
   const ids = useMemo(() => [issue], [issue]);
-  const base = useBoardBase(ids);
+  const base = useBoardBase(ids, 'room');
   const said = useSaid(NONE, base?.world ?? null, base?.moves ?? null, given);
   const files = useCallback(() => openFile, [openFile]);
   const home = useMemo<PieceHome>(() => ({ openFile: files, look, sermon }), [files, look, sermon]);

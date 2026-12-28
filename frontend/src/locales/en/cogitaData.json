@@ -194,6 +194,12 @@
     "flowUseUnknown": "unknown \"use\" of the path: \"{value}\" — allowed: self, lesson (or nothing: both)",
     "transitionUnknown": "unknown \"transition\" \"{value}\" ({step}) — allowed: fade, slide, zoom, none",
     "drawingAtUnknown": "unknown \"drawingAt\" \"{value}\" ({step}) — allowed: above, below (without it: below)",
+    "askUnknown": "\"ask\": {value} ({step}) is neither a text nor false — the app’s own line stands over the options",
+    "hideWorkUnknown": "\"hideWork\": {value} ({step}) is neither true nor false — what waits behind each option is shown",
+    "stepNoCard": "step “{step}” asks the question “{question}”, which makes no card — the learner reads that the question is not here, and the story goes on as if the answer were right. {why}",
+    "noCardOpinion": "No option is named as right (\"correct\" is missing): name it — a \"predict\" step needs it too. For an opinion without a right answer use a \"choice\" step instead: \"of\", \"hold\": true and options with \"label\" and \"hint\".",
+    "noCardNone": "If none of the options is right, write \"correct\": [].",
+    "noCardOther": "Something its answer needs is missing.",
     "implied": {
       "notObject": "Implied knowledge: \"settings.implied\" is not an object — ignored.",
       "unknownKey": "Implied knowledge: unknown key \"{key}\" in \"settings.implied\" — skipped (known: on, weight, decay, threshold, spotCheck, placement).",
@@ -542,7 +548,7 @@
       "owner": "The episode, worksheet or class session that asks this question (its id; in JSON its @name) — required when the context is not base, and of the matching kind.",
       "sigFigs": "How many significant figures the answer may have, [min, max], e.g. [2, 4] (number); empty: not checked",
       "calculator": "The calculator beside the answer: true (the keys of the laboratory or the base), false (none), a key set (\"basic\", \"school\", \"science\") or { \"keys\", \"also\", \"constants\" }; empty: there when a number is asked",
-      "mode": "How the question is meant to be worked out — a small label beside the answer: \"estimate\" (Estimate), \"mental\" (In your head), \"calculator\" (With the calculator); empty: no label. Where \"calculator\" is not written, the mode also says whether the calculator is there"
+      "mode": "How the question is meant to be worked out — a small label beside the answer: \"estimate\" (Estimate), \"mental\" (In your head), \"calculator\" (With the calculator); empty: no label — so for a known amount (how old, which year), where nothing is worked out. Where \"calculator\" is not written, the mode also says whether the calculator is there"
     },
     "inverse": {
       "about": "questions",

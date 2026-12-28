@@ -282,7 +282,8 @@ public static partial class Cogita
             return;
         }
         /* 0147 — das Ende einer vorübergehenden Sitzung steht fest. */
-        var ends = presence.Session.HostRoleId is null ? null : body.EndsAt;
+        /* 2026-12-28 — so does that of `together`: ends_at says there that everybody reads at their own pace. */
+        var ends = presence.Session.HostRoleId is null || presence.Session.Kind == Together ? null : body.EndsAt;
         byte[]? title = null;
         if (!string.IsNullOrEmpty(body.TitleSealed) && !Blob(body.TitleSealed, MaxTitle, out title))
         {

@@ -53,9 +53,12 @@ const isOpen = (s: LibraryStore): boolean => openedLibraryRows().some((r) => r.l
 /** "Show as a visitor": what only waits for the author's yes is not there (the service leaves it out for visitors as well). */
 const asVisitorReads = (s: LibraryStore): LibraryStore => { const all = () => s.all().filter((e) => e.kind !== PROPOSAL); return Object.create(s, { all: { value: all } }) as LibraryStore; };
 
+/** Who reads: `mine` with what waits for my yes; `visitor` ("Show as a visitor") only what lies in the open; `room`: a public page, the same for everybody, also for a member. */
+export type BaseReader = 'mine' | 'visitor' | 'room';
+
 /** `undefined`: being looked for; `null`: nothing of it can be read here. */
-export function useBoardBase(ids: readonly string[], visitor = false): BoardBase | null | undefined {
-  const key = [...new Set(ids)].sort().join(',') + (visitor ? '|visitor' : '');
+export function useBoardBase(ids: readonly string[], reader: BaseReader = 'mine'): BoardBase | null | undefined {
+  const key = [...new Set(ids)].sort().join(',') + (reader === 'mine' ? '' : `|${reader}`);
   const none = ids.length === 0;
   const [opened, setOpened] = useState<{ readonly key: string; readonly lib: CogitaLibrary | null } | null>(null);
   const [, setTick] = useState(0);
@@ -65,14 +68,14 @@ export function useBoardBase(ids: readonly string[], visitor = false): BoardBase
     const offs: (() => void)[] = [];
     void basesOf(key.split('|')[0]!.split(',')).catch(() => []).then((all) => {
       if (!alive) return;
-      const stores = visitor ? all.filter(isOpen).map(asVisitorReads) : all;
+      const stores = reader === 'mine' ? all : (reader === 'visitor' ? all.filter(isOpen) : all).map(asVisitorReads);
       const lib = stores.length === 0 ? null : new CogitaLibrary(stores[0]!, false);
       lib?.setSources(stores.slice(1).map((s) => asSource(s)));
       for (const s of stores) offs.push(s.subscribe(() => setTick((n) => n + 1)));
       setOpened({ key, lib });
     });
     return () => { alive = false; offs.forEach((off) => off()); };
-  }, [key, none, visitor]);
+  }, [key, none, reader]);
   const lib = none ? null : opened === null || opened.key !== key ? undefined : opened.lib;
   const revision = lib == null ? 0 : lib.revision;
   // eslint-disable-next-line react-hooks/exhaustive-deps

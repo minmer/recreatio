@@ -33,7 +33,7 @@
     "add": "Dodaj pytanie"
   },
   "board": {
-    "title": "Czy ta tablica pasuje?",
+    "title": "Czy tak idzie twoje kazanie?",
     "news": "Nowe: {boards}, {cards}, {passages}.",
     "boards": {
       "one": "{count} tablica",

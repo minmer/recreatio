@@ -18,6 +18,11 @@ namespace Api;
 ///   the line        the hub carries the place; a device without a WebSocket asks every `every` ms (5 s, slower when many do).
 /// </code>
 ///
+/// 2026-12-28 — TWO WAYS. Led, as above: <c>ends_at</c> is empty, at most 4 hours. Or EVERYBODY AT THEIR OWN PACE: <c>ends_at</c> = <c>join_until</c>, a day to a
+/// month, no place and no code; because such a link lasts, only somebody who writes in the collection of EVERY edition and score makes it — being allowed to
+/// show something live does not include it. Sheet music (<c>work</c>) needs its row in library_live like an edition; its pages lie beside the session
+/// (Cogita.TogetherFiles.cs).
+///
 /// The service cannot read what is in the sealed pieces: that a text of another edition is not smuggled in under an allowed one is a matter of
 /// the browser, like everything that is sealed.
 /// </summary>
@@ -29,6 +34,11 @@ public static partial class Cogita
     /// <summary>Open ones per host role: nobody leads ten groups at a time.</summary>
     private const int MaxOpenTogether = 5;
     public const int MostDevices = 500;
+    /// <summary>Links at everybody's own pace, open at one time, per host role.</summary>
+    private const int MaxOpenOwnPace = 20;
+    /// <summary>So long at most: a month.</summary>
+    public const int MaxOwnPaceDays = 31;
+    public static DateTimeOffset OwnPaceUntil(DateTimeOffset now, int days) => now.AddDays(Math.Clamp(days, 1, MaxOwnPaceDays));
 
     /// <summary>A device with a WebSocket shows itself every minute; so long it still counts as here.</summary>
     internal static readonly TimeSpan TogetherPresentFor = TimeSpan.FromSeconds(150);
@@ -40,11 +50,13 @@ public static partial class Cogita
     {
         app.MapGet("/workspace/library/{id:guid}/live", LiveGrantsAsync);
         app.MapPut("/workspace/library/{id:guid}/entry/{entryId:guid}/live", LiveGrantAsync);
+        app.MapGet("/workspace/cogita/together", MyLinksAsync);
+        MapTogetherFiles(app);
     }
 
     public sealed record LiveGrantRequest(int? Devices);
 
-    /// <summary>Allow an edition to be shown live to invited people (or take it back: <c>devices: null</c>) — only who writes in its collection.</summary>
+    /// <summary>Allow an edition (or, 2026-12-28, a score: a work of the Library) to be shown live to invited people (or take it back: <c>devices: null</c>) — only who writes in its collection.</summary>
     private static async Task LiveGrantAsync(HttpContext ctx, Db db, Guid id, Guid entryId, LiveGrantRequest body)
     {
         var who = await Auth.WhoAsync(ctx, db);
@@ -59,7 +71,7 @@ public static partial class Cogita
             return;
         }
         await using var cmd = new SqlCommand("""
-            IF NOT EXISTS (SELECT 1 FROM app.library_entry WHERE id = @entry AND library_id = @library AND kind = N'lit_edition' AND deleted_at IS NULL) SELECT 0;
+            IF NOT EXISTS (SELECT 1 FROM app.library_entry WHERE id = @entry AND library_id = @library AND kind IN (N'lit_edition', N'work') AND deleted_at IS NULL) SELECT 0;
             ELSE IF @devices IS NULL BEGIN DELETE FROM app.library_live WHERE entry_id = @entry; SELECT 1; END
             ELSE BEGIN
                 UPDATE app.library_live WITH (UPDLOCK, HOLDLOCK) SET devices = @devices, granted_at = SYSDATETIMEOFFSET() WHERE entry_id = @entry;
@@ -74,7 +86,28 @@ public static partial class Cogita
         await ctx.Response.WriteAsJsonAsync(new { entryId = Ids.ToText(entryId), devices = body.Devices });
     }
 
-    /// <summary>Which editions of a collection may be shown live.</summary>
+    /// <summary>
+    /// 2026-12-28 — MY OPEN LINKS: what I lead and what I gave out, in every area, with the size of their sheet music. Their titles are sealed; the link itself
+    /// the browser works out again from the key of the area.
+    /// </summary>
+    private static async Task MyLinksAsync(HttpContext ctx, Db db)
+    {
+        var who = await Auth.WhoAsync(ctx, db);
+        if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var mine = (await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted)).Select(r => r.Id).Distinct().ToList();
+        var rows = new List<SessionRow>();
+        foreach (var some in mine.Chunk(500))
+        {
+            await using var cmd = new SqlCommand($"SELECT TOP 200 {SessionColumns} FROM app.cogita_session WHERE kind = N'together' AND state <> N'closed' AND join_until > SYSDATETIMEOFFSET() AND host_role_id IN ({string.Join(", ", some.Select((_, i) => $"@r{i}"))}) ORDER BY created_at DESC;", connection);
+            for (var i = 0; i < some.Length; i++) cmd.Parameters.AddWithValue($"@r{i}", some[i]);
+            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
+            while (await reader.ReadAsync(ctx.RequestAborted)) rows.Add(ReadSession(reader));
+        }
+        await ctx.Response.WriteAsJsonAsync(new { links = rows.OrderByDescending(s => s.CreatedAt).Select(s => new { session = Told(s, true), bytes = togetherRoot is null ? 0 : TogetherHolds(togetherRoot, s.Id).Bytes }) });
+    }
+
+    /// <summary>Which editions and scores of a collection may be shown live.</summary>
     private static async Task LiveGrantsAsync(HttpContext ctx, Db db, Guid id)
     {
         var who = await Auth.WhoAsync(ctx, db);
@@ -99,10 +132,11 @@ public static partial class Cogita
     internal sealed record TogetherGate(int Status, string? Message, int? Devices);
 
     /// <summary>
-    /// MAY THESE TEXTS BE SENT? Every entry named: an edition needs its row in library_live (and to be readable by the caller); another entry
-    /// (a text the caller wrote) must lie in an area where the caller writes. Without a single entry nothing is sent.
+    /// MAY THESE TEXTS BE SENT? Every entry named: an edition and a score need their row in library_live, and the caller reads there — for a link at everybody's
+    /// own pace (<paramref name="own"/>) writes there; another entry (a text the caller wrote) must lie in an area where the caller writes. Without a single
+    /// entry nothing is sent.
     /// </summary>
-    internal static async Task<TogetherGate> TogetherGateAsync(SqlConnection connection, Caller caller, IReadOnlyList<string>? texts, CancellationToken ct)
+    internal static async Task<TogetherGate> TogetherGateAsync(SqlConnection connection, Caller caller, IReadOnlyList<string>? texts, bool own, CancellationToken ct)
     {
         var ids = (texts ?? []).Select(x => Guid.TryParse(x, out var g) ? g : Guid.Empty).Distinct().ToList();
         if (ids.Count is 0 or > MaxTogetherTexts || ids.Contains(Guid.Empty)) return new(StatusCodes.Status400BadRequest, "Nie wiadomo, z których wydań są te teksty.", null);
@@ -118,20 +152,21 @@ public static partial class Cogita
             while (await reader.ReadAsync(ct)) found.Add((reader.GetGuid(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetInt32(2)));
         }
         if (found.Count != ids.Count) return new(StatusCodes.Status403Forbidden, "Tego wydania nie wolno pokazywać na żywo.", null);
-        foreach (var area in found.GroupBy(f => (f.Area, Edition: f.Kind.StartsWith("lit_", StringComparison.Ordinal))))
+        foreach (var area in found.GroupBy(f => (f.Area, Guarded: f.Kind == "work" || f.Kind.StartsWith("lit_", StringComparison.Ordinal))))
         {
-            if (!await Area.MayAsync(connection, caller, area.Key.Area, area.Key.Edition ? Capability.Read : Capability.Write, ct))
-                return new(StatusCodes.Status403Forbidden, "Tego wydania nie wolno pokazywać na żywo.", null);
+            if (!await Area.MayAsync(connection, caller, area.Key.Area, area.Key.Guarded && !own ? Capability.Read : Capability.Write, ct))
+                return new(StatusCodes.Status403Forbidden, own ? "Taki link daje tylko ktoś, kto pisze w tym zbiorze." : "Tego wydania nie wolno pokazywać na żywo.", null);
             /* A liturgical text is named by its edition; naming the text itself does not get around it. */
-            if (area.Key.Edition && area.Any(f => f.Kind != "lit_edition" || f.Devices is null))
+            if (area.Key.Guarded && area.Any(f => f.Kind is not ("lit_edition" or "work") || f.Devices is null))
                 return new(StatusCodes.Status403Forbidden, "Tego wydania nie wolno pokazywać na żywo.", null);
         }
         return new(StatusCodes.Status200OK, null, found.Min(f => f.Devices));
     }
 
-    private static async Task<int> OpenTogetherAsync(SqlConnection connection, Guid host, CancellationToken ct)
+    private static async Task<int> OpenTogetherAsync(SqlConnection connection, Guid host, bool own, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM app.cogita_session WHERE kind = N'together' AND host_role_id = @host AND state <> N'closed' AND (join_until IS NULL OR join_until > SYSDATETIMEOFFSET());", connection);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM app.cogita_session WHERE kind = N'together' AND host_role_id = @host AND state <> N'closed' AND (join_until IS NULL OR join_until > SYSDATETIMEOFFSET()) AND CASE WHEN ends_at IS NULL THEN 0 ELSE 1 END = @own;", connection);
+        cmd.Parameters.AddWithValue("@own", own ? 1 : 0);
         cmd.Parameters.AddWithValue("@host", host);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
@@ -186,16 +221,21 @@ public static partial class Cogita
         LiveRoom.Close(s.Id);
         TogetherMost.TryRemove(s.Id, out _);
         await DropSessionAsync(connection, s.Id, ct);
+        DropTogetherFiles(togetherRoot, s.Id);
     }
 
-    /// <summary>THE CLOCK (every minute): what has passed its time goes, with its text — also when nobody pressed „End".</summary>
+    /// <summary>
+    /// THE CLOCK (every minute): what has passed its time goes, with its text and its sheet music — also when nobody pressed „End". A link that never got its text
+    /// (the browser was closed while it was sending) goes after three hours.
+    /// </summary>
     internal static async Task<int> SweepTogetherAsync(SqlConnection connection, IHubContext<CogitaHub> hub, CancellationToken ct)
     {
         var over = new List<SessionRow>();
-        await using (var cmd = new SqlCommand($"SELECT {SessionColumns} FROM app.cogita_session WHERE kind = N'together' AND (state IN (N'closed', N'finished') OR join_until < SYSDATETIMEOFFSET() OR created_at < DATEADD(hour, -5, SYSDATETIMEOFFSET()));", connection))
+        await using (var cmd = new SqlCommand($"SELECT {SessionColumns} FROM app.cogita_session WHERE kind = N'together' AND (state IN (N'closed', N'finished') OR join_until < SYSDATETIMEOFFSET() OR (ends_at IS NULL AND created_at < DATEADD(hour, -5, SYSDATETIMEOFFSET())) OR (created_at < DATEADD(hour, -3, SYSDATETIMEOFFSET()) AND NOT EXISTS (SELECT 1 FROM app.cogita_session_event e WHERE e.session_id = cogita_session.id AND e.kind = N'text')));", connection))
         await using (var reader = await cmd.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct)) over.Add(ReadSession(reader));
         foreach (var s in over) await EndTogetherAsync(connection, hub, s, ct);
+        await SweepTogetherFilesAsync(connection, togetherRoot, ct);
         return over.Count;
     }
 }

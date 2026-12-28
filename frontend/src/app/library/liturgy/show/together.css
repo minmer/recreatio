@@ -13,7 +13,7 @@
 .lit-doc-back { position: fixed; left: 50%; translate: -50% 0; bottom: calc(var(--wk-space-4) + env(safe-area-inset-bottom)); z-index: var(--wk-z-header); box-shadow: var(--wk-shadow-pop); }
 .lit-together { padding-bottom: 6rem; }
 .lit-together-bar { position: sticky; top: 0; z-index: var(--wk-z-header); display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-2) 0; margin-bottom: var(--wk-space-3); background: var(--wk-ground); border-bottom: 1px solid var(--wk-line); }
-.lit-together-bar > strong { flex: 1 1 10rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lit-together-bar > strong { contain: inline-size; flex: 1 1 10rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lit-together-steps { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--wk-z-header); display: flex; gap: var(--wk-space-2); justify-content: center; padding: var(--wk-space-2) var(--wk-space-3) calc(var(--wk-space-2) + env(safe-area-inset-bottom)); background: var(--wk-ground); border-top: 1px solid var(--wk-line); }
 .lit-together-steps > button { flex: 1 1 0; max-width: 16rem; }
 .lit-together-look { display: grid; gap: var(--wk-space-3); padding: var(--wk-space-3) 0; }
@@ -21,3 +21,17 @@
 .lit-together-invite { display: grid; gap: var(--wk-space-3); justify-items: start; }
 /* The words are shown, not handed out: the others do not print them. */
 @media print { .lit-follow { display: none; } }
+/* 2026-12-28 — sheet music on a page of its own; larger than the window it is moved sideways. */
+.lit-sheet { overflow-x: auto; display: grid; gap: var(--wk-space-3); justify-items: safe center; }
+.lit-sheet-one { box-sizing: border-box; display: block; width: calc(min(100%, 56rem) * var(--sheet-zoom, 1)); padding: 0; border: 1px solid var(--wk-line); background: #fff; scroll-margin-top: 8rem; }
+button.lit-sheet-one { cursor: pointer; }
+.lit-sheet-one[aria-current] { outline: 3px solid var(--wk-accent); outline-offset: 1px; }
+.lit-together-what { display: flex; flex-wrap: wrap; align-items: end; gap: var(--wk-space-2) var(--wk-space-3); margin-bottom: var(--wk-space-3); }
+.lit-together-what select { max-width: 100%; }
+/* The window of a link. */
+.lit-share { display: grid; gap: var(--wk-space-4); }
+.lit-share > *, .lit-share-links { min-width: 0; }
+.lit-share-list { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
+.lit-share-list > li { overflow-wrap: anywhere; }
+.lit-share-done { display: grid; gap: var(--wk-space-3); justify-items: start; }
+.lit-share progress { width: 100%; }
