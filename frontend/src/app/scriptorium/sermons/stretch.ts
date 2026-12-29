@@ -37,9 +37,6 @@ export function stretchesOf(delivery: EntryData): Stretch[] {
   });
 }
 
-/** The stretch of one point, or `null` (skipped, or no time). */
-export const stretchOf = (delivery: EntryData, point: string): Stretch | null => stretchesOf(delivery).find((s) => s.point === point) ?? null;
-
 /** The point being spoken at a time of the recording. */
 export function pointAt(stretches: readonly Stretch[], seconds: number): Stretch | null {
   let found: Stretch | null = null;

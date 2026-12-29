@@ -5,8 +5,6 @@ import type { GroupId, LayerId, QuestionId, TowerId } from './types';
 const TOWER = /^([^:#?]+):(\d+)$/;
 const INNER = /^([^:#?]+:\d+)([#?])(?:([^:#?]+):)?(\d+)$/;
 
-export const towerId = (layer: LayerId, n: number): TowerId => `${layer}:${n}`;
-
 const inner = (tower: TowerId, sign: '#' | '?', n: number, layer?: LayerId): string =>
   layer === undefined || layer === layerOf(tower) ? `${tower}${sign}${n}` : `${tower}${sign}${layer}:${n}`;
 

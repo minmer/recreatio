@@ -42,10 +42,6 @@ export function eachTool(each: EachKind, label: string, icon: string, takes: rea
   }
 }
 
-/** Does the tool go into the hand (it is applied to things on the object), or does it run at once (on the bench itself)? */
-export const goesToHand = (entry: TrayEntry): boolean =>
-  entry.kind === 'each' ? entry.each !== 'layers' : entry.kind === 'tool' ? entry.tool.on.length > 0 || entry.tool.with !== null : false;
-
 /** Has the toolbox reached this node (`from`: a task id; what has appeared stays)? */
 export function reached(from: string | undefined, order: readonly string[], furthest: number): boolean {
   if (from === undefined || from === '') return true;
@@ -207,17 +203,6 @@ export function searchEntries(list: readonly TrayEntry[], query: string): TrayEn
   const q = fold(query.trim());
   if (q === '') return [...list];
   return list.filter((e) => (e.kind === 'tool' || e.kind === 'each' || e.kind === 'new') && fold(e.label).includes(q));
-}
-
-/**
- * LOW or HIGH — decided by the frame from the number and kind of the entries (order §6.2), never by a kit and never by the width of the
- * screen (turning the phone must not change how a tray behaves, F9). Tools, groups, link kinds and layers up to `searchFrom` entries are
- * ONE row (it scrolls sideways when it is wider than the screen) and stay open while one works; a stock (parts, blocks), a group of
- * tools (a third level) or more entries than `searchFrom` are high (several rows, with a search) and close when something is taken.
- */
-export function trayHeight(entries: readonly TrayEntry[], searchFrom = 12): 'low' | 'high' {
-  if (entries.some((e) => (e.kind === 'each' && e.each === 'stock') || e.kind === 'group')) return 'high';
-  return entries.filter((e) => e.kind !== 'heading').length > searchFrom ? 'high' : 'low';
 }
 
 /** The touched things of one object, grouped (a tool runs on the things of the object they came from). */

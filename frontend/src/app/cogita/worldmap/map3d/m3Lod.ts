@@ -54,8 +54,6 @@ export function tierOf(d: DeviceInfo): M3Tier {
 export const dprOf = (tier: M3Tier, device: number): number => Math.max(1, Math.min(tier === 'phone' ? 2 : 3, device || 1));
 /** The pixel ratio while the camera or anything moves (phone ≤ 1.25, desktop ≤ 1.5; never above the one at rest). */
 export const dprMoving = (tier: M3Tier, rest: number): number => Math.max(1, Math.min(rest, tier === 'phone' ? 1.25 : 1.5));
-/** One shadow map on desktop, when the world is not huge. */
-export const shadowsOf = (tier: M3Tier, towers: number): boolean => tier === 'desktop' && towers <= 1500;
 /** Terrain vertices and the region raster's size per tier. */
 export const terrainTarget = (tier: M3Tier): number => (tier === 'phone' ? 32000 : 64000);
 export const rasterSize = (tier: M3Tier): number => (tier === 'phone' ? 768 : 1024);

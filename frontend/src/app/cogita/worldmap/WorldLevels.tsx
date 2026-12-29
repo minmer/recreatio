@@ -10,10 +10,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Card } from '../cardBasics';
 import { tFor, type T } from '../../core/i18n';
 import { baseLang } from '../lang';
-import { renamer, type Learner } from '../learn';
+import { renamer } from '../learn';
 import { useCtx } from '../ui';
 import type { CogitaLibrary } from '../store';
-import { effectiveWorldFor, leavingReviews, reportDueFor, reviewWorldOf } from './wmReview';
+import { leavingReviews, reportDueFor, reviewWorldOf } from './wmReview';
 import { useServerRuns } from './useServerRuns';
 import { ATTEMPTS, DEFAULT_SETUP, defaultRules, levelsSetupDoc, MAX_LEVELS, PILLAR_MIN, type Attempts, type LevelRule, type LevelsSetup } from './wmRuns';
 import { isRecommendedLevels, levelsChange, levelsChangeWords, recommendedLevels } from './levelsChange';
@@ -160,34 +160,6 @@ export function AreaWorldSettings({ lib, busy, onSave }: { lib: CogitaLibrary; b
         <button type="button" className="wk-btn" disabled={busy || !changed || (!runs && draft.levels > 0)} onClick={() => onSave(levelsSetupDoc(draft))} data-world-save="">{t('cogitaWorld.settings.save')}</button>
         {area !== undefined && <button type="button" className="wk-link-btn" disabled={busy} onClick={() => onSave(undefined)} data-world-clear="">{t('cogitaWorld.settings.clear')}</button>}
       </div>
-    </section>
-  );
-}
-
-/** DER LERNENDE („Moja mapa świata"): eigene Stufen und Breite — gilt sofort; gesperrt: nur, was gilt. */
-export function OwnWorldSettings({ lib, learner, onPillarLive }: { lib: CogitaLibrary; learner: Learner | null; onPillarLive?: (w: number) => void }) {
-  const t = tFor(baseLang(lib));
-  const [busy, setBusy] = useState(false);
-  const runs = useServerRuns();
-  if (learner === null) return null;
-  /* PR A — mit Konto erst, wenn der Dienst Durchgänge speichert; ohne Konto bleiben sie im Browser. */
-  const on = learner.holder.kind === 'local' || runs;
-  const eff = effectiveWorldFor(lib, learner);
-  const keep = (work: Promise<void>) => { setBusy(true); void work.catch(() => undefined).finally(() => setBusy(false)); };
-  /* Step 3 · 3 — eigene Stufen gespeichert: die Erinnerung des Dienstes gleich neu. */
-  const keepLevels = (next: Parameters<Learner['keepLevels']>[0]) => keep(learner.keepLevels(next).then(() => lib.cards()).then((r) => reportDueFor(lib, r.cards, learner, renamer(lib.merges()))));
-  const from = eff.from === 'own' ? null : eff.from === 'area' ? t('cogitaWorld.settings.fromArea') : t('cogitaWorld.settings.fromDefault');
-  return (
-    <section className="cg-card" data-world-own={eff.from} data-world-levels={eff.levels}>
-      <h3>{t('cogitaWorld.settings.own')}</h3>
-      <p className="cg-muted">{t('cogitaWorld.settings.ownSays')}{from !== null && <> <span>({from})</span></>}</p>
-      {!on && <p className="cg-muted" data-world-server-old="">{t('cogitaWorld.settings.serverOld')}</p>}
-      {on && eff.changeable && <LevelsEditor levels={eff.levels} rules={eff.rules} disabled={busy} t={t} onChange={(v) => keepLevels(v)} />}
-      {on && !eff.changeable && <p className="cg-muted" data-world-locked="">{t('cogitaWorld.settings.locked')} {t('cogitaWorld.settings.levels')}: {eff.levels}</p>}
-      {on && eff.changeable && eff.from === 'own' && (
-        <button type="button" className="wk-link-btn" disabled={busy} onClick={() => keepLevels(null)} data-world-own-reset="">{t('cogitaWorld.settings.useArea')}</button>
-      )}
-      <PillarSlider value={eff.pillarWidth} disabled={busy} t={t} onLive={onPillarLive} onCommit={(w) => keep(learner.keepPillar(w))} />
     </section>
   );
 }

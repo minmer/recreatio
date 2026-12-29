@@ -15,7 +15,6 @@
 import { useEffect, useRef } from 'react';
 
 import { useMotion } from '../../ui/motion';
-import type { WorldPlayback } from './wmViews';
 import './worldmap.css';
 
 type FlightKind = 'flag' | 'level' | 'card' | 'way';
@@ -33,39 +32,10 @@ export interface Flight {
 
 /** Wie lange ein Zeichen fliegt; der Abstand zwischen zwei Zeichen; wie viele höchstens. */
 const FLY_MS = 680;
-const STAGGER_MS = 45;
-const MAX_FLIGHTS = 28;
-/** Je Turm höchstens so viele Karten (sonst wird es ein Schwarm). */
-const CARDS_PER = 3;
 /** So lange nach dem Schliessen beginnt das Abspielen der Karte: dann landen die ersten Zeichen. */
 export const PLAY_AFTER_MS = 800;
 
-/** Ein Punkt der Tafel: die Mitte des Elements mit `data-fin-src="<key>"`. */
-type Source = (key: string) => { x: number; y: number } | null;
 type Spot = (kind: 'place' | 'section', id: string) => { readonly x: number; readonly y: number } | null;
-
-/**
- * Was wohin fliegt — rein aus dem Abspielen (was sich auf der Karte ändern wird) und den geöffneten Pfaden des Abschlusses.
- * Quellen, die es auf der Tafel nicht gibt, nehmen die nächstbeste Zahl, zuletzt die Mitte der Tafel.
- */
-export function flightsOf(pb: WorldPlayback, opened: readonly string[], src: Source, spot: Spot): Flight[] {
-  const out: Flight[] = [];
-  const first = (...keys: string[]) => { for (const k of keys) { const p = src(k); if (p !== null) return p; } return null; };
-  /* Nur zu Zielen, die gerade im Bild sind (gefragt, wenn die Tafel noch steht); geflogen wird zu ihrem Ort in jedem Bild. */
-  const add = (kind: FlightKind, from: { x: number; y: number } | null, tk: 'place' | 'section', id: string) => {
-    if (from === null || out.length >= MAX_FLIGHTS || spot(tk, id) === null) return;
-    out.push({ kind, from, target: { kind: tk, id }, delay: out.length * STAGGER_MS });
-  };
-  const conquered = new Set(pb.conquered);
-  for (const id of pb.conquered) add('flag', first(`place:${id}`, 'head', 'card'), 'place', id);
-  for (const id of pb.levelled) if (!conquered.has(id)) add('level', first(`place:${id}`, 'levels', 'known', 'card'), 'place', id);
-  for (const id of opened) add('way', first(`section:${id}`, 'card'), 'section', id);
-  const moved = [...new Set([...pb.reviewed, ...pb.levelled, ...pb.conquered, ...pb.moved])];
-  for (let round = 0; round < CARDS_PER; round += 1) {
-    for (const id of moved) add('card', first('known', 'right', 'steps', 'card'), 'place', id);
-  }
-  return out;
-}
 
 /** Ein Zeichen (klein, in den Farben der Seite). */
 function Token({ kind }: { kind: FlightKind }) {

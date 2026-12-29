@@ -18,7 +18,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { aad, Field, fromBase64Url, KEY_SIZE, open, seal, sha256, toBase64Url, unwrapKeyP256, wrapKeyP256 } from '../../core/crypto';
-import { isObject } from '../../core/jsonKit';
 import { newId } from '../../core/ids';
 import type { Card } from '../cardBasics';
 import type { LiveRules } from '../rules';
@@ -322,4 +321,3 @@ export function deckOf(config: ContestConfig | null, byKey: ReadonlyMap<string, 
   return config === null ? [] : config.cards.map((k) => byKey.get(k)).filter((c): c is Card => c !== undefined);
 }
 
-export const isContestMeta = (plain: string | null): boolean => { const p = parsePlain(plain); return isObject(p) && p.contest === 1; };

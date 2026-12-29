@@ -1,6 +1,6 @@
 /**
  * 2026-11-10 (Eigentümer) — WAS EIN TEIL GEBRACHT HAT: beim Beginn eines Teils (Erzählung, Karten, Durchgang) ein Abzug des Stands,
- * an seinem Ende der Vergleich. Daraus die Zahlen des Abschlusses (`WorldFinish.tsx`, im Vollbild) und welche Animation er bekommt:
+ * an seinem Ende der Vergleich. Daraus die Zahlen des Abschlusses und welche Animation er bekommt:
  * <code>
  *   arrive    das Ziel der Navigation ist erreicht (Feuerwerk)
  *   perfect   „Mistrzowsko" neu (Stern)

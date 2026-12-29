@@ -1071,8 +1071,6 @@ export function dimLives(L: Pick<ArenaLayout, 'spots'>, Lv: ArenaLives): ArenaLi
   const k = Lv.px, w = DIM_BAR * (L.spots[0]?.lightsW ?? 1), pad = BAR_PAD_PX / k;
   return { grid: Lv.grid, bar: (0.75 * BAR_PX) / k, pad, w, px: k };
 }
-/** The arena's one grid of dots (or bar segments) for the longest life `n`. */
-export const arenaGrid = (L: Pick<ArenaLayout, 'u' | 'spots' | 'px'>, n: number): LivesGrid => arenaLives(L, n).grid;
 
 /**
  * Everything the arena draws at `now`. Pure: the props (after), the moment and its plan, the asker's change, the basin's two shares,

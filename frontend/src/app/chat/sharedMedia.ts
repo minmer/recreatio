@@ -68,8 +68,6 @@ export interface Shelf {
   readonly links: readonly ShelfLink[];
 }
 
-export const EMPTY_SHELF: Shelf = { media: [], files: [], sounds: [], links: [] };
-
 export function shelfOf(rows: readonly ShelfRow[]): Shelf {
   const media: ShelfEntry[] = [];
   const files: ShelfEntry[] = [];

@@ -12,7 +12,7 @@
  */
 
 import {
-  DELIVERABLE, RESERVED, readWorkspace, tasksOf, workspaceJson, type Condition, type ContentItem, type Criteria, type Deliverable, type Finding, type Method, type Prov,
+  DELIVERABLE, RESERVED, readWorkspace, tasksOf, workspaceJson, type Condition, type ContentItem, type Criteria, type Finding, type Method, type Prov,
   type Resource, type Workspace, type WsPhase, type WsTask
 } from '../../workspace/workspace';
 import { resolveFrom, resolveNeed, taskAvailability, workspaceGraph, type LockReason, type WorkspaceLevel, type WorkspaceProblem } from '../../workspace/workspaceGraph';
@@ -291,7 +291,6 @@ export function removeId(w0: Workspace, kind: IdKind, id: string): Workspace {
 export const emptyResource = (id: string, name: string): Resource => ({ id, name, kind: 'document', slides: [], values: [], needs: [] });
 export const emptyMethod = (id: string, name: string): Method => ({ id, name, towers: [], groups: [], slides: [], flows: [], sources: [], images: [] });
 export const emptyFinding = (id: string, name: string, task: string): Finding => ({ id, name, type: 'number', task, verify: 'key' });
-export const emptyDeliverable = (title: string): Deliverable => ({ title, needs: [], findings: [], content: [], write: false, space: 10 });
 export const emptyTask = (id: string): WsTask => ({
   id, title: '', text: '', links: { towers: [], groups: [], slides: [] }, steps: [], hints: [], selfCheck: false, space: 4,
   needs: [], uses: [], methods: [], content: [], complete: 'answered', weight: 1

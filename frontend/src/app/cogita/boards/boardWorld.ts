@@ -63,9 +63,6 @@ export function boardWorld(lib: CogitaLibrary): BoardWorld {
   return world;
 }
 
-/** Whether a base has anything of this at all (its entrance is shown only then). */
-export const hasBoards = (lib: CogitaLibrary): boolean => lib.docs('board').length > 0 || lib.kinds.some((k) => k.boards !== undefined);
-
 function build(lib: CogitaLibrary): BoardWorld {
   const { boards, book } = boardsOf(lib.docs('board'));
   const stateOf = (id: string): SchemeMark | undefined => proposedState(lib.entry(id)?.data) ?? undefined;

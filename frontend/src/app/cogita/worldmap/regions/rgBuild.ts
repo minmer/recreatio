@@ -1013,24 +1013,6 @@ export function pathTo(map: RgMap, key: string | null): string[] {
   return out;
 }
 
-/** Borders between the parts of a level (and between a part and anything else), as segments. */
-export function bordersAt(map: RgMap, at: string | null): [number, number, number, number][] {
-  const partOf = new Map<string, string | null>();
-  for (const c of map.cells) partOf.set(cellKeyOf(c), partOfCell(map, c, at));
-  const out: [number, number, number, number][] = [];
-  for (const c of map.cells) {
-    const mine = partOf.get(cellKeyOf(c));
-    if (mine === null || mine === undefined) continue;
-    const corners = cellCorners(c.q, c.r);
-    DIRS.forEach(([dq, dr], i) => {
-      if (partOf.get(cellId(c.q + dq, c.r + dr)) === mine) return;
-      const [a, b] = EDGE[i]!;
-      out.push([corners[a]![0], corners[a]![1], corners[b]![0], corners[b]![1]]);
-    });
-  }
-  return out;
-}
-
 /** One connector per pair of NEIGHBOURING parts of a level: how many prerequisites cross between them, where on their border. */
 export interface Connector { readonly a: string; readonly b: string; readonly weight: number; readonly x: number; readonly y: number; readonly angle: number }
 

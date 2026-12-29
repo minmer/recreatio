@@ -208,13 +208,6 @@ export async function loadFile(file: Wanted, onProgress?: (p: Progress) => void,
   return (await loadFileFrom(file, onProgress, account)).bytes;
 }
 
-/** The bytes still to download of these files (those not in the cache). */
-export async function missingBytes(files: readonly Wanted[]): Promise<number> {
-  let n = 0;
-  for (const f of files) if (!(await isCached(f))) n += f.bytes;
-  return n;
-}
-
 /** The runtime files and the model's files, in the order the worker needs them. */
 export const filesOf = (m: ModelEntry, build: OrtBuild): readonly Wanted[] => [...runtimeFiles(build), ...m.files];
 

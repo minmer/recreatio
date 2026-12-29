@@ -250,9 +250,6 @@ export function CrossLink({ token, label }: { token: string; label: ReactNode })
   return <a className="lib-own-ref is-cross" href={targetPath(here.lib, target)} title={title} data-world-link={token} data-world-link-state="ok">{text}<span className="cg-world-portal" aria-hidden="true"> ◎</span></a>;
 }
 
-/** Der Zeichner für `MarkupLinks.cross` (Cogita). */
-export const crossRenderer = (token: string, label: ReactNode): ReactNode => <CrossLink token={token} label={label} />;
-
 /* -- Der Abstecher in eine andere Welt ------------------------------------------------------------------------------- */
 
 /**

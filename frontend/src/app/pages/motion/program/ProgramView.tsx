@@ -1,7 +1,7 @@
 /**
  * 2026-12-22 — THE PROGRAM ON THE BENCH (order §8.1, story 2.3): lines under each other, indented by their blocks; a tap on a line
  * chooses it (or applies the tool in hand), a tap on a value place hands its choice to the bench (`onAsk`: the one ask row, the kits'
- * runner, one entry of undo) — without a bench (the program on its own, `ProgramEditor`) the choice opens right under the line (chips,
+ * runner, one entry of undo) — without a bench the choice opens right under the line (chips,
  * or a number with its unit and steps — nobody types code). The working line of the playback is marked (▶ and a band, never colour alone); a program
  * that never waits says so in a sentence above the lines. Groups show as letter badges in their colour, notes as a mark, links as
  * numbers (a tap brings the other end into view). The values the program sets stand above the lines — the small table, or the

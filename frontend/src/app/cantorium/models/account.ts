@@ -175,14 +175,3 @@ export const copyDoc = (file: RegistryFile, sealed: { readonly fileId: string; r
   epoch: sealed.epoch
 });
 
-/** Take an owner's files (a model, or one runtime build) out of a studio. */
-export function removeOwner(target: ModelStudio, files: readonly RegistryFile[]): Promise<number> {
-  return target.remove(new Set(files.map((f) => f.sha256)));
-}
-
-/** The registry files of an owner that a studio holds / lacks. */
-export function ownerIn(studio: ModelStudio, files: readonly RegistryFile[]): { readonly held: number; readonly all: boolean } {
-  const have = new Set(studio.copies().map((c) => c.doc.sha256));
-  const held = files.filter((f) => have.has(f.sha256)).length;
-  return { held, all: files.length > 0 && held === files.length };
-}

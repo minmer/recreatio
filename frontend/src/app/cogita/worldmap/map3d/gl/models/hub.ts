@@ -67,9 +67,6 @@ function bandGeo(s: HubShape, round: number, inner: number): BufferGeometry {
 /** The total rise of a plinth's top above the ground (a region of towers: 0.7, as the plaza before ranks). */
 export const plinthTop = (s: HubShape): number => 0.7 + 1.6 * (s.plinthK - 1);
 
-/** The satellite kinds in the fixed slot order of a hub's ring (labs, stories, lessons; the intro last). */
-export const SAT_ORDER = ['lab', 'story', 'lesson', 'intro'] as const;
-
 export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   const group = new Group();
   group.matrixAutoUpdate = false;

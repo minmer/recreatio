@@ -5,7 +5,6 @@
  * question opens as. Not React; the component keeps what it made.
  */
 
-import type { Card } from '../../cardBasics';
 import { drawingOf } from '../../../pages/motion/drawing';
 import { Program } from '../../../pages/motion/liveRun';
 import { withBenchParts, type ReadKits } from '../../../pages/motion/bench/benchKits';
@@ -84,5 +83,3 @@ export async function codeGivenOf(made: MadeObject): Promise<{ readonly given: u
   return { given: { passed: r.passed, total: r.total, status: r.status, error, results: r.results }, problem: null };
 }
 
-/** Is this the card of a code question (its answer is the object)? */
-export const isCodeCard = (card: Card): boolean => card.answer.form === 'code';

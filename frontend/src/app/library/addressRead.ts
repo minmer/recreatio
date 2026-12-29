@@ -7,7 +7,6 @@
 
 import { ID_KINDS, readAddress, type IdKind } from '../core/address';
 
-export const ADDRESS_KINDS = ID_KINDS;
 export type AddressKind = IdKind;
 
 const isKind = (kind: string): kind is AddressKind => (ID_KINDS as readonly string[]).includes(kind);

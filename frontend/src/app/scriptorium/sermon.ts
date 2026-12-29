@@ -387,12 +387,6 @@ export function deliveryPlan(delivery: LibEntry, look: Lookup): { text: LibEntry
   return textsOf(delivery, look).map((text) => ({ text, points: planOf(text.data) }));
 }
 
-/** Zeilen über Punkte, die in keinem Plan (mehr) stehen. */
-export function orphanCoverage(coverage: readonly CoverageItem[], plan: readonly PlanPoint[]): CoverageItem[] {
-  const known = new Set(plan.map((p) => p.id));
-  return coverage.filter((item) => !known.has(item.point));
-}
-
 /* -- Das Polecenie für den eigenen Chat ------------------------------------------------------------ */
 
 /** Der Plan als Liste für ein Sprachmodell: `[p4k2x] 1.2 Myśl … (J 6,35)`. */

@@ -70,8 +70,6 @@ export function splitName(name: string): { readonly ref: string | null; readonly
   const at = name.lastIndexOf('#');
   return at < 0 ? { ref: null, id: name.trim() } : { ref: canon(name.slice(0, at)), id: name.slice(at + 1).trim() };
 }
-/** The kit a thing's lasting name belongs to ('' for a bare id). */
-export const kitOfName = (name: string): string => splitName(name).ref ?? '';
 
 /** A thing of a map by a name written anywhere: a lasting name, or a bare id (the first in the map's order). */
 export function findNamed<T>(map: ReadonlyMap<string, T>, name: string): T | undefined {
@@ -720,7 +718,3 @@ export function readBenchKits(input: ReadKitsInput): ReadKits {
   return { toolbox, tools, marks, defaults, checks, statements, notes, options, series, keySets, labs, docs: loaded.map((l) => l.doc) };
 }
 
-/** The options of a thing: of its kind (scene kinds, link kinds), else of its kind of mark. */
-export function kindOptions(set: Pick<ReadKits, 'options' | 'marks'>, kind: string): readonly string[] {
-  return set.options.get(kind) ?? findNamed(set.marks, kind)?.options ?? [];
-}

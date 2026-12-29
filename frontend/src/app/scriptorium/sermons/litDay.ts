@@ -112,7 +112,6 @@ export function litDayChoices(): string[] {
   return out.sort((a, b) => litOrder(a) - litOrder(b));
 }
 
-export const LIT_SUNDAY = new Set(['A', 'B', 'C']);
 /** Das Lesejahr, das an diesem Tag gilt: an Sonntagen und Festen A–C, werktags I/II. */
 export const usesSundayCycle = (raw: string): boolean => {
   const key = readLitKey(raw);

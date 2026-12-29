@@ -52,9 +52,6 @@ export async function stackOn(ring: Ring | null, top: Layer, options: OpenOption
 
 const withFaults = (layers: readonly Layer[], cut: Fault | null): Stack => ({ layers, top: layers[layers.length - 1]!, cut, faults: [...(cut === null ? [] : [cut]), ...layers.flatMap((l) => l.faults)] });
 
-/** The stack with a newer snapshot of one of its layers. */
-export const withLayer = (stack: Stack, layer: Layer): Stack => withFaults(stack.layers.map((l) => (same(l.library, layer.library) ? layer : l)), stack.cut);
-
 /** The layers as the merging reads them. */
 export const layersOf = (stack: Pick<Stack, 'layers'>): Layers => stack.layers.map((l) => ({
   id: l.library, world: l.world.data, regions: [...l.regions.values()].map((r) => r.data), chunks: [...l.chunks.values()].map((c) => c.data), skeleton: Object.fromEntries(l.skeleton)

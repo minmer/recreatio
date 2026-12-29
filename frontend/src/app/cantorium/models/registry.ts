@@ -286,9 +286,6 @@ export const REGISTRY_FILES: readonly RegistryFile[] = [
   ...(['wasm', 'webgpu'] as const).flatMap((build) => runtimeFiles(build).map((f) => ({ owner: 'runtime' as const, build, name: f.name, bytes: f.bytes, sha256: f.sha256 })))
 ];
 
-/** The registry file of a SHA-256 (lower-case hex), or undefined. */
-export const registryFileOf = (sha256: string): RegistryFile | undefined => REGISTRY_FILES.find((f) => f.sha256 === sha256);
-
 /** The files of one owner (a runtime owner: of one build). */
 export const filesOfOwner = (owner: FileOwner, build?: OrtBuild): readonly RegistryFile[] =>
   REGISTRY_FILES.filter((f) => f.owner === owner && (owner !== 'runtime' || build === undefined || f.build === build));

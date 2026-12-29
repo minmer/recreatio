@@ -394,8 +394,6 @@ export interface PassageAnalysis {
 
 export const NO_COUNTS: PassageCounts = { claims: 0, withSource: 0, confirmed: 0, unsupported: 0, contradicts: 0, check: 0, open: 0, stale: 0, proposals: 0, detached: 0 };
 
-export const EMPTY_PASSAGES: PassageAnalysis = { statuses: [], overview: { nodes: new Map(), branches: new Map(), levels: [], total: NO_COUNTS }, byNode: new Map() };
-
 /** Was die Analyse liest: die Einträge, Schlüssel und — wo es sie gibt — die Texte der Werke der Bibliothek. */
 export type PassageLook = MarkLook & Partial<Pick<Lookup, 'texts' | 'readable' | 'title' | 'heavy'>>;
 

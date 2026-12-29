@@ -32,7 +32,7 @@ import { t } from '../core/i18n';
 import { keyText, kindOfWord, labelKey, labelMatches, looksLikeLabel, NOT_A_TARGET, readKeyText, STATEMENT_KINDS, statementKind, type LabelKey } from './textLabels';
 import { isObject } from '../core/jsonKit';
 import { fold } from '../shell/search';
-import { partWords, readStoredWords, blockWords, type StoredWords } from './words';
+import { partWords } from './words';
 
 export const SOURCE_FORMAT = 'recreatio/source-text';
 export const SOURCE_VERSION = 1;
@@ -1310,13 +1310,6 @@ export const partData = (textId: string, work: string, plan: SourcePlan): EntryD
 const WORDED: ReadonlySet<string> = new Set(['paragraph', 'heading', 'quote']);
 export const wordedText = (b: SourceBlock): string | null => (WORDED.has(b.type) && typeof b.text === 'string' ? b.text : null);
 
-/** 2026-12-21 — the numbered words of block `i` of a part (as stored with it; an old part is counted now). */
-export function partBlockWords(data: EntryData, blocks: readonly SourceBlock[], i: number): string[] {
-  const b = blocks[i];
-  const text = b === undefined ? null : wordedText(b);
-  return text === null ? [] : blockWords(text, readStoredWords((data as { words?: unknown }).words) as StoredWords | null, i);
-}
-
 /** Hat sich an einem Teil etwas geändert? (Derselbe Teil noch einmal importiert — nichts zu schreiben.) */
 export const samePart = (before: Pick<PartData, 'label' | 'order' | 'blocks'>, plan: SourcePlan): boolean =>
   before.label === plan.portion.label && before.order === plan.portion.order && JSON.stringify(before.blocks) === JSON.stringify(plan.blocks);
@@ -1448,8 +1441,4 @@ export function searchParts(parts: readonly { part: ManifestPart; data: PartData
   }
   return out;
 }
-
-/** Der ganze Text als JSON — ein Dokument je Teil (ein Teil allein: das Dokument selbst). */
-export const exportSourceText = (work: LibEntry, manifest: TextManifest, parts: readonly PartData[]): unknown =>
-  parts.length === 1 ? exportSourcePart(work, manifest, parts[0]!) : parts.map((p) => exportSourcePart(work, manifest, p));
 

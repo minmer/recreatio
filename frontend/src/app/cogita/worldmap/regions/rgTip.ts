@@ -15,7 +15,6 @@ export const TIP_OFFSET = 14;
 /** Above the finger on touch (px between the finger and the tooltip's bottom). */
 export const TIP_FINGER = 18;
 export const TIP_HOLD_MS = 80;
-export const TIP_FADE_MS = 150;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(Math.max(lo, hi), v));
 

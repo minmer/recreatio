@@ -23,7 +23,7 @@ import { topicWords, type TopicIssue } from '../../cogita/boards/issueTopics';
 import { isFinished, isRevisionDraft } from '../finished';
 import { ids, str, tagsOf, type LibEntry, type Lookup } from '../libraryKinds';
 import { isBlock } from '../../scriptorium/sermons/blocks';
-import { archiveItems, drogaOf, searchArchive, WRITTEN_KINDS, type ArchiveItem, type SearchHit, type StationPart } from '../../scriptorium/sermons/home/homeModel';
+import { archiveItems, searchArchive, WRITTEN_KINDS, type ArchiveItem, type SearchHit } from '../../scriptorium/sermons/home/homeModel';
 import { issuesOfText } from '../../scriptorium/sermons/passages/passages';
 import { litOrder } from '../../scriptorium/sermons/litDay';
 import { hasRecording, sermonsIn, structuresOf, type DayOf, type Sermon, type SermonLook } from '../../scriptorium/sermons/sermonModel';
@@ -267,8 +267,6 @@ export function drogaItems(part: ShelfPart, filter: DrogaFilter): ArchiveItem[] 
     default: return [...part.finished];
   }
 }
-
-export const drogaParts = (part: ShelfPart, filter: DrogaFilter): StationPart[] => drogaOf(part.stations, drogaItems(part, filter), filter === 'all' || filter === 'series' ? part.structures : []);
 
 /* -- The lines of the entrances ------------------------------------------------------------------------------------------------- */
 

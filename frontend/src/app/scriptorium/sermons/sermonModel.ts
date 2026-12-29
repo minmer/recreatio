@@ -120,8 +120,6 @@ export interface SharedPart {
   readonly materials: readonly Record<string, unknown>[];
 }
 
-export const SHARED_FIELDS = ['intro', 'konspekt', 'readings', 'terms', 'materials'] as const;
-
 function sharedOf(entry: LibEntry | undefined, kind: 'project' | 'node'): SharedPart | null {
   if (entry === undefined) return null;
   const d = entry.data;

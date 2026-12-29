@@ -304,29 +304,6 @@ export const useBenchStore = (who: string): BenchStore => {
 const PAUSE = 400;
 
 /**
- * Keeps what is built on a bench: a moment after the last change — and what still waits when one leaves, closes the page or turns to
- * another app is written at once. `drop`: what waits is not written (the answer writes its own state).
- */
-export function useKeptBench(write: (shot: WorldShot, now: boolean) => void): { readonly keep: (shot: WorldShot) => void; readonly drop: () => void } {
-  const waits = useRef<{ readonly timer: number; readonly out: (now: boolean) => void } | null>(null);
-  const drop = useCallback(() => { if (waits.current !== null) window.clearTimeout(waits.current.timer); waits.current = null; }, []);
-  const keep = useCallback((shot: WorldShot) => {
-    drop();
-    /* to the bench it was built on, also when another one is shown by then */
-    const out = (now: boolean) => { drop(); write(shot, now); };
-    waits.current = { timer: window.setTimeout(() => out(false), PAUSE), out };
-  }, [drop, write]);
-  useEffect(() => {
-    const leave = () => waits.current?.out(true);
-    const hidden = () => { if (document.visibilityState === 'hidden') leave(); };
-    window.addEventListener('pagehide', leave);
-    document.addEventListener('visibilitychange', hidden);
-    return () => { window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', hidden); leave(); };
-  }, []);
-  return useMemo(() => ({ keep, drop }), [keep, drop]);
-}
-
-/**
  * 2026-12-22 — the same for a bench of version 2 (`useBench`'s `onState`): a moment after the last change, and at once when one leaves.
  * `store`, `scope`, `bench`, `sign`: where it is kept.
  */

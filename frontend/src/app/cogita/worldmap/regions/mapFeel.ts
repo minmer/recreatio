@@ -31,14 +31,6 @@ export const TOWER_HIT_PX = 22;
 /** A box opened by a tap does not take presses for this long (ms). */
 export const BOX_FRESH_MS = 380;
 
-/**
- * 2026-12-24 (GUARDIANS-ORDER §4, §6) — how long the map shows a moment of a challenge before it goes on by itself (ms; a tap ends it
- * earlier): the guardians gather within about three seconds, the light on the paths runs about 1.5 s and fades, he gets his light, he
- * bows and goes. With reduced motion or none the pictures stand at their end at once: only the line is read.
- */
-export const MOMENT_MS = { gather: 3400, right: 2100, wrong: 1800, gaveWay: 1800 } as const;
-export const MOMENT_QUICK_MS = { gather: 900, right: 1000, wrong: 1400, gaveWay: 1000 } as const;
-
 /** The visible ground (island units): its box and the ground point under the middle of the picture. */
 export interface GroundView { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly cx: number; readonly cy: number }
 
@@ -93,8 +85,6 @@ export function rightPlan(o: { readonly cam: number; readonly spread: boolean; r
   const bs = basin ? t : null; if (basin) t += W_MS.basin;
   return { cam, askerOut, run, othersOut, gave, basin: bs, end: t };
 }
-/** A wrong answer: W1, then W5 (he grows and gets his light, 600 ms), then a moment to read the line. */
-export const wrongPlanEnd = (cam: number): number => Math.round(Math.min(cam, W_MS.camMax) + W_MS.grow + W_MS.read);
 
 /*
  * 2026-12-24 (MOTION-ORDER §4 "Weak devices") — how fast the map moves while something moves: the time between chained frames (the

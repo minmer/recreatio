@@ -14,7 +14,6 @@ export const BASIN_MS = 800;
 let startAt = 0;
 /** When the water of the regions whose share changes next may begin to rise (performance.now()). */
 export function basinStart(since: number): void { startAt = since; }
-export const basinSince = (): number => startAt;
 
 const easeOut = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - (1 - k) ** 3);
 

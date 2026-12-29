@@ -192,14 +192,6 @@ export interface CalendarBooking {
 
 export type CalendarKind = 'appointment' | 'mass' | 'confession' | 'visit' | 'devotion';
 
-export const CALENDAR_KIND_LABEL: Record<CalendarKind, string> = texts({
-  appointment: 'calendarApp.calendarKind.appointment',
-  mass: 'calendarApp.calendarKind.mass',
-  confession: 'calendarApp.calendarKind.confession',
-  visit: 'calendarApp.calendarKind.visit',
-  devotion: 'calendarApp.calendarKind.devotion'
-});
-
 export interface CalendarRow {
   readonly calendarId: string;
   readonly areaId: string;

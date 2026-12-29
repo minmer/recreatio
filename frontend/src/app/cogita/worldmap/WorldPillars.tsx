@@ -37,7 +37,6 @@ import { greyPlace, type RouteFocus } from './wmFocus';
 import { dueLevel, laneOn, laneStroke, nameOnTop, type LaneStroke, type Scene, type ScenePlace, type SceneLane } from './wmScene';
 import { along, baseRaster, LOD_DOT, nearSmall, simplifyLevel, canvasDpr, detailFits, discNamesShown, groundView, laneIndex, lodOf, meets, minZoom, nearestLane, wantsDetail, withRims } from './wmLod';
 import { pillarHeight } from './wmState';
-import { scoreHue } from '../scoreColour';
 import { MAP_LIGHTS, type MapLight, type MapPalette } from './wmDaylight';
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
@@ -2453,17 +2452,4 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     </div>
   );
 });
-
-/** 2026-12-18 (r7) — the buttons over the chosen tower, the same markup in the 2D and the 3D map. */
-export function TowerButtons({ buttons }: { readonly buttons: readonly TowerButton[] }) {
-  return (
-    <>
-      {buttons.map((b) => (
-        <button key={b.key} type="button" className={b.arrow === true ? 'cg-wm-tourarrow' : `wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small cg-wm-towermore' : ''}${b.pulse === true ? ' cg-wm-pulse' : ''}${b.score !== undefined ? ' cg-wm-need is-score' : b.tone === undefined ? '' : ` cg-wm-need is-${b.tone}`}`} title={b.title}
-          ref={b.score === undefined ? undefined : (el) => { el?.style.setProperty('--score-h', scoreHue(b.score!).toFixed(1)); }}
-          onClick={() => { b.peek?.(false); b.onClick(); }} onPointerEnter={() => b.peek?.(true)} onPointerLeave={() => b.peek?.(false)} onFocus={() => b.peek?.(true)} onBlur={() => b.peek?.(false)} {...Object.fromEntries(Object.entries(b.data ?? {}).map(([k, v]) => [`data-${k}`, v]))}>{b.label}</button>
-      ))}
-    </>
-  );
-}
 

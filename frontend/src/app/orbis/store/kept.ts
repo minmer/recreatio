@@ -7,9 +7,9 @@
  * packed as columns: dates in whole seconds in four byte planes, then gzip. 100,000 towers that all have dates come to about 1.2 MB.
  */
 
-import { copiesOf, dropText, keepText, keptText } from '../../core/copies';
+import { copiesOf, keepText, keptText } from '../../core/copies';
 import { fromBase64Url, toBase64Url } from '../../core/crypto';
-import { idbDelete, idbGet, idbPut } from '../../core/idb';
+import { idbGet, idbPut } from '../../core/idb';
 import { isObject } from '../../core/jsonKit';
 import type { Curve, GroupId, GroupState, LayerId, Level, Mistake, QuestionId, Reach, TowerId, TowerState } from '../core/types';
 import { gunzip, gzip } from './files';
@@ -196,4 +196,3 @@ export async function keptComputed(world: LayerId, holder: string, standNow: str
   const had = await unpack(bytes).catch(() => null);
   return isObject(had) && (standNow === null || had.stand === standNow) ? had : null;
 }
-export const dropComputed = (world: LayerId, holder: string): Promise<void> => (isLocal(holder) ? idbDelete('progress', nameOf(world, holder)) : dropText(nameOf(world, holder)));

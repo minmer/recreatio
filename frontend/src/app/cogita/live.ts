@@ -299,12 +299,6 @@ export async function secretToCarry(row: SessionRow, key: Uint8Array): Promise<s
   return toBase64Url(await sha256(kept)) === row.joinHash ? kept : null;
 }
 
-/** Ein weitergegebenes Geheimnis — nur, wenn sein Hash der der Sitzung ist. */
-export async function carriedSecret(row: SessionRow, carried: unknown): Promise<string | null> {
-  if (typeof carried !== 'string' || row.joinHash === undefined || row.joinHash === null) return null;
-  return toBase64Url(await sha256(carried)) === row.joinHash ? carried : null;
-}
-
 /** 2026-12-28 — my open links of „Together", in every area: what I lead and what I gave out (`show/share.ts`), and how much sheet music lies with it. */
 export const loadMyLinks = (): Promise<{ links: readonly { session: SessionRow; bytes: number }[] }> => call('/workspace/cogita/together');
 /** One sealed piece of the sheet music of such a link. */

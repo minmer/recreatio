@@ -273,13 +273,6 @@ export function whoReads(areaId: string): Promise<ReaderFacts> {
 export const whoReadsNow = (areaId: string | null | undefined): ReaderFacts | null =>
   (areaId == null ? null : known.get(areaId.toLowerCase()) ?? null);
 
-/** After a change in the group (someone let in, a role taken away): ask again. */
-export function forgetWhoReads(areaId?: string): void {
-  if (areaId === undefined) { kept.clear(); known.clear(); return; }
-  kept.delete(areaId.toLowerCase());
-  known.delete(areaId.toLowerCase());
-}
-
 async function gather(areaId: string): Promise<ReaderFacts> {
   const areas = await areasNow();
   const area = areas.find((a) => a.areaId.toLowerCase() === areaId) ?? null;

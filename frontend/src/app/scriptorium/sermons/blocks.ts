@@ -22,7 +22,6 @@ export const isBlock = (entry: { readonly kind: string; readonly data: EntryData
 /** The separator of a point id inside an included block: `z5/t3`. */
 export const PATH_SEP = '/';
 export const joinId = (...ids: readonly string[]): string => ids.join(PATH_SEP);
-export const ownId = (path: string): string => path.slice(path.lastIndexOf(PATH_SEP) + 1);
 
 /** One point of a plan with its includes opened. */
 export interface FlatPoint {
@@ -93,9 +92,6 @@ export function flatPlan(text: LibEntry, look: Lookup, options: { readonly keepS
   walk(text, '', 0, null, [text.id], new Set(), []);
   return out;
 }
-
-/** The point ids of a text's plan with its blocks opened (for checks of coverage, groups, links, notes). */
-export const pointIdsOf = (text: LibEntry, look: Lookup): Set<string> => new Set(flatPlan(text, look, { keepSkipped: true }).map((p) => p.id));
 
 /** The texts whose plan includes this block directly. */
 export function includersOf(blockId: string, look: Lookup & { all(): readonly LibEntry[]; readonly backlinks?: (id: string) => readonly LibEntry[] }): LibEntry[] {

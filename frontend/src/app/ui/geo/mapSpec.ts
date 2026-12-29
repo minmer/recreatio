@@ -323,11 +323,6 @@ export function shapesBox(shapes: readonly MapShape[]): Box | null {
   return [[s, w], [n, e]];
 }
 
-/** Die Karte als Text (Suche, Auszüge, Vorlesen): Titel und die Beschriftungen der Formen — nie Koordinaten. */
-export function mapPlain(spec: MapSpec): string {
-  return [spec.title, ...spec.shapes.map((s) => s.label).filter((x) => x !== '')].filter((x) => x !== '').join('\n');
-}
-
 /* -- Die Ebenen des Stils (OpenFreeMap / OpenMapTiles) -------------------------------------------------------------- */
 
 interface StyleLayerLike { readonly id: string; readonly type: string; readonly source?: string; readonly 'source-layer'?: string }

@@ -1069,48 +1069,6 @@ export function helperSlot(i: number, X: number, Yb: number, rx: number, ry: num
   }
 }
 
-/**
- * The helpers walking (`t` ms after the tower was chosen; reduced motion: `t` = Infinity, they stand there) along their ways
- * to the foot of the chosen tower (`foot`: X, Yb, rx, ry on the screen). Returns whether any is still walking.
- * `figures` false (full graphics): the GPU walks the figures; here only the "×N" label.
- */
-export function drawHelpers(ctx: CanvasRenderingContext2D, v: View, chain: ChainMark, t: number, foot: readonly [number, number, number, number], pal: MapPalette, figures = true): boolean {
-  const [X, Yb, rx, ry] = foot;
-  let walking = false;
-  chain.helpers.forEach((hp, i) => {
-    const slot = helperSlot(i, X, Yb, rx, ry);
-    const u0 = (t - Math.min(HELPER_WAIT_MAX, i * HELPER_STEP_MS)) / HELPER_WALK_MS;
-    if (u0 < 1) walking = true;
-    if (u0 <= 0 || !figures) return;
-    const u = ease(u0);
-    let x = slot[0], y = slot[1];
-    if (u < 1) {
-      /* Along the way on the screen; its last point is the slot at the foot. */
-      const pts: [number, number][] = [];
-      for (let k = 0; k + 1 < hp.path.length; k += 2) pts.push(toScr(v, hp.path[k]!, hp.path[k + 1]!, 0));
-      if (pts.length > 0) pts[pts.length - 1] = [slot[0], slot[1]];
-      else pts.push([slot[0], slot[1]]);
-      let len = 0;
-      for (let k = 1; k < pts.length; k += 1) len += Math.hypot(pts[k]![0] - pts[k - 1]![0], pts[k]![1] - pts[k - 1]![1]);
-      let go = u * len;
-      [x, y] = pts[0]!;
-      for (let k = 1; k < pts.length; k += 1) {
-        const d = Math.hypot(pts[k]![0] - pts[k - 1]![0], pts[k]![1] - pts[k - 1]![1]);
-        if (go <= d) { const q = d === 0 ? 1 : go / d; x = pts[k - 1]![0] + (pts[k]![0] - pts[k - 1]![0]) * q; y = pts[k - 1]![1] + (pts[k]![1] - pts[k - 1]![1]) * q; break; }
-        go -= d; [x, y] = pts[k]!;
-      }
-    }
-    drawFigure(ctx, x, y, 4.6, hp.state, pal.lit, pal);
-  });
-  if (chain.per > 1) {
-    ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    const txt = `×${chain.per}`;
-    ctx.lineWidth = 3; ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.strokeText(txt, X + rx + 12, Yb + ry + 10);
-    ctx.fillStyle = rgbCss(inkOn(pal)); ctx.fillText(txt, X + rx + 12, Yb + ry + 10);
-  }
-  return walking;
-}
-
 /** The terrain's colours: shadow, light, high land (a hiking map's brown) and the contour lines. */
 const HILL: Rgb = [140, 104, 62];
 const CONTOURS: readonly number[] = [0.12, 0.24, 0.36, 0.48, 0.6, 0.72, 0.84];

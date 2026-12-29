@@ -219,5 +219,3 @@ export function quoteAt(quote: string, cues: readonly TimedWord[], from: number)
   return best === null ? { ok: false } : { ok: false, nearest: Math.round(best.at / 100) / 10 };
 }
 
-/** The words said between two moments (seconds). */
-export const wordsBetween = (cues: readonly TimedWord[], from: number, to: number): TimedWord[] => cues.filter((w) => w.end > from * 1000 && w.at < to * 1000);

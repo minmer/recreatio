@@ -52,9 +52,6 @@ export interface BoundMember {
   readonly fingerprint: string;
 }
 
-/** Ist diese Karte an einen Kontext gebunden? (`Card.scope` fehlt bei jeder Basisfrage.) */
-export const isBound = (card: { readonly scope?: BoundScope }): boolean => card.scope !== undefined;
-
 /** Woher eine Antwort im Kontext kommt (`AnswerRecord.via`): `episode:<id>`, `worksheet:<id>`, `class:<id>`. */
 export const contextVia = (kind: OwnerKind, id: string): string => `${kind === 'classsession' ? 'class' : kind}:${id}`;
 

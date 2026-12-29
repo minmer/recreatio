@@ -141,13 +141,6 @@ export function formEntries(): Promise<{ readonly entries: readonly KnownEntry[]
   });
 }
 
-/** For the check and after a sign-out: forget every list. */
-export function forgetKnownPeople(): void {
-  contactsKept.clear();
-  registersKept.clear();
-  formsKept.clear();
-}
-
 /** Resolve within `ms`, or `null` (the work goes on and is kept for the next time). */
 export const within = <T,>(promise: Promise<T>, ms: number): Promise<T | null> => new Promise((resolve) => {
   const timer = setTimeout(() => resolve(null), ms);

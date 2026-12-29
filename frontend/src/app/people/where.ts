@@ -85,9 +85,6 @@ export function whereOf(ref: PersonRef): Promise<WhereItem[]> {
   return items;
 }
 
-/** Nach einer Änderung, die das Bild ändert (und für die Prüfung): alles neu fragen. */
-export const forgetWhere = (): void => { asked.clear(); };
-
 /** Alle Einträge, je einer ein Aufruf (R7). */
 export async function whereOfAll(refs: readonly PersonRef[], signal?: AbortSignal): Promise<WhereItem[]> {
   const lists = await Promise.all(refs.filter(onService).map((ref) => (signal?.aborted ? Promise.resolve([]) : whereOf(ref))));

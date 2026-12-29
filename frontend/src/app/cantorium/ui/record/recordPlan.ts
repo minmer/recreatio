@@ -62,9 +62,6 @@ export function uncalibratedProfile(
   };
 }
 
-/** A profile measured by the calibration (an uncalibrated one has no date). Pure. */
-export const isCalibrated = (p: DeviceProfile): boolean => p.measuredAt !== '';
-
 /** Take numbers by id: the order of recording on the track, 1 for the first. Pure. */
 export function takeNumbers(takes: readonly { readonly id: string; readonly doc: { readonly recordedAt: string } }[]): ReadonlyMap<string, number> {
   const sorted = [...takes].sort((a, b) => (a.doc.recordedAt < b.doc.recordedAt ? -1 : a.doc.recordedAt > b.doc.recordedAt ? 1 : 0));

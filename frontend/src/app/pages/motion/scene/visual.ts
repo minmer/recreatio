@@ -58,11 +58,6 @@ export function colorOf(value: number, min: number, max: number, scheme: 'sequen
   return `color-mix(in srgb, var(--wk-danger, #e05252) ${pct(s * 2 - 1)}, var(--wk-warn, #d99a1e))`;
 }
 
-/** The colours of a legend (low, middle, high) — for the bar under the drawing. */
-export function legendStops(scheme: 'sequential' | 'diverging'): readonly string[] {
-  return [0, 0.5, 1].map((s) => colorOf(s, 0, 1, scheme));
-}
-
 export function widthOf(value: number, min: number, max: number, from: number, to: number): number {
   return from + (to - from) * share(value, min, max);
 }

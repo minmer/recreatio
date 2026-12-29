@@ -26,8 +26,6 @@
  * Mehrere zugleich (eine Bühne, darin ein Fenster) zählen: erst die letzte gibt die App frei. Ohne DOM (Prüfungen in Node) nichts.
  */
 
-import { useEffect } from 'react';
-
 /** Die Klasse am Dokument, solange eine ganze Seite steht. */
 export const FULL_PAGE_CLASS = 'wk-fullpage-open';
 
@@ -111,7 +109,3 @@ export function holdFullPage(): () => void {
   };
 }
 
-/** Solange `on`, steht eine ganze Seite (siehe oben). */
-export function useFullPage(on: boolean): void {
-  useEffect(() => (on ? holdFullPage() : undefined), [on]);
-}

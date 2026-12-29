@@ -191,8 +191,3 @@ export function piecesOf(list: readonly SaidPassage[], length = Infinity): Answe
   }
   return out;
 }
-/** Core passages of an issue whose `needs` name a passage that does not exist. */
-export const missingNeeds = (passages: readonly SaidPassage[]): { readonly passage: SaidPassage; readonly needs: readonly string[] }[] => {
-  const have = new Set(passages.map((p) => p.id));
-  return passages.flatMap((p) => { const lost = p.needs.filter((n) => !have.has(n)); return lost.length === 0 ? [] : [{ passage: p, needs: lost }]; });
-};

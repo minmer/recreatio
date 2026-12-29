@@ -181,10 +181,6 @@ export function stageEntries(): readonly StageEntry[] {
   return snapshot;
 }
 
-export function stageVersion(): number {
-  return S.version;
-}
-
 /** Is there a stage (a place shown full screen) now? */
 export function stageOpen(): boolean {
   return S.entries.some((e) => !e.gone && e.ready);

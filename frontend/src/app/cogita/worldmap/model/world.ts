@@ -769,20 +769,6 @@ export function attackableIn(world: ModelWorld, state: ModelState, region: strin
   return r.towers.filter((id) => state.towers.get(id)?.conquered === false && needsMet(world, state, id));
 }
 
-/** The regions above a region (ROOT first), without itself. */
-export function ancestorsOf(world: ModelWorld, region: string): string[] {
-  const out: string[] = [];
-  let at = world.regions.get(region)?.parent ?? null;
-  for (let g = 0; g < 32 && at !== null; g += 1) { out.unshift(at); at = world.regions.get(at)?.parent ?? null; }
-  return out;
-}
-
 /** The deepest region of a tower. */
 export const leafOf = (world: ModelWorld, tower: string): string => { const p = world.towers.get(tower)?.path ?? [ROOT]; return p[p.length - 1]!; };
 
-/** The child of `region` that holds `tower` (null: the tower stands in `region` directly, or outside). */
-export function childHolding(world: ModelWorld, region: string, tower: string): string | null {
-  const p = world.towers.get(tower)?.path ?? [];
-  const i = p.indexOf(region);
-  return i < 0 || i + 1 >= p.length ? null : p[i + 1]!;
-}

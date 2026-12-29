@@ -38,8 +38,6 @@ export function walkShare(t: number, ms: number): number {
   const u = clamp01(t / ms), r = Math.min(0.25, 400 / ms), v = 1 / (1 - r);
   return u < r ? (v * u * u) / (2 * r) : u > 1 - r ? 1 - (v * (1 - u) * (1 - u)) / (2 * r) : v * (u - r / 2);
 }
-export const WALK_STEP = 28;
-export const WAIT_MAX = 700;
 /** r9: how long the scan of a newly focused region runs. */
 export const REVEAL_MS = 1100;
 /** 2026-12-19 (owner: "not radically but in a fluent transition") — region tints move from the old focus to the new one over this time. */

@@ -12,7 +12,7 @@
  * Only for an account (not for a seat, not without an account: that progress lies in this browser anyway), only where copies may be kept.
  */
 
-import { dropText, keepText, keptText } from '../core/copies';
+import { keepText, keptText } from '../core/copies';
 import { step } from '../core/steps';
 
 /** What is kept, as `learn.ts` writes it. */
@@ -46,7 +46,6 @@ export async function openLearnerCopy<K>(libraryId: string, holder: string): Pro
 }
 
 export const keepLearnerCopy = <K>(libraryId: string, holder: string, copy: LearnerCopy<K>): Promise<void> => keepText(nameOf(libraryId, holder), JSON.stringify(copy));
-export const dropLearnerCopy = (libraryId: string, holder: string): Promise<void> => dropText(nameOf(libraryId, holder));
 
 /** From when to ask the service again. */
 export const askSince = (copy: Pick<LearnerCopy<unknown>, 'since'>): string => new Date(Date.parse(copy.since) - MARGIN_MS).toISOString();

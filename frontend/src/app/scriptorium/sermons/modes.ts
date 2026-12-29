@@ -23,7 +23,6 @@ export const SERMON_MODES = ['capture', 'write', 'describe', 'organize', 'publis
 export type SermonMode = (typeof SERMON_MODES)[number];
 const SLUGS: Readonly<Record<SermonMode, string>> = { capture: 'zapis', write: 'pisanie', describe: 'opis', organize: 'porzadek', publish: 'publikacja' };
 const modeOf = (slug: string | undefined | null): SermonMode | null => SERMON_MODES.find((m) => SLUGS[m] === slug) ?? null;
-export const modeOfTrail = (trail: readonly string[]): SermonMode | null => modeOf(trail[0]);
 
 /** Die Adresse einer Ansicht, mit dem gewählten Kazanie (oder der Struktur). */
 export const sermonsPath = (libraryId: string, mode: SermonMode, chosen = ''): string => viewPath('scriptorium', libraryId, SERMON_TAB, SLUGS[mode], chosen);

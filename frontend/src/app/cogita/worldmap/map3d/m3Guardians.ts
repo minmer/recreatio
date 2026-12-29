@@ -226,9 +226,6 @@ export function lifeColour(g: number): Rgb {
   LIFE_COLOURS[i] = c;
   return c;
 }
-/** Kept for older callers; no life is drawn in these any more (2026-12-25: light red and light green dots). */
-export const LIGHT_COOL: Rgb = [255, 244, 214];
-export const LIGHT_WARM: Rgb = [255, 206, 140];
 
 /** A dot's visible width with its ring (share of the pitch; the rest is the gap), the closest pitch (share of the natural one), the
  *  most rows. */
