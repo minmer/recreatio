@@ -1,13 +1,13 @@
 {
-  "enter": "Przenieś do Orbis…",
+  "enter": "Skopiuj do Orbis…",
   "also": "Także w Orbis:",
   "alsoHere": { "tower": "Ta wieża stoi też w Orbis:", "question": "To pytanie jest też w Orbis:", "slide": "Ten slajd jest też w Orbis:", "open": "otwórz tam" },
-  "title": "Przenieś „{name}” do Orbis",
+  "title": "Skopiuj „{name}” do Orbis",
   "reading": "Przeglądam wcześniejszy świat…",
   "readFailed": "Nie udało się odczytać tego świata.",
   "notFound": "Tego świata nie można otworzyć z tego konta.",
   "locked": "Klucz jest zamknięty. Trzeba zalogować się ponownie, wtedy pójdzie dalej.",
-  "noWrite": "Przenieść ten świat może tylko ktoś, kto może go zmieniać.",
+  "noWrite": "Skopiować ten świat może tylko ktoś, kto może go zmieniać.",
   "again": "Spróbuj ponownie",
   "back": "Wróć do wcześniejszego świata",
   "trialRun": "To jest próba. Nic się jeszcze nie zmieniło, a wcześniejszy świat zawsze zostaje taki, jaki jest.",
@@ -15,7 +15,7 @@
   "missingSources": "Niektórych zbiorów, z których korzysta ten świat, nie można teraz odczytać. Brakuje tu tego, co z nich pochodzi.",
   "progress": "To, co już umiesz, zostaje przy wcześniejszym świecie i tam można uczyć się dalej. W nowym wszyscy zaczynają od początku i mogą zdobyć wszystko jeszcze raz.",
   "refused": "W tej postaci import odrzuciłby ten szkic.",
-  "onlyComplete": "Przenieś tylko wieże, które mają slajdy i pytania",
+  "onlyComplete": "Skopiuj tylko wieże, które mają slajdy i pytania",
   "orCorrect": "Można też pobrać szkic, poprawić go i wprowadzić przez stronę importu.",
   "otherErrors": { "one": "{count} inną rzecz import by odrzucił", "few": "{count} inne rzeczy import by odrzucił", "many": "{count} innych rzeczy import by odrzucił", "other": "{count} innej rzeczy import by odrzucił" },
   "warnings": { "one": "{count} wskazówka importu", "few": "{count} wskazówki importu", "many": "{count} wskazówek importu", "other": "{count} wskazówki importu" },
@@ -72,12 +72,12 @@
     "no": "Zostaw",
     "done": "Usunięto. Wcześniejszy świat jest taki, jaki był."
   },
-  "what": "Przeniesiono z „{name}”",
+  "what": "Skopiowano z „{name}”",
   "connected": "Połączono z „{name}”",
   "separated": "Rozdzielono od wcześniejszego świata",
   "separate": { "button": "Rozdziel z powrotem…", "title": "Rozdzielić „{name}” i ten świat?", "says": "Znika tylko połączenie. Świat w Orbis zostaje taki, jaki jest, z odpowiedziami wszystkich, a wcześniejszy świat także.", "yes": "Rozdziel", "no": "Zostaw połączenie", "done": "Rozdzielone. Oba światy są takie, jakie były." },
   "field": { "evidence": "nie miało świadczyć o niczym innym, więc nie proponuje się żadnego dowodu", "core": "było pytaniem kluczowym", "alwaysAsk": "było zadawane zawsze, nawet gdy coś trudniejszego było już znane", "share": "dzieli swoje części z innymi pytaniami („{name}”)", "fact": "pyta o nazwany fakt „{name}”", "tags": "nazwy jego błędów: {names}" },
-  "reportOf": "Przeniesienie „{name}” do Orbis",
+  "reportOf": "Kopia „{name}” do Orbis",
   "part": {
     "goes": "Co przechodzi",
     "blocks": "Co import by odrzucił",
@@ -85,7 +85,7 @@
     "stays": "Co zostaje",
     "lexicon": "Lepiej w Lexicon"
   },
-  "lexiconSays": { "one": "{count} definicja lub pojęcie. Tu tylko wymienione; nic nie jest przenoszone.", "few": "{count} definicje i pojęcia. Tu tylko wymienione; nic nie jest przenoszone.", "many": "{count} definicji i pojęć. Tu tylko wymienione; nic nie jest przenoszone.", "other": "{count} definicji i pojęcia. Tu tylko wymienione; nic nie jest przenoszone." },
+  "lexiconSays": { "one": "{count} definicja lub pojęcie. Tu tylko wymienione; nic nie jest kopiowane.", "few": "{count} definicje i pojęcia. Tu tylko wymienione; nic nie jest kopiowane.", "many": "{count} definicji i pojęć. Tu tylko wymienione; nic nie jest kopiowane.", "other": "{count} definicji i pojęcia. Tu tylko wymienione; nic nie jest kopiowane." },
   "goes": {
     "regions": { "one": "{count} region", "few": "{count} regiony", "many": "{count} regionów", "other": "{count} regionu" },
     "towers": { "one": "{count} wieża", "few": "{count} wieże", "many": "{count} wież", "other": "{count} wieży" },
@@ -179,7 +179,7 @@
   "fault": {
     "errors": "Szkic ma błędy, dlatego nic nie utworzono.",
     "notThere": "Nie można znaleźć nowego świata.",
-    "running": "Ten świat jest właśnie przenoszony w innej karcie albo był przed chwilą. Zajrzyj tam albo spróbuj ponownie za kilka minut.",
+    "running": "Ten świat jest właśnie kopiowany w innej karcie albo był przed chwilą. Zajrzyj tam albo spróbuj ponownie za kilka minut.",
     "unlike": "Te dwa światy mają za mało wież o tych samych nazwach albo tamten jest już połączony.",
     "readOnly": "Ten świat można czytać, ale nie można go usunąć.",
     "above": "Zostaje, bo leżą na nim inne światy: {names}."

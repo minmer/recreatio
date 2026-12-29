@@ -16,7 +16,7 @@
 .orb-screen .ui-head .ui-more { min-width: 2.75rem; }
 .orb-trouble { flex: none; margin: 0; }
 .orb-older { padding: 0 var(--wk-space-4); }
-.orb-screen .orb-older { flex: none; max-height: 60%; overflow-y: auto; }
+.orb-screen .orb-older { flex: none; max-height: 82%; overflow-y: auto; }
 .orb-older > summary { box-sizing: border-box; min-height: 2.75rem; padding-block: 0.65rem; cursor: pointer; font-weight: 600; }
 .orb-older > :not(summary) { margin: 0 0 var(--wk-space-3); }
 .orb-intervals .pe-check, .orb-intervals input[type='number'], .orb-intervals select, .orb-intervals .wk-btn { min-height: 2.75rem; }

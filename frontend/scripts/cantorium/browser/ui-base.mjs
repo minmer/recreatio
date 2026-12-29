@@ -186,7 +186,7 @@ export async function run(kit) {
     /* -- out, into my circle: my alto and the mix -- */
     await b.eval(`__t.click('.ct-mx-bar-end button[aria-haspopup="menu"]')`);
     await b.until(`document.querySelectorAll('[role="menuitem"]').length >= 3`, 5000);
-    await b.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => /Library/.test(e.textContent)).click()`);
+    await b.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => /Bibliotheca/.test(e.textContent)).click()`);
     await b.until(is('[data-ct-publish-library]'), 15000);
     await b.eval(`(() => { const s = document.querySelector('[data-ct-publish-library]'); s.value = 'lib-choir'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await b.until(is('[data-ct-publish-mix]'), 8000);

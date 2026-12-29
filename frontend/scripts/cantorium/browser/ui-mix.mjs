@@ -552,7 +552,7 @@ export async function run(kit) {
     /* -- publishing ----------------------------------------------------------------------------------------------------------- */
     await b.eval(`__t.clickText('button', 'File')`);
     await sleep(300);
-    await b.eval(`__t.clickText('[role="menuitem"], button', 'Publish to the Library')`);
+    await b.eval(`__t.clickText('[role="menuitem"], button', 'Publish to Bibliotheca')`);
     const pub = await b.until(`__t.has('[data-ct-publish-go]')`, 20000);
     await shot('publish', 1440, 900, false);
     if (pub) {

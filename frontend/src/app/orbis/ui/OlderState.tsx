@@ -70,7 +70,7 @@ function OlderLayer({ stack, layer, reopen, start }: { readonly stack: Stack; re
           {missing.length > 0 && <p className="wk-warn" role="status" data-orb-older-missing="">{t('orbisStore.older.missing', { list: missing.join(', ') })}</p>}
         </>
       )}
-      <button type="button" className="wk-btn aut-tap" disabled={busy || (writes && lost === undefined)} onClick={() => void go()} data-orb-older-take="">{t(writes ? 'orbisStore.older.take' : 'orbisStore.older.goOn')}</button>
+      <button type="button" className={`wk-btn aut-tap${writes ? ' wk-btn-quiet' : ''}`} disabled={busy || (writes && lost === undefined)} onClick={() => void go()} data-orb-older-take="">{t(writes ? 'orbisStore.older.take' : 'orbisStore.older.goOn')}</button>
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
     </details>
   );

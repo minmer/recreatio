@@ -332,6 +332,7 @@ else {
   const MORE = `(async () => { document.querySelector('.cg-subtabs-more')?.click(); await new Promise((r) => setTimeout(r, 350)); })()`;
   const MORE_NOW = `[...document.querySelectorAll('.ch-pop [role^="menuitem"], .ch-pop .ch-pop-head, .ch-pop hr')].map((x) => x.tagName === 'HR' ? '—' : x.classList.contains('ch-pop-head') ? '[' + x.textContent.trim() + ']' : (x.getAttribute('aria-checked') === 'true' ? '✓' : '') + x.textContent.trim())`;
   const words = JSON.parse(await readFile(join(FE, 'src/locales/pl/cogitaMenu.json'), 'utf8'));
+  const orbisWords = JSON.parse(await readFile(join(FE, 'src/locales/pl/orbisTransfer.json'), 'utf8'));
   const PEOPLE = [
     ['reader', 'who=reader', 'learn', 'world stories reviews', 'world stories labs reviews progress'],
     ['teacher', 'who=teacher', 'learn', 'world lessons classes', 'world stories labs reviews progress lessons classes live'],
@@ -424,7 +425,7 @@ else {
     check('B4 a reader of a world with things from earlier', await said('who=reader&base=old&open=1', 'learn'), [w('labs'), w('progress'), '—', w('lookUp'), w('suggest'), w('fromClass'), '—', `[${words.older}]`, w('classSessions'), w('oldMap')]);
     check('B4 a teacher: teacher mode stands there, off', await said('who=teacher&base=world', 'learn'), [w('labs'), w('progress'), '—', words.teacherMode, w('lookUp'), w('suggest')]);
     check('B4 teacher mode on: ticked, the other entries stay within reach', await said('who=teacher&base=world&teach=1', 'learn'), [w('stories'), w('labs'), w('reviews'), w('progress'), w('live'), '—', `✓${words.teacherMode}`, w('lookUp'), w('suggest')]);
-    check('B4 an author on "Write"', await said('who=author&base=world', 'knowledge'), [w('suggestions'), '—', words.toLearn]);
+    check('B4 an author on "Write"', await said('who=author&base=world', 'knowledge'), [w('suggestions'), '—', orbisWords.enter, words.toLearn]);
     check('B4 a page under "More" gives it its name', (await (async () => { await open('who=reader&base=world', 'learn/postepy/ja', 390, 844); return b.eval(BAR); })())?.lit, `more: ${w('progress')}`);
     /* The switch works both ways, and the menu does not jump away from the page. */
     await open('who=teacher&base=world', 'learn/nauka', 390, 844);
