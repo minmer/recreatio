@@ -33,6 +33,8 @@ To take it back: each is one component (`calendar/EventLinks.tsx`, `cogita/Remar
 
 **R8 Lighter.** Ways: (a) a second small program for public pages; (b) loading texts and views in parts from the one program; (c) pages built on the server. Taken: (b). (a) would be a second program to look after, (c) cannot open sealed content. The build finds by itself which words belong to which part, so nobody has to keep a list, and `app-weight-check` fails when a page grows.
 
+More parts that are loaded later also means: a window left open during a deployment asks for files that are gone. Such a part gets one more try, then the page is loaded anew once by itself, then plain words say what helps (`core/missingPart.ts`, `shell/ViewGuard.tsx`).
+
 **R9 One place for one question.** Today people, time, messages and groups were spread over 13 entries of the menu.
 Ways: (a) fewer views, merged into one each; (b) the views stay, one entry in the menu leads to each place and a strip above the title offers what belongs to it; (c) a menu everybody arranges alone.
 Taken: (b). People: everybody, phone, register. Time: calendar, tasks, bookings, Masses. Messages: chats, SMS. Groups: all, communities, roles. Only what somebody really has is offered, and with one choice there is no strip. (a) would have broken addresses and habits, (c) leaves the work to the user. What had a short way before keeps it (SMS in the phone's bar; bookings and Masses in the parish block).

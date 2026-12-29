@@ -532,7 +532,7 @@ a.wk-crumb-link:hover { color: var(--wk-ink); text-decoration: underline; }
 .wk-lang-pick.wk-input {
   width: auto;
   min-height: 0;
-  padding: 2px var(--wk-space-2);
+  padding: 2px 2rem 2px var(--wk-space-2);  /* room for the arrow */
   font-size: var(--wk-text-sm);
   color: var(--wk-muted);
   background-color: transparent;

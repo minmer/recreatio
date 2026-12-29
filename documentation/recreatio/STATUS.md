@@ -6,8 +6,9 @@ Order: [RECREATIO-ORDER.md](RECREATIO-ORDER.md). It was carried out after the Or
 
 1. Open [entscheidungen.html](entscheidungen.html) in a browser, choose, copy the answer at the end and send it. Nothing hangs on it: what is
    recommended there is either built already or can wait. The complete version was given to the owner as a private page.
-2. Nothing in the database: this order needed no migration.
-3. The Android app was not published. Installed apps go on working with the new service; a new version of the app (`deploy.bat app`) brings the
+2. On the server, once, if not done yet: delete the old log files of the service (why: [../orbis/STATUS.md](../orbis/STATUS.md)).
+3. Nothing in the database: this order needed no migration.
+4. The Android app was not published. Installed apps go on working with the new service; a new version of the app (`deploy.bat app`) brings the
    new look to the phone.
 
 ## Where things stand
@@ -49,10 +50,23 @@ More in [DECISIONS.md](DECISIONS.md), at the end of each point.
 
 ## Live
 
-Being deployed on 2026-12-29. Before: website `510577e1d` (docs/), service `ee8d0c671` (backend/).
+Second deployment on 2026-12-29: **service** from `5ffc68beb` (backend/), then **website** `021da2e73` (docs/). Before each step the live site
+was opened as a visitor on phone and computer size: start page, a public page, a learning page, Cogita, sign-in, and after it also
+`#/moje` and `#/dolacz`. No error in the console, `/health` answers.
+
+Not looked at on the live site: anything behind the sign-in, because that needs an account there. It was tested with the same program on
+this computer with a test database: every address of [the inventory](../orbis/INVENTORY.md) with the new website and the new service; the
+website of before with the new service in its Library, Lexicon, earlier worlds, Scriptorium, public and signed-out addresses (installed
+Android apps are such older websites; the apps themselves were not tried).
+
+To go back: a new commit that restores `docs/` from `510577e1d`; only if that does not help, publish `backend/` from
+`ee8d0c671`. The website first: the new website was not tried with the older service.
 
 ## Left
 
+- The arrow of the language choice under the sign-in lies on the word when the text is long: put right after the deployment, comes with the next one.
+- Four links at the foot of the start page (`rc/kontakt`, `rc/o-nas`, `rc/biblioteka`, `rc/przejrzystosc`) lead to pages that do not exist, and the
+  buttons at the top of the Hortus Dei page overlap on a phone. Both are content of the owner's pages and were so before.
 - The older drawings, slides and laboratories are still several tools: decision 8.
 - A calendar task has an owner, but cannot be given to a person or a position. The entrance therefore shows readers only tasks of their own.
 - Who comes to a meeting is asked by a form, not at the appointment itself.
@@ -75,4 +89,4 @@ Being deployed on 2026-12-29. Before: website `510577e1d` (docs/), service `ee8d
 ## For whoever goes on
 
 Sample data and pictures: `frontend/scripts/face-data.mjs`, `face-shots.mjs` (service on a local test database only). Every new part has its
-check: `app-group-home`, `app-page-doc`, `app-connected`, `app-weight`, `app-leaving`; in the service `EntranceChecks`, `PageMarkChecks`.
+check: `app-group-home`, `app-page-doc`, `app-connected`, `app-weight`, `app-leaving`, `app-missing-part`; in the service `EntranceChecks`, `PageMarkChecks`.
