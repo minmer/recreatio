@@ -494,8 +494,7 @@ export const VIEWS = texts({
   learn: 'app.view.learn',
 
   /*
-   * ORBIS (documentation/orbis/ORBIS-ORDER.md): worlds for learning, the fifth part of Cogita. Behind the switch
-   * `orbis/flag.ts` until it is finished — menu, search and the frame ask it; the address itself is always known.
+   * ORBIS (documentation/orbis/ORBIS-ORDER.md): worlds for learning, the fifth part of Cogita.
    */
   orbis: 'app.view.orbis',
 

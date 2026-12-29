@@ -6,7 +6,7 @@ One line of reasoning each. **(P)** = the owner should confirm it. The proposals
 
 - **D1 View ids stay** (`library`, `knowledge`, `learn` …). They are stored in link aims, QR codes, language settings and MCP addresses.
 - **D2 New addresses are an additional way in** (`#/workspace/cogita/<part>/…`), built only by navigation; `viewPath` keeps the old form, because older apps do not know the new one. (P)
-- **D3 The switch for Orbis is per device**, on "This device", shown only to the operator. It hides, it does not protect: the code is public anyway.
+- **D3 The switch for Orbis was per device** while it was being built. Taken out when Orbis was finished (2026-12-29). To hide Orbis again, undo the commit "Orbis: the switch is gone".
 - **D4 `app.view.learn` keeps its words for pupils**; "Earlier worlds" is a name of its own, used where the full menu stands.
 
 - **D5 Bibliotheca, Lexicon, Scriptorium and Cantorium are extended, none is rebuilt** (facts: reading/lexicon-ai.md). Bibliotheca and Scriptorium already have layers of any depth ("circles") that only add, with a base that knows nothing; the Cantorium stands on them. The Lexicon's kinds are data, so term, person, place, event and thought fit in; it lacks layers of any depth, values per language and the rule for definitions, which are additions, not another structure. A rebuild would cost every address, answer and format of the running worlds and would not carry the new model any better.

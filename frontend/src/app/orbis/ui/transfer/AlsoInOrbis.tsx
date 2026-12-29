@@ -13,7 +13,6 @@ import type { Ring } from '../../../core/keys';
 import { useMe, useWho } from '../../../core/me';
 import { orbisRows } from '../../../library/library';
 import { partPath } from '../../../routes';
-import { useOrbisOn } from '../../flag';
 import { newPlacesOf, type Place } from '../../transfer/keep';
 import { descendantsOf, whenCalm, type Descendant } from '../../transfer/memory';
 import { wordsOf } from '../wordsOf';
@@ -21,18 +20,17 @@ import { wordsOf } from '../wordsOf';
 const nameOf = (one: Descendant, lang: string): string => wordsOf(one.title, lang, one.language) || one.name;
 
 export default function AlsoInOrbis({ libraryId, trail = [] }: { readonly libraryId: string; /** Where in the earlier world: `wpisy/<id>`, `swiat/…/wieza/<id>`. */ readonly trail?: readonly string[] }) {
-  const on = useOrbisOn();
   const me = useMe(useWho());
   const [found, setFound] = useState<readonly Descendant[]>([]);
   const ring = me?.ring;
   useEffect(() => {
     setFound([]);
-    if (!on || ring === undefined) return undefined;
+    if (ring === undefined) return undefined;
     let alive = true;
     /* The rows of the list the page was opened with: nothing is asked for them again. */
     void descendantsOf(ring, orbisRows(), libraryId, whenCalm).then((list) => { if (alive) setFound(list); }, () => undefined);
     return () => { alive = false; };
-  }, [on, ring, libraryId]);
+  }, [ring, libraryId]);
   return found.length === 0 || ring === undefined ? null : <Lines ring={ring} libraryId={libraryId} found={found} trail={trail} />;
 }
 

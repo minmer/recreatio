@@ -19,7 +19,6 @@ import { loadDesk } from '../workspace/desk';
 import { Modal } from '../ui/Modal';
 import { partLabel } from '../pages/parts/registry';
 import { pageSteps, VIEWS, viewPath, type View, modulePath, isPart, partPath, PART_STEPS } from '../routes';
-import { useOrbisOn } from '../orbis/flag';
 import { searchHits, type SearchEntry } from './search';
 import { askSources } from './searchSources';
 import { areasNow, chatsNow, modulesNow } from '../workspace/viewData';
@@ -56,8 +55,8 @@ const viewsInOrder = (): View[] => {
  * Die Teile des Arbeitsplatzes — sie stehen da, bevor etwas geladen ist. 2026-11-05: beim Öffnen gebaut, in der
  * Sprache an dieser Stelle; die Sprachwahl steht in allen drei Sprachen da, damit man sie in jeder findet.
  */
-const staticEntries = (t: T, orbis: boolean): readonly SearchEntry[] => [
-  ...viewsInOrder().filter((v) => v !== 'widok' && !PHONE_VIEWS.has(v) && (v !== 'orbis' || orbis)).map((v) => viewEntry(v, t)),
+const staticEntries = (t: T): readonly SearchEntry[] => [
+  ...viewsInOrder().filter((v) => v !== 'widok' && !PHONE_VIEWS.has(v)).map((v) => viewEntry(v, t)),
   { id: 'notify', label: t('shell.account.notifications'), kind: t('shell.nav.settings'), href: viewPath('account', 'widok'), hint: t('shell.search.hint.notify') },
   { id: 'language', label: 'Język / Sprache / Language', kind: t('shell.nav.settings'), href: viewPath('account', 'jezyk'), hint: 'język sprache language english deutsch polski' }, // i18n-ignore
   { id: 'appearance', label: t('appearance.title'), kind: t('shell.nav.settings'), href: viewPath('account', 'wyglad'), hint: t('appearance.searchHint') },
@@ -87,7 +86,6 @@ export function SearchPalette() {
 
 function SearchDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const orbis = useOrbisOn();
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<readonly SearchEntry[]>([]);
   const [more, setMore] = useState<{ query: string; entries: readonly SearchEntry[] }>({ query: '', entries: [] });
@@ -138,10 +136,10 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
 
   const phone = usePhoneShown();
   const hits = useMemo(() => {
-    const base = staticEntries(t, orbis);
+    const base = staticEntries(t);
     const fixed = phone ? [...base, ...[...PHONE_VIEWS].map((v) => viewEntry(v, t))] : base;
     return query.trim() === '' ? fixed.slice(0, 8) : searchHits(query, [...fixed, ...found, ...more.entries]);
-  }, [query, found, more, phone, orbis, t]);
+  }, [query, found, more, phone, t]);
   const at = Math.min(active, Math.max(hits.length - 1, 0));
 
   const go = (entry: SearchEntry | undefined) => {

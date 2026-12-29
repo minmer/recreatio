@@ -25,7 +25,6 @@ import { useUpdateSearch } from './updateSearch';
 import { isPart, partPath, tilesPath, viewPath, type Spot, type View } from '../routes';
 import { HeldBar } from '../importPage/HeldBar';
 import { IMPORT_ADDRESS } from '../importPage/held';
-import { useOrbisOn } from '../orbis/flag';
 import { SEARCH_EVENT, SearchPalette } from './SearchPalette';
 import type { Who } from '../core/session';
 import { UiHosts } from '../ui/dialogs';
@@ -95,9 +94,8 @@ export function useNav(): Nav {
   const desk = useKept(deskNow, [stamp]);
   const basic = desk !== undefined && desk !== null && leadsNoPage(desk);
 
-  const orbisShown = useOrbisOn();
   const lexicon = [entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learnEarlier'), 'cap')];
-  const orbis = orbisShown ? [entry('orbis', t('app.view.orbis'), 'map')] : [];
+  const orbis = [entry('orbis', t('app.view.orbis'), 'map')];
 
   const chats = digest?.chats.unread ?? 0;
   const fresh = digest?.registrations.count ?? 0;

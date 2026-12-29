@@ -112,7 +112,6 @@ try {
   check('offline, then again: the leftover is gone, the new world is there', await api.eval(`[globalThis.__mem.libs.size, ${JSON.stringify(left)}.some((id) => globalThis.__mem.libs.has(id))]`), [2, false]);
   await state('reader', 'reader=1', has('[role=alert]'), ['Only people who may change this world']);
   await state('unknown', 'id=11111111-1111-4111-8111-111111111111', has('[role=alert]'), ['cannot be opened with your account']);
-  await state('off', 'off=1', has('[data-orbis] [role=status]'), ['not switched on']);
 
   await api.size(320, 640, true);
   const everything = async () => { await api.eval("document.querySelectorAll('details').forEach((d) => { d.open = true; })"); await api.until(has('[data-tr-copy="prompt"]')); };

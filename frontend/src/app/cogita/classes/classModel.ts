@@ -171,6 +171,7 @@ export const readShell = (value: string | null | undefined): ShellChoice => (val
  */
 export function learnShellAllows(view: string | null, trail: readonly string[]): boolean {
   if (view === 'learn' || view === 'klasa') return true;
+  if (view === 'orbis') return trail[0] !== 'transfer';
   if (view === 'account') return trail.length === 0 || ['jezyk', 'wyglad', 'bezpieczenstwo', 'urzadzenie'].includes(trail[0] ?? '');
   return false;
 }

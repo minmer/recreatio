@@ -22,7 +22,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { ensurePrivateArea } from '../calendar/agenda';
-import { useOrbisOn } from '../orbis/flag';
 import { loadAreas, type AreaRow } from '../areas/area';
 import { AreaPick } from '../areas/AreaPick';
 import { useCrumbs } from '../shell/crumbTrail';
@@ -160,7 +159,6 @@ function KnowledgeBase(props: BaseProps) {
 const AlsoInOrbis = lazy(() => import('../orbis/ui/transfer/AlsoInOrbis'));
 
 function OpenBase({ me, who, base, trail, part }: BaseProps) {
-  const orbis = useOrbisOn();
   /* 2026-12-10 — eine grosse Welt in Teilen: vor dem Laden fragen, welche Teile (`WorldParts.tsx`); bis dahin gleicht der Speicher nicht ab. */
   const gate = useWorldGate(storeOf(me.ring, base), base.libraryId, base.writes, part);
   const { store, failed } = useLibraryStore(me.ring, base, gate.hold);
@@ -177,7 +175,7 @@ function OpenBase({ me, who, base, trail, part }: BaseProps) {
     <>
       <PageHeader title={base.name} meta={base.writes ? t('cogitaLearnRun.learnView.entries', { count: entries }) : t('cogitaLearnRun.learnView.entriesLearning', { count: entries })}
         actions={part === 'learn' ? <WorldOnDevice who={who} me={me} base={base} /> : undefined} />
-      {orbis && <Suspense fallback={null}><AlsoInOrbis libraryId={base.libraryId} trail={trail} /></Suspense>}
+      <Suspense fallback={null}><AlsoInOrbis libraryId={base.libraryId} trail={trail} /></Suspense>
       {store.partial && <PartialBanner store={store} />}
       <CogitaHome me={me} who={who} library={base} store={store} trail={trail} part={part} />
     </>

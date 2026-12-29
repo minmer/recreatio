@@ -19,7 +19,6 @@ import { viewPath, partPath } from '../../../routes';
 import { Loading } from '../../../ui/Loading';
 import { PageHeader } from '../../../ui/PageHeader';
 import { WorkButton } from '../../../ui/WorkButton';
-import { useOrbisOn } from '../../flag';
 import { findingLine } from '../../import/findings';
 import { WORLD_FORMAT } from '../../import/formats';
 import { missingText, orbisFeatures, type Features } from '../../store/features';
@@ -43,7 +42,6 @@ export interface TransferViewProps {
 
 export default function TransferView(props: TransferViewProps) {
   const t = useT();
-  const on = useOrbisOn();
   const who = useWho();
   const me = useMe(who);
   const [features, setFeatures] = useState<Features | null>(null);
@@ -52,7 +50,7 @@ export default function TransferView(props: TransferViewProps) {
     void orbisFeatures().then((f) => { if (alive) setFeatures(f); });
     return () => { alive = false; };
   }, []);
-  const said = !on ? t('orbisTransfer.off') : features !== null && !features.orbis ? missingText(features.why, t) : me === null && who !== undefined ? t('orbisTransfer.locked') : null;
+  const said = features !== null && !features.orbis ? missingText(features.why, t) : me === null && who !== undefined ? t('orbisTransfer.locked') : null;
   if (said !== null) return <div className="wk-narrow ui-page" data-orbis="transfer"><p className="wk-note" role="status">{said}</p></div>;
   if (features === null || me === undefined || me === null) return <div className="wk-narrow ui-page" data-orbis="transfer"><Loading label={t('orbisTransfer.reading')} /></div>;
   return <Opened key={props.libraryId} me={me} {...props} />;

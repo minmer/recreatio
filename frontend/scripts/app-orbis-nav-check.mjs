@@ -26,7 +26,6 @@ const dir = await mkdtemp(join(tmpdir(), 'orbis-nav-'));
 
 await writeFile(join(dir, 'entry.ts'), `
 export * from '${app}routes';
-export { orbisOn, setOrbisOn } from '${app}orbis/flag';
 export { trailOf } from '${app}shell/crumbTrail';
 export { StudiumItems } from '${app}shell/StudiumItems';
 export { learnShellAllows } from '${app}cogita/classes/classModel';
@@ -127,28 +126,20 @@ try {
       const spot = at(hash);
       assert.equal(m.learnShellAllows(spot.view, spot.trail), true, hash);
     }
-    for (const [, part] of PARTS.filter(([view]) => view !== 'learn')) {
+    for (const [hash, may] of [['#/workspace/cogita/orbis/L', true], ['#/workspace/cogita/orbis/transfer/L', false]]) {
+      const spot = at(hash);
+      assert.equal(m.learnShellAllows(spot.view, spot.trail), may, hash);
+    }
+    for (const [, part] of PARTS.filter(([view]) => view !== 'learn' && view !== 'orbis')) {
       const spot = at(`#/workspace/cogita/${part}`);
       assert.equal(m.learnShellAllows(spot.view, spot.trail), false, part);
     }
   });
 
-  await ok('O Orbis is off unless this device says on', () => {
-    assert.equal(m.orbisOn(), false);
-    m.setOrbisOn(true);
-    assert.equal(kept.get('recreatio.orbis'), 'on');
-    assert.equal(m.orbisOn(), true);
-    m.setOrbisOn(false);
-    assert.equal(kept.has('recreatio.orbis'), false);
-    assert.equal(m.orbisOn(), false);
-  });
-
-  await ok('O menu, Ctrl K, the frame ask the switch; only the operator sees it', async () => {
+  await ok('O Orbis stands in the menu, in Ctrl K and at its address, without a switch', async () => {
     const source = (file) => readFile(join(FE, 'src/app', file), 'utf8');
-    assert.match(await source('shell/WorkspaceFrame.tsx'), /const orbis = orbisShown \? \[entry\('orbis'/);
-    assert.match(await source('shell/SearchPalette.tsx'), /v !== 'orbis' \|\| orbis/);
-    assert.match(await source('shell/WorkspaceShell.tsx'), /!orbis && spot\.kind === 'view' && spot\.view === 'orbis' \? \{ kind: 'tiles' \}/);
-    assert.match(await source('account/StoragePage.tsx'), /reports\.isOperator !== true\) return null/);
+    assert.match(await source('shell/WorkspaceFrame.tsx'), /const orbis = \[entry\('orbis'/);
+    for (const file of ['shell/WorkspaceFrame.tsx', 'shell/SearchPalette.tsx', 'shell/WorkspaceShell.tsx', 'account/StoragePage.tsx']) assert.doesNotMatch(await source(file), /[oO]rbisOn/);
   });
 
   await ok('M the parts stand under Cogita, the earlier worlds under the Lexicon', () => {

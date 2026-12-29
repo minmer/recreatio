@@ -176,7 +176,6 @@
       "one": "Save this import? It deletes {count} tower or region.",
       "other": "Save this import? It deletes {count} towers or regions."
     },
-    "off": "Orbis is still being built and is not switched on on this device.",
     "locked": "Unlock your account to import into Orbis.",
     "worldsFailed": "Your worlds could not be loaded. Try again when you are online.",
     "nothingChanged": "Nothing has changed.",

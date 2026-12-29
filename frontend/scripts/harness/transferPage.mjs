@@ -32,7 +32,6 @@ export async function transferPage(out, doc) {
   document.documentElement.dataset.mode = q.get('mode') ?? 'light';
   (globalThis as any).__recreatioI18n.app = lang;
   document.documentElement.lang = lang;
-  if (q.get('off') === null) localStorage.setItem('recreatio.orbis', 'on'); else localStorage.removeItem('recreatio.orbis');
   for (const k of Object.keys(localStorage)) if (k.startsWith('recreatio.orbis.transfer')) localStorage.removeItem(k);
   (globalThis as any).__mem.libs.set('${OLD}', { libraryId: '${OLD}', areaId: 'area', name: '${doc.name}', kind: 'knowledge', writes: q.get('reader') === null, entries: new Map() });
   function Page() {

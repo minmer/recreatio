@@ -15,13 +15,12 @@ in [DECISIONS.md](DECISIONS.md); what is done in [STATUS.md](STATUS.md). What wa
 | Cantorium | `cantorium` | `studio` | `#/workspace/cantorium/…` | `#/workspace/cogita/cantorium/…` |
 
 `viewPath` keeps building the old form (QR codes, link aims, texts, older apps). The menu, crumbs and Ctrl K build the new one with
-`partPath`. Orbis stands behind the switch `orbis/flag.ts` (per device, off) until it is finished.
+`partPath`.
 
 ## 2. Folders
 
 ```
 frontend/src/app/orbis/
-  flag.ts          the switch
   core/            pure: the rules (types, ids, curves, correctness, covers, graph, knowing, wins, choose, tree)
   content/         pure: what is stored (content.ts), one tower/region read tolerant, names ↔ ids
   world/           pure: the stack of layers merged into what a learner sees (stack.ts), problems of a stack

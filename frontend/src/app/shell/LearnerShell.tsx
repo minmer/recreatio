@@ -13,7 +13,7 @@ import type { Who } from '../core/session';
 import { learnShellAllows } from '../cogita/classes/classModel';
 import { chooseShell } from '../cogita/classes/shellChoice';
 import { useWorldsAhead } from '../cogita/worldsAhead';
-import { viewPath, type Spot } from '../routes';
+import { partPath, viewPath, type Spot } from '../routes';
 import { UiHosts } from '../ui/dialogs';
 import { HeaderSlotContext } from '../ui/headerSlot';
 import { Icon } from '../ui/icons';
@@ -64,6 +64,7 @@ export default function LearnerShell({ who, spot, onSignOut, cut = false }: { wh
           trigger={<><Icon name="user" /><span className="cl-me-name">{who.loginId}</span><Icon name="more" /></>}
           items={[
             { label: t('cogitaClass.shell.home'), icon: 'home', onSelect: go(HOME) },
+            { label: t('app.view.orbis'), icon: 'map', onSelect: go(partPath('orbis')) },
             { label: t('i18n.title'), icon: 'globe', onSelect: go(viewPath('account', 'jezyk')) },
             { label: t('appearance.title'), icon: 'eye', onSelect: go(viewPath('account', 'wyglad')) },
             { label: t('shell.account.security'), icon: 'shield', onSelect: go(viewPath('account', 'bezpieczenstwo')) },

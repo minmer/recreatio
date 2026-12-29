@@ -5,19 +5,15 @@
  * Arbeitsplatz steht.
  */
 
-import { useOrbisOn } from '../orbis/flag';
 import type { Spot } from '../routes';
 import type { Who } from '../core/session';
 import { Workspace } from '../workspace/Workspace';
 import { WorkspaceFrame } from './WorkspaceFrame';
 
 export default function WorkspaceShell({ who, spot, onSignOut, cut = false }: { who: Who; spot: Spot; onSignOut?: () => void; cut?: boolean }) {
-  /* While Orbis is switched off on this device, its address shows the start of the workspace. */
-  const orbis = useOrbisOn();
-  const shown: Spot = !orbis && spot.kind === 'view' && spot.view === 'orbis' ? { kind: 'tiles' } : spot;
   return (
-    <WorkspaceFrame who={who} spot={shown} onSignOut={onSignOut} cut={cut}>
-      <Workspace spot={shown} who={who} />
+    <WorkspaceFrame who={who} spot={spot} onSignOut={onSignOut} cut={cut}>
+      <Workspace spot={spot} who={who} />
     </WorkspaceFrame>
   );
 }

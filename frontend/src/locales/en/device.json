@@ -118,9 +118,5 @@
       "title": "Everything",
       "text": "Whole conversations, more days in the calendar and the forms of your groups. Uses the most data; best with Wi-Fi."
     }
-  },
-  "orbis": {
-    "label": "Show Orbis on this device",
-    "note": "Orbis is being built. The switch holds for this device only."
   }
 }

@@ -15,7 +15,6 @@ import { changeLine } from '../orbis/import/changes';
 import { findingWords, type Finding } from '../orbis/import/findings';
 import type { Plan } from '../orbis/import/plan';
 import { NO_LIBRARY } from '../orbis/content/content';
-import { useOrbisOn } from '../orbis/flag';
 import { missingText, orbisFeatures, type Features } from '../orbis/store/features';
 import { createLayer, myLayers, openLayer, type Layer } from '../orbis/store/layer';
 import { baseRefused, openArea } from '../orbis/store/openness';
@@ -53,13 +52,11 @@ export default function OrbisImport(props: OrbisImportProps) {
   const who = useWho();
   const me = useMe(who);
   const [features, setFeatures] = useState<Features | null>(null);
-  const on = useOrbisOn();
   useEffect(() => {
     let alive = true;
     void orbisFeatures().then((f) => { if (alive) setFeatures(f); });
     return () => { alive = false; };
   }, []);
-  if (!on) return <p className="wk-note" role="status">{t('importPage.orbis.off')}</p>;
   if (features !== null && !features.orbis) return <p className="wk-note" role="status">{missingText(features.why, t)}</p>;
   if (features === null || me === undefined || me === null) return me === null && who !== undefined ? <p className="wk-note">{t('importPage.orbis.locked')}</p> : <Loading />;
   return <Flow me={me} {...props} />;

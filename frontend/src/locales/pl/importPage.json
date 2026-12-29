@@ -190,7 +190,6 @@
       "many": "Zapisać ten import? Usuwa {count} wież lub regionów.",
       "other": "Zapisać ten import? Usuwa {count} wieży lub regionu."
     },
-    "off": "Orbis jest jeszcze w budowie i nie jest włączony na tym urządzeniu.",
     "locked": "Odblokuj konto, aby importować do Orbis.",
     "worldsFailed": "Nie udało się wczytać światów. Spróbuj ponownie, gdy będziesz online.",
     "nothingChanged": "Nic się nie zmieniło.",

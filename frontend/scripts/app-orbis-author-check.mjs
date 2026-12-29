@@ -42,7 +42,6 @@ const lang = q.get('lang') ?? 'en';
 document.documentElement.dataset.mode = q.get('mode') ?? 'light';
 (globalThis as any).__recreatioI18n.app = lang;
 document.documentElement.lang = lang;
-if (q.get('off') === null) localStorage.setItem('recreatio.orbis', 'on'); else localStorage.removeItem('recreatio.orbis');
 localStorage.removeItem('recreatio.import.world');
 
 const examples = [exampleWorld(), exampleRegion(), exampleTower()].map((d) => JSON.stringify(d, null, 1));
@@ -240,7 +239,6 @@ try {
   });
   await state('import-other-part', 'scene=library', has('[data-imp-go]'), ['Library entries', 'Which library?', 'Open it there']);
   await state('import-here', 'scene=persons', has('.stub-panel'), ['People of your account']);
-  await state('import-orbis-off', 'scene=orbis-changes&off=1', has('[data-imp] [role=status]'), ['not switched on on this device']);
 
   await state('author-overview', 'scene=author', has('[data-aut-main]'), ['Motion', 'Import changes', 'Regions and towers', 'Nothing needs you']);
   await state('author-shelves-open', 'scene=author', has('[data-aut-shelves="waiting"][open]'), ['A shelf has no collection yet', 'Shelves']);

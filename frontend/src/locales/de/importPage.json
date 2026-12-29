@@ -176,7 +176,6 @@
       "one": "Diesen Import speichern? Er löscht {count} Turm oder Region.",
       "other": "Diesen Import speichern? Er löscht {count} Türme oder Regionen."
     },
-    "off": "Orbis wird noch gebaut und ist auf diesem Gerät nicht eingeschaltet.",
     "locked": "Entsperre dein Konto, um in Orbis zu importieren.",
     "worldsFailed": "Deine Welten konnten nicht geladen werden. Versuche es online erneut.",
     "nothingChanged": "Es wurde nichts geändert.",
