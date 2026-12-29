@@ -25,3 +25,6 @@ backend/*/appsettings.*.local.json
 
 # Local API diagnostic logs
 /backend/Api/logs/
+
+# Personal Claude Code settings of one computer
+/.claude/settings.local.json
