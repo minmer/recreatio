@@ -11,13 +11,17 @@
  *     sinken, nie steigen; eine neue Datei beginnt bei 0. Ausgenommen: eine Zeile mit `i18n-ignore`, eine
  *     Datei mit `i18n-ignore-file` (Daten, keine Oberfläche — z. B. polnische Regeln für PESEL).
  *
+ *  6. In a build the words come with their chunk (vite.words.ts): what stands on the screen keeps its `t` when a chunk brings more of them.
+ *
  *   node scripts/app-i18n-check.mjs            prüfen
  *   node scripts/app-i18n-check.mjs --update   die gesunkenen Zahlen als neue Grenze festhalten
  *   node scripts/app-i18n-check.mjs --list <pfad-teil>   die gezählten Stellen einer Datei zeigen
  */
+import { build } from 'esbuild';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { wordsOf } from './lib/words-scan.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SRC = join(ROOT, 'src');
@@ -164,6 +168,25 @@ for (const [file, text] of code) {
   }
 }
 
+/* -- 4b: a build loads the words in parts (vite.words.ts) -------------------- */
+
+/*
+ * A chunk asks for the files its code names (scripts/lib/words-scan.mjs). A key that BEGINS with a variable escapes that
+ * rule unless the variable is a constant of the same file that names its locale file (a property is fine: its values are
+ * literals somewhere, and whoever holds one has loaded them).
+ */
+const HEAD = /(?<![\w$.])(?:t|tOr|hasKey)\(\s*(?:`\$\{([A-Za-z_$][\w$]*)\}|([A-Z][A-Z0-9_]*)\s*\+)/g;
+const CONST = /\b(?:const|let|var) ([A-Za-z_$][\w$]*)\s*=\s*(['"`])([a-z][A-Za-z0-9]*)(?:\.|\2)/g;
+for (const [file, text] of code) {
+  const clean = noComments(text);
+  const words = wordsOf(clean, fileSets.en);
+  const consts = [...clean.matchAll(CONST)];
+  for (const m of clean.matchAll(HEAD)) {
+    const name = m[1] ?? m[2];
+    if (!consts.some((c) => c[1] === name && [...words].some((w) => w === c[3] || w.startsWith(`${c[3]}.`)))) fail(`${relative(SRC, file)}: a key begins with "${name}", and no constant of this file says which locale file it is (a build would not load its words)`);
+  }
+}
+
 /* -- 5: die Sperrklinke ------------------------------------------------------ */
 
 const strip = (text) => {
@@ -192,6 +215,25 @@ function hits(file, text) {
   /* Ein Literal mit Umlaut, das auch als Feld/Aufruf zählt, nur einmal. */
   const seen = new Set();
   return out.filter((h) => { const k = `${h.at}:${h.what.slice(-30)}`; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+/* -- 6. The words of a build, part by part -- */
+if (listAt === null) {
+  const made = await build({ entryPoints: [join(SRC, 'app/core/i18n.tsx')], bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic', logLevel: 'error' });
+  const { createRequire } = await import('node:module');
+  const box = { exports: {} };
+  new Function('module', 'exports', 'require', made.outputFiles[0].text)(box, box.exports, createRequire(import.meta.url));
+  const m = box.exports;
+  const store = globalThis.__recreatioI18n;
+  m.setWordsSource(async (lang, part) => ({ probe: { [part]: `${lang} ${part}` } }));
+  globalThis.__recreatioWords = ['first'];
+  await m.loadLang('en');
+  const was = store.version;
+  await globalThis.__recreatioImport(['second'], async () => null);
+  if (m.t('probe.second') !== 'en second' || m.t('probe.first') !== 'en first') errors.push('words of a chunk did not come with it (core/i18n.tsx)');
+  if (store.version !== was) errors.push('a chunk with new words draws the whole app again and gives every effect a new t (core/i18n.tsx registerLang)');
+  await m.loadLang('de');
+  if (store.version === was) errors.push('a new language is not told to the app (core/i18n.tsx registerLang)');
 }
 
 const counts = {};

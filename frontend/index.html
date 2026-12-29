@@ -39,6 +39,7 @@
         var mode = look.mode === 'light' || look.mode === 'dark' ? look.mode : 'auto';
         var dark = mode === 'dark' || (mode === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         root.setAttribute('data-mode', dark ? 'dark' : 'light');
+        root.setAttribute('data-look', look.look === 'before' ? 'before' : 'trail');
         root.setAttribute('data-scheme', typeof look.scheme === 'string' ? look.scheme : 'sand');
         if (look.scheme === 'own' && typeof look.hue === 'number') {
           root.style.setProperty('--sch-h', String(look.hue));

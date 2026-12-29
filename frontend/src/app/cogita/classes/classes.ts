@@ -20,6 +20,7 @@
  * sie ist, und lernt weiter mit ihrem Schlüssel `students`.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { setParent } from '../../communities/communityStore';
 import { AREA_DELETED_EVENT, deleteArea, deletionUnknown, dropFromArea, joinArea, loadAreaDeletion, loadAreas, loadMembers, type AreaDeletionPlan, type AreaRow } from '../../areas/area';
 import { blockerLines } from '../../areas/areaDeletionText';
@@ -547,3 +548,8 @@ export async function closeJoining(klass: ClassOf): Promise<void> {
   await saveImportKeys(klass.areaId, [{ kind: 'link', key: CLASS_JOIN, remove: true }]).catch(() => undefined);
   forgetClasses();
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  areasOnce = null; keysOnce.clear(); learnsOnce.clear(); learnsKnown.clear(); groupsOnce.clear(); joinedNow = null; classSeen.clear(); schoolOnce.clear(); schoolKnown.clear();
+});

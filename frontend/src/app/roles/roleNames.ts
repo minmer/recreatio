@@ -16,6 +16,7 @@
  * und die halbe Kennung — ehrlicher als ein erfundener Name.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useEffect, useState } from 'react';
 
 import { calledFrom } from './called';
@@ -93,3 +94,8 @@ export function roleLabel(role: RoleCard, names: ReadonlyMap<string, string>): s
   if (role.isPersonal) return name;
   return `${name} (${kind === 'Ty' ? 'Ty' : kind.toLowerCase()})`;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  cache.clear();
+});

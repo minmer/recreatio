@@ -38,12 +38,14 @@
  * verschwinden.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { API, call, keepsKey, type Who } from '../core/session';
 import { background, native, notices } from '../core/platform';
 import type { ReminderNotice } from './notifyRich';
 import { formNewsPath, viewPath, formsPath } from '../routes';
 import { toBase64Url } from '../core/crypto';
 import { openDigest } from './digestNames';
+import { clearStuck, keepStuck } from './waitingKeys';
 import { t } from '../core/i18n';
 
 /*
@@ -82,6 +84,8 @@ export interface DigestForm {
   readonly since: string;
   /** 0094 — zu welchem Bereich. */
   readonly areaId: string | null;
+  /** The group's form for asking to be let in (`groupspace/askKey.ts`): the way leads to the entrance, where one lets in. */
+  readonly ask?: boolean;
 }
 
 /** 0094 — etwas, das auf die Kanzlei wartet: je Ding (Zasób, Formular) wie viel. */
@@ -331,6 +335,10 @@ function handOverKeys(digest: Digest): void {
   const roles = digest.roles?.waiting ?? [];
   const areas = digest.virtual?.waiting ?? [];
   const renewals = digest.renewals?.waiting ?? [];
+  /* What nobody waits for any more is not said any more. */
+  keepStuck('chat:', waiting);
+  keepStuck('role:', roles);
+  if (waiting.length === 0 && roles.length === 0) clearStuck('locked');
   if ((waiting.length === 0 && roles.length === 0 && areas.length === 0 && renewals.length === 0) || richWho === null || handing) return;
   handing = true;
   const who = richWho;
@@ -344,8 +352,13 @@ function handOverKeys(digest: Digest): void {
       await r.renewWaiting(who, renewals).catch(() => 0);
     })
     .catch(() => undefined)
-    .finally(() => { handing = false; });
+    /* What could not be handed over is said in the alerts (`waitingKeys.ts`): they are drawn again. */
+    .finally(() => { handing = false; emit(); });
 }
+
+/** Where due repetitions lead: the one base that has them, or the overview that lists them. */
+export const learnPath = (list: Digest['learn']['list'] | undefined): string =>
+  (list?.length === 1 ? viewPath('learn', list[0]!.libraryId, 'nauka') : viewPath('learn'));
 
 /* -- Was klingelt ---------------------------------------------------------------- */
 
@@ -505,7 +518,7 @@ function ringLearn(digest: Digest): void {
   } catch {
     return;
   }
-  tell({ title: t('notify.ring.learn'), body: t('notify.ring.learnBody', { count }), tag: 'learn', open: viewPath('learn') }, 'news');
+  tell({ title: t('notify.ring.learn'), body: t('notify.ring.learnBody', { count }), tag: 'learn', open: learnPath(digest.learn?.list) }, 'news');
 }
 
 /** Wie eine Rozmowa in einer Meldung heisst — der Name des Bereichs, bei einem Platz die Person. */
@@ -754,3 +767,8 @@ export async function forgetNotifications(): Promise<void> {
   await notices.plan([]).catch(() => undefined);
   await stopBackground();
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  store.digest = null; told = null; richWho = null; emit(); /* snapshot */
+});

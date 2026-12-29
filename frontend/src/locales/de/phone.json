@@ -2,9 +2,9 @@
   "ctx": {
     "locked": "Der Schlüssel ist gesperrt — entsperre ihn mit deinem Passwort.",
     "noPerson": "Das Konto führt noch keine Person.",
-    "roleCannot": "Mit dieser Rolle kannst du keinen Bereich anlegen — wähle eine andere.",
+    "roleCannot": "Mit dieser Rolle kannst du keine Gruppe anlegen — wähle eine andere.",
     "archiveArea": "SMS-Archiv",
-    "noAreaKey": "Du hast den Schlüssel dieses Bereichs nicht."
+    "noAreaKey": "Du hast den Schlüssel dieser Gruppe nicht."
   },
   "reading": {
     "copiedOne": "Nachricht kopiert.",

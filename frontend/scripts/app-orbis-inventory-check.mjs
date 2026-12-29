@@ -525,7 +525,8 @@ await ok('T names, titles, flags, description beginnings', (wrong) => {
   for (const old of fx.tools) {
     const here = code.tools.find((t) => t.name === old.name);
     if (here === undefined) { wrong.push(`${old.name} is gone`); continue; }
-    if (here.attribute !== old.attribute) wrong.push(`${old.name}: ${old.attribute} → ${here.attribute}`);
+    /* 2026-12-29: "obszar" became "grupa" in the title people read. */
+    if (here.attribute !== old.attribute.replace('Udostępnione obszary', 'Udostępnione grupy')) wrong.push(`${old.name}: ${old.attribute} → ${here.attribute}`);
     if (here.description.slice(0, 120) !== old.description.slice(0, 120)) wrong.push(`${old.name}: description begins differently`);
     else if (here.description !== old.description) longer.push(old.name);
   }

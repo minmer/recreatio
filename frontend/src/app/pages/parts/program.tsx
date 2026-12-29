@@ -24,8 +24,9 @@ import { text, type PartContext, type RawConfig } from '../part';
 import { field, option, texts, textPart, withTexts } from './partTexts';
 import { countParts, loadProgram, openProgram, type ProgramNode } from '../../calendar/program';
 import { keysFor } from '../../core/ringOf';
-import { whoIsThere } from '../../core/session';
+import { Unreachable, whoIsThere } from '../../core/session';
 import { Loading } from '../../ui/Loading';
+import { NotReached } from '../NotReached';
 
 /**
  * 2026-10-25 — WAS DIE KACHEL ZEIGT, ausser den Punkten mit ihren Zeiten (die
@@ -97,11 +98,13 @@ function Points({ nodes, deep, parentDay, bits }: { nodes: readonly ProgramNode[
 
 function ProgramView({ config, ctx }: { config: ProgramConfig; ctx: PartContext }) {
   const t = useT();
-  const [node, setNode] = useState<ProgramNode | null | undefined>(undefined);
+  const [node, setNode] = useState<ProgramNode | 'failed' | null | undefined>(undefined);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     if (config.item === '') { setNode(null); return undefined; }
     let alive = true;
+    setNode(undefined);
     void (async () => {
       try {
         const program = await loadProgram(config.item);
@@ -109,14 +112,16 @@ function ProgramView({ config, ctx }: { config: ProgramConfig; ctx: PartContext 
         const ring = who === null ? null : (await keysFor(who).catch(() => ({ ring: null }))).ring;
         const opened = await openProgram(program.items, ring);
         if (alive) setNode(opened);
-      } catch {
-        if (alive) setNode(null);
+      } catch (e) {
+        /* Kein Netz ist nicht „gibt es nicht". */
+        if (alive) setNode(e instanceof Unreachable ? 'failed' : null);
       }
     })();
     return () => { alive = false; };
-  }, [config.item]);
+  }, [config.item, round]);
 
-  const head = <h2 className="wk-card-title">{config.title !== '' ? config.title : node?.title ?? t('moduleData.program.title')}</h2>;
+  const head = <h2 className="wk-card-title">{config.title !== '' ? config.title : (typeof node === 'object' ? node?.title : null) ?? t('moduleData.program.title')}</h2>;
+  if (node === 'failed') return <>{head}<NotReached onRetry={() => setRound((n) => n + 1)} /></>;
   if (node === undefined) return <>{head}<Loading label={t('moduleData.program.loading')} /></>;
   if (node === null) return <>{head}<p className="wk-card-muted">{t('moduleData.program.none')}</p></>;
 

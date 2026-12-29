@@ -6,6 +6,7 @@
  * Schüler behalten das zuletzt Geschickte.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { useSyncExternalStore } from 'react';
 
 import { myEpochKeys } from '../../areas/area';
@@ -404,3 +405,9 @@ export function noteFollowMode(sessionId: string, mode: FollowMode, seq: number)
 
 /** Hat die Lehrerin gerade einen Weg offen (eine Folie, eine Frage, eine Wahl)? Nur dann gibt es „ab hier selbst". */
 export const followOnStep = (): boolean => currentContent.kind === 'step';
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  /* Nothing is told to the service: the hour stays as it is there. */
+  live = null; vote = null; currentMap = null; sentMap = null; currentContent = { kind: 'map' }; sentStepKey = ''; seenVote = 0; followMeta.clear(); changed();
+});

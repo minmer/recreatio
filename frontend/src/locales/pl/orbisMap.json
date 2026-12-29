@@ -78,6 +78,10 @@
     "whole": "Cały świat",
     "begin": "Tu możesz zacząć"
   },
+  "unread": {
+    "text": "Nie udało się wczytać tego świata.",
+    "some": "Nie udało się wczytać części tego świata. Może brakować wież."
+  },
   "empty": {
     "text": "Ten świat nie ma jeszcze wież.",
     "add": "Dodaj treść"

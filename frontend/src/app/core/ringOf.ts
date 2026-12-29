@@ -17,6 +17,7 @@
  * 0154 — was der Lauf an zweiten Hüllen der Zuteilungen versiegelt hat, geht danach hinaus (`heldGrants.ts`).
  */
 
+import { forgetOnLeaving } from './leaving';
 import { NotKept, openCopies, wasCopy, type From } from './copies';
 import { writeHeld } from './heldGrants';
 import { Ring } from './keys';
@@ -109,3 +110,8 @@ export const ringHere = (): Ring | null => cached?.keys.ring ?? null;
 
 /** Nach jeder Änderung an Rollen oder Zuteilungen. */
 export const forgetKeys = (): void => { cached = null; era += 1; walking.clear(); };
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  forgetKeys();
+});

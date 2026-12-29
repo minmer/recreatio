@@ -22,6 +22,7 @@
  * Behälter — dann baut er sie neu. Ebenso beim Öffnen der Karte „Dostęp".
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { areaKeys, newestKey } from '../chat/chat';
 import { aad, derive, Field, fromBase64Url, KEY_SIZE, open, openText, seal, sealText, toBase64Url } from '../core/crypto';
 import { newId } from '../core/ids';
@@ -824,3 +825,8 @@ export async function libraryWrittenNow(ring: Ring, areaId: string, libraryId: s
   await refreshRestingOn(ring, libraryId, areaId).catch(() => undefined);
   return done;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  for (const one of timers.values()) window.clearTimeout(one.timer); timers.clear(); watched.clear(); builds.clear(); caughtUp.clear();
+});

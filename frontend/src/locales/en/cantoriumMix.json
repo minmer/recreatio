@@ -332,7 +332,7 @@
     "title": "About the Cantorium",
     "back": "Back to the studio",
     "privateTitle": "Nothing leaves your browser",
-    "private": "Your recordings, their analysis and every correction are worked out on this device and stored sealed in your area's studio.",
+    "private": "Your recordings, their analysis and every correction are worked out on this device and stored sealed in your group's studio.",
     "privateSealed": "The service stores only sealed data: it cannot hear the takes or read the notes.",
     "privateNoCloud": "No cloud AI and no audio service is called — not for pitch, not for rendering, not for denoising.",
     "privateModels": "Models are downloaded once as files from this server and run here; you can turn them off or install them from a file.",

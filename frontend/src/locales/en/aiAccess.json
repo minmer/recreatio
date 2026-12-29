@@ -1,26 +1,26 @@
 {
   "title": "AI access",
-  "lede": "Assistants such as ChatGPT or Claude that you connected to Recreatio (MCP) read the areas of their connection — only read: Bibliotheca, Scriptorium, knowledge bases, Orbis worlds and Cantorium (a summary of its sessions, never audio), and the area's pages (access-only pages bound to the area and public pages the area is responsible for; sealed pages only by their address). Add, renew or remove areas here.",
+  "lede": "Assistants such as ChatGPT or Claude that you connected to Recreatio (MCP) read the groups of their connection — only read: Bibliotheca, Scriptorium, knowledge bases, Orbis worlds and Cantorium (a summary of its sessions, never audio), and the group's pages (access-only pages bound to the group and public pages the group is responsible for; sealed pages only by their address). Add, renew or remove groups here.",
   "onlyYou": "Only you",
   "manage": "Manage AI connections",
-  "manageHint": "Already connected an assistant? Add this area to its connection without signing in again:",
-  "connectLater": "You can add more areas to this connection later, without connecting again:",
+  "manageHint": "Already connected an assistant? Add this group to its connection without signing in again:",
+  "connectLater": "You can add more groups to this connection later, without connecting again:",
   "unlockWhy": "Access links open only on your device — enter your password.",
-  "none": "No assistant is connected yet. In ChatGPT or Claude, add a custom MCP server with the address above and OAuth; Recreatio then asks you which areas it may read. After that, its connection appears here and you can add more areas.",
-  "older": "Connections made before 5 November 2026 keep working with the areas chosen back then, but they are not listed here and cannot be extended. Reconnect such an assistant once; from then on you add areas here.",
+  "none": "No assistant is connected yet. In ChatGPT or Claude, add a custom MCP server with the address above and OAuth; Recreatio then asks you which groups it may read. After that, its connection appears here and you can add more groups.",
+  "older": "Connections made before 5 November 2026 keep working with the groups chosen back then, but they are not listed here and cannot be extended. Reconnect such an assistant once; from then on you add groups here.",
   "how": {
     "title": "How it works",
     "server": "Server address for the assistant:",
-    "noReconnect": "Adding, renewing or removing an area needs no new sign-in: the assistant sees the change at its next call (list_collections).",
+    "noReconnect": "Adding, renewing or removing a group needs no new sign-in: the assistant sees the change at its next call (list_collections).",
     "reconnect": "Sign in again from the assistant only for a new assistant, an older connection, or a connection that was revoked or has expired.",
-    "readOnly": "The assistant searches and reads the collections of its areas and changes nothing in them. It never sees learner progress, answers, chats, forms or calendars. Only where you allow it, it also keeps the review log: notes on what it checked, never a change to the content."
+    "readOnly": "The assistant searches and reads the collections of its groups and changes nothing in them. It never sees learner progress, answers, chats, forms or calendars. Only where you allow it, it also keeps the review log: notes on what it checked, never a change to the content."
   },
   "connection": {
     "until": "active until {date}",
     "since": "connected {date}",
     "used": "last used {date}",
     "neverUsed": "not used yet",
-    "noAreas": "This connection reads no area right now. Add one — the assistant stays connected."
+    "noAreas": "This connection reads no group right now. Add one — the assistant stays connected."
   },
   "status": {
     "ok": "readable",
@@ -30,15 +30,15 @@
     "creatorLeft": "link creator left"
   },
   "statusHelp": {
-    "ok": "The assistant reads this area.",
-    "expired": "The access link of this area has expired. Renew it, and the assistant reads it again.",
-    "pending": "The access link of this area was never finished. Remove the area and add it again.",
-    "notLeader": "You no longer lead this area, so this connection does not read it.",
-    "creatorLeft": "The person who made this access link no longer leads the area. Remove the area and add it again — a new link is made."
+    "ok": "The assistant reads this group.",
+    "expired": "The access link of this group has expired. Renew it, and the assistant reads it again.",
+    "pending": "The access link of this group was never finished. Remove the group and add it again.",
+    "notLeader": "You no longer lead this group, so this connection does not read it.",
+    "creatorLeft": "The person who made this access link no longer leads the group. Remove the group and add it again — a new link is made."
   },
   "area": {
     "until": "link valid until {date}",
-    "whole": "Whole area — collections created later are included.",
+    "whole": "Whole group — collections created later are included.",
     "notReady": "snapshot not ready yet",
     "fresh": "snapshot up to date",
     "stale": "snapshot being refreshed",
@@ -66,7 +66,7 @@
   "remove": {
     "open": "Remove from connection",
     "ask": "Remove „{area}” from this connection?",
-    "body": "The assistant stops reading this area at its next call. Other areas stay connected, and the area's access link itself is kept.",
+    "body": "The assistant stops reading this group at its next call. Other groups stay connected, and the group's access link itself is kept.",
     "confirm": "Remove",
     "working": "Removing…",
     "done": "{area} removed from the connection."
@@ -74,44 +74,44 @@
   "revoke": {
     "open": "Disconnect assistant",
     "ask": "Disconnect {client}?",
-    "body": "The assistant loses access to every area of this connection at its next call. The areas' access links are kept. To connect it again, sign in from the assistant.",
+    "body": "The assistant loses access to every group of this connection at its next call. The groups' access links are kept. To connect it again, sign in from the assistant.",
     "confirm": "Disconnect",
     "working": "Disconnecting…",
     "done": "The assistant is disconnected."
   },
   "add": {
-    "open": "Add area",
-    "title": "Add an area to {client}",
-    "area": "Area",
-    "areaPlaceholder": "Choose an area you lead",
+    "open": "Add group",
+    "title": "Add a group to {client}",
+    "area": "Group",
+    "areaPlaceholder": "Choose a group you lead",
     "already": "already connected",
     "subtree": {
-      "one": "Also the {count} area below it that you lead",
-      "other": "Also the {count} areas below it that you lead"
+      "one": "Also the {count} subgroup that you lead",
+      "other": "Also the {count} subgroups that you lead"
     },
     "days": "A new access link lasts",
     "review": "Review",
-    "checking": "Checking the areas…",
+    "checking": "Checking the groups…",
     "reviewLede": "{client} will be able to read:",
-    "newLink": "A new read-only access link for the whole area is made, valid for {days}.",
-    "existing": "Uses the area's access link, valid until {date}.",
-    "existingWhole": "Uses the area's access link for the whole area, valid until {date}.",
+    "newLink": "A new read-only access link for the whole group is made, valid for {days}.",
+    "existing": "Uses the group's access link, valid until {date}.",
+    "existingWhole": "Uses the group's access link for the whole group, valid until {date}.",
     "permissions": "Permissions:",
     "permissionsText": "read only. The assistant can search and read these collections and their full texts. It cannot change anything and sees no learner progress, answers, chats, forms or calendars.",
-    "noReconnect": "No new sign-in is needed: the areas appear for the assistant at its next call, next to the areas it already reads.",
+    "noReconnect": "No new sign-in is needed: the groups appear for the assistant at its next call, next to the groups it already reads.",
     "confirm": {
-      "one": "Allow reading {count} area",
-      "other": "Allow reading {count} areas"
+      "one": "Allow reading {count} group",
+      "other": "Allow reading {count} groups"
     },
     "adding": "Adding {area} ({n}/{total})…",
     "snapshots": "{area}: preparing snapshots {done}/{total}…",
-    "noKey": "{area}: its access link cannot be opened on this device (the area's key is missing).",
+    "noKey": "{area}: its access link cannot be opened on this device (the group's key is missing).",
     "done": "Added: {areas}.",
-    "nothing": "You lead no area with a library, Scriptorium, knowledge base or Cantorium."
+    "nothing": "You lead no group with a library, Scriptorium, knowledge base or Cantorium."
   },
   "error": {
-    "link_not_allowed": "This area's access link does not work, or you do not lead the area.",
-    "too_many": "This connection already reads the most areas it can (20). Remove one first.",
+    "link_not_allowed": "This group's access link does not work, or you do not lead the group.",
+    "too_many": "This connection already reads the most groups it can (20). Remove one first.",
     "not_found": "This connection no longer exists.",
     "not_ready": "The service is not updated yet — try again later."
   },
@@ -120,18 +120,18 @@
     "checking": "Checking the connection request…",
     "connection": "Connection with an AI assistant",
     "connecting": "Connecting…",
-    "cannotOpen": "The link in the area “{area}” can't be opened on this device.",
+    "cannotOpen": "The link in the group “{area}” can't be opened on this device.",
     "denying": "Refusing…",
     "creating": "Creating the link and preparing copies…",
     "snapshots": "Preparing copies… {done}/{total}",
     "title": "Connect with an AI assistant",
     "lede": "<b>{client}</b> wants to read chosen Recreatio collections — only read. After consenting you'll return to <b>{host}</b>.",
-    "note": "The assistant gets only the AI access links ticked below: it reads their library, scriptorium, knowledge bases, Orbis worlds and Cantorium, nothing beyond them, and changes nothing. What it reads goes to its provider. You disconnect it by deleting the link (Area → Access → AI access) — that works at once.",
+    "note": "The assistant gets only the AI access links ticked below: it reads their library, scriptorium, knowledge bases, Orbis worlds and Cantorium, nothing beyond them, and changes nothing. What it reads goes to its provider. You disconnect it by deleting the link (Group → Access → AI access) — that works at once.",
     "unlockWhy": "Links open only on your device — enter your password.",
-    "noAreas": "You don't run any area with a library, scriptorium, knowledge base or Cantorium.",
-    "areas": "Areas",
+    "noAreas": "You don't run any group with a library, scriptorium, knowledge base or Cantorium.",
+    "areas": "Groups",
     "linkForAi": "Link for AI",
-    "wholeArea": "— the whole area, also new collections",
+    "wholeArea": "— the whole group, also new collections",
     "validUntil": "valid until {date}",
     "createLink": "Create a link for AI ({names})",
     "allow": "Allow",
@@ -151,16 +151,16 @@
     "refreshingAi": "Refreshing copies for AI…",
     "refreshingAiN": "Refreshing copies for AI… {done}/{total}",
     "askCreate": "Create a link for AI?",
-    "askCreateBody": "Whoever has this link reads the chosen collections of this area — also the AI assistant you give it to, and its provider. Nothing beyond them, and it changes nothing. You can delete the link at any time.",
+    "askCreateBody": "Whoever has this link reads the chosen collections of this group — also the AI assistant you give it to, and its provider. Nothing beyond them, and it changes nothing. You can delete the link at any time.",
     "createLinkShort": "Create link",
     "creating": "Creating the link…",
     "title": "AI access",
-    "lead": "A read-only link: an AI assistant (ChatGPT, Claude…) reads the chosen collections of this area through it — library, scriptorium, knowledge bases, Orbis worlds, Cantorium — and nothing beyond them. It changes nothing. What it reads goes to its provider.",
+    "lead": "A read-only link: an AI assistant (ChatGPT, Claude…) reads the chosen collections of this group through it — library, scriptorium, knowledge bases, Orbis worlds, Cantorium — and nothing beyond them. It changes nothing. What it reads goes to its provider.",
     "mcpBefore": "Permanently in ChatGPT (or another assistant with MCP): add your own MCP server",
     "mcpAfter": "with OAuth sign-in. When connecting you'll sign in to Recreatio and choose which of these links the assistant gets.",
     "unavailable": "AI access is unavailable right now — try later.",
-    "noContainers": "This area has no library, scriptorium, knowledge base or Cantorium yet.",
-    "leaderOnly": "A link for AI is created by whoever runs the area.",
+    "noContainers": "This group has no library, scriptorium, knowledge base or Cantorium yet.",
+    "leaderOnly": "A link for AI is created by whoever runs the group.",
     "unlock": "Unlock the keys (password) to create links for AI.",
     "state": {
       "works": "works",
@@ -184,8 +184,8 @@
       "one": "{count} entry · to refresh · made {when}",
       "other": "{count} entries · to refresh · made {when}"
     },
-    "creatorLeft": "Doesn't work: the person who created it no longer runs this area. Delete it and create a new one.",
-    "cannotShow": "This link can't be shown on this device (no key of this area).",
+    "creatorLeft": "Doesn't work: the person who created it no longer runs this group. Delete it and create a new one.",
+    "cannotShow": "This link can't be shown on this device (no key of this group).",
     "showLink": "Show link",
     "refreshing": "Refreshing copies…",
     "refreshingN": "Refreshing copies… {done}/{total}",
@@ -205,7 +205,7 @@
     "createLink": "Create a link for AI",
     "validFor": "Valid for",
     "whatReads": "What the AI reads",
-    "wholeArea": "The whole area — also collections added later",
+    "wholeArea": "The whole group — also collections added later",
     "failedSnaps": {
       "one": "Could not prepare {count} copy. Try “Refresh now”.",
       "other": "Could not prepare {count} copies. Try “Refresh now”."
@@ -214,7 +214,7 @@
       "one": "Could not prepare {count} copy ({reason}). Try “Refresh now”.",
       "other": "Could not prepare {count} copies ({reason}). Try “Refresh now”."
     },
-    "noKeyHere": "no key of this area on this device",
+    "noKeyHere": "no key of this group on this device",
     "tooLarge": "The copy for AI has {mb} MB and can have {max} MB at most. The knowledge base itself is saved.",
     "stage": {
       "loading": "{name}: loading texts, part {done}/{total}",
@@ -223,7 +223,7 @@
       "index": "{name}: saving the index",
       "regions": "Orbis: reading regions {done}/{total}"
     },
-    "waitsKey": "Somebody left this area. The assistant still reads what it had, but gets nothing new, and the review log waits, until a leader of the area opens the app: then the key is renewed by itself."
+    "waitsKey": "Somebody left this group. The assistant still reads what it had, but gets nothing new, and the review log waits, until a leader of the group opens the app: then the key is renewed by itself."
   },
   "snap": {
     "notInAccess": "This collection doesn't belong to this access.",
@@ -241,7 +241,7 @@
     "missing": "AI: not yet built",
     "building": "AI: building the copy…",
     "failed": "AI: the copy could not be built ({reason})",
-    "noLink": "No AI link in this area",
+    "noLink": "No AI link in this group",
     "refresh": "Refresh for the AI now",
     "refreshing": "Refreshing…",
     "refreshed": "The AI now sees this state.",
@@ -273,15 +273,15 @@
   },
   "review": {
     "tick": "May also keep the review log",
-    "hint": "The assistant then writes down what it checked in this area and what it found, and reserves what it is working on. It still changes no content. Everybody who writes or reads in this area sees these notes. You can take this back at any time in Account → AI access. It also reads the whole review log, with the names and messages in it, and what it reads goes to its provider.",
-    "on": "{client} may now keep the review log of {area}.",
-    "off": "{client} may no longer keep the review log of {area}.",
+    "hint": "The assistant then writes down what it checked in this group and what it found, and reserves what it is working on. It still changes no content. Everybody who writes or reads in this group sees these notes. You can take this back at any time in Account → AI access. It also reads the whole review log, with the names and messages in it, and what it reads goes to its provider.",
+    "on": "{client} may now keep the review log of the group {area}.",
+    "off": "{client} may no longer keep the review log of the group {area}.",
     "saving": "Saving…",
     "preparing": "Preparing the review log for the assistant…",
-    "later": "{client} may review, but its data could not be prepared yet ({reason}). It is tried again when a collection of this area is opened."
+    "later": "{client} may review, but its data could not be prepared yet ({reason}). It is tried again when a collection of this group is opened."
   },
   "world": {
-    "alsoReads": "Assistants with access to the whole area also read this world: {list}.",
+    "alsoReads": "Assistants with access to the whole group also read this world: {list}.",
     "links": {
       "one": "{count} AI access link",
       "other": "{count} AI access links"

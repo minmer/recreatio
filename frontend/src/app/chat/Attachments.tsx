@@ -2,6 +2,7 @@
  * Anhänge in einer Nachricht: Bild und Film, Ton und Sprachnachricht, Datei — geholt und geöffnet erst auf Wunsch.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { saveBlob } from '../core/platform';
@@ -11,7 +12,7 @@ import type { Attachment } from './chat';
 import { downloadAttachment } from './chatFeatures';
 import { Icon, cls, failure, sizeOf } from './ChatKit';
 import { clock as playClock, play as playSound, seek as seekSound, toggle as toggleSound, useNowPlaying } from './mediaPlayer';
-import { GalleryContext, type ShelfFile } from './sharedMedia';
+import { FilesClosedContext, GalleryContext, type ShelfFile } from './sharedMedia';
 
 /* -- Anhänge -------------------------------------------------------------------------- */
 
@@ -159,6 +160,8 @@ function ChatVideo({ a, url, save, busy, failed }: { a: Attachment; url: string;
 export function Attachments({ endpoint, list }: { endpoint: string; list: readonly Attachment[] }) {
   const media = list.filter((a) => kindOf(a) === 'image' || kindOf(a) === 'video');
   const rest = list.filter((a) => !media.includes(a));
+  const closed = useContext(FilesClosedContext);
+  if (closed !== null) return <div className="ch-atts">{list.map((a) => <ClosedFile key={a.id} a={a} closed={closed} />)}</div>;
   return (
     <div className="ch-atts">
       {media.length > 0 && (
@@ -171,6 +174,18 @@ export function Attachments({ endpoint, list }: { endpoint: string; list: readon
         : <FileRow key={a.id} endpoint={endpoint} a={a} />))}
     </div>
   );
+}
+
+/** A file whose name can be read but which does not open yet: it says why, and the press leads to what is missing. */
+function ClosedFile({ a, closed: { say, go } }: { a: Attachment; closed: { readonly say: string; readonly go: (() => void) | null } }) {
+  const t = useT();
+  const inside = (
+    <>
+      <span className="ch-file-ic"><Icon name={kindOf(a) === 'image' ? 'image' : isVoice(a) ? 'mic' : kindOf(a) === 'video' ? 'play' : 'download'} /></span>
+      <span className="ch-file-text"><span className="ch-file-name">{isVoice(a) ? t('chat.file.voice') : a.name}</span><small>{say}</small></span>
+    </>
+  );
+  return go === null ? <div className="ch-file" data-file-closed="">{inside}</div> : <button type="button" className="ch-file" data-file-closed="" onClick={go}>{inside}</button>;
 }
 
 function Media({ endpoint, a }: { endpoint: string; a: Attachment }) {
@@ -268,3 +283,8 @@ function FileRow({ endpoint, a }: { endpoint: string; a: Attachment }) {
     </button>
   );
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  fetched.clear();
+});

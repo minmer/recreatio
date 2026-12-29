@@ -11,6 +11,7 @@
  * Each list is kept three minutes in this tab. What could not be looked at is named (`missing`), never hidden.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { loadAreas } from '../areas/area';
 import { t } from '../core/i18n';
 import { whoNow } from '../core/session';
@@ -175,3 +176,8 @@ export async function phonesOf(refs: readonly PersonRef[]): Promise<string[]> {
   }
   return [...out];
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  contactsKept.clear(); registersKept.clear(); formsKept.clear();
+});

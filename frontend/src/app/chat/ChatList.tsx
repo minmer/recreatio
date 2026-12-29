@@ -19,7 +19,7 @@ import { chatsAhead } from './chatAhead';
 import { CommonPreferencesDialog } from './ChatExtras';
 import { Avatar, Icon, type MenuItem, PopMenu, listTime, useButtonMenu } from './ChatKit';
 import { ChatsLoading } from './ChatLoading';
-import { type Me, chatTitles, useAreas } from './chatShared';
+import { type Me, chatTitles, shortTitle, useAreas } from './chatShared';
 
 /* -- Die Liste --------------------------------------------------------------------- */
 
@@ -170,14 +170,15 @@ export function ChatList({ me, current }: { me: Me; current: string | undefined 
   const chatItem = (chat: ChatRow, nested: boolean) => {
     const full = titles.get(chat.chatId) ?? chat.areaName;
     const title = nested && chat.kind === 'seat' ? chat.seatName ?? t('chat.list.formPerson') : full;
+    const own = shortTitle(chat.kind, title);
     const here = current === chat.chatId;
     return (
       <a className={`ch-item${nested ? ' is-nested' : ''}${here ? ' is-current' : ''}${chat.unread > 0 ? ' is-unread' : ''}`} href={viewPath('chat', chat.chatId)}
         aria-current={here ? 'page' : undefined}>
-        <Avatar seed={seedOf(me, chat)} name={title} size={nested ? 'sm' : 'md'} />
+        <Avatar seed={seedOf(me, chat)} name={own} size={nested ? 'sm' : 'md'} />
         <span className="ch-item-main">
           <span className="ch-item-top">
-            <strong className="ch-item-title">{title}</strong>
+            <strong className="ch-item-title" title={own === title ? undefined : title}>{own}</strong>
             {chat.lastMessageAt !== null && <time className="ch-item-time" dateTime={chat.lastMessageAt}>{listTime(chat.lastMessageAt, undefined, t.lang)}</time>}
           </span>
           {(!nested || chat.unread > 0 || chat.preferences?.muted === true) && (

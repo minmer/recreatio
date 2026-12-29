@@ -20,7 +20,7 @@ import {
   foreignHost, localPath, needsIdentity, parsePath, spotOf, canonicalHash, viewPath,
   type Address
 } from './routes';
-import { forget as forgetState } from './core/prefs';
+import { forgetHeld } from './core/leaving';
 import { shellSeenHere, useShell } from './cogita/classes/shellChoice';
 import { automatic, resetAhead } from './core/ahead';
 import { callFrom, forgetCopies, openCopies } from './core/copies';
@@ -31,10 +31,8 @@ import { heldLinks, keepLinkFromAddress } from './links/linkKeep';
 import { askKeptAhead, keepsKey, knowWho, sessionNow, signOut, type Who } from './core/session';
 import { awayNow, onAway, refreshAway, resumeAway } from './core/away';
 import { PublicPage } from './pages/PublicPage';
-import { forgetLoadedPageKeys } from './pages/page';
 import { phoneHere } from './phone/here';
 import { SignIn } from './shell/SignIn';
-import { Widget } from './pages/Widget';
 import { Loading } from './ui/Loading';
 import { rich, useT } from './core/i18n';
 import { startLangSync } from './core/langSync';
@@ -62,12 +60,13 @@ const JoinWithoutAccount = lazy(() => import('./links/JoinLink').then((m) => ({ 
 const SongPage = lazy(() => import('./library/voices/SongPage').then((m) => ({ default: m.SongPage })));
 const TogetherPage = lazy(() => import('./library/liturgy/show/TogetherPage').then((m) => ({ default: m.TogetherPage })));
 const ContestJoinPage = lazy(() => import('./cogita/contest/ContestPlay').then((m) => ({ default: m.ContestJoinPage })));
-const MyUnits = lazy(() => import('./communities/MyUnits').then((m) => ({ default: m.MyUnits })));
+const GroupSpace = lazy(() => import('./groupspace/GroupSpace').then((m) => ({ default: m.GroupSpace })));
 const SeatPortal = lazy(() => import('./seats/SeatPortal').then((m) => ({ default: m.SeatPortal })));
 const Verify = lazy(() => import('./seats/Verify').then((m) => ({ default: m.Verify })));
 const AiConnect = lazy(() => import('./aiAccess/AiConnect').then((m) => ({ default: m.AiConnect })));
 const AiUpload = lazy(() => import('./aiAccess/AiUpload').then((m) => ({ default: m.AiUpload })));
 const SharedFile = lazy(() => import('./phone/SharedFile').then((m) => ({ default: m.SharedFile })));
+const Widget = lazy(() => import('./pages/Widget').then((m) => ({ default: m.Widget })));
 const ReportPage = lazy(() => import('./reports/ReportPage').then((m) => ({ default: m.ReportPage })));
 const TelemetryPage = lazy(() => import('./telemetry/TelemetryPage').then((m) => ({ default: m.TelemetryPage })));
 const AloneShell = lazy(() => import('./shell/AloneShell'));
@@ -147,7 +146,16 @@ export function App() {
 
   /** `undefined` = noch nicht nachgesehen, `null` = niemand. */
   const [who, keepWho] = useState<Who | null | undefined>(undefined);
+  /*
+   * Whose opened answers the tab holds. They are forgotten on signing out (`signOutNow`) and when ANOTHER account comes. A session that
+   * ended by itself forgets nothing: whoever signs in again finds the unsaved take or note still there.
+   */
+  const account = useRef<string | null>(null);
   const setWho = useCallback((next: Who | null) => {
+    if (next !== null) {
+      if (account.current !== null && account.current !== next.accountId) forgetHeld();
+      account.current = next.accountId;
+    }
     knowWho(next);
     if (next === null) resetAhead();
     keepWho((had) => (had != null && next !== null && sameWho(had, next) ? had : next));
@@ -155,6 +163,8 @@ export function App() {
 
   /* Ohne Konto, mit einem Link: der Kalender geht auf — es sei denn, jemand will sich anmelden. */
   const [signInWanted, setSignInWanted] = useState(false);
+  /** Counts signing out: a page that also stands without an account begins again from nothing. */
+  const [left, setLeft] = useState(0);
 
   /*
    * 2026-10-28 — DER DIENST IST NICHT ZU ERREICHEN (`sessionNow`): kein Netz ist kein Abmelden. Wer schon da war,
@@ -181,6 +191,9 @@ export function App() {
       if (!open) return;
       await callFrom('kept', '/workspace/roles');
       if (!alive) return;
+      /* The account checked on this device counts like one that signed in: what the tab holds of another one goes first. */
+      if (account.current !== null && account.current !== one.accountId) forgetHeld();
+      account.current = one.accountId;
       knowWho(one);
       setAwayWho(one);
     }).catch(() => undefined);
@@ -361,9 +374,43 @@ export function App() {
    * 0130 — ZGŁOŚ: ohne Anmeldung (melden kann jeder, was er sieht); ist jemand
    * angemeldet, reist seine Sitzung mit, und er kann auch melden, was nur er sieht.
    */
-  /* 0137 — MOJE WSPÓLNOTY: der persönliche Link, ohne Konto — die eigenen Einheiten und Rollen. */
+  /*
+   * Abmelden: Meldungen des Geräts vergessen, dann die Sitzung, dann was im Speicher liegt. 2026-10-28 — und was
+   * dieses Konto für die Zeit ohne Netz hält (die Abschriften, das Anmelden ohne Netz); die Ablage der Antworten
+   * bleibt — versiegelt, sie geht mit der nächsten Anmeldung hinaus.
+   */
+  const signOutNow = () => {
+    if (acting == null) return;
+    const leaving = acting.accountId;
+    void (async () => {
+      /*
+       * 2026-11-30 — ein Teil, der sich nicht laden lässt (kein Netz, ein neuer Stand der Seite), darf das Abmelden
+       * nicht verhindern: ein Modul, das in diesem Tab schon lief, kommt ohne Netz zurück; eines, das nie lief,
+       * hat nichts, was zu vergessen wäre.
+       */
+      const maybe = <M,>(loading: Promise<M>): Promise<M | null> => loading.catch(() => null);
+      const [notify, libraries, away] = await Promise.all([
+        maybe(import('./notify/notify')), maybe(import('./library/libraryStore')), maybe(import('./core/away'))
+      ]);
+      await notify?.forgetNotifications().catch(() => undefined);
+      await away?.forgetAway(leaving).catch(() => undefined);
+      /* 2026-12-20 — und die Abschriften der Antworten, Dateien und des Fortschritts: auf dem Gerät bleibt nichts von dem, der geht. */
+      await forgetCopies(leaving).catch(() => undefined);
+      away?.endAway();
+      await signOut();
+      await forgetCopies(leaving).catch(() => undefined);
+      /*
+       * Everything a module of this tab holds of the account — keys, names, texts, lists, a voice message still playing —
+       * says itself how it is forgotten (`core/leaving.ts`). The libraries also leave the device.
+       */
+      libraries?.forgetLibraries(); forgetHeld(); setWho(null);
+      setLeft((n) => n + 1);
+    })();
+  };
+
+  /* 0137, 2026-12-29 — my groups, and the entrance of one: with an account, with a link, or as somebody who asks to be let in. */
   if (address.route === 'moje') {
-    return <PlainFrame><Suspense fallback={<Loading />}><MyUnits /></Suspense></PlainFrame>;
+    return <PlainFrame who={who ?? undefined} onSignOut={signOutNow}><Suspense fallback={<Loading />}><GroupSpace key={left} tail={address.tail} onWho={setWho} /></Suspense></PlainFrame>;
   }
 
   /* 2026-12-02 (0146) — ZAWODY: mitmachen ohne Konto, mit dem QR der Leinwand oder dem Code. */
@@ -395,7 +442,7 @@ export function App() {
    * fremden Seite und zeigt nur, was öffentlich ist.
    */
   if (address.route === 'widget') {
-    return <Widget partId={address.slug} pagePath={address.tail.join('/')} />;
+    return <Suspense fallback={null}><Widget partId={address.slug} pagePath={address.tail.join('/')} /></Suspense>;
   }
 
   if (address.seat !== null) {
@@ -482,7 +529,7 @@ export function App() {
       return (
         <PlainFrame>
           <Suspense fallback={<Loading />}>
-            <JoinWithoutAccount token={address.slug} onSignIn={() => setSignInWanted(true)} />
+            <JoinWithoutAccount token={address.slug} about={address.tail.length > 0} onSignIn={() => setSignInWanted(true)} />
           </Suspense>
         </PlainFrame>
       );
@@ -511,40 +558,6 @@ export function App() {
     );
   }
 
-  /*
-   * Abmelden: Meldungen des Geräts vergessen, dann die Sitzung, dann was im Speicher liegt. 2026-10-28 — und was
-   * dieses Konto für die Zeit ohne Netz hält (die Abschriften, das Anmelden ohne Netz); die Ablage der Antworten
-   * bleibt — versiegelt, sie geht mit der nächsten Anmeldung hinaus.
-   */
-  const signOutNow = () => {
-    const leaving = acting.accountId;
-    void (async () => {
-      /*
-       * 2026-11-30 — ein Teil, der sich nicht laden lässt (kein Netz, ein neuer Stand der Seite), darf das Abmelden
-       * nicht verhindern: ein Modul, das in diesem Tab schon lief, kommt ohne Netz zurück; eines, das nie lief,
-       * hat nichts, was zu vergessen wäre.
-       */
-      const maybe = <M,>(loading: Promise<M>): Promise<M | null> => loading.catch(() => null);
-      const [notify, chat, libraries, away, ringOf, viewData, player] = await Promise.all([
-        maybe(import('./notify/notify')), maybe(import('./chat/chat')), maybe(import('./library/libraryStore')), maybe(import('./core/away')),
-        maybe(import('./core/ringOf')), maybe(import('./workspace/viewData')), maybe(import('./chat/mediaPlayer'))
-      ]);
-      await notify?.forgetNotifications().catch(() => undefined);
-      await away?.forgetAway(leaving).catch(() => undefined);
-      /* 2026-12-20 — und die Abschriften der Antworten, Dateien und des Fortschritts: auf dem Gerät bleibt nichts von dem, der geht. */
-      await forgetCopies(leaving).catch(() => undefined);
-      away?.endAway();
-      await signOut();
-      await forgetCopies(leaving).catch(() => undefined);
-      /*
-       * Auch der gelaufene Schlüsselbund (`ringOf.ts`) und was die Widoki geholt und geöffnet haben (`viewData.ts`,
-       * 30 s): beides gehört dem, der geht — der Nächste in diesem Tab soll es weder benutzen noch sehen. Und eine
-       * Sprachnachricht, die noch läuft, verstummt.
-       */
-      forgetState(); chat?.forgetAreaKeys(); libraries?.forgetLibraries(); forgetLoadedPageKeys(); ringOf?.forgetKeys(); viewData?.invalidate(); player?.stop(); setWho(null);
-    })();
-  };
-
   /* 0127 — ein Assistent will Recreatio lesen: erst angemeldet, dann die Wahl der Links. */
   if (address.route === 'polacz-ai') {
     return (
@@ -561,7 +574,7 @@ export function App() {
     return (
       <PlainFrame who={acting} onSignOut={signOutNow}>
         <Suspense fallback={<Loading />}>
-          <JoinLink token={address.slug} who={acting} />
+          <JoinLink token={address.slug} who={acting} about={address.tail.length > 0} />
         </Suspense>
       </PlainFrame>
     );

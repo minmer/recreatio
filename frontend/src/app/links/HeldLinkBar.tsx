@@ -91,6 +91,8 @@ function Unjoined({ who }: { who: Who }) {
     return () => { alive = false; };
   }, [stamp, who, tick]);
 
+  /* The page of the link itself, and the entrance of a group, say who one is here. */
+  if (/^#\/?(?:dolacz|moje)\/./.test(window.location.hash)) return null;
   const shown = missing.filter((one) => !later.has(one.token));
   if (shown.length === 0) return null;
 
@@ -177,6 +179,8 @@ export function HeldLinkBar({ who }: { who?: Who }) {
 
   /* 2026-11-22 — der Code einer Klasse: die Seite der Klasse sagt selbst, was er gibt und wie man beitritt (`ClassPage.tsx`). */
   if (arrived !== null && (arrived.aim ?? '').startsWith('workspace/klasa/')) return null;
+  /* The entrance of a group says itself who one is there. */
+  if (arrived !== null && /^moje(\/|$)/.test(arrived.aim ?? '')) return null;
   /* Kein frischer Link: im Arbeitsplatz die, die das Konto noch nicht hat. */
   if (arrived === null) return who === undefined ? null : <Unjoined who={who} />;
   if (seen === undefined) return null;

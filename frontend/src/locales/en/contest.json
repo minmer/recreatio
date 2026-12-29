@@ -94,7 +94,7 @@
     "all": "All towers",
     "none": "None",
     "noQuestions": "“{name}” has no questions the computer can check.",
-    "noKey": "This browser has no key for this knowledge base's area.",
+    "noKey": "This browser has no key for this knowledge base's group.",
     "failed": "The competition could not be created.",
     "ownRules": "Own rules"
   },

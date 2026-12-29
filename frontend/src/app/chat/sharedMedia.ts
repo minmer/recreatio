@@ -95,6 +95,12 @@ export function shelfOf(rows: readonly ShelfRow[]): Shelf {
  */
 export const GalleryContext = createContext<((key: string) => boolean) | null>(null);
 
+/**
+ * 2026-12-29 — the files of this conversation do not open for whoever stands here (a link without a name reads only the words): why, and
+ * what to press. They are then not asked for at all.
+ */
+export const FilesClosedContext = createContext<{ readonly say: string; readonly go: (() => void) | null } | null>(null);
+
 /** Der Monat einer Zeit als Schlüssel einer Gruppe („2026-11"). */
 export const monthKey = (at: number): string => {
   const d = new Date(at);

@@ -7,11 +7,12 @@
  * Namens hat.
  */
 
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 import type { AreaRow } from '../areas/area';
 import { useT } from '../core/i18n';
 import type { Me } from '../core/me';
+import { useHeld } from '../importPage/held';
 import { WorkspaceError } from '../core/session';
 import { ITEM_LABEL } from './calendar';
 import type { CalendarRow } from './calendar';
@@ -29,6 +30,8 @@ type Open =
   | { readonly what: 'plan'; readonly doc: OpenedDoc<PlanDef> | null; readonly start?: PlanDef }
   | { readonly what: 'apply'; readonly planId: string };
 
+const EMPTY_PLAN: PlanDef = { name: '', flow: { v: 1, nodes: [{ id: 'day', type: 'day', x: 0, y: 0, data: {} }, { id: 'mass', type: 'mass', x: 0, y: 260, data: {} }], edges: [] } };
+
 export function CalendarDocsSection({ me, areas, calendar, calendars, onChanged }: {
   me: Me;
   areas: readonly AreaRow[];
@@ -42,6 +45,14 @@ export function CalendarDocsSection({ me, areas, calendar, calendars, onChanged 
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+
+  /* A document from the import page: a new scheme or plan opens, and its import field takes it. */
+  const held = useHeld();
+  useEffect(() => {
+    if (docs === null || open !== null) return;
+    if (held?.id === 'calendar-scheme') setOpen({ what: 'scheme', doc: null });
+    else if (held?.id === 'calendar-plan') setOpen({ what: 'plan', doc: null, start: EMPTY_PLAN });
+  }, [held, docs, open]);
 
   /* Ein Plan aus einer Vorlage — und, wenn er eines braucht, das Schema dazu. */
   const planFrom = async (id: string) => {
@@ -109,7 +120,7 @@ export function CalendarDocsSection({ me, areas, calendar, calendars, onChanged 
       )}
       <div className="wk-actions">
         <button type="button" className="wk-btn wk-btn-quiet wk-btn-small" disabled={busy}
-          onClick={() => setOpen({ what: 'plan', doc: null, start: { name: '', flow: { v: 1, nodes: [{ id: 'day', type: 'day', x: 0, y: 0, data: {} }, { id: 'mass', type: 'mass', x: 0, y: 260, data: {} }], edges: [] } } })}>
+          onClick={() => setOpen({ what: 'plan', doc: null, start: EMPTY_PLAN })}>
           {t('calendarData.docs.newPlan')}
         </button>
         <select value="" disabled={busy} aria-label={t('calendarData.docs.planTemplate')} onChange={(e) => { if (e.target.value !== '') void planFrom(e.target.value); }}>

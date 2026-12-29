@@ -25,6 +25,7 @@
  * „Formularz" oder „Osoba" — das ist die Auskunft, dass es da etwas gibt.
  */
 
+import { forgetOnLeaving } from './leaving';
 import { areaKeysPath, epochKeysFor, loadPublicKey, myEpochKeys } from '../areas/area';
 import { wasCopy } from './copies';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url, unwrapKey, wrapKey, wrapKeyP256, unwrapKeyP256, type Aad } from './crypto';
@@ -287,3 +288,8 @@ export function holdRing(ring: Ring | null): void {
   cache = fresh();
   if (ring !== null) cache.ring = { at: Date.now(), found: Promise.resolve(ring) };
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  forgetNameKeys(); /* cache */
+});

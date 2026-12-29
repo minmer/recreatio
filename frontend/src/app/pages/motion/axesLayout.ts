@@ -13,7 +13,7 @@
  * zeichnet das Bild NACH den Teilen des Rahmens, mit einem Hof in der Farbe des Grundes — keine Kurve verdeckt sie.
  */
 
-import { fmt } from './expr';
+import { fmt } from './fmt';
 
 export interface AxesRect {
   readonly x: number;

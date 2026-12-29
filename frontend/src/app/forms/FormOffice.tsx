@@ -19,6 +19,9 @@
  * hätte.
  */
 
+import { useEffect } from 'react';
+
+import { useHeld } from '../importPage/held';
 import type { ReactNode } from 'react';
 
 import { FormControllerNote } from '../areas/AreaController';
@@ -67,6 +70,9 @@ export function FormOffice(props: FormOfficeProps) {
   const t = useT();
   /* 2026-12-20 — solange die Fragen und ihre Worte noch kommen, steht die Ladetafel statt des Reiters da (die Reiter selbst schon). */
   const tab: FormTabName | null = stage === 'ready' ? chosen : null;
+  /* A list from the import page: the tab with the list's import takes it (the form's own import stands below every tab). */
+  const held = useHeld();
+  useEffect(() => { if (held?.id === 'form-entries') setTab('entries'); }, [held]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>

@@ -66,7 +66,7 @@
   "reason": "Powód wyboru",
   "layer": "Część źródłowa",
   "fallback": "Dozwolone zastępstwo dla",
-  "readOnly": "Możesz czytać ten zbiór. Edycja wymaga prawa zapisu w jego obszarze.",
+  "readOnly": "Możesz czytać ten zbiór. Edycja wymaga prawa zapisu w jego grupie.",
   "tabs": {
     "resources": "Zasoby",
     "calendar": "Kalendarz i czytanie",
@@ -322,7 +322,7 @@
       "publication_year": "Rok wydania",
       "copyright_holder": "Kto ma prawa",
       "license": "Licencja albo zgoda, na podstawie której teksty są używane",
-      "permitted_usage": "Na co pozwala licencja; bez \"share\" zbiór nie może być w obszarze publicznym; \"live\": teksty wolno pokazywać na żywo osobom zaproszonym przez właściciela (link lub kod, bez druku i pobierania). Import nigdy nie zmienia \"live\" istniejącego wydania — robi to tylko właściciel, przy samym wydaniu",
+      "permitted_usage": "Na co pozwala licencja; bez \"share\" zbiór nie może być w grupie publicznej; \"live\": teksty wolno pokazywać na żywo osobom zaproszonym przez właściciela (link lub kod, bez druku i pobierania). Import nigdy nie zmienia \"live\" istniejącego wydania — robi to tylko właściciel, przy samym wydaniu",
       "resource_type": "Czym jest tekst, jednym angielskim słowem: \"psalm\", \"antiphon\" (potrzebne dla \"antiphon_ref\"), \"prayer\", \"reading\", \"hymn\", \"responsory\"…",
       "work_id": "\"id\" jego dzieła (potrzebne dla psalmu)",
       "edition_id": "\"id\" jego wydania",
@@ -472,7 +472,7 @@
     },
     "usage": {
       "title": "Jak aplikacja używa tych danych",
-      "text": "- Zapis: każdy wpis to jeden wpis tego zbioru, zaszyfrowany w przeglądarce kluczem jego obszaru; każdy import dodaje pozycję w historii importów. Kto czyta, decyduje obszar: jego członkowie — wszyscy tylko wtedy, gdy obszar jest publiczny i jego reguła dla zbiorów jest potwierdzona.\n- W zbiorze: Zasoby (każdy tekst w widoku ciągłym i liturgicznym, z podziałami, odwołaniami, wszystkim, co go używa, i jego wersjami) oraz Kalendarz i czytanie — dzień liturgiczny oraz godziny i Msza składane w chwili czytania, w obu widokach; druk/PDF, złożenie jako JSON i plik HTML do czytania bez sieci.\n- Gdzie indziej: baza wiedzy (Cogita), która doda zbiór w Ustawienia → Źródła, widzi jego wpisy jako materiał tylko do odczytu — brzmienie, fragmenty z ich wersetami; inne zbiory z części Bibliotheca mogą się do nich odwoływać; link dla AI, który obejmuje zbiór, niesie dokładne wpisy w tym formacie (MCP get_liturgy_library) i brzmienia (search_entries).\n- Import nie usuwa tego, czego dokument nie wymienia, nie pobiera tekstów z zewnątrz i niczego nie zapisuje w Cogita ani w innym zbiorze; w obszarze publicznym jest odrzucany, dopóki któreś wydanie nie ma \"share\" w \"permitted_usage\"."
+      "text": "- Zapis: każdy wpis to jeden wpis tego zbioru, zaszyfrowany w przeglądarce kluczem jego grupy; każdy import dodaje pozycję w historii importów. Kto czyta, decyduje grupa: jej członkowie — wszyscy tylko wtedy, gdy grupa jest publiczna i jej reguła dla zbiorów jest potwierdzona.\n- W zbiorze: Zasoby (każdy tekst w widoku ciągłym i liturgicznym, z podziałami, odwołaniami, wszystkim, co go używa, i jego wersjami) oraz Kalendarz i czytanie — dzień liturgiczny oraz godziny i Msza składane w chwili czytania, w obu widokach; druk/PDF, złożenie jako JSON i plik HTML do czytania bez sieci.\n- Gdzie indziej: baza wiedzy (Cogita), która doda zbiór w Ustawienia → Źródła, widzi jego wpisy jako materiał tylko do odczytu — brzmienie, fragmenty z ich wersetami; inne zbiory z części Bibliotheca mogą się do nich odwoływać; link dla AI, który obejmuje zbiór, niesie dokładne wpisy w tym formacie (MCP get_liturgy_library) i brzmienia (search_entries).\n- Import nie usuwa tego, czego dokument nie wymienia, nie pobiera tekstów z zewnątrz i niczego nie zapisuje w Cogita ani w innym zbiorze; w grupie publicznej jest odrzucany, dopóki któreś wydanie nie ma \"share\" w \"permitted_usage\"."
     },
     "warn": {
       "firstFormat": "To pierwszy format \"{given}\": czytany jako {format} — zmieniają się podane pola, reszta zostaje; \"mode\", \"schema_version\" i \"expected_revision\" nie są już potrzebne.",
@@ -702,7 +702,7 @@
     "start": "Rozpocznij",
     "runs": "Prowadzisz teraz „{title}” — przejdź",
     "nothing": "Nie ma tu tekstu do pokazania.",
-    "noArea": "Klucz twojego obszaru nie jest tu otwarty.",
+    "noArea": "Klucz twojej grupy nie jest tu otwarty.",
     "tooLong": "To za długie na jedno spotkanie. Wybierz mniej tekstów.",
     "codeTitle": "Dołącz",
     "code": "Kod (12 znaków)",

@@ -4,6 +4,7 @@ import { build as esbuild, type Plugin as EsbuildPlugin } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { words } from './vite.words';
 
 /*
  * 2026-11-01 — KaTeX (Wzory, `ui/tex/`) bringt jede seiner 20 Schriften dreimal: woff2, woff, ttf. Jeder
@@ -80,7 +81,7 @@ const cantoriumModelsOut = (): Plugin => {
 };
 
 export default defineConfig({
-  plugins: [katexWoff2, mediaWorker, cantoriumModelsOut(), react()],
+  plugins: [katexWoff2, mediaWorker, cantoriumModelsOut(), react(), words()],
   base: '/',
   server: {
     proxy: {

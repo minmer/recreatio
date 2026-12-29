@@ -4,6 +4,7 @@
  * else its last. A hit opens its day in the calendar.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { fmtDate, t } from '../core/i18n';
 import { keyOf } from '../core/dayMath';
 import { viewPath } from '../routes';
@@ -60,3 +61,8 @@ function appointmentsNow(): Promise<SearchEntry[]> {
 }
 
 registerSearch({ id: 'appointments', order: 20, load: () => appointmentsNow() });
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  held = null;
+});

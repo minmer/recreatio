@@ -13,6 +13,7 @@
  * zusammen — eine Galerie (`shareAlbum`); ein zweiter Versuch schickt nur, was noch fehlt.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useSyncExternalStore } from 'react';
 
 import { viewPath } from '../routes';
@@ -226,3 +227,8 @@ export function watchShares(): () => void {
     report();
   };
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  running?.stop.abort(); running = null; items = []; made = []; unseen = []; shown = { queue: [], made: [] }; for (const l of listeners) l();
+});

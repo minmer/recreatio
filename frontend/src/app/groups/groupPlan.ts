@@ -59,6 +59,19 @@ export const positionName = (p: Pick<Position, 'words' | 'name'>, lang: string):
 export const roleNameIn = (p: Pick<Position, 'words' | 'name'>, groupName: string, lang: string): string =>
   `${positionName(p, lang)} · ${groupName.trim()}`.slice(0, 80);
 
+/* -- Positions one is asked about --------------------------------------------------------------------------------- */
+
+/** The positions a new group gets only if somebody ticks them. A blueprint of nothing else has none to ask about. */
+export const optionalOf = (bp: Pick<GroupBlueprint, 'positions'>): readonly Position[] =>
+  bp.positions.every((p) => p.optional === true) ? [] : bp.positions.filter((p) => p.optional === true);
+
+/** The blueprint with only those optional positions that were chosen (their keys); every other position stays. */
+export function withOptional(bp: GroupBlueprint, chosen: readonly string[] = []): GroupBlueprint {
+  const out = new Set(optionalOf(bp).filter((p) => !chosen.includes(p.key)).map((p) => p.key));
+  if (out.size === 0) return bp;
+  return { ...bp, positions: bp.positions.filter((p) => !out.has(p.key)), blueprint: { ...bp.blueprint, positions: (bp.blueprint.positions ?? []).filter((k) => !out.has(k)) } };
+}
+
 /* -- Der Plan ------------------------------------------------------------------------------------------------- */
 
 export type NowThing = 'chat' | 'channel' | 'calendar';

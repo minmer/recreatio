@@ -20,26 +20,10 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { formsPath, pageSteps, PATH_SHAPE, ROOT_STEP, tilesPath, viewPath, type Spot, type View } from '../routes';
 import { useCrumbs } from '../shell/crumbTrail';
 import { useOnline } from '../chat/chatFeatures';
-import { FormOffice } from '../forms/FormOffice';
 import { loadModules, readConfig, type ModuleRow } from '../modules/module';
-import { partLabel } from '../pages/parts/registry';
-import { Account } from '../account/Account';
-import { Addresses } from '../pages/Addresses';
-import { Areas } from '../areas/Areas';
-import { Modules } from '../modules/Modules';
-import { Reservations } from '../bookings/Reservations';
-import { CalendarApp } from '../calendar/CalendarApp';
-import { ChatView } from '../chat/ChatPage';
-import { MassOffice } from '../masses/MassOffice';
-import { PageEditor } from '../pages/PageEditor';
-import { RoleGraph } from '../roles/RoleGraph';
 import { WorkspaceError, type Who } from '../core/session';
 import { useTouched } from './Recent';
-import { SlugTree } from '../pages/SlugTree';
-import { TasksView } from '../calendar/TasksView';
-import { LibraryView } from '../library/LibraryView';
-import { Kartoteka } from '../registry/Kartoteka';
-import { claimSlug, loadDesk, takers, type Desk } from './desk';
+import { claimSlug, loadDesk, pageName, takers, type Desk } from './desk';
 import { roleLabel, useRoleNames } from '../roles/roleNames';
 import { treeOf } from '../core/tree';
 import { WorkspaceHome } from './WorkspaceHome';
@@ -49,9 +33,28 @@ import { Loading } from '../ui/Loading';
 import { LoadPanel } from '../ui/LoadPanel';
 import { PageHeader } from '../ui/PageHeader';
 import { useRemembered } from '../core/prefs';
-import { ShareButton } from '../links/Share';
 import { DESK_EVENT } from './viewData';
-import { Marker } from '../ui/useMarker';
+import { Icon } from '../ui/icons';
+import { later } from '../ui/later';
+import { automatic } from '../core/ahead';
+
+/* Nothing but the start page is loaded with the workspace: every view comes when it is opened (the likely next ones while idle). */
+const FormOffice = lazy(() => import('../forms/FormOffice').then((m) => ({ default: m.FormOffice })));
+const Account = lazy(() => import('../account/Account').then((m) => ({ default: m.Account })));
+const Addresses = lazy(() => import('../pages/Addresses').then((m) => ({ default: m.Addresses })));
+const Areas = lazy(() => import('../areas/Areas').then((m) => ({ default: m.Areas })));
+const Modules = lazy(() => import('../modules/Modules').then((m) => ({ default: m.Modules })));
+const Reservations = lazy(() => import('../bookings/Reservations').then((m) => ({ default: m.Reservations })));
+const CalendarApp = lazy(() => import('../calendar/CalendarApp').then((m) => ({ default: m.CalendarApp })));
+const ChatView = lazy(() => import('../chat/ChatPage').then((m) => ({ default: m.ChatView })));
+const MassOffice = lazy(() => import('../masses/MassOffice').then((m) => ({ default: m.MassOffice })));
+const PageEditor = lazy(() => import('../pages/PageEditor').then((m) => ({ default: m.PageEditor })));
+const RoleGraph = lazy(() => import('../roles/RoleGraph').then((m) => ({ default: m.RoleGraph })));
+const SlugTree = lazy(() => import('../pages/SlugTree').then((m) => ({ default: m.SlugTree })));
+const TasksView = lazy(() => import('../calendar/TasksView').then((m) => ({ default: m.TasksView })));
+const LibraryView = lazy(() => import('../library/LibraryView').then((m) => ({ default: m.LibraryView })));
+const Kartoteka = lazy(() => import('../registry/Kartoteka').then((m) => ({ default: m.Kartoteka })));
+const ShareButton = lazy(() => import('../links/Share').then((m) => ({ default: m.ShareButton })));
 
 /* 0109 — die Nauka als eigenes Bündel (Karten, Läufe, Sitzungen): erst, wenn man sie öffnet. */
 const LearnView = lazy(() => import('../cogita/LearnView').then((m) => ({ default: m.LearnView })));
@@ -91,6 +94,13 @@ export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
   }, [t]);
 
   useEffect(() => { void look(); }, [look]);
+
+  /* What the menu of a telephone leads to: fetched by itself when nothing else waits. */
+  useEffect(() => {
+    /* Only when the first page has had its time: they would otherwise travel with it. */
+    const timer = window.setTimeout(() => automatic('views', () => Promise.all([import('../calendar/CalendarApp'), import('../chat/ChatPage')])), 6000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   /* 0094 — ein Anfang (`Starters`) hat eine Seite angelegt: die Liste der Strony neu. */
   useEffect(() => {
@@ -153,20 +163,19 @@ export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
           Aufbau, und was selten gebraucht wird, steht dort, wo man es braucht
           (ein Reiter, „⋯"). Biblioteka und Nauka tragen ihren Titel selbst.
         */}
-        {spot.trail.length === 0 && !OWN_TITLE.has(spot.view) && (
+        {(spot.trail.length === 0 || spot.trail[0] === 'nowy') && !OWN_TITLE.has(spot.view) && (
           <ViewTitle view={TITLE_OF[spot.view] ?? spot.view} />
         )}
 
-        {/* Zadania sind ein Reiter des Kalenders, kein eigener Ort. */}
-        {spot.trail.length === 0 && (spot.view === 'calendar' || spot.view === 'tasks') && <CalendarTabs at={spot.view} />}
-
-        <Inside
-          view={spot.view}
-          trail={spot.trail}
-          desk={desk ?? null}
-          who={who}
-          onChanged={() => void look()}
-        />
+        <Suspense fallback={<Loading />}>
+          <Inside
+            view={spot.view}
+            trail={spot.trail}
+            desk={desk ?? null}
+            who={who}
+            onChanged={() => void look()}
+          />
+        </Suspense>
       </LangScope>
     );
   }
@@ -206,18 +215,6 @@ const OWN_TITLE: ReadonlySet<View> = new Set<View>(['chat', 'widok', 'library', 
 
 /** Unter welchem Namen eine Ansicht steht — Zadania unter Kalendarz. */
 const TITLE_OF: Partial<Record<View, View>> = { tasks: 'calendar' };
-
-/** Kalendarz | Zadania — zwei Reiter, zwei Adressen. */
-function CalendarTabs({ at }: { at: 'calendar' | 'tasks' }) {
-  const t = useT();
-  return (
-    <nav className="wk-tabs mo-bar" aria-label={t('workspace.main.calendar')}>
-      <a className={at === 'calendar' ? 'wk-tab wk-tab-on' : 'wk-tab'} aria-current={at === 'calendar' ? 'page' : undefined} href={viewPath('calendar')}>{t('workspace.main.terms')}</a>
-      <a className={at === 'tasks' ? 'wk-tab wk-tab-on' : 'wk-tab'} aria-current={at === 'tasks' ? 'page' : undefined} href={viewPath('tasks')}>{t('workspace.main.tasks')}</a>
-      <Marker on={at} />
-    </nav>
-  );
-}
 
 /** Eine alte Adresse führt zur neuen — ersetzt, damit Zurück nicht im Kreis geht. */
 function Redirect({ to }: { to: string }) {
@@ -269,7 +266,7 @@ function Inside({ view, trail, desk, who, onChanged }: {
     return <Redirect to={area === undefined ? tilesPath() : viewPath('areas', area)} />;
   }
   if (view === 'calendar') return <CalendarApp who={who} trail={trail} />;
-  if (view === 'tasks') return <TasksView who={who} />;
+  if (view === 'tasks') return <TasksView who={who} open={trail[0]} />;
   if (view === 'masses') return <MassOffice who={who} trail={trail} />;
   if (view === 'bookings') return <Reservations trail={trail} />;
   if (view === 'account') return <Account who={who} trail={trail} />;
@@ -398,7 +395,7 @@ function Pages({ desk, who, trail, onClaimed }: {
     })),
     ...(moduleId === null
       ? []
-      : [{ label: module?.name ?? partLabel('form'), href: null }])
+      : [{ label: module?.name ?? t('moduleData.form.label'), href: null }])
   ]);
 
   const [wanted, setWanted] = useState('');
@@ -589,21 +586,27 @@ function Pages({ desk, who, trail, onClaimed }: {
 function PageList({ desk, who }: { desk: Desk; who: Who }) {
   const t = useT();
   const pages = desk.pages.filter((one) => one.aliasOf === null).sort((a, b) => a.path.localeCompare(b.path));
+  const [making, setMaking] = useState(false);
   return (
     <>
+      <div className="wk-actions"><button type="button" className="wk-btn" data-new-page="" onClick={() => setMaking(true)}><Icon name="plus" />{t('pageDocEdit.start.new')}</button></div>
+      {making && <NewPage who={who} onClose={() => setMaking(false)} />}
       <ul className="wk-page-list">
         {pages.map((one) => {
           const areas = one.accessAreaIds ?? [];
           return (
             <li key={one.path} data-page={one.path}>
-              <a className="wk-page-path" href={viewPath('pages', ...pageSteps(one.path))}>{one.path === '' ? 'recreatio.pl' : one.path}</a>
+              <a className="wk-page-name" href={viewPath('pages', ...pageSteps(one.path))}>
+                {pageName(one.path, one.title)}{pageName(one.path, one.title) !== one.path && one.path !== '' && <small className="wk-page-at">{one.path}</small>}
+              </a>
               {areas.length > 0 && <span className="wk-tag">{t('workspace.parts.withAccess')}</span>}
               <span className="wk-part-acts">
                 <a className="wk-link-btn" href={`#/${one.path}`}>{t('common.open')}</a>
                 <a className="wk-link-btn" href={viewPath('pages', ...pageSteps(one.path))}>{t('common.edit')}</a>
                 <ShareButton who={who} label={t('workspace.parts.share')} className="wk-link-btn"
-                  target={{ title: one.path === '' ? 'recreatio.pl' : one.path, aim: one.path === '' ? null : one.path, areaIds: areas, open: areas.length === 0 }} />
+                  target={{ title: pageName(one.path, one.title), aim: one.path === '' ? null : one.path, areaIds: areas, open: areas.length === 0 }} />
               </span>
+              <PageNotes path={one.path} />
             </li>
           );
         })}
@@ -611,5 +614,9 @@ function PageList({ desk, who }: { desk: Desk; who: Who }) {
     </>
   );
 }
+
+/* 2026-12-29 — was eine Seite ihrem Autor sagt, und eine neue Seite, die sich selbst zusammenstellt (`pages/doc`). */
+const PageNotes = later(() => import('../pages/doc/PageNotes').then((m) => m.PageNotes), null);
+const NewPage = later(() => import('../pages/doc/DocStart').then((m) => m.NewPage), null);
 
 export default Workspace;

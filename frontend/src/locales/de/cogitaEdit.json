@@ -1,7 +1,7 @@
 {
   "subject": {
     "label": "Eintrag aus einer Wissensbasis",
-    "use": "Oben auf der Seite die Wahl eines Eintrags einer Wissensbasis (◀ ▶ entlang der Liste); Bausteine „Eintragskarte“ ohne eigenen Eintrag zeigen diesen. Eine Seite für alle Figuren, Orte, Begriffe. Die Einträge sieht, wer die Basis lesen kann (öffentlicher Bereich: alle).",
+    "use": "Oben auf der Seite die Wahl eines Eintrags einer Wissensbasis (◀ ▶ entlang der Liste); Bausteine „Eintragskarte“ ohne eigenen Eintrag zeigen diesen. Eine Seite für alle Figuren, Orte, Begriffe. Die Einträge sieht, wer die Basis lesen kann (öffentliche Gruppe: alle).",
     "keyLibrary": "Kennung der Wissensbasis — ihre Einträge stehen zur Wahl",
     "keyOf": "optional: der Name einer Art (z. B. „Postać“) — nur Einträge dieser Art",
     "missing": "Wähle eine Wissensbasis.",
@@ -22,11 +22,11 @@
     "base": "Wissensbasis",
     "onlyKind": "Nur eine Art (optional)",
     "onlyKindPh": "z. B. Figur",
-    "hint": "Zur Wahl stehen die Einträge dieser Wissensbasis. Sie sieht, wer die Basis lesen kann: ist ihr Bereich öffentlich (und die Basis offen), alle — dann ist die ganze Basis öffentlich, auch Antworten auf Fragen und Entwürfe. Bausteine „Eintragskarte“ ohne eigenen Eintrag zeigen den gewählten."
+    "hint": "Zur Wahl stehen die Einträge dieser Wissensbasis. Sie sieht, wer die Basis lesen kann: ist ihre Gruppe öffentlich (und die Basis offen), alle — dann ist die ganze Basis öffentlich, auch Antworten auf Fragen und Entwürfe. Bausteine „Eintragskarte“ ohne eigenen Eintrag zeigen den gewählten."
   },
   "fromEntry": {
-    "noBaseWriting": "Es gibt keine Wissensbasis, die dieses Scriptorium nutzt, und keine in seinem Bereich — lege sie im Lexicon an.",
-    "noBaseBooks": "Es gibt keine Wissensbasis, die diese Bibliothek nutzt, und keine in ihrem Bereich — lege sie im Lexicon an.",
+    "noBaseWriting": "Es gibt keine Wissensbasis, die dieses Scriptorium nutzt, und keine in seiner Gruppe — lege sie im Lexicon an.",
+    "noBaseBooks": "Es gibt keine Wissensbasis, die diese Bibliothek nutzt, und keine in ihrer Gruppe — lege sie im Lexicon an.",
     "revisionName": "Aus der Predigt: {title}"
   },
   "entity": {

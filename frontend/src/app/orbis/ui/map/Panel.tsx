@@ -110,7 +110,7 @@ export function RegionPanel({ id, session, index, words, close, open, go }: Comm
           {look.fallen > 0 && <li><Sign kind="fallen" />{t('orbisMap.care.fallen', { count: look.fallen })}</li>}
         </ul>
       )}
-      {look.towers === 0 ? <p className="orb-say">{t('orbisMap.panel.empty')}</p> : (
+      {look.towers === 0 ? <p className="orb-say">{t(session.unread != null ? 'orbisMap.unread.some' : 'orbisMap.panel.empty')}</p> : (
         <div className="orb-actions">
           {main === 'repeat' ? <RepeatButton className="orb-main" count={questions} onClick={repeat} /> : (
             <button type="button" className="wk-btn orb-main" onClick={main === 'learn' ? learn : conquer}>

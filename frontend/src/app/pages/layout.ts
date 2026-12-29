@@ -46,8 +46,9 @@ export interface Frame {
  * Slajd (`slide`), das `slides.ts` liest. Das Raster kennt es nicht und trägt es
  * nur mit: wer einen Baustein verschiebt, nimmt seinen Hintergrund mit.
  * Ebenso (0085) seine Plätze in einer Präsentation (`show`, `presentation.ts`).
+ * 2026-12-29 — `doc`: this page is a document (`doc/docModel.ts`).
  */
-export type Layout = Partial<Record<Breakpoint, Frame>> & { readonly slide?: unknown; readonly show?: unknown; readonly lang?: Lang };
+export type Layout = Partial<Record<Breakpoint, Frame>> & { readonly slide?: unknown; readonly show?: unknown; readonly lang?: Lang; readonly doc?: unknown };
 
 /** Dieselbe Anordnung in jeder Grösse — volle Breite, der Reihe nach. */
 export function fullWidth(row: number, rowSpan: number): Layout {

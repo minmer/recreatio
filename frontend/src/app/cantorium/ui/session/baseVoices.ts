@@ -7,6 +7,7 @@
  *   mixVoiceNow(…)    how a voice a mix points at stands now: there, replaced by a newer one, gone — or nobody knows yet
  *   baseSound(…)      one for the headphones (the small copy)      baseMaster(…)   one for the mix (the lossless file; `null`: that file is gone)
  */
+import { forgetOnLeaving } from '../../../core/leaving';
 import { createContext, useContext, useMemo, useState } from 'react';
 import type { MediaRef } from '../../../cogita/schema';
 import type { Me } from '../../../core/me';
@@ -165,3 +166,8 @@ export function useBaseVoices(me: Me, studio: OpenStudio, sessionId: string, ses
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names what is heard
   }), [voices, libraries, places, failed, key, sessionId]);
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  sounds.clear();
+});

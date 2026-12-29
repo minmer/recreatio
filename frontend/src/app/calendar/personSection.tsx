@@ -7,6 +7,7 @@
  * Also the calendar's source of "last contact" (joint 6): the past ones.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useState } from 'react';
 
 import { keyOf } from '../core/dayMath';
@@ -83,11 +84,15 @@ export function appointmentsAt(refs: readonly PersonRef[], everywhere: boolean):
   if (was !== undefined && Date.now() - was.at < KEEP_MS) return was.value;
   const value = (async (): Promise<Appointments> => {
     const now = new Date();
-    const [{ occurrences }, areas, ring] = await Promise.all([
-      loadAgenda(new Date(now.getTime() - BACK_DAYS * 86_400_000), new Date(now.getTime() + AHEAD_DAYS * 86_400_000)),
+    /* The service gives at most 400 days at once (`Calendar.MaxWindow`): back and ahead are two questions. */
+    const [back, ahead, areas, ring] = await Promise.all([
+      loadAgenda(new Date(now.getTime() - BACK_DAYS * 86_400_000), now),
+      loadAgenda(now, new Date(now.getTime() + AHEAD_DAYS * 86_400_000)),
       areasNow(),
       ringNow()
     ]);
+    /* What runs just now stands in both. */
+    const occurrences = [...new Map([...back.occurrences, ...ahead.occurrences].map((o) => [`${o.itemId}|${o.occurrenceAt}`, o])).values()];
     if (ring === null) return { next: [], last: [], notLooked: [] };
     const byArea = new Map(areas.map((a) => [a.areaId, a]));
     const candidates = occurrences.filter((o) => mayName(o, refs) && o.parentItemId == null);
@@ -169,4 +174,9 @@ registerTraces({
       missing: found.notLooked
     };
   }
+});
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  held.clear();
 });

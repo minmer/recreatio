@@ -19,6 +19,7 @@
  * ins Konto mit [L6, I13].
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { ahead } from '../core/ahead';
 import { callFrom, type From } from '../core/copies';
 import { t } from '../core/i18n';
@@ -2097,3 +2098,8 @@ export async function loadReports(libraryId: string, intakePrivate: Uint8Array):
   });
   return out;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  renamers.clear(); intakes.clear();
+});

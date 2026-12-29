@@ -1,5 +1,5 @@
 {
-  "blocked": "Zablokowane po zgłoszeniu (decyduje operator serwisu)",
+  "blocked": "Zablokowane po skardze (decyduje operator serwisu)",
   "text": {
     "label": "Tekst",
     "use": "Akapity — to, co strona ma powiedzieć.",
@@ -77,7 +77,7 @@
   },
   "quotes": {
     "label": "Zbiór cytatów",
-    "use": "Cytaty z części Bibliotheca — ze źródłem (widzi je ten, kto widzi obszar biblioteki); mały kafelek pokazuje „myśl dnia”, duży — zbiór z wyszukiwaniem i wyborem źródła.",
+    "use": "Cytaty z części Bibliotheca — ze źródłem (widzi je ten, kto widzi grupę biblioteki); mały kafelek pokazuje „myśl dnia”, duży — zbiór z wyszukiwaniem i wyborem źródła.",
     "title": "Nagłówek",
     "titleHint": "np. Myśl dnia",
     "library": "Z której biblioteki",

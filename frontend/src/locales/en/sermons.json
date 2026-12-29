@@ -230,8 +230,8 @@
   "publish": {
     "target": "Where it is read",
     "chooseTarget": "— choose —",
-    "targetHint": "An edition is made there: in a public area for every visitor, in a group’s area for its members. The original with your notes stays here.",
-    "noTarget": "To give a text to others, you need a Scriptorium in another area where you can write: a public one for everyone, a group’s for its members.",
+    "targetHint": "An edition is made there: in a public group for every visitor, in another group for its members. The original with your notes stays here.",
+    "noTarget": "To give a text to others, you need a Scriptorium in another group where you can write: a public one for everyone, or one whose members should read it.",
     "makeTarget": "Open the Scriptoria",
     "waiting": "This Scriptorium does not show anything to visitors yet: its older entries wait for your decision. Letting them be seen applies to everything in it.",
     "settle": "Let visitors see this Scriptorium",

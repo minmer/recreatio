@@ -126,7 +126,7 @@ try {
   await D.settle();
   await shot('13-undo');
   const asks = (await D.evaluate('(document.querySelector("dialog[open], [role=dialog], [role=alertdialog]")?.innerText ?? "")')).replace(/\n+/g, ' | ');
-  check('before it goes it says what is lost: the one answer', /\b1 (answer|Antwort|odpowied)/.test(asks) || /(eine|jedna) /i.test(asks), asks);
+  check('before it goes it says what is lost: the one answer', /\b1 (\w+ )?(answer|Antwort|odpowied)/.test(asks) || /(eine|jedna) /i.test(asks), asks);
   await D.click({ text: lang === 'de' ? 'Wegnehmen' : lang === 'pl' ? 'Usuń' : 'Take it away' });
   await there('[data-tr="trial"]');
   await shot('14-undone');

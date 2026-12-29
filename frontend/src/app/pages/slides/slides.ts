@@ -16,11 +16,14 @@
  * Grund des Themas, nicht eine Fehlermeldung.
  */
 
+import { anchorOf } from '../anchor';
 import type { Layout } from '../layout';
 import { motionsJson, readMotions, type MotionUse } from '../motion/motion';
 import { type Layer, layersJson, readLayers, str, within } from './slideLook';
 import { texts } from '../../core/i18n';
 import { record } from '../../core/jsonKit';
+
+export { anchorInAddress, anchorOf } from '../anchor';
 
 /* -- Wie ein Slajd kommt (0084) ------------------------------------------------- */
 
@@ -342,15 +345,6 @@ export function remapSlide(slide: SlideLook, ids: ReadonlyMap<string, string>): 
 export const remapStage = remapSlide;
 
 /**
- * Wie ein Slajd als Adresse heisst — aus seinem Namen, Buchstabe für Buchstabe
- * wie im Altbestand (`partAnchor`), damit ein Verweis `#zapisy` im Text auf
- * den Slajd „Zapisy" führt.
- */
-export const anchorOf = (label: string): string =>
-  label.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l')  // i18n-ignore
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-
-/**
  * Welcher Slajd in der Adresse steht: `#/<seite>?s=3` — ab 1 gezählt, der erste
  * ohne Zahl. Hinter `?` liest die Weiche nichts mehr (`parsePath`).
  */
@@ -372,18 +366,6 @@ export function sceneInAddress(hash: string): string | null {
   if (at < 0) return null;
   const key = (new URLSearchParams(plain.slice(at + 1)).get('scena') ?? '').trim();
   return key === '' ? null : key;
-}
-
-/**
- * 0086 — DER ANKER IN DER ADRESSE: `#/<seite>#zapisy` (oder `…?s=2#zapisy`) —
- * der Teil hinter der zweiten Raute, kleingeschrieben; leer, wenn keiner da ist.
- * So führt ein Link (etwa der nach dem Absenden) auf einen Slajd nach seinem Namen.
- */
-export function anchorInAddress(hash: string): string {
-  const first = hash.indexOf('#');
-  const second = first < 0 ? -1 : hash.indexOf('#', first + 1);
-  if (second < 0) return '';
-  try { return decodeURIComponent(hash.slice(second + 1)).trim().toLowerCase(); } catch { return hash.slice(second + 1).trim().toLowerCase(); }
 }
 
 /** Die Adresse ohne ihren Anker. */

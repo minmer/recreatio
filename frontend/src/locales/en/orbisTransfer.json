@@ -20,7 +20,7 @@
   "otherErrors": { "one": "{count} more thing the import would refuse", "other": "{count} more things the import would refuse" },
   "warnings": { "one": "{count} hint from the import", "other": "{count} hints from the import" },
   "area": "Who sees the new world",
-  "publicArea": "This area is public: everybody can read the new world at once.",
+  "publicArea": "This group is public: everybody can read the new world at once.",
   "onlyMe": "only me",
   "go": "Make the Orbis world",
   "going": "Being made …",

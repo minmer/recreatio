@@ -15,6 +15,7 @@
  * ein Dienst von vorher), geht die Änderung ohne Unterschrift hinaus — der Dienst sagt dann selbst, ob er sie nimmt.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { I, NIL, O, S, type Canon } from '../core/canonical';
 import { sha256Bytes, signCanonical, toBase64Url } from '../core/crypto';
 import { t } from '../core/i18n';
@@ -179,3 +180,8 @@ export async function loadChanges(thing: string): Promise<ChangeHistory | null> 
     return null;
   }
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  known.clear();
+});

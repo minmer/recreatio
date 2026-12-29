@@ -28,8 +28,10 @@ import { PageHeader } from '../ui/PageHeader';
 import { PART_VIEWS } from './ViewParts';
 import { areasNow, useKept, useLoaded } from './viewData';
 import { AREA_PARTS, areaViewId, MINE, partDef, withInside, type PartKind, type ViewConfig } from './workspaceViews';
-import { loadDue } from '../cogita/learn';
 import { useT, type T } from '../core/i18n';
+import { useLook } from '../core/theme';
+import { Part as Section } from '../ui/trail/Trail';
+import { AreaWay, GroupPosts, TodayWay, WaitingPosts } from './TodayWay';
 
 /* -- Ein Kasten ------------------------------------------------------------------------- */
 
@@ -40,12 +42,14 @@ function Box({ title, more, wide = false, children }: {
   wide?: boolean;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <section className={wide ? 'wk-box is-wide' : 'wk-box'} aria-label={title}>
       <header className="wk-box-head">
         <h2 className="wk-box-title">{title}</h2>
         {more !== undefined && (
-          <a className="wk-box-more" href={more.href}>{more.label}<Icon name="next" /></a>
+          /* "Talk › Talk" says nothing: the way on is then simply "all". */
+          <a className="wk-box-more" href={more.href}>{more.label === title ? t('workspace.home.all') : more.label}<Icon name="next" /></a>
         )}
       </header>
       <div className="wk-box-body">{children}</div>
@@ -86,8 +90,31 @@ export function WorkspaceHome({ who, desk }: { who: Who; desk: Desk }) {
   const taker = leadsNoPage(desk);
   const now = new Date();
   /* Nauka nur, wo es etwas zu lernen gibt — ein leerer Kasten wäre Rauschen. */
-  const learning = useLoaded(() => loadDue().then((r) => r.due.length > 0), []);
+  const learning = useLoaded(() => import('../cogita/learn').then((m) => m.loadDue()).then((r) => r.due.length > 0), []);
   const p = { view: mineView(t), scope: null, who, desk } as const;
+  const look = useLook();
+
+  if (look === 'trail') {
+    return (
+      <div className="wk-teraz tw-now">
+        <PageHeader title={now.toLocaleDateString(t.locale, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toLocaleUpperCase(t.locale))}
+          meta={greeting(now, t)} actions={taker ? undefined : <NewMenu who={who} />} />
+        <div className="wk-teraz-grid">
+          <div className="wk-teraz-col">
+            <TodayWay who={who} />
+            <Part kind="tasks" mode="now" {...p} more={{ label: t('workspace.home.all'), href: viewPath('tasks') }} />
+            <Part kind="chats" mode="unread" {...p} more={{ label: VIEWS.chat, href: viewPath('chat') }} />
+          </div>
+          <div className="wk-teraz-col">
+            <Section title={partDef('alerts').label} more={{ label: t('workspace.home.setUp'), href: viewPath('account', 'widok') }}><WaitingPosts /></Section>
+            <GroupPosts who={who} />
+            {learning === true && <Part kind="learn" mode="due" {...p} more={{ label: t('app.view.learnEarlier'), href: partPath('learn') }} />}
+            {taker ? <Part kind="mypages" mode="cards" {...p} /> : <Part kind="pages" mode="list" {...p} more={{ label: VIEWS.pages, href: viewPath('pages') }} />}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="wk-teraz">
@@ -124,6 +151,25 @@ export function AreaOverview({ who, desk, area }: { who: Who; desk: Desk; area: 
   const scope: ReadonlySet<string> = new Set(withInside(areas ?? [], [area.areaId]));
   const p = { view, scope, who, desk } as const;
   const tab = (step: string) => viewPath('areas', area.areaId, step);
+  const look = useLook();
+
+  if (look === 'trail') {
+    return (
+      <div className="wk-teraz-grid tw-area">
+        <div className="wk-teraz-col">
+          <Section title={partDef('agenda').label} more={{ label: VIEWS.calendar, href: viewPath('calendar') }}><AreaWay who={who} scope={scope} /></Section>
+          <Part kind="chats" mode="all" {...p} more={{ label: VIEWS.chat, href: viewPath('chat') }} />
+          <Part kind="forms" mode="list" {...p} more={{ label: VIEWS.forms, href: viewPath('forms') }} />
+        </div>
+        <div className="wk-teraz-col">
+          <Section title={partDef('alerts').label}><WaitingPosts scope={scope} /></Section>
+          <Part kind="people" mode="list" {...p} more={{ label: t('workspace.home.people'), href: tab('osoby') }} />
+          <Part kind="pages" mode="list" {...p} />
+          <Part kind="access" mode="links" {...p} more={{ label: t('workspace.home.access'), href: tab('dostep') }} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="wk-teraz-grid">

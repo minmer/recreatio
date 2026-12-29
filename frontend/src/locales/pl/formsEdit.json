@@ -8,7 +8,7 @@
   },
   "field": {
     "noEpochKey": "Nie masz klucza tej epoki.",
-    "noFormKey": "Nie masz klucza obszaru formularza — pytania nie da się zapieczętować.",
+    "noFormKey": "Nie masz klucza grupy formularza — pytania nie da się zapieczętować.",
     "sealing": "Pieczętowanie pytania…",
     "addFailed": "Nie udało się dodać pytania.",
     "addTitle": "Dodaj pytanie",
@@ -19,14 +19,14 @@
     "kindFixed": "Wynika z tego, czego dotyczy pytanie.",
     "options": "Możliwości — jedna w wierszu",
     "required": "Wymagane",
-    "areaHintForm": "Odpowiedzi trafią do wybranego obszaru — przeczyta je tylko ten, kto ma do niego dostęp. Samo pytanie leży w obszarze pytań formularza.",
-    "areaHint": "Pytanie zostanie zapieczętowane kluczem tego obszaru — publicznie czytelne tylko, gdy obszar jest jawny.",
+    "areaHintForm": "Odpowiedzi trafią do wybranej grupy — przeczyta je tylko ten, kto ma do niej dostęp. Samo pytanie leży w grupie z pytaniami formularza.",
+    "areaHint": "Pytanie zostanie zapieczętowane kluczem tej grupy — publicznie czytelne tylko, gdy grupa jest jawna.",
     "adding": "Dodawanie…",
     "help": "Podpowiedź pod pytaniem (opcjonalnie)",
     "setByNeed": "Ustala wymaganie „{need}”.",
     "kindChange": "Rodzaj zmienisz tylko, dopóki nikt nie odpowiedział.",
     "optionsByNeed": "Możliwości — ustala je wymaganie „{need}” (zmienisz je w jego ustawieniach)",
-    "moving": "Zebrane odpowiedzi przeniosą się do nowego obszaru.",
+    "moving": "Zebrane odpowiedzi przeniosą się do nowej grupy.",
     "saveMove": "Zapisz i przenieś odpowiedzi"
   },
   "who": {
@@ -216,20 +216,20 @@
     "stepWhen": "krok „{step}\", gdy {condition}",
     "moduleWhen": "„{name}\" widać, gdy {condition}",
     "module": "moduł",
-    "roleAccess": "dostęp do jej obszarów",
+    "roleAccess": "dostęp do jej grup",
     "fillsPerson": "wypełnia osoba — przez swój link"
   },
   "qarea": {
-    "area": "obszar",
+    "area": "grupa",
     "where": "Gdzie widać pytania",
-    "label": "Pytania widać w obszarze",
+    "label": "Pytania widać w grupie",
     "public": "„{name}” — jawny: pytania przeczyta każdy, kto otworzy stronę.",
-    "private": "„{name}” — niejawny: pytania przeczyta tylko ten, kto czyta ten obszar.",
-    "answersTo": "Odpowiedzi trafiają do obszaru formularza „{name}”.",
+    "private": "„{name}” — niejawny: pytania przeczyta tylko ten, kto czyta tę grupę.",
+    "answersTo": "Odpowiedzi trafiają do grupy formularza „{name}”.",
     "move": "Przenieś pytania",
-    "why": "Odpowiedzi zawsze zostają w obszarze formularza. Pytania przenosi do innego obszaru tylko ten, kto prowadzi oba obszary.",
-    "noKey": "Nie każde pytanie da się teraz odczytać — brakuje klucza obszaru, pod którym leży.",
-    "noOwn": "Formularz nie ma jeszcze własnego obszaru.",
-    "noTarget": "Nie masz klucza obszaru, w którym mają być widoczne pytania."
+    "why": "Odpowiedzi zawsze zostają w grupie formularza. Pytania przenosi do innej grupy tylko ten, kto prowadzi obie grupy.",
+    "noKey": "Nie każde pytanie da się teraz odczytać — brakuje klucza grupy, pod którą leży.",
+    "noOwn": "Formularz nie ma jeszcze własnej grupy.",
+    "noTarget": "Nie masz klucza grupy, w której mają być widoczne pytania."
   }
 }

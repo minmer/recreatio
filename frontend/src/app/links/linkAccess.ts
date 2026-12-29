@@ -33,6 +33,7 @@
  * gibt. Ältere Links, die Bereiche direkt geben, gelten weiter.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { epochAad, joinArea, loadMembers } from '../areas/area';
 import { walkBundle, type RoleBundle } from '../roles/roleBundle';
 import {
@@ -568,3 +569,9 @@ export async function heldAreaKey(areaId: string, epoch: number): Promise<Uint8A
     return null;
   }
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  /* The link stays in this browser; what was opened with it, and with the account beside it, goes. */
+  proofCache.clear(); keysCache = null;
+});

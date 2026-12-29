@@ -13,6 +13,7 @@
  * </code>
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { fmtDate, useT } from '../../core/i18n';
@@ -215,3 +216,8 @@ export function LivePanel({ lib, me }: { lib: CogitaLibrary; me: Me }) {
     </section>
   );
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  peeks.clear();
+});

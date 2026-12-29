@@ -15,6 +15,7 @@
  * Kazanie, eine Powtórka aus dem Widok oder aus einem Feld.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import ReactFlow, { Background, Controls, type Edge, type Node, type NodeChange } from 'reactflow';
 import 'reactflow/dist/style.css';
@@ -244,6 +245,50 @@ export function EntityList({ viewId, startAt = null, onOpen, onView, onAdd, onDe
       <Marker on={view.mode} kind="subtabs" />
     </span>
   );
+  /* 2026-12-29 — a Lexicon is read: without a saved display (and without columns chosen here) the entries are a list, not a table. */
+  const asList = !design && viewId === null && view.mode === 'table' && view.columns.length === 0;
+  const kindSelect = (
+    <select value={quickKind ?? '#inne'} onChange={(e) => { if (e.target.value !== '#inne') setView(withSourceKind(view, e.target.value)); }} aria-label={t('cogitaViews.list.kind')} disabled={start !== undefined}>
+      <option value="">{t('cogitaViews.list.allKinds')}</option>
+      {lib.kinds.map((k) => <option key={k.id} value={k.id}>{k.name} ({lib.ofKind(k.id).length})</option>)}
+      {quickKind === null && <option value="#inne">{t('cogitaViews.list.otherSource')}</option>}
+    </select>
+  );
+  /* What narrows the list is said outside „Dostosuj", each with its own way off. */
+  const chips: { key: string; text: string; off: () => void }[] = [];
+  if (!design && start === undefined) {
+    if (viewId !== null) {
+      const name = typeof saved?.data.name === 'string' ? saved.data.name : t('cogitaViews.list.viewDefault');
+      chips.push({ key: 'view', text: name, off: () => onView(null) });
+    }
+    if (quickKind !== '') {
+      chips.push({ key: 'kind', text: quickKind === null ? t('cogitaViews.list.otherSource') : kind?.name ?? quickKind, off: () => setView(withSourceKind(view, '')) });
+    }
+    if (viewId === null && rule !== null && rule.items.length > 0) {
+      chips.push({ key: 'rule', text: t('cogitaViews.list.filterCount', { count: rule.items.length }), off: () => setView(withRule(view, { op: 'and', items: [] })) });
+    }
+    const more = view.steps.slice(1).filter((s) => s.type !== 'filter.rule');
+    if (viewId === null && more.length > 0) {
+      chips.push({ key: 'steps', text: t('cogitaViews.list.selectionSteps', { count: view.steps.length }), off: () => setView({ ...view, steps: view.steps.filter((s) => !more.includes(s)) }) });
+    }
+  }
+  const columnsPick = view.mode === 'table' && (
+    <details className="cg-columns">
+      <summary>{t('cogitaViews.list.columns')}</summary>
+      <div className="cg-row">
+        {chooserFields.map((f) => {
+          const on = asList ? false : columns.includes(f.key);
+          return (
+            <label key={f.key} className="pe-check">
+              <input type="checkbox" checked={on} onChange={(e) => setV({ columns: e.target.checked ? [...(asList ? [] : columns), f.key] : columns.filter((c) => c !== f.key) })} />
+              <span>{f.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </details>
+  );
+
   /* „Co pokazać" (die Auswahl) und „Jak pokazać" (die Gestalt) — getrennt gesagt, zusammen gespeichert. */
   const adjust = (
     <>
@@ -268,6 +313,7 @@ export function EntityList({ viewId, startAt = null, onOpen, onView, onAdd, onDe
       <div className="cg-adjust-part">
         <h4 className="cg-adjust-h">{t('cogitaViews.list.howToShow')}</h4>
         {layout}
+        {columnsPick}
         {view.mode === 'outline' && <OutlineSettings value={view.outline} fields={chooserFields.filter((f) => !f.key.startsWith(AXIS_COLUMN))} onChange={(outline) => setV({ outline })} />}
         {landscape && (
           <div className="cg-row" data-landscape-settings="">
@@ -294,23 +340,28 @@ export function EntityList({ viewId, startAt = null, onOpen, onView, onAdd, onDe
           {writes && viewId !== null && <button type="button" className="wk-link-btn wk-danger-link" disabled={busy} onClick={() => void removeView()}>{t('common.delete')}</button>}
         </div>
       )}
-      <div className="cg-row">
+      <div className={design ? 'cg-row' : 'cg-row cg-find'}>
         {/* 2026-10-25 — geöffnet an einem Eintrag gilt dieser eine Anfang: Suche und Rodzaj fänden nichts anderes (zurück über „Pokaż cały sposób wyświetlania”). */}
         <input type="search" value={view.query} placeholder={t('cogitaViews.list.searchEntries')} onChange={(e) => setV({ query: e.target.value })} aria-label={t('common.search')}
           disabled={start !== undefined} title={start !== undefined ? t('cogitaViews.list.searchStartTitle') : undefined} />
-        <select value={quickKind ?? '#inne'} onChange={(e) => { if (e.target.value !== '#inne') setView(withSourceKind(view, e.target.value)); }} aria-label={t('cogitaViews.list.kind')} disabled={start !== undefined}>
-          <option value="">{t('cogitaViews.list.allKinds')}</option>
-          {lib.kinds.map((k) => <option key={k.id} value={k.id}>{k.name} ({lib.ofKind(k.id).length})</option>)}
-          {quickKind === null && <option value="#inne">{t('cogitaViews.list.otherSource')}</option>}
-        </select>
-        {!design && (
-          <select value={viewId ?? ''} onChange={(e) => onView(e.target.value === '' ? null : e.target.value)} aria-label={t('cogitaViews.list.display')}>
-            <option value="">{t('cogitaViews.list.allEntries')}</option>
-            {lib.docs('view').map((v) => <option key={v.id} value={v.id}>{typeof v.data.name === 'string' ? v.data.name : t('cogitaViews.list.viewDefault')}</option>)}
-          </select>
-        )}
+        {design && kindSelect}
         {/* 2026-10-25 — in der Struktura zählt der Baum (er nennt seine Schritte selbst), nicht das Ende der Auswahl. */}
-        {view.mode !== 'outline' && <span className="cg-muted">{t('cogitaViews.list.count', { count: list.length })}</span>}
+        {design && view.mode !== 'outline' && <span className="cg-muted">{t('cogitaViews.list.count', { count: list.length })}</span>}
+        {!design && (
+          <details className="cg-adjust" open={adjustOpen.get(dKey) === true || undefined} onToggle={(e) => { adjustOpen.set(dKey, e.currentTarget.open); }}>
+            <summary>{t('cogitaViews.list.adjust')}</summary>
+            <div className="cg-adjust-part cg-adjust-source">
+              <label className="wk-field"><span>{t('cogitaViews.list.kind')}</span>{kindSelect}</label>
+              <label className="wk-field"><span>{t('cogitaViews.list.display')}</span>
+                <select value={viewId ?? ''} onChange={(e) => onView(e.target.value === '' ? null : e.target.value)}>
+                  <option value="">{t('cogitaViews.list.allEntries')}</option>
+                  {lib.docs('view').map((v) => <option key={v.id} value={v.id}>{typeof v.data.name === 'string' ? v.data.name : t('cogitaViews.list.viewDefault')}</option>)}
+                </select>
+              </label>
+            </div>
+            {adjust}
+          </details>
+        )}
         {!design && writes && onAdd !== undefined && <button type="button" className="wk-btn" onClick={onAdd}><Icon name="plus" />{t('common.add')}</button>}
         {!design && (writes || viewId !== null) && (
           <MenuButton label={t('cogitaViews.list.moreMenu')} items={[
@@ -324,11 +375,16 @@ export function EntityList({ viewId, startAt = null, onOpen, onView, onAdd, onDe
           ]} />
         )}
       </div>
-      {design ? adjust : (
-        <details className="cg-adjust" open={adjustOpen.get(dKey) === true || undefined} onToggle={(e) => { adjustOpen.set(dKey, e.currentTarget.open); }}>
-          <summary>{t('cogitaViews.list.adjust')}</summary>
-          {adjust}
-        </details>
+      {design && adjust}
+      {!design && (chips.length > 0 || view.query.trim() !== '') && (
+        <div className="cg-row cg-chips" data-filters={chips.length}>
+          {chips.map((c) => (
+            <button key={c.key} type="button" className="cg-chip" data-filter={c.key} aria-label={t('cogitaViews.list.removeFilter', { name: c.text })} onClick={c.off}>
+              <span>{c.text}</span><Icon name="x" />
+            </button>
+          ))}
+          {view.mode !== 'outline' && <span className="cg-muted">{t('cogitaViews.list.count', { count: list.length })}</span>}
+        </div>
       )}
       {failed !== null && <p className="wk-error">{failed}</p>}
       {start !== undefined && viewId !== null && (
@@ -340,8 +396,9 @@ export function EntityList({ viewId, startAt = null, onOpen, onView, onAdd, onDe
       )}
       {picked.size > 0 && <SelectionBar ids={picked} total={list.length} onAll={() => setPicked(new Set(list.map((e) => e.id)))} onClear={() => setPicked(new Set())} onKept={setPicked} />}
       {wants && knowing === null && <p className="cg-muted" data-knowing-wait="">{t('cogitaViews.list.countingKnowing')}</p>}
-      {view.mode === 'table' && <Table list={list} picked={picked} onPick={setPicked} columns={columns} sort={view.sort} onSort={(key) => setV({ sort: view.sort?.key === key ? { key, dir: view.sort.dir === 1 ? -1 : 1 } : { key, dir: 1 } })} onOpen={onOpen}
-        onColumns={(cols) => setV({ columns: cols })} kindFields={chooserFields} label={label} vlib={vlib} />}
+      {view.mode === 'table' && asList && <ReadingList list={list} picked={picked} onPick={setPicked} onOpen={onOpen} />}
+      {view.mode === 'table' && !asList && <Table list={list} picked={picked} onPick={setPicked} columns={columns} sort={view.sort} onSort={(key) => setV({ sort: view.sort?.key === key ? { key, dir: view.sort.dir === 1 ? -1 : 1 } : { key, dir: 1 } })} onOpen={onOpen}
+        kindFields={chooserFields} label={label} vlib={vlib} />}
       {view.retired.map((line) => <p key={line} className="wk-warn">{line}</p>)}
       {view.mode === 'matrix' && matrix === null && <p className="cg-muted">{t('cogitaViews.list.matrixHint')}</p>}
       {view.mode === 'matrix' && matrix !== null && (
@@ -406,34 +463,13 @@ export function EntityList({ viewId, startAt = null, onOpen, onView, onAdd, onDe
   );
 }
 
-function Table({ list, picked, onPick, columns, sort, onSort, onOpen, onColumns, kindFields, label, vlib }: {
-  list: readonly Entity[];
-  picked: ReadonlySet<string>;
-  onPick: (next: ReadonlySet<string>) => void;
-  columns: readonly string[];
-  sort: { key: string; dir: 1 | -1 } | null;
-  onSort: (key: string) => void;
-  onOpen: (id: string) => void;
-  onColumns: (cols: string[]) => void;
-  kindFields: readonly { key: string; label: string }[];
-  /** 2026-10-22 (Schritt 10) — der Name einer Spalte, die kein Feld ist (eine Achse). */
-  label: (key: string) => string | undefined;
-  /** 2026-10-30 — die Baza mit der Kenntnis des Betrachters (Spalten „Znajomość", „Kiedy powtórzyć"). */
-  vlib: ViewLib;
-}) {
-  const t = useT();
-  const { lib } = useCtx();
-  const look = lib.look;
-  const [page, setPage] = useState(0);
-  const per = 100;
-  const arrow = (key: string) => (sort?.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : '');
-
-  /*
-    2026-10-18 — WÄHLEN MIT DER MAUS: das Kästchen, Strg+Klick (eins dazu),
-    Umschalt+Klick (alles dazwischen), Ziehen über die Kästchen (viele auf
-    einmal); auf dem Telefon langes Drücken. Ist schon etwas gewählt, wählt
-    ein Klick auf eine Zeile — statt sie zu öffnen.
-  */
+/*
+  2026-10-18 — WÄHLEN MIT DER MAUS: das Kästchen, Strg+Klick (eins dazu),
+  Umschalt+Klick (alles dazwischen), Ziehen über die Kästchen (viele auf
+  einmal); auf dem Telefon langes Drücken. Ist schon etwas gewählt, wählt
+  ein Klick auf eine Zeile — statt sie zu öffnen. Table and reading list alike.
+*/
+function useRowPick(list: readonly Entity[], picked: ReadonlySet<string>, onPick: (next: ReadonlySet<string>) => void, onOpen: (id: string) => void) {
   const [anchor, setAnchor] = useState<string | null>(null);
   const painting = useRef<boolean | null>(null);
   const holding = useRef<number | null>(null);
@@ -455,35 +491,136 @@ function Table({ list, picked, onPick, columns, sort, onSort, onOpen, onColumns,
     const [x, y] = a <= b ? [a, b] : [b, a];
     return list.slice(Math.max(0, x), y + 1).map((e) => e.id);
   };
-  const rowClick = (ev: MouseEvent, id: string) => {
-    if (held.current) { held.current = false; return; }
-    if (ev.shiftKey) { mark(between(id), true); return; }
-    if (ev.ctrlKey || ev.metaKey || choosing) { mark([id], !picked.has(id)); setAnchor(id); return; }
-    onOpen(id);
-  };
-  const rowKey = (k: KeyboardEvent, id: string) => {
-    if (k.key === ' ') { k.preventDefault(); mark([id], !picked.has(id)); setAnchor(id); }
-    else if (k.key === 'Enter') { if (choosing) mark([id], !picked.has(id)); else onOpen(id); }
-  };
   const stopHold = () => { if (holding.current !== null) { window.clearTimeout(holding.current); holding.current = null; } };
-  const pageRows = list.slice(page * per, page * per + per);
+  /** What a row (a table line, a list line) does with mouse, keys and finger. */
+  const row = (id: string) => ({
+    onClick: (ev: MouseEvent) => {
+      if (held.current) { held.current = false; return; }
+      if (ev.shiftKey) { mark(between(id), true); return; }
+      if (ev.ctrlKey || ev.metaKey || choosing) { mark([id], !picked.has(id)); setAnchor(id); return; }
+      onOpen(id);
+    },
+    onKeyDown: (k: KeyboardEvent) => {
+      if (k.key === ' ') { k.preventDefault(); mark([id], !picked.has(id)); setAnchor(id); }
+      else if (k.key === 'Enter') { if (choosing) mark([id], !picked.has(id)); else onOpen(id); }
+    },
+    onMouseDown: (ev: MouseEvent) => { if (ev.shiftKey) ev.preventDefault(); },
+    onMouseEnter: () => { if (painting.current !== null) mark([id], painting.current); },
+    onPointerDown: (ev: { pointerType: string }) => {
+      if (ev.pointerType !== 'touch') return;
+      stopHold();
+      held.current = false;
+      holding.current = window.setTimeout(() => { held.current = true; mark([id], true); setAnchor(id); navigator.vibrate?.(15); }, 500);
+    },
+    onPointerUp: stopHold, onPointerLeave: stopHold, onPointerCancel: stopHold,
+    onContextMenu: (ev: MouseEvent) => { if (held.current) ev.preventDefault(); }
+  });
+  /** The box of a row: pressing it starts painting over the others. */
+  const box = (id: string) => ({
+    onMouseDown: (ev: MouseEvent) => { ev.preventDefault(); const on = !picked.has(id); painting.current = on; mark([id], on); setAnchor(id); },
+    onClick: (ev: MouseEvent) => ev.stopPropagation()
+  });
+  return { choosing, mark, row, box };
+}
+
+const PER_PAGE = 100;
+
+function Pages({ page, setPage, total }: { page: number; setPage: (next: number) => void; total: number }) {
+  const t = useT();
+  if (total <= PER_PAGE) return null;
+  return (
+    <div className="cg-row">
+      <button type="button" className="wk-link-btn" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('cogitaViews.list.earlier')}</button>
+      <span className="cg-muted">{t('cogitaViews.list.range', { from: page * PER_PAGE + 1, to: Math.min(total, page * PER_PAGE + PER_PAGE), total })}</span>
+      <button type="button" className="wk-link-btn" disabled={(page + 1) * PER_PAGE >= total} onClick={() => setPage(page + 1)}>{t('cogitaViews.list.later')}</button>
+    </div>
+  );
+}
+
+/** What an entry says about itself in a line or two: its definition, else the first text that is not its name. */
+function firstSaid(lib: ReturnType<typeof useCtx>['lib'], entity: Entity): string {
+  const fields = fieldsOf(entity, lib.look);
+  const long = fields.filter((f) => f.type === 'text' || f.type === 'markup');
+  const order = [...fields.filter((f) => f.key === 'definition'), ...long, ...fields.filter((f) => f.type === 'line')];
+  const name = lib.label(entity);
+  for (const f of order) {
+    const text = fieldText(lib.spoken(entity), f, lib.spokenLook, 0, false, true);
+    if (text !== '' && text !== name && text !== lib.labelTex(entity)) return clipTex(text, 220);
+  }
+  return '';
+}
+
+/** 2026-12-29 — the entries of a Lexicon as something to read: the name, under it what it says; the kind only where there are several. */
+function ReadingList({ list, picked, onPick, onOpen }: {
+  list: readonly Entity[];
+  picked: ReadonlySet<string>;
+  onPick: (next: ReadonlySet<string>) => void;
+  onOpen: (id: string) => void;
+}) {
+  const t = useT();
+  const { lib } = useCtx();
+  const [at, setPage] = useState(0);
+  const page = Math.min(at, Math.max(0, Math.ceil(list.length / PER_PAGE) - 1));
+  const { choosing, row, box } = useRowPick(list, picked, onPick, onOpen);
+  const severalKinds = useMemo(() => new Set(list.map((e) => e.kinds.join())).size > 1, [list]);
+  return (
+    <div className="cg">
+      {choosing && <p className="cg-muted cg-select-hint">{t('cogitaViews.list.selectHint')}</p>}
+      <ul className={choosing ? 'cg-lex is-choosing' : 'cg-lex'}>
+        {list.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE).map((e) => {
+          const says = firstSaid(lib, e);
+          const on = picked.has(e.id);
+          const { onMouseEnter, ...line } = row(e.id);
+          return (
+            <li key={e.id} className={on ? 'cg-lex-row is-picked' : 'cg-lex-row'} onMouseEnter={onMouseEnter}>
+              <span className="cg-lex-pick" {...box(e.id)}>
+                <input type="checkbox" checked={on} tabIndex={-1} aria-label={t('cogitaViews.list.selectOne', { name: lib.label(e) })}
+                  onClick={(ev) => ev.preventDefault()} onChange={() => undefined} />
+              </span>
+              <div className="cg-lex-body" role="button" tabIndex={0} aria-pressed={choosing ? on : undefined} {...line}>
+                <span className="cg-lex-head">
+                  <strong><TexText text={lib.labelTex(e)} /></strong>
+                  {lib.tell(e) !== '' && <span className="cg-muted"> · {lib.tell(e)}</span>} <OriginTag id={e.id} />
+                  {severalKinds && <span className="cg-lex-kind">{e.kinds.map((k) => lib.kind(k)?.name ?? k).join(', ')}</span>}
+                </span>
+                {says !== '' && <span className="cg-lex-says"><TexText text={says} /></span>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <Pages page={page} setPage={setPage} total={list.length} />
+    </div>
+  );
+}
+
+function Table({ list, picked, onPick, columns, sort, onSort, onOpen, kindFields, label, vlib }: {
+  list: readonly Entity[];
+  picked: ReadonlySet<string>;
+  onPick: (next: ReadonlySet<string>) => void;
+  columns: readonly string[];
+  sort: { key: string; dir: 1 | -1 } | null;
+  onSort: (key: string) => void;
+  onOpen: (id: string) => void;
+  kindFields: readonly { key: string; label: string }[];
+  /** 2026-10-22 (Schritt 10) — der Name einer Spalte, die kein Feld ist (eine Achse). */
+  label: (key: string) => string | undefined;
+  /** 2026-10-30 — die Baza mit der Kenntnis des Betrachters (Spalten „Znajomość", „Kiedy powtórzyć"). */
+  vlib: ViewLib;
+}) {
+  const t = useT();
+  const { lib } = useCtx();
+  const look = lib.look;
+  const [page, setPage] = useState(0);
+  const arrow = (key: string) => (sort?.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : '');
+  const { choosing, mark, row, box } = useRowPick(list, picked, onPick, onOpen);
+  const pageRows = list.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
   const pageIds = pageRows.map((e) => e.id);
   const allOnPage = pageIds.length > 0 && pageIds.every((id) => picked.has(id));
 
   return (
     <div className="cg">
-      <p className="cg-muted cg-select-hint">{t('cogitaViews.list.selectHint')}</p>
-      <details>
-        <summary>{t('cogitaViews.list.columns')}</summary>
-        <div className="cg-row">
-          {kindFields.map((f) => (
-            <label key={f.key} className="pe-check">
-              <input type="checkbox" checked={columns.includes(f.key)} onChange={(e) => onColumns(e.target.checked ? [...columns, f.key] : columns.filter((c) => c !== f.key))} />
-              <span>{f.label}</span>
-            </label>
-          ))}
-        </div>
-      </details>
+      {choosing && <p className="cg-muted cg-select-hint">{t('cogitaViews.list.selectHint')}</p>}
       <div className="cg-table-wrap">
         <table className="cg-table">
           <thead>
@@ -496,20 +633,8 @@ function Table({ list, picked, onPick, columns, sort, onSort, onOpen, onColumns,
           </thead>
           <tbody>
             {pageRows.map((e) => (
-              <tr key={e.id} className={`is-link${picked.has(e.id) ? ' is-picked' : ''}`} aria-selected={picked.has(e.id)} tabIndex={0}
-                onClick={(ev) => rowClick(ev, e.id)} onKeyDown={(k) => rowKey(k, e.id)}
-                onMouseDown={(ev) => { if (ev.shiftKey) ev.preventDefault(); }}
-                onMouseEnter={() => { if (painting.current !== null) mark([e.id], painting.current); }}
-                onPointerDown={(ev) => {
-                  if (ev.pointerType !== 'touch') return;
-                  stopHold();
-                  holding.current = window.setTimeout(() => { held.current = true; mark([e.id], true); setAnchor(e.id); navigator.vibrate?.(15); }, 500);
-                }}
-                onPointerUp={stopHold} onPointerLeave={stopHold} onPointerCancel={stopHold}
-                onContextMenu={(ev) => { if (held.current) ev.preventDefault(); }}>
-                <td className="cg-pick-cell"
-                  onMouseDown={(ev) => { ev.preventDefault(); const on = !picked.has(e.id); painting.current = on; mark([e.id], on); setAnchor(e.id); }}
-                  onClick={(ev) => ev.stopPropagation()}>
+              <tr key={e.id} className={`is-link${picked.has(e.id) ? ' is-picked' : ''}`} aria-selected={picked.has(e.id)} tabIndex={0} {...row(e.id)}>
+                <td className="cg-pick-cell" {...box(e.id)}>
                   <input type="checkbox" checked={picked.has(e.id)} tabIndex={-1} aria-label={t('cogitaViews.list.selectOne', { name: lib.label(e) })}
                     onClick={(ev) => ev.preventDefault()} onChange={() => undefined} />
                 </td>
@@ -526,13 +651,7 @@ function Table({ list, picked, onPick, columns, sort, onSort, onOpen, onColumns,
           </tbody>
         </table>
       </div>
-      {list.length > per && (
-        <div className="cg-row">
-          <button type="button" className="wk-link-btn" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>{t('cogitaViews.list.earlier')}</button>
-          <span className="cg-muted">{t('cogitaViews.list.range', { from: page * per + 1, to: Math.min(list.length, page * per + per), total: list.length })}</span>
-          <button type="button" className="wk-link-btn" disabled={(page + 1) * per >= list.length} onClick={() => setPage((p) => p + 1)}>{t('cogitaViews.list.later')}</button>
-        </div>
-      )}
+      <Pages page={page} setPage={setPage} total={list.length} />
     </div>
   );
 }
@@ -692,3 +811,8 @@ function OutlineSettings({ value, fields, onChange }: { value: OutlineDisplay | 
     </div>
   );
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  drafts.clear(); adjustOpen.clear();
+});

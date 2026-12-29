@@ -51,6 +51,7 @@ import { type CalendarRow, type ItemKind, safeLink, setPeople, setProgramParent 
 import { calendarLabel } from './calendarLabel';
 import type { CalEvent } from './calendarModel';
 import { ProgramOf } from './EventDetails';
+import { EventLinks } from './EventLinks';
 import type { EventTarget } from './EventDialog';
 import { dutyOf, peopleWord, capital } from './eventWords';
 import { PeoplePicker, type Pinned, useAreaPeople } from './PeoplePicker';
@@ -106,6 +107,9 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
 }) {
   const t = useT();
   const recent = useRecent('calendar.cal');
+  /* Something was typed or chosen: following a link would lose it, so it asks. */
+  const touched = useRef(false);
+  const calendarRow = useRef<HTMLDivElement | null>(null);
   const item: OpenedItem | undefined = target.at === 'event' ? target.event.item : undefined;
   const occurrence = item?.occurrence;
   const series = occurrence?.series;
@@ -529,6 +533,8 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
     calendarOptions.unshift({ value: calendarId, label: calendarLabel(areas, calendar), mine: calendar.areaId === personal?.areaId });
   }
 
+  const landing = calendarOptions.find((o) => o.value === calendarId);
+
   const heading = item === undefined ? (NEW_TITLE.has(kind) ? t(`calendarApp.editor.newTitle.${kind}`) : t('calendarApp.editor.newTitle.appointment'))
     : kind === 'appointment' || kind === 'task' ? t('calendarApp.kindWord.appointment') : capital(t(`calendarApp.itemLabel.${kind}`));
 
@@ -539,7 +545,8 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
         <RecordsPanel me={me} item={item} start={start} calendar={calendar} lists={lists} writer onChanged={onSaved} />
       )}
 
-      <form className="wk-form wk-ev-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className="wk-form wk-ev-form" onSubmit={(e) => { e.preventDefault(); void save(); }}
+        onChange={() => { touched.current = true; }}>
         {repeating && (
           <div className="wk-ev-scoperow">
             <span className="wk-ev-scope-q">{t('calendarApp.editor.youChange')}</span>
@@ -575,6 +582,20 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
           onChange={(e) => setTitle(e.target.value)} />
         {kind === 'devotion' && <datalist id="wk-devotion-names">{devotionNames().map((n) => <option key={n} value={n} />)}</datalist>}
         {liturgy && !onlyTime && <p className="wk-hint">{t('calendarApp.editor.publicHint')}</p>}
+        {/* 2026-12-29 — a new one: where it lands, before anything else is asked; the choice itself stands below. */}
+        {item === undefined && landing !== undefined && (
+          <p className="wk-ev-lands" data-ev-lands="">
+            <span>{landing.mine && landing.label === t('calendarApp.editor.onlyMe') ? t('calendarApp.editor.landsMine')
+              : rich(t('calendarApp.editor.lands', { calendar: landing.label }), { b: (s, key) => <strong key={key}>{s}</strong> })}</span>
+            {calendarOptions.length > 1 && (
+              <button type="button" className="wk-link-btn" onClick={() => {
+                const choice = calendarRow.current?.querySelector<HTMLElement>('select, button[aria-pressed="true"]');
+                calendarRow.current?.scrollIntoView({ block: 'center' });
+                choice?.focus({ preventScroll: true });
+              }}>{t('common.change')}</button>
+            )}
+          </p>
+        )}
 
         {/* KIEDY — der Tag, von–bis; der Tag des Endes nur, wenn er ein anderer ist. */}
         <div className="wk-ev-row">
@@ -657,7 +678,7 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
 
         {/* KALENDARZ — er sagt, wer den Termin sieht (0058). */}
         {!onlyTime && (
-          <div className="wk-ev-row">
+          <div className="wk-ev-row" ref={calendarRow}>
             <Icon name="calendar" />
             <div className="wk-ev-body">
               {calendarOptions.length <= 1 ? (
@@ -903,6 +924,12 @@ export function Editor({ me, areas, calendars, scope: allowed, target, events, o
           )}
         </div>
       </form>
+
+      {/* What goes with it — below the actions, so that it never moves a field when it arrives. */}
+      {occurrence !== undefined && (
+        <EventLinks me={me} areas={areas} areaId={occurrence.areaId} chatId={occurrence.chatId ?? null} topicId={occurrence.topicId ?? null}
+          unsaved={() => touched.current} />
+      )}
     </Modal>
   );
 }

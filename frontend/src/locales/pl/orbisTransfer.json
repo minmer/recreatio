@@ -20,7 +20,7 @@
   "otherErrors": { "one": "{count} inną rzecz import by odrzucił", "few": "{count} inne rzeczy import by odrzucił", "many": "{count} innych rzeczy import by odrzucił", "other": "{count} innej rzeczy import by odrzucił" },
   "warnings": { "one": "{count} wskazówka importu", "few": "{count} wskazówki importu", "many": "{count} wskazówek importu", "other": "{count} wskazówki importu" },
   "area": "Kto widzi nowy świat",
-  "publicArea": "Ten obszar jest publiczny: nowy świat od razu przeczyta każdy.",
+  "publicArea": "Ta grupa jest publiczna: nowy świat od razu przeczyta każdy.",
   "onlyMe": "tylko ja",
   "go": "Utwórz świat w Orbis",
   "going": "Tworzenie…",

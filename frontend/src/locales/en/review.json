@@ -6,9 +6,9 @@
   "signIn": "Sign in and unlock your keys to read the review log.",
   "off": "The review log is not available yet: the service has to be updated first.",
   "gone": "This collection cannot be read here.",
-  "locked": "The review log cannot be opened yet. It starts, or opens again, as soon as someone who writes in this area and holds its earlier keys opens it.",
-  "readOnly": "You can read the log. Only those who write in this area add to it.",
-  "noKey": "Since somebody left the area, new records need a new key, and this device does not have what it takes to make it. Another author can do it by opening this page.",
+  "locked": "The review log cannot be opened yet. It starts, or opens again, as soon as someone who writes in this group and holds its earlier keys opens it.",
+  "readOnly": "You can read the log. Only those who write in this group add to it.",
+  "noKey": "Since somebody left the group, new records need a new key, and this device does not have what it takes to make it. Another author can do it by opening this page.",
   "unread": {
     "one": "{count} collection that towers refer to cannot be read here. Changes in it are not noticed.",
     "other": "{count} collections that towers refer to cannot be read here. Changes in them are not noticed."
@@ -117,6 +117,6 @@
     "body": "Do this only if no other author can open the log. What was sealed with the lost key stays closed for good, and reservations made with it run out by themselves.",
     "yes": "Begin anew",
     "done": "The review log begins anew.",
-    "no": "That was not possible here: this device has no key of the area, or somebody else was faster."
+    "no": "That was not possible here: this device has no key of the group, or somebody else was faster."
   }
 }

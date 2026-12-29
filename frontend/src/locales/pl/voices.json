@@ -26,11 +26,11 @@
     "copy": "Link do tego wyboru",
     "copied": "Link skopiowany. Otwiera pieśń z tymi głosami.",
     "copiedWithout": "Link skopiowany, bez głosów z twojego kręgu. Zostają między wami.",
-    "copiedMembers": "Link skopiowany. Otworzy go tylko ten, kto może czytać ten obszar."
+    "copiedMembers": "Link skopiowany. Otworzy go tylko ten, kto może czytać tę grupę."
   },
   "page": {
     "closed": "Tej pieśni nie da się tu otworzyć",
-    "closedNote": "Już jej tu nie ma albo należy do obszaru, którego nie możesz czytać."
+    "closedNote": "Już jej tu nie ma albo należy do grupy, której nie możesz czytać."
   },
   "consent": {
     "refused": "Głos zostaje wewnątrz, dopóki ta osoba się nie zgodzi. Opublikuj go w Cantorium, tam aplikacja o to zapyta.",

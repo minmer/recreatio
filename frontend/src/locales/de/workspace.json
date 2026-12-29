@@ -1,5 +1,26 @@
 {
+  "way": {
+    "ahead": "Was kommt",
+    "noneAhead": "In den nächsten drei Monaten ist kein Termin.",
+    "label": "Heute",
+    "here": "Du bist hier",
+    "until": "bis {time}",
+    "nextStop": "Nächster Halt {far}",
+    "running": "Läuft gerade",
+    "restFree": "Der Rest des Tages ist frei",
+    "tomorrowFree": "Nichts geplant",
+    "moreToday": {
+      "one": "heute noch {count} weiterer Termin",
+      "other": "heute noch {count} weitere Termine"
+    },
+    "moreThen": {
+      "one": "und {count} weiterer",
+      "other": "und {count} weitere"
+    },
+    "groups": "Deine Wege"
+  },
   "alert": {
+    "keys": {"label":"Warten auf Einlass","says":"Personen, denen deine App den Schlüssel nicht geben konnte."},
     "forms": {
       "label": "Neue Anmeldungen",
       "says": "Jemand hat ein Formular geschickt — zum Durchsehen."
@@ -176,10 +197,10 @@
       "label": "nur eine Angabe aus dem Export: der Name der Art (der Import ändert ihn nicht)"
     },
     "usageTitle": "Wie die App diese Daten nutzt",
-    "usage": "- Zwei Stellen lesen das: die Glocke (Liste und Zahl) und die Liste „Wartet auf dich“ — auf der Seite Jetzt und in der Übersicht jedes Bereichs. Beide zeigen die Arten in dieser Reihenfolge und lassen ausgeschaltete weg.\n- Die Zahl an der Glocke zählt nur eingeschaltete Arten, die in ihr zählen („Zählt an der Glocke“).\n- Die Übersicht eines Bereichs nimmt aus der Liste nur, was zu diesem Bereich und den Bereichen darin gehört; Aufgaben, Beitritte per Link und Wiederholungen stehen nur auf der Seite Jetzt und in der Glocke, „Termine heute“ nur auf den Seiten (die Glocke lädt sie nicht).\n- Die Zahlen selbst kommen aus einer Abfrage nach Neuem — aus dem, worauf du Zugriff hast. Die Einstellung ändert sie nicht, markiert nichts als durchgesehen und betrifft keine anderen Personen.\n- Systembenachrichtigungen stellt jedes Gerät selbst ein („Auf diesem Gerät“) — eine hier ausgeschaltete Art kann sich dort weiter melden.",
+    "usage": "- Zwei Stellen lesen das: die Glocke (Liste und Zahl) und die Liste „Wartet auf dich“ — auf der Seite Jetzt und in der Übersicht jeder Gruppe. Beide zeigen die Arten in dieser Reihenfolge und lassen ausgeschaltete weg.\n- Die Zahl an der Glocke zählt nur eingeschaltete Arten, die in ihr zählen („Zählt an der Glocke“).\n- Die Übersicht einer Gruppe nimmt aus der Liste nur, was zu dieser Gruppe und ihren Untergruppen gehört; Aufgaben, Beitritte per Link und Wiederholungen stehen nur auf der Seite Jetzt und in der Glocke, „Termine heute“ nur auf den Seiten (die Glocke lädt sie nicht).\n- Die Zahlen selbst kommen aus einer Abfrage nach Neuem — aus dem, worauf du Zugriff hast. Die Einstellung ändert sie nicht, markiert nichts als durchgesehen und betrifft keine anderen Personen.\n- Systembenachrichtigungen stellt jedes Gerät selbst ein („Auf diesem Gerät“) — eine hier ausgeschaltete Art kann sich dort weiter melden.",
     "title": "Ansicht — Benachrichtigungen als JSON (\"{format}\", Version {version})",
     "short": "Ansicht (Benachrichtigungen)",
-    "text": "Was die Glocke und die Liste „Wartet auf dich“ auf der Seite Jetzt (und in der Übersicht eines Bereichs) zeigen — welche Arten und in welcher Reihenfolge. Die Einstellung gehört zum Konto (im Browser versiegelt) und gilt auf jedem Gerät. In der App: „Benachrichtigungen“ (Glocke → „Einstellungen“ oder Jetzt → „Wartet auf dich“ → „Einstellen“, #/workspace/account/widok) → „Benachrichtigungen als JSON“.\nDer Aufbau der Seite Jetzt und der Übersicht eines Bereichs ist fest (seit 2026-10-16): es gibt keine eigenen Ansichten, Teile oder Anzeigeweisen zum Einstellen — darum stehen sie nicht in diesem Format. Die Einstellungen „Auf diesem Gerät“ (Systembenachrichtigungen) hat jedes Gerät selbst — auch ausserhalb des Formats.\nWas der Import tut:\n- Zuerst zeigt er einen Plan (neue Reihenfolge, was eingeschaltet, was ausgeschaltet wird); gespeichert wird erst nach „Importieren“.\n- Arten aus dem Dokument kommen an den Anfang der Liste, in seiner Reihenfolge; \"on\" schaltet ein oder aus. Arten, die im Dokument fehlen, stehen dahinter — in der bisherigen Reihenfolge, ein- oder ausgeschaltet wie bisher. Es genügt also, die zu nennen, die oben stehen sollen.\n- Eine unbekannte und eine wiederholte Art — eine Warnung, übersprungen. Er löscht nichts; neue Arten legt er nicht an (die kennt die App).\nGib EIN JSON-Objekt zurück, ohne Kommentare.\n\nDokument:\n{top}\n\nEintrag (ein Element in \"alerts\"):\n{alert}\n\nArten (\"kind\"), in der vorgegebenen Reihenfolge:\n{kinds}\n\nBeispiel (Kanzlei: Anmeldungen und Reservierungen oben, Wiederholungen aus):\n{sample}",
+    "text": "Was die Glocke und die Liste „Wartet auf dich“ auf der Seite Jetzt (und in der Übersicht einer Gruppe) zeigen — welche Arten und in welcher Reihenfolge. Die Einstellung gehört zum Konto (im Browser versiegelt) und gilt auf jedem Gerät. In der App: „Benachrichtigungen“ (Glocke → „Einstellungen“ oder Jetzt → „Wartet auf dich“ → „Einstellen“, #/workspace/account/widok) → „Benachrichtigungen als JSON“.\nDer Aufbau der Seite Jetzt und der Übersicht einer Gruppe ist fest (seit 2026-10-16): es gibt keine eigenen Ansichten, Teile oder Anzeigeweisen zum Einstellen — darum stehen sie nicht in diesem Format. Die Einstellungen „Auf diesem Gerät“ (Systembenachrichtigungen) hat jedes Gerät selbst — auch ausserhalb des Formats.\nWas der Import tut:\n- Zuerst zeigt er einen Plan (neue Reihenfolge, was eingeschaltet, was ausgeschaltet wird); gespeichert wird erst nach „Importieren“.\n- Arten aus dem Dokument kommen an den Anfang der Liste, in seiner Reihenfolge; \"on\" schaltet ein oder aus. Arten, die im Dokument fehlen, stehen dahinter — in der bisherigen Reihenfolge, ein- oder ausgeschaltet wie bisher. Es genügt also, die zu nennen, die oben stehen sollen.\n- Eine unbekannte und eine wiederholte Art — eine Warnung, übersprungen. Er löscht nichts; neue Arten legt er nicht an (die kennt die App).\nGib EIN JSON-Objekt zurück, ohne Kommentare.\n\nDokument:\n{top}\n\nEintrag (ein Element in \"alerts\"):\n{alert}\n\nArten (\"kind\"), in der vorgegebenen Reihenfolge:\n{kinds}\n\nBeispiel (Kanzlei: Anmeldungen und Reservierungen oben, Wiederholungen aus):\n{sample}",
     "kind": "{label}: {says}",
     "kindCounts": "{label}: {says} Zählt an der Glocke.",
     "sampleLabel": "Kanzlei: Anmeldungen und Reservierungen oben",
@@ -314,7 +335,7 @@
     "insideOptional": "Innerhalb einer Gruppe (optional)",
     "inside": "Innerhalb einer Gruppe",
     "standalone": "— eigenständig —",
-    "pageUnder": "Seite mit dem Formular — unter der Adresse",
+    "pageUnder": "Seite mit dem Formular, sofort für alle sichtbar — unter der Adresse",
     "noPage": "— ohne Seite (Formular später hinzufügen) —",
     "slugFallback": "veranstaltung",
     "start": "Beginn",

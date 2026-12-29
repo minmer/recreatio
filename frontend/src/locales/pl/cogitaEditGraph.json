@@ -55,7 +55,7 @@
     "add": "+ możliwość"
   },
   "media": {
-    "noKey": "Nie masz klucza tego obszaru.",
+    "noKey": "Nie masz klucza tej grupy.",
     "uploadFailed": "Nie udało się wgrać pliku.",
     "remove": "usuń plik",
     "uploading": "Wgrywanie…"

@@ -7,18 +7,18 @@
     "beside": "{name} · {area}"
   },
   "studios": {
-    "lede": "A recording studio per area: sessions, takes and mixes, sealed like everything in the area.",
+    "lede": "A recording studio per group: sessions, takes and mixes, sealed like everything in the group.",
     "none": "No studio yet.",
     "rowMeta": "{area} · changed {date}",
     "readOnly": "read only",
     "createFirst": "Found a Cantorium",
     "createAnother": "Found another Cantorium",
-    "onePerArea": "One studio per area. Everyone who reads the area sees its studio.",
+    "onePerArea": "One studio per group. Everyone who reads the group sees its studio.",
     "whoSees": "Who sees it",
-    "onlyMeNew": "Only me (a private area is made)",
+    "onlyMeNew": "Only me (a private group is made)",
     "onlyMe": "Only me",
     "onlyYou": "Only you",
-    "area": "Area",
+    "area": "Group",
     "create": "Found the Cantorium"
   },
   "home": {
@@ -52,8 +52,8 @@
     "sessionMenu": "More: {title}",
     "deleteTitle": "Delete “{title}”?",
     "deleteBody": {
-      "one": "The session, its tracks, its mix and {count} take are deleted for everyone in the area.",
-      "other": "The session, its tracks, its mix and {count} takes are deleted for everyone in the area."
+      "one": "The session, its tracks, its mix and {count} take are deleted for everyone in the group.",
+      "other": "The session, its tracks, its mix and {count} takes are deleted for everyone in the group."
     }
   },
   "newSession": {
@@ -112,10 +112,10 @@
     "title": "New session from a score in Bibliotheca",
     "meta": "{title} · {label}",
     "none": "This score was not found in the libraries you can read.",
-    "noStudio": "The area “{area}” has no Cantorium yet.",
+    "noStudio": "The group “{area}” has no Cantorium yet.",
     "found": "Found the Cantorium of “{area}”",
     "other": "Or use another studio of yours",
-    "nowhere": "You have no studio where you may write. Ask someone who writes in the area to found one."
+    "nowhere": "You have no studio where you may write. Ask someone who writes in the group to found one."
   },
   "session": {
     "untitled": "Untitled session",
@@ -244,7 +244,7 @@
     "editSinger": "Edit the singer",
     "singerName": "Name",
     "child": "This is a child",
-    "childNote": "Outside this area a child’s voice never has a name.",
+    "childNote": "Outside this group a child’s voice never has a name.",
     "another": "Another singer for this voice",
     "anotherFor": "Another singer for {voice}",
     "lies": { "one": "This take lies {where} than chosen.", "other": "These {count} takes lie {where} than chosen." },

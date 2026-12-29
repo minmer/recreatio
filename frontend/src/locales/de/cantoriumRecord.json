@@ -1,7 +1,7 @@
 {
   "record": {
     "phone": "Ein Telefon nimmt grobe Takes auf: gut für Ideen und zum Üben. Für das Studio nimm einen Computer mit Kopfhörern.",
-    "readOnly": "Du kannst hier zuhören; Aufnehmen braucht Schreibrecht im Bereich.",
+    "readOnly": "Du kannst hier zuhören; Aufnehmen braucht Schreibrecht in der Gruppe.",
     "record": "Take {n} auf {name} aufnehmen",
     "stop": "Stopp",
     "recording": "{name} wird aufgenommen…",
@@ -56,8 +56,8 @@
     "remove": "Die Spur entfernen",
     "removeTitle": "„{name}“ entfernen?",
     "removeBody": {
-      "one": "Die Spur und ihr {count} Take werden für alle im Bereich gelöscht.",
-      "other": "Die Spur und ihre {count} Takes werden für alle im Bereich gelöscht."
+      "one": "Die Spur und ihr {count} Take werden für alle in der Gruppe gelöscht.",
+      "other": "Die Spur und ihre {count} Takes werden für alle in der Gruppe gelöscht."
     }
   },
   "lanes": {
@@ -75,7 +75,7 @@
     "usePlay": "Diesen Take spielen",
     "menu": "Mehr: Take {n}",
     "deleteTitle": "Take {n} löschen?",
-    "deleteBody": "Sein Audio wird für alle im Bereich gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteBody": "Sein Audio wird für alle in der Gruppe gelöscht. Das lässt sich nicht rückgängig machen.",
     "analysis": {
       "queued": "Analyse wartet",
       "running": "wird analysiert",

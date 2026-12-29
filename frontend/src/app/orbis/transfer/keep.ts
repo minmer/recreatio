@@ -6,6 +6,7 @@
  * and a sealed file with the way from every old id to the new one.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { newId } from '../../core/ids';
 import { isObject, str } from '../../core/jsonKit';
 import { t } from '../../core/i18n';
@@ -431,3 +432,8 @@ export async function undo(ring: Ring, layer: Layer): Promise<{ readonly ok: tru
   if (above.length > 0) return { ok: false, message: t('orbisTransfer.fault.above', { names: above.join(', ') }) };
   try { await deleteLibrary(layer.library); return { ok: true }; } catch (e) { return { ok: false, message: e instanceof Error ? e.message : String(e) }; }
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  ways.clear();
+});

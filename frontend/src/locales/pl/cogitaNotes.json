@@ -15,7 +15,7 @@
     }
   },
   "failed": "Nie udało się. Spróbuj ponownie za chwilę.",
-  "private": "Widzisz to tylko Ty. Leży w Twoim własnym obszarze i nigdy nie pojawia się w wyszukiwaniu, na listach, w nauce ani na mapie.",
+  "private": "Widzisz to tylko Ty. Leży w Twojej własnej grupie i nigdy nie pojawia się w wyszukiwaniu, na listach, w nauce ani na mapie.",
   "trace": "Notatka: {text}",
   "who": {
     "label": "Kim jest dla mnie",

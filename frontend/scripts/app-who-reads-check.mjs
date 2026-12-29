@@ -239,11 +239,15 @@ try {
   assert.equal(m.tIn('en', 'shell.nav.block.pair', { a: 'Forms', b: 'Pages' }), 'Forms and pages'.replace('pages', 'Pages'));
   ok('the block takes its name from what is in it: a parish, an office, „Forms and Pages", or no heading for one thing');
   const frame = await readFile(join(process.cwd(), 'src/app/shell/WorkspaceFrame.tsx'), 'utf8');
-  for (const place of ['people', 'areas', 'home', 'calendar', 'chat', 'sms', 'lamps', 'contacts', 'sprawy', 'modules', 'addresses']) assert.ok(frame.includes(`entry('${place}'`), `the menu lost ${place}`);
+  for (const place of ['people', 'areas', 'home', 'calendar', 'chat', 'sms', 'sprawy']) assert.ok(frame.includes(`entry('${place}'`), `the menu lost ${place}`);
   for (const place of ['wspolnoty', 'roles']) assert.ok(!frame.includes(`entry('${place}'`), `${place} is replaced by Groups in the menu`);
   assert.match(frame, /spot\.view === 'wspolnoty' \|\| spot\.view === 'roles'\) return 'areas'/);
-  const groupsPage = await readFile(join(process.cwd(), 'src/app/areas/Areas.tsx'), 'utf8');
-  assert.ok(groupsPage.includes("viewPath('wspolnoty')") && groupsPage.includes("viewPath('roles')"), 'the Groups page leads to Communities and Roles');
+  /* Rare entries stand under "More tools" in the account (THINGS 7.13). */
+  const more = await readFile(join(process.cwd(), 'src/app/account/MoreTools.tsx'), 'utf8');
+  for (const place of ['lamps', 'modules', 'addresses']) assert.ok(more.includes(`viewPath('${place}')`), `"More tools" lost ${place}`);
+  /* SMS, contacts, bookings, the register, communities and roles are choices inside their places (shell/places.ts). */
+  const places = await readFile(join(process.cwd(), 'src/app/shell/places.ts'), 'utf8');
+  assert.ok(["['chat', 'sms']", "['people', 'contacts', 'registry']", "['areas', 'wspolnoty', 'roles']", "['calendar', 'tasks', 'bookings', 'masses']"].every((one) => places.includes(one)), 'the Groups page leads to Communities and Roles');
   ok('„Groups" replaces Areas, Communities and Roles; their old addresses still open and light up Groups; the Groups page leads on');
 
   /* -- 8. The words -------------------------------------------------------------------------------------------------- */

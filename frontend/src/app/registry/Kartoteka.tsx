@@ -13,6 +13,7 @@
  * hier, im Browser, der die Kartoteka ganz hält.
  */
 
+import { useHeld } from '../importPage/held';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
@@ -88,6 +89,8 @@ export function Kartoteka({ who, trail }: { who: Who; trail: readonly string[] }
 
 function Registry({ area, ring }: { area: AreaRow; ring: Ring }) {
   const [tab, setTab] = useState<Tab>('addresses');
+  const held = useHeld();
+  useEffect(() => { if (held?.id === 'registry') setTab('import'); }, [held]);
   const [places, setPlaces] = useState<readonly Place[] | null>(null);
   const [households, setHouseholds] = useState<readonly Household[]>([]);
   const [mayWrite, setMayWrite] = useState(false);

@@ -15,6 +15,8 @@ import '../../src/app/ui/ui.css';
 import { MemoryStore } from '../../src/app/cogita/memoryBase';
 import { setAppLang } from '../../src/app/core/i18n';
 import type { DraftPart } from '../../src/app/pages/page';
+/* The real page loads its kinds first (`pages/parts/catalog.ts`); here they are all there. */
+import '../../src/app/pages/parts/registry';
 import { sermonShowcasePart } from '../../src/app/pages/parts/sermonShowcase';
 import { PageParts } from '../../src/app/pages/PageParts';
 import { PageSlides } from '../../src/app/pages/slides/PageSlides';

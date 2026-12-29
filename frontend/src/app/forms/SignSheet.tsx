@@ -21,6 +21,7 @@
  * Seiten.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -458,3 +459,8 @@ export function SignSheetButton({ formId, values, submittedAt, when = 'needed', 
     </>
   );
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  opened.clear();
+});

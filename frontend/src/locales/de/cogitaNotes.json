@@ -15,7 +15,7 @@
     }
   },
   "failed": "Das hat nicht geklappt. Versuche es gleich noch einmal.",
-  "private": "Nur Du siehst das. Es liegt in Deinem eigenen Bereich und erscheint nie in Suchen, Listen, beim Lernen oder auf der Karte.",
+  "private": "Nur Du siehst das. Es liegt in Deiner eigenen Gruppe und erscheint nie in Suchen, Listen, beim Lernen oder auf der Karte.",
   "trace": "Notiz: {text}",
   "who": {
     "label": "Wer ist das für mich",

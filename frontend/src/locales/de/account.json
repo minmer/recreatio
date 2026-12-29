@@ -28,7 +28,10 @@
       "other": "{count} Geräte"
     },
     "transfer": "Datenübertragung",
-    "transferSub": "Daten von vor Änderungen der Plattform — in die heutige Form"
+    "transferSub": "Daten von vor Änderungen der Plattform — in die heutige Form",
+    "filled": "{filled} von {total}",
+    "lookGroup": "Sprache und Aussehen",
+    "more": "Weiteres"
   },
   "security": {
     "title": "Sicherheit und Schlüssel",
@@ -36,7 +39,7 @@
     "point": {
       "password": "<b>Das Passwort bleibt auf dem Gerät.</b> Der Browser berechnet daraus einen Schlüssel; zum Dienst geht nur der Nachweis, dass du es kennst.",
       "browser": "<b>Daten werden im Browser verschlüsselt.</b> Namen, Bezeichnungen, Nachrichten und Antworten kommen schon verschlüsselt beim Dienst an.",
-      "access": "<b>Zugang ist ein Schlüssel.</b> Wer den Schlüssel eines Bereichs hat, liest seine Daten; Zugang geben reicht den Schlüssel weiter, Entziehen ersetzt ihn durch einen neuen.",
+      "access": "<b>Zugang ist ein Schlüssel.</b> Wer den Schlüssel einer Gruppe hat, liest ihre Daten; Zugang geben reicht den Schlüssel weiter, Entziehen ersetzt ihn durch einen neuen.",
       "link": "<b>Auch ein Link ist ein Schlüssel.</b> Wer einen Link hat, sieht nur, wohin er führt — und nur, bis du ihn zurückziehst.",
       "lost": "<b>Das Passwort lässt sich nicht wiederherstellen.</b> Ohne es öffnet niemand, auch kein Administrator, deine Schlüssel."
     },
@@ -79,11 +82,11 @@
     "onlyYou": "Achtung — nur du hast die Schlüssel dazu.",
     "groups": "Diese Gruppen werden mit dem Konto <b>gelöscht</b> — mit Kalendern, Aufgaben und Gesprächen:",
     "orphans": "Das bleibt, aber niemand öffnet oder führt es mehr:",
-    "orphanArea": "Bereich „{name}“",
+    "orphanArea": "Gruppe „{name}“",
     "orphanRole": "Rolle „{name}“",
     "noName": "ohne Namen",
     "giveAccess": "Wenn sie weiter funktionieren sollen, gib zuerst jemandem Zugang.",
-    "controllers": "Diese Datenverantwortlichen gelten dann nicht mehr — Formulare, Reservierungen und Gespräche dieser Bereiche nehmen nichts an, bis jemand eine neue benennt:",
+    "controllers": "Diese Datenverantwortlichen gelten dann nicht mehr — Formulare, Reservierungen und Gespräche dieser Gruppen nehmen nichts an, bis jemand eine neue benennt:",
     "typeLogin": "Gib den Namen des Kontos ein: <b>{login}</b>",
     "password": "Passwort",
     "go": "Konto für immer löschen",
@@ -116,17 +119,17 @@
     "whoGot": "Wer es bekommen hat",
     "nobody": "Niemand.",
     "withdrawing": "Wird zurückgezogen…",
-    "noAreaKey": "Du hältst den Schlüssel dieses Bereichs nicht — die Angabe wurde dort nicht freigegeben.",
-    "underPublic": "für alle lesbar: der Schlüssel dieses Bereichs ist öffentlich — zurückziehen",
+    "noAreaKey": "Du hältst den Schlüssel dieser Gruppe nicht — die Angabe wurde dort nicht freigegeben.",
+    "underPublic": "für alle lesbar: der Schlüssel dieser Gruppe ist öffentlich — zurückziehen",
     "publicWarn": {
       "one": "{count} Abschrift für alle lesbar",
       "other": "{count} Abschriften für alle lesbar"
     },
     "withdraw": "Zurückziehen",
-    "shareTo": "Mit einem Bereich teilen",
+    "shareTo": "Mit einer Gruppe teilen",
     "sharing": "Wird geteilt…",
     "share": "Teilen",
-    "shareNote": "Der Wert wird mit dem Schlüssel dieses Bereichs versiegelt — in einem eigenen Umschlag, nur für ihn. Einem fremden Bereich gibt man Daten über sein Formular, nicht hier.",
+    "shareNote": "Der Wert wird mit dem Schlüssel dieser Gruppe versiegelt — in einem eigenen Umschlag, nur für sie. Einer fremden Gruppe gibt man Daten über ihr Formular, nicht hier.",
     "enter": "Eintragen"
   },
   "personsJson": {
@@ -155,7 +158,7 @@
     "rewrapFailed": "Umpacken hat nicht geklappt.",
     "allCurrent": "Alles ist schon in der heutigen Form.",
     "rsaTotal": "Antworten in RSA-Umschlägen in der ganzen Datenbank: {count}",
-    "lead": "Die Plattform ist auf die heutige Form der Daten umgestiegen. Übrig sind Antworten, die noch in RSA-Umschlägen unter dem Schlüssel eines anderen Bereichs liegen — dieser Browser packt sie unter den Schlüssel der Kanzlei um. Nichts ändert, wer was sieht.",
+    "lead": "Die Plattform ist auf die heutige Form der Daten umgestiegen. Übrig sind Antworten, die noch in RSA-Umschlägen unter dem Schlüssel einer anderen Gruppe liegen — dieser Browser packt sie unter den Schlüssel der Kanzlei um. Nichts ändert, wer was sieht.",
     "unlockWhy": "Dieser Browser packt die Antworten um — das Passwort wird gebraucht.",
     "toMove": "Zu übertragen",
     "rsaTitle": "Antworten in RSA-Umschlägen",
@@ -188,7 +191,7 @@
       "id": "Kennung der Person aus dem Export (erforderlich) — daran erkennt der Import, wessen Angaben er ändert; nur Personen dieses Kontos",
       "name": "nur eine Angabe aus dem Export: der Name der Person (Rolle) — der Import ändert ihn nicht",
       "shared": "nur eine Angabe aus dem Export: wem welches Feld gegeben wurde, z. B. {\"phone\": [\"Pfarrei St. Josef\"]} — geteilt und zurückgezogen wird in „Meine Angaben“",
-      "sharedField": "wem das Feld „{label}“ gegeben wurde — Namen der Bereiche"
+      "sharedField": "wem das Feld „{label}“ gegeben wurde — Namen der Gruppen"
     },
     "field": {
       "given_name": "{label} (bis {max} Zeichen)",
@@ -200,9 +203,9 @@
       "nickname": "{label} — wie man dich ruft (bis {max} Zeichen)"
     },
     "usageTitle": "Wie die App diese Daten nutzt",
-    "usage": "- Die Angaben liegen an der Rolle der Person, jedes Feld einzeln, versiegelt mit ihrem Schlüssel: öffnen kann sie nur, wer den Schlüssel dieser Person hat (meist nur du). Der Dienst weiss nur, welche Felder ausgefüllt sind.\n- Vor- und Nachname (fehlen sie — der Spitzname) sind der Name der Person in der App: so nennen sie deine Rollen und Listen, und so sind die Nachrichten unterschrieben, die du in Gesprächen sendest.\n- Ein Bereich bekommt ein Feld nur, wenn du es ihm gibst („Meine Angaben“): die Kopie ist mit dem Schlüssel des Bereichs versiegelt und jeder mit Zugang zum Bereich liest sie — z. B. nimmt die Liste der Personen des Bereichs Vor- und Nachname daraus.\n- Ein Formular, das für diese Person ausgefüllt wird, trägt die Antworten auf Fragen nach Vorname, Nachname, Telefon, Geburtsdatum, Adresse, E-Mail und Spitzname selbst ein. Schon gesendete Anmeldungen ändert der Import nicht.\n- Geteiltes zieht man in „Meine Angaben“ zurück („Wer es bekommen hat“): der Bereich verliert die Kopie, aber was jemand schon gelesen hat, lässt sich nicht zurücknehmen.",
+    "usage": "- Die Angaben liegen an der Rolle der Person, jedes Feld einzeln, versiegelt mit ihrem Schlüssel: öffnen kann sie nur, wer den Schlüssel dieser Person hat (meist nur du). Der Dienst weiss nur, welche Felder ausgefüllt sind.\n- Vor- und Nachname (fehlen sie — der Spitzname) sind der Name der Person in der App: so nennen sie deine Rollen und Listen, und so sind die Nachrichten unterschrieben, die du in Gesprächen sendest.\n- Eine Gruppe bekommt ein Feld nur, wenn du es ihr gibst („Meine Angaben“): die Kopie ist mit dem Schlüssel der Gruppe versiegelt und jeder mit Zugang zur Gruppe liest sie — z. B. nimmt die Liste der Personen der Gruppe Vor- und Nachname daraus.\n- Ein Formular, das für diese Person ausgefüllt wird, trägt die Antworten auf Fragen nach Vorname, Nachname, Telefon, Geburtsdatum, Adresse, E-Mail und Spitzname selbst ein. Schon gesendete Anmeldungen ändert der Import nicht.\n- Geteiltes zieht man in „Meine Angaben“ zurück („Wer es bekommen hat“): die Gruppe verliert die Kopie, aber was jemand schon gelesen hat, lässt sich nicht zurücknehmen.",
     "title": "Meine Angaben als JSON (\"{format}\", Version {version})",
-    "text": "Angaben der Personen, die dieses Konto führt: Vorname, Nachname, Telefon, Geburtsdatum, Adresse, E-Mail, Spitzname (Konto, #/workspace/account → unter „Meine Angaben“ → „Meine Angaben als JSON“). Jedes Feld wird im Browser einzeln versiegelt — mit dem Schlüssel der Person — und einzeln geteilt.\nWas der Import tut:\n- Zuerst zeigt er einen Plan der Änderungen; gespeichert wird erst nach „Importieren“.\n- Er ändert nur Felder der Personen dieses Kontos, die durch \"id\" aus dem Export genannt sind. Personen ohne \"id\" oder mit fremder \"id\" überspringt er (Warnung) — er legt keine Personen oder Konten an und ändert nie die Angaben anderer.\n- Ein Feld mit neuem Wert wird gespeichert; derselbe Wert — keine Änderung. Eine Änderung aktualisiert auch die Kopien in Bereichen, denen das Feld schon gegeben wurde (der Plan nennt sie); neuen Bereichen gibt er nichts.\n- Leerer Text (\"\") und null löschen nicht: das Feld bleibt, wie es war (gelöscht wird es in „Meine Angaben“, mitsamt dem Geteilten).\n- Ein Wert in falscher Gestalt (z. B. Datum, E-Mail, Telefon) — Warnung, Feld übersprungen.\nGib EIN JSON-Objekt zurück, ohne Kommentare.\n\nDokument:\n{top}\n\nPerson (ein Element in \"persons\"):\n{person}\n\nBeispiel:\n{sample}",
+    "text": "Angaben der Personen, die dieses Konto führt: Vorname, Nachname, Telefon, Geburtsdatum, Adresse, E-Mail, Spitzname (Konto, #/workspace/account → unter „Meine Angaben“ → „Meine Angaben als JSON“). Jedes Feld wird im Browser einzeln versiegelt — mit dem Schlüssel der Person — und einzeln geteilt.\nWas der Import tut:\n- Zuerst zeigt er einen Plan der Änderungen; gespeichert wird erst nach „Importieren“.\n- Er ändert nur Felder der Personen dieses Kontos, die durch \"id\" aus dem Export genannt sind. Personen ohne \"id\" oder mit fremder \"id\" überspringt er (Warnung) — er legt keine Personen oder Konten an und ändert nie die Angaben anderer.\n- Ein Feld mit neuem Wert wird gespeichert; derselbe Wert — keine Änderung. Eine Änderung aktualisiert auch die Kopien in Gruppen, denen das Feld schon gegeben wurde (der Plan nennt sie); neuen Gruppen gibt er nichts.\n- Leerer Text (\"\") und null löschen nicht: das Feld bleibt, wie es war (gelöscht wird es in „Meine Angaben“, mitsamt dem Geteilten).\n- Ein Wert in falscher Gestalt (z. B. Datum, E-Mail, Telefon) — Warnung, Feld übersprungen.\nGib EIN JSON-Objekt zurück, ohne Kommentare.\n\nDokument:\n{top}\n\nPerson (ein Element in \"persons\"):\n{person}\n\nBeispiel:\n{sample}",
     "sampleLabel": "Meine Angaben (eine Person)",
     "problem": {
       "date": "kein Datum \"JJJJ-MM-TT\" (von 1900 bis heute)",

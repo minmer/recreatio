@@ -27,6 +27,9 @@ const WORDS: Record<string, number> = {
 /** Stämme — gebeugt steht der Tag in „we wtorki", „w środy", „piątkami". */
 const STEMS: readonly (readonly [string, number])[] = [
   ['niedziel', 0], ['poniedzia', 1], ['wtor', 2], ['środ', 3], ['sród', 3], ['srod', 3], // i18n-ignore
+  /* 2026-12-29 — German and English, written out: a short „Do" would be the Polish „do". */
+  ['montag', 1], ['dienstag', 2], ['mittwoch', 3], ['donnerstag', 4], ['freitag', 5], ['samstag', 6], ['sonnabend', 6], ['sonntag', 0], // i18n-ignore
+  ['monday', 1], ['tuesday', 2], ['wednesday', 3], ['thursday', 4], ['friday', 5], ['saturday', 6], ['sunday', 0],
   ['czwart', 4], ['piąt', 5], ['piat', 5], ['sobot', 6] // i18n-ignore
 ];
 
@@ -44,7 +47,7 @@ function dayOf(word: string): number | null {
  */
 export function weekdaysIn(label: string): ReadonlySet<number> {
   const lower = label.toLowerCase();
-  if (/\bcodziennie\b/u.test(lower)) return new Set([0, 1, 2, 3, 4, 5, 6]);
+  if (/\b(?:codziennie|täglich|daily|every day)\b/u.test(lower)) return new Set([0, 1, 2, 3, 4, 5, 6]);
 
   const found: { day: number; at: number; end: number }[] = [];
   for (const match of lower.matchAll(/\p{L}+/gu)) {

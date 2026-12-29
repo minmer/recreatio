@@ -29,6 +29,7 @@
  * Pure apart from `performance.now()` and `requestAnimationFrame` in the hooks.
  */
 
+import { forgetOnLeaving } from '../../../core/leaving';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 export interface LoopRegion {
@@ -282,3 +283,8 @@ export function usePlayhead(tr: SessionTransport, draw: (t: number) => void): vo
     return () => { off(); if (frame !== 0) cancelAnimationFrame(frame); };
   }, [tr]);
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  for (const one of transports.values()) one.stop(); transports.clear();
+});

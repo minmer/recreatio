@@ -1,0 +1,64 @@
+{
+  "notReached": "Nie udało się tego teraz wczytać.",
+  "nothing": "W tej chwili nie ma tu nic do zobaczenia.",
+  "now": "teraz",
+  "cancelled": "Odwołane",
+  "over": "Już się odbyło",
+  "after": "Jak było",
+  "newWindow": "otwiera się w nowym oknie",
+  "file": "Plik",
+  "picture": "Zdjęcie {n}",
+  "pictures": {
+    "one": "Pokaż {count} zdjęcie",
+    "few": "Pokaż {count} zdjęcia",
+    "many": "Pokaż {count} zdjęć",
+    "other": "Pokaż {count} zdjęcia"
+  },
+  "masses": {
+    "title": "Msze święte",
+    "none": "bez Mszy",
+    "intentions": "Z intencjami i na inne tygodnie"
+  },
+  "ahead": {
+    "title": "Przed nami",
+    "then": "potem {day}",
+    "more": {
+      "one": "Pokaż jeszcze {count}",
+      "few": "Pokaż jeszcze {count}",
+      "many": "Pokaż jeszcze {count}",
+      "other": "Pokaż jeszcze {count}"
+    }
+  },
+  "kinds": {
+    "event": "Przed nami",
+    "group": "Nasze grupy",
+    "organisation": "Parafie i organizacje",
+    "course": "Kursy",
+    "school": "Szkoły",
+    "class": "Klasy"
+  },
+  "program": {
+    "title": "Program"
+  },
+  "contact": {
+    "title": "Kontakt",
+    "map": "Pokaż na mapie"
+  },
+  "hours": {
+    "title": "Godziny kancelarii",
+    "today": "dzisiaj",
+    "open": "teraz otwarte",
+    "todayAt": "dzisiaj {hours}"
+  },
+  "form": {
+    "title": "Zapisy",
+    "join": "Zapisz się",
+    "open": "zapisy trwają",
+    "closed": "Zapisy są zamknięte."
+  },
+  "none": {
+    "empty": "W tej chwili nic w tym nie ma.",
+    "gone": "Tego już nie ma.",
+    "unset": "Jeszcze nic nie wybrano."
+  }
+}

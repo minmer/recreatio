@@ -13,7 +13,7 @@
   "againstEmpty": "Gegen einen leeren Stand geprüft: Form, Werte und Zusammenhang des Dokuments werden geprüft; ob genannte Kennungen existieren, zeigt erst die Vorschau in der App.",
   "againstNewPage": "Als neue Seite geprüft (wie die Vorschau der Seite); eine bestehende Seite behält, was das Dokument nicht nennt.",
   "formAsPage": "Das Formularmodul wird als Seite mit diesem einen Modul geprüft.",
-  "againstNewArea": "Als neuer Bereich geprüft, den du leitest, unter einer Beispieladresse.",
+  "againstNewArea": "Als neue Gruppe geprüft, die du leitest, unter einer Beispieladresse.",
   "communityRead": "Der Baum der Gemeinschaft lässt sich ohne Fehler lesen.",
   "communityNote": "Geprüft, wie das Dokument gelesen wird; was es an einer bestehenden Gemeinschaft ändern würde, zeigt die Vorschau in der App.",
   "sampleWork": "Für ein Beispielwerk geprüft (die App nimmt das gewählte Werk).",

@@ -38,6 +38,8 @@ interface HeldLink {
   /** Sein Name, sobald bekannt — damit die Liste ihn auch ohne Netz nennt. */
   readonly label: string | null;
   readonly at: number;
+  /** 2026-12-29 — somebody went in with it here: its first page is not needed again. */
+  readonly entered?: boolean;
 }
 
 function read(): HeldLink[] {
@@ -71,7 +73,7 @@ function rememberLink(token: string, aim: string | null, label?: string | null):
   const held = read();
   const was = held.find((one) => one.token === token);
   write([
-    { token, aim: aim ?? was?.aim ?? null, label: label ?? was?.label ?? null, at: Date.now() },
+    { token, aim: aim ?? was?.aim ?? null, label: label ?? was?.label ?? null, at: Date.now(), ...(was?.entered === true ? { entered: true } : {}) },
     ...held.filter((one) => one.token !== token)
   ]);
 }
@@ -84,6 +86,16 @@ export function nameLink(token: string, label: string | null): void {
     window.localStorage.setItem(SLOT, JSON.stringify(held.map((one) => (one.token === token ? { ...one, label } : one))));
   } catch { /* nichts */ }
 }
+
+/** Went in with it, here. No news to anybody: what the link opens is the same. */
+export function markLinkEntered(token: string): void {
+  const held = read();
+  if (!held.some((one) => one.token === token && one.entered !== true)) return;
+  try {
+    window.localStorage.setItem(SLOT, JSON.stringify(held.map((one) => (one.token === token ? { ...one, entered: true } : one))));
+  } catch { /* then the page is shown once more */ }
+}
+export const linkEntered = (token: string): boolean => read().some((one) => one.token === token && one.entered === true);
 
 export const heldLinks = (): readonly HeldLink[] => [...read()].sort((a, b) => b.at - a.at);
 

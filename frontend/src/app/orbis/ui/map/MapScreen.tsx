@@ -188,7 +188,13 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
       {session.older != null && <Suspense fallback={null}><OlderState stack={session.older} reopen={again ?? (() => undefined)} /></Suspense>}
       {session.trouble !== null && <p className="wk-warn orb-trouble" role="status">{session.trouble.text}</p>}
       {session.trouble === null && session.computing && <p className="wk-note orb-trouble" role="status">{t('orbisRun.computing')}</p>}
-      {index.ids.length === 0 ? (
+      {session.unread != null && index.ids.length > 0 && session.trouble === null && <p className="wk-warn orb-trouble" role="status">{t('orbisMap.unread.some')} {session.unread.text}</p>}
+      {index.ids.length === 0 && session.unread != null ? (
+        <div className="wk-box wk-box-empty" role="alert" data-orb-unread="">
+          <p>{t('orbisMap.unread.text')} {session.unread.text}</p>
+          {again !== undefined && <button type="button" className="wk-btn" onClick={again}>{t('orbisMap.page.again')}</button>}
+        </div>
+      ) : index.ids.length === 0 ? (
         <div className="wk-box wk-box-empty">
           <p>{t('orbisMap.empty.text')}</p>
           {session.writes && <button type="button" className="wk-btn" onClick={() => open('author')}>{t('orbisMap.empty.add')}</button>}

@@ -106,9 +106,9 @@
     "removing": "Fragen der Anforderung werden entfernt…",
     "stays": "Frage {id} bleibt: {why}.",
     "reading": "Formular wird gelesen…",
-    "unread": "Einige Fragen dieses Formulars lassen sich nicht lesen — die Anforderung könnte sie doppeln. Öffne das Formular mit dem Schlüssel seines Bereichs.",
-    "noTarget": "Wähle zuerst den Bereich, in den die Antworten gehen — ohne ihn entstehen die Fragen der Anforderung nicht.",
-    "noArea": "Das Formular hat noch keinen eigenen Bereich — setze ihn im Reiter „Einstellungen“; unter seinem Schlüssel liegen Aufbau und Logik der Anforderung.",
+    "unread": "Einige Fragen dieses Formulars lassen sich nicht lesen — die Anforderung könnte sie doppeln. Öffne das Formular mit dem Schlüssel seiner Gruppe.",
+    "noTarget": "Wähle zuerst die Gruppe, in die die Antworten gehen — ohne sie entstehen die Fragen der Anforderung nicht.",
+    "noArea": "Das Formular hat noch keine eigene Gruppe — setze sie im Reiter „Einstellungen“; unter ihrem Schlüssel liegen Aufbau und Logik der Anforderung.",
     "restoring": "Fragen werden wiederhergestellt…",
     "missing": "Nicht entstandene Fragen der Anforderung: {count} — versuch es noch einmal oder füge sie von Hand hinzu.",
     "savingNeeds": "Anforderungen des Formulars werden gespeichert…",
@@ -127,10 +127,10 @@
     "needFailed": "Anforderung „{need}“: {why}.",
     "turnedOff": "Anforderung „{need}“ ausgeschaltet.",
     "offFailed": "Ausschalten fehlgeschlagen",
-    "mainNoArea": "das Hauptformular hat keinen eigenen Bereich",
+    "mainNoArea": "das Hauptformular hat keine eigene Gruppe",
     "stepNoPassword": "ohne Passwort lässt sich der Schritt nicht versiegeln",
     "stepsUnread": "nicht alle Schritte lassen sich lesen",
-    "noFormKey": "kein Schlüssel des Formularbereichs",
+    "noFormKey": "kein Schlüssel der Formulargruppe",
     "stepHelp": "Der Koordinator hakt ab, wenn er den unterschriebenen Ausdruck bekommt."
   }
 }

@@ -16,7 +16,7 @@
 import { t } from '../../core/i18n';
 import { text, type RawConfig } from '../part';
 import { later } from '../../ui/later';
-import { readWays, waysFromOld, type WaySetting } from '../../cogita/choose/chooseModel';
+import { readWays, waysFromOld, type WaySetting } from '../../cogita/choose/wayItems';
 import { defineTextPart, field, texts, withTexts } from './partTexts';
 import { cogitaPlayPart } from './play';
 

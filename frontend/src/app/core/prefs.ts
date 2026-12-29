@@ -18,6 +18,7 @@
  * letzten Änderung — nicht bei jedem Klick eine Runde zum Dienst.
  */
 
+import { forgetOnLeaving } from './leaving';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { callFrom, wasCopy, type From } from './copies';
@@ -412,3 +413,8 @@ export function useRemembered(scope: string, fallback: string): [string, (value:
 
   return [snapshot.values[scope] ?? fallback, (value: string) => setValue(scope, value), ready];
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  forget();
+});

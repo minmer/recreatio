@@ -3,12 +3,12 @@
     "desktop": "Computer",
     "tablet": "Tablet",
     "mobile": "Phone",
-    "otherArea": "another area",
+    "otherArea": "another group",
     "screenSize": "Screen size",
     "hint": "Drag a module onto the grid. The edges of the selected module change its size.",
     "empty": "The page has no module yet. Drag the first one from the list above.",
     "todo": "to fill in",
-    "audienceTitle": "Only people from this area see this module",
+    "audienceTitle": "Only people from this group see this module",
     "audienceOnly": "only: {name}",
     "resize": "Resize: {handle}",
     "remove": "Remove module",
@@ -20,13 +20,20 @@
     "noKey": "This page is encrypted, and this browser has no key to it.",
     "menuNoKey": "This page's menu is encrypted, and this browser doesn't have its key.",
     "oldServer": "The server is older than page encryption — it has to be updated first.",
-    "needAreas": "Only a page with access can be encrypted — choose its areas first.",
-    "noAreaKey": "You have no key to any of this page's areas — it cannot be encrypted."
+    "needAreas": "Only a page with access can be encrypted — choose its groups first.",
+    "noAreaKey": "You have no key to any of this page's groups — it cannot be encrypted."
   },
   "editor": {
+    "clash": {
+      "title": "This page was changed in the meantime.",
+      "text": "By somebody else, or by you in another window. What you wrote is still here, but nothing is saved until you choose.",
+      "theirs": "Load the other version",
+      "mine": "Save mine anyway",
+      "lost": "Loading the other version drops what you wrote here since your last save. Saving yours replaces the other version."
+    },
     "failed": "That didn't work.",
     "loading": "Loading page…",
-    "lockedText": "This browser has no key that opens it — you have no key to any of its areas, and the role that runs it did not get one when it was encrypted. Ask someone with access to its areas to renew the key in the page settings.",
+    "lockedText": "This browser has no key that opens it — you have no key to any of its groups, and the role that runs it did not get one when it was encrypted. Ask someone with access to its groups to renew the key in the page settings.",
     "view": "View page",
     "share": "Share",
     "menu": "Page menu",
@@ -79,7 +86,7 @@
     "empty": "This page is still empty",
     "emptyText": "Nothing has been published at recreatio.pl/{path} yet.",
     "edit": "Edit page",
-    "sealedText": "You have access to it, but this browser doesn't have the key that opens it yet. People with access to the page's areas have the key — after signing in or through an access link. A person from a form gets it when someone from the office passes access on to them."
+    "sealedText": "You have access to it, but this browser doesn't have the key that opens it yet. People with access to the page's groups have the key — after signing in or through an access link. A person from a form gets it when someone from the office passes access on to them."
   },
   "parts": {
     "unknownKind": "The module “{kind}” is not known to this version of the page.",
@@ -124,7 +131,7 @@
   "audience": {
     "label": "Visible to",
     "all": "Everyone",
-    "note": "Only people from this area — with an account, through an access link or through their own link from a form. Others won't see this module."
+    "note": "Only people from this group — with an account, through an access link or through their own link from a form. Others won't see this module."
   },
   "saveFailed": "Could not save.",
   "steps": {
@@ -140,12 +147,12 @@
     "markDone": "Done"
   },
   "area": {
-    "label": "Area",
+    "label": "Group",
     "asBase": "as in the knowledge base",
-    "says": "Answers are sent by learners who belong to this area or to an area above it (e.g. a course). They are read by whoever holds the intake key — on the page they will see “Learners' answers →” under the module. Whoever cannot send here keeps the answers to themselves.",
+    "says": "Answers are sent by learners who belong to this group or to a group above it (e.g. a course). They are read by whoever holds the intake key — on the page they will see “Learners' answers →” under the module. Whoever cannot send here keeps the answers to themselves.",
     "needPassword": "Enter your password first — the keys are not open in this tab.",
     "intakeFailed": "Could not create the intake.",
-    "noIntake": "This area has no intake yet — answers won't arrive here (only the learner will see them).",
+    "noIntake": "This group has no intake yet — answers won't arrive here (only the learner will see them).",
     "making": "Creating the key (a few seconds)…",
     "make": "Create intake"
   },
@@ -279,19 +286,19 @@
     "skip": "Skip"
   },
   "responsible": {
-    "area": "area",
+    "area": "group",
     "removed": "Removed the designation.",
     "saved": "Saved who is responsible for the page.",
-    "warn": "This page is public, and nobody is responsible for its content — you can save it only once you name an area (below: “Who is responsible for this page”).",
+    "warn": "This page is public, and nobody is responsible for its content — you can save it only once you name a group (below: “Who is responsible for this page”).",
     "title": "Who is responsible for this page",
     "titleWith": "Who is responsible for this page — {name}",
     "nobodyPublic": "Nobody is named. Every public page needs someone responsible for it — it can be an intermediary organisation.",
-    "nobodyAccess": "Nobody is named — for an access-only page the data controller of its areas is responsible.",
-    "areaHere": "— area <link>{area}</link>; also applies to the pages below.",
-    "areaFrom": "— area <link>{area}</link>; named on the page {page} — applies here too.",
-    "canPick": "You can name an area you run that has a data controller.",
-    "pickLabel": "Responsible area",
-    "pickPlaceholder": "Choose an area…",
+    "nobodyAccess": "Nobody is named — for an access-only page the data controller of its groups is responsible.",
+    "areaHere": "— group <link>{area}</link>; also applies to the pages below.",
+    "areaFrom": "— group <link>{area}</link>; named on the page {page} — applies here too.",
+    "canPick": "You can name a group you run that has a data controller.",
+    "pickLabel": "Responsible group",
+    "pickPlaceholder": "Choose a group…",
     "pick": "Name it",
     "remove": "Remove the designation"
   },
@@ -301,7 +308,7 @@
     "quoted": "“{name}”",
     "emptyPlaces": "Without a file, places stay empty: {names} — add the files below or later in the editor.",
     "chooseCalendar": "Choose a calendar for the appointments “{label}” — without it they will be skipped.",
-    "chooseArea": "Choose the area that receives the new form's answers — without it, its questions and requirements won't be created.",
+    "chooseArea": "Choose the group that receives the new form's answers — without it, its questions and requirements won't be created.",
     "summary": "Page JSON — export and import",
     "lead": "The whole page — title, look, menu, logic map and modules with their content (forms with their questions) — as one document. Export, change and import: modules change in place, and registrations, links and the logic map stay.",
     "import": "Import and save",
@@ -351,7 +358,7 @@
     "calendarItem": "id of an appointment from the chosen calendar — easiest to choose in the editor",
     "page": "page path, e.g. \"parafia/bierzmowanie/kandydat\" — easiest to choose in the editor",
     "hide": "a list of what the module does NOT show (missing or an empty list — it shows everything)",
-    "area": "id of an area (e.g. a course or a group) — easiest to choose in the editor",
+    "area": "id of a group (e.g. a course or a class) — easiest to choose in the editor",
     "options": "; possible: {options}"
   },
   "run": {
@@ -384,7 +391,7 @@
     "formLine": "Form: new questions — {added}, changed — {changed}.",
     "formLineDesign": "Form: new questions — {added}, changed — {changed}; layout saved.",
     "formOf": "Form {name}: {line}",
-    "formSkipped": "Requirements, roles and person areas of this form skipped — import them in its module.",
+    "formSkipped": "Requirements, roles and people's own groups of this form skipped — import them in its module.",
     "formFailed": "Form {name}: {why}.",
     "savingLook": "Saving the look…",
     "savingMenu": "Saving the menu…",

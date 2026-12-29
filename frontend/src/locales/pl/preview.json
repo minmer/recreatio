@@ -32,7 +32,7 @@
     "noTitle": "Strona nie ma tytułu — import nie zapisze tytułu ani tekstu strony (\"title\" jest potrzebny, żeby zapisać \"lead\").",
     "images": "Pliki z \"images\" ({count}): w podglądzie stoją pliki podane przez asystenta albo zastępcze obrazy z opisem — prawdziwe dołączy osoba importująca.",
     "appointments": "Terminy z \"appointments\" ({count}) powstaną dopiero przy imporcie, w kalendarzu wybranym przez osobę importującą — moduły, które na nie wskazują (\"@klucz\"), pokażą je dopiero po imporcie.",
-    "form": "{form}: pytania z dokumentu ({count}) powstaną przy imporcie — podgląd rysuje je z dokumentu (układ i logika działają; bez klauzuli administratora danych, która przyjdzie z obszaru odpowiedzi; wysyłanie wyłączone).",
+    "form": "{form}: pytania z dokumentu ({count}) powstaną przy imporcie — podgląd rysuje je z dokumentu (układ i logika działają; bez klauzuli administratora danych, która przyjdzie z grupy odpowiedzi; wysyłanie wyłączone).",
     "formWord": "Formularz",
     "formAt": "Formularz (modules[{at}])",
     "menu": "Menu jak na stronie „{page}” — podgląd bierze je z tej strony, jeśli jest publiczna."
@@ -49,7 +49,7 @@
     "file": "PLIK"
   },
   "form": {
-    "note": "Podgląd: ten formularz powstanie przy imporcie. Nad pytaniami stanie klauzula administratora danych obszaru, do którego trafią odpowiedzi; wysyłanie jest tu wyłączone.",
+    "note": "Podgląd: ten formularz powstanie przy imporcie. Nad pytaniami stanie klauzula administratora danych grupy, do której trafią odpowiedzi; wysyłanie jest tu wyłączone.",
     "missing": "Brakuje: {list}"
   },
   "knowledge": {

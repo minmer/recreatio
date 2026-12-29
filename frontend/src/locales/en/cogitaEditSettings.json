@@ -1,6 +1,6 @@
 {
   "sources": {
-    "intro": "<b>Libraries</b> — only for references: their works, quotes and persons can be pointed to in fields and quoted, but they don't become cards. <b>Scriptoria</b> — their texts (with the fields of their text kind, e.g. mystery, area) can be shown in views and matrices, pointed to in fields and learnt through templates. <b>Other knowledge bases</b> — to reuse: their kinds, entries, templates, reviews and flows work here, and are changed over there. Each source is seen only by those with access to its area.",
+    "intro": "<b>Libraries</b> — only for references: their works, quotes and persons can be pointed to in fields and quoted, but they don't become cards. <b>Scriptoria</b> — their texts (with the fields of their text kind, e.g. mystery, area) can be shown in views and matrices, pointed to in fields and learnt through templates. <b>Other knowledge bases</b> — to reuse: their kinds, entries, templates, reviews and flows work here, and are changed over there. Each source is seen only by those with access to its group.",
     "title": "Sources",
     "none": "No sources yet.",
     "kindBooks": "library — for references",
@@ -18,13 +18,13 @@
   "authorsOnly": "The knowledge base settings are changed by its authors.",
   "storage": {
     "title": "Where learners' answers are saved",
-    "hint": "Learners' progress is seen by whoever leads the chosen area (e.g. a teacher). This is the choice for learning here, in the app, and for modules without their own — a module on a course (or group) page sends answers to its own area, so the same base can serve many courses. Without a choice — only the learner themselves.",
-    "learnerPrivate": "the learner's private area",
-    "myPrivate": "my private area"
+    "hint": "Learners' progress is seen by whoever leads the chosen group (e.g. a teacher). This is the choice for learning here, in the app, and for modules without their own — a module on a course (or group) page sends answers to the page’s group, so the same base can serve many courses. Without a choice — only the learner themselves.",
+    "learnerPrivate": "the learner's private group",
+    "myPrivate": "my private group"
   },
   "reports": {
-    "title": "Reports and numbers from learners (anonymous)",
-    "hint": "Reported cards and error counts go to the intake of this knowledge base's area — without names."
+    "title": "Notes and numbers from learners (anonymous)",
+    "hint": "Reported cards and error counts go to the intake of this knowledge base's group — without names."
   },
   "motivation": {
     "title": "Motivation",
@@ -57,7 +57,7 @@
     "title": "Knowledge base",
     "name": "Name of the knowledge base",
     "saveName": "Save name",
-    "area": "Area: {area} — whoever has its key learns from this base; whoever writes in it builds it.",
+    "area": "Group: {area} — whoever has its key learns from this base; whoever writes in it builds it.",
     "unknownArea": "unknown",
     "delete": "Delete the knowledge base",
     "deleteHint": "Deletes all entries, templates, reviews, flows and learners' answers; sessions stay, but without the base. This cannot be undone — export it first (JSON).",
@@ -75,7 +75,7 @@
     "checking": "Checking the intake…",
     "works": "intake works",
     "worksIn": "intake works · {area}",
-    "none": "this area has no intake yet — only the learner will see the answers",
+    "none": "this group has no intake yet — only the learner will see the answers",
     "keyFor": "Intake key for the role:",
     "role": "role",
     "creating": "Creating the key (a few seconds)…",

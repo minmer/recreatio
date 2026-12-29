@@ -1,6 +1,6 @@
 {
   "kind": {
-    "area": "rozmowa obszaru",
+    "area": "rozmowa grupy",
     "channel": "kanał ogłoszeń — piszą prowadzący",
     "group": "grupa",
     "direct": "rozmowa we dwoje",
@@ -65,7 +65,7 @@
       "edited": "kiedy ostatnio poprawiona (historia zmian jest w rozmowie)",
       "deleted": "kiedy usunięta — treści już nie ma",
       "deletedBy": "\"author\" — usunął ją autor, \"moderator\" — prowadzący",
-      "blocked": "true — zablokowana po zgłoszeniu; treści nie ma",
+      "blocked": "true — zablokowana po skardze; treści nie ma",
       "unreadable": "true — nie do odczytania w tej przeglądarce (brak klucza tej epoki rozmowy)",
       "reactions": "reakcje — tylko informacja (import ich nie zmienia)",
       "reactions_emoji": "znak reakcji, np. \"👍\"",
@@ -236,7 +236,7 @@
     "newExample": "Przykład (dwa nowe tematy i po jednej wiadomości w każdym):",
     "newLater": "Wiadomość na później, bez dźwięku: {\"text\": \"Przypomnienie: …\", \"sendAt\": \"2026-12-01T09:00:00+01:00\", \"silent\": true}",
     "linked": "Wpis w \"linked\" — zadanie albo termin, które ktoś utworzył z wiadomości tej rozmowy (menu wiadomości: „Utwórz zadanie”, „Dodaj do kalendarza”). Tylko do odczytu: import go pomija.",
-    "usage": "- Rozmowa należy do obszaru, a dostęp do rozmowy to dostęp do obszaru: kto może go czytać, czyta rozmowę; kto może w nim pisać, pisze. Tematy i wiadomości z importu widzą więc wszyscy, którzy widzą rozmowę — tak samo jak pisane ręcznie.\n- Usługa nie czyta wiadomości: leżą zapieczętowane kluczem obszaru, a każdą podpisuje rola, przez którą piszesz; usługa sprawdza tylko podpis. Imię i nazwisko pod wiadomością pochodzi z „Moje dane”.\n- Nowa wiadomość jest dla innych nieprzeczytana (dzwonek, „Czeka na Ciebie”; krok „Przeczytaj wiadomości” traci haczyk, dopóki jej nie przeczytają) i budzi ich telefony — przez Firebase idzie tylko sygnał „sprawdź”, treść otwiera dopiero telefon. Z \"silent\": true tego sygnału nie ma; nieprzeczytana jest i tak.\n- Wiadomość z \"sendAt\" czeka zapieczętowana w usłudze; o tej porze wychodzi tylko wtedy, gdy nadal możesz pisać w tej rozmowie — i dopiero wtedy budzi innych.\n- Temat to filtr i miejsce: kto go wybierze, widzi jego wiadomości, a to, co napisze, trafia do niego.\n- Zadania i terminy powstają z wiadomości w aplikacji („Utwórz zadanie”, „Dodaj do kalendarza”) i pamiętają rozmowę, temat i wiadomość; okno „Zadania i terminy z tej rozmowy” zbiera je według tematów.\n- Import nie zmienia, kto ma dostęp do rozmowy — to ustawia się w obszarze.",
+    "usage": "- Rozmowa należy do grupy, a dostęp do rozmowy to dostęp do grupy: kto może ją czytać, czyta rozmowę; kto może w niej pisać, pisze. Tematy i wiadomości z importu widzą więc wszyscy, którzy widzą rozmowę — tak samo jak pisane ręcznie.\n- Usługa nie czyta wiadomości: leżą zapieczętowane kluczem grupy, a każdą podpisuje rola, przez którą piszesz; usługa sprawdza tylko podpis. Imię i nazwisko pod wiadomością pochodzi z „Moje dane”.\n- Nowa wiadomość jest dla innych nieprzeczytana (dzwonek, „Czeka na Ciebie”; krok „Przeczytaj wiadomości” traci haczyk, dopóki jej nie przeczytają) i budzi ich telefony — przez Firebase idzie tylko sygnał „sprawdź”, treść otwiera dopiero telefon. Z \"silent\": true tego sygnału nie ma; nieprzeczytana jest i tak.\n- Wiadomość z \"sendAt\" czeka zapieczętowana w usłudze; o tej porze wychodzi tylko wtedy, gdy nadal możesz pisać w tej rozmowie — i dopiero wtedy budzi innych.\n- Temat to filtr i miejsce: kto go wybierze, widzi jego wiadomości, a to, co napisze, trafia do niego.\n- Zadania i terminy powstają z wiadomości w aplikacji („Utwórz zadanie”, „Dodaj do kalendarza”) i pamiętają rozmowę, temat i wiadomość; okno „Zadania i terminy z tej rozmowy” zbiera je według tematów.\n- Import nie zmienia, kto ma dostęp do rozmowy — to ustawia się w grupie.",
     "document": "Dokument:",
     "inChat": "W \"chat\":",
     "inMe": "W \"me\":",

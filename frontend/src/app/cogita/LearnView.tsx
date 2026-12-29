@@ -19,7 +19,7 @@
  * anderen Bereichen. Beide liegen im selben versiegelten Speicher.
  */
 
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { ensurePrivateArea } from '../calendar/agenda';
 import { loadAreas, type AreaRow } from '../areas/area';
@@ -40,6 +40,7 @@ import { cogitaTrail, type CogitaPart } from './parts';
 import { wholeBase } from './visibility';
 import { BASES_CHANGED } from './sources';
 import { isDocKind } from './kinds';
+import { Remarks } from './Remarks';
 import { loadDue, type DueRow } from './learn';
 import { loadSessions, SESSION_KIND_LABEL, type SessionRow } from './live';
 import { AwayLearn } from './AwayLearn';
@@ -174,7 +175,7 @@ function OpenBase({ me, who, base, trail, part }: BaseProps) {
   return (
     <>
       <PageHeader title={base.name} meta={base.writes ? t('cogitaLearnRun.learnView.entries', { count: entries }) : t('cogitaLearnRun.learnView.entriesLearning', { count: entries })}
-        actions={part === 'learn' ? <WorldOnDevice who={who} me={me} base={base} /> : undefined} />
+        actions={<><Remarks me={me} base={base} />{part === 'learn' ? <WorldOnDevice who={who} me={me} base={base} /> : null}</>} />
       <Suspense fallback={null}><AlsoInOrbis libraryId={base.libraryId} trail={trail} /></Suspense>
       {store.partial && <PartialBanner store={store} />}
       <CogitaHome me={me} who={who} library={base} store={store} trail={trail} part={part} />
@@ -211,14 +212,17 @@ function KnowledgeOverview({ me, bases, areas, onCreated }: { me: Me; bases: rea
             </div>
           )
           : bases.map((l) => (
-            <a key={l.libraryId} className="wk-line" href={viewPath('knowledge', l.libraryId)}>
-              <span className="wk-line-ic"><Icon name="branch" /></span>
-              <span className="wk-line-text">
-                <span className="wk-line-title">{l.name}</span>
-                <span className="wk-line-sub">{t(l.writes ? 'cogitaLearnRun.learnView.lineWrite' : 'cogitaLearnRun.learnView.lineRead', { count: l.entries, area: areaName(l.areaId) })}</span>
-              </span>
-              <span className="wk-line-end"><Icon name="next" /></span>
-            </a>
+            <Fragment key={l.libraryId}>
+              <a className="wk-line" href={viewPath('knowledge', l.libraryId)}>
+                <span className="wk-line-ic"><Icon name="branch" /></span>
+                <span className="wk-line-text">
+                  <span className="wk-line-title">{l.name}</span>
+                  <span className="wk-line-sub">{t(l.writes ? 'cogitaLearnRun.learnView.lineWrite' : 'cogitaLearnRun.learnView.lineRead', { count: l.entries, area: areaName(l.areaId) })}</span>
+                </span>
+                <span className="wk-line-end"><Icon name="next" /></span>
+              </a>
+              <Remarks me={me} base={l} />
+            </Fragment>
           ))}
         </Swap>
       </section>
@@ -340,14 +344,17 @@ function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly
             </div>
           )
           : courses.map((l) => (
-            <a key={l.libraryId} className="wk-line" href={viewPath('learn', l.libraryId)}>
-              <span className="wk-line-ic"><Icon name={works.has(l.libraryId) ? 'branch' : 'book'} /></span>
-              <span className="wk-line-text">
-                <span className="wk-line-title">{l.name}</span>
-                <span className="wk-line-sub">{t(l.writes ? 'cogitaLearnRun.learnView.lineWrite' : 'cogitaLearnRun.learnView.lineLearn', { count: l.entries, area: areaName(l.areaId) })}{isHere(l.libraryId) && <> · {t('device.world.button.on')}</>}</span>
-              </span>
-              <span className="wk-line-end"><Icon name="next" /></span>
-            </a>
+            <Fragment key={l.libraryId}>
+              <a className="wk-line" href={viewPath('learn', l.libraryId)}>
+                <span className="wk-line-ic"><Icon name={works.has(l.libraryId) ? 'branch' : 'book'} /></span>
+                <span className="wk-line-text">
+                  <span className="wk-line-title">{l.name}</span>
+                  <span className="wk-line-sub">{t(l.writes ? 'cogitaLearnRun.learnView.lineWrite' : 'cogitaLearnRun.learnView.lineLearn', { count: l.entries, area: areaName(l.areaId) })}{isHere(l.libraryId) && <> · {t('device.world.button.on')}</>}</span>
+                </span>
+                <span className="wk-line-end"><Icon name="next" /></span>
+              </a>
+              <Remarks me={me} base={l} />
+            </Fragment>
           ))}
         </Swap>
         {works.size > 0 && (

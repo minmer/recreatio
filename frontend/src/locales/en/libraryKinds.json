@@ -149,7 +149,7 @@
     },
     "sung": {
       "label": "Singers in it",
-      "says": "\"yes\" — a finished mix with the voices of singers; in a public area it is only heard when all of them agreed"
+      "says": "\"yes\" — a finished mix with the voices of singers; in a public group it is only heard when all of them agreed"
     }
   },
   "bindings": {
@@ -514,7 +514,7 @@
   "classItem": {
     "area": {
       "label": "Class",
-      "says": "Identifier of the class's area (from an export or from the school's card)"
+      "says": "Identifier of the class's group (from an export or from the school's card)"
     }
   },
   "addedItem": {
@@ -747,7 +747,7 @@
       },
       "classArea": {
         "label": "Class",
-        "says": "A lesson at school: identifier of the area of the class in which this lesson took (or is to take) place; omitted — an ordinary delivery"
+        "says": "A lesson at school: identifier of the group of the class in which this lesson took (or is to take) place; omitted — an ordinary delivery"
       },
       "state": {
         "label": "Lesson state",
@@ -841,7 +841,7 @@
       },
       "classes": {
         "label": "Classes",
-        "says": "A school curriculum: the classes that follow it — a list { \"area\": identifier of the class's area }"
+        "says": "A school curriculum: the classes that follow it — a list { \"area\": identifier of the class's group }"
       },
       "lang": {
         "label": "Language of the work",
@@ -2291,7 +2291,7 @@
       },
       "parish": {
         "label": "Parish",
-        "says": "For example \"św. Maksymiliana\" — or the address of an area (\"area:<id>\")"
+        "says": "For example \"św. Maksymiliana\" — or the address of a group (in JSON: \"area:<id>\")"
       },
       "from": {
         "label": "From",

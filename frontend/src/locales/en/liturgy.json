@@ -66,7 +66,7 @@
   "reason": "Selection reason",
   "layer": "Source layer",
   "fallback": "Authorized replacement for",
-  "readOnly": "You can read this collection. Editing requires write access to its area.",
+  "readOnly": "You can read this collection. Editing requires write access to its group.",
   "tabs": {
     "resources": "Resources",
     "calendar": "Calendar and reading",
@@ -320,7 +320,7 @@
       "publication_year": "Year of publication",
       "copyright_holder": "Who holds the rights",
       "license": "The licence or permission the texts are used under",
-      "permitted_usage": "What the licence permits; without \"share\" the collection cannot be in a public area; \"live\": the texts may be shown live to people the owner invites (link or code, no print, no download). An import never changes \"live\" of an edition that exists — only the owner does, at the edition itself",
+      "permitted_usage": "What the licence permits; without \"share\" the collection cannot be in a public group; \"live\": the texts may be shown live to people the owner invites (link or code, no print, no download). An import never changes \"live\" of an edition that exists — only the owner does, at the edition itself",
       "resource_type": "What the text is, one English word: \"psalm\", \"antiphon\" (needed for \"antiphon_ref\"), \"prayer\", \"reading\", \"hymn\", \"responsory\"…",
       "work_id": "The \"id\" of its work (needed for a psalm)",
       "edition_id": "The \"id\" of its edition",
@@ -470,7 +470,7 @@
     },
     "usage": {
       "title": "How the app uses this data",
-      "text": "- Storage: each entity is one entry of this collection, sealed in the browser with the key of its area; every import adds an entry to the import history. The area decides who reads: its members — everyone only when the area is public and its rule for collections is confirmed.\n- In the collection: Resources (each text in the continuous and the liturgical view, with its divisions, references, everything that uses it and its revisions) and Calendar and reading — the liturgical day and the hours and Mass composed when they are read, in either view; print/PDF, the composition as JSON and an HTML file to read offline.\n- Elsewhere: a knowledge base (Cogita) that adds the collection under Settings → Sources sees its entities as read-only material — the wording, passages with their verses; other Bibliotheca collections can refer to them; an AI link that includes the collection carries the exact entities in this format (MCP get_liturgy_library) and the wordings (search_entries).\n- The import does not delete what the document leaves out, never fetches texts from outside and writes nothing into Cogita or another collection; in a public area it is refused while an edition lacks \"share\" in \"permitted_usage\"."
+      "text": "- Storage: each entity is one entry of this collection, sealed in the browser with the key of its group; every import adds an entry to the import history. The group decides who reads: its members — everyone only when the group is public and its rule for collections is confirmed.\n- In the collection: Resources (each text in the continuous and the liturgical view, with its divisions, references, everything that uses it and its revisions) and Calendar and reading — the liturgical day and the hours and Mass composed when they are read, in either view; print/PDF, the composition as JSON and an HTML file to read offline.\n- Elsewhere: a knowledge base (Cogita) that adds the collection under Settings → Sources sees its entities as read-only material — the wording, passages with their verses; other Bibliotheca collections can refer to them; an AI link that includes the collection carries the exact entities in this format (MCP get_liturgy_library) and the wordings (search_entries).\n- The import does not delete what the document leaves out, never fetches texts from outside and writes nothing into Cogita or another collection; in a public group it is refused while an edition lacks \"share\" in \"permitted_usage\"."
     },
     "warn": {
       "firstFormat": "This is the first format \"{given}\": read as {format} — the fields named change, the rest stays; \"mode\", \"schema_version\" and \"expected_revision\" are no longer needed.",
@@ -700,7 +700,7 @@
     "start": "Start",
     "runs": "You are leading “{title}” now — go to it",
     "nothing": "There is no text here to show.",
-    "noArea": "The key of your own area is not open here.",
+    "noArea": "The key of your own group is not open here.",
     "tooLong": "This is too long for one meeting. Choose fewer texts.",
     "codeTitle": "Join",
     "code": "Code (12 characters)",

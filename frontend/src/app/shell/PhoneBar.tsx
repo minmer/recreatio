@@ -15,8 +15,9 @@ import type { Nav, NavEntry } from './WorkspaceFrame';
 import { placeOf } from './WorkspaceFrame';
 import { StudiumItems } from './StudiumItems';
 import { useUpdateSearch } from './updateSearch';
+import { ACCOUNT_ENTRIES } from './accountEntries';
 import { Modal } from '../ui/Modal';
-import { viewPath, type Spot } from '../routes';
+import type { Spot } from '../routes';
 import type { Who } from '../core/session';
 import { Icon } from '../ui/icons';
 
@@ -30,7 +31,9 @@ export function PhoneBar({ spot, nav, who, onSignOut }: { spot: Spot; nav: Nav; 
   const daily = [...nav.main, ...nav.people];
   const bar = daily.slice(0, 4);
   const rest = daily.slice(4);
-  const inMore = [...rest, ...nav.parish, ...nav.knowledge, ...nav.settings].some((one) => one.place === at);
+  /* The account and what stands under its "More tools" are reached from here too. */
+  const inMore = [...rest, ...nav.parish, ...nav.knowledge].some((one) => one.place === at)
+    || at === 'account' || at === 'modules' || at === 'addresses' || at === 'lamps' || at === 'sprawy';
 
   const go = (one: NavEntry) => (
     <a key={one.place} href={one.href} aria-current={at === one.place ? 'page' : undefined} data-phone={one.place}>
@@ -67,11 +70,10 @@ export function PhoneBar({ spot, nav, who, onSignOut }: { spot: Spot; nav: Nav; 
             {nav.parish.length > 0 && nav.parishName !== null && <li className="wk-nav-label">{nav.parishName}</li>}
             {list(nav.parish)}
             <StudiumItems entries={nav.knowledge} renderItems={list} />
-            {nav.settings.length > 0 && <li className="wk-nav-label">{t('shell.nav.settings')}</li>}
-            {list(nav.settings)}
             <li className="wk-nav-label">{t('shell.account.named', { login: who.loginId })}</li>
-            <li><a href={viewPath('account')} onClick={() => setMore(false)}><Icon name="user" /><span>{t('shell.account.account')}</span></a></li>
-            <li><a href={viewPath('account', 'widok')} onClick={() => setMore(false)}><Icon name="bell" /><span>{t('shell.account.notifications')}</span></a></li>
+            {ACCOUNT_ENTRIES.map((one) => (
+              <li key={one.id}><a href={one.href} onClick={() => setMore(false)} data-account-entry={one.id}><Icon name={one.icon} /><span>{t(one.label)}</span></a></li>
+            ))}
             {searchUpdate !== null && (
               <li><button type="button" onClick={() => { setMore(false); void searchUpdate(); }}><Icon name="refresh" /><span>{t('device.update.search')}</span></button></li>
             )}

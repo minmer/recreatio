@@ -26,21 +26,17 @@
  * Der Dienst gibt nichts anderes heraus — hier wird nur geöffnet.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useEffect, useState, type CSSProperties } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
-import { areaReader } from '../areas/areaRead';
-import {
-  emptyTexts, ITEM_LABEL, itemFieldAad, loadCalendars, loadItems, loadPublic, putText,
-  type CalendarRow, type Days, type ItemKind, type ItemTexts
-} from './calendar';
+import { loadCalendars, type CalendarRow } from './calendar';
 import { Calendar, ListView, MonthGrid, TimeGrid } from './CalendarApp';
 import { hueOf, stepView, viewRange, type CalEvent, type CalView } from './calendarModel';
-import { areaKeys } from '../chat/chat';
-import { fromBase64Url, openText } from '../core/crypto';
+import { loadShownDates, type DateDetail } from './shownDates';
 import { useHeldLinksStamp } from '../links/HeldLinkBar';
 import { ItemLink } from './ItemLink';
-import { accessWords, heldLinkKeys, heldProofs, type HeldInfo } from '../links/linkAccess';
+import { accessWords, heldLinkKeys, type HeldInfo } from '../links/linkAccess';
 import { useLinkMe } from '../links/linkMe';
 import { addDays, longDate, monthTitle, rangeTitle, sameDay, startOfDay } from '../core/dayMath';
 import { useNow } from '../masses/MassParts';
@@ -53,11 +49,9 @@ import { fmtDate, rich, useT, type Lang } from '../core/i18n';
 
 const time = (at: Date, lang: Lang) => fmtDate(at, { hour: '2-digit', minute: '2-digit' }, lang);
 
-interface Detail { location: string | null; notes: string | null; link: string | null; linkLabel: string | null }
-
 interface Opened {
   readonly events: readonly CalEvent[];
-  readonly details: ReadonlyMap<string, Detail>;
+  readonly details: ReadonlyMap<string, DateDetail>;
   readonly calendars: readonly { id: string; areaId: string | null; title: string | null; description: string | null }[];
 }
 
@@ -207,73 +201,10 @@ function ReadOnlyCalendar({ calendarIds, me, identity, signedIn, ctx, onAdd }: {
     let alive = true;
     void (async () => {
       try {
-        const from = new Date(fromMs);
-        const to = new Date(toMs);
-        const list = ids.split(',').filter((one) => one !== '');
-
-        /*
-         * 0073 — die Links mit Zugang, die dieser Browser hält: IMMER, auch
-         * angemeldet. Mit Konto kommt dazu, was das Konto liest; der Platz, der
-         * oben auf der Seite gewählt ist, zählt in beiden Fällen.
-         */
-        const links = await heldProofs().catch(() => []);
-        const days: Days[] = await Promise.all(list.map((id) => (me !== null
-          ? loadItems(id, from, to, undefined, seat, links)
-          : loadPublic(id, from, to, undefined, seat, links)).catch(() => null))).then((all) => all.filter((d): d is Days => d !== null));
-
-        /*
-         * Die Schlüssel: meine (einmal je Tab ausgepackt) — sonst die offen
-         * ausgehängten, sonst die der Links in diesem Browser. Der Leser fragt
-         * das Konto nicht noch einmal: das ist oben schon geschehen.
-         */
-        const reader = areaReader(null);
-        const keyOf = async (areaId: string, epoch: number): Promise<Uint8Array | null> => {
-          if (me !== null) {
-            const mine = (await areaKeys(me.ring, areaId).catch(() => null))?.get(epoch);
-            if (mine !== undefined) return mine;
-          }
-          return (await reader.key(areaId, epoch)) ?? null;
-        };
-
-        const events: CalEvent[] = [];
-        const details = new Map<string, Detail>();
-        /* Je Termin EINMAL geöffnet — auch für sein zweites, drittes Vorkommen (vorher blieben dort Ort und Notiz leer). */
-        const texts = new Map<string, ItemTexts>();
-
-        for (const day of days) {
-          for (const o of day.occurrences) {
-            let found = texts.get(o.itemId);
-            if (found === undefined) {
-              found = emptyTexts();
-              for (const f of o.fields) {
-                try {
-                  const key = await keyOf(f.areaId, f.epoch);
-                  if (key !== null) putText(found, f.field, await openText(key, itemFieldAad(o.itemId, f.field), fromBase64Url(f.sealed)));
-                } catch { /* nicht für mich */ }
-              }
-              texts.set(o.itemId, found);
-            }
-            const key = `p:${o.itemId}:${o.occurrenceAt}`;
-            details.set(key, { location: found.location, notes: found.notes, link: found.link, linkLabel: found.linkLabel });
-            events.push({
-              key,
-              source: 'item',
-              /* Ohne eigenen Titel: der Name des Kalenders („Spotkania z kandydatami") — nicht bloss die Art. */
-              title: found.title ?? o.titlePublic ?? day.title ?? ITEM_LABEL[o.kind as ItemKind] ?? t('calendarApp.part.item'),
-              start: new Date(o.startsAt),
-              end: new Date(o.endsAt),
-              allDay: o.allDay,
-              areaId: o.visibilityAreaId,
-              calendarId: day.calendarId,
-              cancelled: o.status === 'cancelled',
-              /* 0074 — Teile stehen in ihrem Ganzen, auch hier. */
-              program: { itemId: o.itemId, parentItemId: o.parentItemId ?? null, position: o.position ?? null },
-              ...(found.link === null ? {} : { link: { url: found.link, label: found.linkLabel } })
-            });
-          }
-        }
-
-        events.sort((a, b) => a.start.getTime() - b.start.getTime());
+        /* 0073 — mit Konto, Platz und Links zugleich: die Wege addieren sich (`shownDates.ts`). */
+        const { events, details, days, links } = await loadShownDates({
+          ids: ids.split(',').filter((one) => one !== ''), from: new Date(fromMs), to: new Date(toMs), ring: me?.ring ?? null, seat
+        });
 
         /* Wie die Gruppen heissen — für das Konto wie für die Links. Ein Besucher hat keine. */
         const found = identity !== null ? (await loadAreas().catch(() => ({ areas: [] as readonly AreaRow[] }))).areas : [];
@@ -403,3 +334,8 @@ function ReadOnlyCalendar({ calendarIds, me, identity, signedIn, ctx, onAdd }: {
 }
 
 export default CalendarPartView;
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  startsNew = null;
+});

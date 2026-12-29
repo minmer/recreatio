@@ -10,6 +10,7 @@
  * zusammen, nach Thema.
  */
 
+import { keyOf } from '../core/dayMath';
 import { useEffect, useState } from 'react';
 
 import { closeTopic, loadLinked, openLinked, type LinkedItem, type Topic } from './chatTopics';
@@ -228,12 +229,12 @@ export function LinkedDialog({ ring, chatId, topics, onClose }: {
                   <ul>
                     {ts.map((task) => (
                       <li key={task.taskId}>
-                        <a href={viewPath('tasks')}>{t('chat.linked.task', { title: task.title })}</a> <span className="wk-tag">{taskState(task, now)}</span>
+                        <a href={viewPath('tasks', task.taskId)}>{t('chat.linked.task', { title: task.title })}</a> <span className="wk-tag">{taskState(task, now)}</span>
                       </li>
                     ))}
                     {is.map((i) => (
                       <li key={i.itemId}>
-                        <a href={viewPath('calendar')}>{t('chat.linked.item', { title: i.title })}</a>{' '}
+                        <a href={viewPath('calendar', keyOf(new Date(i.startsAt)))}>{t('chat.linked.item', { title: i.title })}</a>{' '}
                         <span className="wk-hint">{fmtDate(new Date(i.startsAt), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, t.lang)}</span>
                         {i.status === 'cancelled' && <span className="wk-tag">{t('chat.linked.cancelled')}</span>}
                       </li>

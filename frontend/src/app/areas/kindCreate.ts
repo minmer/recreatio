@@ -39,6 +39,9 @@ const SIGNUP_QUESTIONS = [
 /* Auf ihrer eigenen Seite zeigt sie nur Zeit, Ort, Bild und Marken (der Titel steht im Kopf) — darum niedrig. */
 export const cardPart = (areaId: string): NewPart => ({ kind: 'event', config: { title: '', area: areaId }, box: { colSpan: 6, rowSpan: 2 } });
 
+/** 2026-12-29 — Platz für Worte: dem Autor sagt die Seite, dass hier noch nichts steht; ein Besucher sieht nichts davon. */
+export const aboutPart = (title: string): NewPart => ({ kind: 'text', config: { title, body: '' }, box: { colSpan: 6, rowSpan: 3 } });
+
 /** Ein Formular als Baustein. */
 export const formPart = (formId: string): NewPart => ({ kind: 'form', moduleId: formId, config: {}, box: { colSpan: 6, rowSpan: 5 } });
 

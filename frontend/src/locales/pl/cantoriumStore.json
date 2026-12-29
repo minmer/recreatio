@@ -1,6 +1,6 @@
 {
   "errors": {
-    "noStudio": "Ten obszar nie ma Cantorium.",
+    "noStudio": "Ta grupa nie ma Cantorium.",
     "notFound": "Tego elementu nie ma (już) w studiu.",
     "wrongKind": "Ten element jest innego rodzaju.",
     "notInSession": "Ten element nie należy do sesji.",

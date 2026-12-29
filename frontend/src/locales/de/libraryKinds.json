@@ -149,7 +149,7 @@
     },
     "sung": {
       "label": "Personen darin",
-      "says": "„yes\" — eine fertige Mischung mit den Stimmen von Personen; in einem öffentlichen Bereich nur zu hören, wenn alle zugestimmt haben"
+      "says": "„yes\" — eine fertige Mischung mit den Stimmen von Personen; in einer öffentlichen Gruppe nur zu hören, wenn alle zugestimmt haben"
     }
   },
   "bindings": {
@@ -514,7 +514,7 @@
   "classItem": {
     "area": {
       "label": "Klasse",
-      "says": "Kennung des Bereichs der Klasse (aus einem Export oder von der Karte der Schule)"
+      "says": "Kennung der Gruppe der Klasse (aus einem Export oder von der Karte der Schule)"
     }
   },
   "addedItem": {
@@ -747,7 +747,7 @@
       },
       "classArea": {
         "label": "Klasse",
-        "says": "Eine Stunde in der Schule: Kennung des Bereichs der Klasse, in der diese Stunde war (oder sein soll); weggelassen — ein gewöhnlicher Vortrag"
+        "says": "Eine Stunde in der Schule: Kennung der Gruppe der Klasse, in der diese Stunde war (oder sein soll); weggelassen — ein gewöhnlicher Vortrag"
       },
       "state": {
         "label": "Stand der Stunde",
@@ -841,7 +841,7 @@
       },
       "classes": {
         "label": "Klassen",
-        "says": "Lehrplan in der Schule: die Klassen, die ihn umsetzen — eine Liste { \"area\": Kennung des Bereichs der Klasse }"
+        "says": "Lehrplan in der Schule: die Klassen, die ihn umsetzen — eine Liste { \"area\": Kennung der Gruppe der Klasse }"
       },
       "lang": {
         "label": "Sprache des Werks",
@@ -2291,7 +2291,7 @@
       },
       "parish": {
         "label": "Pfarrei",
-        "says": "Zum Beispiel \"św. Maksymiliana\" — oder die Adresse eines Bereichs (\"area:<id>\")"
+        "says": "Zum Beispiel \"św. Maksymiliana\" — oder die Adresse einer Gruppe (im JSON: \"area:<id>\")"
       },
       "from": {
         "label": "Von",

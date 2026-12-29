@@ -24,6 +24,7 @@
  * den Schlüssel für Neues; was sie schon gelesen haben, haben sie.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { QrCode } from '../ui/QrCode';
 
@@ -547,3 +548,7 @@ export function LinkShare({ url }: { url: string }) {
   );
 }
 
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  madeHere.clear();
+});

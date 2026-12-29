@@ -1372,7 +1372,7 @@ check('goals and lines follow the one logic', [
 /* -- 2026-10-22 (Schritt 8): wer eine Baza liest, und was ein Eintrag braucht, wenn er umzieht ----------- */
 
 {
-  check('a base in a closed area: its members', Vis.audience({ areaPublic: false, areaRuleAt: '2026-10-22' }).startsWith('członkowie jej obszaru'), true);
+  check('a base in a closed area: its members', Vis.audience({ areaPublic: false, areaRuleAt: '2026-10-22' }).startsWith('członkowie jej grupy'), true);
   truth('a public area, base not opened yet: still members — and where to open it', Vis.audience({ areaPublic: true, areaRuleAt: null }).includes('nie jest jeszcze otwarta') && Vis.audience({ areaPublic: true, areaRuleAt: null }).includes('Kto czyta'));
   truth('a public, opened base: everyone, the WHOLE base said plainly', Vis.audience({ areaPublic: true, areaRuleAt: 'x' }).startsWith('każdy') && Vis.audience({ areaPublic: true, areaRuleAt: 'x' }).includes('pytania razem z odpowiedziami') && Vis.audience({ areaPublic: true, areaRuleAt: 'x' }).includes('szkice'));
   check('public = public area AND opened', [Vis.isPublicBase({ areaPublic: true, areaRuleAt: 'x' }), Vis.isPublicBase({ areaPublic: true, areaRuleAt: null }), Vis.isPublicBase({ areaPublic: false, areaRuleAt: 'x' }), Vis.isPublicBase(undefined)], [true, false, false, false]);
@@ -1594,7 +1594,7 @@ check('goals and lines follow the one logic', [
     all: () => [...map.values()], get: (id) => map.get(id), own: (id) => map.get(id), byKey: () => undefined, ownByKey: () => undefined,
     save: async (input) => { map.set(input.id, input); store.revision += 1; return input; }, subscribe: () => () => undefined
   };
-  const E = (id, kinds, data) => map.set(id, { id, kind: 'entity', data: { _kinds: kinds, ...data } });
+  const E = (id, kinds, data) => { map.set(id, { id, kind: 'entity', data: { _kinds: kinds, ...data } }); store.revision += 1; };
   map.set(kP, { id: kP, kind: 'kind', data: { name: 'Postać', label: '{name}', fields: [
     { key: 'name', label: 'Imię', type: 'line' }, { key: 'father', label: 'Ojciec', type: 'ref', to: [kP] },
     { key: 'era', label: 'Epoka', type: 'line' }, { key: 'watki', label: 'Wątki', type: 'ref', multi: true, to: [kW] }] } });
@@ -1689,7 +1689,7 @@ check('goals and lines follow the one logic', [
     refreshAiNow: async () => null,
     subscribe: () => () => undefined
   };
-  const B = (id, kind, data) => bmap.set(id, { id, kind, data });
+  const B = (id, kind, data) => { bmap.set(id, { id, kind, data }); books.revision += 1; };
   /* 2026-10-23 (Schritt 5) — die Achsen sind Rodzaje der Baza (Wątek, Okres); Kazania zeigen über die Felder ihres Rodzaj tekstu auf sie, ein Komentarz über „O czym". */
   map.set(kO, { id: kO, kind: 'kind', data: { name: 'Okres', label: '{name}', fields: [{ key: 'name', label: 'Nazwa', type: 'line' }, { key: 'numer', label: 'Numer', type: 'number' }] } });
   E(tAdw, [kO], { name: 'Adwent', numer: 1 });
@@ -1882,7 +1882,7 @@ check('goals and lines follow the one logic', [
 {
   const T = (tail, prefer) => { const r = PARTS.cogitaTrail(tail, prefer); return [r.part, r.tail.join('/')]; };
   /* 2026-12-26 — `parts.ts` holds the addresses only; what stands in the menu, and for whom: `menu.ts` (`app-cogita-menu-check.mjs`). */
-  check('the words of Wiedza', [...PARTS.KNOWLEDGE], ['wpisy', 'dodaj', 'schematy', 'schemat', 'json', 'do-zrobienia', 'propozycje', 'zaproponuj', 'stare', 'ustawienia', 'wejscia']);
+  check('the words of Wiedza', [...PARTS.KNOWLEDGE], ['wpisy', 'dodaj', 'schematy', 'schemat', 'json', 'do-zrobienia', 'propozycje', 'zaproponuj', 'stare', 'ustawienia', 'wejscia', 'tablice']);
   check('the words of Nauka (2026-12-26: `lekcje`, `swiaty`) — every one of them leads there', [[...PARTS.LEARN], [...PARTS.LEARN].filter((w) => PARTS.partOfTab(w) !== 'learn')], [['nauka', 'swiat', 'sciezka', 'powtorki', 'przebiegi', 'sesje', 'zawody', 'postepy', 'mapa', 'karty', 'grafiki', 'nagrody', 'klasy', 'przeglad', 'odcinki', 'arkusze', 'zajecia', 'lekcje', 'swiaty'], []]);
   check('Schematy: three independent categories', [...PARTS.SCHEMA_PARTS], ['rodzaje', 'dodawanie', 'wyswietlanie']);
   check('old addresses lead on: schemat, schemat/<kind>, schemat/formularz/<id>, wpisy/dodaj/<id>, wpisy/nowy/<kind>', [
@@ -1943,7 +1943,7 @@ check('goals and lines follow the one logic', [
   check('a field merely named or role-tagged "parent" is not a structure link', Wy.isStructured({ id: 'g', kinds: ['k-gen'], data: { parent: 'h' } }, { kind: () => genealogy }), false);
 
   /* Die Beispiele des Leitfadens für die KI — genau so, wie sie dort stehen: Artikel, Summa, Roman, Korrektur. */
-  const guide = await readFile('../templates/cogita/wywod-AI.md', 'utf8');
+  const guide = (await readFile('../templates/cogita/wywod-AI.md', 'utf8')).replace(/\r\n/g, '\n');
   const examples = [...guide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]));
   check('the AI guide carries four JSON examples (article, Summa, novel, correction)', examples.length, 4);
   for (const [i, example] of examples.entries()) {

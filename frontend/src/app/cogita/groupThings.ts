@@ -1,29 +1,70 @@
 /**
  * §9 Gruppenfenster, Dinge — DIE BEHÄLTER DIESER GRUPPE: Bazy wiedzy (dort führt die Klasse ihre Konsole),
  * Bibliotheken, Skryptoria, Liturgie im Bereich, mit dem Namen, den der Betrachter öffnet.
+ *
+ * 2026-12-29 — and the worlds of Orbis; for an account, a link and a seat. The parts for learning need an account: without one only the
+ * page of a class can be opened (`classes/ClassPage.tsx`), everything else stands there without a way.
  */
 
 import { t } from '../core/i18n';
-import { libraryKindOf, loadLibraries, openLibraries } from '../library/library';
-import { registerGroupThings, THING_ORDER } from '../people/things';
-import { ringNow } from '../people/sheetData';
+import { call } from '../core/session';
+import type { Caller } from '../groupspace/caller';
+import { libraryKindOf, libraryNameWith, loadLibraries, ORBIS_KIND, orbisRows, shownLibraryRow, type LibraryRow } from '../library/library';
+import { seatsExactly } from '../seats/seatKeep';
+import { heldLinks } from '../links/linkKeep';
+import { registerGroupThings, THING_ORDER, type ThingKind, type ThingLine } from '../people/things';
 import { viewPath } from '../routes';
 import type { IconName } from '../ui/icons';
+import { classAim } from './classes/classModel';
+import { loadDue } from './learn';
 
-const ICON: Record<string, IconName> = { knowledge: 'cap', writing: 'compose', books: 'book', liturgy: 'book' };
+interface Shown { readonly kind: ThingKind; readonly icon: IconName; readonly note: string; readonly view: 'learn' | 'scriptorium' | 'library' | 'orbis' }
+const SHOWN: Readonly<Record<string, Shown>> = {
+  knowledge: { kind: 'base', icon: 'cap', note: 'people.things.library.knowledge', view: 'learn' },
+  writing: { kind: 'text', icon: 'compose', note: 'people.things.library.writing', view: 'scriptorium' },
+  books: { kind: 'books', icon: 'book', note: 'people.things.library.books', view: 'library' },
+  liturgy: { kind: 'books', icon: 'book', note: 'people.things.library.liturgy', view: 'library' },
+  orbis: { kind: 'world', icon: 'map', note: 'people.things.world', view: 'orbis' }
+};
+
+/** The collections of a seat (`GET /seat/{token}/libraries`); an older service does not know the question. */
+const seatLibraries = (token: string): Promise<readonly LibraryRow[]> =>
+  call<{ libraries: readonly LibraryRow[] }>(`/seat/${encodeURIComponent(token)}/libraries`).then((r) => r.libraries);
+
+async function rowsOf(caller: Caller): Promise<readonly LibraryRow[]> {
+  /* The same kinds as in the list of an account: a studio of the Cantorium, or a kind this browser does not know, is not shown as a library. */
+  if (caller.kind === 'seat') return (await seatLibraries(caller.token)).filter((row) => row.kind === ORBIS_KIND || shownLibraryRow(row));
+  const { libraries } = await loadLibraries();
+  return [...libraries, ...orbisRows()];
+}
+
+/** Without an account only a class opens: the one this link or this seat was made for. */
+function classWay(areaId: string, libraryId: string): string | null {
+  const aim = classAim(areaId, libraryId);
+  return seatsExactly(aim).length > 0 || heldLinks().some((l) => (l.aim ?? '').toLowerCase() === aim) ? `#/${aim}` : null;
+}
 
 registerGroupThings({
   id: 'cogita',
   order: THING_ORDER.cogita,
-  load: async (areaId) => {
-    const [{ libraries }, ring] = await Promise.all([loadLibraries(), ringNow()]);
-    const here = libraries.filter((l) => l.areaId.toLowerCase() === areaId.toLowerCase());
-    if (here.length === 0 || ring === null) return [];
-    const opened = await openLibraries(ring, here);
-    return opened.map((l) => {
-      const kind = libraryKindOf(l);
-      const href = kind === 'knowledge' ? viewPath('learn', l.libraryId) : kind === 'writing' ? viewPath('scriptorium', l.libraryId) : viewPath('library', l.libraryId);
-      return { key: `library:${l.libraryId}`, icon: ICON[kind] ?? 'book', label: l.name, href, note: t(`people.things.library.${kind}`) };
-    });
+  load: async (areaId, { caller, whole }) => {
+    const here = (await rowsOf(caller)).filter((l) => l.areaId.toLowerCase() === areaId.toLowerCase());
+    if (here.length === 0) return [];
+    const due = new Map<string, number>();
+    if (whole && caller.kind === 'account') {
+      const persons = new Set(caller.me.roles.map((r) => r.id));
+      for (const d of (await loadDue().catch(() => ({ due: [] }))).due) if (persons.has(d.holderRoleId)) due.set(d.libraryId.toLowerCase(), (due.get(d.libraryId.toLowerCase()) ?? 0) + d.dueCount);
+    }
+    return Promise.all(here.map(async (row): Promise<ThingLine> => {
+      const shown = SHOWN[row.kind === 'orbis' ? 'orbis' : libraryKindOf(row)]!;
+      const key = await caller.key(row.areaId, row.epoch);
+      return {
+        key: `library:${row.libraryId}`, kind: shown.kind, icon: shown.icon,
+        label: key === undefined ? t(shown.note) : await libraryNameWith(key, row),
+        href: caller.kind === 'account' ? viewPath(shown.view, row.libraryId) : shown.kind === 'base' ? classWay(row.areaId, row.libraryId) : null,
+        note: t(shown.note),
+        ...(shown.kind === 'base' || shown.kind === 'world' ? { learn: { due: due.get(row.libraryId.toLowerCase()) ?? null } } : {})
+      };
+    }));
   }
 });

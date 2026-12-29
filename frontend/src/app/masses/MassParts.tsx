@@ -20,24 +20,7 @@ import { colourClass } from '../calendar/scheme';
 
 /* -- Die Uhr ------------------------------------------------------------------ */
 
-/**
- * DIE UHR — alle halbe Minute, und sobald die Karte wieder sichtbar wird.
- * Ohne sie stünde um 18:05 noch „za 5 min" da, und nach Mitternacht der
- * gestrige Tag als „dziś".
- */
-export function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const tick = () => setNow(new Date());
-    const timer = window.setInterval(tick, 30_000);
-    const onShow = () => { if (document.visibilityState === 'visible') tick(); };
-    document.addEventListener('visibilitychange', onShow);
-    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onShow); };
-  }, []);
-
-  return now;
-}
+export { useNow } from '../core/useNow';
 
 /* -- Das Holen ------------------------------------------------------------------ */
 

@@ -1,0 +1,331 @@
+{
+  "failed": "That did not work. Please try again.",
+  "needKeys": "Sign in with your password first, so that your keys are open.",
+  "name": "Name of the page",
+  "nameFirst": "Give the page a name, then it can be saved.",
+  "line": "One line below the name",
+  "lineEmpty": "One line about it (optional)",
+  "heading": "Heading",
+  "headingEmpty": "Heading (optional)",
+  "change": "Change {kind}: {name}",
+  "choose": "Choose",
+  "removed": "Removed.",
+  "undo": "Undo",
+  "full": "A page holds {count} things. Remove one first, or begin a second page.",
+  "more": "More settings",
+  "moreShort": "More",
+  "done": "Done",
+  "up": "Move up",
+  "down": "Move down",
+  "remove": "Remove",
+  "other": "Choose another",
+  "keys": "What to do with this",
+  "plusTop": "Add something at the top",
+  "plusAfter": "Add something after: {name}",
+  "inHead": "Its date and place stand at the top of the page. They follow the calendar.",
+  "uploading": "Sending {n} of {of} …",
+  "uploadFailed": "The file could not be sent. Please try again.",
+  "rest": "More about this page: access, menu, language, colours, other forms",
+  "saveLook": "Save the colours",
+  "asDoc": "Read this page as a document again",
+  "save": {
+    "saved": "Saved",
+    "waiting": "Not saved yet …",
+    "saving": "Saving …",
+    "failed": "Not saved"
+  },
+  "write": {
+    "tools": "Shape the text",
+    "sub": "Heading in the text",
+    "bold": "Bold",
+    "list": "List",
+    "link": "Link",
+    "linkTo": "Where does it lead?",
+    "linkSample": "example.org or parish/news",
+    "linkWords": "Words to press",
+    "linkSet": "Add the link",
+    "text": "Text",
+    "textEmpty": "Write here …"
+  },
+  "contact": {
+    "address": "Address",
+    "phone": "Phone",
+    "email": "E-mail"
+  },
+  "hours": {
+    "day": "Day",
+    "time": "Time",
+    "daySample": "Monday",
+    "timeSample": "9:00-11:00"
+  },
+  "row": {
+    "add": "Add a line",
+    "remove": "Remove line {n}",
+    "up": "Move line {n} up",
+    "down": "Move line {n} down"
+  },
+  "picture": {
+    "pick": "Choose a picture",
+    "other": "Another picture",
+    "caption": "Words below the picture",
+    "alt": "What can be seen on it",
+    "altHint": "Read aloud to people who do not see the picture.",
+    "captionOf": "Words below picture {n}",
+    "add": "Add pictures",
+    "count": {
+      "one": "{count} picture",
+      "other": "{count} pictures"
+    }
+  },
+  "file": {
+    "nameOf": "Name of file {n}",
+    "add": "Add files"
+  },
+  "kind": {
+    "event": "Event",
+    "group": "Group",
+    "organisation": "Organisation",
+    "course": "Course",
+    "school": "School",
+    "class": "Class"
+  },
+  "add": {
+    "title": "What comes here?",
+    "other": {
+      "name": "Something else"
+    },
+    "text": {
+      "name": "Text",
+      "ask": "Text"
+    },
+    "picture": {
+      "name": "Pictures or files",
+      "ask": "Which pictures or files?"
+    },
+    "date": {
+      "name": "Date or calendar",
+      "ask": "Which dates?",
+      "make": "Create a calendar",
+      "none": "You have no calendar yet.",
+      "masses": "Mass times",
+      "list": "What comes next in …",
+      "show": "Show these dates",
+      "oneDate": "One date (with its program, if it has one)",
+      "newDate": "Is the date not there yet? Add it in the calendar.",
+      "slots": "Free times to book"
+    },
+    "form": {
+      "name": "Form or sign-up",
+      "ask": "Which form?",
+      "making": "Creating the form …",
+      "closed": "closed",
+      "new": "A new sign-up",
+      "newSays": "Asks for name and phone number. You can add questions later.",
+      "noArea": "Answers need a group that keeps them.",
+      "area": "Answers go to",
+      "make": "Create the sign-up"
+    },
+    "group": {
+      "name": "Group or event",
+      "ask": "Which group or event?",
+      "make": "Create a group",
+      "none": "You have no group yet.",
+      "all": "A list that keeps itself up to date",
+      "of": "Everything in",
+      "eventsSay": "Events that have a public page",
+      "groupsSay": "Groups that have a public page",
+      "one": "A single one"
+    },
+    "library": {
+      "name": "Text from the library",
+      "ask": "Which text?",
+      "own": "From your own texts",
+      "which": "Which one?",
+      "quote": "A quotation that changes each day",
+      "from": "From the library",
+      "quoteGo": "Show a quotation",
+      "song": "A song stands in its songbook. Put its link into a text."
+    },
+    "world": {
+      "name": "World to learn",
+      "ask": "Which world?",
+      "which": "World",
+      "says": "Visitors choose for themselves how they begin."
+    },
+    "contact": {
+      "name": "Contact",
+      "ask": "What shall people find?",
+      "contact": "Address, phone, e-mail",
+      "contactSays": "You write them",
+      "hours": "Office hours",
+      "hoursSays": "Days and times; today is marked by itself",
+      "writeUs": "Write to us",
+      "writeUsSays": "For people with their own link"
+    },
+    "map": {
+      "name": "Map",
+      "ask": "Where is it?",
+      "placeName": "Name of the place",
+      "here": "Here",
+      "where": "Link from a map, or coordinates",
+      "whereHint": "Find the place in any map, press \"share\" and paste the long link here.",
+      "unread": "There is no place in this yet. A short link hides it; open it and copy the long address.",
+      "go": "Show the map",
+      "useHere": "Where I am now",
+      "noHere": "This device does not say where it is."
+    },
+    "drawing": {
+      "name": "Drawing or experiment",
+      "ask": "Which drawing?",
+      "own": "Your own drawing",
+      "ownSays": "Paste one that an assistant wrote for you",
+      "lab": "A small laboratory",
+      "labSays": "Balls, water, air to try things out",
+      "examples": "Ready to use"
+    }
+  },
+  "note": {
+    "hidden": "Visitors do not see it.",
+    "past": "This date has passed.",
+    "ownPast": "This event is over. A page with pictures from it can take over.",
+    "cancelled": "This date is cancelled.",
+    "closed": "This form is closed.",
+    "gone": "This no longer exists, or not everybody may see it.",
+    "lostSome": "One of these calendars no longer exists.",
+    "unset": "Nothing is chosen here yet.",
+    "blank": "This has no content yet.",
+    "noMasses": "No Mass is entered for these days.",
+    "noDates": "No date that everybody may see in the next four months.",
+    "noEvents": "Nothing to show in this list at the moment.",
+    "noGroups": "No group in this list has a public page.",
+    "nameless": "This form does not say what it is for.",
+    "noSource": "No group is chosen, so the list has nothing to look at."
+  },
+  "fix": {
+    "remove": "Remove it",
+    "reopen": "Open it again",
+    "choose": "Choose another",
+    "write": "Write it",
+    "name": "Show the name of the form",
+    "why": "Why is it empty?",
+    "masses": "Enter Masses",
+    "calendar": "Open the calendar",
+    "after": "Choose the page"
+  },
+  "why": {
+    "ruleGroups": "This list shows groups of this kind that have a public page of their own.",
+    "noneGroups": "There is no group of this kind here.",
+    "rule": "This list shows groups that are events and have a public page. A plain date in a calendar is not among them.",
+    "noPage": "it has no page yet",
+    "pageClosed": "its page is not open to everybody",
+    "over": "it is over",
+    "otherWord": "it has another kind than this list asks for",
+    "noAreas": "No group is chosen yet.",
+    "none": "There is no event in this group at the moment.",
+    "calendar": "Show the dates of the calendar here instead"
+  },
+  "start": {
+    "title": "What is this page about?",
+    "new": "New page",
+    "plus": "Add the first thing myself",
+    "making": "Making the page …",
+    "looking": "Looking at what is there …",
+    "comes": "Comes along by itself:",
+    "has": {
+      "masses": "Mass times",
+      "events": "what is ahead",
+      "dates": "dates from the calendar",
+      "groups": "your groups",
+      "card": "name, date and place",
+      "program": "the program",
+      "form": "the sign-up",
+      "contact": "contact"
+    },
+    "news": "Announcements",
+    "dates": "In the calendar",
+    "about": "What it is about",
+    "another": "Another group",
+    "under": "Belongs to",
+    "address": "Address:",
+    "noAddress": "You have no address of your own yet. Ask for one, then pages can stand below it.",
+    "who": "Who sees it at first?",
+    "me": "Only me",
+    "seenGroup": "The people of “{name}”",
+    "meOnly": "At first only you see it. You publish it when it is ready.",
+    "go": "Make the page",
+    "parish": {
+      "name": "Parish or organisation",
+      "says": "Masses, news, groups, contact",
+      "which": "Which one?",
+      "text": "What is new? (you can write it later)",
+      "slug": "home"
+    },
+    "event": {
+      "name": "Event or retreat",
+      "says": "Date, program, sign-up",
+      "which": "Which event?",
+      "make": "A new event",
+      "makeSays": "Group, date, sign-up and page in one go",
+      "text": "What awaits people? (you can write it later)",
+      "slug": "event"
+    },
+    "group": {
+      "name": "Group",
+      "says": "Who you are, when you meet",
+      "which": "Which group?",
+      "make": "A new group",
+      "makeSays": "With its chat and an invitation link",
+      "text": "Who are you? (you can write it later)",
+      "slug": "group"
+    },
+    "announcement": {
+      "name": "Announcement",
+      "says": "A name and a text",
+      "text": "Text",
+      "slug": "announcement"
+    },
+    "empty": {
+      "name": "Empty page",
+      "says": "You put it together",
+      "slug": "page"
+    }
+  },
+  "draft": {
+    "only": "Only you see this page. Once published, everybody can read it, also without an account.",
+    "open": "Publish",
+    "opened": "The page is published. Everybody can read it now."
+  },
+  "copy": {
+    "address": "Address of the copy",
+    "says": "There is a simpler form now: the page as one text you write in directly. You can try it on a copy. This page stays as it is.",
+    "go": "Make a copy in the new form",
+    "busy": "Copying …",
+    "done": "This is the copy. Only you see it.",
+    "doneLeft": {
+      "one": "This is the copy. Only you see it. {count} thing that only certain people may see stayed behind.",
+      "other": "This is the copy. Only you see it. {count} things that only certain people may see stayed behind."
+    },
+    "saveFirst": "Save your changes first.",
+    "sealed": "A sealed page cannot be copied: its files open only here.",
+    "notYours": "Only somebody who holds this address can copy the page.",
+    "slug": "new"
+  },
+  "json": {
+    "line": "The page becomes a document: one thing below the other.",
+    "title": "Document (\"mode\": \"document\"), the short way",
+    "sample": "Document",
+    "text": "Use this for every ordinary page. The page is read from top to bottom, on every screen, and nobody arranges anything:\n- \"modules\" in reading order; no \"layout\", no \"size\", no \"slide\". The name and the lead of the page are its head.\n- Kinds to use: \"text\" (title and body; lines \"## …\" are headings, \"- …\" lists, \"**…**\" bold, \"[words](address)\" links), \"image\", \"gallery\", \"files\", \"masses\", \"calendar\", \"program\", \"form\", \"events\" and \"event\", \"writing\", \"cogita-choose\", \"contact\", \"hours\", \"map\", \"animation\". Any other kind works too.\n- Never write the date and place of an event as text: use \"event\" or \"program\", they follow the calendar.\n- At the top the page itself shows what comes next (the next Mass, the next date, an open sign-up, the office hours of today).\n- What is over or empty is hidden from visitors, and the author is told.\n- In an update a new module comes after the one that stands before it in \"modules\".",
+    "example": {
+      "title": "Parish of St Clare",
+      "lead": "Come in, somebody is here.",
+      "newsTitle": "Announcements",
+      "news": "## Autumn collection|We collect warm coats until Saturday.|- children first|- **clean and dry**",
+      "hours": "Monday — 9:00-11:00|Thursday — 16:00-18:00",
+      "address": "1 Linden Street"
+    }
+  },
+  "forms": {
+    "title": "Other forms",
+    "says": "Modules on a grid, one module over the whole window, slides or a presentation. The things on the page stay."
+  }
+}

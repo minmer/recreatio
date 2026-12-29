@@ -3,7 +3,7 @@
   "markTitle": "From the circle „{name}\"",
   "readers": {
     "everyone": "everyone reads",
-    "members": "the members of its area read"
+    "members": "the members of its group read"
   },
   "line": {
     "writeIn": "You write in: {name}, {readers}",
@@ -19,7 +19,7 @@
   },
   "belongs": {
     "title": "Belongs to",
-    "lede": "The wider collections this one belongs to. Their things are shown here, marked; what you write here stays here and is added to them. Only this collection knows it — the wider one holds no word of it. Who reads stays as the areas say.",
+    "lede": "The wider collections this one belongs to. Their things are shown here, marked; what you write here stays here and is added to them. Only this collection knows it — the wider one holds no word of it. Who reads stays as the groups say.",
     "none": "No other open collection of this kind.",
     "cycle": "One of these would make a circle wider than itself; it is left out.",
     "saved": "Saved."
@@ -124,7 +124,7 @@
     "undoing": "Undoing…",
     "col": {
       "name": "Name",
-      "area": "Area",
+      "area": "Group",
       "readers": "Who reads",
       "count": "Entries",
       "changed": "Last change",
@@ -162,7 +162,7 @@
     "moveTo": "move to {name}",
     "moveNotOutwards": "Here you only move to collections read by no more people than this one. To make something public, move it outwards from the entry itself.",
     "home": "The undo copy goes into (a private collection)",
-    "noHome": "You have no private collection to write in. Make one in your own space („only me”) first.",
+    "noHome": "You have no private collection to write in. Make one in your own group („only me”) first.",
     "preview": "Show what will happen",
     "plan": {
       "take": {
@@ -208,10 +208,10 @@
     },
     "deleteCollection": "Delete the empty collection",
     "collectionGone": "„{name}” is deleted.",
-    "areaEmpty": "Nothing else is in the area „{name}” (only its people). You can delete it too.",
-    "typeName": "Type the area's name",
-    "deleteArea": "Delete the area",
-    "areaGone": "The area „{name}” is deleted."
+    "areaEmpty": "Nothing else is in the group „{name}” (only its people). You can delete it too.",
+    "typeName": "Type the group's name",
+    "deleteArea": "Delete the group",
+    "areaGone": "The group „{name}” is deleted."
   },
   "blueprint": {
     "key": "{where}: circle {i} has no usable key (or the key repeats) — left out.",

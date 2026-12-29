@@ -13,7 +13,7 @@
   "againstEmpty": "Sprawdzone względem pustego stanu: sprawdzana jest postać, wartości i spójność dokumentu; czy wymienione identyfikatory istnieją, pokaże dopiero podgląd w aplikacji.",
   "againstNewPage": "Sprawdzone jako nowa strona (jak podgląd strony); istniejąca strona zachowa to, czego dokument nie wymienia.",
   "formAsPage": "Moduł formularza jest sprawdzany jako strona z tym jednym modułem.",
-  "againstNewArea": "Sprawdzone jako nowy obszar, który prowadzisz, pod przykładowym adresem.",
+  "againstNewArea": "Sprawdzone jako nowa grupa, którą prowadzisz, pod przykładowym adresem.",
   "communityRead": "Drzewo wspólnoty czyta się bez błędów.",
   "communityNote": "Sprawdzone tak, jak czyta się dokument; co zmieniłby w istniejącej wspólnocie, pokaże podgląd w aplikacji.",
   "sampleWork": "Sprawdzone dla przykładowego dzieła (aplikacja bierze wybrane dzieło).",

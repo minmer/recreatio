@@ -13,7 +13,7 @@
  * ein Schalter.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { loadPage, pageModeOf, pageViewOf, savePage, savePageLook, savePageSubject, saveParts, toDraft, type DraftPart, type PageMode, type PageView } from './page';
 import { wholePartOf } from './PageWhole';
@@ -43,6 +43,16 @@ import { LangPick } from '../ui/LangPick';
 import { ChangeLine } from '../roles/ChangeLine';
 import { changeThing } from '../roles/change';
 import { WhoReads } from '../people/WhoReadsBox';
+import { isDocPage, looksStacked, stack, unmark, docOrder } from './doc/docModel';
+import { later } from '../ui/later';
+import type { DocHandle } from './doc/DocEditor';
+import { PageClash } from './PageClash';
+import { createPartsSaver } from './partsSaver';
+
+/* 2026-12-29 — a page as a document (DECISIONS.md R3): its own editor; pages in the older forms stay with this one. */
+const DocEditor = later(() => import('./doc/DocEditor').then((m) => m.DocEditor), <Loading />);
+const DraftLine = later(() => import('./doc/DocFoot').then((m) => m.DraftLine), null);
+const CopyLine = later(() => import('./doc/DocFoot').then((m) => m.CopyLine), null);
 
 /** Was ein Knopf speichert: Titel und Text, das Thema der Seite, die Bausteine mit dem Aussehen — oder alles neu. */
 type Saved = 'text' | 'subject' | 'modules' | 'all';
@@ -104,6 +114,21 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
   const [sealedPage, setSealedPage] = useState(false);
   /* 0129 — wer für die Seite geradesteht (`undefined`: nicht geladen). */
   const [responsible, setResponsible] = useState<Responsible | null | undefined>(undefined);
+  const [pageId, setPageId] = useState<string | undefined>(undefined);
+  /* The page is there but could not be read (no network, a fault): then no editor, because an empty one would save itself over it. */
+  const [unread, setUnread] = useState<string | null>(null);
+  /* What the document still has to send goes out before anything reads the page again. */
+  const docEdit = useRef<DocHandle | null>(null);
+  /* Every save of the parts goes through one hand, which knows on what it was written; `clash`: the page is another one by now. */
+  const [clash, setClash] = useState(false);
+  const words = useRef('');
+  words.current = t('pages.editor.clash.title');
+  const saver = useMemo(() => createPartsSaver({
+    save: (next, seen) => saveParts(path, next, seen), load: () => loadPage(path), onChanged: () => setClash(true), words: () => words.current
+  }), [path]);
+  /* An empty page starts as a document; whoever wants another form for it says so. */
+  const [otherForm, setOtherForm] = useState(false);
+  const isDoc = view === 'page' && (isDocPage(parts) || (parts.length === 0 && !otherForm && !dirty));
 
   /* 2026-12-26 — was gespeichert wurde. Alles andere, was noch offen ist, bleibt beim Neuladen stehen (vorher war es fort). */
   const open = useRef({ dirty, lookDirty, subjectDirty });
@@ -118,9 +143,14 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
     setFailed(null);
 
     try {
-      const page = await loadPage(path);
+      /* Everything is read anew: what the document has not sent belongs to the version that goes. */
+      if (saved === 'all') docEdit.current?.drop();
+      const page = await saver.read(() => loadPage(path));
+      setClash(false);
+      setUnread(null);
       setLocked(page.locked === true);
       setSealedPage(page.seal != null);
+      setPageId(page.id);
       if (saved === 'all' || saved === 'text') {
         setTitle(page.title ?? '');
         setLead(page.lead ?? '');
@@ -135,10 +165,12 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
       if (!keep.subjectDirty) setSubject(readSubject(page.subject ?? null));
       /* `undefined` (ein Dienst von vorher schickt es nicht) ist kein „niemand". */
       setResponsible(page.responsible);
-    } catch {
+    } catch (e) {
       // Eine Adresse ohne Seite ist der Normalfall beim ersten Mal. Nach einem Speichern bleibt stehen, was da steht.
       stored.current = null;
-      if (saved === 'all') {
+      const none = (e as { status?: number } | null)?.status === 404;
+      if (saved === 'all') setUnread(none ? null : e instanceof WorkspaceError ? e.message : t('pages.editor.failed'));
+      if (saved === 'all' && none) {
         setTitle('');
         setLead('');
         setParts([]);
@@ -158,7 +190,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
 
 
     setReady(true);
-  }, [path, who]);
+  }, [path, who, saver]);
 
   useEffect(() => { void look(); }, [look]);
 
@@ -184,7 +216,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
   };
   /* Wer einen Baustein aufschlägt, verlässt die Seite: das Aussehen geht mit hinaus. */
   const saveOpen = async (next: readonly DraftPart[]): Promise<void> => {
-    await saveParts(path, next);
+    await saver.send(next);
     if (lookDirty) await savePageLook(path, { mode, theme: writeLook(pageLook) });
   };
   const inLang = (had: Look, lang: Lang | null): Look => {
@@ -208,7 +240,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
     if (was === null || !was.parts.some((p) => p.id === partId)) { setDirty(true); return; }
     void saveLang(async () => {
       const next = was.parts.map((p) => (p.id === partId ? { ...p, layout: withLang(p.layout, lang) } : p));
-      await saveParts(path, next);
+      await saver.send(next);
       stored.current = { ...was, parts: next };
     }).then((ok) => { if (!ok) setDirty(true); });
   };
@@ -219,7 +251,12 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
     setFailed(null);
 
     try {
+      /* The document says itself what could not be saved; reading the page again would throw it away. */
+      const open = async () => docEdit.current === null || docEdit.current.flush();
+      if (!(await open())) { setFailed(t('pages.editor.failed')); return false; }
       await todo();
+      /* … and what was written while that went on. */
+      if (!(await open())) { setFailed(t('pages.editor.failed')); return false; }
       await look(false, saved);
       return true;
     } catch (e) {
@@ -232,6 +269,28 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
 
   if (!ready) return <Loading label={t('pages.editor.loading')} />;
 
+  /* The other version, or mine: until then nothing is saved. */
+  const clashNote = !clash ? null : (
+    <PageClash
+      onTheirs={() => look(false, 'all')}
+      onMine={async () => {
+        saver.anyway();
+        setClash(false);
+        if (docEdit.current !== null) await docEdit.current.sendAll();
+        else await act(t('pages.editor.savingModules'), () => saveOpen(parts));
+      }}
+    />
+  );
+
+  if (unread !== null) {
+    return (
+      <div className="ui-empty" data-page-unread="">
+        <p role="alert">{unread}</p>
+        <button type="button" className="wk-btn" onClick={() => void look()}>{t('common.retry')}</button>
+      </div>
+    );
+  }
+
   if (locked) {
     return (
       <div className="ui-empty">
@@ -243,38 +302,15 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
   }
 
 
-  return (
-    <div className="wk-page-edit">
-      <PageHeader
-        title={title.trim() !== '' ? title : path === '' ? 'recreatio.pl' : path}
-        meta={<a href={`#/${path}`}>{`recreatio.pl/${path}`}</a>}
-        actions={(
-          <>
-            <a className="wk-btn wk-btn-quiet" href={pagePath(path)}><Icon name="eye" />{t('pages.editor.view')}</a>
-            {/* 0094 — die Adresse weitergeben; verlangt die Seite Zugang, mit einem Link, der ihn gibt. */}
-            <ShareButton who={who} label={t('pages.editor.share')} className="wk-btn wk-btn-quiet"
-              target={{ title: title.trim() === '' ? path : title.trim(), aim: path, areaIds: accessAreaIds, open: accessAreaIds.length === 0 }} />
-          </>
-        )}
-      />
+  /** A document in another form: the marks go, the parts stay. */
+  const leaveDoc = (next: PageView) => void act(t('pages.editor.saving'), async () => {
+    if (parts.length > 0) await saver.send(unmark(parts));
+    const { whole: _was, ...rest } = pageLook;
+    await savePageLook(path, { mode: next === 'whole' ? 'page' : next, theme: writeLook(next === 'whole' ? { ...rest, whole: true } : rest) });
+    setOtherForm(true);
+  }, 'all');
 
-      <PageResponsible path={path} isPublic={accessAreaIds.length === 0} responsible={responsible} />
-
-      {/* §15.3 — wer zuletzt änderte (Rolle · Person · Zeit), und davor. Nur für die, die hier ändern dürfen. */}
-      <ChangeLine thing={changeThing.page(path)} areas={accessAreaIds} refresh={loaded} />
-
-      {/* Paket 6 — eine Seite nur mit Zugang: wer die Gruppen liest, an die sie gebunden ist. */}
-      {accessAreaIds.map((areaId) => <WhoReads key={areaId} areaId={areaId} />)}
-
-      {/*
-        0054 — DAS MENÜ, über allem anderen: es steht auch über der Seite, und
-        es gilt für sie und alle darunter. Zugeklappt, bis man es braucht.
-      */}
-      <details className="wk-fold wk-menued-fold">
-        <summary>{t('pages.editor.menu')}</summary>
-        <MenuEditor key={menuKey} path={path} />
-      </details>
-
+  const textForm = (
       <form
         className="wk-form"
         onSubmit={(e) => {
@@ -312,97 +348,32 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           </button>
         </div>
       </form>
+  );
 
-      {/*
-        0082 — WOVON DIE SEITE HANDELT. Etwa „ein Mensch aus dem Formular
-        Zapisy": oben auf der Seite steht dann die Auswahl (◀ ▶), und die
-        Bausteine „Panel osoby" zeigen den Gewählten.
-      */}
-      <details className="wk-fold" open={subject !== null || subjectDirty}>
-        <summary>{subject === null ? t('pages.editor.subject') : t('pages.editor.subjectSet')}</summary>
-        <SubjectSettings value={subject} busy={busy !== null} onChange={(next) => { setSubject(next); setSubjectDirty(true); }} />
-        <div className="wk-actions">
-          <button type="button" className="wk-btn" disabled={busy !== null || !subjectDirty}
-            onClick={() => void act(t('pages.editor.savingSubject'), () => savePageSubject(path, writeSubject(subject)), 'subject')}>
-            {busy ?? t('pages.editor.saveSubject')}
-          </button>
-        </div>
+  /* The settings of a page that are the same in every form. */
+  const access = (
+    <>
+      <PageResponsible path={path} isPublic={accessAreaIds.length === 0} responsible={responsible} />
+      {/* §15.3 — wer zuletzt änderte (Rolle · Person · Zeit), und davor. Nur für die, die hier ändern dürfen. */}
+      <ChangeLine thing={changeThing.page(path)} areas={accessAreaIds} refresh={loaded} />
+      {/* Paket 6 — eine Seite nur mit Zugang: wer die Gruppen liest, an die sie gebunden ist. */}
+      {accessAreaIds.map((areaId) => <WhoReads key={areaId} areaId={areaId} />)}
+      {/* 0054 — DAS MENÜ steht auch über der Seite, und es gilt für sie und alle darunter. Zugeklappt, bis man es braucht. */}
+      <details className="wk-fold wk-menued-fold">
+        <summary>{t('pages.editor.menu')}</summary>
+        <MenuEditor key={menuKey} path={path} />
       </details>
-
-      <h3 className="wk-h2">{t('pages.editor.modules')}</h3>
-
-      {/*
-        0062 — WIE DIE SEITE ERSCHEINT. Als Seite: die Bausteine im Raster, wie
-        bisher. Als Slajdy: jeder Baustein ein Bildschirm, mit eigenem Hintergrund
-        — wie die Ereignisseiten des Altbestands.
-      */}
-      <div className="wk-seg" role="group" aria-label={t('pages.editor.modeLabel')}>
-        {([['page', 'pages.editor.modePage'], ['whole', 'pages.editor.modeWhole'], ['slides', 'pages.editor.modeSlides'], ['presentation', 'pages.editor.modePresentation']] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={view === value} disabled={busy !== null}
-            className={view === value ? 'wk-seg-opt wk-seg-on' : 'wk-seg-opt'} data-page-view={value}
-            onClick={() => { if (view !== value) { chooseView(value); setLookDirty(true); } }}>
-            {t(label)}
-          </button>
-        ))}
-      </div>
-
-      {/* 2026-11-05 — DIE SPRACHE DER SEITE (im Aussehen, `look.lang`): ohne Wahl jeder Besucher in seiner. */}
+    </>
+  );
+  const langPick = (
       <div className="wk-field" title={t('i18n.pageLangNote')}>
         <span>{t('i18n.pageLang')}</span>
         <LangPick value={pageLook.lang ?? null} follow={t('i18n.followVisitor')} label={t('i18n.pageLang')} disabled={busy !== null}
           onChange={setPageLang} />
       </div>
-
-      {mode === 'presentation' ? (
-        /*
-          0085 — PREZENTACJA: Szenen, auf denen die Bausteine frei stehen, mit
-          Schritten, Übergängen, einer Kamera durch den Raum und Bausteinen, die
-          von einer Szene zur nächsten wandern.
-        */
-        <PresentationEditor
-          path={path}
-          parts={parts}
-          look={pageLook}
-          title={title}
-          busy={busy !== null}
-          onChange={(next) => { setParts(next); setDirty(true); }}
-          onLook={(next) => { setPageLook(next); setLookDirty(true); }}
-          onOpenModule={(moduleId, next) => {
-            setParts(next);
-            void act(t('pages.editor.savingModules'), () => saveOpen(next)).then(() => {
-              setDirty(false);
-              onOpenModule(moduleId);
-            });
-          }}
-        />
-      ) : mode === 'slides' ? (
-        <SlidesEditor
-          path={path}
-          parts={parts}
-          look={pageLook}
-          title={title}
-          lead={lead}
-          busy={busy !== null}
-          onChange={(next) => { setParts(next); setDirty(true); }}
-          onLook={(next) => { setPageLook(next); setLookDirty(true); }}
-          onOpenModule={(moduleId, next) => {
-            setParts(next);
-            void act(t('pages.editor.savingModules'), () => saveOpen(next)).then(() => {
-              setDirty(false);
-              onOpenModule(moduleId);
-            });
-          }}
-        />
-      ) : (<>
-      {view === 'whole' ? (
-        /* 2026-12-25 — DIE GANZE SEITE: was erscheint, und was nicht. */
-        <div className="wk-note" data-page-whole-note="">
-          <p>{t('pages.editor.wholeHint')}</p>
-          {wholeShown !== null && <p><strong>{t('pages.editor.wholeShows', { name: partLabel(wholeShown) })}</strong>{wholeRest > 0 ? ` ${t('pages.editor.wholeRest', { count: wholeRest })}` : ''}</p>}
-          {wholeShown === null && <p>{t('pages.editor.wholeNone')}</p>}
-        </div>
-      ) : (
-      /* 2026-11-06 — DER ENTWURF DER SEITE: Farben, Titel und Band, Schrift, Breite, Bausteine (`look.style`). */
+  );
+  /* 2026-11-06 — DER ENTWURF DER SEITE: Farben, Titel und Band, Schrift, Breite, Bausteine (`look.style`). */
+  const styleEditor = (
       <PageStyleEditor
         value={pageLook.style}
         title={title}
@@ -414,71 +385,30 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           setLookDirty(true);
         }}
       />
-      )}
-      <PageBuilder
-        parts={parts}
-        path={path}
-        busy={busy !== null}
-        onChange={(next) => { setParts(next); setDirty(true); }}
-        onPartLang={setPartLang}
-
-        /*
-          ERST SPEICHERN, DANN HINÜBER. Was der Editor gerade geändert hat,
-          steht nur im Bild: dass diese Stelle DIESEN Bogen zeigt. Ohne das
-          Speichern wäre der Bogen angelegt und die Seite wüsste nichts
-          davon — und die einzige Spur davon wäre eine Adresse, die auf
-          einen Baustein zeigt, der dort nicht steht.
-        */
-        onOpenModule={(moduleId, next) => {
-          setParts(next);
-
-          void act(t('pages.editor.savingModules'), () => saveOpen(next)).then(() => {
-            setDirty(false);
-            onOpenModule(moduleId);
-          });
-        }}
-      />
-      </>)}
-
-
-      <div className="wk-actions">
-        <button
-          type="button"
-          className="wk-btn"
-          disabled={busy !== null || (!dirty && !lookDirty)}
-          onClick={() => void act(t(mode === 'slides' ? 'pages.editor.savingSlides' : mode === 'presentation' ? 'pages.editor.savingPresentation' : 'pages.editor.savingModules'), async () => {
-            if (dirty) await saveParts(path, parts);
-            if (lookDirty) {
-              const saved = await savePageLook(path, { mode, theme: writeLook(pageLook) });
-              /* Ein Dienst, der die Art nicht kennt, speichert eine Seite mit Bausteinen — das soll niemand erst auf der Seite merken. */
-              if (saved.mode !== mode) throw new Error(t('pages.editor.modeRefused'));
-            }
-          })}
-        >
-          {busy ?? t(mode === 'slides' ? 'pages.editor.saveSlides' : mode === 'presentation' ? 'pages.editor.savePresentation' : 'pages.editor.saveModules')}
-        </button>
-
-        {!dirty && !lookDirty && busy === null && <span className="wk-blocker">{t('pages.editor.unchanged')}</span>}
-      </div>
-
-      {/*
-        0064 — DIE GANZE SEITE ALS JSON: hinaus mit allem (Bausteine mit Inhalt,
-        Formulare mit Fragen, Menü, Karte), herein an Ort und Stelle — und
-        daneben die Beschreibung, wie das Dokument aussieht. Nimmt auch ein
-        Ereignis des Altbestands an (vorher `SlidesImport`).
-      */}
+  );
+  const json = (
       <PageJson
         now={{ path, title, lead, mode, look: pageLook, parts, logic, subject: writeSubject(subject) }}
         who={who}
         unsaved={dirty || lookDirty}
         onDone={async () => { await look(true); setMenuKey((n) => n + 1); }}
       />
+  );
 
-      {/*
-        DIE KARTE DER SEITE (0048): wann welcher Baustein zu sehen ist, und
-        die Schritte, aus denen „Kroki osoby" seine Liste zeichnet. Zugeklappt
-        — sie ist gross, und nicht jede Seite braucht sie.
-      */}
+  const subjectFold = (
+      <details className="wk-fold" open={subject !== null || subjectDirty}>
+        <summary>{subject === null ? t('pages.editor.subject') : t('pages.editor.subjectSet')}</summary>
+        <SubjectSettings value={subject} busy={busy !== null} onChange={(next) => { setSubject(next); setSubjectDirty(true); }} />
+        <div className="wk-actions">
+          <button type="button" className="wk-btn" disabled={busy !== null || !subjectDirty}
+            onClick={() => void act(t('pages.editor.savingSubject'), () => savePageSubject(path, writeSubject(subject)), 'subject')}>
+            {busy ?? t('pages.editor.saveSubject')}
+          </button>
+        </div>
+      </details>
+  );
+  const logicMap = (
+    <>
       <h3 className="wk-h2">
         {t('pages.editor.logicMap')}{' '}
         <button type="button" className="wk-link-btn" aria-expanded={mapOpen} onClick={() => setMapOpen(!mapOpen)}>
@@ -500,6 +430,229 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           />
         )
       )}
+    </>
+  );
+
+  if (isDoc) {
+    return (
+      <div className="wk-page-edit" data-page-doc="">
+        <PageHeader
+          title={<span className="pd-address">{path === '' ? 'recreatio.pl' : `recreatio.pl/${path}`}</span>}
+          actions={(
+            <>
+              <a className="wk-btn wk-btn-quiet" href={pagePath(path)}><Icon name="eye" />{t('pages.editor.view')}</a>
+              <ShareButton who={who} label={t('pages.editor.share')} className="wk-btn wk-btn-quiet"
+                target={{ title: title.trim() === '' ? path : title.trim(), aim: path, areaIds: accessAreaIds, open: accessAreaIds.length === 0 }} />
+            </>
+          )}
+        />
+        {clashNote}
+        <DraftLine path={path} areaIds={accessAreaIds} who={who} title={title} parts={parts} />
+        {/* Nobody answers for a public page: it cannot be saved, so this comes first. */}
+        {responsible === null && accessAreaIds.length === 0 && <PageResponsible path={path} isPublic responsible={responsible} />}
+        <DocEditor
+          key={path} path={path} pageId={pageId} who={who} title={title} lead={lead} style={pageLook.style} parts={parts} responsible={responsible}
+          onText={(nextTitle, nextLead) => { setTitle(nextTitle); setLead(nextLead); }}
+          onParts={setParts}
+          onSavedParts={(saved) => { if (stored.current !== null) stored.current = { ...stored.current, parts: saved }; setLoaded((n) => n + 1); }}
+          onOpenModule={onOpenModule}
+          handle={docEdit} send={saver.send} stopped={clash}
+          onStarted={() => void look(true)}
+        />
+        <details className="wk-fold pd-rest" data-page-rest="">
+          <summary>{t('pageDocEdit.rest')}</summary>
+          {access}
+          {langPick}
+          {styleEditor}
+          <div className="wk-actions">
+            <button type="button" className="wk-btn" disabled={busy !== null || !lookDirty}
+              onClick={() => void act(t('pages.editor.saving'), () => savePageLook(path, { mode, theme: writeLook(pageLook) }), 'all')}>{busy ?? t('pageDocEdit.saveLook')}</button>
+          </div>
+          {failed !== null && <p className="wk-error">{failed}</p>}
+          {subjectFold}
+          {json}
+          {logicMap}
+          {parts.some((part) => part.kind === 'masses') && <MassOffice who={who} heading />}
+          <h3 className="wk-h2">{t('pageDocEdit.forms.title')}</h3>
+          <p className="wk-hint">{t('pageDocEdit.forms.says')}</p>
+          <div className="wk-actions">
+            {([['page', 'pages.editor.modePage'], ['whole', 'pages.editor.modeWhole'], ['slides', 'pages.editor.modeSlides'], ['presentation', 'pages.editor.modePresentation']] as const).map(([value, label]) => (
+              <button key={value} type="button" className="wk-btn wk-btn-quiet" disabled={busy !== null} data-other-form={value} onClick={() => leaveDoc(value)}>{t(label)}</button>
+            ))}
+          </div>
+        </details>
+      </div>
+    );
+  }
+
+  return (
+    <div className="wk-page-edit">
+      <PageHeader
+        title={title.trim() !== '' ? title : path === '' ? 'recreatio.pl' : path}
+        meta={<a href={`#/${path}`}>{`recreatio.pl/${path}`}</a>}
+        actions={(
+          <>
+            <a className="wk-btn wk-btn-quiet" href={pagePath(path)}><Icon name="eye" />{t('pages.editor.view')}</a>
+            {/* 0094 — die Adresse weitergeben; verlangt die Seite Zugang, mit einem Link, der ihn gibt. */}
+            <ShareButton who={who} label={t('pages.editor.share')} className="wk-btn wk-btn-quiet"
+              target={{ title: title.trim() === '' ? path : title.trim(), aim: path, areaIds: accessAreaIds, open: accessAreaIds.length === 0 }} />
+          </>
+        )}
+      />
+
+      {clashNote}
+      {access}
+      <DraftLine path={path} areaIds={accessAreaIds} who={who} title={title} parts={parts} />
+      {!sealedPage && parts.length > 0 && <CopyLine path={path} who={who} unsaved={dirty || lookDirty} />}
+      {/* The frames are a document's, only the mark went (an import of an older app). */}
+      {view === 'page' && looksStacked(parts) && (
+        <div className="wk-note" data-doc-again="">
+          <button type="button" className="wk-btn wk-btn-quiet" disabled={busy !== null || dirty}
+            onClick={() => void act(t('pages.editor.saving'), () => saver.send(stack(docOrder(parts))))}>{t('pageDocEdit.asDoc')}</button>
+        </div>
+      )}
+
+      {textForm}
+
+      {/*
+        0082 — WOVON DIE SEITE HANDELT. Etwa „ein Mensch aus dem Formular
+        Zapisy": oben auf der Seite steht dann die Auswahl (◀ ▶), und die
+        Bausteine „Panel osoby" zeigen den Gewählten.
+      */}
+      {subjectFold}
+
+      <h3 className="wk-h2">{t('pages.editor.modules')}</h3>
+
+      {/*
+        0062 — WIE DIE SEITE ERSCHEINT. Als Seite: die Bausteine im Raster, wie
+        bisher. Als Slajdy: jeder Baustein ein Bildschirm, mit eigenem Hintergrund
+        — wie die Ereignisseiten des Altbestands.
+      */}
+      <div className="wk-seg" role="group" aria-label={t('pages.editor.modeLabel')}>
+        {([['page', 'pages.editor.modePage'], ['whole', 'pages.editor.modeWhole'], ['slides', 'pages.editor.modeSlides'], ['presentation', 'pages.editor.modePresentation']] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={view === value} disabled={busy !== null}
+            className={view === value ? 'wk-seg-opt wk-seg-on' : 'wk-seg-opt'} data-page-view={value}
+            onClick={() => { if (view !== value) { chooseView(value); setLookDirty(true); } }}>
+            {t(label)}
+          </button>
+        ))}
+      </div>
+
+      {/* 2026-11-05 — DIE SPRACHE DER SEITE (im Aussehen, `look.lang`): ohne Wahl jeder Besucher in seiner. */}
+      {langPick}
+
+      {mode === 'presentation' ? (
+        /*
+          0085 — PREZENTACJA: Szenen, auf denen die Bausteine frei stehen, mit
+          Schritten, Übergängen, einer Kamera durch den Raum und Bausteinen, die
+          von einer Szene zur nächsten wandern.
+        */
+        <PresentationEditor
+          path={path}
+          parts={parts}
+          look={pageLook}
+          title={title}
+          busy={busy !== null}
+          onChange={(next) => { setParts(next); setDirty(true); }}
+          onLook={(next) => { setPageLook(next); setLookDirty(true); }}
+          onOpenModule={(moduleId, next) => {
+            setParts(next);
+            void act(t('pages.editor.savingModules'), () => saveOpen(next)).then((ok) => {
+              if (!ok) { setDirty(true); return; }
+              setDirty(false);
+              onOpenModule(moduleId);
+            });
+          }}
+        />
+      ) : mode === 'slides' ? (
+        <SlidesEditor
+          path={path}
+          parts={parts}
+          look={pageLook}
+          title={title}
+          lead={lead}
+          busy={busy !== null}
+          onChange={(next) => { setParts(next); setDirty(true); }}
+          onLook={(next) => { setPageLook(next); setLookDirty(true); }}
+          onOpenModule={(moduleId, next) => {
+            setParts(next);
+            void act(t('pages.editor.savingModules'), () => saveOpen(next)).then((ok) => {
+              if (!ok) { setDirty(true); return; }
+              setDirty(false);
+              onOpenModule(moduleId);
+            });
+          }}
+        />
+      ) : (<>
+      {view === 'whole' ? (
+        /* 2026-12-25 — DIE GANZE SEITE: was erscheint, und was nicht. */
+        <div className="wk-note" data-page-whole-note="">
+          <p>{t('pages.editor.wholeHint')}</p>
+          {wholeShown !== null && <p><strong>{t('pages.editor.wholeShows', { name: partLabel(wholeShown) })}</strong>{wholeRest > 0 ? ` ${t('pages.editor.wholeRest', { count: wholeRest })}` : ''}</p>}
+          {wholeShown === null && <p>{t('pages.editor.wholeNone')}</p>}
+        </div>
+      ) : styleEditor}
+      <PageBuilder
+        parts={parts}
+        path={path}
+        busy={busy !== null}
+        onChange={(next) => { setParts(next); setDirty(true); }}
+        onPartLang={setPartLang}
+
+        /*
+          ERST SPEICHERN, DANN HINÜBER. Was der Editor gerade geändert hat,
+          steht nur im Bild: dass diese Stelle DIESEN Bogen zeigt. Ohne das
+          Speichern wäre der Bogen angelegt und die Seite wüsste nichts
+          davon — und die einzige Spur davon wäre eine Adresse, die auf
+          einen Baustein zeigt, der dort nicht steht.
+        */
+        onOpenModule={(moduleId, next) => {
+          setParts(next);
+
+          void act(t('pages.editor.savingModules'), () => saveOpen(next)).then((ok) => {
+            if (!ok) { setDirty(true); return; }
+            setDirty(false);
+            onOpenModule(moduleId);
+          });
+        }}
+      />
+      </>)}
+
+
+      <div className="wk-actions">
+        <button
+          type="button"
+          className="wk-btn"
+          disabled={busy !== null || (!dirty && !lookDirty)}
+          onClick={() => void act(t(mode === 'slides' ? 'pages.editor.savingSlides' : mode === 'presentation' ? 'pages.editor.savingPresentation' : 'pages.editor.savingModules'), async () => {
+            if (dirty) await saver.send(parts);
+            if (lookDirty) {
+              const saved = await savePageLook(path, { mode, theme: writeLook(pageLook) });
+              /* Ein Dienst, der die Art nicht kennt, speichert eine Seite mit Bausteinen — das soll niemand erst auf der Seite merken. */
+              if (saved.mode !== mode) throw new Error(t('pages.editor.modeRefused'));
+            }
+          })}
+        >
+          {busy ?? t(mode === 'slides' ? 'pages.editor.saveSlides' : mode === 'presentation' ? 'pages.editor.savePresentation' : 'pages.editor.saveModules')}
+        </button>
+
+        {!dirty && !lookDirty && busy === null && <span className="wk-blocker">{t('pages.editor.unchanged')}</span>}
+      </div>
+
+      {/*
+        0064 — DIE GANZE SEITE ALS JSON: hinaus mit allem (Bausteine mit Inhalt,
+        Formulare mit Fragen, Menü, Karte), herein an Ort und Stelle — und
+        daneben die Beschreibung, wie das Dokument aussieht. Nimmt auch ein
+        Ereignis des Altbestands an (vorher `SlidesImport`).
+      */}
+      {json}
+
+      {/*
+        DIE KARTE DER SEITE (0048): wann welcher Baustein zu sehen ist, und
+        die Schritte, aus denen „Kroki osoby" seine Liste zeichnet. Zugeklappt
+        — sie ist gross, und nicht jede Seite braucht sie.
+      */}
+      {logicMap}
 
       {/*
         Die Kanzlei erscheint erst, wenn die Seite einen Messplan ZEIGT.

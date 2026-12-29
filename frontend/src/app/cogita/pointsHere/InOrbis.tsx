@@ -4,6 +4,7 @@
  * (Handed in and not imported for the reason in `textsHereSource.ts`: the import check of the service reaches the map.)
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { useSyncExternalStore, type ComponentType } from 'react';
 
 export type InOrbisLine = ComponentType<{ readonly id: string }>;
@@ -25,3 +26,8 @@ export function InOrbis({ libraryId, id }: { readonly libraryId: string; readonl
   const Line = useSyncExternalStore(subscribe, () => lines.get(libraryId.toLowerCase()) ?? null, () => null);
   return Line === null ? null : <Line id={id} />;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  lines.clear();
+});

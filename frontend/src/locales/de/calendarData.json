@@ -133,7 +133,7 @@
   },
   "planApply": {
     "computeFailed": "Der Plan ließ sich nicht berechnen.",
-    "noKey": "Du hast den Schlüssel des Bereichs nicht, der diesen Kalender sieht.",
+    "noKey": "Du hast den Schlüssel der Gruppe nicht, die diesen Kalender sieht.",
     "stage": "Anlegen {n} von {total}…",
     "notFound": "{day} {time}: der angelegte Termin wurde nicht gefunden.",
     "failedShort": "es hat nicht geklappt.",
@@ -213,7 +213,7 @@
     "lead": "Die Aufgaben, die du siehst, als ein Dokument — als Kopie, zum Verbessern von Hand oder mit KI. Der Import ändert Aufgaben mit „id“ an Ort und Stelle und legt neue an; er löscht nur die mit „remove“: true. Häkchen stehen nicht im Dokument, und der Import ändert sie nicht.",
     "importLabel": "Aufgaben importieren",
     "saving": "Aufgaben werden gespeichert… {n}/{total}",
-    "noPrivate": "Der Bereich „Nur ich“ ließ sich nicht anlegen.",
+    "noPrivate": "Die Gruppe „Nur ich“ ließ sich nicht anlegen.",
     "notSaved": "Nicht gespeichert „{title}“: {reason}",
     "network": "Verbindungsfehler.",
     "failed": "Der Import ist fehlgeschlagen."

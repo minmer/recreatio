@@ -87,7 +87,7 @@
 
 .orb-worlds { list-style: none; margin: 0; padding: 0; }
 .orb-world { display: flex; align-items: center; gap: var(--wk-space-2); min-width: 0; }
-.orb-world > a { flex: 1; min-width: 0; min-height: 3rem; }
+.orb-world > .wk-line { flex: 1; min-width: 0; min-height: 3rem; }
 .orb-world .ui-more { flex: none; width: 2.75rem; height: 2.75rem; margin-right: var(--wk-space-2); }
 .orb-head .wk-btn, .orb-head .ui-more, .orb-main-action, .orb-form .wk-btn, .orb-form input, .orb-form select { min-height: 2.75rem; }
 .orb-head .ui-more { min-width: 2.75rem; }

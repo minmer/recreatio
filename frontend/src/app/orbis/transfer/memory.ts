@@ -5,6 +5,7 @@
  * kept, it lasts as long as the tab. A cache, never the truth: missing or damaged, it is asked anew.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { copiesOf, keepText, keptText } from '../../core/copies';
 import { isObject, str } from '../../core/jsonKit';
 import type { Ring } from '../../core/keys';
@@ -101,4 +102,9 @@ export function descendantsOf(ring: Ring, rows: readonly LibraryRow[], from: Lay
 /** As long as the page is busy opening something else, a quiet line can wait. */
 export const whenCalm = (): Promise<void> => new Promise((done) => {
   if (typeof requestIdleCallback === 'function') requestIdleCallback(() => done(), { timeout: 3000 }); else setTimeout(done, 200);
+});
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  held = null;
 });

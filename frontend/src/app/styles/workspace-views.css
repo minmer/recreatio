@@ -20,6 +20,12 @@
 .wk-part-path { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--wk-text-sm); }
 .wk-part-acts { display: inline-flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin-left: auto; }
 
+@media (pointer: coarse), (max-width: 40rem) {
+  .wk-part-list li:not(.is-sub) { padding-block: 0; align-items: center; }
+  .wk-part-list li:not(.is-sub) > a:first-child { display: flex; align-items: center; min-height: 2.75rem; }
+  .wk-part-acts .wk-link-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; margin-block: 0; box-sizing: border-box; }
+}
+
 /* Najbliższe terminy: Tag als Zwischenzeile, Uhrzeit in einer Spalte. */
 .wk-agenda { display: grid; gap: 0.5rem; }
 .wk-agenda section { display: grid; gap: 0.125rem; }
@@ -101,8 +107,10 @@
 /* Strony, einfach: eine Zeile je Seite. */
 .wk-page-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
 .wk-page-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
-.wk-page-path { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--wk-ink); text-decoration: none; }
-.wk-page-path:hover, .wk-page-path:focus-visible { color: var(--wk-accent); text-decoration: underline; }
+.wk-page-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--wk-ink); text-decoration: none; }
+.wk-page-name:hover, .wk-page-name:focus-visible { color: var(--wk-accent); text-decoration: underline; }
+.wk-page-at { overflow-wrap: anywhere; font-weight: 400; font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.wk-page-name .wk-page-at { display: block; }
 .wk-page-list .wk-part-acts { margin-left: 0; }
 
 /* Wygląd warsztatu (Konto). */
@@ -122,7 +130,7 @@
 /* Der Streifen unten (ui/ui.css) — und was an ihm hängt: Platz für ihn unter dem Inhalt; in einer offenen Rozmowa gehört der Platz dem Schreibfeld. */
 @media (max-width: 63.99rem) {
   .wk-root:has(.ch-app.has-room) .wk-phone-bar { display: none; }
-  .wk-root:has(.wk-phone-bar):not(:has(.ch-app.has-room)) .ch-app { height: calc(100dvh - var(--ch-top, 56px) - 0.8rem - 3.8rem - env(safe-area-inset-bottom, 0px)); }
+  .wk-root:has(.wk-phone-bar):not(:has(.ch-app.has-room)) .ch-app { height: calc(100dvh - var(--ch-top, 56px) - var(--wk-places-h, 0px) - 0.8rem - 3.8rem - env(safe-area-inset-bottom, 0px)); }
 }
 @media print {
   .wk-phone-bar, .wk-side, .wk-bar { display: none !important; }

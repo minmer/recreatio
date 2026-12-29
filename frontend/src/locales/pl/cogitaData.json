@@ -1377,9 +1377,9 @@
   },
   "visibility": {
     "wholeBase": "całą bazę: wpisy, pytania razem z odpowiedziami, szkice, powtórki i przebiegi",
-    "members": "członkowie jej obszaru (i ci, którym dali link)",
-    "membersNotOpen": "członkowie obszaru — obszar jest jawny, ale ta baza nie jest jeszcze otwarta (Ustawienia → Kto czyta)",
-    "everyone": "każdy — obszar jest jawny, więc każdy czyta {whole}",
+    "members": "członkowie jej grupy (i ci, którym dali link)",
+    "membersNotOpen": "członkowie grupy — grupa jest jawna, ale ta baza nie jest jeszcze otwarta (Ustawienia → Kto czyta)",
+    "everyone": "każdy — grupa jest jawna, więc każdy czyta {whole}",
     "kind": {
       "kind": "rodzaj",
       "template": "szablon",

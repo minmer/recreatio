@@ -3,12 +3,12 @@
     "desktop": "Komputer",
     "tablet": "Tablet",
     "mobile": "Telefon",
-    "otherArea": "inny obszar",
+    "otherArea": "inna grupa",
     "screenSize": "Rozmiar ekranu",
     "hint": "Przeciągnij moduł na siatkę. Krawędzie zaznaczonego modułu zmieniają rozmiar.",
     "empty": "Strona nie ma jeszcze modułu. Przeciągnij pierwszy z listy powyżej.",
     "todo": "do uzupełnienia",
-    "audienceTitle": "Ten moduł widzą tylko osoby z tego obszaru",
+    "audienceTitle": "Ten moduł widzą tylko osoby z tej grupy",
     "audienceOnly": "tylko: {name}",
     "resize": "Zmień rozmiar: {handle}",
     "remove": "Usuń moduł",
@@ -20,13 +20,20 @@
     "noKey": "Ta strona jest zaszyfrowana, a ta przeglądarka nie ma do niej klucza.",
     "menuNoKey": "Menu tej strony jest zaszyfrowane, a ta przeglądarka nie ma jej klucza.",
     "oldServer": "Serwer jest starszy niż szyfrowanie stron — najpierw trzeba go zaktualizować.",
-    "needAreas": "Zaszyfrować można tylko stronę z dostępem — najpierw wybierz obszary.",
-    "noAreaKey": "Nie masz klucza żadnego z obszarów tej strony — nie da się jej zaszyfrować."
+    "needAreas": "Zaszyfrować można tylko stronę z dostępem — najpierw wybierz grupy.",
+    "noAreaKey": "Nie masz klucza żadnej z grup tej strony — nie da się jej zaszyfrować."
   },
   "editor": {
+    "clash": {
+      "title": "Ta strona zmieniła się w międzyczasie.",
+      "text": "Zmienił ją ktoś inny albo ty w drugim oknie. To, co tu napisane, nadal tu jest, ale nic się nie zapisze, dopóki nie wybierzesz.",
+      "theirs": "Wczytaj tamtą wersję",
+      "mine": "Mimo to zapisz moją",
+      "lost": "Wczytanie tamtej wersji usuwa to, co tu napisano od ostatniego zapisu. Zapisanie twojej zastępuje tamtą."
+    },
     "failed": "Nie udało się.",
     "loading": "Wczytywanie strony…",
-    "lockedText": "Ta przeglądarka nie ma klucza, który ją otwiera — nie masz klucza żadnego z jej obszarów, a rola, która ją prowadzi, nie dostała go przy szyfrowaniu. Poproś osobę z dostępem do jej obszarów, żeby w Ustawieniach strony odnowiła klucz.",
+    "lockedText": "Ta przeglądarka nie ma klucza, który ją otwiera — nie masz klucza żadnej z jej grup, a rola, która ją prowadzi, nie dostała go przy szyfrowaniu. Poproś osobę z dostępem do jej grup, żeby w Ustawieniach strony odnowiła klucz.",
     "view": "Zobacz stronę",
     "share": "Udostępnij",
     "menu": "Menu strony",
@@ -73,7 +80,7 @@
   "public": {
     "loadFailed": "Nie udało się wczytać strony.",
     "blocked": "Strona niedostępna",
-    "blockedText": "Treść zablokowana po zgłoszeniu.",
+    "blockedText": "Treść zablokowana po skardze.",
     "home": "Strona główna",
     "later": "Jeszcze nie teraz",
     "laterText": "Ta strona pojawi się po zakończeniu wydarzenia.",
@@ -81,7 +88,7 @@
     "empty": "Ta strona jest jeszcze pusta",
     "emptyText": "Pod adresem recreatio.pl/{path} nic jeszcze nie opublikowano.",
     "edit": "Edytuj stronę",
-    "sealedText": "Masz do niej dostęp, ale ta przeglądarka nie ma jeszcze klucza, który ją otwiera. Klucz mają osoby z dostępem do obszarów strony — po zalogowaniu albo przez link dostępu. Osoba z formularza dostaje go, gdy ktoś z obsługi przekaże jej dostęp."
+    "sealedText": "Masz do niej dostęp, ale ta przeglądarka nie ma jeszcze klucza, który ją otwiera. Klucz mają osoby z dostępem do grup strony — po zalogowaniu albo przez link dostępu. Osoba z formularza dostaje go, gdy ktoś z obsługi przekaże jej dostęp."
   },
   "parts": {
     "unknownKind": "Moduł „{kind}\" nie jest znany tej wersji strony.",
@@ -126,7 +133,7 @@
   "audience": {
     "label": "Widoczne dla",
     "all": "Wszystkich",
-    "note": "Tylko osoby z tego obszaru — z kontem, przez link z dostępem albo przez swój własny link z formularza. Pozostali tego modułu nie zobaczą."
+    "note": "Tylko osoby z tej grupy — z kontem, przez link z dostępem albo przez swój własny link z formularza. Pozostali tego modułu nie zobaczą."
   },
   "saveFailed": "Nie udało się zapisać.",
   "steps": {
@@ -142,12 +149,12 @@
     "markDone": "Zrobione"
   },
   "area": {
-    "label": "Obszar",
+    "label": "Grupa",
     "asBase": "jak w bazie wiedzy",
-    "says": "Odpowiedzi przyślą uczący się, którzy należą do tego obszaru albo do obszaru nad nim (np. kursu). Czyta je ten, kto ma klucz przyjęć — na stronie zobaczy pod modułem „Odpowiedzi uczących się →”. Kto tu nie może wysłać, zachowa odpowiedzi dla siebie.",
+    "says": "Odpowiedzi przyślą uczący się, którzy należą do tej grupy albo do grupy wyżej (np. kursu). Czyta je ten, kto ma klucz przyjęć — na stronie zobaczy pod modułem „Odpowiedzi uczących się →”. Kto tu nie może wysłać, zachowa odpowiedzi dla siebie.",
     "needPassword": "Najpierw podaj hasło — klucze nie są otwarte w tej karcie.",
     "intakeFailed": "Nie udało się utworzyć przyjęć.",
-    "noIntake": "Ten obszar nie ma jeszcze przyjęć — odpowiedzi tu nie trafią (zobaczy je tylko sam uczący się).",
+    "noIntake": "Ta grupa nie ma jeszcze przyjęć — odpowiedzi tu nie trafią (zobaczy je tylko sam uczący się).",
     "making": "Tworzenie klucza (kilka sekund)…",
     "make": "Utwórz przyjęcia"
   },
@@ -283,19 +290,19 @@
     "skip": "Pomiń"
   },
   "responsible": {
-    "area": "obszar",
+    "area": "grupa",
     "removed": "Usunięto wskazanie.",
     "saved": "Zapisano, kto odpowiada za stronę.",
-    "warn": "Ta strona jest publiczna, a nikt nie odpowiada za jej treść — zapiszesz ją dopiero, gdy wskażesz obszar (niżej: „Kto odpowiada za tę stronę”).",
+    "warn": "Ta strona jest publiczna, a nikt nie odpowiada za jej treść — zapiszesz ją dopiero, gdy wskażesz grupę (niżej: „Kto odpowiada za tę stronę”).",
     "title": "Kto odpowiada za tę stronę",
     "titleWith": "Kto odpowiada za tę stronę — {name}",
     "nobodyPublic": "Nikt nie jest wskazany. Każda publiczna strona potrzebuje kogoś, kto za nią odpowiada — może to być organizacja pośrednicząca.",
-    "nobodyAccess": "Nikt nie jest wskazany — za stronę tylko z dostępem odpowiada administrator danych jej obszarów.",
-    "areaHere": "— obszar <link>{area}</link>; obowiązuje też dla stron poniżej.",
-    "areaFrom": "— obszar <link>{area}</link>; wskazane na stronie {page} — obowiązuje też tutaj.",
-    "canPick": "Wskazać można obszar, który prowadzisz i który ma administratora danych.",
-    "pickLabel": "Obszar, który odpowiada",
-    "pickPlaceholder": "Wybierz obszar…",
+    "nobodyAccess": "Nikt nie jest wskazany — za stronę tylko z dostępem odpowiada administrator danych jej grup.",
+    "areaHere": "— grupa <link>{area}</link>; obowiązuje też dla stron poniżej.",
+    "areaFrom": "— grupa <link>{area}</link>; wskazana na stronie {page} — obowiązuje też tutaj.",
+    "canPick": "Wskazać można grupę, którą prowadzisz i która ma administratora danych.",
+    "pickLabel": "Grupa, która odpowiada",
+    "pickPlaceholder": "Wybierz grupę…",
     "pick": "Wskaż",
     "remove": "Usuń wskazanie"
   },
@@ -305,7 +312,7 @@
     "quoted": "„{name}”",
     "emptyPlaces": "Bez pliku zostaną puste miejsca: {names} — dodaj pliki niżej albo później w edytorze.",
     "chooseCalendar": "Wybierz kalendarz dla terminów „{label}” — bez tego zostaną pominięte.",
-    "chooseArea": "Wybierz obszar, do którego trafiają odpowiedzi nowego formularza — bez niego jego pytania i wymagania nie powstaną.",
+    "chooseArea": "Wybierz grupę, do której trafiają odpowiedzi nowego formularza — bez niej jego pytania i wymagania nie powstaną.",
     "summary": "JSON strony — eksport i import",
     "lead": "Cała strona — tytuł, wygląd, menu, mapa logiki i moduły z treścią (formularze z pytaniami) — jako jeden dokument. Wyeksportuj, zmień i zaimportuj: moduły zmieniają się w miejscu, a zgłoszenia, linki i mapa logiki zostają.",
     "import": "Importuj i zapisz",
@@ -359,7 +366,7 @@
     "calendarItem": "identyfikator terminu z wybranego kalendarza — najprościej wybrać w edytorze",
     "page": "ścieżka strony, np. \"parafia/bierzmowanie/kandydat\" — najprościej wybrać w edytorze",
     "hide": "lista tego, czego moduł NIE pokazuje (brak albo pusta lista — pokazuje wszystko)",
-    "area": "identyfikator obszaru (np. kursu albo grupy) — najprościej wybrać w edytorze",
+    "area": "identyfikator grupy (np. kursu albo klasy) — najprościej wybrać w edytorze",
     "options": "; możliwe: {options}"
   },
   "run": {
@@ -398,7 +405,7 @@
     "formLine": "Formularz: nowe pytania — {added}, zmienione — {changed}.",
     "formLineDesign": "Formularz: nowe pytania — {added}, zmienione — {changed}; układ zapisany.",
     "formOf": "Formularz {name}: {line}",
-    "formSkipped": "Wymagania, role i obszary osób tego formularza pominięte — zaimportuj je w jego module.",
+    "formSkipped": "Wymagania, role i własne grupy osób tego formularza pominięte — zaimportuj je w jego module.",
     "formFailed": "Formularz {name}: {why}.",
     "savingLook": "Zapisywanie wyglądu…",
     "savingMenu": "Zapisywanie menu…",

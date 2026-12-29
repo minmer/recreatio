@@ -22,7 +22,7 @@ import { byReadingOrder, langOfLayout, useBreakpoint, type Breakpoint } from './
 import type { DraftPart } from './page';
 import { partSize } from './part';
 import { usePageLogic } from './pageLogic';
-import { partOf } from './parts/registry';
+import { partOf } from './parts/catalog';
 import { MapIsPage } from './mapStart';
 import { BLOCKED_KIND as BLOCKED } from '../reports/reportPath';
 import { useBarHeight } from '../ui/useBarHeight';

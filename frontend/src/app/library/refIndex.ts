@@ -23,6 +23,7 @@
  * seine Stelle mit (`locator`), `passageHits` sucht danach (`bible.ts`).
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { anyOverlap, bibleKey, parseBible, type BibleSpan } from './bible';
 import { markupRefs } from './libraryMarkup';
 import { addressTarget } from './addressRead';
@@ -295,3 +296,8 @@ export function passageHits<S extends IndexedStore>(index: ReferenceIndex<S>, qu
   }
   return out.sort((a, b) => bibleKey(a.hit.ref.locator).localeCompare(bibleKey(b.hit.ref.locator)));
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  memo = null;
+});

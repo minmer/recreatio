@@ -17,6 +17,7 @@
  * was dazukam (`live.ts`). Lange drücken wählt Nachrichten — „Wyświetl" zeigt sie gross.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import { Avatar, cls, Icon, listTime, PopMenu, useButtonMenu, type MenuItem } from '../chat/ChatKit';
@@ -988,3 +989,8 @@ function ArchivedMedia({ ctx, part }: { ctx: PhoneCtx; part: ArchivedPart }) {
     : part.type.startsWith('video/') ? <video src={url} controls preload="metadata" />
     : <audio src={url} controls preload="metadata" />;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  indexSeen.clear(); conversationSeen.clear();
+});

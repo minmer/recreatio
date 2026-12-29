@@ -1,0 +1,247 @@
+{
+  "title": "Moje grupy",
+  "opening": "Otwieram grupę…",
+  "nameless": "Grupa",
+  "all": "Wszystko",
+  "areaButton": "Wejście",
+  "link": {
+    "here": "Ten link otwiera grupę w tej przeglądarce. Z kontem masz ją na każdym urządzeniu.",
+    "about": "O tym linku"
+  },
+  "bar": {
+    "label": "Strony tej grupy",
+    "start": "Start",
+    "dates": "Terminy",
+    "talk": "Rozmowa",
+    "learn": "Nauka",
+    "people": "Ludzie"
+  },
+  "head": {
+    "ledBy": {
+      "one": "Prowadzi {names}",
+      "few": "Prowadzą {names}",
+      "many": "Prowadzą {names}",
+      "other": "Prowadzą {names}"
+    },
+    "ledByRole": "Prowadzą: {names}",
+    "youAre": "Twoja rola: {role}",
+    "road": "Etapy tej grupy"
+  },
+  "next": {
+    "label": "Co teraz",
+    "running": "teraz"
+  },
+  "todo": {
+    "title": "Do zrobienia",
+    "group": "Co grupa ma do zrobienia",
+    "until": "do: {day}",
+    "late": "termin minął: {day}",
+    "done": "zrobione",
+    "failed": "Nie udało się zapisać. Spróbuj jeszcze raz.",
+    "all": {
+      "one": "Pokaż {count}",
+      "few": "Pokaż wszystkie {count}",
+      "many": "Pokaż wszystkie {count}",
+      "other": "Pokaż wszystkie {count}"
+    }
+  },
+  "chat": {
+    "files": {
+      "one": "przesłany plik",
+      "few": "{count} przesłane pliki",
+      "many": "{count} przesłanych plików",
+      "other": "{count} przesłanego pliku"
+    }
+  },
+  "talk": {
+    "title": "Rozmowa",
+    "nobody": "Nikt jeszcze nic nie napisał.",
+    "closed": "Są już wiadomości. Otwórz rozmowę, żeby je przeczytać.",
+    "open": "Otwórz",
+    "start": "Napisz pierwszą wiadomość",
+    "answer": "Odpowiedz",
+    "read": "Czytaj",
+    "fresh": {
+      "one": "{count} nowa",
+      "few": "{count} nowe",
+      "many": "{count} nowych",
+      "other": "{count} nowej"
+    },
+    "onlyRead": "Tutaj tylko czytasz. Jeśli chcesz pisać, zapytaj osobę, która prowadzi grupę.",
+    "channel": "Tutaj piszą tylko osoby prowadzące grupę.",
+    "askToWrite": "Wejście było przez link, dlatego tutaj tylko czytasz. Żeby pisać pod swoim imieniem, poproś o przyjęcie do grupy z imieniem.",
+    "others": {
+      "one": "I jeszcze {count} rozmowa.",
+      "few": "I jeszcze {count} rozmowy.",
+      "many": "I jeszcze {count} rozmów.",
+      "other": "I jeszcze {count} rozmowy."
+    },
+    "which": "Która rozmowa"
+  },
+  "learn": {
+    "title": "Ucz się",
+    "read": "Do czytania",
+    "due": {
+      "one": "{count} pytanie do powtórki",
+      "few": "{count} pytania do powtórki",
+      "many": "{count} pytań do powtórki",
+      "other": "{count} pytania do powtórki"
+    },
+    "nothingDue": "Teraz nie ma nic do powtórki.",
+    "needsAccount": "Do nauki potrzebne jest konto, żeby zachować postępy.",
+    "getAccount": "Zaloguj się albo załóż konto"
+  },
+  "dates": {
+    "title": "Terminy",
+    "more": "Potem",
+    "cancelled": "odwołane"
+  },
+  "people": {
+    "title": "Ludzie",
+    "lead": "Prowadzą",
+    "others": "Pozostali",
+    "you": "to Ty",
+    "self": "Ty",
+    "numbers": "Kto jeszcze tu jest",
+    "numbersOnly": "Imiona pozostałych widzą tylko osoby, które tu prowadzą albo pomagają.",
+    "andMore": {
+      "one": "i jeszcze {count} osoba",
+      "few": "i jeszcze {count} osoby",
+      "many": "i jeszcze {count} osób",
+      "other": "i jeszcze {count} osoby"
+    },
+    "unnamed": {
+      "one": "{count} osoba nie podała tu imienia.",
+      "few": "{count} osoby nie podały tu imienia.",
+      "many": "{count} osób nie podało tu imienia.",
+      "other": "{count} osoby nie podało tu imienia."
+    },
+    "positions": "Role w tej grupie: {list}"
+  },
+  "rest": {
+    "pages": "Strony",
+    "forms": "Formularze",
+    "both": "Strony i formularze"
+  },
+  "empty": {
+    "lead": "Ta grupa jest jeszcze pusta. Gdy pojawi się termin, zadanie albo coś do nauki, będzie tu dla wszystkich.",
+    "member": "Jeszcze nic tu nie ma. Później znajdziesz tu najbliższy termin, rozmowę i rzeczy do zrobienia.",
+    "addDate": "Dodaj pierwszy termin"
+  },
+  "away": {
+    "title": "Brak połączenia",
+    "failed": "Nie udało się otworzyć",
+    "body": "Usługa jest teraz nieosiągalna, dlatego nie można nic pokazać. Twoje rzeczy nadal tam są.",
+    "again": "Spróbuj jeszcze raz",
+    "parts": "Części tej strony nie udało się wczytać."
+  },
+  "stranger": {
+    "title": "Wejście do grupy",
+    "nobody": "Należysz do tej grupy? Zaloguj się albo otwórz otrzymany link.",
+    "otherLink": "Linki w tej przeglądarce nie otwierają tej grupy. Zaloguj się albo otwórz link, który do niej prowadzi.",
+    "signIn": "Zaloguj się",
+    "afterSignIn": "Jeszcze nie należysz do grupy? Po zalogowaniu zobaczysz, czy możesz poprosić o przyjęcie.",
+    "signedIn": "Twoje konto tu nie należy. Może adres jest błędny albo nikt Cię jeszcze nie przyjął.",
+    "stillNot": "Logowanie się udało, ale to konto jeszcze tu nie należy.",
+    "linkHere": "Link w tej przeglądarce otwiera tę grupę. Dodaj go do konta i gotowe.",
+    "addLink": "Dodaj link do mojego konta",
+    "unlock": "Podaj hasło, żeby otworzyć tu swoje grupy."
+  },
+  "ask": {
+    "title": "Poproś o przyjęcie",
+    "titleWrite": "Poproś o przyjęcie z imieniem",
+    "lede": "Osoba prowadząca grupę zobaczy Twoje imię i wiadomość, a potem zdecyduje.",
+    "name": "Imię i nazwisko",
+    "message": "Wiadomość (może zostać pusta)",
+    "send": "Poproś",
+    "sending": "Wysyłam…",
+    "waiting": "Prośba wysłana. Decyduje osoba, która prowadzi grupę. Zajrzyj później pod ten adres.",
+    "closed": "Poprzednia prośba nie została przyjęta. Możesz poprosić jeszcze raz.",
+    "none": "Stąd nie można poprosić o przyjęcie. Poproś o link osobę, od której masz ten adres.",
+    "noneWrite": "Ta grupa nie przyjmuje tu próśb. Powiedz osobie prowadzącej, że chcesz pisać.",
+    "enough": "Było już kilka próśb. Porozmawiaj z osobą, która prowadzi grupę.",
+    "member": "Już tu należysz pod swoim imieniem. Odśwież stronę.",
+    "failed": "Nie udało się wysłać prośby. Spróbuj jeszcze raz."
+  },
+  "lead": {
+    "title": "Prowadzisz tę grupę",
+    "share": "Udostępnij wejście",
+    "manage": "Zarządzaj grupą",
+    "requests": {
+      "one": "{count} osoba prosi o przyjęcie",
+      "few": "{count} osoby proszą o przyjęcie",
+      "many": "{count} osób prosi o przyjęcie",
+      "other": "{count} osoby prosi o przyjęcie"
+    },
+    "letIn": "Przyjmij",
+    "aside": "Odłóż",
+    "asWhom": "Czy ta osoba może tu pisać, czy tylko czytać? W rozmowie grupy może pisać <b>w obu przypadkach</b>.",
+    "asRead": "Przyjmij do czytania",
+    "asWrite": "Przyjmij do czytania i pisania",
+    "isIn": "Przyjęto: {name}.",
+    "someone": "Ktoś",
+    "sealed": "Nie możesz przeczytać tej prośby: na Twoim koncie nie ma klucza do odpowiedzi tej grupy.",
+    "address": "Jeden adres dla wszystkich: uczestników, rodziców i prowadzących. Każdy widzi tylko to, co jest dla niego.",
+    "addressLabel": "Adres wejścia",
+    "askOpen": "Kto nie należy do grupy, może tu poprosić o przyjęcie. Za każdym razem decydujesz Ty.",
+    "askClosed": "Kto nie należy do grupy, nie widzi tu nazwy i nie może poprosić o przyjęcie. Możesz na prośby pozwolić.",
+    "askLost": "Formularza próśb o przyjęcie nie ma już w tej grupie albo nie możesz go otworzyć. Ktoś, kto może, musi go tu przenieść z powrotem albo usunąć; do tego czasu nikt tu nie poprosi.",
+    "askNoController": "Żeby można było prosić o przyjęcie, grupa najpierw potrzebuje kogoś, kto odpowiada za dane.",
+    "setController": "Wskaż, kto odpowiada za dane",
+    "openAsking": "Pozwól prosić",
+    "closeAsking": "Nie przyjmuj więcej próśb",
+    "linkWords": "Dla osoby bez konta utwórz link, który od razu otwiera to wejście.",
+    "makeLink": "Utwórz link",
+    "formName": "Prośba o przyjęcie",
+    "notRead": "Nie udało się wczytać próśb.",
+    "cannot": "To konto nie może tego tutaj zrobić: brakuje klucza grupy.",
+    "failed": "Nie udało się. Spróbuj jeszcze raz.",
+    "typed": "To imię wpisała ta osoba. Nikt go nie sprawdził.",
+    "known": "W tej grupie nazywa się dotąd <b>{name}</b> i tak zostanie.",
+    "wasIn": "Ta osoba już wcześniej należała do grupy: {name}.",
+    "keyWithoutRight": "Ta osoba miała już kiedyś dostęp, ale przestał obowiązywać. Stąd nie można go nadać ponownie."
+  },
+  "list": {
+    "loading": "Otwieram Twoje grupy…",
+    "lead": "prowadzisz",
+    "search": "Znajdź grupę",
+    "noMatch": "Żadna grupa tak się nie nazywa.",
+    "noneAccount": "Twoje konto nie należy jeszcze do żadnej grupy. Jeśli masz link albo adres, otwórz go tutaj.",
+    "noneLink": "Twój link nie otwiera jeszcze żadnej grupy.",
+    "nobody": "Ta przeglądarka nie zna jeszcze żadnej grupy. Otwórz otrzymany link albo zaloguj się."
+  },
+  "welcome": {
+    "invited": "To zaproszenie do tej grupy.",
+    "for": "Zaproszenie dla: {who}.",
+    "led": "Prowadzą: {names}.",
+    "enter": "Wejdź do grupy",
+    "may": {
+      "read": "Z tym linkiem możesz tu czytać. Link działa do: {date}.",
+      "write": "Z tym linkiem możesz tu czytać i pisać. Link działa do: {date}.",
+      "admin": "Z tym linkiem możesz prowadzić tę grupę. Link działa do: {date}.",
+      "mixed": "Ten link otwiera te grupy. Działa do: {date}."
+    },
+    "level": {
+      "read": "do czytania",
+      "write": "do czytania i pisania",
+      "admin": "do prowadzenia"
+    },
+    "once": "Do konta może go dodać tylko jedna osoba.",
+    "controller": "Kto odpowiada za dane: {names}",
+    "nobody": "Kto odpowiada za dane",
+    "inAccount": "Ten link jest na Twoim koncie.",
+    "aim": {
+      "calendar": "Otwórz kalendarz",
+      "chat": "Otwórz rozmowę",
+      "class": "Otwórz klasę",
+      "learn": "Zacznij się uczyć",
+      "library": "Otwórz teksty",
+      "workspace": "Otwórz to, do czego prowadzi link",
+      "page": "Otwórz stronę"
+    },
+    "aimAccount": "Do tego potrzebne jest konto.",
+    "deadNow": "Poproś o nowy osobę, od której go masz.",
+    "deadUsed": "Jeśli to Ty, zaloguj się. Jeśli nie, poproś o nowy link osobę, od której go masz.",
+    "joinAsk": "Jesteś na koncie <b>{login}</b>. Dodać ten link do konta? Wtedy masz grupę na każdym urządzeniu."
+  }
+}

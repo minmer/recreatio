@@ -30,7 +30,7 @@
     "owner": "Das Archiv gehört",
     "private": "(privat)",
     "ownerNote": "Wer diese Rolle hat, liest das Archiv — auch im Browser. Jedes Telefon mit dieser App (z. B. ein altes) archiviert an denselben Ort; dieselben Nachrichten von zwei Telefonen werden einmal gespeichert.",
-    "area": "Bereich: „{name}\".",
+    "area": "Gruppe: „{name}\".",
     "which": "Welche Gespräche",
     "all": "Alle Gespräche (auch neue)",
     "chosen": "Nur ausgewählte",

@@ -10,9 +10,10 @@
  * Freigabe zurück.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { fromBase64Url, openText } from '../core/crypto';
 import { API, call } from '../core/session';
-import { texts } from '../core/i18n';
+import { appLang, fmtDate, texts, type Lang } from '../core/i18n';
 import { itemFieldAad } from '../calendar/calendar';
 import type { ControllerInfo } from '../areas/controllers';
 import { openCard as openProfileCard, type ProfileKind, type SealedCard } from '../areas/profile';
@@ -160,13 +161,13 @@ export async function openCard(card: EventCard): Promise<CardTexts> {
   };
 }
 
-/** Wann, in Worten: „sob., 14 lis. 2026, 18:00–20:00" — oder `null`. */
-export function whenText(item: EventCard['item']): string | null {
+/** Wann, in Worten: „sob., 14 lis. 2026, 18:00–20:00" — oder `null`. In der Sprache der App, oder der genannten. */
+export function whenText(item: EventCard['item'], lang: Lang = appLang()): string | null {
   if (item === null || item.startsAt === null) return null;
   const start = new Date(item.startsAt);
   const end = item.endsAt === null ? null : new Date(item.endsAt);
-  const day = (d: Date) => d.toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  const time = (d: Date) => d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+  const day = (d: Date) => fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, lang);
+  const time = (d: Date) => fmtDate(d, { hour: '2-digit', minute: '2-digit' }, lang);
   if (item.allDay) {
     if (end === null) return day(start);
     const last = new Date(end.getTime() - 1);
@@ -177,3 +178,8 @@ export function whenText(item: EventCard['item']): string | null {
     ? `${day(start)}, ${time(start)}–${time(end)}`
     : `${day(start)}, ${time(start)} – ${day(end)}, ${time(end)}`;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  keys.clear();
+});

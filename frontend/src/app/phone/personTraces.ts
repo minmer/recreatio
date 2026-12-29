@@ -5,6 +5,7 @@
  * register, form entries). Calls are not known to the app.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { loadAreas } from '../areas/area';
 import { t } from '../core/i18n';
 import { whoNow } from '../core/session';
@@ -67,4 +68,9 @@ registerTraces({
     const { conversations, missing } = await conversationsNow();
     return { lines: smsLines(conversations, phones), missing };
   }
+});
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  held = null;
 });

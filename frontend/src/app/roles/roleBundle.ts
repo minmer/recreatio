@@ -20,6 +20,7 @@
  * sie zuerst auf (`openEnvelope`). Geschrieben wird von hier nichts: ein Link und ein Platz sind kein Konto.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { epochAad } from '../areas/area';
 import { aad, Field, fromBase64Url, open } from '../core/crypto';
 import { heldEpochAad, openEnvelope } from '../core/keys';
@@ -135,3 +136,8 @@ const seatAreaKeys = new Map<string, Map<number, Uint8Array>>();
 export const rememberSeatAreaKeys = (keys: ReadonlyMap<string, ReadonlyMap<number, Uint8Array>>): void => mergeAreaKeys(seatAreaKeys, keys);
 
 export const seatAreaKey = (areaId: string, epoch: number): Uint8Array | null => seatAreaKeys.get(areaId)?.get(epoch) ?? null;
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  seatAreaKeys.clear();
+});

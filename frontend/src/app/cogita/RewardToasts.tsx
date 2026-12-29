@@ -9,6 +9,7 @@
  * kann melden, ohne dass es einen Ort im Baum dafür geben muss.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -133,3 +134,8 @@ function ToastCard({ toast }: { toast: RewardToast }) {
     </button>
   );
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  if (timer !== null) clearTimeout(timer); timer = null; seen.clear(); queue.length = 0; current = null; emit();
+});

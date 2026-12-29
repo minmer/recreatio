@@ -12,6 +12,7 @@
  * Rights stay where they are: nothing here opens a collection the reader could not open before; it only shows what is open.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { useT, type T } from '../core/i18n';
@@ -290,3 +291,8 @@ export function useCircleList(store: LibraryStore, here: string, kind: string): 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sets, show, here, kind, store.revision]);
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  showAsNow = null; for (const l of showAsListeners) l();
+});

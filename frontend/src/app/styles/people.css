@@ -103,8 +103,10 @@
 .wk-group-kinds label { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .wk-group-file { display: grid; gap: var(--wk-space-1); }
 .wk-group-file input { max-width: 100%; }
-.wk-group-plan { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); min-width: 0; }
+.wk-group-plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); min-width: 0; }
 .wk-group-plan > .wk-h3 { margin: 0; }
+/* The name of a group may be long: its button breaks instead of pushing the dialog sideways. */
+.wk-group-plan .wk-btn { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; text-align: start; }
 .wk-group-roles li, .wk-group-things li { overflow-wrap: anywhere; }
 .wk-group-links li { display: grid; gap: var(--wk-space-1); padding-top: var(--wk-space-2); border-top: 1px solid var(--wk-line); min-width: 0; }
 .wk-group-link-name { font-weight: 600; overflow-wrap: anywhere; }
@@ -135,7 +137,6 @@
 .wk-people-from, .wk-people-line { font-size: var(--wk-text-sm); color: var(--wk-muted); overflow-wrap: anywhere; }
 .wk-people-line { font-style: italic; }
 .wk-people-missing { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); overflow-wrap: anywhere; }
-.wk-groups-also { margin: 0 0 var(--wk-space-3); }
 /* 2026-12-26 — „Osoby" by group, a group's page and a person's whole page (people/GroupPicks, PeopleGroup, PersonPage). */
 .wk-group-picks, .wk-group-top, .wk-person-page, .wk-person-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-3); min-width: 0; }
 .wk-group-picks > .wk-h2, .wk-person-entry > .wk-h2, .wk-person-entry-head > .wk-h2 { margin: 0; overflow-wrap: anywhere; }
@@ -162,3 +163,7 @@
 .wk-person-nav, .wk-person-facts, .wk-person-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); margin: 0; }
 .wk-person-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); align-items: start; gap: var(--wk-space-3); min-width: 0; }
 .wk-person-cards > .wk-side-section { padding: var(--wk-space-3) var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); overflow-wrap: anywhere; }
+
+/* The choice between the views of one place (shell/PlaceSwitch.tsx). The strip may scroll; the page does not. */
+.wk-places { margin-bottom: var(--wk-space-3); }
+.wk-places .wk-tab { min-height: 44px; flex: none; white-space: nowrap; gap: var(--wk-space-1); text-decoration: none; }

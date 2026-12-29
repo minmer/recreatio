@@ -379,7 +379,8 @@
     "whenDue": "gdy przyjdzie pora",
     "remindHint": "Przypomnienie przychodzi na urządzenia, na których masz włączone powiadomienia.",
     "notes": "Notatka",
-    "deleteAsk": "Usunąć to zadanie? Historia wykonania zostaje w archiwum."
+    "deleteAsk": "Zarchiwizować to zadanie? Zniknie z list, a historia wykonania zostanie. Na razie nie da się go przywrócić.",
+    "archive": "Zarchiwizuj"
   },
   "details": {
     "addPartFailed": "Nie udało się dodać punktu.",
@@ -591,6 +592,8 @@
     },
     "groupCalendars": "Kalendarze grup",
     "privateSeen": "Widzisz tylko Ty — zaszyfrowane tylko dla Ciebie.",
+    "lands": "Trafi do kalendarza <b>{calendar}</b>.",
+    "landsMine": "Zobaczysz go tylko ty.",
     "seenBy": "Widzą: <b>{who}</b>",
     "otherThanCalendar": "— inaczej niż kalendarz",
     "asCalendar": "jak w kalendarzu ({who})",
@@ -675,6 +678,8 @@
   },
   "list": {
     "empty": "W tych dniach nic nie ma.",
+    "from": "od {time}",
+    "until": "do {time}",
     "taken": "{taken}/{capacity} zajęte",
     "waitCount": "{count} czeka",
     "waits": "czeka",

@@ -40,9 +40,9 @@
   },
   "modules": {
     "title": "Loading the modules",
-    "areas": "Areas",
-    "areasNow": "Fetching your areas",
-    "areasDone": "Areas: {count}",
+    "areas": "Groups",
+    "areasNow": "Fetching your groups",
+    "areasDone": "Groups: {count}",
     "list": "Modules",
     "listNow": "Fetching the modules and opening their names",
     "forms": "Forms",
@@ -60,6 +60,6 @@
     "answers": "Answers"
   },
   "areas": {
-    "title": "Loading the areas"
+    "title": "Loading the groups"
   }
 }

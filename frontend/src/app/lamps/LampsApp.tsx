@@ -22,6 +22,7 @@
  * das Tempo der Knöpfe als ein Dokument; was der Import speichert, kommt wie eine Änderung von Hand an (`change`).
  */
 
+import { useHeld } from '../importPage/held';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
 import { useT } from '../core/i18n';
@@ -200,6 +201,8 @@ function LampList({ ctx, home, native, support, refresh, timerStatus, planProble
   useCrumbs([]);
   const [busy, setBusy] = useState(false);
   const [json, setJson] = useState(false);
+  const held = useHeld();
+  useEffect(() => { if (held?.id === 'lamps') setJson(true); }, [held]);
   const { lamps, timers } = home;
 
   /* Auch während gesendet wird: der Druck kommt in die Warteschlange und geht nach dem vorigen hinaus. */

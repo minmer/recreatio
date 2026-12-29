@@ -8,6 +8,7 @@
  * 20 hours (the service keeps parts a day): the next attempt sends only what is missing.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { newId } from '../../core/ids';
 import { API, call, Unreachable, WorkspaceError } from '../../core/session';
 import type { Ring } from '../../core/keys';
@@ -225,3 +226,8 @@ export function subscribeModelAccount(fn: () => void): () => void {
 }
 
 const reader = accountReader(modelStudios, () => ({ settings: readSettings(), phone: isPhone() }));
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  clearModelAccount(); /* account */
+});

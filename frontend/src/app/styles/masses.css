@@ -89,6 +89,9 @@
 .wk-mass-nav button:hover { background: var(--wk-soft); }
 .wk-mass-nav button:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: -2px; }
 .wk-mass-step { font-size: var(--wk-text-md); line-height: 1; }
+@media (pointer: coarse), (max-width: 40rem) {
+  .wk-mass-nav button { min-width: 2.75rem; min-height: 2.75rem; }
+}
 .wk-mass-today[aria-pressed='true'] { color: var(--wk-accent); font-weight: 700; }
 .wk-mass-range { margin: 0; flex: 1 1 12rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .wk-mass-loading { font-weight: 400; font-size: var(--wk-text-sm); color: var(--wk-muted); }
@@ -194,6 +197,9 @@
   background: var(--wk-surface);
   color: var(--wk-ink);
   cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 40rem) {
+  .wk-cal-step { width: 2.75rem; height: 2.75rem; }
 }
 .wk-cal-step:hover { border-color: var(--wk-accent); }
 .wk-cal-step:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }

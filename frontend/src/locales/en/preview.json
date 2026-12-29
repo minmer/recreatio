@@ -30,7 +30,7 @@
     "noTitle": "The page has no title — the import will save neither the title nor the page text (\"title\" is needed to save \"lead\").",
     "images": "Files from \"images\" ({count}): the preview shows files given by the assistant or placeholder images with a description — the person importing attaches the real ones.",
     "appointments": "Appointments from \"appointments\" ({count}) are created only on import, in the calendar the importing person chooses — modules that point to them (\"@key\") show them only after import.",
-    "form": "{form}: the questions from the document ({count}) are created on import — the preview draws them from the document (layout and logic work; without the data controller clause, which comes from the area of the answers; sending disabled).",
+    "form": "{form}: the questions from the document ({count}) are created on import — the preview draws them from the document (layout and logic work; without the data controller clause, which comes from the group of the answers; sending disabled).",
     "formWord": "Form",
     "formAt": "Form (modules[{at}])",
     "menu": "Menu as on the page „{page}” — the preview takes it from that page if it is public."
@@ -47,7 +47,7 @@
     "file": "FILE"
   },
   "form": {
-    "note": "Preview: this form is created on import. Above the questions will stand the data controller clause of the area the answers go to; sending is disabled here.",
+    "note": "Preview: this form is created on import. Above the questions will stand the data controller clause of the group the answers go to; sending is disabled here.",
     "missing": "Missing: {list}"
   },
   "knowledge": {

@@ -344,7 +344,7 @@
     "title": "O Cantorium",
     "back": "Wróć do studia",
     "privateTitle": "Nic nie opuszcza Twojej przeglądarki",
-    "private": "Twoje nagrania, ich analiza i każda poprawka powstają na tym urządzeniu i są przechowywane zapieczętowane w studiu Twojego obszaru.",
+    "private": "Twoje nagrania, ich analiza i każda poprawka powstają na tym urządzeniu i są przechowywane zapieczętowane w studiu Twojej grupy.",
     "privateSealed": "Serwis przechowuje tylko zapieczętowane dane: nie słyszy ujęć i nie czyta nut.",
     "privateNoCloud": "Żadna chmurowa SI ani usługa audio nie jest wywoływana — ani do wysokości dźwięku, ani do renderowania, ani do odszumiania.",
     "privateModels": "Modele pobierają się raz jako pliki z tego serwera i działają tutaj; możesz je wyłączyć albo zainstalować z pliku.",

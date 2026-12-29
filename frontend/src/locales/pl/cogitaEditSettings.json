@@ -1,6 +1,6 @@
 {
   "sources": {
-    "intro": "<b>Biblioteki</b> — tylko do odwołań: ich dzieła, cytaty i osoby można wskazać w polach i cytować, ale nie stają się kartami. <b>Scriptoria</b> — ich teksty (z polami swojego rodzaju tekstu, np. tajemnica, obszar) można pokazać w widokach i macierzach, wskazać w polach i uczyć się ich przez szablony. <b>Inne bazy wiedzy</b> — do wykorzystania: ich rodzaje, wpisy, szablony, powtórki i przebiegi działają tutaj, a zmienia się je u nich. Każde źródło widzi tylko ten, kto ma dostęp do jego obszaru.",
+    "intro": "<b>Biblioteki</b> — tylko do odwołań: ich dzieła, cytaty i osoby można wskazać w polach i cytować, ale nie stają się kartami. <b>Scriptoria</b> — ich teksty (z polami swojego rodzaju tekstu, np. tajemnica, obszar) można pokazać w widokach i macierzach, wskazać w polach i uczyć się ich przez szablony. <b>Inne bazy wiedzy</b> — do wykorzystania: ich rodzaje, wpisy, szablony, powtórki i przebiegi działają tutaj, a zmienia się je u nich. Każde źródło widzi tylko ten, kto ma dostęp do jego grupy.",
     "title": "Źródła",
     "none": "Jeszcze bez źródeł.",
     "kindBooks": "biblioteka — do odwołań",
@@ -20,13 +20,13 @@
   "authorsOnly": "Ustawienia bazy wiedzy zmieniają autorzy.",
   "storage": {
     "title": "Gdzie zapisują się odpowiedzi uczących się",
-    "hint": "Postępy uczących się widzi ten, kto prowadzi wybrany obszar (np. nauczyciel). To wybór dla nauki tutaj, w aplikacji, i dla modułów bez własnego — moduł na stronie kursu (albo grupy) kieruje odpowiedzi do swojego obszaru, więc ta sama baza może służyć wielu kursom. Bez wyboru — tylko sam uczący się.",
-    "learnerPrivate": "prywatny obszar uczącego się",
-    "myPrivate": "mój prywatny obszar"
+    "hint": "Postępy uczących się widzi ten, kto prowadzi wybraną grupę (np. nauczyciel). To wybór dla nauki tutaj, w aplikacji, i dla modułów bez własnego — moduł na stronie kursu (albo grupy) kieruje odpowiedzi do grupy tej strony, więc ta sama baza może służyć wielu kursom. Bez wyboru — tylko sam uczący się.",
+    "learnerPrivate": "prywatna grupa uczącego się",
+    "myPrivate": "moja prywatna grupa"
   },
   "reports": {
-    "title": "Zgłoszenia i liczby od uczących się (anonimowo)",
-    "hint": "Zgłoszone karty i liczby błędów trafiają do przyjęć obszaru tej bazy wiedzy — bez imion."
+    "title": "Uwagi i liczby od uczących się (anonimowo)",
+    "hint": "Zgłoszone karty i liczby błędów trafiają do przyjęć grupy tej bazy wiedzy — bez imion."
   },
   "motivation": {
     "title": "Motywacja",
@@ -59,7 +59,7 @@
     "title": "Baza wiedzy",
     "name": "Nazwa bazy wiedzy",
     "saveName": "Zapisz nazwę",
-    "area": "Obszar: {area} — kto ma jego klucz, uczy się z tej bazy; kto w nim pisze, ją buduje.",
+    "area": "Grupa: {area} — kto ma jej klucz, uczy się z tej bazy; kto w niej pisze, ją buduje.",
     "unknownArea": "nieznany",
     "delete": "Usuń bazę wiedzy",
     "deleteHint": "Usuwa wszystkie wpisy, szablony, powtórki, przebiegi i odpowiedzi uczących się; sesje zostają, ale bez bazy. Tego nie da się cofnąć — najpierw zrób eksport (JSON).",
@@ -77,7 +77,7 @@
     "checking": "Sprawdzanie przyjęć…",
     "works": "przyjęcia działają",
     "worksIn": "przyjęcia działają · {area}",
-    "none": "ten obszar nie ma jeszcze przyjęć — odpowiedzi zobaczy tylko uczący się",
+    "none": "ta grupa nie ma jeszcze przyjęć — odpowiedzi zobaczy tylko uczący się",
     "keyFor": "Klucz przyjęć dla roli:",
     "role": "rola",
     "creating": "Tworzenie klucza (kilka sekund)…",

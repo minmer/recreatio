@@ -1,241 +1,297 @@
 /**
- * DOŁĄCZ — `#/dolacz/<geheimnis>` (0065).
+ * THE FIRST PAGE OF A LINK — `#/dolacz/<secret>` (0065; the welcome of 2026-12-29). A parent sees this first: whose place it is, what the
+ * link is for, and one signpost into it. When nothing has to be said or asked any more (`links/welcome.ts`), it steps aside for the
+ * entrance; `#/dolacz/<secret>/o-linku` never does.
  *
- * <b>Erst sehen, dann entscheiden.</b> Wer den Link öffnet, sieht, wozu er
- * einlädt (Name, Bereiche, Stufe), bevor etwas geschieht. Angemeldet sein
- * muss er erst zum Annehmen — und dann wählt er, ALS WER (eine seiner
- * Personen): der Zugang hängt an einem Menschen, nicht am Konto.
+ *   JoinWithoutAccount   nobody is signed in: the link works in this browser already (`linkKeep`), nothing is offered but the way in
+ *                        and, quietly, signing in for whoever has an account
+ *   JoinLink             signed in: first see, then decide, and AS WHOM: a link is never put into an account by itself (2026-12-23)
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 
-import { accessWords, linkSecrets, redeemLink, showLink, type LinkArea, type LinkInfo } from './linkAccess';
 import { ControllerClause } from '../areas/ControllerClause';
-import { loadCalendars } from '../calendar/calendar';
-import { useLinkMe } from './linkMe';
-import type { SealedRole } from '../core/keys';
+import { hueOf } from '../calendar/calendarModel';
+import { rich, useT, type T } from '../core/i18n';
+import type { Ring, SealedRole } from '../core/keys';
 import { forgetKeys, keysFor } from '../core/ringOf';
+import { Unreachable, WorkspaceError, type Who } from '../core/session';
+import { entrancePath } from '../groupspace/arrange';
+import { Away } from '../groupspace/bits';
+import { linkGroupWords } from '../groupspace/people';
+import '../groupspace/groupspace.css';
 import { personsOf } from '../roles/roles';
-import { tilesPath, viewPath } from '../routes';
-import { WorkspaceError, type Who } from '../core/session';
+import { tilesPath } from '../routes';
 import { Unlock } from '../shell/Unlock';
-import { LinkChatsSection } from '../chat/LinkChatJoin';
-import type { Ring } from '../core/keys';
+import { Icon } from '../ui/icons';
 import { Loading } from '../ui/Loading';
-import { useT } from '../core/i18n';
+import { Field, Post, Posts } from '../ui/trail/Trail';
+import { linkSecrets, redeemLink, showLink, type LinkArea, type LinkInfo } from './linkAccess';
+import { linkEntered, markLinkEntered } from './linkKeep';
+import { GROUPS_SHOWN, labelWords, welcomeOf, type Welcome } from './welcome';
 
-/** 0074 — was eine Stufe in einem Bereich heisst, ausführlich (`links.levelSays.*`). */
-const LEVELS: ReadonlySet<string> = new Set(['read', 'write', 'admin']);
-const levelSays = (t: (key: string) => string, capability: string): string => (LEVELS.has(capability) ? t(`links.levelSays.${capability}`) : capability);
+type Found = { readonly info: LinkInfo } | { readonly why: string } | 'away' | undefined;
 
-/** Warum ein Link nicht mehr gilt (`links.join.state.*`). */
-const STATES: ReadonlySet<string> = new Set(['revoked', 'expired', 'used']);
-const stateSays = (t: (key: string) => string, state: string): string => (STATES.has(state) ? t(`links.join.state.${state}`) : t('links.join.dead'));
-
-export function JoinLink({ token, who }: { token: string | null; who: Who }) {
+/** What the link is. No network is said as such: it is not a link that does not exist. */
+function useLink(token: string | null): readonly [Found, () => void] {
   const t = useT();
-  const [info, setInfo] = useState<LinkInfo | null | undefined>(undefined);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [ring, setRing] = useState<Ring | null>(null);
-  const [persons, setPersons] = useState<readonly SealedRole[]>([]);
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [found, setFound] = useState<Found>(undefined);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setFound(undefined);
+    void (async () => {
+      try {
+        if (token === null || token === '') throw new WorkspaceError(t('links.join.noInvite'));
+        const info = await showLink((await linkSecrets(token)).lookup);
+        if (alive) setFound({ info });
+      } catch (e) {
+        if (alive) setFound(e instanceof Unreachable ? 'away' : { why: t('links.join.noSuchLink') });
+      }
+    })();
+    return () => { alive = false; };
+  }, [token, round, t]);
+  return [found, useCallback(() => setRound((n) => n + 1), [])];
+}
+
+/** Away from this page without leaving it in the history: "back" leads where one came from. */
+const goTo = (href: string): void => { window.location.replace(href); };
+
+/* -- What every kind of the page has ------------------------------------------------------------------ */
+
+function Page({ token, info, welcome, signedIn, state, children }: {
+  readonly token: string; readonly info: LinkInfo; readonly welcome: Welcome; readonly signedIn: boolean; readonly state: string; readonly children: ReactNode;
+}) {
+  const t = useT();
+  const { groups } = welcome;
+  const main = groups.length === 1 ? groups[0]! : null;
+  const seed = groups[0]?.areaId ?? info.invitationId;
+  const [words, setWords] = useState<{ readonly mine: readonly string[]; readonly leads: readonly string[] }>({ mine: [], leads: [] });
+  const dead = info.state !== null;
+  /* The words of the group itself; only a link without an account reads them here. */
+  useEffect(() => {
+    if (signedIn || dead || main === null) return undefined;
+    let alive = true;
+    void linkGroupWords(main.areaId, token, t.lang).then((found) => { if (alive) setWords(found); }, () => undefined);
+    return () => { alive = false; };
+  }, [signedIn, dead, main, token, t.lang]);
+
+  const tone = { '--tr-h': hueOf(seed) } as CSSProperties;
+  const whom = words.mine.length > 0 ? words.mine.join(', ') : labelWords(info.label, groups);
+  return (
+    <div className="gs-page tr-tone gs-welcome" style={tone} data-link-page={state}>
+      <Field seed={seed} hue={hueOf(seed)} title={main === null || main.name === '' ? t('links.join.title') : main.name}
+        lede={<>
+          {main !== null && main.before !== '' && <span className="gs-lede">{main.before}</span>}
+          <span className="gs-lede" data-link-for="">
+            {whom === '' ? t('groupHome.welcome.invited') : t('groupHome.welcome.for', { who: whom })}
+            {words.leads.length > 0 && ` ${t('groupHome.welcome.led', { names: words.leads.join(', ') })}`}
+          </span>
+        </>} />
+      <div className="gs-in"><div className="gs-one">
+        {children}
+        <div className="gs-about">
+          {!dead && <p data-link-allows="">{allows(t, info, welcome)}</p>}
+          <About areas={info.areas} invitationId={info.invitationId} />
+        </div>
+      </div></div>
+    </div>
+  );
+}
+
+function allows(t: T, info: LinkInfo, { groups }: Welcome): string {
+  const levels = new Set(groups.map((g) => g.level));
+  const date = new Date(info.expiresAt).toLocaleDateString(t.locale, { day: 'numeric', month: 'long', year: 'numeric' });
+  const say = t(`groupHome.welcome.may.${levels.size === 1 ? [...levels][0]! : 'mixed'}`, { date });
+  return info.once ? `${say} ${t('groupHome.welcome.once')}` : say;
+}
+
+/** Who answers for the data: one line that opens, before anything is entered. */
+function About({ areas, invitationId }: { readonly areas: readonly LinkArea[]; readonly invitationId: string }) {
+  const t = useT();
+  if (areas.every((a) => a.controller === undefined)) return null;
+  const names = [...new Set(areas.flatMap((a) => (a.controller == null ? [] : [a.controller.name])))];
+  return (
+    <details className="gs-details" data-link-controller="">
+      <summary><Icon name="next" />{names.length === 0 ? t('groupHome.welcome.nobody') : t('groupHome.welcome.controller', { names: names.join(', ') })}</summary>
+      <LinkClauses areas={areas} invitationId={invitationId} />
+    </details>
+  );
+}
+
+/** The signposts: where else the link leads first, then into each group. */
+function Ways({ welcome, signedIn, onEnter }: { readonly welcome: Welcome; readonly signedIn: boolean; readonly onEnter?: () => void }) {
+  const t = useT();
+  const { aim, groups } = welcome;
+  const shown = groups.length > GROUPS_SHOWN ? [] : groups;
+  return (
+    <Posts>
+      {aim !== null && (
+        <div data-link-aim={aim.kind}>
+          <Post main href={aim.href} onClick={onEnter} title={t(`groupHome.welcome.aim.${aim.kind}`)}
+            sub={aim.account && !signedIn ? t('groupHome.welcome.aimAccount') : undefined} />
+        </div>
+      )}
+      {shown.map((g) => (
+        <div key={g.areaId} data-link-enter={g.areaId}>
+          <Post main={aim === null && groups.length === 1} hue={hueOf(g.areaId)} href={entrancePath(g.areaId)} onClick={onEnter}
+            title={groups.length === 1 ? t('groupHome.welcome.enter') : g.name === '' ? t('groupHome.nameless') : g.name}
+            sub={groups.length === 1 ? undefined : [g.before, t(`groupHome.welcome.level.${g.level}`)].filter((x) => x !== '').join(', ')} />
+        </div>
+      ))}
+      {shown.length === 0 && groups.length > 0 && <div data-link-enter="all"><Post main={aim === null} href="#/moje" onClick={onEnter} title={t('groupHome.title')} /></div>}
+    </Posts>
+  );
+}
+
+const STATES: ReadonlySet<string> = new Set(['revoked', 'expired', 'used']);
+
+/** A link that works no longer: said first, with what one can do. */
+function Dead({ state, onSignIn }: { readonly state: string; readonly onSignIn?: () => void }) {
+  const t = useT();
+  return (
+    <div className="gs-dead" data-link-dead={state}>
+      <p className="gs-say"><strong>{STATES.has(state) ? t(`links.join.state.${state}`) : t('links.join.dead')}</strong></p>
+      <p className="gs-say">{t(state === 'used' && onSignIn !== undefined ? 'groupHome.welcome.deadUsed' : 'groupHome.welcome.deadNow')}</p>
+    </div>
+  );
+}
+
+function NoLink({ why, children }: { readonly why: string; readonly children: ReactNode }) {
+  const t = useT();
+  return (
+    <div className="gs-page gs-plain" data-link-page="none">
+      <h1 className="wk-h1">{t('links.join.title')}</h1>
+      <p className="gs-say" role="alert">{why}</p>
+      <p className="gs-say">{t('groupHome.welcome.deadNow')}</p>
+      {children}
+    </div>
+  );
+}
+
+const SignInLine = ({ onSignIn }: { readonly onSignIn: () => void }) => {
+  const t = useT();
+  return (
+    <p className="gs-signin">
+      {t('links.join.haveAccount')} <button type="button" className="wk-link-btn" data-link-signin="" onClick={onSignIn}>{t('common.signIn')}</button>
+    </p>
+  );
+};
+
+/* -- Nobody is signed in ------------------------------------------------------------------------------ */
+
+export function JoinWithoutAccount({ token, about = false, onSignIn }: {
+  readonly token: string | null;
+  /** Somebody wants to read about the link: the page stays. */
+  readonly about?: boolean;
+  readonly onSignIn: () => void;
+}) {
+  const t = useT();
+  const [found, again] = useLink(token);
+  const info = found !== undefined && typeof found === 'object' && 'info' in found ? found.info : null;
+  const welcome = useMemo(() => (info === null ? null : welcomeOf(info)), [info]);
+  const straight = !about && token !== null && info !== null && info.state === null && linkEntered(token) ? welcome?.straight ?? null : null;
+  useEffect(() => { if (straight !== null) goTo(straight); }, [straight]);
+
+  if (found === undefined || straight !== null) return <div className="gs-page gs-plain"><Loading label={t('links.join.checkingLink')} /></div>;
+  if (found === 'away') return <Away onAgain={again} />;
+  if (info === null || welcome === null || token === null) return <NoLink why={(found as { why: string }).why}><SignInLine onSignIn={onSignIn} /></NoLink>;
+  return (
+    <Page token={token} info={info} welcome={welcome} signedIn={false} state={info.state === null ? 'welcome' : 'dead'}>
+      {info.state !== null ? <Dead state={info.state} onSignIn={onSignIn} />
+        : <Ways welcome={welcome} signedIn={false} onEnter={() => markLinkEntered(token)} />}
+      <SignInLine onSignIn={onSignIn} />
+    </Page>
+  );
+}
+
+/* -- Signed in --------------------------------------------------------------------------------------------- */
+
+interface Mine { readonly ring: Ring | null; readonly persons: readonly SealedRole[]; readonly names: ReadonlyMap<string, string> }
+const NOTHING: Mine = { ring: null, persons: [], names: new Map() };
+
+export function JoinLink({ token, who, about = false }: { readonly token: string | null; readonly who: Who; readonly about?: boolean }) {
+  const t = useT();
+  const [found, again] = useLink(token);
+  const [mine, setMine] = useState<Mine | undefined>(undefined);
   const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     let alive = true;
     void (async () => {
-      try {
-        if (token === null || token === '') throw new WorkspaceError(t('links.join.noInvite'));
-        const { lookup } = await linkSecrets(token);
-        const found = await showLink(lookup);
-        if (alive) setInfo(found);
-      } catch (e) {
-        if (alive) { setInfo(null); setFailed(e instanceof WorkspaceError ? e.message : t('links.join.noSuchInvite')); }
-      }
-
-      try {
-        const keys = await keysFor(who);
-        if (!alive) return;
-        setRing(keys.ring);
-        const own = personsOf(keys.graph);
-        setPersons(own);
-        if (keys.ring !== null) setNames(await keys.ring.names());
-      } catch {
-        // Ohne Schlüssel fragt die Ansicht nach dem Passwort.
-      }
-    })();
+      const keys = await keysFor(who);
+      const names = keys.ring === null ? new Map<string, string>() : await keys.ring.names();
+      if (alive) setMine({ ring: keys.ring, persons: personsOf(keys.graph), names });
+    })().catch(() => { if (alive) setMine(NOTHING); });
     return () => { alive = false; };
-  }, [token, who, tick]);
+  }, [who, tick]);
 
-  if (info === undefined) return <Loading label={t('links.join.checking')} />;
+  const info = found !== undefined && typeof found === 'object' && 'info' in found ? found.info : null;
+  const welcome = useMemo(() => (info === null ? null : welcomeOf(info)), [info]);
+  const ring = mine?.ring ?? null;
+  /* In the account already: the link itself may have ended since. */
+  const joined = done || (info !== null && ring !== null && ring.has(info.roleId));
+  const straight = joined && (done || !about) ? welcome?.straight ?? null : null;
+  useEffect(() => { if (straight !== null) goTo(straight); }, [straight]);
 
-  if (info === null) {
+  if (found === undefined || mine === undefined || straight !== null) return <div className="gs-page gs-plain"><Loading label={t('links.join.checking')} /></div>;
+  if (found === 'away') return <Away onAgain={() => { again(); setTick((n) => n + 1); }} />;
+  if (info === null || welcome === null || token === null) {
+    return <NoLink why={(found as { why: string }).why}><div className="wk-actions"><a className="wk-btn wk-btn-line" href="#/moje">{t('groupHome.title')}</a></div></NoLink>;
+  }
+
+  if (joined) {
     return (
-      <>
-        <h1 className="wk-h1">{t('links.join.title')}</h1>
-        <p className="wk-error">{failed}</p>
-        <p><a className="wk-link" href={tilesPath()}>{t('links.join.toWorkspace')}</a></p>
-      </>
+      <Page token={token} info={info} welcome={welcome} signedIn state="joined">
+        <p className="gs-say" role="status">{t('groupHome.welcome.inAccount')}</p>
+        <Ways welcome={welcome} signedIn />
+      </Page>
     );
   }
 
+  const { persons, names } = mine;
   const person = persons.find((p) => p.id === pick) ?? persons[0] ?? null;
-
-  if (done) {
-    return (
-      <>
-        <h1 className="wk-h1">{t('links.join.joined')}</h1>
-        <p className="wk-lede">{t('links.join.joinedLede', { access: accessWords(info.areas) })}</p>
-        <div className="wk-actions">
-          {info.aim !== null && <a className="wk-btn" href={`#/${info.aim}`}>{t('links.join.goOn')}</a>}
-          <a className={info.aim !== null ? 'wk-link-btn' : 'wk-btn'} href={viewPath('areas')}>{t('links.join.seeAreas')}</a>
-        </div>
-      </>
-    );
-  }
-
   return (
-    <>
-      <h1 className="wk-h1">{info.label !== null ? t('links.join.titleNamed', { label: info.label }) : t('links.join.title')}</h1>
-
-      <dl className="wk-facts">
-        <div className="wk-fact"><dt>{t('links.join.access')}</dt><dd><ul className="wk-link-access">{info.areas.length === 0 ? <li>—</li> : info.areas.map((a) => <li key={a.areaId}><strong>{a.name}</strong> — {levelSays(t, a.capability)}</li>)}</ul></dd></div>
-        <div className="wk-fact"><dt>{t('links.join.validUntil')}</dt><dd>{new Date(info.expiresAt).toLocaleDateString(t.locale)}</dd></div>
-        {info.once && <div className="wk-fact"><dt>{t('links.join.link')}</dt><dd>{t('links.item.once')}</dd></div>}
-        {info.aim !== null && <div className="wk-fact"><dt>{t('links.join.opens')}</dt><dd><a href={`#/${info.aim}`}>{`recreatio.pl/#/${info.aim}`}</a></dd></div>}
-      </dl>
-
-      <LinkClauses areas={info.areas} invitationId={info.invitationId} />
-
-      {info.state !== null ? (
-        <p className="wk-warn">{stateSays(t, info.state)}</p>
-      ) : ring === null ? (
-        <Unlock who={who} why={t('links.join.unlockWhy')} onDone={() => { forgetKeys(); setTick((n) => n + 1); }} />
-      ) : person === null ? (
-        <p className="wk-blocker">{t('links.join.noPerson')}</p>
-      ) : (
-        <form className="wk-form" onSubmit={(e) => {
-          e.preventDefault();
-          if (busy) return;
-          setBusy(true);
-          setFailed(null);
-          void redeemLink(ring, person, token!, info)
-            .then(() => { forgetKeys(); setDone(true); })
-            .catch((err) => setFailed(err instanceof WorkspaceError ? err.message : t('links.join.failed')))
-            .finally(() => setBusy(false));
-        }}>
-          {persons.length > 1 && (
-            <label className="wk-field">
-              <span>{t('links.join.as')}</span>
-              <select value={person.id} onChange={(e) => setPick(e.target.value)}>
-                {persons.map((p) => <option key={p.id} value={p.id}>{names.get(p.id) ?? p.id.slice(0, 8)}</option>)}
-              </select>
-            </label>
-          )}
-          {/* Entscheidung 3 (PEOPLE-AND-GROUPS.md §13.3): wer die Rolle des Links führt, sieht ihre Menschen. */}
-          <p className="wk-note" data-join-leaders-see="">{t('links.join.leadersSee')}</p>
-          {failed !== null && <p className="wk-error">{failed}</p>}
-          <div className="wk-actions">
-            <button type="submit" className="wk-btn" disabled={busy}>{busy ? t('links.join.joining') : t('links.join.join')}</button>
-            <a className="wk-link-btn" href={tilesPath()}>{t('links.bar.notNow')}</a>
-          </div>
-        </form>
-      )}
-    </>
-  );
-}
-
-/**
- * Ohne Anmeldung, auf `#/dolacz/<T>`: der Link gilt in diesem Browser schon
- * (`linkKeep`). Diese Seite sagt, WAS er hier gibt und wohin es geht — das
- * Ziel, der Kalender.
- *
- * <b>Kein „dem Konto hinzufügen"</b> (Wunsch 2026-10-03): das wird nur dem
- * angeboten, der angemeldet ist. Vorher stand hier zuerst die Anmeldung, und
- * wer kein Konto hatte, hielt den Link für einen, der ein Konto verlangt. Die
- * Anmeldung bleibt einen Klick entfernt — für den, der schon eines hat; erst
- * danach fragt `JoinLink`, ob der Link ins Konto soll.
- */
-export function JoinWithoutAccount({ token, onSignIn }: { token: string | null; onSignIn: () => void }) {
-  const t = useT();
-  const [info, setInfo] = useState<LinkInfo | null | undefined>(undefined);
-  const me = useLinkMe(true);
-  const [calendar, setCalendar] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    if (token === null || token === '') { setInfo(null); return undefined; }
-    void linkSecrets(token).then((s) => showLink(s.lookup))
-      .then((found) => { if (alive) setInfo(found); }, () => { if (alive) setInfo(null); });
-    return () => { alive = false; };
-  }, [token]);
-
-  /* Der Kalender — nur, wenn die Bereiche dieses Links einen haben. */
-  useEffect(() => {
-    if (me == null || info == null) return undefined;
-    let alive = true;
-    const areas = new Set(info.areas.map((a) => a.areaId));
-    loadCalendars()
-      .then((got) => got.calendars.some((c) => areas.has(c.areaId) && c.archived !== true), () => false)
-      .then((has) => { if (alive) setCalendar(has); });
-    return () => { alive = false; };
-  }, [me, info]);
-
-  if (info === undefined) return <Loading label={t('links.join.checkingLink')} />;
-
-  const signIn = (
-    <p className="wk-hint">
-      {t('links.join.haveAccount')} <button type="button" className="wk-link-btn" onClick={onSignIn}>{t('common.signIn')}</button>
-    </p>
-  );
-
-  if (info === null) {
-    return (
-      <>
-        <h1 className="wk-h1">{t('links.bar.label')}</h1>
-        <p className="wk-error">{t('links.join.noSuchLink')}</p>
-        {signIn}
-      </>
-    );
-  }
-
-  const writes = info.areas.some((a) => a.capability === 'write' || a.capability === 'admin');
-
-  return (
-    <>
-      <h1 className="wk-h1">{info.label !== null ? t('links.join.linkNamed', { label: info.label }) : t('links.bar.label')}</h1>
-
-      <dl className="wk-facts">
-        <div className="wk-fact"><dt>{t('links.join.access')}</dt><dd><ul className="wk-link-access">{info.areas.length === 0 ? <li>—</li> : info.areas.map((a) => <li key={a.areaId}><strong>{a.name}</strong> — {levelSays(t, a.capability)}</li>)}</ul></dd></div>
-        <div className="wk-fact"><dt>{t('links.join.validUntilLink')}</dt><dd>{new Date(info.expiresAt).toLocaleDateString(t.locale)}</dd></div>
-      </dl>
-
-      <LinkClauses areas={info.areas} invitationId={info.invitationId} />
-
-      {info.state !== null ? (
-        <p className="wk-warn">{stateSays(t, info.state)}</p>
-      ) : (
-        <>
-          <p className="wk-lede">
-            {!calendar ? t('links.join.guest') : writes ? t('links.join.guestCalendarWrites') : t('links.join.guestCalendar')}
-          </p>
-          {(info.aim !== null || calendar) && (
-            <div className="wk-actions">
-              {info.aim !== null && <a className="wk-btn" href={`#/${info.aim}`}>{t('common.open')}</a>}
-              {calendar && <a className={info.aim !== null ? 'wk-btn wk-btn-line' : 'wk-btn'} href={viewPath('calendar')}>{t('app.view.calendar')}</a>}
-            </div>
-          )}
-
-          {/* 0095 — die Rozmowy dieses Links: mit der eigenen Person, sonst „Przedstaw się". */}
-          <LinkChatsSection invitationId={info.invitationId} />
-        </>
-      )}
-
-      {signIn}
-    </>
+    <Page token={token} info={info} welcome={welcome} signedIn state={info.state === null ? 'join' : 'dead'}>
+      {info.state !== null ? <Dead state={info.state} />
+        : ring === null ? <Unlock who={who} why={t('links.join.unlockWhy')} onDone={() => { forgetKeys(); setTick((n) => n + 1); }} />
+          : person === null ? <p className="wk-blocker">{t('links.join.noPerson')}</p>
+            : (
+              <form className="wk-form" data-link-join="" onSubmit={(e) => {
+                e.preventDefault();
+                if (busy) return;
+                setBusy(true);
+                setFailed(null);
+                void redeemLink(ring, person, token, info)
+                  .then(() => { forgetKeys(); setDone(true); })
+                  .catch((err) => setFailed(err instanceof WorkspaceError ? err.message : t('links.join.failed')))
+                  .finally(() => setBusy(false));
+              }}>
+                <p className="gs-say">{rich(t('groupHome.welcome.joinAsk', { login: who.loginId }), { b: (s, k) => <strong key={k}>{s}</strong> })}</p>
+                {persons.length > 1 && (
+                  <label className="wk-field">
+                    <span>{t('links.join.as')}</span>
+                    <select value={person.id} onChange={(e) => setPick(e.target.value)}>
+                      {persons.map((p) => <option key={p.id} value={p.id}>{names.get(p.id) ?? p.id.slice(0, 8)}</option>)}
+                    </select>
+                  </label>
+                )}
+                {/* Entscheidung 3 (PEOPLE-AND-GROUPS.md §13.3): wer die Rolle des Links führt, sieht ihre Menschen. */}
+                <p className="gs-hint" data-join-leaders-see="">{t('links.join.leadersSee')}</p>
+                {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+                <div className="wk-actions">
+                  <button type="submit" className="wk-btn" disabled={busy}>{busy ? t('links.join.joining') : t('links.join.join')}</button>
+                  <a className="wk-btn wk-btn-quiet" href={tilesPath()}>{t('links.bar.notNow')}</a>
+                </div>
+              </form>
+            )}
+      {/* A page opens with the link itself, in the account or not. */}
+      {info.state === null && welcome.aim !== null && !welcome.aim.account && <Ways welcome={{ ...welcome, groups: [] }} signedIn />}
+    </Page>
   );
 }
 

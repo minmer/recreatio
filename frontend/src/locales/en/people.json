@@ -141,6 +141,10 @@
   },
   "things": {
     "form": "form",
+    "formClosed": "form, closed",
+    "task": "task",
+    "world": "Orbis world",
+    "page": "page",
     "calendar": "calendar",
     "library": {
       "knowledge": "knowledge base",

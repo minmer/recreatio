@@ -15,7 +15,7 @@
  * der Dienst nähme sie nicht an, und die ganze Gruppe scheiterte an ihr.
  */
 
-import { createArea, joinAreaWithKey } from '../areas/area';
+import { createArea, joinAreaWithKey, type AreaRow } from '../areas/area';
 import { saveImportKeys } from '../areas/profile';
 import { setMemberName } from '../chat/chat';
 import { sealSetupValue } from '../communities/communityRoot';
@@ -34,7 +34,7 @@ import { createLink } from '../links/linkAccess';
 import { createModule } from '../modules/module';
 import { invalidate, refreshDesk } from '../workspace/viewData';
 import {
-  missingThings, planGroup, planProblem, storedBlueprintName, storedFor,
+  missingThings, planGroup, planProblem, storedBlueprintName, storedFor, withOptional,
   type GroupBlueprint, type GroupPlan, type StoredGroup
 } from './groupPlan';
 import { loadGroupSetup } from './groupStore';
@@ -116,9 +116,14 @@ export interface CreateInput {
   readonly stage?: (what: string) => void;
   /** Steht über dem Platz jemand für die Daten gerade (`mayTalk`)? Fehlt es, fragt `createGroup` selbst. */
   readonly talk?: boolean;
+  /** The optional positions that were ticked, by key. Missing: none. */
+  readonly optional?: readonly string[];
 }
 
-export interface CreatedLink { readonly key: string; readonly name: string; readonly url: string }
+/** `leads`: whoever has it leads the group. */
+export interface CreatedLink { readonly key: string; readonly name: string; readonly url: string; readonly leads: boolean }
+
+const RANK = { read: 0, write: 1, admin: 2 } as const;
 
 export interface Created {
   readonly areaId: string;
@@ -164,16 +169,19 @@ export async function buildGroup(ring: Ring, person: SealedRole, bp: GroupBluepr
   }
 
   const links: Record<string, string> = {};
-  const shown: CreatedLink[] = [];
+  const shown: (CreatedLink & { readonly rank: number })[] = [];
   for (const r of plan.roles) {
     if (r.linkDays === null) continue;
     stage(t('groups.create.stageLink', { name: r.name }));
     const made = await createLink(here, person,
-      { label: r.name, roles: [{ roleId: roles[r.key], lead: r.linkLeads }], once: false, maxUses: null, expiresDays: r.linkDays, aim: null },
+      { label: r.name, roles: [{ roleId: roles[r.key], lead: r.linkLeads }], once: false, maxUses: null, expiresDays: r.linkDays, aim: `moje/${area.areaId}` },
       () => undefined, send);
     links[r.key] = made.invitationId;
-    shown.push({ key: r.key, name: r.name, url: made.url });
+    shown.push({ key: r.key, name: r.name, url: made.url, leads: r.capability === 'admin', rank: RANK[r.capability] });
   }
+
+  /* 2026-12-29 — the link for most people first, the one that lets somebody lead last: nobody sends that one by mistake. */
+  shown.sort((a, b) => a.rank - b.rank);
 
   const made: Record<string, string> = {};
   for (const x of plan.now) {
@@ -212,16 +220,26 @@ export async function mayTalk(areaId: string | null): Promise<boolean> {
   return loadAreaControllerState(areaId).then((s) => s.controller !== null, () => false);
 }
 
+/** Of the groups a new one may lie under: those where somebody is responsible for the data already, so that a conversation starts at once. */
+export async function parentsThatTalk(parents: readonly AreaRow[]): Promise<readonly AreaRow[]> {
+  const { listControllers } = await import('../areas/controllers');
+  const homes = new Set((await listControllers()).records.map((r) => r.homeAreaId.toLowerCase()));
+  const some = parents.filter((a) => homes.has(a.areaId.toLowerCase())).slice(0, 4);
+  const yes = await Promise.all(some.map((a) => mayTalk(a.areaId)));
+  return some.filter((_, i) => yes[i]);
+}
+
 export async function createGroup(input: CreateInput): Promise<Created> {
   const stage = input.stage ?? (() => undefined);
   const talk = input.talk ?? await mayTalk(input.parentAreaId);
-  const plan = planGroup(input.blueprint, input.name, input.lang, talk);
+  const blueprint = withOptional(input.blueprint, input.optional);
+  const plan = planGroup(blueprint, input.name, input.lang, talk);
   const problem = planProblem(plan);
   if (problem !== null) throw new WorkspaceError(problem);
 
   stage(t('groups.create.stageKeys'));
   const { ring, person } = await mine(input.who);
-  const built = await buildGroup(ring, person, input.blueprint, plan, input.parentAreaId, stage);
+  const built = await buildGroup(ring, person, blueprint, plan, input.parentAreaId, stage);
 
   stage(t('groups.create.stageSend'));
   await call('/workspace/groups', { method: 'POST', body: JSON.stringify(built.batch) });

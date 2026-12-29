@@ -5,6 +5,7 @@
  * The imports of the parts stay as they are.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 
 import { useT } from '../core/i18n';
@@ -180,3 +181,8 @@ export function faultWords(t: ReturnType<typeof useT>, d: Doc, n: number): { pla
     todo: t(`importPage.fault.${d.fault!}.do`)
   };
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  kept = []; through = new Set();
+});

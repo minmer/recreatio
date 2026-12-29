@@ -14,6 +14,7 @@ import { type CalendarRow, setPeople } from './calendar';
 import { calendarLabel } from './calendarLabel';
 import { type CalEvent, programOf } from './calendarModel';
 import { dutyOf, peopleWord, time } from './eventWords';
+import { EventLinks } from './EventLinks';
 import { ItemLink } from './ItemLink';
 import { PeoplePicker, type Pinned, nameOfPinned, useAreaPeople } from './PeoplePicker';
 import { useCalendarDocs } from './calendarDocs';
@@ -248,8 +249,8 @@ export function Details({ me, areas, calendars, event, onClose, onSaved }: {
     <Modal title={event.title} onClose={onClose}>
       <p className="wk-ev-when">{when}</p>
       <p className="wk-hint">
-        {calendar !== undefined ? <>{t('calendarApp.details.calendar', { name: calendarLabel(areas, calendar) })} · </> : null}
-        {t('calendarApp.details.sees', { who: groupName(areas, event.areaId) })}
+        {calendar !== undefined && <>{t('calendarApp.details.calendar', { name: calendarLabel(areas, calendar) })}{areas.length > 0 && ' · '}</>}
+        {areas.length > 0 && t('calendarApp.details.sees', { who: groupName(areas, event.areaId) })}
       </p>
       {/* Paket 6, Gelenk 7 — wer diesen Termin liest, und auf Wunsch warum. */}
       <WhoReads areaId={event.areaId} />
@@ -325,6 +326,11 @@ export function Details({ me, areas, calendars, event, onClose, onSaved }: {
 
       {item !== undefined && !item.editable && !mayPin && (
         <p className="wk-hint">{t('calendarApp.details.readOnly')}</p>
+      )}
+
+      {/* What goes with it: group, page, conversation, form (asked after the dialog stands). */}
+      {occurrence !== undefined && !editing && (
+        <EventLinks me={me} areas={areas} areaId={occurrence.areaId} chatId={occurrence.chatId ?? null} topicId={occurrence.topicId ?? null} />
       )}
 
       <div className="wk-actions">

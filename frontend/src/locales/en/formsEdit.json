@@ -8,7 +8,7 @@
   },
   "field": {
     "noEpochKey": "You do not have the key of this epoch.",
-    "noFormKey": "You do not have the key of the form's area — the question cannot be sealed.",
+    "noFormKey": "You do not have the key of the form's group — the question cannot be sealed.",
     "sealing": "Sealing the question…",
     "addFailed": "Could not add the question.",
     "addTitle": "Add a question",
@@ -19,14 +19,14 @@
     "kindFixed": "Follows from what the question is about.",
     "options": "Options — one per line",
     "required": "Required",
-    "areaHintForm": "The answers go to the chosen area — only those with access to it can read them. The question itself lies in the form's questions area.",
-    "areaHint": "The question will be sealed with this area's key — publicly readable only if the area is public.",
+    "areaHintForm": "The answers go to the chosen group — only those with access to it can read them. The question itself lies in the group where the form's questions are.",
+    "areaHint": "The question will be sealed with this group's key — publicly readable only if the group is public.",
     "adding": "Adding…",
     "help": "Hint below the question (optional)",
     "setByNeed": "Set by the requirement “{need}”.",
     "kindChange": "You can change the kind only while nobody has answered.",
     "optionsByNeed": "Options — set by the requirement “{need}” (change them in its settings)",
-    "moving": "The collected answers will move to the new area.",
+    "moving": "The collected answers will move to the new group.",
     "saveMove": "Save and move answers"
   },
   "who": {
@@ -208,20 +208,20 @@
     "stepWhen": "step “{step}” when {condition}",
     "moduleWhen": "“{name}” visible when {condition}",
     "module": "module",
-    "roleAccess": "access to its areas",
+    "roleAccess": "access to its groups",
     "fillsPerson": "filled in by the person — through their link"
   },
   "qarea": {
-    "area": "area",
+    "area": "group",
     "where": "Where the questions are visible",
-    "label": "Questions are visible in the area",
+    "label": "Questions are visible in the group",
     "public": "“{name}” — public: anyone who opens the page will read the questions.",
-    "private": "“{name}” — not public: only those who read this area will read the questions.",
-    "answersTo": "The answers go to the form's area “{name}”.",
+    "private": "“{name}” — not public: only those who read this group will read the questions.",
+    "answersTo": "The answers go to the form's group “{name}”.",
     "move": "Move questions",
-    "why": "The answers always stay in the form's area. Only whoever runs both areas can move the questions to another area.",
-    "noKey": "Not every question can be read now — the key of the area it lies under is missing.",
-    "noOwn": "The form has no area of its own yet.",
-    "noTarget": "You do not have the key of the area where the questions should be visible."
+    "why": "The answers always stay in the form's group. Only whoever runs both groups can move the questions to another group.",
+    "noKey": "Not every question can be read now — the key of the group it lies under is missing.",
+    "noOwn": "The form has no group of its own yet.",
+    "noTarget": "You do not have the key of the group where the questions should be visible."
   }
 }

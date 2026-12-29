@@ -243,7 +243,7 @@
     "unbooked": "Marker “{name}”: choose where the person picks a date.",
     "unlearned": "Marker “{name}”: choose the library the person should learn from.",
     "saveFailed": "Could not save the steps.",
-    "noKey": "Tasks and markers are sealed with the key of the form's area — set the area in “Settings” or open the form with an account that reads this area.",
+    "noKey": "Tasks and markers are sealed with the key of the form's group — set the group in “Settings” or open the form with an account that reads this group.",
     "unreadable": "Some tasks or markers cannot be read with this key — saving will overwrite them.",
     "tasksTitle": "Tasks for people",
     "tasksHint": "The person answers in the calendar for each day of the task; the office sees it with the person and can enter it for them.",

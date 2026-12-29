@@ -21,12 +21,14 @@
  */
 
 import type { Digest } from '../notify/notify';
-import { chatLabel } from '../notify/notify';
+import { chatLabel, learnPath } from '../notify/notify';
 import { useRemembered } from '../core/prefs';
+import { stuckNow } from '../notify/waitingKeys';
+import { entrancePath } from '../groupspace/arrange';
 import { appLang, fmtDate, localeOf, t } from '../core/i18n';
 import { formNewsPath, pageSteps, viewPath, formsPath } from '../routes';
 
-export type AlertKind = 'forms' | 'chats' | 'bookings' | 'steps' | 'tasks' | 'today' | 'links' | 'learn' | 'duties' | 'records' | 'plans';
+export type AlertKind = 'keys' | 'forms' | 'chats' | 'bookings' | 'steps' | 'tasks' | 'today' | 'links' | 'learn' | 'duties' | 'records' | 'plans';
 
 interface AlertKindDef {
   readonly kind: AlertKind;
@@ -53,6 +55,8 @@ export const ALERT_KINDS: readonly AlertKindDef[] = [
   /* 0109 — was in den eigenen Bibliotheken wieder dran ist: wie „dziś", etwas für jeden Tag. */
   kindDef('learn', false),
   kindDef('links', true),
+  /* People this browser could not hand their key to (`notify/waitingKeys.ts`); calm: not counted at the bell. */
+  kindDef('keys', false),
   /* 0129–0131 — was entschieden werden muss: Administrator danych, gemeldete Inhalte, Bitten um einen Platz in einer Liste. */
   kindDef('duties', true),
   /* 0132 — was von aussen an einen Termin kam (eine Anmeldung) und auf die Kanzlei wartet; Pläne, deren Termine bald enden. */
@@ -149,10 +153,25 @@ export function alertItems(
   const out: AlertItem[] = [];
 
   for (const kind of shownKinds(settings)) {
-    if (kind === 'forms') {
+    if (kind === 'keys') {
+      for (const one of stuckNow()) {
+        if (!inScope(one.areaId) && !(one.key === 'locked' && scope === null)) continue;
+        const why = one.why === 'failed' ? t('connected.keys.failed', { why: one.message ?? t('connected.keys.noOpen') }) : t(`connected.keys.${one.why}`);
+        const name = one.name ?? t('app.view.forms');
+        out.push({
+          kind, key: `k${one.key}`, count: one.people, detail: why, href: one.href,
+          label: one.key === 'locked' ? t('connected.keys.places', { name: t('app.view.areas') })
+            : one.people === null ? t('connected.keys.places', { name }) : t('connected.keys.people', { count: one.people, name })
+        });
+      }
+    } else if (kind === 'forms') {
       for (const f of digest?.registrations.list ?? []) {
         if (!inScope(f.areaId)) continue;
-        out.push({ kind, key: `f${f.moduleId}`, label: f.name, count: f.count, detail: t('workspace.alertItem.newCount', { count: f.count }), href: formNewsPath(f.moduleId), seen: { form: f.moduleId } });
+        out.push({
+          kind, key: `f${f.moduleId}`, label: f.name, count: f.count, seen: { form: f.moduleId },
+          detail: f.ask === true ? t('connected.requests.count', { count: f.count }) : t('workspace.alertItem.newCount', { count: f.count }),
+          href: f.ask === true && f.areaId !== null ? entrancePath(f.areaId) : formNewsPath(f.moduleId)
+        });
       }
     } else if (kind === 'chats') {
       for (const c of (digest?.chats.list ?? []).filter((one) => one.unread > 0)) {
@@ -172,7 +191,7 @@ export function alertItems(
     } else if (kind === 'records') {
       for (const r of digest?.records?.list ?? []) {
         if (!inScope(r.areaId)) continue;
-        out.push({ kind, key: `r${r.calendarId}`, label: r.title, count: r.count, detail: t('workspace.alertItem.recordsWait', { count: r.count }), href: viewPath('calendar') });
+        out.push({ kind, key: `r${r.calendarId}`, label: r.title, count: r.count, detail: t('workspace.alertItem.recordsWait', { count: r.count }), href: viewPath('calendar', 'zapisy', r.calendarId) });
       }
     } else if (kind === 'plans') {
       for (const p of digest?.plans?.list ?? []) {
@@ -199,7 +218,7 @@ export function alertItems(
     } else if (kind === 'learn') {
       const learn = digest?.learn;
       if (scope === null && learn !== undefined && learn.count > 0) {
-        out.push({ kind, key: 'learn', label: t('workspace.alert.learn.label'), count: learn.count, detail: t('workspace.alertItem.cards', { count: learn.count }), href: viewPath('learn') });
+        out.push({ kind, key: 'learn', label: t('workspace.alert.learn.label'), count: learn.count, detail: t('workspace.alertItem.cards', { count: learn.count }), href: learnPath(learn.list) });
       }
     } else if (kind === 'duties') {
       out.push(...dutyItems(digest, inScope, scope === null));

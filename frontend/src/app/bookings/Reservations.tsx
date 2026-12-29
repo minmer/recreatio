@@ -16,6 +16,7 @@
  * Anfragen, auf die jemand eine Antwort braucht — nicht die, die schon stehen.
  */
 
+import { useHeld } from '../importPage/held';
 import { useCallback, useEffect, useState } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
@@ -64,6 +65,8 @@ export function Reservations({ trail }: { trail: readonly string[] }) {
   const [calendars, setCalendars] = useState<readonly CalendarRow[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [jsonOpen, setJsonOpen] = useState(false);
+  const held = useHeld();
+  useEffect(() => { if (held?.id === 'bookings') setJsonOpen(true); }, [held]);
 
   const view = viewOf(trail);
 

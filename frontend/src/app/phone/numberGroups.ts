@@ -12,6 +12,7 @@
  * sofort da und wird danach erneuert.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useEffect, useState } from 'react';
 
 import { keepText, keptText } from '../core/copies';
@@ -125,3 +126,8 @@ export function useNumberGroups(who: Who | null): (number: string) => readonly N
   }, [who]);
   return useCallback((number: string) => table?.[phoneKey(number)] ?? NONE, [table]);
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  last = null; running = null; for (const l of listeners) l();
+});

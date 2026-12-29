@@ -24,7 +24,7 @@ import { InLang } from '../pageLang';
 import { partSize, text } from '../part';
 import { usePageLogic } from '../pageLogic';
 import { PreviewControlContext } from '../previewControl';
-import { partLabel, partOf } from '../parts/registry';
+import { partLabel, partOf } from '../parts/catalog';
 import { readPiece, readShow, type TextType } from './presentation';
 import { PresentationView, type ShowPiece } from './PresentationView';
 import { StoryContext } from './showContext';

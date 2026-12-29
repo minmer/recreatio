@@ -19,6 +19,7 @@
  * recorded at another). In free mode the click covers three minutes from the start of a take. Browser glue.
  */
 
+import { forgetOnLeaving } from '../../../core/leaving';
 import type { Score } from '../../../music/score/score';
 import type { LibraryStore } from '../../../library/libraryStore';
 import { resample } from '../../dsp/resample';
@@ -320,3 +321,8 @@ export class SessionPlayback implements PlaybackDriver {
     this.own = null;
   }
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  decoded.clear();
+});

@@ -5,8 +5,6 @@
  * Beginns an jenem Tag. Ortszeit, wie das Formular eines Termins (`EventDraft`).
  */
 
-import { appLang, localeOf } from '../core/i18n';
-
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 
@@ -33,23 +31,4 @@ export function mainTermOf(input: { date: string; time: string; endDate: string;
     ? days * 1440 + minuteOf(input.endTime)
     : days === 0 ? start + 120 : days * 1440 + start;
   return { date: input.date, time: input.time, minutes: Math.max(15, stop - start), allDay: false };
-}
-
-/**
- * Der Vorspann der neuen Seite: wann und wo, in Worten — er steht auf der Karte, auch
- * wenn der Haupttermin selbst (noch) nicht öffentlich ist.
- */
-export function leadOf(term: MainTerm | null, place: string): string | null {
-  const where = place.trim();
-  if (term === null) return where === '' ? null : where;
-  const start = new Date(`${term.date}T${term.time}:00`);
-  const end = new Date(start.getTime() + term.minutes * 60_000 - (term.allDay ? 1 : 0));
-  const locale = localeOf(appLang());
-  const day = (d: Date) => d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
-  const time = (d: Date) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  const sameDay = start.toDateString() === end.toDateString();
-  const when = term.allDay
-    ? (sameDay ? day(start) : `${day(start)} – ${day(end)}`)
-    : (sameDay ? `${day(start)}, ${time(start)}–${time(end)}` : `${day(start)}, ${time(start)} – ${day(end)}, ${time(end)}`);
-  return where === '' ? when : `${when} · ${where}`;
 }

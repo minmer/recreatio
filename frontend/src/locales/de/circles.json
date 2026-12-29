@@ -3,7 +3,7 @@
   "markTitle": "Aus dem Kreis „{name}\"",
   "readers": {
     "everyone": "alle lesen",
-    "members": "die Mitglieder seines Bereichs lesen"
+    "members": "die Mitglieder seiner Gruppe lesen"
   },
   "line": {
     "writeIn": "Du schreibst in: {name}, {readers}",
@@ -19,7 +19,7 @@
   },
   "belongs": {
     "title": "Gehört zu",
-    "lede": "Die weiteren Sammlungen, zu denen diese gehört. Ihre Dinge werden hier gezeigt, markiert; was du hier schreibst, bleibt hier und wird ihnen hinzugefügt. Nur diese Sammlung weiss es — die weitere enthält kein Wort davon. Wer liest, bleibt so, wie die Bereiche es sagen.",
+    "lede": "Die weiteren Sammlungen, zu denen diese gehört. Ihre Dinge werden hier gezeigt, markiert; was du hier schreibst, bleibt hier und wird ihnen hinzugefügt. Nur diese Sammlung weiss es — die weitere enthält kein Wort davon. Wer liest, bleibt so, wie die Gruppen es sagen.",
     "none": "Keine andere offene Sammlung dieser Art.",
     "cycle": "Eine davon würde einen Kreis weiter als sich selbst machen; sie bleibt weg.",
     "saved": "Gespeichert."
@@ -124,7 +124,7 @@
     "undoing": "Wird rückgängig gemacht …",
     "col": {
       "name": "Name",
-      "area": "Bereich",
+      "area": "Gruppe",
       "readers": "Wer liest",
       "count": "Einträge",
       "changed": "Zuletzt geändert",
@@ -162,7 +162,7 @@
     "moveTo": "verschieben nach {name}",
     "moveNotOutwards": "Hier verschiebst du nur in Sammlungen, die nicht mehr Menschen lesen als diese. Um etwas öffentlich zu machen, verschiebe es beim Eintrag selbst nach außen.",
     "home": "Die Kopie zum Rückgängigmachen kommt in (eine private Sammlung)",
-    "noHome": "Du hast keine private Sammlung zum Schreiben. Lege zuerst eine in deinem eigenen Bereich („nur ich“) an.",
+    "noHome": "Du hast keine private Sammlung zum Schreiben. Lege zuerst eine in deiner eigenen Gruppe („nur ich“) an.",
     "preview": "Zeigen, was geschieht",
     "plan": {
       "take": {
@@ -208,10 +208,10 @@
     },
     "deleteCollection": "Die leere Sammlung löschen",
     "collectionGone": "„{name}“ ist gelöscht.",
-    "areaEmpty": "Im Bereich „{name}“ ist sonst nichts (nur seine Menschen). Du kannst ihn auch löschen.",
-    "typeName": "Den Namen des Bereichs eintippen",
-    "deleteArea": "Den Bereich löschen",
-    "areaGone": "Der Bereich „{name}“ ist gelöscht."
+    "areaEmpty": "In der Gruppe „{name}“ ist sonst nichts (nur ihre Menschen). Du kannst sie auch löschen.",
+    "typeName": "Den Namen der Gruppe eintippen",
+    "deleteArea": "Die Gruppe löschen",
+    "areaGone": "Die Gruppe „{name}“ ist gelöscht."
   },
   "blueprint": {
     "key": "{where}: Kreis {i} hat keinen brauchbaren Schlüssel (oder er wiederholt sich) — weggelassen.",

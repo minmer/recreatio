@@ -40,9 +40,9 @@
   },
   "modules": {
     "title": "Wczytywanie modułów",
-    "areas": "Obszary",
-    "areasNow": "Pobieranie Twoich obszarów",
-    "areasDone": "Obszary: {count}",
+    "areas": "Grupy",
+    "areasNow": "Pobieranie Twoich grup",
+    "areasDone": "Grupy: {count}",
     "list": "Moduły",
     "listNow": "Pobieranie modułów i otwieranie ich nazw",
     "forms": "Formularze",
@@ -60,6 +60,6 @@
     "answers": "Odpowiedzi"
   },
   "areas": {
-    "title": "Wczytywanie obszarów"
+    "title": "Wczytywanie grup"
   }
 }

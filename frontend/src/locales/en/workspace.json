@@ -1,7 +1,28 @@
 {
+  "way": {
+    "ahead": "Ahead",
+    "noneAhead": "No date in the next three months.",
+    "label": "Today",
+    "here": "You are here",
+    "until": "until {time}",
+    "nextStop": "Next stop {far}",
+    "running": "It is under way",
+    "restFree": "The rest of the day is free",
+    "tomorrowFree": "Nothing planned",
+    "moreToday": {
+      "one": "{count} more today",
+      "other": "{count} more today"
+    },
+    "moreThen": {
+      "one": "and {count} more",
+      "other": "and {count} more"
+    },
+    "groups": "Your trails"
+  },
   "alert": {
+    "keys": {"label":"Waiting to be let in","says":"People whose key your app could not hand over."},
     "forms": {
-      "label": "New submissions",
+      "label": "New entries",
       "says": "Someone sent a form — to review."
     },
     "chats": {
@@ -118,7 +139,7 @@
     },
     "alerts": {
       "label": "Waiting for you",
-      "says": "New submissions, messages, bookings, overdue steps — in your order."
+      "says": "New entries, messages, bookings, overdue steps — in your order."
     },
     "agenda": {
       "label": "Upcoming appointments",
@@ -134,7 +155,7 @@
     },
     "forms": {
       "label": "Forms",
-      "says": "Forms with the number of submissions and new ones."
+      "says": "Forms with the number of entries and new ones."
     },
     "pages": {
       "label": "Pages",
@@ -176,13 +197,13 @@
       "label": "only information from the export: the name of the kind (the import doesn't change it)"
     },
     "usageTitle": "How the app uses this data",
-    "usage": "- Two places read this: the bell (list and number) and the “Waiting for you” list — on the Now page and in the overview of every area. Both show the kinds in this order and skip those switched off.\n- The number at the bell adds up only the switched-on kinds that count in it (“Counts at the bell”).\n- The overview of an area takes from the list only what belongs to that area and the areas in it; tasks, joins by link and reviews stand only on the Now page and in the bell, and “Today's appointments” only on the pages (the bell doesn't load them).\n- The numbers themselves come from one query for news — from what you have access to. The setting doesn't change them, doesn't mark anything as reviewed and doesn't affect other people.\n- System notifications are set separately on each device (“On this device”) — a kind switched off here may still notify there.",
+    "usage": "- Two places read this: the bell (list and number) and the “Waiting for you” list — on the Now page and in the overview of every group. Both show the kinds in this order and skip those switched off.\n- The number at the bell adds up only the switched-on kinds that count in it (“Counts at the bell”).\n- The overview of a group takes from the list only what belongs to that group and its subgroups; tasks, joins by link and reviews stand only on the Now page and in the bell, and “Today's appointments” only on the pages (the bell doesn't load them).\n- The numbers themselves come from one query for news — from what you have access to. The setting doesn't change them, doesn't mark anything as reviewed and doesn't affect other people.\n- System notifications are set separately on each device (“On this device”) — a kind switched off here may still notify there.",
     "title": "View — notifications as JSON (\"{format}\", version {version})",
     "short": "View (notifications)",
-    "text": "What the bell and the “Waiting for you” list on the Now page (and in the area overview) show — which kinds and in which order. The setting belongs to the account (sealed in the browser) and works on every device. In the app: “Notifications” (bell → “Settings” or Now → “Waiting for you” → “Set up”, #/workspace/account/widok) → “Notifications as JSON”.\nThe layout of the Now page and of the area overview is fixed (since 2026-10-16): there are no own views, parts or display modes to set — so they are not in this format. The “On this device” settings (system notifications) are separate on each device — also outside the format.\nWhat the import does:\n- First it shows a plan (new order, what switches on, what switches off); it saves only after “Import”.\n- Kinds from the document go to the top of the list, in its order; \"on\" switches on or off. Kinds not in the document stand behind them — in their previous order, switched on or off as before. So it is enough to give those that should be at the top.\n- An unknown kind and a repeated kind — a warning, skipped. It deletes nothing; it creates no new kinds (the app knows them).\nReturn ONE JSON object, without comments.\n\nDocument:\n{top}\n\nEntry (an item in \"alerts\"):\n{alert}\n\nKinds (\"kind\"), in the default order:\n{kinds}\n\nExample (office: submissions and bookings at the top, reviews off):\n{sample}",
+    "text": "What the bell and the “Waiting for you” list on the Now page (and in the group overview) show — which kinds and in which order. The setting belongs to the account (sealed in the browser) and works on every device. In the app: “Notifications” (bell → “Settings” or Now → “Waiting for you” → “Set up”, #/workspace/account/widok) → “Notifications as JSON”.\nThe layout of the Now page and of the group overview is fixed (since 2026-10-16): there are no own views, parts or display modes to set — so they are not in this format. The “On this device” settings (system notifications) are separate on each device — also outside the format.\nWhat the import does:\n- First it shows a plan (new order, what switches on, what switches off); it saves only after “Import”.\n- Kinds from the document go to the top of the list, in its order; \"on\" switches on or off. Kinds not in the document stand behind them — in their previous order, switched on or off as before. So it is enough to give those that should be at the top.\n- An unknown kind and a repeated kind — a warning, skipped. It deletes nothing; it creates no new kinds (the app knows them).\nReturn ONE JSON object, without comments.\n\nDocument:\n{top}\n\nEntry (an item in \"alerts\"):\n{alert}\n\nKinds (\"kind\"), in the default order:\n{kinds}\n\nExample (office: entries and bookings at the top, reviews off):\n{sample}",
     "kind": "{label}: {says}",
     "kindCounts": "{label}: {says} Counts at the bell.",
-    "sampleLabel": "Office: submissions and bookings at the top",
+    "sampleLabel": "Office: entries and bookings at the top",
     "plan": {
       "notDoc": "This is not a view document (a JSON object was expected).",
       "otherFormat": "Another format: \"{format}\" — expected \"{expected}\".",
@@ -301,7 +322,7 @@
     "roleParticipants": "Participants: {name}",
     "linkingRole": "Linking the form with the participants role…",
     "card": "Event card…",
-    "formNoController": "The form won't accept submissions until the group has a data controller.",
+    "formNoController": "The form won't accept entries until the group has a data controller.",
     "notListed": "It will show in the “Events” lists once the card is in a public group and the page is public — what is still missing is shown in the “Event” tab.",
     "cardFailed": "The card could not be saved: {why}",
     "cardFailedLink": "Try in the “Event” tab",
@@ -314,7 +335,7 @@
     "insideOptional": "Inside a group (optional)",
     "inside": "Inside a group",
     "standalone": "— standalone —",
-    "pageUnder": "Page with the form — at the address",
+    "pageUnder": "Page with the form, open to everybody at once — at the address",
     "noPage": "— no page (add the form later) —",
     "slugFallback": "event",
     "start": "Start",
@@ -369,12 +390,12 @@
     "formsNothingNew": "Nothing new in the forms.",
     "noForms": "No forms here.",
     "entries": {
-      "one": "{count} submission",
-      "other": "{count} submissions"
+      "one": "{count} entry",
+      "other": "{count} entries"
     },
     "entriesClosed": {
-      "one": "{count} submission · closed",
-      "other": "{count} submissions · closed"
+      "one": "{count} entry · closed",
+      "other": "{count} entries · closed"
     },
     "newN": "new: {count}",
     "noPages": "You don't run any page yet.",

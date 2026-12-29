@@ -133,7 +133,7 @@
   },
   "planApply": {
     "computeFailed": "Could not compute the plan.",
-    "noKey": "You don’t have the key of the area that sees this calendar.",
+    "noKey": "You don’t have the key of the group that sees this calendar.",
     "stage": "Creating {n} of {total}…",
     "notFound": "{day} {time}: the created appointment was not found.",
     "failedShort": "it did not work.",
@@ -213,7 +213,7 @@
     "lead": "The tasks you see as one document — for a copy, to correct by hand or with AI. The import changes tasks with “id” in place and adds new ones; it removes only those with “remove”: true. Ticks are not in the document and the import doesn’t change them.",
     "importLabel": "Import tasks",
     "saving": "Saving tasks… {n}/{total}",
-    "noPrivate": "Could not create the area “Only me”.",
+    "noPrivate": "Could not create the group “Only me”.",
     "notSaved": "Not saved “{title}”: {reason}",
     "network": "connection error.",
     "failed": "The import failed."

@@ -3,6 +3,7 @@
  * geöffnet, solange niemand sie ändert (`forgetDocs` nach dem Speichern).
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useEffect, useState } from 'react';
 
 import type { Ring } from '../core/keys';
@@ -20,7 +21,12 @@ const listeners = new Set<() => void>();
 export function docsOf(ring: Ring, calendarId: string): Promise<CalendarDocs> {
   let found = cache.get(calendarId);
   if (found === undefined) {
-    found = openDocs(ring, calendarId).catch(() => NONE);
+    /* A failure is not an answer: the next one who asks tries again. */
+    const asked: Promise<CalendarDocs> = openDocs(ring, calendarId).catch(() => {
+      if (cache.get(calendarId) === asked) cache.delete(calendarId);
+      return NONE;
+    });
+    found = asked;
     cache.set(calendarId, found);
   }
   return found;
@@ -53,3 +59,8 @@ export function useCalendarDocs(ring: Ring, calendarId: string | null | undefine
   if (calendarId == null || calendarId === '' || calendarId === 'private') return NONE;
   return found?.id === calendarId ? found.docs : null;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  cache.clear(); for (const l of listeners) l();
+});

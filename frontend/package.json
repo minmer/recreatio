@@ -11,6 +11,7 @@
     "app:check": "node scripts/check.mjs",
     "app:style": "node scripts/app-style-check.mjs",
     "app:i18n": "node scripts/app-i18n-check.mjs",
+    "app:weight": "node scripts/app-weight-check.mjs",
     "app:work-tex": "node scripts/app-work-tex.mjs",
     "android:apk": "node scripts/android-apk.mjs",
     "android:keystore": "node scripts/android-keystore.mjs",

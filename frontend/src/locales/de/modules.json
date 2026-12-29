@@ -7,11 +7,11 @@
   },
   "err": {
     "groupName": "Eine Gruppe braucht einen Namen.",
-    "groupArea": "Diese Gruppe hat keinen Bereich — ihr Name lässt sich mit nichts versiegeln.",
-    "formArea": "Ein Formular braucht einen Bereich — unter seinem Schlüssel liegt der Name.",
+    "groupArea": "Dieser Personenkreis gehört zu keiner Gruppe — sein Name lässt sich mit nichts versiegeln.",
+    "formArea": "Ein Formular braucht eine Gruppe — unter ihrem Schlüssel liegt der Name.",
     "noModule": "Dieses Modul gibt es nicht.",
     "formName": "Ein Formular braucht einen Namen.",
-    "nameLocked": "Der Name dieses Formulars lässt sich nicht öffnen — ohne ihn kannst du es nicht in einen anderen Bereich verschieben."
+    "nameLocked": "Der Name dieses Formulars lässt sich nicht öffnen — ohne ihn kannst du es nicht in eine andere Gruppe verschieben."
   },
   "imp": {
     "renaming": "Wird umbenannt…",
@@ -19,7 +19,7 @@
     "repeating": "Wiederholung wird geändert…",
     "audience": "Änderung: wer ausfüllt…",
     "group": "Formulargruppe…",
-    "groupNoArea": "Gruppe „{name}“: das Formular hat noch keinen Bereich — die Gruppe lässt sich nicht anlegen.",
+    "groupNoArea": "„{name}“ lässt sich nicht anlegen: Das Formular gehört noch zu keiner Gruppe.",
     "groupMade": "Gruppe „{name}“ angelegt, das Formular ist darin.",
     "groupIs": "Gruppe: „{name}“.",
     "savingContent": "Inhalt wird gespeichert…",
@@ -30,7 +30,7 @@
     "rolesSet": "Rollen der Teilnehmenden gesetzt.",
     "rolesFailed": "Rollen der Teilnehmenden wurden nicht gesetzt: {why}",
     "failed": "fehlgeschlagen",
-    "areasFailed": "Bereiche der Personen: {why}",
+    "areasFailed": "Eigene Gruppen der Personen: {why}",
     "questions": "Fragen: neu — {added}, geändert — {changed}, unverändert — {unchanged}{removed}{design}.",
     "removed": ", entfernt — {count}",
     "designSaved": "; Aufbau gespeichert"
@@ -50,7 +50,7 @@
       "needs": "Anforderungen: {list}",
       "noRoles": "Rollen der Teilnehmenden: keine",
       "roles": "Rollen der Teilnehmenden",
-      "areas": "Bereiche der Personen: {count}",
+      "areas": "eigene Gruppen der Personen: {count}",
       "noGroup": "ohne Gruppe",
       "group": "Gruppe „{name}“",
       "repeat": "Wiederholung: {repeat}",
@@ -70,8 +70,8 @@
     "areasOnlyForms": "\"virtualAreas\" haben nur Formulare (keine Erweiterungen) — übersprungen.",
     "audienceHasEntries": "Dieses Unterformular hat schon Einträge — \"audience\" bleibt unverändert."
   },
-  "area": "Bereich",
-  "noArea": "— ohne Bereich —",
+  "area": "Gruppe",
+  "noArea": "— ohne Gruppe —",
   "pick": {
     "makeFailed": "Anlegen hat nicht geklappt.",
     "loading": "Module werden geladen…",
@@ -81,21 +81,21 @@
     "belongs": "Fragen und Anmeldungen gehören zum Modul — öffne es, um sie zu ordnen.",
     "orNew": "Oder ein neues anlegen",
     "namePlaceholder": "z. B. Anmeldung zur Firmung",
-    "areaIsKey": "Der Bereich ist der Schlüssel — darunter liegen die Antworten."
+    "areaIsKey": "Die Gruppe ist der Schlüssel — darunter liegen die Antworten."
   },
   "settings": {
-    "ownArea": "Der Bereich dieses Moduls sind die, die antworten — du stellst sie unten unter „Inhalt“ ein.",
-    "formArea": "Bereich des Formulars",
-    "sealedHint": "Fragen sind mit dem Schlüssel dieses Bereichs versiegelt — jeder, der diesen Bereich liest, liest sie. Antworten gehen dorthin, wohin jede Frage sie lenkt.",
+    "ownArea": "Die Gruppe dieses Moduls sind die, die antworten — du stellst sie unten unter „Inhalt“ ein.",
+    "formArea": "Gruppe des Formulars",
+    "sealedHint": "Fragen sind mit dem Schlüssel dieser Gruppe versiegelt — jeder, der diese Gruppe liest, liest sie. Antworten gehen dorthin, wohin jede Frage sie lenkt.",
     "whose": "Wessen Formular ist das",
-    "hasData": "Dieses Modul hat schon Daten — der Bereich lässt sich nicht ändern. Was mit dem alten Schlüssel versiegelt wurde, bleibt darunter.",
-    "reseal": "Beim Speichern werden alle Fragen (und der Aufbau mit Logik) mit dem Schlüssel des neuen Bereichs neu versiegelt. Gesammelte Antworten bleiben, wo sie sind.",
+    "hasData": "Dieses Modul hat schon Daten — die Gruppe lässt sich nicht ändern. Was mit dem alten Schlüssel versiegelt wurde, bleibt darunter.",
+    "reseal": "Beim Speichern werden alle Fragen (und der Aufbau mit Logik) mit dem Schlüssel der neuen Gruppe neu versiegelt. Gesammelte Antworten bleiben, wo sie sind.",
     "delete": "Modul löschen"
   },
   "json": {
-    "answersTo": "Antworten auf neue Fragen gehen in den Bereich",
-    "asGiven": "— wie in der Frage angegeben / Bereich des Formulars —",
-    "answersHint": "Wer den Schlüssel dieses Bereichs hat, liest die Antworten. Ein Formular ohne eigenen Bereich bekommt diesen Bereich.",
+    "answersTo": "Antworten auf neue Fragen gehen in die Gruppe",
+    "asGiven": "— wie in der Frage angegeben / Gruppe des Formulars —",
+    "answersHint": "Wer den Schlüssel dieser Gruppe hat, liest die Antworten. Ein Formular ohne eigene Gruppe bekommt diese Gruppe.",
     "replace": "Fragen und Anforderungen löschen, die nicht im Dokument stehen (Fragen mit Antworten werden nur vom Formular genommen — ihre Antworten bleiben; Fragen eingeschalteter Anforderungen lassen sich nicht löschen)",
     "wholePage": "Das ist ein Dokument einer ganzen Seite — importiere es im Seiteneditor.",
     "otherKind": "Das ist ein Modul der Art „{doc}“, geöffnet ist „{open}“.",
@@ -107,7 +107,7 @@
     },
     "onePage": "einer Seite",
     "pages": "{count} Seiten",
-    "pickArea": "Wähle den Bereich, in den die Antworten gehen — das Formular hat noch keinen eigenen, und ohne ihn entstehen neue Fragen und Anforderungen nicht.",
+    "pickArea": "Wähle die Gruppe, in die die Antworten gehen — das Formular hat noch keine eigene, und ohne sie entstehen neue Fragen und Anforderungen nicht.",
     "otherModule": "Das Dokument stammt aus einem anderen Modul — sein Inhalt wird hierher übernommen.",
     "nothingChanged": "Nichts hat sich geändert.",
     "summary": "JSON des Moduls — Export und Import",
@@ -117,6 +117,7 @@
     "importLabel": "Importieren und speichern"
   },
   "page": {
+    "toGroup": "Zur Gruppe",
     "loadFailed": "Die Module konnten nicht geladen werden.",
     "depMap": "Abhängigkeitskarte",
     "formMap": "Formularkarte",
@@ -127,7 +128,7 @@
     "formMapSub": "Gruppen, Unterformulare, Link der Person",
     "kinds": "Arten von Modulen",
     "retired": "Ausgemustert: {why}",
-    "noArea": "ohne Bereich",
+    "noArea": "ohne Gruppe",
     "entriesTag": "{count} Anmeldungen",
     "nowhere": "steht nirgends",
     "onPages": {
@@ -156,13 +157,13 @@
   "new": {
     "nameIt": "Gib dem Modul einen Namen.",
     "title": "Neu: {kind}",
-    "areaHint": "Der Bereich ist der Schlüssel — darunter liegen die Daten dieses Moduls."
+    "areaHint": "Die Gruppe ist der Schlüssel — darunter liegen die Daten dieses Moduls."
   },
   "dep": {
     "kind": {
       "page": "Seite",
       "module": "Modul",
-      "area": "Bereich",
+      "area": "Gruppe",
       "calendar": "Kalender",
       "library": "Bibliothek",
       "chat": "Gespräch"

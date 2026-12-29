@@ -6,9 +6,9 @@
   "signIn": "Melde dich an und öffne deine Schlüssel, um das Prüfprotokoll zu lesen.",
   "off": "Das Prüfprotokoll steht noch nicht bereit: Zuerst muss der Dienst aktualisiert werden.",
   "gone": "Diese Sammlung lässt sich hier nicht lesen.",
-  "locked": "Das Prüfprotokoll lässt sich noch nicht öffnen. Es beginnt oder öffnet sich wieder, sobald jemand es öffnet, der in diesem Bereich schreibt und seine früheren Schlüssel hat.",
-  "readOnly": "Du kannst das Protokoll lesen. Ergänzen können es nur jene, die in diesem Bereich schreiben.",
-  "noKey": "Seit jemand den Bereich verlassen hat, brauchen neue Einträge einen neuen Schlüssel, und diesem Gerät fehlt, was es dafür braucht. Eine andere Autorin oder ein anderer Autor kann ihn anlegen, indem diese Seite geöffnet wird.",
+  "locked": "Das Prüfprotokoll lässt sich noch nicht öffnen. Es beginnt oder öffnet sich wieder, sobald jemand es öffnet, der in dieser Gruppe schreibt und seine früheren Schlüssel hat.",
+  "readOnly": "Du kannst das Protokoll lesen. Ergänzen können es nur jene, die in dieser Gruppe schreiben.",
+  "noKey": "Seit jemand die Gruppe verlassen hat, brauchen neue Einträge einen neuen Schlüssel, und diesem Gerät fehlt, was es dafür braucht. Eine andere Autorin oder ein anderer Autor kann ihn anlegen, indem diese Seite geöffnet wird.",
   "unread": {
     "one": "{count} Sammlung, auf die Türme verweisen, lässt sich hier nicht lesen. Änderungen darin fallen nicht auf.",
     "other": "{count} Sammlungen, auf die Türme verweisen, lassen sich hier nicht lesen. Änderungen darin fallen nicht auf."
@@ -117,6 +117,6 @@
     "body": "Tu das nur, wenn niemand sonst, der hier schreibt, das Protokoll öffnen kann. Was mit dem verlorenen Schlüssel versiegelt wurde, bleibt für immer zu, und damit gemachte Reservierungen laufen von selbst ab.",
     "yes": "Neu beginnen",
     "done": "Das Prüfprotokoll beginnt neu.",
-    "no": "Das ging hier nicht: Dieses Gerät hat keinen Schlüssel des Bereichs, oder jemand war schneller."
+    "no": "Das ging hier nicht: Dieses Gerät hat keinen Schlüssel der Gruppe, oder jemand war schneller."
   }
 }

@@ -1,26 +1,26 @@
 {
   "title": "Dostęp dla AI",
-  "lede": "Asystenci, tacy jak ChatGPT czy Claude, połączeni z Recreatio (MCP), czytają obszary swojego połączenia — tylko czytają: Bibliotheca, Scriptorium, bazy wiedzy, światy Orbis i Cantorium (podsumowanie sesji, nigdy dźwięk), a także strony obszaru (strony z dostępem przypisane do obszaru i strony publiczne, za które obszar odpowiada; strony zaszyfrowane tylko z adresem). Tutaj dodajesz, przedłużasz i usuwasz obszary.",
+  "lede": "Asystenci, tacy jak ChatGPT czy Claude, połączeni z Recreatio (MCP), czytają grupy swojego połączenia — tylko czytają: Bibliotheca, Scriptorium, bazy wiedzy, światy Orbis i Cantorium (podsumowanie sesji, nigdy dźwięk), a także strony grupy (strony z dostępem przypisane do grupy i strony publiczne, za które grupa odpowiada; strony zaszyfrowane tylko z adresem). Tutaj dodajesz, przedłużasz i usuwasz grupy.",
   "onlyYou": "Tylko Ty",
   "manage": "Zarządzaj połączeniami AI",
-  "manageHint": "Asystent jest już połączony? Dodaj ten obszar do jego połączenia bez ponownego logowania:",
-  "connectLater": "Kolejne obszary dodasz do tego połączenia później, bez ponownego łączenia:",
+  "manageHint": "Asystent jest już połączony? Dodaj tę grupę do jego połączenia bez ponownego logowania:",
+  "connectLater": "Kolejne grupy dodasz do tego połączenia później, bez ponownego łączenia:",
   "unlockWhy": "Linki dostępu otwierają się tylko u Ciebie — podaj hasło.",
-  "none": "Żaden asystent nie jest jeszcze połączony. W ChatGPT albo Claude dodaj własny serwer MCP z adresem powyżej i OAuth; Recreatio zapyta Cię wtedy, które obszary może czytać. Potem jego połączenie pojawi się tutaj i dodasz kolejne obszary.",
-  "older": "Połączenia sprzed 5 listopada 2026 działają dalej z obszarami wybranymi wtedy, ale nie ma ich tutaj i nie da się ich rozszerzyć. Połącz takiego asystenta jeszcze raz; od tej pory obszary dodajesz tutaj.",
+  "none": "Żaden asystent nie jest jeszcze połączony. W ChatGPT albo Claude dodaj własny serwer MCP z adresem powyżej i OAuth; Recreatio zapyta Cię wtedy, które grupy może czytać. Potem jego połączenie pojawi się tutaj i dodasz kolejne grupy.",
+  "older": "Połączenia sprzed 5 listopada 2026 działają dalej z grupami wybranymi wtedy, ale nie ma ich tutaj i nie da się ich rozszerzyć. Połącz takiego asystenta jeszcze raz; od tej pory grupy dodajesz tutaj.",
   "how": {
     "title": "Jak to działa",
     "server": "Adres serwera dla asystenta:",
-    "noReconnect": "Dodanie, przedłużenie albo usunięcie obszaru nie wymaga ponownego logowania: asystent widzi zmianę przy następnym wywołaniu (list_collections).",
+    "noReconnect": "Dodanie, przedłużenie albo usunięcie grupy nie wymaga ponownego logowania: asystent widzi zmianę przy następnym wywołaniu (list_collections).",
     "reconnect": "Zaloguj się ponownie z asystenta tylko dla nowego asystenta, starszego połączenia albo połączenia odwołanego lub wygasłego.",
-    "readOnly": "Asystent przeszukuje i czyta zbiory swoich obszarów i niczego w nich nie zmienia. Nigdy nie widzi postępów w nauce, odpowiedzi, rozmów, formularzy ani kalendarzy. Tylko tam, gdzie na to pozwolisz, prowadzi też dziennik przeglądu: notatki o tym, co sprawdził, nigdy zmiany treści."
+    "readOnly": "Asystent przeszukuje i czyta zbiory swoich grup i niczego w nich nie zmienia. Nigdy nie widzi postępów w nauce, odpowiedzi, rozmów, formularzy ani kalendarzy. Tylko tam, gdzie na to pozwolisz, prowadzi też dziennik przeglądu: notatki o tym, co sprawdził, nigdy zmiany treści."
   },
   "connection": {
     "until": "aktywne do {date}",
     "since": "połączone {date}",
     "used": "ostatnio użyte {date}",
     "neverUsed": "jeszcze nie użyte",
-    "noAreas": "To połączenie nie czyta teraz żadnego obszaru. Dodaj obszar — asystent pozostaje połączony."
+    "noAreas": "To połączenie nie czyta teraz żadnej grupy. Dodaj grupę — asystent pozostaje połączony."
   },
   "status": {
     "ok": "czytany",
@@ -30,15 +30,15 @@
     "creatorLeft": "twórca linku odszedł"
   },
   "statusHelp": {
-    "ok": "Asystent czyta ten obszar.",
-    "expired": "Link dostępu tego obszaru wygasł. Przedłuż go, a asystent znów będzie go czytał.",
-    "pending": "Link dostępu tego obszaru nie został dokończony. Usuń obszar i dodaj go ponownie.",
-    "notLeader": "Nie prowadzisz już tego obszaru, więc to połączenie go nie czyta.",
-    "creatorLeft": "Osoba, która utworzyła ten link dostępu, nie prowadzi już obszaru. Usuń obszar i dodaj go ponownie — powstanie nowy link."
+    "ok": "Asystent czyta tę grupę.",
+    "expired": "Link dostępu tej grupy wygasł. Przedłuż go, a asystent znów będzie go czytał.",
+    "pending": "Link dostępu tej grupy nie został dokończony. Usuń grupę i dodaj ją ponownie.",
+    "notLeader": "Nie prowadzisz już tej grupy, więc to połączenie jej nie czyta.",
+    "creatorLeft": "Osoba, która utworzyła ten link dostępu, nie prowadzi już grupy. Usuń grupę i dodaj ją ponownie — powstanie nowy link."
   },
   "area": {
     "until": "link ważny do {date}",
-    "whole": "Cały obszar — także zbiory, które dojdą później.",
+    "whole": "Cała grupa — także zbiory, które dojdą później.",
     "notReady": "odpis jeszcze nie gotowy",
     "fresh": "odpis aktualny",
     "stale": "odpis do odświeżenia",
@@ -66,7 +66,7 @@
   "remove": {
     "open": "Usuń z połączenia",
     "ask": "Usunąć „{area}” z tego połączenia?",
-    "body": "Asystent przestanie czytać ten obszar przy następnym wywołaniu. Pozostałe obszary zostają połączone, a sam link dostępu obszaru zostaje.",
+    "body": "Asystent przestanie czytać tę grupę przy następnym wywołaniu. Pozostałe grupy zostają połączone, a sam link dostępu grupy zostaje.",
     "confirm": "Usuń",
     "working": "Usuwam…",
     "done": "{area} usunięty z połączenia."
@@ -74,48 +74,48 @@
   "revoke": {
     "open": "Odłącz asystenta",
     "ask": "Odłączyć {client}?",
-    "body": "Asystent przy następnym wywołaniu traci dostęp do wszystkich obszarów tego połączenia. Linki dostępu obszarów zostają. Aby połączyć go ponownie, zaloguj się z asystenta.",
+    "body": "Asystent przy następnym wywołaniu traci dostęp do wszystkich grup tego połączenia. Linki dostępu grup zostają. Aby połączyć go ponownie, zaloguj się z asystenta.",
     "confirm": "Odłącz",
     "working": "Odłączam…",
     "done": "Asystent odłączony."
   },
   "add": {
-    "open": "Dodaj obszar",
-    "title": "Dodaj obszar do {client}",
-    "area": "Obszar",
-    "areaPlaceholder": "Wybierz obszar, który prowadzisz",
+    "open": "Dodaj grupę",
+    "title": "Dodaj grupę do {client}",
+    "area": "Grupa",
+    "areaPlaceholder": "Wybierz grupę, którą prowadzisz",
     "already": "już połączony",
     "subtree": {
-      "one": "Także {count} obszar poniżej, który prowadzisz",
-      "few": "Także {count} obszary poniżej, które prowadzisz",
-      "many": "Także {count} obszarów poniżej, które prowadzisz",
-      "other": "Także {count} obszaru poniżej, które prowadzisz"
+      "one": "Także {count} podgrupę, którą prowadzisz",
+      "few": "Także {count} podgrupy, które prowadzisz",
+      "many": "Także {count} podgrup, które prowadzisz",
+      "other": "Także {count} podgrupy, które prowadzisz"
     },
     "days": "Nowy link dostępu ważny przez",
     "review": "Sprawdź",
-    "checking": "Sprawdzam obszary…",
+    "checking": "Sprawdzam grupy…",
     "reviewLede": "{client} będzie mógł czytać:",
-    "newLink": "Powstanie nowy link dostępu tylko do odczytu dla całego obszaru, ważny przez {days}.",
-    "existing": "Używa linku dostępu obszaru, ważnego do {date}.",
-    "existingWhole": "Używa linku dostępu dla całego obszaru, ważnego do {date}.",
+    "newLink": "Powstanie nowy link dostępu tylko do odczytu dla całej grupy, ważny przez {days}.",
+    "existing": "Używa linku dostępu grupy, ważnego do {date}.",
+    "existingWhole": "Używa linku dostępu dla całej grupy, ważnego do {date}.",
     "permissions": "Uprawnienia:",
     "permissionsText": "tylko odczyt. Asystent może przeszukiwać i czytać te zbiory i ich pełne teksty. Niczego nie zmieni i nie widzi postępów w nauce, odpowiedzi, rozmów, formularzy ani kalendarzy.",
-    "noReconnect": "Bez ponownego logowania: obszary pojawią się u asystenta przy następnym wywołaniu, obok tych, które już czyta.",
+    "noReconnect": "Bez ponownego logowania: grupy pojawią się u asystenta przy następnym wywołaniu, obok tych, które już czyta.",
     "confirm": {
-      "one": "Zezwól na czytanie {count} obszaru",
-      "few": "Zezwól na czytanie {count} obszarów",
-      "many": "Zezwól na czytanie {count} obszarów",
-      "other": "Zezwól na czytanie {count} obszaru"
+      "one": "Zezwól na czytanie {count} grupy",
+      "few": "Zezwól na czytanie {count} grup",
+      "many": "Zezwól na czytanie {count} grup",
+      "other": "Zezwól na czytanie {count} grupy"
     },
     "adding": "Dodaję {area} ({n}/{total})…",
     "snapshots": "{area}: przygotowuję odpisy {done}/{total}…",
-    "noKey": "{area}: jego linku dostępu nie da się otworzyć na tym urządzeniu (brak klucza obszaru).",
+    "noKey": "{area}: jego linku dostępu nie da się otworzyć na tym urządzeniu (brak klucza grupy).",
     "done": "Dodano: {areas}.",
-    "nothing": "Nie prowadzisz żadnego obszaru z biblioteką, skryptorium, bazą wiedzy albo Cantorium."
+    "nothing": "Nie prowadzisz żadnej grupy z biblioteką, skryptorium, bazą wiedzy albo Cantorium."
   },
   "error": {
-    "link_not_allowed": "Link dostępu tego obszaru nie działa albo nie prowadzisz obszaru.",
-    "too_many": "To połączenie czyta już najwięcej obszarów, ile może (20). Najpierw usuń jeden.",
+    "link_not_allowed": "Link dostępu tej grupy nie działa albo nie prowadzisz grupy.",
+    "too_many": "To połączenie czyta już najwięcej grup, ile może (20). Najpierw usuń jedną.",
     "not_found": "Tego połączenia już nie ma.",
     "not_ready": "Usługa nie jest jeszcze zaktualizowana — spróbuj później."
   },
@@ -124,18 +124,18 @@
     "checking": "Sprawdzanie prośby o połączenie…",
     "connection": "Połączenie z asystentem AI",
     "connecting": "Łączenie…",
-    "cannotOpen": "Nie da się otworzyć linku w obszarze „{area}” na tym urządzeniu.",
+    "cannotOpen": "Nie da się otworzyć linku w grupie „{area}” na tym urządzeniu.",
     "denying": "Odmawianie…",
     "creating": "Tworzę link i przygotowuję odpisy…",
     "snapshots": "Przygotowuję odpisy… {done}/{total}",
     "title": "Połącz z asystentem AI",
     "lede": "<b>{client}</b> chce czytać wybrane zbiory Recreatio — tylko czytać. Po zgodzie wrócisz do <b>{host}</b>.",
-    "note": "Asystent dostanie wyłącznie zaznaczone poniżej linki dostępu dla AI: przeczyta ich bibliotekę, skryptorium, bazy wiedzy, światy Orbis i Cantorium, nic poza nimi, i niczego nie zmieni. To, co przeczyta, trafia do jego dostawcy. Odłączysz go, usuwając link (Obszar → Dostęp → Dostęp dla AI) — działa to od razu.",
+    "note": "Asystent dostanie wyłącznie zaznaczone poniżej linki dostępu dla AI: przeczyta ich bibliotekę, skryptorium, bazy wiedzy, światy Orbis i Cantorium, nic poza nimi, i niczego nie zmieni. To, co przeczyta, trafia do jego dostawcy. Odłączysz go, usuwając link (Grupa → Dostęp → Dostęp dla AI) — działa to od razu.",
     "unlockWhy": "Linki otwierają się tylko u Ciebie — podaj hasło.",
-    "noAreas": "Nie prowadzisz żadnego obszaru z biblioteką, skryptorium, bazą wiedzy albo Cantorium.",
-    "areas": "Obszary",
+    "noAreas": "Nie prowadzisz żadnej grupy z biblioteką, skryptorium, bazą wiedzy albo Cantorium.",
+    "areas": "Grupy",
     "linkForAi": "Link dla AI",
-    "wholeArea": "— cały obszar, także nowe zbiory",
+    "wholeArea": "— cała grupa, także nowe zbiory",
     "validUntil": "ważny do {date}",
     "createLink": "Utwórz link dla AI ({names})",
     "allow": "Zezwól",
@@ -157,16 +157,16 @@
     "refreshingAi": "Odświeżam odpisy dla AI…",
     "refreshingAiN": "Odświeżam odpisy dla AI… {done}/{total}",
     "askCreate": "Utworzyć link dla AI?",
-    "askCreateBody": "Kto ma ten link, przeczyta wybrane zbiory tego obszaru — także asystent AI, któremu go dasz, i jego dostawca. Nic poza nimi i niczego nie zmieni. Link możesz w każdej chwili usunąć.",
+    "askCreateBody": "Kto ma ten link, przeczyta wybrane zbiory tej grupy — także asystent AI, któremu go dasz, i jego dostawca. Nic poza nimi i niczego nie zmieni. Link możesz w każdej chwili usunąć.",
     "createLinkShort": "Utwórz link",
     "creating": "Tworzę link…",
     "title": "Dostęp dla AI",
-    "lead": "Link tylko do odczytu: asystent AI (ChatGPT, Claude…) czyta przez niego wybrane zbiory tego obszaru — bibliotekę, skryptorium, bazy wiedzy, światy Orbis, Cantorium — i nic poza nimi. Niczego nie zmieni. To, co przeczyta, trafia do jego dostawcy.",
+    "lead": "Link tylko do odczytu: asystent AI (ChatGPT, Claude…) czyta przez niego wybrane zbiory tej grupy — bibliotekę, skryptorium, bazy wiedzy, światy Orbis, Cantorium — i nic poza nimi. Niczego nie zmieni. To, co przeczyta, trafia do jego dostawcy.",
     "mcpBefore": "Na stałe w ChatGPT (albo innym asystencie z MCP): dodaj własny serwer MCP",
     "mcpAfter": "z logowaniem OAuth. Przy łączeniu zalogujesz się do Recreatio i wybierzesz, które z tych linków asystent dostanie.",
     "unavailable": "Dostęp dla AI jest teraz niedostępny — spróbuj później.",
-    "noContainers": "Ten obszar nie ma jeszcze biblioteki, skryptorium, bazy wiedzy ani Cantorium.",
-    "leaderOnly": "Link dla AI zakłada ten, kto prowadzi obszar.",
+    "noContainers": "Ta grupa nie ma jeszcze biblioteki, skryptorium, bazy wiedzy ani Cantorium.",
+    "leaderOnly": "Link dla AI zakłada ten, kto prowadzi grupę.",
     "unlock": "Odblokuj klucze (hasło), żeby tworzyć linki dla AI.",
     "state": {
       "works": "działa",
@@ -198,8 +198,8 @@
       "many": "{count} wpisów · do odświeżenia · zrobiony {when}",
       "other": "{count} wpisów · do odświeżenia · zrobiony {when}"
     },
-    "creatorLeft": "Nie działa: osoba, która go utworzyła, nie prowadzi już tego obszaru. Usuń go i utwórz nowy.",
-    "cannotShow": "Tego linku nie da się pokazać na tym urządzeniu (brak klucza tego obszaru).",
+    "creatorLeft": "Nie działa: osoba, która go utworzyła, nie prowadzi już tej grupy. Usuń go i utwórz nowy.",
+    "cannotShow": "Tego linku nie da się pokazać na tym urządzeniu (brak klucza tej grupy).",
     "showLink": "Pokaż link",
     "refreshing": "Odświeżam odpisy…",
     "refreshingN": "Odświeżam odpisy… {done}/{total}",
@@ -219,7 +219,7 @@
     "createLink": "Utwórz link dla AI",
     "validFor": "Ważny przez",
     "whatReads": "Co czyta AI",
-    "wholeArea": "Cały obszar — także zbiory, które dojdą później",
+    "wholeArea": "Cała grupa — także zbiory, które dojdą później",
     "failedSnaps": {
       "one": "Nie udało się przygotować {count} odpisu. Spróbuj „Odśwież teraz”.",
       "few": "Nie udało się przygotować {count} odpisów. Spróbuj „Odśwież teraz”.",
@@ -232,7 +232,7 @@
       "many": "Nie udało się przygotować {count} odpisów ({reason}). Spróbuj „Odśwież teraz”.",
       "other": "Nie udało się przygotować {count} odpisów ({reason}). Spróbuj „Odśwież teraz”."
     },
-    "noKeyHere": "brak klucza tego obszaru na tym urządzeniu",
+    "noKeyHere": "brak klucza tej grupy na tym urządzeniu",
     "tooLarge": "Kopia dla AI ma {mb} MB, a może mieć najwyżej {max} MB. Sama baza wiedzy jest zapisana.",
     "stage": {
       "loading": "{name}: wczytuję teksty {done}/{total} części",
@@ -241,7 +241,7 @@
       "index": "{name}: zapisuję spis",
       "regions": "Orbis: czytam regiony {done}/{total}"
     },
-    "waitsKey": "Ktoś odszedł z tego obszaru. Asystent nadal czyta to, co miał, ale nie dostaje nic nowego, a dziennik przeglądu czeka, aż aplikację otworzy ktoś, kto prowadzi obszar: wtedy klucz odnowi się sam."
+    "waitsKey": "Ktoś odszedł z tej grupy. Asystent nadal czyta to, co miał, ale nie dostaje nic nowego, a dziennik przeglądu czeka, aż aplikację otworzy ktoś, kto prowadzi grupę: wtedy klucz odnowi się sam."
   },
   "snap": {
     "notInAccess": "Ten zbiór nie należy do tego dostępu.",
@@ -259,7 +259,7 @@
     "missing": "AI: kopia jeszcze niezbudowana",
     "building": "AI: kopia powstaje…",
     "failed": "AI: nie udało się zbudować kopii ({reason})",
-    "noLink": "Brak linku dla AI w tym obszarze",
+    "noLink": "Brak linku dla AI w tej grupie",
     "refresh": "Odśwież teraz dla AI",
     "refreshing": "Odświeżanie…",
     "refreshed": "AI widzi teraz ten stan.",
@@ -293,15 +293,15 @@
   },
   "review": {
     "tick": "Może też prowadzić dziennik przeglądu",
-    "hint": "Asystent zapisuje wtedy, co w tym obszarze sprawdził i co znalazł, oraz rezerwuje to, nad czym pracuje. Treści nadal nie zmienia. Te notatki widzą wszyscy, którzy w tym obszarze piszą lub czytają. Możesz to cofnąć w każdej chwili: Konto → Dostęp dla AI. Czyta też cały dziennik przeglądu, z imionami i wiadomościami, a to, co czyta, trafia do jego dostawcy.",
-    "on": "{client} może teraz prowadzić dziennik przeglądu obszaru {area}.",
-    "off": "{client} nie może już prowadzić dziennika przeglądu obszaru {area}.",
+    "hint": "Asystent zapisuje wtedy, co w tej grupie sprawdził i co znalazł, oraz rezerwuje to, nad czym pracuje. Treści nadal nie zmienia. Te notatki widzą wszyscy, którzy w tej grupie piszą lub czytają. Możesz to cofnąć w każdej chwili: Konto → Dostęp dla AI. Czyta też cały dziennik przeglądu, z imionami i wiadomościami, a to, co czyta, trafia do jego dostawcy.",
+    "on": "{client} może teraz prowadzić dziennik przeglądu grupy {area}.",
+    "off": "{client} nie może już prowadzić dziennika przeglądu grupy {area}.",
     "saving": "Zapisuję…",
     "preparing": "Przygotowuję dziennik przeglądu dla asystenta…",
-    "later": "{client} może sprawdzać, ale danych do tego nie udało się jeszcze przygotować ({reason}). Następna próba nastąpi po otwarciu zbioru z tego obszaru."
+    "later": "{client} może sprawdzać, ale danych do tego nie udało się jeszcze przygotować ({reason}). Następna próba nastąpi po otwarciu zbioru z tej grupy."
   },
   "world": {
-    "alsoReads": "Asystenci z dostępem do całego obszaru czytają też ten świat: {list}.",
+    "alsoReads": "Asystenci z dostępem do całej grupy czytają też ten świat: {list}.",
     "links": {
       "one": "{count} link dostępu dla AI",
       "few": "{count} linki dostępu dla AI",

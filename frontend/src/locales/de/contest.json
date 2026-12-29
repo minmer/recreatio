@@ -94,7 +94,7 @@
     "all": "Alle Türme",
     "none": "Keine",
     "noQuestions": "„{name}“ hat keine Fragen, die der Computer prüfen kann.",
-    "noKey": "Dieser Browser hat keinen Schlüssel für den Bereich dieser Wissensbasis.",
+    "noKey": "Dieser Browser hat keinen Schlüssel für die Gruppe dieser Wissensbasis.",
     "failed": "Der Wettbewerb konnte nicht angelegt werden.",
     "ownRules": "Eigene Regeln"
   },

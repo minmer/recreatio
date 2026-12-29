@@ -7,6 +7,7 @@
  * Entwürfen, `smsDrafts.ts`), und es geht nichts hinaus.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useSyncExternalStore } from 'react';
 
 const STORE = 'sms.answer';
@@ -45,3 +46,8 @@ export function setToAnswer(threadId: string, on: boolean): void {
 /** {Gespräch: seit wann} */
 export const useToAnswer = (): Readonly<Record<string, number>> =>
   useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, now);
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  marks = null; for (const l of listeners) l();
+});

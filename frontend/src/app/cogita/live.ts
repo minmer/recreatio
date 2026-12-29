@@ -418,6 +418,12 @@ export interface Ticket {
 
 const TICKETS = 'recreatio:cogita:tickets';
 
+/** A key cut short on the way (a QR code half read, an address broken by a message) is no key, not an error of the whole page. */
+function keyIn(word: string | null): Uint8Array | null {
+  if (word === null) return null;
+  try { return fromBase64Url(word); } catch { return null; }
+}
+
 /** Was ein Link zum Mitmachen trug — aus der Adresse genommen (und daraus entfernt), in diesem Tab behalten. */
 export function ticketFromAddress(hash: string): Ticket | null {
   const at = hash.indexOf('?');
@@ -429,7 +435,7 @@ export function ticketFromAddress(hash: string): Ticket | null {
   const k = params.get('k');
   const e = params.get('e');
   const w = params.get('w');
-  const ticket: Ticket = { sessionId, join, key: k === null ? null : fromBase64Url(k), epoch: e === null ? null : Number(e), rejoin: w === null || w.length > 128 ? null : w };
+  const ticket: Ticket = { sessionId, join, key: keyIn(k), epoch: e === null ? null : Number(e), rejoin: w === null || w.length > 128 ? null : w };
   keepTicket(ticket);
   return ticket;
 }

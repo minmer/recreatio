@@ -6,9 +6,9 @@
   "signIn": "Zaloguj się i odblokuj klucze, aby czytać dziennik przeglądu.",
   "off": "Dziennik przeglądu nie jest jeszcze dostępny: najpierw trzeba zaktualizować usługę.",
   "gone": "Tego zbioru nie da się tutaj odczytać.",
-  "locked": "Dziennika przeglądu nie da się jeszcze otworzyć. Zacznie działać, gdy otworzy go ktoś, kto pisze w tym obszarze i ma jego wcześniejsze klucze.",
-  "readOnly": "Możesz czytać dziennik. Dopisują do niego tylko osoby, które piszą w tym obszarze.",
-  "noKey": "Odkąd ktoś opuścił obszar, nowe wpisy wymagają nowego klucza, a to urządzenie nie ma czym go utworzyć. Może to zrobić inny autor, otwierając tę stronę.",
+  "locked": "Dziennika przeglądu nie da się jeszcze otworzyć. Zacznie działać, gdy otworzy go ktoś, kto pisze w tej grupie i ma jego wcześniejsze klucze.",
+  "readOnly": "Możesz czytać dziennik. Dopisują do niego tylko osoby, które piszą w tej grupie.",
+  "noKey": "Odkąd ktoś opuścił grupę, nowe wpisy wymagają nowego klucza, a to urządzenie nie ma czym go utworzyć. Może to zrobić inny autor, otwierając tę stronę.",
   "unread": {
     "one": "{count} zbioru, do którego odwołują się wieże, nie da się tutaj odczytać. Zmian w nim nie widać.",
     "few": "{count} zbiorów, do których odwołują się wieże, nie da się tutaj odczytać. Zmian w nich nie widać.",
@@ -127,6 +127,6 @@
     "body": "Zrób to tylko wtedy, gdy nikt inny z autorów nie może otworzyć dziennika. To, co zapieczętowano utraconym kluczem, pozostanie zamknięte na zawsze, a zrobione nim rezerwacje wygasną same.",
     "yes": "Zacznij od nowa",
     "done": "Dziennik przeglądu zaczyna się od nowa.",
-    "no": "Tu się nie udało: to urządzenie nie ma klucza obszaru albo ktoś był szybszy."
+    "no": "Tu się nie udało: to urządzenie nie ma klucza grupy albo ktoś był szybszy."
   }
 }

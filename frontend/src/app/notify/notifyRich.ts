@@ -18,10 +18,11 @@
  * kommt `locked` zurück — dann meldet das Telefon wie bisher nur Zahlen.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { loadAreas } from '../areas/area';
 import { openDigest } from './digestNames';
 import {
-  areaKeys, chatKeysOf, handOver, loadAreaNames, loadChat, loadMessages, markRead, openMessage, openNames, sendMessage,
+  areaKeys, chatKeysOf, deliverSeatKeys, keyHolderOf, loadAreaNames, loadChat, loadMessages, markRead, openMessage, openNames, sendMessage,
   type ChatDetail, type Opened, type SealedMessage
 } from '../chat/chat';
 import { fullNameOf, loadFields } from '../forms/form';
@@ -30,7 +31,9 @@ import { loadIntake, openIntakeKey } from '../forms/intake';
 import type { Ring, SealedRole } from '../core/keys';
 import { loadLinks } from '../links/linkAccess';
 import type { Digest, DigestChat, DigestForm } from './notify';
-import { handOverRoleKeys } from '../roles/memberRole';
+import { handOverRoleKeys, loadFormMembers } from '../roles/memberRole';
+import { loadModules } from '../modules/module';
+import { clearStuck, keepStuck, noteStuck } from './waitingKeys';
 import { applyVirtualArea, loadVirtualPlan } from '../forms/virtualAreas';
 import { noteRenewal, renewArea } from '../areas/renew';
 import { keysFor } from '../core/ringOf';
@@ -223,10 +226,38 @@ async function opener(who: Who | null): Promise<Opener | 'session' | 'key'> {
  * verpackt ihn. Ohne offenen Schlüsselbund geschieht nichts — beim nächsten Mal.
  */
 export async function handOverWaiting(who: Who, chatIds: readonly string[]): Promise<number> {
+  keepStuck('chat:', chatIds);
   if (chatIds.length === 0) return 0;
   const me = await opener(who);
-  if (me === 'session' || me === 'key') return 0;
-  return handOver(me.ring, chatIds);
+  if (me === 'session' || me === 'key') {
+    noteLocked();
+    return 0;
+  }
+  clearStuck('locked');
+  let done = 0;
+  for (const chatId of chatIds) done += await handOverChat(me.ring, chatId);
+  return done;
+}
+
+const noteLocked = (): void => noteStuck({ key: 'locked', name: null, people: null, why: 'locked', href: viewPath('account', 'bezpieczenstwo'), areaId: null });
+
+/** One conversation, and what stayed undone in it. */
+async function handOverChat(ring: Ring, chatId: string): Promise<number> {
+  let chat: ChatDetail | null = null;
+  try {
+    chat = await loadChat(chatId);
+    const epoch = chat.currentEpoch;
+    const pending = chat.seats.filter((seat) => seat.wrapPublicKey !== null && !seat.epochs.includes(epoch)).length;
+    const by = keyHolderOf(chat, ring);
+    const done = by === undefined ? 0 : await deliverSeatKeys(chat, await areaKeys(ring, chat.areaId), by);
+    if (done > 0 || pending === 0) clearStuck(`chat:${chatId}`);
+    else noteStuck({ key: `chat:${chatId}`, name: chat.areaName, people: pending, why: by === undefined ? 'noRole' : 'noOpen', href: viewPath('chat', chatId), areaId: chat.areaId });
+    return done;
+  } catch (e) {
+    /* Without the conversation itself there is nothing to name: next time. */
+    if (chat !== null) noteStuck({ key: `chat:${chatId}`, name: chat.areaName, people: null, why: 'failed', message: e instanceof WorkspaceError ? e.message : undefined, href: viewPath('chat', chatId), areaId: chat.areaId });
+    return 0;
+  }
 }
 
 /**
@@ -236,14 +267,19 @@ export async function handOverWaiting(who: Who, chatIds: readonly string[]): Pro
  * den Rollenschlüssel unter jedem Platzschlüssel, den er öffnen kann.
  */
 export async function handOverRoleWaiting(who: Who, moduleIds: readonly string[]): Promise<number> {
+  keepStuck('role:', moduleIds);
   if (moduleIds.length === 0) return 0;
   const me = await opener(who);
-  if (me === 'session' || me === 'key') return 0;
+  if (me === 'session' || me === 'key') {
+    noteLocked();
+    return 0;
+  }
+  clearStuck('locked');
   let done = 0;
   for (const moduleId of moduleIds) {
     /* Ging es eben nicht (ein Platz, dessen Schlüssel dieses Gerät nicht öffnet), nicht jede Minute von vorn. */
     if (Date.now() - (roleTried.get(moduleId) ?? 0) < 10 * 60_000) continue;
-    const now = await handOverRoleKeys(me.ring, moduleId).catch(() => 0);
+    const now = await handOverForm(me.ring, moduleId);
     if (now === 0) roleTried.set(moduleId, Date.now()); else roleTried.delete(moduleId);
     done += now;
   }
@@ -251,6 +287,31 @@ export async function handOverRoleWaiting(who: Who, moduleIds: readonly string[]
 }
 
 const roleTried = new Map<string, number>();
+
+/** One form, and what stayed undone in it. */
+async function handOverForm(ring: Ring, moduleId: string): Promise<number> {
+  const key = `role:${moduleId}`;
+  let done = 0;
+  let waiting = 0;
+  let why: 'noRole' | 'noOpen' | 'failed' = 'noOpen';
+  let message: string | undefined;
+  try {
+    const state = await loadFormMembers(moduleId);
+    waiting = state.roles.reduce((n, role) => n + role.waiting.length, 0);
+    if (state.roles.some((role) => role.waiting.length > 0 && !ring.has(role.roleId))) why = 'noRole';
+    done = await handOverRoleKeys(ring, moduleId, state);
+  } catch (e) {
+    why = 'failed';
+    message = e instanceof WorkspaceError ? e.message : undefined;
+  }
+  if (waiting === 0 || done >= waiting) {
+    clearStuck(key);
+    return done;
+  }
+  const form = await loadModules().then(({ modules }) => modules.find((m) => m.moduleId === moduleId), () => undefined);
+  noteStuck({ key, name: form?.name ?? null, people: waiting - done, why, message, href: formNewsPath(moduleId), areaId: form?.areaId ?? null });
+  return done;
+}
 
 /**
  * 0120 — OBSZARY OSÓB, DIE NOCH FEHLEN: die Glocke nennt die virtuellen
@@ -569,3 +630,8 @@ export async function doneIn(who: Who | null, taskId: string, occurrenceAt: stri
   if (person === undefined) throw new WorkspaceError(t('notify.reply.noPerson'));
   await markDone(taskId, person.id, occurrenceAt ?? undefined);
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  roleTried.clear(); virtualTried.clear(); renewTried.clear();
+});

@@ -29,7 +29,4 @@ import './blueprintSection';
 import './historySection';
 
 /* Die Dinge einer Gruppe, je Modul. */
-import '../chat/groupThings';
-import '../calendar/groupThings';
-import '../forms/groupThings';
-import '../cogita/groupThings';
+import '../groupspace/sources';

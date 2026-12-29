@@ -9,6 +9,7 @@
  * Nothing is accepted that I did not see: there is no button for all sermons at once.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useT } from '../../core/i18n';
@@ -151,3 +152,8 @@ export function ContextDesk({ desk, at, pathOf, placeHref, ownerName }: {
     </div>
   );
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  drafts.clear();
+});

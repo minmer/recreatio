@@ -122,8 +122,8 @@ export const ROUTES = {
   zglos: { slugged: true, needsIdentity: false },
 
   /*
-   * 0137 — MOJE WSPÓLNOTY: `#/moje?dostep=T` — wohin ein persönlicher Link führt. Ohne Konto: die
-   * eigenen Einheiten mit Rolle, was neu ist, die Wege hinein (`communities/MyUnits.tsx`).
+   * 0137, 2026-12-29 — MY GROUPS: `#/moje?dostep=T` is where a personal link leads, the list of one's groups; `#/moje/<area>` is the entrance
+   * of one group (`/terminy`, `/rozmowa`, `/nauka`, `/osoby` inside it). With or without an account (`groupspace/GroupSpace.tsx`).
    */
   moje: { slugged: false, needsIdentity: false },
 

@@ -259,7 +259,7 @@
     "unbooked": "Znacznik „{name}\": wybierz, przy czym osoba wybiera termin.",
     "unlearned": "Znacznik „{name}\": wybierz bibliotekę, z której osoba ma się nauczyć.",
     "saveFailed": "Nie udało się zapisać kroków.",
-    "noKey": "Zadania i znaczniki pieczętuje się kluczem obszaru formularza — ustaw obszar w „Ustawieniach\" albo otwórz formularz kontem, które ten obszar czyta.",
+    "noKey": "Zadania i znaczniki pieczętuje się kluczem grupy formularza — ustaw grupę w „Ustawieniach\" albo otwórz formularz kontem, które tę grupę czyta.",
     "unreadable": "Części zadań lub znaczników nie da się odczytać tym kluczem — zapisanie ich nadpisze.",
     "tasksTitle": "Zadania dla osób",
     "tasksHint": "Osoba odpowiada w kalendarzu przy każdym dniu zadania; kancelaria widzi to przy osobie i może wpisać za nią.",

@@ -7,6 +7,7 @@
  * ein Dienst von vorher), versucht es dieser Tab nicht weiter. Ohne Netz: beim nächsten Lauf.
  */
 
+import { forgetOnLeaving } from './leaving';
 import type { HeldWrite } from './keys';
 import { call, Unreachable, type Who } from './session';
 
@@ -32,3 +33,8 @@ export async function writeHeld(who: Who | null, items: readonly HeldWrite[]): P
     }
   }
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  sent.clear(); refused = false;
+});

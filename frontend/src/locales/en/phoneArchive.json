@@ -30,7 +30,7 @@
     "owner": "The archive belongs to",
     "private": "(private)",
     "ownerNote": "Whoever has this role reads the archive — also in the browser. Every phone with this app (e.g. an old one) archives to the same place; the same messages from two phones are stored once.",
-    "area": "Area: „{name}\".",
+    "area": "Group: „{name}\".",
     "which": "Which conversations",
     "all": "All conversations (also new ones)",
     "chosen": "Only chosen ones",

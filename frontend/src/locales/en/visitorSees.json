@@ -5,17 +5,17 @@
       "other": "{count} points, notes and proposed items are not for visitors: they go into „{name}”."
     },
     "leftOut": {
-      "one": "{count} point, note or proposed item is left out: this area is public, and there is no narrower collection of yours for it.",
-      "other": "{count} points, notes and proposed items are left out: this area is public, and there is no narrower collection of yours for them."
+      "one": "{count} point, note or proposed item is left out: this group is public, and there is no narrower collection of yours for it.",
+      "other": "{count} points, notes and proposed items are left out: this group is public, and there is no narrower collection of yours for them."
     }
   },
   "open": {
     "title": "What everyone could read then",
     "titleNow": "What everyone can read",
     "look": "See what lies here for everyone",
-    "failed": "The collections of this area could not be read. Try again.",
-    "none": "There is no library, Scriptorium or knowledge base in this area.",
-    "rule": "Everyone sees the words of a text, also where nobody has checked an import yet. Open points, notes, private work and proposed items are not shown. They should not lie here at all, because everyone has the key to this area.",
+    "failed": "The collections of this group could not be read. Try again.",
+    "none": "There is no library, Scriptorium or knowledge base in this group.",
+    "rule": "Everyone sees the words of a text, also where nobody has checked an import yet. Open points, notes, private work and proposed items are not shown. They should not lie here at all, because everyone has the key to this group.",
     "texts": {
       "one": "{count} text",
       "other": "{count} texts"
@@ -59,7 +59,7 @@
       "one": "{count} piece now lies in “{name}”.",
       "other": "{count} pieces now lie in “{name}”."
     },
-    "noNarrower": "You have no narrower collection for it in an area that stays closed. Create one there and say in its settings that it belongs to this one.",
+    "noNarrower": "You have no narrower collection for it in a group that stays closed. Create one there and say in its settings that it belongs to this one.",
     "confirm": "Open it for everyone",
     "anyway": "Open it for everyone all the same",
     "context": {

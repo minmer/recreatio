@@ -110,6 +110,7 @@ const plan = await planAgain(first);
 const saved = await M.saveChange(first, plan.change, { reopen, plan: planAgain });
 check('saved', [saved.kind, saved.kind === 'saved' && saved.layer.faults.length], ['saved', 0]);
 check('the same again: nothing', (await planAgain(await reopen())).empty);
+check('"try again": the chosen world and "a new one" stay; one that is gone does not', [M.keepWorld(M.NEW, []), M.keepWorld(id, [{ id }]), M.keepWorld(id, []), M.keepWorld('', [{ id }]), M.keepWorld(null, [])], [M.NEW, id, null, null, null]);
 check('the world is suggested by its collection', M.suggestWorld(said, [{ id, handle: 'motion', title: 'Motion', writes: true }], null, null), id);
 
 const world = M.mergeWorld([{ id, world: saved.layer.world.data, regions: [...saved.layer.regions.values()].map((r) => r.data), chunks: [...saved.layer.chunks.values()].map((c) => c.data), skeleton: Object.fromEntries(saved.layer.skeleton) }]);

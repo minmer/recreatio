@@ -7,11 +7,11 @@
   },
   "err": {
     "groupName": "Grupa potrzebuje nazwy.",
-    "groupArea": "Ta grupa nie ma obszaru — jej nazwy nie ma czym zapieczętować.",
-    "formArea": "Formularz potrzebuje obszaru — pod jego kluczem leży nazwa.",
+    "groupArea": "Ten krąg osób nie należy do żadnej grupy — jego nazwy nie ma czym zapieczętować.",
+    "formArea": "Formularz potrzebuje grupy — pod jej kluczem leży nazwa.",
     "noModule": "Takiego modułu nie ma.",
     "formName": "Formularz potrzebuje nazwy.",
-    "nameLocked": "Nazwy tego formularza nie da się otworzyć — bez niej nie przeniesiesz go do innego obszaru."
+    "nameLocked": "Nazwy tego formularza nie da się otworzyć — bez niej nie przeniesiesz go do innej grupy."
   },
   "imp": {
     "renaming": "Zmiana nazwy…",
@@ -19,7 +19,7 @@
     "repeating": "Zmiana powtarzania…",
     "audience": "Zmiana: kto wypełnia…",
     "group": "Grupa formularzy…",
-    "groupNoArea": "Grupa „{name}”: formularz nie ma jeszcze obszaru — grupy nie da się założyć.",
+    "groupNoArea": "Nie da się założyć „{name}”: formularz nie należy jeszcze do żadnej grupy.",
     "groupMade": "Grupa „{name}\" założona, formularz w niej.",
     "groupIs": "Grupa: „{name}\".",
     "savingContent": "Zapisywanie treści…",
@@ -30,7 +30,7 @@
     "rolesSet": "Role uczestników ustawione.",
     "rolesFailed": "Role uczestników nie zostały ustawione: {why}",
     "failed": "nie udało się",
-    "areasFailed": "Obszary osób: {why}",
+    "areasFailed": "Własne grupy osób: {why}",
     "questions": "Pytania: nowe — {added}, zmienione — {changed}, bez zmian — {unchanged}{removed}{design}.",
     "removed": ", usunięte — {count}",
     "designSaved": "; układ zapisany"
@@ -50,7 +50,7 @@
       "needs": "wymagania: {list}",
       "noRoles": "role uczestników: żadne",
       "roles": "role uczestników",
-      "areas": "obszary osób: {count}",
+      "areas": "własne grupy osób: {count}",
       "noGroup": "bez grupy",
       "group": "grupa „{name}”",
       "repeat": "powtarzanie: {repeat}",
@@ -70,8 +70,8 @@
     "areasOnlyForms": "\"virtualAreas\" mają tylko formularze (nie rozszerzenia) — pominięte.",
     "audienceHasEntries": "Ten podformularz ma już wpisy — \"audience\" zostaje bez zmian."
   },
-  "area": "Obszar",
-  "noArea": "— bez obszaru —",
+  "area": "Grupa",
+  "noArea": "— bez grupy —",
   "pick": {
     "makeFailed": "Nie udało się założyć.",
     "loading": "Wczytywanie modułów…",
@@ -81,21 +81,21 @@
     "belongs": "Pytania i zgłoszenia należą do modułu — otwórz go, żeby je ułożyć.",
     "orNew": "Albo załóż nowy",
     "namePlaceholder": "np. Zapisy na bierzmowanie",
-    "areaIsKey": "Obszar to klucz — pod nim będą leżały odpowiedzi."
+    "areaIsKey": "Grupa to klucz — pod nim będą leżały odpowiedzi."
   },
   "settings": {
-    "ownArea": "Obszar tego modułu to ci, którzy odpowiadają — ustawiasz ich niżej, w „Treść\".",
-    "formArea": "Obszar formularza",
-    "sealedHint": "Pytania są zapieczętowane kluczem tego obszaru — przeczyta je każdy, kto czyta ten obszar. Odpowiedzi idą tam, dokąd kieruje je każde pytanie.",
+    "ownArea": "Grupa tego modułu to ci, którzy odpowiadają — ustawiasz ich niżej, w „Treść\".",
+    "formArea": "Grupa formularza",
+    "sealedHint": "Pytania są zapieczętowane kluczem tej grupy — przeczyta je każdy, kto czyta tę grupę. Odpowiedzi idą tam, dokąd kieruje je każde pytanie.",
     "whose": "Czyj to formularz",
-    "hasData": "Ten moduł ma już dane — obszaru nie da się zmienić. To, co zapieczętowano starym kluczem, zostaje pod nim.",
-    "reseal": "Przy zapisie wszystkie pytania (i układ z logiką) zostaną przepieczętowane kluczem nowego obszaru. Zebrane odpowiedzi zostają tam, gdzie są.",
+    "hasData": "Ten moduł ma już dane — grupy nie da się zmienić. To, co zapieczętowano starym kluczem, zostaje pod nim.",
+    "reseal": "Przy zapisie wszystkie pytania (i układ z logiką) zostaną przepieczętowane kluczem nowej grupy. Zebrane odpowiedzi zostają tam, gdzie są.",
     "delete": "Usuń moduł"
   },
   "json": {
-    "answersTo": "Odpowiedzi nowych pytań trafiają do obszaru",
-    "asGiven": "— jak podano w pytaniu / obszar formularza —",
-    "answersHint": "Kto ma klucz tego obszaru, czyta odpowiedzi. Formularz bez własnego obszaru dostaje ten obszar.",
+    "answersTo": "Odpowiedzi nowych pytań trafiają do grupy",
+    "asGiven": "— jak podano w pytaniu / grupa formularza —",
+    "answersHint": "Kto ma klucz tej grupy, czyta odpowiedzi. Formularz bez własnej grupy dostaje tę grupę.",
     "replace": "Usuń pytania i wymagania, których nie ma w dokumencie (pytania z odpowiedziami zostaną tylko zdjęte z formularza — ich odpowiedzi zostają; pytań włączonych wymagań nie da się usunąć)",
     "wholePage": "To dokument całej strony — importuj go w edytorze strony.",
     "otherKind": "To moduł rodzaju „{doc}”, a otwarty jest „{open}”.",
@@ -109,7 +109,7 @@
     },
     "onePage": "jednej stronie",
     "pages": "{count} stronach",
-    "pickArea": "Wybierz obszar, do którego trafiają odpowiedzi — formularz nie ma jeszcze własnego, a bez niego nowe pytania i wymagania nie powstaną.",
+    "pickArea": "Wybierz grupę, do której trafiają odpowiedzi — formularz nie ma jeszcze własnej, a bez niej nowe pytania i wymagania nie powstaną.",
     "otherModule": "Dokument pochodzi z innego modułu — jego treść zostanie przeniesiona tutaj.",
     "nothingChanged": "Nic się nie zmieniło.",
     "summary": "JSON modułu — eksport i import",
@@ -119,6 +119,7 @@
     "importLabel": "Importuj i zapisz"
   },
   "page": {
+    "toGroup": "Do grupy",
     "loadFailed": "Nie udało się wczytać modułów.",
     "depMap": "Mapa zależności",
     "formMap": "Mapa formularzy",
@@ -129,7 +130,7 @@
     "formMapSub": "Grupy, podformularze, link osoby",
     "kinds": "Rodzaje modułów",
     "retired": "Wycofany: {why}",
-    "noArea": "bez obszaru",
+    "noArea": "bez grupy",
     "entriesTag": "{count} zgłoszeń",
     "nowhere": "nigdzie nie stoi",
     "onPages": {
@@ -160,13 +161,13 @@
   "new": {
     "nameIt": "Nazwij moduł.",
     "title": "Nowy: {kind}",
-    "areaHint": "Obszar to klucz — pod nim będą leżały dane tego modułu."
+    "areaHint": "Grupa to klucz — pod nim będą leżały dane tego modułu."
   },
   "dep": {
     "kind": {
       "page": "strona",
       "module": "moduł",
-      "area": "obszar",
+      "area": "grupa",
       "calendar": "kalendarz",
       "library": "biblioteka",
       "chat": "rozmowa"

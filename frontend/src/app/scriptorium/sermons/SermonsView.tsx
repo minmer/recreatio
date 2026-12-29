@@ -70,8 +70,10 @@ function MovedTo({ href }: { href: string }) {
 
 /** One strand of a booklet, read through. */
 function StrandPage({ desk, project, strand }: { desk: SermonDesk; project: string; strand: string }) {
+  const t = useT();
   const model = desk.structures.find((m) => m.project.id === project) ?? null;
-  if (model === null) return null;
+  /* An address of a booklet that is gone said nothing at all. */
+  if (model === null) return <p className="wk-empty">{t('common.notFound')}</p>;
   return <StrandView model={model} strand={strand} look={desk.store} hrefOf={(id) => sermonPath(desk.library.libraryId, id)} />;
 }
 

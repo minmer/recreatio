@@ -8,6 +8,7 @@
  * </code>
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { loadAreas } from '../areas/area';
@@ -254,3 +255,8 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
   }, [learner]);
   return useMemo(() => ({ learner, tick, failed, loading, retry }), [learner, tick, failed, loading, retry]);
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  personal = null;
+});

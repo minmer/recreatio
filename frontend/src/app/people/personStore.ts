@@ -4,6 +4,7 @@
  * „zurück" führt zum vorigen (ein Name im Fenster öffnet den nächsten).
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { uniqueRefs, type PersonHint, type PersonRef } from './refs';
 
 export interface OpenPerson {
@@ -76,3 +77,8 @@ export function sheetBack(): void {
 export function closeSheet(): void {
   set({ open: null, back: [] });
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  set({ open: null, back: [] }); /* state */
+});

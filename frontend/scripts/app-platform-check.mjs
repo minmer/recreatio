@@ -1530,7 +1530,7 @@ try {
 
     /* Wie eine Rolle sich vorstellt, und was einer neuen fehlt. */
     assert.equal(m.reachWords([{ areaId: 'r', name: 'Rada', capability: 'write' }, { areaId: 'o', name: 'Oaza', capability: 'read' }]), 'Rada — pisze · Oaza — czyta');
-    assert.equal(m.reachWords([]), 'jeszcze bez obszarów');
+    assert.equal(m.reachWords([]), 'jeszcze bez grup');
     assert.ok(m.draftProblem({ name: ' ', areas: [{ areaId: 'r', capability: 'read' }] }) !== null, 'a new role needs a name');
     assert.ok(m.draftProblem({ name: 'Rada', areas: [] }) !== null, 'and at least one area');
     assert.equal(m.draftProblem({ name: 'Rada', areas: [{ areaId: 'r', capability: 'read' }] }), null);
@@ -1562,7 +1562,7 @@ try {
     assert.deepEqual(m.readAlerts(JSON.stringify({ order: ['forms', 'chats', 'tasks', 'today', 'links'] })).order, defaults.order,
       'kinds that came later (bookings, steps) join at their place');
     const mine = m.readAlerts(JSON.stringify({ order: ['links', 'forms', 'chats', 'chats', 'bogus', 'tasks', 'today'], off: ['today', 'bogus'] }));
-    assert.deepEqual(mine.order, ['links', 'duties', 'records', 'plans', 'forms', 'chats', 'bookings', 'steps', 'tasks', 'today', 'learn'], 'own order kept, doubles and unknowns dropped, new kinds behind their neighbour');
+    assert.deepEqual(mine.order, ['links', 'keys', 'duties', 'records', 'plans', 'forms', 'chats', 'bookings', 'steps', 'tasks', 'today', 'learn'], 'own order kept, doubles and unknowns dropped, new kinds behind their neighbour');
     assert.deepEqual(mine.off, ['today']);
     assert.deepEqual(m.readAlerts(m.alertsJson(mine)), mine, 'read back');
     assert.equal(m.moveAlert(defaults, 'forms', -1), defaults, 'at the top it stays');

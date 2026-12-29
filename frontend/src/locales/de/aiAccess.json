@@ -1,26 +1,26 @@
 {
   "title": "KI-Zugang",
-  "lede": "Assistenten wie ChatGPT oder Claude, die du mit Recreatio verbunden hast (MCP), lesen die Bereiche ihrer Verbindung — nur lesen: Bibliotheca, Scriptorium, Wissensbasen, Orbis-Welten und Cantorium (eine Zusammenfassung seiner Sitzungen, nie Audio) sowie die Seiten des Bereichs (Seiten mit Zugang, die an den Bereich gebunden sind, und öffentliche Seiten, für die der Bereich verantwortlich ist; versiegelte Seiten nur mit ihrer Adresse). Hier fügst du Bereiche hinzu, verlängerst oder entfernst sie.",
+  "lede": "Assistenten wie ChatGPT oder Claude, die du mit Recreatio verbunden hast (MCP), lesen die Gruppen ihrer Verbindung — nur lesen: Bibliotheca, Scriptorium, Wissensbasen, Orbis-Welten und Cantorium (eine Zusammenfassung seiner Sitzungen, nie Audio) sowie die Seiten der Gruppe (Seiten mit Zugang, die an die Gruppe gebunden sind, und öffentliche Seiten, für die die Gruppe verantwortlich ist; versiegelte Seiten nur mit ihrer Adresse). Hier fügst du Gruppen hinzu, verlängerst oder entfernst sie.",
   "onlyYou": "Nur du",
   "manage": "KI-Verbindungen verwalten",
-  "manageHint": "Schon einen Assistenten verbunden? Füge diesen Bereich seiner Verbindung hinzu, ohne dich neu anzumelden:",
-  "connectLater": "Weitere Bereiche kannst du dieser Verbindung später hinzufügen, ohne neu zu verbinden:",
+  "manageHint": "Schon einen Assistenten verbunden? Füge diese Gruppe seiner Verbindung hinzu, ohne dich neu anzumelden:",
+  "connectLater": "Weitere Gruppen kannst du dieser Verbindung später hinzufügen, ohne neu zu verbinden:",
   "unlockWhy": "Zugangslinks öffnen sich nur auf deinem Gerät — gib dein Passwort ein.",
-  "none": "Noch ist kein Assistent verbunden. Füge in ChatGPT oder Claude einen eigenen MCP-Server mit der Adresse oben und OAuth hinzu; Recreatio fragt dich dann, welche Bereiche er lesen darf. Danach erscheint seine Verbindung hier, und du kannst weitere Bereiche hinzufügen.",
-  "older": "Verbindungen von vor dem 5. November 2026 funktionieren weiter mit den damals gewählten Bereichen, stehen aber nicht hier und lassen sich nicht erweitern. Verbinde einen solchen Assistenten einmal neu; danach fügst du Bereiche hier hinzu.",
+  "none": "Noch ist kein Assistent verbunden. Füge in ChatGPT oder Claude einen eigenen MCP-Server mit der Adresse oben und OAuth hinzu; Recreatio fragt dich dann, welche Gruppen er lesen darf. Danach erscheint seine Verbindung hier, und du kannst weitere Gruppen hinzufügen.",
+  "older": "Verbindungen von vor dem 5. November 2026 funktionieren weiter mit den damals gewählten Gruppen, stehen aber nicht hier und lassen sich nicht erweitern. Verbinde einen solchen Assistenten einmal neu; danach fügst du Gruppen hier hinzu.",
   "how": {
     "title": "So funktioniert es",
     "server": "Serveradresse für den Assistenten:",
-    "noReconnect": "Einen Bereich hinzufügen, verlängern oder entfernen braucht keine neue Anmeldung: der Assistent sieht die Änderung bei seinem nächsten Aufruf (list_collections).",
+    "noReconnect": "Eine Gruppe hinzufügen, verlängern oder entfernen braucht keine neue Anmeldung: der Assistent sieht die Änderung bei seinem nächsten Aufruf (list_collections).",
     "reconnect": "Neu anmelden musst du dich vom Assistenten aus nur für einen neuen Assistenten, eine ältere Verbindung oder eine widerrufene oder abgelaufene Verbindung.",
-    "readOnly": "Der Assistent durchsucht und liest die Sammlungen seiner Bereiche und ändert darin nichts. Er sieht nie Lernstände, Antworten, Chats, Formulare oder Kalender. Nur wo du es erlaubst, führt er auch das Prüfprotokoll: Notizen darüber, was er geprüft hat, nie eine Änderung am Inhalt."
+    "readOnly": "Der Assistent durchsucht und liest die Sammlungen seiner Gruppen und ändert darin nichts. Er sieht nie Lernstände, Antworten, Chats, Formulare oder Kalender. Nur wo du es erlaubst, führt er auch das Prüfprotokoll: Notizen darüber, was er geprüft hat, nie eine Änderung am Inhalt."
   },
   "connection": {
     "until": "aktiv bis {date}",
     "since": "verbunden am {date}",
     "used": "zuletzt genutzt {date}",
     "neverUsed": "noch nicht genutzt",
-    "noAreas": "Diese Verbindung liest gerade keinen Bereich. Füge einen hinzu — der Assistent bleibt verbunden."
+    "noAreas": "Diese Verbindung liest gerade keine Gruppe. Füge eine hinzu — der Assistent bleibt verbunden."
   },
   "status": {
     "ok": "lesbar",
@@ -30,15 +30,15 @@
     "creatorLeft": "Ersteller des Links fehlt"
   },
   "statusHelp": {
-    "ok": "Der Assistent liest diesen Bereich.",
-    "expired": "Der Zugangslink dieses Bereichs ist abgelaufen. Verlängere ihn, dann liest der Assistent ihn wieder.",
-    "pending": "Der Zugangslink dieses Bereichs wurde nie fertig. Entferne den Bereich und füge ihn neu hinzu.",
-    "notLeader": "Du leitest diesen Bereich nicht mehr, darum liest ihn diese Verbindung nicht.",
-    "creatorLeft": "Die Person, die diesen Zugangslink erstellt hat, leitet den Bereich nicht mehr. Entferne den Bereich und füge ihn neu hinzu — dabei entsteht ein neuer Link."
+    "ok": "Der Assistent liest diese Gruppe.",
+    "expired": "Der Zugangslink dieser Gruppe ist abgelaufen. Verlängere ihn, dann liest der Assistent ihn wieder.",
+    "pending": "Der Zugangslink dieser Gruppe wurde nie fertig. Entferne die Gruppe und füge sie neu hinzu.",
+    "notLeader": "Du leitest diese Gruppe nicht mehr, darum liest sie diese Verbindung nicht.",
+    "creatorLeft": "Die Person, die diesen Zugangslink erstellt hat, leitet die Gruppe nicht mehr. Entferne die Gruppe und füge sie neu hinzu — dabei entsteht ein neuer Link."
   },
   "area": {
     "until": "Link gültig bis {date}",
-    "whole": "Ganzer Bereich — später angelegte Sammlungen kommen dazu.",
+    "whole": "Ganze Gruppe — später angelegte Sammlungen kommen dazu.",
     "notReady": "Abschrift noch nicht fertig",
     "fresh": "Abschrift aktuell",
     "stale": "Abschrift wird aufgefrischt",
@@ -66,7 +66,7 @@
   "remove": {
     "open": "Aus der Verbindung entfernen",
     "ask": "„{area}” aus dieser Verbindung entfernen?",
-    "body": "Der Assistent liest diesen Bereich ab seinem nächsten Aufruf nicht mehr. Die anderen Bereiche bleiben verbunden, und der Zugangslink des Bereichs selbst bleibt bestehen.",
+    "body": "Der Assistent liest diese Gruppe ab seinem nächsten Aufruf nicht mehr. Die anderen Gruppen bleiben verbunden, und der Zugangslink der Gruppe selbst bleibt bestehen.",
     "confirm": "Entfernen",
     "working": "Wird entfernt…",
     "done": "{area} aus der Verbindung entfernt."
@@ -74,44 +74,44 @@
   "revoke": {
     "open": "Assistenten trennen",
     "ask": "{client} trennen?",
-    "body": "Der Assistent verliert ab seinem nächsten Aufruf den Zugang zu allen Bereichen dieser Verbindung. Die Zugangslinks der Bereiche bleiben bestehen. Um ihn wieder zu verbinden, melde dich vom Assistenten aus an.",
+    "body": "Der Assistent verliert ab seinem nächsten Aufruf den Zugang zu allen Gruppen dieser Verbindung. Die Zugangslinks der Gruppen bleiben bestehen. Um ihn wieder zu verbinden, melde dich vom Assistenten aus an.",
     "confirm": "Trennen",
     "working": "Wird getrennt…",
     "done": "Der Assistent ist getrennt."
   },
   "add": {
-    "open": "Bereich hinzufügen",
-    "title": "Einen Bereich zu {client} hinzufügen",
-    "area": "Bereich",
-    "areaPlaceholder": "Wähle einen Bereich, den du leitest",
+    "open": "Gruppe hinzufügen",
+    "title": "Eine Gruppe zu {client} hinzufügen",
+    "area": "Gruppe",
+    "areaPlaceholder": "Wähle eine Gruppe, die du leitest",
     "already": "schon verbunden",
     "subtree": {
-      "one": "Auch den {count} Bereich darunter, den du leitest",
-      "other": "Auch die {count} Bereiche darunter, die du leitest"
+      "one": "Auch die {count} Untergruppe, die du leitest",
+      "other": "Auch die {count} Untergruppen, die du leitest"
     },
     "days": "Ein neuer Zugangslink gilt",
     "review": "Prüfen",
-    "checking": "Die Bereiche werden geprüft…",
+    "checking": "Die Gruppen werden geprüft…",
     "reviewLede": "{client} kann dann lesen:",
-    "newLink": "Ein neuer Nur-Lese-Zugangslink für den ganzen Bereich wird angelegt, gültig für {days}.",
-    "existing": "Nutzt den Zugangslink des Bereichs, gültig bis {date}.",
-    "existingWhole": "Nutzt den Zugangslink des Bereichs für den ganzen Bereich, gültig bis {date}.",
+    "newLink": "Ein neuer Nur-Lese-Zugangslink für die ganze Gruppe wird angelegt, gültig für {days}.",
+    "existing": "Nutzt den Zugangslink der Gruppe, gültig bis {date}.",
+    "existingWhole": "Nutzt den Zugangslink der Gruppe für die ganze Gruppe, gültig bis {date}.",
     "permissions": "Berechtigungen:",
     "permissionsText": "nur lesen. Der Assistent kann diese Sammlungen und ihre Volltexte durchsuchen und lesen. Er kann nichts ändern und sieht keine Lernstände, Antworten, Chats, Formulare oder Kalender.",
-    "noReconnect": "Keine neue Anmeldung nötig: die Bereiche erscheinen für den Assistenten bei seinem nächsten Aufruf, neben denen, die er schon liest.",
+    "noReconnect": "Keine neue Anmeldung nötig: die Gruppen erscheinen für den Assistenten bei seinem nächsten Aufruf, neben denen, die er schon liest.",
     "confirm": {
-      "one": "Lesen von {count} Bereich erlauben",
-      "other": "Lesen von {count} Bereichen erlauben"
+      "one": "Lesen von {count} Gruppe erlauben",
+      "other": "Lesen von {count} Gruppen erlauben"
     },
     "adding": "{area} wird hinzugefügt ({n}/{total})…",
     "snapshots": "{area}: Abschriften werden vorbereitet {done}/{total}…",
-    "noKey": "{area}: sein Zugangslink lässt sich auf diesem Gerät nicht öffnen (der Schlüssel des Bereichs fehlt).",
+    "noKey": "{area}: sein Zugangslink lässt sich auf diesem Gerät nicht öffnen (der Schlüssel der Gruppe fehlt).",
     "done": "Hinzugefügt: {areas}.",
-    "nothing": "Du leitest keinen Bereich mit Bibliothek, Scriptorium, Wissensbasis oder Cantorium."
+    "nothing": "Du leitest keine Gruppe mit Bibliothek, Scriptorium, Wissensbasis oder Cantorium."
   },
   "error": {
-    "link_not_allowed": "Der Zugangslink dieses Bereichs funktioniert nicht, oder du leitest den Bereich nicht.",
-    "too_many": "Diese Verbindung liest schon so viele Bereiche wie möglich (20). Entferne zuerst einen.",
+    "link_not_allowed": "Der Zugangslink dieser Gruppe funktioniert nicht, oder du leitest die Gruppe nicht.",
+    "too_many": "Diese Verbindung liest schon so viele Gruppen wie möglich (20). Entferne zuerst eine.",
     "not_found": "Diese Verbindung gibt es nicht mehr.",
     "not_ready": "Der Dienst ist noch nicht aktualisiert — versuche es später."
   },
@@ -120,18 +120,18 @@
     "checking": "Verbindungsanfrage wird geprüft…",
     "connection": "Verbindung mit einem KI-Assistenten",
     "connecting": "Wird verbunden…",
-    "cannotOpen": "Der Link im Bereich „{area}“ lässt sich auf diesem Gerät nicht öffnen.",
+    "cannotOpen": "Der Link in der Gruppe „{area}“ lässt sich auf diesem Gerät nicht öffnen.",
     "denying": "Wird abgelehnt…",
     "creating": "Link wird erstellt und Abschriften vorbereitet…",
     "snapshots": "Abschriften werden vorbereitet… {done}/{total}",
     "title": "Mit einem KI-Assistenten verbinden",
     "lede": "<b>{client}</b> möchte ausgewählte Sammlungen von Recreatio lesen — nur lesen. Nach der Zustimmung kehrst du zu <b>{host}</b> zurück.",
-    "note": "Der Assistent bekommt nur die unten angehakten Zugangslinks für KI: er liest ihre Bibliothek, ihr Scriptorium, ihre Wissensbasen, Orbis-Welten und ihr Cantorium, nichts darüber hinaus, und ändert nichts. Was er liest, geht an seinen Anbieter. Du trennst ihn, indem du den Link löschst (Bereich → Zugang → Zugang für KI) — das wirkt sofort.",
+    "note": "Der Assistent bekommt nur die unten angehakten Zugangslinks für KI: er liest ihre Bibliothek, ihr Scriptorium, ihre Wissensbasen, Orbis-Welten und ihr Cantorium, nichts darüber hinaus, und ändert nichts. Was er liest, geht an seinen Anbieter. Du trennst ihn, indem du den Link löschst (Gruppe → Zugang → Zugang für KI) — das wirkt sofort.",
     "unlockWhy": "Links öffnen sich nur bei dir — gib dein Passwort ein.",
-    "noAreas": "Du führst keinen Bereich mit Bibliothek, Scriptorium, Wissensbasis oder Cantorium.",
-    "areas": "Bereiche",
+    "noAreas": "Du führst keine Gruppe mit Bibliothek, Scriptorium, Wissensbasis oder Cantorium.",
+    "areas": "Gruppen",
     "linkForAi": "Link für KI",
-    "wholeArea": "— der ganze Bereich, auch neue Sammlungen",
+    "wholeArea": "— die ganze Gruppe, auch neue Sammlungen",
     "validUntil": "gültig bis {date}",
     "createLink": "Link für KI erstellen ({names})",
     "allow": "Erlauben",
@@ -151,16 +151,16 @@
     "refreshingAi": "Abschriften für KI werden aufgefrischt…",
     "refreshingAiN": "Abschriften für KI werden aufgefrischt… {done}/{total}",
     "askCreate": "Link für KI erstellen?",
-    "askCreateBody": "Wer diesen Link hat, liest die ausgewählten Sammlungen dieses Bereichs — auch der KI-Assistent, dem du ihn gibst, und sein Anbieter. Nichts darüber hinaus, und er ändert nichts. Den Link kannst du jederzeit löschen.",
+    "askCreateBody": "Wer diesen Link hat, liest die ausgewählten Sammlungen dieser Gruppe — auch der KI-Assistent, dem du ihn gibst, und sein Anbieter. Nichts darüber hinaus, und er ändert nichts. Den Link kannst du jederzeit löschen.",
     "createLinkShort": "Link erstellen",
     "creating": "Link wird erstellt…",
     "title": "Zugang für KI",
-    "lead": "Ein Link nur zum Lesen: ein KI-Assistent (ChatGPT, Claude…) liest darüber die ausgewählten Sammlungen dieses Bereichs — Bibliothek, Scriptorium, Wissensbasen, Orbis-Welten, Cantorium — und nichts darüber hinaus. Er ändert nichts. Was er liest, geht an seinen Anbieter.",
+    "lead": "Ein Link nur zum Lesen: ein KI-Assistent (ChatGPT, Claude…) liest darüber die ausgewählten Sammlungen dieser Gruppe — Bibliothek, Scriptorium, Wissensbasen, Orbis-Welten, Cantorium — und nichts darüber hinaus. Er ändert nichts. Was er liest, geht an seinen Anbieter.",
     "mcpBefore": "Dauerhaft in ChatGPT (oder einem anderen Assistenten mit MCP): füge einen eigenen MCP-Server",
     "mcpAfter": "mit OAuth-Anmeldung hinzu. Beim Verbinden meldest du dich bei Recreatio an und wählst, welche dieser Links der Assistent bekommt.",
     "unavailable": "Zugang für KI ist gerade nicht verfügbar — versuche es später.",
-    "noContainers": "Dieser Bereich hat noch keine Bibliothek, kein Scriptorium, keine Wissensbasis und kein Cantorium.",
-    "leaderOnly": "Einen Link für KI legt an, wer den Bereich führt.",
+    "noContainers": "Diese Gruppe hat noch keine Bibliothek, kein Scriptorium, keine Wissensbasis und kein Cantorium.",
+    "leaderOnly": "Einen Link für KI legt an, wer die Gruppe führt.",
     "unlock": "Entsperre die Schlüssel (Passwort), um Links für KI zu erstellen.",
     "state": {
       "works": "funktioniert",
@@ -184,8 +184,8 @@
       "one": "{count} Eintrag · aufzufrischen · erstellt {when}",
       "other": "{count} Einträge · aufzufrischen · erstellt {when}"
     },
-    "creatorLeft": "Funktioniert nicht: die Person, die ihn erstellt hat, führt diesen Bereich nicht mehr. Lösche ihn und erstelle einen neuen.",
-    "cannotShow": "Dieser Link lässt sich auf diesem Gerät nicht zeigen (kein Schlüssel dieses Bereichs).",
+    "creatorLeft": "Funktioniert nicht: die Person, die ihn erstellt hat, führt diese Gruppe nicht mehr. Lösche ihn und erstelle einen neuen.",
+    "cannotShow": "Dieser Link lässt sich auf diesem Gerät nicht zeigen (kein Schlüssel dieser Gruppe).",
     "showLink": "Link zeigen",
     "refreshing": "Abschriften werden aufgefrischt…",
     "refreshingN": "Abschriften werden aufgefrischt… {done}/{total}",
@@ -205,7 +205,7 @@
     "createLink": "Link für KI erstellen",
     "validFor": "Gültig für",
     "whatReads": "Was die KI liest",
-    "wholeArea": "Der ganze Bereich — auch später hinzukommende Sammlungen",
+    "wholeArea": "Die ganze Gruppe — auch später hinzukommende Sammlungen",
     "failedSnaps": {
       "one": "{count} Abschrift konnte nicht vorbereitet werden. Versuche „Jetzt auffrischen“.",
       "other": "{count} Abschriften konnten nicht vorbereitet werden. Versuche „Jetzt auffrischen“."
@@ -214,7 +214,7 @@
       "one": "{count} Abschrift konnte nicht vorbereitet werden ({reason}). Versuche „Jetzt auffrischen“.",
       "other": "{count} Abschriften konnten nicht vorbereitet werden ({reason}). Versuche „Jetzt auffrischen“."
     },
-    "noKeyHere": "kein Schlüssel dieses Bereichs auf diesem Gerät",
+    "noKeyHere": "kein Schlüssel dieser Gruppe auf diesem Gerät",
     "tooLarge": "Die Kopie für KI hat {mb} MB und darf höchstens {max} MB haben. Die Wissensbasis selbst ist gespeichert.",
     "stage": {
       "loading": "{name}: lade Texte, Teil {done}/{total}",
@@ -223,7 +223,7 @@
       "index": "{name}: speichere das Verzeichnis",
       "regions": "Orbis: lese Regionen {done}/{total}"
     },
-    "waitsKey": "Jemand hat diesen Bereich verlassen. Der Assistent liest weiter, was er hatte, bekommt aber nichts Neues, und das Prüfprotokoll wartet, bis jemand, der den Bereich leitet, die App öffnet: Dann wird der Schlüssel von selbst erneuert."
+    "waitsKey": "Jemand hat diese Gruppe verlassen. Der Assistent liest weiter, was er hatte, bekommt aber nichts Neues, und das Prüfprotokoll wartet, bis jemand, der die Gruppe leitet, die App öffnet: Dann wird der Schlüssel von selbst erneuert."
   },
   "snap": {
     "notInAccess": "Diese Sammlung gehört nicht zu diesem Zugang.",
@@ -241,7 +241,7 @@
     "missing": "KI: noch nicht gebaut",
     "building": "KI: die Abschrift entsteht …",
     "failed": "KI: die Abschrift ließ sich nicht bauen ({reason})",
-    "noLink": "Kein KI-Link in diesem Bereich",
+    "noLink": "Kein KI-Link in dieser Gruppe",
     "refresh": "Jetzt für die KI auffrischen",
     "refreshing": "Wird aufgefrischt …",
     "refreshed": "Die KI sieht jetzt diesen Stand.",
@@ -273,15 +273,15 @@
   },
   "review": {
     "tick": "Darf auch das Prüfprotokoll führen",
-    "hint": "Der Assistent schreibt dann auf, was er in diesem Bereich geprüft hat und was er fand, und reserviert, woran er arbeitet. Inhalte ändert er weiterhin nicht. Alle, die in diesem Bereich schreiben oder lesen, sehen diese Notizen. Du kannst das jederzeit unter Konto → Zugang für KI zurücknehmen. Er liest auch das ganze Prüfprotokoll mit den Namen und Nachrichten darin; was er liest, geht an seinen Anbieter.",
-    "on": "{client} darf jetzt das Prüfprotokoll von {area} führen.",
-    "off": "{client} darf das Prüfprotokoll von {area} nicht mehr führen.",
+    "hint": "Der Assistent schreibt dann auf, was er in dieser Gruppe geprüft hat und was er fand, und reserviert, woran er arbeitet. Inhalte ändert er weiterhin nicht. Alle, die in dieser Gruppe schreiben oder lesen, sehen diese Notizen. Du kannst das jederzeit unter Konto → Zugang für KI zurücknehmen. Er liest auch das ganze Prüfprotokoll mit den Namen und Nachrichten darin; was er liest, geht an seinen Anbieter.",
+    "on": "{client} darf jetzt das Prüfprotokoll der Gruppe {area} führen.",
+    "off": "{client} darf das Prüfprotokoll der Gruppe {area} nicht mehr führen.",
     "saving": "Speichere…",
     "preparing": "Bereite das Prüfprotokoll für den Assistenten vor…",
-    "later": "{client} darf prüfen, aber die Daten dafür konnten noch nicht vorbereitet werden ({reason}). Es wird erneut versucht, wenn eine Sammlung dieses Bereichs geöffnet wird."
+    "later": "{client} darf prüfen, aber die Daten dafür konnten noch nicht vorbereitet werden ({reason}). Es wird erneut versucht, wenn eine Sammlung dieser Gruppe geöffnet wird."
   },
   "world": {
-    "alsoReads": "Assistenten mit Zugang zum ganzen Bereich lesen auch diese Welt: {list}.",
+    "alsoReads": "Assistenten mit Zugang zur ganzen Gruppe lesen auch diese Welt: {list}.",
     "links": {
       "one": "{count} Zugangslink für KI",
       "other": "{count} Zugangslinks für KI"

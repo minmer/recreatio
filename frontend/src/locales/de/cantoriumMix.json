@@ -332,7 +332,7 @@
     "title": "Über das Cantorium",
     "back": "Zurück zum Studio",
     "privateTitle": "Nichts verlässt deinen Browser",
-    "private": "Deine Aufnahmen, ihre Analyse und jede Korrektur werden auf diesem Gerät berechnet und versiegelt im Studio deines Bereichs gespeichert.",
+    "private": "Deine Aufnahmen, ihre Analyse und jede Korrektur werden auf diesem Gerät berechnet und versiegelt im Studio deiner Gruppe gespeichert.",
     "privateSealed": "Der Dienst speichert nur versiegelte Daten: Er kann die Takes nicht hören und die Noten nicht lesen.",
     "privateNoCloud": "Keine Cloud-KI und kein Audiodienst wird gerufen — nicht für die Tonhöhe, nicht zum Rendern, nicht zum Entrauschen.",
     "privateModels": "Modelle werden einmal als Dateien von diesem Server geladen und laufen hier; du kannst sie abschalten oder aus einer Datei installieren.",

@@ -5,6 +5,13 @@
   "searchHint": "appearance colours colors theme dark light mode contrast text size corners",
   "details": "Details",
   "reset": "Back to the defaults",
+  "look": {
+    "label": "Look",
+    "trail": "Trail",
+    "before": "As before",
+    "trailSays": "Trail marks show what belongs to which group, signposts say what comes next.",
+    "beforeSays": "The quiet look the app had until the end of 2026."
+  },
   "mode": {
     "label": "Light or dark",
     "auto": "Like the device",

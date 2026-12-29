@@ -16,6 +16,7 @@
  * eine Weile her ist — und nie zweimal zugleich.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { automatic } from '../core/ahead';
 import { t } from '../core/i18n';
 import { remembered, setValue } from '../core/prefs';
@@ -137,6 +138,8 @@ async function hasResults(source: PhoneSource): Promise<boolean> {
 
 /** Einmal je Leben der App — darum bleiben Zeitgeber und Zuhörer unten bis zum Ende stehen (kein Leck). */
 let started = false;
+/** The jobs run once per tab; another account that signs in here takes them over. */
+let handOver: (next: Who) => void = () => undefined;
 
 /**
  * KURZ NACH DEM START der App (Ausgabe „sms"): merken, dass es das Telefon
@@ -144,9 +147,12 @@ let started = false;
  * auffrischen, wenn es länger als eine Stunde her ist (Änderungen aus dem
  * Browser), und das Archiv aktuell halten, solange die App offen ist.
  */
-export function startPhone(who: Who): void {
+export function startPhone(first: Who): void {
+  handOver(first);
   if (started || !phoneHere()) return;
   started = true;
+  let who = first;
+  handOver = (next) => { who = next; };
   setValue(PHONE_PREF, 'on');
   /*
    * 2026-12-26 — neue Kontakte des Telefons: beim Start und wenn die App wieder nach vorn kommt, höchstens alle zehn
@@ -259,3 +265,8 @@ export function startPhone(who: Who): void {
   document.addEventListener('visibilitychange', () => void look());
   background.onCheck(() => { void look(); void keepArchive().catch(() => undefined); });
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  trouble = null;
+});

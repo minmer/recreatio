@@ -11,6 +11,7 @@
  * gespeichert, sondern aus dem Fortschritt gerechnet (`assignmentState`).
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { loadAreas, type AreaRow } from '../../areas/area';
@@ -340,3 +341,8 @@ function AssignmentList({ tasks, nameOf, onShow }: { tasks: readonly Assignment[
     </section>
   );
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  areasOnce = null;
+});

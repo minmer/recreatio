@@ -135,7 +135,7 @@
   },
   "planApply": {
     "computeFailed": "Nie udało się policzyć planu.",
-    "noKey": "Nie masz klucza obszaru, który widzi ten kalendarz.",
+    "noKey": "Nie masz klucza grupy, która widzi ten kalendarz.",
     "stage": "Tworzenie {n} z {total}…",
     "notFound": "{day} {time}: nie znaleziono utworzonego terminu.",
     "failedShort": "nie udało się.",
@@ -223,7 +223,7 @@
     "lead": "Zadania, które widzisz, jako jeden dokument — do kopii, do poprawienia ręcznie albo przez AI. Import zmienia zadania z „id” w miejscu i dodaje nowe; usuwa tylko te z „remove”: true. Odhaczenia nie są w dokumencie i import ich nie zmienia.",
     "importLabel": "Importuj zadania",
     "saving": "Zapisywanie zadań… {n}/{total}",
-    "noPrivate": "Nie udało się założyć obszaru „Tylko ja”.",
+    "noPrivate": "Nie udało się założyć grupy „Tylko ja”.",
     "notSaved": "Nie zapisano „{title}”: {reason}",
     "network": "błąd połączenia.",
     "failed": "Import się nie udał."

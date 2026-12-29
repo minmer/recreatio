@@ -4,6 +4,7 @@
  * trägt den fertigen Schlüssel, die öffentliche Seite braucht keinen Kalender.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { addDays, isDate, resolveLiturgicalDay, temporal, weekdayOf } from '../../library/liturgy/calendar';
 import { effectiveEntities } from '../../library/liturgy/defaults';
 import { DEFAULT_CONTEXT } from '../../library/liturgy/schema';
@@ -63,3 +64,8 @@ function compute(date: string, entities: Entities): LitDay | null {
 export function sundayAfterSaturday(date: string, own: readonly LibEntry[] = NONE): LitDay | null {
   return isDate(date) && weekdayOf(date) === 6 ? litDayOf(addDays(date, 1), own) : null;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  kept = null;
+});

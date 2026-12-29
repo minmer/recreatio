@@ -11,6 +11,7 @@
  * its place (`setNotesSource`); the account's way is the default.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { loadAreas } from '../../areas/area';
 import { ensurePrivateArea } from '../../calendar/agenda';
 import { t } from '../../core/i18n';
@@ -196,3 +197,8 @@ export function setNotesSource(next: NotesSource | null): void {
   source = next ?? ACCOUNT;
   told();
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  drop(); told(); /* held, current */
+});

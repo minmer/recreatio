@@ -27,7 +27,7 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-group-blueprints-'));
 const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
-export { readBlueprint, planGroup, planProblem, blueprintName, positionName, roleNameIn, storedFor, learningRoleIn, missingThings, waitsForController, storedBlueprintName, shapeToBlueprint, roleWord, isStoredGroup, MAX_POSITIONS } from '${app}groups/groupPlan';
+export { readBlueprint, planGroup, planProblem, blueprintName, positionName, roleNameIn, storedFor, learningRoleIn, missingThings, waitsForController, storedBlueprintName, shapeToBlueprint, roleWord, isStoredGroup, MAX_POSITIONS, optionalOf, withOptional, blueprintDocOf } from '${app}groups/groupPlan';
 export { buildGroup, batchOf, collect } from '${app}groups/groupCreate';
 export { groupRoleRows } from '${app}people/groupData';
 export { Ring } from '${app}core/keys';
@@ -75,6 +75,25 @@ try {
   ok(`${files.length} files read without warnings; every blueprint and role has its words in en/de/pl and someone who leads`);
   assert.equal(m.blueprintName(m.readBlueprint(JSON.parse(await readFile(join(dir, 'class.json'), 'utf8')), 'built-in').blueprint, 'pl'), 'Klasa');
   ok('the word follows the language (class.json in Polish: "Klasa")');
+
+  /* An optional position: asked for, left out without a tick; a blueprint without the key is as before. */
+  {
+    const raw = JSON.parse(await readFile(join(dir, 'class.json'), 'utf8'));
+    const klass = m.readBlueprint(raw, 'built-in').blueprint;
+    const keysOf = (x) => x.positions.map((p) => p.key);
+    assert.deepEqual([m.optionalOf(klass).map((p) => p.key), keysOf(klass)], [['parents'], ['teachers', 'students', 'parents']]);
+    const without = m.withOptional(klass), withAll = m.withOptional(klass, ['parents']);
+    assert.deepEqual([keysOf(without), without.blueprint.positions, m.planGroup(without, '7a', 'en').roles.map((r) => r.key)], Array(3).fill(['teachers', 'students']));
+    assert.deepEqual([keysOf(withAll), withAll.blueprint.positions], Array(2).fill(['teachers', 'students', 'parents']));
+    const kept = m.readBlueprint(m.blueprintDocOf(without), 'device').blueprint;
+    assert.deepEqual([keysOf(kept), m.optionalOf(kept)], [['teachers', 'students'], []], 'the group remembers only what it has');
+    assert.deepEqual(m.optionalOf(m.readBlueprint(m.blueprintDocOf(withAll), 'device').blueprint).map((p) => p.key), ['parents'], 'saved as a blueprint it is still a question');
+    const older = m.readBlueprint({ ...raw, positions: raw.positions.map(({ optional, ...p }) => p) }, 'file').blueprint;
+    assert.ok(m.optionalOf(older).length === 0 && m.withOptional(older) === older && keysOf(older).length === 3, 'a blueprint without the key keeps all its positions');
+    const only = m.readBlueprint({ ...raw, positions: raw.positions.map((p) => ({ ...p, optional: true })) }, 'file').blueprint;
+    assert.equal(keysOf(m.withOptional(only)).length, 3, 'nothing but optional ones: a group is never left without a position');
+    ok('parents of a class: optional, not chosen by default; older blueprints as before');
+  }
 
   const code = [];
   const walk = async (d) => {
@@ -179,6 +198,7 @@ try {
   assert.deepEqual(b.invites.map((i) => [i.capability, i.expiresDays, i.maxUses, i.act.act]), [['admin', 90, null, 'make-link'], ['read', 90, null, 'make-link']]);
   assert.deepEqual(Object.keys(built.stored.links), ['keepers', 'apprentices']);
   assert.equal(built.links.length, 2);
+  assert.deepEqual(built.links.map((l) => [l.key, l.leads]), [['apprentices', false], ['keepers', true]], 'the link that lets somebody lead stands last and says so');
   assert.ok(built.links.every((l) => l.url.includes('#')), 'links to share');
   ok('two links: the keepers\' link leads its role (sign key along), the apprentices\' only joins; signed acts');
 
@@ -290,8 +310,8 @@ try {
   /* -- 7. One format ------------------------------------------------------------------------------------------- */
   console.log('7. one format');
   const description = m.communityDescription();
-  for (const k of ['"words"', '"learns"', '"link"', '"things"', '"under"', '"rename"']) assert.ok(description.includes(k), `description names ${k}`);
-  ok('the description of recreatio/community (app and MCP) names words, learns, link, things, under, rename');
+  for (const k of ['"words"', '"learns"', '"link"', '"optional"', '"things"', '"under"', '"rename"']) assert.ok(description.includes(k), `description names ${k}`);
+  ok('the description of recreatio/community (app and MCP) names words, learns, link, optional, things, under, rename');
 
   console.log('app-group-blueprints-check: all passed');
 } finally {

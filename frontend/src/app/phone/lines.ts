@@ -14,6 +14,7 @@
  * heisst `sim:<Steckplatz>`.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { t } from '../core/i18n';
@@ -233,3 +234,8 @@ export function useHeldSub(threadId: string): number | null {
   }, [threadId]);
   return held;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  linesSeen = null; contactsSeen.clear();
+});

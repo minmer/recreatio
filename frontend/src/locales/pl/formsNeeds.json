@@ -106,9 +106,9 @@
     "removing": "Usuwanie pytań wymagania…",
     "stays": "Pytanie {id} zostaje: {why}.",
     "reading": "Czytanie formularza…",
-    "unread": "Części pytań tego formularza nie da się odczytać — wymaganie mogłoby je zdublować. Otwórz formularz z kluczem jego obszaru.",
-    "noTarget": "Najpierw wybierz obszar, do którego trafiają odpowiedzi — bez niego pytania wymagania nie powstaną.",
-    "noArea": "Formularz nie ma jeszcze własnego obszaru — ustaw go w zakładce „Ustawienia”; pod jego kluczem leżą układ i logika wymagania.",
+    "unread": "Części pytań tego formularza nie da się odczytać — wymaganie mogłoby je zdublować. Otwórz formularz z kluczem jego grupy.",
+    "noTarget": "Najpierw wybierz grupę, do której trafiają odpowiedzi — bez niej pytania wymagania nie powstaną.",
+    "noArea": "Formularz nie ma jeszcze własnej grupy — ustaw ją w zakładce „Ustawienia”; pod jej kluczem leżą układ i logika wymagania.",
     "restoring": "Przywracanie pytań…",
     "missing": "Nie powstało pytań wymagania: {count} — spróbuj jeszcze raz albo dodaj je ręcznie.",
     "savingNeeds": "Zapisywanie wymagań formularza…",
@@ -127,10 +127,10 @@
     "needFailed": "Wymaganie „{need}”: {why}.",
     "turnedOff": "Wymaganie „{need}” wyłączone.",
     "offFailed": "nie udało się wyłączyć",
-    "mainNoArea": "formularz główny nie ma własnego obszaru",
+    "mainNoArea": "formularz główny nie ma własnej grupy",
     "stepNoPassword": "bez hasła nie da się zapieczętować kroku",
     "stepsUnread": "nie wszystkie kroki da się odczytać",
-    "noFormKey": "brak klucza obszaru formularza",
+    "noFormKey": "brak klucza grupy formularza",
     "stepHelp": "Koordynator odhacza, gdy dostanie podpisany wydruk."
   }
 }

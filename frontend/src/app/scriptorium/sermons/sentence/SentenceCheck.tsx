@@ -9,6 +9,7 @@
  * `open`: what everybody reads — the answer. `mine`: my circles that are not public, only when I am signed in: a list of its own, under the answer.
  */
 
+import { forgetOnLeaving } from '../../../core/leaving';
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 
 import { useT, type T } from '../../../core/i18n';
@@ -287,3 +288,8 @@ function Listen({ delivery, from, openFile }: { delivery: LibEntry; from: number
     </div>
   );
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  kept.clear();
+});

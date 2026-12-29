@@ -8,7 +8,7 @@
 import { t } from '../../core/i18n';
 import { toDraft, type PageContent } from '../page';
 import { text } from '../part';
-import { partLabel, partOf } from '../parts/registry';
+import { partLabel, partOf } from '../parts/catalog';
 import { deckParts, slideLabelOf } from './PageSlides';
 import { deckOf, readLook } from './slideLook';
 

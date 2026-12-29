@@ -316,10 +316,10 @@ export default function ModelsPanel({ studio }: { studio?: OpenStudio }) {
           label={t('cantoriumModels.panel.ncLabel')}
           note={t('cantoriumModels.panel.ncNote')}
         />
-        <p className="wk-field">
+        <div className="wk-field">
           <span>{t('cantoriumModels.panel.backend')}</span>
           <Segment now={s.backend} options={backends} busy={false} onPick={(backend) => writeSettings({ ...s, backend })} />
-        </p>
+        </div>
         <p>
           {gpu === null ? t('cantoriumModels.device.checking') : gpu ? t('cantoriumModels.device.gpu') : t('cantoriumModels.device.noGpu')}
         </p>

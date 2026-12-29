@@ -203,7 +203,7 @@ if (findBrowser() === null) {
       if (kind === 'view') {
         await shot('whole-view-menu-1280x800.png');
         await b.size(390, 844, true); await b.sleep(500);
-        const row = await J("(() => { const l = [...document.querySelectorAll('[data-world-graphics-pick]')].map((e) => e.getBoundingClientRect()); return { h: Math.min(...l.map((r) => r.height)), r: Math.max(...l.map((r) => r.right)), b: Math.max(...l.map((r) => r.bottom)) }; })()");
+        const row = await J("(() => { const l = [...document.querySelectorAll('[data-world-graphics-pick]')].map((e) => { const r = e.getBoundingClientRect(); return { right: r.right, bottom: r.bottom, /* not scaled by the menu still arriving */ height: e.offsetHeight }; }); return { h: Math.min(...l.map((r) => r.height)), r: Math.max(...l.map((r) => r.right)), b: Math.max(...l.map((r) => r.bottom)) }; })()");
         ok(row.h >= 44 && row.r <= 390 && row.b <= 844, 'S3 390×844: 3D · 2D stands at the top of the menu, at least 44 px high, without scrolling', row);
         await shot('whole-view-menu-390x844.png');
         await b.size(1280, 800, false); await b.sleep(500);

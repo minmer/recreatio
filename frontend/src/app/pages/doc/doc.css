@@ -1,0 +1,136 @@
+/* 2026-12-29 — a document page, read. One column of things; a wide screen puts small neighbours side by side. No boxes: headings and air
+   divide. Everything from the tokens, so it stands in both looks and in the colours of a page with its own design. */
+
+.wk-public:has(.pd-head) { overflow-x: clip; }
+.pd-head { --pd-pad: max(var(--wk-space-4), calc(50vw - 36rem)); margin-inline: calc(50% - 50vw); }
+.wk-public .wk-main > :is(.pd-head:first-child, .wk-edit-pill:first-child + .pd-head) { margin-top: calc(-1 * var(--wk-space-5)); }
+.pd-head .tr-field-in { padding-inline: var(--pd-pad); padding-block: clamp(1.75rem, 5.5vw, 4.5rem) clamp(1.5rem, 5vw, 4rem); }
+.pd-head .tr-field-title { overflow-wrap: anywhere; hyphens: auto; }
+.pd-facts { display: grid; gap: var(--wk-space-1); margin-top: var(--wk-space-2); font-size: var(--wk-text-lg); font-weight: 650; }
+.pd-facts small { font-size: var(--wk-text-md); font-weight: 500; opacity: 0.92; }
+.pd-facts strong { justify-self: start; padding: 0.125rem 0.625rem; background: #fff; color: #17211c; border-radius: var(--wk-radius-xs); font-size: var(--wk-text-md); }
+.pd-wait { display: block; min-height: 3.75rem; }
+.pd-under { max-width: 72rem; width: 100%; margin-inline: auto; }
+.pd-under .pd-facts { margin: 0; }
+
+.pd, .pd-nothing { width: 100%; max-width: 72rem; margin-inline: auto; box-sizing: border-box; }
+.pd { display: grid; gap: clamp(2.5rem, 5vw, 4rem); padding-block: clamp(1rem, 3vw, 2rem); min-width: 0; }
+.pd-nothing { margin-block: var(--wk-space-6); color: var(--wk-muted); }
+.pd-row { display: grid; gap: clamp(2.5rem, 5vw, 4rem); min-width: 0; align-items: start; }
+.pd-thing { min-width: 0; scroll-margin-top: 5rem; }
+.pd-thing:empty { display: none; }
+.pd-thing:focus { outline: none; }
+.pd-thing:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 0.75rem; }
+@media (min-width: 56rem) {
+  .pd-row.is-small { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+  .pd-row.is-beside { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: clamp(2rem, 5vw, 4.5rem); }
+  /* The text keeps its side; the lists of dates stand under each other beside it. */
+  .pd-row.is-beside > :first-child { grid-row: 1 / span 2; }
+}
+
+.pd-title { margin: 0 0 var(--wk-space-4); font-family: var(--pg-title-font, inherit); font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.125rem); font-weight: 780; line-height: 1.12; letter-spacing: -0.012em; text-wrap: balance; overflow-wrap: anywhere; }
+.pd-more { margin-top: var(--wk-space-4); min-height: 2.75rem; }
+.pd-when { margin: calc(-1 * var(--wk-space-2)) 0 var(--wk-space-4); color: var(--wk-ink-2); }
+
+/* -- Text --------------------------------------------------------------------------------------- */
+
+.pd-prose { max-width: 42rem; font-size: var(--wk-text-lg); line-height: 1.6; overflow-wrap: break-word; }
+.pd-prose > * { margin: 0; }
+.pd-prose > * + * { margin-top: 0.75em; }
+.pd-prose > .wk-card-text { font-size: inherit; line-height: inherit; text-wrap: pretty; }
+.pd-prose > .wk-card-sub { font-size: clamp(1.1875rem, 1.1rem + 0.5vw, 1.375rem); font-weight: 750; line-height: 1.25; }
+.pd-prose > * + .wk-card-sub { margin-top: 1.6em; }
+.pd-prose > .wk-card-sub + * { margin-top: 0.35em; }
+.pd-prose > .wk-card-lead { font-size: clamp(1.25rem, 1.1rem + 0.9vw, 1.625rem); font-weight: 600; line-height: 1.35; }
+.pd-prose > .wk-card-quiet { color: var(--wk-muted); font-size: var(--wk-text-md); }
+.pd-prose > :is(ul, ol) { padding-inline-start: 1.35em; }
+.pd-prose > :is(ul, ol) > li + li { margin-top: 0.3em; }
+.pd-prose > :is(ul, ol) > li::marker { color: var(--wk-accent); font-weight: 700; }
+.pd-notice { display: flex; align-items: flex-start; gap: var(--wk-space-3); margin: 0; padding: var(--wk-space-3) 0 var(--wk-space-3) var(--wk-space-4); border-inline-start: 0.3125rem solid var(--wk-here, var(--wk-accent)); font-size: var(--wk-text-lg); font-weight: 650; line-height: 1.45; }
+.pd-notice svg { flex: none; width: 1.375rem; height: 1.375rem; margin-top: 0.125rem; }
+.pd-closed { margin: 0; color: var(--wk-muted); }
+
+/* -- Small things ------------------------------------------------------------------------------- */
+
+.pd-contact, .pd-files, .pd-shots, .pd-week, .pd-week ul { list-style: none; margin: 0; padding: 0; }
+:is(.pd-contact, .pd-files) a { display: flex; align-items: center; gap: var(--wk-space-3); min-height: 3rem; padding-block: var(--wk-space-2); box-sizing: border-box; color: var(--wk-ink); text-decoration: none; border-bottom: 1px solid var(--wk-line); overflow-wrap: anywhere; }
+:is(.pd-contact, .pd-files) a:hover { text-decoration: underline; }
+:is(.pd-contact, .pd-files) a:focus-visible { outline: 3px solid var(--wk-accent); outline-offset: 2px; }
+:is(.pd-contact, .pd-files) svg { flex: none; width: 1.375rem; height: 1.375rem; color: var(--wk-accent); }
+:is(.pd-contact, .pd-files) a > span { display: grid; flex: 1; min-width: 0; }
+:is(.pd-contact, .pd-files) small { color: var(--wk-muted); font-size: var(--wk-text-sm); }
+/* Alone on a wide screen the ways stand side by side; beside the office hours there is room for one column. */
+.pd-contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); column-gap: var(--wk-space-6); }
+.pd-contact a { height: 100%; font-weight: 600; }
+.pd-contact small { font-weight: 500; }
+.pd-hours { margin: 0; }
+.pd-hours > div { display: flex; justify-content: space-between; gap: var(--wk-space-3); padding-block: var(--wk-space-2); border-bottom: 1px solid var(--wk-line); }
+.pd-hours dt { min-width: 0; overflow-wrap: anywhere; }
+.pd-hours dd { margin: 0; flex: none; max-width: 60%; font-weight: 650; font-variant-numeric: tabular-nums; text-align: end; }
+.pd-hours > .is-today { font-weight: 750; }
+.pd-hours > .is-today dt { box-shadow: inset 0.25rem 0 0 var(--wk-here, var(--wk-accent)); padding-inline-start: 0.625rem; }
+.pd-hours > .is-note { color: var(--wk-muted); }
+.pd-hours small { display: block; font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-ink-2); }
+
+/* -- Pictures ------------------------------------------------------------------------------------ */
+
+.pd-picture { margin: 0; }
+.pd-picture :is(img, picture) { display: block; max-width: 100%; width: auto; height: auto; max-height: min(42rem, 80vh); border-radius: var(--pg-corners, var(--wk-radius)); }
+.pd-picture figcaption { margin-top: var(--wk-space-2); color: var(--wk-muted); font-size: var(--wk-text-sm); white-space: pre-line; }
+.pd-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 45%), 1fr)); gap: var(--wk-space-2); }
+.pd-shots button { display: block; width: 100%; padding: 0; border: 0; background: var(--wk-soft); cursor: pointer; border-radius: var(--wk-radius-sm); overflow: hidden; }
+.pd-shots button:focus-visible { outline: 3px solid var(--wk-accent); outline-offset: 2px; }
+.pd-shots img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+
+/* -- The Masses as a week ------------------------------------------------------------------------- */
+
+.pd-week { display: grid; border: 2px solid var(--wk-ink); background: var(--wk-surface); }
+:root[data-mode='dark'] .pd-week { border-color: var(--wk-line-strong); }
+.pd-week > li { min-width: 0; padding: var(--wk-space-2) var(--wk-space-3); display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--wk-space-3); align-items: baseline; }
+.pd-week > li + li { border-top: 1px solid var(--wk-line); }
+.pd-week > .is-sunday { background: var(--wk-soft); }
+.pd-week h3 { display: flex; align-items: baseline; gap: var(--wk-space-2); margin: 0; font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-ink-2); }
+.pd-week h3 b { min-width: 1.35em; font-size: var(--wk-text-xl); font-weight: 820; line-height: 1; color: var(--wk-ink); font-variant-numeric: tabular-nums; }
+.pd-week > [aria-current] h3 { box-shadow: inset 0 -0.1875rem 0 var(--wk-here, var(--wk-accent)); }
+.pd-week ul { display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-4); }
+.pd-week ul li { min-width: 0; font-size: var(--wk-text-sm); line-height: 1.35; overflow-wrap: anywhere; }
+.pd-week time { font-size: var(--wk-text-lg); font-weight: 750; font-variant-numeric: tabular-nums; }
+.pd-week ul span { color: var(--wk-ink-2); margin-inline-start: 0.375em; }
+.pd-week .is-other time { font-size: var(--wk-text-md); font-weight: 600; }
+.pd-week .is-past time { color: var(--wk-muted); font-weight: 500; }
+.pd-week .is-off time { text-decoration: line-through; color: var(--wk-muted); }
+.pd-week .is-off span { color: var(--wk-ink); font-weight: 650; }
+.pd-week-none { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+@media (min-width: 56rem) {
+  .pd-week { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .pd-week > li { display: block; padding: var(--wk-space-3) var(--wk-space-3) var(--wk-space-4); }
+  .pd-week > li + li { border-top: 0; border-inline-start: 1px solid var(--wk-line); }
+  .pd-week h3 { display: block; margin-bottom: var(--wk-space-3); padding-bottom: var(--wk-space-2); }
+  .pd-week h3 b { display: block; font-size: clamp(1.75rem, 2.6vw, 2.125rem); margin-bottom: var(--wk-space-1); }
+  .pd-week h3 span { overflow-wrap: anywhere; }
+  .pd-week ul { display: grid; gap: var(--wk-space-2); }
+  .pd-week ul span { display: block; margin: 0; }
+}
+
+/* -- What is ahead, groups, a form ------------------------------------------------------------------ */
+
+.pd-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: var(--wk-space-5) var(--wk-space-6); align-items: start; margin-top: var(--wk-space-4); }
+.pd-days h3 { margin: 0 0 var(--wk-space-3); font-size: var(--wk-text-lg); font-weight: 720; }
+.pd-stop-note { display: block; white-space: pre-line; }
+.pd-join { min-height: 2.75rem; }
+.pd-signs .tr-posts { grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); }
+.pd-row .pd-signs .tr-posts { grid-template-columns: minmax(0, 1fr); }
+.pd-one { display: grid; gap: var(--wk-space-4); align-items: center; }
+.pd-one:has(.pd-picture) { grid-template-columns: minmax(0, 1fr); }
+.pd-one-lead { margin-top: var(--wk-space-3); max-width: 42rem; font-size: var(--wk-text-lg); line-height: 1.6; }
+.pd-form { max-width: 40rem; }
+@media (min-width: 56rem) { .pd-one:has(.pd-picture) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+
+/* -- A view from the catalogue: without its box ------------------------------------------------------ */
+
+.pd .pd-raw.wk-card, .pd .pd-raw { border: 0; padding: 0; background: none; box-shadow: none; border-radius: 0; min-width: 0; }
+.pd .pd-raw > .wk-card-title { margin: 0 0 var(--wk-space-4); font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.125rem); font-weight: 780; line-height: 1.12; letter-spacing: -0.012em; }
+@media (max-width: 30rem) { .tr-way:is(.pd-thing *) { padding-inline-start: 2.375rem; } .tr-way:is(.pd-thing *) .tr-stop { flex-wrap: wrap; } }
+
+/* The line under the page stands in the same column as the page. */
+.wk-main:has(.pd-head, .pd) .wk-page-footer { width: 100%; max-width: 72rem; margin-inline: auto; }

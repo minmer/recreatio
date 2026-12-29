@@ -149,7 +149,7 @@
     },
     "sung": {
       "label": "Śpiewają w nim",
-      "says": "„yes” — gotowy miks z głosami osób; w obszarze publicznym słychać go tylko wtedy, gdy wszyscy się zgodzili"
+      "says": "„yes” — gotowy miks z głosami osób; w grupie publicznej słychać go tylko wtedy, gdy wszyscy się zgodzili"
     }
   },
   "bindings": {
@@ -514,7 +514,7 @@
   "classItem": {
     "area": {
       "label": "Klasa",
-      "says": "Identyfikator obszaru klasy (z eksportu albo z karty szkoły)"
+      "says": "Identyfikator grupy klasy (z eksportu albo z karty szkoły)"
     }
   },
   "addedItem": {
@@ -747,7 +747,7 @@
       },
       "classArea": {
         "label": "Klasa",
-        "says": "Lekcja w szkole: identyfikator obszaru klasy, w której była (albo ma być) ta lekcja; pominięty — zwykłe wygłoszenie"
+        "says": "Lekcja w szkole: identyfikator grupy klasy, w której była (albo ma być) ta lekcja; pominięty — zwykłe wygłoszenie"
       },
       "state": {
         "label": "Stan lekcji",
@@ -841,7 +841,7 @@
       },
       "classes": {
         "label": "Klasy",
-        "says": "Program nauczania w szkole: klasy, które go realizują — lista { \"area\": identyfikator obszaru klasy }"
+        "says": "Program nauczania w szkole: klasy, które go realizują — lista { \"area\": identyfikator grupy klasy }"
       },
       "lang": {
         "label": "Język dzieła",
@@ -2291,7 +2291,7 @@
       },
       "parish": {
         "label": "Parafia",
-        "says": "Na przykład „św. Maksymiliana” — albo adres obszaru (\"area:<id>\")"
+        "says": "Na przykład „św. Maksymiliana” — albo adres grupy (w JSON: \"area:<id>\")"
       },
       "from": {
         "label": "Od",

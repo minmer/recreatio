@@ -4,6 +4,7 @@
  */
 
 import { useT } from '../core/i18n';
+import { accountCaller } from '../groupspace/caller';
 import { Icon } from '../ui/icons';
 import { closeSheet } from './personStore';
 import { GROUP_ORDER, registerGroupSection, type SectionResult } from './sections';
@@ -39,7 +40,9 @@ registerGroupSection<ThingsData>({
   order: GROUP_ORDER.things,
   title: 'people.section.things',
   load: async (input, signal): Promise<SectionResult<ThingsData>> => {
-    const data = await thingsOf(input.areaId, signal);
+    const caller = await accountCaller(input.areaId);
+    if (caller === null) return { state: 'none' };
+    const data = await thingsOf(input.areaId, { signal, caller, whole: false });
     return data.lines.length === 0 && !data.failed ? { state: 'none' } : { state: 'shown', data, locked: false };
   },
   View: ThingsView

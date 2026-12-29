@@ -405,7 +405,15 @@ try {
       const got = await playing(await o.startTower(only));
       const visit = await o.visit(only);
       check('8 a question that cannot be shown is left out in every way, never a dead end', [saved.ok, ways, sorted(got.asked), got.over, (await visit.step()).do], [true, [[true, false], [true, false]], ['qo1x', 'qo2', 'qo3'], true, 'on']);
+      check('8 everything was read: nothing is said about files', o.unread, null);
       await o.end();
+      /* Its files are gone from the service: the world opens, has no towers, and says why. */
+      const kept = service.libraries.get(odd).files;
+      service.libraries.get(odd).files = new Map();
+      const bare = await open(await signedIn('bare'), odd);
+      check('8 the files of a world are gone: it could not be loaded, it is not an empty world', [bare.world.towers.size, bare.unread?.text.length > 5, bare.unread?.again, bare.trouble], [0, true, false, null]);
+      await bare.end();
+      service.libraries.get(odd).files = kept;
     }
     check('8 a world that cannot be read: a sentence', Object.keys(await open(await visiting('stranger'), upper)), ['no']);
     await g.end();

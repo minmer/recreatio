@@ -14,10 +14,11 @@ import { useT } from '../core/i18n';
 import { WorkspaceError, type Who } from '../core/session';
 import { LinkShare } from '../links/AccessLinks';
 import { openGroup } from '../people/personStore';
+import { viewPath } from '../routes';
 import { Modal } from '../ui/Modal';
 import { builtInBlueprints, forgetBlueprint, savedBlueprints } from './blueprints';
-import { createGroup, mayTalk, type Created } from './groupCreate';
-import { blueprintName, planGroup, positionName, readBlueprint, waitsForController, type GroupBlueprint } from './groupPlan';
+import { createGroup, mayTalk, parentsThatTalk, type Created } from './groupCreate';
+import { blueprintName, optionalOf, planGroup, positionName, readBlueprint, waitsForController, withOptional, type GroupBlueprint } from './groupPlan';
 import type { Thing } from '../communities/community';
 
 const failure = (e: unknown, fallback: string): string => (e instanceof WorkspaceError || e instanceof Error ? e.message : fallback);
@@ -44,6 +45,8 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
   const [done, setDone] = useState<Created | null>(null);
   /** 0129 — steht über dem gewählten Platz jemand für die Daten gerade? `null`: noch nicht gefragt. */
   const [talk, setTalk] = useState<boolean | null>(null);
+  /** Where a conversation would start at once; `null`: not known. */
+  const [talkers, setTalkers] = useState<readonly AreaRow[] | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -60,9 +63,22 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
   }, [parent]);
 
   const all = useMemo(() => [...(builtIn ?? []), ...saved, ...(fromFile === null ? [] : [fromFile])], [builtIn, saved, fromFile]);
-  const bp = all.find((b) => b.id === chosen) ?? null;
+  const whole = all.find((b) => b.id === chosen) ?? null;
+  /* Ticked optional positions, "<blueprint> <position>": another kind of group starts without. */
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const optional = whole === null ? [] : optionalOf(whole);
+  const also = optional.filter((p) => ticked.has(`${chosen} ${p.key}`)).map((p) => p.key);
+  const bp = whole === null ? null : withOptional(whole, also);
   const plan = bp === null ? null : planGroup(bp, name.trim() === '' ? t('groups.new.nameExample') : name, t.lang, talk ?? true);
   const parents = areas.filter((a) => a.myLevel === 'admin' && a.personal !== true && (a.ownChat ?? null) === null);
+  const waiting = talk === false && (plan?.waits.length ?? 0) > 0;
+  useEffect(() => {
+    if (!waiting || talkers !== null || areas.length === 0) return undefined;
+    let live = true;
+    void parentsThatTalk(parents).then((found) => { if (live) setTalkers(found); }, () => undefined);
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting, areas]);
   const under = bp?.blueprint.under;
   const underWord = under === undefined ? null : (() => {
     const other = all.find((b) => b.blueprint.key === under);
@@ -86,7 +102,7 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
     setFailed(null);
     setStage(t('groups.create.stageKeys'));
     try {
-      const made = await createGroup({ who, blueprint: bp, name, parentAreaId: parent === '' ? null : parent, lang: t.lang, stage: setStage, ...(talk === null ? {} : { talk }) });
+      const made = await createGroup({ who, blueprint: whole!, optional: also, name, parentAreaId: parent === '' ? null : parent, lang: t.lang, stage: setStage, ...(talk === null ? {} : { talk }) });
       setDone(made);
       onMade?.(made.areaId);
     } catch (e) {
@@ -112,6 +128,7 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
                 {done.links.map((l) => (
                   <li key={l.key} data-group-link={l.key}>
                     <span className="wk-group-link-name">{l.name}</span>
+                    {l.leads && <p className="wk-warn" data-group-link-leads="">{t('groups.done.leadsLink')}</p>}
                     <LinkShare url={l.url} />
                   </li>
                 ))}
@@ -119,7 +136,7 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
             </>
           )}
           {done.missing.length > 0 && <p className="wk-warn" data-group-missing="">{t('groups.done.missing', { what: done.missing.map(thingWord).join(', ') })}</p>}
-          {waitsForController(done.missing) && <p className="wk-card-muted" data-group-waits="">{t('groups.things.waitsController')}</p>}
+          {waitsForController(done.missing) && <p className="wk-card-muted" data-group-waits="">{t('groups.things.waitsController')} <a className="wk-link" href={viewPath('areas', done.areaId, 'ustawienia')} onClick={onClose} data-group-controller="">{t('groups.done.setController')}</a></p>}
           <div className="wk-actions">
             <button type="button" className="wk-btn" onClick={() => { onClose(); openGroup(done.areaId, name.trim()); }}>{t('groups.done.open')}</button>
             <button type="button" className="wk-link-btn" onClick={onClose}>{t('common.close')}</button>
@@ -190,6 +207,16 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
                 </li>
               ))}
             </ul>
+            {optional.map((p) => (
+              <label key={p.key} className="wk-check" data-group-optional={p.key}>
+                <input type="checkbox" checked={also.includes(p.key)} disabled={busy} onChange={(e) => {
+                  const next = new Set(ticked);
+                  if (e.target.checked) next.add(`${chosen} ${p.key}`); else next.delete(`${chosen} ${p.key}`);
+                  setTicked(next);
+                }} />
+                <span>{t(bp.blueprint.things?.includes('chat') === true ? 'groups.new.alsoReads' : 'groups.new.also', { name: positionName(p, t.lang) })}</span>
+              </label>
+            ))}
             {(plan.now.length > 0 || plan.waits.length > 0 || plan.later.length > 0) && (
               <>
                 <h3 className="wk-h3">{t('groups.new.things')}</h3>
@@ -198,6 +225,20 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
                   {plan.waits.map((x) => <li key={x} data-group-waits={x}>{thingWord(x)} <span className="wk-card-muted">· {t('groups.new.waits')}</span></li>)}
                   {plan.later.map((x) => <li key={'form' in x ? `form:${x.form}` : `base:${x.base}`}>{thingWord(x)} <span className="wk-card-muted">· {t('groups.new.later')}</span></li>)}
                 </ul>
+                {waiting && talkers !== null && (
+                  <div data-group-talkers={talkers.length}>
+                    <p className="wk-card-muted">{t(talkers.length > 0 ? 'groups.new.talkUnder' : 'groups.new.talkNobody')}</p>
+                    {talkers.length > 0 && (
+                      <div className="wk-actions">
+                        {talkers.map((a) => (
+                          <button key={a.areaId} type="button" className="wk-btn wk-btn-line" disabled={busy} data-group-under-go={a.areaId} onClick={() => setParent(a.areaId)}>
+                            {t('groups.new.putUnder', { name: a.name })}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </>
             )}
             {bp.warnings.length > 0 && (

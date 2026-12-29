@@ -68,7 +68,7 @@
     "noPasswordOpen": "Ohne Passwort in diesem Tab lassen sich die Antworten nicht öffnen.",
     "nobody": "Noch hat sich niemand angemeldet.",
     "noneSent": "Es gibt Anmeldungen, aber der Dienst hat ihren Inhalt nicht herausgegeben: keine Frage dieses Formulars gehört zu einer Gruppe, die du liest. Bitte um Zugang zu der Gruppe, in die die Antworten gehen.",
-    "noneOpened": "{count} versiegelte Antworten kamen an, und keine ließ sich öffnen — der Zugang dieser Gruppe öffnet diese Umschläge nicht. Meist heißt das, dass die Einträge unter einer anderen Einrichtung dieser Gruppe oder unter einer früheren Version der Seite entstanden sind — solche Einträge lassen sich nicht mehr retten, sie müssen neu gesammelt werden.",
+    "noneOpened": "{count} versiegelte Antworten kamen an, aber deine Rolle öffnet sie nicht. Lesen kann sie, wer die Anmeldung leitet: Frag diese Person. Wenn du das selbst bist, sind die Einträge wohl unter einer anderen Einrichtung dieser Gruppe entstanden; dann müssen sie neu gesammelt werden.",
     "opened": "{got} von {sent} Antworten geöffnet.",
     "shutAreas": "Die Antworten der Gruppe {list} kannst du nicht öffnen — sie bleiben verschlossen.",
     "restNoMatch": "Der Rest lässt sich mit deinem Zugang nicht öffnen.",
@@ -317,7 +317,7 @@
     "none": "Du hast noch kein Formular. Am einfachsten: auf der Werkstattseite „Was möchtest du tun?“ → „Anmeldungen zu einer Veranstaltung“."
   },
   "refused": {
-    "givesAccess": "Die Person dieser Einsendung hat dadurch eine Rolle oder eine eigene Gruppe bekommen. Ausblenden oder löschen kann sie nur, wer die Gruppe des Formulars verwaltet.",
-    "areaBlocked": "Diese Einsendung lässt sich noch nicht löschen, weil die eigene Gruppe der Person noch gebraucht wird: {reasons} Verschiebe oder lösche das zuerst."
+    "givesAccess": "Die Person dieser Anmeldung hat dadurch eine Rolle oder eine eigene Gruppe bekommen. Ausblenden oder löschen kann sie nur, wer die Gruppe des Formulars verwaltet.",
+    "areaBlocked": "Diese Anmeldung lässt sich noch nicht löschen, weil die eigene Gruppe der Person noch gebraucht wird: {reasons} Verschiebe oder lösche das zuerst."
   }
 }

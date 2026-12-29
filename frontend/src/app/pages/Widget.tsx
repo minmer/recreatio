@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { loadPage, toDraft, type DraftPart } from './page';
 import { partSize, type PartSize } from './part';
-import { partOf } from './parts/registry';
+import { loadParts, partOf } from './parts/catalog';
 import { WorkspaceError } from '../core/session';
 import { Loading } from '../ui/Loading';
 import { BLOCKED_KIND, reportPath } from '../reports/reportPath';
@@ -80,6 +80,7 @@ export function Widget({ partId, pagePath }: { partId: string | null; pagePath: 
       return;
     }
     loadPage(pagePath)
+      .then(async (page) => { await loadParts(page.parts.map((p) => p.kind)); return page; })
       .then((page) => {
         if (!alive) return;
         setPageLang(readLook(page.theme).lang ?? null);

@@ -50,8 +50,7 @@
     "title": "Hinzufügen",
     "recording": "Aufnahme",
     "text": "Text",
-    "import": "Import",
-    "tools": "Textarten, Regeln, Vorlagen, Import und Export, Papierkorb und Einstellungen stehen oben unter Werkzeuge."
+    "import": "Import"
   },
   "unread": {
     "one": "Noch nicht gelesen: {count}",
@@ -86,11 +85,11 @@
       "group": "Eine Gruppe",
       "all": "Alle"
     },
-    "edition": "Andere bekommen eine Ausgabe in einem Scriptorium dieses Bereichs; das Original bleibt mit deinen Notizen hier.",
+    "edition": "Andere bekommen eine Ausgabe in einem Scriptorium dieser Gruppe; das Original bleibt mit deinen Notizen hier.",
     "confirm": "Fertig",
     "done": "Fertig. Es steht jetzt im Regal der Bibliotheca.",
     "doneEdition": "Fertig. Prüfe die Ausgabe und veröffentliche sie.",
-    "noPublic": "Fertig, für dich. Es gibt kein Scriptorium in einem öffentlichen Bereich, in dem du schreibst.",
+    "noPublic": "Fertig, für dich. Es gibt kein Scriptorium in einer öffentlichen Gruppe, in der du schreibst.",
     "noGroup": "Fertig, für dich. Es gibt kein Scriptorium einer Gruppe, in dem du schreibst.",
     "failed": "Konnte es nicht abschließen.",
     "cannot": "Das lässt sich hier nicht abschließen: Das Original dieser neuen Fassung ist nicht geöffnet.",

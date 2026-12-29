@@ -20,7 +20,7 @@
   "otherErrors": { "one": "{count} weitere Sache würde der Import ablehnen", "other": "{count} weitere Sachen würde der Import ablehnen" },
   "warnings": { "one": "{count} Hinweis des Imports", "other": "{count} Hinweise des Imports" },
   "area": "Wer die neue Welt sieht",
-  "publicArea": "Dieser Bereich ist öffentlich: alle können die neue Welt sofort lesen.",
+  "publicArea": "Diese Gruppe ist öffentlich: alle können die neue Welt sofort lesen.",
   "onlyMe": "nur ich",
   "go": "Orbis-Welt anlegen",
   "going": "Wird angelegt …",

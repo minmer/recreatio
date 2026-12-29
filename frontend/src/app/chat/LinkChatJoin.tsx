@@ -17,13 +17,14 @@
  * Rozmowa „Imię Nazwisko (Link)".
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { chatKeysOf, openMessage, openNames, type SealedMessage } from './chat';
 import { authorText, messageAuthor } from './chatAuthor';
 import { chatEndpoint } from './chatFeatures';
 import { ChatHeader, type Shown } from './ChatKit';
 import { ChatLog, type MessageHandlers, type MessageRules } from './ChatLog';
+import { FilesClosedContext } from './sharedMedia';
 import { heldLinkKeys } from '../links/linkAccess';
 import {
   createLinkPerson, linkChats, loadLinkChat, loadLinkMessages, personFor, portalOf, type HeldPerson, type LinkChat, type LinkChatDetail
@@ -231,6 +232,15 @@ export function LinkChatRoom({ chatId, under, onJoined, signedIn = false }: {
     return () => window.clearInterval(timer);
   }, [detail, chatId, last, talk, open]);
 
+  /* The service gives a link the words, not the files: those open for the person one becomes by introducing oneself. */
+  const joinable = !signedIn && detail?.joinable === true;
+  const introduce = useCallback(() => setJoining(true), []);
+  const closed = useMemo(() => ({
+    say: t(signedIn ? 'chat.file.linkInAccount' : joinable ? 'chat.file.introduceFirst' : 'chat.file.introduceInGroup'), go: joinable ? introduce : null
+  }), [t, signedIn, joinable, introduce]);
+  const form = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { if (joining) form.current?.querySelector('input')?.focus(); }, [joining]);
+
   const earlier = useCallback(async () => {
     const first = shown?.[0];
     if (first === undefined) return;
@@ -266,7 +276,7 @@ export function LinkChatRoom({ chatId, under, onJoined, signedIn = false }: {
     <div className="ch-room is-embedded wk-link-room" data-link-room={chatId}>
       <ChatHeader compact menu={[{ label: t('chat.shelf.menu'), icon: 'image', onSelect: () => setShelfOpen(true) }]} search={search} onSearch={setSearch}
         subtitle={t(detail.kind === 'channel' ? 'chat.link.subChannel' : detail.kind === 'group' ? 'chat.link.subGroup' : 'chat.link.subChat', { area: detail.areaName, label: detail.label })} />
-      <ChatLog
+      <FilesClosedContext.Provider value={closed}><ChatLog
         endpoint={chatEndpoint(chatId)}
         items={shown}
         features={null}
@@ -278,14 +288,14 @@ export function LinkChatRoom({ chatId, under, onJoined, signedIn = false }: {
         empty={t('chat.link.empty')}
         search={search}
         shelf={{ open: shelfOpen, onClose: () => setShelfOpen(false) }}
-      />
+      /></FilesClosedContext.Provider>
       {signedIn ? (
         <p className="wk-link-read-bar" data-link-read-bar="">
           {t('chat.link.signedInBar', { label: detail.label })}
         </p>
       ) : detail.joinable ? (
         joining ? (
-          <IntroduceToChat chat={detail} under={under} onJoined={onJoined} />
+          <div ref={form}><IntroduceToChat chat={detail} under={under} onJoined={onJoined} /></div>
         ) : (
           <div className="wk-link-read-bar" data-link-read-bar="">
             <span>{t('chat.link.guestBar', { label: detail.label })}</span>

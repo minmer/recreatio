@@ -26,11 +26,11 @@
     "copy": "Link to this choice",
     "copied": "Link copied. It opens the song with these voices.",
     "copiedWithout": "Link copied, without the voices of your own circle. They stay among you.",
-    "copiedMembers": "Link copied. Only those who may read this area can open it."
+    "copiedMembers": "Link copied. Only those who may read this group can open it."
   },
   "page": {
     "closed": "This song cannot be opened here",
-    "closedNote": "It is no longer there, or it belongs to an area you may not read."
+    "closedNote": "It is no longer there, or it belongs to a group you may not read."
   },
   "consent": {
     "refused": "A voice stays inside until the singer has agreed. Publish it from the Cantorium, there the app asks.",

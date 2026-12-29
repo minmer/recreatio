@@ -19,13 +19,14 @@ function fieldText(node: NodeSpec, key: string, format: string): string {
 
 function nodeOf(spec: NodeSpec, format: string, more: Partial<JsonNode> = {}, last: readonly JsonNode[] = []): JsonNode {
   const kids = Object.values(spec.fields).flatMap(({ sort }) => (typeof sort === 'string' ? [] : [sort]));
-  return {
+  const node: JsonNode = {
     key: `orbis:${spec.key}`,
     get title() { return t(`orbisImport.part.${spec.key}.title`); },
     text: () => `${t(`orbisImport.part.${spec.key}.says`)}\n${keyLines(Object.fromEntries(Object.keys(spec.fields).map((key) => [key, fieldText(spec, key, format)])))}`,
     inside: () => [...kids.map((kid) => nodeOf(kid, format)), ...last],
-    ...more
   };
+  /* The getters of `more` stay getters: a spread would read them now, before a lazy part's words are there. */
+  return Object.defineProperties(node, Object.getOwnPropertyDescriptors(more));
 }
 
 const RULES: JsonNode = { key: 'orbis:rules', get title() { return t('orbisImport.part.rules.title'); }, text: () => t('orbisImport.part.rules.says') };

@@ -73,7 +73,7 @@ export interface LinkChatDetail extends LinkChat {
  * LESEN BRAUCHT KEINE PERSON: wer über einen Link den Bereich liest, liest
  * seine Rozmowa — `null`, wenn kein Link dieses Browsers sie öffnet.
  */
-export async function loadLinkChat(chatId: string): Promise<LinkChatDetail | null> {
+export async function loadLinkChat(chatId: string, opens: (seat: ChatSeat) => boolean = () => true): Promise<LinkChatDetail | null> {
   if (heldLinks().length === 0) return null;
   const proofs = await heldProofs();
   if (proofs.length === 0) return null;
@@ -82,7 +82,7 @@ export async function loadLinkChat(chatId: string): Promise<LinkChatDetail | nul
       method: 'POST', credentials: 'omit', body: JSON.stringify({ proofs })
     });
     /* 0097 — die Namen der Menschen liegen unter dem Schlüssel ihres Bereichs; der Link öffnet ihn. */
-    return { ...chat, seats: await Promise.all(chat.seats.map(async (seat) => ({ ...seat, name: await openSeatName(seat) }))) };
+    return { ...chat, seats: await Promise.all(chat.seats.map(async (seat) => ({ ...seat, name: opens(seat) ? await openSeatName(seat) : null }))) };
   } catch {
     return null;
   }

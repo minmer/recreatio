@@ -15,7 +15,7 @@
     }
   },
   "failed": "That did not work. Try again in a moment.",
-  "private": "Only you see this. It lies in your own area and never shows up in searches, lists, learning or the map.",
+  "private": "Only you see this. It lies in your own group and never shows up in searches, lists, learning or the map.",
   "trace": "Note: {text}",
   "who": {
     "label": "Who is this to me",

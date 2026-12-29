@@ -32,8 +32,12 @@
  */
 
 import { appLang, t, tIn } from '../../core/i18n';
+import { fmt } from './fmt';
 import { AGGREGATES, RELATIONS, SCENE_RELATIONS, SCENE_SETS, SETS } from './liveModel';
 import { addDays, addMonths, dayNumber, readDate, sameDay } from './scene/dates';
+
+/* 2026-12-29 — allein (`fmt.ts`): wer nur eine Zahl schreibt, lädt weder Ausdrücke noch Bausätze. */
+export { fmt };
 
 /**
  * 2026-11-03 — EIN DATENSATZ: ein gezogener Eintrag mit `id`, `label` und seinen Feldern beim Schlüssel — gelesen mit
@@ -247,15 +251,6 @@ export function toNum(v: Val): number {
 
 /** Wahr ist alles außer 0, NaN und dem leeren Text — 2026-11-03: und der leeren Liste. */
 export const truth = (v: Val): boolean => (typeof v === 'number' ? v !== 0 && !Number.isNaN(v) : typeof v === 'string' ? v !== '' : isList(v) ? v.length > 0 : true);
-
-/** Eine Zahl mit `digits` Stellen, mit Komma und echtem Minus — so, wie man sie in Polen schreibt. */
-export function fmt(n: number, digits = 1): string {
-  if (!Number.isFinite(n)) return Number.isNaN(n) ? '–' : n > 0 ? '∞' : '−∞';
-  const d = Math.max(0, Math.min(8, Math.round(digits)));
-  const fixed = n.toFixed(d);
-  const clean = /^-0(\.0+)?$/.test(fixed) ? fixed.slice(1) : fixed;
-  return clean.replace('.', ',').replace('-', '−');
-}
 
 /** Eine Zahl in einem Text, ohne gesagte Stellen: höchstens drei, ohne Nullen am Ende. */
 export function show(n: number): string {

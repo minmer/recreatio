@@ -17,7 +17,7 @@ import { t, useT } from '../../core/i18n';
 import { definePart, text, type EditorProps, type RawConfig } from '../part';
 import { resolveColor } from '../presentation/presentation';
 import { ShowDark } from '../presentation/showContext';
-import { usePrefersDark } from '../slides/SlideDeck';
+import { useDark } from '../../core/theme';
 
 const SHAPES = ['circle', 'rect', 'rounded', 'line'] as const;
 type ShapeKind = (typeof SHAPES)[number];
@@ -43,7 +43,7 @@ const read = (raw: RawConfig): Config => {
 
 function ShapeView({ config }: { config: Config }) {
   const onStage = useContext(ShowDark);
-  const device = usePrefersDark();
+  const device = useDark();
   const dark = onStage ?? device;
   const fill = resolveColor(config.fill === '' ? 'accent' : config.fill, dark) ?? 'currentColor';
   const border = config.border === '' ? null : resolveColor(config.border, dark);

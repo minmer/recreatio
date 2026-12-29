@@ -63,6 +63,10 @@ export function suggestWorld(said: Said, worlds: readonly WorldChoice[], remembe
   return mine.length === 1 ? mine[0]!.id : '';
 }
 
+/** After "try again" with the same documents: what somebody chose stays, as long as it can be chosen. */
+export const keepWorld = (was: string | null, worlds: readonly Pick<WorldChoice, 'id'>[]): string | null =>
+  was !== null && was !== '' && (was === NEW || worlds.some((w) => w.id === was)) ? was : null;
+
 /* Which world was chosen for a collection name, on this device. Only ids and short names, never content. */
 const KEY = 'recreatio.import.world';
 const kept = (): Record<string, string> => {

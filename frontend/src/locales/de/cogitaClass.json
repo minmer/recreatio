@@ -1,8 +1,8 @@
 {
   "linkLabel": "Der Klasse {name} beitreten",
   "err": {
-    "deleteUses": "Die Klasse enthält eine Wissensbasis, die anderswo benutzt wird — lösche sie auf der Seite des Bereichs der Klasse (Einstellungen).",
-    "cannotShare": "Einer Klasse öffnen kann diese Baza nur, wer in ihren Bereich hineinlassen darf — oder die Baza ist öffentlich. Frag, wer die Baza führt.",
+    "deleteUses": "Die Klasse enthält eine Wissensbasis, die anderswo benutzt wird — lösche sie auf der Seite der Gruppe der Klasse (Einstellungen).",
+    "cannotShare": "Einer Klasse öffnen kann diese Baza nur, wer in ihre Gruppe hineinlassen darf — oder die Baza ist öffentlich. Frag, wer die Baza führt.",
     "noStudents": "Diese Klasse hat keine Rolle der Schüler.",
     "noBase": "Diese Klasse hat keine Baza wiedzy.",
     "failed": "Das ging nicht. Versuch es gleich noch einmal."
@@ -79,7 +79,7 @@
   "tab": {
     "needAccount": "Klassen brauchen ein Konto.",
     "lede": "Eine Klasse lernt diese Baza gemeinsam. Leg eine Klasse an — oder verwende diese Baza in einer Gruppe, die du führst — und zeig den Schülern den QR-Code: sie treten mit oder ohne Konto bei, und du und jede andere Lehrkraft der Klasse seht hier ihren Fortschritt.",
-    "cannot": "Du kannst diese Baza keiner Klasse öffnen: das kann nur, wer in ihren Bereich hineinlassen darf (oder die Baza ist öffentlich).",
+    "cannot": "Du kannst diese Baza keiner Klasse öffnen: das kann nur, wer in ihre Gruppe hineinlassen darf (oder die Baza ist öffentlich).",
     "empty": "Noch keine Klasse. Leg eine an — dann zeig den QR-Code.",
     "newClass": "Neue Klasse",
     "attachLede": "Gruppen, die du führst und in denen jemand lernt:",
@@ -107,7 +107,7 @@
     "closeAsk": "Beitreten schließen?",
     "closeSays": "Mit dem Code tritt niemand Neues mehr bei. Wer drin ist, bleibt. Einen neuen Code kannst du später machen.",
     "asStudent": "Als Schüler ansehen",
-    "area": "Bereich der Klasse",
+    "area": "Gruppe der Klasse",
     "showQr": "QR-Code zeigen",
     "open": "Beitreten wieder öffnen",
     "progress": "Fortschritt der Schüler",
@@ -194,10 +194,10 @@
       "finished": "beendet",
       "closed": "geschlossen"
     },
-    "noController": "Niemand ist für die Daten dieser Klasse verantwortlich (Verantwortlicher) — darum kann niemand beitreten. Lege ihn in den Einstellungen des Klassenbereichs fest oder einmal im Bereich der Wissensbasis (Klassen erben ihn).",
+    "noController": "Niemand ist für die Daten dieser Klasse verantwortlich (Verantwortlicher) — darum kann niemand beitreten. Lege ihn in den Einstellungen der Klassengruppe fest oder einmal in der Gruppe der Wissensbasis (Klassen erben ihn).",
     "setController": "Verantwortlichen festlegen",
-    "noControllerMove": "Diese Klasse liegt ausserhalb des Bereichs der Wissensbasis und erbt darum nicht deren Verantwortlichen — deshalb kann niemand beitreten. Verschiebe sie in den Bereich der Basis (ein Klick) oder lege in der Klasse selbst einen fest.",
-    "moveUnder": "Klasse in den Bereich der Basis verschieben"
+    "noControllerMove": "Diese Klasse liegt ausserhalb der Gruppe der Wissensbasis und erbt darum nicht deren Verantwortlichen — deshalb kann niemand beitreten. Verschiebe sie in die Gruppe der Basis (ein Klick) oder lege in der Klasse selbst einen fest.",
+    "moveUnder": "Klasse in die Gruppe der Basis verschieben"
   },
   "roster": {
     "lede": "Alle in der Klasse. Wer kein Konto hat, kommt mit dem eigenen Link herein — geht er verloren, zeig ihn noch einmal oder gib einen neuen.",
@@ -219,7 +219,7 @@
     "removeAsk": "{name} aus der Klasse entfernen?",
     "removeSays": "Der Link hört auf zu gelten. Die bisherigen Antworten bleiben in den Fortschritten der Klasse.",
     "accountSays": "Hat ein Konto — kommt mit der Anmeldung herein. Kein Link nötig.",
-    "noKey": "Ich kann den Schlüssel dieser Person nicht öffnen (dieses Gerät hält keinen Schlüssel des Bereichs der Klasse).",
+    "noKey": "Ich kann den Schlüssel dieser Person nicht öffnen (dieses Gerät hält keinen Schlüssel der Gruppe der Klasse).",
     "noOldLink": "Dieser Link lässt sich nicht mehr lesen — gib einen neuen."
   },
   "session": {
@@ -233,7 +233,7 @@
     "hide": "Ausblenden",
     "joining": "Melde dich in der Sitzung an…",
     "forClass": "Für eine Klasse",
-    "noClass": "— keine Klasse (Bereich wählen) —",
+    "noClass": "— keine Klasse (Gruppe wählen) —",
     "forClassSays": "Die Sitzung findet in der Klasse „{name}\" statt: jede Schülerin und jeder Schüler der Klasse sieht sie auf der Seite der Klasse und ist ohne Code dabei. Code oder Link braucht es nur für andere.",
     "forClassTag": "Klasse {name}",
     "newForClass": "Neue Sitzung für die Klasse",

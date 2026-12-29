@@ -16,6 +16,7 @@
  * 2026-10-29 — und als JSON wie jeder Teil der App (`contactsJson.ts`): mit Vorschau, für Hand und Assistent.
  */
 
+import { useHeld } from '../importPage/held';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import { useCrumbs } from '../shell/crumbTrail';
@@ -58,6 +59,8 @@ export function ContactsApp({ who, trail }: { who: Who; trail: readonly string[]
   const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState<PhoneStatus | null>(null);
   const [json, setJson] = useState(false);
+  const held = useHeld();
+  useEffect(() => { if (held?.id === 'contacts') setJson(true); }, [held]);
 
   const reload = useCallback(async (opened: PhoneCtx) => {
     forgetContacts();

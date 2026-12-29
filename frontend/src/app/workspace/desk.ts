@@ -96,6 +96,10 @@ export interface Desk {
   readonly open: readonly OpenPageCard[];
 }
 
+/** What a page is called: its title, else its address. */
+export const pageName = (path: string, title: string | null | undefined): string =>
+  title != null && title.trim() !== '' ? title.trim() : path === '' ? 'recreatio.pl' : path;
+
 /**
  * 0106 — FÜHRT DIESES KONTO KEINE SEITE (ein Animator, ein Kandydat mit Konto),
  * arbeitet es auf vorbereiteten Seiten: der Warsztat zeigt zuerst sie, und

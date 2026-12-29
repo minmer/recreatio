@@ -3,8 +3,8 @@
   "everyone": "Alle",
   "none": "Noch keine Gruppe mit Personen. Ein ausgefülltes Formular oder eine Gruppe mit Mitgliedern steht dann hier.",
   "about": {
-    "form": { "one": "Formular · {count} Eintrag", "other": "Formular · {count} Einträge" },
-    "folder": { "one": "{forms} · {count} Eintrag", "other": "{forms} · {count} Einträge" },
+    "form": { "one": "Formular · {count} Anmeldung", "other": "Formular · {count} Anmeldungen" },
+    "folder": { "one": "{forms} · {count} Anmeldung", "other": "{forms} · {count} Anmeldungen" },
     "area": { "one": "Gruppe · {count} Person", "other": "Gruppe · {count} Personen" }
   },
   "forms": { "one": "{count} Formular", "other": "{count} Formulare" },
@@ -19,7 +19,7 @@
   "gone": "Diese Gruppe gibt es nicht mehr, oder Du siehst ihre Personen nicht.",
   "personGone": "Diese Person steht nicht (mehr) in der Liste.",
   "unlock": "Die Antworten sind verschlüsselt: Dein Passwort öffnet sie auf diesem Gerät.",
-  "reading": { "one": "{count} Eintrag wird geöffnet…", "other": "{count} Einträge werden geöffnet…" },
+  "reading": { "one": "{count} Anmeldung wird geöffnet…", "other": "{count} Anmeldungen werden geöffnet…" },
   "readingForm": "„{form}“ wird gelesen…",
   "formClosed": "Nicht für Dich geöffnet: {forms}",
   "matchRule": "Dieselbe Person im anderen Formular: über denselben Link oder dasselbe Konto, Deine Notiz „dieselbe Person“, oder denselben vollen Namen mit derselben Telefonnummer.",

@@ -5,6 +5,7 @@
  * analysis and the players of this tab under the id it will have as a take. `ui/record/undecided.ts` decides. Module state of the tab.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import type { LibraryStore } from '../../library/libraryStore';
 import { audioFile, FLAC_CODEC } from './audio';
 import { mustGet, studioIndex } from './docs';
@@ -48,3 +49,8 @@ export async function takeBytes(store: LibraryStore, take: TakeDoc): Promise<Uin
   if (blob === null) throw new Error('cantorium: take audio unreadable');
   return new Uint8Array(await blob.arrayBuffer());
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  drafts.clear();
+});

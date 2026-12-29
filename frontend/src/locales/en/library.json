@@ -13,9 +13,9 @@
     "defaultName": "My library",
     "createFailed": "Could not create the library.",
     "onlyYou": "only you",
-    "area": "area",
+    "area": "group",
     "title": "Bibliotheca",
-    "lede": "Sources, quotes and their authors — one place for every reference. You write texts in the Scriptorium and arrange knowledge (comments, people, places, events) in Lexicon; both cite from here. Everything is encrypted in the browser. Every area has its library: the area's members see it, and when the area is public — everyone. You work with all of them at once: references and search reach every library you can see.",
+    "lede": "Sources, quotes and their authors — one place for every reference. You write texts in the Scriptorium and arrange knowledge (comments, people, places, events) in Lexicon; both cite from here. Everything is encrypted in the browser. Every group has its library: the group's members see it, and when the group is public — everyone. You work with all of them at once: references and search reach every library you can see.",
     "entries": {
       "one": "{count} entry",
       "other": "{count} entries"
@@ -27,9 +27,9 @@
     "name": "Name",
     "namePlaceholder": "e.g. Sermons and sources",
     "whoSees": "Who sees it",
-    "onlyMeNew": "Only me (a private area will be created)",
+    "onlyMeNew": "Only me (a private group will be created)",
     "onlyMe": "Only me",
-    "sharedHint": "A shared library is read and added to by everyone who has the area's key. Every area has one library.",
+    "sharedHint": "A shared library is read and added to by everyone who has the group's key. Every group has one library.",
     "creating": "Creating…",
     "create": "Create"
   },
@@ -80,12 +80,12 @@
   },
   "settings": {
     "failed": "It did not work.",
-    "area": "Area: {area} — whoever has its key reads this library.",
-    "areaReadOnly": "Area: {area} — whoever has its key reads this library. You can only read it.",
+    "area": "Group: {area} — whoever has its key reads this library.",
+    "areaReadOnly": "Group: {area} — whoever has its key reads this library. You can only read it.",
     "unknownArea": "unknown",
     "saveName": "Save name",
     "whoSees": "Who sees it",
-    "seenBy": "Seen by: {who}. To make an entry public (or stop it being public), move it to another area's library — on the entry, in the “Who sees it” box.",
+    "seenBy": "Seen by: {who}. To make an entry public (or stop it being public), move it to another group's library — on the entry, in the “Who sees it” box.",
     "oldCopies": {
       "one": "{count} entry still has old, separately published copies (from before 22.10.2026). Nobody reads them any more; they can be withdrawn.",
       "other": "{count} entries still have old, separately published copies (from before 22.10.2026). Nobody reads them any more; they can be withdrawn."
@@ -97,11 +97,11 @@
     "deleteForever": "Delete forever"
   },
   "settle": {
-    "before": "This collection was made before the rule “whoever sees the area sees it”, so today nobody outside the area reads it.",
-    "public": "The area is public: after confirming, all entries ({n}) will be seen by everyone, even without an account.",
-    "notPublic": "The area is not public: after confirming, nothing changes for anyone outside the area.",
+    "before": "This collection was made before the rule “whoever sees the group sees it”, so today nobody outside the group reads it.",
+    "public": "The group is public: after confirming, all entries ({n}) will be seen by everyone, even without an account.",
+    "notPublic": "The group is not public: after confirming, nothing changes for anyone outside the group.",
     "understood": "I understand who will see it",
-    "confirm": "Confirm visibility by area"
+    "confirm": "Confirm visibility by group"
   },
   "json": {
     "what": "What to export",
@@ -190,9 +190,9 @@
       "closed": "You cannot read this library."
     },
     "tag": {
-      "members": " — for the area's members",
-      "publicBaseClosed": " — public area, base not opened yet",
-      "publicWaiting": " — public area, awaiting confirmation",
+      "members": " — for the group's members",
+      "publicBaseClosed": " — public group, base not opened yet",
+      "publicWaiting": " — public group, awaiting confirmation",
       "publicWhole": " — fully public",
       "public": " — public"
     },
@@ -237,24 +237,24 @@
     "nothingPoints": "nothing here points to it"
   },
   "area": {
-    "members": "the members of its area",
-    "waiting": "the area's members — the area is public, but the library awaits confirmation in Settings",
-    "everyone": "everyone — the area is public",
+    "members": "the members of its group",
+    "waiting": "the group's members — the group is public, but the library awaits confirmation in Settings",
+    "everyone": "everyone — the group is public",
     "keyTaken": "There the key “{from}” was already taken — the entry now has the key “{key}”. The old one stays with the entry, and texts point to it by a fixed link, so nothing broke.",
     "moveFailed": "Could not move.",
     "seenScriptorium": "Scriptorium “{name}”: {who}.",
     "seenLibrary": "Bibliotheca “{name}”: {who}.",
     "moveScriptorium": "Move to another scriptorium",
     "moveLibrary": "Move to another library",
-    "moveLedeScriptorium": "The entry keeps its id — references and embeds keep working. Those who see that scriptorium will see it. This is how a text becomes public: in the scriptorium of a public area.",
+    "moveLedeScriptorium": "The entry keeps its id — references and embeds keep working. Those who see that scriptorium will see it. This is how a text becomes public: in the scriptorium of a public group.",
     "moveLedeLibrary": "The entry keeps its id — references and embeds keep working. Those who see that place will see it.",
     "targetScriptorium": "Target scriptorium",
     "targetLibrary": "Target library",
     "public": "public",
-    "forMembers": "for the area's members",
+    "forMembers": "for the group's members",
     "after": "After moving: {who}.",
     "withType": "Also move the text type “{name}” — without it, readers of that scriptorium will not see this type's fields (other texts of this type keep using it).",
-    "files": "The files ({n}) go together with the entry — encrypted with that area's key; this may take a moment.",
+    "files": "The files ({n}) go together with the entry — encrypted with that group's key; this may take a moment.",
     "refsWarn": "Whoever sees only one of the libraries will see “{unreadable}” in place of a reference — without title or content.",
     "refsOut": "The entry refers to {n} others.",
     "refsIn": "{n} refer to it.",
@@ -338,7 +338,7 @@
     "filesLater": "You can add sheet music files after saving the entry."
   },
   "public": {
-    "closed": "You cannot see this library — its area is not public.",
+    "closed": "You cannot see this library — its group is not public.",
     "searchPlaceholder": "Search the quotes…",
     "search": "Search the quotes",
     "none": "There are no quotes yet.",

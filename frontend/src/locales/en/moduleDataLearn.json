@@ -22,7 +22,7 @@
     "exFlow": "<flow-id or empty>",
     "exEntry": "<id or @name of a unit or empty>",
     "exView": "<view-id or empty>",
-    "exAnswers": "<course-area-id or empty>",
+    "exAnswers": "<course-group-id or empty>",
     "titleHint": "empty: “Path”",
     "flow": "For a story (flow)",
     "flowNone": "no story",

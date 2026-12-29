@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { entryTitle, ids } from './libraryKinds';
 import { QuoteFigure } from './LibraryText';
+import { NotReached } from '../pages/NotReached';
 import { usePageLibrary } from './libraryOpen';
 import type { PartSize } from '../pages/part';
 import { Loading } from '../ui/Loading';
@@ -38,7 +39,7 @@ export function QuotesCard({ library, title, work, size, whole = false }: {
   const big = whole || size.height === 'tall';
   const daily = !big;
   const take = size.height === 'strip' ? 1 : daily ? (size.width === 'narrow' || size.width === 'medium' ? 1 : 2) : 20;
-  const { store, revision, state } = usePageLibrary(library === '' ? null : library);
+  const { store, revision, state, retry } = usePageLibrary(library === '' ? null : library);
   const [query, setQuery] = useState('');
   const t = useT();
   const [chosenWork, setChosenWork] = useState(work);
@@ -65,6 +66,7 @@ export function QuotesCard({ library, title, work, size, whole = false }: {
   }, [all, chosenWork, query, store]);
 
   if (state === 'loading') return <Loading label={t('common.loading')} />;
+  if (retry !== null) return <NotReached onRetry={retry} />;
   if (store === null) return <p className="wk-card-text">{t('library.public.closed')}</p>;
 
   const items = daily

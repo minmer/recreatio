@@ -505,6 +505,9 @@ a.wk-link-btn { color: var(--wk-accent); }
 .wk-box-head { display: flex; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-3) var(--wk-space-4) var(--wk-space-2); }
 .wk-box-title { margin: 0; font-size: var(--wk-text-md); font-weight: 700; }
 .wk-box-head .wk-box-more { margin-left: auto; font-size: var(--wk-text-sm); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 0.125rem; }
+@media (pointer: coarse), (max-width: 40rem) {
+  .wk-box-head .wk-box-more { min-height: 2.75rem; }
+}
 .wk-box-body { padding: 0 var(--wk-space-4) var(--wk-space-4); display: grid; gap: var(--wk-space-2); min-width: 0; }
 .wk-box-empty { padding: var(--wk-space-2) var(--wk-space-4) var(--wk-space-4); margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }
 

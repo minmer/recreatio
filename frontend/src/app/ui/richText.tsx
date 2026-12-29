@@ -25,14 +25,19 @@
  * „[odwołanie niedostępne]". 2026-12-26: ein Ort `[[Kock|map:51.64,22.44]]` öffnet auch hier seine Karte.
  */
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, type ReactNode } from 'react';
 
-import { inlineWords, isTextColor, parseInline, safeHref, unreadable, type Inline } from '../library/libraryMarkup';
-import { PlaceLink } from './geo/PlaceLink';
+import { inlineWords, isTextColor, parseInline, safeHref, unreadable, type Inline } from '../library/inlineMarkup';
 import { Glue, glue, Tex } from './tex/Tex';
+
+/* The map behind a place comes only with a text that names one; until then its words stand there. */
+const Place = lazy(() => import('./geo/PlaceLink').then((m) => ({ default: m.PlaceLink })));
 
 const LINK = /\[([^\]\n]{1,200})\]\(([^)\s]{1,600})\)/g;
 const ONLY_LINKS = /^(\s*\[[^\]\n]{1,200}\]\([^)\s]{1,600}\)\s*[·|,•]?\s*)+$/;
+
+/** Steht im Text ein Verweis oder eine Fussnote? Dann zeichnet ihn der Leser mit der Bibliothek (`library/LibraryLines.tsx`). */
+export const REFERENCES = /\[@|\|(?:map:\s*)?@[^\]]*\]\]|\^\[/;
 
 /** Ein Verweis: in diesem Fenster, wenn er hierher führt — sonst in einem neuen. */
 function Link({ href, children }: { href: string; children: ReactNode }) {
@@ -59,7 +64,7 @@ function inlines(list: readonly Inline[]): ReactNode[] {
       case 'ref': return <Fragment key={i}>{inlines(one.c)}</Fragment>;
       /* 2026-12-26 — a place with its coordinates opens the map; one that is an entry (no library here) stays its words. */
       case 'place': return 'at' in one.to
-        ? <PlaceLink key={i} at={one.to.at} {...(one.to.zoom === undefined ? {} : { zoom: one.to.zoom })} name={one.to.name ?? inlineWords(one.c)}>{one.c.length === 0 ? one.to.name : inlines(one.c)}</PlaceLink>
+        ? <Suspense key={i} fallback={<Fragment>{one.c.length === 0 ? one.to.name : inlines(one.c)}</Fragment>}><Place at={one.to.at} {...(one.to.zoom === undefined ? {} : { zoom: one.to.zoom })} name={one.to.name ?? inlineWords(one.c)}>{one.c.length === 0 ? one.to.name : inlines(one.c)}</Place></Suspense>
         : <Fragment key={i}>{inlines(one.c)}</Fragment>;
       case 'note': return <small key={i} className="wk-card-aside"> ({inlines(one.c)})</small>;
       case 'cite': return <small key={i} className="wk-card-aside"> {unreadable()}</small>;

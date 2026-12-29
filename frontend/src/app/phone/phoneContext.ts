@@ -5,6 +5,7 @@
  * (`archiveSettings.ts`, `openArea`).
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { areaKeys, newestKey } from '../chat/chat';
 import { loadAreas } from '../areas/area';
 import { ensurePrivateArea } from '../calendar/agenda';
@@ -72,3 +73,7 @@ export function openArea(who: Who, areaId: string): Promise<PhoneCtx> {
   });
 }
 
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  opened.clear();
+});

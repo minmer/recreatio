@@ -30,6 +30,8 @@ import { loadAreas, type AreaRow } from '../areas/area';
 import { hueOf } from './calendarModel';
 import { addDays, startOfDay } from '../core/dayMath';
 import { useNow } from '../masses/MassParts';
+import { viewPath } from '../routes';
+import { useHeld } from '../importPage/held';
 import { useMe, type Me } from '../core/me';
 import type { Who } from '../core/session';
 import { WorkspaceError } from '../core/session';
@@ -50,12 +52,12 @@ import { fmtDate, useT, type Lang, type T } from '../core/i18n';
 /* 2026-10-29 — das JSON der Zadania (Fach, Plan, Beschreibung) lädt erst, wenn es geöffnet wird. */
 const TasksJson = later(() => import('./TasksJsonPanel').then((m) => m.TasksJson));
 
-export function TasksView({ who }: { who: Who }) {
+export function TasksView({ who, open }: { who: Who; open?: string }) {
   const t = useT();
   const me = useMe(who);
   if (me === undefined) return <Loading label={t('common.loading')} />;
   if (me === null) return <p className="wk-note">{t('calendarApp.tasks.noKey')}</p>;
-  return <Tasks me={me} />;
+  return <Tasks me={me} open={open} />;
 }
 
 interface Row {
@@ -77,7 +79,7 @@ const dayWord = (at: Date, now: Date, t: T) => {
   return fmtDate(at, { weekday: 'short', day: 'numeric', month: 'numeric' }, t.lang);
 };
 
-function Tasks({ me }: { me: Me }) {
+function Tasks({ me, open }: { me: Me; open: string | undefined }) {
   const t = useT();
   const now = useNow();
   const [areas, setAreas] = useState<readonly AreaRow[]>([]);
@@ -87,6 +89,15 @@ function Tasks({ me }: { me: Me }) {
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [json, setJson] = useState(false);
+  const held = useHeld();
+  useEffect(() => { if (held?.id === 'tasks') setJson(true); }, [held]);
+  /* `tasks/nowy` opens a new task, `tasks/<task>` that task; then the plain address, so that closing leaves the list. */
+  useEffect(() => {
+    if (open === undefined || tasks === null) return;
+    const task = open === 'nowy' ? null : tasks.find((x) => x.taskId === open);
+    if (task !== undefined) setDialog({ task });
+    window.location.replace(viewPath('tasks'));
+  }, [open, tasks]);
 
   const today = startOfDay(now).getTime();
 

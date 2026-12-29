@@ -68,7 +68,7 @@
     "noPasswordOpen": "Without the password in this tab the answers cannot be opened.",
     "nobody": "Nobody has signed up yet.",
     "noneSent": "There are entries, but the service did not release their content: no question of this form belongs to a group you read. Ask for access to the group the answers go to.",
-    "noneOpened": "{count} sealed answers arrived and none opened — this group's access does not open these envelopes. Usually it means the entries were made under a different setup of this group or under an earlier version of the page — such entries cannot be recovered, they must be collected again.",
+    "noneOpened": "{count} sealed answers arrived, but your role does not open them. They are read by whoever leads the sign-up: ask that person. If that is you, the entries were probably made under a different setup of this group; then they must be collected again.",
     "opened": "Opened {got} of {sent} answers.",
     "shutAreas": "You can't open the answers of group {list} — they stay closed.",
     "restNoMatch": "The rest doesn't open with your access.",

@@ -17,6 +17,7 @@
  * (`registerPersonLines`); until someone does, the rows have no line. The notes are never a search source of Ctrl K.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import type { AreaRow } from '../areas/area';
 import { keepText, keptText } from '../core/copies';
 import { appLang, t } from '../core/i18n';
@@ -297,3 +298,8 @@ export function onPeople(listener: () => void): () => void {
 
 /** For the check and after a sign-out. */
 export function forgetPeople(): void { held = null; last = null; }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  forgetPeople(); for (const l of listeners) l(); /* held, last */
+});

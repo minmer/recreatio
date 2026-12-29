@@ -9,6 +9,7 @@
  * and the parsed score — so the rebuild after every change in the studio reads only what changed.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { loadLibraries, openLibraries, studioRows } from '../../library/library';
 import type { LibraryStore } from '../../library/libraryStore';
 import type { Ring } from '../../core/keys';
@@ -104,3 +105,8 @@ export async function studioSnapshot(ring: Ring, libraryId: string, madeAt: stri
   await store.sync();
   return studioSnapshotDoc(row.libraryId, opened?.name ?? '', madeAt, await loadStudioBrief(store));
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  digests.clear(); scores.clear();
+});

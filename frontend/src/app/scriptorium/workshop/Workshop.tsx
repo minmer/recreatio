@@ -175,7 +175,6 @@ function WorkshopHome({ desk }: { desk: SermonDesk }) {
             <a className="wk-btn wk-btn-line" href={viewPath('scriptorium', lib, 'nowy', 'text')}>{t('workshop.add.text')}</a>
             <a className="wk-btn wk-btn-line" href={viewPath('scriptorium', lib, 'json')}>{t('workshop.add.import')}</a>
           </p>
-          <p className="lib-row-meta">{t('workshop.add.tools')}</p>
         </section>
       )}
 

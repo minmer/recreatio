@@ -22,7 +22,7 @@
     "exFlow": "<ablauf-id oder leer>",
     "exEntry": "<id oder @name einer Einheit oder leer>",
     "exView": "<ansicht-id oder leer>",
-    "exAnswers": "<kursbereich-id oder leer>",
+    "exAnswers": "<kursgruppen-id oder leer>",
     "titleHint": "leer: „Pfad“",
     "flow": "Für eine Geschichte (Ablauf)",
     "flowNone": "keine Geschichte",

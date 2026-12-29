@@ -8,7 +8,7 @@ import { useState, type CSSProperties } from 'react';
 
 import { useT } from '../core/i18n';
 import {
-  appearance, CONTRASTS, CORNERS, DEFAULT_APPEARANCE, MODES, SCHEMES, schemeVars, setAppearance, TEXT_SIZES, useDark,
+  appearance, CONTRASTS, CORNERS, DEFAULT_APPEARANCE, LOOKS, MODES, SCHEMES, schemeVars, setAppearance, TEXT_SIZES, useDark,
   type Appearance, type SchemeId
 } from '../core/theme';
 import { useCrumbs } from '../shell/crumbTrail';
@@ -116,6 +116,13 @@ export function AppearancePage() {
     <div className="wk-narrow ui-page">
       <PageHeader title={t('appearance.title')} />
       <p className="wk-lede">{t('appearance.lead')}</p>
+
+      <section aria-labelledby="ap-look">
+        <h2 className="wk-h2" id="ap-look">{t('appearance.look.label')}</h2>
+        <Seg value={look.look} options={LOOKS} label={t('appearance.look.label')} labelOf={(one) => t(`appearance.look.${one}`)}
+          onChange={(next) => change({ look: next })} />
+        <p className="wk-line-sub">{t(`appearance.look.${look.look}Says`)}</p>
+      </section>
 
       <section aria-labelledby="ap-mode">
         <h2 className="wk-h2" id="ap-mode">{t('appearance.mode.label')}</h2>

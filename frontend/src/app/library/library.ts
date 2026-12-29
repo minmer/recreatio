@@ -14,6 +14,7 @@
  * nicht mehr; alte werden nur noch zurückgezogen (`withdrawEntries`).
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { hasOwnKeys } from '../core/ownKeys';
 import { areaKeys, areaKeysFor, newestKey } from '../chat/chat';
 import { callFrom, wasCopy, type From } from '../core/copies';
@@ -642,3 +643,8 @@ export const loadPublicKeyAt = (areaId: string, epoch: number): Promise<{ areaId
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: string): boolean => UUID.test(value);
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  forgetLibraryNames(); /* notesRows, studioRowsNow, orbisRowsNow, listedRows, openedNames, openedKinds, openedRows, openedWrites */
+});

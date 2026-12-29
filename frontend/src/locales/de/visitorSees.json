@@ -5,17 +5,17 @@
       "other": "{count} offene Sachen, Notizen und Vorschläge sind nicht für Besucher und kommen nach „{name}“."
     },
     "leftOut": {
-      "one": "{count} offene Sache, Notiz oder Vorschlag bleibt weg: Dieser Bereich ist öffentlich, und du hast keine engere Sammlung dafür.",
-      "other": "{count} offene Sachen, Notizen und Vorschläge bleiben weg: Dieser Bereich ist öffentlich, und du hast keine engere Sammlung dafür."
+      "one": "{count} offene Sache, Notiz oder Vorschlag bleibt weg: Diese Gruppe ist öffentlich, und du hast keine engere Sammlung dafür.",
+      "other": "{count} offene Sachen, Notizen und Vorschläge bleiben weg: Diese Gruppe ist öffentlich, und du hast keine engere Sammlung dafür."
     }
   },
   "open": {
     "title": "Was dann alle lesen könnten",
     "titleNow": "Was alle lesen können",
     "look": "Ansehen, was hier für alle liegt",
-    "failed": "Die Sammlungen dieses Bereichs konnten nicht gelesen werden. Versuche es noch einmal.",
-    "none": "In diesem Bereich liegt keine Bibliothek, kein Scriptorium und keine Wissensbasis.",
-    "rule": "Alle sehen die Worte eines Textes, auch wenn einen Import noch niemand geprüft hat. Offene Punkte, Notizen, private Arbeit und vorgeschlagene Einträge werden nicht gezeigt. Sie sollten hier gar nicht liegen, denn den Schlüssel dieses Bereichs haben alle.",
+    "failed": "Die Sammlungen dieser Gruppe konnten nicht gelesen werden. Versuche es noch einmal.",
+    "none": "In dieser Gruppe liegt keine Bibliothek, kein Scriptorium und keine Wissensbasis.",
+    "rule": "Alle sehen die Worte eines Textes, auch wenn einen Import noch niemand geprüft hat. Offene Punkte, Notizen, private Arbeit und vorgeschlagene Einträge werden nicht gezeigt. Sie sollten hier gar nicht liegen, denn den Schlüssel dieser Gruppe haben alle.",
     "texts": {
       "one": "{count} Text",
       "other": "{count} Texte"
@@ -59,7 +59,7 @@
       "one": "{count} Stück liegt jetzt in „{name}”.",
       "other": "{count} Stücke liegen jetzt in „{name}”."
     },
-    "noNarrower": "Du hast dafür keine engere Sammlung in einem Bereich, der geschlossen bleibt. Lege dort eine an und sage in ihren Einstellungen, dass sie zu dieser gehört.",
+    "noNarrower": "Du hast dafür keine engere Sammlung in einer Gruppe, die geschlossen bleibt. Lege dort eine an und sage in ihren Einstellungen, dass sie zu dieser gehört.",
     "confirm": "Für alle öffnen",
     "anyway": "Trotzdem für alle öffnen",
     "context": {

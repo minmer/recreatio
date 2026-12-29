@@ -53,9 +53,9 @@ import {
   wholeDay, type CalEvent, type CalView, type Laned, type Placed, type TaskMark
 } from './calendarModel';
 import { addDays, addMonths, firstOfMonth, fromKey, keyOf, longDate, monthOfName, monthTitle, rangeTitle, sameDay, startOfDay, WEEK_HEADS, weekdayName } from '../core/dayMath';
-import { loadCalendars, type CalendarRow } from './calendar';
+import { loadCalendars, saveCalendarRules, type CalendarRow } from './calendar';
 import { CalendarSettings } from './CalendarSettings';
-import { calendarLabel } from './calendarLabel';
+import { calendarLabel, shortCalendar } from './calendarLabel';
 import type { EventTarget } from './EventDialog';
 import { pasteClip, pickable, PickBar, tellPasted, terms, usePickActions, type Clip, type PasteAt, type Period } from './EventPick';
 import { usePickGestures } from './usePickGestures';
@@ -65,6 +65,9 @@ import { useNow } from '../masses/MassParts';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/dialogs';
 import { useMe, type Me } from '../core/me';
+import { useHeld } from '../importPage/held';
+import { viewPath } from '../routes';
+import { ToWaiting } from './ToWaiting';
 import { useRemembered } from '../core/prefs';
 import { ReservationDialog, WaitingDialog } from '../bookings/ReservationDialog';
 import type { Who } from '../core/session';
@@ -143,9 +146,12 @@ export function CalendarApp({ who, trail = [] }: { who: Who; trail?: readonly st
     return <p className="wk-note">{t('calendarApp.app.noKey')}</p>;
   }
 
+  if (trail[0] === 'zapisy' && (trail[1] ?? '') !== '') return <ToWaiting calendarId={trail[1]!} />;
+
   /* 0132 — `zaplanuj/<kalendarz>`: gleich das Anwenden eines Plans dieses Kalenders. */
   const planFor = trail[0] === 'zaplanuj' && (trail[1] ?? '') !== '' ? trail[1] : undefined;
-  return <Calendar key={trail.join('/')} me={me} at={day} planFor={planFor} />;
+  /* `nowy` — "New → Appointment": the calendar, with a new appointment already open. */
+  return <Calendar key={trail.join('/')} me={me} at={day} planFor={planFor} startNew={trail[0] === 'nowy' ? () => true : undefined} />;
 }
 
 interface Loaded {
@@ -199,6 +205,10 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
   const [settings, setSettings] = useState<CalendarRow | 'new' | null>(null);
   const [calendarsOpen, setCalendarsOpen] = useState(false);
   const [jsonOf, setJsonOf] = useState<CalendarRow | null>(null);
+  /* A document from the import page: its calendar is opened here; with several, the person says which. */
+  const held = useHeld();
+  const importing = !scoped && held !== null && (held.id === 'calendar' || held.id === 'calendar-scheme' || held.id === 'calendar-plan');
+  const [pickImport, setPickImport] = useState(false);
 
   const [anchor, setAnchor] = useState(() => startOfDay(at ?? new Date()));
   /* 2026-10-17 — der Tag, von dem aus ins Monatsblatt gewechselt wurde: dort umrandet. */
@@ -371,6 +381,22 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
     at.setHours(at.getHours() + 1);
     newAt(at);
   }, [data]);
+
+  const heldFor = useRef<unknown>(null);
+  useEffect(() => {
+    if (!importing || data === null || heldFor.current === held) return;
+    heldFor.current = held;
+    const mine = data.calendars.filter((c) => c.mayWrite === true && c.archived !== true);
+    if (mine.length === 1) setSettings(mine[0]!);
+    else setPickImport(true);
+  }, [importing, data, held]);
+
+  /* The new appointment is closed: the plain address, so that "New → Appointment" works again. */
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (dialog !== null) wasOpen.current = true;
+    else if (wasOpen.current && window.location.hash === viewPath('calendar', 'nowy')) window.location.replace(viewPath('calendar'));
+  }, [dialog]);
 
   const togglePick = (event: CalEvent) => {
     setPicked((was) => {
@@ -556,10 +582,10 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
           {/* Auch ein einzelner Kalender bekommt seinen Knopf, wenn er abgewählt ist — sonst käme man nicht mehr an ihn heran. */}
           {(shownCalendars.length > 1 || shownCalendars.some((g) => hidden.has(g.calendarId))) && shownCalendars.map((g) => (
             <button key={g.calendarId} type="button" className={`wk-cal2-group${hidden.has(g.calendarId) ? ' is-off' : ''}`}
-              aria-pressed={!hidden.has(g.calendarId)} style={{ '--ev-h': hueOf(g.calendarId) } as CSSProperties}
+              aria-pressed={!hidden.has(g.calendarId)} title={g.name} style={{ '--ev-h': hueOf(g.calendarId) } as CSSProperties}
               onClick={() => toggleCalendar(g.calendarId)}>
               <span className="wk-cal2-dot" aria-hidden="true" />
-              {g.name}
+              {shortCalendar(g.name)}
             </button>
           ))}
           {(anyMine || mineOnly) && (
@@ -648,7 +674,8 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
         <CalendarsList areas={areas} calendars={calendars} onClose={() => setCalendarsOpen(false)}
           onNew={() => { setCalendarsOpen(false); setSettings('new'); }}
           onEdit={(row) => { setCalendarsOpen(false); setSettings(row); }}
-          onJson={(row) => { setCalendarsOpen(false); setJsonOf(row); }} />
+          onJson={(row) => { setCalendarsOpen(false); setJsonOf(row); }}
+          onRestored={reload} />
       )}
 
       {jsonOf !== null && (
@@ -656,6 +683,21 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
           <Suspense fallback={<Loading label={t('common.loading')} />}>
             <CalendarJsonSection me={me} areas={areas} calendar={jsonOf} writer={false} onChanged={reload} open />
           </Suspense>
+        </Modal>
+      )}
+
+      {pickImport && importing && settings === null && (
+        <Modal title={t('connected.calendar.pickFor')} onClose={() => setPickImport(false)}>
+          {calendars.some((c) => c.mayWrite === true && c.archived !== true) ? (
+            <div className="wk-box">
+              {calendars.filter((c) => c.mayWrite === true && c.archived !== true).map((c) => (
+                <button key={c.calendarId} type="button" className="wk-line" data-import-calendar={c.calendarId}
+                  onClick={() => { setPickImport(false); setSettings(c); }}>
+                  <span className="wk-line-text"><span className="wk-line-title">{calendarLabel(areas, c)}</span></span>
+                </button>
+              ))}
+            </div>
+          ) : <p className="wk-note">{t('connected.calendar.noneFor')}</p>}
         </Modal>
       )}
 
@@ -1276,6 +1318,14 @@ export function ListView({ from, events, marks, now, areas, onOpen, onDay, picke
 
   if (days.length === 0) return <p className="wk-empty">{t('calendarApp.list.empty')}</p>;
 
+  /* Over a day long, but with hours: the first day says from when, the last one until when. */
+  const hours = (e: CalEvent, day: Date): string => {
+    if (!wholeDay(e)) return `${time(e.start)}–${time(e.end)}`;
+    if (!e.allDay && sameDay(e.start, day)) return t('calendarApp.list.from', { time: time(e.start) });
+    if (!e.allDay && sameDay(e.end, day)) return t('calendarApp.list.until', { time: time(e.end) });
+    return t('calendarApp.grid.allDay');
+  };
+
   const side = (e: CalEvent): ReactNode => {
     if (e.offer !== undefined) {
       const waits = waitingOn(e.offer);
@@ -1283,7 +1333,8 @@ export function ListView({ from, events, marks, now, areas, onOpen, onDay, picke
     }
     if (e.booking !== undefined) return <>{holderName(e.booking)}{waitsForOffice(e.booking) && <strong className="wk-res-waitnote"> · {t('calendarApp.list.waits')}</strong>}</>;
     const intentions = e.item?.occurrence.intentions;
-    return <>{groupName(areas, e.areaId)}{e.source === 'claim' ? ` · ${t('calendarApp.list.booking')}` : ''}{intentions != null && intentions > 0 ? ` · ${intentionsWord(intentions)}` : ''}</>;
+    /* A visitor of a page holds no groups: "another group" would tell them nothing. */
+    return <>{areas.length === 0 ? '' : groupName(areas, e.areaId)}{e.source === 'claim' ? ` · ${t('calendarApp.list.booking')}` : ''}{intentions != null && intentions > 0 ? ` · ${intentionsWord(intentions)}` : ''}</>;
   };
 
   return (
@@ -1308,7 +1359,7 @@ export function ListView({ from, events, marks, now, areas, onOpen, onDay, picke
             <div key={e.key} className={`wk-cal2-listrow${depth > 0 ? ' is-part' : ''}${picked?.has(e.key) === true ? ' is-picked' : ''}${cut.has(e.key) ? ' is-cut' : ''}`} style={{ '--ev-h': hueOfEvent(e), '--depth': depth } as CSSProperties}>
               {depth > 0 && <span className="wk-cal2-partmark" aria-hidden="true">↳</span>}
               <span className="wk-cal2-dot" aria-hidden="true" />
-              <span className="wk-cal2-listtime">{wholeDay(e) ? t('calendarApp.grid.allDay') : `${time(e.start)}–${time(e.end)}`}</span>
+              <span className="wk-cal2-listtime">{hours(e, day)}</span>
               <button type="button" className={`wk-link-btn wk-cal2-listtitle${e.cancelled ? ' is-cancelled' : ''}`} aria-pressed={picked?.has(e.key)}
                 data-pick={pickable(e) ? e.key : undefined} onClick={() => onOpen(e)}>
                 {e.title}
@@ -1330,7 +1381,7 @@ export function ListView({ from, events, marks, now, areas, onOpen, onDay, picke
  * dem, wie seine Termine funktionieren. Wer einen führt, stellt hier seine
  * Regeln; ein neuer bekommt sie, bevor der erste Termin darin steht.
  */
-function CalendarsList({ areas, calendars, onClose, onNew, onEdit, onJson }: {
+function CalendarsList({ areas, calendars, onClose, onNew, onEdit, onJson, onRestored }: {
   areas: readonly AreaRow[];
   calendars: readonly CalendarRow[];
   onClose: () => void;
@@ -1338,9 +1389,16 @@ function CalendarsList({ areas, calendars, onClose, onNew, onEdit, onJson }: {
   onEdit: (row: CalendarRow) => void;
   /** 2026-10-29 — ein Kalender, in dem ich nur lese: seine Termine als JSON (Export). */
   onJson: (row: CalendarRow) => void;
+  onRestored: () => void;
 }) {
   const t = useT();
   const personal = areas.find((a) => a.personal === true);
+  const gone = calendars.filter((c) => c.archived === true && c.mayWrite === true);
+  const [back, setBack] = useState<{ busy?: string; failed?: boolean }>({});
+  const restore = (c: CalendarRow) => {
+    setBack({ busy: c.calendarId });
+    void saveCalendarRules(c.calendarId, { archived: false }).then(() => { setBack({}); onRestored(); }, () => setBack({ failed: true }));
+  };
   const live = calendars.filter((c) => c.archived !== true);
   const mine = live.filter((c) => c.areaId === personal?.areaId);
   const groups = live.filter((c) => c.areaId !== personal?.areaId);
@@ -1387,6 +1445,20 @@ function CalendarsList({ areas, calendars, onClose, onNew, onEdit, onJson }: {
           <h3 className="wk-res-h">{t('calendarApp.editor.groupCalendars')}</h3>
           <ul className="wk-callist-list">{groups.map(line)}</ul>
         </section>
+      )}
+      {gone.length > 0 && (
+        <details className="wk-fold wk-callist" data-calendars-archived="">
+          <summary>{t('connected.calendar.archived', { count: gone.length })}</summary>
+          <ul className="wk-callist-list">
+            {gone.map((c) => (
+              <li key={c.calendarId} className="wk-callist-row">
+                <span className="wk-callist-main"><strong>{calendarLabel(areas, c)}</strong></span>
+                <button type="button" className="wk-btn wk-btn-quiet" disabled={back.busy !== undefined} onClick={() => restore(c)} data-calendar-restore={c.calendarId}>{t('connected.calendar.restore')}</button>
+              </li>
+            ))}
+          </ul>
+          {back.failed === true && <p className="wk-error" role="alert">{t('connected.calendar.restoreFailed')}</p>}
+        </details>
       )}
       <div className="wk-actions">
         <button type="button" className="wk-btn" onClick={onNew}>{t('calendarApp.list.newCalendar')}</button>

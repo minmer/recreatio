@@ -4,6 +4,7 @@
  * hold names of people, so it is never written down, and a reload forgets it.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useSyncExternalStore } from 'react';
 
 import type { ImportId } from './formats';
@@ -35,3 +36,8 @@ export const IMPORT_ADDRESS = '#/workspace/import';
 let left = 0;
 export const setLeft = (n: number): void => { if (n !== left) { left = n; tell(); } };
 export const useLeft = (): number => useSyncExternalStore(subscribe, () => left, () => 0);
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  held = null; left = 0; tell();
+});

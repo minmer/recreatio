@@ -4,6 +4,7 @@
  * (`../lessonApi.ts`, `../startClassLesson.ts`), sealed under its key: a lesson prepared on one device is there on every other.
  */
 
+import { forgetOnLeaving } from '../../../core/leaving';
 import { useEffect, useState } from 'react';
 
 import { t } from '../../../core/i18n';
@@ -115,3 +116,8 @@ export async function endLesson(lesson: ClassLesson): Promise<void> {
   await setSessionState(lesson.session.sessionId, 'finished');
   forgetWork();
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  list = null;
+});

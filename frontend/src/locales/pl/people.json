@@ -145,6 +145,10 @@
   },
   "things": {
     "form": "formularz",
+    "formClosed": "formularz, zamknięty",
+    "task": "zadanie",
+    "world": "świat Orbis",
+    "page": "strona",
     "calendar": "kalendarz",
     "library": {
       "knowledge": "baza wiedzy",

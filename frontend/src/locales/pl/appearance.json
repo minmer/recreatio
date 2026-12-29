@@ -5,6 +5,13 @@
   "searchHint": "wygląd kolory motyw ciemny jasny tryb kontrast wielkość tekstu rogi",
   "details": "Szczegóły",
   "reset": "Przywróć domyślne",
+  "look": {
+    "label": "Styl",
+    "trail": "Szlak",
+    "before": "Jak dotąd",
+    "trailSays": "Znaki szlaku pokazują, co należy do której grupy, a drogowskazy mówią, co jest następne.",
+    "beforeSays": "Spokojny wygląd, który aplikacja miała do końca 2026 roku."
+  },
   "mode": {
     "label": "Jasny czy ciemny",
     "auto": "Jak urządzenie",

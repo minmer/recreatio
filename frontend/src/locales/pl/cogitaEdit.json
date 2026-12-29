@@ -1,7 +1,7 @@
 {
   "subject": {
     "label": "Wpis z bazy wiedzy",
-    "use": "U góry strony wybór jednego wpisu bazy wiedzy (◀ ▶ po liście); moduły „Karta wpisu” bez własnego wpisu pokazują ten. Jedna strona dla wszystkich postaci, miejsc, pojęć. Wpisy widzi ten, kto może czytać bazę (publiczny obszar: każdy).",
+    "use": "U góry strony wybór jednego wpisu bazy wiedzy (◀ ▶ po liście); moduły „Karta wpisu” bez własnego wpisu pokazują ten. Jedna strona dla wszystkich postaci, miejsc, pojęć. Wpisy widzi ten, kto może czytać bazę (publiczna grupa: każdy).",
     "keyLibrary": "identyfikator bazy wiedzy — jej wpisy są do wyboru",
     "keyOf": "nieobowiązkowo: nazwa rodzaju (np. „Postać”) — tylko wpisy tego rodzaju",
     "missing": "Wybierz bazę wiedzy.",
@@ -24,11 +24,11 @@
     "base": "Baza wiedzy",
     "onlyKind": "Tylko rodzaj (nieobowiązkowo)",
     "onlyKindPh": "np. Postać",
-    "hint": "Do wyboru są wpisy tej bazy wiedzy. Widzi je ten, kto może czytać bazę: jeśli jej obszar jest publiczny (a baza otwarta), każdy — wtedy publiczna jest cała baza, także odpowiedzi pytań i szkice. Moduły „Karta wpisu” bez własnego wpisu pokażą wybrany."
+    "hint": "Do wyboru są wpisy tej bazy wiedzy. Widzi je ten, kto może czytać bazę: jeśli jej grupa jest publiczna (a baza otwarta), każdy — wtedy publiczna jest cała baza, także odpowiedzi pytań i szkice. Moduły „Karta wpisu” bez własnego wpisu pokażą wybrany."
   },
   "fromEntry": {
-    "noBaseWriting": "Nie ma bazy wiedzy, która korzysta z tego skryptorium, ani takiej w jego obszarze — załóż ją w części Lexicon.",
-    "noBaseBooks": "Nie ma bazy wiedzy, która korzysta z tej biblioteki, ani takiej w jej obszarze — załóż ją w części Lexicon.",
+    "noBaseWriting": "Nie ma bazy wiedzy, która korzysta z tego skryptorium, ani takiej w jego grupie — załóż ją w części Lexicon.",
+    "noBaseBooks": "Nie ma bazy wiedzy, która korzysta z tej biblioteki, ani takiej w jej grupie — załóż ją w części Lexicon.",
     "revisionName": "Z kazania: {title}"
   },
   "entity": {

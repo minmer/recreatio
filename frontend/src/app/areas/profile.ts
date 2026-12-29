@@ -14,6 +14,7 @@
  * Bereich veröffentlicht nur, wer beide führt (der Dienst prüft es).
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import type { Ring } from '../core/keys';
 import { callFrom, type From } from '../core/copies';
@@ -238,3 +239,8 @@ export const loadChildren = (areaId: string): Promise<{ areaId: string; children
 
 export const loadPublicProfile = (areaId: string): Promise<PublicProfile> =>
   call(`/area/${encodeURIComponent(areaId)}/profile`);
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  published.clear();
+});

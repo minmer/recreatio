@@ -28,6 +28,7 @@
  * (`seatChat.ts`) — unter dem Bereichsschlüssel liegt mehr als der Chat.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { createArea, joinArea, myEpochKeys } from '../areas/area';
 import { I, O, S, type Canon } from '../core/canonical';
 import {
@@ -222,6 +223,10 @@ export const chatPath = (chatId: string): string => `/workspace/chat/${encodeURI
 
 export const loadChat = async (chatId: string, from: From = 'service'): Promise<ChatDetail> =>
   openChatNames(await callFrom<ChatDetail>(from, chatPath(chatId)));
+
+/** 2026-12-29 — who is in a conversation through a link. Only the names `opens` asks for are opened, the others stay `null`. */
+export const loadChatSeats = async (chatId: string, opens: (seat: ChatSeat) => boolean): Promise<readonly ChatSeat[]> =>
+  Promise.all((await callFrom<ChatDetail>('service', chatPath(chatId))).seats.map(async (seat) => ({ ...seat, name: opens(seat) ? await openSeatName(seat) : null })));
 
 /**
  * 2026-12-23 — ohne das, was vor meinem Löschen (zu zweit, nur für mich) geschrieben war (`chatHidden.ts`). Die letzte Seite
@@ -919,3 +924,8 @@ export async function addToChat(
  */
 export const looksLikeCode = (text: string): boolean =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text.trim());
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  forgetAreaKeys(); /* keyCache, keysHere, keptKeys */
+});

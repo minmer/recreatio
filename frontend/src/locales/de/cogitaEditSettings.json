@@ -1,6 +1,6 @@
 {
   "sources": {
-    "intro": "<b>Bibliotheken</b> — nur für Verweise: ihre Werke, Zitate und Personen kann man in Feldern angeben und zitieren, aber sie werden keine Karten. <b>Scriptorien</b> — ihre Texte (mit den Feldern ihrer Textart, z. B. Geheimnis, Bereich) kann man in Ansichten und Matrizen zeigen, in Feldern angeben und über Vorlagen lernen. <b>Andere Wissensbasen</b> — zum Weiterverwenden: ihre Arten, Einträge, Vorlagen, Wiederholungen und Abläufe wirken hier und werden dort geändert. Jede Quelle sieht nur, wer Zugang zu ihrem Bereich hat.",
+    "intro": "<b>Bibliotheken</b> — nur für Verweise: ihre Werke, Zitate und Personen kann man in Feldern angeben und zitieren, aber sie werden keine Karten. <b>Scriptorien</b> — ihre Texte (mit den Feldern ihrer Textart, z. B. Geheimnis, Bereich) kann man in Ansichten und Matrizen zeigen, in Feldern angeben und über Vorlagen lernen. <b>Andere Wissensbasen</b> — zum Weiterverwenden: ihre Arten, Einträge, Vorlagen, Wiederholungen und Abläufe wirken hier und werden dort geändert. Jede Quelle sieht nur, wer Zugang zu ihrer Gruppe hat.",
     "title": "Quellen",
     "none": "Noch keine Quellen.",
     "kindBooks": "Bibliothek — für Verweise",
@@ -18,13 +18,13 @@
   "authorsOnly": "Die Einstellungen der Wissensbasis ändern ihre Autoren.",
   "storage": {
     "title": "Wo die Antworten der Lernenden gespeichert werden",
-    "hint": "Den Fortschritt der Lernenden sieht, wer den gewählten Bereich leitet (z. B. eine Lehrkraft). Das gilt für das Lernen hier in der App und für Bausteine ohne eigene Wahl — ein Baustein auf der Seite eines Kurses (oder einer Gruppe) leitet die Antworten in seinen eigenen Bereich, sodass dieselbe Basis vielen Kursen dienen kann. Ohne Wahl — nur der Lernende selbst.",
-    "learnerPrivate": "privater Bereich des Lernenden",
-    "myPrivate": "mein privater Bereich"
+    "hint": "Den Fortschritt der Lernenden sieht, wer die gewählte Gruppe leitet (z. B. eine Lehrkraft). Das gilt für das Lernen hier in der App und für Bausteine ohne eigene Wahl — ein Baustein auf der Seite eines Kurses (oder einer Gruppe) leitet die Antworten in die Gruppe der Seite, sodass dieselbe Basis vielen Kursen dienen kann. Ohne Wahl — nur der Lernende selbst.",
+    "learnerPrivate": "private Gruppe des Lernenden",
+    "myPrivate": "meine private Gruppe"
   },
   "reports": {
-    "title": "Meldungen und Zahlen von Lernenden (anonym)",
-    "hint": "Gemeldete Karten und Fehlerzahlen gehen an den Eingang des Bereichs dieser Wissensbasis — ohne Namen."
+    "title": "Hinweise und Zahlen von Lernenden (anonym)",
+    "hint": "Gemeldete Karten und Fehlerzahlen gehen an den Eingang der Gruppe dieser Wissensbasis — ohne Namen."
   },
   "motivation": {
     "title": "Motivation",
@@ -57,7 +57,7 @@
     "title": "Wissensbasis",
     "name": "Name der Wissensbasis",
     "saveName": "Namen speichern",
-    "area": "Bereich: {area} — wer seinen Schlüssel hat, lernt aus dieser Basis; wer darin schreibt, baut sie.",
+    "area": "Gruppe: {area} — wer ihren Schlüssel hat, lernt aus dieser Basis; wer darin schreibt, baut sie.",
     "unknownArea": "unbekannt",
     "delete": "Wissensbasis löschen",
     "deleteHint": "Löscht alle Einträge, Vorlagen, Wiederholungen, Abläufe und Antworten der Lernenden; Sitzungen bleiben, aber ohne Basis. Das lässt sich nicht rückgängig machen — exportiere zuerst (JSON).",
@@ -75,7 +75,7 @@
     "checking": "Eingang wird geprüft…",
     "works": "Eingang funktioniert",
     "worksIn": "Eingang funktioniert · {area}",
-    "none": "dieser Bereich hat noch keinen Eingang — die Antworten sieht nur der Lernende",
+    "none": "diese Gruppe hat noch keinen Eingang — die Antworten sieht nur der Lernende",
     "keyFor": "Eingangsschlüssel für die Rolle:",
     "role": "Rolle",
     "creating": "Schlüssel wird erstellt (ein paar Sekunden)…",

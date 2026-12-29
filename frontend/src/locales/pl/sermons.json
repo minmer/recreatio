@@ -248,8 +248,8 @@
   "publish": {
     "target": "Gdzie się to czyta",
     "chooseTarget": "— wybierz —",
-    "targetHint": "Powstaje tam wydanie: w publicznym obszarze dla każdego odwiedzającego, w obszarze grupy dla jej członków. Oryginał z Twoimi notatkami zostaje tutaj.",
-    "noTarget": "Żeby dać tekst innym, potrzebujesz Scriptorium w innym obszarze, gdzie możesz pisać: publicznego dla wszystkich, grupy dla jej członków.",
+    "targetHint": "Powstaje tam wydanie: w grupie publicznej dla każdego odwiedzającego, w innej grupie dla jej członków. Oryginał z Twoimi notatkami zostaje tutaj.",
+    "noTarget": "Żeby dać tekst innym, potrzebujesz Scriptorium w innej grupie, gdzie możesz pisać: publicznej dla wszystkich albo takiej, której członkowie mają go czytać.",
     "makeTarget": "Otwórz skryptoria",
     "waiting": "To Scriptorium jeszcze nic nie pokazuje odwiedzającym: starsze wpisy czekają na Twoją decyzję. Zgoda obejmuje wszystko, co w nim jest.",
     "settle": "Pokaż to Scriptorium odwiedzającym",

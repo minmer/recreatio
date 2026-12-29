@@ -70,6 +70,10 @@
     "whole": "The whole world",
     "begin": "You can begin here"
   },
+  "unread": {
+    "text": "This world could not be loaded.",
+    "some": "A part of this world could not be loaded. Towers may be missing."
+  },
   "empty": {
     "text": "This world has no towers yet.",
     "add": "Add content"

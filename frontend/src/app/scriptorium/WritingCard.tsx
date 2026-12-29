@@ -16,9 +16,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../core/i18n';
 import { ids, str, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { excerpt } from '../library/libraryMarkup';
-import { findOnPage } from '../library/libraryOpen';
+import { findOnPage, libraryLost } from '../library/libraryOpen';
 import { MarkupLinks, type MarkupLinkTo } from '../library/markupView';
 import { saveBlob } from '../core/platform';
+import { NotReached } from '../pages/NotReached';
 import type { PartSize } from '../pages/part';
 import { Loading } from '../ui/Loading';
 import { latexFileName, planToLatex, textToLatex } from './latex';
@@ -26,9 +27,9 @@ import { dateWords, deliveriesOf, planOf, pointLine } from './sermon';
 import { OpenedEntry, TextArticle } from './TextArticle';
 
 /** `delivery`: kam man über ein Wygłoszenie, ist es auf dem Plan gewählt. */
-type Loaded = { readonly entry: LibEntry; readonly look: Lookup; readonly delivery: string | null } | 'missing' | null;
+type Loaded = { readonly entry: LibEntry; readonly look: Lookup; readonly delivery: string | null } | 'missing' | 'lost' | null;
 
-function usePageEntry(library: string, entryId: string): Loaded {
+function usePageEntry(library: string, entryId: string, round: number): Loaded {
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -37,7 +38,7 @@ function usePageEntry(library: string, entryId: string): Loaded {
     let off: (() => void) | null = null;
     void findOnPage(library, entryId).then((found) => {
       if (!alive) return;
-      if (found === null) { setLoaded('missing'); return; }
+      if (found === null) { setLoaded(libraryLost(library) ? 'lost' : 'missing'); return; }
       off = found.store.subscribe(() => setTick((n) => n + 1));
       const main = found.entry;
       /* 2026-10-21 — ein Wygłoszenie öffnet seinen Text, mit ihm auf dem Plan. */
@@ -45,7 +46,7 @@ function usePageEntry(library: string, entryId: string): Loaded {
       setLoaded(text === undefined ? 'missing' : { entry: text, look: found.store, delivery: main.kind === 'delivery' ? main.id : null });
     });
     return () => { alive = false; off?.(); };
-  }, [library, entryId, tick]);
+  }, [library, entryId, tick, round]);
   return loaded;
 }
 
@@ -60,7 +61,8 @@ export function WritingCard({ library, entryId, size, whole = false, prefix, del
   onDelivery?: (id: string | null) => void;
 }) {
   const t = useT();
-  const loaded = usePageEntry(library, entryId);
+  const [round, setRound] = useState(0);
+  const loaded = usePageEntry(library, entryId, round);
   const [open, setOpen] = useState(false);
   /* 2026-10-22 — ein eigener Eintrag, auf den der Text verweist (ein Link, keine Fussnote), öffnet sich unter dem Text. */
   const [opened, setOpened] = useState<LibEntry | null>(null);
@@ -69,6 +71,7 @@ export function WritingCard({ library, entryId, size, whole = false, prefix, del
   useEffect(() => { if (opened !== null) openedAt.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [opened]);
 
   if (loaded === null) return <Loading label={t('scriptorium.card.loading')} />;
+  if (loaded === 'lost') return <NotReached onRetry={() => setRound((n) => n + 1)} />;
   if (loaded === 'missing') return <p className="wk-card-text">{t('scriptorium.card.missing')}</p>;
 
   const full = whole || open || size.height === 'tall';

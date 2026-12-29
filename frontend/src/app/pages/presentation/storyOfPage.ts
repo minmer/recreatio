@@ -13,6 +13,7 @@ import { t } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { loadPage, toDraft, type DraftPart, type PageContent } from '../page';
 import { text } from '../part';
+import { loadParts } from '../parts/catalog';
 import { readLook, type Look } from '../slides/slideLook';
 import { readPiece, readShow, type Show } from './presentation';
 import { withQuestionStory } from './story';
@@ -47,6 +48,8 @@ export async function loadStory(path: string): Promise<LoadedStory> {
   }
   if (page.locked === true) throw new Error(t('pagePresentation.storyPage.locked'));
   if (page.mode !== 'presentation') throw new Error(t('pagePresentation.storyPage.notPresentation', { path }));
+  /* The show draws these kinds: here before it stands. */
+  await loadParts(page.parts.map((part) => part.kind));
   const parts = page.parts.map(toDraft);
   const look = readLook(page.theme ?? null);
   /* Wie auf der Seite: Fragen ohne eingestellten Przebieg haben einen (im Browser). */

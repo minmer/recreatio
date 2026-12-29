@@ -351,7 +351,8 @@
     "whenDue": "wenn es so weit ist",
     "remindHint": "Die Erinnerung kommt auf die Geräte, auf denen du Benachrichtigungen eingeschaltet hast.",
     "notes": "Notiz",
-    "deleteAsk": "Diese Aufgabe löschen? Der Verlauf bleibt im Archiv."
+    "deleteAsk": "Diese Aufgabe archivieren? Sie verschwindet aus deinen Listen; der Verlauf bleibt. Zurückholen kann man sie noch nicht.",
+    "archive": "Archivieren"
   },
   "details": {
     "addPartFailed": "Der Punkt konnte nicht hinzugefügt werden.",
@@ -539,6 +540,8 @@
     },
     "groupCalendars": "Gruppenkalender",
     "privateSeen": "Nur du siehst ihn — nur für dich verschlüsselt.",
+    "lands": "Er kommt in den Kalender <b>{calendar}</b>.",
+    "landsMine": "Nur du siehst ihn.",
     "seenBy": "Sichtbar für: <b>{who}</b>",
     "otherThanCalendar": "— anders als der Kalender",
     "asCalendar": "wie im Kalender ({who})",
@@ -621,6 +624,8 @@
   },
   "list": {
     "empty": "An diesen Tagen ist nichts.",
+    "from": "ab {time}",
+    "until": "bis {time}",
     "taken": "{taken}/{capacity} belegt",
     "waitCount": "{count} warten",
     "waits": "wartet",

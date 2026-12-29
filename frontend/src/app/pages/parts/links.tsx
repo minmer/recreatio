@@ -1,18 +1,13 @@
 /**
- * Verweise auf andere Seiten des Hauses.
- *
- * <b>Nur nach innen.</b> Der Pfad ist eine Adresse im Register, und daraus
- * baut `pagePath` den Verweis — wer hier etwas Fremdes einträgt, bekommt keinen
- * Link nach draussen, sondern eine Seite, die es nicht gibt. Das ist Absicht:
- * ein Baustein, der auch nach aussen verlinkt, ist zwei Bausteine mit einem
- * Namen, und man sieht einer Zeile nicht an, welcher davon gemeint war.
+ * Verweise: Seiten des Hauses — und (2026-12-29) ganze Adressen, `https://…`, `mailto:`, `tel:`. Vorher wurde aus einer
+ * fremden Adresse eine Seite des Hauses, die es nicht gibt (`linkTo`).
  *
  * <b>Eine kaputte Zeile fällt still heraus</b> und nimmt die übrigen nicht mit.
  */
 
 import { t } from '../../core/i18n';
 import { definePart, lines, readLink, text, type RawConfig } from '../part';
-import { pagePath } from '../../routes';
+import { linkTo } from '../linkTo';
 
 interface Config {
   readonly title: string;
@@ -60,9 +55,10 @@ export const linksPart = definePart<Config>({
     <>
       {config.title !== '' && <h2 className="wk-card-title">{config.title}</h2>}
       <ul className="wk-card-lines wk-links">
-        {config.links.map((one, i) => (
-          <li key={i}><a className="wk-link" href={pagePath(one.path)}>{one.label}</a></li>
-        ))}
+        {config.links.map((one, i) => {
+          const to = linkTo(one.path);
+          return <li key={i}><a className="wk-link" href={to.href} {...(to.away ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{one.label}</a></li>;
+        })}
       </ul>
     </>
   )

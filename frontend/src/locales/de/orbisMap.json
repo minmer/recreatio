@@ -70,6 +70,10 @@
     "whole": "Die ganze Welt",
     "begin": "Hier kannst du anfangen"
   },
+  "unread": {
+    "text": "Diese Welt konnte nicht geladen werden.",
+    "some": "Ein Teil dieser Welt konnte nicht geladen werden. Vielleicht fehlen Türme."
+  },
   "empty": {
     "text": "Diese Welt hat noch keine Türme.",
     "add": "Inhalt hinzufügen"

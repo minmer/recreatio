@@ -80,6 +80,22 @@ const ENTRY_KEYS: Readonly<Record<string, string>> = texts({
   needs: 'pagesJson.entry.needs'
 });
 
+/** 2026-12-29 — DER KURZE WEG: ein Dokument. Kein Rahmen, keine Grösse, keine Kennung; die Folge ist die Folge der Module. */
+export function documentExample(): Record<string, unknown> {
+  return {
+    format: PAGE_FORMAT,
+    version: 1,
+    title: t('pageDocEdit.json.example.title'),
+    lead: t('pageDocEdit.json.example.lead'),
+    mode: 'document',
+    modules: [
+      { kind: 'text', config: { title: t('pageDocEdit.json.example.newsTitle'), body: t('pageDocEdit.json.example.news').split('|') } },
+      { kind: 'hours', config: { title: '', body: t('pageDocEdit.json.example.hours').split('|') } },
+      { kind: 'contact', config: { title: '', address: t('pageDocEdit.json.example.address'), phone: '+48 600 000 000', email: 'office@example.org' } }
+    ]
+  };
+}
+
 /** Ein vollständiges Beispiel einer Seite — aus den Beispielen der Bausteine. */
 export function pageExample(): Record<string, unknown> {
   const sample = ['hero', 'plan', 'text', 'form'].map((kind) => partOf(kind)).filter((def): def is PartModule => def !== undefined);
@@ -206,6 +222,7 @@ export const PAGE_JSON: JsonNode = {
   text: PAGE_INTRO,
   inside: () => [
     textNode('page.keys', t('pagesJson.node.keys'), PAGE_KEYS),
+    textNode('page.document', t('pageDocEdit.json.title'), () => `${t('pageDocEdit.json.text')}\n\n${pretty(documentExample())}`),
     textNode('page.usage', t('pagesJson.node.usage'), PAGE_USAGE),
     textNode('page.texts', t('pagesJson.node.texts'), PAGE_TEXTS),
     textNode('page.appointments', t('pagesJson.node.appointments'), APPOINTMENTS_SECTION),
@@ -220,6 +237,7 @@ export const PAGE_JSON: JsonNode = {
     textNode('page.presentation', t('pagesJson.node.presentationExample'), () => pretty(presentationExample()))
   ],
   samples: () => [
+    { label: t('pageDocEdit.json.sample'), doc: documentExample },
     { label: t('pagesJson.sample.page'), doc: pageExample },
     { label: t('pagesJson.sample.presentation'), doc: presentationExample }
   ]

@@ -22,10 +22,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { loadPage, toDraft, type PageContent } from './page';
 import { InHeader } from '../ui/headerSlot';
-import { PageWhole } from './PageWhole';
-import { PageParts } from './PageParts';
-import { PagePresentation } from './presentation/PagePresentation';
-import { PageSlides } from './slides/PageSlides';
+import { isDocPage } from './doc/docModel';
 import { PersonAccessGate, PersonPicker, PersonProvider } from './pagePerson';
 import { NoAccess, PageAccessContext } from './pageAccess';
 import { PageLogicProvider } from './PageLogicView';
@@ -36,6 +33,7 @@ import { freshSeat, heldSeats, seatsExactly, seatsFor } from '../seats/seatKeep'
 import { heldProofs } from '../links/linkAccess';
 import { useHeldLinksStamp } from '../links/HeldLinkBar';
 import { WorkspaceError } from '../core/session';
+import { loadParts } from './parts/catalog';
 import { loadSite } from './site';
 import { pageSteps, viewPath } from '../routes';
 import { Icon } from '../ui/icons';
@@ -46,6 +44,16 @@ import { useT } from '../core/i18n';
 import { InLang } from './pageLang';
 import { PageHead, StyledPage } from './PageStyleView';
 import { gapOf } from './pageStyle';
+import { later as laterOf } from '../ui/later';
+
+/* 2026-12-29 — jede Gestalt der Seite erst, wenn eine Seite sie hat: ein Dokument lädt weder Raster noch Slajdy noch Präsentation. */
+const waiting = <Loading />;
+const PageWhole = laterOf(() => import('./PageWhole').then((m) => m.PageWhole), waiting);
+const PageParts = laterOf(() => import('./PageParts').then((m) => m.PageParts), waiting);
+const PagePresentation = laterOf(() => import('./presentation/PagePresentation').then((m) => m.PagePresentation), waiting);
+const PageSlides = laterOf(() => import('./slides/PageSlides').then((m) => m.PageSlides), waiting);
+const DocHead = laterOf(() => import('./doc/PageDoc').then((m) => m.DocHead), null);
+const DocParts = laterOf(() => import('./doc/PageDoc').then((m) => m.DocParts), waiting);
 
 /*
  * 2026-10-17 — DIE LEISTE EINES PLATZES (Bestätigen, Rozmowy, Kroki) nur, wenn
@@ -113,6 +121,8 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
     // der Dienst davor (`routes.localPath`).
     heldProofs()
       .then((links) => (host !== undefined ? loadSite(host, local ?? '', seats, links) : loadPage(path ?? '', seats, links)))
+      /* The kinds that stand on it come along, all at once, so the first picture is the page and nothing moves after it. */
+      .then(async (found) => { if (found !== null) await loadParts(found.parts.map((part) => part.kind)); return found; })
       .then((found) => { if (alive) setPage(found); })
       .catch((e) => {
         if (!alive) return;
@@ -126,6 +136,15 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
 
     return () => { alive = false; };
   }, [path, host, local, round, arrived, linksStamp]);
+
+  /* The tab, the history and a bookmark carry the name of the page. */
+  const tabName = page?.title?.trim() ?? '';
+  useEffect(() => {
+    if (tabName === '') return undefined;
+    const was = document.title;
+    document.title = tabName;
+    return () => { document.title = was; };
+  }, [tabName]);
 
   if (page === undefined) return <Loading />;
 
@@ -210,6 +229,8 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
 
   /* 2026-11-05 — DIE SPRACHE DER SEITE (`look.lang`): gesetzt, sieht jeder Besucher sie; sonst seine eigene. */
   const pageLook = readLook(page.theme);
+  /* 2026-12-29 — EIN DOKUMENT (`doc/docModel.ts`): dieselben Bausteine, in einer Folge gelesen. */
+  const isDoc = isDocPage(parts);
   return (
     <InLang lang={pageLook.lang} main>
     <WithSeat path={page.path}>
@@ -264,7 +285,8 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
           ) : (<>
           {/* 2026-11-06 — DER ENTWURF DER SEITE (`look.style`): Farben, Schrift, Titel und Band, Bausteine. */}
           <StyledPage style={pageLook.style}>
-          <PageHead title={page.title} lead={page.lead} style={pageLook.style} />
+          {isDoc ? <DocHead page={page} path={page.aliasOf ?? page.path} parts={parts} style={pageLook.style} />
+            : <PageHead title={page.title} lead={page.lead} style={pageLook.style} />}
 
           <SeatBar path={page.path} />
 
@@ -288,7 +310,7 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
                 Link führte. Was vom Formular erscheinen soll, legt die Kanzlei als
                 Baustein auf die Seite, an seine Stelle.
               */}
-              <PageParts parts={parts} gap={gapOf(pageLook.style)} />
+              {isDoc ? <DocParts parts={parts} path={page.aliasOf ?? page.path} name={page.title} /> : <PageParts parts={parts} gap={gapOf(pageLook.style)} />}
             </PersonAccessGate>
           </UntilConfirmed>
 

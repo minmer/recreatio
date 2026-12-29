@@ -48,6 +48,7 @@
  * ein Monat der Księga intencji auf einmal, mit Plan vor dem Speichern.
  */
 
+import { useHeld } from '../importPage/held';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
 import { loadAgenda, openAgenda, restoreOne } from '../calendar/agenda';
@@ -125,6 +126,8 @@ export function MassOffice({ who, trail = [], heading = false }: {
   const [cancelling, setCancelling] = useState<OfficeMass | null>(null);
   /* 2026-10-29 — „Import i eksport (JSON)" offen. */
   const [json, setJson] = useState(false);
+  const held = useHeld();
+  useEffect(() => { if (held?.id === 'masses') setJson(true); }, [held]);
   const [allCalendars, setAllCalendars] = useState<readonly CalendarRow[]>([]);
 
   /* Einmal zur Messe aus der Adresse gesprungen — danach bewegt man sich selbst. */

@@ -18,6 +18,7 @@
  * gathers the facts, `whoReadsNow(areaId)` gives what is already known in this tab.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import type { AreaRow, Member } from '../areas/area';
 import { t, type T } from '../core/i18n';
 import { keysFor } from '../core/ringOf';
@@ -334,3 +335,8 @@ async function gather(areaId: string): Promise<ReaderFacts> {
 
   return factsOf({ area, areaId, members, names, mine, holders: named, seats, joined });
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  kept.clear(); known.clear();
+});

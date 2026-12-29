@@ -67,8 +67,16 @@ const subscribe = (fn: () => void) => {
 
 /** Die Dateien einer Sprache eintragen (der Lader in `src/locales/`, die Prüfskripte in Node). */
 export function registerLang(lang: Lang, files: Record<string, Dictionary>): void {
-  S.dicts[lang] = { ...(S.dicts[lang] ?? {}), ...files };
-  notify();
+  const had = S.dicts[lang] !== undefined;
+  const dicts: Record<string, Dictionary> = { ...(S.dicts[lang] ?? {}) };
+  /* A build brings a file in pieces (one first name after another), so a file is added to and not replaced. */
+  for (const [name, words] of Object.entries(files)) dicts[name] = { ...dicts[name], ...words };
+  S.dicts[lang] = dicts;
+  /*
+   * More words of a language that is there already belong to a chunk nobody has seen yet: what stands on the screen says the same as before.
+   * A new `t` for all of it would start every effect that depends on `t` again (lists asked twice, a form being filled in set back).
+   */
+  if (!had || P.source === null || (W.__recreatioMisses?.size ?? 0) > 0) notify();
 }
 
 /** Wer die Dateien einer Sprache holt (`src/locales/index.ts`). */
@@ -78,8 +86,66 @@ export function setLangLoader(loader: (lang: Lang) => Promise<Record<string, Dic
 
 export const langLoaded = (lang: Lang): boolean => S.dicts[lang] !== undefined;
 
+/* -- A build loads the words in parts (vite.words.ts) ------------------------ */
+
+type WordsSource = (lang: Lang, part: string) => Promise<Record<string, Dictionary>>;
+interface Parts {
+  source: WordsSource | null;
+  /** The languages somebody asked for: every chunk opened waits for its words in all of them. */
+  asked: Set<Lang>;
+  done: Partial<Record<Lang, Set<string>>>;
+  pending: Map<string, Promise<Record<string, Dictionary>>>;
+}
+const W = globalThis as {
+  __recreatioParts?: Parts;
+  /** The parts needed by the chunks evaluated or opened so far. */
+  __recreatioWords?: string[];
+  /** What every `import()` of a build goes through: the words first, then the module. */
+  __recreatioImport?: <M>(parts: readonly string[], load: () => Promise<M>) => Promise<M>;
+  /** Keys asked for without words — the weight check expects none. */
+  __recreatioMisses?: Set<string>;
+};
+const P: Parts = (W.__recreatioParts ??= { source: null, asked: new Set(), done: {}, pending: new Map() });
+
+const missing = (lang: Lang): string[] => [...new Set(W.__recreatioWords ?? [])].filter((part) => !P.done[lang]?.has(part));
+
+async function fillWords(lang: Lang): Promise<void> {
+  const source = P.source!;
+  for (let parts = missing(lang); parts.length > 0 || !langLoaded(lang); parts = missing(lang)) {
+    const got = await Promise.all(parts.map((part) => {
+      const key = `${lang}/${part}`;
+      let one = P.pending.get(key);
+      if (one === undefined) {
+        one = source(lang, part);
+        P.pending.set(key, one);
+        one.catch(() => P.pending.delete(key));
+      }
+      return one;
+    }));
+    const done = (P.done[lang] ??= new Set());
+    for (const part of parts) done.add(part);
+    const files: Record<string, Dictionary> = {};
+    for (const part of got) for (const [name, words] of Object.entries(part)) files[name] = { ...files[name], ...words };
+    registerLang(lang, files);
+  }
+}
+
+export function setWordsSource(source: WordsSource): void {
+  P.source = source;
+  W.__recreatioImport = <M,>(parts: readonly string[], load: () => Promise<M>): Promise<M> => {
+    (W.__recreatioWords ??= []).push(...parts);
+    const wait = [...P.asked].filter((lang) => missing(lang).length > 0);
+    return wait.length === 0 ? load() : Promise.all(wait.map(fillWords)).then(load);
+  };
+}
+
 /** Eine Sprache laden — einmal; danach sofort. */
 export function loadLang(lang: Lang): Promise<void> {
+  if (P.source !== null) {
+    P.asked.add(lang);
+    if (langLoaded(lang) && missing(lang).length === 0) return Promise.resolve();
+    return fillWords(lang).catch(() => undefined);
+  }
   if (langLoaded(lang)) return Promise.resolve();
   const had = S.loading[lang];
   if (had !== undefined) return had;
@@ -289,7 +355,7 @@ export function tIn(lang: Lang, key: string, params?: Params): string {
   let msg = find(lang, key);
   let from = lang;
   if (msg === undefined && lang !== DEFAULT_LANG) { msg = find(DEFAULT_LANG, key); from = DEFAULT_LANG; }
-  if (msg === undefined) return key;
+  if (msg === undefined) { if (P.source !== null && langLoaded(lang)) (W.__recreatioMisses ??= new Set()).add(key); return key; }
   if (typeof msg !== 'string') {
     const n = typeof params?.count === 'number' ? params.count : Number(params?.count ?? NaN);
     const form = Number.isFinite(n) ? msg[pluralOf(from, n)] ?? msg.other : msg.other;

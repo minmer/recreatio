@@ -1,8 +1,8 @@
 {
   "linkLabel": "Dołącz do klasy {name}",
   "err": {
-    "deleteUses": "Klasa ma bazę wiedzy używaną gdzie indziej — usuń ją na stronie obszaru klasy (Ustawienia).",
-    "cannotShare": "Udostępnić tę bazę klasie może tylko ktoś, kto może wpuszczać do jej obszaru — albo baza musi być publiczna. Zapytaj osobę, która prowadzi bazę.",
+    "deleteUses": "Klasa ma bazę wiedzy używaną gdzie indziej — usuń ją na stronie grupy klasy (Ustawienia).",
+    "cannotShare": "Udostępnić tę bazę klasie może tylko ktoś, kto może wpuszczać do jej grupy — albo baza musi być publiczna. Zapytaj osobę, która prowadzi bazę.",
     "noStudents": "Ta klasa nie ma roli uczniów.",
     "noBase": "Ta klasa nie ma bazy wiedzy.",
     "failed": "Nie udało się. Spróbuj za chwilę."
@@ -79,7 +79,7 @@
   "tab": {
     "needAccount": "Klasy wymagają konta.",
     "lede": "Klasa uczy się tej bazy razem. Utwórz klasę — albo użyj tej bazy w grupie, którą prowadzisz — i pokaż uczniom kod QR: dołączają z kontem albo bez, a Ty i każdy inny nauczyciel klasy widzicie tu ich postępy.",
-    "cannot": "Nie możesz udostępnić tej bazy klasie: może to tylko ktoś, kto wpuszcza do jej obszaru (albo baza musi być publiczna).",
+    "cannot": "Nie możesz udostępnić tej bazy klasie: może to tylko ktoś, kto wpuszcza do jej grupy (albo baza musi być publiczna).",
     "empty": "Nie ma jeszcze klasy. Utwórz ją — potem pokaż kod QR.",
     "newClass": "Nowa klasa",
     "attachLede": "Grupy, które prowadzisz i w których ktoś się uczy:",
@@ -109,7 +109,7 @@
     "closeAsk": "Zamknąć dołączanie?",
     "closeSays": "Nikt nowy nie dołączy z tym kodem. Wszyscy, którzy już dołączyli, zostają. Nowy kod możesz utworzyć później.",
     "asStudent": "Zobacz jako uczeń",
-    "area": "Obszar klasy",
+    "area": "Grupa klasy",
     "showQr": "Pokaż kod QR",
     "open": "Otwórz znowu dołączanie",
     "progress": "Postępy uczniów",
@@ -200,10 +200,10 @@
       "finished": "zakończona",
       "closed": "zamknięta"
     },
-    "noController": "Nikt nie odpowiada za dane tej klasy (administrator danych) — dlatego nikt nie może do niej dołączyć. Ustaw go w ustawieniach obszaru klasy albo raz w obszarze bazy wiedzy (klasy go dziedziczą).",
+    "noController": "Nikt nie odpowiada za dane tej klasy (administrator danych) — dlatego nikt nie może do niej dołączyć. Ustaw go w ustawieniach grupy klasy albo raz w grupie bazy wiedzy (klasy go dziedziczą).",
     "setController": "Ustaw administratora danych",
-    "noControllerMove": "Ta klasa leży poza obszarem bazy wiedzy, więc nie przejmuje jego administratora danych — dlatego nikt nie może do niej dołączyć. Przenieś ją do obszaru bazy (jednym kliknięciem) albo ustaw administratora w samej klasie.",
-    "moveUnder": "Przenieś klasę do obszaru bazy"
+    "noControllerMove": "Ta klasa leży poza grupą bazy wiedzy, więc nie przejmuje jej administratora danych — dlatego nikt nie może do niej dołączyć. Przenieś ją do grupy bazy (jednym kliknięciem) albo ustaw administratora w samej klasie.",
+    "moveUnder": "Przenieś klasę do grupy bazy"
   },
   "roster": {
     "lede": "Wszyscy w klasie. Kto nie ma konta, wchodzi swoim własnym linkiem — gdy go zgubi, pokaż mu go jeszcze raz albo daj nowy.",
@@ -225,7 +225,7 @@
     "removeAsk": "Usunąć osobę {name} z klasy?",
     "removeSays": "Jej link przestanie działać. Jej dotychczasowe odpowiedzi zostają w postępach klasy.",
     "accountSays": "Ma konto — wchodzi, logując się. Link nie jest potrzebny.",
-    "noKey": "Nie mogę otworzyć klucza tej osoby (brak klucza obszaru klasy na tym urządzeniu).",
+    "noKey": "Nie mogę otworzyć klucza tej osoby (brak klucza grupy klasy na tym urządzeniu).",
     "noOldLink": "Tego linku nie da się już odczytać — daj nowy link."
   },
   "session": {
@@ -239,7 +239,7 @@
     "hide": "Zwiń",
     "joining": "Dołączanie do sesji…",
     "forClass": "Dla klasy",
-    "noClass": "— bez klasy (wybierz obszar) —",
+    "noClass": "— bez klasy (wybierz grupę) —",
     "forClassSays": "Sesja odbywa się w klasie „{name}\": każdy uczeń klasy zobaczy ją na stronie klasy i jest w niej bez kodu. Kod albo link są potrzebne tylko innym.",
     "forClassTag": "klasa {name}",
     "newForClass": "Nowa sesja dla klasy",

@@ -1,0 +1,110 @@
+{
+  "links": {
+    "title": "Do tego terminu",
+    "page": "Strona grupy",
+    "conversation": "Rozmowa: {name}",
+    "topic": "Rozmowa: {name} · temat „{topic}”",
+    "form": "Formularz: {name}",
+    "leave": "Wyjść bez zapisywania? To, co tu zmieniłeś, przepadnie."
+  },
+  "create": {
+    "appointment": "Termin",
+    "task": "Zadanie",
+    "conversation": "Rozmowa",
+    "page": "Strona",
+    "event": "Wydarzenie",
+    "group": "Grupa z rozmową i linkiem",
+    "form": "Formularz",
+    "more": "Więcej…",
+    "blueprint": "Grupa z gotowego układu",
+    "emptyGroup": "Pusta grupa",
+    "course": "Kurs do nauki",
+    "school": "Szkoła z klasami",
+    "import": "Import",
+    "headPlan": "Plan",
+    "headWrite": "Rozmowa i strona",
+    "headGather": "Zbierz ludzi",
+    "headRare": "Rzadziej"
+  },
+  "tools": {
+    "title": "Więcej narzędzi",
+    "sub": "Moduły, adresy, przeniesienie danych i podobne",
+    "intro": "To, czego potrzeba tylko czasem.",
+    "modules": "Wszystkie moduły twoich stron i formularzy",
+    "addresses": "Adresy i domeny twoich stron",
+    "lamps": "Lampy sygnałowe przez Bluetooth",
+    "transfer": "Przenieś dane ze starszej wersji",
+    "learnOnly": "Mały widok tylko do nauki",
+    "sprawy": "Zgłoszenia i pytania, które czekają na twoją decyzję"
+  },
+  "account": {
+    "storageSub": "Kopie i pliki, które trzyma to urządzenie",
+    "aiSub": "Dostęp tylko do odczytu dla twojego asystenta",
+    "importSub": "Wczytaj plik od twojego asystenta"
+  },
+  "keys": {
+    "people": {
+      "one": "{count} osoba czeka na wpuszczenie: {name}",
+      "few": "{count} osoby czekają na wpuszczenie: {name}",
+      "many": "{count} osób czeka na wpuszczenie: {name}",
+      "other": "{count} osoby czeka na wpuszczenie: {name}"
+    },
+    "places": "Ktoś czeka na wpuszczenie: {name}",
+    "locked": "Twój klucz nie jest tu otwarty. Zaloguj się ponownie hasłem.",
+    "noRole": "Twoje konto nie ma tu roli, która może przekazać klucz. Musi to zrobić inny prowadzący.",
+    "noOpen": "To urządzenie nie otworzy ich miejsca. Musi to zrobić inny prowadzący grupę.",
+    "failed": "Nie udało się: {why}"
+  },
+  "remarks": {
+    "count": {
+      "one": "{count} otwarta uwaga",
+      "few": "{count} otwarte uwagi",
+      "many": "{count} otwartych uwag",
+      "other": "{count} otwartej uwagi"
+    },
+    "title": "Otwarte uwagi",
+    "empty": "Nie ma otwartych uwag.",
+    "goTo": "Pokaż wpis",
+    "noText": "Bez treści"
+  },
+  "calendar": {
+    "archived": {
+      "one": "{count} zarchiwizowany kalendarz",
+      "few": "{count} zarchiwizowane kalendarze",
+      "many": "{count} zarchiwizowanych kalendarzy",
+      "other": "{count} zarchiwizowanego kalendarza"
+    },
+    "restore": "Przywróć",
+    "restoreFailed": "Nie udało się przywrócić kalendarza.",
+    "pickFor": "Do którego kalendarza jest ten import?",
+    "noneFor": "Potrzebny jest kalendarz, w którym możesz pisać. Najpierw załóż go w „Kalendarzach”."
+  },
+  "place": {
+    "nav": {
+      "time": "Kalendarz",
+      "messages": "Wiadomości",
+      "people": "Osoby",
+      "groups": "Grupy"
+    },
+    "calendar": "Kalendarz",
+    "tasks": "Zadania",
+    "bookings": "Rezerwacje",
+    "masses": "Msze",
+    "chat": "Rozmowy",
+    "sms": "SMS",
+    "everybody": "Wszyscy",
+    "phone": "Telefon",
+    "register": "Kartoteka",
+    "all": "Wszystkie grupy",
+    "communities": "Wspólnoty",
+    "roles": "Role"
+  },
+  "requests": {
+    "count": {
+      "one": "{count} osoba prosi o przyjęcie",
+      "few": "{count} osoby proszą o przyjęcie",
+      "many": "{count} osób prosi o przyjęcie",
+      "other": "{count} osoby proszą o przyjęcie"
+    }
+  }
+}

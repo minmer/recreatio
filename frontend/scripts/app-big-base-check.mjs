@@ -62,7 +62,7 @@ check('A a seat too', [(await A.loadSeatEntries('T', 'L', null)).entries.length,
 serve(() => json({ now: 'n', next: '7_b', entries: [] }));
 check('A a service that goes round in circles is stopped', (await thrown(() => A.loadEntries('L', null))) !== null && asked.length < 5);
 serve((url, init, n) => (n === 1 ? json(pages['']) : json({ error: 'x', traceId: 'T-1', code: 'dbTimeout', nothingSaved: false }, 500)));
-check('A half of the pages is no answer', (await thrown(() => A.loadEntries('L', null)))?.message, 'The database took too long to answer. Report code: T-1');
+check('A half of the pages is no answer', (await thrown(() => A.loadEntries('L', null)))?.message, 'The database took too long to answer. Error code: T-1');
 
 /* -- B: what a failed save says ------------------------------------------------------------------------------------ */
 const entries = [{ entryId: 'a', kind: 'question', epoch: 1, sealed: 'x', version: 0 }];
@@ -71,10 +71,10 @@ const fault = (body) => () => json({ error: 'Błąd usługi.', traceId: 'T-2', .
 const FULL = { error: 'po polsku', verdict: 'full', library: 'L', now: 49900, after: 200123, max: 200000 };
 const UNSURE = ' It is not known whether this was saved: either all of it was, or none of it. Reload the page and look before you save it again.';
 for (const [code, words] of Object.entries({ dbTimeout: 'The database took too long to answer.', dbBusy: 'The database is busy with another save. Please try again in a moment.', dbFull: 'There is no space left in the database. The administrator has to make room first.', dbUnreachable: 'The service cannot reach its database right now. Please try again in a few minutes.', memory: 'The service ran out of memory for this task.' }))
-  check(`B ${code}: in words, with the code for the log`, await save(fault({ code, nothingSaved: true })), [null, `${words} Report code: T-2`]);
-check('B a failure without a name, nothing saved', await save(fault({ code: null, nothingSaved: true })), [null, 'Service error. Please try again. Report code: T-2']);
-check('B a word nobody knows (and none from the prototype) is a failure without a name', [(await save(fault({ code: 'toString', nothingSaved: true })))[1], (await save(fault({ code: 'new', nothingSaved: true })))[1]], Array(2).fill('Service error. Please try again. Report code: T-2'));
-check('B the service does not know whether it was saved: neither do we', await save(fault({ code: 'dbTimeout', nothingSaved: false })), ['unsure', `The database took too long to answer. Report code: T-2${UNSURE}`]);
+  check(`B ${code}: in words, with the code for the log`, await save(fault({ code, nothingSaved: true })), [null, `${words} Error code: T-2`]);
+check('B a failure without a name, nothing saved', await save(fault({ code: null, nothingSaved: true })), [null, 'Service error. Please try again. Error code: T-2']);
+check('B a word nobody knows (and none from the prototype) is a failure without a name', [(await save(fault({ code: 'toString', nothingSaved: true })))[1], (await save(fault({ code: 'new', nothingSaved: true })))[1]], Array(2).fill('Service error. Please try again. Error code: T-2'));
+check('B the service does not know whether it was saved: neither do we', await save(fault({ code: 'dbTimeout', nothingSaved: false })), ['unsure', `The database took too long to answer. Error code: T-2${UNSURE}`]);
 check('B an older service says nothing about it: the same', (await save(fault({})))[0], 'unsure');
 check('B no answer at all: the same', await save(() => { throw new TypeError('offline'); }), ['unsure', `Could not connect to the service.${UNSURE}`]);
 check('B the library is full: its numbers', await save(() => json(FULL, 400)), ['full', 'Nothing was saved: this library holds 49,900 entries and would hold 200,123 after this save. The limit is 200,000.']);

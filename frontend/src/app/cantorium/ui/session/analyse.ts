@@ -10,6 +10,7 @@
  *   useAnalysisState(takeId)             'queued' | 'running' | 'done' | 'failed' | 'unavailable' | null (not started in this tab).
  */
 
+import { forgetOnLeaving } from '../../../core/leaving';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { LibraryStore } from '../../../library/libraryStore';
 import type { Judgement } from '../../analysis/verdict';
@@ -75,3 +76,8 @@ const subscribe = (fn: () => void): (() => void) => { listeners.add(fn); return 
 export function useAnalysisState(takeId: string): AnalysisState | null {
   return useSyncExternalStore(subscribe, () => states.get(takeId) ?? null, () => null);
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  states.clear();
+});

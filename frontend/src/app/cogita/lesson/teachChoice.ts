@@ -4,6 +4,7 @@
  * 2026-12-26 — ein eigenes, kleines Modul: wer nur liest, ob geleitet wird, lädt die Werkzeuge der Klasse nicht mit.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { useSyncExternalStore } from 'react';
 
 const MODE = (libraryId: string) => `recreatio:cogita:teach:${libraryId}`;
@@ -21,3 +22,8 @@ export function setTeachChoice(libraryId: string, m: 'lead' | 'learn'): void {
 export function useTeachChoice(libraryId: string): 'lead' | 'learn' {
   return useSyncExternalStore((l) => { teachListeners.add(l); return () => { teachListeners.delete(l); }; }, () => teachOf(libraryId), () => teachOf(libraryId));
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  teachNow.clear();
+});

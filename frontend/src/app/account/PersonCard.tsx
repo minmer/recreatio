@@ -31,7 +31,10 @@ import { PostalInput } from '../registry/PostalInput';
 import { toast } from '../ui/dialogs';
 import { useT } from '../core/i18n';
 
-export function PersonCard({ roleId, ring }: { roleId: string; ring: Ring }) {
+/** What the closed row of „Moje dane" says: how many are filled — and what must not wait for unfolding. */
+export interface PersonSummary { readonly filled: number | null; readonly publicReleases: number; readonly failed: string | null }
+
+export function PersonCard({ roleId, ring, onSummary }: { roleId: string; ring: Ring; onSummary?: (summary: PersonSummary) => void }) {
   const [values, setValues] = useState<Map<PersonField, string>>(new Map());
   const [releases, setReleases] = useState<readonly Release[]>([]);
   const [areas, setAreas] = useState<readonly AreaRow[]>([]);
@@ -45,6 +48,7 @@ export function PersonCard({ roleId, ring }: { roleId: string; ring: Ring }) {
       setValues(await openMine(roleId, ring, mine.values));
       setReleases(mine.releases);
       setAreas((await loadAreas()).areas);
+      setRead(true);
       setFailed(null);
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('account.card.loadFailed'));
@@ -52,6 +56,11 @@ export function PersonCard({ roleId, ring }: { roleId: string; ring: Ring }) {
   }, [roleId, ring, t]);
 
   useEffect(() => { void look(); }, [look]);
+
+  const [read, setRead] = useState(false);
+  const publicReleases = releases.filter((r) => r.underPublicKey === true).length;
+  const filled = read ? PERSON_FIELDS.filter((field) => values.has(field)).length : null;
+  useEffect(() => { onSummary?.({ filled, publicReleases, failed }); }, [onSummary, filled, publicReleases, failed]);
 
   const act = async (what: string, todo: () => Promise<unknown>) => {
     setBusy(what);
@@ -69,12 +78,10 @@ export function PersonCard({ roleId, ring }: { roleId: string; ring: Ring }) {
 
   return (
     <>
-      <h2 className="wk-h2">{t('account.page.myData')}</h2>
-
       <p className="wk-hint">{t('account.card.lead')}</p>
 
       {failed !== null && <p className="wk-error">{failed}</p>}
-      {busy !== null && <p className="wk-hint">{busy}</p>}
+      {busy !== null && <p className="wk-row-side" role="status">{busy}</p>}
 
       <ul className="wk-list">
         {PERSON_FIELDS.map((field) => (

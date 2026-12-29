@@ -51,7 +51,7 @@ export function GoalPick({ session, onDone, onCancel }: { readonly session: Sess
     <section className="ort-picker" data-ort-picker="">
       <h2 ref={heading} tabIndex={-1} className="wk-h2">{t('orbisTree.pick.title')}</h2>
       <p className="orl-lede">{t('orbisTree.pick.says')}</p>
-      {world.towers.size === 0 ? <p className="wk-note">{t('orbisMap.empty.text')}</p> : (
+      {world.towers.size === 0 ? <p className="wk-note">{t(session.unread != null ? 'orbisMap.unread.text' : 'orbisMap.empty.text')}</p> : (
         <>
           <fieldset className="ort-fieldset">
             <legend className="wk-h3">{t('orbisTree.pick.regions')}</legend>

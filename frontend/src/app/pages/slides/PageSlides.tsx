@@ -28,11 +28,13 @@ import type { DraftPart } from '../page';
 import { partSize, text } from '../part';
 import { usePageLogic } from '../pageLogic';
 import { PreviewControlContext } from '../previewControl';
-import { partLabel, partOf } from '../parts/registry';
+import { partOf } from '../parts/catalog';
 import { SlideDeck, type DeckActor, type DeckSlide } from './SlideDeck';
 import { COVER_KEY, readSlide, type SlideCompanion, type StageFrame } from './slides';
 import { deckOf, type Look } from './slideLook';
 import { BLOCKED_KIND } from '../../reports/reportPath';
+import { slideLabelOf } from './slideLabel';
+export { slideLabelOf };
 import { useT } from '../../core/i18n';
 import { InLang } from '../pageLang';
 import { langOfLayout } from '../layout';
@@ -40,9 +42,6 @@ import { langOfLayout } from '../layout';
 /** Diese Arten brauchen Breite — ein Kalender in 52 rem ist ein gequetschter Kalender. */
 const WIDE = new Set(['calendar', 'masses', 'slots', 'chat', 'form', 'hero', 'shortinfos', 'plan', 'map', 'costs', 'people', 'gallery', 'writing', 'writings', 'sermons', 'sermon-showcase', 'quotes']);
 
-/** Wie ein Slajd im Menü heisst: sein eigener Name, sonst der Titel des Bausteins, sonst seine Art. */
-export const slideLabelOf = (part: DraftPart): string =>
-  readSlide(part.layout).label || text(part.config, 'title') || partLabel(part.kind);
 
 /**
  * 0107 — WIE DIE BAUSTEINE AUF DIE SLAJDY FALLEN: eigene Slajdy, Begleiter

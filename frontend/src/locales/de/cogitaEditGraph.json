@@ -55,7 +55,7 @@
     "add": "+ Möglichkeit"
   },
   "media": {
-    "noKey": "Du hast den Schlüssel dieses Bereichs nicht.",
+    "noKey": "Du hast den Schlüssel dieser Gruppe nicht.",
     "uploadFailed": "Die Datei ließ sich nicht hochladen.",
     "remove": "Datei entfernen",
     "uploading": "Wird hochgeladen…"

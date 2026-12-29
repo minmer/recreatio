@@ -52,8 +52,7 @@
     "title": "Dodaj",
     "recording": "Nagranie",
     "text": "Tekst",
-    "import": "Import",
-    "tools": "Rodzaje tekstów, reguły, szablony, import i eksport, kosz i ustawienia są wyżej w Narzędziach."
+    "import": "Import"
   },
   "unread": {
     "one": "Jeszcze nieczytane: {count}",
@@ -90,11 +89,11 @@
       "group": "Grupa",
       "all": "Wszyscy"
     },
-    "edition": "Inni dostają wydanie w Scriptorium tego obszaru; oryginał zostaje tu z Twoimi notatkami.",
+    "edition": "Inni dostają wydanie w Scriptorium tej grupy; oryginał zostaje tu z Twoimi notatkami.",
     "confirm": "Gotowe",
     "done": "Gotowe. Stoi teraz na półce w części Bibliotheca.",
     "doneEdition": "Gotowe. Sprawdź wydanie i opublikuj je.",
-    "noPublic": "Gotowe, dla Ciebie. Nie ma Scriptorium w publicznym obszarze, w którym piszesz.",
+    "noPublic": "Gotowe, dla Ciebie. Nie ma Scriptorium w publicznej grupie, w której piszesz.",
     "noGroup": "Gotowe, dla Ciebie. Nie ma Scriptorium grupy, w którym piszesz.",
     "failed": "Nie udało się zakończyć.",
     "cannot": "Nie da się tego tu zakończyć: oryginał tej nowej wersji nie jest otwarty.",

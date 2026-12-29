@@ -271,7 +271,7 @@ export function Modules({ who, trail, forms = false }: { who: Who; trail: readon
 
         <Unused modules={all} busy={busy !== null} onAct={act} />
 
-        <ul className="wk-box wk-kind-list" aria-label={t('modules.page.kinds')}>
+        <ul className="wk-box wk-module-kinds" aria-label={t('modules.page.kinds')}>
           {/* 2026-10-22 (Schritt 10) — ein ausgemusterter Baustein nur, solange es ihn noch gibt. */}
           {PARTS.filter((one) => one.retired === undefined || all.some((m) => m.kind === one.kind)).map((one) => {
             const count = all.filter((m) => m.kind === one.kind).length;
@@ -406,6 +406,8 @@ function ModulePage({ module: row, areas, who, busy, onAct, onReload, onList }: 
   const t = useT();
   /* 0094 — das JSON ist der erweiterte Weg (bei einem Formular der der Formulare). */
   /* Eine Zeile Angaben statt einer Reihe „RODZAJ / NA STRONACH / ZGŁOSZEŃ". */
+  const group = row.kind !== 'form' || row.areaId === null ? undefined
+    : areas.find((a) => a.areaId === row.areaId && a.myLevel !== null && a.personal !== true && (a.ownChat ?? null) === null);
   const facts = [
     row.kind === 'form' ? (row.areaName ?? null) : partLabel(row.kind),
     row.usedOnPages === 0 ? t('modules.page.noPage') : t('modules.page.onPages', { count: row.usedOnPages }),
@@ -418,6 +420,8 @@ function ModulePage({ module: row, areas, who, busy, onAct, onReload, onList }: 
         title={row.name}
         badge={row.kind === 'form' && row.closed ? <span className="wk-tag">{t('modules.page.closed')}</span> : row.kind === 'form' ? <span className="wk-tag wk-tag-open">{t('modules.page.open')}</span> : undefined}
         meta={facts.join(' · ')}
+        /* 2026-12-29 — the entrance of its group (`groupspace/`): whoever came from there finds the way back. */
+        actions={group === undefined ? undefined : <a className="wk-btn wk-btn-line" href={`#/moje/${encodeURIComponent(group.areaId)}`} data-form-group="">{t('modules.page.toGroup')}</a>}
       />
 
       {/* -- Was er ist ----------------------------------------------------- */}

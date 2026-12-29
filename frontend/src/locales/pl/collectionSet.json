@@ -2,7 +2,7 @@
   "err": {
     "format": "To nie jest zestaw zbiorów: \"format\" musi mieć wartość \"{format}\".",
     "version": "\"version\" musi wynosić 1.",
-    "name": "Zestaw potrzebuje \"name\" (zapamiętuje, do którego obszaru trafia każdy krąg).",
+    "name": "Zestaw potrzebuje \"name\" (zapamiętuje, do której grupy trafia każdy krąg).",
     "noCircles": "\"circles\" jest puste.",
     "circleId": "Krąg {n}: brak \"id\".",
     "circleTwice": "Krąg \"{id}\" występuje dwa razy.",
@@ -38,7 +38,7 @@
       "other": "{count} pliku nie wymienia żadna część i nie zostanie przesłany: {list}"
     }
   },
-  "description": "Zestaw kręgów w jednym pliku: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [id szerszych kręgów]}], \"parts\": [{\"circle\", \"part\": jedno z {parts}, \"document\": dokument, który przyjmuje własny import tej części, albo w ZIP ścieżka jego pliku}]}. Plik nigdy nie nazywa obszaru: osoba raz przypisuje każdy krąg do jednego ze swoich obszarów, a aplikacja zapamiętuje to na następny import tego samego zestawu. Brakujący tam zbiór powstaje z deklaracją przynależności. Nazwy (\"@name\", [[słowa|@name]]) obowiązują w całym pliku: część może używać nazw swojego kręgu lub szerszego, nigdy węższego — to zatrzymuje import. Węższy krąg uzupełnia rzecz szerszego wpisem rodzaju \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@nazwa rzeczy\", \"fields\": {…}, \"items\": {lista: [punkty]}, \"fill\": {\"nazwa miejsca\": \"słowa\"}, \"note\": \"…\"}}; otwarte miejsce w szerszym tekście: ::: pominięte {miejsce=\"nazwa miejsca\" powód=\"…\"} z opisem w środku. Pliki z ZIP-a są przesyłane w tym samym przebiegu: plik trafia tylko do kręgu, którego dokument go wymienia (\"package\": \"ścieżka w ZIP-ie\"); wymieniony w dwóch kręgach — każdy zbiór dostaje własną kopię; plik, którego nikt nie wymienia, jest wypisany i nie jest przesyłany; brakujące nagrania można wybrać później tym samym importem. Baza wiedzy jest zapisywana przed tekstami, więc ich odnośniki \"@@handle:@name\" ją znajdują. Ponowny import tego samego pliku dodaje tylko to, czego brakuje; jedno cofnięcie cofa cały zestaw, także pliki.",
+  "description": "Zestaw kręgów w jednym pliku: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [id szerszych kręgów]}], \"parts\": [{\"circle\", \"part\": jedno z {parts}, \"document\": dokument, który przyjmuje własny import tej części, albo w ZIP ścieżka jego pliku}]}. Plik nigdy nie nazywa grupy: osoba raz przypisuje każdy krąg do jednej ze swoich grup, a aplikacja zapamiętuje to na następny import tego samego zestawu. Brakujący tam zbiór powstaje z deklaracją przynależności. Nazwy (\"@name\", [[słowa|@name]]) obowiązują w całym pliku: część może używać nazw swojego kręgu lub szerszego, nigdy węższego — to zatrzymuje import. Węższy krąg uzupełnia rzecz szerszego wpisem rodzaju \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@nazwa rzeczy\", \"fields\": {…}, \"items\": {lista: [punkty]}, \"fill\": {\"nazwa miejsca\": \"słowa\"}, \"note\": \"…\"}}; otwarte miejsce w szerszym tekście: ::: pominięte {miejsce=\"nazwa miejsca\" powód=\"…\"} z opisem w środku. Pliki z ZIP-a są przesyłane w tym samym przebiegu: plik trafia tylko do kręgu, którego dokument go wymienia (\"package\": \"ścieżka w ZIP-ie\"); wymieniony w dwóch kręgach — każdy zbiór dostaje własną kopię; plik, którego nikt nie wymienia, jest wypisany i nie jest przesyłany; brakujące nagrania można wybrać później tym samym importem. Baza wiedzy jest zapisywana przed tekstami, więc ich odnośniki \"@@handle:@name\" ją znajdują. Ponowny import tego samego pliku dodaje tylko to, czego brakuje; jedno cofnięcie cofa cały zestaw, także pliki.",
   "suggest": {
     "public": "wszyscy",
     "members": "członkowie",
@@ -50,11 +50,11 @@
     "file": "Plik",
     "noHead": "W ZIP brakuje collection-set.json.",
     "zipMissing": "W ZIP brakuje pliku \"{path}\".",
-    "circleArea": "„{name}” (proponowani czytelnicy: {suggest}) trafia do obszaru",
-    "chooseArea": "— wybierz obszar —",
-    "newArea": "Nowy obszar tworzy się jak zawsze w Obszarach.",
+    "circleArea": "„{name}” (proponowani czytelnicy: {suggest}) trafia do grupy",
+    "chooseArea": "— wybierz grupę —",
+    "newArea": "Nową grupę tworzy się jak zawsze w Grupach.",
     "preview": "Pokaż, co dokąd trafia",
-    "willCreate": "Zbiór powstanie w tym obszarze, z deklaracją przynależności.",
+    "willCreate": "Zbiór powstanie w tej grupie, z deklaracją przynależności.",
     "liturgyLine": "Dokument liturgii, sprawdzany i zapisywany jak w imporcie Liturgii.",
     "othersRead": "czytają to inni",
     "onlyMe": "czytam tylko ja",
@@ -105,7 +105,7 @@
       "many": "{count} wpisów nie ma stałej nazwy („temat/nazwa”): następny import ich nie rozpozna i dodałby je jeszcze raz.",
       "other": "{count} wpisu nie ma stałej nazwy („temat/nazwa”): następny import ich nie rozpozna i dodałby je jeszcze raz."
     },
-    "publicArea": "Ten obszar jest publiczny, więc nowa baza wiedzy byłaby od razu otwarta dla gości. Wybierz obszar niepubliczny albo najpierw sam utwórz bazę w tym obszarze."
+    "publicArea": "Ta grupa jest publiczna, więc nowa baza wiedzy byłaby od razu otwarta dla gości. Wybierz grupę niepubliczną albo najpierw sam utwórz bazę w tej grupie."
   },
   "files": {
     "notJson": "„{name}” nie jest poprawnym plikiem JSON.",

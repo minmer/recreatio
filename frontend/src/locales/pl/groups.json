@@ -44,6 +44,8 @@
     "what": "Co dostaje grupa",
     "roles": "Role",
     "learns": "uczy się",
+    "also": "Także wejście dla roli: {name}",
+    "alsoReads": "Także wejście dla roli: {name}. Będą wtedy czytać też rozmowę grupy.",
     "link": {
       "one": "link do dołączenia, ważny {count} dzień",
       "few": "link do dołączenia, ważny {count} dni",
@@ -62,7 +64,10 @@
     "creating": "Tworzenie…",
     "failed": "Grupa nie powstała: {why} Nic nie zostało.",
     "unknown": "nieznany błąd.",
-    "waits": "czeka, aż ktoś będzie tu odpowiadał za dane osobowe"
+    "waits": "czeka, aż ktoś będzie tu odpowiadał za dane osobowe",
+    "talkUnder": "W jednej z tych grup ktoś już odpowiada za dane. Jeśli nowa grupa będzie do niej należeć, rozmowa zacznie się od razu.",
+    "putUnder": "Umieść w grupie {name}",
+    "talkNobody": "W żadnej grupie, którą prowadzisz, nikt nie jest jeszcze wskazany. Utwórz grupę, a potem wskaż tę osobę w jej ustawieniach."
   },
   "thing": {
     "chat": "rozmowa",
@@ -75,7 +80,9 @@
     "title": "Grupa gotowa",
     "links": "Linki do dołączenia — wyślij każdy tym, dla których jest:",
     "missing": "Jeszcze brakuje: {what}. Grupa to pokazuje, a jeden przycisk to uzupełnia.",
-    "open": "Otwórz grupę"
+    "open": "Otwórz grupę",
+    "leadsLink": "Kto ma ten link, prowadzi grupę: może wszystko zmienić i przyjmować innych. Wyślij go tylko osobom, które mają prowadzić.",
+    "setController": "Wskaż, kto odpowiada za dane"
   },
   "roles": {
     "open": "Kto co robi",

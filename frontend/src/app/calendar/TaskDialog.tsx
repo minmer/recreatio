@@ -312,7 +312,7 @@ export function TaskDialog({ me, areas, task, at, origin, initialTitle, initialA
           {task !== null && (
             <button type="button" className="wk-link-btn wk-danger wk-ev-delete" disabled={busy}
               onClick={async () => { if (await askText(t('calendarApp.taskDialog.deleteAsk'))) void run(() => archiveTask(task.taskId)); }}>
-              {t('common.delete')}
+              {t('calendarApp.taskDialog.archive')}
             </button>
           )}
         </div>

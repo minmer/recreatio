@@ -13,9 +13,9 @@
     "defaultName": "Meine Bibliothek",
     "createFailed": "Die Bibliothek konnte nicht angelegt werden.",
     "onlyYou": "nur du",
-    "area": "Bereich",
+    "area": "Gruppe",
     "title": "Bibliotheca",
-    "lede": "Quellen, Zitate und ihre Autoren — ein Ort für jeden Verweis. Texte schreibst du im Scriptorium, Wissen (Kommentare, Personen, Orte, Ereignisse) ordnest du im Lexicon; beides zitiert von hier. Alles wird im Browser verschlüsselt. Jeder Bereich hat seine Bibliothek: die Mitglieder des Bereichs sehen sie, und wenn der Bereich öffentlich ist — alle. Du arbeitest mit allen zugleich: Verweise und Suche reichen in jede Bibliothek, die du siehst.",
+    "lede": "Quellen, Zitate und ihre Autoren — ein Ort für jeden Verweis. Texte schreibst du im Scriptorium, Wissen (Kommentare, Personen, Orte, Ereignisse) ordnest du im Lexicon; beides zitiert von hier. Alles wird im Browser verschlüsselt. Jede Gruppe hat ihre Bibliothek: die Mitglieder der Gruppe sehen sie, und wenn die Gruppe öffentlich ist — alle. Du arbeitest mit allen zugleich: Verweise und Suche reichen in jede Bibliothek, die du siehst.",
     "entries": {
       "one": "{count} Eintrag",
       "other": "{count} Einträge"
@@ -27,9 +27,9 @@
     "name": "Name",
     "namePlaceholder": "z. B. Predigten und Quellen",
     "whoSees": "Wer sie sieht",
-    "onlyMeNew": "Nur ich (ein privater Bereich wird angelegt)",
+    "onlyMeNew": "Nur ich (eine private Gruppe wird angelegt)",
     "onlyMe": "Nur ich",
-    "sharedHint": "Eine gemeinsame Bibliothek lesen und ergänzen alle, die den Schlüssel des Bereichs haben. Jeder Bereich hat eine Bibliothek.",
+    "sharedHint": "Eine gemeinsame Bibliothek lesen und ergänzen alle, die den Schlüssel der Gruppe haben. Jede Gruppe hat eine Bibliothek.",
     "creating": "Wird angelegt…",
     "create": "Anlegen"
   },
@@ -80,12 +80,12 @@
   },
   "settings": {
     "failed": "Das hat nicht geklappt.",
-    "area": "Bereich: {area} — wer seinen Schlüssel hat, liest diese Bibliothek.",
-    "areaReadOnly": "Bereich: {area} — wer seinen Schlüssel hat, liest diese Bibliothek. Du kannst sie nur lesen.",
+    "area": "Gruppe: {area} — wer ihren Schlüssel hat, liest diese Bibliothek.",
+    "areaReadOnly": "Gruppe: {area} — wer ihren Schlüssel hat, liest diese Bibliothek. Du kannst sie nur lesen.",
     "unknownArea": "unbekannt",
     "saveName": "Namen speichern",
     "whoSees": "Wer sie sieht",
-    "seenBy": "Sichtbar für: {who}. Damit ein Eintrag öffentlich wird (oder es nicht mehr ist), verschiebe ihn in die Bibliothek eines anderen Bereichs — beim Eintrag, im Kasten „Wer sieht es“.",
+    "seenBy": "Sichtbar für: {who}. Damit ein Eintrag öffentlich wird (oder es nicht mehr ist), verschiebe ihn in die Bibliothek einer anderen Gruppe — beim Eintrag, im Kasten „Wer sieht es“.",
     "oldCopies": {
       "one": "{count} Eintrag hat noch alte, getrennt veröffentlichte Kopien (vor dem 22.10.2026). Niemand liest sie mehr; man kann sie zurückziehen.",
       "other": "{count} Einträge haben noch alte, getrennt veröffentlichte Kopien (vor dem 22.10.2026). Niemand liest sie mehr; man kann sie zurückziehen."
@@ -97,11 +97,11 @@
     "deleteForever": "Endgültig löschen"
   },
   "settle": {
-    "before": "Diese Sammlung entstand vor der Regel „wer den Bereich sieht, sieht sie“, darum liest sie heute niemand außerhalb des Bereichs.",
-    "public": "Der Bereich ist öffentlich: nach der Bestätigung sieht alle Einträge ({n}) jeder, auch ohne Konto.",
-    "notPublic": "Der Bereich ist nicht öffentlich: nach der Bestätigung ändert sich für niemanden außerhalb des Bereichs etwas.",
+    "before": "Diese Sammlung entstand vor der Regel „wer die Gruppe sieht, sieht sie“, darum liest sie heute niemand außerhalb der Gruppe.",
+    "public": "Die Gruppe ist öffentlich: nach der Bestätigung sieht alle Einträge ({n}) jeder, auch ohne Konto.",
+    "notPublic": "Die Gruppe ist nicht öffentlich: nach der Bestätigung ändert sich für niemanden außerhalb der Gruppe etwas.",
     "understood": "Ich verstehe, wer es sehen wird",
-    "confirm": "Sichtbarkeit nach Bereich bestätigen"
+    "confirm": "Sichtbarkeit nach Gruppe bestätigen"
   },
   "json": {
     "what": "Was exportieren",
@@ -190,9 +190,9 @@
       "closed": "Du kannst diese Bibliothek nicht lesen."
     },
     "tag": {
-      "members": " — für die Mitglieder des Bereichs",
-      "publicBaseClosed": " — öffentlicher Bereich, Basis noch nicht geöffnet",
-      "publicWaiting": " — öffentlicher Bereich, wartet auf Bestätigung",
+      "members": " — für die Mitglieder der Gruppe",
+      "publicBaseClosed": " — öffentliche Gruppe, Basis noch nicht geöffnet",
+      "publicWaiting": " — öffentliche Gruppe, wartet auf Bestätigung",
       "publicWhole": " — ganz öffentlich",
       "public": " — öffentlich"
     },
@@ -237,24 +237,24 @@
     "nothingPoints": "nichts hier zeigt darauf"
   },
   "area": {
-    "members": "die Mitglieder ihres Bereichs",
-    "waiting": "die Mitglieder des Bereichs — der Bereich ist öffentlich, aber die Bibliothek wartet auf Bestätigung in den Einstellungen",
-    "everyone": "alle — der Bereich ist öffentlich",
+    "members": "die Mitglieder ihrer Gruppe",
+    "waiting": "die Mitglieder der Gruppe — die Gruppe ist öffentlich, aber die Bibliothek wartet auf Bestätigung in den Einstellungen",
+    "everyone": "alle — die Gruppe ist öffentlich",
     "keyTaken": "Dort war der Schlüssel „{from}“ schon vergeben — der Eintrag hat jetzt den Schlüssel „{key}“. Der alte bleibt beim Eintrag, und Texte zeigen über einen festen Verweis darauf, also ist nichts kaputtgegangen.",
     "moveFailed": "Verschieben fehlgeschlagen.",
     "seenScriptorium": "Scriptorium „{name}“: {who}.",
     "seenLibrary": "Bibliotheca „{name}“: {who}.",
     "moveScriptorium": "In ein anderes Scriptorium verschieben",
     "moveLibrary": "In eine andere Bibliothek verschieben",
-    "moveLedeScriptorium": "Der Eintrag behält seine Kennung — Verweise und Einbettungen funktionieren weiter. Sehen werden ihn alle, die jenes Scriptorium sehen. So wird ein Text öffentlich: im Scriptorium eines öffentlichen Bereichs.",
+    "moveLedeScriptorium": "Der Eintrag behält seine Kennung — Verweise und Einbettungen funktionieren weiter. Sehen werden ihn alle, die jenes Scriptorium sehen. So wird ein Text öffentlich: im Scriptorium einer öffentlichen Gruppe.",
     "moveLedeLibrary": "Der Eintrag behält seine Kennung — Verweise und Einbettungen funktionieren weiter. Sehen werden ihn alle, die jenen Ort sehen.",
     "targetScriptorium": "Ziel-Scriptorium",
     "targetLibrary": "Zielbibliothek",
     "public": "öffentlich",
-    "forMembers": "für die Mitglieder des Bereichs",
+    "forMembers": "für die Mitglieder der Gruppe",
     "after": "Nach dem Verschieben: {who}.",
     "withType": "Auch die Textart „{name}“ verschieben — ohne sie sehen Leser jenes Scriptoriums die Felder dieser Art nicht (andere Texte dieser Art nutzen sie weiter).",
-    "files": "Die Dateien ({n}) gehen mit dem Eintrag mit — verschlüsselt mit dem Schlüssel jenes Bereichs; das kann einen Moment dauern.",
+    "files": "Die Dateien ({n}) gehen mit dem Eintrag mit — verschlüsselt mit dem Schlüssel jener Gruppe; das kann einen Moment dauern.",
     "refsWarn": "Wer nur eine der Bibliotheken sieht, sieht an der Stelle eines Verweises „{unreadable}“ — ohne Titel und Inhalt.",
     "refsOut": "Der Eintrag verweist auf {n} andere.",
     "refsIn": "Auf ihn verweisen {n}.",
@@ -338,7 +338,7 @@
     "filesLater": "Notendateien fügst du nach dem Speichern des Eintrags hinzu."
   },
   "public": {
-    "closed": "Diese Bibliothek siehst du nicht — ihr Bereich ist nicht öffentlich.",
+    "closed": "Diese Bibliothek siehst du nicht — ihre Gruppe ist nicht öffentlich.",
     "searchPlaceholder": "Zitate durchsuchen…",
     "search": "Zitate durchsuchen",
     "none": "Noch keine Zitate.",

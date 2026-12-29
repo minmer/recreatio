@@ -3,6 +3,7 @@
  * per tab. The page (`CutWorld.tsx`) shows it, also when it is opened again in between.
  */
 
+import { forgetOnLeaving } from '../../../core/leaving';
 import { useSyncExternalStore } from 'react';
 
 import type { PlanBase } from './plan';
@@ -41,3 +42,8 @@ export async function carry(world: string, what: Running['what'], todo: (step: (
     say({ ...begun, state: 'done', worlds });
   } catch (error) { say({ ...(now ?? begun), state: 'failed', error }); }
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  say(null);
+});

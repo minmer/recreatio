@@ -19,12 +19,13 @@
  * (`unreadable()` in `libraryMarkup.ts`).
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useEffect, useState } from 'react';
 
 import { areaReader, type AreaReader } from '../areas/areaRead';
 import { fromBase64Url } from '../core/crypto';
 import { ringHere } from '../core/ringOf';
-import { carryLinks, whoIsThere } from '../core/session';
+import { carryLinks, Unreachable, whoIsThere } from '../core/session';
 import { heldProofs } from '../links/linkAccess';
 import { heldLinks } from '../links/linkKeep';
 import { libraryWhere, loadEntries, loadLibraries, loadOpen, loadPublicKeyAt, loadSeatEntries, loadSeatLibrary, type LibraryRow, type OpenRead } from './library';
@@ -81,12 +82,20 @@ export interface PagePlan {
   readonly apply: (store: LibraryStore) => Promise<void>;
 }
 
-/** Eine Bibliothek für die Seite öffnen — `null`: dieser Browser darf sie nicht lesen. */
+/** 2026-12-29 — nicht erreicht (kein Netz) ist nicht „darf sie nicht lesen": dann wird beim nächsten Mal neu gefragt. */
+const lost = new Set<string>();
+export const libraryLost = (libraryId: string): boolean => lost.has(libraryId);
+
+/** Eine Bibliothek für die Seite öffnen — `null`: dieser Browser darf sie nicht lesen (oder erreicht sie nicht: `libraryLost`). */
 export function pageLibrary(libraryId: string, plan?: PagePlan): Promise<LibraryStore | null> {
   const key = plan === undefined ? libraryId : `${libraryId}|${plan.key}`;
   let found = opened.get(key);
   if (found === undefined) {
-    found = openOne(libraryId, plan).catch(() => null);
+    lost.delete(libraryId);
+    found = openOne(libraryId, plan).catch((e: unknown) => {
+      if (e instanceof Unreachable) { lost.add(libraryId); opened.delete(key); }
+      return null;
+    });
     opened.set(key, found);
   }
   return found;
@@ -109,7 +118,8 @@ async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore
   const mine = store !== null;
 
   /* Der öffentliche Weg: die erste Antwort dient gleich als erster Abgleich. */
-  const first = mine ? null : await loadOpen(libraryId, null).catch(() => null);
+  let unreached: Unreachable | null = null;
+  const first = mine ? null : await loadOpen(libraryId, null).catch((e: unknown) => { if (e instanceof Unreachable) unreached = e; return null; });
   if (mine) {
     /* schon da */
   } else if (first !== null) {
@@ -135,7 +145,7 @@ async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore
         darf (`seatUnlock.ts`), und liest über seinen eigenen Weg.
       */
       const seat = await seatRowOf(libraryId);
-      if (seat === null) return null;
+      if (seat === null) { if (unreached !== null) throw unreached; return null; }
       store = readOnlyStore(seat.row, (since, ids, kinds) => loadSeatEntries(seat.token, libraryId, since, ids, kinds), keysOf);
     }
   }
@@ -147,8 +157,9 @@ async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore
   try {
     if (plan !== undefined && !open) await plan.apply(store);
     await store.ready();
-  } catch {
+  } catch (e) {
     ready.delete(readyKey);
+    if (e instanceof Unreachable) throw e;
     return null;
   }
   void reach(store);
@@ -244,10 +255,13 @@ export function usePageLibrary(libraryId: string | null): {
   readonly store: LibraryStore | null;
   readonly revision: number;
   readonly state: 'loading' | 'ready' | 'closed';
+  /** Bei `closed`, weil der Dienst nicht zu erreichen war: noch einmal versuchen. */
+  readonly retry: (() => void) | null;
 } {
   const [store, setStore] = useState<LibraryStore | null>(libraryId === null ? null : ready.get(libraryId) ?? null);
   const [state, setState] = useState<'loading' | 'ready' | 'closed'>(store === null ? 'loading' : 'ready');
   const [revision, setRevision] = useState(0);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     if (libraryId === null) { setStore(null); setState('closed'); return undefined; }
@@ -261,7 +275,12 @@ export function usePageLibrary(libraryId: string | null): {
       if (found !== null) off = found.subscribe(() => setRevision(found.revision));
     });
     return () => { alive = false; off?.(); };
-  }, [libraryId]);
+  }, [libraryId, round]);
 
-  return { store, revision, state };
+  return { store, revision, state, retry: state === 'closed' && libraryId !== null && libraryLost(libraryId) ? () => setRound((n) => n + 1) : null };
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  reader = null; opened.clear(); ready.clear(); openWay.clear(); lost.clear(); asked.clear(); publicKeys.clear();
+});

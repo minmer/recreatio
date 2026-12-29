@@ -30,7 +30,7 @@
     "noTitle": "Die Seite hat keinen Titel — der Import speichert weder Titel noch Seitentext (\"title\" ist nötig, um \"lead\" zu speichern).",
     "images": "Dateien aus \"images\" ({count}): In der Vorschau stehen vom Assistenten gegebene Dateien oder Platzhalterbilder mit Beschreibung — die echten fügt die importierende Person hinzu.",
     "appointments": "Termine aus \"appointments\" ({count}) entstehen erst beim Import, im Kalender, den die importierende Person wählt — Module, die darauf zeigen (\"@schlüssel\"), zeigen sie erst nach dem Import.",
-    "form": "{form}: Die Fragen aus dem Dokument ({count}) entstehen beim Import — die Vorschau zeichnet sie aus dem Dokument (Aufbau und Logik funktionieren; ohne die Klausel des Verantwortlichen, die aus dem Bereich der Antworten kommt; Senden abgeschaltet).",
+    "form": "{form}: Die Fragen aus dem Dokument ({count}) entstehen beim Import — die Vorschau zeichnet sie aus dem Dokument (Aufbau und Logik funktionieren; ohne die Klausel des Verantwortlichen, die aus der Gruppe der Antworten kommt; Senden abgeschaltet).",
     "formWord": "Formular",
     "formAt": "Formular (modules[{at}])",
     "menu": "Menü wie auf der Seite „{page}” — die Vorschau nimmt es von dieser Seite, wenn sie öffentlich ist."
@@ -47,7 +47,7 @@
     "file": "DATEI"
   },
   "form": {
-    "note": "Vorschau: Dieses Formular entsteht beim Import. Über den Fragen steht die Klausel des Verantwortlichen des Bereichs, in den die Antworten gehen; Senden ist hier abgeschaltet.",
+    "note": "Vorschau: Dieses Formular entsteht beim Import. Über den Fragen steht die Klausel des Verantwortlichen der Gruppe, in die die Antworten gehen; Senden ist hier abgeschaltet.",
     "missing": "Es fehlt: {list}"
   },
   "knowledge": {

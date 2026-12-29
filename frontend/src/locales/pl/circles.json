@@ -3,7 +3,7 @@
   "markTitle": "Z kręgu „{name}\"",
   "readers": {
     "everyone": "czytają wszyscy",
-    "members": "czytają członkowie jego obszaru"
+    "members": "czytają członkowie jego grupy"
   },
   "line": {
     "writeIn": "Piszesz w: {name}, {readers}",
@@ -19,7 +19,7 @@
   },
   "belongs": {
     "title": "Należy do",
-    "lede": "Szersze zbiory, do których ten należy. Ich rzeczy są tu pokazane, oznaczone; to, co tu piszesz, zostaje tutaj i jest do nich dodane. Wie o tym tylko ten zbiór — szerszy nie zawiera o tym ani słowa. Kto czyta, zostaje tak, jak mówią obszary.",
+    "lede": "Szersze zbiory, do których ten należy. Ich rzeczy są tu pokazane, oznaczone; to, co tu piszesz, zostaje tutaj i jest do nich dodane. Wie o tym tylko ten zbiór — szerszy nie zawiera o tym ani słowa. Kto czyta, zostaje tak, jak mówią grupy.",
     "none": "Brak innego otwartego zbioru tego rodzaju.",
     "cycle": "Jeden z nich uczyniłby krąg szerszym od samego siebie; zostaje pominięty.",
     "saved": "Zapisano."
@@ -136,7 +136,7 @@
     "undoing": "Cofam…",
     "col": {
       "name": "Nazwa",
-      "area": "Obszar",
+      "area": "Grupa",
       "readers": "Kto czyta",
       "count": "Wpisy",
       "changed": "Ostatnia zmiana",
@@ -174,7 +174,7 @@
     "moveTo": "przenieś do: {name}",
     "moveNotOutwards": "Tutaj przenosisz tylko do zbiorów, które czyta nie więcej osób niż ten. Aby coś upublicznić, przenieś to na zewnątrz przy samym wpisie.",
     "home": "Kopia do cofnięcia trafia do (prywatnego zbioru)",
-    "noHome": "Nie masz prywatnego zbioru do pisania. Najpierw załóż go w swojej przestrzeni („tylko ja”).",
+    "noHome": "Nie masz prywatnego zbioru do pisania. Najpierw załóż go w swojej grupie („tylko ja”).",
     "preview": "Pokaż, co się stanie",
     "plan": {
       "take": {
@@ -236,10 +236,10 @@
     },
     "deleteCollection": "Usuń pusty zbiór",
     "collectionGone": "„{name}” został usunięty.",
-    "areaEmpty": "W obszarze „{name}” nie ma nic więcej (tylko jego osoby). Możesz go też usunąć.",
-    "typeName": "Wpisz nazwę obszaru",
-    "deleteArea": "Usuń obszar",
-    "areaGone": "Obszar „{name}” został usunięty."
+    "areaEmpty": "W grupie „{name}” nie ma nic więcej (tylko jej osoby). Możesz ją też usunąć.",
+    "typeName": "Wpisz nazwę grupy",
+    "deleteArea": "Usuń grupę",
+    "areaGone": "Grupa „{name}” została usunięta."
   },
   "blueprint": {
     "key": "{where}: krąg {i} nie ma poprawnego klucza (albo klucz się powtarza) — pominięty.",

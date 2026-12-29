@@ -53,12 +53,13 @@ const TOWER = '01a0f4c1-0000-7000-8000-00000000a001';
 const OTHER = '01a0f4c1-0000-7000-8000-00000000b001';
 const base = (libraryId, entries) => ({
   libraryId,
+  docs: () => [],
   entity: (id) => entries.find((e) => e.id === id),
   byImportRef: (name, among) => (among === 'entity' ? entries.find((e) => e.ref === name) : undefined)
 });
 const skarbiec = X.knowledgePlace(base('01a0f4c1-0000-7000-8000-0000000000aa', [{ id: TOWER, ref: 'zs/t/krzyz' }]), 'Ze skarbca', 'ze-skarbca');
 const kopia = X.knowledgePlace(base('01a0f4c1-0000-7000-8000-0000000000bb', [{ id: OTHER, ref: 'zs/t/krzyz' }]), 'Kopia robocza', 'kopia');
-const empty = () => ({ get: () => undefined, byKey: () => undefined, own: () => undefined, ownByKey: () => undefined, all: () => [], libraryId: '01a0f4c1-0000-7000-8000-0000000000cc' });
+const empty = () => ({ docs: () => [], get: () => undefined, byKey: () => undefined, own: () => undefined, ownByKey: () => undefined, all: () => [], libraryId: '01a0f4c1-0000-7000-8000-0000000000cc' });
 
 /* == 1. The rule =============================================================================================================== */
 {

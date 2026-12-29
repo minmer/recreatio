@@ -22,7 +22,7 @@
     "exFlow": "<id-przebiegu albo puste>",
     "exEntry": "<id albo @nazwa jednostki albo puste>",
     "exView": "<id-widoku albo puste>",
-    "exAnswers": "<id-obszaru-kursu albo puste>",
+    "exAnswers": "<id-grupy-kursu albo puste>",
     "titleHint": "puste: „Ścieżka”",
     "flow": "Dla opowieści (przebiegu)",
     "flowNone": "bez opowieści",

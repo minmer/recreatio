@@ -225,14 +225,14 @@
     "unreachableDev": "Usługa nie odpowiada. Uruchom ją: dotnet run --project backend/Api",
     "unreachable": "Nie udało się połączyć z usługą.",
     "failed": "Nie udało się.",
-    "serviceError": "Błąd usługi. Spróbuj ponownie. Kod zgłoszenia: {code}",
+    "serviceError": "Błąd usługi. Spróbuj ponownie. Kod błędu: {code}",
     "fault": {
       "dbTimeout": "Baza danych nie odpowiedziała na czas.",
       "dbBusy": "Baza danych jest teraz zajęta innym zapisem. Spróbuj ponownie za chwilę.",
       "dbFull": "W bazie danych skończyło się miejsce. Najpierw administrator musi je zwolnić.",
       "dbUnreachable": "Usługa nie ma teraz połączenia z bazą danych. Spróbuj ponownie za kilka minut.",
       "memory": "Usłudze zabrakło pamięci na to zadanie.",
-      "code": "Kod zgłoszenia: {code}"
+      "code": "Kod błędu: {code}"
     },
     "ownExpected": "To urządzenie logowało się już do tego konta nowszym sposobem, a serwis proponuje teraz tylko stary sposób. Dla bezpieczeństwa hasło nie zostanie użyte. Spróbuj później albo zapytaj administratora.",
     "noEnvelope": "Serwis nie przysłał tego, co potrzebne do otwarcia Twojego konta.",

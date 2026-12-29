@@ -1,56 +1,56 @@
 {
   "zone": {
-    "title": "Bereich löschen",
-    "lead": "Löscht diesen Bereich mit allem, was darin liegt — für alle, endgültig.",
-    "open": "Bereich löschen…"
+    "title": "Gruppe löschen",
+    "lead": "Löscht diese Gruppe mit allem, was darin liegt — für alle, endgültig.",
+    "open": "Gruppe löschen…"
   },
   "modal": {
     "title": "„{name}“ löschen?",
     "checking": "Prüfe, was gelöscht würde…",
     "checkFailed": "Es ließ sich nicht prüfen, was gelöscht würde.",
-    "cannot": "Dieser Bereich lässt sich jetzt nicht löschen:",
-    "willGo": "Mit dem Bereich endgültig gelöscht:",
-    "area": "der Bereich „{name}“ mit seinen Schlüsseln, Mitgliedschaften, Links und Einstellungen",
-    "emptied": "Seiten, die nur zu diesem Bereich gehören, werden geleert (die Adresse bleibt belegt): {pages}",
-    "unbound": "Seiten, die auch zu anderen Bereichen gehören, verlieren nur diesen Bereich: {pages}",
-    "roles": "Rollen, die es nur für diesen Bereich gab, gelten nicht mehr: {names}",
+    "cannot": "Diese Gruppe lässt sich jetzt nicht löschen:",
+    "willGo": "Mit der Gruppe endgültig gelöscht:",
+    "area": "die Gruppe „{name}“ mit ihren Schlüsseln, Mitgliedschaften, Links und Einstellungen",
+    "emptied": "Seiten, die nur zu dieser Gruppe gehören, werden geleert (die Adresse bleibt belegt): {pages}",
+    "unbound": "Seiten, die auch zu anderen Gruppen gehören, verlieren nur diese Gruppe: {pages}",
+    "roles": "Rollen, die es nur für diese Gruppe gab, gelten nicht mehr: {names}",
     "controllers": "Verantwortliche für die Daten mit Sitz hier werden geschlossen (ihre Geschichte bleibt): {names}",
-    "stays": "Die Menschen behalten ihre Konten; andere Bereiche und ihr Inhalt bleiben.",
+    "stays": "Die Menschen behalten ihre Konten; andere Gruppen und ihr Inhalt bleiben.",
     "letGo": "Auch diese löschen, obwohl sie anderswo benutzt werden",
-    "withChildren": "Zusammen mit allen Bereichen darin löschen",
-    "withChildrenHint": "Die Bereiche darin, so tief sie gehen, verschwinden mit ihm — mit allem, was in ihnen liegt. Das geht nur, wenn niemand außer dir Zugang zu ihnen hat.",
+    "withChildren": "Zusammen mit allen Untergruppen löschen",
+    "withChildrenHint": "Die Untergruppen, so tief sie gehen, verschwinden mit ihr — mit allem, was in ihnen liegt. Das geht nur, wenn niemand außer dir Zugang zu ihnen hat.",
     "letGoLinks": "Trotzdem löschen — diese Links führen dann nicht mehr hierher",
     "letGoLinksHint": "Ob jemand diese Links bekommen hat, weißt nur du.",
-    "typeName": "Zur Bestätigung den Namen des Bereichs eingeben — <b>{name}</b>",
+    "typeName": "Zur Bestätigung den Namen der Gruppe eingeben — <b>{name}</b>",
     "go": "Endgültig löschen",
     "working": "Lösche…",
-    "failed": "Der Bereich ließ sich nicht löschen.",
+    "failed": "Die Gruppe ließ sich nicht löschen.",
     "noUndo": "Das lässt sich nicht rückgängig machen."
   },
   "count": {
     "subAreas": {
-      "one": "{count} Bereich darin, mit allem, was in ihm liegt",
-      "other": "{count} Bereiche darin, mit allem, was in ihnen liegt"
+      "one": "{count} Untergruppe, mit allem, was in ihr liegt",
+      "other": "{count} Untergruppen, mit allem, was in ihnen liegt"
     },
     "instances": {
-      "one": "{count} Bereich darin, der zu einer Einsendung gehört",
-      "other": "{count} Bereiche darin, die zu Einsendungen gehören"
+      "one": "{count} Untergruppe, die zu einer Anmeldung gehört",
+      "other": "{count} Untergruppen, die zu Anmeldungen gehören"
     },
     "members": {
       "one": "der Zugang von {count} Mitglied",
       "other": "der Zugang von {count} Mitgliedern"
     },
     "seats": {
-      "one": "{count} Person mit Link oder Einsendung (ihr Platz hier)",
-      "other": "{count} Personen mit Link oder Einsendung (ihre Plätze hier)"
+      "one": "{count} Person mit Link oder Anmeldung (ihr Platz hier)",
+      "other": "{count} Personen mit Link oder Anmeldung (ihre Plätze hier)"
     },
     "forms": {
       "one": "{count} Formular",
       "other": "{count} Formulare"
     },
     "submissions": {
-      "one": "{count} Einsendung",
-      "other": "{count} Einsendungen"
+      "one": "{count} Anmeldung",
+      "other": "{count} Anmeldungen"
     },
     "otherModules": {
       "one": "{count} weiterer Baustein",
@@ -113,8 +113,8 @@
       "other": "{count} Unterrichts- oder Spielsitzungen"
     },
     "roles": {
-      "one": "{count} Rolle, die es nur für diesen Bereich gab",
-      "other": "{count} Rollen, die es nur für diesen Bereich gab"
+      "one": "{count} Rolle, die es nur für diese Gruppe gab",
+      "other": "{count} Rollen, die es nur für diese Gruppe gab"
     },
     "links": {
       "one": "{count} Link mit Zugang",
@@ -130,22 +130,22 @@
     }
   },
   "blocker": {
-    "personal": "Das ist dein eigener privater Bereich — er gehört zu deinem Konto und lässt sich nicht löschen.",
-    "conversation": "Das ist der Bereich eines Gesprächs zu zweit — er gehört beiden.",
-    "virtualArea": "Dieser Bereich ist die Regel eines Formulars („Bereiche der Personen“). Entferne ihn in den Einstellungen des Formulars.",
-    "instance": "Dieser Bereich gehört zu einer Einsendung. Er geht, wenn die Einsendung oder ihr Formular gelöscht wird.",
-    "children": "Bereiche darin: {areas}. Lösche sie zuerst oder hänge sie woandershin.",
-    "othersInside": "Zu diesen Bereichen darin haben auch andere Zugang: {areas}. Nimm ihnen zuerst den Zugang oder hänge diese Bereiche woandershin.",
-    "linksInside": "In diese Bereiche darin führen nur noch Zugangslinks — kein anderes Konto und keine Person mit persönlichem Link: {areas}.",
-    "childKept": "Diese Bereiche darin werden nie zusammen mit einem anderen gelöscht — ein privater Bereich oder ein Gespräch zu zweit: {areas}.",
-    "controller": "Der Verantwortliche für die Daten {name} hat hier seinen Sitz, und andere Bereiche hängen an ihm: {areas}. Gib ihnen zuerst einen anderen.",
-    "pages": "Dieser Bereich steht für öffentliche Seiten gerade, die bleiben: {pages}. Wähle zuerst im Seiteneditor einen anderen verantwortlichen Bereich.",
-    "foreignForms": "Formulare anderer Bereiche versiegeln Fragen für diesen Bereich ({areas}). Ändere zuerst diese Formulare.",
+    "personal": "Das ist deine eigene private Gruppe — sie gehört zu deinem Konto und lässt sich nicht löschen.",
+    "conversation": "Das ist die Gruppe eines Gesprächs zu zweit — sie gehört beiden.",
+    "virtualArea": "Diese Gruppe ist die Regel eines Formulars („Eigene Gruppen der Personen“). Entferne sie in den Einstellungen des Formulars.",
+    "instance": "Diese Gruppe gehört zu einer Anmeldung. Sie geht, wenn die Anmeldung oder ihr Formular gelöscht wird.",
+    "children": "Untergruppen: {areas}. Lösche sie zuerst oder hänge sie woandershin.",
+    "othersInside": "Zu diesen Untergruppen haben auch andere Zugang: {areas}. Nimm ihnen zuerst den Zugang oder hänge diese Gruppen woandershin.",
+    "linksInside": "In diese Untergruppen führen nur noch Zugangslinks — kein anderes Konto und keine Person mit persönlichem Link: {areas}.",
+    "childKept": "Diese Untergruppen werden nie zusammen mit einer anderen Gruppe gelöscht — eine private Gruppe oder ein Gespräch zu zweit: {areas}.",
+    "controller": "Der Verantwortliche für die Daten {name} hat hier seinen Sitz, und andere Gruppen hängen an ihm: {areas}. Gib ihnen zuerst einen anderen.",
+    "pages": "Diese Gruppe steht für öffentliche Seiten gerade, die bleiben: {pages}. Wähle zuerst im Seiteneditor eine andere verantwortliche Gruppe.",
+    "foreignForms": "Formulare anderer Gruppen versiegeln Fragen für diese Gruppe ({areas}). Ändere zuerst diese Formulare.",
     "seatEntries": {
-      "one": "{count} Einsendung in einem Formular eines anderen Bereichs kam nur über einen Platz in diesem Bereich zustande.",
-      "other": "{count} Einsendungen in Formularen anderer Bereiche kamen nur über Plätze in diesem Bereich zustande."
+      "one": "{count} Anmeldung in einem Formular einer anderen Gruppe kam nur über einen Platz in dieser Gruppe zustande.",
+      "other": "{count} Anmeldungen in Formularen anderer Gruppen kamen nur über Plätze in dieser Gruppe zustande."
     },
-    "uses": "Die Wissensbasen oder Bibliotheken dieses Bereichs werden anderswo benutzt — {what}. Sie würden mitgelöscht.",
+    "uses": "Die Wissensbasen oder Bibliotheken dieser Gruppe werden anderswo benutzt — {what}. Sie würden mitgelöscht.",
     "other": "Etwas anderes steht im Weg ({code})."
   },
   "uses": {
@@ -184,11 +184,11 @@
       "other": "{count} Links führen nur hierher — sie funktionieren dann nicht mehr."
     },
     "staying": {
-      "one": "{count} Link führt auch woandershin als in diese Bereiche — dort funktioniert er weiter, nur hierher führt er nicht mehr.",
-      "other": "{count} Links führen auch woandershin als in diese Bereiche — dort funktionieren sie weiter, nur hierher führen sie nicht mehr."
+      "one": "{count} Link führt auch woandershin als in diese Gruppen — dort funktioniert er weiter, nur hierher führt er nicht mehr.",
+      "other": "{count} Links führen auch woandershin als in diese Gruppen — dort funktionieren sie weiter, nur hierher führen sie nicht mehr."
     },
     "onward": "Wohin sie weiter führen: {list}.",
-    "onwardArea": "Bereich {name}",
+    "onwardArea": "Gruppe {name}",
     "onwardPage": "Seite /{path}",
     "onwardMore": "+{count} weitere"
   }

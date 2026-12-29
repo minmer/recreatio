@@ -4,6 +4,7 @@
  * selbst zeigt; dieselbe Frage zweimal geht einmal hinaus.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { loadAreas, loadMembers, type AreaRow, type Member } from '../areas/area';
 import type { Ring } from '../core/keys';
 import { keysFor } from '../core/ringOf';
@@ -83,3 +84,8 @@ export function membersNow(areaId: string): Promise<readonly Member[] | null> {
   membersAsked.set(areaId, { at: Date.now(), members });
   return members;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  ringAsked = null; areasAsked = null; membersAsked.clear();
+});

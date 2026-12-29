@@ -225,14 +225,14 @@
     "unreachableDev": "Der Dienst antwortet nicht. Starte ihn: dotnet run --project backend/Api",
     "unreachable": "Keine Verbindung zum Dienst.",
     "failed": "Das hat nicht geklappt.",
-    "serviceError": "Fehler des Dienstes. Bitte erneut versuchen. Meldungscode: {code}",
+    "serviceError": "Fehler des Dienstes. Bitte erneut versuchen. Fehlercode: {code}",
     "fault": {
       "dbTimeout": "Die Datenbank hat zu lange für eine Antwort gebraucht.",
       "dbBusy": "Die Datenbank ist gerade mit einem anderen Speichern beschäftigt. Bitte gleich noch einmal versuchen.",
       "dbFull": "In der Datenbank ist kein Platz mehr. Der Administrator muss zuerst Platz schaffen.",
       "dbUnreachable": "Der Dienst erreicht seine Datenbank gerade nicht. Bitte in ein paar Minuten noch einmal versuchen.",
       "memory": "Dem Dienst reichte der Arbeitsspeicher für diese Aufgabe nicht.",
-      "code": "Meldungscode: {code}"
+      "code": "Fehlercode: {code}"
     },
     "ownExpected": "Dieses Gerät hat sich bei diesem Konto schon auf die neuere Art angemeldet, und der Dienst bietet jetzt nur die alte Art an. Zur Sicherheit wird das Passwort nicht verwendet. Versuch es später noch einmal oder frag den Administrator.",
     "noEnvelope": "Der Dienst hat nicht geschickt, was zum Öffnen deines Kontos nötig ist.",
@@ -248,7 +248,7 @@
     },
     "news": {
       "name": "Neuigkeiten",
-      "description": "Neue Einsendungen aus Formularen und Beitritte über Links"
+      "description": "Neue Anmeldungen aus Formularen und Beitritte über Links"
     },
     "tasks": {
       "name": "Aufgaben",

@@ -1,0 +1,255 @@
+/* 2026-12-29 — THE LOOK "TRAIL" (documentation/recreatio/DECISIONS.md R4), a layer over the whole system, last in `ui.css`.
+   It stands only at `<html data-look="trail">` (`core/theme.ts`); without it everything looks as before, and pages with a design of their own
+   never get it. Three parts: 1. the tokens, 2. the shapes of the common parts, 3. the frame.
+
+   `:where()` round the look keeps the weight of the plain rule: a chosen contrast, text size or corner still wins. */
+
+@font-face { font-family: 'Overpass'; src: url('./fonts/overpass-basic.woff2') format('woff2'); font-weight: 400 850; font-display: swap; unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF, U+2013-2026, U+2030-203A, U+20AC, U+2190-2193, U+2212; }
+@font-face { font-family: 'Overpass'; src: url('./fonts/overpass-more.woff2') format('woff2'); font-weight: 400 850; font-display: swap; unicode-range: U+0100-017F, U+0218-021B, U+1E9E; }
+
+/* == 1. Tokens ================================================================================== */
+
+:root { --wk-here: #c4122f; }
+:root[data-mode='dark'] { --wk-here: #e0394f; }
+
+:root:where([data-look='trail']) {
+  --wk-font: 'Overpass', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --wk-text-xl: 1.5rem;
+  --wk-text-2xl: clamp(2rem, 1.55rem + 1.7vw, 2.75rem);
+  --wk-contour: #dbe3d7;
+  --wk-shadow-pop: 0 0 0 1px rgb(23 33 28 / 0.12), 0 10px 28px rgb(23 33 28 / 0.18);
+}
+:root[data-mode='dark']:where([data-look='trail']) { --wk-contour: #1e2a23; }
+:root:where([data-look='trail']):not([data-corners='round'], [data-corners='sharp']) { --wk-radius-xs: 2px; --wk-radius-sm: 3px; --wk-radius: 4px; --wk-radius-lg: 6px; }
+
+:root[data-scheme='sand']:where([data-look='trail']) {
+  --wk-ground: #f4f6f1;
+  --wk-surface: #ffffff;
+  --wk-sunk: #ebefe7;
+  --wk-soft: #e4e9df;
+  --wk-side: #17211c;
+  --wk-line: #d2dacd;
+  --wk-line-strong: #8d9a90;
+  --wk-ink: #17211c;
+  --wk-ink-2: #35423a;
+  --wk-muted: #536158;
+  --wk-accent: #0a6640;
+  --wk-accent-hover: #074e31;
+  --wk-accent-soft: #dcebdf;
+  --wk-ring: rgb(10 102 64 / 0.34);
+  --wk-on-accent: #ffffff;
+}
+:root[data-scheme='sand'][data-mode='dark']:where([data-look='trail']) {
+  --wk-ground: #101713;
+  --wk-surface: #1a241f;
+  --wk-sunk: #151e19;
+  --wk-soft: #223029;
+  --wk-side: #0b100d;
+  --wk-line: #35433b;
+  --wk-line-strong: #66766c;
+  --wk-ink: #eef3ec;
+  --wk-ink-2: #d2dcd3;
+  --wk-muted: #a6b5ab;
+  --wk-accent: #63c592;
+  --wk-accent-hover: #86d6ab;
+  --wk-accent-soft: #1d3529;
+  --wk-ring: rgb(99 197 146 / 0.38);
+  --wk-on-accent: #0a1510;
+}
+
+/* == 2. The common parts ========================================================================= */
+
+[data-look='trail'] .wk-h1 { font-weight: 800; line-height: 1.06; letter-spacing: -0.016em; }
+[data-look='trail'] :is(.wk-h2, .wk-box-title) { font-size: var(--wk-text-lg); font-weight: 750; letter-spacing: -0.005em; }
+
+/* The main action is a board that points somewhere; beside it stand plain ones. */
+[data-look='trail'] .wk-btn:not(.wk-btn-quiet, .wk-btn-line, .wk-btn-danger, .lib-btn-danger, .wk-btn-small) {
+  padding-inline: var(--wk-space-4) calc(var(--wk-space-4) + 0.75rem);
+  border: 0;
+  border-radius: 0;
+  font-weight: 700;
+  clip-path: polygon(0 0, calc(100% - 0.875rem) 0, 100% 50%, calc(100% - 0.875rem) 100%, 0 100%);
+}
+[data-look='trail'] .wk-btn:not(.wk-btn-quiet, .wk-btn-line, .wk-btn-danger, .lib-btn-danger, .wk-btn-small):focus-visible { box-shadow: none; outline: 2px solid var(--wk-on-accent); outline-offset: -5px; }
+[data-look='trail'] :is(.wk-btn.wk-btn-quiet, .wk-btn.wk-btn-line) { border-width: 1.5px; }
+
+/* The signpost: a board with a point and a dark edge. The edge is the ground of the shape, the board lies 2 px inside it. */
+[data-look='trail'] .tr-post {
+  --edge: var(--wk-ink);
+  padding-inline-end: 2.5rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--edge);
+  clip-path: polygon(0 0, calc(100% - 1.5rem) 0, 100% 50%, calc(100% - 1.5rem) 100%, 0 100%);
+}
+:root[data-mode='dark']:where([data-look='trail']) .tr-post { --edge: var(--wk-line-strong); }
+[data-look='trail'] .tr-post::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  background: var(--wk-surface);
+  clip-path: polygon(0 0, calc(100% - 1.4375rem) 0, 100% 50%, calc(100% - 1.4375rem) 100%, 0 100%);
+}
+[data-look='trail'] .tr-post.is-still { padding-inline-end: var(--wk-space-4); clip-path: none; }
+[data-look='trail'] .tr-post.is-still::before { clip-path: none; }
+[data-look='trail'] .tr-post:is(a, button):hover { background: var(--edge); }
+[data-look='trail'] .tr-post:is(a, button):hover::before { background: var(--wk-sunk); }
+[data-look='trail'] .tr-post:is(a, button):focus-visible { outline: none; --edge: var(--wk-accent); }
+[data-look='trail'] .tr-post:is(a, button):focus-visible::before { inset: 4px; }
+[data-look='trail'] .tr-post.is-main { --edge: var(--tr-c); color: #fff; }
+[data-look='trail'] .tr-post.is-main::before { background: var(--tr-field); }
+[data-look='trail'] .tr-post.is-main .tr-post-sub { color: inherit; }
+/* On a coloured field its own colour would vanish: there the main signpost is a dark board. */
+[data-look='trail'] .tr-field .tr-post.is-main { --edge: #fff; }
+[data-look='trail'] .tr-field .tr-post.is-main::before { background: #17211c; }
+
+/* A box is a board: a firm upper edge instead of a frame of the same weight all round. */
+[data-look='trail'] .wk-box { border: 0; border-top: 2px solid var(--wk-ink); border-radius: 0; }
+[data-look='trail'] .wk-box-head { padding-top: var(--wk-space-3); }
+[data-look='trail'] .wk-box-more { color: var(--wk-ink-2); }
+[data-look='trail'] .wk-line-ic { border-radius: 50%; }
+
+/* Tabs and choices: the chosen one carries the trail mark's stripe. */
+[data-look='trail'] .wk-tab { font-weight: 650; padding-bottom: calc(var(--wk-space-2) + 2px); }
+[data-look='trail'] .wk-tabs { border-bottom-color: var(--wk-line-strong); }
+[data-look='trail'] .mo-marker.wk-mark-line { background: var(--wk-here); }
+[data-look='trail'] :is(.wk-tab-on, .wk-tab[aria-selected='true']) { border-bottom-color: var(--wk-here); }
+[data-look='trail'] .wk-tag { border-radius: var(--wk-radius-xs); }
+
+/* == 3. The frame ================================================================================ */
+
+/* The way of the day through the app stands on a dark board at the side. */
+[data-look='trail'] .wk-side { --wk-ink: #eef3ec; --wk-ink-2: #cfdad1; --wk-muted: #a0b0a5; --wk-line: #33423a; --wk-surface: #26332c; --wk-accent: #7fd0a5; --wk-accent-soft: #2a3d33; background: #17211c; border-right: 0; color: var(--wk-ink); }
+:root[data-mode='dark']:where([data-look='trail']) .wk-side { background: #0b100d; }
+[data-look='trail'] .wk-nav-item { position: relative; min-height: 2.375rem; }
+[data-look='trail'] .wk-nav-item[aria-current='page'] { box-shadow: none; background: var(--wk-surface); padding-inline-start: calc(var(--wk-space-3) + 0.5rem); }
+[data-look='trail'] .wk-nav-item[aria-current='page']::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 0.5625rem; background: linear-gradient(90deg, #fff 0 33.3%, #e0394f 33.3% 66.6%, #fff 66.6%); }
+[data-look='trail'] .wk-nav-label { letter-spacing: 0; text-transform: none; font-size: var(--wk-text-sm); font-weight: 650; }
+[data-look='trail'] .wk-brandmark { font-size: var(--wk-text-lg); }
+[data-look='trail'] .wk-side .wk-count { background: #e0394f; color: #fff; }
+[data-look='trail'] .wk-bar { background: var(--wk-ground); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* The head of a page stands on the contour lines of a hill. */
+[data-look='trail'] .wk-app .wk-main { position: relative; }
+[data-look='trail'] .wk-app .wk-main::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto auto;
+  width: min(34rem, 78%);
+  height: 12.5rem;
+  background: var(--wk-contour);
+  -webkit-mask: url('./hill.svg') right top / cover no-repeat, linear-gradient(#000 35%, transparent 96%);
+  -webkit-mask-composite: source-in;
+  mask: url('./hill.svg') right top / cover no-repeat, linear-gradient(#000 35%, transparent 96%);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+[data-look='trail'] .wk-app .wk-main:has(.ch-app, .tr-field, .orb-screen)::before { display: none; }
+[data-look='trail'] .wk-frame { isolation: isolate; }
+
+[data-look='trail'] .wk-phone-bar { background: var(--wk-surface); border-top-color: var(--wk-line-strong); }
+[data-look='trail'] .wk-phone-bar > :is(a, button)[aria-current='page'] { color: var(--wk-ink); }
+[data-look='trail'] .wk-phone-bar > :is(a, button)[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--wk-space-1)) 22% auto;
+  height: 0.5625rem;
+  background: linear-gradient(#fff 0 33.3%, var(--wk-here) 33.3% 66.6%, #fff 66.6%);
+  box-shadow: 0 0 0 1px rgb(23 33 28 / 0.22);
+}
+
+/* -- "Now": the day as a path (workspace/TodayWay.tsx) ------------------------------------------- */
+[data-look='trail'] .tw-now { gap: var(--wk-space-6); }
+[data-look='trail'] .tw-now .wk-teraz-grid { gap: var(--wk-space-6) clamp(2rem, 5vw, 5rem); }
+[data-look='trail'] .tw-now .wk-teraz-col { gap: var(--wk-space-6); }
+[data-look='trail'] .tw-now .wk-box { background: none; }
+[data-look='trail'] .tw-now :is(.wk-box-head, .wk-box-body) { padding-inline: 0; }
+.tw-line { display: block; }
+.tw-wait.has-seen { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--wk-space-2); align-items: center; }
+.tw-seen { min-width: 2.75rem; height: 2.75rem; }
+
+/* -- The field: one dark ground in the colour of the way, with the contour lines on it ------------ */
+:root:where([data-look='trail']) { --wk-field: color-mix(in srgb, var(--wk-accent) 74%, #08130d); --wk-field-line: rgb(255 255 255 / 0.15); }
+:root[data-mode='dark']:where([data-look='trail']) { --wk-field: color-mix(in srgb, var(--wk-accent) 24%, #0b120e); --wk-field-line: rgb(255 255 255 / 0.1); }
+
+/* Signing in: one stands at the start of the way, the mark is painted on the field. */
+[data-look='trail'] .wk-plain:has(.wk-signin) { position: relative; isolation: isolate; }
+[data-look='trail'] .wk-plain:has(.wk-signin)::before,
+[data-look='trail'] .wk-plain:has(.wk-signin)::after { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 11rem; pointer-events: none; }
+[data-look='trail'] .wk-plain:has(.wk-signin)::before { background: var(--wk-field); }
+/* The mark, painted over the lines. */
+[data-look='trail'] .wk-plain:has(.wk-signin) .wk-plain-top::after {
+  content: '';
+  position: absolute;
+  top: 6.125rem;
+  left: 1rem;
+  width: 4.5rem;
+  height: 3.375rem;
+  background: linear-gradient(#fff 0 33.3%, #c4122f 33.3% 66.6%, #fff 66.6%);
+  pointer-events: none;
+}
+[data-look='trail'] .wk-plain:has(.wk-signin)::after { background: var(--wk-field-line); -webkit-mask: url('./hill.svg') right top / cover no-repeat; mask: url('./hill.svg') right top / cover no-repeat; }
+[data-look='trail'] .wk-plain:has(.wk-signin) .wk-plain-top { --wk-ink: #fff; --wk-ink-2: #fff; --wk-muted: #dbe8df; color: #fff; }
+[data-look='trail'] .wk-plain .wk-signin { padding: 0; border: 0; background: none; box-shadow: none; }
+[data-look='trail'] .wk-plain:has(.wk-signin) .wk-main { padding-top: 9.5rem; }
+[data-look='trail'] .wk-plain .wk-signin .wk-h1 { font-size: var(--wk-text-2xl); }
+@media (min-width: 56rem) {
+  [data-look='trail'] .wk-plain:has(.wk-signin)::before,
+  [data-look='trail'] .wk-plain:has(.wk-signin)::after { inset: 0 56% 0 0; height: auto; }
+  [data-look='trail'] .wk-plain:has(.wk-signin) .wk-plain-top::after { top: auto; bottom: 3rem; left: 2.5rem; width: 9rem; height: 6.75rem; }
+  [data-look='trail'] .wk-plain:has(.wk-signin) .wk-main { width: 56%; margin-inline: 44% 0; padding-top: clamp(1rem, 12vh, 8rem); }
+}
+
+/* A public page without a design of its own: its name stands on the field, its parts are boards and not boxes. */
+[data-look='trail'] .wk-public:has(.wk-main > .pg-title) { overflow-x: clip; }
+[data-look='trail'] .wk-public .wk-main:has(> .pg-title) { position: relative; padding-top: 0; }
+[data-look='trail'] .wk-public .wk-main > :is(.pg-title, .pg-title + .wk-page-lead) { margin: 0; color: #fff; border-image: conic-gradient(var(--wk-field) 0 0) fill 0 / 0 / 0 100vw; }
+[data-look='trail'] .wk-public .wk-main > .pg-title { max-width: none; padding-block: clamp(2.25rem, 6vw, 4.5rem) clamp(1.25rem, 3vw, 2rem); font-size: clamp(2.125rem, 1.5rem + 3vw, 4rem); text-wrap: balance; }
+[data-look='trail'] .wk-public .wk-main > .pg-title + .wk-page-lead { max-width: none; margin-top: calc(-1 * var(--wk-space-4)); padding-bottom: clamp(1.5rem, 4vw, 2.75rem); color: #e6efe8; }
+[data-look='trail'] .wk-public .wk-main:has(> .pg-title)::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto auto;
+  width: min(38rem, 90%);
+  height: 11rem;
+  background: var(--wk-field-line);
+  -webkit-mask: url('./hill.svg') right top / cover no-repeat;
+  mask: url('./hill.svg') right top / cover no-repeat;
+  pointer-events: none;
+}
+[data-look='trail'] .wk-public :not(.pg-styled) > .wk-page-grid > .wk-card { border: 0; border-top: 2px solid var(--wk-ink); border-radius: 0; background: none; padding-inline: 0; }
+[data-look='trail'] .wk-public :not(.pg-styled) > .wk-page-grid > .wk-card > .wk-card-title { font-size: var(--wk-text-xl); font-weight: 750; }
+
+/* -- The group's head stands on the field of its colour (areas/AreaPage.tsx) ----------------------- */
+[data-look='trail'] .ar-head {
+  --tr-field: oklch(0.42 0.105 var(--tr-h, 155));
+  --wk-ink: #fff; --wk-ink-2: #fff; --wk-muted: rgb(255 255 255 / 0.86); --wk-line: rgb(255 255 255 / 0.5); --wk-line-strong: rgb(255 255 255 / 0.7); --wk-surface: transparent; --wk-sunk: rgb(255 255 255 / 0.14); --wk-soft: rgb(255 255 255 / 0.14); --wk-accent: #fff; --wk-accent-hover: #edf3ee; --wk-on-accent: #17211c; --wk-ring: rgb(255 255 255 / 0.6);
+  position: relative;
+  isolation: isolate;
+  padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem);
+  background: var(--tr-field);
+  color: #fff;
+}
+:root[data-mode='dark']:where([data-look='trail']) .ar-head { --tr-field: oklch(0.33 0.08 var(--tr-h, 155)); }
+[data-look='trail'] .ar-head::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(36rem, 100%);
+  background: rgb(255 255 255 / 0.17);
+  -webkit-mask: url('./hill.svg') right top / cover no-repeat;
+  mask: url('./hill.svg') right top / cover no-repeat;
+  pointer-events: none;
+}
+[data-look='trail'] .ar-head a:not(.wk-btn) { color: #fff; }
+[data-look='trail'] .wk-app .wk-main:has(.ar-head)::before { display: none; }
+@media (max-width: 40rem) { [data-look='trail'] .ar-head { margin-inline: calc(-1 * var(--wk-space-4)); } }
+[data-look='trail'] .tw-area { gap: var(--wk-space-6) clamp(2rem, 5vw, 5rem); }
+[data-look='trail'] .tw-area .wk-teraz-col { gap: var(--wk-space-6); }
+[data-look='trail'] .tw-area .wk-box { background: none; }
+[data-look='trail'] .tw-area :is(.wk-box-head, .wk-box-body) { padding-inline: 0; }
+[data-look='trail'] .wk-public :not(.pg-styled) > .wk-page-grid > .wk-card > .wk-card-full { border-color: transparent; background: none; color: var(--wk-muted); }

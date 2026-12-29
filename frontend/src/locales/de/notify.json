@@ -7,7 +7,7 @@
     "newEntries": "Neue Anmeldungen: {count}",
     "someoneFilled": "Jemand hat ein Formular ausgefüllt.",
     "joined": "Jemand ist per Link beigetreten",
-    "joinedBody": "Sieh dir die Zugangslinks unter Bereiche an.",
+    "joinedBody": "Sieh dir die Zugangslinks unter Gruppen an.",
     "learn": "Wiederholung wartet",
     "learnBody": {
       "one": "{count} Karte zu wiederholen",

@@ -17,13 +17,13 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'rea
 import { areaPath } from '../areas/area';
 import { loadDesk } from '../workspace/desk';
 import { Modal } from '../ui/Modal';
-import { partLabel } from '../pages/parts/registry';
 import { pageSteps, VIEWS, viewPath, type View, modulePath, isPart, partPath, PART_STEPS } from '../routes';
 import { searchHits, type SearchEntry } from './search';
 import { askSources } from './searchSources';
 import { areasNow, chatsNow, modulesNow } from '../workspace/viewData';
 import { chatName } from '../workspace/ViewParts';
 import { usePhoneShown } from '../phone/here';
+import { ordered, placeNameOf } from './places';
 import { updatesItself } from '../core/appUpdate';
 import { useT, type T } from '../core/i18n';
 
@@ -39,15 +39,24 @@ export const SEARCH_EVENT = 'recreatio:search';
 /** SMS, Kontakte und Lampy nur, wo es das Telefon gibt (`usePhoneShown`). */
 const PHONE_VIEWS: ReadonlySet<View> = new Set<View>(['sms', 'contacts', 'lamps']);
 
+/** A choice inside a place says which place. */
+const PLACE_HEAD = { time: 'calendar', messages: 'chat', people: 'people', groups: 'areas' } as const;
+const placeHint = (v: View, t: T): { hint?: string } => {
+  const place = placeNameOf(v);
+  return place === null || PLACE_HEAD[place] === v ? {} : { hint: t(`app.view.${PLACE_HEAD[place]}`) };
+};
+
 const viewEntry = (v: View, t: T): SearchEntry => ({
   id: `view:${v}`, label: t(v === 'learn' ? 'app.view.learnEarlier' : v === 'import' ? 'importPage.title' : `app.view.${v}`), kind: t('shell.search.kind.view'), href: partPath(v),
-  ...(isPart(v) ? { hint: 'Cogita' } : {}) // i18n-ignore: name
+  ...(isPart(v) ? { hint: 'Cogita' } : {}), // i18n-ignore: name
+  ...(placeHint(v, t))
 });
 
-/** The views in their order, but the parts of Cogita together and as the menu has them. */
+/** The places in the menu's order (`places.ts`), and the parts of Cogita together as the menu has them. */
 const viewsInOrder = (): View[] => {
-  const views = (Object.keys(VIEWS) as View[]).filter((v) => !isPart(v));
-  views.splice(Object.keys(VIEWS).findIndex((v) => isPart(v as View)), 0, ...(Object.keys(PART_STEPS) as View[]));
+  const views = ordered((Object.keys(VIEWS) as View[]).filter((v) => !isPart(v)));
+  const at = views.indexOf('account');
+  views.splice(at < 0 ? views.length : at, 0, ...(Object.keys(PART_STEPS) as View[]));
   return views;
 };
 
@@ -99,10 +108,12 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     let live = true;
     void (async () => {
-      const [areas, modules, chats, desk, library] = await Promise.all([
+      const [areas, modules, chats, desk, library, partLabel] = await Promise.all([
         areasNow().catch(() => []), modulesNow().catch(() => []), chatsNow().catch(() => []), loadDesk().catch(() => null),
         /* 0109 — die offenen Bibliotheken; die Rechnung dazu kommt mit Cogita, erst beim Suchen. */
-        import('../cogita/search').then((m) => m.libraryHits(), () => [])
+        import('../cogita/search').then((m) => m.libraryHits(), () => []),
+        /* The names of the kinds of module come with the catalogue, only when somebody searches. */
+        import('../pages/parts/registry').then((m) => m.partLabel, () => (kind: string) => kind)
       ]);
       if (!live) return;
       setFound([

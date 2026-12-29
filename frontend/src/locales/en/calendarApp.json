@@ -351,7 +351,8 @@
     "whenDue": "when it is time",
     "remindHint": "The reminder arrives on the devices where you have notifications turned on.",
     "notes": "Note",
-    "deleteAsk": "Delete this task? Its history stays in the archive."
+    "deleteAsk": "Archive this task? It leaves your lists; its history is kept. It cannot be brought back yet.",
+    "archive": "Archive"
   },
   "details": {
     "addPartFailed": "Could not add the item.",
@@ -539,6 +540,8 @@
     },
     "groupCalendars": "Group calendars",
     "privateSeen": "Only you see it — encrypted for you alone.",
+    "lands": "It goes into the calendar <b>{calendar}</b>.",
+    "landsMine": "Only you will see it.",
     "seenBy": "Seen by: <b>{who}</b>",
     "otherThanCalendar": "— differs from the calendar",
     "asCalendar": "as in the calendar ({who})",
@@ -621,6 +624,8 @@
   },
   "list": {
     "empty": "Nothing on these days.",
+    "from": "from {time}",
+    "until": "until {time}",
     "taken": "{taken}/{capacity} taken",
     "waitCount": "{count} waiting",
     "waits": "waiting",

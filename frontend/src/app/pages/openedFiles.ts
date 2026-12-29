@@ -8,6 +8,8 @@
  * Seite, das Öffnen selbst erst, wenn es eine versiegelte gibt.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
+
 export interface OpenedFile {
   readonly url: string;
   readonly name: string | null;
@@ -41,3 +43,8 @@ export function forgetOpened(): void {
   for (const file of opened.values()) URL.revokeObjectURL(file.url);
   opened.clear();
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  forgetOpened(); /* opened */
+});

@@ -33,6 +33,7 @@ import { areaPath, loadAreas, type AreaRow } from '../areas/area';
 import { AreaPickMany } from '../areas/AreaPick';
 import { moveSlug, setPageAreas, takers, type Desk, type PageCard } from '../workspace/desk';
 import { myRoleNames, roleLabel } from '../roles/roleNames';
+import { selfOf } from '../roles/roles';
 import type { Ring } from '../core/keys';
 import { keysFor } from '../core/ringOf';
 import { pagePath, PATH_SHAPE } from '../routes';
@@ -131,7 +132,7 @@ export function SlugTree({ nodes, desk, who, editing, onEdit, onChanged }: {
   };
 
   const shared: Shared = {
-    desk, names, ring, editing, areas,
+    desk, who, names, ring, editing, areas,
     dragging, over, allowed,
     busy: busy !== null,
     onEdit,
@@ -163,6 +164,7 @@ const parentOf = (path: string): string => {
 
 interface Shared {
   readonly desk: Desk;
+  readonly who: Who;
   readonly areas: readonly AreaRow[];
   readonly names: ReadonlyMap<string, string>;
   readonly ring: Ring | null;
@@ -200,7 +202,7 @@ function Branch({ nodes, depth, ...rest }: Shared & {
 
 /* -- Eine Zeile ------------------------------------------------------------ */
 
-function Row({ node, depth, desk, names, ring, areas, editing, dragging, over, allowed, busy,
+function Row({ node, depth, desk, who, names, ring, areas, editing, dragging, over, allowed, busy,
   onEdit, onDragStart, onDragEnd, onOver, onDrop, onAct }: Shared & {
   node: Node;
   depth: number;
@@ -298,7 +300,7 @@ function Row({ node, depth, desk, names, ring, areas, editing, dragging, over, a
         <div className="wk-form" style={{ flexBasis: '100%' }}>
           <Rename page={page} busy={busy} onAct={onAct} />
           <Visibility page={page} areas={areas} ring={ring} busy={busy} onAct={onAct} />
-          <AddChild parent={node.path} desk={desk} names={names} busy={busy} onAct={onAct} />
+          <AddChild parent={node.path} desk={desk} names={names} who={who} busy={busy} onAct={onAct} />
         </div>
       )}
     </div>
@@ -610,8 +612,9 @@ function Rename({ page, busy, onAct }: {
  * <b>Ohne Code.</b> Wer die Adresse darüber führt, erreicht sich selbst; ein
  * Geheimnis, das man sich selbst schickt, wäre Umstand ohne Gewinn (0017).
  */
-function AddChild({ parent, desk, names, busy, onAct }: {
+function AddChild({ parent, desk, names, who, busy, onAct }: {
   names: ReadonlyMap<string, string>;
+  who: Who;
   parent: string;
   desk: Desk;
   busy: boolean;
@@ -659,7 +662,11 @@ function AddChild({ parent, desk, names, busy, onAct }: {
           type="button" className="wk-btn"
           disabled={busy || clean === '' || blocker !== null || roleId === ''}
           onClick={() => {
-            void onAct(t('pagesAddresses.tree.creating'), () => openSubpage(wanted, roleId));
+            void onAct(t('pagesAddresses.tree.creating'), async () => {
+              await openSubpage(wanted, roleId);
+              /* A new page of my own is seen by nobody else before I publish it; an address for another role is for its people. */
+              if (selfOf((await keysFor(who)).graph)?.id === roleId) await (await import('./doc/docCopy')).onlyMe(wanted, who);
+            });
             setName('');
           }}
         >

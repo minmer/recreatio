@@ -16,6 +16,7 @@
  * "for everyone", answers the question with 404, and the dialog says "for everyone".
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { copiesOf, keepText, keptText, type From } from '../core/copies';
 import { call } from '../core/session';
 
@@ -132,3 +133,8 @@ export async function removalOf(chatId: string): Promise<RemovalMode> {
     return 'all';
   }
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  held = null;
+});

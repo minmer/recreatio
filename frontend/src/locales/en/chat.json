@@ -38,6 +38,9 @@
     "needForm": "Attach at least one form — otherwise nobody can write here."
   },
   "file": {
+    "introduceFirst": "Introduce yourself first, then the files open here.",
+    "introduceInGroup": "Introduce yourself first, in the chat of the group.",
+    "linkInAccount": "Files open once this link is in your account.",
     "downloadFailed": "Could not download.",
     "saveFailed": "Could not save the file.",
     "showPhoto": "Show photo {name}, {size}",

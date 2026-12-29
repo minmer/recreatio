@@ -18,10 +18,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { readEntryQuery, withEntryQuery } from '../forms/entryDesk';
-import { PickLibrary } from '../library/LibraryPick';
+import { later } from '../ui/later';
 import type { SubjectDecl, SubjectKind } from '../pages/pageSubject';
 import { TexText } from '../ui/tex/Tex';
 import { t, useT } from '../core/i18n';
+
+/* The picker is the editor's only: a visitor's page does not carry the library. */
+const PickLibrary = later(() => import('../library/LibraryPick').then((m) => m.PickLibrary));
 
 const said = (decl: SubjectDecl, key: string): string => {
   const v = decl[key];

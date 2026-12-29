@@ -246,7 +246,7 @@
     "which": "The other world",
     "row": "{name} · {towers}",
     "kin": "{name} · {towers} · divided from this one",
-    "none": "There is no other world to put together with this one. It has to be in the same area, you have to be able to write in it, and its map must have been opened once.",
+    "none": "There is no other world to put together with this one. It has to be in the same group, you have to be able to write in it, and its map must have been opened once.",
     "sum": "“{into}” has {a} towers, “{gone}” has {b}. Afterwards all of them are in “{into}”."
   },
   "failed": {
@@ -275,7 +275,7 @@
     "tooBig": "That is too large to do at once. Choose a smaller part.",
     "notSettled": "This world is open to everybody, but nobody has confirmed that yet. Confirm it in the settings, under who can see the world.",
     "noWrite": "You may not write in “{what}”.",
-    "otherArea": "The two worlds are in different areas. Only worlds of the same area can be put together.",
+    "otherArea": "The two worlds are in different groups. Only worlds of the same group can be put together.",
     "sameName": "Some short names stand for two different things. They are listed below.",
     "nothingToJoin": "There is nothing to put together here."
   }

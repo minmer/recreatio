@@ -1,0 +1,102 @@
+{
+  "links": {
+    "title": "Gehört zu diesem Termin",
+    "page": "Seite der Gruppe",
+    "conversation": "Gespräch: {name}",
+    "topic": "Gespräch: {name} · Thema „{topic}“",
+    "form": "Formular: {name}",
+    "leave": "Ohne Speichern weggehen? Was du hier geändert hast, geht verloren."
+  },
+  "create": {
+    "appointment": "Termin",
+    "task": "Aufgabe",
+    "conversation": "Gespräch",
+    "page": "Seite",
+    "event": "Veranstaltung",
+    "group": "Gruppe mit Gespräch und Link",
+    "form": "Formular",
+    "more": "Mehr…",
+    "blueprint": "Gruppe nach einem Bauplan",
+    "emptyGroup": "Leere Gruppe",
+    "course": "Lernkurs",
+    "school": "Schule mit Klassen",
+    "import": "Import",
+    "headPlan": "Planen",
+    "headWrite": "Sprechen und zeigen",
+    "headGather": "Menschen zusammenbringen",
+    "headRare": "Seltener"
+  },
+  "tools": {
+    "title": "Weitere Werkzeuge",
+    "sub": "Bausteine, Adressen, Datenübernahme und Ähnliches",
+    "intro": "Was du nur ab und zu brauchst.",
+    "modules": "Alle Bausteine deiner Seiten und Formulare",
+    "addresses": "Webadressen und Domains deiner Seiten",
+    "lamps": "Signallampen über Bluetooth",
+    "transfer": "Daten aus der älteren Version übernehmen",
+    "learnOnly": "Eine kleine Ansicht nur zum Lernen",
+    "sprawy": "Meldungen und Fragen, die auf deine Entscheidung warten"
+  },
+  "account": {
+    "storageSub": "Kopien und Dateien, die dieses Gerät behält",
+    "aiSub": "Nur-Lese-Zugang für deinen eigenen Assistenten",
+    "importSub": "Eine Datei von deinem Assistenten einspielen"
+  },
+  "keys": {
+    "people": {
+      "one": "{count} Person wartet auf Einlass: {name}",
+      "other": "{count} Personen warten auf Einlass: {name}"
+    },
+    "places": "Personen warten auf Einlass: {name}",
+    "locked": "Dein Schlüssel ist hier nicht offen. Melde dich neu mit deinem Passwort an.",
+    "noRole": "Dein Konto hat hier keine Rolle, die den Schlüssel weitergeben kann. Das muss eine andere Leitung tun.",
+    "noOpen": "Dieses Gerät kann ihren Platz nicht öffnen. Das muss eine andere Leitung der Gruppe tun.",
+    "failed": "Es hat nicht geklappt: {why}"
+  },
+  "remarks": {
+    "count": {
+      "one": "{count} offene Anmerkung",
+      "other": "{count} offene Anmerkungen"
+    },
+    "title": "Offene Anmerkungen",
+    "empty": "Keine offenen Anmerkungen.",
+    "goTo": "Eintrag zeigen",
+    "noText": "Ohne Text"
+  },
+  "calendar": {
+    "archived": {
+      "one": "{count} archivierter Kalender",
+      "other": "{count} archivierte Kalender"
+    },
+    "restore": "Zurückholen",
+    "restoreFailed": "Der Kalender ließ sich nicht zurückholen.",
+    "pickFor": "Für welchen Kalender ist der Import?",
+    "noneFor": "Du brauchst einen Kalender, in den du schreiben darfst. Lege zuerst einen unter „Kalender“ an."
+  },
+  "place": {
+    "nav": {
+      "time": "Kalender",
+      "messages": "Nachrichten",
+      "people": "Menschen",
+      "groups": "Gruppen"
+    },
+    "calendar": "Kalender",
+    "tasks": "Aufgaben",
+    "bookings": "Reservierungen",
+    "masses": "Messen",
+    "chat": "Chats",
+    "sms": "SMS",
+    "everybody": "Alle",
+    "phone": "Telefon",
+    "register": "Kartei",
+    "all": "Alle Gruppen",
+    "communities": "Gemeinschaften",
+    "roles": "Rollen"
+  },
+  "requests": {
+    "count": {
+      "one": "{count} bittet um Aufnahme",
+      "other": "{count} bitten um Aufnahme"
+    }
+  }
+}

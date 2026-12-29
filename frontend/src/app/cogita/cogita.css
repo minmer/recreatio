@@ -1571,3 +1571,35 @@ html[data-calc-open] :is(.wsb-rise-body, .bn) .cg-answer .cg-next { position: st
 .cg-home-says { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
 .cg-home-says > li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: var(--wk-space-2); align-items: start; overflow-wrap: anywhere; }
 .cg-home-says > .is-warn { padding: var(--wk-space-2); border-radius: var(--wk-radius-sm); background: var(--wk-warn-soft); }
+
+/* 2026-12-29 — the entries of a Lexicon as something to read (EntityList.tsx `ReadingList`), and the one line above them. */
+.cg-find > input[type='search'] { flex: 1 1 10rem; min-width: 0; min-height: 44px; }
+.cg-find > .cg-adjust > summary { display: flex; align-items: center; gap: var(--wk-space-2); min-height: 44px; padding-inline: var(--wk-space-2); border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-sm); list-style: none; color: var(--wk-ink); }
+.cg-find > .cg-adjust > summary::-webkit-details-marker { display: none; }
+.cg-find > .cg-adjust > summary::after { content: '▾'; }
+.cg-find > .cg-adjust[open] { order: 5; flex: 1 1 100%; min-width: 0; }
+.cg-find > .cg-adjust[open] > summary { justify-self: start; }
+.cg-find > .cg-adjust[open] > summary::after { content: '▴'; }
+.cg-adjust-source .wk-field, .cg-adjust-source select { min-width: 0; max-width: 100%; }
+.cg-adjust details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.cg-adjust details > summary::before { content: '▸'; margin-inline-end: var(--wk-space-2); }
+.cg-adjust details[open] > summary::before { content: '▾'; }
+.cg-find .wk-link-btn, .cg-find .cg-subtabs button, .cg-find > .ui-more { min-height: 44px; min-width: 44px; }
+.cg-select-head .wk-link-btn { min-height: 44px; }
+.cg-chips { gap: var(--wk-space-2); }
+.cg-chip { display: inline-flex; align-items: center; gap: var(--wk-space-2); min-height: 44px; max-width: 100%; padding-inline: var(--wk-space-3); border: 1px solid var(--wk-line-strong); border-radius: 999px; background: var(--wk-soft); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); text-align: left; cursor: pointer; }
+.cg-lex { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--wk-line); }
+.cg-lex-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--wk-line); }
+.cg-lex-row:hover { background: var(--wk-soft); }
+.cg-lex-row.is-picked { background: var(--wk-accent-soft); }
+.cg-lex-pick { order: 2; flex: none; display: flex; justify-content: center; align-items: flex-start; width: 44px; min-height: 44px; padding-top: 0.875rem; cursor: pointer; user-select: none; }
+.cg-lex-pick input { opacity: 0; pointer-events: none; }
+.cg-lex-row:hover .cg-lex-pick input, .cg-lex-row:focus-within .cg-lex-pick input, .cg-lex.is-choosing .cg-lex-pick input { opacity: 1; }
+.cg-lex-body { flex: 1; min-width: 0; display: grid; align-content: center; gap: 0.125rem; min-height: 44px; padding: var(--wk-space-2) 0 var(--wk-space-2) var(--wk-space-2); cursor: pointer; overflow-wrap: anywhere; }
+.cg-lex-kind { float: right; margin-left: var(--wk-space-2); font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.cg-lex-says { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+/* A finger: no box until something is chosen (holding a line chooses it), and holding selects no text. */
+@media (hover: none) {
+  .cg-lex:not(.is-choosing) .cg-lex-pick { display: none; }
+  .cg-lex-body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+}

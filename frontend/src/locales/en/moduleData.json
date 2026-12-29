@@ -75,7 +75,7 @@
   },
   "form": {
     "label": "Form",
-    "use": "Questions and submissions; everyone gets their own address.",
+    "use": "Questions and entries; everyone gets their own address.",
     "open": "Fill in the form",
     "showsStrip": "Heading and button — the form opens on click.",
     "showsBlock": "The whole form.",
@@ -90,7 +90,7 @@
     "sSms": "Message templates for those who signed up — a list",
     "sSmsLabel": "Template name",
     "sSmsText": "Message text",
-    "sSentTitle": "Heading after sending (instead of “Submission received.”)",
+    "sSentTitle": "Heading after sending (instead of “Entry received.”)",
     "sSentText": "Text after sending — \"\\n\" new line, an empty line a new paragraph",
     "sPaper": "Handwritten signature on the printout: \"always\", \"sign\" (when the form shows a statement to sign — a text with \"sign\": true in the layout, e.g. a parent’s consent that the logic shows only to minors without a parent; this sets the requirement \"minor\"), \"minor\" (a minor — by date of birth or PESEL on the day of filling in) or the id of a “Consent / statement” or “Yes / no” question — then when it is ticked",
     "sSigner": "Who signs — the caption under the signature line on the printout",

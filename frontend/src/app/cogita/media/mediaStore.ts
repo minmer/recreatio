@@ -15,6 +15,7 @@
  * `MediaUpload` hier anmelden (`useMediaAccess` in `MediaPlayer.tsx`); sonst aus dem Speicher der Bibliothek selbst (Konto, Link, Platz).
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { t } from '../../core/i18n';
 import { newId } from '../../core/ids';
 import { API, call, LINKS_HEADER, Unreachable, WorkspaceError } from '../../core/session';
@@ -539,3 +540,8 @@ export function sizeLabel(bytes: number | null, locale?: string): string {
   if (bytes >= 1024 * 1024) return t('cogitaMedia.size.mb', { n: (bytes / 1024 / 1024).toLocaleString(locale, { maximumFractionDigits: 1 }) });
   return t('cogitaMedia.size.kb', { n: Math.max(1, Math.round(bytes / 1024)).toLocaleString(locale) });
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  for (const release of [...releasers.values()]) release(); releasers.clear(); keepOnPlay.clear(); streams.clear(); opened.clear();
+});

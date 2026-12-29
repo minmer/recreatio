@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 
 import { type AreaRow, areaPath, loadAreas } from '../areas/area';
+import { splitPath } from '../ui/pathName';
 import type { Ring, SealedRole } from '../core/keys';
 import { keptFirst, type From } from '../core/copies';
 import { keysFor } from '../core/ringOf';
@@ -72,6 +73,12 @@ export const titleOfArea = (areas: readonly AreaRow[], areaId: string, fallback:
  * Wie die Chats heissen: zu zweit der Name der anderen Seite, sonst der Bereich; mit sich selbst „Notatki".
  * Für die Liste der Rozmowy und für den Ordner „Rozmowy" unter den Obszary.
  */
+/** The title for a narrow place: without the way to the group, which stands in `title`. Two people keep their whole name. */
+export function shortTitle(kind: ChatRow['kind'], title: string): string {
+  const { last, before } = kind === 'direct' ? { last: title, before: '' } : splitPath(title);
+  return before !== '' && kind === 'channel' ? t('chat.title.channel', { name: last }) : last;
+}
+
 export async function chatTitles(
   me: { readonly ring: Ring; readonly roles: readonly SealedRole[]; readonly names: ReadonlyMap<string, string> },
   chats: readonly ChatRow[], areas: readonly AreaRow[]

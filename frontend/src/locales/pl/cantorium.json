@@ -7,18 +7,18 @@
     "beside": "{name} · {area}"
   },
   "studios": {
-    "lede": "Studio nagrań dla każdego obszaru: sesje, ujęcia i miksy, zapieczętowane jak wszystko w obszarze.",
+    "lede": "Studio nagrań dla każdej grupy: sesje, ujęcia i miksy, zapieczętowane jak wszystko w grupie.",
     "none": "Jeszcze nie ma studia.",
     "rowMeta": "{area} · zmienione {date}",
     "readOnly": "tylko odczyt",
     "createFirst": "Załóż Cantorium",
     "createAnother": "Załóż kolejne Cantorium",
-    "onePerArea": "Jedno studio na obszar. Każdy, kto czyta obszar, widzi jego studio.",
+    "onePerArea": "Jedno studio na grupę. Każdy, kto czyta grupę, widzi jej studio.",
     "whoSees": "Kto je widzi",
-    "onlyMeNew": "Tylko ja (powstanie prywatny obszar)",
+    "onlyMeNew": "Tylko ja (powstanie prywatna grupa)",
     "onlyMe": "Tylko ja",
     "onlyYou": "Tylko ty",
-    "area": "Obszar",
+    "area": "Grupa",
     "create": "Załóż Cantorium"
   },
   "home": {
@@ -58,10 +58,10 @@
     "sessionMenu": "Więcej: {title}",
     "deleteTitle": "Usunąć „{title}”?",
     "deleteBody": {
-      "one": "Sesja, jej ścieżki, jej miks i {count} ujęcie zostaną usunięte dla wszystkich w obszarze.",
-      "few": "Sesja, jej ścieżki, jej miks i {count} ujęcia zostaną usunięte dla wszystkich w obszarze.",
-      "many": "Sesja, jej ścieżki, jej miks i {count} ujęć zostaną usunięte dla wszystkich w obszarze.",
-      "other": "Sesja, jej ścieżki, jej miks i {count} ujęcia zostaną usunięte dla wszystkich w obszarze."
+      "one": "Sesja, jej ścieżki, jej miks i {count} ujęcie zostaną usunięte dla wszystkich w grupie.",
+      "few": "Sesja, jej ścieżki, jej miks i {count} ujęcia zostaną usunięte dla wszystkich w grupie.",
+      "many": "Sesja, jej ścieżki, jej miks i {count} ujęć zostaną usunięte dla wszystkich w grupie.",
+      "other": "Sesja, jej ścieżki, jej miks i {count} ujęcia zostaną usunięte dla wszystkich w grupie."
     }
   },
   "newSession": {
@@ -122,10 +122,10 @@
     "title": "Nowa sesja z nut z części Bibliotheca",
     "meta": "{title} · {label}",
     "none": "Tych nut nie znaleziono w bibliotekach, które możesz czytać.",
-    "noStudio": "Obszar „{area}” nie ma jeszcze Cantorium.",
-    "found": "Załóż Cantorium obszaru „{area}”",
+    "noStudio": "Grupa „{area}” nie ma jeszcze Cantorium.",
+    "found": "Załóż Cantorium grupy „{area}”",
     "other": "Albo użyj innego ze swoich studiów",
-    "nowhere": "Nie masz studia, w którym możesz pisać. Poproś kogoś, kto pisze w obszarze, żeby je założył."
+    "nowhere": "Nie masz studia, w którym możesz pisać. Poproś kogoś, kto pisze w grupie, żeby je założył."
   },
   "session": {
     "untitled": "Sesja bez tytułu",
@@ -260,7 +260,7 @@
     "editSinger": "Zmień osobę",
     "singerName": "Imię",
     "child": "To dziecko",
-    "childNote": "Poza tym obszarem głos dziecka nigdy nie ma imienia.",
+    "childNote": "Poza tą grupą głos dziecka nigdy nie ma imienia.",
     "another": "Kolejna osoba do tego głosu",
     "anotherFor": "Kolejna osoba do głosu {voice}",
     "lies": { "one": "To ujęcie leży {where}, niż wybrano.", "few": "Te {count} ujęcia leżą {where}, niż wybrano.", "many": "Te {count} ujęć leży {where}, niż wybrano.", "other": "Te {count} ujęcia leżą {where}, niż wybrano." },

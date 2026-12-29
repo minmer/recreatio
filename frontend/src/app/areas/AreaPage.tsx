@@ -3,9 +3,10 @@
  * 0133 — mit einer Art davor ein Reiter, der wie sie heisst (`AreaKindPanel`).
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 
 import { type ChatRow, areaKeys, loadAreaNames, loadChats, openNames, startAreaChat } from '../chat/chat';
+import { hueOf } from '../calendar/calendarModel';
 import type { Ring, SealedRole } from '../core/keys';
 import { fmtDate, useT } from '../core/i18n';
 import { type Who, WorkspaceError } from '../core/session';
@@ -255,6 +256,7 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
         eine Reihe Angaben (Epoka, Twoje klucze …). Jetzt: Name, eine Zeile, wer
         man hier ist, „Udostępnij" — und Przegląd · Osoby · Dostęp · Ustawienia.
       */}
+      <div className={area.personal === true ? undefined : 'ar-head'} style={{ '--tr-h': hueOf(area.areaId) } as CSSProperties}>
       <PageHeader
         title={area.name}
         badge={area.personal === true ? <span className="wk-tag">{t('areas.page.private')}</span>
@@ -268,6 +270,8 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
           <>
             {/* 2026-12-25 — das Fenster der Gruppe: wer hier ist und was hier liegt, über dieser Seite. */}
             <GroupButton areaId={area.areaId} name={area.name} />
+            {/* 2026-12-29 — the entrance of the group: the address everybody of it shares; there it is also shared. */}
+            <a className="wk-btn wk-btn-line" href={`#/moje/${area.areaId}`} data-area-entrance="">{t('groupHome.areaButton')}</a>
             {area.mayCertify && (
               <ShareButton who={who} label={t('areas.page.share')} className="wk-btn"
                 target={{ title: area.name, aim: null, areaIds: [area.areaId] }} />
@@ -275,12 +279,10 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
           </>
         ) : undefined}
       />
+      </div>
 
       {/* 0137 — ein Bereich einer Wspólnota sagt, wer ihn einstellt, und führt dorthin. */}
       {area.personal !== true && <ManagedBy areaId={area.areaId} ring={ring} />}
-
-      {/* Paket 6, Gelenk 7 — wer liest, was in dieser Gruppe liegt, und auf Wunsch warum. */}
-      {area.personal !== true && area.ownChat !== 'direct' && <WhoReads areaId={area.areaId} label={t('whoReads.here')} />}
 
       {/*
         „TYLKO JA" (0054): der eigene Bereich nimmt niemanden auf und öffnet
@@ -332,6 +334,9 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
       {/* -- Przegląd: was neu ist, Termine, Rozmowy, Formulare, Menschen, Seiten, Zugang -- */}
       {area.personal !== true && tab === 'przeglad' && <AreaAiTime areaId={area.areaId} />}
       {area.personal !== true && tab === 'przeglad' && <AreaOverview who={who} desk={desk} area={area} />}
+
+      {/* Paket 6, Gelenk 7 — wer liest, was in dieser Gruppe liegt, und auf Wunsch warum. 2026-12-29: after what the group itself has to say. */}
+      {area.personal !== true && area.ownChat !== 'direct' && <WhoReads areaId={area.areaId} label={t('whoReads.here')} />}
 
       {/* -- Ustawienia: Administrator danych (2026-10-17: EINE Stelle für alle Formulare), Rozmowa, Klucze -- */}
       {tab === 'ustawienia' && (

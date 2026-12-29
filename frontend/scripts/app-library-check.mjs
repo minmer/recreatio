@@ -655,7 +655,7 @@ try {
     /* Die Beschreibung für die KI: kein „prywatne", die Regel des Bereichs. */
     const said = m.libraryDescription();
     assert.ok(!said.includes('prywatne — nigdy') && !said.includes('co opublikujesz'), 'no privacy markers, no publishing');
-    assert.ok(said.includes('decyduje wyłącznie obszar'), 'the area rule in one line');
+    assert.ok(said.includes('decyduje wyłącznie grupa'), 'the area rule in one line');
 
     /* Gezeichnet: eingebettet, mit Tabelle; ein Kreis wird erkannt; ein unlesbares Ziel bleibt ohne Titel. */
     const ring = [

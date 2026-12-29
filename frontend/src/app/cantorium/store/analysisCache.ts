@@ -11,6 +11,7 @@
  * Lossless: every typed array comes back bit for bit, NaN included.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import type { LibraryStore } from '../../library/libraryStore';
 import { isObject } from '../../core/jsonKit';
 import type { TakeAnalysis } from '../dsp/types';
@@ -224,3 +225,8 @@ export async function loadAnalysis(store: LibraryStore, take: TakeDoc, version: 
     return { state: 'recompute', reason: 'unreadable' };
   }
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  opened.clear();
+});

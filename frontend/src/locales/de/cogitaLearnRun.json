@@ -40,9 +40,9 @@
     "nextLesson": "Nächste Lektion",
     "again": "Noch einmal",
     "stats": "Statistik — was ich in dieser Wiederholung kann",
-    "flagThanks": "Danke — die Autoren bekommen eine Meldung mit dieser Karte und deiner Antwort (ohne deinen Namen).",
-    "flagClosed": "Diese Wissensbasis nimmt noch keine Meldungen an.",
-    "flagFailed": "Die Meldung konnte nicht gesendet werden.",
+    "flagThanks": "Danke — die Autoren bekommen einen Hinweis mit dieser Karte und deiner Antwort (ohne deinen Namen).",
+    "flagClosed": "Diese Wissensbasis nimmt noch keine Hinweise an.",
+    "flagFailed": "Der Hinweis konnte nicht gesendet werden.",
     "progress": "Fortschritt der Wiederholung",
     "answered": {
       "one": "{count} Antwort",
@@ -74,7 +74,7 @@
       "other": "{count} Einträge · du lernst"
     },
     "onlyYou": "nur du",
-    "area": "Bereich",
+    "area": "Gruppe",
     "knowledge": "Lexicon",
     "newBase": "Neue Wissensbasis",
     "bases": "Wissensbasen",
@@ -112,10 +112,10 @@
     "createFailed": "Die Wissensbasis konnte nicht angelegt werden.",
     "namePlaceholder": "z. B. Firmung 2027",
     "whoSees": "Wer sie sieht",
-    "onlyMeNew": "Nur ich (ein privater Bereich wird angelegt)",
+    "onlyMeNew": "Nur ich (eine private Gruppe wird angelegt)",
     "onlyMe": "Nur ich",
-    "whoHint": "Wer den Bereich liest, lernt mit dieser Basis; wer darin schreibt, baut sie.",
-    "publicWarn": "Dieser Bereich ist öffentlich: jeder, auch ohne Konto, liest {whole} dieser Basis. Soll etwas nur für Ausgewählte bleiben, lege die Basis in einem geschlossenen Bereich an.",
+    "whoHint": "Wer die Gruppe liest, lernt mit dieser Basis; wer darin schreibt, baut sie.",
+    "publicWarn": "Diese Gruppe ist öffentlich: jeder, auch ohne Konto, liest {whole} dieser Basis. Soll etwas nur für Ausgewählte bleiben, lege die Basis in einer geschlossenen Gruppe an.",
     "creating": "Wird angelegt…",
     "create": "Anlegen"
   },
@@ -387,7 +387,7 @@
   },
   "public": {
     "loading": "Wiederholung wird geladen…",
-    "noRead": "Diese Wissensbasis kannst du nicht lesen — eine Wiederholung ohne Konto geht mit einer Basis aus einem öffentlichen Bereich (oder mit einem Link dorthin).",
+    "noRead": "Diese Wissensbasis kannst du nicht lesen — eine Wiederholung ohne Konto geht mit einer Basis aus einer öffentlichen Gruppe (oder mit einem Link dorthin).",
     "noRevision": "Diese Wiederholung ist nicht in der Wissensbasis."
   },
   "intro": {

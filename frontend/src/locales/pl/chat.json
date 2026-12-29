@@ -38,6 +38,9 @@
     "needForm": "Dołącz co najmniej jeden formularz — inaczej nikt nie może tu napisać."
   },
   "file": {
+    "introduceFirst": "Najpierw się przedstaw, wtedy pliki się otworzą.",
+    "introduceInGroup": "Najpierw przedstaw się na czacie grupy.",
+    "linkInAccount": "Pliki otworzą się, gdy dodasz ten link do swojego konta.",
     "downloadFailed": "Nie udało się pobrać.",
     "saveFailed": "Nie udało się zapisać pliku.",
     "showPhoto": "Pokaż zdjęcie {name}, {size}",
@@ -557,7 +560,7 @@
     "sentLower": "wysłana",
     "deletedByModerator": "Wiadomość usunięta przez prowadzącego",
     "deleted": "Wiadomość usunięta",
-    "blocked": "Wiadomość zablokowana po zgłoszeniu.",
+    "blocked": "Wiadomość zablokowana po skardze.",
     "forwarded": "Przekazana",
     "imported": "Z importu",
     "reply": "Odpowiedź",

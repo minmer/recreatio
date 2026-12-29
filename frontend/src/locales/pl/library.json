@@ -13,9 +13,9 @@
     "defaultName": "Moja biblioteka",
     "createFailed": "Nie udało się założyć biblioteki.",
     "onlyYou": "tylko Ty",
-    "area": "obszar",
+    "area": "grupa",
     "title": "Bibliotheca",
-    "lede": "Źródła, cytaty i ich autorzy — jedno miejsce dla każdego odwołania. Teksty piszesz w Scriptorium, a wiedzę (komentarze, postacie, miejsca, wydarzenia) układasz w części Lexicon; jedno i drugie cytuje stąd. Wszystko jest szyfrowane w przeglądarce. Każdy obszar ma swoją bibliotekę: widzą ją członkowie obszaru, a gdy obszar jest publiczny — wszyscy. Pracujesz ze wszystkimi naraz: odwołania i wyszukiwanie sięgają do każdej biblioteki, którą widzisz.",
+    "lede": "Źródła, cytaty i ich autorzy — jedno miejsce dla każdego odwołania. Teksty piszesz w Scriptorium, a wiedzę (komentarze, postacie, miejsca, wydarzenia) układasz w części Lexicon; jedno i drugie cytuje stąd. Wszystko jest szyfrowane w przeglądarce. Każda grupa ma swoją bibliotekę: widzą ją członkowie grupy, a gdy grupa jest publiczna — wszyscy. Pracujesz ze wszystkimi naraz: odwołania i wyszukiwanie sięgają do każdej biblioteki, którą widzisz.",
     "entries": {
       "one": "{count} wpis",
       "few": "{count} wpisy",
@@ -29,9 +29,9 @@
     "name": "Nazwa",
     "namePlaceholder": "np. Kazania i źródła",
     "whoSees": "Kto ją widzi",
-    "onlyMeNew": "Tylko ja (utworzy się prywatny obszar)",
+    "onlyMeNew": "Tylko ja (utworzy się prywatna grupa)",
     "onlyMe": "Tylko ja",
-    "sharedHint": "Wspólną bibliotekę czytają i uzupełniają wszyscy, którzy mają klucz obszaru. Każdy obszar ma jedną bibliotekę.",
+    "sharedHint": "Wspólną bibliotekę czytają i uzupełniają wszyscy, którzy mają klucz grupy. Każda grupa ma jedną bibliotekę.",
     "creating": "Zakładanie…",
     "create": "Załóż"
   },
@@ -92,12 +92,12 @@
   },
   "settings": {
     "failed": "Nie udało się.",
-    "area": "Obszar: {area} — kto ma jego klucz, czyta tę bibliotekę.",
-    "areaReadOnly": "Obszar: {area} — kto ma jego klucz, czyta tę bibliotekę. Ty możesz ją tylko czytać.",
+    "area": "Grupa: {area} — kto ma jej klucz, czyta tę bibliotekę.",
+    "areaReadOnly": "Grupa: {area} — kto ma jej klucz, czyta tę bibliotekę. Ty możesz ją tylko czytać.",
     "unknownArea": "nieznany",
     "saveName": "Zapisz nazwę",
     "whoSees": "Kto widzi",
-    "seenBy": "Widzą: {who}. Żeby wpis stał się publiczny (albo przestał), przenieś go do biblioteki innego obszaru — przy wpisie, w ramce „Kto widzi”.",
+    "seenBy": "Widzą: {who}. Żeby wpis stał się publiczny (albo przestał), przenieś go do biblioteki innej grupy — przy wpisie, w ramce „Kto widzi”.",
     "oldCopies": {
       "one": "{count} wpis ma jeszcze stare, osobno opublikowane kopie (sprzed 22.10.2026). Nikt ich już nie czyta; można je wycofać.",
       "few": "{count} wpisy mają jeszcze stare, osobno opublikowane kopie (sprzed 22.10.2026). Nikt ich już nie czyta; można je wycofać.",
@@ -111,11 +111,11 @@
     "deleteForever": "Usuń na zawsze"
   },
   "settle": {
-    "before": "Ten zbiór powstał przed zasadą „widzi go ten, kto widzi obszar”, więc dziś nikt spoza obszaru go nie czyta.",
-    "public": "Obszar jest publiczny: po potwierdzeniu wszystkie wpisy ({n}) zobaczy każdy, także bez konta.",
-    "notPublic": "Obszar nie jest publiczny: po potwierdzeniu nic się nie zmieni dla nikogo spoza obszaru.",
+    "before": "Ten zbiór powstał przed zasadą „widzi go ten, kto widzi grupę”, więc dziś nikt spoza grupy go nie czyta.",
+    "public": "Grupa jest publiczna: po potwierdzeniu wszystkie wpisy ({n}) zobaczy każdy, także bez konta.",
+    "notPublic": "Grupa nie jest publiczna: po potwierdzeniu nic się nie zmieni dla nikogo spoza grupy.",
     "understood": "Rozumiem, kto będzie to widział",
-    "confirm": "Potwierdź widoczność według obszaru"
+    "confirm": "Potwierdź widoczność według grupy"
   },
   "json": {
     "what": "Co eksportować",
@@ -204,9 +204,9 @@
       "closed": "Nie możesz czytać tej biblioteki."
     },
     "tag": {
-      "members": " — dla członków obszaru",
-      "publicBaseClosed": " — obszar publiczny, baza jeszcze nie otwarta",
-      "publicWaiting": " — obszar publiczny, czeka na potwierdzenie",
+      "members": " — dla członków grupy",
+      "publicBaseClosed": " — grupa publiczna, baza jeszcze nie otwarta",
+      "publicWaiting": " — grupa publiczna, czeka na potwierdzenie",
       "publicWhole": " — publiczna w całości",
       "public": " — publiczna"
     },
@@ -255,24 +255,24 @@
     "nothingPoints": "nic tu nie wskazuje"
   },
   "area": {
-    "members": "członkowie jej obszaru",
-    "waiting": "członkowie obszaru — obszar jest publiczny, ale biblioteka czeka na potwierdzenie w Ustawieniach",
-    "everyone": "wszyscy — obszar jest publiczny",
+    "members": "członkowie jej grupy",
+    "waiting": "członkowie grupy — grupa jest publiczna, ale biblioteka czeka na potwierdzenie w Ustawieniach",
+    "everyone": "wszyscy — grupa jest publiczna",
     "keyTaken": "Tam klucz „{from}” był już zajęty — wpis ma teraz klucz „{key}”. Stary zostaje przy wpisie, a teksty wskazują go stałym odnośnikiem, więc nic się nie zepsuło.",
     "moveFailed": "Nie udało się przenieść.",
     "seenScriptorium": "Scriptorium „{name}”: {who}.",
     "seenLibrary": "Bibliotheca „{name}”: {who}.",
     "moveScriptorium": "Przenieś do innego skryptorium",
     "moveLibrary": "Przenieś do innego biblioteki",
-    "moveLedeScriptorium": "Wpis zachowuje swój identyfikator — odwołania i osadzenia dalej działają. Zobaczą go ci, którzy widzą tamto skryptorium. Tak tekst staje się publiczny: w skryptorium obszaru publicznego.",
+    "moveLedeScriptorium": "Wpis zachowuje swój identyfikator — odwołania i osadzenia dalej działają. Zobaczą go ci, którzy widzą tamto skryptorium. Tak tekst staje się publiczny: w skryptorium grupy publicznej.",
     "moveLedeLibrary": "Wpis zachowuje swój identyfikator — odwołania i osadzenia dalej działają. Zobaczą go ci, którzy widzą tamto miejsce.",
     "targetScriptorium": "Scriptorium docelowe",
     "targetLibrary": "Biblioteka docelowa",
     "public": "publiczna",
-    "forMembers": "dla członków obszaru",
+    "forMembers": "dla członków grupy",
     "after": "Po przeniesieniu: {who}.",
     "withType": "Przenieś też rodzaj tekstu „{name}” — bez niego czytelnicy tamtego skryptorium nie zobaczą pól tego rodzaju (inne teksty tego rodzaju dalej z niego korzystają).",
-    "files": "Pliki ({n}) przejdą razem z wpisem — zaszyfrowane kluczem tamtego obszaru; to może chwilę potrwać.",
+    "files": "Pliki ({n}) przejdą razem z wpisem — zaszyfrowane kluczem tamtej grupy; to może chwilę potrwać.",
     "refsWarn": "Kto widzi tylko jedną z bibliotek, zobaczy w miejscu odwołania „{unreadable}” — bez tytułu i treści.",
     "refsOut": "Wpis odwołuje się do {n} innych.",
     "refsIn": "Do niego odwołuje się {n}.",
@@ -370,7 +370,7 @@
     "filesLater": "Pliki nut dodasz po zapisaniu wpisu."
   },
   "public": {
-    "closed": "Tej biblioteki nie widzisz — jej obszar nie jest publiczny.",
+    "closed": "Tej biblioteki nie widzisz — jej grupa nie jest publiczna.",
     "searchPlaceholder": "Szukaj w cytatach…",
     "search": "Szukaj w cytatach",
     "none": "Nie ma jeszcze cytatów.",

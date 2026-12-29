@@ -141,6 +141,10 @@
   },
   "things": {
     "form": "Formular",
+    "formClosed": "Formular, geschlossen",
+    "task": "Aufgabe",
+    "world": "Orbis-Welt",
+    "page": "Seite",
     "calendar": "Kalender",
     "library": {
       "knowledge": "Wissensbasis",

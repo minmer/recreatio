@@ -27,3 +27,5 @@
 @import './kit.css';
 /* 2026-12-24 (MOTION-ORDER) — the only times and curves for controls, last so its rules win at equal weight. */
 @import './moves.css';
+/* 2026-12-29 (R4) — the look "trail" lies over all of it; it moves nothing. */
+@import './look/trail.css';

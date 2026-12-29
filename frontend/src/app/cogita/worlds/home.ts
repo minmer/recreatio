@@ -12,6 +12,7 @@
  * The hooks of the pages: `useHome.ts`.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { newId } from '../../core/ids';
 import { CIRCLE_KIND, statementData, statementEntry, statementOf } from '../../library/circles';
 import type { LibraryStore } from '../../library/libraryStore';
@@ -77,3 +78,8 @@ export function leansOnHome(lib: CogitaLibrary): number {
   const lent = new Set(lib.refKinds.filter((k) => lib.isLent(k.id)).map((k) => k.id));
   return lent.size === 0 ? 0 : lib.entities().filter((e) => lib.isOwn(e.id) && e.kinds.some((k) => lent.has(k))).length;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  found.clear();
+});

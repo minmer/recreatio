@@ -30,6 +30,9 @@ const KEEP_AFTER = 20_000;
 /** Look whether time has changed something. */
 const TICK = 20_000;
 
+/** Said elsewhere, and no tower is missing for it. */
+const READ_ALL_THE_SAME: ReadonlySet<string> = new Set(['part', 'olderState', 'twice', 'twoWorlds']);
+
 /** Nothing is due: a run that is over at once. */
 const NOTHING = (desk: Desk): Plan => ({ towers: [], asks: [], make: () => repetition([], [], desk.heightOf, desk.standing.knowing, desk.now()) });
 
@@ -91,6 +94,7 @@ export class LiveSession implements Session {
     const { cut } = this.from.stack;
     return troubleOf([...(cut === null ? [] : [cut]), ...this.standing.waits]) ?? (this.learner.problem === null ? null : { text: this.learner.problem, again: true });
   }
+  get unread(): Trouble | null { return troubleOf(this.from.stack.layers.flatMap((l) => l.faults).filter((f) => !READ_ALL_THE_SAME.has(f.code))); }
   get older(): Stack | null { const { stack } = this.from; return stack.layers.some((l) => l.older) ? stack : null; }
   get computing(): boolean { return this.standing.computing; }
   get waiting(): number { return this.learner.unsent; }

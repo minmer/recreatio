@@ -94,7 +94,7 @@
     "all": "Wszystkie wieże",
     "none": "Żadna",
     "noQuestions": "„{name}” nie ma pytań, które komputer umie sprawdzić.",
-    "noKey": "Ta przeglądarka nie ma klucza do obszaru tej bazy wiedzy.",
+    "noKey": "Ta przeglądarka nie ma klucza do grupy tej bazy wiedzy.",
     "failed": "Nie udało się utworzyć zawodów.",
     "ownRules": "Własne zasady"
   },

@@ -37,6 +37,7 @@ import { setPartConfig } from '../forms/form';
 import { newId } from '../core/ids';
 import { fullWidth } from '../pages/layout';
 import { loadPage, saveParts, type DraftPart } from '../pages/page';
+import { loadParts } from '../pages/parts/catalog';
 import { placesOf, type PagePlace } from '../pages/slides/pagePlaces';
 import { pageSteps, PATH_SHAPE, viewPath } from '../routes';
 import { pageLink } from './seatKeep';
@@ -488,7 +489,7 @@ function PlacePick({ under, at, busy, onPick }: {
   useEffect(() => {
     let alive = true;
     setPlaces(null);
-    loadPage(under).then((page) => { if (alive) setPlaces(placesOf(page)); }).catch(() => { if (alive) setPlaces([]); });
+    loadPage(under).then(async (page) => { await loadParts(page.parts.map((part) => part.kind)); if (alive) setPlaces(placesOf(page)); }).catch(() => { if (alive) setPlaces([]); });
     return () => { alive = false; };
   }, [under]);
 

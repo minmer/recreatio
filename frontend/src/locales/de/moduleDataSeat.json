@@ -13,17 +13,17 @@
     "chatLoading": "Gespräch wird geladen…"
   },
   "submission": {
-    "label": "Einsendung der Person",
+    "label": "Anmeldung der Person",
     "use": "Zeigt dieser Person, was sie selbst im gewählten Formular gesendet hat.",
-    "title": "Deine Einsendung",
+    "title": "Deine Anmeldung",
     "show": "Welche Antworten sichtbar sind",
-    "titleHint": "z. B. Deine Einsendung",
-    "open": "Einsendung zeigen",
-    "showsStrip": "Überschrift und Knopf — die Einsendung öffnet sich beim Klick.",
+    "titleHint": "z. B. Deine Anmeldung",
+    "open": "Anmeldung zeigen",
+    "showsStrip": "Überschrift und Knopf — die Anmeldung öffnet sich beim Klick.",
     "showsBlock": "Alle gewählten Antworten der Person, mit der Möglichkeit, sie zu korrigieren.",
     "missingForm": "Wähle das Formular, aus dem die Antworten stammen.",
     "missingShow": "Wähle, welche Antworten diese Person sieht.",
-    "empty": "Hier erscheint die Einsendung der Person, die ihren Link öffnet.",
+    "empty": "Hier erscheint die Anmeldung der Person, die ihren Link öffnet.",
     "otherForm": "Dieser Baustein zeigt ein anderes Formular als das, aus dem oben auf der Seite die Person gewählt wurde."
   },
   "shared": {

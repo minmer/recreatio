@@ -10,6 +10,7 @@
  * declare it yet (CANTORIUM.md "Decisions"); until it does, it is read and written here only.
  */
 
+import { forgetOnLeaving } from '../../../core/leaving';
 import { useEffect, useState } from 'react';
 import { readScoreFile } from '../../../music/score/mxl';
 import type { Score } from '../../../music/score/score';
@@ -123,3 +124,8 @@ export function useSessionScore(store: LibraryStore, session: SessionDoc | null)
   }, [store, key]);
   return load;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  parsed.clear();
+});

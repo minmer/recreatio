@@ -7,6 +7,7 @@
  * öffentlich noch als Mitglied noch über einen Link liest, öffnet sich über den Weg des Platzes (`/seat/{token}/library`).
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { rememberSeatAreaKeys } from '../roles/roleBundle';
 import { openSeatRoles } from '../roles/memberRole';
 import { isChallenge, loadPortal, openGrants, openPortal } from './seat';
@@ -42,3 +43,8 @@ export function seatsToTry(path: string = pathHere()): readonly string[] {
   const here = seatsFor(path);
   return [...here, ...heldSeats().filter((token) => !here.includes(token))];
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  unlocked.clear();
+});

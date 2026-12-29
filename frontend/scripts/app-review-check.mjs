@@ -574,7 +574,7 @@ try {
   check('account: a service without the log shows no switch', await api.eval(`document.querySelectorAll('input[type=checkbox]').length`), 0);
   const READS = has('[data-ai=also-reads]');
   await api.open('page=world', 200);
-  check('a first world in a shared area: who else reads it, by name, with the way to the account', [await api.until(READS), await api.eval(says('Assistants with access to the whole area also read this world: Claude, 1 AI access link.')), await api.eval(`document.querySelector('[data-ai] a').getAttribute('href').endsWith('/account/dostep-ai')`)], [true, true, true]);
+  check('a first world in a shared area: who else reads it, by name, with the way to the account', [await api.until(READS), await api.eval(says('Assistants with access to the whole group also read this world: Claude, 1 AI access link.')), await api.eval(`document.querySelector('[data-ai] a').getAttribute('href').endsWith('/account/dostep-ai')`)], [true, true, true]);
   if (shots !== undefined) await api.shot(join(resolve(shots), 'also-reads.png'));
   await press('Understood');
   const gone = !(await api.eval(READS));

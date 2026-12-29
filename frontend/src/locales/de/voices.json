@@ -26,11 +26,11 @@
     "copy": "Link zu dieser Auswahl",
     "copied": "Link kopiert. Er öffnet das Lied mit diesen Stimmen.",
     "copiedWithout": "Link kopiert, ohne die Stimmen aus deinem eigenen Kreis. Sie bleiben unter euch.",
-    "copiedMembers": "Link kopiert. Öffnen kann ihn nur, wer diesen Bereich lesen darf."
+    "copiedMembers": "Link kopiert. Öffnen kann ihn nur, wer diese Gruppe lesen darf."
   },
   "page": {
     "closed": "Dieses Lied lässt sich hier nicht öffnen",
-    "closedNote": "Es ist nicht mehr da, oder es gehört zu einem Bereich, den du nicht lesen darfst."
+    "closedNote": "Es ist nicht mehr da, oder es gehört zu einer Gruppe, die du nicht lesen darfst."
   },
   "consent": {
     "refused": "Eine Stimme bleibt innen, bis die Person zugestimmt hat. Veröffentliche sie im Cantorium, dort fragt die App danach.",

@@ -2,6 +2,7 @@
  * Eine Rozmowa: Nachrichten, Schreiben, Themen, Aufgaben und Termine aus einer Nachricht; „Usuń rozmowę".
  */
 
+import { useHeld } from '../importPage/held';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type CalendarRow, loadCalendars } from '../calendar/calendar';
@@ -27,7 +28,7 @@ import { RoomLoading } from './ChatLoading';
 import { Loading } from '../ui/Loading';
 import { ChatLog, type MessageHandlers, type MessageRules, lastEditable, withDelete, withEdit } from './ChatLog';
 import { ChatSettings } from './ChatSettings';
-import { type Me, titleOfArea, useAreas } from './chatShared';
+import { type Me, shortTitle, titleOfArea, useAreas } from './chatShared';
 import { type RemovalMode, removalOf } from './chatHidden';
 import { type Topic, collectToTopic, createTopic, loadTopics, openTopics, titleFrom } from './chatTopics';
 import { Composer, type ComposerHandle, type ReplyTarget } from './Composer';
@@ -80,6 +81,8 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
   const [removing, setRemoving] = useState(false);
   /* 2026-10-29 — „Rozmowa jako JSON". */
   const [json, setJson] = useState(false);
+  const held = useHeld();
+  useEffect(() => { if (held?.id === 'chat') setJson(true); }, [held]);
   const [taskFrom, setTaskFrom] = useState<{ message: SealedMessage; opened: Opened } | null>(null);
   const [eventFrom, setEventFrom] = useState<{ message: SealedMessage; opened: Opened; calendars: readonly CalendarRow[] } | null>(null);
   /* 0101 — was gerade in ein Thema zusammengetragen wird (eine Nachricht oder die markierten), und was danach gesagt wird. */
@@ -308,7 +311,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
     <div ref={seen.ref} className="ch-room">
       <ChatHeader
         back={viewPath('chat')}
-        title={title}
+        title={shortTitle(chat.kind, title)}
         person={titlePerson}
         avatar={<Avatar seed={self ? 'self' : other?.roleId ?? chat.chatId} name={title} icon={self ? 'bookmark' : undefined} />}
         subtitle={subtitle}

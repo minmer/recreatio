@@ -1,6 +1,6 @@
 {
   "errors": {
-    "noStudio": "This area has no Cantorium.",
+    "noStudio": "This group has no Cantorium.",
     "notFound": "This item does not exist (any more) in the studio.",
     "wrongKind": "This item is of another kind.",
     "notInSession": "This item does not belong to the session.",

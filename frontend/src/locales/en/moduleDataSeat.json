@@ -13,17 +13,17 @@
     "chatLoading": "Loading the conversation…"
   },
   "submission": {
-    "label": "Person’s submission",
+    "label": "Person’s entry",
     "use": "Shows this person what they sent themselves in the chosen form.",
-    "title": "Your submission",
+    "title": "Your entry",
     "show": "Which answers are visible",
-    "titleHint": "e.g. Your submission",
-    "open": "Show submission",
-    "showsStrip": "Heading and button — the submission opens on click.",
+    "titleHint": "e.g. Your entry",
+    "open": "Show entry",
+    "showsStrip": "Heading and button — the entry opens on click.",
     "showsBlock": "All the person’s chosen answers, with the option to correct them.",
     "missingForm": "Choose the form the answers come from.",
     "missingShow": "Choose which answers this person will see.",
-    "empty": "The submission of the person who opens their link will appear here.",
+    "empty": "The entry of the person who opens their link will appear here.",
     "otherForm": "This module shows a different form than the one the person at the top of the page was chosen from."
   },
   "shared": {

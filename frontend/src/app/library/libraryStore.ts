@@ -11,6 +11,7 @@
  * Liste in einen Eintrag und zurück geht, lädt nicht neu.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useEffect, useState } from 'react';
 
 import { areaKeys, areaKeysFor, newestKey } from '../chat/chat';
@@ -1656,6 +1657,12 @@ export const loadedStores = (): LibraryStore[] => [...stores.values()].filter((s
  * und geht mit der nächsten Anmeldung desselben Halters hinaus — beide bleiben.
  */
 export function forgetLibraries(): void {
+  forgetStores();
+  void idbForget('library').catch(() => undefined);
+}
+
+/* What this tab holds of them; what lies on the device stays. */
+function forgetStores(): void {
   cacheOn = null;
   for (const store of stores.values()) bus.delete(store);
   stores.clear();
@@ -1664,7 +1671,6 @@ export function forgetLibraries(): void {
   for (const l of forgottenListeners) l();
   notesStore = null;
   forgetLibraryNames();
-  void idbForget('library').catch(() => undefined);
 }
 
 /**
@@ -1793,3 +1799,8 @@ export function useLibraryStore(ring: Ring | null, library: Pick<LibraryRow, 'li
 
   return { store, revision, failed };
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  forgetStores(); /* cacheOn, stores, bus, notesStore */
+});

@@ -1,0 +1,60 @@
+{
+  "notReached": "Das konnte gerade nicht geladen werden.",
+  "nothing": "Im Augenblick gibt es hier nichts zu sehen.",
+  "now": "jetzt",
+  "cancelled": "Fällt aus",
+  "over": "Schon vorbei",
+  "after": "Wie es war",
+  "newWindow": "öffnet sich in einem neuen Fenster",
+  "file": "Datei",
+  "picture": "Bild {n}",
+  "pictures": {
+    "one": "{count} Bild zeigen",
+    "other": "Alle {count} Bilder zeigen"
+  },
+  "masses": {
+    "title": "Heilige Messen",
+    "none": "keine Messe",
+    "intentions": "Mit Intentionen, und andere Wochen"
+  },
+  "ahead": {
+    "title": "Was kommt",
+    "then": "danach {day}",
+    "more": {
+      "one": "Noch {count} zeigen",
+      "other": "Noch {count} zeigen"
+    }
+  },
+  "kinds": {
+    "event": "Was kommt",
+    "group": "Unsere Gruppen",
+    "organisation": "Pfarreien und Organisationen",
+    "course": "Kurse",
+    "school": "Schulen",
+    "class": "Klassen"
+  },
+  "program": {
+    "title": "Programm"
+  },
+  "contact": {
+    "title": "Kontakt",
+    "map": "Auf der Karte zeigen"
+  },
+  "hours": {
+    "title": "Sprechzeiten",
+    "today": "heute",
+    "open": "jetzt geöffnet",
+    "todayAt": "heute {hours}"
+  },
+  "form": {
+    "title": "Anmeldung",
+    "join": "Anmelden",
+    "open": "offen",
+    "closed": "Die Anmeldung ist geschlossen."
+  },
+  "none": {
+    "empty": "Im Augenblick steht nichts darin.",
+    "gone": "Das gibt es nicht mehr.",
+    "unset": "Noch nichts ausgewählt."
+  }
+}

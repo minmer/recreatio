@@ -2,6 +2,7 @@
  * „Terminy" — die Termine eines Kalenders, die man sich nehmen kann, und wer sich auf sie gesetzt hat.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useEffect, useState } from 'react';
 
 import { loadAreas } from '../areas/area';
@@ -494,3 +495,8 @@ function SlotRules({ row, onSaved }: { row: ResourceRow; onSaved: (row: Resource
     </form>
   );
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  pickable = null;
+});

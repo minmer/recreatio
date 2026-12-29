@@ -28,7 +28,14 @@ export const CONTRASTS = ['normal', 'more'] as const;
 export const TEXT_SIZES = ['sm', 'md', 'lg', 'xl'] as const;
 export const CORNERS = ['sharp', 'normal', 'round'] as const;
 
+/** 2026-12-29 (R4) — `trail`: marks, signposts, paths (`ui/look/trail.css`); `before`: as it was until then. */
+export const LOOKS = ['trail', 'before'] as const;
+export type Look = (typeof LOOKS)[number];
+/** What everybody gets who has chosen nothing. To bring the old look back for all: 'before', here and in `index.html`. */
+export const DEFAULT_LOOK: Look = 'trail';
+
 export interface Appearance {
+  readonly look: Look;
   readonly mode: ModeChoice;
   readonly scheme: SchemeId;
   /** Nur bei `own`: der Farbton (0–360) und wie stark das Grau ihn mitnimmt (0–2). */
@@ -39,7 +46,7 @@ export interface Appearance {
   readonly corners: (typeof CORNERS)[number];
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { mode: 'auto', scheme: 'sand', hue: 210, tint: 1, contrast: 'normal', text: 'md', corners: 'normal' };
+export const DEFAULT_APPEARANCE: Appearance = { look: DEFAULT_LOOK, mode: 'auto', scheme: 'sand', hue: 210, tint: 1, contrast: 'normal', text: 'md', corners: 'normal' };
 
 const KEY = 'recreatio.look';
 
@@ -54,6 +61,7 @@ export function readAppearance(value: unknown): Appearance {
   const one = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
   const d = DEFAULT_APPEARANCE;
   return {
+    look: pick(LOOKS, one.look, d.look),
     mode: pick(MODES, one.mode, d.mode),
     scheme: pick(SCHEMES, one.scheme, d.scheme),
     hue: Math.round(within(one.hue, 0, 360, d.hue)),
@@ -133,6 +141,10 @@ export function schemeVars(scheme: SchemeId, hue: number, tint: number): Vars {
   return scheme === 'own' ? { '--sch-h': String(hue), '--sch-ah': String(hue), '--sch-n': String(tint) } : {};
 }
 
+/** A page with colours of its own keeps its design whole. */
+const ownDesign = (page: PageHold): boolean =>
+  page.scheme !== undefined || [page.light, page.dark, page.all].some((vars) => vars !== undefined && Object.keys(vars).length > 0);
+
 function apply(): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -141,6 +153,7 @@ function apply(): void {
   dark = mode === 'dark' || (mode === 'auto' && media()?.matches === true);
 
   root.dataset.mode = dark ? 'dark' : 'light';
+  root.dataset.look = ownDesign(page) ? 'before' : mine.look;
   const scheme = page.scheme ?? mine.scheme;
   root.dataset.scheme = scheme;
   root.dataset.contrast = mine.contrast;
@@ -194,3 +207,7 @@ const serverDark = () => false;
 /** Hell oder dunkel, und es bleibt dabei, wenn es wechselt. */
 export const useDark = (): boolean => useSyncExternalStore(onTheme, isDark, serverDark);
 
+
+/** The look that holds now (a page with a design of its own: `before`). */
+export const lookNow = (): Look => (typeof document !== 'undefined' && document.documentElement.dataset.look === 'before' ? 'before' : 'trail');
+export const useLook = (): Look => useSyncExternalStore(onTheme, lookNow, () => DEFAULT_LOOK);

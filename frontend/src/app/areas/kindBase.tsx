@@ -18,6 +18,7 @@ import { BREAKPOINTS, COLUMNS, frameFor, snapColSpan, snapRowSpan, type Breakpoi
 import { loadPage, saveParts, toDraft, type DraftPart, type PageContent } from '../pages/page';
 import { type PageImageRow } from '../pages/pageImages';
 import { type PageCard } from '../workspace/desk';
+import { docOrder, isDocPage, stack } from '../pages/doc/docModel';
 import { type AreaRow } from './area';
 import { type CourseBaseRef } from './courseBases';
 import { type CardText, type Profile, type ProfileState } from './profile';
@@ -52,6 +53,14 @@ export async function addToPage(path: string, wanted: readonly NewPart[]): Promi
   const page = await loadPage(path);
   if (page.locked === true) throw new WorkspaceError(tApp('areasKind.pageSealed'));
   let parts: DraftPart[] = page.parts.map(toDraft);
+  /* 2026-12-29 — an empty page becomes a document, and a document stays one: in order, without places. */
+  if ((parts.length === 0 && (page.mode ?? 'page') === 'page') || isDocPage(parts)) {
+    await saveParts(path, stack([...docOrder(parts), ...wanted.map((one): DraftPart => ({
+      id: one.id ?? newId(), moduleId: one.moduleId ?? null, kind: one.kind, layout: {}, config: one.config,
+      ...(one.audienceAreaId == null ? {} : { audienceAreaId: one.audienceAreaId })
+    }))]));
+    return;
+  }
   for (const one of wanted) {
     parts = [...parts, {
       id: one.id ?? newId(),

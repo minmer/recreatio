@@ -20,6 +20,7 @@
  * (`notePicture`), gilt es sofort. Geprüft in `scripts/app-worlds-pictures-check.mjs`.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { dropText, keepText, keptText } from '../../core/copies';
 import type { Me } from '../../core/me';
 import { onLibrariesForgotten } from '../../library/libraryStore';
@@ -323,3 +324,8 @@ export function gatherBeside(lib: CogitaLibrary, learner: Learner, me: Who): { r
   const stop = keeper.hold();
   return { ready: keeper.refresh(), refresh: () => keeper.refresh(), stop };
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  pictures.clear();
+});

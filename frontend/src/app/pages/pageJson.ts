@@ -23,6 +23,7 @@
  * erkannt und wie bisher übernommen.
  */
 
+import { docOrder, isDocPage, stack, unmark } from './doc/docModel';
 import { EASES as SPACE_EASES, GROW_RANGE, MAX_PLANES, MOVE, PLANE_ROLES, spaceProblems } from './presentation/space';
 import { asArray, asRecord, asText } from './event/kit';
 import { type FormContent } from '../forms/formJson';
@@ -96,7 +97,8 @@ function needsOf(kind: string, config: RawConfig): { needs?: Record<string, unkn
 }
 
 /** Ein Baustein der Seite als Eintrag von `modules`. */
-export function exportEntry(part: DraftPart, extra: { name?: string; form?: FormContent } = {}): Record<string, unknown> {
+/** `doc`: ein Stück eines Dokuments — seine Stelle ist die Reihenfolge, Rahmen hat es keine. */
+export function exportEntry(part: DraftPart, extra: { name?: string; form?: FormContent; doc?: boolean } = {}): Record<string, unknown> {
   const def = partOf(part.kind);
   const layout: Partial<Record<Breakpoint, Frame>> = {};
   for (const bp of BREAKPOINTS) {
@@ -117,7 +119,7 @@ export function exportEntry(part: DraftPart, extra: { name?: string; form?: Form
     ...(plain ? {} : { slide }),
     /* 0085 — wo er in der Präsentation steht (nur, wenn er dort steht). */
     ...(part.layout.show === undefined ? {} : { show: pieceJson(readPiece(part.layout)) }),
-    layout,
+    ...(extra.doc === true ? {} : { layout }),
     config: def === undefined ? { ...part.config } : def.json.toJson(part.config),
     ...(extra.form === undefined ? {} : { questions: extra.form.questions, design: extra.form.design }),
     /* 2026-10-24 — die Wymagania: was gewollt ist (und was sie hier halten), nicht die Sperren der Tafel. */
@@ -126,6 +128,8 @@ export function exportEntry(part: DraftPart, extra: { name?: string; form?: Form
 }
 
 export function exportPage(now: PageNow): Record<string, unknown> {
+  /* 2026-12-29 — ein Dokument (`doc/docModel.ts`): die Module in ihrer Folge, ohne Rahmen. */
+  const doc = isDocument(now);
   const menu = now.menu === null ? undefined
     : now.menu.uses !== null ? { from: now.menu.uses.from }
     : now.menu.items ?? null;
@@ -137,7 +141,7 @@ export function exportPage(now: PageNow): Record<string, unknown> {
     title: now.title,
     lead: now.lead.trim() === '' ? null : now.lead,
     /* 2026-12-25 — "whole": die ganze Seite für einen Baustein (gespeichert als 'page' + `whole` im Aussehen). */
-    mode: pageViewOf(now.mode, now.look),
+    mode: doc ? 'document' : pageViewOf(now.mode, now.look),
     /* 2026-11-05 — die Sprache der Seite; fehlt: jeder Besucher in seiner. */
     ...(now.look.lang === undefined ? {} : { lang: now.look.lang }),
     theme: now.look.theme,
@@ -151,14 +155,33 @@ export function exportPage(now: PageNow): Record<string, unknown> {
     ...(menu === undefined ? {} : { menu }),
     logic: readLogic(now.logic),
     subject: readSubject(now.subject ?? null),
-    modules: now.parts.map((part) => {
+    modules: (doc ? docOrder(now.parts) : now.parts).map((part) => {
       const moduleId = part.moduleId ?? part.id;
       return exportEntry(part, {
+        doc,
         name: now.names?.get(moduleId),
         form: part.kind === 'form' ? now.forms?.get(moduleId) : undefined
       });
     })
   };
+}
+
+const isDocument = (now: Pick<PageNow, 'mode' | 'look' | 'parts'>): boolean => pageViewOf(now.mode, now.look) === 'page' && isDocPage(now.parts);
+
+/**
+ * 2026-12-29 — DIE FOLGE EINES DOKUMENTS nach einem Import. Ersetzt: wie im Dokument. Ergänzt: was da war, bleibt an seiner Stelle, und ein
+ * neues Modul kommt hinter das, das im JSON vor ihm steht (sonst ans Ende).
+ */
+function documentOrder(now: readonly DraftPart[], made: readonly { readonly part: DraftPart }[], replace: boolean): DraftPart[] {
+  if (replace) return made.map((m) => m.part);
+  const byId = new Map(made.map((m) => [m.part.id, m.part]));
+  const out = docOrder(now).map((p) => byId.get(p.id) ?? p);
+  made.forEach((m, i) => {
+    if (out.some((p) => p.id === m.part.id)) return;
+    const before = i === 0 ? -1 : out.findIndex((p) => p.id === made[i - 1].part.id);
+    out.splice(before < 0 ? out.length : before + 1, 0, m.part);
+  });
+  return out;
 }
 
 /** Ein Modul aus dem Bausteinverwalter. */
@@ -622,7 +645,7 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
     ];
 
   const placed: DraftPart[] = order.filter((o) => !o.place).map((o) => o.part);
-  const parts: DraftPart[] = order.map((o) => {
+  const framed: DraftPart[] = order.map((o) => {
     if (!o.place) return o.part;
     const layout: Record<string, unknown> = { ...o.part.layout };
     for (const bp of BREAKPOINTS) {
@@ -633,6 +656,12 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
     placed.push(part);
     return part;
   });
+
+  /* 2026-12-29 — "mode": "document" macht ein Dokument daraus; eine andere genannte Art nimmt die Marke weg; ohne "mode" bleibt es, wie es war. */
+  const saidMode = kind === 'page' ? root.mode : undefined;
+  const otherMode = (PAGE_MODES as readonly unknown[]).includes(saidMode) || saidMode === 'whole';
+  const parts: readonly DraftPart[] = saidMode === 'document' || (!otherMode && isDocument(now)) ? stack(documentOrder(now.parts, made, replace))
+    : otherMode && isDocPage(framed) ? unmark(framed) : framed;
 
   const removed = replace ? now.parts.filter((p) => !used.has(p.id)) : [];
   if (kind === 'page' || entries.length > 0) {
@@ -656,7 +685,11 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
       const lead = typeof root.lead === 'string' && root.lead.trim() !== '' ? root.lead.trim() : null;
       if ((lead ?? '') !== now.lead.trim()) { plan.lead = lead; lines.push(t(lead === null ? 'pagesJson.l.leadRemoved' : 'pagesJson.l.leadNew')); }
     }
-    if ((PAGE_MODES as readonly unknown[]).includes(root.mode) || root.mode === 'whole') {
+    if (root.mode === 'document') {
+      if (!isDocument(now)) lines.push(t('pageDocEdit.json.line'));
+      plan.mode = 'page';
+      wantWhole = false;
+    } else if ((PAGE_MODES as readonly unknown[]).includes(root.mode) || root.mode === 'whole') {
       const mode: PageMode = root.mode === 'whole' ? 'page' : root.mode as PageMode;
       const whole = root.mode === 'whole';
       if (pageViewOf(mode, { whole }) !== pageViewOf(now.mode, now.look)) lines.push(t(whole ? 'pagesJson.l.modeWhole' : mode === 'slides' ? 'pagesJson.l.modeSlides' : mode === 'presentation' ? 'pagesJson.l.modePresentation' : 'pagesJson.l.modePage'));

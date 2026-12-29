@@ -708,6 +708,8 @@
 .wk-form-infobtn:hover { border-color: var(--wk-line-strong); color: var(--wk-ink); }
 .wk-form-infobtn.is-on { border-color: var(--wk-accent); color: var(--wk-ink); background: var(--wk-accent-soft); }
 .wk-form-infobtn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
+/* Under a finger as tall as every other button. */
+@media (pointer: coarse), (max-width: 40rem) { .wk-form-infobtn { min-height: 2.75rem; padding-inline: 0.8rem; } }
 .wk-form-infopanel { font-size: var(--wk-text-sm); }
 .wk-form-infopanel > p { margin: 0; }
 

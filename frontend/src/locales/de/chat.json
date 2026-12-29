@@ -38,6 +38,9 @@
     "needForm": "Hänge mindestens ein Formular an — sonst kann hier niemand schreiben."
   },
   "file": {
+    "introduceFirst": "Stell dich zuerst vor, dann öffnen sich die Dateien hier.",
+    "introduceInGroup": "Stell dich zuerst im Chat der Gruppe vor.",
+    "linkInAccount": "Dateien öffnen sich, sobald dieser Link in deinem Konto ist.",
     "downloadFailed": "Herunterladen fehlgeschlagen.",
     "saveFailed": "Die Datei konnte nicht gespeichert werden.",
     "showPhoto": "Foto {name} zeigen, {size}",

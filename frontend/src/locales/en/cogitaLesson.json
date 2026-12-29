@@ -110,7 +110,7 @@
     "leadSays": "Above towers, paths and forks: “Lead here” and “Assign”. Your own answers in a lesson do not count for your progress.",
     "learnSays": "Normal learning — your answers count for your progress.",
     "class": "Class",
-    "baseArea": "{name} (the area of the base)"
+    "baseArea": "{name} (the group of the base)"
   },
   "map": {
     "lead": "Lead here",

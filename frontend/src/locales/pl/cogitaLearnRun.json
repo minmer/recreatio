@@ -44,9 +44,9 @@
     "nextLesson": "Następna lekcja",
     "again": "Jeszcze raz",
     "stats": "Statystyki — co umiem w tej powtórce",
-    "flagThanks": "Dziękujemy — autorzy dostaną zgłoszenie z tą kartą i Twoją odpowiedzią (bez Twojego imienia).",
-    "flagClosed": "Ta baza wiedzy nie przyjmuje jeszcze zgłoszeń.",
-    "flagFailed": "Nie udało się wysłać zgłoszenia.",
+    "flagThanks": "Dziękujemy — autorzy dostaną uwagę z tą kartą i Twoją odpowiedzią (bez Twojego imienia).",
+    "flagClosed": "Ta baza wiedzy nie przyjmuje jeszcze uwag.",
+    "flagFailed": "Nie udało się wysłać uwagi.",
     "progress": "Postęp powtórki",
     "answered": {
       "one": "{count} odpowiedź",
@@ -84,7 +84,7 @@
       "other": "{count} wpisu · uczysz się"
     },
     "onlyYou": "tylko Ty",
-    "area": "obszar",
+    "area": "grupa",
     "knowledge": "Lexicon",
     "newBase": "Nowa baza wiedzy",
     "bases": "Bazy wiedzy",
@@ -130,10 +130,10 @@
     "createFailed": "Nie udało się założyć bazy wiedzy.",
     "namePlaceholder": "np. Bierzmowanie 2027",
     "whoSees": "Kto ją widzi",
-    "onlyMeNew": "Tylko ja (utworzy się prywatny obszar)",
+    "onlyMeNew": "Tylko ja (utworzy się prywatna grupa)",
     "onlyMe": "Tylko ja",
-    "whoHint": "Kto czyta obszar, uczy się z tej bazy; kto w nim pisze, ją buduje.",
-    "publicWarn": "Ten obszar jest jawny: każdy, bez konta, przeczyta {whole} tej bazy. Jeśli coś ma zostać dla wybranych, załóż bazę w obszarze zamkniętym.",
+    "whoHint": "Kto czyta grupę, uczy się z tej bazy; kto w niej pisze, ją buduje.",
+    "publicWarn": "Ta grupa jest jawna: każdy, bez konta, przeczyta {whole} tej bazy. Jeśli coś ma zostać dla wybranych, załóż bazę w grupie zamkniętej.",
     "creating": "Zakładanie…",
     "create": "Załóż"
   },
@@ -427,7 +427,7 @@
   },
   "public": {
     "loading": "Wczytywanie powtórki…",
-    "noRead": "Tej bazy wiedzy nie możesz czytać — powtórka bez konta działa w bazie z obszaru publicznego (albo z linkiem do niego).",
+    "noRead": "Tej bazy wiedzy nie możesz czytać — powtórka bez konta działa w bazie z grupy publicznej (albo z linkiem do niej).",
     "noRevision": "Tej powtórki nie ma w bazie wiedzy."
   },
   "intro": {

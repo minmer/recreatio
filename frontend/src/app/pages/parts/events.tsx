@@ -21,9 +21,9 @@
 
 import { useEffect, useState } from 'react';
 
-import { t, useT, type T } from '../../core/i18n';
+import { t, useT, type Lang, type T } from '../../core/i18n';
 
-import { AreaPick, AreaPickMany } from '../../areas/AreaPick';
+import { later } from '../../ui/later';
 import type { AreaRow } from '../../areas/area';
 import type { ControllerInfo } from '../../areas/controllers';
 import { ControllerClause } from '../../areas/ControllerClause';
@@ -32,9 +32,12 @@ import { eventImageUrl, loadEvent, loadEvents, openCard, whenText, type EventCar
 import { pagePath, parsePath } from '../../routes';
 import { FadeImg } from '../../ui/fadeImage';
 import { Loading } from '../../ui/Loading';
-import { areasNow } from '../../workspace/viewData';
 import { flag, idsOf, maybeNumber, text, type EditorProps, type PartContext, type PartSize, type RawConfig } from '../part';
 import { texts, textPart, withTexts } from './partTexts';
+
+/* The area pickers are the editor's only: a visitor's page does not carry the tree. */
+const AreaPick = later(() => import('../../areas/AreaPick').then((m) => m.AreaPick));
+const AreaPickMany = later(() => import('../../areas/AreaPick').then((m) => m.AreaPickMany));
 
 /* -- Gemeinsam ------------------------------------------------------------------------ */
 
@@ -72,7 +75,7 @@ interface Shown {
  * Der Titel: der der Wizytówka, sonst der der Hauptseite, sonst der des Haupttermins, sonst
  * der Name des Bereichs. Der Vorspann: der der Wizytówka, sonst der der Hauptseite.
  */
-async function shownOf(card: EventCard): Promise<Shown> {
+async function shownOf(card: EventCard, lang: Lang): Promise<Shown> {
   const [face, texts] = await Promise.all([
     card.card == null ? null : openFace(card.card, card.areaId, null).catch(() => null),
     /* Ohne die Wizytówka: nur Titel und Ort des Haupttermins. */
@@ -83,7 +86,7 @@ async function shownOf(card: EventCard): Promise<Shown> {
     title: filled(face?.title) ?? filled(card.page.title) ?? filled(texts.title) ?? card.name,
     lead: filled(face?.lead) ?? filled(card.page.lead),
     location: filled(texts.location),
-    when: whenText(card.item)
+    when: whenText(card.item, lang)
   };
 }
 
@@ -186,7 +189,7 @@ function EventsView({ config, ctx }: { config: ListConfig; ctx: PartContext }) {
           areas: config.areas, type: config.type, deep: config.deep, kind: config.kind, when: config.when,
           limit: config.limit ?? 24, module: ctx.moduleId
         });
-        const opened = await Promise.all(out.events.map(shownOf));
+        const opened = await Promise.all(out.events.map((one) => shownOf(one, t.lang)));
         if (alive) setList(opened);
       } catch {
         if (alive) setList('failed');
@@ -194,7 +197,7 @@ function EventsView({ config, ctx }: { config: ListConfig; ctx: PartContext }) {
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- die Liste der Bereiche zählt als Text
-  }, [areasKey, config.type, config.deep, config.kind, config.when, config.limit, ctx.moduleId]);
+  }, [areasKey, config.type, config.deep, config.kind, config.when, config.limit, ctx.moduleId, t.lang]);
 
   const whole = ctx.whole === true;
   const strip = ctx.size.height === 'strip' && !whole;
@@ -244,7 +247,7 @@ function useAreas(): readonly AreaRow[] | null {
   const [areas, setAreas] = useState<readonly AreaRow[] | null>(null);
   useEffect(() => {
     let alive = true;
-    void areasNow().then((list) => { if (alive) setAreas(list); }, () => { if (alive) setAreas([]); });
+    void import('../../workspace/viewData').then((data) => data.areasNow()).then((list) => { if (alive) setAreas(list); }, () => { if (alive) setAreas([]); });
     return () => { alive = false; };
   }, []);
   return areas;
@@ -380,7 +383,7 @@ interface One {
  * Hauptseite in Listen, kommt deren Karte dazu: Titel und Vorspann der Hauptseite, wer
  * veranstaltet, ob abgesagt.
  */
-async function oneOf(areaId: string): Promise<One> {
+async function oneOf(areaId: string, lang: Lang): Promise<One> {
   const [profile, listed] = await Promise.all([
     loadPublicProfile(areaId),
     loadEvent(areaId).then((one) => one.event, () => null)
@@ -405,7 +408,7 @@ async function oneOf(areaId: string): Promise<One> {
     open: profile.forms.length > 0,
     via: 'rule'
   };
-  return { shown: await shownOf(card), href: path === null ? null : pagePath(path), forms: profile.forms.length, controller: profile.controller };
+  return { shown: await shownOf(card, lang), href: path === null ? null : pagePath(path), forms: profile.forms.length, controller: profile.controller };
 }
 
 function EventView({ config, ctx }: { config: OneConfig; ctx: PartContext }) {
@@ -418,9 +421,9 @@ function EventView({ config, ctx }: { config: OneConfig; ctx: PartContext }) {
     if (areaId === '') { setOne('failed'); return undefined; }
     let alive = true;
     setOne(null);
-    void oneOf(areaId).then((found) => { if (alive) setOne(found); }, () => { if (alive) setOne('failed'); });
+    void oneOf(areaId, t.lang).then((found) => { if (alive) setOne(found); }, () => { if (alive) setOne('failed'); });
     return () => { alive = false; };
-  }, [areaId]);
+  }, [areaId, t.lang]);
 
   const whole = ctx.whole === true;
   const strip = ctx.size.height === 'strip' && !whole;

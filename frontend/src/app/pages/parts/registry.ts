@@ -26,8 +26,8 @@
  * Versprechen, das die Seite nicht hält.
  */
 
-import { appLang, hasKey, langLoaded, t } from '../../core/i18n';
-import type { FieldDef, PartJson, PartModule } from '../part';
+import type { PartModule } from '../part';
+import { register } from './catalog';
 
 import { animationPart } from './animation';
 import { calendarPart } from './calendar';
@@ -76,60 +76,6 @@ import { pathPart } from './path';
  * wie sie ist, bis ihr Autor ihn ersetzt (der Grund sagt womit).
  */
 export const palette = (): readonly PartModule[] => PARTS.filter((one) => one.retired === undefined);
-
-/*
- * 2026-11-05 — DIE TEXTE EINER ART ALS SCHLÜSSEL. `definePart` kopiert Name,
- * Zweck, Felder und die Sätze des JSON beim Laden des Moduls — bevor ein
- * Wörterbuch da ist. Die Arten tragen deshalb Schlüssel (`moduleContent.text.label`),
- * und hier werden sie beim Lesen übersetzt, in der Sprache der Anwendung. Ein
- * Schlüssel kann auch mitten im Satz stehen (`flatJson` setzt „Feld — Art"
- * zusammen); was kein Schlüssel ist, bleibt, wie es ist.
- */
-const KEY_IN = /\b[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_]+)+/g;
-const tx = (s: string): string => (s.includes('.') ? s.replace(KEY_IN, (k) => (hasKey(k) ? t(k) : k)) : s);
-
-const exampleTx = (value: unknown): unknown =>
-  typeof value === 'string' ? (/^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_]+)+$/.test(value) && hasKey(value) ? t(value) : value)
-  : Array.isArray(value) ? value.map(exampleTx)
-  : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, exampleTx(v)]))
-  : value;
-
-function localized(def: PartModule): PartModule {
-  /* Je Sprache (und ob ihr Wörterbuch schon da ist) einmal gerechnet — dieselben Objekte für React. */
-  const memo = <V>(make: () => V): (() => V) => {
-    let at = '';
-    let value: V | undefined;
-    return () => {
-      const now = `${appLang()}:${langLoaded(appLang()) ? 1 : 0}`;
-      if (value === undefined || at !== now) { value = make(); at = now; }
-      return value;
-    };
-  };
-  const fields = memo((): readonly FieldDef[] => def.fields.map((f) => ({
-    ...f,
-    label: tx(f.label),
-    ...(f.hint === undefined ? {} : { hint: tx(f.hint) }),
-    ...(f.none === undefined ? {} : { none: tx(f.none) }),
-    ...(f.options === undefined ? {} : { options: f.options.map((o) => ({ ...o, label: tx(o.label) })) })
-  })));
-  const json = memo((): PartJson => ({
-    ...def.json,
-    /* Im Beispiel nur Werte, die ganz ein Schlüssel sind (der Titel eines Ereignisbausteins ist sein Name) — der Rest ist Inhalt. */
-    example: exampleTx(def.json.example) as PartJson['example'],
-    keys: Object.fromEntries(Object.entries(def.json.keys).map(([k, v]) => [k, tx(v)]))
-  }));
-  const strip = memo(() => (def.strip === null ? null : { title: tx(def.strip.title), open: tx(def.strip.open) }));
-  const out = { ...def } as Record<string, unknown>;
-  const lazy = (key: string, get: () => unknown) => Object.defineProperty(out, key, { get, enumerable: true, configurable: true });
-  lazy('label', () => tx(def.label));
-  lazy('use', () => tx(def.use));
-  const retired = def.retired;
-  if (retired !== undefined) lazy('retired', () => tx(retired));
-  lazy('fields', fields);
-  lazy('json', json);
-  lazy('strip', strip);
-  return out as unknown as PartModule;
-}
 
 export const PARTS: readonly PartModule[] = ([
   /* Was auf jeder Seite steht. */
@@ -230,35 +176,7 @@ export const PARTS: readonly PartModule[] = ([
   /* 2026-11-24 — die Konsole der Lehrerin und eine Klasse auf einer Seite (`cogita/classes/`). */
   cogitaTeacherPart,
   cogitaClassPart
-] as readonly PartModule[]).map(localized);
+] as readonly PartModule[]).map(register);
 
-const BY_KIND = new Map(PARTS.map((one) => [one.kind, one]));
-
-/**
- * 2026-10-27 — DIE VORSCHAU FÜR ASSISTENTEN (`preview/`) zeichnet eine Art an
- * ihrer Stelle anders: ein Formular, dessen Fragen erst der Import anlegt, aus
- * dem Dokument. Ausserhalb der Vorschau ist die Tafel leer.
- */
-const STAND_INS = new Map<string, PartModule>();
-
-export function standIn(kind: string, def: PartModule | null): void {
-  if (def === null) STAND_INS.delete(kind);
-  else STAND_INS.set(kind, localized(def));
-}
-
-/**
- * Der Baustein zu einem Wort — oder nichts.
- *
- * <b>`undefined` ist ein echter Zustand.</b> Eine Seite kann eine Art tragen,
- * die diese Fassung des Browsers nicht kennt: sie wurde später hinzugefügt oder
- * früher entfernt. Sie wird dann NICHT gelöscht und nicht verschwiegen —
- * gezeigt wird, dass dort etwas steht, das hier niemand zeichnen kann.
- */
-export const partOf = (kind: string): PartModule | undefined => STAND_INS.get(kind) ?? BY_KIND.get(kind);
-
-/** Der Name einer Art — oder ihr Wort, wenn es sie hier nicht gibt. */
-export const partLabel = (kind: string): string =>
-  partOf(kind)?.label ?? (kind === 'blocked' ? t('moduleContent.blocked') : kind);
-
-/** Erzeugt diese Art Plätze? Dann muss dastehen, wem sie gehören (0038). */
-export const takesEntries = (kind: string): boolean => partOf(kind)?.takes === true;
+/* The single lookups live in `catalog.ts` (a visitor's page takes them from there). */
+export { loadParts, partLabel, partOf, standIn, takesEntries } from './catalog';

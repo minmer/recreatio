@@ -2,7 +2,7 @@
   "err": {
     "format": "Kein Satz von Sammlungen: \"format\" muss \"{format}\" sein.",
     "version": "\"version\" muss 1 sein.",
-    "name": "Der Satz braucht einen \"name\" (damit gemerkt wird, in welchen Bereich jeder Kreis geht).",
+    "name": "Der Satz braucht einen \"name\" (damit gemerkt wird, in welche Gruppe jeder Kreis geht).",
     "noCircles": "\"circles\" ist leer.",
     "circleId": "Kreis {n}: \"id\" fehlt.",
     "circleTwice": "Der Kreis \"{id}\" steht zweimal.",
@@ -32,7 +32,7 @@
       "other": "{count} Dateien nennt kein Teil, sie werden nicht hochgeladen: {list}"
     }
   },
-  "description": "Ein Satz von Kreisen in einer Datei: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [Kennungen weiterer Kreise]}], \"parts\": [{\"circle\", \"part\": eines von {parts}, \"document\": das Dokument, das der eigene Import dieses Teils nimmt, oder in einem ZIP der Pfad seiner Datei}]}. Die Datei nennt nie einen Bereich: die Person ordnet jeden Kreis einmal einem ihrer Bereiche zu, die App merkt es sich für den nächsten Import desselben Satzes. Eine dort fehlende Sammlung wird mit ihrer Zugehörigkeit angelegt. Namen (\"@name\", [[Worte|@name]]) gelten über die ganze Datei: ein Teil darf Namen seines Kreises oder eines weiteren nutzen, nie eines engeren — das stoppt den Import. Ein engerer Kreis ergänzt ein Ding eines weiteren mit einem Eintrag der Art \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@name des Dings\", \"fields\": {…}, \"items\": {Liste: [Punkte]}, \"fill\": {\"Name der Stelle\": \"Worte\"}, \"note\": \"…\"}}; eine offene Stelle im weiteren Text: ::: pominięte {miejsce=\"Name der Stelle\" powód=\"…\"} mit ihrer Beschreibung darin. Die Dateien des ZIP gehen im selben Lauf hinauf: eine Datei geht nur in den Kreis, dessen Dokument sie nennt (\"package\": \"Pfad im ZIP\"); nennen sie zwei Kreise, bekommt jede Sammlung ihre eigene Kopie; eine Datei, die niemand nennt, wird aufgelistet und nicht hochgeladen; fehlende Aufnahmen können später mit demselben Import gewählt werden. Eine Wissensbasis wird vor den Texten gespeichert, damit deren Verweise \"@@handle:@name\" sie finden. Derselbe Import noch einmal fügt nur hinzu, was fehlt; ein Rückgängig nimmt den ganzen Satz zurück, auch die Dateien.",
+  "description": "Ein Satz von Kreisen in einer Datei: {\"format\": \"{format}\", \"version\": 1, \"name\": \"…\", \"circles\": [{\"id\", \"name\", \"suggest\": {suggests}, \"belongsTo\": [Kennungen weiterer Kreise]}], \"parts\": [{\"circle\", \"part\": eines von {parts}, \"document\": das Dokument, das der eigene Import dieses Teils nimmt, oder in einem ZIP der Pfad seiner Datei}]}. Die Datei nennt nie eine Gruppe: die Person ordnet jeden Kreis einmal einer ihrer Gruppen zu, die App merkt es sich für den nächsten Import desselben Satzes. Eine dort fehlende Sammlung wird mit ihrer Zugehörigkeit angelegt. Namen (\"@name\", [[Worte|@name]]) gelten über die ganze Datei: ein Teil darf Namen seines Kreises oder eines weiteren nutzen, nie eines engeren — das stoppt den Import. Ein engerer Kreis ergänzt ein Ding eines weiteren mit einem Eintrag der Art \"addition\": {\"kind\": \"addition\", \"data\": {\"of\": \"@name des Dings\", \"fields\": {…}, \"items\": {Liste: [Punkte]}, \"fill\": {\"Name der Stelle\": \"Worte\"}, \"note\": \"…\"}}; eine offene Stelle im weiteren Text: ::: pominięte {miejsce=\"Name der Stelle\" powód=\"…\"} mit ihrer Beschreibung darin. Die Dateien des ZIP gehen im selben Lauf hinauf: eine Datei geht nur in den Kreis, dessen Dokument sie nennt (\"package\": \"Pfad im ZIP\"); nennen sie zwei Kreise, bekommt jede Sammlung ihre eigene Kopie; eine Datei, die niemand nennt, wird aufgelistet und nicht hochgeladen; fehlende Aufnahmen können später mit demselben Import gewählt werden. Eine Wissensbasis wird vor den Texten gespeichert, damit deren Verweise \"@@handle:@name\" sie finden. Derselbe Import noch einmal fügt nur hinzu, was fehlt; ein Rückgängig nimmt den ganzen Satz zurück, auch die Dateien.",
   "suggest": {
     "public": "alle",
     "members": "Mitglieder",
@@ -44,11 +44,11 @@
     "file": "Datei",
     "noHead": "Das ZIP hat keine collection-set.json.",
     "zipMissing": "Im ZIP fehlt die Datei \"{path}\".",
-    "circleArea": "„{name}” (vorgeschlagene Leser: {suggest}) geht in den Bereich",
-    "chooseArea": "— Bereich wählen —",
-    "newArea": "Ein neuer Bereich entsteht wie immer unter Bereiche.",
+    "circleArea": "„{name}” (vorgeschlagene Leser: {suggest}) geht in die Gruppe",
+    "chooseArea": "— Gruppe wählen —",
+    "newArea": "Eine neue Gruppe entsteht wie immer unter Gruppen.",
     "preview": "Zeigen, was wohin geht",
-    "willCreate": "Die Sammlung wird in diesem Bereich angelegt, mit ihrer Zugehörigkeit.",
+    "willCreate": "Die Sammlung wird in dieser Gruppe angelegt, mit ihrer Zugehörigkeit.",
     "liturgyLine": "Das Liturgie-Dokument, geprüft und gespeichert wie beim Liturgie-Import.",
     "othersRead": "andere lesen mit",
     "onlyMe": "nur ich lese es",
@@ -91,7 +91,7 @@
       "one": "{count} Eintrag hat keinen bleibenden Namen („thema/name“): Der nächste Import erkennt ihn nicht und würde ihn noch einmal anlegen.",
       "other": "{count} Einträge haben keinen bleibenden Namen („thema/name“): Der nächste Import erkennt sie nicht und würde sie noch einmal anlegen."
     },
-    "publicArea": "Dieser Bereich ist öffentlich, und eine neue Wissensbasis wäre sofort für Besucher offen. Wähle einen nicht öffentlichen Bereich, oder lege die Basis in diesem Bereich zuerst selbst an."
+    "publicArea": "Diese Gruppe ist öffentlich, und eine neue Wissensbasis wäre sofort für Besucher offen. Wähle eine nicht öffentliche Gruppe, oder lege die Basis in dieser Gruppe zuerst selbst an."
   },
   "files": {
     "notJson": "„{name}“ ist kein gültiges JSON.",

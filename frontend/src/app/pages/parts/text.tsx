@@ -30,7 +30,7 @@ import { useState } from 'react';
 
 import { t, useT } from '../../core/i18n';
 import { definePart, lines, text, type RawConfig } from '../part';
-import { RichLine } from '../../ui/richText';
+import { REFERENCES, RichLine } from '../../ui/richText';
 import { later } from '../../ui/later';
 
 /* Die Bibliothek erst, wenn ein Text auf sie verweist (`ui/later`): ein schlichter Text lädt sie nicht. */
@@ -48,9 +48,6 @@ const read = (raw: RawConfig): Config => ({
   body: lines(raw, 'body'),
   library: text(raw, 'library')
 });
-
-/** Steht im Text ein Verweis oder eine Fussnote? Dann zeichnet ihn der Leser mit der Bibliothek. */
-const REFERENCES = /\[@|\|(?:map:\s*)?@[^\]]*\]\]|\^\[/;
 
 function TextView({ config, strip, prefix }: { config: Config; strip: boolean; prefix: string }) {
   const t = useT();

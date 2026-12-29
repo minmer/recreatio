@@ -3,12 +3,12 @@
     "desktop": "Computer",
     "tablet": "Tablet",
     "mobile": "Handy",
-    "otherArea": "anderer Bereich",
+    "otherArea": "andere Gruppe",
     "screenSize": "Bildschirmgröße",
     "hint": "Zieh ein Modul auf das Raster. An den Kanten des gewählten Moduls änderst du seine Größe.",
     "empty": "Die Seite hat noch kein Modul. Zieh das erste aus der Liste oben.",
     "todo": "auszufüllen",
-    "audienceTitle": "Dieses Modul sehen nur Personen aus diesem Bereich",
+    "audienceTitle": "Dieses Modul sehen nur Personen aus dieser Gruppe",
     "audienceOnly": "nur: {name}",
     "resize": "Größe ändern: {handle}",
     "remove": "Modul entfernen",
@@ -20,13 +20,20 @@
     "noKey": "Diese Seite ist verschlüsselt, und dieser Browser hat keinen Schlüssel dazu.",
     "menuNoKey": "Das Menü dieser Seite ist verschlüsselt, und dieser Browser hat ihren Schlüssel nicht.",
     "oldServer": "Der Server ist älter als die Verschlüsselung von Seiten — er muss zuerst aktualisiert werden.",
-    "needAreas": "Verschlüsseln lässt sich nur eine Seite mit Zugang — wähle zuerst die Bereiche.",
-    "noAreaKey": "Du hast keinen Schlüssel zu einem der Bereiche dieser Seite — sie lässt sich nicht verschlüsseln."
+    "needAreas": "Verschlüsseln lässt sich nur eine Seite mit Zugang — wähle zuerst die Gruppen.",
+    "noAreaKey": "Du hast keinen Schlüssel zu einer der Gruppen dieser Seite — sie lässt sich nicht verschlüsseln."
   },
   "editor": {
+    "clash": {
+      "title": "Diese Seite wurde inzwischen geändert.",
+      "text": "Von jemand anderem oder von dir in einem anderen Fenster. Was du geschrieben hast, steht noch hier, aber gespeichert wird erst wieder, wenn du dich entschieden hast.",
+      "theirs": "Die andere Fassung laden",
+      "mine": "Meine trotzdem speichern",
+      "lost": "Lädst du die andere Fassung, geht verloren, was du hier seit dem letzten Speichern geschrieben hast. Speicherst du deine, ersetzt sie die andere."
+    },
     "failed": "Das hat nicht geklappt.",
     "loading": "Seite wird geladen…",
-    "lockedText": "Dieser Browser hat keinen Schlüssel, der sie öffnet — du hast keinen Schlüssel zu einem ihrer Bereiche, und die Rolle, die sie führt, hat beim Verschlüsseln keinen bekommen. Bitte jemanden mit Zugang zu ihren Bereichen, in den Seiteneinstellungen den Schlüssel zu erneuern.",
+    "lockedText": "Dieser Browser hat keinen Schlüssel, der sie öffnet — du hast keinen Schlüssel zu einer ihrer Gruppen, und die Rolle, die sie führt, hat beim Verschlüsseln keinen bekommen. Bitte jemanden mit Zugang zu ihren Gruppen, in den Seiteneinstellungen den Schlüssel zu erneuern.",
     "view": "Seite ansehen",
     "share": "Teilen",
     "menu": "Seitenmenü",
@@ -79,7 +86,7 @@
     "empty": "Diese Seite ist noch leer",
     "emptyText": "Unter recreatio.pl/{path} wurde noch nichts veröffentlicht.",
     "edit": "Seite bearbeiten",
-    "sealedText": "Du hast Zugang zu ihr, aber dieser Browser hat noch nicht den Schlüssel, der sie öffnet. Den Schlüssel haben Personen mit Zugang zu den Bereichen der Seite — nach der Anmeldung oder über einen Zugangslink. Eine Person aus einem Formular bekommt ihn, wenn jemand aus dem Büro ihr den Zugang weitergibt."
+    "sealedText": "Du hast Zugang zu ihr, aber dieser Browser hat noch nicht den Schlüssel, der sie öffnet. Den Schlüssel haben Personen mit Zugang zu den Gruppen der Seite — nach der Anmeldung oder über einen Zugangslink. Eine Person aus einem Formular bekommt ihn, wenn jemand aus dem Büro ihr den Zugang weitergibt."
   },
   "parts": {
     "unknownKind": "Das Modul „{kind}“ kennt diese Version der Seite nicht.",
@@ -124,7 +131,7 @@
   "audience": {
     "label": "Sichtbar für",
     "all": "Alle",
-    "note": "Nur Personen aus diesem Bereich — mit Konto, über einen Zugangslink oder über ihren eigenen Link aus einem Formular. Andere sehen dieses Modul nicht."
+    "note": "Nur Personen aus dieser Gruppe — mit Konto, über einen Zugangslink oder über ihren eigenen Link aus einem Formular. Andere sehen dieses Modul nicht."
   },
   "saveFailed": "Speichern fehlgeschlagen.",
   "steps": {
@@ -140,12 +147,12 @@
     "markDone": "Erledigt"
   },
   "area": {
-    "label": "Bereich",
+    "label": "Gruppe",
     "asBase": "wie in der Wissensbasis",
-    "says": "Antworten schicken Lernende, die zu diesem Bereich oder zu einem Bereich darüber gehören (z. B. einem Kurs). Lesen kann sie, wer den Schlüssel der Eingänge hat — auf der Seite steht unter dem Modul „Antworten der Lernenden →“. Wer hierher nicht senden kann, behält die Antworten für sich.",
+    "says": "Antworten schicken Lernende, die zu dieser Gruppe oder zu einer Gruppe darüber gehören (z. B. einem Kurs). Lesen kann sie, wer den Schlüssel der Eingänge hat — auf der Seite steht unter dem Modul „Antworten der Lernenden →“. Wer hierher nicht senden kann, behält die Antworten für sich.",
     "needPassword": "Gib zuerst dein Passwort ein — die Schlüssel sind in diesem Tab nicht offen.",
     "intakeFailed": "Die Eingänge konnten nicht angelegt werden.",
-    "noIntake": "Dieser Bereich hat noch keine Eingänge — Antworten kommen hier nicht an (nur der Lernende selbst sieht sie).",
+    "noIntake": "Diese Gruppe hat noch keine Eingänge — Antworten kommen hier nicht an (nur der Lernende selbst sieht sie).",
     "making": "Schlüssel wird erstellt (einige Sekunden)…",
     "make": "Eingänge anlegen"
   },
@@ -279,19 +286,19 @@
     "skip": "Überspringen"
   },
   "responsible": {
-    "area": "Bereich",
+    "area": "Gruppe",
     "removed": "Zuordnung entfernt.",
     "saved": "Gespeichert, wer für die Seite verantwortlich ist.",
-    "warn": "Diese Seite ist öffentlich, und niemand ist für ihren Inhalt verantwortlich — speichern kannst du sie erst, wenn du einen Bereich angibst (unten: „Wer für diese Seite verantwortlich ist“).",
+    "warn": "Diese Seite ist öffentlich, und niemand ist für ihren Inhalt verantwortlich — speichern kannst du sie erst, wenn du eine Gruppe angibst (unten: „Wer für diese Seite verantwortlich ist“).",
     "title": "Wer für diese Seite verantwortlich ist",
     "titleWith": "Wer für diese Seite verantwortlich ist — {name}",
     "nobodyPublic": "Niemand ist angegeben. Jede öffentliche Seite braucht jemanden, der für sie verantwortlich ist — das kann eine vermittelnde Organisation sein.",
-    "nobodyAccess": "Niemand ist angegeben — für eine Seite nur mit Zugang ist der Verantwortliche für die Daten ihrer Bereiche zuständig.",
-    "areaHere": "— Bereich <link>{area}</link>; gilt auch für die Seiten darunter.",
-    "areaFrom": "— Bereich <link>{area}</link>; angegeben auf der Seite {page} — gilt auch hier.",
-    "canPick": "Angeben kannst du einen Bereich, den du führst und der einen Verantwortlichen für die Daten hat.",
-    "pickLabel": "Verantwortlicher Bereich",
-    "pickPlaceholder": "Bereich wählen…",
+    "nobodyAccess": "Niemand ist angegeben — für eine Seite nur mit Zugang ist der Verantwortliche für die Daten ihrer Gruppen zuständig.",
+    "areaHere": "— Gruppe <link>{area}</link>; gilt auch für die Seiten darunter.",
+    "areaFrom": "— Gruppe <link>{area}</link>; angegeben auf der Seite {page} — gilt auch hier.",
+    "canPick": "Angeben kannst du eine Gruppe, die du führst und die einen Verantwortlichen für die Daten hat.",
+    "pickLabel": "Verantwortliche Gruppe",
+    "pickPlaceholder": "Gruppe wählen…",
     "pick": "Angeben",
     "remove": "Zuordnung entfernen"
   },
@@ -301,7 +308,7 @@
     "quoted": "„{name}“",
     "emptyPlaces": "Ohne Datei bleiben Stellen leer: {names} — füge die Dateien unten oder später im Editor hinzu.",
     "chooseCalendar": "Wähle einen Kalender für die Termine „{label}“ — sonst werden sie übersprungen.",
-    "chooseArea": "Wähle den Bereich, der die Antworten des neuen Formulars erhält — ohne ihn entstehen seine Fragen und Anforderungen nicht.",
+    "chooseArea": "Wähle die Gruppe, die die Antworten des neuen Formulars erhält — ohne sie entstehen seine Fragen und Anforderungen nicht.",
     "summary": "JSON der Seite — Export und Import",
     "lead": "Die ganze Seite — Titel, Aussehen, Menü, Logikkarte und Module mit Inhalt (Formulare mit Fragen) — als ein Dokument. Exportieren, ändern und importieren: Module ändern sich an Ort und Stelle, Anmeldungen, Links und die Logikkarte bleiben.",
     "import": "Importieren und speichern",
@@ -351,7 +358,7 @@
     "calendarItem": "Kennung eines Termins aus dem gewählten Kalender — am einfachsten im Editor wählen",
     "page": "Pfad einer Seite, z. B. \"parafia/bierzmowanie/kandydat\" — am einfachsten im Editor wählen",
     "hide": "eine Liste dessen, was das Modul NICHT zeigt (fehlt oder leer — es zeigt alles)",
-    "area": "Kennung eines Bereichs (z. B. eines Kurses oder einer Gruppe) — am einfachsten im Editor wählen",
+    "area": "Kennung einer Gruppe (z. B. eines Kurses oder einer Klasse) — am einfachsten im Editor wählen",
     "options": "; möglich: {options}"
   },
   "run": {
@@ -384,7 +391,7 @@
     "formLine": "Formular: neue Fragen — {added}, geändert — {changed}.",
     "formLineDesign": "Formular: neue Fragen — {added}, geändert — {changed}; Aufbau gespeichert.",
     "formOf": "Formular {name}: {line}",
-    "formSkipped": "Anforderungen, Rollen und Personenbereiche dieses Formulars übersprungen — importiere sie in seinem Modul.",
+    "formSkipped": "Anforderungen, Rollen und eigene Gruppen der Personen dieses Formulars übersprungen — importiere sie in seinem Modul.",
     "formFailed": "Formular {name}: {why}.",
     "savingLook": "Aussehen wird gespeichert…",
     "savingMenu": "Menü wird gespeichert…",

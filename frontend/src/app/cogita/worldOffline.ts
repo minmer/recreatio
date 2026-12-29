@@ -21,6 +21,7 @@
  * network sees those questions, but without the map or the run.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useSyncExternalStore } from 'react';
 
 import { areaKeyAt } from '../chat/chat';
@@ -350,3 +351,8 @@ export async function refreshWorlds(who: Who, me: Me, now = Date.now()): Promise
   }
   return fresh;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  works.clear();
+});

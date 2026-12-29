@@ -8,6 +8,7 @@
  * Dokument stört dort nichts.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { loadAreas, myEpochKeys, type AreaRow } from '../areas/area';
 import { ensurePrivateArea } from '../calendar/agenda';
 import { openSetupValue, sealSetupValue } from '../communities/communityRoot';
@@ -113,3 +114,8 @@ export async function clearOldNoteText(ref: PersonRef, text?: string): Promise<b
   const next = await changeNotes((doc) => withoutOldText(doc, ref, text));
   return !oldTextsOf(next).some((n) => n.ref.kind === ref.kind && n.ref.id === ref.id);
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  held = null; for (const l of listeners) l();
+});

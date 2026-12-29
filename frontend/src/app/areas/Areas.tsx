@@ -252,12 +252,6 @@ export function Areas({ who, trail, desk }: { who: Who; trail: readonly string[]
         ein neuer äusserster, an jedem, den ich prowadzę, „+" für einen darin.
       */}
       <PageHeader title={t('areas.list.title')} />
-      {/* Paket 6 — „Grupy" ersetzt Obszary, Wspólnoty und Role im Menü; die beiden anderen stehen hier. */}
-      <p className="wk-side-actions wk-groups-also" data-groups-also="">
-        <span className="wk-side-quiet">{t('areas.list.also')}</span>
-        <a className="wk-link" href={viewPath('wspolnoty')}>{t('areas.list.communities')}</a>
-        <a className="wk-link" href={viewPath('roles')}>{t('areas.list.roles')}</a>
-      </p>
       {head}
 
       {areas.length === 0 && (

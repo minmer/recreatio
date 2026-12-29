@@ -23,6 +23,7 @@
  * einem Menschen ändert, sagt `deskChanged` — dann lesen alle neu.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { loadAreas, loadPublicKey, myEpochKeys, type AreaRow } from '../areas/area';
 import { fromBase64Url } from '../core/crypto';
 import { t, texts } from '../core/i18n';
@@ -564,3 +565,8 @@ export function onDeskChange(formId: string, fn: () => void): () => void {
   listeners.set(formId, set);
   return () => { set.delete(fn); };
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  kept.clear();
+});

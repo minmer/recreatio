@@ -75,7 +75,7 @@
   },
   "quotes": {
     "label": "Quotations",
-    "use": "Quotations from Bibliotheca — with their source (visible to whoever sees the library’s area); a small tile shows a „thought of the day”, a large one the collection with search and a choice of source.",
+    "use": "Quotations from Bibliotheca — with their source (visible to whoever sees the library’s group); a small tile shows a „thought of the day”, a large one the collection with search and a choice of source.",
     "title": "Heading",
     "titleHint": "e.g. Thought of the day",
     "library": "From which library",

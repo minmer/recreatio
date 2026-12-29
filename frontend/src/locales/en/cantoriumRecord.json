@@ -1,7 +1,7 @@
 {
   "record": {
     "phone": "A phone records rough takes: fine for ideas and practice. For the studio, use a computer with headphones.",
-    "readOnly": "You can listen here; recording needs write access to the area.",
+    "readOnly": "You can listen here; recording needs write access to the group.",
     "record": "Record take {n} on {name}",
     "stop": "Stop",
     "recording": "Recording {name}…",
@@ -56,8 +56,8 @@
     "remove": "Remove the track",
     "removeTitle": "Remove “{name}”?",
     "removeBody": {
-      "one": "The track and its {count} take are deleted for everyone in the area.",
-      "other": "The track and its {count} takes are deleted for everyone in the area."
+      "one": "The track and its {count} take are deleted for everyone in the group.",
+      "other": "The track and its {count} takes are deleted for everyone in the group."
     }
   },
   "lanes": {
@@ -75,7 +75,7 @@
     "usePlay": "Play this take",
     "menu": "More: take {n}",
     "deleteTitle": "Delete take {n}?",
-    "deleteBody": "Its audio is deleted for everyone in the area. This cannot be undone.",
+    "deleteBody": "Its audio is deleted for everyone in the group. This cannot be undone.",
     "analysis": {
       "queued": "analysis waits",
       "running": "analysing",

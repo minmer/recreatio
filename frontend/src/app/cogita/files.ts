@@ -12,6 +12,7 @@
  * Regel wie für ihre Einträge. Alte Kopien zieht „Kto czyta → Wycofaj stare kopie" zurück (`oldCopies.ts`).
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { aad, Field, open, seal } from '../core/crypto';
 import { newId } from '../core/ids';
 import { dropFile, keepFile, keptFile, pinFile } from '../core/keptFiles';
@@ -197,4 +198,7 @@ export function fileUrl(libraryId: string, ref: MediaRef, keyOf: (epoch: number)
 export const unpublishFile = (libraryId: string, fileId: string): Promise<{ unpublished: boolean }> =>
   call(`/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}/public`, { method: 'DELETE' });
 
-
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  for (const url of ready.values()) URL.revokeObjectURL(url); ready.clear(); opened.clear();
+});

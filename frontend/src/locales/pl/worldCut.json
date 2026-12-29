@@ -308,7 +308,7 @@
     "which": "Drugi świat",
     "row": "{name} · {towers}",
     "kin": "{name} · {towers} · wydzielony z tego",
-    "none": "Nie ma innego świata, który można by połączyć z tym. Musi leżeć w tym samym obszarze, musisz móc w nim pisać, a jego mapa musiała być już choć raz otwarta.",
+    "none": "Nie ma innego świata, który można by połączyć z tym. Musi leżeć w tej samej grupie, musisz móc w nim pisać, a jego mapa musiała być już choć raz otwarta.",
     "sum": "Wieże w „{into}”: {a}, w „{gone}”: {b}. Potem wszystkie są w „{into}”."
   },
   "failed": {
@@ -339,7 +339,7 @@
     "tooBig": "To za dużo na jeden krok. Wybierz mniejszą część.",
     "notSettled": "Ten świat jest otwarty dla wszystkich, ale nikt tego jeszcze nie potwierdził. Potwierdź to w ustawieniach, tam, gdzie jest napisane, kto widzi świat.",
     "noWrite": "Nie możesz pisać w „{what}”.",
-    "otherArea": "Oba światy leżą w różnych obszarach. Połączyć można tylko światy z tego samego obszaru.",
+    "otherArea": "Oba światy leżą w różnych grupach. Połączyć można tylko światy z tej samej grupy.",
     "sameName": "Niektóre krótkie nazwy oznaczają dwie różne rzeczy. Są wymienione niżej.",
     "nothingToJoin": "Nie ma tu czego łączyć."
   }

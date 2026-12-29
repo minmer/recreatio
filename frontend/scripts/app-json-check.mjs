@@ -330,7 +330,7 @@ try {
     assert.ok(!m.moduleDescription('text').includes('"needs"'), 'a text module says nothing about needs');
     /* Ganze Beispiele zum Einsetzen: jedes importiert ohne ein Wort. */
     const samples = m.samplesOf(m.PAGE_JSON);
-    assert.deepEqual(samples.map((s) => s.label).length, 4, 'two page samples and two forms');
+    assert.deepEqual(samples.map((s) => s.label).length, 5, 'the document, two page samples and two forms');
     for (const sample of samples) {
       const planned = m.planImport(sample.doc(), { ...now, parts: [], logic: null }, { ...m.DEFAULT_IMPORT, replace: true });
       assert.ok(!('error' in planned) && planned.warnings.length === 0, `sample „${sample.label}” imports cleanly: ${planned.warnings?.join(' | ')}`);

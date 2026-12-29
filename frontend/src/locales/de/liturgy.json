@@ -66,7 +66,7 @@
   "reason": "Auswahlgrund",
   "layer": "Quellenbereich",
   "fallback": "Zulässiger Ersatz für",
-  "readOnly": "Diese Sammlung ist lesbar. Zum Bearbeiten ist Schreibzugriff auf ihren Bereich nötig.",
+  "readOnly": "Diese Sammlung ist lesbar. Zum Bearbeiten ist Schreibzugriff auf ihre Gruppe nötig.",
   "tabs": {
     "resources": "Ressourcen",
     "calendar": "Kalender und Lesen",
@@ -320,7 +320,7 @@
       "publication_year": "Erscheinungsjahr",
       "copyright_holder": "Wer die Rechte hat",
       "license": "Die Lizenz oder Erlaubnis, unter der die Texte benutzt werden",
-      "permitted_usage": "Was die Lizenz erlaubt; ohne \"share\" kann die Sammlung nicht in einem öffentlichen Bereich liegen; \"live\": die Texte dürfen Menschen, die der Eigentümer einlädt, live gezeigt werden (Link oder Code, kein Druck, kein Herunterladen). Ein Import ändert \"live\" einer vorhandenen Ausgabe nie – das tut nur der Eigentümer an der Ausgabe selbst",
+      "permitted_usage": "Was die Lizenz erlaubt; ohne \"share\" kann die Sammlung nicht in einer öffentlichen Gruppe liegen; \"live\": die Texte dürfen Menschen, die der Eigentümer einlädt, live gezeigt werden (Link oder Code, kein Druck, kein Herunterladen). Ein Import ändert \"live\" einer vorhandenen Ausgabe nie – das tut nur der Eigentümer an der Ausgabe selbst",
       "resource_type": "Was der Text ist, ein englisches Wort: \"psalm\", \"antiphon\" (nötig für \"antiphon_ref\"), \"prayer\", \"reading\", \"hymn\", \"responsory\" …",
       "work_id": "Die \"id\" seines Werks (nötig für einen Psalm)",
       "edition_id": "Die \"id\" seiner Ausgabe",
@@ -470,7 +470,7 @@
     },
     "usage": {
       "title": "Wie die App diese Daten nutzt",
-      "text": "- Speicher: jeder Eintrag ist ein Eintrag dieser Sammlung, im Browser mit dem Schlüssel seines Bereichs versiegelt; jeder Import fügt dem Importverlauf einen Eintrag hinzu. Wer liest, entscheidet der Bereich: seine Mitglieder — alle nur, wenn der Bereich öffentlich ist und seine Regel für Sammlungen bestätigt ist.\n- In der Sammlung: Ressourcen (jeder Text in fortlaufender und liturgischer Ansicht, mit seinen Teilungen, Verweisen, allem, was ihn benutzt, und seinen Versionen) und Kalender und Lesen — der liturgische Tag und die Horen und die Messe, beim Lesen zusammengesetzt, in beiden Ansichten; Druck/PDF, die Zusammenstellung als JSON und eine HTML-Datei zum Lesen ohne Netz.\n- Anderswo: eine Wissensbasis (Cogita), die die Sammlung unter Einstellungen → Quellen hinzufügt, sieht ihre Einträge als Stoff nur zum Lesen — den Wortlaut, Abschnitte mit ihren Versen; andere Sammlungen der Bibliotheca können auf sie verweisen; ein KI-Link, der die Sammlung umfasst, trägt die genauen Einträge in diesem Format (MCP get_liturgy_library) und die Wortlaute (search_entries).\n- Der Import löscht nicht, was das Dokument auslässt, holt keine Texte von aussen und schreibt nichts in Cogita oder eine andere Sammlung; in einem öffentlichen Bereich wird er abgelehnt, solange einer Ausgabe \"share\" in \"permitted_usage\" fehlt."
+      "text": "- Speicher: jeder Eintrag ist ein Eintrag dieser Sammlung, im Browser mit dem Schlüssel seiner Gruppe versiegelt; jeder Import fügt dem Importverlauf einen Eintrag hinzu. Wer liest, entscheidet die Gruppe: ihre Mitglieder — alle nur, wenn die Gruppe öffentlich ist und ihre Regel für Sammlungen bestätigt ist.\n- In der Sammlung: Ressourcen (jeder Text in fortlaufender und liturgischer Ansicht, mit seinen Teilungen, Verweisen, allem, was ihn benutzt, und seinen Versionen) und Kalender und Lesen — der liturgische Tag und die Horen und die Messe, beim Lesen zusammengesetzt, in beiden Ansichten; Druck/PDF, die Zusammenstellung als JSON und eine HTML-Datei zum Lesen ohne Netz.\n- Anderswo: eine Wissensbasis (Cogita), die die Sammlung unter Einstellungen → Quellen hinzufügt, sieht ihre Einträge als Stoff nur zum Lesen — den Wortlaut, Abschnitte mit ihren Versen; andere Sammlungen der Bibliotheca können auf sie verweisen; ein KI-Link, der die Sammlung umfasst, trägt die genauen Einträge in diesem Format (MCP get_liturgy_library) und die Wortlaute (search_entries).\n- Der Import löscht nicht, was das Dokument auslässt, holt keine Texte von aussen und schreibt nichts in Cogita oder eine andere Sammlung; in einer öffentlichen Gruppe wird er abgelehnt, solange einer Ausgabe \"share\" in \"permitted_usage\" fehlt."
     },
     "warn": {
       "firstFormat": "Das ist das erste Format \"{given}\": gelesen als {format} — die genannten Felder ändern sich, der Rest bleibt; \"mode\", \"schema_version\" und \"expected_revision\" braucht es nicht mehr.",
@@ -700,7 +700,7 @@
     "start": "Beginnen",
     "runs": "Du führst gerade „{title}“ – dorthin",
     "nothing": "Hier gibt es keinen Text zu zeigen.",
-    "noArea": "Der Schlüssel deines eigenen Bereichs ist hier nicht offen.",
+    "noArea": "Der Schlüssel deiner eigenen Gruppe ist hier nicht offen.",
     "tooLong": "Das ist zu lang für ein Treffen. Wähle weniger Texte.",
     "codeTitle": "Mitmachen",
     "code": "Code (12 Zeichen)",

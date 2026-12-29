@@ -8,6 +8,7 @@
  * Module state of the tab over the device's recording folder. Browser glue.
  */
 
+import { forgetOnLeaving } from '../../../core/leaving';
 import { useSyncExternalStore } from 'react';
 import type { LibraryStore } from '../../../library/libraryStore';
 import type { TakeAbout, ChunkStore } from '../../engine/chunks';
@@ -288,3 +289,8 @@ export function forget(takeId: string): void {
   for (const l of g.lanes) { dropDraft(l.id); spans.delete(l.id); }
   set(groups.filter((x) => x.takeId !== takeId));
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  spans.clear(); set([]); /* groups */
+});

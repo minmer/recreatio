@@ -246,7 +246,7 @@
     "which": "Die andere Welt",
     "row": "{name} · {towers}",
     "kin": "{name} · {towers} · aus dieser geteilt",
-    "none": "Es gibt keine andere Welt, die sich mit dieser zusammenlegen lässt. Sie muss im selben Bereich liegen, du musst in ihr schreiben können, und ihre Karte muss schon einmal geöffnet worden sein.",
+    "none": "Es gibt keine andere Welt, die sich mit dieser zusammenlegen lässt. Sie muss in derselben Gruppe liegen, du musst in ihr schreiben können, und ihre Karte muss schon einmal geöffnet worden sein.",
     "sum": "Türme in „{into}“: {a}, in „{gone}“: {b}. Danach sind alle in „{into}“."
   },
   "failed": {
@@ -275,7 +275,7 @@
     "tooBig": "Das ist zu groß für einen einzigen Schritt. Wähle einen kleineren Teil.",
     "notSettled": "Diese Welt ist für alle offen, aber das hat noch niemand bestätigt. Bestätige es in den Einstellungen, dort, wo steht, wer die Welt sieht.",
     "noWrite": "In „{what}“ darfst du nicht schreiben.",
-    "otherArea": "Die beiden Welten liegen in verschiedenen Bereichen. Zusammenlegen lassen sich nur Welten desselben Bereichs.",
+    "otherArea": "Die beiden Welten liegen in verschiedenen Gruppen. Zusammenlegen lassen sich nur Welten derselben Gruppe.",
     "sameName": "Einige kurze Namen stehen für zwei verschiedene Dinge. Sie stehen unten.",
     "nothingToJoin": "Hier gibt es nichts zusammenzulegen."
   }

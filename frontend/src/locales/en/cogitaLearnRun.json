@@ -40,9 +40,9 @@
     "nextLesson": "Next lesson",
     "again": "Once more",
     "stats": "Statistics — what I know in this review",
-    "flagThanks": "Thank you — the authors will get a report with this card and your answer (without your name).",
-    "flagClosed": "This knowledge base does not accept reports yet.",
-    "flagFailed": "Could not send the report.",
+    "flagThanks": "Thank you — the authors will get a note with this card and your answer (without your name).",
+    "flagClosed": "This knowledge base does not accept notes yet.",
+    "flagFailed": "Could not send the note.",
     "progress": "Review progress",
     "answered": {
       "one": "{count} answer",
@@ -74,7 +74,7 @@
       "other": "{count} entries · you are learning"
     },
     "onlyYou": "only you",
-    "area": "area",
+    "area": "group",
     "knowledge": "Lexicon",
     "newBase": "New knowledge base",
     "bases": "Knowledge bases",
@@ -112,10 +112,10 @@
     "createFailed": "Could not create the knowledge base.",
     "namePlaceholder": "e.g. Confirmation 2027",
     "whoSees": "Who sees it",
-    "onlyMeNew": "Only me (a private area will be created)",
+    "onlyMeNew": "Only me (a private group will be created)",
     "onlyMe": "Only me",
-    "whoHint": "Whoever reads the area learns from this base; whoever writes in it builds it.",
-    "publicWarn": "This area is public: anyone, without an account, will read {whole} of this base. If something should stay for chosen people, create the base in a closed area.",
+    "whoHint": "Whoever reads the group learns from this base; whoever writes in it builds it.",
+    "publicWarn": "This group is public: anyone, without an account, will read {whole} of this base. If something should stay for chosen people, create the base in a closed group.",
     "creating": "Creating…",
     "create": "Create"
   },
@@ -387,7 +387,7 @@
   },
   "public": {
     "loading": "Loading the review…",
-    "noRead": "You cannot read this knowledge base — a review without an account works in a base from a public area (or with a link to it).",
+    "noRead": "You cannot read this knowledge base — a review without an account works in a base from a public group (or with a link to it).",
     "noRevision": "This review is not in the knowledge base."
   },
   "intro": {

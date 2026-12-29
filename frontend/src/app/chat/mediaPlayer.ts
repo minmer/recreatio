@@ -14,6 +14,7 @@
  * weiter und lässt sich von dort anhalten.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useSyncExternalStore } from 'react';
 
 interface Track {
@@ -135,3 +136,8 @@ export const clock = (seconds: number | null): string => {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  stop(); /* current */
+});

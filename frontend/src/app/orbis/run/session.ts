@@ -111,6 +111,8 @@ export interface Session {
   readonly writes: boolean;
   /** Things the author of the opened layer should look at are in `world.problems`. */
   readonly trouble: Trouble | null;
+  /** Files or entries of the world that could not be read: towers may be missing that are there. Left out or `null`: everything was read. */
+  readonly unread?: Trouble | null;
   /** The service has an older state of a layer than this device: somebody has to decide (`ui/OlderState.tsx`). Left out: no. */
   readonly older?: Stack | null;
   /**

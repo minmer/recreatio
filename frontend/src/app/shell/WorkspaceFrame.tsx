@@ -36,6 +36,9 @@ import { useWorkspaceAhead } from '../workspace/workspaceAhead';
 import { ViewGuard } from './ViewGuard';
 import { phoneHere, usePhoneShown } from '../phone/here';
 import { parishName, useHas } from './navHas';
+import { ACCOUNT_ENTRIES } from './accountEntries';
+import { atRoot, choicesOf, type Rights } from './places';
+import { PlaceSwitch } from './PlaceSwitch';
 
 /* -- Die Orte ----------------------------------------------------------------------------- */
 
@@ -52,11 +55,12 @@ export interface NavEntry {
 /**
  * 2026-12-25 (Paket 6, COMMON-GOAL §4.6 mit den Korrekturen von People & Groups) — FÜNF BLÖCKE: Heute, Menschen, der
  * Block der Pfarrei (nur, was jemand hat, und nach ihm benannt), Meine Arbeit, Einstellungen. „Grupy" ersetzt Obszary,
- * Wspólnoty und Role; deren Adressen öffnen weiter ihre Ansichten, und im Menü leuchtet dann „Grupy". Lampy und
- * Sprawy stehen bei Heute, das Konto unten am Konto.
+ * Wspólnoty und Role; deren Adressen öffnen weiter ihre Ansichten, und im Menü leuchtet dann „Grupy". Sprawy stehen bei
+ * Heute, das Konto unten am Konto. What is rarely needed (modules, addresses, lamps, transfer) is under "More tools" of the
+ * account (`account/MoreTools.tsx`).
  */
 export interface Nav {
-  /** Heute: Start, Kalender, Gespräche — und am Telefon SMS und Lampy; Sprawy, wenn etwas wartet. */
+  /** Heute: Start, Kalender, Gespräche — und am Telefon SMS; Sprawy, wenn etwas wartet. */
   readonly main: readonly NavEntry[];
   /** Menschen: Osoby, Grupy — am Telefon auch Kontakte. */
   readonly people: readonly NavEntry[];
@@ -66,8 +70,8 @@ export interface Nav {
   readonly parishName: string | null;
   /** The parts of Cogita, under its name: Bibliotheca, Lexicon (with the earlier worlds), Orbis, Scriptorium, Cantorium. */
   readonly knowledge: readonly NavEntry[];
-  /** Für die, die bauen: alle Bausteine, Adressen. */
-  readonly settings: readonly NavEntry[];
+  /** What the choices inside a place are offered for (`places.ts`). */
+  readonly rights: Rights;
 }
 
 const entry = (place: Place, label: string, icon: IconName, count?: number): NavEntry => ({
@@ -106,31 +110,31 @@ export function useNav(): Nav {
   const sprawy = duties !== undefined && (duties.count > 0 || duties.reports.isOperator || duties.takedowns.length > 0)
     ? [entry('sprawy', t('app.view.sprawy'), 'shield', duties.count)] : [];
 
-  /* 2026-10-17 — SMS und Lampy (Ausgabe „sms") stehen bei Heute, die Kontakte bei den Menschen. Auf dem Telefon steht SMS unten in der Leiste. */
+  /* The phone's edition: SMS stays one tap away (main, and the bar below); contacts are a choice of "People" (`places.ts`). */
   const phoneShown = usePhoneShown();
-  const phone = phoneShown ? [entry('sms', t('app.view.sms'), 'phone'), entry('lamps', t('app.view.lamps'), 'bulb')] : [];
-  const contacts = phoneShown ? [entry('contacts', t('app.view.contacts'), 'phone')] : [];
+  const phone = phoneShown ? [entry('sms', t('app.view.sms'), 'phone')] : [];
 
   /* Der Block der Pfarrei: nur, was dieses Konto hat — bis es bekannt ist, steht er nicht da. */
   const has = useHas({ bookingsWaiting: bookings, formsNew: fresh }, stamp);
+  /* The services and bookings of a parish stay as daily work; the register is a choice of "People". */
   const parish = [
     ...(has?.masses === true ? [entry('masses', t('app.view.masses'), 'cross')] : []),
     ...(has?.bookings === true ? [entry('bookings', t('app.view.bookings'), 'key', bookings)] : []),
-    ...(has?.registry === true ? [entry('registry', t('app.view.registry'), 'place')] : []),
     ...(has?.forms === true ? [entry('forms', t('app.view.forms'), 'form', fresh)] : []),
     ...(has?.pages === true ? [entry('pages', t('app.view.pages'), 'globe')] : [])
   ];
-  const named = parishName(parish);
+  /* The block is still a parish's when it holds a register. */
+  const named = parish.length === 0 ? null : has?.registry === true ? ({ key: 'shell.nav.block.parish' } as const) : parishName(parish);
 
   return {
     main: [entry('home', t('shell.nav.home'), 'home'), entry('calendar', t('app.view.calendar'), 'calendar'), entry('chat', t('app.view.chat'), 'chat', chats), ...phone, ...sprawy],
-    people: [entry('people', t('app.view.people'), 'user'), entry('areas', t('app.view.areas'), 'users'), ...contacts],
+    people: [entry('people', t('app.view.people'), 'user'), entry('areas', t('app.view.areas'), 'users')],
+    rights: { phone: phoneShown, bookings: has?.bookings === true, masses: has?.masses === true, registry: has?.registry === true },
     parish,
     parishName: named === null ? null : named.key === 'shell.nav.block.pair' ? t(named.key, { a: named.a, b: named.b }) : t(named.key),
     knowledge: basic
       ? [...lexicon, ...orbis]
-      : [entry('library', t('app.view.library'), 'book'), ...lexicon, ...orbis, entry('scriptorium', t('app.view.scriptorium'), 'compose'), entry('cantorium', t('app.view.cantorium'), 'mic')],
-    settings: basic ? [] : [entry('modules', t('app.view.modules'), 'blocks'), entry('addresses', t('app.view.addresses'), 'at')]
+      : [entry('library', t('app.view.library'), 'book'), ...lexicon, ...orbis, entry('scriptorium', t('app.view.scriptorium'), 'compose'), entry('cantorium', t('app.view.cantorium'), 'mic')]
   };
 }
 
@@ -139,6 +143,7 @@ export function placeOf(spot: Spot): Place | null {
   if (spot.kind === 'tiles') return 'home';
   if (spot.kind !== 'view') return null;
   if (spot.view === 'tasks') return 'calendar';
+  if (spot.view === 'contacts' || spot.view === 'registry') return 'people';
   if (spot.view === 'widok') return 'home';
   /* „Grupy" ersetzt Obszary, Wspólnoty und Role im Menü: ihre Adressen bleiben, und „Grupy" leuchtet. */
   if (spot.view === 'wspolnoty' || spot.view === 'roles') return 'areas';
@@ -178,7 +183,6 @@ function NavList({ entries, at, studium = false }: { entries: readonly NavEntry[
 function Sidebar({ nav, spot, who, onSignOut }: { nav: Nav; spot: Spot; who: Who; onSignOut?: () => void }) {
   const t = useT();
   const at = placeOf(spot);
-  const inSettings = nav.settings.some((one) => one.place === at);
 
   return (
     <aside className="wk-side" aria-label={t('shell.frame.menu')}>
@@ -197,16 +201,6 @@ function Sidebar({ nav, spot, who, onSignOut }: { nav: Nav; spot: Spot; who: Who
       </nav>
 
       <div className="wk-side-foot">
-        {nav.settings.length > 0 && (
-          <details className="wk-nav-more" open={inSettings}>
-            <summary className="wk-nav-item">
-              <Icon name="settings" />
-              <span>{t('shell.nav.settings')}</span>
-              <Icon name="next" className="wk-nav-chev" />
-            </summary>
-            <NavList entries={nav.settings} at={at} />
-          </details>
-        )}
         <AccountMenu who={who} onSignOut={onSignOut} />
       </div>
     </aside>
@@ -229,15 +223,7 @@ function AccountMenu({ who, onSignOut }: { who: Who; onSignOut?: () => void }) {
         </>
       )}
       items={[
-        { label: t('shell.account.account'), icon: 'user', onSelect: () => { window.location.hash = viewPath('account').slice(1); } },
-        { label: t('shell.account.notifications'), icon: 'bell', onSelect: () => { window.location.hash = viewPath('account', 'widok').slice(1); } },
-        { label: t('i18n.title'), icon: 'globe', onSelect: () => { window.location.hash = viewPath('account', 'jezyk').slice(1); } },
-        { label: t('appearance.title'), icon: 'eye', onSelect: () => { window.location.hash = viewPath('account', 'wyglad').slice(1); } },
-        { label: t('shell.account.security'), icon: 'shield', onSelect: () => { window.location.hash = viewPath('account', 'bezpieczenstwo').slice(1); } },
-        { label: t('shell.account.transfer'), icon: 'refresh', onSelect: () => { window.location.hash = viewPath('account', 'przeniesienie').slice(1); } },
-        { label: t('shell.account.aiAccess'), icon: 'key', onSelect: () => { window.location.hash = viewPath('account', 'dostep-ai').slice(1); } },
-        /* 2026-11-22 — nur die Nauka (die kleine Werkstatt der Klassen, `LearnerShell.tsx`); zurück über ihr Menü. */
-        { label: t('cogitaClass.shell.onlyLearn'), icon: 'cap', onSelect: () => { void import('../cogita/classes/shellChoice').then((m) => m.chooseShell(who.accountId, 'learn')).then(() => { window.location.hash = viewPath('learn').slice(1); }); } },
+        ...ACCOUNT_ENTRIES.map((one) => ({ label: t(one.label), icon: one.icon, onSelect: () => { window.location.hash = one.href.slice(1); } })),
         searchUpdate !== null && { label: t('device.update.search'), icon: 'refresh', onSelect: () => void searchUpdate() },
         onSignOut !== undefined && { label: t('shell.account.signOut'), icon: 'logout', onSelect: onSignOut }
       ]}
@@ -293,6 +279,7 @@ export function WorkspaceFrame({ who, spot, onSignOut, cut = false, children }: 
             <HeldLinkBar who={who} />
             <HeldBar />
             <Crumbs spot={spot} />
+            {spot.kind === 'view' && atRoot(spot.view, spot.trail) && <PlaceSwitch at={spot.view} choices={choicesOf(spot.view, nav.rights)} />}
             <ViewGuard>{children}</ViewGuard>
           </HeaderSlotContext.Provider>
         </main>

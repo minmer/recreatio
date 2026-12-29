@@ -19,6 +19,7 @@
  * (`scripts/app-worlds-pictures-check.mjs`) ohne Browser.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { thrifty } from '../../core/ahead';
 import { keepText, keptText } from '../../core/copies';
 import type { Me } from '../../core/me';
@@ -348,3 +349,8 @@ export function hostRun(h: RunHost): () => void {
   const timer = window.setInterval(() => { void look(); }, 15_000);
   return () => { gone = true; off(); window.clearInterval(timer); for (const e of events) window.removeEventListener(e, touchedMap, { capture: true }); };
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  gathered.clear();
+});

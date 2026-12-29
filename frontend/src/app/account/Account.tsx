@@ -25,7 +25,10 @@ import { forgetKept, loadKept, setKeyKeeping, type KeptDevice } from '../core/ke
 import { knownDevice } from '../core/kept';
 import type { Ring, SealedRole } from '../core/keys';
 import { Modal } from '../ui/Modal';
-import { PersonCard } from './PersonCard';
+import { PersonCard, type PersonSummary } from './PersonCard';
+import { Avatar } from '../chat/ChatKit';
+import { useHeld } from '../importPage/held';
+import { PERSON_FIELDS } from './person';
 import { PersonsJsonPanel } from './PersonsJsonPanel';
 import { TRANSFER, TransferPage } from './TransferPage';
 import { AppVersionLine } from './AppVersionLine';
@@ -41,7 +44,7 @@ import { loadMySeats, type MySeat } from '../seats/seat';
 import { PasswordInput } from '../ui/PasswordInput';
 import { useCrumbs } from '../shell/crumbTrail';
 import { WorkspaceLook } from '../notify/WorkspaceLook';
-import { viewPath } from '../routes';
+import { ACCOUNT_ENTRIES, TOOLS, type AccountEntry, type AccountEntryId } from '../shell/accountEntries';
 import { toast } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
 import { PageHeader } from '../ui/PageHeader';
@@ -63,6 +66,7 @@ const marks = {
 /** `#/workspace/account/widok` (und `…/powiadomienia`): Powiadomienia; `…/bezpieczenstwo`: Bezpieczeństwo i klucze; `…/przeniesienie`: Przeniesienie danych; sonst das Konto. */
 export function Account({ who, trail = [] }: { who: Who; trail?: readonly string[] }) {
   if (trail[0] === 'widok' || trail[0] === 'powiadomienia') return <LookPage who={who} />;
+  if (trail[0] === TOOLS) return <Suspense fallback={<Loading />}><MoreTools who={who} /></Suspense>;
   if (trail[0] === SECURITY) return <SecurityPage who={who} />;
   if (trail[0] === TRANSFER) return <TransferPage who={who} />;
   if (trail[0] === LANGUAGE) return <LanguagePage />;
@@ -71,6 +75,8 @@ export function Account({ who, trail = [] }: { who: Who; trail?: readonly string
   if (trail[0] === AI_ACCESS) return <Suspense fallback={<Loading />}><AiConnectionsPage who={who} /></Suspense>;
   return <AccountPage who={who} />;
 }
+
+const MoreTools = lazy(() => import('./MoreTools'));
 
 /** 2026-12-20 — was dieses Gerät behält: Abschriften, Dateien, ganze Welten (`StoragePage.tsx`). */
 const STORAGE = 'urzadzenie';
@@ -209,70 +215,88 @@ function AccountPage({ who }: { who: Who }) {
   /* 2026-10-29 — nach einem JSON-Import liest „Moje dane" neu (eigener Stand in `PersonCard`). */
   const [imported, setImported] = useState(0);
 
+  const [mine, setMine] = useState<PersonSummary | null>(null);
+  const [dataOpen, setDataOpen] = useState(false);
+  /* A document on its way from the import page opens the row, so that its field can take it. */
+  const held = useHeld();
+  const waiting = held?.id === 'persons';
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    if (ring !== null && person !== null && ring.has(person.id)) {
+      void ring.name(person.id).then((found) => { if (alive) setName(found === null || found === '' ? null : found); }).catch(() => undefined);
+    }
+    return () => { alive = false; };
+  }, [ring, person, imported]);
+
+  const keyHere = mode === 'kept' ? t('account.page.keyKept') : t('account.page.keyMemory');
+  const subs: Partial<Record<AccountEntryId, string>> = {
+    security: mode === null ? t('account.page.accountOf', { login: who.loginId })
+      : devices.length > 0 ? t('account.page.keepingDevices', { mode: keyHere, devices: t('account.page.devices', { count: devices.length }) })
+        : keyHere,
+    language: LANG_NAME[t.lang],
+    appearance: t('appearance.summary', { mode: t(`appearance.mode.${appearance().mode}`), scheme: t(`appearance.scheme.${appearance().scheme}`) }),
+    storage: t('connected.account.storageSub'),
+    aiAccess: t('connected.account.aiSub'),
+    import: t('connected.account.importSub'),
+    tools: t('connected.tools.sub')
+  };
+
+  /* The same things as in the account menu (`shell/accountEntries.ts`), here in three groups. */
+  const entry = (one: AccountEntry, i: number) => (
+    <a key={one.id} className={`wk-line${i === 0 ? ' wk-line-first' : ''}`} href={one.href} data-account-entry={one.id}>
+      <span className={`wk-line-ic${one.id === 'security' ? ' is-info' : ''}`}><Icon name={one.icon} /></span>
+      <span className="wk-line-text">
+        <span className="wk-line-title">{t(one.label)}</span>
+        {subs[one.id] !== undefined && <span className="wk-line-sub">{subs[one.id]}</span>}
+      </span>
+      <span className="wk-line-end"><Icon name="next" /></span>
+    </a>
+  );
+  const listed = ACCOUNT_ENTRIES.filter((one) => one.id !== 'account');
+  const first: readonly AccountEntryId[] = ['language', 'appearance'];
+  const look = first.flatMap((id) => listed.filter((one) => one.id === id));
+  const security = listed.filter((one) => one.id === 'security');
+  const rest = listed.filter((one) => !first.includes(one.id) && one.id !== 'security');
+
   return (
     <div className="wk-narrow ui-page wk-account">
-      {ring === null && <Loading lines={3} />}
+      <div className="wk-account-me" data-account-me="">
+        <Avatar seed={who.accountId} name={name ?? who.loginId} size="lg" />
+        <span className="wk-line-text">
+          <strong className="wk-account-name">{name ?? who.loginId}</strong>
+          {name !== null && <span className="wk-line-sub">{who.loginId}</span>}
+        </span>
+      </div>
 
-      {ring !== null && person !== null && (
-        <>
-          <PersonCard key={imported} roleId={person.id} ring={ring} />
-          <PersonsJsonPanel who={who} onImported={() => setImported((n) => n + 1)} />
-        </>
-      )}
+      <section className="wk-box" aria-label={t('account.page.lookGroup')}>{look.map(entry)}</section>
+      <section className="wk-box" aria-label={t('account.page.loginKeys')}>{security.map(entry)}</section>
 
-      {ring !== null && person === null && (
-        <>
-          <h2 className="wk-h2">{t('account.page.myData')}</h2>
-          <p className="wk-note">{rich(t('account.page.noPerson'), marks)}</p>
-        </>
-      )}
-
-      <section className="wk-box" aria-label={t('account.page.loginKeys')}>
-        <a className="wk-line wk-line-first" href={viewPath('account', SECURITY)}>
-          <span className="wk-line-ic is-info"><Icon name="shield" /></span>
-          <span className="wk-line-text">
-            <span className="wk-line-title">{t('account.security.title')}</span>
-            <span className="wk-line-sub">
-              {mode === null ? t('account.page.accountOf', { login: who.loginId })
-                : devices.length > 0
-                  ? t('account.page.keepingDevices', { mode: mode === 'kept' ? t('account.page.keyKept') : t('account.page.keyMemory'), devices: t('account.page.devices', { count: devices.length }) })
-                  : mode === 'kept' ? t('account.page.keyKept') : t('account.page.keyMemory')}
+      <section className="wk-box" aria-label={t('account.page.more')}>
+        <details className="wk-account-data" open={dataOpen || waiting || undefined} onToggle={(e) => setDataOpen(e.currentTarget.open)}>
+          <summary className="wk-line wk-line-first">
+            <span className="wk-line-ic"><Icon name="user" /></span>
+            <span className="wk-line-text">
+              <span className="wk-line-title">{t('account.page.myData')}</span>
+              {person !== null && mine !== null && mine.filled !== null && <span className="wk-line-sub" data-filled={mine.filled}>{t('account.page.filled', { filled: mine.filled, total: PERSON_FIELDS.length })}</span>}
+              {/* S4 (Phase 0) — what lies under a public key is read by everybody: said here, not only after unfolding. */}
+              {mine !== null && mine.publicReleases > 0 && <span className="wk-line-sub wk-error">{t('account.card.publicWarn', { count: mine.publicReleases })}</span>}
+              {mine !== null && mine.failed !== null && <span className="wk-line-sub wk-error">{mine.failed}</span>}
             </span>
-          </span>
-          <span className="wk-line-end"><Icon name="next" /></span>
-        </a>
-        <a className="wk-line" href={viewPath('account', LANGUAGE)}>
-          <span className="wk-line-ic"><Icon name="globe" /></span>
-          <span className="wk-line-text">
-            <span className="wk-line-title">{t('i18n.title')}</span>
-            <span className="wk-line-sub">{LANG_NAME[t.lang]}</span>
-          </span>
-          <span className="wk-line-end"><Icon name="next" /></span>
-        </a>
-        <a className="wk-line" href={viewPath('account', APPEARANCE)}>
-          <span className="wk-line-ic"><Icon name="eye" /></span>
-          <span className="wk-line-text">
-            <span className="wk-line-title">{t('appearance.title')}</span>
-            <span className="wk-line-sub">{t('appearance.summary', { mode: t(`appearance.mode.${appearance().mode}`), scheme: t(`appearance.scheme.${appearance().scheme}`) })}</span>
-          </span>
-          <span className="wk-line-end"><Icon name="next" /></span>
-        </a>
-        <a className="wk-line" href={viewPath('account', STORAGE)}>
-          <span className="wk-line-ic"><Icon name="phone" /></span>
-          <span className="wk-line-text">
-            <span className="wk-line-title">{t('device.storage.title')}</span>
-            <span className="wk-line-sub">{t('device.storage.sub')}</span>
-          </span>
-          <span className="wk-line-end"><Icon name="next" /></span>
-        </a>
-        <a className="wk-line" href={viewPath('account', TRANSFER)}>
-          <span className="wk-line-ic"><Icon name="refresh" /></span>
-          <span className="wk-line-text">
-            <span className="wk-line-title">{t('account.page.transfer')}</span>
-            <span className="wk-line-sub">{t('account.page.transferSub')}</span>
-          </span>
-          <span className="wk-line-end"><Icon name="next" /></span>
-        </a>
+            <span className="wk-line-end"><Icon name="chevron" /></span>
+          </summary>
+          <div className="wk-account-fields">
+            {ring === null && <Loading lines={3} />}
+            {ring !== null && person !== null && (
+              <>
+                <PersonCard key={imported} roleId={person.id} ring={ring} onSummary={setMine} />
+                <PersonsJsonPanel who={who} onImported={() => setImported((n) => n + 1)} />
+              </>
+            )}
+            {ring !== null && person === null && <p className="wk-note">{rich(t('account.page.noPerson'), marks)}</p>}
+          </div>
+        </details>
+        {rest.map((one) => entry(one, 1))}
         <AppVersionLine />
       </section>
 

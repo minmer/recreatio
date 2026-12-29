@@ -38,7 +38,7 @@ export { OPERATOR } from '${app}operator';
 export { alertItems, alertCount, readAlerts } from '${app}workspace/alerts';
 export { reportPath, isReportKind, REPORT_KINDS } from '${app}reports/reportPath';
 export { TERMS_VERSION } from '${app}areas/controllers';
-export { mainTermOf, leadOf } from '${app}events/mainTerm';
+export { mainTermOf } from '${app}events/mainTerm';
 export * from '${app}areas/areaJson';
 export { AREA_JSON, areaExample, groupExample, areaPrompt, areaDescription, areaDescriptionShort, kindsUsed } from '${app}areas/areaJsonText';
 export { itemWhen } from '${app}areas/profileItem';
@@ -208,14 +208,10 @@ try {
   {
     const evening = m.mainTermOf({ date: '2026-11-14', time: '18:00', endDate: '', endTime: '' });
     assert.deepEqual(evening, { date: '2026-11-14', time: '18:00', minutes: 120, allDay: false }, 'no end: two hours');
-    const lead = m.leadOf(evening, ' Kaplica ');
-    assert.ok(lead.includes('18:00–20:00') && lead.endsWith(' · Kaplica'), lead);
     const camp = m.mainTermOf({ date: '2026-07-01', time: '', endDate: '2026-07-10', endTime: '' });
     assert.deepEqual(camp, { date: '2026-07-01', time: '00:00', minutes: 10 * 1440, allDay: true }, 'no time: whole days to the end');
-    assert.ok(/ – /.test(m.leadOf(camp, '')) && !m.leadOf(camp, '').includes(':'), m.leadOf(camp, ''));
     assert.equal(m.mainTermOf({ date: '', time: '18:00', endDate: '', endTime: '' }), null, 'no day: no main appointment');
-    assert.equal(m.leadOf(null, ''), null);
-    ok('a new event: its main appointment from four fields, and when/where as the page lead');
+    ok('a new event: its main appointment from four fields');
   }
 
   /* 8 — 0133: das Dokument eines Bereichs („recreatio/area") */
@@ -411,14 +407,14 @@ try {
     assert.ok(m.planArea(ex.doc, stateOf({ profile: profileState({ controller: null }) }), opts()).warnings.some((w) => w.includes('administratora danych')));
 
     const taken = m.planArea(ex.doc, stateOf({ desk: [card('parafia'), card('parafia/rekolekcje-2026')] }), opts());
-    assert.ok(taken.pages[0].foreign && /nie jest stroną tego obszaru/.test(taken.pages[0].problem ?? ''), 'a page that exists and is not of this area is left alone');
+    assert.ok(taken.pages[0].foreign && /nie jest stroną tej grupy/.test(taken.pages[0].problem ?? ''), 'a page that exists and is not of this area is left alone');
     assert.equal(m.planArea(ex.doc, stateOf({ desk: [card('parafia'), card('parafia/rekolekcje-2026')] }), opts({ adoptPages: true })).pages[0].problem, null, '…unless the importer allows it');
     const ownedMain = { kind: 'event', publishAreaId: P, card: null, imageId: null, category: null, main: { slugId: 's', path: 'parafia/rekolekcje-2026' }, after: null, itemId: null, item: null, archiveMode: 'auto', archivedAt: null, ended: false, createdAt: '' };
     assert.equal(m.planArea(ex.doc, stateOf({ desk: [card('parafia'), card('parafia/rekolekcje-2026')], profile: profileState({ profile: ownedMain }) }), opts()).pages[0].problem, null, 'the main page of the profile is its own');
     assert.match(m.planArea(ex.doc, stateOf(), opts({ base: 'rekolekcje' })).pages[0].problem ?? '', /najwyższego poziomu/);
     const elsewhere = m.planArea(ex.doc, stateOf(), opts({ publishAreaId: STRANGER }));
     assert.equal(elsewhere.publishAreaId, A, 'publishing in an area I do not lead stays in the area');
-    assert.ok(elsewhere.warnings.some((w) => w.includes('prowadzi oba obszary')));
+    assert.ok(elsewhere.warnings.some((w) => w.includes('prowadzi obie grupy')));
 
     const again = m.planArea(ex.doc, stateOf({
       book: m.keyBook([

@@ -15,13 +15,13 @@ import { alertItems, useAlertSettings, type TodayItem } from './alerts';
 import { AlertRows } from './AlertList';
 import { loadMembers, type AreaRow } from '../areas/area';
 import { namesInArea } from '../roles/called';
-import { Calendar } from '../calendar/CalendarApp';
 import { areaKeys, loadAreaNames, openNames, type ChatRow } from '../chat/chat';
 import { loadCalendars } from '../calendar/calendar';
 import { addDays, keyOf, startOfDay } from '../core/dayMath';
-import type { Desk } from './desk';
+import { pageName, type Desk } from './desk';
 import { accessWords, linkState } from '../links/linkAccess';
-import { useNow } from '../masses/MassParts';
+import { useNow } from '../core/useNow';
+import { later } from '../ui/later';
 import { useMe } from '../core/me';
 import { current, subscribe } from '../notify/notify';
 import { keysFor } from '../core/ringOf';
@@ -35,7 +35,11 @@ import { afterState, loadTasks, markDone, openTasks, windowState, type OpenTask,
 import { agendaNow, areasNow, chatsNow, invalidate, linksNow, modulesNow, useKept, useLoaded } from './viewData';
 import type { PartKind, ViewConfig } from './workspaceViews';
 import { Loading } from '../ui/Loading';
-import { LearnPart } from '../cogita/LearnPart';
+
+/* A calendar and what is due for learning only come to a box that shows them. */
+const Calendar = later(() => import('../calendar/CalendarApp').then((m) => m.Calendar));
+const Learn = later(() => import('../cogita/LearnPart').then((m) => m.LearnPart));
+function LearnPart(props: PartProps) { return <Learn {...props} />; }
 
 interface PartProps {
   readonly mode: string;
@@ -302,12 +306,13 @@ function PagesPart({ scope, desk, who }: PartProps) {
     <ul className="wk-part-list">
       {pages.slice(0, 12).map((p) => (
         <li key={p.path}>
-          <a href={`#/${p.path}`} className="wk-part-path">{p.path === '' ? 'recreatio.pl' : p.path}</a>
+          <a href={`#/${p.path}`}>{pageName(p.path, p.title)}</a>
+          {pageName(p.path, p.title) !== p.path && p.path !== '' && <span className="wk-hint wk-page-at">{p.path}</span>}
           {(p.accessAreaIds ?? []).length > 0 && <span className="wk-tag">{t('workspace.parts.withAccess')}</span>}
           <span className="wk-part-acts">
             <a className="wk-link-btn" href={viewPath('pages', ...pageSteps(p.path))}>{t('common.edit')}</a>
             <ShareButton who={who} label={t('workspace.parts.share')} className="wk-link-btn"
-              target={{ title: p.path === '' ? 'recreatio.pl' : p.path, aim: p.path === '' ? null : p.path, areaIds: p.accessAreaIds ?? [], open: (p.accessAreaIds ?? []).length === 0 }} />
+              target={{ title: pageName(p.path, p.title), aim: p.path === '' ? null : p.path, areaIds: p.accessAreaIds ?? [], open: (p.accessAreaIds ?? []).length === 0 }} />
           </span>
         </li>
       ))}
@@ -317,9 +322,6 @@ function PagesPart({ scope, desk, who }: PartProps) {
 
 /* -- 0106: Twoje strony ------------------------------------------------------------------- */
 
-/** Wie eine Seite heisst: ihr Titel, sonst ihre Adresse. */
-const pageName = (path: string, title: string | null | undefined): string =>
-  title != null && title.trim() !== '' ? title.trim() : path === '' ? 'recreatio.pl' : path;
 
 const WHY: Record<'own' | 'area' | 'seat', string> = {
   own: 'workspace.parts.why.own',

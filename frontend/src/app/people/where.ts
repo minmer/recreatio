@@ -4,6 +4,7 @@
  * versiegelten Notizen zusammenführt. Ein GET ohne eigene Optionen — so bleibt eine Abschrift für unterwegs.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { call } from '../core/session';
 import { onService, type PersonRef } from './refs';
 
@@ -98,3 +99,8 @@ export function whereOfThing(items: readonly WhereItem[], thing: WhereThing): { 
   const of = items.filter((i) => i.thing === thing);
   return { open: of.filter((i) => !i.locked), locked: of.some((i) => i.locked) };
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  asked.clear();
+});

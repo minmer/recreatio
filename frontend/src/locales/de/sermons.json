@@ -230,8 +230,8 @@
   "publish": {
     "target": "Wo es gelesen wird",
     "chooseTarget": "— wählen —",
-    "targetHint": "Dort entsteht eine Ausgabe: in einem öffentlichen Bereich für alle Besucher, im Bereich einer Gruppe für ihre Mitglieder. Das Original mit deinen Notizen bleibt hier.",
-    "noTarget": "Um einen Text anderen zu geben, brauchst du ein Scriptorium in einem anderen Bereich, in dem du schreiben kannst: ein öffentliches für alle, das einer Gruppe für ihre Mitglieder.",
+    "targetHint": "Dort entsteht eine Ausgabe: in einer öffentlichen Gruppe für alle Besucher, in einer anderen Gruppe für ihre Mitglieder. Das Original mit deinen Notizen bleibt hier.",
+    "noTarget": "Um einen Text anderen zu geben, brauchst du ein Scriptorium in einer anderen Gruppe, in der du schreiben kannst: eine öffentliche für alle oder eine, deren Mitglieder ihn lesen sollen.",
     "makeTarget": "Scriptorien öffnen",
     "waiting": "Dieses Scriptorium zeigt Besuchern noch nichts: seine älteren Einträge warten auf deine Entscheidung. Die Freigabe gilt für alles darin.",
     "settle": "Besuchern dieses Scriptorium zeigen",

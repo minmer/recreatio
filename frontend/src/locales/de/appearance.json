@@ -5,6 +5,13 @@
   "searchHint": "aussehen farben thema dunkel hell modus kontrast schriftgrösse ecken",
   "details": "Einzelheiten",
   "reset": "Zurück zu den Vorgaben",
+  "look": {
+    "label": "Gestalt",
+    "trail": "Wanderweg",
+    "before": "Wie bisher",
+    "trailSays": "Wegzeichen zeigen, was zu welcher Gruppe gehört, Wegweiser sagen, was als Nächstes kommt.",
+    "beforeSays": "Das ruhige Aussehen, das die App bis Ende 2026 hatte."
+  },
   "mode": {
     "label": "Hell oder dunkel",
     "auto": "Wie das Gerät",

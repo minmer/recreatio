@@ -40,9 +40,9 @@
   },
   "modules": {
     "title": "Die Module werden geladen",
-    "areas": "Bereiche",
-    "areasNow": "Deine Bereiche werden geholt",
-    "areasDone": "Bereiche: {count}",
+    "areas": "Gruppen",
+    "areasNow": "Deine Gruppen werden geholt",
+    "areasDone": "Gruppen: {count}",
     "list": "Module",
     "listNow": "Die Module werden geholt und ihre Namen geöffnet",
     "forms": "Formulare",
@@ -60,6 +60,6 @@
     "answers": "Antworten"
   },
   "areas": {
-    "title": "Die Bereiche werden geladen"
+    "title": "Die Gruppen werden geladen"
   }
 }

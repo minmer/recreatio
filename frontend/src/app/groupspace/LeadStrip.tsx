@@ -1,0 +1,140 @@
+/**
+ * "YOU LEAD THIS GROUP": what only a leader has at the entrance, in one strip: who waits to be let in, sharing the entrance, and the way to
+ * the place where everything else is set. The rights come from the service; the strip only leaves out what could not work.
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+
+import { rich, useT } from '../core/i18n';
+import { ShareButton } from '../links/Share';
+import { viewPath } from '../routes';
+import { Icon } from '../ui/icons';
+import { QrCode } from '../ui/QrCode';
+import { askingOf, closeAsking, letIn, openAsking, putAside, requestsOf, type Asking, type Request } from './ask';
+import { entrancePath } from './arrange';
+import { whenWords } from './bits';
+import type { AccountCaller } from './caller';
+
+export function LeadStrip({ caller, name, onChanged }: { readonly caller: AccountCaller; readonly name: string; readonly onChanged: () => void }) {
+  const t = useT();
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [requests, setRequests] = useState<readonly Request[]>([]);
+  const [sharing, setSharing] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+
+  const look = useCallback(async () => {
+    const found = await askingOf(caller.areaId);
+    setAsking(found);
+    setRequests(found.formId === null || found.lost === true ? [] : await requestsOf(caller, found.formId));
+  }, [caller]);
+  useEffect(() => { void look().catch(() => setFailed(t('groupHome.lead.notRead'))); }, [look, t]);
+
+  const act = async (work: () => Promise<unknown>, done: string | null | ((what: unknown) => string), changed = false) => {
+    setBusy(true); setFailed(null); setSaid(null);
+    try { const what = await work(); setSaid(typeof done === 'function' ? done(what) : done); await look(); if (changed) onChanged(); }
+    catch (e) { setFailed(e instanceof Error && e.message !== '' ? e.message : t('groupHome.lead.failed')); }
+    finally { setBusy(false); }
+  };
+  const url = `${window.location.origin}${window.location.pathname}${entrancePath(caller.areaId)}`;
+
+  return (
+    <aside className="gs-lead" aria-label={t('groupHome.lead.title')} data-group-lead="">
+      <div className="gs-lead-head">
+        <h2>{t('groupHome.lead.title')}</h2>
+        <div className="wk-actions">
+          <button type="button" className="wk-btn wk-btn-line" aria-expanded={sharing} data-lead-share="" onClick={() => setSharing((s) => !s)}><Icon name="share" />{t('groupHome.lead.share')}</button>
+          <a className="wk-btn wk-btn-line" href={viewPath('areas', caller.areaId)} data-lead-manage=""><Icon name="settings" />{t('groupHome.lead.manage')}</a>
+        </div>
+      </div>
+      {requests.length > 0 && (
+        <section aria-label={t('groupHome.lead.requests', { count: requests.length })} data-lead-requests="">
+          <h3>{t('groupHome.lead.requests', { count: requests.length })}</h3>
+          <ul className="gs-requests">
+            {requests.map((r) => (
+              <RequestLine key={r.registrationId} request={r} busy={busy}
+                onIn={(level) => act(() => letIn(caller, r, level), (what) => t(what === 'already' ? 'groupHome.lead.wasIn' : 'groupHome.lead.isIn', { name: r.name ?? t('groupHome.lead.someone') }), true)}
+                onAside={() => act(() => putAside(r), null)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {said !== null && <p className="gs-note" role="status">{said}</p>}
+      {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+      {sharing && (
+        <div className="gs-share" data-lead-sharing="">
+          <div className="gs-share-code"><QrCode value={url} size={148} marginSize={2} title={name} /></div>
+          <div className="gs-share-words">
+            <p>{t('groupHome.lead.address')}</p>
+            <CopyLine url={url} title={name} />
+            {asking !== null && (
+              <p className="gs-hint">
+                {t(asking.lost === true ? 'groupHome.lead.askLost' : asking.open ? 'groupHome.lead.askOpen' : asking.controller ? 'groupHome.lead.askClosed' : 'groupHome.lead.askNoController')}{' '}
+                {asking.open && <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-ask-close="" onClick={() => act(() => closeAsking(asking), null)}>{t('groupHome.lead.closeAsking')}</button>}
+                {!asking.open && asking.lost !== true && asking.controller && <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-ask-open="" onClick={() => act(() => openAsking(caller, asking), null)}>{t('groupHome.lead.openAsking')}</button>}
+                {!asking.open && asking.lost !== true && !asking.controller && <a className="wk-btn wk-btn-line" href={viewPath('areas', caller.areaId, 'ustawienia')} data-ask-controller="">{t('groupHome.lead.setController')}</a>}
+              </p>
+            )}
+            {caller.area.mayCertify && (
+              <p className="gs-hint">
+                {t('groupHome.lead.linkWords')}{' '}
+                <ShareButton who={caller.who} label={t('groupHome.lead.makeLink')} className="wk-btn wk-btn-line" target={{ title: name, aim: entrancePath(caller.areaId).slice(2), areaIds: [caller.areaId] }} />
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function CopyLine({ url, title }: { readonly url: string; readonly title: string }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="gs-copy">
+      <input className="wk-link-url" readOnly value={url} aria-label={t('groupHome.lead.addressLabel')} onFocus={(e) => e.currentTarget.select()} />
+      <button type="button" className="wk-btn" onClick={() => { void navigator.clipboard?.writeText(url).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }); }}>{t(copied ? 'common.copied' : 'common.copy')}</button>
+      {typeof navigator.share === 'function' && <button type="button" className="wk-btn wk-btn-line" onClick={() => { void navigator.share({ url, title }).catch(() => undefined); }}>{t('common.share')}</button>}
+    </div>
+  );
+}
+
+/** Two presses: "Let in", then as whom. The second one gives the right. */
+function RequestLine({ request, busy, onIn, onAside }: {
+  readonly request: Request; readonly busy: boolean; readonly onIn: (level: 'read' | 'write') => Promise<void>; readonly onAside: () => Promise<void>;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <li data-lead-request={request.registrationId}>
+      <div className="gs-request-who">
+        <b>{request.name ?? t('groupHome.lead.someone')}</b> <time dateTime={request.at}>{whenWords(request.at, new Date(), t.locale)}</time>
+        {request.message !== null && <p>{request.message}</p>}
+        {request.name !== null && (
+          <p className="gs-hint" data-request-typed="">
+            {t('groupHome.lead.typed')}{request.known !== null && <> {rich(t('groupHome.lead.known', { name: request.known }), { b: (s, k) => <strong key={k}>{s}</strong> })}</>}
+          </p>
+        )}
+        {request.name === null && <p className="gs-hint">{t('groupHome.lead.sealed')}</p>}
+      </div>
+      {open ? (
+        <div className="gs-request-how">
+          <p>{rich(t('groupHome.lead.asWhom'), { b: (s, k) => <strong key={k}>{s}</strong> })}</p>
+          <div className="wk-actions">
+            <button type="button" className="wk-btn" disabled={busy} data-let-in="read" onClick={() => { void onIn('read'); }}>{t('groupHome.lead.asRead')}</button>
+            <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-let-in="write" onClick={() => { void onIn('write'); }}>{t('groupHome.lead.asWrite')}</button>
+            <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={() => setOpen(false)}>{t('common.cancel')}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="wk-actions">
+          {/* Nobody is let in unread: one would not know whom. */}
+          {request.name !== null && <button type="button" className="wk-btn" disabled={busy} data-request-open="" onClick={() => setOpen(true)}>{t('groupHome.lead.letIn')}</button>}
+          <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} data-request-aside="" onClick={() => { void onAside(); }}>{t('groupHome.lead.aside')}</button>
+        </div>
+      )}
+    </li>
+  );
+}

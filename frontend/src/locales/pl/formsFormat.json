@@ -5,8 +5,8 @@
     "extends": "\"extends\", \"audience\" — tylko w rozszerzeniu (podformularzu): który formularz rozszerza i kto je wypełnia (\"person\" — osoba przez swój link, \"office\" — tylko koordynator). \"extends\" to tylko informacja; \"audience\" import zmienia, dopóki podformularz nie ma żadnego wpisu",
     "group": "\"group\" — folder, w którym stoi na liście formularzy: jego nazwa; null — bez folderu. Import przenosi formularz do folderu o tej nazwie (jeśli go nie ma — zakłada go). Dla wypełniających nic się nie zmienia",
     "repeat": "\"repeat\" — tylko w rozszerzeniu: jak często każda osoba z listy dostaje wpis — \"once\" (raz), \"day\", \"week\", \"month\", \"year\". Import zmienia to, dopóki rozszerzenie nie ma żadnego wpisu",
-    "memberRoles": "\"memberRoles\" — role uczestników: lista identyfikatorów ról, które dostaje każdy, kto wyśle formularz (dostęp do ich obszarów, stron, kalendarzy, rozmów); pusta lista — żadna. Import ustawia je tylko, jeśli masz te role; kto już do roli należy, zostaje. Obecne zgłoszenia przenosi się w module („Przenieś obecne zgłoszenia\"). Starszy zapis \"memberRole\" (jedna rola albo null) też jest czytany",
-    "virtualAreas": "\"virtualAreas\" — obszary osób: lista reguł; każda osoba, która wyśle formularz, dostaje według każdej reguły własny obszar (rozmowa, terminy, zadania tylko dla niej). Reguła: { \"name\": nazwa, \"submitter\": co robi osoba — \"write\" (pisze), \"read\" (czyta), \"none\" (nie widzi: obszar tylko dla prowadzących), \"roles\": [{ \"role\": identyfikator roli, \"level\": \"read\" | \"write\" | \"admin\" (prowadzi) }] } — każda z tych ról widzi taki obszar każdej osoby. Import zakłada reguły, których nazwy jeszcze nie ma, zmienia \"submitter\" i dodaje role, które masz; niczego nie usuwa"
+    "memberRoles": "\"memberRoles\" — role uczestników: lista identyfikatorów ról, które dostaje każdy, kto wyśle formularz (dostęp do ich grup, stron, kalendarzy, rozmów); pusta lista — żadna. Import ustawia je tylko, jeśli masz te role; kto już do roli należy, zostaje. Obecne zgłoszenia przenosi się w module („Przenieś obecne zgłoszenia\"). Starszy zapis \"memberRole\" (jedna rola albo null) też jest czytany",
+    "virtualAreas": "\"virtualAreas\" — własne grupy osób: lista reguł; każda osoba, która wyśle formularz, dostaje według każdej reguły własną grupę (rozmowa, terminy, zadania tylko dla niej). Reguła: { \"name\": nazwa, \"submitter\": co robi osoba — \"write\" (pisze), \"read\" (czyta), \"none\" (nie widzi: grupa tylko dla prowadzących), \"roles\": [{ \"role\": identyfikator roli, \"level\": \"read\" | \"write\" | \"admin\" (prowadzi) }] } — każda z tych ról widzi taką grupę każdej osoby. Import zakłada reguły, których nazwy jeszcze nie ma, zmienia \"submitter\" i dodaje role, które masz; niczego nie usuwa"
   },
   "sample": {
     "name": "Zapisy na wyjazd",
@@ -30,11 +30,11 @@
   },
   "usage": {
     "title": "Jak aplikacja używa tych danych",
-    "text": "- Formularz wypełnia się bez konta na stronie, na której stoi (także w widżecie); podformularz — tylko przez osobisty link albo tylko kancelaria (\"audience\"). Ten sam formularz na kilku stronach zbiera jedną listę zgłoszeń.\n- Pytania przeczyta każdy, gdy obszar, w którym leżą, jest jawny; inaczej tylko ci, którzy go czytają (konto albo link).\n- Zgłoszenia przyjmuje tylko wtedy, gdy obszar formularza (albo obszar nad nim) ma administratora danych — jego klauzula stoi nad pytaniami i na wydruku do podpisu.\n- Odpowiedzi szyfruje przeglądarka wypełniającego; serwer ich nie czyta. Otwierają je koordynatorzy formularza: zakładki „Zgłoszenia” i „Tabela”, moduły strony „Lista osób” i „Panel osoby”. Kto tylko prowadzi stronę, widzi, że zgłoszenia są — bez ich treści.\n- Nowe zgłoszenie stoi w dzwonku osób, które czytają obszar formularza (także jako powiadomienie).\n- Kto wyśle formularz, dostaje własny link (widzi go raz; kancelaria może mu go wysłać SMS-em). Pod nim widzi swoje odpowiedzi i poprawia te z \"selfEdit\", uzupełnia podformularze z \"audience\": \"person\", odhacza swoje kroki i pisze w rozmowach.\n- Przez ten link działają \"memberRoles\" i \"virtualAreas\": osoba od razu należy do ról, a klucze ról i obszary osób rozdaje bez klikania przeglądarka kancelarii albo prowadzącego (gdy otworzy formularz albo dzwonek).\n- Podformularz daje osobie krok „Uzupełnij: …” (podformularz kancelarii — krok widoczny tylko dla niej). Ze zgłoszeń korzystają też kroki (zakładka „Kroki”), mapa logiki strony (\"registered\", \"confirmed\", \"answer\", \"mark\"), rozmowy połączone z formularzem i „Napisz do nas”.\n- Import nie otwiera ani nie zamyka zapisów i nie zmienia kroków ani niczyich odpowiedzi."
+    "text": "- Formularz wypełnia się bez konta na stronie, na której stoi (także w widżecie); podformularz — tylko przez osobisty link albo tylko kancelaria (\"audience\"). Ten sam formularz na kilku stronach zbiera jedną listę zgłoszeń.\n- Pytania przeczyta każdy, gdy grupa, w której leżą, jest jawna; inaczej tylko ci, którzy ją czytają (konto albo link).\n- Zgłoszenia przyjmuje tylko wtedy, gdy grupa formularza (albo grupa wyżej) ma administratora danych — jego klauzula stoi nad pytaniami i na wydruku do podpisu.\n- Odpowiedzi szyfruje przeglądarka wypełniającego; serwer ich nie czyta. Otwierają je koordynatorzy formularza: zakładki „Zgłoszenia” i „Tabela”, moduły strony „Lista osób” i „Panel osoby”. Kto tylko prowadzi stronę, widzi, że zgłoszenia są — bez ich treści.\n- Nowe zgłoszenie stoi w dzwonku osób, które czytają grupę formularza (także jako powiadomienie).\n- Kto wyśle formularz, dostaje własny link (widzi go raz; kancelaria może mu go wysłać SMS-em). Pod nim widzi swoje odpowiedzi i poprawia te z \"selfEdit\", uzupełnia podformularze z \"audience\": \"person\", odhacza swoje kroki i pisze w rozmowach.\n- Przez ten link działają \"memberRoles\" i \"virtualAreas\": osoba od razu należy do ról, a klucze ról i własne grupy osób rozdaje bez klikania przeglądarka kancelarii albo prowadzącego (gdy otworzy formularz albo dzwonek).\n- Podformularz daje osobie krok „Uzupełnij: …” (podformularz kancelarii — krok widoczny tylko dla niej). Ze zgłoszeń korzystają też kroki (zakładka „Kroki”), mapa logiki strony (\"registered\", \"confirmed\", \"answer\", \"mark\"), rozmowy połączone z formularzem i „Napisz do nas”.\n- Import nie otwiera ani nie zamyka zapisów i nie zmienia kroków ani niczyich odpowiedzi."
   },
   "form": {
     "title": "Formularz (moduł \"form\")",
-    "intro": "Wpis modułu \"form\" — na stronie i w dokumencie modułu — niesie oprócz nazwy i treści (\"config\") to, co należy do formularza: pytania, układ i logikę, wymagania, role uczestników, obszary osób, grupę. Strona i moduł importują je tak samo. Pytania są szyfrowane w przeglądarce kluczem obszaru formularza: eksport pokazuje tylko te, które da się otworzyć Twoimi kluczami (inne mają \"label\": null i przy imporcie zostają nietknięte). Import pieczętuje nowe i zmienione pytania tutaj, zanim trafią do usługi.\n- Pytanie z \"id\" z eksportu jest zmieniane — jego odpowiedzi zostają.\n- Pytanie bez \"id\" albo z własnym (np. \"q1\") powstaje nowe, na końcu; tej samej nazwy można użyć w \"design\".\n- Pytań, których nie ma w dokumencie, import nie usuwa — chyba że zaznaczysz „Usuń pytania i wymagania, których nie ma w dokumencie”. Pytania z odpowiedziami usługa tylko zdejmie z formularza (ich odpowiedzi zostają), a pytań włączonych wymagań nie usunie.\n- Kolejności istniejących pytań nie da się zmienić — kolejność na formularzu ustala \"design.layout\".",
+    "intro": "Wpis modułu \"form\" — na stronie i w dokumencie modułu — niesie oprócz nazwy i treści (\"config\") to, co należy do formularza: pytania, układ i logikę, wymagania, role uczestników, własne grupy osób, grupę formularzy. Strona i moduł importują je tak samo. Pytania są szyfrowane w przeglądarce kluczem grupy formularza: eksport pokazuje tylko te, które da się otworzyć Twoimi kluczami (inne mają \"label\": null i przy imporcie zostają nietknięte). Import pieczętuje nowe i zmienione pytania tutaj, zanim trafią do usługi.\n- Pytanie z \"id\" z eksportu jest zmieniane — jego odpowiedzi zostają.\n- Pytanie bez \"id\" albo z własnym (np. \"q1\") powstaje nowe, na końcu; tej samej nazwy można użyć w \"design\".\n- Pytań, których nie ma w dokumencie, import nie usuwa — chyba że zaznaczysz „Usuń pytania i wymagania, których nie ma w dokumencie”. Pytania z odpowiedziami usługa tylko zdejmie z formularza (ich odpowiedzi zostają), a pytań włączonych wymagań nie usunie.\n- Kolejności istniejących pytań nie da się zmienić — kolejność na formularzu ustala \"design.layout\".",
     "avoid": "UNIKAJ: nie pytaj o PESEL, adres zamieszkania ani adres e-mail — nic w aplikacji ich nie potrzebuje (wystarczą imię, data urodzenia i telefon). Dodaj je tylko, gdy właściciel wyraźnie o to prosi."
   },
   "keys": {
@@ -49,8 +49,8 @@
     "qIdentity": "Której danej osoby dotyczy (formularz wypełnia ją sam z profilu): {roles}; zwykłe pytanie: \"none\"",
     "qSelfEdit": "true — osoba może później poprawić odpowiedź przez swój link",
     "qPersonOnly": "true — odpowiedź wpisuje i poprawia tylko sama osoba (przez swój link); kancelaria ją czyta, ale nie zmienia i nie wpisuje za nią (np. własne cele kandydata). Włącza też \"selfEdit\". Pominięte: false",
-    "qAnswersTo": "Identyfikator obszaru, do którego trafiają odpowiedzi (kto je czyta). Pominięty: obszar wybrany przy imporcie. Zmiana przy istniejącym pytaniu nie przenosi odpowiedzi — to robi się w module",
-    "design": "Układ i logika formularza (albo null — zwykła lista). Wymaga obszaru formularza",
+    "qAnswersTo": "Identyfikator grupy, do której trafiają odpowiedzi (kto je czyta). Pominięty: grupa wybrana przy imporcie. Zmiana przy istniejącym pytaniu nie przenosi odpowiedzi — to robi się w module",
+    "design": "Układ i logika formularza (albo null — zwykła lista). Wymaga grupy formularza",
     "designVersion": "Zawsze 1",
     "designLayout": "Kolejność i grupy — lista elementów; pytania, których tu nie ma, stoją na końcu. Grupa: {\"type\":\"group\",\"id\":\"g1\",\"kind\":\"group\"|\"page\"|\"tab\",\"title\":\"…\",\"items\":[…]} (\"page\" — osobny krok formularza, \"tab\" — zakładka)",
     "layoutType": "\"field\" — pytanie, \"text\" — tekst między pytaniami, \"group\" — grupa (patrz wyżej)",
@@ -72,20 +72,20 @@
   },
   "msg": {
     "noPassword": "Bez hasła nie da się zapieczętować pytań — odblokuj klucze.",
-    "noAreaKey": "Nie masz klucza obszaru {area}.",
+    "noAreaKey": "Nie masz klucza grupy {area}.",
     "noLabel": "Pytanie {n} nie ma treści — pominięte.",
     "unknownKind": "Pytanie „{label}”: nieznany rodzaj „{kind}” — będzie „line”.",
     "restoring": "Przywracanie pytania „{label}”…",
     "restored": "„{label}” wraca do formularza — razem z dotychczasowymi odpowiedziami.",
-    "settingArea": "Ustawianie obszaru formularza…",
+    "settingArea": "Ustawianie grupy formularza…",
     "sealedSkip": "Pytanie {id} jest zapieczętowane kluczem, którego nie masz — pominięte.",
-    "answersStay": "„{label}”: odpowiedzi zostają w dotychczasowym obszarze — przeniesienie robi się w module.",
+    "answersStay": "„{label}”: odpowiedzi zostają w dotychczasowej grupie — przeniesienie robi się w module.",
     "sealing": "Pieczętowanie pytania „{label}”…",
-    "noAnswerArea": "„{label}”: nie wybrano obszaru odpowiedzi — pytanie pominięte.",
+    "noAnswerArea": "„{label}”: nie wybrano grupy odpowiedzi — pytanie pominięte.",
     "noPerson": "Konto nie prowadzi jeszcze żadnej osoby — załóż ją w Rolach.",
     "stays": "„{label}” zostaje: {why}.",
     "deleteFailed": "nie udało się usunąć",
-    "designNeedsArea": "Układ i logika wymagają obszaru formularza — ustaw go w module i zaimportuj jeszcze raz.",
+    "designNeedsArea": "Układ i logika wymagają grupy formularza — ustaw ją w module i zaimportuj jeszcze raz.",
     "savingLayout": "Zapisywanie układu…"
   }
 }

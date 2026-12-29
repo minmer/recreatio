@@ -14,6 +14,7 @@
  * der Seite (öffentlich, Link, Platz). Was ein Halter nicht mehr lesen darf, geht auch vom Gerät.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { ahead } from '../../core/ahead';
 import { wasCopy } from '../../core/copies';
 import { trimmed } from '../../core/jsonKit';
@@ -234,3 +235,8 @@ export async function heightHere(lib: CogitaLibrary, make: () => HeightMap | nul
   if (before !== undefined) tell({ ...before, map });
   return map;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  basesNow = null; asked.clear(); now.clear();
+});

@@ -17,6 +17,7 @@
  * je entschieden.
  */
 
+import { useHeld } from '../importPage/held';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import ReactFlow, { Background, Controls, useNodesState, type Connection, type Edge, type Node } from 'reactflow';
 import 'reactflow/dist/style.css';
@@ -141,6 +142,8 @@ export function RoleGraph({ who }: { who: Who }) {
   const [failed, setFailed] = useState<string | null>(null);
   /* 2026-10-29 — „Więcej → Import i eksport (JSON)": der Dialog mit dem JSON-Fach der Rollen. */
   const [json, setJson] = useState(false);
+  const held = useHeld();
+  useEffect(() => { if (held?.id === 'roles') setJson(true); }, [held]);
 
   const look = useCallback(async () => {
     try {

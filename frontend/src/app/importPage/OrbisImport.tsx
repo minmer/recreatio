@@ -27,7 +27,7 @@ import { partPath } from '../routes';
 import { Loading } from '../ui/Loading';
 import { WORK_READY, WorkButton, type WorkState } from '../ui/WorkButton';
 import {
-  NEW, openWorld, othersOf, planForNew, planInto, rememberedWorld, rememberWorld, saidBy, saveChange, suggestWorld, summaryOf, undo, type Said, type WorldChoice
+  keepWorld, NEW, openWorld, othersOf, planForNew, planInto, rememberedWorld, rememberWorld, saidBy, saveChange, suggestWorld, summaryOf, undo, type Said, type WorldChoice
 } from './orbisFlow';
 import { Problem } from './parts';
 
@@ -82,6 +82,10 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
   const runs = useRef(0);
   /* The stack the preview was made from. The save goes onto exactly this one: whoever saved since is noticed, not overwritten. */
   const planned = useRef<Stack | null>(null);
+  /* The worlds as last read: after "try again" one that is busy at this moment stays in the list. */
+  const had = useRef<readonly WorldChoice[]>([]);
+  /* For what the target was suggested; the same documents again keep what was chosen. */
+  const asked = useRef<{ readonly said: Said; readonly preset: OrbisImportProps['preset'] } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -91,12 +95,13 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
       const list: WorldChoice[] = [];
       for (const row of rows) {
         const got = await openLayer(me.ring, row.libraryId, { index: true });
-        if ('fault' in got) continue;
+        if ('fault' in got) { const known = had.current.find((w) => w.id === row.libraryId); if (known !== undefined) list.push(known); continue; }
         const w = got.layer.world.data;
         list.push({ id: row.libraryId, handle: w.handle, title: wordsOf(w.title, t.lang, w.language) || row.name, writes: got.layer.writes });
       }
       if (!alive) return;
       setAreas(mine.areas);
+      had.current = list;
       setWorlds(list);
     })().catch(() => { if (alive) setTrouble(t('importPage.orbis.worldsFailed')); });
     return () => { alive = false; };
@@ -105,8 +110,10 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
   /* The suggestion, once per set of documents. */
   useEffect(() => {
     if (worlds === null) return;
-    setChoice(suggestWorld(said, worlds, rememberedWorld(said.handle), preset));
-    setUnderId(worlds.find((w) => w.handle === said.base)?.id ?? '');
+    const same = asked.current !== null && asked.current.said === said && asked.current.preset === preset;
+    asked.current = { said, preset };
+    setChoice((was) => (same ? keepWorld(was, worlds) : null) ?? suggestWorld(said, worlds, rememberedWorld(said.handle), preset));
+    setUnderId((was) => (same && (was === '' || keepWorld(was, worlds) !== null) ? was : worlds.find((w) => w.handle === said.base)?.id ?? ''));
     setDone(null);
     setAgain(false);
   }, [worlds, said, preset]);

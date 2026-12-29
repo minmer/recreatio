@@ -9,6 +9,7 @@
  * Only a member whose row says `writes` can write; the service takes saves from accounts only.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { areaKeysFor } from '../../chat/chat';
 import { fetchSealed } from '../../cogita/files';
 import { fromBase64Url } from '../../core/crypto';
@@ -137,3 +138,8 @@ export async function accessTo(ring: Ring | null, library: string, since: string
   if (passing.length > 0) throw passing.find((e) => e instanceof Unreachable) ?? passing[0];
   return null;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  disclosed.clear();
+});

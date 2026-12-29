@@ -50,8 +50,7 @@
     "title": "Add",
     "recording": "Recording",
     "text": "Text",
-    "import": "Import",
-    "tools": "Text types, rules, templates, import and export, trash and settings are under Tools above."
+    "import": "Import"
   },
   "unread": {
     "one": "Not read yet: {count}",
@@ -86,11 +85,11 @@
       "group": "A group",
       "all": "Everyone"
     },
-    "edition": "Others get an edition in a Scriptorium of that area; the original stays here with your notes.",
+    "edition": "Others get an edition in a Scriptorium of that group; the original stays here with your notes.",
     "confirm": "Finished",
     "done": "Finished. It now stands on the shelf of Bibliotheca.",
     "doneEdition": "Finished. Check the edition and publish it.",
-    "noPublic": "Finished, for you. There is no Scriptorium in a public area where you write.",
+    "noPublic": "Finished, for you. There is no Scriptorium in a public group where you write.",
     "noGroup": "Finished, for you. There is no Scriptorium of a group where you write.",
     "failed": "Could not finish it.",
     "cannot": "This cannot be finished here: the original of this new version is not open.",

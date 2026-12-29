@@ -5,6 +5,7 @@
  * explanation after the answer — finds the same verses. A scene may also carry its `verses` itself (a text of the author's own).
  */
 
+import { forgetOnLeaving } from '../../../core/leaving';
 import { isObject } from '../../../core/jsonKit';
 
 /** One verse with its place and its words' offsets as the Library stored them (`null`: counted now). */
@@ -59,3 +60,8 @@ export const missingTexts = (drawing: unknown): WantedText[] => wantedTexts(draw
 
 /** Texts by their places, with the reason when it is known: „Łk 4,16-30 (the place is not in the text); Iz 61,1-2". */
 export const textNames = (texts: readonly WantedText[]): string => texts.map((w) => { const r = why.get(keyOf(w.work, w.loc)); return `${w.loc || w.work}${r === undefined ? '' : ` (${r})`}`; }).join('; ');
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  kept.clear(); why.clear();
+});

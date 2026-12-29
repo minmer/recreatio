@@ -27,12 +27,12 @@
  * nimmt dieselben, und dort geht es nach dem Anlegen weiter.
  */
 
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { LinkShare } from '../links/AccessLinks';
 import { createArea, loadMembers, type AreaRow } from '../areas/area';
 import {
-  cardPart, createAreaRole, createCourseBase, createSignupForm, createSubpage, formPart, publishAreaFor, slugOf
+  aboutPart, cardPart, createAreaRole, createCourseBase, createSignupForm, createSubpage, formPart, publishAreaFor, slugOf
 } from '../areas/kindCreate';
 import { loadProfile, saveImportKeys, saveProfile, sealCard } from '../areas/profile';
 import { savePublishedItem } from '../areas/profileItem';
@@ -45,11 +45,13 @@ import { forgetKeys, keysFor } from '../core/ringOf';
 import { selfOf } from '../roles/roles';
 import { formPath, formsPath, viewPath } from '../routes';
 import type { IconName } from '../ui/icons';
-import { MenuButton } from '../ui/Menu';
+import { Icon } from '../ui/icons';
+import { PopMenu, useButtonMenu } from '../chat/ChatKit';
+import { IMPORT_ADDRESS } from '../importPage/held';
 import { WorkspaceError, type Who } from '../core/session';
 import { areasNow, invalidate, refreshDesk } from './viewData';
 import { AreaPick } from '../areas/AreaPick';
-import { leadOf, mainTermOf } from '../events/mainTerm';
+import { mainTermOf } from '../events/mainTerm';
 import { useT } from '../core/i18n';
 
 /* Die Prüfung der Plattform (`app-platform-check`) liest es von hier. */
@@ -83,7 +85,7 @@ export function Starters({ who }: { who: Who }) {
   );
 }
 
-function StarterDialog({ who, starter, onClose }: { who: Who; starter: Starter; onClose: () => void }) {
+export function StarterDialog({ who, starter, onClose }: { who: Who; starter: Starter; onClose: () => void }) {
   const t = useT();
   const [name, setName] = useState('');
   const [parent, setParent] = useState('');
@@ -235,7 +237,8 @@ function StarterDialog({ who, starter, onClose }: { who: Who; starter: Starter; 
         /* Oben die Wizytówka, darunter das Formular; für die Seite steht der Administrator danych des Bereichs (wenn er einen hat). */
         const made = await createSubpage({
           path: page, roleId: person.id, areaId: first?.controller != null ? area.areaId : null,
-          title: name.trim(), lead: leadOf(term, place), parts: [cardPart(area.areaId), formPart(form.formId)]
+          /* 2026-12-29 — kein Datum und kein Ort als Text: beides steht im Termin, und die Karte und der Kopf der Seite lesen es dort. */
+          title: name.trim(), lead: null, parts: [cardPart(area.areaId), aboutPart(t('pageDocEdit.start.about')), formPart(form.formId)]
         });
         if (made.note !== null) notes.push({ text: made.note, href: kindTab, link: t('workspace.starter.eventTab') });
       }
@@ -249,7 +252,7 @@ function StarterDialog({ who, starter, onClose }: { who: Who; starter: Starter; 
       /* Die Wizytówka — unter dem Schlüssel des Bereichs, in dem sie zu sehen ist —, dazu Seite, Termin, Kategorie. */
       setBusy(t('workspace.starter.card'));
       try {
-        const card = await sealCard(ring, area.areaId, publishTo, { title: name.trim(), lead: leadOf(term, place) ?? '' });
+        const card = await sealCard(ring, area.areaId, publishTo, { title: name.trim(), lead: '' });
         await saveProfile(area.areaId, {
           card,
           ...(page === null ? {} : { path: page }),
@@ -373,31 +376,78 @@ function StarterDialog({ who, starter, onClose }: { who: Who; starter: Starter; 
 
 /* -- 2026-10-16: „Nowe" im Kopf von Teraz ------------------------------------------------ */
 
-const STARTER_ICON: Record<Starter, IconName> = { signup: 'form', group: 'users', course: 'cap', school: 'book' };
+/** One thing that can be made: its words, its sign, and what opens. */
+interface Make { readonly key: string; readonly icon: IconName; readonly run: () => void; readonly head?: string }
+
+const NewPage = lazy(() => import('../pages/doc/DocStart').then((m) => ({ default: m.NewPage })));
+const NewGroup = lazy(() => import('../groups/NewGroup').then((m) => ({ default: m.NewGroup })));
+
+const goTo = (hash: string): void => { window.location.hash = hash.slice(1); };
 
 /**
  * DIE ANFÄNGE ALS MENÜ — im Kopf von „Teraz", wo man etwas anlegt. Als Kacheln
  * standen sie mitten auf der Startseite, jeden Tag, auch wenn man nichts anlegte.
+ *
+ * Most needed first, in groups, a handful at first sight; the rest behind "More…" (the same menu, opened again).
  */
 export function NewMenu({ who }: { who: Who }) {
-  const [open, setOpen] = useState<Starter | null>(null);
+  const [open, setOpen] = useState<Starter | 'page' | 'blueprint' | null>(null);
+  const [more, setMore] = useState(false);
+  const menu = useButtonMenu();
+  const button = useRef<HTMLButtonElement | null>(null);
   const t = useT();
+  const close = () => setOpen(null);
+
+  const first: readonly Make[] = [
+    { key: 'appointment', head: 'headPlan', icon: 'calendar', run: () => goTo(viewPath('calendar', 'nowy')) },
+    { key: 'task', icon: 'check', run: () => goTo(viewPath('tasks', 'nowy')) },
+    { key: 'conversation', head: 'headWrite', icon: 'chat', run: () => goTo(viewPath('chat', 'nowa')) },
+    { key: 'page', icon: 'globe', run: () => setOpen('page') },
+    { key: 'event', head: 'headGather', icon: STARTER_ICON.signup, run: () => setOpen('signup') },
+    { key: 'group', icon: STARTER_ICON.group, run: () => setOpen('group') },
+    { key: 'form', icon: 'form', run: () => goTo(formsPath('new')) },
+    { key: 'more', head: '', icon: 'more', run: () => { setMore(true); if (button.current !== null) menu.toggle(button.current); } }
+  ];
+  const rare: readonly Make[] = [
+    { key: 'blueprint', head: 'headRare', icon: 'blocks', run: () => setOpen('blueprint') },
+    { key: 'emptyGroup', icon: 'layers', run: () => goTo(viewPath('areas', 'new')) },
+    { key: 'course', icon: STARTER_ICON.course, run: () => setOpen('course') },
+    { key: 'school', icon: STARTER_ICON.school, run: () => setOpen('school') },
+    { key: 'import', icon: 'upload', run: () => goTo(IMPORT_ADDRESS) }
+  ];
+
   return (
     <>
-      <MenuButton
-        label={t('workspace.starter.create')}
-        icon="plus"
-        text={t('workspace.starter.newMenu')}
+      <button
+        ref={button}
+        type="button"
         className="wk-btn"
-        items={[
-          ...STARTERS.map((one) => ({ label: t('workspace.starter.menuItem', { title: t(`workspace.starter.${one}.title`) }), icon: STARTER_ICON[one], onSelect: () => setOpen(one) })),
-          { label: t('workspace.starter.emptyForm'), icon: 'file' as IconName, onSelect: () => { window.location.hash = formsPath('new').slice(1); } },
-          { label: t('workspace.starter.newArea'), icon: 'layers' as IconName, onSelect: () => { window.location.hash = viewPath('areas', 'new').slice(1); } }
-        ]}
-      />
-      {open !== null && <StarterDialog who={who} starter={open} onClose={() => setOpen(null)} />}
+        aria-haspopup="menu"
+        aria-expanded={menu.open !== null}
+        data-new-menu=""
+        onClick={(e) => { setMore(false); menu.toggle(e.currentTarget); }}
+      >
+        <Icon name="plus" />
+        <span>{t('workspace.starter.newMenu')}</span>
+      </button>
+      {menu.open !== null && (
+        <PopMenu
+          key={more ? 'rare' : 'first'} anchor={{ rect: menu.open.rect }} from={menu.open.from} label={t('workspace.starter.create')} onClose={menu.close}
+          items={(more ? rare : first).map((one) => ({
+            label: t(`connected.create.${one.key}`), icon: one.icon, onSelect: one.run,
+            ...(one.head === undefined ? {} : { above: one.head === '' ? '' : t(`connected.create.${one.head}`) })
+          }))}
+        />
+      )}
+      <Suspense fallback={null}>
+        {open === 'page' && <NewPage who={who} onClose={close} />}
+        {open === 'blueprint' && <NewGroup who={who} onClose={close} onMade={() => { invalidate(); refreshDesk(); }} />}
+      </Suspense>
+      {open !== null && open !== 'page' && open !== 'blueprint' && <StarterDialog who={who} starter={open} onClose={close} />}
     </>
   );
 }
+
+const STARTER_ICON: Record<Starter, IconName> = { signup: 'form', group: 'users', course: 'cap', school: 'book' };
 
 export default Starters;

@@ -55,7 +55,7 @@
     "add": "+ option"
   },
   "media": {
-    "noKey": "You don't have this area's key.",
+    "noKey": "You don't have this group's key.",
     "uploadFailed": "The file could not be uploaded.",
     "remove": "remove file",
     "uploading": "Uploading…"

@@ -22,6 +22,7 @@
  * Deshalb stehen sie hier als benannte Werte und nicht in einem Aufruf.
  */
 
+import { forgetHeld, forgetOnLeaving } from './leaving';
 import { aad, deriveRoleReadKey, Field, fromBase64Url, KEY_SIZE, newRolePair, seal, toBase64Url } from './crypto';
 import { newId } from './ids';
 import { announceForget, borrow, serve, type Held, type HeldKey, type Way } from './keyring';
@@ -580,7 +581,8 @@ let held: Held | null = null;
  * Dieser Tab beantwortet Anfragen der anderen. Der Schlüssel wird dabei nicht
  * kopiert abgelegt: `keyring.ts` fragt bei jedem Mal hier nach.
  */
-serve(() => held, () => { held = null; });
+/* Another tab signed out: the key goes, and with it everything this tab has opened. */
+serve(() => held, () => { held = null; forgetHeld(); });
 
 const remember = (loginId: string, key: HeldKey): void => { held = { loginId, key: key.key, way: key.way }; };
 
@@ -939,3 +941,8 @@ export async function signOut(): Promise<void> {
   try { await call<{ ok: boolean }>('/auth/logout', { method: 'POST' }); }
   catch { /* Abmelden scheitert nicht sichtbar: der Keks ist ohnehin fort. */ }
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  asking.clear();
+});

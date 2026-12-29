@@ -75,7 +75,7 @@
   },
   "quotes": {
     "label": "Zitatsammlung",
-    "use": "Zitate aus der Bibliotheca — mit Quelle (sichtbar für alle, die den Bereich der Bibliothek sehen); eine kleine Kachel zeigt den „Gedanken des Tages”, eine große die Sammlung mit Suche und Wahl der Quelle.",
+    "use": "Zitate aus der Bibliotheca — mit Quelle (sichtbar für alle, die die Gruppe der Bibliothek sehen); eine kleine Kachel zeigt den „Gedanken des Tages”, eine große die Sammlung mit Suche und Wahl der Quelle.",
     "title": "Überschrift",
     "titleHint": "z. B. Gedanke des Tages",
     "library": "Aus welcher Bibliothek",

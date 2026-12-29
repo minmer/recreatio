@@ -22,6 +22,7 @@
  * nicht, von wem, an wen, wann, was.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { aad, derive, Field, fromBase64Url, open, openText, seal, sealText, toBase64Url } from '../core/crypto';
 import { t } from '../core/i18n';
 import { newId } from '../core/ids';
@@ -737,3 +738,8 @@ export function archivedFileUrl(ctx: PhoneCtx, fileId: string, type: string, epo
   }
   return found;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  listSeen.clear(); outlineSeen.clear(); batchSeen.clear(); batchSeenCount = 0; files.clear();
+});

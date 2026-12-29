@@ -13,7 +13,7 @@
   "againstEmpty": "Checked against an empty state: the form, the values and how the document fits together are checked; whether ids it names exist is shown only by the preview in the app.",
   "againstNewPage": "Checked as a new page (as the page preview does); a page that already exists keeps what the document does not name.",
   "formAsPage": "The form module is checked as a page with this one module.",
-  "againstNewArea": "Checked as a new area that you lead, under a sample address.",
+  "againstNewArea": "Checked as a new group that you lead, under a sample address.",
   "communityRead": "The community tree reads without errors.",
   "communityNote": "Checked as the document reads; what it would change in an existing community is shown by the preview in the app.",
   "sampleWork": "Checked for a sample work (the app uses the chosen work).",

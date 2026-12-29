@@ -11,6 +11,7 @@
  * Die Baza (Schlüssel, Platz) kommt aus `CogitaContext` (`useMediaAccess`).
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useT } from '../../core/i18n';
 import type { MediaDoc } from '../layers/layers';
@@ -140,3 +141,8 @@ export function MediaImage({ media, alt, className, zoom = false }: MediaImagePr
     </>
   );
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  ready.clear(); opened.clear();
+});

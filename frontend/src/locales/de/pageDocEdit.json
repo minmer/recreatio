@@ -1,0 +1,331 @@
+{
+  "failed": "Das hat nicht geklappt. Versuch es bitte noch einmal.",
+  "needKeys": "Melde dich zuerst mit deinem Passwort an, damit deine Schlüssel offen sind.",
+  "name": "Name der Seite",
+  "nameFirst": "Gib der Seite einen Namen, dann lässt sie sich speichern.",
+  "line": "Eine Zeile unter dem Namen",
+  "lineEmpty": "Eine Zeile dazu (kann leer bleiben)",
+  "heading": "Überschrift",
+  "headingEmpty": "Überschrift (kann leer bleiben)",
+  "change": "{kind} ändern: {name}",
+  "choose": "Auswählen",
+  "removed": "Entfernt.",
+  "undo": "Rückgängig",
+  "full": "Auf eine Seite passen {count} Dinge. Entferne zuerst eines oder beginne eine zweite Seite.",
+  "more": "Weitere Einstellungen",
+  "moreShort": "Mehr",
+  "done": "Fertig",
+  "up": "Nach oben",
+  "down": "Nach unten",
+  "remove": "Entfernen",
+  "other": "Anderes wählen",
+  "keys": "Was damit geschehen soll",
+  "plusTop": "Oben etwas einfügen",
+  "plusAfter": "Etwas einfügen nach: {name}",
+  "inHead": "Datum und Ort stehen oben im Kopf der Seite. Sie folgen dem Kalender.",
+  "uploading": "{n} von {of} wird übertragen …",
+  "uploadFailed": "Die Datei ließ sich nicht übertragen. Versuch es bitte noch einmal.",
+  "rest": "Mehr zu dieser Seite: Zugang, Menü, Sprache, Farben, andere Formen",
+  "saveLook": "Farben speichern",
+  "asDoc": "Diese Seite wieder als Dokument zeigen",
+  "save": {
+    "saved": "Gespeichert",
+    "waiting": "Noch nicht gespeichert …",
+    "saving": "Wird gespeichert …",
+    "failed": "Nicht gespeichert"
+  },
+  "write": {
+    "tools": "Text gestalten",
+    "sub": "Zwischenüberschrift",
+    "bold": "Fett",
+    "list": "Liste",
+    "link": "Link",
+    "linkTo": "Wohin führt er?",
+    "linkSample": "beispiel.de oder pfarrei/neues",
+    "linkWords": "Worte zum Antippen",
+    "linkSet": "Link einfügen",
+    "text": "Text",
+    "textEmpty": "Schreib hier …"
+  },
+  "contact": {
+    "address": "Adresse",
+    "phone": "Telefon",
+    "email": "E-Mail"
+  },
+  "hours": {
+    "day": "Tag",
+    "time": "Zeit",
+    "daySample": "Montag",
+    "timeSample": "9:00-11:00"
+  },
+  "row": {
+    "add": "Zeile hinzufügen",
+    "remove": "Zeile {n} entfernen",
+    "up": "Zeile {n} nach oben",
+    "down": "Zeile {n} nach unten"
+  },
+  "picture": {
+    "pick": "Bild auswählen",
+    "other": "Anderes Bild",
+    "caption": "Worte unter dem Bild",
+    "alt": "Was darauf zu sehen ist",
+    "altHint": "Wird Menschen vorgelesen, die das Bild nicht sehen.",
+    "captionOf": "Worte unter Bild {n}",
+    "add": "Bilder hinzufügen",
+    "count": {
+      "one": "{count} Bild",
+      "other": "{count} Bilder"
+    }
+  },
+  "file": {
+    "nameOf": "Name der Datei {n}",
+    "add": "Dateien hinzufügen"
+  },
+  "kind": {
+    "event": "Veranstaltung",
+    "group": "Gruppe",
+    "organisation": "Organisation",
+    "course": "Kurs",
+    "school": "Schule",
+    "class": "Klasse"
+  },
+  "add": {
+    "title": "Was kommt hierher?",
+    "other": {
+      "name": "Etwas anderes"
+    },
+    "text": {
+      "name": "Text",
+      "ask": "Text"
+    },
+    "picture": {
+      "name": "Bilder oder Dateien",
+      "ask": "Welche Bilder oder Dateien?"
+    },
+    "date": {
+      "name": "Termin oder Kalender",
+      "ask": "Welche Termine?",
+      "make": "Kalender anlegen",
+      "none": "Du hast noch keinen Kalender.",
+      "masses": "Messzeiten",
+      "list": "Was als Nächstes kommt in …",
+      "show": "Diese Termine zeigen",
+      "oneDate": "Ein Termin (mit seinem Programm, wenn es eines gibt)",
+      "newDate": "Den Termin gibt es noch nicht? Im Kalender anlegen.",
+      "slots": "Freie Zeiten zum Reservieren"
+    },
+    "form": {
+      "name": "Formular oder Anmeldung",
+      "ask": "Welches Formular?",
+      "making": "Formular wird angelegt …",
+      "closed": "geschlossen",
+      "new": "Eine neue Anmeldung",
+      "newSays": "Fragt nach Name und Telefon. Weitere Fragen kannst du später ergänzen.",
+      "noArea": "Antworten brauchen eine Gruppe, die sie aufbewahrt.",
+      "area": "Antworten gehen an",
+      "make": "Anmeldung anlegen"
+    },
+    "group": {
+      "name": "Gruppe oder Veranstaltung",
+      "ask": "Welche Gruppe oder Veranstaltung?",
+      "make": "Gruppe anlegen",
+      "none": "Du hast noch keine Gruppe.",
+      "all": "Eine Liste, die sich selbst erneuert",
+      "of": "Alles in",
+      "eventsSay": "Veranstaltungen mit einer öffentlichen Seite",
+      "groupsSay": "Gruppen mit einer öffentlichen Seite",
+      "one": "Eine einzelne"
+    },
+    "library": {
+      "name": "Text aus der Bibliothek",
+      "ask": "Welcher Text?",
+      "own": "Aus deinen eigenen Texten",
+      "which": "Welcher?",
+      "quote": "Ein Zitat, das jeden Tag wechselt",
+      "from": "Aus der Bibliothek",
+      "quoteGo": "Zitat zeigen",
+      "song": "Ein Lied steht in seinem Liederbuch. Setz den Link dorthin in einen Text."
+    },
+    "world": {
+      "name": "Welt zum Lernen",
+      "ask": "Welche Welt?",
+      "which": "Welt",
+      "says": "Besucher wählen selbst, wie sie anfangen."
+    },
+    "contact": {
+      "name": "Kontakt",
+      "ask": "Was sollen die Leute finden?",
+      "contact": "Adresse, Telefon, E-Mail",
+      "contactSays": "Du schreibst sie hinein",
+      "hours": "Sprechzeiten",
+      "hoursSays": "Tage und Zeiten, heute wird von selbst markiert",
+      "writeUs": "Schreib uns",
+      "writeUsSays": "Für Menschen mit eigenem Link"
+    },
+    "map": {
+      "name": "Karte",
+      "ask": "Wo ist das?",
+      "placeName": "Name des Ortes",
+      "here": "Hier",
+      "where": "Link aus einer Karte oder Koordinaten",
+      "whereHint": "Such den Ort in einer Karte, drück „Teilen“ und füg den langen Link hier ein.",
+      "unread": "Darin steht noch kein Ort. Ein kurzer Link verbirgt ihn, öffne ihn und kopier die lange Adresse.",
+      "go": "Karte zeigen",
+      "useHere": "Wo ich gerade bin",
+      "noHere": "Dieses Gerät verrät seinen Ort nicht."
+    },
+    "drawing": {
+      "name": "Zeichnung oder Versuch",
+      "ask": "Welche Zeichnung?",
+      "own": "Deine eigene Zeichnung",
+      "ownSays": "Füg eine ein, die dir ein Assistent geschrieben hat",
+      "lab": "Ein kleines Labor",
+      "labSays": "Kugeln, Wasser, Luft zum Ausprobieren",
+      "examples": "Fertige Beispiele"
+    }
+  },
+  "note": {
+    "hidden": "Besucher sehen es nicht.",
+    "past": "Dieser Termin ist vorbei.",
+    "ownPast": "Diese Veranstaltung ist vorbei. Eine Seite mit Bildern davon kann folgen.",
+    "cancelled": "Dieser Termin fällt aus.",
+    "closed": "Dieses Formular ist geschlossen.",
+    "gone": "Das gibt es nicht mehr, oder nicht alle dürfen es sehen.",
+    "lostSome": "Einen dieser Kalender gibt es nicht mehr.",
+    "unset": "Hier ist noch nichts ausgewählt.",
+    "blank": "Hier steht noch nichts.",
+    "noMasses": "Für diese Tage ist keine Messe eingetragen.",
+    "noDates": "In den nächsten vier Monaten kein Termin, den alle sehen dürfen.",
+    "noEvents": "In dieser Liste ist im Augenblick nichts zu zeigen.",
+    "noGroups": "Keine Gruppe in dieser Liste hat eine öffentliche Seite.",
+    "nameless": "Über diesem Formular steht nicht, wofür es ist.",
+    "noSource": "Es ist keine Gruppe ausgewählt, die Liste weiß nicht, wo sie schauen soll."
+  },
+  "fix": {
+    "remove": "Entfernen",
+    "reopen": "Wieder öffnen",
+    "choose": "Anderes wählen",
+    "write": "Schreiben",
+    "name": "Namen des Formulars zeigen",
+    "why": "Warum ist sie leer?",
+    "masses": "Messen eintragen",
+    "calendar": "Kalender öffnen",
+    "after": "Seite auswählen"
+  },
+  "why": {
+    "ruleGroups": "Diese Liste zeigt Gruppen dieser Art, die eine eigene öffentliche Seite haben.",
+    "noneGroups": "Hier gibt es keine Gruppe dieser Art.",
+    "rule": "Diese Liste zeigt Gruppen, die eine Veranstaltung sind und eine öffentliche Seite haben. Ein einfacher Termin im Kalender gehört nicht dazu.",
+    "noPage": "hat noch keine Seite",
+    "pageClosed": "die Seite ist nicht für alle offen",
+    "over": "ist vorbei",
+    "otherWord": "hat eine andere Art, als diese Liste sucht",
+    "noAreas": "Es ist noch keine Gruppe ausgewählt.",
+    "none": "In dieser Gruppe gibt es im Augenblick keine Veranstaltung.",
+    "calendar": "Stattdessen die Termine des Kalenders zeigen"
+  },
+  "start": {
+    "title": "Worum geht es auf dieser Seite?",
+    "new": "Neue Seite",
+    "plus": "Selbst mit dem ersten Stück anfangen",
+    "making": "Seite wird angelegt …",
+    "looking": "Ich sehe nach, was es schon gibt …",
+    "comes": "Kommt von selbst dazu:",
+    "has": {
+      "masses": "Messzeiten",
+      "events": "was kommt",
+      "dates": "Termine aus dem Kalender",
+      "groups": "eure Gruppen",
+      "card": "Name, Datum und Ort",
+      "program": "das Programm",
+      "form": "die Anmeldung",
+      "contact": "Kontakt"
+    },
+    "news": "Aktuelles",
+    "dates": "Im Kalender",
+    "about": "Worum es geht",
+    "another": "Eine andere Gruppe",
+    "under": "Gehört zu",
+    "address": "Adresse:",
+    "noAddress": "Du hast noch keine eigene Adresse. Lass dir eine geben, dann können Seiten darunter stehen.",
+    "who": "Wer sieht sie zuerst?",
+    "me": "Nur ich",
+    "seenGroup": "Die Menschen aus „{name}“",
+    "meOnly": "Zuerst siehst nur du sie. Du veröffentlichst sie, wenn sie fertig ist.",
+    "go": "Seite anlegen",
+    "parish": {
+      "name": "Pfarrei oder Organisation",
+      "says": "Messen, Aktuelles, Gruppen, Kontakt",
+      "which": "Welche?",
+      "text": "Was gibt es Neues? (geht auch später)",
+      "slug": "start"
+    },
+    "event": {
+      "name": "Veranstaltung oder Exerzitien",
+      "says": "Datum, Programm, Anmeldung",
+      "which": "Welche Veranstaltung?",
+      "make": "Eine neue Veranstaltung",
+      "makeSays": "Gruppe, Datum, Anmeldung und Seite auf einmal",
+      "text": "Was erwartet die Leute? (geht auch später)",
+      "slug": "veranstaltung"
+    },
+    "group": {
+      "name": "Gruppe",
+      "says": "Wer ihr seid, wann ihr euch trefft",
+      "which": "Welche Gruppe?",
+      "make": "Eine neue Gruppe",
+      "makeSays": "Mit Chat und Einladungslink",
+      "text": "Wer seid ihr? (geht auch später)",
+      "slug": "gruppe"
+    },
+    "announcement": {
+      "name": "Mitteilung",
+      "says": "Ein Name und ein Text",
+      "text": "Text",
+      "slug": "mitteilung"
+    },
+    "empty": {
+      "name": "Leere Seite",
+      "says": "Du stellst sie zusammen",
+      "slug": "seite"
+    }
+  },
+  "draft": {
+    "only": "Nur du siehst diese Seite. Nach dem Veröffentlichen kann sie jeder lesen, auch ohne Konto.",
+    "open": "Veröffentlichen",
+    "opened": "Die Seite ist veröffentlicht. Jetzt können alle sie lesen."
+  },
+  "copy": {
+    "address": "Adresse der Kopie",
+    "says": "Es gibt jetzt eine einfachere Form: die Seite als ein Text, in den du direkt schreibst. Du kannst sie an einer Kopie ausprobieren. Diese Seite bleibt, wie sie ist.",
+    "go": "Kopie in der neuen Form anlegen",
+    "busy": "Wird kopiert …",
+    "done": "Das ist die Kopie. Nur du siehst sie.",
+    "doneLeft": {
+      "one": "Das ist die Kopie. Nur du siehst sie. {count} Stück, das nur bestimmte Menschen sehen, ist nicht dabei.",
+      "other": "Das ist die Kopie. Nur du siehst sie. {count} Stücke, die nur bestimmte Menschen sehen, sind nicht dabei."
+    },
+    "saveFirst": "Speichere zuerst deine Änderungen.",
+    "sealed": "Eine versiegelte Seite lässt sich nicht kopieren: Ihre Dateien öffnen sich nur hier.",
+    "notYours": "Nur wer diese Adresse führt, kann die Seite kopieren.",
+    "slug": "neu"
+  },
+  "json": {
+    "line": "Die Seite wird ein Dokument: eines unter dem anderen.",
+    "title": "Dokument (\"mode\": \"document\"), der kurze Weg",
+    "sample": "Dokument",
+    "text": "Nimm das für jede gewöhnliche Seite. Sie wird von oben nach unten gelesen, auf jedem Bildschirm, und niemand ordnet etwas an:\n- \"modules\" in der Reihenfolge des Lesens; kein \"layout\", kein \"size\", kein \"slide\". Name und Lead der Seite sind ihr Kopf.\n- Arten dafür: \"text\" (title und body; Zeilen \"## …\" sind Überschriften, \"- …\" Listen, \"**…**\" fett, \"[Worte](Adresse)\" Links), \"image\", \"gallery\", \"files\", \"masses\", \"calendar\", \"program\", \"form\", \"events\" und \"event\", \"writing\", \"cogita-choose\", \"contact\", \"hours\", \"map\", \"animation\". Jede andere Art geht auch.\n- Datum und Ort einer Veranstaltung nie als Text schreiben: \"event\" oder \"program\" nehmen, sie folgen dem Kalender.\n- Oben zeigt die Seite von selbst, was als Nächstes kommt (die nächste Messe, der nächste Termin, eine offene Anmeldung, die Sprechzeiten von heute).\n- Was vorbei oder leer ist, sehen Besucher nicht, und der Autor erfährt es.\n- Bei einem Update kommt ein neues Modul hinter das, das in \"modules\" vor ihm steht.",
+    "example": {
+      "title": "Pfarrei St. Klara",
+      "lead": "Komm herein, es ist jemand da.",
+      "newsTitle": "Aktuelles",
+      "news": "## Herbstsammlung|Wir sammeln bis Samstag warme Mäntel.|- zuerst für Kinder|- **sauber und trocken**",
+      "hours": "Montag — 9:00-11:00|Donnerstag — 16:00-18:00",
+      "address": "Lindenstraße 1"
+    }
+  },
+  "forms": {
+    "title": "Andere Formen",
+    "says": "Module im Raster, ein Modul über das ganze Fenster, Folien oder eine Präsentation. Was auf der Seite steht, bleibt."
+  }
+}

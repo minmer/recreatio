@@ -28,8 +28,8 @@ import { Fullscreen } from '../ui/Modal';
 import type { DraftPart } from './page';
 import { partSize, text, type PartModule, type PartSize, type RawConfig } from './part';
 import { usePageLogic } from './pageLogic';
-import { slideLabelOf } from './slides/PageSlides';
-import { partOf } from './parts/registry';
+import { slideLabelOf } from './slides/slideLabel';
+import { partOf } from './parts/catalog';
 import { anchorInAddress, anchorOf } from './slides/slides';
 import { BLOCKED_KIND as BLOCKED, reportPath } from '../reports/reportPath';
 

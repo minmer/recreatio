@@ -41,7 +41,7 @@
 
 import { readSpace, spaceJson, type Space } from './space';
 import { texts } from '../../core/i18n';
-import { safeHref } from '../../library/libraryMarkup';
+import { safeHref } from '../../library/inlineMarkup';
 import type { Layout } from '../layout';
 import { motionsJson, readMotions, type MotionUse } from '../motion/motion';
 import { COLOR_KEYS, type SlideColors } from '../slides/slides';

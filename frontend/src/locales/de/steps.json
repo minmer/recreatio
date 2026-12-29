@@ -243,7 +243,7 @@
     "unbooked": "Markierung „{name}“: wähle, wo die Person einen Termin wählt.",
     "unlearned": "Markierung „{name}“: wähle die Bibliothek, aus der die Person lernen soll.",
     "saveFailed": "Die Schritte konnten nicht gespeichert werden.",
-    "noKey": "Aufgaben und Markierungen werden mit dem Schlüssel des Formularbereichs versiegelt — stelle den Bereich unter „Einstellungen“ ein oder öffne das Formular mit einem Konto, das diesen Bereich liest.",
+    "noKey": "Aufgaben und Markierungen werden mit dem Schlüssel der Formulargruppe versiegelt — stelle die Gruppe unter „Einstellungen“ ein oder öffne das Formular mit einem Konto, das diese Gruppe liest.",
     "unreadable": "Einige Aufgaben oder Markierungen lassen sich mit diesem Schlüssel nicht lesen — Speichern überschreibt sie.",
     "tasksTitle": "Aufgaben für Personen",
     "tasksHint": "Die Person antwortet im Kalender zu jedem Tag der Aufgabe; die Kanzlei sieht es bei der Person und kann für sie eintragen.",

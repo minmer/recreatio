@@ -16,6 +16,7 @@
  * </code>
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Card } from './cardBasics';
@@ -1507,3 +1508,8 @@ function SearchHits({ query, ids, bandOf, label, goal, onShow, onGoal }: {
 
 /** Für Prüfungen: die Kenntnis eines Lernenden über die Karten der Baza (wie oben gerechnet). */
 export type LandscapeGauge = Gauge;
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  memories.clear();
+});

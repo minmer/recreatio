@@ -1,7 +1,7 @@
 {
   "record": {
     "phone": "Telefon nagrywa szkice: dobre na pomysły i ćwiczenie. Do studia użyj komputera ze słuchawkami.",
-    "readOnly": "Tu możesz słuchać; nagrywanie wymaga prawa zapisu w obszarze.",
+    "readOnly": "Tu możesz słuchać; nagrywanie wymaga prawa zapisu w grupie.",
     "record": "Nagraj ujęcie {n} na ścieżkę {name}",
     "stop": "Stop",
     "recording": "Nagrywanie: {name}…",
@@ -56,10 +56,10 @@
     "remove": "Usuń ścieżkę",
     "removeTitle": "Usunąć „{name}”?",
     "removeBody": {
-      "one": "Ścieżka i jej {count} ujęcie zostaną usunięte dla wszystkich w obszarze.",
-      "few": "Ścieżka i jej {count} ujęcia zostaną usunięte dla wszystkich w obszarze.",
-      "many": "Ścieżka i jej {count} ujęć zostaną usunięte dla wszystkich w obszarze.",
-      "other": "Ścieżka i jej {count} ujęcia zostaną usunięte dla wszystkich w obszarze."
+      "one": "Ścieżka i jej {count} ujęcie zostaną usunięte dla wszystkich w grupie.",
+      "few": "Ścieżka i jej {count} ujęcia zostaną usunięte dla wszystkich w grupie.",
+      "many": "Ścieżka i jej {count} ujęć zostaną usunięte dla wszystkich w grupie.",
+      "other": "Ścieżka i jej {count} ujęcia zostaną usunięte dla wszystkich w grupie."
     }
   },
   "lanes": {
@@ -77,7 +77,7 @@
     "usePlay": "Graj to ujęcie",
     "menu": "Więcej: ujęcie {n}",
     "deleteTitle": "Usunąć ujęcie {n}?",
-    "deleteBody": "Jego dźwięk zostanie usunięty dla wszystkich w obszarze. Tego nie da się cofnąć.",
+    "deleteBody": "Jego dźwięk zostanie usunięty dla wszystkich w grupie. Tego nie da się cofnąć.",
     "analysis": {
       "queued": "analiza czeka",
       "running": "trwa analiza",

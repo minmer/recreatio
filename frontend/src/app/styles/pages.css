@@ -308,6 +308,10 @@
 .wk-fill { display: flex; flex-direction: column; min-height: 0; }
 .wk-fill > .wk-fill, .wk-fill > .ev-map-fill { flex: 1 1 auto; min-height: 0; height: auto; }
 body:has(.wk-page-whole) { overflow: hidden; }
+/* 2026-12-29 — another version lies at the service: it stays in sight while one writes further down. */
+.wk-page-clash { position: sticky; top: 0; z-index: 4; border-color: var(--wk-danger); }
+.wk-page-clash p { margin: 0; }
+.wk-page-clash .wk-btn { min-height: 2.75rem; }
 body:has(.wk-page-whole) .wk-public-foot { display: none; }
 /* A text as the whole page: one column that scrolls, readable width (the grid's two columns would run sideways out of the place). */
 .wk-page-whole > .wk-card.is-fill[data-w][data-h]:has(> .wk-card-text) { display: block; columns: auto; padding: var(--wk-space-5, 1.5rem) max(var(--wk-space-4, 1rem), calc((100% - 46rem) / 2)); }

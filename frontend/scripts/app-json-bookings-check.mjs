@@ -171,7 +171,7 @@ try {
 
   const noArea = plan(m.priestSample());
   assert.equal(noArea.changes, 0, 'without an area nothing new is made');
-  assert.ok(has(noArea.warnings, 'bez obszaru'), 'and it says so');
+  assert.ok(has(noArea.warnings, 'bez grupy'), 'and it says so');
   assert.equal(m.newWithoutArea(m.priestSample()), 1, 'the import asks for the area of one new resource');
   assert.equal(m.newWithoutArea(exported), 0, 'an export names its areas');
   ok('the samples import without a word: new resources, own calendar, "@dom" as a later parent; no area — nothing made');
@@ -277,8 +277,8 @@ try {
     '"byNight" dotyczy tylko trybu "open"', '"perPerson" to liczba całkowita', '"inviteHours" to liczba całkowita', 'nieznany klucz "odd"',
     'termin 1: to nie jest obiekt', 'nie ma takiego terminu w kalendarzu zasobu', 'nowy termin potrzebuje "start"', '"start" to "RRRR-MM-DDTGG:MM"',
     '"end" nie jest po "start"', 'dzień „xx”', '"every" to liczba 1–52', '"until" to "RRRR-MM-DD"', '"capacity" to liczba 1–10000',
-    '"bookable" to true, false albo null', '"reserveArea" to identyfikator obszaru', 'nieznany klucz "foo"',
-    'ten zasób możesz tylko czytać', 'zamknąłby koło', 'nie ma obszaru „Nie ma takiego”', '"calendar" dotyczy tylko trybu "offered"'
+    '"bookable" to true, false albo null', '"reserveArea" to identyfikator grupy', 'nieznany klucz "foo"',
+    'ten zasób możesz tylko czytać', 'zamknąłby koło', 'nie ma grupy „Nie ma takiego”', '"calendar" dotyczy tylko trybu "offered"'
   ]) assert.ok(has(broken.warnings, part), `warned: ${part}`);
   const brokenSlot = broken.resources.find((r) => r.resourceId === PRIEST)?.slots.find((s) => s.label === 'Zły koniec');
   assert.ok(brokenSlot !== undefined, 'the broken slot is still planned with what could be read');

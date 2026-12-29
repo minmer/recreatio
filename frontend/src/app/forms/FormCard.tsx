@@ -63,6 +63,7 @@ export function FormCard(props: FormCardProps) {
 
   /* 2026-11-20 — „Dodaj kolejną osobę": unter dem schon ausgefüllten Formular ein leeres, für einen neuen Platz. */
   const [another, setAnother] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   /*
    * 2026-12-23 — DER EBEN ENTSTANDENE PLATZ, solange sein Schlüssel noch in diesem Tab liegt: unter dem Link die
@@ -296,6 +297,10 @@ export function FormCard(props: FormCardProps) {
               >
                 {forOther ? t('forms.card.openTheirPage') : t('forms.card.openMyPage')}
               </a>
+              <button type="button" className="wk-btn wk-btn-line" data-copy-link=""
+                onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}${window.location.pathname}${seatPath(link, landed, form.after?.at)}`).then(() => setCopied(true), () => undefined); }}>
+                {copied ? t('common.copied') : t('common.copy')}
+              </button>
             </div>
 
             {/* 2026-12-23 — angemeldet: fragen, ob der Link mit dem Konto verbunden werden soll; gebunden wird erst auf Antwort. */}

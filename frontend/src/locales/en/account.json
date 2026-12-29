@@ -28,7 +28,10 @@
       "other": "{count} devices"
     },
     "transfer": "Data transfer",
-    "transferSub": "Data from before platform changes — to the current form"
+    "transferSub": "Data from before platform changes — to the current form",
+    "filled": "{filled} of {total}",
+    "lookGroup": "Language and appearance",
+    "more": "More"
   },
   "security": {
     "title": "Security and keys",
@@ -36,7 +39,7 @@
     "point": {
       "password": "<b>The password stays on the device.</b> The browser derives a key from it; only proof that you know it goes to the service.",
       "browser": "<b>Data is encrypted in the browser.</b> Names, titles, messages and answers reach the service already encrypted.",
-      "access": "<b>Access is a key.</b> Whoever has an area's key reads its data; granting access passes on the key, revoking replaces it with a new one.",
+      "access": "<b>Access is a key.</b> Whoever has a group's key reads its data; granting access passes on the key, revoking replaces it with a new one.",
       "link": "<b>A link is a key too.</b> A person with a link sees only what the link leads to — and only until you revoke it.",
       "lost": "<b>The password cannot be recovered.</b> Without it nobody, not even an administrator, can open your keys."
     },
@@ -74,16 +77,16 @@
     "personal": "your personal calendar and tasks;",
     "messages": "the content of your messages ({count}) — conversations will show “message deleted”;",
     "bookings": "your future bookings.",
-    "stays": "<b>Stays</b>, because it belongs to communities: submissions sent in forms, past appointments.",
-    "staysPages": "<b>Stays</b>, because it belongs to communities: submissions sent in forms, past appointments, pages: {pages}.",
+    "stays": "<b>Stays</b>, because it belongs to communities: entries sent in forms, past appointments.",
+    "staysPages": "<b>Stays</b>, because it belongs to communities: entries sent in forms, past appointments, pages: {pages}.",
     "onlyYou": "Careful — only you have the keys to this.",
     "groups": "These groups will be <b>deleted</b> together with the account — with calendars, tasks and conversations:",
     "orphans": "This stays, but nobody will open or run it any more:",
-    "orphanArea": "area “{name}”",
+    "orphanArea": "group “{name}”",
     "orphanRole": "role “{name}”",
     "noName": "no name",
     "giveAccess": "If they should keep working, first give someone access.",
-    "controllers": "These data controllers will stop applying — forms, bookings and conversations of these areas will accept nothing until someone names a new one:",
+    "controllers": "These data controllers will stop applying — forms, bookings and conversations of these groups will accept nothing until someone names a new one:",
     "typeLogin": "Type the account name: <b>{login}</b>",
     "password": "Password",
     "go": "Delete the account forever",
@@ -116,17 +119,17 @@
     "whoGot": "Who got it",
     "nobody": "Nobody.",
     "withdrawing": "Withdrawing…",
-    "noAreaKey": "You do not hold this area’s key — the field was not shared there.",
-    "underPublic": "readable by anyone: this area’s key is public — withdraw it",
+    "noAreaKey": "You do not hold this group’s key — the field was not shared there.",
+    "underPublic": "readable by anyone: this group’s key is public — withdraw it",
     "publicWarn": {
       "one": "{count} copy readable by anyone",
       "other": "{count} copies readable by anyone"
     },
     "withdraw": "Withdraw",
-    "shareTo": "Share with an area",
+    "shareTo": "Share with a group",
     "sharing": "Sharing…",
     "share": "Share",
-    "shareNote": "The value will be sealed with this area's key — in a separate envelope, only for it. Data is passed to a foreign area through its form, not here.",
+    "shareNote": "The value will be sealed with this group's key — in a separate envelope, only for it. Data is passed to a foreign group through its form, not here.",
     "enter": "Enter"
   },
   "personsJson": {
@@ -155,7 +158,7 @@
     "rewrapFailed": "Could not repack.",
     "allCurrent": "Everything is already in the current form.",
     "rsaTotal": "Answers in RSA envelopes in the whole database: {count}",
-    "lead": "The platform has moved to the current form of data. What remains are answers still lying in RSA envelopes under another area's key — this browser repacks them under the office key. Nothing changes who sees what.",
+    "lead": "The platform has moved to the current form of data. What remains are answers still lying in RSA envelopes under another group's key — this browser repacks them under the office key. Nothing changes who sees what.",
     "unlockWhy": "This browser repacks the answers — the password is needed.",
     "toMove": "To transfer",
     "rsaTitle": "Answers in RSA envelopes",
@@ -188,7 +191,7 @@
       "id": "person identifier from the export (required) — by it the import knows whose details it changes; only persons of this account",
       "name": "only information from the export: the person's name (role) — the import doesn't change it",
       "shared": "only information from the export: who was given which field, e.g. {\"phone\": [\"St. Joseph's Parish\"]} — sharing and withdrawing happen in “My details”",
-      "sharedField": "who was given the field “{label}” — names of areas"
+      "sharedField": "who was given the field “{label}” — names of groups"
     },
     "field": {
       "given_name": "{label} (up to {max} characters)",
@@ -200,9 +203,9 @@
       "nickname": "{label} — what people call you (up to {max} characters)"
     },
     "usageTitle": "How the app uses this data",
-    "usage": "- The details lie with the person's role, each field separately, sealed with its key: only whoever has this person's key opens them (usually only you). The service only knows which fields are filled in.\n- First and last name (or, without them, the nickname) are the person's name in the app: your roles and lists call them that, and the messages you send in conversations are signed that way.\n- An area gets a field only when you share it (“My details”): the copy is sealed with the area's key and anyone with access to the area reads it — e.g. the area's list of people takes the first and last name from it.\n- A form filled in for this person fills in the answers to questions about first name, last name, phone, date of birth, address, e-mail and nickname by itself. The import doesn't change submissions already sent.\n- A share is withdrawn in “My details” (“Who got it”): the area loses the copy, but what someone has already read can't be undone.",
+    "usage": "- The details lie with the person's role, each field separately, sealed with its key: only whoever has this person's key opens them (usually only you). The service only knows which fields are filled in.\n- First and last name (or, without them, the nickname) are the person's name in the app: your roles and lists call them that, and the messages you send in conversations are signed that way.\n- A group gets a field only when you share it (“My details”): the copy is sealed with the group's key and anyone with access to the group reads it — e.g. the group's list of people takes the first and last name from it.\n- A form filled in for this person fills in the answers to questions about first name, last name, phone, date of birth, address, e-mail and nickname by itself. The import doesn't change entries already sent.\n- A share is withdrawn in “My details” (“Who got it”): the group loses the copy, but what someone has already read can't be undone.",
     "title": "My details as JSON (\"{format}\", version {version})",
-    "text": "Details of the persons this account runs: first name, last name, phone, date of birth, address, e-mail, nickname (Account, #/workspace/account → under “My details” → “My details as JSON”). Each field is sealed in the browser separately — with the person's key — and shared separately.\nWhat the import does:\n- First it shows a plan of changes; it saves only after “Import”.\n- It changes only fields of this account's persons, named by \"id\" from the export. Persons without \"id\" or with someone else's \"id\" are skipped (warning) — it creates no persons or accounts and never changes someone else's details.\n- A field with a new value is saved; the same value — no change. A change also refreshes the copies in areas this field was already shared with (the plan lists them); it shares nothing with new areas.\n- Empty text (\"\") and null don't delete: the field stays as it was (it is deleted in “My details”, together with its shares).\n- A value in the wrong shape (e.g. date, e-mail, phone) — warning, field skipped.\nReturn ONE JSON object, without comments.\n\nDocument:\n{top}\n\nPerson (an item in \"persons\"):\n{person}\n\nExample:\n{sample}",
+    "text": "Details of the persons this account runs: first name, last name, phone, date of birth, address, e-mail, nickname (Account, #/workspace/account → under “My details” → “My details as JSON”). Each field is sealed in the browser separately — with the person's key — and shared separately.\nWhat the import does:\n- First it shows a plan of changes; it saves only after “Import”.\n- It changes only fields of this account's persons, named by \"id\" from the export. Persons without \"id\" or with someone else's \"id\" are skipped (warning) — it creates no persons or accounts and never changes someone else's details.\n- A field with a new value is saved; the same value — no change. A change also refreshes the copies in groups this field was already shared with (the plan lists them); it shares nothing with new groups.\n- Empty text (\"\") and null don't delete: the field stays as it was (it is deleted in “My details”, together with its shares).\n- A value in the wrong shape (e.g. date, e-mail, phone) — warning, field skipped.\nReturn ONE JSON object, without comments.\n\nDocument:\n{top}\n\nPerson (an item in \"persons\"):\n{person}\n\nExample:\n{sample}",
     "sampleLabel": "My details (one person)",
     "problem": {
       "date": "not a date \"YYYY-MM-DD\" (from 1900 to today)",

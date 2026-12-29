@@ -211,7 +211,7 @@ try {
 
   /* 5 — the group window */
   assert.deepEqual(m.groupSections().map((x) => x.id), ['people', 'subgroups', 'things', 'blueprint', 'history'], 'the group window: people, sub-groups, things, from the template, history');
-  assert.deepEqual(m.thingSources().map((x) => x.id), ['chats', 'meetings', 'forms', 'calendar', 'cogita'], 'things come from the modules, in order');
+  assert.deepEqual(m.thingSources().map((x) => x.id), ['chats', 'meetings', 'steps', 'tasks', 'forms', 'calendar', 'cogita', 'pages'], 'things come from the modules, in order');
   assert.throws(() => m.registerGroupThings({ id: 'chats', order: 1, load: async () => [] }), /registered twice/, 'one thing source twice is an error');
   const lines = m.memberLines([
     { roleId: A.toUpperCase(), kind: 'person', wrapPublicKey: '', capabilities: ['read'] },

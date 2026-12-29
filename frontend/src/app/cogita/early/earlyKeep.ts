@@ -4,6 +4,7 @@
  * was given; and in quiet moments the questions for the next time are chosen and laid on this device.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { ahead } from '../../core/ahead';
@@ -119,3 +120,8 @@ export function useEarlyKeep(o: { readonly libraryId: string; readonly lib: Cogi
     return () => { window.clearTimeout(timer); off(); };
   }, [libraryId, own, learner, cards, answers, lib, lib.revision]);
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  waiting.clear(); read.clear(); tell();
+});

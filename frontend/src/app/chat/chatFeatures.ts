@@ -1,9 +1,10 @@
+import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { aad, Field, fromBase64Url, open, seal, toBase64Url } from '../core/crypto';
 import { API, call, WorkspaceError } from '../core/session';
 import { dropFile, keepFile, keptFile } from '../core/keptFiles';
-import { fetchRanged, RangeOffline } from '../core/rangeFetch';
+import { fetchRanged, RangeOffline, RangeRefused } from '../core/rangeFetch';
 import type { Attachment } from './chat';
 import { fmtDate, t } from '../core/i18n';
 
@@ -163,6 +164,7 @@ export async function downloadAttachment(endpoint: string, attachment: Attachmen
       onProgress: (done) => onProgress?.(Math.min(1, done / total))
     });
   } catch (e) {
+    if (e instanceof RangeRefused && e.response.status === 401) throw new WorkspaceError(t('chat.file.introduceFirst'));
     throw new WorkspaceError(e instanceof RangeOffline ? t('chat.file.fetchOffline') : t('chat.file.fetchFailed'));
   }
   const plaintext = await open(fromBase64Url(attachment.key), attachmentAad(), sealed);
@@ -264,3 +266,8 @@ export function reportChatSeen(endpoint: string, through: string | null): void {
       }
     });
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  for (const beat of beats.values()) beat.stop(); beats.clear(); seenThrough.clear();
+});

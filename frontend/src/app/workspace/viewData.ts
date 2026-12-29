@@ -8,6 +8,7 @@
  * etwas geändert hat (`invalidate`).
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { useEffect, useState } from 'react';
 
 import { loadAgenda, openAgenda, type OpenedItem } from '../calendar/agenda';
@@ -92,3 +93,8 @@ export function useLoaded<T>(load: (() => Promise<T>) | null, deps: readonly unk
   }, deps);
   return value;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  invalidate(); cache.clear();
+});

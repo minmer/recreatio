@@ -18,6 +18,7 @@
  * `releaseWorld` und `travelled` (nur die letzten beiden Welten bleiben im Tab); geprüft in `scripts/app-worlds-check.mjs`.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import type { OpenLibrary } from '../library/library';
 import { asideStore, loadedStores, releaseStore, storeOf, wholeStore } from '../library/libraryStore';
 import type { Me } from '../core/me';
@@ -268,3 +269,8 @@ export function withMembers(list: readonly WorldRef[], here: Reads, members: rea
   }
   return { worlds, left };
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  opened.clear(); trail = [];
+});

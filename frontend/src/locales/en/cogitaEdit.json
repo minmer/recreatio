@@ -1,7 +1,7 @@
 {
   "subject": {
     "label": "Entry from a knowledge base",
-    "use": "At the top of the page, a choice of one entry of a knowledge base (◀ ▶ along the list); “Entry card” modules without their own entry show this one. One page for all characters, places, concepts. The entries are seen by whoever can read the base (public area: everyone).",
+    "use": "At the top of the page, a choice of one entry of a knowledge base (◀ ▶ along the list); “Entry card” modules without their own entry show this one. One page for all characters, places, concepts. The entries are seen by whoever can read the base (public group: everyone).",
     "keyLibrary": "id of the knowledge base — its entries are to choose from",
     "keyOf": "optional: the name of a kind (e.g. “Postać”) — only entries of this kind",
     "missing": "Choose a knowledge base.",
@@ -22,11 +22,11 @@
     "base": "Knowledge base",
     "onlyKind": "Only a kind (optional)",
     "onlyKindPh": "e.g. Character",
-    "hint": "The entries of this knowledge base are to choose from. Whoever can read the base sees them: if its area is public (and the base open), everyone — then the whole base is public, also question answers and drafts. “Entry card” modules without their own entry will show the chosen one."
+    "hint": "The entries of this knowledge base are to choose from. Whoever can read the base sees them: if its group is public (and the base open), everyone — then the whole base is public, also question answers and drafts. “Entry card” modules without their own entry will show the chosen one."
   },
   "fromEntry": {
-    "noBaseWriting": "There is no knowledge base that uses this scriptorium, nor one in its area — create it in Lexicon.",
-    "noBaseBooks": "There is no knowledge base that uses this library, nor one in its area — create it in Lexicon.",
+    "noBaseWriting": "There is no knowledge base that uses this scriptorium, nor one in its group — create it in Lexicon.",
+    "noBaseBooks": "There is no knowledge base that uses this library, nor one in its group — create it in Lexicon.",
     "revisionName": "From the sermon: {title}"
   },
   "entity": {

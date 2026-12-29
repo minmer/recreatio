@@ -1,11 +1,7 @@
 /* 2026-12-06 — die Übersicht eines Werks, die Führung, die Liste der Werke und „Neues Werk" (scriptorium/work/OverviewView.tsx, GuideBar.tsx, NewWork.tsx). */
 
 /* -- Reiter: Arbeit, dann Werkzeuge ------------------------------------------------------------------- */
-.work-tabs-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1); margin-left: auto; padding-left: var(--wk-space-2); border-left: 1px solid var(--wk-line); }
 /* on a phone the row scrolls sideways; the tools do not stack up in it */
-@media (max-width: 48rem) { .work-tabs-tools { flex: none; flex-wrap: nowrap; } }
-.work-tabs-tools .wk-tab { font-size: var(--wk-text-sm); }
-.work-tabs-tools-label { font-size: var(--wk-text-xs); color: var(--wk-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* -- Die Führung ------------------------------------------------------------------------------------- */
 .guide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); padding: var(--wk-space-2) var(--wk-space-3); margin: var(--wk-space-2) 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-soft); font-size: var(--wk-text-sm); }
@@ -140,3 +136,8 @@
 .ws-finish { display: grid; gap: var(--wk-space-2); }
 .ws-finish > * { margin: 0; }
 .ws-whom { display: grid; gap: var(--wk-space-2); margin: 0; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); }
+/* 2026-12-29 — the tools of a Scriptorium behind one tab that opens a menu. */
+.wk-tabs .work-tabs-more { display: inline-flex; flex: none; align-items: center; gap: var(--wk-space-1); min-height: 44px; border-width: 0 0 2px; background: none; cursor: pointer; }
+/* A narrow phone: the strip goes onto a second line rather than hiding the open tool past its edge. */
+@media (max-width: 26rem) { .work-tabs { flex-wrap: wrap; overflow: visible; } .work-tabs .wk-tab { padding-inline: var(--wk-space-2); } }
+.work-tabs .wk-tab { min-height: 44px; }

@@ -74,6 +74,8 @@ import { NewWork } from './work/NewWork';
 import { BalanceBar } from './work/OverviewView';
 import { looseTexts, stepTrail, workSummary, type WorkSummary } from './work/workStand';
 import { Marker } from '../ui/useMarker';
+import { MenuButton } from '../ui/Menu';
+import { Icon } from '../ui/icons';
 import { Workshop, WORKSHOP_TAB } from './workshop/Workshop';
 import { BuildsOnThis } from '../refs/BuildsOnThis';
 
@@ -272,12 +274,19 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
   const here = (...rest: string[]) => viewPath('scriptorium', library.libraryId, ...rest);
   /* 2026-12-23 — sermon series are not books: they are counted under Kazania (Cykle), not under the works. */
   const seriesCount = structuresOf(store).length;
-  const tabLink = (one: (typeof TABS)[number]) => (
-    <a key={one.slug} className={one.slug === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here(one.slug)}>
-      {one.slug === 'projekty' ? t('workOverview.home.works') : one.slug === 'teksty' ? t('workOverview.home.texts') : kindOf(one.kind)!.plural}
-      {' '}<span className="lib-count">{one.slug === 'teksty' ? looseTexts(store.all()).length : one.slug === 'projekty' ? store.ofKind(one.kind).length - seriesCount : store.ofKind(one.kind).length}</span>
-    </a>
-  );
+  const countOf = (one: (typeof TABS)[number]) => one.slug === 'teksty' ? looseTexts(store.all()).length : one.slug === 'projekty' ? store.ofKind(one.kind).length - seriesCount : store.ofKind(one.kind).length;
+  const nameOf = (one: (typeof TABS)[number]) => one.slug === 'projekty' ? t('workOverview.home.works') : one.slug === 'teksty' ? t('workOverview.home.texts') : kindOf(one.kind)!.plural;
+  /* 2026-12-29 — everything that is not the workshop, the works or the texts stands behind one entry, „Narzędzia". */
+  const tools: { slug: string; name: string; count: number; href: string }[] = [
+    /* 2026-12-25 — the five ways of working of the sermons (C56); their home moved: finished → the shelf, in the making → the workshop */
+    { slug: SERMON_TAB, name: t('sermonHome.ways.modes'), count: 0, href: sermonsPath(library.libraryId, keptMode() ?? 'capture') },
+    ...TABS.filter((one) => !MAIN_TABS.some((m) => m.slug === one.slug)).map((one) => ({ slug: one.slug, name: nameOf(one), count: countOf(one), href: here(one.slug) })),
+    { slug: 'json', name: t('scriptorium.view.tabJson'), count: 0, href: here('json') },
+    { slug: 'kosz', name: t('scriptoriumFix.trash.tab'), count: trashCount, href: here('kosz') },
+    { slug: 'ustawienia', name: t('common.settings'), count: 0, href: here('ustawienia') },
+    ...(old > 0 || tab === 'stare' ? [{ slug: 'stare', name: t('scriptorium.view.tabOld'), count: old, href: here('stare') }] : [])
+  ];
+  const openTool = tools.find((one) => one.slug === tab);
 
   return (
     <>
@@ -287,17 +296,24 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
       {store.unreadable > 0 && <p className="wk-note">{t('scriptorium.view.unreadable', { entries: t('scriptorium.count.entries', { count: store.unreadable }) })}</p>}
       <nav className="wk-tabs lib-tabs work-tabs mo-bar" aria-label={t('scriptorium.view.tabs')}>
         <a className={workshop ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here()}>{t('workshop.tab')}</a>
-        {MAIN_TABS.map((one) => tabLink(TABS.find((x) => x.slug === one.slug)!))}
-        <span className="work-tabs-tools" role="group" aria-label={t('workOverview.tabs.tools')}>
-          <span className="work-tabs-tools-label">{t('workOverview.tabs.tools')}</span>
-          {/* 2026-12-25 — the five ways of working of the sermons (C56); their home moved: finished → the shelf, in the making → the workshop */}
-          <a className={sermons ? 'wk-tab wk-tab-on' : 'wk-tab'} href={sermonsPath(library.libraryId, keptMode() ?? 'capture')}>{t('sermonHome.ways.modes')}</a>
-          {TABS.filter((one) => !MAIN_TABS.some((m) => m.slug === one.slug)).map(tabLink)}
-          <a className={tab === 'json' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('json')}>{t('scriptorium.view.tabJson')}</a>
-          <a className={tab === 'kosz' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('kosz')}>{t('scriptoriumFix.trash.tab')}{trashCount > 0 && <> <span className="lib-count">{trashCount}</span></>}</a>
-          <a className={tab === 'ustawienia' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('ustawienia')}>{t('common.settings')}</a>
-          {(old > 0 || tab === 'stare') && <a className={tab === 'stare' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('stare')}>{t('scriptorium.view.tabOld')} <span className="lib-count">{old}</span></a>}
-        </span>
+        {MAIN_TABS.map((one) => (
+          <a key={one.slug} className={one.slug === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here(one.slug)}>
+            {nameOf(one)}{countOf(one) > 0 && <> <span className="lib-count">{countOf(one)}</span></>}
+          </a>
+        ))}
+        <MenuButton
+          label={t('workOverview.tabs.tools')}
+          className={openTool === undefined ? 'wk-tab work-tabs-more' : 'wk-tab wk-tab-on work-tabs-more'}
+          trigger={<>
+            {openTool !== undefined && <span className="ui-sr">{t('workOverview.tabs.tools')}: </span>}
+            <span>{openTool?.name ?? t('workOverview.tabs.tools')}</span><Icon name="chevron" />
+          </>}
+          items={tools.map((one) => ({
+            label: one.count > 0 ? `${one.name} (${one.count})` : one.name,
+            ...(one.slug === tab ? { checked: true } : {}),
+            onSelect: () => { window.location.hash = one.href.replace(/^#/, ''); }
+          }))}
+        />
         <Marker on={tab} />
       </nav>
       <div className="wk-panel">

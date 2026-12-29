@@ -8,6 +8,7 @@
  * Editor, Anzeige, JSON — sieht sie offen, als wäre nichts.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import type { Layout } from './layout';
 import { encodePath } from './pageImages';
 import { readConfig } from '../modules/module';
@@ -64,6 +65,9 @@ export interface PageContent {
   readonly lead: string | null;
   readonly updatedAt: string | null;
   readonly parts: readonly PagePart[];
+
+  /** 2026-12-29 — which parts these are, for who may change them (`partsSaver.ts`). A service from before does not say. */
+  readonly partsMark?: string | null;
 
   /**
    * DIE KARTE DER SEITE (0048) — was wann zu sehen ist, und die Schritte des
@@ -184,6 +188,12 @@ const pageKeys = new Map<string, PageKey>();
 /** Der Schlüssel dieser Seite in diesem Tab — `null`: offen, oder (noch) nicht geladen. */
 export const pageKeyOf = (path: string): PageKey | null => pageKeys.get(path) ?? null;
 
+/**
+ * 2026-12-29 — the addresses that came sealed when they were last read. Only the address, so it stays when the keys are forgotten: a page
+ * still open in an editor must not go out in the open because its key is gone.
+ */
+const sealedPaths = new Set<string>();
+
 type SealModule = typeof import('./pageSeal');
 
 /** Das Stück zum Versiegeln — erst geladen, wenn es eine versiegelte Seite gibt (fast jeder Besucher braucht es nie). */
@@ -208,9 +218,11 @@ export function forgetLoadedPageKeys(options: { readonly keepFiles?: boolean } =
 export async function openLoadedPage(raw: PageContent): Promise<PageContent> {
   const real = raw.aliasOf ?? raw.path;
   if (raw.seal == null) {
+    for (const path of [real, raw.path]) sealedPaths.delete(path);
     pageKeys.delete(real);
     return raw;
   }
+  for (const path of [real, raw.path]) sealedPaths.add(path);
   const { openPageContent } = await sealing();
   const { content, key } = await openPageContent(raw);
   if (key !== null) pageKeys.set(real, key);
@@ -231,6 +243,11 @@ export async function openLoadedPage(raw: PageContent): Promise<PageContent> {
  * und einmal neu geschrieben.
  */
 async function sealedWrite<T>(path: string, send: (key: PageKey | null) => Promise<T>): Promise<T> {
+  /* It was sealed when it was read, and its key is not here (any more): read it again, and without the key nothing goes out. */
+  if (!pageKeys.has(path) && sealedPaths.has(path)) {
+    await loadPage(path);
+    if (!pageKeys.has(path) && sealedPaths.has(path)) throw new WorkspaceError(t('pages.sealed.noKey'));
+  }
   try {
     return await send(pageKeys.get(path) ?? null);
   } catch (e) {
@@ -358,11 +375,13 @@ export function toDraft(part: PagePart): DraftPart {
  * Anordnung — deshalb geht sie als Ganzes hinaus und wird in einer Transaktion
  * ersetzt.
  */
-export const saveParts = (path: string, parts: readonly DraftPart[]): Promise<{ parts: number }> =>
-  sealedWrite(path, async (key) => changeCall<{ parts: number }>(changeThing.page(path), 'page-parts', '/workspace/parts', {
+/** `seen`: the mark of the parts this was written on; without it the last one wins (`partsSaver.ts` for an editor that stays open). */
+export const saveParts = (path: string, parts: readonly DraftPart[], seen: string | null = null): Promise<{ parts: number; mark?: string | null }> =>
+  sealedWrite(path, async (key) => changeCall<{ parts: number; mark?: string | null }>(changeThing.page(path), 'page-parts', '/workspace/parts', {
     method: 'PUT',
     body: JSON.stringify({
       path,
+      ...(seen === null ? {} : { seen }),
       /*
        * 0121 — auf einer versiegelten Seite Anordnung und Inhalt als Hülle; ein
        * Formular behält seine offenen Einstellungen (der Dienst liest sie).
@@ -379,3 +398,8 @@ export const saveParts = (path: string, parts: readonly DraftPart[]): Promise<{ 
       })))
     })
   }));
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  forgetLoadedPageKeys(); /* pageKeys */
+});

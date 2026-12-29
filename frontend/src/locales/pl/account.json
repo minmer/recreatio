@@ -30,7 +30,10 @@
       "other": "{count} urządzenia"
     },
     "transfer": "Przeniesienie danych",
-    "transferSub": "Dane sprzed zmian platformy — do obecnej postaci"
+    "transferSub": "Dane sprzed zmian platformy — do obecnej postaci",
+    "filled": "{filled} z {total}",
+    "lookGroup": "Język i wygląd",
+    "more": "Pozostałe"
   },
   "security": {
     "title": "Bezpieczeństwo i klucze",
@@ -38,7 +41,7 @@
     "point": {
       "password": "<b>Hasło zostaje na urządzeniu.</b> Przeglądarka liczy z niego klucz; do usługi idzie tylko dowód, że go znasz.",
       "browser": "<b>Dane są szyfrowane w przeglądarce.</b> Imiona, nazwy, wiadomości i odpowiedzi trafiają do usługi już zaszyfrowane.",
-      "access": "<b>Dostęp to klucz.</b> Kto ma klucz obszaru, czyta jego dane; nadanie dostępu przekazuje klucz, wycofanie zmienia go na nowy.",
+      "access": "<b>Dostęp to klucz.</b> Kto ma klucz grupy, czyta jej dane; nadanie dostępu przekazuje klucz, wycofanie zmienia go na nowy.",
       "link": "<b>Link też jest kluczem.</b> Osoba z linkiem widzi tylko to, do czego link prowadzi — i tylko dopóki go nie wycofasz.",
       "lost": "<b>Hasła nie da się odzyskać.</b> Bez niego nikt, także administrator, nie otworzy Twoich kluczy."
     },
@@ -81,11 +84,11 @@
     "onlyYou": "Uwaga — tylko Ty masz do tego klucze.",
     "groups": "Te grupy zostaną <b>usunięte</b> razem z kontem — z kalendarzami, zadaniami i rozmowami:",
     "orphans": "To zostanie, ale nikt już tego nie otworzy ani nie poprowadzi:",
-    "orphanArea": "obszar „{name}”",
+    "orphanArea": "grupa „{name}”",
     "orphanRole": "rola „{name}”",
     "noName": "bez nazwy",
     "giveAccess": "Jeśli mają działać dalej, najpierw nadaj komuś dostęp.",
-    "controllers": "Ci administratorzy danych przestaną obowiązywać — formularze, rezerwacje i rozmowy tych obszarów niczego nie przyjmą, dopóki ktoś nie wskaże nowego:",
+    "controllers": "Ci administratorzy danych przestaną obowiązywać — formularze, rezerwacje i rozmowy tych grup niczego nie przyjmą, dopóki ktoś nie wskaże nowego:",
     "typeLogin": "Wpisz nazwę konta: <b>{login}</b>",
     "password": "Hasło",
     "go": "Usuń konto na zawsze",
@@ -118,8 +121,8 @@
     "whoGot": "Kto to dostał",
     "nobody": "Nikt.",
     "withdrawing": "Wycofywanie…",
-    "noAreaKey": "Nie masz klucza tego obszaru — tam tego pola nie udostępniono.",
-    "underPublic": "każdy może to przeczytać: klucz tego obszaru jest jawny — wycofaj",
+    "noAreaKey": "Nie masz klucza tej grupy — tam tego pola nie udostępniono.",
+    "underPublic": "każdy może to przeczytać: klucz tej grupy jest jawny — wycofaj",
     "publicWarn": {
       "one": "{count} kopia jawna dla wszystkich",
       "few": "{count} kopie jawne dla wszystkich",
@@ -127,10 +130,10 @@
       "other": "{count} kopii jawnej dla wszystkich"
     },
     "withdraw": "Wycofaj",
-    "shareTo": "Udostępnij obszarowi",
+    "shareTo": "Udostępnij grupie",
     "sharing": "Udostępnianie…",
     "share": "Udostępnij",
-    "shareNote": "Wartość zostanie zapieczętowana kluczem tego obszaru — osobną kopertą, tylko dla niego. Obcemu obszarowi dane przekazuje się przez jego formularz, nie tutaj.",
+    "shareNote": "Wartość zostanie zapieczętowana kluczem tej grupy — osobną kopertą, tylko dla niej. Obcej grupie dane przekazuje się przez jej formularz, nie tutaj.",
     "enter": "Wpisz"
   },
   "personsJson": {
@@ -165,7 +168,7 @@
     "rewrapFailed": "Nie udało się przepakować.",
     "allCurrent": "Wszystko jest już w obecnej postaci.",
     "rsaTotal": "Odpowiedzi w kopertach RSA w całej bazie: {count}",
-    "lead": "Platforma przeszła na obecną postać danych. Zostały odpowiedzi, które leżą jeszcze w kopertach RSA pod kluczem innego obszaru — przepakowuje je ta przeglądarka, pod klucz kancelarii. Nic nie zmienia tego, kto co widzi.",
+    "lead": "Platforma przeszła na obecną postać danych. Zostały odpowiedzi, które leżą jeszcze w kopertach RSA pod kluczem innej grupy — przepakowuje je ta przeglądarka, pod klucz kancelarii. Nic nie zmienia tego, kto co widzi.",
     "unlockWhy": "Odpowiedzi przepakowuje ta przeglądarka — potrzebne jest hasło.",
     "toMove": "Do przeniesienia",
     "rsaTitle": "Odpowiedzi w kopertach RSA",
@@ -202,7 +205,7 @@
       "id": "identyfikator osoby z eksportu (wymagany) — po nim import wie, czyje dane zmienia; tylko osoby tego konta",
       "name": "tylko informacja z eksportu: nazwa osoby (rola) — import jej nie zmienia",
       "shared": "tylko informacja z eksportu: komu udostępniono które pole, np. {\"phone\": [\"Parafia św. Józefa\"]} — udostępnia się i wycofuje w „Moje dane”",
-      "sharedField": "komu udostępniono pole „{label}” — nazwy obszarów"
+      "sharedField": "komu udostępniono pole „{label}” — nazwy grup"
     },
     "field": {
       "given_name": "{label} (do {max} znaków)",
@@ -214,9 +217,9 @@
       "nickname": "{label} — jak wołają na Ciebie (do {max} znaków)"
     },
     "usageTitle": "Jak aplikacja używa tych danych",
-    "usage": "- Dane leżą przy roli osoby, każde pole osobno, zapieczętowane jej kluczem: otwiera je tylko ten, kto ma klucz tej osoby (zwykle tylko Ty). Usługa wie tylko, które pola są wypełnione.\n- Imię i nazwisko (a gdy ich brak — przezwisko) to nazwa osoby w aplikacji: tak nazywają ją Twoje role i listy, i tak podpisane są wiadomości, które wysyłasz w rozmowach.\n- Obszar dostaje pole tylko wtedy, gdy mu je udostępnisz („Moje dane”): kopia jest zapieczętowana kluczem obszaru i czyta ją każdy, kto ma do niego dostęp — np. lista osób obszaru bierze z niej imię i nazwisko.\n- Formularz wypełniany za tę osobę sam wpisuje odpowiedzi na pytania o imię, nazwisko, telefon, datę urodzenia, adres, e-mail i przezwisko. Zgłoszeń już wysłanych import nie zmienia.\n- Udostępnienie cofa się w „Moje dane” („Kto to dostał”): obszar traci kopię, ale tego, co ktoś już przeczytał, nie da się cofnąć.",
+    "usage": "- Dane leżą przy roli osoby, każde pole osobno, zapieczętowane jej kluczem: otwiera je tylko ten, kto ma klucz tej osoby (zwykle tylko Ty). Usługa wie tylko, które pola są wypełnione.\n- Imię i nazwisko (a gdy ich brak — przezwisko) to nazwa osoby w aplikacji: tak nazywają ją Twoje role i listy, i tak podpisane są wiadomości, które wysyłasz w rozmowach.\n- Grupa dostaje pole tylko wtedy, gdy jej je udostępnisz („Moje dane”): kopia jest zapieczętowana kluczem grupy i czyta ją każdy, kto ma do niej dostęp — np. lista osób grupy bierze z niej imię i nazwisko.\n- Formularz wypełniany za tę osobę sam wpisuje odpowiedzi na pytania o imię, nazwisko, telefon, datę urodzenia, adres, e-mail i przezwisko. Zgłoszeń już wysłanych import nie zmienia.\n- Udostępnienie cofa się w „Moje dane” („Kto to dostał”): grupa traci kopię, ale tego, co ktoś już przeczytał, nie da się cofnąć.",
     "title": "Moje dane jako JSON (\"{format}\", wersja {version})",
-    "text": "Dane osób, które prowadzi to konto: imię, nazwisko, telefon, data urodzenia, adres, e-mail, przezwisko (Konto, #/workspace/account → pod „Moje dane” → „Moje dane jako JSON”). Każde pole jest zapieczętowane w przeglądarce osobno — kluczem osoby — i udostępniane osobno.\nCo robi import:\n- Najpierw pokazuje plan zmian; zapisuje dopiero po „Importuj”.\n- Zmienia tylko pola osób tego konta, wskazanych przez \"id\" z eksportu. Osoby bez \"id\" albo z cudzym \"id\" pomija (ostrzeżenie) — nie zakłada osób ani kont i nigdy nie zmienia danych kogoś innego.\n- Pole z nową wartością zapisuje; ta sama wartość — bez zmian. Zmiana odświeża też kopie w obszarach, którym to pole już udostępniono (plan je wymienia); nowym obszarom niczego nie udostępnia.\n- Pusty tekst (\"\") i null nie usuwają: pole zostaje, jakie było (usuwa się je w „Moje dane”, razem z udostępnieniami).\n- Wartość w złym kształcie (np. data, e-mail, telefon) — ostrzeżenie, pole pominięte.\nZwróć JEDEN obiekt JSON, bez komentarzy.\n\nDokument:\n{top}\n\nOsoba (wpis w \"persons\"):\n{person}\n\nPrzykład:\n{sample}",
+    "text": "Dane osób, które prowadzi to konto: imię, nazwisko, telefon, data urodzenia, adres, e-mail, przezwisko (Konto, #/workspace/account → pod „Moje dane” → „Moje dane jako JSON”). Każde pole jest zapieczętowane w przeglądarce osobno — kluczem osoby — i udostępniane osobno.\nCo robi import:\n- Najpierw pokazuje plan zmian; zapisuje dopiero po „Importuj”.\n- Zmienia tylko pola osób tego konta, wskazanych przez \"id\" z eksportu. Osoby bez \"id\" albo z cudzym \"id\" pomija (ostrzeżenie) — nie zakłada osób ani kont i nigdy nie zmienia danych kogoś innego.\n- Pole z nową wartością zapisuje; ta sama wartość — bez zmian. Zmiana odświeża też kopie w grupach, którym to pole już udostępniono (plan je wymienia); nowym grupom niczego nie udostępnia.\n- Pusty tekst (\"\") i null nie usuwają: pole zostaje, jakie było (usuwa się je w „Moje dane”, razem z udostępnieniami).\n- Wartość w złym kształcie (np. data, e-mail, telefon) — ostrzeżenie, pole pominięte.\nZwróć JEDEN obiekt JSON, bez komentarzy.\n\nDokument:\n{top}\n\nOsoba (wpis w \"persons\"):\n{person}\n\nPrzykład:\n{sample}",
     "sampleLabel": "Moje dane (jedna osoba)",
     "problem": {
       "date": "to nie data \"RRRR-MM-DD\" (od 1900 do dziś)",

@@ -72,7 +72,7 @@
     "noPasswordOpen": "Bez hasła w tej karcie nie da się otworzyć odpowiedzi.",
     "nobody": "Jeszcze nikt się nie zapisał.",
     "noneSent": "Zgłoszenia są, ale usługa nie wydała ich treści: żadne pytanie tego formularza nie należy do grupy, którą czytasz. Poproś o dostęp do grupy, do której trafiają odpowiedzi.",
-    "noneOpened": "Przyszło {count} zapieczętowanych odpowiedzi i żadna się nie otworzyła — dostęp tej grupy nie otwiera tych kopert. Zwykle znaczy to, że wpisy powstały przy innym ustawieniu tej grupy albo pod wcześniejszą wersją strony — takich wpisów nie da się już odzyskać, trzeba je zebrać ponownie.",
+    "noneOpened": "Zapieczętowane odpowiedzi: {count}. Twoja rola ich nie otwiera. Czyta je osoba, która prowadzi zapisy: zapytaj ją. Jeśli to Ty je prowadzisz, wpisy powstały pewnie przy innym ustawieniu tej grupy; wtedy trzeba je zebrać ponownie.",
     "opened": "Otwarto {got} z {sent} odpowiedzi.",
     "shutAreas": "Nie możesz otworzyć odpowiedzi grupy {list} — zostają zamknięte.",
     "restNoMatch": "Reszta nie otwiera się z Twoim dostępem.",

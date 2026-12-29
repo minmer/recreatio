@@ -8,7 +8,7 @@
   },
   "field": {
     "noEpochKey": "Du hast den Schlüssel dieser Epoche nicht.",
-    "noFormKey": "Du hast den Schlüssel des Formularbereichs nicht — die Frage lässt sich nicht versiegeln.",
+    "noFormKey": "Du hast den Schlüssel der Gruppe des Formulars nicht — die Frage lässt sich nicht versiegeln.",
     "sealing": "Frage wird versiegelt…",
     "addFailed": "Die Frage konnte nicht hinzugefügt werden.",
     "addTitle": "Frage hinzufügen",
@@ -19,14 +19,14 @@
     "kindFixed": "Ergibt sich daraus, worum es in der Frage geht.",
     "options": "Möglichkeiten — eine pro Zeile",
     "required": "Erforderlich",
-    "areaHintForm": "Die Antworten gehen in den gewählten Bereich — lesen kann sie nur, wer Zugang dazu hat. Die Frage selbst liegt im Fragenbereich des Formulars.",
-    "areaHint": "Die Frage wird mit dem Schlüssel dieses Bereichs versiegelt — öffentlich lesbar nur, wenn der Bereich öffentlich ist.",
+    "areaHintForm": "Die Antworten gehen in die gewählte Gruppe — lesen kann sie nur, wer Zugang dazu hat. Die Frage selbst liegt in der Gruppe, in der die Fragen des Formulars liegen.",
+    "areaHint": "Die Frage wird mit dem Schlüssel dieser Gruppe versiegelt — öffentlich lesbar nur, wenn die Gruppe öffentlich ist.",
     "adding": "Wird hinzugefügt…",
     "help": "Hinweis unter der Frage (optional)",
     "setByNeed": "Bestimmt die Anforderung „{need}“.",
     "kindChange": "Die Art kannst du nur ändern, solange niemand geantwortet hat.",
     "optionsByNeed": "Möglichkeiten — bestimmt die Anforderung „{need}“ (änderbar in ihren Einstellungen)",
-    "moving": "Die gesammelten Antworten ziehen in den neuen Bereich um.",
+    "moving": "Die gesammelten Antworten ziehen in die neue Gruppe um.",
     "saveMove": "Speichern und Antworten verschieben"
   },
   "who": {
@@ -208,20 +208,20 @@
     "stepWhen": "Schritt „{step}“, wenn {condition}",
     "moduleWhen": "„{name}“ sichtbar, wenn {condition}",
     "module": "Modul",
-    "roleAccess": "Zugang zu ihren Bereichen",
+    "roleAccess": "Zugang zu ihren Gruppen",
     "fillsPerson": "füllt die Person aus — über ihren Link"
   },
   "qarea": {
-    "area": "Bereich",
+    "area": "Gruppe",
     "where": "Wo die Fragen sichtbar sind",
-    "label": "Die Fragen sind sichtbar im Bereich",
+    "label": "Die Fragen sind sichtbar in der Gruppe",
     "public": "„{name}“ — öffentlich: die Fragen liest jeder, der die Seite öffnet.",
-    "private": "„{name}“ — nicht öffentlich: die Fragen liest nur, wer diesen Bereich liest.",
-    "answersTo": "Die Antworten gehen in den Bereich des Formulars „{name}“.",
+    "private": "„{name}“ — nicht öffentlich: die Fragen liest nur, wer diese Gruppe liest.",
+    "answersTo": "Die Antworten gehen in die Gruppe des Formulars „{name}“.",
     "move": "Fragen verschieben",
-    "why": "Die Antworten bleiben immer im Bereich des Formulars. Die Fragen in einen anderen Bereich verschieben kann nur, wer beide Bereiche führt.",
-    "noKey": "Nicht jede Frage lässt sich jetzt lesen — es fehlt der Schlüssel des Bereichs, unter dem sie liegt.",
-    "noOwn": "Das Formular hat noch keinen eigenen Bereich.",
-    "noTarget": "Du hast den Schlüssel des Bereichs nicht, in dem die Fragen sichtbar sein sollen."
+    "why": "Die Antworten bleiben immer in der Gruppe des Formulars. Die Fragen in eine andere Gruppe verschieben kann nur, wer beide Gruppen führt.",
+    "noKey": "Nicht jede Frage lässt sich jetzt lesen — es fehlt der Schlüssel der Gruppe, unter der sie liegt.",
+    "noOwn": "Das Formular hat noch keine eigene Gruppe.",
+    "noTarget": "Du hast den Schlüssel der Gruppe nicht, in der die Fragen sichtbar sein sollen."
   }
 }

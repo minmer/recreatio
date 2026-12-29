@@ -340,6 +340,8 @@ function LearnTab({ trail, learner, cards, go }: { trail: readonly string[]; lea
       {revisions.length === 0 ? (
         <div className="cg-card">
           <p className="wk-hint">{t('cogitaViews.home.noRevisions')}</p>
+          {/* A base without questions is there to be read: the entries stand one press away. */}
+          {cards !== null && cards.length === 0 && <a className={writes ? 'wk-btn wk-btn-line' : 'wk-btn'} href={href('wpisy')} data-read-entries="">{t('cogitaViews.home.readEntries')}</a>}
           {writes && <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(async () => { const made = await lib.saveDoc('revision', REVISION_PRESETS[0].make()); go('nauka', made.id); })}>{t('cogitaViews.home.makeDaily')}</button>}
         </div>
       ) : (

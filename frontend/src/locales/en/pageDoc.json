@@ -1,0 +1,60 @@
+{
+  "notReached": "This could not be loaded just now.",
+  "nothing": "There is nothing to see here at the moment.",
+  "now": "now",
+  "cancelled": "Cancelled",
+  "over": "This has taken place",
+  "after": "How it was",
+  "newWindow": "opens in a new window",
+  "file": "File",
+  "picture": "Picture {n}",
+  "pictures": {
+    "one": "Show {count} picture",
+    "other": "Show all {count} pictures"
+  },
+  "masses": {
+    "title": "Holy Mass",
+    "none": "no Mass",
+    "intentions": "With intentions, and other weeks"
+  },
+  "ahead": {
+    "title": "Ahead of us",
+    "then": "then {day}",
+    "more": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    }
+  },
+  "kinds": {
+    "event": "Ahead of us",
+    "group": "Our groups",
+    "organisation": "Parishes and organisations",
+    "course": "Courses",
+    "school": "Schools",
+    "class": "Classes"
+  },
+  "program": {
+    "title": "Program"
+  },
+  "contact": {
+    "title": "Contact",
+    "map": "Show on the map"
+  },
+  "hours": {
+    "title": "Office hours",
+    "today": "today",
+    "open": "open now",
+    "todayAt": "today {hours}"
+  },
+  "form": {
+    "title": "Sign up",
+    "join": "Sign up",
+    "open": "open",
+    "closed": "Signing up is closed."
+  },
+  "none": {
+    "empty": "There is nothing in it at the moment.",
+    "gone": "This no longer exists.",
+    "unset": "Nothing chosen yet."
+  }
+}

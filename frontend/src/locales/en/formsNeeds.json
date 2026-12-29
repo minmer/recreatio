@@ -106,9 +106,9 @@
     "removing": "Removing the requirement's questions…",
     "stays": "Question {id} stays: {why}.",
     "reading": "Reading the form…",
-    "unread": "Some questions of this form cannot be read — the requirement could duplicate them. Open the form with the key of its area.",
-    "noTarget": "First choose the area the answers go to — without it the requirement's questions will not be created.",
-    "noArea": "The form has no area of its own yet — set it in the “Settings” tab; the requirement's layout and logic lie under its key.",
+    "unread": "Some questions of this form cannot be read — the requirement could duplicate them. Open the form with the key of its group.",
+    "noTarget": "First choose the group the answers go to — without it the requirement's questions will not be created.",
+    "noArea": "The form has no group of its own yet — set it in the “Settings” tab; the requirement's layout and logic lie under that group’s key.",
     "restoring": "Restoring questions…",
     "missing": "Requirement questions not created: {count} — try again or add them by hand.",
     "savingNeeds": "Saving the form's requirements…",
@@ -127,10 +127,10 @@
     "needFailed": "Requirement “{need}”: {why}.",
     "turnedOff": "Requirement “{need}” turned off.",
     "offFailed": "could not turn it off",
-    "mainNoArea": "the main form has no area of its own",
+    "mainNoArea": "the main form has no group of its own",
     "stepNoPassword": "without the password the step cannot be sealed",
     "stepsUnread": "not all steps can be read",
-    "noFormKey": "no key of the form's area",
+    "noFormKey": "no key of the form's group",
     "stepHelp": "The coordinator ticks it off on receiving the signed printout."
   }
 }

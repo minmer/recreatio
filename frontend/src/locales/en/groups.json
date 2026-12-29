@@ -44,6 +44,8 @@
     "what": "What the group gets",
     "roles": "Roles",
     "learns": "learns",
+    "also": "Also an entrance for: {name}",
+    "alsoReads": "Also an entrance for: {name}. They then read the conversation of the group too.",
     "link": {
       "one": "a link to join, valid {count} day",
       "other": "a link to join, valid {count} days"
@@ -58,7 +60,10 @@
     "creating": "Creating…",
     "failed": "The group was not created: {why} Nothing was left behind.",
     "unknown": "an unknown error.",
-    "waits": "waits until someone is responsible for personal data here"
+    "waits": "waits until someone is responsible for personal data here",
+    "talkUnder": "In one of these groups somebody is responsible for the data already. If the new group belongs under it, the conversation starts at once.",
+    "putUnder": "Put it under {name}",
+    "talkNobody": "None of the groups you lead names anybody yet. Create the group, then name who is responsible in its settings."
   },
   "thing": {
     "chat": "a conversation",
@@ -71,7 +76,9 @@
     "title": "The group is ready",
     "links": "Links to join — send each one to the people it is for:",
     "missing": "Not there yet: {what}. The group shows it, and one button adds it.",
-    "open": "Open the group"
+    "open": "Open the group",
+    "leadsLink": "Whoever has this link leads the group: they can change everything and let others in. Send it only to people who are to lead.",
+    "setController": "Name who is responsible"
   },
   "roles": {
     "open": "Who does what",

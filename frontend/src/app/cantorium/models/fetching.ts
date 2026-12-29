@@ -13,6 +13,7 @@
  * - On a phone only what phones use is offered (`settings.ts` `offeredHere`), and the runtime there is the WASM build.
  */
 
+import { forgetOnLeaving } from '../../core/leaving';
 import { detectCaps } from '../engine/caps';
 import { isCached, loadFileFrom, ModelLoadError, onServer, type AccountReader, type Progress, type Source, type Wanted } from './loader';
 import { MODELS, modelById, runtimeFiles, type ModelEntry, type ModelId, type OrtBuild } from './registry';
@@ -282,3 +283,8 @@ export async function usableSet(ids: readonly ModelId[]): Promise<Set<ModelId>> 
   for (const id of ids) if (await usableNow(id, false).catch(() => false)) out.add(id);
   return out;
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  offers.clear(); reach.clear(); tell();
+});

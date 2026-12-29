@@ -1317,9 +1317,9 @@
   },
   "visibility": {
     "wholeBase": "die ganze Basis: Einträge, Fragen samt Antworten, Entwürfe, Wiederholungen und Abläufe",
-    "members": "Mitglieder ihres Bereichs (und die, denen sie einen Link gegeben haben)",
-    "membersNotOpen": "Mitglieder des Bereichs — der Bereich ist öffentlich, aber diese Basis ist noch nicht geöffnet (Einrichten → Wer liest)",
-    "everyone": "alle — der Bereich ist öffentlich, also lesen alle {whole}",
+    "members": "Mitglieder ihrer Gruppe (und die, denen sie einen Link gegeben haben)",
+    "membersNotOpen": "Mitglieder der Gruppe — die Gruppe ist öffentlich, aber diese Basis ist noch nicht geöffnet (Einrichten → Wer liest)",
+    "everyone": "alle — die Gruppe ist öffentlich, also lesen alle {whole}",
     "kind": {
       "kind": "Art",
       "template": "Vorlage",

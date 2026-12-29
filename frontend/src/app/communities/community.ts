@@ -62,6 +62,8 @@ export interface Position {
   readonly learns?: boolean;
   /** Beim Anlegen ein Link zum Beitreten, so viele Tage gültig. */
   readonly link?: { readonly days: number };
+  /** 2026-12-29 — „New group" asks for it with a tick and leaves it out without one (`withOptional`). A community takes it as any other. */
+  readonly optional?: boolean;
   /** Eine Position für ein Paar (jeder der beiden bekommt einen eigenen Link). */
   readonly pair?: boolean;
   readonly assign?: Assign;

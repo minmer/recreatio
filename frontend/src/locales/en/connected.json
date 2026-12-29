@@ -1,0 +1,102 @@
+{
+  "links": {
+    "title": "Goes with this date",
+    "page": "Page of the group",
+    "conversation": "Conversation: {name}",
+    "topic": "Conversation: {name} · topic “{topic}”",
+    "form": "Form: {name}",
+    "leave": "Leave without saving? What you changed here is lost."
+  },
+  "create": {
+    "appointment": "Appointment",
+    "task": "Task",
+    "conversation": "Conversation",
+    "page": "Page",
+    "event": "Event",
+    "group": "Group with conversation and link",
+    "form": "Form",
+    "more": "More…",
+    "blueprint": "Group from a blueprint",
+    "emptyGroup": "Empty group",
+    "course": "Learning course",
+    "school": "School with classes",
+    "import": "Import",
+    "headPlan": "Plan",
+    "headWrite": "Talk and publish",
+    "headGather": "Bring people together",
+    "headRare": "Less often"
+  },
+  "tools": {
+    "title": "More tools",
+    "sub": "Modules, addresses, data transfer and the like",
+    "intro": "Things you need only now and then.",
+    "modules": "Every module of your pages and forms",
+    "addresses": "Web addresses and domains of your pages",
+    "lamps": "Signal lamps over Bluetooth",
+    "transfer": "Move data from the older version",
+    "learnOnly": "A small view for learning only",
+    "sprawy": "Reports and questions that wait for your decision"
+  },
+  "account": {
+    "storageSub": "Copies and files this device keeps",
+    "aiSub": "Read-only access for your own assistant",
+    "importSub": "Bring in a file from your assistant"
+  },
+  "keys": {
+    "people": {
+      "one": "{count} person waits to be let in: {name}",
+      "other": "{count} people wait to be let in: {name}"
+    },
+    "places": "People wait to be let in: {name}",
+    "locked": "Your key is not open here. Sign in again with your password.",
+    "noRole": "Your account holds no role here that can hand over the key. Another leader has to.",
+    "noOpen": "This device cannot open their place. Another leader of the group has to.",
+    "failed": "It did not work: {why}"
+  },
+  "remarks": {
+    "count": {
+      "one": "{count} open remark",
+      "other": "{count} open remarks"
+    },
+    "title": "Open remarks",
+    "empty": "No open remarks.",
+    "goTo": "Show the entry",
+    "noText": "No text"
+  },
+  "calendar": {
+    "archived": {
+      "one": "{count} archived calendar",
+      "other": "{count} archived calendars"
+    },
+    "restore": "Bring back",
+    "restoreFailed": "The calendar could not be brought back.",
+    "pickFor": "Which calendar is the import for?",
+    "noneFor": "You need a calendar you can write in. Make one first under “Calendars”."
+  },
+  "place": {
+    "nav": {
+      "time": "Calendar",
+      "messages": "Messages",
+      "people": "People",
+      "groups": "Groups"
+    },
+    "calendar": "Calendar",
+    "tasks": "Tasks",
+    "bookings": "Bookings",
+    "masses": "Masses",
+    "chat": "Chats",
+    "sms": "SMS",
+    "everybody": "Everybody",
+    "phone": "Phone",
+    "register": "Register",
+    "all": "All groups",
+    "communities": "Communities",
+    "roles": "Roles"
+  },
+  "requests": {
+    "count": {
+      "one": "{count} asks to be let in",
+      "other": "{count} ask to be let in"
+    }
+  }
+}

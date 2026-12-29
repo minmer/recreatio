@@ -258,7 +258,7 @@ function makeFrame(): Frame {
   let react: Root | null = null;
   try {
     react = createRoot(chrome);
-    void import('./StageChrome').then((m) => { react?.render(createElement(m.StageChrome, { tools })); }, () => undefined);
+    void import('./StageChrome').then((m) => { /* Closed again before this part arrived. */ if (S.frame?.root === root) react?.render(createElement(m.StageChrome, { tools })); }, () => undefined);
   } catch { react = null; }
   return { host, root, head, chrome, slots, own, tools, places, dock, react, release: null };
 }

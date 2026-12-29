@@ -44,6 +44,8 @@
     "what": "Was die Gruppe bekommt",
     "roles": "Rollen",
     "learns": "lernt",
+    "also": "Auch ein Eingang für: {name}",
+    "alsoReads": "Auch ein Eingang für: {name}. Sie lesen dann auch das Gespräch der Gruppe mit.",
     "link": {
       "one": "ein Link zum Beitreten, {count} Tag gültig",
       "other": "ein Link zum Beitreten, {count} Tage gültig"
@@ -58,7 +60,10 @@
     "creating": "Wird angelegt …",
     "failed": "Die Gruppe wurde nicht angelegt: {why} Es ist nichts zurückgeblieben.",
     "unknown": "ein unbekannter Fehler.",
-    "waits": "wartet, bis hier jemand für die persönlichen Daten verantwortlich ist"
+    "waits": "wartet, bis hier jemand für die persönlichen Daten verantwortlich ist",
+    "talkUnder": "In einer dieser Gruppen ist schon jemand für die Daten verantwortlich. Gehört die neue Gruppe darunter, beginnt das Gespräch sofort.",
+    "putUnder": "Unter {name} legen",
+    "talkNobody": "In keiner Gruppe, die du leitest, ist schon jemand dafür festgelegt. Leg die Gruppe an und bestimme es danach in ihren Einstellungen."
   },
   "thing": {
     "chat": "ein Gespräch",
@@ -71,7 +76,9 @@
     "title": "Die Gruppe ist da",
     "links": "Links zum Beitreten — schick jeden an die, für die er ist:",
     "missing": "Noch nicht da: {what}. Die Gruppe zeigt es, und ein Knopf holt es nach.",
-    "open": "Gruppe öffnen"
+    "open": "Gruppe öffnen",
+    "leadsLink": "Wer diesen Link hat, leitet die Gruppe: Er oder sie kann alles ändern und andere aufnehmen. Schick ihn nur an Menschen, die leiten sollen.",
+    "setController": "Festlegen, wer verantwortlich ist"
   },
   "roles": {
     "open": "Wer was tut",

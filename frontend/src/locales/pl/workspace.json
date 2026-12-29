@@ -1,5 +1,30 @@
 {
+  "way": {
+    "ahead": "Przed nami",
+    "noneAhead": "W najbliższych trzech miesiącach nie ma terminu.",
+    "label": "Dziś",
+    "here": "Jesteś tutaj",
+    "until": "do {time}",
+    "nextStop": "Następny postój {far}",
+    "running": "Właśnie trwa",
+    "restFree": "Reszta dnia jest wolna",
+    "tomorrowFree": "Nic zaplanowanego",
+    "moreToday": {
+      "one": "dziś jeszcze {count} termin",
+      "few": "dziś jeszcze {count} terminy",
+      "many": "dziś jeszcze {count} terminów",
+      "other": "dziś jeszcze {count} terminu"
+    },
+    "moreThen": {
+      "one": "i jeszcze {count}",
+      "few": "i jeszcze {count}",
+      "many": "i jeszcze {count}",
+      "other": "i jeszcze {count}"
+    },
+    "groups": "Twoje szlaki"
+  },
   "alert": {
+    "keys": {"label":"Czekają na wpuszczenie","says":"Osoby, którym aplikacja nie mogła przekazać klucza."},
     "forms": {
       "label": "Nowe zgłoszenia",
       "says": "Ktoś wysłał formularz — do przejrzenia."
@@ -34,7 +59,7 @@
     },
     "duties": {
       "label": "Sprawy do decyzji",
-      "says": "Administrator danych, zgłoszenia treści, prośby o miejsce na liście wydarzeń."
+      "says": "Administrator danych, skargi na treść, prośby o miejsce na liście wydarzeń."
     },
     "records": {
       "label": "Wpisy do przyjęcia",
@@ -105,9 +130,9 @@
     "completeData": "uzupełnij dane",
     "pageNobody": "Strona {page}: nikt nie odpowiada za treść",
     "pickArea": "wskaż grupę",
-    "reports": "Zgłoszenia treści",
+    "reports": "Skargi na treść",
     "toDecide": "{count} do decyzji",
-    "blocked": "Zablokowano po zgłoszeniu: {what}",
+    "blocked": "Zablokowano po skardze: {what}",
     "yourContent": "Twoja treść",
     "objectUntil": "odwołanie do {date}",
     "objectSent": "odwołanie wysłane",
@@ -188,10 +213,10 @@
       "label": "tylko informacja z eksportu: nazwa rodzaju (import jej nie zmienia)"
     },
     "usageTitle": "Jak aplikacja używa tych danych",
-    "usage": "- Czytają to dwa miejsca: dzwonek (lista i liczba) i lista „Czeka na Ciebie” — na stronie Teraz i w przeglądzie każdego obszaru. Oba pokazują rodzaje w tej kolejności i pomijają wyłączone.\n- Liczba przy dzwonku sumuje tylko włączone rodzaje, które się w niej liczą („Liczy się przy dzwonku”).\n- Przegląd obszaru bierze z listy tylko to, co należy do tego obszaru i obszarów w nim; zadania, dołączenia przez link i powtórki stoją tylko na stronie Teraz i w dzwonku, a „Terminy dziś” — tylko na stronach (dzwonek ich nie wczytuje).\n- Same liczby przychodzą z jednego zapytania o nowości — z tego, do czego masz dostęp. Ustawienie ich nie zmienia, niczego nie oznacza jako przejrzane i nie dotyczy innych osób.\n- Powiadomienia systemowe każde urządzenie ustawia osobno („Na tym urządzeniu”) — rodzaj wyłączony tutaj może się tam nadal zgłaszać.",
+    "usage": "- Czytają to dwa miejsca: dzwonek (lista i liczba) i lista „Czeka na Ciebie” — na stronie Teraz i w przeglądzie każdej grupy. Oba pokazują rodzaje w tej kolejności i pomijają wyłączone.\n- Liczba przy dzwonku sumuje tylko włączone rodzaje, które się w niej liczą („Liczy się przy dzwonku”).\n- Przegląd grupy bierze z listy tylko to, co należy do tej grupy i jej podgrup; zadania, dołączenia przez link i powtórki stoją tylko na stronie Teraz i w dzwonku, a „Terminy dziś” — tylko na stronach (dzwonek ich nie wczytuje).\n- Same liczby przychodzą z jednego zapytania o nowości — z tego, do czego masz dostęp. Ustawienie ich nie zmienia, niczego nie oznacza jako przejrzane i nie dotyczy innych osób.\n- Powiadomienia systemowe każde urządzenie ustawia osobno („Na tym urządzeniu”) — rodzaj wyłączony tutaj może się tam nadal zgłaszać.",
     "title": "Widok — powiadomienia jako JSON (\"{format}\", wersja {version})",
     "short": "Widok (powiadomienia)",
-    "text": "Co pokazuje dzwonek i lista „Czeka na Ciebie” na stronie Teraz (i w przeglądzie obszaru) — które rodzaje i w jakiej kolejności. Ustawienie należy do konta (zapieczętowane w przeglądarce) i działa na każdym urządzeniu. W aplikacji: „Powiadomienia” (dzwonek → „Ustawienia” albo Teraz → „Czeka na Ciebie” → „Ustaw”, #/workspace/account/widok) → „Powiadomienia jako JSON”.\nUkład strony Teraz i przeglądu obszaru jest stały (od 2026-10-16): nie ma własnych widoków, części ani sposobów wyświetlania do ustawienia — nie ma ich więc w tym formacie. Ustawienia „Na tym urządzeniu” (powiadomienia systemowe) każde urządzenie ma własne — też poza formatem.\nCo robi import:\n- Najpierw pokazuje plan (nowa kolejność, co się włączy, co wyłączy); zapisuje dopiero po „Importuj”.\n- Rodzaje z dokumentu stają na początku listy, w jego kolejności; \"on\" włącza albo wyłącza. Rodzaje, których w dokumencie nie ma, stoją za nimi — w dotychczasowej kolejności, włączone albo wyłączone jak dotąd. Wystarczy więc podać te, które mają być na górze.\n- Nieznany rodzaj i powtórzony rodzaj — ostrzeżenie, pominięte. Niczego nie usuwa; nowych rodzajów nie tworzy (zna je aplikacja).\nZwróć JEDEN obiekt JSON, bez komentarzy.\n\nDokument:\n{top}\n\nPozycja (wpis w \"alerts\"):\n{alert}\n\nRodzaje (\"kind\"), w kolejności domyślnej:\n{kinds}\n\nPrzykład (kancelaria: zgłoszenia i rezerwacje na górze, powtórki wyłączone):\n{sample}",
+    "text": "Co pokazuje dzwonek i lista „Czeka na Ciebie” na stronie Teraz (i w przeglądzie grupy) — które rodzaje i w jakiej kolejności. Ustawienie należy do konta (zapieczętowane w przeglądarce) i działa na każdym urządzeniu. W aplikacji: „Powiadomienia” (dzwonek → „Ustawienia” albo Teraz → „Czeka na Ciebie” → „Ustaw”, #/workspace/account/widok) → „Powiadomienia jako JSON”.\nUkład strony Teraz i przeglądu grupy jest stały (od 2026-10-16): nie ma własnych widoków, części ani sposobów wyświetlania do ustawienia — nie ma ich więc w tym formacie. Ustawienia „Na tym urządzeniu” (powiadomienia systemowe) każde urządzenie ma własne — też poza formatem.\nCo robi import:\n- Najpierw pokazuje plan (nowa kolejność, co się włączy, co wyłączy); zapisuje dopiero po „Importuj”.\n- Rodzaje z dokumentu stają na początku listy, w jego kolejności; \"on\" włącza albo wyłącza. Rodzaje, których w dokumencie nie ma, stoją za nimi — w dotychczasowej kolejności, włączone albo wyłączone jak dotąd. Wystarczy więc podać te, które mają być na górze.\n- Nieznany rodzaj i powtórzony rodzaj — ostrzeżenie, pominięte. Niczego nie usuwa; nowych rodzajów nie tworzy (zna je aplikacja).\nZwróć JEDEN obiekt JSON, bez komentarzy.\n\nDokument:\n{top}\n\nPozycja (wpis w \"alerts\"):\n{alert}\n\nRodzaje (\"kind\"), w kolejności domyślnej:\n{kinds}\n\nPrzykład (kancelaria: zgłoszenia i rezerwacje na górze, powtórki wyłączone):\n{sample}",
     "kind": "{label}: {says}",
     "kindCounts": "{label}: {says} Liczy się przy dzwonku.",
     "sampleLabel": "Kancelaria: zgłoszenia i rezerwacje na górze",
@@ -334,7 +359,7 @@
     "insideOptional": "Wewnątrz grupy (opcjonalnie)",
     "inside": "Wewnątrz grupy",
     "standalone": "— samodzielny —",
-    "pageUnder": "Strona z formularzem — pod adresem",
+    "pageUnder": "Strona z formularzem, od razu widoczna dla wszystkich — pod adresem",
     "noPage": "— bez strony (dodasz formularz później) —",
     "slugFallback": "wydarzenie",
     "start": "Początek",

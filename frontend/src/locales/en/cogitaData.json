@@ -1317,9 +1317,9 @@
   },
   "visibility": {
     "wholeBase": "the whole base: entries, questions together with their answers, drafts, revisions and flows",
-    "members": "members of its area (and those they gave a link to)",
-    "membersNotOpen": "members of the area — the area is public, but this base is not open yet (Set up → Who reads)",
-    "everyone": "everyone — the area is public, so everyone reads {whole}",
+    "members": "members of its group (and those they gave a link to)",
+    "membersNotOpen": "members of the group — the group is public, but this base is not open yet (Set up → Who reads)",
+    "everyone": "everyone — the group is public, so everyone reads {whole}",
     "kind": {
       "kind": "kind",
       "template": "template",

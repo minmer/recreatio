@@ -7,9 +7,10 @@
  * `collectionSetFiles.ts`.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useT } from '../core/i18n';
+import { letGo, useHeld } from '../importPage/held';
 import { WorkspaceError } from '../core/session';
 import type { Me } from '../core/me';
 import type { AreaRow } from '../areas/area';
@@ -132,6 +133,16 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
     } catch (e) { setErrors([e instanceof Error ? e.message : String(e)]); } finally { setBusy(false); setStage(''); }
   };
 
+  /* A set from the import page: opened here, read as if its file had been chosen. */
+  const held = useHeld();
+  const fold = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (held?.id !== 'collection-set' || busy) return;
+    letGo(held);
+    if (fold.current !== null) fold.current.open = true;
+    void choose([new File([held.text], 'set.json', { type: 'application/json' })], false); // i18n-ignore: file name
+  }, [held, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const plan = async (from: Loaded) => {
     setBusy(true); setDone(null); setFailed(null); setStage(t('collectionSet.ui.planning'));
     try {
@@ -192,7 +203,7 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
   const fits = preview === null || preview.said.parts.every((x) => need(x)?.fits !== false);
 
   return (
-    <details className="wk-fold lib-set-import" data-collection-set="">
+    <details ref={fold} className="wk-fold lib-set-import" data-collection-set="">
       <summary>{t('collectionSet.ui.title')}</summary>
       <div className="lib-fold-body">
       <p className="wk-note">{t('collectionSet.ui.lede')}</p>

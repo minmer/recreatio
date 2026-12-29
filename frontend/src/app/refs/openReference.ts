@@ -4,6 +4,7 @@
  * and its words. Reading only, over whatever way this browser has into the collection, a visitor's too; opened once per tab.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
 import { appLang, type Lang } from '../core/i18n';
 import { containerPath } from '../library/library';
 import { originOf, refLabel, segText, workSegs } from '../library/libraryCite';
@@ -153,3 +154,8 @@ export async function openReference(ref: string, options: OpenReferenceOptions):
     return missing('closed');
   }
 }
+
+/* Leaving the account (core/leaving.ts). */
+forgetOnLeaving(() => {
+  openedBases.clear();
+});

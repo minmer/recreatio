@@ -2,9 +2,9 @@
   "ctx": {
     "locked": "The key is locked — unlock it with your password.",
     "noPerson": "The account does not manage any person yet.",
-    "roleCannot": "You cannot create an area with this role — choose another.",
+    "roleCannot": "You cannot create a group with this role — choose another.",
     "archiveArea": "SMS archive",
-    "noAreaKey": "You don't have the key of this area."
+    "noAreaKey": "You don't have the key of this group."
   },
   "reading": {
     "copiedOne": "Message copied.",
