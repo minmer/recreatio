@@ -711,6 +711,21 @@ internal static class ReviewChecks
             ("get_import_format", "orbis-world, orbis-region, orbis-tower, guide-orbis, ")
         ];
 
+        /// <summary>Renamed on purpose, 2026-12-29: people read "grupa", never "obszar". Exactly this title of exactly this tool.</summary>
+        private static readonly (string Tool, string Now, string Then) Renamed = ("get_access_overview", "Udostępnione grupy", "Udostępnione obszary");
+
+        /// <summary>The same renaming in two sentences: with the old words they must be the ones of the commit before.</summary>
+        private static string OldWords(string said) => said
+            .Replace("w mojej własnej grupie", "w moim własnym obszarze", StringComparison.Ordinal)
+            .Replace("nie prowadzi już grupy", "nie prowadzi już obszaru", StringComparison.Ordinal);
+
+        private static void RenameBack(JsonNode tool, List<string> different)
+        {
+            var places = new[] { tool, tool["annotations"] }.Where(x => x?["title"]?.GetValue<string>() == Renamed.Now).ToList();
+            if (places.Count == 0) different.Add($"{Renamed.Tool}: the new title is not there");
+            foreach (var place in places) place!["title"] = Renamed.Then;
+        }
+
         /// <summary>
         /// AGAINST THE COMMIT BEFORE (<c>403d21ef3</c>): names, order, titles, descriptions, schemas and annotations of its tools, its instructions and its answers
         /// to calls that fail, kept in a file its own build wrote. Not against what the present code makes by itself.
@@ -729,12 +744,15 @@ internal static class ReviewChecks
                     var text = b?.ToJsonString() ?? "null";
                     foreach (var (tool, added) in Added.Where(x => x.Tool == name))
                         if (text.Split(added).Length == 2) text = text.Replace(added, "", StringComparison.Ordinal); else different.Add($"{name}: what was to be added is not there once");
-                    if (!JsonNode.DeepEquals(a, JsonNode.Parse(text))) different.Add(name);
+                    var renamed = JsonNode.Parse(text);
+                    if (name == Renamed.Tool && renamed is not null) RenameBack(renamed, different);
+                    if (!JsonNode.DeepEquals(a, renamed)) different.Add(name);
                 }
                 check(then.Count == 36 && different.Count == 0, $"tools: all 36 of the commit before, in its order, with its words and schemas; only the named additions {string.Join(", ", different)}");
             }
 
             var said = JsonNode.Parse(await RpcAsync(http!, tokens[0], "initialize", new { protocolVersion = "2025-06-18", capabilities = new { }, clientInfo = new { name = "zz", version = "1" } }))!["result"]!["instructions"]!.GetValue<string>();
+            said = OldWords(said);
             var orbisWords = Regex.Matches(said, "Orbis is a separate, newer kind of learning world .*? one region or tower at a time\\. ");
             var without = orbisWords.Count == 1 ? said.Replace(orbisWords[0].Value, "", StringComparison.Ordinal) : said;
             check(without.Split("an Orbis world, ").Length == 2 && without.Replace("an Orbis world, ", "", StringComparison.Ordinal) == Before.GetProperty("instructions").GetString(), "instructions: those of the commit before, one paragraph and three words added");
@@ -745,7 +763,7 @@ internal static class ReviewChecks
                 var now = JsonNode.Parse(await RpcAsync(plainHttp!, null, "tools/call", new { name = one.GetProperty("tool").GetString(), arguments = one.GetProperty("arguments") }));
                 var text = now?["result"]?["content"]?[0]?["text"];
                 /* An unexpected fault also names the number to find it by. */
-                if (text is not null) now!["result"]!["content"]![0]!["text"] = Regex.Replace(text.GetValue<string>(), " Trace: [0-9a-f]{12}$", "");
+                if (text is not null) now!["result"]!["content"]![0]!["text"] = OldWords(Regex.Replace(text.GetValue<string>(), " Trace: [0-9a-f]{12}$", ""));
                 check(JsonNode.DeepEquals(then, now), $"answers: {one.GetProperty("tool").GetString()} fails in the words of the commit before");
             }
         }

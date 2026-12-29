@@ -394,7 +394,7 @@ public static partial class Library
             await Fail(ctx, StatusCodes.Status400BadRequest, "Wpis przenosi się z biblioteki do biblioteki, z bazy wiedzy do bazy wiedzy albo ze skryptorium do skryptorium.");
             return;
         }
-        if (body.Epoch < 1 || body.Epoch > target.Value.CurrentEpoch) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru."); return; }
+        if (body.Epoch < 1 || body.Epoch > target.Value.CurrentEpoch) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy."); return; }
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         int? version = null;

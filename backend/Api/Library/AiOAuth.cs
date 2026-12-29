@@ -313,7 +313,7 @@ public static class AiOAuth
         foreach (var secret in secrets)
         {
             if (await AiMcpConnections.LinkOfLeaderAsync(db, connection, who.Value.AccountId, secret, ctx.RequestAborted) is not Guid accessId)
-                return Results.Json(new { error = "Jeden z wybranych linków nie działa albo nie prowadzisz jego obszaru." }, statusCode: 403);
+                return Results.Json(new { error = "Jeden z wybranych linków nie działa albo nie prowadzisz jego grupy." }, statusCode: 403);
             links.Add((accessId, secret));
             if (reviewSecrets.Contains(secret)) review.Add(accessId);
         }

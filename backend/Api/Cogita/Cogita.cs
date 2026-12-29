@@ -162,14 +162,14 @@ public static partial class Cogita
         if (!Blob(one.Sealed, MaxBatch, out var sealedBytes) || sealedBytes.Length < 32) return (null, "Pakiet odpowiedzi może mieć najwyżej 512 kB.");
         if (!Blob(one.KeyForHolder, MaxKey, out var forHolder)) return (null, "Brakuje klucza dla uczącego się.");
         byte[]? forArea = null;
-        if (!string.IsNullOrEmpty(one.KeyForArea) && !Blob(one.KeyForArea, MaxKey, out forArea)) return (null, "Nieczytelny klucz dla obszaru.");
+        if (!string.IsNullOrEmpty(one.KeyForArea) && !Blob(one.KeyForArea, MaxKey, out forArea)) return (null, "Nieczytelny klucz dla grupy.");
         Guid? holder = null;
         if (!seat)
         {
             if (!Guid.TryParse(one.HolderRoleId, out var role)) return (null, "Czyje to odpowiedzi?");
             holder = role;
         }
-        if (one.AreaEpoch is < 0 || (one.AreaEpoch is not null && forArea is null)) return (null, "Nieczytelny klucz dla obszaru.");
+        if (one.AreaEpoch is < 0 || (one.AreaEpoch is not null && forArea is null)) return (null, "Nieczytelny klucz dla grupy.");
         return (new Batch(id, library, area, kind, sealedBytes, forHolder, forArea, holder, one.AreaEpoch), null);
     }
 
@@ -320,12 +320,12 @@ public static partial class Cogita
             }
             if (!await Reads(batch.AreaId) && !await InsideAsync(connection, batch.AreaId, Reads, ctx.RequestAborted))
             {
-                await RefuseArea(ctx, "Postępy zapisuje się w obszarze, który czytasz (albo w obszarze z przyjęciami wewnątrz niego).");
+                await RefuseArea(ctx, "Postępy zapisuje się w grupie, którą czytasz (albo w jej podgrupie z przyjęciami).");
                 return;
             }
             if (batch.AreaEpoch is not null && !await Schema.LearnEpochAsync(connection, ctx.RequestAborted))
             {
-                await RefuseArea(ctx, "Odpowiedzi do obszaru osoby przyjmie usługa po migracji 0136.");
+                await RefuseArea(ctx, "Odpowiedzi do własnej grupy osoby przyjmie usługa po migracji 0136.");
                 return;
             }
             if (batch.Kind == "run" && !await Schema.LearnRunAsync(connection, ctx.RequestAborted))
@@ -548,7 +548,7 @@ public static partial class Cogita
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -874,12 +874,12 @@ public static partial class Cogita
             if (!await SeatStoresAsync(connection, seat.Value, batch.AreaId, ctx.RequestAborted)
                 && !await InsideAsync(connection, batch.AreaId, (above) => SeatStoresAsync(connection, seat.Value, above, ctx.RequestAborted), ctx.RequestAborted))
             {
-                await RefuseArea(ctx, "Postępy zapisuje się w obszarze Twojej grupy (albo w obszarze z przyjęciami wewnątrz niej).");
+                await RefuseArea(ctx, "Postępy zapisuje się w Twojej grupie (albo w jej podgrupie z przyjęciami).");
                 return;
             }
             if (batch.AreaEpoch is not null && !await Schema.LearnEpochAsync(connection, ctx.RequestAborted))
             {
-                await RefuseArea(ctx, "Odpowiedzi do obszaru osoby przyjmie usługa po migracji 0136.");
+                await RefuseArea(ctx, "Odpowiedzi do własnej grupy osoby przyjmie usługa po migracji 0136.");
                 return;
             }
             if (batch.Kind == "run" && !await Schema.LearnRunAsync(connection, ctx.RequestAborted))

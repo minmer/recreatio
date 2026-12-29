@@ -104,7 +104,7 @@ public static partial class Bookings
 
         if (!Guid.TryParse(body.ResourceId, out var id) || !Guid.TryParse(body.AreaId, out var areaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny zasób albo obszar.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny zasób albo grupa.");
             return;
         }
 
@@ -112,7 +112,7 @@ public static partial class Bookings
 
         if (!await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -241,7 +241,7 @@ public static partial class Bookings
 
                 var up = await ResourceAsync(connection, p, ct);
                 if (up is null || up.AreaId != was.AreaId)
-                    return (null, "Zasób nadrzędny musi być w tym samym obszarze.");
+                    return (null, "Zasób nadrzędny musi być w tej samej grupie.");
 
                 parent = p;
             }
@@ -259,7 +259,7 @@ public static partial class Bookings
                 cmd.Parameters.AddWithValue("@c", c);
 
                 if (await cmd.ExecuteScalarAsync(ct) is not Guid area || area != was.AreaId)
-                    return (null, "Kalendarz musi należeć do tego samego obszaru.");
+                    return (null, "Kalendarz musi należeć do tej samej grupy.");
 
                 calendar = c;
             }

@@ -112,8 +112,12 @@ public static partial class Tasks
     /// </summary>
     private static async Task ListAsync(HttpContext ctx, Db db, string? from, string? to, Guid? chat)
     {
-        var who = await Auth.WhoAsync(ctx, db);
-        if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        /*
+         * 2026-12-29 — an account, or the links with access in this browser (`Caller`), as in the agenda: a link reads the
+         * tasks of the areas it reads. Reading only — every change of a task still asks for an account.
+         */
+        var caller = await Callers.OfAsync(ctx, db);
+        if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
         if (!Calendar.Window(from, to, out var since, out var till))
         {
@@ -123,14 +127,25 @@ public static partial class Tasks
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var held = await Agenda.HeldAreasAsync(connection, who.Value.AccountId, ctx.RequestAborted);
+        var held = await Agenda.HeldAreasAsync(connection, caller.Roles, ctx.RequestAborted);
+        if (caller.ByLinks)
+        {
+            var read = new List<Guid>();
+            foreach (var area in held)
+                if (await Area.MayAsync(connection, caller, area, Capability.Read, ctx.RequestAborted)) read.Add(area);
+            held = read;
+        }
         var tasks = new List<Stored>();
 
         if (held.Count > 0)
         {
             var names = string.Join(", ", held.Select((_, i) => $"@h{i}"));
+            /* A link does not read the conversation with ONE person (`Chat.LinkReadable`) — nor a task made out of it, whose title is a sentence from there. */
+            var linked = caller.ByLinks
+                ? $"AND (chat_id IS NULL OR chat_id IN (SELECT c.id FROM app.chat c WHERE c.kind IN ({string.Join(", ", Chat.LinkReadable.Select(k => $"N'{k}'"))})))"
+                : "";
             await using var cmd = new SqlCommand(
-                $"SELECT {Columns} FROM app.task WHERE archived_at IS NULL AND area_id IN ({names}) {(chat is null ? "" : "AND chat_id = @chat")} ORDER BY created_at;",
+                $"SELECT {Columns} FROM app.task WHERE archived_at IS NULL AND area_id IN ({names}) {(chat is null ? "" : "AND chat_id = @chat")} {linked} ORDER BY created_at;",
                 connection);
             for (var i = 0; i < held.Count; i++) cmd.Parameters.AddWithValue($"@h{i}", held[i]);
             if (chat is not null) cmd.Parameters.AddWithValue("@chat", chat.Value);

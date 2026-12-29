@@ -1,8 +1,12 @@
 using Api;
 
 var checks = 0;
+/* CHECKS_TO_THE_END=1: every failure is named and the rest still runs; it ends as failed all the same. */
+var toTheEnd = Environment.GetEnvironmentVariable("CHECKS_TO_THE_END") == "1";
+var failures = new List<string>();
 void Check(bool condition, string message)
 {
+    if (!condition && toTheEnd) { failures.Add(message); Console.WriteLine($"FAILED {message}"); return; }
     if (!condition) throw new InvalidOperationException(message);
     checks++;
 }
@@ -177,6 +181,9 @@ await PageFileSealChecks.RunAsync(Check);
 await WhereChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 3: the group window — its history only for who leads it, people by link (§17.3). */
 await GroupChecks.RunAsync(Check);
+await EntranceChecks.RunAsync(Check);
+/* 2026-12-29 — saving the parts of a page says on which parts the change was made. */
+await PageMarkChecks.RunAsync(Check);
 /* 2026-12-25 — joint 5 of the common goal: "own keys". */
 await OwnKeysChecks.RunAsync(Check);
 /* 2026-12-25 (0151) — my own notes and forgetting (Library & Scriptorium, package 5). */
@@ -195,4 +202,5 @@ await ReviewChecks.RunAsync(Check);
 await CalendarPeopleChecks.RunAsync(Check);
 /* 2026-12-25 — a group in one go: area, roles, keys, link, calendar, chat, setup in one transaction (Groups.cs). */
 await GroupCreateChecks.RunAsync(Check);
+if (failures.Count > 0) { Console.WriteLine($"{failures.Count} FAILED, {checks} passed."); Environment.Exit(1); }
 Console.WriteLine($"Passed {checks} chat authorization, scheduling and availability checks.");

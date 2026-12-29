@@ -97,7 +97,7 @@ public static partial class Chat
                 : await ModeratesAsync(connection, chat, mine, ctx.RequestAborted));
         if (!may)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Rozmowę usuwa ktoś, kto prowadzi jej obszar.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Rozmowę usuwa ktoś, kto prowadzi jej grupę.");
             return;
         }
 

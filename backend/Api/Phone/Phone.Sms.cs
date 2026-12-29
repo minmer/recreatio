@@ -198,7 +198,7 @@ public static partial class Phone
         if (allowed is null) return;
         if (body.Epoch < 1 || body.Epoch > allowed.Value.CurrentEpoch)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 
@@ -215,7 +215,7 @@ public static partial class Phone
             {
                 var owner = reader.GetGuid(0);
                 await reader.DisposeAsync();
-                if (owner != areaId) { await Fail(ctx, StatusCodes.Status409Conflict, "Ta paczka należy do innego obszaru."); return; }
+                if (owner != areaId) { await Fail(ctx, StatusCodes.Status409Conflict, "Ta paczka należy do innej grupy."); return; }
                 await ctx.Response.WriteAsJsonAsync(new { batchId = Ids.ToText(id), stored = false });
                 return;
             }
@@ -225,7 +225,7 @@ public static partial class Phone
             {
                 await reader.DisposeAsync();
                 ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
-                await ctx.Response.WriteAsJsonAsync(new { error = "Archiwum SMS tego obszaru jest pełne (100 MB).", verdict = "full" });
+                await ctx.Response.WriteAsJsonAsync(new { error = "Archiwum SMS tej grupy jest pełne (100 MB).", verdict = "full" });
                 return;
             }
         }
@@ -278,7 +278,7 @@ public static partial class Phone
             if (!IdOf(text, out var id)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator."); return; }
             if (!wanted.Contains(id)) wanted.Add(id);
         }
-        if (wanted.Count > MaxArchiveQuery) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Najwyżej {MaxArchiveQuery} obszarów naraz."); return; }
+        if (wanted.Count > MaxArchiveQuery) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Najwyżej {MaxArchiveQuery} grup naraz."); return; }
 
         var archives = new List<object>();
         if (wanted.Count > 0)

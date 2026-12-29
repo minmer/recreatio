@@ -91,7 +91,7 @@ public static partial class Agenda
             }
         }
 
-        throw new InvalidOperationException("Terminarz obszaru nie powstał.");
+        throw new InvalidOperationException("Terminarz grupy nie powstał.");
     }
 
     /// <summary>
@@ -109,7 +109,7 @@ public static partial class Agenda
         {
             if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Write, ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma — albo nie możesz w nim pisać.");
+                await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma — albo nie możesz w niej pisać.");
                 return;
             }
 
@@ -131,7 +131,7 @@ public static partial class Agenda
     internal static async Task<List<Guid>> HeldAreasAsync(SqlConnection connection, Guid accountId, CancellationToken ct) =>
         await HeldAreasAsync(connection, await Workspace.RolesOfAsync(connection, accountId, ct), ct);
 
-    private static async Task<List<Guid>> HeldAreasAsync(SqlConnection connection, List<Workspace.RoleRow> mine, CancellationToken ct)
+    internal static async Task<List<Guid>> HeldAreasAsync(SqlConnection connection, List<Workspace.RoleRow> mine, CancellationToken ct)
     {
         if (mine.Count == 0) return [];
 

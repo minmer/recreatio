@@ -33,7 +33,7 @@ public sealed class ApiErrorMiddleware(RequestDelegate next, ILogger<ApiErrorMid
             context.Response.Headers.CacheControl = "no-store";
             await context.Response.WriteAsJsonAsync(new
             {
-                error = $"{(nothingSaved ? "Nic nie zapisano. " : "")}{fault?.Said ?? "Błąd usługi."} Spróbuj ponownie. Kod zgłoszenia: {context.TraceIdentifier}",
+                error = $"{(nothingSaved ? "Nic nie zapisano. " : "")}{fault?.Said ?? "Błąd usługi."} Spróbuj ponownie. Kod błędu: {context.TraceIdentifier}",
                 traceId = context.TraceIdentifier,
                 code = fault?.Code,
                 nothingSaved

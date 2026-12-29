@@ -109,7 +109,7 @@ public static partial class Area
             if (key.Length != KeySize)
             {
                 await Fail(ctx, StatusCodes.Status400BadRequest,
-                    "Żeby otworzyć obszar, trzeba podać jego klucz epoki (32 bajty).");
+                    "Żeby otworzyć grupę, trzeba podać jej klucz epoki (32 bajty).");
                 return;
             }
         }
@@ -118,7 +118,7 @@ public static partial class Area
 
         if (!await MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -135,7 +135,7 @@ public static partial class Area
         if (level != "none" && await Controllers.OfAreaAsync(connection, id, ctx.RequestAborted) is null)
         {
             await Fail(ctx, StatusCodes.Status409Conflict,
-                "Obszar może być jawny dopiero wtedy, gdy ktoś odpowiada za jego dane — wpisz administratora danych w ustawieniach obszaru.");
+                "Grupa może być jawna dopiero wtedy, gdy ktoś odpowiada za jej dane — wpisz administratora danych w ustawieniach grupy.");
             return;
         }
 
@@ -212,7 +212,7 @@ public static partial class Area
 
         if (!await MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -408,15 +408,15 @@ public static partial class Area
         if (outcome == DropOutcome.NotAllowed)
         {
             await Fail(ctx, StatusCodes.Status403Forbidden,
-                "Kogoś innego z obszaru usuwa tylko ten, kto go prowadzi. Sam odejść możesz zawsze.");
+                "Kogoś innego z grupy usuwa tylko ten, kto ją prowadzi. Sam odejść możesz zawsze.");
             return;
         }
 
         if (outcome == DropOutcome.LastAdmin)
         {
             await Fail(ctx, StatusCodes.Status409Conflict, own
-                ? "Prowadzisz ten obszar jako ostatni — nie możesz z niego odejść. Najpierw daj prowadzenie komuś innemu albo usuń obszar."
-                : "To ostatni prowadzący ten obszar — obszar nie może zostać bez prowadzącego.");
+                ? "Prowadzisz tę grupę jako ostatnia osoba — nie możesz z niej odejść. Najpierw daj prowadzenie komuś innemu albo usuń grupę."
+                : "To ostatni prowadzący tę grupę — grupa nie może zostać bez prowadzącego.");
             return;
         }
 
@@ -446,14 +446,14 @@ public static partial class Area
         var name = (body.Name ?? string.Empty).Trim();
         if (name.Length is 0 or > MaxName)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Obszar potrzebuje nazwy.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Grupa potrzebuje nazwy.");
             return;
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Nazwę zmienia ten, kto prowadzi obszar.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Nazwę zmienia ten, kto prowadzi grupę.");
             return;
         }
 

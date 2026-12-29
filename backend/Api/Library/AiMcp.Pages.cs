@@ -296,8 +296,8 @@ public sealed partial class AiMcpTools
         var subpages = children.Select(c => LineOf(config, c, areas, kinds)).ToList();
         var areaName = areas.First(a => a.Id == row.Area).Name;
         var (_, responsibleId, _) = await Controllers.OfPageAsync(connection, row.Path, ct);
-        string? responsible = responsibleId is Guid r ? areas.FirstOrDefault(a => a.Id == r)?.Name ?? "(obszar spoza udostępnienia)" : null;
-        var bound = row.Bound.Select(b => areas.FirstOrDefault(a => a.Id == b)?.Name ?? "(obszar spoza udostępnienia)").ToList();
+        string? responsible = responsibleId is Guid r ? areas.FirstOrDefault(a => a.Id == r)?.Name ?? "(grupa spoza udostępnienia)" : null;
+        var bound = row.Bound.Select(b => areas.FirstOrDefault(a => a.Id == b)?.Name ?? "(grupa spoza udostępnienia)").ToList();
 
         if (row.Sealed)
             return new PageResult("recreatio/page", shownPath, null, null, row.Mode, row.Access, true, areaName, responsible, bound, row.UpdatedAt?.ToString("O"),

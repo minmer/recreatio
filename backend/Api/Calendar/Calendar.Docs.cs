@@ -96,7 +96,7 @@ public static partial class Calendar
         if (!Guid.TryParse(body.DocId, out var docId) || kind is not ("scheme" or "plan")
             || !Guid.TryParse(body.AreaId, out var areaId) || body.Epoch is null or < 1)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny dokument: identyfikator, rodzaj, obszar albo epoka.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny dokument: identyfikator, rodzaj, grupa albo epoka.");
             return;
         }
 
@@ -152,7 +152,7 @@ public static partial class Calendar
         if (areaId != calendarArea && areaId != seeingArea)
         {
             await Fail(ctx, StatusCodes.Status400BadRequest,
-                "Schemat albo plan kalendarza pieczętuje się pod jego obszarem albo pod obszarem, który go widzi.");
+                "Schemat albo plan kalendarza pieczętuje się pod jego grupą albo pod grupą, która go widzi.");
             return;
         }
 

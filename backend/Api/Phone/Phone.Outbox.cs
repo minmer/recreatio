@@ -106,7 +106,7 @@ public static partial class Phone
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var allowed = await AllowedAsync(ctx, db, connection, areaId, Capability.Write);
         if (allowed is null) return;
-        if (body.Epoch < 1 || body.Epoch > allowed.Value.CurrentEpoch) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru."); return; }
+        if (body.Epoch < 1 || body.Epoch > allowed.Value.CurrentEpoch) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy."); return; }
 
         await using (var count = new SqlCommand(
             "SELECT COUNT(*) FROM app.phone_outbox WHERE area_id = @area AND state IN (N'waiting', N'taken');", connection))

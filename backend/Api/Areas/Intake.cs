@@ -113,7 +113,7 @@ public static class Intake
          */
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -152,7 +152,7 @@ public static class Intake
         catch (SqlException e) when (e.Number == 50001 || e.Number is 2601 or 2627)
         {
             await Fail(ctx, StatusCodes.Status409Conflict,
-                "Ten obszar ma już klucz przyjmowania. Wymiana unieważniłaby wszystkie dotychczasowe zgłoszenia.");
+                "Ta grupa ma już klucz przyjmowania. Wymiana unieważniłaby wszystkie dotychczasowe zgłoszenia.");
             return;
         }
 
@@ -174,7 +174,7 @@ public static class Intake
 
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -188,7 +188,7 @@ public static class Intake
 
         if (!await reader.ReadAsync(ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Ten obszar nie przyjmuje zgłoszeń.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Ta grupa nie przyjmuje zgłoszeń.");
             return;
         }
 

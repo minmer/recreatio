@@ -73,7 +73,7 @@ public static partial class Chat
      * Rozmowa des Bereichs, sein Kanał, die einer Gruppe. Nicht die mit EINEM
      * Menschen (`seat`), nicht die zu zweit, nicht Notatki: die gehören jemandem.
      */
-    private static readonly string[] LinkReadable = ["area", "channel", "group"];
+    internal static readonly string[] LinkReadable = ["area", "channel", "group"];
 
     /// <summary>Die Beweise aus dem Körper einer Anfrage — Base64URL, je 32 Bytes.</summary>
     private static List<byte[]> ProofsOf(string[]? texts) => (texts ?? [])
@@ -300,7 +300,7 @@ public static partial class Chat
 
         if (!(await LinkAreasAsync(connection, link.RoleId, ctx.RequestAborted)).Contains(areaId))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Ten link nie otwiera tego obszaru.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Ten link nie otwiera tej grupy.");
             return;
         }
 
@@ -315,7 +315,7 @@ public static partial class Chat
             await reader.ReadAsync(ctx.RequestAborted);
             if (reader.IsDBNull(0) || body.Epoch > reader.GetInt32(0))
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Klucz obszaru się zmienił — odśwież stronę i spróbuj jeszcze raz.");
+                await Fail(ctx, StatusCodes.Status409Conflict, "Klucz grupy się zmienił — odśwież stronę i spróbuj jeszcze raz.");
                 return;
             }
 
@@ -337,7 +337,7 @@ public static partial class Chat
         if (envelopes is null)
         {
             /* Nur ein Umschlag unter einer Annahme, die es nicht (mehr) gibt — den öffnete niemand. */
-            await Fail(ctx, StatusCodes.Status409Conflict, "Ten obszar nie ma klucza przyjmowania — odśwież stronę i spróbuj jeszcze raz.");
+            await Fail(ctx, StatusCodes.Status409Conflict, "Ta grupa nie ma klucza przyjmowania — odśwież stronę i spróbuj jeszcze raz.");
             return;
         }
 

@@ -114,7 +114,7 @@ public static partial class Controllers
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -249,7 +249,7 @@ public static partial class Controllers
         var areaAdmin = await AdminRolesAsync(connection, mine, id, ctx.RequestAborted);
         if (areaAdmin.Count == 0)
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
         var me = areaAdmin[0].RoleId;
@@ -336,7 +336,7 @@ public static partial class Controllers
                 : await SignedByAsync(connection, tx, mine, body.Signed, attachmentId, wanted, id, record.Home, ctx.RequestAborted);
             if (body.Signed is not null && signed is null)
             {
-                await Fail(ctx, StatusCodes.Status403Forbidden, "Podpis się nie zgadza albo nie prowadzisz obszaru, z którego pochodzi ten administrator.");
+                await Fail(ctx, StatusCodes.Status403Forbidden, "Podpis się nie zgadza albo nie prowadzisz grupy, z której pochodzi ten administrator.");
                 return;
             }
 
@@ -489,7 +489,7 @@ public static partial class Controllers
         var signed = await SignedByAsync(connection, tx, mine, body.Signed, attachmentId, id, home, home, ctx.RequestAborted);
         if (signed is null)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Administratora wpisuje ten, kto prowadzi obszar — i podpisuje to swoją rolą.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Administratora wpisuje ten, kto prowadzi grupę — i podpisuje to swoją rolą.");
             return;
         }
 
@@ -542,7 +542,7 @@ public static partial class Controllers
         var admin = await AdminRolesAsync(connection, await MineAsync(connection, who.Value.AccountId, ctx.RequestAborted), record.Home, ctx.RequestAborted);
         if (admin.Count == 0)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Zmienia go ten, kto prowadzi obszar, w którym jest wpisany.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Zmienia go ten, kto prowadzi grupę, w której jest wpisany.");
             return null;
         }
         return (record, admin[0].RoleId);
@@ -650,14 +650,14 @@ public static partial class Controllers
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         if (!Guid.TryParse(body.AreaId, out var area) || !Guid.TryParse(body.AttachmentId, out var attachmentId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Brakuje obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Brakuje grupy.");
             return;
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var record = await RecordAsync(connection, id, ctx.RequestAborted);
         if (record is null || record.Closed) { await Fail(ctx, StatusCodes.Status404NotFound, "Tego administratora danych nie ma albo jest zamknięty."); return; }
-        if (await AreaNameAsync(connection, area, ctx.RequestAborted) is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma."); return; }
+        if (await AreaNameAsync(connection, area, ctx.RequestAborted) is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma."); return; }
 
         var mine = await MineAsync(connection, who.Value.AccountId, ctx.RequestAborted);
         var now = DateTimeOffset.UtcNow;
@@ -665,7 +665,7 @@ public static partial class Controllers
         var signed = await SignedByAsync(connection, tx, mine, body.Signed, attachmentId, id, area, record.Home, ctx.RequestAborted);
         if (signed is null)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Proponuje ten, kto prowadzi obszar, w którym administrator jest wpisany — i podpisuje to swoją rolą.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Proponuje ten, kto prowadzi grupę, w której administrator jest wpisany — i podpisuje to swoją rolą.");
             return;
         }
 
@@ -738,8 +738,8 @@ public static partial class Controllers
         if (deciders.Count == 0)
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, pending.State == "asked"
-                ? "O prośbie decyduje ten, kto prowadzi obszar, w którym administrator jest wpisany."
-                : "O propozycji decyduje ten, kto prowadzi obszar.");
+                ? "O prośbie decyduje ten, kto prowadzi grupę, w której administrator jest wpisany."
+                : "O propozycji decyduje ten, kto prowadzi grupę.");
             return;
         }
         var me = deciders[0].RoleId;
@@ -831,7 +831,7 @@ public static partial class Controllers
         }
         else
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Nie prowadzisz żadnego z tych obszarów.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Nie prowadzisz żadnego z tych grup.");
             return;
         }
 
@@ -871,15 +871,15 @@ public static partial class Controllers
         Guid? area = null;
         if (!string.IsNullOrWhiteSpace(body.AreaId))
         {
-            if (!Guid.TryParse(body.AreaId, out var parsed)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny obszar."); return; }
+            if (!Guid.TryParse(body.AreaId, out var parsed)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna grupa."); return; }
             if (!await Area.MayAsync(connection, who.Value.AccountId, parsed, Capability.Admin, ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status403Forbidden, "Wskazać można obszar, który prowadzisz.");
+                await Fail(ctx, StatusCodes.Status403Forbidden, "Wskazać można grupę, którą prowadzisz.");
                 return;
             }
             if (await OfAreaAsync(connection, parsed, ctx.RequestAborted) is null)
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Ten obszar nie ma administratora danych — wpisz go najpierw w jego ustawieniach.");
+                await Fail(ctx, StatusCodes.Status409Conflict, "Ta grupa nie ma administratora danych — wpisz go najpierw w jej ustawieniach.");
                 return;
             }
             area = parsed;

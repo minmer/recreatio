@@ -331,7 +331,7 @@ public static partial class Cogita
         var contest = kind == "contest";
         if (!await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), areaId, contest ? Capability.Read : Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, contest ? "Zawody zakłada ktoś, kto czyta obszar." : "Sesję prowadzi ktoś, kto pisze w obszarze.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, contest ? "Zawody zakłada ktoś, kto czyta grupę." : "Sesję prowadzi ktoś, kto pisze w grupie.");
             return;
         }
         if (contest && await OpenContestsAsync(connection, host, ctx.RequestAborted) >= MaxOpenContests)
@@ -345,7 +345,7 @@ public static partial class Cogita
             epoch.Parameters.AddWithValue("@id", areaId);
             if (await epoch.ExecuteScalarAsync(ctx.RequestAborted) is not int current || body.Epoch < 1 || body.Epoch > current)
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
                 return;
             }
         }

@@ -351,7 +351,7 @@ public static partial class Chat
 
         if (epoch >= 1 && epoch <= current) return true;
 
-        await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+        await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
         return false;
     }
 

@@ -83,14 +83,14 @@ public static partial class Form
         if (sheet.AreaId is not Guid own)
         {
             await Fail(ctx, StatusCodes.Status409Conflict,
-                "Formularz nie ma własnego obszaru — układ i logikę pieczętuje się jego kluczem.");
+                "Formularz nie ma własnej grupy — układ i logikę pieczętuje się jej kluczem.");
             return;
         }
 
         /* 0133 — oder unter dem Bereich, in dem die Fragen veröffentlicht sind: der Aufbau geht mit ihnen. */
         if (!Guid.TryParse(body.AreaId, out var areaId) || (areaId != own && areaId != sheet.LabelAreaId) || body.Epoch < 1)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Układ pieczętuje się kluczem obszaru formularza.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Układ pieczętuje się kluczem grupy formularza.");
             return;
         }
 

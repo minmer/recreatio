@@ -38,7 +38,7 @@ public static partial class Controllers
 
     /// <summary>Wie die Oberfläche es sagt, wenn niemand geradesteht.</summary>
     internal const string Nobody =
-        "Nikt nie odpowiada tu za dane osobowe, więc nic tu nie zbieramy. Wskazuje go ten, kto prowadzi obszar (Ustawienia → Administrator danych).";
+        "Nikt nie odpowiada tu za dane osobowe, więc nic tu nie zbieramy. Wskazuje go ten, kto prowadzi grupę (Ustawienia → Administrator danych).";
 
     private const int MaxDepth = 16;
 
@@ -198,7 +198,7 @@ public static partial class Controllers
             if ((int)(await cmd.ExecuteScalarAsync(ct))! > 0) return null;
         }
         return (await OfPageAsync(connection, path, ct)).Info is null
-            ? "Ta strona jest publiczna, a nikt nie odpowiada za jej treść. Wskaż obszar, który za nią odpowiada („Kto odpowiada za tę stronę” w edytorze strony)."
+            ? "Ta strona jest publiczna, a nikt nie odpowiada za jej treść. Wskaż grupę, która za nią odpowiada („Kto odpowiada za tę stronę” w edytorze strony)."
             : null;
     }
 

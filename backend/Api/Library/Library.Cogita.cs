@@ -52,6 +52,7 @@ public static partial class Library
         MapMedia(app);
 
         /* Ein Platz liest die Bibliothek eines Bereichs, den seine Rollen lesen. */
+        app.MapGet("/seat/{token}/libraries", SeatLibrariesAsync);
         app.MapGet("/seat/{token}/library/{id:guid}", SeatLibraryRowAsync);
         app.MapGet("/seat/{token}/library/{id:guid}/entries", SeatEntriesAsync);
         app.MapPost("/seat/{token}/library/{id:guid}/entries/pick", SeatPickAsync);
@@ -113,6 +114,51 @@ public static partial class Library
             return null;
         }
         return library;
+    }
+
+    /// <summary>
+    /// 2026-12-29 — which collections a seat reads: the ones <see cref="SeatLibraryRowAsync"/> gives one by one to who knows
+    /// their id, as a list (the entrance of a group asks it). The same areas (<see cref="SeatReadsAsync"/>), never a
+    /// collection <c>notes</c>, nothing to write.
+    /// </summary>
+    private static async Task SeatLibrariesAsync(HttpContext ctx, Db db, string token)
+    {
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        if (seat is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma."); return; }
+
+        var rows = new List<object>();
+        await using (var cmd = new SqlCommand("""
+            SELECT l.id, l.area_id, l.epoch, l.name_sealed, l.created_at,
+                   COALESCE((SELECT MAX(e.updated_at) FROM app.library_entry e WHERE e.library_id = l.id), l.updated_at),
+                   (SELECT COUNT(*) FROM app.library_entry e WHERE e.library_id = l.id AND e.deleted_at IS NULL),
+                   (SELECT COUNT(*) FROM app.library_entry e WHERE e.library_id = l.id AND e.published_at IS NOT NULL),
+                   l.kind
+            FROM app.library l
+            WHERE l.kind <> N'notes'
+              AND (EXISTS (SELECT 1 FROM app.access_grant g WHERE g.access_id = @seat AND g.area_id = l.area_id)
+                   OR EXISTS (SELECT 1 FROM app.access_role_area r WHERE r.access_id = @seat AND r.area_id = l.area_id))
+            ORDER BY l.created_at;
+            """, connection))
+        {
+            cmd.Parameters.AddWithValue("@seat", seat.Value.Id);
+            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
+            while (await reader.ReadAsync(ctx.RequestAborted))
+                rows.Add(new
+                {
+                    libraryId = Ids.ToText(reader.GetGuid(0)),
+                    areaId = Ids.ToText(reader.GetGuid(1)),
+                    epoch = reader.GetInt32(2),
+                    nameSealed = Base64Url.Encode((byte[])reader[3]),
+                    createdAt = reader.GetDateTimeOffset(4),
+                    updatedAt = reader.GetDateTimeOffset(5),
+                    entries = reader.GetInt32(6),
+                    published = reader.GetInt32(7),
+                    kind = reader.GetString(8),
+                    writes = false
+                });
+        }
+        await ctx.Response.WriteAsJsonAsync(new { libraries = rows }, ctx.RequestAborted);
     }
 
     /// <summary>
@@ -398,7 +444,7 @@ public static partial class Library
 
         if (epoch is not int e || e < 1 || e > library.Value.CurrentEpoch)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 

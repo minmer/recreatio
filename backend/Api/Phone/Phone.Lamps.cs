@@ -89,7 +89,7 @@ public static partial class Phone
         if (allowed is null) return;
         if (body.Epoch < 1 || body.Epoch > allowed.Value.CurrentEpoch)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 
@@ -105,7 +105,7 @@ public static partial class Phone
 
         if (had is not null && had.Value.Area != areaId)
         {
-            await Fail(ctx, StatusCodes.Status409Conflict, "To urządzenie należy do innego obszaru.");
+            await Fail(ctx, StatusCodes.Status409Conflict, "To urządzenie należy do innej grupy.");
             return;
         }
         if ((had?.Version ?? 0) != body.Version)
@@ -120,7 +120,7 @@ public static partial class Phone
             count.Parameters.AddWithValue("@area", areaId);
             if ((int)(await count.ExecuteScalarAsync(ctx.RequestAborted))! >= MaxLamps)
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, $"Obszar ma już {MaxLamps} urządzeń.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, $"Grupa ma już {MaxLamps} urządzeń.");
                 return;
             }
         }

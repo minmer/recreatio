@@ -38,7 +38,7 @@ public static partial class Form
         id = sheet.ModuleId;
         if (sheet.AreaId is not Guid own)
         {
-            await Fail(ctx, StatusCodes.Status409Conflict, "Formularz nie ma własnego obszaru.");
+            await Fail(ctx, StatusCodes.Status409Conflict, "Formularz nie ma własnej grupy.");
             return;
         }
         if (!await MayWriteSheetAsync(connection, who.Value.AccountId, sheet, ctx.RequestAborted))
@@ -50,7 +50,7 @@ public static partial class Form
         Guid target = own;
         if (!string.IsNullOrWhiteSpace(body.AreaId))
         {
-            if (!Guid.TryParse(body.AreaId, out target)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny obszar."); return; }
+            if (!Guid.TryParse(body.AreaId, out target)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna grupa."); return; }
         }
         if (target != own)
         {
@@ -58,7 +58,7 @@ public static partial class Form
             if ((await Controllers.AdminRolesAsync(connection, mine, own, ctx.RequestAborted)).Count == 0
                 || (await Controllers.AdminRolesAsync(connection, mine, target, ctx.RequestAborted)).Count == 0)
             {
-                await Fail(ctx, StatusCodes.Status403Forbidden, "Pytania w innym obszarze publikuje tylko ten, kto prowadzi oba obszary.");
+                await Fail(ctx, StatusCodes.Status403Forbidden, "Pytania w innej grupie publikuje tylko ten, kto prowadzi obie grupy.");
                 return;
             }
         }

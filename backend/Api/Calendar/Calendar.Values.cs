@@ -106,7 +106,7 @@ public static partial class Calendar
 
                 if (!Guid.TryParse(one.AreaId, out var parsedArea) || one.Epoch is null or < 1)
                 {
-                    error = "Nieczytelny obszar albo epoka pola.";
+                    error = "Nieczytelna grupa albo epoka pola.";
                     return false;
                 }
 
@@ -280,7 +280,7 @@ public static partial class Calendar
 
         if (!await MayAllValuesAsync(connection, caller, values, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Pod obszar, w którym nie możesz pisać, nic nie schowasz.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Pod grupę, w której nie możesz pisać, nic nie schowasz.");
             return;
         }
 

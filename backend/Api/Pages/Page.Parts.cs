@@ -131,7 +131,7 @@ public static partial class Page
             if (string.IsNullOrWhiteSpace(part.AudienceAreaId)) continue;
             if (!Guid.TryParse(part.AudienceAreaId, out var audienceArea))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny obszar odbiorców modułu.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna grupa odbiorców modułu.");
                 return;
             }
             audiences[Guid.Parse(part.Id)] = audienceArea;
@@ -150,7 +150,7 @@ public static partial class Page
         {
             if (!await Area.MayAsync(connection, who.Value.AccountId, audienceArea, Capability.Read, ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status403Forbidden, "Moduł można zawęzić tylko do obszaru, który czytasz.");
+                await Fail(ctx, StatusCodes.Status403Forbidden, "Moduł można zawęzić tylko do grupy, którą czytasz.");
                 return;
             }
         }
@@ -199,6 +199,21 @@ public static partial class Page
 
         var now = DateTimeOffset.UtcNow;
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+
+        /* 2026-12-29 — one after the other: two changes of the same page at the same moment would both find it as they read it. */
+        await using (var line = new SqlCommand("SELECT id FROM app.slug WITH (UPDLOCK, HOLDLOCK) WHERE id = @slug;", connection, tx))
+        {
+            line.Parameters.AddWithValue("@slug", slugId);
+            await line.ExecuteScalarAsync(ctx.RequestAborted);
+        }
+        if (!string.IsNullOrWhiteSpace(body.Seen)
+            && !string.Equals(body.Seen.Trim(), MarkOf(await PartRowsAsync(connection, slugId, ctx.RequestAborted, tx)), StringComparison.OrdinalIgnoreCase))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            ctx.Response.StatusCode = StatusCodes.Status409Conflict;
+            await ctx.Response.WriteAsJsonAsync(new { error = "Tę stronę zmieniono w międzyczasie — wczytaj ją ponownie.", verdict = "changed" });
+            return;
+        }
 
         if (!await Changes.RecordAsync(ctx, connection, tx, signed))
         {
@@ -435,8 +450,9 @@ public static partial class Page
             await orphan.ExecuteNonQueryAsync(ctx.RequestAborted);
         }
 
+        var mark = MarkOf(await PartRowsAsync(connection, slugId, ctx.RequestAborted, tx));
         await tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { path = wanted, parts = parts.Count });
+        await ctx.Response.WriteAsJsonAsync(new { path = wanted, parts = parts.Count, mark });
 
         }
         catch (SqlException e) when (e.Number is 547 or 2601 or 2627)
@@ -467,10 +483,41 @@ public static partial class Page
     /// </para>
     /// </summary>
     public static async Task<List<object>> PartsOfAsync(
-        SqlConnection connection, Guid slugId, CancellationToken ct, Func<Guid, Task<bool>>? sees = null)
-    {
-        var parts = new List<object>();
+        SqlConnection connection, Guid slugId, CancellationToken ct, Func<Guid, Task<bool>>? sees = null) =>
+        await PartsJsonAsync(await PartRowsAsync(connection, slugId, ct), sees);
 
+    internal sealed record PartRow(Guid Id, string Kind, string Layout, string? Config, Guid? Module, Guid? Audience);
+
+    /// <summary>
+    /// 2026-12-29 — WHICH PARTS THESE ARE, as one short text: whoever saves says on which parts the change was made, and a page somebody
+    /// else changed meanwhile is not overwritten unseen. Taken from what is stored, so nothing has to remember it. The content of a module
+    /// that stands here as a guest is not in it: saving the page does not write that content either.
+    /// </summary>
+    internal static string MarkOf(IReadOnlyList<PartRow> rows)
+    {
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        void Add(string? text)
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(text ?? string.Empty);
+            hash.AppendData(BitConverter.GetBytes(text is null ? -1 : bytes.Length));
+            hash.AppendData(bytes);
+        }
+        foreach (var row in rows)
+        {
+            var guest = row.Module is { } module && module != row.Id;
+            Add(Ids.ToText(row.Id));
+            Add(row.Layout);
+            Add(row.Module is null ? null : Ids.ToText(row.Module.Value));
+            Add(row.Audience is null ? null : Ids.ToText(row.Audience.Value));
+            Add(guest ? null : row.Kind);
+            Add(guest ? null : row.Config);
+        }
+        return Crypto.ToHex(hash.GetHashAndReset());
+    }
+
+    /// <summary>What stands on the page, in its order, as whoever may change it sees it.</summary>
+    internal static async Task<List<PartRow>> PartRowsAsync(SqlConnection connection, Guid slugId, CancellationToken ct, SqlTransaction? tx = null)
+    {
         await using var cmd = new SqlCommand($"""
             SELECT p.id,
                    CASE WHEN blk.hit = 1 THEN N'blocked' ELSE COALESCE(m.kind, p.kind) END AS kind,
@@ -489,19 +536,22 @@ public static partial class Page
             /* 0130 — ein nach einer Meldung gesperrter Teil (oder sein Baustein, auch an anderer Stelle) steht nur noch als Platzhalter da. */
             OUTER APPLY (SELECT CASE WHEN {Takedowns.PartBlocked("p")} THEN 1 ELSE 0 END AS hit) blk
             WHERE p.slug_id = @slug
-            ORDER BY p.position;
-            """, connection);
+            ORDER BY p.position, p.id;
+            """, connection, tx);
 
         cmd.Parameters.AddWithValue("@slug", slugId);
 
-        var rows = new List<(Guid Id, string Kind, string Layout, string? Config, Guid? Module, Guid? Audience)>();
-        await using (var reader = await cmd.ExecuteReaderAsync(ct))
-        {
-            while (await reader.ReadAsync(ct))
-                rows.Add((reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
-                    reader.IsDBNull(4) ? null : reader.GetGuid(4), reader.IsDBNull(5) ? null : reader.GetGuid(5)));
-        }
+        var rows = new List<PartRow>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            rows.Add(new PartRow(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
+                reader.IsDBNull(4) ? null : reader.GetGuid(4), reader.IsDBNull(5) ? null : reader.GetGuid(5)));
+        return rows;
+    }
 
+    private static async Task<List<object>> PartsJsonAsync(IReadOnlyList<PartRow> rows, Func<Guid, Task<bool>>? sees)
+    {
+        var parts = new List<object>();
         /*
          * 0133 — EIN BAUSTEIN NUR FÜR DIE MENSCHEN EINES BEREICHS geht nur an die, die den
          * Bereich sehen (`sees`); ohne Prüfung (der Editor, die Kanzlei) an alle, die fragen.

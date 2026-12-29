@@ -40,7 +40,7 @@ public static partial class Slug
         {
             if (!Guid.TryParse(text, out var area))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny obszar.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna grupa.");
                 return;
             }
             if (!areas.Contains(area)) areas.Add(area);
@@ -48,7 +48,7 @@ public static partial class Slug
 
         if (areas.Count > 20)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Najwyżej 20 obszarów.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Najwyżej 20 grup.");
             return;
         }
 
@@ -65,7 +65,7 @@ public static partial class Slug
         {
             if (!await Area.MayAsync(connection, who.Value.AccountId, area, Capability.Read, ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma — albo go nie widzisz.");
+                await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma — albo jej nie widzisz.");
                 return;
             }
         }
@@ -100,7 +100,7 @@ public static partial class Slug
         if (seal is not null && !seal.Wraps.Any(one => one.Area is null || areas.Contains(one.Area.Value)))
         {
             await Fail(ctx, StatusCodes.Status409Conflict,
-                "Po tej zmianie nikt nie miałby klucza do tej zaszyfrowanej strony — zostaw choć jeden z jej dotychczasowych obszarów.");
+                "Po tej zmianie nikt nie miałby klucza do tej zaszyfrowanej strony — zostaw choć jeden z jej dotychczasowych grup.");
             return;
         }
 

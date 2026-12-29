@@ -25,7 +25,7 @@ public static partial class Library
 
         if ((body.Publish?.Count ?? 0) > 0)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Publikowanie zastąpiła reguła obszaru — żeby wpis był publiczny, przenieś go do biblioteki albo bazy wiedzy w obszarze publicznym.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Publikowanie zastąpiła reguła grupy — żeby wpis był publiczny, przenieś go do biblioteki albo bazy wiedzy w grupie publicznej.");
             return;
         }
         var unpublish = body.Unpublish ?? [];

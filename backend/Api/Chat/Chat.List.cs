@@ -408,15 +408,15 @@ public static partial class Chat
     }
 
     internal const string ChatNotMine = "W imieniu tej roli nie rozmawiasz.";
-    internal const string SelfOnlyOwn = "Notatki należą do własnego obszaru tej osoby.";
-    internal const string ChannelBesideOwn = "Ten obszar należy do własnej rozmowy (grupy, we dwoje, notatek) — kanał załóż w innym obszarze.";
+    internal const string SelfOnlyOwn = "Notatki należą do własnej grupy tej osoby.";
+    internal const string ChannelBesideOwn = "Ta grupa należy do osobnej rozmowy (grupowej, we dwoje, notatek) — kanał załóż w innej grupie.";
     internal const string NoSeat = "Z kim? Brakuje osoby z formularza.";
-    internal const string SeatNotMet = "Ta osoba nie wypełniła formularza tego obszaru (ani obszaru pod nim) — albo jej link już nie działa.";
+    internal const string SeatNotMet = "Ta osoba nie wypełniła formularza tej grupy (ani jej podgrupy) — albo jej link już nie działa.";
     internal const string DirectNeedsTwo = "Rozmowa we dwoje potrzebuje drugiej osoby albo roli.";
-    internal const string DirectNotInArea = "Druga strona nie jest jeszcze w obszarze tej rozmowy.";
+    internal const string DirectNotInArea = "Druga strona nie jest jeszcze w grupie tej rozmowy.";
     internal const string ChatExists = "Ta rozmowa już istnieje.";
-    internal const string AreaHasChannel = "Ten obszar ma już swój kanał.";
-    internal const string AreaHasChat = "Ten obszar ma już swoją rozmowę.";
+    internal const string AreaHasChannel = "Ta grupa ma już swój kanał.";
+    internal const string AreaHasChat = "Ta grupa ma już swoją rozmowę.";
 
     /// <summary>Was an einer neuen Rozmowa selbst nicht stimmt (alles 400) — oder <c>null</c>; dazu die geltende Zasada.</summary>
     internal static string? ReadChat(CreateRequest body, out Guid chatId, out Guid areaId, out Guid asRole, out string policy)
@@ -446,9 +446,9 @@ public static partial class Chat
         kind is "area" or "channel" ? Writers : kind == "seat" ? Readers : ["admin"];
 
     internal static string NotHolding(string kind) =>
-        kind == "area" ? "Rozmowę obszaru zakłada ktoś, kto w nim pisze."
-        : kind == "channel" ? "Kanał obszaru zakłada ktoś, kto w nim pisze."
-        : "Ta rola nie prowadzi obszaru tej rozmowy.";
+        kind == "area" ? "Rozmowę grupy zakłada ktoś, kto w niej pisze."
+        : kind == "channel" ? "Kanał grupy zakłada ktoś, kto w niej pisze."
+        : "Ta rola nie prowadzi grupy tej rozmowy.";
 
     internal static string PairOf(Guid asRole, Guid with)
     {

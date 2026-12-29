@@ -58,7 +58,7 @@ public static partial class Chat
     {
         if (await SeatWritesHereAsync(connection, chat, ctx.RequestAborted)) return true;
         await Fail(ctx, 403, ChatRules.SeatCanWrite(chat.Kind, chat.PostingPolicy)
-            ? "W tym obszarze możesz tylko czytać."
+            ? "W tej grupie możesz tylko czytać."
             : "Ten kanał pozwala Ci tylko czytać.");
         return false;
     }
@@ -107,7 +107,7 @@ public static partial class Chat
         if (ChatRules.FixedPolicy(actor.Chat.Kind))
         {
             await Fail(ctx, 409, actor.Chat.Kind == "self" ? "W notatkach piszesz tylko Ty."
-                : "W rozmowie obszaru piszą wszyscy, w kanale — ci, którzy w obszarze piszą. Żeby było inaczej, załóż kanał albo rozmowę obok.");
+                : "W rozmowie grupy piszą wszyscy, w kanale — ci, którzy w grupie piszą. Żeby było inaczej, załóż kanał albo rozmowę obok.");
             return;
         }
         await using var cmd = new SqlCommand("UPDATE app.chat SET posting_policy = @policy WHERE id = @id;", c);

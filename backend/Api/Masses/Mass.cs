@@ -79,7 +79,7 @@ public static partial class Mass
 
             if (!Guid.TryParse(one.AreaId, out var area) || one.Epoch < 1)
             {
-                complaint = "Nieczytelny obszar albo epoka pola.";
+                complaint = "Nieczytelna grupa albo epoka pola.";
                 return false;
             }
 

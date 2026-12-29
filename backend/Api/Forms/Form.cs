@@ -161,6 +161,9 @@ public static partial class Form
         app.MapGet("/form/{id:guid}", PublicAsync);
         app.MapPost("/form/{id:guid}/submit", SubmitAsync);
 
+        /* 2026-12-29 — asking to be let into a group (Form.Ask.cs). */
+        MapAsk(app);
+
         /* 0047 — Erweiterungen und Schritte (Form.Extension.cs). */
         MapExtension(app);
 
@@ -233,13 +236,13 @@ public static partial class Form
 
         if (!Guid.TryParse(labelAreaId, out var area) || labelEpoch is null or < 1)
         {
-            return (null, null, "Nieczytelny obszar albo epoka pytania.");
+            return (null, null, "Nieczytelna grupa albo epoka pytania.");
         }
 
         /* 0133 — oder unter dem Bereich, in dem die Fragen veröffentlicht sind (Form.QuestionsArea.cs). */
         if (sheet.AreaId is not Guid own || (own != area && sheet.LabelAreaId != area))
         {
-            return (null, null, "Pytanie pieczętuje się kluczem obszaru formularza.");
+            return (null, null, "Pytanie pieczętuje się kluczem grupy formularza.");
         }
 
         return (area, labelEpoch, null);

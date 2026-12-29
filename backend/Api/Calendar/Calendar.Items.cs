@@ -81,7 +81,7 @@ public static partial class Calendar
             var name = (one.Field ?? string.Empty).Trim().ToLowerInvariant();
 
             if (!SealableFields.Contains(name)) { error = "Zapieczętować można tytuł, miejsce, notatkę, link albo osoby."; return false; }
-            if (!Guid.TryParse(one.AreaId, out var area) || one.Epoch < 1) { error = "Nieczytelny obszar albo epoka pola."; return false; }
+            if (!Guid.TryParse(one.AreaId, out var area) || one.Epoch < 1) { error = "Nieczytelna grupa albo epoka pola."; return false; }
 
             byte[] blob;
             try { blob = Base64Url.Decode(one.Sealed ?? string.Empty); }
@@ -220,7 +220,7 @@ public static partial class Calendar
             if (!await Area.MayAsync(connection, caller, needed, Capability.Write, ctx.RequestAborted))
             {
                 await Fail(ctx, StatusCodes.Status403Forbidden,
-                    "Pod obszar, w którym nie możesz pisać, nic nie schowasz.");
+                    "Pod grupę, w której nie możesz pisać, nic nie schowasz.");
                 return;
             }
         }

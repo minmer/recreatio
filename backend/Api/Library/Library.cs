@@ -242,7 +242,7 @@ public static partial class Library
 
         if (!Guid.TryParse(body.LibraryId, out var id) || !Guid.TryParse(body.AreaId, out var areaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Biblioteka musi przyjść z własnym identyfikatorem i obszarem.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Biblioteka musi przyjść z własnym identyfikatorem i grupą.");
             return;
         }
 
@@ -258,7 +258,7 @@ public static partial class Library
 
         if (!await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, kind switch { "knowledge" => "W tym obszarze nie możesz zakładać baz wiedzy.", "writing" => "W tym obszarze nie możesz zakładać skryptorium.", "studio" => "W tym obszarze nie możesz zakładać Cantorium.", OrbisKind => "W tym obszarze nie możesz zakładać światów Orbis.", _ => "W tym obszarze nie możesz zakładać bibliotek." });
+            await Fail(ctx, StatusCodes.Status403Forbidden, kind switch { "knowledge" => "W tej grupie nie możesz zakładać baz wiedzy.", "writing" => "W tej grupie nie możesz zakładać skryptorium.", "studio" => "W tej grupie nie możesz zakładać Cantorium.", OrbisKind => "W tej grupie nie możesz zakładać światów Orbis.", _ => "W tej grupie nie możesz zakładać bibliotek." });
             return;
         }
 
@@ -273,7 +273,7 @@ public static partial class Library
             taken.Parameters.AddWithValue("@kind", kind);
             if ((int)(await taken.ExecuteScalarAsync(ctx.RequestAborted))! > 0)
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, kind == "writing" ? "Ten obszar ma już swoje skryptorium." : kind == "studio" ? "Ten obszar ma już swoje Cantorium." : "Ten obszar ma już swoją bibliotekę.");
+                await Fail(ctx, StatusCodes.Status409Conflict, kind == "writing" ? "Ta grupa ma już swoje skryptorium." : kind == "studio" ? "Ta grupa ma już swoje Cantorium." : "Ta grupa ma już swoją bibliotekę.");
                 return;
             }
         }
@@ -281,7 +281,7 @@ public static partial class Library
         var current = await CurrentEpochAsync(connection, areaId, ctx.RequestAborted);
         if (current is null || body.Epoch < 1 || body.Epoch > current)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 
@@ -342,7 +342,7 @@ public static partial class Library
 
         if (body.Epoch < 1 || body.Epoch > library.Value.CurrentEpoch)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 
@@ -611,7 +611,7 @@ public static partial class Library
 
         if (body.Epoch < 1 || body.Epoch > library.Value.CurrentEpoch)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 

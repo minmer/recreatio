@@ -66,13 +66,13 @@ public static partial class Phone
 
         if (epoch is null || !await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Nie ma takiego obszaru.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Nie ma takiej grupy.");
             return null;
         }
 
         if (needed != Capability.Read && !await Area.MayAsync(connection, who.Value.AccountId, areaId, needed, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "W tym obszarze możesz tylko czytać.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "W tej grupie możesz tylko czytać.");
             return null;
         }
 
@@ -215,7 +215,7 @@ public static partial class Phone
         if (allowed is null) return;
         if (body.Epoch < 1 || body.Epoch > allowed.Value.CurrentEpoch)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 
@@ -224,10 +224,10 @@ public static partial class Phone
         switch (outcome)
         {
             case Saved.Foreign:
-                await Fail(ctx, StatusCodes.Status409Conflict, "Ten kontakt należy do innego obszaru.");
+                await Fail(ctx, StatusCodes.Status409Conflict, "Ten kontakt należy do innej grupy.");
                 return;
             case Saved.Full:
-                await Fail(ctx, StatusCodes.Status400BadRequest, $"Obszar ma już {MaxContacts} kontaktów.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, $"Grupa ma już {MaxContacts} kontaktów.");
                 return;
             case Saved.Stale:
                 ctx.Response.StatusCode = StatusCodes.Status409Conflict;
@@ -277,8 +277,8 @@ public static partial class Phone
             {
                 Saved.Done => new { contactId = Ids.ToText(id), version, updatedAt = (DateTimeOffset?)at, error = (string?)null },
                 Saved.Stale => new { contactId = Ids.ToText(id), version, updatedAt = (DateTimeOffset?)null, error = (string?)"stale" },
-                Saved.Full => new { contactId = Ids.ToText(id), version = 0, updatedAt = (DateTimeOffset?)null, error = (string?)$"Obszar ma już {MaxContacts} kontaktów." },
-                _ => new { contactId = Ids.ToText(id), version = 0, updatedAt = (DateTimeOffset?)null, error = (string?)"Ten kontakt należy do innego obszaru." }
+                Saved.Full => new { contactId = Ids.ToText(id), version = 0, updatedAt = (DateTimeOffset?)null, error = (string?)$"Grupa ma już {MaxContacts} kontaktów." },
+                _ => new { contactId = Ids.ToText(id), version = 0, updatedAt = (DateTimeOffset?)null, error = (string?)"Ten kontakt należy do innej grupy." }
             });
         }
 

@@ -69,7 +69,7 @@ public static class Groups
 
     private static No Bad(string error) => new(StatusCodes.Status400BadRequest, error);
 
-    private const string AreaTaken = "Taki obszar już istnieje.";
+    private const string AreaTaken = "Taka grupa już istnieje.";
     private const string GrantTaken = "Ta rola ma już ten klucz.";
 
     /* -- Der Endpunkt ------------------------------------------------------- */
@@ -236,10 +236,10 @@ public static class Groups
     private static async Task<No?> CheckAreaAsync(
         SqlConnection connection, Guid accountId, CreateRequest body, Plan plan, DateTimeOffset now, CancellationToken ct)
     {
-        if (body.Area is null) return Bad("Brakuje obszaru grupy.");
+        if (body.Area is null) return Bad("Brakuje danych nowej grupy.");
 
         /* „Tylko ja" (0054) legt die Oberfläche allein an — eine Gruppe ist es nie. */
-        if (body.Area.Personal == true) return Bad("Grupa nie jest prywatnym obszarem.");
+        if (body.Area.Personal == true) return Bad("Grupa osób nie może być prywatna.");
 
         var wrong = Area.ReadCreate(body.Area, out plan.Name, out plan.AreaId, out plan.IssuerId, out plan.ParentId, out plan.Wrapped);
         if (wrong is not null) return Bad(wrong);
@@ -266,7 +266,7 @@ public static class Groups
             if (wrong is not null) return Bad(wrong);
 
             if (holderId != plan.IssuerId && !plan.Fresh.Contains(holderId))
-                return Bad("Rolę w grupie prowadzi rola, która zakłada obszar, albo rola z tej samej grupy.");
+                return Bad("Rolę w grupie prowadzi rola, która zakłada tę grupę, albo rola z tej samej grupy.");
 
             var holder = plan.AllRoles.FirstOrDefault(r => r.Id == holderId);
             if (holder is null || !plan.Reachable.Contains(holderId))
@@ -340,13 +340,13 @@ public static class Groups
             if (issuerId != plan.IssuerId) return new No(StatusCodes.Status403Forbidden, "W imieniu tej roli nic nie wystawisz.");
 
             /* Auch kein Konto (0040): neue Rollen sind keins. */
-            if (!plan.Fresh.Contains(subjectId)) return Bad("Klucz obszaru w grupie dostaje tylko rola z tej samej grupy.");
+            if (!plan.Fresh.Contains(subjectId)) return Bad("Klucz grupy dostaje tylko rola z tej samej grupy.");
 
             // DARF: ohne `certify` lässt hier niemand jemanden herein — auch was eben hereinkam, zählt.
             if (!plan.May(Capability.Certify)) return new No(StatusCodes.Status403Forbidden, "Tu nikogo nie wpuszczasz.");
 
             /* „Tylko ja" ist eine Gruppe nie (CheckAreaAsync). Ein neuer Bereich hat nur die erste Epoche. */
-            if (item.Epoch != 1) return Bad("Nowy obszar ma tylko epokę 1.");
+            if (item.Epoch != 1) return Bad("Nowa grupa ma tylko epokę 1.");
 
             var unproven = Area.CheckGrantCertificate(item, plan.AreaId, subjectId, issuerId, certificateId, capability,
                 plan.IssuerKey, signature, now, out var record);
@@ -422,13 +422,13 @@ public static class Groups
             var wrong = Calendar.ReadCalendar(request, out var title, out var areaId, out var zone);
             if (wrong is not null) return Bad(wrong);
 
-            if (areaId != plan.AreaId) return Bad("Kalendarz grupy leży w jej nowym obszarze.");
-            if (!plan.May(Capability.Write)) return new No(StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            if (areaId != plan.AreaId) return Bad("Kalendarz zakładany z grupą musi należeć do tej nowej grupy.");
+            if (!plan.May(Capability.Write)) return new No(StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
 
             if (request.Create != true)
             {
                 /* 0054 — den Terminarz gibt es einmal; der Endpunkt gäbe den ersten zurück, statt einen zweiten anzulegen. */
-                if (plan.CalendarSteps.Count > 0) return new No(StatusCodes.Status409Conflict, "Terminarz tego obszaru jest już w tej grupie.");
+                if (plan.CalendarSteps.Count > 0) return new No(StatusCodes.Status409Conflict, "Terminarz tej grupy jest już zakładany.");
                 plan.CalendarSteps.Add((id, title, zone, null, null));
                 continue;
             }
@@ -464,7 +464,7 @@ public static class Groups
             var wrong = Chat.ReadChat(item, out var chatId, out var areaId, out var asRole, out var policy);
             if (wrong is not null) return Bad(wrong);
 
-            if (areaId != plan.AreaId) return Bad("Rozmowa grupy leży w jej nowym obszarze.");
+            if (areaId != plan.AreaId) return Bad("Rozmowa zakładana z grupą musi należeć do tej nowej grupy.");
 
             var kind = item.Kind;
             if (!plan.Reachable.Contains(asRole)) return new No(StatusCodes.Status403Forbidden, Chat.ChatNotMine);

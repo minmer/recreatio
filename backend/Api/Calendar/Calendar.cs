@@ -138,7 +138,7 @@ public static partial class Calendar
 
         if (!await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -196,7 +196,7 @@ public static partial class Calendar
         title = (body.Title ?? string.Empty).Trim();
         if (title.Length is 0 or > MaxTitle) return "Kalendarz potrzebuje nazwy.";
 
-        if (!Guid.TryParse(body.AreaId, out areaId)) return "Nieczytelny identyfikator obszaru.";
+        if (!Guid.TryParse(body.AreaId, out areaId)) return "Nieczytelny identyfikator grupy.";
 
         /*
          * Die Zone faellt HIER auf und nicht erst beim Ausrechnen einer

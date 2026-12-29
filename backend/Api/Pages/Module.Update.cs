@@ -166,8 +166,8 @@ public static partial class Module
             if (found.Value.Used == 0)
             {
                 await Fail(ctx, StatusCodes.Status409Conflict,
-                    "Ten moduł nie stoi na żadnej stronie — bez obszaru nikt nie mógłby go już tknąć. "
-                    + "Najpierw postaw go gdzieś albo przenieś do innego obszaru.");
+                    "Ten moduł nie stoi na żadnej stronie — bez grupy nikt nie mógłby go już tknąć. "
+                    + "Najpierw postaw go gdzieś albo przenieś do innej grupy.");
                 return;
             }
 
@@ -178,7 +178,7 @@ public static partial class Module
         {
             if (!Guid.TryParse(body.AreaId, out var wanted))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator grupy.");
                 return;
             }
 
@@ -188,7 +188,7 @@ public static partial class Module
             if (moving && !await Area.MayAsync(connection, who.Value.AccountId, wanted,
                     Capability.Write, ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+                await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
                 return;
             }
         }
@@ -226,7 +226,7 @@ public static partial class Module
             if (areaId is null)
             {
                 await Fail(ctx, StatusCodes.Status409Conflict,
-                    "Formularz z układem potrzebuje obszaru — układ jest zapieczętowany jego kluczem.");
+                    "Formularz z układem potrzebuje grupy — układ jest zapieczętowany jej kluczem.");
                 return;
             }
 
@@ -236,7 +236,7 @@ public static partial class Module
             if (designSealed is null || designSealed.Length == 0 || body.DesignEpoch is null or < 1)
             {
                 await Fail(ctx, StatusCodes.Status409Conflict,
-                    "Żeby zmienić obszar, trzeba przepieczętować też układ formularza — odśwież i spróbuj jeszcze raz.");
+                    "Żeby zmienić grupę, trzeba przepieczętować też układ formularza — odśwież i spróbuj jeszcze raz.");
                 return;
             }
         }
@@ -246,7 +246,7 @@ public static partial class Module
             if (areaId is null)
             {
                 await Fail(ctx, StatusCodes.Status409Conflict,
-                    "Formularz z pytaniami potrzebuje obszaru — pytania są zapieczętowane jego kluczem.");
+                    "Formularz z pytaniami potrzebuje grupy — pytania są zapieczętowane jej kluczem.");
                 return;
             }
 
@@ -286,7 +286,7 @@ public static partial class Module
             if (!all.SetEquals(resealed.Keys))
             {
                 await Fail(ctx, StatusCodes.Status409Conflict,
-                    "Żeby zmienić obszar, trzeba przepieczętować wszystkie pytania — odśwież i spróbuj jeszcze raz.");
+                    "Żeby zmienić grupę, trzeba przepieczętować wszystkie pytania — odśwież i spróbuj jeszcze raz.");
                 return;
             }
         }
@@ -337,13 +337,13 @@ public static partial class Module
         {
             if (!string.IsNullOrWhiteSpace(body.Name) && nameSealed is null)
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nazwa formularza idzie zapieczętowana kluczem jego obszaru.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nazwa formularza idzie zapieczętowana kluczem jego grupy.");
                 return;
             }
 
             if (areaId is null && (nameSealed is not null || found.Value.HasSealedName))
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Formularz potrzebuje obszaru — pod jego kluczem leży nazwa.");
+                await Fail(ctx, StatusCodes.Status409Conflict, "Formularz potrzebuje grupy — pod jej kluczem leży nazwa.");
                 return;
             }
 
@@ -358,7 +358,7 @@ public static partial class Module
             else if (moving && found.Value.HasSealedName)
             {
                 await Fail(ctx, StatusCodes.Status409Conflict,
-                    "Żeby zmienić obszar, trzeba przepieczętować też nazwę formularza — odśwież i spróbuj jeszcze raz.");
+                    "Żeby zmienić grupę, trzeba przepieczętować też nazwę formularza — odśwież i spróbuj jeszcze raz.");
                 return;
             }
         }

@@ -59,14 +59,14 @@ public static partial class Area
         var mine = await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted);
         if (!await MayAsync(connection, mine, id, Capability.Admin, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Porównanie zapisuje ten, kto prowadzi obszar.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Porównanie zapisuje ten, kto prowadzi grupę.");
             return;
         }
 
         var refs = body.Results!.Select(r => Guid.Parse(r.RefId!)).Distinct().ToArray();
         if (!await RefsOfAreaAsync(connection, id, body.Kind!, refs, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Porównanie dotyczy tylko tego obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Porównanie dotyczy tylko tej grupy.");
             return;
         }
 
@@ -118,7 +118,7 @@ public static partial class Area
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
         await ctx.Response.WriteAsJsonAsync(await MoveStateAsync(connection, id, kind, ctx.RequestAborted));

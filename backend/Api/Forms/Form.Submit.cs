@@ -585,7 +585,7 @@ public static partial class Form
         if (!fields.Any(f => f.AreaId == areaId))
         {
             await Fail(ctx, StatusCodes.Status400BadRequest,
-                "Miejsce miałoby powstać w obszarze, do którego ten formularz nie pisze.");
+                "Miejsce miałoby powstać w grupie, do której ten formularz nie pisze.");
             return null;
         }
 
@@ -619,7 +619,7 @@ public static partial class Form
             if (await has.ExecuteScalarAsync(ctx.RequestAborted) is null)
             {
                 await Fail(ctx, StatusCodes.Status409Conflict,
-                    "Ten obszar nie przyjmuje zgłoszeń — nikt nie mógłby otworzyć miejsca.");
+                    "Ta grupa nie przyjmuje zgłoszeń — nikt nie mógłby otworzyć miejsca.");
                 return null;
             }
         }

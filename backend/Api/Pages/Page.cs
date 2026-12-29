@@ -74,7 +74,8 @@ public static partial class Page
         /* 0133 — nur für die Menschen dieses Bereichs (mit Konto, Link oder ihrem Platz); leer: für alle. */
         string? AudienceAreaId = null);
 
-    public sealed record PartsRequest(string Path, IReadOnlyList<PartInput> Parts);
+    /// <summary><c>Seen</c>: the mark of the parts this change was made on (<see cref="MarkOf"/>). Missing: as before, the last one wins.</summary>
+    public sealed record PartsRequest(string Path, IReadOnlyList<PartInput> Parts, string? Seen = null);
 
     /// <summary>So viele Bausteine trägt keine Seite — und wer es versucht, meint es nicht gut.</summary>
     public const int MaxParts = 60;

@@ -211,7 +211,7 @@ public static partial class Agenda
         {
             if (!await Area.MayAsync(connection, caller, needed, Capability.Write, ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status403Forbidden, "Pod obszar, w którym nie możesz pisać, nic nie schowasz.");
+                await Fail(ctx, StatusCodes.Status403Forbidden, "Pod grupę, w której nie możesz pisać, nic nie schowasz.");
                 return;
             }
         }

@@ -45,7 +45,7 @@ public static partial class AiAccess
     private static Task Waits(HttpContext ctx)
     {
         ctx.Response.StatusCode = StatusCodes.Status409Conflict;
-        return ctx.Response.WriteAsJsonAsync(new { error = "Klucz tego obszaru się zmienił — dane dla asystenta czekają, aż aplikację otworzy ktoś, kto prowadzi obszar.", verdict = "epoch" });
+        return ctx.Response.WriteAsJsonAsync(new { error = "Klucz tej grupy się zmienił — dane dla asystenta czekają, aż aplikację otworzy ktoś, kto prowadzi grupę.", verdict = "epoch" });
     }
 
     /// <summary>The key a stored envelope lies under: the present C, or the one before (its id stands in the header).</summary>

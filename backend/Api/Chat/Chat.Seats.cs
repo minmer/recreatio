@@ -61,14 +61,14 @@ public static partial class Chat
 
         if (!HasSeats(chat))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Osoby z linkiem są tylko w rozmowie i kanale obszaru oraz w rozmowie z nimi samymi.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Osoby z linkiem są tylko w rozmowie i kanale grupy oraz w rozmowie z nimi samymi.");
             return;
         }
 
         if (!mine.Contains(byRole)
             || !(await HoldingAsync(connection, [byRole], chat.AreaId, Readers, ctx.RequestAborted)).Contains(byRole))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Ta rola nie ma klucza tego obszaru.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Ta rola nie ma klucza tej grupy.");
             return;
         }
 

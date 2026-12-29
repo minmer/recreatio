@@ -46,7 +46,7 @@ public sealed partial class AiMcpTools
         return tree;
     }
 
-    [McpServerTool(Name = "get_access_overview", Title = "Udostępnione obszary", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [McpServerTool(Name = "get_access_overview", Title = "Udostępnione grupy", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("What this access may read, as a tree: every authorized area (each checked on its own, right now) with its nearest authorized parent area and children, when its access link expires, whether it follows the whole area (collections created later join by themselves), the permissions (always read-only), and its collections (Library, Scriptorium, knowledge bases) with snapshot state and the links between knowledge bases (handle, which bases each links to and whether those are shared here). Only structure and configuration: no learner progress, answers or personal data; areas outside the authorization never appear. Areas the user adds to this connection in Recreatio appear at the next call without reconnecting; manageUrl says where the user adds, renews or removes areas.")]
     public static async Task<AccessOverview> GetAccessOverview(IHttpContextAccessor http, Db db, IConfiguration config, CancellationToken cancellationToken)
     {

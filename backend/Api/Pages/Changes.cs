@@ -436,7 +436,7 @@ public static class Changes
             Guid? area = row?.AreaId;
             if (row is null && !string.IsNullOrWhiteSpace(areaText))
             {
-                if (!Guid.TryParse(areaText, out var wanted)) return (null, new Refusal(400, "Nieczytelny identyfikator obszaru."));
+                if (!Guid.TryParse(areaText, out var wanted)) return (null, new Refusal(400, "Nieczytelny identyfikator grupy."));
                 area = wanted;
             }
 

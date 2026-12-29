@@ -160,8 +160,8 @@ public static partial class Page
          * 0133 — ein Baustein nur für die Menschen eines Bereichs geht nur an sie (der
          * eigene Platz, ein Link, ein Konto, das dort liest); wer die Seite führt, sieht alle.
          */
-        var parts = await PartsOfAsync(connection, slugId, ctx.RequestAborted,
-            editable ? null : area => SeesAreaAsync(ctx, db, connection, area, seat, links));
+        var rows = await PartRowsAsync(connection, slugId, ctx.RequestAborted);
+        var parts = await PartsJsonAsync(rows, editable ? null : area => SeesAreaAsync(ctx, db, connection, area, seat, links));
 
         /*
          * 0054 — DAS MENÜ, das hier gilt: das eigene der Seite oder das der nächsten
@@ -176,6 +176,9 @@ public static partial class Page
         await ctx.Response.WriteAsJsonAsync(new
         {
             path = wanted, aliasOf, title, lead, updatedAt, parts, logic, access, editable,
+
+            /* 2026-12-29 — for who may change the page: which parts these are; it comes back with the change. Nobody else hears that parts they do not see exist. */
+            partsMark = editable ? MarkOf(rows) : null,
 
             /* 0062 — Seite oder Slajdy, und wie sie aussehen. */
             mode = mode ?? "page", theme,

@@ -125,7 +125,7 @@ public static partial class Library
         if (await ReviewerAsync(ctx, db, connection, id, replaces is null ? Capability.Write : Capability.Admin) is null) return;
         if (await ReviewStore.PutKeyAsync(connection, id, body.Epoch, bytes, replaces, ctx.RequestAborted) is not var (created, stays))
         {
-            await Refused(ctx, StatusCodes.Status409Conflict, "epoch", "Klucz obszaru się zmienił — odśwież stronę.");
+            await Refused(ctx, StatusCodes.Status409Conflict, "epoch", "Klucz grupy się zmienił — odśwież stronę.");
             return;
         }
         await ctx.Response.WriteAsJsonAsync(new { created, epoch = body.Epoch, @sealed = Base64Url.Encode(stays) });
@@ -154,7 +154,7 @@ public static partial class Library
                 await Refused(ctx, StatusCodes.Status429TooManyRequests, "tooMany", "Za dużo wpisów jednego dnia.");
                 return;
             default:
-                await Refused(ctx, StatusCodes.Status409Conflict, result == ReviewStore.Added.NoKey ? "noKey" : "epoch", "Klucz obszaru się zmienił — odśwież stronę.");
+                await Refused(ctx, StatusCodes.Status409Conflict, result == ReviewStore.Added.NoKey ? "noKey" : "epoch", "Klucz grupy się zmienił — odśwież stronę.");
                 return;
         }
     }

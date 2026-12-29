@@ -265,7 +265,7 @@ public sealed partial class AiMcpTools
                 ? "rate_limited: za dużo zapytań na minutę — spróbuj za chwilę."
                 : ctx.Items[AiMcpConnections.ConnectionKey] is AiMcpConnections.Opened
                     ? $"no_areas: this connection has no working area right now (none added, removed, or their links expired). The user adds or renews areas in Recreatio — {AiMcp.ManageUrl(config)} — no reconnection is needed; call list_collections again afterwards."
-                    : "unauthorized: żaden z udostępnionych linków już nie działa (usunięty, wygasły albo jego twórca nie prowadzi już obszaru). Połącz Recreatio ponownie.");
+                    : "unauthorized: żaden z udostępnionych linków już nie działa (usunięty, wygasły albo jego twórca nie prowadzi już grupy). Połącz Recreatio ponownie.");
         var all = AiAccess.Opened.Combine(opened);
         foreach (var o in opened) o.Dispose();
         var app = AppOrigin(config);
@@ -916,9 +916,9 @@ public sealed partial class AiMcpTools
 
     internal static string? ReadersText(string? readers, string area) => readers switch
     {
-        "members" => $"Czytają ją członkowie obszaru „{area}” (i ci, którym dali link albo miejsce).",
-        "everyone" => $"Obszar „{area}” jest jawny: każdy czyta całą bazę.",
-        "members-until-opened" => $"Obszar „{area}” jest jawny, ale ta baza nie jest jeszcze otwarta — czytają ją tylko członkowie obszaru.",
+        "members" => $"Czytają ją członkowie grupy „{area}” (i ci, którym dali link albo miejsce).",
+        "everyone" => $"Grupa „{area}” jest jawna: każdy czyta całą bazę.",
+        "members-until-opened" => $"Grupa „{area}” jest jawna, ale ta baza nie jest jeszcze otwarta — czytają ją tylko członkowie grupy.",
         _ => null
     };
 
@@ -939,7 +939,7 @@ public sealed partial class AiMcpTools
             if (bases.Count == 1) p = bases[0];
             else if (bases.Count == 0)
                 throw new McpException(o.Missing.Any(m => m.Part == "knowledge")
-                    ? "not_ready: odpis bazy wiedzy nie jest jeszcze zbudowany (powstaje, gdy ktoś, kto pisze w obszarze, otworzy Recreatio)."
+                    ? "not_ready: odpis bazy wiedzy nie jest jeszcze zbudowany (powstaje, gdy ktoś, kto pisze w grupie, otworzy Recreatio)."
                     : "not_found: wśród udostępnionych zbiorów nie ma bazy wiedzy. Zobacz list_collections.");
             else throw new McpException($"ambiguous: udostępniono kilka baz wiedzy — podaj collection: {string.Join(", ", bases.Select(b => $"„{b.Name}” ({Ids.ToText(b.LibraryId)})"))}.");
         }

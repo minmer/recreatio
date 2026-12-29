@@ -155,14 +155,14 @@ public static partial class Module
         var (nameSealed, nameEpoch, nameError) = Names.Read(body.NameSealed, body.NameEpoch);
         if (!Guid.TryParse(body.GroupId, out var id) || !Guid.TryParse(body.AreaId, out var areaId) || nameError is not null || nameSealed is null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, nameError ?? "Grupa potrzebuje obszaru i nazwy zapieczętowanej jego kluczem.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, nameError ?? "Krąg osób potrzebuje grupy w REcreatio i nazwy zapieczętowanej jej kluczem.");
             return;
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -235,7 +235,7 @@ public static partial class Module
         {
             if (access.AreaId is null)
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Ta grupa nie ma obszaru — jej nazwy nie ma czym zapieczętować.");
+                await Fail(ctx, StatusCodes.Status409Conflict, "Ten krąg osób nie należy do żadnej grupy — jego nazwy nie ma czym zapieczętować.");
                 return;
             }
 

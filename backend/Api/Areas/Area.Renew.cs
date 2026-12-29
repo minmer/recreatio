@@ -143,7 +143,7 @@ public static partial class Area
         var issuers = await CertifyingRolesAsync(connection, mine, id, ctx.RequestAborted);
         if (issuers.Count == 0)
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 

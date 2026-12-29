@@ -153,7 +153,7 @@ public static class Profiles
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -186,7 +186,7 @@ public static class Profiles
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -233,7 +233,7 @@ public static class Profiles
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var mine = await MineAsync(connection, who.Value.AccountId, ctx.RequestAborted);
         var admins = await Controllers.AdminRolesAsync(connection, mine, id, ctx.RequestAborted);
-        if (admins.Count == 0) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma albo go nie prowadzisz."); return; }
+        if (admins.Count == 0) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma albo jej nie prowadzisz."); return; }
 
         if (body.Off == true)
         {
@@ -265,7 +265,7 @@ public static class Profiles
         var (publishOk, publishArea) = await TargetAsync(body.PublishAreaId, before?.PublishArea);
         if (!publishOk)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Publikować w innym obszarze może tylko ten, kto prowadzi oba obszary.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Publikować w innej grupie może tylko ten, kto prowadzi obie grupy.");
             return;
         }
 
@@ -282,12 +282,12 @@ public static class Profiles
             {
                 if (!Guid.TryParse(body.Card.AreaId, out var area) || body.Card.Epoch is null or < 1)
                 {
-                    await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny obszar albo epoka wizytówki.");
+                    await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna grupa albo epoka wizytówki.");
                     return;
                 }
                 if (area != id && (await Controllers.AdminRolesAsync(connection, mine, area, ctx.RequestAborted)).Count == 0)
                 {
-                    await Fail(ctx, StatusCodes.Status403Forbidden, "Wizytówkę w innym obszarze publikuje tylko ten, kto prowadzi oba obszary.");
+                    await Fail(ctx, StatusCodes.Status403Forbidden, "Wizytówkę w innej grupie publikuje tylko ten, kto prowadzi obie grupy.");
                     return;
                 }
                 try { cardSealed = Base64Url.Decode(body.Card.Sealed); }
@@ -344,7 +344,7 @@ public static class Profiles
                 cmd.Parameters.AddWithValue("@item", parsed);
                 cmd.Parameters.AddWithValue("@area", id);
                 var repeat = await cmd.ExecuteScalarAsync(ctx.RequestAborted) as string;
-                if (repeat is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Ten termin nie leży w kalendarzu tego obszaru."); return; }
+                if (repeat is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Ten termin nie leży w kalendarzu tej grupy."); return; }
                 if (repeat != "none") { await Fail(ctx, StatusCodes.Status409Conflict, "Głównym terminem jest jeden termin, bez powtórzeń."); return; }
                 item = parsed;
             }
@@ -385,7 +385,7 @@ public static class Profiles
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
-            await Fail(ctx, StatusCodes.Status409Conflict, "Ta strona jest już stroną innego obszaru (główną albo po wydarzeniu).");
+            await Fail(ctx, StatusCodes.Status409Conflict, "Ta strona jest już stroną innej grupy (główną albo po wydarzeniu).");
             return;
         }
 
@@ -393,7 +393,7 @@ public static class Profiles
         await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), profile = after is null ? null : Json(after, now) });
     }
 
-    internal const string KindError = "Rodzaj obszaru: wydarzenie, grupa, parafia/organizacja, kurs, szkoła albo klasa.";
+    internal const string KindError = "Rodzaj grupy: wydarzenie, zwykła grupa, parafia/organizacja, kurs, szkoła albo klasa.";
 
     /// <summary>Das geprüfte Profil schreiben (anlegen oder ändern). Eine Seite doppelt: <see cref="SqlException"/> 2601/2627.</summary>
     internal static async Task WriteProfileAsync(
@@ -441,10 +441,10 @@ public static class Profiles
         var mine = await MineAsync(connection, who.Value.AccountId, ctx.RequestAborted);
         if ((await Controllers.AdminRolesAsync(connection, mine, id, ctx.RequestAborted)).Count == 0)
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma albo go nie prowadzisz.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma albo jej nie prowadzisz.");
             return;
         }
-        if (await OfAsync(connection, id, ctx.RequestAborted) is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Ten obszar nie ma profilu."); return; }
+        if (await OfAsync(connection, id, ctx.RequestAborted) is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Ta grupa nie ma profilu."); return; }
 
         var now = DateTimeOffset.UtcNow;
         if (body.Archived) await ArchiveNowAsync(connection, id, now, ctx.RequestAborted);
@@ -558,7 +558,7 @@ public static class Profiles
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
         var list = new List<object>();
@@ -602,11 +602,18 @@ public static class Profiles
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Importuje ten, kto pisze w tym obszarze.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Importuje ten, kto pisze w tej grupie.");
             return;
         }
 
+        /*
+         * 2026-12-29 — which form asks at the entrance of the group is for whoever lets people in (the right that opening the
+         * asking needs anyway). Compared before and after, so that the database alone says which spellings mean this key.
+         */
+        var mayAsk = await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Certify, ctx.RequestAborted);
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        var askBefore = mayAsk ? null : await AskKeyAsync(connection, tx, id, ctx.RequestAborted);
         foreach (var row in rows)
         {
             await using var cmd = new SqlCommand(row.Remove == true
@@ -626,8 +633,25 @@ public static class Profiles
             cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
             await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
         }
+        if (!mayAsk && await AskKeyAsync(connection, tx, id, ctx.RequestAborted) != askBefore)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status403Forbidden, "O to, kto może prosić o przyjęcie, decyduje ten, kto prowadzi grupę.");
+            return;
+        }
         await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), saved = rows.Count });
+    }
+
+    /// <summary>What the group remembers under the key for asking (<see cref="Form.AskKey"/>), as one text.</summary>
+    private static async Task<string?> AskKeyAsync(SqlConnection connection, SqlTransaction tx, Guid area, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(
+            "SELECT ref_id, ref_text, item_key FROM app.area_import_key WHERE area_id = @area AND item_kind = N'form' AND item_key = @key;", connection, tx);
+        cmd.Parameters.AddWithValue("@area", area);
+        cmd.Parameters.AddWithValue("@key", Form.AskKey);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? $"{reader[0]}|{reader[1]}|{reader[2]}" : null;
     }
 
     /* -- Öffentlich -------------------------------------------------------------------- */
@@ -680,7 +704,7 @@ public static class Profiles
         var profile = await OfAsync(connection, id, ctx.RequestAborted);
         if (profile is null || await Takedowns.IsBlockedAsync(connection, "event", id, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Ten obszar nie ma wizytówki.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Ta grupa nie ma wizytówki.");
             return;
         }
 

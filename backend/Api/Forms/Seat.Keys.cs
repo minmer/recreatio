@@ -107,7 +107,7 @@ public static partial class Seat
     }
 
     /// <summary>Was gesagt wird, wenn jemand ohne admin einen Link ändern will — eine Stelle.</summary>
-    public const string LinkNeedsAdmin = "Link osobisty wystawia na nowo i cofa tylko ten, kto prowadzi obszar.";
+    public const string LinkNeedsAdmin = "Link osobisty wystawia na nowo i cofa tylko ten, kto prowadzi grupę.";
 
     /* -- SQL-Bausteine (Alias s = app.access) --------------------------------------------------------------- */
 
@@ -147,7 +147,7 @@ public static partial class Seat
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -214,7 +214,7 @@ public static partial class Seat
         {
             var reads = await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted);
             await Fail(ctx, reads ? StatusCodes.Status403Forbidden : StatusCodes.Status404NotFound,
-                reads ? "Klucz przyjmowania udostępnia ten, kto prowadzi obszar." : "Takiego obszaru nie ma.");
+                reads ? "Klucz przyjmowania udostępnia ten, kto prowadzi grupę." : "Takiej grupy nie ma.");
             return;
         }
 
@@ -244,7 +244,7 @@ public static partial class Seat
             await reader.ReadAsync(ctx.RequestAborted);
             if (reader.IsDBNull(0))
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Ten obszar nie ma jeszcze klucza przyjmowania.");
+                await Fail(ctx, StatusCodes.Status409Conflict, "Ta grupa nie ma jeszcze klucza przyjmowania.");
                 return;
             }
             if (reader.GetGuid(0) == roleId)
@@ -254,7 +254,7 @@ public static partial class Seat
             }
             if (reader.GetInt32(1) == 0)
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Ta rola nie prowadzi tego obszaru.");
+                await Fail(ctx, StatusCodes.Status409Conflict, "Ta rola nie prowadzi tej grupy.");
                 return;
             }
         }
@@ -323,12 +323,12 @@ public static partial class Seat
         }
         if (!await Area.MayAsync(connection, who.Value.AccountId, area.Value, Capability.Admin, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Klucze miejsc zabezpiecza ten, kto prowadzi obszar.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Klucze miejsc zabezpiecza ten, kto prowadzi grupę.");
             return;
         }
         if (await Intake.PublicKeyAsync(connection, area.Value, ctx.RequestAborted) is null)
         {
-            await Fail(ctx, StatusCodes.Status409Conflict, "Ten obszar nie ma jeszcze klucza przyjmowania.");
+            await Fail(ctx, StatusCodes.Status409Conflict, "Ta grupa nie ma jeszcze klucza przyjmowania.");
             return;
         }
 

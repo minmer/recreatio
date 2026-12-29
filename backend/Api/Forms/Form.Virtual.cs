@@ -53,7 +53,7 @@ public static partial class Form
     /// <summary>Was der Einsender in seinem Kleinbereich darf.</summary>
     public static readonly string[] SubmitterLevels = ["none", "read", "write"];
 
-    private const string NotReady = "Obszary wirtualne będą dostępne po migracji 0120.";
+    private const string NotReady = "Własne grupy osób będą dostępne po migracji 0120.";
 
     private static void MapVirtual(WebApplication app)
     {
@@ -197,7 +197,7 @@ public static partial class Form
 
         if (!rules.Contains((subject, capability)))
         {
-            return (null, null, "Zaświadczenie nie zgadza się z regułą obszaru wirtualnego.");
+            return (null, null, "Zaświadczenie nie zgadza się z regułą własnych grup osób.");
         }
 
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(proof.IssuedAt);
@@ -360,7 +360,7 @@ public static partial class Form
 
         if (!Guid.TryParse(body.AreaId, out var areaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator grupy.");
             return;
         }
 
@@ -388,7 +388,7 @@ public static partial class Form
 
         if (sheet.AreaId is not Guid formArea)
         {
-            await Fail(ctx, StatusCodes.Status409Conflict, "Formularz bez obszaru nie ma obszarów wirtualnych.");
+            await Fail(ctx, StatusCodes.Status409Conflict, "Formularz bez grupy nie ma własnych grup osób.");
             return;
         }
 
@@ -405,13 +405,13 @@ public static partial class Form
             await using var reader = await kind.ExecuteReaderAsync(ctx.RequestAborted);
             if (!await reader.ReadAsync(ctx.RequestAborted) || reader.GetString(0) != "form")
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Obszary wirtualne ma tylko formularz.");
+                await Fail(ctx, StatusCodes.Status409Conflict, "Własne grupy osób ma tylko formularz.");
                 return;
             }
             if (!reader.IsDBNull(1))
             {
                 await Fail(ctx, StatusCodes.Status409Conflict,
-                    "Podformularz nie ma własnych obszarów wirtualnych — zapisuje w obszarach swojego formularza.");
+                    "Podformularz nie ma własnych reguł grup osób — zapisuje w grupach swojego formularza.");
                 return;
             }
         }
@@ -427,12 +427,12 @@ public static partial class Form
             await using var reader = await shape.ExecuteReaderAsync(ctx.RequestAborted);
             if (!await reader.ReadAsync(ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+                await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
                 return;
             }
             if (reader.IsDBNull(0) || reader.GetGuid(0) != formArea)
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Obszar wirtualny leży bezpośrednio w obszarze formularza.");
+                await Fail(ctx, StatusCodes.Status409Conflict, "Grupa zbiorcza własnych grup osób leży bezpośrednio w grupie formularza.");
                 return;
             }
             if (!reader.IsDBNull(1))
@@ -442,7 +442,7 @@ public static partial class Form
             }
             if (reader.GetInt32(2) > 0)
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Ten obszar już należy do formularza.");
+                await Fail(ctx, StatusCodes.Status409Conflict, "Ta grupa już należy do formularza.");
                 return;
             }
         }
@@ -468,7 +468,7 @@ public static partial class Form
 
         if (leader is null)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Obszarem wirtualnym może zostać obszar, który prowadzisz.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Grupą zbiorczą może zostać grupa, którą prowadzisz.");
             return;
         }
 
@@ -496,7 +496,7 @@ public static partial class Form
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
-            await Fail(ctx, StatusCodes.Status409Conflict, "Ten obszar już należy do formularza.");
+            await Fail(ctx, StatusCodes.Status409Conflict, "Ta grupa już należy do formularza.");
             return;
         }
 
@@ -539,11 +539,11 @@ public static partial class Form
         }
 
         var row = await VirtualOfAsync(connection, id, ctx.RequestAborted);
-        if (row is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru wirtualnego nie ma."); return; }
+        if (row is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej reguły grup osób nie ma."); return; }
 
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Regułę zmienia ten, kto prowadzi obszar wirtualny.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Regułę zmienia ten, kto prowadzi grupę zbiorczą.");
             return;
         }
 
@@ -601,11 +601,11 @@ public static partial class Form
         }
 
         var row = await VirtualOfAsync(connection, id, ctx.RequestAborted);
-        if (row is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru wirtualnego nie ma."); return; }
+        if (row is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej reguły grup osób nie ma."); return; }
 
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Regułę zmienia ten, kto prowadzi obszar wirtualny.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Regułę zmienia ten, kto prowadzi grupę zbiorczą.");
             return;
         }
 
@@ -617,7 +617,7 @@ public static partial class Form
         if (await cmd.ExecuteNonQueryAsync(ctx.RequestAborted) == 0)
         {
             await Fail(ctx, StatusCodes.Status409Conflict,
-                "Ten obszar wirtualny ma już obszary osób — one należą do tych, którzy się zgłosili.");
+                "Ta reguła ma już własne grupy osób — one należą do tych, którzy się zgłosili.");
             return;
         }
 
@@ -646,7 +646,7 @@ public static partial class Form
         }
 
         var row = await VirtualOfAsync(connection, id, ctx.RequestAborted);
-        if (row is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru wirtualnego nie ma."); return; }
+        if (row is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej reguły grup osób nie ma."); return; }
 
         var sheet = await SheetAsync(connection, row.ModuleId, ctx.RequestAborted);
         if (sheet is null || !await MayOfficeAsync(connection, who.Value.AccountId, sheet, ctx.RequestAborted))
@@ -871,7 +871,7 @@ public static partial class Form
         var items = body.Items ?? [];
         if (items.Count is 0 or > MaxInstancesAtOnce)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, $"Od jednego do {MaxInstancesAtOnce} obszarów naraz.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, $"Od jednego do {MaxInstancesAtOnce} grup naraz.");
             return;
         }
 
@@ -1048,7 +1048,7 @@ public static partial class Form
         var row = await VirtualOfAsync(connection, id, ctx.RequestAborted);
         if (row is null)
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru wirtualnego nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej reguły grup osób nie ma.");
             return null;
         }
 
@@ -1069,7 +1069,7 @@ public static partial class Form
         var now = DateTimeOffset.UtcNow;
         if (!await IssuesForAsync(connection, issuer, id, now, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Obszary osób zakłada ten, kto prowadzi obszar wirtualny.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Własne grupy osób zakłada ten, kto prowadzi grupę zbiorczą.");
             return null;
         }
 

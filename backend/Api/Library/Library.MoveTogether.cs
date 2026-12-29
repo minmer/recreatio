@@ -115,7 +115,7 @@ public static partial class Library
         }
         if (areas.Count > 1)
         {
-            await RefuseAsync(StatusCodes.Status400BadRequest, "wszystkie bazy muszą leżeć w jednym obszarze.");
+            await RefuseAsync(StatusCodes.Status400BadRequest, "wszystkie bazy muszą leżeć w jednej grupie.");
             return;
         }
 
@@ -140,7 +140,7 @@ public static partial class Library
             {
                 await DropStagesAsync(connection, read, ct);
                 ctx.Response.StatusCode = StatusCodes.Status409Conflict;
-                await ctx.Response.WriteAsJsonAsync(new { error = "Nic nie przeniesiono: obszar jest publiczny, a starej bazy nikt jeszcze nie otworzył dla wszystkich — najpierw potwierdź jej otwarcie.", verdict = "rule" });
+                await ctx.Response.WriteAsJsonAsync(new { error = "Nic nie przeniesiono: grupa jest publiczna, a starej bazy nikt jeszcze nie otworzył dla wszystkich — najpierw potwierdź jej otwarcie.", verdict = "rule" });
                 return;
             }
         }

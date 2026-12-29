@@ -89,14 +89,14 @@ public static partial class Area
                 ctx.Response.StatusCode = StatusCodes.Status409Conflict;
                 await ctx.Response.WriteAsJsonAsync(new
                 {
-                    error = "Ta osoba ma już swój prywatny obszar.",
+                    error = "Ta osoba ma już swoją prywatną grupę.",
                     verdict = "personal-exists",
                     areaId = await PersonalAreaOfAsync(connection, roleId, ctx.RequestAborted) is Guid had ? Ids.ToText(had) : null
                 });
                 return;
             }
 
-            await Fail(ctx, StatusCodes.Status409Conflict, "Taki obszar już istnieje.");
+            await Fail(ctx, StatusCodes.Status409Conflict, "Taka grupa już istnieje.");
             return;
         }
         catch
@@ -126,7 +126,7 @@ public static partial class Area
         wrapped = [];
         name = (body.Name ?? string.Empty).Trim();
 
-        if (name.Length is 0 or > MaxName) return "Obszar potrzebuje nazwy.";
+        if (name.Length is 0 or > MaxName) return "Grupa potrzebuje nazwy.";
 
         if (!Guid.TryParse(body.AreaId, out areaId) || areaId == Guid.Empty
             || !Guid.TryParse(body.RoleId, out roleId))
@@ -139,16 +139,16 @@ public static partial class Area
          */
         if (body.ParentAreaId is not null)
         {
-            if (!Guid.TryParse(body.ParentAreaId, out var asked)) return "Nieczytelny identyfikator obszaru nadrzędnego.";
+            if (!Guid.TryParse(body.ParentAreaId, out var asked)) return "Nieczytelny identyfikator grupy wyżej.";
             parentId = asked;
         }
 
-        if (body.Personal == true && body.ParentAreaId is not null) return "Prywatny obszar nie leży w żadnym innym.";
+        if (body.Personal == true && body.ParentAreaId is not null) return "Prywatna grupa nie leży w żadnej innej.";
 
         try { wrapped = Base64Url.Decode(body.WrappedKey ?? string.Empty); }
         catch (FormatException) { return "Nieczytelny klucz."; }
 
-        return wrapped.Length == 0 ? "Bez klucza obszar jest nie do otwarcia." : null;
+        return wrapped.Length == 0 ? "Bez klucza grupa jest nie do otwarcia." : null;
     }
 
     /// <summary>
@@ -180,7 +180,7 @@ public static partial class Area
         if (parentId is not null)
         {
             if (!await MayAsync(connection, accountId, parentId.Value, Capability.Admin, ct))
-                return (StatusCodes.Status404NotFound, "Takiego obszaru nadrzędnego nie ma.", null);
+                return (StatusCodes.Status404NotFound, "Takiej grupy wyżej nie ma.", null);
 
             if (await PersonalOwnerAsync(connection, parentId.Value, ct) is not null)
                 return (StatusCodes.Status409Conflict, PersonalStaysPersonal, null);
@@ -208,7 +208,7 @@ public static partial class Area
         var proofs = given ?? [];
 
         if (!proofs.Any(p => Capabilities.TryParse(p.Capability, out var parsed) && parsed == Capability.Admin))
-            return "Brakuje zaświadczenia: obszar potrzebuje „admin”.";
+            return "Brakuje zaświadczenia: grupa potrzebuje „admin”.";
 
         foreach (var proof in proofs)
         {

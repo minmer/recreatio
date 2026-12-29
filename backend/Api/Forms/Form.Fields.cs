@@ -116,7 +116,7 @@ public static partial class Form
         if (!await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Write, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden,
-                "Pod obszar, w którym nie możesz pisać, nie skierujesz odpowiedzi.");
+                "Pod grupę, w której nie możesz pisać, nie skierujesz odpowiedzi.");
             return;
         }
 
@@ -213,7 +213,7 @@ public static partial class Form
             if (!any)
             {
                 await Fail(ctx, StatusCodes.Status403Forbidden,
-                    "Ani tego adresu nie prowadzisz, ani nie czytasz obszaru, o który pyta ten formularz.");
+                    "Ani tego adresu nie prowadzisz, ani nie czytasz grupy, o którą pyta ten formularz.");
                 return;
             }
         }
@@ -524,7 +524,7 @@ public static partial class Form
 
         if (sheet.AreaId is not null && labelArea is null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Pytanie pieczętuje się kluczem obszaru formularza.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Pytanie pieczętuje się kluczem grupy formularza.");
             return;
         }
 
@@ -569,7 +569,7 @@ public static partial class Form
         {
             if (!Guid.TryParse(body.MoveTo, out var target))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny obszar docelowy.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna grupa docelowa.");
                 return;
             }
 
@@ -578,7 +578,7 @@ public static partial class Form
                 if (!await Area.MayAsync(connection, who.Value.AccountId, target, Capability.Write, ctx.RequestAborted))
                 {
                     await Fail(ctx, StatusCodes.Status403Forbidden,
-                        "Pod obszar, w którym nie możesz pisać, nie skierujesz odpowiedzi.");
+                        "Pod grupę, w której nie możesz pisać, nie skierujesz odpowiedzi.");
                     return;
                 }
 
@@ -589,7 +589,7 @@ public static partial class Form
                     if (await has.ExecuteScalarAsync(ctx.RequestAborted) is null)
                     {
                         await Fail(ctx, StatusCodes.Status409Conflict,
-                            "Obszar docelowy nie ma klucza przyjmowania — najpierw go utwórz.");
+                            "Grupa docelowa nie ma klucza przyjmowania — najpierw go utwórz.");
                         return;
                     }
                 }
@@ -631,7 +631,7 @@ public static partial class Form
         if (sheet.AreaId is null && moveTo is not null)
         {
             await Fail(ctx, StatusCodes.Status409Conflict,
-                "Formularz nie ma własnego obszaru — ustaw go najpierw, wtedy pytanie da się przenieść.");
+                "Formularz nie ma własnej grupy — ustaw ją najpierw, wtedy pytanie da się przenieść.");
             return;
         }
 

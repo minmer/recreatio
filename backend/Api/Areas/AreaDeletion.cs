@@ -118,7 +118,7 @@ public static class AreaDeletion
         await ctx.Response.WriteAsJsonAsync(Json(id, plan));
     }
 
-    private const string NotYours = "Takiego obszaru nie ma albo go nie prowadzisz.";
+    private const string NotYours = "Takiej grupy nie ma albo jej nie prowadzisz.";
 
     /// <summary>
     /// Die Vorschau für diese Rollen — <c>null</c>: keine führt den Bereich (oder es gibt ihn nicht). <paramref name="account"/>:
@@ -174,16 +174,16 @@ public static class AreaDeletion
                 return;
             case "confirm":
                 /* Der Name wird getippt, nicht angeklickt: niemand löscht aus Versehen „das da". */
-                await Fail(ctx, StatusCodes.Status400BadRequest, "confirm", "Wpisz dokładnie nazwę obszaru.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "confirm", "Wpisz dokładnie nazwę grupy.");
                 return;
             case "blocked":
-                await Fail(ctx, StatusCodes.Status409Conflict, "blocked", "Tego obszaru nie można teraz usunąć.", Json(id, outcome.Plan!));
+                await Fail(ctx, StatusCodes.Status409Conflict, "blocked", "Tej grupy nie można teraz usunąć.", Json(id, outcome.Plan!));
                 return;
             case "links":
-                await Fail(ctx, StatusCodes.Status409Conflict, "links", "Do obszarów w środku prowadzą jeszcze linki — potwierdź, że przestaną tam prowadzić.", Json(id, outcome.Plan!));
+                await Fail(ctx, StatusCodes.Status409Conflict, "links", "Do podgrup prowadzą jeszcze linki — potwierdź, że przestaną tam prowadzić.", Json(id, outcome.Plan!));
                 return;
             default:
-                await Fail(ctx, StatusCodes.Status409Conflict, "uses", "Bazy tego obszaru są używane gdzie indziej — potwierdź, że to też ma zniknąć.", Json(id, outcome.Plan!));
+                await Fail(ctx, StatusCodes.Status409Conflict, "uses", "Bazy tej grupy są używane gdzie indziej — potwierdź, że to też ma zniknąć.", Json(id, outcome.Plan!));
                 return;
         }
     }

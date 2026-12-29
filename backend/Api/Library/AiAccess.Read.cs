@@ -732,7 +732,7 @@ public static partial class AiAccess
         var kinds = item.Kinds.Length > 0 ? item.Kinds : [item.Kind];
         sb.Append("# ").Append(item.Title).Append('\n');
         sb.Append("Rodzaj: ").Append(item.KindName).Append(item.TypeName is null ? "" : $" ({item.TypeName})").Append('\n');
-        sb.Append("Zbiór: ").Append(item.From.Name).Append(" — ").Append(PartLabel(item.From.Part)).Append(item.From.AreaName == "" ? "" : $", obszar {item.From.AreaName}").Append('\n');
+        sb.Append("Zbiór: ").Append(item.From.Name).Append(" — ").Append(PartLabel(item.From.Part)).Append(item.From.AreaName == "" ? "" : $", grupa {item.From.AreaName}").Append('\n');
         if (item.Key is not null) sb.Append("Klucz: ").Append(item.Key).Append('\n');
         if (item.State is not null) sb.Append("Stan: ").Append(item.State == "finished" ? "gotowe (finished)" : "w budowie (being built)").Append('\n');
         if (item.Tell is not null) sb.Append("Wyróżnik: ").Append(item.Tell).Append('\n');
@@ -1186,7 +1186,7 @@ public static partial class AiAccess
         var notes = o.Parts.Select(p => p.Notes).Where(n => n is not null).Distinct().ToList();
         await Say(ctx, StatusCodes.Status200OK, new
         {
-            about = "Dostęp tylko do odczytu, który właściciel obszaru w REcreatio utworzył dla asystenta AI. Obejmuje wyłącznie poniższe zbiory jednego obszaru — niczego nie da się tędy zmienić.",
+            about = "Dostęp tylko do odczytu, który właściciel grupy w REcreatio utworzył dla asystenta AI. Obejmuje wyłącznie poniższe zbiory jednej grupy — niczego nie da się tędy zmienić.",
             area = o.Area,
             expiresAt = o.Expires,
             parts = o.Parts.Select(p => new
@@ -1206,7 +1206,7 @@ public static partial class AiAccess
                 id = Ids.ToText(m.Library),
                 part = m.Part,
                 name = PartLabel(m.Part),
-                what = "odpis jeszcze nie jest gotowy — pojawi się, gdy ktoś z obszaru otworzy aplikację",
+                what = "odpis jeszcze nie jest gotowy — pojawi się, gdy ktoś z grupy otworzy aplikację",
                 entries = 0,
                 madeAt = (string?)null,
                 current = (bool?)null,
@@ -1368,7 +1368,7 @@ public static partial class AiAccess
             {
                 title = o.Area == "" ? "REcreatio — dostęp dla AI" : $"REcreatio — {o.Area}",
                 version = "1",
-                description = "Tylko odczyt: biblioteka, skryptorium i bazy wiedzy jednego obszaru. Zacznij od getGuide, szukaj searchEntries, czytaj getEntry."
+                description = "Tylko odczyt: biblioteka, skryptorium i bazy wiedzy jednej grupy. Zacznij od getGuide, szukaj searchEntries, czytaj getEntry."
             },
             ["servers"] = new[] { new { url = o.Base } },
             ["paths"] = new Dictionary<string, object>

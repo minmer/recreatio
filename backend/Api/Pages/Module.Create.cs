@@ -85,7 +85,7 @@ public static partial class Module
             if (nameError is not null || nameSealed is null)
             {
                 await Fail(ctx, StatusCodes.Status400BadRequest,
-                    nameError ?? "Nazwa formularza idzie zapieczętowana kluczem jego obszaru.");
+                    nameError ?? "Nazwa formularza idzie zapieczętowana kluczem jego grupy.");
                 return;
             }
         }
@@ -120,7 +120,7 @@ public static partial class Module
         {
             if (!Guid.TryParse(body.AreaId, out var wanted))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator grupy.");
                 return;
             }
 
@@ -199,7 +199,7 @@ public static partial class Module
             && !await Area.MayAsync(connection, who.Value.AccountId, areaId.Value,
                     Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -208,7 +208,7 @@ public static partial class Module
         {
             if (areaId is null)
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Formularz potrzebuje obszaru — pod jego kluczem leży nazwa.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Formularz potrzebuje grupy — pod jej kluczem leży nazwa.");
                 return;
             }
 

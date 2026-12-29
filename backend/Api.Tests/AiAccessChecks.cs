@@ -262,7 +262,7 @@ internal static class AiAccessChecks
             var whole = AiMcpTools.SetupOf(setupSnap, null, 0);
             check(whole.Complete && whole.Document["format"]?.GetValue<string>() == "recreatio.cogita.course" && whole.Document["entities"] is null
                 && whole.Document["revisions"]?[0]?["graph"]?["nodes"]?[0]?["config"]?["order"]?.GetValue<string>() == "general"
-                && whole.Cards?["templates"]?[0]?["cards"]?.GetValue<int>() == 6 && whole.Readers == "Czytają ją członkowie obszaru „Parafia” (i ci, którym dali link albo miejsce)."
+                && whole.Cards?["templates"]?[0]?["cards"]?.GetValue<int>() == 6 && whole.Readers == "Czytają ją członkowie grupy „Parafia” (i ci, którym dali link albo miejsce)."
                 && whole.Sections.Any(x => x.Name == "views" && x.Items == 1) && whole.Note.Contains("No learner progress"),
                 "MCP get_knowledge_setup: the course without entries (templates, revisions with all settings, views, settings), cards per template, who reads");
             /* 2026-11-03 (H) — die feste Karte jedes Krajobraz: im Ganzen dabei, auch als eigener Abschnitt; nie Höhen. */

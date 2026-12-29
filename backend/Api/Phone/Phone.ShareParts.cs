@@ -143,7 +143,7 @@ public static partial class Phone
         if (allowed is null) return;
         if (epoch is not int e || e < 1 || e > allowed.Value.CurrentEpoch)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 

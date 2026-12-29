@@ -78,7 +78,7 @@ public static partial class Form
         if (sheet.AreaId is not Guid formArea)
         {
             await Fail(ctx, StatusCodes.Status409Conflict,
-                "Formularz nie ma własnego obszaru — kroki pieczętuje się jego kluczem.");
+                "Formularz nie ma własnej grupy — kroki pieczętuje się jej kluczem.");
             return;
         }
 
@@ -92,7 +92,7 @@ public static partial class Form
                 || area != formArea || one.Epoch < 1)
             {
                 await Fail(ctx, StatusCodes.Status400BadRequest,
-                    "Krok pieczętuje się kluczem obszaru formularza.");
+                    "Krok pieczętuje się kluczem grupy formularza.");
                 return;
             }
 

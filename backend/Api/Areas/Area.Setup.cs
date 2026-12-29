@@ -84,7 +84,7 @@ public static partial class Area
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         if (!await MayAsync(connection, caller, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
         if (!await SetupTablesAsync(connection, ctx.RequestAborted))
@@ -197,7 +197,7 @@ public static partial class Area
         return new(StatusCodes.Status200OK, null, blob.Length == 0 ? 0 : version, now, kept);
     }
 
-    internal const string SetupNotAdmin = "Ustawienia wspólnoty zmienia ten, kto prowadzi ten obszar.";
+    internal const string SetupNotAdmin = "Ustawienia wspólnoty zmienia ten, kto prowadzi tę grupę.";
     internal const string SetupConflict = "Ktoś zmienił ustawienia wspólnoty w międzyczasie — odśwież i spróbuj jeszcze raz.";
 
     /// <summary>Was am Dokument selbst nicht stimmt (400, zu groß 413) — oder <c>null</c>.</summary>
@@ -250,7 +250,7 @@ public static partial class Area
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
         if (!await SetupTablesAsync(connection, ctx.RequestAborted)) { await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), history = Array.Empty<object>() }); return; }
@@ -286,7 +286,7 @@ public static partial class Area
         Guid? parent = null;
         if (!string.IsNullOrEmpty(body.ParentAreaId))
         {
-            if (!Guid.TryParse(body.ParentAreaId, out var p)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru nadrzędnego."); return; }
+            if (!Guid.TryParse(body.ParentAreaId, out var p)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator grupy wyżej."); return; }
             parent = p;
         }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
@@ -302,16 +302,16 @@ public static partial class Area
     /// </summary>
     internal static async Task<ParentMoved> MoveAreaAsync(SqlConnection connection, Guid accountId, Guid id, Guid? parent, CancellationToken ct)
     {
-        if (parent == id) return new(StatusCodes.Status409Conflict, "Obszar nie może leżeć w sobie.", null, false);
+        if (parent == id) return new(StatusCodes.Status409Conflict, "Grupa nie może leżeć w sobie samej.", null, false);
         var mine = await Workspace.RolesOfAsync(connection, accountId, ct);
         if (!await MayAsync(connection, mine, id, Capability.Admin, ct))
-            return new(StatusCodes.Status403Forbidden, "Przenosi ten, kto prowadzi ten obszar.", null, false);
+            return new(StatusCodes.Status403Forbidden, "Przenosi ten, kto prowadzi tę grupę.", null, false);
         if (await PersonalOwnerAsync(connection, id, ct) is not null)
             return new(StatusCodes.Status409Conflict, PersonalStaysPersonal, null, false);
         if (parent is { } target)
         {
             if (!await MayAsync(connection, mine, target, Capability.Admin, ct))
-                return new(StatusCodes.Status404NotFound, "Takiego obszaru nadrzędnego nie ma — przenosi ten, kto prowadzi oba.", null, false);
+                return new(StatusCodes.Status404NotFound, "Takiej grupy wyżej nie ma — przenosi ten, kto prowadzi obie.", null, false);
             if (await PersonalOwnerAsync(connection, target, ct) is not null)
                 return new(StatusCodes.Status409Conflict, PersonalStaysPersonal, null, false);
         }
@@ -325,7 +325,7 @@ public static partial class Area
         {
             read.Parameters.AddWithValue("@area", id);
             var got = await read.ExecuteScalarAsync(ct);
-            if (got is null) { await tx.RollbackAsync(ct); return new(StatusCodes.Status404NotFound, "Takiego obszaru nie ma.", null, false); }
+            if (got is null) { await tx.RollbackAsync(ct); return new(StatusCodes.Status404NotFound, "Takiej grupy nie ma.", null, false); }
             old = got is Guid g ? g : null;
         }
         if (old == parent) { await tx.CommitAsync(ct); return new(StatusCodes.Status200OK, null, parent, false); }
@@ -345,7 +345,7 @@ public static partial class Area
             if ((int)(await loop.ExecuteScalarAsync(ct))! > 0)
             {
                 await tx.RollbackAsync(ct);
-                return new(StatusCodes.Status409Conflict, "Ten obszar leży już w nowym miejscu (albo wyżej) — tak powstałoby koło.", null, false);
+                return new(StatusCodes.Status409Conflict, "Ta grupa leży już w nowym miejscu (albo wyżej) — tak powstałoby koło.", null, false);
             }
         }
 

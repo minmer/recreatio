@@ -230,7 +230,7 @@ public static partial class AiAccess
         var account = who.Value.AccountId;
         if (epoch is null || !await Area.MayAsync(connection, account, areaId, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Nie ma takiego obszaru.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Nie ma takiej grupy.");
             return null;
         }
 
@@ -238,12 +238,12 @@ public static partial class AiAccess
         var leads = writes && await Area.MayAsync(connection, account, areaId, Capability.Admin, ctx.RequestAborted);
         if (needed == Capability.Write && !writes)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "W tym obszarze możesz tylko czytać.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "W tej grupie możesz tylko czytać.");
             return null;
         }
         if (needed == Capability.Admin && !leads)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Dostęp dla AI zakłada i zmienia tylko ten, kto prowadzi obszar.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Dostęp dla AI zakłada i zmienia tylko ten, kto prowadzi grupę.");
             return null;
         }
         return new Allowed(account, epoch.Value, writes, leads);
@@ -402,7 +402,7 @@ public static partial class AiAccess
         var libraries = LibrariesOf(body.Libraries);
         if (libraries is null && !whole)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, $"Wybierz od 1 do {MaxParts} zbiorów tego obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, $"Wybierz od 1 do {MaxParts} zbiorów tej grupy.");
             return;
         }
         if (!DayChoices.Contains(body.Days))
@@ -426,12 +426,12 @@ public static partial class AiAccess
             if (whole) libraries = await AreaLibrariesAsync(connection, tx, areaId, ctx.RequestAborted);
             if (libraries is null || libraries.Count == 0)
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Ten obszar nie ma jeszcze biblioteki, skryptorium ani bazy wiedzy.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Ta grupa nie ma jeszcze biblioteki, skryptorium ani bazy wiedzy.");
                 return;
             }
             if (!await OwnLibrariesAsync(connection, tx, areaId, libraries, ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Można wybrać tylko bibliotekę, skryptorium i bazy wiedzy tego obszaru.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Można wybrać tylko bibliotekę, skryptorium i bazy wiedzy tej grupy.");
                 return;
             }
 
@@ -455,7 +455,7 @@ public static partial class AiAccess
                 }
                 if (held >= MaxPerArea)
                 {
-                    await Fail(ctx, StatusCodes.Status409Conflict, $"Ten obszar ma już {MaxPerArea} linków dla AI — najpierw usuń któryś.");
+                    await Fail(ctx, StatusCodes.Status409Conflict, $"Ta grupa ma już {MaxPerArea} linków dla AI — najpierw usuń któryś.");
                     return;
                 }
             }
@@ -525,7 +525,7 @@ public static partial class AiAccess
         if (allowed is null) return;
         if (body.Epoch < 1 || body.Epoch > allowed.Value.CurrentEpoch)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 
@@ -627,7 +627,7 @@ public static partial class AiAccess
         List<Guid>? libraries = null;
         if (body.Libraries is not null && (libraries = LibrariesOf(body.Libraries)) is null)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, $"Wybierz od 1 do {MaxParts} zbiorów tego obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, $"Wybierz od 1 do {MaxParts} zbiorów tej grupy.");
             return;
         }
 
@@ -670,7 +670,7 @@ public static partial class AiAccess
         {
             if (!await OwnLibrariesAsync(connection, tx, areaId, libraries, ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Można wybrać tylko bibliotekę, skryptorium i bazy wiedzy tego obszaru.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, "Można wybrać tylko bibliotekę, skryptorium i bazy wiedzy tej grupy.");
                 return;
             }
             var keep = string.Join(", ", libraries.Select((_, i) => $"@l{i}"));

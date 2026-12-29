@@ -353,7 +353,7 @@ public static class Person
 
         if (!Guid.TryParse(body.AreaId, out var areaId) || body.Epoch < 1)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny obszar albo epoka.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna grupa albo epoka.");
             return;
         }
 
@@ -388,11 +388,11 @@ public static class Person
             switch (await open.ExecuteScalarAsync(ctx.RequestAborted))
             {
                 case null or DBNull:
-                    await Fail(ctx, StatusCodes.Status409Conflict, "Tej epoki obszaru nie ma — odśwież i spróbuj jeszcze raz.");
+                    await Fail(ctx, StatusCodes.Status409Conflict, "Tej epoki grupy nie ma — odśwież i spróbuj jeszcze raz.");
                     return;
                 case true:
                     await Fail(ctx, StatusCodes.Status409Conflict,
-                        "Ten obszar ma jawny klucz — to, co pod nim leży, może przeczytać każdy. Danych osobowych tam nie udostępniamy.");
+                        "Ta grupa ma jawny klucz — to, co pod nim leży, może przeczytać każdy. Danych osobowych tam nie udostępniamy.");
                     return;
             }
         }
@@ -461,7 +461,7 @@ public static class Person
 
         if (!Guid.TryParse(body.AreaId, out var areaId))
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny identyfikator grupy.");
             return;
         }
 
@@ -515,7 +515,7 @@ public static class Person
 
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 

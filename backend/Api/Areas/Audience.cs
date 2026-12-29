@@ -312,13 +312,13 @@ public static class Audience
             if (outcome == UnlinkOutcome.NotFound)
             {
                 // „Gibt es nicht" und „darfst du nicht" sehen gleich aus — wie beim Anhängen.
-                await Fail(ctx, StatusCodes.Status404NotFound, "Formularze dołącza ktoś, kto pisze w obszarze tej rzeczy.");
+                await Fail(ctx, StatusCodes.Status404NotFound, "Formularze dołącza ktoś, kto pisze w grupie tej rzeczy.");
                 return;
             }
             if (outcome == UnlinkOutcome.NotAdmin)
             {
                 await Fail(ctx, StatusCodes.Status403Forbidden,
-                    "Formularz odłącza tylko ten, kto prowadzi obszar — odłączenie zabiera dostęp wszystkim, którzy są tu przez ten formularz.");
+                    "Formularz odłącza tylko ten, kto prowadzi grupę — odłączenie zabiera dostęp wszystkim, którzy są tu przez ten formularz.");
                 return;
             }
             await ctx.Response.WriteAsJsonAsync(new { kind, id = Ids.ToText(id), moduleId = Ids.ToText(moduleId), linked = false, changed = outcome == UnlinkOutcome.Done });
@@ -348,7 +348,7 @@ public static class Audience
         if (areaId is null || leading.Count == 0)
         {
             // „Gibt es nicht" und „darfst du nicht" sehen gleich aus.
-            await Fail(ctx, StatusCodes.Status404NotFound, "Formularze dołącza ktoś, kto pisze w obszarze tej rzeczy.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Formularze dołącza ktoś, kto pisze w grupie tej rzeczy.");
             return;
         }
 

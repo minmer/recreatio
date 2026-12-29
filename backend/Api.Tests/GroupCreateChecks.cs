@@ -462,7 +462,7 @@ internal static class GroupCreateChecks
             var f1 = NewShape();
             var b1 = Build(f1, parent);
             var r1 = await GroupAsync(b1 with { Calendars = [b1.Calendars![0] with { AreaId = Ids.ToText(parent) }] });
-            check(r1.Status == 400 && (r1.Text("error") ?? "").StartsWith("Kalendarz grupy", StringComparison.Ordinal) && await RowsAsync(f1) == 0,
+            check(r1.Status == 400 && (r1.Text("error") ?? "").StartsWith("Kalendarz zakładany z grupą", StringComparison.Ordinal) && await RowsAsync(f1) == 0,
                 $"group in one go: a calendar for another area — 400, and not one row ({r1.Status} {r1.Body})");
 
             var f2 = NewShape();
@@ -499,7 +499,7 @@ internal static class GroupCreateChecks
             check(r7.Status == 409 && r7.Text("error") == Workspace.AccountTakesNothing, $"group in one go: the account itself takes nothing — 409 ({r7.Status} {r7.Body})");
 
             var r8 = await GroupAsync(b5 with { Area = b5.Area! with { ParentAreaId = Ids.ToText(foreignArea) } });
-            check(r8.Status == 404 && r8.Text("error") == "Takiego obszaru nadrzędnego nie ma.", $"group in one go: under an area the caller does not lead — 404 as in Area.CreateAsync ({r8.Status} {r8.Body})");
+            check(r8.Status == 404 && r8.Text("error") == "Takiej grupy wyżej nie ma.", $"group in one go: under an area the caller does not lead — 404 as in Area.CreateAsync ({r8.Status} {r8.Body})");
 
             var outside = b5.Roles![1] with { HolderRoleId = Ids.ToText(root) };
             var r9 = await GroupAsync(b5 with { Roles = [b5.Roles[0], outside, b5.Roles[2], b5.Roles[3]] });
@@ -512,7 +512,7 @@ internal static class GroupCreateChecks
             check(r11.Status == 400 && (r11.Text("error") ?? "").StartsWith("Za dużo", StringComparison.Ordinal), $"group in one go: at most 64 roles — 400 ({r11.Status})");
 
             var r12 = await GroupAsync(b5 with { Grants = [b5.Grants![0] with { RoleId = Ids.ToText(person.Id) }] });
-            check(r12.Status == 400 && (r12.Text("error") ?? "").StartsWith("Klucz obszaru", StringComparison.Ordinal), $"group in one go: a key of the area only for roles of the group — 400 ({r12.Status} {r12.Body})");
+            check(r12.Status == 400 && (r12.Text("error") ?? "").StartsWith("Klucz grupy", StringComparison.Ordinal), $"group in one go: a key of the area only for roles of the group — 400 ({r12.Status} {r12.Body})");
 
             var r13 = await GroupAsync(b5 with { Chats = [b5.Chats![0] with { ChatId = Ids.ToText(f5.Chat).ToUpperInvariant() }] });
             check(r13.Status == 400 && r13.Text("error") == "Nieczytelny identyfikator rozmowy.", $"group in one go: ids written as in the labels only (lower case) — 400 ({r13.Status})");

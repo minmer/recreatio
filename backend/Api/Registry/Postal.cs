@@ -264,7 +264,7 @@ public static partial class Postal
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -391,7 +391,7 @@ public static partial class Postal
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "W tym obszarze nie możesz zmieniać adresów.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "W tej grupie nie możesz zmieniać adresów.");
             return;
         }
 
@@ -537,7 +537,7 @@ public static partial class Postal
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "W tym obszarze nie możesz zapisywać.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "W tej grupie nie możesz zapisywać.");
             return;
         }
 

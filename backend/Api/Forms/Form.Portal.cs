@@ -50,7 +50,7 @@ public static partial class Form
 
     /// <summary>Was gesagt wird, wenn ein Helfer eine Einsendung fortnehmen will, ueber die ihr Mensch Zugang hat (A4).</summary>
     internal const string GivesAccessWords =
-        "Osoba z tego zgłoszenia dostała przez nie rolę albo własny obszar. Ukryć je albo usunąć może tylko administrator obszaru formularza.";
+        "Osoba z tego zgłoszenia dostała przez nie rolę albo własną grupę. Ukryć je albo usunąć może tylko administrator grupy formularza.";
 
     /// <summary>
     /// Die Regel von <see cref="MayTendAsync"/> ohne Anfrage: <c>null</c> heisst
@@ -89,7 +89,7 @@ public static partial class Form
         if (!mayWrite)
         {
             return new TendRefusal(StatusCodes.Status403Forbidden, "noWrite",
-                "Do tego zgłoszenia nie masz prawa zapisu — ani przez adres, ani przez obszar.");
+                "Do tego zgłoszenia nie masz prawa zapisu — ani przez adres, ani przez grupę.");
         }
 
         if (!takesAway || !await GivesAccessAsync(connection, registrationId, ct)) return null;
@@ -317,7 +317,7 @@ public static partial class Form
 
     /// <summary>Was gesagt wird, wenn jemand ein Formular anfasst, das nicht seines ist.</summary>
     private const string NotYours =
-        "Tego formularza nie prowadzisz — ani przez jego obszar, ani przez stronę, na której stoi.";
+        "Tego formularza nie prowadzisz — ani przez jego grupę, ani przez stronę, na której stoi.";
 
     /// <summary>
     /// Den Bogen finden — ueber den Baustein, nicht ueber EINE Verwendung.

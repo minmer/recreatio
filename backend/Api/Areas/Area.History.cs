@@ -42,7 +42,7 @@ public static partial class Area
         var ct = ctx.RequestAborted;
         if (!await MayAsync(connection, who.Value.AccountId, id, Capability.Read, ct))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
         if (!await MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ct))

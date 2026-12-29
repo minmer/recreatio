@@ -370,7 +370,7 @@ public static partial class Page
             if (areas.Count == 0)
             {
                 await Fail(ctx, StatusCodes.Status409Conflict,
-                    "Zaszyfrować można tylko stronę z dostępem — najpierw wybierz obszary, które ją otwierają.");
+                    "Zaszyfrować można tylko stronę z dostępem — najpierw wybierz grupy, które ją otwierają.");
                 return;
             }
 
@@ -385,7 +385,7 @@ public static partial class Page
             {
                 if (wrap.Area is { } area && (!areas.Contains(area) || !seen.Add(area)))
                 {
-                    await Fail(ctx, StatusCodes.Status400BadRequest, "Klucz strony jest zapakowany dla obszaru, który jej nie otwiera.");
+                    await Fail(ctx, StatusCodes.Status400BadRequest, "Klucz strony jest zapakowany dla grupy, która jej nie otwiera.");
                     return;
                 }
 

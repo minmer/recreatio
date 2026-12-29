@@ -59,8 +59,8 @@ public static class Names
 
         return await cmd.ExecuteScalarAsync(ct) switch
         {
-            null or DBNull => "Tej epoki obszaru nie ma — odśwież i spróbuj jeszcze raz.",
-            true when person => "Imię i nazwisko nie może leżeć pod jawnym kluczem obszaru.",
+            null or DBNull => "Tej epoki grupy nie ma — odśwież i spróbuj jeszcze raz.",
+            true when person => "Imię i nazwisko nie może leżeć pod jawnym kluczem grupy.",
             _ => null
         };
     }

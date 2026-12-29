@@ -93,7 +93,7 @@ public static partial class Phone
         if (allowed is null) return;
         if (body.Epoch < 1 || body.Epoch > allowed.Value.CurrentEpoch)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 
@@ -241,7 +241,7 @@ public static partial class Phone
         }
         if (!await Area.MayAsync(connection, row.Value.Account, row.Value.Area, Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Konto, które połączyło ten program, nie może już dodawać plików w tym obszarze.");
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Konto, które połączyło ten program, nie może już dodawać plików w tej grupie.");
             return null;
         }
         return row;

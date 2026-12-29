@@ -53,7 +53,7 @@ public static partial class Form
         if (!mayWrite && mine.Count == 0)
         {
             await Fail(ctx, StatusCodes.Status403Forbidden,
-                "Ani tego adresu nie prowadzisz, ani nie czytasz obszaru, do którego trafiają odpowiedzi.");
+                "Ani tego adresu nie prowadzisz, ani nie czytasz grupy, do której trafiają odpowiedzi.");
             return;
         }
 
@@ -375,7 +375,7 @@ public static partial class Form
 
     /// <summary>Was gesagt wird, wenn ein Kleinbereich der Einsendung nicht mitgehen kann, ohne anderes zu treffen.</summary>
     internal const string AreaInTheWay =
-        "Tego zgłoszenia nie można teraz usunąć: obszar tej osoby ma podobszary albo jest używany gdzie indziej. Najpierw je przenieś albo usuń.";
+        "Tego zgłoszenia nie można teraz usunąć: grupa tej osoby ma podgrupy albo jest używana gdzie indziej. Najpierw je przenieś albo usuń.";
 
     /// <summary>
     /// Wie das Loeschen ausging: <c>Blocked</c> <c>null</c> heisst geloescht;

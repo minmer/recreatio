@@ -84,7 +84,7 @@ public static partial class Phone
         if (allowed is null) return;
         if (epoch is not int e || e < 1 || e > allowed.Value.CurrentEpoch)
         {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
 
@@ -102,7 +102,7 @@ public static partial class Phone
             {
                 var owner = reader.GetGuid(0);
                 await reader.CloseAsync();
-                if (owner != areaId) { await Fail(ctx, StatusCodes.Status409Conflict, "Ten plik należy do innego obszaru."); return; }
+                if (owner != areaId) { await Fail(ctx, StatusCodes.Status409Conflict, "Ten plik należy do innej grupy."); return; }
                 await ctx.Response.WriteAsJsonAsync(new { fileId = Ids.ToText(fileId), epoch = e, size, stored = false });
                 return;
             }

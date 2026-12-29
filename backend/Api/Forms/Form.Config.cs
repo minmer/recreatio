@@ -68,7 +68,7 @@ public static partial class Form
         if (!await MayOfficeAsync(connection, who.Value.AccountId, sheet, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden,
-                "Ani tego adresu nie prowadzisz, ani nie czytasz obszaru tego formularza.");
+                "Ani tego adresu nie prowadzisz, ani nie czytasz grupy tego formularza.");
             return;
         }
 

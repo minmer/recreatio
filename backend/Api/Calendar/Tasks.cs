@@ -196,7 +196,7 @@ public static partial class Tasks
     private static async Task<string?> RefusalAsync(SqlConnection connection, Guid accountId, Parsed task, CancellationToken ct)
     {
         if (!await Area.MayAsync(connection, accountId, task.AreaId, Capability.Write, ct))
-            return "W tym obszarze nie możesz dodawać zadań.";
+            return "W tej grupie nie możesz dodawać zadań.";
 
         var mine = await Workspace.RolesOfAsync(connection, accountId, ct);
         if (!mine.Any(r => r.Id == task.Owner) || Workspace.IsAccount(mine, task.Owner))
@@ -209,7 +209,7 @@ public static partial class Tasks
         await using var cmd = new SqlCommand("SELECT current_epoch FROM app.area WHERE id = @id;", connection);
         cmd.Parameters.AddWithValue("@id", task.AreaId);
         var current = (int)(await cmd.ExecuteScalarAsync(ct))!;
-        return task.Epoch > current ? "Nie ma takiej epoki obszaru." : null;
+        return task.Epoch > current ? "Nie ma takiej epoki grupy." : null;
     }
 
     private static void Bind(SqlCommand cmd, Parsed task, DateTimeOffset now)

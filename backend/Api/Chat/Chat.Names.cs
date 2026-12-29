@@ -85,11 +85,11 @@ public static partial class Chat
         var certifies = (await holding([byRole], ["admin", "certify"])).Contains(byRole);
 
         if (!own && !certifies)
-            return (StatusCodes.Status403Forbidden, "Nazwę ustawia sama osoba albo ten, kto wpuszcza do obszaru.");
+            return (StatusCodes.Status403Forbidden, "Nazwę ustawia sama osoba albo ten, kto wpuszcza do grupy.");
 
         /* Nur fuer jemanden, der wirklich im Bereich steht — selbst oder über eine Rolle, die er hält. */
         if ((await holding(reach, [.. Readers, "certify"])).Count == 0)
-            return (StatusCodes.Status404NotFound, "Tej roli nie ma w obszarze.");
+            return (StatusCodes.Status404NotFound, "Tej roli nie ma w grupie.");
 
         return null;
     }
@@ -126,7 +126,7 @@ public static partial class Chat
 
         if (!await Area.MayAsync(connection, caller, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 

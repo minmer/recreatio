@@ -111,7 +111,7 @@ public static partial class Library
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var library = await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write);
         if (library is null) return;
-        if (rows.Any(r => r.Epoch > library.Value.CurrentEpoch)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nic nie zapomniano: nie ma takiej epoki obszaru."); return; }
+        if (rows.Any(r => r.Epoch > library.Value.CurrentEpoch)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nic nie zapomniano: nie ma takiej epoki grupy."); return; }
         var kind = await KindOfLibraryAsync(connection, id, ctx.RequestAborted) ?? "";
         if (rows.Any(r => !NoteKindFits(kind, r.Kind))) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nic nie zapomniano: w notatkach każdy wpis ma ten sam rodzaj."); return; }
 

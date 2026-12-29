@@ -95,7 +95,7 @@ public static partial class Mass
         if (!await MayAllAsync(connection, caller, sealedFields, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden,
-                "Pod obszar, w którym nie możesz pisać, nic nie schowasz.");
+                "Pod grupę, w której nie możesz pisać, nic nie schowasz.");
             return;
         }
 
@@ -272,7 +272,7 @@ public static partial class Mass
         if (!await MayAllAsync(connection, caller, sealedFields, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden,
-                "Pod obszar, w którym nie możesz pisać, nic nie schowasz.");
+                "Pod grupę, w której nie możesz pisać, nic nie schowasz.");
             return;
         }
 

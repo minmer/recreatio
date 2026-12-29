@@ -163,7 +163,7 @@ public static partial class Area
         {
             // „Darfst du nicht" und „gibt es nicht" bekommen dieselbe Antwort.
             // Sonst wäre die Fehlermeldung ein Verzeichnis aller Bereiche.
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 
@@ -263,7 +263,7 @@ public static partial class Area
 
         if (!await MayAsync(connection, caller, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
 

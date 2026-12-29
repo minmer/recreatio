@@ -102,7 +102,7 @@ public static partial class Library
             var name = Ids.ToText(id);
             if (!seen.Add(id)) return (null, $"Wpis {name} stoi w zapisie dwa razy.");
             if (!IsKind(one.Kind)) return (null, $"Nieznany rodzaj wpisu {name}.");
-            if (one.Epoch < 1) return (null, "Nie ma takiej epoki obszaru.");
+            if (one.Epoch < 1) return (null, "Nie ma takiej epoki grupy.");
             if (one.Version < 0) return (null, $"Nieczytelny stan wpisu {name}.");
             if (!Base64Url.TryDecode(one.Sealed, out var bytes) || bytes.Length is < 48 or > (int)MaxSealed)
                 return (null, $"Zapieczętowany wpis {name} musi mieć najwyżej 4 MB.");
@@ -238,7 +238,7 @@ public static partial class Library
         if (rows.Any(r => r.Epoch > library.Value.CurrentEpoch))
         {
             if (token is Guid stale) await DropStageAsync(connection, null, stale, ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nic nie zapisano: nie ma takiej epoki obszaru.");
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nic nie zapisano: nie ma takiej epoki grupy.");
             return;
         }
         /* 2026-12-25 (0151) — in a collection notes every entry carries the one neutral kind. */
@@ -464,7 +464,7 @@ public static partial class Library
             if (rows!.Any(r => r.Epoch > library.Value.CurrentEpoch))
             {
                 await dropStages();
-                await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(part.Library)}: nie ma takiej epoki obszaru.");
+                await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(part.Library)}: nie ma takiej epoki grupy.");
                 return null;
             }
             parts.Add((part, rows!, gone!));

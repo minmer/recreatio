@@ -64,7 +64,7 @@ public static class AreaEvent
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
         var profile = await Profiles.OfAsync(connection, id, ctx.RequestAborted);
@@ -87,7 +87,7 @@ public static class AreaEvent
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var mine = (await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted)).Select(r => r.Id).ToList();
         var admins = await Controllers.AdminRolesAsync(connection, mine, id, ctx.RequestAborted);
-        if (admins.Count == 0) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma."); return; }
+        if (admins.Count == 0) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma."); return; }
 
         if (body.Off == true)
         {
@@ -126,7 +126,7 @@ public static class AreaEvent
             cmd.Parameters.AddWithValue("@item", parsed);
             cmd.Parameters.AddWithValue("@area", id);
             var repeat = await cmd.ExecuteScalarAsync(ctx.RequestAborted) as string;
-            if (repeat is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Ten termin nie leży w kalendarzu tego obszaru."); return; }
+            if (repeat is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Ten termin nie leży w kalendarzu tej grupy."); return; }
             if (repeat != "none") { await Fail(ctx, StatusCodes.Status409Conflict, "Głównym terminem wydarzenia jest jeden termin, bez powtórzeń."); return; }
             item = parsed;
         }
@@ -466,7 +466,7 @@ public static class AreaEvent
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Read, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego obszaru nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
         }
         var list = new List<object>();
@@ -506,7 +506,7 @@ public static class AreaEvent
         var admins = await Controllers.AdminRolesAsync(connection, mine, id, ctx.RequestAborted);
         if (admins.Count == 0 || await Profiles.OfAsync(connection, id, ctx.RequestAborted) is null)
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "To nie jest obszar z wizytówką, który prowadzisz.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "To nie jest grupa z wizytówką, którą prowadzisz.");
             return;
         }
 
