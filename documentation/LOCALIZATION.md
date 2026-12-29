@@ -14,9 +14,23 @@ frontend/src/locales/
   en/  <file>.json     English — the original; every key exists here first
   de/  <file>.json     German  — same files, same keys
   pl/  <file>.json     Polish  — same files, same keys
-  index.ts             loader: one bundle per language, fetched when needed
+  index.ts             loader: a build fetches the words in parts (below)
   bundle-<lang>.ts     collects the JSON files of one language
 ```
+
+## How a build loads them
+
+A build does not load a language as one bundle (dev, the Node checks and esbuild bundles still do). `vite.words.ts`
+groups the files by the chunks that name them (`scripts/lib/words-scan.mjs`), writes `assets/words-<lang>-<hash>.json`,
+and every `import()` fetches the words of the chunk before that chunk is evaluated. `t()` stays synchronous. So:
+
+- a key in code **starts in the source** with its file: `t(\`chat.${x}\`)`, or through a `const` of the same file that
+  is the file name. A file name that only arrives from elsewhere is not seen (`npm run app:i18n` fails on it);
+- `node scripts/app-weight-check.mjs` builds, loads three start views and fails on a key
+  asked for without its words and when the start grows past its limits (a limit is only ever lowered);
+- a CSS file imported by a component comes with that component's chunk: a class used elsewhere needs its own import.
+
+## Rules of the files
 
 - **One file per part of the app** (a domain folder of `src/app/`, or a big sub-part of it): `calendarApp.json`,
   `chat.json`, `cogitaLearn.json` … File names are camelCase words. The file name is the first part of every key:

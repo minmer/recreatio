@@ -47,7 +47,7 @@ Jede Änderung ist zuerst ein Entwurf; oben steht „Masz niezapisane zmiany“ 
 
 **Zusammenlegen.** Liste der Wspólnoty → zwei (oder mehr) ankreuzen → „Połącz pod nową jednostką“ → Name → Plan. Die bisherigen Wurzeln werden Einheiten der neuen; Bereiche, Rollen und Links bleiben.
 
-**Was die Person sieht.** Der Link öffnet `#/moje`: „Witaj, Anna Kowalska!“, je Einheit die eigene Position („Para rejonowa (prowadzenie)“, „Członek kręgu“), „nowe: N“ seit dem letzten Besuch, „Otwórz“ (Seite „dla nas“ der Einheit), „Kalendarz“, Rozmowy. Jeder Bereich zeigt oben „Zarządzane przez wspólnotę …“.
+**Was die Person sieht.** (Seit 2026-12-29 ist `#/moje` die Liste der Gruppen, `#/moje/<Bereich>` der Eingang einer Gruppe: `frontend/src/app/groupspace/`.) Der Link öffnet `#/moje`: „Witaj, Anna Kowalska!“, je Einheit die eigene Position („Para rejonowa (prowadzenie)“, „Członek kręgu“), „nowe: N“ seit dem letzten Besuch, „Otwórz“ (Seite „dla nas“ der Einheit), „Kalendarz“, Rozmowy. Jeder Bereich zeigt oben „Zarządzane przez wspólnotę …“.
 
 ## 4. Szenarien — so realisierst du das
 

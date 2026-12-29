@@ -14,6 +14,7 @@ Ways: (a) a document over the ordinary parts: reading order, full width, a mark 
 Taken: (a) as the base, with (c) as its starting points. Reasons: the service keeps seeing forms, reports and rights; installed apps show a readable page; sealing, import and export go on. (b) would be blind for the service and empty in old apps; (c) alone leaves no freedom.
 An author sees about ten things (text, pictures and files, date, form, group or event, library text or song, world, contact, map, drawing) instead of 61. Underneath the present kinds are written on.
 Existing pages stay as they are; a copy in the new form is made as a draft of its own.
+A new page and a copy are seen by nobody else before their author presses "Publish" (`DraftLine`); a page started from a group can be for its people at once. Pages made in one go with an event (starter, main page of a group, "after the event") and by JSON import are open as before.
 
 **R4 The look.** Today (pictures of twelve screens, phone and computer, light and dark): everything is a white box of the same weight on beige; half of a public page is empty; on the phone the first screen of the calendar shows seven names of calendars and not one appointment; "Ahead of us" says there is nothing although a procession is six days away; nothing shows what belongs together.
 Ways, each built on the same four screens with the same invented content: (a) **Szlak** (trail): Polish trail marks (white, colour, white), signposts with a point that say what comes next and how far it is, a path with stops for everything that has an order, contour lines; typeface Overpass, drawn after road signs; (b) **Wyspy** (islands): the ridges of the Beskid Wyspowy in the mist, every group with a ridge of its own, Bona Nova; (c) **Kronika** (chronicle): a printed page without boxes, large type, the colour of the church year, Brygada 1918.
@@ -31,3 +32,14 @@ To take it back: "New page" offers the kinds with modules as before; old pages w
 To take it back: each is one component (`calendar/EventLinks.tsx`, `cogita/Remarks.tsx`, `notify/waitingKeys.ts`, `areas/GroupsSwitch.tsx`, `account/MoreTools.tsx`).
 
 **R8 Lighter.** Ways: (a) a second small program for public pages; (b) loading texts and views in parts from the one program; (c) pages built on the server. Taken: (b). (a) would be a second program to look after, (c) cannot open sealed content. The build finds by itself which words belong to which part, so nobody has to keep a list, and `app-weight-check` fails when a page grows.
+
+**R9 One place for one question.** Today people, time, messages and groups were spread over 13 entries of the menu.
+Ways: (a) fewer views, merged into one each; (b) the views stay, one entry in the menu leads to each place and a strip above the title offers what belongs to it; (c) a menu everybody arranges alone.
+Taken: (b). People: everybody, phone, register. Time: calendar, tasks, bookings, Masses. Messages: chats, SMS. Groups: all, communities, roles. Only what somebody really has is offered, and with one choice there is no strip. (a) would have broken addresses and habits, (c) leaves the work to the user. What had a short way before keeps it (SMS in the phone's bar; bookings and Masses in the parish block).
+To take it back: `shell/places.ts` (an empty list for a place removes its strip).
+
+**R10 One word for one thing.** "Area" and "group" meant the same: now group / Gruppe / grupa everywhere. What somebody sends through a form is an entry / Anmeldung / zgłoszenie; a report about content is report / Meldung / skarga; a learner's flag on a card is note / Hinweis / uwaga. JSON keys, addresses and names of formats did not change.
+To take it back: only words in `frontend/src/locales`, one commit.
+
+**R11 What a tab remembers leaves with the account.** Lists of people, opened names and search lists stayed in the memory of the tab after signing out, until it was closed. Now every module that keeps something says how to forget it (`core/leaving.ts`), and a check fails for a new one that does not.
+

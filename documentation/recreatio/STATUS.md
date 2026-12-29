@@ -30,7 +30,6 @@ Pictures of twelve screens with invented content: `frontend/scripts/face-data.mj
 - `links` makes dead inner links out of https addresses. Event dates are always written in Polish form.
 - Program and library text show a network failure as "nothing" or "gone".
 - Everything in INVENTORY.md section 3 and 4.
-- Service: files of a page with limited access are served to anybody who knows their id, unless sealed (`Pages/PageImage.cs`). Rights: look closely before changing anything.
 - An animator who came by link with an account may "write" in the group, but its conversation only lets them read (link roles cannot sign).
 - The module "events" shows a card only if the event has a public main page, and does not tell the author why it is empty.
 - The Lexicon asks `/api/intake/<area>` and a visitor of a page with a form asks `/api/area/<area>/key`: both answer 404 in the console, nothing is broken.

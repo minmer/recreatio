@@ -196,7 +196,6 @@ One part can stand on a foreign website (`Widget.tsx`, by the id of the part).
 - `events.ts:164-179` writes dates always in Polish form (`pl-PL`), whatever the language.
 - Failed loading looks like an empty or missing thing in several places, see section 5.
 - Deleting a file of a page does not check whether it is still used (`PageImage.cs:601-626`).
-- Files of a page are served by their id to anybody, also when the page has limited access; only sealed files are protected (`PageImage.cs:629`).
 
 ### 2.7 Import and export
 
@@ -330,7 +329,7 @@ live parts point to the same source. The copy of a form must show the **same** f
 | **Song** `F/library/voices/SongPage.tsx` | `usePageLibrary`, only the page `#/piesn/…`, no module | same | same | sentence "closed" | no released voices | does not apply |
 | **Base, world** `F/cogita/pageBase.ts` | `usePageBase` → `pageLibrary` | same | same | `null`, loading is `undefined`; follows a world that was divided or moved (`movedTo`) | no questions | does not apply |
 | **Album** `F/phone/SharedAlbum.tsx` | the secret is in the link: `GET /share/{id}/info`, `/share/{id}` | – | – | 404 | – | `expiresAt`: 1 to 400 days, 30 if nothing is said. **A link to an album on a page dies silently** |
-| **Files, pictures of a page** | `GET /page-image/{id}` (`PageImage.cs:629`), without any check of rights | same; sealed files need the key of the page | same | 404; the page shows a broken picture | – | – |
+| **Files, pictures of a page** | `GET /page-image/{id}` | same; sealed files need the key of the page | same | 404; the page shows a broken picture | – | – |
 | **Booking** `F/bookings/SlotCard.tsx` | `GET /resource/offers` (`Bookings.Offers.cs:359`) | same, `seat=` | same | 404 with a message | no free time in 60 days | does not apply |
 
 What a common check for "gone, empty, past" needs:

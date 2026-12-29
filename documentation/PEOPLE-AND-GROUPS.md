@@ -1805,7 +1805,8 @@ the office name opens only the seat. Way back: the previous site; the two GETs a
 - **Things registry** (`people/things.ts`, `registerGroupThings`, `THING_ORDER`): `chat/groupThings.ts`
   (conversations of the group, titled as in the chat list), `calendar/groupThings.ts` (next meetings in 30 days, at most
   three; the group's calendars), `forms/groupThings.ts` (its forms → the office), `cogita/groupThings.ts` (its
-  libraries, bases and works). A module that has nothing gives nothing; the window knows none of them.
+  libraries, bases and works). A module that has nothing gives nothing; the window knows none of them. Since 2026-12-29 a
+  source is asked for a caller (account, access link, seat; `groupspace/caller.ts`), and the entrance of a group shows them too.
 - **Persons behind a role** (decision 3, §13.3): a member that is a role, not a person, shows as "a role". If the
   viewer leads that role (`mayAct`), the line folds open and asks Phase 0's signed `GET /workspace/roles/{id}/holders`
   (act `list`) — no new endpoint. Everyone else sees the role only. A holder by access link shows as "link 'label',
