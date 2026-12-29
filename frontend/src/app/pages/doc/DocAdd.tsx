@@ -10,7 +10,7 @@ import { AreaPick } from '../../areas/AreaPick';
 import type { ControllerInfo } from '../../areas/controllers';
 import { loadProfile, type ProfileState } from '../../areas/profile';
 import { createSignupForm, publishAreaFor } from '../../areas/kindCreate';
-import { hueOf } from '../../calendar/calendarModel';
+import { hueOf, hueOfCalendar } from '../../calendar/calendarModel';
 import { loadCalendars, type CalendarRow } from '../../calendar/calendar';
 import { PickCalendarItem } from '../../calendar/PickCalendar';
 import { newId } from '../../core/ids';
@@ -122,7 +122,7 @@ function Dates({ add }: { add: Add }) {
     <>
       {rows.length === 0 && <None href={viewPath('calendar')} link={t('pageDocEdit.add.date.make')}>{t('pageDocEdit.add.date.none')}</None>}
       {mass.length > 0 && (
-        <Posts>{mass.map((c) => <Post key={c.calendarId} hue={hueOf(c.calendarId)} title={t('pageDocEdit.add.date.masses')} sub={calendarName(c)} onClick={() => add('masses', { title: '', calendar: c.calendarId, days: '7' })} />)}</Posts>
+        <Posts>{mass.map((c) => <Post key={c.calendarId} hue={hueOfCalendar(c.calendarId, c.areaId)} title={t('pageDocEdit.add.date.masses')} sub={calendarName(c)} onClick={() => add('masses', { title: '', calendar: c.calendarId, days: '7' })} />)}</Posts>
       )}
       {other.length > 0 && (
         <>
@@ -140,7 +140,7 @@ function Dates({ add }: { add: Add }) {
       {rows.length > 0 && (
         <details className="wk-fold">
           <summary>{t('pageDocEdit.add.date.oneDate')}</summary>
-          <Posts>{rows.map((c) => <Post key={c.calendarId} hue={hueOf(c.calendarId)} title={calendarName(c)} onClick={() => setOne(c.calendarId)} />)}</Posts>
+          <Posts>{rows.map((c) => <Post key={c.calendarId} hue={hueOfCalendar(c.calendarId, c.areaId)} title={calendarName(c)} onClick={() => setOne(c.calendarId)} />)}</Posts>
         </details>
       )}
       <button type="button" className="wk-link-btn" onClick={() => add('slots', { title: '', resource: '' }, null, 'more')}>{t('pageDocEdit.add.date.slots')}</button>

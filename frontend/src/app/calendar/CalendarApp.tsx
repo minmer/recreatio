@@ -49,7 +49,7 @@ import {
   holderName, loadBookings, NO_BOOKINGS, waitingOn, waitsForOffice, type AgendaBookings
 } from './calendarBookings';
 import {
-  buildEvents, hueOf, laneDay, linkOfEvent, marksOn, monthsRange, treeOrder, onDay as happensOn, placeDay, railDay, settled, stepView, taskMarks, viewRange,
+  buildEvents, eventHue, hueOf, hueOfCalendar, laneDay, linkOfEvent, marksOn, monthsRange, treeOrder, onDay as happensOn, placeDay, railDay, settled, stepView, taskMarks, viewRange,
   wholeDay, type CalEvent, type CalView, type Laned, type Placed, type TaskMark
 } from './calendarModel';
 import { addDays, addMonths, firstOfMonth, fromKey, keyOf, longDate, monthOfName, monthTitle, rangeTitle, sameDay, startOfDay, WEEK_HEADS, weekdayName } from '../core/dayMath';
@@ -346,6 +346,7 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
     add: (at) => { if (!claimClick({ day: at, at })) setTaskDialog({ task: null, at }); }
   };
 
+  const areaOfCalendar = new Map(all.map((e) => [e.calendarId, homeOf(e)]));
   const shownCalendars = [...new Set(all.map((e) => e.calendarId).filter((id): id is string => id !== undefined))]
     .map((calendarId) => {
       const row = calendars.find((c) => c.calendarId === calendarId);
@@ -582,7 +583,7 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
           {/* Auch ein einzelner Kalender bekommt seinen Knopf, wenn er abgewählt ist — sonst käme man nicht mehr an ihn heran. */}
           {(shownCalendars.length > 1 || shownCalendars.some((g) => hidden.has(g.calendarId))) && shownCalendars.map((g) => (
             <button key={g.calendarId} type="button" className={`wk-cal2-group${hidden.has(g.calendarId) ? ' is-off' : ''}`}
-              aria-pressed={!hidden.has(g.calendarId)} title={g.name} style={{ '--ev-h': hueOf(g.calendarId) } as CSSProperties}
+              aria-pressed={!hidden.has(g.calendarId)} title={g.name} style={{ '--ev-h': eventHue(hueOfCalendar(g.calendarId, areaOfCalendar.get(g.calendarId))) } as CSSProperties}
               onClick={() => toggleCalendar(g.calendarId)}>
               <span className="wk-cal2-dot" aria-hidden="true" />
               {shortCalendar(g.name)}
@@ -745,8 +746,9 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
 
 /* -- Ein Termin, gezeichnet ----------------------------------------------------------- */
 
-/** 0058 — die Farbe eines Termins: die seines Kalenders. */
-const hueOfEvent = (event: CalEvent) => hueOf(event.calendarId ?? event.areaId);
+/** 0058 — die Farbe eines Termins: die seines Kalenders, und der trägt die seiner Gruppe. */
+const homeOf = (event: CalEvent) => event.item?.occurrence.areaId ?? event.areaId;
+const hueOfEvent = (event: CalEvent) => eventHue(hueOfCalendar(event.calendarId, homeOf(event)));
 
 function chipClass(event: CalEvent, picked?: ReadonlySet<string>, cut?: ReadonlySet<string>): string { // i18n-ignore — Typen, kein Text
   const offer = event.offer;
@@ -1065,7 +1067,7 @@ function Rail({ marks, day, onOpen }: { marks: readonly TaskMark[]; day: Date; o
         <span key={r.mark.key} className={`wk-rail-bar is-${r.mark.state}`}
           title={`${r.mark.task.title} · ${time(r.mark.start)}${r.mark.start < r.mark.end ? `–${time(r.mark.end)}` : ''}`}
           style={{
-            '--ev-h': hueOf(r.mark.areaId),
+            '--ev-h': eventHue(hueOf(r.mark.areaId)),
             top: `${(r.top / 60) * hour}px`,
             height: `${(r.height / 60) * hour}px`,
             left: `${2 + r.lane * 4}px`
@@ -1077,7 +1079,7 @@ function Rail({ marks, day, onOpen }: { marks: readonly TaskMark[]; day: Date; o
 
 /** Wo ein Kasten einer Aufgabe steht: links, in der Breite des Tages ohne die Schiene der Termine. */
 const taskPlace = (p: Laned, areaId: string, hour: number): CSSProperties => ({
-  '--ev-h': hueOf(areaId),
+  '--ev-h': eventHue(hueOf(areaId)),
   top: `${(p.top / 60) * hour}px`,
   height: `${Math.max((p.height / 60) * hour - 2, 22)}px`,
   left: `calc((100% - var(--evrail)) * ${p.x} + 2px)`,
@@ -1404,7 +1406,7 @@ function CalendarsList({ areas, calendars, onClose, onNew, onEdit, onJson, onRes
   const groups = live.filter((c) => c.areaId !== personal?.areaId);
 
   const line = (c: CalendarRow) => (
-    <li key={c.calendarId} className="wk-callist-row" style={{ '--ev-h': hueOf(c.calendarId) } as CSSProperties}>
+    <li key={c.calendarId} className="wk-callist-row" style={{ '--ev-h': eventHue(hueOfCalendar(c.calendarId, c.areaId)) } as CSSProperties}>
       <span className="wk-cal2-dot" aria-hidden="true" />
       <span className="wk-callist-main">
         <strong>{calendarLabel(areas, c)}</strong>

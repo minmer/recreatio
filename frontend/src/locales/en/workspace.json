@@ -5,7 +5,7 @@
     "label": "Today",
     "here": "You are here",
     "until": "until {time}",
-    "nextStop": "Next stop {far}",
+    "nextStop": "Next: {far}",
     "running": "It is under way",
     "restFree": "The rest of the day is free",
     "tomorrowFree": "Nothing planned",
@@ -17,7 +17,7 @@
       "one": "and {count} more",
       "other": "and {count} more"
     },
-    "groups": "Your trails"
+    "groups": "Your groups"
   },
   "alert": {
     "keys": {"label":"Waiting to be let in","says":"People whose key your app could not hand over."},

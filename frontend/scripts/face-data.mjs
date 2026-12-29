@@ -150,7 +150,7 @@ const STEPS = {
     await as('priest');
     ids.page ??= { path: 'parafia-jaworzyna', code: randomBytes(9).toString('hex') }; save();
     const hash = createHash('sha256').update(ids.page.code, 'utf8').digest('hex');
-    execFileSync('sqlcmd', ['-S', '(localdb)\\rcorbis', '-d', 'rc_orbis', '-b', '-I', '-Q',
+    execFileSync('sqlcmd', ['-S', `(localdb)\\${process.env.ORBIS_SQL ?? 'rcorbis'}`, '-d', process.env.ORBIS_DB ?? 'rc_orbis', '-b', '-I', '-Q',
       `IF NOT EXISTS (SELECT 1 FROM app.slug WHERE path = N'${ids.page.path}') INSERT INTO app.slug (id, path, claim_code_sha256, created_at) VALUES (NEWID(), N'${ids.page.path}', 0x${hash}, SYSDATETIMEOFFSET());`], { stdio: 'pipe' });
     await inPage(`
       const desk = await M('workspace/desk.ts'), ctl = await M('areas/controllers.ts');
@@ -441,7 +441,7 @@ const STEPS = {
       await as(role);
       await inPage(`
         const links = await M('links/linkAccess.ts');
-        const token = arg.match(/dolacz\\/([^?/#]+)/)?.[1];
+        const token = arg.match(/(?:dolacz\\/|dostep=)([^?/#&]+)/)?.[1];
         if (!token) throw new Error('link shape: ' + arg);
         const { lookup } = await links.linkSecrets(token);
         const info = await links.showLink(lookup);

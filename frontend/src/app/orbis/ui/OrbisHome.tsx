@@ -72,7 +72,7 @@ function Start() {
     return () => { alive = false; };
   }, [tries]);
 
-  const head = <PageHeader title={t('app.view.orbis')} meta={t('orbisHome.lede')} />;
+  const head = <PageHeader title={t('app.view.orbis')} />;
   if (features !== null && !features.orbis) {
     return (
       <div className="wk-narrow ui-page" data-orbis="home">
@@ -185,7 +185,7 @@ function Worlds({ me }: { readonly me: Me }) {
   return (
     <div className="wk-narrow ui-page" data-orbis="home">
       <div className="orb-head">
-        <PageHeader title={t('app.view.orbis')} meta={t('orbisHome.lede')} actions={found !== null && list.length > 0 && !making ? <MenuButton label={t('orbisHome.more')} items={more} /> : undefined} />
+        <PageHeader title={t('app.view.orbis')} meta={found !== null && list.length === 0 ? t('orbisHome.lede') : undefined} actions={found !== null && list.length > 0 && !making ? <MenuButton label={t('orbisHome.more')} items={more} /> : undefined} />
       </div>
       {failed && (
         <>

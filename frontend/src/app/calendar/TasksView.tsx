@@ -27,7 +27,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
-import { hueOf } from './calendarModel';
+import { eventHue, hueOf } from './calendarModel';
 import { addDays, startOfDay } from '../core/dayMath';
 import { useNow } from '../masses/MassParts';
 import { viewPath } from '../routes';
@@ -329,7 +329,7 @@ function WindowLine({ row, now, areas, busy, onToggle, onSkip, onOpen }: {
     : t('calendarApp.taskDay.doneAt', { time: clock(new Date(occurrence.doneAt!), t.lang) });
 
   return (
-    <div className={`wk-task is-${state} is-urge-${level}`} style={{ '--ev-h': hueOf(task.areaId) } as CSSProperties}>
+    <div className={`wk-task is-${state} is-urge-${level}`} style={{ '--ev-h': eventHue(hueOf(task.areaId)) } as CSSProperties}>
       <button type="button" role="checkbox" aria-checked={done} disabled={busy || far}
         className={`wk-task-tick${done ? ' is-done' : ''}`} aria-label={done ? t('calendarApp.taskDay.undo', { title: task.title }) : t('calendarApp.taskDay.markDone', { title: task.title })}
         onClick={onToggle}>
@@ -384,7 +384,7 @@ function AfterLine({ task, now, areas, busy, onDone, onSkip, onUndo, onOpen }: {
   const skippedRecently = task.skippedAt !== null && now.getTime() - new Date(task.skippedAt).getTime() < 10 * 60_000;
 
   return (
-    <div className={`wk-task is-after is-urge-${level}${late ? ' is-late' : ''}`} style={{ '--ev-h': hueOf(task.areaId) } as CSSProperties}>
+    <div className={`wk-task is-after is-urge-${level}${late ? ' is-late' : ''}`} style={{ '--ev-h': eventHue(hueOf(task.areaId)) } as CSSProperties}>
       <button type="button" className={`wk-task-tick${doneRecently ? ' is-done' : ''}`} disabled={busy}
         aria-label={t('calendarApp.taskDay.markDone', { title: task.title })} onClick={onDone}>
         {doneRecently ? '✓' : ''}

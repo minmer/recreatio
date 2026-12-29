@@ -8,7 +8,7 @@
 .pd-head .tr-field-title { overflow-wrap: anywhere; hyphens: auto; }
 .pd-facts { display: grid; gap: var(--wk-space-1); margin-top: var(--wk-space-2); font-size: var(--wk-text-lg); font-weight: 650; }
 .pd-facts small { font-size: var(--wk-text-md); font-weight: 500; opacity: 0.92; }
-.pd-facts strong { justify-self: start; padding: 0.125rem 0.625rem; background: #fff; color: #17211c; border-radius: var(--wk-radius-xs); font-size: var(--wk-text-md); }
+.pd-facts strong { justify-self: start; padding: 0.125rem 0.625rem; background: var(--wk-surface); color: var(--wk-ink); border-radius: var(--wk-radius-xs); font-size: var(--wk-text-md); }
 .pd-wait { display: block; min-height: 3.75rem; }
 .pd-under { max-width: 72rem; width: 100%; margin-inline: auto; }
 .pd-under .pd-facts { margin: 0; }
@@ -46,7 +46,7 @@
 .pd-prose > :is(ul, ol) { padding-inline-start: 1.35em; }
 .pd-prose > :is(ul, ol) > li + li { margin-top: 0.3em; }
 .pd-prose > :is(ul, ol) > li::marker { color: var(--wk-accent); font-weight: 700; }
-.pd-notice { display: flex; align-items: flex-start; gap: var(--wk-space-3); margin: 0; padding: var(--wk-space-3) 0 var(--wk-space-3) var(--wk-space-4); border-inline-start: 0.3125rem solid var(--wk-here, var(--wk-accent)); font-size: var(--wk-text-lg); font-weight: 650; line-height: 1.45; }
+.pd-notice { display: flex; align-items: flex-start; gap: var(--wk-space-3); margin: 0; padding: var(--wk-space-3) 0 var(--wk-space-3) var(--wk-space-4); border-inline-start: 0.1875rem solid var(--wk-here, var(--wk-accent)); font-size: var(--wk-text-lg); font-weight: 650; line-height: 1.45; }
 .pd-notice svg { flex: none; width: 1.375rem; height: 1.375rem; margin-top: 0.125rem; }
 .pd-closed { margin: 0; color: var(--wk-muted); }
 

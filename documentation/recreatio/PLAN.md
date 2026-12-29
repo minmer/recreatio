@@ -2,7 +2,7 @@
 
 The questions stand with pictures and samples in [entscheidungen.html](entscheidungen.html) (German). Number for number, so that work can begin as soon as an answer is there. For every step: all checks as before, old addresses keep working, nothing is moved without a trial.
 
-**1 The look.** Stays as it is: nothing. *As before for all:* `DEFAULT_LOOK = 'classic'` in `core/theme.ts`. *Wyspy or Kronika:* a third entry in `LOOKS`, tokens and shapes in `ui/look/<name>.css` after the prototypes, the parts of `ui/trail/` keep their names and get the new drawing; pictures of the twelve screens with `scripts/face-shots.mjs`; contrast check in `app-group-home-check` and `app-page-doc-check` for the new colours.
+**1 The look.** Done 2026-12-30: "Trail" stays, quieter (R15).
 
 **2 Existing pages.** The tool exists (`pages/doc/docCopy.ts`): a copy as a draft only the author sees. Missing for "one after the other": an exchange of address between draft and old page in one press, with the way back (both pages keep their content; only `slug` changes places). Check: the old address shows the new page, forms keep one list of answers, the old page can be put back.
 
@@ -20,7 +20,7 @@ The questions stand with pictures and samples in [entscheidungen.html](entscheid
 
 **9 One person.** `people/`: a section "Bookings" that shows only bookings tied to the person (account, link, or chosen by hand in the office), with the same right as the bookings view. No matching by name. A button "belongs to this person" in the booking for the office. Intentions stay in the Mass book.
 
-**10 The names.** *With a plain word below:* `cogita/cogitaPlaces` entries get `says` in the menu too (`shell/WorkspaceFrame.tsx`), words are there in `cogitaMenu.json`. *Plain words only:* the same, other word first. Addresses never change.
+**10 The names.** Done 2026-12-30: the Latin names stand alone, an empty part explains itself (R16).
 
 ## Later, without a question
 

@@ -218,7 +218,8 @@ function LibraryList({ me, libraries, areas, shelf, onChanged }: {
   return (
     <>
       <h1 className="wk-h1">{t('library.list.title')}</h1>
-      <p className="wk-lede">{t('library.list.lede')}</p>
+      {/* The names of the five parts stand alone; what one can do here is said only as long as it is empty. */}
+      {libraries.length === 0 && <p className="wk-lede">{t('library.list.lede')}</p>}
       <ShelfTop shelf={shelf} />
 
       {libraries.length > 0 && (

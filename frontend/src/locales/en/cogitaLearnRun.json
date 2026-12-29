@@ -78,7 +78,7 @@
     "knowledge": "Lexicon",
     "newBase": "New knowledge base",
     "bases": "Knowledge bases",
-    "basesEmpty": "A knowledge base gathers, orders and links what you know: entries of your own kinds and references between them. Later you can learn from it — in Earlier worlds.",
+    "basesEmpty": "Here you write down what you know: concepts, people, places, events and your own thoughts, connected with each other. There is no knowledge base yet.",
     "lineWrite": {
       "one": "{count} entry · {area}",
       "other": "{count} entries · {area}"

@@ -54,3 +54,14 @@ To take it back: `seenBy` in `pages/doc/DocStart.tsx` (what is chosen at the beg
 
 **R14 Lists begin with the content.** The Lexicon shows each entry with its meaning, a table only when columns are wanted; rare tabs of the Scriptorium stand under "Tools"; the account begins with language, look and security.
 To take it back: `asList` in `cogita/EntityList.tsx`; the tabs in `scriptorium/ScriptoriumView.tsx`.
+
+**R15 The look, quieter.** The owner keeps "Trail" and wants it calmer: at most one thing on a screen speaks the language of the trail.
+Before, on one and the same screen: pointed buttons, pointed boards with a black frame for every row, the white, colour, white mark in every list, thick rings, contour lines, a strong field behind the name.
+Two degrees were drawn on the same six screens (start, calendar, entrance of a group, public parish page, sign-in, a list), phone and computer: (a) **quiet**: a list is a list with a narrow line in the colour of the group; only the next step has a point; a path is a thin line with small points; the name of a place stands on a light wash of its colour over the contour lines; signing in has one fine path; (b) **very quiet**: the same without point, wash and contour lines, dots as marks, a light menu.
+Taken: (a). (b) is calm too, but a place loses its head and the next step looks like every other box; what is left could be any app.
+With it: the calendar shows a group in the same colour as everywhere else (`calendar/hue.ts`: calendars of one group differ by a small step), and words that belonged to the picture became plain ones ("Your groups" instead of "Your trails").
+Pictures of the six screens before and in both degrees: [look.html](look.html).
+To take it back: `ui/look/trail.css` and `ui/trail/trail-kit.css` of `02874d9a9`; one person: Account → Appearance → "As before".
+
+**R16 The five names stand alone.** Bibliotheca, Lexicon, Orbis, Scriptorium, Cantorium and Cogita are proper names; no plain word below them, neither in the menu nor on a first page. What one can do in a part is said there as long as it is empty, and disappears with the first entry.
+To take it back: the condition beside the `lede` texts in the five first pages.

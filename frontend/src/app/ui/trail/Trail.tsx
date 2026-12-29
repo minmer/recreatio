@@ -1,14 +1,15 @@
 /**
- * 2026-12-29 — THE TRAIL KIT (documentation/recreatio/DECISIONS.md R4): the shapes of a marked mountain trail, each with one meaning.
+ * 2026-12-29 — THE TRAIL KIT (documentation/recreatio/DECISIONS.md R4): the shapes of a way, each with one meaning; quieter since
+ * 2026-12-30 (R15): a mark is a narrow line, a path a thin one, and only the next step has a point.
  *
- *   Mark      white, colour, white: "this belongs to that group". The colour comes from the group (`hueOf`), everywhere the same.
- *   Post      a signpost: what comes next, and how far it is. One thing to press.
+ *   Mark      a narrow line in the colour of a group: "this belongs to that group". The colour comes from the group (`hueOf`), everywhere the same.
+ *   Post      a line of a list: what comes next, and how far it is. One thing to press.
  *   Way/Stop  a path with stops: whatever has an order in time. `here` is where one stands now.
  *   Road      the same lying down, for the few large steps of a year or a course.
- *   Field     the head of a place: its name on its colour, over the contour lines of a hill that only this place has.
+ *   Field     the head of a place: its name on a light wash of its colour, over the contour lines of a hill that only this place has.
  *   Tick      something to do, that can be done.
  *
- * The kit draws with the tokens (`--wk-*`), so it stands in both looks; pointed boards belong to the trail look (`ui/look/trail.css`).
+ * The kit draws with the tokens (`--wk-*`), so it stands in both looks; the quiet frame around it is `ui/look/trail.css`.
  * No movement of its own.
  */
 

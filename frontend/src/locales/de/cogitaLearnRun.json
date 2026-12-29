@@ -78,7 +78,7 @@
     "knowledge": "Lexicon",
     "newBase": "Neue Wissensbasis",
     "bases": "Wissensbasen",
-    "basesEmpty": "Eine Wissensbasis sammelt, ordnet und verbindet, was du weißt: Einträge eigener Arten und Verweise zwischen ihnen. Danach kannst du daraus lernen — in „Frühere Welten“.",
+    "basesEmpty": "Hier hältst du fest, was du weißt: Begriffe, Personen, Orte, Ereignisse und eigene Gedanken, miteinander verbunden. Noch gibt es keine Wissensbasis.",
     "lineWrite": {
       "one": "{count} Eintrag · {area}",
       "other": "{count} Einträge · {area}"

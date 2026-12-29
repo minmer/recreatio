@@ -5,7 +5,7 @@
     "label": "Dziś",
     "here": "Jesteś tutaj",
     "until": "do {time}",
-    "nextStop": "Następny postój {far}",
+    "nextStop": "Następne {far}",
     "running": "Właśnie trwa",
     "restFree": "Reszta dnia jest wolna",
     "tomorrowFree": "Nic zaplanowanego",
@@ -21,7 +21,7 @@
       "many": "i jeszcze {count}",
       "other": "i jeszcze {count}"
     },
-    "groups": "Twoje szlaki"
+    "groups": "Twoje grupy"
   },
   "alert": {
     "keys": {"label":"Czekają na wpuszczenie","says":"Osoby, którym aplikacja nie mogła przekazać klucza."},

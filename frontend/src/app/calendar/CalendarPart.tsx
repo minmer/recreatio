@@ -32,7 +32,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { loadAreas, type AreaRow } from '../areas/area';
 import { loadCalendars, type CalendarRow } from './calendar';
 import { Calendar, ListView, MonthGrid, TimeGrid } from './CalendarApp';
-import { hueOf, stepView, viewRange, type CalEvent, type CalView } from './calendarModel';
+import { eventHue, hueOfCalendar, stepView, viewRange, type CalEvent, type CalView } from './calendarModel';
 import { loadShownDates, type DateDetail } from './shownDates';
 import { useHeldLinksStamp } from '../links/HeldLinkBar';
 import { ItemLink } from './ItemLink';
@@ -277,7 +277,7 @@ function ReadOnlyCalendar({ calendarIds, me, identity, signedIn, ctx, onAdd }: {
       {descriptions.length > 0 && (whole || ctx.size.height === 'tall') && (
         <div className="wk-cal-part-rules">
           {descriptions.map((c) => (
-            <p key={c.id} style={{ '--ev-h': hueOf(c.id) } as CSSProperties}>
+            <p key={c.id} style={{ '--ev-h': eventHue(hueOfCalendar(c.id, c.areaId)) } as CSSProperties}>
               {descriptions.length > 1 && c.title !== null && <strong>{c.title}: </strong>}{c.description}
             </p>
           ))}

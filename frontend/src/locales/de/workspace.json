@@ -5,7 +5,7 @@
     "label": "Heute",
     "here": "Du bist hier",
     "until": "bis {time}",
-    "nextStop": "Nächster Halt {far}",
+    "nextStop": "Als Nächstes: {far}",
     "running": "Läuft gerade",
     "restFree": "Der Rest des Tages ist frei",
     "tomorrowFree": "Nichts geplant",
@@ -17,7 +17,7 @@
       "one": "und {count} weiterer",
       "other": "und {count} weitere"
     },
-    "groups": "Deine Wege"
+    "groups": "Deine Gruppen"
   },
   "alert": {
     "keys": {"label":"Warten auf Einlass","says":"Personen, denen deine App den Schlüssel nicht geben konnte."},

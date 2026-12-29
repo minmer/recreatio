@@ -196,9 +196,8 @@ function ScriptoriumList({ me, scriptoria, areas, onChanged }: { me: Me; scripto
   return (
     <>
       <h1 className="wk-h1">{t('scriptorium.view.title')}</h1>
-      <p className="wk-lede">
-        {t('scriptorium.view.lede')}
-      </p>
+      {/* The names of the five parts stand alone; what one can do here is said only as long as it is empty. */}
+      {scriptoria.length === 0 && <p className="wk-lede">{t('scriptorium.view.lede')}</p>}
 
       {scriptoria.length > 0 && (
         <ul className="lib-libraries">

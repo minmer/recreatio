@@ -88,7 +88,7 @@
     "knowledge": "Lexicon",
     "newBase": "Nowa baza wiedzy",
     "bases": "Bazy wiedzy",
-    "basesEmpty": "Baza wiedzy zbiera, porządkuje i łączy to, co wiesz: wpisy własnych rodzajów i odwołania między nimi. Z niej możesz potem się uczyć — w części „Wcześniejsze światy”.",
+    "basesEmpty": "Tu zapisujesz, co wiesz: pojęcia, osoby, miejsca, wydarzenia i własne myśli, połączone ze sobą. Nie ma tu jeszcze żadnej bazy wiedzy.",
     "lineWrite": {
       "one": "{count} wpis · {area}",
       "few": "{count} wpisy · {area}",

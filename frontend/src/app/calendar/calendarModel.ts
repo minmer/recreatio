@@ -157,7 +157,7 @@ export function stepView(view: CalView, anchor: Date, direction: 1 | -1): Date {
 }
 
 /* 2026-12-29 — in einer eigenen Datei: eine Seite, die nur eine Farbe braucht, lädt keinen Kalender. */
-export { hueOf } from './hue';
+export { eventHue, hueOf, hueOfCalendar } from './hue';
 
 /**
  * Alles, was zu einer Zeit ist, in eine Liste: Termine, angebotene Termine mit

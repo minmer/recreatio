@@ -53,7 +53,7 @@ export function StudioList({ me, studios, areas, onCreated }: {
 
   return (
     <div className="ct-page">
-      <PageHeader title={t('app.view.cantorium')} meta={t('cantorium.studios.lede')} />
+      <PageHeader title={t('app.view.cantorium')} meta={studios.length === 0 ? t('cantorium.studios.lede') : undefined} />
       {studios.length === 0 && <p className="wk-empty">{t('cantorium.studios.none')}</p>}
       {studios.length > 0 && (
         <ul className="ct-studios" data-ct="studios">

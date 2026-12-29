@@ -1,103 +1,95 @@
-/* 2026-12-29 — the trail kit (`Trail.tsx`). `--tr-h` is the hue of the group; lightness and strength are set here, so that white type on it
-   always has at least 4.5 : 1, in the light and in the dark. */
+/* 2026-12-29 — the trail kit (`Trail.tsx`). `--tr-h` is the hue of the group; lightness and strength are set here:
+     --tr-c      the colour of the group for a line or a point (at least 3 : 1 on the ground)
+     --tr-deep   the same for type (at least 4.5 : 1 on `--tr-field`)
+     --tr-field  the ground of its head, a thin wash     --tr-line  the contour lines on it, hardly there */
 
-:where(.tr-mark, .tr-post, .tr-way, .tr-stop, .tr-field, .tr-tone) {
-  --tr-c: oklch(0.47 0.13 var(--tr-h, 155));
-  --tr-field: oklch(0.42 0.105 var(--tr-h, 155));
-  --tr-line: oklch(0.52 0.105 var(--tr-h, 155));
+:where(.tr-mark, .tr-post, .tr-way, .tr-stop, .tr-field, .tr-tone, .ar-head) {
+  --tr-c: oklch(0.56 0.13 var(--tr-h, 155));
+  --tr-deep: oklch(0.42 0.1 var(--tr-h, 155));
+  --tr-field: oklch(0.955 0.022 var(--tr-h, 155));
+  --tr-line: oklch(0.905 0.034 var(--tr-h, 155));
 }
-:root[data-mode='dark'] :where(.tr-mark, .tr-post, .tr-way, .tr-stop, .tr-field, .tr-tone) {
-  --tr-c: oklch(0.62 0.14 var(--tr-h, 155));
-  --tr-field: oklch(0.33 0.08 var(--tr-h, 155));
-  --tr-line: oklch(0.42 0.085 var(--tr-h, 155));
+:root[data-mode='dark'] :where(.tr-mark, .tr-post, .tr-way, .tr-stop, .tr-field, .tr-tone, .ar-head) {
+  --tr-c: oklch(0.7 0.12 var(--tr-h, 155));
+  --tr-deep: oklch(0.86 0.07 var(--tr-h, 155));
+  --tr-field: oklch(0.255 0.028 var(--tr-h, 155));
+  --tr-line: oklch(0.31 0.036 var(--tr-h, 155));
 }
 
-/* -- The mark ---------------------------------------------------------------------------------- */
+/* -- The mark: a narrow line in the colour of the group ------------------------------------------ */
 
-.tr-mark {
-  --m: 1.6875rem;
-  flex: none;
-  display: inline-block;
-  width: calc(var(--m) * 1.12);
-  height: var(--m);
-  border-radius: var(--wk-radius-xs);
-  background: linear-gradient(#fff 0 33.3%, var(--tr-c) 33.3% 66.6%, #fff 66.6%);
-  box-shadow: 0 0 0 1px rgb(23 33 28 / 0.28);
-}
-.tr-mark.is-small { --m: 1.0625rem; }
+.tr-mark { flex: none; display: inline-block; width: 0.25rem; height: 1.625rem; border-radius: var(--wk-radius-pill); background: var(--tr-c); }
+.tr-mark.is-small { height: 1rem; }
 
-/* -- The signpost ------------------------------------------------------------------------------- */
+/* -- What one can open: a line of a list --------------------------------------------------------- */
 
-.tr-posts { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.tr-posts { display: grid; min-width: 0; }
 .tr-post {
   box-sizing: border-box;
   position: relative;
-  isolation: isolate;
   display: flex;
   align-items: center;
   gap: var(--wk-space-3);
   width: 100%;
-  min-height: 3.75rem;
-  padding: var(--wk-space-2) var(--wk-space-4);
-  border: 1px solid var(--wk-line-strong);
-  border-radius: var(--wk-radius-sm);
-  background: var(--wk-surface);
+  min-height: 3.5rem;
+  padding: var(--wk-space-2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--wk-line);
+  background: none;
   color: var(--wk-ink);
   font: inherit;
   text-align: start;
   text-decoration: none;
 }
+.tr-posts > :last-child:is(.tr-post), .tr-posts > :last-child > .tr-post { border-bottom: 0; }
 button.tr-post { cursor: pointer; }
 .tr-post:is(a, button):hover { color: var(--wk-ink); background: var(--wk-sunk); }
-.tr-post:is(a, button):focus-visible { outline: 3px solid var(--wk-accent); outline-offset: 2px; }
+.tr-post:is(a, button):focus-visible { outline: 3px solid var(--wk-accent); outline-offset: -1px; }
 .tr-post-text { flex: 1; min-width: 0; display: grid; }
-.tr-post-title { font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.tr-post-title { font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 .tr-post-sub { color: var(--wk-muted); font-size: var(--wk-text-sm); line-height: 1.35; overflow-wrap: anywhere; }
-.tr-post-far { flex: none; max-width: 45%; text-align: end; font-weight: 700; font-size: var(--wk-text-sm); line-height: 1.25; font-variant-numeric: tabular-nums; }
+.tr-post-far { flex: none; max-width: 45%; color: var(--wk-ink-2); text-align: end; font-size: var(--wk-text-sm); line-height: 1.25; font-variant-numeric: tabular-nums; }
+
+/* The next step, the one thing on a screen that points somewhere. */
+.tr-post.is-main {
+  min-height: 4.25rem;
+  padding: var(--wk-space-3) 2.25rem var(--wk-space-3) var(--wk-space-4);
+  border: 0;
+  border-radius: var(--wk-radius-sm) 0 0 var(--wk-radius-sm);
+  background: var(--tr-field);
+  clip-path: polygon(0 0, calc(100% - 1.125rem) 0, 100% 50%, calc(100% - 1.125rem) 100%, 0 100%);
+}
+.tr-post.is-main:is(a, button):hover { background: var(--tr-line); }
+.tr-post.is-main:is(a, button):focus-visible { outline: 3px solid var(--tr-c); outline-offset: -3px; }
+.tr-post.is-main .tr-post-title { font-size: var(--wk-text-lg); font-weight: 700; }
+.tr-post.is-main .tr-post-sub { color: var(--wk-ink-2); }
+.tr-post.is-main .tr-post-far { color: var(--tr-deep); font-weight: 700; }
+.tr-post.is-main.is-still { padding-inline-end: var(--wk-space-4); border-radius: var(--wk-radius-sm); clip-path: none; }
+.tr-field .tr-post.is-main { background: var(--wk-surface); }
+.tr-field .tr-post.is-main:is(a, button):hover { background: var(--wk-sunk); }
 
 /* On a narrow phone the distance stands under the words: beside them the words would break in the middle. */
 @media (max-width: 24rem) {
   .tr-post { flex-wrap: wrap; }
   .tr-post-text { flex: 1 1 60%; }
-  .tr-post-far { flex: 1 1 60%; max-width: none; margin-inline-start: 2.625rem; text-align: start; }
+  .tr-post-far { flex: 1 1 60%; max-width: none; margin-inline-start: 1rem; text-align: start; }
 }
 
 /* -- The path ----------------------------------------------------------------------------------- */
 
-.tr-way { position: relative; isolation: isolate; list-style: none; margin: 0; padding: 0 0 0 2.75rem; }
+.tr-way { position: relative; list-style: none; margin: 0; padding: 0 0 0 1.75rem; }
 /* The line runs from stop to stop, so it ends at the last one however long its text is. */
-.tr-stop:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  left: -2rem;
-  top: 0.875rem;
-  bottom: -0.875rem;
-  width: 0.75rem;
-  background: linear-gradient(90deg, #fff 0 33.3%, var(--tr-c) 33.3% 66.6%, #fff 66.6%);
-  box-shadow: 0 0 0 1px rgb(23 33 28 / 0.22);
-}
+.tr-stop:not(:last-child)::after { content: ''; position: absolute; left: -1.4375rem; top: 1.125rem; bottom: -0.4375rem; width: 2px; background: var(--wk-line-strong); opacity: 0.55; }
 .tr-stop { position: relative; display: flex; align-items: flex-start; gap: var(--wk-space-3); padding: 0 0 var(--wk-space-5); min-width: 0; }
 .tr-stop:last-child { padding-bottom: 0; }
-.tr-stop::before {
-  content: '';
-  z-index: 1;
-  box-sizing: border-box;
-  position: absolute;
-  left: -2.5rem;
-  top: 0.0625rem;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 0.3125rem solid var(--tr-c);
-  border-radius: 50%;
-  background: var(--wk-surface);
-}
-.tr-stop.is-here::before { background: var(--wk-here); border-color: #fff; box-shadow: 0 0 0 3px var(--wk-here); }
-.tr-stop.is-past::before { background: var(--tr-c); }
+.tr-stop::before { content: ''; z-index: 1; box-sizing: border-box; position: absolute; left: -1.75rem; top: 0.4375rem; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--tr-c); }
+.tr-stop.is-here::before { background: var(--wk-ink); box-shadow: 0 0 0 0.25rem var(--wk-ground), 0 0 0 0.375rem var(--wk-ink); }
+.tr-stop.is-past::before { background: none; border: 2px solid var(--wk-line-strong); }
 .tr-stop.is-past .tr-stop-head { color: var(--wk-muted); font-weight: 600; }
-.tr-stop.is-gone::before { border-style: dotted; }
+.tr-stop.is-gone::before { background: none; border: 2px dotted var(--wk-line-strong); }
 .tr-stop.is-gone .tr-stop-title { text-decoration: line-through; }
 .tr-stop-text { flex: 1; min-width: 0; }
-.tr-stop-head { display: block; color: var(--wk-ink); font-size: var(--wk-text-lg); font-weight: 700; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+.tr-stop-head { display: block; color: var(--wk-ink); font-size: var(--wk-text-lg); font-weight: 650; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
 /* A link here is as high as a finger, without moving the line. */
 a.tr-stop-head { padding-block: 0.625rem; margin-block: -0.625rem; }
 a.tr-stop-head:hover { color: var(--wk-ink); text-decoration: underline; }
@@ -109,13 +101,14 @@ a.tr-stop-head:focus-visible { outline: 3px solid var(--wk-accent); outline-offs
 /* -- The large steps ---------------------------------------------------------------------------- */
 
 .tr-road { display: flex; list-style: none; margin: var(--wk-space-5) 0 0; padding: 0; }
-.tr-road li { position: relative; flex: 1 1 0; min-width: 0; padding: 1.875rem var(--wk-space-2) 0 0; }
-.tr-road li::before { content: ''; position: absolute; top: 0.5rem; left: 0; right: 0; height: 0.5rem; background: #fff; opacity: 0.4; }
+.tr-road li { position: relative; flex: 1 1 0; min-width: 0; padding: 1.375rem var(--wk-space-2) 0 0; }
+.tr-road li::before { content: ''; position: absolute; top: 0.3125rem; left: 0; right: 0; height: 2px; background: var(--tr-c); opacity: 0.35; }
 .tr-road li.is-done::before { opacity: 1; }
 .tr-road li:last-child::before { display: none; }
-.tr-road li::after { content: ''; box-sizing: border-box; position: absolute; top: 0; left: 0; width: 1.5rem; height: 1.5rem; border: 0.25rem solid #fff; border-radius: 50%; background: var(--tr-field); }
-.tr-road li.is-done::after { background: #fff; }
-.tr-road li.is-now::after { background: var(--wk-here); box-shadow: 0 0 0 3px #fff; }
+.tr-road li::after { content: ''; box-sizing: border-box; position: absolute; top: 0; left: 0; width: 0.75rem; height: 0.75rem; border: 2px solid var(--tr-c); border-radius: 50%; background: var(--tr-field); }
+.tr-road li.is-done::after { background: var(--tr-c); }
+.tr-road li.is-now::after { background: var(--wk-ink); border-color: var(--wk-ink); box-shadow: 0 0 0 0.1875rem var(--tr-field), 0 0 0 0.3125rem var(--wk-ink); }
+.tr-road li:not(.is-now) .tr-road-label { color: var(--wk-ink-2); font-weight: 500; }
 .tr-road-label { display: block; font-size: var(--wk-text-sm); font-weight: 650; line-height: 1.25; hyphens: auto; overflow-wrap: break-word; }
 .tr-road-note { display: block; font-weight: 500; }
 @media (max-width: 40rem) {
@@ -125,16 +118,16 @@ a.tr-stop-head:focus-visible { outline: 3px solid var(--wk-accent); outline-offs
 
 /* -- The head of a place ------------------------------------------------------------------------ */
 
-.tr-field { position: relative; overflow: hidden; background: var(--tr-field); color: #fff; }
+.tr-field { position: relative; overflow: hidden; background: var(--tr-field); color: var(--wk-ink); }
 .tr-hill { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.tr-hill path { fill: none; stroke: var(--tr-line, var(--wk-line)); stroke-width: 2; }
-.tr-field-in { position: relative; display: grid; gap: var(--wk-space-5); padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 4vw, 3rem); }
+.tr-hill path { fill: none; stroke: var(--tr-line, var(--wk-line)); stroke-width: 1.5; }
+.tr-field-in { position: relative; display: grid; gap: var(--wk-space-5); padding: clamp(1.25rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem); }
 .tr-field-text { min-width: 0; }
-.tr-field-title { margin: 0; font-size: clamp(2rem, 1.2rem + 3.6vw, 4rem); font-weight: 800; line-height: 1.04; letter-spacing: -0.018em; text-wrap: balance; overflow-wrap: break-word; }
+.tr-field-title { margin: 0; font-size: clamp(1.875rem, 1.3rem + 2.6vw, 3.25rem); font-weight: 750; line-height: 1.08; letter-spacing: -0.018em; text-wrap: balance; overflow-wrap: break-word; }
 .tr-field-lede { margin: var(--wk-space-3) 0 0; font-size: var(--wk-text-lg); line-height: 1.45; max-width: 46ch; }
 .tr-field-actions { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); margin-top: var(--wk-space-4); }
 .tr-field a:not(.tr-post, .wk-btn) { color: inherit; }
-.tr-field :is(a, button):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.tr-field :is(a, button):focus-visible { outline: 3px solid var(--tr-c); outline-offset: 2px; }
 @media (min-width: 56rem) {
   .tr-field-in:has(> .tr-field-side) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: end; gap: var(--wk-space-7); }
 }
@@ -160,9 +153,9 @@ a.tr-stop-head:focus-visible { outline: 3px solid var(--wk-accent); outline-offs
 button.tr-tick { cursor: pointer; }
 .tr-tick:is(a, button):hover { color: var(--wk-ink); background: var(--wk-sunk); }
 .tr-tick:is(a, button):focus-visible { outline: 3px solid var(--wk-accent); outline-offset: -3px; }
-.tr-tick-box { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 0.15625rem solid var(--wk-ink); border-radius: var(--wk-radius-xs); }
+.tr-tick-box { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 2px solid var(--wk-line-strong); border-radius: var(--wk-radius-xs); }
 .tr-tick-box svg { width: 1.25rem; height: 1.25rem; stroke-width: 3; }
-.tr-tick.is-done .tr-tick-box { background: var(--wk-ink); color: var(--wk-surface); }
+.tr-tick.is-done .tr-tick-box { background: var(--wk-accent); border-color: var(--wk-accent); color: var(--wk-on-accent); }
 .tr-tick-text { display: grid; min-width: 0; }
 .tr-tick-title { font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 .tr-tick.is-done .tr-tick-title { font-weight: 500; color: var(--wk-muted); }

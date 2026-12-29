@@ -222,7 +222,7 @@ export async function pageOnce(name = 'full') {
   const path = `zz-orbis-${randomBytes(4).toString('hex')}`;
   const code = randomBytes(9).toString('hex');
   const hash = createHash('sha256').update(code, 'utf8').digest('hex');
-  execFileSync('sqlcmd', ['-S', '(localdb)\\rcorbis', '-d', 'rc_orbis', '-b', '-I', '-Q',
+  execFileSync('sqlcmd', ['-S', `(localdb)\\${process.env.ORBIS_SQL ?? 'rcorbis'}`, '-d', process.env.ORBIS_DB ?? 'rc_orbis', '-b', '-I', '-Q',
     `INSERT INTO app.slug (id, path, claim_code_sha256, created_at) VALUES (NEWID(), N'${path}', 0x${hash}, SYSDATETIMEOFFSET());`], { stdio: 'pipe' });
   await open('#/workspace/pages');
   await click('details.wk-fold summary');

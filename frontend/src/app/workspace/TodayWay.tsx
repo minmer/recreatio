@@ -70,7 +70,7 @@ export function TodayWay({ who }: { readonly who: Who }) {
     : t('workspace.way.restFree');
 
   return (
-    <Way label={t('workspace.way.label')} hue={25}>
+    <Way label={t('workspace.way.label')}>
       {whole.map((one) => stop(one, false))}
       <Stop state="here" at={clock(now, t.locale)} title={t('workspace.way.here')} sub={here} />
       {running.map((one) => stop(one, true))}

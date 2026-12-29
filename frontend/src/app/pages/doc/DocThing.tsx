@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react';
 
 import type { CalEvent } from '../../calendar/calendarModel';
-import { hueOf } from '../../calendar/hue';
+import { hueOf, hueOfCalendar } from '../../calendar/hue';
 import { addDays, startOfDay } from '../../core/dayMath';
 import { fmtDate, useT, type T } from '../../core/i18n';
 import { weekdaysIn } from '../../core/weekday';
@@ -281,11 +281,11 @@ function Dates({ seen, calendars }: { seen: Seen; calendars: number }) {
   const shown = all ? dates : dates.slice(0, STOPS);
   return (
     <>
-      <Way hue={dates[0]?.calendarId === undefined ? undefined : hueOf(dates[0].calendarId)}>
+      <Way hue={dates[0]?.calendarId === undefined ? undefined : hueOfCalendar(dates[0].calendarId, dates[0].areaId)}>
         {shown.map((e) => {
           const more = seen.details?.get(e.key);
           return (
-            <Stop key={e.key} title={e.title} hue={calendars > 1 && e.calendarId !== undefined ? hueOf(e.calendarId) : undefined}
+            <Stop key={e.key} title={e.title} hue={calendars > 1 && e.calendarId !== undefined ? hueOfCalendar(e.calendarId, e.areaId) : undefined}
               state={e.cancelled ? 'gone' : e.start.getTime() <= now.getTime() ? 'here' : undefined}
               href={e.link?.url !== undefined && e.link.url.startsWith('#/') ? e.link.url : undefined}
               sub={<>{e.cancelled && <strong>{t('pageDoc.cancelled')} · </strong>}{whenWords(e.start, e.end, e.allDay, now, t.lang)}{(more?.location ?? '') !== '' && <> · {more!.location}</>}{next(e) !== undefined && <> · {t('pageDoc.ahead.then', { day: dayWords(next(e)!.start, now, t.lang, true) })}</>}</>} />

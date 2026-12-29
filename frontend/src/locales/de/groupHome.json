@@ -23,7 +23,7 @@
     },
     "ledByRole": "Leitung: {names}",
     "youAre": "Du bist hier: {role}",
-    "road": "Die Etappen dieser Gruppe"
+    "road": "Die Schritte dieser Gruppe"
   },
   "next": {
     "label": "Was als Nächstes kommt",
