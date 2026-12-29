@@ -161,4 +161,21 @@ internal static class Schema
         if (there) learnRun = true;
         return there;
     }
+
+    private static volatile bool orbis;
+
+    /// <summary>
+    /// 0167 — may a collection be of kind <c>orbis</c>? Only <c>GET /workspace/library/features</c> asks, and it opens a connection only
+    /// while the answer is no: so a no is not kept, and the first question after the migration says yes.
+    /// </summary>
+    internal static async Task<bool> OrbisAsync(Db db, CancellationToken ct)
+    {
+        if (orbis) return true;
+        await using var connection = await db.OpenAsync(ct);
+        await using var cmd = new SqlCommand("""
+            SELECT definition FROM sys.check_constraints WHERE name = N'ck_library_kind' AND parent_object_id = OBJECT_ID('app.library');
+            """, connection);
+        if (Library.AllowsOrbis(await cmd.ExecuteScalarAsync(ct) as string)) orbis = true;
+        return orbis;
+    }
 }

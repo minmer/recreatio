@@ -44,6 +44,8 @@ public static partial class Library
         app.MapPut("/workspace/library/{id:guid}/file/{fileId:guid}", UploadAsync);
         app.MapGet("/workspace/library/{id:guid}/file/{fileId:guid}", DownloadAsync);
         app.MapDelete("/workspace/library/{id:guid}/file/{fileId:guid}", DropFileAsync);
+        /* 2026-12-29 — many at once (an import of an Orbis layer leaves hundreds of old packs). */
+        app.MapPost("/workspace/library/{id:guid}/files/remove", DropFilesAsync);
         /* 2026-10-22 (Schritt 8) — nur noch zurückziehen: eine alte offene Kopie verlässt den Dienst. */
         app.MapDelete("/workspace/library/{id:guid}/file/{fileId:guid}/public", UnpublishFileAsync);
         /* 2026-12-11 — Medien in Stücken (Odcinki; Library.Media.cs). */
@@ -494,6 +496,47 @@ public static partial class Library
         var gone = await drop.ExecuteNonQueryAsync(ctx.RequestAborted);
         if (gone > 0) DropFile(config, id, fileId);
         await ctx.Response.WriteAsJsonAsync(new { fileId = Ids.ToText(fileId), deleted = gone > 0 });
+    }
+
+    /// <summary>Which files a <c>…/files/remove</c> names, each once — <c>null</c>: none, more than <see cref="MaxRemove"/> or one that is no id.</summary>
+    public static List<Guid>? ReadFileIds(List<string>? ids)
+    {
+        if (ids is null || ids.Count is 0 or > MaxRemove) return null;
+        var seen = new HashSet<Guid>();
+        foreach (var raw in ids)
+        {
+            if (!Guid.TryParse(raw, out var one)) return null;
+            seen.Add(one);
+        }
+        return [.. seen];
+    }
+
+    /// <summary>
+    /// 2026-12-29 — MANY FILES AT ONCE, each like <see cref="DropFileAsync"/>: only files of this library, for who may write in it. An id that is
+    /// not (or no longer) a file here is passed over, so a second try after a lost answer is no mistake. The rows go in one statement, the files
+    /// on the disk after it.
+    /// </summary>
+    private static async Task DropFilesAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, RemoveManyRequest body)
+    {
+        var who = await Auth.WhoAsync(ctx, db);
+        if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        var ids = ReadFileIds(body.Ids);
+        if (ids is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxRemove} identyfikatorów plików."); return; }
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        if (await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write) is null) return;
+
+        var gone = new List<Guid>();
+        await using (var drop = new SqlCommand($"""
+            DELETE FROM app.library_file OUTPUT deleted.id WHERE library_id = @library AND id IN ({string.Join(", ", ids.Select((_, i) => $"@f{i}"))});
+            """, connection))
+        {
+            drop.Parameters.AddWithValue("@library", id);
+            for (var i = 0; i < ids.Count; i++) drop.Parameters.AddWithValue($"@f{i}", ids[i]);
+            await using var reader = await drop.ExecuteReaderAsync(ctx.RequestAborted);
+            while (await reader.ReadAsync(ctx.RequestAborted)) gone.Add(reader.GetGuid(0));
+        }
+        foreach (var file in gone) DropFile(config, id, file);
+        await ctx.Response.WriteAsJsonAsync(new { deleted = gone.Count });
     }
 
     private static async Task UnpublishFileAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId)

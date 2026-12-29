@@ -58,6 +58,8 @@ public static partial class Library
         /* 2026-10-22 — Sichtbarkeit allein durch den Bereich: öffentlich lesen, wo es liegt, umziehen (Library.Areas.cs). */
         MapAreas(app);
         MapVoices(app);
+        /* 2026-12-29 (0167) — Orbis: what this service can already do (Library.Orbis.cs). */
+        MapOrbis(app);
 
         /* 0109 — Fassungen, versiegelte Dateien, Lesen über einen Platz oder Link (Library.Cogita.cs). */
         MapCogita(app);
@@ -133,6 +135,8 @@ public static partial class Library
         "notes" => "notes",
         /* 2026-12-25 (0160) — the Cantorium, the recording studio of an area: one per area, sealed like the rest. */
         "studio" => "studio",
+        /* 2026-12-29 (0167) — one layer of an Orbis world: as many per area as wanted (Library.Orbis.cs). */
+        OrbisKind => OrbisKind,
         _ => null
     };
 
@@ -244,7 +248,7 @@ public static partial class Library
         if (name is null) { await Fail(ctx, StatusCodes.Status400BadRequest, error); return; }
 
         var kind = LibraryKind(body.Kind);
-        if (kind is null) { await Fail(ctx, StatusCodes.Status400BadRequest, "Biblioteka (books), baza wiedzy (knowledge), skryptorium (writing), liturgia (liturgy) albo Cantorium (studio)."); return; }
+        if (kind is null) { await Fail(ctx, StatusCodes.Status400BadRequest, "Biblioteka (books), baza wiedzy (knowledge), skryptorium (writing), liturgia (liturgy), Cantorium (studio) albo świat Orbis (orbis)."); return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
@@ -252,7 +256,7 @@ public static partial class Library
 
         if (!await Area.MayAsync(connection, who.Value.AccountId, areaId, Capability.Write, ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, kind switch { "knowledge" => "W tym obszarze nie możesz zakładać baz wiedzy.", "writing" => "W tym obszarze nie możesz zakładać skryptorium.", "studio" => "W tym obszarze nie możesz zakładać Cantorium.", _ => "W tym obszarze nie możesz zakładać bibliotek." });
+            await Fail(ctx, StatusCodes.Status403Forbidden, kind switch { "knowledge" => "W tym obszarze nie możesz zakładać baz wiedzy.", "writing" => "W tym obszarze nie możesz zakładać skryptorium.", "studio" => "W tym obszarze nie możesz zakładać Cantorium.", OrbisKind => "W tym obszarze nie możesz zakładać światów Orbis.", _ => "W tym obszarze nie możesz zakładać bibliotek." });
             return;
         }
 
@@ -297,6 +301,13 @@ public static partial class Library
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
             await Fail(ctx, StatusCodes.Status409Conflict, "Ta biblioteka już jest.");
+            return;
+        }
+        catch (SqlException e) when (kind == OrbisKind && e.Number == 547 && e.Message.Contains("ck_library_kind", StringComparison.Ordinal))
+        {
+            /* 0167 has not run yet: the CHECK refuses the kind, nothing was written. */
+            ctx.Response.StatusCode = StatusCodes.Status409Conflict;
+            await ctx.Response.WriteAsJsonAsync(new { error = "Światy Orbis przyjmie usługa po migracji 0167.", verdict = "migration" });
             return;
         }
 

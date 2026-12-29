@@ -216,7 +216,8 @@ public static partial class Library
     /// entries with their old words) and the import records (with the old values to undo). Members of the area still read
     /// them; a visitor without an account does not, not even as a tombstone.
     /// </summary>
-    private const string HiddenFromVisitors = "N'trash', N'importlog', N'proposal'";
+    /* 2026-12-29 (0167) — nor the import records of an Orbis layer (what stood there before, for taking an import back). */
+    private const string HiddenFromVisitors = $"N'trash', N'importlog', N'proposal', N'{OrbisImportKind}'";
 
     /// <summary>2026-12-21 — darf dieser Rufer (oder jeder) diese Bibliothek lesen? Für die vorübergehende Sitzung einer Seite (<c>Cogita.Temporary.cs</c>).</summary>
     internal static async Task<bool> ReadableAsync(SqlConnection connection, Caller? caller, Guid id, Guid areaId, CancellationToken ct) =>
@@ -230,7 +231,7 @@ public static partial class Library
     /// Skryptorium (0124) in einem öffentlichen Bereich, deren Umstellung bestätigt ist.
     /// </summary>
     private static async Task<bool> PublicLibraryAsync(SqlConnection connection, Guid id, Guid areaId, CancellationToken ct) =>
-        await KindOfLibraryAsync(connection, id, ct) is "books" or "knowledge" or "writing" or "liturgy"
+        await KindOfLibraryAsync(connection, id, ct) is "books" or "knowledge" or "writing" or "liturgy" or OrbisKind
         && await AreaIsPublicAsync(connection, areaId, ct)
         && await AreaRuleSetAsync(connection, id, ct);
 
@@ -291,16 +292,17 @@ public static partial class Library
          * verweist). Für eine Baza gilt ihre Regel (Schritt 8): wer ihren Bereich liest — oder, ohne das,
          * nur wenn der Bereich öffentlich UND die Baza geöffnet ist. Eine Bibliothek wie bisher.
          */
-        var rows = new List<(Guid Entry, Guid Library, Guid Area, string Kind)>();
+        var rows = new List<(Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden)>();
         var names = string.Join(", ", wanted.Select((_, i) => $"@e{i}"));
         await using (var cmd = new SqlCommand($"""
-            SELECT e.id, l.id, l.area_id, l.kind FROM app.library_entry e JOIN app.library l ON l.id = e.library_id
-            WHERE e.id IN ({names}) AND e.deleted_at IS NULL AND l.kind IN (N'books', N'knowledge', N'writing', N'liturgy');
+            SELECT e.id, l.id, l.area_id, l.kind, CAST(CASE WHEN l.kind = N'{OrbisKind}' AND e.kind IN ({HiddenFromVisitors}) THEN 1 ELSE 0 END AS bit)
+            FROM app.library_entry e JOIN app.library l ON l.id = e.library_id
+            WHERE e.id IN ({names}) AND e.deleted_at IS NULL AND l.kind IN (N'books', N'knowledge', N'writing', N'liturgy', N'{OrbisKind}');
             """, connection))
         {
             for (var i = 0; i < wanted.Count; i++) cmd.Parameters.AddWithValue($"@e{i}", wanted[i]);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
-            while (await reader.ReadAsync(ctx.RequestAborted)) rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetString(3)));
+            while (await reader.ReadAsync(ctx.RequestAborted)) rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetString(3), reader.GetBoolean(4)));
         }
 
         /* Je Bereich EINE Frage — und je Baza, ob sie geöffnet ist. */
@@ -312,10 +314,11 @@ public static partial class Library
             open[area] = await AreaIsPublicAsync(connection, area, ctx.RequestAborted);
         }
         var settled = new Dictionary<Guid, bool>();
-        foreach (var base_ in rows.Where(r => r.Kind is "knowledge" or "liturgy").Select(r => r.Library).Distinct())
+        foreach (var base_ in rows.Where(r => r.Kind is "knowledge" or "liturgy" or OrbisKind).Select(r => r.Library).Distinct())
             settled[base_] = await AreaRuleSetAsync(connection, base_, ctx.RequestAborted);
-        bool Readable((Guid Entry, Guid Library, Guid Area, string Kind) r) =>
-            member[r.Area] || (open[r.Area] && (r.Kind is "books" or "writing" || settled.GetValueOrDefault(r.Library)));
+        /* 2026-12-29 — Hidden: an import record of an Orbis layer, only for those who read its area. */
+        bool Readable((Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden) r) =>
+            member[r.Area] || (open[r.Area] && !r.Hidden && (r.Kind is "books" or "writing" || settled.GetValueOrDefault(r.Library)));
 
         ctx.Response.Headers.CacheControl = "no-cache";
         await ctx.Response.WriteAsJsonAsync(new
@@ -336,6 +339,7 @@ public static partial class Library
     ///                          indem er in das Skryptorium eines öffentlichen Bereichs zieht
     ///   sonst                  nie — 2026-10-23: die Bibliothek hält nur Quellen, aus einer
     ///                          Baza wiedzy wird dort kein Komentarz mehr
+    ///   orbis     → nowhere    2026-12-29 (0167): the ids of a layer carry the layer, so its entries never move
     /// </code>
     /// </summary>
     public static bool MayMove(string? fromKind, string? toKind, bool sameArea) => (fromKind, toKind) switch

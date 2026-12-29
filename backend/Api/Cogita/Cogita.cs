@@ -312,7 +312,8 @@ public static partial class Cogita
             }
 
             var libraryArea = await LibraryAreaAsync(connection, batch.LibraryId, ctx.RequestAborted);
-            if (libraryArea is null || !await Reads(libraryArea.Value))
+            /* 2026-12-29 — a public Orbis layer: who learns there with an account is no member of its area; the answers go to the learner's own. */
+            if (libraryArea is null || !(await Reads(libraryArea.Value) || await Library.PublicOrbisAsync(connection, batch.LibraryId, libraryArea.Value, ctx.RequestAborted)))
             {
                 await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
                 return;
@@ -681,7 +682,8 @@ public static partial class Cogita
             return;
         }
         var area = await LibraryAreaAsync(connection, libraryId, ctx.RequestAborted);
-        if (area is null || !await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), area.Value, Capability.Read, ctx.RequestAborted))
+        if (area is null || !(await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), area.Value, Capability.Read, ctx.RequestAborted)
+                              || await Library.PublicOrbisAsync(connection, libraryId, area.Value, ctx.RequestAborted)))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;
