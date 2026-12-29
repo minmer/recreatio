@@ -11,10 +11,10 @@
     "contacts": "Kontakte",
     "lamps": "Lampen",
     "forms": "Formulare",
-    "library": "Bibliothek",
-    "scriptorium": "Skriptorium",
+    "library": "Bibliotheca",
+    "scriptorium": "Scriptorium",
     "cantorium": "Cantorium",
-    "knowledge": "Wissen",
+    "knowledge": "Lexicon",
     "learn": "Lernen",
     "registry": "Kartei und Hausbesuche",
     "modules": "Module",
@@ -25,7 +25,9 @@
     "sprawy": "Anliegen",
     "widok": "Ansicht",
     "klasa": "Klasse",
-    "people": "Personen"
+    "people": "Personen",
+    "learnEarlier": "Frühere Welten",
+    "orbis": "Orbis"
   },
   "routes": {
     "noSlug": "Der Teil \"{route}\" benennt keine einzelnen Dinge — \"{slug}\" gehört nicht dahinter."

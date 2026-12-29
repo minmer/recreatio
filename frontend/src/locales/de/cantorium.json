@@ -67,15 +67,15 @@
     "modeScore": "Mit Noten",
     "modeFree": "Freies Singen",
     "fromFile": "Aus einer Datei",
-    "fromLibrary": "Aus der Bibliothek",
+    "fromLibrary": "Aus der Bibliotheca",
     "pickFile": "MusicXML-Datei (.musicxml, .mxl, .xml)",
     "reading": "Die Noten werden gelesen",
-    "libraryLoading": "Noten in der Bibliothek werden gesucht",
-    "libraryNone": "Kein Notenwerk mit einer MusicXML-Datei in der Bibliothek.",
-    "libraryPick": "Noten aus der Bibliothek",
+    "libraryLoading": "Noten in der Bibliotheca werden gesucht",
+    "libraryNone": "Kein Notenwerk mit einer MusicXML-Datei in der Bibliotheca.",
+    "libraryPick": "Noten aus der Bibliotheca",
     "libraryOption": "{title} · {label} ({library})",
     "libraryOptionCurrent": "{title} · {label} ({library}) — aktuelle Fassung",
-    "libraryNote": "Noten, die hier alle lesen können, bleiben in ihrer Bibliothek: Die Sitzung nutzt sie dort, in dieser Fassung. Andere Noten werden in die Sitzung kopiert.",
+    "libraryNote": "Noten, die hier alle lesen können, bleiben in der Bibliotheca: Die Sitzung nutzt sie dort, in dieser Fassung. Andere Noten werden in die Sitzung kopiert.",
     "scoreRead": {
       "one": "„{name}“: {count} Stimme.",
       "other": "„{name}“: {count} Stimmen."
@@ -109,7 +109,7 @@
     "create": "Die Sitzung anlegen"
   },
   "fromLibrary": {
-    "title": "Neue Sitzung aus Noten der Bibliothek",
+    "title": "Neue Sitzung aus Noten der Bibliotheca",
     "meta": "{title} · {label}",
     "none": "Diese Noten wurden in den Bibliotheken, die du lesen kannst, nicht gefunden.",
     "noStudio": "Der Bereich „{area}“ hat noch kein Cantorium.",
@@ -133,7 +133,7 @@
     "scoreVersion": "{name} · Fassung {version}",
     "scoreFailed": "Die Noten konnten nicht gelesen werden: {why}",
     "scoreLoading": "Die Noten werden gelesen",
-    "scoreNewer": "Die Bibliothek hat eine neuere Fassung dieser Noten ({label}). Die Sitzung behält die Fassung, gegen die aufgenommen wurde.",
+    "scoreNewer": "Die Bibliotheca hat eine neuere Fassung dieser Noten ({label}). Die Sitzung behält die Fassung, gegen die aufgenommen wurde.",
     "useNewer": "Die neuere Fassung nehmen",
     "useNewerTitle": "Die neueren Noten nehmen?",
     "useNewerBody": "Die Sitzung bekommt die neuere Fassung ({label}). Ein Take, dessen Noten dort anders lauten, behält die Fassung, mit der er gesungen wurde. Kein Take wird verschoben.",

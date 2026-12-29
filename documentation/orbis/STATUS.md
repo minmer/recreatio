@@ -2,19 +2,21 @@
 
 ## Before you deploy
 
-- **Nothing has to go first.** So far this folder holds only documents of the rebuild. Website, service and database are unchanged.
-- **Switch:** none yet.
+- **The website alone may be deployed now.** It works with the present service and database. New for everybody: the five parts stand together under "Cogita" in the menu, with the names Bibliotheca, Lexicon, Orbis, Scriptorium, Cantorium; "Earlier worlds" stands below the Lexicon. All old addresses still lead to the same places.
+- **The service** may be deployed before or after the migration. It then answers `/workspace/library/features` and can remove many files at once. Nothing else changes for people.
+- **Migration 0167** (only adds the collection kind `orbis`) is needed before the first Orbis world can be made. Suggested order: migration, service, website.
+- **Switch:** Orbis is hidden. The operator turns it on under Account → This device → "Orbis", for this device only. Behind it there is only a first page so far.
 
 ## Where things stand
 
 | Stage (order section 3, step 5) | State |
 |---|---|
 | Reading, starting point, design | done; findings in [reading/](reading/), design in [ARCHITECTURE.md](ARCHITECTURE.md), reasons in [DECISIONS.md](DECISIONS.md) |
-| 1 New arrangement: menu, names, addresses | being built |
-| 2 Core of Orbis | being built |
-| 3 Storage, layers, import and export | service and store being built; import next |
+| 1 New arrangement: menu, names, addresses | done |
+| 2 Core of Orbis | built, 36 checks pass |
+| 3 Storage, layers, import and export | service and store built; layers, places, import being built |
 | 4 Sample region from import to repetition | — |
-| 5 Map, tower, arena, tree, repetition | — |
+| 5 Map, tower, arena, tree, repetition | session and map being built |
 | 6 Lexicon and connections | — |
 | 7 Review log and AI access | — |
 | 8 Transfer | — |
@@ -31,4 +33,8 @@
 
 - `dotnet build recreatio.sln`: 0 warnings, 0 errors. Kernel.Tests: 126 passed. Api.Tests without a database: passed.
 - `vite build`: passes. Type check: passes.
-- Front-end checks: being measured; the first run was under heavy load, failures are repeated alone before they count.
+- Front-end checks: 317. **Failing before any change** (repeated in the unchanged folder): `app-cogita-check` (TypeError, reading `kinds`), `app-lemma-check` (`templates/cogita/pytania.json` is not the generated one), `app-name-find-check` (TypeError, `lib.docs` is not a function).
+- `app-json-check` and `app-workspace-print-check` fail in a fresh checkout because of line endings (`core.autocrlf`); the first passes in the owner's folder.
+- Not settled yet, 13 browser and timing checks that failed under load. To be run alone, on the untouched commit and on the new state: `app-bench-frame`, `app-map-start`, `app-tower-address`, `app-wm-3d`, `app-wm-arena`, `app-wm-home`, `app-wm-loading`, `app-wm-motion`, `app-wm-telemetry`, `app-wm-tries`, `app-wm-ways`, `app-wm-spacing`, `app-cantorium`.
+- Under load many checks fail for no reason of their own. Run them alone, with a TMP/TEMP folder of their own, before a failure counts.
+- Some checks draw the pictures under `documentation/cogita-workspaces/pictures/` anew. Such changes are never committed with a package.

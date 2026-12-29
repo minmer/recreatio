@@ -46,12 +46,12 @@
     "application": "Application"
   },
   "passages": {
-    "source": { "name": "From a source", "says": "Reports what a source says — with the work and the place in it; checked against its full text in the Library." },
+    "source": { "name": "From a source", "says": "Reports what a source says — with the work and the place in it; checked against its full text in Bibliotheca." },
     "quote": { "name": "Quotation", "says": "The words of a source, verbatim — with the work and the place; compared with the full text." },
     "recall": { "name": "Recall", "says": "Recalls what an earlier part of this work already said — names that part; brings nothing new." },
     "own": { "name": "Own interpretation", "says": "The author's own thought or interpretation — no quotation and no citation inside; sources are cited in their own passages." },
     "example": { "name": "Example", "says": "An example or story that shows what was introduced before." },
-    "scripture": { "name": "Scripture", "says": "A passage of Holy Scripture — with its place (book, chapter, verse); checked against the Bible in the Library." },
+    "scripture": { "name": "Scripture", "says": "A passage of Holy Scripture — with its place (book, chapter, verse); checked against the Bible in Bibliotheca." },
     "teaching": { "name": "Church teaching", "says": "What a Church document teaches — with the document and its number." },
     "application": { "name": "Application", "says": "What it means for the listener's life this week — own words, no citation." },
     "narration": { "name": "Narration", "says": "The narrator tells what happens." },
@@ -118,7 +118,7 @@
         "zalecana": { "label": "Preferred form", "says": "The form we write when several are possible." },
         "zakazane": { "label": "Forbidden synonyms and forms", "says": "Synonyms and forms this work does not use — the check reports each one and names the preferred form." },
         "formy": { "label": "Forms in the text", "says": "Inflected forms — the app recognises the term in the text without a link." },
-        "zrodla": { "label": "Sources", "says": "Where the definition comes from: a work of the Library and the place in it (page, number, verse). Empty: the work's own definition." },
+        "zrodla": { "label": "Sources", "says": "Where the definition comes from: a work of Bibliotheca and the place in it (page, number, verse). Empty: the work's own definition." },
         "wymaga": { "label": "Requires", "inverse": "Built on it", "says": "Terms and ideas the reader must know EARLIER to understand this one — the check reports when they are introduced later. Only direct ones." },
         "czesc": { "label": "Part of", "says": "The broader term this one is part of." },
         "przeciwienstwo": { "label": "Opposite", "says": "The term with the opposite meaning." }
@@ -130,7 +130,7 @@
         "teza": { "label": "Thesis", "says": "The idea or thesis in one sentence." },
         "rozwiniecie": { "label": "Explanation", "says": "What the idea says and why it matters for the work." },
         "formy": { "label": "Forms in the text", "says": "Short phrases by which the idea is recognised in the text." },
-        "zrodla": { "label": "Sources", "says": "Where the thesis comes from: a work of the Library and the place in it. Empty: the author's own thesis." },
+        "zrodla": { "label": "Sources", "says": "Where the thesis comes from: a work of Bibliotheca and the place in it. Empty: the author's own thesis." },
         "wymaga": { "label": "Requires", "inverse": "Built on it", "says": "What the reader must know earlier." }
       }
     },

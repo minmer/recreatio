@@ -1,0 +1,46 @@
+{
+  "missing": {
+    "serviceTooOld": "Usługa jest starsza niż ta aplikacja i nie zna jeszcze Orbis. Po jej najbliższej aktualizacji Orbis będzie dostępny.",
+    "migrationMissing": "Usługa zna Orbis, ale jej baza danych nie jest jeszcze przygotowana: brakuje migracji dla Orbis.",
+    "offline": "Brak połączenia. Czy Orbis jest tu dostępny, musi powiedzieć usługa.",
+    "refused": "Usługa nie powiedziała, czy Orbis jest tu dostępny. Spróbuj ponownie później."
+  },
+  "fault": {
+    "noAccess": "Nie możesz czytać tego świata albo już go nie ma.",
+    "offline": "Brak połączenia, a to urządzenie nie ma kopii.",
+    "refused": "Usługa odmówiła: {detail}",
+    "noWorld": "Tworzenie tego świata nie zostało dokończone.",
+    "twoWorlds": "Ten świat ma dwa wpisy główne. Używany jest starszy.",
+    "locked": "Wpisu nie da się otworzyć Twoimi kluczami.",
+    "broken": "Wpis jest uszkodzony i został pominięty.",
+    "newer": "Wpis pochodzi z nowszej wersji aplikacji i został pominięty.",
+    "twice": "Region jest zapisany dwa razy. Używany jest starszy.",
+    "part": "Pominięto część, której nie da się odczytać: {detail}",
+    "fileMissing": "Brakuje pliku z treścią.",
+    "fileHash": "Plik z treścią nie jest tym, który zapisano. Nie jest używany.",
+    "fileLocked": "Pliku z treścią nie da się otworzyć Twoimi kluczami.",
+    "fileBroken": "Plik z treścią jest uszkodzony.",
+    "baseCircle": "Podstawa tego świata prowadzi z powrotem do niego.",
+    "baseTooDeep": "Więcej niż {detail} światów leży jeden na drugim. To, co leży głębiej, nie jest otwierane."
+  },
+  "save": {
+    "stale": "W międzyczasie zapisał ktoś inny. Nic nie zapisano. Otwórz świat ponownie i powtórz zmianę.",
+    "readOnly": "Ten świat możesz tylko czytać.",
+    "notWhole": "Nie udało się odczytać całego świata. Zapis mógłby usunąć resztę, dlatego nic nie zapisano.",
+    "offline": "Brak połączenia. Nic nie zapisano.",
+    "full": "Nie ma miejsca na więcej wpisów. Nic nie zapisano.",
+    "refused": "Usługa odmówiła. Nic nie zapisano.",
+    "unsure": "Połączenie zostało przerwane podczas zapisu. Otwórz świat ponownie, aby sprawdzić, czy zapisano.",
+    "nothingToTakeBack": "Nie ma czego cofnąć.",
+    "newerOnTop": "Od tego czasu zapisano coś nowszego. Tego nie da się już cofnąć."
+  },
+  "goes": {
+    "one": "{count} świat Orbis",
+    "few": "{count} światy Orbis",
+    "many": "{count} światów Orbis",
+    "other": "{count} świata Orbis"
+  },
+  "learner": {
+    "noArea": "Nie masz jeszcze własnego obszaru. Twoje odpowiedzi czekają na tym urządzeniu."
+  }
+}

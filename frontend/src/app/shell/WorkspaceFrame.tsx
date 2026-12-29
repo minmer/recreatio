@@ -22,7 +22,8 @@ import { PhoneBar } from './PhoneBar';
 import { StudiumItems } from './StudiumItems';
 import { UpdateBar } from './UpdateBar';
 import { useUpdateSearch } from './updateSearch';
-import { tilesPath, viewPath, type Spot, type View } from '../routes';
+import { partPath, tilesPath, viewPath, type Spot, type View } from '../routes';
+import { useOrbisOn } from '../orbis/flag';
 import { SEARCH_EVENT, SearchPalette } from './SearchPalette';
 import type { Who } from '../core/session';
 import { UiHosts } from '../ui/dialogs';
@@ -62,7 +63,7 @@ export interface Nav {
   readonly parish: readonly NavEntry[];
   /** Der Name dieses Blocks, aus dem, was darin steht — `null`: ohne Überschrift. */
   readonly parishName: string | null;
-  /** Meine Arbeit: Bibliothek, Cogita (Wiedza und Nauka), Skryptorium. */
+  /** The parts of Cogita, under its name: Bibliotheca, Lexicon (with the earlier worlds), Orbis, Scriptorium, Cantorium. */
   readonly knowledge: readonly NavEntry[];
   /** Für die, die bauen: alle Bausteine, Adressen. */
   readonly settings: readonly NavEntry[];
@@ -70,7 +71,7 @@ export interface Nav {
 
 const entry = (place: Place, label: string, icon: IconName, count?: number): NavEntry => ({
   place, label, icon, count: count !== undefined && count > 0 ? count : undefined,
-  href: place === 'home' ? tilesPath() : viewPath(place)
+  href: place === 'home' ? tilesPath() : partPath(place)
 });
 
 /**
@@ -91,6 +92,10 @@ export function useNav(): Nav {
   }, []);
   const desk = useKept(deskNow, [stamp]);
   const basic = desk !== undefined && desk !== null && leadsNoPage(desk);
+
+  const orbisShown = useOrbisOn();
+  const lexicon = [entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learnEarlier'), 'cap')];
+  const orbis = orbisShown ? [entry('orbis', t('app.view.orbis'), 'map')] : [];
 
   const chats = digest?.chats.unread ?? 0;
   const fresh = digest?.registrations.count ?? 0;
@@ -122,10 +127,9 @@ export function useNav(): Nav {
     people: [entry('people', t('app.view.people'), 'user'), entry('areas', t('app.view.areas'), 'users'), ...contacts],
     parish,
     parishName: named === null ? null : named.key === 'shell.nav.block.pair' ? t(named.key, { a: named.a, b: named.b }) : t(named.key),
-    /* Cogita groups Wiedza and Nauka between the library and Skryptorium. */
     knowledge: basic
-      ? [entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learn'), 'cap')]
-      : [entry('library', t('app.view.library'), 'book'), entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learn'), 'cap'), entry('scriptorium', t('app.view.scriptorium'), 'compose'), entry('cantorium', t('app.view.cantorium'), 'mic')],
+      ? [...lexicon, ...orbis]
+      : [entry('library', t('app.view.library'), 'book'), ...lexicon, ...orbis, entry('scriptorium', t('app.view.scriptorium'), 'compose'), entry('cantorium', t('app.view.cantorium'), 'mic')],
     settings: basic ? [] : [entry('modules', t('app.view.modules'), 'blocks'), entry('addresses', t('app.view.addresses'), 'at')]
   };
 }
@@ -188,12 +192,8 @@ function Sidebar({ nav, spot, who, onSignOut }: { nav: Nav; spot: Spot; who: Who
             <NavList entries={nav.parish} at={at} />
           </>
         )}
-        {nav.knowledge.length > 0 && (
-          <>
-            <p className="wk-nav-label">{t('shell.nav.block.work')}</p>
-            <NavList entries={nav.knowledge} at={at} studium />
-          </>
-        )}
+        {/* The group carries its own name, Cogita (`StudiumItems`). */}
+        {nav.knowledge.length > 0 && <NavList entries={nav.knowledge} at={at} studium />}
       </nav>
 
       <div className="wk-side-foot">

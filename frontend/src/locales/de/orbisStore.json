@@ -1,0 +1,44 @@
+{
+  "missing": {
+    "serviceTooOld": "Der Dienst ist älter als diese App und kennt Orbis noch nicht. Nach seiner nächsten Aktualisierung lässt sich Orbis benutzen.",
+    "migrationMissing": "Der Dienst kennt Orbis, aber seine Datenbank ist noch nicht vorbereitet: Die Migration für Orbis fehlt.",
+    "offline": "Keine Verbindung. Ob sich Orbis hier benutzen lässt, muss der Dienst sagen.",
+    "refused": "Der Dienst hat nicht gesagt, ob sich Orbis hier benutzen lässt. Versuche es später noch einmal."
+  },
+  "fault": {
+    "noAccess": "Du kannst diese Welt nicht lesen, oder es gibt sie nicht mehr.",
+    "offline": "Keine Verbindung, und dieses Gerät hat keine Kopie.",
+    "refused": "Der Dienst hat abgelehnt: {detail}",
+    "noWorld": "Diese Welt wurde beim Anlegen nicht fertig.",
+    "twoWorlds": "Diese Welt hat zwei Haupteinträge. Benutzt wird der ältere.",
+    "locked": "Ein Eintrag lässt sich mit deinen Schlüsseln nicht öffnen.",
+    "broken": "Ein Eintrag ist beschädigt und wurde weggelassen.",
+    "newer": "Ein Eintrag stammt aus einer neueren Fassung der App und wurde weggelassen.",
+    "twice": "Eine Region ist zweimal gespeichert. Benutzt wird die ältere.",
+    "part": "Ein Teil wurde weggelassen, weil er nicht lesbar ist: {detail}",
+    "fileMissing": "Eine Inhaltsdatei fehlt.",
+    "fileHash": "Eine Inhaltsdatei ist nicht die gespeicherte. Sie wird nicht benutzt.",
+    "fileLocked": "Eine Inhaltsdatei lässt sich mit deinen Schlüsseln nicht öffnen.",
+    "fileBroken": "Eine Inhaltsdatei ist beschädigt.",
+    "baseCircle": "Die Grundlage dieser Welt führt auf sie selbst zurück.",
+    "baseTooDeep": "Mehr als {detail} Welten liegen aufeinander. Was tiefer liegt, wird nicht geöffnet."
+  },
+  "save": {
+    "stale": "Inzwischen hat jemand anderes gespeichert. Es wurde nichts gespeichert. Öffne die Welt neu und wiederhole die Änderung.",
+    "readOnly": "Du kannst diese Welt nur lesen.",
+    "notWhole": "Von dieser Welt war nicht alles lesbar. Beim Speichern könnte der Rest verloren gehen, darum wurde nichts gespeichert.",
+    "offline": "Keine Verbindung. Es wurde nichts gespeichert.",
+    "full": "Für weitere Einträge ist kein Platz. Es wurde nichts gespeichert.",
+    "refused": "Der Dienst hat abgelehnt. Es wurde nichts gespeichert.",
+    "unsure": "Die Verbindung brach beim Speichern ab. Öffne die Welt neu, um zu sehen, ob gespeichert wurde.",
+    "nothingToTakeBack": "Es gibt nichts zurückzunehmen.",
+    "newerOnTop": "Inzwischen wurde etwas Neueres gespeichert. Zurücknehmen geht nicht mehr."
+  },
+  "goes": {
+    "one": "{count} Orbis-Welt",
+    "other": "{count} Orbis-Welten"
+  },
+  "learner": {
+    "noArea": "Du hast noch keinen eigenen Bereich. Deine Antworten warten auf diesem Gerät."
+  }
+}

@@ -1,10 +1,10 @@
 {
   "sources": {
-    "intro": "<b>Bibliotheken</b> — nur für Verweise: ihre Werke, Zitate und Personen kann man in Feldern angeben und zitieren, aber sie werden keine Karten. <b>Skriptorien</b> — ihre Texte (mit den Feldern ihrer Textart, z. B. Geheimnis, Bereich) kann man in Ansichten und Matrizen zeigen, in Feldern angeben und über Vorlagen lernen. <b>Andere Wissensbasen</b> — zum Weiterverwenden: ihre Arten, Einträge, Vorlagen, Wiederholungen und Abläufe wirken hier und werden dort geändert. Jede Quelle sieht nur, wer Zugang zu ihrem Bereich hat.",
+    "intro": "<b>Bibliotheken</b> — nur für Verweise: ihre Werke, Zitate und Personen kann man in Feldern angeben und zitieren, aber sie werden keine Karten. <b>Scriptorien</b> — ihre Texte (mit den Feldern ihrer Textart, z. B. Geheimnis, Bereich) kann man in Ansichten und Matrizen zeigen, in Feldern angeben und über Vorlagen lernen. <b>Andere Wissensbasen</b> — zum Weiterverwenden: ihre Arten, Einträge, Vorlagen, Wiederholungen und Abläufe wirken hier und werden dort geändert. Jede Quelle sieht nur, wer Zugang zu ihrem Bereich hat.",
     "title": "Quellen",
     "none": "Noch keine Quellen.",
     "kindBooks": "Bibliothek — für Verweise",
-    "kindWriting": "Skriptorium — Texte",
+    "kindWriting": "Scriptorium — Texte",
     "kindKnowledge": "Wissensbasis — zum Weiterverwenden",
     "unavailable": "in diesem Tab nicht verfügbar",
     "entries": {
@@ -13,7 +13,7 @@
     },
     "loading": "wird geladen…",
     "add": "Quelle hinzufügen",
-    "addPlaceholder": "— Bibliothek, Skriptorium oder Wissensbasis hinzufügen —"
+    "addPlaceholder": "— Bibliothek, Scriptorium oder Wissensbasis hinzufügen —"
   },
   "authorsOnly": "Die Einstellungen der Wissensbasis ändern ihre Autoren.",
   "storage": {
@@ -68,7 +68,7 @@
   "remove": "entfernen",
   "kind": {
     "knowledge": "Wissensbasis",
-    "writing": "Skriptorium",
+    "writing": "Scriptorium",
     "books": "Bibliothek"
   },
   "intake": {
@@ -83,7 +83,7 @@
   },
   "deps": {
     "title": "Abhängigkeiten",
-    "hint": "Die Reihenfolge des Lernens kommt vor allem aus den Feldern „Zuerst muss man kennen“ in Arten und Fragen (Lernen → Lernreihenfolge); hier — zusätzliche Abhängigkeiten zwischen einzelnen Einträgen. „Zuerst muss man kennen“ sperrt Karten, bis die Grundlage beherrscht ist; jede Kante gibt einen Teil der Kenntnis (Gewicht) nach oben weiter.",
+    "hint": "Die Reihenfolge des Lernens kommt vor allem aus den Feldern „Zuerst muss man kennen“ in Arten und Fragen (Frühere Welten → Lernreihenfolge); hier — zusätzliche Abhängigkeiten zwischen einzelnen Einträgen. „Zuerst muss man kennen“ sperrt Karten, bis die Grundlage beherrscht ist; jede Kante gibt einen Teil der Kenntnis (Gewicht) nach oben weiter.",
     "weightOf": "Gewicht {n}",
     "proposal": "Vorschlag",
     "confirm": "bestätigen",

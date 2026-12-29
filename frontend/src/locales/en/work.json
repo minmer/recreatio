@@ -132,10 +132,10 @@
     "citationMissing": {
       "message": "{node} cites „{key}”, which does not exist (or cannot be opened).",
       "why": "A citation that does not resolve becomes an empty footnote.",
-      "fix": "Correct the key or add the source to the Library."
+      "fix": "Correct the key or add the source to Bibliotheca."
     },
     "quoteMismatch": {
-      "message": "In {node} the quote „{quote}” does not match the full text in the Library.",
+      "message": "In {node} the quote „{quote}” does not match the full text in Bibliotheca.",
       "why": "A quote must say exactly what the source says.",
       "fix": "Correct the quote from the full text."
     },
@@ -156,12 +156,12 @@
     },
     "forbidWhat": {
       "quote": "a quotation in quotation marks",
-      "cite": "a citation from the Library [@…]"
+      "cite": "a citation from Bibliotheca [@…]"
     },
     "passageSourceMissing": {
       "message": "In {node} the passage „{passage}” ({kind}) names no source.",
       "why": "A passage of this kind reports what a source says; without the source the reader cannot check it, and neither can you.",
-      "fix": "Add the source with its place (a work or a quote of the Library), or give the passage another kind."
+      "fix": "Add the source with its place (a work or a quote of Bibliotheca), or give the passage another kind."
     },
     "passageRefMissing": {
       "message": "In {node} the passage „{passage}” ({kind}) needs a reference to a {to}, but has none.",
@@ -174,9 +174,9 @@
       "fix": "Add the place (e.g. „p. 12”, „n. 21”, „John 3:16”)."
     },
     "sourceNoFullText": {
-      "message": "In {node} the passage „{passage}” cites „{source}”, whose full text is not in the Library.",
+      "message": "In {node} the passage „{passage}” cites „{source}”, whose full text is not in Bibliotheca.",
       "why": "Passages of this kind are checked against the full text side by side; without it nobody can compare.",
-      "fix": "Add the text in the Library with the import „Work with text”, then compare the passage with it."
+      "fix": "Add the text in Bibliotheca with the import „Work with text”, then compare the passage with it."
     },
     "passageSourceUnresolved": {
       "message": "In {node} the passage „{passage}” refers to the {to} „{target}”, which cannot be found.",
@@ -185,7 +185,7 @@
     },
     "placeNotFound": {
       "message": "In {node} the place „{place}” of „{source}” is not in its full text.",
-      "why": "The full text in the Library does not contain this place — perhaps a typo, another edition or a part not yet imported.",
+      "why": "The full text in Bibliotheca does not contain this place — perhaps a typo, another edition or a part not yet imported.",
       "fix": "Correct the place, or import the missing part of the text."
     },
     "sourceOutOfScope": {

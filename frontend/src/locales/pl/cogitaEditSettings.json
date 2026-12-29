@@ -1,6 +1,6 @@
 {
   "sources": {
-    "intro": "<b>Biblioteki</b> — tylko do odwołań: ich dzieła, cytaty i osoby można wskazać w polach i cytować, ale nie stają się kartami. <b>Skryptoria</b> — ich teksty (z polami swojego rodzaju tekstu, np. tajemnica, obszar) można pokazać w widokach i macierzach, wskazać w polach i uczyć się ich przez szablony. <b>Inne bazy wiedzy</b> — do wykorzystania: ich rodzaje, wpisy, szablony, powtórki i przebiegi działają tutaj, a zmienia się je u nich. Każde źródło widzi tylko ten, kto ma dostęp do jego obszaru.",
+    "intro": "<b>Biblioteki</b> — tylko do odwołań: ich dzieła, cytaty i osoby można wskazać w polach i cytować, ale nie stają się kartami. <b>Scriptoria</b> — ich teksty (z polami swojego rodzaju tekstu, np. tajemnica, obszar) można pokazać w widokach i macierzach, wskazać w polach i uczyć się ich przez szablony. <b>Inne bazy wiedzy</b> — do wykorzystania: ich rodzaje, wpisy, szablony, powtórki i przebiegi działają tutaj, a zmienia się je u nich. Każde źródło widzi tylko ten, kto ma dostęp do jego obszaru.",
     "title": "Źródła",
     "none": "Jeszcze bez źródeł.",
     "kindBooks": "biblioteka — do odwołań",
@@ -85,7 +85,7 @@
   },
   "deps": {
     "title": "Zależności",
-    "hint": "Kolejność nauki bierze się przede wszystkim z pól „Najpierw trzeba znać” w rodzajach i pytaniach (Nauka → Kolejność nauki); tutaj — dodatkowe zależności między pojedynczymi wpisami. „Najpierw trzeba znać\" blokuje karty, dopóki podstawa nie jest opanowana; każda krawędź przekazuje część znajomości (waga) w górę.",
+    "hint": "Kolejność nauki bierze się przede wszystkim z pól „Najpierw trzeba znać” w rodzajach i pytaniach (Wcześniejsze światy → Kolejność nauki); tutaj — dodatkowe zależności między pojedynczymi wpisami. „Najpierw trzeba znać\" blokuje karty, dopóki podstawa nie jest opanowana; każda krawędź przekazuje część znajomości (waga) w górę.",
     "weightOf": "waga {n}",
     "proposal": "propozycja",
     "confirm": "potwierdź",

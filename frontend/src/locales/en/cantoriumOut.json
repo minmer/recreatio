@@ -1,10 +1,10 @@
 {
   "title": "Voices for others",
   "passOn": "Show this voice to …",
-  "to": "Library",
+  "to": "Bibliotheca",
   "toEveryone": "{library} · everyone reads it",
   "toArea": "{library} · only its members",
-  "noLibrary": "There is no Library you may write in.",
+  "noLibrary": "There is no library you may write in.",
   "voices": "The voices of this session",
   "voice": "Voice",
   "stands": {
@@ -18,7 +18,7 @@
     "title": "Take “{name}” out?",
     "body": "The line and its files leave “{library}”. The voice here stays as it is.",
     "yes": "Take out",
-    "done": "The voice is out of the Library."
+    "done": "The voice is out of Bibliotheca."
   },
   "mix": {
     "switch": "A ready mix beside the voices",
@@ -33,7 +33,7 @@
   },
   "into": "Recording",
   "intoNew": "A new recording",
-  "intoWider": "{title}, in “{library}” (yours are added here, only for this Library)",
+  "intoWider": "{title}, in “{library}” (yours are added here, only for this library)",
   "intoOwn": "They go into the recording “{title}”.",
   "opens": "The recording moves to “{library}” with these voices. The others stay where they are.",
   "recordingTitle": "Title of the recording",
@@ -54,7 +54,7 @@
     "everyone": "Everyone can hear it now.",
     "area": "It is in “{library}” now.",
     "listen": "Listen on the page of the song",
-    "open": "Open in the Library"
+    "open": "Open in Bibliotheca"
   },
   "who": {
     "title": "Who sings “{name}”?"

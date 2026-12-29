@@ -20,7 +20,7 @@
     }
   },
   "scriptoriumName": "Programy — {name}",
-  "noScriptorium": "Skryptorium szkoły nie powstało.",
+  "noScriptorium": "Scriptorium szkoły nie powstało.",
   "passwordFirst": "Najpierw podaj hasło — programy są zapieczętowane.",
   "needTime": "Podaj godzinę lekcji (GG:MM).",
   "lessonTitle": "Lekcja — {name}",
@@ -180,7 +180,7 @@
     "programsSaysNone": "Program piszesz raz — dla wszystkich klas, które go realizują. Leży w skryptorium szkoły (widzą go tylko jej nauczyciele): każda lekcja to tekst z planem punkt po punkcie.",
     "makeScriptorium": "Utwórz skryptorium szkoły",
     "makingScriptorium": "Tworzenie skryptorium…",
-    "scriptoriumReady": "Skryptorium szkoły jest gotowe.",
+    "scriptoriumReady": "Scriptorium szkoły jest gotowe.",
     "makingProgram": "Tworzenie programu…",
     "programReady": "Program „{name}” jest gotowy — dodaj w nim lekcje.",
     "programsSays": "Program piszesz raz — dla wszystkich klas, które go realizują. Każda lekcja to tekst w skryptorium szkoły: jej plan (punkty) piszesz tam, a realizacja w każdej klasie zaznacza, co z planu było, co krótko, co pominięte.",

@@ -2,7 +2,7 @@
   "tab": "Werkstatt",
   "inProgress": {
     "title": "In Arbeit",
-    "none": "Nichts ist in Arbeit. Was fertig ist, steht im Regal der Bibliothek.",
+    "none": "Nichts ist in Arbeit. Was fertig ist, steht im Regal der Bibliotheca.",
     "last": "zuletzt bearbeitet am {date}",
     "all": "Alles, was in Arbeit ist",
     "fewer": "Weniger"
@@ -86,22 +86,22 @@
       "group": "Eine Gruppe",
       "all": "Alle"
     },
-    "edition": "Andere bekommen eine Ausgabe in einem Skriptorium dieses Bereichs; das Original bleibt mit deinen Notizen hier.",
+    "edition": "Andere bekommen eine Ausgabe in einem Scriptorium dieses Bereichs; das Original bleibt mit deinen Notizen hier.",
     "confirm": "Fertig",
-    "done": "Fertig. Es steht jetzt im Regal der Bibliothek.",
+    "done": "Fertig. Es steht jetzt im Regal der Bibliotheca.",
     "doneEdition": "Fertig. Prüfe die Ausgabe und veröffentliche sie.",
-    "noPublic": "Fertig, für dich. Es gibt kein Skriptorium in einem öffentlichen Bereich, in dem du schreibst.",
-    "noGroup": "Fertig, für dich. Es gibt kein Skriptorium einer Gruppe, in dem du schreibst.",
+    "noPublic": "Fertig, für dich. Es gibt kein Scriptorium in einem öffentlichen Bereich, in dem du schreibst.",
+    "noGroup": "Fertig, für dich. Es gibt kein Scriptorium einer Gruppe, in dem du schreibst.",
     "failed": "Konnte es nicht abschließen.",
     "cannot": "Das lässt sich hier nicht abschließen: Das Original dieser neuen Fassung ist nicht geöffnet.",
-    "isFinished": "Fertig. Es steht im Regal der Bibliothek."
+    "isFinished": "Fertig. Es steht im Regal der Bibliotheca."
   },
   "revise": {
     "button": "Neue Fassung",
     "open": "Neue Fassung öffnen",
     "made": "Eine neue Fassung ist angelegt. Das Regal zeigt weiter die fertige, bis du Fertig drückst.",
     "failed": "Konnte keine neue Fassung anlegen.",
-    "isDraft": "Eine neue Fassung. Bis Fertig zeigt die Bibliothek die frühere:"
+    "isDraft": "Eine neue Fassung. Bis Fertig zeigt die Bibliotheca die frühere:"
   },
   "page": {
     "edit": "Text bearbeiten"

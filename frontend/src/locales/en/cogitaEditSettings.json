@@ -83,7 +83,7 @@
   },
   "deps": {
     "title": "Dependencies",
-    "hint": "The learning order comes mainly from the “Must know first” fields in kinds and questions (Learning → Order of learning); here — extra dependencies between single entries. “Must know first” blocks cards until the basis is mastered; each edge passes part of the knowledge (weight) upwards.",
+    "hint": "The learning order comes mainly from the “Must know first” fields in kinds and questions (Earlier worlds → Order of learning); here — extra dependencies between single entries. “Must know first” blocks cards until the basis is mastered; each edge passes part of the knowledge (weight) upwards.",
     "weightOf": "weight {n}",
     "proposal": "proposal",
     "confirm": "confirm",

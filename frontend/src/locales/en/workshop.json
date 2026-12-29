@@ -2,7 +2,7 @@
   "tab": "Workshop",
   "inProgress": {
     "title": "In progress",
-    "none": "Nothing is in the making. What is finished stands on the Library shelf.",
+    "none": "Nothing is in the making. What is finished stands on the shelf of Bibliotheca.",
     "last": "last worked on {date}",
     "all": "Everything in progress",
     "fewer": "Fewer"
@@ -88,20 +88,20 @@
     },
     "edition": "Others get an edition in a Scriptorium of that area; the original stays here with your notes.",
     "confirm": "Finished",
-    "done": "Finished. It now stands on the Library shelf.",
+    "done": "Finished. It now stands on the shelf of Bibliotheca.",
     "doneEdition": "Finished. Check the edition and publish it.",
     "noPublic": "Finished, for you. There is no Scriptorium in a public area where you write.",
     "noGroup": "Finished, for you. There is no Scriptorium of a group where you write.",
     "failed": "Could not finish it.",
     "cannot": "This cannot be finished here: the original of this new version is not open.",
-    "isFinished": "Finished. It stands on the Library shelf."
+    "isFinished": "Finished. It stands on the shelf of Bibliotheca."
   },
   "revise": {
     "button": "New version",
     "open": "Open the new version",
     "made": "A new version is made. The shelf keeps showing the finished one until you press Finished.",
     "failed": "Could not make a new version.",
-    "isDraft": "A new version. Until Finished, the Library shows the earlier one:"
+    "isDraft": "A new version. Until Finished, Bibliotheca shows the earlier one:"
   },
   "page": {
     "edit": "Edit the text"

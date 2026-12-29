@@ -86,9 +86,9 @@
     "stopped": "Import się zatrzymał: {reason} To, co zapisane, zostaje. Zaimportuj ten sam zestaw jeszcze raz, a import ruszy od tego miejsca."
   },
   "part": {
-    "library": "Biblioteka",
+    "library": "Bibliotheca",
     "knowledge": "Baza wiedzy",
-    "scriptorium": "Skryptorium",
+    "scriptorium": "Scriptorium",
     "liturgy": "Liturgia"
   },
   "knowledge": {

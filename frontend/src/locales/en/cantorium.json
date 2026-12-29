@@ -67,15 +67,15 @@
     "modeScore": "With a score",
     "modeFree": "Free singing",
     "fromFile": "From a file",
-    "fromLibrary": "From the Library",
+    "fromLibrary": "From Bibliotheca",
     "pickFile": "MusicXML file (.musicxml, .mxl, .xml)",
     "reading": "Reading the score",
-    "libraryLoading": "Looking for scores in the Library",
-    "libraryNone": "No score work with a MusicXML file in the Library.",
-    "libraryPick": "Score from the Library",
+    "libraryLoading": "Looking for scores in Bibliotheca",
+    "libraryNone": "No score work with a MusicXML file in Bibliotheca.",
+    "libraryPick": "Score from Bibliotheca",
     "libraryOption": "{title} · {label} ({library})",
     "libraryOptionCurrent": "{title} · {label} ({library}) — current version",
-    "libraryNote": "Sheet music everybody here can read stays in its Library: the session uses it there, in this version. Other sheet music is copied into the session.",
+    "libraryNote": "Sheet music everybody here can read stays in Bibliotheca: the session uses it there, in this version. Other sheet music is copied into the session.",
     "scoreRead": {
       "one": "“{name}”: {count} voice.",
       "other": "“{name}”: {count} voices."
@@ -109,7 +109,7 @@
     "create": "Create the session"
   },
   "fromLibrary": {
-    "title": "New session from a Library score",
+    "title": "New session from a score in Bibliotheca",
     "meta": "{title} · {label}",
     "none": "This score was not found in the libraries you can read.",
     "noStudio": "The area “{area}” has no Cantorium yet.",
@@ -133,7 +133,7 @@
     "scoreVersion": "{name} · version {version}",
     "scoreFailed": "The score could not be read: {why}",
     "scoreLoading": "Reading the score",
-    "scoreNewer": "The Library has a newer version of this score ({label}). The session keeps the version it was recorded against.",
+    "scoreNewer": "Bibliotheca has a newer version of this score ({label}). The session keeps the version it was recorded against.",
     "useNewer": "Use the newer version",
     "useNewerTitle": "Use the newer score?",
     "useNewerBody": "The session gets the newer version ({label}). A take whose notes read differently there keeps the version it was sung with. No take moves.",

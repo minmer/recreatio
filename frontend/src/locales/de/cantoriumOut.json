@@ -1,7 +1,7 @@
 {
   "title": "Stimmen für andere",
   "passOn": "Diese Stimme zeigen …",
-  "to": "Bibliothek",
+  "to": "Bibliotheca",
   "toEveryone": "{library} · alle lesen sie",
   "toArea": "{library} · nur ihre Mitglieder",
   "noLibrary": "Es gibt keine Bibliothek, in der du schreiben darfst.",
@@ -18,7 +18,7 @@
     "title": "„{name}“ herausnehmen?",
     "body": "Die Zeile und ihre Dateien verlassen „{library}“. Die Stimme hier bleibt, wie sie ist.",
     "yes": "Herausnehmen",
-    "done": "Die Stimme ist nicht mehr in der Bibliothek."
+    "done": "Die Stimme ist nicht mehr in der Bibliotheca."
   },
   "mix": {
     "switch": "Ein fertiger Mix neben den Stimmen",
@@ -54,7 +54,7 @@
     "everyone": "Jetzt können es alle hören.",
     "area": "Es ist jetzt in „{library}“.",
     "listen": "Auf der Seite des Liedes anhören",
-    "open": "In der Bibliothek öffnen"
+    "open": "In der Bibliotheca öffnen"
   },
   "who": {
     "title": "Wer singt „{name}“?"

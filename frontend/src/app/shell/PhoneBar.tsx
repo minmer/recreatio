@@ -66,7 +66,6 @@ export function PhoneBar({ spot, nav, who, onSignOut }: { spot: Spot; nav: Nav; 
             {list(rest)}
             {nav.parish.length > 0 && nav.parishName !== null && <li className="wk-nav-label">{nav.parishName}</li>}
             {list(nav.parish)}
-            {nav.knowledge.length > 0 && <li className="wk-nav-label">{t('shell.nav.block.work')}</li>}
             <StudiumItems entries={nav.knowledge} renderItems={list} />
             {nav.settings.length > 0 && <li className="wk-nav-label">{t('shell.nav.settings')}</li>}
             {list(nav.settings)}

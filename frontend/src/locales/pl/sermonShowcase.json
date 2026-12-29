@@ -1,7 +1,7 @@
 {
   "label": "Galeria kazań",
-  "use": "Opublikowane kazania dla tych, którzy po prostu zaglądają: jedno stoi duże, z obrazem, jednym zdaniem i nagraniem na jedno naciśnięcie; pozostałe tworzą galerię według daty, cyklu, pytania albo roku liturgicznego. Do szukania i filtrowania służy „Lektorium”; każde kazanie otwiera się z obu tak samo. Co się tu pojawia, wybierasz w Skryptorium, w zakładce „Kazania” → „Publikacja”.",
-  "missing": "Wybierz publiczne Skryptorium.",
+  "use": "Opublikowane kazania dla tych, którzy po prostu zaglądają: jedno stoi duże, z obrazem, jednym zdaniem i nagraniem na jedno naciśnięcie; pozostałe tworzą galerię według daty, cyklu, pytania albo roku liturgicznego. Do szukania i filtrowania służy „Lektorium”; każde kazanie otwiera się z obu tak samo. Co się tu pojawia, wybierasz w Scriptorium, w zakładce „Kazania” → „Publikacja”.",
+  "missing": "Wybierz publiczne Scriptorium.",
   "shows": {
     "strip": "Duże kazanie w jednym wierszu: tytuł, dzień i nagranie.",
     "block": "Jedno duże kazanie: obraz, tytuł, jedno zdanie, nagranie, jego pytanie i tablica.",
@@ -9,7 +9,7 @@
   },
   "says": {
     "title": "Nagłówek nad galerią",
-    "scriptorium": "Identyfikator publicznego Skryptorium",
+    "scriptorium": "Identyfikator publicznego Scriptorium",
     "sermon": "Kazanie, które stoi duże: identyfikator, klucz albo tytuł; bez tego pola — najnowsze",
     "group": "Układ pozostałych: „nowe” (według daty), „cykle” (według cykli), „tematy” (według pytań i tematów) albo „rok” (rok liturgiczny)",
     "count": "Ile pozostałych na początek, od 0 do 60 (cykli albo pytań, jeśli tak są ułożone); bez tego pola — 12",
@@ -23,7 +23,7 @@
   "edit": {
     "title": "Nagłówek",
     "titleHint": "np. Kazania",
-    "scriptorium": "Publiczne Skryptorium",
+    "scriptorium": "Publiczne Scriptorium",
     "sermon": "Duże kazanie",
     "newest": "zawsze najnowsze",
     "group": "Pozostałe",

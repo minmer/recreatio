@@ -132,10 +132,10 @@
     "citationMissing": {
       "message": "{node} cytuje „{key}”, którego nie ma (albo nie da się go otworzyć).",
       "why": "Cytat bez celu staje się pustym przypisem.",
-      "fix": "Popraw klucz albo dodaj źródło do Biblioteki."
+      "fix": "Popraw klucz albo dodaj źródło do części Bibliotheca."
     },
     "quoteMismatch": {
-      "message": "W {node} cytat „{quote}” nie zgadza się z pełnym tekstem w Bibliotece.",
+      "message": "W {node} cytat „{quote}” nie zgadza się z pełnym tekstem w części Bibliotheca.",
       "why": "Cytat musi mówić dokładnie to, co mówi źródło.",
       "fix": "Popraw cytat według pełnego tekstu."
     },
@@ -156,12 +156,12 @@
     },
     "forbidWhat": {
       "quote": "cytat w cudzysłowie",
-      "cite": "cytowanie z Biblioteki [@…]"
+      "cite": "cytowanie z części Bibliotheca [@…]"
     },
     "passageSourceMissing": {
       "message": "W {node} fragment „{passage}” ({kind}) nie podaje źródła.",
       "why": "Fragment tego rodzaju relacjonuje, co mówi źródło; bez źródła czytelnik nie może tego sprawdzić — ty też nie.",
-      "fix": "Dodaj źródło z miejscem (dzieło lub cytat z Biblioteki) albo nadaj fragmentowi inny rodzaj."
+      "fix": "Dodaj źródło z miejscem (dzieło lub cytat z części Bibliotheca) albo nadaj fragmentowi inny rodzaj."
     },
     "passageRefMissing": {
       "message": "W {node} fragment „{passage}” ({kind}) potrzebuje odwołania (cel: {to}), a nie ma żadnego.",
@@ -174,9 +174,9 @@
       "fix": "Dodaj miejsce (np. „s. 12”, „n. 21”, „J 3,16”)."
     },
     "sourceNoFullText": {
-      "message": "W {node} fragment „{passage}” cytuje „{source}”, którego pełnego tekstu nie ma w Bibliotece.",
+      "message": "W {node} fragment „{passage}” cytuje „{source}”, którego pełnego tekstu nie ma w części Bibliotheca.",
       "why": "Fragmenty tego rodzaju sprawdza się obok pełnego tekstu; bez niego nikt ich nie porówna.",
-      "fix": "Dodaj tekst w Bibliotece importem „Dzieło z tekstem”, a potem porównaj z nim fragment."
+      "fix": "Dodaj tekst w części Bibliotheca importem „Dzieło z tekstem”, a potem porównaj z nim fragment."
     },
     "passageSourceUnresolved": {
       "message": "W {node} fragment „{passage}” odsyła do „{target}” (cel: {to}), którego nie da się znaleźć.",
@@ -185,7 +185,7 @@
     },
     "placeNotFound": {
       "message": "W {node} miejsca „{place}” w „{source}” nie ma w jego pełnym tekście.",
-      "why": "Pełny tekst w Bibliotece nie zawiera tego miejsca — może literówka, inne wydanie albo jeszcze niewczytana część.",
+      "why": "Pełny tekst w części Bibliotheca nie zawiera tego miejsca — może literówka, inne wydanie albo jeszcze niewczytana część.",
       "fix": "Popraw miejsce albo wczytaj brakującą część tekstu."
     },
     "sourceOutOfScope": {

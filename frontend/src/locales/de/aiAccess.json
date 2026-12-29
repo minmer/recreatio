@@ -1,6 +1,6 @@
 {
   "title": "KI-Zugang",
-  "lede": "Assistenten wie ChatGPT oder Claude, die du mit Recreatio verbunden hast (MCP), lesen die Bereiche ihrer Verbindung — nur lesen: Bibliothek, Skriptorium, Wissensbasen und Cantorium (eine Zusammenfassung seiner Sitzungen, nie Audio) sowie die Seiten des Bereichs (Seiten mit Zugang, die an den Bereich gebunden sind, und öffentliche Seiten, für die der Bereich verantwortlich ist; versiegelte Seiten nur mit ihrer Adresse). Hier fügst du Bereiche hinzu, verlängerst oder entfernst sie.",
+  "lede": "Assistenten wie ChatGPT oder Claude, die du mit Recreatio verbunden hast (MCP), lesen die Bereiche ihrer Verbindung — nur lesen: Bibliotheca, Scriptorium, Wissensbasen und Cantorium (eine Zusammenfassung seiner Sitzungen, nie Audio) sowie die Seiten des Bereichs (Seiten mit Zugang, die an den Bereich gebunden sind, und öffentliche Seiten, für die der Bereich verantwortlich ist; versiegelte Seiten nur mit ihrer Adresse). Hier fügst du Bereiche hinzu, verlängerst oder entfernst sie.",
   "onlyYou": "Nur du",
   "manage": "KI-Verbindungen verwalten",
   "manageHint": "Schon einen Assistenten verbunden? Füge diesen Bereich seiner Verbindung hinzu, ohne dich neu anzumelden:",
@@ -45,8 +45,8 @@
     "noCollections": "Keine Sammlungen in diesem Link."
   },
   "part": {
-    "books": "Bibliothek",
-    "writing": "Skriptorium",
+    "books": "Bibliotheca",
+    "writing": "Scriptorium",
     "knowledge": "Wissensbasis",
     "liturgy": "Liturgie",
     "studio": "Cantorium"
@@ -106,7 +106,7 @@
     "snapshots": "{area}: Abschriften werden vorbereitet {done}/{total}…",
     "noKey": "{area}: sein Zugangslink lässt sich auf diesem Gerät nicht öffnen (der Schlüssel des Bereichs fehlt).",
     "done": "Hinzugefügt: {areas}.",
-    "nothing": "Du leitest keinen Bereich mit Bibliothek, Skriptorium, Wissensbasis oder Cantorium."
+    "nothing": "Du leitest keinen Bereich mit Bibliothek, Scriptorium, Wissensbasis oder Cantorium."
   },
   "error": {
     "link_not_allowed": "Der Zugangslink dieses Bereichs funktioniert nicht, oder du leitest den Bereich nicht.",
@@ -125,9 +125,9 @@
     "snapshots": "Abschriften werden vorbereitet… {done}/{total}",
     "title": "Mit einem KI-Assistenten verbinden",
     "lede": "<b>{client}</b> möchte ausgewählte Sammlungen von Recreatio lesen — nur lesen. Nach der Zustimmung kehrst du zu <b>{host}</b> zurück.",
-    "note": "Der Assistent bekommt nur die unten angehakten Zugangslinks für KI: er liest ihre Bibliothek, ihr Skriptorium, ihre Wissensbasen und ihr Cantorium, nichts darüber hinaus, und ändert nichts. Was er liest, geht an seinen Anbieter. Du trennst ihn, indem du den Link löschst (Bereich → Zugang → Zugang für KI) — das wirkt sofort.",
+    "note": "Der Assistent bekommt nur die unten angehakten Zugangslinks für KI: er liest ihre Bibliothek, ihr Scriptorium, ihre Wissensbasen und ihr Cantorium, nichts darüber hinaus, und ändert nichts. Was er liest, geht an seinen Anbieter. Du trennst ihn, indem du den Link löschst (Bereich → Zugang → Zugang für KI) — das wirkt sofort.",
     "unlockWhy": "Links öffnen sich nur bei dir — gib dein Passwort ein.",
-    "noAreas": "Du führst keinen Bereich mit Bibliothek, Skriptorium, Wissensbasis oder Cantorium.",
+    "noAreas": "Du führst keinen Bereich mit Bibliothek, Scriptorium, Wissensbasis oder Cantorium.",
     "areas": "Bereiche",
     "linkForAi": "Link für KI",
     "wholeArea": "— der ganze Bereich, auch neue Sammlungen",
@@ -154,11 +154,11 @@
     "createLinkShort": "Link erstellen",
     "creating": "Link wird erstellt…",
     "title": "Zugang für KI",
-    "lead": "Ein Link nur zum Lesen: ein KI-Assistent (ChatGPT, Claude…) liest darüber die ausgewählten Sammlungen dieses Bereichs — Bibliothek, Skriptorium, Wissensbasen, Cantorium — und nichts darüber hinaus. Er ändert nichts. Was er liest, geht an seinen Anbieter.",
+    "lead": "Ein Link nur zum Lesen: ein KI-Assistent (ChatGPT, Claude…) liest darüber die ausgewählten Sammlungen dieses Bereichs — Bibliothek, Scriptorium, Wissensbasen, Cantorium — und nichts darüber hinaus. Er ändert nichts. Was er liest, geht an seinen Anbieter.",
     "mcpBefore": "Dauerhaft in ChatGPT (oder einem anderen Assistenten mit MCP): füge einen eigenen MCP-Server",
     "mcpAfter": "mit OAuth-Anmeldung hinzu. Beim Verbinden meldest du dich bei Recreatio an und wählst, welche dieser Links der Assistent bekommt.",
     "unavailable": "Zugang für KI ist gerade nicht verfügbar — versuche es später.",
-    "noContainers": "Dieser Bereich hat noch keine Bibliothek, kein Skriptorium, keine Wissensbasis und kein Cantorium.",
+    "noContainers": "Dieser Bereich hat noch keine Bibliothek, kein Scriptorium, keine Wissensbasis und kein Cantorium.",
     "leaderOnly": "Einen Link für KI legt an, wer den Bereich führt.",
     "unlock": "Entsperre die Schlüssel (Passwort), um Links für KI zu erstellen.",
     "state": {
@@ -227,7 +227,7 @@
     "noGzip": "Dieser Browser kann die Abschrift nicht packen — öffne die App in einem neueren.",
     "liturgy": "Liturgie: kanonische Werke, Ausgaben, Texte, Abschnitte, Feiern, Vorlagen, Zuordnungen und ausdrückliche Regeln. Stabile kanonische IDs stehen in data.id; Verweise nennen Ressourcen, nie kopierte Tagestexte. Entwürfe und fehlende Abhängigkeiten sind kein bestätigter liturgischer Inhalt.",
     "books": "## Bibliothek — Quellen\nWerke (\"work\"), Zitate (\"quote\") und Personen (\"person\"); ein Zitat zeigt auf sein Werk, ein Werk — auf Autoren, Übersetzer, das Buch oder die Zeitschrift, in der es steht. \"key\" ist der Zitierschlüssel: in Texten [@schlüssel, S. 23]. Ein Zitat, dessen Werk hier einen vollen Text hat, trägt \"textCheck\" (im Browser berechnet): state same / elsewhere (wörtlich, aber an anderer Stelle) / differs (mit \"textReads\": was im Text steht, \"missing\": nicht gefundene Wörter) / notFound / placeNotInText. Eine andere Ausgabe oder Übersetzung desselben Werks ist ein eigenes Werk mit \"editionOf\" auf das Original; ihre Zitate werden nur mit ihrem eigenen Text verglichen.\n{bible}",
-    "writing": "## Skriptorium — eigene Texte\nTexte (\"text\": Titel, Plan, Inhalt, weitere Angaben; die Textart fügt ihre Felder hinzu), ihre Vorträge (\"delivery\": wann, wo, was vom Plan gesagt, was ausgelassen wurde), Projekte (\"project\") und Textarten (\"texttype\").\n\nEin Projekt kann ein Werk sein, vom Ganzen bis zur kleinsten Einheit gebaut: Strukturknoten (\"node\": darüber, Reihenfolge, Zweck, Kernsatz, Rolle, Ziel, Teilung nach einer Dimension / Fassung, Marken der Begriffe, die dort vorkommen, der Text mit seiner Prosa), Regeln des Schreibens (\"rule\": mit Grund und Geltung; ohne Projekt das eigene Regelbuch) und Vorlagen von Einheiten (\"unittemplate\"). Die \"works\" der Abschrift tragen je Werk das Regelbuch, den Baum, die Dimensionen und Wege, das Wissen des Werks (nur aus Wissensbasen, die mit diesem Zugang geteilt sind) und je Weg die Lesereihenfolge, wo jeder Begriff zuerst eingeführt wird, die Befunde der Prüfung und den Kontext jedes Knotens — zu lesen mit get_work_briefing, get_work_context und get_work_checks. Im Zapis markiert [[Wort|@id|intro]], wie ein Begriff vorkommt (intro, def, ex, use, recall).\n\n{markup}",
+    "writing": "## Scriptorium — eigene Texte\nTexte (\"text\": Titel, Plan, Inhalt, weitere Angaben; die Textart fügt ihre Felder hinzu), ihre Vorträge (\"delivery\": wann, wo, was vom Plan gesagt, was ausgelassen wurde), Projekte (\"project\") und Textarten (\"texttype\").\n\nEin Projekt kann ein Werk sein, vom Ganzen bis zur kleinsten Einheit gebaut: Strukturknoten (\"node\": darüber, Reihenfolge, Zweck, Kernsatz, Rolle, Ziel, Teilung nach einer Dimension / Fassung, Marken der Begriffe, die dort vorkommen, der Text mit seiner Prosa), Regeln des Schreibens (\"rule\": mit Grund und Geltung; ohne Projekt das eigene Regelbuch) und Vorlagen von Einheiten (\"unittemplate\"). Die \"works\" der Abschrift tragen je Werk das Regelbuch, den Baum, die Dimensionen und Wege, das Wissen des Werks (nur aus Wissensbasen, die mit diesem Zugang geteilt sind) und je Weg die Lesereihenfolge, wo jeder Begriff zuerst eingeführt wird, die Befunde der Prüfung und den Kontext jedes Knotens — zu lesen mit get_work_briefing, get_work_context und get_work_checks. Im Zapis markiert [[Wort|@id|intro]], wie ein Begriff vorkommt (intro, def, ex, use, recall).\n\n{markup}",
     "base": "## Einträge der Wissensbasis (Cogita)\nEin Eintrag hat Arten (\"kinds\" — die erste gibt den Namen) und Felder in \"data\" nach seinen Arten; was jedes Feld bedeutet — in \"kinds\" dieser Sammlung.\nFeldtypen: {types}.\nEin Wert kann unsicher sein: {\"value\", \"state\", \"source\": {\"work\": Werk-ID, \"locator\": \"S. 23\"}, \"note\"}; Stände: {states}.\nEin Verweis ist die ID eines anderen Eintrags (mit Titel in \"refs\" des Eintrags); ein Verweis mit Stelle: {\"value\": id, \"locator\": \"Ps 110\"}.\nDas Feld \"blocks\" ist eine Aussage: Absätze {\"type\": \"paragraph\", \"text\"}, Listen {\"type\": \"ordered\"|\"unordered\", \"items\"}, Tabellen {\"type\": \"table\", \"columns\", \"rows\"}; eine Zelle ist eine Liste von Stücken {\"text\"} oder {\"ref\": id, \"locator\"}. These = der erste Satz des ersten Absatzes.\nFrage: eine Art \"question\"; \"form\" (Fragetyp) sagt, wie gefragt wird: {questions}; ein Feld mit \"when\" gehört nur zu den genannten Fragetypen; \"about\" — Einträge, die die Frage prüft; \"needs\" — was man vorher können muss.\nLernreihenfolge: ein Verweisfeld mit \"prerequisite\": \"up\" — worauf es zeigt, muss man FRÜHER kennen (Begriff → „Setzt voraus“); \"down\" — die genannten Einträge bauen darauf auf. Aus solchen Feldern berechnet die App Stufen von den Grundlagen (Stufe 1 — nichts davor) und fragt zuerst das Allgemeine, dann das Einzelne.\nDaten: \"1999\", \"1999-05\", \"1999-05-03\", \"-1000\" (v. Chr.); Bereich: {\"segments\": [{\"from\", \"to\"}]}.\nStruktur (z. B. die Argumentation eines Artikels): ein Verweisfeld mit \"structure\": \"up\" — dieser Eintrag liegt UNTER dem, worauf er zeigt (ein Schritt unter einer Frage, eine Antwort unter einem Einwand); \"structure\": \"down\" — die genannten Einträge liegen unter ihm. Die Wurzel (ohne Wert im Feld \"up\") ist meist die Leitfrage. Ihr Baum: über MCP get_related(ID der Wurzel, direction \"in\", fields: [Schlüssel des Feldes \"up\"], depth 3), dann wieder von jedem Eintrag in Tiefe 3 (höchstens 60 Einträge je Aufruf; bei \"truncated\" nennen die Kanten auch die, die nicht hineinpassten — von ihnen weiter); über REST /entry/{id}: Einträge in \"linkedFrom\" mit diesem Feld liegen direkt darunter — und so weiter von jedem von ihnen (oder, beim Durchsehen aller Einträge: unter Eintrag X liegen die, deren Feld \"up\" den Wert X hat). Die Reihenfolge der Schritte ist die Reihenfolge ihrer Stellen im Werk (ein Verweisfeld mit Stelle in einem Werk der Bibliothek). Einträge, die über ein Feld ohne \"structure\" auf einen Schritt zeigen (z. B. ein Kommentar: \"Worüber\"), gehören nicht zur Rekonstruktion — es sind fremde oder eigene Anmerkungen.\n\n{markup}",
     "notesNever": "Meine Notizen sind nie Teil einer Abschrift für AI."
   },

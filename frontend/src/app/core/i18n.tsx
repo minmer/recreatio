@@ -161,7 +161,7 @@ export function setAppLang(lang: Lang | null, persist = true): void {
 
 /** Die Teile der Anwendung, die eine eigene Sprache haben können (Bezeichnungen: `i18n.section.<id>`). */
 export const SECTIONS = [
-  'workspace', 'areas', 'calendar', 'chat', 'forms', 'pages', 'library', 'scriptorium', 'cantorium', 'knowledge', 'learn',
+  'workspace', 'areas', 'calendar', 'chat', 'forms', 'pages', 'library', 'scriptorium', 'cantorium', 'knowledge', 'learn', 'orbis',
   'masses', 'bookings', 'people', 'communities', 'roles', 'addresses', 'sms', 'lamps', 'registry', 'reports', 'account', 'lab'
 ] as const;
 export type Section = (typeof SECTIONS)[number];

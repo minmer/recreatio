@@ -29,7 +29,7 @@
     "keyPlaceholder": "Schlüssel der Art",
     "needsSource": "braucht eine Quelle",
     "needsPlace": "mit der Stelle in der Quelle",
-    "needsFullText": "Quelle mit vollem Text in der Bibliothek",
+    "needsFullText": "Quelle mit vollem Text in der Bibliotheca",
     "needsPart": "braucht einen Teil des Werks",
     "partEarlier": "der Teil muss früher stehen",
     "needsEntry": "braucht einen Eintrag des Wissens",
@@ -141,12 +141,12 @@
     }
   },
   "pane": {
-    "unresolved": "Diese Quelle ist nicht in der Bibliothek (oder hier nicht lesbar).",
-    "addWork": "In der Bibliothek hinzufügen",
+    "unresolved": "Diese Quelle ist nicht in der Bibliotheca (oder hier nicht lesbar).",
+    "addWork": "In der Bibliotheca hinzufügen",
     "quoteAt": "Zitat, {place}",
     "quoteNoPlace": "Zitat ohne Stelle.",
-    "notSource": "Dieser Eintrag ist keine Quelle der Bibliothek.",
-    "noFullText": "Der volle Text dieses Werks ist nicht in der Bibliothek — die Stelle lässt sich nicht zeigen.",
+    "notSource": "Dieser Eintrag ist keine Quelle der Bibliotheca.",
+    "noFullText": "Der volle Text dieses Werks ist nicht in der Bibliotheca — die Stelle lässt sich nicht zeigen.",
     "addText": "Vollen Text hinzufügen",
     "ambiguous": "Die Stelle ist im Text nicht eindeutig: {why}",
     "noPlace": "Keine Stelle angegeben — das ganze Werk wird zitiert.",
@@ -200,8 +200,8 @@
   },
   "missing": {
     "title": "Fehlende Quellen",
-    "unresolvedLead": "Zitiert, aber nicht in der Bibliothek:",
-    "noTextLead": "In der Bibliothek, aber ohne vollen Text (die Aussagen lassen sich nicht neben ihrer Quelle lesen):",
+    "unresolvedLead": "Zitiert, aber nicht in der Bibliotheca:",
+    "noTextLead": "In der Bibliotheca, aber ohne vollen Text (die Aussagen lassen sich nicht neben ihrer Quelle lesen):",
     "uses": {
       "one": "{count} Verweis",
       "other": "{count} Verweise"

@@ -54,8 +54,8 @@ function useOverlay(onClose: () => void, box: React.RefObject<HTMLElement | null
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } };
     document.addEventListener('keydown', onKey);
 
-    /* Das erste Feld bekommt den Fokus — sonst tippt man ins Leere. */
-    const first = box.current?.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea, button:not(.wk-modal-x)');
+    /* Das erste Feld bekommt den Fokus — sonst tippt man ins Leere. Links zählen mit (2026-12-29): in einer Liste von Links stand der Fokus sonst auf dem letzten Knopf („Abmelden“). */
+    const first = box.current?.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea, a[href], button:not(.wk-modal-x)');
     first?.focus();
 
     return () => {

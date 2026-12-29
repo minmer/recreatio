@@ -27,8 +27,8 @@
     "hint": "Do wyboru są wpisy tej bazy wiedzy. Widzi je ten, kto może czytać bazę: jeśli jej obszar jest publiczny (a baza otwarta), każdy — wtedy publiczna jest cała baza, także odpowiedzi pytań i szkice. Moduły „Karta wpisu” bez własnego wpisu pokażą wybrany."
   },
   "fromEntry": {
-    "noBaseWriting": "Nie ma bazy wiedzy, która korzysta z tego skryptorium, ani takiej w jego obszarze — załóż ją w Wiedzy.",
-    "noBaseBooks": "Nie ma bazy wiedzy, która korzysta z tej biblioteki, ani takiej w jej obszarze — załóż ją w Wiedzy.",
+    "noBaseWriting": "Nie ma bazy wiedzy, która korzysta z tego skryptorium, ani takiej w jego obszarze — załóż ją w części Lexicon.",
+    "noBaseBooks": "Nie ma bazy wiedzy, która korzysta z tej biblioteki, ani takiej w jej obszarze — załóż ją w części Lexicon.",
     "revisionName": "Z kazania: {title}"
   },
   "entity": {
@@ -49,7 +49,7 @@
     "removeKind": "Usuń rodzaj",
     "addKind": "Dodaj rodzaj",
     "addKindOption": "+ rodzaj",
-    "outline": "Plan projektu edytuje się w Skryptorium ({n} pozycji).",
+    "outline": "Plan projektu edytuje się w Scriptorium ({n} pozycji).",
     "removeValueAria": "Usuń wartość",
     "addValue": "+ wartość",
     "place": "Miejsce: {field}",

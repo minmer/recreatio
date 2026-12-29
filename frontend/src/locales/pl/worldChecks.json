@@ -504,7 +504,7 @@
     "inResource": "{doc}, materiał {resource}",
     "passage": {
       "noWork": "{where}: fragment bez dzieła",
-      "notWork": "{where}: {name} to wpis tej bazy, a nie dzieło Biblioteki"
+      "notWork": "{where}: {name} to wpis tej bazy, a nie dzieło z części Bibliotheca"
     },
     "cycle": {
       "message": "{doc}: zadania czekają na siebie w kółko ({list}) — żadne z nich nigdy się nie otworzy.",
@@ -568,8 +568,8 @@
       "fix": "Daj zadaniu „content” (tekst, slajdy, pytanie …) albo pytanie."
     },
     "passageInvalid": {
-      "message": "{doc}: fragmenty Biblioteki, których czytnik nie otworzy: {list}.",
-      "fix": "Podaj przy każdym fragmencie „work” (@nazwę lub identyfikator dzieła w Bibliotece) i „locator”; wpis tej bazy nie jest dziełem."
+      "message": "{doc}: fragmenty z części Bibliotheca, których czytnik nie otworzy: {list}.",
+      "fix": "Podaj przy każdym fragmencie „work” (@nazwę lub identyfikator dzieła w części Bibliotheca) i „locator”; wpis tej bazy nie jest dziełem."
     },
     "resourceEmpty": {
       "message": "{doc}: materiał, który niczego nie pokazuje: {list}.",

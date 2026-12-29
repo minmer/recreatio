@@ -17,7 +17,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExtern
 
 import { PlainFrame, PublicFrame } from './shell/Frame';
 import {
-  foreignHost, localPath, needsIdentity, parsePath, spotOf, viewPath,
+  foreignHost, localPath, needsIdentity, parsePath, spotOf, canonicalHash, viewPath,
   type Address
 } from './routes';
 import { forget as forgetState } from './core/prefs';
@@ -95,9 +95,16 @@ async function getReady(): Promise<void> {
   void (shellSeenHere() === 'learn' ? loadLearnerShell() : loadWorkspaceShell()).catch(() => undefined);
 }
 
+/** The address bar's hash, with an address that has a canonical form put into it (`canonicalHash`), without a new step. */
+function settledHash(): string {
+  const better = canonicalHash(window.location.hash);
+  if (better !== null) window.history.replaceState(window.history.state, '', better);
+  return window.location.hash;
+}
+
 export function App() {
   const t = useT();
-  const [address, setAddress] = useState<Address>(() => parsePath(window.location.hash));
+  const [address, setAddress] = useState<Address>(() => parsePath(settledHash()));
 
   /*
    * Die Raute im Rohzustand. Unter einer eigenen Domain heisst sie etwas
@@ -117,6 +124,7 @@ export function App() {
    */
   useEffect(() => {
     const onHash = () => {
+      settledHash();
       /* 0073 — ein Link mit Zugang: behalten, die Adresse ohne ihn. */
       const linked = keepLinkFromAddress(window.location.hash);
       if (linked !== null) window.history.replaceState(null, '', linked);

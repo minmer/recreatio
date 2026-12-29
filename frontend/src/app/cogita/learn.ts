@@ -287,7 +287,8 @@ function readAnswer(raw: unknown): AnswerRecord | null {
 
 /** Ein geöffneter Stapel in den Fortschritt — doppelte Antworten zählen einmal, die jüngere Momentaufnahme gilt. */
 export function absorb(into: Progress, body: unknown): Progress {
-  if (!isObject(body)) return into;
+  /* 2026-12-29 — a batch of Orbis (`orbis/store/learner.ts`) uses the same way and is none of Cogita's. */
+  if (!isObject(body) || body.orbis !== undefined) return into;
   /* 2026-12-20 — kopiert wird nur, was sich ändert (jede Antwort kopierte vorher alle Antworten, Momentaufnahmen und Stellen). */
   const answers = Array.isArray(body.answers) && body.answers.length > 0 ? new Map(into.answers) : into.answers as Map<string, AnswerRecord>;
   const snapshots = Array.isArray(body.snapshots) && body.snapshots.length > 0 ? new Map(into.snapshots) : into.snapshots as Map<string, Snapshot>;
@@ -1016,7 +1017,7 @@ export async function readOwn(holder: Holder, libraryId: string, kinds: readonly
   let latest: Progress = EMPTY_PROGRESS;
   let any = false;
   const take = (body: unknown) => {
-    if (!isObject(body)) return;
+    if (!isObject(body) || body.orbis !== undefined) return;
     if (want.has('answers')) for (const raw of Array.isArray(body.answers) ? body.answers : []) { const one = readAnswer(raw); if (one !== null) answers.push(one); }
     if (want.has('position')) places = absorb({ ...EMPTY_PROGRESS, positions: places }, { kind: 'position', positions: body.positions }).positions;
     if (want.has('values')) latest = absorb(latest, { kind: 'values', values: body.values });

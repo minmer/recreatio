@@ -25,8 +25,8 @@
     "hint": "Zur Wahl stehen die Einträge dieser Wissensbasis. Sie sieht, wer die Basis lesen kann: ist ihr Bereich öffentlich (und die Basis offen), alle — dann ist die ganze Basis öffentlich, auch Antworten auf Fragen und Entwürfe. Bausteine „Eintragskarte“ ohne eigenen Eintrag zeigen den gewählten."
   },
   "fromEntry": {
-    "noBaseWriting": "Es gibt keine Wissensbasis, die dieses Skriptorium nutzt, und keine in seinem Bereich — lege sie unter Wissen an.",
-    "noBaseBooks": "Es gibt keine Wissensbasis, die diese Bibliothek nutzt, und keine in ihrem Bereich — lege sie unter Wissen an.",
+    "noBaseWriting": "Es gibt keine Wissensbasis, die dieses Scriptorium nutzt, und keine in seinem Bereich — lege sie im Lexicon an.",
+    "noBaseBooks": "Es gibt keine Wissensbasis, die diese Bibliothek nutzt, und keine in ihrem Bereich — lege sie im Lexicon an.",
     "revisionName": "Aus der Predigt: {title}"
   },
   "entity": {
@@ -47,7 +47,7 @@
     "removeKind": "Art entfernen",
     "addKind": "Art hinzufügen",
     "addKindOption": "+ Art",
-    "outline": "Der Projektplan wird im Skriptorium bearbeitet ({n} Positionen).",
+    "outline": "Der Projektplan wird im Scriptorium bearbeitet ({n} Positionen).",
     "removeValueAria": "Wert entfernen",
     "addValue": "+ Wert",
     "place": "Stelle: {field}",

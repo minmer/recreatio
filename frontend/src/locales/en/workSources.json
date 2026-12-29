@@ -29,7 +29,7 @@
     "keyPlaceholder": "key of the kind",
     "needsSource": "needs a source",
     "needsPlace": "with the place in the source",
-    "needsFullText": "source with full text in the Library",
+    "needsFullText": "source with full text in Bibliotheca",
     "needsPart": "needs a part of the work",
     "partEarlier": "the part must come earlier",
     "needsEntry": "needs a knowledge entry",
@@ -141,12 +141,12 @@
     }
   },
   "pane": {
-    "unresolved": "This source is not in the Library (or cannot be read here).",
-    "addWork": "Add it in the Library",
+    "unresolved": "This source is not in Bibliotheca (or cannot be read here).",
+    "addWork": "Add it in Bibliotheca",
     "quoteAt": "Quote, {place}",
     "quoteNoPlace": "Quote without a place.",
-    "notSource": "This entry is not a source of the Library.",
-    "noFullText": "The full text of this work is not in the Library — the place cannot be shown.",
+    "notSource": "This entry is not a source of Bibliotheca.",
+    "noFullText": "The full text of this work is not in Bibliotheca — the place cannot be shown.",
     "addText": "Add the full text",
     "ambiguous": "The place is ambiguous in the text: {why}",
     "noPlace": "No place given — the whole work is cited.",
@@ -200,8 +200,8 @@
   },
   "missing": {
     "title": "Missing sources",
-    "unresolvedLead": "Cited, but not in the Library:",
-    "noTextLead": "In the Library, but without full text (the claims cannot be read beside their source):",
+    "unresolvedLead": "Cited, but not in Bibliotheca:",
+    "noTextLead": "In Bibliotheca, but without full text (the claims cannot be read beside their source):",
     "uses": {
       "one": "{count} reference",
       "other": "{count} references"

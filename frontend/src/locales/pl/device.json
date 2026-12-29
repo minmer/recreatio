@@ -130,5 +130,9 @@
       "title": "Wszystko",
       "text": "Całe rozmowy, więcej dni w kalendarzu i formularze Twoich grup. Zużywa najwięcej danych, najlepiej przez Wi-Fi."
     }
+  },
+  "orbis": {
+    "label": "Pokazuj Orbis na tym urządzeniu",
+    "note": "Orbis jest w budowie. Przełącznik działa tylko na tym urządzeniu."
   }
 }

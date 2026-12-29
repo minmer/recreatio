@@ -76,9 +76,9 @@
     "stopped": "Der Import ist stehen geblieben: {reason} Was gespeichert ist, bleibt. Importiere denselben Satz noch einmal, dann geht es hier weiter."
   },
   "part": {
-    "library": "Bibliothek",
+    "library": "Bibliotheca",
     "knowledge": "Wissensbasis",
-    "scriptorium": "Skriptorium",
+    "scriptorium": "Scriptorium",
     "liturgy": "Liturgie"
   },
   "knowledge": {

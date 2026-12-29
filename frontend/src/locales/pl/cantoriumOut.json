@@ -1,10 +1,10 @@
 {
   "title": "Głosy dla innych",
   "passOn": "Pokaż ten głos …",
-  "to": "Biblioteka",
+  "to": "Bibliotheca",
   "toEveryone": "{library} · czytają ją wszyscy",
   "toArea": "{library} · tylko jej członkowie",
-  "noLibrary": "Nie ma Biblioteki, w której możesz pisać.",
+  "noLibrary": "Nie ma biblioteki, w której możesz pisać.",
   "voices": "Głosy tej sesji",
   "voice": "Głos",
   "stands": {
@@ -18,7 +18,7 @@
     "title": "Wyjąć „{name}”?",
     "body": "Wiersz i jego pliki znikną z „{library}”. Głos tutaj zostaje bez zmian.",
     "yes": "Wyjmij",
-    "done": "Głosu nie ma już w Bibliotece."
+    "done": "Głosu nie ma już w części Bibliotheca."
   },
   "mix": {
     "switch": "Gotowy miks obok głosów",
@@ -35,7 +35,7 @@
   },
   "into": "Nagranie",
   "intoNew": "Nowe nagranie",
-  "intoWider": "{title}, w „{library}” (twoje głosy dojdą tutaj, tylko dla tej Biblioteki)",
+  "intoWider": "{title}, w „{library}” (twoje głosy dojdą tutaj, tylko dla tej biblioteki)",
   "intoOwn": "Trafią do nagrania „{title}”.",
   "opens": "Nagranie przejdzie z tymi głosami do „{library}”. Pozostałe zostają tam, gdzie są.",
   "recordingTitle": "Tytuł nagrania",
@@ -58,7 +58,7 @@
     "everyone": "Teraz mogą tego słuchać wszyscy.",
     "area": "Jest teraz w „{library}”.",
     "listen": "Posłuchaj na stronie pieśni",
-    "open": "Otwórz w Bibliotece"
+    "open": "Otwórz w części Bibliotheca"
   },
   "who": {
     "title": "Kto śpiewa „{name}”?"

@@ -204,7 +204,7 @@
               "span"
             ]
           },
-          "says": "Fragment tekstu z Biblioteki: {\"work\": \"<id albo @nazwa dzieła>\", \"locator\": \"<miejsce, np. XXII 136-213>\"} — wersy liczone są 1, 2, 3 … w obrębie fragmentu"
+          "says": "Fragment tekstu z części Bibliotheca: {\"work\": \"<id albo @nazwa dzieła>\", \"locator\": \"<miejsce, np. XXII 136-213>\"} — wersy liczone są 1, 2, 3 … w obrębie fragmentu"
         },
         {
           "key": "lines",

@@ -22,9 +22,9 @@
     "right": "right line"
   },
   "edit": {
-    "work": "Work (its text in the Library)",
+    "work": "Work (its text in Bibliotheca)",
     "pickWork": "— choose a work —",
-    "noWorks": "No text from the Library is available to this base. Add the library with the text as a source in the settings.",
+    "noWorks": "No text from Bibliotheca is available to this base. Add the library with the text as a source in the settings.",
     "locator": "Place",
     "locatorPh": "e.g. XXII 136-213",
     "lines": "Right lines",

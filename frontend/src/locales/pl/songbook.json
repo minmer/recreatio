@@ -3,7 +3,7 @@
   "new": "Nowy śpiewnik",
   "newTitle": "Nazwa śpiewnika albo wieczoru",
   "title": "Nazwa śpiewnika",
-  "scriptorium": "W którym Skryptorium",
+  "scriptorium": "W którym Scriptorium",
   "collection": "Zbiór",
   "back": "Wróć do śpiewnika",
   "nothing": "Nie ma tu jeszcze nic do pokazania.",
@@ -66,7 +66,7 @@
     "heading": "Nagłówek"
   },
   "noSongs": "W tym zbiorze nie ma jeszcze pieśni.",
-  "noScriptorium": "Śpiewnik leży w Skryptorium. Nie piszesz jeszcze w żadnym.",
+  "noScriptorium": "Śpiewnik leży w Scriptorium. Nie piszesz jeszcze w żadnym.",
   "ticked": {
     "one": "{count} zaznaczona",
     "few": "{count} zaznaczone",
@@ -104,7 +104,7 @@
     "preview": "Tak będzie tam stało. Refren zapisany jest raz, a śpiewa się go po każdej zwrotce.",
     "go": "Przenieś słowa",
     "changed": "Słowa zmieniły się w międzyczasie. Nic tu nie usunięto: zajrzyj jeszcze raz do podglądu.",
-    "provenance": "Słowa utworu „{title}” z Biblioteki",
+    "provenance": "Słowa utworu „{title}” z części Bibliotheca",
     "edition": "Wydanie"
   }
 }

@@ -2,7 +2,7 @@
   "tab": "Warsztat",
   "inProgress": {
     "title": "W toku",
-    "none": "Nic nie jest w toku. Co gotowe, stoi na półce Biblioteki.",
+    "none": "Nic nie jest w toku. Co gotowe, stoi na półce w części Bibliotheca.",
     "last": "ostatnio {date}",
     "all": "Wszystko w toku",
     "fewer": "Mniej"
@@ -90,22 +90,22 @@
       "group": "Grupa",
       "all": "Wszyscy"
     },
-    "edition": "Inni dostają wydanie w Skryptorium tego obszaru; oryginał zostaje tu z Twoimi notatkami.",
+    "edition": "Inni dostają wydanie w Scriptorium tego obszaru; oryginał zostaje tu z Twoimi notatkami.",
     "confirm": "Gotowe",
-    "done": "Gotowe. Stoi teraz na półce Biblioteki.",
+    "done": "Gotowe. Stoi teraz na półce w części Bibliotheca.",
     "doneEdition": "Gotowe. Sprawdź wydanie i opublikuj je.",
-    "noPublic": "Gotowe, dla Ciebie. Nie ma Skryptorium w publicznym obszarze, w którym piszesz.",
-    "noGroup": "Gotowe, dla Ciebie. Nie ma Skryptorium grupy, w którym piszesz.",
+    "noPublic": "Gotowe, dla Ciebie. Nie ma Scriptorium w publicznym obszarze, w którym piszesz.",
+    "noGroup": "Gotowe, dla Ciebie. Nie ma Scriptorium grupy, w którym piszesz.",
     "failed": "Nie udało się zakończyć.",
     "cannot": "Nie da się tego tu zakończyć: oryginał tej nowej wersji nie jest otwarty.",
-    "isFinished": "Gotowe. Stoi na półce Biblioteki."
+    "isFinished": "Gotowe. Stoi na półce w części Bibliotheca."
   },
   "revise": {
     "button": "Nowa wersja",
     "open": "Otwórz nową wersję",
     "made": "Nowa wersja gotowa do pracy. Półka pokazuje dalej poprzednią, aż naciśniesz Gotowe.",
     "failed": "Nie udało się utworzyć nowej wersji.",
-    "isDraft": "Nowa wersja. Do Gotowe Biblioteka pokazuje poprzednią:"
+    "isDraft": "Nowa wersja. Do Gotowe Bibliotheca pokazuje poprzednią:"
   },
   "page": {
     "edit": "Edytuj tekst"

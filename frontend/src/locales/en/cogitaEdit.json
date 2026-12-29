@@ -25,8 +25,8 @@
     "hint": "The entries of this knowledge base are to choose from. Whoever can read the base sees them: if its area is public (and the base open), everyone — then the whole base is public, also question answers and drafts. “Entry card” modules without their own entry will show the chosen one."
   },
   "fromEntry": {
-    "noBaseWriting": "There is no knowledge base that uses this scriptorium, nor one in its area — create it in Knowledge.",
-    "noBaseBooks": "There is no knowledge base that uses this library, nor one in its area — create it in Knowledge.",
+    "noBaseWriting": "There is no knowledge base that uses this scriptorium, nor one in its area — create it in Lexicon.",
+    "noBaseBooks": "There is no knowledge base that uses this library, nor one in its area — create it in Lexicon.",
     "revisionName": "From the sermon: {title}"
   },
   "entity": {

@@ -18,7 +18,7 @@
     "titleNow": "Co może przeczytać każdy",
     "look": "Zobacz, co leży tu dla wszystkich",
     "failed": "Nie udało się odczytać zbiorów tego obszaru. Spróbuj ponownie.",
-    "none": "W tym obszarze nie ma biblioteki, Skryptorium ani bazy wiedzy.",
+    "none": "W tym obszarze nie ma biblioteki, Scriptorium ani bazy wiedzy.",
     "rule": "Każdy widzi słowa tekstu, także tam, gdzie nikt jeszcze nie sprawdził importu. Otwarte sprawy, notatki, prywatna praca i propozycje nie są pokazywane. Nie powinny tu w ogóle leżeć, bo klucz do tego obszaru ma każdy.",
     "texts": {
       "one": "{count} tekst",

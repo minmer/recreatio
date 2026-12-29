@@ -1,7 +1,7 @@
 {
   "label": "Predigtgalerie",
-  "use": "Veröffentlichte Predigten für alle, die einfach vorbeikommen: Eine steht groß da, mit Bild, einem Satz und der Aufnahme auf einen Druck; die anderen folgen als Galerie nach Datum, Reihe, Frage oder Kirchenjahr. Zum Suchen und Filtern gibt es das „Lektorium“; jede Predigt öffnet sich in beiden gleich. Was hier erscheint, wählst du im Skriptorium im Reiter „Predigten“ → „Veröffentlichung“.",
-  "missing": "Wähle ein öffentliches Skriptorium.",
+  "use": "Veröffentlichte Predigten für alle, die einfach vorbeikommen: Eine steht groß da, mit Bild, einem Satz und der Aufnahme auf einen Druck; die anderen folgen als Galerie nach Datum, Reihe, Frage oder Kirchenjahr. Zum Suchen und Filtern gibt es das „Lektorium“; jede Predigt öffnet sich in beiden gleich. Was hier erscheint, wählst du im Scriptorium im Reiter „Predigten“ → „Veröffentlichung“.",
+  "missing": "Wähle ein öffentliches Scriptorium.",
   "shows": {
     "strip": "Die große Predigt in einer Zeile: Titel, Tag und Aufnahme.",
     "block": "Eine Predigt groß: Bild, Titel, ein Satz, die Aufnahme, ihre Frage und ihre Tafel.",
@@ -9,7 +9,7 @@
   },
   "says": {
     "title": "Überschrift über der Galerie",
-    "scriptorium": "Kennung des öffentlichen Skriptoriums",
+    "scriptorium": "Kennung des öffentlichen Scriptoriums",
     "sermon": "Die Predigt, die groß steht: Kennung, Schlüssel oder Titel; ohne Angabe — die neueste",
     "group": "Ordnung der anderen: „nowe“ (nach Datum), „cykle“ (nach Reihen), „tematy“ (nach Fragen und Themen) oder „rok“ (Kirchenjahr)",
     "count": "Wie viele der anderen zu Beginn, 0 bis 60 (Reihen oder Fragen, wenn danach geordnet); ohne Angabe — 12",
@@ -23,7 +23,7 @@
   "edit": {
     "title": "Überschrift",
     "titleHint": "z. B. Predigten",
-    "scriptorium": "Öffentliches Skriptorium",
+    "scriptorium": "Öffentliches Scriptorium",
     "sermon": "Große Predigt",
     "newest": "immer die neueste",
     "group": "Die anderen",

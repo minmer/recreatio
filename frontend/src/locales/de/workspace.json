@@ -264,7 +264,7 @@
     "school": {
       "title": "Neue Schule",
       "says": "Klassen, Lehrpläne einmal für alle, ein Klassenbuch für jede Klasse.",
-      "makes": "Es entsteht: eine Gruppe für die Schule, eine Rolle für Lehrkräfte, ein Skriptorium für Lehrpläne und Stunden sowie Klassen — jede als Gruppe in der Schule, mit der Rolle der Lehrkräfte. Stundenplan, Schüler und Klassenbuch stellst du im Reiter jeder Klasse ein.",
+      "makes": "Es entsteht: eine Gruppe für die Schule, eine Rolle für Lehrkräfte, ein Scriptorium für Lehrpläne und Stunden sowie Klassen — jede als Gruppe in der Schule, mit der Rolle der Lehrkräfte. Stundenplan, Schüler und Klassenbuch stellst du im Reiter jeder Klasse ein.",
       "nameLabel": "Name der Schule",
       "namePlaceholder": "z. B. Grundschule Nr. 3"
     },
@@ -279,8 +279,8 @@
     "addFirstEntries": "Erste Einträge hinzufügen",
     "roleTeachers": "Lehrkräfte: {name}",
     "teachers": "Lehrkräfte",
-    "scriptorium": "Skriptorium für Lehrpläne…",
-    "scriptoriumFailed": "Das Skriptorium der Schule wurde nicht angelegt ({why}).",
+    "scriptorium": "Scriptorium für Lehrpläne…",
+    "scriptoriumFailed": "Das Scriptorium der Schule wurde nicht angelegt ({why}).",
     "error": "Fehler",
     "scriptoriumLink": "Lege es im Reiter „Schule“ an",
     "schoolTab": "Reiter „Schule“",

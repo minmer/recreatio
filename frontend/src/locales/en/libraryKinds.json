@@ -952,7 +952,7 @@
   "textType": {
     "label": "Text type",
     "plural": "Text types",
-    "says": "Your own text type (e.g. “Marian sermon”): a name and extra fields that every text of this type has — including references to entries in Knowledge (e.g. mystery, area). A text without a type is a plain text.",
+    "says": "Your own text type (e.g. “Marian sermon”): a name and extra fields that every text of this type has — including references to entries in Lexicon (e.g. mystery, area). A text without a type is a plain text.",
     "fields": {
       "name": {
         "label": "Name",
@@ -964,7 +964,7 @@
       },
       "fields": {
         "label": "Extra fields",
-        "says": "Fields every text of this type has — described like the fields of a kind in Knowledge: a list {\"key\", \"label\", \"type\", \"multi\", \"options\", \"to\", \"locator\", \"says\"}. \"type\": line, text, number, date, bool, choice, ref, url, list. For \"ref\" — \"to\": names of kinds in Knowledge (e.g. [\"Tajemnica\"]) or \"work\", \"quote\", \"person\" from the library; \"locator\": true — with a place (e.g. Holy Scripture + \"Łk 1,26-38\"). The keys of the text's fixed fields (title, date, plan, body …) are taken"
+        "says": "Fields every text of this type has — described like the fields of a kind in Lexicon: a list {\"key\", \"label\", \"type\", \"multi\", \"options\", \"to\", \"locator\", \"says\"}. \"type\": line, text, number, date, bool, choice, ref, url, list. For \"ref\" — \"to\": names of kinds in Lexicon (e.g. [\"Tajemnica\"]) or \"work\", \"quote\", \"person\" from Bibliotheca; \"locator\": true — with a place (e.g. Holy Scripture + \"Łk 1,26-38\"). The keys of the text's fixed fields (title, date, plan, body …) are taken"
       }
     }
   },
@@ -1476,7 +1476,7 @@
   "sourceItem": {
     "source": {
       "label": "Source",
-      "says": "A work or quote of the Library (@key)"
+      "says": "A work or quote of Bibliotheca (@key)"
     },
     "locator": {
       "label": "Place",
@@ -1671,7 +1671,7 @@
     },
     "source": {
       "label": "Source",
-      "says": "Whether a passage of this kind points at a source of the Library: required, optional, none"
+      "says": "Whether a passage of this kind points at a source of Bibliotheca: required, optional, none"
     },
     "sourcePlace": {
       "label": "Source with place",
@@ -1679,7 +1679,7 @@
     },
     "sourceFullText": {
       "label": "Source with full text",
-      "says": "\"yes\": the source must have its full text in the Library, so it can be compared"
+      "says": "\"yes\": the source must have its full text in Bibliotheca, so it can be compared"
     },
     "part": {
       "label": "Part of the work",
@@ -1709,7 +1709,7 @@
   "passageRefItem": {
     "to": {
       "label": "Points at",
-      "says": "\"source\" (a work or quote of the Library), \"part\" (a node of the work), \"entry\" (a knowledge entry)"
+      "says": "\"source\" (a work or quote of Bibliotheca), \"part\" (a node of the work), \"entry\" (a knowledge entry)"
     },
     "target": {
       "label": "Target",
@@ -1886,7 +1886,7 @@
   "materialItem": {
     "kind": {
       "label": "What it is",
-      "says": "\"link\", \"file\", \"source\" (a Library entry), \"text\" (an own text), \"picture\" or \"handout\""
+      "says": "\"link\", \"file\", \"source\" (a Bibliotheca entry), \"text\" (an own text), \"picture\" or \"handout\""
     },
     "label": {
       "label": "Name",

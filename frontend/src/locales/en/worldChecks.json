@@ -490,7 +490,7 @@
     "inResource": "{doc}, material {resource}",
     "passage": {
       "noWork": "{where}: a passage without a work",
-      "notWork": "{where}: {name} is an entry of this base, not a work of the Library"
+      "notWork": "{where}: {name} is an entry of this base, not a work of Bibliotheca"
     },
     "cycle": {
       "message": "{doc}: tasks wait for each other in a circle ({list}) — none of them can ever open.",
@@ -554,8 +554,8 @@
       "fix": "Give the task “content” (a text, slides, a question …) or a question."
     },
     "passageInvalid": {
-      "message": "{doc}: passages of the Library the reader cannot open: {list}.",
-      "fix": "Give each passage “work” (the @name or id of a work in the Library) and “locator”; an entry of this base is not a work."
+      "message": "{doc}: passages of Bibliotheca the reader cannot open: {list}.",
+      "fix": "Give each passage “work” (the @name or id of a work in Bibliotheca) and “locator”; an entry of this base is not a work."
     },
     "resourceEmpty": {
       "message": "{doc}: material that shows nothing: {list}.",

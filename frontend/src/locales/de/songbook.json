@@ -3,7 +3,7 @@
   "new": "Neues Liederbuch",
   "newTitle": "Name eines Liederbuchs oder eines Abends",
   "title": "Name des Liederbuchs",
-  "scriptorium": "In welchem Skriptorium",
+  "scriptorium": "In welchem Scriptorium",
   "collection": "Sammlung",
   "back": "Zurück zum Liederbuch",
   "nothing": "Hier gibt es noch nichts zu zeigen.",
@@ -60,7 +60,7 @@
     "heading": "Eine Überschrift"
   },
   "noSongs": "Noch keine Lieder in dieser Sammlung.",
-  "noScriptorium": "Ein Liederbuch liegt in einem Skriptorium. Du schreibst noch in keinem.",
+  "noScriptorium": "Ein Liederbuch liegt in einem Scriptorium. Du schreibst noch in keinem.",
   "ticked": {
     "one": "{count} angehakt",
     "other": "{count} angehakt"
@@ -94,7 +94,7 @@
     "preview": "So wird es dort stehen. Der Kehrvers steht einmal und wird nach jeder Strophe gesungen.",
     "go": "Text verschieben",
     "changed": "Der Text wurde inzwischen geändert. Hier wurde nichts entfernt: sieh dir die Vorschau noch einmal an.",
-    "provenance": "Text des Stücks „{title}“ aus der Bibliothek",
+    "provenance": "Text des Stücks „{title}“ aus der Bibliotheca",
     "edition": "Ausgabe"
   }
 }

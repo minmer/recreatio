@@ -22,9 +22,9 @@
     "right": "richtige Zeile"
   },
   "edit": {
-    "work": "Werk (sein Text in der Bibliothek)",
+    "work": "Werk (sein Text in der Bibliotheca)",
     "pickWork": "— Werk wählen —",
-    "noWorks": "Diese Basis erreicht keinen Text aus der Bibliothek. Füge die Bibliothek mit dem Text in den Einstellungen als Quelle hinzu.",
+    "noWorks": "Diese Basis erreicht keinen Text aus der Bibliotheca. Füge die Bibliothek mit dem Text in den Einstellungen als Quelle hinzu.",
     "locator": "Stelle",
     "locatorPh": "z. B. XXII 136-213",
     "lines": "Richtige Zeilen",

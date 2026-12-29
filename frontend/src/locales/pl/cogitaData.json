@@ -4,7 +4,7 @@
     "notJson": "To nie jest dokument JSON.",
     "noForms": "W dokumencie nie ma formularza — brak listy „forms\".",
     "skippedElsewhere": "Pominięte (to importuje się w Ustawieniach): {list}.",
-    "sourceText": "To jest tekst źródła (\"recreatio/source-text\") — importuje się go w Bibliotece, nie w Cogicie: z nowym dziełem w Źródłach „Dzieło z tekstem (JSON)”; do dzieła, które już jest — na jego stronie, w ramce „Tekst źródła”.",
+    "sourceText": "To jest tekst źródła (\"recreatio/source-text\") — importuje się go w części Bibliotheca, nie w części Lexicon: z nowym dziełem w Źródłach „Dzieło z tekstem (JSON)”; do dzieła, które już jest — na jego stronie, w ramce „Tekst źródła”.",
     "unknownFormat": "Nieznany format „{format}\". Oczekiwany: {course}, {schema}, {entities} albo {flow}.",
     "kindNoRemove": "Rodzaj „{name}”: rodzajów nie usuwa się importem — Ustawienia → Rodzaje wpisów → rodzaj → „Usuń rodzaj” pokazuje, co zniknie razem z nim. Pominięte.",
     "builtinGone": "Rodzaj wbudowany „{builtin}” już nie istnieje (tematów, wiedzy i komentarzy wbudowanych nie ma) — pominięty.",
@@ -77,15 +77,15 @@
     },
     "anchorDefault": "Wejście",
     "anchorNoEntry": "Wejście „{name}”: wpisu „{entry}” nie ma — wejście poprowadzi do sposobu wyświetlania bez wpisu.",
-    "anchorForeignEntry": "Wejście „{name}”: „{entry}” to wpis biblioteki albo skryptorium, nie tej bazy — pominięty.",
+    "anchorForeignEntry": "Wejście „{name}”: „{entry}” to wpis z części Bibliotheca albo Scriptorium, nie tej bazy — pominięty.",
     "anchorNoView": "Wejście „{name}”: nie ma sposobu wyświetlania „{view}” — wejście poprowadzi na stronę wpisu.",
     "anchorNoWork": "Wejście „{name}”: dzieła „{work}” nie ma w bibliotekach, z których korzysta ta baza — dodaj bibliotekę w Ustawienia → Źródła.",
     "anchorNotWork": "Wejście „{name}”: „{work}” nie jest dziełem z biblioteki — pominięte.",
-    "anchorWithoutWork": "Wejście „{name}”: brak dzieła — przycisk w Bibliotece się nie pojawi.",
+    "anchorWithoutWork": "Wejście „{name}”: brak dzieła — przycisk w części Bibliotheca się nie pojawi.",
     "preview": {
       "structure": "Struktura (+ nowe, ~ zmienione):",
       "more": "… (dalsze kroki pominięte w podglądzie)",
-      "anchors": "Wejścia z Biblioteki:",
+      "anchors": "Wejścia z części Bibliotheca:",
       "workMissing": "dzieło niedostępne",
       "wholeWork": "całe dzieło"
     },
@@ -573,7 +573,7 @@
       "form": "Jak się pyta i odpowiada — od tego zależy, które pola niżej się wypełnia: {list}",
       "tags": "Jeden znacznik błędu na każdą możliwość (one, many), parę (match), lukę (gap) lub pozycję (order, build), w tej samej kolejności (puste: bez znacznika); przy fragmencie (lines, label, span) jeden wiersz na zakres wersów, \"7: znacznik\" — przebieg może się według niego rozgałęzić wyjściem „wrong:<tag>”",
       "use": "Kiedy pytanie się pojawia: w nauce samodzielnej i na lekcji (domyślnie), tylko w nauce samodzielnej albo tylko na lekcji. Krok przebiegu może to zmienić polem \"use\".",
-      "passage": "Fragment tekstu z Biblioteki: {\"work\": \"<id albo @nazwa dzieła>\", \"locator\": \"<miejsce, np. XXII 136-213>\"} — wersy liczone są 1, 2, 3 … w obrębie fragmentu",
+      "passage": "Fragment tekstu z części Bibliotheca: {\"work\": \"<id albo @nazwa dzieła>\", \"locator\": \"<miejsce, np. XXII 136-213>\"} — wersy liczone są 1, 2, 3 … w obrębie fragmentu",
       "lines": "Wersy fragmentu, które odpowiadają na polecenie, np. \"3-5, 9\" (rodzaj lines)",
       "roles": "Role do wyboru, po jednej w wierszu, np. narrator, Hektor, Achilles (rodzaj label)",
       "labels": "Jeden wiersz na zaznaczony wers lub zakres: \"1: Hektor\", \"3-4: Achilles\" (rodzaj label)",
@@ -623,7 +623,7 @@
   },
   "docKind": {
     "addform": "Formularz dodawania",
-    "anchor": "Wejście z Biblioteki",
+    "anchor": "Wejście z części Bibliotheca",
     "kind": "Rodzaj",
     "template": "Szablon kart",
     "revision": "Powtórka",
@@ -733,17 +733,17 @@
     "lines": {
       "label": "Zaznacz wersy",
       "prompt": "Polecenie",
-      "says": "Uczący się czyta fragment tekstu z Biblioteki (wskazany dziełem i miejscem — tekst nigdy nie jest kopiowany do bazy) i stuka wersy, które odpowiadają na polecenie; częściowo dobrze liczy się częściowo."
+      "says": "Uczący się czyta fragment tekstu z części Bibliotheca (wskazany dziełem i miejscem — tekst nigdy nie jest kopiowany do bazy) i stuka wersy, które odpowiadają na polecenie; częściowo dobrze liczy się częściowo."
     },
     "label": {
       "label": "Przypisz wersy",
       "prompt": "Polecenie",
-      "says": "Uczący się czyta fragment z Biblioteki i każdemu zaznaczonemu wersowi przypisuje rolę (narrator, postać, bóg …); każdy wers liczy się osobno."
+      "says": "Uczący się czyta fragment z części Bibliotheca i każdemu zaznaczonemu wersowi przypisuje rolę (narrator, postać, bóg …); każdy wers liczy się osobno."
     },
     "span": {
       "label": "Znajdź środek",
       "prompt": "Polecenie",
-      "says": "Uczący się czyta fragment z Biblioteki i zaznacza pierwszy i ostatni wers środka (porównania, epitetu …); częściowe pokrycie liczy się częściowo."
+      "says": "Uczący się czyta fragment z części Bibliotheca i zaznacza pierwszy i ostatni wers środka (porównania, epitetu …); częściowe pokrycie liczy się częściowo."
     }
   },
   "questionProblem": {
@@ -1367,7 +1367,7 @@
     "colLevel": "Poziom nauki",
     "revisionOf": "Powtórka: {name}",
     "noKind": "Ten widok nie ma jednego rodzaju — wybierz rodzaj w „Wybór i grupy\".",
-    "noScriptorium": "Ta baza nie korzysta z żadnego skryptorium — dodaj je w Ustawieniach (Źródła).",
+    "noScriptorium": "Ta baza nie korzysta z żadnego Scriptorium — dodaj je w Ustawieniach (Źródła).",
     "noLibrary": "Ta baza nie korzysta z żadnej biblioteki — dodaj ją w Ustawieniach (Źródła).",
     "newText": "Nowy tekst",
     "notYet": "jeszcze nie",
@@ -1414,7 +1414,7 @@
   },
   "anchor": {
     "chooseWork": "Wybierz dzieło.",
-    "workMissing": "Tego dzieła nie ma w bibliotekach, z których korzysta ta baza (Ustawienia → Źródła) — przycisk w Bibliotece i tak się pojawi, ale miejsca nie da się sprawdzić.",
+    "workMissing": "Tego dzieła nie ma w bibliotekach, z których korzysta ta baza (Ustawienia → Źródła) — przycisk w części Bibliotheca i tak się pojawi, ale miejsca nie da się sprawdzić.",
     "notWork": "To nie jest dzieło z biblioteki.",
     "placeUnread": "Miejsca „{locator}” nie da się odczytać w układzie tego dzieła.",
     "partUnread": "Część „{part}” nie została odczytana w układzie tego dzieła — ta część niczego nie wskaże.",
@@ -1467,7 +1467,7 @@
     "replies": "Odpowiedzi na zarzuty"
   },
   "anchors": {
-    "name": "Nazwa (tak wygląda przycisk w Bibliotece)",
+    "name": "Nazwa (tak wygląda przycisk w części Bibliotheca)",
     "namePlaceholder": "np. Wywód całego artykułu · Wstęp · Zakończenie",
     "work": "Dzieło z biblioteki",
     "workSearch": "szukaj dzieła…",
@@ -1482,11 +1482,11 @@
     "note": "Notatka (opcjonalnie)",
     "create": "Utwórz wejście",
     "removeTitle": "Usunąć wejście „{name}”?",
-    "removeBody": "Wpisy i sposób wyświetlania zostają; z Biblioteki znika tylko ten przycisk.",
-    "title": "Wejścia z Biblioteki",
-    "lead": "Przyciski „W Wiedzy” przy dziele w Bibliotece — dla każdego, kto może czytać tę bazę. Biblioteka niczego nie zapisuje.",
-    "add": "+ Wejście z Biblioteki",
-    "tabHint": "Wejście mówi: to dzieło z biblioteki (całe albo jego części — początek, środek, koniec, także kilka naraz) wyjaśnia ten wpis, pokazany tym sposobem wyświetlania. W Bibliotece przy dziele pojawia się przycisk „W Wiedzy” — tylko dla tych, którzy mogą czytać tę bazę.",
+    "removeBody": "Wpisy i sposób wyświetlania zostają; z części Bibliotheca znika tylko ten przycisk.",
+    "title": "Wejścia z części Bibliotheca",
+    "lead": "Przyciski „Lexicon” przy dziele w części Bibliotheca — dla każdego, kto może czytać tę bazę. Bibliotheca niczego nie zapisuje.",
+    "add": "+ Wejście z części Bibliotheca",
+    "tabHint": "Wejście mówi: to dzieło z biblioteki (całe albo jego części — początek, środek, koniec, także kilka naraz) wyjaśnia ten wpis, pokazany tym sposobem wyświetlania. W części Bibliotheca przy dziele pojawia się przycisk „Lexicon” — tylko dla tych, którzy mogą czytać tę bazę.",
     "empty": "Nie ma jeszcze wejść. Dodasz je tutaj albo pod wpisem (np. pod pytaniem wiodącym).",
     "new": "+ Nowe wejście"
   },

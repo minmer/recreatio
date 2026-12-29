@@ -37,7 +37,7 @@
   "file": {
     "title": "File",
     "exports": "Export…",
-    "publish": "Publish to the Library…",
+    "publish": "Publish to Bibliotheca…",
     "session": "Session as a file…",
     "import": "Import a session…"
   },
@@ -336,7 +336,7 @@
     "privateSealed": "The service stores only sealed data: it cannot hear the takes or read the notes.",
     "privateNoCloud": "No cloud AI and no audio service is called — not for pitch, not for rendering, not for denoising.",
     "privateModels": "Models are downloaded once as files from this server and run here; you can turn them off or install them from a file.",
-    "privateExports": "Exports are saved straight to your computer. Publishing seals the mix anew into a Library you choose.",
+    "privateExports": "Exports are saved straight to your computer. Publishing seals the mix anew into a Bibliotheca library you choose.",
     "budgetTitle": "Download size per part",
     "budgetNote": "What the first use of each part may download at most, against what it downloads now. The base Cantorium downloads nothing extra.",
     "colTier": "Part",

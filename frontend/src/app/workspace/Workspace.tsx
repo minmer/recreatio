@@ -66,6 +66,7 @@ const ContactsApp = lazy(() => import('../phone/ContactsApp'));
 const LampsApp = lazy(() => import('../lamps/LampsApp'));
 /* 0129–0131 — Sprawy: Meldungen (der Betreiber), eigene gesperrte Inhalte, Bitten um einen Platz in einer Liste. */
 /* 0137 — Wspólnoty: die geführte Einrichtung, die Struktur (React Flow) — erst, wenn man sie öffnet. */
+const OrbisHome = lazy(() => import('../orbis/ui/OrbisHome'));
 const Communities = lazy(() => import('../communities/Communities').then((m) => ({ default: m.Communities })));
 const SprawyView = lazy(() => import('../reports/Sprawy').then((m) => ({ default: m.SprawyView })));
 const PeopleView = lazy(() => import('../people/PeopleView'));
@@ -194,13 +195,13 @@ function StartLoading() {
 /** 2026-11-05 — welcher Teil der Anwendung eine Ansicht ist: seine eigene Sprache, wenn jemand eine gewählt hat (core/i18n.tsx). */
 const SECTION_OF: Partial<Record<View, Section>> = {
   areas: 'areas', people: 'people', calendar: 'calendar', tasks: 'calendar', chat: 'chat', forms: 'forms', modules: 'forms', pages: 'pages',
-  library: 'library', scriptorium: 'scriptorium', cantorium: 'cantorium', knowledge: 'knowledge', learn: 'learn', masses: 'masses', bookings: 'bookings',
+  library: 'library', scriptorium: 'scriptorium', cantorium: 'cantorium', knowledge: 'knowledge', learn: 'learn', orbis: 'orbis', masses: 'masses', bookings: 'bookings',
   wspolnoty: 'communities', roles: 'roles', addresses: 'addresses', sms: 'sms', contacts: 'sms', lamps: 'lamps',
   registry: 'registry', sprawy: 'reports', account: 'account'
 };
 
 /** Ansichten, die ihren Titel selbst tragen. */
-const OWN_TITLE: ReadonlySet<View> = new Set<View>(['chat', 'widok', 'library', 'scriptorium', 'cantorium', 'knowledge', 'learn', 'forms', 'areas', 'sms', 'contacts', 'lamps', 'roles', 'bookings']);
+const OWN_TITLE: ReadonlySet<View> = new Set<View>(['chat', 'widok', 'library', 'scriptorium', 'cantorium', 'knowledge', 'learn', 'orbis', 'forms', 'areas', 'sms', 'contacts', 'lamps', 'roles', 'bookings']);
 
 /** Unter welchem Namen eine Ansicht steht — Zadania unter Kalendarz. */
 const TITLE_OF: Partial<Record<View, View>> = { tasks: 'calendar' };
@@ -279,6 +280,7 @@ function Inside({ view, trail, desk, who, onChanged }: {
   if (view === 'knowledge') return <Suspense fallback={<Loading />}><LearnView who={who} trail={trail} part="knowledge" /></Suspense>;
   if (view === 'klasa') return <Suspense fallback={<Loading />}><ClassPage trail={trail} who={who} /></Suspense>;
   if (view === 'learn') return <Suspense fallback={<Loading />}><LearnView who={who} trail={trail} part="learn" /></Suspense>;
+  if (view === 'orbis') return <Suspense fallback={<Loading />}><OrbisHome /></Suspense>;
   if (view === 'sms') return <Suspense fallback={<Loading />}><SmsApp who={who} trail={trail} /></Suspense>;
   if (view === 'contacts') return <Suspense fallback={<Loading />}><ContactsApp who={who} trail={trail} /></Suspense>;
   if (view === 'lamps') return <Suspense fallback={<Loading />}><LampsApp who={who} trail={trail} /></Suspense>;

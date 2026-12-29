@@ -490,7 +490,7 @@
     "inResource": "{doc}, Material {resource}",
     "passage": {
       "noWork": "{where}: eine Stelle ohne Werk",
-      "notWork": "{where}: {name} ist ein Eintrag dieser Basis, kein Werk der Bibliothek"
+      "notWork": "{where}: {name} ist ein Eintrag dieser Basis, kein Werk der Bibliotheca"
     },
     "cycle": {
       "message": "{doc}: Aufgaben warten im Kreis aufeinander ({list}) — keine davon wird je geöffnet.",
@@ -554,8 +554,8 @@
       "fix": "Gib der Aufgabe „content“ (einen Text, Folien, eine Frage …) oder eine Frage."
     },
     "passageInvalid": {
-      "message": "{doc}: Stellen der Bibliothek, die sich nicht öffnen lassen: {list}.",
-      "fix": "Gib jeder Stelle „work“ (den @Namen oder die Kennung eines Werks der Bibliothek) und „locator“; ein Eintrag dieser Basis ist kein Werk."
+      "message": "{doc}: Stellen der Bibliotheca, die sich nicht öffnen lassen: {list}.",
+      "fix": "Gib jeder Stelle „work“ (den @Namen oder die Kennung eines Werks der Bibliotheca) und „locator“; ein Eintrag dieser Basis ist kein Werk."
     },
     "resourceEmpty": {
       "message": "{doc}: Material, das nichts zeigt: {list}.",

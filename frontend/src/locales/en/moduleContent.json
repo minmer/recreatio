@@ -75,7 +75,7 @@
   },
   "quotes": {
     "label": "Quotations",
-    "use": "Quotations from the Library — with their source (visible to whoever sees the library’s area); a small tile shows a „thought of the day”, a large one the collection with search and a choice of source.",
+    "use": "Quotations from Bibliotheca — with their source (visible to whoever sees the library’s area); a small tile shows a „thought of the day”, a large one the collection with search and a choice of source.",
     "title": "Heading",
     "titleHint": "e.g. Thought of the day",
     "library": "From which library",
@@ -115,7 +115,7 @@
   },
   "writing": {
     "label": "Text from the Scriptorium",
-    "use": "A sermon or another text from the Scriptorium — with its plan, recordings of deliveries (what was said, what was left out), footnotes and sources from the Library. Keep a longer text in the Scriptorium and show it with this module; a short note stays in the „Text” module.",
+    "use": "A sermon or another text from the Scriptorium — with its plan, recordings of deliveries (what was said, what was left out), footnotes and sources from Bibliotheca. Keep a longer text in the Scriptorium and show it with this module; a short note stays in the „Text” module.",
     "scriptorium": "From the Scriptorium",
     "entry": "Which text",
     "missing": "Choose a Scriptorium and a text.",

@@ -4,7 +4,7 @@
     "notJson": "This is not a JSON document.",
     "noForms": "The document contains no form — the \"forms\" list is missing.",
     "skippedElsewhere": "Skipped (these are imported under “Set up”): {list}.",
-    "sourceText": "This is a source text (\"recreatio/source-text\") — it is imported in the Library, not in Cogita: with a new work under Sources “Work with text (JSON)”; for a work that already exists — on its page, in the “Source text” box.",
+    "sourceText": "This is a source text (\"recreatio/source-text\") — it is imported in Bibliotheca, not in Lexicon: with a new work under Sources “Work with text (JSON)”; for a work that already exists — on its page, in the “Source text” box.",
     "unknownFormat": "Unknown format “{format}”. Expected: {course}, {schema}, {entities} or {flow}.",
     "kindNoRemove": "Kind “{name}”: kinds are not removed by an import — Set up → Entry kinds → kind → “Delete kind” shows what disappears with it. Skipped.",
     "builtinGone": "The built-in kind “{builtin}” no longer exists (there are no built-in topics, knowledge or comments) — skipped.",
@@ -69,15 +69,15 @@
     },
     "anchorDefault": "Entry point",
     "anchorNoEntry": "Entry point “{name}”: the entry “{entry}” does not exist — the entry point will lead to the view without an entry.",
-    "anchorForeignEntry": "Entry point “{name}”: “{entry}” is an entry of the Library or the Scriptorium, not of this base — skipped.",
+    "anchorForeignEntry": "Entry point “{name}”: “{entry}” is an entry of Bibliotheca or the Scriptorium, not of this base — skipped.",
     "anchorNoView": "Entry point “{name}”: there is no view “{view}” — the entry point will lead to the entry’s page.",
     "anchorNoWork": "Entry point “{name}”: the work “{work}” is not in the libraries this base uses — add the library under Set up → Sources.",
     "anchorNotWork": "Entry point “{name}”: “{work}” is not a work from the library — skipped.",
-    "anchorWithoutWork": "Entry point “{name}”: no work — the button in the Library will not appear.",
+    "anchorWithoutWork": "Entry point “{name}”: no work — the button in Bibliotheca will not appear.",
     "preview": {
       "structure": "Structure (+ new, ~ changed):",
       "more": "… (further steps omitted in the preview)",
-      "anchors": "Entry points from the Library:",
+      "anchors": "Entry points from Bibliotheca:",
       "workMissing": "work not available",
       "wholeWork": "whole work"
     },
@@ -539,7 +539,7 @@
       "form": "How it is asked and answered — this decides which fields below are filled in: {list}",
       "tags": "One mistake tag for each option (one, many), pair (match), gap (gap) or position (order, build), in the same order (empty: no tag); for a passage (lines, label, span) one row per line range, \"7: tag\" — a flow can branch on it with the exit “wrong:<tag>”",
       "use": "When the question is played: in self-study and in lessons (default), only in self-study, or only in lessons. A step of a flow can say it differently with \"use\".",
-      "passage": "The passage of a Library text: {\"work\": \"<id or @name of the work>\", \"locator\": \"<place, e.g. XXII 136-213>\"} — lines are numbered 1, 2, 3 … within the passage",
+      "passage": "The passage of a text in Bibliotheca: {\"work\": \"<id or @name of the work>\", \"locator\": \"<place, e.g. XXII 136-213>\"} — lines are numbered 1, 2, 3 … within the passage",
       "lines": "The lines of the passage that answer the task, e.g. \"3-5, 9\" (form lines)",
       "roles": "The roles to choose from, one per row, e.g. narrator, Hector, Achilles (form label)",
       "labels": "One row per marked line or range: \"1: Hector\", \"3-4: Achilles\" (form label)",
@@ -589,7 +589,7 @@
   },
   "docKind": {
     "addform": "Add form",
-    "anchor": "Entry point from the Library",
+    "anchor": "Entry point from Bibliotheca",
     "kind": "Kind",
     "template": "Card template",
     "revision": "Revision",
@@ -699,17 +699,17 @@
     "lines": {
       "label": "Mark lines",
       "prompt": "Task",
-      "says": "The learner reads a passage of a text from the Library (by work and place — the text is never copied into the base) and taps the lines that answer the task; partly right counts partly."
+      "says": "The learner reads a passage of a text from Bibliotheca (by work and place — the text is never copied into the base) and taps the lines that answer the task; partly right counts partly."
     },
     "label": {
       "label": "Label lines",
       "prompt": "Task",
-      "says": "The learner reads a passage from the Library and assigns a role (narrator, a character, a god …) to each marked line; every line counts for itself."
+      "says": "The learner reads a passage from Bibliotheca and assigns a role (narrator, a character, a god …) to each marked line; every line counts for itself."
     },
     "span": {
       "label": "Find the device",
       "prompt": "Task",
-      "says": "The learner reads a passage from the Library and marks the first and the last line of a device (a simile, an epithet …); a partial overlap counts partly."
+      "says": "The learner reads a passage from Bibliotheca and marks the first and the last line of a device (a simile, an epithet …); a partial overlap counts partly."
     }
   },
   "questionProblem": {
@@ -1354,7 +1354,7 @@
   },
   "anchor": {
     "chooseWork": "Choose a work.",
-    "workMissing": "This work is not in the libraries this base uses (Set up → Sources) — the button in the Library will appear anyway, but the place cannot be checked.",
+    "workMissing": "This work is not in the libraries this base uses (Set up → Sources) — the button in Bibliotheca will appear anyway, but the place cannot be checked.",
     "notWork": "This is not a work from the library.",
     "placeUnread": "The place “{locator}” cannot be read in this work’s layout.",
     "partUnread": "The part “{part}” was not read in this work’s layout — this part will point to nothing.",
@@ -1407,7 +1407,7 @@
     "replies": "Replies to objections"
   },
   "anchors": {
-    "name": "Name (this is how the button looks in the Library)",
+    "name": "Name (this is how the button looks in Bibliotheca)",
     "namePlaceholder": "e.g. Argument of the whole article · Introduction · Conclusion",
     "work": "Work from the library",
     "workSearch": "search for a work…",
@@ -1422,11 +1422,11 @@
     "note": "Note (optional)",
     "create": "Create entry point",
     "removeTitle": "Delete the entry point “{name}”?",
-    "removeBody": "Entries and the view stay; only this button disappears from the Library.",
-    "title": "Entry points from the Library",
-    "lead": "Buttons “In Knowledge” next to the work in the Library — for everyone who can read this base. The Library saves nothing.",
-    "add": "+ Entry point from the Library",
-    "tabHint": "An entry point says: this work from the library (whole or its parts — beginning, middle, end, also several at once) explains this entry, shown in this view. In the Library a button “In Knowledge” appears next to the work — only for those who can read this base.",
+    "removeBody": "Entries and the view stay; only this button disappears from Bibliotheca.",
+    "title": "Entry points from Bibliotheca",
+    "lead": "Buttons “In Lexicon” next to the work in Bibliotheca — for everyone who can read this base. Bibliotheca saves nothing.",
+    "add": "+ Entry point from Bibliotheca",
+    "tabHint": "An entry point says: this work from the library (whole or its parts — beginning, middle, end, also several at once) explains this entry, shown in this view. In Bibliotheca a button “In Lexicon” appears next to the work — only for those who can read this base.",
     "empty": "No entry points yet. Add them here or under an entry (e.g. under the leading question).",
     "new": "+ New entry point"
   },

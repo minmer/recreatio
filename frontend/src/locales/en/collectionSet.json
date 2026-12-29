@@ -76,7 +76,7 @@
     "stopped": "The import stopped: {reason} What is saved stays. Import the same set again and it goes on from here."
   },
   "part": {
-    "library": "Library",
+    "library": "Bibliotheca",
     "knowledge": "Knowledge base",
     "scriptorium": "Scriptorium",
     "liturgy": "Liturgy"

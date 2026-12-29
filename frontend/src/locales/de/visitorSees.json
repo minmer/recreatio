@@ -14,7 +14,7 @@
     "titleNow": "Was alle lesen können",
     "look": "Ansehen, was hier für alle liegt",
     "failed": "Die Sammlungen dieses Bereichs konnten nicht gelesen werden. Versuche es noch einmal.",
-    "none": "In diesem Bereich liegt keine Bibliothek, kein Skriptorium und keine Wissensbasis.",
+    "none": "In diesem Bereich liegt keine Bibliothek, kein Scriptorium und keine Wissensbasis.",
     "rule": "Alle sehen die Worte eines Textes, auch wenn einen Import noch niemand geprüft hat. Offene Punkte, Notizen, private Arbeit und vorgeschlagene Einträge werden nicht gezeigt. Sie sollten hier gar nicht liegen, denn den Schlüssel dieses Bereichs haben alle.",
     "texts": {
       "one": "{count} Text",

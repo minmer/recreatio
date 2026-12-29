@@ -242,7 +242,7 @@
     "appointment": "Termin: {title}",
     "text": "Tekst o tej osobie: {title}",
     "textUntitled": "Tekst bez tytułu",
-    "textStore": "Skryptorium"
+    "textStore": "Scriptorium"
   },
   "appointments": {
     "next": "Najbliższe",

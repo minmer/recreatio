@@ -29,7 +29,7 @@
     "keyPlaceholder": "klucz rodzaju",
     "needsSource": "wymaga źródła",
     "needsPlace": "z miejscem w źródle",
-    "needsFullText": "źródło z pełnym tekstem w Bibliotece",
+    "needsFullText": "źródło z pełnym tekstem w części Bibliotheca",
     "needsPart": "wymaga części dzieła",
     "partEarlier": "część musi stać wcześniej",
     "needsEntry": "wymaga wpisu wiedzy",
@@ -151,12 +151,12 @@
     }
   },
   "pane": {
-    "unresolved": "Tego źródła nie ma w Bibliotece (albo nie da się go tu odczytać).",
-    "addWork": "Dodaj je w Bibliotece",
+    "unresolved": "Tego źródła nie ma w części Bibliotheca (albo nie da się go tu odczytać).",
+    "addWork": "Dodaj je w części Bibliotheca",
     "quoteAt": "Cytat, {place}",
     "quoteNoPlace": "Cytat bez miejsca.",
-    "notSource": "Ten wpis nie jest źródłem Biblioteki.",
-    "noFullText": "Pełnego tekstu tego dzieła nie ma w Bibliotece — miejsca nie da się pokazać.",
+    "notSource": "Ten wpis nie jest źródłem w części Bibliotheca.",
+    "noFullText": "Pełnego tekstu tego dzieła nie ma w części Bibliotheca — miejsca nie da się pokazać.",
     "addText": "Dodaj pełny tekst",
     "ambiguous": "Miejsce jest w tekście niejednoznaczne: {why}",
     "noPlace": "Bez miejsca — cytowane jest całe dzieło.",
@@ -218,8 +218,8 @@
   },
   "missing": {
     "title": "Brakujące źródła",
-    "unresolvedLead": "Cytowane, ale nie ma ich w Bibliotece:",
-    "noTextLead": "W Bibliotece, ale bez pełnego tekstu (twierdzeń nie da się czytać obok źródła):",
+    "unresolvedLead": "Cytowane, ale nie ma ich w części Bibliotheca:",
+    "noTextLead": "W części Bibliotheca, ale bez pełnego tekstu (twierdzeń nie da się czytać obok źródła):",
     "uses": {
       "one": "{count} odwołanie",
       "few": "{count} odwołania",

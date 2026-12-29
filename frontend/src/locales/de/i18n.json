@@ -20,10 +20,10 @@
     "chat": "Gespräche",
     "forms": "Formulare",
     "pages": "Seiten",
-    "library": "Bibliothek",
-    "scriptorium": "Skriptorium",
+    "library": "Bibliotheca",
+    "scriptorium": "Scriptorium",
     "cantorium": "Cantorium",
-    "knowledge": "Wissen",
+    "knowledge": "Lexicon",
     "learn": "Lernen",
     "masses": "Messen und Gottesdienste",
     "bookings": "Reservierungen",
@@ -36,6 +36,7 @@
     "registry": "Kartei",
     "reports": "Meldungen",
     "account": "Konto",
-    "lab": "Labor"
+    "lab": "Labor",
+    "orbis": "Orbis"
   }
 }

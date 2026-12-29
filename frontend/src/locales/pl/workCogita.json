@@ -1,12 +1,12 @@
 {
   "purpose": {
     "title": "Do czego służy ta baza",
-    "hint": "Baza może być kursem, z którego się uczy, albo wiedzą dzieła w Skryptorium (jego osobami, miejscami, pojęciami, ideami). Wiedza dzieła nie jest proponowana w Nauce jako kurs i nie narzuca kart; nauka z niej pozostaje możliwa. Przy zmianie nic nie jest usuwane.",
+    "hint": "Baza może być kursem, z którego się uczy, albo wiedzą dzieła w Scriptorium (jego osobami, miejscami, pojęciami, ideami). Wiedza dzieła nie jest proponowana w części „Wcześniejsze światy” jako kurs i nie narzuca kart; nauka z niej pozostaje możliwa. Przy zmianie nic nie jest usuwane.",
     "learning": "Nauka",
     "work": "Wiedza dzieła"
   },
   "banner": {
-    "knowledge": "Ta baza to wiedza dzieła: jej wpisy służą strukturze książki albo cyklu w Skryptorium, nie nauce. Każdy wpis pokazuje, gdzie występuje w dziele.",
+    "knowledge": "Ta baza to wiedza dzieła: jej wpisy służą strukturze książki albo cyklu w Scriptorium, nie nauce. Każdy wpis pokazuje, gdzie występuje w dziele.",
     "learn": "Ta baza to wiedza dzieła, nie kurs — mimo to można się z niej uczyć."
   },
   "nauka": {

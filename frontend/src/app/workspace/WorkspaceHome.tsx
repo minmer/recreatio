@@ -20,7 +20,7 @@ import type { ReactNode } from 'react';
 
 import type { AreaRow } from '../areas/area';
 import { leadsNoPage, type Desk } from './desk';
-import { viewPath, VIEWS } from '../routes';
+import { partPath, viewPath, VIEWS } from '../routes';
 import type { Who } from '../core/session';
 import { NewMenu } from './Starters';
 import { Icon } from '../ui/icons';
@@ -103,7 +103,7 @@ export function WorkspaceHome({ who, desk }: { who: Who; desk: Desk }) {
         <div className="wk-teraz-col">
           <Part kind="alerts" mode="list" {...p} more={{ label: t('workspace.home.setUp'), href: viewPath('account', 'widok') }} />
           <Part kind="chats" mode="unread" {...p} more={{ label: VIEWS.chat, href: viewPath('chat') }} />
-          {learning === true && <Part kind="learn" mode="due" {...p} more={{ label: VIEWS.learn, href: viewPath('learn') }} />}
+          {learning === true && <Part kind="learn" mode="due" {...p} more={{ label: t('app.view.learnEarlier'), href: partPath('learn') }} />}
         </div>
         <div className="wk-teraz-col">
           <Part kind="agenda" mode="today" {...p} more={{ label: VIEWS.calendar, href: viewPath('calendar') }} />

@@ -66,7 +66,7 @@
   "fields": {
     "title": "Pochodzenie, fikcja, język, obraz",
     "block": "Klocek (jak zawsze coś tłumaczę; kazania go włączają)",
-    "quotedNote": "Cudzy tekst do wglądu: nigdy nie jest publikowany, a import do publicznego Skryptorium go odrzuca.",
+    "quotedNote": "Cudzy tekst do wglądu: nigdy nie jest publikowany, a import do publicznego Scriptorium go odrzuca.",
     "sourceHint": "Czyj to tekst: autor, tytuł, gdzie — albo źródło [@klucz].",
     "inherited": "Widać obraz „{owner}”. Dodaj tu własny tylko wtedy, gdy ten tekst go potrzebuje.",
     "fictionNoteHint": {

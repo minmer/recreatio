@@ -94,7 +94,7 @@
     "preview": "This is how it will stand there. The refrain is written once and sung after every stanza.",
     "go": "Move the words",
     "changed": "The words were changed meanwhile. Nothing was removed here: look at the preview again.",
-    "provenance": "Words of the piece “{title}” from the Library",
+    "provenance": "Words of the piece “{title}” from Bibliotheca",
     "edition": "Edition"
   }
 }

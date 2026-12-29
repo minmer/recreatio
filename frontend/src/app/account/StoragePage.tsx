@@ -4,7 +4,7 @@
  * takes, clearing it, and whether the app opens without the internet (`core/away.ts`, with its price said).
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { KeptWorlds, useKeptWorlds } from '../cogita/KeptWorlds';
 import { refreshWorlds } from '../cogita/worldOffline';
@@ -17,11 +17,14 @@ import { useMe } from '../core/me';
 import { PRELOAD_MODES, setPreloadMode, usePreloadMode } from '../core/preload';
 import { useOffline } from '../core/reach';
 import { keepsKey, type Who } from '../core/session';
+import { current as notifyNow, subscribe as notifySubscribe } from '../notify/notify';
+import { setOrbisOn, useOrbisOn } from '../orbis/flag';
 import { viewPath } from '../routes';
 import { useCrumbs } from '../shell/crumbTrail';
 import { toast } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import { PageHeader } from '../ui/PageHeader';
+import { Switch } from '../ui/Switch';
 import { Choice } from './Choice';
 
 const marks = { a: (s: string, key: number) => <a key={key} className="wk-link" href={viewPath('account', 'bezpieczenstwo')}>{s}</a> };
@@ -42,6 +45,22 @@ function PreloadChoice() {
             <Choice key={one} name="preload" chosen={mode === one} title={t(`device.preload.${one}.title`)} onPick={() => setPreloadMode(one)}>{t(`device.preload.${one}.text`)}</Choice>
           ))}
         </div>
+      </div>
+    </section>
+  );
+}
+
+/** The switch for Orbis while it is being built (`orbis/flag.ts`) — shown to the operator only. */
+function OrbisSwitch() {
+  const t = useT();
+  const { digest } = useSyncExternalStore(notifySubscribe, notifyNow);
+  const on = useOrbisOn();
+  if (digest?.duties?.reports.isOperator !== true) return null;
+  return (
+    <section className="wk-box" aria-labelledby="storage-orbis">
+      <div className="wk-box-head"><h2 className="wk-box-title" id="storage-orbis">{t('app.view.orbis')}</h2></div>
+      <div className="wk-box-body">
+        <Switch on={on} onChange={setOrbisOn} label={t('device.orbis.label')} note={t('device.orbis.note')} attrs={{ 'data-orbis-switch': '' }} />
       </div>
     </section>
   );
@@ -92,6 +111,7 @@ export function StoragePage({ who }: { who: Who }) {
       <div className="wk-narrow ui-page" data-storage="strict">
         <PageHeader title={t('device.storage.title')} />
         <p className="wk-note">{rich(t('device.storage.strict'), marks)}</p>
+        <OrbisSwitch />
       </div>
     );
   }
@@ -100,6 +120,8 @@ export function StoragePage({ who }: { who: Who }) {
       <PageHeader title={t('device.storage.title')} meta={t('device.storage.lede')} />
 
       <PreloadChoice />
+
+      <OrbisSwitch />
 
       {me !== null && <KeptWorlds who={who} me={me} droppable />}
       {worlds !== null && worlds.length === 0 && (

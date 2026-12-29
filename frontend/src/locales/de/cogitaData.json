@@ -4,7 +4,7 @@
     "notJson": "Das ist kein JSON-Dokument.",
     "noForms": "Im Dokument gibt es kein Formular — die Liste „forms“ fehlt.",
     "skippedElsewhere": "Übersprungen (das wird unter „Einrichten“ importiert): {list}.",
-    "sourceText": "Das ist ein Quelltext (\"recreatio/source-text\") — er wird in der Bibliothek importiert, nicht in Cogita: mit einem neuen Werk unter Quellen „Werk mit Text (JSON)“; für ein Werk, das es schon gibt — auf seiner Seite, im Kasten „Quelltext“.",
+    "sourceText": "Das ist ein Quelltext (\"recreatio/source-text\") — er wird in der Bibliotheca importiert, nicht im Lexicon: mit einem neuen Werk unter Quellen „Werk mit Text (JSON)“; für ein Werk, das es schon gibt — auf seiner Seite, im Kasten „Quelltext“.",
     "unknownFormat": "Unbekanntes Format „{format}“. Erwartet: {course}, {schema}, {entities} oder {flow}.",
     "kindNoRemove": "Art „{name}“: Arten werden nicht per Import gelöscht — Einrichten → Eintragsarten → Art → „Art löschen“ zeigt, was mit ihr verschwindet. Übersprungen.",
     "builtinGone": "Die eingebaute Art „{builtin}“ gibt es nicht mehr (eingebaute Themen, Wissen und Kommentare gibt es nicht) — übersprungen.",
@@ -69,15 +69,15 @@
     },
     "anchorDefault": "Einstieg",
     "anchorNoEntry": "Einstieg „{name}“: den Eintrag „{entry}“ gibt es nicht — der Einstieg führt zur Ansicht ohne Eintrag.",
-    "anchorForeignEntry": "Einstieg „{name}“: „{entry}“ ist ein Eintrag der Bibliothek oder des Scriptoriums, nicht dieser Basis — übersprungen.",
+    "anchorForeignEntry": "Einstieg „{name}“: „{entry}“ ist ein Eintrag der Bibliotheca oder des Scriptoriums, nicht dieser Basis — übersprungen.",
     "anchorNoView": "Einstieg „{name}“: die Ansicht „{view}“ gibt es nicht — der Einstieg führt zur Seite des Eintrags.",
     "anchorNoWork": "Einstieg „{name}“: das Werk „{work}“ ist nicht in den Bibliotheken, die diese Basis nutzt — füge die Bibliothek unter Einrichten → Quellen hinzu.",
     "anchorNotWork": "Einstieg „{name}“: „{work}“ ist kein Werk der Bibliothek — übersprungen.",
-    "anchorWithoutWork": "Einstieg „{name}“: kein Werk — der Knopf in der Bibliothek erscheint nicht.",
+    "anchorWithoutWork": "Einstieg „{name}“: kein Werk — der Knopf in der Bibliotheca erscheint nicht.",
     "preview": {
       "structure": "Struktur (+ neu, ~ geändert):",
       "more": "… (weitere Schritte in der Vorschau ausgelassen)",
-      "anchors": "Einstiege aus der Bibliothek:",
+      "anchors": "Einstiege aus der Bibliotheca:",
       "workMissing": "Werk nicht verfügbar",
       "wholeWork": "ganzes Werk"
     },
@@ -539,7 +539,7 @@
       "form": "Wie gefragt und geantwortet wird — davon hängt ab, welche Felder unten ausgefüllt werden: {list}",
       "tags": "Ein Fehler-Tag je Möglichkeit (one, many), Paar (match), Lücke (gap) oder Stelle (order, build), in derselben Reihenfolge (leer: kein Tag); bei einem Abschnitt (lines, label, span) eine Zeile je Zeilenbereich, \"7: tag\" — ein Ablauf kann mit dem Ausgang „wrong:<tag>“ danach verzweigen",
       "use": "Wann die Frage gespielt wird: allein und im Unterricht (Vorgabe), nur allein oder nur im Unterricht. Ein Schritt eines Ablaufs kann es mit \"use\" anders sagen.",
-      "passage": "Der Abschnitt eines Textes der Bibliothek: {\"work\": \"<ID oder @Name des Werks>\", \"locator\": \"<Stelle, z. B. XXII 136-213>\"} — die Zeilen werden innerhalb des Abschnitts 1, 2, 3 … gezählt",
+      "passage": "Der Abschnitt eines Textes der Bibliotheca: {\"work\": \"<ID oder @Name des Werks>\", \"locator\": \"<Stelle, z. B. XXII 136-213>\"} — die Zeilen werden innerhalb des Abschnitts 1, 2, 3 … gezählt",
       "lines": "Die Zeilen des Abschnitts, die die Aufgabe beantworten, z. B. \"3-5, 9\" (Art lines)",
       "roles": "Die Rollen zur Auswahl, eine je Zeile, z. B. Erzähler, Hektor, Achilles (Art label)",
       "labels": "Eine Zeile je markierte Zeile oder Bereich: \"1: Hektor\", \"3-4: Achilles\" (Art label)",
@@ -589,7 +589,7 @@
   },
   "docKind": {
     "addform": "Formular zum Hinzufügen",
-    "anchor": "Einstieg aus der Bibliothek",
+    "anchor": "Einstieg aus der Bibliotheca",
     "kind": "Art",
     "template": "Kartenvorlage",
     "revision": "Wiederholung",
@@ -699,17 +699,17 @@
     "lines": {
       "label": "Zeilen markieren",
       "prompt": "Aufgabe",
-      "says": "Die Lernenden lesen einen Abschnitt eines Textes aus der Bibliothek (über Werk und Stelle — der Text wird nie in die Basis kopiert) und tippen die Zeilen an, die die Aufgabe beantworten; teilweise richtig zählt teilweise."
+      "says": "Die Lernenden lesen einen Abschnitt eines Textes aus der Bibliotheca (über Werk und Stelle — der Text wird nie in die Basis kopiert) und tippen die Zeilen an, die die Aufgabe beantworten; teilweise richtig zählt teilweise."
     },
     "label": {
       "label": "Zeilen zuordnen",
       "prompt": "Aufgabe",
-      "says": "Die Lernenden lesen einen Abschnitt aus der Bibliothek und ordnen jeder markierten Zeile eine Rolle zu (Erzähler, eine Figur, ein Gott …); jede Zeile zählt für sich."
+      "says": "Die Lernenden lesen einen Abschnitt aus der Bibliotheca und ordnen jeder markierten Zeile eine Rolle zu (Erzähler, eine Figur, ein Gott …); jede Zeile zählt für sich."
     },
     "span": {
       "label": "Stilmittel finden",
       "prompt": "Aufgabe",
-      "says": "Die Lernenden lesen einen Abschnitt aus der Bibliothek und markieren die erste und die letzte Zeile eines Stilmittels (Gleichnis, Epitheton …); eine teilweise Überlappung zählt teilweise."
+      "says": "Die Lernenden lesen einen Abschnitt aus der Bibliotheca und markieren die erste und die letzte Zeile eines Stilmittels (Gleichnis, Epitheton …); eine teilweise Überlappung zählt teilweise."
     }
   },
   "questionProblem": {
@@ -1312,7 +1312,7 @@
     "newText": "Neuer Text",
     "notYet": "noch nicht",
     "known": "kann ich",
-    "noText": "Diesen Text gibt es in den Skriptorien dieser Basis nicht."
+    "noText": "Diesen Text gibt es in den Scriptorien dieser Basis nicht."
   },
   "visibility": {
     "wholeBase": "die ganze Basis: Einträge, Fragen samt Antworten, Entwürfe, Wiederholungen und Abläufe",
@@ -1354,7 +1354,7 @@
   },
   "anchor": {
     "chooseWork": "Wähle ein Werk.",
-    "workMissing": "Dieses Werk ist nicht in den Bibliotheken, die diese Basis nutzt (Einrichten → Quellen) — der Knopf in der Bibliothek erscheint trotzdem, aber die Stelle lässt sich nicht prüfen.",
+    "workMissing": "Dieses Werk ist nicht in den Bibliotheken, die diese Basis nutzt (Einrichten → Quellen) — der Knopf in der Bibliotheca erscheint trotzdem, aber die Stelle lässt sich nicht prüfen.",
     "notWork": "Das ist kein Werk aus der Bibliothek.",
     "placeUnread": "Die Stelle „{locator}“ lässt sich in der Gliederung dieses Werks nicht lesen.",
     "partUnread": "Der Teil „{part}“ wurde in der Gliederung dieses Werks nicht gelesen — dieser Teil zeigt auf nichts.",
@@ -1407,7 +1407,7 @@
     "replies": "Antworten auf die Einwände"
   },
   "anchors": {
-    "name": "Name (so sieht der Knopf in der Bibliothek aus)",
+    "name": "Name (so sieht der Knopf in der Bibliotheca aus)",
     "namePlaceholder": "z. B. Gedankengang des ganzen Artikels · Einleitung · Schluss",
     "work": "Werk aus der Bibliothek",
     "workSearch": "Werk suchen…",
@@ -1422,11 +1422,11 @@
     "note": "Notiz (optional)",
     "create": "Einstieg anlegen",
     "removeTitle": "Einstieg „{name}“ löschen?",
-    "removeBody": "Einträge und Ansicht bleiben; aus der Bibliothek verschwindet nur dieser Knopf.",
-    "title": "Einstiege aus der Bibliothek",
-    "lead": "Knöpfe „Im Wissen“ beim Werk in der Bibliothek — für alle, die diese Basis lesen dürfen. Die Bibliothek speichert nichts.",
-    "add": "+ Einstieg aus der Bibliothek",
-    "tabHint": "Ein Einstieg sagt: dieses Werk aus der Bibliothek (ganz oder in Teilen — Anfang, Mitte, Ende, auch mehrere zugleich) erklärt diesen Eintrag, gezeigt in dieser Ansicht. In der Bibliothek erscheint beim Werk ein Knopf „Im Wissen“ — nur für die, die diese Basis lesen dürfen.",
+    "removeBody": "Einträge und Ansicht bleiben; aus der Bibliotheca verschwindet nur dieser Knopf.",
+    "title": "Einstiege aus der Bibliotheca",
+    "lead": "Knöpfe „Im Lexicon“ beim Werk in der Bibliotheca — für alle, die diese Basis lesen dürfen. Die Bibliotheca speichert nichts.",
+    "add": "+ Einstieg aus der Bibliotheca",
+    "tabHint": "Ein Einstieg sagt: dieses Werk aus der Bibliothek (ganz oder in Teilen — Anfang, Mitte, Ende, auch mehrere zugleich) erklärt diesen Eintrag, gezeigt in dieser Ansicht. In der Bibliotheca erscheint beim Werk ein Knopf „Im Lexicon“ — nur für die, die diese Basis lesen dürfen.",
     "empty": "Noch keine Einstiege. Füge sie hier oder unter einem Eintrag hinzu (z. B. unter der Leitfrage).",
     "new": "+ Neuer Einstieg"
   },

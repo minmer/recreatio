@@ -30,8 +30,7 @@
     "block": {
       "parish": "Pfarrei",
       "office": "Büro",
-      "pair": "{a} und {b}",
-      "work": "Meine Arbeit"
+      "pair": "{a} und {b}"
     }
   },
   "phone": {

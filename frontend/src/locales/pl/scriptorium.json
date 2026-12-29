@@ -116,7 +116,7 @@
     "text": "Tekst",
     "quote": "Cytat",
     "entry": "Wpis",
-    "openInKnowledge": "Otwórz w Wiedzy"
+    "openInKnowledge": "Otwórz w części Lexicon"
   },
   "archive": {
     "layout": {
@@ -175,9 +175,9 @@
       "person": "osoby"
     },
     "elsewhere": {
-      "sources": "{what} są w Bibliotece — importuje się je tam (format \"{format}\")",
-      "comment": "komentarze są własnym rodzajem w Wiedzy — gotowy schemat: plik templates/cogita/komentarz.json",
-      "topic": "tematów już nie ma — porządek dają własne rodzaje w Wiedzy, połączone polami-odwołaniami (np. pola rodzaju tekstu)"
+      "sources": "{what} są w części Bibliotheca — importuje się je tam (format \"{format}\")",
+      "comment": "komentarze są własnym rodzajem w części Lexicon — gotowy schemat: plik templates/cogita/komentarz.json",
+      "topic": "tematów już nie ma — porządek dają własne rodzaje w części Lexicon, połączone polami-odwołaniami (np. pola rodzaju tekstu)"
     },
     "warn": {
       "notObject": "{where}: pole {n} nie jest obiektem — pominięte.",
@@ -185,7 +185,7 @@
       "coreKey": "{where}: klucz „{key}” należy do stałych pól tekstu — pole pominięte.",
       "duplicate": "{where}: drugie pole „{key}” — pominięte.",
       "badType": "{where}: pole „{key}” — typ „{type}” nie jest dostępny w rodzaju tekstu ({types}); pole pominięte.",
-      "noKind": "{where}: pole „{key}” — nie ma w Wiedzy rodzaju „{token}”; to ograniczenie pominięte (pole wskaże dowolny wpis).",
+      "noKind": "{where}: pole „{key}” — nie ma w części Lexicon rodzaju „{token}”; to ograniczenie pominięte (pole wskaże dowolny wpis).",
       "notNumber": "{where}: „{value}” to nie liczba — pominięte.",
       "notBool": "{where}: „{value}” — tak albo nie; pominięte.",
       "notDate": "{where}: „{value}” to nie data (RRRR, RRRR-MM albo RRRR-MM-DD) — pominięte.",
@@ -193,8 +193,8 @@
       "removeUnknown": "Do usunięcia: „{token}” nie istnieje tutaj — pominięte.",
       "removeKind": "Do usunięcia: „{token}” — import usuwa tylko węzły struktury, reguły i szablony jednostek; pominięte.",
       "removeHasChildren": "„{title}” nie zostanie usunięte: części pod nim zostają (usuń je w tym samym imporcie albo przenieś).",
-      "accepted": "„{title}” jest zaakceptowane — import może tam tylko dopisać uwagi i tekst; bez zmian zostały: {fields}. Otwórz je ponownie w Skryptorium, jeśli ma się zmienić.",
-      "removeAccepted": "„{title}” jest zaakceptowane i nie zostanie usunięte. Najpierw otwórz je ponownie w Skryptorium, jeśli ma zniknąć.",
+      "accepted": "„{title}” jest zaakceptowane — import może tam tylko dopisać uwagi i tekst; bez zmian zostały: {fields}. Otwórz je ponownie w Scriptorium, jeśli ma się zmienić.",
+      "removeAccepted": "„{title}” jest zaakceptowane i nie zostanie usunięte. Najpierw otwórz je ponownie w Scriptorium, jeśli ma zniknąć.",
       "passageVerdict": "„{title}”: oceny fragmentów wydaje tylko autor w aplikacji — import zostawił je bez zmian (AI może przysłać „proposal”).",
       "passageKeepVerdict": "„{title}”: fragment „{passage}” ma twoją ocenę i nie zostanie usunięty.",
       "passageDetached": "„{title}”: fragmentu „{passage}” nie ma w tekście węzła — zostanie pokazany jako odłączony.",
@@ -216,7 +216,7 @@
       "p2": "Gdzie dziś słucham?",
       "body": "Maryja „zmieszała się na te słowa i rozważała” [@bt, Łk 1,29]."
     },
-    "description": "# Skryptorium jako JSON (\"{format}\", wersja {version})\n\nCo robi import:\nSkryptorium to miejsce pisania: własne teksty (\"text\" — kazania, konferencje, rozważania, rozdziały), ich wygłoszenia (\"delivery\"), projekty (\"project\" — książka, cykl) i własne rodzaje tekstów (\"texttype\"). Tekst cytuje źródła z Biblioteki (dzieła, cytaty, osoby — format \"{library}\") i wskazuje wpisy z Nauki (np. tajemnicę, słowo ze słownika, widok); w drugą stronę nic nie wskazuje na Skryptorium.\n- Każdy wpis to { \"id\", \"kind\", \"key\", \"data\" }. Wpis z identyfikatorem z eksportu (albo z kluczem istniejącego wpisu tego samego rodzaju) jest ZMIENIANY — tylko pola podane w \"data\"; pola, których nie ma, zostają. Żeby wyczyścić pole, podaj null.\n- Wpis bez identyfikatora (albo z nieznaną) powstaje nowy. Import niczego nie usuwa.\n- Odwołania mogą być identyfikatorami albo kluczami: \"@kazanie-chleb\", \"@ratzinger2007\". Klucze z tego samego dokumentu też działają.\n- Plik z dziełami, cytatami, osobami, komentarzami albo tematami zostanie odrzucony — z informacją, gdzie go zaimportować.\n- Kto widzi wpis, decyduje wyłącznie obszar skryptorium: członkowie obszaru, a gdy obszar jest publiczny — wszyscy. Tekst staje się publiczny, gdy przeniesie się go do skryptorium obszaru publicznego (zachowuje identyfikator).\nZwróć JEDEN obiekt JSON, bez komentarzy.\n\n{\n  \"format\": \"{format}\",\n  \"version\": {version},\n  \"name\": \"Moje skryptorium\",\n  \"entries\": [ { \"kind\": \"texttype\", \"key\": \"kazanie-maryjne\", \"data\": { … } }, { \"kind\": \"text\", \"data\": { … } }, … ]\n}\n\n## Rodzaje wpisów\n{kinds}\n\n## Rodzaj tekstu i jego pola\nRodzaj tekstu (\"texttype\") to nazwa i dodatkowe pola, które ma każdy tekst tego rodzaju — obok stałych pól tekstu (tytuł, data, plan, treść …). Pola opisuje się jak pola rodzaju w Nauce: {\"key\", \"label\", \"type\", \"multi\", \"options\", \"to\", \"locator\", \"says\"}; \"type\": {types}.\n- \"ref\" — odwołanie: \"to\" to nazwy rodzajów w Nauce (np. [\"Tajemnica\"]) albo \"work\", \"quote\", \"person\" (Biblioteka) i \"text\" (inny tekst); \"locator\": true — z miejscem.\n- Tekst tego rodzaju: \"textType\": \"@klucz-rodzaju\", a wartości pól jako zwykłe pola w \"data\" — pod kluczem pola. Odwołanie do wpisu w Nauce można podać jego identyfikatorem albo NAZWĄ (\"Zwiastowanie\"); odwołanie z miejscem: {\"value\": \"@bt\", \"locator\": \"Łk 1,26-38\"}; kilka wartości (\"multi\": true) — lista.\n- Klucze stałych pól tekstu są zajęte: {coreKeys}.\n- Tekst bez rodzaju to zwykły tekst.\n\nPrzykład — rodzaj „Kazanie maryjne” i jedno kazanie tego rodzaju (z Pismem Świętym \"@bt\" z Biblioteki):\n{example}\n\n{markup}\n\n## Miejsce w źródle\n{bible}\n\n## Jak aplikacja używa tych danych\n- W Skryptorium wpisy stoją w zakładkach „Teksty”, „Wygłoszenia”, „Projekty” i „Rodzaje tekstów”; tekst ma edytor (Plan · Treść · Dalsze informacje) z podglądem, a obok swoje wygłoszenia.\n- Tekst czyta się z planem, treścią, przypisami do źródeł Biblioteki i listą „Źródła” na końcu; wartości pól jego rodzaju stoją w nagłówku („Tajemnica: Zwiastowanie”).\n- Wygłoszenie wskazuje punkty planu po ich \"id\": wybrane przy tekście pokazuje na planie, co powiedziano, co tylko wspomniano, co pominięto (z czasem w nagraniu) i co doszło. Wygłoszenia stoją od najnowszego; w archiwum datą tekstu jest jego ostatnie wygłoszenie.\n- Na stronach: moduł „Tekst ze skryptorium” (jeden tekst — plan, wygłoszenia z nagraniem, treść, źródła) i „Archiwum tekstów” (teksty skryptorium albo jednego projektu; szukanie i filtry według pól-odwołań rodzajów tekstów i według projektów). Strona pokazuje sam wpis, nie kopię: poprawka w Skryptorium jest od razu na każdej stronie.\n- Druk przez LaTeX: tekst jako artykuł, projekt jako książka (teksty w kolejności \"outline\"), sam plan jako „Plan na ambonę”.\n- Baza wiedzy, która ma to skryptorium wśród źródeł, bierze jego wpisy jako materiał: rodzaj tekstu jest tam rodzajem wpisu, a szablony kart i powtórki mogą sięgać po teksty; nic się tam nie kopiuje. „Powtórka z tego tekstu” robi tam powtórkę z tego, na co tekst wskazuje (np. cytaty, komentarze, słowa ze słownika).\n- W szkole projekt z \"projectType\": \"program\" i \"classes\" to program nauczania: teksty z jego \"outline\" to lekcje, a wygłoszenie z \"classArea\" — lekcja w klasie (Dziennik klasy, „Realizacja w klasach”).\n- Wpisy są zapieczętowane w przeglądarce kluczem obszaru. „Dostęp dla AI” (link obszaru, serwer MCP), jeśli obejmuje to skryptorium, daje asystentowi jego odpis do czytania: teksty, wygłoszenia, projekty i rodzaje tekstów; asystent niczego nie zmienia.\n",
+    "description": "# Scriptorium jako JSON (\"{format}\", wersja {version})\n\nCo robi import:\nScriptorium to miejsce pisania: własne teksty (\"text\" — kazania, konferencje, rozważania, rozdziały), ich wygłoszenia (\"delivery\"), projekty (\"project\" — książka, cykl) i własne rodzaje tekstów (\"texttype\"). Tekst cytuje źródła z części Bibliotheca (dzieła, cytaty, osoby — format \"{library}\") i wskazuje wpisy z części Lexicon (np. tajemnicę, słowo ze słownika, widok); w drugą stronę nic nie wskazuje na Scriptorium.\n- Każdy wpis to { \"id\", \"kind\", \"key\", \"data\" }. Wpis z identyfikatorem z eksportu (albo z kluczem istniejącego wpisu tego samego rodzaju) jest ZMIENIANY — tylko pola podane w \"data\"; pola, których nie ma, zostają. Żeby wyczyścić pole, podaj null.\n- Wpis bez identyfikatora (albo z nieznaną) powstaje nowy. Import niczego nie usuwa.\n- Odwołania mogą być identyfikatorami albo kluczami: \"@kazanie-chleb\", \"@ratzinger2007\". Klucze z tego samego dokumentu też działają.\n- Plik z dziełami, cytatami, osobami, komentarzami albo tematami zostanie odrzucony — z informacją, gdzie go zaimportować.\n- Kto widzi wpis, decyduje wyłącznie obszar skryptorium: członkowie obszaru, a gdy obszar jest publiczny — wszyscy. Tekst staje się publiczny, gdy przeniesie się go do skryptorium obszaru publicznego (zachowuje identyfikator).\nZwróć JEDEN obiekt JSON, bez komentarzy.\n\n{\n  \"format\": \"{format}\",\n  \"version\": {version},\n  \"name\": \"Moje skryptorium\",\n  \"entries\": [ { \"kind\": \"texttype\", \"key\": \"kazanie-maryjne\", \"data\": { … } }, { \"kind\": \"text\", \"data\": { … } }, … ]\n}\n\n## Rodzaje wpisów\n{kinds}\n\n## Rodzaj tekstu i jego pola\nRodzaj tekstu (\"texttype\") to nazwa i dodatkowe pola, które ma każdy tekst tego rodzaju — obok stałych pól tekstu (tytuł, data, plan, treść …). Pola opisuje się jak pola rodzaju w części Lexicon: {\"key\", \"label\", \"type\", \"multi\", \"options\", \"to\", \"locator\", \"says\"}; \"type\": {types}.\n- \"ref\" — odwołanie: \"to\" to nazwy rodzajów w części Lexicon (np. [\"Tajemnica\"]) albo \"work\", \"quote\", \"person\" (Bibliotheca) i \"text\" (inny tekst); \"locator\": true — z miejscem.\n- Tekst tego rodzaju: \"textType\": \"@klucz-rodzaju\", a wartości pól jako zwykłe pola w \"data\" — pod kluczem pola. Odwołanie do wpisu w części Lexicon można podać jego identyfikatorem albo NAZWĄ (\"Zwiastowanie\"); odwołanie z miejscem: {\"value\": \"@bt\", \"locator\": \"Łk 1,26-38\"}; kilka wartości (\"multi\": true) — lista.\n- Klucze stałych pól tekstu są zajęte: {coreKeys}.\n- Tekst bez rodzaju to zwykły tekst.\n\nPrzykład — rodzaj „Kazanie maryjne” i jedno kazanie tego rodzaju (z Pismem Świętym \"@bt\" z części Bibliotheca):\n{example}\n\n{markup}\n\n## Miejsce w źródle\n{bible}\n\n## Jak aplikacja używa tych danych\n- W Scriptorium wpisy stoją w zakładkach „Teksty”, „Wygłoszenia”, „Projekty” i „Rodzaje tekstów”; tekst ma edytor (Plan · Treść · Dalsze informacje) z podglądem, a obok swoje wygłoszenia.\n- Tekst czyta się z planem, treścią, przypisami do źródeł w części Bibliotheca i listą „Źródła” na końcu; wartości pól jego rodzaju stoją w nagłówku („Tajemnica: Zwiastowanie”).\n- Wygłoszenie wskazuje punkty planu po ich \"id\": wybrane przy tekście pokazuje na planie, co powiedziano, co tylko wspomniano, co pominięto (z czasem w nagraniu) i co doszło. Wygłoszenia stoją od najnowszego; w archiwum datą tekstu jest jego ostatnie wygłoszenie.\n- Na stronach: moduł „Tekst ze skryptorium” (jeden tekst — plan, wygłoszenia z nagraniem, treść, źródła) i „Archiwum tekstów” (teksty skryptorium albo jednego projektu; szukanie i filtry według pól-odwołań rodzajów tekstów i według projektów). Strona pokazuje sam wpis, nie kopię: poprawka w Scriptorium jest od razu na każdej stronie.\n- Druk przez LaTeX: tekst jako artykuł, projekt jako książka (teksty w kolejności \"outline\"), sam plan jako „Plan na ambonę”.\n- Baza wiedzy, która ma to skryptorium wśród źródeł, bierze jego wpisy jako materiał: rodzaj tekstu jest tam rodzajem wpisu, a szablony kart i powtórki mogą sięgać po teksty; nic się tam nie kopiuje. „Powtórka z tego tekstu” robi tam powtórkę z tego, na co tekst wskazuje (np. cytaty, komentarze, słowa ze słownika).\n- W szkole projekt z \"projectType\": \"program\" i \"classes\" to program nauczania: teksty z jego \"outline\" to lekcje, a wygłoszenie z \"classArea\" — lekcja w klasie (Dziennik klasy, „Realizacja w klasach”).\n- Wpisy są zapieczętowane w przeglądarce kluczem obszaru. „Dostęp dla AI” (link obszaru, serwer MCP), jeśli obejmuje to skryptorium, daje asystentowi jego odpis do czytania: teksty, wygłoszenia, projekty i rodzaje tekstów; asystent niczego nie zmienia.\n",
     "removing": {
       "one": "Zostanie usunięty: {count} wpis",
       "few": "Zostaną usunięte: {count} wpisy",
@@ -294,7 +294,7 @@
       "p3": "Przykład z życia.",
       "p4": "Co z tego wynika dla słuchacza?"
     },
-    "plan": "Poniżej jest tekst kazania „{title}”. Zrób z niego plan: główne myśli po kolei, a pod każdą — cytaty, przykłady, pytania, zastosowania.\n\nZasady:\n- Jeden punkt — jedna myśl, jedno-dwa zdania, po polsku, w kolejności tekstu.\n- \"depth\": 0 — główna myśl, 1 — pod nią, 2 — jeszcze głębiej.\n- \"kind\": \"thought\" (myśl), \"quote\" (cytat), \"example\" (przykład), \"question\" (pytanie), \"application\" (zastosowanie).\n- Odwołania do źródeł przepisz dokładnie tak, jak stoją w tekście: [@klucz, miejsce] albo ![@klucz-cytatu]. Nie wymyślaj nowych kluczy.\n- Nie dodawaj niczego, czego nie ma w tekście.\n\nJak aplikacja używa tych danych:\n- Plan trafia do formularza tego tekstu i zastępuje obecny; każdy punkt dostaje stały identyfikator.\n- Wygłoszenia oznaczają punkty po identyfikatorach: powiedziany, tylko wspomniany, pominięty — z czasem w nagraniu. Oznaczenia zapisane do poprzedniego planu zostają przy wygłoszeniu, a jego formularz ostrzega, że tych punktów nie ma już w planie (można je usunąć).\n- Plan stoi przed treścią tekstu — w Skryptorium, na stronach i w druku (także sam, jako „Plan na ambonę”); [@klucz, miejsce] w punkcie staje się przypisem.\n\nTekst:\n---\n{body}\n---\n\nZwróć JEDEN obiekt JSON, bez komentarzy (\"id\" i \"kind\" zostaw takie, jakie są; obecny plan zostanie zastąpiony):\n{example}\n"
+    "plan": "Poniżej jest tekst kazania „{title}”. Zrób z niego plan: główne myśli po kolei, a pod każdą — cytaty, przykłady, pytania, zastosowania.\n\nZasady:\n- Jeden punkt — jedna myśl, jedno-dwa zdania, po polsku, w kolejności tekstu.\n- \"depth\": 0 — główna myśl, 1 — pod nią, 2 — jeszcze głębiej.\n- \"kind\": \"thought\" (myśl), \"quote\" (cytat), \"example\" (przykład), \"question\" (pytanie), \"application\" (zastosowanie).\n- Odwołania do źródeł przepisz dokładnie tak, jak stoją w tekście: [@klucz, miejsce] albo ![@klucz-cytatu]. Nie wymyślaj nowych kluczy.\n- Nie dodawaj niczego, czego nie ma w tekście.\n\nJak aplikacja używa tych danych:\n- Plan trafia do formularza tego tekstu i zastępuje obecny; każdy punkt dostaje stały identyfikator.\n- Wygłoszenia oznaczają punkty po identyfikatorach: powiedziany, tylko wspomniany, pominięty — z czasem w nagraniu. Oznaczenia zapisane do poprzedniego planu zostają przy wygłoszeniu, a jego formularz ostrzega, że tych punktów nie ma już w planie (można je usunąć).\n- Plan stoi przed treścią tekstu — w Scriptorium, na stronach i w druku (także sam, jako „Plan na ambonę”); [@klucz, miejsce] w punkcie staje się przypisem.\n\nTekst:\n---\n{body}\n---\n\nZwróć JEDEN obiekt JSON, bez komentarzy (\"id\" i \"kind\" zostaw takie, jakie są; obecny plan zostanie zastąpiony):\n{example}\n"
   },
   "sermon": {
     "pointKindDefault": "Myśl",
@@ -393,14 +393,14 @@
   "type": {
     "name": "Rodzaj tekstu",
     "newName": "Nowy rodzaj tekstu",
-    "textTarget": "Tekst (Skryptorium)",
+    "textTarget": "Tekst (Scriptorium)",
     "saved": "Zapisano.",
     "saveFailed": "Nie udało się zapisać.",
     "back": "← Rodzaje tekstów",
     "readOnly": "To skryptorium możesz tylko czytać.",
-    "lede": "Rodzaj tekstu to nazwa i pola, które ma każdy tekst tego rodzaju — obok stałych pól (tytuł, data, plan, treść …). Pole-odwołanie może wskazywać wpisy z Nauki (np. tajemnicę, obszar) albo źródła z Biblioteki. Tekst bez rodzaju to zwykły tekst.",
+    "lede": "Rodzaj tekstu to nazwa i pola, które ma każdy tekst tego rodzaju — obok stałych pól (tytuł, data, plan, treść …). Pole-odwołanie może wskazywać wpisy z części Lexicon (np. tajemnicę, obszar) albo źródła z części Bibliotheca. Tekst bez rodzaju to zwykły tekst.",
     "descriptionPlaceholder": "Do czego służy ten rodzaj",
-    "loadingKinds": "Wczytywanie rodzajów z Nauki…",
+    "loadingKinds": "Wczytywanie rodzajów z części Lexicon…",
     "nameLabel": "Nazwa rodzaju tekstu",
     "save": "Zapisz rodzaj tekstu",
     "texts": "Teksty tego rodzaju",
@@ -449,7 +449,7 @@
     "otherSource": "Inne źródło"
   },
   "lens": {
-    "noCreate": "Wpisy bazy wiedzy dodaje się w Wiedzy — tu można je tylko wskazać."
+    "noCreate": "Wpisy bazy wiedzy dodaje się w części Lexicon — tu można je tylko wskazać."
   },
   "count": {
     "entries": {
@@ -486,17 +486,17 @@
   "view": {
     "noKey": "Bez klucza w tej karcie skryptorium jest zamknięte — zaloguj się ponownie albo odblokuj klucz.",
     "loadFailed": "Nie udało się wczytać skryptoriów.",
-    "isKnowledge": "To jest baza wiedzy — jest w Wiedzy.",
+    "isKnowledge": "To jest baza wiedzy — jest w części Lexicon.",
     "isLibrary": "To jest biblioteka (źródła).",
     "openIt": "Otwórz ją",
     "missing": "Tego skryptorium nie ma albo nie masz do niego klucza.",
     "all": "Wszystkie skryptoria",
-    "defaultName": "Skryptorium",
+    "defaultName": "Scriptorium",
     "createFailed": "Nie udało się założyć skryptorium.",
     "onlyYou": "tylko Ty",
     "area": "obszar",
-    "title": "Skryptorium",
-    "lede": "Miejsce pisania: kazania, konferencje, rozważania i rozdziały — z planem, treścią i przypisami — ich wygłoszenia (co powiedziano, co pominięto)\n        i projekty (książka, cykl). Teksty cytują źródła z Biblioteki i mogą wskazywać wpisy z Nauki — np. tajemnicę różańca, o której jest kazanie.\n        Własne rodzaje tekstów (np. „Kazanie maryjne”) dodają tekstom pola. Każdy obszar ma co najwyżej jedno skryptorium: czytają i uzupełniają je\n        wszyscy z kluczem obszaru, a gdy obszar jest publiczny — czyta każdy. Tekst staje się publiczny, gdy przeniesiesz go do skryptorium obszaru publicznego.",
+    "title": "Scriptorium",
+    "lede": "Miejsce pisania: kazania, konferencje, rozważania i rozdziały — z planem, treścią i przypisami — ich wygłoszenia (co powiedziano, co pominięto)\n        i projekty (książka, cykl). Teksty cytują źródła z części Bibliotheca i mogą wskazywać wpisy z części Lexicon — np. tajemnicę różańca, o której jest kazanie.\n        Własne rodzaje tekstów (np. „Kazanie maryjne”) dodają tekstom pola. Każdy obszar ma co najwyżej jedno skryptorium: czytają i uzupełniają je\n        wszyscy z kluczem obszaru, a gdy obszar jest publiczny — czyta każdy. Tekst staje się publiczny, gdy przeniesiesz go do skryptorium obszaru publicznego.",
     "rowMeta": "{entries} · {area} · widzą: {audience}",
     "readOnlySuffix": " · tylko do czytania",
     "createFirst": "Załóż skryptorium",
@@ -513,7 +513,7 @@
     "tabs": "Działy skryptorium",
     "tabJson": "Import / eksport",
     "tabOld": "Stare wpisy",
-    "oldWhere": "Źródła (dzieła, cytaty, osoby) są w Bibliotece, komentarze to rodzaj w Nauce.",
+    "oldWhere": "Źródła (dzieła, cytaty, osoby) są w części Bibliotheca, komentarze to rodzaj w części Lexicon.",
     "searchKind": "Szukaj: {kind}",
     "textType": "Rodzaj tekstu",
     "allTypes": "wszystkie rodzaje",

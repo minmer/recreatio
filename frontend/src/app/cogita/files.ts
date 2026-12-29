@@ -67,7 +67,15 @@ export function spaceRefusal(error: unknown): unknown {
 export async function uploadFile(libraryId: string, newest: { epoch: number; key: Uint8Array }, file: File): Promise<MediaRef> {
   if (file.size > MAX - 64) throw new WorkspaceError(t('cogitaData.files.tooBig', { mb: 50 }));
   const fileId = newId();
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  await putFileBytes(libraryId, newest, fileId, new Uint8Array(await file.arrayBuffer()));
+  const mime = file.type || 'application/octet-stream';
+  /* 0110 — der Verweis weiss, wo die Datei liegt: eine Baza wiedzy, die diesen Eintrag wiederverwendet, holt sie von dort. */
+  return { file: fileId, type: mediaTypeOf(mime), name: file.name.slice(0, 200), mime, library: libraryId };
+}
+
+/** Bytes under an id that is given already: sealed and sent. Back: the size as stored. (2026-12-29 — taken out of `uploadFile`, for the content files of Orbis.) */
+export async function putFileBytes(libraryId: string, newest: { epoch: number; key: Uint8Array }, fileId: string, bytes: Uint8Array): Promise<number> {
+  if (bytes.length > MAX - 64) throw new WorkspaceError(t('cogitaData.files.tooBig', { mb: 50 }));
   const sealed = await seal(newest.key, fileAad(fileId), bytes);
   /*
    * 2026-12-23 — up to three times when the service did not answer (as the pieces of a long medium, `mediaStore.ts`). The same
@@ -78,23 +86,23 @@ export async function uploadFile(libraryId: string, newest: { epoch: number; key
       await call(`/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}?epoch=${newest.epoch}`, {
         method: 'PUT', body: new Blob([sealed as BlobPart])
       }, { 'Content-Type': 'application/octet-stream' });
-      break;
+      return sealed.length;
     } catch (e) {
-      if (attempt > 1 && (e as { status?: unknown }).status === 409) break;
+      if (attempt > 1 && (e as { status?: unknown }).status === 409) return sealed.length;
       if (attempt >= 3 || !(e instanceof Unreachable)) throw spaceRefusal(e);
       await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
     }
   }
-  const mime = file.type || 'application/octet-stream';
-  /* 0110 — der Verweis weiss, wo die Datei liegt: eine Baza wiedzy, die diesen Eintrag wiederverwendet, holt sie von dort. */
-  return { file: fileId, type: mediaTypeOf(mime), name: file.name.slice(0, 200), mime, library: libraryId };
 }
+
+/** The sealed bytes of a file, opened with this key — `null`: not its key, or not this file. */
+export const openFileBytes = (key: Uint8Array, fileId: string, sealed: Uint8Array): Promise<Uint8Array | null> => open(key, fileAad(fileId), sealed).catch(() => null);
 
 export const removeFile = (libraryId: string, fileId: string): Promise<{ deleted: boolean }> =>
   call(`/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}`, { method: 'DELETE' });
 
 /** Die versiegelten Bytes vom Dienst — ein anderer Status als ok: seine Zahl; kein Netz: es wirft. */
-async function fetchSealed(libraryId: string, fileId: string, seat?: string): Promise<{ readonly bytes: Uint8Array; readonly epoch: number | null } | number> {
+export async function fetchSealed(libraryId: string, fileId: string, seat?: string): Promise<{ readonly bytes: Uint8Array; readonly epoch: number | null } | number> {
   const path = seat === undefined
     ? `/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}`
     : `/seat/${encodeURIComponent(seat)}/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}`;

@@ -30,7 +30,7 @@
     "lead": "Ein ZIP mit scriptorium.json und den Dateien, die es nennt: \"package\": \"pfad/im/zip\" an jeder Datei (Aufnahmen, Materialien, Bild). Eine .vtt neben einer gleichnamigen .mp3 ist ihr Transkript mit Zeiten; ein PDF, das niemand nennt, wird Material seines Projekts. Dasselbe Paket später mit mehr Dateien noch einmal: Gespeichertes bleibt, Fehlendes kommt dazu. Aufnahmen (Ton, Video) werden bis {media} MB je Datei gespeichert, andere Dateien bis {whole} MB; eine größere Datei wird nicht gespeichert — gib stattdessen eine Webadresse an.",
     "dropHere": "ZIP hier ablegen (oder scriptorium.json mit seinen Dateien)",
     "choose": "Paket wählen…",
-    "readOnly": "Du kannst dieses Skriptorium nur lesen; zum Importieren braucht es das Recht zu schreiben.",
+    "readOnly": "Du kannst dieses Scriptorium nur lesen; zum Importieren braucht es das Recht zu schreiben.",
     "starting": "Vorbereitung…",
     "stillMissing": "Fehlt noch: {path} („{title}”) — importiere das Paket mit dieser Datei noch einmal.",
     "notStored": "Nicht gespeichert (zu gross, {mb} MB): {path}",

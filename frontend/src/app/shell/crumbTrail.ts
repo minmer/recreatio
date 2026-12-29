@@ -25,7 +25,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { t as tNow } from '../core/i18n';
 
-import { tilesPath, viewPath, type Spot } from '../routes';
+import { tilesPath, type Spot, isPart, partPath } from '../routes';
 
 /** Eine Stufe des Weges. */
 export interface Crumb {
@@ -120,7 +120,9 @@ export function trailOf(spot: Spot, deep: readonly Crumb[], t: (key: string) => 
   if (spot.kind === 'tiles') out.push({ label: t('shell.nav.home'), href: null });
 
   if (spot.kind === 'view') {
-    out.push({ label: t(`app.view.${spot.view}`), href: viewPath(spot.view) });
+    /* The parts of Cogita stand under its name (which is no place of its own) once there is a way to show. */
+    if (isPart(spot.view) && deep.length > 0) out.push({ label: 'Cogita', href: null }); // i18n-ignore: name
+    out.push({ label: t(spot.view === 'learn' ? 'app.view.learnEarlier' : `app.view.${spot.view}`), href: partPath(spot.view) });
     out.push(...deep);
   }
 

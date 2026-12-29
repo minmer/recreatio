@@ -17,7 +17,7 @@
     {
       "key": "scripture",
       "name": "Pismo Święte",
-      "says": "Fragment Pisma Świętego — z miejscem (księga, rozdział, werset); sprawdzany z Biblią w Bibliotece.",
+      "says": "Fragment Pisma Świętego — z miejscem (księga, rozdział, werset); sprawdzany z Biblią w części Bibliotheca.",
       "color": "blue",
       "mark": "✝",
       "draft": "yes",
@@ -185,7 +185,7 @@
               "work"
             ],
             "locator": true,
-            "says": "Skąd pochodzi definicja: dzieło z Biblioteki i miejsce w nim (strona, numer, werset). Puste: własna definicja dzieła."
+            "says": "Skąd pochodzi definicja: dzieło z części Bibliotheca i miejsce w nim (strona, numer, werset). Puste: własna definicja dzieła."
           },
           {
             "key": "wymaga",
@@ -257,7 +257,7 @@
               "work"
             ],
             "locator": true,
-            "says": "Skąd pochodzi teza: dzieło z Biblioteki i miejsce w nim. Puste: własna teza autora."
+            "says": "Skąd pochodzi teza: dzieło z części Bibliotheca i miejsce w nim. Puste: własna teza autora."
           },
           {
             "key": "wymaga",

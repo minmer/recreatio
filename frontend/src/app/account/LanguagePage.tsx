@@ -9,6 +9,7 @@ import { useState } from 'react';
 import {
   initialLang, LANG_NAME, langChosen, SECTIONS, sectionLangs, setAppLang, setSectionLang, useT, type Lang
 } from '../core/i18n';
+import { useOrbisOn } from '../orbis/flag';
 import { useCrumbs } from '../shell/crumbTrail';
 import { LangPick } from '../ui/LangPick';
 import { PageHeader } from '../ui/PageHeader';
@@ -29,6 +30,7 @@ export function LanguagePage() {
   const t = useT();
   useCrumbs([{ label: t('i18n.title'), href: null }]);
   const [own, setOwn] = useState(() => sectionLangs());
+  const orbis = useOrbisOn();
   const chosen = langChosen() ? initialLang() : null;
 
   return (
@@ -50,7 +52,7 @@ export function LanguagePage() {
       <section aria-labelledby="lang-sections">
         <h2 className="wk-h2" id="lang-sections">{t('i18n.sections')}</h2>
         <div className="wk-box" title={t('i18n.sectionsNote')}>
-          {SECTIONS.map((section, i) => (
+          {SECTIONS.filter((section) => section !== 'orbis' || orbis).map((section, i) => (
             <label className={`wk-line${i === 0 ? ' wk-line-first' : ''}`} key={section}>
               <span className="wk-line-text"><span className="wk-line-title">{t(`i18n.section.${section}`)}</span></span>
               <LangPick

@@ -13,7 +13,7 @@ import type { AreaDeletionBlocker, AreaDeletionPlan } from './area';
 /** Was mitgeht — in dieser Reihenfolge, nur was es gibt. `otherModules`: Bausteine ausser Formularen. */
 const GOES = [
   'subAreas', 'instances', 'members', 'seats', 'forms', 'submissions', 'otherModules', 'chats', 'messages', 'attachments', 'calendars', 'items', 'tasks',
-  'libraries', 'knowledgeBases', 'scriptoria', 'studios', 'notes', 'entries', 'files', 'answers', 'sessions', 'roles', 'links', 'placedElsewhere'
+  'libraries', 'knowledgeBases', 'scriptoria', 'studios', 'orbis', 'notes', 'entries', 'files', 'answers', 'sessions', 'roles', 'links', 'placedElsewhere'
 ] as const;
 
 /** Die Zahl eines Punkts (`otherModules` gerechnet). */
@@ -22,7 +22,7 @@ const countOf = (plan: AreaDeletionPlan, key: (typeof GOES)[number]): number =>
 
 /** Eine Zeile je Ding, das mitgeht (mit seiner Zahl). */
 export const goneLines = (t: Say, plan: AreaDeletionPlan): string[] =>
-  GOES.filter((key) => countOf(plan, key) > 0).map((key) => t(`areasDelete.count.${key}`, { count: countOf(plan, key) }));
+  GOES.filter((key) => countOf(plan, key) > 0).map((key) => t(key === 'orbis' ? 'orbisStore.goes' : `areasDelete.count.${key}`, { count: countOf(plan, key) }));
 
 const names = (list: unknown): string =>
   Array.isArray(list) ? list.map((x) => (typeof x === 'string' ? x : typeof x === 'object' && x !== null && 'name' in x ? String((x as { name: unknown }).name) : '')).filter((x) => x !== '').join(', ') : '';

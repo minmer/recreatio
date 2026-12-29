@@ -46,12 +46,12 @@
     "application": "Zastosowanie"
   },
   "passages": {
-    "source": { "name": "Ze źródła", "says": "Relacjonuje, co mówi źródło — z dziełem i miejscem w nim; sprawdzane z pełnym tekstem w Bibliotece." },
+    "source": { "name": "Ze źródła", "says": "Relacjonuje, co mówi źródło — z dziełem i miejscem w nim; sprawdzane z pełnym tekstem w części Bibliotheca." },
     "quote": { "name": "Cytat", "says": "Słowa źródła dosłownie — z dziełem i miejscem; porównywane z pełnym tekstem." },
     "recall": { "name": "Przypomnienie", "says": "Przypomina, co powiedziała już wcześniejsza część tego dzieła — wskazuje tę część; nie wnosi nic nowego." },
     "own": { "name": "Własna interpretacja", "says": "Własna myśl albo interpretacja autora — bez cytatu i bez przypisu w środku; źródła cytuje się we własnych fragmentach." },
     "example": { "name": "Przykład", "says": "Przykład albo historia, która pokazuje to, co zostało wprowadzone wcześniej." },
-    "scripture": { "name": "Pismo Święte", "says": "Fragment Pisma Świętego — z miejscem (księga, rozdział, werset); sprawdzany z Biblią w Bibliotece." },
+    "scripture": { "name": "Pismo Święte", "says": "Fragment Pisma Świętego — z miejscem (księga, rozdział, werset); sprawdzany z Biblią w części Bibliotheca." },
     "teaching": { "name": "Nauczanie Kościoła", "says": "Co naucza dokument Kościoła — z dokumentem i numerem." },
     "application": { "name": "Zastosowanie", "says": "Co to znaczy dla życia słuchacza w tym tygodniu — własnymi słowami, bez przypisu." },
     "narration": { "name": "Narracja", "says": "Narrator opowiada, co się dzieje." },
@@ -118,7 +118,7 @@
         "zalecana": { "label": "Forma zalecana", "says": "Forma, którą piszemy, gdy jest kilka możliwych." },
         "zakazane": { "label": "Zakazane synonimy i formy", "says": "Synonimy i formy, których w tym dziele nie używamy — kontrola zgłasza każde wystąpienie i podaje formę zalecaną." },
         "formy": { "label": "Formy w tekście", "says": "Odmiana terminu („przymierza”, „przymierzu”) — po niej aplikacja rozpoznaje termin w treści bez linku." },
-        "zrodla": { "label": "Źródła", "says": "Skąd pochodzi definicja: dzieło z Biblioteki i miejsce w nim (strona, numer, werset). Puste: własna definicja dzieła." },
+        "zrodla": { "label": "Źródła", "says": "Skąd pochodzi definicja: dzieło z części Bibliotheca i miejsce w nim (strona, numer, werset). Puste: własna definicja dzieła." },
         "wymaga": { "label": "Wymaga", "inverse": "Na tym budują", "says": "Terminy i idee, które czytelnik musi znać WCZEŚNIEJ, żeby zrozumieć ten — kontrola zgłasza, gdy są wprowadzone później. Tylko bezpośrednie." },
         "czesc": { "label": "Część", "says": "Szerszy termin, którego ten jest częścią." },
         "przeciwienstwo": { "label": "Przeciwieństwo", "says": "Termin o przeciwnym znaczeniu." }
@@ -130,7 +130,7 @@
         "teza": { "label": "Teza", "says": "Idea albo teza jednym zdaniem." },
         "rozwiniecie": { "label": "Rozwinięcie", "says": "Co ta idea mówi i dlaczego jest ważna dla dzieła." },
         "formy": { "label": "Formy w tekście", "says": "Krótkie hasła, po których idea jest rozpoznawana w tekście." },
-        "zrodla": { "label": "Źródła", "says": "Skąd pochodzi teza: dzieło z Biblioteki i miejsce w nim. Puste: własna teza autora." },
+        "zrodla": { "label": "Źródła", "says": "Skąd pochodzi teza: dzieło z części Bibliotheca i miejsce w nim. Puste: własna teza autora." },
         "wymaga": { "label": "Wymaga", "inverse": "Na tym budują", "says": "Co czytelnik musi znać wcześniej." }
       }
     },
@@ -166,7 +166,7 @@
       "fields": {
         "nazwa": { "label": "Nazwa fazy", "says": "Np. „Anna — dzieciństwo”, „Dom przed pożarem”." },
         "czego": { "label": "Czego dotyczy", "says": "Osoba, miejsce albo rzecz, której opis w tej fazie obowiązuje." },
-        "od": { "label": "Obowiązuje od (w dziele)", "says": "Węzeł struktury dzieła (rozdział, podrozdział) albo tekst, od którego ten opis obowiązuje. Puste: od początku. Wymaga, by baza miała Skryptorium wśród źródeł." },
+        "od": { "label": "Obowiązuje od (w dziele)", "says": "Węzeł struktury dzieła (rozdział, podrozdział) albo tekst, od którego ten opis obowiązuje. Puste: od początku. Wymaga, by baza miała Scriptorium wśród źródeł." },
         "do": { "label": "Obowiązuje do (w dziele)", "says": "Węzeł albo tekst, do którego (włącznie z wszystkim pod nim) ten opis obowiązuje. Puste: do końca." },
         "czasOd": { "label": "Od (czas opowieści)", "says": "Początek fazy w czasie opowieści (np. „1950”, „7 lat”)." },
         "czasDo": { "label": "Do (czas opowieści)", "says": "Koniec fazy w czasie opowieści." },

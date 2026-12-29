@@ -18,10 +18,10 @@
     "noGzip": "This browser cannot unpack the analysis (no gzip).",
     "noConsent": "Somebody heard here has not agreed yet. Without a yes the voice stays inside.",
     "notFinished": "“{name}” is not finished yet.",
-    "publishedElsewhere": "“{name}” already stands in a Library where you may not write, and a voice stands only once.",
+    "publishedElsewhere": "“{name}” already stands in a library where you may not write, and a voice stands only once.",
     "voiceInside": "“{name}” in this mix is a voice of a narrower circle. Whoever looks after it there decides whether it goes further.",
-    "scoreGone": "This version of “{name}” is no longer in the Library.",
-    "scoreAway": "“{name}” lies in a Library and is not on this device yet. It opens with a network.",
+    "scoreGone": "This version of “{name}” is no longer in Bibliotheca.",
+    "scoreAway": "“{name}” lies in a library and is not on this device yet. It opens with a network.",
     "voiceOld": "“{name}” is in this mix in an older version. Take the new one or take the voice out, then publish."
   },
   "importWarnings": {

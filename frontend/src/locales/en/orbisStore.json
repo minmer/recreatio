@@ -1,0 +1,44 @@
+{
+  "missing": {
+    "serviceTooOld": "The service is older than this app and does not know Orbis yet. After its next update Orbis can be used.",
+    "migrationMissing": "The service knows Orbis, but its database is not prepared yet: the migration for Orbis is missing.",
+    "offline": "No connection. Whether Orbis can be used here has to be asked from the service.",
+    "refused": "The service did not say whether Orbis can be used here. Try again later."
+  },
+  "fault": {
+    "noAccess": "You cannot read this world, or it no longer exists.",
+    "offline": "No connection, and this device has no copy.",
+    "refused": "The service refused: {detail}",
+    "noWorld": "This world was not finished when it was created.",
+    "twoWorlds": "This world has two main entries. The older one is used.",
+    "locked": "An entry cannot be opened with your keys.",
+    "broken": "An entry is damaged and was left out.",
+    "newer": "An entry comes from a newer version of the app and was left out.",
+    "twice": "A region is stored twice. The older one is used.",
+    "part": "A part was left out because it cannot be read: {detail}",
+    "fileMissing": "A content file is missing.",
+    "fileHash": "A content file is not the one that was saved. It is not used.",
+    "fileLocked": "A content file cannot be opened with your keys.",
+    "fileBroken": "A content file is damaged.",
+    "baseCircle": "The base of this world leads back to itself.",
+    "baseTooDeep": "More than {detail} worlds lie on each other. What lies deeper is not opened."
+  },
+  "save": {
+    "stale": "Somebody else saved in the meantime. Nothing was saved. Open the world again and repeat the change.",
+    "readOnly": "You can only read this world.",
+    "notWhole": "Not everything of this world could be read. Saving now could lose the rest, so nothing was saved.",
+    "offline": "No connection. Nothing was saved.",
+    "full": "There is no room for more entries. Nothing was saved.",
+    "refused": "The service refused. Nothing was saved.",
+    "unsure": "The connection broke while saving. Open the world again to see whether it was saved.",
+    "nothingToTakeBack": "There is nothing to take back.",
+    "newerOnTop": "Something newer was saved since. It cannot be taken back any more."
+  },
+  "goes": {
+    "one": "{count} Orbis world",
+    "other": "{count} Orbis worlds"
+  },
+  "learner": {
+    "noArea": "You have no area of your own yet. Your answers wait on this device."
+  }
+}

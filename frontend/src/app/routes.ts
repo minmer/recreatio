@@ -494,6 +494,12 @@ export const VIEWS = texts({
   learn: 'app.view.learn',
 
   /*
+   * ORBIS (documentation/orbis/ORBIS-ORDER.md): worlds for learning, the fifth part of Cogita. Behind the switch
+   * `orbis/flag.ts` until it is finished — menu, search and the frame ask it; the address itself is always known.
+   */
+  orbis: 'app.view.orbis',
+
+  /*
    * 2026-11-22 — EINE KLASSE (`klasa/<klasse>/<baza>`): hierher führt ihr QR-Code — beitreten (mit Konto, ohne Konto) und
    * lernen. Auch ohne Anmeldung (`App.tsx`): der Code ist der Weg hinein.
    */
@@ -563,6 +569,7 @@ export type Spot =
 export function spotOf(address: Address): Spot {
   const first = address.tail[0];
   if (first === undefined) return { kind: 'tiles' };
+  if (first === UMBRELLA) return umbrellaSpot(address.tail.slice(1));
 
   // `hasOwnProperty` und nicht `in`: sonst wäre `#/workspace/constructor` eine Ansicht.
   return Object.prototype.hasOwnProperty.call(VIEWS, first)
@@ -578,6 +585,50 @@ export function spotOf(address: Address): Spot {
  */
 export const viewPath = (view: View, ...trail: readonly string[]): string =>
   path('workspace', null, view, ...trail.filter((one) => one !== ''));
+
+/* -- Cogita and its five parts -------------------------------------------- */
+
+/**
+ * The parts of Cogita and their second address, `#/workspace/cogita/<part>/…`. The view ids stay (they are stored in
+ * links, settings and QR codes); this is a second name for the same place. `viewPath` keeps building the old form —
+ * only the navigation (menu, the way above, Ctrl K, the start page) builds the new one, with `partPath`.
+ */
+const UMBRELLA = 'cogita';
+export const PART_STEPS: Partial<Record<View, readonly string[]>> = {
+  library: ['bibliotheca'],
+  knowledge: ['lexicon'],
+  learn: ['lexicon', 'earlier'],
+  orbis: ['orbis'],
+  scriptorium: ['scriptorium'],
+  cantorium: ['cantorium']
+};
+
+/** Is this view one of the parts of Cogita? */
+export const isPart = (view: View): boolean => PART_STEPS[view] !== undefined;
+
+/** The new form of an address of a part; any other view keeps its own. */
+export const partPath = (view: View, ...trail: readonly string[]): string => {
+  const steps = PART_STEPS[view];
+  return steps === undefined ? viewPath(view, ...trail) : path('workspace', null, UMBRELLA, ...steps, ...trail.filter((one) => one !== ''));
+};
+
+/** `cogita/…` as the view it names; `cogita` alone or a part nobody knows is the start of the workspace. */
+function umbrellaSpot(rest: readonly string[]): Spot {
+  /* The longest match first: `lexicon/earlier` before `lexicon`. */
+  const found = (Object.entries(PART_STEPS) as [View, readonly string[]][])
+    .filter(([, steps]) => steps.every((step, at) => rest[at] === step))
+    .sort((a, b) => b[1].length - a[1].length)[0];
+  return found === undefined ? { kind: 'tiles' } : { kind: 'view', view: found[0], trail: rest.slice(found[1].length) };
+}
+
+/**
+ * The earlier worlds read their own address from the address bar (the kept camera of a map, `cogita/worlds/cameraKept.ts`),
+ * so `cogita/lexicon/earlier/…` is put back into the form they know before anything reads it. `null`: nothing to change.
+ */
+export function canonicalHash(hash: string): string | null {
+  const found = /^#\/?workspace\/cogita\/lexicon\/earlier(?=$|[/?&#])/.exec(hash);
+  return found === null ? null : `#/workspace/learn${hash.slice(found[0].length)}`;
+}
 
 /**
  * DIE WURZEL IM ARBEITSPLATZ — `recreatio.pl` selbst.

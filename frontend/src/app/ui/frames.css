@@ -50,7 +50,7 @@ a.wk-brandmark { color: var(--wk-ink); }
 .wk-brandmark b { font-weight: 800; }
 .wk-brandmark:hover { color: var(--wk-ink); opacity: 0.85; }
 
-.wk-nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.125rem; }
+.wk-nav { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; }
 
 .wk-nav-group { padding-block: var(--wk-space-1); }
 .wk-nav-group-label {
@@ -400,6 +400,7 @@ a.wk-crumb-link:hover { color: var(--wk-ink); text-decoration: underline; }
 .wk-phone-more { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.125rem; }
 .wk-phone-more .wk-nav-label { margin-top: var(--wk-space-3); }
 .wk-phone-more a, .wk-phone-more button {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: var(--wk-space-3);

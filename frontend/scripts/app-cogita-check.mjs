@@ -2027,7 +2027,7 @@ check('goals and lines follow the one logic', [
   fresh.setSources((await Src.loadSources(fresh, async (ref) => ({ L: books }[ref.id] ?? null))).loaded);
   await Js.applyImport(fresh, Js.planImport(fresh, schema), () => undefined);
   const preview = Js.structurePreview(fresh, Js.planImport(fresh, examples[1]));
-  check('the import preview shows the tree with places and the anchor', [preview[0], preview[1], preview[2].trim(), preview.some((l) => l.includes('Wejścia z Biblioteki'))],
+  check('the import preview shows the tree with places and the anchor', [preview[0], preview[1], preview[2].trim(), preview.some((l) => l.includes('Wejścia z części Bibliotheca'))],
     ['Struktura (+ nowe, ~ zmienione):', '+ Czy Bóg istnieje?  [I q. 2 a. 3]', '+   Wydaje się, że Boga nie ma, bo istnieje zło.  [I q. 2 a. 3 arg. 1]'.trim(), true]);
 
   /* Ein Rodzaj, den es schon gibt, wird ergänzt: komentarz-biblijny.json nach komentarz.json lässt „O czym" stehen. */
@@ -2184,7 +2184,7 @@ check('goals and lines follow the one logic', [
       { ref: '@x/w2', name: 'Bez źródła', work: '@nieznany1999', view: '@Wywód' }]));
     const wywodView = l2.docs('view').find((v) => v.data.name === 'Wywód').id;
     check('anchors resolve each value in its own space: a library work as the entry is refused, a view by its name with „@", a work outside the sources points to Źródła',
-      [an.docs[0].data.entry, an.docs[0].data.view === wywodView, an.docs[1].data.view === wywodView, an.warnings.some((w) => w.includes('to wpis biblioteki')), an.warnings.some((w) => w.includes('@nieznany1999') && w.includes('Ustawienia → Źródła'))],
+      [an.docs[0].data.entry, an.docs[0].data.view === wywodView, an.docs[1].data.view === wywodView, an.warnings.some((w) => w.includes('to wpis z części Bibliotheca')), an.warnings.some((w) => w.includes('@nieznany1999') && w.includes('Ustawienia → Źródła'))],
       [undefined, true, true, true, true]);
   }
   {

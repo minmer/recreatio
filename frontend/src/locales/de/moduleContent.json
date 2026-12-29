@@ -75,7 +75,7 @@
   },
   "quotes": {
     "label": "Zitatsammlung",
-    "use": "Zitate aus der Bibliothek — mit Quelle (sichtbar für alle, die den Bereich der Bibliothek sehen); eine kleine Kachel zeigt den „Gedanken des Tages”, eine große die Sammlung mit Suche und Wahl der Quelle.",
+    "use": "Zitate aus der Bibliotheca — mit Quelle (sichtbar für alle, die den Bereich der Bibliothek sehen); eine kleine Kachel zeigt den „Gedanken des Tages”, eine große die Sammlung mit Suche und Wahl der Quelle.",
     "title": "Überschrift",
     "titleHint": "z. B. Gedanke des Tages",
     "library": "Aus welcher Bibliothek",
@@ -115,7 +115,7 @@
   },
   "writing": {
     "label": "Text aus dem Scriptorium",
-    "use": "Eine Predigt oder ein anderer Text aus dem Scriptorium — mit Plan, Aufnahmen der Vorträge (was gesagt, was ausgelassen wurde), Fußnoten und Quellen aus der Bibliothek. Einen längeren Text halte im Scriptorium und zeige ihn mit diesem Baustein; ein kurzer Text bleibt im Baustein „Text”.",
+    "use": "Eine Predigt oder ein anderer Text aus dem Scriptorium — mit Plan, Aufnahmen der Vorträge (was gesagt, was ausgelassen wurde), Fußnoten und Quellen aus der Bibliotheca. Einen längeren Text halte im Scriptorium und zeige ihn mit diesem Baustein; ein kurzer Text bleibt im Baustein „Text”.",
     "scriptorium": "Aus dem Scriptorium",
     "entry": "Welcher Text",
     "missing": "Wähle ein Scriptorium und einen Text.",
@@ -936,10 +936,10 @@
   },
   "sermons": {
     "label": "Lektorium — Predigten",
-    "use": "Veröffentlichte Predigten zum Hören und Lesen: nach Kirchenjahr, Bibel, Exerzitien oder Reihe, Zuhörern und Thema, mit Suche. Jede öffnet sich mit Aufnahme, Transkript, Konspekt, Berichtigungen und Materialien. Was hier erscheint, wählst du im Skriptorium, Reiter „Predigten“ → „Veröffentlichen“.",
+    "use": "Veröffentlichte Predigten zum Hören und Lesen: nach Kirchenjahr, Bibel, Exerzitien oder Reihe, Zuhörern und Thema, mit Suche. Jede öffnet sich mit Aufnahme, Transkript, Konspekt, Berichtigungen und Materialien. Was hier erscheint, wählst du im Scriptorium, Reiter „Predigten“ → „Veröffentlichen“.",
     "title": "Überschrift",
     "titleHint": "z. B. Lektorium",
-    "scriptorium": "Öffentliches Skriptorium",
+    "scriptorium": "Öffentliches Scriptorium",
     "view": "Zu Beginn",
     "viewHint": "nowe (neueste), rok (Kirchenjahr), czytania (Bibel), cykle (Reihen), tematy (Themen) — Besucher können umschalten; zdanie: die Seite „Steht dieser Satz hier?“",
     "kind": "Nur diese Art",
@@ -950,7 +950,7 @@
     "topicHint": "ein Wort aus den Themen",
     "series": "Nur diese Exerzitien oder Reihe",
     "seriesHint": "Titel oder Kennung",
-    "missing": "Wähle ein öffentliches Skriptorium.",
+    "missing": "Wähle ein öffentliches Scriptorium.",
     "showsStrip": "Die neueste Predigt.",
     "showsTall": "Der ganze Raum: Suche, Filter, Ansichten nach Jahr, Bibel, Reihe und Thema; eine Predigt öffnet sich an Ort und Stelle.",
     "showsBlock": "Die neuesten Predigten mit kurzer Beschreibung."

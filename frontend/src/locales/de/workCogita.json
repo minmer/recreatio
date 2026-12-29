@@ -1,12 +1,12 @@
 {
   "purpose": {
     "title": "Wozu diese Basis da ist",
-    "hint": "Eine Basis kann ein Kurs sein, aus dem man lernt, oder das Wissen eines Werks im Skriptorium (seine Personen, Orte, Begriffe, Ideen). Das Wissen eines Werks wird beim Lernen nicht als Kurs angeboten und drängt keine Karten auf; aus ihm zu lernen bleibt möglich. Beim Wechseln wird nichts gelöscht.",
+    "hint": "Eine Basis kann ein Kurs sein, aus dem man lernt, oder das Wissen eines Werks im Scriptorium (seine Personen, Orte, Begriffe, Ideen). Das Wissen eines Werks wird bein „Frühere Welten“ nicht als Kurs angeboten und drängt keine Karten auf; aus ihm zu lernen bleibt möglich. Beim Wechseln wird nichts gelöscht.",
     "learning": "Lernen",
     "work": "Das Wissen eines Werks"
   },
   "banner": {
-    "knowledge": "Diese Basis ist das Wissen eines Werks: ihre Einträge dienen der Struktur eines Buches oder Zyklus im Skriptorium, nicht dem Lernen. Jeder Eintrag zeigt, wo er im Werk vorkommt.",
+    "knowledge": "Diese Basis ist das Wissen eines Werks: ihre Einträge dienen der Struktur eines Buches oder Zyklus im Scriptorium, nicht dem Lernen. Jeder Eintrag zeigt, wo er im Werk vorkommt.",
     "learn": "Diese Basis ist das Wissen eines Werks, kein Kurs — lernen kann man trotzdem daraus."
   },
   "nauka": {

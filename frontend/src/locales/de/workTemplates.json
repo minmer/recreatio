@@ -46,12 +46,12 @@
     "application": "Anwendung"
   },
   "passages": {
-    "source": { "name": "Aus einer Quelle", "says": "Gibt wieder, was eine Quelle sagt — mit Werk und Stelle; gegen ihren Volltext in der Bibliothek geprüft." },
+    "source": { "name": "Aus einer Quelle", "says": "Gibt wieder, was eine Quelle sagt — mit Werk und Stelle; gegen ihren Volltext in der Bibliotheca geprüft." },
     "quote": { "name": "Zitat", "says": "Die Worte einer Quelle, wörtlich — mit Werk und Stelle; mit dem Volltext verglichen." },
     "recall": { "name": "Erinnerung", "says": "Erinnert an das, was ein früherer Teil dieses Werks schon gesagt hat — nennt diesen Teil; bringt nichts Neues." },
     "own": { "name": "Eigene Deutung", "says": "Der eigene Gedanke oder die Deutung des Autors — ohne Zitat und ohne Beleg darin; Quellen stehen in eigenen Abschnitten." },
     "example": { "name": "Beispiel", "says": "Ein Beispiel oder eine Geschichte, die zeigt, was vorher eingeführt wurde." },
-    "scripture": { "name": "Heilige Schrift", "says": "Eine Stelle der Heiligen Schrift — mit Angabe (Buch, Kapitel, Vers); gegen die Bibel in der Bibliothek geprüft." },
+    "scripture": { "name": "Heilige Schrift", "says": "Eine Stelle der Heiligen Schrift — mit Angabe (Buch, Kapitel, Vers); gegen die Bibel in der Bibliotheca geprüft." },
     "teaching": { "name": "Lehre der Kirche", "says": "Was ein Dokument der Kirche lehrt — mit Dokument und Nummer." },
     "application": { "name": "Anwendung", "says": "Was es diese Woche für das Leben der Hörer bedeutet — eigene Worte, ohne Beleg." },
     "narration": { "name": "Erzählung", "says": "Der Erzähler berichtet, was geschieht." },
@@ -118,7 +118,7 @@
         "zalecana": { "label": "Bevorzugte Form", "says": "Die Form, die wir schreiben, wenn mehrere möglich sind." },
         "zakazane": { "label": "Verbotene Synonyme und Formen", "says": "Synonyme und Formen, die dieses Werk nicht gebraucht — die Prüfung meldet jedes Vorkommen und nennt die bevorzugte Form." },
         "formy": { "label": "Formen im Text", "says": "Gebeugte Formen — daran erkennt die App den Begriff im Text ohne Link." },
-        "zrodla": { "label": "Quellen", "says": "Woher die Definition stammt: ein Werk der Bibliothek und die Stelle darin (Seite, Nummer, Vers). Leer: die eigene Definition des Werks." },
+        "zrodla": { "label": "Quellen", "says": "Woher die Definition stammt: ein Werk der Bibliotheca und die Stelle darin (Seite, Nummer, Vers). Leer: die eigene Definition des Werks." },
         "wymaga": { "label": "Setzt voraus", "inverse": "Baut darauf auf", "says": "Begriffe und Ideen, die der Leser FRÜHER kennen muss, um diesen zu verstehen — die Prüfung meldet, wenn sie später eingeführt werden. Nur direkte." },
         "czesc": { "label": "Teil von", "says": "Der weitere Begriff, zu dem dieser gehört." },
         "przeciwienstwo": { "label": "Gegenteil", "says": "Der Begriff mit der entgegengesetzten Bedeutung." }
@@ -130,7 +130,7 @@
         "teza": { "label": "These", "says": "Die Idee oder These in einem Satz." },
         "rozwiniecie": { "label": "Ausführung", "says": "Was die Idee sagt und warum sie für das Werk wichtig ist." },
         "formy": { "label": "Formen im Text", "says": "Kurze Stichworte, an denen die Idee im Text erkannt wird." },
-        "zrodla": { "label": "Quellen", "says": "Woher die These stammt: ein Werk der Bibliothek und die Stelle darin. Leer: die eigene These des Autors." },
+        "zrodla": { "label": "Quellen", "says": "Woher die These stammt: ein Werk der Bibliotheca und die Stelle darin. Leer: die eigene These des Autors." },
         "wymaga": { "label": "Setzt voraus", "inverse": "Baut darauf auf", "says": "Was der Leser vorher kennen muss." }
       }
     },
@@ -166,7 +166,7 @@
       "fields": {
         "nazwa": { "label": "Name der Phase", "says": "Z. B. „Anna — Kindheit”, „Das Haus vor dem Brand”." },
         "czego": { "label": "Phase von", "says": "Die Person, der Ort oder das Ding, dessen Beschreibung in dieser Phase gilt." },
-        "od": { "label": "Gilt ab (im Werk)", "says": "Der Knoten der Struktur des Werks (Kapitel, Abschnitt) oder der Text, ab dem diese Beschreibung gilt. Leer: von Anfang an. Die Baza braucht das Skriptorium unter ihren Quellen." },
+        "od": { "label": "Gilt ab (im Werk)", "says": "Der Knoten der Struktur des Werks (Kapitel, Abschnitt) oder der Text, ab dem diese Beschreibung gilt. Leer: von Anfang an. Die Baza braucht das Scriptorium unter ihren Quellen." },
         "do": { "label": "Gilt bis (im Werk)", "says": "Der Knoten oder Text, bis zu dem (mit allem darunter) diese Beschreibung gilt. Leer: bis zum Ende." },
         "czasOd": { "label": "Ab (erzählte Zeit)", "says": "Der Beginn der Phase in der erzählten Zeit (z. B. „1950”, „7 Jahre”)." },
         "czasDo": { "label": "Bis (erzählte Zeit)", "says": "Das Ende der Phase in der erzählten Zeit." },

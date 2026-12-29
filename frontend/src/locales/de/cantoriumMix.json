@@ -37,7 +37,7 @@
   "file": {
     "title": "Datei",
     "exports": "Exportieren…",
-    "publish": "In der Bibliothek veröffentlichen…",
+    "publish": "In der Bibliotheca veröffentlichen…",
     "session": "Sitzung als Datei…",
     "import": "Sitzung importieren…"
   },
@@ -336,7 +336,7 @@
     "privateSealed": "Der Dienst speichert nur versiegelte Daten: Er kann die Takes nicht hören und die Noten nicht lesen.",
     "privateNoCloud": "Keine Cloud-KI und kein Audiodienst wird gerufen — nicht für die Tonhöhe, nicht zum Rendern, nicht zum Entrauschen.",
     "privateModels": "Modelle werden einmal als Dateien von diesem Server geladen und laufen hier; du kannst sie abschalten oder aus einer Datei installieren.",
-    "privateExports": "Exporte werden direkt auf deinem Computer gespeichert. Veröffentlichen versiegelt den Mix neu in eine Bibliothek deiner Wahl.",
+    "privateExports": "Exporte werden direkt auf deinem Computer gespeichert. Veröffentlichen versiegelt den Mix neu in eine Bibliotheca-Bibliothek deiner Wahl.",
     "budgetTitle": "Downloadgröße je Teil",
     "budgetNote": "Was die erste Nutzung jedes Teils höchstens laden darf, gegen das, was sie jetzt lädt. Das Cantorium selbst lädt nichts dazu.",
     "colTier": "Teil",

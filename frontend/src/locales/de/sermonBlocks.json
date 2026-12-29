@@ -1,6 +1,6 @@
 {
   "page": {
-    "missing": "Diesen Baustein gibt es nicht mehr, oder er steht nicht in diesem Skriptorium.",
+    "missing": "Diesen Baustein gibt es nicht mehr, oder er steht nicht in diesem Scriptorium.",
     "allBlocks": "Alle Bausteine",
     "usedIn": {
       "one": "in {count} Predigt verwendet",
@@ -76,7 +76,7 @@
     "short": "Kurz",
     "shortPlaceholder": "höchstens vier Wörter, für die Tafel",
     "shortLong": "Mehr als vier Wörter — die Karte auf der Tafel zeigt nur die ersten.",
-    "missing": "Der Baustein {block} ist nicht da (gelöscht oder in einem anderen Skriptorium).",
+    "missing": "Der Baustein {block} ist nicht da (gelöscht oder in einem anderen Scriptorium).",
     "change": "Anderer Baustein",
     "takesAll": {
       "one": "nimmt seinen {count} Punkt",

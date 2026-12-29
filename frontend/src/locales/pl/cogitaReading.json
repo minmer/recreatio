@@ -22,9 +22,9 @@
     "right": "dobry wers"
   },
   "edit": {
-    "work": "Dzieło (jego tekst w Bibliotece)",
+    "work": "Dzieło (jego tekst w części Bibliotheca)",
     "pickWork": "— wybierz dzieło —",
-    "noWorks": "Ta baza nie ma dostępu do żadnego tekstu z Biblioteki. Dodaj bibliotekę z tekstem jako źródło w ustawieniach.",
+    "noWorks": "Ta baza nie ma dostępu do żadnego tekstu z części Bibliotheca. Dodaj bibliotekę z tekstem jako źródło w ustawieniach.",
     "locator": "Miejsce",
     "locatorPh": "np. XXII 136-213",
     "lines": "Dobre wersy",

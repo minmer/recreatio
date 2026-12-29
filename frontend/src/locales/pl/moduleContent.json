@@ -77,7 +77,7 @@
   },
   "quotes": {
     "label": "Zbiór cytatów",
-    "use": "Cytaty z Biblioteki — ze źródłem (widzi je ten, kto widzi obszar biblioteki); mały kafelek pokazuje „myśl dnia”, duży — zbiór z wyszukiwaniem i wyborem źródła.",
+    "use": "Cytaty z części Bibliotheca — ze źródłem (widzi je ten, kto widzi obszar biblioteki); mały kafelek pokazuje „myśl dnia”, duży — zbiór z wyszukiwaniem i wyborem źródła.",
     "title": "Nagłówek",
     "titleHint": "np. Myśl dnia",
     "library": "Z której biblioteki",
@@ -117,7 +117,7 @@
   },
   "writing": {
     "label": "Tekst ze skryptorium",
-    "use": "Kazanie albo inny tekst ze Skryptorium — z planem, nagraniami wygłoszeń (co powiedziano, co pominięto), przypisami i źródłami z Biblioteki. Dłuższy tekst trzymaj w Skryptorium i pokaż tym modułem; krótki napis zostaje w module „Tekst”.",
+    "use": "Kazanie albo inny tekst ze Scriptorium — z planem, nagraniami wygłoszeń (co powiedziano, co pominięto), przypisami i źródłami z części Bibliotheca. Dłuższy tekst trzymaj w Scriptorium i pokaż tym modułem; krótki napis zostaje w module „Tekst”.",
     "scriptorium": "Ze skryptorium",
     "entry": "Który tekst",
     "missing": "Wybierz skryptorium i tekst.",
@@ -129,7 +129,7 @@
   },
   "writings": {
     "label": "Archiwum tekstów",
-    "use": "Kazania i teksty ze Skryptorium — z wyszukiwaniem i filtrami według pól ich rodzaju (np. tajemnica, obszar), jako lista; każdy otwiera się z planem, nagraniami i źródłami. Tabelę i macierz (np. tajemnice × obszary) daje moduł „Widok”.",
+    "use": "Kazania i teksty ze Scriptorium — z wyszukiwaniem i filtrami według pól ich rodzaju (np. tajemnica, obszar), jako lista; każdy otwiera się z planem, nagraniami i źródłami. Tabelę i macierz (np. tajemnice × obszary) daje moduł „Widok”.",
     "title": "Nagłówek",
     "titleHint": "np. Kazania",
     "scriptorium": "Ze skryptorium",
@@ -954,10 +954,10 @@
   },
   "sermons": {
     "label": "Lektorium — kazania",
-    "use": "Opublikowane kazania do słuchania i czytania: według roku liturgicznego, Pisma Świętego, rekolekcji lub cyklu, słuchaczy i tematu, z wyszukiwaniem. Każde otwiera się z nagraniem, transkrypcją, konspektem, sprostowaniami i materiałami. Co się tu pojawia, wybierasz w Skryptorium, w zakładce „Kazania” → „Publikacja”.",
+    "use": "Opublikowane kazania do słuchania i czytania: według roku liturgicznego, Pisma Świętego, rekolekcji lub cyklu, słuchaczy i tematu, z wyszukiwaniem. Każde otwiera się z nagraniem, transkrypcją, konspektem, sprostowaniami i materiałami. Co się tu pojawia, wybierasz w Scriptorium, w zakładce „Kazania” → „Publikacja”.",
     "title": "Nagłówek",
     "titleHint": "np. Lektorium",
-    "scriptorium": "Publiczne Skryptorium",
+    "scriptorium": "Publiczne Scriptorium",
     "view": "Na początek",
     "viewHint": "nowe, rok, czytania, cykle albo tematy — odwiedzający może przełączyć; zdanie: strona „czy to zdanie tu stoi?”",
     "kind": "Tylko ten rodzaj",
@@ -968,7 +968,7 @@
     "topicHint": "słowo z tematów",
     "series": "Tylko te rekolekcje albo cykl",
     "seriesHint": "tytuł albo identyfikator",
-    "missing": "Wybierz publiczne Skryptorium.",
+    "missing": "Wybierz publiczne Scriptorium.",
     "showsStrip": "Najnowsze kazanie.",
     "showsTall": "Cała sala: wyszukiwanie, filtry, widoki według roku, Pisma, cyklu i tematu; kazanie otwiera się na miejscu.",
     "showsBlock": "Najnowsze kazania z krótkim opisem."

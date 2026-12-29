@@ -39,7 +39,7 @@
   "file": {
     "title": "Plik",
     "exports": "Eksport…",
-    "publish": "Opublikuj w Bibliotece…",
+    "publish": "Opublikuj w części Bibliotheca…",
     "session": "Sesja jako plik…",
     "import": "Wczytaj sesję…"
   },
@@ -348,7 +348,7 @@
     "privateSealed": "Serwis przechowuje tylko zapieczętowane dane: nie słyszy ujęć i nie czyta nut.",
     "privateNoCloud": "Żadna chmurowa SI ani usługa audio nie jest wywoływana — ani do wysokości dźwięku, ani do renderowania, ani do odszumiania.",
     "privateModels": "Modele pobierają się raz jako pliki z tego serwera i działają tutaj; możesz je wyłączyć albo zainstalować z pliku.",
-    "privateExports": "Eksporty zapisują się prosto na Twoim komputerze. Publikacja pieczętuje miks na nowo w wybranej przez Ciebie Bibliotece.",
+    "privateExports": "Eksporty zapisują się prosto na Twoim komputerze. Publikacja pieczętuje miks na nowo w wybranej przez Ciebie bibliotece części Bibliotheca.",
     "budgetTitle": "Rozmiar pobierania na część",
     "budgetNote": "Ile pierwsze użycie każdej części może najwyżej pobrać, wobec tego, ile pobiera teraz. Samo Cantorium niczego nie dociąga.",
     "colTier": "Część",

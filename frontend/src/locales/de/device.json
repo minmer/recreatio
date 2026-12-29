@@ -118,5 +118,9 @@
       "title": "Alles",
       "text": "Ganze Chats, mehr Tage im Kalender und die Formulare deiner Gruppen. Verbraucht am meisten Daten, am besten mit WLAN."
     }
+  },
+  "orbis": {
+    "label": "Orbis auf diesem Gerät zeigen",
+    "note": "Orbis ist im Bau. Der Schalter gilt nur für dieses Gerät."
   }
 }

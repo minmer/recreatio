@@ -2,7 +2,7 @@
   "view": {
     "noKey": "Bez klucza w tej karcie biblioteka jest zamknięta — zaloguj się ponownie albo odblokuj klucz.",
     "loadFailed": "Nie udało się wczytać bibliotek.",
-    "isKnowledge": "To jest baza wiedzy — jest w Wiedzy.",
+    "isKnowledge": "To jest baza wiedzy — jest w części Lexicon.",
     "isScriptorium": "To jest skryptorium — teksty, wygłoszenia i projekty.",
     "openKnowledge": "Otwórz ją",
     "openScriptorium": "Otwórz je",
@@ -14,8 +14,8 @@
     "createFailed": "Nie udało się założyć biblioteki.",
     "onlyYou": "tylko Ty",
     "area": "obszar",
-    "title": "Biblioteka",
-    "lede": "Źródła, cytaty i ich autorzy — jedno miejsce dla każdego odwołania. Teksty piszesz w Skryptorium, a wiedzę (komentarze, postacie, miejsca, wydarzenia) układasz w Wiedzy; jedno i drugie cytuje stąd. Wszystko jest szyfrowane w przeglądarce. Każdy obszar ma swoją bibliotekę: widzą ją członkowie obszaru, a gdy obszar jest publiczny — wszyscy. Pracujesz ze wszystkimi naraz: odwołania i wyszukiwanie sięgają do każdej biblioteki, którą widzisz.",
+    "title": "Bibliotheca",
+    "lede": "Źródła, cytaty i ich autorzy — jedno miejsce dla każdego odwołania. Teksty piszesz w Scriptorium, a wiedzę (komentarze, postacie, miejsca, wydarzenia) układasz w części Lexicon; jedno i drugie cytuje stąd. Wszystko jest szyfrowane w przeglądarce. Każdy obszar ma swoją bibliotekę: widzą ją członkowie obszaru, a gdy obszar jest publiczny — wszyscy. Pracujesz ze wszystkimi naraz: odwołania i wyszukiwanie sięgają do każdej biblioteki, którą widzisz.",
     "entries": {
       "one": "{count} wpis",
       "few": "{count} wpisy",
@@ -43,12 +43,12 @@
       "many": "{count} wpisów jest zapieczętowanych kluczem, którego nie masz.",
       "other": "{count} wpisu jest zapieczętowane kluczem, którego nie masz."
     },
-    "sections": "Działy biblioteki",
+    "sections": "Działy części Bibliotheca",
     "map": "Mapa",
     "json": "Import / eksport",
     "settings": "Ustawienia",
     "old": "Stare wpisy",
-    "oldWhere": "Teksty, wygłoszenia i projekty są teraz w Skryptorium, komentarze to rodzaj w Wiedzy."
+    "oldWhere": "Teksty, wygłoszenia i projekty są teraz w Scriptorium, komentarze to rodzaj w części Lexicon."
   },
   "search": {
     "placeholder": "Szukaj w całej bibliotece — tytuł, autor, fragment cytatu, ISBN, numer…",
@@ -119,7 +119,7 @@
   },
   "json": {
     "what": "Co eksportować",
-    "summary": "JSON biblioteki — eksport i import",
+    "summary": "JSON części Bibliotheca — eksport i import",
     "summaryKind": "Import / eksport JSON: {kind}",
     "lead": "Wszystkie wpisy (albo wybrane rodzaje) jako jeden dokument — kopia zapasowa, przeniesienie, praca z AI. Import zmienia istniejące wpisy w miejscu i dodaje nowe; niczego nie usuwa.",
     "leadKind": "{kind} jako JSON — np. kilka książek naraz przygotowanych przez AI. Import przyjmuje też osoby i źródła, na które wskazują; istniejące wpisy zmienia w miejscu, niczego nie usuwa.",
@@ -133,7 +133,7 @@
   },
   "markup": {
     "unreadable": "[odwołanie niedostępne]",
-    "infoTitle": "Zdaje sprawę ze źródła: wskazuje dzieło, cytat albo osobę z Biblioteki i nie opiera się na innej wypowiedzi.",
+    "infoTitle": "Zdaje sprawę ze źródła: wskazuje dzieło, cytat albo osobę z części Bibliotheca i nie opiera się na innej wypowiedzi.",
     "interpTitle": "Własna myśl, porównanie albo synteza — opiera się na innej wypowiedzi albo nie wskazuje żadnego źródła.",
     "info": "Informacja",
     "interp": "Interpretacja",
@@ -159,7 +159,7 @@
     "values": "Wartości",
     "look": "Wygląd",
     "contribution": "Propozycja",
-    "anchor": "Wejście z Biblioteki",
+    "anchor": "Wejście z części Bibliotheca",
     "reward": "Nagrody",
     "entry": "Wpis"
   },
@@ -183,7 +183,7 @@
       "id": "identyfikator bazy wiedzy",
       "choose": "— wybierz bazę wiedzy —",
       "none": "Nie masz jeszcze bazy wiedzy —",
-      "create": "załóż ją w Wiedzy",
+      "create": "załóż ją w części Lexicon",
       "first": "Najpierw wybierz bazę wiedzy.",
       "closed": "Nie możesz czytać tej bazy wiedzy."
     },
@@ -260,13 +260,13 @@
     "everyone": "wszyscy — obszar jest publiczny",
     "keyTaken": "Tam klucz „{from}” był już zajęty — wpis ma teraz klucz „{key}”. Stary zostaje przy wpisie, a teksty wskazują go stałym odnośnikiem, więc nic się nie zepsuło.",
     "moveFailed": "Nie udało się przenieść.",
-    "seenScriptorium": "Skryptorium „{name}”: {who}.",
-    "seenLibrary": "Biblioteka „{name}”: {who}.",
+    "seenScriptorium": "Scriptorium „{name}”: {who}.",
+    "seenLibrary": "Bibliotheca „{name}”: {who}.",
     "moveScriptorium": "Przenieś do innego skryptorium",
     "moveLibrary": "Przenieś do innego biblioteki",
     "moveLedeScriptorium": "Wpis zachowuje swój identyfikator — odwołania i osadzenia dalej działają. Zobaczą go ci, którzy widzą tamto skryptorium. Tak tekst staje się publiczny: w skryptorium obszaru publicznego.",
     "moveLedeLibrary": "Wpis zachowuje swój identyfikator — odwołania i osadzenia dalej działają. Zobaczą go ci, którzy widzą tamto miejsce.",
-    "targetScriptorium": "Skryptorium docelowe",
+    "targetScriptorium": "Scriptorium docelowe",
     "targetLibrary": "Biblioteka docelowa",
     "public": "publiczna",
     "forMembers": "dla członków obszaru",
@@ -349,13 +349,13 @@
   "knowledge": {
     "wholeWork": "całe dzieło",
     "inEdition": "{place} (w wydaniu: {edition})",
-    "title": "W Wiedzy",
-    "one": "W Wiedzy: {name} ›",
+    "title": "Lexicon",
+    "one": "Lexicon: {name} ›",
     "many": {
-      "one": "W Wiedzy: {count} wejście ↓",
-      "few": "W Wiedzy: {count} wejścia ↓",
-      "many": "W Wiedzy: {count} wejść ↓",
-      "other": "W Wiedzy: {count} wejścia ↓"
+      "one": "Lexicon: {count} wejście ↓",
+      "few": "Lexicon: {count} wejścia ↓",
+      "many": "Lexicon: {count} wejść ↓",
+      "other": "Lexicon: {count} wejścia ↓"
     }
   },
   "editor": {
@@ -468,7 +468,7 @@
   "join": {
     "same": "Biblioteki nie można połączyć z nią samą.",
     "title": "Połącz z inną biblioteką",
-    "hint": "Przenosi każdy wpis tej biblioteki — dzieła, cytaty, osoby, pełne teksty ze wszystkimi częściami — do wybranej biblioteki, każdy z jego identyfikatorem, więc każde odwołanie (cytaty, teksty, Skryptorium, bazy wiedzy) dalej na niego wskazuje. Dzieła na pewno te same (ten sam ISBN, ISMN albo DOI) zostają scalone; inne wydania pozostają osobnymi dziełami. Potem ta biblioteka jest pusta.",
+    "hint": "Przenosi każdy wpis tej biblioteki — dzieła, cytaty, osoby, pełne teksty ze wszystkimi częściami — do wybranej biblioteki, każdy z jego identyfikatorem, więc każde odwołanie (cytaty, teksty, Scriptorium, bazy wiedzy) dalej na niego wskazuje. Dzieła na pewno te same (ten sam ISBN, ISMN albo DOI) zostają scalone; inne wydania pozostają osobnymi dziełami. Potem ta biblioteka jest pusta.",
     "into": "Do",
     "choose": "— wybierz bibliotekę —",
     "understood": "Rozumiem: wszystkie wpisy ({count}) przejdą do „{name}”, którą czyta {who}.",

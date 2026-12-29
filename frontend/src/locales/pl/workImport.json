@@ -6,14 +6,14 @@
   "knowledgeNoBase": "Sekcja wiedzy: {why}",
   "knowledgeError": "Sekcja wiedzy („{base}”): {error}",
   "knowledgeHead": "Baza wiedzy „{base}”: {created} nowych wpisów, {changed} zmienionych, {kinds} nowych rodzajów, {docs} innych elementów",
-  "scriptoriumHead": "Skryptorium:",
+  "scriptoriumHead": "Scriptorium:",
   "inKnowledge": "Baza wiedzy: {text}",
   "knowledgeBlocked": "Baza wiedzy — zatrzyma zapis: {text}",
   "shortNames": "{count} nowych wpisów ma nazwy bez „/” ({names}): ponowny import tego dokumentu utworzyłby je jeszcze raz. Używaj trwałych nazw, np. @dzielo/termin.",
   "nothingSaved": "Nic nie zostało zapisane. {reason}",
   "knowledgeSaved": "Baza wiedzy „{base}” zapisana:",
-  "scriptoriumSaved": "Skryptorium:",
-  "description": "JEDEN IMPORT DLA OBU CZĘŚCI (sekcja knowledge)\n\nDokument \"recreatio/scriptorium\" może obok \"entries\" nieść sekcję \"knowledge\": wpisy bazy wiedzy dzieła (Cogita), których potrzebuje ten poziom — w treści kursu ({course}): \"kinds\" (opcjonalnie), \"entities\" [{\"ref\": \"@dzielo/termin\", \"kind\": \"Termin\", \"data\": {…}}], także dokumenty kursu. \"base\": baza wiedzy (id, jej trwała nazwa \"handle\" albo nazwa); bez niej pierwsza baza wiedzy projektu (pole projektu \"knowledge\").\n\n- Oznaczenia węzłów i całości (\"entry\": \"@dzielo/termin\") oraz odwołania fragmentów ({\"to\": \"entry\", \"target\": \"@dzielo/termin\"}) mogą wskazywać nowe wpisy przez ich \"ref\".\n- Jeden podgląd pokazuje obie części. Zapis: obie części w JEDNEJ transakcji — zapisują się obie albo żadna.\n- Nowym wpisom dawaj trwałe nazwy z „/” (@dzielo/termin): ponowny import je odnajdzie i zmieni w miejscu.\n- \"wholeWorld\" jest tu niedozwolone (usunęłoby resztę bazy); usunięcie wpisu: {\"ref\": \"@…\", \"remove\": true}.\n- Osobne formaty działają dalej: kurs w Wiedzy, dokument Skryptorium bez \"knowledge\" — i one też trzymają obie części w tym samym stanie (niżej).",
+  "scriptoriumSaved": "Scriptorium:",
+  "description": "JEDEN IMPORT DLA OBU CZĘŚCI (sekcja knowledge)\n\nDokument \"recreatio/scriptorium\" może obok \"entries\" nieść sekcję \"knowledge\": wpisy bazy wiedzy dzieła (Cogita), których potrzebuje ten poziom — w treści kursu ({course}): \"kinds\" (opcjonalnie), \"entities\" [{\"ref\": \"@dzielo/termin\", \"kind\": \"Termin\", \"data\": {…}}], także dokumenty kursu. \"base\": baza wiedzy (id, jej trwała nazwa \"handle\" albo nazwa); bez niej pierwsza baza wiedzy projektu (pole projektu \"knowledge\").\n\n- Oznaczenia węzłów i całości (\"entry\": \"@dzielo/termin\") oraz odwołania fragmentów ({\"to\": \"entry\", \"target\": \"@dzielo/termin\"}) mogą wskazywać nowe wpisy przez ich \"ref\".\n- Jeden podgląd pokazuje obie części. Zapis: obie części w JEDNEJ transakcji — zapisują się obie albo żadna.\n- Nowym wpisom dawaj trwałe nazwy z „/” (@dzielo/termin): ponowny import je odnajdzie i zmieni w miejscu.\n- \"wholeWorld\" jest tu niedozwolone (usunęłoby resztę bazy); usunięcie wpisu: {\"ref\": \"@…\", \"remove\": true}.\n- Osobne formaty działają dalej: kurs w części Lexicon, dokument Scriptorium bez \"knowledge\" — i one też trzymają obie części w tym samym stanie (niżej).",
   "savingTogether": "Zapisuję dzieło i bazę wiedzy „{base}” razem (jedna transakcja)…",
   "savedTogether": "Zapisano razem w jednej transakcji — dzieło i „{base}” są w tym samym stanie."
 }

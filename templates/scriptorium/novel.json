@@ -322,7 +322,7 @@
               "node",
               "text"
             ],
-            "says": "Węzeł struktury dzieła (rozdział, podrozdział) albo tekst, od którego ten opis obowiązuje. Puste: od początku. Wymaga, by baza miała Skryptorium wśród źródeł."
+            "says": "Węzeł struktury dzieła (rozdział, podrozdział) albo tekst, od którego ten opis obowiązuje. Puste: od początku. Wymaga, by baza miała Scriptorium wśród źródeł."
           },
           {
             "key": "do",

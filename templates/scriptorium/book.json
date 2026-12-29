@@ -30,7 +30,7 @@
     {
       "key": "source",
       "name": "Ze źródła",
-      "says": "Relacjonuje, co mówi źródło — z dziełem i miejscem w nim; sprawdzane z pełnym tekstem w Bibliotece.",
+      "says": "Relacjonuje, co mówi źródło — z dziełem i miejscem w nim; sprawdzane z pełnym tekstem w części Bibliotheca.",
       "color": "blue",
       "mark": "Q",
       "draft": "yes",
@@ -258,7 +258,7 @@
               "work"
             ],
             "locator": true,
-            "says": "Skąd pochodzi definicja: dzieło z Biblioteki i miejsce w nim (strona, numer, werset). Puste: własna definicja dzieła."
+            "says": "Skąd pochodzi definicja: dzieło z części Bibliotheca i miejsce w nim (strona, numer, werset). Puste: własna definicja dzieła."
           },
           {
             "key": "wymaga",
@@ -330,7 +330,7 @@
               "work"
             ],
             "locator": true,
-            "says": "Skąd pochodzi teza: dzieło z Biblioteki i miejsce w nim. Puste: własna teza autora."
+            "says": "Skąd pochodzi teza: dzieło z części Bibliotheca i miejsce w nim. Puste: własna teza autora."
           },
           {
             "key": "wymaga",
@@ -423,7 +423,7 @@
               "node",
               "text"
             ],
-            "says": "Węzeł struktury dzieła (rozdział, podrozdział) albo tekst, od którego ten opis obowiązuje. Puste: od początku. Wymaga, by baza miała Skryptorium wśród źródeł."
+            "says": "Węzeł struktury dzieła (rozdział, podrozdział) albo tekst, od którego ten opis obowiązuje. Puste: od początku. Wymaga, by baza miała Scriptorium wśród źródeł."
           },
           {
             "key": "do",

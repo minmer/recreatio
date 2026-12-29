@@ -2,7 +2,7 @@
   "view": {
     "noKey": "Without a key in this tab the library is locked — sign in again or unlock your key.",
     "loadFailed": "Could not load the libraries.",
-    "isKnowledge": "This is a knowledge base — it is in Knowledge.",
+    "isKnowledge": "This is a knowledge base — it is in Lexicon.",
     "isScriptorium": "This is a scriptorium — texts, deliveries and projects.",
     "openKnowledge": "Open it",
     "openScriptorium": "Open it",
@@ -14,8 +14,8 @@
     "createFailed": "Could not create the library.",
     "onlyYou": "only you",
     "area": "area",
-    "title": "Library",
-    "lede": "Sources, quotes and their authors — one place for every reference. You write texts in the Scriptorium and arrange knowledge (comments, people, places, events) in Knowledge; both cite from here. Everything is encrypted in the browser. Every area has its library: the area's members see it, and when the area is public — everyone. You work with all of them at once: references and search reach every library you can see.",
+    "title": "Bibliotheca",
+    "lede": "Sources, quotes and their authors — one place for every reference. You write texts in the Scriptorium and arrange knowledge (comments, people, places, events) in Lexicon; both cite from here. Everything is encrypted in the browser. Every area has its library: the area's members see it, and when the area is public — everyone. You work with all of them at once: references and search reach every library you can see.",
     "entries": {
       "one": "{count} entry",
       "other": "{count} entries"
@@ -39,12 +39,12 @@
       "one": "{count} entry is sealed with a key you do not have.",
       "other": "{count} entries are sealed with a key you do not have."
     },
-    "sections": "Library sections",
+    "sections": "Bibliotheca sections",
     "map": "Map",
     "json": "Import / export",
     "settings": "Settings",
     "old": "Old entries",
-    "oldWhere": "Texts, deliveries and projects are now in the Scriptorium; comments are a kind in Knowledge."
+    "oldWhere": "Texts, deliveries and projects are now in the Scriptorium; comments are a kind in Lexicon."
   },
   "search": {
     "placeholder": "Search the whole library — title, author, part of a quote, ISBN, number…",
@@ -105,7 +105,7 @@
   },
   "json": {
     "what": "What to export",
-    "summary": "Library JSON — export and import",
+    "summary": "Bibliotheca JSON — export and import",
     "summaryKind": "JSON import / export: {kind}",
     "lead": "All entries (or chosen kinds) as one document — a backup, a move, work with AI. The import changes existing entries in place and adds new ones; it deletes nothing.",
     "leadKind": "{kind} as JSON — e.g. several books at once prepared by AI. The import also accepts the people and sources they point to; it changes existing entries in place and deletes nothing.",
@@ -119,7 +119,7 @@
   },
   "markup": {
     "unreadable": "[reference unavailable]",
-    "infoTitle": "Reports a source: points to a work, quote or person from the Library and does not rest on another statement.",
+    "infoTitle": "Reports a source: points to a work, quote or person from Bibliotheca and does not rest on another statement.",
     "interpTitle": "Your own thought, a comparison or synthesis — rests on another statement or points to no source.",
     "info": "Information",
     "interp": "Interpretation",
@@ -145,7 +145,7 @@
     "values": "Values",
     "look": "Appearance",
     "contribution": "Proposal",
-    "anchor": "Entry from the Library",
+    "anchor": "Entry from Bibliotheca",
     "reward": "Rewards",
     "entry": "Entry"
   },
@@ -169,7 +169,7 @@
       "id": "knowledge base id",
       "choose": "— choose a knowledge base —",
       "none": "You have no knowledge base yet —",
-      "create": "create one in Knowledge",
+      "create": "create one in Lexicon",
       "first": "Choose a knowledge base first.",
       "closed": "You cannot read this knowledge base."
     },
@@ -243,7 +243,7 @@
     "keyTaken": "There the key “{from}” was already taken — the entry now has the key “{key}”. The old one stays with the entry, and texts point to it by a fixed link, so nothing broke.",
     "moveFailed": "Could not move.",
     "seenScriptorium": "Scriptorium “{name}”: {who}.",
-    "seenLibrary": "Library “{name}”: {who}.",
+    "seenLibrary": "Bibliotheca “{name}”: {who}.",
     "moveScriptorium": "Move to another scriptorium",
     "moveLibrary": "Move to another library",
     "moveLedeScriptorium": "The entry keeps its id — references and embeds keep working. Those who see that scriptorium will see it. This is how a text becomes public: in the scriptorium of a public area.",
@@ -319,11 +319,11 @@
   "knowledge": {
     "wholeWork": "the whole work",
     "inEdition": "{place} (in the edition: {edition})",
-    "title": "In Knowledge",
-    "one": "In Knowledge: {name} ›",
+    "title": "In Lexicon",
+    "one": "In Lexicon: {name} ›",
     "many": {
-      "one": "In Knowledge: {count} entry ↓",
-      "other": "In Knowledge: {count} entries ↓"
+      "one": "In Lexicon: {count} entry ↓",
+      "other": "In Lexicon: {count} entries ↓"
     }
   },
   "editor": {

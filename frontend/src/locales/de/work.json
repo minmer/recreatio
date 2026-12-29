@@ -132,10 +132,10 @@
     "citationMissing": {
       "message": "{node} zitiert „{key}”, das es nicht gibt (oder das sich nicht öffnen lässt).",
       "why": "Ein Zitat ohne Ziel wird eine leere Fussnote.",
-      "fix": "Den Schlüssel berichtigen oder die Quelle in der Bibliothek anlegen."
+      "fix": "Den Schlüssel berichtigen oder die Quelle in der Bibliotheca anlegen."
     },
     "quoteMismatch": {
-      "message": "In {node} stimmt das Zitat „{quote}” nicht mit dem vollen Text in der Bibliothek überein.",
+      "message": "In {node} stimmt das Zitat „{quote}” nicht mit dem vollen Text in der Bibliotheca überein.",
       "why": "Ein Zitat muss genau sagen, was die Quelle sagt.",
       "fix": "Das Zitat nach dem vollen Text berichtigen."
     },
@@ -156,12 +156,12 @@
     },
     "forbidWhat": {
       "quote": "ein Zitat in Anführungszeichen",
-      "cite": "ein Zitat der Bibliothek [@…]"
+      "cite": "ein Zitat der Bibliotheca [@…]"
     },
     "passageSourceMissing": {
       "message": "In {node} nennt der Abschnitt „{passage}” ({kind}) keine Quelle.",
       "why": "Ein Abschnitt dieser Art berichtet, was eine Quelle sagt; ohne die Quelle kann der Leser es nicht prüfen, und Sie auch nicht.",
-      "fix": "Die Quelle mit Stelle angeben (ein Werk oder Zitat der Bibliothek) oder dem Abschnitt eine andere Art geben."
+      "fix": "Die Quelle mit Stelle angeben (ein Werk oder Zitat der Bibliotheca) oder dem Abschnitt eine andere Art geben."
     },
     "passageRefMissing": {
       "message": "In {node} braucht der Abschnitt „{passage}” ({kind}) einen Verweis auf {to}, hat aber keinen.",
@@ -174,9 +174,9 @@
       "fix": "Die Stelle ergänzen (z. B. „S. 12”, „Nr. 21”, „Joh 3,16”)."
     },
     "sourceNoFullText": {
-      "message": "In {node} zitiert der Abschnitt „{passage}” „{source}”, dessen voller Text nicht in der Bibliothek ist.",
+      "message": "In {node} zitiert der Abschnitt „{passage}” „{source}”, dessen voller Text nicht in der Bibliotheca ist.",
       "why": "Abschnitte dieser Art werden nebeneinander mit dem vollen Text verglichen; ohne ihn kann niemand vergleichen.",
-      "fix": "Den Text in der Bibliothek mit dem Import „Werk mit Text” hinzufügen und den Abschnitt damit vergleichen."
+      "fix": "Den Text in der Bibliotheca mit dem Import „Werk mit Text” hinzufügen und den Abschnitt damit vergleichen."
     },
     "passageSourceUnresolved": {
       "message": "In {node} verweist der Abschnitt „{passage}” auf {to} „{target}”, die sich nicht finden lässt.",
@@ -185,7 +185,7 @@
     },
     "placeNotFound": {
       "message": "In {node} steht die Stelle „{place}” von „{source}” nicht in dessen vollem Text.",
-      "why": "Der volle Text in der Bibliothek enthält diese Stelle nicht — vielleicht ein Tippfehler, eine andere Ausgabe oder ein noch nicht eingelesener Teil.",
+      "why": "Der volle Text in der Bibliotheca enthält diese Stelle nicht — vielleicht ein Tippfehler, eine andere Ausgabe oder ein noch nicht eingelesener Teil.",
       "fix": "Die Stelle berichtigen oder den fehlenden Teil des Textes einlesen."
     },
     "sourceOutOfScope": {

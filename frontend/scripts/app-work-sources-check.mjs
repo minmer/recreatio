@@ -169,10 +169,10 @@ const ctx = { store: look, project, work, lens: null, path: '', setPath: () => u
   ok(q.includes('Modlitwa jest rozmową z Bogiem.') && q.includes('Cytat, s. 168') && q.includes('Jezus z Nazaretu'), 'Quelle: Zitat mit Wortlaut, Seite und Werk');
   eq(resolveSource(look, '@ratzinger2007-1', '').workId, ratzinger.id, 'Quelle: ein Zitat führt zu seinem Werk');
   const w = render(SourcePane, { look, target: kkk.id, place: 'nr 2559' });
-  ok(w.includes('Katechizm Kościoła Katolickiego') && w.includes('nr 2559') && w.includes('Pełnego tekstu tego dzieła nie ma w Bibliotece'), 'Quelle: ohne vollen Text — Angabe mit Stelle und der Hinweis');
+  ok(w.includes('Katechizm Kościoła Katolickiego') && w.includes('nr 2559') && w.includes('Pełnego tekstu tego dzieła nie ma w części Bibliotheca'), 'Quelle: ohne vollen Text — Angabe mit Stelle und der Hinweis');
   ok(w.includes('Dodaj pełny tekst') && w.includes(`lib-1/${kkk.id}`), 'Quelle: der Weg, den Text hinzuzufügen (die Seite des Werks)');
   const x = render(SourcePane, { look, target: '@nieznane', place: 's. 3' });
-  ok(x.includes('Tego źródła nie ma w Bibliotece') && x.includes('Dodaj je w Bibliotece') && x.includes('library/lib-1/zrodla'), 'Quelle: ein Verweis, der nicht aufgeht, und wo man ihn hinzufügt');
+  ok(x.includes('Tego źródła nie ma w części Bibliotheca') && x.includes('Dodaj je w części Bibliotheca') && x.includes('library/lib-1/zrodla'), 'Quelle: ein Verweis, der nicht aufgeht, und wo man ihn hinzufügt');
 }
 
 /* == 4. Arten, Urteil, Speichern ===================================================================== */
