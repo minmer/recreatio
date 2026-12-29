@@ -1,0 +1,17 @@
+{
+  "says": "Made by scripts/app-review-check.mjs --write. Read there and by backend/Api.Tests/ReviewChecks.cs. The keys are only for this file.",
+  "library": "0193f0aa-1111-7222-8333-444455556666",
+  "note": "0193f0aa-aaaa-7bbb-8ccc-ddddeeeeffff",
+  "key": "QZfhOnDyT5qUBa_Zwgz2AXJVLqIaVqjySmbavCsgos4",
+  "slotKey": "_9pzP0R2SyvhRdhd5BZchFhiixSIw6a2egQUD__I3Vo",
+  "keyAad": "review:key-3:0193f0aa-1111-7222-8333-444455556666:review_key:1",
+  "noteAad": "review:note-0193f0aa-1111-7222-8333-444455556666:0193f0aa-aaaa-7bbb-8ccc-ddddeeeeffff:review_note:1",
+  "partAad": "ai:review:0193f0aa-1111-7222-8333-444455556666:review_part:1",
+  "slots": {
+    "0193f0aa-1111-7222-8333-444455556666:17": "9AriHVlJXk3xg6IsxZ5QFTSqCnmbesa17bY5eHuRSvw",
+    "0193f0aa-1111-7222-8333-444455556666": "TY_Gc489QdrqTvzKRno6ZyDx6EikVqljEgKL5WqcV4U",
+    "ąę": "X5LwObBkc9GnumTcPJvwmArCRXiQrRI0bbNZq8c-Ra8"
+  },
+  "text": "Zażółć gęślą jaźń – „so“ 🙂",
+  "sealedNote": "UkMBAeWJ99gB27lZE7xU0O_i4yzv9FzR925SxyaYHtzWLvjsILz33oZxyYLyxdE4hW8Q8QHT3m2oWv-lHxVaZOi1Ytj-4CLf2-UMxW_DB4uHfUnG8_-umxOY1fJ4mu6o7w1OMAyG5F7PnVjARpaUwY4fMvmQ9ifdo2Fe50d7d89OHQyiYpW9EeGUs2hvcJDBn_1hm9kffh3Xx3z4a4lf-ucser1pVsOB9I5nmAD_MMvD1VQCLPxwU9AlJrdgO0AI8M6Sx703bkvEjwsg5UCATe7nfXC8Vm3NoMAFWyNL26Ovy16DScmDRt3wHIzxhONTs5nG5nJcF-J9blnZ4iElp74K6RtufKfCaqM5WJt47ZE32OZjbDbAaSzZa7wZmQR9oQjUH9DCLwOAl5LFkI4L4iYMqafy-hOrm8VbyE5AttpAFyhTJIp7_NUXcAzllltjbE1r5Ns3jxHpccNM4cQ9FXuPsJq2tlW5fBRdWX-FtJO2BHAB59UpoHCT"
+}

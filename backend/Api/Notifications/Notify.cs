@@ -434,7 +434,7 @@ public static partial class Notify
                 SELECT DISTINCT TOP 20 m.scope_id FROM app.certificate m
                 WHERE m.scope_kind = N'area' AND m.capability IN (N'admin', N'certify')
                   AND m.revoked_at IS NULL AND m.expires_at > @now AND m.subject_role_id IN ({names})
-                  AND EXISTS ({Area.DueMemberships("m.scope_id")});
+                  AND (EXISTS ({Area.DueMemberships("m.scope_id")}) {await AiAccess.DueKeysSqlAsync(connection, "m", ct)});
                 """, connection);
             cmd.Parameters.AddWithValue("@now", now);
             cmd.Parameters.AddWithValue("@due", now + Area.RenewBefore);

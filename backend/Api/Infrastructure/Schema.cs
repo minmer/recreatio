@@ -178,4 +178,34 @@ internal static class Schema
         if (Library.AllowsOrbis(await cmd.ExecuteScalarAsync(ct) as string)) orbis = true;
         return orbis;
     }
+
+    private static volatile bool review;
+
+    /// <summary>
+    /// 0168 — is there a review log? All of the migration or nothing. A no is not kept (one cheap question to the catalogue), so
+    /// everything works as before until the migration has run, and right after it.
+    /// </summary>
+    internal static async Task<bool> ReviewAsync(SqlConnection connection, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        if (review) return true;
+        await using var cmd = new SqlCommand("""
+            SELECT CASE WHEN OBJECT_ID(N'app.review_key', N'U') IS NOT NULL
+                         AND OBJECT_ID(N'app.review_note', N'U') IS NOT NULL
+                         AND OBJECT_ID(N'app.tr_review_note_only_added', N'TR') IS NOT NULL
+                         AND OBJECT_ID(N'app.review_hold', N'U') IS NOT NULL
+                         AND COL_LENGTH(N'app.ai_mcp_link', N'may_review') IS NOT NULL
+                         AND COL_LENGTH(N'app.ai_access_part', N'review_rests') IS NOT NULL
+                         AND COL_LENGTH(N'app.ai_access', N'key_before') IS NOT NULL
+                        THEN 1 ELSE 0 END;
+            """, connection, tx);
+        if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) review = true;
+        return review;
+    }
+
+    internal static async Task<bool> ReviewAsync(Db db, CancellationToken ct)
+    {
+        if (review) return true;
+        await using var connection = await db.OpenAsync(ct);
+        return await ReviewAsync(connection, ct);
+    }
 }

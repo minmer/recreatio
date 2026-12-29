@@ -4,7 +4,8 @@
 
 - **The website alone may be deployed now.** It works with the present service and database. New for everybody: the five parts stand together under "Cogita" in the menu, with the names Bibliotheca, Lexicon, Orbis, Scriptorium, Cantorium; "Earlier worlds" stands below the Lexicon. All old addresses still lead to the same places.
 - **The service** may be deployed before or after the migration. It then answers `/workspace/library/features` and can remove many files at once. Nothing else changes for people.
-- **Migration 0167** (only adds the collection kind `orbis`) is needed before the first Orbis world can be made. Suggested order: migration, service, website.
+- **Migration 0167** (only adds the collection kind `orbis`) is needed before the first Orbis world can be made. **Migration 0168** (review log, only adds) belongs to the service of this state; without it the service works as before and offers no review log. Suggested order: migrations, service, website.
+- **The service no longer writes the contents of tool calls of assistants into its log file.** The library behind them did that until now. Log files written so far on the server may still hold such lines: delete them once after deploying.
 - **Switch:** Orbis is hidden. The operator turns it on under Account → This device → "Orbis", for this device only. Behind it one can already make a world, learn, conquer and repeat; importing through a page and editing are still missing there. **Do not make real worlds with it yet:** an independent review found faults (old covers after a change in the base, two tabs without an account, an older state after a restored backup); they are being put right before the switch goes.
 
 ## Where things stand
@@ -18,7 +19,7 @@
 | 4 Sample region from import to repetition | done in the real app against LocalDB: `templates/orbis/sample/` imported (two layers), learned, conquered, repeated, exported |
 | 5 Map, tower, arena, tree, repetition | built, last corrections; the author side is built, not yet joined |
 | 6 Lexicon and connections | built, being joined |
-| 7 Review log and AI access | being built (contract: [REVIEW-LOG.md](REVIEW-LOG.md)) |
+| 7 Review log and AI access | service done (0168); the website part is being joined (contract: [REVIEW-LOG.md](REVIEW-LOG.md)) |
 | 8 Transfer | being built |
 | 9 Cleaning up, guides, final check | — |
 

@@ -26,6 +26,9 @@ public sealed partial class AiMcpTools
     /// <summary>Nur lesen — jede Freigabe, jeder Bereich, jeder Zbiór.</summary>
     public static readonly IReadOnlyList<string> ReadOnlyPermissions = ["read"];
 
+    /// <summary>0168 — read, and write into the review log of the area (<c>review_*</c>); the content still never changes from here.</summary>
+    public static readonly IReadOnlyList<string> ReviewPermissions = ["read", "review"];
+
     /// <summary>
     /// DER BAUM aus den Ketten nach oben (je Bereich seine Vorfahren, der nächste zuerst): der Elternteil ist der
     /// nächste FREIGEGEBENE Vorfahr, die Tiefe die Zahl der freigegebenen Vorfahren. Ohne Datenbank prüfbar.
@@ -116,7 +119,7 @@ public sealed partial class AiMcpTools
                 var worlds = p.Part == "knowledge"
                     ? WorldsShown(o, p).Select(w => new CollectionRelation("linksToBase", w.Handle, w.Id, w.Name, w.Shared == true)).ToList()
                     : [];
-                return new AccessCollection(Ids.ToText(library), p.Name, p.Part, AiAccess.PartLabel(p.Part), true, p.Items.Count, p.MadeAt, p.Current,
+                return new AccessCollection(Ids.ToText(library), p.Name, p.Part, AiAccess.PartLabel(p.Part), true, p.Part == "orbis" ? AiOrbisTools.TowersIn(p) : p.Items.Count, p.MadeAt, p.Current,
                     p.Part == "knowledge" ? p.Handle : null, worlds);
             }
             return new AccessCollection(Ids.ToText(library), AiAccess.PartLabel(kind), kind, AiAccess.PartLabel(kind), false, 0, null, null, null, []);
@@ -127,7 +130,8 @@ public sealed partial class AiMcpTools
             var node = tree[g.Key];
             var first = g.OrderByDescending(l => l.Expires).First();
             return new AccessArea(Ids.ToText(g.Key), first.Name, node.Parent is Guid parent ? Ids.ToText(parent) : null, node.Depth,
-                node.Children.Select(Ids.ToText).ToList(), first.Expires.ToString("O"), g.Any(l => l.Whole), ReadOnlyPermissions,
+                node.Children.Select(Ids.ToText).ToList(), first.Expires.ToString("O"), g.Any(l => l.Whole),
+                connection?.Review.Any(r => g.Any(l => l.Access == r.Access)) == true ? ReviewPermissions : ReadOnlyPermissions,
                 libraries.Where(l => l.Value.Area == g.Key).Select(l => CollectionOf(l.Key, l.Value.Kind))
                     .OrderBy(c => c.Part switch { "books" => 0, "writing" => 1, "studio" => 3, _ => 2 }).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
         }).OrderBy(a => a.Depth).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();

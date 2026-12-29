@@ -19,8 +19,13 @@ public sealed class ApiErrorMiddleware(RequestDelegate next, ILogger<ApiErrorMid
             var route = (context.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint)?.RoutePattern.RawText;
             var fault = ServiceFault.Of(exception);
             var nothingSaved = ServiceFault.NothingSaved(context);
-            logger.LogError(exception, "API request failed. TraceId: {TraceId}; endpoint: {Endpoint}; fault: {Fault}; nothing saved: {NothingSaved}",
-                context.TraceIdentifier, route ?? "unknown", fault?.Code ?? "unknown", nothingSaved);
+            // 2026-12-29 — where an assistant calls, what an exception says may hold its words or somebody's content: only its kind.
+            if (AiMcpLog.Speaks(context.Request.Path))
+                logger.LogError("API request failed. TraceId: {TraceId}; endpoint: {Endpoint}; fault: {Fault}; kind: {Kind}",
+                    context.TraceIdentifier, route ?? "unknown", fault?.Code ?? "unknown", AiMcpLog.Kind(exception));
+            else
+                logger.LogError(exception, "API request failed. TraceId: {TraceId}; endpoint: {Endpoint}; fault: {Fault}; nothing saved: {NothingSaved}",
+                    context.TraceIdentifier, route ?? "unknown", fault?.Code ?? "unknown", nothingSaved);
 
             // Do not Clear(): that would also remove CORS headers and callbacks.
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
@@ -33,6 +38,12 @@ public sealed class ApiErrorMiddleware(RequestDelegate next, ILogger<ApiErrorMid
                 code = fault?.Code,
                 nothingSaved
             }, context.RequestAborted);
+        }
+        // 2026-12-29 — an answer to an assistant has begun already: the server would write the exception with its message, so it ends here.
+        catch (Exception exception) when (AiMcpLog.Speaks(context.Request.Path))
+        {
+            logger.LogError("API answer broke off. TraceId: {TraceId}; kind: {Kind}", context.TraceIdentifier, AiMcpLog.Kind(exception));
+            context.Abort();
         }
     }
 }

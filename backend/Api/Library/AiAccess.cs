@@ -41,6 +41,10 @@ public static partial class AiAccess
     private const int MaxEnvelope = 400;
     private const long MaxSnapshot = 32L * 1024 * 1024;
 
+    /// <summary>The kinds of collections a link may show, for SQL. 2026-12-29 (0168) — also the layers of Orbis (never `notes`).</summary>
+    private static async Task<string> PartKindsAsync(SqlConnection connection, SqlTransaction? tx, CancellationToken ct) =>
+        "N'books', N'writing', N'knowledge', N'liturgy', N'studio'" + (await Schema.ReviewAsync(connection, ct, tx) ? ", N'orbis'" : "");
+
     /// <summary>Wie lange ein Link gilt — wählbar beim Anlegen und Verlängern.</summary>
     public static readonly int[] DayChoices = [7, 30, 90, 365];
 
@@ -61,6 +65,9 @@ public static partial class AiAccess
         app.MapPut("/workspace/area/{areaId:guid}/ai-access/{id:guid}/part/{libraryId:guid}", UploadAsync);
         /* 2026-11-22 (0145) — die Stücke der vollständigen Texte (AiAccess.TextObjects.cs). */
         MapTextObjects(app);
+        /* 2026-12-29 (0168) — what a reviewing assistant needs (AiAccess.Review.cs); a new key for a link after somebody left (AiAccess.Renew.cs). */
+        MapReviewPart(app);
+        app.MapPost("/workspace/area/{areaId:guid}/ai-access/{id:guid}/renew", RenewKeyAsync);
 
         /* Der Assistent — mit dem Link statt einer Sitzung, nur GET (AiAccess.Read.cs). */
         MapRead(app);
@@ -94,7 +101,7 @@ public static partial class AiAccess
             INSERT INTO app.ai_access_part (access_id, library_id)
             SELECT a.id, l.id
             FROM app.ai_access a
-            JOIN app.library l ON l.area_id = a.area_id AND l.kind IN (N'books', N'writing', N'knowledge', N'liturgy', N'studio')
+            JOIN app.library l ON l.area_id = a.area_id AND l.kind IN ({await PartKindsAsync(connection, tx, ct)})
             WHERE a.area_id = @area AND a.whole_area = 1
               AND NOT EXISTS (SELECT 1 FROM app.ai_access_part p WHERE p.access_id = a.id AND p.library_id = l.id)
               AND (SELECT COUNT(*) FROM app.ai_access_part c WHERE c.access_id = a.id) < {MaxParts};
@@ -115,7 +122,7 @@ public static partial class AiAccess
     {
         var out_ = new List<Guid>();
         await using var cmd = new SqlCommand($"""
-            SELECT TOP ({MaxParts}) id FROM app.library WHERE area_id = @area AND kind IN (N'books', N'writing', N'knowledge', N'liturgy', N'studio') ORDER BY created_at;
+            SELECT TOP ({MaxParts}) id FROM app.library WHERE area_id = @area AND kind IN ({await PartKindsAsync(connection, tx, ct)}) ORDER BY created_at;
             """, connection, tx);
         cmd.Parameters.AddWithValue("@area", areaId);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -261,7 +268,7 @@ public static partial class AiAccess
     {
         var names = string.Join(", ", ids.Select((_, i) => $"@l{i}"));
         await using var cmd = new SqlCommand($"""
-            SELECT COUNT(*) FROM app.library WHERE area_id = @area AND kind IN (N'books', N'writing', N'knowledge', N'liturgy', N'studio') AND id IN ({names});
+            SELECT COUNT(*) FROM app.library WHERE area_id = @area AND kind IN ({await PartKindsAsync(connection, tx, ct)}) AND id IN ({names});
             """, connection, tx);
         cmd.Parameters.AddWithValue("@area", areaId);
         for (var i = 0; i < ids.Count; i++) cmd.Parameters.AddWithValue($"@l{i}", ids[i]);
@@ -283,6 +290,8 @@ public static partial class AiAccess
         await TidyAsync(connection, areaId, ctx.RequestAborted);
         /* 2026-10-24 (0128) — was inzwischen in den Bereich kam, gehört zu den Links, die ihm folgen. */
         await FollowAreaAsync(connection, null, areaId, ctx.RequestAborted);
+        /* 0168 — a link that ran out, or whose reviewers lead no more, loses the review keys here too. */
+        await DropReviewPartsAsync(connection, ctx.RequestAborted);
         var hasWhole = await HasWholeAreaAsync(connection, null, ctx.RequestAborted);
 
         var rows = new List<(Guid Id, Guid Creator, int? Epoch, byte[]? KeySealed, byte[]? TokenSealed, bool Ready, DateTimeOffset Created, DateTimeOffset Expires, DateTimeOffset? Used, int Uses, bool Whole)>();
@@ -301,6 +310,9 @@ public static partial class AiAccess
                     reader.GetDateTimeOffset(6), reader.GetDateTimeOffset(7), reader.IsDBNull(8) ? null : reader.GetDateTimeOffset(8), reader.GetInt32(9), reader.GetBoolean(10)));
             }
         }
+
+        /* 0168 — which links an assistant may review through, and from which state the review parts are. */
+        var (reviewing, reviewFrom) = await ReviewStateAsync(connection, areaId, ctx.RequestAborted);
 
         var parts = new List<(Guid Access, Guid Library, string Kind, string? Made, DateTimeOffset? MadeAt, int? Entries, long? Bytes, string Mark)>();
         if (rows.Count > 0)
@@ -345,6 +357,7 @@ public static partial class AiAccess
                 creatorLeads = leading[r.Creator],
                 works = r.Ready && r.Expires > now && leading[r.Creator],
                 wholeArea = r.Whole,
+                review = reviewing.Contains(r.Id),
                 epoch = r.Epoch,
                 keySealed = allowed.Value.Writes && r.KeySealed is not null ? Base64Url.Encode(r.KeySealed) : null,
                 tokenSealed = allowed.Value.Leads && r.TokenSealed is not null ? Base64Url.Encode(r.TokenSealed) : null,
@@ -357,11 +370,14 @@ public static partial class AiAccess
                     madeAt = p.MadeAt,
                     entries = p.Entries,
                     bytes = p.Bytes,
-                    fresh = p.Made is not null && MarkBase(p.Made) == p.Mark
+                    fresh = p.Made is not null && MarkBase(p.Made) == p.Mark,
+                    reviewFrom = reviewFrom.GetValueOrDefault((r.Id, p.Library)).Mark,
+                    reviewRests = allowed.Value.Writes && reviewFrom.GetValueOrDefault((r.Id, p.Library)).Rests is byte[] rests ? Base64Url.Encode(rests) : null
                 })
             }),
             writes = allowed.Value.Writes,
             leads = allowed.Value.Leads,
+            currentEpoch = allowed.Value.CurrentEpoch,
             limit = MaxPerArea,
             days = DayChoices
         });
@@ -549,24 +565,10 @@ public static partial class AiAccess
         }
 
         /* Zur Probe öffnen; behalten wird nur die Kennung des Schlüssels. */
-        byte[] keyId;
-        var linkKey = LinkKey(token, id);
-        byte[]? key = null;
-        try
-        {
-            key = Crypto.Open(linkKey, WrapAad(id), keyWrapped);
-            if (key.Length != Crypto.KeySize) throw new DecryptException(DecryptError.Malformed, "Kein Schlüssel.");
-            keyId = Crypto.KeyId(key);
-        }
-        catch (DecryptException)
+        if (KeyIdOf(token, id, keyWrapped) is not byte[] keyId)
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Klucz nie pasuje do linku — utwórz link jeszcze raz.");
             return;
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(linkKey);
-            if (key is not null) CryptographicOperations.ZeroMemory(key);
         }
 
         /* Die beiden Hüllen unter dem Bereichsschlüssel öffnet der Dienst nicht — er prüft nur, dass es Hüllen sind. */
@@ -770,18 +772,20 @@ public static partial class AiAccess
         }
 
         var now = DateTimeOffset.UtcNow;
-        await using (var update = new SqlCommand("""
+        await using (var update = new SqlCommand($"""
             UPDATE app.ai_access_part SET snapshot = @snapshot, mark = @mark, entries = @entries, made_at = @now
-             WHERE access_id = @id AND library_id = @library;
+             WHERE access_id = @id AND library_id = @library AND {NowSql};
             """, connection))
         {
+            update.Parameters.Add("@now_key", SqlDbType.VarBinary, 16).Value = keyId;
             update.Parameters.AddWithValue("@id", id);
             update.Parameters.AddWithValue("@library", libraryId);
             update.Parameters.AddBlob("@snapshot", blob);
             update.Parameters.Add("@mark", SqlDbType.VarChar, 120).Value = mark!;
             update.Parameters.AddWithValue("@entries", count);
             update.Parameters.AddWithValue("@now", now);
-            await update.ExecuteNonQueryAsync(ctx.RequestAborted);
+            /* 2026-12-29 — asked in the same statement: after somebody left, nothing new under a key they know (AiAccess.Renew.cs). */
+            if (await update.ExecuteNonQueryAsync(ctx.RequestAborted) == 0) { await Waits(ctx); return; }
         }
 
         await ctx.Response.WriteAsJsonAsync(new { libraryId = Ids.ToText(libraryId), madeAt = now, bytes = size });

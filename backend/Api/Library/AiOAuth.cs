@@ -287,7 +287,8 @@ public static class AiOAuth
         });
     }
 
-    public sealed record ApproveRequest(string? Grant, string[]? Secrets);
+    /// <param name="Review">0168 — those of <paramref name="Secrets"/> through which the assistant may also write into the review log.</param>
+    public sealed record ApproveRequest(string? Grant, string[]? Secrets, string[]? Review = null);
 
     /// <summary>
     /// ZUSTIMMEN — die Links, die der Mensch wählte (ihre Geheimnisse hat sein Browser geöffnet). Jeder
@@ -306,12 +307,15 @@ public static class AiOAuth
         var grant = await GrantAsync(connection, "id = @id AND approved_at IS NULL", p => p.AddWithValue("@id", id), ctx.RequestAborted);
         if (grant is null) return Results.Json(new { error = "Ta prośba o połączenie wygasła — zacznij od nowa w aplikacji asystenta." }, statusCode: 404);
 
+        var reviewSecrets = (body.Review ?? []).Select(AiAccess.TokenOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var review = new HashSet<Guid>();
         var links = new List<(Guid AccessId, string Secret)>();
         foreach (var secret in secrets)
         {
             if (await AiMcpConnections.LinkOfLeaderAsync(db, connection, who.Value.AccountId, secret, ctx.RequestAborted) is not Guid accessId)
                 return Results.Json(new { error = "Jeden z wybranych linków nie działa albo nie prowadzisz jego obszaru." }, statusCode: 403);
             links.Add((accessId, secret));
+            if (reviewSecrets.Contains(secret)) review.Add(accessId);
         }
 
         /*
@@ -321,7 +325,7 @@ public static class AiOAuth
         var payload = secrets;
         if (await AiMcpConnections.ReadyAsync(connection, ctx.RequestAborted))
         {
-            var (_, token) = await AiMcpConnections.CreateAsync(connection, who.Value.AccountId, grant.ClientId, grant.ClientName, links, ctx.RequestAborted);
+            var (_, token) = await AiMcpConnections.CreateAsync(connection, who.Value.AccountId, grant.ClientId, grant.ClientName, links, ctx.RequestAborted, review);
             payload = [token];
         }
 

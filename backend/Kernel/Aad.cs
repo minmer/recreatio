@@ -540,7 +540,16 @@ public enum Field
     /// second for the signing key. Only the browser seals and opens them.
     /// </summary>
     RoleGrantHeld,
-    RoleGrantSignHeld
+    RoleGrantSignHeld,
+
+    /// <summary>
+    /// 0168 — the review log of a collection (<c>review/</c> in the browser): its key under the area key, one record under that
+    /// key, and what a reviewing assistant needs under the snapshot key C of its link. The service opens the last two only
+    /// while a call carries the token.
+    /// </summary>
+    ReviewKey,
+    ReviewNote,
+    ReviewPart
 }
 
 /// <summary>
@@ -763,6 +772,9 @@ public readonly record struct Aad
         Field.AccountOwnMaster        => "own_master",
         Field.RoleGrantHeld           => "grant_held",
         Field.RoleGrantSignHeld       => "grant_sign_held",
+        Field.ReviewKey               => "review_key",
+        Field.ReviewNote              => "review_note",
+        Field.ReviewPart              => "review_part",
         _ => throw new ArgumentOutOfRangeException(nameof(f))
     };
 }

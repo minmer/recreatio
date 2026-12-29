@@ -46,6 +46,8 @@ public static class AiMcpConnections
         app.MapDelete("/workspace/ai-connections/{id:guid}", RevokeAsync);
         app.MapPost("/workspace/ai-connections/{id:guid}/links", AddAsync);
         app.MapDelete("/workspace/ai-connections/{id:guid}/links/{accessId:guid}", RemoveAsync);
+        /* 2026-12-29 (0168) — may the assistant write into the review log of this area? */
+        app.MapPost("/workspace/ai-connections/{id:guid}/links/{accessId:guid}/review", ReviewAsync);
     }
 
     /* -- Etiketten ------------------------------------------------------------------------------ */
@@ -129,7 +131,7 @@ public static class AiMcpConnections
             WHERE expires_at < SYSDATETIMEOFFSET()
                OR (claimed_at IS NULL AND created_at < DATEADD(hour, -1, SYSDATETIMEOFFSET()));
             """, connection);
-        await cmd.ExecuteNonQueryAsync(ct);
+        if (await cmd.ExecuteNonQueryAsync(ct) > 0) await AiAccess.DropReviewPartsAsync(connection, ct);
     }
 
     /* -- Anlegen (bei der Zustimmung, AiOAuth.ApproveAsync) ------------------------------------ */
@@ -157,7 +159,7 @@ public static class AiMcpConnections
     /// versiegelt unter dem OAuth-Code weiter. Zurück: Kennung und Token.
     /// </summary>
     internal static async Task<(Guid Id, string Token)> CreateAsync(SqlConnection connection, Guid account, string clientId, string clientName,
-        IReadOnlyList<(Guid AccessId, string Secret)> links, CancellationToken ct)
+        IReadOnlyList<(Guid AccessId, string Secret)> links, CancellationToken ct, IReadOnlyCollection<Guid>? review = null)
     {
         await TidyAsync(connection, ct);
         var id = Ids.NewId(DateTimeOffset.UtcNow);
@@ -183,8 +185,20 @@ public static class AiMcpConnections
         }
         foreach (var (accessId, linkSecret) in links.DistinctBy(l => l.AccessId))
             await PutLinkAsync(connection, tx, id, publicKey, accessId, linkSecret, ct);
+        if (review is { Count: > 0 } && await Schema.ReviewAsync(connection, ct, tx))
+            foreach (var accessId in review) await MayReviewAsync(connection, tx, id, accessId, true, ct);
         await tx.CommitAsync(ct);
         return (id, Prefix + secret);
+    }
+
+    /// <summary>0168 — the right to review through one link of a connection: given or taken back. False: there is no such link.</summary>
+    private static async Task<bool> MayReviewAsync(SqlConnection connection, SqlTransaction? tx, Guid id, Guid accessId, bool allowed, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("UPDATE app.ai_mcp_link SET may_review = @allowed WHERE connection_id = @id AND access_id = @access;", connection, tx);
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.Parameters.AddWithValue("@access", accessId);
+        cmd.Parameters.AddWithValue("@allowed", allowed);
+        return await cmd.ExecuteNonQueryAsync(ct) > 0;
     }
 
     private static async Task PutLinkAsync(SqlConnection connection, SqlTransaction? tx, Guid id, byte[] publicKey, Guid accessId, string linkSecret, CancellationToken ct)
@@ -218,7 +232,9 @@ public static class AiMcpConnections
 
     /* -- Öffnen (bei jeder MCP-Anfrage, AiMcp.GateAsync) ------------------------------------------ */
 
-    public sealed record Opened(Guid Id, Guid Owner, DateTimeOffset Expires, List<string> Secrets);
+    /// <param name="Client">0168 — the name of the assistant.</param>
+    /// <param name="Review">0168 — the links among <paramref name="Secrets"/> through which it may review.</param>
+    public sealed record Opened(Guid Id, Guid Owner, DateTimeOffset Expires, List<string> Secrets, string Client, List<(Guid Access, string Secret)> Review);
 
     /// <summary>
     /// DIE VERBINDUNG HINTER EINEM TOKEN, mit den Geheimnissen der Links, die gerade gelten — jeder
@@ -234,8 +250,9 @@ public static class AiMcpConnections
         Guid id, owner;
         DateTimeOffset expires;
         byte[] privateSealed;
+        string client;
         await using (var cmd = new SqlCommand("""
-            SELECT id, account_id, expires_at, private_sealed FROM app.ai_mcp_connection
+            SELECT id, account_id, expires_at, private_sealed, client_name FROM app.ai_mcp_connection
             WHERE token_sha256 = @hash AND claimed_at IS NOT NULL AND expires_at > SYSDATETIMEOFFSET();
             """, connection))
         {
@@ -246,46 +263,57 @@ public static class AiMcpConnections
             owner = reader.GetGuid(1);
             expires = reader.GetDateTimeOffset(2);
             privateSealed = (byte[])reader[3];
+            client = reader.GetString(4);
         }
 
-        var links = new List<(Guid Access, Guid Area, byte[] Wrapped)>();
-        await using (var cmd = new SqlCommand("""
-            SELECT l.access_id, a.area_id, l.secret_wrapped FROM app.ai_mcp_link l
+        var hasReview = await Schema.ReviewAsync(connection, ct);
+        var links = new List<(Guid Access, Guid Area, byte[] Wrapped, bool Review)>();
+        await using (var cmd = new SqlCommand($"""
+            SELECT l.access_id, a.area_id, l.secret_wrapped, {(hasReview ? "l.may_review" : "CAST(0 AS bit)")} FROM app.ai_mcp_link l
             JOIN app.ai_access a ON a.id = l.access_id
             WHERE l.connection_id = @id ORDER BY l.added_at;
             """, connection))
         {
             cmd.Parameters.AddWithValue("@id", id);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) links.Add((reader.GetGuid(0), reader.GetGuid(1), (byte[])reader[2]));
+            while (await reader.ReadAsync(ct)) links.Add((reader.GetGuid(0), reader.GetGuid(1), (byte[])reader[2], reader.GetBoolean(3)));
         }
 
         var secrets = new List<string>();
+        var review = new List<(Guid Access, string Secret)>();
+        var ended = false;
         RSA privateKey;
         try { privateKey = OpenPrivate(secret, id, privateSealed); }
         catch (DecryptException) { return null; }
         using (privateKey)
         {
-            foreach (var (access, area, wrapped) in links)
+            foreach (var (access, area, wrapped, may) in links)
             {
                 /* Jeder Bereich für sich: der Besitzer der Verbindung prowadzi ihn noch, und der Link selbst gilt. */
-                if (!await Area.MayAsync(connection, owner, area, Capability.Admin, ct)) continue;
+                if (!await Area.MayAsync(connection, owner, area, Capability.Admin, ct)) { ended |= may; continue; }
                 if (UnwrapLink(privateKey, id, access, wrapped) is not string one) continue;
-                if (await AiAccess.LinkWorksAsync(db, one, ct)) secrets.Add(one);
+                if (!await AiAccess.LinkWorksAsync(db, one, ct)) { ended |= may; continue; }
+                secrets.Add(one);
+                if (may) review.Add((access, one));
             }
         }
+
+        /* 0168 — an area that ran out or is led by somebody else: the review keys of its link go now, not when somebody opens the app. */
+        if (ended) await AiAccess.DropReviewPartsAsync(connection, ct);
 
         await using (var used = new SqlCommand("UPDATE app.ai_mcp_connection SET last_used_at = SYSDATETIMEOFFSET() WHERE id = @id;", connection))
         {
             used.Parameters.AddWithValue("@id", id);
             await used.ExecuteNonQueryAsync(ct);
         }
-        return new Opened(id, owner, expires, secrets);
+        return new Opened(id, owner, expires, secrets, client, review);
     }
 
     /* -- Verwalten (in der App, mit der Sitzung des Besitzers) ------------------------------------- */
 
-    public sealed record AddRequest(string? Secret);
+    /// <param name="MayReview">0168 — given with the area; left out: the same link keeps what it had, a new one may not.</param>
+    public sealed record AddRequest(string? Secret, bool? MayReview = null);
+    public sealed record ReviewRequest(bool Allowed);
 
     private static async Task<(Guid Account, SqlConnection Connection)?> OwnerAsync(HttpContext ctx, Db db)
     {
@@ -347,12 +375,13 @@ public static class AiMcpConnections
         }
 
         var hasWhole = await AiAccess.HasWholeAreaAsync(connection, null, ct);
-        var links = new List<(Guid Connection, Guid Access, Guid Area, string AreaName, Guid Creator, DateTimeOffset Expires, bool Ready, bool Whole, DateTimeOffset Added)>();
+        var hasReview = await Schema.ReviewAsync(connection, ct);
+        var links = new List<(Guid Connection, Guid Access, Guid Area, string AreaName, Guid Creator, DateTimeOffset Expires, bool Ready, bool Whole, DateTimeOffset Added, bool Review)>();
         if (rows.Count > 0)
         {
             await using var cmd = new SqlCommand($"""
                 SELECT l.connection_id, a.id, a.area_id, ar.name, a.account_id, a.expires_at, CAST(CASE WHEN a.key_wrapped IS NULL THEN 0 ELSE 1 END AS bit),
-                       {(hasWhole ? "a.whole_area" : "CAST(0 AS bit)")}, l.added_at
+                       {(hasWhole ? "a.whole_area" : "CAST(0 AS bit)")}, l.added_at, {(hasReview ? "l.may_review" : "CAST(0 AS bit)")}
                 FROM app.ai_mcp_link l
                 JOIN app.ai_mcp_connection c ON c.id = l.connection_id
                 JOIN app.ai_access a ON a.id = l.access_id
@@ -364,7 +393,7 @@ public static class AiMcpConnections
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
                 links.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.IsDBNull(3) ? "" : reader.GetString(3), reader.GetGuid(4),
-                    reader.GetDateTimeOffset(5), reader.GetBoolean(6), reader.GetBoolean(7), reader.GetDateTimeOffset(8)));
+                    reader.GetDateTimeOffset(5), reader.GetBoolean(6), reader.GetBoolean(7), reader.GetDateTimeOffset(8), reader.GetBoolean(9)));
         }
 
         var leads = new Dictionary<(Guid, Guid), bool>();
@@ -394,6 +423,7 @@ public static class AiMcpConnections
                     expiresAt = l.Expires,
                     wholeArea = l.Whole,
                     addedAt = l.Added,
+                    mayReview = l.Review,
                     status
                 });
             }
@@ -453,7 +483,9 @@ public static class AiMcpConnections
             await drop.ExecuteNonQueryAsync(ct);
         }
         await PutLinkAsync(connection, tx, id, publicKey, accessId.Value, secret, ct);
+        if (body.MayReview is bool may && await Schema.ReviewAsync(connection, ct, tx)) await MayReviewAsync(connection, tx, id, accessId.Value, may, ct);
         await tx.CommitAsync(ct);
+        await AiAccess.DropReviewPartsAsync(connection, ct);
         await ctx.Response.WriteAsJsonAsync(new { added = true, accessId = Ids.ToText(accessId.Value) });
     }
 
@@ -469,7 +501,42 @@ public static class AiMcpConnections
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@access", accessId);
         var removed = await cmd.ExecuteNonQueryAsync(ctx.RequestAborted) > 0;
+        await AiAccess.DropReviewPartsAsync(connection, ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { removed });
+    }
+
+    /// <summary>
+    /// 0168 — MAY THIS ASSISTANT REVIEW THROUGH THIS LINK? Only the owner of the connection says so, and only while they lead the area.
+    /// Taken back, it counts from the next call on, and what the last reviewing connection needed is deleted at once.
+    /// </summary>
+    private static async Task ReviewAsync(HttpContext ctx, Db db, Guid id, Guid accessId, ReviewRequest body)
+    {
+        var owner = await OwnerAsync(ctx, db);
+        if (owner is null) return;
+        var (account, connection) = owner.Value;
+        await using var _ = connection;
+        var ct = ctx.RequestAborted;
+        if (!await Schema.ReviewAsync(connection, ct))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await ctx.Response.WriteAsJsonAsync(new { error = "not_ready", message = "Migration 0168 is not applied yet." });
+            return;
+        }
+        if (await OwnedAsync(connection, account, id, ct) is null) { await NotFound(ctx); return; }
+        if (body.Allowed)
+        {
+            await using var area = new SqlCommand("SELECT area_id FROM app.ai_access WHERE id = @access;", connection);
+            area.Parameters.AddWithValue("@access", accessId);
+            if (await area.ExecuteScalarAsync(ct) is not Guid areaId || !await Area.MayAsync(connection, account, areaId, Capability.Admin, ct))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new { error = "link_not_allowed" });
+                return;
+            }
+        }
+        if (!await MayReviewAsync(connection, null, id, accessId, body.Allowed, ct)) { await NotFound(ctx); return; }
+        await AiAccess.DropReviewPartsAsync(connection, ct);
+        await ctx.Response.WriteAsJsonAsync(new { mayReview = body.Allowed });
     }
 
     /// <summary>DIE VERBINDUNG WIDERRUFEN — das Token gilt ab der nächsten Anfrage nicht mehr; die Links bleiben.</summary>
@@ -483,6 +550,7 @@ public static class AiMcpConnections
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@account", account);
         if (await cmd.ExecuteNonQueryAsync(ctx.RequestAborted) == 0) { await NotFound(ctx); return; }
+        await AiAccess.DropReviewPartsAsync(connection, ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { revoked = true });
     }
 }

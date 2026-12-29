@@ -60,6 +60,8 @@ public static partial class Library
         MapVoices(app);
         /* 2026-12-29 (0167) — Orbis: what this service can already do (Library.Orbis.cs). */
         MapOrbis(app);
+        /* 2026-12-29 (0168) — the review log of a collection (Library.Review.cs). */
+        MapReview(app);
 
         /* 0109 — Fassungen, versiegelte Dateien, Lesen über einen Platz oder Link (Library.Cogita.cs). */
         MapCogita(app);

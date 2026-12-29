@@ -77,10 +77,12 @@ public static partial class AiAccess
     private static async Task ListTextObjectsAsync(HttpContext ctx, Db db, Guid areaId, Guid id, Guid libraryId)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        if (await PartKeyAsync(ctx, db, connection, areaId, id, libraryId) is null) return;
+        if (await PartKeyAsync(ctx, db, connection, areaId, id, libraryId) is not var (keyId, _)) return;
         var hashes = new List<string>();
-        await using (var cmd = new SqlCommand("SELECT hash FROM app.ai_access_text WHERE access_id = @id AND library_id = @library;", connection))
+        /* 2026-12-29 (0168) — only the pieces under the present C: an index never names one that the next renewal takes away (AiAccess.Renew.cs). */
+        await using (var cmd = new SqlCommand("SELECT hash FROM app.ai_access_text WHERE access_id = @id AND library_id = @library AND SUBSTRING(blob, 5, 16) = @key;", connection))
         {
+            cmd.Parameters.Add("@key", SqlDbType.VarBinary, 16).Value = keyId;
             cmd.Parameters.AddWithValue("@id", id);
             cmd.Parameters.AddWithValue("@library", libraryId);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
@@ -120,19 +122,22 @@ public static partial class AiAccess
             await Fail(ctx, StatusCodes.Status400BadRequest, "Fragment nie jest zapieczętowany kluczem tego dostępu.");
             return;
         }
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = new SqlCommand($"""
             IF NOT EXISTS (SELECT 1 FROM app.ai_access_text WHERE access_id = @id AND library_id = @library AND hash = @hash)
-                INSERT INTO app.ai_access_text (access_id, library_id, hash, blob, size) VALUES (@id, @library, @hash, @blob, @size);
+                INSERT INTO app.ai_access_text (access_id, library_id, hash, blob, size) SELECT @id, @library, @hash, @blob, @size WHERE {NowSql};
             ELSE
-                UPDATE app.ai_access_text SET made_at = SYSDATETIMEOFFSET() WHERE access_id = @id AND library_id = @library AND hash = @hash;
+                UPDATE app.ai_access_text SET made_at = SYSDATETIMEOFFSET(), blob = CASE WHEN SUBSTRING(blob, 5, 16) = @now_key THEN blob ELSE @blob END,
+                       size = CASE WHEN SUBSTRING(blob, 5, 16) = @now_key THEN size ELSE @size END
+                WHERE access_id = @id AND library_id = @library AND hash = @hash AND {NowSql};
             """, connection))
         {
+            cmd.Parameters.Add("@now_key", SqlDbType.VarBinary, 16).Value = keyId;
             cmd.Parameters.AddWithValue("@id", id);
             cmd.Parameters.AddWithValue("@library", libraryId);
             cmd.Parameters.Add("@hash", SqlDbType.Char, 64).Value = hash;
             cmd.Parameters.AddBlob("@blob", blob);
             cmd.Parameters.AddWithValue("@size", (int)size);
-            await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+            if (await cmd.ExecuteNonQueryAsync(ctx.RequestAborted) == 0) { await Waits(ctx); return; }
         }
         await ctx.Response.WriteAsJsonAsync(new { hash, bytes = size });
     }
@@ -218,22 +223,37 @@ public static partial class AiAccess
     };
 
     /// <summary>Ein Stück aus der Tabelle holen und öffnen — `null`: nicht da oder nicht zu öffnen (für diesen Text, nicht für den Aufruf).</summary>
-    internal static Func<string, int, CancellationToken, Task<List<TextBlock>?>> TextLoader(Db db, Guid accessId, Guid libraryId, byte[] key) => async (hash, from, ct) =>
+    internal static Func<string, int, CancellationToken, Task<List<TextBlock>?>> TextLoader(Db db, Guid accessId, Guid libraryId, byte[] key, byte[]? before = null) => async (hash, from, ct) =>
     {
-        if (!IsHash(hash)) return null;
-        byte[]? blob = null;
-        await using (var connection = await db.OpenAsync(ct))
-        await using (var cmd = new SqlCommand("SELECT blob FROM app.ai_access_text WHERE access_id = @id AND library_id = @library AND hash = @hash;", connection))
-        {
-            cmd.Parameters.AddWithValue("@id", accessId);
-            cmd.Parameters.AddWithValue("@library", libraryId);
-            cmd.Parameters.Add("@hash", SqlDbType.Char, 64).Value = hash;
-            if (await cmd.ExecuteScalarAsync(ct) is byte[] found) blob = found;
-        }
-        if (blob is null) return null;
-        try { return OpenTextObject(key, libraryId, hash, blob, from); }
+        if (!IsHash(hash) || await TextBlobAsync(db, accessId, libraryId, hash, ct) is not byte[] blob) return null;
+        try { return OpenTextObject(KeyFor(blob, key, before), libraryId, hash, blob, from); }
         catch (Exception e) when (e is DecryptException or InvalidDataException or JsonException) { return null; }
     };
+
+    /// <summary>
+    /// 2026-12-29 — a piece of a layer of Orbis: any JSON object, stored, sealed and checked like a piece of a text (its address is the
+    /// SHA-256 of its JSON). <c>null</c>: not there, or not to be opened.
+    /// </summary>
+    internal static Func<string, CancellationToken, Task<JsonDocument?>> PieceLoader(Db db, Guid accessId, Guid libraryId, byte[] key, byte[]? before = null) => async (hash, ct) =>
+    {
+        if (!IsHash(hash) || await TextBlobAsync(db, accessId, libraryId, hash, ct) is not byte[] blob) return null;
+        try
+        {
+            var json = Gunzip(Crypto.Open(KeyFor(blob, key, before), TextAad(libraryId), blob), MaxTextOpened);
+            return string.Equals(Convert.ToHexString(SHA256.HashData(json)), hash, StringComparison.OrdinalIgnoreCase) ? JsonDocument.Parse(json) : null;
+        }
+        catch (Exception e) when (e is DecryptException or InvalidDataException or JsonException) { return null; }
+    };
+
+    private static async Task<byte[]?> TextBlobAsync(Db db, Guid accessId, Guid libraryId, string hash, CancellationToken ct)
+    {
+        await using var connection = await db.OpenAsync(ct);
+        await using var cmd = new SqlCommand("SELECT blob FROM app.ai_access_text WHERE access_id = @id AND library_id = @library AND hash = @hash;", connection);
+        cmd.Parameters.AddWithValue("@id", accessId);
+        cmd.Parameters.AddWithValue("@library", libraryId);
+        cmd.Parameters.Add("@hash", SqlDbType.Char, 64).Value = hash;
+        return await cmd.ExecuteScalarAsync(ct) as byte[];
+    }
 
     /// <summary>Was ein Aufruf schon gelesen hat (je Aufruf, über alle Behälter).</summary>
     public sealed class LoadBudget { public long Bytes { get; set; } }

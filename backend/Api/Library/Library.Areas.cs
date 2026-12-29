@@ -217,7 +217,7 @@ public static partial class Library
     /// them; a visitor without an account does not, not even as a tombstone.
     /// </summary>
     /* 2026-12-29 (0167) — nor the import records of an Orbis layer (what stood there before, for taking an import back). */
-    private const string HiddenFromVisitors = $"N'trash', N'importlog', N'proposal', N'{OrbisImportKind}'";
+    private const string HiddenFromVisitors = $"N'trash', N'importlog', N'proposal', N'{OrbisImportKind}', N'{OrbisOriginKind}'";
 
     /// <summary>2026-12-21 — darf dieser Rufer (oder jeder) diese Bibliothek lesen? Für die vorübergehende Sitzung einer Seite (<c>Cogita.Temporary.cs</c>).</summary>
     internal static async Task<bool> ReadableAsync(SqlConnection connection, Caller? caller, Guid id, Guid areaId, CancellationToken ct) =>

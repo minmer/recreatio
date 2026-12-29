@@ -97,6 +97,10 @@ public static partial class AiAccess
         public JsonElement Sermons { get; init; }
         /// <summary>2026-12-25 — only a Cantorium (<c>studio</c>): its sessions per track and note, for a coach (<c>get_cantorium_sessions</c>, cantorium/links/aiBrief.ts).</summary>
         public JsonElement Studio { get; init; }
+        /// <summary>2026-12-29 — only a layer of Orbis: its world, its regions and the index of its towers (<c>get_orbis</c>, frontend/src/app/aiAccess/orbisSnapshot.ts).</summary>
+        public JsonElement Orbis { get; init; }
+        /// <summary>2026-12-29 — a piece of a layer of Orbis (hash), opened and checked — only in the call that carries the link; the caller disposes it.</summary>
+        public Func<string, CancellationToken, Task<JsonDocument?>>? LoadPiece { get; set; }
         /// <summary>2026-12-06 — die Werke liessen sich im Browser nicht rechnen: warum (<c>worksFailed</c>).</summary>
         public string? WorksFailed { get; init; }
         public List<Item> Items { get; } = [];
@@ -181,10 +185,11 @@ public static partial class AiAccess
         "writing" => "Skryptorium",
         "liturgy" => "Liturgia",
         "studio" => "Cantorium",
+        "orbis" => "Orbis",
         _ => "Baza wiedzy"
     };
 
-    private static int PartOrder(string part) => part switch { "books" => 0, "writing" => 1, "studio" => 3, _ => 2 };
+    private static int PartOrder(string part) => part switch { "books" => 0, "writing" => 1, "studio" => 3, "orbis" => 4, _ => 2 };
 
     /// <summary>
     /// Eine Abschrift lesen — <c>null</c>, wenn sie nicht Format 1 ist oder
@@ -210,6 +215,7 @@ public static partial class AiAccess
             Works = part == "writing" && root.TryGetProperty("works", out var works) && works.ValueKind == JsonValueKind.Array ? works : default,
             Sermons = part == "writing" && root.TryGetProperty("sermons", out var sermons) && sermons.ValueKind == JsonValueKind.Object ? sermons : default,
             Studio = part == "studio" && root.TryGetProperty("studio", out var studio) && studio.ValueKind == JsonValueKind.Object ? studio : default,
+            Orbis = part == "orbis" && root.TryGetProperty("orbis", out var orbis) && orbis.ValueKind == JsonValueKind.Object ? orbis : default,
             WorksFailed = part == "writing" ? Str(root, "worksFailed") : null,
             Version = version
         };
@@ -777,6 +783,8 @@ public static partial class AiAccess
         return sb.ToString().TrimEnd();
     }
 
+    internal static int CountCall(string key) => Count(key);
+
     private static int Count(string key)
     {
         var now = DateTime.UtcNow;
@@ -1015,11 +1023,13 @@ public static partial class AiAccess
 
         await using var connection = await db.OpenAsync(ct);
         Guid id = Guid.Empty, areaId = Guid.Empty, creator = Guid.Empty;
-        byte[]? wrapped = null;
+        byte[]? wrapped = null, wrappedBefore = null;
         var expires = DateTimeOffset.MinValue;
         var areaName = "";
-        await using (var cmd = new SqlCommand("""
-            SELECT a.id, a.area_id, a.account_id, a.key_wrapped, a.expires_at, ar.name
+        /* 0168 — the key before the last renewal opens what was not made again yet (AiAccess.Renew.cs). */
+        var renews = await Schema.ReviewAsync(connection, ct);
+        await using (var cmd = new SqlCommand($"""
+            SELECT a.id, a.area_id, a.account_id, a.key_wrapped, a.expires_at, ar.name, {(renews ? "a.key_before" : "CAST(NULL AS varbinary(400))")}
             FROM app.ai_access a JOIN app.area ar ON ar.id = a.area_id
             WHERE a.token_sha256 = @hash;
             """, connection))
@@ -1034,10 +1044,16 @@ public static partial class AiAccess
                 wrapped = reader.IsDBNull(3) ? null : (byte[])reader[3];
                 expires = reader.GetDateTimeOffset(4);
                 areaName = reader.IsDBNull(5) ? "" : reader.GetString(5);
+                wrappedBefore = reader.IsDBNull(6) ? null : (byte[])reader[6];
             }
         }
 
-        if (wrapped is null || expires <= DateTimeOffset.UtcNow) return (null, Miss());
+        if (wrapped is null || expires <= DateTimeOffset.UtcNow)
+        {
+            /* 0168 — a link that ran out loses the review keys at the next thing that asks for it, whoever it is. */
+            if (wrapped is not null) await DropReviewPartsAsync(connection, ct);
+            return (null, Miss());
+        }
 
         /* Der Link gilt nur, solange sein Urheber den Bereich prowadzi. */
         if (!await Area.MayAsync(connection, creator, areaId, Capability.Admin, ct)) return (null, LinkProblem.Gone);
@@ -1056,14 +1072,15 @@ public static partial class AiAccess
         };
 
         var linkKey = LinkKey(secret, id);
-        byte[]? key = null;
-        byte[]? textKey = null;
+        byte[]? key = null, before = null;
+        byte[]? textKey = null, textBefore = null;
         var budget = new LoadBudget();
         try
         {
             try
             {
                 key = Crypto.Open(linkKey, WrapAad(id), wrapped);
+                if (wrappedBefore is not null) before = Crypto.Open(linkKey, WrapAad(id), wrappedBefore);
             }
             catch (DecryptException)
             {
@@ -1090,7 +1107,8 @@ public static partial class AiAccess
                 if (reader.IsDBNull(2)) { opened.Missing.Add((library, part, areaName)); continue; }
                 try
                 {
-                    var json = Gunzip(Crypto.Open(key, SnapshotAad(library), (byte[])reader[2]));
+                    var blob = (byte[])reader[2];
+                    var json = Gunzip(Crypto.Open(KeyFor(blob, key, before), SnapshotAad(library), blob));
                     var doc = JsonDocument.Parse(json);
                     var snap = ReadSnapshot(library, part, doc.RootElement);
                     if (snap is null) { doc.Dispose(); opened.Missing.Add((library, part, areaName)); continue; }
@@ -1102,8 +1120,14 @@ public static partial class AiAccess
                     /* 2026-11-22 (0145) — Format 2: die Stücke der Texte erst, wenn ein Werkzeug sie braucht (mit einer Kopie von C, genullt am Ende). */
                     if (snap.Version >= 2)
                     {
-                        if (textKey is null) { textKey = (byte[])key.Clone(); opened.Keys.Add(textKey); }
-                        snap.LoadText = TextLoader(db, id, library, textKey);
+                        if (textKey is null)
+                        {
+                            textKey = (byte[])key.Clone();
+                            opened.Keys.Add(textKey);
+                            if (before is not null) { textBefore = (byte[])before.Clone(); opened.Keys.Add(textBefore); }
+                        }
+                        snap.LoadText = TextLoader(db, id, library, textKey, textBefore);
+                        if (part == "orbis") snap.LoadPiece = PieceLoader(db, id, library, textKey, textBefore);
                         snap.Budget = budget;
                     }
                     opened.Parts.Add(snap);
@@ -1118,6 +1142,7 @@ public static partial class AiAccess
         {
             CryptographicOperations.ZeroMemory(linkKey);
             if (key is not null) CryptographicOperations.ZeroMemory(key);
+            if (before is not null) CryptographicOperations.ZeroMemory(before);
         }
 
         await using (var used = new SqlCommand("UPDATE app.ai_access SET uses = uses + 1, last_used_at = SYSDATETIMEOFFSET() WHERE id = @id;", connection))
@@ -1147,6 +1172,7 @@ public static partial class AiAccess
         "liturgy" => "Liturgia — kanoniczne teksty, wydania, fragmenty, kalendarze, szablony i reguły; format importu: liturgy",
         "books" => "Biblioteka — źródła: dzieła, cytaty, osoby",
         "writing" => "Skryptorium — własne teksty, ich wygłoszenia, projekty i rodzaje tekstów",
+        "orbis" => "Orbis — warstwa świata: okręgi i wieże z wejściami, grupami i pytaniami; treść czyta narzędzie MCP get_orbis",
         "studio" => "Cantorium — sesje nagrań głosu: ścieżki, nagrania, odchylenia od nut i otwarte sugestie (tylko krótkie podsumowania, nigdy dźwięk)",
         _ => "Baza wiedzy (Cogita) — wpisy własnych rodzajów, pytania"
     };

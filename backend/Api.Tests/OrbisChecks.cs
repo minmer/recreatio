@@ -90,10 +90,11 @@ internal static class OrbisChecks
             check(found.Count == 0 && !Regex.IsMatch(sql, @"DROP\s+(CONSTRAINT|TABLE|INDEX|COLUMN)\s+IF\s+EXISTS"), $"{path}: nothing newer than SQL Server 2012 {string.Join(", ", found)}");
         }
         check(!Statements("Sql/0167_orbis.sql").Contains("CREATE ", StringComparison.OrdinalIgnoreCase), "0167: no index, so several layers per area");
-        check(Directory.GetFiles(Path.GetDirectoryName(Path.GetFullPath(PathOf("Library/AiAccess.cs")))!, "Ai*.cs").All(f => !File.ReadAllText(f).Contains("orbis", StringComparison.OrdinalIgnoreCase)),
-            "AI: links, snapshots and tools do not know the kind; their lists of kinds are closed ones");
-        check(Source("Library/AiAccess.cs").Split("l.kind IN (").Length == 2 && Source("Library/AiAccess.cs").Split("AND kind IN (").Length == 3,
-            "AI: every list of an area's collections names its kinds (a new kind does not slip in)");
+        /* 2026-12-29 (0168) — a link may name a layer; the kinds a link can hold stand in ONE closed list, Orbis only after the migration. */
+        var ai = Source("Library/AiAccess.cs");
+        check(ai.Split("kind IN ({await PartKindsAsync(connection, tx, ct)})").Length == 4 && ai.Split("kind IN (").Length == 4
+            && ai.Contains("\"N'books', N'writing', N'knowledge', N'liturgy', N'studio'\" + (await Schema.ReviewAsync(connection, ct, tx) ? \", N'orbis'\" : \"\")", StringComparison.Ordinal),
+            "AI: every list of an area's collections names its kinds, from one closed list (a new kind does not slip in)");
     }
 
     private static string PathOf(string path, [CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "Api", path);
@@ -309,7 +310,7 @@ internal static class OrbisChecks
 
             await BeforeMigrationAsync(author, below);
             var features = await GetAsync("/workspace/library/features", null);
-            check(features.Status == 200 && features.Body == "{\"orbis\":true}", "features: said without an account, and nothing else");
+            check(features.Status == 200 && features.Json.GetProperty("orbis").GetBoolean() && features.Json.EnumerateObject().All(p => p.Name is "orbis" or "review"), "features: said without an account, and nothing else");
 
             var ground = await LayersAsync(author, friend, learner, below, above);
             await VisitorAsync(author, friend, learner, ground.Base, ground.Upper, below);
@@ -335,7 +336,7 @@ internal static class OrbisChecks
             {
                 await ExecAsync(Source("Sql/down/0167_orbis_down.sql"));
                 remembered.SetValue(null, false);
-                check((await GetAsync("/workspace/library/features", null)).Body == "{\"orbis\":false}", "before 0167: features says no");
+                check((await GetAsync("/workspace/library/features", null)).Body.Contains("\"orbis\":false", StringComparison.Ordinal), "before 0167: features says no");
                 var (refused, id) = await CreateAsync(author, area);
                 check(refused.Status == 409 && refused.Verdict == "migration" && refused.Json.GetProperty("error").GetString()!.Contains("0167", StringComparison.Ordinal)
                     && await CountAsync("SELECT COUNT(*) FROM app.library WHERE id = @id;", ("@id", id)) == 0, "before 0167: a layer is refused with words, not with a 500, and nothing is there");
@@ -346,7 +347,7 @@ internal static class OrbisChecks
             {
                 await ExecAsync(Source("Sql/0167_orbis.sql").Replace("\nGO", "\n", StringComparison.Ordinal));
             }
-            check((await GetAsync("/workspace/library/features", null)).Body == "{\"orbis\":true}", "after 0167: features says yes at the next question, without a restart");
+            check((await GetAsync("/workspace/library/features", null)).Body.Contains("\"orbis\":true", StringComparison.Ordinal), "after 0167: features says yes at the next question, without a restart");
             await ExecAsync(Source("Sql/0167_orbis.sql").Replace("\nGO", "\n", StringComparison.Ordinal));
             check((string)(await ScalarAsync(definition))! == with, "0167: down and up again gives the same constraint, once more changes nothing");
         }
@@ -534,15 +535,20 @@ internal static class OrbisChecks
                 INSERT INTO app.ai_access (id, area_id, account_id, token_sha256, created_at, expires_at, uses, whole_area, key_wrapped, key_id, epoch, key_sealed, token_sealed)
                 VALUES (@id, @area, @account, @hash, @now, DATEADD(day, 30, @now), 0, 1, @b, @key, 1, @b, @b);
                 """, ("@id", access), ("@area", below), ("@account", author.Account), ("@hash", RandomNumberGenerator.GetBytes(32)), ("@now", now), ("@b", new byte[64]), ("@key", RandomNumberGenerator.GetBytes(16)));
-            var bases = await CountAsync("SELECT COUNT(*) FROM app.library WHERE area_id = @a AND kind = N'knowledge';", ("@a", below));
+            /* 2026-12-29 (0168) — "the whole area" means its layers too, the later ones as well; a link never reaches into another area. */
+            var bases = await CountAsync("SELECT COUNT(*) FROM app.library WHERE area_id = @a AND kind IN (N'knowledge', N'orbis');", ("@a", below));
             var listed = await GetAsync($"/workspace/area/{below}/ai-access", author);
-            check(bases > 0 && listed.Status == 200 && !listed.Names(ground) && await CountAsync("SELECT COUNT(*) FROM app.ai_access_part WHERE access_id = @a;", ("@a", access)) == bases,
-                "AI: a link that follows its area takes its knowledge bases and no layer");
+            check(bases > 1 && listed.Status == 200 && await CountAsync("SELECT COUNT(*) FROM app.ai_access_part WHERE access_id = @a;", ("@a", access)) == bases,
+                "AI: a link that follows its area takes its knowledge bases and its layers");
+            var layers = "SELECT COUNT(*) FROM app.ai_access_part p JOIN app.library l ON l.id = p.library_id WHERE p.access_id = @a AND l.kind = N'orbis';";
+            var had = await CountAsync(layers, ("@a", access));
             await MadeAsync(author, below);
-            check(await CountAsync("SELECT COUNT(*) FROM app.ai_access_part p JOIN app.library l ON l.id = p.library_id WHERE p.access_id = @a AND l.kind = N'orbis';", ("@a", access)) == 0, "AI: nor a layer made later");
-            var asked = await PostAsync($"/workspace/area/{below}/ai-access", author, new { id = Guid.NewGuid().ToString(), libraries = new[] { ground.ToString() }, days = 30 });
-            check(asked.Status is >= 400 and < 500 && await CountAsync("SELECT COUNT(*) FROM app.ai_access_part p JOIN app.library l ON l.id = p.library_id WHERE l.kind = N'orbis';") == 0,
-                $"AI: a link to a layer is refused with words ({asked.Status})");
+            check(await CountAsync(layers, ("@a", access)) == had + 1, "AI: also a layer made later");
+            var named = Guid.NewGuid();
+            var asked = await PostAsync($"/workspace/area/{below}/ai-access", author, new { id = named.ToString(), libraries = new[] { ground.ToString() }, days = 30 });
+            check((asked.Status == 200) == (await CountAsync("SELECT COUNT(*) FROM app.library WHERE id = @l AND area_id = @a;", ("@l", ground), ("@a", below)) == 1)
+                && await CountAsync("SELECT COUNT(*) FROM app.ai_access_part p JOIN app.library l ON l.id = p.library_id JOIN app.ai_access a ON a.id = p.access_id WHERE a.area_id <> l.area_id;") == 0,
+                $"AI: a link names layers of its own area only ({asked.Status})");
         }
 
         private async Task EndAsync(Actor author, Actor learner, Guid ground, Guid second, Guid upper, Guid above, Guid own)
