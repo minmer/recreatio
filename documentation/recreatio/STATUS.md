@@ -49,7 +49,7 @@ More in [DECISIONS.md](DECISIONS.md), at the end of each point.
 
 ## Live
 
-LIVE_TABLE
+Being deployed on 2026-12-29. Before: website `510577e1d` (docs/), service `ee8d0c671` (backend/).
 
 ## Left
 
