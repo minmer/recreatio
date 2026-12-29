@@ -1,5 +1,6 @@
 # REcreatio — rules for every change
 
+- **Publishing.** Never push, deploy or publish unless the owner explicitly asks for it in the current session.
 - **Localization.** The app speaks English (default), German and Polish. No visible text in code: every text goes
   through `t('<file>.<key>')` / `useT()` from `frontend/src/app/core/i18n.tsx`, with the words in
   `frontend/src/locales/{en,de,pl}/<file>.json` — all three languages, same keys. Read
