@@ -39,6 +39,7 @@
         var mode = look.mode === 'light' || look.mode === 'dark' ? look.mode : 'auto';
         var dark = mode === 'dark' || (mode === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         root.setAttribute('data-mode', dark ? 'dark' : 'light');
+        root.setAttribute('data-look', look.look === 'before' ? 'before' : 'trail');
         root.setAttribute('data-scheme', typeof look.scheme === 'string' ? look.scheme : 'sand');
         if (look.scheme === 'own' && typeof look.hue === 'number') {
           root.style.setProperty('--sch-h', String(look.hue));
@@ -50,13 +51,13 @@
         if (typeof look.corners === 'string') root.setAttribute('data-corners', look.corners);
       })();
     </script>
-    <script type="module" crossorigin src="/assets/main-DXQjGDM0.js"></script>
+    <script type="module" crossorigin src="/assets/main-BunhxM_N.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/preload-helper-BxaVoaJg.js">
-    <link rel="modulepreload" crossorigin href="/assets/linkKeep-CXdet1do.js">
+    <link rel="modulepreload" crossorigin href="/assets/linkKeep-C9bBfSSK.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-Za3KE53c.js">
     <link rel="modulepreload" crossorigin href="/assets/motion-BQTpAsAA.js">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"></div>
   </body>
 </html>

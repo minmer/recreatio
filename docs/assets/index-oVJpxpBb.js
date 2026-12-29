@@ -1,0 +1,1 @@
+import{s as t}from"./i18n-CpKzB0Iw.js";import"./vendor-Za3KE53c.js";t(async(o,r)=>{const s=await fetch(`/assets/words-${o}-${r}.json`);if(!s.ok)throw new Error(`words ${o} ${r}: ${s.status}`);return await s.json()});

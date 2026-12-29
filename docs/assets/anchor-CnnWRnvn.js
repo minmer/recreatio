@@ -1,0 +1,1 @@
+const n=e=>e.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ł/g,"l").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");function t(e){const o=e.indexOf("#"),r=o<0?-1:e.indexOf("#",o+1);if(r<0)return"";try{return decodeURIComponent(e.slice(r+1)).trim().toLowerCase()}catch{return e.slice(r+1).trim().toLowerCase()}}export{n as a,t as b};

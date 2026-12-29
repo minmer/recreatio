@@ -1,0 +1,1 @@
+import{r as n}from"./vendor-Za3KE53c.js";function c(){const[i,o]=n.useState(()=>new Date);return n.useEffect(()=>{const e=()=>o(new Date),s=window.setInterval(e,3e4),t=()=>{document.visibilityState==="visible"&&e()};return document.addEventListener("visibilitychange",t),()=>{window.clearInterval(s),document.removeEventListener("visibilitychange",t)}},[]),i}export{c as u};

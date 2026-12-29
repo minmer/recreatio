@@ -1,0 +1,1 @@
+function c(e,a=1){if(!Number.isFinite(e))return Number.isNaN(e)?"–":e>0?"∞":"−∞";const i=Math.max(0,Math.min(8,Math.round(a))),t=e.toFixed(i);return(/^-0(\.0+)?$/.test(t)?t.slice(1):t).replace(".",",").replace("-","−")}export{c as f};

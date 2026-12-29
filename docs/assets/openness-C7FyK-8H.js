@@ -1,1 +1,0 @@
-import{t as e}from"./i18n-C-T9PQp2.js";import{b4 as i,b5 as d}from"./libraryStore-BL5kb2mE.js";const n=o=>i(d(o)),a=o=>o!==void 0&&o.publicLevel!=="none",l=(o,r,s)=>a(o)&&n(r)===!1?`${e("orbisImport.finding.hiddenBase.says",{name:s})} ${e("orbisImport.finding.hiddenBase.do",{name:s})}`:null;export{l as b,a as o,n as r};

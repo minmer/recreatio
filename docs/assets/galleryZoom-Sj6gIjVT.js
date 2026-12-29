@@ -1,0 +1,1 @@
+const x={scale:1,x:0,y:0},l=5;function o(t,s){if(t.scale<=1)return x;const a=(t.scale-1)*s.width/2,c=(t.scale-1)*s.height/2;return{scale:t.scale,x:Math.min(a,Math.max(-a,t.x)),y:Math.min(c,Math.max(-c,t.y))}}function h(t,s,a){const c=Math.min(l,Math.max(1,s));if(c<=1)return x;const n=c/t.scale;return{scale:c,x:a.x-(a.x-t.x)*n,y:a.y-(a.y-t.y)*n}}export{x as F,o as c,h as z};
