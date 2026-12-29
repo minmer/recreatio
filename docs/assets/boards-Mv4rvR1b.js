@@ -1,0 +1,1 @@
+import{t as e}from"./i18n-C-T9PQp2.js";import{ad as a}from"./libraryStore-BL5kb2mE.js";const n=o=>e(o<=1?"boards.depth.one":o===2?"boards.depth.two":"boards.depth.three"),c=(o,t)=>{var s;return a(t)?e(`scheme.form.${t}`):((s=o(t))==null?void 0:s.name)??t},p="tablice",h="jezyk";export{p as B,h as L,n as d,c as f};
