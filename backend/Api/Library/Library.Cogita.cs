@@ -448,24 +448,25 @@ public static partial class Library
             return;
         }
 
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
-        await using (var quota = new SqlCommand("""
-            SELECT COALESCE(SUM(CAST(size AS bigint)), 0) FROM app.library_file WITH (UPDLOCK, HOLDLOCK) WHERE library_id = @library;
-            SELECT COUNT(*) FROM app.library_file WHERE id = @id;
-            """, connection, tx))
+        /* Several files of one library at the same moment: the database may stop one of them (1205). Nothing is read from
+         * the request yet, so it simply asks again. */
+        SqlTransaction begun;
+        (long Used, bool Exists) now;
+        for (var attempt = 1; ; attempt++)
         {
-            quota.Parameters.AddWithValue("@library", id);
-            quota.Parameters.AddWithValue("@id", fileId);
-            await using var reader = await quota.ExecuteReaderAsync(ctx.RequestAborted);
-            await reader.ReadAsync(ctx.RequestAborted);
-            var used = reader.GetInt64(0);
-            await reader.NextResultAsync(ctx.RequestAborted);
-            await reader.ReadAsync(ctx.RequestAborted);
-            var exists = reader.GetInt32(0) > 0;
-            if (exists) { await reader.CloseAsync(); await Fail(ctx, StatusCodes.Status409Conflict, "Ten plik już jest."); return; }
-            var quotaBytes = LibraryQuota(config);
-            if (!QuotaFits(used, size, quotaBytes)) { await reader.CloseAsync(); await FailLibraryFull(ctx, quotaBytes, used); return; }
+            begun = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+            try { now = await RoomAsync(connection, begun, id, fileId, ctx.RequestAborted); break; }
+            catch (SqlException x) when (x.Number == 1205 && attempt < 5)
+            {
+                await begun.DisposeAsync();
+                await Task.Delay(Random.Shared.Next(10, 60) * attempt, ctx.RequestAborted);
+            }
+            catch { await begun.DisposeAsync(); throw; }
         }
+        await using var tx = begun;
+        if (now.Exists) { await Fail(ctx, StatusCodes.Status409Conflict, "Ten plik już jest."); return; }
+        var quotaBytes = LibraryQuota(config);
+        if (!QuotaFits(now.Used, size, quotaBytes)) { await FailLibraryFull(ctx, quotaBytes, now.Used); return; }
         if (!DiskRoom(config, size)) { await FailDiskFull(ctx); return; }
 
         Directory.CreateDirectory(FileFolder(config, id));
@@ -490,6 +491,23 @@ public static partial class Library
         }
 
         await ctx.Response.WriteAsJsonAsync(new { fileId = Ids.ToText(fileId), epoch = e, size });
+    }
+
+    /// <summary>What a library's files take, locked until the end of the transaction, and whether this file is there already.</summary>
+    private static async Task<(long Used, bool Exists)> RoomAsync(SqlConnection connection, SqlTransaction tx, Guid id, Guid fileId, CancellationToken ct)
+    {
+        await using var quota = new SqlCommand("""
+            SELECT COALESCE(SUM(CAST(size AS bigint)), 0) FROM app.library_file WITH (UPDLOCK, HOLDLOCK) WHERE library_id = @library;
+            SELECT COUNT(*) FROM app.library_file WHERE id = @id;
+            """, connection, tx);
+        quota.Parameters.AddWithValue("@library", id);
+        quota.Parameters.AddWithValue("@id", fileId);
+        await using var reader = await quota.ExecuteReaderAsync(ct);
+        await reader.ReadAsync(ct);
+        var used = reader.GetInt64(0);
+        await reader.NextResultAsync(ct);
+        await reader.ReadAsync(ct);
+        return (used, reader.GetInt32(0) > 0);
     }
 
     private static async Task<(int Size, int Epoch, int? PublicSize, string? PublicType)?> FileRowAsync(
