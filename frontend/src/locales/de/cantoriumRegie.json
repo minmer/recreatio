@@ -179,6 +179,21 @@
     "loop": "In Schleife abspielen",
     "count": "{n} von {of}"
   },
+  "waits": {
+    "take": "Aufnahme wird geladen …",
+    "render": "Korrektur wird berechnet …",
+    "others": "Andere Stimmen werden geladen …",
+    "again": "Noch einmal versuchen",
+    "failed": "Der Ton konnte nicht vorbereitet werden: {why}",
+    "remedy": "Die Fassung mit der Verbesserung wird noch vorbereitet.",
+    "long": "Das dauert länger als sonst. Der Ton beginnt von selbst, sobald er bereit ist.",
+    "goOn": "Das dauert länger als sonst. Der Ton beginnt von selbst, sobald er bereit ist; du kannst auch weitergehen und später zurückkommen."
+  },
+  "steps": {
+    "next": "Weiter",
+    "back": "Zurück",
+    "note": "Weiter ohne Entscheidung (Bild ab). Diese Karte bleibt offen."
+  },
   "key": {
     "space": "Leertaste",
     "enter": "Enter"
@@ -280,7 +295,6 @@
     "were": "1 war: {one}. 2 war: {two}.",
     "cannot": "Diese beiden Fassungen lassen sich nicht sauber nebeneinanderstellen. Es bleibt, was jetzt spielt.",
     "skip": "Weiter",
-    "preparing": "Wird vorbereitet …",
     "repeat": "Beide noch einmal",
     "listenTo": "Anhören",
     "hear": "{n} hören",

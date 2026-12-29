@@ -19,7 +19,7 @@ import { areaKeys, areaKeysFor, newestKey } from '../chat/chat';
 import { callFrom, wasCopy, type From } from '../core/copies';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import { newId } from '../core/ids';
-import { t } from '../core/i18n';
+import { appLang, localeOf, t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import type { EntryData } from './libraryKinds';
 import { call, Unreachable, whoNow, WorkspaceError } from '../core/session';
@@ -270,10 +270,30 @@ export interface SealedEntry {
  * oder, mit `ids`, genau diese Einträge ganz (höchstens 50 — so holt der Leser einen Teil).
  * 2026-12-10 — `kinds`: nur Einträge dieser Arten (das versiegelte Verzeichnis einer Welt in Teilen, `cogita/worldIndex.ts`).
  */
-const entriesQuery = (since: string | null, ids?: readonly string[], kinds?: readonly string[]): string =>
+const entriesQuery = (since: string | null, ids?: readonly string[], kinds?: readonly string[], after: string | null = null): string =>
   ids !== undefined
     ? `?ids=${encodeURIComponent(ids.join(','))}`
-    : `?light=1${since === null ? '' : `&since=${encodeURIComponent(since)}`}${kinds === undefined || kinds.length === 0 ? '' : `&kinds=${encodeURIComponent(kinds.join(','))}`}`;
+    : `?light=1${since === null ? '' : `&since=${encodeURIComponent(since)}`}${kinds === undefined || kinds.length === 0 ? '' : `&kinds=${encodeURIComponent(kinds.join(','))}`}&paged=1${after === null ? '' : `&after=${encodeURIComponent(after)}`}`;
+
+/**
+ * 2026-12-29 — A LARGE LIBRARY COMES IN PAGES (`Library.Pages.cs`): `paged=1`, then `after` with the `next` of the answer before. An older
+ * service sends everything at once and no `next`. An entry changed between two pages comes twice: the later one counts, at its later
+ * place. The time is that of the first page, so the next sync asks for everything that happened meanwhile.
+ */
+export async function readPages<R extends { readonly entries: readonly SealedEntry[]; readonly next?: string | null }>(page: (after: string | null) => Promise<R>): Promise<R> {
+  const first = await page(null);
+  let next = first.next ?? null;
+  if (next === null) return first;
+  const rows = new Map(first.entries.map((e) => [e.entryId, e]));
+  while (next !== null) {
+    const more = await page(next);
+    for (const e of more.entries) { rows.delete(e.entryId); rows.set(e.entryId, e); }
+    const then = more.next ?? null;
+    if (then === next) throw new WorkspaceError(t('libraryData.store.loadFailed'));
+    next = then;
+  }
+  return { ...first, next: null, entries: [...rows.values()] };
+}
 
 /**
  * Woher ein Speicher seine Hüllen holt — mit `ids` genau diese, ganz (beliebig viele: die Wege teilen sie auf, `pickEntries`);
@@ -288,7 +308,7 @@ export const IDS_PER_PICK = 500;
 /** 2026-12-10 — kennt der Dienst `…/entries/pick`? Ein älterer nicht: dann einmal gemerkt, und es geht in Stücken zu 50. */
 let pickKnown: boolean | null = null;
 
-type EntriesRead = { readonly now: string; readonly entries: readonly SealedEntry[] };
+type EntriesRead = { readonly now: string; readonly entries: readonly SealedEntry[]; readonly next?: string | null };
 
 /**
  * 2026-12-10 — VIELE EINTRÄGE GANZ, NACH KENNUNG (eine Welt in Teilen): in Stücken zu `IDS_PER_PICK` über `POST …/pick`; bei
@@ -328,7 +348,7 @@ export async function pickEntries(
 const readEntries = (base: string, since: string | null, ids?: readonly string[], kinds?: readonly string[]): Promise<EntriesRead> =>
   ids !== undefined && ids.length > IDS_PER_GET
     ? pickEntries(ids, (chunk) => call(`${base}/pick`, { method: 'POST', body: JSON.stringify({ ids: chunk }) }, {}, readRowsText), (chunk) => call(`${base}${entriesQuery(null, chunk)}`))
-    : call(`${base}${entriesQuery(since, ids, kinds)}`, {}, {}, readRowsText);
+    : readPages((after) => call(`${base}${entriesQuery(since, ids, kinds, after)}`, {}, {}, readRowsText));
 
 /** Was in der Hülle steht. */
 export interface EntryDoc {
@@ -383,9 +403,34 @@ export async function openEntry(keys: ReadonlyMap<number, Uint8Array>, row: Seal
 export const putEntry = (
   libraryId: string, entryId: string, body: { kind: string; epoch: number; sealed: string; version: number }
 ): Promise<{ entryId: string; version: number; updatedAt: string }> =>
-  call(`/workspace/library/${encodeURIComponent(libraryId)}/entry/${encodeURIComponent(entryId)}`, {
+  call<{ entryId: string; version: number; updatedAt: string }>(`/workspace/library/${encodeURIComponent(libraryId)}/entry/${encodeURIComponent(entryId)}`, {
     method: 'PUT', body: JSON.stringify(body)
-  });
+  }).catch((e: unknown) => { throw fullRefusal(e); });
+
+/** 2026-12-29 — how many entries a library holds, how many it may hold, and how many one save may carry (`Library.Room.cs`). */
+export interface EntryRoom { readonly entries: number; readonly max: number; readonly maxItems: number }
+export const loadRoom = (libraryId: string): Promise<EntryRoom> => call(`/workspace/library/${encodeURIComponent(libraryId)}/room`);
+
+/** The library would hold too many entries: said in the language of the app, with the numbers of the service. */
+function fullRefusal(e: unknown): unknown {
+  if (!(e instanceof WorkspaceError) || e.verdict !== 'full') return e;
+  const said = (e.detail ?? {}) as { now?: unknown; after?: unknown; max?: unknown };
+  const n = (x: unknown): string => Number(x).toLocaleString(localeOf(appLang()));
+  return new WorkspaceError(t('libraryData.store.entriesFull', { now: n(said.now), after: n(said.after), max: n(said.max) }), 'full', e.detail);
+}
+
+/**
+ * 2026-12-29 — THE LAST CALL OF A SAVE. Everything goes in one transaction, so a refusal means that nothing was saved. Without an answer, or
+ * with a failure of which the service does not say `nothingSaved`, nobody here can know: the error says so (`verdict` `unsure`)
+ * instead of claiming that nothing happened.
+ */
+async function lastCall<R>(send: () => Promise<R>): Promise<R> {
+  try { return await send(); } catch (e) {
+    const said = e instanceof WorkspaceError ? (e.detail as { traceId?: unknown; nothingSaved?: unknown } | null) : null;
+    const lost = e instanceof Unreachable || (typeof said?.traceId === 'string' && said.nothingSaved !== true);
+    throw lost ? new WorkspaceError(t('libraryData.store.saveUnsure', { reason: (e as Error).message }), 'unsure', said) : fullRefusal(e);
+  }
+}
 
 /**
  * 2026-11-03 — VIELE IN EINEM ZUG, ALLE ODER KEINER (ein Import): der Dienst schreibt sie in einer Transaktion, in
@@ -440,14 +485,14 @@ export async function putEntries(
 ): Promise<PutResult> {
   const base = `/workspace/library/${encodeURIComponent(libraryId)}/entries/save`;
   const parts = saveParts(entries, remove);
-  if (parts.length <= 1) return call(base, { method: 'POST', body: JSON.stringify(remove.length === 0 ? { entries } : { entries, remove }) });
+  if (parts.length <= 1) return lastCall(() => call(base, { method: 'POST', body: JSON.stringify(remove.length === 0 ? { entries } : { entries, remove }) }));
   let token: string | undefined;
   for (const [part, one] of parts.entries()) {
     const done = await call<{ token: string }>(`${base}/stage`, { method: 'POST', body: JSON.stringify({ ...(token === undefined ? {} : { token }), part, entries: one.entries, ...(one.remove.length === 0 ? {} : { remove: one.remove }) }) });
     token = done.token;
     sent?.(part + 1, parts.length);
   }
-  return call(base, { method: 'POST', body: JSON.stringify({ stage: token }) });
+  return lastCall(() => call(base, { method: 'POST', body: JSON.stringify({ stage: token }) }));
 }
 
 /** 2026-12-08 — der Teil einer Bibliothek in einem gemeinsamen Zapis (`putTogether`). */
@@ -465,7 +510,7 @@ export interface TogetherPut {
  */
 export async function putTogether(parts: readonly TogetherPut[], sent?: (done: number, total: number) => void): Promise<PutResult[]> {
   const body = await partsBody(parts, sent);
-  const done = await call<{ parts: (PutResult & { library: string })[] }>('/workspace/library/save-together', { method: 'POST', body: JSON.stringify({ parts: body }) });
+  const done = await lastCall(() => call<{ parts: (PutResult & { library: string })[] }>('/workspace/library/save-together', { method: 'POST', body: JSON.stringify({ parts: body }) }));
   const byLibrary = new Map(done.parts.map((r) => [r.library.toLowerCase(), r]));
   return parts.map((p) => byLibrary.get(p.libraryId.toLowerCase()) ?? { saved: 0, entries: [] });
 }
@@ -558,6 +603,7 @@ export interface OpenRead {
   readonly nameSealed: string;
   readonly nameEpoch: number;
   readonly entries: readonly SealedEntry[];
+  readonly next?: string | null;
   /** 0162 — the files of singers who agreed to be heard by everyone; an older service does not say it (then none are shown). */
   readonly voices?: readonly string[] | null;
 }
@@ -565,7 +611,7 @@ export interface OpenRead {
 /** Eine öffentliche Bibliothek lesen — viele Kennungen in Stücken zu 50 (der öffentliche Weg kennt kein `pick`). */
 export async function loadOpen(libraryId: string, since: string | null, ids?: readonly string[], kinds?: readonly string[]): Promise<OpenRead> {
   const path = (q: string) => `/library/${encodeURIComponent(libraryId)}/open${q}`;
-  if (ids === undefined || ids.length <= IDS_PER_GET) return call(path(entriesQuery(since, ids, kinds)));
+  if (ids === undefined || ids.length <= IDS_PER_GET) return readPages((after) => call<OpenRead>(path(entriesQuery(since, ids, kinds, after)), {}, {}, readRowsText));
   let head: OpenRead | null = null;
   const got = await pickEntries(ids, null, async (chunk) => { const r = await call<OpenRead>(path(entriesQuery(null, chunk))); head ??= r; return r; });
   const first = head as OpenRead | null;

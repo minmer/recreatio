@@ -214,6 +214,7 @@
       "other": "Could not prepare {count} copies ({reason}). Try “Refresh now”."
     },
     "noKeyHere": "no key of this area on this device",
+    "tooLarge": "The copy for AI has {mb} MB and can have {max} MB at most. The knowledge base itself is saved.",
     "stage": {
       "loading": "{name}: loading texts, part {done}/{total}",
       "cutting": "{name}: cutting {count} texts into pieces",

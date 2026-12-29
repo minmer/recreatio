@@ -35,6 +35,12 @@
     "untouched": "stay as they are",
     "nothing": "Everything in this file is already in the knowledge base, word for word. There is nothing to take over."
   },
+  "room": {
+    "entries": "Entries in the whole knowledge base: {now} now, {after} after this import, {max} at most.",
+    "items": "Items this file writes: {items}, {most} at most.",
+    "tooManyItems": "This file writes {items} items. One file can write {most} at most: split it into smaller files.",
+    "tooManyEntries": "After this import the knowledge base would hold {after} entries. The limit is {max}."
+  },
   "look": {
     "accept": "Accept all ({count})",
     "acceptDeletes": {

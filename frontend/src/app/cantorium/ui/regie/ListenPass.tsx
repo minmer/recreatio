@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
 import { mainTake } from '../../dsp/takes';
+import { useLasting, WaitNote } from './Card';
 import { barWords, quoted } from './regieWords';
 import type { ScreenProps } from './RegieMode';
 
@@ -24,10 +25,11 @@ export function ListenPass({ room, sound, view, canWrite, go, fail }: ScreenProp
   const words = useRef<HTMLSpanElement | null>(null);
   const [pressed, setPressed] = useState({ wrong: 0, beautiful: 0 });
   const [ended, setEnded] = useState(false);
-  const playing = sound.what === 'pass';
+  const waits = sound.what === 'pass' ? sound.waits : null, playing = sound.what === 'pass' && waits === null;
+  const said = useLasting(waits !== null, 300) ? waits : null;
 
   const play = useCallback(() => {
-    if (sound.what === 'pass') { at.current = sound.now() ?? at.current; sound.stop(); return; }
+    if (sound.what === 'pass') { at.current = sound.now() ?? at.current; sound.pressed('pass'); return; }
     if (at.current >= last - 0.2) at.current = Math.max(0, first);
     setEnded(false);
     sound.playVoice('pass', view.segments, at.current, null, false, () => {
@@ -105,8 +107,8 @@ export function ListenPass({ room, sound, view, canWrite, go, fail }: ScreenProp
       </button>
       <progress ref={bar} className="ct-progressbar" max={Math.max(0.1, last - first)} value={0} aria-label={t('cantoriumRegie.listen.position')} />
       <div className="ct-rg-answers ct-rg-listen-row">
-        <button type="button" className="ct-rg-answer mo-press is-strong" onClick={play} aria-pressed={playing} data-ct="rg-play">
-          <span className="ct-rg-answer-label"><Icon name={playing ? 'pause' : 'play'} /> {t(playing ? 'cantoriumRegie.listen.pause' : 'cantoriumRegie.listen.play')} <kbd className="ct-rg-key">{t('cantoriumRegie.key.space')}</kbd></span>
+        <button type="button" className="ct-rg-answer mo-press is-strong" onClick={play} aria-pressed={playing} aria-busy={waits !== null ? true : undefined} data-waits={waits ?? undefined} data-ct="rg-play">
+          <span className="ct-rg-answer-label"><Icon name={playing ? 'pause' : 'play'} /> {t(said !== null ? `cantoriumRegie.waits.${said}` : playing ? 'cantoriumRegie.listen.pause' : 'cantoriumRegie.listen.play')} <kbd className="ct-rg-key">{t('cantoriumRegie.key.space')}</kbd></span>
         </button>
         <button type="button" className="ct-rg-answer mo-press" onPointerDown={(e) => { if (e.button === 0) press('beautiful'); }} onClick={(e) => { if (e.detail === 0) press('beautiful'); }} disabled={!playing || !canWrite} data-ct="rg-beautiful">
           <span className="ct-rg-answer-label"><Icon name="star" /> {t('cantoriumRegie.listen.beautiful')} <kbd className="ct-rg-key">B</kbd></span>
@@ -116,8 +118,9 @@ export function ListenPass({ room, sound, view, canWrite, go, fail }: ScreenProp
           <span className="ct-rg-answer-label"><Icon name="undo" /> {t('cantoriumRegie.listen.back', { s: BACK_S })} <kbd className="ct-rg-key">←</kbd></span>
         </button>
       </div>
+      <WaitNote waits={waits} more={false} />
       <p className="ct-lede" id="ct-rg-surface-note">{t(noteKey, { count: Math.max(1, names) })}</p>
-      {(ended || (!playing && marks > 0)) && (
+      {(ended || (!playing && waits === null && marks > 0)) && (
         <div className="wk-box ct-rg-card" role="status" data-ct="rg-listened">
           <p>{marks > 0 ? t('cantoriumRegie.listen.endMarks', { count: marks }) : t('cantoriumRegie.listen.endClean')}</p>
           <button type="button" className="wk-btn ct-rg-big mo-press" onClick={() => go(marks > 0 ? 'marks' : 'home')} data-ct="rg-listen-on">{marks > 0 ? t('cantoriumRegie.next.marks', { count: marks }) : t('cantoriumRegie.toMap')}</button>

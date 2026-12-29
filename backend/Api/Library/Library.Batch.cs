@@ -212,6 +212,7 @@ public static partial class Library
             }
         }
 
+        ServiceFault.NothingSavedYet(ctx);
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var library = await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write);
         if (library is null) return;
@@ -251,7 +252,7 @@ public static partial class Library
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
-        var (problems, had) = await LockPartAsync(connection, tx, id, rows, gone, ctx.RequestAborted);
+        var (problems, had, growth) = await LockPartAsync(connection, tx, id, rows, gone, ctx.RequestAborted);
         if (problems.Count > 0)
         {
             await tx.RollbackAsync(ctx.RequestAborted);
@@ -267,19 +268,20 @@ public static partial class Library
             return;
         }
 
-        if (!await RoomAsync(connection, tx, id, rows, had, ctx.RequestAborted))
+        if (await FullAsync(connection, tx, id, growth, MaxEntriesOf(ctx), ctx.RequestAborted) is int entries)
         {
             await tx.RollbackAsync(ctx.RequestAborted);
             if (token is Guid full) await DropStageAsync(connection, null, full, ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka miałaby więcej niż {MaxEntries} wpisów.");
+            await FailEntriesFull(ctx, id, entries, growth, MaxEntriesOf(ctx));
             return;
         }
 
-        var (saved, removed) = await WritePartAsync(connection, tx, id, rows, gone, had, who.Value.AccountId, DateTimeOffset.UtcNow, ctx.RequestAborted);
+        var (saved, removed) = await WritePartAsync(connection, tx, id, rows, gone, had, who.Value.AccountId, DateTimeOffset.MinValue, ctx.RequestAborted);
 
         /* 2026-11-22 — die Stücke gehen mit derselben Transaktion: geschrieben ist, was sie trugen. */
         if (token is Guid done) await DropStageAsync(connection, tx, done, ctx.RequestAborted);
 
+        ServiceFault.MayBeSaved(ctx);
         await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { saved = saved.Count, entries = saved, removed });
     }
@@ -289,8 +291,11 @@ public static partial class Library
      * EINER Transaktion schreiben kann (`/workspace/library/save-together`: das Werk im Skryptorium und seine Baza wiedzy).
      */
 
-    /// <summary>Sperrt, was es schon gibt (bis zum Ende der Transaktion), und nennt, was nicht geht — leer, wenn alles geht.</summary>
-    private static async Task<(List<SaveManyProblem> Problems, Dictionary<Guid, (Guid Library, int Version)> Had)> LockPartAsync(
+    /// <summary>
+    /// Sperrt, was es schon gibt (bis zum Ende der Transaktion), und nennt, was nicht geht — leer, wenn alles geht. `Growth`
+    /// (2026-12-29): um so viele Einträge wächst die Bibliothek — neue und wiedergeholte dazu, gelöschte fort.
+    /// </summary>
+    private static async Task<(List<SaveManyProblem> Problems, Dictionary<Guid, (Guid Library, int Version)> Had, int Growth)> LockPartAsync(
         SqlConnection connection, SqlTransaction tx, Guid library, IReadOnlyList<SaveManyRow> rows, IReadOnlyList<SaveManyGone> gone, CancellationToken ct)
     {
         var had = new Dictionary<Guid, (Guid Library, int Version)>();
@@ -299,7 +304,7 @@ public static partial class Library
         {
             var names = string.Join(", ", chunk.Select((_, i) => $"@i{i}"));
             await using var read = new SqlCommand(
-                $"SELECT id, library_id, version, CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END FROM app.library_entry WITH (UPDLOCK, HOLDLOCK) WHERE id IN ({names});", connection, tx);
+                $"SELECT id, library_id, version, CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END FROM app.library_entry WITH (UPDLOCK, HOLDLOCK) WHERE id IN ({names});", connection, tx) { CommandTimeout = SaveTimeout };
             for (var i = 0; i < chunk.Length; i++) read.Parameters.AddWithValue($"@i{i}", chunk[i]);
             await using var reader = await read.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -310,68 +315,7 @@ public static partial class Library
         }
         var problems = SaveManyProblems(library, rows, had);
         problems.AddRange(RemoveManyProblems(library, gone, hadGone));
-        return (problems, had);
-    }
-
-    /// <summary>Passt, was neu ist, noch in die Bibliothek (<see cref="MaxEntries"/>)?</summary>
-    private static async Task<bool> RoomAsync(SqlConnection connection, SqlTransaction tx, Guid library, IReadOnlyList<SaveManyRow> rows, IReadOnlyDictionary<Guid, (Guid Library, int Version)> had, CancellationToken ct)
-    {
-        var added = rows.Count(r => !had.ContainsKey(r.Id));
-        if (added == 0) return true;
-        await using var count = new SqlCommand("SELECT COUNT(*) FROM app.library_entry WHERE library_id = @library;", connection, tx);
-        count.Parameters.AddWithValue("@library", library);
-        return (int)(await count.ExecuteScalarAsync(ct))! + added <= MaxEntries;
-    }
-
-    /// <summary>Schreibt die geprüften Einträge (die alte Hülle bleibt als Fassung) und die Löschungen (ein Grabstein) einer Bibliothek.</summary>
-    private static async Task<(List<object> Saved, List<object> Removed)> WritePartAsync(
-        SqlConnection connection, SqlTransaction tx, Guid library, IReadOnlyList<SaveManyRow> rows, IReadOnlyList<SaveManyGone> gone,
-        IReadOnlyDictionary<Guid, (Guid Library, int Version)> had, Guid account, DateTimeOffset now, CancellationToken ct)
-    {
-        var saved = new List<object>(rows.Count);
-        foreach (var row in rows)
-        {
-            var exists = had.TryGetValue(row.Id, out var before);
-            /* 0109 — was überschrieben wird, bleibt als Fassung (wie beim einzelnen Speichern). */
-            await using var save = new SqlCommand(exists
-                ? """
-                  INSERT INTO app.library_entry_version (entry_id, version, kind, epoch, sealed, written_at, written_by_account_id)
-                  SELECT id, version, kind, epoch, sealed, updated_at, written_by_account_id
-                    FROM app.library_entry
-                   WHERE id = @id AND sealed IS NOT NULL
-                     AND NOT EXISTS (SELECT 1 FROM app.library_entry_version v WHERE v.entry_id = @id AND v.version = app.library_entry.version);
-                  UPDATE app.library_entry
-                     SET kind = @kind, epoch = @epoch, sealed = @sealed, version = version + 1,
-                         updated_at = @now, deleted_at = NULL, written_by_account_id = @account
-                   WHERE id = @id;
-                  """
-                : """
-                  INSERT INTO app.library_entry (id, library_id, kind, epoch, sealed, version, created_at, updated_at, written_by_account_id)
-                  VALUES (@id, @library, @kind, @epoch, @sealed, 1, @now, @now, @account);
-                  """, connection, tx);
-            save.Parameters.AddWithValue("@id", row.Id);
-            save.Parameters.AddWithValue("@library", library);
-            save.Parameters.AddWithValue("@kind", row.Kind);
-            save.Parameters.AddWithValue("@epoch", row.Epoch);
-            save.Parameters.AddBlob("@sealed", row.Sealed);
-            save.Parameters.AddWithValue("@now", now);
-            save.Parameters.AddWithValue("@account", account);
-            await save.ExecuteNonQueryAsync(ct);
-            saved.Add(new { entryId = Ids.ToText(row.Id), version = (exists ? before.Version : 0) + 1, updatedAt = now });
-        }
-
-        /* 2026-11-03 — die Löschungen dieses Zapis, wie RemoveAsync: die letzte Hülle bleibt als Fassung, ein Grabstein. */
-        var removed = new List<object>(gone.Count);
-        foreach (var one in gone)
-        {
-            await using var drop = new SqlCommand(TombstoneSql, connection, tx);
-            drop.Parameters.AddWithValue("@entry", one.Id);
-            drop.Parameters.AddWithValue("@library", library);
-            drop.Parameters.AddWithValue("@now", now);
-            await drop.ExecuteNonQueryAsync(ct);
-            removed.Add(new { entryId = Ids.ToText(one.Id), version = one.Version + 1, updatedAt = now });
-        }
-        return (saved, removed);
+        return (problems, had, rows.Count(r => !hadGone.TryGetValue(r.Id, out var before) || before.Deleted) - gone.Count);
     }
 
     /* -- 2026-12-08: EIN ZAPIS ÜBER MEHRERE BIBLIOTHEKEN ------------------------------------------------------------- */
@@ -453,6 +397,7 @@ public static partial class Library
             return;
         }
 
+        ServiceFault.NothingSavedYet(ctx);
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var parts = await OpenPartsAsync(ctx, connection, who.Value.AccountId, read);
         if (parts is null) return;
@@ -460,6 +405,7 @@ public static partial class Library
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         var answer = await WritePartsAsync(ctx, connection, tx, who.Value.AccountId, parts);
         if (answer is null) return;
+        ServiceFault.MayBeSaved(ctx);
         await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { parts = answer });
     }
@@ -546,11 +492,13 @@ public static partial class Library
         var dropStages = () => DropStagesAsync(connection, parts.Select(p => p.Part), ctx.RequestAborted);
         var problems = new List<(Guid Library, SaveManyProblem Problem)>();
         var hads = new List<Dictionary<Guid, (Guid Library, int Version)>>();
+        var growths = new List<int>();
         foreach (var (part, rows, gone) in parts)
         {
-            var (found, had) = await LockPartAsync(connection, tx, part.Library, rows, gone, ctx.RequestAborted);
+            var (found, had, growth) = await LockPartAsync(connection, tx, part.Library, rows, gone, ctx.RequestAborted);
             problems.AddRange(found.Select(f => (part.Library, f)));
             hads.Add(had);
+            growths.Add(growth);
         }
         if (problems.Count > 0)
         {
@@ -567,20 +515,18 @@ public static partial class Library
         }
         for (var i = 0; i < parts.Count; i++)
         {
-            if (await RoomAsync(connection, tx, parts[i].Part.Library, parts[i].Rows, hads[i], ctx.RequestAborted)) continue;
+            if (await FullAsync(connection, tx, parts[i].Part.Library, growths[i], MaxEntriesOf(ctx), ctx.RequestAborted) is not int entries) continue;
             await tx.RollbackAsync(ctx.RequestAborted);
             await dropStages();
-            await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(parts[i].Part.Library)} miałaby więcej niż {MaxEntries} wpisów.");
+            await FailEntriesFull(ctx, parts[i].Part.Library, entries, growths[i], MaxEntriesOf(ctx));
             return null;
         }
 
-        var now = DateTimeOffset.UtcNow;
-        if (notBefore > now) now = notBefore.Value;
         var answer = new List<object>(parts.Count);
         for (var i = 0; i < parts.Count; i++)
         {
             var (part, rows, gone) = parts[i];
-            var (saved, removed) = await WritePartAsync(connection, tx, part.Library, rows, gone, hads[i], account, now, ctx.RequestAborted);
+            var (saved, removed) = await WritePartAsync(connection, tx, part.Library, rows, gone, hads[i], account, notBefore ?? DateTimeOffset.MinValue, ctx.RequestAborted);
             if (part.Stage is Guid done) await DropStageAsync(connection, tx, done, ctx.RequestAborted);
             answer.Add(new { library = Ids.ToText(part.Library), saved = saved.Count, entries = saved, removed });
         }
@@ -628,7 +574,7 @@ public static partial class Library
             SELECT payload FROM app.library_save_stage
              WHERE token = @token AND library_id = @library AND account_id = @account AND created_at >= @since
              ORDER BY part;
-            """, connection);
+            """, connection) { CommandTimeout = SaveTimeout };
         cmd.Parameters.AddWithValue("@token", token);
         cmd.Parameters.AddWithValue("@library", library);
         cmd.Parameters.AddWithValue("@account", account);
@@ -641,7 +587,7 @@ public static partial class Library
 
     private static async Task DropStageAsync(SqlConnection connection, SqlTransaction? tx, Guid token, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("DELETE FROM app.library_save_stage WHERE token = @token;", connection, tx);
+        await using var cmd = new SqlCommand("DELETE FROM app.library_save_stage WHERE token = @token;", connection, tx) { CommandTimeout = SaveTimeout };
         cmd.Parameters.AddWithValue("@token", token);
         await cmd.ExecuteNonQueryAsync(ct);
     }
@@ -662,11 +608,12 @@ public static partial class Library
             return;
         }
 
+        ServiceFault.NothingSavedYet(ctx);
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var library = await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write);
         if (library is null) return;
 
-        await using (var old = new SqlCommand("DELETE FROM app.library_save_stage WHERE created_at < @before;", connection))
+        await using (var old = new SqlCommand("DELETE FROM app.library_save_stage WHERE created_at < @before;", connection) { CommandTimeout = SaveTimeout })
         {
             old.Parameters.AddWithValue("@before", DateTimeOffset.UtcNow - StageLife);
             await old.ExecuteNonQueryAsync(ctx.RequestAborted);
@@ -712,7 +659,7 @@ public static partial class Library
             DELETE FROM app.library_save_stage WHERE token = @token AND part = @part;
             INSERT INTO app.library_save_stage (token, part, library_id, account_id, items, bytes, payload, created_at)
             VALUES (@token, @part, @library, @account, @items, @bytes, @payload, @now);
-            """, connection))
+            """, connection) { CommandTimeout = SaveTimeout })
         {
             put.Parameters.AddWithValue("@token", token);
             put.Parameters.AddWithValue("@part", body.Part);

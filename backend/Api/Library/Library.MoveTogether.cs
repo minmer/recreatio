@@ -161,10 +161,11 @@ public static partial class Library
 
         var now = DateTimeOffset.UtcNow;
         await MoveRowsAsync(connection, tx, moves.Count, now, ct);
-        if (await TooFullAsync(connection, tx, ct) is Guid full)
+        var most = MaxEntriesOf(ctx);
+        if (await TooFullAsync(connection, tx, most, ct) is Guid full)
         {
             await tx.RollbackAsync(ct);
-            await RefuseAsync(StatusCodes.Status400BadRequest, $"biblioteka {Ids.ToText(full)} miałaby więcej niż {MaxEntries} wpisów.");
+            await RefuseAsync(StatusCodes.Status400BadRequest, $"biblioteka {Ids.ToText(full)} miałaby więcej niż {most} wpisów.");
             return;
         }
 
@@ -172,6 +173,7 @@ public static partial class Library
         var answer = parts.Count == 0 ? [] : await WritePartsAsync(ctx, connection, tx, who.Value.AccountId, parts, after);
         if (answer is null) return;
 
+        ServiceFault.MayBeSaved(ctx);
         await tx.CommitAsync(ct);
         await ctx.Response.WriteAsJsonAsync(new { moved = moves.Count, at = now, parts = answer });
     }
@@ -297,15 +299,15 @@ public static partial class Library
         if (moved != expected) throw new InvalidOperationException($"move-together: {moved} of {expected} entries moved.");
     }
 
-    /// <summary>A library that would hold more than <see cref="MaxEntries"/> after the moves — <c>null</c>: none.</summary>
-    private static async Task<Guid?> TooFullAsync(SqlConnection connection, SqlTransaction tx, CancellationToken ct)
+    /// <summary>A library that would hold more than <paramref name="most"/> entries after the moves (removed ones do not count) — <c>null</c>: none.</summary>
+    private static async Task<Guid?> TooFullAsync(SqlConnection connection, SqlTransaction tx, int most, CancellationToken ct)
     {
         await using var count = new SqlCommand("""
             SELECT TOP (1) e.library_id FROM app.library_entry e
-             WHERE e.library_id IN (SELECT to_id FROM #move)
+             WHERE e.library_id IN (SELECT to_id FROM #move) AND e.deleted_at IS NULL
              GROUP BY e.library_id HAVING COUNT(*) > @most;
             """, connection, tx) { CommandTimeout = MoveTimeout };
-        count.Parameters.AddWithValue("@most", MaxEntries);
+        count.Parameters.AddWithValue("@most", most);
         return await count.ExecuteScalarAsync(ct) as Guid?;
     }
 }

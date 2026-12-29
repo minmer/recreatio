@@ -22,6 +22,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../core/i18n';
 import { readJsonText } from '../../core/jsonText';
 import { WorkspaceError } from '../../core/session';
+import { SAVE_ALL_MAX } from '../../library/libraryStore';
+import type { EntryRoom } from '../../library/library';
 import { scriptoriaOf, worksFollowing, type LinkedScriptorium } from '../../scriptorium/work/linkedWorks';
 import { Loading } from '../../ui/Loading';
 import { MessageList } from '../../ui/MessageList';
@@ -35,7 +37,7 @@ import { cogitaPath } from '../parts';
 import { useCtx } from '../ui';
 import { ChecksStep, seriousOf } from './ChecksStep';
 import { ChooseStep, type ChosenFile } from './ChooseStep';
-import type { TakeCounts } from './importSteps';
+import { roomAfter, type TakeCounts } from './importSteps';
 import { MediaFiles, mediaPaths } from './MediaFiles';
 import { TakeOut } from './TakeOut';
 import { ConnectList } from './ConnectList';
@@ -156,7 +158,22 @@ export function ImportPage() {
     const gone = decided === null || works === null || (decided.removals ?? []).length === 0 ? [] : goneOf(decided);
     return gone.length === 0 || works === null ? { lines: [], blocked: [] } : worksFollowing(works, gone);
   }, [decided, works]);
-  const stopped = useMemo(() => (at === null ? [] : [...at.blocked, ...follow.blocked.map((b) => t('workLinked.blocked', { text: b }))]), [at, follow, t]);
+  /* -- 2026-12-29: is there room for it? Asked once per file; a service that does not know the question leaves the count out. --------------- */
+  const [entryRoom, setEntryRoom] = useState<EntryRoom | null>(null);
+  useEffect(() => {
+    if (!writes || doc === null) return undefined;
+    let alive = true;
+    void lib.store.entryRoom().then((found) => { if (alive) setEntryRoom(found); });
+    return () => { alive = false; };
+  }, [lib, writes, doc]);
+  const room = useMemo(() => (decided === null ? null : roomAfter(decided, entryRoom, SAVE_ALL_MAX)), [decided, entryRoom]);
+  const stopped = useMemo(() => {
+    if (at === null) return [];
+    const n = (x: number | null): string => (x ?? 0).toLocaleString(t.locale);
+    const noRoom = room === null || room.over === null ? []
+      : [room.over === 'items' ? t('cogitaImport.room.tooManyItems', { items: n(room.items), most: n(room.most) }) : t('cogitaImport.room.tooManyEntries', { after: n(room.after), max: n(room.max) })];
+    return [...noRoom, ...at.blocked, ...follow.blocked.map((b) => t('workLinked.blocked', { text: b }))];
+  }, [at, follow, room, t]);
 
   /* -- Take it over ---------------------------------------------------------------------------------------- */
   const [stage, setStage] = useState<string | null>(null);
@@ -253,7 +270,7 @@ export function ImportPage() {
           <section ref={does} className="cg-card ip-step ip-does-step" aria-label={t('cogitaImport.step.does')} data-import-does="">
             <h3>{t('cogitaImport.step.does')}</h3>
             {doc !== null && doc.repaired > 0 && <p className="ip-line">{t('ui.json.repaired', { count: doc.repaired })}</p>}
-            <WhatItDoes lib={lib} at={at} follows={follow.lines} onChoose={(ids, on) => { if (!frozen) review.choose(course, ids, on); }} onEdit={(id, text) => { if (!frozen) review.edit(course, id, text); }} onTextsOpened={review.textsOpened} />
+            <WhatItDoes lib={lib} at={at} follows={follow.lines} room={room} onChoose={(ids, on) => { if (!frozen) review.choose(course, ids, on); }} onEdit={(id, text) => { if (!frozen) review.edit(course, id, text); }} onTextsOpened={review.textsOpened} />
             <MediaFiles needs={needs} vtts={vtts} onAdd={(more) => setFiles(new Map([...files, ...more]))} replaceable={replaceable} replace={replace} onReplace={setReplace} />
           </section>
 

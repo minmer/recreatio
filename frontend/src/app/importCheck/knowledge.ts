@@ -235,10 +235,12 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, pac
   ];
   const removals = changes.filter((c) => c.remove === true).map((c) => (c.afterText === '' ? c.title : t('importCheck.removal', { title: c.title, what: c.afterText })));
   if ('error' in decided) return { changes: lines, removals, errors: [decided.error], warnings: [...baseWarnings, ...plan.warnings], note, ...advice };
+  const all = [...decided.plan.kinds, ...decided.plan.entities, ...decided.plan.docs];
+  const gone = decided.plan.removals?.length ?? 0;
   /* 2026-12-27 — a set of parts: the next part meets what this one brings. */
   if (into !== undefined && decided.blocked.length === 0) await applyImport(lib, decided.plan, () => undefined);
   return {
-    changes: lines, removals, note, ...advice, ...(run === undefined ? {} : { runs: sceneRunsOf(plan, run, (ref) => lib.namedGraphic(ref, false), (name) => lib.kit(name)) }),
+    changes: lines, removals, note, ...advice, size: { grows: all.filter((x) => x.isNew).length - gone, items: all.length + gone }, ...(run === undefined ? {} : { runs: sceneRunsOf(plan, run, (ref) => lib.namedGraphic(ref, false), (name) => lib.kit(name)) }),
     errors: [...decided.invalid, ...decided.blocked],
     /* 2026-11-22 (I6) — erledigte Uwagi sind vorgeschlagen angenommen: sie zählen nicht zu den Änderungen, die abgewählt beginnen. */
     warnings: [...baseWarnings, ...plan.warnings, ...decided.kept, ...(edits.filter((c) => c.resolves !== true).length > 0 ? [t('importCheck.editsUnticked', { count: edits.filter((c) => c.resolves !== true).length })] : [])]

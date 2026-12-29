@@ -17,8 +17,10 @@ public sealed class ApiErrorMiddleware(RequestDelegate next, ILogger<ApiErrorMid
         {
             // Log the route template, never a seat token, query string, or request body.
             var route = (context.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint)?.RoutePattern.RawText;
-            logger.LogError(exception, "API request failed. TraceId: {TraceId}; endpoint: {Endpoint}",
-                context.TraceIdentifier, route ?? "unknown");
+            var fault = ServiceFault.Of(exception);
+            var nothingSaved = ServiceFault.NothingSaved(context);
+            logger.LogError(exception, "API request failed. TraceId: {TraceId}; endpoint: {Endpoint}; fault: {Fault}; nothing saved: {NothingSaved}",
+                context.TraceIdentifier, route ?? "unknown", fault?.Code ?? "unknown", nothingSaved);
 
             // Do not Clear(): that would also remove CORS headers and callbacks.
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
@@ -26,8 +28,10 @@ public sealed class ApiErrorMiddleware(RequestDelegate next, ILogger<ApiErrorMid
             context.Response.Headers.CacheControl = "no-store";
             await context.Response.WriteAsJsonAsync(new
             {
-                error = $"Błąd usługi. Spróbuj ponownie. Kod zgłoszenia: {context.TraceIdentifier}",
-                traceId = context.TraceIdentifier
+                error = $"{(nothingSaved ? "Nic nie zapisano. " : "")}{fault?.Said ?? "Błąd usługi."} Spróbuj ponownie. Kod zgłoszenia: {context.TraceIdentifier}",
+                traceId = context.TraceIdentifier,
+                code = fault?.Code,
+                nothingSaved
             }, context.RequestAborted);
         }
     }

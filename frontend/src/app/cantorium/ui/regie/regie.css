@@ -82,6 +82,8 @@
 }
 .ct-rg-play { min-height: 3.5rem; padding: 0 var(--wk-space-5); font-weight: 600; border-color: var(--wk-accent); }
 .ct-rg-play[aria-pressed='true'] { background: var(--wk-accent-soft); }
+.ct-rg-play.ui-work > .mo-fill { background: var(--wk-accent-soft); }
+.ct-rg-steps { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--wk-space-2); font-variant-numeric: tabular-nums; }
 .ct-rg-sides { display: inline-flex; gap: var(--wk-space-1); }
 .ct-rg-side[aria-pressed='true'], .ct-rg-chip[aria-pressed='true'] { border-color: var(--wk-accent); background: var(--wk-accent-soft); font-weight: 600; }
 .ct-rg-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--wk-space-2); width: 100%; }

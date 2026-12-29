@@ -163,10 +163,8 @@ export function RetakeRoom(p: ScreenProps) {
   /** A round in its place; `old`: what was there. */
   const play = (id: string, range: WordRange, first = false) => {
     const what = `round:${id}`;
-    if (sound.what === what && !first) { sound.stop(); return; }
-    const mine = serial.current;
-    (id === 'before' ? Promise.resolve(room.asItIs(room.view()!)) : choiceOf(id, range)).then((c) => room.hear(c, room.around(range)))
-      .then((pair) => { if (serial.current === mine) return sound.playPair(what, pair.a, pair.b, pair, id === 'before' ? 0 : 1, true); return undefined; }).catch(fail);
+    if (!first && sound.pressed(what)) return;
+    sound.playMade(what, (told) => (id === 'before' ? Promise.resolve(room.asItIs(room.view()!)) : choiceOf(id, range)).then((c) => room.hear(c, room.around(range), told)), id === 'before' ? 0 : 1, true).catch(fail);
   };
   const leave = () => { sound.stop(); sound.withOthers(false); setPhase({ at: 'list' }); setNow(null); };
 
@@ -229,7 +227,7 @@ export function RetakeRoom(p: ScreenProps) {
         why={phase.apart ? <p><Icon name="alert" /> {t('cantoriumRegie.retake.apart')}{longer !== null && longer[1] - longer[0] > range[1] - range[0] && <> <button type="button" className="wk-link-btn" onClick={() => { again.current = true; void discard(rows.filter((r) => r.lane.state === 'open').map((r) => r.lane.id)); void sing(now.place, longer); }} data-ct="rg-longer">{t('cantoriumRegie.retake.longer')}</button></>}</p> : null}
       >
         <Decide
-          rows={rows} playing={playing} canWrite={canWrite} keys onPlay={(id) => play(id, range)} onKeep={onKeep} onDiscard={(ids) => { sound.stop(); void discard(ids); }}
+          rows={rows} playing={playing} waits={sound.waits} canWrite={canWrite} keys onPlay={(id) => play(id, range)} onKeep={onKeep} onDiscard={(ids) => { sound.stop(); void discard(ids); }}
           onAgain={() => { again.current = true; room.countRounds(room.retakeAt(range), decided.length, 0).catch(fail); void sing(now.place, range); }}
         />
       </Card>

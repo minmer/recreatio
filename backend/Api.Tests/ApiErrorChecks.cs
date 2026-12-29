@@ -21,6 +21,8 @@ internal static class ApiErrorChecks
         app.UseCors("browser");
         app.UseMiddleware<ApiErrorMiddleware>();
         app.MapGet("/failure", (Func<IResult>)(() => throw new InvalidOperationException("private database detail")));
+        app.MapGet("/memory", (Func<HttpContext, IResult>)(ctx => { ServiceFault.NothingSavedYet(ctx); throw new InvalidOperationException("private detail", new OutOfMemoryException("private detail")); }));
+        app.MapGet("/late", (Func<HttpContext, IResult>)(ctx => { ServiceFault.NothingSavedYet(ctx); ServiceFault.MayBeSaved(ctx); throw new InvalidOperationException(); }));
         app.MapGet("/ok", () => Results.Ok(new { ok = true }));
         await app.StartAsync();
         try
@@ -39,6 +41,16 @@ internal static class ApiErrorChecks
             check(!string.IsNullOrEmpty(json.RootElement.GetProperty("traceId").GetString()), "error includes diagnostic trace identifier");
             check(json.RootElement.TryGetProperty("error", out _), "error uses the frontend error contract");
             check(!body.Contains("private database detail") && !body.Contains("InvalidOperationException"), "exception details remain server-side");
+            check(json.RootElement.GetProperty("code").ValueKind == JsonValueKind.Null && !json.RootElement.GetProperty("nothingSaved").GetBoolean(), "an unknown failure claims nothing");
+            using var memory = await client.GetAsync("/memory");
+            var said = await memory.Content.ReadAsStringAsync();
+            using var memoryJson = JsonDocument.Parse(said);
+            check(memory.StatusCode == HttpStatusCode.InternalServerError && memoryJson.RootElement.GetProperty("code").GetString() == "memory" && memoryJson.RootElement.GetProperty("nothingSaved").GetBoolean()
+                && memoryJson.RootElement.GetProperty("error").GetString()!.StartsWith("Nic nie zapisano. ") && !said.Contains("private detail"), "a known failure is named, also inside another, and that nothing was saved");
+            using var late = JsonDocument.Parse(await (await client.GetAsync("/late")).Content.ReadAsStringAsync());
+            check(!late.RootElement.GetProperty("nothingSaved").GetBoolean(), "once the commit was sent, nobody claims that nothing was saved");
+            check(ServiceFault.OfNumber(-2)?.Code == "dbTimeout" && ServiceFault.OfNumber(1205)?.Code == "dbBusy" && ServiceFault.OfNumber(9002)?.Code == "dbFull" && ServiceFault.OfNumber(1105)?.Code == "dbFull"
+                && ServiceFault.OfNumber(53)?.Code == "dbUnreachable" && ServiceFault.OfNumber(701)?.Code == "memory" && ServiceFault.OfNumber(2627) is null && ServiceFault.Of(new Exception()) is null, "the numbers of the database and their words");
             using var foreign = new HttpRequestMessage(HttpMethod.Get, "/failure");
             foreign.Headers.Add("Origin", "https://untrusted.invalid");
             using var denied = await client.SendAsync(foreign);

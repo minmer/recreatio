@@ -114,13 +114,14 @@ public static partial class Library
     /// andere könnte der Leser ohnehin nicht öffnen) und nur, solange der
     /// Bereich offen ist. Der Dienst öffnet nichts; er gibt weiter.
     /// </summary>
-    private static async Task OpenEntriesAsync(HttpContext ctx, Db db, Guid id, string? since, string? light, string? ids)
+    private static async Task OpenEntriesAsync(HttpContext ctx, Db db, Guid id, string? since, string? light, string? ids, string? paged = null, string? after = null)
     {
-        if (!SinceOf(since, out var from)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
+        if (!SinceOf(since, out var from) || !PageOf(paged, after, out var page)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
         /* 2026-10-24 — schwere Arten (Teile eines Quellentexts) wie bei den Mitgliedern: leicht abgleichen, bei Bedarf holen. */
         var only = ids is null ? null : ParseIds(ids);
         if (ids is not null && (only is null || only.Count > MaxHeavyBatch)) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxHeavyBatch} identyfikatorów."); return; }
         var thin = light == "1" && only is null;
+        if (only is not null) page = null;
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var library = await LibraryAsync(connection, id, ctx.RequestAborted);
@@ -143,7 +144,7 @@ public static partial class Library
         }
 
         await using var cmd = new SqlCommand($"""
-            SELECT e.id, e.kind, e.epoch,
+            SELECT {page?.Top}e.id, e.kind, e.epoch,
                    CASE WHEN {Takedowns.Exists("entry", "e.id")} THEN NULL ELSE {(thin ? $"CASE WHEN e.kind IN ({HeavyList}) THEN NULL ELSE e.sealed END" : "e.sealed")} END,
                    e.version, e.created_at, e.updated_at,
                    CASE WHEN {Takedowns.Exists("entry", "e.id")} THEN COALESCE(e.deleted_at, e.updated_at) ELSE e.deleted_at END,
@@ -153,25 +154,30 @@ public static partial class Library
               AND {(only is not null ? $"e.deleted_at IS NULL AND e.id IN ({string.Join(", ", only.Select((_, i) => $"@e{i}"))})" : from is null ? "e.deleted_at IS NULL" : "e.updated_at >= @since")}
               AND (e.deleted_at IS NOT NULL OR EXISTS (
                     SELECT 1 FROM app.area_epoch k WHERE k.area_id = @area AND k.epoch = e.epoch AND k.key_public IS NOT NULL))
-              AND e.kind NOT IN ({HiddenFromVisitors})
-            ORDER BY e.updated_at;
-            """, connection);
+              AND e.kind NOT IN ({HiddenFromVisitors}){page?.Where("e.")}
+            ORDER BY e.updated_at{page?.Order("e.")};
+            """, connection) { CommandTimeout = SaveTimeout };
+        page?.Bind(cmd);
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@area", library.Value.AreaId);
         if (only is not null) for (var i = 0; i < only.Count; i++) cmd.Parameters.AddWithValue($"@e{i}", only[i]);
         else if (from is not null) cmd.Parameters.AddWithValue("@since", from.Value);
 
         var entries = new List<object>();
+        string? next = null;
+        long bytes = 0;
         await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
         {
             while (await reader.ReadAsync(ctx.RequestAborted))
             {
+                var hull = reader.IsDBNull(3) ? null : (byte[])reader[3];
+                bytes += hull?.Length ?? 0;
                 entries.Add(new
                 {
                     entryId = Ids.ToText(reader.GetGuid(0)),
                     kind = reader.GetString(1),
                     epoch = reader.GetInt32(2),
-                    @sealed = reader.IsDBNull(3) ? null : Base64Url.Encode((byte[])reader[3]),
+                    @sealed = hull is null ? null : Base64Url.Encode(hull),
                     version = reader.GetInt32(4),
                     createdAt = reader.GetDateTimeOffset(5),
                     updatedAt = reader.GetDateTimeOffset(6),
@@ -180,16 +186,21 @@ public static partial class Library
                     publishedAs = (string?)null,
                     heavy = thin && reader.GetBoolean(8) && reader.IsDBNull(7) ? true : (bool?)null
                 });
+                if (page is null || (entries.Count < PageRows && bytes < PageBytes)) continue;
+                next = NextOf(reader.GetDateTimeOffset(6), reader.GetGuid(0));
+                cmd.Cancel();
+                break;
             }
         }
 
         /* 2026-12-25 (order „Circles", package 4) — an entry moved out of a public collection is gone for its visitors too. */
-        if (only is null && from is not null) await MovedAwayAsync(connection, id, from.Value, entries, ctx.RequestAborted);
+        if (next is null && only is null && from is not null) await MovedAwayAsync(connection, id, from.Value, entries, ctx.RequestAborted);
 
         ctx.Response.Headers.CacheControl = "no-cache";
         await ctx.Response.WriteAsJsonAsync(new
         {
             now,
+            next,
             libraryId = Ids.ToText(id),
             areaId = Ids.ToText(library.Value.AreaId),
             nameSealed = Base64Url.Encode(name),

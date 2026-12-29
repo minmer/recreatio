@@ -2197,6 +2197,8 @@ export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage:
     const listed = isObject(detail) && Array.isArray(detail.problems) ? detail.problems.filter(isObject).map((p) => `${nameOf(str(p.entryId))}: ${str(p.error)}`) : [];
     if (listed.length > 0) throw new ImportBlocked(listed, t('cogitaData.import.serviceRejected'));
     const said = e instanceof Error && e.message !== '' ? e.message : t('cogitaData.import.saveFailed');
+    /* 2026-12-29 — the answer got lost: nobody claims that nothing was saved. */
+    if ((e as { verdict?: unknown }).verdict === 'unsure') throw e;
     throw new ImportBlocked([], said.startsWith(t('cogitaData.import.nothingSaved')) ? said : t('cogitaData.import.nothingSavedBecause', { reason: said }));
   }
 

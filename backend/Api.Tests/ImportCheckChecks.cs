@@ -49,6 +49,28 @@ internal static class ImportCheckChecks
         check(r.Note is not null && r.Note.Contains("Kurs"), "the note says what was checked against");
         check(r.Summary.StartsWith("OK", StringComparison.Ordinal) && r.Summary.Contains("Nothing was written"), "the summary says it would go through and nothing was written");
 
+        /* 1b. 2026-12-29 — how much it writes, and whether there is room for it: two new, one removed, one changed. */
+        using (var sized = JsonDocument.Parse(outcome.Json))
+        {
+            var size = sized.RootElement.GetProperty("size");
+            check(size.GetProperty("grows").GetInt32() == 1 && size.GetProperty("items").GetInt32() == 4, $"the check says by how many entries the base grows and how many are written: {size}");
+        }
+        var fits = AiMcpTools.WithRoom(r, 1, 4, 10, 11);
+        check(fits.Ok && fits.Room == new AiMcpTools.CheckRoom(10, 11, 11, 4, 20_000) && fits.Summary == r.Summary, "room for it: only the numbers");
+        var full = AiMcpTools.WithRoom(r, 2, 5, 10, 11);
+        check(!full.Ok && full.ErrorCount == r.ErrorCount + 1 && full.Errors[0].Text.Contains("would hold 12") && full.Summary.StartsWith("BLOCKED", StringComparison.Ordinal) && !full.Summary.Contains("would go through"), $"no room for it: an error with the numbers: {full.Summary}");
+        check(!AiMcpTools.WithRoom(r, 0, 20_001, 10, 11).Ok && AiMcpTools.WithRoom(r, -1, 20_000, 50, 11).Ok, "too many items for one import; a base over the limit may still be tidied");
+
+        /* 1c. 2026-12-29 — a check that runs out of time says so (not "TimeoutException") and where to check instead. */
+        var limit = typeof(ImportCheck).GetProperty(nameof(ImportCheck.Timeout))!;
+        var usual = limit.GetValue(null);
+        string? late = null;
+        limit.SetValue(null, TimeSpan.FromMilliseconds(20));
+        try { await ImportCheck.RunAsync("knowledge-base", Change, baseJson, "en", CancellationToken.None); }
+        catch (ImportCheck.BusyException e) { late = e.Message; }
+        finally { limit.SetValue(null, usual); }
+        check(late is not null && late.StartsWith("too_long:", StringComparison.Ordinal) && late.Contains("import page"), $"out of time: {late}");
+
         /* 2. Ein Verweis ins Leere blockiert — alle Fehler auf einmal. */
         var broken = """{ "format": "recreatio.cogita.course", "version": 1, "entities": [ { "ref": "@kurs/nowy", "kinds": ["@kurs/nie-ma"], "data": { "nazwa": "X" } }, { "ref": "@kurs/etap-2", "data": { "wymaga": ["0199aaaa-0000-7000-8000-0000000000ff"] } } ] }""";
         var blocked = AiMcpTools.CheckResultOf((await ImportCheck.RunAsync("knowledge-base", broken, baseJson, "pl", CancellationToken.None)).Json, null, null, false, 0);

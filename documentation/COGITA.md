@@ -45,7 +45,8 @@ Status: decided on 2026-10-15 from your answers on the page “Cogita rebuild qu
   - A reused base brings its own sources along, up to 12, with no circles.
   - Each source is read with access to its own area. Whoever cannot read it simply does not see it.
   - Nothing is copied, and the service does not learn about references.
-- **Big libraries** hold up to 50,000 entries [F6]. They get an encrypted copy in IndexedDB, sealed with the area key and cleared at sign-out [N2] (in pieces: `library/keptRows.ts`).
+- **Big libraries** hold up to 200,000 entries [F6] (`Cogita:LibraryMaxEntries`; what counts: [LIBRARY.md](LIBRARY.md), "How many entries"). The import page shows the
+  number now, after the import and at most, before anything is saved. The sync brings a large library in pages (`Library.Pages.cs`). They get an encrypted copy in IndexedDB, sealed with the area key and cleared at sign-out [N2] (in pieces: `library/keptRows.ts`).
   - The browser searches and filters; there are no blind indexes [N3].
   - On a phone, entries are opened lazily against a local index rather than all at once.
 

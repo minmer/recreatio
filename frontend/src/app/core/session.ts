@@ -27,7 +27,7 @@ import { newId } from './ids';
 import { announceForget, borrow, serve, type Held, type HeldKey, type Way } from './keyring';
 import { device, knownDevice, openKept, sealKept, type Device } from './kept';
 import { openMasterKey, openOwnMaster, sealOwnMaster, signInKeyOf } from './keys';
-import { t } from './i18n';
+import { t, texts } from './i18n';
 import { began, laneNow, type Lane } from './lanes';
 import { noteReach } from './reach';
 import { step } from './steps';
@@ -172,6 +172,16 @@ export class WorkspaceError extends Error {
     super(message);
   }
 }
+
+/** 2026-12-29 — what the service calls a failure it did not expect (`ServiceFault.cs`, `code`), in the language of the app. */
+const FAULTS = texts({
+  dbTimeout: 'core.session.fault.dbTimeout', dbBusy: 'core.session.fault.dbBusy', dbFull: 'core.session.fault.dbFull',
+  dbUnreachable: 'core.session.fault.dbUnreachable', memory: 'core.session.fault.memory'
+});
+const faultText = (code: unknown, trace: string): string => {
+  const known = typeof code === 'string' && Object.prototype.hasOwnProperty.call(FAULTS, code) ? FAULTS[code as keyof typeof FAULTS] : null;
+  return known === null ? t('core.session.serviceError', { code: trace }) : `${known} ${t('core.session.fault.code', { code: trace })}`;
+};
 
 /** In der Entwicklung ist die Ursache fast immer, dass der Dienst nicht läuft. */
 const unreachable = (): string => (import.meta.env.DEV ? t('core.session.unreachableDev') : t('core.session.unreachable'));
@@ -345,7 +355,7 @@ async function ask(path: string, init: RequestInit, extra: Readonly<Record<strin
          in der Sprache der App sagen, mit dem Code für die Suche im Protokoll. */
       const trace = (said as { traceId?: unknown }).traceId;
       noteReach(true);
-      if (response.status >= 500 && typeof trace === 'string' && trace !== '') throw new WorkspaceError(t('core.session.serviceError', { code: trace }), null, said);
+      if (response.status >= 500 && typeof trace === 'string' && trace !== '') throw new WorkspaceError(faultText((said as { code?: unknown }).code, trace), null, said);
       throw new Refused(String((said as { error: unknown }).error), response.status, typeof verdict === 'string' ? verdict : null, said);
     }
 

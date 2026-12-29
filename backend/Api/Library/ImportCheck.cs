@@ -30,8 +30,11 @@ public static class ImportCheck
 
     /// <summary>Höchstens so viele Zeichen Dokument (die Anfrage selbst ist ohnehin kleiner als 30 MB).</summary>
     public const int MaxDocument = 32 * 1024 * 1024;
-    /// <summary>So lange darf eine Prüfung rechnen (eine Baza von ~4500 Einträgen: ~12 s).</summary>
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(90);
+    /// <summary>
+    /// How long one check may compute. 2026-12-29: 180 s (was 90) — the time grows evenly with the knowledge base, under 1 s per
+    /// 1,000 entries (measured with 48,000: 35 s and 1.4 GB), so a base much beyond 200,000 is checked in the app only.
+    /// </summary>
+    public static TimeSpan Timeout { get; private set; } = TimeSpan.FromSeconds(180);
     /// <summary>So viele Prüfungen zugleich — jede braucht ein paar hundert MB, solange sie läuft.</summary>
     public const int MaxParallel = 2;
 
@@ -212,6 +215,10 @@ public static class ImportCheck
                     var result = engine.Invoke(run, input(), dicts).UnwrapIfPromise(Timeout);
                     return new Outcome(result.AsString(), watch.ElapsedMilliseconds);
                 }
+                catch (Exception e) when (e is TimeoutException or Jint.Runtime.PromiseRejectedException { InnerException: TimeoutException })
+                {
+                    throw new BusyException(TooLong);
+                }
                 catch (OutOfMemoryException)
                 {
                     throw new BusyException("busy: the check ran out of memory (too many at once, or a very large document) — try again in a minute.");
@@ -225,6 +232,9 @@ public static class ImportCheck
             GiveBack();
         }
     }
+
+    /// <summary>2026-12-29 — a check that ran out of time says so, and where the same check runs without this limit.</summary>
+    public static string TooLong => $"too_long: the check did not finish within {(int)Timeout.TotalSeconds} s. The knowledge base or the document is too large to be checked here; nothing is wrong with the document because of this. The import page of the app makes the same check in the browser, without this limit: open the file there and read the preview before accepting.";
 
     /// <summary>So viel Stack bekommt der Faden einer Maschine.</summary>
     private const int EngineStack = 64 * 1024 * 1024;

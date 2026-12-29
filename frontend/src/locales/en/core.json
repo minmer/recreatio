@@ -226,6 +226,14 @@
     "unreachable": "Could not connect to the service.",
     "failed": "That did not work.",
     "serviceError": "Service error. Please try again. Report code: {code}",
+    "fault": {
+      "dbTimeout": "The database took too long to answer.",
+      "dbBusy": "The database is busy with another save. Please try again in a moment.",
+      "dbFull": "There is no space left in the database. The administrator has to make room first.",
+      "dbUnreachable": "The service cannot reach its database right now. Please try again in a few minutes.",
+      "memory": "The service ran out of memory for this task.",
+      "code": "Report code: {code}"
+    },
     "ownExpected": "This device has signed in to this account the newer way before, and the service now offers only the old way. For safety the password is not sent. Try again later or ask the administrator.",
     "noEnvelope": "The service did not send what is needed to open your account.",
     "wrongPassword": "That password does not open this account."

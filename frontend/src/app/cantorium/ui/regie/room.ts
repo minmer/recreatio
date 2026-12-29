@@ -7,13 +7,15 @@
  * 2026-12-27 — Its phrases are the voice's places (`dsp/regie/places.ts`); a card is about one word of a place, and only the piece
  * around it (`dsp/regie/window.ts`) is rendered and heard. A place from another take reaches to the next clean cuts; the choice says how
  * far. A few words sung again are judged and put in by themselves. Browser glue.
+ * 2026-12-29 — A piece made as sound is kept (`hear`): asked twice it is made once, it says what it waits for, and the card behind the
+ * one on the screen is made ready ahead (`warm`). Its key is only what sounds there, so an answer elsewhere does not throw it away.
  */
 
 import type { LibraryStore } from '../../../library/libraryStore';
 import type { Score } from '../../../music/score/score';
 import { newId } from '../../../core/ids';
 import {
-  analysisQueue, openAnalysis, patchFrom, recutNear, regieFacts, rematch, subscribeQueue, takeAudio, toneOfTake, trackTargets
+  analysisQueue, audioHere, openAnalysis, patchFrom, recutNear, regieFacts, rematch, subscribeQueue, takeAudio, toneOfTake, trackTargets
 } from '../../analysis/client';
 import { bordersOf, quartersOf, thresholdsOf } from '../../analysis/inputs';
 import { reloadForRender, renderPart } from '../../analysis/renderClient';
@@ -43,6 +45,7 @@ import { commitReview, forgetLearned, learnedOf, reviewOf, undoReview, type Revi
 import { takeNumbers } from '../record/recordPlan';
 import { updateSession } from '../../store/sessions';
 import { barBeatAt } from '../session/sessionScore';
+import type { Waits } from './roomSound';
 import { countInSeconds } from '../../engine/headphoneMix';
 
 export interface OpenMark { readonly id: string; readonly mark: ReviewMark; readonly place: number }
@@ -104,6 +107,8 @@ export interface Prepared {
 export type WordRange = readonly [number, number];
 
 const SR = 48000;
+/** Pieces kept as sound (a few seconds each). */
+const MADE_KEPT = 16;
 /** A piece begins and ends softly, s. */
 const EDGE_S = 0.012;
 /** A take that reaches this far (s) beyond its place is worth saying. */
@@ -120,7 +125,7 @@ export class ControlRoom {
   private cutsKey = '';
   private built: { key: string; view: RoomView | null } = { key: '', view: null };
   private choices = new Map<string, Promise<Choice | null>>();
-  private pairs = new Map<string, Promise<Pair>>();
+  private made = new Map<string, { readonly pair: Promise<Pair>; waits: Waits; readonly told: Set<(w: Waits) => void> }>();
   private summaryTimer: ReturnType<typeof setTimeout> | null = null;
   private gone = false;
   failed: unknown = null;
@@ -277,28 +282,58 @@ export class ControlRoom {
   /* -- versions as sound -------------------------------------------------------------------------------------------------------- */
 
   /** The samples of a take between two session times as this version has it: corrected there, or as sung. */
-  private async samples(take: string, make: Make, from: number, to: number): Promise<TakeSamples | null> {
+  private async samples(take: string, make: Make, from: number, to: number, told: (w: Waits) => void): Promise<TakeSamples | null> {
     const doc = this.takeDoc(take);
     if (doc === null) return null;
     const edits = make.edits[take] ?? doc.edits;
-    if (make.raw === true || isEmpty(edits)) { const a = await takeAudio(this.store, take); return { audio: a.audio, sr: a.sr, at: doc.at }; }
+    if (!audioHere(this.store, take)) told('take');
+    const a = await takeAudio(this.store, take);
+    if (make.raw === true || isEmpty(edits)) return { audio: a.audio, sr: a.sr, at: doc.at };
+    told('render');
     const f = await renderPart(this.store, take, edits, from - doc.at - 0.2, to - doc.at + 0.2);
     return { audio: f.audio, sr: f.sr, at: doc.at + f.at };
   }
 
-  private async sound(make: Make, from: number, to: number): Promise<Float32Array> {
+  private async sound(make: Make, from: number, to: number, told: (w: Waits) => void): Promise<Float32Array> {
     const held = new Map<string, TakeSamples | null>();
-    for (const s of make.segments) if (s.to > from - 0.1 && s.from < to + 0.1 && !held.has(s.take)) held.set(s.take, await this.samples(s.take, make, from, to));
+    for (const s of make.segments) if (s.to > from - 0.1 && s.from < to + 0.1 && !held.has(s.take)) held.set(s.take, await this.samples(s.take, make, from, to, told));
     return assembled(make.segments, (id) => held.get(id) ?? null, from, to, SR);
   }
 
   /** What plays now, as a choice of its own (heard while a remedy is prepared). */
   asItIs(view: RoomView): Choice { const now: Make = { segments: view.segments, edits: {} }; return { makes: [now, now], reach: null }; }
 
-  /** THE PIECE OF A CHOICE AS SOUND: both versions, only between these two times, equally loud, with the pause of a loop behind them. */
-  async hear(choice: Choice, piece: Piece): Promise<Pair> {
+  /** What makes a version sound as it does between two times, and nothing else. */
+  private soundKey(make: Make, from: number, to: number): unknown {
+    return make.segments.filter((s) => s.to > from - 0.1 && s.from < to + 0.1).map((s) => {
+      const doc = this.takeDoc(s.take);
+      return [s.take, doc?.at, Math.max(s.from, from - 0.1), Math.min(s.to, to + 0.1), s.fadeMs, make.raw === true ? null : make.edits[s.take] ?? doc?.edits];
+    });
+  }
+
+  /** THE PIECE OF A CHOICE AS SOUND: both versions, only between these two times, equally loud, with the pause of a loop behind them. Made once;
+   *  `told` hears what it is waiting for. */
+  hear(choice: Choice, piece: Piece, told?: (w: Waits) => void): Promise<Pair> {
     const [x, y] = choice.makes, { from, to } = piece;
-    const one = await this.sound(x, from, to), v = x === y ? { a: one, b: one } : matched(one, await this.sound(y, from, to), SR);
+    const key = JSON.stringify([from, to, this.soundKey(x, from, to), x === y ? 0 : this.soundKey(y, from, to)]);
+    let m = this.made.get(key);
+    if (m === undefined) {
+      const listeners = new Set<(w: Waits) => void>();
+      const say = (w: Waits): void => { const mine = this.made.get(key); if (mine !== undefined && mine.told === listeners) mine.waits = w; for (const fn of listeners) fn(w); };
+      const pair = Promise.resolve().then(() => this.makePair(choice, piece, say)).finally(() => listeners.clear());
+      m = { pair, waits: 'take', told: listeners };
+      this.made.set(key, m);
+      /* What failed is tried again the next time. */
+      pair.catch(() => { if (this.made.get(key)?.pair === pair) this.made.delete(key); });
+      while (this.made.size > MADE_KEPT) this.made.delete(this.made.keys().next().value!);
+    } else { this.made.delete(key); this.made.set(key, m); }
+    if (told !== undefined) { m.told.add(told); told(m.waits); }
+    return m.pair.then((p) => (p.choice === choice ? p : { ...p, choice }));
+  }
+
+  private async makePair(choice: Choice, piece: Piece, told: (w: Waits) => void): Promise<Pair> {
+    const [x, y] = choice.makes, { from, to } = piece;
+    const one = await this.sound(x, from, to, told), v = x === y ? { a: one, b: one } : matched(one, await this.sound(y, from, to, told), SR);
     const n = Math.round(EDGE_S * SR), pause = Math.round(REGIE.loopPauseS * SR);
     const shaped = (s: Float32Array): Float32Array => {
       const out = new Float32Array(s.length + pause);
@@ -308,6 +343,23 @@ export class ControlRoom {
     };
     const a = shaped(v.a);
     return { a, b: v.a === v.b ? a : shaped(v.b), sr: SR, from, to, choice };
+  }
+
+  /** A mark as it sounds now, and with this choice. */
+  hearMark(m: OpenMark, width: Width, choice: Choice, told?: (w: Waits) => void): Promise<Pair> { return this.hear(choice, this.piece(this.wordOfMark(m), width, choice.makes[1].segments), told); }
+
+  /** The card that comes next, made ready while somebody listens to this one. What does not work here is said when it is on the screen. */
+  async warm(m: OpenMark, width: Width): Promise<void> {
+    try {
+      const view = this.view();
+      if (view === null || this.gone) return;
+      await this.hearMark(m, width, this.asItIs(view));
+      for (const r of this.remedies(m)) {
+        if (this.gone || r.kind === 'again') return;
+        const p = await this.prepare(m, r).catch(() => null);
+        if (p !== null) { await this.hearMark(m, width, p.choice); return; }
+      }
+    } catch { /* later */ }
   }
 
   /** The piece around word `focus`, in what plays now, and wide enough for the other version's own consonants. */
@@ -359,7 +411,7 @@ export class ControlRoom {
   }
 
   /** The two versions of a question around its word, prepared once (the next question is prepared while this one is answered). */
-  versions(q: Question, width: Width): Promise<Pair | null> {
+  versions(q: Question, width: Width, told?: (w: Waits) => void): Promise<Pair | null> {
     const key = `${this.factsKey}|${JSON.stringify(this.view()?.segments)}|${q.id}`;
     let p = this.choices.get(key);
     if (p === undefined) {
@@ -370,15 +422,7 @@ export class ControlRoom {
     }
     return p.then((c) => {
       if (c === null || this.gone) return null;
-      const name = `${key}|${width}`;
-      let made = this.pairs.get(name);
-      if (made === undefined) {
-        made = this.hear(c, this.piece(this.wordOfQuestion(q), width, c.makes[1].segments));
-        made.catch(() => this.pairs.delete(name));
-        this.pairs.set(name, made);
-        while (this.pairs.size > 6) this.pairs.delete(this.pairs.keys().next().value!);
-      }
-      return made;
+      return this.hear(c, this.piece(this.wordOfQuestion(q), width, c.makes[1].segments), told);
     });
   }
 

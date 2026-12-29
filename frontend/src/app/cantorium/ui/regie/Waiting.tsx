@@ -14,14 +14,14 @@ export function Waiting({ room, sound, view, canWrite, fail, mode }: ScreenProps
   const t = useT();
   const play = useCallback((g: Undecided, l: UndecidedLane) => {
     const what = `waits:${l.id}`, words = g.about.words, mono = l.channels[0];
-    if (sound.what === what) { sound.stop(); return; }
+    if (sound.pressed(what)) return;
     sound.withOthers(true);
     if (words === undefined || view.words.length === 0) {
       if (mono !== undefined) sound.playPair(what, mono, mono, { sr: g.take.sr, from: l.at, to: l.at + mono.length / g.take.sr }, 0, false).catch(fail);
       return;
     }
     const range = room.wordsAt(words.from, words.to);
-    room.withWords(range, l.id).then((c) => c ?? room.alone(range, l.id)).then((c) => room.hear(c, room.around(range))).then((pair) => sound.playPair(what, pair.a, pair.b, pair, 1, true)).catch(fail);
+    sound.playMade(what, (told) => room.withWords(range, l.id).then((c) => c ?? room.alone(range, l.id)).then((c) => room.hear(c, room.around(range), told)), 1, true).catch(fail);
   }, [room, sound, view, fail]);
   const placed = (g: Undecided, ids: readonly string[]) => {
     const words = g.about.words, id = ids[0];
@@ -35,5 +35,5 @@ export function Waiting({ room, sound, view, canWrite, fail, mode }: ScreenProps
       toast(t('cantoriumRegie.retake.placed'), { kind: 'ok' });
     })().catch(fail);
   };
-  return <UndecidedBox store={mode.studio.store} session={mode.sessionId} track={room.trackId} playing={sound.what?.startsWith('waits:') === true ? sound.what.slice(6) : null} onPlay={play} canWrite={canWrite} onKept={placed} />;
+  return <UndecidedBox store={mode.studio.store} session={mode.sessionId} track={room.trackId} playing={sound.what?.startsWith('waits:') === true ? sound.what.slice(6) : null} waits={sound.waits} onPlay={play} canWrite={canWrite} onKept={placed} />;
 }

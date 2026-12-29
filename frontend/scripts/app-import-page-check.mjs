@@ -462,6 +462,20 @@ if (process.env.NO_BROWSER !== '1') {
       await b.until('document.querySelector("[data-import-does]") !== null', 30000);
       check('B2 the same file again: one choice left (what was kept), the rest stays', [await numbers(), (await button()).open], [[['added', 0], ['changed', 0], ['deleted', 1], ['untouched', all]], 1]);
 
+      /* ══ 2026-12-29 — how full the base is, before the button ══ */
+      const roomSays = () => b.eval('(() => { const e = document.querySelector("[data-import-room]"); return e === null ? null : [e.dataset.importRoom, e.textContent.trim()]; })()');
+      const add = (n) => importFile({ entities: Array.from({ length: n }, (_, i) => ({ ...towerEntry(200 + i), ref: `@demo/t/${200 + i}` })) });
+      await open(`towers=${TOWERS}&limit=2`);
+      await give(add(2));
+      await b.until('document.querySelector("[data-import-room]") !== null', 30000);
+      check('B2 exactly full: the numbers stand under what the file does', await roomSays(), ['fits', `Entries in the whole knowledge base: ${was.count} now, ${was.count + 2} after this import, ${was.count + 2} at most. Items this file writes: 2, 20,000 at most.`]);
+      await ready();
+      check('B2 … and the button is open', (await button()).off, false);
+      await give(add(3));
+      await b.until('document.querySelector("[data-import-room=entries]") !== null', 30000);
+      await ready();
+      check('B2 one entry too many: said in the checks, and the button waits', [(await roomSays())?.[0], await b.eval('document.querySelector("[data-review-blocked]")?.textContent.includes("The limit is")'), (await button()).off, await b.eval('document.querySelector("[data-take-stopped]") !== null')], ['entries', true, true, true]);
+
       /* ══ B3 — many changes ══ */
       const many = importFile({ entities: [...Array.from({ length: 36 }, (_, i) => changed(towerEntry(i), { summary: `Said better, ${i}.` })), ...Array.from({ length: 33 }, (_, i) => ({ ref: slide(i), remove: true }))] });
       await open(`towers=${TOWERS}`);

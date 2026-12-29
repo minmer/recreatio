@@ -531,6 +531,22 @@ composer takes them from its piece. Typing a performer that starts like an ensem
   removed (after a question that names it). They move with it to another library, sealed again under that area's
   key; this is how a recording becomes public. A track can be replaced and reordered.
 
+**How many entries** (2026-12-29, `Library.Room.cs`):
+- One limit for every library, `Cogita:LibraryMaxEntries` in the service's settings, 200,000 by default. Before, it was 50,000 and
+  removed entries counted.
+- Every entry that is there counts, of any kind: in a knowledge base also kinds, flows, templates and settings. Removed entries and
+  old versions do not count.
+- A save is measured by what it leaves behind, so what it removes makes room. A save that adds nothing always goes.
+- `GET /workspace/library/{id}/room` gives `entries`, `max` and `maxItems` (20,000 new, changed and removed entries in one save). The
+  import page and the MCP tool `check_import` show them. A refused save says `verdict: "full"` with `now`, `after`, `max`.
+- The copy for AI is the narrower limit for very large bases: 28 MB packed for one library, and all copies of one link
+  together at most 200 MB unpacked.
+- `check_import` computes on the server for 180 s at most: 48,000 entries took 35 s and 1.4 GB of memory. A check that runs out of
+  time says `too_long`; the import page makes the same check in the browser without this limit. `search_entries` took about 1 s there.
+- A save that fails in the service says why (`code`: `dbTimeout`, `dbBusy`, `dbFull`, `dbUnreachable`, `memory`;
+  `ServiceFault.cs`) and whether it is certain that nothing was saved. The details stand in the log of the service under the
+  request id ([CHAT.md](CHAT.md) says where the log lies).
+
 **How much a library holds** (2026-12-23, `Library.Quota.cs`):
 - Every library has the same limit, `Cogita:LibraryQuotaGb` in the service's settings. It defaults to 10 GB; a
   missing or invalid value means the default. Both upload routes (one envelope, media in pieces) and the file list

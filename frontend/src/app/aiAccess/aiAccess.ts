@@ -348,8 +348,11 @@ async function openScope(ring: Ring, areaId: string, libraryIds: readonly string
   return parts;
 }
 
-/** Wie gross eine gepackte Abschrift höchstens sein darf (der Dienst nimmt 32 MB, mit Rand für ihre Hülle). */
-const MAX_PACKED = 30 * 1024 * 1024;
+/**
+ * Wie gross eine gepackte Abschrift höchstens sein darf. 2026-12-29: der Dienst nähme 32 MB, das IIS davor aber nur Anfragen bis
+ * 30 000 000 Bytes und antwortet dann ohne Grund — also darunter, mit Rand für ihre Hülle, und hier mit Worten.
+ */
+const MAX_PACKED = 28 * 1024 * 1024;
 
 /**
  * 2026-10-24 — DIE TEXTE EINES BEHÄLTERS ÖFFNEN: ihre Teile sind schwere Einträge (nur ihre Zeilen
@@ -477,6 +480,7 @@ export async function refreshAiAccess(
           doc = snapshotDoc(scope, part.libraryId, madeAt, false, setup);
           packed = await gzip(JSON.stringify(doc));
         }
+        if (packed.length > MAX_PACKED) throw new WorkspaceError(t('aiAccess.panel.tooLarge', { mb: Math.ceil(packed.length / (1024 * 1024)), max: MAX_PACKED / (1024 * 1024) }));
         const sealed = await seal(key, snapshotAad(part.libraryId), packed);
         await uploadSnapshot(areaId, job.access.id, part.libraryId, markWithFormat(part.mark), doc.entries.length, sealed);
         if (index !== undefined) await keepTextObjects(areaId, job.access.id, part.libraryId, keep).catch(() => undefined);

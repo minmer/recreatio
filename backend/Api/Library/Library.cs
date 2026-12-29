@@ -30,7 +30,6 @@ public static partial class Library
 {
     private const int MaxName = 4096;
     private const long MaxSealed = 4L * 1024 * 1024;
-    private const int MaxEntries = 50_000;
     private const int MaxBatch = 1000;
 
     public static void Map(WebApplication app)
@@ -41,6 +40,8 @@ public static partial class Library
         app.MapDelete("/workspace/library/{id:guid}", DeleteAsync);
 
         app.MapGet("/workspace/library/{id:guid}/entries", EntriesAsync);
+        /* 2026-12-29 — how many entries there are and may be, for the preview of an import (Library.Room.cs). */
+        app.MapGet("/workspace/library/{id:guid}/room", EntryRoomAsync);
         /* 2026-12-10 — viele Einträge ganz, nach Kennung (eine Welt in Teilen, Cogita `worldScope.ts`): bis MaxPick, im Körper statt in der Adresse. */
         app.MapPost("/workspace/library/{id:guid}/entries/pick", PickAsync);
         app.MapPut("/workspace/library/{id:guid}/entry/{entryId:guid}", SaveAsync);
@@ -391,7 +392,7 @@ public static partial class Library
     /// Browser fragt beim nächsten Mal ab diesem Stand, und zwei Sekunden
     /// Überlappung fangen ab, was gleichzeitig geschrieben wurde.
     /// </summary>
-    private static async Task EntriesAsync(HttpContext ctx, Db db, Guid id, string? since, string? light, string? ids, string? kinds)
+    private static async Task EntriesAsync(HttpContext ctx, Db db, Guid id, string? since, string? light, string? ids, string? kinds, string? paged = null, string? after = null)
     {
         var only = ids is null ? null : ParseIds(ids);
         var ofKinds = kinds is null ? null : ParseKinds(kinds);
@@ -405,7 +406,7 @@ public static partial class Library
             await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxHeavyBatch} identyfikatorów.");
             return;
         }
-        if (!SinceOf(since, out var from))
+        if (!SinceOf(since, out var from) || !PageOf(paged, after, out var page))
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan.");
             return;
@@ -418,7 +419,7 @@ public static partial class Library
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         if (await ReadableAsync(ctx, connection, caller, id) is null) return;
 
-        await WriteEntriesAsync(ctx, connection, id, from, light == "1", only, ofKinds);
+        await WriteEntriesAsync(ctx, connection, id, from, light == "1", only, ofKinds, page);
     }
 
     /// <summary>2026-12-10 — der Körper von <c>…/entries/pick</c>: die Kennungen der Einträge, die ganz kommen sollen.</summary>
@@ -496,8 +497,9 @@ public static partial class Library
     private const int MaxHeavyBatch = 50;
     private static readonly string HeavyList = string.Join(", ", HeavyKinds.Select(k => $"N'{k}'"));
 
-    private static async Task WriteEntriesAsync(HttpContext ctx, SqlConnection connection, Guid id, DateTimeOffset? from, bool light = false, List<Guid>? only = null, List<string>? kinds = null)
+    private static async Task WriteEntriesAsync(HttpContext ctx, SqlConnection connection, Guid id, DateTimeOffset? from, bool light = false, List<Guid>? only = null, List<string>? kinds = null, EntryPage? page = null)
     {
+        if (only is not null) page = null;
         var now = DateTimeOffset.UtcNow;
         var where = only is not null
             ? $"deleted_at IS NULL AND id IN ({string.Join(", ", only.Select((_, i) => $"@e{i}"))})"
@@ -508,29 +510,34 @@ public static partial class Library
         /* 0130 — ein nach einer Meldung gesperrter Eintrag geht als Grabstein hinaus; wiederhergestellt kommt er zurück. */
         var blocked = Takedowns.Exists("entry", "library_entry.id");
         await using var cmd = new SqlCommand($"""
-            SELECT id, kind, epoch, CASE WHEN {blocked} THEN NULL ELSE {sealedColumn} END, version, created_at, updated_at,
+            SELECT {page?.Top}id, kind, epoch, CASE WHEN {blocked} THEN NULL ELSE {sealedColumn} END, version, created_at, updated_at,
                    CASE WHEN {blocked} THEN COALESCE(deleted_at, updated_at) ELSE deleted_at END, published_at, published_as,
                    CAST(CASE WHEN kind IN ({HeavyList}) THEN 1 ELSE 0 END AS bit)
             FROM app.library_entry
-            WHERE library_id = @id AND {where}
-            ORDER BY updated_at;
-            """, connection);
+            WHERE library_id = @id AND {where}{page?.Where("")}
+            ORDER BY updated_at{page?.Order("")};
+            """, connection) { CommandTimeout = SaveTimeout };
+        page?.Bind(cmd);
         cmd.Parameters.AddWithValue("@id", id);
         if (only is not null) for (var i = 0; i < only.Count; i++) cmd.Parameters.AddWithValue($"@e{i}", only[i]);
         else if (from is not null) cmd.Parameters.AddWithValue("@since", from.Value);
         if (kinds is not null && only is null) for (var i = 0; i < kinds.Count; i++) cmd.Parameters.AddWithValue($"@k{i}", kinds[i]);
 
         var entries = new List<object>();
+        string? next = null;
+        long bytes = 0;
         await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
         {
             while (await reader.ReadAsync(ctx.RequestAborted))
             {
+                var hull = reader.IsDBNull(3) ? null : (byte[])reader[3];
+                bytes += hull?.Length ?? 0;
                 entries.Add(new
                 {
                     entryId = Ids.ToText(reader.GetGuid(0)),
                     kind = reader.GetString(1),
                     epoch = reader.GetInt32(2),
-                    @sealed = reader.IsDBNull(3) ? null : Base64Url.Encode((byte[])reader[3]),
+                    @sealed = hull is null ? null : Base64Url.Encode(hull),
                     version = reader.GetInt32(4),
                     createdAt = reader.GetDateTimeOffset(5),
                     updatedAt = reader.GetDateTimeOffset(6),
@@ -539,15 +546,19 @@ public static partial class Library
                     publishedAs = reader.IsDBNull(9) ? null : reader.GetString(9),
                     heavy = light && only is null && reader.GetBoolean(10) && reader.IsDBNull(7) ? true : (bool?)null
                 });
+                if (page is null || (entries.Count < PageRows && bytes < PageBytes)) continue;
+                next = NextOf(reader.GetDateTimeOffset(6), reader.GetGuid(0));
+                cmd.Cancel();
+                break;
             }
         }
 
         /* 2026-10-22 — was seitdem in einen anderen Bereich zog, ist HIER fort: es kommt als gelöscht. */
-        if (from is not null && only is null && kinds is null) await MovedAwayAsync(connection, id, from.Value, entries, ctx.RequestAborted);
+        if (next is null && from is not null && only is null && kinds is null) await MovedAwayAsync(connection, id, from.Value, entries, ctx.RequestAborted);
         /* 2026-12-25 (0151) — what was forgotten since that day: a mark without a kind, the other devices drop their copy. */
-        if (from is not null && only is null) await ForgottenSinceAsync(connection, id, from.Value, entries, ctx.RequestAborted);
+        if (next is null && from is not null && only is null) await ForgottenSinceAsync(connection, id, from.Value, entries, ctx.RequestAborted);
 
-        await ctx.Response.WriteAsJsonAsync(new { now, entries });
+        await ctx.Response.WriteAsJsonAsync(new { now, next, entries });
     }
 
     /// <summary><c>Version</c>: der Stand, auf dem der Browser geändert hat — 0 für einen neuen Eintrag.</summary>
@@ -575,6 +586,7 @@ public static partial class Library
             return;
         }
 
+        ServiceFault.NothingSavedYet(ctx);
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var library = await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write);
         if (library is null) return;
@@ -593,12 +605,13 @@ public static partial class Library
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         (Guid Library, int Version)? had = null;
+        var adds = true;
         await using (var read = new SqlCommand(
-            "SELECT library_id, version FROM app.library_entry WITH (UPDLOCK, HOLDLOCK) WHERE id = @id;", connection, tx))
+            "SELECT library_id, version, CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END FROM app.library_entry WITH (UPDLOCK, HOLDLOCK) WHERE id = @id;", connection, tx))
         {
             read.Parameters.AddWithValue("@id", entryId);
             await using var reader = await read.ExecuteReaderAsync(ctx.RequestAborted);
-            if (await reader.ReadAsync(ctx.RequestAborted)) had = (reader.GetGuid(0), reader.GetInt32(1));
+            if (await reader.ReadAsync(ctx.RequestAborted)) (had, adds) = ((reader.GetGuid(0), reader.GetInt32(1)), reader.GetInt32(2) == 1);
         }
 
         if (had is not null && had.Value.Library != id)
@@ -619,16 +632,10 @@ public static partial class Library
             return;
         }
 
-        if (had is null)
+        if (adds && await FullAsync(connection, tx, id, 1, MaxEntriesOf(ctx), ctx.RequestAborted) is int entries)
         {
-            await using var count = new SqlCommand(
-                "SELECT COUNT(*) FROM app.library_entry WHERE library_id = @library;", connection, tx);
-            count.Parameters.AddWithValue("@library", id);
-            if ((int)(await count.ExecuteScalarAsync(ctx.RequestAborted))! >= MaxEntries)
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, $"Biblioteka ma już {MaxEntries} wpisów.");
-                return;
-            }
+            await FailEntriesFull(ctx, id, entries, 1, MaxEntriesOf(ctx));
+            return;
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -673,6 +680,7 @@ public static partial class Library
             await save.ExecuteNonQueryAsync(ctx.RequestAborted);
         }
 
+        ServiceFault.MayBeSaved(ctx);
         await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { entryId = Ids.ToText(entryId), version = (had?.Version ?? 0) + 1, updatedAt = now });
     }

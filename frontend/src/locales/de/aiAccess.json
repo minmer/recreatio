@@ -214,6 +214,7 @@
       "other": "{count} Abschriften konnten nicht vorbereitet werden ({reason}). Versuche „Jetzt auffrischen“."
     },
     "noKeyHere": "kein Schlüssel dieses Bereichs auf diesem Gerät",
+    "tooLarge": "Die Kopie für KI hat {mb} MB und darf höchstens {max} MB haben. Die Wissensbasis selbst ist gespeichert.",
     "stage": {
       "loading": "{name}: lade Texte, Teil {done}/{total}",
       "cutting": "{name}: teile {count} Texte in Stücke",

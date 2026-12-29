@@ -118,7 +118,7 @@ public static partial class Library
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         /* The rewritten records must stand here already, at the version the browser saw. */
-        var (problems, had) = await LockPartAsync(connection, tx, id, rows, [], ctx.RequestAborted);
+        var (problems, had, _) = await LockPartAsync(connection, tx, id, rows, [], ctx.RequestAborted);
         if (problems.Count > 0 || rows.Any(r => !had.ContainsKey(r.Id)))
         {
             await tx.RollbackAsync(ctx.RequestAborted);

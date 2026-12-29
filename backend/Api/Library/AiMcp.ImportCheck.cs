@@ -27,7 +27,34 @@ public sealed partial class AiMcpTools
         /* 2026-12-20 — the scenes of the document, run ("run"): values, events, what is right, whether each goal can be reached. */
         JsonNode? Runs = null,
         /* 2026-12-23 (WB-KITS-20) — advice: a hint for the author (the calculator's one line), never counted as a warning. */
-        int AdviceCount = 0, IReadOnlyList<CheckGroupInfo>? Advice = null);
+        int AdviceCount = 0, IReadOnlyList<CheckGroupInfo>? Advice = null,
+        /* 2026-12-29 — a knowledge base: how full it is, would be and may be (Library.Room.cs). */
+        CheckRoom? Room = null);
+
+    /// <summary>Entries of every kind (flows, templates and settings too) now, after this import and at most; what one import writes and may write.</summary>
+    public sealed record CheckRoom(int Entries, int EntriesAfter, int MaxEntries, int Items, int MaxItems);
+
+    /// <summary>2026-12-29 — the limits, as the service would apply them to this document; over one of them: an error.</summary>
+    public static CheckImportResult WithRoom(CheckImportResult result, int grows, int items, int entries, int max)
+    {
+        var room = new CheckRoom(entries, entries + grows, max, items, Library.MaxStagedItems);
+        var over = items > room.MaxItems ? $"This document writes {items} items (new, changed and removed). One import can write {room.MaxItems} at most: split it into smaller documents."
+            : !Library.EntriesFit(entries, grows, max) ? $"The knowledge base holds {entries} entries (of every kind, flows and settings too) and would hold {room.EntriesAfter} after this import. The limit is {max}."
+            : null;
+        if (over is null) return result with { Room = room };
+        return result with
+        {
+            Ok = false, Room = room, ErrorCount = result.ErrorCount + 1, Errors = [new CheckGroupInfo(over, 1, [], 0), .. result.Errors],
+            Summary = result.Ok ? result.Summary.Replace("OK — the import would go through", $"BLOCKED — {over}") : $"{result.Summary} {over}"
+        };
+    }
+
+    private static (int Grows, int Items)? SizeOf(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.TryGetProperty("size", out var s) && s.ValueKind == JsonValueKind.Object
+            && s.TryGetProperty("grows", out var g) && g.TryGetInt32(out var grows) && s.TryGetProperty("items", out var i) && i.TryGetInt32(out var items) ? (grows, items) : null;
+    }
 
     /*
       2026-11-22 (I12) — EIN GROSSES DOKUMENT IN TEILEN: was ein Aufruf eines Werkzeugs nicht tragen kann (ein Assistent schreibt
@@ -199,6 +226,11 @@ public sealed partial class AiMcpTools
             throw new McpException($"check_failed: sprawdzenie nie powiodło się ({e.GetType().Name}: {e.Message}). Dokument nie został zapisany.");
         }
         var result = CheckResultOf(outcome.Json, name, id, current, outcome.Milliseconds) with { ImportIn = importIn, Upload = of is > 1 ? upload : null };
+        if (id is not null && IsKnowledgeFormat(format) && SizeOf(outcome.Json) is (int grows, int items))
+        {
+            await using var connection = await db.OpenAsync(cancellationToken);
+            result = WithRoom(result, grows, items, await Library.LiveEntriesAsync(connection, null, Guid.Parse(id), cancellationToken), Library.MaxEntriesOf(config));
+        }
         /* 2026-12-11 (P7) — eine Baza wiedzy prüft die Pfade des Pakets schon selbst (`packageFiles`, layer.mediaMissing je Medium): nicht doppelt. */
         /* 2026-12-23 — a Scriptorium package is checked by the scriptorium checker itself (packageFiles → package.ts: "package" paths,
            x.vtt beside x.mp3, unnamed PDFs); WithPackage reads media[] and would call every file unused. */

@@ -4,6 +4,8 @@
  * player (`edit/player.ts`) over the editor's sound (`edit/sound.ts`: finished renders, else the original), with versions put together
  * here as extra "takes". The voice sounds alone or with the others: their recorded takes, or, for a voice nobody has sung yet,
  * its written part (the guide synth). Browser glue.
+ * 2026-12-29 — Nobody waits for a voice that is not heard: alone, the sound begins as soon as its own takes are there, and the others are
+ * fetched behind it, one after another; `waits` says what a sound that was asked for is still waiting for.
  */
 
 import type { LibraryStore } from '../../../library/libraryStore';
@@ -16,8 +18,11 @@ import type { CompSegment, TakeDoc, TrackDoc } from '../../store/model';
 import { EditPlayer, type PlayPiece, type PlayTrack } from '../edit/player';
 import { defaultTake, playedPieces } from '../edit/sessionPlan';
 import { EditSound } from '../edit/sound';
+import type { Pair } from './room';
 
 export type Company = 'alone' | 'choir';
+/** What a sound waits for: the recording of the voice, a correction that is rendered, the other voices. */
+export type Waits = 'take' | 'render' | 'others';
 
 /** The guide of a voice not sung yet, against the sung ones. */
 const GUIDE_GAIN = 10 ** (-12 / 20);
@@ -38,6 +43,14 @@ export class RoomSound {
   private tick = 0;
   /** What plays now, by the name its button gave it. */
   what: string | null = null;
+  /** `what` was asked for and does not sound yet: what it waits for; null: it sounds (or nothing was asked for). */
+  waits: Waits | null = null;
+  private unwait: (() => void) | null = null;
+  private joining = false;
+  /** Others came after this began to play, while nobody listened to them. */
+  private late = false;
+  private gone = false;
+  private readonly unreadable = new Set<string>();
   /** The version that is heard (0 or 1) while a pair plays. */
   side: 0 | 1 = 0;
   company: Company = storedCompany();
@@ -57,7 +70,8 @@ export class RoomSound {
       original: (id) => this.extra.get(id) ?? this.sound.original(id),
       corrected: (id) => (this.extra.has(id) ? null : this.sound.corrected(id)),
       levelDb: (id) => (this.extra.has(id) ? 0 : this.sound.levelDb(id)),
-      prepare: (ids) => this.sound.prepare(ids.filter((id) => !this.extra.has(id)))
+      /* `begin` has loaded what must be there. */
+      prepare: () => Promise.resolve()
     });
   }
 
@@ -101,8 +115,39 @@ export class RoomSound {
     this.together = false;
     this.company = c;
     try { localStorage.setItem(KEY, c); } catch { /* only for now */ }
-    if (this.what !== null) this.player.setTracks(this.tracks(c === 'choir'));
+    if (c === 'alone') this.unwait?.();
+    if (this.what !== null) {
+      const tracks = this.tracks(c === 'choir');
+      this.player.setTracks(tracks);
+      if (c === 'choir' && this.waits === null) {
+        if (this.late) this.joinIn();
+        this.sound.wantFinals(this.takesIn(tracks, false).filter((id) => this.sound.has(id)));
+        void this.fetchOthers();
+      }
+    }
     this.emit();
+  }
+
+  /** The recorded takes in these tracks: of the voice itself, or of the others. */
+  private takesIn(tracks: readonly PlayTrack[], own: boolean): string[] {
+    return [...new Set(tracks.filter((t) => (t.id === 'voice' || t.id.startsWith('version')) === own).flatMap((t) => t.pieces.map((p) => p.take)))].filter((id) => !this.extra.has(id));
+  }
+  private joinIn(): void { this.late = false; this.player.joinIn(); }
+  /** The others, one after another (what a card asks for meanwhile comes between two of them); then they join in. */
+  private async fetchOthers(): Promise<void> {
+    if (this.joining) return;
+    this.joining = true;
+    let came = false;
+    const missing = (): string | undefined => this.takesIn(this.tracks(this.companyNow() === 'choir'), false).find((id) => !this.sound.has(id) && !this.unreadable.has(id));
+    try {
+      for (let id = missing(); id !== undefined && !this.gone; id = missing()) {
+        const one = id;
+        await this.sound.prepare([one], this.companyNow() === 'choir').catch(() => { this.unreadable.add(one); });
+        came = true;
+      }
+    } finally { this.joining = false; }
+    if (!came || this.gone || this.what === null || this.waits !== null) return;
+    if (this.companyNow() === 'choir') this.joinIn(); else this.late = true;
   }
 
   setWidth(w: Width): void {
@@ -151,12 +196,38 @@ export class RoomSound {
     this.player.setTracks(tracks);
     this.what = what;
     this.onEnd = onEnd;
+    this.waits = 'take';
+    this.late = false;
+    this.unreadable.clear();
     this.emit();
-    /* Everything is loaded first: another button pressed meanwhile wins, whichever loads faster. */
-    await this.sound.prepare([...new Set(tracks.flatMap((t) => t.pieces.map((p) => p.take)))].filter((id) => !this.extra.has(id))).catch(() => undefined);
-    if (serial !== this.serial) return;
-    await this.player.start(from, loop);
+    try {
+      /* The voice is loaded first: another button pressed meanwhile wins, whichever loads faster. */
+      await this.sound.prepare(this.takesIn(tracks, true));
+      if (serial !== this.serial) return;
+      const others = this.takesIn(tracks, false).filter((id) => !this.sound.has(id));
+      if (this.companyNow() === 'choir' && others.length > 0) {
+        this.waits = 'others';
+        this.emit();
+        /* Whoever has enough of waiting listens to the voice alone. */
+        let enough = (): void => undefined;
+        const alone = new Promise<void>((r) => { enough = r; });
+        this.unwait = enough;
+        await Promise.race([this.sound.prepare(others).catch(() => undefined), alone]);
+        if (this.unwait === enough) this.unwait = null;
+        if (serial !== this.serial) return;
+      }
+      /* A page nobody has touched yet (opened again at this card) may not sound: the button then waits for a press. */
+      if (!(await this.player.allowed())) { if (serial === this.serial) this.stop(); return; }
+      if (serial !== this.serial) return;
+      await this.player.start(from, loop);
+    } catch (e) {
+      if (serial === this.serial) this.stop();
+      throw e;
+    }
     if (serial !== this.serial) { if (this.what === null) this.player.stop(); return; }
+    this.waits = null;
+    this.emit();
+    void this.fetchOthers();
     this.watch = setInterval(() => {
       if (this.what !== null && this.player.now() === null) { const end = this.onEnd; this.stop(); end?.(); }
     }, 80);
@@ -202,8 +273,38 @@ export class RoomSound {
     this.emit();
   }
 
+  /** A press while a sound is on its way: the page may sound from now on. */
+  wake(): void { this.player.wake(); }
+
+  /** The button of `what` was pressed: true when that was all (it stops, or it is on its way and comes by itself). */
+  pressed(what: string): boolean {
+    this.wake();
+    if (this.what !== what) return false;
+    if (this.waits === null) this.stop();
+    return true;
+  }
+
+  /** Two versions that are made first: the button says so from the first moment on. */
+  async playMade(what: string, make: (told: (w: Waits) => void) => Promise<Pair>, side: 0 | 1, loop: boolean): Promise<void> {
+    this.stop();
+    const serial = this.serial;
+    this.what = what;
+    this.waits = 'take';
+    this.emit();
+    try {
+      const pair = await make((w) => { if (serial === this.serial) { this.waits = w; this.emit(); } });
+      if (serial === this.serial) await this.playPair(what, pair.a, pair.b, pair, side, loop);
+    } catch (e) {
+      if (serial === this.serial) this.stop();
+      throw e;
+    }
+  }
+
   stop(): void {
     this.serial += 1;
+    this.waits = null;
+    this.unwait?.();
+    this.unwait = null;
     if (this.watch !== null) { clearInterval(this.watch); this.watch = null; }
     this.player.stop();
     if (this.what === null) return;
@@ -218,5 +319,5 @@ export class RoomSound {
   /** Fetch the finished sound of these takes ahead of time. */
   ready(takes: readonly string[]): void { this.sound.wantFinals(takes); }
 
-  dispose(): void { this.stop(); this.player.dispose(); this.extra.clear(); }
+  dispose(): void { this.gone = true; this.stop(); this.player.dispose(); this.extra.clear(); }
 }

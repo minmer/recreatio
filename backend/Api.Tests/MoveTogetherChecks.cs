@@ -23,7 +23,7 @@ using Microsoft.Extensions.DependencyInjection;
 /// <c>zz-move</c> and go at the end.
 /// </para>
 /// </summary>
-internal static class MoveTogetherChecks
+internal static partial class MoveTogetherChecks
 {
     public static async Task RunAsync(Action<bool, string> given)
     {
@@ -83,9 +83,10 @@ internal static class MoveTogetherChecks
         public List<JsonElement> List(string name) => [.. Json.GetProperty(name).EnumerateArray()];
     }
 
-    private sealed class Scenario(string connectionString, Action<bool, string> check)
+    private sealed partial class Scenario(string connectionString, Action<bool, string> check)
     {
-        private static readonly IServiceProvider Services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        private static readonly IConfigurationRoot Settings = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        private static readonly IServiceProvider Services = new ServiceCollection().AddLogging().AddSingleton<IConfiguration>(Settings).BuildServiceProvider();
         private static readonly byte[] Blob = [1, 2, 3, 4, 5, 6, 7, 8];
 
         private readonly Db db = new(new ConfigurationBuilder().Build());
@@ -180,7 +181,7 @@ internal static class MoveTogetherChecks
             var response = new MemoryStream();
             ctx.Response.Body = response;
             var m = type.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static) ?? throw new MissingMethodException(type.Name, method);
-            await (Task)m.Invoke(null, [ctx, db, .. rest])!;
+            await (Task)m.Invoke(null, [ctx, db, .. rest, .. new object?[m.GetParameters().Length - 2 - rest.Length]])!;
             return new Reply(ctx.Response.StatusCode, Encoding.UTF8.GetString(response.ToArray()));
         }
 
@@ -261,6 +262,9 @@ internal static class MoveTogetherChecks
             await TogetherAsync(writer, area);
             await FullAsync(writer, area);
             await KindsAsync(writer, area, old);
+            await RoomAsync(writer, reader, area);
+            await WrittenAsync(writer, area);
+            await PagesAsync(writer, area);
             await SizeAsync(writer, area);
         }
 
@@ -491,10 +495,14 @@ internal static class MoveTogetherChecks
             var two = await EntryAsync(writer, from);
             await ExecAsync("""
                 INSERT INTO app.library_entry (id, library_id, kind, epoch, sealed, version, created_at, updated_at)
-                SELECT TOP (49999) NEWID(), @l, N'question', 1, 0x01, 1, @now, @now FROM sys.all_columns a CROSS JOIN sys.all_columns b;
+                SELECT TOP (99) NEWID(), @l, N'question', 1, 0x01, 1, @now, @now FROM sys.all_columns;
+                INSERT INTO app.library_entry (id, library_id, kind, epoch, sealed, version, created_at, updated_at, deleted_at)
+                SELECT TOP (50) NEWID(), @l, N'question', 1, NULL, 2, @now, @now, @now FROM sys.all_columns;
                 """, ("@l", full), ("@now", now));
-            check((await MoveAsync(writer, [Move(one, from, full), Move(two, from, full)])).Status == 400 && await LiesAsync(from, one, two) == 2, "full: a base takes no more than MaxEntries, and then nothing has moved");
-            check((await MoveAsync(writer, [Move(one, from, full)])).Status == 200 && await LiesAsync(full, one) == 1, "full: the last place is given");
+            Settings["Cogita:LibraryMaxEntries"] = "100";
+            check((await MoveAsync(writer, [Move(one, from, full), Move(two, from, full)])).Status == 400 && await LiesAsync(from, one, two) == 2, "full: a base takes no more than the limit, and then nothing has moved");
+            check((await MoveAsync(writer, [Move(one, from, full)])).Status == 200 && await LiesAsync(full, one) == 1, "full: the last place is given; removed entries take none");
+            Settings["Cogita:LibraryMaxEntries"] = null;
             await ExecAsync("DELETE FROM app.library_entry WHERE library_id = @l;", ("@l", full));
         }
 

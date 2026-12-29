@@ -33,6 +33,7 @@ export * from '${A}dsp/regie/marks';
 export * from '${A}dsp/regie/edits';
 export * from '${A}dsp/regie/state';
 export * from '${A}dsp/regie/older';
+export * from '${A}dsp/regie/turns';
 export { ControlRoom } from '${A}ui/regie/room';
 export * from '${A}dsp/regie/questions';
 export * from '${A}dsp/regie/retakes';
@@ -373,6 +374,13 @@ export class FileStore extends MemoryStore {
   {
     const pl = (index, from, to, good, state = 'good') => ({ index, from, to, good, state });
     const s = m.sectionsOf([pl(0, 0, 3, 5), pl(1, 3.5, 6, 4), pl(2, 9, 12, 2, 'again'), pl(3, 12.4, 15, 3)], 2);
+    /* 2026-12-29 — The stack of cards: on without deciding, round, an answer, a step back, a new card. */
+    {
+      const all = [{ id: 'c', at: 9 }, { id: 'a', at: 1 }, { id: 'b', at: 5 }], without = (...ids) => all.filter((x) => !ids.includes(x.id)), says = (t) => `${t.now}${m.placeIn(t).n}/${m.placeIn(t).of}`;
+      const t0 = m.turned(null, all), t1 = m.stepped(t0, 1), t2 = m.turned(t1, without('b')), t3 = m.turned(t2, without('b', 'c')), t4 = m.turned(t3, without('b')), t5 = m.turned(t4, []);
+      const got = [t0, t1, m.stepped(t0, -1), m.stepped(m.stepped(t1, 1), 1), t2, t3, t4].map(says).join(' '), want = 'a1/3 b2/3 c3/3 a1/3 c3/3 a1/3 c3/3';
+      row('cards: next without an answer, round and round; an answer goes on, a step back brings its card back', `${got}; ${t5.now}, ${m.after(t3)}, ${m.after(t0)}`, '', `${want}; null, null, b`, got === want && t5.now === null && m.after(t3) === null && m.after(t0) === 'b' && m.turned(t1, all) === t1);
+    }
     row('sections: apart where the voice rests a bar; enough takes; weak places named', s.map((x) => `${x.places.length}/${x.good}/${x.enough}/${x.weak}`).join(' '), '', '2/4/true/0 2/2/false/1', s.length === 2 && s[0].enough && !s[1].enough && s[1].weak === 1);
     const T = (index, lyric, syllabic) => ({ index, lyric, syllabic, start: index, end: index + 1, midi: 60 });
     const words = [T(0, 'zu', 'begin'), T(1, 'peł', 'middle'), T(2, undefined, undefined), T(3, 'nie', 'end'), T(4, 'Pan', 'single')];

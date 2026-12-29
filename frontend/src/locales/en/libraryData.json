@@ -304,6 +304,8 @@
     "saveAndRemove": "Nothing saved: the entry {id} is both to be saved and to be deleted.",
     "twice": "Nothing saved: the item {id} appears twice in the save.",
     "tooBig": "Nothing saved: this save is too big (over {mb} MB) — split the file into smaller parts.",
+    "entriesFull": "Nothing was saved: this library holds {now} entries and would hold {after} after this save. The limit is {max}.",
+    "saveUnsure": "{reason} It is not known whether this was saved: either all of it was, or none of it. Reload the page and look before you save it again.",
     "notConfirmed": "The service did not confirm saving {id}.",
     "fileUnopenable": "The file “{name}” cannot be opened — the entry stays here.",
     "otherLibrary": "This entry belongs to another library.",

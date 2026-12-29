@@ -5,7 +5,7 @@
  * The page is used as an owner uses it: a file is put into its file field, the choices are made with clicks. No service, no real data.
  *
  * Query: towers=<n> · extra=1 (a picture without a file, a remark nobody answered, a link into another world: what "Still to connect" shows)
- * · lang=pl|en|de · dark=1 · reads=1 (somebody who may only read). `window.__import`:
+ * · lang=pl|en|de · dark=1 · reads=1 (somebody who may only read) · limit=<n> (so many entries more fit into the base). `window.__import`:
  *   file(name, text)   puts a file into the field           saves / revision   what was written, and the state of the base
  *   asked              every request (method and address)     ready              the base stands
  */
@@ -56,6 +56,8 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 /* -- The base in memory -------------------------------------------------------------------------------------------------- */
 const store = new MemoryStore(LIB, AREA);
 const saves: string[] = [];
+let filled = 0;
+store.entryRoom = async () => ({ entries: store.all().length, max: q.has('limit') ? filled + Number(q.get('limit')) : 200000, maxItems: 20000 });
 const saveAll = store.saveAll.bind(store);
 store.saveAll = async (inputs, progress, remove = []) => { saves.push(`${inputs.length} saved, ${remove.length} removed`); return saveAll(inputs, progress, remove); };
 
@@ -75,6 +77,7 @@ async function fill(): Promise<void> {
     await store.save({ id: entry.id, kind: 'entity', data: { ...entry.data, summary: 'Water moves in waves, see [[the sea|@@far:@far/sea]].' } });
   }
   saves.length = 0;
+  filled = store.all().length;
 }
 
 const person = { id: PERSON, kind: 'person', name: 'A', wrapPublicKey: 'AAAA' };

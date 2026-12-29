@@ -185,6 +185,8 @@ await NotesChecks.RunAsync(Check);
 await VoiceChecks.RunAsync(Check);
 /* 2026-12-26 — many entries into another base of the same area in one step, and kinds= of a learner's own lists (COGITA-WORLDS.md). */
 await MoveTogetherChecks.RunAsync(Check);
+/* 2026-12-29 — a very large save, and what a failure says (BigSaveChecks.cs, Library.Room.cs). */
+await MoveTogetherChecks.BigAsync(Check);
 /* 2026-12-25 — 0153: whom an appointment names; one household by its id. */
 await CalendarPeopleChecks.RunAsync(Check);
 /* 2026-12-25 — a group in one go: area, roles, keys, link, calendar, chat, setup in one transaction (Groups.cs). */

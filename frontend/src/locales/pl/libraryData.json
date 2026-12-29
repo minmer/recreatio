@@ -318,6 +318,8 @@
     "saveAndRemove": "Nic nie zapisano: wpis {id} jest i do zapisania, i do usunięcia.",
     "twice": "Nic nie zapisano: element {id} stoi w zapisie dwa razy.",
     "tooBig": "Nic nie zapisano: ten zapis jest za duży (ponad {mb} MB) — podziel plik na mniejsze części.",
+    "entriesFull": "Nic nie zapisano: w tej bibliotece są wpisy w liczbie {now}, po tym zapisie byłoby ich {after}. Limit to {max}.",
+    "saveUnsure": "{reason} Nie wiadomo, czy to zostało zapisane: albo wszystko, albo nic. Wczytaj stronę ponownie i sprawdź, zanim zapiszesz jeszcze raz.",
     "notConfirmed": "Usługa nie potwierdziła zapisu {id}.",
     "fileUnopenable": "Pliku „{name}” nie da się otworzyć — wpis zostaje tutaj.",
     "otherLibrary": "Ten wpis należy do innej biblioteki.",

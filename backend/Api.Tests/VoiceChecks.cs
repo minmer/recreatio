@@ -185,7 +185,7 @@ internal static class VoiceChecks
             Task<Reply> Declare(Actor? who, Guid at, string singer, bool? agreed, params Guid[] files) =>
                 CallAsync(typeof(Library), "DeclareVoicesAsync", who, false, at, new Library.VoicesRequest(singer, agreed, [.. files.Select(f => f.ToString())]));
             Task<int> Rows() => CountAsync("SELECT COUNT(*) FROM app.library_voice WHERE library_id IN (@l, @o);", ("@l", library), ("@o", other));
-            async Task<string> OpenAsVisitor() => (await CallAsync(typeof(Library), "OpenEntriesAsync", null, false, library, null, null, null)).Body;
+            async Task<string> OpenAsVisitor() => (await CallAsync(typeof(Library), "OpenEntriesAsync", null, false, library, null, null, null, null, null)).Body;
             try
             {
                 check((await Declare(a, library, Singer(1), false, quiet)).Status == 400 && (await Declare(a, library, Singer(1), null, quiet)).Status == 400 && await Rows() == 0,

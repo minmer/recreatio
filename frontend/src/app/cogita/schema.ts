@@ -900,9 +900,12 @@ export const kindsOf = (entity: Entity, look: Pick<Lookup, 'kind'>): KindDef[] =
 
 /** Die Vereinigung der Felder aller Arten; bei gleichem Schlüssel gilt die frühere Art. */
 export function fieldsOf(entity: Entity, look: Pick<Lookup, 'kind'>): FieldDef[] {
+  const kinds = kindsOf(entity, look);
+  /* 2026-12-29 — one kind, as nearly always: its fields, sorted out once. */
+  if (kinds.length === 1) return [...fieldMap(kinds[0]!).values()];
   const seen = new Set<string>();
   const out: FieldDef[] = [];
-  for (const kind of kindsOf(entity, look)) {
+  for (const kind of kinds) {
     for (const field of kind.fields) {
       if (seen.has(field.key)) continue;
       seen.add(field.key);
@@ -912,8 +915,22 @@ export function fieldsOf(entity: Entity, look: Pick<Lookup, 'kind'>): FieldDef[]
   return out;
 }
 
+/** 2026-12-29 — the fields of a kind by their key, once per kind: a base of 50 000 entries asks this some hundred thousand times. */
+const fieldMaps = new WeakMap<KindDef, ReadonlyMap<string, FieldDef>>();
+function fieldMap(kind: KindDef): ReadonlyMap<string, FieldDef> {
+  let map = fieldMaps.get(kind);
+  if (map === undefined) {
+    const made = new Map<string, FieldDef>();
+    for (const f of kind.fields) if (!made.has(f.key)) made.set(f.key, f);
+    fieldMaps.set(kind, map = made);
+  }
+  return map;
+}
+
+/** The first kind of an entry that has the field decides, as in `fieldsOf`. */
 export function fieldOf(entity: Entity, look: Pick<Lookup, 'kind'>, key: string): FieldDef | undefined {
-  return fieldsOf(entity, look).find((f) => f.key === key);
+  for (const kind of kindsOf(entity, look)) { const f = fieldMap(kind).get(key); if (f !== undefined) return f; }
+  return undefined;
 }
 
 interface Outside {
@@ -1105,9 +1122,8 @@ function tidyTex(text: string): string {
 
 /** Ein Muster mit den Werten eines Eintrags gefüllt. `tex` (2026-11-01): Wzory bleiben `$…$`. */
 export function fill(pattern: string, entity: Entity, look: Lookup, depth = 0, whole = false, tex = false): string {
-  const fields = new Map(fieldsOf(entity, look).map((f) => [f.key, f]));
-  const text = pattern.replace(new RegExp(PLACEHOLDER.source, 'g'), (_whole, key: string) => {
-    const field = fields.get(key);
+  const text = pattern.replace(PLACEHOLDER, (_whole, key: string) => {
+    const field = fieldOf(entity, look, key);
     return field === undefined ? '' : fieldText(entity, field, look, depth, whole, tex);
   });
   return tex ? tidyTex(text) : tidy(text);

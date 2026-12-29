@@ -696,7 +696,7 @@ A reader waits so long at most (1.1 s, 10.2 s), a learner's answers 0.2 s and 1.
   `created_at`, author and old versions; `updated_at` rises by one tick each in the old order; a row in `library_moved` tells the old
   library's next sync that it is gone. To change a moved entry, name it in the part of its **new** library with its unchanged version.
 - **Limits:** 1–20,000 moves; 8 libraries in all; parts as in save-together (5,000 entries / 40 MB inline, with stages 20,000 entries,
-  160 MB per part); a library holds at most 50,000 rows, deleted ones included. The request must stay under 30 MB (20,000 moves are about 3 MB).
+  160 MB per part); a library holds at most 200,000 entries, removed ones not counted (`Library.Room.cs`). The request must stay under 30 MB (20,000 moves are about 3 MB).
 - **Rights:** Write on every library named, all in one area, same kind of library on both sides. Not readable = not there = 404.
 
 | Answer | Meaning |

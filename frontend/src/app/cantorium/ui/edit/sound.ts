@@ -96,13 +96,17 @@ export class EditSound implements PlayerSource {
     return this.finals.get(take)?.levelDb ?? 0;
   }
 
-  async prepare(takes: readonly string[]): Promise<void> {
+  /** Whether a take can sound at once. */
+  has(id: string): boolean { return this.mine(id) !== null || this.originals.has(id); }
+
+  /** `finals`: their finished corrections too (not for voices nobody listens to now). */
+  async prepare(takes: readonly string[], finals = true): Promise<void> {
     await Promise.all(takes.map(async (id) => {
       if (this.mine(id) === null && !this.originals.has(id)) {
         const a = await takeAudio(this.store, id);
         this.originals.set(id, { audio: a.audio, sr: a.sr });
       }
-      this.fetchFinal(id);
+      if (finals) this.fetchFinal(id);
     }));
   }
 

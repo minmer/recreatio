@@ -39,6 +39,8 @@ interface Lane {
   readonly channel: Channel<RenderJob, RenderReply>;
   /** Takes loaded in this lane's worker (forgotten when it ends). */
   readonly loaded: Set<string>;
+  /** Takes on their way into it: asked twice, they are sent once. */
+  readonly loading: Map<string, Promise<void>>;
 }
 
 function answerTierC(reply: RenderReply, worker: Worker): void {
@@ -50,12 +52,17 @@ function answerTierC(reply: RenderReply, worker: Worker): void {
   );
 }
 
-const makeLane = (idleMs: number): Lane => ({ channel: new Channel<RenderJob, RenderReply>(renderWorker, answerTierC, idleMs), loaded: new Set() });
+const makeLane = (idleMs: number): Lane => ({ channel: new Channel<RenderJob, RenderReply>(renderWorker, answerTierC, idleMs), loaded: new Set(), loading: new Map() });
 const preview = makeLane(120_000);
 const final = makeLane(30_000);
 
-async function load(lane: Lane, store: LibraryStore, takeId: string): Promise<void> {
-  if (lane.loaded.has(takeId) && lane.channel.alive) return;
+function load(lane: Lane, store: LibraryStore, takeId: string): Promise<void> {
+  if (lane.loaded.has(takeId) && lane.channel.alive) return Promise.resolve();
+  let p = lane.loading.get(takeId);
+  if (p === undefined) { p = loadNow(lane, store, takeId).finally(() => lane.loading.delete(takeId)); lane.loading.set(takeId, p); }
+  return p;
+}
+async function loadNow(lane: Lane, store: LibraryStore, takeId: string): Promise<void> {
   const [a, analysis] = await Promise.all([takeAudio(store, takeId), openAnalysis(store, takeId)]);
   const audio = a.audio.slice();
   await lane.channel.ask({ op: 'load', take: takeId, audio, sr: a.sr, analysis }, [audio.buffer]);
@@ -173,6 +180,15 @@ export function applyPreview(original: Float32Array, copy: CorrectedCopy | null,
 
 /* -- final renders -------------------------------------------------------------------------------------------------------------- */
 
+/** The last final renders of this tab, by take and key: a card that plays a piece of one cuts it out. Few: the player holds them too. */
+const FINALS_KEPT = 4;
+const finals = new Map<string, { readonly audio: Float32Array; readonly sr: number }>();
+function rememberFinal(takeId: string, key: string, f: { readonly audio: Float32Array; readonly sr: number }): void {
+  finals.delete(`${takeId} ${key}`);
+  finals.set(`${takeId} ${key}`, f);
+  while (finals.size > FINALS_KEPT) finals.delete(finals.keys().next().value!);
+}
+
 let tierC: Promise<boolean> | null = null;
 let tierCAt = 0;
 
@@ -225,11 +241,12 @@ export async function renderFinal(store: LibraryStore, takeId: string, options: 
   const tier: Tier = useC ? 'C' : 'B';
   const key = renderKey(edits, tier, ANALYSIS_VERSION);
   const kept = await loadRender(store, take, key);
-  if (kept !== null && kept.channels[0] !== undefined) return { audio: kept.channels[0], sr: kept.sr, key, from: 'kept', result: null, tier };
+  if (kept !== null && kept.channels[0] !== undefined) { rememberFinal(takeId, key, { audio: kept.channels[0], sr: kept.sr }); return { audio: kept.channels[0], sr: kept.sr, key, from: 'kept', result: null, tier }; }
   const targets = await hardTargets(store, takeId, edits);
   const r = await run(final, store, takeId, { op: 'final', take: takeId, edits, tierC: useC, ...(targets === undefined ? {} : { targets }) });
   if (r.final === undefined) throw new Error('cantorium: no render');
   const sr = take.sampleRate;
+  rememberFinal(takeId, key, { audio: r.final.audio, sr });
   if (options.keep !== false) {
     try { await keepRender(store, takeId, key, { channels: [r.final.audio], sr }); } catch { /* read-only or offline: a render is only a cache */ }
   }
@@ -239,17 +256,25 @@ export async function renderFinal(store: LibraryStore, takeId: string, options: 
 /**
  * A STRETCH OF THE CORRECTED TAKE (`from`–`to`, take s) in final quality, without rendering the rest: what a card of the control room
  * plays. Runs in the preview lane, so a whole render in the background never holds it back. `at`: where the first sample lies.
+ * 2026-12-29 — A finished render is used when this tab has it; a kept one is no longer fetched for it (a whole take on its way, for four
+ * seconds of it), only when the piece cannot be rendered here.
  */
 export async function renderPart(store: LibraryStore, takeId: string, edits: EditList, from: number, to: number): Promise<{ readonly audio: Float32Array; readonly sr: number; readonly at: number }> {
   const take = mustGet(studioIndex(store).takes, takeId).doc, sr = take.sampleRate, first = Math.max(0, Math.floor(Math.max(0, from) * sr));
   if (isEmpty(edits)) { const a = await takeAudio(store, takeId); return { audio: a.audio, sr: a.sr, at: 0 }; }
   const useC = asksTierC(edits) && (await tierCReady());
-  const kept = await loadRender(store, take, renderKey(edits, useC ? 'C' : 'B', ANALYSIS_VERSION));
-  if (kept !== null && kept.channels[0] !== undefined) return { audio: kept.channels[0], sr: kept.sr, at: 0 };
-  const targets = await hardTargets(store, takeId, edits);
-  const r = await run(preview, store, takeId, { op: 'part', take: takeId, edits, tierC: useC, from: Math.max(0, from), to, ...(targets === undefined ? {} : { targets }) });
-  if (r.part === undefined) throw new Error('cantorium: no render');
-  return { audio: r.part, sr, at: first / sr };
+  const key = renderKey(edits, useC ? 'C' : 'B', ANALYSIS_VERSION), known = finals.get(`${takeId} ${key}`);
+  if (known !== undefined) return { ...known, at: 0 };
+  try {
+    const targets = await hardTargets(store, takeId, edits);
+    const r = await run(preview, store, takeId, { op: 'part', take: takeId, edits, tierC: useC, from: Math.max(0, from), to, ...(targets === undefined ? {} : { targets }) });
+    if (r.part === undefined) throw new Error('cantorium: no render');
+    return { audio: r.part, sr, at: first / sr };
+  } catch (e) {
+    const kept = await loadRender(store, take, key);
+    if (kept?.channels[0] === undefined) throw e;
+    return { audio: kept.channels[0], sr: kept.sr, at: 0 };
+  }
 }
 
 /** Keep a final render made earlier with `keep: false` (the editor keeps its background render when leaving). */

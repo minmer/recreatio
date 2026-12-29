@@ -201,6 +201,21 @@
     "loop": "Odtwarzaj w pętli",
     "count": "{n} z {of}"
   },
+  "waits": {
+    "take": "Wczytuję nagranie …",
+    "render": "Liczę korektę …",
+    "others": "Wczytuję inne głosy …",
+    "again": "Spróbuj ponownie",
+    "failed": "Dźwięku nie udało się przygotować: {why}",
+    "remedy": "Wersja po poprawce jeszcze się przygotowuje.",
+    "long": "To trwa dłużej niż zwykle. Dźwięk zabrzmi sam, gdy będzie gotowy.",
+    "goOn": "To trwa dłużej niż zwykle. Dźwięk zabrzmi sam, gdy będzie gotowy; możesz też przejść dalej i wrócić tu później."
+  },
+  "steps": {
+    "next": "Dalej",
+    "back": "Poprzednia",
+    "note": "Dalej bez decyzji (Page Down). Ta karta zostaje otwarta."
+  },
   "key": {
     "space": "Spacja",
     "enter": "Enter"
@@ -312,7 +327,6 @@
     "were": "1 to było: {one}. 2 to było: {two}.",
     "cannot": "Tych dwóch wersji nie da się czysto zestawić. Zostaje to, co gra teraz.",
     "skip": "Dalej",
-    "preparing": "Przygotowuję …",
     "repeat": "Obie jeszcze raz",
     "listenTo": "Posłuchaj",
     "hear": "słuchaj {n}",

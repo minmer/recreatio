@@ -22,7 +22,7 @@ import { structurePreview } from '../json';
 import { KitReviewSection } from '../KitReviewSection';
 import type { CogitaLibrary } from '../store';
 import { ChangeRow } from './ChangeRow';
-import { choicesIn, isDeletion, type LookChoice, type LookReason } from './importSteps';
+import { choicesIn, isDeletion, type LookChoice, type LookReason, type RoomAfter } from './importSteps';
 import './importPage.css';
 
 /** Up to so many stand open; of a longer list the first few, the rest folded. */
@@ -38,12 +38,26 @@ export interface WhatItDoesProps {
   readonly withBlocked?: boolean;
   /** What changes in the Scriptorium together with it. */
   readonly follows?: readonly string[];
+  /** 2026-12-29 — how full the base is and will be (the import page). */
+  readonly room?: RoomAfter | null;
   readonly onChoose: (ids: readonly string[], on: boolean) => void;
   readonly onEdit: (id: string, text: string | null) => void;
   readonly onTextsOpened: () => void;
 }
 
-export function WhatItDoes({ lib, at, withBlocked = false, follows = [], onChoose, onEdit, onTextsOpened }: WhatItDoesProps) {
+/** The base now, after this import, and at most; and how much one file carries. */
+function RoomLine({ room }: { room: RoomAfter }) {
+  const t = useT();
+  const n = (x: number): string => x.toLocaleString(t.locale);
+  return (
+    <p className="ip-line" data-import-room={room.over ?? 'fits'}>
+      {room.now !== null && room.after !== null && room.max !== null && <>{t('cogitaImport.room.entries', { now: n(room.now), after: n(room.after), max: n(room.max) })} </>}
+      {t('cogitaImport.room.items', { items: n(room.items), most: n(room.most) })}
+    </p>
+  );
+}
+
+export function WhatItDoes({ lib, at, withBlocked = false, follows = [], room = null, onChoose, onEdit, onTextsOpened }: WhatItDoesProps) {
   const t = useT();
   const { plan, changes, now, groups, take, blocked, invalid } = at;
   const things = useMemo(() => {
@@ -69,6 +83,7 @@ export function WhatItDoes({ lib, at, withBlocked = false, follows = [], onChoos
         <Tile kind="deleted" count={things.deleted} word={t('cogitaImport.does.deleted')} />
         <Tile kind="untouched" count={groups.untouched} word={t('cogitaImport.does.untouched')} />
       </ul>
+      {!nothing && room !== null && <RoomLine room={room} />}
       {nothing && <p className="ip-line" data-review-nothing="">{t('cogitaImport.does.nothing')}</p>}
 
       {withBlocked && blocked.length > 0 && (

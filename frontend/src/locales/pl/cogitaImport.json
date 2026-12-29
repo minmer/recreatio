@@ -35,6 +35,12 @@
     "untouched": "zostają bez zmian",
     "nothing": "Wszystko z tego pliku jest już w bazie wiedzy, słowo w słowo. Nie ma czego przyjmować."
   },
+  "room": {
+    "entries": "Wpisy w całej bazie wiedzy: teraz {now}, po tym imporcie {after}, najwyżej {max}.",
+    "items": "Elementy, które zapisuje ten plik: {items}, najwyżej {most}.",
+    "tooManyItems": "Ten plik zapisuje {items} elementów. Jeden plik może ich zapisać najwyżej {most}: podziel go na mniejsze pliki.",
+    "tooManyEntries": "Po tym imporcie baza wiedzy miałaby {after} wpisów. Limit to {max}."
+  },
   "look": {
     "accept": "Przyjmij wszystkie ({count})",
     "acceptDeletes": {

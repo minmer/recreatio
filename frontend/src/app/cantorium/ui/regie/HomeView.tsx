@@ -40,7 +40,7 @@ export function HomeView(p: ScreenProps) {
   };
   const play = (one: Place) => {
     const id = `place:${one.index}`;
-    if (sound.what === id) { sound.stop(); return; }
+    if (sound.pressed(id)) return;
     sound.playVoice(id, view.segments, Math.max(0, one.from - 0.35), one.to + 0.35).catch(fail);
   };
 
@@ -126,7 +126,7 @@ function PlaceCard({ room, sound, view, canWrite, go, edit, fail, place, onPlay,
     <Card
       key={place.index} id={`place-${place.index}`} where={<LineButton room={room} index={place.index} at={place.from} open={open} onOpen={() => setOpen((x) => !x)} />} words={quoted(t, room.words(place.index))} why={why}
       text={open ? <LineText room={room} view={view} index={place.index} focus={-1} canWrite={canWrite} fail={fail} /> : null}
-      play={<PlayButton on={sound.what === `place:${place.index}`} label={t('cantoriumRegie.card.play')} onClick={onPlay} keyName={t('cantoriumRegie.key.space')} />}
+      play={<PlayButton on={sound.what === `place:${place.index}`} label={t('cantoriumRegie.card.play')} onClick={onPlay} keyName={t('cantoriumRegie.key.space')} waits={sound.what === `place:${place.index}` ? sound.waits : null} />}
       details={edit === null || place.take === null ? null : () => edit(place.from)}
     >
       {canWrite && place.state !== 'missing' && (

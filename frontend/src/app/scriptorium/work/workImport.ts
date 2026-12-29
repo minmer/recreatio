@@ -22,6 +22,9 @@ import { newImportId } from '../importFix';
 import { trashEntriesFor } from '../trash';
 import type { CombinedPlan } from './combinedImport';
 
+/** 2026-12-29 — nobody knows whether it was saved (`library.ts` `lastCall`): its own words, not "nothing was saved". */
+const unsure = (e: unknown): boolean => e instanceof WorkspaceError && e.verdict === 'unsure';
+
 /**
  * 2026-12-23 — WHAT AN IMPORT WRITES BESIDES ITS ENTRIES: a trash entry for everything it removes (its files stay with it,
  * `keepFiles`), and its records with the old values, so the whole import can be undone (`importUndo.ts`).
@@ -77,6 +80,7 @@ export async function runScriptoriumImport(store: LibraryStore, planned: Scripto
         warnings: [...planned.warnings, ...done.warnings.filter((w) => !knowledge.plan.warnings.includes(w)).map((w) => t('workImport.inKnowledge', { text: w }))]
       };
     } catch (e) {
+      if (unsure(e)) throw e;
       throw new WorkspaceError(t('workImport.nothingSaved', { reason: e instanceof Error ? e.message : String(e) }));
     }
   }
@@ -88,6 +92,7 @@ export async function runScriptoriumImport(store: LibraryStore, planned: Scripto
     for (const f of followParts) parts.push(await f.prepare());
     await saveTogether(parts);
   } catch (e) {
+    if (unsure(e)) throw e;
     throw new WorkspaceError(t('workImport.nothingSaved', { reason: e instanceof Error ? e.message : String(e) }));
   }
   const lines = [...scriptoriumPart.lines, ...followParts.flatMap((f) => f.lines)];

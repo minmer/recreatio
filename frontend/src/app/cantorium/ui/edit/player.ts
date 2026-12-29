@@ -215,6 +215,22 @@ export class EditPlayer implements PlaybackDriver {
     return e;
   }
 
+  /** Whether the browser lets this page sound: until somebody has touched it, it may not (then this says no, after a moment). Once somebody
+   *  has, it only takes as long as the headphones need to start (wireless ones: seconds). */
+  async allowed(ms = 1000, touchedMs = 10_000): Promise<boolean> {
+    const ctx = this.context(), t0 = performance.now(), runs = (): boolean => ctx.state === 'running';
+    if (runs()) return true;
+    void ctx.resume().catch(() => undefined);
+    while (!runs() && performance.now() - t0 < (navigator.userActivation?.hasBeenActive === true ? touchedMs : ms)) await new Promise((r) => setTimeout(r, 20));
+    return runs();
+  }
+
+  /** Inside a press: the page may sound from now on. */
+  wake(): void { const ctx = this.context(); if (ctx.state !== 'running') void ctx.resume().catch(() => undefined); }
+
+  /** Samples came that were not there when this began to play: they join in from the playhead on. */
+  joinIn(): void { this.restart(); }
+
   /* -- the driver ------------------------------------------------------------------------------------------------------------ */
 
   async start(from: number, loop: LoopRegion | null): Promise<void> {

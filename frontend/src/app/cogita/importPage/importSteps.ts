@@ -6,11 +6,14 @@
  *   weightOf(change)             plain (on, can be switched off) or look (the owner chooses: new, or as it is) — and why
  *   importGroups(changes, n)     new · plain · to look at, by reason · how much of the base stays as it is
  *   choicesIn(changes)           the choices of a group: one per thing (fields of one question that go together are one choice)
+ *   roomAfter(plan, room, most)  how many entries the base holds now, after this import, and may hold; how many one file may carry
  *   readyToTake(groups, d)       nothing open any more? and the numbers that stand on the button — exactly what will be written
  * </code>
  */
 
+import type { EntryRoom } from '../../library/library';
 import type { Decisions, ImportChange } from '../importReview';
+import type { ImportPlan } from '../json';
 
 export type ChangeWeight = 'plain' | 'look';
 export type LookReason = 'deleted' | 'listShorter' | 'rightAnswer' | 'needs' | 'whole' | 'kept';
@@ -108,4 +111,24 @@ export function readyToTake(g: ImportGroups, d: Decisions): { ready: boolean; op
     ready: open === 0, open,
     counts: { added: g.added.filter(on).length, changed: new Set(edits.filter((c) => !isDeletion(c)).map(thing)).size, deleted: edits.filter(isDeletion).length }
   };
+}
+
+/** `now`, `after`, `max`: entries of the whole base, every kind of them (`null`: the service did not say); `items`, `most`: what this file writes and may write. */
+export interface RoomAfter {
+  readonly now: number | null; readonly after: number | null; readonly max: number | null;
+  readonly items: number; readonly most: number;
+  /** What does not fit. */
+  readonly over: 'entries' | 'items' | null;
+}
+
+/** 2026-12-29 — the limits, before anything is saved: as the choices stand now. An import that adds nothing always fits (as in the service). */
+export function roomAfter(plan: Pick<ImportPlan, 'kinds' | 'entities' | 'docs' | 'removals'>, room: EntryRoom | null, most: number): RoomAfter {
+  const all = [...plan.kinds, ...plan.entities, ...plan.docs];
+  const gone = plan.removals?.length ?? 0;
+  const grows = all.filter((x) => x.isNew).length - gone;
+  const items = all.length + gone;
+  const limit = room?.maxItems ?? most;
+  const after = room === null ? null : room.entries + grows;
+  const over = items > limit ? 'items' : room !== null && after !== null && grows > 0 && after > room.max ? 'entries' : null;
+  return { now: room?.entries ?? null, after, max: room?.max ?? null, items, most: limit, over };
 }

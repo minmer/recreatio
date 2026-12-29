@@ -4,6 +4,7 @@
  * then 2; the space bar repeats both. Answers 1, 2, 0 (no difference), N (neither); what they were is said after the answer, under the next card. With several
  * takes the winner meets the next one straight away. After `REGIE.sitting` questions a pause is offered, and "decide the rest
  * yourself" is always there.
+ * 2026-12-29 — "Next" asks another question first; this one comes again behind the others. Until the two are ready the button says why.
  * 2026-12-27 — What is heard is the word the two differ in most, with its neighbours (`LineCard.tsx`); the singer may make it wider.
  */
 
@@ -11,12 +12,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '../../../core/i18n';
 import { REGIE } from '../../dsp/regie/constants';
 import { flipped, type Question } from '../../dsp/regie/questions';
-import { Answer, Card, PlayButton, useKeys } from './Card';
+import { Answer, Card, PlayButton, Steps, useKeys, WaitNote } from './Card';
 import { Finished } from './Finished';
 import { LineButton, LineText, Widths, WordHead } from './LineCard';
 import { reachWords, versionWords } from './regieWords';
 import type { ScreenProps } from './RegieMode';
 import type { Pair } from './room';
+import type { Waits } from './roomSound';
 
 export function QuestionCards(p: ScreenProps) {
   const { view, room, canWrite, go, fail } = p;
@@ -25,10 +27,16 @@ export function QuestionCards(p: ScreenProps) {
   /* What the last two were, said quietly under the next card. */
   const [told, setTold] = useState('');
   const lastPlace = useRef<number | null>(null);
+  /* Put off: they come again when the others are answered (or put off as well). */
+  const [later, setLater] = useState<readonly string[]>([]);
+  /* All were put off: they are asked once more, from this one on. */
+  const [anew, setAnew] = useState<string | null>(null);
+  const waiting = view.questions.filter((x) => !later.includes(x.id)), off = view.questions.length - waiting.length, list = waiting.length > 0 ? waiting : view.questions;
   /* The place just answered first: the winner meets the next take while the ear still has it. */
-  const q = view.questions.find((x) => x.index === lastPlace.current) ?? view.questions[0];
+  const q = list.find((x) => x.id === anew) ?? list.find((x) => x.index === lastPlace.current) ?? list[0];
   if (q !== undefined) lastPlace.current = q.index;
-  const next = view.questions.find((x) => x.id !== q?.id);
+  const next = list.find((x) => x.id !== q?.id) ?? view.questions.find((x) => x.id !== q?.id);
+  const putOff = next === undefined || q === undefined ? null : () => { lastPlace.current = null; setLater((l) => (waiting.length > 1 ? [...l, q.id] : [])); setAnew(waiting.length > 1 ? null : view.questions.find((x) => x.id !== q.id)?.id ?? null); };
   useEffect(() => { if (next !== undefined) room.versions(next, p.sound.width).catch(() => undefined); }, [next, room, p.sound.width]);
 
   if (q === undefined) return <Finished {...p} words={t('cantoriumRegie.questions.done')} />;
@@ -48,7 +56,7 @@ export function QuestionCards(p: ScreenProps) {
   const total = Math.min(REGIE.sitting, asked + view.questions.length);
   return (
     <>
-      <Compare key={q.id} {...p} q={q} count={t('cantoriumRegie.card.count', { n: asked + 1, of: total })} why={t(`cantoriumRegie.questions.why.${q.kind}`)} onDone={(said) => { setAsked((n) => n + 1); setTold(said); }} />
+      <Compare key={q.id} {...p} q={q} count={t('cantoriumRegie.card.count', { n: Math.min(total, asked + 1 + (waiting.length > 0 ? off : 0)), of: total })} onLater={putOff} why={t(`cantoriumRegie.questions.why.${q.kind}`)} onDone={(said) => { setAsked((n) => n + 1); setTold(said); }} />
       <p className="ct-rg-told" aria-live="polite" data-ct="rg-told">{told === '' ? '' : t('cantoriumRegie.questions.before', { said: told })}</p>
       {canWrite && <button type="button" className="wk-link-btn ct-rg-rest" onClick={() => { room.decideRest().then(() => go('home'), fail); }} data-ct="rg-decide">{t('cantoriumRegie.questions.decide')}</button>}
     </>
@@ -56,13 +64,16 @@ export function QuestionCards(p: ScreenProps) {
 }
 
 /** One question; `onDone`: the answer is written, and what the two were. */
-function Compare({ room, sound, view, canWrite, edit, fail, go, q, count, why, onDone }: ScreenProps & { q: Question; count: string | null; why: string; onDone: (told: string) => void }) {
+function Compare({ room, sound, view, canWrite, edit, fail, go, q, count, why, onLater, onDone }: ScreenProps & { q: Question; count: string; why: string; onLater: (() => void) | null; onDone: (told: string) => void }) {
   const t = useT();
   const started = useRef(performance.now());
   /* b is called 1 when flipped; decided once per question. */
   const [flip] = useState(() => flipped());
   const [pair, setPair] = useState<Pair | null>(null);
   const [none, setNone] = useState(false);
+  const [way, setWay] = useState<Waits | null>('take');
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
   const id = `question:${q.id}`;
   /* The view this question was made from: an answer changes the view while the card still stands. */
@@ -72,9 +83,11 @@ function Compare({ room, sound, view, canWrite, edit, fail, go, q, count, why, o
 
   useEffect(() => {
     let alive = true;
-    room.versions(q, sound.width).then((x) => { if (!alive) return; if (x === null) setNone(true); else setPair(x); }, () => { if (alive) setNone(true); });
+    setWay('take');
+    setFailed(false);
+    room.versions(q, sound.width, (w) => { if (alive) setWay(w); }).then((x) => { if (!alive) return; setWay(null); if (x === null) setNone(true); else setPair(x); }, () => { if (alive) { setWay(null); setFailed(true); } });
     return () => { alive = false; };
-  }, [room, q.id, sound.width]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [room, q.id, sound.width, tries]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const both = useCallback(() => {
     if (pair === null) return;
@@ -100,8 +113,10 @@ function Compare({ room, sound, view, canWrite, edit, fail, go, q, count, why, o
     room.answer(q, pair, choice, sound.company, (performance.now() - started.current) / 1000).then(() => onDone(told), fail).finally(() => setBusy(false));
   };
   const on = sound.what === id;
-  const toggle = () => { if (on) sound.stop(); else both(); };
-  useKeys({ ' ': both, 1: () => answer('one'), 2: () => answer('two'), 0: () => answer('same'), n: () => answer('neither'), arrowleft: () => hear(0), arrowright: () => hear(1), escape: () => go('home') });
+  const waits = pair === null ? way : on ? sound.waits : null, broken = pair === null && failed;
+  const again = () => { sound.wake(); if (broken) setTries((n) => n + 1); else if (!(on && sound.waits !== null)) both(); };
+  const toggle = () => { if (on && sound.waits === null) sound.stop(); else again(); };
+  useKeys({ ' ': again, ...(onLater === null ? {} : { pagedown: onLater }), 1: () => answer('one'), 2: () => answer('two'), 0: () => answer('same'), n: () => answer('neither'), arrowleft: () => hear(0), arrowright: () => hear(1), escape: () => go('home') });
 
   if (none) {
     /* The two cannot be put side by side cleanly: what plays stays. */
@@ -109,13 +124,13 @@ function Compare({ room, sound, view, canWrite, edit, fail, go, q, count, why, o
   }
   return (
     <Card
-      id={id} where={<LineButton room={room} index={q.index} at={view.words[focus]?.from ?? q.from} open={open} onOpen={() => setOpen((x) => !x)} />} words={<WordHead view={view} focus={focus} />} count={count}
+      id={id} where={<LineButton room={room} index={q.index} at={view.words[focus]?.from ?? q.from} open={open} onOpen={() => setOpen((x) => !x)} />} words={<WordHead view={view} focus={focus} />} count={<Steps count={count} onNext={onLater} />}
       text={open ? <LineText room={room} view={view} index={q.index} focus={focus} canWrite={canWrite} fail={fail} /> : null}
-      why={<p>{why}{pair !== null && pair.choice.reach !== null && <> {reachWords(t, room, pair.choice.reach)}</>}</p>}
+      why={<><WaitNote waits={waits} more={onLater !== null} /><p>{why}{pair !== null && pair.choice.reach !== null && <> {reachWords(t, room, pair.choice.reach)}</>}</p></>}
       details={edit === null || place === undefined ? null : () => edit(q.from)}
       play={(
         <>
-          <PlayButton on={on} label={t(pair === null ? 'cantoriumRegie.questions.preparing' : 'cantoriumRegie.questions.repeat')} onClick={toggle} keyName={t('cantoriumRegie.key.space')} />
+          <PlayButton on={on} label={t('cantoriumRegie.questions.repeat')} onClick={toggle} keyName={t('cantoriumRegie.key.space')} waits={waits} failed={broken} />
           <Widths sound={sound} />
           <span className="ct-rg-sides" role="group" aria-label={t('cantoriumRegie.questions.listenTo')}>
             <button type="button" className="ct-rg-side" disabled={pair === null} aria-pressed={on && sound.side === 0} onClick={() => hear(0)} data-ct="rg-hear-1">{t('cantoriumRegie.questions.hear', { n: 1 })} <kbd className="ct-rg-key">←</kbd></button>

@@ -179,6 +179,21 @@
     "loop": "Play in a loop",
     "count": "{n} of {of}"
   },
+  "waits": {
+    "take": "Loading the recording …",
+    "render": "Making the correction …",
+    "others": "Loading the other voices …",
+    "again": "Try again",
+    "failed": "The sound could not be prepared: {why}",
+    "remedy": "The version with the remedy is still being prepared.",
+    "long": "This takes longer than usual. The sound starts by itself when it is ready.",
+    "goOn": "This takes longer than usual. The sound starts by itself when it is ready; you can also go on and come back later."
+  },
+  "steps": {
+    "next": "Next",
+    "back": "Previous",
+    "note": "Go on without deciding (Page Down). This card stays open."
+  },
   "key": {
     "space": "Space",
     "enter": "Enter"
@@ -280,7 +295,6 @@
     "were": "1 was: {one}. 2 was: {two}.",
     "cannot": "These two versions cannot be put side by side cleanly. What plays now stays.",
     "skip": "Next",
-    "preparing": "Preparing …",
     "repeat": "Hear both again",
     "listenTo": "Listen to",
     "hear": "hear {n}",

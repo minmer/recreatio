@@ -304,6 +304,8 @@
     "saveAndRemove": "Nichts gespeichert: der Eintrag {id} soll zugleich gespeichert und gelöscht werden.",
     "twice": "Nichts gespeichert: das Element {id} steht zweimal im Speichern.",
     "tooBig": "Nichts gespeichert: dieses Speichern ist zu groß (über {mb} MB) — teile die Datei in kleinere Teile.",
+    "entriesFull": "Nichts gespeichert: In dieser Bibliothek liegen {now} Einträge, nach diesem Speichern wären es {after}. Die Grenze ist {max}.",
+    "saveUnsure": "{reason} Ob gespeichert wurde, ist nicht bekannt: entweder alles oder nichts. Lade die Seite neu und sieh nach, bevor du noch einmal speicherst.",
     "notConfirmed": "Der Dienst hat das Speichern von {id} nicht bestätigt.",
     "fileUnopenable": "Die Datei „{name}“ lässt sich nicht öffnen — der Eintrag bleibt hier.",
     "otherLibrary": "Dieser Eintrag gehört zu einer anderen Bibliothek.",

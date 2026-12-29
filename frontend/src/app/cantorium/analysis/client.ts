@@ -44,6 +44,10 @@ import type { AnalysisJob, AnalysisReply, AnalyseParams, HeldTake } from './prot
 import { analysisWorker } from './spawn';
 
 const channel = new Channel<AnalysisJob, AnalysisReply>(analysisWorker);
+/** 2026-12-29 — A second worker for what somebody waits for in front of the screen (a take's samples, a cut, a place from another take)
+ *  while the first is busy with a whole analysis: seconds to minutes in one piece. Without an analysis everything stays in the first. */
+const beside = new Channel<AnalysisJob, AnalysisReply>(analysisWorker);
+const freeOne = (): Channel<AnalysisJob, AnalysisReply> => (runningJob === null ? channel : beside);
 
 /* -- the score of a session ---------------------------------------------------------------------------------------------------- */
 
@@ -116,14 +120,17 @@ function rememberAudio(file: string, a: TakeAudio): void {
 }
 
 /** Decode in the worker (it keeps the samples for an analysis that follows). */
-async function openInWorker(store: LibraryStore, takeId: string, take: TakeDoc): Promise<TakeAudio> {
+async function openInWorker(store: LibraryStore, takeId: string, take: TakeDoc, worker?: Channel<AnalysisJob, AnalysisReply>): Promise<TakeAudio> {
   const bytes = await takeBytes(store, take);
-  const r = await channel.ask({ op: 'open', key: takeId, bytes, samples: take.samples }, [bytes.buffer as ArrayBuffer]);
+  const r = await (worker ?? freeOne()).ask({ op: 'open', key: takeId, bytes, samples: take.samples }, [bytes.buffer as ArrayBuffer]);
   if (r.opened === undefined) throw new Error('cantorium: take not opened');
   const a: TakeAudio = { sr: r.opened.sr, audio: r.opened.audio, peaks: r.opened.peaks };
   rememberAudio(take.file.file, a);
   return a;
 }
+
+/** Whether this page has a take's samples already. */
+export const audioHere = (store: LibraryStore, takeId: string): boolean => audios.has(takeDocOf(store, takeId).file.file);
 
 /** A TAKE'S SAMPLES AND WAVEFORM PEAKS, exactly as stored (decoded once, then kept on the page). */
 export function takeAudio(store: LibraryStore, takeId: string): Promise<TakeAudio> {
@@ -304,7 +311,7 @@ async function runJob(job: Job): Promise<TakeAnalysis> {
   say(job, 'decode', 0.02);
   const c = contextOf(job.store, job.takeId);
   const params = await paramsOf(job.store, c);
-  const opened = await openInWorker(job.store, job.takeId, c.take);
+  const opened = await openInWorker(job.store, job.takeId, c.take, channel);
   let extra: F0Track[] = [];
   let lyrics: LyricVowel[] | null = null;
   if (job.models) {
@@ -317,7 +324,7 @@ async function runJob(job: Job): Promise<TakeAnalysis> {
     if (r.stage !== undefined && r.fraction !== undefined) say(job, afterStage(r.stage), 0.05 + 0.9 * r.fraction);
   });
   let r = await ask();
-  if (r.notOpen === true) { await openInWorker(job.store, job.takeId, c.take); r = await ask(); }
+  if (r.notOpen === true) { await openInWorker(job.store, job.takeId, c.take, channel); r = await ask(); }
   if (r.analysis === undefined) throw new Error('cantorium: no analysis');
   const analysis: TakeAnalysis = { ...r.analysis, against: againstOf(sungOf(c.take, c.track)) };
   /* The take was moved or told otherwise meanwhile: its notes meet others now. */
@@ -446,7 +453,7 @@ export async function forgetTake(takeId: string): Promise<void> {
   await jobs.get(takeId)?.promise.catch(() => undefined);
   audios.delete(draftFileId(takeId));
   pageAnalyses.delete(takeId);
-  if (channel.alive) await channel.ask({ op: 'drop', keys: [takeId] });
+  await Promise.all([channel, beside].filter((x) => x.alive).map((x) => x.ask({ op: 'drop', keys: [takeId] })));
 }
 
 /** THE ANALYSIS OF A TAKE: the cache when it is of this version, otherwise analysed again (queued like `analyseTake`). */
@@ -458,13 +465,14 @@ export function openAnalysis(store: LibraryStore, takeId: string, options: Omit<
 
 /** Ask the worker; analyses it does not hold are handed over first (it may have been restarted). */
 async function across(store: LibraryStore, job: AnalysisJob, keys: readonly string[]): Promise<AnalysisReply> {
-  let r = await channel.ask(job);
+  const worker = freeOne();
+  let r = await worker.ask(job);
   if (r.missing !== undefined && r.missing.length > 0) {
     for (const key of r.missing) {
       const analysis = await openAnalysis(store, key);
-      await channel.ask({ op: 'hold', key, analysis });
+      await worker.ask({ op: 'hold', key, analysis });
     }
-    r = await channel.ask(job);
+    r = await worker.ask(job);
   }
   if (r.missing !== undefined && r.missing.length > 0) throw new Error(`cantorium: analyses missing (${keys.join(', ')})`);
   return r;

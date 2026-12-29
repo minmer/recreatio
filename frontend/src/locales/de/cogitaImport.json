@@ -35,6 +35,12 @@
     "untouched": "bleiben, wie sie sind",
     "nothing": "Alles aus dieser Datei steht schon Wort für Wort in der Wissensbasis. Es gibt nichts zu übernehmen."
   },
+  "room": {
+    "entries": "Einträge in der ganzen Wissensbasis: jetzt {now}, nach diesem Import {after}, höchstens {max}.",
+    "items": "Elemente, die diese Datei schreibt: {items}, höchstens {most}.",
+    "tooManyItems": "Diese Datei schreibt {items} Elemente. Eine Datei kann höchstens {most} schreiben: Teile sie in kleinere Dateien.",
+    "tooManyEntries": "Nach diesem Import hätte die Wissensbasis {after} Einträge. Die Grenze ist {max}."
+  },
   "look": {
     "accept": "Alle annehmen ({count})",
     "acceptDeletes": {

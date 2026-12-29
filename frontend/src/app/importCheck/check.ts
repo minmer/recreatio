@@ -29,7 +29,11 @@ export interface RawCheck {
   readonly note?: string;
   /** 2026-12-20 — the scenes of the document, run for so many seconds (only when asked: "run"). */
   readonly runs?: SceneRuns;
+  /** 2026-12-29 — a knowledge base: by how many entries it grows, how many this document writes (the service compares them with its limits). */
+  readonly size?: ImportSize;
 }
+
+interface ImportSize { readonly grows: number; readonly items: number }
 
 interface CheckGroup extends MessageGroup {
   readonly level: CheckLevel;
@@ -47,6 +51,7 @@ export interface ImportCheck {
   readonly groups: readonly CheckGroup[];
   readonly note?: string;
   readonly runs?: SceneRuns;
+  readonly size?: ImportSize;
 }
 
 const clean = (list: readonly string[] | undefined): string[] => (list ?? []).filter((x) => typeof x === 'string' && x.trim() !== '');
@@ -67,7 +72,8 @@ export function finishCheck(format: string, raw: RawCheck): ImportCheck {
   ];
   return {
     format, ok: errors.length === 0, changes: clean(raw.changes), removals: clean(raw.removals), messages, groups,
-    ...(raw.note === undefined || raw.note === '' ? {} : { note: raw.note }), ...(raw.runs === undefined ? {} : { runs: raw.runs })
+    ...(raw.note === undefined || raw.note === '' ? {} : { note: raw.note }), ...(raw.runs === undefined ? {} : { runs: raw.runs }),
+    ...(raw.size === undefined ? {} : { size: raw.size })
   };
 }
 

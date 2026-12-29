@@ -268,6 +268,18 @@ its lead over the next best take; below 0.5 it becomes a question.
 | questions (`QuestionCards`) | two versions, 1 and 2 in random order, equally loud (BS.1770), switching at the same place; 1, 2, 0 no difference (the more natural one), N neither. One kind of difference per question; at most 12 in a sitting, 3 rounds per place, 4 questions about corrections per voice |
 | sing again (`RetakeRoom`) | the list, joined and ordered kindly (easy places first, high ones not in a row), each with why and how; one press, then hands-free rounds: the voice from two bars before, the recording by itself, a verdict and at most one hint, a pause, again. The best round is compared once and only then put in place |
 
+**What is heard first** (2026-12-29). A card plays the voice *as it is now* as soon as its own take is here; the remedy is made beside it and
+joins as B. Nothing waits for what is not heard: alone, the other voices are fetched behind the playing sound, one after another; only "with
+the other voices" waits for them, and a change back to "alone" ends that wait. A corrected piece is rendered here (a few seconds of it), the
+kept render of the whole take is only fetched when that fails. While a take is analysed, a second worker opens takes for the cards
+(`analysis/client.ts`, `beside`). Every piece made as sound is kept for the sitting, and the next card is made ready while this one plays
+(`ControlRoom.hear`, `warm`). The play button says what it waits for (recording, correction, other voices), offers another try when a file does
+not come, and never claims to play when the browser still blocks sound because the page was not touched yet: one press then plays.
+
+**On without deciding** (`dsp/regie/turns.ts`): ‹ and "Next" beside "2 of 6" (Page Up, Page Down) go to another open mark, round and round,
+also while everything still loads; the mark stays open. A question that is put off comes again behind the others. The check is
+`scripts/cantorium/browser/ui-wait.mjs`: slow files, files that do not come, an untouched page, an analysis beside.
+
 **The review** (entry kind `review`, one per track, `store/review.ts`): marks, answers, locks, the retake list, the pace, the
 last summary, and up to 25 steps back. Every action is one write and one Undo; Undo restores comp, corrections, places, lists
 and what was learned exactly, and leaves alone what was changed in the editor since. A phrase whose take differs from what the

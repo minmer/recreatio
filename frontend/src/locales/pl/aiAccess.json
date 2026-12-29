@@ -232,6 +232,7 @@
       "other": "Nie udało się przygotować {count} odpisów ({reason}). Spróbuj „Odśwież teraz”."
     },
     "noKeyHere": "brak klucza tego obszaru na tym urządzeniu",
+    "tooLarge": "Kopia dla AI ma {mb} MB, a może mieć najwyżej {max} MB. Sama baza wiedzy jest zapisana.",
     "stage": {
       "loading": "{name}: wczytuję teksty {done}/{total} części",
       "cutting": "{name}: dzielę {count} tekstów na fragmenty",

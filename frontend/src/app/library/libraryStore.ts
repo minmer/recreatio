@@ -22,7 +22,7 @@ import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import {
   forgetEntries, forgetLibraryNames, loadEntries, loadLibraries, moveEntry, knownLibrariesFrom, NOTE_ROW_KIND, notesRowOf, onLibraryGone, openedLibraryKind, openedLibraryRow, openEntry, openLibraries, putEntries, putEntry, putTogether, removeEntries, removeEntry, sealEntry, withdrawEntries,
-  type EntryDoc, type EntrySource, type LibraryRow, type PublishedAs, type PutEntryRow, type SealedEntry
+  type EntryDoc, type EntrySource, type LibraryRow, type PublishedAs, type PutEntryRow, type EntryRoom, type SealedEntry, loadRoom
 } from './library';
 import { planForget } from './forget';
 import { originOf } from './libraryCite';
@@ -138,7 +138,7 @@ export async function saveTogether(parts: readonly PreparedSave[], sent?: (done:
  * was nicht in eine Anfrage passt, geht in Stücken (`putEntries`, 0143) und wird doch in EINER Transaktion geschrieben
  * (der Dienst: 20 000 Einträge, 160 MB Hüllen als Bytes).
  */
-const SAVE_ALL_MAX = 20_000;
+export const SAVE_ALL_MAX = 20_000;
 const SAVE_ALL_BYTES = 200 * 1024 * 1024;
 
 /**
@@ -165,7 +165,7 @@ export function cleanData(data: EntryData, kind?: string): EntryData {
 
 /*
  * 0109 — DIE VERSIEGELTE ABSCHRIFT EINER BIBLIOTHEK im Browser [N2]. Eine
- * grosse Bibliothek (bis 50 000 Einträge) lädt beim zweiten Öffnen nur, was
+ * grosse Bibliothek (Zehntausende Einträge) lädt beim zweiten Öffnen nur, was
  * sich seither geändert hat — auch nach einem Neustart. Abgelegt werden die
  * Hüllen, wie der Dienst sie schickt: zu öffnen nur mit dem Schlüssel des
  * Bereichs. Im strengen Betrieb (der Schlüssel lebt nur im Tab) und nach der
@@ -1247,6 +1247,11 @@ export class LibraryStore implements Lookup {
         return saved;
       }
     };
+  }
+
+  /** 2026-12-29 — how many entries this library holds and may hold; `null`: nobody to ask (in memory, a link, an older service, no network). */
+  async entryRoom(): Promise<EntryRoom | null> {
+    return this.ring === null ? null : loadRoom(this.libraryId).catch(() => null);
   }
 
   /**

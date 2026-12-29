@@ -27,6 +27,8 @@ export async function saveImport(store: LibraryStore, inputs: readonly SaveInput
     await store.saveAll(inputs, say, remove, undefined, { keepFiles: options.keepFiles === true });
     return { done: inputs.length, failed: [], warnings: [], removed: [...remove] };
   } catch (e) {
+    /* 2026-12-29 — no room for all of it, or nobody knows whether it was saved: one after the other would leave half of it, or save it again. */
+    if (e instanceof WorkspaceError && (e.verdict === 'full' || e.verdict === 'unsure')) throw e;
     const reason = e instanceof WorkspaceError || e instanceof Error ? e.message : '';
     const result = await store.saveMany(inputs, say);
     const removed: string[] = [];

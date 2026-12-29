@@ -15,6 +15,7 @@ import { againstOf } from '../../store/sung';
 import { errorWords } from '../errors';
 import { rowName } from '../rowNames';
 import { Answer, PlayButton, useKeys } from '../regie/Card';
+import type { Waits } from '../regie/roomSound';
 import { useVerdict } from '../session/analyse';
 import { clockLabel } from '../session/sessionScore';
 import { OctaveNote } from './SungNotes';
@@ -36,6 +37,8 @@ export interface DecideRow {
 interface DecideProps {
   readonly rows: readonly DecideRow[];
   readonly playing: string | null;
+  /** The one that is `playing` is still on its way. */
+  readonly waits?: Waits | null;
   readonly onPlay: (id: string) => void;
   readonly onKeep: (ids: readonly string[]) => void;
   readonly onDiscard: (ids: readonly string[]) => void;
@@ -46,7 +49,7 @@ interface DecideProps {
   readonly keys: boolean;
 }
 
-export function Decide({ rows, playing, onPlay, onKeep, onDiscard, onAgain, canWrite, keys }: DecideProps) {
+export function Decide({ rows, playing, waits = null, onPlay, onKeep, onDiscard, onAgain, canWrite, keys }: DecideProps) {
   const t = useT();
   const open = rows.filter((r) => r.lane.state === 'open'), first = open[0], one = rows.length === 1, ids = open.map((r) => r.lane.id);
   const again = onAgain === null ? null : () => { onDiscard(ids); onAgain(); };
@@ -61,7 +64,7 @@ export function Decide({ rows, playing, onPlay, onKeep, onDiscard, onAgain, canW
     <div className="ct-rg ct-rg-decide" data-ct="decide">
       {one
         ? rows.map((r) => (r.lane.state === 'open'
-          ? <div key={r.lane.id} className="ct-rg-decide-one">{say(r)}{r.note}<PlayButton on={playing === r.lane.id} label={t(playing === r.lane.id ? 'cantoriumRecord.decide.pause' : 'cantoriumRecord.decide.play')} onClick={() => onPlay(r.lane.id)} keyName={t('cantoriumRegie.key.space')} /></div>
+          ? <div key={r.lane.id} className="ct-rg-decide-one">{say(r)}{r.note}<PlayButton on={playing === r.lane.id} label={t(playing === r.lane.id ? 'cantoriumRecord.decide.pause' : 'cantoriumRecord.decide.play')} onClick={() => onPlay(r.lane.id)} keyName={t('cantoriumRegie.key.space')} waits={playing === r.lane.id ? waits : null} /></div>
           : <Settled key={r.lane.id} row={r} />))
         : (
           <ol className="ct-rg-list" data-ct="rounds">
@@ -70,7 +73,7 @@ export function Decide({ rows, playing, onPlay, onKeep, onDiscard, onAgain, canW
                 {r.lane.state !== 'open' ? <Settled row={r} /> : (
                   <>
                     <span className="ct-rg-list-main"><b>{r.label}</b> {t(`cantoriumRecord.decide.verdict.${r.verdict ?? 'wait'}`)} {r.note}</span>
-                    <PlayButton on={playing === r.lane.id} label={t(playing === r.lane.id ? 'cantoriumRecord.decide.pause' : 'cantoriumRecord.decide.play')} onClick={() => onPlay(r.lane.id)} />
+                    <PlayButton on={playing === r.lane.id} label={t(playing === r.lane.id ? 'cantoriumRecord.decide.pause' : 'cantoriumRecord.decide.play')} onClick={() => onPlay(r.lane.id)} waits={playing === r.lane.id ? waits : null} />
                     {canWrite && <button type="button" className="ct-rg-side" onClick={() => onKeep([r.lane.id])} data-ct="lane-keep">{t('cantoriumRecord.decide.keep')}</button>}
                     <button type="button" className="ct-rg-side" onClick={() => onDiscard([r.lane.id])} data-ct="lane-discard">{t('cantoriumRecord.decide.discard')}</button>
                   </>
@@ -106,8 +109,8 @@ function Settled({ row }: { row: DecideRow }) {
 }
 
 /** One recording of the record mode: its lanes with their verdicts, the best first. */
-export function DecideTake({ store, group, playing, onPlay, onAgain, canWrite, keys, onKept }: {
-  store: LibraryStore; group: Undecided; playing: string | null; onPlay: (g: Undecided, l: UndecidedLane) => void; onAgain: (() => void) | null; canWrite: boolean; keys: boolean; onKept?: (ids: readonly string[]) => void;
+export function DecideTake({ store, group, playing, waits = null, onPlay, onAgain, canWrite, keys, onKept }: {
+  store: LibraryStore; group: Undecided; playing: string | null; waits?: Waits | null; onPlay: (g: Undecided, l: UndecidedLane) => void; onAgain: (() => void) | null; canWrite: boolean; keys: boolean; onKept?: (ids: readonly string[]) => void;
 }) {
   const t = useT();
   const track = rowName(t, studioIndex(store), group.track);
@@ -119,7 +122,7 @@ export function DecideTake({ store, group, playing, onPlay, onAgain, canWrite, k
           <OctaveNote key={r.lane.id} octaves={r.octave!} transpose={group.about.sung?.transpose ?? 0} onTell={(transpose) => { void tell(store, r.lane.id, { transpose }); }} />
         ))}
         <Decide
-          rows={judged} playing={playing} canWrite={canWrite} keys={keys} onAgain={onAgain}
+          rows={judged} playing={playing} waits={waits} canWrite={canWrite} keys={keys} onAgain={onAgain}
           onPlay={(id) => { const l = group.lanes.find((x) => x.id === id); if (l !== undefined) onPlay(group, l); }}
           onKeep={(ids) => { void keep(store, ids).then((made) => { if (made.length > 0) onKept?.(made); else toast(t('cantoriumRecord.decide.later'), { kind: 'ok' }); }); }}
           onDiscard={(ids) => { void discard(ids); }}
@@ -141,8 +144,8 @@ function JudgedOne({ store, track, sung, row, rest, done, children }: { store: L
 }
 
 /** What still waits for a word, and what can still be taken back (`except`: the recording that is decided elsewhere on the screen). */
-export function UndecidedBox({ store, session, track = null, except = [], playing, onPlay, canWrite, onKept }: {
-  store: LibraryStore; session: string; track?: string | null; except?: readonly string[]; playing: string | null; onPlay: (g: Undecided, l: UndecidedLane) => void; canWrite: boolean; onKept?: (g: Undecided, ids: readonly string[]) => void;
+export function UndecidedBox({ store, session, track = null, except = [], playing, waits = null, onPlay, canWrite, onKept }: {
+  store: LibraryStore; session: string; track?: string | null; except?: readonly string[]; playing: string | null; waits?: Waits | null; onPlay: (g: Undecided, l: UndecidedLane) => void; canWrite: boolean; onKept?: (g: Undecided, ids: readonly string[]) => void;
 }) {
   const t = useT();
   const list = useUndecided().filter((g) => g.session === session && (track === null || g.track === track) && !except.includes(g.takeId));
@@ -155,7 +158,7 @@ export function UndecidedBox({ store, session, track = null, except = [], playin
       {list.map((g) => (
         <div key={g.takeId} className="ct-undecided-one" data-take={g.takeId}>
           <p className="ct-quiet">{rowName(t, studioIndex(store), g.track)} · {fmtDate(new Date(g.take.journal.started), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, t.lang)}</p>
-          <DecideTake store={store} group={g} playing={playing} onPlay={onPlay} onAgain={null} canWrite={canWrite} keys={false} {...(onKept === undefined ? {} : { onKept: (ids: readonly string[]) => onKept(g, ids) })} />
+          <DecideTake store={store} group={g} playing={playing} waits={waits} onPlay={onPlay} onAgain={null} canWrite={canWrite} keys={false} {...(onKept === undefined ? {} : { onKept: (ids: readonly string[]) => onKept(g, ids) })} />
         </div>
       ))}
     </section>

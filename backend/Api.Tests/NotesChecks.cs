@@ -192,7 +192,7 @@ internal static class NotesChecks
             CallAsync(typeof(Library), "SaveAsync", who, false, library, entry, new Library.EntryRequest(kind, 1, Sealed(), version));
 
         private Task<Reply> EntriesAsync(Actor who, Guid library, string? since = null) =>
-            CallAsync(typeof(Library), "EntriesAsync", who, false, library, since, null, null, null);
+            CallAsync(typeof(Library), "EntriesAsync", who, false, library, since, null, null, null, null, null);
 
         private async Task<T> PrivateAsync<T>(Type type, string method, params object?[] args)
         {
@@ -262,7 +262,7 @@ internal static class NotesChecks
                 check(cogita is null, "Cogita: never learned from, answered in or played");
             }
             await ExecAsync("UPDATE app.area SET public_level = N'read' WHERE id = @m;", ("@m", mine));
-            var open = await CallAsync(typeof(Library), "OpenEntriesAsync", null, false, notes, null, null, null);
+            var open = await CallAsync(typeof(Library), "OpenEntriesAsync", null, false, notes, null, null, null, null, null);
             check(open.Status == 404, "public: even in an open area nothing is read without an account");
             await ExecAsync("UPDATE app.area SET public_level = N'none' WHERE id = @m;", ("@m", mine));
 

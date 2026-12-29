@@ -38,6 +38,8 @@ import { MODE_WORDS } from '${app}cantorium/ui/paths';
 import { UiHosts } from '${app}ui/dialogs';
 import { ControlRoom } from '${app}cantorium/ui/regie/room';
 import { undecidedNow } from '${app}cantorium/ui/record/undecided';
+import { analyseTake, analysisQueue, audioHere, takeAudio } from '${app}cantorium/analysis/client';
+import { EditPlayer } from '${app}cantorium/ui/edit/player';
 
 class FileStore extends MemoryStore {
   files = new Map();
@@ -49,7 +51,8 @@ class FileStore extends MemoryStore {
     this.files.set(id, new Blob([await file.arrayBuffer()], { type: file.type }));
     return { file: id, type: file.type.startsWith('audio/') ? 'audio' : 'document', name: file.name, mime: file.type, library: this.libraryId };
   }
-  async fileBlob(ref) { return this.files.get(ref.file) ?? null; }
+  /** __slow(ref): how long a file is on its way (ms; -1: it does not come). Used by ui-wait.mjs. */
+  async fileBlob(ref) { const ms = w.__slow?.(ref) ?? 0; if (ms < 0) throw new Error('offline'); if (ms > 0) await new Promise((r) => setTimeout(r, ms)); return this.files.get(ref.file) ?? null; }
   async removeFiles(files) { for (const f of files) this.files.delete(f.file); }
 }
 
@@ -172,6 +175,24 @@ w.__t = {
     root.render(createElement(Shell));
     return ids;
   },
+  /** For ui-wait.mjs: a sung bass, as many short takes as this page keeps decoded, marks made by hand, and when a sound began. */
+  async bass() {
+    const i = studioIndex(studio.store), id = i.tracksOf.get(sid)[1].id, about = { session: sid, track: id, sr: SR, latencyMs: 9.8, driftPpm: 0, device: i.takes.get(ids.t1).doc.device };
+    ids.bass = (await saveTake(studio.store, { ...about, channels: [sing(5, () => null, -12)], at: 0 })).id; ids.short = [];
+    for (let k = 0; k < 12; k += 1) { const x = new Float32Array(SR >> 2); x.fill(0.001 * (k + 1)); ids.short.push((await saveTake(studio.store, { ...about, channels: [x], at: 40 + k })).id); }
+    await updateTrack(studio.store, id, { active: ids.bass });
+    return true;
+  },
+  /** Nothing of the voices is decoded in this page any more, as after opening it afresh. */
+  async forget() { for (const k of ids.short) await takeAudio(studio.store, k); return true; },
+  async mark(...at) { for (const x of at) await rooms.at(-1).press(x, 'wrong'); return Object.keys(doc().marks).length; },
+  named(file) { const i = studioIndex(studio.store); for (const [id, t] of i.takes) { if (t.doc.file.file === file) return id === ids.bass ? 'bass' : 'take'; if ((t.doc.renders ?? []).some((r) => r.file.file === file)) return 'render'; } return 'other'; },
+  /** Which voices this page has decoded. */
+  here() { return ['t1', 't2', 't3', 'bass'].filter((k) => audioHere(studio.store, ids[k])).join(' '); },
+  /** A whole analysis runs from now on. */
+  analyse() { w.__analysis = null; const t = performance.now(); void analyseTake(studio.store, ids.bass).then(() => { w.__analysis = performance.now() - t; }, (e) => { w.__analysis = String(e); }); return true; },
+  running() { return analysisQueue().running !== null; },
+  sounds: [], track() { return ids.track; }, build() { return rooms.at(-1).build().then(() => true); },
   sent() { return studio.store.sent; }, measured() { return studio.store.measured; },
   waiting() { return undecidedNow().map((g) => ({ takeId: g.takeId, words: g.about.words ?? null, sung: g.about.sung ?? null, at: g.lanes[0]?.at, s: g.lanes[0] === undefined ? 0 : g.lanes[0].channels[0].length / g.take.sr, lanes: g.lanes.map((l) => l.state) })); },
   async recs() { try { let d = await navigator.storage.getDirectory(); for (const n of ['cantorium', 'rec']) d = await d.getDirectoryHandle(n); const out = []; for await (const [n] of d.entries()) out.push(n); return out; } catch { return []; } },
@@ -202,6 +223,8 @@ w.__t = {
   coin(x) { w.__random ??= Math.random; Math.random = x === null ? w.__random : () => x; return true; },
   sang() { return mic.sang; }, words: MODE_WORDS
 };
+const start = EditPlayer.prototype.start;
+EditPlayer.prototype.start = function (...a) { return start.apply(this, a).then((x) => { w.__t.sounds.push(performance.now()); return x; }); };
 w.__ready = true;
 `;
 
@@ -301,6 +324,17 @@ export async function run(kit) {
     if (asks === 'questions') {
       await click('rg-next');
       await on('questions');
+      /* 2026-12-29 — Put off without an answer: another one is asked, until all were put off and the first comes again. */
+      const seen = [], here = () => b.eval(`__t.attr('[data-ct="rg-card"]', 'data-card') + ' ' + (__t.text('[data-ct="rg-steps-count"]') ?? '')`);
+      for (let i = 0; i < 12; i += 1) {
+        const x = await here();
+        if (seen.length > 0 && x.split(' ')[0] === seen[0].split(' ')[0]) { seen.push(x); break; }
+        seen.push(x);
+        if (!(await click('rg-step-next'))) break;
+        await sleep(120);
+      }
+      const names = seen.map((x) => x.split(' ')[0]), none = Object.keys((await review()).answers).length;
+      r('questions: "next" puts one off, the others come, then the first again; nothing is answered', seen.map((x) => x.slice(x.indexOf(' ') + 1)).join(' · '), '', `${none} answers`, names.length > 2 && names[0] === names.at(-1) && new Set(names).size === names.length - 1 && none === 0);
       while (asked < 14 && !(await b.eval(`__t.has('[data-ct="rg-finished"]') || __t.has('[data-ct="rg-pause"]')`))) {
         if (!(await b.until(`document.querySelector('[data-ct="rg-one"]')?.disabled === false`, 40000))) break;
         const card = await b.eval(`__t.attr('[data-ct="rg-card"]', 'data-card')`);
