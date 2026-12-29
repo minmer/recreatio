@@ -8,7 +8,7 @@ Still display-only, behind ☰ → "Widok: klasyczny / regiony (test)", and stor
 - There are **no new `mapHints` keys**.
 - The island, territories, badges, flat towers that grow, labs, signposts, Start, fixed positions and the layout cache are kept.
 
-The decision log is in [map-decisions.md](map-decisions.md), section "Round 5". Each decision there names the alternative it replaced.
+The decision log is in [map-decisions.md](../world-map/map-decisions.md), section "Round 5". Each decision there names the alternative it replaced.
 
 ## What changed
 

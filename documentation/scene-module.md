@@ -1,6 +1,6 @@
 # The scene module — one module for every schema
 
-The owner's concept, 2026-12-18 (Part C of the spec "the new map becomes the only map, the world model and the scene module"). The JSON format as built: [scene-module-format.md](scene-module-format.md); report: [world-model-and-scenes-report.md](world-model-and-scenes-report.md).
+The owner's concept, 2026-12-18 (Part C of the spec "the new map becomes the only map, the world model and the scene module"). The JSON format as built: [scene-module-format.md](scene-module-format.md); report: [world-model-and-scenes-report.md](archive/world-model-and-scenes-report.md).
 
 **Changed by the owner on 2026-12-20:** no built-in kernels (C4.2, C4.3, C7) — one engine, every behaviour and every computation unit in kits written as JSON, time as part of the engine. As built: [scene-module-format.md](scene-module-format.md) „Engine and kits”.
 

@@ -1,6 +1,6 @@
 # Cogita worlds — the world model (concept)
 
-The owner's concept, 2026-12-18 (Part B of the spec "the new map becomes the only map, the world model and the scene module"). It is the reference for all later work. As built: [world-model-and-scenes-report.md](world-model-and-scenes-report.md). Amended 2026-12-20 (owner): question paths and their signposts are removed; a story states what it needs and what it introduces; one path per tower, no repetition at its end.
+The owner's concept, 2026-12-18 (Part B of the spec "the new map becomes the only map, the world model and the scene module"). It is the reference for all later work. As built: [world-model-and-scenes-report.md](archive/world-model-and-scenes-report.md). Amended 2026-12-20 (owner): question paths and their signposts are removed; a story states what it needs and what it introduces; one path per tower, no repetition at its end.
 ## B1. Principle
 A world is a territory of knowledge that the learner conquers, and conquering always means showing knowledge. Everything in a world serves one of four purposes: it **measures**, **teaches**, **gives meaning**, or **asks for application**. The map helps decide what comes next.
 

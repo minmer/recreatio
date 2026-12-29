@@ -3784,7 +3784,7 @@ fields showed bare numbers; nothing showed how topics connect; the panels under 
 
 ## C47 — Works in the Scriptorium: from the whole down to the unit (2026-11-15)
 
-- Design and as-built: [WORK.md](WORK.md). No migration — new kinds `node`, `rule`, `unittemplate` and new project
+- Design and as-built: [WORK.md](../WORK.md). No migration — new kinds `node`, `rule`, `unittemplate` and new project
   fields (`library/libraryKinds.ts`); Zapis links with a role `[[w|@id|intro]]` (`libraryMarkup.ts` `splitMark`).
 - Core `scriptorium/work/`: `workModel.ts` (tree, outline → nodes, `projectOutline`, dimensions, paths, `linear`,
   table, progress, move / split / merge), `workKnowledge.ts` (Cogita by field roles; roles added to `FIELD_ROLES`),

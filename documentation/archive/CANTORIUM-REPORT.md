@@ -1,7 +1,7 @@
 # Cantorium — Bericht über den Bau
 
 25. Dezember 2026 · zum Auftrag „the Cantorium, a vocal recording studio as the fourth part of REcreatio“ · die technische
-Beschreibung steht in [CANTORIUM.md](CANTORIUM.md), der gemeinsame Notenkern in [MUSIC.md](MUSIC.md).
+Beschreibung steht in [CANTORIUM.md](../CANTORIUM.md), der gemeinsame Notenkern in [MUSIC.md](../MUSIC.md).
 
 ## In Kürze
 
@@ -44,7 +44,7 @@ Beschreibung steht in [CANTORIUM.md](CANTORIUM.md), der gemeinsame Notenkern in 
 Gebaut:
 - **Gemeinsamer Notenkern** `frontend/src/app/music/score/` (für Cantorium und Bibliothek): MusicXML partwise und timewise, `.mxl`,
   Tempo- und Taktkarte, Silben, Dynamik, mehrere Stimmen je Part, Konzerttonhöhe, Leitstimmen-Synth, Klick, Referenzton,
-  MIDI. Beschrieben in [MUSIC.md](MUSIC.md). Kein Verovio.
+  MIDI. Beschrieben in [MUSIC.md](../MUSIC.md). Kein Verovio.
 - **Speicher:** Sammlungsart `studio` (Migration 0160), versiegelte Einträge für Sitzung, Spur, Take, Mix, Stimmprofil und
   Verlauf (Rückgängig), Audio als FLAC 24 Bit in versiegelten Dateien, Analysen als versiegelter Cache je Take.
 - **Aufnahme-Engine:** AudioWorklet, Rohaufnahme als Float32 in Stücken alle ¼ s in OPFS (mit Journal und einem Web Lock je
@@ -260,7 +260,7 @@ Dabei gefunden und behoben: der Menüeintrag fehlte; CSS-Klassen des Cantoriums 
 
 ## Entscheidungen, die ich ohne dich getroffen habe
 
-Die vollständige Liste mit Begründung steht in [CANTORIUM.md](CANTORIUM.md) unter „Decisions taken without the owner“
+Die vollständige Liste mit Begründung steht in [CANTORIUM.md](../CANTORIUM.md) unter „Decisions taken without the owner“
 (38 Punkte). Diese solltest du ansehen:
 
 - **MP3-Kennung:** Der erste MP3-Frame trägt den Info-Tag im LAME-Format mit der Kennung „LAME“ (ohne Versionsangabe), weil
@@ -280,7 +280,7 @@ Die vollständige Liste mit Begründung steht in [CANTORIUM.md](CANTORIUM.md) un
 - **Nach einem Take** springt der Abspielkopf an den Anfang des Takes zurück, damit „Take n aufnehmen“ gleich dieselbe Stelle
   noch einmal aufnimmt; die scharf geschaltete Spur bleibt scharf.
 - **Kalibrierungsläufe ohne klares Echo** stehen als „Das Signal kam nicht klar zurück“ in der Liste, ohne Zahlen.
-- **Kommentare im Code** sind Englisch wie in den neueren Modulen; [ARCHITECTURE.md](ARCHITECTURE.md) verlangt noch Deutsch.
+- **Kommentare im Code** sind Englisch wie in den neueren Modulen; [ARCHITECTURE.md](../ARCHITECTURE.md) verlangt noch Deutsch.
 - **Keine Phasen-Commits**, weil du deinen Arbeitsbaum selbst committest.
 
 ## Testanleitung für deine erste Stunde

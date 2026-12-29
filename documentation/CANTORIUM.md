@@ -1,6 +1,6 @@
 # Cantorium — the recording studio
 
-Status: built 2026-12-25 (migration `0160_cantorium.sql`; report in [CANTORIUM-REPORT.md](CANTORIUM-REPORT.md)). The fourth
+Status: built 2026-12-25 (migration `0160_cantorium.sql`; report in [CANTORIUM-REPORT.md](archive/CANTORIUM-REPORT.md)). The fourth
 part beside the **Library** (sources, [LIBRARY.md](LIBRARY.md)), the **Scriptorium** (writing, [SCRIPTORIUM.md](SCRIPTORIUM.md))
 and **Cogita** (knowledge, [COGITA.md](COGITA.md)): the Cantorium records, analyses, corrects (pitch, timing, level) and mixes
 sung voices — in the browser, sealed, non-destructively. First use: a cappella numbers in which one singer records every voice
@@ -439,7 +439,7 @@ also not from the account (`models/settings.ts` `offeredHere`, `fileAllowedHere`
 ## Measured
 
 Full run of 2026-12-25 (`last-results.json`): 827 rows, 821 met or only measured, 6 known gaps, no failure. All rows, in
-German, are in [CANTORIUM-REPORT.md](CANTORIUM-REPORT.md). Key numbers, against synthetic voices with a known truth:
+German, are in [CANTORIUM-REPORT.md](archive/CANTORIUM-REPORT.md). Key numbers, against synthetic voices with a known truth:
 
 - Recording: FLAC 24-bit round trip bit-exact; latency from a simulated loopback exact, MLS with noise 0.009 samples off;
   a take cut midway loses 140 ms at most (flush every ¼ s).

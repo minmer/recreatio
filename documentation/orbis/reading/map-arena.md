@@ -31,7 +31,7 @@ Pipeline: `CogitaLibrary` + cards → `WorldInput` → `World` + `Lines` → `Rg
 
 | Measure | Value | Source |
 |---|---|---|
-| island build | 250 ≈ 50 ms, 600 ≈ 154 ms (round 3/4, before fields/labs); limit 600 < 1500 ms | `documentation/world-map/map-report-round4.md:107`; `frontend/scripts/app-wm-map-check.mjs:897` |
+| island build | 250 ≈ 50 ms, 600 ≈ 154 ms (round 3/4, before fields/labs); limit 600 < 1500 ms | `documentation/archive/map-report-round4.md:107`; `frontend/scripts/app-wm-map-check.mjs:897` |
 | height map on a phone-like load | "4.8 s of CPU time for 600 towers", page frozen; made locally only ≤ 150 | `documentation/COGITA-WORLDS.md:550` |
 | region split alone | 5,000 < 1500 ms | `app-levels-check.mjs:74` |
 | classic layout (not the island) | 5,000 < 2500 ms in a worker | `app-worldmap-check.mjs:125` |
@@ -39,7 +39,7 @@ Pipeline: `CogitaLibrary` + cards → `WorldInput` → `World` + `Lines` → `Rg
 | fields | 600 < 1500 ms | `app-wm-3d-check.mjs:864` |
 | 2D frames | 2,000 towers: drag 9 ms desktop, 26 ms phone ×4; was 172 ms before LOD | `wm/wmLod.ts:17-18` |
 | 600 towers frame | 3.4 ms desktop, 29.7 ms at ×6 | `documentation/COGITA.md:2539` |
-| 3D | 600 phone tier 124–146k triangles; budget 150 calls / 300k; no real phone tested | `documentation/world-model-and-scenes-report.md:291`; `map3d/m3Lod.ts:64` |
+| 3D | 600 phone tier 124–146k triangles; budget 150 calls / 300k; no real phone tested | `documentation/archive/world-model-and-scenes-report.md:291`; `map3d/m3Lod.ts:64` |
 | learner model | 600 towers, 24,000 answers < 1.5 s | `app-wm-measure-check.mjs:602` |
 | run over several worlds | longest blocks per 600-tower world: lines 0.7–1.0 s, read 0.3–0.6 s, model 0.4 s | `documentation/COGITA-WORLDS.md:562-565` |
 

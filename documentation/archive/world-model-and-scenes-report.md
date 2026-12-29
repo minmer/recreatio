@@ -1,9 +1,9 @@
 # Cogita worlds: the one map, the world model and the scene module — report (2026-12-18)
 
 The run covered Parts A, F, B and C of the spec "Cogita worlds: the new map becomes the only map, the world model and the
-scene module". The concept texts are in [cogita-world-concept.md](cogita-world-concept.md) (Part B) and
-[scene-module.md](scene-module.md) (Part C). The exact scene format is in
-[scene-module-format.md](scene-module-format.md).
+scene module". The concept texts are in [cogita-world-concept.md](../cogita-world-concept.md) (Part B) and
+[scene-module.md](../scene-module.md) (Part C). The exact scene format is in
+[scene-module-format.md](../scene-module-format.md).
 
 All work is committed on `main`, from b3125ba6d to the last commit of the run. Nothing was pushed. The API is not deployed.
 
@@ -365,7 +365,7 @@ All work is committed on `main`, from b3125ba6d to the last commit of the run. N
 - `~attack.<region>` with `.held`, `.of` and `.guess`;
 - `~streak.day` and `~streak.n`.
 
-### Scene format (inside a drawing's `world`; full table in [scene-module-format.md](scene-module-format.md))
+### Scene format (inside a drawing's `world`; full table in [scene-module-format.md](../scene-module-format.md))
 
 - **Kinds:** `ports`, `box`, `net`, `link { sort, pairs }`, `can.connect`.
 - **Things:** `a`, `b`, `text`, `data`, and `x`, `y` as a pin.
@@ -516,7 +516,7 @@ from 91210423d to 9fc63d876. Nothing pushed, API not deployed.
 
 | Part | Commit | What |
 |---|---|---|
-| Before set | 91210423d | 24 screenshots and budget numbers at fixed cameras ([round2.md](world-map/round2/round2.md), [cameras.md](world-map/round2/cameras.md)) |
+| Before set | 91210423d | 24 screenshots and budget numbers at fixed cameras ([round2.md](../world-map/round2/round2.md), [cameras.md](../world-map/round2/cameras.md)) |
 | 1 Play controls | 914c756ec, a7c5532dc | Every control is an overlay inside the stage in every mode: a bottom sheet (peek / half / open, drag and keys) when the stage is narrower than 820 px, a right-edge card on desktop, a top bar with crumbs and a situations chip. The fit is padding-aware (`m3Inset.fitCamIn`, `wmCamera.fitViewIn`). Attack and Trenuj run inside the full screen. Switching modes keeps state (same element, no remount). "screen" falls back to "page" without the Fullscreen API. The 2D map holds the point under the cursor or fingers for wheel, Ctrl-drag and pinch. |
 | 2 Placement | e949ec91e | `rgPlace.placeTowers`: blue-noise sites, sequential assignment, settle, then a de-row pass. Prerequisites sit 4.4–5 R apart. Island hash `rg-island-4`, scale 2.5 → 4. |
 | 3 Relief + camera | 9eb9af3b1, 9b3155048 | `m3Relief`: a normalised hill kernel (0.7 × spacing) with seeded shape noise, the massif, pads blended into terraces, a smooth coast. Ribbons drape on the GPU height field. Camera: tilt 12°–88°, distance from 22 to 2.4 × the island fit, the target may go past the coast. Orbit and wheel pivot on the ground point under the cursor or the finger midpoint (`m3Gesture`). One direction rule: drag down looks more from above, a mouse drag right moves the near side right, and the twist follows the fingers. |
@@ -581,7 +581,7 @@ Opus (one agent); Part 5 Sonnet; the lead and the follow-up Opus.
 ### Measurements
 
 Budget ~150 draw calls and 300k triangles. Real GPU, frames vsync-bound at 16.7 ms, 0 idle frames everywhere. The full
-tables are in [perf-before.md](world-map/round2/perf-before.md) and [perf-after.md](world-map/round2/perf-after.md).
+tables are in [perf-before.md](../world-map/round2/perf-before.md) and [perf-after.md](../world-map/round2/perf-after.md).
 
 | tier / towers / camera | calls before → after | triangles before → after | ms moving / sharp |
 |---|---|---|---|
@@ -619,7 +619,7 @@ The follow-up adds no draw call: the strips were always in one buffer, they were
 | Sharpness | done | MSAA per tier, sharp frame at device DPR, fwidth contours and SDF borders, measured edge rise |
 | Caps and stubs | done | `app-wm-3d-check` §11 contrast in six palettes |
 | Budget | done | perf tables before and after, both tiers, 86 and 600 towers |
-| Screenshots | done | [round2.md](world-map/round2/round2.md); the "after" set was retaken after the follow-up |
+| Screenshots | done | [round2.md](../world-map/round2/round2.md); the "after" set was retaken after the follow-up |
 
 ### Not finished
 
@@ -732,7 +732,7 @@ The other suites:
 
 ### Screenshots
 
-[world-map/round4/](world-map/round4/) holds the synthetic Chemia-like and Gospels-like worlds, before (the round-3 HEAD)
+[world-map/round4/](../world-map/round4) holds the synthetic Chemia-like and Gospels-like worlds, before (the round-3 HEAD)
 and after, at four zooms: `-1-far`, `-2-group`, `-3-region` and `-4-field`. The after set also has `-5-tilt18` (low tilt,
 no flooding).
 

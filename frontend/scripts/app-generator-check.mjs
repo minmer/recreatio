@@ -1,5 +1,5 @@
 /**
- * 2026-11-03 — DER EINE GENERATOR (Zadania generowane, documentation/COGITA-WORLD.md, Aufgabe 1), nachgemessen:
+ * 2026-11-03 — DER EINE GENERATOR (Zadania generowane, documentation/archive/COGITA-WORLD.md, Aufgabe 1), nachgemessen:
  * die Sprache der Rysunki mit Listen und Datensätzen (`pages/motion/expr.ts`) — ohne dass sich im bewegten Bild etwas
  * ändert —, das Ziehen (`cogita/generator.ts`: Zahlen, Einträge, abhängige Züge, `require`, Same, keine Karte statt
  * einer kaputten), die Karten (Fragen und Szablon mit „Generator", Werte und Same an der Antwort, Fingerabdruck), die

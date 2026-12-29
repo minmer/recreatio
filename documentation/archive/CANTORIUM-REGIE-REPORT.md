@@ -2,7 +2,7 @@
 
 Das Cantorium arbeitet jetzt mit dir wie ein Aufnahmeleiter. Sobald eine Stimme gesungen ist, öffnet sich zuerst die
 **Regie**. Sie beantwortet eine Frage: Was kommt als Nächstes? Der Editor bleibt für die Feinarbeit, eine Taste entfernt.
-Wie alles gebaut ist, steht in [CANTORIUM.md](CANTORIUM.md), Abschnitt „Control room“.
+Wie alles gebaut ist, steht in [CANTORIUM.md](../CANTORIUM.md), Abschnitt „Control room“.
 
 ## Was gebaut ist
 
