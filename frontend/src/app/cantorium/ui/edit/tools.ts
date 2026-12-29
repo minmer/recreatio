@@ -14,6 +14,7 @@
  * Nudges (arrow keys) and the inspector's fields come here too. Pure.
  */
 
+import { clamp } from '../../../core/clamp';
 import type { NoteEditPatch } from '../../dsp/editList';
 import type { NoteEdit } from '../../dsp/types';
 import type { Tool } from './keys';
@@ -52,7 +53,6 @@ export interface Tip {
 
 interface Mods { readonly alt: boolean; readonly shift: boolean }
 
-const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 const round = (x: number, step: number): number => Math.round(x / step) * step;
 
 /** Where a moved body pitch lands. */

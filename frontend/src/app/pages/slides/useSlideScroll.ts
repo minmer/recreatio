@@ -10,6 +10,7 @@
  * genaue Stelle, um sie abzubilden.
  */
 
+import { clamp } from '../../core/clamp';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 /**
@@ -221,9 +222,6 @@ function ownsKeyboardInput(target: EventTarget | null): boolean {
   return KEY_CONSUMING_TAGS.has(target.tagName);
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return value < min ? min : value > max ? max : value;
-}
 
 function easeInOut(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;

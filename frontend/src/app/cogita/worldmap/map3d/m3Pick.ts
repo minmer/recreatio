@@ -4,6 +4,7 @@
  * readback). The same test tells the overlay whether a label's anchor is hidden behind the ground or a tower.
  */
 
+import { clamp } from '../../../core/clamp';
 import type { Vec3 } from './m3Camera';
 import type { M3Target } from './m3Types';
 import { heightAt, type Terrain } from './m3Terrain';
@@ -18,7 +19,6 @@ export interface PickIndex {
   readonly items: readonly Proxy[];
 }
 
-const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 const footprint = (p: Proxy): readonly [number, number, number, number] => (p.kind === 'cyl' ? [p.x - p.r, p.y - p.r, p.x + p.r, p.y + p.r] : [p.x - p.hx, p.y - p.hy, p.x + p.hx, p.y + p.hy]);
 
 /** The proxies in a ground grid (cells about two towers wide). */

@@ -19,6 +19,7 @@
  * Rein und ohne Oberfläche — geprüft in `app-platform-check`.
  */
 
+import { clamp } from '../../core/clamp';
 import { frameFor, type Enter, type SlideColors, type StageFrame, type Transition } from './slides';
 
 export interface DeckFrame {
@@ -26,7 +27,6 @@ export interface DeckFrame {
   readonly height: number;
 }
 
-const clamp = (value: number, min: number, max: number): number => (value < min ? min : value > max ? max : value);
 
 /** Sanft hinein, sanft hinaus — damit ein Effekt nicht am Rand der Strecke ruckt. */
 export const ease = (t: number): number => t * t * (3 - 2 * t);

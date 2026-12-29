@@ -16,6 +16,7 @@
  * Matrices are column-major (three.js `Matrix4.elements`); three.js space is (x, height, −y).
  */
 
+import { clamp } from '../../../core/clamp';
 import type { Box, M3Level } from './m3Types';
 
 /**
@@ -44,7 +45,6 @@ export const OVER_SPAN = 0.5, OVER_DIST = 0.3;
 /** The aim height of a camera. */
 export const aimOf = (c: Cam3): number => c.h ?? AIM_H;
 
-const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const easeInOut = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 
 /* -- Eye and matrices ------------------------------------------------------------------------------------------------------------ */

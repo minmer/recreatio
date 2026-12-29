@@ -22,6 +22,7 @@
  * </code>
  */
 
+import { clamp } from '../../core/clamp';
 import type { Card } from '../cardBasics';
 import { isObject } from '../../core/jsonKit';
 import { creditOf, onAllAnswered, onFirstAnswer, readRules, questionRules, scoreRound, type LiveRules, type Points } from '../rules';
@@ -177,7 +178,6 @@ export const contestable = (card: Card): boolean => card.answer.form !== 'flash'
 
 /* -- Zeit ---------------------------------------------------------------------------------------------------------------- */
 
-const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const worst = (rtts: readonly number[]) => rtts.reduce((m, x) => (Number.isFinite(x) && x > m ? x : m), 0);
 
 /** Wie lange eine Frage vor ihrem Erscheinen hinausgeht: anderthalbmal die langsamste Leitung + 0,6 s (1,2–4 s). */

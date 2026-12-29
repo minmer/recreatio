@@ -48,6 +48,8 @@
  * entstehen hier (`keyframesOf`, `timingOf`). Geprüft in `app-motion-check`.
  */
 
+import { clamp } from '../../core/clamp';
+export { clamp };
 import { t } from '../../core/i18n';
 import { record } from '../../core/jsonKit';
 
@@ -334,7 +336,6 @@ const MAX_PATH = 400;
 
 const finite = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
-export const clamp = (value: number, min: number, max: number): number => (value < min ? min : value > max ? max : value);
 
 /**
  * Eine Farbe, wie sie in einer Bewegung (und einer Zeichnung) stehen darf:

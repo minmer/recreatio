@@ -10,6 +10,7 @@
  * Namen (`id`) und tragen ihre Einstellungen selbst (siehe Op).
  */
 
+import { clamp } from '../../../core/clamp';
 import { readRegion, writeRegion, type Region } from './shapes';
 import { liquidIndex, solidIndex } from './materials';
 import { soluteIndex } from './solution';
@@ -100,7 +101,6 @@ export interface ReadOptions {
 }
 
 const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
-const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 const obj = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const side = (v: unknown, fallback: Side): Side => (v === 'wall' || v === 'open' ? v : fallback);
 

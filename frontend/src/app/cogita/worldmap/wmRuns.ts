@@ -19,6 +19,7 @@
  * </code>
  */
 
+import { clamp } from '../../core/clamp';
 import { isObject } from '../../core/jsonKit';
 import { register, type LearnerContext } from './wmConditions';
 import { fnv1a } from './wmLayout';
@@ -76,7 +77,6 @@ export const DEFAULT_SETUP: LevelsSetup = { levels: 0, rules: [], knownShare: 1,
 export const RECOMMENDED_LEVELS = { levels: 2, rules: [{ pct: 75, attempts: 'any' }, { pct: 90, attempts: 'one' }], knownShare: 1, openAt: 1 } as const;
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 export function readRule(raw: unknown, fallback: LevelRule): LevelRule {
   if (!isObject(raw)) return fallback;

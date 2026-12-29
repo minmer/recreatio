@@ -10,6 +10,7 @@
  * Grenzen, damit eine Seite nie ein Telefon in die Knie zwingt.
  */
 
+import { clamp } from '../../core/clamp';
 import { t } from '../../core/i18n';
 import { LIQUIDS } from '../fluid';
 import { drawVars, finite, num, readVars, str, type Drawn, type LabVar } from '../labRandom';
@@ -73,7 +74,6 @@ export interface PhysScene {
 }
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const line = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const ID = /^[\p{L}_][\p{L}\p{N}_-]{0,31}$/u;
 

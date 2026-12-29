@@ -27,6 +27,7 @@
  * Rein und ohne Oberfläche — geprüft in `app-slides-check`.
  */
 
+import { clamp } from '../../core/clamp';
 import { calmer, ease, edgeOf, entering, motionOf, pinnedPosition, type DeckFrame, type Motion } from './slideMotion';
 import type { Layer } from './slideLook';
 import type { Transition } from './slides';
@@ -46,7 +47,6 @@ interface Sheet {
   readonly cut: Cut | null;
 }
 
-const clamp = (value: number, min: number, max: number): number => (value < min ? min : value > max ? max : value);
 
 /** Eine Farbe ohne Durchsicht? Namen (ground, accent …) sind es; rgba/hsla mit Alpha unter 1, #rgba, „transparent" nicht. */
 function solid(color: string): boolean {

@@ -3,8 +3,9 @@
  * the way reasons show them. Shared by `suggest.ts`, `macros.ts`, `ensemble.ts`, `takes.ts`, `doubles.ts` and `voiceProfile.ts`. Pure.
  */
 
-export const clamp = (x: number, lo: number, hi: number): number => (x < lo ? lo : x > hi ? hi : x);
 
+import { clamp } from '../../../core/clamp';
+export { clamp };
 /** Round to a step (0.5 dB, 0.1 ct …); never returns −0. */
 export function roundTo(x: number, step: number): number {
   const r = Math.round(x / step) * step;

@@ -15,6 +15,7 @@
  * </code>
  */
 
+import { clamp } from '../../../core/clamp';
 import type { Box, M3Fields, M3Own, M3OwnState, M3Region, M3Relief } from './m3Types';
 import { massifAmp, noiseOf } from './m3Relief';
 import type { IslandWarp } from '../regions/rgWarp';
@@ -26,7 +27,6 @@ const FLOOR = -6;
 /** How far the land depth is measured (beyond: clamped). */
 const DEPTH_RANGE = 160;
 
-const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const smooth = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 /** The ground's base height at land depth `d` (no relief). Continuous: sea floor → beach → plateau. */
