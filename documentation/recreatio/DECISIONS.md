@@ -29,7 +29,7 @@ To take it back: `#/moje` stays the list; the button "Entrance" in `areas/AreaPa
 To take it back: "New page" offers the kinds with modules as before; old pages were not changed at all.
 
 **R7 What belongs together is connected.** An appointment shows its group, page, conversation and forms; "New" offers what people make (appointment, task, conversation, page, event, group, form); remarks of learners and people waiting for a key are shown; an alert opens the exact thing; groups, communities and roles are three choices on one page; the rare tools stand together under "More tools". All old addresses work.
-To take it back: each is one component (`calendar/EventLinks.tsx`, `cogita/Remarks.tsx`, `notify/waitingKeys.ts`, `areas/GroupsSwitch.tsx`, `account/MoreTools.tsx`).
+To take it back: each is one component (`calendar/EventLinks.tsx`, `cogita/Remarks.tsx`, `notify/waitingKeys.ts`, `shell/PlaceSwitch.tsx`, `account/MoreTools.tsx`).
 
 **R8 Lighter.** Ways: (a) a second small program for public pages; (b) loading texts and views in parts from the one program; (c) pages built on the server. Taken: (b). (a) would be a second program to look after, (c) cannot open sealed content. The build finds by itself which words belong to which part, so nobody has to keep a list, and `app-weight-check` fails when a page grows.
 
@@ -43,3 +43,12 @@ To take it back: only words in `frontend/src/locales`, one commit.
 
 **R11 What a tab remembers leaves with the account.** Lists of people, opened names and search lists stayed in the memory of the tab after signing out, until it was closed. Now every module that keeps something says how to forget it (`core/leaving.ts`), and a check fails for a new one that does not.
 
+**R12 What readers see in an entrance.** Many groups are minors. Ways: (a) everybody sees every name, as in a class list; (b) names for those who write or lead, numbers and the leaders' names for the others; (c) first names for all.
+Taken: (b), because a name once shown cannot be taken back; the owner is asked (decision 5). The same for work: readers see their own tasks, not "book the bus". The first page of a link is a welcome with one signpost, no longer a technical page. "New group" puts the link for members first and warns at the leaders' link; the parents of a class are a tick that says what it means.
+To take it back: `NAMES_FOR` in `groupspace/people.ts`.
+
+**R13 A page is seen when it is ready.** New pages and copies start as drafts and are published with one button that says who will see them; the starting point for an event stays public at once, because its signpost would lead nowhere. Pages save by themselves, therefore: a page that could not be loaded is never taken for an empty one, and whoever saves over somebody else's change is asked (a mark of the parts, `pages/partsSaver.ts`).
+To take it back: `seenBy` in `pages/doc/DocStart.tsx` (what is chosen at the beginning).
+
+**R14 Lists begin with the content.** The Lexicon shows each entry with its meaning, a table only when columns are wanted; rare tabs of the Scriptorium stand under "Tools"; the account begins with language, look and security.
+To take it back: `asList` in `cogita/EntityList.tsx`; the tabs in `scriptorium/ScriptoriumView.tsx`.
