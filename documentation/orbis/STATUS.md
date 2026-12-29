@@ -11,8 +11,8 @@ Migrations 0167 and 0168 have been run on production by the owner.
 
 | What | Last working state before | New |
 |---|---|---|
-| Website (`docs/`) | commit `73abeec65` | see below |
-| Service (`backend/`) | commit `3e0b9c9e5` | see below |
+| Website (`docs/`) | commit `73abeec65` | commit `510577e1d`, live since 2026-12-29 |
+| Service (`backend/`) | commit `3e0b9c9e5` | commit `ee8d0c671`, live since 2026-12-29 |
 
 Going back: the website with a new commit that restores `docs/` from the commit in the second column; the service by publishing `backend/` of that commit. The database needs nothing: 0167 and 0168 only add.
 
