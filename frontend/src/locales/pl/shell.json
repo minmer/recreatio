@@ -52,7 +52,9 @@
   "guard": {
     "title": "Ten widok się zatrzymał",
     "lede": "Coś poszło nie tak przy wyświetlaniu tej części. Spróbuj ponownie — a jeśli błąd wraca, przekaż komunikat poniżej.",
-    "reload": "Załaduj stronę od nowa"
+    "reload": "Załaduj stronę od nowa",
+    "partTitle": "Nie udało się wczytać części aplikacji",
+    "partLede": "Albo na chwilę zabrakło sieci, albo jest już nowa wersja REcreatio. W obu przypadkach pomoże załadowanie strony od nowa."
   },
   "unlock": {
     "failed": "Nie udało się odblokować.",

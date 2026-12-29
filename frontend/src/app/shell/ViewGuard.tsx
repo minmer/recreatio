@@ -13,6 +13,7 @@
 
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useT } from '../core/i18n';
+import { isMissingPart, mayReloadForPart } from '../core/missingPart';
 
 interface GuardState {
   readonly error: Error | null;
@@ -36,6 +37,8 @@ export class ViewGuard extends Component<{ children: ReactNode }, GuardState> {
   componentDidCatch(error: Error, info: ErrorInfo): void {
     // Für die Entwicklerwerkzeuge des Browsers — dorthin schaut, wer den Fehler sucht.
     console.error(error, info.componentStack);
+    /* 2026-12-29 — a part that is not there any more (a new version is online): the view is gone anyway, so the page is loaded anew, once. */
+    if (isMissingPart(error) && mayReloadForPart()) window.location.reload();
   }
 
   private readonly reset = (): void => {
@@ -53,6 +56,17 @@ export class ViewGuard extends Component<{ children: ReactNode }, GuardState> {
 /* 2026-11-05 — als Funktion, damit sie `useT()` hat (die Klasse kann keine Hooks). */
 function Stopped({ error, onReset }: { error: Error; onReset: () => void }) {
   const t = useT();
+  if (isMissingPart(error)) {
+    return (
+      <section className="wk-panel" role="alert" data-missing-part="">
+        <h1 className="wk-h1">{t('shell.guard.partTitle')}</h1>
+        <p className="wk-lede">{t('shell.guard.partLede')}</p>
+        <div className="wk-actions">
+          <button type="button" className="wk-btn" onClick={() => window.location.reload()}>{t('shell.guard.reload')}</button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="wk-panel" role="alert">
       <h1 className="wk-h1">{t('shell.guard.title')}</h1>

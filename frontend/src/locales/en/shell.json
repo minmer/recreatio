@@ -50,7 +50,9 @@
   "guard": {
     "title": "This view has stopped",
     "lede": "Something went wrong while showing this part. Try again — and if the error comes back, pass on the message below.",
-    "reload": "Reload the page"
+    "reload": "Reload the page",
+    "partTitle": "Part of the app could not be loaded",
+    "partLede": "Either the network was gone for a moment, or a new version of REcreatio is online. Reloading the page helps with both."
   },
   "unlock": {
     "failed": "Could not unlock.",

@@ -50,7 +50,9 @@
   "guard": {
     "title": "Diese Ansicht ist stehen geblieben",
     "lede": "Beim Anzeigen dieses Teils ist etwas schiefgelaufen. Versuch es noch einmal — und wenn der Fehler wiederkommt, gib die Meldung unten weiter.",
-    "reload": "Seite neu laden"
+    "reload": "Seite neu laden",
+    "partTitle": "Ein Teil der App ließ sich nicht laden",
+    "partLede": "Entweder war das Netz kurz weg, oder es gibt eine neue Version von REcreatio. Die Seite neu zu laden hilft in beiden Fällen."
   },
   "unlock": {
     "failed": "Entsperren hat nicht geklappt.",

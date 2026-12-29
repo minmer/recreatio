@@ -21,6 +21,7 @@
  * (`scripts/i18n-node.mjs` füllt sie in Node).
  */
 
+import { fetchPart } from './missingPart';
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 export type Lang = 'en' | 'de' | 'pl';
@@ -134,8 +135,10 @@ export function setWordsSource(source: WordsSource): void {
   P.source = source;
   W.__recreatioImport = <M,>(parts: readonly string[], load: () => Promise<M>): Promise<M> => {
     (W.__recreatioWords ??= []).push(...parts);
-    const wait = [...P.asked].filter((lang) => missing(lang).length > 0);
-    return wait.length === 0 ? load() : Promise.all(wait.map(fillWords)).then(load);
+    return fetchPart(() => {
+      const wait = [...P.asked].filter((lang) => missing(lang).length > 0);
+      return wait.length === 0 ? load() : Promise.all(wait.map(fillWords)).then(load);
+    });
   };
 }
 

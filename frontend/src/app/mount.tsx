@@ -11,6 +11,7 @@ import ReactDOM, { type Root } from 'react-dom/client';
 
 import { App } from './App';
 import { LangReady } from './core/i18n';
+import { ViewGuard } from './shell/ViewGuard';
 import { startTheme } from './core/theme';
 import { keepFromAddress } from './seats/seatKeep';
 import { keepLinkFromAddress } from './links/linkKeep';
@@ -54,7 +55,7 @@ export function mountApp(node: HTMLElement, wrap: (app: ReactNode) => ReactNode 
   const root = ReactDOM.createRoot(node);
   root.render(
     <React.StrictMode>
-      <LangReady>{wrap(<App />)}</LangReady>
+      <LangReady>{wrap(<ViewGuard><App /></ViewGuard>)}</LangReady>
     </React.StrictMode>
   );
   return root;
