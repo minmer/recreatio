@@ -1,0 +1,33 @@
+# The whole of REcreatio: decisions
+
+For every problem: how it is today, the ways considered, the one taken, how to take it back. Facts behind them: [INVENTORY.md](INVENTORY.md), [MODULES.md](MODULES.md), [GROUP-ACCESS-TODAY.md](GROUP-ACCESS-TODAY.md).
+
+**R1 A group's entrance.** Today it takes about 17 actions and 4 more per position, and goes stale with everything new.
+Ways: (a) every group has its entrance by itself, at `#/moje/<group>`, built from what the group has; (b) a "space" as a page module on an address of its own; (c) the workspace becomes a set of spaces, the owner's the largest.
+Taken: (a) as the one mechanism, (b) only as a door: a page can show the same thing under a beautiful address. Reasons: no setup, right for groups that exist already, never stale, rights come only from the group. (b) alone would be a second configuration that can contradict the rights. (c) would rebuild everything that works, and links need a second entrance anyway; it stays possible later, because (a) is its first piece.
+`#/moje` is the list and the switch between groups. Old apps show the old list there, never an error. Without a migration.
+
+**R2 Asking to be let in.** A small form without a role that carries the person's role; a leader approves with the way of joining that exists. Two steps on each side. A stored "declined" or a waiting list would need a migration and is left out.
+
+**R3 How pages are made.** Today 61 kinds on a grid for three widths; a parish page takes about 47 steps.
+Ways: (a) a document over the ordinary parts: reading order, full width, a mark in the layout of each part; (b) one module that holds the whole document; (c) a page that builds itself from a group, an event or a parish.
+Taken: (a) as the base, with (c) as its starting points. Reasons: the service keeps seeing forms, reports and rights; installed apps show a readable page; sealing, import and export go on. (b) would be blind for the service and empty in old apps; (c) alone leaves no freedom.
+An author sees about ten things (text, pictures and files, date, form, group or event, library text or song, world, contact, map, drawing) instead of 61. Underneath the present kinds are written on.
+Existing pages stay as they are; a copy in the new form is made as a draft of its own.
+
+**R4 The look.** Today (pictures of twelve screens, phone and computer, light and dark): everything is a white box of the same weight on beige; half of a public page is empty; on the phone the first screen of the calendar shows seven names of calendars and not one appointment; "Ahead of us" says there is nothing although a procession is six days away; nothing shows what belongs together.
+Ways, each built on the same four screens with the same invented content: (a) **Szlak** (trail): Polish trail marks (white, colour, white), signposts with a point that say what comes next and how far it is, a path with stops for everything that has an order, contour lines; typeface Overpass, drawn after road signs; (b) **Wyspy** (islands): the ridges of the Beskid Wyspowy in the mist, every group with a ridge of its own, Bona Nova; (c) **Kronika** (chronicle): a printed page without boxes, large type, the colour of the church year, Brygada 1918.
+Taken: (a). Its shapes have a meaning and not only a mood: the colour of a trail belongs to a group and stands wherever something of this group stands; the signpost answers "what next"; the path answers "where am I". It joins parish and worlds, because both are places on one map, it is understood at fourteen, and it is the lightest (shapes in CSS, one typeface). (b) is a picture that says nothing about the content, (c) reads best but suits a paper more than a tool.
+From (c) comes one thing: times and days are set large, where the time is the matter itself.
+To take it back: Account → Appearance → "As before", for everybody `DEFAULT_LOOK` in `core/theme.ts`. Pages with a design of their own keep it.
+
+**R5 Details of the entrance (R1, R2).** What a group has is asked in one place (`people/things.ts`), for an account, a link or a seat; new kinds of things register there and then stand at the entrance and in the group window. What somebody may not see is left out, a missing network is said. The road with large steps appears only with 3 to 9 steps on different days. Asking is an ordinary sealed form of the group; a leader opens it once per group, because a controller of the data must be named. Letting in gives the certificate that existed before (read or write). A link never gets more rights than it had; who came by link and wants to write is approved by name.
+To take it back: `#/moje` stays the list; the button "Entrance" in `areas/AreaPage.tsx` and the links of new groups lead back to the area page.
+
+**R6 Details of the pages (R3).** One mark per part (`layout.doc`) is enough. A page belongs to an event when it is its main page or bears its name. A repeated date stands once, with "then …". A copy of an old page gets its own content but keeps the one form with its one list of answers; sealed pages are not copied, because their files open only with their own key. The year is left out for dates closer than about 200 days. JSON: `"mode": "document"`.
+To take it back: "New page" offers the kinds with modules as before; old pages were not changed at all.
+
+**R7 What belongs together is connected.** An appointment shows its group, page, conversation and forms; "New" offers what people make (appointment, task, conversation, page, event, group, form); remarks of learners and people waiting for a key are shown; an alert opens the exact thing; groups, communities and roles are three choices on one page; the rare tools stand together under "More tools". All old addresses work.
+To take it back: each is one component (`calendar/EventLinks.tsx`, `cogita/Remarks.tsx`, `notify/waitingKeys.ts`, `areas/GroupsSwitch.tsx`, `account/MoreTools.tsx`).
+
+**R8 Lighter.** Ways: (a) a second small program for public pages; (b) loading texts and views in parts from the one program; (c) pages built on the server. Taken: (b). (a) would be a second program to look after, (c) cannot open sealed content. The build finds by itself which words belong to which part, so nobody has to keep a list, and `app-weight-check` fails when a page grows.
