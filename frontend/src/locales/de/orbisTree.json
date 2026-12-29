@@ -1,0 +1,32 @@
+{
+  "title": "Meine Ziele",
+  "state": { "done": "Geschafft", "now": "Jetzt möglich", "later": "Später", "unchecked": "Noch nicht geprüft" },
+  "goal": "Ziel",
+  "suggested": "Vorschlag",
+  "for": "Gebraucht für: {towers}",
+  "unfold": { "one": "{count} fertigen Turm darunter zeigen", "other": "{count} fertige Türme darunter zeigen" },
+  "fold": "Einklappen",
+  "ofTowers": { "one": "{done} von {count} Turm", "other": "{done} von {count} Türmen" },
+  "toGo": { "one": "noch {count} Turm", "other": "noch {count} Türme" },
+  "next": "Weiter: {tower}",
+  "change": "Ziele ändern",
+  "reached": "Du hast alle deine Ziele erreicht.",
+  "pick": {
+    "title": "Was möchtest du erreichen?",
+    "says": "Wähle Gebiete oder einzelne Türme. Dann siehst du den Weg dorthin.",
+    "choose": "Ziele setzen",
+    "regions": "Gebiete",
+    "towers": "Einzelne Türme",
+    "search": "Turm suchen",
+    "none": "Kein Turm mit diesem Namen.",
+    "save": { "one": "{count} Ziel setzen", "other": "{count} Ziele setzen" }
+  },
+  "visit": {
+    "explain": "Hier ist die Erklärung. Danach wirst du noch einmal gefragt.",
+    "again": "Frag mich noch einmal",
+    "second": "Noch einmal, nur was gefehlt hat.",
+    "unknown": "Das kenne ich noch nicht"
+  },
+  "passed": { "title": "{tower}: genug gezeigt", "says": "Weiter geht es.", "tree": "Zurück zu den Zielen" },
+  "offer": { "says": "Einiges davon verblasst. Frisch es zuerst auf, dann geht es weiter nach oben.", "start": "Erst wiederholen", "later": "Später" }
+}

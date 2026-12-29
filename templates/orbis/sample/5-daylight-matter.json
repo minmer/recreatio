@@ -1,0 +1,531 @@
+{
+  "format": "recreatio/orbis-region",
+  "version": 1,
+  "part": "orbis",
+  "collection": "daylight",
+  "region": {"name":"matter"},
+  "towers": [
+    {
+      "name": "arrives",
+      "title": "Let through, thrown back, swallowed",
+      "minutes": 5,
+      "slides": [
+        {
+          "name": "three-ways",
+          "text": "Light that meets a thing can be **let through**, **thrown back** or [[swallowed|lex:absorption]]. Mostly all three happen at once, only in different amounts.\n\n| Thing | What it mostly does with light |\n|---|---|\n| window pane | lets it through |\n| white paper | throws it back |\n| black coat | swallows it |"
+        },
+        {
+          "name": "where-it-goes",
+          "text": "Swallowed light is not simply gone. It **warms** the thing. That is why a black car seat gets hotter in the sun than a white one."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-seeing",
+          "needs": ["seeing"],
+          "slides": [
+            {
+              "name": "same-sunlight",
+              "text": "The same sunlight falls on a window, a white wall and a black coat. Three quite different things happen."
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {"name":"three","title":"Names the three things that can happen"},
+        {"name":"things","title":"Judges what a thing does with light"},
+        {"name":"warm","title":"Knows where swallowed light goes"}
+      ],
+      "questions": [
+        {
+          "name": "what-can-happen",
+          "groups": ["three"],
+          "ask": {
+            "form": "many",
+            "prompt": "What can happen to light when it meets a thing?",
+            "options": ["It is let through","It is thrown back","It is swallowed","It turns into shadow","It stops and waits"],
+            "correct": [0,1,2]
+          },
+          "mistakes": [
+            {"answer":"It turns into shadow","loses":{"three":60}},
+            {"answer":"It stops and waits","loses":{"three":40}},
+            {"answer":{"missed":"It is swallowed"},"loses":{"three":40}}
+          ]
+        },
+        {
+          "name": "window-pane",
+          "groups": ["three"],
+          "ask": {
+            "form": "truefalse",
+            "prompt": "A clear window pane also throws back a little of the light.",
+            "value": true,
+            "explanation": "In the evening you see yourself in it."
+          },
+          "mistakes": [{"answer":false,"loses":{"three":50}}]
+        },
+        {
+          "name": "glass-paper-velvet",
+          "groups": ["things"],
+          "ask": {
+            "form": "match",
+            "prompt": "What does it mostly do with light?",
+            "left": ["clear glass","white paper","black velvet"],
+            "right": ["lets it through","throws it back","swallows it"]
+          },
+          "mistakes": [
+            {"answer":["white paper","swallows it"],"loses":{"things":60}},
+            {"answer":["black velvet","throws it back"],"loses":{"things":80}}
+          ]
+        },
+        {
+          "name": "frosted-glass",
+          "groups": ["things"],
+          "covers": {"three":40},
+          "ask": {
+            "form": "one",
+            "prompt": "Behind frosted glass you see brightness, but no shapes. What does the glass do?",
+            "options": ["It lets light through in disorder","It swallows all light that comes","It throws all light straight back"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"It swallows all light that comes","loses":{"things":80}},
+            {"answer":"It throws all light straight back","loses":{"things":80}}
+          ]
+        },
+        {
+          "name": "two-shirts",
+          "groups": ["warm"],
+          "covers": {"things":50},
+          "ask": {
+            "form": "one",
+            "prompt": "Two shirts lie in the sun, a black one and a white one. Which gets warmer?",
+            "options": ["the black one, it swallows more light","the white one, it collects more light","both the same, it is the same Sun"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"the white one, it collects more light","loses":{"warm":90}},
+            {"answer":"both the same, it is the same Sun","loses":{"warm":70}}
+          ]
+        }
+      ],
+      "rests": [{"on":"lex:absorption","role":"explains"}]
+    },
+    {
+      "name": "mirror",
+      "title": "The mirror",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "law",
+          "text": "A smooth surface throws light back in **one** direction. It leaves at the same angle at which it came. This is [[reflection|lex:reflection]].",
+          "drawing": {
+            "alt": "A ray meets a mirror and leaves on the other side of the upright line at the same angle.",
+            "size": [320,210],
+            "elements": [
+              {"type":"rect","x":30,"y":160,"w":260,"h":10,"fill":"muted/35"},
+              {"type":"line","x":30,"y":160,"x2":290,"y2":160,"stroke":"ink","width":3},
+              {"type":"line","x":160,"y":160,"x2":160,"y2":30,"stroke":"muted","width":1},
+              {"type":"arrow","x":60,"y":50,"x2":160,"y2":160,"head":9,"stroke":"warn","width":2},
+              {"type":"arrow","x":160,"y":160,"x2":260,"y2":50,"head":9,"stroke":"warn","width":2},
+              {"type":"text","x":143,"y":110,"text":"in","size":15,"anchor":"middle","fill":"ink"},
+              {"type":"text","x":181,"y":110,"text":"out","size":15,"anchor":"middle","fill":"ink"},
+              {"type":"text","x":160,"y":194,"text":"angle in = angle out","size":15,"anchor":"middle","fill":"ink"}
+            ]
+          }
+        },
+        {
+          "name": "behind-the-glass",
+          "text": "Your mirror image seems to stand **behind** the mirror, as far behind it as you stand in front. But no light is there. Your eye only follows the rays straight back."
+        },
+        {
+          "name": "smooth-and-rough",
+          "text": "Paper throws light back too. But it is rough, and every ray goes off in another direction. We call this [[scattering|lex:scattering]]. So you see paper from everywhere, and no image in it."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-rays",
+          "title": "From the straight ray",
+          "needs": ["straight"],
+          "slides": [{"name":"ray-meets-mirror","text":"A ray goes straight ahead. Then it meets a mirror. Where does it go now?"}]
+        },
+        {
+          "name": "from-things",
+          "title": "From thrown-back light",
+          "needs": ["arrives"],
+          "slides": [
+            {
+              "name": "paper-or-mirror",
+              "text": "White paper throws light back, and so does a mirror. Why do you see your face in only one of them?"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {"name":"law","title":"Uses “angle in = angle out”"},
+        {"name":"image","title":"Finds the place of the mirror image"},
+        {"name":"rough","title":"Tells mirror and scattering apart"}
+      ],
+      "questions": [
+        {
+          "name": "same-angle",
+          "groups": ["law"],
+          "ask": {
+            "form": "number",
+            "prompt": "A ray meets a mirror at 35° to the upright line. At what angle to this line does it leave?",
+            "answers": ["35"],
+            "unit": "°"
+          },
+          "mistakes": [{"answer":55,"loses":{"law":50}},{"answer":70,"loses":{"law":60}}]
+        },
+        {
+          "name": "straight-at-it",
+          "groups": ["law"],
+          "ask": {
+            "form": "one",
+            "prompt": "You shine a torch at a right angle onto a mirror. Where does the light go?",
+            "options": ["back to the torch","away to one side","behind the mirror"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"away to one side","loses":{"law":70}},{"answer":"behind the mirror","loses":{"law":80}}]
+        },
+        {
+          "name": "how-far",
+          "groups": ["image"],
+          "ask": {
+            "form": "number",
+            "prompt": "You stand 2 m in front of a mirror. How many metres are there between you and your mirror image?",
+            "answers": ["4"],
+            "unit": "m"
+          },
+          "mistakes": [{"answer":2,"loses":{"image":60}},{"answer":0,"loses":{"image":80}}]
+        },
+        {
+          "name": "behind-it",
+          "groups": ["image"],
+          "covers": {"straight/signs":30},
+          "ask": {
+            "form": "one",
+            "prompt": "You see your image behind the mirror. What light is really there?",
+            "options": ["none of the light from you","light the mirror let through","light that has come round it"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"light the mirror let through","loses":{"image":70}},
+            {"answer":"light that has come round it","loses":{"image":80}}
+          ]
+        },
+        {
+          "name": "face-in-paper",
+          "groups": ["rough"],
+          "covers": {"arrives/things":40},
+          "ask": {
+            "form": "one",
+            "prompt": "Why do you not see your face in white paper?",
+            "options": ["It throws light in all directions","It throws back no light whatever","It swallows the light of your face"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"It throws back no light whatever","loses":{"rough":70}},
+            {"answer":"It swallows the light of your face","loses":{"rough":60}}
+          ]
+        },
+        {
+          "name": "wet-road",
+          "groups": ["rough"],
+          "covers": {"seeing/sources":30},
+          "ask": {
+            "form": "one",
+            "prompt": "At night a wet road gleams like a mirror, a dry one does not. Why?",
+            "options": ["Water makes the surface smooth","Water makes light of its own","Water swallows the headlights"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"Water makes light of its own","loses":{"rough":80}},
+            {"answer":"Water swallows the headlights","loses":{"rough":50}}
+          ]
+        },
+        {
+          "name": "periscope",
+          "groups": ["law","straight/ray"],
+          "covers": {"seeing/path":50},
+          "ask": {
+            "form": "order",
+            "prompt": "You look through a periscope with two mirrors at a ship. Put the way of the light in order.",
+            "items": ["level to the upper mirror","straight down the tube","level from the lower mirror","into your eye"]
+          },
+          "mistakes": [
+            {
+              "answer": {"first":"level from the lower mirror","then":"straight down the tube"},
+              "loses": {"law":50,"straight/ray":40}
+            },
+            {"answer":{"first":"into your eye","then":"level to the upper mirror"},"loses":{"straight/ray":80}},
+            {"answer":{"first":"straight down the tube","then":"level to the upper mirror"},"loses":{"law":70}}
+          ]
+        }
+      ],
+      "rests": [{"on":"lex:reflection","role":"explains"},{"on":"lex:scattering","role":"explains"}]
+    },
+    {
+      "name": "bending",
+      "title": "Light bends",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "the-kink",
+          "text": "Where light passes at a slant from air into water, its way has a **kink**. This is [[refraction|lex:refraction]]. In the water it runs steeper than before.",
+          "drawing": {
+            "alt": "A ray comes at a slant through the air, meets the water and runs on steeper than before.",
+            "size": [320,220],
+            "elements": [
+              {"type":"rect","x":20,"y":110,"w":280,"h":96,"fill":"info/20"},
+              {"type":"line","x":20,"y":110,"x2":300,"y2":110,"stroke":"info","width":2},
+              {"type":"line","x":150,"y":25,"x2":150,"y2":200,"stroke":"muted","width":1},
+              {"type":"arrow","x":55,"y":25,"x2":150,"y2":110,"head":9,"stroke":"warn","width":2},
+              {"type":"arrow","x":150,"y":110,"x2":207,"y2":195,"head":9,"stroke":"warn","width":2},
+              {"type":"line","x":150,"y":110,"x2":235,"y2":186,"stroke":"muted","width":1},
+              {"type":"text","x":36,"y":98,"text":"air","size":15,"anchor":"start","fill":"ink"},
+              {"type":"text","x":36,"y":196,"text":"water","size":15,"anchor":"start","fill":"ink"},
+              {"type":"text","x":296,"y":152,"text":"straight on","size":13,"anchor":"end","fill":"ink"}
+            ]
+          }
+        },
+        {
+          "name": "slower-side",
+          "text": "The reason: in water light is slower than in air. One side of the beam arrives first and is slowed down, the other is still fast. So the beam turns, like a cart that rolls with one wheel onto sand. Straight from above, both sides slow down together, and there is no kink."
+        },
+        {
+          "name": "raised",
+          "text": "Your eye knows nothing of the kink. It follows the ray straight back. That is why a coin under water seems to lie **higher** than it does."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-rays",
+          "title": "From the straight ray",
+          "needs": ["straight"],
+          "slides": [{"name":"broken-straw","text":"A straw in a glass of water looks broken. But light travels straight, does it not?"}]
+        },
+        {
+          "name": "from-speed",
+          "title": "From the speed of light",
+          "needs": ["speed"],
+          "slides": [{"name":"two-speeds","text":"In water light is slower than in air. This has a consequence that you can see."}]
+        }
+      ],
+      "groups": [
+        {"name":"kink","title":"Says when light bends"},
+        {"name":"direction","title":"Says which way it bends"},
+        {"name":"raised","title":"Explains why things under water seem higher"}
+      ],
+      "questions": [
+        {
+          "name": "no-kink",
+          "groups": ["kink"],
+          "ask": {
+            "form": "one",
+            "prompt": "When does a ray keep its direction although it passes from air into water?",
+            "options": ["when it comes straight from above","when the water is perfectly clear","when it comes in at a low slant"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"when the water is perfectly clear","loses":{"kink":70}},
+            {"answer":"when it comes in at a low slant","loses":{"kink":90}}
+          ]
+        },
+        {
+          "name": "curve",
+          "groups": ["kink"],
+          "covers": {"straight/ray":40},
+          "ask": {"form":"truefalse","prompt":"After the kink, the ray runs on through the water in a curve.","value":false},
+          "mistakes": [{"answer":true,"loses":{"kink":70}}]
+        },
+        {
+          "name": "steeper",
+          "groups": ["direction"],
+          "ask": {
+            "form": "one",
+            "prompt": "A ray enters water at a slant. How does it run on?",
+            "options": ["steeper than before","flatter than before","exactly as before"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"flatter than before","loses":{"direction":70}},{"answer":"exactly as before","loses":{"direction":90}}]
+        },
+        {
+          "name": "out-again",
+          "groups": ["direction"],
+          "covers": {"speed/slower":40},
+          "ask": {
+            "form": "one",
+            "prompt": "Light leaves the water at a slant. How does it run on in the air?",
+            "options": ["flatter than before","steeper than before","exactly as before"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"steeper than before","loses":{"direction":60}},{"answer":"exactly as before","loses":{"direction":80}}]
+        },
+        {
+          "name": "coin",
+          "groups": ["raised"],
+          "ask": {
+            "form": "one",
+            "prompt": "You look at a slant into a pool and see a coin. Where does it seem to lie?",
+            "options": ["higher than it really is","deeper than it really is","just where it really is"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"deeper than it really is","loses":{"raised":70}},{"answer":"just where it really is","loses":{"raised":80}}]
+        },
+        {
+          "name": "fish",
+          "groups": ["raised"],
+          "covers": {"direction":40},
+          "ask": {
+            "form": "one",
+            "prompt": "You look at a slant into the water and want to touch a fish with a stick. Where do you aim?",
+            "options": ["below the fish you see","above the fish you see","right at the fish you see"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"above the fish you see","loses":{"raised":70}},{"answer":"right at the fish you see","loses":{"raised":80}}]
+        },
+        {
+          "name": "through-the-pane",
+          "groups": ["kink","speed/slower","straight/ray"],
+          "ask": {
+            "form": "order",
+            "prompt": "A flash passes at a slant through a thick pane of glass. Put in order what happens to it.",
+            "items": [
+              "It runs fast and straight in air",
+              "It bends and gets slower",
+              "It runs straight on in the glass",
+              "It bends and gets faster again"
+            ]
+          },
+          "mistakes": [
+            {
+              "answer": {"first":"It bends and gets faster again","then":"It bends and gets slower"},
+              "loses": {"speed/slower":80,"kink":40}
+            },
+            {
+              "answer": {"first":"It runs straight on in the glass","then":"It bends and gets slower"},
+              "loses": {"kink":60,"straight/ray":30}
+            },
+            {
+              "answer": {"first":"It bends and gets slower","then":"It runs fast and straight in air"},
+              "loses": {"straight/ray":60,"kink":30}
+            }
+          ]
+        }
+      ],
+      "rests": [{"on":"lex:refraction","role":"explains"}]
+    },
+    {
+      "name": "colours",
+      "title": "White light is many colours",
+      "minutes": 5,
+      "slides": [
+        {
+          "name": "all-at-once",
+          "text": "White light is a **mixture of all colours**. Glass bends each colour a little differently and so lays them side by side: a [[spectrum|lex:spectrum]]."
+        },
+        {
+          "name": "the-order",
+          "text": "The order is always the same: red, orange, yellow, green, blue, violet.\n\n| Colour | Glass bends it |\n|---|---|\n| red | least |\n| green | in between |\n| violet | most |"
+        },
+        {"name":"together-again","text":"Bring all these colours together again on one spot, and the spot is white."}
+      ],
+      "entrances": [
+        {
+          "name": "from-bending",
+          "needs": ["bending"],
+          "slides": [
+            {
+              "name": "strip-on-the-wall",
+              "text": "Sunlight falls on a corner of cut glass, and on the wall stands a strip of colours. Did the glass colour the light?"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {"name":"mixture","title":"Explains what white light is"},
+        {"name":"order","title":"Knows the order of the colours"},
+        {"name":"prism","title":"Explains what a prism does"}
+      ],
+      "questions": [
+        {
+          "name": "what-is-white",
+          "groups": ["mixture"],
+          "ask": {
+            "form": "one",
+            "prompt": "What is white sunlight?",
+            "options": ["a mixture of all colours","light without any colour","the brightest of colours"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"light without any colour","loses":{"mixture":80}},
+            {"answer":"the brightest of colours","loses":{"mixture":60}}
+          ]
+        },
+        {
+          "name": "one-spot",
+          "groups": ["mixture"],
+          "ask": {
+            "form": "one",
+            "prompt": "A lens brings all colours of a spectrum together on one spot. What colour is the spot?",
+            "options": ["white","black","brown"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"black","loses":{"mixture":80}},{"answer":"brown","loses":{"mixture":80}}]
+        },
+        {
+          "name": "least-bent-first",
+          "groups": ["order"],
+          "ask": {
+            "form": "order",
+            "prompt": "Which light does glass bend least, which most? Begin with the least.",
+            "items": ["red","yellow","green","violet"]
+          },
+          "mistakes": [
+            {"answer":{"first":"violet","then":"red"},"loses":{"order":60}},
+            {"answer":{"first":"green","then":"yellow"},"loses":{"order":40}}
+          ]
+        },
+        {
+          "name": "most-bent",
+          "groups": ["order"],
+          "ask": {"form":"one","prompt":"Which of these colours does glass bend most?","options":["violet","yellow","red"],"correct":0},
+          "mistakes": [{"answer":"yellow","loses":{"order":50}},{"answer":"red","loses":{"order":80}}]
+        },
+        {
+          "name": "only-red",
+          "groups": ["prism"],
+          "covers": {"mixture":50,"bending/direction":30},
+          "ask": {
+            "form": "one",
+            "prompt": "Only red light falls on a prism. What do you see on the wall?",
+            "options": ["a red patch, moved aside","a strip with all colours","a white patch, moved aside"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"a strip with all colours","loses":{"prism":90}},
+            {"answer":"a white patch, moved aside","loses":{"prism":70}}
+          ]
+        },
+        {
+          "name": "what-it-does",
+          "groups": ["prism"],
+          "covers": {"bending/kink":50},
+          "ask": {
+            "form": "one",
+            "prompt": "What does a prism do to white light?",
+            "options": ["It sorts colours that were in it","It paints the light on its way","It takes the white out of light"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"It paints the light on its way","loses":{"prism":90}},
+            {"answer":"It takes the white out of light","loses":{"prism":70}}
+          ]
+        }
+      ],
+      "rests": [{"on":"lex:spectrum","role":"explains"}]
+    }
+  ]
+}

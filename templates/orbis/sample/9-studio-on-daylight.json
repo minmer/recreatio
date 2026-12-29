@@ -1,0 +1,144 @@
+[
+  {
+    "format": "recreatio/orbis-region",
+    "version": 1,
+    "part": "orbis",
+    "collection": "studio",
+    "region": {"name":"daylight:light"},
+    "towers": [
+      {
+        "name": "daylight:straight",
+        "slides": [
+          {
+            "name": "first-camera",
+            "text": "**In the camera.** Put a light sensor in place of the back wall, and the box with a hole is a camera. A smaller hole gives a sharper picture, but a darker one."
+          }
+        ],
+        "groups": [{"name":"camera","title":"Links the pinhole box with a camera"}],
+        "questions": [
+          {
+            "name": "smaller-hole",
+            "groups": ["camera"],
+            "covers": {"straight/pinhole":50},
+            "ask": {
+              "form": "one",
+              "prompt": "You make the pinhole smaller. What happens to the picture?",
+              "options": ["It gets sharper and darker","It gets sharper and brighter","It gets blurred and darker"],
+              "correct": 0
+            },
+            "mistakes": [
+              {"answer":"It gets sharper and brighter","loses":{"camera":50}},
+              {"answer":"It gets blurred and darker","loses":{"camera":60}}
+            ]
+          },
+          {
+            "name": "on-the-sensor",
+            "groups": ["camera"],
+            "covers": {"straight/pinhole":60},
+            "ask": {
+              "form": "one",
+              "prompt": "How does the picture stand on the light sensor of a phone?",
+              "options": ["on its head","upright","on its side"],
+              "correct": 0
+            },
+            "mistakes": [{"answer":"upright","loses":{"camera":60}},{"answer":"on its side","loses":{"camera":50}}]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "format": "recreatio/orbis-region",
+    "version": 1,
+    "part": "orbis",
+    "collection": "studio",
+    "region": {"name":"daylight:shadows"},
+    "towers": [
+      {
+        "name": "daylight:soft",
+        "entrances": [
+          {
+            "name": "from-the-studio",
+            "title": "From the photo studio",
+            "needs": ["exposure"],
+            "slides": [
+              {
+                "name": "huge-white-boxes",
+                "text": "Photographers put huge white boxes in front of their lamps. So much effort, only for the edge of a shadow? This edge changes a whole face."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "daylight:shadow-size",
+        "questions": [
+          {
+            "name": "lamp-comes-nearer",
+            "groups": ["shadow-size/distance","soft/size"],
+            "covers": {"daylight:straight/ray":40},
+            "ask": {
+              "form": "one",
+              "prompt": "A model stands before a wall. You bring a wide lamp nearer to the model. What does the shadow on the wall do?",
+              "options": [
+                "It gets larger and softer",
+                "It gets larger and sharper",
+                "It gets smaller and softer",
+                "It gets smaller and sharper"
+              ],
+              "correct": 0
+            },
+            "mistakes": [
+              {"answer":"It gets larger and sharper","loses":{"soft/size":80}},
+              {"answer":"It gets smaller and softer","loses":{"shadow-size/distance":80}},
+              {"answer":"It gets smaller and sharper","loses":{"shadow-size/distance":80,"soft/size":80}}
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "format": "recreatio/orbis-region",
+    "version": 1,
+    "part": "orbis",
+    "collection": "studio",
+    "region": {"name":"daylight:matter"},
+    "towers": [
+      {
+        "name": "daylight:mirror",
+        "slides": [
+          {
+            "name": "glare",
+            "text": "**In the picture.** You photograph through a window, and the room behind you appears in it: the pane throws back a little light. Stand at a slant, and this light goes elsewhere."
+          }
+        ],
+        "groups": [{"name":"glare","title":"Avoids reflections in a picture"}],
+        "questions": [
+          {
+            "name": "flash-in-the-pane",
+            "groups": ["glare"],
+            "covers": {"mirror/law":60},
+            "ask": {
+              "form": "one",
+              "prompt": "Your flash shines back from a window pane into the lens. What helps?",
+              "options": ["Stand at a slant to the pane","Stand exactly square to it","Use a flash twice as bright"],
+              "correct": 0
+            },
+            "mistakes": [
+              {"answer":"Stand exactly square to it","loses":{"glare":80}},
+              {"answer":"Use a flash twice as bright","loses":{"glare":60}}
+            ]
+          },
+          {
+            "name": "clear-and-yet",
+            "groups": ["glare"],
+            "covers": {"arrives/three":50},
+            "ask": {"form":"truefalse","prompt":"A pane can throw back light although you can see through it.","value":true},
+            "mistakes": [{"answer":false,"loses":{"glare":70}}]
+          }
+        ]
+      }
+    ]
+  }
+]

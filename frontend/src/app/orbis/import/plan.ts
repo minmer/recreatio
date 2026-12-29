@@ -1,0 +1,160 @@
+/**
+ * ORBIS IMPORT — THE PLAN (order section 7): one or several documents and the opened world → what changes in plain words, everything that is wrong
+ * at once, and, if nothing is wrong, the finished `Change` for `store/save.ts`. Nothing is written here.
+ */
+
+import { t } from '../../core/i18n';
+import type { Change } from '../content/change';
+import type { TowerId } from '../core/types';
+import { connectingWarnings } from '../questions/connecting';
+import type { Building } from '../world/uses';
+import { Apply } from './apply';
+import { Changes, type Act, type PlanChange } from './changes';
+import { Contents } from './contents';
+import { Report, type ImportError, type ImportWarning } from './findings';
+import type { DocKind } from './formats';
+import { recogniseAll } from './recognise';
+import { readDocument, type Doc } from './shape';
+import { changedSince, type Since } from './since';
+import { Unread, type PlanState } from './state';
+import { findUsers } from './used';
+import { stackErrors, write, type Written } from './write';
+
+export interface Plan {
+  /** In the order of the import: which format; `null`: none of Orbis. */
+  readonly documents: readonly (DocKind | null)[];
+  readonly changes: readonly PlanChange[];
+  readonly errors: readonly ImportError[];
+  readonly warnings: readonly ImportWarning[];
+  /** The documents say only what is there already: nothing would be written, not even `state`. */
+  readonly empty: boolean;
+  /** For `commit`. `null`: there are errors, or nothing to do. */
+  readonly change: Change | null;
+  /** By document: what changed since the state it names, if it is not the present one. */
+  readonly since: ReadonlyMap<number, Since>;
+  /** What layers above build on things that go; `null`: nobody looked. */
+  readonly above: readonly Building[] | null;
+  /** Checked without the stored world: what the documents name and nobody could see. */
+  readonly unseen: readonly string[];
+}
+export interface PlanOptions {
+  /** There is no stored world to check against: what the documents only name is not an error, but listed in `unseen`. */
+  readonly alone?: boolean;
+}
+
+/** `documents`: each a text or read JSON; a list inside one counts as several. All of them together are ONE import. */
+export async function plan(documents: readonly unknown[], state: PlanState, options: PlanOptions = {}): Promise<Plan> {
+  const known = documents.flatMap((d) => recogniseAll(d));
+  const report = new Report(known.map((k) => k.value));
+  const docs: { readonly doc: number; readonly d: Doc }[] = [];
+  const { handle } = state.own.world.data;
+  known.forEach((k, doc) => {
+    if ('fault' in k) { report.error(doc, '', k.fault.code, k.fault.values); return; }
+    if (k.repaired > 0) report.warn(doc, '', 'repaired', { count: k.repaired });
+    const d = readDocument(k.kind, k.value, { error: (path, code, values) => report.error(doc, path, code, values), warn: (path, code, values) => report.warn(doc, path, code, values) });
+    if (d.collection === undefined || d.collection === '') report.warn(doc, 'collection', 'noCollection', { handle });
+    else if (d.collection !== handle) report.error(doc, 'collection', state.world.layers.some((l) => l.world.handle === d.collection) ? 'belongsToBase' : 'otherWorld', { said: d.collection, handle });
+    docs.push({ doc, d });
+  });
+  const unseen = options.alone === true ? new Set<string>() : null;
+  const kinds = known.map((k) => ('fault' in k ? null : k.kind));
+  const done = (over: Partial<Plan>): Plan => ({
+    documents: kinds, changes: [], errors: report.errors, warnings: report.warnings, empty: false, change: null, since: new Map(), above: [], unseen: [...unseen ?? []].sort(), ...over
+  });
+  const L = state.world.id;
+  if (state.world.problems.some((p) => p.code === 'base-missing' && p.layer === L)) { report.error(0, '', 'baseMissing'); return done({}); }
+  if (docs.length === 0 || report.errors.some((e) => e.path === 'collection')) return done({});
+
+  try {
+    const a = new Apply(state, docs, report, unseen);
+    await a.run();
+    await new Contents(a).run();
+    const above = await findUsers(a);
+    const changes = new Changes(a);
+    await changes.run();
+    const empty = !changes.other && changes.touched.size === 0;
+    if (empty) { await aboutQuestions(a, null); return done({ empty: report.errors.length === 0, above }); }
+
+    const old = state.world.problems.filter((p) => p.layer === L && p.follows !== true);
+    const written = await write(a, changes.touched, changes.reordered);
+    await stackErrors(a, written);
+    await aboutQuestions(a, written);
+    const since = await earlier(state, docs, a, report);
+    if (old.some((p) => p.code === 'base-changed')) report.warn(0, '', 'baseChanged');
+    const gone = old.filter((p) => p.code !== 'base-changed').length;
+    if (gone > 0) report.warn(0, '', 'oldProblems', { count: gone });
+    const { write: entries, remove, files } = written;
+    return done({
+      changes: changes.list, above, since, change: report.errors.length > 0 || unseen !== null ? null : { what: whatOf(changes.list), write: entries, ...(remove.length === 0 ? {} : { remove }), files }
+    });
+  } catch (e) {
+    if (!(e instanceof Unread)) throw e;
+    report.error(0, '', 'notReadable', { detail: e.message });
+    return done({});
+  }
+}
+
+/**
+ * A LOWER LAYER HAS CHANGED, and this one is only looked through against it, without a document: everything computed anew, and which state of the
+ * base it was checked against. Where nothing of that is due, the plan is empty. What the base took away below is in `World.problems`.
+ */
+export async function confirmBase(state: PlanState): Promise<Plan> {
+  const report = new Report([]);
+  const done = (over: Partial<Plan>): Plan => ({ documents: [], changes: [], errors: report.errors, warnings: report.warnings, empty: false, change: null, since: new Map(), above: [], unseen: [], ...over });
+  const mine = state.world.problems.filter((p) => p.layer === state.world.id && p.follows !== true);
+  if (mine.some((p) => p.code === 'base-missing')) { report.error(0, '', 'baseMissing'); return done({}); }
+  if (!mine.some((p) => p.code === 'base-changed')) return done({ empty: true });
+  try {
+    const a = new Apply(state, [], report, null);
+    const written = await write(a, new Set(), new Set());
+    await stackErrors(a, written);
+    if (mine.length > 1) report.warn(0, '', 'oldProblems', { count: mine.length - 1 });
+    const { write: entries, remove, files } = written;
+    return done({ change: report.errors.length > 0 ? null : { what: t('orbisImport.confirmed'), write: entries, ...(remove.length === 0 ? {} : { remove }), files } });
+  } catch (e) {
+    if (!(e instanceof Unread)) throw e;
+    report.error(0, '', 'notReadable', { detail: e.message });
+    return done({});
+  }
+}
+
+/** The words under which the import can be taken back. */
+function whatOf(changes: readonly PlanChange[]): string {
+  const count = (act: Act): number => changes.filter((c) => c.act === act).length;
+  const acts = (['new', 'changed', 'renamed', 'moved', 'deleted'] as const).filter((x) => count(x) > 0).map((x) => `${t(`orbisImport.act.${x}`)}: ${count(x)}`).join(', ');
+  const names = [...new Set(changes.filter((c) => c.kind === 'region' || c.kind === 'tower' || c.kind === 'world').map((c) => c.name).concat(changes.map((c) => c.within).filter((w) => w !== '')))];
+  return t('orbisImport.what', { names: names.slice(0, 3).join(', ') + (names.length > 3 ? ' …' : ''), acts });
+}
+
+async function aboutQuestions(a: Apply, written: Written | null): Promise<void> {
+  const { model, places, report, world } = a;
+  for (const id of a.towers.keys()) {
+    const region = model.world.towers.get(id)?.region ?? model.home.get(id);
+    for (const q of (await model.content(id)).questions) {
+      const key = model.isOwn(id) ? `${id}?${q.n}` : `${id}?${model.L}:${q.n}`;
+      const at = places.get(key);
+      if (at === undefined || report.has(at.doc, at.path)) continue;
+      const reach = region === undefined ? undefined : written?.derived.reach.get(region)?.reach[key];
+      for (const w of connectingWarnings(q, world.language, reach?.map(([group, share]) => ({ group, share })))) report.warn(at.doc, at.path, w.code, w.values);
+    }
+  }
+}
+
+/** Documents written for an earlier state, and which of the things they change were changed by somebody since. */
+async function earlier(state: PlanState, docs: readonly { readonly doc: number; readonly d: Doc }[], a: Apply, report: Report): Promise<ReadonlyMap<number, Since>> {
+  const out = new Map<number, Since>();
+  const now = state.own.world.data.state;
+  const by = new Map<number, Promise<Since>>();
+  for (const { doc, d } of docs) {
+    if (d.state === undefined || d.state === now || a.unseen !== null) continue;
+    if (d.state > now) { report.warn(doc, 'state', 'stateAhead', { state: d.state, now }); continue; }
+    if (!by.has(d.state)) by.set(d.state, changedSince(state, d.state));
+    const since = await by.get(d.state)!;
+    out.set(doc, since);
+    const list = [...since.regions.values(), ...since.towers.values()];
+    if (since.complete && list.length === 0 && !since.world) continue;
+    report.warn(doc, 'state', since.complete ? 'changedSince' : 'changedSincePartly', { state: d.state, now, count: list.length, list: list.slice(0, 20).join(', ') + (list.length > 20 ? ' …' : '') || '—' });
+    for (const [id, said] of a.towers) if (said.doc === doc && since.towers.has(id as TowerId)) report.warn(doc, said.d.at, 'changedHere', { name: said.d.name });
+  }
+  return out;
+}

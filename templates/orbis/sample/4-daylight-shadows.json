@@ -1,0 +1,360 @@
+{
+  "format": "recreatio/orbis-region",
+  "version": 1,
+  "part": "orbis",
+  "collection": "daylight",
+  "region": {"name":"shadows"},
+  "towers": [
+    {
+      "name": "shadow",
+      "title": "How a shadow arises",
+      "minutes": 5,
+      "slides": [
+        {
+          "name": "recipe",
+          "text": "A [[shadow|lex:shadow]] is a place where **light is missing**. For a shadow you can see, you need three things: a light source, something in its way, and a surface behind it.",
+          "drawing": {
+            "alt": "A lamp shines on a post. The ray that just grazes the top of the post marks the end of the shadow on the ground.",
+            "size": [380,210],
+            "elements": [
+              {"type":"line","x":10,"y":170,"x2":370,"y2":170,"stroke":"muted","width":1.5},
+              {"type":"line","x":50,"y":40,"x2":294,"y2":170,"stroke":"warn","width":1.5},
+              {"type":"line","x":50,"y":40,"x2":120,"y2":170,"stroke":"warn","width":1.5},
+              {"type":"circle","x":50,"y":40,"r":12,"fill":"warn"},
+              {"type":"text","x":72,"y":32,"text":"lamp","size":15,"anchor":"start","fill":"ink"},
+              {"type":"rect","x":150,"y":104,"w":20,"h":66,"fill":"accent/70","stroke":"accent"},
+              {"type":"text","x":200,"y":100,"text":"post","size":15,"anchor":"start","fill":"ink"},
+              {"type":"line","x":170,"y":170,"x2":294,"y2":170,"stroke":"ink/75","width":7,"cap":"butt"},
+              {"type":"text","x":232,"y":194,"text":"shadow","size":15,"anchor":"middle","fill":"ink"}
+            ]
+          }
+        },
+        {
+          "name": "other-side",
+          "text": "The shadow always lies on the side **away from the light**. Its edge is drawn by the rays that just graze the thing."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-straight-light",
+          "needs": ["straight"],
+          "slides": [{"name":"in-the-way","text":"Light goes straight ahead. What happens behind a thing that stands in its way?"}]
+        }
+      ],
+      "groups": [
+        {"name":"recipe","title":"Names what a shadow needs"},
+        {"name":"side","title":"Finds where a shadow falls"},
+        {"name":"missing","title":"Explains what a shadow is"}
+      ],
+      "questions": [
+        {
+          "name": "three-things",
+          "groups": ["recipe"],
+          "ask": {
+            "form": "many",
+            "prompt": "What do you need for a shadow you can see?",
+            "options": ["a source of light","something in its way","a surface behind it","a rather dark room","a thing that is black"],
+            "correct": [0,1,2]
+          },
+          "mistakes": [
+            {"answer":"a rather dark room","loses":{"recipe":50}},
+            {"answer":"a thing that is black","loses":{"recipe":60}},
+            {"answer":{"missed":"a source of light"},"loses":{"recipe":60}}
+          ]
+        },
+        {
+          "name": "no-shadow-at-night",
+          "groups": ["recipe"],
+          "covers": {"seeing/dark":40},
+          "ask": {
+            "form": "one",
+            "prompt": "Why do you have no shadow in total darkness?",
+            "options": ["There is no light to hold back","The shadow hides in the dark","Your body lets light through"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"The shadow hides in the dark","loses":{"recipe":60}},
+            {"answer":"Your body lets light through","loses":{"recipe":70}}
+          ]
+        },
+        {
+          "name": "vase",
+          "groups": ["side"],
+          "covers": {"straight/ray":50},
+          "ask": {
+            "form": "one",
+            "prompt": "A lamp stands to the left of a vase. Where does the shadow of the vase fall?",
+            "options": ["to the right of it","to the left of it","all the way round it"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"to the left of it","loses":{"side":90}},{"answer":"all the way round it","loses":{"side":70}}]
+        },
+        {
+          "name": "lamp-and-shadow",
+          "groups": ["side"],
+          "ask": {
+            "form": "match",
+            "prompt": "Where does the shadow lie?",
+            "left": ["lamp on the left","lamp on the right","lamp straight above"],
+            "right": ["shadow on the right","shadow on the left","shadow right below"]
+          },
+          "mistakes": [
+            {"answer":["lamp on the left","shadow on the left"],"loses":{"side":80}},
+            {"answer":["lamp straight above","shadow on the right"],"loses":{"side":40}}
+          ]
+        },
+        {
+          "name": "what-it-is",
+          "groups": ["missing"],
+          "covers": {"straight/signs":40},
+          "ask": {
+            "form": "one",
+            "prompt": "What is a shadow?",
+            "options": ["a place that light does not reach","a dark light that a thing sends out","a black mirror image of the thing"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"a dark light that a thing sends out","loses":{"missing":90}},
+            {"answer":"a black mirror image of the thing","loses":{"missing":60}}
+          ]
+        },
+        {
+          "name": "second-lamp",
+          "groups": ["missing"],
+          "ask": {"form":"truefalse","prompt":"You shine a second lamp into a shadow. The shadow gets brighter there.","value":true},
+          "mistakes": [{"answer":false,"loses":{"missing":70}}]
+        }
+      ],
+      "rests": [{"on":"lex:shadow-is-missing-light","role":"explains"},{"on":"lex:shadow","role":"explains"}]
+    },
+    {
+      "name": "shadow-size",
+      "title": "Long and short shadows",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "low-and-high",
+          "text": "The **lower** the light stands, the **longer** the shadow on the ground.\n\n| Sun above the horizon | Shadow of a 1 m stick |\n|---|---|\n| 60° | 0.6 m |\n| 45° | 1 m |\n| 30° | 1.7 m |"
+        },
+        {
+          "name": "nearer",
+          "text": "On a wall, the distance counts. The **nearer** your hand is to the lamp, the more light it holds back, and the larger its shadow."
+        },
+        {
+          "name": "same-moment",
+          "text": "At one moment the Sun shines on everything around you at the same angle. If a 1 m stick has a 2 m shadow, then every shadow is twice as long as its thing is high."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-shadow",
+          "needs": ["shadow"],
+          "slides": [
+            {
+              "name": "giant-and-dwarf",
+              "text": "In the evening your shadow is a giant, at midday a dwarf. You have not changed. The light has."
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {"name":"height","title":"Links the height of the light with the length of the shadow"},
+        {"name":"distance","title":"Links distance and size of a shadow on a wall"},
+        {"name":"ratio","title":"Works out heights from shadows"}
+      ],
+      "questions": [
+        {
+          "name": "longest",
+          "groups": ["height"],
+          "ask": {
+            "form": "one",
+            "prompt": "When is the shadow of a tree longest?",
+            "options": ["just before sunset","exactly at midday","in mid-afternoon"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"exactly at midday","loses":{"height":80}},{"answer":"in mid-afternoon","loses":{"height":50}}]
+        },
+        {
+          "name": "sun-climbs",
+          "groups": ["height"],
+          "ask": {
+            "form": "one",
+            "prompt": "The Sun climbs higher in the morning. What does the shadow of a post do?",
+            "options": ["It gets shorter","It gets longer","It stays the same"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"It gets longer","loses":{"height":80}},{"answer":"It stays the same","loses":{"height":70}}]
+        },
+        {
+          "name": "hand",
+          "groups": ["distance"],
+          "covers": {"straight/ray":40},
+          "ask": {
+            "form": "one",
+            "prompt": "You hold your hand between a lamp and the wall and move it towards the lamp. What does its shadow do?",
+            "options": ["It gets larger","It gets smaller","It keeps its size"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"It gets smaller","loses":{"distance":80}},{"answer":"It keeps its size","loses":{"distance":60}}]
+        },
+        {
+          "name": "paper-rabbit",
+          "groups": ["distance"],
+          "covers": {"straight/ray":50},
+          "ask": {
+            "form": "number",
+            "prompt": "A tiny lamp stands 3 m from a wall. A paper rabbit, 10 cm high, stands 1 m from the lamp. How high is its shadow on the wall?",
+            "answers": ["30"],
+            "unit": "cm",
+            "explanation": "At three times the distance the same rays are three times as far apart: 3 · 10 cm."
+          },
+          "mistakes": [{"answer":10,"loses":{"distance":80}},{"answer":20,"loses":{"distance":50}}]
+        },
+        {
+          "name": "church-tower",
+          "groups": ["ratio"],
+          "ask": {
+            "form": "number",
+            "prompt": "A 1 m stick casts a 2 m shadow. At the same moment a church tower casts a 60 m shadow. How high is the tower?",
+            "answers": ["30"],
+            "unit": "m"
+          },
+          "mistakes": [{"answer":120,"loses":{"ratio":80}},{"answer":59,"loses":{"ratio":70}}]
+        },
+        {
+          "name": "why-the-same-moment",
+          "groups": ["ratio"],
+          "covers": {"height":50},
+          "ask": {
+            "form": "one",
+            "prompt": "Why must you measure both shadows at the same moment?",
+            "options": ["Because the Sun moves on","Because the tower sways","Because shadows fade away"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"Because the tower sways","loses":{"ratio":60}},{"answer":"Because shadows fade away","loses":{"ratio":50}}]
+        }
+      ],
+      "rests": [{"on":"lex:shadow","role":"explains"}]
+    },
+    {
+      "name": "soft",
+      "title": "Soft and sharp shadows",
+      "minutes": 5,
+      "slides": [
+        {
+          "name": "core-and-half",
+          "text": "A wide lamp shines from many points. Where you can see **none** of them, lies the dark [[core shadow|lex:core-shadow]]. Where you can see only **some**, lies the lighter half shadow.",
+          "drawing": {
+            "alt": "A wide lamp, a ball and a wall. Where no ray arrives, lies the core shadow; above and below it, where only part of the lamp is seen, the half shadow.",
+            "size": [340,220],
+            "elements": [
+              {"type":"rect","x":24,"y":90,"w":12,"h":40,"fill":"warn"},
+              {"type":"text","x":20,"y":72,"text":"wide lamp","size":15,"anchor":"start","fill":"ink"},
+              {"type":"circle","x":160,"y":110,"r":30,"fill":"accent/70","stroke":"accent"},
+              {"type":"text","x":160,"y":178,"text":"ball","size":15,"anchor":"middle","fill":"ink"},
+              {"type":"line","x":36,"y":90,"x2":280,"y2":70,"stroke":"warn","width":1.5},
+              {"type":"line","x":36,"y":130,"x2":280,"y2":150,"stroke":"warn","width":1.5},
+              {"type":"line","x":36,"y":90,"x2":280,"y2":193.5,"stroke":"muted","width":1.5},
+              {"type":"line","x":36,"y":130,"x2":280,"y2":26.5,"stroke":"muted","width":1.5},
+              {"type":"rect","x":280,"y":26.5,"w":9,"h":43.5,"fill":"muted/50"},
+              {"type":"rect","x":280,"y":70,"w":9,"h":80,"fill":"ink"},
+              {"type":"rect","x":280,"y":150,"w":9,"h":43.5,"fill":"muted/50"},
+              {"type":"text","x":298,"y":52,"text":"half","size":15,"anchor":"start","fill":"ink"},
+              {"type":"text","x":298,"y":114,"text":"core","size":15,"anchor":"start","fill":"ink"},
+              {"type":"text","x":298,"y":176,"text":"half","size":15,"anchor":"start","fill":"ink"}
+            ]
+          }
+        },
+        {
+          "name": "tiny-and-wide",
+          "text": "A tiny lamp gives sharp shadows, a wide one gives soft ones. And the nearer the thing is to the wall, the sharper the edge."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-shadow",
+          "needs": ["shadow"],
+          "slides": [
+            {
+              "name": "fading-edge",
+              "text": "Look at the shadow of a table under a wide lamp. In the middle it is dark, at the edge it fades. Why is there no clear line?"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {"name":"core","title":"Tells core shadow and half shadow apart"},
+        {"name":"view","title":"Says how much of the lamp you see from within a shadow"},
+        {"name":"size","title":"Links the size of the lamp with the edge of the shadow"}
+      ],
+      "questions": [
+        {
+          "name": "how-much-light",
+          "groups": ["core"],
+          "covers": {"shadow/missing":60},
+          "ask": {
+            "form": "match",
+            "prompt": "How much light of a wide lamp arrives there?",
+            "left": ["core shadow","half shadow","no shadow"],
+            "right": ["none of its light","some of its light","all of its light"]
+          },
+          "mistakes": [
+            {"answer":["core shadow","some of its light"],"loses":{"core":60}},
+            {"answer":["half shadow","none of its light"],"loses":{"core":60}}
+          ]
+        },
+        {
+          "name": "point-lamp",
+          "groups": ["core"],
+          "ask": {"form":"truefalse","prompt":"A lamp as tiny as a point makes no half shadow.","value":true},
+          "mistakes": [{"answer":false,"loses":{"core":60}}]
+        },
+        {
+          "name": "ant",
+          "groups": ["view"],
+          "ask": {
+            "form": "one",
+            "prompt": "An ant sits in the half shadow of a ball and looks towards the lamp. What does it see?",
+            "options": ["a part of the lamp","the whole of the lamp","nothing of the lamp"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"the whole of the lamp","loses":{"view":70}},{"answer":"nothing of the lamp","loses":{"view":60}}]
+        },
+        {
+          "name": "ant-walks-on",
+          "groups": ["view"],
+          "ask": {
+            "form": "one",
+            "prompt": "The ant walks on into the core shadow. How much of the lamp does it see now?",
+            "options": ["none of it","half of it","all of it"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"half of it","loses":{"view":60}},{"answer":"all of it","loses":{"view":90}}]
+        },
+        {
+          "name": "sharpest",
+          "groups": ["size"],
+          "ask": {
+            "form": "one",
+            "prompt": "Which light gives the sharpest shadow?",
+            "options": ["a tiny bright lamp","a wide paper lamp","a cloudy white sky"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"a wide paper lamp","loses":{"size":60}},{"answer":"a cloudy white sky","loses":{"size":80}}]
+        },
+        {
+          "name": "sharper-hand",
+          "groups": ["size"],
+          "ask": {
+            "form": "one",
+            "prompt": "How do you make the shadow of your hand on the wall sharper?",
+            "options": ["Move the hand to the wall","Move the hand to the lamp","Take a much wider lamp"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"Move the hand to the lamp","loses":{"size":70}},{"answer":"Take a much wider lamp","loses":{"size":80}}]
+        }
+      ],
+      "rests": [{"on":"lex:core-shadow","role":"explains"}]
+    }
+  ]
+}

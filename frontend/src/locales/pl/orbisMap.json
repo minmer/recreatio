@@ -1,0 +1,100 @@
+{
+  "level": {
+    "none": "Jeszcze niezdobyta",
+    "one": "Możesz iść dalej",
+    "two": "Znasz tę wieżę",
+    "three": "Jesteś specjalistą",
+    "fallen": "Ta wieża upadła"
+  },
+  "care": {
+    "due": {
+      "one": "{count} wieża do powtórki",
+      "few": "{count} wieże do powtórki",
+      "many": "{count} wież do powtórki",
+      "other": "{count} wieże do powtórki"
+    },
+    "warn": {
+      "one": "{count} wieża się chwieje",
+      "few": "{count} wieże się chwieją",
+      "many": "{count} wież się chwieje",
+      "other": "{count} wieże się chwieją"
+    },
+    "fallen": {
+      "one": "{count} wieża upadła",
+      "few": "{count} wieże upadły",
+      "many": "{count} wież upadło",
+      "other": "{count} wieże upadły"
+    },
+    "thousands": "{n} tys."
+  },
+  "panel": {
+    "close": "Zamknij",
+    "won": "Zdobyte wieże: {won} z {count}",
+    "empty": "Nie ma tu jeszcze wież.",
+    "learn": "Ucz się tego",
+    "conquer": "Zdobywaj",
+    "repeat": "Powtórz",
+    "repeatCount": {
+      "one": "Powtórz ({count} pytanie)",
+      "few": "Powtórz ({count} pytania)",
+      "many": "Powtórz ({count} pytań)",
+      "other": "Powtórz ({count} pytania)"
+    },
+    "more": "Więcej",
+    "moreOf": "Więcej: {name}",
+    "show": "Pokaż na mapie",
+    "open": "Otwórz wieżę",
+    "ask": "Od razu mnie zapytaj",
+    "goal": "Ustaw jako cel",
+    "towerDue": "Czas powtórzyć",
+    "towerWarn": "Chwieje się: wkrótce powtórz",
+    "missing": "Najpierw potrzebne",
+    "andMore": "i jeszcze {count}",
+    "above": "Co się na niej opiera ({count})",
+    "aboveHead": "Opiera się na niej",
+    "manyDue": "ponad {count} czeka, najpierw te najbardziej pomocne"
+  },
+  "head": {
+    "more": "Więcej o tym świecie",
+    "tree": "Moje cele (drzewo)",
+    "author": "Edytuj ten świat",
+    "legend": "Co znaczą znaki",
+    "light": "Światło mapy",
+    "lightDay": "Według pory dnia",
+    "lightLight": "Jasne",
+    "lightDark": "Ciemne"
+  },
+  "legend": {
+    "due": "Czas powtórzyć",
+    "warn": "Chwieje się: wkrótce powtórz",
+    "fallen": "Upadła",
+    "steps": "Łuki wokół wieży: jeden, dwa lub trzy; przy trzech jest gwiazda."
+  },
+  "canvas": {
+    "label": "Mapa świata {world}. Strzałki przesuwają, plus i minus przybliżają, Tab przechodzi po tym, co widać.",
+    "sight": "Widoczne",
+    "nearer": "Bliżej",
+    "further": "Dalej",
+    "whole": "Cały świat"
+  },
+  "empty": {
+    "text": "Ten świat nie ma jeszcze wież.",
+    "add": "Dodaj treść"
+  },
+  "page": {
+    "opening": "Otwieranie świata…",
+    "again": "Spróbuj ponownie",
+    "back": "Wszystkie światy",
+    "authorSoon": "Edycja tego świata jest w budowie.",
+    "toMap": "Wróć do mapy"
+  },
+  "along": {
+    "text": {
+      "one": "{count} odpowiedź sprzed zalogowania jest jeszcze w tej przeglądarce.",
+      "few": "{count} odpowiedzi sprzed zalogowania są jeszcze w tej przeglądarce.",
+      "many": "{count} odpowiedzi sprzed zalogowania jest jeszcze w tej przeglądarce.",
+      "other": "{count} odpowiedzi sprzed zalogowania są jeszcze w tej przeglądarce."
+    },
+    "take": "Przenieś do konta"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "trouble": "Das hat nicht geklappt. Deine Antworten sind sicher.",
+  "waiting": { "one": "{count} Antwort liegt auf diesem Gerät und wird später gesendet.", "other": "{count} Antworten liegen auf diesem Gerät und werden später gesendet." },
+  "back": { "map": "Karte", "tower": "Turm", "tree": "Meine Ziele" },
+  "tower": {
+    "inside": "Was in diesem Turm steckt",
+    "learn": "Lernen",
+    "show": "Zeig, was du weißt",
+    "refresh": "Auffrischen",
+    "refreshCount": { "one": "Auffrischen ({count} Frage)", "other": "Auffrischen ({count} Fragen)" },
+    "goal": "Als Ziel setzen",
+    "fallen": "Es ist eine Weile her. Frisch ihn auf, dann steht er wieder.",
+    "missing": "Das hilft, wenn du es vorher kennst",
+    "open": "Nichts ist gesperrt: Du kannst auch hier weitermachen."
+  },
+  "group": {
+    "is": { "secure": "Sicher", "due": "Zum Wiederholen", "unknown": "Noch nicht gekonnt" },
+    "count": {
+      "secure": { "one": "{count} sicher", "other": "{count} sicher" },
+      "due": { "one": "{count} zum Wiederholen", "other": "{count} zum Wiederholen" },
+      "unknown": { "one": "{count} noch nicht gekonnt", "other": "{count} noch nicht gekonnt" }
+    }
+  },
+  "slides": { "role": "Erklärung", "count": "{at} von {all}", "practise": "Eine Frage probieren", "done": "Fertig gelesen" },
+  "practice": { "count": "Übung {at} von {all}", "says": "Nur für dich: Diese Antworten zählen nicht für die Eroberung des Turms.", "skip": "Übung überspringen" },
+  "ready": { "title": "Bereit, wenn du es bist", "says": "Zeig, was du über {tower} weißt.", "later": "Ein andermal" },
+  "bridge": {
+    "to": "Brücke zu {tower}",
+    "offer": "Eine kurze Brücke: wie das mit {tower} zusammenhängt.",
+    "read": "Lesen",
+    "again": "Brücke zu {tower}",
+    "done": "Zurück zum Turm"
+  },
+  "question": {
+    "unknown": "Weiß ich nicht",
+    "cannot": "Diese Frage kann hier noch nicht gestellt werden.",
+    "notSaved": "Die Antwort ist noch nicht gespeichert."
+  },
+  "gains": {
+    "won": "{tower}: {level}",
+    "secure": { "one": "{count} weiteres Thema sitzt sicher", "other": "{count} weitere Themen sitzen sicher" },
+    "stronger": { "one": "{count} Thema ist stärker geworden", "other": "{count} Themen sind stärker geworden" }
+  },
+  "run": {
+    "tower": "Zeig, was du weißt",
+    "arena": "Arena",
+    "repeat": "Wiederholung",
+    "left": { "one": "Noch {count} Frage, wenn sie stimmt", "other": "Noch {count} Fragen, wenn alle stimmen" },
+    "ifAllRight": { "one": "{count} Frage, wenn sie stimmt", "other": "{count} Fragen, wenn alles stimmt" },
+    "repeatSays": "Zuerst kommt, was am meisten zurückbringt.",
+    "start": "Los",
+    "nothingDue": "Nichts ist fällig",
+    "nothingDueSays": "Was du gelernt hast, sitzt im Moment sicher."
+  },
+  "arena": {
+    "strengthens": "Eine richtige Antwort stärkt {groups} in {towers}",
+    "groups": { "one": "{count} Thema", "other": "{count} Themen" },
+    "towers": { "one": "{count} Turm", "other": "{count} Türmen" }
+  },
+  "end": {
+    "tower": "Das war die letzte Frage",
+    "arena": "Die Runde ist vorbei",
+    "repeat": "Wiederholung geschafft",
+    "wonOf": { "one": "{won} von {count} Turm gehört dir.", "other": "{won} von {count} Türmen gehören dir." },
+    "nothing": "Hier gab es nichts zu fragen.",
+    "right": "{right} von {of} richtig",
+    "new": "neu",
+    "secureUntil": "Sicher bis {date}",
+    "partly": "{right} von {of} sicher, der Rest ein andermal",
+    "rest": { "one": "Den Rest wiederholen ({count} Frage)", "other": "Den Rest wiederholen ({count} Fragen)" },
+    "toTower": "Zurück zum Turm",
+    "toTree": "Weiter",
+    "toMap": "Zurück zur Karte"
+  }
+}

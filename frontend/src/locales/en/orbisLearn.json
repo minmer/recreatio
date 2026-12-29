@@ -1,0 +1,75 @@
+{
+  "trouble": "That did not work. Your answers are safe.",
+  "waiting": { "one": "{count} answer is kept on this device and will be sent later.", "other": "{count} answers are kept on this device and will be sent later." },
+  "back": { "map": "Map", "tower": "Tower", "tree": "My goals" },
+  "tower": {
+    "inside": "What this tower holds",
+    "learn": "Learn it",
+    "show": "Show what you know",
+    "refresh": "Refresh it",
+    "refreshCount": { "one": "Refresh it ({count} question)", "other": "Refresh it ({count} questions)" },
+    "goal": "Set as a goal",
+    "fallen": "It has been a while. Refresh it, and it stands again.",
+    "missing": "It helps to know these first",
+    "open": "Nothing is locked: you can also go on here."
+  },
+  "group": {
+    "is": { "secure": "Secure", "due": "Due for repetition", "unknown": "Not yet known" },
+    "count": {
+      "secure": { "one": "{count} secure", "other": "{count} secure" },
+      "due": { "one": "{count} due", "other": "{count} due" },
+      "unknown": { "one": "{count} not yet known", "other": "{count} not yet known" }
+    }
+  },
+  "slides": { "role": "explanation", "count": "{at} of {all}", "practise": "Try a question", "done": "Done reading" },
+  "practice": { "count": "Practice {at} of {all}", "says": "Just for you: these answers do not count for winning the tower.", "skip": "Skip the practice" },
+  "ready": { "title": "Ready when you are", "says": "Show what you know about {tower}.", "later": "Another time" },
+  "bridge": {
+    "to": "Bridge to {tower}",
+    "offer": "A short bridge: how this connects to {tower}.",
+    "read": "Read it",
+    "again": "Bridge to {tower}",
+    "done": "Back to the tower"
+  },
+  "question": {
+    "unknown": "I don't know",
+    "cannot": "This question cannot be asked here yet.",
+    "notSaved": "The answer is not saved yet."
+  },
+  "gains": {
+    "won": "{tower}: {level}",
+    "secure": { "one": "{count} more topic is secure", "other": "{count} more topics are secure" },
+    "stronger": { "one": "{count} topic got stronger", "other": "{count} topics got stronger" }
+  },
+  "run": {
+    "tower": "Show what you know",
+    "arena": "Arena",
+    "repeat": "Repetition",
+    "left": { "one": "{count} question left if it is right", "other": "{count} questions left if all are right" },
+    "ifAllRight": { "one": "{count} question if it is right", "other": "{count} questions if everything is right" },
+    "repeatSays": "What brings back the most comes first.",
+    "start": "Start",
+    "nothingDue": "Nothing is due",
+    "nothingDueSays": "What you have learned is secure for now."
+  },
+  "arena": {
+    "strengthens": "A right answer strengthens {groups} in {towers}",
+    "groups": { "one": "{count} topic", "other": "{count} topics" },
+    "towers": { "one": "{count} tower", "other": "{count} towers" }
+  },
+  "end": {
+    "tower": "That was the last question",
+    "arena": "The round is over",
+    "repeat": "Repetition done",
+    "wonOf": { "one": "{won} of {count} tower is yours.", "other": "{won} of {count} towers are yours." },
+    "nothing": "There was nothing to ask here.",
+    "right": "{right} of {of} right",
+    "new": "new",
+    "secureUntil": "Secure until {date}",
+    "partly": "{right} of {of} secure, the rest another time",
+    "rest": { "one": "Repeat the rest ({count} question)", "other": "Repeat the rest ({count} questions)" },
+    "toTower": "Back to the tower",
+    "toTree": "Go on",
+    "toMap": "Back to the map"
+  }
+}

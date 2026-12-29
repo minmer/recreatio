@@ -1,0 +1,84 @@
+/**
+ * ORBIS — ONE OPENED WORLD and the addresses below it, `#/workspace/cogita/orbis/<world>/…`:
+ *
+ *   ``                  the map            `region/<id>`, `at/<tower>`   the map with that one chosen
+ *   `tower/<id>`        the tower's page   `tower/<id>/ask`              its questions
+ *   `arena/<region>`    the arena          `repeat[/<tower or region>]`  repetition
+ *   `tree`              goals              `author/…`                    the author's side
+ */
+
+import { lazy, Suspense, useCallback, useEffect } from 'react';
+
+import { useT } from '../../core/i18n';
+import { useMe, useWho } from '../../core/me';
+import { partPath } from '../../routes';
+import { useCrumbs } from '../../shell/crumbTrail';
+import { Loading } from '../../ui/Loading';
+import type { LayerId } from '../core/types';
+import { useSession } from '../run/useSession';
+import { MapScreen } from './map/MapScreen';
+import type { Thing } from './map/MapCanvas';
+import { worldOpened } from './opened';
+import { wordsOf } from './wordsOf';
+import './orbis.css';
+
+const TowerPageView = lazy(() => import('./learn/TowerPageView'));
+const RunView = lazy(() => import('./learn/RunView'));
+const TreeView = lazy(() => import('./tree/TreeView'));
+const AuthorView = lazy(() => import('./author/AuthorView'));
+
+export default function OrbisPage({ layer, trail }: { readonly layer: LayerId; readonly trail: readonly string[] }) {
+  const t = useT();
+  const who = useWho();
+  const me = useMe(who);
+  /* `undefined` while it is looked up; `null`: nobody, or a closed key — what is public still opens. */
+  const ring = who === undefined || me === undefined ? undefined : me?.ring ?? null;
+  const { session, trouble, again } = useSession(ring, layer);
+
+  const title = session === null ? null : wordsOf(session.world.title, t.lang, session.world.language);
+  useCrumbs(title === null ? [] : [{ label: title, href: trail.length === 0 || trail[0] === 'region' || trail[0] === 'at' ? null : partPath('orbis', layer) }]);
+  useEffect(() => { if (session !== null) worldOpened(layer); }, [session, layer]);
+
+  /** An address below this world: `tower/<id>`, `tree`, `` (the map). */
+  const go = useCallback((path: string) => { window.location.hash = partPath('orbis', layer, ...path.split('/')); }, [layer]);
+  const open = useCallback((...steps: readonly string[]) => { window.location.hash = partPath('orbis', layer, ...steps); }, [layer]);
+  /* What is chosen on the map stands in the address, without a step of its own in the history. */
+  const mirror = useCallback((thing: Thing | null) => {
+    const to = thing === null ? partPath('orbis', layer) : partPath('orbis', layer, thing.kind === 'region' ? 'region' : 'at', thing.id);
+    window.history.replaceState(window.history.state, '', to);
+  }, [layer]);
+
+  if (session === null) {
+    return (
+      <div className="wk-narrow ui-page">
+        {trouble === null ? (
+          <>
+            <p className="wk-note" role="status">{t('orbisMap.page.opening')}</p>
+            <Loading />
+          </>
+        ) : (
+          <>
+            <p className="wk-error" role="alert">{trouble.text}</p>
+            <div className="wk-actions">
+              {trouble.again && <button type="button" className="wk-btn orb-main-action" onClick={again}>{t('orbisMap.page.again')}</button>}
+              <a className="wk-link-btn orb-back" href={partPath('orbis')}>{t('orbisMap.page.back')}</a>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  const [first, second, third] = trail;
+  const view = first === 'tower' && second !== undefined
+    ? third === 'ask' ? <RunView session={session} run={{ kind: 'tower', at: second }} go={go} /> : <TowerPageView session={session} tower={second} go={go} />
+    : first === 'arena' && second !== undefined ? <RunView session={session} run={{ kind: 'arena', at: second }} go={go} />
+    : first === 'repeat' ? <RunView session={session} run={{ kind: 'repeat', at: third ?? null, of: second === 'tower' ? 'tower' : 'region' }} go={go} />
+    : first === 'tree' ? <TreeView session={session} go={go} />
+    : first === 'author' ? <AuthorView session={session} trail={trail.slice(1)} go={go} />
+    : null;
+  if (view !== null) return <Suspense fallback={<Loading />}>{view}</Suspense>;
+
+  const linked: Thing | null = (first === 'region' || first === 'at') && second !== undefined ? { kind: first === 'region' ? 'region' : 'tower', id: second } : null;
+  return <MapScreen session={session} linked={linked} open={open} mirror={mirror} />;
+}

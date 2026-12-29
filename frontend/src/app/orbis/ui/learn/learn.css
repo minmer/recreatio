@@ -1,0 +1,71 @@
+/* ORBIS — the learning screens: one column, one task, large targets. Nothing here moves (ui/moves.css does, where a rule asks). */
+
+.orl { display: grid; gap: var(--wk-space-4); width: 100%; max-width: 44rem; min-width: 0; margin-inline: auto; align-content: start; }
+.orl.is-wide { max-width: 64rem; }
+.orl > * { min-width: 0; }
+.orl h1, .orl h2, .orl h3 { margin: 0; overflow-wrap: anywhere; }
+.orl h1:focus, .orl h2:focus, .orl-slides:focus, .orl-q:focus { outline: none; }
+.orl-slides:focus-visible .orl-slide { border-color: var(--wk-accent); }
+.orl .wk-btn, .orl .ui-more { min-height: 2.75rem; white-space: normal; }
+.orl .wk-link-btn { display: inline-flex; align-items: center; gap: var(--wk-space-1); min-height: 2.75rem; margin-block: 0; }
+.orl .wk-link-btn svg { width: 1.1rem; height: 1.1rem; flex: none; }
+
+.orl-top { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2) var(--wk-space-4); flex-wrap: wrap; }
+.orl-aside { color: var(--wk-muted); font-size: var(--wk-text-sm); overflow-wrap: anywhere; }
+
+.orl-tower, .orl-end, .orl-run, .orl-slides { display: grid; gap: var(--wk-space-5); min-width: 0; }
+.orl-run { gap: var(--wk-space-3); }
+.orl-tower > *, .orl-end > *, .orl-run > *, .orl-slides > * { min-width: 0; }
+.orl-tower section { display: grid; gap: var(--wk-space-2); }
+.orl-head { display: grid; gap: var(--wk-space-2); }
+.orl-level { display: flex; align-items: center; gap: var(--wk-space-2); margin: 0; flex-wrap: wrap; }
+.orl-star { color: var(--wk-warn); font-size: var(--wk-text-xl); line-height: 1; }
+.orl-lede { margin: 0; color: var(--wk-ink-2); }
+
+.orl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-3); }
+.orl-main { min-width: 12rem; }
+@media (max-width: 30rem) { .orl-actions .orl-main { flex: 1 1 100%; } }
+
+.orl-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.orl-list:empty { display: none; }
+.orl-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-3); padding: var(--wk-space-3) var(--wk-space-4); }
+.orl-row + .orl-row { border-top: 1px solid var(--wk-line); }
+.orl-row-name { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.orl-row-said { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
+.orl-quiet { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.orl-sign { width: 1.2rem; text-align: center; font-weight: 700; }
+.orl-row.is-secure .orl-sign { color: var(--wk-ok); }
+.orl-row.is-due .orl-sign { color: var(--wk-warn); }
+.orl-row.is-unknown .orl-sign { color: var(--wk-muted); }
+
+.orl-missing { padding: var(--wk-space-3) var(--wk-space-4); border-left: 3px solid var(--wk-accent); background: var(--wk-accent-soft); border-radius: var(--wk-radius-sm); }
+.orl-missing ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-2) var(--wk-space-4); }
+.orl .orl-bridge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-3); padding: var(--wk-space-3) var(--wk-space-4); border: 1px dashed var(--wk-line-strong); border-radius: var(--wk-radius); }
+.orl-bridge p { margin: 0; flex: 1 1 14rem; }
+
+.orl-left, .orl-influence, .orl-note { margin: 0; text-align: center; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.orl-influence { color: var(--wk-ink-2); font-weight: 600; }
+.orl-gains { margin: 0; min-height: 1.55em; text-align: center; font-size: var(--wk-text-sm); color: var(--wk-ok); font-weight: 600; }
+.orl-waiting { text-align: center; }
+.orl-q { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.orl-q .cg-face { width: 100%; box-sizing: border-box; min-width: 0; }
+.orl-dunno, .orl-skip, .orl-after { display: flex; justify-content: center; }
+@media (max-width: 30rem) { .orl-after .orl-main { flex: 1; } }
+/* After the answer: the options keep their marks, the word about it is one quiet line, then why. */
+.orl-q.is-answered .cg-answer .wk-btn:disabled { display: none; }
+.orl-q .cg-face .cg-verdict { padding: 0; border: 0; background: none; font-size: var(--wk-text-sm); }
+.orl-q .cg-face .cg-explanation { text-align: left; overflow-wrap: anywhere; }
+.orl-q .cg-face .cg-explanation:focus { outline: none; }
+.orl-q .cg-face .cg-explanation:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: var(--wk-space-1); }
+/* A right answer in the arena and in a repetition goes straight on: nothing to read flashes by. */
+.orl-q.is-right:not(.is-explaining) .cg-explanation { display: none; }
+.orl-q:has(.cg-verdict) .orl-dunno { display: none; }
+.orl-trouble { display: grid; justify-items: start; gap: var(--wk-space-3); }
+.orl-arena { height: 13rem; min-width: 0; --cg-arena-h: 13rem; }
+@media (max-height: 40rem), (max-width: 30rem) { .orl-arena { height: 9rem; --cg-arena-h: 9rem; } }
+
+.orl-progress { display: flex; align-items: center; gap: var(--wk-space-3); color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.orl-progress progress { flex: 1; min-width: 0; height: 0.375rem; accent-color: var(--wk-accent); }
+.orl-slide { min-height: 16rem; padding: var(--wk-space-5); background: var(--wk-surface); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); font-size: var(--wk-text-lg); line-height: 1.6; overflow-x: auto; }
+@media (max-width: 30rem) { .orl-slide { padding: var(--wk-space-4); font-size: var(--wk-text-md); } }
+.orl-step { display: flex; justify-content: space-between; gap: var(--wk-space-3); }

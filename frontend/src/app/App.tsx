@@ -292,8 +292,9 @@ export function App() {
   useEffect(() => {
     if (whoId === null || cut) return;
     void import('./core/idb').then(async ({ idbKeys }) => {
-      if ((await idbKeys('outbox', 'r:')).length === 0) return;
-      await (await import('./cogita/learn')).flushWaiting();
+      if ((await idbKeys('outbox', 'r:')).length > 0) await (await import('./cogita/learn')).flushWaiting();
+      /* 2026-12-29 — the waiting answers of Orbis lie under a prefix of their own. */
+      if ((await idbKeys('outbox', 'orbis:r:')).length > 0) await (await import('./orbis/store/learner')).flushWaitingOrbis();
     }).catch(() => undefined);
   }, [whoId, cut]);
 

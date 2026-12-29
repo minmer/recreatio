@@ -1,0 +1,107 @@
+/* ORBIS — the start page and the map. The map fills what the frame leaves; the panel stands beside it, on a phone it comes from
+   below and leaves the map above it. Nothing here moves. */
+
+/* -- The map ------------------------------------------------------------------------------------------- */
+
+.wk-app .wk-main:has(.orb-screen) { padding-bottom: var(--wk-space-3); }
+.orb-screen {
+  width: 100%;
+  display: flex; flex-direction: column; gap: var(--wk-space-3); min-width: 0;
+  height: calc(100vh - var(--orb-taken, 8rem) - var(--wk-space-4));
+  height: calc(100dvh - var(--orb-taken, 8rem) - var(--wk-space-4));
+  min-height: 22rem;
+}
+.orb-screen > .ui-head { flex: none; margin: 0; }
+.orb-screen .ui-head .wk-btn, .orb-screen .ui-head .ui-more { min-height: 2.75rem; }
+.orb-screen .ui-head .ui-more { min-width: 2.75rem; }
+.orb-trouble { flex: none; margin: 0; }
+.orb-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); }
+.orb-map { position: absolute; inset: 0; }
+.orb-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; }
+.orb-canvas:active { cursor: grabbing; }
+.orb-canvas:focus-visible { outline: 3px solid var(--wk-accent); outline-offset: -3px; }
+
+/* The list of what is in sight: there for screen readers and the Tab key, shown by the ring on the map. */
+.orb-sight { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; list-style: none; }
+
+.orb-tools { position: absolute; top: var(--wk-space-2); right: var(--wk-space-2); display: grid; gap: var(--wk-space-2); }
+.orb-stage:has(.orb-panel) .orb-tools { right: calc(22.5rem + var(--wk-space-2)); }
+.orb-tool {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; cursor: pointer;
+  color: var(--wk-ink); background: var(--wk-surface); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); box-shadow: var(--wk-shadow-pop);
+}
+.orb-tool svg { width: 1.25rem; height: 1.25rem; }
+.orb-tool:focus-visible { outline: 3px solid var(--wk-accent); outline-offset: 2px; }
+
+.orb-legend {
+  position: absolute; left: var(--wk-space-2); bottom: var(--wk-space-2); max-width: 17rem; padding: var(--wk-space-3);
+  background: var(--wk-surface); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); font-size: var(--wk-text-sm);
+}
+.orb-legend ul, .orb-care, .orb-needs ul { list-style: none; margin: 0; padding: 0; }
+.orb-legend li, .orb-care li { display: flex; align-items: center; gap: var(--wk-space-2); }
+
+/* The signs of the map: a clock, a triangle, a crossed square. */
+.orb-sign { flex: none; width: 0.875rem; height: 0.875rem; }
+.orb-sign.is-due { border-radius: 50%; background: linear-gradient(currentColor, currentColor) 50% 25% / 2px 45% no-repeat, linear-gradient(currentColor, currentColor) 70% 50% / 40% 2px no-repeat, oklch(0.76 0.15 68); color: #fff; }
+.orb-sign.is-warn { background: oklch(0.6 0.19 27); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.orb-sign.is-fallen { background: linear-gradient(45deg, transparent 43%, var(--wk-surface) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--wk-surface) 43% 57%, transparent 57%), var(--wk-muted); }
+
+/* -- The panel ----------------------------------------------------------------------------------------- */
+
+.orb-panel {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 22.5rem; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: var(--wk-space-3); padding: var(--wk-space-4);
+  background: var(--wk-surface); border-left: 1px solid var(--wk-line);
+}
+.orb-panel > * { flex: none; margin: 0; }
+.orb-close { position: absolute; top: var(--wk-space-2); right: var(--wk-space-2); width: 2.75rem; height: 2.75rem; }
+.orb-panel-head { display: grid; gap: var(--wk-space-1); padding-right: 2.75rem; justify-items: start; }
+.orb-panel-title { margin: 0; overflow-wrap: anywhere; }
+.orb-panel-question, .orb-panel-count { margin: 0; color: var(--wk-muted); }
+.orb-progress { display: block; width: 100%; height: 0.5rem; accent-color: var(--wk-ok); }
+.orb-care { display: grid; gap: var(--wk-space-1); }
+.orb-level { display: flex; align-items: center; gap: var(--wk-space-2); font-size: var(--wk-text-lg); }
+.orb-star { color: var(--wk-accent); }
+.orb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.orb-actions .wk-btn { min-height: 2.75rem; }
+.orb-actions .orb-main { flex: 1 1 8rem; justify-content: center; }
+.orb-where, .orb-need { min-width: 2.75rem; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; background: none; border: 0; cursor: pointer; font: inherit; text-align: left; color: var(--wk-accent); }
+.orb-where { font-size: var(--wk-text-sm); margin-block: -0.75rem; }
+.orb-needs-head { margin: 0; font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-muted); }
+.orb-above summary { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; }
+
+@media (max-width: 43.75rem) {
+  .orb-screen { gap: var(--wk-space-2); }
+  .orb-panel { top: auto; left: 0; width: auto; max-height: 56%; border-left: 0; border-top: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg) var(--wk-radius-lg) 0 0; box-shadow: var(--wk-shadow-pop); gap: var(--wk-space-2); padding: var(--wk-space-3) var(--wk-space-4); }
+  .orb-stage:has(.orb-panel) .orb-tools { right: var(--wk-space-2); }
+  .orb-stage:has(.orb-panel) .orb-tools .orb-tool:last-child { display: none; }
+}
+
+/* -- The start page ------------------------------------------------------------------------------------ */
+
+.orb-worlds { list-style: none; margin: 0; padding: 0; }
+.orb-world { display: flex; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.orb-world > a { flex: 1; min-width: 0; min-height: 3rem; }
+.orb-world .ui-more { flex: none; width: 2.75rem; height: 2.75rem; margin-right: var(--wk-space-2); }
+.orb-head .wk-btn, .orb-head .ui-more, .orb-main-action, .orb-form .wk-btn, .orb-form input, .orb-form select { min-height: 2.75rem; }
+.orb-head .ui-more { min-width: 2.75rem; }
+.orb-main-action { justify-self: start; }
+.orb-back { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.orb-world + .orb-world { border-top: 1px solid var(--wk-line); }
+.orb-worlds > .orb-world > .wk-line { border-top: 0; }
+.orb-say { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); list-style: none; }
+
+/* A large number of questions is not said: a quiet line instead. */
+.orb-repeat { display: inline-grid; gap: var(--wk-space-1); justify-items: start; }
+.orb-repeat .orb-say { max-width: 20rem; }
+.orb-actions .orb-repeat.orb-main { flex: 1 1 8rem; justify-items: stretch; }
+
+/* On a phone "…" stands in the row of the title, which may wrap beside it; a main action comes below. */
+@media (max-width: 43.75rem) {
+  .orb-screen > .ui-head, .orb-head > .ui-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--wk-space-2) var(--wk-space-3); }
+  .orb-screen > .ui-head > .ui-head-actions, .orb-head > .ui-head > .ui-head-actions { display: contents; }
+  .orb-screen > .ui-head > .ui-head-text, .orb-head > .ui-head > .ui-head-text { grid-column: 1; grid-row: 1; overflow-wrap: anywhere; }
+  .orb-screen > .ui-head .ui-more, .orb-head > .ui-head .ui-more { grid-column: 2; grid-row: 1; }
+  .orb-screen > .ui-head .ui-head-actions > :not(.ui-more) { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+}
+.orb-screen > .ui-head > .ui-head-actions { align-items: flex-start; }

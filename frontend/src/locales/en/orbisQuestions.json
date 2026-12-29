@@ -1,0 +1,36 @@
+{
+  "fault": {
+    "unknownForm": "There is no question form “{form}”.",
+    "flash": "“Turn the card” cannot be used in Orbis: the learner would judge the answer alone.",
+    "code": "Code questions open as a laboratory, which Orbis does not have yet.",
+    "reading": "Tasks on a text passage need a knowledge base; Orbis cannot ask them yet.",
+    "graphicRef": "A drawing named from a knowledge base is not available: write the drawing into the question.",
+    "sceneTask": "Tasks on a scene are laboratories, which Orbis does not have yet.",
+    "show": "Orbis asks all pairs at once: remove “show” or split the question.",
+    "drawsEntries": "Parameters that draw entries need a knowledge base.",
+    "sameOption": "Two options have the same text: “{option}”.",
+    "sameSide": "“{text}” stands twice on one side of the pairs.",
+    "noGoal": "The drawing has no goal, so the answer cannot be checked.",
+    "noCard": "This question cannot be asked. Check its answer.",
+    "languagesDiffer": "The languages do not have the same number of entries or gaps."
+  },
+  "mistake": {
+    "noAnswer": "The question has no right answer yet.",
+    "wrongShape": "This wrong answer is not written the way this question form expects.",
+    "isRight": "This answer is in fact right.",
+    "whichGap": "Say which gap (counted from 0, there are {count}).",
+    "notAChoice": "“{text}” is not one of the choices of this gap.",
+    "noOption": "There is no option “{text}”.",
+    "noItem": "There is no element “{text}”.",
+    "notAllItems": "A wrong order names every element once.",
+    "notMissable": "“{text}” is not right, so it cannot be left out by mistake.",
+    "varies": "With parameters the answer changes, so no fixed wrong answer can be named.",
+    "formHasNone": "This question form cannot tell one mistake from another."
+  },
+  "slide": {
+    "pictureOpening": "Opening the picture…",
+    "pictureFailed": "The picture could not be opened.",
+    "drawingBroken": "This drawing cannot be shown.",
+    "unknownSource": "Source not available"
+  }
+}

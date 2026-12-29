@@ -1,0 +1,13 @@
+{
+  "format": "recreatio/orbis-world",
+  "version": 1,
+  "part": "orbis",
+  "collection": "studio",
+  "world": {
+    "title": "Light in Photography",
+    "language": "en",
+    "audience": "People who like to take pictures, with a phone or a camera. They know “Light and Shadow” or learn it along the way.",
+    "viewpoint": "Light as a tool: whoever understands it can choose it."
+  },
+  "regions": [{"name":"photography","in":null,"title":"Light in the picture","question":"How does light make a good picture?"}]
+}

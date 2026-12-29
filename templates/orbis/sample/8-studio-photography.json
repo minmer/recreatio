@@ -1,0 +1,409 @@
+{
+  "format": "recreatio/orbis-region",
+  "version": 1,
+  "part": "orbis",
+  "collection": "studio",
+  "region": {"name":"photography"},
+  "towers": [
+    {
+      "name": "exposure",
+      "title": "Enough light",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "right-amount",
+          "text": "A picture needs the right amount of light. With too little, everything drowns in black. With too much, bright places turn into empty white."
+        },
+        {
+          "name": "three-ways-to-brighter",
+          "text": "**Three ways to a brighter picture**\n\n| You change | Brighter when it is | But then |\n|---|---|---|\n| the opening | wider | less is sharp in depth |\n| the time | longer | movement gets blurred |\n| the sensitivity | higher | the picture gets grainy |"
+        },
+        {
+          "name": "stops",
+          "text": "Twice the time lets in **twice** the light. Photographers count in such doublings and call each one a **stop**."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-seeing",
+          "needs": ["daylight:seeing"],
+          "slides": [{"name":"like-an-eye","text":"A camera sees as your eye does: only with light that comes in."}]
+        }
+      ],
+      "groups": [
+        {"name":"amount","title":"Recognises too much and too little light"},
+        {"name":"ways","title":"Names the three ways to a brighter picture"},
+        {"name":"stops","title":"Reckons with doubled light"}
+      ],
+      "questions": [
+        {
+          "name": "white-sky",
+          "groups": ["amount"],
+          "ask": {
+            "form": "one",
+            "prompt": "In your picture the blue sky is an empty white. What was wrong?",
+            "options": ["It got too much light","It got too little light","It was too far away"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"It got too little light","loses":{"amount":80}},{"answer":"It was too far away","loses":{"amount":50}}]
+        },
+        {
+          "name": "brighter",
+          "groups": ["ways"],
+          "ask": {
+            "form": "many",
+            "prompt": "What makes a picture brighter?",
+            "options": ["a wider opening","a longer time","a higher sensitivity","a larger picture","a sharper focus"],
+            "correct": [0,1,2]
+          },
+          "mistakes": [
+            {"answer":"a larger picture","loses":{"ways":60}},
+            {"answer":"a sharper focus","loses":{"ways":50}},
+            {"answer":{"missed":"a longer time"},"loses":{"ways":30}}
+          ]
+        },
+        {
+          "name": "side-effects",
+          "groups": ["ways"],
+          "ask": {
+            "form": "match",
+            "prompt": "What is the price for the brighter picture?",
+            "left": ["wider opening","longer time","higher sensitivity"],
+            "right": ["less is sharp in depth","movement gets blurred","the picture gets grainy"]
+          },
+          "mistakes": [
+            {"answer":["longer time","the picture gets grainy"],"loses":{"ways":50}},
+            {"answer":["wider opening","movement gets blurred"],"loses":{"ways":50}}
+          ]
+        },
+        {
+          "name": "four-times-as-long",
+          "groups": ["stops"],
+          "ask": {
+            "form": "number",
+            "prompt": "You go from 1/100 second to 1/25 second. How many times as much light comes in?",
+            "answers": ["4"]
+          },
+          "mistakes": [{"answer":2,"loses":{"stops":40}},{"answer":75,"loses":{"stops":80}},{"answer":0.25,"loses":{"stops":60}}]
+        },
+        {
+          "name": "three-stops",
+          "groups": ["stops"],
+          "ask": {
+            "form": "number",
+            "prompt": "With every stop, the light doubles. How many times as much light are three stops?",
+            "answers": ["8"],
+            "explanation": "2 · 2 · 2 = 8."
+          },
+          "mistakes": [{"answer":6,"loses":{"stops":70}},{"answer":3,"loses":{"stops":80}}]
+        }
+      ]
+    },
+    {
+      "name": "soft-light",
+      "title": "Soft light for faces",
+      "minutes": 5,
+      "slides": [
+        {
+          "name": "hard-and-soft",
+          "text": "In hard light, a face has sharp black shadows under nose and eyes. In soft light they fade. What decides is how **large the light looks** from the face."
+        },
+        {
+          "name": "make-it-large",
+          "text": "So make the lamp large: let it shine through a white cloth or against a white wall. Or bring it nearer, because near things look larger."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-soft-shadows",
+          "needs": ["daylight:soft"],
+          "slides": [{"name":"half-shadow-as-a-tool","text":"You know the half shadow. In photography it is a tool."}]
+        }
+      ],
+      "groups": [
+        {"name":"larger","title":"Makes a light source larger"},
+        {"name":"nearer","title":"Links distance and softness"},
+        {"name":"choose","title":"Chooses soft light"}
+      ],
+      "questions": [
+        {
+          "name": "white-cloth",
+          "groups": ["larger"],
+          "covers": {"daylight:soft/size":50},
+          "ask": {
+            "form": "one",
+            "prompt": "What does a white cloth in front of a lamp do?",
+            "options": ["It makes the light source larger","It makes the light itself whiter","It makes the shadows much darker"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"It makes the light itself whiter","loses":{"larger":60}},
+            {"answer":"It makes the shadows much darker","loses":{"larger":80}}
+          ]
+        },
+        {
+          "name": "white-wall",
+          "groups": ["larger"],
+          "covers": {"daylight:mirror/rough":40},
+          "ask": {"form":"truefalse","prompt":"A small flash gives softer light when it shines against a white wall first.","value":true},
+          "mistakes": [{"answer":false,"loses":{"larger":70}}]
+        },
+        {
+          "name": "same-lamp",
+          "groups": ["nearer"],
+          "ask": {
+            "form": "one",
+            "prompt": "The lamp stays the same. How do its shadows on a face get softer?",
+            "options": ["Bring it much nearer","Move it farther away","Turn it up brighter"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"Move it farther away","loses":{"nearer":80}},{"answer":"Turn it up brighter","loses":{"nearer":70}}]
+        },
+        {
+          "name": "huge-sun",
+          "groups": ["nearer"],
+          "covers": {"daylight:soft/size":40},
+          "ask": {
+            "form": "one",
+            "prompt": "The Sun is huge. Why are its shadows still quite sharp?",
+            "options": ["It looks small from so far away","It is much hotter than a lamp","It sends no light to the side"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"It is much hotter than a lamp","loses":{"nearer":60}},
+            {"answer":"It sends no light to the side","loses":{"nearer":60}}
+          ]
+        },
+        {
+          "name": "outdoors",
+          "groups": ["choose"],
+          "covers": {"daylight:soft/size":60},
+          "ask": {
+            "form": "one",
+            "prompt": "Which light is softest for a face outdoors?",
+            "options": ["a sky full of cloud","the bare midday sun","a torch from afar"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"the bare midday sun","loses":{"choose":80}},{"answer":"a torch from afar","loses":{"choose":70}}]
+        }
+      ],
+      "rests": [{"on":"lex:core-shadow","role":"explains"}]
+    },
+    {
+      "name": "backlight",
+      "title": "Against the light",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "black-shape",
+          "text": "When the light is behind a person, the side you see lies in shadow. The camera sets itself for the bright sky, and the person turns black."
+        },
+        {
+          "name": "three-rescues",
+          "text": "Turn the person round. Or brighten the face, with a flash or a white card. Or let in more light and accept a white sky."
+        },
+        {
+          "name": "on-purpose",
+          "text": "Sometimes black is just right. A bare tree before the evening sky needs nothing but its outline."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-shadow",
+          "needs": ["exposure","daylight:shadow"],
+          "slides": [
+            {
+              "name": "friend-at-sunset",
+              "text": "A friend stands before the sunset, and in your picture there is only a black shape."
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {"name":"outline","title":"Explains why somebody turns black"},
+        {"name":"rescue","title":"Names ways to save the face"},
+        {"name":"choose","title":"Chooses light from behind on purpose"}
+      ],
+      "questions": [
+        {
+          "name": "why-black",
+          "groups": ["outline"],
+          "covers": {"daylight:shadow/side":60},
+          "ask": {
+            "form": "one",
+            "prompt": "Why is your friend black in front of the sunset?",
+            "options": ["You see the side in shadow","The sunset takes the colours","The evening air is too dark"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"The sunset takes the colours","loses":{"outline":80}},
+            {"answer":"The evening air is too dark","loses":{"outline":60}}
+          ]
+        },
+        {
+          "name": "what-the-camera-did",
+          "groups": ["outline"],
+          "covers": {"exposure/amount":40},
+          "ask": {
+            "form": "one",
+            "prompt": "For what did the camera set itself in this picture?",
+            "options": ["for the bright sky","for the dark face","for a dark night"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"for the dark face","loses":{"outline":80}},{"answer":"for a dark night","loses":{"outline":50}}]
+        },
+        {
+          "name": "white-card",
+          "groups": ["rescue"],
+          "covers": {"daylight:arrives/things":50},
+          "ask": {
+            "form": "one",
+            "prompt": "How does a white card near the face help?",
+            "options": ["It throws light into the shadow","It hides the sunset from the lens","It soaks up what is too bright"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"It hides the sunset from the lens","loses":{"rescue":60}},
+            {"answer":"It soaks up what is too bright","loses":{"rescue":80}}
+          ]
+        },
+        {
+          "name": "what-helps",
+          "groups": ["rescue"],
+          "covers": {"exposure/ways":40},
+          "ask": {
+            "form": "many",
+            "prompt": "What makes the face visible again?",
+            "options": [
+              "a flash from the front",
+              "a longer exposure time",
+              "turning the friend round",
+              "a shorter exposure time",
+              "three steps to the rear"
+            ],
+            "correct": [0,1,2]
+          },
+          "mistakes": [
+            {"answer":"a shorter exposure time","loses":{"rescue":70}},
+            {"answer":"three steps to the rear","loses":{"rescue":50}},
+            {"answer":{"missed":"a longer exposure time"},"loses":{"rescue":40}}
+          ]
+        },
+        {
+          "name": "good-for",
+          "groups": ["choose"],
+          "ask": {
+            "form": "one",
+            "prompt": "For which picture is light from behind a good choice?",
+            "options": ["the outline of a bare tree","the freckles on a face","the small print on a page"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"the freckles on a face","loses":{"choose":60}},{"answer":"the small print on a page","loses":{"choose":60}}]
+        }
+      ]
+    },
+    {
+      "name": "light-colour",
+      "title": "The colour of light",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "not-all-white",
+          "text": "Candlelight is reddish. The shade under a blue sky is bluish. Your eye gets used to it. The camera records it."
+        },
+        {
+          "name": "white-balance",
+          "text": "**White balance** tells the camera what is to count as white. The camera then weakens the colour of which there is too much."
+        },
+        {
+          "name": "evening-sun",
+          "text": "In the evening, sunlight has a long way through the air. On this way much of the blue is scattered aside. Yellow and red are left."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-colours",
+          "needs": ["exposure","daylight:colours"],
+          "slides": [
+            {
+              "name": "same-shirt",
+              "text": "The same white shirt: yellowish by the candle, bluish in the shade. Which picture is right?"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {"name":"tint","title":"Knows the colour of everyday light"},
+        {"name":"balance","title":"Explains white balance"},
+        {"name":"evening","title":"Explains the colours of the evening sun"}
+      ],
+      "questions": [
+        {
+          "name": "which-tint",
+          "groups": ["tint"],
+          "ask": {
+            "form": "match",
+            "prompt": "Which colour has this light?",
+            "left": ["candle","midday sun","shade under a blue sky"],
+            "right": ["reddish","nearly white","bluish"]
+          },
+          "mistakes": [{"answer":["candle","bluish"],"loses":{"tint":80}},{"answer":["shade under a blue sky","reddish"],"loses":{"tint":70}}]
+        },
+        {
+          "name": "shirt-by-candle",
+          "groups": ["tint"],
+          "covers": {"daylight:arrives/things":30},
+          "ask": {
+            "form": "one",
+            "prompt": "You photograph a white shirt by candlelight, without white balance. How does it look?",
+            "options": ["yellow and reddish","white as in the sun","bluish and rather cold"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"white as in the sun","loses":{"tint":60}},{"answer":"bluish and rather cold","loses":{"tint":80}}]
+        },
+        {
+          "name": "blue-snow",
+          "groups": ["balance"],
+          "covers": {"daylight:colours/mixture":60},
+          "ask": {
+            "form": "one",
+            "prompt": "The snow in your picture is too blue. What should white balance do?",
+            "options": ["weaken the blue","weaken the red","add more light"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"weaken the red","loses":{"balance":80}},{"answer":"add more light","loses":{"balance":60}}]
+        },
+        {
+          "name": "grey-card",
+          "groups": ["balance"],
+          "ask": {
+            "form": "one",
+            "prompt": "Why do photographers first take a picture of a grey card?",
+            "options": ["It shows the colour of the light","It makes the light a little grey","It measures how far away you are"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"It makes the light a little grey","loses":{"balance":60}},
+            {"answer":"It measures how far away you are","loses":{"balance":60}}
+          ]
+        },
+        {
+          "name": "low-sun",
+          "groups": ["evening"],
+          "covers": {"daylight:colours/mixture":50},
+          "ask": {
+            "form": "one",
+            "prompt": "Why does the low evening sun look reddish?",
+            "options": ["Its blue was scattered on the way","It has cooled down since midday","The air has added red light to it"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"It has cooled down since midday","loses":{"evening":60}},
+            {"answer":"The air has added red light to it","loses":{"evening":70}}
+          ]
+        }
+      ],
+      "rests": [{"on":"lex:scattering","role":"explains"}]
+    }
+  ]
+}

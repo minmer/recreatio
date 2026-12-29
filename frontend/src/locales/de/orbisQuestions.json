@@ -1,0 +1,36 @@
+{
+  "fault": {
+    "unknownForm": "Die Frageart „{form}“ gibt es nicht.",
+    "flash": "„Karte umdrehen“ geht in Orbis nicht: Die Antwort würde man allein selbst bewerten.",
+    "code": "Code-Fragen öffnen sich als Labor, das Orbis noch nicht hat.",
+    "reading": "Aufgaben an einem Textabschnitt brauchen eine Wissensbasis; Orbis kann sie noch nicht stellen.",
+    "graphicRef": "Eine Zeichnung aus einer Wissensbasis ist nicht verfügbar: Schreibe die Zeichnung in die Frage.",
+    "sceneTask": "Aufgaben an einer Szene sind Labore, die Orbis noch nicht hat.",
+    "show": "Orbis fragt alle Paare auf einmal: Entferne „show“ oder teile die Frage.",
+    "drawsEntries": "Parameter, die Einträge ziehen, brauchen eine Wissensbasis.",
+    "sameOption": "Zwei Möglichkeiten haben denselben Text: „{option}“.",
+    "sameSide": "„{text}“ steht zweimal auf einer Seite der Paare.",
+    "noGoal": "Die Zeichnung hat kein Ziel, die Antwort lässt sich nicht prüfen.",
+    "noCard": "Diese Frage lässt sich nicht stellen. Prüfe ihre Antwort.",
+    "languagesDiffer": "Die Sprachen haben nicht gleich viele Einträge oder Lücken."
+  },
+  "mistake": {
+    "noAnswer": "Die Frage hat noch keine richtige Antwort.",
+    "wrongShape": "Diese falsche Antwort ist nicht so geschrieben, wie diese Frageart es erwartet.",
+    "isRight": "Diese Antwort ist in Wahrheit richtig.",
+    "whichGap": "Sage, welche Lücke (ab 0 gezählt, es sind {count}).",
+    "notAChoice": "„{text}“ gehört nicht zur Auswahl dieser Lücke.",
+    "noOption": "Die Möglichkeit „{text}“ gibt es nicht.",
+    "noItem": "Das Element „{text}“ gibt es nicht.",
+    "notAllItems": "Eine falsche Reihenfolge nennt jedes Element einmal.",
+    "notMissable": "„{text}“ ist nicht richtig und kann deshalb nicht übersehen werden.",
+    "varies": "Mit Parametern ändert sich die Antwort; eine feste falsche Antwort lässt sich nicht nennen.",
+    "formHasNone": "Diese Frageart kann einen Fehler nicht vom anderen unterscheiden."
+  },
+  "slide": {
+    "pictureOpening": "Bild wird geöffnet…",
+    "pictureFailed": "Das Bild ließ sich nicht öffnen.",
+    "drawingBroken": "Diese Zeichnung lässt sich nicht zeigen.",
+    "unknownSource": "Quelle nicht verfügbar"
+  }
+}

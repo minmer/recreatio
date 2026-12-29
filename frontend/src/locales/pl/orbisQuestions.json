@@ -1,0 +1,36 @@
+{
+  "fault": {
+    "unknownForm": "Nie ma rodzaju pytania „{form}”.",
+    "flash": "„Odwróć kartę” nie działa w Orbis: odpowiedź oceniałby sam uczący się.",
+    "code": "Pytania z kodem otwierają się jako laboratorium, którego Orbis jeszcze nie ma.",
+    "reading": "Zadania na fragmencie tekstu potrzebują bazy wiedzy; Orbis jeszcze ich nie zada.",
+    "graphicRef": "Rysunek z bazy wiedzy jest niedostępny: wpisz rysunek w pytanie.",
+    "sceneTask": "Zadania na scenie to laboratoria, których Orbis jeszcze nie ma.",
+    "show": "Orbis pyta o wszystkie pary naraz: usuń „show” albo podziel pytanie.",
+    "drawsEntries": "Parametry losujące wpisy potrzebują bazy wiedzy.",
+    "sameOption": "Dwie możliwości mają ten sam tekst: „{option}”.",
+    "sameSide": "„{text}” występuje dwa razy po jednej stronie par.",
+    "noGoal": "Rysunek nie ma celu, więc nie da się sprawdzić odpowiedzi.",
+    "noCard": "Tego pytania nie da się zadać. Sprawdź jego odpowiedź.",
+    "languagesDiffer": "Języki nie mają tej samej liczby pozycji lub luk."
+  },
+  "mistake": {
+    "noAnswer": "Pytanie nie ma jeszcze poprawnej odpowiedzi.",
+    "wrongShape": "Ta błędna odpowiedź nie jest zapisana tak, jak oczekuje ten rodzaj pytania.",
+    "isRight": "Ta odpowiedź jest w rzeczywistości poprawna.",
+    "whichGap": "Podaj, która luka (licząc od 0, jest ich {count}).",
+    "notAChoice": "„{text}” nie należy do wyboru tej luki.",
+    "noOption": "Nie ma możliwości „{text}”.",
+    "noItem": "Nie ma elementu „{text}”.",
+    "notAllItems": "Błędna kolejność wymienia każdy element raz.",
+    "notMissable": "„{text}” nie jest poprawne, więc nie można go pominąć przez błąd.",
+    "varies": "Przy parametrach odpowiedź się zmienia, więc nie da się podać stałej błędnej odpowiedzi.",
+    "formHasNone": "Ten rodzaj pytania nie odróżnia jednego błędu od drugiego."
+  },
+  "slide": {
+    "pictureOpening": "Otwieranie obrazu…",
+    "pictureFailed": "Nie udało się otworzyć obrazu.",
+    "drawingBroken": "Tego rysunku nie da się pokazać.",
+    "unknownSource": "Źródło niedostępne"
+  }
+}

@@ -1,0 +1,382 @@
+{
+  "format": "recreatio/orbis-region",
+  "version": 1,
+  "part": "orbis",
+  "collection": "daylight",
+  "region": {"name":"light"},
+  "towers": [
+    {
+      "name": "seeing",
+      "title": "Seeing",
+      "minutes": 5,
+      "slides": [
+        {
+          "name": "into-the-eye",
+          "text": "You see a thing when light from it **enters your eye**. The eye sends nothing out. It only receives."
+        },
+        {
+          "name": "two-kinds",
+          "text": "Some things make light themselves. They are [[light sources|lex:light-source]]. Most things make none. You see them because they **send on** light that falls on them.\n\n| Makes light itself | Only sends light on |\n|---|---|\n| the Sun | the Moon |\n| a candle flame | the candlestick |\n| a lit screen | a printed page |"
+        },
+        {
+          "name": "total-darkness",
+          "text": "In a cave without any light you see nothing, however long you wait. Your eyes can get used to **little** light, never to **none**."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "start",
+          "needs": [],
+          "slides": [{"name":"open-your-eyes","text":"Close your eyes and open them again. What came into them just now?"}]
+        }
+      ],
+      "groups": [
+        {"name":"path","title":"Explains how we see a thing"},
+        {"name":"sources","title":"Tells light sources from lit things"},
+        {"name":"dark","title":"Knows what total darkness means"}
+      ],
+      "questions": [
+        {
+          "name": "cat",
+          "groups": ["path"],
+          "ask": {
+            "form": "one",
+            "prompt": "By day you see a cat on a wall. What has happened?",
+            "options": ["Sunlight went from the cat to your eye","Your eye sent a ray out to the cat","The cat made light that you can see"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"Your eye sent a ray out to the cat","loses":{"path":90}},
+            {"answer":"The cat made light that you can see","loses":{"path":60}}
+          ]
+        },
+        {
+          "name": "reading",
+          "groups": ["path"],
+          "ask": {
+            "form": "order",
+            "prompt": "A lamp is on and you read a book. Put the way of the light in order.",
+            "items": ["the lamp","the page","your eye"]
+          },
+          "mistakes": [
+            {"answer":{"first":"your eye","then":"the page"},"loses":{"path":90}},
+            {"answer":{"first":"the page","then":"the lamp"},"loses":{"path":50}}
+          ]
+        },
+        {
+          "name": "make-light",
+          "groups": ["sources"],
+          "ask": {
+            "form": "many",
+            "prompt": "Which of these make light themselves?",
+            "options": ["the Sun","a candle flame","a firefly","the Moon","a mirror","fresh snow"],
+            "correct": [0,1,2]
+          },
+          "mistakes": [
+            {"answer":"the Moon","loses":{"sources":60}},
+            {"answer":"a mirror","loses":{"sources":60}},
+            {"answer":"fresh snow","loses":{"sources":50}},
+            {"answer":{"missed":"a firefly"},"loses":{"sources":20}}
+          ]
+        },
+        {
+          "name": "moonlight",
+          "groups": ["sources"],
+          "ask": {
+            "form": "truefalse",
+            "prompt": "The Moon makes its own light.",
+            "value": false,
+            "explanation": "The Moon only sends on light of the Sun."
+          },
+          "mistakes": [{"answer":true,"loses":{"sources":80}}]
+        },
+        {
+          "name": "cave",
+          "groups": ["dark"],
+          "ask": {
+            "form": "one",
+            "prompt": "Deep in a cave all lamps are off. What do you see after one hour?",
+            "options": ["nothing at all","faint outlines","grey surfaces"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"faint outlines","loses":{"dark":90}},{"answer":"grey surfaces","loses":{"dark":80}}]
+        }
+      ],
+      "rests": [{"on":"lex:we-see-by-light","role":"explains"},{"on":"lex:light-source","role":"explains"}]
+    },
+    {
+      "name": "straight",
+      "title": "Straight ahead",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "ray",
+          "text": "In air, light travels **in a straight line**. We draw its way as a line with an arrow and call it a [[ray|lex:ray]]. A lamp sends rays to all sides.",
+          "drawing": {
+            "alt": "A lamp in the middle sends out eight straight rays to all sides.",
+            "size": [320,220],
+            "elements": [
+              {"type":"arrow","x":182,"y":100,"x2":240,"y2":100,"head":9,"stroke":"warn","width":2},
+              {"type":"arrow","x":176,"y":116,"x2":217,"y2":157,"head":9,"stroke":"warn","width":2},
+              {"type":"arrow","x":160,"y":122,"x2":160,"y2":180,"head":9,"stroke":"warn","width":2},
+              {"type":"arrow","x":144,"y":116,"x2":103,"y2":157,"head":9,"stroke":"warn","width":2},
+              {"type":"arrow","x":138,"y":100,"x2":80,"y2":100,"head":9,"stroke":"warn","width":2},
+              {"type":"arrow","x":144,"y":84,"x2":103,"y2":43,"head":9,"stroke":"warn","width":2},
+              {"type":"arrow","x":160,"y":78,"x2":160,"y2":20,"head":9,"stroke":"warn","width":2},
+              {"type":"arrow","x":176,"y":84,"x2":217,"y2":43,"head":9,"stroke":"warn","width":2},
+              {"type":"circle","x":160,"y":100,"r":15,"fill":"warn"},
+              {"type":"text","x":160,"y":207,"text":"rays go straight to all sides","size":15,"anchor":"middle","fill":"ink"}
+            ]
+          }
+        },
+        {
+          "name": "signs",
+          "text": "You can see it for yourself. A sunbeam in a dusty room has straight edges. A laser beam in fog is a straight line. And nobody can see round a corner."
+        },
+        {
+          "name": "box-with-a-hole",
+          "text": "Light from the top of the tree passes through the hole and goes on straight **down**. Light from its foot goes on straight **up**. So the picture stands on its head.",
+          "drawing": {
+            "alt": "A tree on the left, a box with a small hole on the right. The ray from the top of the tree lands at the bottom of the back wall, the ray from the foot at the top.",
+            "size": [380,210],
+            "elements": [
+              {"type":"arrow","x":50,"y":160,"x2":50,"y2":50,"head":9,"stroke":"ok","width":5},
+              {"type":"text","x":50,"y":184,"text":"tree","size":15,"anchor":"middle","fill":"ink"},
+              {"type":"line","x":190,"y":40,"x2":190,"y2":101,"stroke":"ink","width":3},
+              {"type":"line","x":190,"y":109,"x2":190,"y2":170,"stroke":"ink","width":3},
+              {"type":"line","x":190,"y":40,"x2":310,"y2":40,"stroke":"ink","width":2},
+              {"type":"line","x":190,"y":170,"x2":310,"y2":170,"stroke":"ink","width":2},
+              {"type":"line","x":310,"y":40,"x2":310,"y2":170,"stroke":"ink","width":3},
+              {"type":"line","x":50,"y":50,"x2":310,"y2":152,"stroke":"warn","width":1.5},
+              {"type":"line","x":50,"y":160,"x2":310,"y2":58,"stroke":"warn","width":1.5},
+              {"type":"arrow","x":303,"y":60,"x2":303,"y2":150,"head":9,"stroke":"ok","width":4},
+              {"type":"text","x":190,"y":26,"text":"hole","size":15,"anchor":"middle","fill":"ink"},
+              {"type":"text","x":250,"y":194,"text":"box","size":15,"anchor":"middle","fill":"ink"},
+              {"type":"text","x":318,"y":109,"text":"picture","size":15,"anchor":"start","fill":"ink"}
+            ]
+          }
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-seeing",
+          "needs": ["seeing"],
+          "slides": [{"name":"which-way","text":"Light travels from a thing to your eye. Which way does it take?"}]
+        }
+      ],
+      "groups": [
+        {"name":"ray","title":"Draws the way of light as a ray"},
+        {"name":"signs","title":"Names signs that light travels straight"},
+        {"name":"pinhole","title":"Explains the picture that stands on its head"}
+      ],
+      "questions": [
+        {
+          "name": "lamp-in-a-room",
+          "groups": ["ray"],
+          "ask": {
+            "form": "one",
+            "prompt": "A bare lamp hangs in the middle of a room. Which drawing of its rays is right?",
+            "options": ["straight lines to all sides","one straight line downwards","wavy lines towards the eye"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"one straight line downwards","loses":{"ray":60}},{"answer":"wavy lines towards the eye","loses":{"ray":80}}]
+        },
+        {
+          "name": "arrow",
+          "groups": ["ray"],
+          "covers": {"seeing/path":60},
+          "ask": {
+            "form": "truefalse",
+            "prompt": "You draw the ray by which you see a tree. Its arrow points from your eye to the tree.",
+            "value": false,
+            "explanation": "The arrow shows the way of the light: from the tree to your eye."
+          },
+          "mistakes": [{"answer":true,"loses":{"ray":80}}]
+        },
+        {
+          "name": "round-the-corner",
+          "groups": ["signs"],
+          "covers": {"seeing/path":40},
+          "ask": {
+            "form": "one",
+            "prompt": "Why can you not see a friend who stands round the corner?",
+            "options": ["No straight way leads to your eye","Their light is too weak for that","Your eye cannot reach out so far"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"Their light is too weak for that","loses":{"signs":60}},
+            {"answer":"Your eye cannot reach out so far","loses":{"signs":80}}
+          ]
+        },
+        {
+          "name": "which-sign",
+          "groups": ["signs"],
+          "ask": {
+            "form": "one",
+            "prompt": "Which of these shows that light travels straight?",
+            "options": ["the sharp edge of a sunbeam","the warmth of a sunny wall","the yellow glow of a candle"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"the warmth of a sunny wall","loses":{"signs":60}},
+            {"answer":"the yellow glow of a candle","loses":{"signs":60}}
+          ]
+        },
+        {
+          "name": "top-of-the-tree",
+          "groups": ["pinhole"],
+          "covers": {"ray":40},
+          "ask": {
+            "form": "one",
+            "prompt": "Where in a pinhole box does light from the top of a tree land?",
+            "options": ["low on the back wall","high on the back wall","all over the back wall"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"high on the back wall","loses":{"pinhole":80}},{"answer":"all over the back wall","loses":{"pinhole":60}}]
+        },
+        {
+          "name": "on-its-head",
+          "groups": ["pinhole"],
+          "covers": {"ray":50},
+          "ask": {
+            "form": "one",
+            "prompt": "Why does the picture stand on its head?",
+            "options": ["The rays cross in the hole","The hole bends every ray","The wall mirrors the tree"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"The hole bends every ray","loses":{"pinhole":70}},
+            {"answer":"The wall mirrors the tree","loses":{"pinhole":60}}
+          ]
+        }
+      ],
+      "rests": [{"on":"lex:ray","role":"explains"}]
+    },
+    {
+      "name": "speed",
+      "title": "Light takes time",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "how-fast",
+          "text": "Nothing is faster than light. In empty space, and almost the same in air, it covers about **300,000 kilometres in one second**. That is more than seven times round the Earth."
+        },
+        {
+          "name": "slower",
+          "text": "In water and in glass, light is slower.\n\n| Light in | Kilometres in one second |\n|---|---|\n| empty space | 300,000 |\n| water | 225,000 |\n| glass | about 200,000 |"
+        },
+        {
+          "name": "looking-back",
+          "text": "From the Moon, light needs a little more than 1 second to us, from the Sun about 8 minutes, from the next star beyond it more than 4 years. So you see everything **as it was** when its light set out."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-seeing",
+          "needs": ["seeing"],
+          "slides": [{"name":"at-once","text":"You switch on a lamp, and the room is bright at once. At once? Not quite."}]
+        }
+      ],
+      "groups": [
+        {"name":"fast","title":"Knows how fast light is"},
+        {"name":"slower","title":"Compares light in air, water and glass"},
+        {"name":"time","title":"Works out how long light needs"},
+        {"name":"past","title":"Explains why we look into the past"}
+      ],
+      "questions": [
+        {
+          "name": "round-the-earth",
+          "groups": ["fast"],
+          "ask": {
+            "form": "one",
+            "prompt": "How often could light go round the Earth in one second?",
+            "options": ["about 7 times","about 70 times","less than once"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"about 70 times","loses":{"fast":50}},{"answer":"less than once","loses":{"fast":70}}]
+        },
+        {
+          "name": "in-one-second",
+          "groups": ["fast"],
+          "ask": {
+            "form": "number",
+            "prompt": "About how many kilometres does light cover in one second in empty space?",
+            "answers": ["300000"],
+            "unit": "km",
+            "tolerance": 1000
+          },
+          "mistakes": [{"answer":300,"loses":{"fast":80}},{"answer":30000,"loses":{"fast":40}}]
+        },
+        {
+          "name": "fastest-first",
+          "groups": ["slower"],
+          "ask": {
+            "form": "order",
+            "prompt": "Where is light fastest, where slowest? Begin with the fastest.",
+            "items": ["in empty space","in water","in glass"]
+          },
+          "mistakes": [
+            {"answer":{"first":"in glass","then":"in water"},"loses":{"slower":50}},
+            {"answer":{"first":"in water","then":"in empty space"},"loses":{"slower":80}}
+          ]
+        },
+        {
+          "name": "into-water",
+          "groups": ["slower"],
+          "ask": {"form":"truefalse","prompt":"When light passes from air into water, it gets slower.","value":true},
+          "mistakes": [{"answer":false,"loses":{"slower":80}}]
+        },
+        {
+          "name": "from-the-sun",
+          "groups": ["time"],
+          "ask": {
+            "form": "number",
+            "prompt": "The Sun is about 150,000,000 km away. How many seconds does its light need to us, at 300,000 km in one second?",
+            "answers": ["500"],
+            "unit": "s",
+            "tolerance": 5,
+            "explanation": "150,000,000 : 300,000 = 500 seconds, a little more than 8 minutes."
+          },
+          "mistakes": [{"answer":0.002,"loses":{"time":90}},{"answer":50,"loses":{"time":30}}]
+        },
+        {
+          "name": "probe",
+          "groups": ["time"],
+          "covers": {"fast":60},
+          "ask": {
+            "form": "number",
+            "prompt": "A space probe is 900,000 km away and sends a flash. After how many seconds do we see it?",
+            "answers": ["3"],
+            "unit": "s"
+          },
+          "mistakes": [{"answer":0,"loses":{"time":90}},{"answer":6,"loses":{"time":50}}]
+        },
+        {
+          "name": "old-light",
+          "groups": ["past"],
+          "ask": {
+            "form": "one",
+            "prompt": "The light of a star needs 400 years to reach us. Tonight you see the star. What do you see?",
+            "options": ["the star as it was 400 years ago","the star as it is this evening","the star as it is in 400 years"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"the star as it is this evening","loses":{"past":80}},
+            {"answer":"the star as it is in 400 years","loses":{"past":60}}
+          ]
+        },
+        {
+          "name": "sun-goes-dark",
+          "groups": ["past"],
+          "ask": {
+            "form": "one",
+            "prompt": "Suppose the Sun went dark right now. When would we notice?",
+            "options": ["in about 8 minutes","in the same moment","in about 8 seconds"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"in the same moment","loses":{"past":80}},{"answer":"in about 8 seconds","loses":{"past":40}}]
+        }
+      ]
+    }
+  ]
+}

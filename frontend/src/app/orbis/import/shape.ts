@@ -1,0 +1,149 @@
+/**
+ * ORBIS IMPORT — ONE DOCUMENT READ BY ITS FORMAT (`formats.ts`): the sort of every value, unknown fields by name, computed ones refused.
+ * What comes back holds only what was usable; every part knows its place (`at`), so that later findings can name it.
+ */
+
+import { isObject } from '../../core/jsonKit';
+import { QUESTION_TYPES } from '../../cogita/questionTypes';
+import type { Words } from '../content/content';
+import { isLangMap } from '../questions/card';
+import type { ErrorCode, Finding, WarningCode } from './findings';
+import { keyed } from './findings';
+import { ASK_ELSEWHERE, ASK_SHARED, COMPUTED, DOCUMENT, NAME, OWN_OR_BASE, type DocKind, type FieldSpec, type NodeSpec, type Sort } from './formats';
+
+interface At { readonly at: string }
+interface Named extends At { readonly name: string; readonly was?: string }
+export interface DocSlide extends Named { readonly text?: Words; readonly drawing?: unknown; readonly image?: { readonly alt?: Words } | null }
+export interface DocEntrance extends Named { readonly title?: Words | null; readonly needs?: readonly string[]; readonly slides?: readonly DocSlide[] }
+export interface DocGroup extends Named { readonly title?: Words }
+export interface DocMistake extends At { readonly answer: unknown; readonly loses: Readonly<Record<string, number>> }
+export interface DocQuestion extends Named {
+  readonly groups?: readonly string[]; readonly covers?: Readonly<Record<string, number>>; readonly ask?: Readonly<Record<string, unknown>>; readonly mistakes?: readonly DocMistake[];
+}
+export interface DocBridge extends Named { readonly to?: string; readonly slides?: readonly DocSlide[] }
+export interface DocRest extends At { readonly on: string; readonly place?: string; readonly role?: string }
+export type InTower = 'questions' | 'groups' | 'slides' | 'entrances' | 'bridges';
+export interface DocTower extends Named {
+  readonly title?: Words; readonly minutes?: number; readonly slides?: readonly DocSlide[]; readonly entrances?: readonly DocEntrance[]; readonly groups?: readonly DocGroup[];
+  readonly questions?: readonly DocQuestion[]; readonly bridges?: readonly DocBridge[]; readonly rests?: readonly DocRest[]; readonly remove?: At & { readonly [K in InTower]?: readonly string[] };
+}
+export interface DocRegion extends Named { readonly in?: string | null; readonly title?: Words; readonly question?: Words }
+export interface DocShelf extends Named { readonly part: 'lexicon' | 'bibliotheca'; readonly library: string }
+export interface DocWorld extends At { readonly title?: Words; readonly language?: string; readonly audience?: string; readonly viewpoint?: string; readonly shelves?: readonly DocShelf[] }
+
+interface Head extends At { readonly collection?: string; readonly state?: number }
+export interface WorldDoc extends Head { readonly kind: 'world'; readonly world?: DocWorld; readonly regions?: readonly DocRegion[]; readonly remove?: At & { readonly regions?: readonly string[]; readonly shelves?: readonly string[] } }
+export interface RegionDoc extends Head { readonly kind: 'region'; readonly region?: DocRegion; readonly towers?: readonly DocTower[]; readonly remove?: At & { readonly towers?: readonly string[] } }
+export interface TowerDoc extends Head { readonly kind: 'tower'; readonly region?: string; readonly tower?: DocTower }
+export type Doc = WorldDoc | RegionDoc | TowerDoc;
+
+export interface Say {
+  readonly error: (path: string, code: ErrorCode, values?: Finding['values']) => void;
+  readonly warn: (path: string, code: WarningCode, values?: Finding['values']) => void;
+}
+
+/** A name made of any words: what to propose instead of a wrong one. */
+export const nameFrom = (text: string): string =>
+  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0142/gi, 'l').replace(/\u00df/g, 'ss').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'name';
+
+/** The known field that is nearly written like this one. */
+function near(key: string, known: readonly string[]): string {
+  const plain = (s: string): string => s.toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
+  return known.find((k) => plain(k) === plain(key)) ?? '';
+}
+const unknown = (path: string, key: string, known: readonly string[], say: Say): void => {
+  if (key.startsWith('//') || key.startsWith('$')) return;
+  say.warn(path === '' ? key : `${path}.${key}`, 'unknownField', { field: key, near: near(key, known) || '—', known: known.join(', ') });
+};
+
+const isWords = (v: unknown): v is Words => typeof v === 'string' || (isLangMap(v) && Object.values(v).every((x) => typeof x === 'string'));
+
+/** `undefined`: not usable, and said. */
+function value(sort: Sort, v: unknown, path: string, key: string, say: Say): unknown {
+  const wrong = (want: Sort): undefined => { say.error(path, 'wrongType', { field: key, want }); return undefined; };
+  switch (sort) {
+    case 'name': case 'newName': {
+      if (typeof v !== 'string') return wrong('name');
+      const text = v.trim();
+      if ((sort === 'name' ? NAME : OWN_OR_BASE).test(text)) return text;
+      say.error(path, 'badName', { name: text, try: nameFrom(text) });
+      return undefined;
+    }
+    case 'text': case 'ref': return typeof v === 'string' ? v.trim() : wrong(sort);
+    case 'words': return isWords(v) ? v : wrong(sort);
+    case 'count': return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : wrong(sort);
+    case 'part': return v === 'lexicon' || v === 'bibliotheca' ? v : wrong(sort);
+    case 'refs': case 'names': return Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.map((x: string) => x.trim()) : wrong(sort);
+    case 'shares': case 'losses': {
+      if (!isObject(v)) return wrong(sort);
+      const out: Record<string, number> = {};
+      for (const [group, share] of Object.entries(v)) {
+        const low = sort === 'shares' ? 1 : 0;
+        if (typeof share === 'number' && share >= low && share <= 100) out[group.trim()] = share;
+        else say.error(keyed(path, group), sort === 'shares' ? 'share' : 'loss', { group, share: typeof share === 'number' ? share : String(JSON.stringify(share)), try: typeof share === 'number' && share > 0 && share < 1 ? Math.round(share * 1000) / 10 : 60 });
+      }
+      return out;
+    }
+    case 'ask': return isObject(v) ? ask(v, path, say) : wrong(sort);
+    case 'any': case 'fixed': return v;
+  }
+}
+
+/** The question itself: fields of a knowledge base are refused with the place where Orbis has them. */
+function ask(v: Record<string, unknown>, path: string, say: Say): Record<string, unknown> {
+  const form = typeof v.form === 'string' && v.form !== '' ? v.form : 'text';
+  const known = [...ASK_SHARED, ...(QUESTION_TYPES.find((x) => x.form === form)?.fields ?? QUESTION_TYPES.flatMap((x) => x.fields)).filter((f) => f !== 'tags')];
+  const out: Record<string, unknown> = {};
+  for (const [key, one] of Object.entries(v)) {
+    const place = ASK_ELSEWHERE[key];
+    if (place !== undefined) say.error(`${path}.${key}`, 'askElsewhere', { field: key, place });
+    else if (COMPUTED.has(key)) say.error(`${path}.${key}`, 'computed', { field: key });
+    else if (known.includes(key)) out[key] = one;
+    else unknown(path, key, known, say);
+  }
+  return out;
+}
+
+function read(spec: NodeSpec, v: Record<string, unknown>, path: string, say: Say): Record<string, unknown> & At {
+  const out: Record<string, unknown> & At = { at: path };
+  const known = Object.keys(spec.fields);
+  const inside = (key: string): string => (path === '' ? key : `${path}.${key}`);
+  for (const key of Object.keys(v)) {
+    if (known.includes(key)) continue;
+    if (COMPUTED.has(key)) say.error(inside(key), 'computed', { field: key }); else unknown(path, key, known, say);
+  }
+  for (const [key, field] of Object.entries(spec.fields)) {
+    const got = v[key];
+    if (got === undefined || (got === null && field.clear !== true)) {
+      if (field.must === true) say.error(inside(key), 'missing', { field: key });
+      continue;
+    }
+    const one = got === null ? null : fieldValue(field, got, inside(key), key, say);
+    if (one !== undefined) (out as Record<string, unknown>)[key] = one;
+  }
+  return out;
+}
+
+function fieldValue(field: FieldSpec, v: unknown, path: string, key: string, say: Say): unknown {
+  const { sort } = field;
+  if (typeof sort === 'string') return value(sort, v, path, key, say);
+  if (field.list !== true) return isObject(v) ? read(sort, v, path, say) : (say.error(path, 'wrongType', { field: key, want: 'object' }), undefined);
+  if (!Array.isArray(v)) { say.error(path, 'wrongType', { field: key, want: 'list' }); return undefined; }
+  const names = new Map<string, number>();
+  return v.flatMap((raw: unknown, i) => {
+    const at = `${path}[${i}]`;
+    if (!isObject(raw)) { say.error(at, 'wrongType', { field: key, want: 'object' }); return []; }
+    const one = read(sort, raw, at, say);
+    if (Object.entries(sort.fields).some(([k, f]) => f.must === true && one[k] === undefined)) return [];
+    if (typeof one.name === 'string') {
+      const had = names.get(one.name);
+      if (had !== undefined) { say.error(at, 'twice', { name: one.name, first: `${path}[${had}]` }); return []; }
+      names.set(one.name, i);
+    }
+    return [one];
+  });
+}
+
+export function readDocument(kind: DocKind, v: Record<string, unknown>, say: Say): Doc {
+  return { ...read(DOCUMENT[kind], v, '', say), kind } as unknown as Doc;
+}

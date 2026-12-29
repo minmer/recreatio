@@ -91,6 +91,7 @@ import { boardsDescription } from './boards/boardFormat';
 import { proposedState } from './boards/proposal';
 import { generatorExprDescription } from '../pages/motion/expr';
 import { THESIS_LIMIT } from '../library/blocks';
+import { isOrbisFormat } from '../orbis/import/formats';
 import { isObject, trimmed as str } from '../core/jsonKit';
 
 export const COURSE_FORMAT = 'recreatio.cogita.course';
@@ -742,6 +743,8 @@ export function planImport(lib: CogitaLibrary, given: unknown, opts: { readonly 
   if (format === 'recreatio/source-text') {
     return { error: t('cogitaData.import.sourceText') };
   }
+  /* 2026-12-29 — a document of Orbis is imported in its world (`orbis/import/`). */
+  if (isOrbisFormat(format)) return { error: t('orbisImport.refused', { format }) };
   if (![COURSE_FORMAT, SCHEMA_FORMAT, ENTITIES_FORMAT, FLOW_FORMAT].includes(format)) {
     return { error: t('cogitaData.import.unknownFormat', { format: format || '—', course: COURSE_FORMAT, schema: SCHEMA_FORMAT, entities: ENTITIES_FORMAT, flow: FLOW_FORMAT }) };
   }

@@ -1,0 +1,215 @@
+/**
+ * ORBIS — THE MAP (`orbis/ui/map/`), without a browser: what is drawn at which zoom, what a tap finds, labels never over one
+ * another, the care sums shown, the limits of the camera, and the time 100,000 towers take.
+ */
+import { build } from 'esbuild';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cpus, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+import { makeSession, makeWorld } from './orbis-map-world.mjs';
+
+const workspace = await mkdtemp(join(tmpdir(), 'app-orbis-map-'));
+const app = join(process.cwd(), 'src/app/orbis/').replace(/\\/g, '/');
+await writeFile(join(workspace, 'entry.ts'), ['ui/map/camera', 'ui/map/model', 'ui/map/frame', 'ui/map/draw', 'place/place', '../cogita/worldmap/wmDaylight'].map((f) => `export * from '${app}${f}';\n`).join(''));
+await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error' });
+const M = await import(pathToFileURL(join(workspace, 'entry.js')).href);
+
+let passed = 0;
+let failed = 0;
+const check = (name, fn) => { const at = performance.now(); try { const more = fn(); passed += 1; console.log(`ok   ${name}${more ? ` — ${more}` : ''} (${Math.round(performance.now() - at)} ms)`); } catch (e) { failed += 1; console.log(`FAIL ${name}: ${e.message}`); } };
+
+const phone = { w: 366, h: 640 };
+const desk = { w: 1280, h: 760 };
+const deps = (session) => ({ region: session.region, look: session.look, words: (w) => (typeof w === 'string' ? w : ''), measure: (t, f) => t.length * M.FONT[f].size * 0.55 });
+const crossing = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+const noOverlap = (frame) => {
+  const boxes = [...frame.labels.map((l) => l.box), ...frame.names.map((n) => n.box)];
+  for (let i = 0; i < boxes.length; i += 1) for (let k = i + 1; k < boxes.length; k += 1) assert(!crossing(boxes[i], boxes[k]), `labels ${i} and ${k} overlap`);
+  return boxes.length;
+};
+
+const small = makeWorld(M.placeNew, { towers: 30, continents: 2, subs: 2 });
+const smallSession = makeSession(small);
+const smallIndex = M.mapIndex(small);
+
+check('every tower and region is in the index', () => {
+  assert.equal(smallIndex.ids.length, 30);
+  assert.equal(smallIndex.regions.size, 6);
+  for (const t of small.towers.values()) assert(t.x >= smallIndex.bounds.x0 && t.x <= smallIndex.bounds.x1 && t.y >= smallIndex.bounds.y0 && t.y <= smallIndex.bounds.y1);
+});
+
+check('levels of detail are decided by pixels', () => {
+  assert.equal(M.tierOf(M.DOTS_FROM - 1), 'land');
+  assert.equal(M.tierOf(M.DOTS_FROM), 'dots');
+  assert.equal(M.tierOf(M.DISCS_FROM), 'discs');
+  assert.equal(M.tierOf(M.NAMES_FROM), 'names');
+  const at = (s) => M.frameOf(smallIndex, { x: smallIndex.regions.get(small.top[0]).x, y: smallIndex.regions.get(small.top[0]).y, s }, desk, deps(smallSession));
+  assert.equal(at(0.05).towers.length, 0);
+  assert(at(0.12).towers.length > 0 && at(0.12).names.length === 0);
+  assert(at(1).names.length > 0, 'names near by');
+});
+
+check('from afar: continents with question and care; nearer their subregions', () => {
+  const big = makeWorld(M.placeNew, { towers: 3000, continents: 6, subs: 5 });
+  const session = makeSession(big);
+  const index = M.mapIndex(big);
+  for (const size of [phone, desk]) {
+    const cam = M.fit(index.bounds, size);
+    const far = M.frameOf(index, cam, size, deps(session));
+    assert.equal(far.tier, 'land');
+    const said = far.labels.filter((l) => !l.quiet).map((l) => l.id);
+    assert(said.filter((id) => big.top.includes(id)).length >= (size === desk ? 5 : 4), `continents named: ${said.length}`);
+    for (const l of far.labels.filter((x) => !x.quiet && x.care !== null)) {
+      const look = session.region(l.id);
+      assert.deepEqual(l.care, { due: look.due, warn: look.warn, fallen: look.fallen });
+    }
+    /* Every region drawn that needs care says so: with its label or with a mark. */
+    for (const r of far.lands.filter((x) => x.depth === 0)) {
+      if (M.careOf(session.region(r.id)) === null) continue;
+      assert(far.labels.some((l) => l.id === r.id && l.care !== null) || far.marks.some((m) => m.id === r.id) || far.labels.some((l) => l.id === r.id && l.quiet), `care of ${r.id} is not shown`);
+    }
+    noOverlap(far);
+  }
+  const one = index.regions.get(big.top[0]);
+  const near = M.frameOf(index, { x: one.x, y: one.y, s: 380 / one.r }, desk, deps(session));
+  assert(near.lands.some((r) => r.depth === 1), 'subregions appear nearer');
+  return `${near.lands.length} lands`;
+});
+
+check('labels never lie over one another, at every zoom', () => {
+  let most = 0;
+  for (const s of [0.05, 0.1, 0.2, 0.4, 0.62, 0.8, 1.2, 1.7]) for (const size of [phone, desk]) {
+    const c = M.fit(smallIndex.bounds, size);
+    most = Math.max(most, noOverlap(M.frameOf(smallIndex, { x: c.x, y: c.y, s }, size, deps(smallSession))));
+  }
+  return `most ${most} labels`;
+});
+
+check('labels keep off what is told to stay free', () => {
+  const keep = [{ x: 0, y: 0, w: desk.w / 2, h: desk.h }];
+  const frame = M.frameOf(smallIndex, M.fit(smallIndex.bounds, desk), desk, { ...deps(smallSession), keep });
+  for (const l of [...frame.labels, ...frame.names]) assert(!crossing(l.box, keep[0]));
+});
+
+check('a tap finds the tower under it', () => {
+  for (const t of [...small.towers.values()].slice(0, 10)) {
+    assert.equal(M.towerNear(smallIndex, t.x + 12, t.y - 9, 30), t.id);
+    assert(M.onLand(smallIndex.regions.get(t.region), t.x, t.y), 'on the land of its region');
+  }
+  assert.equal(M.towerNear(smallIndex, smallIndex.bounds.x1 + 5000, 0, 30), null);
+});
+
+check('the chosen entrance is the one with the least missing', () => {
+  const two = [...small.towers.values()].find((t) => t.entrances.length === 2);
+  if (two === undefined) return 'no such tower here';
+  const won = new Set(two.entrances[1].needs);
+  const needs = M.needsOf(smallIndex, two.id, (id) => won.has(id));
+  assert.deepEqual(needs.chosen, two.entrances[1].needs);
+  assert.equal(needs.missing.length, 0);
+});
+
+check('text keeps 4.5 : 1 on its ground, at every hour, light and dark', () => {
+  let least = 99;
+  const lights = [['light', 12], ['dark', 0], ...Array.from({ length: 96 }, (_, i) => ['day', i / 4])];
+  for (const [light, hour] of lights) {
+    const c = M.textColours(M.mapPalette(light, hour));
+    for (const colour of [c.ink, c.soft]) { const k = M.contrast(colour, c.halo); least = Math.min(least, k); assert(k >= M.READABLE, `${light} ${hour}: ${k.toFixed(2)}`); }
+  }
+  return `least ${least.toFixed(2)}`;
+});
+
+check('a name at the edge of its land lies on no coastline', () => {
+  let seen = 0;
+  for (const s of [0.1, 0.15, 0.2, 0.3, 0.45, 0.6]) for (const size of [phone, desk]) {
+    const region = smallIndex.regions.get(small.top[0]);
+    const cam = { x: region.x, y: region.y, s };
+    const frame = M.frameOf(smallIndex, cam, size, deps(smallSession));
+    for (const l of frame.labels.filter((x) => x.quiet)) {
+      const [x0, y0] = M.toWorld(cam, size, l.box.x, l.box.y);
+      const [x1, y1] = M.toWorld(cam, size, l.box.x + l.box.w, l.box.y + l.box.h);
+      assert(M.offCoast(frame.lands, { x0, y0, x1, y1 }, s, 3 / s), `${l.title} at zoom ${s}`);
+      seen += 1;
+    }
+  }
+  assert(seen > 0, 'no such name was drawn');
+  return `${seen} names`;
+});
+
+check('a number of 1,000 and more is shortened in the language', () => {
+  assert.equal(M.shortCount(999, 'en-GB', (n) => `${n}k`), '999');
+  assert.equal(M.shortCount(1001, 'en-GB', (n) => `${n}k`), '1.0k');
+  assert.equal(M.shortCount(16667, 'de-DE', (n) => `${n} Tsd.`), '16,6 Tsd.');
+});
+
+check('the camera stays within its limits', () => {
+  const world = smallIndex.bounds;
+  for (const size of [phone, desk]) {
+    assert(M.clamp({ x: 0, y: 0, s: 99 }, world, size).s <= M.MAX_S);
+    assert(M.clamp({ x: 0, y: 0, s: 1e-9 }, world, size).s >= M.minS(world, size) - 1e-12);
+    const far = M.clamp({ x: 1e9, y: -1e9, s: 0.5 }, world, size);
+    assert(far.x <= world.x1 + size.w / 2 / far.s && far.y === world.y0);
+    assert(Number.isFinite(M.clamp({ x: NaN, y: NaN, s: NaN }, world, size).x));
+    /* The point under the finger stays under the finger. */
+    const cam = M.fit(world, size);
+    const before = M.toWorld(cam, size, 100, 200);
+    const next = M.zoomAt(cam, size, 100, 200, 1.4, world);
+    const after = M.toWorld(next, size, 100, 200);
+    assert(Math.hypot(before[0] - after[0], before[1] - after[1]) < 1e-6);
+    const fitted = M.fit(world, size, { right: 0, bottom: size.h * 0.4 });
+    assert(M.toScreen(fitted, size, 0, world.y1)[1] <= size.h * 0.6 + 0.5, 'the fit keeps off the sheet');
+  }
+});
+
+check('the glide of W1 ends where it goes, within 900 ms', () => {
+  const a = { x: 0, y: 0, s: 0.02 }; const b = { x: 20000, y: -9000, s: 1 };
+  assert(M.glideMs(a, b, desk) <= 900 && M.glideMs(a, a, desk) === 700);
+  assert.deepEqual(M.glideAt(a, b, 1), b);
+  assert.deepEqual(M.glideAt(a, b, 0).s, a.s);
+  let last = a.s;
+  for (let k = 0.1; k <= 1; k += 0.1) { const at = M.glideAt(a, b, k); assert(at.s >= last - 1e-12); last = at.s; }
+});
+
+check('100,000 towers: index and first picture, and panning', () => {
+  const started = performance.now();
+  const huge = makeWorld(M.placeNew, { towers: 100000, continents: 6, subs: 12 });
+  const made = performance.now() - started;
+  const session = makeSession(huge);
+  for (const id of huge.top) session.region(id);
+  const d = deps(session);
+  const ms = (fn) => { const at = performance.now(); const out = fn(); return [performance.now() - at, out]; };
+  const [first, ] = ms(() => { const index = M.mapIndex(huge); M.frameOf(index, M.fit(index.bounds, desk), desk, d); });
+  const index = M.mapIndex(huge);
+  const lines = [];
+  let worst = 0;
+  const some = index.regions.get(huge.top[0]);
+  for (const [name, size] of [['desk', desk], ['4k', { w: 2560, h: 1300 }], ['phone', phone]]) {
+    for (const s of [M.fit(index.bounds, size).s, 0.04, 0.075, 0.1, 0.2, 0.4, 0.7, 1.5]) {
+      const t = towerAt(index, some);
+      const times = [];
+      let frame;
+      for (let i = 0; i < 40; i += 1) { const [took, out] = ms(() => M.frameOf(index, { x: t.x + i * 7 / s, y: t.y, s }, size, d)); times.push(took); frame = out; }
+      assert(frame.towers.length <= M.MOST, `${frame.towers.length} towers in one picture`);
+      assert(frame.labels.length + frame.names.length + frame.lands.length < 1500);
+      noOverlap(frame);
+      times.sort((a, b) => a - b);
+      worst = Math.max(worst, times[20]);
+      if (name === 'desk') lines.push(`s=${s.toFixed(3)} ${frame.tier} ${frame.towers.length} towers ${times[20].toFixed(1)} ms`);
+    }
+  }
+  console.log(`     ${lines.join('\n     ')}`);
+  assert(first < 200, `first picture ${first.toFixed(0)} ms`);
+  assert(worst < 16, `a picture while panning ${worst.toFixed(1)} ms`);
+  return `made in ${Math.round(made)} ms; index + first picture ${first.toFixed(0)} ms; slowest median picture ${worst.toFixed(1)} ms (without drawing), ${cpus()[0].model.trim()}`;
+});
+
+function towerAt(index, region) {
+  let at = region;
+  while (at.regions.length > 0) at = index.regions.get(at.regions[0]);
+  return { x: at.x, y: at.y };
+}
+
+await rm(workspace, { recursive: true, force: true });
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed > 0 ? 1 : 0);

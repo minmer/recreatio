@@ -1,0 +1,90 @@
+{
+  "level": {
+    "none": "Not yet conquered",
+    "one": "You can go on",
+    "two": "You know this tower",
+    "three": "You are a specialist",
+    "fallen": "This tower has fallen"
+  },
+  "care": {
+    "due": {
+      "one": "{count} tower to repeat",
+      "other": "{count} towers to repeat"
+    },
+    "warn": {
+      "one": "{count} tower is wobbling",
+      "other": "{count} towers are wobbling"
+    },
+    "fallen": {
+      "one": "{count} tower has fallen",
+      "other": "{count} towers have fallen"
+    },
+    "thousands": "{n}k"
+  },
+  "panel": {
+    "close": "Close",
+    "won": "{won} of {count} towers conquered",
+    "empty": "There are no towers here yet.",
+    "learn": "Learn this",
+    "conquer": "Conquer",
+    "repeat": "Repeat",
+    "repeatCount": {
+      "one": "Repeat ({count} question)",
+      "other": "Repeat ({count} questions)"
+    },
+    "more": "More",
+    "moreOf": "More: {name}",
+    "show": "Show on the map",
+    "open": "Open the tower",
+    "ask": "Ask me right away",
+    "goal": "Set as a goal",
+    "towerDue": "Time to repeat",
+    "towerWarn": "Wobbling: repeat soon",
+    "missing": "Needed first",
+    "andMore": "and {count} more",
+    "above": "What builds on it ({count})",
+    "aboveHead": "Builds on it",
+    "manyDue": "more than {count} due, the most helpful first"
+  },
+  "head": {
+    "more": "More about this world",
+    "tree": "My goals (tree)",
+    "author": "Edit this world",
+    "legend": "What the signs mean",
+    "light": "Light of the map",
+    "lightDay": "Time of day",
+    "lightLight": "Light",
+    "lightDark": "Dark"
+  },
+  "legend": {
+    "due": "Time to repeat",
+    "warn": "Wobbling: repeat soon",
+    "fallen": "Fallen",
+    "steps": "The steps around a tower: one, two or three; three have a star."
+  },
+  "canvas": {
+    "label": "Map of {world}. Arrow keys move, plus and minus zoom, Tab goes through what is in sight.",
+    "sight": "In sight",
+    "nearer": "Nearer",
+    "further": "Further",
+    "whole": "The whole world"
+  },
+  "empty": {
+    "text": "This world has no towers yet.",
+    "add": "Add content"
+  },
+  "page": {
+    "opening": "Opening the world …",
+    "again": "Try again",
+    "back": "All worlds",
+    "authorSoon": "Editing this world is being built.",
+    "toMap": "Back to the map"
+  },
+  "along": {
+    "text": {
+      "one": "{count} answer from before you signed in is kept in this browser.",
+      "other": "{count} answers from before you signed in are kept in this browser."
+    },
+    "take": "Move to the account"
+  }
+}

@@ -1,0 +1,152 @@
+/**
+ * ORBIS STORE — WHAT A LEARNER SET FOR ONE WORLD, apart from the answers: the goals, the bridges already seen, the place where one was
+ * last. One small document per learner and world. At the service it is a `values` batch: of that kind only the newest is kept
+ * (`Cogita.cs`), so it takes no room. It lies under the opened world, in the learner's own area, sealed for the learner alone.
+ *
+ *   between devices   every part has its own time; before sending, what the others wrote is fetched and merged
+ *   on this device    always, sealed for the same learner (`sealForHolder`); without an account only here, taken along after signing in
+ */
+
+import { allPages, holderKey, holderOnly, loadOwnBatches, openForHolder, openOwn, postBatches, sealBatch, sealForHolder, type Holder } from '../../cogita/learn';
+import { idbDelete, idbGet, idbKeys, idbPut } from '../../core/idb';
+import { isObject } from '../../core/jsonKit';
+import { WorkspaceError } from '../../core/session';
+import type { LayerId } from '../core/types';
+import { ownArea } from './learner';
+import { finite, text } from './read';
+
+export interface DocGoal { readonly kind: 'tower' | 'region'; readonly id: string }
+export interface Doc {
+  readonly goals: { readonly at: number; readonly list: readonly DocGoal[] };
+  /** Bridge → when it was first seen. */
+  readonly seen: Readonly<Record<string, number>>;
+  readonly place: { readonly at: number; readonly text: string } | null;
+}
+const EMPTY: Doc = { goals: { at: 0, list: [] }, seen: {}, place: null };
+const GOALS_MAX = 200;
+const PLACE_MAX = 4000;
+
+function readDoc(raw: unknown): Doc | null {
+  if (!isObject(raw) || raw.orbis !== 1) return null;
+  const goals = isObject(raw.goals) && finite(raw.goals.at) && Array.isArray(raw.goals.list) ? raw.goals : null;
+  const list = (goals?.list as unknown[] | undefined ?? []).filter((g): g is DocGoal => isObject(g) && (g.kind === 'tower' || g.kind === 'region') && text(g.id) !== '');
+  const place = isObject(raw.place) && finite(raw.place.at) && text(raw.place.text) !== '' ? { at: raw.place.at, text: text(raw.place.text) } : null;
+  return {
+    goals: goals === null ? EMPTY.goals : { at: goals.at as number, list: list.slice(0, GOALS_MAX).map((g) => ({ kind: g.kind, id: g.id })) },
+    seen: isObject(raw.seen) ? Object.fromEntries(Object.entries(raw.seen).filter((e): e is [string, number] => finite(e[1]))) : {}, place
+  };
+}
+
+/** The same for the same two, whichever comes first. */
+export function mergeDocs(a: Doc, b: Doc): Doc {
+  const later = <X extends { readonly at: number }>(x: X, y: X): X => (x.at > y.at || (x.at === y.at && JSON.stringify(x) >= JSON.stringify(y)) ? x : y);
+  const seen: Record<string, number> = { ...a.seen };
+  for (const [id, at] of Object.entries(b.seen)) seen[id] = Math.min(at, seen[id] ?? Infinity);
+  return { goals: later(a.goals, b.goals), seen, place: a.place === null ? b.place : b.place === null ? a.place : later(a.place, b.place) };
+}
+const signOf = (d: Doc): string => JSON.stringify([d.goals, Object.entries(d.seen).sort((x, y) => (x[0] < y[0] ? -1 : 1)), d.place]);
+
+const HERE = 'orbis-doc:';
+const keyOf = (world: LayerId, holder: Holder): string => `${HERE}${world}:${holderKey(holder)}`;
+
+/** Goals and bridges go out soon, the place seldom: it changes with every step on the map. */
+const SOON = 4000;
+const PLACE_EVERY = 90_000;
+
+export class LearnerDoc {
+  doc: Doc = EMPTY;
+  private sent: string | null = null;
+  private timer: { readonly id: ReturnType<typeof setTimeout>; readonly at: number } | null = null;
+  private going: Promise<void> = Promise.resolve();
+
+  constructor(readonly world: LayerId, readonly holder: Holder, private readonly heard: () => void = () => undefined) {}
+
+  /** What this device has. */
+  async here(): Promise<void> {
+    const kept = await idbGet<string>('progress', keyOf(this.world, this.holder));
+    if (typeof kept !== 'string') return;
+    const plain = await openForHolder(this.holder, this.world, kept);
+    try { this.take(plain === null ? null : readDoc(JSON.parse(plain))); } catch { /* damaged: the service has it */ }
+  }
+
+  /** What the other devices wrote. `false`: nobody answered. */
+  async pull(): Promise<boolean> {
+    const { holder } = this;
+    if (holder.kind === 'local') return true;
+    let there = EMPTY;
+    try {
+      const { complete } = await allPages((after) => loadOwnBatches(holder, this.world, null, after, ['values']), async (batches) => {
+        for (const batch of batches) if (batch.kind === 'values') { const doc = readDoc(await openOwn(holder, batch)); if (doc !== null) there = mergeDocs(there, doc); }
+      });
+      if (!complete) return false;
+    } catch (e) { if (e instanceof WorkspaceError) return false; throw e; }
+    this.sent = signOf(there);
+    this.take(there);
+    return true;
+  }
+  private take(other: Doc | null): void {
+    if (other === null) return;
+    const before = signOf(this.doc);
+    this.doc = mergeDocs(this.doc, other);
+    if (signOf(this.doc) !== before) this.heard();
+  }
+
+  setGoals(list: readonly DocGoal[], at: number): void { this.change({ ...this.doc, goals: { at, list: list.slice(0, GOALS_MAX).map(({ kind, id }) => ({ kind, id })) } }, SOON); }
+  setSeen(bridge: string, at: number): void { if (this.doc.seen[bridge] === undefined) this.change({ ...this.doc, seen: { ...this.doc.seen, [bridge]: at } }, SOON); }
+  setPlace(place: string, at: number): void {
+    if (place.length <= PLACE_MAX && place !== this.doc.place?.text) this.change({ ...this.doc, place: place === '' ? null : { at, text: place } }, PLACE_EVERY);
+  }
+
+  private change(doc: Doc, wait: number): void {
+    this.doc = doc;
+    const at = Date.now() + wait;
+    if (this.timer !== null) { if (this.timer.at <= at) return; clearTimeout(this.timer.id); }
+    const id = setTimeout(() => { void this.save().catch(() => undefined); }, wait);
+    (id as unknown as { unref?: () => void }).unref?.();
+    this.timer = { id, at };
+  }
+
+  /** On this device, then to the service. `false`: it waits here for the next time. */
+  save(): Promise<boolean> {
+    if (this.timer !== null) { clearTimeout(this.timer.id); this.timer = null; }
+    const run = this.going.then(() => this.send());
+    this.going = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  private async send(): Promise<boolean> {
+    const { holder } = this;
+    if (signOf(this.doc) === signOf(EMPTY)) return true;
+    const keep = async (): Promise<unknown> => idbPut('progress', keyOf(this.world, holder), await sealForHolder(holder, this.world, JSON.stringify({ orbis: 1, ...this.doc })));
+    await keep();
+    if (holder.kind === 'local') return true;
+    if (signOf(this.doc) === this.sent) return true;
+    if (!await this.pull()) return false;
+    const mine = signOf(this.doc);
+    if (mine === this.sent) return true;
+    try {
+      const areaId = await ownArea(holder);
+      if (areaId === null) return false;
+      const body = { v: 1, kind: 'values', orbis: 1, ...this.doc };
+      const batch = await sealBatch(this.world, holder, holderOnly({ areaId, intake: null }), body as unknown as Parameters<typeof sealBatch>[3]);
+      if ((await postBatches(holder, [batch])).stored.length === 0) return false;
+    } catch (e) { if (e instanceof WorkspaceError) return false; throw e; }
+    this.sent = mine;
+    await keep();
+    return true;
+  }
+}
+
+/** After signing in: what was set in this browser without an account. It leaves here only when it has arrived. */
+export async function adoptDocs(holder: Exclude<Holder, { kind: 'local' }>): Promise<void> {
+  for (const key of await idbKeys('progress', HERE)) {
+    const [, world, sort, id] = key.split(':');
+    if (sort !== 'l' || world === undefined || id === undefined) continue;
+    const old = new LearnerDoc(world, { kind: 'local', id });
+    await old.here();
+    const mine = new LearnerDoc(world, holder);
+    await mine.here();
+    mine.doc = mergeDocs(mine.doc, old.doc);
+    if (await mine.save()) await idbDelete('progress', key);
+  }
+}

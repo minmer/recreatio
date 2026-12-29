@@ -1,0 +1,90 @@
+{
+  "level": {
+    "none": "Noch nicht erobert",
+    "one": "Du kannst weitergehen",
+    "two": "Du kennst diesen Turm",
+    "three": "Du bist Fachmann",
+    "fallen": "Dieser Turm ist gefallen"
+  },
+  "care": {
+    "due": {
+      "one": "{count} Turm zu wiederholen",
+      "other": "{count} Türme zu wiederholen"
+    },
+    "warn": {
+      "one": "{count} Turm wackelt",
+      "other": "{count} Türme wackeln"
+    },
+    "fallen": {
+      "one": "{count} Turm ist gefallen",
+      "other": "{count} Türme sind gefallen"
+    },
+    "thousands": "{n} Tsd."
+  },
+  "panel": {
+    "close": "Schließen",
+    "won": "{won} von {count} Türmen erobert",
+    "empty": "Hier stehen noch keine Türme.",
+    "learn": "Das lernen",
+    "conquer": "Erobern",
+    "repeat": "Wiederholen",
+    "repeatCount": {
+      "one": "Wiederholen ({count} Frage)",
+      "other": "Wiederholen ({count} Fragen)"
+    },
+    "more": "Mehr",
+    "moreOf": "Mehr: {name}",
+    "show": "Auf der Karte zeigen",
+    "open": "Turm öffnen",
+    "ask": "Frag mich gleich",
+    "goal": "Als Ziel setzen",
+    "towerDue": "Zeit zum Wiederholen",
+    "towerWarn": "Er wackelt: bald wiederholen",
+    "missing": "Zuerst nötig",
+    "andMore": "und {count} weitere",
+    "above": "Was darauf aufbaut ({count})",
+    "aboveHead": "Baut darauf auf",
+    "manyDue": "mehr als {count} fällig, die hilfreichsten zuerst"
+  },
+  "head": {
+    "more": "Mehr zu dieser Welt",
+    "tree": "Meine Ziele (Baum)",
+    "author": "Diese Welt bearbeiten",
+    "legend": "Was die Zeichen bedeuten",
+    "light": "Licht der Karte",
+    "lightDay": "Nach der Tageszeit",
+    "lightLight": "Hell",
+    "lightDark": "Dunkel"
+  },
+  "legend": {
+    "due": "Zeit zum Wiederholen",
+    "warn": "Wackelt: bald wiederholen",
+    "fallen": "Gefallen",
+    "steps": "Die Stufen um einen Turm: eine, zwei oder drei; bei drei steht ein Stern."
+  },
+  "canvas": {
+    "label": "Karte von {world}. Pfeiltasten verschieben, Plus und Minus zoomen, Tab geht durch das Sichtbare.",
+    "sight": "Sichtbar",
+    "nearer": "Näher",
+    "further": "Weiter weg",
+    "whole": "Die ganze Welt"
+  },
+  "empty": {
+    "text": "Diese Welt hat noch keine Türme.",
+    "add": "Inhalt hinzufügen"
+  },
+  "page": {
+    "opening": "Die Welt wird geöffnet …",
+    "again": "Noch einmal versuchen",
+    "back": "Alle Welten",
+    "authorSoon": "Das Bearbeiten dieser Welt wird gerade gebaut.",
+    "toMap": "Zurück zur Karte"
+  },
+  "along": {
+    "text": {
+      "one": "{count} Antwort aus der Zeit vor der Anmeldung liegt noch in diesem Browser.",
+      "other": "{count} Antworten aus der Zeit vor der Anmeldung liegen noch in diesem Browser."
+    },
+    "take": "Ins Konto übernehmen"
+  }
+}

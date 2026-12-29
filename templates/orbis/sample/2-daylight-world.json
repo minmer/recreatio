@@ -1,0 +1,19 @@
+{
+  "format": "recreatio/orbis-world",
+  "version": 1,
+  "part": "orbis",
+  "collection": "daylight",
+  "world": {
+    "title": "Light and Shadow",
+    "language": "en",
+    "audience": "Curious people from about 12 years on, each alone. They can multiply and divide and know what an angle is.",
+    "viewpoint": "Light as a traveller: it sets out from a source, meets things on its way and at last enters an eye.",
+    "shelves": [{"name":"lex","part":"lexicon","library":"00000000-0000-4000-8000-000000000000"}]
+  },
+  "regions": [
+    {"name":"light","in":null,"title":"Light on its way","question":"How does light get from there to here?"},
+    {"name":"shadows","in":"light","title":"Shadows","question":"What happens where light does not arrive?"},
+    {"name":"matter","in":null,"title":"Light meets things","question":"What happens where light arrives?"},
+    {"name":"sky","in":null,"title":"Light in the sky","question":"Why does the sky keep changing?"}
+  ]
+}

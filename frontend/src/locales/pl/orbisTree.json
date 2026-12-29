@@ -1,0 +1,32 @@
+{
+  "title": "Moje cele",
+  "state": { "done": "Zrobione", "now": "Można teraz", "later": "Później", "unchecked": "Jeszcze niesprawdzone" },
+  "goal": "Cel",
+  "suggested": "Propozycja",
+  "for": "Potrzebne do: {towers}",
+  "unfold": { "one": "Pokaż {count} skończoną wieżę niżej", "few": "Pokaż {count} skończone wieże niżej", "many": "Pokaż {count} skończonych wież niżej", "other": "Pokaż {count} skończone wieże niżej" },
+  "fold": "Zwiń",
+  "ofTowers": { "one": "{done} z {count} wieży", "few": "{done} z {count} wież", "many": "{done} z {count} wież", "other": "{done} z {count} wież" },
+  "toGo": { "one": "jeszcze {count} wieża", "few": "jeszcze {count} wieże", "many": "jeszcze {count} wież", "other": "jeszcze {count} wieży" },
+  "next": "Dalej: {tower}",
+  "change": "Zmień cele",
+  "reached": "Wszystkie twoje cele są osiągnięte.",
+  "pick": {
+    "title": "Co chcesz osiągnąć?",
+    "says": "Wybierz dziedziny albo pojedyncze wieże. Zobaczysz drogę do nich.",
+    "choose": "Ustaw cele",
+    "regions": "Dziedziny",
+    "towers": "Pojedyncze wieże",
+    "search": "Szukaj wieży",
+    "none": "Nie ma wieży o tej nazwie.",
+    "save": { "one": "Ustaw {count} cel", "few": "Ustaw {count} cele", "many": "Ustaw {count} celów", "other": "Ustaw {count} cele" }
+  },
+  "visit": {
+    "explain": "Oto wyjaśnienie. Potem padną pytania jeszcze raz.",
+    "again": "Zapytaj mnie jeszcze raz",
+    "second": "Jeszcze raz, tylko to, czego brakowało.",
+    "unknown": "Tego jeszcze nie znam"
+  },
+  "passed": { "title": "{tower}: pokazane dość", "says": "Idziemy dalej.", "tree": "Wróć do celów" },
+  "offer": { "says": "Część tego, co już było, blednie. Najpierw to odśwież, potem dalej w górę.", "start": "Najpierw powtórka", "later": "Później" }
+}

@@ -53,6 +53,25 @@ One line of reasoning each. **(P)** = the owner should confirm it. The proposals
 - **D45 Groups that lost their last independent question** because something below is gone do not count for winning until the author has repaired it.
 - **D46 Import goes region by region.** Computing 800,000 questions in one go works (33 to 40 s) but needs 2.2 GB of memory.
 
+## Import
+
+- **D50 A list item named alone keeps its place.** Otherwise correcting one question would move it to the front.
+- **D51 Lists without names (needs, groups of a question, covers, mistakes, rests) are replaced as a whole** when they are given.
+- **D52 Removing something its own layer still uses is an error; something a layer above uses is a warning.** The author may do it anyway; the layer above is told on opening.
+- **D53 A content file that cannot be read stops the import**, because what nobody can see could get lost.
+- **D54 Unknown fields are a warning with the nearest known name; computed or misplaced fields are errors.**
+
+## Review log and AI access
+
+- **D60 The review log has a key of its own**, one per epoch, sealed with the area key and, for a link that may review, in its snapshot. Records under the key of the single link would be lost with the link and unreadable for read-only members. Details: REVIEW-LOG.md.
+- **D61 Reservations by blind label:** the service sees an HMAC of the target, grants it once and learns nothing about the content.
+- **D62 Reservations run out** (48 hours, waiting for import 30 days), so a broken agent never blocks an area for ever. (P)
+- **D63 Agents read Orbis in the same JSON they write**, region by region, through one new read tool; all present tools stay unchanged.
+
 ## Working
 
 - **D30 A local check guards every start of the service** (a hook of Claude Code on the owner's computer): only with a LocalDB in the same command. It holds for the main session and all agents.
+
+**D70 Public things and hidden references.** Orbis and the new Lexicon kinds refuse a reference from something everybody reads into something not everybody reads. In all collections that exist today it is only a warning in the preview and beside the reference: refusing it would stop imports that work today, and nothing secret leaks by it (the visitor meets a closed door, not the content).
+
+**D71 The new formats appear in the AI access only when the switch goes.** Until then the lists of formats of the service stay as they are; the documents of Orbis are already recognised by the website.

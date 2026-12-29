@@ -1,0 +1,446 @@
+{
+  "format": "recreatio/orbis-region",
+  "version": 1,
+  "part": "orbis",
+  "collection": "daylight",
+  "region": {"name":"sky"},
+  "towers": [
+    {
+      "name": "day-night",
+      "title": "Day and night",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "half-lit",
+          "text": "The Sun always lights **one half** of the Earth. There it is day. On the other half it is night: people there stand in the shadow of the Earth itself."
+        },
+        {
+          "name": "turning",
+          "text": "The Earth turns round itself once in 24 hours, towards the **east**. So the Sun seems to rise in the east and to set in the west."
+        },
+        {
+          "name": "midday",
+          "text": "About midday the Sun stands highest, and your shadow is shortest. In Europe it then points north."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-shadow",
+          "needs": ["shadow"],
+          "slides": [{"name":"globe","text":"Shine a lamp on a globe in a dark room. One half is bright. Where is the shadow?"}]
+        }
+      ],
+      "groups": [
+        {"name":"half","title":"Explains day and night"},
+        {"name":"turning","title":"Links the turning Earth with the course of the Sun"},
+        {"name":"midday","title":"Reads the time of day from a shadow"}
+      ],
+      "questions": [
+        {
+          "name": "evening",
+          "groups": ["half"],
+          "covers": {"turning":30,"shadow/side":40},
+          "ask": {
+            "form": "one",
+            "prompt": "Why does it get dark in the evening?",
+            "options": ["Our place turns out of the light","The Sun goes out until morning","The Moon covers up the sunlight"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"The Sun goes out until morning","loses":{"half":80}},
+            {"answer":"The Moon covers up the sunlight","loses":{"half":80}}
+          ]
+        },
+        {
+          "name": "how-much-is-lit",
+          "groups": ["half"],
+          "covers": {"shadow/side":40},
+          "ask": {
+            "form": "number",
+            "prompt": "About how many percent of the Earth does the Sun light at one moment?",
+            "answers": ["50"],
+            "unit": "%",
+            "tolerance": 2
+          },
+          "mistakes": [{"answer":100,"loses":{"half":80}},{"answer":25,"loses":{"half":50}}]
+        },
+        {
+          "name": "which-way-round",
+          "groups": ["turning"],
+          "ask": {
+            "form": "one",
+            "prompt": "In which direction does the Earth turn?",
+            "options": ["towards the east","towards the west","towards the north"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"towards the west","loses":{"turning":60}},{"answer":"towards the north","loses":{"turning":80}}]
+        },
+        {
+          "name": "one-hour",
+          "groups": ["turning"],
+          "ask": {
+            "form": "number",
+            "prompt": "By how many degrees does the Earth turn in one hour?",
+            "answers": ["15"],
+            "unit": "°",
+            "explanation": "A full turn is 360° in 24 hours: 360 : 24 = 15."
+          },
+          "mistakes": [{"answer":24,"loses":{"turning":60}},{"answer":30,"loses":{"turning":40}}]
+        },
+        {
+          "name": "earlier-sunrise",
+          "groups": ["turning"],
+          "ask": {
+            "form": "one",
+            "prompt": "The Sun is just rising where you live. Where did it rise a little earlier?",
+            "options": ["farther to the east","farther to the west","nowhere, it is new"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"farther to the west","loses":{"turning":80}},{"answer":"nowhere, it is new","loses":{"turning":70}}]
+        },
+        {
+          "name": "shortest-shadow",
+          "groups": ["midday"],
+          "covers": {"shadow-size/height":70},
+          "ask": {
+            "form": "one",
+            "prompt": "Your shadow is as short as it gets today. What time is it?",
+            "options": ["about midday","about sunrise","about sunset"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"about sunrise","loses":{"midday":80}},{"answer":"about sunset","loses":{"midday":80}}]
+        },
+        {
+          "name": "points-north",
+          "groups": ["midday"],
+          "covers": {"shadow/side":50},
+          "ask": {
+            "form": "one",
+            "prompt": "It is midday in Europe. Where does your shadow point?",
+            "options": ["to the north","to the south","to the east"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"to the south","loses":{"midday":70}},{"answer":"to the east","loses":{"midday":60}}]
+        }
+      ],
+      "bridges": [
+        {
+          "name": "oldest-clock",
+          "to": "shadow-size",
+          "slides": [
+            {
+              "name": "sundial",
+              "text": "A stick in the ground is a clock. Its shadow is long in the morning, short at midday and long again in the evening, and it wanders round the stick as the Earth turns."
+            }
+          ]
+        }
+      ],
+      "rests": [{"on":"lex:shadow","role":"explains"}]
+    },
+    {
+      "name": "moon-phases",
+      "title": "The faces of the Moon",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "round-the-earth",
+          "text": "The Moon goes round the Earth once in about a month. So we see its bright half from changing sides.\n\n| The Moon stands | We see |\n|---|---|\n| in the direction of the Sun | its dark side: **new moon** |\n| at a right angle to it | half of the bright side: **half moon** |\n| opposite the Sun | the whole bright side: **full moon** |"
+        },
+        {
+          "name": "not-our-shadow",
+          "text": "The dark part of the Moon is **not** the shadow of the Earth. It is the side turned away from the Sun: there it is night on the Moon."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-day-and-night",
+          "needs": ["day-night"],
+          "slides": [
+            {
+              "name": "half-bright",
+              "text": "Like the Earth, the Moon is always bright on one half. The question is only how much of this half we see."
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {"name":"lit","title":"Knows that one half of the Moon is always lit"},
+        {"name":"phases","title":"Links the place of the Moon with its phase"},
+        {"name":"own-night","title":"Explains the dark part of the Moon"}
+      ],
+      "questions": [
+        {
+          "name": "lit-at-half-moon",
+          "groups": ["lit"],
+          "covers": {"day-night/half":60},
+          "ask": {
+            "form": "one",
+            "prompt": "How much of the Moon does the Sun light at half moon?",
+            "options": ["one half of it","a quarter of it","the whole of it"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"a quarter of it","loses":{"lit":70}},{"answer":"the whole of it","loses":{"lit":50}}]
+        },
+        {
+          "name": "far-side",
+          "groups": ["lit"],
+          "covers": {"day-night/half":40},
+          "ask": {
+            "form": "one",
+            "prompt": "Where does sunlight fall on the Moon at new moon?",
+            "options": ["on the side we cannot see","on the side we can see","on no side of the Moon"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"on the side we can see","loses":{"lit":80}},{"answer":"on no side of the Moon","loses":{"lit":70}}]
+        },
+        {
+          "name": "where-it-stands",
+          "groups": ["phases"],
+          "ask": {
+            "form": "match",
+            "prompt": "Where does the Moon stand, seen from the Earth?",
+            "left": ["new moon","half moon","full moon"],
+            "right": ["towards the Sun","at a right angle to the Sun","opposite the Sun"]
+          },
+          "mistakes": [
+            {"answer":["full moon","towards the Sun"],"loses":{"phases":80}},
+            {"answer":["new moon","opposite the Sun"],"loses":{"phases":70}}
+          ]
+        },
+        {
+          "name": "two-weeks-later",
+          "groups": ["phases"],
+          "ask": {
+            "form": "one",
+            "prompt": "Tonight the Moon is full. How does it look in two weeks?",
+            "options": ["It can hardly be seen","It is full once again","It is a clear half moon"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"It is full once again","loses":{"phases":60}},{"answer":"It is a clear half moon","loses":{"phases":50}}]
+        },
+        {
+          "name": "dark-part",
+          "groups": ["own-night"],
+          "covers": {"shadow/missing":40},
+          "ask": {
+            "form": "one",
+            "prompt": "What is the dark part of a half moon?",
+            "options": ["the night side of the Moon","the shadow of the Earth","a cloud before the Moon"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"the shadow of the Earth","loses":{"own-night":90}},
+            {"answer":"a cloud before the Moon","loses":{"own-night":60}}
+          ]
+        },
+        {
+          "name": "ball-by-a-lamp",
+          "groups": ["own-night"],
+          "covers": {"shadow/side":50},
+          "ask": {
+            "form": "one",
+            "prompt": "A ball hangs beside a lamp, and one half of it is dark. What keeps the light from this half?",
+            "options": ["the ball itself","your own shadow","the wall behind"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"your own shadow","loses":{"own-night":80}},{"answer":"the wall behind","loses":{"own-night":50}}]
+        },
+        {
+          "name": "half-moon-in-the-south",
+          "groups": ["phases","day-night/turning"],
+          "ask": {
+            "form": "number",
+            "prompt": "The growing half moon follows the Sun across the sky, a quarter of a turn behind it. In Europe it now stands in the south. About what hour is it, from 0 to 24?",
+            "answers": ["18"],
+            "tolerance": 1,
+            "explanation": "The Sun stood in the south at about 12. A quarter of a turn takes 6 hours: 12 + 6 = 18."
+          },
+          "mistakes": [
+            {"answer":12,"loses":{"phases":80}},
+            {"answer":6,"loses":{"day-night/turning":60}},
+            {"answer":24,"loses":{"phases":50,"day-night/turning":20}}
+          ]
+        }
+      ],
+      "bridges": [
+        {
+          "name": "no-mirror",
+          "to": "mirror",
+          "slides": [
+            {
+              "name": "dusty-moon",
+              "text": "If the Moon were a smooth mirror ball, you would see only one tiny bright point in it: the image of the Sun. But it is dusty and rough and scatters sunlight to all sides. So its whole bright half shines."
+            }
+          ]
+        }
+      ],
+      "rests": [{"on":"lex:scattering","role":"explains"}]
+    },
+    {
+      "name": "eclipses",
+      "title": "Eclipses",
+      "minutes": 6,
+      "slides": [
+        {
+          "name": "sun-covered",
+          "text": "At a **solar** [[eclipse|lex:eclipse]] the Moon stands exactly between us and the Sun, and its shadow falls on the Earth. In the small core shadow the Sun disappears for a few minutes. In the wide half shadow only a piece of it is missing."
+        },
+        {
+          "name": "moon-covered",
+          "text": "At a **lunar** eclipse the Earth stands between Sun and Moon, and the full moon passes through the shadow of the Earth. Everybody for whom it is night just then can see it, if the sky is clear."
+        },
+        {
+          "name": "why-so-rare",
+          "text": "Why not every month? The path of the Moon is tilted by about 5°. So it mostly passes a little above or below the line through Sun and Earth."
+        }
+      ],
+      "entrances": [
+        {
+          "name": "from-the-moon",
+          "title": "From the faces of the Moon",
+          "needs": ["moon-phases"],
+          "slides": [
+            {
+              "name": "one-line",
+              "text": "You know the faces of the Moon. What happens when Sun, Moon and Earth stand exactly in one line?"
+            }
+          ]
+        },
+        {
+          "name": "from-soft-shadows",
+          "title": "From soft shadows",
+          "needs": ["soft","day-night"],
+          "slides": [
+            {
+              "name": "ball-and-wall",
+              "text": "You know core shadow and half shadow behind a ball. Now the ball is the Moon, and the wall is the Earth."
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {"name":"solar","title":"Explains a solar eclipse"},
+        {"name":"lunar","title":"Explains a lunar eclipse"},
+        {"name":"who","title":"Says who can see an eclipse"},
+        {"name":"rare","title":"Explains why eclipses are rare"}
+      ],
+      "questions": [
+        {
+          "name": "in-the-middle",
+          "groups": ["solar"],
+          "ask": {
+            "form": "one",
+            "prompt": "What stands in the middle at a solar eclipse?",
+            "options": ["the Moon","the Earth","the Sun"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"the Earth","loses":{"solar":80}},{"answer":"the Sun","loses":{"solar":60}}]
+        },
+        {
+          "name": "which-phase",
+          "groups": ["solar"],
+          "covers": {"moon-phases/phases":70},
+          "ask": {
+            "form": "one",
+            "prompt": "At which phase of the Moon can there be a solar eclipse?",
+            "options": ["only at new moon","only at full moon","only at half moon"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"only at full moon","loses":{"solar":80}},{"answer":"only at half moon","loses":{"solar":60}}]
+        },
+        {
+          "name": "what-darkens",
+          "groups": ["lunar"],
+          "covers": {"moon-phases/own-night":40},
+          "ask": {
+            "form": "one",
+            "prompt": "What darkens the Moon at a lunar eclipse?",
+            "options": ["the shadow of the Earth","its own night side","the light of the Sun"],
+            "correct": 0
+          },
+          "mistakes": [{"answer":"its own night side","loses":{"lunar":70}},{"answer":"the light of the Sun","loses":{"lunar":50}}]
+        },
+        {
+          "name": "one-line-of-three",
+          "groups": ["lunar"],
+          "covers": {"seeing/sources":40},
+          "ask": {
+            "form": "order",
+            "prompt": "Put the three in order as they stand at a lunar eclipse. Begin with the source of light.",
+            "items": ["Sun","Earth","Moon"]
+          },
+          "mistakes": [
+            {"answer":{"first":"Moon","then":"Earth"},"loses":{"lunar":80}},
+            {"answer":{"first":"Earth","then":"Sun"},"loses":{"lunar":50}}
+          ]
+        },
+        {
+          "name": "who-sees-it",
+          "groups": ["who"],
+          "covers": {"day-night/half":50},
+          "ask": {
+            "form": "one",
+            "prompt": "Who can see a lunar eclipse, if the sky is clear?",
+            "options": ["all who have night just then","all who have day just then","only those on a narrow strip"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"all who have day just then","loses":{"who":80}},
+            {"answer":"only those on a narrow strip","loses":{"who":70}}
+          ]
+        },
+        {
+          "name": "narrow-strip",
+          "groups": ["who"],
+          "ask": {
+            "form": "one",
+            "prompt": "Why do only few people see the Sun disappear completely?",
+            "options": ["The core shadow is so small","The Moon shines too brightly","The Earth hides the Sun then"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"The Moon shines too brightly","loses":{"who":80}},
+            {"answer":"The Earth hides the Sun then","loses":{"who":60}}
+          ]
+        },
+        {
+          "name": "not-every-month",
+          "groups": ["rare"],
+          "covers": {"moon-phases/phases":40},
+          "ask": {
+            "form": "one",
+            "prompt": "New moon comes every month. Why does a solar eclipse not?",
+            "options": ["The path of the Moon is tilted","The Moon is mostly too small","The Sun is mostly too bright"],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"The Moon is mostly too small","loses":{"rare":60}},
+            {"answer":"The Sun is mostly too bright","loses":{"rare":60}}
+          ]
+        },
+        {
+          "name": "a-bite",
+          "groups": ["who","soft/view"],
+          "covers": {"soft/core":60},
+          "ask": {
+            "form": "one",
+            "prompt": "Through eclipse glasses you see the Sun with a piece missing. Where do you stand?",
+            "options": [
+              "in the half shadow of the Moon",
+              "in the core shadow of the Moon",
+              "in the half shadow of the Earth",
+              "outside every shadow of the Moon"
+            ],
+            "correct": 0
+          },
+          "mistakes": [
+            {"answer":"in the core shadow of the Moon","loses":{"soft/view":80,"who":20}},
+            {"answer":"in the half shadow of the Earth","loses":{"who":80}},
+            {"answer":"outside every shadow of the Moon","loses":{"soft/view":60,"who":40}}
+          ]
+        }
+      ],
+      "rests": [{"on":"lex:eclipse","role":"explains"},{"on":"lex:core-shadow","role":"explains"}]
+    }
+  ]
+}

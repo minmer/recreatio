@@ -1,0 +1,75 @@
+{
+  "trouble": "Coś się nie udało. Twoje odpowiedzi są bezpieczne.",
+  "waiting": { "one": "{count} odpowiedź czeka na tym urządzeniu i zostanie wysłana później.", "few": "{count} odpowiedzi czekają na tym urządzeniu i zostaną wysłane później.", "many": "{count} odpowiedzi czeka na tym urządzeniu i zostanie wysłanych później.", "other": "{count} odpowiedzi czeka na tym urządzeniu." },
+  "back": { "map": "Mapa", "tower": "Wieża", "tree": "Moje cele" },
+  "tower": {
+    "inside": "Co jest w tej wieży",
+    "learn": "Ucz się",
+    "show": "Pokaż, co umiesz",
+    "refresh": "Odśwież",
+    "refreshCount": { "one": "Odśwież ({count} pytanie)", "few": "Odśwież ({count} pytania)", "many": "Odśwież ({count} pytań)", "other": "Odśwież ({count} pytania)" },
+    "goal": "Ustaw jako cel",
+    "fallen": "Minęło trochę czasu. Odśwież ją, a znów będzie stała.",
+    "missing": "Warto najpierw znać",
+    "open": "Nic nie jest zamknięte: możesz działać także tutaj."
+  },
+  "group": {
+    "is": { "secure": "Pewne", "due": "Do powtórki", "unknown": "Jeszcze nieznane" },
+    "count": {
+      "secure": { "one": "{count} pewne", "few": "{count} pewne", "many": "{count} pewnych", "other": "{count} pewnych" },
+      "due": { "one": "{count} do powtórki", "few": "{count} do powtórki", "many": "{count} do powtórki", "other": "{count} do powtórki" },
+      "unknown": { "one": "{count} jeszcze nieznane", "few": "{count} jeszcze nieznane", "many": "{count} jeszcze nieznanych", "other": "{count} jeszcze nieznanych" }
+    }
+  },
+  "slides": { "role": "wyjaśnienie", "count": "{at} z {all}", "practise": "Spróbuj pytania", "done": "Przeczytane" },
+  "practice": { "count": "Ćwiczenie {at} z {all}", "says": "Tylko dla ciebie: te odpowiedzi nie liczą się do zdobycia wieży.", "skip": "Pomiń ćwiczenia" },
+  "ready": { "title": "Kiedy zechcesz", "says": "Pokaż, co wiesz o wieży {tower}.", "later": "Innym razem" },
+  "bridge": {
+    "to": "Most do wieży {tower}",
+    "offer": "Krótki most: jak to się łączy z wieżą {tower}.",
+    "read": "Przeczytaj",
+    "again": "Most do wieży {tower}",
+    "done": "Wróć do wieży"
+  },
+  "question": {
+    "unknown": "Nie wiem",
+    "cannot": "Tego pytania nie można tu jeszcze zadać.",
+    "notSaved": "Odpowiedź nie jest jeszcze zapisana."
+  },
+  "gains": {
+    "won": "{tower}: {level}",
+    "secure": { "one": "{count} zagadnienie więcej jest pewne", "few": "{count} zagadnienia więcej są pewne", "many": "{count} zagadnień więcej jest pewnych", "other": "{count} zagadnienia więcej jest pewne" },
+    "stronger": { "one": "{count} zagadnienie się wzmocniło", "few": "{count} zagadnienia się wzmocniły", "many": "{count} zagadnień się wzmocniło", "other": "{count} zagadnienia się wzmocniło" }
+  },
+  "run": {
+    "tower": "Pokaż, co umiesz",
+    "arena": "Arena",
+    "repeat": "Powtórka",
+    "left": { "one": "Jeszcze {count} pytanie, jeśli będzie dobrze", "few": "Jeszcze {count} pytania, jeśli wszystko będzie dobrze", "many": "Jeszcze {count} pytań, jeśli wszystko będzie dobrze", "other": "Jeszcze {count} pytania" },
+    "ifAllRight": { "one": "{count} pytanie, jeśli będzie dobrze", "few": "{count} pytania, jeśli wszystko będzie dobrze", "many": "{count} pytań, jeśli wszystko będzie dobrze", "other": "{count} pytania" },
+    "repeatSays": "Najpierw to, co przywraca najwięcej.",
+    "start": "Zacznij",
+    "nothingDue": "Nic nie czeka na powtórkę",
+    "nothingDueSays": "Wszystko, co znasz, na razie dobrze siedzi."
+  },
+  "arena": {
+    "strengthens": "Dobra odpowiedź wzmacnia {groups} w {towers}",
+    "groups": { "one": "{count} zagadnienie", "few": "{count} zagadnienia", "many": "{count} zagadnień", "other": "{count} zagadnienia" },
+    "towers": { "one": "{count} wieży", "few": "{count} wieżach", "many": "{count} wieżach", "other": "{count} wieży" }
+  },
+  "end": {
+    "tower": "To było ostatnie pytanie",
+    "arena": "Runda skończona",
+    "repeat": "Powtórka zrobiona",
+    "wonOf": { "one": "Twoje: {won} z {count} wieży.", "few": "Twoje: {won} z {count} wież.", "many": "Twoje: {won} z {count} wież.", "other": "Twoje: {won} z {count} wież." },
+    "nothing": "Nie było tu o co pytać.",
+    "right": "Dobrze: {right} z {of}",
+    "new": "nowe",
+    "secureUntil": "Pewne do {date}",
+    "partly": "Pewne: {right} z {of}, reszta innym razem",
+    "rest": { "one": "Powtórz resztę ({count} pytanie)", "few": "Powtórz resztę ({count} pytania)", "many": "Powtórz resztę ({count} pytań)", "other": "Powtórz resztę ({count} pytania)" },
+    "toTower": "Wróć do wieży",
+    "toTree": "Dalej",
+    "toMap": "Wróć na mapę"
+  }
+}

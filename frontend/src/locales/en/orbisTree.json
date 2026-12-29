@@ -1,0 +1,32 @@
+{
+  "title": "My goals",
+  "state": { "done": "Done", "now": "Possible now", "later": "Later", "unchecked": "Not checked yet" },
+  "goal": "Goal",
+  "suggested": "Suggested",
+  "for": "Needed for: {towers}",
+  "unfold": { "one": "Show {count} finished tower below", "other": "Show {count} finished towers below" },
+  "fold": "Fold away",
+  "ofTowers": { "one": "{done} of {count} tower", "other": "{done} of {count} towers" },
+  "toGo": { "one": "{count} tower to go", "other": "{count} towers to go" },
+  "next": "Next: {tower}",
+  "change": "Change goals",
+  "reached": "You have reached all your goals.",
+  "pick": {
+    "title": "What do you want to reach?",
+    "says": "Choose areas or single towers. You will see the way there.",
+    "choose": "Set goals",
+    "regions": "Areas",
+    "towers": "Single towers",
+    "search": "Search a tower",
+    "none": "No tower with this name.",
+    "save": { "one": "Set {count} goal", "other": "Set {count} goals" }
+  },
+  "visit": {
+    "explain": "Here is the explanation. Then you are asked again.",
+    "again": "Ask me again",
+    "second": "Once more, only what was still missing.",
+    "unknown": "I don't know this yet"
+  },
+  "passed": { "title": "{tower}: enough shown", "says": "On you go.", "tree": "Back to the goals" },
+  "offer": { "says": "Some of what you had is fading. Bring it up again first, then go on upwards.", "start": "Repeat first", "later": "Later" }
+}

@@ -35,8 +35,9 @@ refused by name (`height`, `position`, `reach`).
 - **Additions to a base:** a region or tower written `physics:newton` / `physics:inertia` is the base's. Then only additions are allowed:
   `groups`, `questions`, `entrances`, `bridges`, `slides`, `rests`; for covers of a question of the base there is nothing to write, because the
   question itself is not ours. Title, name or removal of something of the base is refused with a sentence that says why.
-- **Partial documents:** a field or a list item that is not named stays. A list that is named adds and changes by `name`; its order becomes
-  the order of the items named, those not named keep their place behind. Only `remove` deletes. `was` beside `name` renames.
+- **Partial documents:** a field or a list item that is not named stays. A list that is named adds and changes by `name`; the items
+  named take the places they had among each other, in the order of the document: one item named alone stays where it is. New items stand behind
+  the item named before them; named before any existing one, right before the first existing item named; otherwise at the end. Only `remove` deletes. `was` beside `name` renames.
 - **`state`** is what the export wrote. If the content is newer, the import warns and names what changed since; it still can be saved.
 - **The same document twice** changes nothing the second time: nothing is written, not even `state`.
 - **Export** writes the same documents, readable as a whole, one region with its towers or one tower; export → import changes nothing.

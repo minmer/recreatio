@@ -1,0 +1,8 @@
+{
+  "noTower": "Diesen Turm gibt es in dieser Welt nicht mehr.",
+  "noRegion": "Diese Region gibt es in dieser Welt nicht mehr.",
+  "noQuestion": "Diese Frage gibt es in dieser Welt nicht mehr.",
+  "empty": "Dieser Turm hat noch keinen Inhalt.",
+  "noQuestions": "Hier gibt es noch keine Fragen.",
+  "locked": "Die Fragen dieses Turms fragen auch nach Türmen, die du noch nicht gewonnen hast. Gewinne zuerst diese."
+}

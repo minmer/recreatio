@@ -1,0 +1,176 @@
+/**
+ * ORBIS — WHAT IS STORED (documentation/orbis/ARCHITECTURE.md, "Storage"). Types and constants only.
+ *
+ * A collection of kind `orbis` is one LAYER. It holds few and small sealed entries (the index, saved in one transaction) and
+ * sealed, gzipped files (the content, written once under a new id, never changed). An index entry names its files with
+ * their hash, so an unchanged file is neither written nor loaded again.
+ *
+ *   orbis-world    one     what the world is, on which base it lies, the counters
+ *   orbis-region   many    one per region, also one per region of a lower layer to which this layer adds something
+ *   orbis-chunk    few     where the skeleton of up to CHUNK_TOWERS towers lies
+ *   orbis-import   few     what the last imports changed (undo); never sent to visitors
+ *
+ * Numbers `n` are given once and never again (`World.next`): ids are built from them (`core/ids.ts`), names may change.
+ */
+
+import type { LayerId, TowerId } from '../core/types';
+
+export const WORLD_KIND = 'orbis-world';
+export const REGION_KIND = 'orbis-region';
+export const CHUNK_KIND = 'orbis-chunk';
+export const IMPORT_KIND = 'orbis-import';
+
+/** Towers in one content file, towers in one skeleton file (a chunk above it takes no new region). */
+export const PACK_TOWERS = 100;
+export const CHUNK_TOWERS = 4000;
+
+/** A word in the language of the world, or in several: `{ en: "…", de: "…" }`. */
+export type Words = string | Readonly<Record<string, string>>;
+
+/** A sealed file: its id, the SHA-256 (hex) of the plain JSON text, the bytes as stored. */
+export interface FileRef { readonly file: string; readonly hash: string; readonly bytes: number }
+
+/* -- The index: entries ----------------------------------------------------------------------------------- */
+
+export interface WorldEntry {
+  readonly v: 1;
+  /** Short name for references from layers above: `physics:inertia`. Letters, digits, `-`. */
+  readonly handle: string;
+  readonly title: Words;
+  readonly language: string;
+  readonly audience: string;
+  readonly viewpoint: string;
+  /** The one layer this one lies on; missing: it is a base. `state`: which state of the base this layer last checked itself against. */
+  readonly base?: { readonly library: LayerId; readonly state: number };
+  /** Every reference into a Lexicon or the Bibliotheca names one of these: `lex:term`. */
+  readonly shelves: readonly { readonly name: string; readonly library: string; readonly part: 'lexicon' | 'bibliotheca' }[];
+  /** Counts up with every save of content; the `state` an import document names. */
+  readonly state: number;
+  /**
+   * The next free numbers. `inner` serves every group, question, slide, entrance and bridge of the layer. They never fall, not even
+   * when an import is taken back: a number given twice would hang old answers on a new question.
+   */
+  readonly next: { readonly tower: number; readonly region: number; readonly inner: number };
+}
+
+/** A region of this layer: `<layer>:<n>`. The world itself is no entry; `parent: null` lies directly in it. */
+export interface RegionEntry {
+  readonly v: 1;
+  /** `own`: the region is this layer's. `over`: additions to the region of a lower layer; title, place … stay empty. */
+  readonly own?: {
+    readonly n: number;
+    readonly name: string;
+    readonly parent: string | null;
+    readonly order: number;
+    readonly title: Words;
+    readonly question: Words;
+    /** Where it lies on the map: circles in world units, given once; more room is a further circle, none ever moves. */
+    readonly land: readonly Circle[];
+    readonly chunk: string;
+  };
+  /** `land`: further circles this layer needed there, because the region was full. */
+  readonly over?: { readonly region: string; readonly land?: readonly Circle[] };
+  /** How many towers this layer says something about here: its own and those of a lower layer it adds to. */
+  readonly towers: number;
+  readonly packs: readonly (FileRef & { readonly towers: readonly TowerId[] })[];
+  /** The computed lists (`ReachFile`). */
+  readonly reach?: FileRef;
+  /** Regions whose towers or groups this one refers to, and the other way round only within the layer: what to compute again. */
+  readonly uses: readonly string[];
+}
+
+export interface Circle { readonly x: number; readonly y: number; readonly r: number }
+
+export interface ChunkEntry extends FileRef { readonly v: 1; readonly regions: readonly string[]; readonly towers: number }
+
+/** Taking an import back: the entries as they stood before (`null`: they did not exist), and the state it led to. */
+export interface ImportEntry {
+  readonly v: 1;
+  readonly at: string;
+  readonly what: string;
+  readonly from: number;
+  readonly to: number;
+  readonly before: readonly { readonly id: string; readonly kind: string; readonly version?: number; readonly data: unknown }[];
+  /** `before` as a sealed file, when it would be too long for an entry. */
+  readonly rest?: FileRef;
+  /** Files only the earlier state needs; deleted when this entry goes (the last `UNDO_KEPT` are kept). */
+  readonly files: readonly string[];
+}
+export const UNDO_KEPT = 3;
+
+/* -- The skeleton: always loaded -------------------------------------------------------------------------- */
+
+/** One tower in the skeleton file, as a row to keep 100,000 of them small. */
+export interface SkeletonRow {
+  readonly id: TowerId;
+  readonly name: string;
+  readonly title: Words;
+  /** `[entrance number, needed towers…]` for every entrance. */
+  readonly ways: readonly (readonly [number, ...TowerId[]])[];
+  /** The numbers of its groups (own layer), in the author's order. */
+  readonly groups: readonly number[];
+  readonly x: number;
+  readonly y: number;
+  readonly height: number;
+  readonly minutes: number;
+}
+export interface SkeletonFile { readonly v: 1; readonly regions: Readonly<Record<string, readonly SkeletonRow[]>> }
+
+/* -- The content: loaded on entering ---------------------------------------------------------------------- */
+
+/** A picture on a slide: a sealed file of the collection, or a drawing/graphic as JSON (`cogita/SlideDrawing.tsx`). */
+export interface Slide {
+  readonly n: number;
+  readonly name: string;
+  /** Markup of the app (`library/libraryMarkup.ts`). References: `[[word|lex:term]]`, `![quote|bib:entry, place]`. */
+  readonly text: Words;
+  readonly drawing?: unknown;
+  readonly image?: { readonly file: string; readonly mime: string; readonly alt: Words };
+}
+
+export interface EntranceContent { readonly n: number; readonly name: string; readonly title?: Words; readonly needs: readonly TowerId[]; readonly slides: readonly Slide[] }
+export interface GroupContent { readonly n: number; readonly name: string; readonly title: Words }
+/** Voluntary slides that connect this tower with another one; they bring no questions. */
+export interface BridgeContent { readonly n: number; readonly name: string; readonly to: TowerId; readonly slides: readonly Slide[] }
+
+export interface QuestionContent {
+  readonly n: number;
+  readonly name: string;
+  /** Group ids: direct ones also in several towers. */
+  readonly direct: readonly string[];
+  readonly covers: readonly (readonly [group: string, share: number])[];
+  /** `answer` as `questions/answerKey.ts` gives it; the losses by group id, 0 to 1. */
+  readonly mistakes: readonly { readonly answer: string; readonly loss: Readonly<Record<string, number>> }[];
+  /** The question itself, as the question types of the app read it (`cogita/questionTypes.ts`): `{ form, prompt, … }`. */
+  readonly ask: Readonly<Record<string, unknown>>;
+}
+
+/** Everything of one tower that one layer says. In an `over` pack only what that layer adds. */
+export interface TowerContent {
+  readonly id: TowerId;
+  readonly name?: string;
+  readonly title?: Words;
+  readonly slides: readonly Slide[];
+  readonly entrances: readonly EntranceContent[];
+  readonly groups: readonly GroupContent[];
+  readonly questions: readonly QuestionContent[];
+  readonly bridges: readonly BridgeContent[];
+  /** What the tower rests on: entries of a Lexicon (terms, thoughts), passages of the Bibliotheca. */
+  readonly rests?: readonly { readonly on: string; readonly place?: string; readonly role?: string }[];
+}
+export interface PackFile { readonly v: 1; readonly towers: readonly TowerContent[] }
+
+/* -- What is computed for everybody ----------------------------------------------------------------------- */
+
+export interface ReachFile {
+  readonly v: 1;
+  /** Finished covers of the questions that stand in this region. */
+  readonly reach: Readonly<Record<string, readonly (readonly [group: string, share: number])[]>>;
+  /** What all independent questions of a group cover in common (order 4.2): what counts further from it. */
+  readonly common: Readonly<Record<string, readonly (readonly [group: string, share: number])[]>>;
+  /**
+   * Only in an `over` region: values of base things that are different in this world, because this layer adds an entrance or
+   * a question to them. Their place on the map never changes.
+   */
+  readonly heights?: Readonly<Record<TowerId, number>>;
+}

@@ -1,0 +1,114 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Lexicon: Light",
+  "entities": [
+    {
+      "ref": "@light-source",
+      "kinds": ["@lexicon/term"],
+      "data": {
+        "name": "Light source",
+        "definition": "A body that emits light of its own.",
+        "forms": ["light sources","source of light"],
+        "field": "Optics"
+      }
+    },
+    {
+      "ref": "@ray",
+      "kinds": ["@lexicon/term"],
+      "data": {
+        "name": "Ray",
+        "definition": "A line that gives the path and the direction of light.",
+        "forms": ["rays","light ray"],
+        "field": "Optics"
+      }
+    },
+    {
+      "ref": "@shadow",
+      "kinds": ["@lexicon/term"],
+      "data": {
+        "name": "Shadow",
+        "definition": "A region that light from a source does not reach because a body stands in its path.",
+        "forms": ["shadows"],
+        "field": "Optics",
+        "related": ["@core-shadow"]
+      }
+    },
+    {
+      "ref": "@core-shadow",
+      "kinds": ["@lexicon/term"],
+      "data": {
+        "name": "Core shadow",
+        "definition": "The part of a shadow that no point of the light source illuminates; also called the umbra. Around it lies the half shadow, or penumbra.",
+        "forms": ["core shadows","umbra"],
+        "field": "Optics"
+      }
+    },
+    {
+      "ref": "@absorption",
+      "kinds": ["@lexicon/term"],
+      "data": {
+        "name": "Absorption",
+        "definition": "The taking up of light by matter, in which its energy passes to the matter, mostly as heat.",
+        "forms": ["absorbed","swallowed light"],
+        "field": "Optics"
+      }
+    },
+    {
+      "ref": "@reflection",
+      "kinds": ["@lexicon/term"],
+      "data": {
+        "name": "Reflection",
+        "definition": "The return of light at a smooth surface, with the angle of reflection equal to the angle of incidence.",
+        "forms": ["reflected"],
+        "field": "Optics",
+        "related": ["@scattering"]
+      }
+    },
+    {
+      "ref": "@scattering",
+      "kinds": ["@lexicon/term"],
+      "data": {
+        "name": "Scattering",
+        "definition": "The deflection of light into many directions by a rough surface or by small particles.",
+        "forms": ["scattered"],
+        "field": "Optics"
+      }
+    },
+    {
+      "ref": "@refraction",
+      "kinds": ["@lexicon/term"],
+      "data": {
+        "name": "Refraction",
+        "definition": "The change of direction of light where it passes at a slant into a medium in which its speed is different.",
+        "forms": ["refracted"],
+        "field": "Optics"
+      }
+    },
+    {
+      "ref": "@spectrum",
+      "kinds": ["@lexicon/term"],
+      "data": {"name":"Spectrum","definition":"Light spread out by colour, that is, by wavelength.","forms":["spectra"],"field":"Optics"}
+    },
+    {
+      "ref": "@eclipse",
+      "kinds": ["@lexicon/term"],
+      "data": {
+        "name": "Eclipse",
+        "definition": "The darkening of one body in space by the shadow of another, or its covering by another as seen by an observer.",
+        "forms": ["eclipses","solar eclipse","lunar eclipse"],
+        "field": "Optics"
+      }
+    },
+    {
+      "ref": "@we-see-by-light",
+      "kinds": ["@lexicon/thought"],
+      "data": {"statement":"We see a thing only when light from it enters the eye.","related":["@light-source"]}
+    },
+    {
+      "ref": "@shadow-is-missing-light",
+      "kinds": ["@lexicon/thought"],
+      "data": {"statement":"A shadow is nothing of its own: it is a place where light is missing.","related":["@shadow"]}
+    }
+  ]
+}
