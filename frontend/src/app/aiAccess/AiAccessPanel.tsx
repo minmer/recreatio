@@ -18,7 +18,7 @@ import { hasKey, useT, type T } from '../core/i18n';
 import { ask } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import {
-  aiCollections, aiLinkOf, aiPartKind, createAiAccess, deleteAiAccess, extendAiAccess, failedWords, forgetAiWatch, loadAiAccess, mcpUrl, refreshAiAccess, setAiParts,
+  aiCollections, aiLinkOf, aiPartKind, createAiAccess, currentAiAccess, deleteAiAccess, extendAiAccess, failedWords, forgetAiWatch, loadAiAccess, mcpUrl, refreshAiAccess, setAiParts, waitsForKey,
   type AiAccessList, type AiAccessRow, type AiPart
 } from './aiAccess';
 import { LastMade, madeWords, useMinutes } from './AiMadeAgo';
@@ -49,10 +49,11 @@ export function AiAccessPanel({ area, ring }: { area: AreaRow; ring: Ring | null
   const t = useT();
 
   const reload = useCallback(async () => {
-    const next = await loadAiAccess(area.areaId);
+    /* 0168 — a leader who looks at the links also gives them new keys, if somebody left the area. */
+    const next = await (ring === null ? loadAiAccess(area.areaId) : currentAiAccess(ring, area.areaId));
     setList(next);
     return next;
-  }, [area.areaId]);
+  }, [area.areaId, ring]);
 
   useEffect(() => {
     let alive = true;
@@ -222,6 +223,7 @@ function AccessItem({ row, list, area, ring, containers, justMade, busy, nameOf,
         ))}
       </ul>
 
+      {row.ready && waitsForKey(list, row) && <p className="wk-warn">{t('aiAccess.panel.waitsKey')}</p>}
       {row.ready && !row.creatorLeads && (
         <p className="wk-warn">{t('aiAccess.panel.creatorLeft')}</p>
       )}

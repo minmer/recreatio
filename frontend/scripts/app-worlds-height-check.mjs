@@ -56,7 +56,9 @@ const objectStore = (name) => {
     clear: () => { kept.clear(); return later(undefined); }, getAllKeys: () => later([...kept.keys()])
   };
 };
-globalThis.indexedDB = { open: () => later({ objectStoreNames: { contains: () => true }, transaction: () => ({ objectStore }), close: () => undefined }) };
+/** As in a browser: a transaction is through once its requests are. */
+const transaction = () => { const work = { objectStore }; setTimeout(() => work.oncomplete?.(), 0); return work; };
+globalThis.indexedDB = { open: () => later({ objectStoreNames: { contains: () => true }, transaction, close: () => undefined }) };
 const m = await import(pathToFileURL(join(workspace, 'entry.js')).href);
 
 let passed = 0;

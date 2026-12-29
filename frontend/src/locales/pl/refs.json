@@ -1,0 +1,54 @@
+{
+  "unnamed": "zbiór bez nazwy",
+  "anEntry": "wpis",
+  "part": { "bibliotheca": "Bibliotheca", "lexicon": "Lexicon", "orbis": "Orbis", "scriptorium": "Scriptorium", "cantorium": "Cantorium" },
+  "way": {
+    "entry": "wskazuje tutaj",
+    "addition": "uzupełnia to",
+    "source": "korzysta z całego zbioru",
+    "shelf": "korzysta z całego zbioru",
+    "layer": "jest warstwą na wierzchu",
+    "slide": "wymienia to na slajdzie",
+    "rest": "opiera się na tym",
+    "region": "leży wewnątrz",
+    "tower": "buduje na tym",
+    "entrance": "wymaga tego przy wejściu",
+    "question": "pyta o to",
+    "bridge": "prowadzi tam most",
+    "cover": "pokrywa to pytaniami"
+  },
+  "found": { "one": "{count} miejsce opiera się na tym:", "few": "{count} miejsca opierają się na tym:", "many": "{count} miejsc opiera się na tym:", "other": "{count} miejsca opiera się na tym:" },
+  "showAll": { "one": "Pokaż", "few": "Pokaż wszystkie {count}", "many": "Pokaż wszystkie {count}", "other": "Pokaż wszystkie {count}" },
+  "looking": "Trwa szukanie, co się na tym opiera…",
+  "lookingIn": { "one": "Trwa szukanie jeszcze w {count} zbiorze…", "few": "Trwa szukanie jeszcze w {count} zbiorach…", "many": "Trwa szukanie jeszcze w {count} zbiorach…", "other": "Trwa szukanie jeszcze w {count} zbioru…" },
+  "nothing": "Żaden zbiór, który możesz czytać, nie opiera się na tym.",
+  "notSearched": "Nie przeszukano: stron, kursów i kalendarzy.",
+  "nothingSoFar": "Tam, gdzie dało się szukać, niczego nie znaleziono.",
+  "blind": "Nie udało się sprawdzić, co się na tym opiera, bo nie można teraz pobrać listy twoich zbiorów.",
+  "unchecked": {
+    "offline": "Nie sprawdzono, bo nie ma połączenia: {names}.",
+    "locked": "Nie sprawdzono, bo to urządzenie nie może tego otworzyć: {names}.",
+    "failed": "Nie sprawdzono, bo nie udało się odczytać: {names}."
+  },
+  "explained": {
+    "title": "Szerzej wyjaśnione w Orbis",
+    "none": "Żadna wieża, którą możesz czytać, nie wymienia tego wpisu.",
+    "partly": "Nie wszystkie światy dało się przejrzeć."
+  },
+  "card": {
+    "open": "Otwórz wpis",
+    "role": {
+      "supports": "Potwierdza to",
+      "contradicts": "Przeczy temu",
+      "explains": "Wyjaśnia to"
+    },
+    "rests": "Na czym się opiera",
+    "none": "„{ref}” nie da się tu pokazać."
+  },
+  "public": {
+    "entry": "„{here}” mogą czytać wszyscy, ale „{title}” leży w „{name}”, a tego nie mogą czytać wszyscy. Najpierw upublicznij „{name}” albo wybierz coś publicznego.",
+    "one": "„{title}” ({name})",
+    "note": "Nie wszyscy mogą to czytać: {names}. Goście tu nie wejdą.",
+    "warning": {"one":"{count} odwołanie prowadzi do czegoś, czego goście tego publicznego zbioru nie mogą czytać: {names}. Mimo to zostanie zapisane.","few":"{count} odwołania prowadzą do czegoś, czego goście tego publicznego zbioru nie mogą czytać: {names}. Mimo to zostaną zapisane.","many":"{count} odwołań prowadzi do czegoś, czego goście tego publicznego zbioru nie mogą czytać: {names}. Mimo to zostaną zapisane.","other":"{count} odwołania prowadzi do czegoś, czego goście tego publicznego zbioru nie mogą czytać: {names}. Mimo to zostaną zapisane."}
+  }
+}

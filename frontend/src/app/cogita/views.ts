@@ -360,7 +360,11 @@ export interface ViewLib {
   readonly materialKinds: readonly KindDef[];
   material(kindId: string): readonly Entity[];
   readonly look: Lookup;
+  /** 2026-12-29 — an entry in the language of the person who looks (`CogitaLibrary.spoken`). */
+  spoken?(entity: Entity): Entity;
+  readonly spokenLook?: Lookup;
 }
+const heard = (lib: Pick<ViewLib, 'spoken'>, e: Entity): Entity => lib.spoken?.(e) ?? e;
 
 /**
  * 2026-10-30 — EIN WIDOK MIT DER KENNTNIS DES BETRACHTERS (`knowing.ts`): seine Auswahl, seine Spalten und seine
@@ -373,7 +377,9 @@ export function withKnowing(lib: ViewLib, knowing: Gauge | null): ViewLib {
     search: (q) => lib.search(q), label: (e) => lib.label(e),
     get materialKinds() { return lib.materialKinds; },
     material: (k) => lib.material(k),
-    get look() { return lib.look; }
+    get look() { return lib.look; },
+    spoken: (e) => heard(lib, e),
+    get spokenLook() { return lib.spokenLook ?? lib.look; }
   };
 }
 
@@ -411,8 +417,9 @@ function knowingValue(lib: ViewLib, e: Entity, key: string): { n: number; text: 
 }
 
 /** Ein Wert zum Sortieren: das Etikett, eine Zahl, ein Text. */
-function sortValue(lib: ViewLib, e: Entity, key: string): string | number {
-  if (key === '_label') return lib.label(e);
+function sortValue(lib: ViewLib, stored: Entity, key: string): string | number {
+  if (key === '_label') return lib.label(stored);
+  const e = heard(lib, stored);
   const known = key.startsWith(AXIS_COLUMN) ? null : key.startsWith('#') ? knowingValue(lib, e, key) : null;
   if (known !== null) return known.n;
   const f = fieldsOf(e, lib.look).find((x) => x.key === key);
@@ -464,23 +471,24 @@ export const AXIS_COLUMN = '#axis:';
  * Was in einer Zelle steht: ein Feld in Worten — oder die Werte einer Achse (eines Rodzaj), auf die der Eintrag zeigt.
  * 2026-11-01 — `tex`: Wzory bleiben `$…$` (gezeigt mit `TexText`); ohne — eine Zeile ohne LaTeX (Suche, Reihenfolge).
  */
-export function cellText(lib: ViewLib, e: Entity, key: string, tex = false): string {
-  if (key === '_label') return tex ? labelOf(e, lib.look, 0, false, true) : lib.label(e);
+export function cellText(lib: ViewLib, stored: Entity, key: string, tex = false): string {
+  const e = heard(lib, stored);
+  if (key === '_label') return tex ? labelOf(e, lib.spokenLook ?? lib.look, 0, false, true) : lib.label(stored);
   if (key.startsWith('#') && !key.startsWith(AXIS_COLUMN)) return knowingValue(lib, e, key)?.text ?? '';
   if (key.startsWith(AXIS_COLUMN)) {
     const ctx = lib.selectContext();
     const kind = key.slice(AXIS_COLUMN.length);
     const values = new Set(lib.material(kind).map((v) => v.id));
-    return axisMembersOf(ctx, { kind, via: [] }, values)(e).map((id) => { const v = ctx.entity(id); return v === undefined ? '' : labelOf(v, lib.look, 0, false, tex); }).filter(Boolean).join(', ');
+    return axisMembersOf(ctx, { kind, via: [] }, values)(e).map((id) => { const v = ctx.entity(id); return v === undefined ? '' : labelOf(heard(lib, v), lib.look, 0, false, tex); }).filter(Boolean).join(', ');
   }
   const f = fieldsOf(e, lib.look).find((x) => x.key === key);
-  return f === undefined ? '' : fieldText(e, f, lib.look, 0, false, tex);
+  return f === undefined ? '' : fieldText(e, f, lib.spokenLook ?? lib.look, 0, false, tex);
 }
 
 /** 2026-11-01 — der Name einer Gruppe mit seinen Wzory: eine Gruppe nach einem Eintrag (Achse, Verweis) heisst wie er. */
-export function groupTitle(lib: Pick<ViewLib, 'selectContext' | 'look'>, group: Pick<Group, 'key' | 'label'>): string {
+export function groupTitle(lib: Pick<ViewLib, 'selectContext' | 'look' | 'spoken' | 'spokenLook'>, group: Pick<Group, 'key' | 'label'>): string {
   const e = group.key === '' ? undefined : lib.selectContext().entity(group.key);
-  return e === undefined ? group.label : labelOf(e, lib.look, 0, false, true);
+  return e === undefined ? group.label : labelOf(heard(lib, e), lib.spokenLook ?? lib.look, 0, false, true);
 }
 
 /** Die Spalten: die gewählten (Felder und Achsen) — sonst die ersten vier Felder (ohne Fliesstext) der Einträge. */

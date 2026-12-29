@@ -122,7 +122,7 @@ export function trailOf(spot: Spot, deep: readonly Crumb[], t: (key: string) => 
   if (spot.kind === 'view') {
     /* The parts of Cogita stand under its name (which is no place of its own) once there is a way to show. */
     if (isPart(spot.view) && deep.length > 0) out.push({ label: 'Cogita', href: null }); // i18n-ignore: name
-    out.push({ label: t(spot.view === 'learn' ? 'app.view.learnEarlier' : `app.view.${spot.view}`), href: partPath(spot.view) });
+    out.push({ label: t(spot.view === 'learn' ? 'app.view.learnEarlier' : spot.view === 'import' ? 'importPage.title' : `app.view.${spot.view}`), href: partPath(spot.view) });
     out.push(...deep);
   }
 

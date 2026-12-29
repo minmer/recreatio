@@ -21,6 +21,7 @@
     "nameIsLibraryKey": "Der Name „@{name}“ im Dokument ist auch ein Schlüssel in der Bibliothek — Verweise „@{name}“ in diesem Dokument führen zum Eintrag aus dem Dokument. Gib den Einträgen andere Namen (z. B. „@{name}/ganz/frage“).",
     "refNowhere": "der Verweis „@{name}“ führt ins Leere (es gibt keinen Eintrag dieses Namens, weder im Dokument noch in der Basis) — übersprungen",
     "refNowhereLibrary": "der Verweis „@{name}“ führt ins Leere — übersprungen (falls das der Schlüssel eines Werks der Bibliothek ist: diese Basis muss sie nutzen — Einrichten → Quellen)",
+    "languageUnsure": {"one":"Bei {count} Text, der schon hier steht, ist nicht bekannt, in welcher Sprache er ist; er bleibt, wie er ist, und die neue Sprache steht daneben: {list}. Nennt das Dokument denselben Text auch unter seiner Sprache, ist es geklärt.","other":"Bei {count} Texten, die schon hier stehen, ist nicht bekannt, in welcher Sprache sie sind; sie bleiben, wie sie sind, und die neue Sprache steht daneben: {list}. Nennt das Dokument denselben Text auch unter seiner Sprache, ist es geklärt."},
     "noKind": "Eintrag {entry}: diese Art gibt es nicht — übersprungen.",
     "foreignKind": "Eintrag {entry} ist von der Art „{kind}“ — er wird als Kopie in dieser Basis gespeichert. Meist verweist man auf den vorhandenen Eintrag der Bibliothek mit seinem Schlüssel oder seiner Kennung.",
     "entryFieldMissing": "Eintrag {entry}, Feld „{field}“: {why}.",

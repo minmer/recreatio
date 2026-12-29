@@ -7,10 +7,13 @@
   },
   "fault": {
     "noAccess": "You cannot read this world, or it no longer exists.",
+    "signedOut": "Your sign-in is no longer valid. Sign in again; what lies on this device stays.",
     "offline": "No connection, and this device has no copy.",
     "refused": "The service refused: {detail}",
     "noWorld": "This world was not finished when it was created.",
     "twoWorlds": "This world has two main entries. The older one is used.",
+    "olderState": "The service shows an older state of this world than this device has already seen. You can go on learning; nothing is saved or imported here until it is decided which state holds.",
+    "otherLayer": "An entry belongs to another collection and was left out.",
     "locked": "An entry cannot be opened with your keys.",
     "broken": "An entry is damaged and was left out.",
     "newer": "An entry comes from a newer version of the app and was left out.",
@@ -25,6 +28,7 @@
   },
   "save": {
     "stale": "Somebody else saved in the meantime. Nothing was saved. Open the world again and repeat the change.",
+    "olderState": "The service shows an older state of this world, or of one beneath it, than this device has already seen. Nothing was saved. Open the world and decide which state holds.",
     "readOnly": "You can only read this world.",
     "notWhole": "Not everything of this world could be read. Saving now could lose the rest, so nothing was saved.",
     "offline": "No connection. Nothing was saved.",
@@ -33,6 +37,49 @@
     "unsure": "The connection broke while saving. Open the world again to see whether it was saved.",
     "nothingToTakeBack": "There is nothing to take back.",
     "newerOnTop": "Something newer was saved since. It cannot be taken back any more."
+  },
+  "older": {
+    "title": "The service has an older state of this world",
+    "titleOf": "The service has an older state of “{world}”, on which this world stands",
+    "says": "Probably its database was restored from a backup. This device still has the newer state, and you go on learning with it.",
+    "saysPart": "Probably its database was restored from a backup. This device has seen a newer state, but does not have all of it any more.",
+    "author": "Nothing can be saved until you decide to go on with what the service has.",
+    "reader": "You can also go on with what the service has. Your answers stay either way.",
+    "comparing": "Comparing the two states …",
+    "only": "Only this device still has: {list}.",
+    "least": "Not everything could be compared; it may be more.",
+    "same": "No tower and no question would be missing.",
+    "unknown": "How much would be missing cannot be said: the newer state cannot be read here.",
+    "towers": {
+      "one": "{count} tower",
+      "other": "{count} towers"
+    },
+    "questions": {
+      "one": "{count} question",
+      "other": "{count} questions"
+    },
+    "regions": {
+      "one": "changes in {count} region",
+      "other": "changes in {count} regions"
+    },
+    "first": "Take the newer state out first, so that you can import it again afterwards. What is imported again counts as new: earlier answers to it are not joined to it.",
+    "copy": "the newer state",
+    "missing": "Not whole on this device and therefore not in the document: {list}.",
+    "take": "Take the state of the service",
+    "goOn": "Go on with the service’s state",
+    "ask": "Take the state of the service?",
+    "askBody": "After this the newer state is gone from this device. The answers of the learners stay, and no number is given twice.",
+    "failed": "That did not work: {why}"
+  },
+  "gone": {
+    "title": "“{world}” is only on this device",
+    "says": "The service does not have this world: it was deleted, or the service was restored from a backup made before the world. What this device has of it can be taken out and imported into a new world. There it counts as new: earlier answers are not joined to it.",
+    "copy": "what this device has",
+    "remove": "Remove from this device",
+    "ask": "Remove “{world}” from this device?",
+    "askBody": "The service does not have it. After this the copy is gone.",
+    "list": "Worlds only on this device",
+    "here": "only on this device"
   },
   "goes": {
     "one": "{count} Orbis world",

@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 
 import { type EntryData, type LibField, ids, kindOf, num, str, tagsOf } from './libraryKinds';
 import { TagsInput } from '../ui/TagsInput';
+import { HiddenNote } from '../refs/HiddenNote';
 import { RefPicker } from './LibraryPick';
 import { hasKey, t } from '../core/i18n';
 import type { LibraryStore } from './libraryStore';
@@ -63,6 +64,7 @@ function FieldInput({ store, kind, field, data, set, readOnly, extra }: {
         <RefPicker store={store} kinds={field.to ?? []} value={ids(data, field.key)} multiple={field.type === 'refs'} busy={readOnly}
           only={field.pick?.only} makeWith={field.pick?.makeWith} canMake={field.pick?.canMake}
           onChange={(next) => set({ [field.key]: field.type === 'ref' ? (next[0] ?? '') : next })} />
+        <HiddenNote libraryId={store.libraryId} kind={kind} field={field.key} value={data[field.key]} resolve={(token) => store.byKey(token)?.id} />
       </div>
     );
   }

@@ -41,6 +41,7 @@ import { mediaOf } from './music';
 import { ADDITION_KIND } from './additions';
 import { openVersion, type VersionRow } from '../cogita/versions';
 import { mayStandThere } from './voices/consent';
+import { refuseHidden } from '../refs/guard';
 import { fold } from '../shell/search';
 
 export interface Entry extends LibEntry {
@@ -1151,6 +1152,8 @@ export class LibraryStore implements Lookup {
     if (aliases.length > 0) data[ALIASES] = aliases; else delete data[ALIASES];
     /* 2026-12-27 (0162) — no singer's voice into a public area without a yes, whichever way it comes. */
     await mayStandThere(this.libraryId, openedLibraryRow(this.libraryId)?.areaPublic === true, input.kind, data, before?.data);
+    /* 2026-12-29 — what everybody can read never newly points at what they cannot. What comes back from a version or the trash stands as it was. */
+    if (input.restoreVersion === undefined && !this.returning.has(id)) await refuseHidden(this.libraryId, input.kind, data, before?.data, (token) => this.byKey(token)?.id, [this, ...this.peers(), ...loadedStores()]);
     const doc: EntryDoc = { v: 1, id, kind: input.kind, ...(key === undefined ? {} : { key }), data };
     return {
       row: { entryId: id, kind: this.notes ? NOTE_ROW_KIND : input.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: before?.version ?? input.restoreVersion ?? this.returning.get(id) ?? 0 },

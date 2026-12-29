@@ -53,6 +53,7 @@ export type StoreName = string;
 const disk = (globalThis as any).__disk as Map<string, unknown>;
 export const idbGet = async (s: string, k: string) => disk.get(s + '|' + k) ?? null;
 export const idbPut = async (s: string, k: string, v: unknown) => { disk.set(s + '|' + k, v); return true; };
+export const idbUpdate = async (s: string, k: string, change: (had: unknown) => unknown) => { const v = change(disk.get(s + '|' + k) ?? null); if (v === undefined) disk.delete(s + '|' + k); else disk.set(s + '|' + k, v); return true; };
 export const idbDelete = async (s: string, k: string) => { disk.delete(s + '|' + k); };
 export const idbKeys = async (s: string, p = '') => [...disk.keys()].filter((k) => k.startsWith(s + '|' + p)).map((k) => k.slice(s.length + 1));
 export const idbClear = async () => undefined;

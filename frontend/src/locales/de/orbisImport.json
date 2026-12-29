@@ -24,6 +24,9 @@
     "losses": "ein Objekt aus Gruppen und Prozent wie {\"group\": 80}",
     "ask": "ein Objekt mit der Frage",
     "part": "„lexicon“ oder „bibliotheca“",
+    "interval": "eine Zahl von Minuten ab 1 bis 52.560.000 (100 Jahre)",
+    "growth": "eine Zahl von 1 bis 1.000.000",
+    "yesNo": "true oder false",
     "object": "ein Objekt { … }",
     "list": "eine Liste [ … ]",
     "language": "ein Sprachkürzel wie „de“"
@@ -53,8 +56,8 @@
     "newerVersion": { "says": "Das Dokument hat Version {version}; diese App kennt höchstens {known}.", "do": "Lade die App neu. Bleibt es dabei, schreibe das Dokument in Version {known}." },
     "otherPart": { "says": "In „part“ steht „{part}“, das ist nicht Orbis.", "do": "Schreibe \"part\": \"orbis\" oder importiere das Dokument in dem Teil, für den es gedacht ist." },
     "otherWorld": { "says": "Das Dokument ist für die Welt „{said}“ gedacht, geöffnet ist aber „{handle}“.", "do": "Öffne „{said}“. Ist doch diese Welt gemeint, schreibe \"collection\": \"{handle}\"." },
-    "belongsToBase": { "says": "Das Dokument ist für „{said}“ gedacht, die Grundlage dieser Welt.", "do": "Öffne „{said}“, um sie zu ändern. Um von hier etwas zu ergänzen, schreibe \"collection\": \"{handle}\" und nenne Dinge der Grundlage mit „{said}:“." },
-    "baseMissing": { "says": "Die Grundlage dieser Welt lässt sich nicht öffnen, deshalb kann nichts gegen sie geprüft werden.", "do": "Bitte die Person, die die Grundlage betreut, um Zugang und importiere dann noch einmal." },
+    "belongsToBase": { "says": "Das Dokument ist für „{said}“ gedacht, die Basis dieser Welt.", "do": "Öffne „{said}“, um sie zu ändern. Um von hier etwas zu ergänzen, schreibe \"collection\": \"{handle}\" und nenne Dinge der Basis mit „{said}:“." },
+    "baseMissing": { "says": "Die Basis dieser Welt lässt sich nicht öffnen, deshalb kann nichts gegen sie geprüft werden.", "do": "Bitte die Person, die die Basis betreut, um Zugang und importiere dann noch einmal." },
     "notReadable": { "says": "Ein Teil der gespeicherten Welt ist nicht lesbar: {detail}", "do": "Es wurde nichts geändert. Versuche es noch einmal; bleibt es dabei, nimm den letzten Import zurück oder bitte um Hilfe." },
     "wrongType": { "says": "„{field}“ ist anders geschrieben als erwartet.", "do": "Hier gehört hin: {want}." },
     "missing": { "says": "„{field}“ fehlt.", "do": "Ergänze es." },
@@ -71,13 +74,16 @@
     "unknownHandle": { "says": "Keine Schicht dieser Welt heißt „{handle}“.", "do": "Hier bekannt: {known}. Ohne Namen vor dem Doppelpunkt ist zuerst diese Welt gemeint." },
     "noShelf": { "says": "„{on}“ nennt kein Regal dieser Welt.", "do": "Schreibe „shelf:entry“. Regale hier: {known}. Ein neues Regal steht in „shelves“ der Welt." },
     "groupTwice": { "says": "Die Gruppe „{group}“ ist für diese Frage zweimal genannt.", "do": "Nenne sie einmal." },
-    "baseFixed": { "says": "„{name}“ gehört zur Grundlage; „{field}“ lässt sich von hier nicht ändern.", "do": "Lass das Feld weg. Um es zu ändern, öffne die Grundlage selbst." },
-    "baseItem": { "says": "„{name}“ gibt es im Turm „{tower}“ der Grundlage schon und lässt sich von hier nicht ändern.", "do": "Gib deiner Ergänzung einen anderen Namen." },
-    "baseRemove": { "says": "„{name}“ gehört zur Grundlage und lässt sich von hier nicht entfernen.", "do": "Nimm es aus „remove“. Entfernen kann es nur, wer die Grundlage schreibt." },
-    "baseRegion": { "says": "Der Turm „{name}“ der Grundlage steht in der Region „{region}“.", "do": "Schreibe deine Ergänzungen dazu in ein Dokument für diese Region." },
+    "baseFixed": { "says": "„{name}“ gehört zur Basis; „{field}“ lässt sich von hier nicht ändern.", "do": "Lass das Feld weg. Um es zu ändern, öffne die Basis selbst." },
+    "baseItem": { "says": "„{name}“ gibt es im Turm „{tower}“ der Basis schon und lässt sich von hier nicht ändern.", "do": "Gib deiner Ergänzung einen anderen Namen." },
+    "baseRemove": { "says": "„{name}“ gehört zur Basis und lässt sich von hier nicht entfernen.", "do": "Nimm es aus „remove“. Entfernen kann es nur, wer die Basis schreibt." },
+    "baseRegion": { "says": "Der Turm „{name}“ der Basis steht in der Region „{region}“.", "do": "Schreibe deine Ergänzungen dazu in ein Dokument für diese Region." },
+    "hiddenShelf": { "says": "Diese Welt können alle lesen, die Sammlung des Regals „{name}“ aber nicht.", "do": "Mach zuerst jene Sammlung öffentlich oder wähle eine öffentliche." },
+    "hiddenBase": { "says": "Diese Welt können alle lesen, „{name}“, worauf sie liegt, aber nicht.", "do": "Mach zuerst „{name}“ öffentlich oder leg diese Welt dorthin, wo nicht alle lesen." },
+    "hiddenReference": { "says": "Diese Welt können alle lesen, aber „{on}“ führt in das Regal „{name}“, dessen Sammlung nicht alle lesen können.", "do": "Mach zuerst jene Sammlung öffentlich oder verweise auf etwas Öffentliches." },
     "noEntrance": { "says": "Der Turm „{name}“ hat keinen Eingang, also kommt niemand hinein.", "do": "Ergänze mindestens einen in „entrances“. Mit \"needs\": [] steht er allen offen." },
     "entranceEmpty": { "says": "Wer durch „{name}“ hereinkommt, findet keine einzige Folie.", "do": "Ergänze „slides“ beim Eingang oder Folien für alle beim Turm." },
-    "noGroup": { "says": "Der Turm „{name}“ hat keine Fragegruppe und ließe sich nie erobern.", "do": "Ergänze mindestens eine in „groups“, mit einer eigenen Frage." },
+    "noGroup": { "says": "Der Turm „{name}“ hat keine Fragengruppe und ließe sich nie erobern.", "do": "Ergänze mindestens eine in „groups“, mit einer eigenen Frage." },
     "noGroups": { "says": "Diese Frage gehört zu keiner Gruppe.", "do": "Nenne mindestens eine in „groups“." },
     "share": { "says": "„{share}“ ist kein Anteil für „{group}“.", "do": "Schreibe Prozent von 1 bis 100, zum Beispiel {try}." },
     "loss": { "says": "„{share}“ ist kein Verlust für „{group}“.", "do": "Schreibe Prozent von 0 bis 100, zum Beispiel {try}." },
@@ -103,12 +109,13 @@
     "regionWithAll": { "says": "Mit der Region „{name}“ verschwindet alles in ihr (Türme: {towers}, Regionen darin: {regions}).", "do": "Soll etwas bleiben, verschiebe es vorher in eine andere Region." },
     "usedAbove": { "says": "Andere Welten bauen auf „{name}“ auf (Stellen: {count}, Welten: {layers}). Dort fallen diese Stellen weg.", "do": "Du kannst fortfahren; wer diese Welten schreibt, sieht dann, was fehlt." },
     "usedAboveUnknown": { "says": "Ob andere Welten auf „{name}“ aufbauen, ließ sich nicht nachsehen.", "do": "Frage vor dem Entfernen nach, wenn andere diese Welt benutzen." },
-    "nameBelow": { "says": "Die Grundlage hat „{base}“ schon; „{name}“ wird ein zweites, eigenes daneben.", "do": "War das aus der Grundlage gemeint, schreibe „{base}“." },
+    "nameBelow": { "says": "Die Basis hat „{base}“ schon; „{name}“ wird ein zweites, eigenes daneben.", "do": "War das aus der Basis gemeint, schreibe „{base}“." },
     "lossDropped": { "says": "Manche falschen Antworten nahmen Gruppen etwas weg, nach denen hier nicht mehr gefragt wird; diese Verluste entfallen.", "do": "Sieh „mistakes“ dieser Frage durch." },
     "goneKept": { "says": "„{ref}“ gibt es nicht mehr, der Verweis bleibt leer stehen.", "do": "Nimm ihn heraus oder nenne etwas anderes an seiner Stelle." },
     "shelfUnknown": { "says": "„{on}“ in diesem Text nennt kein Regal dieser Welt und führt deshalb nirgendwohin.", "do": "Regale hier: {known}. Ein neues Regal steht in „shelves“ der Welt." },
+    "shelfOpen": { "says": "Das Regal „{name}“ hat noch keine Sammlung, seine Verweise führen also nirgendwohin.", "do": "Wähle die Sammlung auf der Autorenseite dieser Welt unter „Regale“." },
     "pictureMissing": { "says": "Die Folie „{name}“ hat noch kein Bild, deshalb wird seine Beschreibung nicht gespeichert.", "do": "Füge das Bild in der App ein; ein Dokument trägt nur die Worte dazu." },
-    "baseChanged": { "says": "Die Grundlage hat sich geändert, seit diese Welt zuletzt geprüft wurde.", "do": "Mit diesem Import wird die ganze Welt neu gegen sie geprüft." },
+    "baseChanged": { "says": "Die Basis hat sich geändert, seit diese Welt zuletzt geprüft wurde.", "do": "Mit diesem Import wird die ganze Welt neu gegen sie geprüft." },
     "oldProblems": { "says": "Diese Welt hatte schon vor diesem Import offene Probleme (Anzahl: {count}).", "do": "Du findest sie auf der Seite der Welt." },
     "stateAhead": { "says": "Das Dokument nennt den Stand {state}, die Welt ist aber erst bei {now}.", "do": "Prüfe, ob es aus einer anderen Welt stammt oder aus einem Import, der zurückgenommen wurde." },
     "changedSince": { "says": "Seit Stand {state}, auf dem das Dokument beruht, hat sich die Welt geändert (jetzt {now}): {list}.", "do": "Was dein Dokument nennt, wird überschrieben. Exportiere neu, wenn du unsicher bist." },
@@ -125,7 +132,7 @@
     "world": "Welt", "shelf": "Regal", "region": "Region", "tower": "Turm", "group": "Gruppe", "question": "Frage", "entrance": "Eingang", "bridge": "Brücke", "slide": "Folie"
   },
   "field": {
-    "title": "Titel", "language": "Sprache", "audience": "Zielgruppe", "viewpoint": "Blickwinkel", "part": "Teil", "library": "Sammlung", "question": "Frage", "order": "Reihenfolge", "minutes": "Minuten",
+    "title": "Titel", "language": "Sprache", "audience": "Zielgruppe", "viewpoint": "Blickwinkel", "spacing": "Abstände der Wiederholungen", "part": "Teil", "library": "Sammlung", "question": "Frage", "order": "Reihenfolge", "minutes": "Minuten",
     "rests": "worauf es ruht", "text": "Text", "drawing": "Zeichnung", "image": "Bild", "place": "Platz im Turm", "needs": "was gebraucht wird", "groups": "Gruppen", "covers": "Abdeckungen",
     "ask": "die Frage selbst", "mistakes": "falsche Antworten", "to": "wohin sie führt", "slides": "Reihenfolge der Folien", "entrances": "Reihenfolge der Eingänge", "questions": "Reihenfolge der Fragen", "bridges": "Reihenfolge der Brücken"
   },
@@ -133,10 +140,10 @@
     "towers": "Türme: {count}", "groups": "Gruppen: {count}", "questions": "Fragen: {count}", "entrances": "Eingänge: {count}", "slides": "Folien: {count}", "bridges": "Brücken: {count}"
   },
   "change": {
-    "line": "{act}: {thing}{more}", "name": "{kind} {name}", "titled": "{kind} {name} („{title}“)", "within": "in {within}", "from": "vorher in {from}", "was": "vorher „{from}“", "world": "der Welt selbst"
+    "line": "{act}: {thing}{more}", "removes": "entfernt: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} („{title}“)", "within": "in {within}", "from": "vorher in {from}", "was": "vorher „{from}“", "world": "der Welt selbst"
   },
   "what": "{names} ({acts})",
-  "confirmed": "Gegen die geänderte Grundlage geprüft",
+  "confirmed": "Gegen die geänderte Basis geprüft",
   "note": {
     "alone": "Für sich geprüft, ohne die gespeicherte Welt: Ob etwas neu oder geändert ist, zeigt erst der Import. Form, Fragen und alles innerhalb des Dokuments sind geprüft.",
     "unseen": "Nicht geprüft, weil es außerhalb dieses Dokuments steht: {list}.",
@@ -148,13 +155,14 @@
     "regionDocument": { "title": "ORBIS — EINE REGION MIT IHREN TÜRMEN (JSON)", "says": "Der übliche Weg zu importieren: eine Region und beliebig viele ihrer Türme. Was du nicht nennst, bleibt, wie es ist." },
     "towerDocument": { "title": "ORBIS — EIN TURM (JSON)", "says": "Ein einzelner Turm, im Ganzen lesbar. Bei einem neuen Turm sagt „region“, wo er steht." },
     "world": { "title": "Die Welt", "says": "Für wen sie ist und was sie zeigen will." },
-    "shelf": { "title": "Ein Regal", "says": "Ein Name für ein Lexikon oder eine Bibliothek, damit Texte und Türme auf deren Einträge zeigen können: „lex:inertia“." },
+    "spacing": { "title": "Die Abstände der Wiederholungen", "says": "Was die Autorin oder der Autor allen vorschlägt, die hier lernen. Ohne Angabe gelten die der App (15 Minuten, dann jedes Mal dreimal so lang). Eine Änderung rechnet alle Wiederholungen aus den Antworten neu; keine Antwort geht verloren." },
+    "shelf": { "title": "Ein Regal", "says": "Ein Name für ein Lexicon oder eine Bibliothek, damit Texte und Türme auf deren Einträge zeigen können: „lex:inertia“." },
     "region": { "title": "Eine Region", "says": "Ein Teil der Karte mit einer Frage. Regionen dürfen in Regionen liegen. Wo sie auf der Karte liegt, wählt die App." },
     "tower": { "title": "Ein Turm", "says": "Ein Stück Wissen, etwa 4 bis 6 Minuten. Er ist erobert, wenn alle seine Gruppen gekonnt sind. Höhe und Platz berechnet die App." },
     "slide": { "title": "Eine Folie", "says": "Sie erklärt einen Gedanken. Folien des Turms sind für alle, die eines Eingangs nur für die, die dort hereinkommen. Der Name einer Folie steht im ganzen Turm nur einmal." },
     "image": { "title": "Das Bild einer Folie", "says": "Das Bild selbst wird in der App eingefügt; hier steht nur seine Beschreibung." },
     "entrance": { "title": "Ein Eingang", "says": "Ein Weg in den Turm. Ein einziger Eingang, dessen nötige Türme gekonnt sind, genügt zum Anfangen. Seine Folien passen zu dem, was man auf diesem Weg schon weiß." },
-    "group": { "title": "Eine Fragegruppe", "says": "Etwas Bestimmtes, das jemand kann oder weiß, und das Kleinste, was Orbis misst. Jede Gruppe braucht mindestens eine Frage, die nur in Gruppen ihres eigenen Turms steht." },
+    "group": { "title": "Eine Fragengruppe", "says": "Etwas Bestimmtes, das jemand kann oder weiß, und das Kleinste, was Orbis misst. Jede Gruppe braucht mindestens eine Frage, die nur in Gruppen ihres eigenen Turms steht." },
     "question": { "title": "Eine Frage", "says": "Sie fragt direkt nach ihren „groups“ und sagt etwas über die Gruppen, die sie abdeckt. Eine richtige Antwort hebt beide, eine abgedeckte Gruppe nie über ihren Prozentwert." },
     "mistake": { "title": "Eine falsche Antwort (Fehlertabelle)", "says": "Was eine bestimmte falsche Antwort über die Gruppen in „groups“ zeigt. Eine falsche Antwort, die hier nicht steht, senkt alle." },
     "bridge": { "title": "Eine Brücke", "says": "Folien, die zeigen, wie dieser Turm und ein anderer zusammengehören. Hinüberzugehen ist freiwillig, und gefragt wird dort nichts." },
@@ -162,7 +170,7 @@
     "removeInTower": { "title": "Entfernen in einem Turm", "says": "Namen dessen, was wegsoll. Weglassen allein entfernt nie etwas." },
     "removeInRegion": { "title": "Entfernen in einer Region", "says": "Namen dessen, was wegsoll. Weglassen allein entfernt nie etwas." },
     "removeInWorld": { "title": "Entfernen in der Welt", "says": "Namen dessen, was wegsoll. Weglassen allein entfernt nie etwas." },
-    "rules": { "title": "Regeln für alle drei Dokumente", "says": "NAMEN bestehen aus Kleinbuchstaben, Ziffern und „-“. Namen von Türmen und von Regionen stehen einmal in der Welt, die übrigen einmal in ihrem Turm. Namen dürfen sich ändern („was“), der Lernstand bleibt bei der Sache.\nVERWEISE: „tower“ oder „tower/group“; etwas aus einer anderen Schicht „handle:tower/group“. Ein kurzer Name meint zuerst diese Welt, dann die Schichten darunter von oben nach unten.\nTEILDOKUMENTE: Ein Feld oder Eintrag, der nicht genannt ist, bleibt. Eine Liste benannter Dinge ergänzt und ändert nach Namen. Die genannten nehmen untereinander die Plätze ein, die sie hatten, in der Reihenfolge des Dokuments; ein einzeln genanntes bleibt, wo es steht. Ein neues steht hinter dem davor genannten oder am Ende; um ihm einen Platz zu geben, nenne zuerst seinen Nachbarn, ein bloßes {\"name\": \"…\"} genügt. Listen ohne Namen (needs, groups, covers, mistakes, rests) werden als Ganzes ersetzt.\nERGÄNZUNGEN ZU EINER GRUNDLAGE: Eine Region oder ein Turm mit „handle:name“ gehört zur Grundlage. Dort kannst du nur ergänzen: slides, entrances, groups, questions, bridges, rests.\nDASSELBE DOKUMENT ZWEIMAL ändert beim zweiten Mal nichts.\nNIE GESCHRIEBEN, weil die App es berechnet: height, position, reach.\nTEXTE dürfen in mehreren Sprachen stehen: {\"en\": \"…\", \"de\": \"…\"}." }
+    "rules": { "title": "Regeln für alle drei Dokumente", "says": "NAMEN bestehen aus Kleinbuchstaben, Ziffern und „-“. Namen von Türmen und von Regionen stehen einmal in der Welt, die übrigen einmal in ihrem Turm. Namen dürfen sich ändern („was“), der Lernstand bleibt bei der Sache.\nVERWEISE: „tower“ oder „tower/group“; etwas aus einer anderen Schicht „handle:tower/group“. Ein kurzer Name meint zuerst diese Welt, dann die Schichten darunter von oben nach unten.\nTEILDOKUMENTE: Ein Feld oder Eintrag, der nicht genannt ist, bleibt. Eine Liste benannter Dinge ergänzt und ändert nach Namen. Die genannten nehmen untereinander die Plätze ein, die sie hatten, in der Reihenfolge des Dokuments; ein einzeln genanntes bleibt, wo es steht. Ein neues steht hinter dem davor genannten oder am Ende; um ihm einen Platz zu geben, nenne zuerst seinen Nachbarn, ein bloßes {\"name\": \"…\"} genügt. Listen ohne Namen (needs, groups, covers, mistakes, rests) werden als Ganzes ersetzt.\nERGÄNZUNGEN ZU EINER GRUNDLAGE: Eine Region oder ein Turm mit „handle:name“ gehört zur Basis. Dort kannst du nur ergänzen: slides, entrances, groups, questions, bridges, rests.\nDASSELBE DOKUMENT ZWEIMAL ändert beim zweiten Mal nichts.\nNIE GESCHRIEBEN, weil die App es berechnet: height, position, reach.\nTEXTE dürfen in mehreren Sprachen stehen: {\"en\": \"…\", \"de\": \"…\"}." }
   },
   "format": {
     "common": {
@@ -172,7 +180,7 @@
       "collection": "der kurze Name der Welt, für die das ist; er schützt davor, in die falsche zu importieren",
       "state": "der Stand, auf dem das Dokument beruht, wie ihn ein Export schreibt; hat sich die Welt seitdem geändert, sagt der Import, was. In einem neuen Dokument weglassen",
       "name": "der bleibende Name: Kleinbuchstaben, Ziffern, „-“ (nötig)",
-      "nameOrBase": "der bleibende Name: Kleinbuchstaben, Ziffern, „-“; „handle:name“ für etwas aus der Grundlage, das du nur ergänzt (nötig)",
+      "nameOrBase": "der bleibende Name: Kleinbuchstaben, Ziffern, „-“; „handle:name“ für etwas aus der Basis, das du nur ergänzt (nötig)",
       "was": "der bisherige Name, um umzubenennen"
     },
     "worldDocument": { "world": "die Angaben zur Welt", "regions": "die Regionen in der gewünschten Reihenfolge; jede nennt die, in der sie liegt", "remove": "was wegsoll" },
@@ -180,13 +188,14 @@
     "towerDocument": { "region": "die Region, in der der Turm steht; bei einem neuen Turm nötig, eine andere als bisher verschiebt ihn", "tower": "der Turm (nötig)" },
     "world": {
       "title": "der Titel", "language": "die Hauptsprache der Welt, etwa „de“", "audience": "wer hier lernt und was die Lernenden schon wissen", "viewpoint": "von welcher Seite die Welt auf ihr Thema blickt",
-      "shelves": "die Lexika und Bibliotheken, auf die sie verweist"
+      "spacing": "die Abstände der Wiederholungen, die den Lernenden vorgeschlagen werden; null nimmt den Vorschlag weg", "shelves": "die Lexika und Bibliotheken, auf die sie verweist"
     },
-    "shelf": { "part": "„lexicon“ oder „bibliotheca“ (nötig)", "library": "die Kennung des Lexikons oder der Bibliothek (nötig)" },
+    "spacing": { "first": "nach wie vielen Minuten eine Frage nach der ersten richtigen Antwort frühestens wiederkommt (nötig)", "growth": "wievielmal länger jeder nächste Abstand ist, etwa 5 (nötig)", "locked": "true: Die Lernenden können für sich keine anderen wählen" },
+    "shelf": { "part": "„lexicon“ oder „bibliotheca“ (nötig)", "library": "die Kennung des Lexicons oder der Bibliothek; fehlt sie, wird sie in der App gewählt" },
     "region": { "in": "die Region, in der sie liegt; null: direkt in der Welt", "title": "ein kurzer Titel (bei einer neuen Region nötig)", "question": "die Frage, auf die diese Region antwortet" },
     "tower": {
       "title": "ein kurzer Titel (bei einem neuen Turm nötig)", "minutes": "wie lange das Lernen dauert, etwa 4 bis 6", "slides": "Folien für alle, die diesen Turm lernen", "entrances": "die Wege hinein, mindestens einer",
-      "groups": "die Fragegruppen, mindestens eine", "questions": "die Fragen", "bridges": "Brücken zu anderen Türmen", "rests": "Einträge eines Lexikons oder einer Bibliothek, auf denen er ruht", "remove": "was wegsoll"
+      "groups": "die Fragengruppen, mindestens eine", "questions": "die Fragen", "bridges": "Brücken zu anderen Türmen", "rests": "Einträge eines Lexicons oder einer Bibliothek, auf denen er ruht", "remove": "was wegsoll"
     },
     "slide": { "text": "der Text mit den üblichen Zeichen: **fett**, Listen, $Formeln$, [[Wort|lex:term]] für einen Eintrag eines Regals", "drawing": "eine Zeichnung als JSON; null nimmt sie weg", "image": "die Beschreibung ihres Bildes; null nimmt das Bild weg" },
     "image": { "alt": "was zu sehen ist, für alle, die es nicht sehen" },
@@ -208,6 +217,6 @@
     "world": "Eine kleine Welt",
     "region": "Eine Region mit zwei Türmen",
     "tower": "Ein vollständiger Turm",
-    "addition": "Ergänzungen zu einer Grundlage"
+    "addition": "Ergänzungen zu einer Basis"
   }
 }

@@ -57,7 +57,7 @@ export async function changedSince(state: PlanState, from: number): Promise<Sinc
     }
     const said = (r: SkeletonRow | undefined): unknown => (r === undefined ? null : [r.name, r.title, r.minutes, r.ways, r.groups]);
     for (const id of new Set([...then.rows.keys(), ...rows.keys()])) if (layerOf(id) === L && !same(said(then.rows.get(id)), said(rows.get(id)))) towers.set(id, names.get(id) ?? id);
-    const plain = (w: WorldEntry | null): unknown => (w === null ? null : [w.title, w.language, w.audience, w.viewpoint, w.shelves]);
+    const plain = (w: WorldEntry | null): unknown => (w === null ? null : [w.title, w.language, w.audience, w.viewpoint, w.spacing ?? null, w.shelves]);
     return { from, now, regions, towers, world: then.world !== null && !same(plain(then.world), plain(own.world.data)), complete: oldest.data.from <= from };
   } catch { return nothing; }
 }

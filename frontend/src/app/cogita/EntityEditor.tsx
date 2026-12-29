@@ -5,7 +5,7 @@
  * seine Karten, seine Fassungen, und das Zusammenführen mit einem Doppelgänger.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { areaKeys, newestKey } from '../chat/chat';
 import { answerText } from './CardFace';
@@ -46,9 +46,12 @@ import { blocksField } from './statements';
 import { isSlideEntity } from './slideLib';
 import { SlideActions } from './SlideView';
 import { CrossRefEditor, WorldsSection } from './WorldLinks';
-import { incomingLinksFor, incomingText } from './worldsImport';
+import { askBeforeGone, ExplainedInOrbis } from '../refs/BuildsOnThis';
+import { HiddenNote } from '../refs/HiddenNote';
 import { isObject } from '../core/jsonKit';
 import { isEnvelope } from './schema';
+import { LayersBox, LexiconField, LexiconProblems } from './lexicon/LexiconParts';
+import { lexiconKindIn } from './lexicon/scheme';
 import './pointsHere/textsHereProvide';
 
 export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
@@ -146,7 +149,11 @@ export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
             }} />
         )}
         {shown.map((field) => (
-          <FieldEditor key={field.key} field={field} raw={data[field.key]} writes={writes} onChange={(v) => change(field.key, v)} onOpen={onOpen} />
+          <Fragment key={field.key}>
+            <FieldEditor field={field} raw={data[field.key]} writes={writes} onChange={(v) => change(field.key, v)} onOpen={onOpen} />
+            {/* 2026-12-29 — a Lexicon: the other languages of a name, a definition, a statement. */}
+            <LexiconField field={field} kinds={kinds} data={data} writes={writes} onPatch={(patch) => { for (const [k, v] of Object.entries(patch)) change(k, v); }} />
+          </Fragment>
         ))}
         {outside.length > 0 && (
           <fieldset className="cg"><legend>{t('cogitaEdit.entity.outside')}</legend>
@@ -168,9 +175,8 @@ export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
               disabled={(busy && saving.kind !== 'running') || !dirty} attrs={{ 'data-entity-save': '' }} />
             {/* the reason of a failed save stays below („wk-error"); the button says it failed and saves again on a tap */}
             {entityId !== null && <button type="button" className="wk-link-btn" disabled={busy} onClick={async () => {
-              /* 2026-11-05 (Prompt 24) — was andere Welten hierher verlinkt, wird dort zerwany: vorher nennen. */
-              const incoming = me === null ? '' : incomingText(await incomingLinksFor(me, lib, new Set([entityId])).catch(() => []));
-              if (!(await askText(`${t('cogitaEdit.entity.askDelete')}${incoming === '' ? '' : `\n\n${incoming}`}`))) return;
+              /* 2026-12-29 — whatever builds on it, in every part, is named first (`refs/`). */
+              if (!(await askBeforeGone(t('cogitaEdit.entity.askDelete'), [entityId]))) return;
               void run(async () => { await lib.remove(entityId); onDone(null); });
             }}>{t('common.delete')}</button>}
           </div>
@@ -188,7 +194,11 @@ export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
         )}
         {/* 2026-11-05 (Prompt 23, A2/A3) — eine Folie einer Erzählung: „Zobacz w opowieści“ und die Fragen zu ihr („Ćwicz“). */}
         {existing !== undefined && isSlideEntity(lib, existing.id) && <div className="cg-card" data-entry-slide=""><SlideActions lib={lib} entity={existing} /></div>}
+        {/* 2026-12-29 — the layers of a Lexicon: what they added, the sources of a thought by role, what does not fit any more. */}
+        {existing !== undefined && <LexiconProblems only={existing.id} onOpen={onOpen} />}
+        {existing !== undefined && <LayersBox entity={existing} onOpen={onOpen} />}
         {existing !== undefined && <Backlinks entity={existing} onOpen={onOpen} />}
+        {existing !== undefined && lexiconKindIn(lib, existing.kinds) !== null && <ExplainedInOrbis id={existing.id} />}
         {/* 2026-12-25 (Common goal, package 2) — „Where I spoke about this": the texts of the Scriptorium that point here, as in a tower's „More". */}
         {existing !== undefined && <BoardsHere target={existing.id} className="cg-card" />}
         {existing !== undefined && <TextsHere targets={[existing.id]} className="cg-card" />}
@@ -260,6 +270,7 @@ export function FieldEditor({ field, raw, writes, onChange, onOpen }: { field: F
           </div>
         ))}
         {writes && <button type="button" className="wk-link-btn" onClick={() => onChange([...many, field.uncertain ? { value: '', state: 'known' } : ''])}>{t('cogitaEdit.entity.addValue')}</button>}
+        <Leads field={field} raw={raw} />
         <Says field={field} />
       </fieldset>
     );
@@ -269,6 +280,7 @@ export function FieldEditor({ field, raw, writes, onChange, onOpen }: { field: F
     <div className="wk-field">
       {label}
       <OneValue field={field} raw={raw} writes={writes} onChange={onChange} onOpen={onOpen} />
+      <Leads field={field} raw={raw} />
       <Says field={field} />
     </div>
   );
@@ -276,6 +288,11 @@ export function FieldEditor({ field, raw, writes, onChange, onOpen }: { field: F
 
 /** Was ein Feld sagt (sein `says`) — unter dem Feld. */
 const Says = ({ field }: { field: FieldDef }) => (field.says === undefined ? null : <span className="wk-hint">{field.says}</span>);
+/** 2026-12-29 — in a public base: this field leads into a collection not everybody can read (`refs/HiddenNote.tsx`). */
+const Leads = ({ field, raw }: { field: FieldDef; raw: unknown }) => {
+  const { lib } = useCtx();
+  return <HiddenNote libraryId={lib.libraryId} field={field.key} value={raw} resolve={(token) => lib.store.byKey(token)?.id} />;
+};
 
 /** 2026-10-22 (Schritt 11) — die Stelle eines Verweises mit Stelle: „Ps 110", „s. 23"; gelesen, wenn das Ziel eine Bibel ist. */
 function PlaceInput({ field, target, locator, writes, onChange }: { field: FieldDef; target: unknown; locator: string; writes: boolean; onChange: (locator: string | undefined) => void }) {

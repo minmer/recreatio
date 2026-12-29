@@ -16,8 +16,10 @@
 import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 import { finishCheck, thrown, type ImportCheck, type RawCheck } from './check';
-import { baseFor, checkKnowledge, checkKnowledgeForms, type CheckedBase, type KnowledgeSnapshot } from './knowledge';
+import { baseFor, checkKnowledge, checkKnowledgeForms, readDoc, type CheckedBase, type KnowledgeSnapshot } from './knowledge';
 import type { WorldRefs } from './outer';
+import { checkOrbis } from '../orbis/import/check';
+import { isOrbisFormat } from '../orbis/import/formats';
 import { checkCollectionSet } from './collectionSetCheck';
 import {
   checkAddresses, checkArea, checkBookings, checkCalendar, checkChat, checkCommunity, checkContacts, checkEntries, checkForm,
@@ -79,6 +81,10 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   lamps: checkLamps,
   persons: checkPersons,
   'workspace-view': checkWorkspaceView,
+  /* 2026-12-29 — Orbis: the world, a region with its towers, one tower (`orbis/import/`), each checked by itself. */
+  'orbis-world': (doc) => checkOrbis(doc, 'world'),
+  'orbis-region': (doc) => checkOrbis(doc, 'region'),
+  'orbis-tower': (doc) => checkOrbis(doc, 'tower'),
   /* 2026-12-25 (order „Circles”, package 5) — a whole set of circles: every part with its own check, per circle. */
   /* 2026-12-27 — the parts meet each other as in the app: a knowledge base of the set is laid out in memory (the given one first, when there is one), so the boards a sermon names are really looked up. */
   'collection-set': async (doc, ctx) => {
@@ -130,6 +136,9 @@ export async function checkImport(format: string, doc: unknown, ctx: CheckContex
   const id = formatOf(format);
   const checker = CHECKERS[id];
   if (checker === undefined) return finishCheck(format, { errors: [t('importCheck.unknownFormat', { format, known: CHECK_FORMATS.join(', ') })] });
+  /* 2026-12-29 — an Orbis document given to another part is sent to its world, whatever that part would say about it. */
+  const read = id.startsWith('orbis-') ? null : readDoc(doc);
+  if (read !== null && 'value' in read && isObject(read.value) && isOrbisFormat(read.value.format)) return finishCheck(id, { errors: [t('orbisImport.refused', { format: String(read.value.format) })] });
   let raw: RawCheck;
   try {
     raw = await checker(kitAlone(format, doc), ctx);

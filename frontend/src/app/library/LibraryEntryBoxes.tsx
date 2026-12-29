@@ -1,3 +1,4 @@
+import { BuildsOnThis } from '../refs/BuildsOnThis';
 /**
  * Die Kästen neben einem Eintrag — in der Bibliothek und im Skryptorium
  * (2026-10-23): Schlüssel, JSON, Löschen. Die Beziehungen stehen in
@@ -139,6 +140,7 @@ export function DeleteBox({ store, entry, back: backTo }: { store: LibraryStore;
       ) : (
         <>
           <p>{t('library.remove.ask', { title: store.title(entry) })}{back.length > 0 ? ` ${t('library.remove.backlinks', { count: back.length })}` : ''}</p>
+          <BuildsOnThis targets={[entry.id]} />
           <div className="wk-actions">
             <button type="button" className="wk-btn lib-btn-danger" onClick={() => void store.remove(entry.id).then(
               () => { window.location.hash = backTo; },

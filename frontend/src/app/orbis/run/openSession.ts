@@ -14,6 +14,7 @@ import type { LayerId, Random } from '../core/types';
 import type { Access } from '../store/access';
 import { keptComputed } from '../store/kept';
 import { OrbisLearner } from '../store/learner';
+import { restoredIn } from '../store/older';
 import { LearnerDoc } from '../store/learnerDoc';
 import { layersOf, openStack, type Stack } from '../store/openStack';
 import { mergeWorld } from '../world/stack';
@@ -67,7 +68,7 @@ export async function openSession(ring: Ring | null, layerId: LayerId, options: 
   const now = options.now ?? Date.now;
 
   let session: LiveSession | null = null;
-  const doc = new LearnerDoc(top.library, holder, () => { session?.changed(); });
+  const doc = new LearnerDoc(top.library, holder, () => { session?.docHeard(); });
   const here = doc.here().catch(() => undefined);
   const pulled = here.then(() => doc.pull()).catch(() => false);
   const [kept] = await Promise.all([
@@ -76,7 +77,7 @@ export async function openSession(ring: Ring | null, layerId: LayerId, options: 
     here.then(() => (doc.doc.place !== null || doc.doc.goals.at > 0 ? undefined : Promise.race([pulled, new Promise((done) => { setTimeout(done, DOC_WAIT); })])))
   ]);
   const world = mergeWorld(layersOf(stack));
-  const learner = new OrbisLearner(top.library, stack.layers.map((l) => l.library), holder);
+  const learner = new OrbisLearner(top.library, stack.layers.map((l) => l.library), holder, new Map(stack.layers.map((l) => [l.library, restoredIn(l)])));
   session = new LiveSession({ stack, world, learner, doc, kept, now, random: options.random ?? { next: Math.random } });
   return { session };
 }

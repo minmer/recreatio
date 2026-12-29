@@ -168,6 +168,7 @@ export function TowerPanel({ id, session, index, words, close, open, go, select 
         <LevelMark level={Math.max(0, look.level)} label={levelWord(look.level, t)} shown />
         {look.level === 3 && <span className="orb-star" aria-hidden="true">★</span>}
       </p>
+      {look.quiet === true && <p className="wk-note">{t('orbisRun.quiet')}</p>}
       {look.care > 0 && (
         <ul className="orb-care">
           <li><Sign kind={look.care === 1 ? 'due' : 'warn'} />{t(look.care === 1 ? 'orbisMap.panel.towerDue' : 'orbisMap.panel.towerWarn')}</li>

@@ -2,7 +2,6 @@
   "w": {
     "module": "Moduł {n}",
     "scene": "Scena {n}",
-    "badJson": "Nieprawidłowy JSON.",
     "allowed": "{where}: {what} „{value}” — dozwolone: {list}; będzie \"{fallback}\".",
     "allowedTop": "{what} „{value}” — dozwolone: {list}; będzie \"{fallback}\".",
     "motion": "{where}: ruch {what} „{name}” — nie ma go w słowniku (niżej: Ruch); pominięty.",

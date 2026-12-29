@@ -2,7 +2,6 @@
   "w": {
     "module": "Module {n}",
     "scene": "Scene {n}",
-    "badJson": "Invalid JSON.",
     "allowed": "{where}: {what} “{value}” — allowed: {list}; it will be \"{fallback}\".",
     "allowedTop": "{what} “{value}” — allowed: {list}; it will be \"{fallback}\".",
     "motion": "{where}: motion {what} “{name}” — it's not in the dictionary (below: Motion); skipped.",

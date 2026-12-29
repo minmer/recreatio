@@ -15,7 +15,7 @@ import type { Curve, GroupId, GroupState, LayerId, Level, Mistake, QuestionId, R
 import { gunzip, gzip } from './files';
 
 /** Raised whenever the layout or the rules that computed it change. */
-export const KEPT_VERSION = 2;
+export const KEPT_VERSION = 3;
 
 /** What a later answer needs of a question whose region is not loaded. */
 export interface QuestionFacts {
@@ -44,9 +44,9 @@ export interface Computed {
   readonly questions: ReadonlyMap<QuestionId, QuestionFacts>;
 }
 
-/** The states of the layers of a world, as one word. */
-export const stand = (layers: readonly { readonly library: LayerId; readonly world: { readonly data: { readonly state: number } } }[]): string =>
-  layers.map((l) => `${l.library}@${l.world.data.state}`).join('+');
+/** The states of the layers of a world, as one word. After a restored backup two devices can reach the same number: the save itself is in it. */
+export const stand = (layers: readonly { readonly library: LayerId; readonly world: { readonly version: number; readonly data: { readonly state: number; readonly stamp?: string } } }[]): string =>
+  layers.map(({ library, world: { version, data } }) => `${library}@${data.state}.${data.stamp ?? version}`).join('+');
 
 const nameOf = (world: LayerId, holder: string): string => `orbis-computed:${world.toLowerCase()}:${holder}`;
 

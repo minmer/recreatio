@@ -4,5 +4,7 @@
   "noQuestion": "Diese Frage gibt es in dieser Welt nicht mehr.",
   "empty": "Dieser Turm hat noch keinen Inhalt.",
   "noQuestions": "Hier gibt es noch keine Fragen.",
-  "locked": "Die Fragen dieses Turms fragen auch nach Türmen, die du noch nicht gewonnen hast. Gewinne zuerst diese."
+  "quiet": "Hier gibt es nichts mehr zu fragen.",
+  "computing": "Eine Welt darunter oder die Wiederholungszeiten haben sich geändert: Dein Können wird neu berechnet.",
+  "locked": "Die Fragen dieses Turms fragen auch nach Türmen, die du noch nicht erobert hast. Erobere zuerst diese."
 }

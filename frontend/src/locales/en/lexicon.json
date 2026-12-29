@@ -1,0 +1,93 @@
+{
+  "scheme": { "name": "Lexicon: term, person, place, event, thought" },
+  "kind": {
+    "term": { "name": "Lexicon: term" },
+    "person": {
+      "name": "Lexicon: person",
+      "definition": { "label": "Who it is", "says": "Two or three sentences at most: who this is and what the person is known for. True everywhere, also outside any course." }
+    },
+    "place": {
+      "name": "Lexicon: place",
+      "definition": { "label": "What it is", "says": "Two or three sentences at most: what this place is and why it matters. True everywhere, also outside any course." }
+    },
+    "event": {
+      "name": "Lexicon: event",
+      "definition": { "label": "What happened", "says": "Two or three sentences at most: what happened and what came of it. True everywhere, also outside any course." }
+    },
+    "thought": { "name": "Lexicon: thought" },
+    "addition": {
+      "name": "Lexicon: addition",
+      "text": { "label": "Text", "says": "What you want to add to the entry. The entry beneath stays as it is." },
+      "forms": { "label": "Further names", "says": "Other words under which this entry is to be found here." }
+    }
+  },
+  "field": {
+    "name": { "label": "Name", "says": "The word or name itself, in its basic form." },
+    "definition": { "label": "Definition", "says": "Short and exact, two or three sentences at most. It holds everywhere: no lesson, no course, no chapter is mentioned. A long explanation belongs to a tower of Orbis." },
+    "forms": { "label": "Other forms", "says": "Other spellings, abbreviations and forms, one per line." },
+    "field": { "label": "Field", "says": "Where the word is used in this sense, e.g. physics, law, liturgy. Tells words that look the same apart." },
+    "broader": { "label": "Broader term", "inverse": "Narrower terms", "says": "The more general term this one belongs to." },
+    "related": { "label": "Related to", "says": "Entries worth knowing beside this one." },
+    "sources": { "label": "Sources", "says": "Works or quotes of the Bibliotheca, each with its exact place." },
+    "born": { "label": "Born", "says": "A year, a month or a day; also uncertain." },
+    "died": { "label": "Died", "says": "A year, a month or a day; also uncertain." },
+    "position": { "label": "On the map", "says": "Where it lies." },
+    "liesIn": { "label": "Lies in", "inverse": "Places in it", "says": "The larger place this one belongs to." },
+    "when": { "label": "When", "says": "From when to when; a single day or year is enough." },
+    "where": { "label": "Where", "inverse": "What happened here", "says": "The place." },
+    "people": { "label": "Who took part", "inverse": "Took part in", "says": "The persons involved." },
+    "statement": { "label": "Statement", "says": "One statement in one sentence, one that can be true or false. Two statements are two thoughts." },
+    "supports": { "label": "Sources that support it", "inverse": "Supports the thought", "says": "Works or quotes of the Bibliotheca that speak for the statement, each with its exact place." },
+    "contradicts": { "label": "Sources that contradict it", "inverse": "Contradicts the thought", "says": "Works or quotes of the Bibliotheca that speak against the statement, each with its exact place." },
+    "explains": { "label": "Sources that explain it", "inverse": "Explains the thought", "says": "Works or quotes of the Bibliotheca that make the statement clear without deciding it, each with its exact place." },
+    "of": { "label": "Adds to", "inverse": "Added to it", "says": "The entry of the Lexicon beneath to which this belongs." }
+  },
+  "role": { "supports": "Supports", "contradicts": "Contradicts", "explains": "Explains", "source": "Source" },
+  "sourcesTitle": "Sources",
+  "place": "Place",
+  "longDefinition": "{length} characters. A definition should be short: about {max} are enough. A longer explanation belongs to a tower of Orbis.",
+  "languages": {
+    "title": "Other languages",
+    "one": "{field} in {lang}",
+    "code": "Another language (e.g. la, fr)",
+    "add": "Add this language",
+    "badCode": "This is not a code of a language, e.g. la or fr.",
+    "plain": "The text above is in {lang}.",
+    "unknown": "Nobody has said yet in which language the text above is.",
+    "itIs": "It is in {lang}"
+  },
+  "additions": {
+    "title": "Added by other layers",
+    "from": "from “{name}”",
+    "here": "added here",
+    "open": "Open",
+    "add": "Add something to this entry",
+    "addHint": "The entry lies in “{name}” and stays as it is there. What you add lies in this Lexicon; whoever opens “{name}” does not see it.",
+    "text": "Your text",
+    "source": "A source",
+    "role": "The source",
+    "save": "Add",
+    "saved": "Added.",
+    "nothing": "Write a text or choose a source first."
+  },
+  "problem": {
+    "title": { "one": "{count} thing to look at", "few": "{count} things to look at", "many": "{count} things to look at", "other": "{count} things to look at" },
+    "missing-entry": "“{at}” adds to an entry that is no longer there. The addition is kept. Choose another entry or delete the addition.",
+    "missing-source": "“{at}” names a source that is no longer there. Choose the source again.",
+    "base-missing": "The Lexicon “{of}” beneath this one cannot be opened. Your additions to it are kept, but cannot be shown with their entries.",
+    "base-changed": "The entry “{target}” in “{of}” has changed since “{at}” was added to it. Look whether the addition still fits.",
+    "long-definition": "The definition of “{at}” is long ({length} characters). It is saved; shorter is better.",
+    "open": "Open",
+    "fits": "It still fits"
+  },
+  "start": {
+    "title": "Begin with ready-made kinds",
+    "what": "Term, person, place, event and thought, each with its fields. You can rename and change them afterwards, like all kinds.",
+    "add": "Add these kinds",
+    "added": "The kinds are there.",
+    "check": "With the kinds term, person, place, event and thought",
+    "on": "Builds on",
+    "onNothing": "nothing, it stands by itself",
+    "onHint": "It then shows everything of the Lexicon beneath and can add to it. The Lexicon beneath does not change."
+  }
+}

@@ -11,7 +11,7 @@
  */
 
 import { step, type CardState, type Spacing } from '../../cogita/knowness';
-import { correctnessFor, coverCorrectness } from './correctness';
+import { correctnessFor, coverCorrectness, winsBy } from './correctness';
 import { curveOf, datesOf, FLAT_ZERO, split, sumAt, valueAt, type Term } from './curves';
 import { towerOf } from './ids';
 import { EPS, SECURE, type Answer, type Curve, type Dates, type GroupId, type GroupState, type Mistake, type QuestionId, type Reach, type TowerId } from './types';
@@ -72,6 +72,13 @@ class Track {
     let state: CardState | null = null;
     for (let i = 0; i < this.answers.length; i += 1) if (without === undefined || pathOf(this.answers[i]) !== without) state = this.step(state, i);
     return state;
+  }
+
+  /** The newest answer, or the newest that does not lie on this tower's own path. */
+  newest(without?: TowerId): Answer | undefined {
+    if (without === undefined || !this.free.has(without)) return this.answers[this.answers.length - 1];
+    for (let i = this.answers.length - 1; i >= 0; i -= 1) if (pathOf(this.answers[i]) !== without) return this.answers[i];
+    return undefined;
   }
 
   last(without?: TowerId): CardState | null {
@@ -178,6 +185,20 @@ export class Knowing {
 
   secure(id: GroupId, now: number, without?: TowerId): boolean { return this.value(id, now, without) >= SECURE - EPS; }
 
+  /** Was the last answer to it right for winning (`winsBy`)? `null`: never asked. */
+  went(id: GroupId, without?: TowerId): boolean | null {
+    const last = this.groups.get(id)?.own.newest(without);
+    if (last === undefined) return null;
+    const facts = this.facts(last.question);
+    return facts !== undefined && winsBy(facts, last, id);
+  }
+
+  /** At 100 percent for winning: after an unknown mistake only what other questions show of it counts (DECISIONS D72). */
+  stands(id: GroupId, now: number, without?: TowerId): boolean {
+    if (!this.secure(id, now, without)) return false;
+    return this.went(id, without) !== false || sumAt(this.covers(this.groups.get(id)!, without), now) >= SECURE - EPS;
+  }
+
   /** Its own knowledge alone. */
   own(id: GroupId, now: number): number {
     const group = this.groups.get(id);
@@ -201,8 +222,12 @@ export class Knowing {
   asked(id: GroupId, without?: TowerId): CardState | null { return this.groups.get(id)?.own.last(without) ?? null; }
 
   /** The last answer that touched it, also through a cover. */
-  since(id: GroupId): number | null {
-    const since = this.groups.get(id)?.since ?? -Infinity;
+  since(id: GroupId, without?: TowerId): number | null {
+    const group = this.groups.get(id);
+    let since = group?.since ?? -Infinity;
+    if (group !== undefined && without !== undefined && [group.own, ...group.covers.map((c) => c.track)].some((t) => t.newest() !== t.newest(without))) {
+      since = Math.max(group.own.newest(without)?.at ?? -Infinity, ...group.covers.map((c) => c.track.newest(without)?.at ?? -Infinity));
+    }
     return since === -Infinity ? null : since;
   }
 

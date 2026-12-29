@@ -9,7 +9,6 @@
 
 import { another, mayAsk, Sequence, type Asked, type Inside, type LevelOf } from './choose';
 import { walk } from './circle';
-import { isRight } from './correctness';
 import { heights } from './graph';
 import { towerOf } from './ids';
 import type { Knowing } from './knowing';
@@ -20,9 +19,7 @@ import { atLeast, GONE, EPS, LEVEL_1, type Entrance, type GroupId, type Level, t
 
 export function isShown(knowing: Knowing, group: GroupId, now: number): boolean {
   const tower = towerOf(group);
-  if (knowing.secure(group, now, tower)) return true;
-  const last = knowing.asked(group, tower);
-  return last !== null && isRight(last.q) && knowing.value(group, now, tower) >= GONE - EPS;
+  return knowing.stands(group, now, tower) || (knowing.went(group, tower) === true && knowing.value(group, now, tower) >= GONE - EPS);
 }
 
 export interface Progress { readonly done: boolean; readonly shown: number; readonly asked: boolean }

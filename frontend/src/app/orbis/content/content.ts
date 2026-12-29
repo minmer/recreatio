@@ -19,6 +19,8 @@ export const WORLD_KIND = 'orbis-world';
 export const REGION_KIND = 'orbis-region';
 export const CHUNK_KIND = 'orbis-chunk';
 export const IMPORT_KIND = 'orbis-import';
+/** Where a layer was taken from: an earlier world (`transfer/keep.ts`). */
+export const ORIGIN_KIND = 'orbis-origin';
 
 /** Towers in one content file, towers in one skeleton file (a chunk above it takes no new region). */
 export const PACK_TOWERS = 100;
@@ -30,6 +32,9 @@ export type Words = string | Readonly<Record<string, string>>;
 /** A sealed file: its id, the SHA-256 (hex) of the plain JSON text, the bytes as stored. */
 export interface FileRef { readonly file: string; readonly hash: string; readonly bytes: number }
 
+/** The library of a shelf nobody has chosen a collection for yet: an author writes it, the app keeps it until somebody chooses. */
+export const NO_LIBRARY = '00000000-0000-4000-8000-000000000000';
+
 /* -- The index: entries ----------------------------------------------------------------------------------- */
 
 export interface WorldEntry {
@@ -40,10 +45,15 @@ export interface WorldEntry {
   readonly language: string;
   readonly audience: string;
   readonly viewpoint: string;
-  /** The one layer this one lies on; missing: it is a base. `state`: which state of the base this layer last checked itself against. */
-  readonly base?: { readonly library: LayerId; readonly state: number };
-  /** Every reference into a Lexicon or the Bibliotheca names one of these: `lex:term`. */
+  /**
+   * The one layer this one lies on; missing: it is a base. `state`: which state of the base this layer last checked itself against; `on`: with
+   * it the states of ALL layers beneath (ids in lower case), for which its heights and finished covers hold (`world/firm.ts`).
+   */
+  readonly base?: { readonly library: LayerId; readonly state: number; readonly on?: Readonly<Record<LayerId, number>> };
+  /** Every reference into a Lexicon or the Bibliotheca names one of these: `lex:term`. `library` may still be `NO_LIBRARY`. */
   readonly shelves: readonly { readonly name: string; readonly library: string; readonly part: 'lexicon' | 'bibliotheca' }[];
+  /** How far apart repetitions lie for everybody who learns here; `locked`: the learner cannot choose. Missing: as in the app. */
+  readonly spacing?: { readonly first: number; readonly growth: number; readonly locked: boolean };
   /** Counts up with every save of content; the `state` an import document names. */
   readonly state: number;
   /**
@@ -51,6 +61,14 @@ export interface WorldEntry {
    * when an import is taken back: a number given twice would hang old answers on a new question.
    */
   readonly next: { readonly tower: number; readonly region: number; readonly inner: number };
+  /**
+   * After a restored backup (DECISIONS D84). `lost`: the highest state somebody saw and gave up knowingly. `restored`: that one or the state the
+   * service had reached by then, whichever is higher; a device that stands at or below it follows by itself. `next` lies above all their numbers.
+   */
+  readonly restored?: number;
+  readonly lost?: number;
+  /** New with every save: two states with the same number are not taken for the same. */
+  readonly stamp?: string;
 }
 
 /** A region of this layer: `<layer>:<n>`. The world itself is no entry; `parent: null` lies directly in it. */
@@ -81,6 +99,10 @@ export interface RegionEntry {
 
 export interface Circle { readonly x: number; readonly y: number; readonly r: number }
 
+/*
+ * Every stored entry also says `of`: the id of its collection, in lower case, inside the seal. The store writes and demands it
+ * (`store/save.ts`, `store/layer.ts`); nobody else sees it, so it stands in none of these types.
+ */
 export interface ChunkEntry extends FileRef { readonly v: 1; readonly regions: readonly string[]; readonly towers: number }
 
 /** Taking an import back: the entries as they stood before (`null`: they did not exist), and the state it led to. */

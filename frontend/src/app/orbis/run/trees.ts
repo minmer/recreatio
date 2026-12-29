@@ -3,7 +3,7 @@
  * on opening it needs. The rules are in `core/tree.ts`.
  */
 
-import { isRight, correctnessFor } from '../core/correctness';
+import { winsBy } from '../core/correctness';
 import { walk } from '../core/circle';
 import { buildTree, progressOf, Visit, type Progress, type Tree, type TreeWorld } from '../core/tree';
 import type { GroupId, RegionId, Tower, TowerId } from '../core/types';
@@ -93,7 +93,7 @@ export class VisitOf implements TreeVisit {
     if (turn !== this.turn) return Promise.reject(new Error('Orbis: this question is not the one that was asked.'));
     const ask = this.asks.find((q) => q.id === turn.question)!;
     const outcome = this.desk.give(turn, given, { way: 'tree', at: this.tower }).then((o) => {
-      this.visit.went(ask, (g: GroupId) => isRight(correctnessFor(ask, o.answer, g)));
+      this.visit.went(ask, (g: GroupId) => winsBy(ask, o.answer, g));
       return o;
     });
     this.giving = { turn, outcome };

@@ -50,12 +50,14 @@ import { readGroups } from './worlds/groups';
 import type { WorldGroup } from './worlds/types';
 import type { JoinedParts } from './worlds/joined';
 import type { WorldInput } from './worldmap/wmTypes';
-import { labelOf, lookupOf, plainOf, refIndex, replaceRef, tellOf, valuesOf, fieldsOf, type Backlink, type Entity, type KindDef, type Lookup } from './schema';
+import { joinLanguages, readLanguageKey, spokenData } from './lexicon/languages';
+import { sureLang } from './lang';
+import { fieldOf, labelOf, lookupOf, plainOf, refIndex, replaceRef, tellOf, valuesOf, fieldsOf, type Backlink, type Entity, type KindDef, type Lookup } from './schema';
 import { readRule, ruleMatches, type RuleGroup, type SelectContext } from './selection';
 import { readView } from './views';
 import { movesOf, type Moves } from './boards/join';
 import { proposalRow, seenOf, withoutShown } from './boards/proposal';
-import { t, texts } from '../core/i18n';
+import { appLang, t, texts } from '../core/i18n';
 import { isObject, str } from '../core/jsonKit';
 import { fold } from '../shell/search';
 
@@ -432,7 +434,8 @@ function searchIndex(entities: readonly Entity[], look: Lookup): Map<string, str
   const index = new Map<string, string>();
   for (const e of entities) {
     const parts = [labelOf(e, look), tellOf(e, look)];
-    for (const v of Object.values(e.data)) if (typeof v === 'string') parts.push(plainOf(v));
+    /* `definition__in` only says which language the text is in (`lexicon/languages.ts`); the other languages are found like the text. */
+    for (const [k, v] of Object.entries(e.data)) if (typeof v === 'string' && !k.endsWith('__in')) parts.push(plainOf(v));
     index.set(e.id, fold(parts.join(' ')));
   }
   return index;
@@ -828,9 +831,21 @@ export class CogitaLibrary {
   }
   ofKind(kindId: string): readonly Entity[] { return this.fresh().byKind.get(kindId) ?? []; }
   docs(kind: DocKind): readonly Entry[] { return this.fresh().docs.get(kind) ?? []; }
-  label(entity: Entity): string { return labelOf(entity, this.look); }
+  /**
+   * 2026-12-29 — AS THIS PERSON READS IT: names, definitions and statements in their language where the entry has it (`lexicon/languages.ts`),
+   * also in what it points at. For showing only: cards, checks, copies and the import read `look`, the entry as it stands.
+   */
+  spoken(entity: Entity): Entity {
+    const data = spokenData(entity.data, appLang(), (key) => fieldOf(entity, this.look, key));
+    return data === entity.data ? entity : { ...entity, data: data as Entity['data'] };
+  }
+  get spokenLook(): Lookup {
+    const { look } = this;
+    return { kind: (id) => look.kind(id), entity: (id) => { const e = look.entity(id); return e === undefined ? undefined : this.spoken(e); } };
+  }
+  label(entity: Entity): string { return labelOf(this.spoken(entity), this.spokenLook); }
   /** 2026-11-01 — das Etikett mit seinen Wzory als `$…$` — gezeigt mit `TexText` (Listen, Widoki, Postępy); `label` bleibt eine Zeile ohne LaTeX. */
-  labelTex(entity: Entity): string { return labelOf(entity, this.look, 0, false, true); }
+  labelTex(entity: Entity): string { return labelOf(this.spoken(entity), this.spokenLook, 0, false, true); }
 
   /**
    * 2026-10-22 — DER ZAPIS EINES WISSENS liest mit denselben Bausteinen wie ein
@@ -860,7 +875,7 @@ export class CogitaLibrary {
     }
     return m.markup;
   }
-  tell(entity: Entity): string { return tellOf(entity, this.look); }
+  tell(entity: Entity): string { return tellOf(this.spoken(entity), this.spokenLook); }
 
   /** Wer auf wen zeigt — mit dem Namen der Gegenseite [B9, B10]. */
   backlinks(id: string): readonly Backlink[] {
@@ -1193,7 +1208,14 @@ export class CogitaLibrary {
       rewritten += 1;
     }
     const data: Record<string, unknown> = { ...keep.data };
-    for (const [key, value] of Object.entries(drop.data)) if (data[key] === undefined || data[key] === '' || (Array.isArray(data[key]) && (data[key] as unknown[]).length === 0 && !emptySays(undefined, key, keep.data))) data[key] = value;
+    /* 2026-12-29 — a language of a field goes with its field: what only the other one says is added under its language. */
+    const declared = (key: string): boolean => fieldOf(keep, this.look, key) !== undefined || fieldOf(drop, this.look, key) !== undefined;
+    for (const key of Object.keys(drop.data)) {
+      const more = joinLanguages(keep.data, drop.data, fieldOf(keep, this.look, key), key, { before: this.settings().language, sure: sureLang }, declared);
+      if (more !== null) for (const [k, v] of Object.entries(more)) if (v === null) delete data[k]; else data[k] = v;
+    }
+    const spoken = (key: string): boolean => { const at = readLanguageKey(key, declared); const own = at === null ? undefined : keep.data[at.field]; return typeof own === 'string' && own.trim() !== ''; };
+    for (const [key, value] of Object.entries(drop.data)) if (!spoken(key)) if (data[key] === undefined || data[key] === '' || (Array.isArray(data[key]) && (data[key] as unknown[]).length === 0 && !emptySays(undefined, key, keep.data))) data[key] = value;
     const kinds = [...keep.kinds, ...drop.kinds.filter((k) => !keep.kinds.includes(k))];
     /* 2026-10-25 — die Namen aus einem Import gehen mit (`_refs`): derselbe Import danach ändert den Bleibenden, statt den Gelöschten neu anzulegen. */
     const names = (id: string): string[] => {

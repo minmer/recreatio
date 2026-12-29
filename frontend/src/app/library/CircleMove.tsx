@@ -16,6 +16,7 @@ import { loadedStores, type Entry, type LibraryStore } from './libraryStore';
 import { pointsAt } from './pointsAt';
 import { refsOf } from './refIndex';
 import { toast } from '../ui/dialogs';
+import { BuildsOnThis } from '../refs/BuildsOnThis';
 import { loadVersions, type VersionRow } from '../cogita/versions';
 
 const lower = (id: string) => id.toLowerCase();
@@ -49,6 +50,7 @@ export function CircleMove({ store, library, entry }: { store: LibraryStore; lib
   const [target, setTarget] = useState('');
   const [along, setAlong] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const choices = place === undefined ? [] : loadedStores().filter((s) => {
     const id = lower(s.libraryId);
@@ -111,7 +113,7 @@ export function CircleMove({ store, library, entry }: { store: LibraryStore; lib
   };
 
   return (
-    <details className="wk-fold lib-circle-move" data-circle-move={entry.id}>
+    <details className="wk-fold lib-circle-move" data-circle-move={entry.id} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{t('circles.move.title')}</summary>
       <label className="wk-field"><span className="wk-label">{t('circles.move.to')}</span>
         <select className="wk-input" value={toId} onChange={(e) => { setTarget(e.target.value); setAlong(new Set()); }} data-circle-move-to="">
@@ -139,6 +141,7 @@ export function CircleMove({ store, library, entry }: { store: LibraryStore; lib
             </fieldset>
           )}
           <p className="wk-note">{t('circles.move.history')}</p>
+          {open && <BuildsOnThis targets={[entry.id, ...along]} />}
           {refused !== null && <p className="wk-warn" data-circle-refused={refused}>{refused === 'quoted' ? t('circles.move.refused.quoted') : t('circles.move.refused.privateEdition')}</p>}
           {refused === null && anyRefused && <p className="wk-warn">{t('circles.move.alongRefused')}</p>}
         </div>
@@ -149,6 +152,7 @@ export function CircleMove({ store, library, entry }: { store: LibraryStore; lib
           {view.plan.joined !== null && <p>{t('circles.move.joined', { count: view.plan.filled })}</p>}
           <p className="wk-warn">{t('circles.move.honest')}</p>
           {view.lost > 0 && <p className="wk-warn">{t('circles.move.lost', { count: view.lost })}</p>}
+          {open && <BuildsOnThis targets={[entry.id]} />}
         </div>
       )}
       <button type="button" className="wk-btn" disabled={busy || anyRefused} onClick={() => void run()} data-circle-move-run="">

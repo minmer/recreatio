@@ -28,8 +28,9 @@ import { Unlock } from '../shell/Unlock';
 import { ask, toast } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import { PageHeader } from '../ui/PageHeader';
+import { reviewFeature } from '../review/reviewKeys';
 import {
-  addMcpArea, aiCollections, aiPartKind, bestAreaLink, ensureAreaLink, extendAiAccess, loadAiAccess, loadMcpConnections, mcpUrl, removeMcpArea, revokeMcpConnection,
+  addMcpArea, aiCollections, aiPartKind, bestAreaLink, ensureAreaLink, extendAiAccess, loadAiAccess, loadMcpConnections, mcpUrl, refreshAiAccess, removeMcpArea, revokeMcpConnection, setMcpReview,
   type AiAccessList, type McpArea, type McpConnection
 } from './aiAccess';
 
@@ -66,6 +67,12 @@ export function AiConnectionsPage({ who }: { who: Who }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [canReview, setCanReview] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void reviewFeature().then((yes) => { if (alive) setCanReview(yes); });
+    return () => { alive = false; };
+  }, []);
 
   const reloadConnections = useCallback(async () => {
     const found = (await loadMcpConnections()).connections;
@@ -145,6 +152,19 @@ export function AiConnectionsPage({ who }: { who: Who }) {
     });
   };
 
+  /* 2026-12-29 (0168) — given: this browser makes what the assistant needs at once. Taken back: the service has already deleted it. */
+  const review = async (c: McpConnection, a: McpArea, allowed: boolean) => {
+    const area = areaName(a.areaId, a.areaName);
+    await run(t('aiAccess.review.saving'), async () => {
+      await setMcpReview(c.id, a.accessId, allowed);
+      if (!allowed) return t('aiAccess.review.off', { client: c.client, area });
+      setBusy(t('aiAccess.review.preparing'));
+      const made = ring == null ? null : await refreshAiAccess(ring, a.areaId, { accessId: a.accessId }).catch((e: unknown) => ({ refreshed: 0, failed: 1, reason: said(e, t) }));
+      if (made !== null && made.failed > 0) return t('aiAccess.review.later', { client: c.client, reason: made.reason ?? t('common.failed') });
+      return t('aiAccess.review.on', { client: c.client, area });
+    });
+  };
+
   return (
     <div className="wk-narrow ui-page">
       <PageHeader title={t('aiAccess.title')} />
@@ -184,6 +204,7 @@ export function AiConnectionsPage({ who }: { who: Who }) {
                 {c.areas.map((a) => (
                   <ConnectedArea key={a.accessId} area={a} name={areaName(a.areaId, a.areaName)} list={links.get(a.areaId) ?? null}
                     containers={containers.get(a.areaId) ?? []} busy={busy !== null}
+                    onReview={canReview ? (allowed) => void review(c, a, allowed) : null}
                     onRenew={(days) => void renew(a, days)} onRemove={() => void remove(c, a)} />
                 ))}
               </ul>
@@ -211,12 +232,14 @@ export function AiConnectionsPage({ who }: { who: Who }) {
 }
 
 /** Ein Bereich einer Verbindung: Name, Stand, bis wann, seine Zbiory — verlängern, herausnehmen. */
-function ConnectedArea({ area, name, list, containers, busy, onRenew, onRemove }: {
+function ConnectedArea({ area, name, list, containers, busy, onReview, onRenew, onRemove }: {
   area: McpArea;
   name: string;
   list: AiAccessList | null;
   containers: readonly Container[];
   busy: boolean;
+  /** 2026-12-29 (0168) — `null`: this service has no review log. */
+  onReview: ((allowed: boolean) => void) | null;
   onRenew: (days: number) => void;
   onRemove: () => void;
 }) {
@@ -248,6 +271,15 @@ function ConnectedArea({ area, name, list, containers, busy, onRenew, onRemove }
           ))}
         </ul>
       ) : list !== null && <p className="wk-empty">{t('aiAccess.area.noCollections')}</p>}
+      {onReview !== null && (area.status === 'ok' || area.mayReview === true) && (
+        <>
+          <label className="wk-check">
+            <input type="checkbox" checked={area.mayReview === true} disabled={busy} aria-describedby={`ai-review-${area.accessId}`} onChange={(e) => onReview(e.target.checked)} />
+            <span>{t('aiAccess.review.tick')}</span>
+          </label>
+          <p className="wk-hint" id={`ai-review-${area.accessId}`}>{t('aiAccess.review.hint')}</p>
+        </>
+      )}
       <div className="wk-actions">
         {canRenew && (
           <>

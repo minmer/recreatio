@@ -7,10 +7,13 @@
   },
   "fault": {
     "noAccess": "Du kannst diese Welt nicht lesen, oder es gibt sie nicht mehr.",
+    "signedOut": "Deine Anmeldung gilt nicht mehr. Melde dich neu an; was auf diesem Gerät liegt, bleibt.",
     "offline": "Keine Verbindung, und dieses Gerät hat keine Kopie.",
     "refused": "Der Dienst hat abgelehnt: {detail}",
     "noWorld": "Diese Welt wurde beim Anlegen nicht fertig.",
     "twoWorlds": "Diese Welt hat zwei Haupteinträge. Benutzt wird der ältere.",
+    "olderState": "Der Dienst zeigt einen älteren Stand dieser Welt, als dieses Gerät schon gesehen hat. Du kannst weiterlernen; gespeichert oder importiert wird hier nichts, bis entschieden ist, welcher Stand gilt.",
+    "otherLayer": "Ein Eintrag gehört zu einer anderen Sammlung und wurde weggelassen.",
     "locked": "Ein Eintrag lässt sich mit deinen Schlüsseln nicht öffnen.",
     "broken": "Ein Eintrag ist beschädigt und wurde weggelassen.",
     "newer": "Ein Eintrag stammt aus einer neueren Fassung der App und wurde weggelassen.",
@@ -20,11 +23,12 @@
     "fileHash": "Eine Inhaltsdatei ist nicht die gespeicherte. Sie wird nicht benutzt.",
     "fileLocked": "Eine Inhaltsdatei lässt sich mit deinen Schlüsseln nicht öffnen.",
     "fileBroken": "Eine Inhaltsdatei ist beschädigt.",
-    "baseCircle": "Die Grundlage dieser Welt führt auf sie selbst zurück.",
+    "baseCircle": "Die Basis dieser Welt führt auf sie selbst zurück.",
     "baseTooDeep": "Mehr als {detail} Welten liegen aufeinander. Was tiefer liegt, wird nicht geöffnet."
   },
   "save": {
     "stale": "Inzwischen hat jemand anderes gespeichert. Es wurde nichts gespeichert. Öffne die Welt neu und wiederhole die Änderung.",
+    "olderState": "Der Dienst zeigt einen älteren Stand dieser Welt oder einer Welt darunter, als dieses Gerät schon gesehen hat. Es wurde nichts gespeichert. Öffne die Welt und entscheide, welcher Stand gilt.",
     "readOnly": "Du kannst diese Welt nur lesen.",
     "notWhole": "Von dieser Welt war nicht alles lesbar. Beim Speichern könnte der Rest verloren gehen, darum wurde nichts gespeichert.",
     "offline": "Keine Verbindung. Es wurde nichts gespeichert.",
@@ -33,6 +37,49 @@
     "unsure": "Die Verbindung brach beim Speichern ab. Öffne die Welt neu, um zu sehen, ob gespeichert wurde.",
     "nothingToTakeBack": "Es gibt nichts zurückzunehmen.",
     "newerOnTop": "Inzwischen wurde etwas Neueres gespeichert. Zurücknehmen geht nicht mehr."
+  },
+  "older": {
+    "title": "Der Dienst hat einen älteren Stand dieser Welt",
+    "titleOf": "Der Dienst hat einen älteren Stand von „{world}“, worauf diese Welt steht",
+    "says": "Wahrscheinlich wurde seine Datenbank aus einer Sicherung wiederhergestellt. Dieses Gerät hat noch den neueren Stand, und du lernst damit weiter.",
+    "saysPart": "Wahrscheinlich wurde seine Datenbank aus einer Sicherung wiederhergestellt. Dieses Gerät hat einen neueren Stand gesehen, hat ihn aber nicht mehr ganz.",
+    "author": "Gespeichert werden kann erst wieder, wenn du dich entscheidest, mit dem Stand des Dienstes weiterzumachen.",
+    "reader": "Du kannst auch mit dem Stand des Dienstes weitermachen. Deine Antworten bleiben in jedem Fall.",
+    "comparing": "Die beiden Stände werden verglichen …",
+    "only": "Nur dieses Gerät hat noch: {list}.",
+    "least": "Nicht alles ließ sich vergleichen; es kann mehr sein.",
+    "same": "Es würde kein Turm und keine Frage fehlen.",
+    "unknown": "Wie viel fehlen würde, lässt sich nicht sagen: Der neuere Stand ist hier nicht lesbar.",
+    "towers": {
+      "one": "{count} Turm",
+      "other": "{count} Türme"
+    },
+    "questions": {
+      "one": "{count} Frage",
+      "other": "{count} Fragen"
+    },
+    "regions": {
+      "one": "Änderungen in {count} Region",
+      "other": "Änderungen in {count} Regionen"
+    },
+    "first": "Nimm den neueren Stand zuerst heraus, damit du ihn danach wieder importieren kannst. Was wieder importiert wird, gilt als neu: Frühere Antworten darauf werden nicht damit verbunden.",
+    "copy": "der neuere Stand",
+    "missing": "Auf diesem Gerät nicht vollständig und deshalb nicht im Dokument: {list}.",
+    "take": "Stand des Dienstes übernehmen",
+    "goOn": "Mit dem Stand des Dienstes weiter",
+    "ask": "Den Stand des Dienstes übernehmen?",
+    "askBody": "Danach ist der neuere Stand von diesem Gerät weg. Die Antworten der Lernenden bleiben, und keine Nummer wird zweimal vergeben.",
+    "failed": "Das hat nicht geklappt: {why}"
+  },
+  "gone": {
+    "title": "„{world}“ liegt nur noch auf diesem Gerät",
+    "says": "Der Dienst hat diese Welt nicht: Sie wurde gelöscht, oder der Dienst wurde aus einer Sicherung von vor ihrer Entstehung wiederhergestellt. Was dieses Gerät davon hat, lässt sich herausnehmen und in eine neue Welt importieren. Dort gilt es als neu: Frühere Antworten werden nicht damit verbunden.",
+    "copy": "was dieses Gerät hat",
+    "remove": "Von diesem Gerät entfernen",
+    "ask": "„{world}“ von diesem Gerät entfernen?",
+    "askBody": "Der Dienst hat sie nicht. Danach ist die Kopie weg.",
+    "list": "Welten nur auf diesem Gerät",
+    "here": "nur auf diesem Gerät"
   },
   "goes": {
     "one": "{count} Orbis-Welt",

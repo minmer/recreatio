@@ -1,0 +1,176 @@
+{
+  "title": "Strona autora",
+  "again": "Spróbuj ponownie",
+  "back": "← Strona autora",
+  "backToTowers": "← Regiony i wieże",
+  "shelves": {
+    "title": "Półki",
+    "says": "Lexicon i Bibliotheca, do których odwołują się teksty tego świata.",
+    "waiting": "Jedna z półek nie ma jeszcze zbioru: słowa, które na nią wskazują, donikąd nie prowadzą. Wybierz zbiór.",
+    "done": "Zapisano. Możesz to cofnąć w „Ostatnich importach”.",
+    "failed": "Nie da się teraz wczytać listy twoich zbiorów.",
+    "unread": "Zbiór, którego nie możesz czytać",
+    "beneath": "Z warstw poniżej: {names}"
+  },
+  "page": {
+    "towers": "Regiony i wieże",
+    "layers": "Warstwy",
+    "export": "Eksport",
+    "imports": "Ostatnie importy",
+    "ai": "Dla AI",
+    "base": "Podstawa się zmieniła",
+    "import": "Import",
+    "review": "Dziennik przeglądu"
+  },
+  "readOnly": "Możesz czytać ten świat, ale nie możesz go zmieniać.",
+  "notWhole": "Części tego świata nie dało się odczytać. Nie zmieniaj go, dopóki to się nie uda.",
+  "attention": "Wymaga uwagi",
+  "baseChanged": "Świat pod spodem zmienił się od twojego ostatniego sprawdzenia.",
+  "problem": {
+    "missing-region": "„{name}” odwołuje się do regionu, którego już nie ma.",
+    "missing-tower": "„{name}” odwołuje się do wieży, której już nie ma; jest ukryte, dopóki tego nie naprawisz.",
+    "missing-group": "„{name}” odwołuje się do grupy pytań, której już nie ma.",
+    "no-entrance": "„{name}” nie ma już wejścia. Dodaj nowe.",
+    "base-changed": "Podstawa „{name}” się zmieniła.",
+    "base-missing": "Nie można znaleźć świata pod spodem.",
+    "circle": "„{name}” zamyka koło wymagań i jest pomijane.",
+    "twice": "„{name}” występuje dwa razy; liczy się tylko pierwsze."
+  },
+  "something": "Coś",
+  "open": "Zobacz",
+  "moreCount": {
+    "one": "i jeszcze {count}",
+    "few": "i jeszcze {count}",
+    "many": "i jeszcze {count}",
+    "other": "i jeszcze {count}"
+  },
+  "allWell": "Nic teraz nie wymaga uwagi.",
+  "empty": "Ten świat nie ma jeszcze wież. Zaimportuj pierwsze.",
+  "next": {
+    "base": "Sprawdź, co się zmieniło",
+    "first": "Zaimportuj pierwsze wieże",
+    "import": "Zaimportuj zmiany",
+    "read": "Przeczytaj wieże"
+  },
+  "under": {
+    "towers": "Wieże: {towers}, regiony: {regions}. Szukaj i czytaj",
+    "layers": "Warstw w stosie: {count}. Na czym leży i co na nim leży",
+    "export": "Pobierz świat, region lub wieżę jako JSON",
+    "ai": "Co skopiować, żeby AI pisała dla tego świata",
+    "imports": "Zapamiętane: {count}; ostatni można cofnąć",
+    "review": "Co sprawdzono, co czeka, wiadomości"
+  },
+  "more": "Więcej",
+  "toMap": "Zobacz na mapie",
+  "search": "Szukaj",
+  "found": {
+    "one": "Znaleziono {count}",
+    "few": "Znaleziono {count}",
+    "many": "Znaleziono {count}",
+    "other": "Znaleziono {count}"
+  },
+  "kind": {
+    "region": "Region",
+    "tower": "Wieża"
+  },
+  "fromBase": "z podstawy",
+  "onMap": "Mapa",
+  "onMapOf": "Pokaż „{name}” na mapie",
+  "tower": {
+    "gone": "Tej wieży nie ma w świecie.",
+    "computed": "Obliczone przez aplikację: wysokość {height}. Około {minutes} min.",
+    "base": "Ta wieża pochodzi ze świata pod spodem; możesz do niej dodawać.",
+    "entrances": "Wejścia",
+    "none": "Brak.",
+    "needsNothing": "nic nie wymaga",
+    "needs": "wymaga: {list}",
+    "slides": {
+      "one": "{count} slajd główny",
+      "few": "{count} slajdy główne",
+      "many": "{count} slajdów głównych",
+      "other": "{count} slajdów głównych"
+    },
+    "groups": "Grupy pytań",
+    "questions": {
+      "one": "{count} pytanie",
+      "few": "{count} pytania",
+      "many": "{count} pytań",
+      "other": "{count} pytań"
+    },
+    "right": "Dobrze: {answer}",
+    "tests": "Sprawdza: {list}",
+    "mistakes": {
+      "one": "{count} znany błąd",
+      "few": "{count} znane błędy",
+      "many": "{count} znanych błędów",
+      "other": "{count} znanych błędów"
+    },
+    "mistake": "„{answer}” zabiera: {list}",
+    "covers": "Liczy się też dla (wpisane): {list}",
+    "reach": "Liczy się też dla (obliczone): {list}",
+    "json": "Pytanie jako JSON",
+    "bridges": "Mosty",
+    "bridgeTo": "Most do: {name}"
+  },
+  "export": {
+    "nothing": "Ta warstwa nie mówi o tym nic własnego.",
+    "failed": "Nie udało się tego złożyć. Spróbuj ponownie, gdy będziesz online.",
+    "copied": "Skopiowano.",
+    "copyBelow": "Nie udało się skopiować. Otwórz tekst poniżej i zaznacz go.",
+    "copy": "Kopiuj: {what}",
+    "download": "Pobierz",
+    "show": "Pokaż tekst",
+    "says": "Eksport zawiera to, co mówi sama ta warstwa, w formie, którą czyta import.",
+    "world": "Świat",
+    "worldName": "świat",
+    "region": "Region",
+    "whichRegion": "Który region?",
+    "tower": "Wieża",
+    "whichTower": "Która wieża?"
+  },
+  "choose": "Wybierz …",
+  "base": {
+    "changed": "Obejrzyj to, co zbudowałeś na świecie pod spodem. Gdy wszystko jest w porządku, potwierdź sprawdzenie.",
+    "fine": "Od ostatniego sprawdzenia nic pod spodem się nie zmieniło.",
+    "look": "Wieże podstawy, do których dodajesz",
+    "open": "Otwórz „{name}”",
+    "checking": "Sprawdzanie …",
+    "confirm": "Sprawdziłem",
+    "nothing": "Nie było czego oznaczać.",
+    "done": "Oznaczono jako sprawdzone."
+  },
+  "stale": "W międzyczasie ktoś inny zapisał. Nic nie zapisano; sprawdź jeszcze raz.",
+  "layers": {
+    "on": "Leży na",
+    "base": "Na niczym: to świat podstawowy.",
+    "above": "Twoje światy leżące na nim",
+    "noneAbove": "Nie masz jeszcze żadnego.",
+    "new": "Nowa warstwa na tym świecie",
+    "newSays": "Warstwa dodaje wieże, wejścia i pytania. Nigdy nie zmienia tego, co pod nią.",
+    "name": "Nazwa",
+    "who": "Dla kogo?",
+    "make": "Utwórz warstwę",
+    "failed": "Nie udało się utworzyć warstwy."
+  },
+  "cancel": "Anuluj",
+  "imports": {
+    "none": "Niczego jeszcze nie zaimportowano.",
+    "sure": "Cofnąć ostatni import?",
+    "takeBack": "Cofnij",
+    "taking": "Cofanie …",
+    "undone": "Cofnięto. Świat jest taki jak przed tym importem.",
+    "says": "Cofnąć można tylko najnowszy, potem poprzedni."
+  },
+  "ai": {
+    "says": "Aplikacja nigdy sama nie wywołuje AI. Skopiuj ten tekst do swojej AI, a odpowiedź wprowadź przez import.",
+    "step": {
+      "one": "Skopiuj tekst.",
+      "two": "Wklej do swojej AI i dopisz, czego chcesz.",
+      "three": "Odpowiedź wklej w „Zaimportuj zmiany”; wszystko zobaczysz przed zapisem."
+    },
+    "copy": "Kopiuj tekst dla AI",
+    "prompt": "Piszesz treści dla świata Orbis. Odpowiadaj tylko dokumentami JSON w formatach opisanych poniżej, w języku świata. Nigdy nie wpisuj wartości obliczanych. Pytaj tylko o to, czego uczący się potrzebuje; pytania łączące pytają dlaczego, o skutek, kolejność lub porównanie, mają odpowiedzi tej samej długości i jedno błędne rozumienie na każdą złą odpowiedź.",
+    "now": "Tak wygląda świat teraz:"
+  },
+  "otherDocuments": "← Inne dokumenty"
+}

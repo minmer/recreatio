@@ -45,6 +45,7 @@ const disk = (): Map<string, unknown> => (globalThis as unknown as { __idb: Map<
 const at = (s: string, key: string) => s + '|' + key;
 export const idbGet = async <T>(s: string, key: string): Promise<T | null> => (disk().has(at(s, key)) ? structuredClone(disk().get(at(s, key))) as T : null);
 export async function idbPut(s: string, key: string, value: unknown): Promise<boolean> { disk().set(at(s, key), structuredClone(value)); return true; }
+export async function idbUpdate(s: string, key: string, change: (had: unknown) => unknown): Promise<boolean> { const had = disk().get(at(s, key)); const value = change(had === undefined ? null : structuredClone(had)); if (value === undefined) disk().delete(at(s, key)); else disk().set(at(s, key), structuredClone(value)); return true; }
 export async function idbDelete(s: string, key: string): Promise<void> { disk().delete(at(s, key)); }
 export async function idbKeys(s: string, prefix = ''): Promise<string[]> { return [...disk().keys()].filter((k) => k.startsWith(at(s, prefix))).map((k) => k.slice(s.length + 1)); }
 export async function idbClear(s: string): Promise<void> { for (const k of [...disk().keys()]) if (k.startsWith(s + '|')) disk().delete(k); }

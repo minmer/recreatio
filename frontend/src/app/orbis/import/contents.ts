@@ -12,6 +12,7 @@ import { arrange } from './arrange';
 import { GONE } from './names';
 import { Questions } from './question';
 import type { DocSlide, DocTower, InTower } from './shape';
+import { hiddenFrom } from './state';
 
 interface Numbered { readonly n: number; readonly name: string }
 type NamedDoc = { readonly name: string; readonly was?: string; readonly at: string };
@@ -166,10 +167,15 @@ export class Contents {
   /** `lex:term` names a shelf of this world or of one beneath it. */
   private shelf(on: string, path: string, doc: number, level: 'error' | 'warn'): void {
     const { world, model, report, unseen } = this.a;
-    const known = [...world.shelves, ...model.world.layers.filter((l) => l.id !== model.L).flatMap((l) => l.world.shelves)].map((s) => s.name);
+    /* The own shelf first, then those of the nearest layer beneath. */
+    const shelves = [...world.shelves, ...[...model.world.layers].reverse().filter((l) => l.id !== model.L).flatMap((l) => l.world.shelves)];
+    const known = [...new Set(shelves.map((s) => s.name))];
     const at = on.indexOf(':');
     const shelf = at < 0 ? '' : on.slice(0, at);
-    if (known.includes(shelf) && on.length > at + 1) return;
+    if (known.includes(shelf) && on.length > at + 1) {
+      if (!this.a.hiddenShelves.has(shelf) && hiddenFrom(model.state, shelves.find((s) => s.name === shelf)!.library)) report.error(doc, path, 'hiddenReference', { on, name: shelf });
+      return;
+    }
     if (unseen !== null && at > 0 && on.length > at + 1) { unseen.add(`${shelf}:`); return; }
     if (level === 'error') report.error(doc, path, 'noShelf', { on, known: known.join(', ') || '—' }); else report.warn(doc, path, 'shelfUnknown', { on, known: known.join(', ') || '—' });
   }

@@ -7,10 +7,13 @@
   },
   "fault": {
     "noAccess": "Nie możesz czytać tego świata albo już go nie ma.",
+    "signedOut": "Twoje logowanie wygasło. Zaloguj się ponownie; to, co jest na tym urządzeniu, zostaje.",
     "offline": "Brak połączenia, a to urządzenie nie ma kopii.",
     "refused": "Usługa odmówiła: {detail}",
     "noWorld": "Tworzenie tego świata nie zostało dokończone.",
     "twoWorlds": "Ten świat ma dwa wpisy główne. Używany jest starszy.",
+    "olderState": "Usługa pokazuje starszy stan tego świata niż ten, który to urządzenie już widziało. Możesz uczyć się dalej; nic nie zostanie tu zapisane ani zaimportowane, dopóki nie będzie rozstrzygnięte, który stan obowiązuje.",
+    "otherLayer": "Wpis należy do innej kolekcji i został pominięty.",
     "locked": "Wpisu nie da się otworzyć Twoimi kluczami.",
     "broken": "Wpis jest uszkodzony i został pominięty.",
     "newer": "Wpis pochodzi z nowszej wersji aplikacji i został pominięty.",
@@ -25,6 +28,7 @@
   },
   "save": {
     "stale": "W międzyczasie zapisał ktoś inny. Nic nie zapisano. Otwórz świat ponownie i powtórz zmianę.",
+    "olderState": "Usługa pokazuje starszy stan tego świata albo świata pod nim niż ten, który to urządzenie już widziało. Nic nie zapisano. Otwórz świat i zdecyduj, który stan obowiązuje.",
     "readOnly": "Ten świat możesz tylko czytać.",
     "notWhole": "Nie udało się odczytać całego świata. Zapis mógłby usunąć resztę, dlatego nic nie zapisano.",
     "offline": "Brak połączenia. Nic nie zapisano.",
@@ -33,6 +37,55 @@
     "unsure": "Połączenie zostało przerwane podczas zapisu. Otwórz świat ponownie, aby sprawdzić, czy zapisano.",
     "nothingToTakeBack": "Nie ma czego cofnąć.",
     "newerOnTop": "Od tego czasu zapisano coś nowszego. Tego nie da się już cofnąć."
+  },
+  "older": {
+    "title": "Usługa ma starszy stan tego świata",
+    "titleOf": "Usługa ma starszy stan świata „{world}”, na którym stoi ten świat",
+    "says": "Prawdopodobnie jej baza danych została odtworzona z kopii zapasowej. To urządzenie ma jeszcze nowszy stan i uczysz się z nim dalej.",
+    "saysPart": "Prawdopodobnie jej baza danych została odtworzona z kopii zapasowej. To urządzenie widziało nowszy stan, ale nie ma go już w całości.",
+    "author": "Zapisywać będzie można dopiero wtedy, gdy zdecydujesz się przejść na stan usługi.",
+    "reader": "Możesz też przejść na stan usługi. Twoje odpowiedzi zostają w każdym przypadku.",
+    "comparing": "Porównuję oba stany…",
+    "only": "Tylko to urządzenie ma jeszcze: {list}.",
+    "least": "Nie wszystko dało się porównać; może być tego więcej.",
+    "same": "Nie zabraknie żadnej wieży ani żadnego pytania.",
+    "unknown": "Nie da się powiedzieć, ile zabraknie: nowszego stanu nie można tu odczytać.",
+    "towers": {
+      "one": "{count} wieżę",
+      "few": "{count} wieże",
+      "many": "{count} wież",
+      "other": "{count} wieży"
+    },
+    "questions": {
+      "one": "{count} pytanie",
+      "few": "{count} pytania",
+      "many": "{count} pytań",
+      "other": "{count} pytania"
+    },
+    "regions": {
+      "one": "zmiany w {count} regionie",
+      "few": "zmiany w {count} regionach",
+      "many": "zmiany w {count} regionach",
+      "other": "zmiany w {count} regionu"
+    },
+    "first": "Najpierw wyjmij nowszy stan, żeby potem można go było zaimportować z powrotem. To, co zaimportujesz ponownie, liczy się jako nowe: wcześniejsze odpowiedzi nie zostaną z tym połączone.",
+    "copy": "nowszy stan",
+    "missing": "Na tym urządzeniu niepełne i dlatego nie ma tego w dokumencie: {list}.",
+    "take": "Przejmij stan usługi",
+    "goOn": "Dalej ze stanem usługi",
+    "ask": "Przejąć stan usługi?",
+    "askBody": "Potem nowszego stanu nie będzie już na tym urządzeniu. Odpowiedzi uczących się zostają, a żaden numer nie zostanie nadany dwa razy.",
+    "failed": "Nie udało się: {why}"
+  },
+  "gone": {
+    "title": "„{world}” jest już tylko na tym urządzeniu",
+    "says": "Serwis nie ma tego świata: został usunięty albo serwis odtworzono z kopii zapasowej sprzed jego powstania. To, co ma z niego to urządzenie, można wyjąć i zaimportować do nowego świata. Tam będzie to coś nowego: wcześniejsze odpowiedzi się z tym nie połączą.",
+    "copy": "to, co ma to urządzenie",
+    "remove": "Usuń z tego urządzenia",
+    "ask": "Usunąć „{world}” z tego urządzenia?",
+    "askBody": "Serwis go nie ma. Potem kopii już nie będzie.",
+    "list": "Światy tylko na tym urządzeniu",
+    "here": "tylko na tym urządzeniu"
   },
   "goes": {
     "one": "{count} świat Orbis",

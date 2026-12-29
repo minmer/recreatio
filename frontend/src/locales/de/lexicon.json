@@ -1,0 +1,93 @@
+{
+  "scheme": { "name": "Lexicon: Begriff, Person, Ort, Ereignis, Gedanke" },
+  "kind": {
+    "term": { "name": "Lexicon: Begriff" },
+    "person": {
+      "name": "Lexicon: Person",
+      "definition": { "label": "Wer das ist", "says": "Höchstens zwei, drei Sätze: wer das ist und wofür die Person bekannt ist. Gilt überall, auch außerhalb eines Kurses." }
+    },
+    "place": {
+      "name": "Lexicon: Ort",
+      "definition": { "label": "Was das ist", "says": "Höchstens zwei, drei Sätze: was das für ein Ort ist und warum er wichtig ist. Gilt überall, auch außerhalb eines Kurses." }
+    },
+    "event": {
+      "name": "Lexicon: Ereignis",
+      "definition": { "label": "Was geschah", "says": "Höchstens zwei, drei Sätze: was geschah und was daraus wurde. Gilt überall, auch außerhalb eines Kurses." }
+    },
+    "thought": { "name": "Lexicon: Gedanke" },
+    "addition": {
+      "name": "Lexicon: Ergänzung",
+      "text": { "label": "Text", "says": "Was du zu dem Eintrag ergänzen möchtest. Der Eintrag darunter bleibt, wie er ist." },
+      "forms": { "label": "Weitere Namen", "says": "Andere Wörter, unter denen dieser Eintrag hier zu finden sein soll." }
+    }
+  },
+  "field": {
+    "name": { "label": "Name", "says": "Das Wort oder der Name selbst, in der Grundform." },
+    "definition": { "label": "Definition", "says": "Kurz und genau, höchstens zwei, drei Sätze. Sie gilt überall: keine Stunde, kein Kurs, kein Kapitel wird erwähnt. Eine lange Erklärung gehört in einen Turm von Orbis." },
+    "forms": { "label": "Andere Formen", "says": "Andere Schreibweisen, Abkürzungen und Formen, eine je Zeile." },
+    "field": { "label": "Gebiet", "says": "Wo das Wort in diesem Sinn gebraucht wird, z. B. Physik, Recht, Liturgie. Unterscheidet gleich lautende Wörter." },
+    "broader": { "label": "Oberbegriff", "inverse": "Unterbegriffe", "says": "Der allgemeinere Begriff, zu dem dieser gehört." },
+    "related": { "label": "Verwandt mit", "says": "Einträge, die man neben diesem kennen sollte." },
+    "sources": { "label": "Quellen", "says": "Werke oder Zitate der Bibliotheca, jedes mit seiner genauen Stelle." },
+    "born": { "label": "Geboren", "says": "Ein Jahr, ein Monat oder ein Tag; auch unsicher." },
+    "died": { "label": "Gestorben", "says": "Ein Jahr, ein Monat oder ein Tag; auch unsicher." },
+    "position": { "label": "Auf der Karte", "says": "Wo er liegt." },
+    "liesIn": { "label": "Liegt in", "inverse": "Orte darin", "says": "Der größere Ort, zu dem dieser gehört." },
+    "when": { "label": "Wann", "says": "Von wann bis wann; ein einzelner Tag oder ein Jahr genügt." },
+    "where": { "label": "Wo", "inverse": "Was hier geschah", "says": "Der Ort." },
+    "people": { "label": "Beteiligte", "inverse": "Beteiligt an", "says": "Die beteiligten Personen." },
+    "statement": { "label": "Aussage", "says": "Eine Aussage in einem Satz, die wahr oder falsch sein kann. Zwei Aussagen sind zwei Gedanken." },
+    "supports": { "label": "Quellen, die sie stützen", "inverse": "Stützt den Gedanken", "says": "Werke oder Zitate der Bibliotheca, die für die Aussage sprechen, jedes mit seiner genauen Stelle." },
+    "contradicts": { "label": "Quellen, die ihr widersprechen", "inverse": "Widerspricht dem Gedanken", "says": "Werke oder Zitate der Bibliotheca, die gegen die Aussage sprechen, jedes mit seiner genauen Stelle." },
+    "explains": { "label": "Quellen, die sie erklären", "inverse": "Erklärt den Gedanken", "says": "Werke oder Zitate der Bibliotheca, die die Aussage verständlich machen, ohne sie zu entscheiden, jedes mit seiner genauen Stelle." },
+    "of": { "label": "Ergänzt", "inverse": "Dazu ergänzt", "says": "Der Eintrag des Lexicons darunter, zu dem dies gehört." }
+  },
+  "role": { "supports": "Stützt", "contradicts": "Widerspricht", "explains": "Erklärt", "source": "Quelle" },
+  "sourcesTitle": "Quellen",
+  "place": "Stelle",
+  "longDefinition": "{length} Zeichen. Eine Definition sollte kurz sein: etwa {max} genügen. Eine längere Erklärung gehört in einen Turm von Orbis.",
+  "languages": {
+    "title": "Andere Sprachen",
+    "one": "{field} auf {lang}",
+    "code": "Eine weitere Sprache (z. B. la, fr)",
+    "add": "Diese Sprache hinzufügen",
+    "badCode": "Das ist kein Kürzel einer Sprache, z. B. la oder fr.",
+    "plain": "Der Text oben ist auf {lang}.",
+    "unknown": "Es ist noch nicht gesagt, in welcher Sprache der Text oben ist.",
+    "itIs": "Er ist auf {lang}"
+  },
+  "additions": {
+    "title": "Von anderen Schichten ergänzt",
+    "from": "aus „{name}“",
+    "here": "hier ergänzt",
+    "open": "Öffnen",
+    "add": "Etwas zu diesem Eintrag ergänzen",
+    "addHint": "Der Eintrag liegt in „{name}“ und bleibt dort, wie er ist. Was du ergänzt, liegt in diesem Lexicon; wer „{name}“ öffnet, sieht es nicht.",
+    "text": "Dein Text",
+    "source": "Eine Quelle",
+    "role": "Die Quelle",
+    "save": "Ergänzen",
+    "saved": "Ergänzt.",
+    "nothing": "Schreibe zuerst einen Text oder wähle eine Quelle."
+  },
+  "problem": {
+    "title": { "one": "{count} Sache zum Ansehen", "few": "{count} Sachen zum Ansehen", "many": "{count} Sachen zum Ansehen", "other": "{count} Sachen zum Ansehen" },
+    "missing-entry": "„{at}“ ergänzt einen Eintrag, den es nicht mehr gibt. Die Ergänzung bleibt erhalten. Wähle einen anderen Eintrag oder lösche die Ergänzung.",
+    "missing-source": "„{at}“ nennt eine Quelle, die es nicht mehr gibt. Wähle die Quelle neu.",
+    "base-missing": "Das Lexicon „{of}“ unter diesem lässt sich nicht öffnen. Deine Ergänzungen dazu bleiben erhalten, lassen sich aber nicht bei ihren Einträgen zeigen.",
+    "base-changed": "Der Eintrag „{target}“ in „{of}“ hat sich geändert, seit „{at}“ dazu ergänzt wurde. Sieh nach, ob die Ergänzung noch passt.",
+    "long-definition": "Die Definition von „{at}“ ist lang ({length} Zeichen). Sie ist gespeichert; kürzer ist besser.",
+    "open": "Öffnen",
+    "fits": "Passt noch"
+  },
+  "start": {
+    "title": "Mit fertigen Arten beginnen",
+    "what": "Begriff, Person, Ort, Ereignis und Gedanke, jede mit ihren Feldern. Du kannst sie danach umbenennen und ändern wie alle Arten.",
+    "add": "Diese Arten hinzufügen",
+    "added": "Die Arten sind da.",
+    "check": "Mit den Arten Begriff, Person, Ort, Ereignis und Gedanke",
+    "on": "Baut auf",
+    "onNothing": "nichts, es steht für sich",
+    "onHint": "Es zeigt dann alles aus dem Lexicon darunter und kann dazu ergänzen. Das Lexicon darunter ändert sich nicht."
+  }
+}

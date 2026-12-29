@@ -4,5 +4,7 @@
   "noQuestion": "Tego pytania nie ma już w tym świecie.",
   "empty": "Ta wieża nie ma jeszcze treści.",
   "noQuestions": "Nie ma tu jeszcze pytań.",
+  "quiet": "Tu nie ma już o co pytać.",
+  "computing": "Zmienił się świat pod tym światem albo odstępy powtórek: Twoja wiedza jest obliczana od nowa.",
   "locked": "Pytania tej wieży dotyczą też wież, których jeszcze nie masz. Zdobądź najpierw tamte."
 }

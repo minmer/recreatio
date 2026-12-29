@@ -28,11 +28,15 @@ import { newId } from '../core/ids';
 import type { Ring } from '../core/keys';
 import { t } from '../core/i18n';
 import { API, call, WorkspaceError } from '../core/session';
-import { libraryKindOf, loadLibraries, openLibraries, STUDIO_KIND, studioRows, type LibraryKind, type LibraryRow } from '../library/library';
+import { libraryKindOf, loadLibraries, openLibraries, ORBIS_KIND, orbisRows, STUDIO_KIND, studioRows, type LibraryKind, type LibraryRow } from '../library/library';
 import { storeOf, type LibraryStore } from '../library/libraryStore';
 import type { Readers, ScopePart } from './aiSnapshot';
+import type { OrbisBuilt } from './orbisSnapshot';
+import { reviewFeature } from '../review/reviewKeys';
+import { madeFrom, marksOf, MAX_RESTS, openRests, restsDigest, restsMoved, reviewMark, sealRests, sealReviewPart, UNREADABLE, type Rests } from '../review/reviewPart';
+import { isReviewed, targetsOf, type TargetSet } from '../review/targets';
 import { readManifest, TEXT_KIND } from '../library/sourceText';
-import { markWithFormat, snapshotState } from './snapshotFormat';
+import { baseMark, markWithFormat, snapshotState } from './snapshotFormat';
 
 export interface AiPart {
   readonly libraryId: string;
@@ -45,6 +49,10 @@ export interface AiPart {
   readonly entries: number | null;
   readonly bytes: number | null;
   readonly fresh: boolean;
+  /** 2026-12-29 (0168) — the state its review part was made from; only for a link through which somebody may review. */
+  readonly reviewFrom?: string | null;
+  /** The collections its targets rest on and their marks then, sealed with C; only for who writes. */
+  readonly reviewRests?: string | null;
 }
 
 export interface AiAccessRow {
@@ -68,9 +76,13 @@ export interface AiAccessRow {
   /** Das Geheimnis unter dem Schlüssel des Bereichs — nur für die, die ihn prowadzą. */
   readonly tokenSealed: string | null;
   readonly parts: readonly AiPart[];
+  /** 2026-12-29 (0168) — a connection may review through it: then its parts also need the review keys and fingerprints. */
+  readonly review?: boolean;
 }
 
 export interface AiAccessList {
+  /** The present epoch of the area (0168). */
+  readonly currentEpoch?: number;
   readonly accesses: readonly AiAccessRow[];
   readonly writes: boolean;
   readonly leads: boolean;
@@ -226,6 +238,46 @@ export async function aiSecretOf(ring: Ring, areaId: string, row: AiAccessRow): 
   }
 }
 
+/* -- 2026-12-29 (0168): a new key C after somebody left the area (`AiAccess.Renew.cs`) ------------------- */
+
+/** The key of this link is older than that of its area: who left knows it. Until a leader's browser made a new one nothing new goes under it. */
+export const waitsForKey = (list: Pick<AiAccessList, 'currentEpoch'>, row: Pick<AiAccessRow, 'epoch'>): boolean =>
+  list.currentEpoch !== undefined && row.epoch !== null && row.epoch < list.currentEpoch;
+
+/**
+ * NEW KEYS FOR THE LINKS OF AN AREA whose key changed — by itself, wherever a leader's browser looks at the links. The secret of a link stays,
+ * so every connection goes on without a step of anybody. Back: how many got one.
+ */
+async function renewAiLinks(ring: Ring, areaId: string, list: AiAccessList): Promise<number> {
+  const old = list.leads ? list.accesses.filter((a) => a.ready && a.tokenSealed !== null && waitsForKey(list, a)) : [];
+  if (old.length === 0) return 0;
+  const newest = newestKey(await areaKeys(ring, areaId, true));
+  if (newest === null || newest.epoch !== list.currentEpoch) return 0;
+  let renewed = 0;
+  for (const row of old) {
+    const token = await aiSecretOf(ring, areaId, row);
+    if (token === null) continue;
+    const key = crypto.getRandomValues(new Uint8Array(KEY_SIZE));
+    const done = await call<{ renewed: boolean }>(`${base(areaId)}/${enc(row.id)}/renew`, {
+      method: 'POST',
+      body: JSON.stringify({
+        token, epoch: newest.epoch,
+        keySealed: toBase64Url(await seal(newest.key, keyAad(row.id), key)),
+        tokenSealed: toBase64Url(await sealText(newest.key, linkAad(row.id), token)),
+        keyWrapped: toBase64Url(await seal(await linkKey(token, row.id), wrapAad(row.id), key))
+      })
+    }).catch(() => ({ renewed: false }));
+    if (done.renewed) renewed += 1;
+  }
+  return renewed;
+}
+
+/** The links of an area, with new keys where they were due and this browser could make them. */
+export async function currentAiAccess(ring: Ring, areaId: string): Promise<AiAccessList> {
+  const list = await loadAiAccess(areaId);
+  return await renewAiLinks(ring, areaId, list).catch(() => 0) > 0 ? loadAiAccess(areaId) : list;
+}
+
 /* -- 0127: einen Assistenten über OAuth verbinden (MCP) --------------------------------------------- */
 
 export interface ConnectRequest {
@@ -239,8 +291,9 @@ export interface ConnectRequest {
 
 export const loadConnectRequest = (id: string): Promise<ConnectRequest> => call(`/oauth/request/${enc(id)}`);
 
-export const approveConnect = (grant: string, secrets: readonly string[]): Promise<{ redirect: string }> =>
-  call('/oauth/approve', { method: 'POST', body: JSON.stringify({ grant, secrets }) });
+/** `review`: those of the secrets through which the assistant may also keep the review log (0168); without it none. */
+export const approveConnect = (grant: string, secrets: readonly string[], review: readonly string[] = []): Promise<{ redirect: string }> =>
+  call('/oauth/approve', { method: 'POST', body: JSON.stringify({ grant, secrets, ...(review.length === 0 ? {} : { review }) }) });
 
 export const denyConnect = (grant: string): Promise<{ redirect: string }> =>
   call('/oauth/deny', { method: 'POST', body: JSON.stringify({ grant }) });
@@ -259,6 +312,8 @@ export interface McpArea {
   readonly wholeArea: boolean;
   readonly addedAt: string;
   readonly status: McpAreaStatus;
+  /** 2026-12-29 (0168) — may keep the review log of this area's collections; missing: an older service. */
+  readonly mayReview?: boolean;
 }
 
 export interface McpConnection {
@@ -281,6 +336,10 @@ export const addMcpArea = (connectionId: string, secret: string): Promise<{ read
 
 export const removeMcpArea = (connectionId: string, accessId: string): Promise<{ readonly removed: boolean }> =>
   call(`${connections}/${enc(connectionId)}/links/${enc(accessId)}`, { method: 'DELETE' });
+
+/** 0168 — whether an assistant may keep the review log of an area. Taken back, the service deletes the review keys of the link at once. */
+export const setMcpReview = (connectionId: string, accessId: string, allowed: boolean): Promise<{ readonly mayReview: boolean }> =>
+  call(`${connections}/${enc(connectionId)}/links/${enc(accessId)}/review`, { method: 'POST', body: JSON.stringify({ allowed }) });
 
 export const revokeMcpConnection = (connectionId: string): Promise<{ readonly revoked: boolean }> =>
   call(`${connections}/${enc(connectionId)}`, { method: 'DELETE' });
@@ -335,9 +394,10 @@ const readersOf = (row: { readonly areaPublic?: boolean; readonly areaRuleAt?: s
  */
 export async function aiCollections(): Promise<LibraryRow[]> {
   const listed = (await loadLibraries()).libraries;
-  return [...listed, ...studioRows()];
+  /* 2026-12-29 — Orbis only where the service gives it to assistants (0168). */
+  return [...listed, ...studioRows(), ...(orbisRows().length > 0 && await reviewFeature() ? orbisRows() : [])];
 }
-export const aiPartKind = (row: { readonly kind?: string | null }): LibraryKind => (row.kind === STUDIO_KIND ? STUDIO_KIND : libraryKindOf(row));
+export const aiPartKind = (row: { readonly kind?: string | null }): LibraryKind => (row.kind === STUDIO_KIND ? STUDIO_KIND : row.kind === ORBIS_KIND ? ORBIS_KIND : libraryKindOf(row));
 
 /** Die Behälter eines Links, offen und abgeglichen — nur die dieses Bereichs. */
 async function openScope(ring: Ring, areaId: string, libraryIds: readonly string[]): Promise<ScopePart[]> {
@@ -393,14 +453,23 @@ export async function refreshAiAccess(
   ring: Ring, areaId: string,
   opts: { readonly only?: string; readonly accessId?: string; readonly all?: boolean; readonly progress?: (done: number, total: number, detail?: string) => void } = {}
 ): Promise<Refreshed> {
-  const list = await loadAiAccess(areaId);
+  const list = await currentAiAccess(ring, areaId);
   if (!list.writes) return { refreshed: 0, failed: 0 };
   const jobs = list.accesses
-    .filter((a) => a.ready && !a.expired && a.keySealed !== null && (opts.accessId === undefined || a.id === opts.accessId))
+    .filter((a) => a.ready && !a.expired && !waitsForKey(list, a) && a.keySealed !== null && (opts.accessId === undefined || a.id === opts.accessId))
     .map((a) => ({ access: a, parts: a.parts.filter((p) => (opts.only === undefined || p.libraryId === opts.only) && (opts.all === true || !p.fresh)) }))
     .filter((job) => job.parts.length > 0);
-  const total = jobs.reduce((sum, job) => sum + job.parts.length, 0);
+  const reviews = await reviewJobs(ring, areaId, list, opts);
+  const total = jobs.reduce((sum, job) => sum + job.parts.length, 0) + reviews.length;
   if (total === 0) return { refreshed: 0, failed: 0 };
+
+  /* 2026-12-29 — a layer of Orbis is read once, for its snapshot and for the review part. */
+  const layers = new Map<string, Promise<OrbisBuilt>>();
+  const layerOf = (libraryId: string, say?: (done: number, all: number) => void): Promise<OrbisBuilt> => {
+    let one = layers.get(libraryId);
+    if (one === undefined) layers.set(libraryId, one = import('./orbisSnapshot').then((m) => m.openOrbis(ring, libraryId, say)));
+    return one;
+  };
 
   const { gzip, snapshotDoc, snapshotSetup, snapshotTextObjects, withTextStates, MAX_TEXT_OBJECT } = await import('./aiSnapshot');
   const scopes = new Map<string, ScopePart[]>();
@@ -415,7 +484,7 @@ export async function refreshAiAccess(
     const scopeIds = job.access.parts.map((p) => p.libraryId).sort();
     let parts = scopes.get(scopeIds.join(','));
     /* 2026-12-25 — a studio is built on its own (below): a job of studios only opens no other collection. */
-    if (parts === undefined && job.parts.some((p) => p.kind !== STUDIO_KIND)) { parts = await openScope(ring, areaId, scopeIds); scopes.set(scopeIds.join(','), parts); }
+    if (parts === undefined && job.parts.some((p) => p.kind !== STUDIO_KIND && p.kind !== ORBIS_KIND)) { parts = await openScope(ring, areaId, scopeIds); scopes.set(scopeIds.join(','), parts); }
     for (const part of job.parts) {
       try {
         /*
@@ -428,6 +497,32 @@ export async function refreshAiAccess(
           const doc = await studioSnapshot(ring, part.libraryId, new Date().toISOString());
           const sealed = await seal(key, snapshotAad(part.libraryId), await gzip(JSON.stringify(doc)));
           await uploadSnapshot(areaId, job.access.id, part.libraryId, markWithFormat(part.mark), doc.entries.length, sealed);
+          refreshed += 1;
+          opts.progress?.(refreshed + failed, total);
+          continue;
+        }
+        /*
+          2026-12-29 — A LAYER OF ORBIS: an index as its snapshot, the towers in pieces by region (`orbisSnapshot.ts`). First the pieces the
+          service does not have, then the index, last away with what it no longer names — an assistant never meets an index without its pieces.
+        */
+        if (part.kind === ORBIS_KIND) {
+          const built = await layerOf(part.libraryId, (done, all) => opts.progress?.(refreshed + failed, total, t('aiAccess.panel.stage.regions', { done, total: all })));
+          const have = new Set((await listTextObjects(areaId, job.access.id, part.libraryId)).hashes);
+          for (const piece of built.pieces) {
+            if (have.has(piece.hash)) continue;
+            const sealedPiece = await seal(key, textAad(part.libraryId), await gzip(piece.json));
+            if (sealedPiece.length > MAX_TEXT_OBJECT) throw new WorkspaceError(t('aiAccess.panel.tooLarge', { mb: Math.ceil(sealedPiece.length / (1024 * 1024)), max: MAX_TEXT_OBJECT / (1024 * 1024) }));
+            await uploadTextObject(areaId, job.access.id, part.libraryId, piece.hash, sealedPiece);
+            have.add(piece.hash);
+          }
+          const name = built.doc.world as { readonly world?: { readonly title?: unknown } };
+          const title = name.world?.title;
+          const doc = {
+            v: 2, library: part.libraryId, name: typeof title === 'string' ? title : Object.values(title ?? {}).find((x) => typeof x === 'string' && x !== '') ?? built.doc.handle,
+            madeAt: new Date().toISOString(), kinds: [], entries: [], orbis: built.doc
+          };
+          await uploadSnapshot(areaId, job.access.id, part.libraryId, markWithFormat(part.mark), built.doc.towers.length, await seal(key, snapshotAad(part.libraryId), await gzip(JSON.stringify(doc))));
+          await keepTextObjects(areaId, job.access.id, part.libraryId, [...new Set(built.pieces.map((p) => p.hash))]).catch(() => undefined);
           refreshed += 1;
           opts.progress?.(refreshed + failed, total);
           continue;
@@ -492,7 +587,75 @@ export async function refreshAiAccess(
       opts.progress?.(refreshed + failed, total);
     }
   }
+  /* 2026-12-29 (0168) — the review parts, after the snapshots: keys and fingerprints for the links somebody may review through. */
+  const sets = new Map<string, Promise<{ readonly set: TargetSet | null; readonly rests: Rests }>>();
+  /* The marks of what the towers rest on are asked BEFORE it is read: changed meanwhile, the part is old again at once and nothing is missed. */
+  const readSet = async (libraryId: string, kind: LibraryKind): Promise<{ readonly set: TargetSet | null; readonly rests: Rests }> => {
+    if (kind !== ORBIS_KIND) return { set: await targetsOf(ring, libraryId, kind), rests: {} };
+    const built = await layerOf(libraryId);
+    const ids = [...new Set([...built.rests.values()].flat().map((r) => r.library.toLowerCase()))].sort().slice(0, MAX_RESTS);
+    const marks = ids.length === 0 ? {} : await marksOf(ids);
+    return { set: await targetsOf(ring, libraryId, kind, { built }), rests: Object.fromEntries(ids.map((id) => [id, marks[id] ?? UNREADABLE])) };
+  };
+  for (const { access, part } of reviews) {
+    try {
+      const key = await accessKey(ring, areaId, access);
+      if (key === null) throw new WorkspaceError(t('aiAccess.panel.noKeyHere'));
+      let coming = sets.get(part.libraryId);
+      if (coming === undefined) sets.set(part.libraryId, coming = readSet(part.libraryId, part.kind));
+      const { set, rests } = await coming;
+      const made = set === null ? null : await sealReviewPart(ring, areaId, part.libraryId, key, set, rests);
+      if (made === null) throw new WorkspaceError(t('aiAccess.panel.noKeyHere'));
+      await uploadReviewPart(areaId, access.id, part.libraryId, reviewMark(baseMark(part.mark), made.epoch, await restsDigest(rests)), Object.keys(rests).length === 0 ? null : await sealRests(key, part.libraryId, rests), made.sealed);
+      refreshed += 1;
+    } catch (e) {
+      failed += 1;
+      reason ??= e instanceof Error && e.message !== '' ? e.message : undefined;
+    }
+    opts.progress?.(refreshed + failed, total);
+  }
   return { refreshed, failed, ...(reason === undefined ? {} : { reason }) };
+}
+
+/** `rests` goes in front of the part in the same body; the address says how many bytes it has. */
+function uploadReviewPart(areaId: string, accessId: string, libraryId: string, mark: string, rests: Uint8Array | null, sealed: Uint8Array): Promise<unknown> {
+  const body = new Uint8Array((rests?.length ?? 0) + sealed.length);
+  if (rests !== null) body.set(rests);
+  body.set(sealed, rests?.length ?? 0);
+  return call(`${base(areaId)}/${enc(accessId)}/part/${enc(libraryId)}/review?mark=${enc(mark)}${rests === null ? '' : `&rests=${rests.length}`}`, { method: 'PUT', body: body as BodyInit });
+}
+
+export interface ReviewJob { readonly access: AiAccessRow; readonly part: AiPart }
+/**
+ * WHICH REVIEW PARTS ARE DUE: missing, made from another state, epoch or shape - or a collection their targets rest on changed since (a Lexicon
+ * entry a tower builds on). `only` takes in the parts that rest on this collection too. The service does not learn which layer rests on what:
+ * the list lies sealed beside the part, and the marks are asked for by themselves.
+ */
+export async function reviewJobs(ring: Ring, areaId: string, list: AiAccessList, opts: { readonly only?: string; readonly accessId?: string; readonly all?: boolean } = {}): Promise<ReviewJob[]> {
+  if (!list.writes || list.currentEpoch === undefined) return [];
+  const due: ReviewJob[] = [];
+  const asked: (ReviewJob & { readonly rests: Rests })[] = [];
+  const only = opts.only?.toLowerCase();
+  for (const access of list.accesses) {
+    if (access.review !== true || !access.ready || access.expired || access.keySealed === null || waitsForKey(list, access) || (opts.accessId !== undefined && access.id !== opts.accessId)) continue;
+    let key: Uint8Array | null | undefined;
+    for (const part of access.parts) {
+      if (!isReviewed(part.kind)) continue;
+      const mine = only === undefined || part.libraryId.toLowerCase() === only;
+      if (mine && (opts.all === true || !madeFrom(part.reviewFrom, baseMark(part.mark), list.currentEpoch))) { due.push({ access, part }); continue; }
+      if (part.reviewRests === undefined || part.reviewRests === null) continue;
+      if (key === undefined) key = await accessKey(ring, areaId, access);
+      if (key === null) break;
+      const rests = await openRests(key, part.libraryId, fromBase64Url(part.reviewRests));
+      if (rests === null) { if (mine) due.push({ access, part }); continue; }
+      if (mine || rests[only] !== undefined) asked.push({ access, part, rests });
+    }
+  }
+  if (asked.length > 0) {
+    const now = await marksOf([...new Set(asked.flatMap((a) => Object.keys(a.rests)))].sort()).catch((): Rests => ({}));
+    for (const { access, part, rests } of asked) if (restsMoved(rests, now)) due.push({ access, part });
+  }
+  return due;
 }
 
 /* -- Ein neuer Behälter im Bereich (0128) -------------------------------------------------------- */
@@ -527,7 +690,7 @@ function noteBuild(libraryId: string, build: AiBuild): void {
 /** Gibt es einen Link, der diesen Behälter abschreibt, und ist eine seiner Abschriften nicht frisch? */
 export function partsNeedingBuild(list: AiAccessList, libraryId: string): AiPart[] {
   if (!list.writes) return [];
-  return list.accesses.filter((a) => a.ready && !a.expired && a.works && a.keySealed !== null)
+  return list.accesses.filter((a) => a.ready && !a.expired && a.works && a.keySealed !== null && !waitsForKey(list, a))
     .flatMap((a) => a.parts.filter((p) => p.libraryId === libraryId && snapshotState(p) !== 'fresh'));
 }
 
@@ -543,9 +706,9 @@ export async function ensureAiSnapshot(ring: Ring, areaId: string, libraryId: st
   let last: Refreshed = { refreshed: 0, failed: 0 };
   for (const delay of delays) {
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
-    const list = await loadAiAccess(areaId).catch(() => null);
+    const list = await currentAiAccess(ring, areaId).catch(() => null);
     if (list === null) continue;
-    if (partsNeedingBuild(list, libraryId).length === 0) {
+    if (partsNeedingBuild(list, libraryId).length === 0 && (await reviewJobs(ring, areaId, list, { only: libraryId })).length === 0) {
       if (builds.get(libraryId)?.state === 'building') noteBuild(libraryId, { state: 'done', at: Date.now() });
       return last;
     }
@@ -579,7 +742,18 @@ const QUIET_MS = 45_000;
 const WATCH_MS = 10 * 60_000;
 
 /** Je Bereich: welche Behälter ein geltender Link abschreibt (und ob ich dort schreibe — sonst keiner). */
-const watched = new Map<string, { readonly at: number; readonly copied: Promise<ReadonlySet<string>> }>();
+interface Watched { readonly at: number; readonly copied: Promise<ReadonlySet<string>>; /** Somebody may review through a link of the area. */ readonly reviews: Promise<boolean> }
+const watched = new Map<string, Watched>();
+function watch(areaId: string): Watched {
+  const had = watched.get(areaId);
+  if (had !== undefined && Date.now() - had.at <= WATCH_MS) return had;
+  const list = loadAiAccess(areaId).then((l) => (l.writes ? l.accesses.filter((a) => a.works) : [])).catch((): AiAccessRow[] => []);
+  const next: Watched = {
+    at: Date.now(), copied: list.then((rows) => new Set(rows.flatMap((a) => a.parts.map((p) => p.libraryId)))), reviews: list.then((rows) => rows.some((a) => a.review === true))
+  };
+  watched.set(areaId, next);
+  return next;
+}
 const timers = new Map<string, { readonly timer: number; readonly run: () => void }>();
 
 /** Nach dem Anlegen oder Löschen eines Links: neu nachsehen. */
@@ -587,10 +761,19 @@ export function forgetAiWatch(areaId: string): void {
   watched.delete(areaId);
 }
 
+/** The areas whose layers of Orbis I write and through whose links somebody reviews: is one of their review parts old because of this collection? */
+async function refreshRestingOn(ring: Ring, libraryId: string, done: string | null): Promise<void> {
+  if (orbisRows().some((r) => r.libraryId === libraryId)) return;
+  for (const area of new Set(orbisRows().filter((r) => r.writes && r.areaId !== done).map((r) => r.areaId))) {
+    if (await watch(area).reviews) await refreshAiAccess(ring, area, { only: libraryId }).catch(() => undefined);
+  }
+}
+
 /**
  * EIN BEHÄLTER WURDE GESCHRIEBEN (`libraryStore.ts`): wenn Ruhe ist, einmal
  * nachsehen, ob ein Link dieses Bereichs ihn abschreibt — dann auffrischen.
  * Ein Bereich ohne Link kostet eine Frage je zehn Minuten, sonst nichts.
+ * 2026-12-29 — a tower of Orbis may build on what was written here, also from another area: the review parts of those layers are looked after too.
  */
 export function libraryWritten(ring: Ring, areaId: string, libraryId: string): void {
   if (typeof window === 'undefined') return;
@@ -599,19 +782,14 @@ export function libraryWritten(ring: Ring, areaId: string, libraryId: string): v
   const run = () => {
     timers.delete(libraryId);
     void (async () => {
-      let seen = watched.get(areaId);
-      if (seen === undefined || Date.now() - seen.at > WATCH_MS) {
-        const copied = loadAiAccess(areaId)
-          .then((l) => new Set(l.writes ? l.accesses.filter((a) => a.works).flatMap((a) => a.parts.map((p) => p.libraryId)) : []))
-          .catch(() => new Set<string>());
-        seen = { at: Date.now(), copied };
-        watched.set(areaId, seen);
+      const copied = (await watch(areaId).copied).has(libraryId);
+      if (copied) {
+        noteBuild(libraryId, { state: 'building', at: Date.now() });
+        const done = await refreshAiAccess(ring, areaId, { only: libraryId }).catch((e: unknown) => ({ refreshed: 0, failed: 1, reason: e instanceof Error ? e.message : undefined }));
+        noteBuild(libraryId, done.failed > 0 ? { state: 'failed', at: Date.now(), ...(done.reason === undefined ? {} : { reason: done.reason }) } : { state: 'done', at: Date.now() });
       }
-      if (!(await seen.copied).has(libraryId)) return;
-      noteBuild(libraryId, { state: 'building', at: Date.now() });
-      const done = await refreshAiAccess(ring, areaId, { only: libraryId }).catch((e: unknown) => ({ refreshed: 0, failed: 1, reason: e instanceof Error ? e.message : undefined }));
-      noteBuild(libraryId, done.failed > 0 ? { state: 'failed', at: Date.now(), ...(done.reason === undefined ? {} : { reason: done.reason }) } : { state: 'done', at: Date.now() });
-    })();
+      await refreshRestingOn(ring, libraryId, copied ? areaId : null);
+    })().catch(() => undefined);
   };
   timers.set(libraryId, { timer: window.setTimeout(run, QUIET_MS), run });
   flushWhenHidden();
@@ -643,5 +821,6 @@ export async function libraryWrittenNow(ring: Ring, areaId: string, libraryId: s
   noteBuild(libraryId, { state: 'building', at: Date.now() });
   const done = await refreshAiAccess(ring, areaId, { only: libraryId, all }).catch((e: unknown) => ({ refreshed: 0, failed: 1, reason: e instanceof Error ? e.message : undefined }));
   noteBuild(libraryId, done.failed > 0 ? { state: 'failed', at: Date.now(), ...(done.reason === undefined ? {} : { reason: done.reason }) } : { state: 'done', at: Date.now() });
+  await refreshRestingOn(ring, libraryId, areaId).catch(() => undefined);
   return done;
 }

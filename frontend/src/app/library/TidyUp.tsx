@@ -20,6 +20,7 @@ import { deleteLibrary, libraryKindOf, loadLibraries, openLibraries, type OpenLi
 import { audienceWords } from './LibraryAreaBox';
 import { kindOf, str, type EntryData } from './libraryKinds';
 import { loadedStores, storeOf, type Entry, type LibraryStore } from './libraryStore';
+import { BuildsOnThis } from '../refs/BuildsOnThis';
 import { pointsAt } from './pointsAt';
 import {
   areaHoldsNothing, BOOKKEEPING, compareCollections, emptyButBookkeeping, keptAfter, mayTakeOver, redirectPlan,
@@ -384,6 +385,7 @@ export function TidyUp({ me, areas }: { me: Me; areas: readonly AreaRow[] }) {
             <div className="wk-note" data-tidy-empty="">
               <p>{t('circles.tidy.emptyNow', { name: oldRow.name })}</p>
               <label className="wk-check"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />{' '}{t('circles.tidy.deleteSure', { name: oldRow.name, count: oldStore?.all().filter((e) => BOOKKEEPING.has(e.kind)).length ?? 0 })}</label>
+              {sure && <BuildsOnThis targets={{ collections: [oldRow.libraryId] }} />}
               <button type="button" className="wk-btn wk-btn-danger" disabled={!sure || busy !== ''} onClick={() => void deleteOld()} data-tidy-delete="">{t('circles.tidy.deleteCollection')}</button>
             </div>
           )}

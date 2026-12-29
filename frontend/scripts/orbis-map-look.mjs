@@ -42,6 +42,8 @@ import { makeSession, makeWorld } from '${FE}/scripts/orbis-map-world.mjs';
 const q = new URLSearchParams(location.search);
 document.documentElement.dataset.mode = q.get('mode') || 'light';
 localStorage.setItem('cg-wm-light', q.get('light') || 'light');
+/* "hour": the clock of the page stands at this hour. */
+if (q.get('hour')) { Date.prototype.getHours = () => Number(q.get('hour')); Date.prototype.getMinutes = () => 0; Date.prototype.getSeconds = () => 0; }
 const towers = Number(q.get('towers') || 30);
 let screen;
 if (q.get('page') === 'home') {
@@ -52,7 +54,7 @@ if (q.get('page') === 'home') {
   screen = <OrbisHome />;
 } else {
   const t0 = performance.now();
-  const world = makeWorld(placeNew, towers > 1000 ? { towers, continents: 6, subs: 12 } : { towers, continents: 2, subs: 2 });
+  const world = makeWorld(placeNew, towers > 1000 ? { towers, continents: 6, subs: 12 } : towers < 20 ? { towers, continents: 5, subs: 1 } : { towers, continents: 2, subs: 2 });
   const session = makeSession(world, { fresh: q.get('fresh') === '1' });
   (window as any).__made = performance.now() - t0;
   (window as any).__session = session;
@@ -112,6 +114,15 @@ await writeFile(html, '<!doctype html><html><head><meta charset="utf-8"><meta na
 const PHONE = [390, 760]; const DESK = [1280, 800]; const SMALL = [320, 640];
 /* name, size, query, what to do before the picture */
 const PICTURES = [
+  ['desk-17-night', [1366, 860], 'towers=17&fresh=1&light=day&hour=23'],
+  ['desk-17-crumbs', [1366, 860], 'towers=17&light=day&hour=10&crumbs=1'],
+  ['desk-17-noon', [1366, 860], 'towers=17&light=day&hour=13'],
+  ['phone-17-night', PHONE, 'towers=17&fresh=1&light=day&hour=23'],
+  ['phone-17-dark', PHONE, 'towers=17&mode=dark&light=dark'],
+  ['phone-17-evening', PHONE, 'towers=17&light=day&hour=19&lang=pl'],
+  ['desk-300-night', [1366, 860], 'towers=300&light=day&hour=23'],
+  ['phone-300-noon', PHONE, 'towers=300&light=day&hour=13'],
+  ['desk-100k-night-far', [1366, 860], 'towers=100000&light=day&hour=23'],
   ['desk-30-light-far', DESK, 'towers=30'],
   ['desk-30-light-near-tower', DESK, 'towers=30&at=tower:9'],
   ['desk-30-light-region', DESK, 'towers=30&at=region:0'],
@@ -143,10 +154,13 @@ try {
     await api.open(query, 200);
     const home = query.includes('page=home');
     const ready = await api.until(home ? "!!document.querySelector('[data-orbis=home]') && !document.querySelector('[data-orbis=home] .ui-loading-line')" : "!!document.querySelector('.orb-canvas')?.dataset.ms", 60000);
+    /* "crumbs": something above the screen arrives late; the map must still end inside the window. */
+    if (query.includes('crumbs=1')) { await api.sleep(400); await api.eval("document.querySelector('.orb-screen').insertAdjacentHTML('beforebegin', '<div style=\"height:110px\">crumbs</div>')"); }
     await api.sleep(1300);
     await api.shot(join(shots, `${name}.png`));
     const small = await api.eval(`[...document.querySelectorAll('button, a.wk-line, summary')].filter((e) => { const r = e.getBoundingClientRect(); return !e.closest('.orb-sight') && r.width > 1 && (r.height < 43.5 || r.width < 43.5); }).map((e) => (e.textContent || e.getAttribute('aria-label')) + ' ' + Math.round(e.getBoundingClientRect().width) + 'x' + Math.round(e.getBoundingClientRect().height))`);
     const wide = await api.eval('document.documentElement.scrollWidth - innerWidth');
+    if (!home) { const below = await api.eval("Math.round(document.querySelector('.orb-stage').getBoundingClientRect().bottom - innerHeight)"); if (below > 0) console.log(`${name}: the map ends ${below}px below the window`); }
     let line = `${name}: ${ready ? '' : 'NOT READY '}${wide > 0 ? `wider than the screen by ${wide}px ` : ''}${small?.length ? `small targets: ${small.join(' | ')} ` : ''}`;
     if (!home) {
       const first = await api.eval("(() => { const c = document.querySelector('.orb-canvas'); return { ms: c.dataset.ms, tier: c.dataset.tier, towers: c.dataset.towers, made: Math.round(window.__made) }; })()");

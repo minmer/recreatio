@@ -539,6 +539,12 @@ export const VIEWS = texts({
   sprawy: 'app.view.sprawy',
 
   /*
+   * THE ONE IMPORT PAGE (documentation/orbis/ORBIS-ORDER.md §7, `importPage/`): `#/workspace/import`. Not in the menu; reached by
+   * Ctrl K, from "More" on the start page of every part and from a refused document.
+   */
+  import: 'importPage.title',
+
+  /*
    * 0094 — EIN WIDOK: die Seite des Warsztat, wie ein Widok sie beschreibt
    * (`#/workspace/widok/<kennung>`). Ohne Kennung der zuletzt offene.
    */

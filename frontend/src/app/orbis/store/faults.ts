@@ -9,6 +9,8 @@ import { Unreachable } from '../../core/session';
 export type FaultCode =
   /** This browser may not read the layer (or it is gone). */
   | 'noAccess'
+  /** The sign-in is not valid any more; what lies here stays. */
+  | 'signedOut'
   /** The service cannot be reached and this device has no copy. */
   | 'offline'
   /** The service refused for another reason; `detail` says which. */
@@ -16,6 +18,10 @@ export type FaultCode =
   /** A layer without its `orbis-world` entry: its creation was interrupted. */
   | 'noWorld'
   | 'twoWorlds'
+  /** The service shows less than this device has seen already (a restored database, say). */
+  | 'olderState'
+  /** An entry that belongs to another collection. */
+  | 'otherLayer'
   /** No key fits the seal. */
   | 'locked'
   /** The entry opens, but does not say what it has to. */
@@ -47,11 +53,17 @@ export interface Fault {
 export const faultText = (fault: Fault, t: T | typeof say = say): string =>
   t(`orbisStore.fault.${fault.code}`, { detail: fault.detail ?? '' });
 
+/** The service has said no, about this very thing. Everything else may pass (signed out, a fault of the service, no network). */
+export const isNo = (error: unknown): boolean => [403, 404, 410].includes((error as { status?: number } | null)?.status ?? 0);
+/** May the same succeed later without anybody changing something in the world? */
+export const passes = (f: Pick<Fault, 'code'>): boolean => f.code === 'offline' || f.code === 'refused' || f.code === 'signedOut';
+
 /** A refusal or a missing network as a fault. Everything else is a bug and goes on. */
 export function faultOf(error: unknown, library: string): Fault {
   if (error instanceof Unreachable) return { code: 'offline', library };
   const status = (error as { status?: unknown } | null)?.status;
-  if (status === 401 || status === 403 || status === 404 || status === 410) return { code: 'noAccess', library };
+  if (isNo(error)) return { code: 'noAccess', library };
+  if (status === 401) return { code: 'signedOut', library };
   return { code: 'refused', library, detail: error instanceof Error ? error.message : '' };
 }
 

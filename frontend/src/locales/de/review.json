@@ -1,0 +1,122 @@
+{
+  "lede": "Was geprüft wurde, von wem und mit welchem Ergebnis. Was ein Assistent hier schreibt, ist ein Hinweis: Deswegen wird nichts geändert.",
+  "loading": "Lese das Prüfprotokoll…",
+  "reading": "Lese, was geprüft werden kann… {done}/{total}",
+  "again": "Noch einmal versuchen",
+  "signIn": "Melde dich an und öffne deine Schlüssel, um das Prüfprotokoll zu lesen.",
+  "off": "Das Prüfprotokoll steht noch nicht bereit: Zuerst muss der Dienst aktualisiert werden.",
+  "gone": "Diese Sammlung lässt sich hier nicht lesen.",
+  "locked": "Das Prüfprotokoll lässt sich noch nicht öffnen. Es beginnt oder öffnet sich wieder, sobald jemand es öffnet, der in diesem Bereich schreibt und seine früheren Schlüssel hat.",
+  "readOnly": "Du kannst das Protokoll lesen. Ergänzen können es nur jene, die in diesem Bereich schreiben.",
+  "noKey": "Seit jemand den Bereich verlassen hat, brauchen neue Einträge einen neuen Schlüssel, und diesem Gerät fehlt, was es dafür braucht. Eine andere Autorin oder ein anderer Autor kann ihn anlegen, indem diese Seite geöffnet wird.",
+  "unread": {
+    "one": "{count} Sammlung, auf die Türme verweisen, lässt sich hier nicht lesen. Änderungen darin fallen nicht auf.",
+    "other": "{count} Sammlungen, auf die Türme verweisen, lassen sich hier nicht lesen. Änderungen darin fallen nicht auf."
+  },
+  "closed": {
+    "one": "{count} Eintrag lässt sich mit deinen Schlüsseln nicht öffnen.",
+    "other": "{count} Einträge lassen sich mit deinen Schlüsseln nicht öffnen."
+  },
+  "empty": "Es gibt noch nichts zu prüfen.",
+  "find": "Nach Namen suchen",
+  "more": {
+    "one": "Mehr zeigen (noch {count})",
+    "other": "Mehr zeigen (noch {count})"
+  },
+  "group": {
+    "waiting": "Wartet auf den Import",
+    "changed": "Seit der letzten Prüfung geändert",
+    "never": "Nie geprüft",
+    "imported": "Importiert, neu zu prüfen",
+    "taken": "In Arbeit",
+    "checked": "Geprüft"
+  },
+  "result": {
+    "good": "gut so",
+    "changes": "sollte geändert werden",
+    "problem": "ein ernstes Problem",
+    "open": "nicht fertig"
+  },
+  "byPerson": "Geprüft von {name}, {when}: {result}.",
+  "byAssistant": "Geprüft von einem Assistenten ({name}), {when}: {result}.",
+  "before": "Seither hat es sich geändert.",
+  "changedItself": "Der Inhalt hat sich seit der letzten Prüfung geändert.",
+  "changedBelow": "Seit der letzten Prüfung geändert und hier verwendet: {list}.",
+  "hold": {
+    "taken": "{name} arbeitet daran, längstens bis {until}.",
+    "waiting": "Eine neue Fassung von {name} liegt zum Import bereit (bis {until}).",
+    "imported": "Am {when} als importiert vermerkt."
+  },
+  "holdMine": {
+    "taken": "Du arbeitest daran, längstens bis {until}.",
+    "waiting": "Deine neue Fassung liegt zum Import bereit (bis {until})."
+  },
+  "somebody": "jemand anderes",
+  "assistant": "Assistent",
+  "assistantModel": "Assistent, {model}",
+  "act": {
+    "check": "Prüfung eintragen",
+    "take": "Für mich reservieren",
+    "prolong": "Länger behalten",
+    "imported": "Ist importiert",
+    "giveBack": "Zurückgeben",
+    "free": "Freigeben",
+    "message": "Dazu schreiben",
+    "answer": "Antworten"
+  },
+  "taken": "„{name}“ ist 48 Stunden für dich reserviert.",
+  "prolonged": "Für weitere 48 Stunden reserviert.",
+  "free": {
+    "ask": "„{name}“ freigeben?",
+    "body": "Die Reservierung geht verloren ({holder}); vielleicht gibt es dazu Arbeit, die noch nicht fertig ist."
+  },
+  "refused": {
+    "taken": "Jemand war schneller: Es ist schon reserviert.",
+    "tooMany": "Du hältst zu viele Reservierungen. Schließe zuerst einige ab oder gib sie zurück.",
+    "notYours": "Diese Reservierung ist abgelaufen oder gehört nicht mehr dir."
+  },
+  "toImport": "Zum Import",
+  "allImported": {
+    "open": "Alles davon ist importiert",
+    "ask": {
+      "one": "{count} Reservierung als importiert vermerken?",
+      "other": "{count} Reservierungen als importiert vermerken?"
+    },
+    "body": "Tu das nur, wenn die neuen Fassungen wirklich im Inhalt stehen.",
+    "yes": "Als importiert vermerken"
+  },
+  "markedImported": {
+    "one": "{count} Reservierung als importiert vermerkt.",
+    "other": "{count} Reservierungen als importiert vermerkt."
+  },
+  "recorded": "Die Prüfung ist eingetragen.",
+  "sent": "Ins Protokoll geschrieben.",
+  "resultLabel": "Ergebnis",
+  "choose": "Wählen…",
+  "textLabel": "Was dir aufgefallen ist (freiwillig)",
+  "messageAbout": "Zu „{name}“",
+  "messageLabel": "Nachricht an alle, die daran arbeiten",
+  "answerLabel": "Antwort an {name}",
+  "send": "Ins Protokoll schreiben",
+  "write": "Nachricht schreiben",
+  "records": "Einträge und Nachrichten",
+  "noRecords": "Noch steht hier nichts.",
+  "older": "Ältere Einträge bleiben erhalten, werden hier aber nicht gezeigt.",
+  "answers": "An {name}: {text}",
+  "after": {
+    "title": "War es das, worauf gewartet wurde?",
+    "body": "Diese Reservierungen warten auf einen Import. Vermerke die, die jetzt im Inhalt stehen.",
+    "unnamed": "Eine Reservierung ohne Eintrag",
+    "mark": "Als importiert vermerken"
+  },
+  "partTooLarge": "In dieser Sammlung gibt es zu viel zu prüfen, als dass ein Assistent alles bekommen könnte.",
+  "assistantGone": "ein Assistent, der nicht mehr verbunden ist",
+  "restart": {
+    "open": "Protokoll neu beginnen",
+    "ask": "Das Prüfprotokoll mit einem neuen Schlüssel beginnen?",
+    "body": "Tu das nur, wenn niemand sonst, der hier schreibt, das Protokoll öffnen kann. Was mit dem verlorenen Schlüssel versiegelt wurde, bleibt für immer zu, und damit gemachte Reservierungen laufen von selbst ab.",
+    "yes": "Neu beginnen",
+    "done": "Das Prüfprotokoll beginnt neu.",
+    "no": "Das ging hier nicht: Dieses Gerät hat keinen Schlüssel des Bereichs, oder jemand war schneller."
+  }
+}

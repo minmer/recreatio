@@ -23,7 +23,7 @@ import { ahead } from '../core/ahead';
 import { callFrom, type From } from '../core/copies';
 import { t } from '../core/i18n';
 import { aad, Field, fromBase64Url, open, openText, seal, sealText, toBase64Url, unwrapKey, unwrapKeyP256, wrapKey, wrapKeyP256 } from '../core/crypto';
-import { idbDelete, idbGet, idbKeys, idbPut } from '../core/idb';
+import { idbDelete, idbGet, idbKeys, idbPut, idbUpdate } from '../core/idb';
 import { newId } from '../core/ids';
 import { step } from '../core/steps';
 import { call, Unreachable, WorkspaceError } from '../core/session';
@@ -1920,11 +1920,16 @@ export class Learner {
   }
 
   private async writeLocal(): Promise<void> {
-    const kept = await idbGet<LocalKept>('progress', this.localKey());
     const waiting = readWaiting(this.waitKey());
-    const p = withWaiting(kept === null ? this.stored : withKept(this.stored, kept), waiting);
+    let p = this.stored;
+    /* 2026-12-29 — read, joined and written in ONE transaction: two tabs that close together keep the answers of both. */
+    const ok = await idbUpdate('progress', this.localKey(), (had) => {
+      const kept = had as LocalKept | null;
+      p = withWaiting(kept === null ? this.stored : withKept(this.stored, kept), waiting);
+      return keptOf({ ...p, positions: this.withPicture(p.positions) });
+    });
+    if (!ok) p = withWaiting(this.stored, waiting);
     this.stored = p;
-    const ok = await idbPut('progress', this.localKey(), keptOf({ ...p, positions: this.withPicture(p.positions) }));
     if (!ok) return;
     dropWaiting(this.waitKey(), waiting);
     this.clearPendingSent(p.positions.values());

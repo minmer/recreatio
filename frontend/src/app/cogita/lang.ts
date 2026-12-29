@@ -14,6 +14,7 @@
 
 import { appLang, langLoaded, loadLang, localeOf, pickedLang, tFor, type Lang, type T } from '../core/i18n';
 import { forkWords, partWords, type PartKind, type PathFork } from './pathLayout';
+import { labelOf } from './schema';
 import type { CogitaLibrary } from './store';
 
 export type { Lang };
@@ -45,6 +46,33 @@ function detectLang(texts: readonly string[]): Lang | null {
   return best === de ? 'de' : best === en ? 'en' : 'pl';
 }
 
+/**
+ * 2026-12-29 — THE LANGUAGE OF A TEXT, ONLY WHERE ITS WORDS LEAVE NO DOUBT: marks of one language, several of them, and none of another.
+ * Small words that two of them share ("to", "in", "an", "a") say nothing. What an import may write over hangs on it, so it is `null` rather
+ * than wrong; a guess for a whole base (`contentLangOf`) is never enough for that.
+ */
+const SURE: Readonly<Record<Lang, { readonly letters: RegExp; readonly words: ReadonlySet<string> }>> = {
+  pl: { letters: /[ąćęłńśźż]/g, words: new Set(['się', 'nie', 'jest', 'że', 'oraz', 'czy', 'przez', 'który', 'która', 'które']) }, // i18n-ignore
+  de: { letters: /[äöüß]/g, words: new Set(['der', 'das', 'und', 'ist', 'mit', 'für', 'eine', 'einer', 'nicht', 'von', 'wird', 'sich', 'auch', 'durch']) }, // i18n-ignore
+  en: { letters: /(?!)/g, words: new Set(['the', 'and', 'of', 'with', 'are', 'from', 'which', 'this', 'that', 'every']) } // i18n-ignore
+};
+export function sureLang(text: string): Lang | null {
+  const low = text.toLowerCase();
+  const all = low.split(/[^\p{L}]+/u);
+  const said = LANGS.map((lang) => ({ lang, words: all.filter((w) => SURE[lang].words.has(w)).length, letters: low.match(SURE[lang].letters)?.length ?? 0 })).filter((x) => x.words + x.letters > 0);
+  /* Letters alone are not enough: other languages have some of them too. */
+  return said.length === 1 && said[0]!.words > 0 && said[0]!.words + said[0]!.letters >= 3 ? said[0]!.lang : null;
+}
+/** The language a document sets for the base (`settings` in it), if it names one the app knows. */
+export function docLang(settings: unknown): Lang | undefined {
+  for (const row of Array.isArray(settings) ? settings : [settings]) {
+    const said = typeof row === 'object' && row !== null ? (row as { language?: unknown }).language : undefined;
+    const lang = LANGS.find((l) => l === said);
+    if (lang !== undefined) return lang;
+  }
+  return undefined;
+}
+
 /** Die Sprache der Worte rund um eine Baza: die eigene Wahl des Menschen für diesen Teil, sonst die der Baza. */
 export const baseLang = (lib: CogitaLibrary): Lang => pickedLang() ?? contentLangOf(lib);
 
@@ -55,7 +83,7 @@ export function contentLangOf(lib: CogitaLibrary): Lang {
   if (set === 'pl' || set === 'de' || set === 'en') return set;
   const had = DETECTED.get(lib.store);
   if (had !== undefined && had.revision === lib.revision) return had.lang;
-  const texts = [...lib.kinds.filter((k) => lib.isOwn(k.id)).map((k) => k.name), ...lib.entities().slice(0, 300).map((e) => lib.label(e))];
+  const texts = [...lib.kinds.filter((k) => lib.isOwn(k.id)).map((k) => k.name), ...lib.entities().slice(0, 300).map((e) => labelOf(e, lib.look))];
   const lang = detectLang(texts) ?? appLang();
   DETECTED.set(lib.store, { revision: lib.revision, lang });
   return lang;

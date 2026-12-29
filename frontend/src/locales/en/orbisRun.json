@@ -4,5 +4,7 @@
   "noQuestion": "This question is not in this world any more.",
   "empty": "This tower has no content yet.",
   "noQuestions": "There are no questions here yet.",
-  "locked": "The questions of this tower also ask about towers you have not won yet. Win those first."
+  "quiet": "Nothing to ask here any more.",
+  "computing": "A world beneath this one has changed, or the times of repetition: what you know is being computed anew.",
+  "locked": "The questions of this tower also ask about towers you have not conquered yet. Conquer those first."
 }

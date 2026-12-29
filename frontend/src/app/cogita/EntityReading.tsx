@@ -121,8 +121,10 @@ const filled = (entity: Entity, field: FieldDef): boolean => valuesOf(entity, fi
  * einen Wzór tekstu (`reading`), ist `shown` der Text nach ihm, und nur er steht da. `pattern`: ein anderer Wzór (die
  * Vorschau im Editor des Rodzaju).
  */
-export function readingOf(lib: CogitaLibrary, entity: Entity, pattern?: string) {
-  const look = lib.look;
+export function readingOf(lib: CogitaLibrary, stored: Entity, pattern?: string) {
+  /* 2026-12-29 — in the language of the person who reads, where the entry has it. */
+  const look = lib.spokenLook ?? lib.look; /* a slide may be read with less than a whole library (`slideText.ts`) */
+  const entity = lib.spoken?.(stored) ?? stored;
   const inTitle = labelKeys(entity, lib);
   const question = entity.kinds.includes('question');
   const wzor = question ? undefined : pattern ?? readingPattern(entity, look);
@@ -210,7 +212,7 @@ function ReadingMarkup({ lib, text, short }: { lib: CogitaLibrary; text: string;
 
 /** Ein Feld mit Text: Zapis und Bausteine wie oben, schlichter Text in Absätzen. */
 function ReadingField({ lib, entity, field, short = false }: { lib: CogitaLibrary; entity: Entity; field: FieldDef; short?: boolean }) {
-  const text = proseText(entity, field);
+  const text = proseText(lib.spoken(entity), field);
   if (field.type === 'text') {
     const paragraphs = paragraphsOf(text);
     /* 2026-11-01 — auch schlichter Text setzt seine Wzory. */

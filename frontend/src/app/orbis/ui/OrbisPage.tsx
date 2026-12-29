@@ -26,6 +26,7 @@ const TowerPageView = lazy(() => import('./learn/TowerPageView'));
 const RunView = lazy(() => import('./learn/RunView'));
 const TreeView = lazy(() => import('./tree/TreeView'));
 const AuthorView = lazy(() => import('./author/AuthorView'));
+const OnlyHere = lazy(() => import('./OnlyHere'));
 
 export default function OrbisPage({ layer, trail }: { readonly layer: LayerId; readonly trail: readonly string[] }) {
   const t = useT();
@@ -59,6 +60,7 @@ export default function OrbisPage({ layer, trail }: { readonly layer: LayerId; r
         ) : (
           <>
             <p className="wk-error" role="alert">{trouble.text}</p>
+            {!trouble.again && ring != null && <Suspense fallback={null}><OnlyHere ring={ring} layer={layer} onGone={() => { window.location.hash = partPath('orbis'); }} /></Suspense>}
             <div className="wk-actions">
               {trouble.again && <button type="button" className="wk-btn orb-main-action" onClick={again}>{t('orbisMap.page.again')}</button>}
               <a className="wk-link-btn orb-back" href={partPath('orbis')}>{t('orbisMap.page.back')}</a>
@@ -80,5 +82,5 @@ export default function OrbisPage({ layer, trail }: { readonly layer: LayerId; r
   if (view !== null) return <Suspense fallback={<Loading />}>{view}</Suspense>;
 
   const linked: Thing | null = (first === 'region' || first === 'at') && second !== undefined ? { kind: first === 'region' ? 'region' : 'tower', id: second } : null;
-  return <MapScreen session={session} linked={linked} open={open} mirror={mirror} />;
+  return <MapScreen session={session} linked={linked} open={open} mirror={mirror} again={again} />;
 }

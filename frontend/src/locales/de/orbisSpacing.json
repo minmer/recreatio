@@ -1,0 +1,16 @@
+{
+  "menu": "Abstände der Wiederholungen …",
+  "title": "Abstände der Wiederholungen",
+  "author": "Wie für diese Welt vorgeschlagen ({how})",
+  "app": "Wie für diese Welt vorgeschlagen (nichts festgelegt, also wie in der App: {how})",
+  "own": "Meine eigene Wahl für diese Welt",
+  "locked": "Die Abstände der Wiederholungen sind für alle festgelegt: {how}. Sie lassen sich nicht ändern.",
+  "anew": "Eine Änderung rechnet alle deine Wiederholungen aus deinen Antworten neu; keine Antwort geht verloren.",
+  "suggest": {
+    "says": "Was du allen vorschlägst, die hier lernen.",
+    "none": "Du schlägst noch nichts vor. Jetzt gilt: {how}.",
+    "may": "Lernende dürfen für sich andere wählen",
+    "clear": "Vorschlag wegnehmen",
+    "anew": "Eine Änderung rechnet alle Wiederholungen aller, die damit lernen, aus ihren Antworten neu; keine Antwort geht verloren."
+  }
+}

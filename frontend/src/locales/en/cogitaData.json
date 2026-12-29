@@ -21,6 +21,7 @@
     "nameIsLibraryKey": "The name “@{name}” in the document is also a key in the library — references “@{name}” in this document lead to the entry from the document. Give the entries other names (e.g. “@{name}/whole/question”).",
     "refNowhere": "the reference “@{name}” leads nowhere (there is no entry with this name in the document or in the base) — skipped",
     "refNowhereLibrary": "the reference “@{name}” leads nowhere — skipped (if it is the key of a library work: this base must use that library — Set up → Sources)",
+    "languageUnsure": {"one":"It is not known in which language {count} text stands that is already here; it stays as it is, and the new language stands beside it: {list}. If the document also gives the same text under its language, that settles it.","other":"It is not known in which language {count} texts stand that are already here; they stay as they are, and the new language stands beside them: {list}. If the document also gives the same text under its language, that settles it."},
     "noKind": "Entry {entry}: no such kind — skipped.",
     "foreignKind": "Entry {entry} is of kind “{kind}” — it will be saved as a copy in this base. Usually you point to the existing library entry by its key or identifier.",
     "entryFieldMissing": "Entry {entry}, field “{field}”: {why}.",

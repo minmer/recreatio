@@ -5,7 +5,8 @@
 
 import { t as say, type T } from '../../core/i18n';
 import type { BridgeContent, EntranceContent, QuestionContent, Slide, TowerContent, Words } from '../content/content';
-import type { RegionId, TowerId } from '../core/types';
+import { readInnerId, towerOf } from '../core/ids';
+import type { GroupId, RegionId, TowerId } from '../core/types';
 import type { Apply } from './apply';
 import { emptyContent } from './model';
 import { same } from './same';
@@ -25,6 +26,8 @@ export interface PlanChange {
   readonly from: string;
   /** `new` and `deleted`: what comes or goes with it. */
   readonly holds: Readonly<Partial<Record<'towers' | 'groups' | 'questions' | 'entrances' | 'slides' | 'bridges', number>>>;
+  /** `changed`: fields that are empty now, with the names of what stood there. A document that says `[]` takes away, and that is to be read. */
+  readonly removes?: Readonly<Record<string, readonly string[]>>;
 }
 
 const said = (words: Words | undefined, language: string): string => (words === undefined ? '' : typeof words === 'string' ? words : words[language] ?? Object.values(words)[0] ?? '');
@@ -44,6 +47,7 @@ export class Changes {
   }
 
   async run(): Promise<void> {
+    await this.goneRegions();
     this.world();
     this.regions();
     const { model } = this.a;
@@ -59,6 +63,22 @@ export class Changes {
     this.order();
   }
 
+  /** The first lines of all: a region goes with everything in it, and how much that is stands there. */
+  private async goneRegions(): Promise<void> {
+    const { regions, towers } = this.a.model.gone;
+    const counts = new Map<RegionId, { towers: number; questions: number }>();
+    const top = (id: RegionId): RegionId => { let at = id; for (let up = regions.get(at)?.own?.parent; up != null && regions.has(up); up = regions.get(at)?.own?.parent) at = up; return at; };
+    for (const r of regions.values()) if (r.own !== null) counts.set(top(r.id), { towers: 0, questions: 0 });
+    for (const [id, home] of towers) {
+      const one = regions.has(home) ? counts.get(top(home)) : undefined;
+      if (one === undefined) continue;
+      one.towers += 1;
+      one.questions += (await this.a.model.wasContent(id))?.questions.length ?? 0;
+    }
+    const all = [...regions.values()].filter((r) => r.own !== null);
+    for (const r of [...all.filter((x) => counts.has(x.id)), ...all.filter((x) => !counts.has(x.id))]) this.put('deleted', 'region', r.own!.name, { title: said(r.own!.title, this.a.world.language), holds: counts.get(r.id) ?? {} });
+  }
+
   private holds(c: TowerContent): PlanChange['holds'] {
     return { groups: c.groups.length, questions: c.questions.length, entrances: c.entrances.length, slides: allSlides(c).length, bridges: c.bridges.length };
   }
@@ -67,7 +87,7 @@ export class Changes {
   private world(): void {
     const { world, model } = this.a;
     const was = model.state.own.world.data;
-    const fields = (['title', 'language', 'audience', 'viewpoint'] as const).filter((f) => !same(world[f], was[f]));
+    const fields = (['title', 'language', 'audience', 'viewpoint', 'spacing'] as const).filter((f) => !same(world[f], was[f]));
     if (fields.length > 0) this.put('changed', 'world', was.handle, { title: said(world.title, world.language), fields });
     const had = new Map(was.shelves.map((s) => [s.name, s]));
     for (const s of world.shelves) {
@@ -92,7 +112,6 @@ export class Changes {
       const fields: string[] = (['title', 'question'] as const).filter((f) => !same(was[f], own[f]));
       if (fields.length > 0) this.put('changed', 'region', own.name, { title, fields });
     }
-    for (const r of model.gone.regions.values()) if (r.own !== null) this.put('deleted', 'region', r.own.name, { title: said(r.own.title, world.language) });
   }
 
   /** Neighbours that change places: once for each list. */
@@ -122,6 +141,20 @@ export class Changes {
   }
   /** Regions whose towers changed places. */
   readonly reordered = new Set<RegionId>();
+
+  private async emptied(tower: TowerId, field: 'needs' | 'covers', was: readonly string[], now: readonly unknown[]): Promise<Pick<PlanChange, 'removes'>> {
+    if (now.length > 0 || was.length === 0) return {};
+    const { names, model } = this.a;
+    /* What goes in the same import still has its name. */
+    const name = (id: TowerId): string => (model.home.has(id) || !model.isOwn(id) ? names.towerName(id) : model.wasRows.get(id)?.name ?? names.towerName(id));
+    const group = async (id: GroupId): Promise<string> => {
+      const at = towerOf(id), parts = readInnerId(id);
+      const old = parts === null || parts.layer !== model.L ? undefined : (await model.wasContent(at))?.groups.find((g) => g.n === parts.n);
+      const gone = old !== undefined && (!model.home.has(at) && model.isOwn(at) || !(await model.content(at)).groups.some((g) => g.n === old.n));
+      return gone ? (at === tower ? old.name : `${name(at)}/${old.name}`) : names.groupName(id, tower);
+    };
+    return { removes: { [field]: await Promise.all(was.map((x) => (field === 'needs' ? name(x) : group(x)))) } };
+  }
 
   private async tower(id: TowerId): Promise<void> {
     const { model, names, world, madeUp } = this.a;
@@ -164,7 +197,8 @@ export class Changes {
         if (o === undefined) { this.put('new', kind, x.name, more(x)); continue; }
         if (o.name !== x.name) this.put('renamed', kind, x.name, { ...more(x), from: o.name });
         const diff = compare(o, x);
-        if (diff.length > 0) this.put('changed', kind, x.name, { ...more(x), fields: diff });
+        const removes = kind === 'entrance' ? await this.emptied(id, 'needs', (o as EntranceContent).needs, (x as EntranceContent).needs) : kind === 'question' ? await this.emptied(id, 'covers', (o as QuestionContent).covers.map(([g]) => g), (x as QuestionContent).covers) : {};
+        if (diff.length > 0) this.put('changed', kind, x.name, { ...more(x), fields: diff, ...removes });
       }
       const left = new Set(has.map((x) => x.n));
       for (const o of had) if (!left.has(o.n)) this.put('deleted', kind, o.name, more(o));
@@ -183,7 +217,8 @@ export function changeLine(c: PlanChange, t: T | typeof say = say): string {
   const holds = Object.entries(c.holds).filter(([, n]) => n > 0).map(([what, count]) => t(`orbisImport.count.${what}`, { count })).join(', ');
   const parts = [
     c.within === '' && c.act !== 'moved' ? '' : t('orbisImport.change.within', { within: c.within || t('orbisImport.change.world') }), c.act === 'moved' ? t('orbisImport.change.from', { from: c.from || t('orbisImport.change.world') }) : c.from === '' ? '' : t('orbisImport.change.was', { from: c.from }),
-    c.fields.length === 0 ? '' : c.fields.map((f) => t(`orbisImport.field.${f}`)).join(', '), holds
+    c.fields.filter((f) => c.removes?.[f] === undefined).map((f) => t(`orbisImport.field.${f}`)).join(', '),
+    ...Object.entries(c.removes ?? {}).map(([f, list]) => t('orbisImport.change.removes', { what: t(`orbisImport.field.${f}`), list: list.join(', ') })), holds
   ].filter((x) => x !== '');
   return t('orbisImport.change.line', { act: t(`orbisImport.act.${c.act}`), thing, more: parts.length === 0 ? '' : ` · ${parts.join(' · ')}` });
 }

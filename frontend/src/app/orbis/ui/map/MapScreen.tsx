@@ -3,7 +3,7 @@
  * tower wins over it. From afar the regions say where something needs care; what is chosen offers its one next step.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { keepLight, keptLight, type MapLight } from '../../../cogita/worldmap/wmDaylight';
 import { useT } from '../../../core/i18n';
@@ -55,9 +55,14 @@ export interface MapScreenProps {
   readonly open: (...trail: readonly string[]) => void;
   /** Keeps the address in step with what is chosen (no new step in the history). */
   readonly mirror: (thing: Thing | null) => void;
+  /** Opens the world anew. */
+  readonly again?: () => void;
 }
 
-export function MapScreen({ session, linked, open, mirror }: MapScreenProps) {
+const Intervals = lazy(() => import('./Intervals'));
+const OlderState = lazy(() => import('../OlderState'));
+
+export function MapScreen({ session, linked, open, mirror, again }: MapScreenProps) {
   const t = useT();
   const world = session.world;
   const index = useMemo<MapIndex>(() => mapIndex(world), [world]);
@@ -72,6 +77,7 @@ export function MapScreen({ session, linked, open, mirror }: MapScreenProps) {
   const [selected, setSelected] = useState<Thing | null>(() => known(linked) ?? known(readPlace(session.place()).thing));
   const [light, setLight] = useState<MapLight>(keptLight);
   const [legend, setLegend] = useState(false);
+  const [intervals, setIntervals] = useState(false);
   const [due, setDue] = useState(0);
   const map = useRef<MapHandle | null>(null);
   const screen = useRef<HTMLDivElement | null>(null);
@@ -120,7 +126,11 @@ export function MapScreen({ session, linked, open, mirror }: MapScreenProps) {
     };
     take();
     window.addEventListener('resize', take);
-    return () => window.removeEventListener('resize', take);
+    /* What stands above (crumbs, notices) may arrive later and push the map down. */
+    const watch = new ResizeObserver(take);
+    for (let up = at.parentElement; up !== null && up !== document.body; up = up.parentElement) watch.observe(up);
+    watch.observe(document.body);
+    return () => { window.removeEventListener('resize', take); watch.disconnect(); };
   }, []);
 
   const inset: Inset = useMemo(() => {
@@ -143,6 +153,7 @@ export function MapScreen({ session, linked, open, mirror }: MapScreenProps) {
     }
     const look = session.look(thing.id);
     return [words(index.world.towers.get(thing.id)?.title), levelWord(look.level, t),
+      look.level === 0 && needsOf(index, thing.id, (other) => session.look(other).level >= 1).missing.length === 0 ? t('orbisMap.canvas.begin') : '',
       look.care === 1 ? t('orbisMap.panel.towerDue') : look.care === 2 ? t('orbisMap.panel.towerWarn') : ''].filter((s) => s !== '').join(', ');
   }, [session, index, words, t]);
 
@@ -163,6 +174,7 @@ export function MapScreen({ session, linked, open, mirror }: MapScreenProps) {
               items={[
                 { label: t('orbisMap.head.tree'), onSelect: () => open('tree') },
                 session.writes && { label: t('orbisMap.head.author'), onSelect: () => open('author') },
+                { label: t('orbisSpacing.menu'), onSelect: () => setIntervals(true) },
                 { label: t('orbisMap.head.legend'), checked: legend, onSelect: () => setLegend((on) => !on) },
                 { label: t('orbisMap.head.lightDay'), above: t('orbisMap.head.light'), checked: light === 'day', onSelect: () => choose('day') },
                 { label: t('orbisMap.head.lightLight'), checked: light === 'light', onSelect: () => choose('light') },
@@ -173,7 +185,9 @@ export function MapScreen({ session, linked, open, mirror }: MapScreenProps) {
         )}
       />
       {session.here > 0 && <TakeAlong session={session} />}
+      {session.older != null && <Suspense fallback={null}><OlderState stack={session.older} reopen={again ?? (() => undefined)} /></Suspense>}
       {session.trouble !== null && <p className="wk-warn orb-trouble" role="status">{session.trouble.text}</p>}
+      {session.trouble === null && session.computing && <p className="wk-note orb-trouble" role="status">{t('orbisRun.computing')}</p>}
       {index.ids.length === 0 ? (
         <div className="wk-box wk-box-empty">
           <p>{t('orbisMap.empty.text')}</p>
@@ -183,7 +197,7 @@ export function MapScreen({ session, linked, open, mirror }: MapScreenProps) {
         <div className="orb-stage">
           <MapCanvas
             ref={map} index={index} revision={session.revision} look={(id) => session.look(id)} region={(id) => session.region(id)}
-            words={words} short={short} light={light} label={t('orbisMap.canvas.label', { world: title })} selected={selected}
+            words={words} short={short} beginWords={t('orbisMap.canvas.begin')} light={light} label={t('orbisMap.canvas.label', { world: title })} selected={selected}
             needs={links.needs} others={links.others} above={links.above} inset={inset} start={start}
             onSelect={select} onRest={rest} spoken={spoken} listName={t('orbisMap.canvas.sight')}
           >
@@ -195,6 +209,7 @@ export function MapScreen({ session, linked, open, mirror }: MapScreenProps) {
             {legend && (
               <div className="orb-legend">
                 <ul>
+                  <li><span className="orb-begin" aria-hidden="true" />{t('orbisMap.canvas.begin')}</li>
                   <li><Sign kind="due" />{t('orbisMap.legend.due')}</li>
                   <li><Sign kind="warn" />{t('orbisMap.legend.warn')}</li>
                   <li><Sign kind="fallen" />{t('orbisMap.legend.fallen')}</li>
@@ -207,6 +222,7 @@ export function MapScreen({ session, linked, open, mirror }: MapScreenProps) {
           {selected?.kind === 'tower' && <TowerPanel key={selected.id} id={selected.id} {...panel} />}
         </div>
       )}
+      {intervals && <Suspense fallback={null}><Intervals session={session} onClose={() => setIntervals(false)} /></Suspense>}
     </div>
   );
 }

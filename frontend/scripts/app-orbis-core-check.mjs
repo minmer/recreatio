@@ -8,12 +8,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { play } from './harness/orbisNaive.mjs';
 import { useLocale } from './i18n-node.mjs';
 
 await useLocale('en');
 const workspace = await mkdtemp(join(tmpdir(), 'app-orbis-core-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), ['types', 'ids', 'correctness', 'curves', 'covers', 'graph', 'knowing', 'wins', 'outlook', 'choose', 'tree'].map((f) => `export * from '${app}orbis/core/${f}';\n`).join(''));
+await writeFile(join(workspace, 'entry.ts'), ['types', 'ids', 'correctness', 'curves', 'covers', 'graph', 'knowing', 'wins', 'outlook', 'choose', 'tree'].map((f) => `export * from '${app}orbis/core/${f}';\n`).join('') + `export { step, knownessAt } from '${app}cogita/knowness';\n`);
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', jsx: 'automatic', loader: { '.css': 'empty' } });
 const M = await import(pathToFileURL(join(workspace, 'entry.js')).href);
 
@@ -336,6 +337,29 @@ try {
     round.answer(w.factsOf('s5'), ans('s5', T0 + 3, 0));
     assert.equal(round.went(tenTower).right, 9);
   });
+  check('a wrong answer on the own path wins nothing, also not by what was known before; nothing is won while all groups are gone', () => {
+    const one = tower(1, 1);
+    const path = { place: { way: 'path', at: t(1) } };
+    const { book } = setUp([q('a', [g(1, 1)]), q('b', [g(1, 1)])], [one]);
+    assert.equal(book.add(ans('a', T0)).wins.length, 1);
+    assert.deepEqual([book.add(ans('a', T0 + MIN, 0, path)).wins, book.level(t(1), T0 + MIN)], [[], -1]);
+    /* Right on the own path: still no win, but the next answer elsewhere counts again. */
+    assert.deepEqual([book.add(ans('b', T0 + 2 * MIN, 1, path)).wins, book.add(ans('b', T0 + 3 * MIN)).wins.map((w) => w.level)], [[], [3]]);
+  });
+  check('an unknown mistake is never right for winning, however many groups share the loss; a known one counts as its table says', () => {
+    const many = Array.from({ length: 20 }, (_, i) => tower(i + 1, 1)), direct = many.map((x) => x.groups[0]);
+    const { w, book } = setUp([q('all', direct, [], [{ answer: 'x', loss: { [direct[0]]: 0.05, [direct[1]]: 1 } }])], many);
+    const answerWith = (a) => { const round = new M.Round(many, book.knowing, a.at); round.answer(w.factsOf('all'), a); return [book.add(a).wins.length, many.filter((x) => round.level(x) > 0).length, M.isShown(book.knowing, direct[0], a.at), M.isShown(book.knowing, direct[1], a.at)]; };
+    assert.deepEqual(answerWith(ans('all', T0, 0)), [0, 0, false, false]);
+    assert.equal(book.knowing.value(direct[0], T0), 1); /* knowness itself stays as the order says */
+    assert.deepEqual(answerWith(ans('all', T0 + MIN, 0.5)), [0, 0, false, false]);
+    assert.deepEqual(answerWith(ans('all', T0 + 2 * MIN, 0, { key: 'x' })), [19, 19, true, false]);
+  });
+  check('the rules read slowly a second time say the same: covers, values, dates, falls, levels, rounds, influence', () => {
+    const { compared, bad } = play(M, random(71), 60);
+    assert.deepEqual(bad.slice(0, 5), []);
+    return `${compared.value} values, ${compared.level} levels`;
+  });
   check('one moment: levels 1, 2, 3 as groups reach 100 together; too slowly it is none; a tower never entered is won by covers', () => {
     const { book } = setUp(singles, [tenTower]);
     const got = [];
@@ -610,6 +634,17 @@ try {
     other.unknown();
     assert.equal(other.step(new M.Knowing(w.factsOf), T0).do, 'explain');
     assert.equal(new M.Visit(six, w.asks, () => true, () => 1, RANDOM).step(new M.Knowing(w.factsOf), T0).do, 'on');
+  });
+  check('a tower that has nothing left to ask neither falls nor is due, whatever was lost before', () => {
+    const w = world([q('a', [g(1, 1)])]);
+    let groups = [g(1, 1)];
+    const book = new M.Towers(w.factsOf, () => groups);
+    const [win] = book.add(ans('a', T0)).wins;
+    assert.equal(book.level(t(1), T0 + 4000 * DAY), -1);
+    groups = [];
+    const quiet = new M.Towers(w.factsOf, () => groups);
+    quiet.load([ans('a', T0), ans('a', T0 + 3000 * DAY, 0)], [win]);
+    assert.deepEqual([quiet.level(t(1), T0 + 4000 * DAY), quiet.state(t(1))], [3, { level: 3, repeat: null, warn: null, fall: null }]);
   });
   check('repetition in the tree: only done towers under 70 percent, back to 70 and no further, many at once first', () => {
     /* `wide` stands above and covers three groups of tower 1 and three of tower 2 completely. */

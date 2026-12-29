@@ -45,7 +45,7 @@ export type LoadPacks = (layer: LayerId, entry: RegionEntry) => Promise<readonly
  *
  * `layers`: every Orbis layer the author can read, in any order, the one being edited among them with its skeleton; for the others the
  * index entries are enough. Packs are opened only where `uses` points to a region of the targets. Of a layer that has not looked
- * since something below it changed (a `base.state` on the way down is old) all packs are opened, because its index may name an
+ * since something below it changed (it notes another state of a layer on the way down, `firm.ts`) all packs are opened, because its index may name an
  * earlier region of a tower.
  */
 export async function buildsOn(layers: readonly OpenLayer[], targets: Targets, load: LoadPacks): Promise<Building[]> {
@@ -78,7 +78,7 @@ export async function buildsOn(layers: readonly OpenLayer[], targets: Targets, l
       if (below === undefined) return owners.has(base.library) ? 'old' : old ? 'old' : 'no';
       if (seen.has(below.id)) return 'no';
       seen.add(below.id);
-      if (base.state < below.world.state) old = true;
+      if (layer.world.base!.on?.[below.id.toLowerCase()] !== below.world.state) old = true;
       if (owners.has(below.id)) return old ? 'old' : 'fresh';
       at = below;
     }

@@ -24,6 +24,7 @@ import { MenuButton } from '../ui/Menu';
 import { TexText } from '../ui/tex/Tex';
 import { fieldsOf, fieldText, valuesOf, type Entity } from './schema';
 import { SelectionBar } from './EntitySelection';
+import { LexiconProblems } from './lexicon/LexiconParts';
 import { RuleEditor } from './RuleEditor';
 import { OriginTag, useAsyncKeep, useBusy, useCtx } from './ui';
 import { axisColumns, ViewSteps } from './ViewSteps';
@@ -281,6 +282,7 @@ export function EntityList({ viewId, startAt = null, onOpen, onView, onAdd, onDe
 
   return (
     <div className="cg">
+      {!design && viewId === null && <LexiconProblems onOpen={onOpen} />}
       {design && (
         <div className="cg-row" data-view-design="">
           <label className="wk-field cg-grow">
@@ -517,7 +519,7 @@ function Table({ list, picked, onPick, columns, sort, onSort, onOpen, onColumns,
                   /* 2026-11-01 — Zellen setzen ihre Wzory; gekürzt wird nie mitten in einem (`clipTex`). */
                   if (c.startsWith('#')) return <td key={c}><TexText text={clipTex(cellText(vlib, e, c, true), 120)} /></td>;
                   const f = fieldsOf(e, look).find((x) => x.key === c);
-                  return <td key={c}>{f === undefined ? '' : <TexText text={clipTex(fieldText(e, f, look, 0, false, true), 120)} />}</td>;
+                  return <td key={c}>{f === undefined ? '' : <TexText text={clipTex(fieldText(lib.spoken(e), f, lib.spokenLook, 0, false, true), 120)} />}</td>;
                 })}
               </tr>
             ))}

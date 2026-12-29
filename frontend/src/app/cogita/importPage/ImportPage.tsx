@@ -27,6 +27,7 @@ import type { EntryRoom } from '../../library/library';
 import { scriptoriaOf, worksFollowing, type LinkedScriptorium } from '../../scriptorium/work/linkedWorks';
 import { Loading } from '../../ui/Loading';
 import { MessageList } from '../../ui/MessageList';
+import { letGo, useHeld } from '../../importPage/held';
 import { WORK_READY, WorkButton, type WorkState } from '../../ui/WorkButton';
 import { useImportReview, type ReviewState } from '../ImportReviewPanel';
 import { applyImport, type ImportPlan } from '../json';
@@ -79,6 +80,14 @@ export function ImportPage() {
 
   const start = (next: ChosenFile | null): void => { setFile(next); setDoc(null); setError(null); setTaken(null); setFailed(null); setWork(WORK_READY); };
   const onText = (text: string, name = ''): void => start({ name, text, size: new Blob([text]).size });
+  /* A document pasted on the common import page (`app/importPage/`) arrives here filled in. */
+  const held = useHeld();
+  useEffect(() => {
+    if (held === null || !writes || (held.id !== 'knowledge-base' && held.id !== 'knowledge-forms')) return;
+    letGo(held);
+    onText(held.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for the held document
+  }, [held, writes]);
   const onFiles = async (list: readonly File[]): Promise<void> => {
     const main = list.find((f) => /\.(json|zip|txt)$/i.test(f.name) || f.type === 'application/json' || f.type === 'application/zip');
     const beside = list.filter((f) => f !== main && !/\.(json|zip)$/i.test(f.name));

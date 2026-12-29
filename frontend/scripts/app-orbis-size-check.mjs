@@ -5,12 +5,14 @@
  *
  *   node --expose-gc scripts/app-orbis-size-check.mjs        (without --expose-gc the memory figures are rough)
  */
-import { anna, check, DAY, HOME, score, seeded, service, signedIn, tidy } from './orbis-session-kit.mjs';
+import { anna, check, DAY, HOME, imports, score, seeded, service, signedIn, tidy } from './orbis-session-kit.mjs';
 
 const REGIONS = 4000, TOWERS = 25, GROUPS = 6;
 const { next: rnd } = seeded(5);
 const int = (n) => Math.floor(rnd() * n);
 const ms = (from) => Math.round(performance.now() - from);
+/** What the made-up devices hold, as text. */
+const kept = () => { let n = 0; for (const d of globalThis.__disks.values()) for (const v of d.values()) n += JSON.stringify(v)?.length ?? 0; return Math.round(n / 1e6); };
 const heap = () => { globalThis.gc?.(); return Math.round(process.memoryUsage().heapUsed / 1e6); };
 const say = (what, value) => console.log(`     ${what.padEnd(66)} ${value}`);
 
@@ -19,7 +21,15 @@ try {
   const { M, ring } = A;
   /* ══ The world, written as an import writes it ════════════════════════════════════════════════════════════════════════ */
   let from = performance.now();
-  const L = await M.layer.createLayer(ring, HOME, { handle: 'big', title: 'Big', language: 'en', audience: '', viewpoint: '' });
+  /* It lies on a small base, which changes at the end. */
+  const ground = await M.layer.createLayer(ring, HOME, { handle: 'ground', title: 'Ground', language: 'en', audience: '', viewpoint: '' });
+  const head = (kind) => ({ format: `recreatio/orbis-${kind}`, version: 1, part: 'orbis', collection: 'ground' });
+  const plain = (name, needs, covers) => ({ name, title: name, groups: [{ name: 'g', title: 'g' }], entrances: [{ name: `in-${name}`, needs, slides: [{ name: `s-${name}`, text: name }] }], questions: [{ name: `q-${name}`, groups: ['g'], covers, ask: { form: 'number', prompt: `${name}?`, answers: ['1'] } }] });
+  const lowest = await imports(A, ground, [{ ...head('world'), world: { title: 'Ground' }, regions: [{ name: 'soil', in: null, title: 'Soil' }] }, { ...head('region'), region: { name: 'soil' }, towers: [plain('stone', [], {}), plain('sand', ['stone'], { 'stone/g': 90 })] }]);
+  const rowsBelow = ['stone', 'sand'].map((name) => [...lowest.skeleton.values()].flat().find((r) => r.name === name));
+  const [stone, sand] = rowsBelow.map((r) => r.id), [ofStone, ofSand] = rowsBelow.map((r) => `${r.id}#${r.groups[0]}`);
+  const states = { [ground.toLowerCase()]: lowest.world.data.state };
+  const L = await M.layer.createLayer(ring, HOME, { handle: 'big', title: 'Big', language: 'en', audience: '', viewpoint: '', base: { library: ground, state: lowest.world.data.state } });
   const layer = (await M.layer.openLayer(ring, L)).layer;
   const files = new Map(), write = [];
   const region = (n, parent, extra) => ({ v: 1, own: { n, name: `r${n}`, parent, order: n, title: `Region ${n}`, question: `What about ${n}?`, land: [{ x: (n % 100) * 12, y: Math.floor(n / 100) * 12, r: 5 }], chunk: `chunk-${Math.floor(n / 200)}` }, towers: 0, packs: [], uses: [], ...extra });
@@ -27,17 +37,24 @@ try {
   const tops = 6, mids = 160;
   for (let n = 1; n <= tops + mids; n += 1) write.push({ kind: 'orbis-region', data: region(n, n <= tops ? null : `${L}:${1 + (n % tops)}`) });
   let t = 0, last = [], bytes = 0;
-  const heights = new Map(), reachOf = new Map();
+  /* Every hundredth region begins on the base. */
+  const rooted = (r, k) => k === 0 && r % 100 === 0;
+  const heights = new Map(), reachOf = new Map(), regionOf = new Map([[stone, `${ground}:1`], [sand, `${ground}:1`]]);
   for (let r = 0; r < REGIONS; r += 1) {
     const n = tops + mids + 1 + r, rid = `${L}:${n}`, rows = [], towers = [], reach = {}, common = {};
     const mine = [];
     for (let k = 0; k < TOWERS; k += 1) {
       const id = `${L}:${t += 1}`;
-      const needs = [...new Set([...(mine.length ? [mine[int(mine.length)]] : []), ...(k === 0 && last.length && rnd() < 0.3 ? [last[int(last.length)]] : [])])];
-      heights.set(id, needs.length === 0 ? 0 : 1 + Math.max(...needs.map((x) => heights.get(x))));
+      const needs = rooted(r, k) ? [sand] : [...new Set([...(mine.length ? [mine[int(mine.length)]] : []), ...(k === 0 && last.length && rnd() < 0.3 ? [last[int(last.length)]] : [])])];
+      heights.set(id, rooted(r, k) ? 2 : needs.length === 0 ? 0 : 1 + Math.max(...needs.map((x) => heights.get(x))));
       rows.push({ id, name: `t${t}`, title: `Tower ${t}`, ways: [[1, ...needs]], groups: Array.from({ length: GROUPS }, (_, g) => g + 1), x: (n % 100) * 12 + (k % 5), y: Math.floor(n / 100) * 12 + Math.floor(k / 5), height: heights.get(id), minutes: 5 });
       const below = needs[0];
       const questions = Array.from({ length: GROUPS }, (_, g) => {
+        if (rooted(r, k)) {
+          const list = [[ofSand, 0.6], [ofStone, 0.54]].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+          reach[`${id}?${11 + g}`] = list; common[`${id}#${1 + g}`] = list; reachOf.set(`${id}?${11 + g}`, list);
+          return { n: 11 + g, name: `q${g}`, direct: [`${id}#${1 + g}`], covers: [[ofSand, 0.6]], mistakes: [], ask: { form: 'number', prompt: `How much is ${t} and ${g}?`, answers: [String(t + g)] } };
+        }
         const covers = below === undefined ? [] : [[`${below}#${1 + g}`, 0.6]];
         /* Finished covers: what the question covers, and what that one's question covers, over the levels. */
         const list = below === undefined ? [] : [[`${below}#${1 + g}`, 0.6], ...(reachOf.get(`${below}?${11 + g}`) ?? []).map(([x, s]) => [x, Math.round(s * 0.6 * 1000) / 1000]).filter(([, s]) => s >= 0.05)];
@@ -46,6 +63,7 @@ try {
       });
       towers.push({ id, slides: [{ n: 21, name: 's', text: `What tower ${t} is about, in a few plain words.` }], entrances: [{ n: 1, name: 'e', needs, slides: [] }], groups: Array.from({ length: GROUPS }, (_, g) => ({ n: 1 + g, name: `g${g}`, title: `Group ${g}` })), questions, bridges: [] });
       mine.push(id);
+      regionOf.set(id, rid);
     }
     last = mine;
     const pack = JSON.stringify({ v: 1, towers }), said = JSON.stringify({ v: 1, reach, common });
@@ -54,10 +72,10 @@ try {
     const chunk = `chunk-${Math.floor(n / 200)}`;
     if (!chunks.has(chunk)) chunks.set(chunk, {});
     chunks.get(chunk)[rid] = rows;
-    write.push({ kind: 'orbis-region', data: region(n, `${L}:${tops + 1 + (r % mids)}`, { towers: TOWERS, packs: [{ ...M.save.newFile(`p${n}`), towers: mine }], reach: M.save.newFile(`r${n}`) }) });
+    write.push({ kind: 'orbis-region', data: region(n, `${L}:${tops + 1 + (r % mids)}`, { towers: TOWERS, uses: [...new Set(rows.flatMap((x) => x.ways[0].slice(1)).filter((x) => !mine.includes(x)).map((x) => regionOf.get(x)))], packs: [{ ...M.save.newFile(`p${n}`), towers: mine }], reach: M.save.newFile(`r${n}`) }) });
   }
   for (const [id, regions] of chunks) { files.set(id, JSON.stringify({ v: 1, regions })); write.push({ kind: 'orbis-chunk', id, data: { v: 1, ...M.save.newFile(id), regions: Object.keys(regions), towers: Object.values(regions).reduce((n, r) => n + r.length, 0) } }); }
-  write.push({ kind: 'orbis-world', data: { ...layer.world.data, next: { tower: t + 1, region: tops + mids + REGIONS + 1, inner: 100 } } });
+  write.push({ kind: 'orbis-world', data: { ...layer.world.data, base: { ...layer.world.data.base, on: states }, next: { tower: t + 1, region: tops + mids + REGIONS + 1, inner: 100 } } });
   const saved = await M.save.commit(layer, { what: 'big', write, files });
   if (!saved.ok) throw new Error(JSON.stringify(saved));
   files.clear(); reachOf.clear();
@@ -80,7 +98,7 @@ try {
   say('opened for the first time on this device, until the first picture', `${cold} ms`);
   say('the map’s data: the look of every tower and the sums of every region', `${map} ms`);
   say('memory of the opened world', `${inside} MB`);
-  check('the whole world is there', [s.world.towers.size, s.region(null).towers], [t, t]);
+  check('the whole world is there', [s.world.towers.size, s.region(null).towers, s.world.firm], [t + 2, t + 2, 2]);
   await s.quiet();
 
   /* ══ One answer ════════════════════════════════════════════════════════════════════════════════════════════════════════ */
@@ -90,7 +108,7 @@ try {
   const RIGHT = { right: 1 };
   s.sight(all.slice(0, 800));
   from = performance.now();
-  const run = await s.startTower(deep);
+  let run = await s.startTower(deep);
   say(`entering a tower (height ${s.world.towers.get(deep).height}), its region loaded`, `${ms(from)} ms`);
   for (let turn = await run.next(); turn !== null; turn = await run.next()) { const at = performance.now(); await run.answer(turn, RIGHT); times.push(performance.now() - at); clock += 1000; }
   await s.quiet();
@@ -98,24 +116,25 @@ try {
   const reached = [1, 2, 3, 4, 5, 6].map((g) => s.group(`${below}#${g}`));
 
   from = performance.now();
-  const arena = await s.startArena(s.world.regions.get(s.world.towers.get(deep).region).parent);
+  let arena = await s.startArena(s.world.regions.get(s.world.towers.get(deep).region).parent);
   const turn = await arena.next();
   say(`arena of a region with ${s.region(arena.at).towers} towers: until the first question`, `${ms(from)} ms`);
   for (let q = turn, n = 0; q !== null && n < 25; n += 1, q = await arena.next()) { const at = performance.now(); await arena.answer(q, RIGHT); times.push(performance.now() - at); clock += 1000; }
 
   from = performance.now();
-  const world = await s.startArena(s.world.top[0]);
+  let world = await s.startArena(s.world.top[0]);
   await world.next();
   say(`arena of ${s.region(s.world.top[0]).towers} towers: until the first question`, `${ms(from)} ms`);
 
   /* ══ A learner who has answered a lot ══════════════════════════════════════════════════════════════════════════════════ */
   const many = [];
   for (let i = 0; i < 1500; i += 1) many.push(all[int(all.length)]);
-  const learner = new M.learner.OrbisLearner(L, [L], anna);
+  const learner = new M.learner.OrbisLearner(L, [ground, L], anna);
   let when = clock - 120 * DAY;
   for (const id of many) for (let g = 0; g < GROUPS; g += 1) learner.answer({ question: `${id}?${11 + g}`, at: when += 1000, right: rnd() < 0.85 ? 1 : 0, place: { way: 'tower', at: id } });
   await learner.flush();
   await s.end();
+  run = arena = world = null; /* each of them holds its whole session */
 
   const fresh = await signedIn('fresh');
   from = performance.now();
@@ -142,14 +161,14 @@ try {
   await s.quiet();
   say('… until it is known that nothing has to be computed', `${ms(from)} ms`);
   s.sight(all.slice(0, 800));
-  const some = await s.startTower(many[0]);
+  let some = await s.startTower(many[0]);
   for (let q = await some.next(); q !== null; q = await some.next()) { const a = performance.now(); await some.answer(q, RIGHT); times.push(performance.now() - a); clock += 1000; }
 
   from = performance.now();
   const count = await s.countRepeat(null);
   say(`what to repeat first of ${s.region(null).due + s.region(null).warn + s.region(null).fallen} due towers: ${count} questions`, `${ms(from)} ms`);
   from = performance.now();
-  const repeat = await s.startRepeat(null);
+  let repeat = await s.startRepeat(null);
   let q = await repeat.next();
   say('a repetition: until the first question', `${ms(from)} ms`);
   const steps = [];
@@ -160,12 +179,17 @@ try {
   say('memory with all this', `${heap() - empty} MB`);
   check('one answer in less than 30 ms', times[Math.floor(times.length * 0.9)] < 30, true);
   check('winning a deep tower reaches the one beneath it', reached.every((v) => v > 0.5), true);
+  await s.quiet();
+  const stood = s.region(null).won;
   await s.end();
+  some = repeat = null;
 
   /* ══ The import of one region ══════════════════════════════════════════════════════════════════════════════════════════ */
   service.as = 'anna';
+  /* What this step holds is let go before the next one is measured. */
+  {
   const { stack } = await M.stack.openStack(ring, L);
-  const target = stack.layers[0].regions.get(s.world.towers.get(deep).region).data.own;
+  const target = stack.top.regions.get(s.world.towers.get(deep).region).data.own;
   const names = s.world.regions.get(s.world.towers.get(deep).region).towers.map((id) => s.world.towers.get(id).name);
   const document = { format: 'recreatio/orbis-region', version: 1, part: 'orbis', collection: 'big', region: { name: target.name },
     towers: names.slice(0, 20).map((name, i) => ({ name, title: `${name} again`, slides: [{ name: 's', text: `Another text ${i}.` }], questions: [{ name: 'q1', groups: ['g1'], ask: { form: 'number', prompt: `Asked anew ${i}?`, answers: ['3'] } }] })) };
@@ -177,6 +201,54 @@ try {
   const done = await M.save.commit(stack.top, plan.change);
   say(`import of one region (20 towers): the plan ${planned} ms, saved`, `${ms(from)} ms`);
   check('… and is saved', done.ok, true);
+  say('… memory while the import is open', `${heap() - empty} MB`);
+  }
+
+  /* ══ The base changes, nobody has looked through the large world yet ═══════════════════════════════════════════════════ */
+  s = null;
+  say('… memory with everything closed (the devices of this check hold their files there)', `${heap() - empty} MB, of it devices ${kept()} MB`);
+  await imports(A, ground, [{ ...head('tower'), tower: { name: 'sand', questions: [{ name: 'q-sand', covers: {} }] } }]);
+  from = performance.now();
+  s = await open(await signedIn('fresh'));
+  say(`THE BASE CHANGED: opened with the values kept, first picture (${s.world.firm} of 2 layers hold)`, `${ms(from)} ms`);
+  const seen = s.region(null);
+  check('the base changed: at first the picture as it was, and it says that it is being computed', [seen.won, s.computing], [stood, true]);
+  let lower = 0;
+  const wasLevel = new Map(all.map((id) => [id, s.look(id).level]).filter(([, l]) => l >= 1));
+  longest = 0; was = performance.now(); ticking = true;
+  tick();
+  s.sight(all.slice(0, 800));
+  const early = performance.now();
+  let hurry = await s.startTower(deep);
+  const q1 = await hurry.next();
+  say('… entering a tower meanwhile, everything beneath it computed', `${ms(early)} ms`);
+  while (s.computing) { await new Promise((d) => setTimeout(d, 50)); if (s.computing) for (const [id, l] of wasLevel) if (s.look(id).level < l) { lower += 1; break; } }
+  ticking = false;
+  say(`… until all ${many.length * GROUPS} answers are computed anew with the present base, in the background`, `${ms(from)} ms`);
+  say('… the longest the page had to wait meanwhile', `${Math.round(longest)} ms`);
+  say('… memory', `${heap() - empty} MB`);
+  check('… no tower was shown lower meanwhile', lower, 0);
+  const roots = all.filter((id) => s.world.towers.get(id).entrances[0].needs[0] === sand);
+  const list = async (id) => { const turn = await (await s.startTower(id)).next(); return turn.groups.filter((g) => g.tower === stone || g.tower === sand).map((g) => g.share); };
+  check('… the finished lists follow the base', [roots.length, await list(roots[0]), q1.groups.some((g) => g.tower === stone)], [REGIONS / 100, [0.6], false]);
+  await s.end();
+  s = hurry = null;
+  say('… memory after closing it', `${heap() - empty} MB, of it devices ${kept()} MB`);
+  from = performance.now();
+  s = await open(await signedIn('fresh'));
+  const next = ms(from);
+  await s.quiet();
+  say(`… opened once more: first picture ${next} ms, nothing to compute`, `${ms(from)} ms`);
+  check('… and it says so', s.computing, false);
+  await s.end();
+
+  service.as = 'anna';
+  from = performance.now();
+  await imports(A, L, null);
+  say('the author looks through the large world (computed anew and saved)', `${ms(from)} ms`);
+  s = await open(await signedIn('fresh'));
+  check('… then all layers hold again', [s.world.firm, s.world.problems.length, await list(roots[0])], [2, 0, [0.6]]);
+  await s.end();
 } catch (e) { score.failed += 1; console.error(e); } finally { await tidy(); }
 console.log(`\n${score.passed} ok, ${score.failed} failed`);
 process.exit(score.failed === 0 ? 0 : 1);

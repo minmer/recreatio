@@ -1,0 +1,16 @@
+{
+  "menu": "Odstępy powtórek…",
+  "title": "Odstępy powtórek",
+  "author": "Jak proponuje autor ({how})",
+  "app": "Jak proponuje autor (nic nie ustalono, więc jak w aplikacji: {how})",
+  "own": "Mój własny wybór dla tego świata",
+  "locked": "Autor ustalił odstępy powtórek dla wszystkich: {how}. Nie można ich zmienić.",
+  "anew": "Zmiana liczy wszystkie twoje powtórki od nowa z twoich odpowiedzi; żadna odpowiedź nie ginie.",
+  "suggest": {
+    "says": "Co proponujesz wszystkim, którzy się tu uczą.",
+    "none": "Niczego jeszcze nie proponujesz. Teraz obowiązuje: {how}.",
+    "may": "Uczący się mogą wybrać dla siebie inne",
+    "clear": "Usuń propozycję",
+    "anew": "Zmiana liczy od nowa wszystkie powtórki wszystkich, którzy się z nią uczą, z ich odpowiedzi; żadna odpowiedź nie ginie."
+  }
+}

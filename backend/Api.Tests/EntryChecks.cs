@@ -126,8 +126,9 @@ internal static class EntryChecks
 
         var broken = await AiMcpTools.PagesOrNothingAsync(() => throw new InvalidOperationException("'STRING_AGG' is not a recognized built-in function name."), log, "trace-2", default);
         check(broken.Count == 0 && log.Lines.Count == 1 && log.Lines[0].Level == LogLevel.Error
-              && log.Lines[0].Error is InvalidOperationException && log.Lines[0].Text.Contains("trace-2"),
-            "B1: a failing page query gives no pages instead of failing search, and is logged as an error with the trace id");
+              && log.Lines[0].Error is null && !log.Lines[0].Text.Contains("STRING_AGG")
+              && log.Lines[0].Text.Contains("InvalidOperationException") && log.Lines[0].Text.Contains("trace-2"),
+            "B1: a failing page query gives no pages instead of failing search, and is logged as an error with its kind and the trace id, never its words (D65)");
 
         var none = await AiMcpTools.PagesOrNothingAsync(() => throw new McpException("no_areas: nothing shared"), log, "trace-3", default);
         check(none.Count == 0 && log.Lines.Count == 1, "B1: no pages shared (McpException) stays a quiet empty answer, without a log line");

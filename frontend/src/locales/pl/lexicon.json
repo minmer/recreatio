@@ -1,0 +1,93 @@
+{
+  "scheme": { "name": "Lexicon: pojęcie, osoba, miejsce, wydarzenie, myśl" },
+  "kind": {
+    "term": { "name": "Lexicon: pojęcie" },
+    "person": {
+      "name": "Lexicon: osoba",
+      "definition": { "label": "Kto to jest", "says": "Najwyżej dwa, trzy zdania: kto to jest i z czego jest znany. Prawdziwe wszędzie, także poza kursem." }
+    },
+    "place": {
+      "name": "Lexicon: miejsce",
+      "definition": { "label": "Co to jest", "says": "Najwyżej dwa, trzy zdania: co to za miejsce i dlaczego jest ważne. Prawdziwe wszędzie, także poza kursem." }
+    },
+    "event": {
+      "name": "Lexicon: wydarzenie",
+      "definition": { "label": "Co się stało", "says": "Najwyżej dwa, trzy zdania: co się stało i co z tego wynikło. Prawdziwe wszędzie, także poza kursem." }
+    },
+    "thought": { "name": "Lexicon: myśl" },
+    "addition": {
+      "name": "Lexicon: uzupełnienie",
+      "text": { "label": "Tekst", "says": "Co chcesz dodać do wpisu. Wpis poniżej zostaje taki, jaki jest." },
+      "forms": { "label": "Dalsze nazwy", "says": "Inne słowa, pod którymi ten wpis ma się tu znajdować." }
+    }
+  },
+  "field": {
+    "name": { "label": "Nazwa", "says": "Samo słowo lub nazwa, w formie podstawowej." },
+    "definition": { "label": "Definicja", "says": "Krótko i dokładnie, najwyżej dwa, trzy zdania. Obowiązuje wszędzie: bez wzmianki o lekcji, kursie czy rozdziale. Długie wyjaśnienie należy do wieży w Orbis." },
+    "forms": { "label": "Inne formy", "says": "Inne pisownie, skróty i formy, po jednej w wierszu." },
+    "field": { "label": "Dziedzina", "says": "Gdzie słowo ma to znaczenie, np. fizyka, prawo, liturgia. Odróżnia słowa, które wyglądają tak samo." },
+    "broader": { "label": "Pojęcie szersze", "inverse": "Pojęcia węższe", "says": "Ogólniejsze pojęcie, do którego to należy." },
+    "related": { "label": "Powiązane z", "says": "Wpisy, które warto znać obok tego." },
+    "sources": { "label": "Źródła", "says": "Dzieła lub cytaty z Bibliotheca, każde z dokładnym miejscem." },
+    "born": { "label": "Urodzenie", "says": "Rok, miesiąc albo dzień; także niepewny." },
+    "died": { "label": "Śmierć", "says": "Rok, miesiąc albo dzień; także niepewny." },
+    "position": { "label": "Na mapie", "says": "Gdzie leży." },
+    "liesIn": { "label": "Leży w", "inverse": "Miejsca w nim", "says": "Większe miejsce, do którego to należy." },
+    "when": { "label": "Kiedy", "says": "Od kiedy do kiedy; wystarczy jeden dzień albo rok." },
+    "where": { "label": "Gdzie", "inverse": "Co się tu wydarzyło", "says": "Miejsce." },
+    "people": { "label": "Kto brał udział", "inverse": "Udział w", "says": "Osoby, które brały udział." },
+    "statement": { "label": "Twierdzenie", "says": "Jedno twierdzenie w jednym zdaniu, które może być prawdziwe albo fałszywe. Dwa twierdzenia to dwie myśli." },
+    "supports": { "label": "Źródła, które ją popierają", "inverse": "Popiera myśl", "says": "Dzieła lub cytaty z Bibliotheca, które przemawiają za twierdzeniem, każde z dokładnym miejscem." },
+    "contradicts": { "label": "Źródła, które jej przeczą", "inverse": "Przeczy myśli", "says": "Dzieła lub cytaty z Bibliotheca, które przemawiają przeciw twierdzeniu, każde z dokładnym miejscem." },
+    "explains": { "label": "Źródła, które ją wyjaśniają", "inverse": "Wyjaśnia myśl", "says": "Dzieła lub cytaty z Bibliotheca, które wyjaśniają twierdzenie, ale go nie rozstrzygają, każde z dokładnym miejscem." },
+    "of": { "label": "Uzupełnia", "inverse": "Uzupełnienia", "says": "Wpis w Lexicon poniżej, do którego to należy." }
+  },
+  "role": { "supports": "Popiera", "contradicts": "Przeczy", "explains": "Wyjaśnia", "source": "Źródło" },
+  "sourcesTitle": "Źródła",
+  "place": "Miejsce",
+  "longDefinition": "{length} znaków. Definicja powinna być krótka: wystarczy około {max}. Dłuższe wyjaśnienie należy do wieży w Orbis.",
+  "languages": {
+    "title": "Inne języki",
+    "one": "{field}: {lang}",
+    "code": "Kolejny język (np. la, fr)",
+    "add": "Dodaj ten język",
+    "badCode": "To nie jest skrót języka, np. la albo fr.",
+    "plain": "Tekst powyżej: {lang}.",
+    "unknown": "Nie powiedziano jeszcze, w jakim języku jest tekst powyżej.",
+    "itIs": "Język: {lang}"
+  },
+  "additions": {
+    "title": "Dodane przez inne warstwy",
+    "from": "z „{name}”",
+    "here": "dodane tutaj",
+    "open": "Otwórz",
+    "add": "Dodaj coś do tego wpisu",
+    "addHint": "Wpis leży w „{name}” i tam zostaje bez zmian. To, co dodasz, leży w tym Lexicon; kto otwiera „{name}”, tego nie widzi.",
+    "text": "Twój tekst",
+    "source": "Źródło",
+    "role": "To źródło",
+    "save": "Dodaj",
+    "saved": "Dodano.",
+    "nothing": "Najpierw napisz tekst albo wybierz źródło."
+  },
+  "problem": {
+    "title": { "one": "{count} rzecz do sprawdzenia", "few": "{count} rzeczy do sprawdzenia", "many": "{count} rzeczy do sprawdzenia", "other": "{count} rzeczy do sprawdzenia" },
+    "missing-entry": "„{at}” uzupełnia wpis, którego już nie ma. Uzupełnienie zostaje zachowane. Wybierz inny wpis albo usuń uzupełnienie.",
+    "missing-source": "„{at}” wskazuje źródło, którego już nie ma. Wybierz źródło jeszcze raz.",
+    "base-missing": "Nie można otworzyć Lexicon „{of}”, na którym leży ten. Twoje uzupełnienia zostają zachowane, ale nie da się ich pokazać przy wpisach.",
+    "base-changed": "Wpis „{target}” w „{of}” zmienił się od czasu, gdy dodano do niego „{at}”. Sprawdź, czy uzupełnienie nadal pasuje.",
+    "long-definition": "Definicja „{at}” jest długa ({length} znaków). Jest zapisana; krótsza byłaby lepsza.",
+    "open": "Otwórz",
+    "fits": "Nadal pasuje"
+  },
+  "start": {
+    "title": "Zacznij od gotowych rodzajów",
+    "what": "Pojęcie, osoba, miejsce, wydarzenie i myśl, każdy ze swoimi polami. Potem możesz je przemianować i zmienić jak wszystkie rodzaje.",
+    "add": "Dodaj te rodzaje",
+    "added": "Rodzaje są dodane.",
+    "check": "Z rodzajami: pojęcie, osoba, miejsce, wydarzenie i myśl",
+    "on": "Leży na",
+    "onNothing": "niczym, stoi samodzielnie",
+    "onHint": "Pokazuje wtedy wszystko z Lexicon poniżej i może do niego dodawać. Lexicon poniżej się nie zmienia."
+  }
+}

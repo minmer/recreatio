@@ -223,7 +223,6 @@
     "inStructureColon": "W strukturze:"
   },
   "sel": {
-    "checkingLinks": "Sprawdzanie linków z innych światów…",
     "removeAsk": {
       "one": "Usunąć {count} wpis?",
       "few": "Usunąć {count} wpisy?",

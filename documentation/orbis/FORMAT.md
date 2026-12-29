@@ -7,6 +7,7 @@ refused by name (`height`, `position`, `reach`).
 ```jsonc
 { "format": "recreatio/orbis-world", "version": 1, "part": "orbis", "collection": "physics", "state": 12,
   "world": { "title": "Physics", "language": "en", "audience": "…", "viewpoint": "…",
+             "spacing": { "first": 1440, "growth": 5, "locked": false },
              "shelves": [ { "name": "lex", "part": "lexicon", "library": "<id>" } ] },
   "regions": [ { "name": "mechanics", "title": "Mechanics", "question": "Why do things move?", "in": null } ],
   "remove": { "regions": ["old-region"] } }
@@ -38,6 +39,8 @@ refused by name (`height`, `position`, `reach`).
 - **Partial documents:** a field or a list item that is not named stays. A list that is named adds and changes by `name`; the items
   named take the places they had among each other, in the order of the document: one item named alone stays where it is. New items stand behind
   the item named before them; named before any existing one, right before the first existing item named; otherwise at the end. Only `remove` deletes. `was` beside `name` renames.
+- **Shelves:** `library` may be left out or be the placeholder `00000000-0000-4000-8000-000000000000`: a collection chosen already stays, otherwise the import warns and somebody chooses it on the author's page under "Shelves".
+- **Repetition intervals (`spacing`):** what the author suggests to the learners. `first` in minutes (1 to 52,560,000), `growth` from 1 to 1,000,000, both required; `locked`: the learners cannot choose others, left out it stays as it is. `null` takes the suggestion away; without one the app's hold (15 minutes, × 3). A change computes all repetitions anew; no answer is lost.
 - **`state`** is what the export wrote. If the content is newer, the import warns and names what changed since; it still can be saved.
 - **The same document twice** changes nothing the second time: nothing is written, not even `state`.
 - **Export** writes the same documents, readable as a whole, one region with its towers or one tower; export → import changes nothing.
@@ -45,4 +48,4 @@ refused by name (`height`, `position`, `reach`).
 
 Checked over the whole stack before anything is saved: circles in prerequisites and in covers, missing targets, groups without an
 independent question, incomplete entrances (no slides at all; no entrance), towers without a group, share outside 1 to 100, mistakes that
-name no existing wrong answer, losses for a group that is not direct. Each error: place (path in the document), reason, what to do.
+name no existing wrong answer, losses for a group that is not direct; in a world that everybody reads also a shelf, a base or a reference into something not everybody reads (D70). Each error: place (path in the document), reason, what to do.

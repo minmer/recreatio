@@ -10,11 +10,11 @@
 import { useState } from 'react';
 
 import { useT } from '../core/i18n';
-import { askText, toast } from '../ui/dialogs';
+import { toast } from '../ui/dialogs';
 import { typedValue } from './addForm';
 import { fieldsOf, valuesOf, type Entity, type FieldDef } from './schema';
 import { creatorFor, EntityPicker, useBusy, useCtx } from './ui';
-import { incomingLinksFor, incomingText } from './worldsImport';
+import { askBeforeGone } from '../refs/BuildsOnThis';
 
 type FieldMode = 'add' | 'set' | 'remove' | 'clear';
 
@@ -62,7 +62,7 @@ export function SelectionBar({ ids, total, onAll, onClear, onKept }: {
   onKept: (kept: ReadonlySet<string>) => void;
 }) {
   const t = useT();
-  const { lib, writes, me } = useCtx();
+  const { lib, writes } = useCtx();
   const { busy, failed, run } = useBusy();
   const [open, setOpen] = useState<'field' | 'collection' | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -74,17 +74,13 @@ export function SelectionBar({ ids, total, onAll, onClear, onKept }: {
     const gone = new Set(own.map((e) => e.id));
     const pointing = new Set(own.flatMap((e) => lib.backlinks(e.id).map((b) => b.from)).filter((id) => !gone.has(id)));
     const foreign = n - own.length;
-    /* 2026-11-05 (Prompt 24) — was andere Bazy darauf zeigen lassen ("@@…"): gesucht, solange es noch da ist; blockiert nichts. */
-    if (me !== null && own.length > 0) setProgress(t('cogitaViews.sel.checkingLinks'));
-    const outside = me === null || own.length === 0 ? '' : incomingText(await incomingLinksFor(me, lib, gone).catch(() => []));
-    setProgress(null);
     const asked = [
       t('cogitaViews.sel.removeAsk', { count: own.length }),
       pointing.size > 0 ? t('cogitaViews.sel.pointing', { count: pointing.size }) : '',
-      foreign > 0 ? t('cogitaViews.sel.foreign', { count: foreign }) : '',
-      outside
+      foreign > 0 ? t('cogitaViews.sel.foreign', { count: foreign }) : ''
     ].filter(Boolean).join(' ');
-    if (own.length === 0 || !(await askText(asked))) return;
+    /* 2026-12-29 — whatever builds on them, in every part (`refs/`). */
+    if (own.length === 0 || !(await askBeforeGone(asked, [...gone]))) return;
     let done = 0;
     try {
       for (const e of own) {

@@ -22,7 +22,9 @@ import { PhoneBar } from './PhoneBar';
 import { StudiumItems } from './StudiumItems';
 import { UpdateBar } from './UpdateBar';
 import { useUpdateSearch } from './updateSearch';
-import { partPath, tilesPath, viewPath, type Spot, type View } from '../routes';
+import { isPart, partPath, tilesPath, viewPath, type Spot, type View } from '../routes';
+import { HeldBar } from '../importPage/HeldBar';
+import { IMPORT_ADDRESS } from '../importPage/held';
 import { useOrbisOn } from '../orbis/flag';
 import { SEARCH_EVENT, SearchPalette } from './SearchPalette';
 import type { Who } from '../core/session';
@@ -279,6 +281,10 @@ export function WorkspaceFrame({ who, spot, onSignOut, cut = false, children }: 
           <span className="wk-bar-fill" />
           <div className="wk-top-menu" ref={setSlot} />
           <NowPlayingBar />
+          {/* On the start page of every part: "More", with the one import page. */}
+          {spot.kind === 'view' && isPart(spot.view) && spot.trail.length === 0 && (
+            <MenuButton label={t('importPage.partMore')} className="wk-bar-btn" items={[{ label: t('importPage.title'), icon: 'upload', onSelect: () => { window.location.hash = IMPORT_ADDRESS.slice(1); } }]} />
+          )}
           {cut && <a className="wk-bar-cut" role="status" href={viewPath('learn', 'bez-sieci')} title={t('shell.frame.cutTitle')}>{t('shell.alone.state.cut')}</a>}
           <button type="button" className="wk-bar-btn is-phone" aria-label={t('common.search')} onClick={openSearch}><Icon name="search" /></button>
           <NotifyBell who={who} />
@@ -287,6 +293,7 @@ export function WorkspaceFrame({ who, spot, onSignOut, cut = false, children }: 
           <HeaderSlotContext.Provider value={slot}>
             <UpdateBar />
             <HeldLinkBar who={who} />
+            <HeldBar />
             <Crumbs spot={spot} />
             <ViewGuard>{children}</ViewGuard>
           </HeaderSlotContext.Provider>

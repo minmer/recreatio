@@ -5,6 +5,7 @@
 
 import { t } from '../../core/i18n';
 import type { Change } from '../content/change';
+import type { ReachFile } from '../content/content';
 import type { TowerId } from '../core/types';
 import { connectingWarnings } from '../questions/connecting';
 import type { Building } from '../world/uses';
@@ -16,7 +17,7 @@ import type { DocKind } from './formats';
 import { recogniseAll } from './recognise';
 import { readDocument, type Doc } from './shape';
 import { changedSince, type Since } from './since';
-import { Unread, type PlanState } from './state';
+import { hiddenFrom, Unread, type PlanState } from './state';
 import { findUsers } from './used';
 import { stackErrors, write, type Written } from './write';
 
@@ -34,6 +35,8 @@ export interface Plan {
   readonly since: ReadonlyMap<number, Since>;
   /** What layers above build on things that go; `null`: nobody looked. */
   readonly above: readonly Building[] | null;
+  /** Regions and towers this import deletes, by id: whoever saves is asked once more. */
+  readonly gone?: { readonly regions: readonly string[]; readonly towers: readonly string[] };
   /** Checked without the stored world: what the documents name and nobody could see. */
   readonly unseen: readonly string[];
 }
@@ -63,6 +66,7 @@ export async function plan(documents: readonly unknown[], state: PlanState, opti
   });
   const L = state.world.id;
   if (state.world.problems.some((p) => p.code === 'base-missing' && p.layer === L)) { report.error(0, '', 'baseMissing'); return done({}); }
+  for (const below of state.world.layers) if (below.id !== L && hiddenFrom(state, below.id)) report.error(0, '', 'hiddenBase', { name: below.world.handle });
   if (docs.length === 0 || report.errors.some((e) => e.path === 'collection')) return done({});
 
   try {
@@ -85,7 +89,7 @@ export async function plan(documents: readonly unknown[], state: PlanState, opti
     if (gone > 0) report.warn(0, '', 'oldProblems', { count: gone });
     const { write: entries, remove, files } = written;
     return done({
-      changes: changes.list, above, since, change: report.errors.length > 0 || unseen !== null ? null : { what: whatOf(changes.list), write: entries, ...(remove.length === 0 ? {} : { remove }), files }
+      changes: changes.list, above, since, gone: { regions: a.targets.filter((x) => x.what === 'region').map((x) => x.id), towers: a.targets.filter((x) => x.what === 'tower').map((x) => x.id) }, change: report.errors.length > 0 || unseen !== null ? null : { what: whatOf(changes.list), write: entries, ...(remove.length === 0 ? {} : { remove }), files }
     });
   } catch (e) {
     if (!(e instanceof Unread)) throw e;
@@ -128,13 +132,18 @@ function whatOf(changes: readonly PlanChange[]): string {
 
 async function aboutQuestions(a: Apply, written: Written | null): Promise<void> {
   const { model, places, report, world } = a;
+  const lists = new Map<string, ReachFile['reach'] | undefined>();
+  const listsOf = (region: string): ReachFile['reach'] | undefined => {
+    if (!lists.has(region)) { const file = written?.derived.reach.get(region); lists.set(region, file == null ? undefined : (JSON.parse(file) as ReachFile).reach); }
+    return lists.get(region);
+  };
   for (const id of a.towers.keys()) {
     const region = model.world.towers.get(id)?.region ?? model.home.get(id);
     for (const q of (await model.content(id)).questions) {
       const key = model.isOwn(id) ? `${id}?${q.n}` : `${id}?${model.L}:${q.n}`;
       const at = places.get(key);
       if (at === undefined || report.has(at.doc, at.path)) continue;
-      const reach = region === undefined ? undefined : written?.derived.reach.get(region)?.reach[key];
+      const reach = region === undefined ? undefined : listsOf(region)?.[key];
       for (const w of connectingWarnings(q, world.language, reach?.map(([group, share]) => ({ group, share })))) report.warn(at.doc, at.path, w.code, w.values);
     }
   }

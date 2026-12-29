@@ -1,0 +1,397 @@
+{
+  "format": "recreatio.cogita.schema",
+  "version": 1,
+  "name": "Lexicon: pojęcie, osoba, miejsce, wydarzenie, myśl",
+  "kinds": [
+    {
+      "ref": "@lexicon/term",
+      "name": "Lexicon: pojęcie",
+      "label": "{name}",
+      "tells": "field",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Nazwa",
+          "type": "line",
+          "role": "name",
+          "says": "Samo słowo lub nazwa, w formie podstawowej."
+        },
+        {
+          "key": "definition",
+          "label": "Definicja",
+          "type": "text",
+          "role": "definition",
+          "says": "Krótko i dokładnie, najwyżej dwa, trzy zdania. Obowiązuje wszędzie: bez wzmianki o lekcji, kursie czy rozdziale. Długie wyjaśnienie należy do wieży w Orbis."
+        },
+        {
+          "key": "forms",
+          "label": "Inne formy",
+          "type": "line",
+          "multi": true,
+          "role": "forms",
+          "says": "Inne pisownie, skróty i formy, po jednej w wierszu."
+        },
+        {
+          "key": "field",
+          "label": "Dziedzina",
+          "type": "line",
+          "says": "Gdzie słowo ma to znaczenie, np. fizyka, prawo, liturgia. Odróżnia słowa, które wyglądają tak samo."
+        },
+        {
+          "key": "broader",
+          "label": "Pojęcie szersze",
+          "type": "ref",
+          "to": [
+            "@lexicon/term"
+          ],
+          "inverse": "Pojęcia węższe",
+          "says": "Ogólniejsze pojęcie, do którego to należy."
+        },
+        {
+          "key": "related",
+          "label": "Powiązane z",
+          "type": "ref",
+          "multi": true,
+          "symmetric": true,
+          "to": [
+            "@lexicon/term"
+          ],
+          "says": "Wpisy, które warto znać obok tego."
+        },
+        {
+          "key": "sources",
+          "label": "Źródła",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "says": "Dzieła lub cytaty z Bibliotheca, każde z dokładnym miejscem."
+        }
+      ]
+    },
+    {
+      "ref": "@lexicon/person",
+      "name": "Lexicon: osoba",
+      "label": "{name}",
+      "tells": "definition",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Nazwa",
+          "type": "line",
+          "role": "name",
+          "says": "Samo słowo lub nazwa, w formie podstawowej."
+        },
+        {
+          "key": "definition",
+          "label": "Kto to jest",
+          "type": "text",
+          "role": "definition",
+          "says": "Najwyżej dwa, trzy zdania: kto to jest i z czego jest znany. Prawdziwe wszędzie, także poza kursem."
+        },
+        {
+          "key": "forms",
+          "label": "Inne formy",
+          "type": "line",
+          "multi": true,
+          "role": "forms",
+          "says": "Inne pisownie, skróty i formy, po jednej w wierszu."
+        },
+        {
+          "key": "born",
+          "label": "Urodzenie",
+          "type": "date",
+          "uncertain": true,
+          "says": "Rok, miesiąc albo dzień; także niepewny."
+        },
+        {
+          "key": "died",
+          "label": "Śmierć",
+          "type": "date",
+          "uncertain": true,
+          "says": "Rok, miesiąc albo dzień; także niepewny."
+        },
+        {
+          "key": "related",
+          "label": "Powiązane z",
+          "type": "ref",
+          "multi": true,
+          "symmetric": true,
+          "says": "Wpisy, które warto znać obok tego."
+        },
+        {
+          "key": "sources",
+          "label": "Źródła",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "says": "Dzieła lub cytaty z Bibliotheca, każde z dokładnym miejscem."
+        }
+      ]
+    },
+    {
+      "ref": "@lexicon/place",
+      "name": "Lexicon: miejsce",
+      "label": "{name}",
+      "tells": "definition",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Nazwa",
+          "type": "line",
+          "role": "name",
+          "says": "Samo słowo lub nazwa, w formie podstawowej."
+        },
+        {
+          "key": "definition",
+          "label": "Co to jest",
+          "type": "text",
+          "role": "definition",
+          "says": "Najwyżej dwa, trzy zdania: co to za miejsce i dlaczego jest ważne. Prawdziwe wszędzie, także poza kursem."
+        },
+        {
+          "key": "forms",
+          "label": "Inne formy",
+          "type": "line",
+          "multi": true,
+          "role": "forms",
+          "says": "Inne pisownie, skróty i formy, po jednej w wierszu."
+        },
+        {
+          "key": "position",
+          "label": "Na mapie",
+          "type": "geo",
+          "says": "Gdzie leży."
+        },
+        {
+          "key": "liesIn",
+          "label": "Leży w",
+          "type": "ref",
+          "to": [
+            "@lexicon/place"
+          ],
+          "inverse": "Miejsca w nim",
+          "says": "Większe miejsce, do którego to należy."
+        },
+        {
+          "key": "sources",
+          "label": "Źródła",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "says": "Dzieła lub cytaty z Bibliotheca, każde z dokładnym miejscem."
+        }
+      ]
+    },
+    {
+      "ref": "@lexicon/event",
+      "name": "Lexicon: wydarzenie",
+      "label": "{name}",
+      "tells": "when",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Nazwa",
+          "type": "line",
+          "role": "name",
+          "says": "Samo słowo lub nazwa, w formie podstawowej."
+        },
+        {
+          "key": "definition",
+          "label": "Co się stało",
+          "type": "text",
+          "role": "definition",
+          "says": "Najwyżej dwa, trzy zdania: co się stało i co z tego wynikło. Prawdziwe wszędzie, także poza kursem."
+        },
+        {
+          "key": "when",
+          "label": "Kiedy",
+          "type": "range",
+          "rangeOf": "date",
+          "says": "Od kiedy do kiedy; wystarczy jeden dzień albo rok."
+        },
+        {
+          "key": "where",
+          "label": "Gdzie",
+          "type": "ref",
+          "to": [
+            "@lexicon/place"
+          ],
+          "inverse": "Co się tu wydarzyło",
+          "says": "Miejsce."
+        },
+        {
+          "key": "people",
+          "label": "Kto brał udział",
+          "type": "ref",
+          "to": [
+            "@lexicon/person"
+          ],
+          "multi": true,
+          "inverse": "Udział w",
+          "says": "Osoby, które brały udział."
+        },
+        {
+          "key": "related",
+          "label": "Powiązane z",
+          "type": "ref",
+          "multi": true,
+          "symmetric": true,
+          "says": "Wpisy, które warto znać obok tego."
+        },
+        {
+          "key": "sources",
+          "label": "Źródła",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "says": "Dzieła lub cytaty z Bibliotheca, każde z dokładnym miejscem."
+        }
+      ]
+    },
+    {
+      "ref": "@lexicon/thought",
+      "name": "Lexicon: myśl",
+      "label": "{statement}",
+      "fields": [
+        {
+          "key": "statement",
+          "label": "Twierdzenie",
+          "type": "text",
+          "says": "Jedno twierdzenie w jednym zdaniu, które może być prawdziwe albo fałszywe. Dwa twierdzenia to dwie myśli."
+        },
+        {
+          "key": "supports",
+          "label": "Źródła, które ją popierają",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Popiera myśl",
+          "says": "Dzieła lub cytaty z Bibliotheca, które przemawiają za twierdzeniem, każde z dokładnym miejscem."
+        },
+        {
+          "key": "contradicts",
+          "label": "Źródła, które jej przeczą",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Przeczy myśli",
+          "says": "Dzieła lub cytaty z Bibliotheca, które przemawiają przeciw twierdzeniu, każde z dokładnym miejscem."
+        },
+        {
+          "key": "explains",
+          "label": "Źródła, które ją wyjaśniają",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Wyjaśnia myśl",
+          "says": "Dzieła lub cytaty z Bibliotheca, które wyjaśniają twierdzenie, ale go nie rozstrzygają, każde z dokładnym miejscem."
+        },
+        {
+          "key": "related",
+          "label": "Powiązane z",
+          "type": "ref",
+          "multi": true,
+          "symmetric": true,
+          "says": "Wpisy, które warto znać obok tego."
+        }
+      ]
+    },
+    {
+      "ref": "@lexicon/addition",
+      "name": "Lexicon: uzupełnienie",
+      "label": "{of}",
+      "tells": "text",
+      "fields": [
+        {
+          "key": "of",
+          "label": "Uzupełnia",
+          "type": "ref",
+          "inverse": "Uzupełnienia",
+          "says": "Wpis w Lexicon poniżej, do którego to należy."
+        },
+        {
+          "key": "text",
+          "label": "Tekst",
+          "type": "markup",
+          "role": "text",
+          "says": "Co chcesz dodać do wpisu. Wpis poniżej zostaje taki, jaki jest."
+        },
+        {
+          "key": "supports",
+          "label": "Źródła, które ją popierają",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Popiera myśl",
+          "says": "Dzieła lub cytaty z Bibliotheca, które przemawiają za twierdzeniem, każde z dokładnym miejscem."
+        },
+        {
+          "key": "contradicts",
+          "label": "Źródła, które jej przeczą",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Przeczy myśli",
+          "says": "Dzieła lub cytaty z Bibliotheca, które przemawiają przeciw twierdzeniu, każde z dokładnym miejscem."
+        },
+        {
+          "key": "explains",
+          "label": "Źródła, które ją wyjaśniają",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Wyjaśnia myśl",
+          "says": "Dzieła lub cytaty z Bibliotheca, które wyjaśniają twierdzenie, ale go nie rozstrzygają, każde z dokładnym miejscem."
+        },
+        {
+          "key": "forms",
+          "label": "Dalsze nazwy",
+          "type": "line",
+          "multi": true,
+          "role": "forms",
+          "says": "Inne słowa, pod którymi ten wpis ma się tu znajdować."
+        }
+      ]
+    }
+  ]
+}

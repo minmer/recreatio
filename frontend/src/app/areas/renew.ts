@@ -71,6 +71,8 @@ export const daysLeft = (iso: string): number => Math.floor((Date.parse(iso) - D
 
 /** Die fälligen Zertifikate eines Bereichs neu unterschreiben. Gibt zurück, wie viele es waren. */
 export async function renewArea(ring: Ring, areaId: string): Promise<number> {
+  /* 2026-12-29 — links for assistants whose key is older than the area's are renewed with it (`AiAccess.Renew.cs`). */
+  await import('../aiAccess/aiAccess').then((m) => m.refreshAiAccess(ring, areaId)).catch(() => undefined);
   const { issuerRoleId, due } = await loadRenewals(areaId);
   if (due.length === 0) return 0;
   const renewals = [];

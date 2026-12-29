@@ -95,7 +95,7 @@ export async function readFile(access: Access, ref: FileRef, hint = access.nameE
   try { came = await access.file(ref.file); } catch (e) {
     return e instanceof Unreachable ? fault('offline') : fault('refused', e instanceof Error ? e.message : '');
   }
-  if (typeof came === 'number') return came === 404 || came === 410 ? fault('fileMissing') : came >= 500 ? fault('offline') : fault('noAccess');
+  if (typeof came === 'number') return came === 404 || came === 410 ? fault('fileMissing') : came >= 500 ? fault('offline') : fault(came === 401 ? 'signedOut' : 'noAccess');
   const read = await opened(access, ref, came, hint);
   if (!('text' in read)) return fault(read.code);
   void keepFile(ref.file, came.bytes, came.epoch).catch(() => undefined);

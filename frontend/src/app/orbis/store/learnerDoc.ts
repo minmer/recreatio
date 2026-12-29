@@ -8,7 +8,9 @@
  */
 
 import { allPages, holderKey, holderOnly, loadOwnBatches, openForHolder, openOwn, postBatches, sealBatch, sealForHolder, type Holder } from '../../cogita/learn';
-import { idbDelete, idbGet, idbKeys, idbPut } from '../../core/idb';
+import { idbDelete, idbGet, idbKeys, idbPut, idbUpdate } from '../../core/idb';
+import type { Spacing } from '../../cogita/knowness';
+import { readSpacing } from '../../cogita/spacing';
 import { isObject } from '../../core/jsonKit';
 import { WorkspaceError } from '../../core/session';
 import type { LayerId } from '../core/types';
@@ -21,8 +23,10 @@ export interface Doc {
   /** Bridge → when it was first seen. */
   readonly seen: Readonly<Record<string, number>>;
   readonly place: { readonly at: number; readonly text: string } | null;
+  /** How far apart repetitions lie in this world; `own: null`: as the author or the app has it. */
+  readonly spacing: { readonly at: number; readonly own: Spacing | null };
 }
-const EMPTY: Doc = { goals: { at: 0, list: [] }, seen: {}, place: null };
+const EMPTY: Doc = { goals: { at: 0, list: [] }, seen: {}, place: null, spacing: { at: 0, own: null } };
 const GOALS_MAX = 200;
 const PLACE_MAX = 4000;
 
@@ -33,7 +37,8 @@ function readDoc(raw: unknown): Doc | null {
   const place = isObject(raw.place) && finite(raw.place.at) && text(raw.place.text) !== '' ? { at: raw.place.at, text: text(raw.place.text) } : null;
   return {
     goals: goals === null ? EMPTY.goals : { at: goals.at as number, list: list.slice(0, GOALS_MAX).map((g) => ({ kind: g.kind, id: g.id })) },
-    seen: isObject(raw.seen) ? Object.fromEntries(Object.entries(raw.seen).filter((e): e is [string, number] => finite(e[1]))) : {}, place
+    seen: isObject(raw.seen) ? Object.fromEntries(Object.entries(raw.seen).filter((e): e is [string, number] => finite(e[1]))) : {}, place,
+    spacing: isObject(raw.spacing) && finite(raw.spacing.at) ? { at: raw.spacing.at, own: readSpacing(raw.spacing.own) ?? null } : EMPTY.spacing
   };
 }
 
@@ -42,9 +47,9 @@ export function mergeDocs(a: Doc, b: Doc): Doc {
   const later = <X extends { readonly at: number }>(x: X, y: X): X => (x.at > y.at || (x.at === y.at && JSON.stringify(x) >= JSON.stringify(y)) ? x : y);
   const seen: Record<string, number> = { ...a.seen };
   for (const [id, at] of Object.entries(b.seen)) seen[id] = Math.min(at, seen[id] ?? Infinity);
-  return { goals: later(a.goals, b.goals), seen, place: a.place === null ? b.place : b.place === null ? a.place : later(a.place, b.place) };
+  return { goals: later(a.goals, b.goals), seen, place: a.place === null ? b.place : b.place === null ? a.place : later(a.place, b.place), spacing: later(a.spacing, b.spacing) };
 }
-const signOf = (d: Doc): string => JSON.stringify([d.goals, Object.entries(d.seen).sort((x, y) => (x[0] < y[0] ? -1 : 1)), d.place]);
+const signOf = (d: Doc): string => JSON.stringify([d.goals, Object.entries(d.seen).sort((x, y) => (x[0] < y[0] ? -1 : 1)), d.place, d.spacing]);
 
 const HERE = 'orbis-doc:';
 const keyOf = (world: LayerId, holder: Holder): string => `${HERE}${world}:${holderKey(holder)}`;
@@ -93,6 +98,7 @@ export class LearnerDoc {
 
   setGoals(list: readonly DocGoal[], at: number): void { this.change({ ...this.doc, goals: { at, list: list.slice(0, GOALS_MAX).map(({ kind, id }) => ({ kind, id })) } }, SOON); }
   setSeen(bridge: string, at: number): void { if (this.doc.seen[bridge] === undefined) this.change({ ...this.doc, seen: { ...this.doc.seen, [bridge]: at } }, SOON); }
+  setSpacing(own: Spacing | null, at: number): void { this.change({ ...this.doc, spacing: { at, own } }, SOON); }
   setPlace(place: string, at: number): void {
     if (place.length <= PLACE_MAX && place !== this.doc.place?.text) this.change({ ...this.doc, place: place === '' ? null : { at, text: place } }, PLACE_EVERY);
   }
@@ -117,9 +123,18 @@ export class LearnerDoc {
   private async send(): Promise<boolean> {
     const { holder } = this;
     if (signOf(this.doc) === signOf(EMPTY)) return true;
-    const keep = async (): Promise<unknown> => idbPut('progress', keyOf(this.world, holder), await sealForHolder(holder, this.world, JSON.stringify({ orbis: 1, ...this.doc })));
+    const text = (): Promise<string> => sealForHolder(holder, this.world, JSON.stringify({ orbis: 1, ...this.doc }));
+    if (holder.kind === 'local') {
+      /* Nobody else unites what two tabs wrote. */
+      const mine = await text(), start = mine.slice(0, mine.indexOf('{'));
+      await idbUpdate('progress', keyOf(this.world, holder), (had) => {
+        try { const other = typeof had === 'string' && had.startsWith(start) ? readDoc(JSON.parse(had.slice(start.length))) : null; if (other !== null) return `${start}${JSON.stringify({ orbis: 1, ...mergeDocs(this.doc, other) })}`; } catch { /* damaged */ }
+        return mine;
+      });
+      return true;
+    }
+    const keep = async (): Promise<unknown> => idbPut('progress', keyOf(this.world, holder), await text());
     await keep();
-    if (holder.kind === 'local') return true;
     if (signOf(this.doc) === this.sent) return true;
     if (!await this.pull()) return false;
     const mine = signOf(this.doc);

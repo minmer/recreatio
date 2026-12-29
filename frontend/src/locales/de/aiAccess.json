@@ -1,6 +1,6 @@
 {
   "title": "KI-Zugang",
-  "lede": "Assistenten wie ChatGPT oder Claude, die du mit Recreatio verbunden hast (MCP), lesen die Bereiche ihrer Verbindung — nur lesen: Bibliotheca, Scriptorium, Wissensbasen und Cantorium (eine Zusammenfassung seiner Sitzungen, nie Audio) sowie die Seiten des Bereichs (Seiten mit Zugang, die an den Bereich gebunden sind, und öffentliche Seiten, für die der Bereich verantwortlich ist; versiegelte Seiten nur mit ihrer Adresse). Hier fügst du Bereiche hinzu, verlängerst oder entfernst sie.",
+  "lede": "Assistenten wie ChatGPT oder Claude, die du mit Recreatio verbunden hast (MCP), lesen die Bereiche ihrer Verbindung — nur lesen: Bibliotheca, Scriptorium, Wissensbasen, Orbis-Welten und Cantorium (eine Zusammenfassung seiner Sitzungen, nie Audio) sowie die Seiten des Bereichs (Seiten mit Zugang, die an den Bereich gebunden sind, und öffentliche Seiten, für die der Bereich verantwortlich ist; versiegelte Seiten nur mit ihrer Adresse). Hier fügst du Bereiche hinzu, verlängerst oder entfernst sie.",
   "onlyYou": "Nur du",
   "manage": "KI-Verbindungen verwalten",
   "manageHint": "Schon einen Assistenten verbunden? Füge diesen Bereich seiner Verbindung hinzu, ohne dich neu anzumelden:",
@@ -13,7 +13,7 @@
     "server": "Serveradresse für den Assistenten:",
     "noReconnect": "Einen Bereich hinzufügen, verlängern oder entfernen braucht keine neue Anmeldung: der Assistent sieht die Änderung bei seinem nächsten Aufruf (list_collections).",
     "reconnect": "Neu anmelden musst du dich vom Assistenten aus nur für einen neuen Assistenten, eine ältere Verbindung oder eine widerrufene oder abgelaufene Verbindung.",
-    "readOnly": "Immer nur lesen: der Assistent kann die Sammlungen seiner Bereiche durchsuchen und lesen. Er kann nichts ändern und sieht nie Lernstände, Antworten, Chats, Formulare oder Kalender."
+    "readOnly": "Der Assistent durchsucht und liest die Sammlungen seiner Bereiche und ändert darin nichts. Er sieht nie Lernstände, Antworten, Chats, Formulare oder Kalender. Nur wo du es erlaubst, führt er auch das Prüfprotokoll: Notizen darüber, was er geprüft hat, nie eine Änderung am Inhalt."
   },
   "connection": {
     "until": "aktiv bis {date}",
@@ -49,7 +49,8 @@
     "writing": "Scriptorium",
     "knowledge": "Wissensbasis",
     "liturgy": "Liturgie",
-    "studio": "Cantorium"
+    "studio": "Cantorium",
+    "orbis": "Orbis"
   },
   "days": {
     "30": "einen Monat",
@@ -125,7 +126,7 @@
     "snapshots": "Abschriften werden vorbereitet… {done}/{total}",
     "title": "Mit einem KI-Assistenten verbinden",
     "lede": "<b>{client}</b> möchte ausgewählte Sammlungen von Recreatio lesen — nur lesen. Nach der Zustimmung kehrst du zu <b>{host}</b> zurück.",
-    "note": "Der Assistent bekommt nur die unten angehakten Zugangslinks für KI: er liest ihre Bibliothek, ihr Scriptorium, ihre Wissensbasen und ihr Cantorium, nichts darüber hinaus, und ändert nichts. Was er liest, geht an seinen Anbieter. Du trennst ihn, indem du den Link löschst (Bereich → Zugang → Zugang für KI) — das wirkt sofort.",
+    "note": "Der Assistent bekommt nur die unten angehakten Zugangslinks für KI: er liest ihre Bibliothek, ihr Scriptorium, ihre Wissensbasen, Orbis-Welten und ihr Cantorium, nichts darüber hinaus, und ändert nichts. Was er liest, geht an seinen Anbieter. Du trennst ihn, indem du den Link löschst (Bereich → Zugang → Zugang für KI) — das wirkt sofort.",
     "unlockWhy": "Links öffnen sich nur bei dir — gib dein Passwort ein.",
     "noAreas": "Du führst keinen Bereich mit Bibliothek, Scriptorium, Wissensbasis oder Cantorium.",
     "areas": "Bereiche",
@@ -154,7 +155,7 @@
     "createLinkShort": "Link erstellen",
     "creating": "Link wird erstellt…",
     "title": "Zugang für KI",
-    "lead": "Ein Link nur zum Lesen: ein KI-Assistent (ChatGPT, Claude…) liest darüber die ausgewählten Sammlungen dieses Bereichs — Bibliothek, Scriptorium, Wissensbasen, Cantorium — und nichts darüber hinaus. Er ändert nichts. Was er liest, geht an seinen Anbieter.",
+    "lead": "Ein Link nur zum Lesen: ein KI-Assistent (ChatGPT, Claude…) liest darüber die ausgewählten Sammlungen dieses Bereichs — Bibliothek, Scriptorium, Wissensbasen, Orbis-Welten, Cantorium — und nichts darüber hinaus. Er ändert nichts. Was er liest, geht an seinen Anbieter.",
     "mcpBefore": "Dauerhaft in ChatGPT (oder einem anderen Assistenten mit MCP): füge einen eigenen MCP-Server",
     "mcpAfter": "mit OAuth-Anmeldung hinzu. Beim Verbinden meldest du dich bei Recreatio an und wählst, welche dieser Links der Assistent bekommt.",
     "unavailable": "Zugang für KI ist gerade nicht verfügbar — versuche es später.",
@@ -219,8 +220,10 @@
       "loading": "{name}: lade Texte, Teil {done}/{total}",
       "cutting": "{name}: teile {count} Texte in Stücke",
       "pieces": "{name}: lade Textstücke hoch {done}/{total}",
-      "index": "{name}: speichere das Verzeichnis"
-    }
+      "index": "{name}: speichere das Verzeichnis",
+      "regions": "Orbis: lese Regionen {done}/{total}"
+    },
+    "waitsKey": "Jemand hat diesen Bereich verlassen. Der Assistent liest weiter, was er hatte, bekommt aber nichts Neues, und das Prüfprotokoll wartet, bis jemand, der den Bereich leitet, die App öffnet: Dann wird der Schlüssel von selbst erneuert."
   },
   "snap": {
     "notInAccess": "Diese Sammlung gehört nicht zu diesem Zugang.",
@@ -267,5 +270,22 @@
       "other": "{count} Sammlungen seither geändert"
     },
     "open": "KI-Zugang"
+  },
+  "review": {
+    "tick": "Darf auch das Prüfprotokoll führen",
+    "hint": "Der Assistent schreibt dann auf, was er in diesem Bereich geprüft hat und was er fand, und reserviert, woran er arbeitet. Inhalte ändert er weiterhin nicht. Alle, die in diesem Bereich schreiben oder lesen, sehen diese Notizen. Du kannst das jederzeit unter Konto → Zugang für KI zurücknehmen. Er liest auch das ganze Prüfprotokoll mit den Namen und Nachrichten darin; was er liest, geht an seinen Anbieter.",
+    "on": "{client} darf jetzt das Prüfprotokoll von {area} führen.",
+    "off": "{client} darf das Prüfprotokoll von {area} nicht mehr führen.",
+    "saving": "Speichere…",
+    "preparing": "Bereite das Prüfprotokoll für den Assistenten vor…",
+    "later": "{client} darf prüfen, aber die Daten dafür konnten noch nicht vorbereitet werden ({reason}). Es wird erneut versucht, wenn eine Sammlung dieses Bereichs geöffnet wird."
+  },
+  "world": {
+    "alsoReads": "Assistenten mit Zugang zum ganzen Bereich lesen auch diese Welt: {list}.",
+    "links": {
+      "one": "{count} Zugangslink für KI",
+      "other": "{count} Zugangslinks für KI"
+    },
+    "known": "Verstanden"
   }
 }

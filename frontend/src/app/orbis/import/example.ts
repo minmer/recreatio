@@ -1,9 +1,10 @@
 /* i18n-ignore-file: the content of a small world, as an author would write it; English like the guide. */
 /**
  * ORBIS IMPORT — ONE SMALL COMPLETE WORLD in the three formats: for the import page, the format list and the guide. The three together are one
- * import without an error or a warning; `app-orbis-import-check.mjs` runs them.
+ * import without an error, with one warning (the Lexicon has to be chosen); `app-orbis-import-check.mjs` runs them.
  */
 
+import { NO_LIBRARY } from '../content/content';
 import { ORBIS_PART, ORBIS_VERSION, REGION_FORMAT, TOWER_FORMAT, WORLD_FORMAT } from './formats';
 
 const head = (format: string): Record<string, unknown> => ({ format, version: ORBIS_VERSION, part: ORBIS_PART, collection: 'motion' });
@@ -12,7 +13,7 @@ export const exampleWorld = (): Record<string, unknown> => ({
   ...head(WORLD_FORMAT),
   world: {
     title: 'Motion', language: 'en', audience: 'Grade 8, each alone; they know length, time and division.', viewpoint: 'Why things move, and why they stop.',
-    shelves: [{ name: 'lex', part: 'lexicon', library: '00000000-0000-4000-8000-000000000000' }]
+    shelves: [{ name: 'lex', part: 'lexicon', library: NO_LIBRARY }]
   },
   regions: [
     { name: 'mechanics', in: null, title: 'Mechanics', question: 'What makes things move?' },

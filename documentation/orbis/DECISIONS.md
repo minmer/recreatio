@@ -63,10 +63,22 @@ One line of reasoning each. **(P)** = the owner should confirm it. The proposals
 
 ## Review log and AI access
 
-- **D60 The review log has a key of its own**, one per epoch, sealed with the area key and, for a link that may review, in its snapshot. Records under the key of the single link would be lost with the link and unreadable for read-only members. Details: REVIEW-LOG.md.
+- **D60 The review log has a key of its own**, one per epoch, sealed with the area key and, for a link that may review, in a review part beside its snapshot. Records under the key of the single link would be lost with the link and unreadable for read-only members. Details: REVIEW-LOG.md.
 - **D61 Reservations by blind label:** the service sees an HMAC of the target, grants it once and learns nothing about the content.
 - **D62 Reservations run out** (48 hours, waiting for import 30 days), so a broken agent never blocks an area for ever. (P)
 - **D63 Agents read Orbis in the same JSON they write**, region by region, through one new read tool; all present tools stay unchanged.
+- **D64 A link gets a new key C after somebody left.** The weakness (since 0126, all snapshots): C lies under the area key of the epoch in
+  which the link was made and was never changed. Whoever left while holding that area key can open C, and with C every snapshot and text
+  made LATER, if they get at the stored bytes (a copy of the database; the service itself gives them nothing). The smallest safe fix, built:
+  no upload under a C older than the area's epoch; the first leader who opens the app wraps a new C under the same link secret; the old C is
+  kept for reading until everything is made anew. Existing connections go on without any step, because their secret does not change. It is not
+  a full answer for somebody who led the area and copied the link: for them the link is made anew. And today no code raises the epoch of
+  an area, so the rule waits for the day when leaving changes the area key; until then the weakness is the same for the content itself.
+- **D65 Nothing of a tool call reaches the log of the service**, in code and not by a setting: the library that runs the tools writes the
+  message of every expected refusal, and those repeat the caller's words. The price: a fault is looked up by its kind and trace number only.
+- **D66 A check without the fingerprint of what was read is not taken.** Otherwise an old reading would count as a check of the new content.
+- **D67 The service is not told which layer builds on which Lexicon.** The browser keeps the list sealed and asks for the marks separately.
+  The mark of a review part therefore carries only a digest. (P)
 
 ## Working
 
@@ -75,3 +87,32 @@ One line of reasoning each. **(P)** = the owner should confirm it. The proposals
 **D70 Public things and hidden references.** Orbis and the new Lexicon kinds refuse a reference from something everybody reads into something not everybody reads. In all collections that exist today it is only a warning in the preview and beside the reference: refusing it would stop imports that work today, and nothing secret leaks by it (the visitor meets a closed door, not the content).
 
 **D71 The new formats appear in the AI access only when the switch goes.** Until then the lists of formats of the service stay as they are; the documents of Orbis are already recognised by the website.
+
+**D72 An unknown mistake never counts as right for winning**, however many groups share the loss. For a known mistake the author's loss per group holds: at most 10 percent is right for that group. How well a group is known stays as in the order (4.2). Otherwise one wrong answer to a question on 20 groups would win 20 groups.
+
+**D73 An answer on a tower's own learning path never wins this tower**, also not by finding again a moment that an earlier answer brought. And nothing is won by the moment while all groups of the tower are below 10 percent.
+
+**D74 Stored heights and covers hold for one state of every layer beneath**, not only of the next one. Learners compute what no longer holds themselves until the author has looked; they cannot store it, and waiting for the author would show wrong values. (P)
+
+**D75 The heights of such a world are computed while opening, the covers in the background.** Heights need only the skeletons (about 0.2 s for 100,000 towers), and a map that jumps later would be worse. (P)
+
+**D76 A win by the moment waits until the questions of all answers are known.** It is given then as of the last answer, if the tower still stands by it. A win can never be taken back, so it must not come from half of the answers.
+
+**D77 An older state of the service is a fault, not a new truth.** Whoever wrote on it would give out numbers a second time, and old answers would hang on new questions. After a real restore of the database somebody has to decide which state counts; Orbis does not do that by itself.
+
+**D78 Every entry names its collection inside its seal and must do so.** There were no real Orbis worlds yet, so nothing has to be read without it.
+
+**D79 Without an account answers lie unsealed in this browser**, as today: there is no key that would not lie beside them.
+
+**D80 A tower that has nothing left to ask does not fall and is not due.** Its value stays as it was won; it says "nothing to ask here any more".
+
+**D81 Removing a region** is refused like removing a tower when something outside still uses one of its towers; otherwise the first line of the preview says how many towers and questions go. What a document empties (`needs: []`, `covers: {}`) is shown as "removes", with the names.
+
+**D82 Knowledge bases that are no Lexicon keep every choice of today.** Section 6 of the order is about new references of the Lexicon and of Orbis. A Lexicon (only the ready-made kinds `lexicon/…`) is no longer offered a Scriptorium as a source, nor texts as the target of a field; every other base is, also a world that took the ready-made kinds beside its own. What a Lexicon names already stays.
+
+**D83 The language of a text is said, not guessed.** An import writes over a text only in the same language. For a new text the language of the document holds, then that of the base. A text that is already here has the language of its own mark, then the one its base sets; if nobody has said it, it counts only when its words leave no doubt, else it is kept as `und` beside the new one, with a warning. The language a document sets never says anything about texts that were here before.
+
+**D84 After a restored backup somebody decides, once.** A restored database is noticed because the world entry and the last save this device knows are asked for by name; asking only for what changed since would show nothing. Until somebody decides, learning goes on with the newer copy and nothing is saved, also not on a world above the layer concerned. Whoever may write sees how many towers and questions would be missing, can take the newer copy out as JSON first (regions that are not whole on the device are named), and then takes the state of the service after a question. Whoever only reads can go on with the state of the service in one step. The answers of the learners are never touched. Numbers are never given twice: the highest ones of the lost state stay with the device's copy and are written with its next save, `state` counts on above the lost one, and the world notes two numbers: `lost`, the highest state somebody saw and gave up, and `restored`, that one or the state the service had reached by then, whichever is higher. A device whose own state still belongs to what the service has follows by itself up to `restored`; one whose last save the service never had follows only up to `lost`, otherwise its author is asked too. So a second author with another lost state is told although the first has saved often, and nobody else is told anything. A tower imported again after that is a new one, and earlier answers do not hang on it.
+  - *A copy goes only for a real no.* Only 403, 404 and 410 say that a world is not there or not for this person. Signed out (401), a fault of the service and no network may pass: they get a sentence of their own and "again", and nothing is dropped. A copy that is newer than the service, or that carries the numbers of a lost state, never goes by a refusal at all. If the world is missing while its area is still open to the account (deleted, or made after the backup), the copy stays, the start page lists it as "only on this device" for whoever may write there, and its page offers it as JSON and to remove it. What nobody opened for 60 days is still tidied away with all other copies of this browser.
+  - *Answers go again.* Answers and wins sent between the backup and the restoring exist only on the devices. After every complete reading of everything, what the device holds and the service did not name goes into the waiting place again under its old ids. Everything is read once more when a layer is behind or its `restored` rose, when the newest batch the device knows is missing at the service (this also covers a world nobody changed), and every two weeks as before. **There is no way today for a learner to delete answers**; the service deletes them only with the person, the seat or the collection, and then there is nobody left to send them. Whoever builds such a deletion has to leave a mark at the service, and `sendLost` (`store/learner.ts`) has to ask for it; otherwise the devices would bring the answers back.
+  - **Limit, for the owner to know:** a device that never saw the lost state cannot know which numbers were given out there. If it saves before somebody with the newer copy has decided, its new towers and questions get numbers that the lost ones had as well, and answers given to the lost ones then count for the new ones. The app cannot notice this. After restoring a backup the author with the newest state should therefore open the world first and decide, before anybody saves on it.

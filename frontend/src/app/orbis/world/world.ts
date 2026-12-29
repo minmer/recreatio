@@ -83,6 +83,11 @@ export interface World {
   readonly title: Words;
   readonly language: string;
   readonly layers: Layers;
+  /**
+   * So many layers from the base up have stored values that hold together (`firm.ts`). Less than all: a layer beneath has changed, then the
+   * heights here are computed on merging, and the finished covers by whoever needs them (`afresh.ts`).
+   */
+  readonly firm: number;
   readonly regions: ReadonlyMap<RegionId, WorldRegion>;
   readonly top: readonly RegionId[];
   readonly towers: ReadonlyMap<TowerId, WorldTower>;

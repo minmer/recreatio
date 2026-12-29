@@ -1,6 +1,5 @@
 {
   "lede": "Światy do nauki. Zdobywaj wieże i zachowaj to, co wiesz.",
-  "loading": "Szukam twoich światów…",
   "failed": "Nie udało się wczytać światów.",
   "again": "Spróbuj ponownie",
   "locked": "Twój klucz jest zamknięty. Zaloguj się ponownie, aby zobaczyć swoje światy.",
@@ -37,5 +36,14 @@
     "creating": "Tworzenie…",
     "cancel": "Anuluj",
     "failed": "Nie udało się utworzyć świata."
+  },
+  "delete": {
+    "menu": "Usuń świat…",
+    "title": "Usuń „{name}”",
+    "says": "Regiony i wieże zostaną usunięte, a niczyich odpowiedzi w tym świecie nie będzie można już użyć. Warstwy leżące na nim stracą podstawę. Tego nie da się cofnąć.",
+    "above": "Te światy leżą na nim i stracą podstawę:",
+    "type": "Aby potwierdzić, wpisz nazwę: {name}",
+    "do": "Usuń na zawsze",
+    "ask": "Usunąć świat „{name}”? Wieże znikną, a odpowiedzi wszystkich uczących się nie będzie można już użyć."
   }
 }

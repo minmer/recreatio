@@ -15,13 +15,15 @@ export const ERRORS = [
   'missingRegion', 'missingTower', 'missingGroup', 'unknownHandle', 'noShelf', 'groupTwice',
   /* the base */
   'baseFixed', 'baseItem', 'baseRemove', 'baseRegion',
+  /* read by everybody, and leading to something that is not (D70) */
+  'hiddenShelf', 'hiddenBase', 'hiddenReference',
   /* the rules of a tower */
   'noEntrance', 'entranceEmpty', 'noGroup', 'noGroups', 'share', 'loss', 'coverOwn', 'question', 'mistake', 'mistakeStale', 'mistakeTwice', 'lossNotDirect',
   /* the whole stack */
   'needCircle', 'coverCircle', 'regionCircle', 'noOwnQuestion', 'strayQuestion', 'stillUsed', 'removeElsewhere', 'stackProblem'
 ] as const;
 export const WARNINGS = [
-  'unknownField', 'noCollection', 'repaired', 'wasMissing', 'nothingToRemove', 'regionWithAll', 'usedAbove', 'usedAboveUnknown', 'nameBelow', 'lossDropped', 'goneKept', 'shelfUnknown',
+  'unknownField', 'noCollection', 'repaired', 'wasMissing', 'nothingToRemove', 'regionWithAll', 'usedAbove', 'usedAboveUnknown', 'nameBelow', 'lossDropped', 'goneKept', 'shelfUnknown', 'shelfOpen',
   'pictureMissing', 'baseChanged', 'oldProblems', 'stateAhead', 'changedSince', 'changedSincePartly', 'changedHere',
   'optionLengths', 'rightLongest', 'noMistake', 'easyGuess', 'manyTowers'
 ] as const;

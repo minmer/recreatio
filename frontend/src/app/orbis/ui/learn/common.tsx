@@ -91,9 +91,42 @@ export function Wait({ shape, rows }: { readonly shape: LoadingShape; readonly r
   return <div className="orl-wait"><Loading shape={shape} {...(rows === undefined ? {} : { rows })} /></div>;
 }
 
-/** Answers not sent yet: nothing is lost, and it is said quietly. */
+/* Since when answers have been waiting, per session: it must outlive the screens that say so. */
+const waitingSince = new WeakMap<Session, { at: number | null }>();
+/** Answers go out together after 20 seconds (`store/learner.ts`): only what then still waits is worth telling. */
+const TELL_AFTER_MS = 30_000;
+
+function sinceOf(session: Session): { at: number | null } {
+  let since = waitingSince.get(session);
+  if (since === undefined) {
+    const mine = { at: session.waiting > 0 ? Date.now() : null };
+    session.subscribe(() => { mine.at = session.waiting > 0 ? mine.at ?? Date.now() : null; });
+    waitingSince.set(session, mine);
+    since = mine;
+  }
+  return since;
+}
+
+/** Answers kept here: said when they have waited for a while, or at once without a network. */
 export function Waiting({ session }: { readonly session: Session }) {
   const t = useT();
-  if (session.waiting <= 0) return null;
+  const [, again] = useState(0);
+  const since = sinceOf(session);
+  if (session.waiting <= 0) since.at = null;
+  else since.at ??= Date.now();
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const left = since.at === null || offline ? 0 : since.at + TELL_AFTER_MS - Date.now();
+  useEffect(() => {
+    const look = () => again((n) => n + 1);
+    window.addEventListener('online', look);
+    window.addEventListener('offline', look);
+    return () => { window.removeEventListener('online', look); window.removeEventListener('offline', look); };
+  }, []);
+  useEffect(() => {
+    if (left <= 0) return undefined;
+    const timer = window.setTimeout(() => again((n) => n + 1), left + 20);
+    return () => window.clearTimeout(timer);
+  }, [since.at, left > 0]);
+  if (session.waiting <= 0 || left > 0) return null;
   return <p className="orl-quiet orl-waiting">{t('orbisLearn.waiting', { count: session.waiting })}</p>;
 }

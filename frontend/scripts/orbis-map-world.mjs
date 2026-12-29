@@ -86,7 +86,16 @@ export function makeSession(world, { writes = true, fresh = false } = {}) {
   };
   let goals = [];
   let place = null;
+  let spacing = { own: null };
   return {
+    /* 'area': what the author suggests, in the highest layer that says something. */
+    get spacing() {
+      const area = [...(world.layers ?? [])].reverse().find((l) => l.world.spacing !== undefined)?.world.spacing;
+      const own = area?.locked === true ? null : spacing.own;
+      return { spacing: own ?? area ?? { first: 900000, growth: 3 }, from: own !== null ? 'own' : area !== undefined ? 'area' : 'default', changeable: area?.locked !== true };
+    },
+    setSpacing(own) { spacing = { own }; this.revision += 1; for (const one of this.heard) one(); },
+    heard: new Set(),
     world, writes, trouble: null, waiting: 0, revision: 1,
     tower: (id) => ({ level: looks.get(id).level, repeat: null, warn: null, fall: null }),
     look: (id) => looks.get(id),
@@ -97,7 +106,7 @@ export function makeSession(world, { writes = true, fresh = false } = {}) {
     setGoals: (g) => { goals = g; },
     place: () => place,
     keepPlace: (p) => { place = p; },
-    subscribe: () => () => undefined,
+    subscribe(one) { this.heard.add(one); return () => this.heard.delete(one); },
     close: () => undefined
   };
 }

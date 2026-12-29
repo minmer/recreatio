@@ -12,7 +12,7 @@ import type { Facts } from '../core/knowing';
 import { Outlook } from '../core/outlook';
 import type { Place, Question, QuestionId, Random, Reach, RegionId, Tower, TowerId } from '../core/types';
 import type { Round } from '../core/wins';
-import { faultText, type Fault } from '../store/faults';
+import { faultText, passes, type Fault } from '../store/faults';
 import type { World } from '../world/world';
 import type { Given, Outcome, Trouble, Turn } from './session';
 import { knownFrom, type Known, type Loaded, type Shelf } from './shelf';
@@ -21,8 +21,6 @@ import type { Standing } from './standing';
 export class SessionTrouble extends Error implements Trouble {
   constructor(readonly text: string, readonly again: boolean) { super(text); this.name = 'SessionTrouble'; }
 }
-/** May the same succeed later without anybody changing something? */
-export const passes = (f: Fault): boolean => f.code === 'offline' || f.code === 'refused';
 export const troubleOf = (faults: readonly Fault[]): SessionTrouble | null => {
   const worst = faults.find(passes) ?? faults[0];
   return worst === undefined ? null : new SessionTrouble(faultText(worst), passes(worst));

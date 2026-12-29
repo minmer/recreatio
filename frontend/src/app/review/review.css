@@ -1,0 +1,21 @@
+/* THE REVIEW LOG. Nothing moves here. From 320 px. */
+.rvl { display: grid; gap: var(--wk-space-3); }
+.rvl > *, .rvl-item > *, .rvl-form > *, .rvl-group > *, .rvl-records > * { margin: 0; min-width: 0; }
+.rvl-tap { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 2.75rem; }
+.rvl input[type='search'], .rvl select { min-height: 2.75rem; }
+.rvl input, .rvl select, .rvl textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+.rvl .wk-actions { flex-wrap: wrap; }
+.rvl-group summary { box-sizing: border-box; min-height: 2.75rem; padding-block: 0.65rem; cursor: pointer; }
+.rvl-group summary h2 { display: inline; }
+.rvl-items, .rvl-facts { list-style: none; margin: 0; padding: 0; }
+.rvl-item { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3) 0; border-top: 1px solid var(--wk-line); }
+.rvl-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--wk-space-1) var(--wk-space-3); overflow-wrap: anywhere; }
+.rvl-head small, .rvl-facts { color: var(--wk-muted); }
+.rvl-name { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
+.rvl a:not(.wk-btn) { color: var(--wk-accent); }
+.rvl-facts { display: grid; gap: var(--wk-space-1); font-size: var(--wk-text-sm); overflow-wrap: anywhere; }
+.rvl-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rvl-about { overflow-wrap: anywhere; }
+.rvl-about a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.rvl-to { margin: 0; padding-left: var(--wk-space-3); border-left: 3px solid var(--wk-line); color: var(--wk-muted); overflow-wrap: anywhere; }
+.rvl-form, .rvl-records { display: grid; gap: var(--wk-space-3); }

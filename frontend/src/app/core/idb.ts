@@ -88,8 +88,45 @@ function run<T>(store: StoreName, mode: IDBTransactionMode, work: (s: IDBObjectS
 export const idbGet = <T>(store: StoreName, key: string): Promise<T | null> =>
   run<T>(store, 'readonly', (s) => s.get(key) as IDBRequest<T>, `read ${store === 'library' ? key.split(/[:|]/)[0]! : store}`);
 
+/** `true`: it lies there. That is only so when the whole transaction is through: with the room used up the browser takes the write back. */
 export async function idbPut(store: StoreName, key: string, value: unknown): Promise<boolean> {
-  return (await run(store, 'readwrite', (s) => s.put(value, key))) !== null;
+  const d = await db(store);
+  if (d === null) return false;
+  return new Promise<boolean>((resolve) => {
+    try {
+      const work = d.transaction(store, 'readwrite');
+      work.oncomplete = () => resolve(true);
+      work.onabort = () => resolve(false);
+      work.onerror = () => resolve(false);
+      work.objectStore(store).put(value, key);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+/**
+ * READ, CHANGE AND WRITE IN ONE TRANSACTION: whatever another tab writes to the same key comes before or after it, never in between.
+ * `change` gets what lies there (`null`: nothing) and must answer at once; `undefined` takes the key away. `false`: nothing was written.
+ */
+export async function idbUpdate(store: StoreName, key: string, change: (had: unknown) => unknown): Promise<boolean> {
+  const d = await db(store);
+  if (d === null) return false;
+  return new Promise<boolean>((resolve) => {
+    try {
+      const work = d.transaction(store, 'readwrite');
+      const s = work.objectStore(store);
+      const read = s.get(key) as IDBRequest<unknown>;
+      read.onsuccess = () => {
+        try { const value = change(read.result ?? null); if (value === undefined) s.delete(key); else s.put(value, key); } catch (e) { console.error(e); work.abort(); }
+      };
+      work.oncomplete = () => resolve(true);
+      work.onabort = () => resolve(false);
+      work.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
 }
 
 export async function idbDelete(store: StoreName, key: string): Promise<void> {

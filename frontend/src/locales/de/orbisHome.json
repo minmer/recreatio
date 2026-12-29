@@ -1,6 +1,5 @@
 {
   "lede": "Welten zum Lernen. Erobere Türme und behalte, was du weißt.",
-  "loading": "Deine Welten werden gesucht …",
   "failed": "Die Welten konnten nicht geladen werden.",
   "again": "Noch einmal versuchen",
   "locked": "Dein Schlüssel ist geschlossen. Melde dich neu an, um deine Welten zu sehen.",
@@ -37,5 +36,14 @@
     "creating": "Wird angelegt …",
     "cancel": "Abbrechen",
     "failed": "Die Welt konnte nicht angelegt werden."
+  },
+  "delete": {
+    "menu": "Welt löschen…",
+    "title": "„{name}“ löschen",
+    "says": "Die Regionen und Türme werden gelöscht, und niemandes Antworten darin sind noch nutzbar. Schichten darauf verlieren ihre Basis. Das lässt sich nicht rückgängig machen.",
+    "above": "Diese Welten liegen darauf und verlieren ihre Basis:",
+    "type": "Zur Bestätigung den Namen eingeben: {name}",
+    "do": "Endgültig löschen",
+    "ask": "Die Welt „{name}“ löschen? Die Türme verschwinden, und alle Antworten der Lernenden darin sind nicht mehr nutzbar."
   }
 }

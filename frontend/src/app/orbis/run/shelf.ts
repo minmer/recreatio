@@ -5,12 +5,14 @@
 
 import { groupId, readInnerId } from '../core/ids';
 import type { Facts } from '../core/knowing';
-import type { QuestionId, RegionId, TowerId } from '../core/types';
+import type { QuestionId, Reach, RegionId, TowerId } from '../core/types';
 import type { Fault } from '../store/faults';
 import type { Contents, Part } from '../store/openStack';
 import type { PackFile, ReachFile } from '../content/content';
+import { Afresh } from '../world/afresh';
 import { mergeRegion, partsOf } from '../world/stack';
 import type { RegionContent, RegionFiles, World } from '../world/world';
+import { breathe, PIECE } from './pieces';
 
 export interface Loaded {
   readonly content: RegionContent;
@@ -19,6 +21,8 @@ export interface Loaded {
   readonly faults: readonly Fault[];
   /** For these towers every pack of every layer is in it, so `silent` is right for them. */
   readonly of: ReadonlySet<TowerId>;
+  /** The finished lists were computed here, because those stored hold no longer (`world/afresh.ts`). */
+  readonly afresh: boolean;
 }
 
 const KEEP = 16;
@@ -30,10 +34,27 @@ export class Shelf {
   /** Told of everything that was loaded. */
   onLoaded: (loaded: Loaded) => void = () => undefined;
 
-  constructor(readonly world: World, readonly contents: Contents) {}
+  private readonly afresh: Afresh<Fault>;
+
+  constructor(readonly world: World, readonly contents: Contents) {
+    let since = performance.now();
+    this.afresh = new Afresh<Fault>(world, async (region, what) => {
+      const { parts, faults } = what === 'packs' ? await contents.packs(region) : await contents.reach(region);
+      return { files: filesOf(what === 'packs' ? { packs: parts as readonly Part<PackFile>[] } : { reach: parts as readonly Part<ReachFile>[] }), faults: faults.filter((f) => f.code !== 'part') };
+    }, async () => { if (performance.now() - since > PIECE) { await breathe(); since = performance.now(); } });
+  }
+  /** Regions whose finished lists are computed here. */
+  get affected(): ReadonlySet<RegionId> { return this.afresh.affected; }
+
+  /** Everything in the background is computed. */
+  rest(): void { this.afresh.forget(); }
 
   region(id: RegionId): Promise<Loaded> {
     return this.keep(id, async () => {
+      if (this.affected.has(id)) {
+        const [packs, now] = await Promise.all([this.contents.packs(id), this.afresh.lists(id)]);
+        return this.merged(id, packs, { parts: [], faults: now.faults }, new Set(this.world.regions.get(id)!.towers), now.reach);
+      }
       const [packs, reach] = await Promise.all([this.contents.packs(id), this.contents.reach(id)]);
       return this.merged(id, packs, reach, new Set(this.world.regions.get(id)?.towers ?? []));
     });
@@ -42,7 +63,7 @@ export class Shelf {
   /** What is needed for one tower: its region if that is small, else only its packs. */
   about(tower: TowerId): Promise<Loaded> {
     const region = this.regionOf(tower);
-    if (this.packs(region) <= SMALL || this.held.has(region)) return this.region(region);
+    if (this.packs(region) <= SMALL || this.held.has(region) || this.affected.has(region)) return this.region(region);
     return this.keep(tower, async () => {
       const [packs, reach] = await Promise.all([this.contents.tower(region, tower), this.contents.reach(region)]);
       return this.merged(region, packs, reach, new Set([tower]));
@@ -71,16 +92,18 @@ export class Shelf {
     return mine;
   }
 
-  private merged(region: RegionId, packs: { readonly parts: readonly Part<PackFile>[]; readonly faults: readonly Fault[] }, reach: { readonly parts: readonly Part<ReachFile>[]; readonly faults: readonly Fault[] }, of: ReadonlySet<TowerId>): Loaded {
-    const files: RegionFiles[] = [
-      ...packs.parts.map((p): RegionFiles => ({ layer: p.layer, packs: [p.value] })), ...reach.parts.map((p): RegionFiles => ({ layer: p.layer, packs: [], reach: p.value }))
-    ];
+  private merged(region: RegionId, packs: { readonly parts: readonly Part<PackFile>[]; readonly faults: readonly Fault[] }, reach: { readonly parts: readonly Part<ReachFile>[]; readonly faults: readonly Fault[] }, of: ReadonlySet<TowerId>, now?: ReadonlyMap<QuestionId, Reach>): Loaded {
+    const files = filesOf({ packs: packs.parts, reach: reach.parts });
     const faults = [...packs.faults, ...reach.faults];
-    return { content: mergeRegion(this.world, region, files), files, faults, of: packs.faults.some((f) => f.code !== 'part') ? new Set() : of };
+    return { content: mergeRegion(this.world, region, files, now), files, faults, afresh: now !== undefined, of: packs.faults.some((f) => f.code !== 'part') ? new Set() : of };
   }
 
   clear(): void { this.held.clear(); }
 }
+
+const filesOf = (from: { readonly packs?: readonly Part<PackFile>[]; readonly reach?: readonly Part<ReachFile>[] }): RegionFiles[] => [
+  ...(from.packs ?? []).map((p): RegionFiles => ({ layer: p.layer, packs: [p.value] })), ...(from.reach ?? []).map((p): RegionFiles => ({ layer: p.layer, packs: [], reach: p.value }))
+];
 
 /* -- What has to be known of an answered question ------------------------------------------------------------ */
 
@@ -93,7 +116,8 @@ export interface Known extends Facts { readonly sign: string }
  */
 export class Signs {
   private readonly of = new Map<RegionId, ReadonlyMap<TowerId, string>>();
-  constructor(private readonly world: World, private readonly stand: string) {}
+  /** `afresh`: regions whose lists come from other files than their own too. Then only the same state of all layers says that they are the same. */
+  constructor(private readonly world: World, private readonly stand: string, private readonly afresh: ReadonlySet<RegionId> = new Set()) {}
 
   tower(id: TowerId): string {
     const region = this.world.towers.get(id)?.region;
@@ -108,8 +132,9 @@ export class Signs {
     let reach = '/';
     for (const { entry } of partsOf(this.world, id)) {
       for (const pack of entry.packs) for (const t of pack.towers) packs.set(t, `${packs.get(t) ?? ''}${pack.hash.slice(0, 10)}.`);
-      if (entry.reach !== undefined) reach += `${entry.reach.hash.slice(0, 10)}.`;
+      if (entry.reach !== undefined && !this.afresh.has(id)) reach += `${entry.reach.hash.slice(0, 10)}.`;
     }
+    if (this.afresh.has(id)) reach = `/~${this.stand}`;
     return new Map([...packs].map(([t, sign]) => [t, sign + reach]));
   }
 
@@ -127,7 +152,7 @@ export function knownFrom(world: World, signs: Signs, loaded: Loaded, question: 
     return { direct: [], mistakes: [], reach: [], sign: there ? signs.torn(sign) : sign };
   }
   const list = [...loaded.files].reverse().find((f) => f.reach?.reach[question] !== undefined)?.reach?.reach[question];
-  const missing = list?.some(([g]) => {
+  const missing = !loaded.afresh && list?.some(([g]) => {
     const p = readInnerId(g);
     return p === null || world.towers.get(p.tower)?.groups.includes(groupId(p.tower, p.n, p.layer)) !== true;
   }) === true || loaded.content.problems.some((p) => p.at === question);

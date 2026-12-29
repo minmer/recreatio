@@ -24,6 +24,9 @@
     "losses": "obiekt z grupami i procentami, np. {\"group\": 80}",
     "ask": "obiekt z pytaniem",
     "part": "„lexicon” albo „bibliotheca”",
+    "interval": "liczba minut od 1 do 52 560 000 (100 lat)",
+    "growth": "liczba od 1 do 1 000 000",
+    "yesNo": "true albo false",
     "object": "obiekt { … }",
     "list": "lista [ … ]",
     "language": "kod języka, np. „pl”"
@@ -75,6 +78,9 @@
     "baseItem": { "says": "„{name}” jest już w wieży „{tower}” z podstawy i nie da się tego stąd zmienić.", "do": "Nadaj swojemu dodatkowi inną nazwę." },
     "baseRemove": { "says": "„{name}” należy do podstawy i nie da się tego stąd usunąć.", "do": "Wyjmij to z „remove”. Usunąć może tylko osoba, która pisze podstawę." },
     "baseRegion": { "says": "Wieża „{name}” z podstawy stoi w regionie „{region}”.", "do": "Umieść swoje dodatki do niej w dokumencie dla tego regionu." },
+    "hiddenShelf": { "says": "Ten świat mogą czytać wszyscy, ale zbioru półki „{name}” nie.", "do": "Najpierw upublicznij tamten zbiór albo wybierz publiczny." },
+    "hiddenBase": { "says": "Ten świat mogą czytać wszyscy, ale „{name}”, na którym leży, nie.", "do": "Najpierw upublicznij „{name}” albo umieść ten świat tam, gdzie nie czytają wszyscy." },
+    "hiddenReference": { "says": "Ten świat mogą czytać wszyscy, ale „{on}” prowadzi do półki „{name}”, której zbioru nie mogą czytać wszyscy.", "do": "Najpierw upublicznij tamten zbiór albo wskaż coś publicznego." },
     "noEntrance": { "says": "Wieża „{name}” nie ma wejścia, więc nikt do niej nie trafi.", "do": "Dodaj co najmniej jedno w „entrances”. Z \"needs\": [] jest otwarte dla wszystkich." },
     "entranceEmpty": { "says": "Kto wchodzi przez „{name}”, nie znajduje ani jednego slajdu.", "do": "Dodaj „slides” do wejścia albo slajdy dla wszystkich do wieży." },
     "noGroup": { "says": "Wieża „{name}” nie ma grupy pytań, więc nigdy nie dałoby się jej zdobyć.", "do": "Dodaj co najmniej jedną w „groups”, z własnym pytaniem." },
@@ -107,6 +113,7 @@
     "lossDropped": { "says": "Niektóre błędne odpowiedzi odbierały coś grupom, o które to pytanie już nie pyta; te straty znikają.", "do": "Przejrzyj „mistakes” tego pytania." },
     "goneKept": { "says": "„{ref}” już nie istnieje, a odwołanie zostaje puste.", "do": "Usuń je albo wpisz w tym miejscu coś innego." },
     "shelfUnknown": { "says": "„{on}” w tym tekście nie wskazuje żadnej półki tego świata, więc donikąd nie prowadzi.", "do": "Półki tutaj: {known}. Nowa półka stoi w „shelves” świata." },
+    "shelfOpen": { "says": "Półka „{name}” nie ma jeszcze zbioru, więc jej odwołania donikąd nie prowadzą.", "do": "Wybierz zbiór na stronie autora tego świata, w części „Półki”." },
     "pictureMissing": { "says": "Slajd „{name}” nie ma jeszcze obrazu, więc jego opis nie zostanie zapisany.", "do": "Dodaj obraz w aplikacji; dokument niesie tylko słowa do niego." },
     "baseChanged": { "says": "Podstawa zmieniła się od ostatniego sprawdzenia tego świata.", "do": "Przy tym imporcie cały świat zostanie z nią porównany na nowo." },
     "oldProblems": { "says": "Ten świat miał otwarte problemy już przed tym importem (liczba: {count}).", "do": "Znajdziesz je na stronie świata." },
@@ -125,7 +132,7 @@
     "world": "świat", "shelf": "półka", "region": "region", "tower": "wieża", "group": "grupa", "question": "pytanie", "entrance": "wejście", "bridge": "most", "slide": "slajd"
   },
   "field": {
-    "title": "tytuł", "language": "język", "audience": "odbiorcy", "viewpoint": "punkt widzenia", "part": "część", "library": "zbiór", "question": "pytanie", "order": "kolejność", "minutes": "minuty",
+    "title": "tytuł", "language": "język", "audience": "odbiorcy", "viewpoint": "punkt widzenia", "spacing": "odstępy powtórek", "part": "część", "library": "zbiór", "question": "pytanie", "order": "kolejność", "minutes": "minuty",
     "rests": "na czym się opiera", "text": "tekst", "drawing": "rysunek", "image": "obraz", "place": "miejsce w wieży", "needs": "co jest potrzebne", "groups": "grupy", "covers": "pokrycia",
     "ask": "samo pytanie", "mistakes": "błędne odpowiedzi", "to": "dokąd prowadzi", "slides": "kolejność slajdów", "entrances": "kolejność wejść", "questions": "kolejność pytań", "bridges": "kolejność mostów"
   },
@@ -133,7 +140,7 @@
     "towers": "wieże: {count}", "groups": "grupy: {count}", "questions": "pytania: {count}", "entrances": "wejścia: {count}", "slides": "slajdy: {count}", "bridges": "mosty: {count}"
   },
   "change": {
-    "line": "{act}: {thing}{more}", "name": "{kind} {name}", "titled": "{kind} {name} („{title}”)", "within": "w: {within}", "from": "przedtem w: {from}", "was": "przedtem „{from}”", "world": "sam świat"
+    "line": "{act}: {thing}{more}", "removes": "usuwa: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} („{title}”)", "within": "w: {within}", "from": "przedtem w: {from}", "was": "przedtem „{from}”", "world": "sam świat"
   },
   "what": "{names} ({acts})",
   "confirmed": "Sprawdzono ze zmienioną podstawą",
@@ -148,7 +155,8 @@
     "regionDocument": { "title": "ORBIS — REGION Z WIEŻAMI (JSON)", "says": "Zwykły sposób importu: jeden region i dowolnie wiele jego wież. To, czego nie wymienisz, zostaje bez zmian." },
     "towerDocument": { "title": "ORBIS — JEDNA WIEŻA (JSON)", "says": "Pojedyncza wieża, czytelna w całości. Przy nowej wieży „region” mówi, gdzie ona stoi." },
     "world": { "title": "Świat", "says": "Dla kogo jest i co chce pokazać." },
-    "shelf": { "title": "Półka", "says": "Nazwa Leksykonu albo biblioteki, dzięki której teksty i wieże mogą wskazywać ich wpisy: „lex:inertia”." },
+    "spacing": { "title": "Odstępy powtórek", "says": "Co autor proponuje wszystkim, którzy się tu uczą. Pominięte: obowiązują odstępy aplikacji (15 minut, potem za każdym razem trzy razy dłużej). Zmiana liczy wszystkie powtórki od nowa z odpowiedzi; żadna odpowiedź nie ginie." },
+    "shelf": { "title": "Półka", "says": "Nazwa Lexicon albo biblioteki, dzięki której teksty i wieże mogą wskazywać ich wpisy: „lex:inertia”." },
     "region": { "title": "Region", "says": "Część mapy z jednym pytaniem. Regiony mogą leżeć w regionach. Miejsce na mapie wybiera aplikacja." },
     "tower": { "title": "Wieża", "says": "Jedna porcja wiedzy, około 4 do 6 minut. Jest zdobyta, gdy opanowane są wszystkie jej grupy. Wysokość i miejsce oblicza aplikacja." },
     "slide": { "title": "Slajd", "says": "Wyjaśnia jedną myśl. Slajdy wieży są dla wszystkich, slajdy wejścia tylko dla tych, którzy tamtędy wchodzą. Nazwa slajdu stoi w całej wieży tylko raz." },
@@ -180,13 +188,14 @@
     "towerDocument": { "region": "region, w którym stoi wieża; przy nowej wieży wymagany, inny niż dotąd przenosi ją", "tower": "wieża (wymagane)" },
     "world": {
       "title": "tytuł", "language": "główny język świata, np. „pl”", "audience": "kto się tu uczy i co już wie", "viewpoint": "z której strony świat patrzy na swój temat",
-      "shelves": "Leksykony i biblioteki, do których się odwołuje"
+      "spacing": "odstępy powtórek proponowane uczącym się; null usuwa propozycję", "shelves": "Lexicon i biblioteki, do których się odwołuje"
     },
-    "shelf": { "part": "„lexicon” albo „bibliotheca” (wymagane)", "library": "identyfikator Leksykonu albo biblioteki (wymagane)" },
+    "spacing": { "first": "po ilu minutach pytanie wraca najwcześniej po pierwszej poprawnej odpowiedzi (wymagane)", "growth": "ile razy dłuższy jest każdy następny odstęp, np. 5 (wymagane)", "locked": "true: uczący się nie mogą wybrać dla siebie innych" },
+    "shelf": { "part": "„lexicon” albo „bibliotheca” (wymagane)", "library": "identyfikator Lexicon lub biblioteki; pominięty: wybiera się go w aplikacji" },
     "region": { "in": "region, w którym leży; null: bezpośrednio w świecie", "title": "krótki tytuł (przy nowym regionie wymagany)", "question": "pytanie, na które ten region odpowiada" },
     "tower": {
       "title": "krótki tytuł (przy nowej wieży wymagany)", "minutes": "ile trwa nauka, około 4 do 6", "slides": "slajdy dla wszystkich, którzy uczą się tej wieży", "entrances": "drogi do środka, co najmniej jedna",
-      "groups": "grupy pytań, co najmniej jedna", "questions": "pytania", "bridges": "mosty do innych wież", "rests": "wpisy Leksykonu albo biblioteki, na których się opiera", "remove": "co ma zniknąć"
+      "groups": "grupy pytań, co najmniej jedna", "questions": "pytania", "bridges": "mosty do innych wież", "rests": "wpisy Lexicon albo biblioteki, na których się opiera", "remove": "co ma zniknąć"
     },
     "slide": { "text": "tekst ze zwykłymi znakami: **pogrubienie**, listy, $wzory$, [[słowo|lex:term]] dla wpisu z półki", "drawing": "rysunek jako JSON; null go usuwa", "image": "opis obrazu; null usuwa obraz" },
     "image": { "alt": "co widać, dla tych, którzy tego nie widzą" },

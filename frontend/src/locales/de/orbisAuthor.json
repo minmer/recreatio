@@ -1,0 +1,166 @@
+{
+  "title": "Autorenseite",
+  "again": "Erneut versuchen",
+  "back": "← Autorenseite",
+  "backToTowers": "← Regionen und Türme",
+  "shelves": {
+    "title": "Regale",
+    "says": "Das Lexicon und die Bibliotheca, auf die die Texte dieser Welt verweisen.",
+    "waiting": "Ein Regal hat noch keine Sammlung: Wörter, die darauf zeigen, führen nirgendwohin. Wähle eine.",
+    "done": "Gespeichert. Unter „Letzte Importe“ kannst du es zurücknehmen.",
+    "failed": "Deine Sammlungen lassen sich gerade nicht auflisten.",
+    "unread": "Eine Sammlung, die du nicht lesen kannst",
+    "beneath": "Aus den Schichten darunter: {names}"
+  },
+  "page": {
+    "towers": "Regionen und Türme",
+    "layers": "Schichten",
+    "export": "Exportieren",
+    "imports": "Letzte Importe",
+    "ai": "Für eine KI",
+    "base": "Die Basis hat sich geändert",
+    "import": "Importieren",
+    "review": "Prüfprotokoll"
+  },
+  "readOnly": "Du darfst diese Welt lesen, aber nicht ändern.",
+  "notWhole": "Teile dieser Welt ließen sich nicht lesen. Ändere sie erst, wenn das geht.",
+  "attention": "Braucht deine Aufmerksamkeit",
+  "baseChanged": "Die Welt darunter hat sich seit deinem letzten Blick geändert.",
+  "problem": {
+    "missing-region": "„{name}“ verweist auf eine Region, die es nicht mehr gibt.",
+    "missing-tower": "„{name}“ verweist auf einen Turm, den es nicht mehr gibt; es bleibt verborgen, bis du es richtest.",
+    "missing-group": "„{name}“ verweist auf eine Fragengruppe, die es nicht mehr gibt.",
+    "no-entrance": "„{name}“ hat keinen Eingang mehr. Gib ihm einen neuen.",
+    "base-changed": "Die Basis von „{name}“ hat sich geändert.",
+    "base-missing": "Die Welt darunter ist nicht zu finden.",
+    "circle": "„{name}“ schließt einen Kreis von Voraussetzungen und wird ausgelassen.",
+    "twice": "„{name}“ steht doppelt; nur das erste zählt."
+  },
+  "something": "Etwas",
+  "open": "Ansehen",
+  "moreCount": {
+    "one": "und {count} weiteres",
+    "other": "und {count} weitere"
+  },
+  "allWell": "Gerade braucht nichts deine Aufmerksamkeit.",
+  "empty": "Diese Welt hat noch keine Türme. Importiere die ersten.",
+  "next": {
+    "base": "Änderungen prüfen",
+    "first": "Erste Türme importieren",
+    "import": "Änderungen importieren",
+    "read": "Türme lesen"
+  },
+  "under": {
+    "towers": "{towers} Türme, {regions} Regionen: suchen und lesen",
+    "layers": "{count} im Stapel: worauf sie liegt, was darauf liegt",
+    "export": "Welt, Region oder Turm als JSON herausnehmen",
+    "ai": "Was du kopierst, damit eine KI für diese Welt schreibt",
+    "imports": "{count} gemerkt; der letzte lässt sich zurücknehmen",
+    "review": "Was geprüft ist, was wartet, Nachrichten"
+  },
+  "more": "Mehr",
+  "toMap": "Auf der Karte ansehen",
+  "search": "Suchen",
+  "found": {
+    "one": "{count} gefunden",
+    "other": "{count} gefunden"
+  },
+  "kind": {
+    "region": "Region",
+    "tower": "Turm"
+  },
+  "fromBase": "aus der Basis",
+  "onMap": "Karte",
+  "onMapOf": "„{name}“ auf der Karte zeigen",
+  "tower": {
+    "gone": "Diesen Turm gibt es in der Welt nicht.",
+    "computed": "Von der App berechnet: Höhe {height}. Etwa {minutes} Minuten.",
+    "base": "Dieser Turm kommt aus der Welt darunter; du kannst ihn ergänzen.",
+    "entrances": "Eingänge",
+    "none": "Keine.",
+    "needsNothing": "braucht nichts",
+    "needs": "braucht: {list}",
+    "slides": {
+      "one": "{count} Kernfolie",
+      "other": "{count} Kernfolien"
+    },
+    "groups": "Fragengruppen",
+    "questions": {
+      "one": "{count} Frage",
+      "other": "{count} Fragen"
+    },
+    "right": "Richtig: {answer}",
+    "tests": "Prüft: {list}",
+    "mistakes": {
+      "one": "{count} bekannter Fehler",
+      "other": "{count} bekannte Fehler"
+    },
+    "mistake": "„{answer}“ kostet {list}",
+    "covers": "Zählt auch für (angegeben): {list}",
+    "reach": "Zählt auch für (berechnet): {list}",
+    "json": "Frage als JSON",
+    "bridges": "Brücken",
+    "bridgeTo": "Brücke zu {name}"
+  },
+  "export": {
+    "nothing": "Diese Schicht sagt dazu nichts Eigenes.",
+    "failed": "Es ließ sich nicht zusammenstellen. Versuche es online erneut.",
+    "copied": "Kopiert.",
+    "copyBelow": "Kopieren wurde nicht erlaubt. Öffne den Text unten und markiere ihn.",
+    "copy": "Kopieren: {what}",
+    "download": "Herunterladen",
+    "show": "Text zeigen",
+    "says": "Ein Export enthält, was diese Schicht selbst sagt, in der Form, die der Import liest.",
+    "world": "Die Welt",
+    "worldName": "Welt",
+    "region": "Eine Region",
+    "whichRegion": "Welche Region?",
+    "tower": "Ein Turm",
+    "whichTower": "Welcher Turm?"
+  },
+  "choose": "Wählen …",
+  "base": {
+    "changed": "Sieh dir an, was du auf die Welt darunter gebaut hast. Wenn alles stimmt, bestätige die Prüfung.",
+    "fine": "Darunter hat sich seit deiner letzten Prüfung nichts geändert.",
+    "look": "Türme der Basis, die du ergänzt",
+    "open": "„{name}“ öffnen",
+    "checking": "Wird geprüft …",
+    "confirm": "Ich habe es geprüft",
+    "nothing": "Es gab nichts zu vermerken.",
+    "done": "Als geprüft vermerkt."
+  },
+  "stale": "Inzwischen hat jemand anderes gespeichert. Nichts wurde geschrieben; sieh noch einmal nach.",
+  "layers": {
+    "on": "Sie liegt auf",
+    "base": "Nichts: diese Welt ist eine Basis.",
+    "above": "Deine Welten, die darauf liegen",
+    "noneAbove": "Noch keine von dir.",
+    "new": "Neue Schicht auf dieser Welt",
+    "newSays": "Eine Schicht fügt Türme, Eingänge und Fragen hinzu. Sie ändert nie, was darunter liegt.",
+    "name": "Name",
+    "who": "Für wen ist sie?",
+    "make": "Schicht anlegen",
+    "failed": "Die Schicht ließ sich nicht anlegen."
+  },
+  "cancel": "Abbrechen",
+  "imports": {
+    "none": "Noch wurde nichts importiert.",
+    "sure": "Den letzten Import zurücknehmen?",
+    "takeBack": "Zurücknehmen",
+    "taking": "Wird zurückgenommen …",
+    "undone": "Zurückgenommen. Die Welt ist wie vor diesem Import.",
+    "says": "Nur der neueste lässt sich zurücknehmen; danach der davor."
+  },
+  "ai": {
+    "says": "Die App ruft nie selbst eine KI auf. Kopiere diesen Text in deine KI und bringe die Antwort über den Import zurück.",
+    "step": {
+      "one": "Text kopieren.",
+      "two": "In deine KI einfügen und dazuschreiben, was du willst.",
+      "three": "Die Antwort bei „Änderungen importieren“ einfügen; du siehst alles vor dem Speichern."
+    },
+    "copy": "Text für eine KI kopieren",
+    "prompt": "Du schreibst Inhalte für eine Orbis-Welt. Antworte nur mit JSON-Dokumenten in den unten beschriebenen Formaten, in der Sprache der Welt. Schreibe nie berechnete Werte. Frage nur, was Lernende brauchen; verbindende Fragen verlangen Warum, Folge, Reihenfolge oder Vergleich, mit gleich langen Antworten und je einer Fehlvorstellung pro falscher Antwort.",
+    "now": "So sieht die Welt jetzt aus:"
+  },
+  "otherDocuments": "← Andere Dokumente"
+}

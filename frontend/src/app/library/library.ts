@@ -136,6 +136,8 @@ export const loadLibraries = async (from: From = 'service'): Promise<{ libraries
   studioRowsNow.length = 0;
   for (const row of list.libraries) if (row.kind === STUDIO_KIND) studioRowsNow.push(row);
   orbisRowsNow = list.libraries.filter((row) => row.kind === ORBIS_KIND);
+  listedRows.clear();
+  for (const row of list.libraries) listedRows.set(row.libraryId.toLowerCase(), row);
   return { ...list, libraries: list.libraries.filter(shownLibraryRow) };
 };
 
@@ -148,6 +150,9 @@ export const studioRows = (): readonly LibraryRow[] => studioRowsNow;
 /** 2026-12-29 — the layers of Orbis this account may read, as the last list named them. */
 let orbisRowsNow: readonly LibraryRow[] = [];
 export const orbisRows = (): readonly LibraryRow[] => orbisRowsNow;
+/** 2026-12-29 — every row of the last list, whatever its kind, opened in this tab or not (`orbis/store/openness.ts`: who reads it). */
+const listedRows = new Map<string, LibraryRow>();
+export const listedLibraryRow = (libraryId: string): LibraryRow | undefined => listedRows.get(libraryId.toLowerCase());
 export const isNotesLibrary = (libraryId: string): boolean => [...notesRows.values()].some((r) => r.libraryId.toLowerCase() === libraryId.toLowerCase());
 
 /** 0109 — die Namen, die dieser Tab schon geöffnet hat (für die Suche, Ctrl K); nur im Speicher. */
@@ -175,7 +180,7 @@ export const partOf = (row: { readonly kind?: string | null }): PartView => (lib
 /** Eine Adresse in einem Behälter, nach seiner Art (wie er geöffnet wurde) — Bibliothek oder Skryptorium. */
 export const containerPath = (libraryId: string, ...trail: readonly string[]): string =>
   viewPath(openedLibraryKind(libraryId) === 'writing' ? 'scriptorium' : openedLibraryKind(libraryId) === STUDIO_KIND ? 'cantorium' : openedLibraryKind(libraryId) === ORBIS_KIND ? 'orbis' : 'library', libraryId, ...trail);
-export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); openedWrites.clear(); openedRows.clear(); notesRows.clear(); studioRowsNow.length = 0; orbisRowsNow = []; };
+export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); openedWrites.clear(); openedRows.clear(); notesRows.clear(); studioRowsNow.length = 0; orbisRowsNow = []; listedRows.clear(); };
 
 export function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Promise<OpenLibrary[]> {
   /* 2026-12-20 — nebeneinander (jeder Bereich kostete eine Frage, eine nach der anderen), und die Schlüssel zuerst aus der Abschrift. */

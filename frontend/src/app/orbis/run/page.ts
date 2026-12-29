@@ -45,7 +45,7 @@ export async function pageOf(desk: Desk, id: TowerId, seen: Readonly<Record<stri
   const entrance = content.entrances.find((e) => e.id === way) ?? content.entrances[0];
   if (entrance === undefined) throw trouble ?? new SessionTrouble(t('orbisRun.empty'), false);
 
-  const bridges = content.bridges.map((b) => { const bridge = bridgeId(id, b.layer, b.n); return { ...b, id: bridge, seen: seen[bridge] !== undefined }; });
+  const bridges = content.bridges.map((b) => { const bridge = bridgeId(id, b.layer, b.n); return { ...b, id: bridge, seen: seen[bridge] !== undefined, slides: b.slides.map((s) => ({ ...s, layer: b.layer })) }; });
   return {
     tower: id, entrance,
     missing: entrance.needs.filter((n) => desk.levelOf(n) < 1),

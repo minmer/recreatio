@@ -4,25 +4,26 @@
  */
 
 import { newId } from '../../core/ids';
-import { isObject } from '../../core/jsonKit';
 import type { Ring } from '../../core/keys';
 import { Unreachable } from '../../core/session';
 import {
-  createLibraryAs, deleteLibrary, libraryNameWith, loadLibraries, newest, openEntry, openLibraries, ORBIS_KIND, orbisRows, putEntries, sealEntry, type OpenLibrary, type SealedEntry
+  createLibraryAs, deleteLibrary, libraryNameWith, loadLibraries, newest, openLibraries, ORBIS_KIND, orbisRows, putEntries, sealEntry, type OpenLibrary, type SealedEntry
 } from '../../library/library';
 import {
-  CHUNK_KIND, IMPORT_KIND, REGION_KIND, WORLD_KIND, type ChunkEntry, type RegionEntry, type SkeletonFile, type SkeletonRow, type Words, type WorldEntry
+  CHUNK_KIND, IMPORT_KIND, ORIGIN_KIND, REGION_KIND, WORLD_KIND, type ChunkEntry, type RegionEntry, type SkeletonFile, type SkeletonRow, type Words, type WorldEntry
 } from '../content/content';
 import type { LayerId, RegionId } from '../core/types';
 import { accessTo, visitorAccess, type Access } from './access';
-import { dropLayer, keepLayer, keptLayer } from './copy';
+import { keepLayer, keptLayer, letGo } from './copy';
 import { faultOf, several, type Fault } from './faults';
 import { AT_ONCE, readJson } from './files';
+import { askByName, fallenBehind, higher, settled, type Behind, type Floor } from './older';
 import { readChunk, readImport, readRegion, readWorld, type StoredImport } from './read';
 import { readSkeleton } from './readContent';
+import { openRows, type RawEntry } from './rows';
 
-/** An entry as it is stored, not yet understood: unknown fields are still there. */
-export interface RawEntry { readonly id: string; readonly kind: string; readonly version: number; readonly epoch: number; readonly data: Record<string, unknown> }
+export type { RawEntry };
+
 export interface Stored<X> { readonly id: string; readonly version: number; readonly epoch: number; readonly data: X }
 
 export interface Layer {
@@ -33,6 +34,13 @@ export interface Layer {
   readonly writes: boolean;
   /** Read from this device only: the service could not be reached. Nothing can be saved on it. */
   readonly offline: boolean;
+  /** The service shows an older state than this device has seen (`olderState`, `older.ts`): only to learn with until somebody decides. */
+  readonly older: boolean;
+  readonly behind?: Behind;
+  /** Then: the newer state as far as this device has it. It is this layer itself, if nothing of it is missing. */
+  readonly newer?: Layer;
+  /** Numbers of a state that was given up; the next save lies above them. */
+  readonly floor?: Floor;
   /** Nothing is hidden from this browser. Saving on a layer that is not whole could lose what it does not see (`Change.despite`). */
   readonly whole: boolean;
   readonly world: Stored<WorldEntry>;
@@ -78,6 +86,7 @@ function understood(library: string, raw: ReadonlyMap<string, RawEntry>) {
       }
     } else if (one.kind === CHUNK_KIND) { const d = known = readChunk(one.data); if (d !== null) chunks.set(one.id, as(d)); }
     else if (one.kind === IMPORT_KIND) { const d = known = readImport(one.data, miss); if (d !== null) imports.push(as(d)); }
+    else if (one.kind === ORIGIN_KIND) known = one.data;
     else { faults.push({ code: 'newer', ...about }); continue; }
     if (known === null) faults.push({ code: 'broken', ...about });
   }
@@ -87,13 +96,16 @@ function understood(library: string, raw: ReadonlyMap<string, RawEntry>) {
 }
 
 export interface LayerParts {
-  readonly access: Access; readonly name: string; readonly offline: boolean; readonly now: string;
+  readonly access: Access; readonly name: string; readonly offline: boolean; readonly behind?: Behind; readonly floor?: Floor; readonly now: string;
   readonly raw: ReadonlyMap<string, RawEntry>; readonly files: ReadonlyMap<string, SkeletonPart>; readonly rowFaults: readonly Fault[];
 }
 /** `null`: there is no world entry that can be read. */
 export function layerFrom(p: LayerParts): Layer | null {
-  const { world, faults: said, ...rest } = understood(p.access.library, p.raw);
-  if (world === undefined) return null;
+  const { world: read, faults: said, ...rest } = understood(p.access.library, p.raw);
+  if (read === undefined) return null;
+  const floor = p.floor === undefined || settled(p.floor, read.data) ? undefined : p.floor;
+  /* An import takes its numbers from here: it must not begin below those given out in a state that was given up. */
+  const world = floor === undefined ? read : { ...read, data: { ...read.data, next: higher(floor, read.data)!.next } };
   const skeleton = new Map<RegionId, readonly SkeletonRow[]>();
   const faults = [...p.rowFaults, ...said];
   for (const id of rest.chunks.keys()) {
@@ -103,7 +115,8 @@ export function layerFrom(p: LayerParts): Layer | null {
     for (const [region, rows] of Object.entries(part.value?.regions ?? {})) skeleton.set(region, rows);
   }
   return {
-    library: p.access.library, areaId: p.access.areaId, name: p.name, access: p.access, writes: p.access.writes && !p.offline, offline: p.offline,
+    library: p.access.library, areaId: p.access.areaId, name: p.name, access: p.access, writes: p.access.writes && !p.offline && p.behind === undefined, offline: p.offline, older: p.behind !== undefined,
+    ...(p.behind === undefined ? {} : { behind: p.behind }), ...(floor === undefined ? {} : { floor }),
     whole: faults.every((f) => f.code === 'part'), world, ...rest, skeleton, faults, now: p.now, raw: p.raw, files: p.files, rowFaults: p.rowFaults
   };
 }
@@ -140,49 +153,59 @@ export async function openLayer(ring: Ring | null, id: LayerId, options: OpenOpt
     access = visitorAccess(library, copy);
     offline = true;
   }
-  if (access === null) { void dropLayer(library).catch(() => undefined); return { fault: { code: 'noAccess', library } }; }
+  if (access === null) { await letGo(ring, library, copy); return { fault: { code: 'noAccess', library } }; }
   /* A copy read by another way may lack what that way does not show. */
   const mine = copy !== null && copy.door === access.door && copy.areaId === access.areaId ? copy : null;
   const rows = new Map<string, SealedEntry>((mine?.rows ?? []).map((r) => [r.entryId, r]));
   let now = mine?.since ?? '';
+  let behind: Behind | null = null;
+  let floor = copy?.floor;
   if (!offline) {
     try {
-      const read = await access.entries(mine?.since ?? null);
-      for (const r of read.entries) if (r.deletedAt !== null || r.sealed === null) rows.delete(r.entryId); else rows.set(r.entryId, r);
-      now = read.now;
-      if (mine === null || read.entries.length > 0) {
+      const ours = copy !== null && copy.areaId === access.areaId ? copy : null;
+      const [read, named] = await Promise.all([access.entries(mine?.since ?? null), askByName(access, ours, mine !== null)]);
+      behind = ours === null ? null : await fallenBehind(access, ours, read, named);
+      if (behind === null) for (const r of read.entries) if (r.deletedAt !== null || r.sealed === null) rows.delete(r.entryId); else rows.set(r.entryId, r);
+      else { rows.clear(); for (const r of behind.rows) rows.set(r.entryId, r); }
+      now = behind?.now ?? read.now;
+      if (behind?.settled === true) { behind = null; floor = undefined; }
+      /* As long as nobody has decided, the newer copy stays: it is the only thing that still knows which numbers were given out. */
+      if (behind !== null && copy!.newer !== true) void keepLayer(library, { ...copy!, newer: true }).catch(() => undefined);
+      if (behind === null && (mine === null || read.entries.length > 0 || floor !== copy?.floor || mine.newer === true)) {
         const { door, areaId, nameSealed, nameEpoch } = access;
-        void keepLayer(library, { v: 1, door, areaId, nameSealed, nameEpoch, since: now, rows: [...rows.values()] }).catch(() => undefined);
+        void keepLayer(library, { v: 1, door, areaId, nameSealed, nameEpoch, since: now, rows: [...rows.values()], ...(floor === undefined ? {} : { floor }) }).catch(() => undefined);
       }
     } catch (e) {
       const fault = faultOf(e, library);
-      if (fault.code === 'noAccess') void dropLayer(library).catch(() => undefined);
+      if (fault.code === 'noAccess') await letGo(ring, library, copy);
       if (fault.code !== 'offline' || mine === null) return { fault };
       offline = true;
     }
   }
-  const { raw, faults } = await openRows(access, [...rows.values()]);
-  const files = options.index === true ? new Map<string, SkeletonPart>() : await skeletonFiles(access, raw);
   const key = await access.key(access.nameEpoch).catch(() => undefined);
   const name = key === undefined ? '' : await libraryNameWith(key, { libraryId: access.library, nameSealed: access.nameSealed });
-  const layer = layerFrom({ access, name, offline, now, raw, files, rowFaults: faults });
-  if (layer !== null) return { layer };
+  const way = access, from = async (list: readonly SealedEntry[]): Promise<{ readonly layer: Layer | null; readonly faults: readonly Fault[] }> => {
+    const { raw, faults } = await openRows(way, list);
+    const files = options.index === true ? new Map<string, SkeletonPart>() : await skeletonFiles(way, raw);
+    const rowFaults: Fault[] = behind === null ? faults : [{ code: 'olderState', library }, ...faults];
+    return { layer: layerFrom({ access: way, name, offline, now, raw, files, rowFaults, ...(behind === null ? {} : { behind }), ...(floor === undefined ? {} : { floor }) }), faults };
+  };
+  let newer: Layer | null = null;
+  if (behind !== null) {
+    /* Learning goes on with what this device has, if nothing of it is missing. */
+    newer = (await from(copy!.rows)).layer;
+    if (newer !== null && newer.faults.every((f) => f.code === 'olderState' || f.code === 'part')) return { layer: { ...newer, newer } };
+  }
+  const { layer, faults } = await from([...rows.values()]);
+  if (layer !== null) return { layer: newer === null ? layer : { ...layer, newer } };
   /* Without a world entry: say why, the seal first. */
   return { fault: faults.find((f) => f.code === 'locked' || f.code === 'broken') ?? { code: 'noWorld', library } };
 }
 
-async function openRows(access: Access, rows: readonly SealedEntry[]): Promise<{ readonly raw: Map<string, RawEntry>; readonly faults: Fault[] }> {
-  const keys = new Map<number, Uint8Array>();
-  for (const epoch of new Set(rows.map((r) => r.epoch))) { const key = await access.key(epoch).catch(() => undefined); if (key !== undefined) keys.set(epoch, key); }
-  const raw = new Map<string, RawEntry>();
-  const faults: Fault[] = [];
-  const docs = await several(rows, 32, (row) => openEntry(keys, row));
-  rows.forEach((row, at) => {
-    const doc = docs[at];
-    if (doc != null && isObject(doc.data)) raw.set(row.entryId, { id: row.entryId, kind: row.kind, version: row.version, epoch: row.epoch, data: doc.data });
-    else faults.push({ code: keys.has(row.epoch) ? 'broken' : 'locked', library: access.library, entry: row.entryId, kind: row.kind });
-  });
-  return { raw, faults };
+/** What the service has, of a layer that shows the newer copy (`older`). */
+export async function serviceState(layer: Layer): Promise<Layer | null> {
+  const { raw, faults } = await openRows(layer.access, layer.behind?.rows ?? []);
+  return layerFrom({ access: layer.access, name: layer.name, offline: false, now: layer.now, raw, files: await skeletonFiles(layer.access, raw, layer.files), rowFaults: faults });
 }
 
 /** The layers this account may read, with their names. */
@@ -219,6 +242,6 @@ export async function startWorld(ring: Ring, row: { readonly libraryId: string; 
   };
   const { epoch, key } = await newest(ring, row.areaId);
   const id = newId();
-  const sealed = await sealEntry(key, { v: 1, id, kind: WORLD_KIND, data: data as unknown as Record<string, unknown> });
+  const sealed = await sealEntry(key, { v: 1, id, kind: WORLD_KIND, data: { ...data, of: row.libraryId.toLowerCase() } });
   await putEntries(row.libraryId, [{ entryId: id, kind: WORLD_KIND, epoch, sealed, version: 0 }]);
 }

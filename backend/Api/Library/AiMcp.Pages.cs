@@ -462,7 +462,7 @@ public sealed partial class AiMcpTools
         }
         catch (Exception e)
         {
-            log?.LogError(e, "MCP search: pages left out after a failure. TraceId: {TraceId}", traceId ?? "unknown");
+            log?.LogError("MCP search: pages left out after a failure. {Kind} TraceId: {TraceId}", AiMcpLog.Kind(e), traceId ?? "unknown"); // the kind only: a message can carry content
             return [];
         }
     }

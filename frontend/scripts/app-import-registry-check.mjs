@@ -47,6 +47,7 @@ export { PROGRESS_JSON } from '${app}cogita/progressJson';
 export { LITURGY_JSON } from '${app}library/liturgy/liturgyJson';
 export { AREA_JSON } from '${app}areas/areaJsonText';
 export { EXAMPLES as COMMUNITY_EXAMPLES } from '${app}communities/communityExamples';
+export { ORBIS_JSON } from '${app}orbis/import/tree';
 `);
 await build({
   entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', jsx: 'automatic',
@@ -97,13 +98,13 @@ try {
     area: sample(m.AREA_JSON),
     community: m.COMMUNITY_EXAMPLES[0].doc(),
     addresses: sample(m.ADDRESSES_JSON),
-    library: { format: 'recreatio/library', version: 1, entries: [{ kinds: ['work'], data: { title: 'Jezus z Nazaretu' } }] },
+    library: { format: 'recreatio/library', version: 1, entries: [{ kind: 'work', data: { title: 'Jezus z Nazaretu' } }] },
     'work-with-text': { format: 'recreatio/source-text', version: 1, work: { kinds: ['work'], key: 'dzielo2026', data: { title: 'Dzieło' } }, portion: { key: 'r1', label: 'Rozdział 1' }, blocks: [{ type: 'paragraph', text: 'Tekst rozdziału.' }] },
     'source-text': { format: 'recreatio/source-text', version: 1, work: '@dzielo2026', portion: { key: 'r1', label: 'Rozdział 1' }, blocks: [{ type: 'paragraph', text: 'Tekst rozdziału.' }] },
     quotes: { format: 'recreatio/quotes', version: 1, quotes: [{ text: 'Cytat.', page: 12 }] },
     liturgy: await template('liturgy/complete-example.json'),
-    scriptorium: { format: 'recreatio/scriptorium', version: 1, entries: [{ kinds: ['text'], data: { title: 'Kazanie' } }] },
-    'text-plan': { format: 'recreatio/scriptorium', version: 1, entries: [{ kinds: ['text'], data: { title: 'Kazanie' } }] },
+    scriptorium: { format: 'recreatio/scriptorium', version: 1, entries: [{ kind: 'text', data: { title: 'Kazanie' } }] },
+    'text-plan': { format: 'recreatio/scriptorium', version: 1, entries: [{ kind: 'text', data: { title: 'Kazanie' } }] },
     calendar: sample(m.CALENDAR_JSON),
     'calendar-scheme': sample(m.SCHEME_JSON),
     'calendar-plan': sample(m.PLAN_JSON),
@@ -118,6 +119,9 @@ try {
     lamps: sample(m.LAMPS_JSON),
     persons: sample(m.PERSONS_JSON),
     'workspace-view': sample(m.VIEW_JSON),
+    'orbis-world': sample(m.ORBIS_JSON.world),
+    'orbis-region': sample(m.ORBIS_JSON.region),
+    'orbis-tower': sample(m.ORBIS_JSON.tower),
     /* 2026-12-25 (order „Circles”) — the made-up set with four circles. */
     'collection-set': await template('library/collection-set-example.json')
   };
@@ -142,6 +146,13 @@ try {
   assert.equal((await m.checkImport('scheme-fakty', await template('cogita/fakty.json'))).format, 'knowledge-base', 'a scheme is checked as a knowledge base');
   assert.equal((await m.checkImport('example-story-page', await template('cogita/przyklad-opowiesc-strona.json'))).format, 'page');
   ok('a document as JSON text is the same as the value; an unknown format names the known ones; schemes and examples are checked as their format');
+
+  /* 2026-12-29 — a document of Orbis given to another import, and another document given to Orbis: one error that says where it belongs. */
+  for (const [format, doc] of [['knowledge-base', good['orbis-tower']], ['orbis-tower', good['knowledge-base']]]) {
+    const r = await m.checkImport(format, doc);
+    assert.ok(!r.ok && r.messages.filter((x) => x.level === 'error').length === 1, `${format}: a document of the other world is one error — ${r.messages.map((x) => x.text).join(' | ')}`);
+  }
+  ok('Orbis and the earlier knowledge world send each other\'s documents back, with one error');
 
   /* -- 4. Die Baza aus ihrer Abschrift, mit ihren Kennungen ---------------------------------------------------------- */
   const KIND = '0199aaaa-0000-7000-8000-000000000001';

@@ -24,6 +24,9 @@
     "losses": "an object of groups and percent like {\"group\": 80}",
     "ask": "an object with the question",
     "part": "“lexicon” or “bibliotheca”",
+    "interval": "a number of minutes from 1 up to 52,560,000 (100 years)",
+    "growth": "a number from 1 to 1,000,000",
+    "yesNo": "true or false",
     "object": "an object { … }",
     "list": "a list [ … ]",
     "language": "a language code like “en”"
@@ -75,9 +78,12 @@
     "baseItem": { "says": "“{name}” is already in the tower “{tower}” of the base and cannot be changed from here.", "do": "Give your addition another name." },
     "baseRemove": { "says": "“{name}” belongs to the base and cannot be removed from here.", "do": "Leave it out of “remove”. Only whoever writes the base can remove it." },
     "baseRegion": { "says": "The tower “{name}” of the base stands in the region “{region}”.", "do": "Put your additions to it into a document for that region." },
+    "hiddenShelf": { "says": "Everybody can read this world, but not everybody can read the collection of the shelf “{name}”.", "do": "Make that collection public first, or choose a public one." },
+    "hiddenBase": { "says": "Everybody can read this world, but not everybody can read “{name}”, on which it lies.", "do": "Make “{name}” public first, or put this world where not everybody reads it." },
+    "hiddenReference": { "says": "Everybody can read this world, but “{on}” leads into the shelf “{name}”, whose collection not everybody can read.", "do": "Make that collection public first, or point to something public." },
     "noEntrance": { "says": "The tower “{name}” has no entrance, so nobody can get in.", "do": "Add at least one in “entrances”. With \"needs\": [] it is open to everybody." },
     "entranceEmpty": { "says": "Whoever comes in by “{name}” finds no slide at all.", "do": "Add “slides” to the entrance, or slides for everybody to the tower." },
-    "noGroup": { "says": "The tower “{name}” has no question group, so it could never be won.", "do": "Add at least one in “groups”, with a question of its own." },
+    "noGroup": { "says": "The tower “{name}” has no question group, so it could never be conquered.", "do": "Add at least one in “groups”, with a question of its own." },
     "noGroups": { "says": "This question belongs to no group.", "do": "Name at least one in “groups”." },
     "share": { "says": "“{share}” is no share for “{group}”.", "do": "Write percent from 1 to 100, for example {try}." },
     "loss": { "says": "“{share}” is no loss for “{group}”.", "do": "Write percent from 0 to 100, for example {try}." },
@@ -107,6 +113,7 @@
     "lossDropped": { "says": "Some wrong answers took from groups that are no longer asked here; those losses go.", "do": "Look through “mistakes” of this question." },
     "goneKept": { "says": "“{ref}” no longer exists and stays as an empty reference.", "do": "Take it out or name something else in its place." },
     "shelfUnknown": { "says": "“{on}” in this text names no shelf of this world, so it leads nowhere.", "do": "Shelves here: {known}. A new shelf stands in “shelves” of the world." },
+    "shelfOpen": { "says": "The shelf “{name}” has no collection yet, so its references lead nowhere.", "do": "Choose the collection on the author’s page of this world, under “Shelves”." },
     "pictureMissing": { "says": "The slide “{name}” has no picture yet, so its description is not saved.", "do": "Add the picture in the app; a document only carries the words for it." },
     "baseChanged": { "says": "The base has changed since this world was last checked.", "do": "With this import the whole world is checked against it again." },
     "oldProblems": { "says": "This world had {count} open problem(s) before this import.", "do": "You find them on the page of the world." },
@@ -125,7 +132,7 @@
     "world": "world", "shelf": "shelf", "region": "region", "tower": "tower", "group": "group", "question": "question", "entrance": "entrance", "bridge": "bridge", "slide": "slide"
   },
   "field": {
-    "title": "title", "language": "language", "audience": "audience", "viewpoint": "viewpoint", "part": "part", "library": "library", "question": "question", "order": "order", "minutes": "minutes",
+    "title": "title", "language": "language", "audience": "audience", "viewpoint": "viewpoint", "spacing": "repetition intervals", "part": "part", "library": "library", "question": "question", "order": "order", "minutes": "minutes",
     "rests": "what it rests on", "text": "text", "drawing": "drawing", "image": "picture", "place": "place in the tower", "needs": "what is needed", "groups": "groups", "covers": "covers",
     "ask": "the question itself", "mistakes": "wrong answers", "to": "where it leads", "slides": "order of the slides", "entrances": "order of the entrances", "questions": "order of the questions", "bridges": "order of the bridges"
   },
@@ -133,7 +140,7 @@
     "towers": "towers: {count}", "groups": "groups: {count}", "questions": "questions: {count}", "entrances": "entrances: {count}", "slides": "slides: {count}", "bridges": "bridges: {count}"
   },
   "change": {
-    "line": "{act}: {thing}{more}", "name": "{kind} {name}", "titled": "{kind} {name} (“{title}”)", "within": "in {within}", "from": "before in {from}", "was": "before “{from}”", "world": "the world itself"
+    "line": "{act}: {thing}{more}", "removes": "removes: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} (“{title}”)", "within": "in {within}", "from": "before in {from}", "was": "before “{from}”", "world": "the world itself"
   },
   "what": "{names} ({acts})",
   "confirmed": "Checked against the changed base",
@@ -148,9 +155,10 @@
     "regionDocument": { "title": "ORBIS — A REGION WITH ITS TOWERS (JSON)", "says": "The usual way to import: one region and any number of its towers. What you do not name stays as it is." },
     "towerDocument": { "title": "ORBIS — ONE TOWER (JSON)", "says": "A single tower, readable as a whole. For a new tower “region” says where it stands." },
     "world": { "title": "The world", "says": "Who it is for and what it wants to show." },
+    "spacing": { "title": "The repetition intervals", "says": "What the author suggests to everybody who learns here. Left out, those of the app hold (15 minutes, then three times longer each time). A change computes all repetitions anew from the answers; no answer is lost." },
     "shelf": { "title": "A shelf", "says": "A name for a Lexicon or a library, so that texts and towers can point to its entries: “lex:inertia”." },
     "region": { "title": "A region", "says": "A part of the map with one question. Regions may lie in regions. Where it lies on the map is chosen by the app." },
-    "tower": { "title": "A tower", "says": "One piece of knowledge, about 4 to 6 minutes. It is won when all its groups are known. Its height and place are computed by the app." },
+    "tower": { "title": "A tower", "says": "One piece of knowledge, about 4 to 6 minutes. It is conquered when all its groups are known. Its height and place are computed by the app." },
     "slide": { "title": "A slide", "says": "It explains one thought. Slides of the tower are for everybody, those of an entrance only for whoever comes in there. A slide’s name stands once in the whole tower." },
     "image": { "title": "The picture of a slide", "says": "The picture itself is added in the app; here stands only its description." },
     "entrance": { "title": "An entrance", "says": "One way into the tower. One entrance whose needed towers are known is enough to begin. The slides fit what somebody coming this way already knows." },
@@ -180,9 +188,10 @@
     "towerDocument": { "region": "the region in which the tower stands; for a new tower it is required, another one than before moves it", "tower": "the tower (required)" },
     "world": {
       "title": "the title", "language": "the main language of the world, like “en”", "audience": "who learns here and what they already know", "viewpoint": "from which side the world looks at its subject",
-      "shelves": "the Lexica and libraries it refers to"
+      "spacing": "the repetition intervals suggested to the learners; null takes the suggestion away", "shelves": "the Lexica and libraries it refers to"
     },
-    "shelf": { "part": "“lexicon” or “bibliotheca” (required)", "library": "the id of the Lexicon or library (required)" },
+    "spacing": { "first": "after how many minutes a question comes back at the earliest after the first right answer (required)", "growth": "how many times longer each next interval is, like 5 (required)", "locked": "true: the learners cannot choose others for themselves" },
+    "shelf": { "part": "“lexicon” or “bibliotheca” (required)", "library": "the id of the Lexicon or library; left out, it is chosen in the app" },
     "region": { "in": "the region it lies in; null: directly in the world", "title": "a short title (required for a new region)", "question": "the question this region answers" },
     "tower": {
       "title": "a short title (required for a new tower)", "minutes": "how long it takes to learn, about 4 to 6", "slides": "slides for everybody who learns this tower", "entrances": "the ways in, at least one",

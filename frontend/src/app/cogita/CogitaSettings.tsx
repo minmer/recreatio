@@ -1,3 +1,6 @@
+import { BuildsOnThis } from '../refs/BuildsOnThis';
+import { HiddenNote } from '../refs/HiddenNote';
+import { offersSource, partOfCollection } from '../refs/parts';
 /**
  * COGITA — USTAWIENIA DER BAZA WIEDZY (2026-12-26 — der untere Teil von „Einrichten", `SetUpPage.tsx`): ihr Name (und sie löschen), 0110 ihre
  * Quellen — Bibliotheken und andere Bazy wiedzy, auch aus anderen Bereichen —,
@@ -25,6 +28,7 @@ import { DEPENDENCY_KINDS, DEPENDENCY_LABEL, type DependencyKind } from './known
 import { intakeOf } from './learn';
 import { DEFAULT_DAILY_GOAL, readDailyGoal } from './lessons';
 import { baseLang, contentLangOf, LANG_LABEL, LANGS } from './lang';
+import { isLexicon } from './lexicon/scheme';
 import { LOOK_LABEL, LOOK_TYPES, type LookType } from './flow';
 import { describeRules, NEW_RULES, type LiveRules } from './rules';
 import { areaTemplates, readTemplate, templateData, type RulesTemplate } from './rulesTemplates';
@@ -195,6 +199,7 @@ function BaseSection({ areas }: { areas: readonly AreaRow[] }) {
         <>
         <p className="wk-hint">{t('cogitaEditSettings.base.deleteHint')}</p>
         <label className="wk-field"><span>{t('cogitaEditSettings.base.typeName')}</span><input value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+        {confirm.trim() !== '' && <BuildsOnThis targets={{ collections: [lib.libraryId] }} />}
         <button type="button" className="wk-btn lib-btn-danger" disabled={busy || confirm.trim() !== name.trim()}
           onClick={() => void run(async () => { await deleteLibrary(lib.libraryId); window.dispatchEvent(new Event(BASES_CHANGED)); window.location.hash = viewPath('knowledge'); })}>{t('cogitaEditSettings.base.deleteForever')}</button>
         </>
@@ -225,13 +230,15 @@ function Sources({ libraries, areas }: { libraries: readonly OpenLibrary[]; area
     const area = areas.find((a) => a.areaId === id);
     return area === undefined ? null : area.personal === true ? t('cogitaEditSettings.onlyYou') : area.name;
   };
-  const choices = libraries.filter((l) => l.libraryId !== lib.libraryId && !list.some((s) => s.id === l.libraryId));
+  /* 2026-12-29 — a Scriptorium points at a Lexicon, not the other way round; every other base is offered what it always was (D82). */
+  const lexicon = isLexicon(lib);
+  const choices = libraries.filter((l) => l.libraryId !== lib.libraryId && offersSource(lexicon, partOfCollection(l.kind)) && !list.some((s) => s.id === l.libraryId));
   const save = (next: readonly SourceRef[]) => run(() => lib.saveSettings({ sources: next }));
   return (
     <section className="cg-card">
       <h3>{t('cogitaEditSettings.sources.title')}</h3>
       <p className="wk-hint">{rich(t('cogitaEditSettings.sources.intro'), { b: (s) => <strong>{s}</strong> })}</p>
-      {list.length === 0 ? <p className="wk-hint">{t('cogitaEditSettings.sources.none')}</p> : (
+      {list.length === 0 ? <p className="cg-muted">{t('cogitaEditSettings.sources.none')}</p> : (
         <ul>
           {list.map((s) => {
             const open = loaded.get(s.id);
@@ -243,7 +250,8 @@ function Sources({ libraries, areas }: { libraries: readonly OpenLibrary[]; area
                 {where !== null && <span className="cg-muted">{where}</span>}
                 {missing.has(s.id) ? <span className="cg-tag is-warn">{t('cogitaEditSettings.sources.unavailable')}</span>
                   : open !== undefined ? <span className="cg-tag is-ok">{t('cogitaEditSettings.sources.entries', { count: open.store.all().length })}</span>
-                  : <span className="wk-hint">{t('cogitaEditSettings.sources.loading')}</span>}
+                  : <span className="cg-muted">{t('cogitaEditSettings.sources.loading')}</span>}
+                <HiddenNote libraryId={lib.libraryId} kind="settings" field="sources" value={[s]} resolve={() => undefined} />
                 {isShared(lib, s.id) ? <span className="wk-card-muted" data-source-shared="">{t('worldCut.sharedSource')}</span>
                   : writes && <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void save(list.filter((x) => x.id !== s.id))}>{t('cogitaEditSettings.remove')}</button>}
               </li>

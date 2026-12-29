@@ -1,5 +1,7 @@
 /** ORBIS — THE SESSION BEHIND THE CONTRACT (`session.ts`): it only joins; each part has a file of its own. */
 
+import type { Spacing } from '../../cogita/knowness';
+import { effectiveSpacing } from '../../cogita/spacing';
 import { t } from '../../core/i18n';
 import type { QuestionContent } from '../content/content';
 import { repetition } from '../core/choose';
@@ -10,6 +12,7 @@ import { holderKey } from '../../cogita/learn';
 import { adoptHere, learnedHere, sendOnLeaving, type OrbisLearner } from '../store/learner';
 import { adoptDocs, type LearnerDoc } from '../store/learnerDoc';
 import { Contents, type Stack } from '../store/openStack';
+import { suggestedSpacing } from '../world/suggested';
 import type { World } from '../world/world';
 import { Desk, SessionTrouble, troubleOf, type Asked } from './desk';
 import { pageOf } from './page';
@@ -67,7 +70,7 @@ export class LiveSession implements Session {
     this.learner = learner;
     this.doc = doc;
     const shelf = new Shelf(world, new Contents(stack, undefined, world));
-    this.standing = new Standing({ world, learner, shelf, stand: stand(stack.layers), kept: from.kept, now, changed: () => { this.changed(); } });
+    this.standing = new Standing({ world, learner, shelf, stand: stand(stack.layers), kept: from.kept, spacing: this.spacing.spacing, now, changed: () => { this.changed(); } });
     this.desk = new Desk({ world, standing: this.standing, shelf, now, random });
     this.trees = new Trees(this.desk);
     this.pictures = new Pictures(stack.layers);
@@ -88,16 +91,28 @@ export class LiveSession implements Session {
     const { cut } = this.from.stack;
     return troubleOf([...(cut === null ? [] : [cut]), ...this.standing.waits]) ?? (this.learner.problem === null ? null : { text: this.learner.problem, again: true });
   }
+  get older(): Stack | null { const { stack } = this.from; return stack.layers.some((l) => l.older) ? stack : null; }
+  get computing(): boolean { return this.standing.computing; }
   get waiting(): number { return this.learner.unsent; }
 
   tower(id: TowerId): TowerState { return this.standing.state(id); }
-  look(id: TowerId): TowerLook { return lookOf(this.standing.state(id), this.from.now()); }
+  look(id: TowerId): TowerLook {
+    const look = lookOf(this.standing.state(id), this.from.now());
+    return this.standing.quietTower(id) ? { ...look, quiet: true } : look;
+  }
   region(id: RegionId | null): RegionLook {
     this.standing.looks.pass(this.from.now());
     return this.standing.looks.of(id);
   }
   group(id: GroupId): number | null { return this.standing.value(id); }
   sight(ids: Iterable<TowerId>): void { this.standing.look(ids); }
+
+  get spacing(): ReturnType<typeof effectiveSpacing> {
+    return effectiveSpacing(suggestedSpacing(this.world) ?? undefined, this.doc.doc.spacing.own ?? undefined);
+  }
+  setSpacing(own: Spacing | null): void { this.doc.setSpacing(own, this.from.now()); this.docHeard(); }
+  /** The learner's document is another one now, by a choice here or on another device. */
+  docHeard(): void { this.standing.respace(this.spacing.spacing); this.changed(); }
 
   /* -- A tower --------------------------------------------------------------------------------------------------- */
 
@@ -127,7 +142,7 @@ export class LiveSession implements Session {
     const loaded = await this.desk.shelf.about(id);
     const asks = this.desk.asksOf(loaded).filter((q) => q.direct.some((g) => this.world.towers.get(id)?.groups.includes(g)));
     await this.desk.prepare(asks, [id]);
-    if (asks.length === 0) throw troubleOf(loaded.faults.filter((f) => f.code !== 'part')) ?? new SessionTrouble(t('orbisRun.noQuestions'), false);
+    if (asks.length === 0) throw troubleOf(loaded.faults.filter((f) => f.code !== 'part')) ?? new SessionTrouble(t(this.standing.quietTower(id) ? 'orbisRun.quiet' : 'orbisRun.noQuestions'), false);
     return { loaded, asks };
   }
 

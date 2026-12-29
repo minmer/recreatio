@@ -1,3 +1,4 @@
+import { BuildsOnThis } from '../../refs/BuildsOnThis';
 /**
  * 2026-12-26 — WHAT AN IMPORT DOES (documentation/COGITA-ORDER.md §3, step 2): four numbers (new, changed, deleted, stays), then what the
  * owner has to decide — each reason with its rule and two answers —, then the plain changes (on, each can be left out), what is new, and
@@ -111,6 +112,7 @@ export function WhatItDoes({ lib, at, withBlocked = false, follows = [], room = 
                 <>
                   <Missing stores={at.texts === null ? [] : at.texts.missing.map((s) => ({ name: s.name, libraryId: s.libraryId }))} onOpen={async () => { if (at.texts !== null) await at.texts.open(); onTextsOpened(); }} />
                   {why === 'deleted' && at.incoming !== '' && <p className="wk-note" data-review-incoming="">{at.incoming}</p>}
+                  {why === 'deleted' && <BuildsOnThis targets={(plan.removals ?? []).map((r) => r.id)} />}
                   {why === 'deleted' && follows.length > 0 && <div className="wk-note" data-review-follows={follows.length}><p>{t('cogitaImport.look.follows')}</p><MessageList lines={follows} /></div>}
                 </>
               )}

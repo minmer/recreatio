@@ -3,7 +3,7 @@
  * another, the care sums shown, the limits of the camera, and the time 100,000 towers take.
  */
 import { build } from 'esbuild';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -12,7 +12,7 @@ import { makeSession, makeWorld } from './orbis-map-world.mjs';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-orbis-map-'));
 const app = join(process.cwd(), 'src/app/orbis/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), ['ui/map/camera', 'ui/map/model', 'ui/map/frame', 'ui/map/draw', 'place/place', '../cogita/worldmap/wmDaylight'].map((f) => `export * from '${app}${f}';\n`).join(''));
+await writeFile(join(workspace, 'entry.ts'), ['ui/map/camera', 'ui/map/model', 'ui/map/frame', 'ui/map/draw', 'ui/map/palette', 'place/place', '../cogita/worldmap/wmDaylight'].map((f) => `export * from '${app}${f}';\n`).join(''));
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error' });
 const M = await import(pathToFileURL(join(workspace, 'entry.js')).href);
 
@@ -114,7 +114,7 @@ check('text keeps 4.5 : 1 on its ground, at every hour, light and dark', () => {
   let least = 99;
   const lights = [['light', 12], ['dark', 0], ...Array.from({ length: 96 }, (_, i) => ['day', i / 4])];
   for (const [light, hour] of lights) {
-    const c = M.textColours(M.mapPalette(light, hour));
+    const c = M.textColours(M.orbisPalette(light, hour));
     for (const colour of [c.ink, c.soft]) { const k = M.contrast(colour, c.halo); least = Math.min(least, k); assert(k >= M.READABLE, `${light} ${hour}: ${k.toFixed(2)}`); }
   }
   return `least ${least.toFixed(2)}`;
@@ -135,6 +135,93 @@ check('a name at the edge of its land lies on no coastline', () => {
   }
   assert(seen > 0, 'no such name was drawn');
   return `${seen} names`;
+});
+
+check('a tower body stands at least 3 : 1 off every land, at every hour and level', () => {
+  let least = 99;
+  const lights = [['light', 12], ['dark', 0], ...Array.from({ length: 96 }, (_, i) => ['day', i / 4])];
+  const regions = [0, 1, 2].flatMap((depth) => Array.from({ length: 40 }, (_, i) => ({ id: `${depth}-${i}`, depth, seed: i / 40 })));
+  for (const [light, hour] of lights) {
+    const c = M.coloursOf(M.orbisPalette(light, hour));
+    for (const region of regions) for (const body of c.bodies) {
+      const k = M.contrast(body, c.landRgb(region));
+      least = Math.min(least, k);
+      assert(k >= 3, `${light} ${hour}: ${k.toFixed(2)}`);
+    }
+  }
+  return `least ${least.toFixed(2)}`;
+});
+
+check('a small world: no name over a tower, towers one can press, three places to begin', () => {
+  const few = makeWorld(M.placeNew, { towers: 17, continents: 5, subs: 1 });
+  const index = M.mapIndex(few);
+  const d = { ...deps(makeSession(few, { fresh: true })), beginWords: 'You can begin here' };
+  const told = [];
+  for (const size of [phone, desk]) {
+    const whole = M.fit(index.bounds, size);
+    for (const s of [whole.s, whole.s * 1.5, 0.5, 0.8, 1.2]) {
+      const cam = { x: whole.x, y: whole.y, s };
+      const frame = M.frameOf(index, cam, size, d);
+      noOverlap(frame);
+      assert(frame.tier !== 'land' && frame.radius >= 12, `towers 24 px at every zoom: ${frame.tier} ${frame.radius} at ${s.toFixed(3)}`);
+      const spots = frame.towers.map((i) => frame.on(i));
+      for (let a = 0; a < spots.length; a += 1) for (let b = a + 1; b < spots.length; b += 1) assert(Math.hypot(spots[a][0] - spots[b][0], spots[a][1] - spots[b][1]) >= 23.5, `towers overlap at ${s.toFixed(3)}`);
+      for (const i of frame.towers) {
+        const [x, y] = frame.on(i);
+        const body = { x: x - frame.radius, y: y - frame.radius, w: frame.radius * 2, h: frame.radius * 2 };
+        for (const l of [...frame.labels, ...frame.names, ...(frame.caption ? [frame.caption] : [])]) assert(!crossing(l.box, body), `${l.title ?? l.text} covers a tower at ${s.toFixed(2)}`);
+      }
+      assert(frame.begin.length <= 3);
+      if (s === whole.s) {
+        assert(frame.towers.length === 17, 'the first view shows the towers');
+        assert(frame.begin.length > 0 && frame.caption !== null, 'where to begin');
+        assert(frame.labels.length === 5, `every region keeps its name: ${frame.labels.length}`);
+        told.push(`${size === desk ? 'desk' : 'phone'} ${frame.names.length} names, ${frame.labels.length} regions`);
+      }
+    }
+  }
+  return told.join('; ');
+});
+
+/* The sample world (`templates/orbis/sample`), through the real import plan. */
+const samples = [];
+try {
+  const kit = await import('./orbis-import-kit.mjs');
+  const folder = new URL('../../templates/orbis/sample/', import.meta.url);
+  const docs = [];
+  for (const name of (await readdir(folder)).filter((n) => n.endsWith('.json')).sort()) docs.push(...[JSON.parse(await readFile(new URL(name, folder), 'utf8'))].flat());
+  let daylight = kit.start('base', 'daylight');
+  for (const d of docs.filter((x) => x.collection === 'daylight')) daylight = (await kit.importInto([daylight], [d])).layer;
+  let studio = kit.start('upper', 'studio', { library: 'base', state: daylight.world.data.state });
+  for (const d of docs.filter((x) => x.collection === 'studio')) studio = (await kit.importInto([daylight, studio], [d])).layer;
+  samples.push(['sample base', kit.stateOf([daylight]).world], ['sample layer', kit.stateOf([daylight, studio]).world]);
+} catch (e) { failed += 1; console.log(`FAIL the sample world could not be read: ${e.message}`); }
+
+check('from afar every tower lies on its land, apart from the others, and no name leaves the picture (390 and 320 px)', () => {
+  const told = [];
+  const worlds = [['17 towers', makeWorld(M.placeNew, { towers: 17, continents: 5, subs: 1 })], ...samples];
+  for (const [name, world] of worlds) {
+    const index = M.mapIndex(world);
+    for (const size of [{ w: 356, h: 668 }, { w: 286, h: 548 }, desk]) {
+      const cam = M.fit(index.bounds, size);
+      const frame = M.frameOf(index, cam, size, { ...deps(makeSession(world, { fresh: true })), words: (w) => (typeof w === 'string' ? w : w?.en ?? 'Some tower'), beginWords: 'You can begin here' });
+      const spots = [];
+      for (const i of frame.towers) {
+        const [x, y] = frame.on(i);
+        const [wx, wy] = M.toWorld(cam, size, x, y);
+        let region = index.regions.get(world.towers.get(index.ids[i]).region);
+        /* The land one sees: that of the region, or of the one around it while that has not opened. */
+        while (region.parent !== null && !frame.lands.some((l) => l.id === region.id)) region = index.regions.get(region.parent);
+        /* The painted land reaches at least to here. */
+        assert(region.land.some((c) => { const { pad, wave } = M.coastOf(region, c.r, cam.s); return Math.hypot(wx - c.x, wy - c.y) <= c.r + pad - wave - 11 / cam.s; }), `${name}, ${size.w}: ${index.ids[i]} stands in the sea`);
+        spots.push([x, y]);
+      }
+      if (index.ids.length <= M.SMALL_WORLD) for (let a = 0; a < spots.length; a += 1) for (let b = a + 1; b < spots.length; b += 1) assert(Math.hypot(spots[a][0] - spots[b][0], spots[a][1] - spots[b][1]) >= 23, `${name}, ${size.w}: towers overlap`);
+      for (const l of [...frame.names, ...(frame.caption ? [frame.caption] : []), ...frame.labels]) assert(l.box.x >= 0 && l.box.x + l.box.w <= size.w, `${name}, ${size.w}: "${l.text ?? l.title}" leaves the picture`);
+    }
+    told.push(`${name}: ${index.ids.length}`);
+  }
+  return told.join(', ');
 });
 
 check('a number of 1,000 and more is shortened in the language', () => {

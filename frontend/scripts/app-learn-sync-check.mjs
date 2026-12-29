@@ -43,6 +43,7 @@ const mem = new Map<string, string>();
 const k = (s: string, key: string) => s + '\\u0000' + key;
 export const idbGet = async <T>(store: StoreName, key: string): Promise<T | null> => (mem.has(k(store, key)) ? JSON.parse(mem.get(k(store, key))!) as T : null);
 export async function idbPut(store: StoreName, key: string, value: unknown): Promise<boolean> { mem.set(k(store, key), JSON.stringify(value)); return true; }
+export async function idbUpdate(store: StoreName, key: string, change: (had: unknown) => unknown): Promise<boolean> { const had = mem.get(k(store, key)); const value = change(had === undefined ? null : JSON.parse(had)); if (value === undefined) mem.delete(k(store, key)); else mem.set(k(store, key), JSON.stringify(value)); return true; }
 export async function idbDelete(store: StoreName, key: string): Promise<void> { mem.delete(k(store, key)); }
 export async function idbKeys(store: StoreName, prefix = ''): Promise<string[]> {
   return [...mem.keys()].filter((x) => x.startsWith(store + '\\u0000' + prefix)).map((x) => x.slice(store.length + 1));

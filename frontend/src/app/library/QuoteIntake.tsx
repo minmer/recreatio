@@ -13,7 +13,7 @@
  * eigene, im eigenen Chat; herein kommt nur JSON.
  */
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { OpenLibrary } from './library';
 import { workLocatorKey } from './locations';
@@ -23,12 +23,13 @@ import {
   type MarkMode, type QuoteItem
 } from './libraryQuotes';
 import type { Entry, LibraryStore } from './libraryStore';
-import { parseDocument } from '../pages/pageJson';
+import { readJsonText } from '../core/jsonText';
 import { saveBlob } from '../core/platform';
 import { useRemembered } from '../core/prefs';
 import { viewPath } from '../routes';
 import { WorkspaceError } from '../core/session';
 import { useT } from '../core/i18n';
+import { letGo, useHeld } from '../importPage/held';
 import { MessageList } from '../ui/MessageList';
 
 const SHOWN = 6;
@@ -41,6 +42,9 @@ export function QuoteIntake({ store, library, work }: { store: LibraryStore; lib
   [store, store.revision, work.id, work.data]);
   const [all, setAll] = useState(false);
   const [intake, setIntake] = useState(false);
+  /* 2026-12-29 — quotes brought from the import page (`importPage/`): the field opens by itself. */
+  const held = useHeld();
+  useEffect(() => { if (held?.format === 'recreatio/quotes' && library.writes) setIntake(true); }, [held, library.writes]);
   const t = useT();
 
   return (
@@ -141,7 +145,7 @@ function JsonIntake({ store, work, onClose }: { store: LibraryStore; work: Entry
   const readPasted = (text: string) => {
     setPasted(text);
     setDone(null);
-    const parsed = parseDocument(text);
+    const parsed = readJsonText(text);
     if (parsed === null) { setItems(null); setFailed(null); return; }
     if ('error' in parsed) { setFailed(t('libraryData.quotes.badJson', { error: parsed.error })); setItems(null); return; }
     const planned = planQuotes(parsed.value, work, store);
@@ -150,6 +154,12 @@ function JsonIntake({ store, work, onClose }: { store: LibraryStore; work: Entry
     setItems(planned.items);
     setWarnings(planned.warnings);
   };
+  const held = useHeld();
+  useEffect(() => {
+    if (held?.format !== 'recreatio/quotes') return;
+    letGo(held);
+    readPasted(held.text);
+  }, [held]);
 
   const copy = (what: string, text: string) => {
     void navigator.clipboard?.writeText(text).then(() => setCopied(what), () => setCopied(null));

@@ -67,7 +67,8 @@
     "sight": "Sichtbar",
     "nearer": "Näher",
     "further": "Weiter weg",
-    "whole": "Die ganze Welt"
+    "whole": "Die ganze Welt",
+    "begin": "Hier kannst du anfangen"
   },
   "empty": {
     "text": "Diese Welt hat noch keine Türme.",
@@ -76,9 +77,7 @@
   "page": {
     "opening": "Die Welt wird geöffnet …",
     "again": "Noch einmal versuchen",
-    "back": "Alle Welten",
-    "authorSoon": "Das Bearbeiten dieser Welt wird gerade gebaut.",
-    "toMap": "Zurück zur Karte"
+    "back": "Alle Welten"
   },
   "along": {
     "text": {

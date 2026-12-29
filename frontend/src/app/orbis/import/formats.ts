@@ -22,7 +22,9 @@ export const OWN_OR_BASE = /^(?:[^\s:/]+:)?[a-z0-9][a-z0-9-]*$/;
 
 export type Sort =
   /** `newName`: a name of this layer or, with a handle, one of a base. */
-  | 'name' | 'newName' | 'text' | 'words' | 'count' | 'ref' | 'refs' | 'names' | 'shares' | 'losses' | 'ask' | 'any' | 'part' | 'fixed';
+  | 'name' | 'newName' | 'text' | 'words' | 'count' | 'ref' | 'refs' | 'names' | 'shares' | 'losses' | 'ask' | 'any' | 'part' | 'yesNo' | 'fixed'
+  /** Repetition intervals: the first one in minutes, and how many times longer each next one is. */
+  | 'interval' | 'growth';
 
 export interface FieldSpec {
   readonly sort: Sort | NodeSpec;
@@ -62,9 +64,10 @@ export const TOWER: NodeSpec = {
 export const REGION: NodeSpec = {
   key: 'region', fields: { name: { sort: 'newName', must: true }, was: { sort: 'name' }, in: { sort: 'ref', clear: true }, title: { sort: 'words' }, question: { sort: 'words' } }
 };
-export const SHELF: NodeSpec = { key: 'shelf', fields: { name: { sort: 'name', must: true }, part: { sort: 'part', must: true }, library: { sort: 'text', must: true } } };
+export const SHELF: NodeSpec = { key: 'shelf', fields: { name: { sort: 'name', must: true }, part: { sort: 'part', must: true }, library: { sort: 'text' } } };
+export const SPACING: NodeSpec = { key: 'spacing', fields: { first: { sort: 'interval', must: true }, growth: { sort: 'growth', must: true }, locked: { sort: 'yesNo' } } };
 export const WORLD: NodeSpec = {
-  key: 'world', fields: { title: { sort: 'words' }, language: { sort: 'text' }, audience: { sort: 'text' }, viewpoint: { sort: 'text' }, shelves: { sort: SHELF, list: true } }
+  key: 'world', fields: { title: { sort: 'words' }, language: { sort: 'text' }, audience: { sort: 'text' }, viewpoint: { sort: 'text' }, spacing: { sort: SPACING, clear: true }, shelves: { sort: SHELF, list: true } }
 };
 
 const HEAD: Readonly<Record<string, FieldSpec>> = { format: { sort: 'fixed', must: true }, version: { sort: 'fixed', must: true }, part: { sort: 'fixed' }, collection: { sort: 'text' }, state: { sort: 'count' } };

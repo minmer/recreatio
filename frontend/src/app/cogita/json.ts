@@ -42,7 +42,7 @@ import { readRewards, rewardsData } from './rewards';
 import { DOC_KINDS, DOC_LABEL, isBaseKind, kindDoc, QUESTION, type DocKind } from './kinds';
 import { QUESTION_SHARED, QUESTION_TYPES, SHOW_MAX } from './questionTypes';
 import { anchorData, readAnchor } from './anchors';
-import { FIELD_TYPE_LABEL, FIELD_TYPES, fieldsOf, labelOf, readKind, valuesOf, type Entity, type FieldDef, type KindDef, type Lookup } from './schema';
+import { FIELD_TYPE_LABEL, FIELD_TYPES, fieldOf as entityFieldOf, fieldsOf, labelOf, readKind, valuesOf, type Entity, type FieldDef, type KindDef, type Lookup } from './schema';
 import { childrenOf, isStructured, parentsOf, placeOf, rootsAbove, structureFields, structureTree, type StructNode, type StructureSource } from './structure';
 import type { BatchItem, CogitaLibrary } from './store';
 import { saveTogether, type LibraryStore, type PreparedSave } from '../library/libraryStore';
@@ -93,6 +93,8 @@ import { generatorExprDescription } from '../pages/motion/expr';
 import { THESIS_LIMIT } from '../library/blocks';
 import { isOrbisFormat } from '../orbis/import/formats';
 import { isObject, trimmed as str } from '../core/jsonKit';
+import { foldLanguages, liftLanguages, type Speaks } from './lexicon/languages';
+import { docLang, sureLang } from './lang';
 
 export const COURSE_FORMAT = 'recreatio.cogita.course';
 const SCHEMA_FORMAT = 'recreatio.cogita.schema';
@@ -162,7 +164,7 @@ function entityJson(lib: CogitaLibrary, entity: Entity): Record<string, unknown>
   return {
     ref: `@${name(entity.id)}`,
     kinds: entity.kinds.map((k) => (isBaseKind(k) ? k : lib.kind(k)?.name ?? k)),
-    data
+    data: foldLanguages(data, (key) => entityFieldOf(entity, lib.look, key))
   };
 }
 
@@ -970,6 +972,10 @@ export function planImport(lib: CogitaLibrary, given: unknown, opts: { readonly 
   const owners = new Map<string, unknown>();
   /* Welche geplanten Einträge eine Zeile mit ihrem eigenen Namen haben (nicht nur über einen mitgetragenen). */
   const primary = new Set<string>();
+  /* 2026-12-29 — texts in several languages (`lexicon/languages.ts`): what language an unmarked text is in, the base has said, or it is not touched. */
+  const { language: before } = lib.settings();
+  const after = docLang(doc.settings) ?? before;
+  const unsure = new Set<string>();
   rawEntities.forEach((raw, i) => {
     let entityKinds = (Array.isArray(raw.kinds) ? raw.kinds : [raw.kind]).map(kindId).filter((k): k is string => k !== null);
     /* 2026-11-03 — eine Änderung an einem bestehenden Eintrag (an seiner Kennung) muss seine Rodzaje nicht nennen: er behält sie. */
@@ -991,7 +997,10 @@ export function planImport(lib: CogitaLibrary, given: unknown, opts: { readonly 
     const fieldName = (path: readonly string[]) => { const f = path[0] === undefined ? undefined : fieldOf(entityKinds, path[0]); return f === undefined ? path.join('.') : `${f.label} (${f.key})`; };
     /* 2026-12-11 (Schichten, D47) — "owner" einer gebundenen Frage nennt ein Dokument (Odcinek, Arkusz, Zajęcia): aufgelöst, wenn die Dokumente geplant sind. */
     const { owner: rawOwner, _ref: _fileName, _refs: _fileNames, ...rawData } = (isObject(raw.data) ? raw.data : {}) as Record<string, unknown>;
-    const data = isObject(raw.data) ? refsIn(withPlaces(rawData), (r) => resolveRef(r), (missing, path) => warnings.push(t('cogitaData.import.entryFieldMissing', { entry: str(raw.ref) || i + 1, field: fieldName(path), why: missingWhy(missing) })), modeAt) : {};
+    const inPlan = planned.get(ids[i]!.id);
+    const already = inPlan === undefined ? undefined : entities[inPlan]!.data;
+    const speaks: Speaks = { before: already === undefined ? before : after, after, sure: sureLang, unsure: (key) => unsure.add(`${str(raw.ref) || i + 1}: ${fieldName([key])}`) };
+    const data = liftLanguages((key) => fieldOf(entityKinds, key), isObject(raw.data) ? refsIn(withPlaces(rawData), (r) => resolveRef(r), (missing, path) => warnings.push(t('cogitaData.import.entryFieldMissing', { entry: str(raw.ref) || i + 1, field: fieldName(path), why: missingWhy(missing) })), modeAt) : {}, already ?? existing?.data, speaks);
     const { id, isNew, marks, alias } = ids[i]!;
     if (rawOwner !== undefined) owners.set(id, rawOwner);
     /* Zwei Zeilen, ein Eintrag (derselbe Name zweimal, zusammengeführte): einer — die Zeile mit dem eigenen Namen gilt, die anderen füllen nur Leeres. */
@@ -1017,6 +1026,7 @@ export function planImport(lib: CogitaLibrary, given: unknown, opts: { readonly 
     entities.push({ id, kinds: startKinds, data: start, isNew, ...(marks === undefined ? {} : { marks }) });
   });
 
+  if (unsure.size > 0) warnings.push(t('cogitaData.import.languageUnsure', { count: unsure.size, list: listedNames([...unsure]) }));
   /* `null` heisst: dieses Feld entfernen (erst jetzt, nachdem alle Zeilen eines Eintrags beisammen sind). */
   entities.forEach((e, i) => {
     if (Object.values(e.data).some((v) => v === null)) entities[i] = { ...e, data: Object.fromEntries(Object.entries(e.data).filter(([, v]) => v !== null)) };

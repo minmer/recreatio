@@ -33,6 +33,8 @@ export { newFile, type Change };
 export type SaveProblem =
   /** Somebody else saved meanwhile. Nothing was written: open again, plan again. */
   | 'stale'
+  /** The service shows an older state than this device has seen. */
+  | 'olderState'
   | 'readOnly' | 'notWhole' | 'offline' | 'full' | 'refused'
   /** The last request got no answer: it may be saved. Open again to see. */
   | 'unsure'
@@ -119,7 +121,8 @@ async function store(layer: Layer, plan: Plan): Promise<Saved> {
   for (const id of plan.remove) raw.delete(id);
   const rows: PutEntryRow[] = [];
   for (const row of plan.write) {
-    const data = withFiles(row.data, refs, new Set()) as Record<string, unknown>;
+    /* Whose it is stands inside the seal (`layer.ts`, `openRows`). */
+    const data = { ...withFiles(row.data, refs, new Set()) as Record<string, unknown>, of: library.toLowerCase() };
     rows.push({ entryId: row.id, kind: row.kind, epoch: newest.epoch, version: row.version, sealed: await sealEntry(newest.key, { v: 1, id: row.id, kind: row.kind, data }) });
     raw.set(row.id, { id: row.id, kind: row.kind, epoch: newest.epoch, version: row.version + 1, data });
   }
@@ -131,6 +134,8 @@ async function store(layer: Layer, plan: Plan): Promise<Saved> {
     if (e instanceof WorkspaceError && e.verdict === 'unsure') { if (!await arrived(layer, rows)) return no('unsure'); }
     else { await removeFiles(library, sent); return whyNot(e); }
   }
+
+  access.wrote?.();
 
   /* 3. What nobody names any more. */
   const still = needed(raw.values());
@@ -160,15 +165,20 @@ async function arrived(layer: Layer, rows: readonly PutEntryRow[]): Promise<bool
 }
 
 const refusal = (layer: Layer, despite: boolean): Saved | null =>
-  (layer.offline ? no('offline') : !layer.writes ? no('readOnly') : !layer.whole && !despite ? no('notWhole') : null);
+  (layer.offline ? no('offline') : layer.older ? no('olderState') : !layer.writes ? no('readOnly') : !layer.whole && !despite ? no('notWhole') : null);
 
 /** The world as the next state: counted up, and no number is ever given out twice. */
 function nextWorld(layer: Layer, data: object | undefined): Row {
-  const now = layer.world.data;
+  const now = layer.world.data, { floor } = layer;
   const given = (data ?? layer.raw.get(layer.world.id)!.data) as Partial<WorldEntry> & Record<string, unknown>;
-  const never = (which: keyof WorldEntry['next']): number => Math.max(now.next[which], given.next?.[which] ?? 0);
+  const never = (which: keyof WorldEntry['next']): number => Math.max(now.next[which], given.next?.[which] ?? 0, floor?.next[which] ?? 0);
   const next: WorldEntry['next'] = { tower: never('tower'), region: never('region'), inner: never('inner') };
-  return { id: layer.world.id, kind: WORLD_KIND, version: layer.world.version, data: { ...given, v: 1, state: now.state + 1, next } };
+  /* After a restored backup: above everything the state that was given up had, and above what the service reached meanwhile: who saved or
+     learned there is no less up to date (`older.ts`). */
+  const lost = Math.max(now.lost ?? -1, given.lost ?? -1, floor?.state ?? -1);
+  const restored = Math.max(now.restored ?? -1, given.restored ?? -1, floor === undefined ? -1 : Math.max(floor.state, now.state));
+  const saved = { ...given, v: 1, state: Math.max(now.state, floor?.state ?? 0) + 1, next, stamp: newId(), ...(restored < 0 ? {} : { restored }), ...(lost < 0 ? {} : { lost }) };
+  return { id: layer.world.id, kind: WORLD_KIND, version: layer.world.version, data: saved };
 }
 
 /** SAVE A CHANGE. Never throws for what the service, the network or somebody else did. */
@@ -199,7 +209,7 @@ export async function commit(layer: Layer, change: Change): Promise<Saved> {
   const large = json.length > BEFORE_INLINE;
   if (large) texts.set(' before', json);
   const undo: StoredImport = {
-    v: 1, at: new Date().toISOString(), what: change.what, from: layer.world.data.state, to: layer.world.data.state + 1,
+    v: 1, at: new Date().toISOString(), what: change.what, from: layer.world.data.state, to: world.data.state as number,
     before: large ? [] : before, files, ...(large ? { rest: newFile(' before') } : {})
   };
   const old = layer.imports.slice(UNDO_KEPT - 1).map((i) => i.id);
@@ -228,7 +238,7 @@ export async function takeBack(layer: Layer): Promise<Saved> {
     .map((b): Row => ({ id: b.id, kind: b.kind, version: layer.raw.get(b.id)?.version ?? (b.version === undefined ? 0 : b.version + 1), data: b.data as Record<string, unknown> }));
   /* The state of the save before is back, under a new number: it is the last one again. */
   if (previous !== undefined && previous.data.to === last.data.from) {
-    rows.push({ id: previous.id, kind: IMPORT_KIND, version: previous.version, data: { ...layer.raw.get(previous.id)!.data, to: layer.world.data.state + 1 } });
+    rows.push({ id: previous.id, kind: IMPORT_KIND, version: previous.version, data: { ...layer.raw.get(previous.id)!.data, to: world.data.state } });
   }
   const remove = before.filter((b) => b.data === null && layer.raw.has(b.id)).map((b) => b.id);
   return store(layer, { write: [world, ...rows], remove: [...remove, last.id], files: new Map(), keep: [] });

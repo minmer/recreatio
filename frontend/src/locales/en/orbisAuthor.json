@@ -1,0 +1,166 @@
+{
+  "title": "Author’s page",
+  "again": "Try again",
+  "back": "← Author’s page",
+  "backToTowers": "← Regions and towers",
+  "shelves": {
+    "title": "Shelves",
+    "says": "The Lexicon and the Bibliotheca this world’s texts point to.",
+    "waiting": "A shelf has no collection yet: words that point to it lead nowhere. Choose one.",
+    "done": "Saved. You can take it back under “Last imports”.",
+    "failed": "Your collections cannot be listed right now.",
+    "unread": "A collection you cannot read",
+    "beneath": "From the layers beneath: {names}"
+  },
+  "page": {
+    "towers": "Regions and towers",
+    "layers": "Layers",
+    "export": "Export",
+    "imports": "Last imports",
+    "ai": "For an AI",
+    "base": "The base has changed",
+    "import": "Import",
+    "review": "Review log"
+  },
+  "readOnly": "You may read this world, but not change it.",
+  "notWhole": "Parts of this world could not be read. Do not change it until they can.",
+  "attention": "Needs your attention",
+  "baseChanged": "The world underneath has changed since you last looked.",
+  "problem": {
+    "missing-region": "“{name}” refers to a region that is gone.",
+    "missing-tower": "“{name}” refers to a tower that is gone; it is hidden until you repair it.",
+    "missing-group": "“{name}” refers to a question group that is gone.",
+    "no-entrance": "“{name}” has no entrance left. Give it a new one.",
+    "base-changed": "The base of “{name}” has changed.",
+    "base-missing": "The world underneath cannot be found.",
+    "circle": "“{name}” closes a circle of prerequisites and is left out.",
+    "twice": "“{name}” stands twice; only the first counts."
+  },
+  "something": "Something",
+  "open": "Look",
+  "moreCount": {
+    "one": "and {count} more",
+    "other": "and {count} more"
+  },
+  "allWell": "Nothing needs you right now.",
+  "empty": "This world has no towers yet. Import the first ones.",
+  "next": {
+    "base": "Check what changed",
+    "first": "Import the first towers",
+    "import": "Import changes",
+    "read": "Read the towers"
+  },
+  "under": {
+    "towers": "{towers} towers, {regions} regions: search and read",
+    "layers": "{count} in the stack: what it lies on, what lies on it",
+    "export": "Take the world, a region or a tower out as JSON",
+    "ai": "What to copy so an AI can write for this world",
+    "imports": "{count} kept; the last one can be taken back",
+    "review": "What was checked, what waits, messages"
+  },
+  "more": "More",
+  "toMap": "See on the map",
+  "search": "Search",
+  "found": {
+    "one": "{count} found",
+    "other": "{count} found"
+  },
+  "kind": {
+    "region": "Region",
+    "tower": "Tower"
+  },
+  "fromBase": "from the base",
+  "onMap": "Map",
+  "onMapOf": "Show “{name}” on the map",
+  "tower": {
+    "gone": "This tower is not in the world.",
+    "computed": "Computed by the app: height {height}. About {minutes} minutes.",
+    "base": "This tower comes from the world underneath; you can add to it.",
+    "entrances": "Entrances",
+    "none": "None.",
+    "needsNothing": "needs nothing",
+    "needs": "needs: {list}",
+    "slides": {
+      "one": "{count} core slide",
+      "other": "{count} core slides"
+    },
+    "groups": "Question groups",
+    "questions": {
+      "one": "{count} question",
+      "other": "{count} questions"
+    },
+    "right": "Right: {answer}",
+    "tests": "Tests: {list}",
+    "mistakes": {
+      "one": "{count} known mistake",
+      "other": "{count} known mistakes"
+    },
+    "mistake": "“{answer}” loses {list}",
+    "covers": "Also counts for (written): {list}",
+    "reach": "Also counts for (computed): {list}",
+    "json": "Question as JSON",
+    "bridges": "Bridges",
+    "bridgeTo": "Bridge to {name}"
+  },
+  "export": {
+    "nothing": "This layer says nothing of its own about it.",
+    "failed": "It could not be put together. Try again when you are online.",
+    "copied": "Copied.",
+    "copyBelow": "Copying was not allowed. Open the text below and select it.",
+    "copy": "Copy: {what}",
+    "download": "Download",
+    "show": "Show the text",
+    "says": "An export holds what this layer says itself, in the same form an import reads.",
+    "world": "The world",
+    "worldName": "world",
+    "region": "A region",
+    "whichRegion": "Which region?",
+    "tower": "A tower",
+    "whichTower": "Which tower?"
+  },
+  "choose": "Choose …",
+  "base": {
+    "changed": "Look at what you built on the world underneath. When all is well, say that you have checked it.",
+    "fine": "Nothing underneath has changed since you last checked.",
+    "look": "Towers of the base you add to",
+    "open": "Open “{name}”",
+    "checking": "Checking …",
+    "confirm": "I have checked it",
+    "nothing": "There was nothing to mark.",
+    "done": "Marked as checked."
+  },
+  "stale": "Somebody else saved meanwhile. Nothing was written; look again.",
+  "layers": {
+    "on": "It lies on",
+    "base": "Nothing: this world is a base.",
+    "above": "Your worlds lying on it",
+    "noneAbove": "None of yours yet.",
+    "new": "New layer on this world",
+    "newSays": "A layer adds towers, entrances and questions. It never changes what lies underneath.",
+    "name": "Name",
+    "who": "Who is it for?",
+    "make": "Make the layer",
+    "failed": "The layer could not be made."
+  },
+  "cancel": "Cancel",
+  "imports": {
+    "none": "Nothing has been imported yet.",
+    "sure": "Take the last import back?",
+    "takeBack": "Take back",
+    "taking": "Taking it back …",
+    "undone": "Taken back. The world is as before that import.",
+    "says": "Only the newest can be taken back; then the one before it."
+  },
+  "ai": {
+    "says": "The app never calls an AI. Copy this text into the AI you use, and bring its answer back through the import.",
+    "step": {
+      "one": "Copy the text.",
+      "two": "Paste it into your AI and add what you want written.",
+      "three": "Paste the answer into “Import changes”; you see everything before it is saved."
+    },
+    "copy": "Copy the text for an AI",
+    "prompt": "You write content for an Orbis world. Answer only with JSON documents in the formats described below, in the language of the world. Never write computed values. Ask only about what a learner needs; make connecting questions that ask for why, consequence, order or comparison, with answers of equal length and one misconception per wrong answer.",
+    "now": "This is the world as it is now:"
+  },
+  "otherDocuments": "← Other documents"
+}

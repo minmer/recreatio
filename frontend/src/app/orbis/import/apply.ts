@@ -3,14 +3,15 @@
  * groups), then what is taken away goes, and only then references are looked up. So the documents may name each other in any order.
  */
 
-import type { GroupContent, Words, WorldEntry } from '../content/content';
+import { NO_LIBRARY, type GroupContent, type Words, type WorldEntry } from '../content/content';
 import type { GroupId, RegionId, TowerId } from '../core/types';
 import { arrange } from './arrange';
 import type { Report } from './findings';
 import { Names, split } from './names';
 import { Model, type Region } from './model';
+import { MINUTE } from './shape';
 import type { Doc, DocRegion, DocTower, Say } from './shape';
-import type { PlanState } from './state';
+import { hiddenFrom, type PlanState } from './state';
 
 export interface Said<D> { readonly doc: number; readonly d: D }
 /** `list`: the region stands in the list of a world document, whose order counts. */
@@ -56,6 +57,8 @@ export class Apply {
   readonly madeUp = new Set<string>();
   /** Towers of which the document tells only a part, although nobody can see the rest. */
   readonly partial = new Set<TowerId>();
+  /** Shelves whose collection is refused already: what names them is not said again. */
+  readonly hiddenShelves = new Set<string>();
 
   constructor(state: PlanState, private readonly docs: readonly { readonly doc: number; readonly d: Doc }[], readonly report: Report, readonly unseen: Unseen | null) {
     this.model = new Model(state);
@@ -88,6 +91,8 @@ export class Apply {
     if (w?.language !== undefined) { if (/^[a-z]{2}(-[A-Z]{2})?$/.test(w.language)) world.language = w.language; else this.report.error(doc, 'world.language', 'wrongType', { field: 'language', want: 'language' }); }
     if (w?.audience !== undefined) world.audience = w.audience;
     if (w?.viewpoint !== undefined) world.viewpoint = w.viewpoint;
+    if (w?.spacing === null) delete world.spacing;
+    else if (w?.spacing !== undefined) world.spacing = { first: Math.round(w.spacing.first * MINUTE), growth: w.spacing.growth, locked: w.spacing.locked ?? world.spacing?.locked ?? false };
     const out = new Set(d.remove?.shelves ?? []);
     const had = world.shelves.filter((s) => !out.has(s.name));
     for (const name of out) if (!world.shelves.some((s) => s.name === name)) this.nothing(doc, 'remove.shelves', d.remove!.shelves!.indexOf(name), name);
@@ -98,7 +103,13 @@ export class Apply {
     });
     const old = pair(new Map(had.map((s) => [s.name, s])), said.map((s) => ({ doc, d: s })), this.report);
     /* By the name they had; a new one by its own. */
-    const now = new Map(said.map((s, i) => [old[i]?.name ?? `+${s.name}`, { name: s.name, library: s.library, part: s.part }]));
+    const now = new Map(said.map((s, i) => {
+      /* Without a collection, or with the placeholder: what was chosen here stays. */
+      const library = s.library === undefined || s.library === '' || s.library === NO_LIBRARY ? old[i]?.library ?? NO_LIBRARY : s.library;
+      if (library === NO_LIBRARY) this.report.warn(doc, s.at, 'shelfOpen', { name: s.name });
+      else if (hiddenFrom(this.model.state, library)) { this.report.error(doc, `${s.at}.library`, 'hiddenShelf', { name: s.name }); this.hiddenShelves.add(s.name); }
+      return [old[i]?.name ?? `+${s.name}`, { name: s.name, library, part: s.part }];
+    }));
     const before = new Map(had.map((s) => [s.name, s]));
     world.shelves = arrange([...before.keys()], [...now.keys()], (k) => k).map((k) => now.get(k) ?? before.get(k)!);
   }

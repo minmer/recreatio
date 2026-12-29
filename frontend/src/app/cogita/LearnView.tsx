@@ -19,15 +19,17 @@
  * anderen Bereichen. Beide liegen im selben versiegelten Speicher.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { ensurePrivateArea } from '../calendar/agenda';
+import { useOrbisOn } from '../orbis/flag';
 import { loadAreas, type AreaRow } from '../areas/area';
 import { AreaPick } from '../areas/AreaPick';
 import { useCrumbs } from '../shell/crumbTrail';
 import { createLibrary, isUuid, libraryKindOf, loadLibraries, openLibraries, type OpenLibrary } from '../library/library';
 import { storeOf, useLibraryStore } from '../library/libraryStore';
 import { isWorkBase, readSettings } from './store';
+import { startLexicon } from './lexicon/start';
 import { keptFirst } from '../core/copies';
 import { useMe, type Me } from '../core/me';
 import { rich, useT } from '../core/i18n';
@@ -155,7 +157,10 @@ function KnowledgeBase(props: BaseProps) {
 }
 
 /** Eine Baza wiedzy: ihr Speicher, abgeglichen, und darin Cogita — der Teil Wiedza oder Nauka. */
+const AlsoInOrbis = lazy(() => import('../orbis/ui/transfer/AlsoInOrbis'));
+
 function OpenBase({ me, who, base, trail, part }: BaseProps) {
+  const orbis = useOrbisOn();
   /* 2026-12-10 — eine grosse Welt in Teilen: vor dem Laden fragen, welche Teile (`WorldParts.tsx`); bis dahin gleicht der Speicher nicht ab. */
   const gate = useWorldGate(storeOf(me.ring, base), base.libraryId, base.writes, part);
   const { store, failed } = useLibraryStore(me.ring, base, gate.hold);
@@ -172,6 +177,7 @@ function OpenBase({ me, who, base, trail, part }: BaseProps) {
     <>
       <PageHeader title={base.name} meta={base.writes ? t('cogitaLearnRun.learnView.entries', { count: entries }) : t('cogitaLearnRun.learnView.entriesLearning', { count: entries })}
         actions={part === 'learn' ? <WorldOnDevice who={who} me={me} base={base} /> : undefined} />
+      {orbis && <Suspense fallback={null}><AlsoInOrbis libraryId={base.libraryId} trail={trail} /></Suspense>}
       {store.partial && <PartialBanner store={store} />}
       <CogitaHome me={me} who={who} library={base} store={store} trail={trail} part={part} />
     </>
@@ -220,7 +226,7 @@ function KnowledgeOverview({ me, bases, areas, onCreated }: { me: Me; bases: rea
       </section>
       {adding && (
         <Modal title={t('cogitaLearnRun.learnView.newBase')} onClose={() => setAdding(false)}>
-          <NewBase me={me} areas={areas} onCreated={() => { setAdding(false); onCreated(); }} />
+          <NewBase me={me} areas={areas} bases={bases ?? []} onCreated={() => { setAdding(false); onCreated(); }} />
         </Modal>
       )}
     </div>
@@ -359,11 +365,14 @@ function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly
 }
 
 /** Eine neue Baza wiedzy — in einem Bereich, in dem ich schreiben darf (oder nur für mich). */
-function NewBase({ me, areas, onCreated }: { me: Me; areas: readonly AreaRow[]; onCreated: () => void }) {
+function NewBase({ me, areas, bases, onCreated }: { me: Me; areas: readonly AreaRow[]; bases: readonly OpenLibrary[]; onCreated: () => void }) {
   const writable = areas.filter((a) => (a.myLevel === 'write' || a.myLevel === 'admin') && a.heldEpochs > 0);
   const personal = areas.find((a) => a.personal === true);
   const [name, setName] = useState('');
   const [areaId, setAreaId] = useState(personal?.areaId ?? '');
+  /* 2026-12-29 — a Lexicon begins with its ready-made kinds, and may lie on another one (`lexicon/start.ts`). */
+  const [kinds, setKinds] = useState(false);
+  const [on, setOn] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const t = useT();
@@ -373,6 +382,8 @@ function NewBase({ me, areas, onCreated }: { me: Me; areas: readonly AreaRow[]; 
     try {
       const area = areaId === '' ? await ensurePrivateArea(me.ring, me.person, areas) : areaId;
       const id = await createLibrary(me.ring, area, name.trim() === '' ? t('cogitaLearnRun.learnView.myBase') : name, 'knowledge');
+      const beneath = bases.find((b) => b.libraryId === on);
+      if (kinds || beneath !== undefined) await startLexicon(me.ring, { libraryId: id, areaId: area }, beneath === undefined ? null : { id: beneath.libraryId, areaId: beneath.areaId, kind: 'knowledge', name: beneath.name }, kinds);
       onCreated();
       window.location.hash = viewPath('knowledge', id, 'wpisy');
     } catch (e) {
@@ -395,6 +406,16 @@ function NewBase({ me, areas, onCreated }: { me: Me; areas: readonly AreaRow[]; 
         />
       </label>
       <p className="wk-hint">{t('cogitaLearnRun.learnView.whoHint')}</p>
+      <label className="wk-check"><input type="checkbox" checked={kinds} onChange={(e) => setKinds(e.target.checked)} data-new-lexicon-kinds="" /> {t('lexicon.start.check')}</label>
+      {bases.length > 0 && (
+        <label className="wk-field"><span>{t('lexicon.start.on')}</span>
+          <select className="wk-input" value={on} onChange={(e) => setOn(e.target.value)} data-new-lexicon-on="">
+            <option value="">{t('lexicon.start.onNothing')}</option>
+            {bases.map((b) => <option key={b.libraryId} value={b.libraryId}>{b.name}</option>)}
+          </select>
+          <span className="cg-muted">{t('lexicon.start.onHint')}</span>
+        </label>
+      )}
       {/* 2026-10-22 (Schritt 8) — eine Baza folgt ihrem Bereich: in einem jawnym ist sie als Ganze öffentlich. */}
       {(areas.find((a) => a.areaId === areaId)?.publicLevel ?? 'none') !== 'none' && (
         <p className="wk-warn">{t('cogitaLearnRun.learnView.publicWarn', { whole: wholeBase() })}</p>

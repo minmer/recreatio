@@ -1,0 +1,54 @@
+{
+  "unnamed": "a collection without a name",
+  "anEntry": "an entry",
+  "part": { "bibliotheca": "Bibliotheca", "lexicon": "Lexicon", "orbis": "Orbis", "scriptorium": "Scriptorium", "cantorium": "Cantorium" },
+  "way": {
+    "entry": "points here",
+    "addition": "adds something to it",
+    "source": "uses the whole collection",
+    "shelf": "uses the whole collection",
+    "layer": "is a layer on top of it",
+    "slide": "names it on a slide",
+    "rest": "rests on it",
+    "region": "lies in it",
+    "tower": "builds on it",
+    "entrance": "needs it at an entrance",
+    "question": "asks about it",
+    "bridge": "a bridge leads there",
+    "cover": "covers it with questions"
+  },
+  "found": { "one": "{count} place builds on this:", "other": "{count} places build on this:" },
+  "showAll": { "one": "Show it", "other": "Show all {count}" },
+  "looking": "Still looking for what builds on this …",
+  "lookingIn": { "one": "Still looking in {count} collection …", "other": "Still looking in {count} collections …" },
+  "nothing": "No collection you can read builds on this.",
+  "notSearched": "Not searched: pages, courses and calendars.",
+  "nothingSoFar": "Nothing was found where it was possible to look.",
+  "blind": "It could not be checked what builds on this, because your collections cannot be listed right now.",
+  "unchecked": {
+    "offline": "Not checked, because there is no connection: {names}.",
+    "locked": "Not checked, because this device cannot open it: {names}.",
+    "failed": "Not checked, because it could not be read: {names}."
+  },
+  "explained": {
+    "title": "Explained at length in Orbis",
+    "none": "No tower you can read names this entry.",
+    "partly": "Not every world could be looked at."
+  },
+  "card": {
+    "open": "Open the entry",
+    "role": {
+      "supports": "Supports it",
+      "contradicts": "Contradicts it",
+      "explains": "Explains it"
+    },
+    "rests": "It rests on",
+    "none": "“{ref}” cannot be shown here."
+  },
+  "public": {
+    "entry": "Everybody can read “{here}”, but “{title}” lies in “{name}”, which not everybody can read. Make “{name}” public first, or choose something public.",
+    "one": "“{title}” ({name})",
+    "note": "Not everybody can read this: {names}. Visitors cannot follow it.",
+    "warning": {"one":"{count} reference leads to something visitors of this public collection cannot read: {names}. It is saved all the same.","other":"{count} references lead to something visitors of this public collection cannot read: {names}. They are saved all the same."}
+  }
+}

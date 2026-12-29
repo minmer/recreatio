@@ -1,3 +1,4 @@
+import { BuildsOnThis } from '../refs/BuildsOnThis';
 /**
  * DIE BIBLIOTHEK IM WARSZTAT (0064).
  *
@@ -514,6 +515,7 @@ function Settings({ me, store, library, areas, onChanged, libraries = [] }: { me
         <section className="wk-form lib-danger">
           <h2 className="wk-h2">{t('library.settings.delete')}</h2>
           <p className="wk-hint">{t('library.settings.deleteHint')}</p>
+          {confirm.trim() !== '' && <BuildsOnThis targets={{ collections: [library.libraryId] }} />}
           <label className="wk-field"><span>{t('library.settings.deleteConfirm')}</span><input value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
           <div className="wk-actions">
             <button type="button" className="wk-btn lib-btn-danger" disabled={busy || confirm.trim() !== library.name.trim()}

@@ -98,7 +98,10 @@ async function appTexts() {
       /* 2026-12-13 (Arbeitsräume, P4) — das kurze Beispiel eines Arbeitsraums (example-workspace). */
       `export { WORKSPACE_EXAMPLE } from '${app}cogita/workspace/workspaceFormat';`,
       /* 2026-12-27 — the forms, connections and passage kinds inside guide-sermon and guide-boards. */
-      `export { filledGuide } from '${app}cogita/boards/guideParts';`
+      `export { filledGuide } from '${app}cogita/boards/guideParts';`,
+      /* 2026-12-29 — Orbis: the three documents of a world and what its guide takes from the app. */
+      `export { orbisDescription } from '${app}orbis/import/tree';`,
+      `export { orbisGuide } from '${app}orbis/import/guide';`
     ].join('\n'));
     await build({
       entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outdir: out, logLevel: 'error', jsx: 'automatic',
@@ -114,6 +117,8 @@ async function appTexts() {
       where: m.belongsTable(),
       collectionSet: m.collectionSetDescription(),
       filledGuide: m.filledGuide,
+      orbis: { world: m.orbisDescription('world'), region: m.orbisDescription('region'), tower: m.orbisDescription('tower') },
+      orbisGuide: m.orbisGuide,
       workWithText: m.workWithTextPrompt(),
       sourceText: m.sourceTextDescription(),
       knowledge: m.courseDescription(),
@@ -364,6 +369,18 @@ export async function formats() {
     /* 2026-11-15 — ein Werk im Skryptorium vom Ganzen bis zur Einheit: Regeln lesen → Kontext des Knotens → schreiben → selbst prüfen. */
     { id: 'guide-work', group: 'Przewodniki dla AI', title: 'Przewodnik: dzieło od całości do jednostki (Skryptorium + wiedza dzieła)', what: 'Jak pomagać pisać książkę, pracę naukową, cykl kazań albo lekcje: węzły struktury (cel, rola, myśl przewodnia, długość), wymiary i ścieżki (wydania dla różnych odbiorców), reguły z uzasadnieniem i zakresem, szablony jednostek, oznaczenia pojęć ([[słowo|@id|intro]] i "marks" węzła — wprowadza, definiuje, przykład, używa, przypomina), wiedza dzieła w bazie wiedzy (osoby, miejsca, terminy ze słowniczkiem, fazy ważne od–do węzła). Praca: get_work_briefing → get_work_context → dokument „scriptorium” → import przez użytkownika → get_work_checks; kolejność importów i mały kompletny przykład.', where: 'Plik templates/cogita/dzielo-AI.md; importy jako „scriptorium” i „knowledge-base”, schemat wiedzy: „scheme-dzielo”.', text: await file('dzielo-AI.md') }
   ];
+  /* 2026-12-29 — Orbis: a world, a region with its towers, one tower; and the guide, filled in from the app (`orbis/import/guide.ts`). */
+  const orbisWhere = 'Cogita → Orbis → otwarty świat → import; kilka dokumentów na liście to jeden import.';
+  list.push(
+    { id: 'orbis-world', group: 'Orbis', title: 'Orbis — świat i jego regiony', what: 'Dane świata (tytuł, język, odbiorcy, punkt widzenia, półki) i regiony z pytaniami. Wieże stoją w „orbis-region” albo „orbis-tower”. Najpierw przeczytaj „guide-orbis”. To nie jest wcześniejszy świat wiedzy („knowledge-base”).', where: orbisWhere, text: t.orbis.world },
+    { id: 'orbis-region', group: 'Orbis', title: 'Orbis — region z wieżami (zwykły sposób importu)', what: 'Jeden region i dowolnie wiele jego wież: slajdy, wejścia, grupy pytań, pytania z pokryciami i tabelą błędów, mosty. Czego dokument nie wymienia, zostaje; usuwa tylko "remove". Także dodatki do świata, na którym leży ten świat („handle:nazwa”).', where: orbisWhere, text: t.orbis.region },
+    { id: 'orbis-tower', group: 'Orbis', title: 'Orbis — jedna wieża', what: 'Pojedyncza wieża w całości albo tylko to, co się w niej zmienia.', where: orbisWhere, text: t.orbis.tower },
+    {
+      id: 'guide-orbis', group: 'Przewodniki dla AI', title: 'Przewodnik: jak pisać świat Orbis (po angielsku)',
+      what: 'Czym są świat, region, wieża, grupa, wejście i most; jak liczy się pytanie („groups”, „covers”, tabela błędów); jak buduje się dobre pytania łączące; mały kompletny świat; jak działają warstwy; wszystkie błędy i ostrzeżenia importu. Przeczytaj przed „orbis-world”, „orbis-region” i „orbis-tower”.',
+      where: 'Plik templates/cogita/orbis-AI.md; przykłady i lista błędów pochodzą z aplikacji.', text: t.orbisGuide(await file('orbis-AI.md'))
+    }
+  );
   /* 0137 — wie ein Assistent eine ganze Wspólnota vorbereitet und später ändert, und je ein Beispiel. */
   list.push({
     id: 'guide-community', group: 'Przewodniki dla AI', title: 'Przewodnik: wspólnota (struktura → pozycje → osoby → treści)',
@@ -405,6 +422,7 @@ export async function formats() {
   });
   /* 2026-11-03 — dazu: die vier Muster der Generatoren als ein Kurs, und die Welt des Wissens (Krajobraz + Generatoren). */
   const EXAMPLE_WHAT = {
+    'scheme-lexicon': 'Rodzaje wpisów Leksykonu: termin, osoba, miejsce, wydarzenie, myśl (ze źródłami „potwierdza”, „przeczy”, „wyjaśnia”) i dopisek, którym wyższa warstwa uzupełnia wpis niższej. Nazwy i definicje w kilku językach naraz: {"en": …, "de": …, "pl": …}. Światy Orbis wskazują te wpisy przez półkę, np. „lex:inertia”. Są też wersje po niemiecku i po polsku (lexicon.de.json, lexicon.pl.json).',
     'scheme-boards': 'Dwa rodzaje wpisów dla tablic: „Myśl” (jedna myśl, przykład, obraz, zarzut … z rolą, w tym „luka”) i „Zagadnienie” (pytanie, z którym ktoś przychodzi, z innymi słowami do wyszukania i wieżami, które tego uczą). Same tablice są listą „boards” (guide-boards). Można dodać do każdej bazy: nie zmienia mapy świata, powtórek ani nauki.',
     'scheme-dzielo': 'Gotowe rodzaje wiedzy dzieła (Skryptorium → projekt → „Wiedza dzieła”): Osoba, Miejsce, Termin (definicja, użycie, forma zalecana, zakazane synonimy i formy, formy w tekście, wymaga, część, przeciwieństwo), Idea, Motyw, Przedmiot, Wydarzenie, Faza (czego, od/do węzła dzieła, czas opowieści, opis) i Notatka do tematu. Bez szablonów kart — ta baza służy strukturze dzieła, nie nauce (Ustawienia → „Do czego służy”: Wiedza dzieła).',
     'example-atom': 'Mała, kompletna baza wiedzy (rodzaje, wpisy, pytania, powtórka) — wzór dokumentu w formacie „knowledge-base”.',
@@ -416,7 +434,7 @@ export async function formats() {
     /* 2026-12-13 — bis dahin „example-story"; der Name gehört jetzt dem kurzen Beispiel eines Odcinek auf einem Ablauf (documentation/cogita-stories, P5-2). */
     'example-story-unit':'Starszy wzór — nadal czytany; w nowym świecie ścieżka prowadzi do jednej wieży („example-adaptive”), a opowieść przez kilka wież jest odcinkiem („example-story”, „example-lesson”). Tu widać, jak przebieg jest stroną-prezentacją (przewodnik „guide-stories”, części 1–11): jednostka, która wymaga tematu „Stany skupienia wody” (do tego czasu przebieg jest zamknięty), początek, rozwidlenie na trzy drogi i krok, który je łączy, trzy pytania (po jednym na drogę, "about" — tylko tematy), przebieg {"look": "scenes", "presentation", "unit"} bez przeglądu na końcu, starszy krajobraz jednostek i widok z warunkiem „przebieg ukończony”; strona do niej — „example-story-page”. Najpierw utwórz stronę (adres), wpisz go w "presentation", potem importuj.'
   };
-  for (const [id, name] of [['scheme-fakty', 'fakty.json'], ['scheme-zbior', 'zbior.json'], ['scheme-boards', 'tablice.json'], ['scheme-wywod', 'wywod.json'], ['scheme-podstawy', 'podstawy.json'], ['scheme-dzielo', 'dzielo.json'], ['scheme-pytania', 'pytania.json'], ['example-atom', 'przyklad-atom.json'], ['example-generators', 'przyklad-generatory.json'], ['example-world', 'przyklad-swiat.json'], ['example-story-unit', 'przyklad-opowiesc.json'], ['example-adaptive', 'przyklad-adaptacyjny.json'], ['example-lesson', 'przyklad-lekcja.json'], ['example-unit', 'przyklad-jednostka.json']]) {
+  for (const [id, name] of [['scheme-lexicon', 'lexicon.json'], ['scheme-fakty', 'fakty.json'], ['scheme-zbior', 'zbior.json'], ['scheme-boards', 'tablice.json'], ['scheme-wywod', 'wywod.json'], ['scheme-podstawy', 'podstawy.json'], ['scheme-dzielo', 'dzielo.json'], ['scheme-pytania', 'pytania.json'], ['example-atom', 'przyklad-atom.json'], ['example-generators', 'przyklad-generatory.json'], ['example-world', 'przyklad-swiat.json'], ['example-story-unit', 'przyklad-opowiesc.json'], ['example-adaptive', 'przyklad-adaptacyjny.json'], ['example-lesson', 'przyklad-lekcja.json'], ['example-unit', 'przyklad-jednostka.json']]) {
     const s = await schemeOf(name);
     list.push({
       id, group: id.startsWith('example') ? 'Przykłady' : 'Gotowe schematy baz wiedzy',

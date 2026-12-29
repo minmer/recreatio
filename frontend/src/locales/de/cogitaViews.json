@@ -211,7 +211,6 @@
     "inStructureColon": "In der Struktur:"
   },
   "sel": {
-    "checkingLinks": "Links aus anderen Welten werden geprüft…",
     "removeAsk": {
       "one": "{count} Eintrag löschen?",
       "other": "{count} Einträge löschen?"

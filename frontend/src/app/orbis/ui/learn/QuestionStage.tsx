@@ -8,11 +8,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import '../../../cogita/cogita.css';
-import { CardFace, CardPrompt, Verdict } from '../../../cogita/CardFace';
+import { answerText, CardFace, CardPrompt } from '../../../cogita/CardFace';
+import { Markup } from '../../../cogita/ui';
 import type { Outcome as Checked } from '../../../cogita/check';
 import { useT } from '../../../core/i18n';
+import { TexText } from '../../../ui/tex/Tex';
 import { cardOf } from '../../questions/card';
 import { matchMistake } from '../../questions/answerKey';
+import type { Card } from '../../../cogita/cardBasics';
 import type { Given, Session, Turn } from '../../run/session';
 
 /** How long a right answer is seen before the next question comes. */
@@ -82,7 +85,7 @@ export function QuestionStage({ session, turn, number, onAnswer, onNext, onUnkno
     const el = root.current;
     if (el === null || state === 'open') return;
     const next = el.querySelector<HTMLElement>('[data-card-next]');
-    const why = el.querySelector<HTMLElement>('.cg-explanation') ?? (right ? null : el.querySelector<HTMLElement>('.cg-verdict'));
+    const why = el.querySelector<HTMLElement>('.cg-explanation') ?? (right ? null : el.querySelector<HTMLElement>('.cg-verdict, [data-orl-answer]'));
     next?.scrollIntoView?.({ block: 'nearest' });
     if (why === null || why.offsetParent === null) { next?.focus({ preventScroll: true }); return; }
     why.tabIndex = -1;
@@ -123,7 +126,7 @@ export function QuestionStage({ session, turn, number, onAnswer, onNext, onUnkno
       {state === 'unknown' ? (
         <section className="cg-face" aria-live="polite">
           <CardPrompt parts={card.prompt} />
-          <Verdict card={card} outcome={{ correct: false, correctness: 0, answered: false }} given={undefined} showGiven={false} />
+          <Told card={card} />
         </section>
       ) : (
         <CardFace card={card} lang={t.lang} onAnswered={answered} />
@@ -145,5 +148,24 @@ export function QuestionStage({ session, turn, number, onAnswer, onNext, onUnkno
         </div>
       )}
     </div>
+  );
+}
+
+/** After "I don't know": no verdict, nothing red. The answer in a neutral line, then why. */
+function Told({ card }: { readonly card: Card }) {
+  const t = useT();
+  const a = card.answer;
+  return (
+    <>
+      {a.form === 'gap' && <div className="cg-prompt"><TexText text={a.shown} lines /></div>}
+      <p className="orl-answer" data-orl-answer="">
+        {a.form === 'truefalse'
+          ? t(a.value ? 'orbisLearn.question.statementTrue' : 'orbisLearn.question.statementFalse')
+          : <>{t('orbisLearn.question.answerIs')} <strong><TexText text={answerText(card)} /></strong></>}
+      </p>
+      {(card.explanation ?? '').trim() !== '' && (
+        <section className="cg-explanation" data-explanation="" aria-label={t('cogitaLearnRun.card.explanation')}><Markup text={card.explanation!} /></section>
+      )}
+    </>
   );
 }

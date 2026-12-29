@@ -1,6 +1,5 @@
 {
   "lede": "Worlds for learning. Conquer towers, keep what you know.",
-  "loading": "Looking for your worlds …",
   "failed": "The worlds could not be loaded.",
   "again": "Try again",
   "locked": "Your key is closed. Sign in again to see your worlds.",
@@ -37,5 +36,14 @@
     "creating": "Creating …",
     "cancel": "Cancel",
     "failed": "The world could not be created."
+  },
+  "delete": {
+    "menu": "Delete world…",
+    "title": "Delete “{name}”",
+    "says": "Its regions and towers are deleted, and nobody’s answers in it can be used any more. Layers lying on it lose their base. This cannot be undone.",
+    "above": "These worlds lie on it and will lose their base:",
+    "type": "To confirm, type the name: {name}",
+    "do": "Delete for good",
+    "ask": "Delete the world “{name}”? Its towers go, and all learners’ answers in it can no longer be used."
   }
 }

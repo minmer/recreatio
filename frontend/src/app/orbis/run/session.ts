@@ -10,15 +10,22 @@
  */
 
 import type { BridgeContent, EntranceContent, GroupContent, QuestionContent, Slide } from '../content/content';
-import type { Answer, GroupId, GroupState, Level, Place, QuestionId, RegionId, TowerId, TowerState, WinLevel } from '../core/types';
+import type { Answer, GroupId, GroupState, LayerId, Level, Place, QuestionId, RegionId, TowerId, TowerState, WinLevel } from '../core/types';
 import type { Tree } from '../core/tree';
+import type { Spacing } from '../../cogita/knowness';
+import type { Stack } from '../store/openStack';
 import type { World } from '../world/world';
 
 /** A sentence for the person, already in their language, and whether trying again makes sense. */
 export interface Trouble { readonly text: string; readonly again: boolean }
 
 /** What the map colours a tower by. `care`: 0 nothing to do, 1 due for repetition, 2 warning (all groups below 30 percent). */
-export interface TowerLook { readonly level: Level; readonly care: 0 | 1 | 2 }
+export interface TowerLook {
+  readonly level: Level;
+  readonly care: 0 | 1 | 2;
+  /** Every question of its own fell away with something beneath: nothing to ask here any more (`orbisRun.quiet`). It neither falls nor is due. */
+  readonly quiet?: true;
+}
 
 /** Summed up for the map from afar and the panel of a region, all regions beneath it included. */
 export interface RegionLook {
@@ -29,6 +36,9 @@ export interface RegionLook {
   readonly fallen: number;
 }
 
+/** A slide and the layer that says it: its `lex:` is a shelf of that layer or of one beneath it. */
+export type LayerSlide = Slide & { readonly layer: LayerId };
+
 /** A tower as its page shows it: from all layers, the entrance already chosen by what the learner has. */
 export interface TowerPage {
   readonly tower: TowerId;
@@ -37,10 +47,10 @@ export interface TowerPage {
   /** Needed by that entrance and not yet at level 1. */
   readonly missing: readonly TowerId[];
   /** Slides of the entrance, then the core slides. */
-  readonly slides: readonly Slide[];
+  readonly slides: readonly LayerSlide[];
   readonly groups: readonly (GroupContent & { readonly id: GroupId; readonly state: GroupState | null })[];
   /** Not seen yet first; voluntary, without questions. */
-  readonly bridges: readonly (BridgeContent & { readonly id: string; readonly seen: boolean })[];
+  readonly bridges: readonly (BridgeContent & { readonly id: string; readonly seen: boolean; readonly slides: readonly LayerSlide[] })[];
   /** Quiet check questions while explaining (`way: 'path'`): they do not count for winning this tower. */
   readonly practice: readonly QuestionId[];
 }
@@ -101,6 +111,17 @@ export interface Session {
   readonly writes: boolean;
   /** Things the author of the opened layer should look at are in `world.problems`. */
   readonly trouble: Trouble | null;
+  /** The service has an older state of a layer than this device: somebody has to decide (`ui/OlderState.tsx`). Left out: no. */
+  readonly older?: Stack | null;
+  /**
+   * The base has changed since the opened layer was checked against it, or the spacing was changed: the values are being computed anew
+   * (`orbisRun.computing`). Until then no tower is shown lower and none is won by the moment.
+   */
+  readonly computing: boolean;
+  /** How far apart repetitions lie: the learner's own choice for this world, else the author's, else the app's. */
+  readonly spacing: { readonly spacing: Spacing; readonly from: 'own' | 'area' | 'default'; readonly changeable: boolean };
+  /** `null`: no choice of one's own. */
+  setSpacing(own: Spacing | null): void;
   /** Answers not sent yet (offline). */
   readonly waiting: number;
 

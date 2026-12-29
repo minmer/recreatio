@@ -36,6 +36,8 @@ import { readTextsOf, readTextsOfBase } from './readTexts';
 import { CogitaContext } from './ui';
 import { nearOf } from './worlds/near';
 import { crossCheckFor, crossUses, incomingLinksFor, incomingText, withWorlds, type CrossCheck } from './worldsImport';
+import { checksReferences, hiddenInPlan } from '../refs/guard';
+import { loadedStores } from '../library/libraryStore';
 import { DOC_KINDS } from './kinds';
 
 /** 2026-11-05 (Prompt 24) — was die Prüfung gegen andere Bazy für ein Dokument fand (je Stand der Baza einmal gerechnet). */
@@ -186,7 +188,21 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
     const cross = crossOf(doc, plan);
     const crossLines = cross === null ? (me !== null && (crossUses(lib, plan).length > 0 || (plan.removals ?? []).length > 0) ? [t('cogitaData.reviewPanel.checkingWorlds')] : [])
       : [...(cross.check?.warnings ?? []), ...(cross.incoming === '' ? [] : [cross.incoming])];
-    return { lines: [...changeSummary(changes), ...(extra && changes.length > 0 ? structurePreview(lib, plan, 80, changed) : [])], warnings: [...plan.warnings, ...calcOf(doc).warnings, ...crossLines] };
+    return { lines: [...changeSummary(changes), ...(extra && changes.length > 0 ? structurePreview(lib, plan, 80, changed) : [])], warnings: [...plan.warnings, ...hiddenOf(doc, plan), ...calcOf(doc).warnings, ...crossLines] };
+  };
+  /* 2026-12-29 — a public base and what this file would let it point at that not everybody can read (`refs/guard.ts`): said here in one line; refused on saving only for the new kinds of the Lexicon. */
+  const hiddenRefs = useRef(new WeakMap<object, { revision: number; lines: readonly string[] }>());
+  const hiddenOf = (doc: unknown, plan: ImportPlan): readonly string[] => {
+    if (typeof doc !== 'object' || doc === null || !checksReferences(lib.libraryId)) return [];
+    const had = hiddenRefs.current.get(doc);
+    if (had !== undefined && had.revision === lib.revision) return had.lines;
+    const one = { revision: lib.revision, lines: [] as readonly string[] };
+    hiddenRefs.current.set(doc, one);
+    void hiddenInPlan(lib.libraryId, [...plan.entities, ...plan.docs], (id) => lib.entry(id)?.data, (token) => lib.store.byKey(token)?.id, loadedStores()).then((said) => {
+      one.lines = [...said.refused, ...(said.warning === '' ? [] : [said.warning])];
+      if (one.lines.length > 0) setCrossTick((n) => n + 1);
+    }, () => undefined);
+    return one.lines;
   };
   /* 2026-12-26 — worked out once per document, state of the base and decision (a large file: 50 ms each time it is asked). */
   const kept = useRef<{ changes: readonly ImportChange[]; decisions: Decisions | null; media: LayerMedia | undefined; at: Pick<ReviewState, 'now' | 'groups' | 'take' | 'blocked' | 'invalid' | 'decided'> } | null>(null);
@@ -208,7 +224,7 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
     const calc = calcOf(doc);
     return {
       session: one, plan, changes, ...kept.current.at, texts: importTexts(), advice: calc.advice,
-      alsoWarn: [...calc.warnings, ...(cross?.check?.warnings ?? [])], incoming: cross?.incoming ?? '',
+      alsoWarn: [...hiddenOf(doc, plan), ...calc.warnings, ...(cross?.check?.warnings ?? [])], incoming: cross?.incoming ?? '',
       checkingWorlds: cross === null && me !== null && (crossUses(lib, plan).length > 0 || (plan.removals ?? []).length > 0)
     };
   };

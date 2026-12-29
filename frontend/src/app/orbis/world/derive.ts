@@ -15,13 +15,15 @@
  * them does no harm, and only circles through the others are errors.
  */
 
-import type { PackFile, ReachFile, RegionEntry } from '../content/content';
+import type { ReachFile, RegionEntry } from '../content/content';
 import { coverCircle, finishCovers, isIndependent, sameReach } from '../core/covers';
 import { heights as standings, type Standing } from '../core/graph';
 import { layerOf, questionId, towerOf } from '../core/ids';
 import type { Cover, GroupId, LayerId, Question, QuestionId, Reach, RegionId, TowerId } from '../core/types';
+import { firmOf } from './firm';
+import { PackedLists } from './packed';
 import { rings } from './rings';
-import { entriesOf, mergeRegion } from './stack';
+import { entriesOf, mergeRegion, ofWorld } from './stack';
 import { usesOf } from './uses';
 import type { Problem, RegionFiles, World, WorldTower } from './world';
 
@@ -46,8 +48,8 @@ export interface DeriveInput {
   /** Regions in which this layer changed, added or deleted something, also by moving a tower in or out. Not needed with `before: null`. */
   readonly changed: Iterable<RegionId>;
   /**
-   * The files of a region from all layers (`partsOf`): `packs` as they are after the change, `reach` as stored until now. Asked at most
-   * once for each region and sort.
+   * The files of a region from all layers (`partsOf`): `packs` as they are after the change, asked at most once for each region, and `reach` as
+   * stored until now, asked again if the region is computed again.
    */
   readonly load: (region: RegionId, what: 'packs' | 'reach') => Promise<readonly RegionFiles[]>;
 }
@@ -61,8 +63,8 @@ export interface Derived {
    * `same`: as in the layers beneath, so a row that says nothing else can go.
    */
   readonly heights: ReadonlyMap<TowerId, { readonly height: number; readonly same: boolean }>;
-  /** Only files that are other than the stored ones; `null`: none is needed any more. */
-  readonly reach: ReadonlyMap<RegionId, ReachFile | null>;
+  /** Only files (`ReachFile`) that are other than the stored ones, as JSON: that takes the least room; `null`: none is needed any more. */
+  readonly reach: ReadonlyMap<RegionId, string | null>;
   /** Only lists that are other than those in the entries of `world`. */
   readonly uses: ReadonlyMap<RegionId, readonly RegionId[]>;
 }
@@ -80,10 +82,9 @@ interface Region {
   readonly refs: readonly RegionId[];
   /** Questions of this layer that are not to be seen now: their lists stay as they are. */
   readonly hidden: readonly QuestionId[];
-  reach: Map<QuestionId, Reach>;
 }
-/** The stored lists of a region. */
-interface Stored { readonly below: { readonly reach: Lists; readonly common: Lists }; readonly mine: { readonly reach: Lists; readonly common: Lists } | null; /** As far as computed. */ readonly common: Map<GroupId, Reach> }
+/** The stored lists of a region: of the layers beneath, and of this one. */
+interface Stored { readonly below: { readonly reach: Lists; readonly common: Lists }; readonly mine: { readonly reach: Lists; readonly common: Lists } | null }
 
 export async function derive(input: DeriveInput): Promise<Derived> {
   const { world, before, load } = input;
@@ -98,17 +99,26 @@ export async function derive(input: DeriveInput): Promise<Derived> {
   const top = world.layers[world.layers.length - 1];
   const entries = top === undefined ? new Map<RegionId, RegionEntry>() : entriesOf(top);
   const seeds = new Set(before === null ? entries.keys() : input.changed);
-  /* Additions that lie under an earlier region of their tower belong to where it stands now. */
-  if (before === null) for (const [region, list] of world.elsewhere) if (list.some((e) => e.layer === L)) seeds.add(region);
+  /*
+   * Layers beneath that have not looked themselves since something under them changed: their lists are not to be computed with, only compared
+   * with, because whoever reads this world takes this layer's list or else theirs. So their regions are computed anew too.
+   */
+  const lower = world.layers.slice(0, -1);
+  const anew = new Set(before === null ? [...lower.slice(firmOf(lower)).map((l) => l.id), L] : []);
+  if (before === null) {
+    for (const l of lower) if (anew.has(l.id)) for (const region of entriesOf(l).keys()) seeds.add(region);
+    /* Additions that lie under an earlier region of their tower belong to where it stands now. */
+    for (const [region, list] of world.elsewhere) if (list.some((e) => anew.has(e.layer))) seeds.add(region);
+  }
   const first = [...seeds].filter((r) => world.regions.has(r));
 
   /* -- What is opened, once each ------------------------------------------------------------------------ */
 
-  const exists = (g: GroupId): boolean => world.towers.get(towerOf(g))?.groups.includes(g) === true;
   const regions = new Map<RegionId, Region>();
   /** Region → the opened ones that cover something in it. */
   const covering = new Map<RegionId, RegionId[]>();
-  const minePacks = new Map<RegionId, readonly PackFile[]>();
+  /** What this layer's part of a region refers to: taken at once, so that no pack is held (100,000 towers do not fit into the memory). */
+  const refers = new Map<RegionId, readonly RegionId[]>();
   const open = async (id: RegionId): Promise<void> => {
     if (regions.has(id)) return;
     const files = await load(id, 'packs');
@@ -131,23 +141,34 @@ export async function derive(input: DeriveInput): Promise<Derived> {
     const hidden = mine.flatMap((p) => p.towers.flatMap((t) => t.questions.map((q) => questionId(t.id, q.n, L)))).filter((q) => !content.questions.has(q));
     if (seeds.has(id)) for (const g of content.silent) if (groupLayer(g) === L) errors.push({ code: 'no-own-question', group: g });
     for (const r of refs) { const list = covering.get(r); if (list === undefined) covering.set(r, [id]); else list.push(id); }
-    minePacks.set(id, mine);
-    regions.set(id, { home, cross, covered, refs: [...refs], hidden, reach: new Map() });
+    if (seeds.has(id)) {
+      const needs = world.regions.get(id)!.towers.flatMap((t) => {
+        const tower = world.towers.get(t)!;
+        return tower.entrances.filter((e) => tower.layer === L || e.id.startsWith(`${L}:`)).flatMap((e) => e.needs);
+      });
+      const list = usesOf(world, id, needs, mine);
+      if ([...(entries.get(id)?.uses ?? [])].sort().join(' ') !== list.join(' ')) refers.set(id, list);
+    }
+    regions.set(id, { home, cross, covered, refs: [...refs], hidden });
   };
-  const stored = new Map<RegionId, Stored>();
-  const openLists = async (id: RegionId): Promise<void> => {
-    if (stored.has(id)) return;
+  /** What the groups of a region have in common, as far as computed: only this is held, the files are read again when they are needed. */
+  const commons = new Map<RegionId, PackedLists>();
+  const openLists = async (id: RegionId): Promise<Stored> => {
     const rank = new Map(world.layers.map((l, i) => [l.id, i]));
     const files = [...await load(id, 'reach')].filter((f) => rank.has(f.layer)).sort((a, b) => rank.get(a.layer)! - rank.get(b.layer)!);
-    const all = (own: boolean, part: 'reach' | 'common'): Lists => Object.assign({}, ...files.filter((f) => (f.layer === L) === own).map((f) => f.reach?.[part] ?? {})) as Lists;
-    const below = { reach: all(false, 'reach'), common: all(false, 'common') };
-    const mine = files.some((f) => f.layer === L && f.reach !== undefined) ? { reach: all(true, 'reach'), common: all(true, 'common') } : null;
-    const common = new Map<GroupId, Reach>();
-    for (const [g, list] of Object.entries(before === null || mine === null ? below.common : { ...below.common, ...mine.common })) common.set(g, clean(list));
-    stored.set(id, { below, mine, common });
+    const all = (from: (layer: LayerId) => boolean, part: 'reach' | 'common'): Lists => Object.assign({}, ...files.filter((f) => from(f.layer)).map((f) => f.reach?.[part] ?? {})) as Lists;
+    const beneath = (l: LayerId): boolean => l !== L, own = (l: LayerId): boolean => l === L;
+    const below = { reach: all(beneath, 'reach'), common: all(beneath, 'common') };
+    const mine = files.some((f) => f.layer === L && f.reach !== undefined) ? { reach: all(own, 'reach'), common: all(own, 'common') } : null;
+    if (!commons.has(id)) {
+      const common = new Map<GroupId, Reach>();
+      for (const [g, list] of Object.entries(all((l) => !anew.has(l), 'common'))) common.set(ofWorld(world, g) ?? g, clean(list));
+      commons.set(id, new PackedLists(common));
+    }
+    return { below, mine };
   };
-  const clean = (list: Lists[string]): Reach => list.filter(([g]) => exists(g)).map(([group, share]): Cover => ({ group, share }));
-  const each = async (ids: readonly RegionId[], one: (id: RegionId) => Promise<void>): Promise<void> => {
+  const clean = (list: Lists[string]): Reach => list.flatMap(([g, share]): Cover[] => { const group = ofWorld(world, g); return group === null ? [] : [{ group, share }]; });
+  const each = async (ids: readonly RegionId[], one: (id: RegionId) => Promise<unknown>): Promise<void> => {
     for (let i = 0; i < ids.length; i += AT_ONCE) await Promise.all(ids.slice(i, i + AT_ONCE).map(one));
   };
 
@@ -180,56 +201,39 @@ export async function derive(input: DeriveInput): Promise<Derived> {
   /** Regions with a cover on one of these groups of `region`; not yet opened ones on suspicion. */
   const follow = (region: RegionId, groups: readonly GroupId[]): RegionId[] => [...new Set([...(inverse.get(region) ?? []), ...(covering.get(region) ?? [])])]
     .filter((r) => r !== region && world.regions.has(r) && (regions.get(r) === undefined || groups.some((g) => regions.get(r)!.covered.has(g))));
+  /** The file this layer is to have for a region; `undefined`: the one it has. */
+  function fileOf(lists: ReadonlyMap<QuestionId, Reach>, common: ReadonlyMap<GroupId, Reach>, hidden: readonly QuestionId[], { below, mine }: Stored): string | null | undefined {
+    const now = { reach: other(lists, (q) => groupLayer(q) === L, below.reach), common: other(common, (g) => groupLayer(g) === L, below.common) };
+    let late = false;
+    for (const q of hidden) { const kept = mine?.reach[q]; if (kept !== undefined) { now.reach[q] = kept; late = true; } }
+    const file: ReachFile = { v: 1, reach: late ? byKey(now.reach) : now.reach, common: now.common };
+    if (Object.keys(file.reach).length === 0 && Object.keys(file.common).length === 0) return mine === null ? undefined : null;
+    return mine === null || JSON.stringify([byKey(mine.reach), byKey(mine.common)]) !== JSON.stringify([file.reach, file.common]) ? JSON.stringify(file) : undefined;
+  }
   const queue = new Set(inOrder(first, refsOf));
   for (const r of seeds) if (!world.regions.has(r)) for (const next of inverse.get(r) ?? []) if (world.regions.has(next)) queue.add(next);
-  const computed = new Set<RegionId>();
-  const commonOf = (g: GroupId): Reach | undefined => stored.get(world.towers.get(towerOf(g))?.region ?? '')?.common.get(g);
+  const reach = new Map<RegionId, string | null>();
+  const commonOf = (g: GroupId): Reach | undefined => commons.get(world.towers.get(towerOf(g))?.region ?? '')?.get(g);
   for (const id of queue) {
     queue.delete(id);
     await open(id);
     const region = regions.get(id)!;
-    await each([id, ...region.refs].filter((r) => !stored.has(r)), openLists);
+    const [stored] = await Promise.all([openLists(id), each(region.refs.filter((r) => r !== id && !commons.has(r)), openLists)]);
     const groups = world.regions.get(id)!.towers.flatMap((t) => world.towers.get(t)!.groups);
     const own = finishCovers({ questions: region.home, groups, commonOf });
-    const mine = stored.get(id)!.common;
+    const mine = new Map(commons.get(id)!);
     const there = new Set(groups);
     const vanished = [...mine].filter(([g, list]) => !there.has(g) && list.length > 0).map(([g]) => g);
     for (const g of [...mine.keys()]) if (!there.has(g)) mine.delete(g);
     for (const [g, list] of own.common) mine.set(g, list);
+    commons.set(id, new PackedLists(mine));
     /* Only now: these may cover groups of this very region. */
     const across = finishCovers({ questions: region.cross, groups: [], commonOf });
-    region.reach = new Map([...own.reach, ...across.reach]);
-    computed.add(id);
+    const file = fileOf(new Map([...own.reach, ...across.reach]), mine, region.hidden, stored);
+    if (file === undefined) reach.delete(id); else reach.set(id, file);
     const changed = [...own.changed, ...vanished];
     /* A region that has to come again goes to the end of the queue; without a circle this ends. */
     if (changed.length > 0) for (const next of follow(id, changed)) { queue.delete(next); queue.add(next); }
-  }
-
-  const reach = new Map<RegionId, ReachFile | null>();
-  for (const id of computed) {
-    const { below, mine } = stored.get(id)!;
-    const region = regions.get(id)!;
-    const now = {
-      reach: other(region.reach, (q) => groupLayer(q) === L, below.reach), common: other(stored.get(id)!.common, (g) => groupLayer(g) === L, below.common)
-    };
-    let late = false;
-    for (const q of region.hidden) { const kept = mine?.reach[q]; if (kept !== undefined) { now.reach[q] = kept; late = true; } }
-    const file: ReachFile = { v: 1, reach: late ? byKey(now.reach) : now.reach, common: now.common };
-    const empty = Object.keys(file.reach).length === 0 && Object.keys(file.common).length === 0;
-    if (empty) { if (mine !== null) reach.set(id, null); continue; }
-    if (mine === null || JSON.stringify([byKey(mine.reach), byKey(mine.common)]) !== JSON.stringify([file.reach, file.common])) reach.set(id, file);
-  }
-
-  /* -- References ---------------------------------------------------------------------------------------- */
-
-  const refers = new Map<RegionId, readonly RegionId[]>();
-  for (const id of first) {
-    const needs = world.regions.get(id)!.towers.flatMap((t) => {
-      const tower = world.towers.get(t)!;
-      return tower.entrances.filter((e) => tower.layer === L || e.id.startsWith(`${L}:`)).flatMap((e) => e.needs);
-    });
-    const list = usesOf(world, id, needs, minePacks.get(id)!);
-    if ([...(entries.get(id)?.uses ?? [])].sort().join(' ') !== list.join(' ')) refers.set(id, list);
   }
 
   return { errors, problems, heights: newHeights(world, before), reach, uses: refers };
@@ -280,6 +284,9 @@ function newHeights(world: World, before: World | null): Map<TowerId, { readonly
   const L = world.id;
   const below = new Map<TowerId, number>();
   for (const l of world.layers) if (l.id !== L) for (const rows of Object.values(l.skeleton)) for (const row of rows) below.set(row.id, row.height);
+  /* `null` with lower layers whose own heights do not hold: nothing is known before. */
+  const lower = world.layers.slice(0, -1);
+  const blind = before === null && firmOf(lower) < lower.length;
   const known = new Map<TowerId, number>();
   const changed = new Set<TowerId>();
   const alike = (a: WorldTower, b: WorldTower): boolean => a.entrances.length === b.entrances.length && a.entrances.every((e, i) => {
@@ -287,7 +294,7 @@ function newHeights(world: World, before: World | null): Map<TowerId, { readonly
     return e.id === o.id && e.needs.length === o.needs.length && e.needs.every((n, k) => n === o.needs[k]);
   });
   for (const t of world.towers.values()) {
-    const was = before === null ? (t.layer === L ? undefined : below.get(t.id)) : before.towers.get(t.id)?.height;
+    const was = before === null ? (t.layer === L || blind ? undefined : below.get(t.id)) : before.towers.get(t.id)?.height;
     if (was === undefined) { changed.add(t.id); continue; }
     known.set(t.id, was);
     if (before === null ? t.entrances.some((e) => e.id.startsWith(`${L}:`)) : !alike(before.towers.get(t.id)!, t)) changed.add(t.id);

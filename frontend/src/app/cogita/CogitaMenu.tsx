@@ -18,7 +18,8 @@ import type { MenuItem } from '../chat/ChatKit';
 import { useT, type T } from '../core/i18n';
 import type { Me } from '../core/me';
 import { oldEntriesOf } from '../library/OldEntries';
-import { viewPath } from '../routes';
+import { useOrbisOn } from '../orbis/flag';
+import { partPath, viewPath } from '../routes';
 import { MenuButton } from '../ui/Menu';
 import { Icon } from '../ui/icons';
 import { Marker } from '../ui/useMarker';
@@ -167,6 +168,7 @@ function Bar({ now, ofWork, go }: { now: BaseMenuNow; ofWork: boolean; go: (...t
   const t = useT();
   const { lib, href } = useCtx();
   const { facts, place, onMore } = now;
+  const orbis = useOrbisOn();
   const [ref, width] = useWidth();
   const menu = menuOf(place.side, facts);
   const lit = place.entry;
@@ -188,6 +190,7 @@ function Bar({ now, ofWork, go }: { now: BaseMenuNow; ofWork: boolean; go: (...t
   const second: MenuItem[] = [
     ...(menu.side === 'learn' && facts.leads ? [{ label: t('cogitaMenu.teacherMode'), checked: facts.teaching, onSelect: () => setTeachChoice(lib.libraryId, facts.teaching ? 'learn' : 'lead') }] : []),
     ...menu.more.map(item),
+    ...(orbis && facts.writes && facts.world ? [{ label: t('orbisTransfer.enter'), onSelect: () => { window.location.hash = partPath('orbis', 'transfer', lib.libraryId); } }] : []),
     ...(other !== null && !beside ? [{ label: other.label, icon: other.icon, onSelect: () => { window.location.hash = other.to; } }] : [])
   ];
   const group = (items: readonly MenuItem[], above: string): MenuItem[] => items.map((one, i) => (i === 0 ? { ...one, above } : one));

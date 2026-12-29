@@ -18,7 +18,7 @@ async function bytesOf(access: Access, file: string): Promise<Uint8Array | Fault
   if (here !== null) return here;
   try {
     const came = await access.file(file);
-    if (typeof came === 'number') return { code: came === 404 || came === 410 ? 'fileMissing' : came >= 500 ? 'offline' : 'noAccess', ...about };
+    if (typeof came === 'number') return { code: came === 404 || came === 410 ? 'fileMissing' : came >= 500 ? 'offline' : came === 401 ? 'signedOut' : 'noAccess', ...about };
     const plain = await open(came);
     if (plain === null) return { code: 'fileLocked', ...about };
     void keepFile(file, came.bytes, came.epoch).catch(() => undefined);

@@ -7,9 +7,9 @@
  * The page: `?screen=<address below the world>&state=<name>&lang=en|de|pl&mode=light|dark`. A tiny router stands in for
  * `ui/OrbisPage.tsx`; `window.__look` tells what the screens asked of the session.
  */
-import { mkdirSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildPage } from './harness/build.mjs';
 import { launch } from './harness/cdp.mjs';
@@ -152,11 +152,12 @@ const dueGroups = (at: string | null) => Object.keys(TOWERS)
   .filter((t) => at === null || t === at || TOWERS[t].region === at)
   .flatMap(groupsOf).filter((g) => { const k = know.get(g); return k !== undefined && k < 1; });
 
-const slide = (n: number, text: any) => ({ n, name: 's' + n, text });
+/* The third slide stands in a layer above, whose shelf "lex" is another Lexicon. */
+const slide = (n: number, text: any) => ({ n, name: 's' + n, text, layer: n === 3 ? 'up' : 'p' });
 const slides = [
   slide(1, w('## Force changes motion\\n\\nA body keeps its velocity **unless** a net force acts on it.', '## Kraft ändert die Bewegung\\n\\nEin Körper behält seine Geschwindigkeit, **außer** eine resultierende Kraft wirkt.', '## Siła zmienia ruch\\n\\nCiało zachowuje prędkość, **dopóki** nie zadziała siła wypadkowa.')),
-  slide(2, w('The second law says how much:\\n\\n$$F = m \\\\cdot a$$\\n\\nTwice the force gives twice the acceleration.', 'Das zweite Gesetz sagt, wie stark:\\n\\n$$F = m \\\\cdot a$$\\n\\nDoppelte Kraft, doppelte Beschleunigung.', 'Druga zasada mówi, o ile:\\n\\n$$F = m \\\\cdot a$$\\n\\nDwa razy większa siła, dwa razy większe przyspieszenie.')),
-  slide(3, w('An example: a cart of 2 kg, pushed with 6 N, gains 3 m/s every second.', 'Ein Beispiel: Ein Wagen von 2 kg, mit 6 N geschoben, wird jede Sekunde 3 m/s schneller.', 'Przykład: wózek o masie 2 kg pchany siłą 6 N przyspiesza o 3 m/s na sekundę.'))
+  slide(2, w('The second law says how much:\\n\\n$$F = m \\\\cdot a$$\\n\\nTwice the force gives twice the [[acceleration|lex:acceleration]].', 'Das zweite Gesetz sagt, wie stark:\\n\\n$$F = m \\\\cdot a$$\\n\\nDoppelte Kraft, doppelte Beschleunigung.', 'Druga zasada mówi, o ile:\\n\\n$$F = m \\\\cdot a$$\\n\\nDwa razy większa siła, dwa razy większe przyspieszenie.')),
+  slide(3, w('An example: a [[cart|lex:acceleration]] of 2 kg, pushed with 6 N, gains 3 m/s every second.', 'Ein Beispiel: Ein Wagen von 2 kg, mit 6 N geschoben, wird jede Sekunde 3 m/s schneller.', 'Przykład: wózek o masie 2 kg pchany siłą 6 N przyspiesza o 3 m/s na sekundę.'))
 ];
 
 function pageOf(t: string) {
@@ -193,6 +194,7 @@ const session: any = {
   writes: false,
   world: {
     id: 'p', title: w('Physics', 'Physik', 'Fizyka'), language: 'en', top: ['p:r0'],
+    layers: [['p', 'made-base'], ['up', 'made-upper']].map(([id, library]) => ({ id, world: { shelves: [{ name: 'lex', part: 'lexicon', library }] } })),
     regions: new Map(state === 'empty' ? [] : Object.entries(REGIONS).map(([id, r]: any) => [id, { id, ...r }])),
     towers: new Map(state === 'empty' ? [] : Object.entries(TOWERS).map(([id, t]: any) => [id, { id, title: t.title, region: t.region, groups: groupsOf(id) }]))
   },
@@ -250,7 +252,7 @@ function Page() {
   const body = head === 'tower' && tail === 'ask' ? <RunView session={session} run={{ kind: 'tower', at: rest }} go={go} />
     : head === 'tower' ? <TowerPageView session={session} tower={rest} go={go} />
     : head === 'arena' ? <RunView session={session} run={{ kind: 'arena', at: rest }} go={go} />
-    : head === 'repeat' ? <RunView session={session} run={{ kind: 'repeat', at: rest ?? null }} go={go} />
+    : head === 'repeat' ? <RunView session={session} run={{ kind: 'repeat', at: tail ?? null, of: rest as 'tower' | 'region' | undefined }} go={go} />
     : head === 'tree' ? <TreeView session={session} go={go} />
     : <p data-map="">map</p>;
   return <div className="wk-root" data-path={path}><main style={{ padding: '1rem' }} key={path}>{body}</main></div>;
@@ -262,7 +264,20 @@ export async function buildLearn(outDir) {
   mkdirSync(outDir, { recursive: true });
   const entry = join(outDir, 'learn-src.tsx');
   writeFileSync(entry, ENTRY.replaceAll('__APP__', APP));
-  return buildPage(outDir, 'learn', entry, { lang: 'en', body: 'margin:0' });
+  return buildPage(outDir, 'learn', entry, {
+    lang: 'en', body: 'margin:0',
+    /* An entry of a made-up Lexicon, which says from which one it came. */
+    setup: (b) => b.onLoad({ filter: /[\\/]refs[\\/]openReference\.ts$/ }, (a) => {
+      const src = readFileSync(a.path, 'utf8'), head = 'export async function openReference(ref: string, options: OpenReferenceOptions): Promise<Reference> {';
+      if (!src.includes(head)) throw new Error('orbis-learn-look: openReference no longer starts as expected');
+      return {
+        contents: src.replace(head, () => `${head}
+  const made = options.shelves.find((s) => ref.startsWith(s.name + ':'));
+  if (made?.library.startsWith('made-')) return { ok: true, ref, part: 'lexicon', library: made.library, id: 'x', title: 'Acceleration', definition: 'Said by ' + made.library + '.', origin: '', text: '', sources: [], href: '#/entry' };`),
+        loader: 'ts', resolveDir: dirname(a.path)
+      };
+    })
+  });
 }
 
 /** What a simulated person does, in the page: answers the shown question rightly or wrongly. */
@@ -316,6 +331,7 @@ async function pictures(shots) {
   await show('16-tower-end', 'screen=tower/p:4/ask&state=ready', { before: async () => { for (let i = 0; i < 4; i += 1) { await say(true, 700); await press('[data-card-next]'); } } });
   await show('17-wrong-phone', 'screen=tower/p:4/ask&state=ready', { w: 360, h: 640, screenOnly: true, before: async () => { await say(false, 800); } });
   await show('18-right-explained-phone-pl', 'screen=tower/p:4/ask&state=ready&lang=pl', { w: 360, h: 640, screenOnly: true, before: async () => { await say(true, 700); } });
+  await show('20-dont-know-phone', 'screen=tower/p:4/ask&state=ready', { w: 360, h: 640, screenOnly: true, before: async () => { await press('[data-orl-unknown]'); } });
   await show('19-arena-wrong-phone', 'screen=arena/p:r2&state=ready', { w: 360, h: 640, screenOnly: true, before: async () => { await b.sleep(1500); await say(false, 900); } });
   if (b.problems.length) console.log(b.problems.slice(0, 10).join('\n'));
   await b.close();

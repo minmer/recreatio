@@ -6,13 +6,14 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { hourOf, mapPalette, type MapLight } from '../../../cogita/worldmap/wmDaylight';
+import { hourOf, type MapLight } from '../../../cogita/worldmap/wmDaylight';
 import type { TowerId } from '../../core/types';
 import type { RegionLook, TowerLook } from '../../run/session';
 import type { Words } from '../../content/content';
 import { motionLevel } from '../../../ui/motion';
 import { clamp, fit, glideAt, glideMs, panBy, toScreen, toWorld, viewBox, zoomAt, type Cam, type Inset, type Size } from './camera';
 import { coloursOf, drawMap, fontOf, type Marks } from './draw';
+import { orbisPalette } from './palette';
 import { DISCS_FROM, GAP, frameOf, type Font, type Frame, type Rect } from './frame';
 import { onLand, regionBox, towerNear, towersIn, type MapIndex } from './model';
 
@@ -26,6 +27,7 @@ export interface MapProps {
   readonly region: (id: string) => RegionLook;
   readonly words: (words: Words | undefined) => string;
   readonly short: (n: number) => string;
+  readonly beginWords: string;
   readonly light: MapLight;
   readonly label: string;
   readonly selected: Thing | null;
@@ -70,6 +72,8 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
   const wanted = useRef(0);
   const flying = useRef(0);
   const rest = useRef(0);
+  /* The first view shows the whole world and keeps doing so while the frame of the app still settles, until one moves the map. */
+  const untouched = useRef(false);
 
   const measure = useMemo(() => {
     const ctx = document.createElement('canvas').getContext('2d');
@@ -95,7 +99,7 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
     const timer = window.setInterval(() => setHour(hourOf(new Date())), 5 * 60_000);
     return () => window.clearInterval(timer);
   }, [props.light]);
-  const colours = useMemo(() => coloursOf(mapPalette(props.light, hour)), [props.light, hour]);
+  const colours = useMemo(() => coloursOf(orbisPalette(props.light, hour)), [props.light, hour]);
   const coloursRef = useRef(colours);
   coloursRef.current = colours;
 
@@ -118,7 +122,7 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
     if (p.inset.bottom > 0) keep.push({ x: 0, y: view.h - p.inset.bottom, w: view.w, h: p.inset.bottom });
     const frame = frameOf(p.index, cam.current, view, {
       region: (id) => { let s = sums.current.get(id); if (s === undefined) { s = p.region(id); sums.current.set(id, s); } return s; },
-      look: p.look, words: p.words, short: p.short, measure, keep
+      look: p.look, words: p.words, short: p.short, beginWords: p.beginWords, measure, keep
     });
     shown.current = frame;
     drawMap(ctx, {
@@ -156,13 +160,14 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
     }, 250);
   }, []);
 
-  const move = useCallback((next: Cam) => { cam.current = next; draw(); settle(); }, [draw, settle]);
+  const move = useCallback((next: Cam) => { untouched.current = false; cam.current = next; draw(); settle(); }, [draw, settle]);
   const stop = useCallback(() => { if (flying.current !== 0) { window.cancelAnimationFrame(flying.current); flying.current = 0; settle(); } }, [settle]);
 
   const glide = useCallback((to: Cam) => {
     stop();
     const view = sizeRef.current;
     const from = cam.current;
+    untouched.current = false;
     const target = clamp(to, live.current.index.bounds, view);
     if (from === null || motionLevel() !== 'full') { move(target); return; }
     const ms = glideMs(from, target, view);
@@ -217,8 +222,9 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
     at.width = Math.round(size.w * dpr);
     at.height = Math.round(size.h * dpr);
     const p = live.current;
-    if (cam.current === null) {
+    if (cam.current === null || untouched.current) {
       const to = p.start.thing === undefined ? null : camFor(p.start.thing);
+      untouched.current = to === null && p.start.cam === undefined;
       cam.current = clamp(to ?? p.start.cam ?? fit(p.index.bounds, size), p.index.bounds, size);
     } else cam.current = clamp(cam.current, p.index.bounds, size);
     paint();
@@ -272,7 +278,18 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
     if (frame === null || c === null) return null;
     const [wx, wy] = toWorld(c, sizeRef.current, x, y);
     if (frame.tier !== 'land') {
-      const near = towerNear(p.index, wx, wy, Math.max(22, frame.radius * 1.35) / c.s);
+      const reach = Math.max(22, frame.radius * 1.35);
+      let near: string | null = null;
+      if (frame.spread === 1) near = towerNear(p.index, wx, wy, reach / c.s);
+      else {
+        /* The towers of a small world stand apart from their places: asked on the screen. */
+        let far = reach * reach;
+        for (const i of frame.towers) {
+          const [tx, ty] = frame.on(i);
+          const d = (tx - x) ** 2 + (ty - y) ** 2;
+          if (d <= far) { far = d; near = p.index.ids[i]!; }
+        }
+      }
       if (near !== null) return { kind: 'tower', id: near };
     }
     const label = frame.labels.find((l) => x >= l.box.x && x <= l.box.x + l.box.w && y >= l.box.y - 6 && y <= l.box.y + l.box.h + 6);

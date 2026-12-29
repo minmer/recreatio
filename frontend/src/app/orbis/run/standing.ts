@@ -10,27 +10,30 @@
  *                to a tower far away is found although that region is not loaded
  */
 
-import { SECURE, type Answer, type GroupId, type GroupState, type Level, type QuestionId, type RegionId, type TowerId, type TowerState, type Win } from '../core/types';
+import { SECURE, type Answer, type GroupId, type GroupState, type Level, type QuestionId, type TowerId, type TowerState, type Win } from '../core/types';
 import { isRight } from '../core/correctness';
 import { valueAt } from '../core/curves';
 import { towerOf } from '../core/ids';
 import { byTime, towersOf, type Facts, type Knowing } from '../core/knowing';
-import { levelNow, momentOf, Towers, type Round } from '../core/wins';
-import type { Computed, QuestionFacts } from '../store/kept';
+import { allGone, lastFree, levelNow, momentOf, Towers, type Round } from '../core/wins';
+import type { Spacing } from '../../cogita/knowness';
+import { passes } from '../store/faults';
+import type { Computed } from '../store/kept';
 import type { OrbisLearner } from '../store/learner';
 import type { World } from '../world/world';
+import { AskedQuestions } from './asked';
 import { countOf, Heard } from './heard';
 import { Looks, UNTOUCHED } from './looks';
+import { readNeeded } from './needed';
 import { inPieces, Piece } from './pieces';
 import type { Given, Outcome } from './session';
 import { knownFrom, Signs, type Known, type Loaded, type Shelf } from './shelf';
 
-const push = <K, V>(map: Map<K, V[]>, key: K, value: V): void => { const list = map.get(key); if (list === undefined) map.set(key, [value]); else list.push(value); };
+/** Kept values hold for one state of all layers and one spacing. */
+const keyFor = (stand: string, s: Spacing): string => `${stand}|${s.first}*${s.growth}`;
 
 /** So many group states are kept on the device, about 100 bytes each; the others are computed when their tower is opened. */
 const GROUPS_KEPT = 60_000;
-/** Regions read at the same time in the background. */
-const AT_ONCE = 3;
 /** Changes in the background are told at most this often. */
 const TELL_EVERY = 150;
 
@@ -41,6 +44,8 @@ export interface StandingIn {
   /** `stand` of the layers (`store/kept.ts`). */
   readonly stand: string;
   readonly kept: Computed | null;
+  /** How far apart repetitions lie for this learner. */
+  readonly spacing: Spacing;
   readonly now: () => number;
   readonly changed: () => void;
 }
@@ -56,13 +61,8 @@ export class Standing {
 
   private towers!: Towers;
   private readonly curves: Map<GroupId, GroupState>;
-  private readonly facts = new Map<QuestionId, Known>();
-  /** Tower → the answered questions that touch it. */
-  private readonly touching = new Map<TowerId, QuestionId[]>();
+  private readonly asked: AskedQuestions;
   private readonly heard = new Heard();
-  /** Without the groups that lost all questions of their own (`RegionContent.silent`); a tower that is not here has all. */
-  private readonly counting = new Map<TowerId, readonly GroupId[]>();
-  private readonly silent = new Map<TowerId, readonly GroupId[]>();
 
   /** Counts up whenever `knowing` begins anew: then whoever computes with it has to ensure its towers again. */
   era = 0;
@@ -71,8 +71,6 @@ export class Standing {
   private readonly dirty = new Set<TowerId>();
   /** Shown better than what is known so far: they wait until all facts are in. */
   private readonly later = new Set<TowerId>();
-  /** Answered questions whose facts have to be read. */
-  private readonly need = new Set<QuestionId>();
   private sight: ReadonlySet<TowerId> = new Set();
   private first: TowerId[] = [];
 
@@ -84,16 +82,22 @@ export class Standing {
   /** Something the kept copy does not have yet. */
   private news = false;
   private own = false;
+  private spacing: Spacing;
+  private key: string;
+  /** The values shown come from another base or another spacing than the present one. */
+  private anew: boolean;
 
   constructor(private readonly from: StandingIn) {
     const { world, kept } = from;
-    this.signs = new Signs(world, from.stand);
-    this.unsettled = kept !== null && kept.stand === from.stand ? kept : null;
+    this.signs = new Signs(world, from.stand, from.shelf.affected);
+    this.spacing = from.spacing;
+    this.key = keyFor(from.stand, from.spacing);
+    this.unsettled = kept !== null && kept.stand === this.key ? kept : null;
+    this.anew = this.unsettled === null && (kept !== null || world.firm < world.layers.length);
+    this.asked = new AskedQuestions(world, this.signs, this.unsettled?.silent);
     this.fresh();
     for (const [id, state] of kept?.towers ?? []) if (world.towers.has(id)) this.states.set(id, state);
     this.curves = new Map(kept?.groups);
-    if (this.unsettled !== null) for (const g of kept!.silent ?? []) push(this.silent as Map<TowerId, GroupId[]>, towerOf(g), g);
-    for (const t of this.silent.keys()) this.count(t);
     this.looks = new Looks(world, this.states);
     const now = from.now();
     for (const id of this.states.keys()) this.looks.tell(id, now);
@@ -102,28 +106,46 @@ export class Standing {
   }
 
   private fresh(): void {
-    this.towers = new Towers((q) => { const f = this.facts.get(q); return f === undefined || f.direct.length === 0 ? undefined : f; }, (t) => this.groupsOf(t));
+    this.towers = new Towers(this.asked.factsOf, (t) => this.groupsOf(t), this.spacing);
     this.fed = new Set();
     this.sure = new Set();
     this.era += 1;
   }
 
+  /** Everything computed anew in the background; until then the map shows what it showed. */
+  respace(spacing: Spacing): void {
+    if (spacing.first === this.spacing.first && spacing.growth === this.spacing.growth) return;
+    this.spacing = spacing;
+    this.key = keyFor(this.from.stand, spacing);
+    this.anew = true;
+    this.unsettled = null;
+    this.news = true;
+    this.fresh();
+    if (this.isReady) { this.markAll(); void this.work(); }
+    this.tell();
+  }
+  /** The base or the spacing has changed, and not everything has been computed since. */
+  get computing(): boolean { return this.anew && !this.closed; }
+  private get settled(): boolean { return this.asked.need.size === 0 || this.final; }
+
   get knowing(): Knowing { return this.towers.knowing; }
   get round(): Pick<Towers, 'arena'> { return this.towers; }
   /** The groups that count for the tower. `undefined`: there is no such tower. */
-  groupsOf(tower: TowerId): readonly GroupId[] | undefined { return this.counting.get(tower) ?? this.from.world.towers.get(tower)?.groups; }
+  groupsOf(tower: TowerId): readonly GroupId[] | undefined { return this.asked.groupsOf(tower); }
+  /** Nothing is asked about it any more: every question of its own fell away. */
+  quietTower(tower: TowerId): boolean { return this.groupsOf(tower)?.length === 0; }
   /* -- Opening -------------------------------------------------------------------------------------------------- */
 
   private async start(): Promise<void> {
-    const { kept, learner, stand } = this.from;
+    const { kept, learner } = this.from;
     const alive = (): boolean => !this.closed;
     /* What the device had arrives before the service answers; what comes while the index is being built waits for it. */
     let heard: () => void = () => undefined;
     const something = new Promise<void>((done) => { heard = done; });
     const off = learner.subscribe(heard);
     const whole = learner.load().then(() => true, (e: unknown) => { console.error(e); return false; });
-    const other = kept !== null && kept.stand !== stand;
-    await inPieces(kept?.questions ?? [], ([id, q]) => { this.known(id, q, other); }, alive);
+    const other = kept !== null && kept !== this.unsettled;
+    await inPieces(kept?.questions ?? [], ([id, q]) => { this.asked.known(id, q, other); }, alive);
     await Promise.race([something, whole]);
     off();
     await this.absorb();
@@ -134,24 +156,6 @@ export class Standing {
     void whole.then(async () => { await this.absorb(); await this.settle(); if (alive()) await this.fetch(); });
     void this.fetch();
     void this.work();
-  }
-
-  /** The kept facts of a question: still from the same files, and what they name is still there? */
-  private known(id: QuestionId, q: QuestionFacts, other: boolean): void {
-    const { towers } = this.from.world;
-    const sign = q.sign ?? '';
-    let mine: Known = { direct: q.direct, mistakes: q.mistakes, reach: q.reach, sign };
-    if (other) {
-      const there = (g: GroupId): boolean => towers.get(towerOf(g))?.groups.includes(g) === true;
-      const whole = q.direct.every(there);
-      if (!whole || !q.reach.every((c) => there(c.group))) mine = { direct: whole ? q.direct : [], mistakes: q.mistakes, reach: whole ? q.reach.filter((c) => there(c.group)) : [], sign: sign === '' ? '' : this.signs.torn(sign) };
-    }
-    if (sign === '' || (other && !this.signs.fits(mine.sign, towerOf(id)))) this.need.add(id);
-    this.index(id, mine);
-  }
-  private index(id: QuestionId, facts: Known): void {
-    this.facts.set(id, facts);
-    for (const t of towersOf(facts)) push(this.touching, t, id);
   }
 
   /** Without kept values the wins alone say how a tower stands, until it has been computed. */
@@ -165,7 +169,7 @@ export class Standing {
     this.tell();
   }
 
-  private markAll(): void { for (const t of this.states.keys()) this.mark(t); for (const t of this.touching.keys()) this.mark(t); for (const t of this.heard.wins.keys()) this.mark(t); }
+  private markAll(): void { for (const t of this.states.keys()) this.mark(t); for (const t of this.asked.touching.keys()) this.mark(t); for (const t of this.heard.wins.keys()) this.mark(t); }
 
   /** Once everything is in: which kept values were computed from other answers? */
   private async settle(): Promise<void> {
@@ -206,8 +210,8 @@ export class Standing {
   }
 
   private takeAnswer(a: Answer, quiet: boolean): void {
-    const facts = this.facts.get(a.question);
-    if (facts === undefined) { this.heard.answer(a, this.from.now()); this.need.add(a.question); this.final = false; return; }
+    const facts = this.asked.facts.get(a.question);
+    if (facts === undefined) { this.heard.answer(a, this.from.now()); this.asked.need.add(a.question); this.final = false; return; }
     const towers = [...towersOf(facts)];
     /* Where the tower is played through already, the answer takes its place in it; elsewhere it is told with all others. */
     if (towers.some((t) => this.sure.has(t))) {
@@ -221,19 +225,19 @@ export class Standing {
   /** Answers that come later than others already told. As long as not everything is known (`need`), nobody can say that they win a tower. */
   private late(answers: readonly Answer[]): void {
     const wins = answers.flatMap((a) => this.towers.add(a).wins);
-    if (this.need.size === 0 || this.final) for (const w of wins) this.keepWin(w); else if (wins.length > 0) this.fresh();
+    if (this.settled) for (const w of wins) this.keepWin(w); else if (wins.length > 0) this.fresh();
   }
 
   /** The facts of a question that has answers already are known only now, or are others than before. */
   private learnt(id: QuestionId, facts: Known): void {
-    this.need.delete(id);
-    const had = this.facts.get(id);
+    this.asked.need.delete(id);
+    const had = this.asked.facts.get(id);
     this.news = true;
     if (had !== undefined) {
       const same = JSON.stringify([had.direct, had.mistakes, had.reach]) === JSON.stringify([facts.direct, facts.mistakes, facts.reach]);
-      if (same) { this.facts.set(id, facts); return; }
-      for (const t of towersOf(had)) { const list = this.touching.get(t)!; list.splice(list.indexOf(id), 1); this.mark(t); }
-      this.index(id, facts);
+      if (same) { this.asked.facts.set(id, facts); return; }
+      for (const t of this.asked.unlink(id, had)) this.mark(t);
+      this.asked.index(id, facts);
       for (const t of towersOf(facts)) this.mark(t);
       /* `Knowing` cannot take anything back: it begins anew, tower by tower as they are needed. */
       if (this.fed.has(id)) this.fresh();
@@ -243,10 +247,10 @@ export class Standing {
     const answers = [...this.heard.answers(id)].sort(byTime);
     if (towers.some((t) => this.sure.has(t))) {
       for (const t of towers) this.ensure(t);
-      this.index(id, facts);
+      this.asked.index(id, facts);
       this.fed.add(id);
       this.late(answers);
-    } else this.index(id, facts);
+    } else this.asked.index(id, facts);
     if (answers.length > 0) for (const t of towers) this.mark(t);
   }
 
@@ -254,21 +258,13 @@ export class Standing {
   private loaded(loaded: Loaded): void {
     if (this.closed) return;
     for (const t of loaded.of) {
-      const silent = loaded.content.silent.filter((g) => towerOf(g) === t);
-      if (silent.join() === (this.silent.get(t) ?? []).join()) continue;
-      if (silent.length === 0) this.silent.delete(t); else this.silent.set(t, silent);
-      this.count(t);
-      if (this.states.has(t) || this.touching.has(t)) this.mark(t);
+      if (!this.asked.hush(t, loaded.content)) continue;
+      if (this.states.has(t) || this.asked.touching.has(t)) this.mark(t);
       if (this.sure.has(t)) this.fresh();
       this.news = true;
     }
-    if (this.need.size > 0) for (const id of [...this.need]) if (loaded.of.has(towerOf(id))) this.learnt(id, knownFrom(this.from.world, this.signs, loaded, id));
+    if (this.asked.need.size > 0) for (const id of [...this.asked.need]) if (loaded.of.has(towerOf(id))) this.learnt(id, knownFrom(this.from.world, this.signs, loaded, id));
     if (this.isReady) void this.work();
-  }
-  private count(t: TowerId): void {
-    const silent = this.silent.get(t);
-    if (silent === undefined) this.counting.delete(t);
-    else this.counting.set(t, (this.from.world.towers.get(t)?.groups ?? []).filter((g) => !silent.includes(g)));
   }
 
   /* -- The facts of answered questions ------------------------------------------------------------------------------ */
@@ -279,34 +275,14 @@ export class Standing {
     return this.fetching ??= this.fetchAll().finally(() => { this.fetching = null; void this.work(); });
   }
   private async fetchAll(): Promise<void> {
-    const { world, shelf } = this.from;
-    const failed = new Set<RegionId>();
     this.waits = [];
-    while (this.need.size > 0 && !this.closed) {
-      const regions = new Map<RegionId, TowerId>();
-      const piece = new Piece();
-      for (const id of [...this.need]) {
-        const tower = towerOf(id), region = world.towers.get(tower)?.region;
-        if (region === undefined) { this.learnt(id, { direct: [], mistakes: [], reach: [], sign: '-' }); continue; }
-        if (!failed.has(region) && (!regions.has(region) || this.sight.has(tower))) regions.set(region, tower);
-      }
-      if (regions.size === 0) break;
-      while (regions.size > 0 && !this.closed) {
-        const now = [...regions].filter(([, t]) => this.sight.has(t)).slice(0, AT_ONCE);
-        for (const one of regions) { if (now.length >= AT_ONCE) break; if (!now.includes(one)) now.push(one); }
-        await Promise.all(now.map(async ([region]) => {
-          regions.delete(region);
-          const loaded = await shelf.region(region);
-          const bad = loaded.faults.filter((f) => f.code !== 'part');
-          if (bad.length > 0) { failed.add(region); this.waits = [...this.waits, ...bad]; }
-          else this.loaded(loaded); /* also when it came from the shelf */
-        }));
-        await piece.rest();
-      }
-    }
+    await readNeeded({
+      ...this.from, need: this.asked.need, inSight: (t) => this.sight.has(t), closed: () => this.closed, loaded: (one) => { this.loaded(one); },
+      gone: (id) => { this.learnt(id, { direct: [], mistakes: [], reach: [], sign: '-' }); }, failed: (bad) => { this.waits = [...this.waits, ...bad]; }
+    });
     if (this.closed) return;
     /* Files that are gone for good must not hold up the rest. */
-    if (this.waits.every((f) => f.code !== 'offline' && f.code !== 'refused')) this.settleLater();
+    if (!this.waits.some(passes)) this.settleLater();
     this.tell();
   }
   private settleLater(): void { const all = [...this.later]; this.later.clear(); this.final = true; for (const t of all) this.mark(t); }
@@ -319,7 +295,7 @@ export class Standing {
   ensure(tower: TowerId): void {
     if (this.sure.has(tower)) return;
     const answers: Answer[] = [];
-    for (const q of this.touching.get(tower) ?? []) if (!this.fed.has(q)) { this.fed.add(q); answers.push(...this.heard.answers(q)); }
+    for (const q of this.asked.touching.get(tower) ?? []) if (!this.fed.has(q)) { this.fed.add(q); answers.push(...this.heard.answers(q)); }
     for (const a of answers.sort(byTime)) this.knowing.add(a);
     this.sure.add(tower);
     for (const w of [...this.heard.wins.get(tower) ?? []].sort((a, b) => a.at - b.at || a.level - b.level)) this.towers.win(w);
@@ -339,7 +315,7 @@ export class Standing {
     this.later.delete(tower);
     if (!this.from.world.towers.has(tower)) return;
     this.ensure(tower);
-    const all = this.need.size === 0 || this.final;
+    const all = this.settled;
     if (all) this.moment(tower); else this.later.add(tower);
     const now = this.from.now();
     const state = this.towers.state(tower);
@@ -358,9 +334,8 @@ export class Standing {
   private moment(tower: TowerId): void {
     const groups = this.groupsOf(tower) ?? [];
     const { knowing } = this;
-    let at = -Infinity;
-    for (const g of groups) at = Math.max(at, knowing.since(g) ?? -Infinity);
-    if (at === -Infinity) return;
+    const at = lastFree(knowing, tower, groups);
+    if (at === -Infinity || allGone(knowing, groups, this.from.now())) return;
     const level = momentOf(knowing, tower, groups, at);
     if (level === 0 || level <= this.towers.level(tower, at)) return;
     const holds = Math.max(at, ...groups.map((g) => knowing.dates(g).gone ?? at));
@@ -388,13 +363,13 @@ export class Standing {
   private next(): TowerId | undefined {
     if (this.closed) return undefined;
     while (this.first.length > 0) { const t = this.first[this.first.length - 1]!; if (this.dirty.has(t)) return t; this.first.pop(); }
-    if (this.need.size > 0 && this.fetching !== null) return undefined;
+    if (this.asked.need.size > 0 && this.fetching !== null) return undefined;
     for (const t of this.dirty) return t;
     return undefined;
   }
   private working: Promise<void> | null = null;
   private work(): Promise<void> {
-    if (this.next() === undefined) return Promise.resolve();
+    if (this.next() === undefined) { this.done(); return Promise.resolve(); }
     return this.working ??= this.workOff().finally(() => { this.working = null; void this.work(); });
   }
   private async workOff(): Promise<void> {
@@ -407,7 +382,15 @@ export class Standing {
       if (performance.now() - told > TELL_EVERY) { this.tell(); told = performance.now(); }
       await piece.rest();
     }
-    if (this.need.size === 0 && this.later.size > 0) this.settleLater();
+    if (this.asked.need.size === 0 && this.later.size > 0) this.settleLater();
+    this.done();
+    this.tell();
+  }
+  /** Everything stands on the present base and spacing. */
+  private done(): void {
+    if (!this.anew || !this.isReady || !this.settled || this.dirty.size + this.later.size > 0) return;
+    this.anew = false;
+    this.from.shelf.rest();
     this.tell();
   }
   /** Nothing is being computed or loaded any more. */
@@ -437,7 +420,7 @@ export class Standing {
     const now = this.from.now();
     return this.sure.has(tower) ? this.towers.level(tower, now) : levelNow(this.state(tower), now);
   }
-  touched(tower: TowerId): boolean { return this.states.has(tower) || this.touching.has(tower); }
+  touched(tower: TowerId): boolean { return this.states.has(tower) || this.asked.touching.has(tower); }
 
   /** 0 to 1; `null`: not known yet. Exact where the tower is ensured, else by the three curves. */
   value(group: GroupId): number | null {
@@ -445,7 +428,7 @@ export class Standing {
     if (this.sure.has(tower)) return this.knowing.value(group, now);
     const kept = this.curves.get(group);
     if (kept !== undefined) return Math.min(SECURE, valueAt(kept.own, now) + valueAt(kept.quick, now) + valueAt(kept.slow, now));
-    return this.isReady && !this.touched(tower) && this.need.size === 0 ? 0 : null;
+    return this.isReady && !this.touched(tower) && this.asked.need.size === 0 ? 0 : null;
   }
   groupState(group: GroupId): GroupState | null {
     if (this.isReady) this.ensure(towerOf(group));
@@ -453,11 +436,7 @@ export class Standing {
   }
 
   /** The answered questions that touch one of these towers. */
-  askedOn(towers: Iterable<TowerId>): Map<QuestionId, Facts> {
-    const out = new Map<QuestionId, Facts>();
-    for (const t of towers) for (const q of this.touching.get(t) ?? []) { const f = this.facts.get(q)!; if (f.direct.length > 0) out.set(q, f); }
-    return out;
-  }
+  askedOn(towers: Iterable<TowerId>): Map<QuestionId, Facts> { return this.asked.askedOn(towers); }
 
   /* -- One answer ------------------------------------------------------------------------------------------------------------------ */
 
@@ -467,8 +446,8 @@ export class Standing {
    */
   async answer(question: QuestionId, facts: Known, given: Given, place: Answer['place'], round?: Round): Promise<Outcome> {
     await this.ready;
-    if (!this.facts.has(question)) { if (this.heard.has(question)) this.learnt(question, facts); else this.index(question, facts); }
-    const known = this.facts.get(question)!;
+    if (!this.asked.facts.has(question) || this.asked.need.has(question)) { if (this.heard.has(question)) this.learnt(question, facts); else this.asked.index(question, facts); }
+    const known = this.asked.facts.get(question)!;
     const towers = [...towersOf(known)];
     for (const t of towers) this.ensure(t);
     /* Two answers never have the same time, and none lies before one already given. */
@@ -481,7 +460,9 @@ export class Standing {
     this.heard.answer(answer, at);
     const best = new Map<TowerId, Win>();
     const won = (w: Win | null): void => { if (w === null) return; this.keepWin(w); if ((best.get(w.tower)?.level ?? 0) < w.level) best.set(w.tower, w); };
-    this.towers.add(answer).wins.forEach(won);
+    const moments = this.towers.add(answer).wins;
+    /* As long as facts of other answers are missing nobody can say so: it is looked at again when they are here (`moment`). */
+    if (this.settled) moments.forEach(won); else if (moments.length > 0) { this.fresh(); for (const t of towers) this.ensure(t); }
     const tested = new Set(known.direct.map(towerOf));
     if (round !== undefined) {
       round.answer(known, answer);
@@ -504,18 +485,12 @@ export class Standing {
     if (!this.news || !this.isReady || this.unsettled !== null) return null;
     this.news = false;
     const open = new Set([...this.dirty, ...this.later]);
-    for (const id of this.need) for (const t of towersOf(this.facts.get(id) ?? { direct: [], reach: [] })) open.add(t);
-    const old = new Set<QuestionId>();
-    for (const t of open) for (const q of this.touching.get(t) ?? []) old.add(q);
-    const questions = new Map<QuestionId, QuestionFacts>();
-    for (const [id, f] of this.facts) if (this.heard.has(id)) {
-      questions.set(id, { direct: f.direct, mistakes: f.mistakes, reach: f.reach, ...(this.need.has(id) ? {} : { sign: f.sign }), ...(old.has(id) ? {} : { answered: this.heard.signOf(id) }) });
-    }
-    const done = open.size === 0 && this.need.size === 0;
+    for (const id of this.asked.need) for (const t of towersOf(this.asked.facts.get(id) ?? { direct: [], reach: [] })) open.add(t);
+    const done = open.size === 0 && this.asked.need.size === 0;
     const groups = this.curves.size <= GROUPS_KEPT ? this.curves : new Map([...this.curves].slice(-GROUPS_KEPT));
     return {
-      stand: this.from.stand, mark: done ? this.from.learner.mark : '', wins: done ? this.heard.winMark : '', at: this.from.now(),
-      towers: new Map(this.states), groups: new Map(groups), questions, silent: [...this.silent.values()].flat()
+      stand: this.key, mark: done ? this.from.learner.mark : '', wins: done ? this.heard.winMark : '', at: this.from.now(),
+      towers: new Map(this.states), groups: new Map(groups), questions: this.asked.packed(open, this.heard), silent: this.asked.allSilent
     };
   }
 

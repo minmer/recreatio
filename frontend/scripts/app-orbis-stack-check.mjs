@@ -8,10 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { beneath as slowSets, covering } from './harness/orbisNaive.mjs';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-orbis-stack-'));
 const app = join(process.cwd(), 'src/app/orbis/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), ['world/stack', 'world/derive', 'world/uses', 'core/covers', 'core/graph', 'core/ids'].map((f) => `export * from '${app}${f}';\n`).join(''));
+await writeFile(join(workspace, 'entry.ts'), ['world/stack', 'world/firm', 'world/afresh', 'world/derive', 'world/uses', 'core/covers', 'core/graph', 'core/ids'].map((f) => `export * from '${app}${f}';\n`).join(''));
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error' });
 const M = await import(pathToFileURL(join(workspace, 'entry.js')).href);
 
@@ -26,7 +27,10 @@ const pick = (list) => list[int(list.length)];
 /* -- One author's layer, kept as the import keeps it ------------------------------------------------------ */
 
 class Author {
-  constructor(id, under = null) { this.id = id; this.under = under; this.state = 1; this.looked = under?.state; this.n = { region: 1, tower: 1 }; this.data = { regions: {}, rows: {}, packs: {}, reach: {}, uses: {} }; }
+  constructor(id, under = null) { this.id = id; this.under = under; this.state = 1; this.look(); this.n = { region: 1, tower: 1 }; this.data = { regions: {}, rows: {}, packs: {}, reach: {}, uses: {} }; }
+  /** It computes with the present state of everything beneath. */
+  look() { this.on = Object.fromEntries((this.under?.stack ?? []).map((a) => [a.id, a.state])); }
+  get old() { return (this.under?.stack ?? []).some((a) => this.on[a.id] !== a.state); }
   get stack() { return [...(this.under?.stack ?? []), this]; }
   get entries() {
     const { regions, rows, packs, uses } = this.data;
@@ -37,7 +41,7 @@ class Author {
   get open() {
     return {
       id: this.id, chunks: [], regions: this.entries, skeleton: Object.fromEntries(Object.entries(this.data.rows).map(([r, rows]) => [r, Object.values(rows)])),
-      world: { v: 1, handle: this.id, title: this.id, language: 'en', audience: '', viewpoint: '', shelves: [], state: this.state, next: { tower: 1, region: 1 }, ...(this.under ? { base: { library: this.under.id, state: this.looked } } : {}) }
+      world: { v: 1, handle: this.id, title: this.id, language: 'en', audience: '', viewpoint: '', shelves: [], state: this.state, next: { tower: 1, region: 1 }, ...(this.under ? { base: { library: this.under.id, state: this.on[this.under.id], on: this.on } } : {}) }
     };
   }
   get world() { return M.mergeWorld(this.stack.map((a) => a.open)); }
@@ -61,10 +65,13 @@ class Author {
   content(region, world = this.world) { return M.mergeRegion(world, region, this.files(world)(region)); }
   /** What an import does after a change. `before: null`: everything anew. */
   async derive(before, changed, apply = true) {
+    const noted = this.on;
+    this.look();
     const world = this.world;
     const files = this.files(world);
     const opened = new Set();
     const got = await M.derive({ world, before, changed, load: async (region, what) => { if (what === 'packs') opened.add(region); return files(region).map((f) => (what === 'packs' ? { layer: f.layer, packs: f.packs } : { layer: f.layer, packs: [], reach: f.reach })); } });
+    if (!apply || got.errors.length > 0) this.on = noted;
     if (apply) {
       for (const [id, { height, same }] of got.heights) {
         const { region } = world.towers.get(id);
@@ -72,9 +79,8 @@ class Author {
         row.height = height;
         if (same && row.ways.length === 0 && row.groups.length === 0) delete this.data.rows[region][id];
       }
-      for (const [region, file] of got.reach) if (file === null) delete this.data.reach[region]; else this.data.reach[region] = JSON.parse(JSON.stringify(file));
+      for (const [region, file] of got.reach) if (file === null) delete this.data.reach[region]; else this.data.reach[region] = JSON.parse(file);
       for (const [region, uses] of got.uses) this.data.uses[region] = [...uses];
-      this.looked = this.under?.state;
     }
     return { ...got, opened };
   }
@@ -99,6 +105,39 @@ function sameAsScratch(author, where) {
     for (const t of world.regions.get(r).towers) for (const g of world.towers.get(t).groups) assert.deepEqual((common[g] ?? []).map(([group, share]) => ({ group, share })), own.common.get(g), `${where}: common of ${g} in ${author.id}`);
   }
   return all.length;
+}
+
+/**
+ * WHAT A LEARNER READS, whether the layers have looked at each other or not: heights and finished covers against the slow second reading of
+ * the order. `cut`: a circle that only a change beneath has closed; then the numbers are not compared. Returns how many questions were computed anew.
+ */
+async function asRead(author, where) {
+  const world = author.world;
+  const files = author.files(world);
+  const asked = [];
+  const afresh = new M.Afresh(world, async (r, what) => { asked.push(what); if (asked.length % 3 === 0) afresh.forget(); /* in the middle of computing: what it needs must stay */ return { files: files(r).map((f) => (what === 'packs' ? { layer: f.layer, packs: f.packs } : { layer: f.layer, packs: [], reach: f.reach })), faults: [] }; });
+  assert.equal(afresh.affected.size > 0, world.firm < world.layers.length && afresh.affected.size > 0);
+  const all = [];
+  let anew = 0;
+  for (const r of world.regions.keys()) {
+    const now = afresh.affected.has(r) ? (await afresh.lists(r)).reach : undefined;
+    const got = [...M.mergeRegion(world, r, files(r), now).questions.values()];
+    if (now !== undefined) anew += got.length;
+    all.push(...got);
+  }
+  afresh.forget();
+  assert.equal(afresh.common.size, 0, `${where}: nothing is held any more`);
+  const on = new Map();
+  for (const q of all) for (const g of q.direct) on.set(g, [...(on.get(g) ?? []), ...(M.isIndependent(q) ? q.covers.map((c) => c.group) : [])]);
+  if (M.coverCircle(on.keys(), (g) => on.get(g) ?? []) !== null) return { anew, circle: true };
+  const { reach } = covering(all);
+  for (const q of all) {
+    const should = reach(q), is = Object.fromEntries(q.reach.map((c) => [c.group, c.share]));
+    for (const g of new Set([...Object.keys(should), ...Object.keys(is)])) assert.ok(Math.abs((should[g] ?? 0) - (is[g] ?? 0)) < 1e-9, `${where}: ${q.id} shows ${is[g] ?? 0} of ${g} in ${author.id}, not ${should[g] ?? 0}`);
+  }
+  const below = slowSets(world.towers);
+  for (const t of world.towers.values()) assert.equal(t.height, below(t.id).size, `${where}: height of ${t.id} in ${author.id}`);
+  return { anew, circle: false };
 }
 
 /** A base with two regions: b:1 {t1 ← t2 ← t3}, b:2 {t4 needs t2}. */
@@ -190,7 +229,7 @@ try {
     assert.deepEqual(codes(b.world, 'b'), []);
     /* It comes back, and everything with it. */
     b.data = kept;
-    u.looked = b.state;
+    u.look();
     assert.deepEqual([plain(u.world), JSON.stringify([...u.content(r1).questions])], full);
   });
 
@@ -315,7 +354,7 @@ try {
   });
 
   await check('computed after a change = everything from scratch: random changes in four layers', async () => {
-    let steps = 0; let refused = 0; let opened = 0; let regions = 0; let questions = 0; let anew = 0;
+    let steps = 0; let refused = 0; let opened = 0; let regions = 0; let questions = 0; let anew = 0; let read = 0; let over = 0; let circles = 0;
     for (let round = 0; round < 7; round += 1) {
       seed = 1000 + round;
       const b = new Author('b');
@@ -327,7 +366,16 @@ try {
       for (let step = 0; step < 45; step += 1) {
         const a = step < 15 ? b : pick(layers);
         /* Whoever has not looked since a layer beneath changed computes anew first. */
-        for (const l of a.stack) if (l.under && l.looked < l.under.state) { await l.derive(null, []); l.state += 1; l.looked = l.under.state; sameAsScratch(l, `round ${round} step ${step} anew`); anew += 1; }
+        /* Often only it does, while a layer in the middle is old still. */
+        const alone = rnd() < 0.5;
+        for (const l of a.stack) if (l.old && (l === a || !alone)) {
+          const { errors } = await l.derive(null, []);
+          assert.deepEqual(errors.filter((e) => !e.code.endsWith('circle')), []);
+          if (errors.length > 0) { circles += 1; continue; }
+          l.state += 1; anew += 1; if (l.under.old) over += 1;
+          sameAsScratch(l, `round ${round} step ${step} anew`);
+        }
+        if (a.old) continue;
         const was = a.world;
         const saved = structuredClone([a.data, a.n]);
         const changed = new Set();
@@ -342,9 +390,10 @@ try {
         questions = Math.max(questions, sameAsScratch(a, `round ${round} step ${step}`));
         const again = await a.derive(null, [], false);
         assert.deepEqual([again.heights.size, again.reach.size, again.uses.size], [0, 0, 0], `round ${round} step ${step}: anew gives nothing new`);
+        for (const l of layers) read += (await asRead(l, `round ${round} step ${step} read`)).anew;
       }
     }
-    return `${steps} changes, ${refused} refused, ${anew} times anew; up to ${questions} questions; ${(opened / steps).toFixed(1)} of ${(regions / steps).toFixed(1)} regions opened`;
+    return `${steps} changes, ${refused} refused, ${anew} times anew, ${over} of them over a layer that was old itself (${circles} circles from beneath); ${read} lists computed on reading; up to ${questions} questions; ${(opened / steps).toFixed(1)} of ${(regions / steps).toFixed(1)} regions opened`;
   });
 
   await check('who builds on it: only the packs that may be concerned are opened', async () => {

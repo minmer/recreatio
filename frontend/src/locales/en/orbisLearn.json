@@ -22,7 +22,7 @@
     }
   },
   "slides": { "role": "explanation", "count": "{at} of {all}", "practise": "Try a question", "done": "Done reading" },
-  "practice": { "count": "Practice {at} of {all}", "says": "Just for you: these answers do not count for winning the tower.", "skip": "Skip the practice" },
+  "practice": { "count": "Practice {at} of {all}", "says": "Just for you: these answers do not count for conquering the tower.", "skip": "Skip the practice" },
   "ready": { "title": "Ready when you are", "says": "Show what you know about {tower}.", "later": "Another time" },
   "bridge": {
     "to": "Bridge to {tower}",
@@ -34,6 +34,9 @@
   "question": {
     "unknown": "I don't know",
     "cannot": "This question cannot be asked here yet.",
+    "answerIs": "Here is the answer:",
+    "statementTrue": "The statement is true.",
+    "statementFalse": "The statement is false.",
     "notSaved": "The answer is not saved yet."
   },
   "gains": {

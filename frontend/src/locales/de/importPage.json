@@ -1,0 +1,248 @@
+{
+  "title": "Importieren",
+  "lede": "Füge ein, was du hast. Die Seite erkennt, wohin es gehört.",
+  "partMore": "Mehr",
+  "documents": "Deine Dokumente",
+  "pasted": "Eingefügtes Dokument {n}",
+  "notRead": "nicht erkannt",
+  "addMore": "Weiteres Dokument hinzufügen",
+  "clear": "Neu beginnen",
+  "choose": "Dokument einlegen",
+  "paste": "Füge hier dein JSON ein",
+  "pasteHere": "{\"format\": \"recreatio/…\", …}",
+  "read": "Lesen",
+  "files": "Dateien wählen",
+  "dropHint": "Du kannst Dateien auch hierher ziehen. Mehrere Dokumente sind möglich.",
+  "repaired": "Etwas im Text war kein ganz sauberes JSON; es wurde beim Lesen ausgebessert.",
+  "again": "Erneut versuchen",
+  "more": {
+    "count": {
+      "one": "und {count} weiteres",
+      "other": "und {count} weitere"
+    }
+  },
+  "errors": "Fehler",
+  "errorsCount": {
+    "one": "{count} Fehler",
+    "other": "{count} Fehler"
+  },
+  "errorsStop": "Solange es Fehler gibt, wird nichts gespeichert. Korrigiere das Dokument und lege es erneut ein.",
+  "errorsAlone": {
+    "one": "{count} Stelle sieht falsch aus (ohne deine Daten geprüft):",
+    "other": "{count} Stellen sehen falsch aus (ohne deine Daten geprüft):"
+  },
+  "warnings": {
+    "one": "{count} Hinweis",
+    "other": "{count} Hinweise"
+  },
+  "inside": {
+    "one": "Was darin steht ({count} Zeile)",
+    "other": "Was darin steht ({count} Zeilen)"
+  },
+  "removes": "Löscht: {what}",
+  "compareThere": "Die Seite, zu der es gehört, vergleicht es mit dem Vorhandenen und zeigt alles noch einmal, bevor etwas gespeichert wird.",
+  "checking": "Das Dokument wird angesehen …",
+  "belongs": "Das gehört zu: {place}.",
+  "open": "{place} öffnen",
+  "openThere": "Dort ausgefüllt öffnen",
+  "pickOne": "Wählen …",
+  "elsewhere": "Das gehört woandershin. Mit der Importseite öffnen",
+  "collectionsFailed": "Deine Sammlungen konnten nicht geladen werden. Versuche es online erneut.",
+  "into": {
+    "knowledge": "Welche Wissensbasis?",
+    "books": "Welche Bibliothek?",
+    "liturgy": "Welche Liturgie-Bibliothek?",
+    "writing": "Welches Scriptorium?",
+    "area": "Welche Gruppe?",
+    "lexicon": "Welches Lexicon?"
+  },
+  "none": {
+    "knowledge": "Du hast noch keine Wissensbasis, in die du schreiben darfst.",
+    "books": "Du hast noch keine Bibliothek, in die du schreiben darfst.",
+    "liturgy": "Du hast noch keine Liturgie-Bibliothek, in die du schreiben darfst.",
+    "writing": "Du hast noch kein Scriptorium, in das du schreiben darfst.",
+    "area": "Du leitest noch keine Gruppe. Dieser Import braucht eine, die du leitest."
+  },
+  "problem": {
+    "place": "Wo",
+    "says": "Warum",
+    "todo": "Was tun"
+  },
+  "fault": {
+    "empty": {
+      "says": "Es steht nichts darin.",
+      "do": "Füge das ganze Dokument ein."
+    },
+    "notJson": {
+      "says": "Der Text ist kein JSON: {detail}",
+      "do": "Kopiere die ganze Antwort, vom ersten { bis zum letzten }, ohne Text drumherum."
+    },
+    "notObject": {
+      "says": "Das ist kein Dokument: ein Dokument beginnt mit {.",
+      "do": "Füge ein Dokument ein oder eine Liste von Dokumenten."
+    },
+    "noFormat": {
+      "says": "Es sagt nicht, was es ist: das Feld \"format\" fehlt.",
+      "do": "Ergänze \"format\" wie in der Anleitung des Bereichs, oder bitte die KI darum."
+    },
+    "unknownFormat": {
+      "says": "Die App kennt das Format „{detail}“ nicht.",
+      "do": "Prüfe das Wort nach \"format\". Jeder Bereich beschreibt seine Formate neben seinem Import."
+    },
+    "zip": {
+      "says": "Ein ZIP-Paket wird im jeweiligen Bereich eingelesen, mit seinen Bildern und Tönen.",
+      "do": "Öffne den Import im Lexicon, Scriptorium oder Cantorium und wähle dort das ZIP."
+    }
+  },
+  "held": {
+    "says": "Dein Dokument ({what}) wartet. Es erscheint im Importfeld, sobald du hier den Import öffnest.",
+    "back": "Zurück zur Importseite",
+    "drop": "Verwerfen",
+    "left": {
+      "one": "{count} Import wartet noch.",
+      "other": "{count} Importe warten noch."
+    }
+  },
+  "kind": {
+    "orbis-world": "Eine Orbis-Welt mit ihren Regionen",
+    "orbis-region": "Eine Orbis-Region mit Türmen",
+    "orbis-tower": "Ein Orbis-Turm",
+    "knowledge-base": "Eine Wissensbasis",
+    "knowledge-forms": "Formulare zum Hinzufügen von Wissen",
+    "learn-progress": "Lernfortschritt",
+    "library": "Bibliothekseinträge",
+    "work-with-text": "Ein Werk mit Text",
+    "source-text": "Der Text eines Werks",
+    "quotes": "Zitate aus einem Werk",
+    "liturgy": "Liturgische Texte",
+    "scriptorium": "Texte des Scriptoriums",
+    "text-plan": "Der Plan eines Textes",
+    "work-template": "Eine Werkvorlage",
+    "collection-set": "Ein Satz von Sammlungen",
+    "cantorium": "Eine Aufnahmesitzung",
+    "page": "Eine Seite",
+    "form": "Ein Formular",
+    "area": "Eine Gruppe mit ihren Einstellungen",
+    "community": "Eine Gemeinschaft",
+    "addresses": "Seitenadressen",
+    "calendar": "Termine eines Kalenders",
+    "calendar-scheme": "Ein Terminschema",
+    "calendar-plan": "Ein Kalenderplan",
+    "tasks": "Aufgaben",
+    "masses": "Messen und Intentionen",
+    "bookings": "Buchbare Dinge",
+    "registry": "Ein Adressverzeichnis",
+    "form-entries": "Einträge eines Formulars",
+    "contacts": "Kontakte",
+    "roles": "Rollen",
+    "chat": "Ein Gespräch",
+    "lamps": "Lampensignale",
+    "persons": "Personen deines Kontos",
+    "workspace-view": "Deine Startansicht"
+  },
+  "where": {
+    "knowledge-base": "Der Import der Basis öffnet sich; das Dokument ist schon dort.",
+    "knowledge-forms": "Der Import der Basis öffnet sich; das Dokument ist schon dort.",
+    "learn-progress": "Öffne dort „Fortschritt“; das Importfeld übernimmt das Dokument.",
+    "library": "Der Import der Bibliothek öffnet sich mit dem Dokument.",
+    "work-with-text": "Drücke in den Quellen „Werk mit Text (JSON)“; das Dokument wird eingesetzt.",
+    "source-text": "Öffne dort das Werk; im Kasten „Quelltext“ den JSON-Import öffnen, das Dokument wird eingesetzt.",
+    "quotes": "Öffne dort das Werk; unter „Zitate aus diesem Buch“ einfügen (dieses Feld füllt sich noch nicht selbst).",
+    "liturgy": "Der Import der Liturgie-Bibliothek öffnet sich mit dem Dokument.",
+    "scriptorium": "Der Import des Scriptoriums öffnet sich mit dem Dokument.",
+    "text-plan": "Öffne dort den Text und den Planimport; das Dokument wird eingesetzt.",
+    "work-template": "Lege ein neues Werk an und wähle dort eine eigene Vorlage.",
+    "collection-set": "Öffne die Bibliotheca, klappe den Import eines Kreise-Satzes auf und wähle dort die Datei.",
+    "cantorium": "Öffne das Cantorium und importiere die Sitzung in ihrem Studio.",
+    "page": "Öffne deine Seite und drücke „Bearbeiten“; das Dokument wird unter „Seiten-JSON“ eingesetzt.",
+    "form": "Öffne „Formulare“ und das Formular (falls es keines gibt, erst „Neues Formular“), dann „Baustein-JSON“; das Dokument wird eingesetzt.",
+    "community": "Öffne die Gemeinschaft und dort JSON; das Dokument wird eingesetzt.",
+    "addresses": "Öffne bei den Adressen den JSON-Teil; das Dokument wird eingesetzt.",
+    "calendar": "Öffne „Kalender“, die Einstellungen eines Kalenders (falls es keinen gibt, erst „Neuer Kalender“), dann „Termine als JSON“; das Dokument wird eingesetzt.",
+    "calendar-scheme": "Öffne dort den Import (JSON), oft unter „Mehr“; das Dokument wird eingesetzt.",
+    "calendar-plan": "Öffne dort den Import (JSON), oft unter „Mehr“; das Dokument wird eingesetzt.",
+    "tasks": "Öffne den Reiter „Aufgaben“, dann „⋯“ und „Import und Export (JSON)“; das Dokument wird eingesetzt.",
+    "masses": "Öffne dort den Import (JSON), oft unter „Mehr“; das Dokument wird eingesetzt.",
+    "bookings": "Öffne dort den Import (JSON), oft unter „Mehr“; das Dokument wird eingesetzt.",
+    "registry": "Öffne dort den Import (JSON), oft unter „Mehr“; das Dokument wird eingesetzt.",
+    "contacts": "Öffne „Mehr“, dann „Import und Export (JSON)“; das Dokument wird eingesetzt.",
+    "roles": "Öffne dort den Import (JSON), oft unter „Mehr“; das Dokument wird eingesetzt.",
+    "chat": "Öffne dort den Import (JSON), oft unter „Mehr“; das Dokument wird eingesetzt.",
+    "lamps": "Öffne dort den Import (JSON), oft unter „Mehr“; das Dokument wird eingesetzt.",
+    "form-entries": "Öffne das Formular und seine Liste, dann deren JSON; das Dokument wird eingesetzt."
+  },
+  "orbis": {
+    "askGone": {
+      "one": "Diesen Import speichern? Er löscht {count} Turm oder Region.",
+      "other": "Diesen Import speichern? Er löscht {count} Türme oder Regionen."
+    },
+    "off": "Orbis wird noch gebaut und ist auf diesem Gerät nicht eingeschaltet.",
+    "locked": "Entsperre dein Konto, um in Orbis zu importieren.",
+    "worldsFailed": "Deine Welten konnten nicht geladen werden. Versuche es online erneut.",
+    "nothingChanged": "Es wurde nichts geändert.",
+    "unsure": "Die Antwort ging verloren, vielleicht wurde gespeichert, vielleicht nicht. Öffne die Welt erneut und sieh nach.",
+    "into": "In welche Welt?",
+    "choose": "Welt wählen …",
+    "newWorld": "Neue Welt anlegen: {name}",
+    "noWorld": "Es gibt noch keine Welt dafür. Ein orbis-world-Dokument legt eine an.",
+    "toOrbis": "Zu Orbis",
+    "whoFor": "Für wen ist sie?",
+    "onlyMe": "Nur ich",
+    "stale": "Inzwischen hat jemand anderes gespeichert. Es wurde nichts geschrieben. Der Plan unten ist neu berechnet: ansehen und erneut speichern.",
+    "reading": "Vergleich mit der Welt …",
+    "save": "Alles speichern",
+    "saving": "Wird gespeichert …",
+    "writing": {
+      "one": "{count} Datei wird geschrieben …",
+      "other": "{count} Dateien werden geschrieben …"
+    },
+    "allOrNothing": "Alles oder nichts: scheitert etwas, bleibt die Welt, wie sie ist.",
+    "nothing": "Die Welt enthält das alles schon. Es gibt nichts zu speichern.",
+    "what": "Was sich ändert",
+    "above": "Darauf baut anderes auf",
+    "aboveSays": "Einiges, das du löschst oder änderst, wird von deinen eigenen Welten darüber benutzt. Du kannst trotzdem speichern.",
+    "aboveLink": {
+      "one": "{name}: {count} Stelle",
+      "other": "{name}: {count} Stellen"
+    },
+    "anotherWorld": "Eine andere Welt",
+    "saved": "Gespeichert.",
+    "takenBack": "Zurückgenommen. Die Welt ist wie vor dem Import.",
+    "removedWorld": "Zurückgenommen. Die neue Welt ist wieder weg.",
+    "toMap": "Karte ansehen",
+    "toAuthor": "Autorenseite",
+    "takeBack": "Diesen Import zurücknehmen",
+    "takingBack": "Wird zurückgenommen …",
+    "askRemoveWorld": "Diesen Import zurücknehmen und die neue Welt löschen? Alles darin verschwindet, auch was seither dort beantwortet wurde.",
+    "liesOn": "Sie liegt auf",
+    "ownWorld": "Nichts: eine eigene Welt",
+    "needsBase": "Diese Dokumente ergänzen die Welt „{name}“, die du noch nicht hast. Importiere diese zuerst.",
+    "shelf": "Die Texte nennen ein Lexicon oder eine Bibliothek, die noch nicht gewählt ist.",
+    "shelfGo": "Jetzt wählen"
+  },
+  "steps": {
+    "title": "In dieser Reihenfolge",
+    "says": {
+      "one": "{count} Import, nacheinander. Jeder wird gezeigt, bevor etwas gespeichert wird.",
+      "other": "{count} Importe, nacheinander. Jeder wird gezeigt, bevor etwas gespeichert wird."
+    },
+    "done": "fertig",
+    "now": "jetzt",
+    "later": "wartet",
+    "all": "Alles ist durch.",
+    "next": "Weiter: {what}",
+    "world": "Welt „{name}“",
+    "layer": "Schicht „{name}“",
+    "towers": "Türme für „{name}“"
+  },
+  "lexicon": {
+    "new": "Ein neues Lexicon",
+    "says": "Die fertigen Lexicon-Arten werden ergänzt, falls sie fehlen. Dann siehst du, was hineinkommt, bevor gespeichert wird.",
+    "making": "Lexicon wird eingerichtet …",
+    "kind": "Lexicon-Einträge"
+  },
+  "documentsCount": {
+    "one": "{count} Dokument",
+    "other": "{count} Dokumente"
+  }
+}

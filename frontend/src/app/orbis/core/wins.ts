@@ -5,7 +5,7 @@
  */
 
 import type { Spacing } from '../../cogita/knowness';
-import { correctnessFor, isRight } from './correctness';
+import { correctnessFor, isRight, winsBy } from './correctness';
 import { towerOf } from './ids';
 import { byTime, Knowing, towersOf, type Facts, type FactsOf } from './knowing';
 import { atLeast, EPS, GONE, LEVEL_1, LEVEL_2, type Answer, type GroupId, type Level, type Tower, type TowerId, type TowerState, type Win, type WinLevel } from './types';
@@ -28,10 +28,20 @@ export function momentLevel(n: number, secure: number): 0 | WinLevel {
   return secure >= n ? 3 : secure >= atLeast(LEVEL_2, n) ? 2 : secure >= atLeast(LEVEL_1, n) ? 1 : 0;
 }
 
+/** Its groups are all gone: nothing is won by the moment then, whatever it was without its own path. */
+export const allGone = (knowing: Knowing, groups: readonly GroupId[], now: number): boolean => !groups.some((g) => knowing.value(g, now) >= GONE - EPS);
+
+/** The last answer that touched the tower and does not lie on its own learning path: only such a one brings the moment. */
+export function lastFree(knowing: Knowing, tower: TowerId, groups: readonly GroupId[]): number {
+  let at = -Infinity;
+  for (const g of groups) at = Math.max(at, knowing.since(g, tower) ?? -Infinity);
+  return at;
+}
+
 /** The moment, without what was answered on the tower's own learning path. */
 export function momentOf(knowing: Knowing, tower: TowerId, groups: readonly GroupId[], now: number): 0 | WinLevel {
   let secure = 0;
-  for (const g of groups) if (knowing.secure(g, now, tower)) secure += 1;
+  for (const g of groups) if (knowing.stands(g, now, tower)) secure += 1;
   return momentLevel(groups.length, secure);
 }
 
@@ -51,7 +61,7 @@ export class Round {
 
   constructor(readonly towers: readonly Pick<Tower, 'id' | 'groups'>[], knowing: Knowing, now: number) {
     for (const t of towers) for (const g of t.groups) {
-      const atStart = knowing.secure(g, now, t.id);
+      const atStart = knowing.stands(g, now, t.id);
       this.groups.set(g, { atStart, right: atStart, misses: 0 });
     }
   }
@@ -61,7 +71,7 @@ export class Round {
     for (const g of new Set(facts.direct)) {
       const group = this.groups.get(g);
       if (group === undefined) continue;
-      group.right = isRight(correctnessFor(facts, answer, g));
+      group.right = winsBy(facts, answer, g);
       if (!group.right) { group.misses += 1; missed.push(g); }
     }
     if (missed.length > 0) this.mistakes.push(missed);
@@ -151,7 +161,8 @@ export class Towers {
   /** Everything below 10 percent, and no win that still holds. */
   private down(knowing: Knowing, tower: TowerId, line: Line, now: number): boolean {
     const groups = this.groupsOf(tower);
-    return groups !== undefined && now > line.held && !groups.some((g) => knowing.value(g, now) >= GONE - EPS);
+    /* A tower that has nothing left to ask cannot sink: it stays as it was won. */
+    return groups !== undefined && groups.length > 0 && now > line.held && allGone(knowing, groups, now);
   }
 
   /** The last answer that touched the tower. */
@@ -200,7 +211,7 @@ export class Towers {
     }
     const groups = this.applyAnswer(this.knowing, answer, inTime);
     for (const t of late) this.again(t);
-    const wins = towers.map((t) => this.moment(t)).filter((w): w is Win => w !== null);
+    const wins = towers.map((t) => (answer.place.way === 'path' && answer.place.at === t ? null : this.moment(t))).filter((w): w is Win => w !== null);
     return { groups, towers, wins };
   }
 
@@ -215,8 +226,8 @@ export class Towers {
   private moment(tower: TowerId): Win | null {
     const groups = this.groupsOf(tower);
     if (groups === undefined) return null;
-    const at = this.since(tower);
-    return at === -Infinity || this.level(tower, at) === 3 ? null : this.award(tower, momentOf(this.knowing, tower, groups, at), at, 'moment');
+    const at = lastFree(this.knowing, tower, groups);
+    return at === -Infinity || this.level(tower, at) === 3 || allGone(this.knowing, groups, this.since(tower)) ? null : this.award(tower, momentOf(this.knowing, tower, groups, at), at, 'moment');
   }
 
   /** What an arena round has reached so far; to be asked after each of its answers. */
@@ -261,6 +272,6 @@ export class Towers {
     /* All groups below 30 percent since their last answers: then the warning counts from there. */
     if (warn === -Infinity && level >= 1) warn = this.since(tower);
     const date = (n: number): number | null => (Number.isFinite(n) ? n : null);
-    return { level, repeat: date(repeat), warn: date(warn), fall: level >= 1 ? date(gone) : null };
+    return { level, repeat: date(repeat), warn: date(warn), fall: level >= 1 && this.groupsOf(tower)?.length !== 0 ? date(gone) : null };
   }
 }

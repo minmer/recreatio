@@ -47,7 +47,17 @@ A collection of kind `orbis` (`app.library.kind`, 0167) is one **layer**. Types:
 - **Saving:** plan → write new files → save the entries in one step → drop files nobody names any more. If the save is refused, the
   new files are dropped and nothing has changed. Files that the last three imports still need for taking them back stay.
 - An unchanged file is recognised by the SHA-256 of its text in the index entry and is not written again.
-- No new kind of seal, no new AAD. The service sees: entry kinds, sizes, times, file sizes.
+- No new kind of seal, no new AAD. The service sees: entry kinds, sizes, times, file sizes. Which layer lies on which is written nowhere in
+  the open, but the service can guess it: whoever opens a world asks for its layers one right after the other, from the top down.
+- Every entry says inside its seal to which collection it belongs (`of`); one that names another, or none, is not taken (`otherLayer`).
+- **An older state from the service** (a version, `state` or `next` below the copy on this device, the same version with other content, or the last
+  save of the copy missing; that and the world entry are asked for by name at every opening): a fault of its own (`olderState`). Learning goes on
+  with the newer copy if it is complete; nothing is saved or imported until somebody decides (`ui/OlderState.tsx`, D84). `store/older.ts` notices it
+  and takes the service's state, `store/lost.ts` says what would be missing and writes the newer copy as documents. The numbers of the lost state stay
+  with the copy (`floor`) and go into the next save; the world then says `restored` and `lost`, and other devices follow by themselves.
+  Only 403, 404 and 410 count as "no access" (`store/faults.ts`, `isNo`); a copy then goes through `letGo` (`store/copy.ts`), which keeps the ones
+  that know more than the service. `store/lost.ts` offers what only this device still has (`ui/OnlyHere.tsx`). Answers the service has lost go out
+  again (`store/learner.ts`, `sendLost`). `stamp` is new with every save, so that two states with the same number are not mixed up (`store/kept.ts`).
 - Old service or missing migration: the browser asks `GET /workspace/library/features`; without `orbis` in it Orbis says what is missing
   and offers nothing that would fail.
 
@@ -62,8 +72,14 @@ covers, bridges and slides. It cannot change or remove anything below; there is 
 
 - Ids carry their layer, so an addition can never collide with a later addition below.
 - **Missing below:** what refers to a tower or group that is gone is left out in the merged world with everything attached to it, and
-  listed for the author (`problems`). Nothing is deleted. After a mere change (`base.state` older than the base) everything stays
-  visible and is listed for checking.
+  listed for the author (`problems`). Nothing is deleted. After a mere change everything stays visible and is listed for checking.
+- **Values after a change below** (`world/firm.ts`, `world/afresh.ts`). Heights and finished covers hold for one state of ALL layers beneath, which a
+  layer notes when it computes (`base.on`). If one of them is another one now, the stored values of that layer are not used, nor those of layers
+  above that have not looked themselves. Heights are then computed while merging. Covers are computed by whoever learns, region by
+  region in the background, and only where such a layer has a say or something covers such a region; all others use the stored lists.
+  Until it is done the session says so (`Session.computing`): no tower is shown lower, no moment is stored as a win. Kept values carry the
+  states of all layers in their key. What is needed only for computing is let go of when it is done (`Afresh.forget`). The author ends this by looking through (`confirmBase`), which also works when only a layer in the
+  middle is old: what is stored is then right over that layer as it stands.
 - Height, reach and common covers may differ in an upper world (another entrance, another question): the `over` region keeps the
   different values. Places never differ.
 - Before the author deletes or changes something, the browser looks through all Orbis layers the author can read (`uses` of their
@@ -74,7 +90,12 @@ covers, bridges and slides. It cannot change or remove anything below; there is 
 - **Answers and wins are the truth**, everything else is computed. They go into `app.learn_batch` as today: sealed for the holder,
   kind `answers`, body `{ v: 1, kind: 'answers', orbis: 1, answers, wins }`. An answer lies under the library id of the layer the
   question comes from, a win under the id of the opened world. The area is always the learner's own; the owner of a base gets nothing.
-- Without an account: on the device, taken along after signing in, in batches that fit.
+- Without an account: on the device, unsealed as today, taken along after signing in, in batches that fit. Two tabs write in one transaction
+  (`core/idb.ts`, `idbUpdate`), so none loses the answers of the other.
+- Every answer and every win goes to the device at once, a small write of its own (`store/journal.ts`); sending stays bundled. What a crash
+  left there is taken up on the next opening.
+- **How far apart repetitions lie:** the learner's own choice for this world (kept with the goals), else the author's (`orbis-world.spacing`, which may
+  be locked; set on the author's page or by import), else the app's; the same rule as in the earlier worlds. The learner chooses on the map under "More". Another choice computes everything anew in the background.
 - Merging devices = union by id. Nothing computed is synced.
 - **Computed and kept on the device** (sealed copy): per tower one value and three dates; per group nine numbers and three dates;
   for every answered question its direct groups, mistakes and reach, so that a later answer elsewhere can be computed without loading
@@ -117,5 +138,6 @@ One source for description, example, guide, MCP list and `check_import`, as for 
 ## 9. Checks
 
 `app-orbis-core-check` (rules), `-curves-check` (2,000 random groups), `-import-check`, `-stack-check`, `-place-check`,
-`-store-check` (seals, all or nothing, with a service made up in memory), `-nav-check`, `-size-check` (100,000 towers; alone, measures),
+`-store-check` (seals, all or nothing, with a service made up in memory), `-session-check` (a learner from opening to closing, several
+devices), `app-idb-update-check` (two tabs, in a real browser), `-nav-check`, `-size-check` (100,000 towers; alone, measures),
 and `Api.Tests` for the service. Browser drives run only against LocalDB.

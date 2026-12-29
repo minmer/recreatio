@@ -1,6 +1,6 @@
 {
   "title": "Dostęp dla AI",
-  "lede": "Asystenci, tacy jak ChatGPT czy Claude, połączeni z Recreatio (MCP), czytają obszary swojego połączenia — tylko czytają: Bibliotheca, Scriptorium, bazy wiedzy i Cantorium (podsumowanie sesji, nigdy dźwięk), a także strony obszaru (strony z dostępem przypisane do obszaru i strony publiczne, za które obszar odpowiada; strony zaszyfrowane tylko z adresem). Tutaj dodajesz, przedłużasz i usuwasz obszary.",
+  "lede": "Asystenci, tacy jak ChatGPT czy Claude, połączeni z Recreatio (MCP), czytają obszary swojego połączenia — tylko czytają: Bibliotheca, Scriptorium, bazy wiedzy, światy Orbis i Cantorium (podsumowanie sesji, nigdy dźwięk), a także strony obszaru (strony z dostępem przypisane do obszaru i strony publiczne, za które obszar odpowiada; strony zaszyfrowane tylko z adresem). Tutaj dodajesz, przedłużasz i usuwasz obszary.",
   "onlyYou": "Tylko Ty",
   "manage": "Zarządzaj połączeniami AI",
   "manageHint": "Asystent jest już połączony? Dodaj ten obszar do jego połączenia bez ponownego logowania:",
@@ -13,7 +13,7 @@
     "server": "Adres serwera dla asystenta:",
     "noReconnect": "Dodanie, przedłużenie albo usunięcie obszaru nie wymaga ponownego logowania: asystent widzi zmianę przy następnym wywołaniu (list_collections).",
     "reconnect": "Zaloguj się ponownie z asystenta tylko dla nowego asystenta, starszego połączenia albo połączenia odwołanego lub wygasłego.",
-    "readOnly": "Zawsze tylko odczyt: asystent może przeszukiwać i czytać zbiory swoich obszarów. Niczego nie zmieni i nigdy nie widzi postępów w nauce, odpowiedzi, rozmów, formularzy ani kalendarzy."
+    "readOnly": "Asystent przeszukuje i czyta zbiory swoich obszarów i niczego w nich nie zmienia. Nigdy nie widzi postępów w nauce, odpowiedzi, rozmów, formularzy ani kalendarzy. Tylko tam, gdzie na to pozwolisz, prowadzi też dziennik przeglądu: notatki o tym, co sprawdził, nigdy zmiany treści."
   },
   "connection": {
     "until": "aktywne do {date}",
@@ -49,7 +49,8 @@
     "writing": "Scriptorium",
     "knowledge": "Baza wiedzy",
     "liturgy": "Liturgia",
-    "studio": "Cantorium"
+    "studio": "Cantorium",
+    "orbis": "Orbis"
   },
   "days": {
     "30": "miesiąc",
@@ -129,7 +130,7 @@
     "snapshots": "Przygotowuję odpisy… {done}/{total}",
     "title": "Połącz z asystentem AI",
     "lede": "<b>{client}</b> chce czytać wybrane zbiory Recreatio — tylko czytać. Po zgodzie wrócisz do <b>{host}</b>.",
-    "note": "Asystent dostanie wyłącznie zaznaczone poniżej linki dostępu dla AI: przeczyta ich bibliotekę, skryptorium, bazy wiedzy i Cantorium, nic poza nimi, i niczego nie zmieni. To, co przeczyta, trafia do jego dostawcy. Odłączysz go, usuwając link (Obszar → Dostęp → Dostęp dla AI) — działa to od razu.",
+    "note": "Asystent dostanie wyłącznie zaznaczone poniżej linki dostępu dla AI: przeczyta ich bibliotekę, skryptorium, bazy wiedzy, światy Orbis i Cantorium, nic poza nimi, i niczego nie zmieni. To, co przeczyta, trafia do jego dostawcy. Odłączysz go, usuwając link (Obszar → Dostęp → Dostęp dla AI) — działa to od razu.",
     "unlockWhy": "Linki otwierają się tylko u Ciebie — podaj hasło.",
     "noAreas": "Nie prowadzisz żadnego obszaru z biblioteką, skryptorium, bazą wiedzy albo Cantorium.",
     "areas": "Obszary",
@@ -160,7 +161,7 @@
     "createLinkShort": "Utwórz link",
     "creating": "Tworzę link…",
     "title": "Dostęp dla AI",
-    "lead": "Link tylko do odczytu: asystent AI (ChatGPT, Claude…) czyta przez niego wybrane zbiory tego obszaru — bibliotekę, skryptorium, bazy wiedzy, Cantorium — i nic poza nimi. Niczego nie zmieni. To, co przeczyta, trafia do jego dostawcy.",
+    "lead": "Link tylko do odczytu: asystent AI (ChatGPT, Claude…) czyta przez niego wybrane zbiory tego obszaru — bibliotekę, skryptorium, bazy wiedzy, światy Orbis, Cantorium — i nic poza nimi. Niczego nie zmieni. To, co przeczyta, trafia do jego dostawcy.",
     "mcpBefore": "Na stałe w ChatGPT (albo innym asystencie z MCP): dodaj własny serwer MCP",
     "mcpAfter": "z logowaniem OAuth. Przy łączeniu zalogujesz się do Recreatio i wybierzesz, które z tych linków asystent dostanie.",
     "unavailable": "Dostęp dla AI jest teraz niedostępny — spróbuj później.",
@@ -237,8 +238,10 @@
       "loading": "{name}: wczytuję teksty {done}/{total} części",
       "cutting": "{name}: dzielę {count} tekstów na fragmenty",
       "pieces": "{name}: wysyłam fragmenty tekstów {done}/{total}",
-      "index": "{name}: zapisuję spis"
-    }
+      "index": "{name}: zapisuję spis",
+      "regions": "Orbis: czytam regiony {done}/{total}"
+    },
+    "waitsKey": "Ktoś odszedł z tego obszaru. Asystent nadal czyta to, co miał, ale nie dostaje nic nowego, a dziennik przeglądu czeka, aż aplikację otworzy ktoś, kto prowadzi obszar: wtedy klucz odnowi się sam."
   },
   "snap": {
     "notInAccess": "Ten zbiór nie należy do tego dostępu.",
@@ -287,5 +290,24 @@
       "other": "{count} zbioru zmienionego od tego czasu"
     },
     "open": "Dostęp dla AI"
+  },
+  "review": {
+    "tick": "Może też prowadzić dziennik przeglądu",
+    "hint": "Asystent zapisuje wtedy, co w tym obszarze sprawdził i co znalazł, oraz rezerwuje to, nad czym pracuje. Treści nadal nie zmienia. Te notatki widzą wszyscy, którzy w tym obszarze piszą lub czytają. Możesz to cofnąć w każdej chwili: Konto → Dostęp dla AI. Czyta też cały dziennik przeglądu, z imionami i wiadomościami, a to, co czyta, trafia do jego dostawcy.",
+    "on": "{client} może teraz prowadzić dziennik przeglądu obszaru {area}.",
+    "off": "{client} nie może już prowadzić dziennika przeglądu obszaru {area}.",
+    "saving": "Zapisuję…",
+    "preparing": "Przygotowuję dziennik przeglądu dla asystenta…",
+    "later": "{client} może sprawdzać, ale danych do tego nie udało się jeszcze przygotować ({reason}). Następna próba nastąpi po otwarciu zbioru z tego obszaru."
+  },
+  "world": {
+    "alsoReads": "Asystenci z dostępem do całego obszaru czytają też ten świat: {list}.",
+    "links": {
+      "one": "{count} link dostępu dla AI",
+      "few": "{count} linki dostępu dla AI",
+      "many": "{count} linków dostępu dla AI",
+      "other": "{count} linku dostępu dla AI"
+    },
+    "known": "Rozumiem"
   }
 }

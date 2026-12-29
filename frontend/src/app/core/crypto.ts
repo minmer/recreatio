@@ -297,7 +297,12 @@ export const Field = {
   AreaProfileCard: 'area_profile_card',
 
   /* 0137 — das Dokument der Einrichtung einer Wspólnota je Bereich (`communities/communityStore.ts`). */
-  AreaSetup: 'area_setup'
+  AreaSetup: 'area_setup',
+
+  /* 0168 — the review log of a collection (`review/`): its key under the area key, a record under that key, what a reviewing assistant needs. */
+  ReviewKey: 'review_key',
+  ReviewNote: 'review_note',
+  ReviewPart: 'review_part'
 } as const;
 
 export type FieldName = (typeof Field)[keyof typeof Field];

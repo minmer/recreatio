@@ -23,5 +23,15 @@ export function correctnessFor(question: Pick<Question, 'direct' | 'mistakes'>, 
   return 1 - unknownLoss(question.direct.length) * (1 - right);
 }
 
+/**
+ * RIGHT FOR WINNING (DECISIONS D72): for a round, the moment and what counts as shown. A known mistake counts as its table says; an unknown
+ * one never, however many groups share its loss.
+ */
+export function winsBy(question: Pick<Question, 'mistakes'>, answer: Pick<Answer, 'right' | 'key'>, group: GroupId): boolean {
+  if (isRight(answer.right)) return true;
+  const known = answer.key === undefined ? undefined : question.mistakes.find((m) => m.answer === answer.key);
+  return known !== undefined && isRight(1 - clamp(known.loss[group] ?? 0));
+}
+
 /** For the covers only the question itself counts: right is 1, partly right its share, wrong nothing. */
 export const coverCorrectness = (answer: Pick<Answer, 'right'>): number => (isRight(answer.right) ? 1 : clamp(answer.right));

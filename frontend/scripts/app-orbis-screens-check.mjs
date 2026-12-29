@@ -137,12 +137,17 @@ if (process.env.NO_BROWSER === '1') {
   await b.key('ArrowRight'); await b.sleep(100);
   await b.key('ArrowLeft'); await b.sleep(100);
   check('slides: arrow keys go on and back', await ev("document.querySelector('[data-orl-count]').textContent"), '2 of 3');
+  const word = async () => { await press('.orl-slide .cg-markup a, .orl-slide .cg-markup button'); return ev("document.querySelector('[data-reference]')?.innerText ?? ''"); };
+  check('slides: a tapped word says what it is, from the Lexicon of the slide’s own layer', /Said by made-base\./.test(await word()));
+  check('…its buttons are big enough for a finger', await ev("[...document.querySelectorAll('[data-reference] .wk-btn')].map((x) => x.getBoundingClientRect().height >= 43)"), [true, true]);
+  if (process.env.SHOT_REFERENCE) await b.shot(process.env.SHOT_REFERENCE);
   await ev(`(() => { const s = document.querySelector('.orl-slide'); const o = { bubbles: true, pointerType: 'touch', clientY: 200 };
     s.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 250 })); s.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: 90 })); })()`);
   await b.sleep(150);
   check('slides: a swipe goes on', await ev("document.querySelector('[data-orl-count]').textContent"), '3 of 3');
+  check('slides: the same shelf name in a layer above is that layer’s Lexicon', [await ev("document.querySelector('[data-reference]') === null"), /Said by made-upper\./.test(await word())], [true, true]);
   await press('[data-orl-next]');
-  check('practice: announced as not counting for winning', (await has('[data-orl-practice]')) && /do not count for winning/.test(await text()));
+  check('practice: announced as not counting for winning', (await has('[data-orl-practice]')) && /do not count for conquering/.test(await text()));
   await say(false);
   check('practice: after a wrong answer what is right and why stays, the focus on the explanation', [await has('[data-card-next]'), /Velocity changes only when a net force acts/.test(await text()), await ev("document.activeElement.classList.contains('cg-explanation')")], [true, true, true]);
   check('…options, then the word about it, then why, then Next', await ev(`(() => { const q = document.querySelector('[data-orl-question]'); const y = ['.cg-options', '.cg-verdict', '.cg-explanation', '[data-card-next]'].map((s) => q.querySelector(s).getBoundingClientRect()); return y.every((r, i) => i === 0 || r.top >= y[i - 1].bottom - 1) && q.querySelectorAll('[data-card-next]').length === 1; })()`));
@@ -166,7 +171,8 @@ if (process.env.NO_BROWSER === '1') {
   await has('[data-orl-question]');
   const n = await ev('window.__look.answers.length');
   await press('[data-orl-unknown]');
-  check('"I don\'t know": saved as not right, the answer is shown, Next has the focus', [await ev(`window.__look.answers.length - ${n}`), await ev('window.__look.answers.at(-1).right'), await has('.cg-verdict'), await ev("/cg-(explanation|verdict)/.test(document.activeElement.className)")], [1, 0, true, true]);
+  check('"I don\'t know": saved as not right, the answer is shown, Next has the focus', [await ev(`window.__look.answers.length - ${n}`), await ev('window.__look.answers.at(-1).right'), await has('[data-orl-answer]'), await ev("/cg-explanation|orl-answer/.test(document.activeElement.className)")], [1, 0, true, true]);
+  check('…no verdict, no cross, a neutral line with the answer', await ev("(() => { const q = document.querySelector('[data-orl-question]'); return [!!q.querySelector('.cg-verdict'), /✗|No answer/.test(q.innerText), /Here is the answer:|The statement is (true|false)\\./.test(q.innerText)]; })()"), [false, false, true]);
   await press('[data-card-next]');
   check('questions: the run ends with where the tower stands', await allRight('[data-orl-end="tower"]'));
   check('end: the focus is on the heading, one next step', [await ev('document.activeElement.tagName'), await ev("document.querySelectorAll('[data-orl-end] .wk-btn').length")], ['H1', 1]);
@@ -258,7 +264,13 @@ if (process.env.NO_BROWSER === '1') {
   check('trouble: a sentence and try again, which works', await has('[data-orl-main]'));
   await open('screen=tower/p:4/ask&state=offline');
   await say(true);
-  check('offline: the way goes on and says what waits', await b.until("!!document.querySelector('.orl-waiting')", 4000));
+  await b.sleep(1500);
+  check('waiting answers are not mentioned at once', await has('.orl-waiting', 200), false);
+  check('offline: the way goes on and says what waits, after half a minute', await b.until("!!document.querySelector('.orl-waiting')", 33000));
+  await open('screen=tower/p:4/ask&state=offline');
+  await ev("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); window.dispatchEvent(new Event('offline'))");
+  await say(true);
+  check('…at once when the browser says it is offline', await b.until("!!document.querySelector('.orl-waiting')", 1500));
 
   check('no errors in the page', b.problems.filter((p) => !/WebGL|GL Driver|swiftshader/i.test(p)).slice(0, 5), []);
   await b.close();

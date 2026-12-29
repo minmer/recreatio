@@ -31,13 +31,13 @@ function durationText(ms: number, W: SpacingWords): string {
 }
 
 /** Der Name einer Einstellung — ein Preset oder „własne" mit den Werten. */
-function spacingName(sp: Spacing, W: SpacingWords): string {
+export function spacingName(sp: Spacing, W: SpacingWords): string {
   const p = presetOf(sp);
   return p === null ? `${W.custom} (${W.summary(durationText(sp.first, W), sp.growth)})` : W.preset[p];
 }
 
 /** Die Wahl: Namen, und darunter „Zaawansowane". */
-function SpacingPicker({ value, onChange, disabled = false, W }: { value: Spacing; onChange: (sp: Spacing) => void; disabled?: boolean; W: SpacingWords }) {
+export function SpacingPicker({ value, onChange, disabled = false, W }: { value: Spacing; onChange: (sp: Spacing) => void; disabled?: boolean; W: SpacingWords }) {
   const name = useId();
   const chosen = presetOf(value);
   const start = unitOf(value.first);

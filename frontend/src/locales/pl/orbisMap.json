@@ -75,7 +75,8 @@
     "sight": "Widoczne",
     "nearer": "Bliżej",
     "further": "Dalej",
-    "whole": "Cały świat"
+    "whole": "Cały świat",
+    "begin": "Tu możesz zacząć"
   },
   "empty": {
     "text": "Ten świat nie ma jeszcze wież.",
@@ -84,9 +85,7 @@
   "page": {
     "opening": "Otwieranie świata…",
     "again": "Spróbuj ponownie",
-    "back": "Wszystkie światy",
-    "authorSoon": "Edycja tego świata jest w budowie.",
-    "toMap": "Wróć do mapy"
+    "back": "Wszystkie światy"
   },
   "along": {
     "text": {

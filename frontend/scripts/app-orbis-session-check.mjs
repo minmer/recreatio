@@ -75,6 +75,7 @@ const playing = async (run, right = () => true, most = 60) => {
   return { asked, won, over: false };
 };
 const levels = (s) => Object.fromEntries([...s.world.towers.keys()].map((id) => [names.get(id), s.look(id).level]).filter(([, l]) => l !== 0).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+const must = (r) => { if (r.layer === undefined) throw new Error(JSON.stringify(r)); return r.layer; };
 const sorted = (list) => [...list].sort();
 /** Runs `asks` right, in a tower. */
 const win = async (s, id) => playing(await s.startTower(id));
@@ -127,6 +128,7 @@ try {
     check('2 repetition: nothing is due yet', [await s.countRepeat(null), (await (await s.startRepeat(null)).next())], [0, null]);
     const page = await s.page(id.c);
     check('2 the page of a tower: the way in with nothing missing, the author’s first', [page.entrance.name, page.missing, page.slides.map((x) => x.name), page.groups.map((g) => g.name), page.bridges.map((b) => [b.name, b.seen]), page.practice.length], ['by-a', [], ['i-a', 's'], ['c1', 'c2', 'c3'], [['to-b', false]], 1]);
+    check('2 … every slide says which layer it is of: its shelves are looked up there', [page.slides, page.bridges[0].slides].map((list) => list.every((x) => x.layer === id.c.split(':')[0])), [true, true]);
     s.seenBridge(page.bridges[0].id);
     check('2 … a bridge is seen once', (await s.page(id.c)).bridges.map((b) => b.seen), [true]);
     const turn = await s.practiceTurn(id.c, page.practice[0]);
@@ -446,6 +448,116 @@ try {
       await fresh.end();
     }
     check('9 three devices by chance, with and without a network: all the same', wrong, []);
+  }
+
+  /* ══ 10. What an independent review found (2026-12-29) ═════════════════════════════════════════════════════════════════ */
+  {
+    const W = await signedIn('writer');
+    const make = async (handle, on) => W.M.layer.createLayer(W.ring, PUBLIC, { handle, title: handle, language: 'en', audience: '', viewpoint: '', ...(on === undefined ? {} : { base: { library: on, state: 0 } }) });
+    const world = (handle, towers) => [{ ...HEAD('world', handle), world: { title: handle }, regions: [{ name: `r${handle}`, in: null, title: 'r' }] }, { ...HEAD('region', handle), region: { name: `r${handle}` }, towers }];
+    const one = (name, needs, covers, more = 1) => tower(name, [needs], ['g'], Array.from({ length: more }, (_, k) => [`q${name}${k}`, ['g'], covers]));
+    const low = await make('low');
+    await imports(W, low, world('low', [one('l1', [], {}, 2), one('l2', ['l1'], { 'l1/g': 90 })]));
+    const mid = await make('mid', low);
+    await imports(W, mid, world('mid', [one('m1', ['low:l2'], { 'low:l2/g': 100 })]));
+    const top = await make('top', mid);
+    await imports(W, top, world('top', [one('t1', ['mid:m1'], { 'mid:m1/g': 100 })]));
+    const named = (s) => Object.fromEntries([...s.world.towers.values()].map((t) => [t.name, t.id]));
+    const said = async (device) => {
+      const s = await open(await visiting(device), top);
+      service.as = 'anna';
+      await s.quiet();
+      const ids = named(s), run = await s.startTower(ids.t1), turn = await run.next();
+      const got = [turn.groups.map((g) => `${s.world.towers.get(g.tower).name} ${g.share}`), s.world.towers.get(ids.t1).height, s.world.problems.map((p) => p.code), s.computing];
+      const out = await run.answer(turn, RIGHT);
+      return [...got, out.won.map((w) => s.world.towers.get(w.tower).name).sort()];
+    };
+    const start = await said('w1');
+    check('10 three layers: what the top question shows, through all', start, [['t1 1', 'l1 0.9', 'l2 1', 'm1 1'], 3, [], false, ['l2', 'm1', 't1']]);
+    /* The base alone changes; neither layer above has looked at it. */
+    await imports(W, low, [{ ...HEAD('tower', 'low'), tower: { name: 'l2', questions: [{ name: 'ql20', covers: {} }], entrances: [{ name: 'by-start', needs: [] }] } }]);
+    check('10 the base has changed and nobody above has looked: the right lists and heights all the same', await said('w2'), [['t1 1', 'l2 1', 'm1 1'], 2, ['base-changed', 'base-changed'], false, ['l2', 'm1', 't1']]);
+    await imports(W, top, null);
+    check('10 only the top one has looked, the one in the middle not: right, and stored right', await said('w3'), [['t1 1', 'l2 1', 'm1 1'], 2, ['base-changed'], false, ['l2', 'm1', 't1']]);
+    await imports(W, mid, null);
+    await imports(W, top, null);
+    check('10 all have looked', await said('w4'), [['t1 1', 'l2 1', 'm1 1'], 2, [], false, ['l2', 'm1', 't1']]);
+
+    /* The path of the tower itself: never a win, whatever the answer. */
+    const V = await visiting('practice'), s = await open(V, low), ids = named(s);
+    await win(s, ids.l1);
+    const had = s.look(ids.l1).level;
+    later(400 * DAY);
+    s.region(null);
+    const turn = await s.practiceTurn(ids.l1, (await s.page(ids.l1)).practice[0]);
+    const wrong = await s.practise(ids.l1, turn, WRONG);
+    const right = await s.practise(ids.l1, await s.practiceTurn(ids.l1, turn.question), RIGHT);
+    await s.quiet();
+    check('10 a tower won, fallen, practised wrong and right on its own path: not won again', [had, wrong.won, right.won, s.look(ids.l1).level], [3, [], [], -1]);
+
+    /* How far apart repetitions lie. */
+    await win(s, ids.l1);
+    const due = () => Math.round((s.tower(ids.l1).repeat - now()) / DAY * 1000) / 1000;
+    const before = [s.spacing.from, due()];
+    s.setSpacing({ first: 10 * DAY, growth: 5 });
+    check('10 another spacing: computed anew in the background, and it says so', [before[0], before[1] < 1, s.computing, s.spacing.from], ['default', true, true, 'own']);
+    await s.quiet();
+    const lighter = due();
+    check('10 … then the dates are the new ones', [s.computing, lighter > 100 * before[1]], [false, true]);
+    await s.end();
+    const again = await open(await visiting('practice'), low);
+    const at = Math.round((again.tower(ids.l1).repeat - now()) / DAY * 1000) / 1000;
+    check('10 … it is kept with the learner, and the kept values belong to it', [again.spacing.from, at === lighter, again.computing], ['own', true, false]);
+    again.setSpacing(null);
+    await again.quiet();
+    check('10 … taken back: as the app has it', [again.spacing.from, Math.round((again.tower(ids.l1).repeat - now()) / DAY) < 1], ['default', true]);
+    await again.end();
+    service.as = 'anna';
+    const L = must(await W.M.layer.openLayer(W.ring, low));
+    await W.M.save.commit(L, { what: 'spacing', write: [{ kind: 'orbis-world', data: { ...L.world.data, spacing: { first: DAY, growth: 3, locked: true } } }] });
+    service.as = 'anna';
+    const locked = await open(await visiting('locked'), low);
+    check('10 … the author’s, locked', [locked.spacing.spacing, locked.spacing.from, locked.spacing.changeable], [{ first: DAY, growth: 3 }, 'area', false]);
+  }
+
+  /* ══ 11. After a restored backup (D84), here of the base beneath the opened world ══════════════════════════════════════ */
+  {
+    const S = await signedIn('restored');
+    const l = service.libraries.get(base), s = await open(S, upper);
+    await s.quiet();
+    const had = levels(s), before = new Map(l.entries);
+    await s.end();
+    await pause();
+    const newer = await imports(S, base, [{ ...HEAD('region', 'base'), region: { name: 'side' }, towers: [tower('late', [[]], ['l1'], [['ql1', ['l1']]])] }]);
+    const seen = await open(await signedIn('restored'), upper);
+    const late = [...seen.world.towers.values()].find((t) => t.name === 'late').id;
+    names.set(late, 'late');
+    const sent = [...service.batches];
+    await win(seen, late);
+    await seen.end();
+    await pause();
+    /* The answers sent since then are gone at the service too. */
+    const lostBatches = service.batches.length - sent.length;
+    service.batches = [...sent];
+    l.entries = before;
+    const R = await signedIn('restored'), r = await open(R, upper);
+    await r.quiet();
+    check('11 a base with an older state: it says so for that layer, learning goes on with the newer copy', [r.older.layers.filter((x) => x.older).map((x) => x.library === base), r.trouble, levels(r)], [[true], null, Object.fromEntries(Object.entries({ ...had, late: 3 }).sort((a, b) => (a[0] < b[0] ? -1 : 1)))]);
+    for (let i = 0; i < 50 && service.batches.length === sent.length; i += 1) await pause();
+    check('11 … and what was answered since the backup goes to the service again', [lostBatches > 0, service.batches.length > sent.length], [true, true]);
+    const batches = service.batches.length, old = r.older.layers.find((x) => x.older);
+    await r.end();
+    await R.M.older.takeService(old.access, old.behind);
+    const G = await signedIn('restored'), g = await open(G, upper);
+    await g.quiet();
+    check('11 the state of the service taken: the answers stay, what is gone is gone', [g.older, levels(g), service.batches.length >= batches, g.world.towers.has(late)], [null, had, true, false]);
+    await g.end();
+    const next = await imports(G, base, [{ ...HEAD('region', 'base'), region: { name: 'side' }, towers: [tower('late', [[]], ['l1'], [['ql1', ['l1']]])] }]);
+    const n = await open(await signedIn('restored'), upper);
+    await n.quiet();
+    const anew = [...n.world.towers.values()].find((t) => t.name === 'late').id;
+    check('11 the same tower imported again has a number of its own: old answers do not hang on it', [next.world.data.state > newer.world.data.state, anew !== late, n.look(anew).level], [true, true, 0]);
+    await n.end();
   }
 } catch (e) { score.failed += 1; console.error(e); } finally {
   service.off = false;

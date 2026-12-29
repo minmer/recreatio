@@ -75,6 +75,7 @@ import { BalanceBar } from './work/OverviewView';
 import { looseTexts, stepTrail, workSummary, type WorkSummary } from './work/workStand';
 import { Marker } from '../ui/useMarker';
 import { Workshop, WORKSHOP_TAB } from './workshop/Workshop';
+import { BuildsOnThis } from '../refs/BuildsOnThis';
 
 /** 2026-12-20 — was hier liegen darf, ohne „alt" zu sein: die Arten des Skryptorium und die Veröffentlichungen (abgeleitet). */
 /* 2026-12-25 (Circles) — the statement „belongs to" and additions are this Scriptorium's own, not old entries. */
@@ -582,6 +583,8 @@ function Settings({ me, store, library, areas, onChanged }: { me: Me; store: Lib
           <h2 className="wk-h2">{t('scriptorium.view.settings.delete')}</h2>
           <p>{t('scriptorium.view.settings.deleteLead', { all: store.all().length, texts: t('scriptorium.count.texts', { count: texts(store.all()) }) })}</p>
           <label className="wk-field"><span>{t('scriptorium.view.settings.deleteConfirm')}</span><input value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+          {/* 2026-12-29 — what builds on its texts, in every part (`refs/`). */}
+          {confirm.trim() !== '' && <BuildsOnThis targets={{ collections: [library.libraryId] }} />}
           <div className="wk-actions">
             <button type="button" className="wk-btn lib-btn-danger" disabled={busy || confirm.trim() !== library.name.trim()}
               onClick={() => void act(async () => { await deleteLibrary(library.libraryId); window.location.hash = viewPath('scriptorium'); })}>

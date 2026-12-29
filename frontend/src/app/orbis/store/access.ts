@@ -21,6 +21,7 @@ import {
 import { heldProofs } from '../../links/linkAccess';
 import { heldLinks } from '../../links/linkKeep';
 import { seatsToTry, unlockSeat } from '../../seats/seatUnlock';
+import { isNo } from './faults';
 
 export type Door = 'member' | 'visitor' | 'link' | 'seat';
 export interface EntriesRead { readonly now: string; readonly entries: readonly SealedEntry[] }
@@ -41,6 +42,8 @@ export interface Access {
   readonly newest: () => Promise<{ readonly epoch: number; readonly key: Uint8Array }>;
   /** The sealed bytes of a file, or the status of the refusal. Throws without a network. */
   readonly file: (fileId: string) => Promise<SealedFile | number>;
+  /** After a save went well (`save.ts`): what copies this collection for the AI link is refreshed. Returns at once, fails silently. */
+  readonly wrote?: () => void;
 }
 
 const noWriting = (): Promise<never> => Promise.reject(new Error('This layer can only be read.'));
@@ -70,7 +73,9 @@ export function memberAccess(ring: Ring, row: LibraryRow): Access {
     entries: (since, ids) => loadEntries(row.libraryId, since, ids),
     key: async (epoch) => (await areaKeysFor(ring, row.areaId, [epoch])).get(epoch),
     newest: row.writes ? () => newest(ring, row.areaId) : noWriting,
-    file: (fileId) => reaching(() => fetchSealed(row.libraryId, fileId))
+    file: (fileId) => reaching(() => fetchSealed(row.libraryId, fileId)),
+    /* As every other collection does (`library/libraryStore.ts`, `written`). */
+    ...(row.writes ? { wrote: () => { void import('../../aiAccess/aiAccess').then((m) => m.libraryWritten(ring, row.areaId, row.libraryId)).catch(() => undefined); } } : {})
   };
 }
 
@@ -105,12 +110,12 @@ export function visitorAccess(library: string, place: VisitorPlace, first: { rea
 }
 
 /**
- * The way to a layer — `null`: this browser has none. `since`: from when a visitor's first question asks (a copy lies here).
- * Throws `Unreachable` when nobody can be asked.
+ * The way to a layer — `null`: this browser has none, the service said so (403, 404, 410) at every one. `since`: from when a visitor's
+ * first question asks (a copy lies here). Throws `Unreachable` when nobody can be asked, and any other refusal: it may pass.
  */
 export async function accessTo(ring: Ring | null, library: string, since: string | null = null): Promise<Access | null> {
-  let unreachable: Unreachable | null = null;
-  const quiet = (e: unknown): null => { if (e instanceof Unreachable) unreachable = e; return null; };
+  const passing: unknown[] = [];
+  const quiet = (e: unknown): null => { if (!isNo(e)) passing.push(e); return null; };
   const listed = async (): Promise<LibraryRow | undefined> => { await loadLibraries(); return orbisRows().find((r) => same(r.libraryId, library)); };
 
   if (ring !== null) {
@@ -129,6 +134,6 @@ export async function accessTo(ring: Ring | null, library: string, since: string
     const row = await loadSeatLibrary(token, library).catch(quiet);
     if (row !== null && (row.kind as string | undefined) === ORBIS_KIND) return rowAccess(row, 'seat', token);
   }
-  if (unreachable !== null) throw unreachable;
+  if (passing.length > 0) throw passing.find((e) => e instanceof Unreachable) ?? passing[0];
   return null;
 }

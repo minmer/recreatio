@@ -70,6 +70,7 @@ const OrbisHome = lazy(() => import('../orbis/ui/OrbisHome'));
 const Communities = lazy(() => import('../communities/Communities').then((m) => ({ default: m.Communities })));
 const SprawyView = lazy(() => import('../reports/Sprawy').then((m) => ({ default: m.SprawyView })));
 const PeopleView = lazy(() => import('../people/PeopleView'));
+const ImportPage = lazy(() => import('../importPage/ImportPage'));
 
 export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
   /* 0111 — angemeldet und die Seite zu sehen: „w aplikacji" (für „Wyślij, gdy będzie online" und wer es teilt). */
@@ -201,7 +202,7 @@ const SECTION_OF: Partial<Record<View, Section>> = {
 };
 
 /** Ansichten, die ihren Titel selbst tragen. */
-const OWN_TITLE: ReadonlySet<View> = new Set<View>(['chat', 'widok', 'library', 'scriptorium', 'cantorium', 'knowledge', 'learn', 'orbis', 'forms', 'areas', 'sms', 'contacts', 'lamps', 'roles', 'bookings']);
+const OWN_TITLE: ReadonlySet<View> = new Set<View>(['chat', 'widok', 'library', 'scriptorium', 'cantorium', 'knowledge', 'learn', 'orbis', 'forms', 'areas', 'sms', 'contacts', 'lamps', 'roles', 'bookings', 'import']);
 
 /** Unter welchem Namen eine Ansicht steht — Zadania unter Kalendarz. */
 const TITLE_OF: Partial<Record<View, View>> = { tasks: 'calendar' };
@@ -280,6 +281,7 @@ function Inside({ view, trail, desk, who, onChanged }: {
   if (view === 'knowledge') return <Suspense fallback={<Loading />}><LearnView who={who} trail={trail} part="knowledge" /></Suspense>;
   if (view === 'klasa') return <Suspense fallback={<Loading />}><ClassPage trail={trail} who={who} /></Suspense>;
   if (view === 'learn') return <Suspense fallback={<Loading />}><LearnView who={who} trail={trail} part="learn" /></Suspense>;
+  if (view === 'import') return <Suspense fallback={<Loading />}><ImportPage /></Suspense>;
   if (view === 'orbis') return <Suspense fallback={<Loading />}><OrbisHome /></Suspense>;
   if (view === 'sms') return <Suspense fallback={<Loading />}><SmsApp who={who} trail={trail} /></Suspense>;
   if (view === 'contacts') return <Suspense fallback={<Loading />}><ContactsApp who={who} trail={trail} /></Suspense>;

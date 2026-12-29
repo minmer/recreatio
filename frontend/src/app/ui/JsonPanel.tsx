@@ -29,7 +29,7 @@
  * <b>2026-12-26</b> — `only="export"`: nur die linke Hälfte (Cogita nimmt eine Datei auf einer eigenen Seite herein, `cogita/importPage/`).
  */
 
-import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WORK_READY, WorkButton, type WorkState } from './WorkButton';
 
 import { readJsonText } from '../core/jsonText';
@@ -37,6 +37,8 @@ import { WorkspaceError } from '../core/session';
 import { samplesOf, sectionsOf, sectionText, type JsonNode, type JsonSection } from '../core/jsonTree';
 import { useT } from '../core/i18n';
 import { MessageList } from './MessageList';
+import { detect } from '../importPage/formats';
+import { describes, holdDocument, IMPORT_ADDRESS, letGo, useHeld } from '../importPage/held';
 
 const NO_PLAN = (): JsonPreview => ({ lines: [], warnings: [] });
 
@@ -234,8 +236,28 @@ export function JsonPanel({
 
   const working = busy || stage !== null;
 
+  /*
+   * The common import page (`importPage/`): a document on its way there is taken by the field that describes its format and can read
+   * it — asked again with every drawing, because a part may still be loading what its preview needs.
+   */
+  const held = useHeld();
+  const [took, setTook] = useState(false);
+  const box = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (held === null || only !== undefined || working || text !== '' || !describes(doc, held.format) || 'error' in preview(held.value)) return;
+    letGo(held);
+    setText(held.text);
+    setDone(null);
+    setFailed(null);
+    setTook(true);
+  });
+  useEffect(() => { if (took) box.current?.scrollIntoView({ block: 'nearest' }); }, [took]);
+  /* A document that another part takes: said, with the way there. */
+  const elsewhere = only === undefined && parsed !== null && 'value' in parsed && plan !== null && 'error' in plan ? detect(parsed.value) : null;
+  const goElsewhere = elsewhere !== null && elsewhere.id !== null && !describes(doc, elsewhere.format);
+
   return (
-    <details className="wk-fold wk-json" open={open || undefined}>
+    <details ref={box} className="wk-fold wk-json" open={open || took || undefined}>
       <summary>{summary}</summary>
       <div className="wk-json-body">
         <p className="wk-hint">{lead}</p>
@@ -305,6 +327,12 @@ export function JsonPanel({
 
               {parsed !== null && 'error' in parsed && <p className="wk-error">{t('ui.json.invalid', { error: parsed.error })}</p>}
               {plan !== null && 'error' in plan && <p className="wk-error">{plan.error}</p>}
+              {goElsewhere && (
+                <button type="button" className="wk-link-btn" data-json-elsewhere=""
+                  onClick={() => { if (parsed !== null && 'value' in parsed) holdDocument({ id: elsewhere.id!, format: elsewhere.format, value: parsed.value, text }); window.location.hash = IMPORT_ADDRESS.slice(1); }}>
+                  {t('importPage.elsewhere')}
+                </button>
+              )}
 
               {plan !== null && !('error' in plan) && parsed !== null && 'value' in parsed && (
                 <div className="wk-json-plan" role="status">

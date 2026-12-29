@@ -33,6 +33,7 @@ import { formatBible, parseBible } from '../library/bible';
 import { findUnit, fromSI, guessKind, kindById, measures, quantityText, siUnitOf, toSI, unitById, type Unit } from '../core/quantities';
 import { isObject } from '../core/jsonKit';
 import { str } from './cardBasics';
+import { languageOfField } from './lexicon/languages';
 
 /* -- Wörterbücher ------------------------------------------------------------------ */
 
@@ -950,6 +951,8 @@ export function outsideOf(entity: Entity, look: Pick<Lookup, 'kind'>): Outside[]
   for (const [key, raw] of Object.entries(entity.data)) {
     if (raw === undefined || raw === null) continue;
     const field = fields.get(key);
+    /* 2026-12-29 — another language of a field (`definition__de`) belongs to it. */
+    if (field === undefined && languageOfField(key, (k) => fields.has(k)) !== null) continue;
     if (field === undefined) { out.push({ key, raw, reason: 'removed' }); continue; }
     if (field.type === 'json') continue;
     const whole = field.type === 'list' || field.type === 'outline' || field.type === 'blocks';

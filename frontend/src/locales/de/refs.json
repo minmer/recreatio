@@ -1,0 +1,54 @@
+{
+  "unnamed": "eine Sammlung ohne Namen",
+  "anEntry": "ein Eintrag",
+  "part": { "bibliotheca": "Bibliotheca", "lexicon": "Lexicon", "orbis": "Orbis", "scriptorium": "Scriptorium", "cantorium": "Cantorium" },
+  "way": {
+    "entry": "zeigt hierher",
+    "addition": "ergänzt es",
+    "source": "nutzt die ganze Sammlung",
+    "shelf": "nutzt die ganze Sammlung",
+    "layer": "liegt als Schicht darauf",
+    "slide": "nennt es auf einer Folie",
+    "rest": "stützt sich darauf",
+    "region": "liegt darin",
+    "tower": "baut darauf auf",
+    "entrance": "braucht es an einem Eingang",
+    "question": "fragt danach",
+    "bridge": "eine Brücke führt dorthin",
+    "cover": "deckt es mit Fragen ab"
+  },
+  "found": { "one": "{count} Stelle baut darauf auf:", "other": "{count} Stellen bauen darauf auf:" },
+  "showAll": { "one": "Zeigen", "other": "Alle {count} zeigen" },
+  "looking": "Es wird noch gesucht, was darauf aufbaut …",
+  "lookingIn": { "one": "Es wird noch in {count} Sammlung gesucht …", "other": "Es wird noch in {count} Sammlungen gesucht …" },
+  "nothing": "Keine Sammlung, die du lesen kannst, baut darauf auf.",
+  "notSearched": "Nicht durchsucht: Seiten, Kurse und Kalender.",
+  "nothingSoFar": "Wo gesucht werden konnte, wurde nichts gefunden.",
+  "blind": "Es konnte nicht geprüft werden, was darauf aufbaut, weil deine Sammlungen gerade nicht aufgelistet werden können.",
+  "unchecked": {
+    "offline": "Nicht geprüft, weil keine Verbindung besteht: {names}.",
+    "locked": "Nicht geprüft, weil dieses Gerät es nicht öffnen kann: {names}.",
+    "failed": "Nicht geprüft, weil es nicht gelesen werden konnte: {names}."
+  },
+  "explained": {
+    "title": "Ausführlich erklärt in Orbis",
+    "none": "Kein Turm, den du lesen kannst, nennt diesen Eintrag.",
+    "partly": "Nicht jede Welt konnte durchgesehen werden."
+  },
+  "card": {
+    "open": "Eintrag öffnen",
+    "role": {
+      "supports": "Stützt das",
+      "contradicts": "Widerspricht dem",
+      "explains": "Erklärt das"
+    },
+    "rests": "Darauf ruht er",
+    "none": "„{ref}“ lässt sich hier nicht zeigen."
+  },
+  "public": {
+    "entry": "„{here}“ können alle lesen, aber „{title}“ liegt in „{name}“, und das können nicht alle lesen. Mach zuerst „{name}“ öffentlich oder wähle etwas Öffentliches.",
+    "one": "„{title}“ ({name})",
+    "note": "Das können nicht alle lesen: {names}. Besucher kommen hier nicht weiter.",
+    "warning": {"one":"{count} Verweis führt zu etwas, das Besucher dieser öffentlichen Sammlung nicht lesen können: {names}. Gespeichert wird er trotzdem.","other":"{count} Verweise führen zu etwas, das Besucher dieser öffentlichen Sammlung nicht lesen können: {names}. Gespeichert werden sie trotzdem."}
+  }
+}

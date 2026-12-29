@@ -11,6 +11,7 @@ import { loadAreas, type AreaRow } from '../../areas/area';
 import { ensurePrivateArea } from '../../calendar/agenda';
 import { appLang, LANGS, LANG_NAME, useT } from '../../core/i18n';
 import { useMe, useWho, type Me } from '../../core/me';
+import { wasCopy } from '../../core/copies';
 import type { OpenLibrary } from '../../library/library';
 import { parsePath, partPath, spotOf } from '../../routes';
 import { Loading } from '../../ui/Loading';
@@ -19,12 +20,15 @@ import { PageHeader } from '../../ui/PageHeader';
 import type { Words } from '../content/content';
 import type { LayerId } from '../core/types';
 import { missingText, orbisFeatures, type Features } from '../store/features';
+import { baseRefused } from '../store/openness';
 import { createLayer, myLayers, openLayer, startWorld } from '../store/layer';
 import { openedWorlds } from './opened';
 import { wordsOf } from './wordsOf';
+import { DeleteWorld } from './DeleteWorld';
 import './orbis.css';
 
 const OrbisPage = lazy(() => import('./OrbisPage'));
+const TransferView = lazy(() => import('./transfer/TransferView'));
 
 /* -- The address below Orbis ------------------------------------------------------------------------------- */
 
@@ -40,6 +44,8 @@ export default function OrbisHome() {
   const spot = spotOf(parsePath(hash));
   const trail = spot.kind === 'view' && spot.view === 'orbis' ? spot.trail : [];
   const layer = trail[0];
+  /* `transfer/<earlier world>`: taking an earlier world into Orbis. */
+  if (layer === 'transfer' && trail[1] !== undefined) return <Suspense fallback={<Loading />}><TransferView key={trail[1]} libraryId={trail[1]} go={(path) => { window.location.hash = path; }} /></Suspense>;
   if (layer !== undefined && layer !== '') return <Suspense fallback={<Loading />}><OrbisPage key={layer} layer={layer} trail={trail.slice(1)} /></Suspense>;
   return <Start />;
 }
@@ -96,6 +102,10 @@ function Worlds({ me }: { readonly me: Me }) {
   const [tick, setTick] = useState(0);
   const [making, setMaking] = useState(false);
   const [busy, setBusy] = useState(false);
+  /* The world whose deleting was asked for. */
+  const [going, setGoing] = useState<string | null>(null);
+  /* Worlds of one's areas that only this device still has (DECISIONS D84). */
+  const [left, setLeft] = useState<readonly { readonly library: string; readonly name: string }[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -107,6 +117,10 @@ function Worlds({ me }: { readonly me: Me }) {
         setAreas(mine.areas);
         let list: Found[] = rows.map((row) => ({ row, world: null, unfinished: false, writes: row.writes }));
         setFound(list);
+        if (!wasCopy('/workspace/libraries')) {
+          const mayWrite = mine.areas.filter((a) => a.myLevel === 'write' || a.myLevel === 'admin').map((a) => a.areaId);
+          void import('../store/lost').then((m) => m.leftHere(me.ring, rows.map((r) => r.libraryId), mayWrite)).then((got) => { if (alive) setLeft(got); }, () => undefined);
+        }
         /* The names stand at once; what each world is comes after, one by one. */
         for (const row of rows) {
           const opened = await openLayer(me.ring, row.libraryId, { index: true });
@@ -144,6 +158,16 @@ function Worlds({ me }: { readonly me: Me }) {
     return known === undefined ? t('orbisHome.onUnknown') : t('orbisHome.on', { name: nameOf(known) });
   };
   const open = (id: string, ...trail: string[]) => { window.location.hash = partPath('orbis', id, ...trail); };
+  /* Every readable world that lies on this one, directly or further up. */
+  const lyingOn = (id: string): { id: string; name: string }[] => list.filter((o) => {
+    const seen = new Set<string>();
+    for (let base = o.world?.base; base != null && !seen.has(base); base = list.find((x) => x.row.libraryId === base)?.world?.base) {
+      if (base === id) return true;
+      seen.add(base);
+    }
+    return false;
+  }).map((o) => ({ id: o.row.libraryId, name: nameOf(o) }));
+  const gone = list.find((f) => f.row.libraryId === going);
 
   const finish = async (f: Found) => {
     setBusy(true);
@@ -171,6 +195,9 @@ function Worlds({ me }: { readonly me: Me }) {
       )}
       {making ? (
         <NewWorld me={me} areas={areas} writable={writable} bases={ready} nameOf={nameOf} onCancel={() => setMaking(false)} />
+      ) : gone !== undefined ? (
+        <DeleteWorld key={gone.row.libraryId} id={gone.row.libraryId} name={nameOf(gone)} above={lyingOn(gone.row.libraryId)}
+          onCancel={() => setGoing(null)} onGone={() => { setGoing(null); setFound(null); setTick((n) => n + 1); }} />
       ) : found === null ? (failed ? null : <Loading />) : list.length === 0 ? (
         <section className="wk-box wk-box-empty">
           <h2 className="wk-h2">{t('orbisHome.emptyTitle')}</h2>
@@ -199,14 +226,26 @@ function Worlds({ me }: { readonly me: Me }) {
                   <MenuButton
                     label={t('orbisHome.rowMore', { name: nameOf(f) })}
                     items={f.unfinished
-                      ? [{ label: t('orbisHome.finish', { name: f.row.name }), disabled: busy, onSelect: () => void finish(f) }]
-                      : [{ label: t('orbisHome.edit'), onSelect: () => open(f.row.libraryId, 'author') }, { label: t('orbisHome.import'), onSelect: () => open(f.row.libraryId, 'author', 'import') }]}
+                      ? [{ label: t('orbisHome.finish', { name: f.row.name }), disabled: busy, onSelect: () => void finish(f) }, { label: t('orbisHome.delete.menu'), above: '', onSelect: () => setGoing(f.row.libraryId) }]
+                      : [{ label: t('orbisHome.edit'), onSelect: () => open(f.row.libraryId, 'author') }, { label: t('orbisHome.import'), onSelect: () => open(f.row.libraryId, 'author', 'import') },
+                        { label: t('orbisHome.delete.menu'), above: '', onSelect: () => setGoing(f.row.libraryId) }]}
                   />
                 )}
               </li>
             ))}
           </ul>
         </>
+      )}
+      {left.length > 0 && !making && gone === undefined && (
+        <ul className="wk-box orb-worlds" aria-label={t('orbisStore.gone.list')} data-orbis="only-here">
+          {left.map((one) => (
+            <li key={one.library} className="orb-world">
+              <a className="wk-line" href={partPath('orbis', one.library)}>
+                <span className="wk-line-text"><span className="wk-line-title">{one.name}</span><span className="wk-line-sub">{t('orbisStore.gone.here')}</span></span>
+              </a>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -246,6 +285,8 @@ function NewWorld({ me, areas, writable, bases, nameOf, onCancel }: {
     try {
       const area = areaId === '' ? await ensurePrivateArea(me.ring, me.person, areas) : areaId;
       const under = bases.find((f) => f.row.libraryId === base);
+      const no = under === undefined ? null : baseRefused(areas.find((a) => a.areaId === area), under.row.libraryId, nameOf(under));
+      if (no !== null) { setFailed(no); setBusy(false); return; }
       const id = await createLayer(me.ring, area, {
         handle: handleOf(handle ?? name), title: name.trim(), language, audience: audience.trim(), viewpoint: viewpoint.trim(),
         ...(under?.world == null ? {} : { base: { library: under.row.libraryId, state: under.world.state } })

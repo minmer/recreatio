@@ -56,6 +56,8 @@
 .orl-q .cg-face .cg-verdict { padding: 0; border: 0; background: none; font-size: var(--wk-text-sm); }
 .orl-q .cg-face .cg-explanation { text-align: left; overflow-wrap: anywhere; }
 .orl-q .cg-face .cg-explanation:focus { outline: none; }
+.orl-answer { margin: 0; overflow-wrap: anywhere; }
+.orl-answer:focus { outline: none; }
 .orl-q .cg-face .cg-explanation:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: var(--wk-space-1); }
 /* A right answer in the arena and in a repetition goes straight on: nothing to read flashes by. */
 .orl-q.is-right:not(.is-explaining) .cg-explanation { display: none; }

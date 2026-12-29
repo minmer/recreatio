@@ -198,16 +198,6 @@ const has = (record: Record<string, unknown>, key: string): boolean => Object.pr
 
 const num = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : Number.NaN);
 
-/** Ein Dokument als Text — oder der Fehler, in Worten. */
-export function parseDocument(text: string): { value: unknown } | { error: string } | null {
-  if (text.trim() === '') return null;
-  try {
-    return { value: JSON.parse(text) as unknown };
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : t('pagesJson.w.badJson') };
-  }
-}
-
 /** Die Tafel eines Bausteins aus dem JSON — über seine Art, oder flach, wenn die Art unbekannt ist. */
 export function configFromJson(kind: string, value: unknown): RawConfig {
   const def = partOf(kind);

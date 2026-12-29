@@ -11,9 +11,11 @@
 
 import type { Circle, QuestionContent, RegionEntry, SkeletonRow } from '../content/content';
 import { isIndependent } from '../core/covers';
+import { heights } from '../core/graph';
 import { groupId, layerOf, questionId, readInnerId, readTowerId, towerOf } from '../core/ids';
 import type { Cover, Entrance, GroupId, LayerId, Mistake, Question, QuestionId, Reach, RegionId, TowerId } from '../core/types';
 import { showUpper } from '../place/aside';
+import { changedBelow, firmOf } from './firm';
 import { rings } from './rings';
 import type {
   From, Layers, OpenLayer, OverRegion, Problem, RegionContent, RegionFiles, World, WorldRegion, WorldTower, WorldTowerContent
@@ -46,10 +48,14 @@ export function mergeWorld(layers: Layers): World {
 
   for (const layer of layers) {
     if (done.some((l) => l.id === layer.id)) { problems.push({ code: 'twice', layer: layer.id, of: 'layer', at: layer.id, target: layer.id }); continue; }
-    checkBase(layer, done[done.length - 1], problems);
+    checkBase(layer, done, problems);
     addLayer(layer, done.length > 0, { regions, towers, top, problems, elsewhere });
     done.push(layer);
   }
+
+  /* The stored heights hold no longer: the map is to show the right ones at once and never jump. */
+  const firm = firmOf(done);
+  if (firm < done.length) for (const [id, { height }] of heights([...towers.values()]).of) towers.get(id)!.height = height;
 
   const above = new Map<TowerId, TowerId[]>();
   for (const t of towers.values()) for (const e of t.entrances) for (const n of e.needs) {
@@ -58,16 +64,21 @@ export function mergeWorld(layers: Layers): World {
   }
   const opened = done[done.length - 1];
   return {
-    id: opened?.id ?? '', title: opened?.world.title ?? '', language: opened?.world.language ?? '', layers: done, regions, top, towers, above, problems, elsewhere
+    id: opened?.id ?? '', title: opened?.world.title ?? '', language: opened?.world.language ?? '', layers: done, firm, regions, top, towers, above, problems, elsewhere
   };
 }
 
-function checkBase(layer: OpenLayer, below: OpenLayer | undefined, problems: Problem[]): void {
+function checkBase(layer: OpenLayer, lower: readonly OpenLayer[], problems: Problem[]): void {
   const { base } = layer.world;
+  const below = lower[lower.length - 1];
   const say = (code: Problem['code'], target: string): void => { problems.push({ code, layer: layer.id, of: 'layer', at: layer.id, target }); };
   if (below === undefined) { if (base !== undefined) say('base-missing', base.library); return; }
   if (base === undefined || base.library.toLowerCase() !== below.id.toLowerCase()) say('base-missing', base?.library ?? below.id);
-  else if (base.state < below.world.state) say('base-changed', below.id);
+  else {
+    /* Also when only a layer further down is another one. A layer without anything in it has nothing to look through again. */
+    const changed = layer.regions.length > 0 ? changedBelow(layer.world, lower) : base.state < below.world.state ? below.id : null;
+    if (changed !== null) say('base-changed', changed);
+  }
 }
 
 interface Merged {
@@ -286,11 +297,18 @@ export function partsOf(world: World, region: RegionId): { readonly layer: Layer
 
 const share = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0);
 
+/** The id as the world holds it; `null`: there is no such group. */
+export function ofWorld(world: Pick<World, 'towers'>, id: GroupId, tower: TowerId = towerOf(id)): GroupId | null {
+  const groups = world.towers.get(tower)?.groups;
+  return groups?.[groups.indexOf(id)] ?? null;
+}
+
 /**
  * The content of a region from the packs given. With only some of the packs (on entering one tower) only their towers are in it, and
- * `silent` says nothing. Finished lists: the one of the highest layer that has any; without one the covers as written.
+ * `silent` says nothing. Finished lists: those of `afresh` (`afresh.ts`), else the one of the highest layer that holds and has any; without one
+ * the covers as written.
  */
-export function mergeRegion(world: World, regionId: RegionId, files: readonly RegionFiles[]): RegionContent {
+export function mergeRegion(world: World, regionId: RegionId, files: readonly RegionFiles[], afresh?: ReadonlyMap<QuestionId, Reach>): RegionContent {
   const rank = new Map(world.layers.map((l, i) => [l.id, i]));
   const sorted = files.filter((f) => rank.has(f.layer)).sort((a, b) => rank.get(a.layer)! - rank.get(b.layer)!);
   const problems: Problem[] = [];
@@ -303,13 +321,15 @@ export function mergeRegion(world: World, regionId: RegionId, files: readonly Re
   const group = (id: string, from: number): GroupId | null => {
     const p = readInnerId(id);
     if (p === null || p.kind !== 'group' || (rank.get(p.layer) ?? Infinity) > from || (rank.get(layerOf(p.tower)) ?? Infinity) > from) return null;
-    const one = groupId(p.tower, p.n, p.layer);
-    return world.towers.get(p.tower)?.groups.includes(one) === true ? one : null;
+    /* The world's own string, not the one just made: a large world has millions of them. */
+    return ofWorld(world, groupId(p.tower, p.n, p.layer), p.tower);
   };
   const reachOf = (id: QuestionId, direct: readonly GroupId[], covers: readonly Cover[]): Reach => {
+    const now = afresh?.get(id);
+    if (now !== undefined) return now;
     for (let i = sorted.length - 1; i >= 0; i -= 1) {
       const list = sorted[i]!.reach?.reach[id];
-      if (list === undefined) continue;
+      if (list === undefined || rank.get(sorted[i]!.layer)! >= world.firm) continue;
       return list.flatMap(([g, s]) => { const one = group(g, Infinity); return one === null || direct.includes(one) || !(share(s) > 0) ? [] : [{ group: one, share: share(s) }]; });
     }
     return [...covers].sort((a, b) => compare(a.group, b.group));

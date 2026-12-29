@@ -1,3 +1,4 @@
+import { offeredTargets } from '../refs/parts';
 /**
  * COGITA — DAS SCHEMA BEARBEITEN (COGITA.md §2.2): Rodzaje mit ihren Feldern,
  * dem Muster des Etiketts, dem unterscheidenden Feld; die eingebauten als
@@ -32,6 +33,8 @@ import { ReadingPreview } from './EntityReading';
 import { useImportReview } from './ImportReviewPanel';
 import { OriginTag, useBusy, useCtx } from './ui';
 import { rich, useT } from '../core/i18n';
+import { ReadyKinds } from './lexicon/LexiconParts';
+import { isLexicon } from './lexicon/scheme';
 
 export function SchemaEditor({ chosenId, onChoose }: { chosenId: string | null; onChoose: (id: string | null) => void }) {
   const t = useT();
@@ -105,6 +108,7 @@ export function SchemaEditor({ chosenId, onChoose }: { chosenId: string | null; 
             <button type="button" className="wk-btn" onClick={create}>{t('cogitaEditSchema.addKind')}</button>
           )}
         </div>
+        <ReadyKinds />
         {lib.kinds.length === 0 && <p className="cg-muted">{rich(t('cogitaEditSchema.noKinds'), { code: (s) => <code>{s}</code> })}</p>}
         <ul className="lib-list">
           {listed.map((k) => (
@@ -131,8 +135,10 @@ function BaseKindForm({ draft, writes, busy, onChange, onSave, onRemove }: { dra
   const fixedKeys = useMemo(() => new Set(question ? QUESTION.fields.map((f) => f.key) : base ? (lib.kind(draft.id)?.fields ?? []).filter((f) => f.role === f.key).map((f) => f.key) : []), [base, question, draft.id, lib]);
   /* 2026-10-31 — der Wzór tekstu, gleich am ersten Eintrag dieses Rodzaju gezeigt, wie „Nowy temat" ihn zeigt. */
   const sample = question ? undefined : lib.ofKind(draft.id)[0];
+  /* 2026-12-29 — in a Lexicon a field is not offered texts of the Scriptorium as its target, unless the kind has such a field already (D82). */
+  const targets = offeredTargets(isLexicon(lib), lib.refKinds, (id) => lib.entry(id)?.kind === 'texttype', new Set(draft.fields.flatMap((f) => f.to ?? [])));
   return (
-    <KindForm draft={draft} writes={writes} busy={busy} targets={lib.refKinds} fixedKeys={fixedKeys} base={base} problems={problemsOf(draft, lib.look)}
+    <KindForm draft={draft} writes={writes} busy={busy} targets={targets} fixedKeys={fixedKeys} base={base} problems={problemsOf(draft, lib.look)}
       extra={question ? <QuestionTypes kind={draft} /> : undefined}
       options={question ? { reading: false } : undefined}
       readingPreview={sample === undefined ? undefined : <ReadingPreview lib={lib} entity={sample} pattern={draft.reading ?? ''} />}

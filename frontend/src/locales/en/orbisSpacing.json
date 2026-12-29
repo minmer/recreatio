@@ -1,0 +1,16 @@
+{
+  "menu": "Repetition intervals…",
+  "title": "Repetition intervals",
+  "author": "As the author suggests ({how})",
+  "app": "As the author suggests (nothing set, so as in the app: {how})",
+  "own": "My own choice for this world",
+  "locked": "The author has set the repetition intervals for everybody: {how}. They cannot be changed.",
+  "anew": "A change computes all your repetitions anew from your answers; no answer is lost.",
+  "suggest": {
+    "says": "What you suggest to everybody who learns here.",
+    "none": "You suggest nothing yet. What holds now: {how}.",
+    "may": "Learners may choose others for themselves",
+    "clear": "Take the suggestion away",
+    "anew": "A change computes all repetitions of everybody who learns with it anew from their answers; no answer is lost."
+  }
+}

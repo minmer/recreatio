@@ -5,8 +5,10 @@
  *
  *   where     an answer under the collection its QUESTION comes from, a win under the opened world
  *   to whom   only the learner's own area, sealed for the learner alone (`holderOnly`): the owner of a base gets nothing, not even a number
+ *   here      every answer lies on this device at once (`journal.ts`)
  *   when      at 20 waiting answers, after 20 seconds, on leaving; without a network they wait sealed on this device
  *   devices   the union by id; nothing computed is ever sent
+ *   restored  answers the service had and has lost (a backup) go out once more: `pull`, `sendLost` (DECISIONS D84)
  *   without an account   in this browser, taken along after signing in (`adoptHere`)
  */
 
@@ -14,72 +16,22 @@ import { holderKey, holderOnly, loadOwnBatches, allPages, openOwn, postBatches, 
 import { personalArea } from '../../cogita/holders';
 import { seatPlaceFor } from '../../cogita/answersTo';
 import { askSince, keepLearnerCopy, openLearnerCopy, stale } from '../../cogita/learnerCopy';
-import { idbDelete, idbGet, idbKeys, idbPut } from '../../core/idb';
+import { idbDelete, idbGet, idbKeys, idbPut, idbUpdate } from '../../core/idb';
 import { newId } from '../../core/ids';
-import { isObject } from '../../core/jsonKit';
 import { t } from '../../core/i18n';
 import { Unreachable, WorkspaceError } from '../../core/session';
 import { isChallenge, loadPortal } from '../../seats/seat';
-import { readInnerId, readTowerId } from '../core/ids';
-import type { Answer, LayerId, Place, Win } from '../core/types';
-import { finite, text } from './read';
+import type { Answer, LayerId, Win } from '../core/types';
+import { bodies, layerOfQuestion, readAnswer, readBody, readWin, type Body, type Kept, type StoredAnswer, type StoredWin } from './answers';
+import { Journal, notedHere } from './journal';
 
-export type StoredAnswer = Answer;
-export interface StoredWin extends Win { readonly id: string }
+export { bodies, layerOfQuestion, readAnswer, readWin, type StoredAnswer, type StoredWin } from './answers';
+
 type Known = Exclude<Holder, { kind: 'local' }>;
 
 const AT_MOST = 20;
 const SOON = 20_000;
-/** Bytes of one batch before sealing. The service takes 512 KiB sealed; this stays below 400. */
-const BATCH_BYTES = 380 * 1024;
-/** A longer answer is cut: no mistake table holds one like it, and one answer must never outgrow a batch. */
-const KEY_MAX = 4000;
 const POST_AT_ONCE = 40;
-
-/* -- Reading ---------------------------------------------------------------------------------------------------- */
-
-const WAYS: ReadonlySet<unknown> = new Set(['path', 'tower', 'arena', 'repeat', 'tree']);
-const share = (v: number): number => Math.max(0, Math.min(1, v));
-
-export function readAnswer(raw: unknown): StoredAnswer | null {
-  if (!isObject(raw) || text(raw.id) === '' || !finite(raw.at) || !finite(raw.right) || readInnerId(text(raw.question))?.kind !== 'question') return null;
-  const place = isObject(raw.place) && WAYS.has(raw.place.way) ? raw.place as unknown as Place : null;
-  if (place === null) return null;
-  return {
-    id: text(raw.id), question: text(raw.question), at: raw.at, right: share(raw.right),
-    ...(text(raw.key) === '' ? {} : { key: text(raw.key).slice(0, KEY_MAX) }), place: { way: place.way, ...(text(place.at) === '' ? {} : { at: text(place.at) }) }
-  };
-}
-
-export function readWin(raw: unknown): StoredWin | null {
-  if (!isObject(raw) || text(raw.id) === '' || !finite(raw.at) || !finite(raw.holds) || readTowerId(text(raw.tower)) === null) return null;
-  if ((raw.level !== 1 && raw.level !== 2 && raw.level !== 3) || (raw.by !== 'arena' && raw.by !== 'moment')) return null;
-  return { id: text(raw.id), tower: text(raw.tower), at: raw.at, level: raw.level, by: raw.by, holds: raw.holds };
-}
-
-interface Body { readonly v: 1; readonly kind: 'answers'; readonly orbis: 1; readonly answers: readonly StoredAnswer[]; readonly wins: readonly StoredWin[] }
-interface Kept { readonly answers: readonly unknown[]; readonly wins: readonly unknown[] }
-
-/** The body of an Orbis batch — `null`: one of Cogita's, or not to be read. */
-function readBody(raw: unknown): Kept | null {
-  if (!isObject(raw) || raw.orbis !== 1) return null;
-  return { answers: Array.isArray(raw.answers) ? raw.answers : [], wins: Array.isArray(raw.wins) ? raw.wins : [] };
-}
-
-/** Bodies that each fit one batch. */
-export function bodies(answers: readonly StoredAnswer[], wins: readonly StoredWin[], most = BATCH_BYTES): Body[] {
-  const out: { answers: StoredAnswer[]; wins: StoredWin[]; size: number }[] = [];
-  const add = (size: number) => {
-    let at = out[out.length - 1];
-    if (at === undefined || at.size + size > most) { at = { answers: [], wins: [], size: 100 }; out.push(at); }
-    at.size += size;
-    return at;
-  };
-  const sizeOf = (one: unknown): number => new TextEncoder().encode(JSON.stringify(one)).length + 1;
-  for (const a of answers) add(sizeOf(a)).answers.push(a);
-  for (const w of wins) add(sizeOf(w)).wins.push(w);
-  return out.map((b) => ({ v: 1, kind: 'answers', orbis: 1, answers: b.answers, wins: b.wins }));
-}
 
 /* -- The waiting place -------------------------------------------------------------------------------------------- */
 
@@ -146,52 +98,57 @@ export async function flushWaitingOrbis(): Promise<void> {
 /* -- Without an account ------------------------------------------------------------------------------------------- */
 
 const hereKey = (library: LayerId, holder: Holder): string => `orbis:${library}:${holderKey(holder)}`;
-const CHAIN = new Map<string, Promise<void>>();
-/** One after the other per place: two that read, add and write at once would lose one. */
-function inTurn(key: string, work: () => Promise<void>): Promise<void> {
-  const run = (CHAIN.get(key) ?? Promise.resolve()).then(work);
-  CHAIN.set(key, run.catch(() => undefined));
-  return run;
-}
 const union = <X extends { readonly id: string }>(...lists: readonly (readonly X[])[]): X[] => [...new Map(lists.flat().map((x) => [x.id, x])).values()];
 const usable = <X>(list: readonly unknown[], read: (raw: unknown) => X | null): X[] => list.map(read).filter((x): x is X => x !== null);
 
-const keepHere = (key: string, answers: readonly StoredAnswer[], wins: readonly StoredWin[]): Promise<boolean> => {
-  let ok = false;
-  return inTurn(key, async () => {
-    const had = readBody(await idbGet('progress', key));
-    ok = await idbPut('progress', key, { v: 1, kind: 'answers', orbis: 1, answers: union(usable(had?.answers ?? [], readAnswer), answers), wins: union(usable(had?.wins ?? [], readWin), wins) } satisfies Body);
-  }).then(() => ok);
-};
+/** Read, added and written in one step (`idbUpdate`): several tabs of a browser learn beside each other, and none may write over another. */
+const keepHere = (key: string, answers: readonly StoredAnswer[], wins: readonly StoredWin[]): Promise<boolean> => idbUpdate('progress', key, (raw): Body => {
+  const had = readBody(raw);
+  return { v: 1, kind: 'answers', orbis: 1, answers: union(usable(had?.answers ?? [], readAnswer), answers), wins: union(usable(had?.wins ?? [], readWin), wins) };
+});
+/** Takes away exactly these; what another tab has added meanwhile stays. */
+const dropHere = (key: string, ids: ReadonlySet<string>): Promise<boolean> => idbUpdate('progress', key, (raw): Body | undefined => {
+  const had = readBody(raw);
+  const answers = usable(had?.answers ?? [], readAnswer).filter((a) => !ids.has(a.id)), wins = usable(had?.wins ?? [], readWin).filter((w) => !ids.has(w.id));
+  return answers.length + wins.length === 0 ? undefined : { v: 1, kind: 'answers', orbis: 1, answers, wins };
+});
 
-/** What was learned in this browser without an account: per collection how much. */
-export async function learnedHere(): Promise<{ readonly key: string; readonly library: LayerId; readonly answers: number; readonly wins: number }[]> {
-  const out: { key: string; library: LayerId; answers: number; wins: number }[] = [];
-  for (const key of await idbKeys('progress', 'orbis:')) {
-    if (key.split(':')[2] !== 'l') continue;
-    const had = readBody(await idbGet('progress', key));
-    if (had !== null && had.answers.length + had.wins.length > 0) out.push({ key, library: key.split(':')[1]!, answers: had.answers.length, wins: had.wins.length });
+interface Here { readonly library: LayerId; readonly id: string; readonly answers: StoredAnswer[]; readonly wins: StoredWin[] }
+async function allHere(): Promise<Here[]> {
+  const places = new Map<string, { readonly library: LayerId; readonly id: string }>();
+  for (const key of await idbKeys('progress', 'orbis:')) { const [, library, sort, id] = key.split(':'); if (sort === 'l' && library !== undefined && id !== undefined) places.set(`${library}:${id}`, { library, id }); }
+  for (const one of await notedHere()) places.set(`${one.library}:${one.id}`, one);
+  const out: Here[] = [];
+  for (const { library, id } of places.values()) {
+    const holder: Holder = { kind: 'local', id };
+    const had = readBody(await idbGet('progress', hereKey(library, holder))), noted = await new Journal(holder).read(library);
+    const answers = union(usable(had?.answers ?? [], readAnswer), usable(noted.answers, readAnswer)), wins = union(usable(had?.wins ?? [], readWin), usable(noted.wins, readWin));
+    if (answers.length + wins.length > 0) out.push({ library, id, answers, wins });
   }
   return out;
 }
 
+/** What was learned in this browser without an account: per collection how much. */
+export const learnedHere = async (): Promise<{ readonly library: LayerId; readonly answers: number; readonly wins: number }[]> =>
+  (await allHere()).map(({ library, answers, wins }) => ({ library, answers: answers.length, wins: wins.length }));
+
 /**
  * TAKE IT ALONG after signing in. Everything is sealed into the waiting place first, only then it leaves the open place; ids stay, so a
- * second attempt after an interruption doubles nothing. Back: how many answers and wins.
+ * second attempt after an interruption doubles nothing. Only what was taken leaves it: another tab may be learning on. Back: how many answers
+ * and wins.
  */
 export async function adoptHere(holder: Known): Promise<number> {
   const areaId = await ownArea(holder);
   if (areaId === null) return 0;
   let n = 0;
-  for (const one of await learnedHere()) {
-    await inTurn(one.key, async () => {
-      const had = readBody(await idbGet('progress', one.key));
-      if (had === null) return;
-      const answers = usable(had.answers, readAnswer), wins = usable(had.wins, readWin);
-      for (const body of bodies(answers, wins)) if (!await put(holder, areaId, one.library, body)) return;
-      await idbDelete('progress', one.key);
-      n += answers.length + wins.length;
-    });
+  for (const { library, id, answers, wins } of await allHere()) {
+    let whole = true;
+    for (const body of bodies(answers, wins)) if (!await put(holder, areaId, library, body)) { whole = false; break; }
+    if (!whole) continue;
+    const local: Holder = { kind: 'local', id }, ids = new Set([...answers, ...wins].map((x) => x.id));
+    await dropHere(hereKey(library, local), ids);
+    await new Journal(local).drop(library, ids);
+    n += ids.size;
   }
   await sendWaiting(holder, GOING);
   return n;
@@ -219,7 +176,20 @@ async function put(holder: Known, areaId: string, library: LayerId, body: Body, 
 /* -- The learner in one world -------------------------------------------------------------------------------------- */
 
 /** `wins`: of a base, by id — this world does not count them, but the copy of the base must not lose them. */
-interface Source { since: string | null; wholeAt: number; readonly wins: Map<string, StoredWin> }
+interface Fresh { answers: StoredAnswer[]; wins: StoredWin[] }
+interface Source {
+  since: string | null;
+  wholeAt: number;
+  readonly wins: Map<string, StoredWin>;
+  /** The state given up for a restored backup, as far as the layer knows of one: everything is read once more since then. */
+  restored: number;
+  /** When the newest batch known here was stored (the service's time). It must be there at every reading. */
+  last: number | null;
+}
+
+/** In the learner's copy, beside its content: the restoring after which everything was read, and `Source.last`. */
+const RESTORED = 'restored', LAST = 'last';
+const idsOf = (kept: Kept): Set<string> => new Set([...kept.answers, ...kept.wins].map((x) => (x as { readonly id?: unknown } | null)?.id).filter((id): id is string => typeof id === 'string'));
 
 export class OrbisLearner {
   /** By id, the ones of every layer of this world. */
@@ -228,7 +198,7 @@ export class OrbisLearner {
   /** Batches that wait on this device. */
   waiting = 0;
   /** Answers of this tab that have not arrived at the service. */
-  get unsent(): number { return this.fresh.answers.length + [...this.going.values()].reduce((n, of) => n + of, 0); }
+  get unsent(): number { return this.freshAnswers + [...this.going.values()].reduce((n, of) => n + of, 0); }
   /** Batch → how many answers of this tab lie in it, while it waits. */
   private readonly going = new Map<string, number>();
   /** Why the service does not take them (`null`: it does, or only the network is missing). */
@@ -237,15 +207,18 @@ export class OrbisLearner {
   whole = false;
 
   private readonly sources = new Map<LayerId, Source>();
-  private fresh: { answers: StoredAnswer[]; wins: StoredWin[] } = { answers: [], wins: [] };
+  /** Not in a batch yet, by the collection they belong to. They lie in the journal. */
+  private fresh = new Map<LayerId, Fresh>();
+  private readonly journal: Journal;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private area: string | null = null;
   private readonly listeners = new Set<() => void>();
   private sign: readonly [number, number] = [0, 0];
 
-  /** `world`: the opened layer; `layers`: it and everything beneath it (`Stack.layers`). */
-  constructor(readonly world: LayerId, layers: readonly LayerId[], readonly holder: Holder) {
-    for (const one of new Set([...layers, world])) this.sources.set(one, { since: null, wholeAt: 0, wins: new Map() });
+  /** `world`: the opened layer; `layers`: it and everything beneath it (`Stack.layers`); `restored`: `restoredIn` (`older.ts`) of each. */
+  constructor(readonly world: LayerId, layers: readonly LayerId[], readonly holder: Holder, restored: ReadonlyMap<LayerId, number> = new Map()) {
+    this.journal = new Journal(holder);
+    for (const one of new Set([...layers, world])) this.sources.set(one, { since: null, wholeAt: 0, wins: new Map(), restored: restored.get(one) ?? -1, last: null });
   }
 
   subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
@@ -270,6 +243,25 @@ export class OrbisLearner {
     this.sign = [this.sign[0] ^ Number.parseInt(bits.slice(0, 8), 16), this.sign[1] ^ Number.parseInt(bits.slice(8), 16)];
   }
 
+  private freshOf(library: LayerId): Fresh { let one = this.fresh.get(library); if (one === undefined) this.fresh.set(library, one = { answers: [], wins: [] }); return one; }
+  private get freshAnswers(): number { return [...this.fresh.values()].reduce((n, one) => n + one.answers.length, 0); }
+
+  /** What another tab, or this one before a crash, had noted and not sent: it counts, and goes out with the next batch. */
+  private async found(): Promise<boolean> {
+    let came = false;
+    for (const [library, source] of this.sources) {
+      const noted = await this.journal.read(library);
+      const answers = usable(noted.answers, readAnswer).filter((a) => layerOfQuestion(a) === library && !this.answers.has(a.id));
+      const wins = usable(noted.wins, readWin).filter((w) => !(library === this.world ? this.wins : source.wins).has(w.id));
+      if (answers.length + wins.length === 0) continue;
+      came = this.take(library, { answers, wins }) || came;
+      const fresh = this.freshOf(library);
+      fresh.answers.push(...answers);
+      fresh.wins.push(...wins);
+    }
+    return came;
+  }
+
   /**
    * LOAD: what this device has, then what the service has. Resolves when both are in, or at once with what is here when there is no network
    * (`whole` says it). Call it again for what other devices wrote since.
@@ -277,9 +269,15 @@ export class OrbisLearner {
   async load(): Promise<void> {
     const holder = this.holder;
     if (holder.kind === 'local') {
-      for (const one of this.sources.keys()) this.take(one, readBody(await idbGet('progress', hereKey(one, holder))) ?? { answers: [], wins: [] });
+      for (const one of this.sources.keys()) {
+        const had = readBody(await idbGet('progress', hereKey(one, holder))) ?? { answers: [], wins: [] };
+        this.take(one, had);
+        await this.journal.arrived(one, idsOf(had));
+      }
+      await this.found();
       this.whole = true;
       this.changed();
+      if (this.fresh.size > 0) this.soon();
       return;
     }
     let came = false;
@@ -293,9 +291,15 @@ export class OrbisLearner {
         const copy = source.since === null ? await openLearnerCopy<Kept>(library, holderKey(holder)) : null;
         if (copy === null || !Array.isArray(copy.kept.answers) || !Array.isArray(copy.kept.wins)) continue;
         came = this.take(library, copy.kept) || came;
-        if (!stale(copy)) { source.since = askSince(copy); source.wholeAt = copy.wholeAt; }
+        const known = copy.latest[RESTORED] ?? -1, more = source.restored > known;
+        source.restored = Math.max(source.restored, known);
+        if (more || stale(copy)) continue;
+        source.since = askSince(copy);
+        source.wholeAt = copy.wholeAt;
+        source.last = copy.latest[LAST] ?? null;
       }
     }
+    came = await this.found() || came;
     if (came) this.changed();
     const read = await Promise.all([...this.sources.keys()].map((library) => this.pull(holder, library)));
     this.whole = read.every((one) => one);
@@ -317,25 +321,62 @@ export class OrbisLearner {
   }
   private async copy(holder: Known, library: LayerId, source: Source, since: string): Promise<void> {
     const kept: Kept = { answers: [...this.answers.values()].filter((a) => layerOfQuestion(a) === library), wins: [...(library === this.world ? this.wins : source.wins).values()] };
-    await keepLearnerCopy<Kept>(library, holderKey(holder), { v: 1, since, wholeAt: source.wholeAt, latest: {}, kept }).catch(() => undefined);
+    await keepLearnerCopy<Kept>(library, holderKey(holder), { v: 1, since, wholeAt: source.wholeAt, latest: { [RESTORED]: source.restored, ...(source.last === null ? {} : { [LAST]: source.last }) }, kept }).catch(() => undefined);
+  }
+
+  /** What this device holds of a collection, neither waiting to be sent nor sent only now. */
+  private async held(holder: Known, library: LayerId, source: Source): Promise<{ readonly answers: StoredAnswer[]; readonly wins: StoredWin[] }> {
+    const answers = [...this.answers.values()].filter((a) => layerOfQuestion(a) === library), wins = [...(library === this.world ? this.wins : source.wins).values()];
+    if (answers.length + wins.length === 0) return { answers, wins };
+    const waits = idsOf(this.fresh.get(library) ?? { answers: [], wins: [] });
+    for (const batch of await waitingOf(holder)) {
+      const body = batch.libraryId === library ? readBody(await openOwn(holder, asStored(batch))) : null;
+      if (body !== null) for (const id of idsOf(body)) waits.add(id);
+    }
+    return { answers: answers.filter((a) => !waits.has(a.id)), wins: wins.filter((w) => !waits.has(w.id)) };
+  }
+  /**
+   * After a COMPLETE reading of everything: what this device holds and the service did not name was lost there. It goes into the waiting place
+   * again, under its old ids. A learner cannot delete answers anywhere today, so nothing can come back against their will; whoever builds that
+   * has to leave a mark at the service which this asks for. `false`: it could not be laid down, the next reading is a whole one again.
+   */
+  private async sendLost(holder: Known, library: LayerId, held: Pick<Body, 'answers' | 'wins'>, named: ReadonlySet<string>): Promise<boolean> {
+    const lost = { answers: held.answers.filter((a) => !named.has(a.id)), wins: held.wins.filter((w) => !named.has(w.id)) };
+    if (lost.answers.length + lost.wins.length === 0) return true;
+    try { this.area ??= await ownArea(holder); } catch (e) { if (e instanceof WorkspaceError) return false; throw e; }
+    if (this.area === null) return false;
+    for (const body of bodies(lost.answers, lost.wins)) if (!await put(holder, this.area, library, body)) return false;
+    return true;
   }
 
   private async pull(holder: Known, library: LayerId): Promise<boolean> {
     const source = this.sources.get(library)!;
-    const from = source.since;
-    let news = from === null;
+    /* From a little before the newest batch known here: if that one is missing, the service was restored from a backup. */
+    const { since, last } = source, from = since === null || last === null ? since : new Date(Math.min(Date.parse(since), last - 1000)).toISOString();
+    let news = from === null, met = from === null || last === null, newest = last;
+    const named = new Set<string>();
     try {
+      const held = from === null ? await this.held(holder, library, source) : null;
       const { now, complete } = await allPages((after) => loadOwnBatches(holder, library, from, after, ['answers']), async (batches) => {
         for (const batch of batches) {
           if (batch.kind !== 'answers') continue;
+          const stored = Date.parse(batch.createdAt);
+          if (stored === last) met = true;
+          if (Number.isFinite(stored)) newest = Math.max(newest ?? stored, stored);
           const body = readBody(await openOwn(holder, batch));
-          if (body !== null) news = this.take(library, body) || news;
+          if (body === null) continue;
+          news = this.take(library, body) || news;
+          for (const id of idsOf(body)) named.add(id);
         }
       });
       if (!complete) return false;
+      if (!met) { source.since = null; source.last = null; return await this.pull(holder, library); }
+      await this.journal.arrived(library, named);
+      source.last = newest;
+      if (held !== null && !await this.sendLost(holder, library, held, named)) return true;
       source.since = askSince({ since: now });
       if (from === null) source.wholeAt = Date.now();
-      if (news && holder.kind === 'role') await this.copy(holder, library, source, now);
+      if ((news || newest !== last) && holder.kind === 'role') await this.copy(holder, library, source, now);
       return true;
     } catch (e) {
       if (e instanceof WorkspaceError) return false;
@@ -343,13 +384,15 @@ export class OrbisLearner {
     }
   }
 
-  /** ONE ANSWER: counted at once, sent with the next batch. */
+  /** ONE ANSWER: counted and noted on this device at once, sent with the next batch. */
   answer(answer: Omit<Answer, 'id'> & { readonly id?: string }): StoredAnswer {
     const one = readAnswer({ ...answer, id: answer.id ?? newId() });
     if (one === null) throw new Error(`Orbis: no question "${answer.question}".`);
     this.answers.set(one.id, one);
     this.note(one.id);
-    this.fresh.answers.push(one);
+    const library = layerOfQuestion(one);
+    this.freshOf(library).answers.push(one);
+    this.journal.note(library, 'answers', one);
     this.changed();
     this.soon();
     return one;
@@ -359,14 +402,15 @@ export class OrbisLearner {
     if (one === null) throw new Error(`Orbis: no tower "${win.tower}".`);
     this.wins.set(one.id, one);
     this.note(one.id);
-    this.fresh.wins.push(one);
+    this.freshOf(this.world).wins.push(one);
+    this.journal.note(this.world, 'wins', one);
     this.changed();
     this.soon();
     return one;
   }
 
   private soon(): void {
-    if (this.fresh.answers.length >= AT_MOST) { void this.flush().catch(() => undefined); return; }
+    if (this.freshAnswers >= AT_MOST) { void this.flush().catch(() => undefined); return; }
     if (this.timer !== null) return;
     this.timer = setTimeout(() => { void this.flush().catch(() => undefined); }, SOON);
     (this.timer as unknown as { unref?: () => void }).unref?.();
@@ -381,29 +425,28 @@ export class OrbisLearner {
 
   private async sendFresh(): Promise<void> {
     const { holder } = this;
-    const { answers, wins } = this.fresh;
-    this.fresh = { answers: [], wins: [] };
-    const by = new Map<LayerId, { answers: StoredAnswer[]; wins: StoredWin[] }>();
-    const at = (library: LayerId) => { let one = by.get(library); if (one === undefined) { one = { answers: [], wins: [] }; by.set(library, one); } return one; };
-    for (const a of answers) at(layerOfQuestion(a)).answers.push(a);
-    if (wins.length > 0) at(this.world).wins.push(...wins);
-    /* What could not be laid down anywhere is fresh again. */
-    const back = (one: { readonly answers: readonly StoredAnswer[]; readonly wins: readonly StoredWin[] }) => { this.fresh.answers.unshift(...one.answers); this.fresh.wins.unshift(...one.wins); };
+    const by = this.fresh;
+    this.fresh = new Map();
+    /* What could not be laid down anywhere is fresh again; it stays in the journal. */
+    const back = (library: LayerId, one: Pick<Body, 'answers' | 'wins'>): void => { const fresh = this.freshOf(library); fresh.answers.unshift(...one.answers); fresh.wins.unshift(...one.wins); };
+    const laid = (library: LayerId, one: Pick<Body, 'answers' | 'wins'>): Promise<void> => this.journal.drop(library, [...one.answers, ...one.wins].map((x) => x.id));
     if (holder.kind === 'local') {
-      for (const [library, one] of by) if (!await keepHere(hereKey(library, holder), one.answers, one.wins)) back(one);
+      for (const [library, one] of by) if (await keepHere(hereKey(library, holder), one.answers, one.wins)) await laid(library, one); else back(library, one);
       return;
     }
     if (by.size > 0 && this.area === null) {
-      try { this.area = await ownArea(holder); } catch (e) { for (const one of by.values()) back(one); if (e instanceof WorkspaceError) { this.again(); return; } throw e; }
-      if (this.area === null) { for (const one of by.values()) back(one); this.problem = t('orbisStore.learner.noArea'); this.changed(); return; }
+      try { this.area = await ownArea(holder); } catch (e) { for (const [library, one] of by) back(library, one); if (e instanceof WorkspaceError) { this.again(); return; } throw e; }
+      if (this.area === null) { for (const [library, one] of by) back(library, one); this.problem = t('orbisStore.learner.noArea'); this.changed(); return; }
     }
-    for (const [library, one] of by) for (const body of bodies(one.answers, one.wins)) if (!await put(holder, this.area!, library, body, (id) => { this.going.set(id, body.answers.length); })) back(body);
+    for (const [library, one] of by) for (const body of bodies(one.answers, one.wins)) {
+      if (await put(holder, this.area!, library, body, (id) => { this.going.set(id, body.answers.length); })) await laid(library, body); else back(library, body);
+    }
     const refused = await sendWaiting(holder, GOING);
     const waiting = new Set((await waitingOf(holder)).map((b) => b.batchId));
     this.waiting = waiting.size;
     for (const id of [...this.going.keys()]) if (!waiting.has(id)) { this.going.delete(id); this.uncopied = true; }
     this.problem = refused === null ? null : refused.message;
-    if (this.fresh.answers.length + this.fresh.wins.length > 0) this.again();
+    if (this.fresh.size > 0) this.again();
     this.changed();
   }
   /** Fresh ones that could go nowhere: once more after the usual time. */
@@ -424,6 +467,3 @@ export function sendOnLeaving(learner: OrbisLearner): () => void {
     send();
   };
 }
-
-/** The collection a question comes from: in the long form of its id not the one of its tower. */
-export const layerOfQuestion = (answer: Pick<Answer, 'question'>): LayerId => readInnerId(answer.question)?.layer ?? '';

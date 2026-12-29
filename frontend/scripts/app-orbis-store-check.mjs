@@ -49,6 +49,7 @@ export const STORES = ['library', 'outbox', 'progress', 'offline'] as const;
 export const COPY_STORES = ['copies', 'copyIndex', 'files'] as const;
 export const idbGet = async <T>(s: string, key: string): Promise<T | null> => (disk.has(at(s, key)) ? structuredClone(disk.get(at(s, key))) as T : null);
 export async function idbPut(s: string, key: string, value: unknown): Promise<boolean> { disk.set(at(s, key), structuredClone(value)); return true; }
+export async function idbUpdate(s: string, key: string, change: (had: unknown) => unknown): Promise<boolean> { const had = disk.get(at(s, key)); const value = change(had === undefined ? null : structuredClone(had)); if (value === undefined) disk.delete(at(s, key)); else disk.set(at(s, key), structuredClone(value)); return true; }
 export async function idbDelete(s: string, key: string): Promise<void> { disk.delete(at(s, key)); }
 export async function idbKeys(s: string, prefix = ''): Promise<string[]> { return [...disk.keys()].filter((k) => k.startsWith(at(s, prefix))).map((k) => k.slice(s.length + 1)); }
 export async function idbClear(s: string): Promise<void> { for (const k of [...disk.keys()]) if (k.startsWith(s + '|')) disk.delete(k); }
@@ -59,6 +60,7 @@ export async function idbForget(...all: readonly string[]): Promise<void> { for 
   linkAccess: `export * from '${app}links/linkAccess.ts?real';
 export const heldProofs = async () => (globalThis as any).__held.links.map((l: any) => l.token);
 export const heldAreaKey = async (areaId: string, epoch: number) => (globalThis as any).__held.linkKeys.get(areaId + ':' + epoch) ?? null;\n`,
+  aiAccess: `export const libraryWritten = (_ring: unknown, areaId: string, libraryId: string) => { const g = globalThis as any; (g.__copied ??= []).push(areaId + ' ' + libraryId); if (g.__copyFails) throw new Error('no copy'); };\n`,
   seatUnlock: `import { rememberSeatAreaKeys } from '${app}roles/roleBundle';
 export const seatsToTry = () => (globalThis as any).__held.seats;
 export const unlockSeat = async () => { rememberSeatAreaKeys((globalThis as any).__held.seatKeys); return true; };\n`
@@ -72,6 +74,8 @@ export * as files from '${app}orbis/store/files';
 export * as layer from '${app}orbis/store/layer';
 export * as stack from '${app}orbis/store/openStack';
 export * as save from '${app}orbis/store/save';
+export * as older from '${app}orbis/store/older';
+export * as lost from '${app}orbis/store/lost';
 export * as learner from '${app}orbis/store/learner';
 export * as kept from '${app}orbis/store/kept';
 export { faultText } from '${app}orbis/store/faults';
@@ -89,7 +93,7 @@ await build({
   loader: { '.css': 'empty' }, jsx: 'automatic', logLevel: 'error',
   plugins: [{ name: 'stubs', setup(b) {
     b.onResolve({ filter: /\?real$/ }, (a) => ({ path: real(a.path) }));
-    b.onResolve({ filter: /[\\/](idb|linkKeep|linkAccess|seatUnlock)$/ }, (a) => ({ path: join(workspace, `${/(\w+)$/.exec(a.path)[1]}.ts`) }));
+    b.onResolve({ filter: /[\\/](idb|linkKeep|linkAccess|seatUnlock|aiAccess)$/ }, (a) => ({ path: join(workspace, `${/(\w+)$/.exec(a.path)[1]}.ts`) }));
   } }]
 });
 let tabs = 0;
@@ -237,7 +241,7 @@ globalThis.fetch = async (input, init = {}) => {
     service.cut.n -= 1;
     if (service.cut.n < 0 || (service.cut.n === 0 && service.cut.before)) { service.cut.hit = true; return NEVER; }
   }
-  if (service.refuse?.(method, url.pathname)) return json({ error: 'said no' }, 403);
+  const no = service.refuse?.(method, url.pathname); if (no) return json({ error: "said no" }, typeof no === "number" ? no : 403);
   const links = new Headers(init.headers).get('X-Recreatio-Links')?.split(',') ?? [];
   const said = await answer(url, method, init, links);
   if (service.cut !== null && change && service.cut.n === 0) { service.cut.hit = true; return NEVER; }
@@ -309,8 +313,9 @@ const seen = async (M, ring, library) => {
 const stored = (library) => service.libraries.get(library);
 const named = (M, layer) => { const text = JSON.stringify([...layer.raw.values()].map((e) => e.data)); return [...stored(layer.library).files.keys()].filter((id) => !text.includes(id)).length; };
 const snapshot = (library) => { const l = stored(library); return { entries: new Map(l.entries), files: new Map(l.files) }; };
-/** The old state again — with the times of now, so that a device that saw a later one hears of it. */
-const restore = (library, s) => {
+/** The old state again — with the times of now, so that a device that saw a later one hears of it. `devices`: they start from there too. */
+const restore = (library, s, devices = true) => {
+  if (devices) for (const disk of globalThis.__disks.values()) for (const k of [...disk.keys()]) if (k.includes(`orbis-layer:${library}`)) disk.delete(k);
   const l = stored(library), at = service.now() + 5000;
   service.clock = at + 5000;
   const gone = [...l.entries.values()].filter((e) => !s.entries.has(e.entryId)).map((e) => [e.entryId, { ...e, sealed: null, at, deletedAt: iso(at) }]);
@@ -377,14 +382,166 @@ try {
   {
     /* Broken entries beside good ones. */
     const s = snapshot(world), l = stored(world);
-    const put = async (kind, data, v = 1) => { const id = randomUUID(); l.entries.set(id, { entryId: id, kind, epoch: 1, version: v, createdAt: iso(0), at: service.now(), deletedAt: null, publishedAt: null, publishedAs: null, sealed: T.toBase64Url(await T.sealText(key, T.aad('library', 'entry', id, T.Field.LibraryEntry, 1), JSON.stringify({ v: 1, id, kind, data }))) }); };
+    const put = async (kind, data, v = 1) => { const id = randomUUID(); l.entries.set(id, { entryId: id, kind, epoch: 1, version: v, createdAt: iso(0), at: service.now(), deletedAt: null, publishedAt: null, publishedAs: null, sealed: T.toBase64Url(await T.sealText(key, T.aad('library', 'entry', id, T.Field.LibraryEntry, 1), JSON.stringify({ v: 1, id, kind, data: data === null ? data : { of: world, ...data } }))) }); };
     await put('orbis-region', { v: 1, towers: 'many' });
     await put('orbis-region', { v: 2, own: { n: 7 } });
     await put('orbis-region', { v: 1, own: { n: 8, name: 'half', land: [{ x: 1 }], strange: 5 }, packs: [{ file: 'x' }], secret: 1 });
     await put('orbis-chunk', null);
+    await put('orbis-region', { v: 1, own: { n: 9, name: 'elsewhere', land: [] }, packs: [], of: randomUUID() });
+    await put('orbis-region', { v: 1, own: { n: 10, name: 'whose', land: [] }, packs: [], of: undefined });
     const odd = must(await (await tab('odd')).layer.openLayer(ringOf(T, 'anna'), world));
-    check('1 broken entries are named, the rest is there', [codes(odd.faults).sort(), odd.regions.size, odd.whole, Object.keys(odd.regions.get(`${world}:8`).data)], [['broken', 'broken', 'newer', 'part', 'part'], 2, false, ['v', 'own', 'towers', 'packs', 'uses']]);
+    check('1 broken entries are named, the rest is there', [codes(odd.faults).sort(), odd.regions.size, odd.whole, Object.keys(odd.regions.get(`${world}:8`).data)], [['broken', 'broken', 'newer', 'otherLayer', 'otherLayer', 'part', 'part'], 2, false, ['v', 'own', 'towers', 'packs', 'uses']]);
     check('1 … and nothing is saved over what was not read', [why(await M.save.commit(odd, { what: 'x', write: [] })), M.faultText(odd.faults[0]).length > 10], ['notWhole', true]);
+    restore(world, s);
+  }
+
+  {
+    /* THE SERVICE GOES BACK to a state before the last save (a restored database), and somebody else writes on that. */
+    const s = snapshot(world), l = stored(world), D = await signedIn('older', 'anna');
+    await pause();
+    const start = must(await D.M.layer.openLayer(D.ring, world));
+    const newer = must(await D.M.save.commit(start, { what: 'two numbers', write: [{ kind: 'orbis-world', data: { ...start.world.data, next: { ...start.world.data.next, tower: start.world.data.next.tower + 2 } } }] }));
+    must(await D.M.layer.openLayer(D.ring, world));
+    await pause(50);
+    const files = new Map(l.files);
+    const back = async () => { restore(world, s, false); for (const [id, f] of files) l.files.set(id, f); for (const e of l.entries.values()) e.at = service.now(); };
+    await back();
+    const again = async (P = null) => { const T2 = P ?? await tab('older'); return { T2, layer: must(await T2.layer.openLayer(ringOf(T2, 'anna'), world)) }; };
+    const { T2, layer: old } = await again(await (async () => (await signedIn('older', 'anna')).M)());
+    check('1 an older state from the service: named, only to learn with, from the newer copy', [codes(old.faults), old.writes, old.older, old.world.data.state === newer.world.data.state, old.world.data.next, old.regions.size, M.faultText(old.faults[0]).length > 60],
+      [['olderState'], false, true, true, newer.world.data.next, newer.regions.size, true]);
+    check('1 … nothing is saved on it, with words of its own', [why(await T2.save.commit(old, { what: 'x', write: [], despite: true })), why(await T2.save.takeBack(old))], ['olderState', 'olderState']);
+    check('1 … and it stays so: the newer copy is not written over', codes((await again((await signedIn('older', 'anna')).M)).layer.faults), ['olderState']);
+    /* As a restored database really is: its entries have the times of then, so nothing in them is newer than the last visit of this device. */
+    const truly = () => { l.entries = new Map(s.entries); };
+    truly();
+    check('1 … also when the entries have their old times, as in a restored database', codes((await again((await signedIn('older', 'anna')).M)).layer.faults), ['olderState']);
+    /* A device that never saw the newer one writes on it: the same version, another content. */
+    const O = await signedIn('never-saw', 'anna');
+    must(await O.M.save.commit(must(await O.M.layer.openLayer(O.ring, world)), { what: 'other', write: [] }));
+    check('1 … also when somebody wrote on the older state meanwhile', codes((await again((await signedIn('older', 'anna')).M)).layer.faults), ['olderState']);
+    restore(world, s);
+  }
+
+  {
+    /* D84: SOMEBODY DECIDES to go on with what the service has. Two devices of the author and one of a person who only reads saw the newer state. */
+    const s = snapshot(world), l = stored(world), area = service.areas.get(l.area);
+    const D = await signedIn('decide', 'anna');
+    const start = must(await D.M.layer.openLayer(D.ring, world)), had = [...start.skeleton.values()].flat();
+    await pause();
+    const newer = must(await D.M.save.commit(start, regionChange(M, start, [1, 2, 3, 4, 5, 6], 'lost')));
+    await pause();
+    for (const device of ['decide', 'follows', 'waits']) { const X = await signedIn(device, 'anna'); must(await X.M.layer.openLayer(X.ring, world)); }
+    await pause(50);
+    const files = new Map(l.files);
+    l.entries = new Map(s.entries);
+    for (const [id, f] of files) l.files.set(id, f);
+    const open = async (device) => { const X = await signedIn(device, 'anna'); return { ...X, layer: must(await X.M.layer.openLayer(X.ring, world)) }; };
+
+    const A = await open('decide');
+    const gone = await A.M.lost.whatIsLost(A.layer);
+    check('D84 what only this device still has: towers, their questions, the region that says something else', [gone.towers, gone.questions > 0, gone.regions, gone.atLeast], [6 - had.length, true, 1, false]);
+    const copy = await A.M.lost.newerCopy({ layers: [A.layer], top: A.layer, cut: null, faults: [] }, A.layer);
+    check('D84 … and as documents of the import, whole', [copy.documents.map((d) => d.format), copy.documents[1].towers.length, copy.missing], [['recreatio/orbis-world', 'recreatio/orbis-region'], 6, []]);
+    const onDisk = () => [...globalThis.__disks.get('decide')].filter(([k]) => !k.includes('orbis-layer:')).length, disk = onDisk(), writes = service.writes;
+    await A.M.older.takeService(A.layer.access, A.layer.behind);
+    check('D84 taking the state of the service writes nothing there and touches nothing else here', [service.writes, onDisk()], [writes, disk]);
+    const B = await open('decide');
+    check('D84 … then it is the world as the service has it, to be saved again', [codes(B.layer.faults), B.layer.older, B.layer.writes, B.layer.world.data.state, [...B.layer.skeleton.values()].flat().length], [[], false, true, start.world.data.state, had.length]);
+    check('D84 … also at the next opening', codes((await open('decide')).layer.faults), []);
+    check('D84 the numbers given out in the lost state are kept, and an import begins above them', [B.layer.floor, B.layer.world.data.next], [{ state: newer.world.data.state, next: newer.world.data.next }, newer.world.data.next]);
+    const saved = must(await B.M.save.commit(B.layer, { what: 'after', write: [] }));
+    check('D84 no number twice: the next save lies above both, the state too', [saved.world.data.next, saved.world.data.state, saved.world.data.restored, saved.imports[0].data.to, saved.floor], [newer.world.data.next, newer.world.data.state + 1, newer.world.data.state, newer.world.data.state + 1, undefined]);
+    check('D84 … and it can be taken back, without the numbers coming back', await (async () => { const back = must(await B.M.save.takeBack(saved)); return [back.world.data.next, back.world.data.state, back.world.data.restored]; })(), [newer.world.data.next, newer.world.data.state + 2, newer.world.data.state]);
+    const F = await open('follows');
+    check('D84 another device that saw the lost state follows by itself', [codes(F.layer.faults), F.layer.writes, F.layer.world.data.state, [...F.layer.skeleton.values()].flat().length], [[], true, newer.world.data.state + 2, had.length]);
+    /* The same on the device of somebody who only reads. */
+    l.entries = new Map(s.entries);
+    const write = area.write;
+    area.write = [];
+    const R = await open('waits');
+    check('D84 who only reads learns on with the newer copy', [codes(R.layer.faults), R.layer.access.writes, R.layer.world.data.state], [['olderState'], false, newer.world.data.state]);
+    await R.M.older.takeService(R.layer.access, R.layer.behind);
+    check('D84 … or goes on with the state of the service', await (async () => { const X = await open('waits'); return [codes(X.layer.faults), X.layer.world.data.state]; })(), [[], start.world.data.state]);
+    area.write = write;
+    restore(world, s);
+  }
+
+  {
+    /* D84, review: THE SERVICE WENT ON before somebody decided. The PC saw the lost state 2, a phone never did and saved more on the backup. */
+    const s = snapshot(world), l = stored(world), area = service.areas.get(l.area), writers = area.write;
+    const open = async (device) => { const X = await signedIn(device, 'anna'); const layer = must(await X.M.layer.openLayer(X.ring, world)); await pause(20); return { ...X, layer }; };
+    const reading = async (device) => { area.write = []; const X = await open(device); area.write = writers; return X; };
+    const save = async (X, what, tower = 0) => { const { next } = X.layer.world.data; return must(await X.M.save.commit(X.layer, { what, write: [{ kind: 'orbis-world', data: { ...X.layer.world.data, next: { ...next, tower: next.tower + tower } } }] })); };
+    const back = () => { const files = new Map(l.files); l.entries = new Map(s.entries); for (const [id, f] of files) l.files.set(id, f); };
+    const decide = async (device, what) => { const X = await open(device); if (X.layer.older) await X.M.older.takeService(X.layer.access, X.layer.behind); const Y = await open(device); Y.layer = await save(Y, what, 1); return Y; };
+    const said = async (device) => codes((await open(device)).layer.faults);
+
+    await save(await open('r-pc'), 'lost', 2);
+    await open('r-pc');
+    back();
+    const first = await save(await open('r-phone'), 'phone 1', 1);
+    await reading('r-pupil');
+    await save(await open('r-phone'), 'phone 2', 1); await save(await open('r-phone'), 'phone 3', 1);
+    await open('r-phone');
+    check('D84 the one who saw the lost state is told, although the service has counted on', await said('r-pc'), ['olderState']);
+    const done = await decide('r-pc', 'decided');
+    check('D84 after the decision nobody is told of an older state: not the one who decided, not the one who saved in between, not a pupil', [await said('r-pc'), await said('r-phone'), codes((await reading('r-pupil')).layer.faults)], [[], [], []]);
+    check('D84 … and each of them has what was decided', [(await open('r-phone')).layer.world.data.state, (await reading('r-pupil')).layer.world.data.state, first.world.data.state < done.layer.world.data.state], [done.layer.world.data.state, done.layer.world.data.state, true]);
+
+    /* Three authors with different lost states: each saw one more than the one before. Whoever decides knows only what they saw. */
+    restore(world, s);
+    await pause(20);
+    for (const device of ['r-one', 'r-two', 'r-three']) await save(await open(device), device, 3);
+    const top = (await open('r-three')).layer.world.data;
+    back();
+    await decide('r-one', 'one decides'); await decide('r-one', 'and saves'); await decide('r-one', 'and saves'); await decide('r-one', 'and saves');
+    check('D84 two authors with different lost states: the second is told although the first saved often', [await said('r-one'), await said('r-two')], [[], ['olderState']]);
+    await decide('r-two', 'two decides');
+    check('D84 … and a third, whose lost state nobody knew', [await said('r-one'), await said('r-two'), await said('r-three')], [[], [], ['olderState']]);
+    const end = await decide('r-three', 'three decides');
+    check('D84 … after that all are quiet, and no number was given twice', [await said('r-one'), await said('r-two'), await said('r-three'), end.layer.world.data.next.tower > top.next.tower, end.layer.world.data.state > top.state], [[], [], [], true, true]);
+    restore(world, s);
+  }
+
+  {
+    /* D84, review: A REFUSAL IN PASSING (signed out, a fault of the service) is no „no", and a copy that knows more never goes by itself. */
+    const s = snapshot(world), l = stored(world), area = service.areas.get(l.area), readers = area.read;
+    const open = async (device) => { const X = await signedIn(device, 'anna'); const got = await X.M.layer.openLayer(X.ring, world); await pause(20); return { ...X, got, layer: got.layer }; };
+    const onDisk = (device) => [...globalThis.__disks.get(device).keys()].filter((k) => k.includes(`orbis-layer:${world}`)).length > 0;
+    const P = await open('p-newer');
+    const made = must(await P.M.save.commit(P.layer, regionChange(P.M, P.layer, [1, 2, 3, 4], 'gone')));
+    for (const device of ['p-newer', 'p-floor']) await open(device);
+    await open('p-plain');
+    const files = new Map(l.files); l.entries = new Map(s.entries); for (const [id, f] of files) l.files.set(id, f);
+    const F = await open('p-floor'); await F.M.older.takeService(F.layer.access, F.layer.behind); await pause(20);
+    await open('p-newer');
+    for (const [status, code] of [[401, 'signedOut'], [500, 'refused']]) for (const at of ['/workspace/libraries', '/entries']) {
+      service.refuse = (_m, p) => (p.endsWith(at) ? status : 0);
+      const said = [await open('p-newer'), await open('p-floor')].map((X) => X.got.fault?.code);
+      service.refuse = null;
+      const [N, G] = [await open('p-newer'), await open('p-floor')];
+      check(`D84 ${status} from ${at}: named as passing, the newer copy and the numbers stay`, [said, N.layer?.older, N.layer?.world.data.state, G.layer?.floor?.state, N.M.faultText({ code, library: world }).length > 20], [[code, code], true, made.world.data.state, made.world.data.state, true]);
+    }
+    /* A real no: the area is not theirs any more. */
+    area.read = [];
+    const no = [await open('p-plain'), await open('p-newer'), await open('p-floor')].map((X) => X.got.fault?.code);
+    check('D84 no access any more: an ordinary copy goes, one that knows more stays sealed here and shows nothing', [no, ['p-plain', 'p-newer', 'p-floor'].map(onDisk), await P.M.lost.onlyHere(P.ring, world)], [['noAccess', 'noAccess', 'noAccess'], [false, true, true], null]);
+    area.read = readers;
+    /* The world itself is not there, its area is: made after the backup, or deleted. */
+    const before = await open('p-plain');
+    await seen(before.M, before.ring, world); await pause(20);
+    service.libraries.delete(world);
+    const O = await open('p-plain');
+    const here = await O.M.lost.onlyHere(O.ring, world);
+    const docs = here === null ? null : await O.M.lost.newerCopy(here.stack, here.layer);
+    check('D84 a world the service does not have: its copy stays and can be taken out as documents', [O.got.fault?.code, onDisk('p-plain'), docs?.documents.map((d) => d.format), docs?.missing], ['noAccess', true, ['recreatio/orbis-world', 'recreatio/orbis-region'], []]);
+    check('D84 … and it is named in the list, for who may write there', (await O.M.lost.leftHere(O.ring, [], [l.area])).map((x) => [x.library === world, x.name]), [[true, 'Optyka']]);
+    check('D84 … not while the service has it, nor to others', [await O.M.lost.leftHere(O.ring, [world], [l.area]), await O.M.lost.leftHere(O.ring, [], [])], [[], []]);
+    service.refuse = (_m, p) => (p.startsWith('/workspace/lib') || p.startsWith('/library') ? 500 : 0);
+    check('D84 … and nothing is said of it while the service cannot answer', await (await open('p-plain')).M.lost.onlyHere(ring, world), null);
+    service.refuse = null;
+    service.libraries.set(world, l);
     restore(world, s);
   }
 
@@ -487,8 +644,16 @@ try {
     const change = two(l);
     l = must(await M.save.commit(l, { ...change, write: [...change.write, { kind: 'orbis-region', id: extra, data: { v: 1, over: { region: `${randomUUID()}:4` }, towers: 0, packs: [], uses: [] } }] }));
     l = must(await M.save.commit(l, { ...regionChange(M, l, [1, 2], 'three'), remove: [extra] }));
+    await pause(50);
+    const copied = () => { const n = (globalThis.__copied ?? []).length; globalThis.__copied = []; return n; };
+    check('3 every save of a member lets the copies for the AI link be made anew', (globalThis.__copied ?? []).slice(-2), [`${HOME.anna} ${world}`, `${HOME.anna} ${world}`]);
+    copied();
+    globalThis.__copyFails = true;
     check('3 three saves', [l.world.data.state, l.imports.length, l.regions.size], [3, 3, 1]);
     l = must(await M.save.takeBack(l));
+    await pause(20);
+    globalThis.__copyFails = false;
+    check('3 … taking back too, and a failure there does not touch the save', copied(), 1);
     let now = await seen(M, ring, world);
     check('3 the last one taken back: content and removed entries are there again, the state counts on', [now.state, now.text.length, now.text[0], now.next, now.inner, l.regions.size, now.faults], [4, 4, 'Light two', 5, 40, 2, []]);
     l = must(await M.save.takeBack(l));
@@ -725,6 +890,106 @@ try {
     check('6 … and there on every device', [...free.answers.keys()].every((id) => p.answers.has(id)), true);
   }
 
+  {
+    /* Two tabs of a browser without an account write at the same moment; and a tab that dies without a word. */
+    service.as = null;
+    const here = { kind: 'local', id: 'browser' };
+    const tabs = [await tab('two-tabs'), await tab('two-tabs')];
+    const both = await Promise.all(tabs.map((F) => open(F, low.library, [low.library], here)));
+    const ids = [];
+    for (let round = 0; round < 5; round += 1) {
+      both.forEach((l, i) => { ids.push(l.answer(say(low.library, 1, { at: at + 10 * round + i })).id); });
+      ids.push(both[round % 2].win({ tower: `${low.library}:1`, at: at + round, level: 1, by: 'moment', holds: at }).id);
+      await Promise.all(both.map((l) => l.flush()));
+    }
+    const all = async () => { const l = await open(await tab('two-tabs'), low.library, [low.library], here); return [...l.answers.keys(), ...l.wins.keys()].sort(); };
+    check('6 two tabs without an account at the same moment: every answer and win of both stays', await all(), [...ids].sort());
+    ids.push(both[0].answer(say(low.library, 1, { at: at + 900 })).id);
+    await pause(20);
+    check('6 an answer is there after a crash right behind it, although nothing was sent or bundled', [await all(), (await tabs[1].learner.learnedHere())[0].answers], [[...ids].sort(), 11]);
+    /* Taken along while the other tab learns on: nothing falls between. */
+    service.as = 'anna';
+    const from = service.batches.length;
+    ids.push(both[1].answer(say(low.library, 1, { at: at + 901 })).id);
+    await Promise.all([tabs[0].learner.adoptHere(holder), both[1].flush(), (async () => { await null; await null; ids.push(both[1].answer(say(low.library, 1, { at: at + 902 })).id); await both[1].flush(); })()]);
+    await tabs[0].learner.adoptHere(holder);
+    const arrived = new Set();
+    for (const b of service.batches.slice(from)) { const body = JSON.parse(await T.openText(await unwrap(b), T.aad('cogita', 'learn_batch', b.batchId, T.Field.LearnBatch, 1), T.fromBase64Url(b.sealed))); for (const x of [...body.answers, ...body.wins]) arrived.add(x.id); }
+    check('6 taken along while another tab learns on: nothing falls between', [[...arrived].sort(), await tabs[0].learner.learnedHere()], [[...ids].sort(), []]);
+
+    /* Signed in: sealed on the device at once; after a crash the next opening finds and sends it, once. */
+    const C = await signedIn('anna-crash', 'anna');
+    const dying = await open(C.M, low.library, [low.library]);
+    const last = [dying.answer(say(low.library, 2)).id, dying.win({ tower: `${low.library}:2`, at, level: 1, by: 'arena', holds: at }).id];
+    await pause(60);
+    const sent = service.batches.length, disk = [...globalThis.__disks.get('anna-crash').entries()].filter(([k]) => k.startsWith('progress|orbis-now:'));
+    check('6 signed in: it lies here at once, sealed, and nothing was sent', [disk.length, disk.some(([, v]) => JSON.stringify(v).includes('?1')), sent - service.batches.length], [2, false, 0]);
+    const next = await open(await tab('anna-crash'), low.library, [low.library]);
+    check('6 … after a crash it counts and goes out', [last.every((id) => next.answers.has(id) || next.wins.has(id)), service.batches.length - sent, [...globalThis.__disks.get('anna-crash').keys()].some((k) => k.includes('orbis-now:'))], [true, 1, false]);
+  }
+
+  {
+    /* D84, review: WHAT WAS SENT BETWEEN THE BACKUP AND THE RESTORING lies only on this device any more. */
+    const own = await M.layer.createLayer(ring, HOME.anna, { ...NEW, handle: 'resend' });
+    const idsIn = async (batches) => (await Promise.all(batches.filter((b) => b.libraryId === own).map(async (b) => { const k = JSON.parse(await T.openText(await unwrap(b), T.aad('cogita', 'learn_batch', b.batchId, T.Field.LearnBatch, 1), T.fromBase64Url(b.sealed))); return [...k.answers, ...k.wins].map((x) => x.id); }))).flat().sort();
+    const learn = async (device, marks) => { const X = await signedIn(device, 'anna'); const l = new X.M.learner.OrbisLearner(own, [own], holder, marks); await l.load(); await l.flush(); return l; };
+    const close = async (l) => { await l.flush(); await l.keepCopies(); await pause(10); };
+    const notes = (device) => [...globalThis.__disks.get(device).keys()].filter((k) => k.startsWith(`progress|orbis-now:${own}`)).length;
+
+    let l = await learn('l-pc');
+    const early = l.answer(say(own, 1)).id; await close(l);
+    await close(await learn('l-pc'));
+    const backup = [...service.batches];
+    l = await learn('l-pc');
+    const late = [l.answer(say(own, 2)).id, l.answer(say(own, 3)).id, l.win({ tower: `${own}:1`, at, level: 1, by: 'arena', holds: at + DAY }).id];
+    await close(l);
+    const all = [early, ...late].sort();
+    service.batches = [...backup];
+    /* The world was found to be behind: that alone asks for everything once more. */
+    await close(await learn('l-pc', new Map([[own, 2]])));
+    check('6 answers and wins sent between the backup and the restoring are sent again, each once', await idsIn(service.batches), all);
+    let count = service.batches.length;
+    await close(await learn('l-pc', new Map([[own, 2]])));
+    check('6 … and only this one time', service.batches.length, count);
+    check('6 … another device then has them too', [...(await learn('l-other')).answers.keys()].sort(), all.filter((id) => id !== late[2]));
+
+    /* A world nobody changed since the backup shows nothing: the last known batch is missing. */
+    await close(await learn('l-pc'));
+    service.batches = [...backup];
+    l = await learn('l-pc');
+    check('6 … also when the world itself is not behind', await idsIn(service.batches), all);
+    await close(l);
+
+    /* What still waits here is not sent a second time beside it. */
+    l = await learn('l-pc'); service.off = true;
+    const waits = l.answer(say(own, 1)).id; await l.flush(); await l.keepCopies(); service.off = false;
+    service.batches = [...backup];
+    await close(await learn('l-pc', new Map([[own, 5]])));
+    check('6 … what waits on this device goes once', await idsIn(service.batches), [...all, waits].sort());
+
+    /* It cannot be laid down now: the next opening does it. */
+    await close(await learn('l-pc'));
+    service.batches = [...backup];
+    service.refuse = (m, p) => (p === '/workspace/areas' ? 500 : 0);
+    await close(await learn('l-pc'));
+    service.refuse = null;
+    const then = (await idsIn(service.batches)).length;
+    await close(await learn('l-pc'));
+    check('6 … and when it does not work now, the next opening does it', [then, await idsIn(service.batches)], [1, [...all, waits].sort()]);
+
+    /* The tab died after the batch was laid down, before its note went. */
+    const disk = globalThis.__disks.get('l-pc');
+    l = await learn('l-pc');
+    const twice = l.answer(say(own, 2)).id, noteOf = () => [...disk].find(([k]) => k.startsWith('progress|orbis-now:') && k.endsWith(twice));
+    for (let i = 0; i < 100 && noteOf() === undefined; i += 1) await pause(10);
+    const [noteKey, noteText] = noteOf();
+    await close(l);
+    disk.set(noteKey, noteText);
+    count = service.batches.length;
+    await close(await learn('l-pc'));
+    check('6 a note left behind by a crash goes with the next complete reading, and nothing is sent for it', [notes('l-pc'), service.batches.length], [0, count]);
+  }
+
   /* ══ 7. What was computed ═════════════════════════════════════════════════════════════════════════════════════════════ */
   {
     /* Dates without any order, to the second: the worst case for the size. */
@@ -735,6 +1000,11 @@ try {
     const groups = new Map(Array.from({ length: 300 }, (_, i) => [`${top.library}:${i}#1`, { own: curve(i), quick: curve(i + 1), slow: curve(i + 2), due: null, warn: at + 0.5, gone: at + i }]));
     const questions = new Map([[`${top.library}:1?1`, { direct: [`${top.library}:1#1`], mistakes: [], reach: [{ group: `${top.library}:2#1`, share: 0.5 }] }]]);
     const c = { stand: M.kept.stand(stack.layers), mark: pc.mark, at, towers, groups, questions };
+    /* Another device reached the same number with another save. */
+    const other = await signedIn('same-number', 'anna'), was = snapshot(top.library), then = must(await other.M.layer.openLayer(other.ring, top.library));
+    const [one, two] = [must(await other.M.save.commit(then, { what: 'a', write: [] })), await (async () => { restore(top.library, was); return must(await other.M.save.commit(must(await other.M.layer.openLayer(other.ring, top.library)), { what: 'b', write: [] })); })()];
+    restore(top.library, was);
+    check('7 the same number of a state is not the same state', [one.world.data.state === two.world.data.state, M.kept.stand([one]) === M.kept.stand([two]), M.kept.stand([one]) === M.kept.stand([{ library: one.library, world: { data: { state: one.world.data.state }, version: 1 } }])], [true, false, false]);
     const t0 = Date.now();
     const packed = await M.kept.pack(c);
     const back = await M.kept.unpack(packed);
@@ -756,6 +1026,7 @@ try {
 
   /* ══ 8. Offline and older services ════════════════════════════════════════════════════════════════════════════════════ */
   {
+    await M.stack.openStack(ring, top.library);
     await pause(50);
     service.off = true;
     const offM = await M.stack.openStack(ring, top.library);
@@ -764,7 +1035,24 @@ try {
     service.off = false;
     service.log.length = 0;
     await M.layer.openLayer(ring, top.library);
-    check('8 with the copy only the news is asked for', service.log.filter((l) => l.includes('/entries')).length, 1);
+    check('8 with the copy only the news is asked for, and two entries by name', service.log.filter((l) => l.includes('/entries')).length, 2);
+
+    /* D84 for a layer beneath, which Ben writes and Anna reads because everybody may: the opened world itself is as it was. */
+    const base = low.library, s = snapshot(base), D = await signedIn('author', 'ben');
+    const lower = must(await D.M.layer.openLayer(D.ring, base));
+    await pause();
+    const newer = must(await D.M.save.commit(lower, { what: 'x', write: [] }));
+    await pause();
+    const E = await signedIn('beneath', 'anna');
+    await E.M.stack.openStack(E.ring, top.library);
+    await pause();
+    stored(base).entries = new Map(s.entries);
+    const open = async () => { const X = await signedIn('beneath', 'anna'); return { X, stack: (await X.M.stack.openStack(X.ring, top.library)).stack }; };
+    const { X, stack } = await open(), old = stack.layers.find((l) => l.library === base);
+    check('D84 a layer beneath: said of it, not of the world above', [stack.layers.map((l) => [l.older, l.library === base]).filter(([o]) => o), stack.top.older, old.world.data.state], [[[true, true]], false, newer.world.data.state]);
+    await X.M.older.takeService(old.access, old.behind);
+    check('D84 … and decided for it alone', await (async () => { const { stack: now } = await open(); return [codes(now.faults), now.layers.find((l) => l.library === base).world.data.state]; })(), [[], lower.world.data.state]);
+    restore(base, s);
 
     service.age = 'old';
     const Old = await tab('old');

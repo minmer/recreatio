@@ -41,7 +41,7 @@ export const SEARCH_EVENT = 'recreatio:search';
 const PHONE_VIEWS: ReadonlySet<View> = new Set<View>(['sms', 'contacts', 'lamps']);
 
 const viewEntry = (v: View, t: T): SearchEntry => ({
-  id: `view:${v}`, label: t(v === 'learn' ? 'app.view.learnEarlier' : `app.view.${v}`), kind: t('shell.search.kind.view'), href: partPath(v),
+  id: `view:${v}`, label: t(v === 'learn' ? 'app.view.learnEarlier' : v === 'import' ? 'importPage.title' : `app.view.${v}`), kind: t('shell.search.kind.view'), href: partPath(v),
   ...(isPart(v) ? { hint: 'Cogita' } : {}) // i18n-ignore: name
 });
 

@@ -8,7 +8,7 @@ import type { RegionId, TowerId } from '../../core/types';
 import type { RegionLook, TowerLook } from '../../run/session';
 import type { Words } from '../../content/content';
 import { toScreen, toWorld, viewBox, type Cam, type Size } from './camera';
-import { coastOf, offCoast, towersIn, type MapIndex, type MapRegion } from './model';
+import { coastOf, needsOf, offCoast, regionBox, towersIn, type MapIndex, type MapRegion } from './model';
 
 /** The most towers of one picture. */
 export const MOST = 3500;
@@ -19,6 +19,14 @@ export const DOTS_FROM = 9;
 export const DISCS_FROM = 26;
 export const NAMES_FROM = 74;
 const MOST_NAMES = 140;
+/** With at most so many towers in the picture there is room: they are drawn large and named as far as names fit. */
+export const ROOMY = 60;
+/** From so many pixels between neighbours towers of a roomy picture are discs one can press. */
+const ROOMY_FROM = 12;
+const MOST_BEGIN = 3;
+/** A world of so few towers shows them at every zoom: from afar those of a region stand a little apart from their true places. */
+export const SMALL_WORLD = 24;
+const APART = 28;
 const MOST_REGION_LABELS = 60;
 
 export type Tier = 'land' | 'dots' | 'discs' | 'names';
@@ -55,7 +63,13 @@ export interface Frame {
   readonly labels: readonly RegionLabel[];
   /** Numbers into `index.ids`; empty from afar. */
   readonly towers: readonly number[];
+  /** Where the tower of this number stands on the screen (in a small world seen from afar not quite at its place). */
+  readonly on: (i: number) => [number, number];
+  readonly spread: number;
   readonly names: readonly TowerLabel[];
+  /** Towers to begin with (nothing missing, not yet won), at most three in sight, and one quiet caption. */
+  readonly begin: readonly TowerId[];
+  readonly caption: TowerLabel | null;
   /** A region too small for its name still says that it needs care: a mark in its middle. */
   readonly marks: readonly { readonly id: RegionId; readonly x: number; readonly y: number; readonly care: Care }[];
 }
@@ -70,6 +84,8 @@ export interface FrameDeps {
   readonly measure: (text: string, font: Font) => number;
   /** Parts of the picture labels keep free (buttons, the panel). */
   readonly keep?: readonly Rect[];
+  /** "You can begin here", in the person's language. */
+  readonly beginWords?: string;
 }
 
 export type Font = 'continent' | 'region' | 'question' | 'count' | 'tower';
@@ -134,16 +150,101 @@ export function tierOf(spacing: number): Tier {
   return spacing >= NAMES_FROM ? 'names' : spacing >= DISCS_FROM ? 'discs' : spacing >= DOTS_FROM ? 'dots' : 'land';
 }
 
+const OPENED = new WeakMap<MapIndex, { readonly s: number; readonly from: number; readonly at: [number, number][] }>();
+
+/**
+ * The towers of a small world seen from afar: each cluster opened from its middle by `spread`, then every tower kept visibly
+ * inside the land of its region and apart from the others (world units; numbers as in `index.ids`).
+ */
+function openUp(index: MapIndex, s: number, spread: number, openFrom: number): [number, number][] {
+  const regionOf = index.ids.map((id) => index.world.towers.get(id)!.region);
+  /* The land one sees: a subregion shows its own only once the region around it has opened. */
+  const seen = (id: RegionId): RegionId => {
+    for (let at = index.regions.get(id); at !== undefined && at.parent !== null; at = index.regions.get(at.parent)) {
+      if ((index.regions.get(at.parent)?.r ?? 0) * s >= openFrom) return at.id;
+      id = at.parent;
+    }
+    return id;
+  };
+  const out: [number, number][] = index.ids.map((_, i) => {
+    let mx = 0; let my = 0; let n = 0;
+    regionOf.forEach((r, k) => { if (r === regionOf[i]) { mx += index.xs[k]!; my += index.ys[k]!; n += 1; } });
+    return [mx / n + (index.xs[i]! - mx / n) * spread, my / n + (index.ys[i]! - my / n) * spread];
+  });
+  /* Each tower takes the free spot of its land nearest to where the opened cluster would put it. */
+  const apart = 25 / s;
+  const step = 3 / s;
+  const lands = new Map<RegionId, [number, number][]>();
+  const spotsOf = (id: RegionId): [number, number][] => {
+    let spots = lands.get(id);
+    if (spots !== undefined) return spots;
+    spots = [];
+    const region = index.regions.get(id)!;
+    /* The whole body of a tower on the land, a little of it left around. */
+    const inner = region.land.map((c) => { const { pad, wave } = coastOf(region, c.r, s); return { x: c.x, y: c.y, r: Math.max(0, c.r + pad - wave - 13 / s) }; });
+    const box = regionBox(region);
+    for (let x = box.x0; x <= box.x1; x += step) for (let y = box.y0; y <= box.y1; y += step) if (inner.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 <= c.r * c.r)) spots.push([x, y]);
+    lands.set(id, spots);
+    return spots;
+  };
+  const placed: [number, number][] = [];
+  out.forEach(([wx, wy], i) => {
+    let best: [number, number] = [wx, wy];
+    let least = Infinity;
+    let roomiest = -1;
+    for (const [x, y] of spotsOf(seen(regionOf[i]!))) {
+      let near = apart;
+      for (const [px, py] of placed) near = Math.min(near, Math.hypot(px - x, py - y));
+      const far = (x - wx) ** 2 + (y - wy) ** 2;
+      /* Room first (as much as `apart` asks), then nearness. */
+      if (near > roomiest + 1e-9 || (near >= roomiest - 1e-9 && far < least)) { roomiest = near; least = far; best = [x, y]; }
+    }
+    placed.push(best);
+  });
+  return placed;
+}
+
 export function frameOf(index: MapIndex, cam: Cam, size: Size, deps: FrameDeps): Frame {
   const spacing = GAP * cam.s;
+  const small = index.ids.length <= SMALL_WORLD;
+  /* How far a cluster is opened so that its towers can be told apart and pressed. */
+  const spread = small ? Math.min(4.5, Math.max(1, APART / spacing)) : 1;
+  let opened: [number, number][] | null = null;
+  if (spread !== 1) {
+    const had = OPENED.get(index);
+    const from = Math.max(120, Math.min(size.w, size.h) * 0.3);
+    if (had !== undefined && had.s === cam.s && had.from === from) opened = had.at;
+    else OPENED.set(index, { s: cam.s, from, at: opened = openUp(index, cam.s, spread, from) });
+  }
+  const on = (i: number): [number, number] => {
+    const [x, y] = opened?.[i] ?? [index.xs[i]!, index.ys[i]!];
+    return toScreen(cam, size, x, y);
+  };
   const short = deps.short ?? String;
-  const radius = Math.min(21, Math.max(2.5, spacing * (spacing < DISCS_FROM ? 0.24 : 0.22)));
+  let radius = Math.min(21, Math.max(2.5, spacing * (spacing < DISCS_FROM ? 0.24 : 0.22)));
   let tier = tierOf(spacing);
   const box = viewBox(cam, size, 40);
   let towers: number[] = [];
-  if (tier !== 'land') {
+  if (small) towers = [...index.ids.keys()];
+  else if (tier !== 'land') {
     const found = towersIn(index, box, MOST);
     if (found === null) tier = 'land'; else towers = found;
+  }
+  /* Few towers: drawn so large that one sees they can be pressed. */
+  const roomy = towers.length > 0 && towers.length <= ROOMY && spacing * spread >= ROOMY_FROM;
+  if (roomy) {
+    /* 24 px across wherever neighbours leave the room (the tap reaches 44 px anyway, `MapCanvas`). */
+    radius = Math.min(21, Math.max(Math.min(12, spacing * spread * 0.55), spacing * spread * 0.22));
+    if (tier === 'dots' || (small && tier === 'land')) tier = 'discs';
+  }
+  /* The towers in sight, nearest the middle first. */
+  const near: { id: TowerId; x: number; y: number; far: number }[] = [];
+  if (tier === 'discs' || tier === 'names') {
+    for (const i of towers) {
+      const [x, y] = on(i);
+      if (x > -20 && x < size.w + 20 && y > -20 && y < size.h + 20) near.push({ id: index.ids[i]!, x, y, far: (x - size.w / 2) ** 2 + (y - size.h / 2) ** 2 });
+    }
+    near.sort((a, b) => a.far - b.far);
   }
 
   const lands: MapRegion[] = [];
@@ -166,6 +267,44 @@ export function frameOf(index: MapIndex, cam: Cam, size: Size, deps: FrameDeps):
   labelled.sort((a, b) => Number(a.quiet) - Number(b.quiet) || a.region.depth - b.region.depth || b.big - a.big);
   const taken = new Taken();
   for (const r of deps.keep ?? []) taken.take(r);
+  if (tier !== 'land') {
+    const half = radius + (tier === 'dots' ? 0 : 3);
+    for (const i of towers) {
+      const [x, y] = on(i);
+      taken.take({ x: x - half, y: y - half, w: half * 2, h: half * 2 });
+    }
+  }
+  /* Where to begin: not yet won, nothing missing; first what needs nothing, each in another region if there are so many. */
+  const begin: TowerId[] = [];
+  let caption: TowerLabel | null = null;
+  if (near.length > 0 && near.length <= 300) {
+    const won = (id: TowerId): boolean => deps.look(id).level >= 1;
+    const open = near.filter((t) => t.x >= 0 && t.x <= size.w && t.y >= 0 && t.y <= size.h && deps.look(t.id).level === 0)
+      .map((t) => ({ ...t, needs: needsOf(index, t.id, won) })).filter((t) => t.needs.missing.length === 0);
+    open.sort((a, b) => a.needs.chosen.length - b.needs.chosen.length || a.far - b.far);
+    const regions = new Set<RegionId>();
+    const chosen = [...open.filter((t) => { const at = index.world.towers.get(t.id)!.region; if (regions.has(at)) return false; regions.add(at); return true; }), ...open];
+    for (const t of chosen) if (begin.length < MOST_BEGIN && !begin.includes(t.id)) begin.push(t.id);
+    const text = deps.beginWords ?? '';
+    for (const id of text === '' ? [] : begin) {
+      const t = near.find((o) => o.id === id)!;
+      const w = deps.measure(text, 'tower') + 18;
+      /* Right at its tower: above, below or beside it, so that nobody doubts which one is meant. */
+      const held = (x: number): number => Math.min(size.w - w / 2 - 4, Math.max(w / 2 + 4, x));
+      const spot = [
+        ...[t.y - radius - 30, t.y + radius + 8].flatMap((y) => [0, 1, -1, 0.5, -0.5].map((side) => ({ x: held(t.x + side * (w / 2 - 10)), y }))),
+        ...[1, -1].map((side) => ({ x: held(t.x + side * (radius + 8 + w / 2)), y: t.y - 10 })),
+        /* A row further off, still straight above or below. */
+        ...[t.y - radius - 46, t.y + radius + 24].flatMap((y) => [0, 0.5, -0.5].map((side) => ({ x: held(t.x + side * (w / 2 - 10)), y })))
+      ].find((p) => p.y >= 2 && p.y + 20 <= size.h - 2 && taken.free({ x: p.x - w / 2, y: p.y, w, h: 20 }));
+      if (spot === undefined) continue;
+      const rect = { x: spot.x - w / 2, y: spot.y, w, h: 20 };
+      taken.take(rect);
+      caption = { id, x: spot.x, y: rect.y + 10.5, text, box: rect };
+      break;
+    }
+  }
+
   const labels: RegionLabel[] = [];
   /* The coasts a name must keep off: only those near the picture. */
   const coasts = lands;
@@ -180,8 +319,8 @@ export function frameOf(index: MapIndex, cam: Cam, size: Size, deps: FrameDeps):
     let placed = false;
     const title = deps.words(of.title);
     if (title !== '' && labels.length < MOST_REGION_LABELS && big >= (quiet ? 60 : 24)) {
-      const width = Math.min(240, Math.max(110, big * 2.1), size.w - 24);
-      const text = shorten(title, width, m(font));
+      const width = Math.min(240, Math.max(110, big * (quiet || tier !== 'land' ? 1.45 : 2.1)), size.w - 24);
+      const text = shorten(title, Math.max(width, Math.min(160, deps.measure(title, font))), m(font));
       const count = !quiet && care === null && look.towers > 0 ? `${short(look.won)} / ${short(look.towers)}` : null;
       const wanted = !quiet && big >= 58 ? wrap(deps.words(of.question), width, 2, m('question')) : [];
       /* The whole block, then without the question, then the name alone. */
@@ -190,30 +329,43 @@ export function frameOf(index: MapIndex, cam: Cam, size: Size, deps: FrameDeps):
         const second = extra ? (care !== null ? careWidth(care, m('count'), short) : count !== null ? deps.measure(count, 'count') : 0) : 0;
         const w = Math.max(deps.measure(text, font), second, ...question.map(m('question'))) + 8;
         const h = FONT[font].size * 1.35 + question.length * FONT.question.size * 1.3 + (second > 0 ? 20 : 0);
-        /* Where towers are shown, the name stands at the top of its land and leaves them free. */
-        const high = !quiet && tier !== 'land' && big >= 110;
+        /* Where towers are shown, the name looks for a free place in its land, from the top down; over the coast it may stand on the water. */
+        const inside = quiet || tier !== 'land';
         const within = (v: number): number => Math.min(size.w - w / 2 - 6, Math.max(w / 2 + 6, v));
         const places: [number, number][] = [];
-        if (quiet || high) {
-          /* The top of the land lies above its highest circle: the name over that point, or a little further in. */
+        if (inside) {
+          /* The top of the land lies above its highest circle. */
           let top = region.land[0]!;
           for (const c of region.land) if (c.y - c.r < top.y - top.r) top = c;
           const { pad, wave } = coastOf(region, top.r, cam.s);
           const [tx, ty] = toScreen(cam, size, top.x, top.y - top.r - pad - wave);
           if (quiet && ty - h - 4 >= 2) places.push([within(tx), ty - h - 4]);
           /* While one is inside the land, the name is held at the top of the picture. */
-          const last = Math.min(size.h - h - 8, sy + big * (quiet ? 0.5 : -0.1) - h / 2);
-          for (let y = Math.max(8, ty + 6); y <= last && places.length < 24; y += 6) places.push([within(quiet ? tx : sx), y], [within(sx), y]);
-        }
-        if (!quiet) {
+          const last = Math.min(size.h - h - 8, sy + big - h);
+          const step = Math.max(6, (last - Math.max(8, ty + 6)) / 30);
+          for (let y = Math.max(8, ty + 6); y <= last; y += step) {
+            for (const x of [tx, sx, sx - big * 0.35, sx + big * 0.35]) places.push([within(x), y]);
+          }
+          /* No room in the land (towers, a narrow screen): just off it, above or below, on the water. */
+          let low = region.land[0]!;
+          for (const c of region.land) if (c.y + c.r > low.y + low.r) low = c;
+          const under = coastOf(region, low.r, cam.s);
+          const [bx, by] = toScreen(cam, size, low.x, low.y + low.r + under.pad + under.wave);
+          /* Far off only the bare name goes, when nothing fuller found room nearby. */
+          const bare = question.length === 0 && !extra && region.depth === 0;
+          for (const gap of bare ? [4, 22, 40] : [4]) for (const x of [tx, sx, sx - big * 0.6, sx + big * 0.6]) places.push([within(x), ty - h - gap]);
+          for (const gap of bare ? [4, 22, 40, 60] : [4]) for (const x of [bx, sx + big, sx, sx - big * 0.6, sx + big * 0.6]) places.push([within(x), by + gap]);
+        } else {
           const x = within(sx);
           if (Math.abs(x - sx) <= Math.max(40, big)) for (const shift of [0, -h * 0.8, h * 0.8]) places.push([x, sy - h / 2 + shift]);
         }
+        let asked = 0;
         for (const [x, y] of places) {
           const rect = { x: x - w / 2, y, w, h };
           if (y < 2 || y + h > size.h - 2 || !taken.free(rect)) continue;
           /* A name at the edge of its land never lies across a coastline. */
-          if (quiet || (high && y < sy - h / 2)) {
+          if (inside) {
+            if ((asked += 1) > 40) break;
             const [x0, y0] = toWorld(cam, size, rect.x, rect.y);
             const [x1, y1] = toWorld(cam, size, rect.x + w, rect.y + h);
             if (!offCoast(coasts, { x0, y0, x1, y1 }, cam.s, 3 / cam.s)) continue;
@@ -234,25 +386,22 @@ export function frameOf(index: MapIndex, cam: Cam, size: Size, deps: FrameDeps):
   }
 
   const names: TowerLabel[] = [];
-  if (tier === 'names') {
-    const width = Math.min(150, spacing * 1.15);
-    const near: { i: number; x: number; y: number; far: number }[] = [];
-    for (const i of towers) {
-      const [x, y] = toScreen(cam, size, index.xs[i]!, index.ys[i]!);
-      if (x > -20 && x < size.w + 20 && y > -20 && y < size.h) near.push({ i, x, y, far: (x - size.w / 2) ** 2 + (y - size.h / 2) ** 2 });
-    }
-    near.sort((a, b) => a.far - b.far);
-    for (const t of near) taken.take({ x: t.x - radius, y: t.y - radius, w: radius * 2, h: radius * 2 });
+  if (tier === 'names' || (tier === 'discs' && radius >= 9 && near.length <= ROOMY * 2)) {
+    const width = Math.min(150, Math.max(92, spacing * spread * 1.15));
     for (const t of near) {
       if (names.length >= MOST_NAMES) break;
-      const id = index.ids[t.i]!;
-      const text = shorten(deps.words(index.world.towers.get(id)!.title), width, (s) => deps.measure(s, 'tower'));
+      const text = shorten(deps.words(index.world.towers.get(t.id)!.title), width, (s) => deps.measure(s, 'tower'));
       const w = deps.measure(text, 'tower') + 6;
-      const rect = { x: t.x - w / 2, y: t.y + radius + 5, w, h: 16 };
-      if (!taken.free(rect)) continue;
-      taken.take(rect);
-      names.push({ id, x: t.x, y: rect.y, text, box: rect });
+      /* Below the tower; if that is taken, above it, else beside it. */
+      const aside = radius + 5 + w / 2;
+      for (const [x, y] of [[t.x, t.y + radius + 5], [t.x, t.y - radius - 21], [t.x + aside, t.y - 8], [t.x - aside, t.y - 8]] as const) {
+        const rect = { x: x - w / 2, y, w, h: 16 };
+        if (rect.x < 2 || rect.x + w > size.w - 2 || rect.y < 2 || rect.y + 16 > size.h - 2 || !taken.free(rect)) continue;
+        taken.take(rect);
+        names.push({ id: t.id, x, y, text, box: rect });
+        break;
+      }
     }
   }
-  return { tier, spacing, radius, lands, labels, towers, names, marks };
+  return { tier, spacing, radius, lands, labels, towers, on, spread, names, begin, caption, marks };
 }

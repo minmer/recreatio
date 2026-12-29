@@ -1,0 +1,27 @@
+/* THE ONE IMPORT PAGE. Nothing here moves; the save button uses M6 (ui/WorkButton). */
+.imp { display: grid; gap: var(--wk-space-3); }
+.imp > * { min-width: 0; }
+.imp-box, .imp-orbis, .imp-preview, .imp-found { display: grid; gap: var(--wk-space-3); }
+.imp-box { padding: var(--wk-space-4); }
+.imp-box > *, .imp-orbis > *, .imp-preview > *, .imp-found > * { margin: 0; min-width: 0; }
+.imp-drop.is-over { outline: 3px dashed var(--wk-accent); outline-offset: -6px; }
+.imp textarea { width: 100%; box-sizing: border-box; }
+.imp select { max-width: 100%; min-height: 2.75rem; }
+.imp .wk-btn { min-height: 2.75rem; }
+.imp summary { display: list-item; box-sizing: border-box; min-height: 2.75rem; padding-block: 0.65rem; cursor: pointer; }
+.imp-tap { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; }
+.imp-main { justify-content: center; }
+.imp-docs, .imp-summary { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); }
+.imp ul { overflow-wrap: anywhere; }
+.imp-errors { display: grid; gap: var(--wk-space-2); }
+.imp-errors > * { margin: 0; }
+.imp-problem { border-left: 4px solid var(--wk-danger, oklch(0.6 0.19 27)); padding: var(--wk-space-2) var(--wk-space-3); background: var(--wk-surface); overflow-wrap: anywhere; }
+.imp-problem dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--wk-space-1) var(--wk-space-3); margin: 0; }
+.imp-problem dt { font-weight: 600; color: var(--wk-muted); }
+.imp-problem dd { margin: 0; }
+@media (max-width: 26rem) { .imp-problem dl { grid-template-columns: minmax(0, 1fr); } .imp .imp-main { width: 100%; } }
+.imp-held { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
+.imp small { color: var(--wk-muted); }
+.imp-steps { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--wk-space-1); }
+.imp-step { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--wk-space-2); width: 100%; min-height: 2.75rem; padding: var(--wk-space-1) var(--wk-space-2); background: none; border: 1px solid transparent; border-radius: var(--wk-radius); font: inherit; color: var(--wk-ink); text-align: left; cursor: pointer; }
+.imp-step[aria-current] { border-color: var(--wk-accent); font-weight: 600; }

@@ -1,0 +1,397 @@
+{
+  "format": "recreatio.cogita.schema",
+  "version": 1,
+  "name": "Lexicon: term, person, place, event, thought",
+  "kinds": [
+    {
+      "ref": "@lexicon/term",
+      "name": "Lexicon: term",
+      "label": "{name}",
+      "tells": "field",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "line",
+          "role": "name",
+          "says": "The word or name itself, in its basic form."
+        },
+        {
+          "key": "definition",
+          "label": "Definition",
+          "type": "text",
+          "role": "definition",
+          "says": "Short and exact, two or three sentences at most. It holds everywhere: no lesson, no course, no chapter is mentioned. A long explanation belongs to a tower of Orbis."
+        },
+        {
+          "key": "forms",
+          "label": "Other forms",
+          "type": "line",
+          "multi": true,
+          "role": "forms",
+          "says": "Other spellings, abbreviations and forms, one per line."
+        },
+        {
+          "key": "field",
+          "label": "Field",
+          "type": "line",
+          "says": "Where the word is used in this sense, e.g. physics, law, liturgy. Tells words that look the same apart."
+        },
+        {
+          "key": "broader",
+          "label": "Broader term",
+          "type": "ref",
+          "to": [
+            "@lexicon/term"
+          ],
+          "inverse": "Narrower terms",
+          "says": "The more general term this one belongs to."
+        },
+        {
+          "key": "related",
+          "label": "Related to",
+          "type": "ref",
+          "multi": true,
+          "symmetric": true,
+          "to": [
+            "@lexicon/term"
+          ],
+          "says": "Entries worth knowing beside this one."
+        },
+        {
+          "key": "sources",
+          "label": "Sources",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "says": "Works or quotes of the Bibliotheca, each with its exact place."
+        }
+      ]
+    },
+    {
+      "ref": "@lexicon/person",
+      "name": "Lexicon: person",
+      "label": "{name}",
+      "tells": "definition",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "line",
+          "role": "name",
+          "says": "The word or name itself, in its basic form."
+        },
+        {
+          "key": "definition",
+          "label": "Who it is",
+          "type": "text",
+          "role": "definition",
+          "says": "Two or three sentences at most: who this is and what the person is known for. True everywhere, also outside any course."
+        },
+        {
+          "key": "forms",
+          "label": "Other forms",
+          "type": "line",
+          "multi": true,
+          "role": "forms",
+          "says": "Other spellings, abbreviations and forms, one per line."
+        },
+        {
+          "key": "born",
+          "label": "Born",
+          "type": "date",
+          "uncertain": true,
+          "says": "A year, a month or a day; also uncertain."
+        },
+        {
+          "key": "died",
+          "label": "Died",
+          "type": "date",
+          "uncertain": true,
+          "says": "A year, a month or a day; also uncertain."
+        },
+        {
+          "key": "related",
+          "label": "Related to",
+          "type": "ref",
+          "multi": true,
+          "symmetric": true,
+          "says": "Entries worth knowing beside this one."
+        },
+        {
+          "key": "sources",
+          "label": "Sources",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "says": "Works or quotes of the Bibliotheca, each with its exact place."
+        }
+      ]
+    },
+    {
+      "ref": "@lexicon/place",
+      "name": "Lexicon: place",
+      "label": "{name}",
+      "tells": "definition",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "line",
+          "role": "name",
+          "says": "The word or name itself, in its basic form."
+        },
+        {
+          "key": "definition",
+          "label": "What it is",
+          "type": "text",
+          "role": "definition",
+          "says": "Two or three sentences at most: what this place is and why it matters. True everywhere, also outside any course."
+        },
+        {
+          "key": "forms",
+          "label": "Other forms",
+          "type": "line",
+          "multi": true,
+          "role": "forms",
+          "says": "Other spellings, abbreviations and forms, one per line."
+        },
+        {
+          "key": "position",
+          "label": "On the map",
+          "type": "geo",
+          "says": "Where it lies."
+        },
+        {
+          "key": "liesIn",
+          "label": "Lies in",
+          "type": "ref",
+          "to": [
+            "@lexicon/place"
+          ],
+          "inverse": "Places in it",
+          "says": "The larger place this one belongs to."
+        },
+        {
+          "key": "sources",
+          "label": "Sources",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "says": "Works or quotes of the Bibliotheca, each with its exact place."
+        }
+      ]
+    },
+    {
+      "ref": "@lexicon/event",
+      "name": "Lexicon: event",
+      "label": "{name}",
+      "tells": "when",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "line",
+          "role": "name",
+          "says": "The word or name itself, in its basic form."
+        },
+        {
+          "key": "definition",
+          "label": "What happened",
+          "type": "text",
+          "role": "definition",
+          "says": "Two or three sentences at most: what happened and what came of it. True everywhere, also outside any course."
+        },
+        {
+          "key": "when",
+          "label": "When",
+          "type": "range",
+          "rangeOf": "date",
+          "says": "From when to when; a single day or year is enough."
+        },
+        {
+          "key": "where",
+          "label": "Where",
+          "type": "ref",
+          "to": [
+            "@lexicon/place"
+          ],
+          "inverse": "What happened here",
+          "says": "The place."
+        },
+        {
+          "key": "people",
+          "label": "Who took part",
+          "type": "ref",
+          "to": [
+            "@lexicon/person"
+          ],
+          "multi": true,
+          "inverse": "Took part in",
+          "says": "The persons involved."
+        },
+        {
+          "key": "related",
+          "label": "Related to",
+          "type": "ref",
+          "multi": true,
+          "symmetric": true,
+          "says": "Entries worth knowing beside this one."
+        },
+        {
+          "key": "sources",
+          "label": "Sources",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "says": "Works or quotes of the Bibliotheca, each with its exact place."
+        }
+      ]
+    },
+    {
+      "ref": "@lexicon/thought",
+      "name": "Lexicon: thought",
+      "label": "{statement}",
+      "fields": [
+        {
+          "key": "statement",
+          "label": "Statement",
+          "type": "text",
+          "says": "One statement in one sentence, one that can be true or false. Two statements are two thoughts."
+        },
+        {
+          "key": "supports",
+          "label": "Sources that support it",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Supports the thought",
+          "says": "Works or quotes of the Bibliotheca that speak for the statement, each with its exact place."
+        },
+        {
+          "key": "contradicts",
+          "label": "Sources that contradict it",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Contradicts the thought",
+          "says": "Works or quotes of the Bibliotheca that speak against the statement, each with its exact place."
+        },
+        {
+          "key": "explains",
+          "label": "Sources that explain it",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Explains the thought",
+          "says": "Works or quotes of the Bibliotheca that make the statement clear without deciding it, each with its exact place."
+        },
+        {
+          "key": "related",
+          "label": "Related to",
+          "type": "ref",
+          "multi": true,
+          "symmetric": true,
+          "says": "Entries worth knowing beside this one."
+        }
+      ]
+    },
+    {
+      "ref": "@lexicon/addition",
+      "name": "Lexicon: addition",
+      "label": "{of}",
+      "tells": "text",
+      "fields": [
+        {
+          "key": "of",
+          "label": "Adds to",
+          "type": "ref",
+          "inverse": "Added to it",
+          "says": "The entry of the Lexicon beneath to which this belongs."
+        },
+        {
+          "key": "text",
+          "label": "Text",
+          "type": "markup",
+          "role": "text",
+          "says": "What you want to add to the entry. The entry beneath stays as it is."
+        },
+        {
+          "key": "supports",
+          "label": "Sources that support it",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Supports the thought",
+          "says": "Works or quotes of the Bibliotheca that speak for the statement, each with its exact place."
+        },
+        {
+          "key": "contradicts",
+          "label": "Sources that contradict it",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Contradicts the thought",
+          "says": "Works or quotes of the Bibliotheca that speak against the statement, each with its exact place."
+        },
+        {
+          "key": "explains",
+          "label": "Sources that explain it",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "work",
+            "quote"
+          ],
+          "locator": true,
+          "inverse": "Explains the thought",
+          "says": "Works or quotes of the Bibliotheca that make the statement clear without deciding it, each with its exact place."
+        },
+        {
+          "key": "forms",
+          "label": "Further names",
+          "type": "line",
+          "multi": true,
+          "role": "forms",
+          "says": "Other words under which this entry is to be found here."
+        }
+      ]
+    }
+  ]
+}

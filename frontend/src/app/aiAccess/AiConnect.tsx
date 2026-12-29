@@ -20,11 +20,15 @@ import { viewPath } from '../routes';
 import { Unlock } from '../shell/Unlock';
 import { Loading } from '../ui/Loading';
 import { rich, useT } from '../core/i18n';
+import { reviewFeature } from '../review/reviewKeys';
 import {
-  aiCollections, aiPartKind, aiSecretOf, approveConnect, createAiAccess, denyConnect, loadAiAccess, loadConnectRequest,
+  aiCollections, aiPartKind, aiSecretOf, approveConnect, createAiAccess, denyConnect, loadAiAccess, loadConnectRequest, refreshAiAccess,
   type AiAccessRow, type ConnectRequest
 } from './aiAccess';
 import { day, ManageLink, said } from './aiView';
+
+/** 2026-12-29 (0168) — the review data is made before the way back to the assistant, but nobody waits longer than this for it. */
+const REVIEW_WAIT = 15_000;
 
 /* Der Name eines Teils: `aiAccess.part.<kind>`. */
 
@@ -42,6 +46,9 @@ export function AiConnect({ grantId, who }: { grantId: string | null; who: Who }
   const [ring, setRing] = useState<Ring | null | undefined>(undefined);
   const [areas, setAreas] = useState<readonly AreaLinks[] | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  /** 2026-12-29 (0168) — the links through which the assistant may also keep the review log: off until somebody ticks it. */
+  const [reviews, setReviews] = useState<ReadonlySet<string>>(new Set());
+  const [canReview, setCanReview] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
@@ -84,6 +91,12 @@ export function AiConnect({ grantId, who }: { grantId: string | null; who: Who }
     return () => { alive = false; };
   }, [grantId, who, tick]);
 
+  useEffect(() => {
+    let alive = true;
+    void reviewFeature().then((yes) => { if (alive) setCanReview(yes); });
+    return () => { alive = false; };
+  }, []);
+
   if (request === undefined) return <Loading label={t('aiAccess.connect.checking')} />;
   if (request === null) {
     return (
@@ -103,15 +116,24 @@ export function AiConnect({ grantId, who }: { grantId: string | null; who: Who }
     setFailed(null);
     try {
       const secrets: string[] = [];
+      const review: string[] = [];
+      const reviewed: { readonly areaId: string; readonly accessId: string }[] = [];
       for (const entry of areas) {
         for (const row of entry.links) {
           if (!chosen.has(row.id)) continue;
           const secret = await aiSecretOf(ring, entry.area.areaId, row);
           if (secret === null) throw new WorkspaceError(t('aiAccess.connect.cannotOpen', { area: entry.area.name }));
           secrets.push(secret);
+          if (canReview && reviews.has(row.id)) { review.push(secret); reviewed.push({ areaId: entry.area.areaId, accessId: row.id }); }
         }
       }
-      const { redirect } = await approveConnect(request.id, secrets);
+      const { redirect } = await approveConnect(request.id, secrets, review);
+      if (reviewed.length > 0) {
+        /* The service takes the review keys only now that the right is given. What fails or lasts longer is made when a collection is opened. */
+        setBusy(t('aiAccess.review.preparing'));
+        const made = (async () => { for (const one of reviewed) await refreshAiAccess(ring, one.areaId, { accessId: one.accessId }).catch(() => undefined); })();
+        await Promise.race([made, new Promise((resolve) => { window.setTimeout(resolve, REVIEW_WAIT); })]);
+      }
       window.location.href = redirect;
     } catch (e) {
       setFailed(said(e));
@@ -170,13 +192,25 @@ export function AiConnect({ grantId, who }: { grantId: string | null; who: Who }
             <fieldset key={entry.area.areaId} className="wk-field">
               <legend>{entry.area.personal === true ? t('aiAccess.onlyYou') : entry.area.name}</legend>
               {entry.links.map((row) => (
-                <label key={row.id} className="wk-check">
+                <div key={row.id} className="wk-ai-choice">
+                <label className="wk-check">
                   <input type="checkbox" checked={chosen.has(row.id)} onChange={() => flip(row.id)} disabled={busy !== null} />
                   <span>
                     {row.parts.map((p) => nameOf(entry, p.libraryId, p.kind)).join(', ') || t('aiAccess.connect.linkForAi')}{row.wholeArea === true ? ` ${t('aiAccess.connect.wholeArea')}` : ''}
                     {' '}<span className="wk-tag">{t('aiAccess.connect.validUntil', { date: day(row.expiresAt) })}</span>
                   </span>
                 </label>
+                {canReview && chosen.has(row.id) && (
+                  <>
+                    <label className="wk-check">
+                      <input type="checkbox" checked={reviews.has(row.id)} disabled={busy !== null} aria-describedby={`ai-review-${row.id}`}
+                        onChange={() => setReviews((was) => { const next = new Set(was); if (!next.delete(row.id)) next.add(row.id); return next; })} />
+                      <span>{t('aiAccess.review.tick')}</span>
+                    </label>
+                    <p className="wk-hint" id={`ai-review-${row.id}`}>{t('aiAccess.review.hint')}</p>
+                  </>
+                )}
+                </div>
               ))}
               {entry.links.length === 0 && entry.containers.length > 0 && (
                 <div className="wk-actions">

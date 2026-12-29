@@ -67,7 +67,8 @@
     "sight": "In sight",
     "nearer": "Nearer",
     "further": "Further",
-    "whole": "The whole world"
+    "whole": "The whole world",
+    "begin": "You can begin here"
   },
   "empty": {
     "text": "This world has no towers yet.",
@@ -76,9 +77,7 @@
   "page": {
     "opening": "Opening the world …",
     "again": "Try again",
-    "back": "All worlds",
-    "authorSoon": "Editing this world is being built.",
-    "toMap": "Back to the map"
+    "back": "All worlds"
   },
   "along": {
     "text": {

@@ -5,6 +5,7 @@
 
 import { isObject } from '../../core/jsonKit';
 import { QUESTION_TYPES } from '../../cogita/questionTypes';
+import { FIRST_MAX, FIRST_MIN, GROWTH_MAX, GROWTH_MIN, UNIT_MS } from '../../cogita/spacing';
 import type { Words } from '../content/content';
 import { isLangMap } from '../questions/card';
 import type { ErrorCode, Finding, WarningCode } from './findings';
@@ -28,8 +29,10 @@ export interface DocTower extends Named {
   readonly questions?: readonly DocQuestion[]; readonly bridges?: readonly DocBridge[]; readonly rests?: readonly DocRest[]; readonly remove?: At & { readonly [K in InTower]?: readonly string[] };
 }
 export interface DocRegion extends Named { readonly in?: string | null; readonly title?: Words; readonly question?: Words }
-export interface DocShelf extends Named { readonly part: 'lexicon' | 'bibliotheca'; readonly library: string }
-export interface DocWorld extends At { readonly title?: Words; readonly language?: string; readonly audience?: string; readonly viewpoint?: string; readonly shelves?: readonly DocShelf[] }
+export interface DocShelf extends Named { readonly part: 'lexicon' | 'bibliotheca'; readonly library?: string }
+/** `first` in minutes. */
+export interface DocSpacing extends At { readonly first: number; readonly growth: number; readonly locked?: boolean }
+export interface DocWorld extends At { readonly title?: Words; readonly language?: string; readonly audience?: string; readonly viewpoint?: string; readonly spacing?: DocSpacing | null; readonly shelves?: readonly DocShelf[] }
 
 interface Head extends At { readonly collection?: string; readonly state?: number }
 export interface WorldDoc extends Head { readonly kind: 'world'; readonly world?: DocWorld; readonly regions?: readonly DocRegion[]; readonly remove?: At & { readonly regions?: readonly string[]; readonly shelves?: readonly string[] } }
@@ -58,6 +61,9 @@ const unknown = (path: string, key: string, known: readonly string[], say: Say):
 
 const isWords = (v: unknown): v is Words => typeof v === 'string' || (isLangMap(v) && Object.values(v).every((x) => typeof x === 'string'));
 
+export const MINUTE = UNIT_MS.minute;
+const within = (v: unknown, low: number, high: number): boolean => typeof v === 'number' && v >= low && v <= high;
+
 /** `undefined`: not usable, and said. */
 function value(sort: Sort, v: unknown, path: string, key: string, say: Say): unknown {
   const wrong = (want: Sort): undefined => { say.error(path, 'wrongType', { field: key, want }); return undefined; };
@@ -72,6 +78,9 @@ function value(sort: Sort, v: unknown, path: string, key: string, say: Say): unk
     case 'text': case 'ref': return typeof v === 'string' ? v.trim() : wrong(sort);
     case 'words': return isWords(v) ? v : wrong(sort);
     case 'count': return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : wrong(sort);
+    case 'interval': return within(v, FIRST_MIN / MINUTE, FIRST_MAX / MINUTE) ? v : wrong(sort);
+    case 'growth': return within(v, GROWTH_MIN, GROWTH_MAX) ? v : wrong(sort);
+    case 'yesNo': return typeof v === 'boolean' ? v : wrong(sort);
     case 'part': return v === 'lexicon' || v === 'bibliotheca' ? v : wrong(sort);
     case 'refs': case 'names': return Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.map((x: string) => x.trim()) : wrong(sort);
     case 'shares': case 'losses': {

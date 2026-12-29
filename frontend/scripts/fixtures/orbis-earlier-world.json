@@ -1,0 +1,187 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Water in the valley",
+  "description": "Invented, for app-orbis-transfer-check.mjs: a small earlier world with every case that is hard to take into Orbis.",
+  "kinds": [
+    { "ref": "@vw/k/topic", "name": "Topic", "label": "{name}", "fields": [
+      { "key": "name", "label": "Name", "type": "line" },
+      { "key": "requires", "label": "Requires", "type": "ref", "multi": true, "prerequisite": "up" },
+      { "key": "area", "label": "Area", "type": "ref", "part": "up" },
+      { "key": "text", "label": "Text", "type": "markup" }
+    ] },
+    { "ref": "@vw/k/area", "name": "Area", "label": "{name}", "fields": [{ "key": "name", "label": "Name", "type": "line" }] },
+    { "ref": "@vw/k/slide", "name": "Slide", "label": "{title}", "fields": [
+      { "key": "title", "label": "Title", "type": "line" },
+      { "key": "text", "label": "Text", "type": "markup" },
+      { "key": "picture", "label": "Picture", "type": "media" },
+      { "key": "about", "label": "About", "type": "ref", "to": ["@vw/k/topic"], "multi": true }
+    ] },
+    { "ref": "@vw/k/unit", "name": "Unit", "label": "{name}", "fields": [
+      { "key": "name", "label": "Name", "type": "line" },
+      { "key": "leads", "label": "Leads to", "type": "ref", "to": ["@vw/k/topic"] },
+      { "key": "requires", "label": "Requires", "type": "ref", "to": ["@vw/k/topic"], "multi": true, "prerequisite": "up" }
+    ] },
+    { "ref": "@vw/k/term", "name": "Term", "label": "{word}", "fields": [
+      { "key": "word", "label": "Word", "type": "line" },
+      { "key": "meaning", "label": "Meaning", "type": "markup", "role": "definition" }
+    ] }
+  ],
+  "entities": [
+    { "ref": "@vw/a/sky", "kind": "@vw/k/area", "data": { "name": "Sky" } },
+    { "ref": "@vw/a/ground", "kind": "@vw/k/area", "data": { "name": "Ground" } },
+
+    { "ref": "@vw/t/rain", "kind": "@vw/k/topic", "data": { "name": "Rain", "area": "@vw/a/sky", "text": "Rain is water that falls from clouds." } },
+    { "ref": "@vw/t/cloud", "kind": "@vw/k/topic", "data": { "name": "Clouds", "area": "@vw/a/sky", "requires": ["@vw/t/rain"] } },
+    { "ref": "@vw/t/soil", "kind": "@vw/k/topic", "data": { "name": "Soil", "area": "@vw/a/ground", "requires": ["@vw/t/spring"], "text": "Soil holds water like a sponge. What it cannot hold sinks on." } },
+    { "ref": "@vw/t/spring", "kind": "@vw/k/topic", "data": { "name": "Springs", "area": "@vw/a/ground", "requires": ["@vw/t/soil"] } },
+    { "ref": "@vw/t/river", "kind": "@vw/k/topic", "data": { "name": "Rivers", "area": "@vw/a/ground", "requires": ["@vw/t/spring", "@vw/t/rain"] } },
+    { "ref": "@vw/t/delta", "kind": "@vw/k/topic", "data": { "name": "Deltas", "area": "@vw/a/ground", "requires": ["@vw/t/river"] } },
+    { "ref": "@vw/t/harbour", "kind": "@vw/k/topic", "data": { "name": "Harbours", "area": "@vw/a/ground", "requires": ["@vw/t/delta"] } },
+    { "ref": "@vw/t/sea", "kind": "@vw/k/topic", "data": { "name": "The sea", "area": "@vw/a/ground", "requires": ["@vw/t/delta"], "text": "Every river ends in the sea or in a lake." } },
+
+    { "ref": "@vw/u/rain", "kind": "@vw/k/unit", "data": { "name": "How rain is made", "leads": "@vw/t/rain" } },
+    { "ref": "@vw/u/cloud", "kind": "@vw/k/unit", "data": { "name": "Two ways to a cloud", "leads": "@vw/t/cloud", "requires": ["@vw/t/rain"] } },
+    { "ref": "@vw/u/delta", "kind": "@vw/k/unit", "data": { "name": "Where the river ends", "leads": "@vw/t/delta" } },
+
+    { "ref": "@vw/term/basin", "kind": "@vw/k/term", "data": { "word": "Basin", "meaning": "All the land whose water runs into one river." } },
+
+    { "ref": "@vw/s/rain-1", "kind": "@vw/k/slide", "data": { "title": "A drop is born", "text": "Tiny droplets meet, grow and fall. See [[the clouds|@vw/t/cloud]] above them.", "about": ["@vw/t/rain"] } },
+    { "ref": "@vw/s/rain-help", "kind": "@vw/k/slide", "data": { "title": "Why it falls", "text": "A drop falls once it is too heavy for the air that holds it up.", "about": ["@vw/t/rain"] } },
+    { "ref": "@vw/s/rain-salt", "kind": "@vw/k/slide", "data": { "title": "Not salty", "text": "The salt stays in the sea when the water rises.", "about": ["@vw/t/rain"] } },
+    { "ref": "@vw/s/cloud-1", "kind": "@vw/k/slide", "data": { "title": "What a cloud is", "text": "A cloud is made of very small drops, not of steam.", "about": ["@vw/t/cloud"] } },
+    { "ref": "@vw/s/cloud-look", "kind": "@vw/k/slide", "data": { "title": "Look up", "text": "Watch your breath on a cold day: that is a small cloud.", "picture": { "file": "44444444-4444-4444-8444-444444444444", "type": "image", "mime": "image/png", "name": "breath.png" } } },
+    { "ref": "@vw/s/cloud-count", "kind": "@vw/k/slide", "data": { "title": "Count it", "text": "Warm air holds up to $30$ g of water in each cubic metre, cold air only $5$ g." } },
+    { "ref": "@vw/s/spring", "kind": "@vw/k/slide", "data": { "title": "Water comes back", "text": "Water meets a layer it cannot pass and comes out at the foot of the hill.", "about": ["@vw/t/spring"] } },
+    { "ref": "@vw/s/river", "kind": "@vw/k/slide", "data": { "title": "Many small ones", "text": "A river gathers water from many streams [@basin, p. 4].", "about": ["@vw/t/river"] } },
+    { "ref": "@vw/s/delta", "kind": "@vw/k/slide", "data": { "title": "Mud and sea", "text": "Where the river slows down, it lets its mud fall.", "about": ["@vw/t/delta"] } },
+    { "ref": "@vw/s/tale", "kind": "@vw/k/slide", "data": { "title": "The ferry", "text": "\"Hold on,\" says the ferry woman. The river is high today." } },
+    { "ref": "@vw/s/unused", "kind": "@vw/k/slide", "data": { "title": "An old remark", "text": "Nobody shows this one any more, but one question names it." } },
+
+    { "ref": "@vw/q/rain-one", "kind": "question", "data": { "form": "one", "prompt": "Why does a raindrop fall?", "options": ["It is too heavy for the air", "It is cold", "It is salty"], "correct": [0], "feedback": ["Yes.", "Cold drops hang in the air as well.", "Rain holds no salt."], "tags": ["", "", "salt"], "about": ["@vw/t/rain"], "group": "vw/falling", "explanation": "Its weight wins.", "time": 1, "difficulty": 1 } },
+    { "ref": "@vw/q/rain-true", "kind": "question", "data": { "form": "truefalse", "prompt": "Rain water is fresh water.", "value": true, "about": ["@vw/t/rain"], "group": "vw/falling" } },
+    { "ref": "@vw/q/rain-number", "kind": "question", "data": { "form": "number", "calculator": true, "prompt": "10 mm of rain fall on 1 m². How many litres is that?", "answers": ["10"], "unit": "l", "tolerance": 0.02, "relative": true, "about": ["@vw/t/rain"], "group": "vw/measuring", "hints": ["1 mm on 1 m² is one litre."] } },
+    { "ref": "@vw/q/rain-draw", "kind": "question", "data": { "form": "number", "prompt": "{mm} mm of rain fall on {a} m². How many litres?", "params": [{ "name": "mm", "random": [2, 9] }, { "name": "a", "random": [2, 5] }], "answers": ["{mm * a}"], "unit": "l", "about": ["@vw/t/rain"], "group": "vw/measuring", "explanation": "Each millimetre on each square metre is one litre." } },
+
+    { "ref": "@vw/q/cloud-many", "kind": "question", "data": { "form": "many", "prompt": "What is a cloud made of?", "options": ["Small drops", "Ice crystals", "Steam", "Smoke"], "correct": [0, 1], "feedback": ["", "", "Steam cannot be seen.", ""], "about": ["@vw/t/cloud"], "group": "vw/cloud", "covers": ["@vw/q/rain-one"] } },
+    { "ref": "@vw/q/cloud-gap", "kind": "question", "data": { "form": "gap", "prompt": "Air can hold more water when it is {{warm}}.", "answers": ["warm"], "about": ["@vw/t/cloud"], "group": "vw/cloud", "needs": ["@vw/q/rain-number"] } },
+    { "ref": "@vw/q/cloud-match", "kind": "question", "data": { "form": "match", "prompt": "What belongs together?", "left": ["Cumulus", "Cirrus", "Stratus"], "right": ["heap", "feather", "blanket"], "about": ["@vw/t/cloud"] } },
+
+    { "ref": "@vw/q/soil-text", "kind": "question", "data": { "form": "text", "prompt": "What holds water like a sponge?", "answers": ["soil", "the soil"], "about": ["@vw/t/soil"], "group": "vw/soil", "covers": ["@vw/q/spring-order"] } },
+    { "ref": "@vw/q/spring-order", "kind": "question", "data": { "form": "order", "prompt": "Put the way of the water in order.", "items": ["It rains", "It sinks in", "It meets clay", "It comes out"], "about": ["@vw/t/spring"], "group": "vw/spring", "explain": ["@vw/s/spring"], "covers": ["@vw/q/soil-text"] } },
+    { "ref": "@vw/q/spring-build", "kind": "question", "data": { "form": "build", "prompt": "Build the sentence.", "items": ["Water", "always", "runs", "down"], "extra": ["up"], "about": ["@vw/t/spring"], "group": "vw/spring" } },
+
+    { "ref": "@vw/q/river-both", "kind": "question", "data": { "form": "one", "prompt": "After a long rain a spring runs stronger. And the river?", "options": ["It rises too", "It falls", "It stands still"], "correct": [0], "about": ["@vw/t/river", "@vw/t/spring"], "group": "vw/together" } },
+    { "ref": "@vw/q/river-date", "kind": "question", "data": { "form": "date", "prompt": "In which year was the great flood of this valley?", "answers": ["1784"], "precision": "year", "about": ["@vw/t/river"], "group": "vw/flood", "covers": ["@vw/q/rain-one", "@vw/q/spring-order"] } },
+    { "ref": "@vw/q/river-place", "kind": "question", "data": { "form": "point", "prompt": "Where is the mouth of the river?", "place": { "lat": 54.35, "lon": 18.93 }, "radius": 30, "about": ["@vw/t/river"], "group": "vw/map" } },
+    { "ref": "@vw/q/river-touch", "kind": "question", "data": { "form": "interactive", "prompt": "Set the water to 4 m.", "drawing": { "size": [200, 140], "alt": "A water gauge", "vars": [{ "name": "h", "min": 0, "max": 6, "step": 1, "value": 1 }], "controls": [{ "type": "slider", "var": "h", "label": "Water" }], "elements": [{ "type": "rect", "x": 80, "y": "130 - 20*h", "w": 40, "h": "20*h", "fill": "accent" }] }, "goal": "h == 4", "solution": { "h": 4 }, "about": ["@vw/t/river"], "group": "vw/gauge" } },
+    { "ref": "@vw/q/river-flash", "kind": "question", "data": { "form": "flash", "prompt": "Say it in your own words: what is a basin?", "back": ["All land whose water runs into one river."], "about": ["@vw/t/river"], "group": "vw/flood" } },
+
+    { "ref": "@vw/q/delta-flash", "kind": "question", "data": { "form": "flash", "prompt": "What is a delta?", "back": ["Land the river itself has laid down."], "about": ["@vw/t/delta"], "group": "vw/delta" } },
+    { "ref": "@vw/q/sea", "kind": "question", "data": { "form": "truefalse", "prompt": "Every river ends in the sea.", "value": false, "about": ["@vw/t/sea"], "group": "vw/sea" } },
+    { "ref": "@vw/q/harbour", "kind": "question", "data": { "form": "one", "prompt": "Where does a harbour lie well?", "options": ["Out of the current", "In the current", "On a hill"], "correct": [0], "about": ["@vw/t/harbour"], "group": "vw/harbour" } },
+    { "ref": "@vw/q/lost", "kind": "question", "data": { "form": "truefalse", "prompt": "Ducks like water.", "value": true, "explain": ["@vw/s/unused"] } },
+    { "ref": "@vw/q/tale", "kind": "question", "data": { "form": "truefalse", "prompt": "Did the ferry woman hold on?", "value": true, "about": ["@vw/t/river"], "group": "vw/flood", "scope": "narrative", "owner": "@vw/ep/ferry" } },
+    { "ref": "@vw/q/lab", "kind": "question", "data": { "form": "one", "prompt": "Which jar cleared first?", "options": ["Sand", "Clay"], "correct": [0], "about": ["@vw/t/soil"], "group": "vw/soil", "scope": "worksheet", "owner": "@vw/lab/jars" } },
+    { "ref": "@vw/q/class", "kind": "question", "data": { "form": "truefalse", "prompt": "In class: have you ever seen a spring?", "value": true, "about": ["@vw/t/spring"], "use": "lesson" } }
+  ],
+  "media": [
+    { "ref": "@vw/m/drop", "name": "A drop", "mime": "image/png", "package": "media/drop.png", "file": { "file": "11111111-1111-4111-8111-111111111111", "type": "image", "mime": "image/png", "name": "drop.png", "pieced": true, "piece": 4194304, "pieces": 1 } },
+    { "ref": "@vw/m/mud", "name": "Mud", "mime": "image/png", "package": "media/mud.png", "file": { "file": "22222222-2222-4222-8222-222222222222", "type": "image", "mime": "image/png", "name": "mud.png", "pieced": true, "piece": 4194304, "pieces": 1 } },
+    { "ref": "@vw/m/voice", "name": "A voice", "mime": "audio/mpeg", "package": "media/voice.mp3", "file": { "file": "33333333-3333-4333-8333-333333333333", "type": "audio", "mime": "audio/mpeg", "name": "voice.mp3", "pieced": true, "piece": 4194304, "pieces": 1 } }
+  ],
+  "flows": [
+    { "ref": "@vw/f/rain", "name": "How rain is made", "look": "reading", "unit": "@vw/u/rain", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@vw/s/rain-1", "image": "@vw/m/drop", "alt": "A round drop" } },
+        { "id": "q1", "type": "question", "config": { "of": "@vw/q/rain-one" } },
+        { "id": "h1", "type": "show", "config": { "of": "@vw/s/rain-help" } },
+        { "id": "h2", "type": "show", "config": { "of": "@vw/s/rain-salt" } },
+        { "id": "q2", "type": "question", "config": { "of": "@vw/q/rain-true" } },
+        { "id": "h3", "type": "show", "config": { "of": "@vw/s/rain-salt" } },
+        { "id": "end", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e2", "from": "q1", "out": "right", "to": "q2", "in": "in" },
+        { "id": "e3", "from": "q1", "out": "wrong", "to": "h1", "in": "in" },
+        { "id": "e4", "from": "q1", "out": "wrong:salt", "to": "h2", "in": "in" },
+        { "id": "e5", "from": "h1", "out": "next", "to": "q2", "in": "in" },
+        { "id": "e6", "from": "h2", "out": "next", "to": "q2", "in": "in" },
+        { "id": "e7", "from": "q2", "out": "right", "to": "end", "in": "in" },
+        { "id": "e8", "from": "q2", "out": "wrong", "to": "h3", "in": "in" },
+        { "id": "e9", "from": "h3", "out": "next", "to": "end", "in": "in" }
+      ] } },
+    { "ref": "@vw/f/cloud", "name": "Two ways to a cloud", "look": "reading", "unit": "@vw/u/cloud", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@vw/s/cloud-1" } },
+        { "id": "c1", "type": "choice", "config": { "options": ["I like to look", "I like to count"] } },
+        { "id": "a1", "type": "show", "config": { "of": "@vw/s/cloud-look" } },
+        { "id": "b1", "type": "show", "config": { "of": "@vw/s/cloud-count" } },
+        { "id": "q1", "type": "question", "config": { "of": "@vw/q/cloud-many" } },
+        { "id": "end", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "c1", "in": "in" },
+        { "id": "e2", "from": "c1", "out": "o0", "to": "a1", "in": "in" },
+        { "id": "e3", "from": "c1", "out": "o1", "to": "b1", "in": "in" },
+        { "id": "e4", "from": "a1", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e5", "from": "b1", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e6", "from": "q1", "out": "right", "to": "end", "in": "in" },
+        { "id": "e7", "from": "q1", "out": "wrong", "to": "end", "in": "in" }
+      ] } },
+    { "ref": "@vw/f/river", "name": "Down the river", "look": "reading", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@vw/s/river", "audio": "@vw/m/voice", "drawing": { "size": [240, 120], "alt": "Two streams meet", "elements": [{ "type": "line", "points": [[20, 20], [120, 60], [220, 60]] }, { "type": "line", "points": [[20, 100], [120, 60]] }] } } },
+        { "id": "d1", "type": "detour", "config": { "flow": "@vw/f/rain", "label": "Rain once more" } },
+        { "id": "q1", "type": "question", "config": { "of": "@vw/q/river-date" } },
+        { "id": "end", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "d1", "in": "in" },
+        { "id": "e2", "from": "d1", "out": "done", "to": "q1", "in": "in" },
+        { "id": "e3", "from": "d1", "out": "skip", "to": "q1", "in": "in" },
+        { "id": "e4", "from": "q1", "out": "right", "to": "end", "in": "in" },
+        { "id": "e5", "from": "q1", "out": "wrong", "to": "end", "in": "in" }
+      ] } },
+    { "ref": "@vw/f/delta", "name": "Where the river ends", "look": "reading", "unit": "@vw/u/delta", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@vw/s/delta", "image": "@vw/m/mud", "alt": "Brown water" } },
+        { "id": "end", "type": "end", "config": {} }
+      ],
+      "edges": [{ "id": "e1", "from": "s1", "out": "next", "to": "end", "in": "in" }] } },
+    { "ref": "@vw/f/lesson", "name": "Monday morning", "look": "reading", "use": "lesson", "start": "s1", "graph": {
+      "nodes": [{ "id": "s1", "type": "show", "config": { "of": "@vw/s/river" } }, { "id": "end", "type": "end", "config": {} }],
+      "edges": [{ "id": "e1", "from": "s1", "out": "next", "to": "end", "in": "in" }] } },
+    { "ref": "@vw/f/ferry", "name": "The ferry", "use": "episode", "look": "dialogue", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@vw/s/tale" } },
+        { "id": "q1", "type": "question", "config": { "of": "@vw/q/tale" } },
+        { "id": "end", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e2", "from": "q1", "out": "right", "to": "end", "in": "in" },
+        { "id": "e3", "from": "q1", "out": "wrong", "to": "end", "in": "in" }
+      ] } }
+  ],
+  "episodes": [
+    { "ref": "@vw/ep/ferry", "name": "The ferry", "kind": "story", "flow": "@vw/f/ferry", "towers": ["@vw/t/river"], "needs": [], "introduces": ["@vw/t/river"] }
+  ],
+  "worksheets": [
+    { "ref": "@vw/lab/jars", "name": "Three jars", "subject": "nature", "story": "Shake soil and water in a jar and watch it settle.",
+      "phases": [{ "id": "p1", "name": "Watch", "purpose": "core", "tasks": [{ "id": "t1", "title": "Settle", "text": "Which jar clears first?", "towers": ["@vw/t/soil"], "groups": ["vw/soil"], "steps": [], "final": "@vw/q/lab" }] }] }
+  ],
+  "classSessions": [
+    { "ref": "@vw/class/monday", "name": "Lesson: the river", "items": [{ "id": "i1", "question": "@vw/q/river-date", "towers": ["@vw/t/river"], "note": "To begin with" }] }
+  ],
+  "settings": [
+    { "handle": "valley-water", "language": "en", "mapHints": { "regions": [
+      { "name": "Sky", "question": "Where does the rain come from?", "towers": ["@vw/t/rain", "@vw/t/cloud"] },
+      { "name": "Ground", "areas": ["@vw/a/ground"], "regions": [
+        { "name": "Under the grass", "towers": ["@vw/t/soil", "@vw/t/spring"] },
+        { "name": "Down to the sea", "towers": ["@vw/t/river", "@vw/t/delta", "@vw/t/harbour", "@vw/t/sea", "@vw/t/spring"] }
+      ] }
+    ] } }
+  ]
+}

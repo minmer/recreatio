@@ -8,7 +8,8 @@ import { contrast, luminance, mix, oklch, rgbCss, type Rgb } from '../../../cogi
 import type { MapPalette } from '../../../cogita/worldmap/wmDaylight';
 import type { TowerId } from '../../core/types';
 import type { TowerLook } from '../../run/session';
-import { toScreen, type Cam, type Size } from './camera';
+import type { Cam, Size } from './camera';
+import { LAND_LEAST, LAND_MOST } from './palette';
 import { careWidth, FONT, type Care, type Font, type Frame } from './frame';
 import { coastOf, seedOf, type MapIndex, type MapRegion } from './model';
 
@@ -41,6 +42,11 @@ export interface MapColours {
   readonly ink: string; readonly soft: string; readonly halo: string; readonly accent: string; readonly above: string;
   readonly disc: string; readonly stone: string; readonly fallen: string; readonly done: readonly [string, string]; readonly doneInk: string;
   readonly star: string; readonly due: string; readonly warn: string; readonly onSign: string;
+  /** Rim of a tower, the signs inside its body, far towers that are due or warn, and the ring of "begin here". */
+  readonly rim: string; readonly onBody: string; readonly dueBody: string; readonly warnBody: string; readonly begin: string;
+  /** Every colour a tower's body can have: each stands at least 3 : 1 off every land. */
+  readonly bodies: readonly Rgb[];
+  readonly landRgb: (region: MapRegion) => Rgb;
   readonly land: (region: MapRegion) => string;
   readonly dark: boolean;
 }
@@ -48,28 +54,36 @@ export interface MapColours {
 export function coloursOf(p: MapPalette): MapColours {
   const dark = p.dark;
   const text = textColours(p);
-  const landOf = new Map<string, string>();
-  const tint = (hue: number): Rgb => oklch(dark ? 0.42 : 0.87, 0.07, hue);
+  const landOf = new Map<string, Rgb>();
+  const tint = (hue: number): Rgb => oklch(dark ? 0.42 : 0.87, dark ? 0.08 : 0.09, hue);
+  const landRgb = (region: MapRegion): Rgb => {
+    const had = landOf.get(region.id);
+    if (had !== undefined) return had;
+    /* A continent has a shade of its own; a subregion is a touch lighter or darker than its neighbours. */
+    const base = mix(p.land, tint(40 + region.seed * 300), dark ? 0.3 : 0.28);
+    let colour = region.depth === 0 ? base : mix(base, region.seed < 0.5 ? p.surface : p.ink, (region.depth % 2 === 1 ? 0.09 : 0.04) + (region.seed % 0.25) * 0.12);
+    const shade: Rgb = dark ? [0, 0, 0] : [255, 255, 255];
+    for (let k = 0; k < 20 && (dark ? luminance(colour) > LAND_MOST : luminance(colour) < LAND_LEAST); k += 1) colour = mix(colour, shade, 0.12);
+    landOf.set(region.id, colour);
+    return colour;
+  };
+  /* By day dark, saturated bodies with white signs; in the dark bright bodies with dark signs. */
+  const body: Record<'disc' | 'done1' | 'done2' | 'star' | 'fallen' | 'due' | 'warn', Rgb> = dark
+    ? { disc: [238, 234, 224], done1: [160, 228, 172], done2: [112, 210, 140], star: [246, 200, 72], fallen: [178, 170, 164], due: [255, 186, 92], warn: [255, 150, 140] }
+    : { disc: [66, 76, 112], done1: [24, 96, 52], done2: [14, 74, 40], star: [112, 72, 0], fallen: [88, 82, 80], due: [134, 70, 0], warn: [160, 28, 32] };
+  const white: Rgb = dark ? [22, 24, 30] : [255, 255, 255];
   return {
     dark,
-    water: rgbCss(p.water), sky: rgbCss(p.sky), shallow: rgbCss(mix(p.water, p.surface, dark ? 0.12 : 0.45)), coast: rgbCss(p.sand),
-    border: rgbCss(mix(p.land, p.ink, dark ? 0.28 : 0.2)),
+    water: rgbCss(p.water), sky: rgbCss(p.sky), shallow: rgbCss(mix(p.water, [255, 255, 255], dark ? 0.12 : 0.4)), coast: rgbCss(p.sand),
+    border: rgbCss(mix(p.land, p.ink, dark ? 0.32 : 0.22)),
     ink: rgbCss(text.ink), soft: rgbCss(text.soft), halo: rgbCss(text.halo),
     accent: rgbCss(dark ? [255, 214, 120] : [112, 72, 18]), above: rgbCss(p.goal),
-    disc: rgbCss(mix(p.surface, p.land, 0.08)), stone: rgbCss(mix(p.surface, p.ink, dark ? 0.55 : 0.42)), fallen: rgbCss(mix(p.surface, p.ink, 0.3)),
-    done: [rgbCss(oklch(dark ? 0.62 : 0.8, 0.12, 146)), rgbCss(oklch(dark ? 0.72 : 0.62, 0.13, 146))],
-    doneInk: rgbCss(dark ? [225, 250, 225] : [20, 72, 36]),
-    star: rgbCss(p.star), due: rgbCss(oklch(0.76, 0.15, 68)), warn: rgbCss(oklch(dark ? 0.66 : 0.58, 0.19, 27)), onSign: dark ? '#14110c' : '#ffffff',
-    land: (region) => {
-      const had = landOf.get(region.id);
-      if (had !== undefined) return had;
-      /* A continent has a shade of its own; a subregion is a touch lighter or darker than its neighbours. */
-      const base = mix(p.land, tint(40 + region.seed * 300), dark ? 0.2 : 0.28);
-      const colour = region.depth === 0 ? base : mix(base, region.seed < 0.5 ? p.surface : p.ink, (region.depth % 2 === 1 ? 0.09 : 0.04) + (region.seed % 0.25) * 0.12);
-      const css = rgbCss(colour);
-      landOf.set(region.id, css);
-      return css;
-    }
+    disc: rgbCss(body.disc), stone: rgbCss(dark ? [120, 116, 108] : [220, 224, 240]), fallen: rgbCss(body.fallen),
+    done: [rgbCss(body.done1), rgbCss(body.done2)], doneInk: rgbCss(white),
+    star: rgbCss(body.star), due: rgbCss(oklch(0.76, 0.15, 68)), warn: rgbCss(oklch(dark ? 0.66 : 0.58, 0.19, 27)), onSign: dark ? '#14110c' : '#ffffff',
+    rim: rgbCss(white), onBody: rgbCss(white), dueBody: rgbCss(body.due), warnBody: rgbCss(body.warn), begin: rgbCss(dark ? [255, 222, 130] : [255, 196, 40]),
+    bodies: Object.values(body), landRgb,
+    land: (region) => rgbCss(landRgb(region))
   };
 }
 
@@ -186,9 +200,9 @@ function dots(ctx: CanvasRenderingContext2D, list: readonly { x: number; y: numb
       else if (level === 3 && r >= 3) star(ctx, x, y, r * 1.6);
       else { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
     }
-    ctx.fillStyle = care === 2 ? c.warn : care === 1 ? c.due : level === 3 ? c.star : level === 2 ? c.done[1] : level === 1 ? c.done[0] : level === -1 ? c.fallen : c.disc;
+    ctx.fillStyle = care === 2 ? c.warnBody : care === 1 ? c.dueBody : level === 3 ? c.star : level === 2 ? c.done[1] : level === 1 ? c.done[0] : level === -1 ? c.fallen : c.disc;
     ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = level === 0 && care === 0 ? c.stone : c.halo;
+    ctx.lineWidth = 1; ctx.strokeStyle = c.rim;
     ctx.stroke();
   }
 }
@@ -199,10 +213,14 @@ export function tower(ctx: CanvasRenderingContext2D, x: number, y: number, r: nu
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fillStyle = level === 3 ? c.star : level === 2 ? c.done[1] : level === 1 ? c.done[0] : level === -1 ? c.fallen : c.disc;
   ctx.fill();
-  if (level === 0 || level === -1) {
-    ctx.lineWidth = Math.max(1.5, r * 0.14); ctx.strokeStyle = c.stone;
-    if (level === -1) ctx.setLineDash([r * 0.45, r * 0.4]);
-    ctx.stroke(); ctx.setLineDash([]);
+  ctx.lineWidth = Math.max(1.5, r * 0.14); ctx.strokeStyle = c.rim;
+  if (level === -1) ctx.setLineDash([r * 0.45, r * 0.4]);
+  ctx.stroke(); ctx.setLineDash([]);
+  /* A tower not yet conquered: a small open door in its middle. */
+  if (level === 0 && r >= 9) {
+    ctx.fillStyle = c.onBody; ctx.beginPath();
+    ctx.moveTo(x - r * 0.26, y + r * 0.42); ctx.lineTo(x - r * 0.26, y - r * 0.08); ctx.arc(x, y - r * 0.08, r * 0.26, Math.PI, 0); ctx.lineTo(x + r * 0.26, y + r * 0.42);
+    ctx.closePath(); ctx.fill();
   }
   /* Three steps around the tower, one per level. */
   if (level > 0) {
@@ -215,12 +233,12 @@ export function tower(ctx: CanvasRenderingContext2D, x: number, y: number, r: nu
       ctx.stroke();
     }
   }
-  if (level === 3) { ctx.beginPath(); star(ctx, x, y, r * 0.72); ctx.fillStyle = c.onSign; ctx.fill(); }
+  if (level === 3) { ctx.beginPath(); star(ctx, x, y, r * 0.72); ctx.fillStyle = c.onBody; ctx.fill(); }
   else if (level > 0 && r >= 7) {
-    ctx.strokeStyle = level === 2 ? c.onSign : c.doneInk; ctx.lineWidth = Math.max(1.5, r * 0.18); ctx.lineJoin = 'round';
+    ctx.strokeStyle = c.onBody; ctx.lineWidth = Math.max(1.5, r * 0.18); ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(x - r * 0.42, y); ctx.lineTo(x - r * 0.1, y + r * 0.34); ctx.lineTo(x + r * 0.45, y - r * 0.3); ctx.stroke();
   } else if (level === -1 && r >= 7) {
-    ctx.strokeStyle = c.onSign; ctx.lineWidth = Math.max(1.5, r * 0.16);
+    ctx.strokeStyle = c.onBody; ctx.lineWidth = Math.max(1.5, r * 0.16);
     ctx.beginPath(); ctx.moveTo(x - r * 0.35, y - r * 0.35); ctx.lineTo(x + r * 0.35, y + r * 0.35); ctx.moveTo(x + r * 0.35, y - r * 0.35); ctx.lineTo(x - r * 0.35, y + r * 0.35); ctx.stroke();
   }
   if (care > 0) sign(ctx, care === 1 ? 'due' : 'warn', x + r * 0.9, y - r * 0.9, Math.max(4.5, r * 0.46), c);
@@ -297,14 +315,19 @@ export function drawMap(ctx: CanvasRenderingContext2D, d: Drawing): void {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const on = (id: TowerId): [number, number] => { const i = index.at.get(id)!; return toScreen(cam, size, index.xs[i]!, index.ys[i]!); };
+  const on = (id: TowerId): [number, number] => frame.on(index.at.get(id)!);
   const radius = frame.radius;
 
   const tiles = frame.towers.map((i) => {
-    const x = (index.xs[i]! - cam.x) * cam.s + size.w / 2;
-    const y = (index.ys[i]! - cam.y) * cam.s + size.h / 2;
+    const [x, y] = frame.on(i);
     return { x, y, look: d.look(index.ids[i]!) };
   });
+  for (const at of frame.begin) {
+    const [x, y] = on(at);
+    for (const [colour, width] of [[c.rim, 6], [c.begin, 3.5]] as const) {
+      ctx.beginPath(); ctx.arc(x, y, radius + 6, 0, Math.PI * 2); ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke();
+    }
+  }
   if (frame.tier === 'dots') dots(ctx, tiles, radius, c);
   else for (const t of tiles) tower(ctx, t.x, t.y, radius, t.look, c);
 
@@ -329,6 +352,12 @@ export function drawMap(ctx: CanvasRenderingContext2D, d: Drawing): void {
   ctx.font = fontOf('tower');
   for (const n of frame.names) halo(ctx, n.text, n.x, n.y + 8, c.ink, c);
 
+  if (frame.caption !== null) {
+    const at = frame.caption;
+    pill(ctx, at.box.x, at.box.y, at.box.w, at.box.h, c);
+    ctx.strokeStyle = c.begin; ctx.lineWidth = 2; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.font = fontOf('tower'); ctx.fillStyle = c.ink; ctx.fillText(at.text, at.x, at.y);
+  }
   for (const l of frame.labels) {
     const region = index.regions.get(l.id)!;
     const font: Font = region.depth === 0 && !l.quiet ? 'continent' : l.quiet ? 'count' : 'region';

@@ -7,3 +7,5 @@
 .orbis-slide-picture { display: block; max-width: 100%; height: auto; margin: var(--wk-space-3) auto 0; border-radius: var(--wk-radius-sm); }
 .orbis-slide-picture.is-waiting { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-3); border: 1px solid var(--wk-line); text-align: center; }
 .orbis-slide-status { font-size: var(--wk-text-sm); opacity: 0.75; }
+/* The entry behind a tapped word (`refs/ReferenceCard.tsx`): its two buttons are big enough for a finger. */
+[data-reference] .wk-btn { min-height: 2.75rem; }

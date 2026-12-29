@@ -34,6 +34,9 @@
   "question": {
     "unknown": "Weiß ich nicht",
     "cannot": "Diese Frage kann hier noch nicht gestellt werden.",
+    "answerIs": "Hier ist die Antwort:",
+    "statementTrue": "Die Aussage ist wahr.",
+    "statementFalse": "Die Aussage ist falsch.",
     "notSaved": "Die Antwort ist noch nicht gespeichert."
   },
   "gains": {

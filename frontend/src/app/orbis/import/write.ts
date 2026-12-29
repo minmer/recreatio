@@ -12,6 +12,7 @@ import { towerOf } from '../core/ids';
 import type { RegionId, TowerId } from '../core/types';
 import { placeNew } from '../place/place';
 import { derive, type Derived } from '../world/derive';
+import { statesOf } from '../world/firm';
 import { mergeWorld, partsOf } from '../world/stack';
 import type { OpenLayer, World } from '../world/world';
 import type { Apply } from './apply';
@@ -68,7 +69,7 @@ export async function write(a: Apply, changedTowers: ReadonlySet<TowerId>, reord
   const top = state.world.layers[state.world.layers.length - 1]!;
   const lower = state.world.layers.slice(0, -1);
   const base = lower[lower.length - 1];
-  const data: WorldEntry = { ...a.world, next: model.next, ...(a.world.base === undefined || base === undefined ? {} : { base: { ...a.world.base, state: base.world.state } }) };
+  const data: WorldEntry = { ...a.world, next: model.next, ...(a.world.base === undefined || base === undefined ? {} : { base: { ...a.world.base, state: base.world.state, on: statesOf(lower) } }) };
   const entryOf = (r: Region): RegionEntry => {
     const { refs } = packs.get(r.id)!;
     const had = r.entry?.data;
@@ -84,7 +85,7 @@ export async function write(a: Apply, changedTowers: ReadonlySet<TowerId>, reord
     skeleton: Object.fromEntries([...model.regions.values()].map((r) => [r.id, changed.has(r.id) || top.skeleton[r.id] === undefined ? rowsOf(r) : top.skeleton[r.id]!]))
   };
   const world = mergeWorld([...lower, layer]);
-  const stale = state.own.regions.size === 0 || (base !== undefined && (a.world.base?.state ?? 0) < base.world.state);
+  const stale = state.own.regions.size === 0 || state.world.firm < state.world.layers.length;
   const derived = await derive({
     world, before: stale ? null : state.world, changed,
     load: (region, what) => Promise.all(partsOf(world, region).map(async ({ layer: from, entry }) => {
@@ -160,7 +161,7 @@ export async function write(a: Apply, changedTowers: ReadonlySet<TowerId>, reord
     if (derived.reach.has(r.id)) {
       const file = derived.reach.get(r.id)!;
       reach = file === null ? undefined : newFile(`reach ${r.id}`);
-      if (file !== null) files.set(`reach ${r.id}`, JSON.stringify(file));
+      if (file !== null) files.set(`reach ${r.id}`, file);
     }
     const entry: RegionEntry = { ...rest, ...(reach === undefined ? {} : { reach }), uses: derived.uses.get(r.id) ?? rest.uses };
     if (r.entry === null || stable(entry) !== stable(r.entry.data)) out.push({ kind: REGION_KIND, ...(r.entry === null ? {} : { id: r.entry.id }), data: entry });
