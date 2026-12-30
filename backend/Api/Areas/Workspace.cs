@@ -156,6 +156,9 @@ public static class Workspace
              * seine — vorbereitet von jemand anderem. Damit steht der Warsztat
              * für sie nicht leer da („Nie prowadzisz żadnej strony").
              */
+            /* 0169 — the pages in the bin; null: there is no bin yet. */
+            bin = await PageBin.OfRolesAsync(connection, [.. roles.Select(r => r.Id)], ctx.RequestAborted),
+
             open = open.Select(o => new { path = o.Path, title = o.Title, why = o.Why, seal = sealOf.GetValueOrDefault(o.Path) }),
             pages = pages.Select(p => new
             {
@@ -313,7 +316,7 @@ public static class Workspace
                 FROM app.slug_area w
                 JOIN app.slug s ON s.id = w.slug_id
                 LEFT JOIN app.slug_page p ON p.slug_id = s.id
-                WHERE s.alias_of IS NULL AND w.area_id IN (SELECT scope_id FROM app.certificate
+                WHERE s.alias_of IS NULL AND NOT {PageBin.Out("s.id")} AND w.area_id IN (SELECT scope_id FROM app.certificate
                                     WHERE scope_kind = N'area' AND revoked_at IS NULL AND expires_at > @now
                                       AND capability IN (N'read', N'write', N'admin') AND subject_role_id IN ({names}))
                 UNION ALL
@@ -322,7 +325,7 @@ public static class Workspace
                 JOIN app.access a ON a.id = x.access_id AND a.revoked_at IS NULL AND a.status = N'active'
                 JOIN app.slug s ON s.id = x.slug_id
                 LEFT JOIN app.slug_page p ON p.slug_id = s.id
-                WHERE s.alias_of IS NULL AND x.access_id IN (
+                WHERE s.alias_of IS NULL AND NOT {PageBin.Out("s.id")} AND x.access_id IN (
                     SELECT h.access_id FROM app.access_holder h WHERE h.role_id IN ({names}) AND (h.until IS NULL OR h.until > @now)
                     UNION
                     SELECT r.access_id FROM app.registration r
@@ -362,7 +365,9 @@ public static class Workspace
         /* 0106 — mit dem Titel der Seite (`slug_page`), für „Twoje strony". */
         await using var cmd = new SqlCommand(
             $"SELECT s.path, s.claimed_by_role_id, s.claimed_at, s.alias_of, s.host, p.title "
-            + $"FROM app.slug s LEFT JOIN app.slug_page p ON p.slug_id = s.id WHERE s.claimed_by_role_id IN ({names}) ORDER BY s.path;", connection);
+            /* 0169 — not what lies in the bin, nor another address of it (the bin is a list of its own). */
+            + $"FROM app.slug s LEFT JOIN app.slug_page p ON p.slug_id = s.id WHERE s.claimed_by_role_id IN ({names}) AND NOT {PageBin.Out("s.id")} "
+            + $"AND NOT EXISTS (SELECT 1 FROM app.slug t WHERE t.path = s.alias_of AND {PageBin.Out("t.id")}) ORDER BY s.path;", connection);
 
         for (var i = 0; i < roles.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", roles[i].Id);
 

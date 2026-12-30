@@ -470,7 +470,7 @@ public static partial class Reports
 }
 
 /// <summary>Einmal am Tag: was nach seiner Frist nicht mehr aufbewahrt wird.</summary>
-internal sealed class ReportSweep(Db db, ILogger<ReportSweep> log) : BackgroundService
+internal sealed class ReportSweep(Db db, IConfiguration config, ILogger<ReportSweep> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -480,6 +480,8 @@ internal sealed class ReportSweep(Db db, ILogger<ReportSweep> log) : BackgroundS
             {
                 await using var connection = await db.OpenAsync(stoppingToken);
                 await Reports.SweepAsync(connection, stoppingToken);
+                /* 0169 — pages that have been in the bin for thirty days. */
+                await PageBin.PurgeAsync(connection, config, DateTimeOffset.UtcNow, log, stoppingToken);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

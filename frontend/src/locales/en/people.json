@@ -21,7 +21,9 @@
       "moduleCreate": "Created",
       "moduleSave": "Settings",
       "moduleRemove": "Removed",
-      "menuSave": "Page menu"
+      "menuSave": "Page menu",
+      "pageBin": "Put in the bin",
+      "pageBack": "Brought back from the bin"
     }
   },
   "person": {
@@ -178,7 +180,8 @@
       "personRelease": "Data of a shared person released",
       "personWithdraw": "Data of a shared person withdrawn",
       "areaRename": "Group renamed",
-      "other": "Change"
+      "other": "Change",
+      "addressBin": "Page in the bin or back"
     }
   },
   "settings": {

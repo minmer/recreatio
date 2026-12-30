@@ -297,7 +297,7 @@ public static class Menu
         var names = string.Join(", ", candidates.Select((_, i) => $"@p{i}"));
         await using var cmd = new SqlCommand($"""
             SELECT s.path, m.menu, m.uses_slug_id FROM app.slug_menu m JOIN app.slug s ON s.id = m.slug_id
-            WHERE s.path IN ({names});
+            WHERE s.path IN ({names}) {(includeSelf ? "" : $"AND NOT {PageBin.Out("s.id")}")};
             """, connection);
         for (var i = 0; i < candidates.Count; i++) cmd.Parameters.AddWithValue($"@p{i}", candidates[i]);
 
@@ -348,10 +348,10 @@ public static class Menu
     {
         var found = new List<(string Path, Guid? Owner, int Count)>();
 
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = new SqlCommand($"""
             SELECT TOP (200) s.path, s.claimed_by_role_id, m.menu
             FROM app.slug_menu m JOIN app.slug s ON s.id = m.slug_id
-            WHERE m.menu IS NOT NULL
+            WHERE m.menu IS NOT NULL AND NOT {PageBin.Out("s.id")}
             ORDER BY s.path;
             """, connection))
         await using (var reader = await cmd.ExecuteReaderAsync(ct))
@@ -474,6 +474,8 @@ public static class Menu
             return;
         }
 
+        if (await PageBin.RefusedAsync(ctx, connection, slugId.Value)) return;
+
         /*
          * 0121 — EINE VERSIEGELTE SEITE trägt ihr eigenes Menü als Hülle; eine
          * offene nimmt keine. Ein Menü einer anderen Seite (offen) darf auch eine
@@ -560,6 +562,10 @@ public static class Menu
                 await Fail(ctx, StatusCodes.Status403Forbidden, "Tamtej strony nie prowadzisz.");
                 return;
             }
+
+            /* 0169 — a menu of a page in the bin: what is shown already stays, nobody takes it anew. */
+            if ((await UsesAsync(connection, slugId.Value, ctx.RequestAborted))?.From != source
+                && await PageBin.RefusedAsync(ctx, connection, sourceId.Value)) return;
 
             /* Nur auf ein EIGENES Menü — ein Verweis auf einen Verweis wäre eine Kette. */
             var theirs = await OwnAsync(connection, sourceId.Value, ctx.RequestAborted);

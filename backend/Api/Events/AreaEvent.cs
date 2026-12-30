@@ -118,6 +118,7 @@ public static class AreaEvent
                 await Fail(ctx, StatusCodes.Status403Forbidden, "Stroną wydarzenia może być tylko strona, którą prowadzisz.");
                 return;
             }
+            if (await PageBin.RefusedAsync(ctx, connection, slug.Value)) return;
         }
 
         Guid? item = null;
@@ -223,10 +224,10 @@ public static class AreaEvent
         LEFT JOIN app.calendar_item i ON i.id = e.item_id
              AND {string.Format(Published, "i.visibility_area_id")}
              AND NOT EXISTS (SELECT 1 FROM app.takedown ti WHERE ti.item_kind = N'item' AND ti.item_id = i.id AND ti.item_at IS NULL)
-        LEFT JOIN app.slug af ON af.id = e.after_slug_id AND af.page_seal IS NULL
+        LEFT JOIN app.slug af ON af.id = e.after_slug_id AND af.page_seal IS NULL AND NOT {PageBin.Out("af.id")}
              AND NOT EXISTS (SELECT 1 FROM app.slug_area fa WHERE fa.slug_id = af.id)
         WHERE NOT EXISTS (SELECT 1 FROM app.slug_area sa WHERE sa.slug_id = s.id)
-          AND s.page_seal IS NULL
+          AND s.page_seal IS NULL AND NOT {PageBin.Out("s.id")}
           AND NOT EXISTS (SELECT 1 FROM app.takedown t WHERE t.item_at IS NULL
                            AND ((t.item_kind = N'page' AND t.item_id = s.id) OR (t.item_kind = N'event' AND t.item_id = e.area_id)))
         """;
@@ -489,9 +490,9 @@ public static class AreaEvent
             return;
         }
         var list = new List<object>();
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = new SqlCommand($"""
             SELECT x.module_id, x.state, x.asked_at, x.decided_at,
-                   (SELECT TOP 1 s.path FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id WHERE p.module_id = x.module_id ORDER BY s.path)
+                   (SELECT TOP 1 s.path FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id WHERE p.module_id = x.module_id AND NOT {PageBin.Out("s.id")} ORDER BY s.path)
             FROM app.event_listing x WHERE x.area_id = @area ORDER BY x.asked_at DESC;
             """, connection))
         {
@@ -532,8 +533,8 @@ public static class AreaEvent
         Guid? module = Guid.TryParse(body.ModuleId, out var m) ? m : null;
         if (module is null && !string.IsNullOrWhiteSpace(body.Path))
         {
-            await using var cmd = new SqlCommand("""
-                SELECT TOP 1 p.module_id FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id
+            await using var cmd = new SqlCommand($"""
+                SELECT TOP 1 p.module_id FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id AND NOT {PageBin.Out("s.id")}
                 LEFT JOIN app.module mm ON mm.id = p.module_id
                 WHERE s.path = @path AND COALESCE(mm.kind, p.kind) = N'events' AND p.module_id IS NOT NULL ORDER BY p.position;
                 """, connection);
@@ -647,9 +648,9 @@ public static class AreaEvent
     internal static async Task<List<object>> WaitingAsync(SqlConnection connection, Guid account, bool isOperator, CancellationToken ct)
     {
         var rows = new List<(Guid Area, Guid Module, string Name, string? Path)>();
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = new SqlCommand($"""
             SELECT TOP 50 x.area_id, x.module_id, a.name,
-                   (SELECT TOP 1 s.path FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id WHERE p.module_id = x.module_id ORDER BY s.path)
+                   (SELECT TOP 1 s.path FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id WHERE p.module_id = x.module_id AND NOT {PageBin.Out("s.id")} ORDER BY s.path)
             FROM app.event_listing x JOIN app.area a ON a.id = x.area_id
             WHERE x.state = N'asked' ORDER BY x.asked_at;
             """, connection))

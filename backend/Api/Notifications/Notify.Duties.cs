@@ -100,7 +100,7 @@ public static partial class Notify
 
                 /* Öffentliche Seiten, die ich führe und für die kein Bereich geradesteht (sie selbst und keine darüber). */
                 SELECT TOP 30 s.path FROM app.slug s
-                WHERE s.claimed_by_role_id IN ({names}) AND s.alias_of IS NULL
+                WHERE s.claimed_by_role_id IN ({names}) AND s.alias_of IS NULL AND NOT {PageBin.Out("s.id")}
                   AND NOT EXISTS (SELECT 1 FROM app.slug_area sa WHERE sa.slug_id = s.id)
                   AND NOT EXISTS (SELECT 1 FROM app.slug up WHERE up.controller_area_id IS NOT NULL
                                    AND (up.path = s.path OR s.path LIKE up.path + N'/%'))

@@ -29,10 +29,11 @@
  * JSON wird damit meist kürzer, als es offen war.
  */
 
-import { aad, Field, fromBase64Url, open, seal, toBase64Url, type Aad, type FieldName } from '../core/crypto';
+import { aad, Field, fromBase64Url, open, seal, sha256, toBase64Url, type Aad, type FieldName } from '../core/crypto';
 import type { Ring } from '../core/keys';
 import { loadPublicKey } from '../areas/area';
 import { nameKey, ringOrNull, writeKey } from '../core/names';
+import { registryPath } from './menuPath';
 import type { MenuItem, PageContent, PagePart } from './page';
 
 /* -- Die Hülle ---------------------------------------------------------------------------------- */
@@ -287,7 +288,8 @@ export async function openPageContent(raw: RawPage, options: { readonly keys?: K
   let menu = raw.menu ?? null;
   if (menu !== null && typeof (menu.items as unknown) === 'string') {
     const text = await openPiece(key, sealAad.menu(key.id, key.v), menu.items as unknown as string);
-    menu = { ...menu, items: readMenuItems(text) };
+    const items = readMenuItems(text);
+    menu = { ...menu, items, gone: menu.gone ?? await goneOf(items, menu.from, menu.goneMarks) };
   }
 
   return {
@@ -303,6 +305,25 @@ export async function openPageContent(raw: RawPage, options: { readonly keys?: K
       menu
     }
   };
+}
+
+/**
+ * 0169 — WHICH ENTRIES OF A SEALED MENU LEAD TO A PAGE IN THE BIN. The service cannot read the menu and names no addresses; it sends their
+ * fingerprints with a salt of this answer (`PageBin.Marks`), and only what stands in the menu can be recognised.
+ */
+export async function goneOf(items: readonly MenuItem[], from: string, marks: { readonly salt: string; readonly all: readonly string[] } | null | undefined): Promise<readonly string[] | null> {
+  if (marks == null || marks.all.length === 0) return null;
+  const away = new Set(marks.all);
+  const targets = new Set<string>();
+  const walk = (list: readonly MenuItem[]): void => list.forEach((one) => {
+    const path = registryPath(one, from);
+    if (path !== null) targets.add(path.toLowerCase());
+    walk(one.children);
+  });
+  walk(items);
+  const gone: string[] = [];
+  for (const path of targets) if (away.has(toBase64Url((await sha256(`${marks.salt}\n${path}`)).slice(0, 12)))) gone.push(path);
+  return gone;
 }
 
 /** Die Einträge eines geöffneten Menüs — duldsam: was kein Liste ist, ist kein Menü. */

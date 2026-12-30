@@ -82,6 +82,8 @@ public static partial class Slug
             slugId = found;
         }
 
+        if (await PageBin.RefusedAsync(ctx, connection, slugId)) return;
+
         /*
          * 0121 — EINE VERSIEGELTE SEITE bleibt eine Seite mit Zugang: öffentlich
          * wäre sie für niemanden lesbar. Und wer aus ihren Bereichen fällt, bekommt
@@ -270,6 +272,13 @@ public static partial class Slug
             return;
         }
 
+        /* 0169 — a page in the bin keeps its address until it is back. What lies below a page moves along with it, also in the bin. */
+        if (await PageBin.HeldAsync(connection, from, ctx.RequestAborted) is not null)
+        {
+            await PageBin.RefuseAsync(ctx);
+            return;
+        }
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         try
@@ -282,7 +291,7 @@ public static partial class Slug
                 if (await taken.ExecuteScalarAsync(ctx.RequestAborted) is not null)
                 {
                     await tx.RollbackAsync(ctx.RequestAborted);
-                    await Fail(ctx, StatusCodes.Status409Conflict, "Pod tym adresem już coś jest.");
+                    if (!await PageBin.HeldRefusedAsync(ctx, connection, to)) await Fail(ctx, StatusCodes.Status409Conflict, "Pod tym adresem już coś jest.");
                     return;
                 }
             }
@@ -324,8 +333,17 @@ public static partial class Slug
                 await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
             }
 
+            /* 0169 — pages in the bin moved along: said in the answer, they are in no list of addresses. */
+            int binned;
+            await using (var cmd = new SqlCommand(
+                $"SELECT COUNT(*) FROM app.slug s WHERE s.path LIKE @under AND s.alias_of IS NULL AND {PageBin.Out("s.id")};", connection, tx))
+            {
+                cmd.Parameters.AddWithValue("@under", to + "/%");
+                binned = (int)(await cmd.ExecuteScalarAsync(ctx.RequestAborted))!;
+            }
+
             await tx.CommitAsync(ctx.RequestAborted);
-            await ctx.Response.WriteAsJsonAsync(new { path = to, moved });
+            await ctx.Response.WriteAsJsonAsync(new { path = to, moved, binned });
         }
         catch
         {

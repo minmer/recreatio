@@ -18,7 +18,8 @@ import { loadChanges, type ChangeEntry, type ChangeHistory } from './change';
 const ACT_KEY: Readonly<Record<string, string>> = {
   'page-text': 'pageText', 'page-parts': 'pageParts', 'page-logic': 'pageLogic', 'page-look': 'pageLook',
   'page-subject': 'pageSubject', 'page-seal': 'pageSeal', 'module-create': 'moduleCreate', 'module-save': 'moduleSave',
-  'module-remove': 'moduleRemove', 'menu-save': 'menuSave'
+  'module-remove': 'moduleRemove', 'menu-save': 'menuSave',
+  'page-bin': 'pageBin', 'page-back': 'pageBack'
 };
 
 export function ChangeLine({ thing, refresh, areas = [] }: {

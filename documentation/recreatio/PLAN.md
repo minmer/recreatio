@@ -12,7 +12,7 @@ The questions stand with pictures and samples in [entscheidungen.html](entscheid
 
 **5 Names in a group.** Built: names for those who write or lead, numbers for readers (one constant in `groupspace/people.ts`). *First names for all:* the same place, first word of the name, small. *All names for all:* the constant. Writing stays after a leader has confirmed the person; writing at once by link would need a key to sign with (design and independent review first).
 
-**6 Deleting pages.** Migration (adds only): `slug.deleted_at`, `slug.deleted_by`. Service: put aside, bring back, remove for good after 30 days by the daily job; every public answer skips what is put aside. Interface: in the editor under More, and a list "Bin" in Pages. The address stays reserved for the 30 days. Check: address, menu, search, links from other pages, sealed files, forms (answers are never deleted with a page).
+**6 Deleting pages.** Built 2026-12-30 (R20); waits for migration 0169 and is hidden until then. Open: the menu of a page with limited access is sealed, so the question before deleting cannot name it; the entry is hidden in the browser.
 
 **7 The earlier worlds.** The transfer exists (Orbis, import page, trial run and undo). Missing: a list of all earlier worlds with their state (not yet, transferred, put aside) in Lexicon → earlier worlds, and hiding the menu entry when the list is empty. Learners' progress goes along as it does today in the transfer.
 

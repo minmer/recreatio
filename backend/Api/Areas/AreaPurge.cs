@@ -191,10 +191,13 @@ internal static class AreaPurge
          WHERE area_id IN (SELECT id FROM #dead) OR seat_id IN (SELECT id FROM #seats);
         -- 2026-12-06: Seiten, die NUR an sterbenden Bereichen hängen, werden geleert (die Adresse bleibt, wer sie belegt hat, auch);
         -- Seiten, die auch an einem bleibenden hängen, verlieren nur diese Bindung.
+        -- 0169: files that were kept when their page went (PageBin.Kept) only lose the binding: a module or a card elsewhere may
+        -- still show them, and once nothing does, the daily job removes them.
         INSERT INTO #pages (id)
         SELECT DISTINCT sa.slug_id FROM app.slug_area sa
          WHERE sa.area_id IN (SELECT id FROM #dead)
-           AND NOT EXISTS (SELECT 1 FROM app.slug_area o WHERE o.slug_id = sa.slug_id AND o.area_id NOT IN (SELECT id FROM #dead));
+           AND NOT EXISTS (SELECT 1 FROM app.slug_area o WHERE o.slug_id = sa.slug_id AND o.area_id NOT IN (SELECT id FROM #dead))
+           AND NOT EXISTS (SELECT 1 FROM app.slug k WHERE k.id = sa.slug_id AND LEFT(k.path, 14) = N'removed-files/');
 
         -- ===== Die sterbenden Bereiche ====================================
 

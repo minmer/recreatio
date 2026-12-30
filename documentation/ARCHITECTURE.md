@@ -273,6 +273,11 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   `pages/pageFileSeal.ts`, `Pages/PageImage.cs`. Code: `pages/pageSeal.ts` (envelopes, wraps, opening),
   `pages/pageSealing.ts` (the whole-page step), `pages/page.ts` (load opens, save seals); service
   `Pages/Page.Seal.cs`.
+- **Bin for pages** (2026-12-30, 0169, recreatio/DECISIONS.md R20; `Pages/PageBin.cs` what lies there, `PageBin.Write.cs` look, put aside, bring
+  back, `PageBin.Purge.cs` for good after 30 days, called by `ReportSweep`; files that a module or a card still shows stay under `PageBin.Kept`) — `slug.deleted_at` marks the address. **Every new statement on
+  `app.slug` that gives something out adds `PageBin.Out(column)`**; it also works without the column. `Takedowns` answers yes for the bin
+  too, with 404 instead of 451. Website: `pages/pageBin.ts`, `pages/DeletePage.tsx` (button with question, list, the notice in place of
+  the editor), words `pageBin.json`.
 - **Files of pages** (2026-12-30, `Pages/PageFiles.cs`, `pages/fileKeys.ts`) — a file goes to whoever may open the page.
   *Public page*: everybody, plain address `/page-image/{id}`, cached everywhere for 5 minutes. As public is a file of a limited page
   that a public page, a menu on one, or a public card shows too, if somebody who leads that place may open the page the file belongs to.

@@ -236,7 +236,20 @@
     },
     "ownExpected": "This device has signed in to this account the newer way before, and the service now offers only the old way. For safety the password is not sent. Try again later or ask the administrator.",
     "noEnvelope": "The service did not send what is needed to open your account.",
-    "wrongPassword": "That password does not open this account."
+    "wrongPassword": "That password does not open this account.",
+    "bin": {
+      "page": "This page is in the bin. Bring it back first, under Pages → Bin.",
+      "address": "This address belongs to a page in the bin and is free again on {date}. The page can be brought back under Pages → Bin.",
+      "addressLate": "This address belongs to a page in the bin and is not free yet. The page can be brought back under Pages → Bin.",
+      "module": {
+        "one": "This module stands on {count} page in the bin. It can be deleted once it stands on no page.",
+        "other": "This module stands on {count} pages in the bin. It can be deleted once it stands on no page."
+      },
+      "moduleToo": {
+        "one": "It also stands on {count} other page.",
+        "other": "It also stands on {count} other pages."
+      }
+    }
   },
   "json": {
     "invalid": "Invalid JSON."

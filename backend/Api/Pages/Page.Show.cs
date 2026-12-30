@@ -300,7 +300,7 @@ public static partial class Page
     /// parts as above and the same rule for the page „po wydarzeniu" as in <see cref="WritePageAsync"/>. The answer is the page where the
     /// content lies (behind an alias: its target), or <c>null</c>.
     /// </summary>
-    internal static async Task<Guid?> OpensAsync(SqlConnection connection, Guid askedId, PageFiles.Reader who, CancellationToken ct)
+    internal static async Task<Guid?> OpensAsync(SqlConnection connection, Guid askedId, PageFiles.Reader who, CancellationToken ct, bool evenInBin = false)
     {
         Guid slugId;
         string path;
@@ -322,8 +322,8 @@ public static partial class Page
             restricted = reader.GetInt32(3) == 1;
         }
 
-        /* 0130 — blocked after a report: the page opens for nobody. */
-        if (await Takedowns.IsBlockedAsync(connection, "page", slugId, ct)) return null;
+        /* 0130 — blocked after a report, 0169 — in the bin: the page opens for nobody. (`evenInBin`: for whom did it open? — PageFiles.cs) */
+        if (evenInBin ? await Takedowns.IsReportedPageAsync(connection, slugId, ct) : await Takedowns.IsBlockedAsync(connection, "page", slugId, ct)) return null;
 
         if (who.Kind == PageFiles.ReaderKind.Account)
         {

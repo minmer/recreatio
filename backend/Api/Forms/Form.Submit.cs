@@ -122,6 +122,13 @@ public static partial class Form
         /* 0130 — ein gesperrtes Formular nimmt nichts an. */
         if (await Takedowns.IsBlockedAsync(connection, "form", id, ctx.RequestAborted)) { await Takedowns.BlockedResponse(ctx); return; }
 
+        /* 0169 — nor does one whose pages all lie in the bin. */
+        if (await PageBin.FormOutAsync(connection, id, ctx.RequestAborted) && !await OfficeAsksAsync(ctx, db, connection, id))
+        {
+            await Fail(ctx, StatusCodes.Status404NotFound, "Tu nie ma formularza.");
+            return;
+        }
+
         var whole = await WholeAsync(connection, id, ctx.RequestAborted);
 
         if (whole?.Closed == true)
@@ -647,6 +654,10 @@ public static partial class Form
          * Seite haette keinen Ort.
          */
         var sheet = await SheetAsync(connection, partId, ctx.RequestAborted);
+
+        /* 0169 — a place is never tied to a page in the bin; what stands on another page as well goes on there. */
+        if (sheet is not null && await PageBin.OutOfAsync(connection, sheet.Paths, ctx.RequestAborted) is { Count: > 0 } aside)
+            sheet = sheet with { Paths = [.. sheet.Paths.Where((one) => !aside.Contains(one))] };
         if (sheet is null || sheet.Paths.Count == 0)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Ten formularz nie stoi na żadnej stronie.");
@@ -689,14 +700,20 @@ public static partial class Form
          * eine darunter; und, wenn die Kanzlei sie SELBST gewaehlt hat, jede
          * andere oeffentliche Seite desselben Traegers.
          */
-        if (!await MayAnchorAsync(connection, sheet.Paths, wanted,
+        /*
+         * 0169 — the page the office chose lies in the bin or is gone: the entry is taken all the same, and the page with the form is the
+         * place. Only for that one page; any other address is judged as before.
+         */
+        var lost = configured is not null && wanted == configured && !await StandsAsync(connection, configured, ctx.RequestAborted);
+
+        if (!lost && !await MayAnchorAsync(connection, sheet.Paths, wanted,
                 chosenByOffice: configured is not null && wanted == configured, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, NotAnchorable);
             return null;
         }
 
-        var anchor = await SlugIdAsync(connection, wanted, ctx.RequestAborted);
+        var anchor = lost ? null : await SlugIdAsync(connection, wanted, ctx.RequestAborted);
 
         /*
          * Nur wenn der Aufrufer ihn GENANNT hat, ist ein fehlender Anker ein
@@ -704,7 +721,7 @@ public static partial class Form
          * Formular zurueck: eine Anmeldung abzulehnen, weil eine Zwischenseite
          * nie uebernommen wurde, waere eine Strafe fuer den Falschen.
          */
-        if (anchor is null && !string.IsNullOrWhiteSpace(body.UnderPath))
+        if (anchor is null && !lost && !string.IsNullOrWhiteSpace(body.UnderPath))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Tego adresu nie ma w rejestrze.");
             return null;
@@ -712,13 +729,19 @@ public static partial class Form
 
         var anchorPath = wanted;
 
+        /* The page with the form stands in for another one: with limited access it was nobody's choice, so the place leads there but opens nothing. */
+        var opens = true;
+
         if (anchor is null)
         {
+            var open = await OpenOfAsync(connection, sheet.Paths, ctx.RequestAborted);
+            opens = open.Count > 0;
+            if (opens && !open.Contains(formPath)) formPath = sheet.Paths.First(open.Contains);
             anchor = await SlugIdAsync(connection, formPath, ctx.RequestAborted);
             anchorPath = formPath;
         }
 
-        if (anchor is not null) slugIds.Add(anchor.Value);
+        if (anchor is not null && opens) slugIds.Add(anchor.Value);
 
         /*
          * 0097 — der Name, versiegelt. Eine unbrauchbare Hülle, oder eine unter

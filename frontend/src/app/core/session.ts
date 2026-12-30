@@ -28,7 +28,7 @@ import { newId } from './ids';
 import { announceForget, borrow, serve, type Held, type HeldKey, type Way } from './keyring';
 import { device, knownDevice, openKept, sealKept, type Device } from './kept';
 import { openMasterKey, openOwnMaster, sealOwnMaster, signInKeyOf } from './keys';
-import { t, texts } from './i18n';
+import { fmtDate, t, texts } from './i18n';
 import { began, laneNow, type Lane } from './lanes';
 import { noteReach } from './reach';
 import { step } from './steps';
@@ -182,6 +182,18 @@ const FAULTS = texts({
 const faultText = (code: unknown, trace: string): string => {
   const known = typeof code === 'string' && Object.prototype.hasOwnProperty.call(FAULTS, code) ? FAULTS[code as keyof typeof FAULTS] : null;
   return known === null ? t('core.session.serviceError', { code: trace }) : `${known} ${t('core.session.fault.code', { code: trace })}`;
+};
+
+/** 2026-12-30 — the page, or the address, lies in the bin (`PageBin.cs`): said in the language of the app, wherever it comes from. */
+const binText = (said: object): string | null => {
+  const { code, until, binned, living } = said as { code?: unknown; until?: unknown; binned?: unknown; living?: unknown };
+  if (code === 'in-bin') return t('core.session.bin.page');
+  if (code === 'module-in-bin' && typeof binned === 'number') {
+    return t('core.session.bin.module', { count: binned }) + (typeof living === 'number' && living > 0 ? ` ${t('core.session.bin.moduleToo', { count: living })}` : '');
+  }
+  if (code !== 'address-in-bin') return null;
+  if (typeof until !== 'string') return t('core.session.bin.addressLate');
+  return t('core.session.bin.address', { date: fmtDate(new Date(until), { day: 'numeric', month: 'long', year: 'numeric' }) });
 };
 
 /** In der Entwicklung ist die Ursache fast immer, dass der Dienst nicht läuft. */
@@ -357,7 +369,7 @@ async function ask(path: string, init: RequestInit, extra: Readonly<Record<strin
       const trace = (said as { traceId?: unknown }).traceId;
       noteReach(true);
       if (response.status >= 500 && typeof trace === 'string' && trace !== '') throw new WorkspaceError(faultText((said as { code?: unknown }).code, trace), null, said);
-      throw new Refused(String((said as { error: unknown }).error), response.status, typeof verdict === 'string' ? verdict : null, said);
+      throw new Refused(binText(said) ?? String((said as { error: unknown }).error), response.status, typeof verdict === 'string' ? verdict : null, said);
     }
 
     // Keine Antwort des Dienstes, sondern des Weiterleiters: der Dienst läuft

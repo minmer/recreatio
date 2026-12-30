@@ -23,6 +23,8 @@ export type RoleActKind =
   | 'rename' | 'retype' | 'revoke' | 'add-holder' | 'drop-holder' | 'make-link' | 'revoke-link' | 'list'
   /* A5/A6 — eine Adresse übergeben, darunter öffnen, ein Alias, eine Domain, ein Bereich weniger im Publikum. */
   | 'address-open' | 'address-owner' | 'address-alias' | 'address-domain' | 'address-audience'
+  /* 0169 — the page of an address into the bin and back. */
+  | 'address-bin'
   /* A9 — Angaben einer GETEILTEN Rolle löschen, freigeben, zurückziehen. */
   | 'person-forget' | 'person-release' | 'person-withdraw';
 

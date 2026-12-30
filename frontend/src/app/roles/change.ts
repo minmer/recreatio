@@ -23,7 +23,8 @@ import { call, WorkspaceError } from '../core/session';
 
 export type ChangeAct =
   | 'page-text' | 'page-parts' | 'page-logic' | 'page-look' | 'page-subject' | 'page-seal'
-  | 'module-create' | 'module-save' | 'module-remove' | 'menu-save';
+  | 'module-create' | 'module-save' | 'module-remove' | 'menu-save'
+  | 'page-bin' | 'page-back';
 
 export const CHANGE_HEADER = 'X-Change';
 

@@ -205,8 +205,13 @@ public static partial class Form
     {
         await using var cmd = new SqlCommand("SELECT config FROM app.module WHERE id = @id;", connection);
         cmd.Parameters.AddWithValue("@id", moduleId);
+        return PortalIn(await cmd.ExecuteScalarAsync(ct) as string);
+    }
 
-        if (await cmd.ExecuteScalarAsync(ct) is not string text || text == "") return null;
+    /// <summary>The page the office chose, as the settings of the form say it.</summary>
+    internal static string? PortalIn(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return null;
 
         try
         {
@@ -298,11 +303,28 @@ public static partial class Form
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
+    /// <summary>0169 — is there a page at this address, not in the bin, and not only another address of one that is?</summary>
+    private static async Task<bool> StandsAsync(SqlConnection connection, string path, CancellationToken ct) =>
+        await SlugIdAsync(connection, path, ct) is not null && (await PageBin.OutOfAsync(connection, [path], ct)).Count == 0;
+
+    /// <summary>Which of these pages open for everybody.</summary>
+    private static async Task<HashSet<string>> OpenOfAsync(SqlConnection connection, IReadOnlyList<string> paths, CancellationToken ct)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        await using var cmd = new SqlCommand(
+            $"SELECT s.path FROM app.slug s WHERE s.path IN ({string.Join(", ", paths.Select((_, i) => $"@p{i}"))}) AND NOT {PageFiles.Limited("s.id")};", connection);
+        for (var i = 0; i < paths.Count; i++) cmd.Parameters.AddWithValue($"@p{i}", paths[i]);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) found.Add(reader.GetString(0));
+        return found;
+    }
+
     private static async Task<Guid?> SlugIdAsync(
         SqlConnection connection, string path, CancellationToken ct)
     {
+        /* 0169 — not a page in the bin: whoever is sent there finds nothing. */
         await using var cmd = new SqlCommand(
-            "SELECT id FROM app.slug WHERE path = @p;", connection);
+            $"SELECT s.id FROM app.slug s WHERE s.path = @p AND NOT {PageBin.Out("s.id")};", connection);
 
         cmd.Parameters.AddWithValue("@p", path);
         return await cmd.ExecuteScalarAsync(ct) as Guid?;

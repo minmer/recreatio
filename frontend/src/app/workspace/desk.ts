@@ -88,12 +88,25 @@ interface OpenPageCard {
   readonly seal?: PageSealInfo | null;
 }
 
+/** 0169 — a page in the bin (`pages/pageBin.ts`). */
+export interface BinCard {
+  readonly path: string;
+  readonly title: string | null;
+  readonly seal?: PageSealInfo | null;
+  readonly roleId: string;
+  /** The day it is removed for good. */
+  readonly until: string;
+}
+
 export interface Desk {
   readonly roles: readonly RoleCard[];
   readonly pages: readonly PageCard[];
 
   /** 0106 — die Seiten, auf denen dieses Konto arbeitet, ohne sie zu führen. */
   readonly open: readonly OpenPageCard[];
+
+  /** 0169 — the pages in the bin; `null`, or missing: this service has no bin yet, and nothing of it is shown. */
+  readonly bin?: readonly BinCard[] | null;
 }
 
 /** What a page is called: its title, else its address. */
@@ -114,7 +127,7 @@ export const leadsNoPage = (desk: Pick<Desk, 'pages'>): boolean => desk.pages.ev
  */
 export async function loadDesk(from: From = 'service'): Promise<Desk> {
   const desk = await callFrom<Desk>(from, '/workspace');
-  if (![...desk.pages, ...desk.open].some((one) => one.seal != null)) return desk;
+  if (![...desk.pages, ...desk.open, ...(desk.bin ?? [])].some((one) => one.seal != null)) return desk;
 
   const { openSealedTitle, openSealedSubject } = await import('../pages/pageSeal');
   return {
@@ -125,6 +138,10 @@ export async function loadDesk(from: From = 'service'): Promise<Desk> {
       subject: await openSealedSubject(one.subject, one.seal).catch(() => null)
     }))),
     open: await Promise.all(desk.open.map(async (one) => (one.seal == null ? one : {
+      ...one,
+      title: await openSealedTitle(one.title, one.seal).catch(() => null)
+    }))),
+    bin: desk.bin == null ? null : await Promise.all(desk.bin.map(async (one) => (one.seal == null ? one : {
       ...one,
       title: await openSealedTitle(one.title, one.seal).catch(() => null)
     })))
@@ -196,7 +213,7 @@ export async function declareAlias(
  */
 export const moveSlug = (
   path: string, newPath: string
-): Promise<{ path: string; moved: number | false }> =>
+): Promise<{ path: string; moved: number | false; /** 0169 — pages in the bin that moved along. */ binned?: number }> =>
   call('/workspace/slug/move', {
     method: 'POST',
     body: JSON.stringify({ path, newPath })

@@ -82,7 +82,7 @@ public static class AccountDeletion
 
             SELECT a.id, a.name FROM app.area a WHERE a.id IN (SELECT id FROM #orphan) ORDER BY a.name;
 
-            SELECT path FROM app.slug WHERE claimed_by_role_id IN (SELECT id FROM #doomed) ORDER BY path;
+            SELECT path FROM app.slug WHERE claimed_by_role_id IN (SELECT id FROM #doomed) AND LEFT(path, 14) <> N'removed-files/' ORDER BY path;
 
             -- 0129 — wofür ein Datensatz mit Heimat in einem sterbenden Bereich noch geradesteht.
             SELECT v.name, a.name

@@ -118,12 +118,18 @@ public static class PageImage
     /// <summary>Beide, wo eine Datei liegen kann — wer sie wegräumt, räumt beide weg.</summary>
     internal static IEnumerable<string> FilesOf(IConfiguration config, Guid id) => [FileOf(config, id), SealedFileOf(config, id)];
 
-    internal static void DeleteFiles(IConfiguration config, Guid id)
+    /// <summary><c>false</c>: one of them is still there.</summary>
+    internal static bool DeleteFiles(IConfiguration config, Guid id)
     {
+        var gone = true;
         foreach (var path in FilesOf(config, id))
         {
-            try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            try { File.Delete(path); }
+            catch (DirectoryNotFoundException) { }
+            catch (IOException) { gone = false; }
+            catch (UnauthorizedAccessException) { gone = false; }
         }
+        return gone;
     }
 
     /* -- 0155: ob es die Spalten schon gibt ----------------------------------------------------------- */
@@ -245,6 +251,8 @@ public static class PageImage
             await Fail(ctx, 403, "Tego adresu nie prowadzi żadna z Twoich ról i nie masz do niego prawa zapisu.");
             return null;
         }
+
+        if (await PageBin.RefusedAsync(ctx, connection, slugId)) return null;
 
         return (slugId, grip.ViaRoleId ?? grip.OwnerRoleId.Value, who.Value.AccountId);
     }
@@ -681,7 +689,7 @@ public static class PageImage
             var sealedColumn = await SealedReadyAsync(connection, ctx.RequestAborted) ? "sealed_meta" : "CAST(NULL AS nvarchar(2000))";
             await using var cmd = new SqlCommand($"""
                 SELECT i.content_type, i.name, {sealedColumn}, CASE WHEN {PageFiles.Limited("i.slug_id")} THEN i.slug_id END,
-                       CASE WHEN {Takedowns.Exists("file", "i.id")} OR {Takedowns.Exists("page", "i.slug_id")} THEN 1 ELSE 0 END
+                       CASE WHEN {Takedowns.Exists("file", "i.id")} OR {Takedowns.ReportedPage("i.slug_id")} THEN 1 ELSE 0 END
                 FROM app.page_image i WHERE i.id = @id;
                 """, connection);
             cmd.Parameters.AddWithValue("@id", id);

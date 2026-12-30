@@ -452,6 +452,7 @@ function Pages({ desk, who, trail, onClaimed }: {
 
   /* Liste oder Baum — eine Ansicht derselben Seiten, kein „Sposób wyświetlania". */
   const [shape, setShape] = useRemembered('pages.shape', 'list');
+  const binned = desk.bin?.find((one) => one.path === editing);
 
   return (
     <>
@@ -482,6 +483,8 @@ function Pages({ desk, who, trail, onClaimed }: {
         </>
       )}
 
+      {editing === null && moduleId === null && <BinList desk={desk} onChanged={onClaimed} />}
+
       {/*
         EIN BAUSTEIN, AUFGESCHLAGEN — als Unterseite der Seite, auf der er
         steht. Die Seitenliste bleibt dabei stehen: man kommt von ihr, und
@@ -505,12 +508,14 @@ function Pages({ desk, who, trail, onClaimed }: {
         )
       )}
 
-      {moduleId === null && editing !== null && (
+      {moduleId === null && binned !== undefined && <BinnedPage card={binned} onChanged={onClaimed} />}
+      {moduleId === null && editing !== null && binned === undefined && (
         <PageEditor
           path={editing}
           who={who}
           accessAreaIds={desk.pages.find((one) => one.path === editing)?.accessAreaIds ?? []}
           onOpenModule={(id) => { window.location.hash = viewPath('pages', ...pageSteps(editing), id); }}
+          onBin={(gone) => { if (gone) window.location.hash = viewPath('pages'); onClaimed(); }}
         />
       )}
 
@@ -619,6 +624,8 @@ function PageList({ desk, who }: { desk: Desk; who: Who }) {
 
 /* 2026-12-29 — was eine Seite ihrem Autor sagt, und eine neue Seite, die sich selbst zusammenstellt (`pages/doc`). */
 const PageNotes = later(() => import('../pages/doc/PageNotes').then((m) => m.PageNotes), null);
+const BinnedPage = later(() => import('../pages/DeletePage').then((m) => m.BinnedPage), null);
+const BinList = later(() => import('../pages/DeletePage').then((m) => m.BinList), null);
 const NewPage = later(() => import('../pages/doc/DocStart').then((m) => m.NewPage), null);
 
 export default Workspace;

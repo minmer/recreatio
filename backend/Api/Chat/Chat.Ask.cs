@@ -54,7 +54,7 @@ public static partial class Chat
             FROM app.module m
             JOIN app.area a ON a.id = m.area_id
             JOIN app.access s ON s.id = @seat
-            WHERE m.id = @module AND m.kind = N'seat-ask'
+            WHERE m.id = @module AND m.kind = N'seat-ask' AND NOT {PageBin.OnlyOut("m.id")}
               AND {Audience.PeopleOf("module", "m.id", "m.area_id")};
             """, connection))
         {

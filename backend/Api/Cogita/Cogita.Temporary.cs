@@ -177,7 +177,7 @@ public static partial class Cogita
         await using (var find = new SqlCommand($"""
             SELECT TOP 1 COALESCE(m.kind, p.kind), COALESCE(m.config, p.config)
             FROM app.slug_part p LEFT JOIN app.module m ON m.id = p.module_id
-            WHERE (p.module_id = @module OR p.id = @module) AND NOT {Takedowns.PartBlocked("p")};
+            WHERE (p.module_id = @module OR p.id = @module) AND NOT {Takedowns.PartBlocked("p")} AND NOT {Takedowns.Exists("page", "p.slug_id")};
             """, connection))
         {
             find.Parameters.AddWithValue("@module", module);

@@ -139,7 +139,7 @@ public static partial class Module
                    (SELECT s.path + CHAR(10)
                       FROM app.slug_part p
                       JOIN app.slug s ON s.id = p.slug_id
-                     WHERE p.module_id = m.id
+                     WHERE p.module_id = m.id AND NOT {PageBin.Out("s.id")}
                      ORDER BY s.path
                      FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)') AS pages,
 

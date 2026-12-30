@@ -90,7 +90,17 @@ export interface PageContent {
    * von einer anderen Seite holt (0056, `from`: von wo aus seine relativen
    * Ziele gelten). Geerbt wird nicht (0058).
    */
-  readonly menu?: { readonly from: string; readonly items: readonly MenuItem[] } | null;
+  readonly menu?: {
+    readonly from: string;
+    readonly items: readonly MenuItem[];
+    /** 0169 — addresses in the bin: entries that lead there are not shown (`withoutGone`). The service leaves them out itself where it can. */
+    readonly gone?: readonly string[] | null;
+    /** The same for the readers of a sealed menu, as fingerprints; `goneOf` (pageSeal.ts) turns them into `gone`. */
+    readonly goneMarks?: { readonly salt: string; readonly all: readonly string[] } | null;
+  } | null;
+
+  /** 0169 — whether pages can be put into the bin here; only for who may change this one. */
+  readonly bin?: boolean;
 
   /**
    * 0062 — WIE DIE SEITE ERSCHEINT: `page` — Bausteine im Raster, `slides` —

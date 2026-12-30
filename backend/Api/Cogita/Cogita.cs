@@ -1044,7 +1044,7 @@ public static partial class Cogita
                 SELECT s.path, s.claimed_by_role_id, s.claimed_at,
                        (SELECT COUNT(*) FROM app.slug_part p WHERE p.slug_id = s.id)
                 FROM app.slug s
-                WHERE s.path LIKE N'c/%' AND s.claimed_by_role_id IN ({names})
+                WHERE s.path LIKE N'c/%' AND s.claimed_by_role_id IN ({names}) AND NOT {PageBin.Out("s.id")}
                 ORDER BY s.claimed_at DESC;
                 """, connection);
             for (var i = 0; i < mine.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", mine[i]);

@@ -554,6 +554,24 @@ public static partial class Module
 
         if (found.Value.Used > 0 && !offPages)
         {
+            int binned;
+            await using (var count = new SqlCommand($"SELECT COUNT(DISTINCT p.slug_id) FROM app.slug_part p WHERE p.module_id = @id AND {PageBin.Out("p.slug_id")};", connection))
+            {
+                count.Parameters.AddWithValue("@id", id);
+                binned = (int)(await count.ExecuteScalarAsync(ctx.RequestAborted))!;
+            }
+            if (binned > 0)
+            {
+                var living = Math.Max(0, found.Value.Used - binned);
+                ctx.Response.StatusCode = StatusCodes.Status409Conflict;
+                await ctx.Response.WriteAsJsonAsync(new
+                {
+                    error = $"Ten moduł stoi jeszcze na stronach w koszu ({binned}){(living > 0 ? $" i na innych stronach ({living})" : "")} — usunąć go można dopiero, gdy nie stoi na żadnej.",
+                    code = "module-in-bin", binned, living
+                });
+                return;
+            }
+
             await Fail(ctx, StatusCodes.Status409Conflict,
                 $"Ten moduł stoi jeszcze na {found.Value.Used} stronach — najpierw go stamtąd zdejmij.");
             return;

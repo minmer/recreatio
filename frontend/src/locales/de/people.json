@@ -21,7 +21,9 @@
       "moduleCreate": "Angelegt",
       "moduleSave": "Einstellungen",
       "moduleRemove": "Entfernt",
-      "menuSave": "Seitenmenü"
+      "menuSave": "Seitenmenü",
+      "pageBin": "In den Papierkorb gelegt",
+      "pageBack": "Aus dem Papierkorb geholt"
     }
   },
   "person": {
@@ -178,7 +180,8 @@
       "personRelease": "Angaben einer geteilten Person freigegeben",
       "personWithdraw": "Angaben einer geteilten Person zurückgezogen",
       "areaRename": "Gruppe umbenannt",
-      "other": "Änderung"
+      "other": "Änderung",
+      "addressBin": "Seite in den Papierkorb oder zurück"
     }
   },
   "settings": {

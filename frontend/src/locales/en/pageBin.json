@@ -1,0 +1,84 @@
+{
+  "button": "Delete page…",
+  "title": "Delete “{name}”?",
+  "what": "Nobody will see this page any more. It lies in the bin until {date} and can be brought back exactly as it is. After that day it is removed for good.",
+  "below": {
+    "one": "The page below it stays as it is. Tick it if it should go too:",
+    "other": "The {count} pages below it stay as they are. Tick what should go too:"
+  },
+  "all": "All of them",
+  "notMine": "somebody else leads it, it stays",
+  "more": {
+    "one": "and {count} more",
+    "other": "and {count} more"
+  },
+  "then": {
+    "form": "The form “{name}” closes.",
+    "aForm": "The form on this page closes.",
+    "answers": {
+      "one": "Its {count} answer stays in the office.",
+      "other": "Its {count} answers stay in the office."
+    },
+    "menu": "It disappears from the menu on: {pages}",
+    "links": "Links to it lead nowhere on: {pages}",
+    "addresses": "Its other addresses stop working too: {pages}",
+    "group": "The group or event “{name}” will have no page.",
+    "after": "The group or event “{name}” will have no page for afterwards.",
+    "people": {
+      "one": "{count} person has a personal link that leads to this page.",
+      "other": "{count} people have personal links that lead to this page."
+    },
+    "code": "Once the page is removed for good, taking this address again needs a new code.",
+    "portal": "The form “{name}” sends people here after they sign up. It will send them to the page with the form instead.",
+    "aPortal": "A form sends people here after they sign up. It will send them to the page with the form instead.",
+    "files": "Once this page is removed for good, its pictures or files will be missing on: {pages}",
+    "fileGroups": {
+      "one": "Once this page is removed for good, its pictures will be missing in {count} group led by others.",
+      "other": "Once this page is removed for good, its pictures will be missing in {count} groups led by others."
+    },
+    "encrypted": "Encrypted pages cannot be checked: {pages}. If they link to this page or show a picture from it, that will stop working."
+  },
+  "confirm": "Put in the bin",
+  "done": "“{name}” is in the bin.",
+  "doneMore": {
+    "one": "{count} page is in the bin.",
+    "other": "{count} pages are in the bin."
+  },
+  "undo": "Undo",
+  "isBack": "“{name}” is back.",
+  "half": {
+    "one": "{count} page is already in the bin.",
+    "other": "{count} pages are already in the bin."
+  },
+  "halfBack": {
+    "one": "{count} page is already back.",
+    "other": "{count} pages are already back."
+  },
+  "saveFirst": "Save your changes first.",
+  "refused": {
+    "home": "This is the start page of the whole site. It cannot be deleted.",
+    "start": "This address says who runs the site. It cannot be deleted.",
+    "alias": "This is only another address of a page. Delete the page itself.",
+    "domain": "This page has its own domain. Disconnect the domain first, under “Addresses and domains”.",
+    "in-bin": "This page is already in the bin.",
+    "leader": "Only whoever leads this address can delete the page."
+  },
+  "list": {
+    "title": "Bin ({count})",
+    "says": "Nobody sees these pages. Until the day beside it, each can be brought back.",
+    "until": "removed for good on {date}",
+    "back": "Bring back",
+    "backName": "Bring back “{name}”",
+    "late": "stays in the bin for now"
+  },
+  "here": "Nobody sees it. After {date} it is removed for good.",
+  "others": {
+    "one": "{count} page led by others",
+    "other": "{count} pages led by others"
+  },
+  "hereLate": "Nobody sees it. It stays in the bin for now and can still be brought back.",
+  "moved": {
+    "one": "{count} page in the bin moved along. Its address has changed too.",
+    "other": "{count} pages in the bin moved along. Their addresses have changed too."
+  }
+}

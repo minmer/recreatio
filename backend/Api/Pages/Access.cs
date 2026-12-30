@@ -230,7 +230,7 @@ public static class Access
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
             await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status409Conflict, "Ten adres już istnieje.");
+            if (!await PageBin.HeldRefusedAsync(ctx, connection, path)) await Fail(ctx, StatusCodes.Status409Conflict, "Ten adres już istnieje.");
             return;
         }
 

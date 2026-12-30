@@ -38,9 +38,10 @@ import type { Ring } from '../core/keys';
 import { keysFor } from '../core/ringOf';
 import { pagePath, PATH_SHAPE } from '../routes';
 import { WorkspaceError, type Who } from '../core/session';
-import { ask } from '../ui/dialogs';
+import { ask, toast } from '../ui/dialogs';
 import type { Node } from '../core/tree';
-import { rich, useT } from '../core/i18n';
+import { rich, t, useT } from '../core/i18n';
+import { DeletePage } from './DeletePage';
 import type { FilesState } from './pageFileSeal';
 
 /** Nur ein Stück, keine Schrägstriche: an einer Stelle im Baum ist das der Name. */
@@ -128,7 +129,7 @@ export function SlugTree({ nodes, desk, who, editing, onEdit, onChanged }: {
     if (from === null || !allowed(target)) return;
 
     const leaf = from.slice(from.lastIndexOf('/') + 1);
-    void act(t('pagesAddresses.tree.moving'), () => moveSlug(from, `${target}/${leaf}`));
+    void act(t('pagesAddresses.tree.moving'), () => moveIt(from, `${target}/${leaf}`));
   };
 
   const shared: Shared = {
@@ -140,7 +141,8 @@ export function SlugTree({ nodes, desk, who, editing, onEdit, onChanged }: {
     onDragEnd: () => { setDragging(null); setOver(null); },
     onOver: setOver,
     onDrop: drop,
-    onAct: act
+    onAct: act,
+    onChanged
   };
 
   return (
@@ -154,6 +156,12 @@ export function SlugTree({ nodes, desk, who, editing, onEdit, onChanged }: {
     </>
   );
 }
+
+/** 0169 — pages in the bin below it move along, and nobody sees them here: so it is said. */
+const moveIt = async (from: string, to: string): Promise<void> => {
+  const { binned = 0 } = await moveSlug(from, to);
+  if (binned > 0) toast(t('pageBin.moved', { count: binned }), { kind: 'ok', ms: 8000 });
+};
 
 const parentOf = (path: string): string => {
   const cut = path.lastIndexOf('/');
@@ -179,6 +187,7 @@ interface Shared {
   readonly onOver: (path: string | null) => void;
   readonly onDrop: (target: string) => void;
   readonly onAct: (what: string, todo: () => Promise<unknown>) => Promise<void>;
+  readonly onChanged: () => void;
 }
 
 function Branch({ nodes, depth, ...rest }: Shared & {
@@ -203,7 +212,7 @@ function Branch({ nodes, depth, ...rest }: Shared & {
 /* -- Eine Zeile ------------------------------------------------------------ */
 
 function Row({ node, depth, desk, who, names, ring, areas, editing, dragging, over, allowed, busy,
-  onEdit, onDragStart, onDragEnd, onOver, onDrop, onAct }: Shared & {
+  onEdit, onDragStart, onDragEnd, onOver, onDrop, onAct, onChanged }: Shared & {
   node: Node;
   depth: number;
 }) {
@@ -301,6 +310,7 @@ function Row({ node, depth, desk, who, names, ring, areas, editing, dragging, ov
           <Rename page={page} busy={busy} onAct={onAct} />
           <Visibility page={page} areas={areas} ring={ring} busy={busy} onAct={onAct} />
           <AddChild parent={node.path} desk={desk} names={names} who={who} busy={busy} onAct={onAct} />
+          {desk.bin != null && page.aliasOf === null && <DeletePage path={node.path} title={page.title} who={who} onChanged={onChanged} />}
         </div>
       )}
     </div>
@@ -593,7 +603,7 @@ function Rename({ page, busy, onAct }: {
             <button
               type="button" className="wk-btn" disabled={busy}
               onClick={() => void onAct(t('pagesAddresses.tree.renaming'),
-                () => moveSlug(page.path, `${parent}/${clean}`))}
+                () => moveIt(page.path, `${parent}/${clean}`))}
             >
               {t('pagesAddresses.tree.rename')}
             </button>

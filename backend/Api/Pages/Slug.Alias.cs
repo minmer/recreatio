@@ -111,6 +111,11 @@ public static partial class Slug
                 return;
             }
         }
+        if (await PageBin.HeldAsync(connection, target, ctx.RequestAborted) is not null)
+        {
+            await PageBin.RefuseAsync(ctx);
+            return;
+        }
 
         // Am ZIEL: nur wer es weitergeben darf, darf einen zweiten Weg dorthin
         // legen. Und am ELTERNPFAD: dort entsteht die neue Zeile.
@@ -175,7 +180,7 @@ public static partial class Slug
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
             await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status409Conflict, "Ten adres już istnieje.");
+            if (!await PageBin.HeldRefusedAsync(ctx, connection, path)) await Fail(ctx, StatusCodes.Status409Conflict, "Ten adres już istnieje.");
             return;
         }
 
@@ -244,6 +249,13 @@ public static partial class Slug
         if (!grip.MayCertify)
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, "Tego adresu nie prowadzisz.");
+            return;
+        }
+
+        /* 0169 — a domain that leads to a page in the bin would lead nowhere (and such a page is never put aside). */
+        if (!clear && (await PageBin.OutOfAsync(connection, [path], ctx.RequestAborted)).Count > 0)
+        {
+            await PageBin.RefuseAsync(ctx);
             return;
         }
 

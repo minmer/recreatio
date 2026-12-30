@@ -21,6 +21,7 @@ import { partOf } from './parts/registry';
 import { useBreakpoint, withLang } from './layout';
 import { MassOffice } from '../masses/MassOffice';
 import { MenuEditor } from './MenuEditor';
+import { DeletePage } from './DeletePage';
 import { PageBuilder } from './PageBuilder';
 import { logicKey, PageLogicEditor } from './PageLogicEditor';
 import { pagePath } from '../routes';
@@ -59,7 +60,7 @@ const TurnBackLine = later(() => import('./doc/TurnView').then((m) => m.TurnBack
 /** Was ein Knopf speichert: Titel und Text, das Thema der Seite, die Bausteine mit dem Aussehen — oder alles neu. */
 type Saved = 'text' | 'subject' | 'modules' | 'all';
 
-export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
+export function PageEditor({ path, who, onOpenModule, onBin, accessAreaIds = [] }: {
   path: string;
   who: Who;
 
@@ -68,6 +69,9 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
 
   /** Den Baustein aufschlagen — als Unterseite DIESER Seite (`Workspace`). */
   onOpenModule: (moduleId: string) => void;
+
+  /** 0169 — the page went into the bin (`true`), or is back. */
+  onBin: (gone: boolean) => void;
 }) {
   const t = useT();
 
@@ -117,6 +121,8 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
   /* 0129 — wer für die Seite geradesteht (`undefined`: nicht geladen). */
   const [responsible, setResponsible] = useState<Responsible | null | undefined>(undefined);
   const [pageId, setPageId] = useState<string | undefined>(undefined);
+  /* 0169 — is there a bin? Without it nothing of it is shown. */
+  const [bin, setBin] = useState(false);
   /* The page is there but could not be read (no network, a fault): then no editor, because an empty one would save itself over it. */
   const [unread, setUnread] = useState<string | null>(null);
   /* What the document still has to send goes out before anything reads the page again. */
@@ -153,6 +159,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
       setLocked(page.locked === true);
       setSealedPage(page.seal != null);
       setPageId(page.id);
+      setBin(page.bin === true);
       if (saved === 'all' || saved === 'text') {
         setTitle(page.title ?? '');
         setLead(page.lead ?? '');
@@ -435,6 +442,12 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
     </>
   );
 
+  const remove = bin && path !== '' && (
+    <DeletePage path={path} title={title} who={who} onChanged={onBin}
+      blocked={dirty || lookDirty || subjectDirty ? t('pageBin.saveFirst') : null}
+      flush={async () => docEdit.current === null || docEdit.current.flush()} />
+  );
+
   if (isDoc) {
     return (
       <div className="wk-page-edit" data-page-doc="">
@@ -485,6 +498,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
               <button key={value} type="button" className="wk-btn wk-btn-quiet" disabled={busy !== null} data-other-form={value} onClick={() => leaveDoc(value)}>{t(label)}</button>
             ))}
           </div>
+          {remove}
         </details>
       </div>
     );
@@ -668,6 +682,8 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
         Module, und die Kanzlei steht da — bevor die erste Messe existiert.
       */}
       {parts.some((part) => part.kind === 'masses') && <MassOffice who={who} heading />}
+
+      {remove !== false && <details className="wk-fold" data-page-rest=""><summary>{t('common.more')}</summary>{remove}</details>}
 
       {/*
         HIER STANDEN: die Fragen des Formulars, „Kto ma dostęp" und „Otwórz

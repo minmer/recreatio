@@ -164,7 +164,7 @@ public static partial class Seat
                     */
                    (SELECT TOP 1 s.path FROM app.access_slug g
                      JOIN app.slug s ON s.id = g.slug_id
-                    WHERE g.access_id = a.id ORDER BY LEN(s.path)) AS under_path,
+                    WHERE g.access_id = a.id AND NOT {PageBin.Out("s.id")} ORDER BY LEN(s.path)) AS under_path,
                    a.link_sealed, a.verify_fields, a.verified_at,
                    CAST(CASE WHEN a.verify_hash IS NULL THEN 0 ELSE 1 END AS bit) AS asks,
                    a.verify_failures,

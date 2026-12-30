@@ -52,6 +52,9 @@ public static partial class Roles
         /* A5/A6 — eine Adresse übergeben, darunter öffnen, ein Alias, eine Domain, ein Bereich weniger im Publikum. */
         "address-open", "address-owner", "address-alias", "address-domain", "address-audience",
 
+        /* 0169 — the page of an address into the bin and back (PageBin.cs). */
+        "address-bin",
+
         /* A9 — Angaben einer GETEILTEN Rolle (nicht der eigenen Person) löschen, freigeben, zurückziehen. */
         "person-forget", "person-release", "person-withdraw"
     ];
@@ -86,6 +89,9 @@ public static partial class Roles
         public static string AddressAlias(string path, string target, Guid roleId) =>
             $"alias:{path}:{target}:{Ids.ToText(roleId)}";
         public static string AddressDomain(string path, string? host) => $"domain:{path}:{host ?? "-"}";
+
+        public static string AddressBin(string path) => $"bin:{path}";
+        public static string AddressBack(string path) => $"back:{path}";
 
         /// <summary>Die Bereiche NACH der Änderung, sortiert — so passt die Unterschrift genau zu dieser Liste.</summary>
         public static string AddressAudience(string path, IEnumerable<Guid> areas) =>

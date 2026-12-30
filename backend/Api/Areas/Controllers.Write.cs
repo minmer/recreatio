@@ -867,6 +867,7 @@ public static partial class Controllers
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var grip = await Access.OfAsync(connection, who.Value.AccountId, path, ctx.RequestAborted);
         if (!grip.MayWrite) { await Fail(ctx, StatusCodes.Status403Forbidden, "Tej strony nie prowadzisz."); return; }
+        if (await PageBin.HeldAsync(connection, path, ctx.RequestAborted) is not null) { await PageBin.RefuseAsync(ctx); return; }
 
         Guid? area = null;
         if (!string.IsNullOrWhiteSpace(body.AreaId))

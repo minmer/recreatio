@@ -1,0 +1,104 @@
+{
+  "button": "Usuń stronę…",
+  "title": "Usunąć „{name}”?",
+  "what": "Nikt nie będzie już widział tej strony. Do dnia {date} leży w koszu i można ją przywrócić dokładnie taką, jaka jest. Potem znika na zawsze.",
+  "below": {
+    "one": "Strona pod nią zostaje bez zmian. Zaznacz, jeśli ma zniknąć razem z nią:",
+    "few": "{count} strony pod nią zostają bez zmian. Zaznacz, co ma zniknąć razem z nią:",
+    "many": "{count} stron pod nią zostaje bez zmian. Zaznacz, co ma zniknąć razem z nią:",
+    "other": "{count} strony pod nią zostają bez zmian. Zaznacz, co ma zniknąć razem z nią:"
+  },
+  "all": "Wszystkie",
+  "notMine": "prowadzi ją ktoś inny, zostaje",
+  "more": {
+    "one": "i jeszcze {count}",
+    "few": "i jeszcze {count}",
+    "many": "i jeszcze {count}",
+    "other": "i jeszcze {count}"
+  },
+  "then": {
+    "form": "Formularz „{name}” zostanie zamknięty.",
+    "aForm": "Formularz na tej stronie zostanie zamknięty.",
+    "answers": {
+      "one": "Jego {count} odpowiedź zostaje w kancelarii.",
+      "few": "Jego {count} odpowiedzi zostają w kancelarii.",
+      "many": "Jego {count} odpowiedzi zostaje w kancelarii.",
+      "other": "Jego {count} odpowiedzi zostaje w kancelarii."
+    },
+    "menu": "Zniknie z menu na stronach: {pages}",
+    "links": "Linki do niej przestaną działać na stronach: {pages}",
+    "addresses": "Jej inne adresy też przestaną działać: {pages}",
+    "group": "Grupa lub wydarzenie „{name}” nie będzie mieć strony.",
+    "after": "Grupa lub wydarzenie „{name}” nie będzie mieć strony „po wydarzeniu”.",
+    "people": {
+      "one": "{count} osoba ma własny link prowadzący na tę stronę.",
+      "few": "{count} osoby mają własne linki prowadzące na tę stronę.",
+      "many": "{count} osób ma własne linki prowadzące na tę stronę.",
+      "other": "{count} osoby mają własne linki prowadzące na tę stronę."
+    },
+    "code": "Gdy strona zniknie na zawsze, do ponownego przejęcia tego adresu potrzebny będzie nowy kod.",
+    "portal": "Formularz „{name}” po zapisie prowadzi na tę stronę. Odtąd poprowadzi na stronę z formularzem.",
+    "aPortal": "Jeden z formularzy po zapisie prowadzi na tę stronę. Odtąd poprowadzi na stronę z formularzem.",
+    "files": "Gdy strona zniknie na zawsze, jej zdjęć lub plików zabraknie na stronach: {pages}",
+    "fileGroups": {
+      "one": "Gdy strona zniknie na zawsze, jej zdjęć zabraknie w {count} grupie prowadzonej przez innych.",
+      "few": "Gdy strona zniknie na zawsze, jej zdjęć zabraknie w {count} grupach prowadzonych przez innych.",
+      "many": "Gdy strona zniknie na zawsze, jej zdjęć zabraknie w {count} grupach prowadzonych przez innych.",
+      "other": "Gdy strona zniknie na zawsze, jej zdjęć zabraknie w {count} grupach prowadzonych przez innych."
+    },
+    "encrypted": "Zaszyfrowanych stron nie da się sprawdzić: {pages}. Jeśli jest tam link do tej strony albo zdjęcie z niej, przestanie działać."
+  },
+  "confirm": "Do kosza",
+  "done": "„{name}” jest w koszu.",
+  "doneMore": {
+    "one": "{count} strona jest w koszu.",
+    "few": "{count} strony są w koszu.",
+    "many": "{count} stron jest w koszu.",
+    "other": "{count} strony są w koszu."
+  },
+  "undo": "Cofnij",
+  "isBack": "„{name}” znów jest na miejscu.",
+  "half": {
+    "one": "{count} strona jest już w koszu.",
+    "few": "{count} strony są już w koszu.",
+    "many": "{count} stron jest już w koszu.",
+    "other": "{count} strony są już w koszu."
+  },
+  "halfBack": {
+    "one": "{count} strona już wróciła.",
+    "few": "{count} strony już wróciły.",
+    "many": "{count} stron już wróciło.",
+    "other": "{count} strony już wróciły."
+  },
+  "saveFirst": "Najpierw zapisz zmiany.",
+  "refused": {
+    "home": "To strona startowa całego serwisu. Nie można jej usunąć.",
+    "start": "Pod tym adresem jest zapisane, kto prowadzi serwis. Nie można go usunąć.",
+    "alias": "To tylko inny adres strony. Usuń samą stronę.",
+    "domain": "Ta strona ma własną domenę. Najpierw odłącz domenę w „Adresy i domeny”.",
+    "in-bin": "Ta strona już jest w koszu.",
+    "leader": "Stronę może usunąć tylko ten, kto prowadzi ten adres."
+  },
+  "list": {
+    "title": "Kosz ({count})",
+    "says": "Nikt nie widzi tych stron. Do dnia podanego obok każdą można przywrócić.",
+    "until": "znika na zawsze {date}",
+    "back": "Przywróć",
+    "backName": "Przywróć „{name}”",
+    "late": "na razie zostaje w koszu"
+  },
+  "here": "Nikt jej nie widzi. Po dniu {date} zniknie na zawsze.",
+  "others": {
+    "one": "{count} strona prowadzona przez innych",
+    "few": "{count} strony prowadzone przez innych",
+    "many": "{count} stron prowadzonych przez innych",
+    "other": "{count} strony prowadzone przez innych"
+  },
+  "hereLate": "Nikt jej nie widzi. Na razie zostaje w koszu i nadal można ją przywrócić.",
+  "moved": {
+    "one": "{count} strona z kosza przeniosła się razem z nią. Jej adres też się zmienił.",
+    "few": "{count} strony z kosza przeniosły się razem z nią. Ich adresy też się zmieniły.",
+    "many": "{count} stron z kosza przeniosło się razem z nią. Ich adresy też się zmieniły.",
+    "other": "{count} strony z kosza przeniosły się razem z nią. Ich adresy też się zmieniły."
+  }
+}

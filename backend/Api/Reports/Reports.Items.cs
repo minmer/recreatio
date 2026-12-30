@@ -75,6 +75,8 @@ public static partial class Reports
     /// <summary>Darf, wer ruft, die Seite sehen? Öffentlich: jeder; nur mit Zugang: wer einen ihrer Bereiche liest.</summary>
     private static async Task<bool> PageReadableAsync(SqlConnection connection, Caller? caller, PageRow page, CancellationToken ct)
     {
+        /* 0169 — in the bin: nobody. */
+        if (await PageBin.IsOutAsync(connection, page.Id, ct)) return false;
         if (page.Areas.Count == 0) return true;
         foreach (var area in page.Areas)
             if (await ReadsAsync(connection, caller, area, ct)) return true;
@@ -145,12 +147,17 @@ public static partial class Reports
                 }
                 if (area is null) return null;
                 if (!trusted && !await AreaPublicAsync(connection, area.Value, ct) && !await ReadsAsync(connection, caller, area.Value, ct)) return null;
+                if (!trusted && await PageBin.FormOutAsync(connection, id, ct)) return null;
 
                 string? path = null;
-                await using (var cmd = new SqlCommand("""
-                    SELECT TOP 1 s.path FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id WHERE p.module_id = @id ORDER BY s.path;
+                /* 0169 — a page in the bin is named to nobody who reports; whoever decides may need it, if there is no other. */
+                await using (var cmd = new SqlCommand($"""
+                    SELECT TOP 1 s.path FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id
+                    WHERE p.module_id = @id AND (@trusted = 1 OR NOT {PageBin.Out("s.id")})
+                    ORDER BY CASE WHEN {PageBin.Out("s.id")} THEN 1 ELSE 0 END, s.path;
                     """, connection))
                 {
+                    cmd.Parameters.AddWithValue("@trusted", trusted ? 1 : 0);
                     cmd.Parameters.AddWithValue("@id", id);
                     path = await cmd.ExecuteScalarAsync(ct) as string;
                 }

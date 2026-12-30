@@ -84,8 +84,13 @@ internal static partial class PageFiles
 
     /* -- Which pages are not for everybody --------------------------------------------------------------- */
 
-    /// <summary>SQL: the page <paramref name="slug"/> does not open for everybody: bound to areas (0051), or the page for afterwards (0133) before the end.</summary>
-    internal static string Limited(string slug) => $"""
+    /// <summary>
+    /// SQL: the page <paramref name="slug"/> does not open for everybody: bound to areas (0051), the page for afterwards (0133) before the end,
+    /// or in the bin (0169) — then it opens for nobody, and a file of it goes out only where another page shows it.
+    /// </summary>
+    internal static string Limited(string slug) => $"({Bound(slug)} OR {PageBin.Out(slug)})";
+
+    private static string Bound(string slug) => $"""
         (EXISTS (SELECT 1 FROM app.slug_area la WHERE la.slug_id = {slug})
          OR EXISTS (SELECT 1 FROM app.area_profile lp LEFT JOIN app.calendar_item li ON li.id = lp.item_id
                      WHERE lp.after_slug_id = {slug} AND lp.archived_at IS NULL
@@ -281,6 +286,7 @@ internal static partial class PageFiles
     private sealed class Vouching(SqlConnection connection, CancellationToken ct)
     {
         private readonly Dictionary<Guid, Guid?> leaders = [];
+        private readonly Dictionary<Guid, bool> wasOpen = [];
         private readonly Dictionary<Guid, HashSet<Guid>> holders = [];
         private readonly Dictionary<Guid, HashSet<Guid>> openers = [];
         private readonly Dictionary<(Guid Page, Guid Account), bool> opens = [];
@@ -289,6 +295,8 @@ internal static partial class PageFiles
         {
             var leading = place.Kind == PlaceKind.Area ? await AdminsAsync(place.Id) : await LeaderAsync(place.Id) is { } leads ? [leads] : [];
             if (leading.Count == 0) return false;
+            /* A page in the bin that was for everybody: whoever showed a file of it was allowed to. */
+            if (await WasOpenAsync(home)) return true;
             if (await LeaderAsync(home) is { } same && leading.Contains(same)) return true;
 
             var may = await OpenersAsync(home);
@@ -297,6 +305,26 @@ internal static partial class PageFiles
                 foreach (var account in await HoldersAsync(role))
                     if (may.Contains(account) && await OpensAsync(home, account)) return true;
             return false;
+        }
+
+        /// <summary>Is this group led by the role that leads the page, or by somebody who holds that role?</summary>
+        public async Task<bool> OwnAsync(Guid area, Guid page)
+        {
+            if (await LeaderAsync(page) is not { } leader) return false;
+            var admins = await AdminsAsync(area);
+            if (admins.Contains(leader)) return true;
+            var mine = await HoldersAsync(leader);
+            foreach (var role in admins)
+                if ((await HoldersAsync(role)).Overlaps(mine)) return true;
+            return false;
+        }
+
+        private async Task<bool> WasOpenAsync(Guid page)
+        {
+            if (wasOpen.TryGetValue(page, out var known)) return known;
+            await using var cmd = new SqlCommand($"SELECT TOP 1 1 FROM app.slug s WHERE s.id = @id AND {PageBin.Out("s.id")} AND NOT {PageBin.IsKept("s.path")} AND NOT {Bound("s.id")};", connection);
+            cmd.Parameters.AddWithValue("@id", page);
+            return wasOpen[page] = await cmd.ExecuteScalarAsync(ct) is not null;
         }
 
         private async Task<List<Guid>> AdminsAsync(Guid area)
@@ -314,7 +342,7 @@ internal static partial class PageFiles
         }
 
         /// <summary>The role that leads the page: its own, or the nearest one above.</summary>
-        private async Task<Guid?> LeaderAsync(Guid page)
+        public async Task<Guid?> LeaderAsync(Guid page)
         {
             if (leaders.TryGetValue(page, out var known)) return known;
             await using var cmd = new SqlCommand("""
@@ -334,7 +362,8 @@ internal static partial class PageFiles
         private async Task<HashSet<Guid>> OpenersAsync(Guid page)
         {
             if (openers.TryGetValue(page, out var known)) return known;
-            if (await Takedowns.IsBlockedAsync(connection, "page", page, ct)) return openers[page] = [];
+            /* In the bin it opens for nobody; asked is for whom it did (0169). */
+            if (await Takedowns.IsReportedPageAsync(connection, page, ct)) return openers[page] = [];
             /* The page „po wydarzeniu" before the end: only for who may change it. */
             var leadersOnly = await Profiles.OfAfterPageAsync(connection, page, ct) is { } before && !before.Ended(DateTimeOffset.UtcNow);
             return openers[page] = await AccountsAsync("""
@@ -381,7 +410,7 @@ internal static partial class PageFiles
         private async Task<bool> OpensAsync(Guid page, Guid account)
         {
             if (opens.TryGetValue((page, account), out var known)) return known;
-            return opens[(page, account)] = await Page.OpensAsync(connection, page, new Reader(ReaderKind.Account, account), ct) is not null;
+            return opens[(page, account)] = await Page.OpensAsync(connection, page, new Reader(ReaderKind.Account, account), ct, evenInBin: true) is not null;
         }
     }
 
@@ -626,6 +655,8 @@ internal static partial class PageFiles
         await using (var connection = await db.OpenAsync(ct))
         {
             if (await OpensAsync(connection, Place.Page(home), new Reader(ReaderKind.Account, who.AccountId), ct) is not null) return Given.BySession;
+            /* 0169 — a file that was kept when its page went: whoever led the page goes on seeing it, e.g. in the editor of the module. */
+            if (await LedKeptAsync(connection, home, who.AccountId, ct)) return Given.BySession;
             return await Reports.JudgesFileAsync(connection, config, who.AccountId, file, ct) ? Given.BySession : Given.No;
         }
     }
@@ -645,7 +676,7 @@ internal static partial class PageFiles
 
     /// <summary>
     /// MAY THIS ACCOUNT SAVE THIS? A file that is newly named and belongs to another page with limited access: only if that page opens for
-    /// whoever saves. What was named before (<paramref name="stored"/>) stays as it is and is not asked about, except where it would now go
+    /// whoever saves, or if it was kept when its page went and they led that page (0169). What was named before (<paramref name="stored"/>) stays as it is and is not asked about, except where it would now go
     /// to more people than the area it was meant for. <c>null</c>: yes; otherwise the words of the refusal.
     /// </summary>
     internal static async Task<string?> RefusalAsync(
@@ -665,10 +696,14 @@ internal static partial class PageFiles
             while (await reader.ReadAsync(ct)) if (reader.GetGuid(0) != page) homes.Add(reader.GetGuid(0));
         }
         foreach (var home in homes)
-            if (await Page.OpensAsync(connection, home, new Reader(ReaderKind.Account, account), ct) is null)
+            if (await Page.OpensAsync(connection, home, new Reader(ReaderKind.Account, account), ct) is null && !await LedKeptAsync(connection, home, account, ct))
                 return "Nie zapisano: jest tu plik ze strony, do której nie masz dostępu. Wybierz inny plik albo dodaj własny.";
         return null;
     }
+
+    /// <summary>0169 — files that were kept when their page went (<see cref="PageBin.Kept"/>): does this account hold the role that led the page?</summary>
+    private static async Task<bool> LedKeptAsync(SqlConnection connection, Guid home, Guid account, CancellationToken ct) =>
+        await PageBin.KeptPathAsync(connection, home, ct) is { } kept && (await Access.OfAsync(connection, account, kept, ct)).MayWrite;
 
     /// <summary>The name of a file, as the texts of pages carry it.</summary>
     internal static string NameOf(Guid file) => $"page-image:{file:D}";
@@ -676,6 +711,135 @@ internal static partial class PageFiles
     /// <summary>The files this page itself shows, as far as the service can read it.</summary>
     internal static async Task<HashSet<Guid>> ShownOnAsync(SqlConnection connection, Guid slug, CancellationToken ct) =>
         (await StoredAsync(connection, slug, ct)).SelectMany((one) => IdsIn(one.Text)).ToHashSet();
+
+    /* -- Before a page goes (0169) --------------------------------------------------------------------------------------- */
+
+    /// <summary>Where files of some pages are shown besides: on other pages, on cards of groups, in modules that stay when the page goes.</summary>
+    internal sealed class Shown
+    {
+        /// <summary>The files, and the page each belongs to. Sealed files are only readable with the key of their page, so they are not here.</summary>
+        public Dictionary<Guid, Guid> Home { get; } = [];
+        /// <summary>Those of <see cref="Home"/> that were kept when their page went, and no page any more.</summary>
+        public HashSet<Guid> KeptHomes { get; } = [];
+        /// <summary>Pages for everybody first (0), then those with limited access (1), those in the bin last (2).</summary>
+        public Dictionary<Guid, List<(Guid Page, int Rank)>> Pages { get; } = [];
+        public Dictionary<Guid, List<(Guid Area, Guid? Main)>> Cards { get; } = [];
+        /// <summary>Modules, by the group they belong to; <c>null</c>: to none, and they stand on no page, or it is a form of the page itself.</summary>
+        public Dictionary<Guid, List<Guid?>> Modules { get; } = [];
+    }
+
+    internal static async Task<Shown> ShownAsync(SqlConnection connection, IReadOnlyCollection<Guid> homes, CancellationToken ct)
+    {
+        var shown = new Shown();
+        foreach (var some in homes.Chunk(500))
+        {
+            await using var cmd = new SqlCommand($"""
+                SELECT i.id, i.slug_id, CASE WHEN {PageBin.IsKept("s.path")} THEN 1 ELSE 0 END FROM app.page_image i JOIN app.slug s ON s.id = i.slug_id
+                WHERE i.sealed_meta IS NULL AND i.slug_id IN ({string.Join(", ", some.Select((_, i) => $"@s{i}"))});
+                """, connection);
+            for (var i = 0; i < some.Length; i++) cmd.Parameters.AddWithValue($"@s{i}", some[i]);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                shown.Home[reader.GetGuid(0)] = reader.GetGuid(1);
+                if (reader.GetInt32(2) == 1) shown.KeptHomes.Add(reader.GetGuid(1));
+            }
+        }
+        if (shown.Home.Count == 0) return shown;
+
+        static void Add<T>(Dictionary<Guid, List<T>> to, Guid file, T one)
+        {
+            if (!to.TryGetValue(file, out var list)) to[file] = list = [];
+            if (!list.Contains(one)) list.Add(one);
+        }
+
+        var named = new List<(Guid Module, Guid? Area, bool Form, HashSet<Guid> Files)>();
+        var standing = new Dictionary<Guid, HashSet<Guid>>();
+        await using (var cmd = new SqlCommand($"""
+            SELECT y.slug_id, y.t, CASE WHEN {PageBin.Out("y.slug_id")} THEN 2 WHEN {Bound("y.slug_id")} THEN 1 ELSE 0 END AS rank_
+            FROM ({Texts("x.t LIKE N'%page-image:%'")}) y ORDER BY rank_, y.slug_id;
+            SELECT p.area_id, p.image_id, p.slug_id FROM app.area_profile p WHERE p.image_id IS NOT NULL ORDER BY p.area_id;
+            SELECT m.id, m.area_id, m.kind, m.config FROM app.module m WHERE m.config LIKE N'%page-image:%';
+            SELECT p.module_id, p.slug_id FROM app.slug_part p JOIN app.module m ON m.id = p.module_id WHERE m.config LIKE N'%page-image:%';
+            """, connection))
+        {
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                foreach (var file in IdsIn(reader.GetString(1)))
+                    if (shown.Home.TryGetValue(file, out var home) && home != reader.GetGuid(0)) Add(shown.Pages, file, (reader.GetGuid(0), reader.GetInt32(2)));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct))
+                if (shown.Home.ContainsKey(reader.GetGuid(1))) Add(shown.Cards, reader.GetGuid(1), (reader.GetGuid(0), reader.IsDBNull(2) ? (Guid?)null : reader.GetGuid(2)));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct))
+                if (IdsIn(reader.GetString(3)).Where(shown.Home.ContainsKey).ToHashSet() is { Count: > 0 } files)
+                    named.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetString(2) == "form", files));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                if (!standing.TryGetValue(reader.GetGuid(0), out var at)) standing[reader.GetGuid(0)] = at = [];
+                at.Add(reader.GetGuid(1));
+            }
+        }
+
+        /* A module of no group lives on its pages: on others it counts there, and one that stood only here goes with the page — a form does not. */
+        foreach (var (module, area, form, files) in named)
+            foreach (var file in files)
+            {
+                var at = standing.GetValueOrDefault(module);
+                if (area is not null || at is null || shown.KeptHomes.Contains(shown.Home[file]) || (form && at.All((one) => one == shown.Home[file]))) Add(shown.Modules, file, area);
+            }
+        return shown;
+    }
+
+    /// <summary>
+    /// What becomes of the files of a page when it is removed for good. <c>Heirs</c>: the page that takes a file over. <c>Kept</c>: no page
+    /// takes it, but a module or a card does show it. <c>LostOn</c>, <c>LostGroups</c>: where somebody else shows one, and it will be missing.
+    /// </summary>
+    internal sealed record Fate(Dictionary<Guid, Guid> Heirs, HashSet<Guid> Kept, HashSet<Guid> LostOn, HashSet<Guid> LostGroups);
+
+    /// <summary>
+    /// A file passes only to a page led by the same role; a page of somebody else inherits nothing. For a module or a card it is kept if the
+    /// group is led by the same role or by the same people. That is asked once, when the page goes: a file that was kept then stays as long as
+    /// any module or card shows it, whoever leads the group by now.
+    /// </summary>
+    internal static async Task<Dictionary<Guid, Fate>> FatesAsync(SqlConnection connection, IReadOnlyCollection<Guid> homes, CancellationToken ct)
+    {
+        var fates = homes.Distinct().ToDictionary((one) => one, (_) => new Fate([], [], [], []));
+        var shown = await ShownAsync(connection, homes, ct);
+        var vouching = new Vouching(connection, ct);
+        foreach (var (file, home) in shown.Home)
+        {
+            var fate = fates[home];
+            var leader = await vouching.LeaderAsync(home);
+            var open = false;
+            var kept = shown.KeptHomes.Contains(home);
+            async Task<bool> SameAsync(Guid page) => leader is not null && await vouching.LeaderAsync(page) == leader;
+
+            var pages = shown.Pages.GetValueOrDefault(file) ?? [];
+            foreach (var (page, rank) in pages)
+                if (await SameAsync(page)) { fate.Heirs[file] = page; open = rank == 0; break; }
+
+            foreach (var (area, main) in shown.Cards.GetValueOrDefault(file) ?? [])
+            {
+                if (!kept && !await vouching.OwnAsync(area, home)) { if (!open) fate.LostGroups.Add(area); }
+                else if (fate.Heirs.ContainsKey(file)) continue;
+                else if (main is { } its && its != home && await SameAsync(its)) fate.Heirs[file] = its;
+                else if (kept || leader is not null) fate.Kept.Add(file);
+            }
+            foreach (var area in shown.Modules.GetValueOrDefault(file) ?? [])
+            {
+                if (!kept && area is { } group && !await vouching.OwnAsync(group, home)) { if (!open) fate.LostGroups.Add(group); }
+                else if ((kept || leader is not null) && !fate.Heirs.ContainsKey(file)) fate.Kept.Add(file);
+            }
+            if (fate.Heirs.ContainsKey(file)) fate.Kept.Remove(file);
+
+            if (!open)
+                foreach (var (page, _) in pages)
+                    if (!await SameAsync(page)) fate.LostOn.Add(page);
+        }
+        return fates;
+    }
 
     /* -- Before a file goes ------------------------------------------------------------------------------------------------ */
 

@@ -334,7 +334,7 @@ public static partial class Slug
     private static async Task<int> ListAsync(SqlConnection connection)
     {
         await using var cmd = new SqlCommand(
-            "SELECT path, note, claimed_at, alias_of, host FROM app.slug ORDER BY path;", connection);
+            $"SELECT s.path, s.note, s.claimed_at, s.alias_of, s.host, CASE WHEN {PageBin.Out("s.id")} THEN 1 ELSE 0 END FROM app.slug s WHERE NOT {PageBin.IsKept("s.path")} ORDER BY s.path;", connection);
 
         await using var reader = await cmd.ExecuteReaderAsync();
 
@@ -343,7 +343,7 @@ public static partial class Slug
         {
             var path = Show(reader.GetString(0));
             var note = reader.IsDBNull(1) ? string.Empty : reader.GetString(1);
-            var state = reader.IsDBNull(2) ? "frei" : "vergeben";
+            var state = reader.GetInt32(5) == 1 ? "im Korb" : reader.IsDBNull(2) ? "frei" : "vergeben";
             var alias = reader.IsDBNull(3) ? string.Empty : $"-> {Show(reader.GetString(3))}  ";
             var host = reader.IsDBNull(4) ? string.Empty : $"[{reader.GetString(4)}]  ";
 

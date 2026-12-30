@@ -25,6 +25,13 @@ public static partial class Form
         /* 0130 — nach einer Meldung gesperrt: das Formular geht an niemanden hinaus. */
         if (await Takedowns.IsBlockedAsync(connection, "form", id, ctx.RequestAborted)) { await Takedowns.BlockedResponse(ctx); return; }
 
+        /* 0169 — every page it stands on lies in the bin: only its office still opens it (to read and print what was sent). */
+        if (await PageBin.FormOutAsync(connection, id, ctx.RequestAborted) && !await OfficeAsksAsync(ctx, db, connection, id))
+        {
+            await Fail(ctx, StatusCodes.Status404NotFound, "Tu nie ma formularza.");
+            return;
+        }
+
         /*
          * WAS NUR DIE KANZLEI AUSFÜLLT (0047), geht nicht hinaus — keine Frage,
          * keine Annahme. Nur DASS es so ist: die Seite, auf der es steht, zeigt

@@ -1,0 +1,84 @@
+{
+  "button": "Seite löschen …",
+  "title": "„{name}“ löschen?",
+  "what": "Niemand sieht diese Seite mehr. Sie liegt bis zum {date} im Papierkorb und lässt sich genau so zurückholen, wie sie ist. Danach wird sie endgültig gelöscht.",
+  "below": {
+    "one": "Die Seite darunter bleibt, wie sie ist. Ankreuzen, wenn sie auch weg soll:",
+    "other": "Die {count} Seiten darunter bleiben, wie sie sind. Ankreuzen, was auch weg soll:"
+  },
+  "all": "Alle",
+  "notMine": "führt jemand anderes, sie bleibt",
+  "more": {
+    "one": "und {count} weitere",
+    "other": "und {count} weitere"
+  },
+  "then": {
+    "form": "Das Formular „{name}“ schließt.",
+    "aForm": "Das Formular auf dieser Seite schließt.",
+    "answers": {
+      "one": "Seine {count} Antwort bleibt im Büro.",
+      "other": "Seine {count} Antworten bleiben im Büro."
+    },
+    "menu": "Sie verschwindet aus dem Menü auf: {pages}",
+    "links": "Links auf sie führen ins Leere auf: {pages}",
+    "addresses": "Auch ihre anderen Adressen gehen nicht mehr: {pages}",
+    "group": "Die Gruppe oder Veranstaltung „{name}“ hat dann keine Seite.",
+    "after": "Die Gruppe oder Veranstaltung „{name}“ hat dann keine Seite für danach.",
+    "people": {
+      "one": "{count} Person hat einen eigenen Link, der auf diese Seite führt.",
+      "other": "{count} Personen haben eigene Links, die auf diese Seite führen."
+    },
+    "code": "Ist die Seite endgültig gelöscht, braucht diese Adresse einen neuen Code.",
+    "portal": "Das Formular „{name}“ schickt nach der Anmeldung hierher. Künftig führt es zur Seite mit dem Formular.",
+    "aPortal": "Ein Formular schickt nach der Anmeldung hierher. Künftig führt es zur Seite mit dem Formular.",
+    "files": "Ist die Seite endgültig gelöscht, fehlen ihre Bilder oder Dateien auf: {pages}",
+    "fileGroups": {
+      "one": "Ist die Seite endgültig gelöscht, fehlen ihre Bilder in {count} Gruppe, die andere führen.",
+      "other": "Ist die Seite endgültig gelöscht, fehlen ihre Bilder in {count} Gruppen, die andere führen."
+    },
+    "encrypted": "Verschlüsselte Seiten lassen sich nicht prüfen: {pages}. Wenn dort ein Link auf diese Seite oder ein Bild von ihr steht, geht es nicht mehr."
+  },
+  "confirm": "In den Papierkorb",
+  "done": "„{name}“ liegt im Papierkorb.",
+  "doneMore": {
+    "one": "{count} Seite liegt im Papierkorb.",
+    "other": "{count} Seiten liegen im Papierkorb."
+  },
+  "undo": "Rückgängig",
+  "isBack": "„{name}“ ist wieder da.",
+  "half": {
+    "one": "{count} Seite liegt schon im Papierkorb.",
+    "other": "{count} Seiten liegen schon im Papierkorb."
+  },
+  "halfBack": {
+    "one": "{count} Seite ist schon wieder da.",
+    "other": "{count} Seiten sind schon wieder da."
+  },
+  "saveFirst": "Zuerst die Änderungen speichern.",
+  "refused": {
+    "home": "Das ist die Startseite der ganzen Website. Sie lässt sich nicht löschen.",
+    "start": "Unter dieser Adresse steht, wer die Website führt. Sie lässt sich nicht löschen.",
+    "alias": "Das ist nur eine weitere Adresse einer Seite. Lösche die Seite selbst.",
+    "domain": "Diese Seite hat eine eigene Domain. Trenne zuerst die Domain, unter „Adressen und Domains“.",
+    "in-bin": "Diese Seite liegt schon im Papierkorb.",
+    "leader": "Nur wer diese Adresse führt, kann die Seite löschen."
+  },
+  "list": {
+    "title": "Papierkorb ({count})",
+    "says": "Niemand sieht diese Seiten. Bis zu dem Tag daneben lässt sich jede zurückholen.",
+    "until": "endgültig gelöscht am {date}",
+    "back": "Zurückholen",
+    "backName": "„{name}“ zurückholen",
+    "late": "bleibt vorerst im Papierkorb"
+  },
+  "here": "Niemand sieht sie. Nach dem {date} wird sie endgültig gelöscht.",
+  "others": {
+    "one": "{count} Seite, die andere führen",
+    "other": "{count} Seiten, die andere führen"
+  },
+  "hereLate": "Niemand sieht sie. Sie bleibt vorerst im Papierkorb und lässt sich noch zurückholen.",
+  "moved": {
+    "one": "{count} Seite im Papierkorb ist mit umgezogen. Auch ihre Adresse ist jetzt neu.",
+    "other": "{count} Seiten im Papierkorb sind mit umgezogen. Auch ihre Adressen sind jetzt neu."
+  }
+}

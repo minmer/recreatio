@@ -23,6 +23,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { loadPage, toDraft, type PageContent } from './page';
 import { InHeader } from '../ui/headerSlot';
 import { isDocPage } from './doc/docModel';
+import { withoutGone } from './pageBin';
 import { turned } from './doc/docTurn';
 import { PersonAccessGate, PersonPicker, PersonProvider } from './pagePerson';
 import { NoAccess, PageAccessContext } from './pageAccess';
@@ -237,6 +238,8 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
   const pageLook = readLook(page.theme);
   /* 2026-12-29 — EIN DOKUMENT (`doc/docModel.ts`): dieselben Bausteine, in einer Folge gelesen. */
   const isDoc = isDocPage(parts);
+  /* 2026-12-30 — also for its editor: the page as a visitor sees it. */
+  const menuItems = page.menu == null ? [] : withoutGone(page.menu.items, page.menu.from, page.menu.gone);
   return (
     <InLang lang={pageLook.lang} main>
     <WithSeat path={page.path}>
@@ -246,9 +249,9 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
         <PageSubjectProvider subject={page.subject} path={page.path}>
         <PageLogicProvider logic={page.logic}>
           {/* 0054 — das Menü dieser Seite oder der nächsten darüber; es steht in der Kopfleiste. */}
-          {page.menu != null && page.menu.items.length > 0 && (
+          {page.menu != null && menuItems.length > 0 && (
             <InHeader>
-              <SiteMenu items={page.menu.items} from={page.menu.from} here={page.aliasOf ?? page.path} />
+              <SiteMenu items={menuItems} from={page.menu.from} here={page.aliasOf ?? page.path} />
             </InHeader>
           )}
 

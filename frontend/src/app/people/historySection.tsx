@@ -17,7 +17,7 @@ import { GROUP_ORDER, registerGroupSection, type GroupInput, type SectionResult 
 /** Die Handlungen mit eigenem Wort; jede andere heisst „Änderung". */
 export const HISTORY_ACTS: readonly string[] = [
   'rename', 'retype', 'revoke', 'add-holder', 'drop-holder', 'make-link', 'revoke-link',
-  'address-open', 'address-owner', 'address-alias', 'address-domain', 'address-audience',
+  'address-open', 'address-owner', 'address-alias', 'address-domain', 'address-audience', 'address-bin',
   'person-forget', 'person-release', 'person-withdraw', 'area-rename'
 ];
 

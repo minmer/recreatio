@@ -236,7 +236,24 @@
     },
     "ownExpected": "To urządzenie logowało się już do tego konta nowszym sposobem, a serwis proponuje teraz tylko stary sposób. Dla bezpieczeństwa hasło nie zostanie użyte. Spróbuj później albo zapytaj administratora.",
     "noEnvelope": "Serwis nie przysłał tego, co potrzebne do otwarcia Twojego konta.",
-    "wrongPassword": "To hasło nie otwiera tego konta."
+    "wrongPassword": "To hasło nie otwiera tego konta.",
+    "bin": {
+      "page": "Ta strona jest w koszu. Najpierw ją przywróć: Strony → Kosz.",
+      "address": "Ten adres należy do strony, która jest w koszu, i będzie wolny {date}. Stronę można przywrócić: Strony → Kosz.",
+      "addressLate": "Ten adres należy do strony, która jest w koszu, i nie jest jeszcze wolny. Tę stronę można przywrócić: Strony → Kosz.",
+      "module": {
+        "one": "Ten moduł stoi na {count} stronie w koszu. Usunąć go można dopiero, gdy nie stoi na żadnej stronie.",
+        "few": "Ten moduł stoi na {count} stronach w koszu. Usunąć go można dopiero, gdy nie stoi na żadnej stronie.",
+        "many": "Ten moduł stoi na {count} stronach w koszu. Usunąć go można dopiero, gdy nie stoi na żadnej stronie.",
+        "other": "Ten moduł stoi na {count} stronach w koszu. Usunąć go można dopiero, gdy nie stoi na żadnej stronie."
+      },
+      "moduleToo": {
+        "one": "Stoi też na {count} innej stronie.",
+        "few": "Stoi też na {count} innych stronach.",
+        "many": "Stoi też na {count} innych stronach.",
+        "other": "Stoi też na {count} innych stronach."
+      }
+    }
   },
   "json": {
     "invalid": "Nieprawidłowy JSON."

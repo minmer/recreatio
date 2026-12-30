@@ -144,6 +144,8 @@ Workspace.Map(app);
 Slug.Map(app);
 Roles.Map(app);
 Page.Map(app);
+/* 0169 — the bin for pages. */
+PageBin.Map(app);
 /* §15 — der unterschriebene Verlauf von Seiten, Bausteinen und Menüs. */
 Changes.Map(app);
 /* PEOPLE-AND-GROUPS.md §10.1 BB3 — wo ein Eintrag vorkommt, für das Personenfenster (R1–R7). */

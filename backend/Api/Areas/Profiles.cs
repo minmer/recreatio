@@ -53,17 +53,24 @@ public static class Profiles
         Guid? Image, string? Category, Guid? Slug, string? Path, Guid? AfterSlug, string? AfterPath,
         Guid? Item, DateTimeOffset? Starts, DateTimeOffset? Ends, bool AllDay, Guid? ItemVisibility,
         string ArchiveMode, DateTimeOffset? ArchivedAt, DateTimeOffset Created, string? ItemStatus = null,
-        Guid? ItemCalendar = null, Guid? ItemOwner = null)
+        Guid? ItemCalendar = null, Guid? ItemOwner = null, bool PathOut = false, bool AfterOut = false)
     {
+        /// <summary>0169 — for everybody else than the editor of the card: without a page that lies in the bin.</summary>
+        public Profile WithoutBin() => this with
+        {
+            Slug = PathOut ? null : Slug, Path = PathOut ? null : Path, AfterSlug = AfterOut ? null : AfterSlug, AfterPath = AfterOut ? null : AfterPath
+        };
+
         /// <summary>Vorbei: archiviert — oder der Haupttermin ist zu Ende.</summary>
         public bool Ended(DateTimeOffset now) => ArchivedAt is not null || (Ends is { } e && e < now);
     }
 
-    private const string ProfileSql = """
+    private static readonly string ProfileSql = $"""
         SELECT p.area_id, p.kind, p.publish_area_id, p.card_area_id, p.card_epoch, p.card_sealed,
                p.image_id, p.category, p.slug_id, s.path, p.after_slug_id, a.path,
                p.item_id, i.starts_at, i.ends_at, i.all_day, i.visibility_area_id,
-               p.archive_mode, p.archived_at, p.created_at, i.status, i.calendar_id, i.owner_role_id
+               p.archive_mode, p.archived_at, p.created_at, i.status, i.calendar_id, i.owner_role_id,
+               CASE WHEN {PageBin.Out("p.slug_id")} THEN 1 ELSE 0 END, CASE WHEN {PageBin.Out("p.after_slug_id")} THEN 1 ELSE 0 END
         FROM app.area_profile p
         LEFT JOIN app.slug s ON s.id = p.slug_id
         LEFT JOIN app.slug a ON a.id = p.after_slug_id
@@ -80,7 +87,7 @@ public static class Profiles
         r.IsDBNull(14) ? null : r.GetDateTimeOffset(14), !r.IsDBNull(15) && r.GetBoolean(15),
         r.IsDBNull(16) ? null : r.GetGuid(16), r.GetString(17), r.IsDBNull(18) ? null : r.GetDateTimeOffset(18),
         r.GetDateTimeOffset(19), r.IsDBNull(20) ? null : r.GetString(20),
-        r.IsDBNull(21) ? null : r.GetGuid(21), r.IsDBNull(22) ? null : r.GetGuid(22));
+        r.IsDBNull(21) ? null : r.GetGuid(21), r.IsDBNull(22) ? null : r.GetGuid(22), r.GetInt32(23) == 1, r.GetInt32(24) == 1);
 
     internal static async Task<Profile?> OfAsync(SqlConnection connection, Guid areaId, CancellationToken ct)
     {
@@ -325,12 +332,15 @@ public static class Profiles
             if (slug is null) return ("Takiej strony nie ma.", null);
             if (!(await Access.OfAsync(connection, who.Value.AccountId, path, ctx.RequestAborted)).MayWrite)
                 return ("Wskazać można stronę, którą prowadzisz.", null);
+            if (slug != was && await PageBin.IsOutAsync(connection, slug.Value, ctx.RequestAborted)) return (PageBin.InBin, null);
             return (null, slug);
         }
 
         var (pageError, slugId) = await PageAsync(body.Path, before?.Slug);
+        if (pageError == PageBin.InBin) { await PageBin.RefuseAsync(ctx); return; }
         if (pageError is not null) { await Fail(ctx, StatusCodes.Status403Forbidden, pageError); return; }
         var (afterError, afterId) = await PageAsync(body.AfterPath, before?.AfterSlug);
+        if (afterError == PageBin.InBin) { await PageBin.RefuseAsync(ctx); return; }
         if (afterError is not null) { await Fail(ctx, StatusCodes.Status403Forbidden, afterError); return; }
         if (slugId is not null && slugId == afterId)
         {
@@ -711,14 +721,14 @@ public static class Profiles
     {
         var forms = new List<Guid>();
         if (await Controllers.OfAreaAsync(connection, area, ct) is null) return forms;
-        await using var cmd = new SqlCommand("""
+        await using var cmd = new SqlCommand($"""
             SELECT m.id FROM app.module m
             WHERE m.area_id = @area AND m.kind = N'form' AND m.closed_at IS NULL AND m.audience = N'public'
               AND EXISTS (SELECT 1 FROM app.slug_field f WHERE f.part_id = m.id AND f.removed_at IS NULL)
               AND EXISTS (SELECT 1 FROM app.area qa WHERE qa.id = COALESCE(m.label_area_id, m.area_id) AND qa.public_level <> N'none'
                           AND EXISTS (SELECT 1 FROM app.area_epoch qe WHERE qe.area_id = qa.id AND qe.key_public IS NOT NULL))
               AND EXISTS (SELECT 1 FROM app.slug_part sp JOIN app.slug s ON s.id = sp.slug_id
-                          WHERE sp.module_id = m.id AND s.page_seal IS NULL
+                          WHERE sp.module_id = m.id AND s.page_seal IS NULL AND NOT {PageBin.Out("s.id")}
                             AND NOT EXISTS (SELECT 1 FROM app.slug_area sa WHERE sa.slug_id = s.id))
               AND NOT EXISTS (SELECT 1 FROM app.takedown t WHERE t.item_kind = N'form' AND t.item_id = m.id)
             ORDER BY m.created_at;
@@ -747,7 +757,7 @@ public static class Profiles
     private static async Task PublicAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var profile = await OfAsync(connection, id, ctx.RequestAborted);
+        var profile = (await OfAsync(connection, id, ctx.RequestAborted))?.WithoutBin();
         if (profile is null || await Takedowns.IsBlockedAsync(connection, "event", id, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Ta grupa nie ma wizytówki.");

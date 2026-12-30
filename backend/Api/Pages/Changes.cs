@@ -44,7 +44,10 @@ public static class Changes
     public static readonly string[] Acts =
     [
         "page-text", "page-parts", "page-logic", "page-look", "page-subject", "page-seal",
-        "module-create", "module-save", "module-remove", "menu-save"
+        "module-create", "module-save", "module-remove", "menu-save",
+
+        /* 0169 — a page put into the bin, and brought back (PageBin.cs). */
+        "page-bin", "page-back"
     ];
 
     public const string Missing = "Ta wersja aplikacji nie podpisuje zmian stron. Odśwież stronę (albo zaktualizuj aplikację) i spróbuj jeszcze raz.";

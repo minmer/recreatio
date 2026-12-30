@@ -59,6 +59,7 @@ public static partial class Slug
     {
         var root = path.Split('/')[0];
         return Parts.Contains(root)
+            || root == PageBin.Kept[..^1]
             || path == "portal"
             || path.EndsWith("/portal", StringComparison.Ordinal)
             || path.Contains("/portal/", StringComparison.Ordinal);

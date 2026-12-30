@@ -119,6 +119,8 @@ public static partial class Page
             return;
         }
 
+        if (await PageBin.RefusedAsync(ctx, connection, row.Value.Id)) return;
+
         var slugId = row.Value.Id;
 
         /*

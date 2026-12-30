@@ -13,4 +13,8 @@ public static partial class Form
         var sheet = await SheetAsync(connection, moduleId, ct);
         return sheet is not null && await MayOfficeAsync(connection, accountId, sheet, ct);
     }
+
+    /// <summary>Does the office of this form ask (0169: a form whose pages lie in the bin opens for nobody else)?</summary>
+    private static async Task<bool> OfficeAsksAsync(HttpContext ctx, Db db, SqlConnection connection, Guid formId) =>
+        await Auth.WhoAsync(ctx, db) is { } who && await MayOfficeOfAsync(connection, who.AccountId, formId, ctx.RequestAborted);
 }

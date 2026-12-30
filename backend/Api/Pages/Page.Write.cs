@@ -83,6 +83,13 @@ public static partial class Page
             seal = reader.IsDBNull(11) ? null : reader.GetString(11);
         }
 
+        /* 0169 — in the bin: an address without a page, for everybody (PageBin.cs). */
+        if (await PageBin.IsOutAsync(connection, slugId, ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status404NotFound, "Pod tym adresem nie ma jeszcze strony.");
+            return;
+        }
+
         /* 0130 — nach einer Meldung gesperrt: an niemanden, auch nicht an die, die sie führen. */
         if (await Takedowns.IsBlockedAsync(connection, "page", slugId, ctx.RequestAborted))
         {
@@ -177,6 +184,15 @@ public static partial class Page
          */
         var menu = await Menu.ForPageAsync(connection, aliasOf ?? wanted, includeSelf: true, ctx.RequestAborted);
 
+        /* 0169 — entries that lead to a page in the bin are not shown (PageBin.cs); whoever may change the page gets all, and which ones they are. */
+        IReadOnlyCollection<string>? gone = null;
+        PageBin.Marks? marks = null;
+        if (menu is { } shown)
+        {
+            (var items, gone, marks) = await PageBin.MenuAsync(connection, shown.From, shown.Items, editable, ctx.RequestAborted);
+            menu = items.ValueKind == JsonValueKind.Array && items.GetArrayLength() == 0 ? null : (shown.From, items);
+        }
+
         /* 0129 — wer für die Seite geradesteht: der Bereich, den sie (oder eine darüber) nennt, und sein Datensatz. */
         var (responsible, responsibleArea, responsibleFrom) = await Controllers.OfPageAsync(connection, aliasOf ?? wanted, ctx.RequestAborted);
 
@@ -217,7 +233,10 @@ public static partial class Page
 
             /* 0082 — worum es auf der Seite geht (JSON, im Browser gelesen). */
             subject,
-            menu = menu is null ? null : new { from = menu.Value.From, items = menu.Value.Items },
+            menu = menu is null ? null : new { from = menu.Value.From, items = menu.Value.Items, gone, goneMarks = marks is null ? null : new { salt = marks.Salt, all = marks.All } },
+
+            /* 0169 — is there a bin for pages? Only for who may change this one. */
+            bin = editable && await PageBin.ReadyAsync(connection, ctx.RequestAborted),
 
             /*
              * 0121 — VERSIEGELT: Titel, Vorspann, Aussehen, Karte, Wybór, Bausteine
@@ -332,6 +351,8 @@ public static partial class Page
                 "Tego adresu nie prowadzi żadna z Twoich ról i nie masz do niego prawa zapisu.");
             return;
         }
+
+        if (await PageBin.RefusedAsync(ctx, connection, row.Value.Id)) return;
 
         var slugId = row.Value.Id;
 
@@ -450,6 +471,8 @@ public static partial class Page
             return;
         }
 
+        if (await PageBin.RefusedAsync(ctx, connection, row.Value.Id)) return;
+
         var sealedPage = await SealOfAsync(connection, row.Value.Id, ctx.RequestAborted) is not null;
         if (!Fits(sealedPage, logic))
         {
@@ -540,6 +563,8 @@ public static partial class Page
                 "Tego adresu nie prowadzi żadna z Twoich ról i nie masz do niego prawa zapisu.");
             return;
         }
+
+        if (await PageBin.RefusedAsync(ctx, connection, row.Value.Id)) return;
 
         var sealedPage = await SealOfAsync(connection, row.Value.Id, ctx.RequestAborted) is not null;
         if (!Fits(sealedPage, subject))
@@ -655,6 +680,8 @@ public static partial class Page
                 "Tego adresu nie prowadzi żadna z Twoich ról i nie masz do niego prawa zapisu.");
             return;
         }
+
+        if (await PageBin.RefusedAsync(ctx, connection, row.Value.Id)) return;
 
         var sealedPage = await SealOfAsync(connection, row.Value.Id, ctx.RequestAborted) is not null;
         if (!Fits(sealedPage, theme))

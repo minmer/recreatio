@@ -611,7 +611,7 @@ public static partial class Roles
         }
 
         await using (var holds = new SqlCommand(
-            "SELECT TOP 1 path FROM app.slug WHERE claimed_by_role_id = @id;", scope.Connection, scope.Tx))
+            $"SELECT TOP 1 path FROM app.slug WHERE claimed_by_role_id = @id AND NOT {PageBin.IsKept("path")};", scope.Connection, scope.Tx))
         {
             holds.Parameters.AddWithValue("@id", id);
             if (await holds.ExecuteScalarAsync(ctx.RequestAborted) is string path)

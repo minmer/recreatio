@@ -16,7 +16,7 @@ if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
     if (only != "pages") throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\" is known, not \"{only}\".");
     foreach (var group in new Func<Action<bool, string>, Task>[]
              {
-                 PageFileAccessChecks.RunAsync, PageFileSealChecks.RunAsync, PageMarkChecks.RunAsync, EntranceChecks.RunAsync,
+                 PageBinChecks.RunAsync, PageFileAccessChecks.RunAsync, PageFileSealChecks.RunAsync, PageMarkChecks.RunAsync, EntranceChecks.RunAsync,
                  GroupChecks.RunAsync, WhereChecks.RunAsync, ChangeChecks.RunAsync, TogetherChecks.RunAsync, SessionLinkChecks.RunAsync,
                  CommunityChecks.RunAsync, GroupCreateChecks.RunAsync
              })
@@ -195,6 +195,7 @@ await RecordChecks.RunAsync(Check);
 await PageFileSealChecks.RunAsync(Check);
 /* 2026-12-30 — who gets a file of a page: stranger, member, link, seat, and each of them after they were removed. */
 await PageFileAccessChecks.RunAsync(Check);
+await PageBinChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 2: where a seat or role appears, under R1–R7 (PEOPLE-AND-GROUPS.md §10.1 BB3). */
 await WhereChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 3: the group window — its history only for who leads it, people by link (§17.3). */

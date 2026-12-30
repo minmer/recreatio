@@ -21,7 +21,9 @@
       "moduleCreate": "Utworzono",
       "moduleSave": "Ustawienia",
       "moduleRemove": "Usunięto",
-      "menuSave": "Menu strony"
+      "menuSave": "Menu strony",
+      "pageBin": "Przeniesiono do kosza",
+      "pageBack": "Przywrócono z kosza"
     }
   },
   "person": {
@@ -184,7 +186,8 @@
       "personRelease": "Udostępnienie danych wspólnej osoby",
       "personWithdraw": "Wycofanie danych wspólnej osoby",
       "areaRename": "Zmiana nazwy grupy",
-      "other": "Zmiana"
+      "other": "Zmiana",
+      "addressBin": "Strona do kosza lub z powrotem"
     }
   },
   "settings": {

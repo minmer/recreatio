@@ -356,7 +356,7 @@ public static class AreaDeletion
     private const string RoleUsedElsewhere = """
         NOT EXISTS (SELECT 1 FROM app.account ac WHERE ac.person_role_id = r.id)
         AND NOT EXISTS (SELECT 1 FROM app.area a WHERE a.personal_role_id = r.id AND a.id NOT IN (SELECT id FROM #dead))
-        AND NOT EXISTS (SELECT 1 FROM app.slug s WHERE s.claimed_by_role_id = r.id)
+        AND NOT EXISTS (SELECT 1 FROM app.slug s WHERE s.claimed_by_role_id = r.id AND LEFT(s.path, 14) <> N'removed-files/')
         AND NOT EXISTS (SELECT 1 FROM app.module m WHERE m.member_role_id = r.id AND m.area_id NOT IN (SELECT id FROM #dead))
         AND NOT EXISTS (SELECT 1 FROM app.module_role mr JOIN app.module m ON m.id = mr.module_id
                          WHERE mr.role_id = r.id AND m.area_id NOT IN (SELECT id FROM #dead))
@@ -442,7 +442,8 @@ public static class AreaDeletion
         INSERT INTO #pages (id)
         SELECT DISTINCT sa.slug_id FROM app.slug_area sa
          WHERE sa.area_id IN (SELECT id FROM #dead)
-           AND NOT EXISTS (SELECT 1 FROM app.slug_area o WHERE o.slug_id = sa.slug_id AND o.area_id NOT IN (SELECT id FROM #dead));
+           AND NOT EXISTS (SELECT 1 FROM app.slug_area o WHERE o.slug_id = sa.slug_id AND o.area_id NOT IN (SELECT id FROM #dead))
+           AND NOT EXISTS (SELECT 1 FROM app.slug k WHERE k.id = sa.slug_id AND LEFT(k.path, 14) = N'removed-files/');
         INSERT INTO #chats (id) SELECT id FROM app.chat
          WHERE area_id IN (SELECT id FROM #dead)
             OR seat_id IN (SELECT id FROM app.access WHERE area_id IN (SELECT id FROM #dead));
@@ -551,7 +552,7 @@ public static class AreaDeletion
                 OR a.id IN (SELECT k.area_id FROM app.area_import_key k
                              WHERE k.item_kind = N'role' AND k.ref_id IN (SELECT role_id FROM #onward)))
         UNION
-        SELECT N'page', s.path FROM app.slug s WHERE s.claimed_by_role_id IN (SELECT role_id FROM #onward)
+        SELECT N'page', s.path FROM app.slug s WHERE s.claimed_by_role_id IN (SELECT role_id FROM #onward) AND LEFT(s.path, 14) <> N'removed-files/'
         ORDER BY 1, 2;
 
         -- 3. Administratorzy danych mit Heimat hier, an denen andere Bereiche hängen
@@ -603,8 +604,8 @@ public static class AreaDeletion
             (SELECT COUNT(*) FROM #doomed) AS roles,
             (SELECT COUNT(*) FROM app.invitation WHERE role_id IN (SELECT id FROM #doomed) AND revoked_at IS NULL) AS links,
             (SELECT COUNT(*) FROM #pages) AS emptiedPages,
-            (SELECT COUNT(DISTINCT slug_id) FROM app.slug_area
-              WHERE area_id IN (SELECT id FROM #dead) AND slug_id NOT IN (SELECT id FROM #pages)) AS unboundPages,
+            (SELECT COUNT(DISTINCT sa.slug_id) FROM app.slug_area sa JOIN app.slug s ON s.id = sa.slug_id
+              WHERE sa.area_id IN (SELECT id FROM #dead) AND sa.slug_id NOT IN (SELECT id FROM #pages) AND LEFT(s.path, 14) <> N'removed-files/') AS unboundPages,
             (SELECT COUNT(*) FROM app.slug_part
               WHERE module_id IN (SELECT id FROM #mods) AND slug_id NOT IN (SELECT id FROM #pages)) AS placedElsewhere,
             (SELECT COUNT(*) FROM app.module WHERE id IN (SELECT id FROM #mods) AND kind = N'form') AS forms,
@@ -637,7 +638,7 @@ public static class AreaDeletion
         -- 10. Seiten, die geleert werden / nur ihre Bindung verlieren
         SELECT path FROM app.slug WHERE id IN (SELECT id FROM #pages) ORDER BY path;
         SELECT DISTINCT s.path FROM app.slug s JOIN app.slug_area sa ON sa.slug_id = s.id
-         WHERE sa.area_id IN (SELECT id FROM #dead) AND s.id NOT IN (SELECT id FROM #pages)
+         WHERE sa.area_id IN (SELECT id FROM #dead) AND s.id NOT IN (SELECT id FROM #pages) AND LEFT(s.path, 14) <> N'removed-files/'
          ORDER BY s.path;
 
         -- 11. Administratorzy danych, die geschlossen werden
