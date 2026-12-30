@@ -14,6 +14,7 @@ import type { Answer, GroupId, GroupState, LayerId, Level, Place, QuestionId, Re
 import type { Tree } from '../core/tree';
 import type { Spacing } from '../../cogita/knowness';
 import type { Stack } from '../store/openStack';
+import type { Brought } from './brought';
 import type { World } from '../world/world';
 
 /** A sentence for the person, already in their language, and whether trying again makes sense. */
@@ -176,6 +177,11 @@ export interface Session {
   /** Answers given in this browser before signing in, for this world: `takeAlong` brings them into the account. */
   readonly here: number;
   takeAlong(): Promise<void>;
+  /** Progress from the earlier world this one was made from. Left out or `null`: it was not made from one. */
+  readonly brought?: Brought | null;
+  /** Somebody learns here with a personal link: whose it is; `null`: not with one. `notMe`: said, then the world is opened anew. */
+  readonly byLink?: { readonly name: string | null } | null;
+  notMe?(): void;
   /** Sends what waits and lets everything go. */
   close(): void;
 }

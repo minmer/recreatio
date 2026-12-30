@@ -13,6 +13,7 @@ import { PageHeader } from '../../../ui/PageHeader';
 import type { Words } from '../../content/content';
 import type { TowerId } from '../../core/types';
 import type { Session } from '../../run/session';
+import { ByLink } from '../ByLink';
 import { wordsOf } from '../wordsOf';
 import type { Cam, Inset } from './camera';
 import { shortCount } from './frame';
@@ -60,6 +61,8 @@ export interface MapScreenProps {
 }
 
 const Intervals = lazy(() => import('./Intervals'));
+const Carry = lazy(() => import('./Carry'));
+const CarryLine = lazy(() => import('./Carry').then((m) => ({ default: m.CarryLine })));
 const OlderState = lazy(() => import('../OlderState'));
 
 export function MapScreen({ session, linked, open, mirror, again }: MapScreenProps) {
@@ -78,6 +81,7 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
   const [light, setLight] = useState<MapLight>(keptLight);
   const [legend, setLegend] = useState(false);
   const [intervals, setIntervals] = useState(false);
+  const [carry, setCarry] = useState(false);
   const [due, setDue] = useState(0);
   const map = useRef<MapHandle | null>(null);
   const screen = useRef<HTMLDivElement | null>(null);
@@ -175,6 +179,7 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
                 { label: t('orbisMap.head.tree'), onSelect: () => open('tree') },
                 session.writes && { label: t('orbisMap.head.author'), onSelect: () => open('author') },
                 { label: t('orbisSpacing.menu'), onSelect: () => setIntervals(true) },
+                session.brought != null && (['offer', 'newer', 'taken'].includes(session.brought.state) || session.brought.notMine > 0) && { label: t('orbisCarry.menu'), onSelect: () => setCarry(true) },
                 { label: t('orbisMap.head.legend'), checked: legend, onSelect: () => setLegend((on) => !on) },
                 { label: t('orbisMap.head.lightDay'), above: t('orbisMap.head.light'), checked: light === 'day', onSelect: () => choose('day') },
                 { label: t('orbisMap.head.lightLight'), checked: light === 'light', onSelect: () => choose('light') },
@@ -184,7 +189,9 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
           </>
         )}
       />
+      <ByLink session={session} again={again} />
       {session.here > 0 && <TakeAlong session={session} />}
+      {session.brought?.asks === true && !carry && <Suspense fallback={null}><CarryLine session={session} onOpen={() => setCarry(true)} again={again} /></Suspense>}
       {session.older != null && <Suspense fallback={null}><OlderState stack={session.older} reopen={again ?? (() => undefined)} /></Suspense>}
       {session.trouble !== null && <p className="wk-warn orb-trouble" role="status">{session.trouble.text}</p>}
       {session.trouble === null && session.computing && <p className="wk-note orb-trouble" role="status">{t('orbisRun.computing')}</p>}
@@ -229,6 +236,7 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
         </div>
       )}
       {intervals && <Suspense fallback={null}><Intervals session={session} onClose={() => setIntervals(false)} /></Suspense>}
+      {carry && <Suspense fallback={null}><Carry session={session} again={again} onClose={() => setCarry(false)} /></Suspense>}
     </div>
   );
 }
@@ -238,8 +246,8 @@ function TakeAlong({ session }: { readonly session: Session }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   return (
-    <p className="wk-warn orb-trouble" role="status">
-      {t('orbisMap.along.text', { count: session.here })}{' '}
+    <p className="wk-warn orb-trouble" role="status" data-orb-along="">
+      {t('orbisMap.along.text')}{' '}
       <button type="button" className="wk-link-btn" disabled={busy} onClick={() => { setBusy(true); void session.takeAlong().catch(() => undefined).finally(() => setBusy(false)); }}>{t('orbisMap.along.take')}</button>
     </p>
   );

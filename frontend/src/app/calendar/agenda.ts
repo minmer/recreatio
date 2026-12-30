@@ -217,13 +217,16 @@ export async function openAgenda(
 /**
  * DER EIGENE BEREICH — der vorhandene, sonst jetzt angelegt. Zwei Fenster, die
  * es zugleich tun, bekommen denselben: der Dienst behält den ersten.
+ * `made`: told only when it was made here and now.
  */
-export async function ensurePrivateArea(ring: Ring, person: SealedRole, areas: readonly AreaRow[]): Promise<string> {
+export async function ensurePrivateArea(ring: Ring, person: SealedRole, areas: readonly AreaRow[], made?: (areaId: string) => void): Promise<string> {
   const had = areas.find((a) => a.personal === true);
   if (had !== undefined) return had.areaId;
 
   try {
-    return (await createArea(ring, person, 'Prywatne', undefined, { personal: true })).areaId;
+    const { areaId } = await createArea(ring, person, 'Prywatne', undefined, { personal: true });
+    made?.(areaId);
+    return areaId;
   } catch (e) {
     if (e instanceof WorkspaceError && e.verdict === 'personal-exists') {
       const again = (await loadAreas()).areas.find((a) => a.personal === true);

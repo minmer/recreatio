@@ -84,10 +84,7 @@
     "back": "Alle Welten"
   },
   "along": {
-    "text": {
-      "one": "{count} Antwort aus der Zeit vor der Anmeldung liegt noch in diesem Browser.",
-      "other": "{count} Antworten aus der Zeit vor der Anmeldung liegen noch in diesem Browser."
-    },
+    "text": "Was du vor dem Anmelden gelernt hast, liegt in diesem Browser.",
     "take": "Ins Konto übernehmen"
   }
 }

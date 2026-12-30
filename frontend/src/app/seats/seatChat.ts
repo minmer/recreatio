@@ -118,7 +118,21 @@ export async function seatIdentity(
     identity = done.identity;
   }
 
+  const { misplaced, ...own } = await openIdentity(seatId, seatKey, identity, olderKeys);
+  if (misplaced !== null) {
+    const resealed = await sealText(seatKey, identityAad(seatId), misplaced);
+    await call(`${seatPath(token)}/identity/reseal`, {
+      method: 'POST',
+      body: JSON.stringify({ wrapPublicKey: identity.wrapPublicKey, signPublicKey: identity.signPublicKey, privateSealed: toBase64Url(resealed) })
+    }).catch(() => undefined);
+  }
+  return own;
+}
+
+/** 2026-12-30 — opened only, nothing is written. `misplaced`: it lay under the key of a link; its text, to be sealed anew by who may write. */
+export async function openIdentity(seatId: string, seatKey: Uint8Array, identity: SeatIdentitySealed, olderKeys: readonly Uint8Array[] = []): Promise<SeatIdentity & { readonly misplaced: string | null }> {
   type Plain = { wrap: string; sign: string };
+  let misplaced: string | null = null;
   const sealedPrivate = fromBase64Url(identity.privateSealed);
   let plain: Plain;
   try {
@@ -135,13 +149,9 @@ export async function seatIdentity(
     }
     if (found === null) throw wrong;
     plain = found;
-    const resealed = await sealText(seatKey, identityAad(seatId), JSON.stringify({ wrap: plain.wrap, sign: plain.sign }));
-    await call(`${seatPath(token)}/identity/reseal`, {
-      method: 'POST',
-      body: JSON.stringify({ wrapPublicKey: identity.wrapPublicKey, signPublicKey: identity.signPublicKey, privateSealed: toBase64Url(resealed) })
-    }).catch(() => undefined);
+    misplaced = JSON.stringify({ wrap: plain.wrap, sign: plain.sign });
   }
-  return { wrapPrivateKey: fromBase64Url(plain.wrap), signPrivateKey: fromBase64Url(plain.sign) };
+  return { misplaced, wrapPrivateKey: fromBase64Url(plain.wrap), signPrivateKey: fromBase64Url(plain.sign) };
 }
 
 /** Die Chatschlüssel, die schon da sind — ausgepackt. Eine kaputte Hülle fehlt einfach. */

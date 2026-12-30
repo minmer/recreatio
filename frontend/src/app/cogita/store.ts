@@ -135,6 +135,8 @@ export interface CogitaSettings {
    * Karten auf. Fehlt es: Lernen, wie bisher. Nichts wird gelöscht, wenn es wechselt.
    */
   readonly purpose?: 'work';
+  /** 2026-12-30 — an earlier world put aside by those who write in it (`earlier/earlierWorlds.ts`): since when. Nothing else changes by it. */
+  readonly putAside?: string;
   /**
    * 2026-12-06 (guide-good-world, „Ask the owner first“) — FÜR WEN UND IN WELCHER LAGE die Welt gebaut ist: Lernende, Vorwissen, Quelle zur
    * Hand, allein oder in der Klasse, wozu (Prüfung, Wettbewerb), Massgebliches — ein freier Text des Eigentümers. Die App rechnet nichts daraus;
@@ -235,6 +237,7 @@ export function readSettings(raw: unknown): CogitaSettings {
     worlds: readWorlds(d.worlds),
     ...(groups.length === 0 ? {} : { groups }),
     ...(d.purpose === 'work' ? { purpose: 'work' as const } : {}),
+    ...(str(d.putAside) === '' ? {} : { putAside: str(d.putAside) }),
     ...(str(d.audience).trim() === '' ? {} : { audience: str(d.audience).trim().slice(0, AUDIENCE_MAX) }),
     ...(str(d.description).trim() === '' ? {} : { description: str(d.description).trim().slice(0, DESCRIPTION_MAX) }),
     ...(implied === undefined ? {} : { implied })

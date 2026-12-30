@@ -438,7 +438,7 @@ function* drafting(world: Earlier, options: DraftOptions): Generator<number, Dra
   const handle = NAME.test(world.handle) ? world.handle : nameFrom(world.title);
   const insideOf = under(kept, (x) => regionOf.get(x.id));
   const documents: Json[] = [
-    { ...head(WORLD_FORMAT), world: { title: world.title, language: world.language, audience: world.audience, viewpoint: '' }, regions: [...regions.values()].map((r) => r.doc) },
+    { ...head(WORLD_FORMAT), world: { title: world.title, language: world.language, audience: world.audience, viewpoint: '', ...(world.spacing === undefined ? {} : { spacing: { ...world.spacing, first: world.spacing.first / 60_000 } }) }, regions: [...regions.values()].map((r) => r.doc) },
     ...[...regions].flatMap(([key, r]) => { const inside = insideOf.get(key) ?? []; return inside.length === 0 ? [] : [{ ...head(REGION_FORMAT), region: { name: r.name }, towers: inside.map((x) => docs.get(x.id)!) }]; })
   ];
   book.goes('regions', regions.size);

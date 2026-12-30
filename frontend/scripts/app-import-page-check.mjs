@@ -547,6 +547,7 @@ if (process.env.NO_BROWSER !== '1') {
       await b.until('document.querySelectorAll("[data-connect]").length === 3');
       check('B5 the same at the top of "To do"', await b.eval('(() => { const first = document.querySelector("[data-cogita-page] section"); return [first.dataset.toConnect, first.querySelector("h3").textContent]; })()'), ['3', 'Still to connect']);
       await open('towers=24');
+      await b.until('document.querySelector("[data-connect-all]") !== null');
       check('B5 nothing open: one sentence', await b.eval('document.querySelector("[data-connect-all]")?.textContent'), 'Everything is connected.');
       await b.open('towers=24&reads=1', 300);
       await b.until('document.querySelector("[data-cogita-page=wpisy]") !== null', 20000);

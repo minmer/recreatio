@@ -1,0 +1,26 @@
+{
+  "notYet": "Jeszcze nie w Orbis",
+  "since": "W Orbis od {date}: {name}",
+  "asideSince": "Odłożony dla wszystkich {date}",
+  "more": "Więcej: {name}",
+  "open": "Otwórz w Orbis: {name}",
+  "take": "Przenieś do Orbis",
+  "compare": "Porównaj z Orbis",
+  "putAside": "Odłóż dla wszystkich",
+  "putBack": "Przywróć na listę dla wszystkich",
+  "count": {
+    "one": "W Orbis: {taken} z {count} świata.",
+    "few": "W Orbis: {taken} z {count} światów.",
+    "many": "W Orbis: {taken} z {count} światów.",
+    "other": "W Orbis: {taken} z {count} świata."
+  },
+  "empty": "Żaden wcześniejszy świat już nie czeka.",
+  "away": {
+    "one": "{count} wcześniejszy świat odłożony na bok",
+    "few": "{count} wcześniejsze światy odłożone na bok",
+    "many": "{count} wcześniejszych światów odłożonych na bok",
+    "other": "{count} wcześniejszego świata odłożone na bok"
+  },
+  "awaySays": "Niczego nie usunięto. Otwierają się jak dawniej, a linki do nich działają dalej. Gdy nie ma tam już nic dla ciebie, menu ich nie pokazuje; znajdziesz je z Leksykonu.",
+  "failed": "Nie udało się tego zapisać. Nic się nie zmieniło."
+}

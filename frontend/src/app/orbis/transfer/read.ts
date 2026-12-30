@@ -17,6 +17,7 @@ import { slideDrawingText } from '../../cogita/SlideDrawing';
 import { slideGraphicOf } from '../../cogita/slideGraphics';
 import { slideText } from '../../cogita/slideText';
 import type { CogitaLibrary } from '../../cogita/store';
+import type { AreaSpacing } from '../../cogita/spacing';
 import { isImageMime, mediaDocOf, readStepMedia, shownSlideOf } from '../../cogita/story/storyCore';
 import { baseWorldViewOf } from '../../cogita/classes/subWorld';
 import { readView } from '../../cogita/views';
@@ -111,6 +112,8 @@ export interface Earlier {
   readonly title: string;
   readonly language: string;
   readonly audience: string;
+  /** What the author chose for everybody: the same in the new world, else what is known there would fade at another pace. */
+  readonly spacing?: AreaSpacing;
   /** The foundations first. */
   readonly towers: readonly EarlierTower[];
   /** Regions the author named, the outer ones first; empty: none are named, the areas of the towers count. */
@@ -479,7 +482,7 @@ export async function readEarlier(lib: CogitaLibrary, name: string, told?: Told)
   }
 
   return {
-    library: lib.libraryId, handle: lib.settings().handle ?? '', title: name, language: contentLangOf(lib), audience: lib.settings().audience ?? '',
+    library: lib.libraryId, handle: lib.settings().handle ?? '', title: name, language: contentLangOf(lib), audience: lib.settings().audience ?? '', ...(lib.settings().spacing === undefined ? {} : { spacing: lib.settings().spacing! }),
     towers, regions, areaTitles, questions, ways, help: [...help.values()], slides, circles: world.groups.map((g) => [...g]), stays, terms, worded: [...worded.values()],
     unresolved: [...open.values()].map((x) => ({ ...x, signs: [...x.signs] }))
   };

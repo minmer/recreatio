@@ -5,6 +5,7 @@
 import { isObject } from '../../core/jsonKit';
 import { readInnerId, readTowerId } from '../core/ids';
 import type { Answer, LayerId, Place, Win } from '../core/types';
+import type { StoredCarried } from './carried';
 import { finite, text } from './read';
 
 export type StoredAnswer = Answer;
@@ -31,31 +32,33 @@ export function readAnswer(raw: unknown): StoredAnswer | null {
 export function readWin(raw: unknown): StoredWin | null {
   if (!isObject(raw) || text(raw.id) === '' || !finite(raw.at) || !finite(raw.holds) || readTowerId(text(raw.tower)) === null) return null;
   if ((raw.level !== 1 && raw.level !== 2 && raw.level !== 3) || (raw.by !== 'arena' && raw.by !== 'moment')) return null;
-  return { id: text(raw.id), tower: text(raw.tower), at: raw.at, level: raw.level, by: raw.by, holds: raw.holds };
+  return { id: text(raw.id), tower: text(raw.tower), at: raw.at, level: raw.level, by: raw.by, holds: raw.holds, ...(raw.carried === true ? { carried: true as const } : {}) };
 }
 
-export interface Body { readonly v: 1; readonly kind: 'answers'; readonly orbis: 1; readonly answers: readonly StoredAnswer[]; readonly wins: readonly StoredWin[] }
-export interface Kept { readonly answers: readonly unknown[]; readonly wins: readonly unknown[] }
+/** `carried`: what was brought along from an earlier world (`carried.ts`). Programs before it pass it over, so it stands only where there is any. */
+export interface Body { readonly v: 1; readonly kind: 'answers'; readonly orbis: 1; readonly answers: readonly StoredAnswer[]; readonly wins: readonly StoredWin[]; readonly carried?: readonly StoredCarried[] }
+export interface Kept { readonly answers: readonly unknown[]; readonly wins: readonly unknown[]; readonly carried?: readonly unknown[] }
 
 /** The body of an Orbis batch — `null`: one of Cogita's, or not to be read. */
 export function readBody(raw: unknown): Kept | null {
   if (!isObject(raw) || raw.orbis !== 1) return null;
-  return { answers: Array.isArray(raw.answers) ? raw.answers : [], wins: Array.isArray(raw.wins) ? raw.wins : [] };
+  return { answers: Array.isArray(raw.answers) ? raw.answers : [], wins: Array.isArray(raw.wins) ? raw.wins : [], ...(Array.isArray(raw.carried) ? { carried: raw.carried } : {}) };
 }
 
 /** Bodies that each fit one batch. */
-export function bodies(answers: readonly StoredAnswer[], wins: readonly StoredWin[], most = BATCH_BYTES): Body[] {
-  const out: { answers: StoredAnswer[]; wins: StoredWin[]; size: number }[] = [];
+export function bodies(answers: readonly StoredAnswer[], wins: readonly StoredWin[], carried: readonly StoredCarried[] = [], most = BATCH_BYTES): Body[] {
+  const out: { answers: StoredAnswer[]; wins: StoredWin[]; carried: StoredCarried[]; size: number }[] = [];
   const add = (size: number) => {
     let at = out[out.length - 1];
-    if (at === undefined || at.size + size > most) { at = { answers: [], wins: [], size: 100 }; out.push(at); }
+    if (at === undefined || at.size + size > most) { at = { answers: [], wins: [], carried: [], size: 100 }; out.push(at); }
     at.size += size;
     return at;
   };
   const sizeOf = (one: unknown): number => new TextEncoder().encode(JSON.stringify(one)).length + 1;
   for (const a of answers) add(sizeOf(a)).answers.push(a);
   for (const w of wins) add(sizeOf(w)).wins.push(w);
-  return out.map((b) => ({ v: 1, kind: 'answers', orbis: 1, answers: b.answers, wins: b.wins }));
+  for (const c of carried) add(sizeOf(c)).carried.push(c);
+  return out.map((b) => ({ v: 1, kind: 'answers', orbis: 1, answers: b.answers, wins: b.wins, ...(b.carried.length === 0 ? {} : { carried: b.carried }) }));
 }
 
 /** The collection a question comes from: in the long form of its id not the one of its tower. */

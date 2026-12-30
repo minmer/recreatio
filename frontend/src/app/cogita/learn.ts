@@ -28,6 +28,7 @@ import { idbDelete, idbGet, idbKeys, idbPut, idbUpdate } from '../core/idb';
 import { newId } from '../core/ids';
 import { step } from '../core/steps';
 import { call, Unreachable, WorkspaceError } from '../core/session';
+import { noteNothing } from './nothingThere';
 import { readParams, readSeed, type Card, type ParamValue, clip } from './cardBasics';
 import { askSince, keepLearnerCopy, openLearnerCopy, stale } from './learnerCopy';
 import { dueAt, snapshotOf, type Mark, type Snapshot, type Spacing } from './knowness';
@@ -412,7 +413,9 @@ const renamers = new Map<string, (key: string) => string>();
 export type Holder =
   | { readonly kind: 'role'; readonly roleId: string; readonly wrapPublicKey: Uint8Array; readonly wrapPrivate: () => Promise<Uint8Array> }
   /* `seatKey` (2026-11-01): öffnet die Schlüssel der eigenen Bereiche (Kleinbereiche seines Formulars) — siehe `Target.areaKey`. */
-  | { readonly kind: 'seat'; readonly token: string; readonly seatId: string; readonly wrapPublicKey: Uint8Array; readonly wrapPrivate: Uint8Array; readonly seatKey?: Uint8Array }
+  | { readonly kind: 'seat'; readonly token: string; readonly seatId: string; readonly wrapPublicKey: Uint8Array; readonly wrapPrivate: Uint8Array; readonly seatKey?: Uint8Array;
+      /* 2026-12-30 — a link that never learned: its identity is made with the first thing to seal, not by looking (`holders.ts`, `seatHere`). */
+      readonly made?: () => Promise<void> }
   | { readonly kind: 'local'; readonly id: string };
 
 export const holderKey = (h: Holder): string => (h.kind === 'role' ? `r:${h.roleId}` : h.kind === 'seat' ? `s:${h.seatId}` : `l:${h.id}`);
@@ -468,6 +471,7 @@ export interface SealedBatch {
 
 /** Versiegeln — ohne Geheimnis, ohne Netz: beide Schlüssel sind öffentlich. */
 export async function sealBatch(libraryId: string, holder: Exclude<Holder, { kind: 'local' }>, target: Target, body: BatchBody): Promise<SealedBatch> {
+  if (holder.kind === 'seat') await holder.made?.();
   const batchId = newId();
   const key = crypto.getRandomValues(new Uint8Array(32));
   const sealed = toBase64Url(await sealText(key, batchAad(batchId), JSON.stringify(body)));
@@ -554,6 +558,7 @@ const pictureKeyAad = (libraryId: string, id: string) => aad('cogita', 'learn_pi
 /** Ein JSON-Text nur für diesen Halter und diese Baza. */
 export async function sealForHolder(holder: Holder, libraryId: string, json: string): Promise<string> {
   if (holder.kind === 'local') return `${HERE_ONLY}.${json}`;
+  if (holder.kind === 'seat') await holder.made?.();
   const id = newId();
   const key = crypto.getRandomValues(new Uint8Array(32));
   const padded = json + ' '.repeat(padTo(bytesOf(json)) - bytesOf(json));
@@ -635,6 +640,10 @@ export async function loadOwnBatches(holder: Exclude<Holder, { kind: 'local' }>,
   const mine = holder.roleId.toLowerCase();
   return kinds === undefined || !Array.isArray(page.batches) ? page : { ...page, batches: page.batches.filter((b) => b.holderRoleId == null || b.holderRoleId.toLowerCase() === mine) };
 }
+
+/** The same of all libraries and of every person of the account, a page of it (`allPages`). */
+export const loadEveryBatch = (after: string | null, kinds: readonly BatchKind[]): Promise<BatchPage> =>
+  call(`/workspace/learn/batches?kinds=${kinds.join(',')}${after === null ? '' : `&after=${encodeURIComponent(after)}`}`);
 
 /** 2026-11-01 — ein Bereich, in den Antworten zu einer Baza gingen (nur Zahlen; nur Bereiche, die ich lese). */
 export interface AnswerArea {
@@ -1966,6 +1975,7 @@ export class Learner {
       else if (this.target === null) return;
     }
     const answers = this.fresh;
+    if (answers.length > 0) noteNothing(this.libraryId, holderKey(this.holder), null);
     const snapshots = [...this.freshSnapshots.values()];
     this.fresh = [];
     this.freshSnapshots = new Map();

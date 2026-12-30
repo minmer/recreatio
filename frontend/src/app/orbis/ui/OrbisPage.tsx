@@ -16,6 +16,7 @@ import { useCrumbs } from '../../shell/crumbTrail';
 import { Loading } from '../../ui/Loading';
 import type { LayerId } from '../core/types';
 import { useSession } from '../run/useSession';
+import { ByLink, WhoIsIt } from './ByLink';
 import { MapScreen } from './map/MapScreen';
 import type { Thing } from './map/MapCanvas';
 import { worldOpened } from './opened';
@@ -34,7 +35,7 @@ export default function OrbisPage({ layer, trail }: { readonly layer: LayerId; r
   const me = useMe(who);
   /* `undefined` while it is looked up; `null`: nobody, or a closed key — what is public still opens. */
   const ring = who === undefined || me === undefined ? undefined : me?.ring ?? null;
-  const { session, trouble, again } = useSession(ring, layer);
+  const { session, trouble, again, whose, choose } = useSession(ring, layer);
 
   const title = session === null ? null : wordsOf(session.world.title, t.lang, session.world.language);
   useCrumbs(title === null ? [] : [{ label: title, href: trail.length === 0 || trail[0] === 'region' || trail[0] === 'at' ? null : partPath('orbis', layer) }]);
@@ -52,7 +53,7 @@ export default function OrbisPage({ layer, trail }: { readonly layer: LayerId; r
   if (session === null) {
     return (
       <div className="wk-narrow ui-page">
-        {trouble === null ? (
+        {whose !== null ? <WhoIsIt whose={whose} choose={choose} /> : trouble === null ? (
           <>
             <p className="wk-note" role="status">{t('orbisMap.page.opening')}</p>
             <Loading />
@@ -79,7 +80,7 @@ export default function OrbisPage({ layer, trail }: { readonly layer: LayerId; r
     : first === 'tree' ? <TreeView session={session} go={go} />
     : first === 'author' ? <AuthorView session={session} trail={trail.slice(1)} go={go} />
     : null;
-  if (view !== null) return <Suspense fallback={<Loading />}>{view}</Suspense>;
+  if (view !== null) return <Suspense fallback={<Loading />}>{first !== 'author' && <ByLink session={session} again={again} />}{view}</Suspense>;
 
   const linked: Thing | null = (first === 'region' || first === 'at') && second !== undefined ? { kind: first === 'region' ? 'region' : 'tower', id: second } : null;
   return <MapScreen session={session} linked={linked} open={open} mirror={mirror} again={again} />;

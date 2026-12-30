@@ -13,7 +13,7 @@
   "trialRun": "This is a trial run. Nothing has changed yet, and the earlier world always stays as it is.",
   "interrupted": "An earlier attempt was interrupted. Nothing of it counts; the next one clears it away.",
   "missingSources": "Some collections this world draws on cannot be read now, so what comes from them is missing here.",
-  "progress": "What you already know stays with the earlier world, and you can go on learning there. In the new one everybody starts fresh, with room to conquer it all once more.",
+  "progress": "What the learners know comes along too, but each of them takes it along: when somebody who learned here opens the new world for the first time, their own browser compares both worlds and offers to bring over what they know and the towers they conquered, as strong as they are now. Only they can see this. They can take it back, and the earlier world and its answers are never changed. Points, badges and what was done in laboratories and stories stay here.",
   "refused": "As it is, the import would refuse this draft.",
   "onlyComplete": "Take along only the towers that have slides and questions",
   "orCorrect": "Or download the draft, correct it, and bring it in through the import page.",

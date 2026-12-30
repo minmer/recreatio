@@ -127,6 +127,43 @@ export interface Win {
    * answer after the win that lowers one of its groups; from then on only the computation does.
    */
   readonly holds: number;
+  /** It rests on knowledge carried over from an earlier world: it counts only as long as such knowledge does (DECISIONS D85). */
+  readonly carried?: true;
+}
+
+/* -- What an earlier world left (DECISIONS D85) ----------------------------------------------------------- */
+
+/**
+ * WHAT A GROUP HELD THERE when it was taken along, as a starting state. A group has up to two: what its own answers left (`real`), and
+ * what it was given without an answer to it, by a harder question for instance (no `real`): then like a right answer at `at`.
+ */
+export interface Seed {
+  /** The same one is never counted twice. */
+  readonly id: string;
+  /** The real moment there, not the one of taking it along. */
+  readonly at: number;
+  readonly interval: number;
+  /** When it was taken along. */
+  readonly taken: number;
+  readonly real?: {
+    /** The best interval before the last mistake, how right the last answer was, no right one since the last mistake: as `CardState`. */
+    readonly best: number;
+    readonly q: number;
+    readonly lapsed: boolean;
+    /** The last answer that was not right; `null`: none. */
+    readonly wrong: number | null;
+  };
+}
+
+/** How a tower stood there when it was taken along: −1 conquered once and fallen. An event in its life like a win. */
+export interface Carried {
+  readonly tower: TowerId;
+  /** When it was taken along. */
+  readonly at: number;
+  readonly level: -1 | WinLevel;
+  readonly by: 'carried';
+  /** When it would have fallen there; `Infinity`: it could not, until one of its groups is known. */
+  readonly holds: number;
 }
 
 /* -- What is computed ------------------------------------------------------------------------------------ */
@@ -157,6 +194,8 @@ export interface GroupState extends Dates {
   readonly own: Curve;
   readonly quick: Curve;
   readonly slow: Curve;
+  /** What an earlier world had given it without an answer: the better of this and of the sum of the three counts. Left out: nothing. */
+  readonly past?: readonly Curve[];
 }
 
 /**

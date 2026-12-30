@@ -1,0 +1,22 @@
+{
+  "notYet": "Not in Orbis yet",
+  "since": "In Orbis since {date}: {name}",
+  "asideSince": "Put aside for everybody on {date}",
+  "more": "More: {name}",
+  "open": "Open in Orbis: {name}",
+  "take": "Take into Orbis",
+  "compare": "Compare with Orbis",
+  "putAside": "Put aside for everybody",
+  "putBack": "Back on the list for everybody",
+  "count": {
+    "one": "In Orbis: {taken} of {count} world.",
+    "other": "In Orbis: {taken} of {count} worlds."
+  },
+  "empty": "No earlier world is waiting.",
+  "away": {
+    "one": "{count} earlier world put aside",
+    "other": "{count} earlier worlds put aside"
+  },
+  "awaySays": "Nothing has been deleted. They open as before, and links to them go on working. When there is nothing left for you there, the menu no longer names them; you find them from the Lexicon.",
+  "failed": "This could not be saved. Nothing has been changed."
+}

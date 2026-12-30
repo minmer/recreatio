@@ -28,6 +28,15 @@ export function originEntryOf(layer: Pick<Layer, 'raw'>): { readonly id: string;
   return null;
 }
 
+/**
+ * The same for whoever learns here: who only reads a public world never gets the entry above (the service keeps it for the members), but the way
+ * in the entry of the world, with ids only.
+ */
+export function wayOf(layer: Pick<Layer, 'raw' | 'world'>): { readonly from: LayerId; readonly ref: FileRef; readonly epoch: number } | null {
+  const entry = originEntryOf(layer), { came } = layer.world.data;
+  return entry !== null ? { from: entry.data.from, ref: entry.data, epoch: entry.epoch } : came === undefined ? null : { from: came.from, ref: came, epoch: layer.world.epoch };
+}
+
 /** A layer that came out of an earlier world. */
 export interface Descendant {
   readonly library: LayerId;

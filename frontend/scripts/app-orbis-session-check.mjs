@@ -154,6 +154,8 @@ try {
     const run = await s.startRepeat(null);
     const got = await playing(run);
     check('2 … when it is due: as many questions as it says, only what was asked before', [n > 0, run.kind, got.asked.length === n, got.over, got.asked.some((q) => q.startsWith('qf') || q.startsWith('qe')), await s.countRepeat(null)], [true, 'repeat', true, true, false, 0]);
+    /* The values are computed beside the answers. */
+    await s.quiet();
     check('2 … nothing is due any more', [s.region(null).due, s.region(null).warn, s.region(null).fallen], [0, 0, 0]);
   }
 

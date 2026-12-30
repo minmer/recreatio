@@ -24,6 +24,9 @@ import { Shelf, type Loaded } from './shelf';
 import { lookOf } from './looks';
 import { Standing } from './standing';
 import { Trees, VisitOf } from './trees';
+import { Brought } from './brought';
+import { notThisOne } from './whoHere';
+import type { Past } from '../store/carried';
 
 /** Computed values are written down when nothing has happened for so long, and on leaving. */
 const KEEP_AFTER = 20_000;
@@ -42,6 +45,8 @@ export interface LiveIn {
   readonly learner: OrbisLearner;
   readonly doc: LearnerDoc;
   readonly kept: Computed | null;
+  /** The person of the link somebody learns with, if they have a name. */
+  readonly linkName?: string | null;
   readonly now: () => number;
   readonly random: Random;
 }
@@ -59,6 +64,8 @@ export class LiveSession implements Session {
   private readonly desk: Desk;
   private readonly trees: Trees;
   private readonly pictures: Pictures;
+  /** Progress from the earlier world this one was made from; `null`: there is none. */
+  readonly brought: Brought | null;
   private readonly heard = new Set<() => void>();
   private readonly ends: (() => void)[] = [];
   private keeping: ReturnType<typeof setTimeout> | null = null;
@@ -73,10 +80,12 @@ export class LiveSession implements Session {
     this.learner = learner;
     this.doc = doc;
     const shelf = new Shelf(world, new Contents(stack, undefined, world));
-    this.standing = new Standing({ world, learner, shelf, stand: stand(stack.layers), kept: from.kept, spacing: this.spacing.spacing, now, changed: () => { this.changed(); } });
+    this.standing = new Standing({ world, learner, shelf, stand: stand(stack.layers), kept: from.kept, spacing: () => this.spacing.spacing, now, changed: () => { this.changed(); } });
     this.desk = new Desk({ world, standing: this.standing, shelf, now, random });
     this.trees = new Trees(this.desk);
     this.pictures = new Pictures(stack.layers);
+    this.brought = Brought.of({ layer: stack.top, world, learner, standing: this.standing, spacingWith: (past) => this.spacingWith(past).spacing, now, changed: () => { this.changed(); } });
+    if (this.brought !== null) void this.brought.look().catch(() => undefined);
 
     this.ends.push(learner.subscribe(() => { this.changed(); }), sendOnLeaving(learner));
     const leaving = (): void => { if (document.visibilityState === 'hidden') { void this.keep(); void doc.save().catch(() => undefined); } };
@@ -111,12 +120,15 @@ export class LiveSession implements Session {
   group(id: GroupId): number | null { return this.standing.value(id); }
   sight(ids: Iterable<TowerId>): void { this.standing.look(ids); }
 
-  get spacing(): ReturnType<typeof effectiveSpacing> {
-    return effectiveSpacing(suggestedSpacing(this.world) ?? undefined, this.doc.doc.spacing.own ?? undefined);
+  get spacing(): ReturnType<typeof effectiveSpacing> { return this.spacingWith(this.learner.past); }
+  private spacingWith(past: Past): ReturnType<typeof effectiveSpacing> {
+    /* The learner's own spacing of the earlier world holds until something is chosen here, also the author's again. */
+    const { at, own } = this.doc.doc.spacing;
+    return effectiveSpacing(suggestedSpacing(this.world) ?? undefined, own ?? (at === 0 ? past.spacing : null) ?? undefined);
   }
   setSpacing(own: Spacing | null): void { this.doc.setSpacing(own, this.from.now()); this.docHeard(); }
   /** The learner's document is another one now, by a choice here or on another device. */
-  docHeard(): void { this.standing.respace(this.spacing.spacing); this.changed(); }
+  docHeard(): void { this.standing.respace(); this.changed(); }
 
   /* -- A tower --------------------------------------------------------------------------------------------------- */
 
@@ -225,25 +237,32 @@ export class LiveSession implements Session {
     await this.learner.flush();
     this.changed();
   }
+  /** Learned with a personal link: whose. */
+  get byLink(): { readonly name: string | null } | null { return this.learner.holder.kind === 'seat' ? { name: this.from.linkName ?? this.brought?.linkName ?? null } : null; }
+  /** That is not me: the world has to be opened anew. */
+  notMe(): void { notThisOne(this.learner.world, this.learner.holder); }
+
   /** Everything known is computed; for checks. */
   quiet(): Promise<void> { return this.standing.quiet(); }
 
   private async countHere(): Promise<void> {
-    if (this.learner.holder.kind === 'local') return;
+    /* Only an account takes it along; a link never does, there it may be somebody else's. */
+    if (this.learner.holder.kind !== 'role') return;
     const layers = new Set(this.world.layers.map((l) => l.id.toLowerCase()));
-    this.here = (await learnedHere()).filter((one) => layers.has(one.library.toLowerCase())).reduce((n, one) => n + one.answers, 0);
+    this.here = (await learnedHere()).filter((one) => layers.has(one.library.toLowerCase())).reduce((n, one) => n + one.answers + one.carried, 0);
     if (this.here > 0) this.changed();
   }
   /** Signed in now: what was learned here before comes along, of all worlds. */
   async takeAlong(): Promise<void> {
     const { holder } = this.learner;
-    if (holder.kind === 'local') return;
+    if (holder.kind !== 'role') return;
     await adoptHere(holder);
     await adoptDocs(holder);
     await this.doc.here();
     await this.retry();
     this.here = 0;
     await this.countHere();
+    await this.brought?.look().catch(() => undefined);
     this.changed();
   }
 

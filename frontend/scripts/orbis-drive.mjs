@@ -11,7 +11,7 @@
  *        [--width=390] [--height=844] [--orbis] [--prefix=x-] [--full]
  *
  * Environment: ORBIS_SCRATCH (drive.json, shots/, vite cache), ORBIS_APP (the `frontend` folder whose website is shown),
- * ORBIS_API (default http://localhost:50981), ORBIS_SITE_PORT (default 5191).
+ * ORBIS_API (default http://localhost:50981), ORBIS_SITE_PORT (default 5191), ORBIS_SQL and ORBIS_DB (LocalDB instance and database).
  *
  * As a module: start, registerOnce, pageOnce, signIn, open, shot, click, type, evaluate, waitFor, settle, errors, blocked, stop.
  * The browser can reach nothing but this computer (a dead proxy for every other address, and a recorded abort).

@@ -14,7 +14,7 @@ The questions stand with pictures and samples in [entscheidungen.html](entscheid
 
 **6 Deleting pages.** Built 2026-12-30 (R20); waits for migration 0169 and is hidden until then. Open: the menu of a page with limited access is sealed, so the question before deleting cannot name it; the entry is hidden in the browser.
 
-**7 The earlier worlds.** The transfer exists (Orbis, import page, trial run and undo). Missing: a list of all earlier worlds with their state (not yet, transferred, put aside) in Lexicon → earlier worlds, and hiding the menu entry when the list is empty. Learners' progress goes along as it does today in the transfer.
+**7 The earlier worlds. Built 2026-12-30.** The transfer exists (Orbis, import page, trial run and undo). Lexicon → earlier worlds lists all of them with their state: not in Orbis yet, in Orbis since when and where, or put aside; the menu entry goes when all are put aside. **The learners' progress comes along:** when somebody who learned there opens the new world, their own browser compares both worlds tower by tower and offers to take along what they know and the conquered towers, as strong as they are and fading the same way; it can be taken back, and the earlier world never changes ([DECISIONS D85 to D90](../orbis/DECISIONS.md)). The owner takes the worlds with real learners across, one after the other, after having seen it.
 
 **8 One tool for things that move.** Concept in [CONCEPT-MOTION.md](CONCEPT-MOTION.md) with a sample to try; nothing is built before the owner's yes.
 

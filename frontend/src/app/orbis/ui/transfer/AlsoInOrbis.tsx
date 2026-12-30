@@ -1,7 +1,7 @@
 /**
  * IN THE EARLIER WORLD — one quiet line. At the address of a tower, a question or a slide that came along: "This tower also stands in Orbis: open
  * it there", straight to its new place. Everywhere else: "Also in Orbis: …" with the worlds that came out of this one. Nothing came out of it:
- * silence. Nobody is ever sent there by itself — what is known stays with the earlier world. The panel of a tower on the map gets the same line
+ * silence. Nobody is ever sent there by itself; what somebody knows here is offered to come along when they open it (`run/brought.ts`). The panel of a tower on the map gets the same line
  * (`cogita/pointsHere/InOrbis.tsx`).
  */
 

@@ -174,7 +174,7 @@ function Transfer({ me, read, go }: { readonly me: Me; readonly read: Read; read
             <Goes report={draft.report} />
             <Refused draft={draft} tried={tried} complete={onlyComplete} offer={onlyComplete || stand.complete || draft.report.blocks.length > 0} onComplete={setOnlyComplete} />
             <Rest draft={draft} />
-            <p>{t('orbisTransfer.progress')}</p>
+            <p data-tr-progress="">{t('orbisTransfer.progress')}</p>
             {working && <Reading share={share} />}
             {!working && tried.errors.length === 0 && <Make me={me} row={row} areas={areas} draft={draft} lib={lib} onDone={(x) => { setDone(x); setGone(null); }} />}
             <More draft={draft} me={me} onConnected={() => { setAnother(false); setTick((n) => n + 1); }} />

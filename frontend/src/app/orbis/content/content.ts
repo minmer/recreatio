@@ -69,6 +69,8 @@ export interface WorldEntry {
   readonly lost?: number;
   /** New with every save: two states with the same number are not taken for the same. */
   readonly stamp?: string;
+  /** Made from an earlier world: the way from there for whoever learned there, ids only (`transfer/origin.ts`, DECISIONS D89). */
+  readonly came?: FileRef & { readonly from: LayerId };
 }
 
 /** A region of this layer: `<layer>:<n>`. The world itself is no entry; `parent: null` lies directly in it. */

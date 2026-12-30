@@ -8,7 +8,7 @@ import type { Spacing } from '../../cogita/knowness';
 import { correctnessFor, isRight, winsBy } from './correctness';
 import { towerOf } from './ids';
 import { byTime, Knowing, towersOf, type Facts, type FactsOf } from './knowing';
-import { atLeast, EPS, GONE, LEVEL_1, LEVEL_2, type Answer, type GroupId, type Level, type Tower, type TowerId, type TowerState, type Win, type WinLevel } from './types';
+import { atLeast, EPS, GONE, LEVEL_1, LEVEL_2, type Answer, type Carried, type GroupId, type Level, type Seed, type Tower, type TowerId, type TowerState, type Win, type WinLevel } from './types';
 
 /* -- The table -------------------------------------------------------------------------------------------- */
 
@@ -47,7 +47,7 @@ export function momentOf(knowing: Knowing, tower: TowerId, groups: readonly Grou
 
 /* -- A round ---------------------------------------------------------------------------------------------- */
 
-interface InRound { readonly atStart: boolean; right: boolean; misses: number }
+interface InRound { readonly atStart: boolean; right: boolean; misses: number; asked?: true }
 
 /**
  * One round in a tower or in the arena of a region. It counts how the answers were given, also when a group has sunk
@@ -72,6 +72,7 @@ export class Round {
       const group = this.groups.get(g);
       if (group === undefined) continue;
       group.right = winsBy(facts, answer, g);
+      group.asked = true;
       if (!group.right) { group.misses += 1; missed.push(g); }
     }
     if (missed.length > 0) this.mistakes.push(missed);
@@ -95,15 +96,23 @@ export class Round {
   }
 
   level(tower: Pick<Tower, 'id' | 'groups'>): 0 | WinLevel { return arenaLevel(this.went(tower)); }
+  /** Right only because it stood at 100 percent at the start: it was not asked. */
+  unasked(group: GroupId): boolean { const one = this.groups.get(group); return one?.right === true && one.asked !== true; }
 }
 
 /* -- The value of a tower over time ----------------------------------------------------------------------- */
+
+/** What makes a tower stand: a win here, or how it stood in an earlier world. */
+type Stand = Win | Carried;
+const inOrder = (a: Stand, b: Stand): number => a.at - b.at || a.level - b.level;
+/** What a tower was given by an earlier world: its groups' knowledge, and how it stood. */
+export interface Brought { readonly seeds: Iterable<readonly [GroupId, Seed]>; readonly towers: Iterable<Carried> }
 
 interface Line {
   level: Level;
   /** Until then a win holds the tower, whatever is computed (`Win.holds`, DECISIONS D23). */
   held: number;
-  readonly wins: Win[];
+  readonly wins: Stand[];
 }
 
 const newLine = (): Line => ({ level: 0, held: -Infinity, wins: [] });
@@ -134,11 +143,11 @@ export class Towers {
   }
 
   /** Everything from the beginning: a new device, a changed world. Answers and wins in any order, also twice. */
-  load(answers: Iterable<Answer>, wins: Iterable<Win>): void {
+  load(answers: Iterable<Answer>, wins: Iterable<Win>, brought: Brought = { seeds: [], towers: [] }): void {
     this.knowing = new Knowing(this.facts, this.spacing);
     this.lines = new Map();
-    for (const w of wins) this.line(w.tower).wins.push(w);
-    this.replay(this.knowing, [...answers], this.lines);
+    for (const w of [...wins, ...brought.towers]) this.line(w.tower).wins.push(w);
+    this.replay(this.knowing, [...answers], this.lines, [...brought.seeds]);
   }
 
   private line(tower: TowerId): Line {
@@ -147,15 +156,18 @@ export class Towers {
     return line;
   }
 
-  private replay(knowing: Knowing, answers: Answer[], lines: ReadonlyMap<TowerId, Line>): void {
-    const wins = [...lines.values()].flatMap((l) => l.wins).sort((a, b) => a.at - b.at || a.level - b.level);
-    let w = 0;
+  private replay(knowing: Knowing, answers: Answer[], lines: ReadonlyMap<TowerId, Line>, seeds: (readonly [GroupId, Seed])[]): void {
+    const wins = [...lines.values()].flatMap((l) => l.wins).sort(inOrder);
+    seeds.sort((a, b) => a[1].at - b[1].at);
+    let w = 0, s = 0;
+    const sowUntil = (at: number): void => { for (; s < seeds.length && seeds[s][1].at <= at; s += 1) knowing.sow(seeds[s][0], seeds[s][1]); };
     /* A win belongs to the answer given at the same moment, so it comes after it. */
     const winsBefore = (at: number): void => {
-      for (; w < wins.length && wins[w].at < at; w += 1) this.applyWin(knowing, lines.get(wins[w].tower)!, wins[w]);
+      for (; w < wins.length && wins[w].at < at; w += 1) { sowUntil(wins[w].at); this.applyWin(knowing, lines.get(wins[w].tower)!, wins[w]); }
     };
-    for (const a of answers.sort(byTime)) { winsBefore(a.at); this.applyAnswer(knowing, a, lines); }
+    for (const a of answers.sort(byTime)) { winsBefore(a.at); sowUntil(a.at); this.applyAnswer(knowing, a, lines); }
     winsBefore(Infinity);
+    sowUntil(Infinity);
   }
 
   /** Everything below 10 percent, and no win that still holds. */
@@ -165,10 +177,10 @@ export class Towers {
     return groups !== undefined && groups.length > 0 && now > line.held && allGone(knowing, groups, now);
   }
 
-  /** The last answer that touched the tower. */
+  /** The last answer that touched the tower, or the last thing an earlier world left there. */
   private since(tower: TowerId): number {
     let since = -Infinity;
-    for (const g of this.groupsOf(tower) ?? []) since = Math.max(since, this.knowing.since(g) ?? -Infinity);
+    for (const g of this.groupsOf(tower) ?? []) since = Math.max(since, this.knowing.from(g));
     return since;
   }
 
@@ -183,6 +195,8 @@ export class Towers {
     }
     const touched = knowing.add(answer);
     for (const [tower, line] of standing) {
+      /* Brought along without anything known of it: from now on something is, and that decides. */
+      if (line.held === Infinity && !allGone(knowing, this.groupsOf(tower) ?? [], answer.at)) line.held = -Infinity;
       if (!lowers(facts, answer, tower)) continue;
       line.held = -Infinity;
       if (this.down(knowing, tower, line, answer.at)) line.level = -1;
@@ -190,7 +204,8 @@ export class Towers {
     return touched;
   }
 
-  private applyWin(knowing: Knowing, line: Line, win: Win): void {
+  private applyWin(knowing: Knowing, line: Line, win: Stand): void {
+    if (win.level === -1) { if (line.level === 0) line.level = -1; return; }
     if (line.level >= 1 && this.down(knowing, win.tower, line, win.at)) line.level = -1;
     line.held = line.level >= 1 ? Math.max(line.held, win.holds) : win.holds;
     line.level = Math.max(line.level, win.level) as Level;
@@ -219,7 +234,8 @@ export class Towers {
     const line = this.line(tower);
     const questions = new Set((this.groupsOf(tower) ?? []).flatMap((g) => this.knowing.questionsOn(g)));
     Object.assign(line, { ...newLine(), wins: line.wins });
-    this.replay(new Knowing(this.facts, this.spacing), [...questions].flatMap((q) => this.knowing.answers(q)), new Map([[tower, line]]));
+    const seeds = (this.groupsOf(tower) ?? []).flatMap((g) => this.knowing.sown(g).map((s) => [g, s] as const));
+    this.replay(new Knowing(this.facts, this.spacing), [...questions].flatMap((q) => this.knowing.answers(q)), new Map([[tower, line]]), seeds);
   }
 
   /** The moment holds always: in the arena, for a tower never entered, and after answers of two devices came together. */
@@ -227,23 +243,49 @@ export class Towers {
     const groups = this.groupsOf(tower);
     if (groups === undefined) return null;
     const at = lastFree(this.knowing, tower, groups);
-    return at === -Infinity || this.level(tower, at) === 3 || allGone(this.knowing, groups, this.since(tower)) ? null : this.award(tower, momentOf(this.knowing, tower, groups, at), at, 'moment');
+    return at === -Infinity || this.level(tower, at) === 3 || allGone(this.knowing, groups, this.since(tower)) ? null : this.byMoment(tower, at);
+  }
+  /**
+   * The moment as of the last answer `at` — `null`: it brings nothing. Knowledge from an earlier world alone wins nothing: only an answer
+   * given after it was taken along does, and then the win says so where it would not stand without it.
+   */
+  byMoment(tower: TowerId, at: number, until = -Infinity): Win | null {
+    const groups = this.groupsOf(tower) ?? [], plain = this.plain(tower);
+    const here = plain === null ? 0 : momentOf(plain, tower, groups, at);
+    const level = plain !== null && groups.some((g) => this.knowing.sown(g).some((s) => s.taken >= at)) ? here : momentOf(this.knowing, tower, groups, at);
+    return this.award(tower, level, at, 'moment', plain, plain !== null && here < level, until);
+  }
+  /** What is known without anything from an earlier world; `null`: there is nothing from one. */
+  private plain(tower: TowerId): Knowing | null {
+    const groups = this.groupsOf(tower) ?? [];
+    if (!groups.some((g) => this.knowing.sown(g).length > 0)) return null;
+    const plain = new Knowing(this.facts, this.spacing);
+    plain.addAll([...new Set(groups.flatMap((g) => this.knowing.questionsOn(g)))].flatMap((q) => this.knowing.answers(q)));
+    return plain;
   }
 
   /** What an arena round has reached so far; to be asked after each of its answers. */
-  arena(round: Round, tower: Pick<Tower, 'id' | 'groups'>, at: number): Win | null { return this.award(tower.id, round.level(tower), at, 'arena'); }
+  arena(round: Round, tower: Pick<Tower, 'id' | 'groups'>, at: number): Win | null {
+    const level = round.level(tower);
+    if (level === 0 || level <= this.level(tower.id, at)) return null;
+    return this.award(tower.id, level, at, 'arena', this.plain(tower.id), tower.groups.some((g) => round.unasked(g) && this.knowing.sown(g).length > 0));
+  }
 
-  private award(tower: TowerId, level: 0 | WinLevel, at: number, by: Win['by']): Win | null {
+  /** `until`: a win that is over by then is none. */
+  private award(tower: TowerId, level: 0 | WinLevel, at: number, by: Win['by'], plain: Knowing | null, carried: boolean, until = -Infinity): Win | null {
     if (level === 0 || level <= this.level(tower, at)) return null;
+    /* A win that would stand without the earlier world does not hold longer because of it either. */
+    const knowing = carried || plain === null ? this.knowing : plain;
     let holds = at;
-    for (const g of this.groupsOf(tower) ?? []) holds = Math.max(holds, this.knowing.dates(g).gone ?? at);
-    const win: Win = { tower, at, level, by, holds };
+    for (const g of this.groupsOf(tower) ?? []) holds = Math.max(holds, knowing.dates(g).gone ?? at);
+    if (holds < until) return null;
+    const win: Win = { tower, at, level, by, holds, ...(carried ? { carried } : {}) };
     this.win(win);
     return win;
   }
 
-  /** A win from another device. One already here changes nothing. */
-  win(win: Win): void {
+  /** A win from another device, or how the tower stood in an earlier world. One already here changes nothing. */
+  win(win: Stand): void {
     const line = this.line(win.tower);
     if (line.wins.some((w) => w.at === win.at && w.level === win.level && w.by === win.by)) return;
     const late = win.at < this.since(win.tower) || line.wins.some((w) => win.at < w.at);
@@ -265,7 +307,8 @@ export class Towers {
     for (const g of this.groupsOf(tower) ?? []) {
       const dates = this.knowing.dates(g);
       const asked = this.knowing.asked(g);
-      repeat = Math.min(repeat, dates.due ?? asked?.at ?? Infinity);
+      /* What was only given by an earlier world was never asked, there neither: it is not due. */
+      if (asked !== null || this.knowing.since(g) !== null) repeat = Math.min(repeat, dates.due ?? asked?.at ?? Infinity);
       warn = Math.max(warn, dates.warn ?? -Infinity);
       gone = Math.max(gone, dates.gone ?? -Infinity);
     }

@@ -25,6 +25,10 @@ export function curveOf(state: CardState | null): Curve {
   return { height, scale: height * Math.sqrt((10 * state.interval) / 9), start: state.at - state.interval / 9 };
 }
 
+/** As the earlier worlds show it: a partly right answer, too, starts above 100 percent there, and only what is above is cut off. */
+export const curveAsBefore = (at: number, interval: number, q: number): Curve =>
+  (q > 0 ? { height: 1, scale: q * Math.sqrt((10 * Math.max(1, interval)) / 9), start: at - Math.max(1, interval) / 9 } : FLAT_ZERO);
+
 export const curveOfMarks = (marks: readonly Mark[], spacing?: Spacing): Curve => curveOf(stateOf(marks, spacing));
 
 export function valueAt(curve: Curve, now: number): number {
@@ -66,10 +70,17 @@ function lastAbove(terms: readonly Term[], level: number, now: number): number |
   return low;
 }
 
-/** Exact to the millisecond, from the complete list of summands. */
-export const datesOf = (terms: readonly Term[], now: number): Dates => ({
-  due: lastAbove(terms, SECURE, now), warn: lastAbove(terms, WARN, now), gone: lastAbove(terms, GONE, now)
-});
+/** The best of the curves that count beside a sum. */
+export const bestOf = (past: readonly Curve[], now: number): number => past.reduce((best, c) => Math.max(best, valueAt(c, now)), 0);
+
+/** Exact to the millisecond, from the complete list of summands. `past`: curves beside the sum, of which the best counts. */
+export function datesOf(terms: readonly Term[], now: number, past: readonly Curve[] = []): Dates {
+  const last = (level: number): number | null => past.reduce<number | null>((best, curve) => {
+    const one = lastAbove([{ share: 1, curve }], level, now);
+    return one === null || (best !== null && best >= one) ? best : one;
+  }, lastAbove(terms, level, now));
+  return { due: last(SECURE), warn: last(WARN), gone: last(GONE) };
+}
 
 /* -- Three numbers for many covers ------------------------------------------------------------------------ */
 

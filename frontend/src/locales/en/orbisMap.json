@@ -84,10 +84,7 @@
     "back": "All worlds"
   },
   "along": {
-    "text": {
-      "one": "{count} answer from before you signed in is kept in this browser.",
-      "other": "{count} answers from before you signed in are kept in this browser."
-    },
+    "text": "What you learned before you signed in is kept in this browser.",
     "take": "Move to the account"
   }
 }

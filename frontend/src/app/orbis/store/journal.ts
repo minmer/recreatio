@@ -14,7 +14,7 @@ import type { LayerId } from '../core/types';
 const NOTES = 'orbis-now:';
 const placeOf = (library: LayerId, holder: Holder): string => `${NOTES}${library}:${holderKey(holder)}:`;
 
-export interface Notes { readonly answers: readonly unknown[]; readonly wins: readonly unknown[] }
+export interface Notes { readonly answers: readonly unknown[]; readonly wins: readonly unknown[]; readonly carried: readonly unknown[] }
 
 export class Journal {
   /** On their way to the device: nothing is taken away before it has arrived. */
@@ -44,7 +44,7 @@ export class Journal {
 
   /** Everything noted for this learner and collection, by whatever tab. */
   async read(library: LayerId): Promise<Notes> {
-    const answers: unknown[] = [], wins: unknown[] = [];
+    const answers: unknown[] = [], wins: unknown[] = [], carried: unknown[] = [];
     for (const key of await idbKeys('progress', placeOf(library, this.holder))) {
       const text = await idbGet<string>('progress', key);
       const plain = typeof text === 'string' ? await openForHolder(this.holder, library, text) : null;
@@ -54,9 +54,10 @@ export class Journal {
         if (!isObject(one)) continue;
         if (Array.isArray(one.answers)) answers.push(...one.answers);
         if (Array.isArray(one.wins)) wins.push(...one.wins);
+        if (Array.isArray(one.carried)) carried.push(...one.carried);
       } catch { /* damaged */ }
     }
-    return { answers, wins };
+    return { answers, wins, carried };
   }
 }
 

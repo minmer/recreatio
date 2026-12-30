@@ -35,6 +35,8 @@ export interface Computed {
   readonly mark: string;
   /** Which wins are in it. */
   readonly wins?: string;
+  /** What was brought along when it was computed (`Past.sign`). It is in `stand` too, so that a program that does not know it computes anew. */
+  readonly past?: string;
   /** Groups without a question of their own (`RegionContent.silent`), as far as their regions were loaded: they do not count. */
   readonly silent?: readonly GroupId[];
   /** When it was computed (ms). */
@@ -83,7 +85,8 @@ export async function pack(c: Computed): Promise<Uint8Array> {
   const until = Float64Array.from((['due', 'warn', 'gone'] as const).flatMap((f) => groups.map(([, g]) => g[f] ?? Number.NaN)));
   const { ids: towerIds, heads } = shortIds(towers.map(([id]) => id));
   const head = utf8.encode(JSON.stringify({
-    v: KEPT_VERSION, stand: c.stand, mark: c.mark, wins: c.wins, silent: c.silent, at: c.at, heads, towers: towerIds, ...packFacts(groups.map(([id]) => id), c.questions)
+    v: KEPT_VERSION, stand: c.stand, mark: c.mark, wins: c.wins, silent: c.silent, past: c.past, at: c.at,
+    pasts: groups.flatMap(([, g], i) => (g.past === undefined ? [] : [[i, ...g.past.flatMap((p) => [p.height, p.scale, p.start])]])), heads, towers: towerIds, ...packFacts(groups.map(([id]) => id), c.questions)
   }));
   const parts = [bytesOf(Uint32Array.of(head.length)), head, bytesOf(levels), planes(bytesOf(dates), 4), planes(bytesOf(numbers), 8), planes(bytesOf(until), 8)];
   const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -152,7 +155,7 @@ export async function unpack(packed: Uint8Array): Promise<Computed | null> {
   if (all === null || all.length < 4) return null;
   try {
     const length = new DataView(all.buffer, all.byteOffset).getUint32(0, true);
-    const head = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + length))) as { v: number; heads: string[]; towers: number[] } & Pick<Computed, 'stand' | 'mark' | 'wins' | 'silent' | 'at'> & PackedFacts;
+    const head = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + length))) as { v: number; heads: string[]; towers: number[] } & Pick<Computed, 'stand' | 'mark' | 'wins' | 'silent' | 'past' | 'at'> & PackedFacts & { pasts?: [number, ...number[]][] };
     if (head.v !== KEPT_VERSION) return null;
     const ids = longIds(head.heads, head.towers), n = ids.length, g = head.groups;
     let at = 4 + length;
@@ -164,9 +167,10 @@ export async function unpack(packed: Uint8Array): Promise<Computed | null> {
     const towers = new Map(ids.map((id, i): [TowerId, TowerState] => [id, { level: levels[i] as Level, repeat: millis(dates[i]!), warn: millis(dates[n + i]!), fall: millis(dates[2 * n + i]!) }]));
     const curve = (i: number, k: number): Curve => ({ height: numbers[k * 3 * g + i]!, scale: numbers[(k * 3 + 1) * g + i]!, start: numbers[(k * 3 + 2) * g + i]! });
     const date = (i: number, f: number): number | null => { const v = until[f * g + i]!; return Number.isNaN(v) ? null : v; };
-    const groups = new Map(head.names.slice(0, g).map((id, i): [GroupId, GroupState] => [id, { own: curve(i, 0), quick: curve(i, 1), slow: curve(i, 2), due: date(i, 0), warn: date(i, 1), gone: date(i, 2) }]));
+    const pasts = new Map((head.pasts ?? []).map(([i, ...n]) => [i, Array.from({ length: n.length / 3 }, (_, k): Curve => ({ height: n[3 * k]!, scale: n[3 * k + 1]!, start: n[3 * k + 2]! }))]));
+    const groups = new Map(head.names.slice(0, g).map((id, i): [GroupId, GroupState] => [id, { own: curve(i, 0), quick: curve(i, 1), slow: curve(i, 2), ...(pasts.has(i) ? { past: pasts.get(i)! } : {}), due: date(i, 0), warn: date(i, 1), gone: date(i, 2) }]));
     return {
-      stand: head.stand, mark: head.mark, ...(head.wins === undefined ? {} : { wins: head.wins }), ...(head.silent === undefined ? {} : { silent: head.silent }),
+      stand: head.stand, mark: head.mark, ...(head.wins === undefined ? {} : { wins: head.wins }), ...(head.silent === undefined ? {} : { silent: head.silent }), ...(head.past === undefined ? {} : { past: head.past }),
       at: head.at, towers, groups, questions: unpackFacts(head)
     };
   } catch {

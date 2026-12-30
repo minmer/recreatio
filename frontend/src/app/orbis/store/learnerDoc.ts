@@ -123,6 +123,8 @@ export class LearnerDoc {
   private async send(): Promise<boolean> {
     const { holder } = this;
     if (signOf(this.doc) === signOf(EMPTY)) return true;
+    /* A link that never learned: just looking at the map leaves nothing at the service. */
+    if (holder.kind === 'seat' && holder.made !== undefined && holder.wrapPublicKey.length === 0 && signOf({ ...this.doc, place: null }) === signOf(EMPTY)) return true;
     const text = (): Promise<string> => sealForHolder(holder, this.world, JSON.stringify({ orbis: 1, ...this.doc }));
     if (holder.kind === 'local') {
       /* Nobody else unites what two tabs wrote. */

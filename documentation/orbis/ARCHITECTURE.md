@@ -89,6 +89,10 @@ covers, bridges and slides. It cannot change or remove anything below; there is 
 - **Answers and wins are the truth**, everything else is computed. They go into `app.learn_batch` as today: sealed for the holder,
   kind `answers`, body `{ v: 1, kind: 'answers', orbis: 1, answers, wins }`. An answer lies under the library id of the layer the
   question comes from, a win under the id of the opened world. The area is always the learner's own; the owner of a base gets nothing.
+- **What came along from an earlier world** (DECISIONS D85) is a record `carried` in the same batches (`store/carried.ts`): the starting state of groups
+  and towers, no answers. `transfer/progress.ts` reads it from the earlier world with that world's own engine, `run/brought.ts` shows the trial, takes it
+  along and back, `run/whoHere.ts` says who else learned with this browser and who learns where nobody is signed in, `core/knowing.ts` (`sow`) and `core/wins.ts` go on from it. `scripts/app-orbis-progress-check.mjs` compares both worlds over a year,
+  `scripts/app-orbis-answers-go-check.mjs` where answers in the earlier worlds go.
 - Without an account: on the device, unsealed as today, taken along after signing in, in batches that fit. Two tabs write in one transaction
   (`core/idb.ts`, `idbUpdate`), so none loses the answers of the other.
 - Every answer and every win goes to the device at once, a small write of its own (`store/journal.ts`); sending stays bundled. What a crash

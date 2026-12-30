@@ -44,14 +44,15 @@ export function readWorld(d: Record<string, unknown>, miss: Miss): WorldEntry | 
   if (!finite(next.tower) || !finite(next.region) || !finite(next.inner)) return null;
   const base = isObject(d.base) && text(d.base.library) !== '' ? { library: text(d.base.library), state: count(d.base.state), ...(isObject(d.base.on) ? { on: Object.fromEntries(Object.entries(d.base.on).filter((e): e is [string, number] => finite(e[1]))) } : {}) } : undefined;
   if (d.base != null && base === undefined) return null;
-  const spacing = readAreaSpacing(d.spacing);
+  const spacing = readAreaSpacing(d.spacing), came = isObject(d.came) && text(d.came.from) !== '' ? fileRef(d.came) : null;
   return {
     v: 1, handle: text(d.handle), title: words(d.title), language: text(d.language), audience: text(d.audience), viewpoint: text(d.viewpoint),
     ...(base === undefined ? {} : { base }),
     shelves: items(d.shelves, 'shelves', miss, (s) => (text(s.name) !== '' && text(s.library) !== '' && (s.part === 'lexicon' || s.part === 'bibliotheca')
       ? { name: text(s.name), library: text(s.library), part: s.part } : null)),
     ...(spacing === undefined ? {} : { spacing }), state: count(d.state), next: { tower: count(next.tower, 1), region: count(next.region, 1), inner: count(next.inner, 1) },
-    ...(finite(d.restored) ? { restored: d.restored } : {}), ...(finite(d.lost) ? { lost: d.lost } : {}), ...(text(d.stamp) === '' ? {} : { stamp: text(d.stamp) })
+    ...(finite(d.restored) ? { restored: d.restored } : {}), ...(finite(d.lost) ? { lost: d.lost } : {}), ...(text(d.stamp) === '' ? {} : { stamp: text(d.stamp) }),
+    ...(came === null ? {} : { came: { ...came, from: text((d.came as Record<string, unknown>).from) } })
   };
 }
 

@@ -13,7 +13,7 @@
   "trialRun": "To jest próba. Nic się jeszcze nie zmieniło, a wcześniejszy świat zawsze zostaje taki, jaki jest.",
   "interrupted": "Wcześniejsza próba została przerwana. Nic z niej się nie liczy; następna ją uprzątnie.",
   "missingSources": "Niektórych zbiorów, z których korzysta ten świat, nie można teraz odczytać. Brakuje tu tego, co z nich pochodzi.",
-  "progress": "To, co już umiesz, zostaje przy wcześniejszym świecie i tam można uczyć się dalej. W nowym wszyscy zaczynają od początku i mogą zdobyć wszystko jeszcze raz.",
+  "progress": "Wiedza uczących się też przechodzi, ale każda osoba zabiera swoją: gdy ktoś, kto się tu uczył, otworzy nowy świat po raz pierwszy, jego własna przeglądarka porówna oba światy i zaproponuje przeniesienie tego, co ta osoba wie, i zdobytych wież, tak mocnych, jak są teraz. Widzi to tylko ona sama. Może to cofnąć, a wcześniejszy świat i jego odpowiedzi nigdy się nie zmieniają. Punkty, odznaki oraz to, co działo się w laboratoriach i opowieściach, zostają tutaj.",
   "refused": "W tej postaci import odrzuciłby ten szkic.",
   "onlyComplete": "Skopiuj tylko wieże, które mają slajdy i pytania",
   "orCorrect": "Można też pobrać szkic, poprawić go i wprowadzić przez stronę importu.",

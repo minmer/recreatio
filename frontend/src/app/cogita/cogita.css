@@ -1598,6 +1598,13 @@ html[data-calc-open] :is(.wsb-rise-body, .bn) .cg-answer .cg-next { position: st
 .cg-lex-body { flex: 1; min-width: 0; display: grid; align-content: center; gap: 0.125rem; min-height: 44px; padding: var(--wk-space-2) 0 var(--wk-space-2) var(--wk-space-2); cursor: pointer; overflow-wrap: anywhere; }
 .cg-lex-kind { float: right; margin-left: var(--wk-space-2); font-size: var(--wk-text-xs); color: var(--wk-muted); }
 .cg-lex-says { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+/* The earlier worlds: the line of each and what can be done with it. */
+.cg-earlier { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-inline-end: var(--wk-space-3); border-top: 1px solid var(--wk-line); }
+.cg-earlier > .wk-line { min-width: 0; border-top: 0; }
+.cg-earlier > :not(.wk-line):not(:nth-child(2)) { grid-column: 1 / -1; }
+.cg-earlier-away { border: 0; border-top: 1px solid var(--wk-line); border-radius: 0; }
+.cg-earlier-away > .cg-earlier { padding: 0 var(--wk-space-3) 0 0; }
+
 /* A finger: no box until something is chosen (holding a line chooses it), and holding selects no text. */
 @media (hover: none) {
   .cg-lex:not(.is-choosing) .cg-lex-pick { display: none; }

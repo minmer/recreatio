@@ -9,19 +9,24 @@
  */
 
 import { forgetOnLeaving } from '../core/leaving';
+import { openWith, seatOwnNameAad } from '../core/names';
+import { Unreachable } from '../core/session';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { loadAreas } from '../areas/area';
+import { loadAreas, type AreaRow } from '../areas/area';
 import type { From } from '../core/copies';
 import { fromBase64Url } from '../core/crypto';
+import type { Ring, SealedRole } from '../core/keys';
 import type { Me } from '../core/me';
+import { remembered, setValue, valuesUnder } from '../core/prefs';
+import { loadLibraries } from '../library/library';
 import { isChallenge, loadPortal, openGrants, openPortal } from '../seats/seat';
-import { loadSeatChats, seatIdentity } from '../seats/seatChat';
+import { loadSeatChats, openIdentity, seatIdentity } from '../seats/seatChat';
 import { openSeatRoles } from '../roles/memberRole';
 import { heldSeats, keyTextOf, recall } from '../seats/seatKeep';
 import type { SeatView } from '../seats/seatContext';
 import { answersArea, placeFor, seatPlaceFor } from './answersTo';
-import { Learner, targetOf, type Holder, type Target } from './learn';
+import { allPages, Learner, loadDue, loadEveryBatch, pending, targetOf, type Holder, type Target } from './learn';
 import { along, fromSign } from './worlds/cut/along';
 import type { CogitaLibrary } from './store';
 import { t } from '../core/i18n';
@@ -54,6 +59,34 @@ export async function holderOfKeptSeat(token: string): Promise<Holder | null> {
   const found = identity ?? (await loadSeatChats(token)).identity;
   if (found === null) return null;
   return { kind: 'seat', token, seatId, wrapPublicKey: fromBase64Url(found.wrapPublicKey), wrapPrivate: opened.wrapPrivateKey, seatKey };
+}
+
+/**
+ * 2026-12-30 — A KEPT LINK, ONLY LOOKED AT: nothing is made or written at the service. `holder` null: it has no identity, so nobody ever learned
+ * with it; `later` is the same link as a learner whose identity is made with the first thing it has to keep. `null`: it does not open.
+ */
+export async function seatHere(token: string): Promise<{ readonly holder: Holder | null; readonly later: () => Holder; readonly name: string | null } | null> {
+  const linkKey = recall(token);
+  if (linkKey === null) return null;
+  const portal = await loadPortal(token);
+  if (isChallenge(portal)) return null;
+  const { seatId } = portal, seatKey = await openPortal(portal, linkKey), { identity } = await loadSeatChats(token);
+  const name = portal.ownNameSealed == null ? null : await openWith(seatKey, seatOwnNameAad(seatId), portal.ownNameSealed).catch(() => null);
+  const holder: Holder | null = identity === null ? null
+    : { kind: 'seat', token, seatId, wrapPublicKey: fromBase64Url(identity.wrapPublicKey), wrapPrivate: (await openIdentity(seatId, seatKey, identity, linkKeysHere(token))).wrapPrivateKey, seatKey };
+  const later = (): Holder => {
+    let making: Promise<void> | null = null;
+    const one = {
+      kind: 'seat' as const, token, seatId, wrapPublicKey: new Uint8Array(0) as Uint8Array, wrapPrivate: new Uint8Array(0) as Uint8Array, seatKey,
+      made: (): Promise<void> => (making ??= holderOfKeptSeat(token).then((made) => {
+        if (made?.kind !== 'seat') throw new Error(t('cogitaData.holders.loadFailed'));
+        one.wrapPublicKey = made.wrapPublicKey;
+        one.wrapPrivate = made.wrapPrivate;
+      }).catch((e: unknown) => { making = null; throw e; }))
+    };
+    return one;
+  };
+  return { holder, later, name };
 }
 
 /**
@@ -128,6 +161,65 @@ export function personalArea(from: From = 'service'): Promise<string | null> {
 }
 
 /**
+ * 2026-12-30 — MY PRIVATE AREA, MADE WHEN THERE IS SOMETHING OF MINE TO KEEP and there is none yet, as for a private appointment. Without it
+ * the answers of an account would stay on one device for ever (Orbis never puts them into the area of a base). `null`: it is refused. Throws
+ * what may pass by itself.
+ */
+export async function ownPlace(): Promise<string | null> {
+  const had = await personalArea();
+  if (had !== null) return had;
+  const { areas } = await loadAreas('service');
+  const there = areas.find((a) => a.personal === true);
+  if (there !== undefined) { personal = Promise.resolve(there.areaId); return there.areaId; }
+  const [{ whoIsThere }, { loadMe }] = await Promise.all([import('../core/session'), import('../core/me')]);
+  const who = await whoIsThere();
+  const me = who === null ? null : await loadMe(who).catch((e: unknown) => { if (passes(e)) throw e; return null; });
+  return me === null ? null : makeOwnPlace(me.ring, me.person, me.roles.filter((r) => r.kind === 'person').map((r) => r.id), areas);
+}
+
+/**
+ * ANSWERS IN THE EARLIER WORLDS GO ON WHERE THEY WENT. Somebody without a private area sends their answers to the area of the base, and whoever
+ * leads there reads them. That must not change under them because Orbis makes an area for its own. So exactly then, and only then, it is written down
+ * for which bases it was so (`GOES_ON`, sealed with the account, on every device). Whoever has an area already is never asked. The question comes
+ * first: as long as nobody answers it (it throws), no area is made, and what was learned in Orbis waits on this device.
+ */
+export async function makeOwnPlace(ring: Ring, person: SealedRole, persons: readonly string[], areas: readonly AreaRow[]): Promise<string | null> {
+  const to = await sendingToBases(persons);
+  try {
+    const { ensurePrivateArea } = await import('../calendar/agenda');
+    const made = await ensurePrivateArea(ring, person, areas, (area) => { if (to.length > 0) setValue(GOES_ON, JSON.stringify({ area, to })); });
+    personal = Promise.resolve(made);
+    return made;
+  } catch (e) { personal = null; if (passes(e)) throw e; return null; }
+}
+/** No network or a fault of the service: later it may go. */
+const passes = (e: unknown): boolean => e instanceof Unreachable || ((e as { readonly status?: number } | null)?.status ?? 0) >= 500;
+
+const GOES_ON = 'orbis.goesOn';
+const goingOn = (libraryId: string, roleId: string): string => `${libraryId}:${roleId}`.toLowerCase();
+
+/** The bases in whose own area answers of these persons lie, or wait on this device to go there. */
+async function sendingToBases(persons: readonly string[]): Promise<string[]> {
+  const [{ libraries }, { due }] = await Promise.all([loadLibraries('service'), loadDue('service')]);
+  const areaOf = new Map([...libraries, ...due].map((l) => [l.libraryId.toLowerCase(), l.areaId.toLowerCase()]));
+  const out = new Set<string>(), mine = new Set(persons.map((id) => id.toLowerCase()));
+  const seen = (b: { readonly libraryId: string; readonly areaId: string }, roleId: string | null | undefined): void => {
+    if (roleId != null && mine.has(roleId.toLowerCase()) && areaOf.get(b.libraryId.toLowerCase()) === b.areaId.toLowerCase()) out.add(goingOn(b.libraryId, roleId));
+  };
+  await allPages((after) => loadEveryBatch(after, ['answers', 'values', 'suspend']), (batches) => { for (const b of batches) seen(b, b.holderRoleId); });
+  for (const roleId of persons) for (const b of await pending({ kind: 'role', roleId, wrapPublicKey: new Uint8Array(0), wrapPrivate: () => Promise.resolve(new Uint8Array(0)) })) seen(b, roleId);
+  return [...out];
+}
+
+/** Is it written down for this base? What is not read yet, or not to be read, is a no. */
+function goesOn(lib: CogitaLibrary, roleId: string, own: string): boolean {
+  try {
+    const { area, to } = JSON.parse(valuesUnder(GOES_ON)[''] ?? '{}') as { readonly area?: unknown; readonly to?: unknown };
+    return typeof area === 'string' && area.toLowerCase() === own.toLowerCase() && Array.isArray(to) && to.includes(goingOn(lib.libraryId, roleId));
+  } catch { return false; }
+}
+
+/**
  * Wohin (`answersTo.ts`): was der Ort sagt — ein Baustein auf einer Seite, eine Powtórka, ein Schritt (`override`) —,
  * sonst die Baza (Ustawienia), sonst der eigene Bereich. 2026-11-01: dazu der Ausweichort — nimmt der Dienst den
  * genannten Bereich nicht (der Lernende gehört nicht dazu), gehen die Antworten dorthin (`Learner.retarget`).
@@ -135,6 +227,8 @@ export function personalArea(from: From = 'service'): Promise<string | null> {
 export async function targetFor(lib: CogitaLibrary, holder: Holder, override?: string | null, from: From = 'service'): Promise<{ readonly target: Target | null; readonly fallback: Target | null }> {
   if (holder.kind === 'local') return { target: null, fallback: null };
   const said = answersArea(override, lib.settings().storageAreaId);
+  /* What the account remembers is read beside the rest; nobody waits for it (`goesOn`). */
+  if (holder.kind === 'role') void remembered(GOES_ON, '').catch(() => undefined);
   /*
    * 2026-12-04 (Eigentümer: „die Antworten gehören in den privaten Bereich der Person — oder einen, den zum Lesen der Leiter des
    * Formulars teilt") — EIN MENSCH AUS EINEM FORMULAR (ein Platz) LERNT IN SEINEM EIGENEN BEREICH:
@@ -171,7 +265,12 @@ export async function targetFor(lib: CogitaLibrary, holder: Holder, override?: s
     const target = await targetOf(where.areaId, from);
     return where.own ? { ...target, own: true } : target;
   };
-  return { target: await as(place), fallback: fallback === null ? null : await as(fallback) };
+  const goes = (): boolean => holder.kind === 'role' && personal !== null && goesOn(lib, holder.roleId, personal);
+  const found = await (async () => ({ target: await as(place), fallback: fallback === null ? null : await as(fallback) }))().catch((e: unknown) => { if (goes()) return null; throw e; });
+  /* Only where Orbis made the private area (`makeOwnPlace`): looked up last and without waiting, everybody else has what stands above. */
+  if (found !== null && !goes()) return found;
+  const before = placeFor(holder.kind, said, null, lib.areaId);
+  return { target: await as(before.place), fallback: before.fallback === null ? { areaId: personal!, intake: null, own: true } : await as(before.fallback) };
 }
 
 /** 2026-11-05 — wie weit das Laden der eigenen Fortschritte ist: geöffnete Stapel, und wie viele es sind (`null`: unbekannt). */

@@ -15,6 +15,8 @@ export interface Ask extends Pick<Facts, 'direct' | 'reach'> { readonly id: Ques
 export class Outlook {
   /** The sums before the cut at 100 percent, and what a question gives: read once, then played on. */
   private readonly sums = new Map<GroupId, number>();
+  /** What an earlier world gave a group without an answer: nothing is added to it, the better one counts. */
+  private readonly pasts = new Map<GroupId, number>();
   private readonly given = new Map<QuestionId, number>();
 
   constructor(private readonly knowing: Knowing, private readonly now: number) {}
@@ -25,18 +27,25 @@ export class Outlook {
     return sum;
   }
 
+  private past(group: GroupId): number {
+    let past = this.pasts.get(group);
+    if (past === undefined) this.pasts.set(group, (past = this.knowing.past(group, this.now)));
+    return past;
+  }
+  private stand(group: GroupId): number { return Math.max(this.sum(group), this.past(group)); }
+
   private gives(question: QuestionId): number { return this.given.get(question) ?? this.knowing.contribution(question, this.now); }
 
-  secure(group: GroupId): boolean { return this.sum(group) >= SECURE - EPS; }
+  secure(group: GroupId): boolean { return this.stand(group) >= SECURE - EPS; }
 
   /** For each group it touches: what a right answer brings, and whether the group then stands at 100 percent. */
   gains(ask: Ask, each: (group: GroupId, gain: number, secure: boolean) => void): void {
-    for (const g of ask.direct) each(g, this.secure(g) ? 0 : SECURE - this.sum(g), true);
+    for (const g of ask.direct) each(g, this.secure(g) ? 0 : SECURE - this.stand(g), true);
     const more = 1 - this.gives(ask.id);
     for (const c of ask.reach) {
-      const sum = this.sum(c.group);
-      const after = sum + c.share * more;
-      each(c.group, sum >= SECURE - EPS ? 0 : Math.min(SECURE, after) - sum, after >= SECURE - EPS);
+      const stand = this.stand(c.group);
+      const after = Math.max(stand, this.sum(c.group) + c.share * more);
+      each(c.group, stand >= SECURE - EPS ? 0 : Math.min(SECURE, after) - stand, after >= SECURE - EPS);
     }
   }
 

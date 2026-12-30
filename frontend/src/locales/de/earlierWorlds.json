@@ -1,0 +1,22 @@
+{
+  "notYet": "Noch nicht in Orbis",
+  "since": "In Orbis seit {date}: {name}",
+  "asideSince": "Für alle beiseitegelegt am {date}",
+  "more": "Mehr: {name}",
+  "open": "In Orbis öffnen: {name}",
+  "take": "In Orbis übernehmen",
+  "compare": "Mit Orbis vergleichen",
+  "putAside": "Für alle beiseitelegen",
+  "putBack": "Für alle zurück auf die Liste",
+  "count": {
+    "one": "In Orbis: {taken} von {count} Welt.",
+    "other": "In Orbis: {taken} von {count} Welten."
+  },
+  "empty": "Es wartet keine frühere Welt mehr.",
+  "away": {
+    "one": "{count} frühere Welt beiseitegelegt",
+    "other": "{count} frühere Welten beiseitegelegt"
+  },
+  "awaySays": "Nichts wurde gelöscht. Sie öffnen sich wie vorher, und Links zu ihnen gehen weiter. Wenn dort nichts mehr für dich ist, nennt das Menü sie nicht mehr; du findest sie vom Lexikon aus.",
+  "failed": "Das ließ sich nicht speichern. Es wurde nichts verändert."
+}

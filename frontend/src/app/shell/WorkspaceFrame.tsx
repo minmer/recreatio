@@ -31,6 +31,7 @@ import { UiHosts } from '../ui/dialogs';
 import { PersonSheetHost } from '../people/PersonSheetHost';
 import { Icon, type IconName } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
+import { useEarlierShown } from '../cogita/earlier/earlierShown';
 import { DESK_EVENT, deskNow, useKept } from '../workspace/viewData';
 import { useWorkspaceAhead } from '../workspace/workspaceAhead';
 import { ViewGuard } from './ViewGuard';
@@ -98,7 +99,9 @@ export function useNav(): Nav {
   const desk = useKept(deskNow, [stamp]);
   const basic = desk !== undefined && desk !== null && leadsNoPage(desk);
 
-  const lexicon = [entry('knowledge', t('app.view.knowledge'), 'branch'), entry('learn', t('app.view.learnEarlier'), 'cap')];
+  /* 2026-12-30 — only as long as there are earlier worlds that are not put aside (`cogita/earlier/`). */
+  const earlier = useEarlierShown();
+  const lexicon = [entry('knowledge', t('app.view.knowledge'), 'branch'), ...(earlier ? [entry('learn', t('app.view.learnEarlier'), 'cap')] : [])];
   const orbis = [entry('orbis', t('app.view.orbis'), 'map')];
 
   const chats = digest?.chats.unread ?? 0;

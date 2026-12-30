@@ -1,0 +1,136 @@
+{
+  "menu": "Z wcześniejszego świata",
+  "title": "Twoja wiedza przechodzi z Tobą",
+  "line": {
+    "offer": "Masz za sobą naukę we wcześniejszej wersji tego świata. To, co stamtąd wiesz, może przejść z Tobą.",
+    "newer": "Uczysz się dalej we wcześniejszej wersji tego świata. To też może przejść z Tobą.",
+    "unsigned": "W tej przeglądarce ktoś uczył się bez logowania we wcześniejszej wersji tego świata. Jeśli to Twoja nauka, może przejść z Tobą.",
+    "look": "Najpierw porównaj",
+    "person": "We wcześniejszej wersji tego świata są postępy osoby {name}. Mogą przejść z Tobą.",
+    "link": "We wcześniejszej wersji tego świata są postępy z osobistego linku ({name}). Jeśli to Twoja nauka, może przejść z Tobą.",
+    "linkNoName": "We wcześniejszej wersji tego świata są postępy z osobistego linku. Jeśli to Twoja nauka, może przejść z Tobą."
+  },
+  "unsigned": "To nauka z tej przeglądarki, bez logowania. Zabierz ją tylko wtedy, gdy jest Twoja.",
+  "later": "Później",
+  "reading": "Porównywanie obu światów: {share}",
+  "again": "Spróbuj jeszcze raz",
+  "won": {
+    "one": "Przechodzi {count} zdobyta wieża.",
+    "few": "Przechodzą {count} zdobyte wieże.",
+    "many": "Przechodzi {count} zdobytych wież.",
+    "other": "Przechodzi {count} zdobytej wieży."
+  },
+  "noneWon": "Nie masz tam jeszcze żadnej zdobytej wieży.",
+  "touched": {
+    "one": "W {count} innej wieży już coś wiesz.",
+    "few": "W {count} innych wieżach już coś wiesz.",
+    "many": "W {count} innych wieżach już coś wiesz.",
+    "other": "W {count} innej wieży już coś wiesz."
+  },
+  "same": "Wszystko zostaje tak, jak było: co wiesz dobrze, trzyma się tak długo, jak trzymałoby się tam, a co bladło, blednie dalej. Wcześniejszy świat i Twoje odpowiedzi w nim się nie zmieniają.",
+  "partly": "Wcześniejszego świata nie da się już otworzyć. Twoje własne odpowiedzi można jeszcze odczytać, więc przechodzi to, co widać poniżej. Brakuje tego, co potwierdziły inne pytania, dlatego część wiedzy jest słabsza niż przedtem.",
+  "head": {
+    "tower": "Wieża",
+    "before": "Wcześniejszy świat",
+    "now": "Tu teraz",
+    "after": "Tu potem"
+  },
+  "known": "znasz {share}",
+  "fallen": "upadła",
+  "until": "stoi do {date}, nawet bez powtarzania",
+  "untilLong": "stoi jeszcze wiele lat, nawet bez powtarzania",
+  "place": "{name} (w „{tower}”)",
+  "more": {
+    "one": "i jeszcze {count}",
+    "few": "i jeszcze {count}",
+    "many": "i jeszcze {count}",
+    "other": "i jeszcze {count}"
+  },
+  "showAll": {
+    "one": "Pokaż {count} wieżę",
+    "few": "Pokaż wszystkie {count} wieże",
+    "many": "Pokaż wszystkie {count} wież",
+    "other": "Pokaż wszystkie {count} wieży"
+  },
+  "stays": {
+    "title": "Co nie przechodzi",
+    "towers": {
+      "one": "Tej wieży nie ma w nowym świecie:",
+      "few": "Tych wież nie ma w nowym świecie:",
+      "many": "Tych wież nie ma w nowym świecie:",
+      "other": "Tych wież nie ma w nowym świecie:"
+    },
+    "groups": {
+      "one": "O to nowy świat nie pyta:",
+      "few": "O te rzeczy nowy świat nie pyta:",
+      "many": "O te rzeczy nowy świat nie pyta:",
+      "other": "O te rzeczy nowy świat nie pyta:"
+    },
+    "joined": {
+      "one": "To zostało połączone w jedno. Jest tak mocne jak najsłabsza część:",
+      "few": "Te rzeczy zostały połączone. Każda jest tak mocna jak jej najsłabsza część:",
+      "many": "Te rzeczy zostały połączone. Każda jest tak mocna jak jej najsłabsza część:",
+      "other": "Te rzeczy zostały połączone. Każda jest tak mocna jak jej najsłabsza część:"
+    },
+    "aside": {
+      "one": "{count} pytanie jest tam odłożone. Tutaj znów się pojawi.",
+      "few": "{count} pytania są tam odłożone. Tutaj znów się pojawią.",
+      "many": "{count} pytań jest tam odłożonych. Tutaj znów się pojawią.",
+      "other": "{count} pytania jest tam odłożone. Tutaj znów się pojawi."
+    },
+    "rest": "Punkty, odznaki, Twoje miejsce na mapie oraz to, co dzieje się w laboratoriach i opowieściach, zostają we wcześniejszym świecie.",
+    "more": {
+      "one": "Zostaje tam też {count} rzecz, z której wiadomo było bardzo mało albo która nie ma tu miejsca.",
+      "few": "Zostają tam też {count} rzeczy, z których wiadomo było bardzo mało albo które nie mają tu miejsca.",
+      "many": "Zostaje tam też {count} rzeczy, z których wiadomo było bardzo mało albo które nie mają tu miejsca.",
+      "other": "Zostaje tam też {count} rzeczy, z których wiadomo było bardzo mało albo które nie mają tu miejsca."
+    }
+  },
+  "take": "Zabierz ze sobą",
+  "takeAgain": "Zabierz nowszy stan",
+  "compare": "Porównaj jeszcze raz",
+  "taken": "Twoja wiedza z wcześniejszego świata przeszła tutaj: {date}.",
+  "newer": "Od tego czasu uczysz się tam dalej.",
+  "back": {
+    "do": "Cofnij",
+    "title": "Cofnąć to?",
+    "text": "To, co przyszło z wcześniejszego świata, przestanie się tu liczyć. Zostaje to, czego uczysz się tutaj, i wszystko we wcześniejszym świecie. W każdej chwili możesz zabrać to znowu."
+  },
+  "fault": {
+    "offline": "Twoich odpowiedzi z wcześniejszego świata nie da się teraz odczytać w całości. Nic się nie zmieniło.",
+    "nothing": "We wcześniejszym świecie nie ma nic, co mogłoby przejść.",
+    "unread": "Tych dwóch światów nie da się teraz porównać. Nic się nie zmieniło.",
+    "who": "Nie da się teraz ustalić, z czyim linkiem trwała tu nauka. Nic się nie zmieniło."
+  },
+  "from": {
+    "me": "Twoja własna nauka",
+    "person": "Postępy osoby {name}",
+    "link": "Z osobistego linku: {name}",
+    "linkNoName": "Z osobistego linku",
+    "browser": "Z tej przeglądarki, bez logowania",
+    "title": "Czyje postępy?"
+  },
+  "whose": {
+    "person": "To postępy osoby {name}. Będą się liczyć dla Ciebie.",
+    "link": "To postępy z osobistego linku ({name}). Zabierz je tylko wtedy, gdy są Twoje.",
+    "linkNoName": "To postępy z osobistego linku. Zabierz je tylko wtedy, gdy są Twoje.",
+    "mine": "Uczysz się tu z osobistym linkiem ({name}).",
+    "mineNoName": "Uczysz się tu z osobistym linkiem."
+  },
+  "notMe": "To nie ja",
+  "notMine": {
+    "one": "Oznaczono tu {count} osobę jako kogoś innego.",
+    "few": "Oznaczono tu {count} osoby jako kogoś innego.",
+    "many": "Oznaczono tu {count} osób jako kogoś innego.",
+    "other": "Oznaczono tu {count} osoby jako kogoś innego."
+  },
+  "mineAfterAll": "Pokaż znowu",
+  "after": "Gdy tu na coś odpowiesz, dalej obowiązują dla tego zasady nowego świata.",
+  "unsignedLink": "To nauka z tej przeglądarki, bez linku i bez logowania. Zabierz ją tylko wtedy, gdy jest Twoja.",
+  "who": {
+    "title": "Kto się tu uczy?",
+    "text": "W tej przeglądarce kilka osób uczyło się z osobistym linkiem.",
+    "nobody": "Nikt z nich",
+    "notMe": "To nie ja"
+  }
+}

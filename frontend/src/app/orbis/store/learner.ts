@@ -10,10 +10,11 @@
  *   devices   the union by id; nothing computed is ever sent
  *   restored  answers the service had and has lost (a backup) go out once more: `pull`, `sendLost` (DECISIONS D84)
  *   without an account   in this browser, taken along after signing in (`adoptHere`)
+ *   brought along        what an earlier world left (`carried.ts`) goes the same way as answers and wins
  */
 
 import { holderKey, holderOnly, loadOwnBatches, allPages, openOwn, postBatches, sealBatch, type Holder, type SealedBatch, type StoredBatch } from '../../cogita/learn';
-import { personalArea } from '../../cogita/holders';
+import { ownPlace, personalArea } from '../../cogita/holders';
 import { seatPlaceFor } from '../../cogita/answersTo';
 import { askSince, keepLearnerCopy, openLearnerCopy, stale } from '../../cogita/learnerCopy';
 import { idbDelete, idbGet, idbKeys, idbPut, idbUpdate } from '../../core/idb';
@@ -21,8 +22,10 @@ import { newId } from '../../core/ids';
 import { t } from '../../core/i18n';
 import { Unreachable, WorkspaceError } from '../../core/session';
 import { isChallenge, loadPortal } from '../../seats/seat';
+import { layerOf } from '../core/ids';
 import type { Answer, LayerId, Win } from '../core/types';
 import { bodies, layerOfQuestion, readAnswer, readBody, readWin, type Body, type Kept, type StoredAnswer, type StoredWin } from './answers';
+import { activeOf, NO_PAST, partsOf, pastOf, readCarried, wholeOnes, type CarriedRecord, type Past, type StoredCarried } from './carried';
 import { Journal, notedHere } from './journal';
 
 export { bodies, layerOfQuestion, readAnswer, readWin, type StoredAnswer, type StoredWin } from './answers';
@@ -101,6 +104,13 @@ const hereKey = (library: LayerId, holder: Holder): string => `orbis:${library}:
 const union = <X extends { readonly id: string }>(...lists: readonly (readonly X[])[]): X[] => [...new Map(lists.flat().map((x) => [x.id, x])).values()];
 const usable = <X>(list: readonly unknown[], read: (raw: unknown) => X | null): X[] => list.map(read).filter((x): x is X => x !== null);
 
+/*
+ * What was brought along lies under a name of its own: a program that does not know it writes the answers back without what it cannot read.
+ */
+const PAST = 'orbis-past:';
+const pastKey = (library: LayerId, holder: Holder): string => `${PAST}${library}:${holderKey(holder)}`;
+const pastHere = (raw: unknown, library: LayerId): StoredCarried[] => usable((raw as { readonly carried?: readonly unknown[] } | null | undefined)?.carried ?? [], (one) => readCarried(one, library));
+
 /** Read, added and written in one step (`idbUpdate`): several tabs of a browser learn beside each other, and none may write over another. */
 const keepHere = (key: string, answers: readonly StoredAnswer[], wins: readonly StoredWin[]): Promise<boolean> => idbUpdate('progress', key, (raw): Body => {
   const had = readBody(raw);
@@ -113,24 +123,32 @@ const dropHere = (key: string, ids: ReadonlySet<string>): Promise<boolean> => id
   return answers.length + wins.length === 0 ? undefined : { v: 1, kind: 'answers', orbis: 1, answers, wins };
 });
 
-interface Here { readonly library: LayerId; readonly id: string; readonly answers: StoredAnswer[]; readonly wins: StoredWin[] }
+const keepPast = (library: LayerId, holder: Holder, carried: readonly StoredCarried[]): Promise<boolean> =>
+  idbUpdate('progress', pastKey(library, holder), (raw) => ({ v: 1, carried: union(pastHere(raw, library), carried) }));
+const dropPast = (library: LayerId, holder: Holder, ids: ReadonlySet<string>): Promise<boolean> => idbUpdate('progress', pastKey(library, holder), (raw) => {
+  const carried = pastHere(raw, library).filter((c) => !ids.has(c.id));
+  return carried.length === 0 ? undefined : { v: 1, carried };
+});
+
+interface Here { readonly library: LayerId; readonly id: string; readonly answers: StoredAnswer[]; readonly wins: StoredWin[]; readonly carried: StoredCarried[] }
 async function allHere(): Promise<Here[]> {
   const places = new Map<string, { readonly library: LayerId; readonly id: string }>();
-  for (const key of await idbKeys('progress', 'orbis:')) { const [, library, sort, id] = key.split(':'); if (sort === 'l' && library !== undefined && id !== undefined) places.set(`${library}:${id}`, { library, id }); }
+  for (const key of [...await idbKeys('progress', 'orbis:'), ...await idbKeys('progress', PAST)]) { const [, library, sort, id] = key.split(':'); if (sort === 'l' && library !== undefined && id !== undefined) places.set(`${library}:${id}`, { library, id }); }
   for (const one of await notedHere()) places.set(`${one.library}:${one.id}`, one);
   const out: Here[] = [];
   for (const { library, id } of places.values()) {
     const holder: Holder = { kind: 'local', id };
     const had = readBody(await idbGet('progress', hereKey(library, holder))), noted = await new Journal(holder).read(library);
     const answers = union(usable(had?.answers ?? [], readAnswer), usable(noted.answers, readAnswer)), wins = union(usable(had?.wins ?? [], readWin), usable(noted.wins, readWin));
-    if (answers.length + wins.length > 0) out.push({ library, id, answers, wins });
+    const carried = union(pastHere(await idbGet('progress', pastKey(library, holder)), library), pastHere(noted, library));
+    if (answers.length + wins.length + carried.length > 0) out.push({ library, id, answers, wins, carried });
   }
   return out;
 }
 
 /** What was learned in this browser without an account: per collection how much. */
-export const learnedHere = async (): Promise<{ readonly library: LayerId; readonly answers: number; readonly wins: number }[]> =>
-  (await allHere()).map(({ library, answers, wins }) => ({ library, answers: answers.length, wins: wins.length }));
+export const learnedHere = async (): Promise<{ readonly library: LayerId; readonly answers: number; readonly wins: number; readonly carried: number }[]> =>
+  (await allHere()).map(({ library, answers, wins, carried }) => ({ library, answers: answers.length, wins: wins.length, carried: carried.length }));
 
 /**
  * TAKE IT ALONG after signing in. Everything is sealed into the waiting place first, only then it leaves the open place; ids stay, so a
@@ -138,15 +156,16 @@ export const learnedHere = async (): Promise<{ readonly library: LayerId; readon
  * and wins.
  */
 export async function adoptHere(holder: Known): Promise<number> {
-  const areaId = await ownArea(holder);
+  const here = await allHere(), areaId = here.length === 0 ? null : await ownArea(holder, true);
   if (areaId === null) return 0;
   let n = 0;
-  for (const { library, id, answers, wins } of await allHere()) {
+  for (const { library, id, answers, wins, carried } of here) {
     let whole = true;
-    for (const body of bodies(answers, wins)) if (!await put(holder, areaId, library, body)) { whole = false; break; }
+    for (const body of bodies(answers, wins, carried)) if (!await put(holder, areaId, library, body)) { whole = false; break; }
     if (!whole) continue;
-    const local: Holder = { kind: 'local', id }, ids = new Set([...answers, ...wins].map((x) => x.id));
+    const local: Holder = { kind: 'local', id }, ids = new Set([...answers, ...wins, ...carried].map((x) => x.id));
     await dropHere(hereKey(library, local), ids);
+    await dropPast(library, local, ids);
     await new Journal(local).drop(library, ids);
     n += ids.size;
   }
@@ -156,9 +175,10 @@ export async function adoptHere(holder: Known): Promise<number> {
 
 /* -- Sealing ------------------------------------------------------------------------------------------------------ */
 
-/** The learner's own area — `null`: there is none, then nothing goes out. Never the area of a base. */
-export async function ownArea(holder: Known): Promise<string | null> {
-  if (holder.kind === 'role') return personalArea();
+/** The learner's own area — `null`: there is none, then nothing goes out. Never the area of a base. `make`: there is something to keep, so an
+ *  account without a private area gets one. */
+export async function ownArea(holder: Known, make = false): Promise<string | null> {
+  if (holder.kind === 'role') return make ? ownPlace() : personalArea();
   const portal = await loadPortal(holder.token);
   if (isChallenge(portal)) return null;
   const minis = portal.grants.filter((g) => (g.virtualAreaId ?? '') !== '').map((g) => ({ areaId: g.areaId, virtualAreaId: g.virtualAreaId! }));
@@ -176,7 +196,7 @@ async function put(holder: Known, areaId: string, library: LayerId, body: Body, 
 /* -- The learner in one world -------------------------------------------------------------------------------------- */
 
 /** `wins`: of a base, by id — this world does not count them, but the copy of the base must not lose them. */
-interface Fresh { answers: StoredAnswer[]; wins: StoredWin[] }
+interface Fresh { answers: StoredAnswer[]; wins: StoredWin[]; carried: StoredCarried[] }
 interface Source {
   since: string | null;
   wholeAt: number;
@@ -185,16 +205,22 @@ interface Source {
   restored: number;
   /** When the newest batch known here was stored (the service's time). It must be there at every reading. */
   last: number | null;
+  /** Everything was read by a program that knows what was brought along. Until then no copy may say so. */
+  carried: boolean;
 }
 
 /** In the learner's copy, beside its content: the restoring after which everything was read, and `Source.last`. */
 const RESTORED = 'restored', LAST = 'last';
-const idsOf = (kept: Kept): Set<string> => new Set([...kept.answers, ...kept.wins].map((x) => (x as { readonly id?: unknown } | null)?.id).filter((id): id is string => typeof id === 'string'));
+/** Written by a program that knows what was brought along: the copy of an older one lacks it although the batches were read. */
+const CARRIED = 'carried';
+const idsOf = (kept: Kept): Set<string> => new Set([...kept.answers, ...kept.wins, ...kept.carried ?? []].map((x) => (x as { readonly id?: unknown } | null)?.id).filter((id): id is string => typeof id === 'string'));
 
 export class OrbisLearner {
   /** By id, the ones of every layer of this world. */
   readonly answers = new Map<string, StoredAnswer>();
   readonly wins = new Map<string, StoredWin>();
+  /** What was brought along from earlier worlds, part by part, under the collection it belongs to. */
+  private readonly carried = new Map<string, { readonly library: LayerId; readonly part: StoredCarried }>();
   /** Batches that wait on this device. */
   waiting = 0;
   /** Answers of this tab that have not arrived at the service. */
@@ -215,10 +241,13 @@ export class OrbisLearner {
   private readonly listeners = new Set<() => void>();
   private sign: readonly [number, number] = [0, 0];
 
-  /** `world`: the opened layer; `layers`: it and everything beneath it (`Stack.layers`); `restored`: `restoredIn` (`older.ts`) of each. */
-  constructor(readonly world: LayerId, layers: readonly LayerId[], readonly holder: Holder, restored: ReadonlyMap<LayerId, number> = new Map()) {
+  /**
+   * `world`: the opened layer; `layers`: it and everything beneath it (`Stack.layers`); `restored`: `restoredIn` (`older.ts`) of each;
+   * `made`: those made from an earlier world, only there anything can be brought along.
+   */
+  constructor(readonly world: LayerId, layers: readonly LayerId[], readonly holder: Holder, restored: ReadonlyMap<LayerId, number> = new Map(), private readonly made: ReadonlySet<LayerId> = new Set()) {
     this.journal = new Journal(holder);
-    for (const one of new Set([...layers, world])) this.sources.set(one, { since: null, wholeAt: 0, wins: new Map(), restored: restored.get(one) ?? -1, last: null });
+    for (const one of new Set([...layers, world])) this.sources.set(one, { since: null, wholeAt: 0, wins: new Map(), restored: restored.get(one) ?? -1, last: null, carried: false });
   }
 
   subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
@@ -227,8 +256,33 @@ export class OrbisLearner {
   /** The same for the same set of answers and wins, in whatever order they came: whether something computed still fits (`kept.ts`). */
   get mark(): string { return `${this.answers.size}.${this.wins.size}.${(this.sign[0] >>> 0).toString(36)}${(this.sign[1] >>> 0).toString(36)}`; }
 
+  /* -- Brought along from an earlier world --------------------------------------------------------------------- */
+
+  /** Every whole record of a collection, also those that count no more. */
+  records(library: LayerId): CarriedRecord[] { return wholeOnes([...this.carried.values()].filter((c) => c.library === library).map((c) => c.part)); }
+  private known: Past | null = null;
+  /** What counts of it now. */
+  get past(): Past { return this.known ??= this.carried.size === 0 ? NO_PAST : this.pastWith(null); }
+  /** What would count with one more record of the opened world. */
+  pastWith(more: CarriedRecord | null): Past {
+    return pastOf([...this.sources.keys()].flatMap((l) => activeOf([...this.records(l), ...(more !== null && l === this.world ? [more] : [])])).sort((a, b) => a.at - b.at), (r) => Object.keys(r.towers).some((t) => layerOf(t) === this.world));
+  }
+  /** ONE RECORD: it counts at once and goes out with what waits. */
+  bring(library: LayerId, record: CarriedRecord): void {
+    const fresh = this.freshOf(library);
+    for (const part of partsOf(record, newId)) {
+      this.carried.set(part.id, { library, part });
+      fresh.carried.push(part);
+      this.journal.note(library, 'carried', part);
+    }
+    this.known = null;
+    this.changed();
+    this.soon();
+  }
+
   private take(library: LayerId, kept: Kept): boolean {
-    const before = this.answers.size + this.wins.size;
+    const before = this.answers.size + this.wins.size + this.carried.size;
+    for (const c of pastHere(kept, library)) if (!this.carried.has(c.id)) { this.carried.set(c.id, { library, part: c }); this.known = null; }
     for (const a of usable(kept.answers, readAnswer)) if (!this.answers.has(a.id) && layerOfQuestion(a) === library) { this.answers.set(a.id, a); this.note(a.id); }
     /* Wins of a base belong to the base as a world of its own. */
     const other = this.sources.get(library)?.wins ?? new Map<string, StoredWin>(), had = other.size;
@@ -236,14 +290,14 @@ export class OrbisLearner {
       if (library !== this.world) other.set(w.id, w);
       else if (!this.wins.has(w.id)) { this.wins.set(w.id, w); this.note(w.id); }
     }
-    return this.answers.size + this.wins.size > before || other.size > had;
+    return this.answers.size + this.wins.size + this.carried.size > before || other.size > had;
   }
   private note(id: string): void {
     const bits = id.replace(/-/g, '').slice(-16);
     this.sign = [this.sign[0] ^ Number.parseInt(bits.slice(0, 8), 16), this.sign[1] ^ Number.parseInt(bits.slice(8), 16)];
   }
 
-  private freshOf(library: LayerId): Fresh { let one = this.fresh.get(library); if (one === undefined) this.fresh.set(library, one = { answers: [], wins: [] }); return one; }
+  private freshOf(library: LayerId): Fresh { let one = this.fresh.get(library); if (one === undefined) this.fresh.set(library, one = { answers: [], wins: [], carried: [] }); return one; }
   private get freshAnswers(): number { return [...this.fresh.values()].reduce((n, one) => n + one.answers.length, 0); }
 
   /** What another tab, or this one before a crash, had noted and not sent: it counts, and goes out with the next batch. */
@@ -253,9 +307,11 @@ export class OrbisLearner {
       const noted = await this.journal.read(library);
       const answers = usable(noted.answers, readAnswer).filter((a) => layerOfQuestion(a) === library && !this.answers.has(a.id));
       const wins = usable(noted.wins, readWin).filter((w) => !(library === this.world ? this.wins : source.wins).has(w.id));
-      if (answers.length + wins.length === 0) continue;
-      came = this.take(library, { answers, wins }) || came;
+      const carried = pastHere(noted, library).filter((c) => !this.carried.has(c.id));
+      if (answers.length + wins.length + carried.length === 0) continue;
+      came = this.take(library, { answers, wins, carried }) || came;
       const fresh = this.freshOf(library);
+      fresh.carried.push(...carried);
       fresh.answers.push(...answers);
       fresh.wins.push(...wins);
     }
@@ -270,7 +326,7 @@ export class OrbisLearner {
     const holder = this.holder;
     if (holder.kind === 'local') {
       for (const one of this.sources.keys()) {
-        const had = readBody(await idbGet('progress', hereKey(one, holder))) ?? { answers: [], wins: [] };
+        const had: Kept = { ...readBody(await idbGet('progress', hereKey(one, holder))) ?? { answers: [], wins: [] }, carried: pastHere(await idbGet('progress', pastKey(one, holder)), one) };
         this.take(one, had);
         await this.journal.arrived(one, idsOf(had));
       }
@@ -291,12 +347,13 @@ export class OrbisLearner {
         const copy = source.since === null ? await openLearnerCopy<Kept>(library, holderKey(holder)) : null;
         if (copy === null || !Array.isArray(copy.kept.answers) || !Array.isArray(copy.kept.wins)) continue;
         came = this.take(library, copy.kept) || came;
-        const known = copy.latest[RESTORED] ?? -1, more = source.restored > known;
+        const known = copy.latest[RESTORED] ?? -1, more = source.restored > known || (this.made.has(library) && copy.latest[CARRIED] !== 1);
         source.restored = Math.max(source.restored, known);
         if (more || stale(copy)) continue;
         source.since = askSince(copy);
         source.wholeAt = copy.wholeAt;
         source.last = copy.latest[LAST] ?? null;
+        source.carried = copy.latest[CARRIED] === 1;
       }
     }
     came = await this.found() || came;
@@ -320,32 +377,38 @@ export class OrbisLearner {
     for (const [library, source] of this.sources) if (source.since !== null) await this.copy(holder, library, source, source.since);
   }
   private async copy(holder: Known, library: LayerId, source: Source, since: string): Promise<void> {
-    const kept: Kept = { answers: [...this.answers.values()].filter((a) => layerOfQuestion(a) === library), wins: [...(library === this.world ? this.wins : source.wins).values()] };
-    await keepLearnerCopy<Kept>(library, holderKey(holder), { v: 1, since, wholeAt: source.wholeAt, latest: { [RESTORED]: source.restored, ...(source.last === null ? {} : { [LAST]: source.last }) }, kept }).catch(() => undefined);
+    const kept: Kept = { answers: [...this.answers.values()].filter((a) => layerOfQuestion(a) === library), wins: [...(library === this.world ? this.wins : source.wins).values()], ...this.partsKept(library) };
+    await keepLearnerCopy<Kept>(library, holderKey(holder), { v: 1, since, wholeAt: source.wholeAt, latest: { [RESTORED]: source.restored, ...(source.carried ? { [CARRIED]: 1 } : {}), ...(source.last === null ? {} : { [LAST]: source.last }) }, kept }).catch(() => undefined);
+  }
+
+  private partsKept(library: LayerId): Pick<Body, 'carried'> {
+    const carried = [...this.carried.values()].filter((c) => c.library === library).map((c) => c.part);
+    return carried.length === 0 ? {} : { carried };
   }
 
   /** What this device holds of a collection, neither waiting to be sent nor sent only now. */
-  private async held(holder: Known, library: LayerId, source: Source): Promise<{ readonly answers: StoredAnswer[]; readonly wins: StoredWin[] }> {
+  private async held(holder: Known, library: LayerId, source: Source): Promise<Pick<Body, 'answers' | 'wins' | 'carried'>> {
     const answers = [...this.answers.values()].filter((a) => layerOfQuestion(a) === library), wins = [...(library === this.world ? this.wins : source.wins).values()];
-    if (answers.length + wins.length === 0) return { answers, wins };
+    const { carried = [] } = this.partsKept(library);
+    if (answers.length + wins.length + carried.length === 0) return { answers, wins };
     const waits = idsOf(this.fresh.get(library) ?? { answers: [], wins: [] });
     for (const batch of await waitingOf(holder)) {
       const body = batch.libraryId === library ? readBody(await openOwn(holder, asStored(batch))) : null;
       if (body !== null) for (const id of idsOf(body)) waits.add(id);
     }
-    return { answers: answers.filter((a) => !waits.has(a.id)), wins: wins.filter((w) => !waits.has(w.id)) };
+    return { answers: answers.filter((a) => !waits.has(a.id)), wins: wins.filter((w) => !waits.has(w.id)), carried: carried.filter((c) => !waits.has(c.id)) };
   }
   /**
    * After a COMPLETE reading of everything: what this device holds and the service did not name was lost there. It goes into the waiting place
    * again, under its old ids. A learner cannot delete answers anywhere today, so nothing can come back against their will; whoever builds that
    * has to leave a mark at the service which this asks for. `false`: it could not be laid down, the next reading is a whole one again.
    */
-  private async sendLost(holder: Known, library: LayerId, held: Pick<Body, 'answers' | 'wins'>, named: ReadonlySet<string>): Promise<boolean> {
-    const lost = { answers: held.answers.filter((a) => !named.has(a.id)), wins: held.wins.filter((w) => !named.has(w.id)) };
-    if (lost.answers.length + lost.wins.length === 0) return true;
+  private async sendLost(holder: Known, library: LayerId, held: Pick<Body, 'answers' | 'wins' | 'carried'>, named: ReadonlySet<string>): Promise<boolean> {
+    const lost = { answers: held.answers.filter((a) => !named.has(a.id)), wins: held.wins.filter((w) => !named.has(w.id)), carried: (held.carried ?? []).filter((c) => !named.has(c.id)) };
+    if (lost.answers.length + lost.wins.length + lost.carried.length === 0) return true;
     try { this.area ??= await ownArea(holder); } catch (e) { if (e instanceof WorkspaceError) return false; throw e; }
     if (this.area === null) return false;
-    for (const body of bodies(lost.answers, lost.wins)) if (!await put(holder, this.area, library, body)) return false;
+    for (const body of bodies(lost.answers, lost.wins, lost.carried)) if (!await put(holder, this.area, library, body)) return false;
     return true;
   }
 
@@ -375,7 +438,7 @@ export class OrbisLearner {
       source.last = newest;
       if (held !== null && !await this.sendLost(holder, library, held, named)) return true;
       source.since = askSince({ since: now });
-      if (from === null) source.wholeAt = Date.now();
+      if (from === null) { source.wholeAt = Date.now(); source.carried = true; }
       if ((news || newest !== last) && holder.kind === 'role') await this.copy(holder, library, source, now);
       return true;
     } catch (e) {
@@ -425,21 +488,25 @@ export class OrbisLearner {
 
   private async sendFresh(): Promise<void> {
     const { holder } = this;
+    /* The person of a link who has nothing yet is made with the first thing there is to keep: before anything is taken out of `fresh`. */
+    if (holder.kind === 'seat' && this.fresh.size > 0) try { await holder.made?.(); } catch { this.again(); return; }
     const by = this.fresh;
     this.fresh = new Map();
     /* What could not be laid down anywhere is fresh again; it stays in the journal. */
-    const back = (library: LayerId, one: Pick<Body, 'answers' | 'wins'>): void => { const fresh = this.freshOf(library); fresh.answers.unshift(...one.answers); fresh.wins.unshift(...one.wins); };
-    const laid = (library: LayerId, one: Pick<Body, 'answers' | 'wins'>): Promise<void> => this.journal.drop(library, [...one.answers, ...one.wins].map((x) => x.id));
+    type Part = Pick<Body, 'answers' | 'wins' | 'carried'>;
+    const back = (library: LayerId, one: Part): void => { const fresh = this.freshOf(library); fresh.answers.unshift(...one.answers); fresh.wins.unshift(...one.wins); fresh.carried.unshift(...one.carried ?? []); };
+    const laid = (library: LayerId, one: Part): Promise<void> => this.journal.drop(library, idsOf(one));
     if (holder.kind === 'local') {
-      for (const [library, one] of by) if (await keepHere(hereKey(library, holder), one.answers, one.wins)) await laid(library, one); else back(library, one);
+      for (const [library, one] of by) if ((one.carried.length === 0 || await keepPast(library, holder, one.carried)) && await keepHere(hereKey(library, holder), one.answers, one.wins)) await laid(library, one); else back(library, one);
       return;
     }
     if (by.size > 0 && this.area === null) {
-      try { this.area = await ownArea(holder); } catch (e) { for (const [library, one] of by) back(library, one); if (e instanceof WorkspaceError) { this.again(); return; } throw e; }
+      try { this.area = await ownArea(holder, true); } catch (e) { for (const [library, one] of by) back(library, one); if (e instanceof WorkspaceError) { this.again(); return; } throw e; }
       if (this.area === null) { for (const [library, one] of by) back(library, one); this.problem = t('orbisStore.learner.noArea'); this.changed(); return; }
     }
-    for (const [library, one] of by) for (const body of bodies(one.answers, one.wins)) {
-      if (await put(holder, this.area!, library, body, (id) => { this.going.set(id, body.answers.length); })) await laid(library, body); else back(library, body);
+    for (const [library, one] of by) for (const body of bodies(one.answers, one.wins, one.carried)) {
+      const lies = await put(holder, this.area!, library, body, (id) => { this.going.set(id, body.answers.length); }).catch(() => false);
+      if (lies) await laid(library, body); else back(library, body);
     }
     const refused = await sendWaiting(holder, GOING);
     const waiting = new Set((await waitingOf(holder)).map((b) => b.batchId));

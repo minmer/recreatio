@@ -59,12 +59,12 @@ const trial = has('[data-tr="trial"]');
 
 try {
   await api.size(390, 844, true);
-  await state('trial', 'x=1', trial, ['Take “Water in the valley” into Orbis', 'This is a trial run', '8 towers', '1 tower without a slide', 'What you should look at', 'What stays behind', 'stays with the earlier world'], async () => {
+  await state('trial', 'x=1', trial, ['Take “Water in the valley” into Orbis', 'This is a trial run', '8 towers', '1 tower without a slide', 'What you should look at', 'What stays behind', 'What the learners know comes along too'], async () => {
     check('trial: refused as it is, so there is no button that makes anything, and nothing was made', [await api.eval(has('[data-tr-go]')), await libraries()], [false, 1]);
   });
   await state('trial-opened', 'x=1', trial, ['Harbours', 'Soil'], async () => { await api.eval("document.querySelectorAll('details').forEach((d) => { d.open = true; })"); await api.until(has('[data-tr-copy="prompt"]')); });
   await state('complete', 'x=1', trial, ['6 towers', 'Who sees the new world', 'Make the Orbis world'], async () => { await complete(); check('complete: still nothing was made', await libraries(), 1); });
-  await state('done', 'x=1', trial, ['is in Orbis now', 'Open it', 'could not be read', 'starts fresh'], async () => {
+  await state('done', 'x=1', trial, ['is in Orbis now', 'Open it', 'could not be read', 'What the learners know comes along too'], async () => {
     await make();
     await click('[data-tr-open]');
     check('done: one new world, and its address', [await libraries(), await api.eval('/orbis\\/[0-9a-f-]{36}$/.test(window.__went)')], [2, true]);

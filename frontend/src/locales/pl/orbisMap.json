@@ -92,12 +92,7 @@
     "back": "Wszystkie światy"
   },
   "along": {
-    "text": {
-      "one": "{count} odpowiedź sprzed zalogowania jest jeszcze w tej przeglądarce.",
-      "few": "{count} odpowiedzi sprzed zalogowania są jeszcze w tej przeglądarce.",
-      "many": "{count} odpowiedzi sprzed zalogowania jest jeszcze w tej przeglądarce.",
-      "other": "{count} odpowiedzi sprzed zalogowania są jeszcze w tej przeglądarce."
-    },
+    "text": "W tej przeglądarce jest nauka sprzed zalogowania.",
     "take": "Przenieś do konta"
   }
 }

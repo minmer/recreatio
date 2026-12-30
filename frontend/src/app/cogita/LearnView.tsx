@@ -58,6 +58,7 @@ import { useAhead } from '../core/ahead';
 import { useKeptWorlds } from './KeptWorlds';
 import { WorldOnDevice } from './WorldOnDevice';
 import { Modal } from '../ui/Modal';
+import { EarlierAway, earlierAt, EarlierList, useEarlier } from './earlier/EarlierList';
 
 export function LearnView({ who, trail, part = 'learn' }: { who: Who; trail: readonly string[]; part?: CogitaPart }) {
   const me = useMe(who);
@@ -226,6 +227,7 @@ function KnowledgeOverview({ me, bases, areas, onCreated }: { me: Me; bases: rea
           ))}
         </Swap>
       </section>
+      <EarlierAway ring={me.ring} bases={bases} />
       {adding && (
         <Modal title={t('cogitaLearnRun.learnView.newBase')} onClose={() => setAdding(false)}>
           <NewBase me={me} areas={areas} bases={bases ?? []} onCreated={() => { setAdding(false); onCreated(); }} />
@@ -272,7 +274,9 @@ function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly
   /* 2026-12-20 — welche Welten dieses Gerät ganz hält (`worldOffline.ts`). */
   const here = useKeptWorlds(who.accountId);
   const isHere = (id: string) => (here ?? []).some((one) => one.libraryId.toLowerCase() === id.toLowerCase());
-  const courses = (bases ?? []).filter((l) => showWorks || !works.has(l.libraryId));
+  /* 2026-12-30 — the list says how far every world is (`earlier/`); a plain Lexicon is none. */
+  const earlier = useEarlier(me.ring, bases);
+  const courses = (bases ?? []).filter((l) => (works.has(l.libraryId) ? showWorks : earlierAt(earlier.now, l.libraryId)?.world !== false));
   useEffect(() => {
     void loadDue().then((r) => setDue(r.due), () => setDue([]));
     void loadSessions().then((r) => setSessions(r.sessions.filter((s) => s.state === 'lobby' || s.state === 'running')), () => undefined);
@@ -334,7 +338,7 @@ function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly
       )}
 
       <section className="wk-box" aria-labelledby="learn-bases">
-        <div className="wk-box-head"><h2 className="wk-box-title" id="learn-bases">{t('cogitaLearnRun.learnView.bases')}</h2></div>
+        <div className="wk-box-head"><h2 className="wk-box-title" id="learn-bases">{t('cogitaLearnRun.learnView.learning')}</h2></div>
         <Swap ready={bases !== null} placeholder={<Loading shape="list" rows={baseRows} />} attrs={{ 'data-list-swap': 'learn.bases' }}>
         {bases === null ? null
           : bases.length === 0 ? (
@@ -343,19 +347,11 @@ function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly
               <div className="wk-actions"><a className="wk-btn wk-btn-line" href={viewPath('knowledge')}><Icon name="branch" />{t('cogitaLearnRun.learnView.toKnowledge')}</a></div>
             </div>
           )
-          : courses.map((l) => (
-            <Fragment key={l.libraryId}>
-              <a className="wk-line" href={viewPath('learn', l.libraryId)}>
-                <span className="wk-line-ic"><Icon name={works.has(l.libraryId) ? 'branch' : 'book'} /></span>
-                <span className="wk-line-text">
-                  <span className="wk-line-title">{l.name}</span>
-                  <span className="wk-line-sub">{t(l.writes ? 'cogitaLearnRun.learnView.lineWrite' : 'cogitaLearnRun.learnView.lineLearn', { count: l.entries, area: areaName(l.areaId) })}{isHere(l.libraryId) && <> · {t('device.world.button.on')}</>}</span>
-                </span>
-                <span className="wk-line-end"><Icon name="next" /></span>
-              </a>
-              <Remarks me={me} base={l} />
-            </Fragment>
-          ))}
+          : <EarlierList
+              ring={me.ring} worlds={courses} now={earlier.now} onChanged={earlier.again} iconOf={(id) => (works.has(id) ? 'branch' : 'book')}
+              subOf={(l) => <>{t(l.writes ? 'cogitaLearnRun.learnView.lineWrite' : 'cogitaLearnRun.learnView.lineLearn', { count: l.entries, area: areaName(l.areaId) })}{isHere(l.libraryId) && <> · {t('device.world.button.on')}</>}</>}
+              after={(l) => <Remarks me={me} base={l} />}
+            />}
         </Swap>
         {works.size > 0 && (
           <div className="wk-box-body">

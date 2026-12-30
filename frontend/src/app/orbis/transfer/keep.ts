@@ -24,39 +24,20 @@ import type { LayerId, TowerId } from '../core/types';
 import type { ImportError, ImportWarning } from '../import/findings';
 import { accessTo, memberAccess } from '../store/access';
 import { faultText, several } from '../store/faults';
-import { AT_ONCE, readJson } from '../store/files';
+import { AT_ONCE } from '../store/files';
 import { layerFrom, myLayers, openLayer, type Layer, type RawEntry } from '../store/layer';
 import { OrbisLearner } from '../store/learner';
 import { Contents, openStack } from '../store/openStack';
 import { commit } from '../store/save';
 import { calmly } from './calm';
-import type { Draft, Print, WantedPicture } from './map';
+import type { Draft, WantedPicture } from './map';
 import { descendantsOf, originEntryOf, type Descendant, type OriginEntry } from './memory';
+import { originOf, wayFrom, type Origin, type OriginRead } from './origin';
 import { planBeside } from './planBeside';
 import { stateFor } from './planDraft';
 import type { EarlierPicture } from './read';
 
-export { ORIGIN_KIND, originEntryOf, type OriginEntry };
-
-/** Where the things of an earlier world stand in a layer. By old id. */
-export interface Origin {
-  readonly v: 1;
-  /** The earlier collection. */
-  readonly from: LayerId;
-  readonly at: string;
-  /** Only complete towers were taken along: a later comparison asks the same way. */
-  readonly complete: boolean;
-  /** Only what came along stands here, in every list: nothing about what stayed behind. */
-  readonly towers: Readonly<Record<string, TowerId>>;
-  readonly groups: Readonly<Record<string, string>>;
-  readonly questions: Readonly<Record<string, string>>;
-  /** `<tower id>/<number of the slide>` */
-  readonly slides: Readonly<Record<string, readonly string[]>>;
-  readonly refs: Readonly<Record<string, string>>;
-  readonly prints: Readonly<Record<string, Print>>;
-}
-/** With the layer it was read from: it leads only there. */
-export interface OriginRead extends Origin { readonly library: LayerId }
+export { ORIGIN_KIND, originEntryOf, originOf, type Origin, type OriginEntry, type OriginRead };
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
@@ -204,7 +185,7 @@ async function transferAlone(ring: Ring, input: TransferInput, progress: (done: 
     const raw = new Map<string, RawEntry>([[worldId, { id: worldId, kind: WORLD_KIND, version: 0, epoch: newest.epoch, data: stateFor({ ...draft, library, worldId }).own.world.data as unknown as Record<string, unknown> }]]);
     const start = layerFrom({ access, name: input.name, offline: false, now: '', raw, files: new Map(), rowFaults: [] });
     if (start === null) throw new Error(t('orbisTransfer.fault.notThere'));
-    const whole = withOrigin({ ...change, what: t('orbisTransfer.what', { name: draft.title }) }, resolved, 1);
+    const whole = await withOrigin({ ...change, what: t('orbisTransfer.what', { name: draft.title }) }, resolved, 1);
     await pause(0);
     const saved = await commit(start, whole);
     if (!saved.ok) { unsure = saved.why === 'unsure'; throw new Error(saved.message); }
@@ -267,29 +248,16 @@ function resolve(draft: Draft, placed: readonly Placed[]): Origin {
   };
 }
 
-const ORIGIN_FILE = 'origin';
-const withOrigin = (change: Change, origin: Origin, state: number, connected = false): Change => {
+const ORIGIN_FILE = 'origin', WAY_FILE = 'way';
+/** `world`: the entry of the world as it is, when the change does not write it itself. */
+const withOrigin = async (change: Change, origin: Origin, state: number, world: object | null = null): Promise<Change> => {
+  const connected = world !== null, came = { ...newFile(WAY_FILE), from: origin.from };
   const entry: OriginEntry = { v: 1, from: origin.from, at: origin.at, state, ...(connected ? { connected: true as const } : {}), ...newFile(ORIGIN_FILE) };
-  return { ...change, write: [...change.write, { kind: ORIGIN_KIND, data: entry }], files: new Map([...change.files ?? [], [ORIGIN_FILE, JSON.stringify(origin)]]) };
+  const write = [...(world === null ? change.write : [...change.write, { kind: WORLD_KIND, data: world }])].map((w) => (w.kind === WORLD_KIND ? { ...w, data: { ...w.data, came } } : w));
+  return { ...change, write: [...write, { kind: ORIGIN_KIND, data: entry }], files: new Map([...change.files ?? [], [ORIGIN_FILE, JSON.stringify(origin)], [WAY_FILE, JSON.stringify(await wayFrom(origin))]]) };
 };
 
 /* -- What came from where ------------------------------------------------------------------------------------------------------ */
-
-const texts = (v: unknown): Record<string, string> => (isObject(v) ? Object.fromEntries(Object.entries(v).filter((x): x is [string, string] => typeof x[1] === 'string')) : {});
-function readOriginFile(v: unknown): Origin | null {
-  if (!isObject(v) || str(v.from) === '') return null;
-  const lists = isObject(v.slides) ? Object.fromEntries(Object.entries(v.slides).map(([k, x]) => [k, Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string') : []])) : {};
-  const prints = isObject(v.prints) ? Object.fromEntries(Object.entries(v.prints).filter((x): x is [string, Record<string, unknown>] => isObject(x[1])).map(([k, x]): [string, Print] => [k, { kind: x.kind === 'tower' ? 'tower' : 'question', name: str(x.name), sign: str(x.sign) }])) : {};
-  return { v: 1, from: str(v.from), at: str(v.at), complete: v.complete === true, towers: texts(v.towers), groups: texts(v.groups), questions: texts(v.questions), slides: lists, refs: texts(v.refs), prints };
-}
-
-/** The way from old to new of a layer that came out of an earlier world — `null`: it did not, or it cannot be read now. */
-export async function originOf(layer: Layer): Promise<OriginRead | null> {
-  const entry = originEntryOf(layer);
-  if (entry === null) return null;
-  const got = await readJson(layer.access, entry.data, readOriginFile, entry.epoch);
-  return 'fault' in got || !same(got.value.from, entry.data.from) ? null : { ...got.value, library: layer.library };
-}
 
 /** Every layer this person can read that came out of this earlier world, the newest first. */
 export async function transfersOf(ring: Ring, from: LayerId): Promise<Layer[]> {
@@ -376,7 +344,7 @@ export async function connect(ring: Ring, library: LayerId, draft: Draft): Promi
     if (faults.length > 0) return { ok: false, message: faultText(faults[0]!) };
     for (const part of parts) for (const content of part.value.towers) placed.push({ name: names.get(content.id) ?? '', content });
   }
-  const saved = await commit(top, withOrigin({ what: t('orbisTransfer.connected', { name: draft.title }), write: [] }, resolve(draft, placed), top.world.data.state + 1, true));
+  const saved = await commit(top, await withOrigin({ what: t('orbisTransfer.connected', { name: draft.title }), write: [] }, resolve(draft, placed), top.world.data.state + 1, top.raw.get(top.world.id)!.data));
   return saved.ok ? { ok: true, layer: saved.layer } : { ok: false, message: saved.message };
 }
 
@@ -425,7 +393,8 @@ export async function undo(ring: Ring, layer: Layer): Promise<{ readonly ok: tru
   const entry = originEntryOf(now.layer);
   if (entry === null) return { ok: false, message: t('orbisTransfer.fault.notThere') };
   if (entry.data.connected === true) {
-    const saved = await commit(now.layer, { what: t('orbisTransfer.separated'), write: [], remove: [entry.id] });
+    const { came: _way, ...world } = now.layer.raw.get(now.layer.world.id)!.data;
+    const saved = await commit(now.layer, { what: t('orbisTransfer.separated'), write: [{ kind: WORLD_KIND, data: world }], remove: [entry.id] });
     return saved.ok ? { ok: true } : { ok: false, message: saved.message };
   }
   const { above } = await lossesOf(ring, layer, null);
