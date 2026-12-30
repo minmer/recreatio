@@ -41,6 +41,10 @@
     "other": {
       "label": "Etwas anderes",
       "says": "Beschreibe, worum es geht."
+    },
+    "danger": {
+      "label": "Ein Kind ist vielleicht in Gefahr",
+      "says": "Diese Meldungen werden zuerst gelesen. Ist gerade jetzt jemand in Gefahr, ruf zuerst 112 an."
     }
   },
   "kind": {
@@ -53,7 +57,9 @@
     "item": "Termin",
     "share": "Datei per Link",
     "link": "Link mit Zugang",
-    "event": "Veranstaltung"
+    "event": "Veranstaltung",
+    "person": "Person",
+    "seat": "Person mit persönlichem Link"
   },
   "state": {
     "received": "Neu — wartet auf Entscheidung",
@@ -61,7 +67,8 @@
     "objected": "Der Verfasser hat widersprochen",
     "deleted": "Für immer gelöscht",
     "restored": "Wiederhergestellt",
-    "rejected": "Abgelehnt — der Inhalt bleibt"
+    "rejected": "Abgelehnt — der Inhalt bleibt",
+    "closed": "abgeschlossen"
   },
   "decision": {
     "personalData": "persönliche Daten ohne Grundlage",
@@ -74,7 +81,8 @@
     "block": "Sperren",
     "restore": "Wiederherstellen",
     "delete": "Für immer löschen",
-    "reject": "Meldung ablehnen"
+    "reject": "Meldung ablehnen",
+    "close": "Meldung abschließen"
   },
   "chain": {
     "hash": "Eintrag {n}: der Hash stimmt nicht.",
@@ -306,5 +314,20 @@
       "late": "{thing}: Eintrag {seq} kam später, als er angibt.",
       "whole": "Der Verlauf der Änderungen als Ganzes passt nicht zu dem, was bei einer früheren Prüfung zu sehen war. Aus jener Zeit waren es {was} Einträge, jetzt sind es {now}."
     }
+  },
+  "personReason": {
+    "data": "Diese Person gibt Daten über mich weiter oder sammelt sie, oder über jemanden, für den ich verantwortlich bin.",
+    "illegal": "Zum Beispiel Drohungen, Beleidigungen, Druck oder Betrug.",
+    "other": "Beschreibe, was passiert ist."
+  },
+  "person": {
+    "title": "Eine Person melden",
+    "text": "Was ist passiert?",
+    "placeholder": "Kurz: was die Person getan hat, wann und wo.",
+    "privacy": "Die Person erfährt nichts von der Meldung. Aus welcher Gruppe ihr euch kennt, erfährt der Betreiber nur, wenn du es hier schreibst.",
+    "aboutOperator": "Eine Ausnahme: Meldungen gehen an den Betreiber der App. Geht es um den Betreiber selbst, wende dich lieber an jemand anderen, dem du vertraust, oder an die Polizei oder eine andere Behörde. Adressen und Nummern stehen auf der Seite „Schutz von Kindern“.",
+    "operator": "Eine Person lässt sich hier nicht sperren oder löschen. Lies die Meldung, tu, was nötig ist, und schließe sie dann ab. Die Person erfährt nichts davon.",
+    "about": "Es geht um: {name}",
+    "noName": "Ein Name wurde nicht angegeben."
   }
 }

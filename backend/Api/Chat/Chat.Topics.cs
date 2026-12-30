@@ -171,10 +171,12 @@ public static partial class Chat
 
         if (!await EpochExistsAsync(ctx, connection, actor.Chat, body.Epoch)) return;
 
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        if (await RuledAsync(ctx, db, connection, tx, actor)) return;
         await using var insert = new SqlCommand("""
             INSERT INTO app.topic (id, area_id, title_sealed, epoch, created_at, chat_id, created_by_role_id, created_by_access_id)
             VALUES (@id, @area, @title, @epoch, @now, @chat, @role, @seat);
-            """, connection);
+            """, connection, tx);
         insert.Parameters.AddWithValue("@id", topicId);
         insert.Parameters.AddWithValue("@area", actor.Chat.AreaId);
         insert.Parameters.AddWithValue("@title", title);
@@ -187,6 +189,7 @@ public static partial class Chat
         try
         {
             await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await tx.CommitAsync(ctx.RequestAborted);
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
@@ -237,19 +240,23 @@ public static partial class Chat
             title = t;
         }
 
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        /* 0170 — a title is a sentence for the other one; closing a topic is not. */
+        if (title is not null && await RuledAsync(ctx, db, connection, tx, actor)) return;
         await using var update = new SqlCommand("""
             UPDATE app.topic
                SET title_sealed = COALESCE(@title, title_sealed),
                    epoch = COALESCE(@epoch, epoch),
                    closed_at = CASE WHEN @closed IS NULL THEN closed_at WHEN @closed = 1 THEN COALESCE(closed_at, @now) ELSE NULL END
              WHERE id = @id;
-            """, connection);
+            """, connection, tx);
         update.Parameters.AddWithValue("@id", id);
         update.Parameters.Add("@title", System.Data.SqlDbType.VarBinary, -1).Value = (object?)title ?? DBNull.Value;
         update.Parameters.Add("@epoch", System.Data.SqlDbType.Int).Value = title is null ? DBNull.Value : body.Epoch!.Value;
         update.Parameters.Add("@closed", System.Data.SqlDbType.Bit).Value = body.Closed is null ? DBNull.Value : body.Closed.Value;
         update.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
         await update.ExecuteNonQueryAsync(ctx.RequestAborted);
+        await tx.CommitAsync(ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new { topicId = Ids.ToText(id), updated = true });
     }

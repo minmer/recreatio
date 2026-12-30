@@ -27,12 +27,12 @@ import { pagePath, pageSteps, viewPath } from '../routes';
 import { ask, toast } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import {
-  ACTION_WORDS, actionsFor, checkLedger, DECISION_REASONS, decideReport, KIND_WORDS, loadLedger, loadMyTakedowns, loadQueue, said,
-  openLetter, openObjection, operatorKey, REASONS, sendObjection, STATE_WORDS,
+  actionsFor, actionWord, checkLedger, DECISION_REASONS, decideReport, KIND_WORDS, loadLedger, loadMyTakedowns, loadQueue, said,
+  openLetter, openObjection, operatorKey, REASONS, sendObjection, stateWord,
   type ChainHead, type DecisionReason, type MyTakedown, type OperatorKey, type QueueRow, type ReportLetter
 } from './reports';
 import { RecordLine, useRecord } from './RecordLine';
-import type { ReportKind } from './reportPath';
+import { isHumanKind, type ReportKind } from './reportPath';
 import { appLang, localeOf, rich, useT } from '../core/i18n';
 
 const day = (iso: string) => new Date(iso).toLocaleString(localeOf(appLang()), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -242,7 +242,7 @@ function ReportCase({ row, ring, opRole, head, focused, onDecided }: {
     setFailed(null);
     try {
       await decideReport(ring, opRole, row, letter, action, reason, head);
-      toast(t('reports.sprawy.saved', { action: ACTION_WORDS[action].toLocaleLowerCase(localeOf(appLang())) }), { kind: 'ok' });
+      toast(t('reports.sprawy.saved', { action: actionWord(row.itemKind, action).toLocaleLowerCase(localeOf(appLang())) }), { kind: 'ok' });
       onDecided();
     } catch (e) {
       const moved = e instanceof WorkspaceError && e.message.startsWith('Łańcuch się przesunął'); // i18n-ignore — Satz des Dienstes
@@ -261,7 +261,8 @@ function ReportCase({ row, ring, opRole, head, focused, onDecided }: {
     <article className="wk-box wk-case" id={`report-${row.id}`} data-report-case={row.state} data-report-kind={row.itemKind}>
       <div className="wk-case-head">
         <strong>{kindWord(row.itemKind)}</strong>
-        <span className={`wk-tag ${tag}`}>{STATE_WORDS[row.state] ?? row.state}</span>
+        <span className={`wk-tag ${tag}`}>{stateWord(row.itemKind, row.state)}</span>
+        {row.reason === 'danger' && <span className="wk-tag wk-tag-danger" data-report-danger="">{t('reports.reason.danger.label')}</span>}
         <span className="wk-case-when">{day(row.receivedAt)}</span>
       </div>
       <div className="wk-case-body">
@@ -293,11 +294,12 @@ function ReportCase({ row, ring, opRole, head, focused, onDecided }: {
         ) : letter === null ? (
           <p className="wk-case-meta">{t('reports.sprawy.letterGone')}</p>
         ) : (
-          <Letter letter={letter} objection={objection} />
+          <Letter letter={letter} objection={objection} human={isHumanKind(row.itemKind)} />
         )}
 
         {letter != null && actions.length > 0 && (
           <div className="wk-case-decide">
+            {isHumanKind(row.itemKind) && <p className="wk-report-small" data-report-human="">{t('reports.person.operator')}</p>}
             {(actions.includes('block') || actions.includes('delete')) && (
               <label className="wk-field wk-case-reason">
                 <span>{t('reports.sprawy.reasonLabel')}</span>
@@ -311,7 +313,7 @@ function ReportCase({ row, ring, opRole, head, focused, onDecided }: {
                 <button key={action} type="button" disabled={busy} data-report-action={action}
                   className={action === 'delete' ? 'wk-btn wk-btn-danger' : action === 'block' ? 'wk-btn' : 'wk-btn wk-btn-line'}
                   onClick={() => void act(action)}>
-                  {ACTION_WORDS[action]}
+                  {actionWord(row.itemKind, action)}
                 </button>
               ))}
             </div>
@@ -324,11 +326,13 @@ function ReportCase({ row, ring, opRole, head, focused, onDecided }: {
   );
 }
 
-function Letter({ letter, objection }: { letter: ReportLetter; objection: string | null }) {
+export function Letter({ letter, objection, human }: { letter: ReportLetter; objection: string | null; human: boolean }) {
   const t = useT();
   return (
     <div className="wk-case-letter" data-report-letter="">
       <p><strong>{REASONS.find((one) => one.value === letter.reason)?.label ?? letter.reason}</strong> · {t('reports.sprawy.sentAt', { date: day(letter.sentAt) })}</p>
+      {/* 0170 — the name stands only in here: the row outside has just a number. */}
+      {human && <p data-report-who=""><strong>{letter.title === null || letter.title === '' ? t('reports.person.noName') : t('reports.person.about', { name: letter.title })}</strong></p>}
       <p className="wk-case-text">{letter.text}</p>
       {letter.quote !== null && (
         <>

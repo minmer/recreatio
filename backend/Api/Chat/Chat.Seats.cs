@@ -476,7 +476,7 @@ public static partial class Chat
 
         if (!await SeatMayPostAsync(ctx, connection, chat) || !await ValidSendAtAsync(ctx, body.SendAt) || !await OneWayAsync(ctx, body.SendAt, body.WhenOnline)) return;
         var at = await InsertAsync(ctx, connection, chat, message, null, seat.Id, body.SendAt, body.TopicId, null,
-            body.WhenOnline ? seat.Id : null, body.Silent);
+            body.WhenOnline ? seat.Id : null, body.Silent, signedIn: (await Auth.WhoAsync(ctx, db))?.AccountId);
         if (at is null) return;
         if (body.SendAt is null && !body.WhenOnline && !body.Silent) push.Chat(chat.Id, null);
 

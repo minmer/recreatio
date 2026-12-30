@@ -25,7 +25,9 @@ public static partial class Reports
             LEFT JOIN app.data_controller_version v ON v.controller_id = d.id AND v.version = d.current_version
             LEFT JOIN app.takedown t ON t.item_kind = r.item_kind AND t.item_id = r.item_id
                  AND ((t.item_at IS NULL AND r.item_at IS NULL) OR t.item_at = r.item_at)
-            ORDER BY CASE WHEN r.state IN (N'received', N'objected') THEN 0 WHEN r.state = N'blocked' THEN 1 ELSE 2 END, r.received_at DESC;
+            /* 0170 — what is open and says that a child may be in danger comes first, as the terms of use promise. */
+            ORDER BY CASE WHEN r.state IN (N'received', N'objected') THEN CASE WHEN r.reason = N'danger' THEN 0 ELSE 1 END WHEN r.state = N'blocked' THEN 2 ELSE 3 END,
+                     r.received_at DESC;
             """, connection))
         {
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
@@ -227,6 +229,7 @@ public static partial class Reports
 
             string? refuse = action switch
             {
+                not "reject" when IsHuman(found.Kind) => "Osoby nie da się tu zablokować ani usunąć. Zgłoszenie można tylko zamknąć.",
                 "block" when found.State is not ("received" or "restored") => "To zgłoszenie jest już rozpatrzone.",
                 "restore" when found.State is not ("blocked" or "objected") => "Przywrócić można tylko to, co jest zablokowane.",
                 "delete" when found.State is not ("blocked" or "objected") => "Usunąć na zawsze można dopiero to, co jest zablokowane.",

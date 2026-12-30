@@ -128,7 +128,8 @@
     "catalogue": "catalogue",
     "list": "list",
     "record": "Record of changes",
-    "recordFound": "there is something to look at"
+    "recordFound": "there is something to look at",
+    "danger": "Report: a child may be in danger"
   },
   "alertList": {
     "seenTitle": "Reviewed — don't show as new any more",

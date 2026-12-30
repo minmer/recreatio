@@ -128,7 +128,8 @@
     "catalogue": "Katalog",
     "list": "Liste",
     "record": "Verlauf der Änderungen",
-    "recordFound": "es gibt etwas anzusehen"
+    "recordFound": "es gibt etwas anzusehen",
+    "danger": "Meldung: Ein Kind ist vielleicht in Gefahr"
   },
   "alertList": {
     "seenTitle": "Durchgesehen — nicht mehr als neu zeigen",
