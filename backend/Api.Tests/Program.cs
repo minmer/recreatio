@@ -15,7 +15,7 @@ void Check(bool condition, string message)
 if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
 {
     if (only is not ("pages" or "entry")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\" and \"entry\" are known, not \"{only}\".");
-    foreach (var group in only == "entry" ? [GroupEntryChecks.RunAsync, GroupCreateChecks.RunAsync, AreaDeletionChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
+    foreach (var group in only == "entry" ? [GroupEntryChecks.RunAsync, GroupRightsChecks.RunAsync, GroupCreateChecks.RunAsync, AreaDeletionChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
              {
                  PageBinChecks.RunAsync, PageFileAccessChecks.RunAsync, PageFileSealChecks.RunAsync, PageMarkChecks.RunAsync, EntranceChecks.RunAsync,
                  GroupChecks.RunAsync, WhereChecks.RunAsync, ChangeChecks.RunAsync, TogetherChecks.RunAsync, SessionLinkChecks.RunAsync,
@@ -224,5 +224,7 @@ await CalendarPeopleChecks.RunAsync(Check);
 await GroupCreateChecks.RunAsync(Check);
 /* 2026-12-30 (0170) — how one enters a group: its description, who sees what, its protected parts (Entry.cs). */
 await GroupEntryChecks.RunAsync(Check);
+/* 2026-12-30 — who may do what in a group: a person speaks as themselves, another level in one move (Chat.Speakers.cs, Area.Level.cs). */
+await GroupRightsChecks.RunAsync(Check);
 if (failures.Count > 0) { Console.WriteLine($"{failures.Count} FAILED, {checks} passed."); Environment.Exit(1); }
 Console.WriteLine($"Passed {checks} chat authorization, scheduling and availability checks.");

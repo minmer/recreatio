@@ -62,7 +62,7 @@ public static partial class Chat
             readAt,
 
             /* Welche meiner Rollen hier schreiben duerfen — die Oberflaeche bietet nur sie an. */
-            writers = (await HoldingAsync(connection, mine, chat.AreaId, SpeakersOf(chat), ctx.RequestAborted)).Select(Ids.ToText),
+            writers = (await SpeakingHereAsync(connection, chat, account, mine, ctx.RequestAborted)).Select(Ids.ToText),
             certifiers = (await HoldingAsync(connection, mine, chat.AreaId, ["admin", "certify"], ctx.RequestAborted)).Select(Ids.ToText),
 
             /* 2026-12-23 (§14.3 A8) — wer moderiert (nur admin; zu zweit niemand): danach richtet die Oberfläche Löschen, Zasady, Anheften. */
@@ -480,7 +480,7 @@ public static partial class Chat
             return;
         }
 
-        if (!(await HoldingAsync(connection, [author], chat.AreaId, SpeakersOf(chat), ctx.RequestAborted)).Contains(author))
+        if (!(await SpeakingHereAsync(connection, chat, account, [author], ctx.RequestAborted)).Contains(author))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, "Ta rola w tej rozmowie tylko czyta.");
             return;

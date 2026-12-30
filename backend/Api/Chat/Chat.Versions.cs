@@ -201,7 +201,7 @@ public static partial class Chat
 
         var seen = await ReadableAsync(ctx, db, connection, message.ChatId);
         if (seen is null) return;
-        var (chat, mine, _) = seen.Value;
+        var (chat, mine, account) = seen.Value;
 
         if (message.AuthorRole is not Guid author || !message.OwnedBy(mine))
         {
@@ -215,7 +215,7 @@ public static partial class Chat
             return;
         }
 
-        if (!(await HoldingAsync(connection, [author], chat.AreaId, SpeakersOf(chat), ctx.RequestAborted)).Contains(author))
+        if (!(await SpeakingHereAsync(connection, chat, account, [author], ctx.RequestAborted)).Contains(author))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, "Ta rola w tej rozmowie już tylko czyta.");
             return;
@@ -354,7 +354,7 @@ public static partial class Chat
 
         var seen = await ReadableAsync(ctx, db, connection, message.ChatId);
         if (seen is null) return;
-        var (chat, mine, _) = seen.Value;
+        var (chat, mine, account) = seen.Value;
 
         if (!message.Deleted)
         {
@@ -371,7 +371,7 @@ public static partial class Chat
         }
 
         if (ownDeletion && !await ModeratesAsync(connection, chat, mine, ctx.RequestAborted)
-            && (await HoldingAsync(connection, [message.AuthorRole!.Value], chat.AreaId, SpeakersOf(chat), ctx.RequestAborted)).Count == 0)
+            && (await SpeakingHereAsync(connection, chat, account, [message.AuthorRole!.Value], ctx.RequestAborted)).Count == 0)
         { await Fail(ctx, 403, "W tej rozmowie już tylko czytasz."); return; }
 
         if (!await BringBackAsync(ctx, connection, id)) return;
