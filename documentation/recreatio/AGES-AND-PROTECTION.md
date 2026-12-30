@@ -76,7 +76,7 @@ This holds in the whole app, for parents and for **everybody who may read someth
 
 Decided by the owner. Through the QR code of a class a pupil gets **a place in this class, only for learning**: worlds, tasks and contests of the class, and the own results, which the teacher sees.
 
-- This includes the Orbis worlds of the class. Today Orbis cannot be opened without signing in; the place has to be enough.
+- This includes the Orbis worlds of the class. Today Orbis cannot be opened without signing in; the place has to be enough. (The owner, 2026-12-30: this part may be built now, together with the first answer at the top of GROUP-RULES.md.)
 - No conversations, no other groups, no contact with people outside the lesson. The service holds this line, not only the interface.
 - Everything else opens only when a parent's account is linked, by the levels of 13.1. From the 16th birthday the person can make an account alone.
 - When a parent is linked later, the place becomes part of the child's account, and all learning progress comes along.
