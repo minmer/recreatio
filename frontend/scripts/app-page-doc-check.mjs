@@ -5,7 +5,7 @@
  *   ten things   each writes kinds that exist; what is brought together or retired is not offered
  *   the starts   parish, event, group, announcement, empty: nothing is written twice, date and place are never text
  *   what is over over, empty, gone, not reached: four different answers, for the author and for visitors
- *   the copy     own content, the same form, the original untouched
+ *   the change   an older page in place: the same parts, forms and guests, back to exactly what it was; a break in between breaks nothing
  *   the JSON     out and in again, the way back to modules, an addition at its place, the description for assistants
  *   the browser  read at 320, 390 and 1280, light and dark; a text written on a phone, removed and brought back
  *
@@ -29,7 +29,7 @@ const problems = [];
 const check = async (name, run) => { try { await run(); passed += 1; } catch (e) { problems.push(`${name}: ${String(e.message).split('\n').slice(0, 30).join(' ')}`); } };
 
 await writeFile(join(workspace, 'entry.ts'), [
-  ...['docModel', 'docStarts', 'docNotes', 'docHead', 'docWhy', 'docContent', 'docMake', 'docCopy', 'docWords', 'docMass', 'writeMarks'].map((f) => `export * from '${app}/pages/doc/${f}';`),
+  ...['docModel', 'docStarts', 'docNotes', 'docHead', 'docWhy', 'docContent', 'docMake', 'docDraft', 'docTurn', 'docWords', 'docMass', 'writeMarks'].map((f) => `export * from '${app}/pages/doc/${f}';`),
   `export { firstFreeCell } from '${app}/pages/layout';`,
   `export { planImport, exportPage, DEFAULT_IMPORT } from '${app}/pages/pageJson';`,
   `export { pageDescription, documentExample } from '${app}/pages/pageJsonText';`,
@@ -216,21 +216,54 @@ await check('dates in the words of the language', () => {
   assert.match(M.whenWords(new Date(2027, 0, 15, 17, 0), new Date(2027, 0, 17, 15, 0), false, now, 'pl'), /15\s?[–-]\s?17 stycznia/);
 });
 
-/* -- the copy -- */
-await check('a copy has its own content, the same form, and leaves the original as it was', () => {
-  const old = [{ ...text('b'), layout: { desktop: { position: { row: 5, col: 1 }, size: { colSpan: 3, rowSpan: 3 } }, slide: { enter: 'fade' } } }, { ...text('a'), layout: { desktop: { position: { row: 1, col: 1 }, size: { colSpan: 6, rowSpan: 3 } }, lang: 'de' } }, M.newPart('f1', 'form', {}, 'FORM')];
-  const was = JSON.stringify(old); const copy = M.copyParts(old, id);
-  assert.equal(JSON.stringify(old), was);
-  assert.ok(M.isDocPage(copy)); assert.ok(copy.every((p) => !old.some((o) => o.id === p.id)));
-  assert.equal(copy.find((p) => p.kind === 'form').moduleId, 'FORM'); assert.ok(copy.filter((p) => p.kind !== 'form').every((p) => p.moduleId === null));
-  const a = copy.find((p) => p.config.title === 'a'); assert.equal(a.layout.lang, 'de'); assert.ok(copy.every((p) => p.layout.slide === undefined));
-  assert.equal(M.freePath('meadow', 'new', ['meadow/new', 'Meadow/New-2']), 'meadow/new-3');
-  const from = [M.newPart('11111111-aaaa', 'text', {})]; assert.equal(M.logicFor('{"hide":["11111111-aaaa"]}', from, [M.newPart('22222222-bbbb', 'text', {})]), '{"hide":["22222222-bbbb"]}');
+/* -- an older page changes over -- */
+const frame = (row, col, colSpan, rowSpan = 3) => ({ position: { row, col }, size: { colSpan, rowSpan } });
+const older = () => [
+  { ...text('right'), layout: { desktop: frame(1, 4, 3), tablet: frame(4, 1, 4), slide: { enter: 'fade' }, show: { s1: [1] } } },
+  { ...text('left'), layout: { desktop: frame(1, 1, 3), mobile: frame(1, 1, 2), lang: 'de' }, audienceAreaId: 'AB-1' },
+  { ...M.newPart('f1', 'form', { form: 'x' }, 'FORM'), layout: { desktop: frame(4, 1, 6) } }];
+const store = (parts, mode = 'page', look = M.NO_LOOK) => {
+  const at = { parts, mode, look, calls: [], breakAt: null };
+  const step = (name, run) => async (...args) => { at.calls.push(name); if (at.breakAt === name) { at.breakAt = null; throw new Error('gone'); } run(...args); };
+  at.write = { parts: step('parts', (p) => { at.parts = JSON.parse(JSON.stringify(p)); }), look: step('look', (m, l) => { at.mode = m; at.look = l; }) };
+  return at;
+};
+await check('an older page changes over in place: the same parts with everything that hangs on them, in reading order', async () => {
+  const old = older(); const was = JSON.stringify(old); const at = store(old);
+  await M.turnPage(at.write, old, at.mode, at.look);
+  assert.equal(JSON.stringify(old), was); assert.deepEqual(at.calls, ['parts']);
+  assert.ok(M.isDocPage(at.parts)); assert.deepEqual(names(at.parts), ['left', 'right', 'form']);
+  for (const o of old) { const p = at.parts.find((x) => x.id === o.id); assert.deepEqual([p.moduleId, p.kind, p.config, p.audienceAreaId, p.layout.slide, p.layout.show, p.layout.lang], [o.moduleId, o.kind, o.config, o.audienceAreaId, o.layout.slide, o.layout.show, o.layout.lang]); }
+  assert.deepEqual(M.turned(at.parts, 'page'), at.parts);
+  assert.equal(M.formBefore(old), null); assert.equal(M.formBefore(at.parts), 'page');
 });
-
-await check('what only a group sees that the author does not read stays behind, before a copy is made', () => {
-  const parts = [text('all'), { ...text('mine'), audienceAreaId: 'AB-1' }, { ...text('theirs'), audienceAreaId: 'cd-2' }, M.newPart(id(), 'seat-chat', {})];
-  assert.deepEqual(M.copied(parts, new Set(['ab-1'])).map((p) => p.config.title), ['all', 'mine']);
+await check('one press back: exactly what it was; what was written stays, what was added stands below, what was removed stays away', async () => {
+  for (const [mode, look, form] of [['page', M.NO_LOOK, 'page'], ['page', { ...M.NO_LOOK, whole: true }, 'whole'], ['slides', { ...M.NO_LOOK, theme: 'x' }, 'slides'], ['presentation', M.NO_LOOK, 'presentation']]) {
+    const old = older(); const at = store(old, mode, look);
+    await M.turnPage(at.write, old, mode, look);
+    assert.equal(at.mode, 'page', form); assert.notEqual(at.look.whole, true); assert.equal(M.formBefore(at.parts), form);
+    await M.turnPageBack(at.write, at.parts, at.look);
+    const byId = (parts) => Object.fromEntries(parts.map((p) => [p.id, p]));
+    assert.deepEqual(byId(at.parts), byId(old), form); assert.deepEqual([at.mode, at.look], [mode, look], form);
+  }
+  const at = store(older()); await M.turnPage(at.write, at.parts, 'page', at.look);
+  let parts = M.insertAt(at.parts, 1, text('new')); parts = M.without(parts, parts.find((p) => p.config.title === 'right').id);
+  parts = M.withConfig(parts, parts.find((p) => p.config.title === 'left').id, { body: 'later words' });
+  const back = M.turnedBack(parts);
+  assert.ok(!M.isDocPage(back)); assert.deepEqual(names(back), ['left', 'form', 'new']); assert.equal(back.find((p) => p.config.title === 'left').config.body, 'later words');
+  assert.ok(back.every((p) => p.layout.was === undefined && p.layout.doc === undefined)); assert.equal(back.find((p) => p.config.title === 'new').layout.desktop.position.row, 7);
+});
+await check('a break between the two writes leaves the old page standing, and the same press goes on', async () => {
+  const old = older(); const at = store(old, 'slides', M.NO_LOOK); at.breakAt = 'look';
+  await assert.rejects(M.turnPage(at.write, at.parts, at.mode, at.look)); assert.equal(at.mode, 'slides'); assert.equal(M.formBefore(at.parts), 'slides');
+  await M.turnPage(at.write, at.parts, at.mode, at.look); assert.equal(at.mode, 'page'); assert.equal(M.formBefore(at.parts), 'slides');
+  at.breakAt = 'parts'; await assert.rejects(M.turnPageBack(at.write, at.parts, at.look)); assert.equal(at.mode, 'slides');
+  await M.turnPageBack(at.write, at.parts, at.look); assert.equal(M.formBefore(at.parts), null); assert.equal(at.mode, 'slides');
+});
+await check('what cannot change over is said', () => {
+  assert.equal(M.turnProblem([], 'page'), 'empty'); assert.equal(M.turnProblem(older(), 'page'), null);
+  assert.equal(M.turnProblem([{ ...text('a'), layout: { slide: 'x'.repeat(7990) } }], 'slides'), 'tooBig');
+  assert.equal(M.freePath('meadow', 'new', ['meadow/new', 'Meadow/New-2']), 'meadow/new-3');
 });
 
 /* -- saved on what was read -- */

@@ -23,6 +23,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { loadPage, toDraft, type PageContent } from './page';
 import { InHeader } from '../ui/headerSlot';
 import { isDocPage } from './doc/docModel';
+import { turned } from './doc/docTurn';
 import { PersonAccessGate, PersonPicker, PersonProvider } from './pagePerson';
 import { NoAccess, PageAccessContext } from './pageAccess';
 import { PageLogicProvider } from './PageLogicView';
@@ -35,7 +36,7 @@ import { useHeldLinksStamp } from '../links/HeldLinkBar';
 import { WorkspaceError } from '../core/session';
 import { loadParts } from './parts/catalog';
 import { loadSite } from './site';
-import { pageSteps, viewPath } from '../routes';
+import { hashQuery, pageSteps, viewPath } from '../routes';
 import { Icon } from '../ui/icons';
 import { Loading } from '../ui/Loading';
 import { readLook } from './slides/slideLook';
@@ -53,6 +54,7 @@ const PageParts = laterOf(() => import('./PageParts').then((m) => m.PageParts), 
 const PagePresentation = laterOf(() => import('./presentation/PagePresentation').then((m) => m.PagePresentation), waiting);
 const PageSlides = laterOf(() => import('./slides/PageSlides').then((m) => m.PageSlides), waiting);
 const DocHead = laterOf(() => import('./doc/PageDoc').then((m) => m.DocHead), null);
+const TurnBar = laterOf(() => import('./doc/TurnView').then((m) => m.TurnBar), null);
 const DocParts = laterOf(() => import('./doc/PageDoc').then((m) => m.DocParts), waiting);
 
 /*
@@ -211,7 +213,11 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
     );
   }
 
-  const parts = page.parts.map(toDraft);
+  /* 2026-12-30 — `?nowa=1`: whoever may edit an older page looks at it in the new form; nothing is changed by that (`doc/docTurn.ts`). */
+  const stands = page.parts.map(toDraft);
+  const trying = page.editable === true && stands.length > 0 && !isDocPage(stands) && hashQuery().get('nowa') !== null;
+  const parts = trying ? turned(stands, 'page') : stands;
+  const mode = trying ? 'page' : page.mode;
 
   /*
    * Übernommen, aber noch nichts geschrieben. Das ist ein eigener Zustand und
@@ -251,7 +257,7 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
             Editor: in der Kopfleiste, bei jeder Art der Seite (auch Slajdy und
             Prezentacja), ohne den Inhalt zu verdecken.
           */}
-          {page.editable === true && (
+          {page.editable === true && !trying && (
             <a className="wk-edit-pill" href={viewPath('pages', ...pageSteps(page.aliasOf ?? page.path))} data-edit-page="">
               <Icon name="edit" />
               {t('pages.public.edit')}
@@ -262,20 +268,20 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
             0062 — ALS SLAJDY: jeder Baustein ein Bildschirm, Titel und Vorspann
             auf dem ersten. Dieselben Schranken davor wie auf der Seite.
           */}
-          {page.mode === 'slides' ? (
+          {mode === 'slides' ? (
             <UntilConfirmed path={page.path}>
               <PersonAccessGate>
                 <SlidesBody path={page.path} parts={parts} theme={page.theme ?? null} title={page.title} lead={page.lead} />
               </PersonAccessGate>
             </UntilConfirmed>
-          ) : page.mode === 'page' && pageLook.whole === true ? (
+          ) : !trying && mode === 'page' && pageLook.whole === true ? (
             /* 2026-12-25 — DIE GANZE SEITE für einen Baustein (`PageWhole.tsx`): eine Karte ist dann die Seite. */
             <UntilConfirmed path={page.path}>
               <PersonAccessGate>
                 <PageWhole parts={parts} />
               </PersonAccessGate>
             </UntilConfirmed>
-          ) : page.mode === 'presentation' ? (
+          ) : mode === 'presentation' ? (
             /* 0085 — ALS PREZENTACJA: Szenen, auf denen die Bausteine frei stehen. */
             <UntilConfirmed path={page.path}>
               <PersonAccessGate>
@@ -318,6 +324,7 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
 
           {/* 0129/0130 — wer für die Seite geradesteht, wer den Dienst betreibt, „Zgłoś treść". */}
           <PageFooter pageId={page.id} responsible={page.responsible} restricted={page.access?.restricted === true} />
+          {trying && <TurnBar page={page} onDone={() => setRound((n) => n + 1)} />}
           </>)}
         </PageLogicProvider>
         </PageSubjectProvider>

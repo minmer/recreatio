@@ -36,7 +36,7 @@ export interface GroupInput {
 
 export interface Section<I, D> {
   /**
-   * Fest und eindeutig: `who`, `last-contact`, `mine`, `contact`, `groups`, `meeting`, `forms`, `steps`, `chats`,
+   * Fest und eindeutig: `who`, `last-contact`, `mine`, `contact`, `groups`, `meeting`, `bookings`, `forms`, `steps`, `chats`,
    * `cogita`, `came-in`, `notes`.
    */
   id: string;
@@ -58,7 +58,7 @@ export type GroupSection<D = unknown> = Section<GroupInput, D>;
 
 /**
  * §9, gemeinsames Ziel Fuge 6 — die Reihenfolge des Personenfensters: wer · letzter Kontakt · meine Notizen und
- * Verbindungen · Kontakt · Gruppen · Termine · Formulareinträge · Aufgaben · Gespräche · Lernen · wie er kam · derselbe
+ * Verbindungen · Kontakt · Gruppen · Termine · Buchungen · Formulareinträge · Aufgaben · Gespräche · Lernen · wie er kam · derselbe
  * Mensch. Ein Modul nimmt seine Zahl von hier, damit keine zwei sich streiten.
  */
 export const PERSON_ORDER = {
@@ -68,6 +68,7 @@ export const PERSON_ORDER = {
   contact: 40,
   groups: 50,
   meeting: 60,
+  bookings: 65,
   forms: 70,
   steps: 80,
   chats: 90,

@@ -295,20 +295,41 @@
     "open": "Publish",
     "opened": "The page is published. Everybody can read it now."
   },
-  "copy": {
-    "address": "Address of the copy",
-    "says": "There is a simpler form now: the page as one text you write in directly. You can try it on a copy. This page stays as it is.",
-    "go": "Make a copy in the new form",
-    "busy": "Copying …",
-    "done": "This is the copy. Only you see it.",
-    "doneLeft": {
-      "one": "This is the copy. Only you see it. {count} thing that only certain people may see stayed behind.",
-      "other": "This is the copy. Only you see it. {count} things that only certain people may see stayed behind."
+  "turn": {
+    "label": "This page in the new form.",
+    "only": "Only you see this, and nothing has changed yet. The address, the menu, links and forms with their answers stay.",
+    "was": {
+      "whole": "The other things of the page stand here too.",
+      "slides": "The slides stand one below the other, without their backgrounds and transitions.",
+      "presentation": "The scenes become one text to read, without steps and camera."
     },
-    "saveFirst": "Save your changes first.",
-    "sealed": "A sealed page cannot be copied: its files open only here.",
-    "notYours": "Only somebody who holds this address can copy the page.",
-    "slug": "new"
+    "problem": {
+      "empty": "This page is still empty.",
+      "tooBig": "This page cannot change over: one of its things has too much stored about its place."
+    },
+    "take": "Take it over",
+    "leave": "Leave it as it is",
+    "busy": "One moment …",
+    "done": "The page has the new form now.",
+    "back": "Back to the old form",
+    "isBack": "The page looks as it did before.",
+    "says": "There is a simpler form now: the page as one text you write in directly. Have a look at this page in it. Nothing changes until you say so.",
+    "see": "See it in the new form",
+    "saveFirst": "Save your changes first, then you can see the page in the new form.",
+    "backSays": "This page used to have an older form. What you have written since stays; things you added come at the end.",
+    "list": {
+      "title": "Pages in the older form",
+      "says": "Look at one after the other. Each page changes only when you confirm it.",
+      "left": {
+        "one": "Looking, {count} page left …",
+        "other": "Looking, {count} pages left …"
+      },
+      "none": "No page is in the older form any more.",
+      "turned": "Changed over, with the way back",
+      "open": "Open",
+      "closed": "Could not be opened",
+      "closedSays": "These pages are sealed and this device has no key for them, or they could not be reached. Open them where you can read them."
+    }
   },
   "json": {
     "line": "The page becomes a document: one thing below the other.",

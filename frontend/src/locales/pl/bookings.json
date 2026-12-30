@@ -650,5 +650,13 @@
     "approvalNone": "Nikt — kto się zmieści, ma",
     "approvalOffice": "Kancelaria — każdą prośbę osobno",
     "create": "Załóż"
+  },
+  "whose": {
+    "ask": "Czyja to rezerwacja?",
+    "search": "Szukaj wśród swoich osób",
+    "nobody": "Na Twojej liście nikt się tak nie nazywa.",
+    "undo": "To nie ta osoba",
+    "byHand": "zapisane przez kancelarię",
+    "says": "To tylko notatka dla Ciebie: rezerwacja pojawi się w oknie tej osoby. Ona sama nie dostaje do niej dostępu."
   }
 }

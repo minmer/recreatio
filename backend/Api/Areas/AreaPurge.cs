@@ -514,6 +514,9 @@ internal static class AreaPurge
         DELETE FROM app.chat_message WHERE author_access_id IN (SELECT id FROM #seats);
         UPDATE app.topic SET created_by_access_id = NULL WHERE created_by_access_id IN (SELECT id FROM #seats);
         UPDATE app.claim SET access_id = NULL WHERE access_id IN (SELECT id FROM #seats) AND role_id IS NOT NULL;
+        -- 0169: a note "this booking is theirs" goes with the link; the booking (a name the office entered) stays.
+        IF COL_LENGTH('app.claim', 'noted_at') IS NOT NULL
+            EXEC sp_executesql N'UPDATE app.claim SET noted_access_id = NULL, noted_at = NULL WHERE noted_access_id IN (SELECT id FROM #seats);';
         DELETE FROM app.claim WHERE access_id IN (SELECT id FROM #seats);
         UPDATE app.slot_booking SET access_id = NULL WHERE access_id IN (SELECT id FROM #seats) AND role_id IS NOT NULL;
         DELETE FROM app.slot_booking WHERE access_id IN (SELECT id FROM #seats);
@@ -572,6 +575,8 @@ internal static class AreaPurge
 
         -- Künftige Buchungen geben den Platz frei; vergangene sind Geschichte der Gemeinschaft.
         DELETE FROM app.claim        WHERE role_id IN (SELECT id FROM #doomed) AND ends_at > @now;
+        IF COL_LENGTH('app.claim', 'noted_at') IS NOT NULL
+            EXEC sp_executesql N'UPDATE app.claim SET noted_role_id = NULL, noted_at = NULL WHERE noted_role_id IN (SELECT id FROM #doomed);';
         DELETE FROM app.slot_booking WHERE role_id IN (SELECT id FROM #doomed) AND occurrence_at > @now;
         DELETE FROM app.slot_request WHERE asked_by_role_id IN (SELECT id FROM #doomed) AND occurrence_at > @now;
 

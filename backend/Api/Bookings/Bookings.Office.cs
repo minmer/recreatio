@@ -44,6 +44,7 @@ public static partial class Bookings
         await SettleWaitingAsync(connection, resource, now, ctx.RequestAborted);
 
         var claims = new List<object>();
+        var notes = await NotesAsync(connection, resource.Id, ctx.RequestAborted);
 
         await using (var cmd = new SqlCommand($"""
             SELECT c.id, c.starts_at, c.ends_at, c.status, c.awaits, c.group_id,
@@ -84,6 +85,7 @@ public static partial class Bookings
                     null,
                     reader.IsDBNull(14) ? null : reader.GetDateTimeOffset(14),
                     reader.GetDateTimeOffset(8));
+                var noted = notes.GetValueOrDefault(office.Id);
 
                 claims.Add(new
                 {
@@ -118,7 +120,11 @@ public static partial class Bookings
                     withLink = !reader.IsDBNull(13),
 
                     /* 0097 — welcher Platz: an seine Kennung ist die Hülle seines Namens gebunden. */
-                    seatId = reader.IsDBNull(13) ? null : Ids.ToText(reader.GetGuid(13))
+                    seatId = reader.IsDBNull(13) ? null : Ids.ToText(reader.GetGuid(13)),
+
+                    /* 0169 — whose it is, as the office noted it. */
+                    notedSeatId = noted.Seat is { } seat ? Ids.ToText(seat) : null,
+                    notedRoleId = noted.Role is { } role ? Ids.ToText(role) : null
                 });
             }
         }
@@ -129,6 +135,8 @@ public static partial class Bookings
         {
             resource = await Shape(connection, resource, ctx.RequestAborted),
             claims,
+            mayNote = await NotesReadyAsync(connection, ctx.RequestAborted)
+                && await Area.MayAsync(connection, who.Value.AccountId, resource.AreaId, Capability.Write, ctx.RequestAborted),
 
             /* Welche Termine geschlossen sind, und von wem (0049). */
             closed = closedAll.Select(one => new

@@ -65,3 +65,13 @@ To take it back: `ui/look/trail.css` and `ui/trail/trail-kit.css` of `02874d9a9`
 
 **R16 The five names stand alone.** Bibliotheca, Lexicon, Orbis, Scriptorium, Cantorium and Cogita are proper names; no plain word below them, neither in the menu nor on a first page. What one can do in a part is said there as long as it is empty, and disappears with the first entry.
 To take it back: the condition beside the `lede` texts in the five first pages.
+
+**R18 An existing page changes over in place.** The owner wants to see an old page in the new form, confirm, and be able to go back with one press.
+Ways: (a) copy the page into a draft and exchange the addresses afterwards; (b) arrange the same parts of the same page anew and remember how they stood.
+Taken: (b). The new form is only another arrangement of the same parts. So address, menu, links from elsewhere, forms with their answers, who may read and edit, and the seal of a limited page are not touched at all, and there is nothing that could get lost between two pages. It also works for sealed pages, which could not be copied. Looking (`…?nowa=1`, only for whoever may edit) changes nothing; "Take it" writes twice (parts, then form), so a break in between leaves the old page standing. Each part remembers where it stood; the way back needs no time limit. What was written since stays, what was added stands below, what was removed stays away. In the list of pages "Pages in the older form" goes through them one by one. The copy into a draft is gone.
+Named with the reason: a page without parts, a part that is too full to remember its place, a page that does not open on this device.
+To take it back: one press per page.
+
+**R19 Bookings in the window of a person: only certain ones.** Tied by account, by link, or noted by hand; never found by a name. Only what still counts, of the last year and ahead, and only from places whose bookings the viewer sees anyway.
+"By hand" could mean (a) the booking becomes theirs, or (b) the office notes whose it is. Taken: (b), because (a) would hand somebody a booking with the right to give it back, only because the office sorted its list. The note waits for step 0169; until then the button is not there. Mass intentions stay in the Mass book.
+To take it back: `bookings/personSection.tsx` and its line in `people/sectionsAll.ts`.

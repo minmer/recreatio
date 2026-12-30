@@ -1744,6 +1744,8 @@ service does not know. Way back: the previous service and site; the 0150 columns
 | 70 | Cogita | `cogita/personSection.tsx` | `learn` items: base, area of the answers, last answer, a link to the learner page |
 | 80 | Notes | `people/notesSection.tsx` | the viewer's own notes (§17.4): same / not the same, a note, suggestions from equal names |
 
+- **2026-12-30, bookings** (thing `booking`): `claim.access_id` / `claim.role_id`, or noted by the office (0169) — never by a name. R3: read on
+  the area of the resource. Only asked for or confirmed, at most a year back. No marker for what is hidden.
 - **The service** (`backend/Api/Areas/Where.cs`): `GET /workspace/where/seat/{id}` and `/workspace/where/role/{id}`,
   one id per call, answer `{items: [{thing, id, areaId, moduleId, kind, capability, origin, at, revoked, locked}]}`,
   `thing` ∈ seat, member, entry, chat, learn. R2: rows are matched on the id itself, never through `role_edge` or

@@ -19,9 +19,10 @@
 
 import { openHolderNames } from '../core/holderNames';
 import type { Status } from '../bookings/resource';
+import { refsOfClaim } from '../bookings/tied';
 import { callFrom, type From } from '../core/copies';
 import { appLang, fmtDate, t } from '../core/i18n';
-import { personRef, type PersonRef } from '../people/refs';
+import type { PersonRef } from '../people/refs';
 
 export interface BookingResource {
   readonly resourceId: string;
@@ -34,6 +35,8 @@ export interface BookingResource {
   readonly approval: 'none' | 'office';
   readonly minPersons: number;
   readonly mayDecide: boolean;
+  /** 0169 — may the office say here whose a booking with only a name is? Missing: the service does not know it yet. */
+  readonly mayNote?: boolean;
 }
 
 export interface HeldClaim {
@@ -49,6 +52,8 @@ export interface HeldClaim {
    */
   readonly name: string | null;
   readonly seatId?: string | null;
+  readonly notedSeatId?: string | null;
+  readonly notedRoleId?: string | null;
   readonly seatNameSealed?: string | null;
   readonly seatNameEpoch?: number | null;
   readonly seatAreaId?: string | null;
@@ -113,8 +118,7 @@ export const waitsForOffice = (claim: HeldClaim): boolean => claim.status === 'p
 
 /** Wer darauf sitzt, in Worten — auch ohne Namen findet die Kanzlei ihn. */
 /** 2026-12-25 — wer ihn hält: sein Platz und seine Rolle, soweit bekannt (das Fenster der Person verbindet beide). */
-export const holderRefs = (claim: HeldClaim): PersonRef[] =>
-  [personRef('seat', claim.seatId ?? null), personRef('person', claim.roleId)].filter((r): r is PersonRef => r !== null);
+export const holderRefs = (claim: HeldClaim): PersonRef[] => refsOfClaim(claim);
 
 export function holderName(claim: HeldClaim): string {
   if (claim.name !== null && claim.name.trim() !== '') return claim.name;

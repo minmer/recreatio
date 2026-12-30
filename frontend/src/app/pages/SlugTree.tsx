@@ -665,7 +665,7 @@ function AddChild({ parent, desk, names, who, busy, onAct }: {
             void onAct(t('pagesAddresses.tree.creating'), async () => {
               await openSubpage(wanted, roleId);
               /* A new page of my own is seen by nobody else before I publish it; an address for another role is for its people. */
-              if (selfOf((await keysFor(who)).graph)?.id === roleId) await (await import('./doc/docCopy')).onlyMe(wanted, who);
+              if (selfOf((await keysFor(who)).graph)?.id === roleId) await (await import('./doc/docDraft')).onlyMe(wanted, who);
             });
             setName('');
           }}

@@ -14,10 +14,10 @@ namespace Api;
 /// <list type="bullet">
 /// <item><b>R1</b> — nur ein Konto (Keks), nie ein Platz-Token; ein Rufer nur mit Links bekommt hier nichts.</item>
 /// <item><b>R2</b> — kein Weitergehen: eine Rolle trifft nur Zeilen, deren Subjekt (<c>certificate</c>), Verfasser
-///   (<c>chat_message</c>), Halter (<c>learn_batch</c>) oder Einsender (<c>registration.role_id</c>) sie selbst ist; ein
+///   (<c>chat_message</c>), Halter (<c>learn_batch</c>, <c>claim</c>) oder Einsender (<c>registration.role_id</c>) sie selbst ist; ein
 ///   Platz nur Zeilen mit seiner <c>access_id</c>. Nie über <c>role_edge</c> oder <c>access_holder</c>: wer hinter
 ///   einer Gruppenrolle steht und wer einen Platz hält, bleibt verborgen.</item>
-/// <item><b>R3</b> — jede Zeile besteht dieselbe Prüfung wie ihre Liste: Bereich lesen (Mitglieder, Plätze, Cogita),
+/// <item><b>R3</b> — jede Zeile besteht dieselbe Prüfung wie ihre Liste: Bereich lesen (Mitglieder, Plätze, Cogita, Buchungen),
 ///   die Kanzlei des Formulars (<see cref="Form.MayOfficeOfAsync"/>), die Leser der Rozmowa (<see cref="Chat.ReadsAsync"/>).</item>
 /// <item><b>R4</b> — dieselben Filter: lebende Zertifikate, gesendete Nachrichten, sichtbare Einsendungen,
 ///   <c>key_for_area IS NOT NULL</c>.</item>
@@ -40,14 +40,16 @@ public static class Where
     /// <summary>Eine Zeile der Antwort. Felder, die eine Art nicht hat, sind <c>null</c>.</summary>
     public sealed record Item(
         string Thing, string? Id, string? AreaId, string? ModuleId = null, string? Kind = null, string? Capability = null,
-        string? Origin = null, DateTimeOffset? At = null, bool Revoked = false, bool Locked = false);
+        string? Origin = null, DateTimeOffset? At = null, bool Revoked = false, bool Locked = false,
+        string? Name = null, DateTimeOffset? Until = null);
 
     private sealed record Row(string Thing, Guid? Id, Guid? AreaId, Guid? ModuleId = null, string? Kind = null,
-        string? Capability = null, string? Origin = null, DateTimeOffset? At = null, bool Revoked = false);
+        string? Capability = null, string? Origin = null, DateTimeOffset? At = null, bool Revoked = false,
+        string? Name = null, DateTimeOffset? Until = null);
 
     private static Item ItemOf(Row r) => new(r.Thing, r.Id is { } id ? Ids.ToText(id) : null,
         r.AreaId is { } a ? Ids.ToText(a) : null, r.ModuleId is { } m ? Ids.ToText(m) : null,
-        r.Kind, r.Capability, r.Origin, r.At, r.Revoked);
+        r.Kind, r.Capability, r.Origin, r.At, r.Revoked, Name: r.Name, Until: r.Until);
 
     private static Item Hidden(string thing) => new(thing, null, null, Locked: true);
 
@@ -96,6 +98,13 @@ public static class Where
 
     private static Task AnswerAsync(HttpContext ctx, IEnumerable<Item> items) =>
         ctx.Response.WriteAsJsonAsync(new { items = items.ToList() });
+
+    /// <summary>Does this account see this link or this person at all? The same answer as the window would give.</summary>
+    internal static async Task<bool> SeesAsync(SqlConnection connection, Guid accountId, bool seat, Guid id, CancellationToken ct)
+    {
+        var viewer = new Viewer(connection, accountId, await Workspace.RolesOfAsync(connection, accountId, ct), ct);
+        return (seat ? await OfSeatAsync(connection, viewer, id, ct) : await OfRoleAsync(connection, viewer, id, ct)).Count > 0;
+    }
 
     /* -- Ein Platz -------------------------------------------------------------------------------------------- */
 
@@ -154,6 +163,7 @@ public static class Where
         }
 
         await LearnAsync(connection, viewer, "holder_access_id", id, shown, locked, ct);
+        await BookingsAsync(connection, viewer, "access_id", "noted_access_id", "link", id, shown, ct);
 
         /* R5 — „hier ist etwas" nur, wenn der Rufer den Platz oder etwas von ihm schon sieht. */
         return Answer(shown, shown.Count > 0 ? locked : []);
@@ -223,6 +233,7 @@ public static class Where
         }
 
         await LearnAsync(connection, viewer, "holder_role_id", id, shown, locked, ct);
+        await BookingsAsync(connection, viewer, "role_id", "noted_role_id", "account", id, shown, ct);
 
         return Answer(shown, shown.Count > 0 ? locked : []);
     }
@@ -249,6 +260,41 @@ public static class Where
                 At: reader.GetDateTimeOffset(3)));
         }
         return rows;
+    }
+
+    /// <summary>
+    /// Bookings that are certainly theirs: taken with their account or their link, or noted by hand by the office (0169) — never found
+    /// by a name. What still counts (asked for or confirmed), of the last year and ahead; only from groups the caller reads, like the
+    /// list of the bookings itself. Mass intentions are no bookings and stay in the Mass book.
+    /// </summary>
+    private static async Task BookingsAsync(
+        SqlConnection connection, Viewer viewer, string column, string noted, string tie, Guid id, List<Row> shown, CancellationToken ct)
+    {
+        var rows = new List<Row>();
+        var notes = await Bookings.NotesReadyAsync(connection, ct);
+        await using (var cmd = new SqlCommand($"""
+            SELECT TOP (200) c.id, r.area_id, r.id, r.name, c.status, c.awaits, c.starts_at, c.ends_at, CASE WHEN c.{column} = @id THEN 1 ELSE 0 END
+            FROM app.claim c JOIN app.resource r ON r.id = c.resource_id
+            WHERE (c.{column} = @id{(notes ? $" OR (c.{noted} = @id AND c.access_id IS NULL AND c.role_id IS NULL)" : "")})
+              AND c.status IN (N'pending', N'confirmed') AND c.ends_at > @since
+            ORDER BY c.starts_at DESC;
+            """, connection))
+        {
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.Parameters.AddWithValue("@since", DateTimeOffset.UtcNow.AddDays(-365));
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                rows.Add(new Row("booking", reader.GetGuid(0), reader.GetGuid(1), ModuleId: reader.GetGuid(2),
+                    Kind: reader.GetString(4) == "confirmed" ? "confirmed" : reader.IsDBNull(5) ? "pending" : $"pending-{reader.GetString(5)}",
+                    Origin: reader.GetInt32(8) == 1 ? tie : "hand", At: reader.GetDateTimeOffset(6), Name: reader.GetString(3), Until: reader.GetDateTimeOffset(7)));
+            }
+        }
+
+        foreach (var row in rows)
+        {
+            if (await viewer.ReadsAsync(row.AreaId!.Value)) shown.Add(row);
+        }
     }
 
     private static async Task<List<Row>> ChatRowsAsync(SqlCommand cmd, CancellationToken ct)

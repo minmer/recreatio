@@ -44,6 +44,7 @@ import { ChangeLine } from '../roles/ChangeLine';
 import { changeThing } from '../roles/change';
 import { WhoReads } from '../people/WhoReadsBox';
 import { isDocPage, looksStacked, stack, unmark, docOrder } from './doc/docModel';
+import { formBefore } from './doc/docTurn';
 import { later } from '../ui/later';
 import type { DocHandle } from './doc/DocEditor';
 import { PageClash } from './PageClash';
@@ -52,7 +53,8 @@ import { createPartsSaver } from './partsSaver';
 /* 2026-12-29 — a page as a document (DECISIONS.md R3): its own editor; pages in the older forms stay with this one. */
 const DocEditor = later(() => import('./doc/DocEditor').then((m) => m.DocEditor), <Loading />);
 const DraftLine = later(() => import('./doc/DocFoot').then((m) => m.DraftLine), null);
-const CopyLine = later(() => import('./doc/DocFoot').then((m) => m.CopyLine), null);
+const TurnLine = later(() => import('./doc/TurnView').then((m) => m.TurnLine), null);
+const TurnBackLine = later(() => import('./doc/TurnView').then((m) => m.TurnBackLine), null);
 
 /** Was ein Knopf speichert: Titel und Text, das Thema der Seite, die Bausteine mit dem Aussehen — oder alles neu. */
 type Saved = 'text' | 'subject' | 'modules' | 'all';
@@ -459,6 +461,9 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           handle={docEdit} send={saver.send} stopped={clash}
           onStarted={() => void look(true)}
         />
+        {formBefore(parts) !== null && (
+          <TurnBackLine path={path} flush={async () => docEdit.current === null || docEdit.current.flush()} onDone={() => void look()} />
+        )}
         <details className="wk-fold pd-rest" data-page-rest="">
           <summary>{t('pageDocEdit.rest')}</summary>
           {access}
@@ -503,7 +508,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
       {clashNote}
       {access}
       <DraftLine path={path} areaIds={accessAreaIds} who={who} title={title} parts={parts} />
-      {!sealedPage && parts.length > 0 && <CopyLine path={path} who={who} unsaved={dirty || lookDirty} />}
+      {parts.length > 0 && <TurnLine path={path} unsaved={dirty || lookDirty} />}
       {/* The frames are a document's, only the mark went (an import of an older app). */}
       {view === 'page' && looksStacked(parts) && (
         <div className="wk-note" data-doc-again="">

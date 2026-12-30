@@ -8,6 +8,7 @@
 import './lastContactSection';
 import './contactSection';
 import '../calendar/personSection';
+import '../bookings/personSection';
 import './cameInSection';
 import './groupsSection';
 import '../forms/personSection';

@@ -94,3 +94,13 @@
 .pd-notes { flex-basis: 100%; }
 .pd-draft p { margin: 0 0 var(--wk-space-2); }
 .pd-rest { margin-top: var(--wk-space-6); }
+
+/* -- An older page, looked at in the new form -------------------------------------------------------- */
+
+.pd-turn { position: sticky; bottom: 0; z-index: 5; margin-inline: calc(50% - 50vw); padding: var(--wk-space-3) var(--wk-space-4); padding-bottom: max(var(--wk-space-3), env(safe-area-inset-bottom)); background: var(--wk-surface); border-top: 1px solid var(--wk-line-strong); }
+.pd-turn-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-2) var(--wk-space-5); max-width: 72rem; margin-inline: auto; }
+.pd-turn p { margin: 0; flex: 1 1 24rem; }
+.pd-turn .wk-actions { margin: 0; }
+.pd-turned { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-4); margin-top: var(--wk-space-6); color: var(--wk-muted); }
+.pd-turned p { margin: 0; }
+.pd-older { margin-block: var(--wk-space-3); padding: 0; list-style: none; }

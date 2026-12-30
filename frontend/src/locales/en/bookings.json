@@ -616,5 +616,13 @@
     "approvalNone": "Nobody — whoever fits, has it",
     "approvalOffice": "The office — each request separately",
     "create": "Create"
+  },
+  "whose": {
+    "ask": "Whose booking is this?",
+    "search": "Search your people",
+    "nobody": "Nobody in your list has this name.",
+    "undo": "Not this person",
+    "byHand": "noted by the office",
+    "says": "Only a note for you: it then appears in the window of this person. The person gets no access to the booking."
   }
 }

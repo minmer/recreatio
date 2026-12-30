@@ -19,6 +19,7 @@ import { t, texts } from '../core/i18n';
 import { nameText, writeKey, claimHolderAad, sealName } from '../core/names';
 import { call, WorkspaceError } from '../core/session';
 import type { Controller } from '../forms/intake';
+import type { PersonRef } from '../people/refs';
 
 /** Wer die Zeit wählt: die Kanzlei (`offered`) oder wer fragt (`open`). */
 export type Mode = 'offered' | 'open';
@@ -387,6 +388,12 @@ export const updateResource = (resourceId: string, change: ResourceChange) =>
     method: 'POST', body: JSON.stringify(change)
   });
 
+/** The office says whose a booking with only a name is — or takes the note away. */
+export const officeNotes = (claimId: string, ref: PersonRef | null) =>
+  call<{ claimId: string }>(`/workspace/claim/${encodeURIComponent(claimId)}/who`, {
+    method: 'POST', body: JSON.stringify({ seatId: ref?.kind === 'seat' ? ref.id : null, roleId: ref?.kind === 'person' ? ref.id : null })
+  });
+
 export interface OfficeClaim {
   readonly claimId: string;
   readonly startsAt: string;
@@ -416,6 +423,8 @@ export interface OfficeClaim {
 
   /** 0097 — die Namen, versiegelt (`loadClaims` öffnet sie): der des Platzes, der am Anspruch. */
   readonly seatId?: string | null;
+  readonly notedSeatId?: string | null;
+  readonly notedRoleId?: string | null;
   readonly seatNameSealed?: string | null;
   readonly seatNameEpoch?: number | null;
   readonly seatAreaId?: string | null;
@@ -439,12 +448,14 @@ export async function loadClaims(resourceId: string, from?: Date, to?: Date): Pr
   resource: ResourceRow;
   claims: readonly OfficeClaim[];
   closed?: readonly ClosedTerm[];
+  /** 0169 — may the office say here whose a booking with only a name is? */
+  mayNote?: boolean;
 }> {
   const q = new URLSearchParams();
   if (from !== undefined) q.set('from', from.toISOString());
   if (to !== undefined) q.set('to', to.toISOString());
   const query = q.toString();
-  const got = await call<{ resource: ResourceRow; claims: readonly OfficeClaim[]; closed?: readonly ClosedTerm[] }>(
+  const got = await call<{ resource: ResourceRow; claims: readonly OfficeClaim[]; closed?: readonly ClosedTerm[]; mayNote?: boolean }>(
     `/workspace/resource/${encodeURIComponent(resourceId)}/claims${query === '' ? '' : `?${query}`}`);
   return { ...got, claims: await openHolderNames(got.claims, () => got.resource.areaId) };
 }

@@ -18,7 +18,7 @@
  *      before others, "last contact" from registered traces (joint 6); the old notes read and cleared one by one (joint 4).
  *   9. The man from the text message (package 3): entries of the address book and of a household are people; the notes
  *      document's new kind is read beside the old one; an appointment names people by address (0153); a household's
- *      people keep their ids; "the same person?" by number first; the text-message line from the sealed overview; the
+ *      people keep their ids; bookings (0169): by account, link or by hand, each once, never by a name; "the same person?" by number first; the text-message line from the sealed overview; the
  *      next and last appointments; and one made-up story from the message to the form he filled in.
  */
 import { useLocale } from './i18n-node.mjs';
@@ -58,6 +58,9 @@ export { namedOf, namedText, namesAny, refOfNamed, NAMED_MAX } from '${app}calen
 export { namedMatches } from '${app}calendar/NamedPicker';
 export { appointmentsOf, mayName, ledArea } from '${app}calendar/personSection';
 export { smsLines } from '${app}phone/personTraces';
+export { personBookings } from '${app}bookings/personSection';
+export { refsOfClaim, nameOnly, isNoted } from '${app}bookings/tied';
+export { notable } from '${app}bookings/WhoseBooking';
 export { phoneKey } from '${app}phone/numbers';
 export { withPersonIds, readHousehold } from '${app}registry/postal';
 `);
@@ -96,7 +99,7 @@ try {
 
   /* 2 — the registry */
   const ids = m.personSections().map((s) => s.id);
-  assert.deepEqual(ids, ['who', 'last-contact', 'mine', 'contact', 'groups', 'appointments', 'meeting', 'forms', 'steps', 'chats', 'cogita', 'came-in', 'notes'], `the order of joint 6, every module brings its own: ${ids.join(', ')}`);
+  assert.deepEqual(ids, ['who', 'last-contact', 'mine', 'contact', 'groups', 'appointments', 'meeting', 'bookings', 'forms', 'steps', 'chats', 'cogita', 'came-in', 'notes'], `the order of joint 6, every module brings its own: ${ids.join(', ')}`);
   const orders = m.personSections().map((s) => s.order);
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b), 'ordered by number');
   assert.ok(m.personSections().every((s) => s.title.startsWith('people.section.')), 'every title is a key');
@@ -138,6 +141,27 @@ try {
   assert.equal(m.wherePath({ kind: 'link', id: B }), `/workspace/where/role/${B}`, 'a link role asks the role path');
   assert.deepEqual(m.whereOfThing(items, 'entry'), { open: [], locked: true }, 'a locked marker has no id and no place');
   ok('where: unknown things fall away; one path per kind');
+
+  /* 3a — bookings: only what is tied, each once, next before last */
+  {
+    const seat = { kind: 'seat', id: S };
+    const at = (id, day, more = {}) => ({ thing: 'booking', id, areaId: AREA1, moduleId: LIB, kind: 'confirmed', origin: 'account', name: 'Hall', at: `2026-05-${day}T10:00:00Z`, until: `2026-05-${day}T11:00:00Z`, ...more });
+    const found = [
+      ...m.whereItemsOf(ref, { items: [at('b1', '20'), at('b2', '12', { kind: 'pending-office' }), at('b3', '02'), at('b4', '03', { kind: 'pending-office' }), at('b5', '14', { origin: 'hand' }), at('b6', '01')] }),
+      ...m.whereItemsOf(seat, { items: [at('b5', '14', { origin: 'link' }), at('b7', '15', { origin: 'hand' }), { thing: 'booking', id: 'b8', at: null }] })];
+    const got = m.personBookings(found, new Date('2026-05-10T00:00:00Z'));
+    assert.deepEqual(got.next.map((b) => [b.id, b.state, b.byHand]), [['b2', 'pending', false], ['b5', 'confirmed', false], ['b7', 'confirmed', true], ['b1', 'confirmed', false]], 'the next first; the same booking over two entries once');
+    assert.deepEqual(got.last.map((b) => b.id), ['b3', 'b6'], 'the latest first; what was only asked for and is past does not appear');
+    assert.ok(got.next[0].open.includes('/bookings/'), 'the way leads to the bookings of that thing');
+    const none = { roleId: null, seatId: null };
+    assert.deepEqual(m.refsOfClaim({ ...none, name: 'Anna' }), [], 'only a name: nobody');
+    assert.deepEqual(m.refsOfClaim({ ...none, notedRoleId: A }), [{ kind: 'person', id: A }], 'noted by the office');
+    assert.deepEqual(m.refsOfClaim({ roleId: A, seatId: S, notedRoleId: B }), [{ kind: 'seat', id: S }, { kind: 'person', id: A }], 'who took it counts, never the note');
+    assert.ok(m.nameOnly(none) && !m.isNoted(none) && m.isNoted({ ...none, notedSeatId: S }) && !m.isNoted({ roleId: A, notedSeatId: S }));
+    assert.equal(m.notable({ refs: [{ kind: 'contact', id: A }] }), null, 'a contact of the own address book never goes to the service');
+    assert.deepEqual(m.notable({ refs: [{ kind: 'contact', id: A }, { kind: 'seat', id: S }] }), { kind: 'seat', id: S });
+    ok('bookings: tied by account, link or by hand; each once; never by a name');
+  }
 
   /* 4 — the sections */
   const seatRef = { kind: 'seat', id: S };
@@ -308,7 +332,7 @@ try {
 
   /* 7 — nothing names a concrete group */
   const words = /bierzmowanie|firmung|confirmation|oaza|domowy|kandydac/i;
-  const dirs = ['people', 'chat', 'cogita', 'forms', 'steps', 'calendar', 'phone'];
+  const dirs = ['people', 'chat', 'cogita', 'forms', 'steps', 'calendar', 'phone', 'bookings'];
   const alsoThese = new Set(['personSection.tsx', 'groupThings.ts', 'personTraces.ts', 'namedPeople.ts', 'NamedPicker.tsx']);
   for (const dir of dirs) {
     const files = (await readdir(join(app, dir))).filter((f) => dir === 'people' || alsoThese.has(f));

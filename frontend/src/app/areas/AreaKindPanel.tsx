@@ -757,7 +757,7 @@ function SubpagesTool({ ctx }: { ctx: Ctx }) {
         void ctx.run(t('areasKind.sub.creating'), t('areasKind.sub.ready'), async (held) => {
           await createSubpage({ path: `${main}/${slugOf(called)}`, roleId: held.person.id, areaId: null, title: called, lead: null, parts: [] });
           /* A new page is seen by nobody else before it is published (`DraftLine` in its editor). */
-          await (await import('../pages/doc/docCopy')).onlyMe(`${main}/${slugOf(called)}`, ctx.who);
+          await (await import('../pages/doc/docDraft')).onlyMe(`${main}/${slugOf(called)}`, ctx.who);
           setName('');
         });
       }}>

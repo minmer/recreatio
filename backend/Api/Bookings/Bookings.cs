@@ -57,6 +57,9 @@ public static partial class Bookings
         /* 0049 — die Kanzlei am Termin: eintragen, austragen, schliessen. */
         app.MapPost("/workspace/resource/{id:guid}/add", OfficeAddAsync);
         app.MapPost("/workspace/claim/{id:guid}/remove", OfficeRemoveAsync);
+
+        /* 0169 — whose a booking with only a name is (Bookings.Noted.cs). */
+        app.MapPost("/workspace/claim/{id:guid}/who", NoteAsync);
         app.MapPost("/workspace/resource/{id:guid}/close", OfficeCloseAsync);
 
         /*

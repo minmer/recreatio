@@ -295,20 +295,41 @@
     "open": "Veröffentlichen",
     "opened": "Die Seite ist veröffentlicht. Jetzt können alle sie lesen."
   },
-  "copy": {
-    "address": "Adresse der Kopie",
-    "says": "Es gibt jetzt eine einfachere Form: die Seite als ein Text, in den du direkt schreibst. Du kannst sie an einer Kopie ausprobieren. Diese Seite bleibt, wie sie ist.",
-    "go": "Kopie in der neuen Form anlegen",
-    "busy": "Wird kopiert …",
-    "done": "Das ist die Kopie. Nur du siehst sie.",
-    "doneLeft": {
-      "one": "Das ist die Kopie. Nur du siehst sie. {count} Stück, das nur bestimmte Menschen sehen, ist nicht dabei.",
-      "other": "Das ist die Kopie. Nur du siehst sie. {count} Stücke, die nur bestimmte Menschen sehen, sind nicht dabei."
+  "turn": {
+    "label": "Diese Seite in der neuen Form.",
+    "only": "Das siehst nur du, und noch ist nichts geändert. Adresse, Menü, Links und Formulare mit ihren Antworten bleiben.",
+    "was": {
+      "whole": "Auch die übrigen Dinge der Seite stehen hier.",
+      "slides": "Die Folien stehen untereinander, ohne ihre Hintergründe und Übergänge.",
+      "presentation": "Aus den Szenen wird ein Text zum Lesen, ohne Schritte und Kamera."
     },
-    "saveFirst": "Speichere zuerst deine Änderungen.",
-    "sealed": "Eine versiegelte Seite lässt sich nicht kopieren: Ihre Dateien öffnen sich nur hier.",
-    "notYours": "Nur wer diese Adresse führt, kann die Seite kopieren.",
-    "slug": "neu"
+    "problem": {
+      "empty": "Diese Seite ist noch leer.",
+      "tooBig": "Diese Seite lässt sich nicht umstellen: Bei einem ihrer Dinge ist zu viel über seinen Platz gespeichert."
+    },
+    "take": "So übernehmen",
+    "leave": "Lassen, wie sie ist",
+    "busy": "Einen Moment …",
+    "done": "Die Seite hat jetzt die neue Form.",
+    "back": "Zurück zur alten Form",
+    "isBack": "Die Seite sieht wieder aus wie vorher.",
+    "says": "Es gibt jetzt eine einfachere Form: die Seite als ein Text, in dem du direkt schreibst. Sieh dir diese Seite darin an. Nichts ändert sich, bevor du es sagst.",
+    "see": "In der neuen Form ansehen",
+    "saveFirst": "Speichere zuerst deine Änderungen, dann kannst du die Seite in der neuen Form ansehen.",
+    "backSays": "Diese Seite hatte früher eine ältere Form. Was du seitdem geschrieben hast, bleibt; Hinzugefügtes steht dann am Ende.",
+    "list": {
+      "title": "Seiten in der älteren Form",
+      "says": "Sieh dir eine nach der anderen an. Jede Seite ändert sich erst, wenn du es bestätigst.",
+      "left": {
+        "one": "Ich sehe nach, noch {count} Seite …",
+        "other": "Ich sehe nach, noch {count} Seiten …"
+      },
+      "none": "Keine Seite hat mehr die ältere Form.",
+      "turned": "Umgestellt, mit dem Weg zurück",
+      "open": "Öffnen",
+      "closed": "Nicht zu öffnen",
+      "closedSays": "Diese Seiten sind versiegelt und dieses Gerät hat keinen Schlüssel dafür, oder sie waren nicht erreichbar. Öffne sie dort, wo du sie lesen kannst."
+    }
   },
   "json": {
     "line": "Die Seite wird ein Dokument: eines unter dem anderen.",

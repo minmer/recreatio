@@ -15,7 +15,7 @@ import { selfOf } from '../../roles/roles';
 import { setPageAreas } from '../../workspace/desk';
 import { areasNow, invalidate, modulesNow, refreshDesk } from '../../workspace/viewData';
 import { savePage, saveParts, type DraftPart } from '../page';
-import { onlyMe } from './docCopy';
+import { onlyMe } from './docDraft';
 import { formsToShow } from './docMake';
 import { aboutGroups, bearsName, partsOf, type Around, type Start } from './docStarts';
 import { areasBelow } from './docWhy';

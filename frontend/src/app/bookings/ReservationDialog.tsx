@@ -24,6 +24,8 @@ import { longDate } from '../core/dayMath';
 import { fmtDate, useT } from '../core/i18n';
 import { Modal } from '../ui/Modal';
 import { officeAdd, officeClose, officeDecides, officeRemove } from './resource';
+import { nameOnly } from './tied';
+import { WhoseBooking } from './WhoseBooking';
 import { viewPath } from '../routes';
 import { WorkspaceError } from '../core/session';
 import { askText } from '../ui/dialogs';
@@ -62,9 +64,11 @@ function useAct(onChanged: () => void) {
 }
 
 /** Eine Zeile: wer, in welchem Stand — und was die Kanzlei damit tun kann. */
-function ClaimLine({ claim, mayDecide, busy, act }: {
+function ClaimLine({ claim, mayDecide, mayNote, busy, act, onChanged }: {
   claim: HeldClaim;
   mayDecide: boolean;
+  mayNote: boolean;
+  onChanged: () => void;
   busy: string | null;
   act: (key: string, todo: () => Promise<unknown>) => Promise<void>;
 }) {
@@ -76,6 +80,7 @@ function ClaimLine({ claim, mayDecide, busy, act }: {
       <span className="wk-res-who">
         <strong><PersonName refs={holderRefs(claim)} hint={{ name: claim.name }}>{holderName(claim)}</PersonName></strong>
         <span className="wk-res-state">{claimWord(claim)}</span>
+        {mayNote && nameOnly(claim) && <WhoseBooking claim={claim} onDone={onChanged} />}
       </span>
       {mayDecide && (
         <span className="wk-res-tools">
@@ -164,7 +169,7 @@ function OfferView({ event, offer, resource, onClose, onChanged, onEdit }: {
         <section className="wk-res-block">
           <h3 className="wk-res-h">{t('bookings.dialog.waiting')}</h3>
           <ul className="wk-res-list">
-            {waiting.map((c) => <ClaimLine key={c.claimId} claim={c} mayDecide={resource.mayDecide} busy={busy} act={act} />)}
+            {waiting.map((c) => <ClaimLine key={c.claimId} claim={c} mayDecide={resource.mayDecide} mayNote={resource.mayNote === true} busy={busy} act={act} onChanged={onChanged} />)}
           </ul>
         </section>
       )}
@@ -175,7 +180,7 @@ function OfferView({ event, offer, resource, onClose, onChanged, onEdit }: {
           ? <p className="wk-hint">{t('bookings.dialog.nobody')}</p>
           : (
             <ul className="wk-res-list">
-              {others.map((c) => <ClaimLine key={c.claimId} claim={c} mayDecide={resource.mayDecide} busy={busy} act={act} />)}
+              {others.map((c) => <ClaimLine key={c.claimId} claim={c} mayDecide={resource.mayDecide} mayNote={resource.mayNote === true} busy={busy} act={act} onChanged={onChanged} />)}
             </ul>
           )}
       </section>
@@ -227,7 +232,7 @@ function BookingView({ event, claim, resource, onClose, onChanged }: {
     <Modal title={event.title} onClose={onClose}>
       <p className="wk-ev-when">{span(event.start, event.end)}</p>
       <ul className="wk-res-list">
-        <ClaimLine claim={claim} mayDecide={resource.mayDecide} busy={busy} act={act} />
+        <ClaimLine claim={claim} mayDecide={resource.mayDecide} mayNote={resource.mayNote === true} busy={busy} act={act} onChanged={onChanged} />
       </ul>
       {waitsForOffice(claim) && resource.mayDecide && (
         <p className="wk-hint">{t('bookings.dialog.confirmWhole')}</p>

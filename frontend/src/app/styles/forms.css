@@ -352,6 +352,9 @@
 }
 
 .wk-appt-add .wk-inline input { flex: 1 1 12rem; min-width: 0; }
+/* Whose a booking is (WhoseBooking.tsx): the search takes a line of its own beside day and name. */
+.wk-person-who:has(> [data-whose="open"]) { flex: 1 1 100%; flex-wrap: wrap; }
+.wk-person-who > [data-whose="open"] { flex: 1 0 100%; box-sizing: border-box; max-width: 100%; }
 .wk-appt-hits { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 
 .wk-appt-hit {

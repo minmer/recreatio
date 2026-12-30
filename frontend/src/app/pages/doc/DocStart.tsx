@@ -20,7 +20,7 @@ import { Modal } from '../../ui/Modal';
 import { Post, Posts } from '../../ui/trail/Trail';
 import { areasNow, deskNow, useLoaded } from '../../workspace/viewData';
 import { realGroups, useProfiles, type AddContext } from './DocAdd';
-import { freePath } from './docCopy';
+import { freePath } from './docDraft';
 import { KINDS_OF, STARTS, type Around, type Start } from './docStarts';
 import { lookAround, startPage } from './startRun';
 import './docEdit.css';

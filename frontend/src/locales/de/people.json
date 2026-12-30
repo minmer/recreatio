@@ -90,7 +90,8 @@
     "mine": "Meine Notizen und Verbindungen",
     "lastContact": "Letzter Kontakt",
     "contact": "Kontakt",
-    "appointments": "Termine"
+    "appointments": "Termine",
+    "bookings": "Buchungen"
   },
   "cameIn": {
     "account": "Mit einem Konto",
@@ -238,7 +239,8 @@
     "appointment": "Termin: {title}",
     "text": "Ein Text über diese Person: {title}",
     "textUntitled": "Text ohne Titel",
-    "textStore": "Scriptorium"
+    "textStore": "Scriptorium",
+    "booking": "Buchung: {name}"
   },
   "appointments": {
     "next": "Nächste",

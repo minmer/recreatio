@@ -165,6 +165,40 @@ internal static class WhereChecks
             """, ("@lib", library), ("@area", area), ("@role", (object?)role ?? DBNull.Value), ("@seat", (object?)seat ?? DBNull.Value),
             ("@b", Blob), ("@forArea", forArea ? Blob : (object)DBNull.Value), ("@epoch", forArea ? 1 : (object)DBNull.Value), ("@now", now));
 
+        private async Task<Guid> ResourceAsync(Guid area)
+        {
+            var id = Guid.NewGuid();
+            await ExecAsync("""
+                INSERT INTO app.resource (id, area_id, name, kind, mode, created_at, updated_at)
+                VALUES (@id, @area, @name, N'room', N'open', @now, @now);
+                """, ("@id", id), ("@area", area), ("@name", $"zz-where {stamp} room"), ("@now", now));
+            return id;
+        }
+
+        private async Task<Guid> BookingAsync(Guid resource, Guid? seat = null, Guid? role = null, string status = "confirmed", int days = 3)
+        {
+            var id = Guid.NewGuid();
+            await ExecAsync("""
+                INSERT INTO app.claim (id, resource_id, starts_at, ends_at, access_id, role_id, group_id, status, awaits, by_office, holder_name_sealed, holder_name_epoch, created_at)
+                VALUES (@id, @r, DATEADD(day, @days, @now), DATEADD(hour, 1, DATEADD(day, @days, @now)), @seat, @role, @id, @status, CASE WHEN @status = N'pending' THEN N'office' END,
+                        CASE WHEN @seat IS NULL AND @role IS NULL THEN 1 ELSE 0 END, CASE WHEN @seat IS NULL AND @role IS NULL THEN @b END,
+                        CASE WHEN @seat IS NULL AND @role IS NULL THEN 1 END, @now);
+                """, ("@id", id), ("@r", resource), ("@days", days), ("@seat", (object?)seat?.ToString() ?? DBNull.Value), ("@role", (object?)role?.ToString() ?? DBNull.Value),
+                ("@status", status), ("@b", Blob), ("@now", now));
+            return id;
+        }
+
+        /// <summary>The office says whose a booking with only a name is.</summary>
+        private async Task<int> NoteAsync(Actor who, Guid claim, Guid? seat = null, Guid? role = null)
+        {
+            var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = Services };
+            ctx.Request.Headers.Cookie = $"{Auth.Cookie}={who.Secret}";
+            ctx.Response.Body = new MemoryStream();
+            var m = typeof(Bookings).GetMethod("NoteAsync", BindingFlags.NonPublic | BindingFlags.Static) ?? throw new MissingMethodException(nameof(Bookings), "NoteAsync");
+            await (Task)m.Invoke(null, [ctx, db, claim, new Bookings.NoteRequest(seat?.ToString(), role?.ToString())])!;
+            return ctx.Response.StatusCode;
+        }
+
         private async Task<(int Status, string Body, List<Item> Items)> CallAsync(string method, Actor? who, Guid id)
         {
             var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = Services };
@@ -293,6 +327,53 @@ internal static class WhereChecks
             check(strangerRole.Items.Count == 0 && strangerRole.Body == unknownRole.Body,
                 "where role: nothing visible and an unknown id answer the same (R6)");
             check((await CallAsync("RoleAsync", null, them.Person)).Status == 401, "where role: no account — 401 (R1)");
+
+            /* -- Bookings ------------------------------------------------------------------------------------- */
+            var room = await ResourceAsync(a);          // the leader writes in this area
+            var readRoom = await ResourceAsync(d);      // the leader only reads this one
+            var foreignRoom = await ResourceAsync(b);   // the leader does not read this one
+            var byLink = await BookingAsync(room, seat: seat);
+            var byAccount = await BookingAsync(room, role: them.Person, status: "pending");
+            var declined = await BookingAsync(room, role: them.Person, status: "declined");
+            var longAgo = await BookingAsync(room, role: them.Person, days: -400);
+            var elsewhere = await BookingAsync(foreignRoom, role: them.Person);
+            var onlyRead = await BookingAsync(readRoom, role: them.Person);
+            var named = await BookingAsync(room);
+            var namedElsewhere = await BookingAsync(foreignRoom);
+            var namedReadOnly = await BookingAsync(readRoom);
+
+            s = await CallAsync("SeatAsync", leader, seat);
+            check(Has(s.Items, "booking", byLink, a) && s.Items.First(i => i.Thing == "booking").Origin == "link" && !Mentions(s.Items, byAccount),
+                "where seat: a booking taken with this link — not what the person behind it booked with the account (R2)");
+            p = await CallAsync("RoleAsync", leader, them.Person);
+            check(Has(p.Items, "booking", byAccount, a) && Has(p.Items, "booking", onlyRead, d) && !Mentions(p.Items, byLink),
+                "where role: bookings taken with the account, in every group the leader reads");
+            check(!Mentions(p.Items, elsewhere) && !p.Items.Any(i => i.Thing == "booking" && i.Locked), "where role: a booking in a group the leader does not read is not hinted at");
+            check(!Mentions(p.Items, declined) && !Mentions(p.Items, longAgo), "where role: what was declined, or is over a year old, is not there");
+            check(!Mentions(p.Items, named) && !Mentions(s.Items, named), "where: a booking with only a name belongs to nobody until the office says so");
+
+            check(await NoteAsync(stranger, named, role: them.Person) == 404 && await NoteAsync(leader, namedElsewhere, role: them.Person) == 404
+                  && await NoteAsync(leader, namedReadOnly, role: them.Person) == 404, "booking note: only who writes in the group of the booking");
+            check(await NoteAsync(leader, named, role: stranger.Person) == 404 && await NoteAsync(leader, named, role: Guid.NewGuid()) == 404,
+                "booking note: only somebody this account sees; an unknown id gets the same answer");
+            check(await NoteAsync(leader, byAccount, seat: seat) == 409, "booking note: a booking that has its person keeps it");
+            check(await NoteAsync(leader, named, seat: seat, role: them.Person) == 400, "booking note: one of the two, never both");
+            check(await NoteAsync(leader, named, role: them.Person) == 200, "booking note: the office says whose it is");
+            p = await CallAsync("RoleAsync", leader, them.Person);
+            check(p.Items.Any(i => i.Id == Ids.ToText(named) && i.Origin == "hand"), "booking note: then it stands at the person, and says that it was noted by hand");
+            check((await CallAsync("RoleAsync", stranger, them.Person)).Body == unknownRole.Body, "booking note: it opens nothing for anybody else");
+            await using (var c0 = new SqlConnection(connectionString))
+            {
+                await c0.OpenAsync();
+                await using var look = new SqlCommand("SELECT COUNT(*) FROM app.claim WHERE id = @id AND access_id IS NULL AND role_id IS NULL AND status = N'confirmed';", c0);
+                look.Parameters.AddWithValue("@id", named);
+                check((int)(await look.ExecuteScalarAsync())! == 1, "booking note: a note only — the person holds nothing, the booking itself is as it was");
+            }
+            check(await NoteAsync(leader, named, seat: seat) == 200 && !Mentions((await CallAsync("RoleAsync", leader, them.Person)).Items, named)
+                  && Mentions((await CallAsync("SeatAsync", leader, seat)).Items, named), "booking note: another choice replaces the first");
+            check(await NoteAsync(leader, named) == 200 && !Mentions((await CallAsync("SeatAsync", leader, seat)).Items, named), "booking note: taken away again");
+            await ExecAsync("DELETE FROM app.claim WHERE resource_id IN (@r1, @r2, @r3); DELETE FROM app.resource WHERE id IN (@r1, @r2, @r3);",
+                ("@r1", room), ("@r2", readRoom), ("@r3", foreignRoom));
 
             await ExecAsync("""
                 DELETE FROM app.chat_message WHERE chat_id IN (@c1, @c2, @c3, @c4);

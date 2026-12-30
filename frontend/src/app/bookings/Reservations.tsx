@@ -37,7 +37,8 @@ import { later } from '../ui/later';
 import { MenuButton } from '../ui/Menu';
 import { PageHeader } from '../ui/PageHeader';
 import { PersonName } from '../people/PersonName';
-import { personRef } from '../people/refs';
+import { nameOnly, refsOfClaim } from './tied';
+import { WhoseBooking } from './WhoseBooking';
 
 /* 2026-10-29 — das JSON-Fach kommt erst, wenn man es öffnet (Beschreibung und Plan sind nicht klein). */
 const BookingsJsonDialog = later(() => import('./BookingsJsonDialog').then((m) => m.BookingsJsonDialog));
@@ -209,12 +210,13 @@ function ResourcePage({ row, all, areas, calendars, onChanged }: {
 }) {
   const t = useT();
   const [claims, setClaims] = useState<readonly OfficeClaim[] | null>(null);
+  const [mayNote, setMayNote] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [jsonOpen, setJsonOpen] = useState(false);
 
   const look = useCallback(async () => {
-    try { setClaims((await loadClaims(row.resourceId)).claims); }
+    try { const got = await loadClaims(row.resourceId); setClaims(got.claims); setMayNote(got.mayNote === true); }
     catch { setClaims([]); }
   }, [row.resourceId]);
 
@@ -271,7 +273,7 @@ function ResourcePage({ row, all, areas, calendars, onChanged }: {
             {[...groups.values()].map((group) => (
               <li className="wk-person" key={group[0].groupId}>
                 <span className="wk-person-who">
-                  <strong><PersonName refs={personRef('person', group[0].roleId)} hint={{ name: group[0].name }}>{group[0].name ?? t('bookings.view.noName')}</PersonName></strong>
+                  <strong><PersonName refs={refsOfClaim(group[0])} hint={{ name: group[0].name }}>{group[0].name ?? t('bookings.view.noName')}</PersonName></strong>
                 </span>
 
                 <span className="wk-person-can">
@@ -309,7 +311,8 @@ function ResourcePage({ row, all, areas, calendars, onChanged }: {
               <li className="wk-person" key={c.claimId}>
                 <span className="wk-person-who">
                   <strong>{when(c, row, t)}</strong>
-                  {c.name !== null && <PersonName refs={personRef('person', c.roleId)} hint={{ name: c.name }}>{c.name}</PersonName>}
+                  {c.name !== null && <PersonName refs={refsOfClaim(c)} hint={{ name: c.name }}>{c.name}</PersonName>}
+                  {mayNote && nameOnly(c) && c.status !== 'declined' && <WhoseBooking claim={c} onDone={() => void look()} />}
                 </span>
 
                 <span className="wk-person-can">

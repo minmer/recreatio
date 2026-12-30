@@ -94,7 +94,8 @@
     "mine": "Moje notatki i powiązania",
     "lastContact": "Ostatni kontakt",
     "contact": "Kontakt",
-    "appointments": "Terminy"
+    "appointments": "Terminy",
+    "bookings": "Rezerwacje"
   },
   "cameIn": {
     "account": "Z kontem",
@@ -246,7 +247,8 @@
     "appointment": "Termin: {title}",
     "text": "Tekst o tej osobie: {title}",
     "textUntitled": "Tekst bez tytułu",
-    "textStore": "Scriptorium"
+    "textStore": "Scriptorium",
+    "booking": "Rezerwacja: {name}"
   },
   "appointments": {
     "next": "Najbliższe",

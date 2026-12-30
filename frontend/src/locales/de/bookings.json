@@ -616,5 +616,13 @@
     "approvalNone": "Niemand — wer passt, hat ihn",
     "approvalOffice": "Das Büro — jede Anfrage einzeln",
     "create": "Anlegen"
+  },
+  "whose": {
+    "ask": "Wessen Buchung ist das?",
+    "search": "In deinen Personen suchen",
+    "nobody": "In deiner Liste gibt es niemanden mit diesem Namen.",
+    "undo": "Nicht diese Person",
+    "byHand": "vom Büro vermerkt",
+    "says": "Nur ein Vermerk für dich: Die Buchung steht dann im Fenster dieser Person. Die Person selbst bekommt keinen Zugang dazu."
   }
 }

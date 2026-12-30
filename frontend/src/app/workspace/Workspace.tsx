@@ -69,6 +69,7 @@ const ContactsApp = lazy(() => import('../phone/ContactsApp'));
 const LampsApp = lazy(() => import('../lamps/LampsApp'));
 /* 0129–0131 — Sprawy: Meldungen (der Betreiber), eigene gesperrte Inhalte, Bitten um einen Platz in einer Liste. */
 /* 0137 — Wspólnoty: die geführte Einrichtung, die Struktur (React Flow) — erst, wenn man sie öffnet. */
+const OlderPages = lazy(() => import('../pages/doc/TurnView').then((m) => ({ default: m.OlderPages })));
 const OrbisHome = lazy(() => import('../orbis/ui/OrbisHome'));
 const Communities = lazy(() => import('../communities/Communities').then((m) => ({ default: m.Communities })));
 const SprawyView = lazy(() => import('../reports/Sprawy').then((m) => ({ default: m.SprawyView })));
@@ -477,6 +478,7 @@ function Pages({ desk, who, trail, onClaimed }: {
           onChanged={onClaimed}
         />
         )}
+        <Suspense fallback={null}><OlderPages /></Suspense>
         </>
       )}
 

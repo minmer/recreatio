@@ -4,7 +4,7 @@ The questions stand with pictures and samples in [entscheidungen.html](entscheid
 
 **1 The look.** Done 2026-12-30: "Trail" stays, quieter (R15).
 
-**2 Existing pages.** The tool exists (`pages/doc/docCopy.ts`): a copy as a draft only the author sees. Missing for "one after the other": an exchange of address between draft and old page in one press, with the way back (both pages keep their content; only `slug` changes places). Check: the old address shows the new page, forms keep one list of answers, the old page can be put back.
+**2 Existing pages.** Built 2026-12-30 (DECISIONS.md R18): the page changes over in place, with one press back.
 
 **3 Files of limited pages.** Medium effort, no data is changed, old apps go on working. The plan lies on the owner's computer: `documentation/common-goal/open-gaps-2026-12-29.md`.
 
@@ -16,9 +16,9 @@ The questions stand with pictures and samples in [entscheidungen.html](entscheid
 
 **7 The earlier worlds.** The transfer exists (Orbis, import page, trial run and undo). Missing: a list of all earlier worlds with their state (not yet, transferred, put aside) in Lexicon → earlier worlds, and hiding the menu entry when the list is empty. Learners' progress goes along as it does today in the transfer.
 
-**8 One tool for things that move.** Stays: nothing. *Two run out:* take `layers` and `physics` out of `pages/doc/DocAdd.tsx` and `pageParts` offers; players stay. *One tool:* own order with a concept first: one stage (`ui/stage/`), one sequence of steps, one set of handles; the documents of `pages/motion`, `pages/presentation`, `pages/slides`, `lab/` are read by it and written back in their own form until all are moved.
+**8 One tool for things that move.** Concept in [CONCEPT-MOTION.md](CONCEPT-MOTION.md) with a sample to try; nothing is built before the owner's yes.
 
-**9 One person.** `people/`: a section "Bookings" that shows only bookings tied to the person (account, link, or chosen by hand in the office), with the same right as the bookings view. No matching by name. A button "belongs to this person" in the booking for the office. Intentions stay in the Mass book.
+**9 One person.** a: built 2026-12-30 (R19); noting by hand waits for migration 0169. b: concept in [CONCEPT-SIGNUPS.md](CONCEPT-SIGNUPS.md), nothing built.
 
 **10 The names.** Done 2026-12-30: the Latin names stand alone, an empty part explains itself (R16).
 

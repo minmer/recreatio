@@ -8,7 +8,7 @@ import { forgetOnLeaving } from '../core/leaving';
 import { call } from '../core/session';
 import { onService, type PersonRef } from './refs';
 
-export type WhereThing = 'seat' | 'member' | 'entry' | 'chat' | 'learn';
+export type WhereThing = 'seat' | 'member' | 'entry' | 'chat' | 'learn' | 'booking';
 
 /**
  * Eine Stelle. `locked`: „hier ist etwas — nicht für Dich geöffnet" — ohne Kennung, ohne Ort, eine je Art (R5).
@@ -25,6 +25,9 @@ export interface WhereItem {
   at: string | null;
   revoked: boolean;
   locked: boolean;
+  /** Only a booking: what was booked, and until when. */
+  name: string | null;
+  until: string | null;
   ref: PersonRef;
 }
 
@@ -39,9 +42,11 @@ interface WireItem {
   at?: string | null;
   revoked?: boolean;
   locked?: boolean;
+  name?: string | null;
+  until?: string | null;
 }
 
-const THINGS: ReadonlySet<string> = new Set(['seat', 'member', 'entry', 'chat', 'learn']);
+const THINGS: ReadonlySet<string> = new Set(['seat', 'member', 'entry', 'chat', 'learn', 'booking']);
 
 /** Aus der Antwort des Dienstes — was diese Fassung nicht kennt, fällt weg. */
 export function whereItemsOf(ref: PersonRef, wire: unknown): WhereItem[] {
@@ -61,6 +66,8 @@ export function whereItemsOf(ref: PersonRef, wire: unknown): WhereItem[] {
       at: raw.at ?? null,
       revoked: raw.revoked === true,
       locked: raw.locked === true,
+      name: raw.name ?? null,
+      until: raw.until ?? null,
       ref
     });
   }

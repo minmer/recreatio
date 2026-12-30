@@ -34,7 +34,8 @@ public static partial class Bookings
     /// <summary>0097 — die Namen versiegelt: der des Platzes (<c>Seat*</c>) und der am Anspruch (<c>Row.Holder*</c>).</summary>
     private sealed record Held(
         ClaimRow Row, DateTimeOffset? RegisteredAt, bool ByOffice, bool WithLink,
-        byte[]? SeatSealed = null, int? SeatEpoch = null, Guid? SeatArea = null);
+        byte[]? SeatSealed = null, int? SeatEpoch = null, Guid? SeatArea = null,
+        Guid? NotedSeat = null, Guid? NotedRole = null);
 
     /// <summary>
     /// WER HÄLT WAS an einem Ding — lebende Ansprüche (wartend oder bestätigt),
@@ -46,6 +47,7 @@ public static partial class Bookings
         CancellationToken ct)
     {
         var held = new List<Held>();
+        var notes = await NotesAsync(connection, resourceId, ct);
 
         await using var cmd = new SqlCommand($"""
             SELECT {string.Join(", ", ClaimColumns.Split(',').Select(c => "c." + c.Trim()))},
@@ -70,13 +72,14 @@ public static partial class Bookings
         while (await reader.ReadAsync(ct))
         {
             var row = ReadClaim(reader);
+            var noted = notes.GetValueOrDefault(row.Id);
             held.Add(new Held(
                 row,
                 reader.IsDBNull(23) ? null : reader.GetDateTimeOffset(23),
                 !reader.IsDBNull(22) && reader.GetBoolean(22),
                 row.AccessId is not null,
                 reader.IsDBNull(24) ? null : (byte[])reader[24], Names.Int(reader, 25),
-                reader.IsDBNull(26) ? null : reader.GetGuid(26)));
+                reader.IsDBNull(26) ? null : reader.GetGuid(26), noted.Seat, noted.Role));
         }
 
         return held;
@@ -107,6 +110,8 @@ public static partial class Bookings
         byOffice = one.ByOffice,
         withLink = one.WithLink,
         seatId = one.Row.AccessId is null ? null : Ids.ToText(one.Row.AccessId.Value),
+        notedSeatId = one.NotedSeat is { } seat ? Ids.ToText(seat) : null,
+        notedRoleId = one.NotedRole is { } role ? Ids.ToText(role) : null,
         itemId = one.Row.ItemId is null ? null : Ids.ToText(one.Row.ItemId.Value),
         occurrenceAt = one.Row.OccurrenceAt
     };
@@ -202,7 +207,8 @@ public static partial class Bookings
                 reserveAreaId = row.ReserveAreaId is null ? null : Ids.ToText(row.ReserveAreaId.Value),
                 bookableDefault = row.BookableDefault,
                 minPersons = row.MinPersons,
-                mayDecide
+                mayDecide,
+                mayNote = mayDecide && await NotesReadyAsync(connection, ct)
             });
 
             if (row.Mode == "offered")

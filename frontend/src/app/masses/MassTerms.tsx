@@ -16,7 +16,7 @@ import { askText } from '../ui/dialogs';
 import { type OfficeMass, loadOffice } from './mass';
 import { WINDOW_DAYS } from './officeDays';
 import { PersonName } from '../people/PersonName';
-import { personRef } from '../people/refs';
+import { refsOfClaim } from '../bookings/tied';
 
 /* -- Termine, die man sich nehmen kann ------------------------------------- */
 
@@ -222,7 +222,7 @@ export function Appointments({ calendar, from }: { calendar: CalendarRow; from: 
                     <span className="wk-slot-people">
                       {here.map((c) => (
                         <span className={c.hosting ? 'wk-tag wk-tag-open' : 'wk-tag'} key={c.claimId}>
-                          <PersonName refs={personRef('person', c.roleId)} hint={{ name: c.name }}>{nameOf(c)}</PersonName>
+                          <PersonName refs={refsOfClaim(c)} hint={{ name: c.name }}>{nameOf(c)}</PersonName>
                           {c.hosting && ` · ${c.hostPending === true ? t('masses.terms.firstDecides') : t('masses.terms.host')}`}
                           {c.byOffice === true && ` · ${c.withLink === true ? t('masses.terms.addedTag') : t('masses.terms.addedNoLink')}`}
                           {c.status === 'pending' && ` · ${c.awaits === 'host' ? t('masses.terms.asksHost') : t('masses.terms.waits')}`}

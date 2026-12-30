@@ -8,7 +8,7 @@
  * Pure: no React, no kinds — the reader, the editor, the JSON and the check all use it.
  */
 
-import { BREAKPOINTS, byReadingOrder, fullWidth, langOfLayout, type Layout } from '../layout';
+import { BREAKPOINTS, byReadingOrder, fullWidth, type Layout } from '../layout';
 import type { DraftPart } from '../page';
 
 export const DOC_LIMIT = 60;
@@ -41,7 +41,7 @@ export function stack(parts: readonly DraftPart[]): DraftPart[] {
 /** Take the mark away: the same parts as a page of modules. */
 export const unmark = (parts: readonly DraftPart[]): DraftPart[] =>
   parts.map((part) => {
-    const { doc: _was, ...layout } = part.layout;
+    const { doc: _doc, was: _was, ...layout } = part.layout;
     return { ...part, layout };
   });
 
@@ -145,24 +145,6 @@ export function rowsOfDoc<T extends Pick<DraftPart, 'kind' | 'config'>>(parts: r
   }
   return out;
 }
-
-/* -- A copy ---------------------------------------------------------------------------------------- */
-
-/**
- * The parts of a page for another page. Everything gets its own content, so that writing in the copy never changes the original — except a
- * form: its questions and answers hang on the module, and there is one form, not two.
- */
-export const copyParts = (parts: readonly DraftPart[], id: () => string): DraftPart[] =>
-  stack(docOrder(parts).map((part) => ({
-    ...part,
-    id: id(),
-    moduleId: part.kind === 'form' ? part.moduleId ?? part.id : null,
-    layout: langOfLayout(part.layout) === null ? { doc: 1 } : { doc: 1, lang: langOfLayout(part.layout)! },
-    config: { ...part.config }
-  })));
-
-/** Kinds that show themselves only to the office or to somebody with a personal link: a copy as a public page has no use for them. */
-export const PERSONAL: ReadonlySet<string> = new Set(['entry-list', 'entry-panel', 'seat-submission', 'seat-shared', 'seat-steps', 'seat-tasks', 'seat-chat', 'seat-learn']);
 
 /** The part of a page made by one act: a new id, the mark. */
 export const newPart = (id: string, kind: string, config: Record<string, string>, moduleId: string | null = null): DraftPart =>

@@ -297,22 +297,43 @@
     "open": "Opublikuj",
     "opened": "Strona jest opublikowana. Teraz każdy może ją przeczytać."
   },
-  "copy": {
-    "address": "Adres kopii",
-    "says": "Jest teraz prostsza forma: strona jako jeden tekst, w którym piszesz bezpośrednio. Możesz ją wypróbować na kopii. Ta strona zostaje taka, jaka jest.",
-    "go": "Zrób kopię w nowej formie",
-    "busy": "Kopiowanie …",
-    "done": "To jest kopia. Widzisz ją tylko ty.",
-    "doneLeft": {
-      "one": "To jest kopia. Widzisz ją tylko ty. Bez {count} rzeczy, którą widzą tylko niektórzy.",
-      "few": "To jest kopia. Widzisz ją tylko ty. Bez {count} rzeczy, które widzą tylko niektórzy.",
-      "many": "To jest kopia. Widzisz ją tylko ty. Bez {count} rzeczy, które widzą tylko niektórzy.",
-      "other": "To jest kopia. Widzisz ją tylko ty. Bez {count} rzeczy, które widzą tylko niektórzy."
+  "turn": {
+    "label": "Ta strona w nowej formie.",
+    "only": "Widzisz to tylko ty i nic jeszcze się nie zmieniło. Adres, menu, linki i formularze z odpowiedziami zostają.",
+    "was": {
+      "whole": "Są tu też pozostałe rzeczy ze strony.",
+      "slides": "Slajdy stoją jeden pod drugim, bez swoich teł i przejść.",
+      "presentation": "Ze scen powstaje tekst do czytania, bez kroków i kamery."
     },
-    "saveFirst": "Najpierw zapisz zmiany.",
-    "sealed": "Zapieczętowanej strony nie da się skopiować: jej pliki otwierają się tylko tutaj.",
-    "notYours": "Stronę może skopiować tylko ten, kto prowadzi jej adres.",
-    "slug": "nowa"
+    "problem": {
+      "empty": "Ta strona jest jeszcze pusta.",
+      "tooBig": "Tej strony nie da się przestawić: przy jednej z jej rzeczy zapisano za dużo o jej miejscu."
+    },
+    "take": "Przyjmij",
+    "leave": "Zostaw, jak jest",
+    "busy": "Chwileczkę …",
+    "done": "Strona ma teraz nową formę.",
+    "back": "Wróć do starej formy",
+    "isBack": "Strona wygląda znów jak wcześniej.",
+    "says": "Jest teraz prostsza forma: strona jako jeden tekst, w którym piszesz bezpośrednio. Zobacz w niej tę stronę. Nic się nie zmieni, dopóki tego nie potwierdzisz.",
+    "see": "Zobacz w nowej formie",
+    "saveFirst": "Najpierw zapisz zmiany, potem zobaczysz stronę w nowej formie.",
+    "backSays": "Ta strona miała wcześniej starszą formę. To, co od tego czasu napisano, zostaje; dodane rzeczy staną na końcu.",
+    "list": {
+      "title": "Strony w starszej formie",
+      "says": "Oglądaj jedną po drugiej. Każda strona zmieni się dopiero, gdy to potwierdzisz.",
+      "left": {
+        "one": "Sprawdzam, została {count} strona …",
+        "few": "Sprawdzam, zostały {count} strony …",
+        "many": "Sprawdzam, zostało {count} stron …",
+        "other": "Sprawdzam, zostało {count} strony …"
+      },
+      "none": "Żadna strona nie ma już starszej formy.",
+      "turned": "Przestawione, z drogą powrotną",
+      "open": "Otwórz",
+      "closed": "Nie da się otworzyć",
+      "closedSays": "Te strony są zapieczętowane i to urządzenie nie ma do nich klucza albo nie udało się ich pobrać. Otwórz je tam, gdzie możesz je przeczytać."
+    }
   },
   "json": {
     "line": "Strona staje się dokumentem: jedna rzecz pod drugą.",
