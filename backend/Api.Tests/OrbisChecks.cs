@@ -36,6 +36,7 @@ internal static class OrbisChecks
         void check(bool ok, string what) { given(ok, what); count++; }
 
         Pure(check);
+        Rule(check);
 
         var connection = Phase0Db.Connection("OrbisChecks");
         if (connection is null) { Console.WriteLine($"OrbisChecks: {count} checks passed (no database)."); return; }
@@ -95,6 +96,30 @@ internal static class OrbisChecks
         check(ai.Split("kind IN ({await PartKindsAsync(connection, tx, ct)})").Length == 4 && ai.Split("kind IN (").Length == 4
             && ai.Contains("\"N'books', N'writing', N'knowledge', N'liturgy', N'studio'\" + (await Schema.ReviewAsync(connection, ct, tx) ? \", N'orbis'\" : \"\")", StringComparison.Ordinal),
             "AI: every list of an area's collections names its kinds, from one closed list (a new kind does not slip in)");
+    }
+
+    /// <summary>2026-12-30 — which layers a link or a place opens (Library.OrbisGate.cs), without a database.</summary>
+    private static void Rule(Action<bool, string> check)
+    {
+        Guid klass = Guid.NewGuid(), home = Guid.NewGuid(), world = Guid.NewGuid(), layer = Guid.NewGuid(), other = Guid.NewGuid(), pupils = Guid.NewGuid(), friends = Guid.NewGuid();
+        string Base(Guid id) => $"base-{Ids.ToText(id)}";
+        string Layer(Guid top, Guid low) => $"layer-{Ids.ToText(top)}-{Ids.ToText(low)}";
+        var keys = new (Guid, string, Guid?)[] { (klass, Base(world), world), (klass, Layer(world, layer), null), (klass, Layer(other, other), null), (klass, "layer-x", null), (klass, "layer-" + new string('z', 73), null) };
+        var attached = Library.ReadAttached(keys);
+        check(attached.Count == 2 && attached.Contains(new(klass, world)) && attached.Contains(new(klass, layer)), "attached: a world and the layers said to lie beneath it; a layer of a world that is not attached, or an unreadable line, says nothing");
+        check(Library.ReadAttached([(klass, "base", world)]).Count == 1, "attached: the one base of a course (0135) counts too");
+
+        var homes = new Dictionary<Guid, Guid> { [world] = home, [layer] = home };
+        Library.Way[] pupil = [new(pupils, klass, false), new(pupils, home, false)];
+        bool Opens(Library.Way[] ways, Guid library, Guid at, bool open = false) => Library.OpensLayer(ways, attached, homes, library, at, open);
+        check(Opens(pupil, world, home) && Opens(pupil, layer, home) && !Opens(pupil, other, home), "rule: a class opens what is attached to it and what lies beneath, nothing else of that area");
+        check(!Opens(pupil, other, klass) && !Opens([new(null, klass, false)], other, klass), "rule: also in its own area only what is attached");
+        check(Opens([new(friends, home, false)], other, home), "rule: a link of the group itself opens the layers of the group");
+        check(Opens([.. pupil, new(friends, home, false)], other, home), "rule: both ways together open both");
+        check(Opens([.. pupil, new(friends, home, true)], other, home), "rule: who writes in an area reads all of it");
+        check(!Opens([new(friends, klass, false)], world, home) && Opens([new(friends, klass, false)], world, home, true) && !Opens([new(friends, klass, false)], other, home, true),
+            "rule: attaching gives nothing in an area the role does not reach, unless everybody reads the world");
+        check(!Opens([], world, home, true), "rule: nobody, nothing");
     }
 
     private static string PathOf(string path, [CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "Api", path);
@@ -282,11 +307,14 @@ internal static class OrbisChecks
                     DELETE FROM app.ai_access_part WHERE access_id IN (SELECT id FROM app.ai_access WHERE area_id = @area);
                     DELETE FROM app.ai_access WHERE area_id = @area;
                     DELETE FROM app.learn_batch WHERE library_id IN (SELECT id FROM #l) OR area_id = @area;
-                    DELETE FROM app.learn_due WHERE library_id IN (SELECT id FROM #l);
+                    DELETE FROM app.learn_due WHERE library_id IN (SELECT id FROM #l) OR holder_access_id IN (SELECT id FROM app.access WHERE area_id = @area);
                     DELETE FROM app.library_file WHERE library_id IN (SELECT id FROM #l);
                     DELETE v FROM app.library_entry_version v JOIN app.library_entry e ON e.id = v.entry_id WHERE e.library_id IN (SELECT id FROM #l);
                     DELETE FROM app.library_entry WHERE library_id IN (SELECT id FROM #l);
                     DELETE FROM app.library WHERE area_id = @area;
+                    DELETE FROM app.area_import_key WHERE area_id = @area;
+                    DELETE r FROM app.access_role r JOIN app.access a ON a.id = r.access_id WHERE a.area_id = @area;
+                    DELETE g FROM app.access_grant g JOIN app.access a ON a.id = g.access_id WHERE a.area_id = @area;
                     DELETE FROM app.access WHERE area_id = @area;
                     """, ("@area", area));
         }
@@ -317,6 +345,7 @@ internal static class OrbisChecks
             await FilesAsync(author, friend, learner, ground.Base, ground.Upper);
             await AnswersAsync(author, friend, learner, ground.Base, ground.Upper, below, above, own);
             await MovesAsync(author, ground.Base, ground.Second, below);
+            await DoorsAsync(author);
             await AiAsync(author, below, ground.Base);
             await EndAsync(author, learner, ground.Base, ground.Second, ground.Upper, above, own);
         }
@@ -526,6 +555,155 @@ internal static class OrbisChecks
                 check(one.Status == 400 && many.Status == 400, "moving: refused, one entry and many, into another layer and into a knowledge base");
             }
             check(await CountAsync("SELECT COUNT(*) FROM app.library_entry WHERE id = @e AND library_id = @l AND version = 1;", ("@e", region), ("@l", ground)) == 1, "moving: the entry is where it was");
+        }
+
+        /// <summary>A place in a group: its own area, and what its role holds (0091).</summary>
+        private async Task<string> PlaceAsync(Guid area, Guid? role)
+        {
+            var seat = Guid.NewGuid();
+            var token = Token.NewSecret();
+            await ExecAsync("""
+                INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, epoch, created_at, seat_key_for_area, origin, status) VALUES (@id, @area, @tok, @b, 1, @now, @b, N'office', N'active');
+                INSERT INTO app.access_grant (access_id, area_id, sealed_blob, epoch, created_at) VALUES (@id, @area, @b, 1, @now);
+                IF @role IS NOT NULL INSERT INTO app.access_role (access_id, role_id, key_sealed, granted_at) VALUES (@id, @role, @b, @now);
+                """, ("@id", seat), ("@area", area), ("@role", (object?)role ?? System.Data.SqlTypes.SqlGuid.Null), ("@tok", SHA256.HashData(Encoding.UTF8.GetBytes(token))), ("@b", Blob), ("@now", now));
+            return token;
+        }
+
+        private async Task<string> LinkAsync(Guid role)
+        {
+            var proof = RandomNumberGenerator.GetBytes(32);
+            await ExecAsync("""
+                INSERT INTO app.invitation (id, role_id, token_sha256, sealed_role_key, created_by_role_id, created_at, expires_at, purpose, max_uses)
+                VALUES (NEWID(), @role, @tok, @b, @role, @now, DATEADD(day, 30, @now), N'area-link', 1000);
+                """, ("@role", role), ("@tok", SHA256.HashData(proof)), ("@b", Blob), ("@now", now));
+            return Base64Url.Encode(proof);
+        }
+
+        private Task RememberAsync(Guid klass, string key, Guid? library) => ExecAsync(
+            "INSERT INTO app.area_import_key (area_id, item_kind, item_key, ref_id, ref_text, updated_at) VALUES (@a, N'library', @k, @r, NULL, @now);",
+            ("@a", klass), ("@k", key), ("@r", (object?)library ?? System.Data.SqlTypes.SqlGuid.Null), ("@now", now));
+
+        private sealed record World(Guid Id, Guid Entry, Guid File);
+        private async Task<World> WorldAsync(Actor who, Guid area)
+        {
+            var id = await MadeAsync(who, area);
+            var entry = Guid.NewGuid();
+            if ((await SaveAsync(who, id, Row(entry, "orbis-world"))).Status != 200) throw new InvalidOperationException("setup: no world entry");
+            if ((await SaveAsync(who, id, Row(entry, "orbis-world", 1))).Status != 200) throw new InvalidOperationException("setup: no second version");
+            return new World(id, entry, (await FileAsync(who, id)).Id);
+        }
+
+        /// <summary>Every way into a world without an account, asked directly: what opens (a report is let through, only nobody here takes it: 409). <paramref name="token"/> a place, <paramref name="link"/> a held link.</summary>
+        private async Task<List<string>> OpenAsync(World world, Guid stores, string? token, string? link)
+        {
+            var open = new List<string>();
+            async Task Ask(string name, Task<Reply> asked) { var got = await asked; if (got.Status == 200 || (name == "report" && got.Status == 409)) open.Add(name); else if (got.Status is not (404 or 401)) open.Add($"{name}:{got.Status}"); }
+            var one = new { ids = new[] { world.Entry.ToString() } };
+            var way = token is null ? "/workspace" : $"/seat/{token}";
+            await Ask("entries", GetAsync($"{way}/library/{world.Id}/entries", null, link));
+            await Ask("light", GetAsync($"{way}/library/{world.Id}/entries?light=1&ids={world.Entry}", null, link));
+            await Ask("pick", PostAsync($"{way}/library/{world.Id}/entries/pick", null, one, link));
+            await Ask("file", GetAsync($"{way}/library/{world.Id}/file/{world.File}", null, link));
+            await Ask("report", PostAsync($"{way}/learn/library/{world.Id}/report", null, new { batchId = Guid.NewGuid().ToString(), kind = "flags", @sealed = Sealed(), keyForArea = Sealed() }, link));
+            if ((await GetAsync($"{way}/libraries", null, link)).Names(world.Id)) open.Add("list");
+            if (token is not null)
+            {
+                await Ask("row", GetAsync($"{way}/library/{world.Id}", null));
+                await Ask("answers", PostAsync($"{way}/learn/batches", null, Answers(world.Id, stores, null)));
+                await Ask("due", PostAsync($"{way}/learn/due", null, new { libraryId = world.Id.ToString(), dueAt = now.AddDays(1), dueCount = 1 }));
+            }
+            else
+            {
+                await Ask("files", GetAsync($"{way}/library/{world.Id}/files", null, link));
+                await Ask("versions", GetAsync($"{way}/library/{world.Id}/entry/{world.Entry}/versions", null, link));
+                await Ask("version", GetAsync($"{way}/library/{world.Id}/entry/{world.Entry}/version/1", null, link));
+                if ((await GetAsync($"/library/where?ids={world.Entry}", null, link)).Names(world.Id)) open.Add("where");
+            }
+            return open;
+        }
+
+        private static readonly string[] AllOfPlace = ["entries", "light", "pick", "file", "report", "list", "row", "answers", "due"];
+        private static readonly string[] AllOfLink = ["entries", "light", "pick", "file", "report", "list", "files", "versions", "version", "where"];
+
+        /// <summary>2026-12-30 (D91) — A LINK OR A PLACE OPENS ONLY THE WORLDS IT WAS MADE FOR: a class with an attached world, its layer, and others around it.</summary>
+        private async Task DoorsAsync(Actor author)
+        {
+            var home = await AreaAsync("worlds");
+            var klass = await AreaAsync("class");
+            var far = await AreaAsync("elsewhere");
+            foreach (var area in new[] { home, klass, far }) await MemberAsync(author.Person, area, "admin");
+            World attached = await WorldAsync(author, home), layer = await WorldAsync(author, home), beside = await WorldAsync(author, home), draft = await WorldAsync(author, klass), foreign = await WorldAsync(author, far);
+            var earlier = await MadeAsync(author, home, "knowledge");
+
+            /* As the console of a teacher does it: the pupils' role reads the class and the area of the world; the code gives this role. */
+            var pupils = await RoleAsync("group");
+            await MemberAsync(pupils, klass, "read");
+            await MemberAsync(pupils, home, "read");
+            var code = await RoleAsync("role");
+            await ExecAsync("INSERT INTO app.role_edge (id, from_role_id, to_role_id, signer_role_id, signature, created_at, edge_kind) VALUES (NEWID(), @a, @b, @a, @s, @now, N'holds');",
+                ("@a", code), ("@b", pupils), ("@s", Blob), ("@now", now));
+            var place = await PlaceAsync(klass, code);
+            var link = await LinkAsync(code);
+            async Task<string> Place(World w) => string.Join(",", await OpenAsync(w, klass, place, null));
+            async Task<string> Link(World w) => string.Join(",", await OpenAsync(w, klass, null, link));
+            string whole = string.Join(",", AllOfPlace), wholeLink = string.Join(",", AllOfLink);
+
+            await RememberAsync(klass, $"base-{Ids.ToText(earlier)}", earlier);
+            check(await Place(attached) == "" && await Link(attached) == "" && await Place(beside) == "" && await Link(beside) == "",
+                "class: only an earlier world is attached, so no world of Orbis opens, neither by a place nor by the code");
+            check((await GetAsync($"/seat/{place}/library/{earlier}", null)).Status == 200 && (await GetAsync($"/workspace/library/{earlier}/entries", null, link)).Status == 200, "class: the earlier world opens as before");
+
+            await RememberAsync(klass, $"base-{Ids.ToText(attached.Id)}", attached.Id);
+            await RememberAsync(klass, $"layer-{Ids.ToText(attached.Id)}-{Ids.ToText(layer.Id)}", null);
+            var got = await Place(attached);
+            check(got == whole, $"class: the attached world opens for a place, with every way it needs ({got})");
+            got = await Link(attached);
+            check(got == wholeLink, $"class: and for the code alone, to read ({got})");
+            check(await Place(layer) == whole && await Link(layer) == wholeLink, "class: the layer beneath it too");
+            foreach (var (world, what) in new[] { (beside, "another world of the same area"), (draft, "a world in the class's own area that nobody attached"), (foreign, "a world of another group") })
+            {
+                got = $"{await Place(world)}|{await Link(world)}";
+                check(got == "|", $"class: {what} opens by no way ({got})");
+            }
+            check((await GetAsync($"/seat/{place}/library/{foreign.Id}", null)).Body == (await GetAsync($"/seat/{place}/library/{Guid.NewGuid()}", null)).Body
+                && (await GetAsync($"/seat/{place}/library/{beside.Id}", null)).Body == (await GetAsync($"/seat/{place}/library/{Guid.NewGuid()}", null)).Body
+                && (await GetAsync($"/workspace/library/{beside.Id}/entries", null, link)).Body == (await GetAsync($"/workspace/library/{Guid.NewGuid()}/entries", null, link)).Body
+                && (await GetAsync($"/library/{beside.Id}/open", null)).Body == (await GetAsync($"/library/{Guid.NewGuid()}/open", null)).Body, "closed: the same answer as for a world that does not exist");
+
+            /* The answers of a place come back to it, and only to it. */
+            var second = await PlaceAsync(klass, code);
+            check((await GetAsync($"/seat/{place}/learn/batches?libraryId={attached.Id}", null)).List("batches").Count == 1 && (await GetAsync($"/seat/{second}/learn/batches", null)).List("batches").Count == 0,
+                "class: two pupils of one class do not see each other's answers");
+
+            /* A link of the group of the worlds itself, and one that belongs to both. */
+            var friends = await RoleAsync("role");
+            await MemberAsync(friends, home, "read");
+            var ours = await LinkAsync(friends);
+            check(string.Join(",", await OpenAsync(beside, home, null, ours)) == wholeLink && (await OpenAsync(draft, home, null, ours)).Count == 0 && (await OpenAsync(foreign, home, null, ours)).Count == 0,
+                "link of a group: the worlds of this group, not those of a class or of another group");
+            check(string.Join(",", await OpenAsync(beside, home, null, $"{link},{ours}")) == wholeLink, "two links in one browser: each opens its own");
+
+            /* The account is as before. */
+            var pupil = await AccountAsync("pupil");
+            await ExecAsync("INSERT INTO app.role_edge (id, from_role_id, to_role_id, signer_role_id, signature, created_at, edge_kind) VALUES (NEWID(), @a, @b, @a, @s, @now, N'holds');",
+                ("@a", pupil.Person), ("@b", pupils), ("@s", Blob), ("@now", now));
+            check((await GetAsync("/workspace/libraries", pupil)).Names(beside.Id) && (await GetAsync($"/workspace/library/{beside.Id}/entries", pupil)).Status == 200, "account: reads the areas its roles read, as before");
+
+            /* A world for everybody, attached: the area of the world never lets the pupils in. */
+            await OpenAreaAsync(far, true);
+            var visitors = await Place(foreign);
+            check(visitors == "report,answers,due", $"public world, not attached: a place may learn with it, but it is not one of its own ({visitors})");
+            await RememberAsync(klass, $"base-{Ids.ToText(foreign.Id)}", foreign.Id);
+            visitors = await Place(foreign);
+            check(visitors == "report,list,row,answers,due", $"public world, attached: it is one of the class's; its content comes by the way for everybody ({visitors})");
+            await OpenAreaAsync(far, false);
+            check(await Place(foreign) == "", "public world, attached and closed again: nothing opens any more");
+
+            /* Taken off the class: closed at once, the layer with it. */
+            await ExecAsync("DELETE FROM app.area_import_key WHERE area_id = @a AND item_key = @k;", ("@a", klass), ("@k", $"base-{Ids.ToText(attached.Id)}"));
+            check(await Place(attached) == "" && await Place(layer) == "" && await Link(attached) == "", "taken off the class: the world and its layer are closed at once");
+            check((await GetAsync($"/seat/{place}/learn/batches?libraryId={attached.Id}", null)).List("batches").Count == 1, "… and what the pupil learned stays theirs");
         }
 
         private async Task AiAsync(Actor author, Guid below, Guid ground)

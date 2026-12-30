@@ -10,18 +10,18 @@ void Check(bool condition, string message)
     if (!condition) throw new InvalidOperationException(message);
     checks++;
 }
-/* CHECKS_ONLY=pages: only the groups about pages, their files and who may open them — a minute instead of all of it. */
+/* CHECKS_ONLY=pages: only the groups about pages, their files and who may open them — a minute instead of all of it. CHECKS_ONLY=orbis: the layers of Orbis, places and classes. */
 if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
 {
-    if (only != "pages") throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\" is known, not \"{only}\".");
-    foreach (var group in new Func<Action<bool, string>, Task>[]
+    if (only is not ("pages" or "orbis")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\" and \"orbis\" are known, not \"{only}\".");
+    foreach (var group in only == "orbis" ? [OrbisChecks.RunAsync, ClassChecks.RunAsync, EntryChecks.RunAsync, SeatKeyChecks.RunAsync, ReviewChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
              {
                  PageBinChecks.RunAsync, PageFileAccessChecks.RunAsync, PageFileSealChecks.RunAsync, PageMarkChecks.RunAsync, EntranceChecks.RunAsync,
                  GroupChecks.RunAsync, WhereChecks.RunAsync, ChangeChecks.RunAsync, TogetherChecks.RunAsync, SessionLinkChecks.RunAsync,
                  CommunityChecks.RunAsync, GroupCreateChecks.RunAsync
              })
         await group(Check);
-    Console.WriteLine($"Passed {checks} checks about pages{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
+    Console.WriteLine($"Passed {checks} checks about {only}{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
     Environment.Exit(failures.Count > 0 ? 1 : 0);
 }
 foreach (var kind in new[] { "area", "group", "direct", "seat" })

@@ -197,7 +197,7 @@ public static partial class Cogita
         {
             /* Ein Platz (ein Mensch ohne Konto, mit seinem Link) liest die Baza, wie er die Seite liest. */
             var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ct);
-            reads = seat is not null && (seat.Value.AreaId == areaId || await Library.SeatReadsAsync(connection, seat.Value.Id, areaId.Value, ct));
+            reads = seat is not null && await Library.SeatPlaysAsync(connection, seat.Value, library, areaId.Value, ct);
         }
         if (areaId is null || !reads)
         {

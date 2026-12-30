@@ -186,6 +186,13 @@ public static partial class Library
             }
         }
 
+        /* 2026-12-30 — a link: of the layers of Orbis only the ones it was made for (Library.OrbisGate.cs). */
+        if (caller.ByLinks && rows.Any(r => r.Kind == OrbisKind))
+        {
+            var orbis = await OrbisOfLinksAsync(connection, caller.RoleIds, ctx.RequestAborted);
+            rows.RemoveAll(r => r.Kind == OrbisKind && !orbis.Opens(r.Id, r.AreaId));
+        }
+
         /* Wo ich schreiben darf — je Bereich einmal gefragt, nicht je Bibliothek. */
         var writes = new Dictionary<Guid, bool>();
         var open = new Dictionary<Guid, bool>();
