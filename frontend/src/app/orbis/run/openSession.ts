@@ -8,11 +8,13 @@ import { holderOfMe, localHolder } from '../../cogita/holders';
 import { t } from '../../core/i18n';
 import type { Ring } from '../../core/keys';
 import { loadMe } from '../../core/me';
-import { whoIsThere, whoNow } from '../../core/session';
+import { sessionNow, whoIsThere, whoNow } from '../../core/session';
 import { loadSeatLibrary } from '../../library/library';
 import { heldSeats } from '../../seats/seatKeep';
 import type { LayerId, Random } from '../core/types';
 import type { Access } from '../store/access';
+import { isNo } from '../store/faults';
+import { orbisFeatures } from '../store/features';
 import { keptComputed } from '../store/kept';
 import { OrbisLearner } from '../store/learner';
 import { visitor } from '../store/place';
@@ -24,7 +26,7 @@ import { mergeWorld } from '../world/stack';
 import { troubleOf } from './desk';
 import { LiveSession } from './live';
 import type { Trouble } from './session';
-import { learnerChosen, linkLearner, type Candidate, type LinkFound } from './whoHere';
+import { linkLearner, type Candidate, type LinkFound } from './whoHere';
 
 export interface SessionOptions {
   /** The way to the opened layer, if known already. */
@@ -41,32 +43,44 @@ export type SessionOpened = { readonly session: LiveSession } | { readonly troub
 
 /** So long the first picture waits for the goals and the last place written on another device. */
 const DOC_WAIT = 400;
-/** … and so long for the links this browser holds. */
-const LINKS_WAIT = 4000;
+/** … and so long for the links this browser holds. After that somebody is told, so it may be long for a bad network. */
+const LINKS_WAIT = 12_000;
 
 const as = (holder: Holder): LinkFound => ({ one: { holder, name: null } });
 /**
  * As everywhere in Cogita: an account learns as its person. Nobody is signed in: the person of a held link, where the link reads the world or where
  * they have learned already, here or in the earlier world (`from`); by whatever way the world opens. Nobody of all these: a visit, kept in this tab only
  * (`store/place.ts`). Somebody signed in whose account cannot be read now learns in this browser, and it is offered to them later.
+ * A visit ends with the tab, so it begins only where it is CERTAIN that no held link learns here: what was not answered is said (`unsure`).
  */
 export async function learnerHere(ring: Ring | null, access: Pick<Access, 'library' | 'door'>, from: LayerId | null = null, now: number = Date.now()): Promise<LinkFound> {
+  const held = heldSeats().length > 0;
   let signedIn = ring !== null;
   if (ring !== null) {
     const who = whoNow() ?? await whoIsThere().catch(() => null);
     const me = who === null ? null : await loadMe(who).catch(() => null);
     if (me !== null) return as(holderOfMe(me));
-  } else signedIn = (whoNow() ?? await whoIsThere().catch(() => null)) !== null;
+  } else if (whoNow() !== null) signedIn = true;
+  else {
+    const said = await sessionNow();
+    if (!said.reached && held) return { unsure: true };
+    signedIn = said.reached && said.who !== null;
+  }
   const HERE = (): LinkFound => as(signedIn ? localHolder() : visitor());
   /* Signed in, only the account cannot be read now: then nobody is guessed from what was learned; as ever, the link that opens the world. */
-  if (heldSeats().length === 0 || (ring !== null && access.door !== 'seat')) return HERE();
-  const reads = async (token: string): Promise<boolean> => await loadSeatLibrary(token, access.library).catch(() => null) !== null;
+  if (!held || (ring !== null && access.door !== 'seat')) return HERE();
+  const reads = (token: string): Promise<boolean | null> => loadSeatLibrary(token, access.library).then(() => true, (e: unknown) => (isNo(e) ? false : null));
   /* Asked whatever the door is: a class can have a world that everybody reads, and its pupils learn there as themselves. */
   const late = new Promise<null>((done) => { setTimeout(() => { done(null); }, LINKS_WAIT); });
   const found = await Promise.race([linkLearner(access.library, from, reads, now, ring === null).catch(() => null), late]);
-  /* Not found out in time: never quietly into the open place, where somebody has learned with a link before. */
-  if (found === null) return ring === null && learnerChosen(access.library) !== null ? { unsure: true } : HERE();
-  return 'one' in found && found.one === null ? HERE() : found;
+  /* Not found out in time: never quietly into a visit. */
+  if (found === null || 'unsure' in found) return ring === null ? { unsure: true } : HERE();
+  if (!('one' in found) || found.one !== null) return found;
+  if (signedIn) return HERE();
+  /* A service from before the worlds of a class says no to the place of a pupil, although it is theirs: as before it, they learn in this browser. */
+  const features = await orbisFeatures();
+  if (features.orbis) return features.places ? HERE() : as(localHolder());
+  return features.why === 'offline' || features.why === 'refused' ? { unsure: true } : as(localHolder());
 }
 
 export async function openSession(ring: Ring | null, layerId: LayerId, options: SessionOptions = {}): Promise<SessionOpened> {

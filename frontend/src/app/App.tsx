@@ -22,6 +22,7 @@ import {
 } from './routes';
 import { forgetHeld } from './core/leaving';
 import { endVisit, visitThere } from './core/visit';
+import { placesToBring } from './orbis/store/placeNote';
 import { shellSeenHere, useShell } from './cogita/classes/shellChoice';
 import { automatic, resetAhead } from './core/ahead';
 import { callFrom, forgetCopies, openCopies } from './core/copies';
@@ -311,6 +312,12 @@ export function App() {
       if ((await idbKeys('outbox', 'r:')).length > 0) await (await import('./cogita/learn')).flushWaiting();
       /* 2026-12-29 — the waiting answers of Orbis lie under a prefix of their own. */
       if ((await idbKeys('outbox', 'orbis:r:')).length > 0) await (await import('./orbis/store/learner')).flushWaitingOrbis();
+      /* 2026-12-30 — a place was linked with this account here, and what was learned with it has not come along completely. */
+      if (placesToBring().length > 0) {
+        const [{ loadMe }, { bringPlaces }] = await Promise.all([import('./core/me'), import('./orbis/store/placeAlong')]);
+        const me = who == null ? null : await loadMe(who);
+        if (me !== null) await bringPlaces(me);
+      }
     }).catch(() => undefined);
   }, [whoId, cut]);
 

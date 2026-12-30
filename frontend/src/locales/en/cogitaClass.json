@@ -54,6 +54,8 @@
     "loginHint": "At least 3 characters, e.g. anna.k — you sign in with it.",
     "passwordHint": "At least 8 characters. Write it down somewhere safe.",
     "consent": "I want to learn in the class „{name}”, and I agree that the teacher sees my name, my answers and my progress.",
+    "consentWorlds": "I want to learn in the class “{name}”. The teacher sees my name. What I answer in this world, only I see.",
+    "consentBoth": "I want to learn in the class “{name}”. The teacher sees my name. What I answer in the world, only I see. In the knowledge base the teacher also sees my answers and progress.",
     "needGiven": "Write your first name.",
     "needSurname": "Write your last name.",
     "needConsent": "Tick that you agree — without it you cannot join.",

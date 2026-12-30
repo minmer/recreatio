@@ -93,8 +93,13 @@
     "needPerson": "Um diesen Platz dir zuzuordnen, brauchst du eine <b>Person</b> — ein Konto verwahrt nur Zugänge, es ist kein Mensch. Lege sie im Reiter „Rollen“ an.",
     "label": "Dir zuordnen — wen dieser Platz betrifft",
     "person": "Person · {id}",
-    "hint": "Dein Browser versiegelt den Zugang zu diesem Platz für diese Person. Der Dienst ist daran nicht beteiligt — er bekommt einen fertigen Umschlag.",
+    "hint": "Dein Browser versiegelt den Zugang zu diesem Platz für diese Person. Der Dienst ist daran nicht beteiligt — er bekommt einen fertigen Umschlag. Was du mit diesem Platz in Orbis gelernt hast, kommt mit.",
     "binding": "Wird zugeordnet…",
+    "orbis": {
+      "going": "Was du damit in Orbis gelernt hast, kommt gerade mit — lass diese Seite bitte offen.",
+      "came": "Was du damit in Orbis gelernt hast, ist mitgekommen.",
+      "later": "Was du damit in Orbis gelernt hast, ist noch nicht ganz mitgekommen. Es geht weiter, wenn du hier das nächste Mal angemeldet bist. So lange behält es der Platz."
+    },
     "bind": "Zuordnen",
     "ask": "Diese Anmeldung mit dem Konto verbinden, mit dem du angemeldet bist? Dann findest du sie auch ohne Link in deinem Konto. Verbunden wird nur, wenn du es wählst; der Link funktioniert so oder so weiter.",
     "skip": "Nicht jetzt"

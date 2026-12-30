@@ -13,7 +13,7 @@
  *   brought along        what an earlier world left (`carried.ts`) goes the same way as answers and wins
  */
 
-import { holderKey, holderOnly, loadOwnBatches, allPages, openOwn, postBatches, sealBatch, type Holder, type SealedBatch, type StoredBatch } from '../../cogita/learn';
+import { holderKey, holderOnly, loadEverySeatBatch, loadOwnBatches, allPages, openOwn, postBatches, sealBatch, type Holder, type SealedBatch, type StoredBatch } from '../../cogita/learn';
 import { ownPlace, personalArea } from '../../cogita/holders';
 import { seatPlaceFor } from '../../cogita/answersTo';
 import { askSince, keepLearnerCopy, openLearnerCopy, stale } from '../../cogita/learnerCopy';
@@ -26,7 +26,7 @@ import { layerOf } from '../core/ids';
 import type { Answer, LayerId, Win } from '../core/types';
 import { bodies, layerOfQuestion, readAnswer, readBody, readWin, type Body, type Kept, type StoredAnswer, type StoredWin } from './answers';
 import { activeOf, NO_PAST, partsOf, pastOf, readCarried, wholeOnes, type CarriedRecord, type Past, type StoredCarried } from './carried';
-import { Journal, notedHere } from './journal';
+import { Journal, notedHere, notedOf } from './journal';
 import { DEVICE, placeOf, type Place } from './place';
 
 export { bodies, layerOfQuestion, readAnswer, readWin, type StoredAnswer, type StoredWin } from './answers';
@@ -172,6 +172,48 @@ export async function adoptHere(holder: Known, place: Place = DEVICE): Promise<n
   }
   await sendWaiting(holder, GOING);
   return n;
+}
+
+/* -- A place linked with an account -------------------------------------------------------------------------------- */
+
+/**
+ * WHAT A PLACE LEARNED, FOR THE PERSON IT WAS LINKED WITH (`placeAlong.ts`): from the service, and what lies here and was not sent yet. Only what the person
+ * does not have is sealed for them. `whole`: all of it is at the service under their name; else begin again later. `layers`: the collections it is about.
+ */
+export async function adoptPlace(seat: Extract<Holder, { kind: 'seat' }>, holder: Extract<Holder, { kind: 'role' }>): Promise<{ readonly layers: LayerId[]; readonly whole: boolean }> {
+  const by = new Map<LayerId, Fresh>(), docs = new Set<LayerId>();
+  const add = (library: LayerId, kept: Kept): void => {
+    const had = by.get(library) ?? { answers: [], wins: [], carried: [] };
+    by.set(library, {
+      answers: union(had.answers, usable(kept.answers, readAnswer)), wins: union(had.wins, usable(kept.wins, readWin)), carried: union(had.carried, pastHere(kept, library))
+    });
+  };
+  const open = async (batch: StoredBatch): Promise<void> => {
+    const raw = await openOwn(seat, batch), kept = readBody(raw), library = batch.libraryId.toLowerCase();
+    if (kept === null) return;
+    if (batch.kind === 'values') docs.add(library); else add(library, kept);
+  };
+  const { complete } = await allPages((after) => loadEverySeatBatch(seat.token, after, ['answers', 'values']), async (batches) => { for (const batch of batches) await open(batch); });
+  for (const batch of await waitingOf(seat)) await open(asStored(batch));
+  for (const library of await notedOf(seat)) add(library.toLowerCase(), await new Journal(seat).read(library));
+
+  const layers = [...new Set([...by.keys(), ...docs])];
+  if (layers.length === 0) return { layers, whole: complete };
+  const areaId = await ownArea(holder, true);
+  if (areaId === null) return { layers, whole: false };
+  let whole = complete;
+  for (const [library, all] of by) {
+    const mine = new Set<string>();
+    const know = async (batch: StoredBatch): Promise<void> => { const kept = readBody(await openOwn(holder, batch)); if (kept !== null) for (const id of idsOf(kept)) mine.add(id); };
+    const had = await allPages((after) => loadOwnBatches(holder, library, null, after, ['answers']), async (batches) => { for (const batch of batches) if (batch.kind === 'answers') await know(batch); });
+    if (!had.complete) { whole = false; continue; }
+    for (const batch of await waitingOf(holder)) if (batch.libraryId.toLowerCase() === library) await know(asStored(batch));
+    const missing = <X extends { readonly id: string }>(list: readonly X[]): X[] => list.filter((x) => !mine.has(x.id));
+    for (const body of bodies(missing(all.answers), missing(all.wins), missing(all.carried))) if (!await put(holder, areaId, library, body)) whole = false;
+  }
+  await sendWaiting(holder, GOING);
+  const left = await waitingOf(holder);
+  return { layers, whole: whole && !left.some((batch) => by.has(batch.libraryId.toLowerCase())) };
 }
 
 /* -- Sealing ------------------------------------------------------------------------------------------------------ */

@@ -61,6 +61,12 @@ export class Journal {
   }
 }
 
+/** The collections of which notes of this learner lie here. */
+export async function notedOf(holder: Holder): Promise<LayerId[]> {
+  const whose = `:${holderKey(holder)}:`;
+  return [...new Set((await storeOf(holder).keys(NOTES)).filter((key) => key.includes(whose)).map((key) => key.split(':')[1] ?? ''))].filter((id) => id !== '');
+}
+
 /** Collections and browser learners (without an account) of whom notes lie here. */
 export async function notedHere(place: Place = DEVICE): Promise<{ readonly library: LayerId; readonly id: string }[]> {
   const out = new Map<string, { library: LayerId; id: string }>();

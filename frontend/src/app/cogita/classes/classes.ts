@@ -22,7 +22,7 @@
 
 import { forgetOnLeaving } from '../../core/leaving';
 import { setParent } from '../../communities/communityStore';
-import { AREA_DELETED_EVENT, deleteArea, deletionUnknown, dropFromArea, joinArea, loadAreaDeletion, loadAreas, loadMembers, type AreaDeletionPlan, type AreaRow } from '../../areas/area';
+import { AREA_DELETED_EVENT, deleteArea, deletionUnknown, dropFromArea, giveKeyAlone, joinArea, loadAreaDeletion, loadAreas, loadMembers, type AreaDeletionPlan, type AreaRow } from '../../areas/area';
 import { blockerLines } from '../../areas/areaDeletionText';
 import { baseKey } from '../../areas/courseBases';
 import { loadImportKeys, loadPublicProfile, saveImportKeys, setArchived, type ImportKey } from '../../areas/profile';
@@ -40,7 +40,7 @@ import { personsOf } from '../../roles/roles';
 import { actSigner } from '../../roles/roleAct';
 import {
   attachCandidates, attachPlan, chooseClass, classAim, CLASS_JOIN, CLASS_STUDENTS, classesIn, groupLearnLink, joinedSince, leadRoleOf,
-  layersKey, learnersRole, learnsIn, letInKey, worldKey, worldsIn, type AttachFacts, type ClassOf, type GroupDocLike
+  layersKey, learnersRole, learnsIn, worldKey, worldsIn, type AttachFacts, type ClassOf, type GroupDocLike
 } from './classModel';
 import { openedLibraryNames } from '../../library/library';
 import { loadSeats } from '../../seats/seat';
@@ -52,6 +52,8 @@ interface ClassBase {
   readonly name: string;
   /** 2026-12-30 — a world of Orbis (`attachWorld`): its layers from the bottom up, itself among them. */
   readonly layers?: readonly WorldLayer[];
+  /** … and the groups of these layers whose key the class needs. */
+  readonly keysOf?: readonly string[];
 }
 
 /* -- Wer darf --------------------------------------------------------------------------------------------------------- */
@@ -318,7 +320,8 @@ export type AttachStage = 'base' | 'letIn' | 'intake' | 'link';
  * Dokument einer Gruppe), und ihre Schlüssel bleiben.
  */
 export async function attachBase(me: Me, base: ClassBase, areaId: string, stage: (s: AttachStage) => void = () => undefined): Promise<{ readonly klass: ClassOf; readonly url: string | null }> {
-  const opening = base.layers?.[base.layers.length - 1]?.open === true ? 'public' as const : await classOpening(me, base);
+  /* With a world nobody becomes a member there: `keysOf`. */
+  const opening = base.layers !== undefined ? 'public' as const : await classOpening(me, base);
   if (opening === null) throw new WorkspaceError(t('cogitaClass.err.cannotShare'));
   /* Der jetzige Bund — der der Ansicht kennt die Rollen einer eben angelegten Gruppe noch nicht. */
   forgetKeys();
@@ -340,7 +343,7 @@ export async function attachBase(me: Me, base: ClassBase, areaId: string, stage:
   const groupRow = rowOf(groupLearnLink(stored));
   const intake = await loadIntake(areaId).then((i) => i, () => null);
   const facts: AttachFacts = {
-    areaId, libraryId: base.libraryId, ...(base.layers === undefined ? {} : { world: true }), baseAreaId: base.areaId, opening, keys, learns, lead, personId: me.person.id,
+    areaId, libraryId: base.libraryId, ...(base.layers === undefined ? {} : { world: true, keysOf: base.keysOf ?? [] }), baseAreaId: base.areaId, opening, keys, learns, lead, personId: me.person.id,
     inBaseArea: opening === 'share' && base.areaId.toLowerCase() !== areaId.toLowerCase()
       ? (await loadMembers(base.areaId)).members.map((m) => m.roleId) : [],
     intake: intake === null ? null : { sealedFor: intake.sealedForRoleId, holders: (await loadIntakeHolders(areaId)).map((h) => h.roleId) },
@@ -353,7 +356,10 @@ export async function attachBase(me: Me, base: ClassBase, areaId: string, stage:
   let url: string | null = null;
   let joinId = codeId;
   for (const step of attachPlan(facts)) {
-    if (step.kind === 'remember') {
+    if (step.kind === 'keyAlone') {
+      stage('letIn');
+      await openWorldsFor(ring, areaId, [step.roleId], [step.areaId]);
+    } else if (step.kind === 'remember') {
       stage('base');
       /* Wie jede Klasse (P&G Paket 1: ohne den Namen der Baza — die Listen öffnen ihn selbst). */
       await saveImportKeys(areaId, [base.layers !== undefined ? { kind: 'library', key: worldKey(base.libraryId), refId: null, refText: null } : { kind: 'library', key: baseKey(base.libraryId), refId: base.libraryId, refText: null }]);
@@ -398,33 +404,27 @@ export async function attachBase(me: Me, base: ClassBase, areaId: string, stage:
 
 /**
  * 2026-12-30 — A WORLD OF ORBIS FOR A CLASS, the same way as a base (`attachBase`), and beside it: the class says which layers lie beneath the world, and
- * its pupils and teachers read the areas of these layers as well. A layer in an area that can neither be shared nor is public: refused before anything
- * is written, since the world would lack its ground. Doing it again brings the class up to date with a world that lies on other layers now.
+ * its pupils and teachers get the key of the groups of these layers, and nothing else there (`giveKeyAlone`). A layer in a group that can neither be
+ * shared nor is public: refused before anything is written, since the world would lack its ground. Doing it again brings the class up to date with a
+ * world that lies on other layers now.
  */
 export async function attachWorld(me: Me, world: { readonly libraryId: string; readonly name: string }, areaId: string, stage: (s: AttachStage) => void = () => undefined): Promise<{ readonly url: string | null }> {
   const layers = await layersOfWorld(me.ring, world.libraryId);
-  const top = layers[layers.length - 1]!;
-  const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
-  const others = [...new Set(layers.map((l) => l.areaId.toLowerCase()))].filter((a) => !same(a, top.areaId) && !same(a, areaId));
-  const open = await Promise.all(others.map((a) => (layers.some((l) => l.open && same(l.areaId, a)) ? 'public' as const : classOpening(me, { libraryId: '', areaId: a, name: '' }))));
-  if (open.some((o) => o === null)) throw new WorkspaceError(t('cogitaClass.err.cannotShareLayers'));
-  const { klass, url } = await attachBase(me, { ...world, areaId: top.areaId, layers }, areaId, stage);
-
-  stage('letIn');
-  const ring = (await ringHere()) ?? me.ring;
-  const lead = leadRoleOf((await groupDoc(ring, areaId, true))?.stored ?? null);
-  for (const [i, there] of others.entries()) {
-    if (open[i] !== 'share') continue;
-    const inside = (await loadMembers(there)).members.map((m) => m.roleId.toLowerCase());
-    for (const role of new Set([klass.studentsRoleId, lead])) if (role !== null && !inside.includes(role.toLowerCase())) await letInto(ring, there, areaId, role);
+  const top = layers[layers.length - 1]!.areaId;
+  const keysOf: string[] = [];
+  for (const there of closedAreas(layers, areaId)) {
+    const opening = await classOpening(me, { libraryId: '', areaId: there, name: '' });
+    if (opening === null) throw new WorkspaceError(t(there === top.toLowerCase() ? 'cogitaClass.err.cannotShare' : 'cogitaClass.err.cannotShareLayers'));
+    if (opening === 'share') keysOf.push(there);
   }
+  const { url } = await attachBase(me, { ...world, areaId: top, layers, keysOf }, areaId, stage);
   await rememberLayers(areaId, world.libraryId, layers);
   forgetKeys();
   forgetClasses();
   return { url };
 }
 
-/** `open`: it was read here as everybody reads it, so nobody has to be let in. */
+/** `open`: it was read here as everybody reads it, so nobody needs a key. */
 export interface WorldLayer { readonly libraryId: string; readonly areaId: string; readonly open: boolean }
 /** The layers of a world from the bottom up, itself last. All of them must open: whoever cannot read the ground cannot give it to a class. */
 export async function layersOfWorld(ring: Ring | null, world: string): Promise<WorldLayer[]> {
@@ -434,20 +434,31 @@ export async function layersOfWorld(ring: Ring | null, world: string): Promise<W
   return opened.stack.layers.map((l) => ({ libraryId: l.library, areaId: l.access.areaId, open: l.access.door === 'visitor' }));
 }
 
-/** Which layers lie beneath a world, and into which areas its class was let. Lines of an earlier state of the world go. */
+/** The groups these layers lie in, apart from the one of the class and from those that were read as everybody reads them. */
+export const closedAreas = (layers: readonly WorldLayer[], areaId: string): string[] =>
+  [...new Set(layers.map((l) => l.areaId.toLowerCase()))].filter((a) => a !== areaId.toLowerCase() && !layers.some((l) => l.open && l.areaId.toLowerCase() === a));
+
+/** The key alone of these groups for roles of a class (`giveKeyAlone`). Given twice it is the same. */
+export async function openWorldsFor(ring: Ring, groupAreaId: string, roles: readonly string[], areas: readonly string[]): Promise<void> {
+  for (const there of areas) {
+    const issuer = await issuerIn(ring, there);
+    if (issuer === null) throw new WorkspaceError(t('cogitaClass.err.cannotShare'));
+    for (const roleId of roles) await giveKeyAlone(ring, there, { id: roleId, wrapPublicKey: await wrapKeyOf(ring, groupAreaId, roleId) }, issuer);
+  }
+}
+
+/** Which layers lie beneath a world. Lines of an earlier state of the world go. */
 export async function rememberLayers(areaId: string, world: string, layers: readonly WorldLayer[]): Promise<void> {
   const start = layersKey(world), wanted = new Set(layers.slice(0, -1).map((l) => start + l.libraryId.toLowerCase()));
-  const areas = layers.map((l) => l.areaId.toLowerCase()).filter((a) => a !== areaId.toLowerCase());
   const { keys } = await loadImportKeys(areaId);
   await saveImportKeys(areaId, [
     { kind: 'library', key: worldKey(world), refId: null, refText: null },
     ...[...wanted].map((key) => ({ kind: 'library' as const, key, refId: null, refText: null })),
-    ...[...new Set(areas.map(letInKey))].map((key) => ({ kind: 'library' as const, key, refId: null, refText: null })),
     ...keys.filter((k) => k.kind === 'library' && k.key.toLowerCase().startsWith(start) && !wanted.has(k.key.toLowerCase())).map((k) => ({ kind: 'library' as const, key: k.key, remove: true }))
   ]);
 }
 
-/** Taken off the class: a place opens it no more, at once. What the pupils learned stays theirs. Their role stays where it was let in, and opens no world there. */
+/** Taken off the class: its pupils open it no more, at once. What they learned stays theirs. The key stays with their role, and nothing opens with it. */
 export async function detachWorld(areaId: string, world: string): Promise<void> {
   const { keys } = await loadImportKeys(areaId);
   await saveImportKeys(areaId, [
@@ -457,15 +468,20 @@ export async function detachWorld(areaId: string, world: string): Promise<void> 
   forgetClasses();
 }
 
-/** Eine Rolle der Gruppe liest den Bereich der Baza — mit ihrem Namen dort, wie in der Gruppe (geht der Name nicht, bleibt sie namenlos). */
-async function letInto(ring: Ring, baseAreaId: string, groupAreaId: string, roleId: string): Promise<void> {
-  const issuer = await issuerIn(ring, baseAreaId);
-  if (issuer === null) throw new WorkspaceError(t('cogitaClass.err.cannotShare'));
+/** Unter welchem Schlüssel für eine Rolle der Gruppe versiegelt wird. */
+async function wrapKeyOf(ring: Ring, groupAreaId: string, roleId: string): Promise<string> {
   const member = (await loadMembers(groupAreaId)).members.find((m) => m.roleId.toLowerCase() === roleId.toLowerCase());
   const known = ring.roleOf(roleId) ?? ring.roleOf(roleId.toLowerCase());
   const wrapPublicKey = member?.wrapPublicKey ?? known?.wrapPublicKey;
   if (wrapPublicKey === undefined) throw new WorkspaceError(t('cogitaClass.err.noStudents'));
-  await joinArea(ring, baseAreaId, { id: roleId, kind: 'group', wrapPublicKey }, issuer, 'read');
+  return wrapPublicKey;
+}
+
+/** Eine Rolle der Gruppe liest den Bereich der Baza — mit ihrem Namen dort, wie in der Gruppe (geht der Name nicht, bleibt sie namenlos). */
+async function letInto(ring: Ring, baseAreaId: string, groupAreaId: string, roleId: string): Promise<void> {
+  const issuer = await issuerIn(ring, baseAreaId);
+  if (issuer === null) throw new WorkspaceError(t('cogitaClass.err.cannotShare'));
+  await joinArea(ring, baseAreaId, { id: roleId, kind: 'group', wrapPublicKey: await wrapKeyOf(ring, groupAreaId, roleId) }, issuer, 'read');
   try {
     const names = await openNames(await areaKeys(ring, groupAreaId), groupAreaId, (await loadAreaNames(groupAreaId)).names);
     const roleName = names.get(roleId) ?? names.get(roleId.toLowerCase());

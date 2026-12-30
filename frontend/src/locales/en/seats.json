@@ -93,8 +93,13 @@
     "needPerson": "To assign this place to yourself, you need a <b>person</b> — an account only holds access, it isn't a human. Create one in the “Roles” tab.",
     "label": "Assign to yourself — who this place is about",
     "person": "Person · {id}",
-    "hint": "Your browser seals access to this place for this person. The service takes no part in this — it gets a ready envelope.",
+    "hint": "Your browser seals access to this place for this person. The service takes no part in this — it gets a ready envelope. What you learned in Orbis with this place comes along.",
     "binding": "Assigning…",
+    "orbis": {
+      "going": "What you learned with it in Orbis is coming along now — please leave this page open.",
+      "came": "What you learned with it in Orbis came along.",
+      "later": "What you learned with it in Orbis has not come along completely yet. It goes on when you are signed in here the next time. Until then the place keeps it."
+    },
     "bind": "Assign",
     "ask": "Connect this entry with the account you are signed in to? Then you will find it in your account without the link. Nothing is connected unless you choose to; the link keeps working either way.",
     "skip": "Not now"

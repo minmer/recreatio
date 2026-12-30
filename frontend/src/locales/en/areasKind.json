@@ -222,6 +222,7 @@
     "unlinkModules": "Its modules will disappear from the course's main page.",
     "unlinkRole": "The role “{role}” will stop reading the group “{name}”.",
     "unlinkRoleStays": "The role “{role}” keeps reading the group “{name}” — only whoever leads that group can take it out.",
+    "unlinkWorldsStay": "The Orbis worlds of the class stay open for it, also when they are in that group.",
     "unlinkStays": "The base, its entries and progress stay as they are — also in other courses that use it.",
     "unlinking": "Detaching the base…",
     "unlinked": "“{name}” is no longer in the course.",
@@ -250,12 +251,12 @@
     "addThis": "Add this base",
     "worlds": "Orbis worlds",
     "existingAny": "Existing base or world",
-    "worldSays": "The world stays where it is. With the code of the class, pupils open this world and no other one of its group. Pupils with an account also read the rest of that group.",
+    "worldSays": "The world stays where it is. The pupils of the class open this world and nothing else of its group, with an account and without one.",
     "addWorld": "Add this world",
     "worldLinking": "Adding the world…",
     "worldAgain": "Bring up to date",
     "worldUpdated": "“{name}” is up to date for the class.",
-    "worldStays": "Pupils without an account do not open this world with the class any more. The world and what they learned stay.",
+    "worldStays": "The pupils of the class do not open this world with it any more, with an account or without one. If everybody may read the world, it stays open for them too. The world and what they learned stay.",
     "worldUnlinking": "Detaching the world…"
   },
   "main": {

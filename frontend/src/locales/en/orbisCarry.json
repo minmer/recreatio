@@ -82,7 +82,7 @@
     "offline": "Your answers from the earlier world cannot be read completely right now. Nothing has been changed.",
     "nothing": "There is nothing in the earlier world that could come along.",
     "unread": "The two worlds cannot be compared right now. Nothing has been changed.",
-    "who": "It cannot be found out right now with whose link you were learning here. Nothing has been changed."
+    "who": "The connection is missing or too slow, so it is not clear yet who is learning here. Nothing is lost. Please try again."
   },
   "from": {
     "me": "What you learned yourself",

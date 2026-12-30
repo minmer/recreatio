@@ -20,7 +20,8 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import type { SealedRole } from '../core/keys';
+import { fromBase64Url } from '../core/crypto';
+import type { Ring, SealedRole } from '../core/keys';
 import { keysFor } from '../core/ringOf';
 import { useRoleNames } from '../roles/roleNames';
 import { bindSeat } from './seat';
@@ -32,6 +33,7 @@ import { whoIsThere, WorkspaceError, type Who } from '../core/session';
 import { SeatSteps } from '../steps/StepList';
 import { OwnSubmissions } from '../forms/Submission';
 import { rich, useT } from '../core/i18n';
+import type { PlaceCame } from '../orbis/store/placeAlong';
 
 const bold = { b: (s: string, key: number) => <strong key={key}>{s}</strong> };
 
@@ -255,6 +257,8 @@ export function MyLink({ token, under }: { token: string; under?: string | null 
  * Angemeldete (`quiet`) — wer ohne Konto schickt, bekommt den Hinweis erst auf
  * seiner Seite. `prefer`: die Person (oder Rolle), die oben im Formular gewählt
  * war — vorgewählt, nicht gebunden.
+ *
+ * 2026-12-30 — was mit dem Platz in Orbis gelernt wurde, kommt danach mit (`orbis/store/placeAlong.ts`); wie weit es ist, steht dabei.
  */
 export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
   seat: Pick<SeatView, 'token' | 'seatId' | 'seatKey'>;
@@ -267,6 +271,8 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState(false);
   const [bound, setBound] = useState(false);
+  const [ring, setRing] = useState<Ring | null>(null);
+  const [came, setCame] = useState<PlaceCame | 'going'>('nothing');
   const [failed, setFailed] = useState<string | null>(null);
   const names = useRoleNames(who);
   const t = useT();
@@ -282,8 +288,9 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
     let alive = true;
 
     void keysFor(who)
-      .then(({ graph }) => {
+      .then(({ graph, ring: mine }) => {
         if (!alive) return;
+        setRing(mine);
         const wanted = prefer?.toLowerCase() ?? null;
         const people = graph.roles.filter((r) => r.kind === 'person' || r.id.toLowerCase() === wanted);
         const first = people.find((r) => r.id.toLowerCase() === wanted) ?? people[0];
@@ -305,6 +312,12 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
     try {
       await bindSeat(seat.token, seat.seatId, seat.seatKey, person);
       setBound(true);
+      if (ring !== null && person.kind === 'person') {
+        setCame('going');
+        void import('../orbis/store/placeAlong')
+          .then((m) => m.bringPlace(seat.token, { kind: 'role', roleId: person.id, wrapPublicKey: fromBase64Url(person.wrapPublicKey), wrapPrivate: () => ring.wrapPrivate(person.id) }))
+          .then(setCame, () => setCame('later'));
+      }
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('seats.bind.failed'));
     } finally {
@@ -314,7 +327,9 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
 
   if (bound) {
     return (
-      <p className="wk-done">{t('seats.bind.done')}</p>
+      <p className="wk-done" role="status" data-seat-bound={came}>
+        {t('seats.bind.done')}{came === 'nothing' ? '' : ` ${t(`seats.bind.orbis.${came}`)}`}
+      </p>
     );
   }
 

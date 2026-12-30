@@ -6,6 +6,7 @@
  *   2  signing in during the visit: asked, yes, no; another person on the same computer
  *   3  a personal link and a place of a class: kept at the service, on another device too; a visit before it
  *   4  a world that is not public, one that is not there: the same answer
+ *   6  a held link and a bad network, a service from before: never a visit   7  "That is not me", and back   8  a place linked with an account
  *   5  what a class remembers of its worlds (`cogita/classes/classModel.ts`); an app from before takes it for nothing
  *
  *   node scripts/app-orbis-open-check.mjs
@@ -14,6 +15,11 @@ globalThis.__orbisKitMore = (app) => `
 export * as visit from '${app}core/visit';
 export * as along from '${app}orbis/store/visitAlong';
 export * as place from '${app}orbis/store/place';
+export * as whoHere from '${app}orbis/run/whoHere';
+export * as placeAlong from '${app}orbis/store/placeAlong';
+export * as placeNote from '${app}orbis/store/placeNote';
+export { openOwn } from '${app}cogita/learn';
+export { keepFromAddress, keyTextOf } from '${app}seats/seatKeep';
 export * as classModel from '${app}cogita/classes/classModel';
 export { courseBaseRefs } from '${app}areas/courseBases';
 `;
@@ -170,10 +176,10 @@ try {
   check('4 nobody made a visit of it', inTab(), 0);
 
   /* ══ 5. What a class remembers ══ */
-  const { classesIn, worldKey, layersKey, letInKey, worldsIn, classHref, attachPlan } = G.M.classModel;
+  const { classesIn, worldKey, layersKey, worldsIn, classHref, attachPlan, consentOf } = G.M.classModel;
   const id = (k) => `0000000${k}-0000-4000-8000-000000000000`;
   const key = (k, refId = null) => ({ kind: 'library', key: k, refId, refText: null });
-  const world = [key(worldKey(id(1).toUpperCase())), key(layersKey(id(1)) + id(2)), key(letInKey(id(3)))], base = key(`base-${id(4)}`, id(4));
+  const world = [key(worldKey(id(1).toUpperCase())), key(layersKey(id(1)) + id(2))], base = key(`base-${id(4)}`, id(4));
   const pupils = { kind: 'role', key: 'students', refId: id(5), refText: null };
   const areas = (keys) => [{ areaId: id(6), name: '7b', keys: [...keys, pupils], personal: false, level: 'admin', myLevel: 'admin' }];
   check('5 the worlds of a class, not the layers beneath', worldsIn([...world, base]), [id(1)]);
@@ -184,9 +190,131 @@ try {
   check('5 a class with a world only; with both, its page is named after the base', [only.map((c) => [c.bases.length, c.worlds]), only.map(classHref), both.map(classHref)],
     [[[0, [id(1)]]], [`#/workspace/klasa/${id(6)}/${id(1)}`], [`#/workspace/klasa/${id(6)}/${id(4)}`]]);
   check('5 asked for by its world', [classesIn(areas(world), id(1)).length, classesIn(areas(world), id(2)).length], [1, 0]);
-  const facts = { areaId: id(6), libraryId: id(1), world: true, baseAreaId: id(7), opening: 'share', learns: id(5), lead: null, personId: id(8), inBaseArea: [], intake: { sealedFor: id(8), holders: [id(8)] }, code: null, groupLink: null, mayLink: true };
+  const facts = { areaId: id(6), libraryId: id(1), world: true, keysOf: [id(7), id(2)], baseAreaId: id(7), opening: 'public', learns: id(5), lead: null, personId: id(8), inBaseArea: [], intake: { sealedFor: id(8), holders: [id(8)] }, code: null, groupLink: null, mayLink: true };
   const steps = (keys) => attachPlan({ ...facts, keys }).map((x) => x.kind);
-  check('5 attaching: remembered once, the role is let in, a code is made', [steps([]), steps(world).includes('remember')], [['remember', 'letIn', 'newCode'], false]);
+  check('5 attaching: the key alone of every group before anything is remembered, nobody becomes a member, a code is made', [steps([]), steps(world).includes('remember')], [['keyAlone', 'keyAlone', 'remember', 'newCode'], false]);
+  check('5 … for who learns and who leads', attachPlan({ ...facts, lead: id(3), keys: world }).filter((x) => x.kind === 'keyAlone').map((x) => [x.areaId, x.roleId]), [[id(7), id(5)], [id(7), id(3)], [id(2), id(5)], [id(2), id(3)]]);
+  check('5 a knowledge base is attached as before', attachPlan({ ...facts, world: undefined, keysOf: undefined, opening: 'share', keys: [] }).map((x) => x.kind), ['remember', 'letIn', 'newCode']);
+  check('5 the words of the consent: a world, a base, both, not known', [consentOf({ worlds: true, bases: false }), consentOf({ worlds: false, bases: true }), consentOf({ worlds: true, bases: true }), consentOf(null), consentOf(undefined)],
+    ['consentWorlds', 'consent', 'consentBoth', 'consentBoth', 'consentBoth']);
+
+  /* ══ 6. A held link and a bad network ══ */
+  const fresh = () => { tabOf = newTab(); localStorage.clear(); service.batches.length = 0; service.slow = null; service.broken = null; };
+  const says = (got) => (got.learner === undefined ? [got.trouble.again, got.trouble.text.length > 0, inTab()] : [got.learner.holder.kind, got.guest ?? null]);
+  const offline = (what) => { service.slow = async (_, path) => { if (what(path)) throw new TypeError('offline'); }; };
+  const UNSURE = [true, true, 0];
+  const cases = [
+    ['the link itself is not answered', () => offline((p) => p === '/seat/place')],
+    ['the service fails about the link', () => { service.broken = (_, p) => (p === '/seat/place' ? 500 : null); }],
+    ['whether it opens this world is not answered', () => { service.broken = (_, p) => (/^\/seat\/place\/library\//.test(p) ? 503 : null); }],
+    ['whether it learned here is not answered', () => offline((p) => p === '/seat/place/learn/batches')],
+    ['whether somebody is signed in is not answered', () => offline((p) => p === '/session')],
+    ['the answer takes too long', () => { service.slow = (_, p) => (p === '/seat/place' ? new Promise(() => undefined) : Promise.resolve()); }]
+  ];
+  for (const [n, [what, breaks]] of cases.entries()) {
+    fresh();
+    const P = await visiting(`pupil-${n}`);
+    seat.hold(P.M);
+    /* Learned before, so that there is something to ask about. */
+    if (n === 3) { s = await start(P.M, null); await learn(s); await s.learner.flush(); await end(s); localStorage.removeItem(`recreatio.orbis.learner:${open}`); }
+    breaks();
+    check(`6 ${what}: said, never a visit`, says(await start(P.M, null)), UNSURE);
+    service.slow = null; service.broken = null;
+    if (n === cases.length - 1) continue;
+    const then = await start(P.M, null);
+    check(`6 … and trying again in the same tab: the person of the link`, says(then), ['seat', null]);
+    await end(then);
+  }
+  /* A world that is not public opens only through the link. */
+  fresh();
+  const inside = await newSeat('inside', 'Ada Brook', [CLOSED]);
+  const Q = await visiting('pupil-closed');
+  inside.hold(Q.M);
+  offline((p) => p.startsWith('/seat/inside'));
+  const cutOff = await start(Q.M, null, secret);
+  check('6 a world only the link opens, without a connection: not closed, it can be tried again', [cutOff.trouble?.again, cutOff.trouble?.closed === true], [true, false]);
+  service.slow = null;
+  s = await start(Q.M, null, secret);
+  check('6 … and in the same tab it opens then', s.byLink?.name, 'Ada Brook');
+  await end(s);
+  fresh();
+  const other = await newSeat('elsewhere', 'Tom Reed', []);
+  let P = await visiting('pupil-old');
+  other.hold(P.M);
+  s = await start(P.M, null);
+  check('6 the service says for certain that this link has nothing to do with the world: a visit', [s.learner.holder.kind, P.M.place.isVisit(s.learner.holder)], ['local', true]);
+  await end(s);
+  service.places = false;
+  P = await visiting('pupil-old-2');
+  other.hold(P.M);
+  s = await start(P.M, null);
+  check('6 a service from before says no although it may be theirs: they learn in this browser, for good', [s.learner.holder.kind, P.M.place.isVisit(s.learner.holder), s.guest ?? null], ['local', false, null]);
+  await end(s);
+  localStorage.clear();
+  P = await visiting('visitor-old');
+  s = await start(P.M, null);
+  check('6 … and without any link it is a visit there, too', P.M.place.isVisit(s.learner.holder), true);
+  await end(s);
+  service.places = true;
+
+  /* ══ 7. "That is not me" ══ */
+  fresh();
+  P = await visiting('shared-pc');
+  seat.hold(P.M);
+  s = await start(P.M, null);
+  s.notMe();
+  await end(s);
+  s = await start(P.M, null);
+  check('7 that is not me: a visit; there is no earlier world, and it can still be taken back', [s.guest, s.brought, P.M.whoHere.saidHere()], [{ link: null }, null, 1]);
+  await end(s);
+  P.M.whoHere.saidHere(true);
+  s = await start(P.M, null);
+  check('7 taken back: the person of the link again', s.byLink?.name, 'Mira Pebble');
+  s.notMe();
+  await end(s);
+  P.M.keepFromAddress(`#/workspace/cogita/orbis/${open}?miejsce=place.${P.M.keyTextOf('place')}`);
+  s = await start(P.M, null);
+  check('7 their own link opened again: they are here, whatever was said before', [s.byLink?.name, P.M.whoHere.saidHere()], ['Mira Pebble', 0]);
+  s.notMe();
+  await end(s);
+  s = await start(P.M, null);
+  check('7 … once for each opening: said after it, it holds', s.guest, { link: null });
+  await end(s);
+
+  /* ══ 8. A place is linked with an account ══ */
+  fresh();
+  P = await visiting('linking-pc');
+  seat.hold(P.M);
+  s = await start(P.M, null);
+  await learn(s, 0);
+  s.setGoals([{ kind: 'tower', id: towers(s)[1] }]);
+  await s.learner.flush();
+  const place = levels(s);
+  await end(s);
+  await pause(100);
+  const ofPlace = () => service.batches.filter((b) => b.holderSeatId === 'seat-place'), ofAnna = () => service.batches.filter((b) => b.holderRoleId === anna.roleId && b.kind === 'answers');
+  const before8 = ofPlace().length;
+  const L = await signedIn('linking-pc');
+  const { bringPlace } = L.M.placeAlong, { placesToBring } = L.M.placeNote;
+  /* Only the first request fails: the one with the answers. The goals after it arrive. */
+  let first = true;
+  service.broken = (m, p) => { if (m !== 'POST' || p !== '/workspace/learn/batches' || !first) return null; first = false; return 503; };
+  check('8 the service does not take it now: later, and it is remembered', [await bringPlace('place', anna), placesToBring().length, ofAnna().length], ['later', 1, 0]);
+  service.broken = null;
+  check('8 begun again: all of it came, nothing is left to do', [await bringPlace('place', anna), placesToBring().length, ofAnna().length > 0], ['came', 0, true]);
+  const ids = async () => (await Promise.all(ofAnna().map(async (b) => (await L.M.openOwn(anna, { ...b, key: b.keyForHolder }))?.answers ?? []))).flat().map((a) => a.id);
+  const all = await ids(), count = ofAnna().length;
+  check('8 every answer once', [all.length > 0, new Set(all).size === all.length], [true, true]);
+  check('8 … also when it is done a second time', [await bringPlace('place', anna), ofAnna().length, (await ids()).length], ['came', count, all.length]);
+  check('8 the place keeps its own', ofPlace().length, before8);
+  check('8 all of it in the own area of the account', ofAnna().every((b) => b.areaId === HOME), true);
+  const M8 = await signedIn('linking-other');
+  s = await start(M8.M, M8.ring);
+  await pause(300);
+  check('8 the account stands where the place stood, on another device too, with its goals', [s.learner.holder.kind, levels(s), s.goals.map((g) => g.id)], ['role', place, [towers(s)[1]]]);
+  await end(s);
+  await newSeat('unused', 'Nobody Yet', [PUBLIC]).then((one) => one.hold(L.M));
+  check('8 a place nobody learned with: nothing, and nothing is remembered', [await bringPlace('unused', anna), placesToBring().length], ['nothing', 0]);
 } catch (e) { score.failed += 1; console.error('FAIL the check stopped:', e); }
 await tidy();
 console.log(`\n${score.passed} ok, ${score.failed} failed`);

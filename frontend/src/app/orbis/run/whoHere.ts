@@ -8,6 +8,7 @@ import { holderOfMe, seatHere } from '../../cogita/holders';
 import { noteNothing, nothingThere } from '../../cogita/nothingThere';
 import { loadMe } from '../../core/me';
 import { whoNow, WorkspaceError } from '../../core/session';
+import { freshSeat } from '../../seats/seatKeep';
 import { seatsToTry, unlockSeat } from '../../seats/seatUnlock';
 import { noteVisit, visitNote, visitNotes } from '../../core/visit';
 import type { LayerId } from '../core/types';
@@ -78,6 +79,19 @@ export function saidHere(forget = false): number {
   } catch { return visited.length; }
 }
 
+/**
+ * Somebody opened this very link just now: that is the person, whatever was said here before. Once for each opening, so that "That is not me" after it holds.
+ */
+let opened: ReturnType<typeof freshSeat> = null;
+function openedAgain(token: string, line: string): void {
+  const fresh = freshSeat();
+  if (fresh === null || fresh === opened || fresh.token !== token) return;
+  opened = fresh;
+  const said = `recreatio.orbis.carry-not-me:here:${line}`;
+  keep(said, null);
+  noteVisit(said, null);
+}
+
 const later = (learner: Holder, world: LayerId, line: string): string => `recreatio.orbis.carry-later:${world}:${sayer(learner)}:${line}`;
 export const saidLater = (learner: Holder, world: LayerId, line: string): boolean => keptOf(learner, later(learner, world, line)) !== null;
 export const sayLater = (learner: Holder, world: LayerId, line: string, at: number | null): void => keepOf(learner, later(learner, world, line), at === null ? null : String(at));
@@ -97,27 +111,36 @@ export const learnerChosen = (world: LayerId): string | null => kept(chosen(worl
 export const chooseLearner = (world: LayerId, line: string | null): void => keep(chosen(world), line);
 
 export interface Candidate { readonly line: string; readonly name: string | null }
-/** `one` null: nobody of a link. `ask`: several learned here, somebody has to say who it is. `unsure`: who learned here last cannot be reached now. */
+/** `one` null: nobody of a link, and that is certain. `ask`: several learned here, somebody has to say who it is. `unsure`: of one or more nobody can say now. */
 export type LinkFound = { readonly one: { readonly holder: Holder; readonly name: string | null } | null } | { readonly ask: readonly Candidate[] } | { readonly unsure: true };
 
 /**
  * NOBODY IS SIGNED IN (`learned`): the person of a held link who learned here or in the earlier world goes on learning as themselves, not in the open
- * place of this browser; the same one as last time, and if there are several, whoever sits here says who.
+ * place of this browser; the same one as last time, and if there are several, whoever sits here says who. "Nobody" is said only where the service has
+ * answered about every link: whoever holds one and has a bad network must not learn in a visit that ends with the tab.
  */
-export async function linkLearner(world: LayerId, from: LayerId | null, reads: (token: string) => Promise<boolean>, now: number, learned = true): Promise<LinkFound> {
-  const { seats, missed } = await seatsHere(), all = seats.map((s) => { const holder = s.holder ?? s.later(); return { s, holder, line: holderKey(holder) }; }).filter((x) => !saidNotMe(x.holder, x.line));
+export async function linkLearner(world: LayerId, from: LayerId | null, reads: (token: string) => Promise<boolean | null>, now: number, learned = true): Promise<LinkFound> {
+  const { seats, missed } = await seatsHere(), everybody = seats.map((s) => { const holder = s.holder ?? s.later(); return { s, holder, line: holderKey(holder) }; });
+  for (const { s, line } of everybody) openedAgain(s.token, line);
+  const all = everybody.filter((x) => !saidNotMe(x.holder, x.line));
   const before = learned ? learnerChosen(world) : null, same = all.find((x) => x.line === before);
   if (same !== undefined) return { one: { holder: same.holder, name: same.s.name } };
   if (before !== null && missed) return { unsure: true };
-  const said = await Promise.all(all.map(async (x) => ({
-    ...x, opens: await reads(x.s.token),
-    learned: learned && x.s.holder !== null && (await answeredThere(x.holder, world).catch(() => null) === true || (from !== null && await learnedThere(x.holder, from, now) === true))
-  })));
-  const those = said.filter((x) => x.learned);
+  const didLearn = async (x: typeof all[number]): Promise<boolean | null> => {
+    if (!learned || x.s.holder === null) return false;
+    const there = await answeredThere(x.holder, world).catch(() => null);
+    if (there === true || from === null) return there;
+    const earlier = await learnedThere(x.holder, from, now);
+    return earlier === false ? there : earlier;
+  };
+  const said = await Promise.all(all.map(async (x) => ({ ...x, opens: await reads(x.s.token), learned: await didLearn(x) })));
+  const those = said.filter((x) => x.learned === true), open = missed || said.some((x) => x.learned === null || x.opens === null);
   if (those.length > 1) return { ask: those.map((x) => ({ line: x.line, name: x.s.name })) };
+  if (those.length === 0 && open) return { unsure: true };
   const one = those[0] ?? said.find((x) => x.opens);
   if (one === undefined) return { one: null };
-  if (one.learned) chooseLearner(world, one.line);
+  /* Another one may have learned here, too: then the next time asks again. */
+  if (one.learned === true && !open) chooseLearner(world, one.line);
   return { one: { holder: one.holder, name: one.s.name } };
 }
 

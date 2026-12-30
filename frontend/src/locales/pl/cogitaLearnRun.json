@@ -433,6 +433,7 @@
   "intro": {
     "failed": "Nie udało się — spróbuj jeszcze raz.",
     "text": "Przedstaw się, a Twoje postępy zobaczy prowadzący kurs („{course}”) — i będą na Ciebie czekać także na innym urządzeniu z tym linkiem.",
+    "textWorld": "Przedstaw się: wtedy Twoje postępy zostaną i będą czekać także na innym urządzeniu z Twoim własnym linkiem. Prowadzący „{course}” widzi Twoje imię i nazwisko, nie widzi odpowiedzi.",
     "given": "Imię",
     "surname": "Nazwisko",
     "busy": "Chwila…",
@@ -444,6 +445,7 @@
     "group": "Klasa",
     "school": "Szkoła",
     "consent": "Zgadzam się na udział: moje odpowiedzi i postępy widzi nauczyciel tej klasy.",
+    "consentWorld": "Zgadzam się wziąć udział: nauczyciel widzi moje imię i nazwisko. Moje odpowiedzi w tym świecie widzę tylko ja.",
     "madeTitle": "Twój osobisty link",
     "madeText": "Zachowaj ten link — to Twój dostęp, bez hasła. Kto go ma, uczy się jako Ty (więc go nie przekazuj). Twoje postępy czekają tam na Ciebie na każdym urządzeniu.",
     "copy": "Skopiuj link",

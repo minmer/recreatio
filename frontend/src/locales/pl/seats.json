@@ -93,8 +93,13 @@
     "needPerson": "Żeby przypisać to miejsce do siebie, potrzebujesz <b>osoby</b> — konto tylko przechowuje dostępy, nie jest człowiekiem. Załóż ją w zakładce „Role\".",
     "label": "Przypisz do siebie — kogo dotyczy to miejsce",
     "person": "Osoba · {id}",
-    "hint": "Twoja przeglądarka zapieczętuje dostęp do tego miejsca dla tej osoby. Usługa nie uczestniczy w tym — dostaje gotową kopertę.",
+    "hint": "Twoja przeglądarka zapieczętuje dostęp do tego miejsca dla tej osoby. Usługa nie uczestniczy w tym — dostaje gotową kopertę. Postępy z tego miejsca w Orbis przejdą razem z nim.",
     "binding": "Przypisywanie…",
+    "orbis": {
+      "going": "Postępy z tego miejsca w Orbis właśnie przechodzą na konto — nie zamykaj tej strony.",
+      "came": "Postępy z tego miejsca w Orbis przeszły na konto.",
+      "later": "Postępy z tego miejsca w Orbis nie przeszły jeszcze w całości. Reszta przejdzie, gdy następnym razem zalogujesz się tutaj. Do tego czasu zostają w tym miejscu."
+    },
     "bind": "Przypisz",
     "ask": "Połączyć to zgłoszenie z kontem, na którym jesteś zalogowany? Wtedy znajdziesz je na koncie także bez linku. Nic nie zostanie połączone, jeśli tego nie wybierzesz; link działa tak czy inaczej.",
     "skip": "Nie teraz"

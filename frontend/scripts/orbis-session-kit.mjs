@@ -109,8 +109,8 @@ export const tab = (device) => import(`${pathToFileURL(join(workspace, 'entry.mj
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const iso = (ms) => new Date(ms).toISOString();
 export const service = {
-  /* `persons`: more persons of the account. */
-  persons: [], as: null, off: false, slow: null, clock: Date.now() - 10 * DAY, areas: new Map(), libraries: new Map(), batches: [], log: [], accounts: new Map(), hulls: new Map(),
+  /* `persons`: more persons of the account. `broken`: (method, path) → a status instead of an answer. `places`: `false` is a service from before the worlds of a class. */
+  persons: [], as: null, off: false, slow: null, broken: null, places: true, clock: Date.now() - 10 * DAY, areas: new Map(), libraries: new Map(), batches: [], log: [], accounts: new Map(), hulls: new Map(),
   now() { return this.clock += 5; }
 };
 export const newArea = (over) => { const id = over.id ?? randomUUID(); service.areas.set(id, { id, read: [], write: [], keys: new Map([[1, crypto.getRandomValues(new Uint8Array(32))]]), open: false, personal: null, ...over }); return id; };
@@ -138,7 +138,7 @@ async function answer(url, method, init) {
     const sealed = service.hulls.get(url.searchParams.get('device'));
     return sealed === undefined ? json({ error: 'none' }, 404) : json({ sealed });
   }
-  if (path === '/workspace/library/features') return json({ orbis: true });
+  if (path === '/workspace/library/features') return json({ orbis: true, ...(service.places ? { places: true } : {}) });
   if (path === '/workspace/learn/features') return json({ run: true });
   if (path === '/workspace/learn/due' && method === 'GET') return who === null ? json({ error: 'no' }, 401) : json({ now: iso(service.now()), due: [] });
   if (path === '/workspace/area' && method === 'POST') {
@@ -169,7 +169,7 @@ async function answer(url, method, init) {
       return json({ stored: batches.map((b) => b.batchId) });
     }
     const since = url.searchParams.get('since'), kinds = url.searchParams.get('kinds')?.split(',');
-    const mine = service.batches.filter((b) => mineOf(b) && b.libraryId === url.searchParams.get('libraryId') && (since === null || b.at >= Date.parse(since)) && (kinds === undefined || kinds.includes(b.kind)));
+    const mine = service.batches.filter((b) => mineOf(b) && (url.searchParams.get('libraryId') === null || b.libraryId === url.searchParams.get('libraryId')) && (since === null || b.at >= Date.parse(since)) && (kinds === undefined || kinds.includes(b.kind)));
     return json({ now: iso(service.now()), forArea: false, more: false, next: null, batches: mine.map((b) => ({ ...b, key: b.keyForHolder, createdAt: iso(b.at) })) });
   }
   if (path === '/workspace/libraries') {
@@ -246,6 +246,8 @@ globalThis.fetch = async (input, init = {}) => {
   service.log.push(`${method} ${url.pathname}`);
   if (service.off) throw new TypeError('offline');
   if (service.slow !== null) await service.slow(method, url.pathname);
+  const status = service.broken?.(method, url.pathname) ?? null;
+  if (status !== null) return json({ error: 'broken' }, status);
   return answer(url, method, init);
 };
 

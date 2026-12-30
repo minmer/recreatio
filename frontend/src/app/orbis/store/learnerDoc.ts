@@ -166,6 +166,20 @@ export async function goalsHere(place: Place): Promise<boolean> {
   return false;
 }
 
+/** A place was linked with an account: what was set with it, for the person. `false`: not everything has arrived. */
+export async function copyDocs(from: Holder, to: Exclude<Holder, { kind: 'local' }>, worlds: readonly LayerId[]): Promise<boolean> {
+  let whole = true;
+  for (const world of worlds) {
+    const old = new LearnerDoc(world, from), mine = new LearnerDoc(world, to);
+    await old.here();
+    if (!await old.pull()) { whole = false; continue; }
+    await mine.here();
+    mine.doc = mergeDocs(mine.doc, old.doc);
+    whole = await mine.save() && whole;
+  }
+  return whole;
+}
+
 /** After signing in: what was set in this browser without an account (`place`: or in this visit). It leaves here only when it has arrived. */
 export async function adoptDocs(holder: Exclude<Holder, { kind: 'local' }>, place: Place = DEVICE): Promise<void> {
   for (const key of await place.keys(HERE)) {

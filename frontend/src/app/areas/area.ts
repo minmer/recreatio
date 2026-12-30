@@ -347,6 +347,8 @@ interface SealedEpoch {
   readonly sealedBlob: string | null;
   /** 0154 — derselbe Schlüssel unter dem Schlüssel der Rolle. Ein Dienst von vorher schickt es nicht. */
   readonly sealedHeld?: string | null;
+  /** 2026-12-30 — the role holds only the key (`giveKeyAlone`): there is no second envelope to write back for it. */
+  readonly alone?: boolean;
 }
 
 /**
@@ -389,7 +391,7 @@ export async function myEpochKeys(ring: Ring, areaId: string, from: From = 'serv
       const got = await openEnvelope(ring.keyOf(held.roleId), wrapPrivate, epochAad(areaId, held.epoch),
         heldEpochAad(areaId, held.epoch), held.sealedBlob, held.sealedHeld);
       out.set(held.epoch, got.key);
-      if (got.held !== null) toHold.push({ holderRoleId: held.roleId, keyKind: 'epoch', keyRef: areaId, epoch: held.epoch, sealedHeld: got.held });
+      if (got.held !== null && held.alone !== true) toHold.push({ holderRoleId: held.roleId, keyKind: 'epoch', keyRef: areaId, epoch: held.epoch, sealedHeld: got.held });
     } catch {
       // Nicht für uns, oder beschädigt. Beides ist ein Befund und kein Absturz.
     }
@@ -475,6 +477,20 @@ export const joinAreaWithKey = (
   issuerRoleId: string, capability: 'read' | 'write' | 'admin', send: Send = call
 ): Promise<void> =>
   grantTo(ring, areaId, epoch, key, { roleId: role.id, kind: role.kind, wrapPublicKey: role.wrapPublicKey, capabilities: [] }, issuerRoleId, capability, send);
+
+/**
+ * 2026-12-30 — THE KEY ALONE, for a role of a group that learns with a world of this area: it can open what the service gives out, and the service gives
+ * it only the worlds its group has attached (`Library.OrbisGate.cs`). The role becomes no member: no right, no name in the list, no other collection.
+ */
+export async function giveKeyAlone(ring: Ring, areaId: string, role: { readonly id: string; readonly wrapPublicKey: string }, issuerRoleId: string): Promise<void> {
+  const newest = [...await myEpochKeys(ring, areaId)].sort(([a], [b]) => b - a)[0];
+  if (newest === undefined) throw new WorkspaceError(t('areas.noKeyToAdd'));
+  const [epoch, key] = newest;
+  const wrapped = await wrapKey(fromBase64Url(role.wrapPublicKey), epochAad(areaId, epoch), key);
+  await call(`/workspace/area/${encodeURIComponent(areaId)}/guest`, {
+    method: 'POST', body: JSON.stringify({ roleId: role.id, epoch, wrappedKey: toBase64Url(wrapped), issuerRoleId })
+  });
+}
 
 /* -- Die Gestalt eines Bereichs (0035) ------------------------------------- */
 

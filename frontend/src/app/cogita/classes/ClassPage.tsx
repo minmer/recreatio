@@ -41,7 +41,7 @@ import { PasswordInput } from '../../ui/PasswordInput';
 import { usePageBase } from '../pageBase';
 import { BaseNextStep } from '../learnNext/BaseNextStep';
 import { loadSessions, type SessionRow } from '../live';
-import { bareGuestName, classAim, classIdOf, classWorldEmpty, keyboardInset } from './classModel';
+import { bareGuestName, classAim, consentOf, classIdOf, classWorldEmpty, keyboardInset } from './classModel';
 import { classOnly, classViewOf } from './subWorld';
 import { forgetClasses, forgetJoined, joinedJust, markClassHere, markJoined, myClasses } from './classes';
 import { chooseShell } from './shellChoice';
@@ -259,7 +259,7 @@ function JoinAsMe({ who, where, link, onJoined }: { who: Who; where: Where; link
   return (
     <form className="cl-form" onSubmit={go} noValidate ref={form} data-class-join="me">
       <p className="wk-lede">{t('cogitaClass.join.asMe', { login: who.loginId })}</p>
-      <Consent checked={consent} onChange={setConsent} name={link.info.areas.find((a) => a.areaId.toLowerCase() === where.areaId)?.name ?? ''} missing={tried && !consent} />
+      <Consent checked={consent} onChange={setConsent} link={link} name={link.info.areas.find((a) => a.areaId.toLowerCase() === where.areaId)?.name ?? ''} missing={tried && !consent} />
       <Act problem={tried ? problem?.text ?? null : null} failed={failed} busy={busy ? t('cogitaClass.join.joining') : null}>
         <button type="submit" className="wk-btn" disabled={busy} data-class-submit="">{busy ? t('cogitaClass.join.joining') : t('cogitaClass.join.join')}</button>
       </Act>
@@ -355,12 +355,12 @@ function WayCard({ icon, title, says, onPick, best = false, badge, way }: { icon
   );
 }
 
-function Consent({ checked, onChange, name, missing: lacking = false }: { checked: boolean; onChange: (yes: boolean) => void; name: string; missing?: boolean }) {
+function Consent({ checked, onChange, name, link, missing: lacking = false }: { checked: boolean; onChange: (yes: boolean) => void; name: string; link: HeldClassLink; missing?: boolean }) {
   const t = useT();
   return (
     <label className={lacking ? 'wk-check cl-consent is-missing' : 'wk-check cl-consent'}>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={lacking} data-class-consent="" />
-      <span>{t('cogitaClass.join.consent', { name })}</span>
+      <span>{t(`cogitaClass.join.${consentOf(link.info.learns)}`, { name })}</span>
     </label>
   );
 }
@@ -429,7 +429,7 @@ function NewAccount({ link, className, onWho }: { link: HeldClassLink; className
       </div>
       <Field label={t('shell.signIn.login')} hint={t('cogitaClass.join.loginHint')}><input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" data-class-login="" /></Field>
       <Field label={t('shell.signIn.password')} hint={t('cogitaClass.join.passwordHint')}><PasswordInput value={password} onChange={setPassword} autoComplete="new-password" /></Field>
-      <Consent checked={consent} onChange={setConsent} name={className} missing={tried && !consent} />
+      <Consent checked={consent} onChange={setConsent} link={link} name={className} missing={tried && !consent} />
       <Act problem={tried ? problem?.text ?? null : null} failed={failed} busy={busy}>
         <button type="submit" className="wk-btn" disabled={busy !== null} data-class-submit="">{t('cogitaClass.join.newGo')}</button>
       </Act>
@@ -474,7 +474,7 @@ function SignInAndJoin({ where, link, className, onWho }: { where: Where; link: 
       <h2 className="wk-h2">{t('cogitaClass.join.inTitle')}</h2>
       <Field label={t('shell.signIn.login')}><input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" autoFocus data-class-login="" /></Field>
       <Field label={t('shell.signIn.password')}><PasswordInput value={password} onChange={setPassword} autoComplete="current-password" /></Field>
-      <Consent checked={consent} onChange={setConsent} name={className} missing={tried && !consent} />
+      <Consent checked={consent} onChange={setConsent} link={link} name={className} missing={tried && !consent} />
       <Act problem={tried ? problem?.text ?? null : null} failed={failed} busy={busy}>
         <button type="submit" className="wk-btn" disabled={busy !== null} data-class-submit="">{t('cogitaClass.join.inGo')}</button>
       </Act>
@@ -520,7 +520,7 @@ function AsGuest({ where, link, className, hold }: { where: Where; link: HeldCla
         <Field label={t('cogitaClass.join.given')}><input value={given} onChange={(e) => setGiven(e.target.value)} autoComplete="given-name" autoFocus data-class-given="" /></Field>
         <Field label={t('cogitaClass.join.surname')}><input value={surname} onChange={(e) => setSurname(e.target.value)} autoComplete="family-name" data-class-surname="" /></Field>
       </div>
-      <Consent checked={consent} onChange={setConsent} name={className} missing={tried && !consent} />
+      <Consent checked={consent} onChange={setConsent} link={link} name={className} missing={tried && !consent} />
       <Act problem={tried ? problem?.text ?? null : null} failed={failed} busy={null}>
         <button type="submit" className="wk-btn" disabled={busy} data-class-submit="">{busy ? t('cogitaClass.join.joining') : t('cogitaClass.join.guestGo')}</button>
       </Act>
@@ -669,7 +669,8 @@ function ClassLearnBody({ where: at, title: known, who, asSeat, onAsMe }: { wher
         <h1 className="wk-h1" data-class-title="">{title}</h1>
         {seat !== null && (
           <p className="cl-as" data-class-as-seat={seat.loading ? '' : seat.name}>
-            {seat.loading ? t('cogitaClass.page.asSeatLoading') : rich(t('cogitaClass.page.asSeat', { name: seat.name }), { b: (s) => <strong>{s}</strong> })}
+            {/* One piece: the line is a row with gaps, and the full stop belongs to the name. */}
+            <span>{seat.loading ? t('cogitaClass.page.asSeatLoading') : rich(t('cogitaClass.page.asSeat', { name: seat.name }), { b: (s) => <strong>{s}</strong> })}</span>
             {onAsMe !== undefined && <button type="button" className="wk-link-btn" onClick={onAsMe} data-class-as-me="">{t('cogitaClass.page.asMe')}</button>}
           </p>
         )}

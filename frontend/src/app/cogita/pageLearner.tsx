@@ -140,7 +140,7 @@ export function usePageLearner(lib: CogitaLibrary | null | undefined, answers: s
  * leichter Zugang ohne Passwort: der persönliche Link IST der Zugang — er steht danach zum Behalten da (wer ihn hat, lernt
  * als diese Person; dafür ist er da, nicht für Noten).
  */
-export function IntroduceToLearn({ link, onDone, under }: { link: LearnLink; onDone: (token: string) => void; /** The address their own link leads to; left out: the page here. */ under?: string }) {
+export function IntroduceToLearn({ link, onDone, under, world = false }: { /** In a world of Orbis: there nobody else sees the answers. */ world?: boolean; link: LearnLink; onDone: (token: string) => void; /** The address their own link leads to; left out: the page here. */ under?: string }) {
   const [given, setGiven] = useState('');
   const [surname, setSurname] = useState('');
   const [group, setGroup] = useState('');
@@ -166,7 +166,7 @@ export function IntroduceToLearn({ link, onDone, under }: { link: LearnLink; onD
   };
   return (
     <form className="wk-form cg-learn-intro" data-learn-introduce="" onSubmit={(e) => { e.preventDefault(); void join(); }}>
-      <p className="wk-card-muted">{t('cogitaLearnRun.intro.text', { course: link.label })}</p>
+      <p className="wk-card-muted">{t(world ? 'cogitaLearnRun.intro.textWorld' : 'cogitaLearnRun.intro.text', { course: link.label })}</p>
       <div className="cg-row">
         <label className="wk-field"><span>{t('cogitaLearnRun.intro.given')}</span><input value={given} maxLength={80} autoComplete="given-name" data-learn-given="" onChange={(e) => setGiven(e.target.value)} /></label>
         <label className="wk-field"><span>{t('cogitaLearnRun.intro.surname')}</span><input value={surname} maxLength={100} autoComplete="family-name" data-learn-surname="" onChange={(e) => setSurname(e.target.value)} /></label>
@@ -177,7 +177,7 @@ export function IntroduceToLearn({ link, onDone, under }: { link: LearnLink; onD
       </div>
       <label className="wk-check" data-learn-consent="">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-        <span>{t('cogitaLearnRun.intro.consent')}</span>
+        <span>{t(world ? 'cogitaLearnRun.intro.consentWorld' : 'cogitaLearnRun.intro.consent')}</span>
       </label>
       {failed !== null && <p className="wk-error">{failed}</p>}
       <div className="wk-actions">

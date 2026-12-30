@@ -54,6 +54,8 @@
     "loginHint": "Mindestens 3 Zeichen, z. B. anna.k — damit meldest du dich an.",
     "passwordHint": "Mindestens 8 Zeichen. Schreib es dir an einem sicheren Ort auf.",
     "consent": "Ich möchte in der Klasse „{name}“ lernen und bin einverstanden, dass die Lehrkraft meinen Namen, meine Antworten und meinen Fortschritt sieht.",
+    "consentWorlds": "Ich möchte in der Klasse „{name}“ lernen. Die Lehrkraft sieht meinen Namen. Was ich in dieser Welt antworte, sehe nur ich.",
+    "consentBoth": "Ich möchte in der Klasse „{name}“ lernen. Die Lehrkraft sieht meinen Namen. Was ich in der Welt antworte, sehe nur ich. In der Wissensbasis sieht die Lehrkraft auch meine Antworten und Fortschritte.",
     "needGiven": "Schreib deinen Vornamen.",
     "needSurname": "Schreib deinen Nachnamen.",
     "needConsent": "Hake das Einverständnis an — ohne es geht das Beitreten nicht.",

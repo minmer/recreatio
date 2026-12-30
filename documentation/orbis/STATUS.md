@@ -20,7 +20,10 @@ Going back: the website with a new commit that restores `docs/` from the commit 
 
 ## Without signing in (2026-12-30, not deployed yet)
 
-Built: visits in public worlds, learning for good with a personal link or a place of a class, worlds attached to a class, the line in the service (D91 to D93). No migration. Shown in the real app against a local database: `scripts/orbis-open-look.mjs`.
+Built: visits in public worlds, learning for good with a personal link or a place of a class, worlds attached to a class, the line in the service, also for accounts of a class, and the progress of a place that is linked with an account (D91 to D94). No migration.
+
+Before deploying: 1. run `backend/Api/Sql/diagnostics/orbis-open.sql` on the server (it only reads) and look at its three lists; 2. the service; 3. then the website.
+Shown in the real app against a local database: `scripts/orbis-open-look.mjs`.
 
 ## Where things stand
 

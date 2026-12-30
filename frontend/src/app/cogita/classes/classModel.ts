@@ -19,11 +19,16 @@ const BASE_PREFIX = 'base-';
 const WORLD_PREFIX = 'world-';
 export const worldKey = (libraryId: string): string => `${WORLD_PREFIX}${libraryId.toLowerCase()}`;
 export const layersKey = (libraryId: string): string => `layer-${libraryId.toLowerCase()}-`;
-/** The role of the class was let into this area for a world. It stays as long as the role does. */
-export const letInKey = (areaId: string): string => `let-in-${areaId.toLowerCase()}`;
 /** The worlds a class remembers. */
 export const worldsIn = (keys: readonly { readonly kind: string; readonly key: string }[]): string[] =>
   keys.filter((k) => k.kind === 'library' && k.key.startsWith(WORLD_PREFIX) && UUID.test(k.key.slice(WORLD_PREFIX.length))).map((k) => k.key.slice(WORLD_PREFIX.length));
+
+/**
+ * WHO SEES WHAT, said before somebody joins: in a world of Orbis only the learner sees the answers, in a knowledge base the teacher does as well. Is it not
+ * known what the class learns with (a class with nothing yet, an older service), both are said: that is true everywhere.
+ */
+export const consentOf = (learns: { readonly worlds: boolean; readonly bases: boolean } | null | undefined): 'consent' | 'consentWorlds' | 'consentBoth' =>
+  learns == null || learns.worlds === learns.bases ? 'consentBoth' : learns.worlds ? 'consentWorlds' : 'consent';
 
 interface KeyLike {
   readonly kind: string;
@@ -257,6 +262,8 @@ export interface AttachFacts {
   readonly libraryId: string;
   /** A world of Orbis, not a knowledge base. */
   readonly world?: boolean;
+  /** With a world: the groups its layers lie in, apart from this one and from those everybody reads. */
+  readonly keysOf?: readonly string[];
   readonly baseAreaId: string;
   /** `share`: die Lernenden treten dem Bereich der Baza bei; `public`: er ist für alle lesbar. */
   readonly opening: 'share' | 'public';
@@ -281,6 +288,7 @@ export interface AttachFacts {
 }
 
 export type AttachStep =
+  | { readonly kind: 'keyAlone'; readonly areaId: string; readonly roleId: string }
   | { readonly kind: 'remember' }
   | { readonly kind: 'letIn'; readonly roleId: string }
   | { readonly kind: 'intake'; readonly forRole: string }
@@ -299,13 +307,17 @@ export type AttachStep =
  *   4. EIN Code: ein geltender `class-join` bleibt; sonst wird der Link der lernenden Position aus dem Anlegen der Gruppe der Code
  *      der Klasse (er geht jetzt auf ihre Seite auf — wer ihn schon hat, behält ihn); nur ohne ihn ein neuer — nie zwei Codes für
  *      dasselbe. Wer die lernende Rolle nicht führt, macht keinen.
+ *
+ * 2026-12-30 — A WORLD OF ORBIS lets nobody into its group: the two roles get the key alone (`giveKeyAlone`), and before anything is remembered, so a
+ * refusal leaves nothing half done.
  */
 export function attachPlan(f: AttachFacts): AttachStep[] {
   const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
   const steps: AttachStep[] = [];
+  const roles = [f.learns, ...(f.lead === null ? [] : [f.lead])].filter((r, i, all) => all.findIndex((x) => same(x, r)) === i);
+  if (f.world === true) for (const areaId of f.keysOf ?? []) for (const roleId of roles) steps.push({ kind: 'keyAlone', areaId, roleId });
   if (!f.keys.some((k) => k.kind === 'library' && k.key.toLowerCase() === (f.world === true ? worldKey(f.libraryId) : baseKeyOf(f.libraryId)))) steps.push({ kind: 'remember' });
-  if (f.opening === 'share' && !same(f.baseAreaId, f.areaId)) {
-    const roles = [f.learns, ...(f.lead === null ? [] : [f.lead])].filter((r, i, all) => all.findIndex((x) => same(x, r)) === i);
+  if (f.world !== true && f.opening === 'share' && !same(f.baseAreaId, f.areaId)) {
     for (const roleId of roles) if (!f.inBaseArea.some((r) => same(r, roleId))) steps.push({ kind: 'letIn', roleId });
   }
   if (f.intake === null) steps.push({ kind: 'intake', forRole: f.lead ?? f.personId });

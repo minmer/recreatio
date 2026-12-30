@@ -36,7 +36,7 @@ export default function Introduce({ areaId, world, onClose, onDone }: { readonly
             <p>{t('orbisVisit.class')}</p>
             <div className="wk-actions"><a className="wk-btn" href={klass}>{t('orbisVisit.toClass')}</a></div>
           </>
-        ) : <IntroduceToLearn link={link} under={partPath('orbis', world).replace(/^#?\//, '')} onDone={() => { onClose(); onDone(); }} />}
+        ) : <IntroduceToLearn world link={link} under={partPath('orbis', world).replace(/^#?\//, '')} onDone={() => { onClose(); onDone(); }} />}
     </Modal>
   );
 }

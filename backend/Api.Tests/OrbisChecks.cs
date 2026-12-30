@@ -947,6 +947,8 @@ internal static class OrbisChecks
             /* Out of the group. */
             check((await PostAsync($"/workspace/area/{home}/drop", author, new { roleId = pupils.ToString() })).Status == 200 && await Doors(attached, place, null) == "" && (await GetAsync($"/workspace/area/{home}/keys", pupil)).Status == 404,
                 "taking the role out of the group takes the key too");
+            check((await PostAsync($"/workspace/area/{home}/guest", author, Guest(pupils, author.Person))).Status == 200 && await Doors(attached, place, null) == whole && await Doors(beside, place, null) == "" && (await GetAsync($"/workspace/library/{bases}/entries", pupil)).Status == 404,
+                "… and given back it opens the worlds of the class again, and nothing else: so a knowledge base of the same group can be taken off alone");
             await ExecAsync("DELETE FROM app.calendar_item WHERE calendar_id = @c; DELETE FROM app.calendar WHERE id = @c;", ("@c", calendar));
 
             /* A group made from a plan names its own base by the plan's word: that does not make it a class. */

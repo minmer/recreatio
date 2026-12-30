@@ -68,11 +68,12 @@ sealed on the device (`core/keptFiles.ts`); their ids never change content, so a
 | Request | Account | Held link | Place (seat) | Nobody |
 |---|---|---|---|---|
 | `GET /library/{id}/open`, `…/file/{f}/sealed`, `GET /area/{id}/key` | public | public | public | public |
-| `GET /workspace/libraries` | its groups | its worlds | no | no |
-| `GET /workspace/library/{id}/entries`, `POST …/entries/pick`, `GET …/file/{f}`, `…/files`, `…/entry/{e}/versions`, `…/version/{n}`, `POST /workspace/learn/library/{id}/report` | its groups | its worlds | no | no |
+| `GET /workspace/libraries` | its groups; a pupil of a class: its worlds | its worlds | no | no |
+| `GET /workspace/library/{id}/entries`, `POST …/entries/pick`, `GET …/file/{f}`, `…/files`, `…/entry/{e}/versions`, `…/version/{n}`, `POST /workspace/learn/library/{id}/report` | its groups; a pupil of a class: its worlds | its worlds | no | no |
+| `POST /workspace/area/{id}/guest` (the key alone, for a role of a class) | who may let people in there | no | no | no |
 | `GET /workspace/library/{id}/room` and everything that writes a layer | who writes in the group | no | no | no |
 | `GET /seat/{token}/libraries`, `…/library/{id}`, `…/entries`, `…/entries/pick`, `…/file/{f}` | with the token | with the token | its worlds | no |
-| `POST`, `GET /workspace/learn/batches`, `…/due` | own answers | no | no | no |
+| `POST`, `GET /workspace/learn/batches`, `…/due` | own answers; new ones to what it opens, to public worlds, to the worlds of a linked place | no | no | no |
 | `POST`, `GET /seat/{token}/learn/batches`, `…/due`, `…/report` | with the token | with the token | own answers; new ones to its worlds and public ones | no |
 
 `Api.Tests/OrbisChecks.cs` asks these directly. For the content of a world the browser of a visit asks only the first row.
@@ -108,7 +109,7 @@ covers, bridges and slides. It cannot change or remove anything below; there is 
   along and back, `run/whoHere.ts` says who else learned with this browser and who learns where nobody is signed in, `core/knowing.ts` (`sow`) and `core/wins.ts` go on from it. `scripts/app-orbis-progress-check.mjs` compares both worlds over a year,
   `scripts/app-orbis-answers-go-check.mjs` where answers in the earlier worlds go.
 - Without an account: a personal link or a place in a class learns as its own person, at the service. Nobody of these: a visit, only in the tab (D92,
-  `store/place.ts`, `store/visitAlong.ts`, `ui/Visit.tsx`). What older versions kept on the device: unsealed, taken along after signing in, in batches that fit. Two tabs write in one transaction
+  `store/place.ts`, `store/visitAlong.ts`, `ui/Visit.tsx`). A place linked with an account: `store/placeAlong.ts` (D94). What older versions kept on the device: unsealed, taken along after signing in, in batches that fit. Two tabs write in one transaction
   (`core/idb.ts`, `idbUpdate`), so none loses the answers of the other.
 - Every answer and every win goes to the device at once, a small write of its own (`store/journal.ts`); sending stays bundled. What a crash
   left there is taken up on the next opening.

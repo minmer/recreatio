@@ -20,10 +20,10 @@ import { createCommonRole } from '../roles/commonRole';
 import { partPath, viewPath } from '../routes';
 import { ask } from '../ui/dialogs';
 import { classHref } from '../cogita/classes/classModel';
-import { dropFromArea, joinArea, loadMembers } from './area';
+import { dropFromArea, joinArea } from './area';
 import { answersOfBase, baseKey, closesArea, isInside, strayLearning } from './courseBases';
 import { createCourseBase, nameRoleIn } from './kindCreate';
-import { saveImportKeys } from './profile';
+import { loadImportKeys, saveImportKeys } from './profile';
 import { type NewPart, addToPage, type CourseBase, type Held, type Ctx, nameOf, Tool, readersOf, roleFor, isPublic } from './kindBase';
 
 /**
@@ -93,6 +93,7 @@ function BaseRow({ ctx, base }: { ctx: Ctx; base: CourseBase }) {
      */
     const leadsBase = row !== null && ctx.areas.find((a) => a.areaId.toLowerCase() === row.areaId.toLowerCase())?.myLevel === 'admin';
     const closes = wouldClose && leadsBase;
+    const worldsStay = closes && ctx.world.worlds.length > 0;
     const yes = await ask({
       title: t('areasKind.course.unlinkAsk', { name }),
       body: [
@@ -100,6 +101,7 @@ function BaseRow({ ctx, base }: { ctx: Ctx; base: CourseBase }) {
         !wouldClose || row === null ? null
           : closes ? t('areasKind.course.unlinkRole', { role: readersOf(ctx.profile.kind).label, name: nameOf(ctx, row.areaId) })
           : t('areasKind.course.unlinkRoleStays', { role: readersOf(ctx.profile.kind).label, name: nameOf(ctx, row.areaId) }),
+        worldsStay ? t('areasKind.course.unlinkWorldsStay') : null,
         t('areasKind.course.unlinkStays')
       ].filter((x) => x !== null).join(' '),
       confirm: t('areas.audience.detach')
@@ -167,14 +169,13 @@ function PickBase({ ctx }: { ctx: Ctx }) {
   const course = ctx.area.areaId;
   const read = ctx.world.learnersIn;
   const name = (b: LibraryRow) => ctx.world.baseNames.get(b.libraryId) ?? t('areasKind.base');
-  const mayAdd = (b: LibraryRow) => {
-    if (b.areaId === course || read.has(b.areaId)) return true;
+  const mayLetIn = (b: LibraryRow) => {
     const area = ctx.areas.find((a) => a.areaId === b.areaId);
-    return area !== undefined && area.personal !== true && area.mayCertify;
+    return b.areaId === course || (area !== undefined && area.personal !== true && area.mayCertify);
   };
-  const bases = ctx.world.otherBases.filter(mayAdd);
-  /* 2026-12-30 — the worlds of Orbis stand in the same list; a public one needs nobody let in. */
-  const worlds = ctx.world.otherWorlds.filter((w) => mayAdd(w) || w.areaPublic === true);
+  const bases = ctx.world.otherBases.filter((b) => read.has(b.areaId) || mayLetIn(b));
+  /* 2026-12-30 — the worlds of Orbis stand in the same list; a public one needs no key. That pupils read the group already is not enough: the service asks whoever names a world for the right to let people in. */
+  const worlds = ctx.world.otherWorlds.filter((w) => mayLetIn(w) || w.areaPublic === true);
   const choices = [...bases, ...worlds];
   const [picked, setPicked] = useState('');
   const [place, setPlace] = useState(true);
@@ -210,7 +211,7 @@ function PickBase({ ctx }: { ctx: Ctx }) {
               )}
             </select>
           </label>
-          {world !== undefined ? <p className="wk-kind-small" data-course-pick-world="">{t('areasKind.course.worldSays')}</p> : chosen.areaId === course ? (
+          {world !== undefined ? <p className="wk-kind-small" data-course-pick-world="">{read.has(world.areaId) && world.areaId !== course ? t('areasKind.course.alreadyRead', { name: nameOf(ctx, world.areaId) }) : t('areasKind.course.worldSays')}</p> : chosen.areaId === course ? (
             <p className="wk-kind-small">{t('areasKind.course.inCourseRead')}</p>
           ) : read.has(chosen.areaId) ? (
             <p className="wk-kind-small">{t('areasKind.course.alreadyRead', { name: nameOf(ctx, chosen.areaId) })}</p>
@@ -357,24 +358,25 @@ async function addBase(ctx: Ctx, held: Held, base: OpenLibrary, place: boolean):
 
 /**
  * 2026-12-30 — A WORLD OF ORBIS FOR THE CLASS: with a role that learns the way of the classes (`attachWorld`: with the one code); a course or class from
- * before lets its role into the groups of the layers and remembers them. No answers go to the group: what is learned in Orbis belongs to the learner.
+ * before gives its role the key of the groups of the layers (`openWorldsFor`) and remembers them. No answers go to the group: what is learned in Orbis belongs to the learner.
  */
 async function addWorld(ctx: Ctx, held: Held, world: LibraryRow, name: string): Promise<void> {
   const course = ctx.area.areaId;
-  const { attachWorld, forgetClasses, layersOfWorld, rememberLayers } = await import('../cogita/classes/classes');
+  const { attachWorld, closedAreas, forgetClasses, layersOfWorld, openWorldsFor, rememberLayers } = await import('../cogita/classes/classes');
   if ((await learningRoleOf(course).catch(() => null)) !== null) {
     const me = await loadMe(ctx.who);
     if (me === null) throw new WorkspaceError(ctx.t('common.failed'));
     await attachWorld(me, { libraryId: world.libraryId, name }, course, (stage) => held.step(ctx.t(`cogitaClass.tab.attachStage.${stage}`)));
   } else {
     const layers = await layersOfWorld(held.ring, world.libraryId);
-    const role = roleFor(ctx.world.roles, readersOf(ctx.profile.kind))?.roleId.toLowerCase();
-    const closed: string[] = [];
-    for (const there of new Set(layers.map((l) => l.areaId.toLowerCase()))) {
-      if (there === course.toLowerCase() || isPublic(ctx, there) || layers.some((l) => l.open && l.areaId.toLowerCase() === there)) continue;
-      if (role === undefined || !(await loadMembers(there)).members.some((m) => m.roleId.toLowerCase() === role)) closed.push(there);
+    const def = readersOf(ctx.profile.kind), closed = closedAreas(layers, course).filter((there) => !isPublic(ctx, there));
+    let ring = held.ring, role = roleFor(ctx.world.roles, def)?.roleId ?? null;
+    if (role === null) {
+      ring = await letLearnersIn(ctx, held, []);
+      role = (await loadImportKeys(course)).keys.find((k) => k.kind === 'role' && k.key === def.key)?.refId ?? null;
+      if (role === null) throw new WorkspaceError(ctx.t('common.failed'));
     }
-    if (closed.length > 0 || role === undefined) await letLearnersIn(ctx, held, closed);
+    await openWorldsFor(ring, course, [role], closed);
     await rememberLayers(course, world.libraryId, layers);
     forgetClasses();
   }
@@ -432,9 +434,17 @@ export async function routeAnswers(ctx: Ctx): Promise<void> {
  * 2026-10-31, 2026-11-01 — „ODŁĄCZ": eine Baza aus einem anderen Bereich gehört nicht mehr zum Kurs. Der Kurs vergisst
  * sie, ihre Bausteine verlassen die Hauptseite, und — liegt dort keine andere Baza des Kurses mehr (`closes`) — lesen die
  * Uczący się ihren Bereich nicht mehr. Die Baza selbst bleibt, auch in anderen Kursen.
+ *
+ * 2026-12-30 — a world of Orbis of this class may lie, or stand on a layer, in the same group: closing takes the role's key as well, so the role gets it
+ * back for these worlds, and only the rest closes. Can they not be read here now, nothing is closed.
  */
 async function unlinkBase(ctx: Ctx, held: Held, base: CourseBase, closes: boolean): Promise<string | void> {
   const notes: string[] = [];
+  let worldsThere = false;
+  if (closes && base.row !== null) {
+    const { closedAreas, layersOfWorld } = await import('../cogita/classes/classes');
+    for (const one of ctx.world.worlds) worldsThere ||= closedAreas(await layersOfWorld(held.ring, one.libraryId), ctx.area.areaId).includes(base.row.areaId.toLowerCase());
+  }
   if (base.keys.length > 0) {
     await saveImportKeys(ctx.area.areaId, base.keys.map((key) => ({ kind: 'library' as const, key, remove: true }))).catch(() => undefined);
   }
@@ -450,6 +460,7 @@ async function unlinkBase(ctx: Ctx, held: Held, base: CourseBase, closes: boolea
     held.step(ctx.t('areasKind.act.closingFor', { name: nameOf(ctx, base.row.areaId) }));
     const r = await dropFromArea(base.row.areaId, learners.roleId);
     if (r.note !== '') notes.push(r.note);
+    if (worldsThere) await (await import('../cogita/classes/classes')).openWorldsFor(held.ring, ctx.area.areaId, [learners.roleId], [base.row.areaId]);
   }
   return notes.join(' ') || undefined;
 }
