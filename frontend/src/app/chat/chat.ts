@@ -41,7 +41,7 @@ import type { Ring, SealedRole } from '../core/keys';
 import { callFrom, dropKeptExcept, NotKept, wasCopy, type From } from '../core/copies';
 import { areaKeysPath } from '../areas/area';
 import { forgetNameKeys, openFormNames, openSeatName } from '../core/names';
-import { call, WorkspaceError } from '../core/session';
+import { call, withoutAsking, WorkspaceError } from '../core/session';
 import type { Send } from '../core/send';
 import { t } from '../core/i18n';
 import { hiddenMarks, knownMarks, noteHidden, shownChat, shownMessages, type HiddenMarks, type RemovalMode } from './chatHidden';
@@ -805,9 +805,10 @@ const createChat = (body: {
  * (etwa „Ksiądz" statt allen, die „Kandydaci" lesen). Je Bereich eine.
  */
 export async function startSeatChat(areaId: string, asRoleId: string, seatId: string): Promise<string> {
+  // 2026-12-30 — opening an empty conversation, here and in the two below, is not writing yet: the terms are asked for with the first message.
   const chatId = newId();
   try {
-    await createChat({ chatId, areaId, kind: 'seat', asRoleId, seatId, postingPolicy: 'members' });
+    await withoutAsking(() => createChat({ chatId, areaId, kind: 'seat', asRoleId, seatId, postingPolicy: 'members' }));
     return chatId;
   } catch (e) {
     if (e instanceof WorkspaceError && e.verdict === 'exists') {
@@ -828,7 +829,7 @@ export async function startSeatChat(areaId: string, asRoleId: string, seatId: st
 export async function startAreaChat(areaId: string, asRoleId: string, channel = false): Promise<string> {
   const chatId = newId();
   try {
-    await createChat({ chatId, areaId, kind: channel ? 'channel' : 'area', asRoleId, postingPolicy: channel ? 'writers' : 'members' });
+    await withoutAsking(() => createChat({ chatId, areaId, kind: channel ? 'channel' : 'area', asRoleId, postingPolicy: channel ? 'writers' : 'members' }));
     return chatId;
   } catch (e) {
     if (e instanceof WorkspaceError && e.verdict === 'exists') {
@@ -849,7 +850,7 @@ export async function startAreaChat(areaId: string, asRoleId: string, channel = 
 export async function startSelfChat(areaId: string, personRoleId: string): Promise<string> {
   const chatId = newId();
   try {
-    await createChat({ chatId, areaId, kind: 'self', asRoleId: personRoleId, postingPolicy: 'members' });
+    await withoutAsking(() => createChat({ chatId, areaId, kind: 'self', asRoleId: personRoleId, postingPolicy: 'members' }));
     return chatId;
   } catch (e) {
     const had = (await loadChats('service', true).catch(() => ({ chats: [] as readonly ChatRow[] }))).chats.find((c) => c.areaId === areaId);
