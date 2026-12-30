@@ -1,0 +1,22 @@
+{
+  "schritte": 5,
+  "teile": [
+    { "name": "satz", "bis": 4, "platz": [27, 50, 44, 70], "hochkant": [50, 12, 90, 20],
+      "titel": ["Das Licht", "Der Weg", "Der Blick", "Eine Woche später"],
+      "text": ["Die Sonne beleuchtet immer eine Hälfte des Mondes.",
+               "Der Mond geht um die Erde. Eine Runde dauert rund 29½ Tage.",
+               "Von der Erde aus sehen wir jetzt die ganze helle Hälfte: Vollmond.",
+               "Der Mond ist weitergegangen. Wir sehen nur noch die Hälfte davon."] },
+
+    { "name": "mond", "platz": [[73, 50, 46, 94], [73, 50, 46, 94], [73, 50, 46, 94], [73, 50, 46, 94], [21, 50, 38, 78]],
+      "hochkant": [[50, 61, 92, 74], [50, 61, 92, 74], [50, 61, 92, 74], [50, 61, 92, 74], [50, 27, 64, 50]],
+      "bild": "mond",
+      "werte": { "tag": "=7.38 * step" },
+      "ohne": ["regler"],
+      "anders": { "erdname": { "opacity": "=1 - smooth(3, 4, step)" }, "sonne": { "opacity": "=1 - smooth(3, 4, step)" },
+                  "titel": { "opacity": "=drittens - smooth(3, 4, step)" }, "anteil": { "opacity": "=drittens - smooth(3, 4, step)" } } },
+
+    { "name": "runde", "ab": 5, "platz": [70, 50, 56, 90], "hochkant": [50, 77, 94, 42],
+      "tafel": "runde" }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "size": [900, 440],
+  "alt": "Das Sonnenlicht kommt von links. In der Mitte die Erde und um sie herum die Bahn des Mondes. Daneben groß der Mond, wie man ihn von der Erde aus sieht.",
+
+  "vars": [
+    { "name": "tag", "value": 4, "min": 0, "max": 29.5, "step": 0.5, "label": "Tage nach Neumond" },
+    { "name": "breite", "value": 900 }, { "name": "hoehe", "value": 440 },
+    { "name": "ex", "value": 330 }, { "name": "ey", "value": 220 }, { "name": "bahn", "value": 150 },
+    { "name": "gx", "value": 705 }, { "name": "gy", "value": 205 }, { "name": "gross", "value": 118 }
+  ],
+  "farben": { "himmel": "#18233c", "licht": "#f4e7bf", "schatten": "#3b4764", "erde": "#7fa8d6", "schrift": "#e6eaf3", "leise": "#a9b4ca" },
+  "worte": { "titel": "Von der Erde aus gesehen", "quelle": "Sonnenlicht" },
+
+  "hochkant": {
+    "size": [440, 640],
+    "vars": { "breite": 440, "hoehe": 640, "ex": 258, "ey": 170, "bahn": 122, "gx": 220, "gy": 455, "gross": 88 }
+  },
+
+  "let": [
+    { "name": "phi", "value": "2 * pi * tag / 29.53" },
+    { "name": "hell", "value": "(1 - cos(phi)) / 2" },
+    { "name": "mx", "value": "ex - bahn * cos(phi)" },
+    { "name": "my", "value": "ey + bahn * sin(phi)" },
+    { "name": "zweitens", "value": "smooth(0, 1, step)" },
+    { "name": "drittens", "value": "smooth(1, 2, step)" }
+  ],
+
+  "elements": [
+    { "id": "himmel", "type": "rect", "w": "=breite", "h": "=hoehe", "r": 16, "fill": "$himmel" },
+    { "id": "sterne", "type": "circle", "repeat": 34, "x": "=breite * rand(i + 3)", "y": "=hoehe * rand(i + 71)", "r": "=0.8 + rand(i + 9)", "fill": "$schrift", "opacity": 0.35,
+      "show": "hypot(breite * rand(i + 3) - ex, hoehe * rand(i + 71) - ey) > 80 && (abs(breite * rand(i + 3) - gx) > 1.35 * gross || hoehe * rand(i + 71) < gy - 1.6 * gross)" },
+
+    { "id": "strahlen", "type": "arrow", "repeat": 5, "x": 24, "y": "=ey + (i - 2) * bahn * 0.4", "x2": "=ex - bahn - 46", "y2": "=ey + (i - 2) * bahn * 0.4", "stroke": "$licht", "width": 2, "head": 9 },
+    { "id": "sonne", "type": "text", "x": 24, "y": "=ey + bahn * 0.8 + 32", "size": 19, "anchor": "start", "text": "$quelle", "fill": "$schrift" },
+
+    { "id": "bahn", "type": "circle", "x": "=ex", "y": "=ey", "r": "=bahn", "fill": "none", "stroke": "$leise", "width": 1.5, "opacity": "=0.75 * zweitens" },
+    { "id": "blick", "type": "line", "x": "=ex - 27 * cos(phi)", "y": "=ey + 27 * sin(phi)", "x2": "=mx + 16 * cos(phi)", "y2": "=my - 16 * sin(phi)", "stroke": "$schrift", "width": 1.5, "opacity": "=0.7 * drittens" },
+
+    { "id": "erde", "type": "group", "x": "=ex", "y": "=ey", "children": [
+      { "type": "circle", "r": 27, "fill": "$schatten" },
+      { "type": "path", "d": "M0 -27 A27 27 0 0 0 0 27 Z", "fill": "$erde" } ] },
+    { "id": "erdname", "type": "text", "x": "=ex", "y": "=ey + 50", "size": 18, "text": "Erde", "fill": "$schrift", "stroke": "$himmel", "width": 6 },
+
+    { "id": "mond", "type": "group", "x": "=mx", "y": "=my", "label": "Mond auf seiner Bahn",
+      "drag": { "set": { "tag": "round(2 * mod(atan2(py - ey, ex - px), 2 * pi) / (2 * pi) * 29.5) / 2" } }, "children": [
+      { "type": "circle", "r": 16, "fill": "$himmel" }, { "type": "circle", "r": 16, "fill": "$schatten" },
+      { "type": "path", "d": "M0 -16 A16 16 0 0 0 0 16 Z", "fill": "$licht" } ] },
+
+    { "id": "gesehen", "type": "group", "x": "=gx", "y": "=gy", "scale": "=gross / 100", "opacity": "=drittens", "children": [
+      { "type": "circle", "r": 100, "fill": "$schatten" },
+      { "type": "path", "d": "M0 -100 A100 100 0 0 1 0 100 Z", "fill": "$licht", "show": "sin(phi) >= 0 && hell > 0.002" },
+      { "type": "path", "d": "M0 -100 A100 100 0 0 0 0 100 Z", "fill": "$licht", "show": "sin(phi) < 0 && hell > 0.002" },
+      { "type": "ellipse", "w": "=200 * abs(cos(phi))", "h": 200, "fill": "$licht", "show": "cos(phi) < 0" },
+      { "type": "ellipse", "w": "=196 * abs(cos(phi))", "h": 197, "fill": "$himmel", "show": "cos(phi) >= 0" },
+      { "type": "ellipse", "w": "=200 * abs(cos(phi))", "h": 200, "fill": "$schatten", "show": "cos(phi) >= 0" } ] },
+    { "id": "titel", "type": "text", "x": "=gx", "y": "=gy - gross - 26", "size": 19, "text": "$titel", "fill": "$leise", "opacity": "=drittens" },
+    { "id": "name", "type": "text", "x": "=gx", "y": "=gy + gross + 38", "size": 26, "weight": 600, "fill": "$schrift", "opacity": "=drittens",
+      "text": "{if(hell < 0.02, 'Neumond', if(hell > 0.98, 'Vollmond', if(abs(hell - 0.5) < 0.06, 'Halbmond', if(tag < 14.8, 'zunehmender Mond', 'abnehmender Mond'))))}" },
+    { "id": "anteil", "type": "text", "x": "=gx", "y": "=gy + gross + 65", "size": 19, "text": "{fmt(100 * hell, 0)} % beleuchtet", "fill": "$leise", "opacity": "=drittens" }
+  ],
+
+  "controls": [ { "id": "regler", "type": "slider", "var": "tag" } ]
+}

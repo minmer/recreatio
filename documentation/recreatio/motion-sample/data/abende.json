@@ -1,0 +1,7 @@
+{
+  "schritte": 3,
+  "teile": [
+    { "name": "runde", "platz": [50, 50, 96, 94], "hochkant": [50, 50, 96, 96],
+      "tafel": ["runde", "zeit", "wann"] }
+  ]
+}

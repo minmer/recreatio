@@ -1,0 +1,18 @@
+{
+  "dinge": {
+    "neu": "Neumond", "zu": "Zunehmender Halbmond", "voll": "Vollmond", "ab": "Abnehmender Halbmond",
+    "wann-neu": "nicht zu sehen", "wann-zu": "am Abend", "wann-voll": "die ganze Nacht", "wann-ab": "nach Mitternacht"
+  },
+  "tafeln": {
+    "runde": { "knopf": "Als Runde", "form": "cycle", "titel": "Eine Runde",
+      "stellen": { "zu": "station", "voll": "station", "ab": "station", "neu": "station" } },
+
+    "zeit": { "knopf": "Auf der Zeitlinie", "form": "time", "titel": "Tage nach Neumond",
+      "stellen": { "neu": "point", "zu": "point", "voll": "point", "ab": "point" },
+      "bei": { "neu": 0, "zu": 7.4, "voll": 14.8, "ab": 22.1 }, "dazu": { "neu": "Tag 0", "zu": "Tag 7", "voll": "Tag 15", "ab": "Tag 22" } },
+
+    "wann": { "knopf": "Als Paare", "form": "match", "zeichen": false, "titel": "Wann man ihn sieht",
+      "stellen": { "neu": "picture", "zu": "picture", "voll": "picture", "ab": "picture",
+                   "wann-neu": "meaning/neu", "wann-zu": "meaning/zu", "wann-voll": "meaning/voll", "wann-ab": "meaning/ab" } }
+  }
+}

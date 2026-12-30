@@ -1,0 +1,13 @@
+{
+  "schritte": 1,
+  "teile": [
+    { "name": "text", "platz": [27, 50, 44, 70], "hochkant": [50, 13, 90, 20],
+      "titel": "Eine Woche nach Vollmond", "text": "Jetzt leuchtet die andere Hälfte. Wer den Mond sehen will, muss früh aufstehen." },
+
+    { "name": "mond", "platz": [73, 50, 46, 94], "hochkant": [50, 62, 92, 72],
+      "bild": "mond",
+      "werte": { "tag": 22, "himmel": "ground", "licht": "#e3b341", "schatten": "muted/45", "erde": "info", "schrift": "ink", "leise": "muted",
+                 "titel": "Am 22. Tag", "quelle": "Licht der Sonne" },
+      "ohne": ["regler", "sterne"] }
+  ]
+}
