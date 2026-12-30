@@ -100,6 +100,14 @@ for (const f of past) {
 }
 ok(`${past.length} files send by themselves; each asks first or is named with its reason`);
 
+/* Looking into one's notes or into the chat of a group makes the empty conversation: that is not writing, its first message is. */
+const chat = readFileSync(join(ROOT, 'src/app/chat/chat.ts'), 'utf8');
+for (const opens of ['startSeatChat', 'startAreaChat', 'startSelfChat']) {
+  const body = chat.slice(chat.indexOf(`export async function ${opens}(`)).split('\n}')[0];
+  assert.ok(body.includes('withoutAsking(() => createChat('), `${opens} asks for the terms before anybody has written`);
+}
+ok('opening an empty conversation does not ask');
+
 /* -- 3. ------------------------------------------------------------------------------------------------------------- */
 console.log('3. who is asked');
 const RealDate = Date;
