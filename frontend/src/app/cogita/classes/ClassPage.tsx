@@ -31,6 +31,7 @@ import { personsOf } from '../../roles/roles';
 import { myRoleNames } from '../../roles/roleNames';
 import { areaKeys, setMemberName } from '../../chat/chat';
 import { viewPath } from '../../routes';
+import { seatPassOf } from '../holders';
 import { freshSeat, pageLink, seatsExactly, SEATS_EVENT } from '../../seats/seatKeep';
 import { WithSeat } from '../../seats/WithSeat';
 import { createAccount } from '../../shell/accountCreate';
@@ -44,6 +45,9 @@ import { bareGuestName, classAim, classIdOf, classWorldEmpty, keyboardInset } fr
 import { classOnly, classViewOf } from './subWorld';
 import { forgetClasses, forgetJoined, joinedJust, markClassHere, markJoined, myClasses } from './classes';
 import { chooseShell } from './shellChoice';
+import { worldsOfAccount, worldsOfSeat, type ClassWorld } from './worldsOfClass';
+import { WorldLinks } from './ClassWorlds';
+import type { ClassOf } from './classModel';
 import './classes.css';
 import { FollowGate } from '../follow/FollowScreen';
 import { ClassSessions } from './ClassSessions';
@@ -51,6 +55,8 @@ import { classLesson } from './classSessionModel';
 import { MapStartsFull } from '../worldmap/mapCore';
 
 const ViewView = lazy(() => import('../../pages/parts/viewViews').then((m) => ({ default: m.ViewView })));
+
+const ClassCode = lazy(() => import('./ClassCode'));
 
 type Where = { readonly areaId: string; readonly libraryId: string };
 
@@ -163,7 +169,7 @@ function ClassHere({ where, who, onWho }: { where: Where; who: Who | null; onWho
   if (who !== null) {
     if (member === undefined) return <Loading label={t('cogitaClass.page.checking')} />;
     if (member.role === 'member') return <ClassLearn where={where} title={className} who={who} />;
-    if (member.role === 'lead') return <ClassLead where={where} title={title} />;
+    if (member.role === 'lead') return <ClassLead where={where} title={title} who={who} />;
   }
 
   if (link === undefined) return <Loading label={t('cogitaClass.page.checking')} />;
@@ -556,6 +562,42 @@ function KeepLink({ url, onStart }: { url: string; onStart: () => void }) {
   );
 }
 
+/* -- 2026-12-30: the worlds of Orbis of the class (D91) ----------------------------------------------------------- */
+
+interface WorldsHere {
+  readonly worlds: readonly ClassWorld[];
+  /** The page is named after a world: the class has no knowledge base, or had none when its code was made. */
+  readonly onWorld: boolean;
+  /** The knowledge base to show then, if there is one by now. */
+  readonly base: string | null;
+  readonly klass: ClassOf | null;
+}
+
+/** `undefined`: being looked up. What cannot be read is no reason to keep the map of the class back. */
+function useWorldsHere(where: Where, who: Who | null, asSeat: boolean, lead: boolean, tick = 0): WorldsHere | undefined {
+  const person = usePerson();
+  const seat = asSeat && person?.chosen?.kind === 'seat' ? person.chosen.seat : null;
+  const [found, setFound] = useState<WorldsHere | undefined>(undefined);
+  const aim = classAim(where.areaId, where.libraryId);
+  useEffect(() => {
+    let alive = true;
+    const looked = async (): Promise<WorldsHere> => {
+      if (asSeat) {
+        const pass = await seatPassOf(seat, seatsExactly(aim)[0] ?? null);
+        if (pass === null) return { worlds: [], onWorld: false, base: null, klass: null };
+        const { worlds, bases } = await worldsOfSeat(pass);
+        return { worlds, onWorld: worlds.some((w) => w.libraryId === where.libraryId), base: bases.length === 1 ? bases[0]! : null, klass: null };
+      }
+      const klass = (await myClasses(lead, where.libraryId, tick > 0)).find((c) => c.areaId.toLowerCase() === where.areaId) ?? null;
+      const ids = klass?.worlds ?? [];
+      return { worlds: await worldsOfAccount(ids), onWorld: ids.includes(where.libraryId), base: klass?.bases[0]?.libraryId ?? null, klass };
+    };
+    void looked().then((next) => { if (alive) setFound(next); }, () => { if (alive) setFound({ worlds: [], onWorld: false, base: null, klass: null }); });
+    return () => { alive = false; };
+  }, [aim, who, asSeat, seat?.token, lead, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  return found;
+}
+
 /* -- Lernen in der Klasse ----------------------------------------------------------------------------------------- */
 
 function ClassLearn({ where, title, who, asSeat = false, onAsMe }: { where: Where; title: string | null; who: Who | null; asSeat?: boolean; onAsMe?: () => void }) {
@@ -579,8 +621,12 @@ function useSeatHereNow(asSeat: boolean, areaId: string): { readonly name: strin
   return { name: bareGuestName(chosen.name), klass: chosen.seat.sharedAreas.find((a) => a.areaId.toLowerCase() === areaId)?.name ?? null, loading: false };
 }
 
-function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: Where; title: string | null; who: Who | null; asSeat: boolean; onAsMe?: () => void }) {
+function ClassLearnBody({ where: at, title: known, who, asSeat, onAsMe }: { where: Where; title: string | null; who: Who | null; asSeat: boolean; onAsMe?: () => void }) {
   const t = useT();
+  const here = useWorldsHere(at, who, asSeat, false);
+  /* A page that is named after a world shows the knowledge base of the class, if there is one. */
+  const where = useMemo(() => (here?.onWorld === true ? { areaId: at.areaId, libraryId: here.base ?? '' } : { areaId: at.areaId, libraryId: at.libraryId }), [at.areaId, at.libraryId, here?.onWorld, here?.base]);
+  const onlyWorlds = where.libraryId === '';
   const seat = useSeatHereNow(asSeat, where.areaId);
   const me = useMe(who);
   const title = known ?? seat?.klass ?? t('cogitaClass.page.aClass');
@@ -588,7 +634,7 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
   const { lib } = usePageBase(where.libraryId, where.areaId);
   /* 2026-11-24 — die Teilwelt der Klasse (`subWorld.ts`), sonst die Weltkarte der Baza. */
   const view = useMemo(() => (lib == null ? null : classViewOf(lib, where.areaId)), [lib, lib?.revision, where.areaId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const aim = classAim(where.areaId, where.libraryId);
+  const aim = classAim(at.areaId, at.libraryId);
   const live = useLiveLessons(who, where);
   const size = useMemo(() => partSize({ colSpan: 6, rowSpan: 5 }), []);
   /* 2026-12-06 — eben beigetreten: einmal gesagt, dass man drin ist (das Ende des QR-Wegs, nicht eine stumme Karte). */
@@ -598,7 +644,7 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
     2026-12-23 — P0.5 (B3): ein Konto lernt hier in DIESER Klasse — auch wenn es von hier in die Nauka derselben Baza geht, gehen die
     Antworten hierher (sonst in die erste nach dem Namen). Ein Gast (Platz) schickt ohnehin über seinen Platz.
   */
-  useEffect(() => { if (who !== null && !asSeat) markClassHere(where.libraryId, where.areaId); }, [who, asSeat, where.libraryId, where.areaId]);
+  useEffect(() => { if (who !== null && !asSeat && where.libraryId !== '') markClassHere(where.libraryId, where.areaId); }, [who, asSeat, where.libraryId, where.areaId]);
   /*
     2026-12-06 — die Lehrerin hat noch nichts gewählt (eine neue Klasse sieht zuerst nichts): sagen, worauf man wartet, und die Baza
     still neu lesen, bis die Wahl da ist — dann erscheint die Karte von selbst.
@@ -627,7 +673,7 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
             {onAsMe !== undefined && <button type="button" className="wk-link-btn" onClick={onAsMe} data-class-as-me="">{t('cogitaClass.page.asMe')}</button>}
           </p>
         )}
-        {who !== null && (
+        {who !== null && !onlyWorlds && (
           <nav className="cl-learn-links" aria-label={t('cogitaClass.page.more')}>
             {/* Die eigenen Fortschritte — dieselbe Ansicht wie in der Nauka (Postępy), mit den Antworten dieser Klasse. */}
             <a className="wk-btn wk-btn-line" href={viewPath('learn', where.libraryId, 'postepy')} data-class-own-progress=""><Icon name="list" />{t('cogitaClass.page.ownProgress')}</a>
@@ -636,7 +682,8 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
         )}
       </header>
       {/* 2026-12-06 — eine Sitzung der Klasse (live, im eigenen Tempo, Erzählung): oben, man ist von selbst angemeldet, mitmachen gleich hier. */}
-      <ClassSessions where={where} who={who} aim={aim} lib={lib} />
+      {!onlyWorlds && <ClassSessions where={where} who={who} aim={aim} lib={lib} />}
+      <WorldLinks worlds={here?.worlds ?? []} />
       {live.map((s) => (
         <a key={s.sessionId} className="cl-live" href={viewPath('learn', where.libraryId, 'sesje', s.sessionId)} data-class-live={s.sessionId}>
           <span className="cl-live-dot" aria-hidden="true" />
@@ -644,7 +691,7 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
           <span>{s.state === 'paused' ? t('cogitaUnit.home.homeworkOpen') : t('cogitaClass.page.liveJoin')}</span>
         </a>
       ))}
-      {lib === undefined ? <Loading label={t('cogitaClass.page.opening')} />
+      {onlyWorlds ? null : lib === undefined || (lib === null && here === undefined) ? <Loading label={t('cogitaClass.page.opening')} />
         : lib === null ? <p className="wk-error">{t('cogitaClass.page.noBase')}</p>
         : view === null ? <p className="wk-lede">{t('cogitaClass.page.noMap')}</p>
         : (
@@ -682,8 +729,13 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
   2026-11-24 (Tryb prowadzony) — die Lehrerin auf der Seite ihrer Klasse: dieselbe Karte, die die Klasse sieht (ihre Teilwelt),
   mit ihrem eigenen Fortschritt. Führt sie die Klasse gerade, steht die Leiste auf dieser Karte, und was sie hier tut, sieht die Klasse.
 */
-function ClassLead({ where, title }: { where: Where; title: string }) {
+function ClassLead({ where: at, title, who }: { where: Where; title: string; who: Who }) {
   const t = useT();
+  const [tick, setTick] = useState(0);
+  const me = useMe(who);
+  const here = useWorldsHere(at, who, false, true, tick);
+  const where = useMemo(() => (here?.onWorld === true ? { areaId: at.areaId, libraryId: here.base ?? '' } : { areaId: at.areaId, libraryId: at.libraryId }), [at.areaId, at.libraryId, here?.onWorld, here?.base]);
+  const onlyWorlds = where.libraryId === '';
   const { lib } = usePageBase(where.libraryId);
   const view = useMemo(() => (lib == null ? null : classViewOf(lib, where.areaId)), [lib, lib?.revision, where.areaId]); // eslint-disable-line react-hooks/exhaustive-deps
   const size = useMemo(() => partSize({ colSpan: 6, rowSpan: 5 }), []);
@@ -692,15 +744,17 @@ function ClassLead({ where, title }: { where: Where; title: string }) {
       <header className="cl-learn-head">
         <h1 className="wk-h1">{title}</h1>
         <p className="wk-lede">{t('cogitaClass.page.youLead')}</p>
-        <nav className="cl-learn-links wk-actions" aria-label={t('cogitaClass.page.more')}>
+        {!onlyWorlds && <nav className="cl-learn-links wk-actions" aria-label={t('cogitaClass.page.more')}>
           {/* 2026-11-26 — geführt wird auf der Weltkarte der Nauka (dort „Na żywo"); diese Seite zeigt die Karte der Klasse nur. */}
           {view !== null && <a className="wk-btn" href={viewPath('learn', where.libraryId, 'swiat', view)} data-class-lead-world=""><Icon name="map" />{t('cogitaWorld.screen.leadThere')}</a>}
           {/* 2026-12-26 (COGITA-ORDER F7) — one tap to what is prepared for this class, and to go on where a lesson stopped. */}
           <a className="wk-btn wk-btn-line" href={viewPath('learn', where.libraryId, 'lekcje')} data-class-lead-lessons=""><Icon name="flow" />{t('cogitaLessons.title')}</a>
           <a className="wk-btn wk-btn-line" href={viewPath('learn', where.libraryId, 'klasy')}><Icon name="users" />{t('cogitaClass.page.toClasses')}</a>
           <a className="wk-btn wk-btn-line" href={viewPath('learn', where.libraryId, 'postepy', where.areaId)}>{t('cogitaClass.page.toProgress')}</a>
-        </nav>
+        </nav>}
       </header>
+      {onlyWorlds && me != null && here?.klass != null && <Suspense fallback={<Loading />}><ClassCode me={me} klass={here.klass} onChanged={() => setTick((n) => n + 1)} /></Suspense>}
+      <WorldLinks worlds={here?.worlds ?? []} />
       {/* 2026-12-06 — die Klasse sieht noch nichts: die Lehrerin erfährt es hier, mit dem Weg zur Wahl. */}
       {lib != null && classWorldEmpty(classOnly(lib, where.areaId)) && (
         <div className="wk-warn" role="status" data-class-lead-empty="">
@@ -708,7 +762,7 @@ function ClassLead({ where, title }: { where: Where; title: string }) {
           <div className="wk-actions"><a className="wk-btn" href={viewPath('learn', where.libraryId, 'klasy', where.areaId, 'swiat')} data-class-lead-choose="">{t('cogitaClass.qr.nextWorld')}</a></div>
         </div>
       )}
-      {lib === undefined ? <Loading label={t('cogitaClass.page.opening')} />
+      {onlyWorlds ? null : lib === undefined || (lib === null && here === undefined) ? <Loading label={t('cogitaClass.page.opening')} />
         : lib === null ? <p className="wk-error">{t('cogitaClass.page.noBase')}</p>
         : view === null ? <p className="wk-lede">{t('cogitaClass.page.noMap')}</p>
         : (
@@ -725,7 +779,7 @@ function ClassLead({ where, title }: { where: Where; title: string }) {
 function useLiveLessons(who: Who | null, where: Where): readonly SessionRow[] {
   const [live, setLive] = useState<readonly SessionRow[]>([]);
   useEffect(() => {
-    if (who === null) { setLive([]); return undefined; }
+    if (who === null || where.libraryId === '') { setLive([]); return undefined; }
     let alive = true;
     const look = () => void loadSessions(where.areaId, where.libraryId)
       /* 2026-11-22 (Homer) — dazu eine Einheit zwischen den Stunden (pausiert, mit Code): dort stehen die Hausaufgaben. */

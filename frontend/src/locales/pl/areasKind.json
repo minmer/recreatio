@@ -255,7 +255,16 @@
     "roleWillBeMade": "Rola uczących się powstanie przy tym (kilkanaście sekund).",
     "settingsStay": "Ustawienia bazy się nie zmieniają — może też służyć innym kursom i stronom.",
     "placeToo": "Dodaj jej powtórkę na stronę główną (odpowiedzi do kursu)",
-    "addThis": "Dodaj tę bazę"
+    "addThis": "Dodaj tę bazę",
+    "worlds": "Światy Orbis",
+    "existingAny": "Istniejąca baza albo świat",
+    "worldSays": "Świat zostaje tam, gdzie jest. Z kodem klasy uczniowie otwierają ten świat i żadnego innego z jego grupy. Uczniowie z kontem czytają też resztę tej grupy.",
+    "addWorld": "Dodaj ten świat",
+    "worldLinking": "Dodawanie świata…",
+    "worldAgain": "Zaktualizuj",
+    "worldUpdated": "„{name}” jest dla klasy aktualny.",
+    "worldStays": "Uczniowie bez konta nie otworzą już tego świata z klasą. Świat i to, czego się nauczyli, zostają.",
+    "worldUnlinking": "Odłączanie świata…"
   },
   "main": {
     "edit": "Edytuj stronę",

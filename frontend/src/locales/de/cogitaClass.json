@@ -5,7 +5,9 @@
     "cannotShare": "Einer Klasse öffnen kann diese Baza nur, wer in ihre Gruppe hineinlassen darf — oder die Baza ist öffentlich. Frag, wer die Baza führt.",
     "noStudents": "Diese Klasse hat keine Rolle der Schüler.",
     "noBase": "Diese Klasse hat keine Baza wiedzy.",
-    "failed": "Das ging nicht. Versuch es gleich noch einmal."
+    "failed": "Das ging nicht. Versuch es gleich noch einmal.",
+    "worldUnread": "Diese Welt öffnet sich hier nicht ganz, darum kann sie keiner Klasse gegeben werden. Frag, wer sie leitet.",
+    "cannotShareLayers": "Diese Welt liegt auf einer anderen, und einer Klasse geben kann sie nur, wer in deren Gruppe hineinlassen darf. Frag, wer sie leitet."
   },
   "page": {
     "noClass": "Diese Adresse führt zu keiner Klasse",

@@ -247,7 +247,16 @@
     "roleWillBeMade": "The learners' role will be created along the way (a dozen or so seconds).",
     "settingsStay": "The base's settings don't change — it can also serve other courses and pages.",
     "placeToo": "Add its review to the main page (answers to the course)",
-    "addThis": "Add this base"
+    "addThis": "Add this base",
+    "worlds": "Orbis worlds",
+    "existingAny": "Existing base or world",
+    "worldSays": "The world stays where it is. With the code of the class, pupils open this world and no other one of its group. Pupils with an account also read the rest of that group.",
+    "addWorld": "Add this world",
+    "worldLinking": "Adding the world…",
+    "worldAgain": "Bring up to date",
+    "worldUpdated": "“{name}” is up to date for the class.",
+    "worldStays": "Pupils without an account do not open this world with the class any more. The world and what they learned stay.",
+    "worldUnlinking": "Detaching the world…"
   },
   "main": {
     "edit": "Edit page",

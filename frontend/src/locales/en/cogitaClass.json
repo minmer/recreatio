@@ -5,7 +5,9 @@
     "cannotShare": "Only someone who may let people into this base's group can open it to a class — or the base must be public. Ask whoever manages the base.",
     "noStudents": "This class has no students role.",
     "noBase": "This class has no knowledge base.",
-    "failed": "That did not work. Try again in a moment."
+    "failed": "That did not work. Try again in a moment.",
+    "worldUnread": "This world does not open completely here, so it cannot be given to a class. Ask whoever leads it.",
+    "cannotShareLayers": "This world lies on another one, and only somebody who may let people into that group can give it to a class. Ask whoever leads it."
   },
   "page": {
     "noClass": "This address leads to no class",

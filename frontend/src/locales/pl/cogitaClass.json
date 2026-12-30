@@ -5,7 +5,9 @@
     "cannotShare": "Udostępnić tę bazę klasie może tylko ktoś, kto może wpuszczać do jej grupy — albo baza musi być publiczna. Zapytaj osobę, która prowadzi bazę.",
     "noStudents": "Ta klasa nie ma roli uczniów.",
     "noBase": "Ta klasa nie ma bazy wiedzy.",
-    "failed": "Nie udało się. Spróbuj za chwilę."
+    "failed": "Nie udało się. Spróbuj za chwilę.",
+    "worldUnread": "Ten świat nie otwiera się tu w całości, dlatego nie można go dać klasie. Zapytaj osobę, która go prowadzi.",
+    "cannotShareLayers": "Ten świat leży na innym, a dać go klasie może tylko ktoś, kto może wpuszczać do tamtej grupy. Zapytaj osobę, która go prowadzi."
   },
   "page": {
     "noClass": "Ten adres nie prowadzi do żadnej klasy",

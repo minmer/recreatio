@@ -247,7 +247,16 @@
     "roleWillBeMade": "Die Rolle der Lernenden entsteht dabei (gut zehn Sekunden).",
     "settingsStay": "Die Einstellungen der Basis ändern sich nicht — sie kann auch anderen Kursen und Seiten dienen.",
     "placeToo": "Ihre Wiederholung auf die Hauptseite setzen (Antworten in den Kurs)",
-    "addThis": "Diese Basis hinzufügen"
+    "addThis": "Diese Basis hinzufügen",
+    "worlds": "Orbis-Welten",
+    "existingAny": "Bestehende Basis oder Welt",
+    "worldSays": "Die Welt bleibt, wo sie ist. Mit dem Code der Klasse öffnen Lernende diese Welt und keine andere ihrer Gruppe. Lernende mit Konto lesen auch den Rest dieser Gruppe.",
+    "addWorld": "Diese Welt hinzufügen",
+    "worldLinking": "Die Welt wird hinzugefügt…",
+    "worldAgain": "Auf den neuesten Stand bringen",
+    "worldUpdated": "„{name}“ ist für die Klasse auf dem neuesten Stand.",
+    "worldStays": "Lernende ohne Konto öffnen diese Welt nicht mehr mit der Klasse. Die Welt und das Gelernte bleiben.",
+    "worldUnlinking": "Die Welt wird gelöst…"
   },
   "main": {
     "edit": "Seite bearbeiten",

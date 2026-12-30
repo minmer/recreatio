@@ -11,6 +11,19 @@ export const CLASS_JOIN = 'class-join';
 export const classAim = (areaId: string, libraryId: string): string => `workspace/klasa/${areaId.toLowerCase()}/${libraryId.toLowerCase()}`;
 
 const BASE_PREFIX = 'base-';
+/**
+ * 2026-12-30 — a world of Orbis that a class learns with, and the layers beneath it (said by whoever attaches it: they stand only inside the seal). Names
+ * of their own and no reference, so an app from before takes them for nothing instead of for a knowledge base. The service reads them too and opens these
+ * worlds, and no others, for a place of the class (`backend/Api/Library/Library.OrbisGate.cs`).
+ */
+const WORLD_PREFIX = 'world-';
+export const worldKey = (libraryId: string): string => `${WORLD_PREFIX}${libraryId.toLowerCase()}`;
+export const layersKey = (libraryId: string): string => `layer-${libraryId.toLowerCase()}-`;
+/** The role of the class was let into this area for a world. It stays as long as the role does. */
+export const letInKey = (areaId: string): string => `let-in-${areaId.toLowerCase()}`;
+/** The worlds a class remembers. */
+export const worldsIn = (keys: readonly { readonly kind: string; readonly key: string }[]): string[] =>
+  keys.filter((k) => k.kind === 'library' && k.key.startsWith(WORLD_PREFIX) && UUID.test(k.key.slice(WORLD_PREFIX.length))).map((k) => k.key.slice(WORLD_PREFIX.length));
 
 interface KeyLike {
   readonly kind: string;
@@ -25,6 +38,8 @@ export interface ClassOf {
   readonly name: string;
   /** Die Bazy der Klasse (meist eine). */
   readonly bases: readonly { readonly libraryId: string; readonly name: string }[];
+  /** The worlds of Orbis attached to it; left out: none. A class can have only these. */
+  readonly worlds?: readonly string[];
   readonly studentsRoleId: string | null;
   /** Der Link zum Beitreten — `null`: geschlossen (oder eine Klasse ohne Code, etwa ein Kurs). */
   readonly joinInvitationId: string | null;
@@ -40,12 +55,13 @@ export function classesIn(areas: readonly { readonly areaId: string; readonly na
     const bases = a.keys
       .filter((k) => k.kind === 'library' && k.key.startsWith(BASE_PREFIX) && k.refId !== null)
       .map((k) => ({ libraryId: k.refId!, name: k.refText ?? '' }));
-    if (bases.length === 0) continue;
-    if (wanted !== undefined && !bases.some((b) => b.libraryId.toLowerCase() === wanted)) continue;
+    const worlds = worldsIn(a.keys);
+    if (bases.length + worlds.length === 0) continue;
+    if (wanted !== undefined && !worlds.includes(wanted) && !bases.some((b) => b.libraryId.toLowerCase() === wanted)) continue;
     const role = a.keys.find((k) => k.kind === 'role' && k.key === CLASS_STUDENTS) ?? null;
     const join = a.keys.find((k) => k.kind === 'link' && k.key === CLASS_JOIN) ?? null;
     out.push({
-      areaId: a.areaId, name: a.name, bases, studentsRoleId: role?.refId ?? null, joinInvitationId: join?.refId ?? null,
+      areaId: a.areaId, name: a.name, bases, ...(worlds.length === 0 ? {} : { worlds }), studentsRoleId: role?.refId ?? null, joinInvitationId: join?.refId ?? null,
       ...(a.parentAreaId === undefined ? {} : { parentAreaId: a.parentAreaId })
     });
   }
@@ -60,6 +76,9 @@ export function classesIn(areas: readonly { readonly areaId: string; readonly na
     3. sonst die, der man zuerst beigetreten ist (`joinedSince`);
   bei Gleichstand der Name, dann die Kennung — dieselbe Wahl auf jedem Gerät und bei jedem Laden.
 */
+
+/** The page of a class is named after one thing to learn there: its first base, else its first world. */
+export const classHref = (klass: Pick<ClassOf, 'areaId' | 'bases' | 'worlds'>): string => `#/${classAim(klass.areaId, klass.bases[0]?.libraryId ?? klass.worlds?.[0] ?? '')}`;
 
 /** Eine Klasse, die in Frage kommt, mit dem, was die Wahl braucht. */
 export interface ClassCandidate {
@@ -236,6 +255,8 @@ const baseKeyOf = (libraryId: string): string => `${BASE_PREFIX}${libraryId.toLo
 export interface AttachFacts {
   readonly areaId: string;
   readonly libraryId: string;
+  /** A world of Orbis, not a knowledge base. */
+  readonly world?: boolean;
   readonly baseAreaId: string;
   /** `share`: die Lernenden treten dem Bereich der Baza bei; `public`: er ist für alle lesbar. */
   readonly opening: 'share' | 'public';
@@ -282,7 +303,7 @@ export type AttachStep =
 export function attachPlan(f: AttachFacts): AttachStep[] {
   const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
   const steps: AttachStep[] = [];
-  if (!f.keys.some((k) => k.kind === 'library' && k.key.toLowerCase() === baseKeyOf(f.libraryId))) steps.push({ kind: 'remember' });
+  if (!f.keys.some((k) => k.kind === 'library' && k.key.toLowerCase() === (f.world === true ? worldKey(f.libraryId) : baseKeyOf(f.libraryId)))) steps.push({ kind: 'remember' });
   if (f.opening === 'share' && !same(f.baseAreaId, f.areaId)) {
     const roles = [f.learns, ...(f.lead === null ? [] : [f.lead])].filter((r, i, all) => all.findIndex((x) => same(x, r)) === i);
     for (const roleId of roles) if (!f.inBaseArea.some((r) => same(r, roleId))) steps.push({ kind: 'letIn', roleId });

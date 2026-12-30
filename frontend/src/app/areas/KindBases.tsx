@@ -17,9 +17,10 @@ import { issuerIn } from '../links/linkAccess';
 import { readConfig } from '../modules/module';
 import { loadPage, saveParts, toDraft } from '../pages/page';
 import { createCommonRole } from '../roles/commonRole';
-import { viewPath } from '../routes';
+import { partPath, viewPath } from '../routes';
 import { ask } from '../ui/dialogs';
-import { dropFromArea, joinArea } from './area';
+import { classHref } from '../cogita/classes/classModel';
+import { dropFromArea, joinArea, loadMembers } from './area';
 import { answersOfBase, baseKey, closesArea, isInside, strayLearning } from './courseBases';
 import { createCourseBase, nameRoleIn } from './kindCreate';
 import { saveImportKeys } from './profile';
@@ -31,11 +32,12 @@ import { type NewPart, addToPage, type CourseBase, type Held, type Ctx, nameOf, 
  */
 export function BasesTool({ ctx }: { ctx: Ctx }) {
   const { t } = ctx;
-  const bases = ctx.world.bases;
+  const { bases, worlds, otherBases, otherWorlds } = ctx.world;
+  const more = otherBases.length + otherWorlds.length > 0;
   const picking = ctx.open === 'base';
   return (
     <>
-      <Tool id="base" name={bases.length > 1 ? t('areasKind.course.bases') : t('areasKind.base')} ok={bases.length > 0}
+      <Tool id="base" name={bases.length > 1 ? t('areasKind.course.bases') : t('areasKind.base')} ok={bases.length + worlds.length > 0}
         says={bases.length > 0
           ? t('areasKind.course.basesSays')
           : ctx.world.otherBases.length > 0 ? t('areasKind.course.noBaseOthers')
@@ -45,13 +47,18 @@ export function BasesTool({ ctx }: { ctx: Ctx }) {
             {bases.map((b) => <BaseRow key={b.libraryId} ctx={ctx} base={b} />)}
           </ul>
         )}
+        {worlds.length > 0 && (
+          <ul className="wk-kind-bases" data-course-worlds={worlds.length}>
+            {worlds.map((w) => <WorldRow key={w.libraryId} ctx={ctx} world={w} />)}
+          </ul>
+        )}
         {picking ? <PickBase ctx={ctx} /> : (
           <div className="wk-actions">
             <button type="button" className={bases.length === 0 ? 'wk-btn wk-btn-small' : 'wk-btn wk-btn-line wk-btn-small'} disabled={ctx.busy} data-course-new=""
               onClick={() => void ctx.run(t('areasKind.check.makingBase'), t('areasKind.check.baseReady'), (held) => makeBase(ctx, held))}>
               {bases.length === 0 ? t('areasKind.check.makeBase') : t('areasKind.course.makeNew')}
             </button>
-            {ctx.world.otherBases.length > 0 && (
+            {more && (
               <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={ctx.busy} data-course-pick="" onClick={() => ctx.setOpen('base')}>
                 {bases.length === 0 ? t('areasKind.check.chooseExisting') : t('areasKind.course.addExisting')}
               </button>
@@ -121,6 +128,34 @@ function BaseRow({ ctx, base }: { ctx: Ctx; base: CourseBase }) {
   );
 }
 
+/** 2026-12-30 — a world of Orbis of this class: open it, bring the class up to date when the world lies on other layers now, take it off. */
+function WorldRow({ ctx, world }: { ctx: Ctx; world: Ctx['world']['worlds'][number] }) {
+  const { t } = ctx;
+  const name = world.name ?? tApp('people.things.world');
+  const detach = async () => {
+    const yes = await ask({ title: t('areasKind.course.unlinkAsk', { name }), body: t('areasKind.course.worldStays'), confirm: t('areas.audience.detach') });
+    if (!yes) return;
+    void ctx.run(t('areasKind.course.worldUnlinking'), t('areasKind.course.unlinked', { name }), async () => {
+      const { detachWorld } = await import('../cogita/classes/classes');
+      await detachWorld(ctx.area.areaId, world.libraryId);
+    });
+  };
+  return (
+    <li className="wk-kind-base" data-course-world={world.libraryId}>
+      <p className="wk-kind-base-name"><strong>{t('areasJson.quoted', { name })}</strong><span className="wk-card-muted"> — {tApp('people.things.world')}{world.row !== null && `, ${t('areasKind.course.inArea', { name: nameOf(ctx, world.row.areaId) })}`}</span></p>
+      <div className="wk-actions">
+        <a className="wk-btn wk-btn-line wk-btn-small" href={partPath('orbis', world.libraryId)}>{t('common.open')}</a>
+        <a className="wk-btn wk-btn-line wk-btn-small" href={classHref({ areaId: ctx.area.areaId, bases: ctx.world.bases.filter((b) => b.keys.length > 0).map((b) => ({ libraryId: b.libraryId, name: '' })), worlds: [world.libraryId] })} data-course-class-page="">{t('orbisVisit.toClass')}</a>
+        {world.row !== null && (
+          <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={ctx.busy} data-course-world-again=""
+            onClick={() => void ctx.run(t('areasKind.course.worldLinking'), t('areasKind.course.worldUpdated', { name }), (held) => addWorld(ctx, held, world.row!, name))}>{t('areasKind.course.worldAgain')}</button>
+        )}
+        <button type="button" className="wk-link-btn" disabled={ctx.busy} data-course-world-unlink="" onClick={() => void detach()}>{t('areas.audience.detach')}</button>
+      </div>
+    </li>
+  );
+}
+
 /**
  * 2026-10-31 — „WYBIERZ ISTNIEJĄCĄ", 2026-11-01 „DODAJ ISTNIEJĄCĄ": noch eine Baza für den Kurs, wo sie ist. Zur Wahl
  * stehen Bazy aus Bereichen, in die ich hineinlassen darf (oder die die Uczący się schon lesen), nie aus dem privaten;
@@ -132,14 +167,19 @@ function PickBase({ ctx }: { ctx: Ctx }) {
   const course = ctx.area.areaId;
   const read = ctx.world.learnersIn;
   const name = (b: LibraryRow) => ctx.world.baseNames.get(b.libraryId) ?? t('areasKind.base');
-  const choices = ctx.world.otherBases.filter((b) => {
+  const mayAdd = (b: LibraryRow) => {
     if (b.areaId === course || read.has(b.areaId)) return true;
     const area = ctx.areas.find((a) => a.areaId === b.areaId);
     return area !== undefined && area.personal !== true && area.mayCertify;
-  });
+  };
+  const bases = ctx.world.otherBases.filter(mayAdd);
+  /* 2026-12-30 — the worlds of Orbis stand in the same list; a public one needs nobody let in. */
+  const worlds = ctx.world.otherWorlds.filter((w) => mayAdd(w) || w.areaPublic === true);
+  const choices = [...bases, ...worlds];
   const [picked, setPicked] = useState('');
   const [place, setPlace] = useState(true);
   const chosen = choices.find((b) => b.libraryId === picked) ?? choices[0];
+  const world = worlds.find((w) => w === chosen);
   const neighbours = chosen === undefined ? [] : [
     ...ctx.world.otherBases.filter((b) => b.areaId === chosen.areaId && b.libraryId !== chosen.libraryId),
     ...ctx.world.bases.map((b) => b.row).filter((r): r is LibraryRow => r !== null && r.areaId === chosen.areaId)
@@ -148,6 +188,10 @@ function PickBase({ ctx }: { ctx: Ctx }) {
     <form className="wk-kind-form" data-course-pick-form="" onSubmit={(e) => {
       e.preventDefault();
       if (chosen === undefined) return;
+      if (world !== undefined) {
+        void ctx.run(t('areasKind.course.worldLinking'), t('areasKind.course.linked', { name: world.name }), (held) => addWorld(ctx, held, world, world.name));
+        return;
+      }
       const pick = { ...chosen, name: name(chosen) };
       void ctx.run(t('areasKind.course.linking'), t('areasKind.course.linked', { name: pick.name }), (held) => addBase(ctx, held, pick, place && ctx.main !== null));
     }}>
@@ -156,12 +200,17 @@ function PickBase({ ctx }: { ctx: Ctx }) {
       ) : (
         <>
           <label className="wk-field">
-            <span>{t('areasKind.course.existing')}</span>
+            <span>{t(worlds.length > 0 ? 'areasKind.course.existingAny' : 'areasKind.course.existing')}</span>
             <select value={chosen.libraryId} disabled={ctx.busy} onChange={(e) => setPicked(e.target.value)} data-course-pick-select="">
-              {choices.map((b) => <option key={b.libraryId} value={b.libraryId}>{t('areasKind.course.baseInArea', { base: name(b), name: nameOf(ctx, b.areaId) })}</option>)}
+              {bases.map((b) => <option key={b.libraryId} value={b.libraryId}>{t('areasKind.course.baseInArea', { base: name(b), name: nameOf(ctx, b.areaId) })}</option>)}
+              {worlds.length > 0 && (
+                <optgroup label={t('areasKind.course.worlds')}>
+                  {worlds.map((w) => <option key={w.libraryId} value={w.libraryId}>{t('areasKind.course.baseInArea', { base: w.name, name: nameOf(ctx, w.areaId) })}</option>)}
+                </optgroup>
+              )}
             </select>
           </label>
-          {chosen.areaId === course ? (
+          {world !== undefined ? <p className="wk-kind-small" data-course-pick-world="">{t('areasKind.course.worldSays')}</p> : chosen.areaId === course ? (
             <p className="wk-kind-small">{t('areasKind.course.inCourseRead')}</p>
           ) : read.has(chosen.areaId) ? (
             <p className="wk-kind-small">{t('areasKind.course.alreadyRead', { name: nameOf(ctx, chosen.areaId) })}</p>
@@ -173,8 +222,8 @@ function PickBase({ ctx }: { ctx: Ctx }) {
               {roleFor(ctx.world.roles, readersOf(ctx.profile.kind)) === null && ` ${t('areasKind.course.roleWillBeMade')}`}
             </p>
           )}
-          <p className="wk-kind-small">{t('areasKind.course.settingsStay')}</p>
-          {ctx.main !== null && (
+          {world === undefined && <p className="wk-kind-small">{t('areasKind.course.settingsStay')}</p>}
+          {world === undefined && ctx.main !== null && (
             <label className="wk-check" data-course-pick-place="">
               <input type="checkbox" checked={place} disabled={ctx.busy} onChange={(e) => setPlace(e.target.checked)} />
               <span>{t('areasKind.course.placeToo')}</span>
@@ -183,7 +232,7 @@ function PickBase({ ctx }: { ctx: Ctx }) {
         </>
       )}
       <div className="wk-actions">
-        {chosen !== undefined && <button type="submit" className="wk-btn wk-btn-small" disabled={ctx.busy} data-course-pick-go="">{t('areasKind.course.addThis')}</button>}
+        {chosen !== undefined && <button type="submit" className="wk-btn wk-btn-small" disabled={ctx.busy} data-course-pick-go="">{t(world === undefined ? 'areasKind.course.addThis' : 'areasKind.course.addWorld')}</button>}
         <button type="button" className="wk-link-btn" disabled={ctx.busy} onClick={() => ctx.setOpen(null)}>{t('common.cancel')}</button>
       </div>
     </form>
@@ -304,6 +353,32 @@ async function addBase(ctx: Ctx, held: Held, base: OpenLibrary, place: boolean):
   }
   ctx.setOpen(null);
   return notes.join(' ') || undefined;
+}
+
+/**
+ * 2026-12-30 — A WORLD OF ORBIS FOR THE CLASS: with a role that learns the way of the classes (`attachWorld`: with the one code); a course or class from
+ * before lets its role into the groups of the layers and remembers them. No answers go to the group: what is learned in Orbis belongs to the learner.
+ */
+async function addWorld(ctx: Ctx, held: Held, world: LibraryRow, name: string): Promise<void> {
+  const course = ctx.area.areaId;
+  const { attachWorld, forgetClasses, layersOfWorld, rememberLayers } = await import('../cogita/classes/classes');
+  if ((await learningRoleOf(course).catch(() => null)) !== null) {
+    const me = await loadMe(ctx.who);
+    if (me === null) throw new WorkspaceError(ctx.t('common.failed'));
+    await attachWorld(me, { libraryId: world.libraryId, name }, course, (stage) => held.step(ctx.t(`cogitaClass.tab.attachStage.${stage}`)));
+  } else {
+    const layers = await layersOfWorld(held.ring, world.libraryId);
+    const role = roleFor(ctx.world.roles, readersOf(ctx.profile.kind))?.roleId.toLowerCase();
+    const closed: string[] = [];
+    for (const there of new Set(layers.map((l) => l.areaId.toLowerCase()))) {
+      if (there === course.toLowerCase() || isPublic(ctx, there) || layers.some((l) => l.open && l.areaId.toLowerCase() === there)) continue;
+      if (role === undefined || !(await loadMembers(there)).members.some((m) => m.roleId.toLowerCase() === role)) closed.push(there);
+    }
+    if (closed.length > 0 || role === undefined) await letLearnersIn(ctx, held, closed);
+    await rememberLayers(course, world.libraryId, layers);
+    forgetClasses();
+  }
+  ctx.setOpen(null);
 }
 
 /** Die erste Powtórka einer Baza auf die Hauptseite — die Antworten in den Kurs. */
