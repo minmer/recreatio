@@ -1,0 +1,29 @@
+{
+  "text": "Uczysz się bez logowania, więc to, czego się tu nauczysz, zostaje tylko do zamknięcia tej karty.",
+  "signIn": "Zaloguj się i zachowaj",
+  "link": "To, czego się tu uczysz, zostaje tylko do zamknięcia tej karty.",
+  "introduce": "Zachowaj postępy",
+  "keep": "Zachowaj postępy",
+  "noLink": "Link, z którym tu jesteś, już nie działa. Poproś o nowy.",
+  "class": "Ten świat należy do klasy. Dołącz do klasy, a wszystko, czego się uczysz, zostanie zachowane.",
+  "toClass": "Do klasy",
+  "closed": {
+    "title": "Ten świat się tu nie otwiera",
+    "text": "Nie jest otwarty dla wszystkich albo już go nie ma. Jeśli masz własny link, kod swojej klasy albo konto, otwórz go w ten sposób."
+  },
+  "ask": {
+    "title": "Czy to twoje?",
+    "text": {
+      "one": "W tej karcie ktoś uczył się bez logowania: {count} odpowiedź.",
+      "few": "W tej karcie ktoś uczył się bez logowania: {count} odpowiedzi.",
+      "many": "W tej karcie ktoś uczył się bez logowania: {count} odpowiedzi.",
+      "other": "W tej karcie ktoś uczył się bez logowania: {count} odpowiedzi."
+    },
+    "goals": "W tej karcie ktoś bez logowania wybrał cele w świecie.",
+    "who": "Jeśli to ty, można to zabrać do: {name}. Jeśli nie, zostanie tu usunięte.",
+    "whoNoName": "Jeśli to ty, można to zabrać. Jeśli nie, zostanie tu usunięte.",
+    "yes": "Tak, zabierz",
+    "no": "Nie, usuń",
+    "failed": "Teraz nie udało się tego zabrać. Nadal tu jest, spróbuj ponownie."
+  }
+}

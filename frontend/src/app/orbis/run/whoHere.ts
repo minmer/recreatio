@@ -9,8 +9,10 @@ import { noteNothing, nothingThere } from '../../cogita/nothingThere';
 import { loadMe } from '../../core/me';
 import { whoNow, WorkspaceError } from '../../core/session';
 import { seatsToTry, unlockSeat } from '../../seats/seatUnlock';
+import { noteVisit, visitNote, visitNotes } from '../../core/visit';
 import type { LayerId } from '../core/types';
 import { isNo } from '../store/faults';
+import { isVisit } from '../store/place';
 
 /** `me`: the learner. `person`: another person of the account. `link`: the person of a personal link. `browser`: nobody was signed in. */
 export type SourceKind = 'me' | 'person' | 'link' | 'browser';
@@ -31,9 +33,13 @@ export async function seatsHere(): Promise<{ readonly seats: readonly Seat[]; re
   return { seats: all.flat(), missed };
 }
 
-/** Everybody but the learner whose answers this browser could read. A learner without an account keeps to themselves: their place here is open. */
+/**
+ * Everybody but the learner whose answers this browser could read. A learner without an account keeps to themselves: their place here is open. A visit
+ * (`store/place.ts`) begins with nothing, so it is asked about what somebody learned in this browser without signing in, and about nobody with a name.
+ */
 export async function othersHere(learner: Holder, from: LayerId): Promise<readonly Someone[]> {
-  if (learner.kind === 'local') return [];
+  const visit = isVisit(learner);
+  if (learner.kind === 'local' && !visit) return [];
   const out: Someone[] = [];
   if (learner.kind === 'role') {
     const who = whoNow(), me = who === null ? null : await loadMe(who).catch(() => null);
@@ -41,6 +47,7 @@ export async function othersHere(learner: Holder, from: LayerId): Promise<readon
   }
   const local = `local:${from}:l:`;
   for (const { key } of await localProgress(from).catch(() => [])) out.push({ holder: { kind: 'local', id: key.slice(local.length) }, kind: 'browser', name: null });
+  if (visit) return out;
   for (const { holder, kind, name } of (await seatsHere()).seats) if (holder !== null && holderKey(holder) !== holderKey(learner)) out.push({ holder, kind, name });
   return out;
 }
@@ -50,24 +57,30 @@ export async function othersHere(learner: Holder, from: LayerId): Promise<readon
 const kept = (key: string): string | null => { try { return globalThis.localStorage?.getItem(key) ?? null; } catch { return null; } };
 const keep = (key: string, value: string | null): void => { try { if (value === null) globalThis.localStorage?.removeItem(key); else globalThis.localStorage?.setItem(key, value); } catch { /* as long as the tab */ } };
 
+/** What is said in a visit is forgotten with it (`core/visit.ts`). */
+const keptOf = (learner: Holder, key: string): string | null => (isVisit(learner) ? visitNote(key) : kept(key));
+const keepOf = (learner: Holder, key: string, value: string | null): void => (isVisit(learner) ? noteVisit(key, value) : keep(key, value));
+
 /** Whose answer it is: of an account, or of whoever uses this browser without one. */
 const sayer = (learner: Holder): string => (learner.kind === 'role' ? holderKey(learner) : 'here');
 const notMe = (learner: Holder, line: string): string => `recreatio.orbis.carry-not-me:${sayer(learner)}:${line}`;
-export const saidNotMe = (learner: Holder, line: string): boolean => kept(notMe(learner, line)) !== null;
-export const sayNotMe = (learner: Holder, line: string, on: boolean): void => keep(notMe(learner, line), on ? '1' : null);
+export const saidNotMe = (learner: Holder, line: string): boolean => keptOf(learner, notMe(learner, line)) !== null;
+export const sayNotMe = (learner: Holder, line: string, on: boolean): void => keepOf(learner, notMe(learner, line), on ? '1' : null);
 
 /** Without an account nobody else is ever looked for (`othersHere`), so what was said has to be found by its name. Back: how many. */
 export function saidHere(forget = false): number {
+  const visited = visitNotes('recreatio.orbis.carry-not-me:here:');
+  if (forget) for (const k of visited) noteVisit(k, null);
   try {
     const store = globalThis.localStorage, keys = Array.from({ length: store?.length ?? 0 }, (_, i) => store.key(i) ?? '').filter((k) => k.startsWith('recreatio.orbis.carry-not-me:here:'));
     if (forget) for (const k of keys) store.removeItem(k);
-    return keys.length;
-  } catch { return 0; }
+    return keys.length + visited.length;
+  } catch { return visited.length; }
 }
 
 const later = (learner: Holder, world: LayerId, line: string): string => `recreatio.orbis.carry-later:${world}:${sayer(learner)}:${line}`;
-export const saidLater = (learner: Holder, world: LayerId, line: string): boolean => kept(later(learner, world, line)) !== null;
-export const sayLater = (learner: Holder, world: LayerId, line: string, at: number | null): void => keep(later(learner, world, line), at === null ? null : String(at));
+export const saidLater = (learner: Holder, world: LayerId, line: string): boolean => keptOf(learner, later(learner, world, line)) !== null;
+export const sayLater = (learner: Holder, world: LayerId, line: string, at: number | null): void => keepOf(learner, later(learner, world, line), at === null ? null : String(at));
 
 /** DID THEY LEARN THERE? `null`: nobody can say now. */
 export async function learnedThere(holder: Holder, from: LayerId, now: number): Promise<boolean | null> {

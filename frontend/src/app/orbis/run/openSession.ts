@@ -15,6 +15,7 @@ import type { LayerId, Random } from '../core/types';
 import type { Access } from '../store/access';
 import { keptComputed } from '../store/kept';
 import { OrbisLearner } from '../store/learner';
+import { visitor } from '../store/place';
 import { restoredIn } from '../store/older';
 import { wayOf } from '../transfer/memory';
 import { LearnerDoc } from '../store/learnerDoc';
@@ -30,7 +31,7 @@ export interface SessionOptions {
   readonly access?: Access;
   /** Layers opened already, for instance right after an import. */
   readonly stack?: Stack;
-  /** Who learns; left out: this person, else the person of a held link, else this device. */
+  /** Who learns; left out: this person, else the person of a held link, else a visit in this tab. */
   readonly holder?: Holder;
   readonly now?: () => number;
   readonly random?: Random;
@@ -43,20 +44,24 @@ const DOC_WAIT = 400;
 /** … and so long for the links this browser holds. */
 const LINKS_WAIT = 4000;
 
-const HERE = (): LinkFound => ({ one: { holder: localHolder(), name: null } });
+const as = (holder: Holder): LinkFound => ({ one: { holder, name: null } });
 /**
  * As everywhere in Cogita: an account learns as its person. Nobody is signed in: the person of a held link, where the link reads the world or where
- * they have learned already, here or in the earlier world (`from`); by whatever way the world opens.
+ * they have learned already, here or in the earlier world (`from`); by whatever way the world opens. Nobody of all these: a visit, kept in this tab only
+ * (`store/place.ts`). Somebody signed in whose account cannot be read now learns in this browser, and it is offered to them later.
  */
 export async function learnerHere(ring: Ring | null, access: Pick<Access, 'library' | 'door'>, from: LayerId | null = null, now: number = Date.now()): Promise<LinkFound> {
+  let signedIn = ring !== null;
   if (ring !== null) {
     const who = whoNow() ?? await whoIsThere().catch(() => null);
     const me = who === null ? null : await loadMe(who).catch(() => null);
-    if (me !== null) return { one: { holder: holderOfMe(me), name: null } };
-  }
+    if (me !== null) return as(holderOfMe(me));
+  } else signedIn = (whoNow() ?? await whoIsThere().catch(() => null)) !== null;
+  const HERE = (): LinkFound => as(signedIn ? localHolder() : visitor());
   /* Signed in, only the account cannot be read now: then nobody is guessed from what was learned; as ever, the link that opens the world. */
   if (heldSeats().length === 0 || (ring !== null && access.door !== 'seat')) return HERE();
-  const reads = async (token: string): Promise<boolean> => access.door === 'seat' && await loadSeatLibrary(token, access.library).catch(() => null) !== null;
+  const reads = async (token: string): Promise<boolean> => await loadSeatLibrary(token, access.library).catch(() => null) !== null;
+  /* Asked whatever the door is: a class can have a world that everybody reads, and its pupils learn there as themselves. */
   const late = new Promise<null>((done) => { setTimeout(() => { done(null); }, LINKS_WAIT); });
   const found = await Promise.race([linkLearner(access.library, from, reads, now, ring === null).catch(() => null), late]);
   /* Not found out in time: never quietly into the open place, where somebody has learned with a link before. */

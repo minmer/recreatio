@@ -7,9 +7,9 @@
  */
 
 import { holderKey, openForHolder, sealForHolder, type Holder } from '../../cogita/learn';
-import { idbDelete, idbGet, idbKeys, idbPut } from '../../core/idb';
 import { isObject } from '../../core/jsonKit';
 import type { LayerId } from '../core/types';
+import { DEVICE, placeOf as storeOf, type Place } from './place';
 
 const NOTES = 'orbis-now:';
 const placeOf = (library: LayerId, holder: Holder): string => `${NOTES}${library}:${holderKey(holder)}:`;
@@ -24,7 +24,7 @@ export class Journal {
 
   note(library: LayerId, kind: keyof Notes, one: { readonly id: string }): void {
     const key = `${placeOf(library, this.holder)}${one.id}`;
-    const run = sealForHolder(this.holder, library, JSON.stringify({ [kind]: [one] })).then((text) => idbPut('progress', key, text)).catch(() => false).finally(() => { this.going.delete(key); });
+    const run = sealForHolder(this.holder, library, JSON.stringify({ [kind]: [one] })).then((text) => storeOf(this.holder).put(key, text)).catch(() => false).finally(() => { this.going.delete(key); });
     this.going.set(key, run);
   }
 
@@ -32,21 +32,21 @@ export class Journal {
     for (const id of ids) {
       const key = `${placeOf(library, this.holder)}${id}`;
       await this.going.get(key);
-      await idbDelete('progress', key);
+      await storeOf(this.holder).remove(key);
     }
   }
 
   /** These are where they belong: a note that was left over (the tab died between laying a batch down and taking the note away) goes. */
   async arrived(library: LayerId, ids: ReadonlySet<string>): Promise<void> {
     const start = placeOf(library, this.holder);
-    if (ids.size > 0) await this.drop(library, (await idbKeys('progress', start)).map((key) => key.slice(start.length)).filter((id) => ids.has(id)));
+    if (ids.size > 0) await this.drop(library, (await storeOf(this.holder).keys(start)).map((key) => key.slice(start.length)).filter((id) => ids.has(id)));
   }
 
   /** Everything noted for this learner and collection, by whatever tab. */
   async read(library: LayerId): Promise<Notes> {
     const answers: unknown[] = [], wins: unknown[] = [], carried: unknown[] = [];
-    for (const key of await idbKeys('progress', placeOf(library, this.holder))) {
-      const text = await idbGet<string>('progress', key);
+    for (const key of await storeOf(this.holder).keys(placeOf(library, this.holder))) {
+      const text = await storeOf(this.holder).get<string>(key);
       const plain = typeof text === 'string' ? await openForHolder(this.holder, library, text) : null;
       if (plain === null) continue;
       try {
@@ -62,9 +62,9 @@ export class Journal {
 }
 
 /** Collections and browser learners (without an account) of whom notes lie here. */
-export async function notedHere(): Promise<{ readonly library: LayerId; readonly id: string }[]> {
+export async function notedHere(place: Place = DEVICE): Promise<{ readonly library: LayerId; readonly id: string }[]> {
   const out = new Map<string, { library: LayerId; id: string }>();
-  for (const key of await idbKeys('progress', NOTES)) {
+  for (const key of await place.keys(NOTES)) {
     const [, library, sort, id] = key.split(':');
     if (sort === 'l' && library !== undefined && id !== undefined) out.set(`${library}:${id}`, { library, id });
   }

@@ -9,7 +9,7 @@
  *   when      at 20 waiting answers, after 20 seconds, on leaving; without a network they wait sealed on this device
  *   devices   the union by id; nothing computed is ever sent
  *   restored  answers the service had and has lost (a backup) go out once more: `pull`, `sendLost` (DECISIONS D84)
- *   without an account   in this browser, taken along after signing in (`adoptHere`)
+ *   without an account   in this browser, taken along after signing in (`adoptHere`); a visit only in this tab (`place.ts`)
  *   brought along        what an earlier world left (`carried.ts`) goes the same way as answers and wins
  */
 
@@ -17,7 +17,7 @@ import { holderKey, holderOnly, loadOwnBatches, allPages, openOwn, postBatches, 
 import { ownPlace, personalArea } from '../../cogita/holders';
 import { seatPlaceFor } from '../../cogita/answersTo';
 import { askSince, keepLearnerCopy, openLearnerCopy, stale } from '../../cogita/learnerCopy';
-import { idbDelete, idbGet, idbKeys, idbPut, idbUpdate } from '../../core/idb';
+import { idbDelete, idbGet, idbKeys, idbPut } from '../../core/idb';
 import { newId } from '../../core/ids';
 import { t } from '../../core/i18n';
 import { Unreachable, WorkspaceError } from '../../core/session';
@@ -27,6 +27,7 @@ import type { Answer, LayerId, Win } from '../core/types';
 import { bodies, layerOfQuestion, readAnswer, readBody, readWin, type Body, type Kept, type StoredAnswer, type StoredWin } from './answers';
 import { activeOf, NO_PAST, partsOf, pastOf, readCarried, wholeOnes, type CarriedRecord, type Past, type StoredCarried } from './carried';
 import { Journal, notedHere } from './journal';
+import { DEVICE, placeOf, type Place } from './place';
 
 export { bodies, layerOfQuestion, readAnswer, readWin, type StoredAnswer, type StoredWin } from './answers';
 
@@ -112,51 +113,51 @@ const pastKey = (library: LayerId, holder: Holder): string => `${PAST}${library}
 const pastHere = (raw: unknown, library: LayerId): StoredCarried[] => usable((raw as { readonly carried?: readonly unknown[] } | null | undefined)?.carried ?? [], (one) => readCarried(one, library));
 
 /** Read, added and written in one step (`idbUpdate`): several tabs of a browser learn beside each other, and none may write over another. */
-const keepHere = (key: string, answers: readonly StoredAnswer[], wins: readonly StoredWin[]): Promise<boolean> => idbUpdate('progress', key, (raw): Body => {
+const keepHere = (library: LayerId, holder: Holder, answers: readonly StoredAnswer[], wins: readonly StoredWin[]): Promise<boolean> => placeOf(holder).update(hereKey(library, holder), (raw): Body => {
   const had = readBody(raw);
   return { v: 1, kind: 'answers', orbis: 1, answers: union(usable(had?.answers ?? [], readAnswer), answers), wins: union(usable(had?.wins ?? [], readWin), wins) };
 });
 /** Takes away exactly these; what another tab has added meanwhile stays. */
-const dropHere = (key: string, ids: ReadonlySet<string>): Promise<boolean> => idbUpdate('progress', key, (raw): Body | undefined => {
+const dropHere = (library: LayerId, holder: Holder, ids: ReadonlySet<string>): Promise<boolean> => placeOf(holder).update(hereKey(library, holder), (raw): Body | undefined => {
   const had = readBody(raw);
   const answers = usable(had?.answers ?? [], readAnswer).filter((a) => !ids.has(a.id)), wins = usable(had?.wins ?? [], readWin).filter((w) => !ids.has(w.id));
   return answers.length + wins.length === 0 ? undefined : { v: 1, kind: 'answers', orbis: 1, answers, wins };
 });
 
 const keepPast = (library: LayerId, holder: Holder, carried: readonly StoredCarried[]): Promise<boolean> =>
-  idbUpdate('progress', pastKey(library, holder), (raw) => ({ v: 1, carried: union(pastHere(raw, library), carried) }));
-const dropPast = (library: LayerId, holder: Holder, ids: ReadonlySet<string>): Promise<boolean> => idbUpdate('progress', pastKey(library, holder), (raw) => {
+  placeOf(holder).update(pastKey(library, holder), (raw) => ({ v: 1, carried: union(pastHere(raw, library), carried) }));
+const dropPast = (library: LayerId, holder: Holder, ids: ReadonlySet<string>): Promise<boolean> => placeOf(holder).update(pastKey(library, holder), (raw) => {
   const carried = pastHere(raw, library).filter((c) => !ids.has(c.id));
   return carried.length === 0 ? undefined : { v: 1, carried };
 });
 
 interface Here { readonly library: LayerId; readonly id: string; readonly answers: StoredAnswer[]; readonly wins: StoredWin[]; readonly carried: StoredCarried[] }
-async function allHere(): Promise<Here[]> {
+async function allHere(place: Place): Promise<Here[]> {
   const places = new Map<string, { readonly library: LayerId; readonly id: string }>();
-  for (const key of [...await idbKeys('progress', 'orbis:'), ...await idbKeys('progress', PAST)]) { const [, library, sort, id] = key.split(':'); if (sort === 'l' && library !== undefined && id !== undefined) places.set(`${library}:${id}`, { library, id }); }
-  for (const one of await notedHere()) places.set(`${one.library}:${one.id}`, one);
+  for (const key of [...await place.keys('orbis:'), ...await place.keys(PAST)]) { const [, library, sort, id] = key.split(':'); if (sort === 'l' && library !== undefined && id !== undefined) places.set(`${library}:${id}`, { library, id }); }
+  for (const one of await notedHere(place)) places.set(`${one.library}:${one.id}`, one);
   const out: Here[] = [];
   for (const { library, id } of places.values()) {
     const holder: Holder = { kind: 'local', id };
-    const had = readBody(await idbGet('progress', hereKey(library, holder))), noted = await new Journal(holder).read(library);
+    const had = readBody(await place.get(hereKey(library, holder))), noted = await new Journal(holder).read(library);
     const answers = union(usable(had?.answers ?? [], readAnswer), usable(noted.answers, readAnswer)), wins = union(usable(had?.wins ?? [], readWin), usable(noted.wins, readWin));
-    const carried = union(pastHere(await idbGet('progress', pastKey(library, holder)), library), pastHere(noted, library));
+    const carried = union(pastHere(await place.get(pastKey(library, holder)), library), pastHere(noted, library));
     if (answers.length + wins.length + carried.length > 0) out.push({ library, id, answers, wins, carried });
   }
   return out;
 }
 
-/** What was learned in this browser without an account: per collection how much. */
-export const learnedHere = async (): Promise<{ readonly library: LayerId; readonly answers: number; readonly wins: number; readonly carried: number }[]> =>
-  (await allHere()).map(({ library, answers, wins, carried }) => ({ library, answers: answers.length, wins: wins.length, carried: carried.length }));
+/** What was learned in this browser without an account (`place`: or in this visit): per collection how much. */
+export const learnedHere = async (place: Place = DEVICE): Promise<{ readonly library: LayerId; readonly answers: number; readonly wins: number; readonly carried: number }[]> =>
+  (await allHere(place)).map(({ library, answers, wins, carried }) => ({ library, answers: answers.length, wins: wins.length, carried: carried.length }));
 
 /**
  * TAKE IT ALONG after signing in. Everything is sealed into the waiting place first, only then it leaves the open place; ids stay, so a
  * second attempt after an interruption doubles nothing. Only what was taken leaves it: another tab may be learning on. Back: how many answers
  * and wins.
  */
-export async function adoptHere(holder: Known): Promise<number> {
-  const here = await allHere(), areaId = here.length === 0 ? null : await ownArea(holder, true);
+export async function adoptHere(holder: Known, place: Place = DEVICE): Promise<number> {
+  const here = await allHere(place), areaId = here.length === 0 ? null : await ownArea(holder, true);
   if (areaId === null) return 0;
   let n = 0;
   for (const { library, id, answers, wins, carried } of here) {
@@ -164,7 +165,7 @@ export async function adoptHere(holder: Known): Promise<number> {
     for (const body of bodies(answers, wins, carried)) if (!await put(holder, areaId, library, body)) { whole = false; break; }
     if (!whole) continue;
     const local: Holder = { kind: 'local', id }, ids = new Set([...answers, ...wins, ...carried].map((x) => x.id));
-    await dropHere(hereKey(library, local), ids);
+    await dropHere(library, local, ids);
     await dropPast(library, local, ids);
     await new Journal(local).drop(library, ids);
     n += ids.size;
@@ -326,7 +327,7 @@ export class OrbisLearner {
     const holder = this.holder;
     if (holder.kind === 'local') {
       for (const one of this.sources.keys()) {
-        const had: Kept = { ...readBody(await idbGet('progress', hereKey(one, holder))) ?? { answers: [], wins: [] }, carried: pastHere(await idbGet('progress', pastKey(one, holder)), one) };
+        const had: Kept = { ...readBody(await placeOf(holder).get(hereKey(one, holder))) ?? { answers: [], wins: [] }, carried: pastHere(await placeOf(holder).get(pastKey(one, holder)), one) };
         this.take(one, had);
         await this.journal.arrived(one, idsOf(had));
       }
@@ -497,7 +498,7 @@ export class OrbisLearner {
     const back = (library: LayerId, one: Part): void => { const fresh = this.freshOf(library); fresh.answers.unshift(...one.answers); fresh.wins.unshift(...one.wins); fresh.carried.unshift(...one.carried ?? []); };
     const laid = (library: LayerId, one: Part): Promise<void> => this.journal.drop(library, idsOf(one));
     if (holder.kind === 'local') {
-      for (const [library, one] of by) if ((one.carried.length === 0 || await keepPast(library, holder, one.carried)) && await keepHere(hereKey(library, holder), one.answers, one.wins)) await laid(library, one); else back(library, one);
+      for (const [library, one] of by) if ((one.carried.length === 0 || await keepPast(library, holder, one.carried)) && await keepHere(library, holder, one.answers, one.wins)) await laid(library, one); else back(library, one);
       return;
     }
     if (by.size > 0 && this.area === null) {

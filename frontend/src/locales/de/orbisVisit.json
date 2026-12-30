@@ -1,0 +1,27 @@
+{
+  "text": "Du bist nicht angemeldet. Was du hier lernst, bleibt nur, bis du diesen Tab schließt.",
+  "signIn": "Anmelden und behalten",
+  "link": "Was du hier lernst, bleibt nur, bis du diesen Tab schließt.",
+  "introduce": "Fortschritt behalten",
+  "keep": "Fortschritt behalten",
+  "noLink": "Der Link, mit dem du gekommen bist, gilt nicht mehr. Bitte um einen neuen.",
+  "class": "Diese Welt gehört zu einer Klasse. Tritt der Klasse bei, dann bleibt alles, was du lernst.",
+  "toClass": "Zur Klasse",
+  "closed": {
+    "title": "Diese Welt geht hier nicht auf",
+    "text": "Sie ist nicht für alle offen, oder es gibt sie nicht mehr. Wenn du einen eigenen Link, den Code deiner Klasse oder ein Konto hast, öffne sie damit."
+  },
+  "ask": {
+    "title": "Warst du das?",
+    "text": {
+      "one": "In diesem Tab hat jemand ohne Anmeldung gelernt: {count} Antwort.",
+      "other": "In diesem Tab hat jemand ohne Anmeldung gelernt: {count} Antworten."
+    },
+    "goals": "In diesem Tab hat jemand ohne Anmeldung Ziele in einer Welt gewählt.",
+    "who": "Wenn du das warst, kann es zu {name} mitkommen. Wenn nicht, wird es hier gelöscht.",
+    "whoNoName": "Wenn du das warst, kann es mitkommen. Wenn nicht, wird es hier gelöscht.",
+    "yes": "Ja, mitnehmen",
+    "no": "Nein, löschen",
+    "failed": "Es konnte gerade nicht mitgenommen werden. Es ist noch da, versuche es noch einmal."
+  }
+}

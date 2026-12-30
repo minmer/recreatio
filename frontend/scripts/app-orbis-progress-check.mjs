@@ -615,7 +615,8 @@ try {
     fresh.hold(F.M);
     s = await open({ M: F.M, ring: null });
     await s.brought.look();
-    check('4 a held link that never learned, a public world: nobody, and nothing is made', [s.learner.holder.kind, fresh.made, fresh.identity], ['local', 0, null]);
+    /* 2026-12-30 (D92): the link was given for this world, so what is learned from now on is kept for its person, also where everybody may read it. */
+    check('4 a held link that never learned, a public world it was given for: its person learns, and nothing is made by looking', [s.learner.holder.kind, fresh.made, fresh.identity], ['seat', 0, null]);
     await s.end();
     service.areas.get(PUBLIC).open = false;
     const wrote = service.batches.length;

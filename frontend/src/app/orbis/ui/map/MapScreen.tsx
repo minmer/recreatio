@@ -14,6 +14,7 @@ import type { Words } from '../../content/content';
 import type { TowerId } from '../../core/types';
 import type { Session } from '../../run/session';
 import { ByLink } from '../ByLink';
+import { useKeeping, VisitLines } from '../Visit';
 import { wordsOf } from '../wordsOf';
 import type { Cam, Inset } from './camera';
 import { shortCount } from './frame';
@@ -162,6 +163,7 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
   }, [session, index, words, t]);
 
   const title = words(world.title);
+  const keeping = useKeeping(session);
   const choose = (value: MapLight) => { keepLight(value); setLight(value); };
   const close = () => { select(null); map.current?.focus(); };
   const panel = { session, index, words, select, close, open, go: (thing: Thing) => map.current?.go(thing) };
@@ -178,6 +180,7 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
               items={[
                 { label: t('orbisMap.head.tree'), onSelect: () => open('tree') },
                 session.writes && { label: t('orbisMap.head.author'), onSelect: () => open('author') },
+                keeping !== null && { label: t('orbisVisit.keep'), onSelect: keeping.keep },
                 { label: t('orbisSpacing.menu'), onSelect: () => setIntervals(true) },
                 session.brought != null && (['offer', 'newer', 'taken'].includes(session.brought.state) || session.brought.notMine > 0) && { label: t('orbisCarry.menu'), onSelect: () => setCarry(true) },
                 { label: t('orbisMap.head.legend'), checked: legend, onSelect: () => setLegend((on) => !on) },
@@ -190,6 +193,7 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
         )}
       />
       <ByLink session={session} again={again} />
+      {again !== undefined && <VisitLines session={session} again={again} keeping={keeping} />}
       {session.here > 0 && <TakeAlong session={session} />}
       {session.brought?.asks === true && !carry && <Suspense fallback={null}><CarryLine session={session} onOpen={() => setCarry(true)} again={again} /></Suspense>}
       {session.older != null && <Suspense fallback={null}><OlderState stack={session.older} reopen={again ?? (() => undefined)} /></Suspense>}

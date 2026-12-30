@@ -29,6 +29,7 @@ import { heldLinks } from '../links/linkKeep';
 import { createLinkPerson, portalOf } from '../links/linkPerson';
 import { usePerson } from '../pages/pagePerson';
 import { parsePath } from '../routes';
+import { pageLink } from '../seats/seatKeep';
 import { answersArea } from './answersTo';
 import { holderOfMe, holderOfSeat, localHolder, useLearner } from './holders';
 import type { Holder, Learner } from './learn';
@@ -36,11 +37,24 @@ import type { CogitaLibrary } from './store';
 import './lesson/lesson.css';
 
 /** Ein Link dieses Browsers, der den Bereich der Baza öffnet — mit ihm stellt man sich vor. */
-interface LearnLink {
+export interface LearnLink {
+  readonly token: string;
   readonly areaId: string;
   readonly invitationId: string;
   readonly linkRoleId: string;
   readonly label: string;
+}
+
+/** The first link of this browser that opens one of these areas, in their order. */
+export async function learnLinkIn(areas: readonly string[]): Promise<LearnLink | null> {
+  if (heldLinks().length === 0) return null;
+  const keys = await heldLinkKeys();
+  for (const areaId of areas) {
+    const opens = keys.roles.find((r) => r.areas.some((a) => a.areaId.toLowerCase() === areaId.toLowerCase())) ?? null;
+    const info = opens === null ? null : keys.links.find((l) => l.token === opens.token)?.info ?? null;
+    if (opens !== null && info !== null && keys.areaKeys.has(areaId)) return { token: opens.token, areaId, invitationId: info.invitationId, linkRoleId: info.roleId, label: info.label ?? 'link' };
+  }
+  return null;
 }
 
 interface PageLearner {
@@ -100,17 +114,7 @@ export function usePageLearner(lib: CogitaLibrary | null | undefined, answers: s
     let alive = true;
     const wanted = [said, baseArea].filter((x): x is string => x !== null);
     if (wanted.length === 0 || holder?.as !== 'local' || heldLinks().length === 0) { setLink(null); return undefined; }
-    void heldLinkKeys().then((keys) => {
-      for (const areaId of wanted) {
-        const opens = keys.roles.find((r) => r.areas.some((a) => a.areaId.toLowerCase() === areaId.toLowerCase())) ?? null;
-        const info = opens === null ? null : keys.links.find((l) => l.token === opens.token)?.info ?? null;
-        if (info !== null && keys.areaKeys.has(areaId)) {
-          if (alive) setLink({ areaId, invitationId: info.invitationId, linkRoleId: info.roleId, label: info.label ?? 'link' });
-          return;
-        }
-      }
-      if (alive) setLink(null);
-    }, () => { if (alive) setLink(null); });
+    void learnLinkIn(wanted).then((found) => { if (alive) setLink(found); }, () => { if (alive) setLink(null); });
     return () => { alive = false; };
   }, [said, baseArea, holder?.as]);
 
@@ -136,7 +140,7 @@ export function usePageLearner(lib: CogitaLibrary | null | undefined, answers: s
  * leichter Zugang ohne Passwort: der persönliche Link IST der Zugang — er steht danach zum Behalten da (wer ihn hat, lernt
  * als diese Person; dafür ist er da, nicht für Noten).
  */
-export function IntroduceToLearn({ link, onDone }: { link: LearnLink; onDone: (token: string) => void }) {
+export function IntroduceToLearn({ link, onDone, under }: { link: LearnLink; onDone: (token: string) => void; /** The address their own link leads to; left out: the page here. */ under?: string }) {
   const [given, setGiven] = useState('');
   const [surname, setSurname] = useState('');
   const [group, setGroup] = useState('');
@@ -150,9 +154,9 @@ export function IntroduceToLearn({ link, onDone }: { link: LearnLink; onDone: (t
     setBusy(true);
     setFailed(null);
     try {
-      const person = await createLinkPerson(link, given, surname, parsePath(window.location.hash).page ?? null, { group, school });
+      const person = await createLinkPerson(link, given, surname, under ?? parsePath(window.location.hash).page ?? null, { group, school });
       const base = `${window.location.origin}${window.location.pathname}`;
-      keepOwnLink(`${base}${portalOf(person)}`);
+      keepOwnLink(`${base}${under === undefined ? portalOf(person) : pageLink(under, person.token, person.keyText)}`);
       onDone(person.token);
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('cogitaLearnRun.intro.failed'));

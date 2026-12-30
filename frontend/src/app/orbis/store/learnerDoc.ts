@@ -8,13 +8,13 @@
  */
 
 import { allPages, holderKey, holderOnly, loadOwnBatches, openForHolder, openOwn, postBatches, sealBatch, sealForHolder, type Holder } from '../../cogita/learn';
-import { idbDelete, idbGet, idbKeys, idbPut, idbUpdate } from '../../core/idb';
 import type { Spacing } from '../../cogita/knowness';
 import { readSpacing } from '../../cogita/spacing';
 import { isObject } from '../../core/jsonKit';
 import { WorkspaceError } from '../../core/session';
 import type { LayerId } from '../core/types';
 import { ownArea } from './learner';
+import { DEVICE, placeOf, type Place } from './place';
 import { finite, text } from './read';
 
 export interface DocGoal { readonly kind: 'tower' | 'region'; readonly id: string }
@@ -68,7 +68,7 @@ export class LearnerDoc {
 
   /** What this device has. */
   async here(): Promise<void> {
-    const kept = await idbGet<string>('progress', keyOf(this.world, this.holder));
+    const kept = await placeOf(this.holder).get<string>(keyOf(this.world, this.holder));
     if (typeof kept !== 'string') return;
     const plain = await openForHolder(this.holder, this.world, kept);
     try { this.take(plain === null ? null : readDoc(JSON.parse(plain))); } catch { /* damaged: the service has it */ }
@@ -129,13 +129,13 @@ export class LearnerDoc {
     if (holder.kind === 'local') {
       /* Nobody else unites what two tabs wrote. */
       const mine = await text(), start = mine.slice(0, mine.indexOf('{'));
-      await idbUpdate('progress', keyOf(this.world, holder), (had) => {
+      await placeOf(holder).update(keyOf(this.world, holder), (had) => {
         try { const other = typeof had === 'string' && had.startsWith(start) ? readDoc(JSON.parse(had.slice(start.length))) : null; if (other !== null) return `${start}${JSON.stringify({ orbis: 1, ...mergeDocs(this.doc, other) })}`; } catch { /* damaged */ }
         return mine;
       });
       return true;
     }
-    const keep = async (): Promise<unknown> => idbPut('progress', keyOf(this.world, holder), await text());
+    const keep = async (): Promise<unknown> => placeOf(holder).put(keyOf(this.world, holder), await text());
     await keep();
     if (signOf(this.doc) === this.sent) return true;
     if (!await this.pull()) return false;
@@ -154,9 +154,21 @@ export class LearnerDoc {
   }
 }
 
-/** After signing in: what was set in this browser without an account. It leaves here only when it has arrived. */
-export async function adoptDocs(holder: Exclude<Holder, { kind: 'local' }>): Promise<void> {
-  for (const key of await idbKeys('progress', HERE)) {
+/** Did somebody without an account choose goals there? */
+export async function goalsHere(place: Place): Promise<boolean> {
+  for (const key of await place.keys(HERE)) {
+    const [, world, sort, id] = key.split(':');
+    if (sort !== 'l' || world === undefined || id === undefined) continue;
+    const doc = new LearnerDoc(world, { kind: 'local', id });
+    await doc.here();
+    if (doc.doc.goals.list.length > 0) return true;
+  }
+  return false;
+}
+
+/** After signing in: what was set in this browser without an account (`place`: or in this visit). It leaves here only when it has arrived. */
+export async function adoptDocs(holder: Exclude<Holder, { kind: 'local' }>, place: Place = DEVICE): Promise<void> {
+  for (const key of await place.keys(HERE)) {
     const [, world, sort, id] = key.split(':');
     if (sort !== 'l' || world === undefined || id === undefined) continue;
     const old = new LearnerDoc(world, { kind: 'local', id });
@@ -164,6 +176,6 @@ export async function adoptDocs(holder: Exclude<Holder, { kind: 'local' }>): Pro
     const mine = new LearnerDoc(world, holder);
     await mine.here();
     mine.doc = mergeDocs(mine.doc, old.doc);
-    if (await mine.save()) await idbDelete('progress', key);
+    if (await mine.save()) await place.remove(key);
   }
 }
