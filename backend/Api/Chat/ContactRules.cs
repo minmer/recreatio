@@ -6,7 +6,7 @@ namespace Api;
 
 /// <summary>
 /// 0170 — "NO NEW CONVERSATION WITH THIS PERSON" (documentation/recreatio/AGES-AND-PROTECTION.md, point 12;
-/// documentation/PEOPLE-AND-GROUPS.md §25). The one check of the service; every way to a conversation asks here.
+/// documentation/PEOPLE-AND-GROUPS.md §24). The one check of the service; every way to a conversation asks here.
 ///
 /// <para>
 /// <b>Between accounts, not between roles.</b> A person has several roles and personal links. Which of them belong together is

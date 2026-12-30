@@ -2211,3 +2211,31 @@ No migration and no change in the service: all of it is read through the calls t
 - **Same person in two forms:** the same link or account, an own "same person" note, or the same full name together
   with the same phone number. A match by name and number is said on the entry; nothing is connected or stored by it.
 - Check: `app-people-group-check`.
+
+## 24. No new conversation with a person (2026-12-30, migration 0170)
+
+Point 12 of [recreatio/AGES-AND-PROTECTION.md](recreatio/AGES-AND-PROTECTION.md), as built. Whoever deletes a conversation
+between two people can also say that they do not want a new one. The service holds the rule; the interface only offers it.
+
+- **Between accounts.** A rule (`app.contact_rule`) stands between two accounts, or between an account and a personal link
+  that no account holds yet; when the link is bound, the rule follows to the account. Which roles, persons and links belong
+  to somebody is looked up at each check. A role held by several accounts (an office) is not a person: nobody is refused
+  there. The table has room for a rule made by somebody with only a personal link; nothing writes one yet.
+- **One place.** `backend/Api/Chat/ContactRules.cs`; every way asks there, inside the writing transaction: a new
+  conversation of two or of a group, adding somebody to a conversation or a group, invitations, redeeming a link, "Write to
+  us", groups made one by one or in batches (only this person is left out), messages, attachments, reactions, edits, topics,
+  scheduled messages (they become "failed"), and the group a conversation of two lives in.
+- **Both directions.** Whoever made the rule reads why it does not work, with the way to the list (409, code
+  `contact-rule`). The other person always gets the same answer, "The message could not be delivered" (409, code
+  `undelivered`), after the checks of rights and signature. Presence of an existing conversation then looks like being away.
+- **What goes on.** Groups both are in and their conversations; what a leader writes to the whole group; renewing members.
+  A conversation of a personal link with a group that several leaders read is only hidden from the leader who made the rule;
+  it is refused when that leader is its only reader, or when the person of the link made the rule against the one who writes.
+- **Where it is offered** (`frontend/src/app/chat/contactRules.ts`, `ContactRuleParts.tsx`): the menu of a conversation with
+  one person, a choice that is not ticked in the delete window (deleting and the rule are one request), the window and the page
+  of a person (not in front of a class). All rules are in Account → "No new conversations" (`account/RulesPage.tsx`); each can
+  be lifted there, which deletes it. The name in the list is sealed for its owner (`contact_rule`).
+- **Before 0170** `GET /workspace/contact-rules` answers `ready: false` and nothing of it is shown. Deleting an account, a
+  group or a link deletes its rules.
+- **Reporting a person** stands beside it: [REPORTS.md](REPORTS.md), "A person".
+- Checks: `ContactRuleChecks` (`CHECKS_ONLY=contact`), `app-contact-rules-check`.
