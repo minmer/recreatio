@@ -15,21 +15,22 @@ namespace Api;
 /// </code>
 ///
 /// <para>
-/// A class (or a course) remembers what was attached to it as an import key (<c>app.area_import_key</c>, kind <c>library</c>): <c>base-&lt;id&gt;</c>.
-/// Which layers lie beneath a world stands only inside its seal, so whoever attaches it says so: <c>layer-&lt;world&gt;-&lt;layer&gt;</c>. These
-/// lines never give anything by themselves: a named layer opens only where the area is open to the role anyway, or to everybody.
+/// A class (or a course) remembers what was attached to it as an import key (<c>app.area_import_key</c>, kind <c>library</c>): a knowledge base as
+/// <c>base-&lt;id&gt;</c>, a world as <c>world-&lt;id&gt;</c>. Which layers lie beneath a world stands only inside its seal, so whoever attaches it says so:
+/// <c>layer-&lt;world&gt;-&lt;layer&gt;</c>. Both name the layer in the key alone, without a reference, so an app that does not know them takes them for
+/// nothing. These lines never give anything by themselves: a named layer opens only where the area is open to the role anyway, or to everybody.
 /// </para>
 /// </summary>
 public static partial class Library
 {
-    private const string BaseKey = "base-";
+    private const string WorldKey = "world-";
     private const string LayerKey = "layer-";
 
     /// <summary>One way a role (or, <c>Role</c> null, the place itself) reaches an area.</summary>
     internal readonly record struct Way(Guid? Role, Guid Area, bool Writes);
 
-    /// <summary>What an area remembers of attached collections: itself, and whether it is a collection attached or a layer beneath one.</summary>
-    internal readonly record struct Attached(Guid Area, Guid Library);
+    /// <summary>What an area remembers of attached collections; <c>Beneath</c>: not attached itself, it lies beneath a world that is.</summary>
+    internal readonly record struct Attached(Guid Area, Guid Library, bool Beneath = false);
 
     /// <summary>
     /// WHAT THE IMPORT KEYS OF KIND <c>library</c> NAME. A layer counts only as long as the world above it is attached, so taking a world off a
@@ -40,13 +41,14 @@ public static partial class Library
         var rows = keys.ToList();
         var bases = new HashSet<(Guid, Guid)>();
         foreach (var (area, key, to) in rows)
-            if (!key.StartsWith(LayerKey, StringComparison.OrdinalIgnoreCase) && to is { } library) bases.Add((area, library));
+            if (key.StartsWith(WorldKey, StringComparison.OrdinalIgnoreCase)) { if (Guid.TryParse(key.AsSpan(WorldKey.Length), out var world)) bases.Add((area, world)); }
+            else if (!key.StartsWith(LayerKey, StringComparison.OrdinalIgnoreCase) && to is { } library) bases.Add((area, library));
         var out_ = bases.Select(b => new Attached(b.Item1, b.Item2)).ToList();
         foreach (var (area, key, _) in rows)
         {
             if (!key.StartsWith(LayerKey, StringComparison.OrdinalIgnoreCase) || key.Length != LayerKey.Length + 36 + 1 + 36) continue;
             if (Guid.TryParse(key.AsSpan(LayerKey.Length, 36), out var world) && Guid.TryParse(key.AsSpan(LayerKey.Length + 37, 36), out var layer) && bases.Contains((area, world)))
-                out_.Add(new Attached(area, layer));
+                out_.Add(new Attached(area, layer, true));
         }
         return out_;
     }
@@ -77,6 +79,9 @@ public static partial class Library
 
         /// <summary>Attached collections in areas these ways do not reach. The ones everybody reads belong to the place all the same.</summary>
         public List<Guid> Elsewhere => [.. attached.Where(a => homes.TryGetValue(a.Library, out var at) && !ways.Any(w => w.Area == at)).Select(a => a.Library).Distinct()];
+
+        /// <summary>Only there because a world lies on it: a list of the worlds to learn leaves it out.</summary>
+        public bool OnlyBeneath(Guid library) => attached.Any(a => a.Library == library) && attached.All(a => a.Library != library || a.Beneath);
 
         /// <summary>Opened as somebody of the group: the entries and files as its members get them.</summary>
         public bool Opens(Guid library, Guid home) => OpensLayer(ways, attached, homes, library, home, false);

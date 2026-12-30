@@ -102,12 +102,12 @@ internal static class OrbisChecks
     private static void Rule(Action<bool, string> check)
     {
         Guid klass = Guid.NewGuid(), home = Guid.NewGuid(), world = Guid.NewGuid(), layer = Guid.NewGuid(), other = Guid.NewGuid(), pupils = Guid.NewGuid(), friends = Guid.NewGuid();
-        string Base(Guid id) => $"base-{Ids.ToText(id)}";
+        string World(Guid id) => $"world-{Ids.ToText(id)}";
         string Layer(Guid top, Guid low) => $"layer-{Ids.ToText(top)}-{Ids.ToText(low)}";
-        var keys = new (Guid, string, Guid?)[] { (klass, Base(world), world), (klass, Layer(world, layer), null), (klass, Layer(other, other), null), (klass, "layer-x", null), (klass, "layer-" + new string('z', 73), null) };
+        var keys = new (Guid, string, Guid?)[] { (klass, World(world), null), (klass, Layer(world, layer), null), (klass, Layer(other, other), null), (klass, "layer-x", null), (klass, "layer-" + new string('z', 73), null) };
         var attached = Library.ReadAttached(keys);
-        check(attached.Count == 2 && attached.Contains(new(klass, world)) && attached.Contains(new(klass, layer)), "attached: a world and the layers said to lie beneath it; a layer of a world that is not attached, or an unreadable line, says nothing");
-        check(Library.ReadAttached([(klass, "base", world)]).Count == 1, "attached: the one base of a course (0135) counts too");
+        check(attached.Count == 2 && attached.Contains(new(klass, world)) && attached.Contains(new(klass, layer, true)), "attached: a world and the layers said to lie beneath it; a layer of a world that is not attached, or an unreadable line, says nothing");
+        check(Library.ReadAttached([(klass, "base", world), (home, $"base-{Ids.ToText(other)}", other), (home, "world-x", null)]).Count == 2, "attached: the bases of a class or course count too");
 
         var homes = new Dictionary<Guid, Guid> { [world] = home, [layer] = home };
         Library.Way[] pupil = [new(pupils, klass, false), new(pupils, home, false)];
@@ -654,13 +654,15 @@ internal static class OrbisChecks
                 "class: only an earlier world is attached, so no world of Orbis opens, neither by a place nor by the code");
             check((await GetAsync($"/seat/{place}/library/{earlier}", null)).Status == 200 && (await GetAsync($"/workspace/library/{earlier}/entries", null, link)).Status == 200, "class: the earlier world opens as before");
 
-            await RememberAsync(klass, $"base-{Ids.ToText(attached.Id)}", attached.Id);
+            await RememberAsync(klass, $"world-{Ids.ToText(attached.Id)}", null);
             await RememberAsync(klass, $"layer-{Ids.ToText(attached.Id)}-{Ids.ToText(layer.Id)}", null);
             var got = await Place(attached);
             check(got == whole, $"class: the attached world opens for a place, with every way it needs ({got})");
             got = await Link(attached);
             check(got == wholeLink, $"class: and for the code alone, to read ({got})");
             check(await Place(layer) == whole && await Link(layer) == wholeLink, "class: the layer beneath it too");
+            check((await GetAsync($"/seat/{place}/libraries", null)).List("libraries").Where(l => l.GetProperty("kind").GetString() == "orbis").Select(l => (l.GetProperty("libraryId").GetString(), l.GetProperty("beneath").GetBoolean())).ToHashSet()
+                .SetEquals([(Ids.ToText(attached.Id), false), (Ids.ToText(layer.Id), true)]), "class: the list of a place names the world to learn, and says which layer only lies beneath it");
             foreach (var (world, what) in new[] { (beside, "another world of the same area"), (draft, "a world in the class's own area that nobody attached"), (foreign, "a world of another group") })
             {
                 got = $"{await Place(world)}|{await Link(world)}";
@@ -694,14 +696,14 @@ internal static class OrbisChecks
             await OpenAreaAsync(far, true);
             var visitors = await Place(foreign);
             check(visitors == "report,answers,due", $"public world, not attached: a place may learn with it, but it is not one of its own ({visitors})");
-            await RememberAsync(klass, $"base-{Ids.ToText(foreign.Id)}", foreign.Id);
+            await RememberAsync(klass, $"world-{Ids.ToText(foreign.Id)}", null);
             visitors = await Place(foreign);
             check(visitors == "report,list,row,answers,due", $"public world, attached: it is one of the class's; its content comes by the way for everybody ({visitors})");
             await OpenAreaAsync(far, false);
             check(await Place(foreign) == "", "public world, attached and closed again: nothing opens any more");
 
             /* Taken off the class: closed at once, the layer with it. */
-            await ExecAsync("DELETE FROM app.area_import_key WHERE area_id = @a AND item_key = @k;", ("@a", klass), ("@k", $"base-{Ids.ToText(attached.Id)}"));
+            await ExecAsync("DELETE FROM app.area_import_key WHERE area_id = @a AND item_key = @k;", ("@a", klass), ("@k", $"world-{Ids.ToText(attached.Id)}"));
             check(await Place(attached) == "" && await Place(layer) == "" && await Link(attached) == "", "taken off the class: the world and its layer are closed at once");
             check((await GetAsync($"/seat/{place}/learn/batches?libraryId={attached.Id}", null)).List("batches").Count == 1, "… and what the pupil learned stays theirs");
         }

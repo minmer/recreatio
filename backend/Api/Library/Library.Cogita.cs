@@ -163,6 +163,7 @@ public static partial class Library
                     entries = reader.GetInt32(6),
                     published = reader.GetInt32(7),
                     kind = reader.GetString(8),
+                    beneath = reader.GetString(8) == OrbisKind && orbis.OnlyBeneath(reader.GetGuid(0)),
                     writes = false
                 });
             }
