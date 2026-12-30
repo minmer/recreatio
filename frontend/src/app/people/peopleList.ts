@@ -18,7 +18,7 @@
  */
 
 import { forgetOnLeaving } from '../core/leaving';
-import type { AreaRow } from '../areas/area';
+import { isPart, type AreaRow } from '../areas/area';
 import { keepText, keptText } from '../core/copies';
 import { appLang, t } from '../core/i18n';
 import { keysFor } from '../core/ringOf';
@@ -168,7 +168,7 @@ const AT_ONCE = 4;
 const KEEP_MS = 3 * 60_000;
 const SLOT = 'people:v1';
 
-const isGroup = (a: AreaRow): boolean => a.personal !== true && a.ownChat !== 'direct';
+const isGroup = (a: AreaRow): boolean => a.personal !== true && a.ownChat !== 'direct' && !isPart(a);
 
 async function inTurns<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
   for (let at = 0; at < items.length; at += AT_ONCE) await Promise.all(items.slice(at, at + AT_ONCE).map(work));

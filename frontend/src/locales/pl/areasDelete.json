@@ -184,6 +184,7 @@
     "conversation": "To grupa rozmowy dwóch osób — należy do obu.",
     "virtualArea": "Ta grupa jest regułą formularza („Własne grupy osób”). Usuń ją w ustawieniach formularza.",
     "instance": "Ta grupa należy do jednego zgłoszenia. Zniknie razem ze zgłoszeniem albo formularzem.",
+    "part": "To chroniona część grupy. Zniknie razem ze swoją grupą.",
     "children": "Podgrupy: {areas}. Najpierw je usuń albo przenieś gdzie indziej.",
     "othersInside": "Do tych podgrup mają dostęp także inni: {areas}. Najpierw odbierz im dostęp albo przenieś te grupy gdzie indziej.",
     "linksInside": "Do tych podgrup prowadzą już tylko linki dostępu — żadne inne konto ani osoba z linkiem osobistym: {areas}.",

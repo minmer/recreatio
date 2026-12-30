@@ -40,6 +40,8 @@ export const KEPT: readonly RegExp[] = [
   new RegExp(`^/workspace/person/${ID}/values$`),
   new RegExp(`^/workspace/area/${ID}/(keys|members|names|import-keys)$`),
   new RegExp(`^/area/${ID}/key(\\?epoch=\\d+)?$`),
+  /* who sees what of me in a group (0170): also without a network */
+  new RegExp(`^/area/${ID}/entry$`),
   /* the newest messages of every conversation in one answer (`chat/chatAhead.ts`) */
   /^\/workspace\/chats\/latest\?take=\d+$/,
   /* the conversations: who takes part, the last page, topics, what one may do there */

@@ -7,12 +7,13 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { loadAreas, type AreaRow } from '../areas/area';
+import { isPart, loadAreas, type AreaRow } from '../areas/area';
 import { AreaPick } from '../areas/AreaPick';
 import { kindLabel } from '../areas/profile';
 import { rightsLabel, wordOf } from '../communities/community';
 import { useT } from '../core/i18n';
 import { WorkspaceError, type Who } from '../core/session';
+import { entryFeatures, mayDescribe, offersEntry } from '../groupspace/entry/model';
 import { ShareButton } from '../links/Share';
 import { openGroup } from '../people/personStore';
 import { viewPath } from '../routes';
@@ -48,6 +49,20 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
   const [talk, setTalk] = useState<boolean | null>(null);
   /** Where a conversation would start at once; `null`: not known. */
   const [talkers, setTalkers] = useState<readonly AreaRow[] | null>(null);
+  /** 0170 — a new group gets protected parts, where the service lets people enter through a description. */
+  const [offered, setOffered] = useState(false);
+  /** Who answers for the data of the group above, by name; `null`: nobody, or not known. */
+  const [above, setAbove] = useState<string | null>(null);
+
+  useEffect(() => { let live = true; void entryFeatures().then((f) => { if (live) setOffered(offersEntry(f)); }); return () => { live = false; }; }, []);
+  useEffect(() => {
+    let live = true;
+    setAbove(null);
+    if (offered && parent !== '') {
+      void import('../areas/controllers').then((m) => m.loadAreaControllerState(parent)).then((s) => { if (live) setAbove(s.controller?.name ?? null); }, () => undefined);
+    }
+    return () => { live = false; };
+  }, [offered, parent]);
 
   useEffect(() => {
     let live = true;
@@ -71,7 +86,8 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
   const also = optional.filter((p) => ticked.has(`${chosen} ${p.key}`)).map((p) => p.key);
   const bp = whole === null ? null : withOptional(whole, also);
   const plan = bp === null ? null : planGroup(bp, name.trim() === '' ? t('groups.new.nameExample') : name, t.lang, talk ?? true);
-  const parents = areas.filter((a) => a.myLevel === 'admin' && a.personal !== true && (a.ownChat ?? null) === null);
+  const parents = areas.filter((a) => a.myLevel === 'admin' && a.personal !== true && (a.ownChat ?? null) === null && !isPart(a));
+  const withParts = offered && plan !== null && mayDescribe(plan.kind);
   const waiting = talk === false && (plan?.waits.length ?? 0) > 0;
   useEffect(() => {
     if (!waiting || talkers !== null || areas.length === 0) return undefined;
@@ -103,7 +119,7 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
     setFailed(null);
     setStage(t('groups.create.stageKeys'));
     try {
-      const made = await createGroup({ who, blueprint: whole!, optional: also, name, parentAreaId: parent === '' ? null : parent, lang: t.lang, stage: setStage, ...(talk === null ? {} : { talk }) });
+      const made = await createGroup({ who, blueprint: whole!, optional: also, name, parentAreaId: parent === '' ? null : parent, lang: t.lang, stage: setStage, parts: withParts, ...(talk === null ? {} : { talk }) });
       setDone(made);
       onMade?.(made.areaId);
     } catch (e) {
@@ -122,6 +138,9 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
     return (
       <Modal title={t('groups.done.title')} onClose={onClose}>
         <div className="wk-group-new" data-group-made={done.areaId}>
+          {done.withParts && (above === null
+            ? <p data-group-describe="nobody">{t('groupEntry.make.nobody')} <a className="wk-link" href={viewPath('areas', done.areaId, 'ustawienia')} onClick={onClose}>{t('groups.done.setController')}</a></p>
+            : <p data-group-describe="">{t('groupEntry.make.next')} <a className="wk-link" href={`#/moje/${done.areaId}/wejscie`} onClick={onClose}>{t('groupEntry.make.describe')}</a></p>)}
           {done.invites.length > 0 && (
             <>
               <p>{t('groups.done.invite')}</p>
@@ -136,6 +155,8 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
               </ul>
             </>
           )}
+          {done.partsMissing && <p className="wk-warn" role="alert" data-group-parts-missing="">{t('groupEntry.make.partsMissing')}</p>}
+
           {done.missing.length > 0 && <p className="wk-warn" data-group-missing="">{t('groups.done.missing', { what: done.missing.map(thingWord).join(', ') })}</p>}
           {waitsForController(done.missing) && <p className="wk-card-muted" data-group-waits="">{t('groups.things.waitsController')} <a className="wk-link" href={viewPath('areas', done.areaId, 'ustawienia')} onClick={onClose} data-group-controller="">{t('groups.done.setController')}</a></p>}
           <div className="wk-actions">
@@ -241,6 +262,13 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
                   </div>
                 )}
               </>
+            )}
+            {withParts && (
+              <div data-group-parts="">
+                <h3 className="wk-h3">{t('groupEntry.make.title')}</h3>
+                <p className="wk-card-muted">{t('groupEntry.make.say')}</p>
+                <p className="wk-card-muted" data-group-above={above === null ? 'nobody' : 'named'}>{above === null ? t('groupEntry.make.nobodyYet') : t('groupEntry.make.above', { name: above })}</p>
+              </div>
             )}
             {bp.warnings.length > 0 && (
               <details className="wk-fold">

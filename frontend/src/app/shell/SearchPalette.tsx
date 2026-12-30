@@ -14,7 +14,7 @@
 
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import { areaPath } from '../areas/area';
+import { areaPath, isPart as isPartOfGroup } from '../areas/area';
 import { loadDesk } from '../workspace/desk';
 import { Modal } from '../ui/Modal';
 import { pageSteps, VIEWS, viewPath, type View, modulePath, isPart, partPath, PART_STEPS } from '../routes';
@@ -118,7 +118,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       if (!live) return;
       setFound([
         /* 2026-10-17 — der Bereich einer Rozmowa zu zweit heisst nur „Rozmowa"; gefunden wird sie selbst, mit dem Namen der anderen Seite. */
-        ...areas.filter((a) => a.ownChat !== 'direct').map((a) => ({ id: `area:${a.areaId}`, label: a.name, kind: t('shell.search.kind.area'), href: viewPath('areas', a.areaId), hint: areaPath(areas, a.areaId).full })),
+        ...areas.filter((a) => a.ownChat !== 'direct' && !isPartOfGroup(a)).map((a) => ({ id: `area:${a.areaId}`, label: a.name, kind: t('shell.search.kind.area'), href: viewPath('areas', a.areaId), hint: areaPath(areas, a.areaId).full })),
         ...modules.map((m) => ({ id: `module:${m.moduleId}`, label: m.name, kind: partLabel(m.kind), href: modulePath(m.kind, m.moduleId), hint: m.areaName ?? undefined })),
         ...(desk?.pages ?? []).filter((p) => p.aliasOf === null).map((p) => ({
           id: `page:${p.path}`, label: p.path === '' ? 'recreatio.pl' : p.path, kind: t('shell.search.kind.page'), href: viewPath('pages', ...pageSteps(p.path))

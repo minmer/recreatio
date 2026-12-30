@@ -1,0 +1,179 @@
+/**
+ * THE DESCRIPTION OF AN ENTRY, WHILE IT IS BEING WRITTEN (0170): the questions of the form, what each is for, and what the service gets when
+ * it is published. Pure; `EditEntry.tsx` draws it, `scripts/app-group-entry-check.mjs` checks it.
+ *
+ * The description is readable text at the service, so that somebody can read it before belonging to anything. The words of a question are
+ * therefore written into it a second time: in the form they are sealed for the administrators.
+ */
+
+import type { FieldKind, IdentityRole, OpenField } from '../../forms/form';
+import type { Controller } from '../../forms/intake';
+import { call } from '../../core/session';
+import type { Asked, Description, PartKind, Place, Until } from './model';
+
+/** The same measures as the service (`Entry.Version.cs`). */
+export const MOST_LABEL = 200;
+export const MOST_PURPOSE = 400;
+
+/* -- What the service knows ---------------------------------------------------------------------------------------- */
+
+export interface SettingsPart {
+  readonly part: PartKind;
+  readonly key: string;
+  /** `null`: this account does not open it. */
+  readonly areaId: string | null;
+  readonly readers: readonly string[] | null;
+}
+
+/** A published version as it is stored. */
+export interface StoredDoc {
+  readonly who: 'persons' | 'groups' | 'both';
+  readonly roles: readonly string[];
+  readonly entries: readonly {
+    readonly id: string; readonly label: string; readonly purpose: string; readonly shown: boolean; readonly kept: string;
+    readonly when?: string; readonly until?: Until; readonly replaces?: string;
+  }[];
+  readonly members?: readonly string[];
+}
+
+export interface EntrySettings {
+  readonly areaId: string;
+  readonly described: boolean;
+  readonly isClass: boolean;
+  readonly version: number;
+  readonly asking: 'no' | 'ask' | 'open';
+  readonly formId: string | null;
+  readonly controller: Controller | null;
+  readonly parts: readonly SettingsPart[];
+  readonly fields: readonly { readonly id: string; readonly areaId: string | null; readonly kind: FieldKind; readonly identity: IdentityRole; readonly required: boolean }[] | null;
+  readonly doc: StoredDoc | null;
+  readonly versions: readonly { readonly version: number; readonly madeAt: string }[];
+  readonly places: readonly Place[];
+}
+
+const path = (areaId: string) => `/workspace/area/${encodeURIComponent(areaId)}/entry`;
+
+export const loadEntrySettings = (areaId: string): Promise<EntrySettings> => call(path(areaId));
+
+/** Which form asks the questions, and may somebody without a link ask to be let in. */
+export const setEntry = (areaId: string, what: { readonly formId?: string; readonly asking?: 'no' | 'ask' }): Promise<{ version: number }> =>
+  call(path(areaId), { method: 'POST', body: JSON.stringify(what) });
+
+/** `base`: the version this one was made from. Somebody else published meanwhile: code `changed`. */
+export const publishEntry = (areaId: string, base: number, doc: unknown): Promise<{ version: number; changed: boolean }> =>
+  call(`${path(areaId)}/version`, { method: 'POST', body: JSON.stringify({ base, doc }) });
+
+/* -- The draft ------------------------------------------------------------------------------------------------------- */
+
+/** What the description adds to a question of the form. */
+export interface Extra {
+  readonly purpose: string;
+  readonly shown: boolean;
+  readonly when: 'minor' | null;
+  readonly until: Until | null;
+  readonly replaces: string | null;
+}
+
+export interface Draft {
+  readonly roles: readonly string[];
+  readonly extras: Readonly<Record<string, Extra>>;
+}
+
+const NAMES: readonly IdentityRole[] = ['given_name', 'surname'];
+
+/** Asked for a first time: only first name and surname are offered to be shown to the others, and only if they do not lie with the administrators alone. */
+export const freshExtra = (f: { readonly identity: IdentityRole }, part: PartKind | null): Extra =>
+  ({ purpose: '', shown: NAMES.includes(f.identity) && part === 'leaders', when: null, until: null, replaces: null });
+
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+export const partOf = (s: Pick<EntrySettings, 'parts'>, areaId: string): SettingsPart | null =>
+  s.parts.find((p) => p.areaId !== null && same(p.areaId, areaId)) ?? null;
+
+/** What to go on with: what was kept while writing, else what is published, else the first proposal. */
+export function draftOf(s: EntrySettings, kept: Draft | null, roles: readonly string[]): Draft {
+  const extras: Record<string, Extra> = {};
+  for (const f of s.fields ?? []) {
+    const was = s.doc?.entries.find((e) => same(e.id, f.id));
+    extras[f.id] = kept?.extras[f.id] ?? (was === undefined
+      ? freshExtra(f, (f.areaId === null ? null : partOf(s, f.areaId))?.part ?? null)
+      : { purpose: was.purpose, shown: was.shown, when: was.when === 'minor' ? 'minor' : null, until: was.until ?? null, replaces: was.replaces ?? null });
+  }
+  return { roles: kept?.roles ?? s.doc?.roles ?? roles, extras };
+}
+
+/** A question together with what the description says of it. */
+export interface Line {
+  readonly field: OpenField;
+  readonly extra: Extra;
+  readonly part: SettingsPart | null;
+  /** It was asked in a published version: then its answers stay where they are. */
+  readonly published: boolean;
+}
+
+export const linesOf = (s: EntrySettings, fields: readonly OpenField[], draft: Draft): Line[] =>
+  fields.map((field) => {
+    const part = partOf(s, field.areaId);
+    return {
+      field, part, extra: draft.extras[field.fieldId] ?? freshExtra({ identity: field.identityRole }, part?.part ?? null),
+      published: s.doc?.entries.some((e) => same(e.id, field.fieldId)) === true
+    };
+  });
+
+/** What is still missing before it can be published — keys of `groupEntry.missing.*`, each once, with the question where there is one. */
+export function missingIn(s: EntrySettings, lines: readonly Line[], roles: readonly string[]): { readonly key: string; readonly label?: string }[] {
+  const out: { key: string; label?: string }[] = [];
+  if (s.controller === null) out.push({ key: 'controller' });
+  if (lines.length === 0) out.push({ key: 'questions' });
+  if (roles.length === 0) out.push({ key: 'roles' });
+  if (s.parts.some((p) => p.areaId === null)) out.push({ key: 'parts' });
+  for (const l of lines) {
+    const label = l.field.label ?? '';
+    if (label === '') { out.push({ key: 'closed' }); continue; }
+    if (label.length > MOST_LABEL) out.push({ key: 'long', label: label.slice(0, 40) });
+    if (l.part === null) out.push({ key: 'place', label });
+    if (l.extra.purpose.trim() === '') out.push({ key: 'purpose', label });
+  }
+  return out;
+}
+
+/** The questions as somebody will read them. */
+export const askedOf = (lines: readonly Line[]): Asked[] => lines.map(({ field, extra, part }) => ({
+  id: field.fieldId, kind: field.kind, identity: field.identityRole, label: field.label ?? '', help: field.help, options: field.options.length === 0 ? null : field.options,
+  purpose: extra.purpose.trim(), required: field.isRequired, when: extra.when, kept: part?.key ?? 'elsewhere', shown: extra.shown, until: extra.until, replaces: extra.replaces
+}));
+
+/** How it would look now, with the people who are in the group now. */
+export const previewOf = (s: EntrySettings, name: string, draft: Draft, lines: readonly Line[]): Description => ({
+  areaId: s.areaId, name, version: s.version, asking: s.asking, who: s.doc?.who ?? 'persons', roles: draft.roles, entries: askedOf(lines), members: s.doc?.members ?? null,
+  parts: s.parts.map((p) => ({ key: p.key, part: p.part })), places: s.places, controller: s.controller
+});
+
+/** The document for the service. Call it only when nothing is missing. */
+export const docOf = (s: EntrySettings, draft: Draft, lines: readonly Line[]) => ({
+  v: 1,
+  who: s.doc?.who ?? 'persons',
+  roles: draft.roles,
+  parts: s.parts.map((p) => ({ areaId: p.areaId, part: p.part, key: p.key, readers: p.readers })),
+  entries: askedOf(lines).map((a, i) => ({
+    id: a.id, label: a.label.trim(), help: a.help, options: a.options, purpose: a.purpose, required: a.required, when: a.when,
+    kept: lines[i]!.field.areaId, shown: a.shown, until: a.until, replaces: a.replaces
+  })),
+  ...(s.doc?.members === undefined ? {} : { members: s.doc.members })
+});
+
+/* -- Kept while writing ------------------------------------------------------------------------------------------------ */
+
+/** The document of a protected part, sealed under its key: which part it is, and in the person part what the administrators are writing. */
+export interface PartDoc {
+  readonly kind: 'part';
+  readonly part: PartKind;
+  readonly of: string;
+  readonly draft?: Draft;
+}
+
+export const isPartDoc = (value: unknown): value is PartDoc =>
+  value !== null && typeof value === 'object' && (value as { kind?: unknown }).kind === 'part' && typeof (value as { of?: unknown }).of === 'string';
+
+/** Refused by the service: a sentence for each reason it names (`groupEntry.refused.*`); others are said in its own words. */
+export const REFUSED: readonly string[] = ['changed', 'readers', 'seats', 'wider', 'controller', 'fields', 'parts', 'role', 'form', 'class'];

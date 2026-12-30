@@ -35,6 +35,7 @@ export function blockerText(t: Say, blocker: AreaDeletionBlocker): string {
     case 'conversation': return t('areasDelete.blocker.conversation');
     case 'virtualArea': return t('areasDelete.blocker.virtualArea');
     case 'instance': return t('areasDelete.blocker.instance');
+    case 'part': return t('areasDelete.blocker.part');
     case 'children': return t('areasDelete.blocker.children', { areas: names(blocker.detail) });
     /* 2026-12-23 — mit Unterbereichen: je Unterbereich, wer ausser mir hineinkommt; und welche nie mitgehen. */
     case 'othersInside': {

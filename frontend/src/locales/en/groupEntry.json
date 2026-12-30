@@ -1,0 +1,137 @@
+{
+  "title": "What this group asks for, and who sees it",
+  "why": "What for?",
+  "nothing": "This group asks for nothing.",
+  "back": "Back to the group",
+  "noDescription": "This group has not written down what it asks for.",
+  "offline": "No connection. Nothing was sent.",
+  "failed": "That did not work. Try again in a moment.",
+  "part": {
+    "person": "personal data",
+    "leaders": "leaders"
+  },
+  "sees": {
+    "group": "The others in the group see: {what}.",
+    "person": "Only you and the administrators see: {what}.",
+    "personMore": "You, the administrators and others see: {what}.",
+    "personAnyway": "The administrators see in any case: {what}.",
+    "leaders": "You and everybody who leads the group see: {what}.",
+    "extra": "You and some people of this group see: {what}.",
+    "elsewhere": "Kept in another place, ask an administrator who sees it: {what}.",
+    "ifYouAgree": "Only if you agree.",
+    "count": {
+      "one": "That is one person now.",
+      "other": "That is {count} people now."
+    },
+    "moreInside": {
+      "one": "Among them is one more person from the group.",
+      "other": "Among them are {count} more people from the group."
+    },
+    "alsoInside": "Among them are other people from the group.",
+    "moreOutside": {
+      "one": "Among them is one person from outside this group.",
+      "other": "Among them are {count} people from outside this group."
+    },
+    "alsoOutside": "Among them are people from outside this group.",
+    "links": {
+      "one": "Whoever has the link sees it too.",
+      "other": "Whoever has one of {count} links sees it too."
+    },
+    "everybody": "This is open to everybody, also without an account.",
+    "ai": "An AI assistant that somebody connected can read here too."
+  },
+  "need": {
+    "yes": "Needed.",
+    "minor": "Needed only from whoever is under 18.",
+    "no": "You can leave it out."
+  },
+  "until": {
+    "day": "Needed until {day}.",
+    "after": "Needed until the event is over."
+  },
+  "where": {
+    "person": "Seen by the administrators.",
+    "leaders": "Seen by everybody who leads the group.",
+    "extra": "Seen by some people of the group.",
+    "elsewhere": "The answer does not go to a protected part yet."
+  },
+  "first": {
+    "given_name": "First name",
+    "surname": "Surname"
+  },
+  "edit": {
+    "title": "How one enters",
+    "say": "Write what the group asks for and what each answer is for. Everybody reads this before entering.",
+    "noNames": "Write no names here. Whoever may enter can read this text.",
+    "beginSay": "Start with first name and surname. You can add more questions afterwards.",
+    "begin": "Start",
+    "working": "One moment…",
+    "formName": "Entering",
+    "member": "Member",
+    "closedQuestion": "A question you cannot read",
+    "purpose": "What is it for?",
+    "purposeExample": "So that we can call your parents if something happens.",
+    "shown": "The others in the group may see it, if the person agrees.",
+    "minor": "Needed only from whoever is under 18.",
+    "more": "Under 18, until when",
+    "until": "Needed until (if there is a day)",
+    "change": "Change the question",
+    "remove": "Remove",
+    "removeNew": "Remove “{what}”?",
+    "removeAsked": "Remove “{what}”? Nobody is asked it any more. Answers already given stay.",
+    "add": "Add a question",
+    "roles": "Whoever enters gets",
+    "asking": "People without a link may ask to be let in.",
+    "askingSay": "Then anybody with the address of the group can read this text. The name of the group is not shown.",
+    "look": "See how others read it",
+    "nowDescribed": "What was published last is valid until you publish again.",
+    "nowNot": "Nothing is published yet.",
+    "previewTitle": "This is what others read",
+    "previewSay": "The numbers are the people who are in the group now.",
+    "publish": "Publish",
+    "publishing": "Publishing…",
+    "backToWriting": "Keep writing",
+    "published": "Published.",
+    "same": "Nothing has changed, so nobody is asked again.",
+    "notKept": "What you wrote last could not be saved. Open this page again."
+  },
+  "missing": {
+    "title": "Still missing before you can publish:",
+    "controller": "Nobody is responsible for the data yet.",
+    "questions": "At least one question.",
+    "roles": "A role for whoever enters.",
+    "parts": "You cannot open every protected part of this group.",
+    "closed": "A question you cannot read.",
+    "long": "A shorter question instead of “{what}…”.",
+    "place": "“{what}”: who sees the answer.",
+    "purpose": "“{what}”: what it is for."
+  },
+  "closed": {
+    "class": "A class asks what it has always asked. There is nothing to set here.",
+    "older": "This group was made without protected parts. It stays as it is.",
+    "notMine": "You do not administer every protected part of this group. Ask somebody who does."
+  },
+  "refused": {
+    "changed": "Somebody else has published in the meantime. Open this page again and look at it.",
+    "readers": "Who sees the answers has just changed. Open this page again and look at it.",
+    "seats": "Whoever fills in a form of this group can read the whole group at once. First change that in the settings of the group.",
+    "wider": "More people would see answers that were already given. Ask a new question instead.",
+    "controller": "Nobody is responsible for the data yet. Name somebody in the settings of the group first.",
+    "fields": "The questions have changed. Open this page again.",
+    "parts": "The protected parts of this group have changed. Open this page again.",
+    "role": "Whoever enters would get a role that does not lead into this group. Choose another one.",
+    "form": "This group has no questions yet. Open this page again.",
+    "class": "A class asks what it has always asked."
+  },
+  "make": {
+    "title": "Personal data",
+    "say": "What people tell the group is kept in two protected parts. Whoever only takes part cannot open them.",
+    "above": "Responsible for the data, as in the group above: {name}.",
+    "nobodyYet": "Nobody is responsible for the data yet. You can make the group, but nobody can enter until somebody is named.",
+    "stage": "Preparing the protected parts…",
+    "partsMissing": "The group is made. Its protected parts are still missing.",
+    "nobody": "Nobody can enter through questions yet, because nobody is responsible for the data.",
+    "next": "The group can now say what it asks for. Write it down before you invite people:",
+    "describe": "How one enters"
+  }
+}

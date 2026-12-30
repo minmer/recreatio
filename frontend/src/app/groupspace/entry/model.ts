@@ -1,0 +1,164 @@
+/**
+ * HOW ONE ENTERS A GROUP (0170, documentation/recreatio/GROUP-RULES.md): what the service says about it, and the sentences made of that.
+ *
+ * Nothing here claims anything of its own. Who sees an answer is counted by the service at this moment (`Entry.Overview.cs`); this file only
+ * chooses the sentence. `scripts/app-group-entry-check.mjs` checks each of them.
+ */
+
+import type { FieldKind, IdentityRole } from '../../forms/form';
+import type { Controller } from '../../forms/intake';
+import { call, LINKS_HEADER } from '../../core/session';
+import { heldProofs } from '../../links/linkAccess';
+
+/* -- What this service can do ------------------------------------------------------------------------------------ */
+
+export interface EntryFeatures { readonly describe: boolean; readonly enter: boolean }
+
+const NONE: EntryFeatures = { describe: false, enter: false };
+let asked: Promise<EntryFeatures> | null = null;
+
+/** Asked once. A service that does not know the question can do nothing of it; without the network it is asked again the next time. */
+export function entryFeatures(): Promise<EntryFeatures> {
+  asked ??= call<Partial<EntryFeatures>>('/workspace/entry/features')
+    .then((f) => ({ describe: f.describe === true, enter: f.enter === true }))
+    .catch(() => { asked = null; return NONE; });
+  return asked;
+}
+
+/** Describing a group is offered only where people can also enter through the description. */
+export const offersEntry = (f: EntryFeatures): boolean => f.describe && f.enter;
+
+/** Whether a new group of this kind gets protected parts and a description. A class asks what it asks today. */
+export const mayDescribe = (kind: string | null | undefined): boolean => kind !== 'class';
+
+/* -- The description ---------------------------------------------------------------------------------------------- */
+
+export type PartKind = 'person' | 'leaders' | 'extra';
+
+export type Until = string | { readonly after: string };
+
+export interface Asked {
+  readonly id: string;
+  readonly kind: FieldKind;
+  readonly identity: IdentityRole;
+  readonly label: string;
+  readonly help: string | null;
+  readonly options: readonly string[] | null;
+  readonly purpose: string;
+  readonly required: boolean;
+  readonly when: 'minor' | null;
+  /** Where the answer lies: the key of a part, `group`, or `elsewhere`. */
+  readonly kept: string;
+  /** May the others in the group see it too, if the person agrees? */
+  readonly shown: boolean;
+  readonly until: Until | null;
+  readonly replaces: string | null;
+}
+
+/** Who can open the group (`group`) or one part. The numbers are `null` for somebody who has no way in yet. */
+export interface Place {
+  readonly key: string;
+  readonly administrators: number | null;
+  readonly leaders: number | null;
+  readonly members: number | null;
+  readonly others: number | null;
+  readonly links: number | null;
+  /** Somebody who does not belong to the group can read it. */
+  readonly outside: boolean;
+  /** People of the group read it for whom the part is not meant. */
+  readonly wide: boolean;
+  readonly everybody: boolean;
+  readonly ai: boolean;
+}
+
+export interface Description {
+  readonly areaId: string;
+  readonly name: string | null;
+  readonly version: number;
+  readonly asking: 'no' | 'ask' | 'open';
+  readonly who: 'persons' | 'groups' | 'both';
+  readonly roles: readonly string[] | null;
+  readonly entries: readonly Asked[];
+  readonly members: readonly string[] | null;
+  readonly parts: readonly { readonly key: string; readonly part: PartKind }[];
+  readonly places: readonly Place[];
+  readonly controller: Controller | null;
+}
+
+/** The description of a group, for whoever may read it: a member, somebody with a link of this browser, or anybody if the group takes requests. */
+export async function loadDescription(areaId: string): Promise<Description> {
+  const links = await heldProofs();
+  return call(`/area/${encodeURIComponent(areaId)}/entry`, {}, links.length === 0 ? {} : { [LINKS_HEADER]: links.join(',') });
+}
+
+/** The same with a personal link. */
+export const loadSeatDescription = (token: string, areaId: string): Promise<Description> =>
+  call(`/seat/${encodeURIComponent(token)}/entry/${encodeURIComponent(areaId)}`);
+
+/* -- The sentences ------------------------------------------------------------------------------------------------- */
+
+/** One sentence: a text of `groupEntry.sees.*` with the questions it speaks of, and what has to be said under it. */
+export interface Sentence {
+  readonly key: string;
+  readonly text: string;
+  readonly entries: readonly Asked[];
+  /** Everybody who can read this now; `null`: not told. */
+  readonly count: number | null;
+  readonly notes: readonly { readonly text: string; readonly count?: number }[];
+}
+
+const total = (p: Place): number | null => (p.administrators === null ? null : p.administrators + (p.leaders ?? 0) + (p.members ?? 0) + (p.others ?? 0));
+
+/** What is true of a place besides the sentence itself: the ones nobody would expect there. */
+function notesOf(p: Place | undefined, meant: PartKind | 'group'): Sentence['notes'] {
+  if (p === undefined) return [];
+  const out: { text: string; count?: number }[] = [];
+  if (p.everybody) out.push({ text: 'sees.everybody' });
+  if (p.wide && meant !== 'group' && meant !== 'extra') {
+    const more = meant === 'person' ? (p.leaders ?? 0) + (p.members ?? 0) : p.members ?? 0;
+    out.push(p.members === null ? { text: 'sees.alsoInside' } : { text: 'sees.moreInside', count: more });
+  }
+  if (p.outside) out.push(p.others === null ? { text: 'sees.alsoOutside' } : { text: 'sees.moreOutside', count: p.others });
+  if (p.links !== null && p.links > 0) out.push({ text: 'sees.links', count: p.links });
+  if (p.ai) out.push({ text: 'sees.ai' });
+  return out;
+}
+
+/**
+ * WHO SEES WHAT, in order: first what the others in the group see, then what only the administrators see, then what the leaders see. "Only"
+ * is said only where it is true: somebody more, inside or outside, makes another sentence and is named under it.
+ */
+export function sentencesOf(d: Pick<Description, 'entries' | 'parts' | 'places'>): Sentence[] {
+  const place = (key: string) => d.places.find((p) => p.key === key);
+  const out: Sentence[] = [];
+  const add = (key: string, text: string, entries: readonly Asked[], meant: PartKind | 'group', extra: Sentence['notes'] = []) => {
+    if (entries.length === 0) return;
+    const at = place(key);
+    out.push({ key: `${key}:${text}`, text, entries, count: at === undefined ? null : total(at), notes: [...extra, ...notesOf(at, meant)] });
+  };
+
+  add('group', 'sees.group', d.entries.filter((e) => e.shown && e.kept !== 'group'), 'group', [{ text: 'sees.ifYouAgree' }]);
+  /* Not possible to publish; if the question was moved all the same, that is what is true. */
+  add('group', 'sees.group', d.entries.filter((e) => e.kept === 'group'), 'group');
+
+  for (const { key, part } of [...d.parts].sort((a, b) => ORDER[a.part] - ORDER[b.part])) {
+    const here = d.entries.filter((e) => e.kept === key);
+    const at = place(key);
+    const more = at !== undefined && (at.wide || at.outside || at.everybody || (at.links ?? 0) > 0);
+    if (part === 'person') {
+      add(key, more ? 'sees.personMore' : 'sees.person', here.filter((e) => !e.shown), part);
+      add(key, 'sees.personAnyway', here.filter((e) => e.shown), part);
+    } else {
+      add(key, part === 'leaders' ? 'sees.leaders' : 'sees.extra', here, part);
+    }
+  }
+  const elsewhere = d.entries.filter((e) => e.kept === 'elsewhere');
+  if (elsewhere.length > 0) out.push({ key: 'elsewhere', text: 'sees.elsewhere', entries: elsewhere, count: null, notes: [] });
+  return out;
+}
+
+const ORDER: Readonly<Record<PartKind, number>> = { person: 0, leaders: 1, extra: 2 };
+
+/** "First name, Surname and Birthday" in the language of the reader. */
+export const listed = (words: readonly string[], locale: string): string =>
+  new (Intl as unknown as { ListFormat: new (l: string, o: { type: string }) => { format(x: readonly string[]): string } }).ListFormat(locale, { type: 'conjunction' }).format(words);

@@ -134,6 +134,7 @@
     "conversation": "Das ist die Gruppe eines Gesprächs zu zweit — sie gehört beiden.",
     "virtualArea": "Diese Gruppe ist die Regel eines Formulars („Eigene Gruppen der Personen“). Entferne sie in den Einstellungen des Formulars.",
     "instance": "Diese Gruppe gehört zu einer Anmeldung. Sie geht, wenn die Anmeldung oder ihr Formular gelöscht wird.",
+    "part": "Das ist ein geschützter Teil einer Gruppe. Er geht zusammen mit seiner Gruppe.",
     "children": "Untergruppen: {areas}. Lösche sie zuerst oder hänge sie woandershin.",
     "othersInside": "Zu diesen Untergruppen haben auch andere Zugang: {areas}. Nimm ihnen zuerst den Zugang oder hänge diese Gruppen woandershin.",
     "linksInside": "In diese Untergruppen führen nur noch Zugangslinks — kein anderes Konto und keine Person mit persönlichem Link: {areas}.",

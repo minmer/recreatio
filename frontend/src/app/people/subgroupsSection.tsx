@@ -3,7 +3,7 @@
  * nicht sieht, steht nicht da, auch nicht als Zahl (R5: keine verborgenen Orte). Jede öffnet ihr eigenes Fenster.
  */
 
-import type { AreaRow } from '../areas/area';
+import { isPart, type AreaRow } from '../areas/area';
 import { useT } from '../core/i18n';
 import { GroupName } from './PersonName';
 import { GROUP_ORDER, registerGroupSection, type SectionResult } from './sections';
@@ -11,7 +11,7 @@ import { areasNow } from './sheetData';
 
 /** Rein — `app-people-check`: die Kinder einer Gruppe, nach Namen. */
 export function subgroupsOf(areas: readonly AreaRow[], areaId: string): AreaRow[] {
-  return areas.filter((a) => a.parentAreaId === areaId && a.personal !== true)
+  return areas.filter((a) => a.parentAreaId === areaId && a.personal !== true && !isPart(a))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

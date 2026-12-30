@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import type { AreaRow } from '../../areas/area';
+import { isPart, type AreaRow } from '../../areas/area';
 import { AreaPick } from '../../areas/AreaPick';
 import type { ControllerInfo } from '../../areas/controllers';
 import { loadProfile, type ProfileState } from '../../areas/profile';
@@ -219,7 +219,7 @@ export function useProfiles(areas: readonly AreaRow[] | null | undefined): Reado
   return map;
 }
 
-export const realGroups = (areas: readonly AreaRow[]): readonly AreaRow[] => areas.filter((a) => a.personal !== true && a.ownChat == null);
+export const realGroups = (areas: readonly AreaRow[]): readonly AreaRow[] => areas.filter((a) => a.personal !== true && a.ownChat == null && !isPart(a));
 
 function Groups({ ctx, add }: { ctx: AddContext; add: Add }) {
   const t = useT();
