@@ -26,7 +26,8 @@ internal static class ContactRuleChecks
 {
     public static async Task RunAsync(Action<bool, string> check)
     {
-        check(ContactRules.Writes("POST", "/workspace/area/x/item") && ContactRules.Writes("PUT", "/workspace/library/x/file/y"), "contact rule: writing into an area is asked about");
+        check(ContactRules.Writes("POST", "/workspace/area/x/item") && ContactRules.Writes("PUT", "/workspace/library/x/file/y")
+            && ContactRules.Writes("POST", "/workspace/library/x/voices") && ContactRules.Writes("POST", "/workspace/learn/library/x/report"), "contact rule: writing into an area is asked about");
         check(!ContactRules.Writes("GET", "/workspace/area/x/item") && !ContactRules.Writes("DELETE", "/workspace/item/x"), "contact rule: reading and taking away is not");
         check(new[] { "/workspace/item/x/delete", "/workspace/task/x/done", "/workspace/area/x/renew", "/workspace/learn/answers", "/workspace/contact-rules" }
             .All(p => !ContactRules.Writes("POST", p)), "contact rule: clearing up, renewing, learning and the rules themselves stay open");
@@ -92,9 +93,27 @@ internal static class ContactRuleChecks
             app = builder.Build();
             app.UseMiddleware<ApiErrorMiddleware>();
             Roles.Map(app); Workspace.Map(app); Area.Map(app); Groups.Map(app); Calendar.Map(app); Agenda.Map(app); Tasks.Map(app);
-            Api.Seat.Map(app); Form.Map(app); Chat.Map(app); Audience.Map(app); Library.Map(app); Reports.Map(app); Notify.Map(app); Where.Map(app);
+            Api.Seat.Map(app); Form.Map(app); Chat.Map(app); Audience.Map(app); Library.Map(app); Cogita.Map(app); Reports.Map(app); Notify.Map(app); Where.Map(app);
             await app.StartAsync();
             http = new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = new Uri(app.Urls.Single()) };
+        }
+
+        /// <summary>The roles with invented entries of <c>app.change</c>: nobody signed them, and the proof of the changes would find them.</summary>
+        private readonly HashSet<Guid> invented = [];
+
+        private async Task ForgetInventedAsync()
+        {
+            if (invented.Count == 0) return;
+            var these = $"thing_kind = N'role' AND thing_id IN ({string.Join(", ", invented.Select(id => $"'{id:D}'"))})";
+            await ExecAsync($"""
+                BEGIN TRANSACTION;
+                ALTER TABLE app.change DISABLE TRIGGER tr_change_append_only;
+                DELETE FROM app.change WHERE {these};
+                ALTER TABLE app.change ENABLE TRIGGER tr_change_append_only;
+                COMMIT;
+                """);
+            check(await CountAsync($"SELECT COUNT(*) FROM app.change WHERE {these};") == 0
+                && await CountAsync("SELECT COUNT(*) FROM sys.triggers WHERE name = N'tr_change_append_only' AND is_disabled = 0;") == 1, "contact rule: (the invented entries of this check are gone, and the log only grows again)");
         }
 
         public async ValueTask DisposeAsync()
@@ -331,13 +350,16 @@ internal static class ContactRuleChecks
             }
             await WaysAsync();
             await SeatsAsync();
+            await HandsAsync();
             await GoesOnAsync();
+            await GroupsAsync();
             await NothingShowsAsync();
             await DeliveryAsync();
             await ListAsync();
             await RacesAsync();
             await CleaningAsync();
             await ReportsAsync();
+            await ForgetInventedAsync();
         }
 
         /* -- Before the migration ---------------------------------------------------------------------------------- */
@@ -626,10 +648,10 @@ internal static class ContactRuleChecks
         }
 
         /// <summary>A link of <paramref name="maker"/> into a group; <paramref name="signedBy"/>: the root that stands in the signed record of making it.</summary>
-        private async Task<Func<Task<Reply>>> LinkOfAsync(Actor me, Guid maker, Guid? signedBy)
+        private async Task<Func<Task<Reply>>> LinkOfAsync(Actor me, Guid maker, Guid? signedBy, Key? onto = null)
         {
-            var role = await RoleAsync("role");
-            await AreaAsync((maker, "admin"), (role.Id, "read"));
+            var role = onto ?? await RoleAsync("role");
+            if (onto is null) await AreaAsync((maker, "admin"), (role.Id, "read"));
             var proof = RandomNumberGenerator.GetBytes(32);
             var invitation = Guid.NewGuid();
             await ExecAsync("""
@@ -637,10 +659,14 @@ internal static class ContactRuleChecks
                 VALUES (@id, @l, @tok, @b, 10, 0, @by, @now, DATEADD(day, 30, @now), N'holds', N'read', N'area-link');
                 """, ("@id", invitation), ("@l", role.Id), ("@tok", SHA256.HashData(proof)), ("@b", Blob), ("@by", maker), ("@now", now));
             if (signedBy is { } root)
+            {
+                var record = new RoleActRecord { Act = "make-link", RoleId = role.Id, Subject = Roles.ActSubject.Invite(invitation), At = now.ToUnixTimeSeconds(), SignerRoleId = role.Id, ByRoleId = root };
+                invented.Add(role.Id);
                 await ExecAsync("""
                     INSERT INTO app.change (id, thing_kind, thing_id, seq, act, role_id, by_role_id, record, record_sha256, role_signature, by_signature, chain_sha256, at)
-                    VALUES (NEWID(), N'role', @l, 1, N'make-link', @l, @root, @b, @h, @b, @b, @h, @now);
-                    """, ("@l", role.Id), ("@root", root), ("@b", Blob), ("@h", RandomNumberGenerator.GetBytes(32)), ("@now", now));
+                    SELECT NEWID(), N'role', @l, COALESCE(MAX(seq), 0) + 1, N'make-link', @l, @root, @r, @h, @b, @b, @h, @now FROM app.change WHERE thing_kind = N'role' AND thing_id = @l;
+                    """, ("@l", role.Id), ("@root", root), ("@b", Blob), ("@r", record.Bytes()), ("@h", record.Hash()), ("@now", now));
+            }
             var at = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
             var edge = new RoleEdgeRecord { Id = Guid.NewGuid(), FromRoleId = me.Person.Id, ToRoleId = role.Id, EdgeKind = "holds", SignerRoleId = me.Person.Id, CreatedUtc = at };
             return () => PostAsync("/workspace/invite/redeem", me, new
@@ -771,6 +797,140 @@ internal static class ContactRuleChecks
             var reply = await PostAsync($"/workspace/virtual/{collected}/instances", leader, new { issuerRoleId = T(leader.Person.Id), items = new[] { One(r1, a1), One(r2, a2) } });
             check(reply.Status == 200 && await CountAsync("SELECT COUNT(*) FROM app.area WHERE id = @a;", ("@a", a2)) == 1, $"contact rule, own groups of people: the others are made {Got(reply)}");
             check(await CountAsync("SELECT COUNT(*) FROM app.area WHERE id = @a;", ("@a", a1)) == 0 && reply.Body.Contains("\"undelivered\""), "contact rule, own groups of people: the one is left out, with the neutral word");
+        }
+
+        /* -- Who holds what: two parents, an office, one person in two accounts --------------------------------------------- */
+
+        private async Task HandsAsync()
+        {
+            /* The other side comes to have a second account: nothing changes between the two. */
+            var (a, b, c) = (await PersonAsync("hands-a"), await PersonAsync("hands-b"), await PersonAsync("hands-c"));
+            var (chat, area) = await DirectAsync(a, b);
+            var waiting = Guid.NewGuid();
+            await PostAsync($"/workspace/chat/{chat}/messages", b, Message(waiting, b.Person, sendAt: DateTimeOffset.UtcNow.AddDays(1)));
+            await RuleAsync(a, b.Account);
+            await HoldsAsync(c.Person.Id, b.Person.Id);
+            check(Neutral(await WriteAsync(b, chat)) && Told(await WriteAsync(a, chat)), "contact rule, a second account on the other side: it stands in both directions");
+            check(Neutral(await PostAsync($"/workspace/area/{area}/item", b, Item(area, b.Person.Id))), "contact rule, a second account on the other side: also in what they share");
+            var fresh = await AreaAsync((a.Person.Id, "admin"));
+            check(Told(await PostAsync($"/workspace/area/{fresh}/grant", a, Grant(fresh, a.Person, b.Person.Id, "read"))), "contact rule, a second account on the other side: also when they are let in");
+            await ExecAsync("UPDATE app.chat_message SET scheduled_at = DATEADD(second, -1, SYSDATETIMEOFFSET()) WHERE id = @m;", ("@m", waiting));
+            await new ChatDelivery(app!.Services.GetRequiredService<Db>(), app.Services.GetRequiredService<Push>(), NullLogger<ChatDelivery>.Instance).DeliverAsync(default);
+            check(await CountAsync("SELECT COUNT(*) FROM app.chat_message WHERE id = @m AND schedule_state = N'failed';", ("@m", waiting)) == 1, "contact rule, a second account on the other side: also for what was to go out later");
+            check((await WriteAsync(c, chat, b.Person)).Status == 200, "contact rule, a second account on the other side: whoever has no rule with me writes");
+
+            /* And on mine. */
+            var (x, y, z) = (await PersonAsync("hands-x"), await PersonAsync("hands-y"), await PersonAsync("hands-z"));
+            var (mine, _) = await DirectAsync(x, y);
+            await HoldsAsync(z.Person.Id, x.Person.Id);
+            var made = await PostAsync("/workspace/contact-rules", x, new { chatId = T(mine) });
+            check(made.Status == 200 && Neutral(await WriteAsync(y, mine)) && Told(await WriteAsync(x, mine)), $"contact rule, a second account on my side: I can make a rule, and it stands {Got(made)}");
+
+            /* A role that exactly the two hold: it lets the other one in. */
+            (x, y, z) = (await PersonAsync("two-x"), await PersonAsync("two-y"), await PersonAsync("two-z"));
+            await RuleAsync(x, y.Account);
+            var both = await RoleAsync("group");
+            await HoldsAsync(x.Person.Id, both.Id);
+            await HoldsAsync(y.Person.Id, both.Id);
+            var own = await AreaAsync((x.Person.Id, "admin"));
+            check(Told(await PostAsync($"/workspace/area/{own}/grant", x, Grant(own, x.Person, both.Id, "read"))), "contact rule, a role only the two hold: it does not let the other one in");
+            var theirs = await AreaAsync((y.Person.Id, "admin"));
+            check(Neutral(await PostAsync($"/workspace/area/{theirs}/grant", y, Grant(theirs, y.Person, both.Id, "read"))), "contact rule, a role only the two hold: nor me, from their side");
+            check(await CountAsync("SELECT COUNT(*) FROM app.key_grant WHERE role_id = @r AND key_ref IN (@o, @t);", ("@r", both.Id), ("@o", own), ("@t", theirs)) == 0, "contact rule, a role only the two hold: nothing of it is left");
+            await HoldsAsync(z.Person.Id, both.Id);
+            check((await PostAsync($"/workspace/area/{own}/grant", x, Grant(own, x.Person, both.Id, "read"))).Status == 200, "contact rule, a role a third one holds too: an office is let in");
+
+            /* The link of an office: a rule against one of its members does not refuse the office. */
+            var (leader, member, colleague) = (await PersonAsync("office-leader"), await PersonAsync("office-member"), await PersonAsync("office-colleague"));
+            var office = await RoleAsync("group");
+            await HoldsAsync(member.Person.Id, office.Id);
+            await HoldsAsync(colleague.Person.Id, office.Id);
+            var (seat, seatChat, _) = await SeatChatAsync(leader, null);
+            await ExecAsync("INSERT INTO app.access_holder (access_id, role_id, since) VALUES (@s, @r, @now);", ("@s", seat.Id), ("@r", office.Id), ("@now", now));
+            await RuleAsync(leader, member.Account);
+            check((await SeatWriteAsync(seat, seatChat)).Status == 200 && (await SeatWriteAsync(seat, seatChat, colleague)).Status == 200 && (await WriteAsync(leader, seatChat)).Status == 200, "contact rule, link of an office: a rule against one member refuses nobody there");
+            check((await GetAsync("/workspace/chats", leader)).Body.Contains(T(seatChat)), "contact rule, link of an office: and hides nothing");
+            var against = await PostAsync("/workspace/contact-rules", leader, new { chatId = T(seatChat), labelSealed = Sealed() });
+            check(against.Status == 200 && await CountAsync("SELECT COUNT(*) FROM app.contact_rule WHERE against_access_id = @s;", ("@s", seat.Id)) == 1 && Neutral(await SeatWriteAsync(seat, seatChat)), $"contact rule, link of an office: against the link itself it stands {Got(against)}");
+            var (alone, _) = await DirectAsync(leader, colleague);
+            check((await WriteAsync(colleague, alone)).Status == 200 && (await WriteAsync(leader, alone)).Status == 200, "contact rule, link of an office: and does not reach its members");
+
+            /* Two parents with one link: the rule stands against the link and meets both. */
+            var (teacher, one, two) = (await PersonAsync("parents-teacher"), await PersonAsync("parents-one"), await PersonAsync("parents-two"));
+            var (shared, sharedChat, _) = await SeatChatAsync(teacher, one);
+            await BindAsync(shared, two);
+            var stands = await PostAsync("/workspace/contact-rules", teacher, new { chatId = T(sharedChat), labelSealed = Sealed() });
+            check(stands.Status == 200 && await CountAsync("SELECT COUNT(*) FROM app.contact_rule WHERE account_id = @t AND against_access_id = @s;", ("@t", teacher.Account), ("@s", shared.Id)) == 1, $"contact rule, one link of two parents: it stands against the link {Got(stands)}");
+            check(Neutral(await SeatWriteAsync(shared, sharedChat, one)) && Neutral(await SeatWriteAsync(shared, sharedChat, two)) && Told(await WriteAsync(teacher, sharedChat)), "contact rule, one link of two parents: and meets both");
+            var to = await AreaAsync((teacher.Person.Id, "admin"));
+            check(Told(await PostAsync($"/workspace/area/{to}/grant", teacher, Grant(to, teacher.Person, one.Person.Id, "read"))) && Told(await PostAsync($"/workspace/area/{to}/grant", teacher, Grant(to, teacher.Person, two.Person.Id, "read"))), "contact rule, one link of two parents: also with their accounts");
+
+            /* Two people made links of one role: each stands for the own one. */
+            var (taker, maker, other) = (await PersonAsync("taker"), await PersonAsync("maker"), await PersonAsync("other-maker"));
+            var leaders = await RoleAsync("group");
+            await HoldsAsync(maker.Person.Id, leaders.Id);
+            await HoldsAsync(other.Person.Id, leaders.Id);
+            var link = await RoleAsync("role");
+            await AreaAsync((leaders.Id, "admin"), (link.Id, "read"));
+            var first = await LinkOfAsync(taker, leaders.Id, maker.Root.Id, link);
+            var second = await LinkOfAsync(taker, leaders.Id, other.Root.Id, link);
+            await RuleAsync(maker, taker.Account);
+            var refused = await first();
+            check(Neutral(refused), $"contact rule, two makers of links: the link of the one with the rule is refused {Got(refused)}");
+            var taken = await second();
+            check(taken.Status == 200, $"contact rule, two makers of links: the link of the other one goes on {Got(taken)}");
+        }
+
+        /// <summary>A whole group in one request, and what a pair shares besides conversations: notes about questions, voices.</summary>
+        private async Task GroupsAsync()
+        {
+            var (a, b) = (await PersonAsync("group-a"), await PersonAsync("group-b"));
+            var (_, pair) = await DirectAsync(a, b);
+            var home = await AreaAsync((b.Person.Id, "admin"));
+            var seat = await SeatAsync(home);
+            await BindAsync(seat, b);
+
+            object Group(Guid id, object? chat, bool letIn = false)
+            {
+                var at = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                var made = new CertificateRecord { Id = Guid.NewGuid(), SubjectRoleId = a.Person.Id, ScopeKind = ScopeKind.Area, ScopeId = id, Capability = Capability.Admin, IssuedByRoleId = a.Person.Id, IssuedUtc = at, ExpiresUtc = at.AddDays(30) };
+                return new
+                {
+                    area = new
+                    {
+                        areaId = T(id), name = $"zz-rule {stamp}", roleId = T(a.Person.Id), wrappedKey = Sealed(384),
+                        certificates = new[] { new { id = T(made.Id), capability = "admin", issuedAt = at.ToUnixTimeSeconds(), expiresAt = made.ExpiresUtc.ToUnixTimeSeconds(), signature = B(made.Sign(a.Person.Rsa)) } }
+                    },
+                    grants = letIn ? new[] { Grant(id, a.Person, b.Person.Id, "read") } : [],
+                    chats = chat is null ? Array.Empty<object>() : [chat]
+                };
+            }
+            async Task<(Reply Alone, Reply LetIn, Reply Direct, Reply Seat, int Left)> TryAsync()
+            {
+                var ids = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).ToArray();
+                var alone = await PostAsync("/workspace/groups", a, Group(ids[0], null));
+                var letIn = await PostAsync("/workspace/groups", a, Group(ids[1], NewChat(ids[1], "direct", a.Person.Id, b.Person.Id), true));
+                var direct = await PostAsync("/workspace/groups", a, Group(ids[2], NewChat(ids[2], "direct", a.Person.Id, b.Person.Id)));
+                var bySeat = await PostAsync("/workspace/groups", a, Group(ids[3], NewChat(ids[3], "seat", a.Person.Id, seat: seat.Id)));
+                return (alone, letIn, direct, bySeat, await CountAsync($"SELECT COUNT(*) FROM app.area WHERE id IN ('{ids[1]}', '{ids[2]}', '{ids[3]}');"));
+            }
+            var before = await TryAsync();
+            await RuleAsync(b, a.Account);
+            var after = await TryAsync();
+            check(before.Alone.Status == 200 && after.Alone.Status == 200, $"contact rule, a group in one request: my own group is made, with a rule or without {Got(before.Alone)} {Got(after.Alone)}");
+            check(new[] { after.LetIn, after.Direct, after.Seat }.All(r => r.Status is 400 or 404 or 409) && after.Left == 0, $"contact rule, a group in one request: it is no way to the other one, and nothing is left {Got(after.LetIn)} {Got(after.Direct)} {Got(after.Seat)}");
+            check((before.LetIn.Status, before.Direct.Status, before.Seat.Status) == (after.LetIn.Status, after.Direct.Status, after.Seat.Status), "contact rule, a group in one request: and it says the same as without a rule");
+
+            /* What is written into the library of the two. */
+            var library = Guid.NewGuid();
+            await ExecAsync("INSERT INTO app.library (id, area_id, epoch, name_sealed, created_at, updated_at, kind) VALUES (@id, @area, 1, @b, @now, @now, N'knowledge');", ("@id", library), ("@area", pair), ("@b", Blob), ("@now", now));
+            Task<Reply> NoteAsync() => PostAsync($"/workspace/learn/library/{library}/report", a, new { batchId = T(Guid.NewGuid()), kind = "flags", @sealed = Sealed(200), keyForArea = Sealed(200) });
+            Task<Reply> VoicesAsync() => PostAsync($"/workspace/library/{library}/voices", a, new { singer = Sealed(32), agreed = true, files = new[] { T(Guid.NewGuid()) } });
+            check(Neutral(await NoteAsync()) && Neutral(await VoicesAsync()), "contact rule, library of the two: neither a note about a question nor a voice goes in");
+            await ExecAsync("DELETE FROM app.contact_rule WHERE account_id = @b;", ("@b", b.Account));
+            await ExecAsync("INSERT INTO app.intake (area_id, public_key, private_key_sealed, sealed_for_role_id, created_at) VALUES (@g, @b, @b, @by, @now);", ("@g", pair), ("@b", Blob), ("@by", a.Person.Id), ("@now", now));
+            var (note, voices) = (await NoteAsync(), await VoicesAsync());
+            check(note.Status == 200 && voices.Status == 404 && voices.Body.Contains("pliku"), $"contact rule, library of the two: (without a rule they do) {Got(note)} {Got(voices)}");
         }
 
         /* -- What goes on ---------------------------------------------------------------------------------------------- */
@@ -955,6 +1115,19 @@ internal static class ContactRuleChecks
             check(await StateAsync(online) == "failed", "contact rule, delivery: when its last day comes it is not sent");
             check(!(await GetAsync($"/workspace/chat/{chat}/messages", b)).Body.Contains(T(mine)), "contact rule, delivery: and nobody else reads it");
             _ = seatArea;
+
+            /* What falls due while the round is running is asked about too, not only sent. */
+            var (d, e) = (await PersonAsync("round-d"), await PersonAsync("round-e"));
+            var (round, _) = await DirectAsync(d, e);
+            for (var i = 0; i < 60; i++) await LaterAsync(e, round);
+            await RuleAsync(d, e.Account);
+            await ExecAsync("""
+                WITH m AS (SELECT scheduled_at, ROW_NUMBER() OVER (ORDER BY id) AS n FROM app.chat_message WHERE chat_id = @c)
+                UPDATE m SET scheduled_at = DATEADD(millisecond, 100 + 25 * n, SYSDATETIMEOFFSET());
+                """, ("@c", round));
+            for (var until = DateTime.UtcNow.AddSeconds(2.2); DateTime.UtcNow < until;) await delivery.DeliverAsync(default);
+            var out_ = await CountAsync("SELECT COUNT(*) FROM app.chat_message WHERE chat_id = @c AND schedule_state = N'sent';", ("@c", round));
+            check(out_ == 0 && await CountAsync("SELECT COUNT(*) FROM app.chat_message WHERE chat_id = @c AND schedule_state = N'failed';", ("@c", round)) == 60, $"contact rule, delivery: none that falls due in the middle of a round slips through ({out_} of 60 sent)");
         }
 
         /* -- Making, listing, lifting ------------------------------------------------------------------------------------------ */
@@ -983,10 +1156,14 @@ internal static class ContactRuleChecks
             check(!list.GetRawText().Contains(T(b.Account)) && !list.GetRawText().Contains(T(b.Person.Id)), "contact rule, list: the service names nobody in the clear");
             check((await GetAsync("/workspace/contact-rules", b)).Json.GetProperty("rules").GetArrayLength() == 0, "contact rule, list: the other one's list is empty");
 
-            /* The same person seen elsewhere is the same rule. */
-            await AreaAsync((a.Person.Id, "admin"), (b.Second.Id, "read"));
+            /* The same person seen elsewhere gets a row of its own: neither the answer nor the list says that they are one. */
+            await AreaAsync((a.Person.Id, "admin"), (b.Second.Id, "read"), (c.Person.Id, "read"));
             var again = await PostAsync("/workspace/contact-rules", a, new { roleId = T(b.Second.Id), labelSealed = Sealed() });
-            check(again.Status == 200 && await CountAsync("SELECT COUNT(*) FROM app.contact_rule WHERE account_id = @a;", ("@a", a.Account)) == 1, $"contact rule, making: their other person is the same person, no second rule {Got(again)}");
+            var otherOne = await PostAsync("/workspace/contact-rules", a, new { roleId = T(c.Person.Id), labelSealed = Sealed() });
+            var three = (await GetAsync("/workspace/contact-rules", a)).Json.GetProperty("rules");
+            check(again.Status == 200 && again.Same == otherOne.Same && three.GetArrayLength() == 3, $"contact rule, making: their other person and a stranger are answered alike, each with an entry {Got(again)}");
+            foreach (var at in new[] { 0, 1 }) await SendAsync(HttpMethod.Delete, $"/workspace/contact-rules/{three[at].GetProperty("id").GetString()}", a);
+            check((await GetAsync("/workspace/contact-rules", a)).Json.GetProperty("rules") is var left && left.GetArrayLength() == 1 && left[0].GetProperty("labelSealed").GetString() == label && Neutral(await WriteAsync(b, chat)), "contact rule, lifting: only this entry goes, the older one of the same person stands on");
 
             var rule = list.GetProperty("rules")[0].GetProperty("id").GetString();
             check((await SendAsync(HttpMethod.Delete, $"/workspace/contact-rules/{rule}", b)).Status == 404 && Neutral(await WriteAsync(b, chat)), "contact rule, lifting: nobody else can, not even the one it is against");
@@ -1005,8 +1182,10 @@ internal static class ContactRuleChecks
             await BindAsync(seat, c);
             await RuleAsync(a, c.Account);
             var two = (await GetAsync("/workspace/contact-rules", a)).Json.GetProperty("rules");
-            check(two.GetArrayLength() == 2 && (await SendAsync(HttpMethod.Delete, $"/workspace/contact-rules/{two[0].GetProperty("id").GetString()}", a)).Status == 200
-                && (await GetAsync("/workspace/contact-rules", a)).Json.GetProperty("rules").GetArrayLength() == 0, "contact rule, lifting: the link and the account it was bound to later are lifted together");
+            var lifted = await SendAsync(HttpMethod.Delete, $"/workspace/contact-rules/{two[0].GetProperty("id").GetString()}", a);
+            check(two.GetArrayLength() == 2 && lifted.Status == 200 && (await GetAsync("/workspace/contact-rules", a)).Json.GetProperty("rules").GetArrayLength() == 1, "contact rule, lifting: a link and the account it was bound to later are two entries");
+            var last = await SendAsync(HttpMethod.Delete, $"/workspace/contact-rules/{two[1].GetProperty("id").GetString()}", a);
+            check(last.Same == lifted.Same && (await GetAsync("/workspace/contact-rules", a)).Json.GetProperty("rules").GetArrayLength() == 0, "contact rule, lifting: and the answer does not say that there was another one");
 
             /* Both made one: lifting mine leaves theirs. */
             await RuleAsync(a, b.Account);
@@ -1040,6 +1219,17 @@ internal static class ContactRuleChecks
 
         /* -- When somebody goes ---------------------------------------------------------------------------------------------------- */
 
+        private async Task LinksGoAsync(Guid area)
+        {
+            await using var con = new SqlConnection(connectionString);
+            await con.OpenAsync();
+            await using var tx = (SqlTransaction)await con.BeginTransactionAsync();
+            /* The table has to outlive this command: written without parameters. */
+            await using (var dead = new SqlCommand($"CREATE TABLE #dead (id uniqueidentifier PRIMARY KEY); INSERT INTO #dead VALUES ('{area:D}');", con, tx)) await dead.ExecuteNonQueryAsync();
+            await ContactRules.LinksGoAsync(con, tx, default);
+            await tx.CommitAsync();
+        }
+
         private async Task CleaningAsync()
         {
             var (a, b, c) = (await PersonAsync("goes-a"), await PersonAsync("goes-b"), await PersonAsync("goes-c"));
@@ -1058,22 +1248,26 @@ internal static class ContactRuleChecks
             await RuleAsync(leader, bound.Id, seat: true);
             await RuleAsync(leader, unbound.Id, seat: true);
             await BindAsync(bound, holder);
-            await using (var con = new SqlConnection(connectionString))
-            {
-                await con.OpenAsync();
-                await using var tx = (SqlTransaction)await con.BeginTransactionAsync();
-                await using (var dead = new SqlCommand("CREATE TABLE #dead (id uniqueidentifier PRIMARY KEY); INSERT INTO #dead VALUES (@a);", con, tx))
-                {
-                    /* The table has to outlive this command: written without parameters. */
-                    dead.CommandText = $"CREATE TABLE #dead (id uniqueidentifier PRIMARY KEY); INSERT INTO #dead VALUES ('{area:D}');";
-                    await dead.ExecuteNonQueryAsync();
-                }
-                await ContactRules.LinksGoAsync(con, tx, default);
-                await tx.CommitAsync();
-            }
+            await LinksGoAsync(area);
             check(await CountAsync("SELECT COUNT(*) FROM app.contact_rule WHERE against_access_id IS NOT NULL AND account_id = @l;", ("@l", leader.Account)) == 0
                 && await CountAsync("SELECT COUNT(*) FROM app.contact_rule WHERE against_account_id = @h AND account_id = @l;", ("@h", holder.Account), ("@l", leader.Account)) == 1,
                 "contact rule, deleted group: a rule against a link of it goes on for the account that held it, and one against nobody goes");
+
+            /* A link of two that goes: two rows, still one entry, lifted together. */
+            var (owner, hers, his) = (await PersonAsync("goes-owner"), await PersonAsync("goes-left"), await PersonAsync("goes-right"));
+            var ending = await AreaAsync((owner.Person.Id, "admin"));
+            var held = await SeatAsync(ending);
+            await BindAsync(held, hers);
+            await BindAsync(held, his);
+            await RuleAsync(owner, hers.Account);
+            await RuleAsync(owner, held.Id, seat: true);
+            await LinksGoAsync(ending);
+            check(await CountAsync("SELECT COUNT(*) FROM app.contact_rule WHERE account_id = @o;", ("@o", owner.Account)) == 3, "contact rule, deleted group: a rule against a link of two goes on for both, beside the one there was");
+            var entries = (await GetAsync("/workspace/contact-rules", owner)).Json.GetProperty("rules");
+            check(entries.GetArrayLength() == 2, $"contact rule, deleted group: the list still shows it as one {entries.GetRawText()}");
+            await SendAsync(HttpMethod.Delete, $"/workspace/contact-rules/{entries[0].GetProperty("id").GetString()}", owner);
+            check(await CountAsync("SELECT COUNT(*) FROM app.contact_rule WHERE account_id = @o AND against_account_id = @l;", ("@o", owner.Account), ("@l", hers.Account)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.contact_rule WHERE account_id = @o;", ("@o", owner.Account)) == 1, "contact rule, deleted group: lifted, it goes for both, and the older one stays");
 
             /* An older service knows nothing of the table and must be able to delete accounts and links all the same. */
             var (old, against) = (await PersonAsync("old"), await PersonAsync("old-against"));
@@ -1135,6 +1329,18 @@ internal static class ContactRuleChecks
                 check(reply.Status is 400 or 409 && await CountAsync("SELECT COUNT(*) FROM app.takedown WHERE item_id = @p;", ("@p", b.Person.Id)) == 0, $"report: a person cannot be put to '{action}' {Got(reply)}");
             }
             check((await WriteAsync(b, (await DirectAsync(a, b)).Chat)).Status == 200, "report: reporting makes no rule by itself");
+
+            /* Everybody here comes from one address. Its allowance for the hour is used up - a child in danger can still be reported. */
+            var last = 0;
+            for (var i = 0; i < 12 && last != 429; i++) last = (await ReportAsync(c, "person", Guid.NewGuid(), "other")).Reply.Status;
+            check(last == 429 && (await ReportAsync(a, "person", b.Person.Id, "illegal")).Reply.Status == 429, "report: (the address has used up its reports for this hour)");
+            for (var i = 0; i < 12; i++) last = (await ReportAsync(c, "person", Guid.NewGuid(), "danger")).Reply.Status;
+            check(last == 429, "report: danger has an end too, for each account");
+            var still = await ReportAsync(b, "person", a.Person.Id, "danger");
+            check(still.Reply.Status == 200, $"report: but nobody uses it up for another one of the same address {Got(still.Reply)}");
+            var without = new List<int>();
+            for (var i = 0; i < 31; i++) without.Add((await ReportAsync(null, "page", Guid.NewGuid(), "danger")).Reply.Status);
+            check(without.Take(30).All(s => s != 429) && without[30] == 429, $"report: without an account it is counted by address, apart from the rest ({string.Join(", ", without.Distinct())})");
         }
     }
 }

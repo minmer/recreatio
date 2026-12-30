@@ -38,6 +38,8 @@ public static partial class Reports
 
     private const int MaxSealed = 256 * 1024;
     private const int PerHour = 10;
+    /// <summary>"A child may be in danger", from somebody who is not signed in: more people can stand behind one address.</summary>
+    private const int DangerPerHour = 30;
 
     public static void Map(WebApplication app)
     {
@@ -124,10 +126,19 @@ public static partial class Reports
     private static readonly ConcurrentDictionary<string, List<DateTimeOffset>> Recent = new();
 
     /// <summary>Höchstens <see cref="PerHour"/> je Adresse und Stunde; nach einer Stunde ist jede Spur fort.</summary>
-    private static bool Allowed(HttpContext ctx, string bucket)
+    private static bool Allowed(HttpContext ctx, string bucket) => Allowed($"{bucket}:{ctx.Connection.RemoteIpAddress}", PerHour);
+
+    /// <summary>
+    /// 0170 — "a child may be in danger" has an allowance of its own, so that a school or a home behind one address cannot use it up with
+    /// other reports: each account its own, whoever is not signed in one per address.
+    /// </summary>
+    private static async Task<bool> DangerAllowedAsync(HttpContext ctx, Db db) =>
+        await Auth.WhoAsync(ctx, db) is { } who ? Allowed($"danger:account:{who.AccountId:N}", PerHour)
+            : Allowed($"danger:{ctx.Connection.RemoteIpAddress}", DangerPerHour);
+
+    private static bool Allowed(string key, int most)
     {
         var now = DateTimeOffset.UtcNow;
-        var key = $"{bucket}:{ctx.Connection.RemoteIpAddress}";
         /* Unter der Sperre der Liste gelesen: ein gleichzeitiges RemoveAll liesse sonst [^1] ins Leere greifen. */
         foreach (var (stale, list) in Recent)
         {
@@ -140,7 +151,7 @@ public static partial class Reports
         lock (times)
         {
             times.RemoveAll(t => t < now.AddHours(-1));
-            if (times.Count >= PerHour) return false;
+            if (times.Count >= most) return false;
             times.Add(now);
             return true;
         }
@@ -207,7 +218,7 @@ public static partial class Reports
     /// <summary>Eine Meldung annehmen — und gleich bestätigen. Gesperrt wird dadurch nichts; das entscheidet der Betreiber.</summary>
     private static async Task SubmitAsync(HttpContext ctx, Db db, IConfiguration config, SubmitRequest body)
     {
-        if (!Allowed(ctx, "report"))
+        if (!(body.Reason == "danger" ? await DangerAllowedAsync(ctx, db) : Allowed(ctx, "report")))
         {
             await Fail(ctx, StatusCodes.Status429TooManyRequests, "Za dużo zgłoszeń z tego miejsca — spróbuj za godzinę.");
             return;

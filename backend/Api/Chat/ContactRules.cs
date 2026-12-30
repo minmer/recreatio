@@ -12,8 +12,9 @@ namespace Api;
 /// <b>Between accounts, not between roles.</b> A person has several roles and personal links. Which of them belong together is
 /// looked up at the moment of the check: a link to the accounts that hold its person, an account to its persons and their links.
 /// So a rule made against one of them holds for all, and a rule against a link that nobody holds yet follows to the account once
-/// it is bound. A role that SEVERAL accounts hold (an office) is not a person: there is nobody to refuse
-/// (<see cref="PersonBehindAsync"/>).
+/// it is bound. A role that SEVERAL accounts hold (an office) is not a person: there is nobody to refuse, and nobody is reached
+/// through it - not from one of its members to its links, and not from its links to its members (<see cref="PersonBehindAsync"/>). A personal
+/// link that lies in several hands (two parents) belongs to each of them: a rule against it meets whoever uses it.
 /// </para>
 ///
 /// <para>
@@ -51,26 +52,26 @@ internal static partial class ContactRules
 
     /// <summary>
     /// SQL: from <c>@party (k, id)</c> - accounts and personal links - everything that belongs to the same human:
-    /// <c>@reach (k, id)</c>. A link leads to the accounts that hold it, an account to all links bound to one of its roles.
+    /// <c>@reach (k, id)</c>. A link leads to the accounts that hold it, an account to all links bound to one of its roles. An office is
+    /// left out both ways: a role that several accounts hold, unless it is itself a person (one person in two accounts stays one person).
     /// No <c>SET NOCOUNT ON</c> here: it would stay on for the connection, and the caller counts the rows of what it writes next.
     /// </summary>
     private static readonly string Reach = $"""
         DECLARE @reach TABLE (k int NOT NULL, id uniqueidentifier NOT NULL, PRIMARY KEY (k, id) WITH (IGNORE_DUP_KEY = ON));
         INSERT INTO @reach (k, id) SELECT DISTINCT k, id FROM @party;
 
-        WITH up (k, id, depth) AS (
-            SELECT p.k, h.role_id, 0 FROM @party p JOIN app.access_holder h ON h.access_id = p.id
-             WHERE h.until IS NULL OR h.until > SYSDATETIMEOFFSET()
-            UNION ALL
-            SELECT p.k, g.role_id, 0 FROM @party p JOIN app.registration g ON g.access_id = p.id WHERE g.role_id IS NOT NULL
-            UNION ALL
-            SELECT u.k, e.from_role_id, u.depth + 1
-              FROM up u JOIN app.role_edge e ON e.to_role_id = u.id AND {RoleEdges.Live("e")} AND e.edge_kind = N'holds'
-             WHERE u.depth < {RoleGraph.MaxDepth}
-        )
+        DECLARE @hands TABLE (role_id uniqueidentifier NOT NULL, account_id uniqueidentifier NOT NULL, PRIMARY KEY (role_id, account_id) WITH (IGNORE_DUP_KEY = ON));
+        DECLARE @bound TABLE (k int NOT NULL, role_id uniqueidentifier NOT NULL, access_id uniqueidentifier NOT NULL, PRIMARY KEY (k, role_id, access_id) WITH (IGNORE_DUP_KEY = ON));
+
+        INSERT INTO @bound (k, role_id, access_id)
+        SELECT p.k, h.role_id, p.id FROM @party p JOIN app.access_holder h ON h.access_id = p.id
+         WHERE h.until IS NULL OR h.until > SYSDATETIMEOFFSET()
+        UNION
+        SELECT p.k, g.role_id, p.id FROM @party p JOIN app.registration g ON g.access_id = p.id WHERE g.role_id IS NOT NULL;
+
+        {Hands}
         INSERT INTO @reach (k, id)
-        SELECT DISTINCT u.k, a.id FROM up u JOIN app.account a ON a.person_role_id = u.id
-        OPTION (MAXRECURSION {RoleGraph.MaxDepth + 1});
+        SELECT DISTINCT b.k, x.account_id FROM @bound b JOIN @hands x ON x.role_id = b.role_id WHERE {NoOffice};
 
         DECLARE @held TABLE (k int NOT NULL, id uniqueidentifier NOT NULL, PRIMARY KEY (k, id));
         WITH down (k, id, depth) AS (
@@ -83,11 +84,35 @@ internal static partial class ContactRules
         INSERT INTO @held (k, id) SELECT DISTINCT k, id FROM down
         OPTION (MAXRECURSION {RoleGraph.MaxDepth + 1});
 
-        INSERT INTO @reach (k, id)
-        SELECT h.k, b.access_id FROM @held h JOIN app.access_holder b ON b.role_id = h.id
+        INSERT INTO @bound (k, role_id, access_id)
+        SELECT h.k, h.id, b.access_id FROM @held h JOIN app.access_holder b ON b.role_id = h.id
          WHERE b.until IS NULL OR b.until > SYSDATETIMEOFFSET()
         UNION
-        SELECT h.k, g.access_id FROM @held h JOIN app.registration g ON g.role_id = h.id WHERE g.access_id IS NOT NULL;
+        SELECT h.k, h.id, g.access_id FROM @held h JOIN app.registration g ON g.role_id = h.id WHERE g.access_id IS NOT NULL;
+
+        {Hands}
+        INSERT INTO @reach (k, id)
+        SELECT DISTINCT b.k, b.access_id FROM @bound b JOIN @held h ON h.k = b.k AND h.id = b.role_id WHERE {NoOffice};
+        """;
+
+    /// <summary>SQL: in whose hands the roles of <c>@bound</c> are - only those that hold a link, not everything an account holds.</summary>
+    private static string Hands => $"""
+        WITH up (seed, id, depth) AS (
+            SELECT s.role_id, s.role_id, 0 FROM (SELECT DISTINCT role_id FROM @bound) s
+            UNION ALL
+            SELECT u.seed, e.from_role_id, u.depth + 1
+              FROM up u JOIN app.role_edge e ON e.to_role_id = u.id AND {RoleEdges.Live("e")} AND e.edge_kind = N'holds'
+             WHERE u.depth < {RoleGraph.MaxDepth}
+        )
+        INSERT INTO @hands (role_id, account_id)
+        SELECT DISTINCT u.seed, a.id FROM up u JOIN app.account a ON a.person_role_id = u.id
+        OPTION (MAXRECURSION {RoleGraph.MaxDepth + 1});
+        """;
+
+    /// <summary>SQL: the role <c>b.role_id</c> is a person, or in one hand.</summary>
+    private const string NoOffice = """
+        (EXISTS (SELECT 1 FROM app.role o WHERE o.id = b.role_id AND o.kind IN (N'person', N'account'))
+              OR (SELECT COUNT(*) FROM @hands o WHERE o.role_id = b.role_id) = 1)
         """;
 
     /// <summary>
@@ -175,9 +200,21 @@ internal static partial class ContactRules
         return found;
     }
 
-    /// <summary>The one account behind a role - or null: nobody, or several (an office).</summary>
-    public static async Task<Guid?> PersonBehindAsync(SqlConnection connection, SqlTransaction? tx, Guid role, CancellationToken ct) =>
-        (await AccountsOfRolesAsync(connection, tx, [role], ct))[role] is { Count: 1 } one ? one.First() : null;
+    /// <summary>
+    /// Whom a role means: the account behind it. Several hold it: all of them when it is a person, nobody when it is an office.
+    /// <paramref name="me"/> does not count: a role that the two of us hold leads to the other one.
+    /// </summary>
+    public static async Task<IReadOnlyCollection<Guid>> PersonBehindAsync(SqlConnection connection, SqlTransaction? tx, Guid role, Guid? me, CancellationToken ct) =>
+        await PersonAsync(connection, tx, role, (await AccountsOfRolesAsync(connection, tx, [role], ct))[role], me, ct);
+
+    private static async Task<IReadOnlyCollection<Guid>> PersonAsync(SqlConnection connection, SqlTransaction? tx, Guid role, HashSet<Guid> accounts, Guid? me, CancellationToken ct)
+    {
+        var others = accounts.Where(a => a != me).ToList();
+        if (others.Count < 2) return others;
+        await using var cmd = new SqlCommand("SELECT kind FROM app.role WHERE id = @role;", connection, tx);
+        cmd.Parameters.AddWithValue("@role", role);
+        return await cmd.ExecuteScalarAsync(ct) is "person" ? others : [];
+    }
 
     /// <summary>The accounts behind a personal link: none, one, or several (two parents).</summary>
     public static async Task<HashSet<Guid>> AccountsOfSeatAsync(SqlConnection connection, SqlTransaction? tx, Guid seat, CancellationToken ct)
@@ -208,16 +245,19 @@ internal static partial class ContactRules
     }
 
     /// <summary>
-    /// The other account of a conversation between two people - or null: one side is an office, or nobody, or it is not my conversation.
+    /// The other one of a conversation between two people (more than one account only when several hold that person) - or empty: the other
+    /// side is an office, or nobody, or it is not my conversation. My own side only has to contain me: that somebody else comes to hold my
+    /// role as well changes nothing between the two.
     /// </summary>
-    public static async Task<Guid?> OtherOfPairAsync(SqlConnection connection, SqlTransaction? tx, string? pairKey, Guid account, CancellationToken ct)
+    public static async Task<IReadOnlyCollection<Guid>> OtherOfPairAsync(SqlConnection connection, SqlTransaction? tx, string? pairKey, Guid account, CancellationToken ct)
     {
         var sides = (pairKey ?? "").Split('|');
-        if (sides.Length != 2 || !Guid.TryParse(sides[0], out var a) || !Guid.TryParse(sides[1], out var b)) return null;
+        if (sides.Length != 2 || !Guid.TryParse(sides[0], out var a) || !Guid.TryParse(sides[1], out var b)) return [];
         var accounts = await AccountsOfRolesAsync(connection, tx, [a, b], ct);
-        if (accounts[a].Count != 1 || accounts[b].Count != 1) return null;
-        Guid one = accounts[a].First(), two = accounts[b].First();
-        return one == two ? null : one == account ? two : two == account ? one : null;
+        var there = accounts[a].Contains(account) ? await PersonAsync(connection, tx, b, accounts[b], account, ct) : [];
+        var here = accounts[b].Contains(account) ? await PersonAsync(connection, tx, a, accounts[a], account, ct) : [];
+        /* I am on both sides, and each has somebody else: nobody can say who the other one is. */
+        return there.Count == 0 ? here : here.Count == 0 || here.ToHashSet().SetEquals(there) ? there : [];
     }
 
     /* -- The ways, each with its question ----------------------------------------------------------------------- */
@@ -226,8 +266,8 @@ internal static partial class ContactRules
     public static async Task<Standing> PairAsync(SqlConnection connection, SqlTransaction? tx, string? pairKey, Guid account, CancellationToken ct, bool hold = false)
     {
         if (!await Schema.ContactRulesAsync(connection, ct, tx)) return default;
-        return await OtherOfPairAsync(connection, tx, pairKey, account, ct) is { } other
-            ? await StandsAsync(connection, tx, account, other, ct, hold) : default;
+        return await OtherOfPairAsync(connection, tx, pairKey, account, ct) is { Count: > 0 } other
+            ? (await StandsAsync(connection, tx, [account], [other], ct, hold))[0] : default;
     }
 
     /// <summary>
@@ -269,7 +309,7 @@ internal static partial class ContactRules
     };
 
     /// <summary>
-    /// AN INVITATION BY LINK: who made it - the person who signed for it, else the role that is written down - and whoever takes it.
+    /// AN INVITATION BY LINK: who made it - the person who signed for THIS link, else the role that is written down - and whoever takes it.
     /// </summary>
     public static async Task<Standing> LinkAsync(SqlConnection connection, SqlTransaction? tx, Guid invitationId, Guid account, CancellationToken ct, bool hold = false)
     {
@@ -277,18 +317,22 @@ internal static partial class ContactRules
         Guid? signed = null, written = null;
         await using (var cmd = new SqlCommand("""
             SELECT (SELECT TOP 1 c.by_role_id FROM app.change c
-                     WHERE c.thing_kind = N'role' AND c.thing_id = i.role_id AND c.act = N'make-link' ORDER BY c.seq DESC),
+                     WHERE c.thing_kind = N'role' AND c.thing_id = i.role_id AND c.act = N'make-link'
+                       /* One role can have links of several people; what was signed names the link. */
+                       AND CHARINDEX(CONVERT(varbinary(100), @subject), c.record) > 0
+                     ORDER BY c.seq DESC),
                    i.created_by_role_id
               FROM app.invitation i WHERE i.id = @id;
             """, connection, tx))
         {
             cmd.Parameters.AddWithValue("@id", invitationId);
+            cmd.Parameters.Add("@subject", System.Data.SqlDbType.VarChar, 100).Value = Roles.ActSubject.Invite(invitationId);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             if (await reader.ReadAsync(ct)) (signed, written) = (reader.IsDBNull(0) ? null : reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1));
         }
         foreach (var role in new[] { signed, written })
-            if (role is { } r && await PersonBehindAsync(connection, tx, r, ct) is { } maker)
-                return await StandsAsync(connection, tx, account, maker, ct, hold);
+            if (role is { } r && await PersonBehindAsync(connection, tx, r, account, ct) is { Count: > 0 } maker)
+                return (await StandsAsync(connection, tx, [account], [maker], ct, hold))[0];
         return default;
     }
 
@@ -316,15 +360,15 @@ internal static partial class ContactRules
     }
 
     /// <summary>
-    /// SOMEBODY IS LET INTO AN AREA (<c>Area.GrantAsync</c>): only a single person behind the role counts, and only while they are not in it -
-    /// renewing somebody who is there, and giving them a further key, goes on.
+    /// SOMEBODY IS LET INTO AN AREA (<c>Area.GrantAsync</c>): only a single person behind the role counts, next to me, and only while they are
+    /// not in it - renewing somebody who is there, and giving them a further key, goes on.
     /// </summary>
     public static async Task<Standing> GrantAsync(SqlConnection connection, SqlTransaction tx, Guid account, Guid subjectRole, Guid areaId, CancellationToken ct)
     {
         if (!await Schema.ContactRulesAsync(connection, ct, tx)) return default;
-        if (await PersonBehindAsync(connection, tx, subjectRole, ct) is not { } other || other == account) return default;
-        var standing = await StandsAsync(connection, tx, account, other, ct, hold: true);
-        return standing.Any && !(await ReadersAsync(connection, tx, areaId, ct)).Contains(other) ? standing : default;
+        if (await PersonBehindAsync(connection, tx, subjectRole, account, ct) is not { Count: > 0 } other) return default;
+        var standing = (await StandsAsync(connection, tx, [account], [other], ct, hold: true))[0];
+        return standing.Any && !(await ReadersAsync(connection, tx, areaId, ct)).Overlaps(other) ? standing : default;
     }
 
     /// <summary>A leader and somebody with a personal link.</summary>
@@ -423,16 +467,23 @@ internal static partial class ContactRules
         return accounts;
     }
 
-    /// <summary>Lift one rule of mine, and any other that means the same person: a link and the account it was bound to later.</summary>
+    /// <summary>
+    /// SQL: <paramref name="x"/> and <paramref name="y"/> are one entry of the list. A rule against a link of two people becomes two rows when
+    /// the link goes (<see cref="LinksGoAsync"/>); they keep moment and label, and are shown and lifted as the one they were.
+    /// </summary>
+    public static string OneEntry(string x, string y) =>
+        $"({x}.account_id = {y}.account_id AND {x}.created_at = {y}.created_at AND {x}.against_account_id IS NOT NULL AND {y}.against_account_id IS NOT NULL"
+        + $" AND ({x}.label_sealed = {y}.label_sealed OR ({x}.label_sealed IS NULL AND {y}.label_sealed IS NULL)))";
+
+    /// <summary>
+    /// Lift one rule of mine, and only this one. Another of my rules may mean the same person; that is not said here, because which links
+    /// and persons belong together is nobody's business (<c>Chat.MakeRuleAsync</c>).
+    /// </summary>
     public static async Task<bool> LiftAsync(SqlConnection connection, Guid account, Guid rule, CancellationToken ct)
     {
         await using var cmd = new SqlCommand($"""
-            DECLARE @party TABLE (k int NOT NULL, id uniqueidentifier NOT NULL);
-            INSERT INTO @party (k, id)
-            SELECT 1, COALESCE(against_account_id, against_access_id) FROM app.contact_rule WHERE id = @rule AND account_id = @account;
-            {Reach}
-            DELETE r FROM app.contact_rule r WHERE r.account_id = @account
-               AND EXISTS (SELECT 1 FROM @reach x WHERE x.id = r.against_account_id OR x.id = r.against_access_id);
+            DELETE r FROM app.contact_rule r JOIN app.contact_rule one ON one.id = @rule AND one.account_id = @account
+             WHERE r.account_id = @account AND (r.id = one.id OR {OneEntry("r", "one")});
             SELECT @@ROWCOUNT;
             """, connection);
         cmd.Parameters.AddWithValue("@account", account);
@@ -463,9 +514,7 @@ internal static partial class ContactRules
                 await using var move = new SqlCommand("""
                     INSERT INTO app.contact_rule (id, account_id, access_id, against_account_id, label_sealed, created_at)
                     SELECT NEWID(), r.account_id, r.access_id, @account, r.label_sealed, r.created_at FROM app.contact_rule r
-                     WHERE r.against_access_id = @seat AND (r.account_id IS NULL OR r.account_id <> @account)
-                       AND NOT EXISTS (SELECT 1 FROM app.contact_rule x WHERE x.against_account_id = @account
-                                          AND (x.account_id = r.account_id OR x.access_id = r.access_id));
+                     WHERE r.against_access_id = @seat AND (r.account_id IS NULL OR r.account_id <> @account);
                     """, connection, tx);
                 move.Parameters.AddWithValue("@seat", seat);
                 move.Parameters.AddWithValue("@account", account);
@@ -508,9 +557,11 @@ internal static partial class ContactRules
     {
         if (method is not ("POST" or "PUT" or "PATCH")) return false;
         path = path.TrimEnd('/').ToLowerInvariant();
-        return !path.StartsWith("/workspace/learn/", StringComparison.Ordinal) && !path.StartsWith("/workspace/contact-rules", StringComparison.Ordinal)
+        /* What somebody learns is theirs alone - but a note about a question is read by whoever writes there. */
+        if (path.StartsWith("/workspace/learn/", StringComparison.Ordinal)) return path.EndsWith("/report", StringComparison.Ordinal);
+        return !path.StartsWith("/workspace/contact-rules", StringComparison.Ordinal)
             && !path.StartsWith("/workspace/chat", StringComparison.Ordinal) && !path.StartsWith("/workspace/grants", StringComparison.Ordinal)
-            && !path.EndsWith("/voices", StringComparison.Ordinal) && !Open.Any(e => path.EndsWith(e, StringComparison.Ordinal));
+            && !Open.Any(e => path.EndsWith(e, StringComparison.Ordinal));
     }
 
     /// <summary>At the start of a request (<see cref="ApiErrorMiddleware"/>).</summary>

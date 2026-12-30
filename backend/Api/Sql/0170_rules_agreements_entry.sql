@@ -50,12 +50,13 @@ BEGIN
 END
 GO
 
-/* One rule per pair - and the lookup from the side of whoever made it. */
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'uq_contact_rule_account' AND object_id = OBJECT_ID('app.contact_rule'))
-    CREATE UNIQUE INDEX uq_contact_rule_account ON app.contact_rule (account_id, against_account_id, against_access_id) WHERE account_id IS NOT NULL;
+/* The lookup from the side of whoever made it. Not unique on purpose: every rule somebody makes is a row of its own, also when another
+   one means the same human. A refusal of the second one would tell which persons and links belong together. */
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_contact_rule_account' AND object_id = OBJECT_ID('app.contact_rule'))
+    CREATE INDEX ix_contact_rule_account ON app.contact_rule (account_id, against_account_id, against_access_id) INCLUDE (created_at) WHERE account_id IS NOT NULL;
 GO
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'uq_contact_rule_access' AND object_id = OBJECT_ID('app.contact_rule'))
-    CREATE UNIQUE INDEX uq_contact_rule_access ON app.contact_rule (access_id, against_account_id, against_access_id) WHERE access_id IS NOT NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_contact_rule_access' AND object_id = OBJECT_ID('app.contact_rule'))
+    CREATE INDEX ix_contact_rule_access ON app.contact_rule (access_id, against_account_id, against_access_id) INCLUDE (created_at) WHERE access_id IS NOT NULL;
 GO
 /* The lookup from the other side. */
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_contact_rule_against_account' AND object_id = OBJECT_ID('app.contact_rule'))

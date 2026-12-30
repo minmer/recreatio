@@ -42,7 +42,11 @@ public static partial class Chat
         var rules = new List<object>();
         if (ready)
         {
-            await using var cmd = new SqlCommand("SELECT id, label_sealed, created_at FROM app.contact_rule WHERE account_id = @me ORDER BY created_at DESC;", connection);
+            await using var cmd = new SqlCommand($"""
+                SELECT r.id, r.label_sealed, r.created_at FROM app.contact_rule r
+                 WHERE r.account_id = @me AND NOT EXISTS (SELECT 1 FROM app.contact_rule x WHERE x.account_id = @me AND x.id < r.id AND {ContactRules.OneEntry("x", "r")})
+                 ORDER BY r.created_at DESC;
+                """, connection);
             cmd.Parameters.AddWithValue("@me", who.Value.AccountId);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted))
@@ -54,6 +58,8 @@ public static partial class Chat
     /// <summary>
     /// Whom: the other one of a conversation (<c>chatId</c>), a person (<c>roleId</c>) or somebody with a personal link (<c>seatId</c>).
     /// <c>remove</c>: delete this conversation in the same transaction, said as in <c>DELETE /workspace/chat/{id}?expect=</c>.
+    /// Every request makes its own row, also when there is one against the same person already: neither the answer nor the length of the
+    /// list may say that two links or two persons are one human.
     /// </summary>
     public sealed record RuleRequest(string? ChatId, string? RoleId, string? SeatId, string? LabelSealed, string? Remove);
 
@@ -87,11 +93,12 @@ public static partial class Chat
             if (chat.Kind == "seat" && chat.SeatId is { } person) seat = person;
             else if (chat.Kind == "direct")
             {
-                account = await ContactRules.OtherOfPairAsync(connection, null, chat.PairKey, me, ct);
-                if (account is null)
+                var other = await ContactRules.OtherOfPairAsync(connection, null, chat.PairKey, me, ct);
+                if (other.Count == 1) account = other.First();
+                else
                 {
                     var sides = (await ContactRules.AccountsOfRolesAsync(connection, null, [.. chat.PairKey!.Split('|').Select(Guid.Parse)], ct)).Values;
-                    await Fail(ctx, StatusCodes.Status409Conflict, sides.Any(s => s.Count > 1) ? RuleOffice : RuleNobody);
+                    await Fail(ctx, StatusCodes.Status409Conflict, sides.Any(s => s.Count(a => a != me) > 1) ? RuleOffice : RuleNobody);
                     return;
                 }
             }
@@ -129,21 +136,17 @@ public static partial class Chat
         DateTimeOffset? hiddenAt = null;
         await using (var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct))
         {
-            var stands = await ContactRules.StandsAsync(connection, tx, me, account ?? seat!.Value, ct);
-            if (!stands.Mine)
+            await using (var many = new SqlCommand("SELECT COUNT(*) FROM app.contact_rule WHERE account_id = @me;", connection, tx))
             {
-                await using (var many = new SqlCommand("SELECT COUNT(*) FROM app.contact_rule WHERE account_id = @me;", connection, tx))
-                {
-                    many.Parameters.AddWithValue("@me", me);
-                    if ((int)(await many.ExecuteScalarAsync(ct))! >= MostRules) { await Fail(ctx, StatusCodes.Status409Conflict, RuleTooMany); return; }
-                }
-                /* THE RULE FIRST, the conversation after it: a message on its way holds the rules it has read (ContactRules.cs). */
-                await using var add = new SqlCommand("""
-                    INSERT INTO app.contact_rule (id, account_id, against_account_id, against_access_id, label_sealed, created_at)
-                    SELECT @id, @me, @account, @seat, @label, SYSDATETIMEOFFSET()
-                     WHERE NOT EXISTS (SELECT 1 FROM app.contact_rule WITH (UPDLOCK, HOLDLOCK) WHERE account_id = @me
-                                          AND (against_account_id = @account OR against_access_id = @seat));
-                    """, connection, tx);
+                many.Parameters.AddWithValue("@me", me);
+                if ((int)(await many.ExecuteScalarAsync(ct))! >= MostRules) { await Fail(ctx, StatusCodes.Status409Conflict, RuleTooMany); return; }
+            }
+            /* THE RULE FIRST, the conversation after it: a message on its way holds the rules it has read (ContactRules.cs). */
+            await using (var add = new SqlCommand("""
+                INSERT INTO app.contact_rule (id, account_id, against_account_id, against_access_id, label_sealed, created_at)
+                VALUES (@id, @me, @account, @seat, @label, SYSDATETIMEOFFSET());
+                """, connection, tx))
+            {
                 add.Parameters.AddWithValue("@id", Ids.NewId());
                 add.Parameters.AddWithValue("@me", me);
                 add.Parameters.Add("@account", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)account ?? DBNull.Value;
@@ -166,7 +169,7 @@ public static partial class Chat
         await ctx.Response.WriteAsJsonAsync(new { ruled = true, removed = remove is not null, hiddenAt });
     }
 
-    /// <summary>Lift a rule: it is gone, with every other rule of mine against the same person. No history.</summary>
+    /// <summary>Lift a rule: this entry of the list is gone, no other. No history.</summary>
     private static async Task LiftRuleAsync(HttpContext ctx, Db db, Guid id)
     {
         var who = await Auth.WhoAsync(ctx, db);
