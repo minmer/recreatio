@@ -44,7 +44,7 @@ public static class HeldLinks
             .ToList()!;
 
     /// <summary>SQL: der Link mit dem Alias <c>i</c> gilt jetzt.</summary>
-    private const string Valid = "i.revoked_at IS NULL AND i.expires_at > @now AND i.used_count < i.max_uses";
+    internal const string Valid = "i.revoked_at IS NULL AND i.expires_at > @now AND i.used_count < i.max_uses";
 
     /// <summary>2026-12-30 — the role of one link, by the link's own id, while it is valid (the address of a file names it, <see cref="PageFiles"/>).</summary>
     internal static async Task<Guid?> RoleByIdAsync(SqlConnection connection, Guid invitationId, CancellationToken ct)

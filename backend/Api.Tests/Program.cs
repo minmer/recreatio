@@ -11,17 +11,18 @@ void Check(bool condition, string message)
     checks++;
 }
 /* CHECKS_ONLY=pages: only the groups about pages, their files and who may open them — a minute instead of all of it. */
+/* CHECKS_ONLY=entry: how a group is made and entered (0170). */
 if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
 {
-    if (only != "pages") throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\" is known, not \"{only}\".");
-    foreach (var group in new Func<Action<bool, string>, Task>[]
+    if (only is not ("pages" or "entry")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\" and \"entry\" are known, not \"{only}\".");
+    foreach (var group in only == "entry" ? [GroupEntryChecks.RunAsync, GroupCreateChecks.RunAsync, AreaDeletionChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
              {
                  PageBinChecks.RunAsync, PageFileAccessChecks.RunAsync, PageFileSealChecks.RunAsync, PageMarkChecks.RunAsync, EntranceChecks.RunAsync,
                  GroupChecks.RunAsync, WhereChecks.RunAsync, ChangeChecks.RunAsync, TogetherChecks.RunAsync, SessionLinkChecks.RunAsync,
                  CommunityChecks.RunAsync, GroupCreateChecks.RunAsync
              })
         await group(Check);
-    Console.WriteLine($"Passed {checks} checks about pages{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
+    Console.WriteLine($"Passed {checks} checks about {(only == "entry" ? "entering a group" : "pages")}{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
     Environment.Exit(failures.Count > 0 ? 1 : 0);
 }
 foreach (var kind in new[] { "area", "group", "direct", "seat" })
@@ -221,5 +222,7 @@ await ReviewChecks.RunAsync(Check);
 await CalendarPeopleChecks.RunAsync(Check);
 /* 2026-12-25 — a group in one go: area, roles, keys, link, calendar, chat, setup in one transaction (Groups.cs). */
 await GroupCreateChecks.RunAsync(Check);
+/* 2026-12-30 (0170) — how one enters a group: its description, who sees what, its protected parts (Entry.cs). */
+await GroupEntryChecks.RunAsync(Check);
 if (failures.Count > 0) { Console.WriteLine($"{failures.Count} FAILED, {checks} passed."); Environment.Exit(1); }
 Console.WriteLine($"Passed {checks} chat authorization, scheduling and availability checks.");

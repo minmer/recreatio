@@ -323,6 +323,7 @@ public static class AccountDeletion
             CREATE TABLE #touched (id uniqueidentifier PRIMARY KEY);
             CREATE TABLE #dead (id uniqueidentifier PRIMARY KEY);
             CREATE TABLE #orphan (id uniqueidentifier PRIMARY KEY);
+            CREATE TABLE #family (id uniqueidentifier PRIMARY KEY, root uniqueidentifier NOT NULL);
             """, connection, tx))
         {
             await create.ExecuteNonQueryAsync(ct);
@@ -349,6 +350,12 @@ public static class AccountDeletion
     /// und die Vorschau sagt das vorher.
     /// </summary>
     private const string Analyse = """
+        -- 0170: a group and its protected parts are one thing: they die together or not at all. Every other area is a family of its own.
+        -- Guarded: without the migration the table is missing.
+        INSERT INTO #family (id, root) SELECT id, id FROM app.area;
+        IF OBJECT_ID(N'app.group_part', N'U') IS NOT NULL
+            UPDATE f SET root = p.group_id FROM #family f JOIN app.group_part p ON p.area_id = f.id;
+
         INSERT INTO #touched (id)
         SELECT key_ref FROM app.key_grant
          WHERE key_kind = N'epoch' AND role_id IN (SELECT id FROM #doomed)
@@ -382,13 +389,18 @@ public static class AccountDeletion
                            WHERE m.area_id = a.id)
           AND NOT EXISTS (SELECT 1 FROM app.slug_field f
                            WHERE (f.area_id = a.id OR f.label_area_id = a.id)
-                             AND f.part_id NOT IN (SELECT id FROM app.module WHERE area_id = a.id));
+                             AND f.part_id NOT IN (SELECT m.id FROM app.module m
+                                                     JOIN #family mine ON mine.id = m.area_id
+                                                     JOIN #family its ON its.id = a.id AND its.root = mine.root));
 
         -- 0109: wo die Antworten anderer liegen (eine Klasse, ein Kurs), bleibt der Bereich.
         DELETE FROM #dead
          WHERE EXISTS (SELECT 1 FROM app.learn_batch b
                         WHERE b.area_id = #dead.id
                           AND (b.holder_role_id IS NULL OR b.holder_role_id NOT IN (SELECT id FROM #doomed)));
+
+        DELETE d FROM #dead d JOIN #family f ON f.id = d.id
+         WHERE EXISTS (SELECT 1 FROM #family o WHERE o.root = f.root AND o.id NOT IN (SELECT id FROM #dead));
 
         INSERT INTO #orphan (id)
         SELECT id FROM #touched WHERE id NOT IN (SELECT id FROM #dead);

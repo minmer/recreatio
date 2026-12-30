@@ -128,6 +128,13 @@ public static partial class Area
             return;
         }
 
+        /* 0170: a protected part never gives its key to everybody; nor does a group in which somebody agreed to show their name. */
+        if (level != "none" && await Entry.NarrowAsync(connection, id, Entry.Act.OpenToAll, ctx.RequestAborted) is { } narrow)
+        {
+            await narrow.WriteAsync(ctx);
+            return;
+        }
+
         /*
          * 0129 — WAS ÖFFENTLICH IST, BRAUCHT JEMANDEN, DER DAFÜR GERADESTEHT: ein jawny Bereich
          * zeigt jedem seine Formulare, Termine und Bibliotheken. Zurück auf „nur mit Zugang" geht immer.
@@ -236,6 +243,13 @@ public static partial class Area
         if (!await MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
+            return;
+        }
+
+        /* 0170: whoever enters has a personal link in the protected part and must not read the others there. */
+        if (level != "own" && await Entry.NarrowAsync(connection, id, Entry.Act.SeatsRead, ctx.RequestAborted) is { } narrow)
+        {
+            await narrow.WriteAsync(ctx);
             return;
         }
 
@@ -371,6 +385,11 @@ public static partial class Area
                 UPDATE app.key_grant SET destroyed_at = @now
                 WHERE key_kind = N'epoch' AND key_ref = @area
                   AND role_id = @role AND destroyed_at IS NULL;
+
+                /* 0170: whoever leaves a protected part loses its second envelope too, or they would still be counted as somebody who sees it. */
+                IF OBJECT_ID(N'app.group_part', N'U') IS NOT NULL
+                    DELETE FROM app.intake_holder
+                     WHERE area_id = @area AND role_id = @role AND EXISTS (SELECT 1 FROM app.group_part WHERE area_id = @area);
                 {instances}
                 """, connection, tx))
             {

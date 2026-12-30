@@ -31,6 +31,7 @@ public static class Groups
     private const int MaxInvites = 32;
     private const int MaxCalendars = 8;
     private const int MaxChats = 8;
+    private const int MaxParts = 4;
 
     public static void Map(WebApplication app) => app.MapPost("/workspace/groups", CreateAsync);
 
@@ -52,6 +53,22 @@ public static class Groups
             new(AreaId, Title, TimeZone, Create, Description, ItemKind, VisibilityAreaId, DurationMinutes, Booking);
     }
 
+    /// <summary>
+    /// 0170 — a protected part of the new group: a group of its own below it, with its grants, its intake (sealed for one role that leads it,
+    /// and one more envelope for each other role that shall open the answers) and its small document. Everything is checked with the functions
+    /// of the endpoints, as the rest is.
+    /// </summary>
+    public sealed record PartItem(
+        string Part,
+        global::Api.Area.CreateRequest? Area,
+        IReadOnlyList<global::Api.Area.GrantRequest>? Grants,
+        PartIntake? Intake,
+        global::Api.Area.SetupRequest? Setup = null);
+
+    public sealed record PartIntake(string PublicKey, string PrivateSealed, string SealedForRoleId, IReadOnlyList<PartHolder>? Holders = null);
+
+    public sealed record PartHolder(string RoleId, string PrivateSealed);
+
     /// <summary>Die Rozmowy sind <see cref="Chat.CreateRequest"/> selbst — ihre Kennung kam schon immer aus dem Browser.</summary>
     public sealed record CreateRequest(
         global::Api.Area.CreateRequest? Area,
@@ -63,9 +80,10 @@ public static class Groups
         IReadOnlyList<global::Api.Roles.InviteRequest>? Invites = null,
         IReadOnlyList<CalendarItem>? Calendars = null,
         IReadOnlyList<Chat.CreateRequest>? Chats = null,
-        global::Api.Area.SetupRequest? Setup = null);
+        global::Api.Area.SetupRequest? Setup = null,
+        IReadOnlyList<PartItem>? Parts = null);
 
-    private readonly record struct No(int Status, string Error);
+    internal readonly record struct No(int Status, string Error);
 
     private static No Bad(string error) => new(StatusCodes.Status400BadRequest, error);
 
@@ -117,7 +135,9 @@ public static class Groups
             roleIds = plan.RoleSteps.Select(r => Ids.ToText(r.Id)),
             inviteIds = plan.InviteSteps.Select(i => Ids.ToText(i.Id)),
             calendarIds = plan.CalendarSteps.Select(c => Ids.ToText(c.Id)),
-            chatIds = plan.ChatSteps.Select(c => Ids.ToText(c.Id))
+            chatIds = plan.ChatSteps.Select(c => Ids.ToText(c.Id)),
+            /* 0170: a service that does not know the parts leaves this out, and then the browser says that they are missing. */
+            partIds = plan.PartSteps.Select(p => Ids.ToText(p.AreaId))
         });
     }
 
@@ -155,6 +175,7 @@ public static class Groups
             (Calendar.BookingRules Rules, string Mode, string Approval, Guid? Audience)? Booking)> CalendarSteps = [];
         public readonly List<(Guid Id, string Kind, string Policy, string? Pair, Guid AsRole, Guid? Seat)> ChatSteps = [];
         public (int Epoch, byte[] Blob, Guid? Role)? Setup;
+        public readonly List<PartStep> PartSteps = [];
 
         public ILookup<Guid, Guid> Creators() => LinkCreators.ToLookup(p => p.Role, p => p.By);
 
@@ -200,13 +221,14 @@ public static class Groups
             ?? CheckInvites(body, plan, now)
             ?? await CheckCalendarsAsync(connection, accountId, body, plan, ct)
             ?? await CheckChatsAsync(connection, body, plan, ct)
-            ?? await CheckSetupAsync(connection, body, plan, ct);
+            ?? await CheckSetupAsync(connection, body, plan, ct)
+            ?? await CheckPartsAsync(connection, body, plan, now, ct);
     }
 
     private static No? Limits(CreateRequest body) =>
         Over(body.Roles, MaxRoles, "roles") ?? Over(body.Holders, MaxHolders, "holders") ?? Over(body.Grants, MaxGrants, "grants")
         ?? Over(body.Names, MaxNames, "names") ?? Over(body.Invites, MaxInvites, "invites")
-        ?? Over(body.Calendars, MaxCalendars, "calendars") ?? Over(body.Chats, MaxChats, "chats");
+        ?? Over(body.Calendars, MaxCalendars, "calendars") ?? Over(body.Chats, MaxChats, "chats") ?? Over(body.Parts, MaxParts, "parts");
 
     private static No? Over<T>(IReadOnlyList<T>? list, int max, string name) =>
         list is null ? null
@@ -535,6 +557,136 @@ public static class Groups
         return null;
     }
 
+    /* -- 0170: the protected parts ------------------------------------------ */
+
+    /// <summary>One part, checked and ready to be written.</summary>
+    internal sealed record PartStep(
+        Guid AreaId, string Part, string Name, byte[] Wrapped, List<(CertificateRecord Record, byte[] Signature)> Certificates,
+        List<(Guid Subject, byte[] Wrapped, CertificateRecord Record, byte[] Signature)> Grants,
+        byte[] IntakePublic, byte[] IntakePrivate, Guid IntakeRole, List<(Guid Role, byte[] Private)> IntakeHolders,
+        (int Epoch, byte[] Blob, Guid? Role)? Setup);
+
+    private static async Task<No?> CheckPartsAsync(
+        SqlConnection connection, CreateRequest body, Plan plan, DateTimeOffset now, CancellationToken ct)
+    {
+        if (body.Parts is not { Count: > 0 } parts) return null;
+        if (!Entry.Live || !await Schema.EntriesAsync(connection, ct))
+            return new No(StatusCodes.Status503ServiceUnavailable, "Grupy z chronionymi częściami jeszcze nie działają.");
+
+        /* A class asks what it asks today: no description, no parts. */
+        if (plan.Kind == "class") return new No(StatusCodes.Status409Conflict, "Klasa nie ma chronionych części.");
+        if (parts.All(p => p.Part != Entry.Person)) return Bad("Chroniona część z danymi osób jest zawsze.");
+        if (!await Area.SetupTablesAsync(connection, ct)) return new No(StatusCodes.Status503ServiceUnavailable, Area.NoSetupTables);
+
+        foreach (var item in parts)
+        {
+            if (item.Part != Entry.Extra && plan.PartSteps.Any(p => p.Part == item.Part)) return Bad("Ta sama część grupy występuje dwa razy.");
+
+            /* The person part is for whoever leads the group, the leaders' part for whoever may change something in it. */
+            bool Fits(Guid role) => item.Part switch
+            {
+                Entry.Person => plan.Holding([role], ["admin"]).Count > 0,
+                Entry.Leaders => plan.Holding([role], Audience.Writers).Count > 0,
+                _ => true
+            };
+            var wrong = CheckPart(item, plan.AreaId, plan.IssuerId, plan.IssuerKey, role => plan.Fresh.Contains(role) && Fits(role), now, out var step);
+            if (wrong is not null) return wrong;
+
+            var ids = step!.Certificates.Concat(step.Grants.Select(g => (g.Record, g.Signature))).Select(c => c.Record.Id).ToList();
+            var taken = plan.Certificates.Select(c => c.Record.Id)
+                .Concat(plan.PartSteps.SelectMany(p => p.Certificates.Select(c => c.Record.Id).Concat(p.Grants.Select(g => g.Record.Id)))).ToHashSet();
+            if (ids.Any(taken.Contains) || ids.Distinct().Count() != ids.Count) return new No(StatusCodes.Status409Conflict, GrantTaken);
+            if (step.AreaId == plan.AreaId || plan.PartSteps.Any(p => p.AreaId == step.AreaId)) return new No(StatusCodes.Status409Conflict, AreaTaken);
+            plan.PartSteps.Add(step);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// One part of a group — as <c>Area.CreateAsync</c>, <c>Area.GrantAsync</c>, <c>Intake</c> and <c>Area.SetSetupAsync</c> check their
+    /// bodies. <paramref name="mayRead"/>: may this role get the key of this part?
+    /// </summary>
+    internal static No? CheckPart(
+        PartItem item, Guid groupId, Guid issuerId, byte[] issuerKey, Func<Guid, bool> mayRead, DateTimeOffset now, out PartStep? step)
+    {
+        step = null;
+        if (!Entry.PartKinds.Contains(item.Part)) return Bad("Nieznana część grupy.");
+        if (item.Area is null) return Bad("Brakuje danych nowej grupy.");
+        if (item.Area.Personal == true) return Bad("Grupa osób nie może być prywatna.");
+
+        var wrong = Area.ReadCreate(item.Area, out var name, out var areaId, out var roleId, out var parentId, out var wrapped);
+        if (wrong is not null) return Bad(wrong);
+        if (!TryNewId(item.Area.AreaId, out _)) return Bad("Nieczytelny identyfikator.");
+        if (parentId != groupId) return Bad("Chroniona część leży w grupie, do której należy.");
+        if (roleId != issuerId) return new No(StatusCodes.Status403Forbidden, "W imieniu tej roli nic nie wystawisz.");
+
+        var unproven = Area.CheckProofs(item.Area.Certificates, areaId, issuerId, issuerKey, now, out var certificates);
+        if (unproven is not null) return Bad(unproven);
+
+        if (Over(item.Grants, MaxGrants, "grants") is { } over) return over;
+        var grants = new List<(Guid Subject, byte[] Wrapped, CertificateRecord Record, byte[] Signature)>();
+        foreach (var grant in item.Grants ?? [])
+        {
+            wrong = Area.ReadGrant(grant, out var subjectId, out var by, out var certificateId, out var capability, out var key, out var signature);
+            if (wrong is not null) return Bad(wrong);
+            if (by != issuerId) return new No(StatusCodes.Status403Forbidden, "W imieniu tej roli nic nie wystawisz.");
+            if (subjectId == issuerId || !mayRead(subjectId)) return Bad("Ta rola nie czyta tej części grupy.");
+            if (grant.Epoch != 1) return Bad("Nowa grupa ma tylko epokę 1.");
+            unproven = Area.CheckGrantCertificate(grant, areaId, subjectId, by, certificateId, capability, issuerKey, signature, now, out var record);
+            if (unproven is not null) return Bad(unproven);
+            if (grants.Any(g => g.Subject == subjectId)) return new No(StatusCodes.Status409Conflict, GrantTaken);
+            grants.Add((subjectId, key, record!, signature));
+        }
+
+        /* Answers are sealed for the intake, so without one nobody could enter; and only whoever reads the part gets an envelope of it. */
+        bool Reads(Guid role) => role == issuerId || grants.Any(g => g.Subject == role);
+        if (item.Intake is null) return Bad("Chroniona część potrzebuje klucza przyjmowania.");
+        byte[] publicKey;
+        try { publicKey = Base64Url.Decode(item.Intake.PublicKey ?? string.Empty); }
+        catch (FormatException) { return Bad("Nieczytelny klucz."); }
+        if (publicKey.Length == 0 || Seat.Envelope(item.Intake.PrivateSealed) is not { } privateKey
+            || !Guid.TryParse(item.Intake.SealedForRoleId, out var intakeRole)) return Bad("Nieczytelny klucz.");
+        if (!Reads(intakeRole)) return Bad("Ta rola nie czyta tej części grupy.");
+
+        if (Over(item.Intake.Holders, MaxGrants, "holders") is { } many) return many;
+        var holders = new List<(Guid, byte[])>();
+        foreach (var holder in item.Intake.Holders ?? [])
+        {
+            if (!Guid.TryParse(holder.RoleId, out var role) || Seat.Envelope(holder.PrivateSealed) is not { } envelope) return Bad("Nieczytelny klucz.");
+            if (!Reads(role)) return Bad("Ta rola nie czyta tej części grupy.");
+            if (role == intakeRole || holders.Any(h => h.Item1 == role)) return new No(StatusCodes.Status409Conflict, "Ta rola ma już klucz przyjmowania.");
+            holders.Add((role, envelope));
+        }
+
+        (int, byte[], Guid?)? setup = null;
+        if (item.Setup is not null)
+        {
+            if (Area.ReadSetup(item.Setup, out var blob, out var setupRole) is { } unread) return new No(unread.Status, unread.Error);
+            if ((item.Setup.Version ?? 0) != 0) return new No(StatusCodes.Status409Conflict, Area.SetupConflict);
+            setup = (item.Setup.Epoch, blob, setupRole);
+        }
+
+        step = new PartStep(areaId, item.Part, name, wrapped, certificates, grants, publicKey, privateKey, intakeRole, holders, setup);
+        return null;
+    }
+
+    /// <summary>Write one checked part, in the caller's transaction. A unique column that is taken throws, as everywhere here.</summary>
+    internal static async Task WritePartAsync(
+        SqlConnection connection, SqlTransaction tx, PartStep part, Guid groupId, Guid issuerId, DateTimeOffset now, CancellationToken ct)
+    {
+        await Area.InsertAreaAsync(connection, tx, part.AreaId, part.Name, groupId, null, issuerId, part.Wrapped, part.Certificates, now, ct);
+        await Entry.InsertPartAsync(connection, tx, part.AreaId, groupId, part.Part, now, ct);
+        foreach (var g in part.Grants)
+        {
+            await Area.GrantKeyAsync(connection, tx, g.Subject, part.AreaId, 1, g.Wrapped, issuerId, now, ct);
+            await Area.InsertCertificateAsync(connection, tx, g.Record, g.Signature, ct);
+        }
+        await Intake.InsertAsync(connection, tx, part.AreaId, part.IntakePublic, part.IntakePrivate, part.IntakeRole, now, ct);
+        foreach (var (role, envelope) in part.IntakeHolders)
+            await Seat.InsertIntakeHolderAsync(connection, tx, part.AreaId, role, envelope, issuerId, now, ct);
+        if (part.Setup is { } s) await Area.WriteSetupAsync(connection, tx, part.AreaId, s.Epoch, s.Blob, 1, s.Role, now, ct);
+    }
+
     /* -- Schreiben ---------------------------------------------------------- */
 
     /// <summary>
@@ -583,6 +735,11 @@ public static class Groups
             {
                 if (!await Roles.WriteActAsync(connection, tx, i.Act, i.Role, ct)) return Roles.ActRepeated;
                 await Roles.InsertInviteAsync(connection, tx, i.Id, i.Role, i.Creator, i.Body, now, ct);
+
+                /* 0170: in a group with protected parts whoever comes to take part reads the description first; whoever leads does not. */
+                if (plan.PartSteps.Count > 0
+                    && plan.Holding(RoleGraph.Reachable(i.Role, Roles.Held(plan.AllEdges)), Audience.Writers).Count == 0)
+                    await Entry.LinkAsksAsync(connection, tx, i.Id, now, ct);
             }
 
             conflict = "Taki kalendarz już istnieje.";
@@ -604,6 +761,11 @@ public static class Groups
                 conflict = Area.SetupConflict;
                 await Area.WriteSetupAsync(connection, tx, plan.AreaId, s.Epoch, s.Blob, 1, s.Role, now, ct);
             }
+
+            conflict = AreaTaken;
+            foreach (var part in plan.PartSteps)
+                await WritePartAsync(connection, tx, part, plan.AreaId, plan.IssuerId, now, ct);
+            if (plan.PartSteps.Count > 0) await Entry.InsertStateAsync(connection, tx, plan.AreaId, plan.IssuerId, now, ct);
 
             return null;
         }

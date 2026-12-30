@@ -260,21 +260,10 @@ public static partial class Seat
         }
 
         Guid? by = mine.Where(r => r.IsPersonal).Select(r => (Guid?)r.Id).FirstOrDefault();
-        await using var insert = new SqlCommand("""
-            INSERT INTO app.intake_holder (area_id, role_id, private_key_sealed, made_at, made_by_role_id)
-            SELECT @area, @role, @key, @now, @by
-            WHERE NOT EXISTS (SELECT 1 FROM app.intake_holder WHERE area_id = @area AND role_id = @role);
-            """, connection);
-        insert.Parameters.AddWithValue("@area", id);
-        insert.Parameters.AddWithValue("@role", roleId);
-        insert.Parameters.AddBlob("@key", sealedKey);
-        insert.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-        insert.Parameters.Add("@by", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)by ?? DBNull.Value;
-
         int made;
         try
         {
-            made = await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
+            made = await InsertIntakeHolderAsync(connection, null, id, roleId, sealedKey, by, DateTimeOffset.UtcNow, ctx.RequestAborted);
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
@@ -288,6 +277,23 @@ public static partial class Seat
         }
 
         await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), roleId = Ids.ToText(roleId), made = true });
+    }
+
+    /// <summary>One more envelope of an intake, once per role — also for a group that is made in one go (Groups.cs). 0: the role had one.</summary>
+    internal static async Task<int> InsertIntakeHolderAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid area, Guid roleId, byte[] sealedKey, Guid? by, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var insert = new SqlCommand("""
+            INSERT INTO app.intake_holder (area_id, role_id, private_key_sealed, made_at, made_by_role_id)
+            SELECT @area, @role, @key, @now, @by
+            WHERE NOT EXISTS (SELECT 1 FROM app.intake_holder WHERE area_id = @area AND role_id = @role);
+            """, connection, tx);
+        insert.Parameters.AddWithValue("@area", area);
+        insert.Parameters.AddWithValue("@role", roleId);
+        insert.Parameters.AddBlob("@key", sealedKey);
+        insert.Parameters.AddWithValue("@now", now);
+        insert.Parameters.Add("@by", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)by ?? DBNull.Value;
+        return await insert.ExecuteNonQueryAsync(ct);
     }
 
     /* -- Der Platz unter der Annahme (P0.3, Schritt 3) ---------------------------------------------------------- */

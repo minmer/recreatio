@@ -512,6 +512,13 @@ public static partial class Form
             }
 
             await using (var cmd = new SqlCommand("""
+                -- 0170: with the answers goes what was agreed to about them (guarded: the tables may be missing).
+                IF OBJECT_ID(N'app.group_person', N'U') IS NOT NULL
+                BEGIN
+                    DELETE FROM app.group_agreement WHERE registration_id = @id;
+                    DELETE FROM app.group_cleared   WHERE registration_id = @id;
+                    DELETE FROM app.group_person    WHERE registration_id = @id;
+                END
                 DELETE FROM app.registration WHERE base_id = @id;
                 DELETE FROM app.registration WHERE id = @id;
                 """, connection, tx))

@@ -159,6 +159,7 @@ Mass.Map(app);
 Area.Map(app);
 /* P5 — eine Gruppe aus einem Bauplan: Bereich, Rollen, Schlüssel, Links, Rozmowa, Terminarz in einer Transaktion. */
 Groups.Map(app);
+Entry.Map(app);
 Calendar.Map(app);
 Seat.Map(app);
 Person.Map(app);

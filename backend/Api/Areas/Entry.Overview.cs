@@ -1,0 +1,329 @@
+using System.Security.Cryptography;
+using Kernel;
+using Microsoft.Data.SqlClient;
+
+namespace Api;
+
+/// <summary>
+/// WHO SEES WHAT, before one enters and at any time after (0170; GROUP-RULES.md, section 3).
+///
+/// <para>
+/// <b>It is counted, not claimed.</b> Who can open a group is worked out from what really opens it, for the group and each of its protected
+/// parts: every live certificate, every key that was handed out and not taken back, every envelope of the intake — each followed upwards
+/// through the roles that are held by others, to the people — and every personal link that reads there. Having ONE of them is enough to be
+/// counted: better one person too many than one who is not named.
+/// </para>
+///
+/// <para>
+/// <b>One human being is one.</b> Somebody who comes through three roles, or as a person and with their personal link as well, is counted
+/// once, in the strongest of their ways:
+/// </para>
+/// <code>
+///   administrators  leads the group
+///   leaders         sees what is meant for whoever leads the group
+///   members         reads the group
+///   others          reads this part, but does not read the group: always said, never hidden
+///   links           not people but doors: links nobody has to answer anything for
+///   everybody       the group is open to everybody
+///   ai              an assistant of somebody reads collections of this group
+/// </code>
+///
+/// <para>
+/// <b>Who gets it.</b> Whoever reads the group, whoever holds a valid link to it, whoever has a personal link of it. At the bare address only
+/// if the group takes requests, and then without its name and without a number. Everybody else gets the 404 of a group that does not exist.
+/// </para>
+/// </summary>
+public static partial class Entry
+{
+    /// <summary>Who can open one group or part.</summary>
+    internal sealed record Seen(Guid AreaId, int Administrators, int Leaders, int Members, int Others, int Links, bool Everybody, bool Ai)
+    {
+        internal int People => Administrators + Leaders + Members + Others;
+    }
+
+    /// <summary>
+    /// The work tables: <c>#up</c> holds, for each group and part, every role that opens it — the ones named directly and everybody above them
+    /// — with the mark <c>a</c> for whoever leads the group itself. <c>#place</c> holds the personal links that read there. Both only grow and
+    /// never hold a row twice, so a ring of roles ends.
+    /// </summary>
+    private static string Work(string areas) => $"""
+        SET NOCOUNT ON;
+        CREATE TABLE #up (area_id uniqueidentifier NOT NULL, mark nchar(1) NOT NULL, role_id uniqueidentifier NOT NULL, PRIMARY KEY (area_id, mark, role_id));
+        INSERT INTO #up (area_id, mark, role_id) SELECT DISTINCT x.area_id, N'r', x.role_id FROM ({DirectReaders(areas)}) x;
+        INSERT INTO #up (area_id, mark, role_id)
+        SELECT DISTINCT c.scope_id, N'a', c.subject_role_id
+          FROM app.certificate c JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
+         WHERE c.scope_kind = N'area' AND c.scope_id = @a0 AND c.capability = N'admin' AND c.revoked_at IS NULL AND c.expires_at > @now;
+        WHILE 1 = 1
+        BEGIN
+            INSERT INTO #up (area_id, mark, role_id)
+            SELECT DISTINCT u.area_id, u.mark, e.from_role_id
+              FROM #up u
+              JOIN app.role_edge e ON e.to_role_id = u.role_id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+              JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
+             WHERE NOT EXISTS (SELECT 1 FROM #up h WHERE h.area_id = u.area_id AND h.mark = u.mark AND h.role_id = e.from_role_id);
+            IF @@ROWCOUNT = 0 BREAK;
+        END
+
+        CREATE TABLE #place (area_id uniqueidentifier NOT NULL, mark nchar(1) NOT NULL, access_id uniqueidentifier NOT NULL, PRIMARY KEY (area_id, mark, access_id));
+        INSERT INTO #place (area_id, mark, access_id)
+        SELECT x.area_id, x.mark, x.access_id
+          FROM (SELECT u.area_id, u.mark, ar.access_id
+                  FROM app.access_role ar JOIN #up u ON u.role_id = ar.role_id
+                 WHERE ar.module_id IS NULL
+                    OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = ar.access_id AND g.part_id = ar.module_id
+                                  AND g.withdrawn_at IS NULL AND g.is_hidden = 0)
+                UNION
+                SELECT v.area_id, N'r', v.access_id FROM app.access_role_area v WHERE v.area_id IN ({areas})
+                UNION
+                SELECT v.area_id, N'a', v.access_id FROM app.access_role_area v WHERE v.area_id = @a0 AND v.capability = N'admin'
+                UNION
+                SELECT g.area_id, N'r', g.access_id FROM app.access_grant g WHERE g.area_id IN ({areas})) x
+          JOIN app.access s ON s.id = x.access_id
+         WHERE {Audience.LiveSeat("s")};
+
+        /* Whose personal link it is, if it belongs to an account or a person: the same human being, counted once. */
+        CREATE TABLE #hold (access_id uniqueidentifier NOT NULL, role_id uniqueidentifier NOT NULL, PRIMARY KEY (access_id, role_id));
+        INSERT INTO #hold (access_id, role_id)
+        SELECT DISTINCT h.access_id, h.role_id
+          FROM app.access_holder h JOIN app.role r ON r.id = h.role_id AND r.revoked_at IS NULL
+         WHERE h.until IS NULL AND h.access_id IN (SELECT access_id FROM #place);
+        WHILE 1 = 1
+        BEGIN
+            INSERT INTO #hold (access_id, role_id)
+            SELECT DISTINCT u.access_id, e.from_role_id
+              FROM #hold u
+              JOIN app.role_edge e ON e.to_role_id = u.role_id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+              JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
+             WHERE NOT EXISTS (SELECT 1 FROM #hold h WHERE h.access_id = u.access_id AND h.role_id = e.from_role_id);
+            IF @@ROWCOUNT = 0 BREAK;
+        END
+
+        /* The people among them: an account, or a person no account holds. */
+        SELECT u.area_id, u.mark, u.role_id FROM #up u JOIN app.role r ON r.id = u.role_id WHERE {Human("r")};
+        SELECT p.area_id, p.mark, p.access_id FROM #place p;
+        SELECT h.access_id, h.role_id FROM #hold h JOIN app.role r ON r.id = h.role_id WHERE {Human("r")};
+
+        /* Links that open the group or the part without asking anything first. */
+        SELECT u.area_id, COUNT(DISTINCT i.id)
+          FROM #up u JOIN app.invitation i ON i.role_id = u.role_id
+         WHERE u.mark = N'r' AND i.purpose = N'area-link' AND i.asks_at IS NULL AND {HeldLinks.Valid}
+         GROUP BY u.area_id;
+
+        SELECT a.id,
+               CASE WHEN a.public_level <> N'none' OR EXISTS (SELECT 1 FROM app.area_epoch ep WHERE ep.area_id = a.id AND ep.key_public IS NOT NULL) THEN 1 ELSE 0 END,
+               CASE WHEN EXISTS (SELECT 1 FROM app.ai_access x WHERE x.area_id = a.id AND x.key_wrapped IS NOT NULL AND x.expires_at > @now) THEN 1 ELSE 0 END
+          FROM app.area a WHERE a.id IN ({areas});
+
+        DROP TABLE #hold; DROP TABLE #place; DROP TABLE #up;
+        """;
+
+    /// <summary>SQL: this role stands for one human being — an account, or a person that no account holds (somebody entered by the office).</summary>
+    private static string Human(string r) => $"""
+        ({r}.kind = N'account' OR ({r}.kind = N'person' AND NOT EXISTS (
+            SELECT 1 FROM app.role_edge oe JOIN app.role o ON o.id = oe.from_role_id AND o.kind = N'account' AND o.revoked_at IS NULL
+             WHERE oe.to_role_id = {r}.id AND oe.edge_kind = N'holds' AND {RoleEdges.Live("oe")})))
+        """;
+
+    /// <summary>WHO CAN OPEN THE GROUP AND EACH OF ITS PARTS, at this moment. The group itself comes first.</summary>
+    internal static async Task<List<Seen>> SeenAsync(
+        SqlConnection connection, Guid group, IReadOnlyList<PartRow> parts, DateTimeOffset now, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        var areas = parts.Select(p => p.AreaId).Prepend(group).ToList();
+        await using var cmd = new SqlCommand(Work(string.Join(", ", areas.Select((_, i) => $"@a{i}"))), connection, tx) { CommandTimeout = 60 };
+        for (var i = 0; i < areas.Count; i++) cmd.Parameters.AddWithValue($"@a{i}", areas[i]);
+        cmd.Parameters.AddWithValue("@now", now);
+
+        var up = new List<(Guid Area, bool Admin, Guid Who)>();
+        var places = new List<(Guid Area, bool Admin, Guid Access)>();
+        var holders = new List<(Guid Access, Guid Who)>();
+        var links = new Dictionary<Guid, int>();
+        var flags = new Dictionary<Guid, (bool Everybody, bool Ai)>();
+        await using (var reader = await cmd.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct)) up.Add((reader.GetGuid(0), reader.GetString(1) == "a", reader.GetGuid(2)));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) places.Add((reader.GetGuid(0), reader.GetString(1) == "a", reader.GetGuid(2)));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) holders.Add((reader.GetGuid(0), reader.GetGuid(1)));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) links[reader.GetGuid(0)] = reader.GetInt32(1);
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) flags[reader.GetGuid(0)] = (reader.GetInt32(1) == 1, reader.GetInt32(2) == 1);
+        }
+
+        /* A personal link that belongs to nobody known is a human being of its own. */
+        var owner = holders.ToLookup(h => h.Access, h => h.Who);
+        foreach (var place in places)
+        {
+            var humans = owner[place.Access].DefaultIfEmpty(place.Access);
+            up.AddRange(humans.Select(who => (place.Area, place.Admin, who)));
+        }
+
+        var leadersPart = parts.FirstOrDefault(p => p.Part == Leaders)?.AreaId;
+        var admins = up.Where(u => u.Admin && u.Area == group).Select(u => u.Who).ToHashSet();
+        var leads = up.Where(u => !u.Admin && u.Area == leadersPart).Select(u => u.Who).ToHashSet();
+        var reads = up.Where(u => !u.Admin && u.Area == group).Select(u => u.Who).ToHashSet();
+
+        return areas.Select(area =>
+        {
+            int administrators = 0, leaders = 0, members = 0, others = 0;
+            foreach (var who in up.Where(u => !u.Admin && u.Area == area).Select(u => u.Who).Distinct())
+            {
+                if (admins.Contains(who)) administrators++;
+                else if (leads.Contains(who) && reads.Contains(who)) leaders++;
+                else if (reads.Contains(who)) members++;
+                else others++;
+            }
+            var (everybody, ai) = flags.GetValueOrDefault(area);
+            return new Seen(area, administrators, leaders, members, others, links.GetValueOrDefault(area), everybody, ai);
+        }).ToList();
+    }
+
+    /// <summary>
+    /// For the browser: the group is <c>group</c>, a part is named by its key and never by its id. Without <paramref name="numbers"/> it only
+    /// says that there is somebody the text must name.
+    /// </summary>
+    private static object PlacesJson(IReadOnlyList<Seen> seen, IReadOnlyDictionary<Guid, string> keys, bool numbers) =>
+        seen.Select((s, i) => new
+        {
+            key = i == 0 ? "group" : keys.GetValueOrDefault(s.AreaId) ?? "extra",
+            administrators = numbers ? s.Administrators : (int?)null,
+            leaders = numbers ? s.Leaders : (int?)null,
+            members = numbers ? s.Members : (int?)null,
+            others = numbers ? s.Others : (int?)null,
+            links = numbers ? s.Links : (int?)null,
+            outside = s.Others > 0,
+            wide = i > 0 && (s.Members > 0 || (s.Leaders > 0 && keys.GetValueOrDefault(s.AreaId) == Person)),
+            everybody = s.Everybody,
+            ai = s.Ai
+        }).ToList();
+
+    /* -- The endpoints ------------------------------------------------------ */
+
+    /// <summary>How somebody stands to the group when they ask.</summary>
+    internal enum Asker { Nobody, Link, Seat, Member }
+
+    private static async Task OverviewAsync(HttpContext ctx, Db db, Guid id)
+    {
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var asker = Asker.Nobody;
+        if (await OnAsync(connection, ctx.RequestAborted))
+        {
+            var caller = await Callers.OfAsync(ctx, db, connection);
+            if (caller is { ByLinks: false } && await Area.MayAsync(connection, caller, id, Capability.Read, ctx.RequestAborted)) asker = Asker.Member;
+            /* Also with an account: somebody signed in opens a link to look before they decide. */
+            else if (await LinkLeadsAsync(connection, ctx.Request.Headers[Callers.Header].ToString(), id, ctx.RequestAborted)) asker = Asker.Link;
+        }
+        await AnswerAsync(ctx, connection, id, asker);
+    }
+
+    private static async Task SeatOverviewAsync(HttpContext ctx, Db db, string token, Guid id)
+    {
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var asker = Asker.Nobody;
+        if (await OnAsync(connection, ctx.RequestAborted)
+            && await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted) is { } seat
+            && await SeatBelongsAsync(connection, seat.Id, seat.AreaId, id, ctx.RequestAborted)) asker = Asker.Seat;
+        await AnswerAsync(ctx, connection, id, asker);
+    }
+
+    /// <summary>
+    /// Does one of these links lead to the group? Asked here and not at <see cref="HeldLinks.ValidAsync"/>: a link that leads to the
+    /// description first opens nothing yet, but whoever has it may read what the group asks.
+    /// </summary>
+    internal static async Task<bool> LinkLeadsAsync(SqlConnection connection, string? proofs, Guid group, CancellationToken ct)
+    {
+        var lookups = HeldLinks.Proofs(proofs).Select(SHA256.HashData).ToList();
+        if (lookups.Count == 0) return false;
+        await using var cmd = new SqlCommand($"""
+            SELECT DISTINCT i.role_id FROM app.invitation i
+            WHERE i.purpose = N'area-link' AND i.token_sha256 IN ({string.Join(", ", lookups.Select((_, i) => $"@t{i}"))}) AND {HeldLinks.Valid};
+            """, connection);
+        for (var i = 0; i < lookups.Count; i++) cmd.Parameters.Add($"@t{i}", System.Data.SqlDbType.VarBinary, 32).Value = lookups[i];
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+        var roles = new List<Guid>();
+        await using (var reader = await cmd.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct)) roles.Add(reader.GetGuid(0));
+
+        var reach = await Workspace.ClosureAsync(connection, roles, ct);
+        return reach.Count > 0 && await Area.MayAsync(connection, new Caller(null, reach), group, Capability.Read, ct);
+    }
+
+    /// <summary>A personal link belongs to the group if it was made by entering it, or if it reads the group.</summary>
+    private static async Task<bool> SeatBelongsAsync(SqlConnection connection, Guid seat, Guid seatArea, Guid group, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM app.group_part WHERE group_id = @group AND area_id = @area)
+                          OR EXISTS (SELECT 1 FROM app.access_role_area WHERE access_id = @seat AND area_id = @group)
+                          OR EXISTS (SELECT 1 FROM app.access_grant WHERE access_id = @seat AND area_id = @group)
+                        THEN 1 ELSE 0 END;
+            """, connection);
+        cmd.Parameters.AddWithValue("@group", group);
+        cmd.Parameters.AddWithValue("@area", seatArea);
+        cmd.Parameters.AddWithValue("@seat", seat);
+        return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
+    }
+
+    private static async Task AnswerAsync(HttpContext ctx, SqlConnection connection, Guid id, Asker asker)
+    {
+        var ct = ctx.RequestAborted;
+        var answer = await OnAsync(connection, ct) ? await AnswerOfAsync(connection, id, asker, ct) : null;
+        if (answer is null) { await Fail(ctx, StatusCodes.Status404NotFound, NoGroup); return; }
+        ctx.Response.Headers.CacheControl = "no-store";
+        await ctx.Response.WriteAsJsonAsync(answer);
+    }
+
+    /// <summary>What this asker is told — <c>null</c>: nothing, as if there were no such group.</summary>
+    internal static async Task<object?> AnswerOfAsync(SqlConnection connection, Guid id, Asker asker, CancellationToken ct)
+    {
+        if (await StateAsync(connection, id, ct) is not { Version: > 0 } state) return null;
+        if (asker == Asker.Nobody && state.Asking == "no") return null;
+        if (await DocAsync(connection, id, state.Version, ct) is not { } doc) return null;
+
+        var known = asker != Asker.Nobody;
+        var rows = await PartsAsync(connection, id, ct);
+        var keys = doc.Parts.ToDictionary(p => p.AreaId, p => p.Key);
+        var seen = await SeenAsync(connection, id, rows, DateTimeOffset.UtcNow, ct);
+
+        /*
+         * Where an answer lies is read from the question as it stands today, not from what the description says: should the two ever differ,
+         * the text tells the truth.
+         */
+        var kept = new Dictionary<Guid, Guid>();
+        if (state.FormId is { } form && rows.FirstOrDefault(p => p.Part == Person) is { } person)
+            foreach (var field in await FieldsAsync(connection, form, person.AreaId, ct) ?? []) kept[field.Id] = field.AreaId;
+
+        string? name = null;
+        if (known)
+        {
+            await using var cmd = new SqlCommand("SELECT name FROM app.area WHERE id = @id;", connection);
+            cmd.Parameters.AddWithValue("@id", id);
+            name = await cmd.ExecuteScalarAsync(ct) as string;
+        }
+
+        return new
+        {
+            areaId = Ids.ToText(id),
+            name,
+            version = state.Version,
+            asking = state.Asking,
+            who = doc.Who,
+            /* What one gets by entering: only for whoever has a way in already. */
+            roles = known ? doc.Roles.Select(Ids.ToText) : null,
+            entries = doc.Entries.Select(e => new
+            {
+                id = Ids.ToText(e.Id), kind = e.Kind, identity = e.Identity, label = e.Label, help = e.Help, options = e.Options, purpose = e.Purpose,
+                required = e.Required, when = e.When,
+                kept = kept.TryGetValue(e.Id, out var area) && area != e.Kept
+                    ? area == id ? "group" : keys.GetValueOrDefault(area) ?? "elsewhere"
+                    : keys[e.Kept],
+                shown = e.Shown, until = UntilJson(e.Until), replaces = e.Replaces is { } r ? Ids.ToText(r) : null
+            }),
+            members = doc.Members?.Select(Ids.ToText),
+            parts = doc.Parts.Select(p => new { key = p.Key, part = p.Part }),
+            places = PlacesJson(seen, keys, numbers: known),
+            controller = Controllers.Json(await Controllers.OfAreaAsync(connection, id, ct))
+        };
+    }
+}

@@ -50,6 +50,12 @@ public static partial class Area
             ? "AND NOT EXISTS (SELECT 1 FROM app.area_instance ai WHERE ai.area_id = a.id)"
             : string.Empty;
 
+        /* 0170: a protected part says whose it is; the lists fold it into its group. Only whoever opens the part has it in this list. */
+        var parted = await Schema.EntriesAsync(connection, ctx.RequestAborted);
+        var partOf = parted
+            ? "(SELECT gp.group_id FROM app.group_part gp WHERE gp.area_id = a.id), (SELECT gp.part FROM app.group_part gp WHERE gp.area_id = a.id)"
+            : "CAST(NULL AS uniqueidentifier), CAST(NULL AS nvarchar(8))";
+
         await using var cmd = new SqlCommand($"""
             SELECT a.id, a.name, a.current_epoch,
                    (SELECT COUNT(*) FROM app.key_grant g
@@ -90,7 +96,9 @@ public static partial class Area
                    (SELECT TOP 1 c.kind FROM app.chat c WHERE c.area_id = a.id AND c.kind IN (N'group', N'direct')),
 
                    /* 0120 — der virtuelle Bereich eines Formulars. */
-                   {virtualOf} AS virtual_of
+                   {virtualOf} AS virtual_of,
+
+                   {partOf}
             FROM app.area a
             WHERE EXISTS (
                 SELECT 1 FROM app.certificate c
@@ -135,7 +143,11 @@ public static partial class Area
                 ownChat = reader.IsDBNull(11) ? null : reader.GetString(11),
 
                 /* 0120 — das Formular, dessen virtueller Bereich er ist (sonst null). */
-                virtualOf = reader.IsDBNull(12) ? null : Ids.ToText(reader.GetGuid(12))
+                virtualOf = reader.IsDBNull(12) ? null : Ids.ToText(reader.GetGuid(12)),
+
+                /* 0170 — the group whose protected part this is, and which part (else null). */
+                partOf = reader.IsDBNull(13) ? null : Ids.ToText(reader.GetGuid(13)),
+                part = reader.IsDBNull(14) ? null : reader.GetString(14)
             });
         }
 
@@ -404,6 +416,14 @@ public static partial class Area
 
         try
         {
+            /* 0170: a protected part gives its key only to whom the description of the group names. */
+            if (await Entry.GrantRefusalAsync(connection, tx, id, subjectId, ctx.RequestAborted) is { } narrow)
+            {
+                await tx.RollbackAsync(ctx.RequestAborted);
+                await narrow.WriteAsync(ctx);
+                return;
+            }
+
             await GrantKeyAsync(connection, tx, subjectId, id, body.Epoch, wrapped, issuerId, now,
                 ctx.RequestAborted);
 

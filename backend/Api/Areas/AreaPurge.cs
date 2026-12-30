@@ -52,6 +52,8 @@ internal static class AreaPurge
         await using var create = new SqlCommand("""
             IF OBJECT_ID('tempdb..#dead') IS NOT NULL DROP TABLE #dead;
             IF OBJECT_ID('tempdb..#doomed') IS NOT NULL DROP TABLE #doomed;
+            IF OBJECT_ID('tempdb..#part') IS NOT NULL DROP TABLE #part;
+            CREATE TABLE #part (id uniqueidentifier PRIMARY KEY, group_id uniqueidentifier NOT NULL);
             CREATE TABLE #dead (id uniqueidentifier PRIMARY KEY);
             CREATE TABLE #doomed (id uniqueidentifier PRIMARY KEY);
             """, connection, tx);
@@ -480,6 +482,26 @@ internal static class AreaPurge
             DELETE FROM app.virtual_area WHERE area_id IN (SELECT id FROM #dead) OR module_id IN (SELECT id FROM #mods);
             DELETE FROM app.module_role  WHERE module_id IN (SELECT id FROM #mods);
         END
+        -- 0170, block GROUP RULES: how one enters the dead groups, which parts they had, and who entered with which answer. An entry
+        -- goes with its form or with its personal link too. Guarded: without the migration the tables are missing.
+        IF OBJECT_ID(N'app.group_person', N'U') IS NOT NULL
+        BEGIN
+            DELETE FROM app.group_agreement
+             WHERE registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods))
+                OR registration_id IN (SELECT registration_id FROM app.group_person
+                                        WHERE area_id IN (SELECT id FROM #dead) OR access_id IN (SELECT id FROM #seats));
+            DELETE FROM app.group_cleared
+             WHERE registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods))
+                OR registration_id IN (SELECT registration_id FROM app.group_person
+                                        WHERE area_id IN (SELECT id FROM #dead) OR access_id IN (SELECT id FROM #seats));
+            DELETE FROM app.group_person
+             WHERE area_id IN (SELECT id FROM #dead) OR access_id IN (SELECT id FROM #seats)
+                OR registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods));
+            UPDATE app.group_entry SET form_id = NULL WHERE form_id IN (SELECT id FROM #mods);
+            DELETE FROM app.group_entry_version WHERE area_id IN (SELECT id FROM #dead);
+            DELETE FROM app.group_part  WHERE area_id IN (SELECT id FROM #dead) OR group_id IN (SELECT id FROM #dead);
+            DELETE FROM app.group_entry WHERE area_id IN (SELECT id FROM #dead);
+        END
         UPDATE app.registration SET base_id = NULL
          WHERE base_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods))
            AND part_id NOT IN (SELECT id FROM #mods);
@@ -566,6 +588,14 @@ internal static class AreaPurge
         DELETE FROM app.learn_due   WHERE holder_role_id IN (SELECT id FROM #doomed);
         DELETE FROM app.cogita_session_event
          WHERE author_role_id IN (SELECT id FROM #doomed) OR author_person_id IN (SELECT id FROM #doomed);
+
+        -- 0170, block GROUP RULES: whoever goes shows no name in a group any more and is no longer in it; what they once agreed to
+        -- stays with their answers until an administrator deletes those.
+        IF OBJECT_ID(N'app.group_person', N'U') IS NOT NULL
+            UPDATE app.group_person
+               SET role_id = NULL, name_sealed = NULL, shown_sealed = NULL, shown_epoch = NULL, agreed_version = NULL,
+                   ended_at = COALESCE(ended_at, @now)
+             WHERE role_id IN (SELECT id FROM #doomed);
 
         DELETE FROM app.person_release   WHERE role_id IN (SELECT id FROM #doomed);
         DELETE FROM app.person_value     WHERE role_id IN (SELECT id FROM #doomed);

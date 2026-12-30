@@ -267,6 +267,13 @@ public static class Profiles
             return;
         }
 
+        /* 0170: a class asks what it asks today; a group with a description or protected parts does not become one. */
+        if (kind == "class" && before?.Kind != "class" && await Entry.NarrowAsync(connection, id, Entry.Act.MakeClass, ctx.RequestAborted) is { } narrow)
+        {
+            await narrow.WriteAsync(ctx);
+            return;
+        }
+
         /* Wer in einen anderen Bereich veröffentlicht, führt beide. */
         async Task<(bool Ok, Guid? Area)> TargetAsync(string? text, Guid? was)
         {
@@ -495,6 +502,8 @@ public static class Profiles
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma albo jej nie prowadzisz.");
             return;
         }
+        /* 0170: a protected part ends with its group. */
+        if (await Entry.NarrowAsync(connection, id, Entry.Act.Archive, ctx.RequestAborted) is { } narrow) { await narrow.WriteAsync(ctx); return; }
         if (await OfAsync(connection, id, ctx.RequestAborted) is not { } before) { await Fail(ctx, StatusCodes.Status404NotFound, "Ta grupa nie ma profilu."); return; }
         if (body.Archived && await AfterOpensAsync(connection, who.Value.AccountId, before, null, null, ctx.RequestAborted) is { } opens)
         {
@@ -526,16 +535,19 @@ public static class Profiles
             }
         }
 
+        /* 0170: the questions of a group with protected parts lie in one of them: they close and open with the group. */
+        var inside = string.Join(", ", (await Entry.PartsAsync(connection, area, ct, tx)).Select(p => $"'{p.AreaId}'").Prepend("@area"));
+
         var closed = new List<string>();
         await using (var cmd = new SqlCommand(
-            "SELECT id FROM app.module WITH (UPDLOCK) WHERE area_id = @area AND kind = N'form' AND closed_at IS NULL;", connection, tx))
+            $"SELECT id FROM app.module WITH (UPDLOCK) WHERE area_id IN ({inside}) AND kind = N'form' AND closed_at IS NULL;", connection, tx))
         {
             cmd.Parameters.AddWithValue("@area", area);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct)) closed.Add(Ids.ToText(reader.GetGuid(0)));
         }
-        await using (var cmd = new SqlCommand("""
-            UPDATE app.module SET closed_at = @now WHERE area_id = @area AND kind = N'form' AND closed_at IS NULL;
+        await using (var cmd = new SqlCommand($"""
+            UPDATE app.module SET closed_at = @now WHERE area_id IN ({inside}) AND kind = N'form' AND closed_at IS NULL;
             UPDATE app.area_profile SET archived_at = COALESCE(archived_at, @now), archive_closed = @closed, updated_at = @now
              WHERE area_id = @area;
             """, connection, tx))
@@ -566,9 +578,10 @@ public static class Profiles
         catch (JsonException) { /* nichts zu öffnen */ }
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        var inside = string.Join(", ", (await Entry.PartsAsync(connection, area, ct, tx)).Select(p => $"'{p.AreaId}'").Prepend("@area"));
         foreach (var module in ids)
         {
-            await using var open = new SqlCommand("UPDATE app.module SET closed_at = NULL WHERE id = @id AND area_id = @area;", connection, tx);
+            await using var open = new SqlCommand($"UPDATE app.module SET closed_at = NULL WHERE id = @id AND area_id IN ({inside});", connection, tx);
             open.Parameters.AddWithValue("@id", module);
             open.Parameters.AddWithValue("@area", area);
             await open.ExecuteNonQueryAsync(ct);

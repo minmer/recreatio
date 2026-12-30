@@ -575,6 +575,9 @@ public static partial class Form
 
             if (target != areaNow)
             {
+                /* 0170: people entered a group because its description says where this answer lies. */
+                if (await Entry.FormStaysAsync(connection, partId, ctx.RequestAborted) is { } stays) { await stays.WriteAsync(ctx); return; }
+
                 if (!await Area.MayAsync(connection, who.Value.AccountId, target, Capability.Write, ctx.RequestAborted))
                 {
                     await Fail(ctx, StatusCodes.Status403Forbidden,

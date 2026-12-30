@@ -398,6 +398,9 @@ public static partial class Module
             }
         }
 
+        /* 0170: the questions of a published description stay in the part of the group where only administrators change them. */
+        if (areaId != found.Value.AreaId && await Entry.FormStaysAsync(connection, id, ctx.RequestAborted) is { } stays) { await stays.WriteAsync(ctx); return; }
+
         /* §15 — die unterschriebene Änderung (Changes.cs): erlaubt über die Rolle, die ihn bisher pflegt. */
         var role = await Changes.ModuleRoleAsync(connection, who.Value.AccountId, id, found.Value.AreaId, creating: false, ctx.RequestAborted);
         if (role is null)
@@ -599,6 +602,9 @@ public static partial class Module
                 }
             }
         }
+
+        /* 0170: without its questions the description of a group would promise something nobody asks for. */
+        if (await Entry.FormStaysAsync(connection, id, ctx.RequestAborted) is { } stays) { await stays.WriteAsync(ctx); return; }
 
         if (found.Value.Entries > 0)
         {
