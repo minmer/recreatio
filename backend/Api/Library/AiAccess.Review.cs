@@ -114,12 +114,11 @@ public static partial class AiAccess
         var wanted = (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => Guid.TryParse(x, out var id) ? id : Guid.Empty).Distinct().ToList();
         if (wanted.Count is 0 or > MaxRests || wanted.Contains(Guid.Empty)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna prośba."); return; }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var may = new Dictionary<Guid, bool>();
+        var caller = new Caller(who.Value.AccountId, await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted));
         var marks = new Dictionary<string, string>();
         foreach (var (id, (area, mark)) in await MarksOfAsync(connection, wanted, ctx.RequestAborted))
         {
-            if (!may.TryGetValue(area, out var yes)) may[area] = yes = await Area.MayAsync(connection, who.Value.AccountId, area, Capability.Read, ctx.RequestAborted);
-            if (yes) marks[Ids.ToText(id)] = mark;
+            if (await Library.CallerReadsAsync(connection, caller, id, area, ctx.RequestAborted)) marks[Ids.ToText(id)] = mark;
         }
         ctx.Response.Headers.CacheControl = "no-store";
         await ctx.Response.WriteAsJsonAsync(new { marks });

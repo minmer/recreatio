@@ -111,7 +111,7 @@ internal static class OrbisChecks
 
         var classes = new HashSet<Guid> { klass };
         Library.Way[] pupil = [new(pupils, klass, false), new(pupils, home, false)];
-        bool Opens(Library.Way[] ways, Guid library, Guid at, bool open = false) => Library.OpensLayer(ways, attached, classes, library, at, open);
+        bool Opens(Library.Way[] ways, Guid library, Guid at, bool open = false) => Library.OpensLayer(ways, attached, classes, classes, library, at, open);
         check(Opens(pupil, world, home) && Opens(pupil, layer, home) && !Opens(pupil, other, home), "rule: a class opens what is attached to it and what lies beneath, nothing else of that area");
         check(!Opens(pupil, other, klass) && !Opens([new(null, klass, false)], other, klass), "rule: also in its own area only what is attached");
         check(Opens([new(friends, home, false)], other, home), "rule: a link of the group itself opens the layers of the group");
@@ -120,7 +120,15 @@ internal static class OrbisChecks
         check(!Opens([new(friends, klass, false)], world, home) && Opens([new(friends, klass, false)], world, home, true) && !Opens([new(friends, klass, false)], other, home, true),
             "rule: attaching gives nothing in an area the role does not reach, unless everybody reads the world");
         check(!Opens([], world, home, true), "rule: nobody, nothing");
-        check(!Library.OpensLayer(pupil, [], classes, world, home, false) && Library.OpensLayer(pupil, [], new HashSet<Guid>(), world, home, false), "rule: nothing attached any more, the role of a class still in the other area: closed; roles of two ordinary groups read both");
+        var none = new HashSet<Guid>();
+        check(!Library.OpensLayer(pupil, [], classes, classes, world, home, false) && Library.OpensLayer(pupil, [], none, none, world, home, false), "rule: nothing attached any more, the role of a class still in the other area: closed; roles of two ordinary groups read both");
+        check(Library.OpensLayer(pupil, [], none, classes, other, klass, false) && !Library.OpensLayer(pupil, [], none, classes, world, home, false),
+            "rule: a group with a knowledge base of its own opens its own worlds as before; its role is a guest elsewhere all the same");
+        Library.Way[] guest = [new(pupils, klass, false), new(pupils, home, false, true)];
+        check(Opens(guest, world, home) && Opens(guest, layer, home) && !Opens(guest, other, home) && !Library.OpensLayer(guest, [], none, none, world, home, false), "rule: with the key alone only what is attached");
+        check(!Opens([new(pupils, klass, false, true), new(pupils, home, false, true)], world, home), "rule: the key of the class's group alone is not belonging to the class");
+        check(Library.ReadAttached([(klass, "was-" + World(world), null), (klass, "was-" + Layer(world, layer), null), (klass, Layer(world, layer), null)]).Count == 0
+            && Library.LayerNamed(World(world)) == world && Library.LayerNamed(Layer(world, layer)) == layer && Library.LayerNamed("base-" + world) is null, "attached: a world that was taken off is not attached");
     }
 
     private static string PathOf(string path, [CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "Api", path);
@@ -229,6 +237,9 @@ internal static class OrbisChecks
             app = builder.Build();
             app.UseMiddleware<ApiErrorMiddleware>();
             Library.Map(app);
+            Area.Map(app);
+            Profiles.Map(app);
+            Calendar.Map(app);
             Cogita.Map(app);
             AiAccess.Map(app);
             await app.StartAsync();
@@ -315,6 +326,7 @@ internal static class OrbisChecks
                     DELETE FROM app.library WHERE area_id = @area;
                     DELETE FROM app.area_import_key WHERE area_id = @area;
                     DELETE FROM app.area_profile WHERE area_id = @area;
+                    DELETE h FROM app.access_holder h JOIN app.access a ON a.id = h.access_id WHERE a.area_id = @area;
                     DELETE r FROM app.access_role r JOIN app.access a ON a.id = r.access_id WHERE a.area_id = @area;
                     DELETE g FROM app.access_grant g JOIN app.access a ON a.id = g.access_id WHERE a.area_id = @area;
                     DELETE FROM app.access WHERE area_id = @area;
@@ -340,7 +352,7 @@ internal static class OrbisChecks
 
             await BeforeMigrationAsync(author, below);
             var features = await GetAsync("/workspace/library/features", null);
-            check(features.Status == 200 && features.Json.GetProperty("orbis").GetBoolean() && features.Json.EnumerateObject().All(p => p.Name is "orbis" or "review"), "features: said without an account, and nothing else");
+            check(features.Status == 200 && features.Json.GetProperty("orbis").GetBoolean() && features.Json.EnumerateObject().All(p => p.Name is "orbis" or "review" or "places") && features.Json.GetProperty("places").GetBoolean(), "features: said without an account, and nothing else");
 
             var ground = await LayersAsync(author, friend, learner, below, above);
             await VisitorAsync(author, friend, learner, ground.Base, ground.Upper, below);
@@ -348,6 +360,7 @@ internal static class OrbisChecks
             await AnswersAsync(author, friend, learner, ground.Base, ground.Upper, below, above, own);
             await MovesAsync(author, ground.Base, ground.Second, below);
             await DoorsAsync(author);
+            await GuestsAsync(author);
             await AiAsync(author, below, ground.Base);
             await EndAsync(author, learner, ground.Base, ground.Second, ground.Upper, above, own);
         }
@@ -690,9 +703,36 @@ internal static class OrbisChecks
 
             /* The account is as before. */
             var pupil = await AccountAsync("pupil");
-            await ExecAsync("INSERT INTO app.role_edge (id, from_role_id, to_role_id, signer_role_id, signature, created_at, edge_kind) VALUES (NEWID(), @a, @b, @a, @s, @now, N'holds');",
-                ("@a", pupil.Person), ("@b", pupils), ("@s", Blob), ("@now", now));
-            check((await GetAsync("/workspace/libraries", pupil)).Names(beside.Id) && (await GetAsync($"/workspace/library/{beside.Id}/entries", pupil)).Status == 200, "account: reads the areas its roles read, as before");
+            await HoldsAsync(pupil.Person, pupils);
+            await ExecAsync("INSERT INTO app.area_import_key (area_id, item_kind, item_key, ref_id, ref_text, updated_at) VALUES (@a, N'role', N'students', @r, NULL, @now);", ("@a", klass), ("@r", pupils), ("@now", now));
+            check(!(await GetAsync("/workspace/libraries", pupil)).Names(beside.Id) && (await GetAsync("/workspace/libraries", pupil)).Names(attached.Id) && (await GetAsync($"/workspace/library/{attached.Id}/entries", pupil)).Status == 200
+                && (await GetAsync($"/workspace/library/{attached.Id}/file/{attached.File}", pupil)).Status == 200 && (await GetAsync($"/workspace/library/{beside.Id}/file/{beside.File}", pupil)).Status == 404
+                && !(await GetAsync($"/workspace/library/where?ids={beside.Entry}", pupil)).Names(beside.Id) && (await GetAsync($"/workspace/library/{beside.Id}/review", pupil)).Status == 404
+                && (await GetAsync("/workspace/libraries", pupil)).Names(earlier) && (await GetAsync($"/workspace/library/{beside.Id}/entries", pupil)).Status == 404, "account: a pupil of the class opens only what the class has attached");
+
+            await ExecAsync("DELETE FROM app.area_import_key WHERE area_id = @a AND item_key = N'students';", ("@a", klass));
+            await ExecAsync("INSERT INTO app.area_import_key (area_id, item_kind, item_key, ref_id, ref_text, updated_at) VALUES (@a, N'role', N'candidates', @r, NULL, @now), (@a, N'link', N'class-join', (SELECT id FROM app.invitation WHERE role_id = @c), NULL, @now);",
+                ("@a", klass), ("@r", pupils), ("@c", code), ("@now", now));
+            /* Without the class every role that reads an area reads its worlds: the role is known as the one of the pupils only by the code or its name. */
+            check((await GetAsync($"/workspace/library/{beside.Id}/entries", pupil)).Status == 404, "account: the pupils' role is known by the code of the class");
+            var teacher = await AccountAsync("teacher");
+            await HoldsAsync(teacher.Person, pupils);
+            await MemberAsync(teacher.Person, home, "read");
+            check((await GetAsync("/workspace/libraries", teacher)).Names(beside.Id) && (await GetAsync($"/workspace/library/{beside.Id}/entries", teacher)).Status == 200, "account: who belongs to the group in any other way reads all of it, as before");
+            var linked = await AccountAsync("linked");
+            await HoldsAsync(linked.Person, friends);
+            check((await GetAsync($"/workspace/library/{beside.Id}/entries", linked)).Status == 200 && !(await GetAsync("/workspace/libraries", linked)).Names(draft.Id), "account: by a link of the group itself, the worlds of this group");
+            await HoldsAsync(linked.Person, code);
+            check((await GetAsync($"/workspace/library/{draft.Id}/entries", linked)).Status == 404 && (await GetAsync($"/workspace/library/{beside.Id}/entries", linked)).Status == 200, "account: joining a class closes nothing that the link of a group gave");
+            await ScriptAsync(async lists =>
+            {
+                string Row(string list, Guid id, params string[] columns) => string.Join(",", lists.Where(r => r["list"] == list && r.Values.Contains(id.ToString())).Select(r => string.Join("/", columns.Select(k => r[k]))));
+                string[] who = ["accounts", "links", "places"];
+                var said = $"{Row("worlds", beside.Id, who)}|{Row("worlds", draft.Id, [.. who, "in_the_class_itself"])}|{Row("worlds", attached.Id, who)}|{Row("worlds", layer.Id, who)}|{Row("worlds", foreign.Id, who)}|{Row("groups whose worlds close", home, "worlds", "accounts")}";
+                check(said == "1/1/2|3/1/2/1||||1/1", $"orbis-open.sql: counts who would lose which world, and leaves out what stays open ({said})");
+                check(lists.Any(r => r["list"].StartsWith("classes", StringComparison.Ordinal) && r["bases_attached"] == "1" && r["group_name"].Contains("worlds", StringComparison.Ordinal)), "orbis-open.sql: names the class that reads the whole group of an earlier base");
+                await Task.CompletedTask;
+            });
 
             /* A world for everybody, attached: the area of the world never lets the pupils in. */
             await OpenAreaAsync(far, true);
@@ -711,6 +751,214 @@ internal static class OrbisChecks
             await ExecAsync("DELETE FROM app.area_import_key WHERE area_id = @a;", ("@a", klass));
             await ExecAsync("INSERT INTO app.area_profile (area_id, kind, created_at, updated_at) VALUES (@a, N'class', @now, @now);", ("@a", klass), ("@now", now));
             check(await Place(attached) == "" && await Link(beside) == "" && await Place(draft) == "", "a class with nothing attached any more: its role stands in the other area, and opens nothing there");
+        }
+
+        /// <summary>The read-only list for the owner, run as it is; every row with its columns.</summary>
+        private async Task ScriptAsync(Func<List<Dictionary<string, string>>, Task> told)
+        {
+            var script = PathOf("Sql/diagnostics/orbis-open.sql");
+            if (!File.Exists(script)) { Console.WriteLine("OrbisChecks: orbis-open.sql not found from here — skipped."); return; }
+            var rows = new List<Dictionary<string, string>>();
+            await using var c = new SqlConnection(connectionString);
+            await c.OpenAsync();
+            await using (var cmd = new SqlCommand(await File.ReadAllTextAsync(script), c))
+            await using (var reader = await cmd.ExecuteReaderAsync())
+            {
+                do while (await reader.ReadAsync()) rows.Add(Enumerable.Range(0, reader.FieldCount).ToDictionary(reader.GetName, i => reader[i].ToString()!));
+                while (await reader.NextResultAsync());
+            }
+            await told(rows);
+        }
+
+        private Task HoldsAsync(Guid who, Guid role) => ExecAsync(
+            "INSERT INTO app.role_edge (id, from_role_id, to_role_id, signer_role_id, signature, created_at, edge_kind) VALUES (NEWID(), @a, @b, @a, @s, @now, N'holds');", ("@a", who), ("@b", role), ("@s", Blob), ("@now", now));
+
+        private Task<Reply> KeysAsync(Guid area, Actor who, bool remove, params string[] keys) =>
+            PostAsync($"/workspace/area/{area}/import-keys", who, new { keys = keys.Select(k => new { kind = "library", key = k, remove }) });
+
+        /// <summary>A class whose only tie to another group is a world of it, attached the way the console does: the key alone, no membership.</summary>
+        private async Task GuestsAsync(Actor author)
+        {
+            var home = await AreaAsync("guest worlds");
+            var klass = await AreaAsync("guest class");
+            var far = await AreaAsync("guest far");
+            await MemberAsync(author.Person, home, "admin");
+            await MemberAsync(author.Person, klass, "admin");
+            World attached = await WorldAsync(author, home), layer = await WorldAsync(author, home), beside = await WorldAsync(author, home);
+            var bases = await MadeAsync(author, home, "knowledge");
+            var books = await MadeAsync(author, home, "books");
+            var calendar = Guid.NewGuid();
+            await ExecAsync("INSERT INTO app.calendar (id, area_id, title, created_at) VALUES (@c, @a, N'zz-orbis', @now); INSERT INTO app.calendar_item (id, calendar_id, owner_role_id, starts_at, ends_at, created_at, updated_at, visibility_area_id) VALUES (NEWID(), @c, @r, @now, DATEADD(hour, 1, @now), @now, @now, @a);",
+                ("@c", calendar), ("@a", home), ("@now", now), ("@r", author.Person));
+            var pupils = await RoleAsync("group");
+            await MemberAsync(pupils, klass, "read");
+            var code = await RoleAsync("role");
+            await HoldsAsync(code, pupils);
+            await ExecAsync("INSERT INTO app.area_import_key (area_id, item_kind, item_key, ref_id, ref_text, updated_at) VALUES (@a, N'role', N'students', @r, NULL, @now);", ("@a", klass), ("@r", pupils), ("@now", now));
+            var place = await PlaceAsync(klass, code);
+            var link = await LinkAsync(code);
+            var pupil = await AccountAsync("guest pupil");
+            await HoldsAsync(pupil.Person, pupils);
+            var own = await AreaAsync("guest own", pupil.Person);
+            await MemberAsync(pupil.Person, own, "write");
+
+            /* Who may give the key, and who may name a world. */
+            object Guest(Guid role, Guid issuer, int epoch = 1) => new { roleId = role.ToString(), epoch, wrappedKey = Sealed(), issuerRoleId = issuer.ToString() };
+            var lead = await AccountAsync("guest lead");
+            await MemberAsync(lead.Person, klass, "admin");
+            var refused = new[]
+            {
+                (await PostAsync($"/workspace/area/{home}/guest", null, Guest(pupils, author.Person))).Status,
+                (await PostAsync($"/workspace/area/{home}/guest", lead, Guest(pupils, lead.Person))).Status,
+                (await PostAsync($"/workspace/area/{home}/guest", author, Guest(pupils, lead.Person))).Status,
+                (await PostAsync($"/workspace/area/{home}/guest", author, Guest(pupil.Root, author.Person))).Status,
+                (await PostAsync($"/workspace/area/{own}/guest", pupil, Guest(pupils, pupil.Person))).Status,
+                (await PostAsync($"/workspace/area/{home}/guest", author, Guest(Guid.NewGuid(), author.Person))).Status,
+                (await PostAsync($"/workspace/area/{home}/guest", author, Guest(pupils, author.Person, 2))).Status
+            };
+            check(string.Join(",", refused) == "401,403,403,409,403,404,409" && await CountAsync("SELECT COUNT(*) FROM app.key_grant WHERE key_kind = N'shared_view' AND key_ref IN (@a, @b);", ("@a", home), ("@b", own)) == 0,
+                $"the key alone: given only by who may let people in, never to an account, never for a private group ({string.Join(",", refused)})");
+            string worldLine = $"world-{Ids.ToText(attached.Id)}", layerLine = $"layer-{Ids.ToText(attached.Id)}-{Ids.ToText(layer.Id)}";
+            check((await KeysAsync(klass, lead, false, worldLine)).Status == 403 && (await KeysAsync(klass, lead, false, $"world-{Guid.NewGuid()}")).Status == 403 && (await KeysAsync(klass, lead, false, $"world-{bases}")).Status == 403
+                && await CountAsync("SELECT COUNT(*) FROM app.area_import_key WHERE area_id = @a AND item_kind = N'library';", ("@a", klass)) == 0, "attaching: who leads only the class names no world of another group, and is not told whether it exists");
+            check((await PostAsync($"/workspace/area/{home}/guest", author, Guest(pupils, author.Person))).Status == 200 && (await PostAsync($"/workspace/area/{home}/guest", author, Guest(pupils, author.Person))).Status == 200
+                && await CountAsync("SELECT COUNT(*) FROM app.key_grant WHERE key_kind = N'shared_view' AND key_ref = @a AND role_id = @r AND destroyed_at IS NULL;", ("@a", home), ("@r", pupils)) == 1, "the key alone: given once, however often it is asked");
+            check(await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE scope_id = @a AND subject_role_id = @r;", ("@a", home), ("@r", pupils)) == 0, "the key alone: no certificate, the role does not belong to the group");
+            async Task<string> Doors(World w, string? token, string? held) => string.Join(",", await OpenAsync(w, klass, token, held));
+            check(await Doors(attached, place, null) == "" && await Doors(attached, null, link) == "" && (await GetAsync($"/workspace/library/{attached.Id}/entries", pupil)).Status == 404, "the key alone opens nothing as long as nothing is attached");
+            check((await KeysAsync(klass, author, false, worldLine, layerLine)).Status == 200 && (await KeysAsync(klass, lead, false, worldLine, layerLine)).Status == 200, "attaching: named by who may let people in there; naming it again is for everybody who writes in the class");
+            check((await KeysAsync(klass, lead, false, $"world-{beside.Id}")).Status == 403, "attaching: another world of the same group needs the right there again");
+
+            string whole = string.Join(",", AllOfPlace), wholeLink = string.Join(",", AllOfLink);
+            string byPlace = await Doors(attached, place, null) + "|" + await Doors(layer, place, null), byLink = await Doors(attached, null, link) + "|" + await Doors(layer, null, link);
+            check(byPlace == $"{whole}|{whole}" && byLink == $"{wholeLink}|{wholeLink}", $"attached: the world and its layer open for a place and for the code, in every way ({byPlace}; {byLink})");
+            var listed = await GetAsync("/workspace/libraries", pupil);
+            check(listed.Names(attached.Id) && listed.Names(layer.Id) && (await GetAsync($"/workspace/library/{attached.Id}/entries", pupil)).Status == 200 && (await GetAsync($"/workspace/library/{layer.Id}/file/{layer.File}", pupil)).Status == 200
+                && (await PostAsync("/workspace/learn/batches", pupil, Answers(attached.Id, own, pupil.Person))).Status == 200
+                && (await PostAsync("/workspace/learn/due", pupil, new { libraryId = attached.Id.ToString(), holderRoleId = pupil.Person.ToString(), dueAt = now, dueCount = 1 })).Status == 200, "attached: and for a pupil with an account, to learn with it");
+            check(await Doors(beside, place, null) == "" && await Doors(beside, null, link) == "" && (await GetAsync($"/workspace/library/{beside.Id}/entries", pupil)).Status == 404 && !listed.Names(beside.Id), "attached: another world of the group stays closed");
+
+            /* A place linked with an account: what was learned with it comes along, although the account is in no class. */
+            var linked = await AccountAsync("guest linked");
+            var theirs = await AreaAsync("guest linked own", linked.Person);
+            await MemberAsync(linked.Person, theirs, "write");
+            async Task<int> Along(World w) => (await PostAsync("/workspace/learn/batches", linked, Answers(w.Id, theirs, linked.Person))).Status;
+            async Task HoldAsync(string set) => await ExecAsync($"UPDATE h SET {set} FROM app.access_holder h JOIN app.access a ON a.id = h.access_id WHERE a.token_sha256 = @t;", ("@now", now), ("@t", SHA256.HashData(Encoding.UTF8.GetBytes(place))));
+            var stranger = await Along(attached);
+            await ExecAsync("INSERT INTO app.access_holder (access_id, role_id, added_by_role_id, since, seat_key_sealed) SELECT id, @r, @r, @now, @b FROM app.access WHERE token_sha256 = @t;",
+                ("@r", linked.Person), ("@now", now), ("@b", Blob), ("@t", SHA256.HashData(Encoding.UTF8.GetBytes(place))));
+            var along = $"{stranger},{await Along(attached)},{await Along(layer)},{await Along(beside)},{(await GetAsync($"/workspace/library/{attached.Id}/entries", linked)).Status}";
+            await HoldAsync("until = @now");
+            along += $",{await Along(attached)}";
+            check(along == $"{stranger},200,200,{stranger},404,{stranger}" && stranger is 403 or 404, $"linked with a place: the answers of its worlds are taken, no others, and only as long as it is linked ({along})");
+
+            /* What the words of the consent are chosen by. */
+            async Task<string> LearnsAsync(Guid? area)
+            {
+                await using var c = new SqlConnection(connectionString);
+                await c.OpenAsync();
+                var said = await Library.LearnsWithAsync(c, code, area is null ? "workspace/areas" : $"workspace/klasa/{Ids.ToText(area.Value)}/{Ids.ToText(attached.Id)}", default);
+                return said is null ? "null" : JsonSerializer.Serialize(said);
+            }
+            var learns = await LearnsAsync(null) + await LearnsAsync(klass);
+            await RememberAsync(klass, $"base-{bases}", bases);
+            learns += await LearnsAsync(klass) + await LearnsAsync(far);
+            await ExecAsync("DELETE FROM app.area_import_key WHERE area_id = @a AND item_key LIKE N'base-%';", ("@a", klass));
+            check(learns == """null{"worlds":true,"bases":false}{"worlds":true,"bases":true}null""", $"the code of a class says whether it learns with worlds, with knowledge bases or both, and nothing of a group it does not open ({learns})");
+
+            /* Nothing else of the group. Its calendar answers everybody, but says no more than to a stranger. */
+            async Task<string> DaysAsync(string path, Actor? who, string? held) => (await GetAsync($"{path}?from={now.AddDays(-2):yyyy-MM-dd}&to={now.AddDays(3):yyyy-MM-dd}{(held is null ? "" : $"&links={held}")}", who)).Body;
+            var open = new List<string>();
+            foreach (var (who, held, what) in new (Actor?, string?, string)[] { (pupil, null, "account"), (null, link, "link") })
+            {
+                foreach (var path in new[] { "members", "setup", "profile", "import-keys", "history", "ai-access", "seats", "controller", "renewals" })
+                    if ((await GetAsync($"/workspace/area/{home}/{path}", who, held)).Status is not (401 or 403 or 404)) open.Add($"{what}:{path}");
+                foreach (var one in new[] { bases, books })
+                    if ((await GetAsync($"/workspace/library/{one}/entries", who, held)).Status != 404) open.Add($"{what}:collection");
+                var all = await GetAsync("/workspace/libraries", who, held);
+                if (all.Names(bases) || all.Names(books)) open.Add($"{what}:list");
+                if ((await GetAsync("/workspace/areas", who, held)).Names(home)) open.Add($"{what}:areas");
+                if ((await GetAsync("/workspace/calendars", who, held)).Names(calendar)) open.Add($"{what}:calendars");
+                if (who is not null && await DaysAsync($"/workspace/calendar/{calendar}/items", who, null) != await DaysAsync($"/workspace/calendar/{calendar}/items", lead, null)) open.Add($"{what}:calendar");
+                if (held is not null && await DaysAsync($"/calendar/{calendar}/public", null, held) != await DaysAsync($"/calendar/{calendar}/public", null, null)) open.Add($"{what}:days");
+            }
+            foreach (var one in new[] { bases, books })
+            {
+                if ((await GetAsync($"/seat/{place}/library/{one}", null)).Status != 404 || (await GetAsync($"/seat/{place}/library/{one}/entries", null)).Status != 404) open.Add("place:collection");
+                if ((await GetAsync($"/seat/{place}/libraries", null)).Names(one)) open.Add("place:list");
+                if ((await PostAsync($"/seat/{place}/learn/batches", null, Answers(one, klass, null))).Status != 404) open.Add("place:answers");
+            }
+            if ((await PostAsync($"/seat/{place}/learn/batches", null, Answers(attached.Id, home, null))).Status == 200) open.Add("place:answers into the group");
+            if ((await PostAsync("/workspace/learn/batches", pupil, Answers(attached.Id, home, pupil.Person))).Status == 200) open.Add("account:answers into the group");
+            check(await DaysAsync($"/workspace/calendar/{calendar}/items", author, null) != await DaysAsync($"/workspace/calendar/{calendar}/items", lead, null), "setup: the calendar says more to its own group than to a stranger");
+            check(open.Count == 0, $"attached: nothing else of the group opens, for a place, the code and an account ({string.Join(", ", open)})");
+            check((await GetAsync($"/workspace/area/{home}/keys", pupil)).List("keys").Count == 1 && (await GetAsync($"/workspace/area/{home}/keys", null, link)).List("keys").Count == 1 && (await GetAsync($"/workspace/area/{home}/keys", lead)).Status == 404,
+                "the key alone: handed out to who holds it");
+            await using (var c = new SqlConnection(connectionString))
+            {
+                await c.OpenAsync();
+                var bundle = JsonSerializer.SerializeToElement(await RoleBundle.BuildAsync(c, [code], default), JsonSerializerOptions.Web);
+                check(bundle.GetProperty("epochGrants").EnumerateArray().Count(g => g.GetProperty("areaId").GetString() == Ids.ToText(home) && g.GetProperty("epoch").GetInt32() == 1) == 1
+                    && !bundle.GetProperty("areas").GetRawText().Contains(Ids.ToText(home), StringComparison.Ordinal) && bundle.GetProperty("areas").GetRawText().Contains(Ids.ToText(klass), StringComparison.Ordinal),
+                    "the key alone: a place and a link get the key, not the name or the calendars of the group");
+            }
+
+            /* The door of a session on a page: a place's own area is no reason to open a world of it. */
+            var stray = await WorldAsync(author, klass);
+            using (var client = new HttpClient { BaseAddress = http!.BaseAddress })
+            {
+                async Task<int> Play(World w, string? token)
+                {
+                    Guid part = Guid.NewGuid(), slug = Guid.NewGuid(), session = Guid.NewGuid();
+                    await ExecAsync("""
+                        INSERT INTO app.slug (id, path, created_at, claimed_by_role_id, claimed_at) VALUES (@s, @p, @now, @r, @now);
+                        INSERT INTO app.slug_page (slug_id, title, updated_at) VALUES (@s, N'zz-orbis', @now);
+                        INSERT INTO app.slug_part (id, slug_id, kind, position, layout, config, created_at) VALUES (@m, @s, N'cogita-play', 0, N'{}', @c, @now);
+                        """, ("@s", slug), ("@p", $"zz-orbis-{stamp}/{slug:N}"), ("@now", now), ("@r", author.Person), ("@m", part), ("@c", $$"""{"library":"{{w.Id}}"}"""));
+                    using var request = new HttpRequestMessage(HttpMethod.Post, "/cogita/play")
+                    {
+                        Content = JsonContent.Create(new { sessionId = session.ToString(), moduleId = part.ToString(), libraryId = w.Id.ToString(), titleSealed = Sealed(), hostHash = Sealed(32), joinHash = Sealed(32) })
+                    };
+                    if (token is not null) request.Headers.Add("X-Recreatio-Seat", token);
+                    using var response = await client.SendAsync(request);
+                    await ExecAsync("""
+                        DELETE FROM app.cogita_session_temporary WHERE session_id = @x; DELETE FROM app.cogita_session WHERE id = @x;
+                        DELETE FROM app.slug_part WHERE slug_id = @s; DELETE FROM app.slug_page WHERE slug_id = @s; DELETE FROM app.slug WHERE id = @s;
+                        """, ("@x", session), ("@s", slug));
+                    return (int)response.StatusCode;
+                }
+                var played = $"{await Play(attached, place)},{await Play(stray, place)},{await Play(beside, place)},{await Play(attached, null)}";
+                check(played == "200,404,404,404", $"session on a page: a place plays with a world of its class, not with one that only lies in its group ({played})");
+            }
+
+            /* Taken off: closed at once. What was learned before and comes later is taken, from who was there. */
+            var early = await PlaceAsync(klass, code);
+            await ExecAsync("UPDATE app.access SET created_at = DATEADD(day, 2, @now) WHERE token_sha256 = @t;", ("@now", now), ("@t", SHA256.HashData(Encoding.UTF8.GetBytes(early))));
+            check((await KeysAsync(klass, lead, true, worldLine, layerLine)).Status == 200, "taken off: by who writes in the class");
+            async Task<string> Late(string token, World w) => $"{(await PostAsync($"/seat/{token}/learn/batches", null, Answers(w.Id, klass, null))).Status}";
+            var closed = await Doors(attached, place, null);
+            check(closed == "report,answers,due" && await Doors(attached, null, link) == "" && (await GetAsync($"/workspace/library/{attached.Id}/entries", pupil)).Status == 404 && !(await GetAsync("/workspace/libraries", pupil)).Names(attached.Id),
+                $"taken off: the world closes at once for a place, the code and an account ({closed})");
+            check(await Late(place, attached) == "200" && await Late(place, layer) == "200" && (await PostAsync("/workspace/learn/batches", pupil, Answers(attached.Id, own, pupil.Person))).Status == 200, "taken off: answers from before are still taken from a place and an account of then");
+            check(await Late(early, attached) == "404" && await Late(place, beside) == "404", "taken off: not from a place made since, and not for a world the class never had");
+            check((await KeysAsync(klass, lead, false, worldLine)).Status == 403 && (await KeysAsync(klass, author, false, worldLine)).Status == 200
+                && await CountAsync("SELECT COUNT(*) FROM app.area_import_key WHERE area_id = @a AND item_key = @k;", ("@a", klass), ("@k", $"was-{worldLine}")) == 0 && await Doors(attached, place, null) == whole, "taken off and attached again: needs the right again, and opens again");
+
+            /* Out of the group. */
+            check((await PostAsync($"/workspace/area/{home}/drop", author, new { roleId = pupils.ToString() })).Status == 200 && await Doors(attached, place, null) == "" && (await GetAsync($"/workspace/area/{home}/keys", pupil)).Status == 404,
+                "taking the role out of the group takes the key too");
+            await ExecAsync("DELETE FROM app.calendar_item WHERE calendar_id = @c; DELETE FROM app.calendar WHERE id = @c;", ("@c", calendar));
+
+            /* A group made from a plan names its own base by the plan's word: that does not make it a class. */
+            await MemberAsync(author.Person, far, "admin");
+            var its = await WorldAsync(author, far);
+            var team = await RoleAsync("group");
+            await MemberAsync(team, far, "read");
+            var teamLink = await RoleAsync("role");
+            await HoldsAsync(teamLink, team);
+            var joined = await LinkAsync(teamLink);
+            await RememberAsync(far, "base", await MadeAsync(author, far, "knowledge"));
+            check(await Doors(its, null, joined) == wholeLink, "a group from a plan with a base of its own: its link opens the worlds of the group as before");
         }
 
         private async Task AiAsync(Actor author, Guid below, Guid ground)

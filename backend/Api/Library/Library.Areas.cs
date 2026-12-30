@@ -313,8 +313,8 @@ public static partial class Library
             member[area] = caller is not null && await Area.MayAsync(connection, caller, area, Capability.Read, ctx.RequestAborted);
             open[area] = await AreaIsPublicAsync(connection, area, ctx.RequestAborted);
         }
-        /* 2026-12-30 — a link: of the layers of Orbis only the ones it was made for (Library.OrbisGate.cs). */
-        var orbis = caller is { ByLinks: true } && rows.Any(r => r.Kind == OrbisKind) ? await OrbisOfLinksAsync(connection, caller.RoleIds, ctx.RequestAborted) : null;
+        /* 2026-12-30 — of the layers of Orbis only the ones this caller opens (Library.OrbisGate.cs). */
+        var orbis = caller is not null && rows.Any(r => r.Kind == OrbisKind) ? await OrbisOfAsync(connection, caller, ctx.RequestAborted) : null;
         bool Member((Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden) r) =>
             r.Kind == OrbisKind && orbis is not null ? orbis.Opens(r.Library, r.Area) : member[r.Area];
         var settled = new Dictionary<Guid, bool>();

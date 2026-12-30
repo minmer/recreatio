@@ -662,6 +662,14 @@ public static class Profiles
             return;
         }
 
+        /* 2026-12-30 — a world of another group is named for this one only by whoever may let people in there (Library.OrbisGate.cs). */
+        if (!await Library.MayNameLayersAsync(connection, who.Value.AccountId, id,
+                rows.Where(r => r.Kind == "library" && r.Remove != true).Select(r => r.Key!.Trim()), ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Tego świata nie możesz dodać do tej grupy.");
+            return;
+        }
+
         /*
          * 2026-12-29 — which form asks at the entrance of the group is for whoever lets people in (the right that opening the
          * asking needs anyway). Compared before and after, so that the database alone says which spellings mean this key.
@@ -672,6 +680,7 @@ public static class Profiles
         var askBefore = mayAsk ? null : await AskKeyAsync(connection, tx, id, ctx.RequestAborted);
         foreach (var row in rows)
         {
+            if (row.Kind == "library") await Library.RememberDetachedAsync(connection, tx, id, row.Key!.Trim(), row.Remove == true, ctx.RequestAborted);
             await using var cmd = new SqlCommand(row.Remove == true
                 ? "DELETE FROM app.area_import_key WHERE area_id = @area AND item_kind = @kind AND item_key = @key;"
                 : """

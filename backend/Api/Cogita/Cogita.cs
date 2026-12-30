@@ -312,8 +312,9 @@ public static partial class Cogita
             }
 
             var libraryArea = await LibraryAreaAsync(connection, batch.LibraryId, ctx.RequestAborted);
-            /* 2026-12-29 — a public Orbis layer: who learns there with an account is no member of its area; the answers go to the learner's own. */
-            if (libraryArea is null || !(await Reads(libraryArea.Value) || await Library.PublicOrbisAsync(connection, batch.LibraryId, libraryArea.Value, ctx.RequestAborted)))
+            /* 2026-12-29 — a layer of Orbis: who learns there with an account need not belong to its area; the answers go to the learner's own. */
+            if (libraryArea is null || !(await Reads(libraryArea.Value)
+                || await Library.AccountLearnsAsync(connection, new Caller(who.Value.AccountId, mine), holder, batch.LibraryId, libraryArea.Value, ctx.RequestAborted)))
             {
                 await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
                 return;
@@ -591,7 +592,7 @@ public static partial class Cogita
         var mine = await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted);
         var caller = new Caller(who.Value.AccountId, mine);
         var libraryArea = await LibraryAreaAsync(connection, id, ctx.RequestAborted);
-        if (libraryArea is null || !await Area.MayAsync(connection, caller, libraryArea.Value, Capability.Read, ctx.RequestAborted))
+        if (libraryArea is null || !await Library.CallerReadsAsync(connection, caller, id, libraryArea.Value, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;
@@ -682,8 +683,7 @@ public static partial class Cogita
             return;
         }
         var area = await LibraryAreaAsync(connection, libraryId, ctx.RequestAborted);
-        if (area is null || !(await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), area.Value, Capability.Read, ctx.RequestAborted)
-                              || await Library.PublicOrbisAsync(connection, libraryId, area.Value, ctx.RequestAborted)))
+        if (area is null || !await Library.AccountLearnsAsync(connection, new Caller(who.Value.AccountId, mine), role, libraryId, area.Value, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;

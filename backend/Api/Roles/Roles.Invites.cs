@@ -380,6 +380,7 @@ public static partial class Roles
             expiresAt = r.Expires,
             sealedRoleKey = Base64Url.Encode(r.Sealed),
             aim = r.Aim,
+            learns = await Library.LearnsWithAsync(connection, r.Role, r.Aim, ctx.RequestAborted),
             areas = await AreasOfRoleAsync(connection, r.Role, ctx.RequestAborted),
             roles = await HeldRoleIdsAsync(connection, r.Role, ctx.RequestAborted)
         });

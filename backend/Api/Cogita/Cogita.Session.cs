@@ -366,7 +366,7 @@ public static partial class Cogita
         if (Guid.TryParse(body.LibraryId, out var library))
         {
             var libraryArea = await LibraryAreaAsync(connection, library, ctx.RequestAborted);
-            if (libraryArea is null || !await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), libraryArea.Value, Capability.Read, ctx.RequestAborted))
+            if (libraryArea is null || !await Library.CallerReadsAsync(connection, new Caller(who.Value.AccountId, mine), library, libraryArea.Value, ctx.RequestAborted))
             {
                 await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
                 return;

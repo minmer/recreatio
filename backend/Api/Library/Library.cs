@@ -100,7 +100,7 @@ public static partial class Library
         HttpContext ctx, SqlConnection connection, Guid accountId, Guid id, Capability needed)
     {
         var library = await LibraryAsync(connection, id, ctx.RequestAborted, accountId);
-        if (library is null || !await Area.MayAsync(connection, accountId, library.Value.AreaId, Capability.Read, ctx.RequestAborted))
+        if (library is null || !await CallerReadsAsync(connection, new Caller(accountId, await Workspace.RolesOfAsync(connection, accountId, ctx.RequestAborted)), id, library.Value.AreaId, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return null;
@@ -159,9 +159,13 @@ public static partial class Library
         var rows = new List<(Guid Id, Guid AreaId, int Epoch, byte[] Name, DateTimeOffset Created, DateTimeOffset Updated, int Entries, int Published, string Kind, DateTimeOffset? AreaRule)>();
         var hasRule = await HasAreaRuleAsync(connection, ctx.RequestAborted);
 
-        if (held.Count > 0)
+        /* 2026-12-30 — worlds of Orbis a class of this caller attached, in groups they do not belong to (Library.OrbisGate.cs). */
+        var orbis = await OrbisOfAsync(connection, caller, ctx.RequestAborted);
+        var also = orbis.AsGuest;
+
+        if (held.Count + also.Count > 0)
         {
-            var names = string.Join(", ", held.Select((_, i) => $"@h{i}"));
+            var names = held.Count == 0 ? "NULL" : string.Join(", ", held.Select((_, i) => $"@h{i}"));
             await using var cmd = new SqlCommand($"""
                 SELECT l.id, l.area_id, l.epoch, l.name_sealed, l.created_at,
                        COALESCE((SELECT MAX(e.updated_at) FROM app.library_entry e WHERE e.library_id = l.id), l.updated_at),
@@ -169,12 +173,13 @@ public static partial class Library
                        (SELECT COUNT(*) FROM app.library_entry e WHERE e.library_id = l.id AND e.published_at IS NOT NULL),
                        l.kind, {(hasRule ? "l.area_rule_at" : "CAST(NULL AS datetimeoffset)")}
                 FROM app.library l
-                WHERE l.area_id IN ({names})
+                WHERE (l.area_id IN ({names}) {(also.Count == 0 ? "" : $"OR (l.kind = N'{OrbisKind}' AND l.id IN ({Names(also, "o")}))")})
                   AND (l.kind <> N'notes' OR (@owner IS NOT NULL AND EXISTS (
                         SELECT 1 FROM app.area pa WHERE pa.id = l.area_id AND pa.personal_role_id IN ({(caller.AccountId is null || caller.Roles.Count == 0 ? "NULL" : string.Join(", ", caller.Roles.Select((_, i) => $"@m{i}")))}))))
                 ORDER BY l.created_at;
                 """, connection);
             for (var i = 0; i < held.Count; i++) cmd.Parameters.AddWithValue($"@h{i}", held[i]);
+            Bind(cmd, also, "o");
             cmd.Parameters.AddWithValue("@owner", (object?)caller.AccountId ?? DBNull.Value);
             if (caller.AccountId is not null) for (var i = 0; i < caller.Roles.Count; i++) cmd.Parameters.AddWithValue($"@m{i}", caller.Roles[i].Id);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
@@ -186,12 +191,8 @@ public static partial class Library
             }
         }
 
-        /* 2026-12-30 — a link: of the layers of Orbis only the ones it was made for (Library.OrbisGate.cs). */
-        if (caller.ByLinks && rows.Any(r => r.Kind == OrbisKind))
-        {
-            var orbis = await OrbisOfLinksAsync(connection, caller.RoleIds, ctx.RequestAborted);
-            rows.RemoveAll(r => r.Kind == OrbisKind && !orbis.Opens(r.Id, r.AreaId));
-        }
+        /* … and nothing of Orbis a link or a pupil was not given. */
+        rows.RemoveAll(r => r.Kind == OrbisKind && !orbis.Opens(r.Id, r.AreaId));
 
         /* Wo ich schreiben darf — je Bereich einmal gefragt, nicht je Bibliothek. */
         var writes = new Dictionary<Guid, bool>();
