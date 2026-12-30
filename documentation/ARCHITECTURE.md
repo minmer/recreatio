@@ -286,8 +286,11 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   `fileKeys: {id: key}`, and the browser asks for `/page-image/{id}?k=<key>`. A key names file, place (page or card) and reader (account,
   seat or link), covered and marked with HMAC under a secret the service makes itself (`page-files.key` in the folder of the files). It
   opens nothing by itself: each request asks `Page.OpensAsync`, the same three questions as the page, remembered for 30 seconds (each
-  remembered answer is asked afresh, never made from another remembered one). A part only for the people of an area (0133), on a public
-  page as well, gives its files keys of their own, good as long as the reader belongs to that area or leads the page.
+  remembered answer is asked afresh, never made from another remembered one). *What a page does not show to everybody it opens for* (a file
+  only parts for the people of an area name, 0133; one shown nowhere) does not go out with the page, public or not: whoever may change the
+  page gets it, and whoever a place opens for that shows it. `FrontAsync` answers for a whole page at once what it shows to everybody;
+  `ShowsToAsync` answers for one file, place and reader. Such a part gives its files keys of their own, good as long as the reader belongs
+  to that area or leads the page. Each save that can change what a page shows calls `PageFiles.Forget()`, so it holds at once.
   Whoever is removed gets no new keys at once, and the old addresses end within those 30 seconds (the browser's own cache keeps a file for
   5 minutes). A key ends by itself after 12 to 24 hours and is the same within 12 hours. Without a key the session decides (an account that
   opens the page; the operator, for a reported file). Everybody else: 404. The browser asks for new keys before they end, while the tab is
@@ -298,7 +301,7 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   when a page or a card opens for more people: fewer or other areas, the page for afterwards taken off its event or the event archived
   before the end, the area of a card made public. What is stored already stays. *Blocked after a report*: the files of
   a blocked page, and those only a blocked part shows, go to nobody (451). `Sql/diagnostics/page-files.sql` (read-only) lists public
-  places whose pictures nobody there vouches for. *Versions*: the files of sealed pages need an app or website that knows `fileKeys`
+  places whose pictures nobody there vouches for, `part-files.sql` the files of parts for a group: who would no longer see them, and which stay public. *Versions*: the files of sealed pages need an app or website that knows `fileKeys`
   (from 2026-12-30); an older installed app shows the text of a sealed page and leaves out its files until it is updated.
   Deleting a file that another page, a menu, a card or a module shows is refused (409, verdict `used`, with the pages) unless
   `?anyway=1`. Checks: `PageFileAccessChecks`, `app-page-files-check`.
