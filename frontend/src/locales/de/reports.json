@@ -119,6 +119,11 @@
     "another": "Anderen Inhalt melden"
   },
   "authorAccount": {
+    "personBlock": "Konto dieser Person sperren",
+    "personBlocked": "Das Konto dieser Person ist gesperrt.",
+    "personAsk": "Das Konto dieser Person sperren?",
+    "personNote": "Die Person erfährt nicht, dass es eine Meldung gab, nur dass das Konto gesperrt ist und wohin sie schreiben kann.",
+    "seatNote": "Es ist das Konto, mit dem dieser persönliche Link verbunden ist. Vielleicht nutzt noch jemand denselben Link: Achte darauf, dass du die richtige Person meinst.",
     "block": "Dieses Konto sperren",
     "restore": "Dieses Konto entsperren",
     "blocked": "Das Konto des Verfassers ist gesperrt.",
@@ -336,8 +341,8 @@
     "text": "Was ist passiert?",
     "placeholder": "Kurz: was die Person getan hat, wann und wo.",
     "privacy": "Die Person erfährt nichts von der Meldung. Aus welcher Gruppe ihr euch kennt, erfährt der Betreiber nur, wenn du es hier schreibst.",
-    "aboutOperator": "Eine Ausnahme: Meldungen gehen an den Betreiber der App. Geht es um den Betreiber selbst, wende dich lieber an jemand anderen, dem du vertraust, oder an die Polizei oder eine andere Behörde. Adressen und Nummern stehen auf der Seite „Schutz von Kindern“.",
-    "operator": "Eine Person lässt sich hier nicht sperren oder löschen. Lies die Meldung, tu, was nötig ist, und schließe sie dann ab. Die Person erfährt nichts davon.",
+    "aboutOperator": "Eine Ausnahme: Meldungen gehen an den Betreiber der App. Geht es um den Betreiber selbst, wende dich lieber an jemand anderen, dem du vertraust, oder an die Polizei oder eine andere Behörde. Adressen und Nummern stehen auf der Seite <children>Schutz von Kindern</children>.",
+    "operator": "Lies die Meldung und tu, was nötig ist. Hat die Person ein Konto, kannst du es unten sperren. Schließe die Meldung dann ab. Von der Meldung erfährt die Person nichts.",
     "about": "Es geht um: {name}",
     "noName": "Ein Name wurde nicht angegeben."
   }

@@ -321,8 +321,8 @@ function ReportCase({ row, ring, opRole, head, focused, onDecided }: {
             <p className="wk-report-small">{t('reports.sprawy.signedNote')}</p>
           </div>
         )}
-        {ring !== null && letter !== undefined && row.state !== 'received' && row.state !== 'rejected' && (
-          <AuthorAccount reportId={row.id} ring={ring} opRole={opRole} head={head} secret={letter?.secret ?? null} onDecided={onDecided} />
+        {ring !== null && letter !== undefined && (isHumanKind(row.itemKind) || (row.state !== 'received' && row.state !== 'rejected')) && (
+          <AuthorAccount kind={row.itemKind} reportId={row.id} ring={ring} opRole={opRole} head={head} secret={letter?.secret ?? null} onDecided={onDecided} />
         )}
         {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
       </div>

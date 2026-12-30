@@ -3,7 +3,8 @@
  *   1. every page is exactly what `scripts/legal-pages.mjs` makes of LEGAL-TEXTS.md; no `{DATA}` is left, both languages are there, one
  *      `h1`, no heading level left out, no script, every link between the pages leads somewhere — and the check sees it when not;
  *   2. the versions of the terms (`src/app/agreement/terms.json`): one after the other, each after the first announced at least 14 days before;
- *   3. the words before writing are those of section F in all three languages.
+ *   3. the words before writing are those of section F in all three languages;
+ *   4. the texts and the app call the same things by the same name: the button and the reason of a report, the page about children.
  *
  *   node scripts/app-legal-check.mjs
  */
@@ -120,3 +121,19 @@ for (const [, name, text, button] of rows) {
 /** The label of the button beside a message (`chat/ChatLog.tsx`). */
 function reportWord(chat) { return REPORT_KEY.split('.').reduce((o, k) => o?.[k], chat); }
 ok('the same text and button in three languages, and it names the button "Report" as it is called');
+
+console.log('4. the same names');
+const ofChildren = made.get('ochrona-dzieci');
+const NAMES = { pl: ['Ochrona dzieci', '„', '”'], en: ['Protection of children', '"', '"'], de: ['Schutz von Kindern', '„', '“'] };
+for (const [lang, [name, open, close]] of Object.entries(NAMES)) {
+  const words = (file) => JSON.parse(readFileSync(new URL(`../src/locales/${lang}/${file}.json`, import.meta.url), 'utf8'));
+  const { person, reason } = words('reports');
+  assert.equal(words('legal').links.children, name, `${lang}: the link`);
+  assert.equal(/<children>(.+?)<\/children>/.exec(person.aboutOperator)?.[1], name, `${lang}: the page as the report window names and links it`);
+  if (lang === 'de') continue; /* the pages are in Polish and English */
+  assert.match(ofChildren, new RegExp(`<h[12][^>]*>${name}`), `${lang}: the title of the page`);
+  const said = ofChildren.replaceAll('&quot;', '"');
+  assert.ok(said.includes(`${open}${reason.danger.label}${close}`), `${lang}: the reason "${reason.danger.label}"`);
+  assert.ok(said.includes(`<strong>${reportWord(words('chat'))}</strong>`), `${lang}: the button "${reportWord(words('chat'))}"`);
+}
+ok('the button, the reason "A child may be in danger" and the page about children are called the same in the texts and in the app');

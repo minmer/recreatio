@@ -1,14 +1,17 @@
 /**
- * 2026-12-30 — THE ACCOUNT OF THE AUTHOR, beside a report whose content is blocked: the operator blocks it, or opens it again. One quiet line;
- * nothing at all where there is no single account behind the content, or the service is older.
+ * 2026-12-30 — THE ACCOUNT OF THE AUTHOR, beside a report whose content is blocked, or the account of a reported person (there
+ * nothing has to be blocked before): the operator blocks it, or opens it again. One quiet line;
+ * nothing at all where there is no single account behind it, or the service is older.
  */
 import { useEffect, useState } from 'react';
 import type { Ring } from '../core/keys';
 import { useT } from '../core/i18n';
 import { ask, toast } from '../ui/dialogs';
+import { isHumanKind, type ReportKind } from './reportPath';
 import { authorOf, decideAuthor, said, type AuthorState, type ChainHead } from './reports';
 
-export function AuthorAccount({ reportId, ring, opRole, head, secret, onDecided }: {
+export function AuthorAccount({ kind, reportId, ring, opRole, head, secret, onDecided }: {
+  kind: ReportKind;
   reportId: string;
   ring: Ring;
   opRole: string;
@@ -31,12 +34,16 @@ export function AuthorAccount({ reportId, ring, opRole, head, secret, onDecided 
   if (author === null || author.accountId === null || (author.state === 'open' && secret === null)) return null;
   const { accountId } = author;
   const blocked = author.state === 'blocked';
+  const human = isHumanKind(kind);
+  const block = t(human ? 'reports.authorAccount.personBlock' : 'reports.authorAccount.block');
 
   const act = async () => {
     const yes = await ask({
-      title: t(blocked ? 'reports.authorAccount.askRestore' : 'reports.authorAccount.askBlock'),
-      body: t(blocked ? 'reports.authorAccount.askRestoreBody' : 'reports.authorAccount.askBlockBody'),
-      confirm: t(blocked ? 'reports.authorAccount.restore' : 'reports.authorAccount.block'),
+      title: t(blocked ? 'reports.authorAccount.askRestore' : human ? 'reports.authorAccount.personAsk' : 'reports.authorAccount.askBlock'),
+      body: blocked ? t('reports.authorAccount.askRestoreBody') : [
+        kind === 'seat' && t('reports.authorAccount.seatNote'), t('reports.authorAccount.askBlockBody'), human && t('reports.authorAccount.personNote')
+      ].filter((s) => s !== false).join(' '),
+      confirm: blocked ? t('reports.authorAccount.restore') : block,
       danger: !blocked
     });
     if (!yes) return;
@@ -56,9 +63,9 @@ export function AuthorAccount({ reportId, ring, opRole, head, secret, onDecided 
 
   return (
     <div className="wk-case-author" data-report-author={author.state}>
-      {blocked && <p className="wk-case-meta">{t('reports.authorAccount.blocked')}</p>}
+      {blocked && <p className="wk-case-meta">{t(human ? 'reports.authorAccount.personBlocked' : 'reports.authorAccount.blocked')}</p>}
       <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void act()} data-author-action={blocked ? 'restore' : 'block'}>
-        {t(blocked ? 'reports.authorAccount.restore' : 'reports.authorAccount.block')}
+        {blocked ? t('reports.authorAccount.restore') : block}
       </button>
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
     </div>

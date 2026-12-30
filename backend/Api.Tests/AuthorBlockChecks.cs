@@ -146,13 +146,13 @@ internal static class AuthorBlockChecks
             var author = await Account("author");
             var neighbour = await Account("neighbour");
 
-            async Task<(Guid Report, Guid Item, string Secret)> Report()
+            async Task<(Guid Report, Guid Item, string Secret)> Report(string kind = "message", Guid? about = null)
             {
-                var (id, item, secret) = (Guid.NewGuid(), Guid.NewGuid(), RandomNumberGenerator.GetBytes(32));
+                var (id, item, secret) = (Guid.NewGuid(), about ?? Guid.NewGuid(), RandomNumberGenerator.GetBytes(32));
                 await Sql("""
                     INSERT INTO app.report (id, item_kind, item_id, reason, state, operator_role_id, decision_sha256, receipt_sha256, received_at)
-                    VALUES (@id, N'message', @item, N'other', N'received', @role, @hash, @receipt, @now);
-                    """, ("@id", id), ("@item", item), ("@role", operatorRole), ("@hash", SHA256.HashData(secret)), ("@receipt", RandomNumberGenerator.GetBytes(32)), ("@now", now));
+                    VALUES (@id, @kind, @item, N'other', N'received', @role, @hash, @receipt, @now);
+                    """, ("@id", id), ("@kind", kind), ("@item", item), ("@role", operatorRole), ("@hash", SHA256.HashData(secret)), ("@receipt", RandomNumberGenerator.GetBytes(32)), ("@now", now));
                 reports.Add(id);
                 return (id, item, Base64Url.Encode(secret));
             }
@@ -275,7 +275,8 @@ internal static class AuthorBlockChecks
             check((await Ask("/session", null, author.Session)).Status == 401
                   && (int)(await Sql("SELECT COUNT(*) FROM app.session WHERE account_id = @id AND revoked_at IS NULL;", ("@id", author.Account)))! == 0, "every session has ended");
             var told = await Ask("/auth/login", new { loginId = author.Login, passwordKeyBase64Url = Base64Url.Encode(author.PasswordKey) });
-            check(told.Status == 403 && told.Json.GetProperty("verdict").GetString() == "account-blocked", "the right password hears that the account is blocked");
+            check(told.Status == 403 && told.Json.GetProperty("verdict").GetString() == "account-blocked" && !told.Json.GetProperty("error").GetString()!.Contains("zgłosz"),
+                "the right password hears that the account is blocked, and nothing of a report");
             check(await Login(author, right: false) == 401, "a wrong password hears nothing about it");
             check((await Ask("/session", null, neighbour.Session)).Status == 200, "nobody else is touched");
             check(await Bell() == (200, 0) && !await Woken(), "the phone hears of nothing new and is not woken; not 401, or the installed app would forget its token for good");
@@ -308,6 +309,31 @@ internal static class AuthorBlockChecks
             await Sql("UPDATE app.account SET disabled_at = NULL WHERE id = @id;", ("@id", author.Account));
 
             /* -- Whom it never meets -- */
+            /* -- A report about a person: without content that is blocked first -- */
+            var (person, _, personKey) = await Report("person", author.Person);
+            check(await State(person) == "open" && (await Decide(person, author.Account, "block", Base64Url.Encode(new byte[32]))).Status == 403
+                  && (await Decide(person, neighbour.Account, "block", personKey)).Status == 409 && (await Decide(person, author.Account, "block", personKey, other)).Status == 403
+                  && !await Disabled(author.Account), "a reported person: their account may be blocked, with the secret and the signature like the others");
+            check((await Decide(person, author.Account, "block", personKey)).Status == 200 && await Disabled(author.Account) && await State(person) == "blocked"
+                  && (await Ask("/session", null, neighbour.Session)).Status == 200, "a reported person: the account is blocked, nothing had to be blocked before");
+            await Sql("UPDATE app.report SET state = N'rejected', decided_at = @now WHERE id = @id;", ("@now", now), ("@id", person));
+            check((await Decide(person, author.Account, "restore", null)).Status == 200 && !await Disabled(author.Account) && await State(person) == "open",
+                "a reported person: opened again, also after the report is closed");
+            async Task<Guid> SeatOf(string token) => (Guid)(await Sql("SELECT id FROM app.access WHERE token_sha256 = @t;", ("@t", SHA256.HashData(Encoding.UTF8.GetBytes(token)))))!;
+            var (linked, _, linkedKey) = await Report("seat", await SeatOf(own));
+            check(await State(linked) == "open" && (await Decide(linked, author.Account, "block", linkedKey)).Status == 200 && await Refused(own)
+                  && (await Decide(linked, author.Account, "restore", null)).Status == 200 && !await Refused(own), "a reported personal link: the account it is connected with");
+            foreach (var (token, why) in new[] { (shared, "two accounts hold"), (free, "nobody's account holds"), (ofGroup, "a group holds") })
+            {
+                var (none, _, noKey) = await Report("seat", await SeatOf(token));
+                check(await State(none) == "none" && (await Decide(none, author.Account, "block", noKey)).Status == 409, $"a personal link that {why}: no account to block");
+            }
+            foreach (var (role, account, why) in new[] { (chief.Person, chief.Account, "the operator"), (second.Person, second.Account, "another account with the operator's role"), (operatorRole, chief.Account, "a group") })
+            {
+                var (never, _, neverKey) = await Report("person", role);
+                check(await State(never) == "none" && (await Decide(never, account, "block", neverKey)).Status == 409 && !await Disabled(account), $"a report about {why}: no account to block");
+            }
+
             var (two, thing, key2) = await Report();
             await Content(two, thing, "block", key2);
             await By(two, chief.Person);
@@ -327,8 +353,8 @@ internal static class AuthorBlockChecks
             /* -- The chain holds -- */
             var (_, ledger) = await Ask("/workspace/reports/ledger", null, chief.Session);
             var steps = ledger.GetProperty("entries").EnumerateArray().Where(e => e.GetProperty("sequence").GetInt64() > startedAt).OrderBy(e => e.GetProperty("sequence").GetInt64()).ToList();
-            check(steps.Count == 4 && string.Join(",", steps.Select(e => $"{e.GetProperty("itemKind").GetString()}:{e.GetProperty("action").GetString()}")) == "message:block,account:block,account:restore,message:block"
-                  && steps.Skip(1).Zip(steps).All(p => p.First.GetProperty("previousHash").GetString() == p.Second.GetProperty("entryHash").GetString()), "four steps, each hangs on the one before; what was refused left none");
+            check(steps.Count == 8 && string.Join(",", steps.Select(e => $"{e.GetProperty("itemKind").GetString()}:{e.GetProperty("action").GetString()}")) == "message:block,account:block,account:restore,account:block,account:restore,account:block,account:restore,message:block"
+                  && steps.Skip(1).Zip(steps).All(p => p.First.GetProperty("previousHash").GetString() == p.Second.GetProperty("entryHash").GetString()), "eight steps, each hangs on the one before; what was refused left none");
             Console.WriteLine($"AuthorBlockChecks: {count} checks passed (with database).");
         }
         finally

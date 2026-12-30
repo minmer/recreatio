@@ -5,8 +5,9 @@ using Microsoft.Data.SqlClient;
 namespace Api;
 
 /// <summary>
-/// 2026-12-30 — THE ACCOUNT OF WHOEVER WROTE A BLOCKED CONTENT. Beside a report whose content is blocked the operator may block the account
-/// it was written with, and take that back. It is a decision like the others: signed by the operator's role, a step of the same chain
+/// 2026-12-30 — THE ACCOUNT OF WHOEVER WROTE A BLOCKED CONTENT, OR OF A REPORTED PERSON. Beside a report whose content is blocked the operator
+/// may block the account it was written with, and take that back; beside a report about a person or a personal link, the account of that person:
+/// there is no content that would have to be blocked first. It is a decision like the others: signed by the operator's role, a step of the same chain
 /// (<c>item_kind = 'account'</c>), in the same transaction as its effect.
 ///
 /// <code>
@@ -15,7 +16,7 @@ namespace Api;
 ///             account (Seat.Blocked.cs; reading with it goes on)
 ///   restore   the same account as before, with everything in it; they sign in again
 ///   never     an account that holds the operator's role, or the one that asks
-///   nobody    content without an account behind it, or with more than one: then there is nothing to block here
+///   nobody    content or a person without an account, or with more than one: then there is nothing to block here
 /// </code>
 /// </summary>
 public static partial class Reports
@@ -25,8 +26,8 @@ public static partial class Reports
     private sealed record AuthorAccount(Guid Account, bool Blocked, bool ByOperator);
 
     /// <summary>
-    /// The one account behind the content of this report: the one a step of the chain already names, else the one that holds the author's
-    /// role. A role of a group, or a person in several accounts, names nobody.
+    /// The one account this report leads to: the one a step of the chain already names, else the one that holds the role of the content's
+    /// author, the reported person, or whoever holds the reported personal link. A role of a group, or a person in several accounts, names nobody.
     /// </summary>
     private static async Task<AuthorAccount?> AuthorOfAsync(SqlConnection connection, SqlTransaction? tx, Guid report, CancellationToken ct)
     {
@@ -35,14 +36,19 @@ public static partial class Reports
                 WHERE report_id = @report AND item_kind = N'account' ORDER BY sequence DESC);
             IF @account IS NULL
             BEGIN
-                DECLARE @role uniqueidentifier = (SELECT TOP 1 t.author_role_id FROM app.report r
+                DECLARE @start TABLE (id uniqueidentifier NOT NULL);
+                INSERT INTO @start
+                    SELECT TOP 1 t.author_role_id FROM app.report r
                     JOIN app.takedown t ON t.item_kind = r.item_kind AND t.item_id = r.item_id
                          AND ((t.item_at IS NULL AND r.item_at IS NULL) OR t.item_at = r.item_at)
-                    JOIN app.role w ON w.id = t.author_role_id AND w.kind IN (N'person', N'account')
-                    WHERE r.id = @report);
+                    WHERE r.id = @report AND t.author_role_id IS NOT NULL;
+                INSERT INTO @start SELECT r.item_id FROM app.report r WHERE r.id = @report AND r.item_kind = N'person';
+                INSERT INTO @start SELECT h.role_id FROM app.report r
+                    JOIN app.access_holder h ON h.access_id = r.item_id AND (h.until IS NULL OR h.until > SYSDATETIMEOFFSET())
+                    WHERE r.id = @report AND r.item_kind = N'seat';
                 DECLARE @found TABLE (id uniqueidentifier NOT NULL);
                 WITH up (id, depth) AS (
-                    SELECT @role, 0 WHERE @role IS NOT NULL
+                    SELECT w.id, 0 FROM @start s JOIN app.role w ON w.id = s.id AND w.kind IN (N'person', N'account')
                     UNION ALL
                     SELECT e.from_role_id, up.depth + 1 FROM up
                     JOIN app.role_edge e ON e.to_role_id = up.id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
@@ -113,18 +119,18 @@ public static partial class Reports
         await using (var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct))
         {
             byte[]? decision = null;
-            string? state = null;
-            await using (var cmd = new SqlCommand("SELECT state, decision_sha256 FROM app.report WITH (UPDLOCK) WHERE id = @id;", connection, tx))
+            string? state = null, kind = null;
+            await using (var cmd = new SqlCommand("SELECT state, decision_sha256, item_kind FROM app.report WITH (UPDLOCK) WHERE id = @id;", connection, tx))
             {
                 cmd.Parameters.AddWithValue("@id", id);
                 await using var reader = await cmd.ExecuteReaderAsync(ct);
-                if (await reader.ReadAsync(ct)) { state = reader.GetString(0); decision = (byte[])reader[1]; }
+                if (await reader.ReadAsync(ct)) { state = reader.GetString(0); decision = (byte[])reader[1]; kind = reader.GetString(2); }
             }
             if (decision is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Nie ma takiego zgłoszenia."); return; }
             if (body.Action == "block")
             {
                 if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(secret), decision)) { await Fail(ctx, StatusCodes.Status403Forbidden, "Ta decyzja nie pasuje do zgłoszenia."); return; }
-                if (state is not ("blocked" or "objected" or "deleted")) { await Fail(ctx, StatusCodes.Status409Conflict, "Najpierw zablokuj treść."); return; }
+                if (!IsHuman(kind!) && state is not ("blocked" or "objected" or "deleted")) { await Fail(ctx, StatusCodes.Status409Conflict, "Najpierw zablokuj treść."); return; }
             }
 
             /* Read again where nobody else can change it: the lock of the chain comes first, then the account. */
@@ -165,10 +171,11 @@ public static partial class Reports
         await ctx.Response.WriteAsJsonAsync(new { state = body.Action == "block" ? "blocked" : "open", head = await HeadAsync(connection, null, ct) });
     }
 
-    /// <summary>What somebody reads who signs in to a blocked account with the right password: that it is blocked, and whom to write to.</summary>
+    /// <summary>What somebody reads who signs in to a blocked account with the right password: that it is blocked, and whom to write to. That
+    /// there was a report is not said: whoever reports a person is promised that the person does not hear of it.</summary>
     internal static Task AccountBlockedAsync(HttpContext ctx)
     {
         ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-        return ctx.Response.WriteAsJsonAsync(new { error = "To konto jest zablokowane po zgłoszeniu. Napisz na kontakt@recreatio.pl, jeśli się z tym nie zgadzasz.", verdict = "account-blocked" });
+        return ctx.Response.WriteAsJsonAsync(new { error = "To konto jest zablokowane. Napisz na kontakt@recreatio.pl, jeśli się z tym nie zgadzasz.", verdict = "account-blocked" });
     }
 }
