@@ -6,10 +6,10 @@ import { adoptHere, learnedHere } from './learner';
 import { adoptDocs, goalsHere } from './learnerDoc';
 import { VISIT } from './place';
 
-/** How many answers and wins, in how many worlds; `goals`: goals were chosen. The place on the map alone is nothing to ask about. */
+/** How many answers, in how many worlds (a win comes with its answers and is not counted beside them); `goals`: goals were chosen. The place on the map alone is nothing to ask about. */
 export async function visitLeft(): Promise<{ readonly answers: number; readonly worlds: number; readonly goals: boolean }> {
   const here = await learnedHere(VISIT);
-  return { answers: here.reduce((n, one) => n + one.answers + one.wins + one.carried, 0), worlds: here.length, goals: await goalsHere(VISIT) };
+  return { answers: here.reduce((n, one) => n + one.answers + one.carried, 0), worlds: here.length, goals: await goalsHere(VISIT) };
 }
 
 /** TAKE IT ALONG. The tab is emptied only when all of it lies sealed for this learner; `false`: it is still here. */

@@ -54,7 +54,7 @@ export function BasesTool({ ctx }: { ctx: Ctx }) {
         )}
         {picking ? <PickBase ctx={ctx} /> : (
           <div className="wk-actions">
-            <button type="button" className={bases.length === 0 ? 'wk-btn wk-btn-small' : 'wk-btn wk-btn-line wk-btn-small'} disabled={ctx.busy} data-course-new=""
+            <button type="button" className={bases.length + worlds.length === 0 ? 'wk-btn wk-btn-small' : 'wk-btn wk-btn-line wk-btn-small'} disabled={ctx.busy} data-course-new=""
               onClick={() => void ctx.run(t('areasKind.check.makingBase'), t('areasKind.check.baseReady'), (held) => makeBase(ctx, held))}>
               {bases.length === 0 ? t('areasKind.check.makeBase') : t('areasKind.course.makeNew')}
             </button>

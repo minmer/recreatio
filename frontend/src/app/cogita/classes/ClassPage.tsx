@@ -743,7 +743,7 @@ function ClassLead({ where: at, title, who }: { where: Where; title: string; who
     <div className="cl-learn" data-class-lead="">
       <header className="cl-learn-head">
         <h1 className="wk-h1">{title}</h1>
-        <p className="wk-lede">{t('cogitaClass.page.youLead')}</p>
+        <p className="wk-lede">{t(onlyWorlds ? 'cogitaClass.page.youLeadWorlds' : 'cogitaClass.page.youLead')}</p>
         {!onlyWorlds && <nav className="cl-learn-links wk-actions" aria-label={t('cogitaClass.page.more')}>
           {/* 2026-11-26 — geführt wird auf der Weltkarte der Nauka (dort „Na żywo"); diese Seite zeigt die Karte der Klasse nur. */}
           {view !== null && <a className="wk-btn" href={viewPath('learn', where.libraryId, 'swiat', view)} data-class-lead-world=""><Icon name="map" />{t('cogitaWorld.screen.leadThere')}</a>}
