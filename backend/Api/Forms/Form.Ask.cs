@@ -140,6 +140,9 @@ public static partial class Form
         });
     }
 
+    /// <summary>0170 — a submission that is a request to be let into this group: asked inside its transaction whether anybody is left to read it.</summary>
+    private const string AskedArea = "ask-area";
+
     public sealed record AskRequest(string? RoleId, IReadOnlyList<ValueIn>? Values);
 
     /// <summary>
@@ -208,6 +211,7 @@ public static partial class Form
         }
 
         /* No seat, no receipt, no base: the request hangs on the person and on nothing else. */
+        ctx.Items[AskedArea] = id;
         await SubmitAsync(ctx, db, push, formId, new SubmitRequest(values, null, null, body.RoleId, null));
     }
 

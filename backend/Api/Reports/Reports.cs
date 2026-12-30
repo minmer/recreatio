@@ -107,11 +107,15 @@ public static partial class Reports
         await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
         if (!await reader.ReadAsync(ctx.RequestAborted)) { await Fail(ctx, StatusCodes.Status503ServiceUnavailable, "Zgłoszenia nie są jeszcze włączone."); return; }
 
+        var (wrap, sign) = ((byte[])reader[0], (byte[])reader[1]);
+        await reader.CloseAsync();
         await ctx.Response.WriteAsJsonAsync(new
         {
             roleId = Ids.ToText(role.Value),
-            wrapPublicKey = Base64Url.Encode((byte[])reader[0]),
-            signPublicKey = Base64Url.Encode((byte[])reader[1])
+            wrapPublicKey = Base64Url.Encode(wrap),
+            signPublicKey = Base64Url.Encode(sign),
+            /* 0170 — may a person be reported here, and is there the reason "a child may be in danger"? */
+            persons = await Schema.ContactRulesAsync(connection, ctx.RequestAborted)
         });
     }
 
@@ -214,7 +218,7 @@ public static partial class Reports
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nie wiadomo, co zgłaszasz.");
             return;
         }
-        if (body.Reason is not ("data" or "illegal" or "other"))
+        if (body.Reason is not ("data" or "illegal" or "other" or "danger"))
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Wybierz, czego dotyczy zgłoszenie.");
             return;
@@ -240,6 +244,12 @@ public static partial class Reports
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        /* 0170 — before it the table takes neither. The app does not offer them then. */
+        if ((body.Reason == "danger" || IsHuman(body.ItemKind!)) && !await Schema.ContactRulesAsync(connection, ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, body.Reason == "danger" ? "Wybierz, czego dotyczy zgłoszenie." : "Nie wiadomo, co zgłaszasz.");
+            return;
+        }
         var operatorRole = await OperatorRoleAsync(connection, config, ctx.RequestAborted);
         if (operatorRole is null || !Guid.TryParse(body.OperatorRoleId, out var sealedFor) || sealedFor != operatorRole.Value)
         {
@@ -269,7 +279,7 @@ public static partial class Reports
             cmd.Parameters.AddWithValue("@kind", item.Kind);
             cmd.Parameters.AddWithValue("@item", itemId);
             cmd.Parameters.AddWithValue("@at", body.ItemAt is long at ? DateTimeOffset.FromUnixTimeSeconds(at) : DBNull.Value);
-            cmd.Parameters.AddWithValue("@path", (object?)(item.Path ?? Trimmed(body.Path, 400)) ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@path", (object?)(item.Path ?? (IsHuman(item.Kind) ? null : Trimmed(body.Path, 400))) ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@area", item.AreaId is null ? DBNull.Value : item.AreaId.Value);
             cmd.Parameters.AddWithValue("@controller", controller is null ? DBNull.Value : controller.Id);
             cmd.Parameters.AddWithValue("@reason", body.Reason);

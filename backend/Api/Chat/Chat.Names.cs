@@ -53,6 +53,9 @@ public static partial class Chat
             return;
         }
 
+        /* 0170 — a name in the area of a conversation between two people is a line of text for the other one. */
+        await ContactRules.GuardAsync(connection, who.Value.AccountId, id, ctx.RequestAborted);
+
         await WriteNameAsync(connection, null, id, roleId, name, body.Epoch, byRole, DateTimeOffset.UtcNow, ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), roleId = Ids.ToText(roleId), named = true });

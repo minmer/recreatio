@@ -284,6 +284,7 @@ public static partial class Notify
         if (mine.Count > 0)
         {
             var names = string.Join(", ", mine.Select((_, i) => $"@r{i}"));
+            var ruled = await ContactRules.HiddenSeatsAsync(connection, account, ct);
             await using var cmd = new SqlCommand($"""
                 SELECT c.id, a.name, c.kind,
                        (SELECT COUNT(*) FROM app.chat_message m
@@ -307,7 +308,9 @@ public static partial class Notify
                       AND capability IN (N'read', N'write', N'admin')
                       AND subject_role_id IN ({names}))
                   /* §14.3 — eine für sich gelöschte Rozmowa ohne Neues meldet sich nicht. */
-                  AND {ChatHidden.ChatShown("c", "@account")};
+                  AND {ChatHidden.ChatShown("c", "@account")}
+                  /* 0170 — nor one with a person I made a rule against. */
+                  AND {ContactRules.SeatShown("c", ruled)};
                 """, connection);
             cmd.Parameters.AddWithValue("@account", account);
             cmd.Parameters.AddWithValue("@now", now);

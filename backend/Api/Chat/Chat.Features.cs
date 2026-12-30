@@ -54,6 +54,10 @@ public static partial class Chat
             await ModeratesAsync(c, chat, mine, ctx.RequestAborted));
     }
 
+    /// <summary>0170 — the same question for whoever acts here, an account or a personal link (see <c>RuledAsync</c> in Chat.Messages.cs).</summary>
+    private static async Task<bool> RuledAsync(HttpContext ctx, Db db, SqlConnection c, SqlTransaction? tx, Actor actor) =>
+        await RuledAsync(ctx, c, tx, actor.Chat, actor.Seat ? (await Auth.WhoAsync(ctx, db))?.AccountId : actor.Principal, actor.Seat ? actor.Principal : null);
+
     private static async Task<bool> SeatMayPostAsync(HttpContext ctx, SqlConnection connection, ChatRow chat)
     {
         if (await SeatWritesHereAsync(connection, chat, ctx.RequestAborted)) return true;
@@ -269,8 +273,16 @@ public static partial class Chat
                 rows.Add((r.GetGuid(0), r.GetBoolean(1), r.IsDBNull(2) ? null : r.GetDateTimeOffset(2), r.IsDBNull(3) ? null : r.GetDateTimeOffset(3)));
         }
         var result = new List<object>();
-        foreach (var row in rows)
+        /*
+         * 0170 — between two people with a rule nobody sees any more when the other one is there: it stops where the rule began, in both
+         * directions, and looks as if they were away. In a group everything goes on.
+         */
+        var stands = actor.Chat.Kind is "direct" or "seat"
+            ? await ContactRules.StandsAsync(c, null, [actor.Principal], [.. rows.Select(r => (IReadOnlyCollection<Guid>)[r.Principal])], ctx.RequestAborted)
+            : new ContactRules.Standing[rows.Count];
+        foreach (var (raw, stands1) in rows.Zip(stands))
         {
+            var row = stands1.Since is { } since ? raw with { At = Before(raw.At, since), Online = Before(raw.Online, since) } : raw;
             var prefs = await PreferencesOfAsync(c, row.Principal, actor.Chat.Id, ctx.RequestAborted)
                 ?? await PreferencesOfAsync(c, row.Principal, Guid.Empty, ctx.RequestAborted) ?? new();
             if (!prefs.ReadReceipts && !prefs.ShareAvailability && !prefs.ShareOnline) continue;
@@ -296,6 +308,22 @@ public static partial class Chat
         }
         return result;
     }
+    private static DateTimeOffset? Before(DateTimeOffset? at, DateTimeOffset since) => at > since ? since : at;
+
+    /// <summary>How many others type here right now - without anybody a rule stands with (0170).</summary>
+    private static async Task<int> TypingCountAsync(SqlConnection c, Actor actor, CancellationToken ct)
+    {
+        var others = new List<IReadOnlyCollection<Guid>>();
+        await using (var cmd = new SqlCommand("SELECT principal_id FROM app.chat_presence WHERE chat_id = @id AND principal_id <> @p AND typing_until > SYSDATETIMEOFFSET();", c))
+        {
+            cmd.Parameters.AddWithValue("@id", actor.Chat.Id); cmd.Parameters.AddWithValue("@p", actor.Principal);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct)) others.Add([r.GetGuid(0)]);
+        }
+        if (others.Count == 0 || actor.Chat.Kind is not ("direct" or "seat")) return others.Count;
+        return (await ContactRules.StandsAsync(c, null, [actor.Principal], others, ct)).Count(s => !s.Any);
+    }
+
     private static async Task FeaturesAsync(HttpContext ctx, Db db, Guid id)
     {
         await using var c = await db.OpenAsync(ctx.RequestAborted);
@@ -314,12 +342,10 @@ public static partial class Chat
             await using var r = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
             while (await r.ReadAsync(ctx.RequestAborted)) marks.Add(new { messageId = Ids.ToText(r.GetGuid(0)), mine = r.GetGuid(1) == actor.Principal, kind = r.GetString(2), value = r.GetString(3) });
         }
-        await using var typing = new SqlCommand("SELECT COUNT(*) FROM app.chat_presence WHERE chat_id = @id AND principal_id <> @p AND typing_until > SYSDATETIMEOFFSET();", c);
-        typing.Parameters.AddWithValue("@id", id); typing.Parameters.AddWithValue("@p", actor.Principal);
         await ctx.Response.WriteAsJsonAsync(new { common, settings = own, effective = own ?? common,
             receipts = await ReceiptsAsync(ctx, c, actor), lastMessageAt = actor.Chat.LastMessageAt,
             canWrite = actor.Writes, postingPolicy = actor.Chat.PostingPolicy, marks,
-            typing = (int)(await typing.ExecuteScalarAsync(ctx.RequestAborted))! });
+            typing = await TypingCountAsync(c, actor, ctx.RequestAborted) });
     }
     public sealed record MarkRequest(Guid MessageId, string Kind, string? Value);
     private static async Task MarkAsync(HttpContext ctx, Db db, Guid id, MarkRequest body)
@@ -330,6 +356,14 @@ public static partial class Chat
         { await Fail(ctx, 400, "Nieprawidłowe oznaczenie."); return; }
         if (body.Kind == "pin" && !actor.Moderates) { await Fail(ctx, 403, "Przypina prowadzący rozmowę."); return; }
         await using var tx = (SqlTransaction)await c.BeginTransactionAsync(ctx.RequestAborted);
+        /* 0170 — a reaction is an answer; my star is only mine, and taking a reaction back stays possible. A message that is not there
+           is answered as always: otherwise trying it out would tell that there is a rule. */
+        if (body.Kind == "reaction" && body.Value is not null)
+        {
+            await using var there = new SqlCommand("SELECT COUNT(*) FROM app.chat_message WHERE id = @m AND chat_id = @id AND schedule_state = N'sent' AND deleted_at IS NULL;", c, tx);
+            there.Parameters.AddWithValue("@m", body.MessageId); there.Parameters.AddWithValue("@id", id);
+            if ((int)(await there.ExecuteScalarAsync(ctx.RequestAborted))! > 0 && await RuledAsync(ctx, db, c, tx, actor)) return;
+        }
         await using var cmd = new SqlCommand("""
             IF EXISTS (SELECT 1 FROM app.chat_message WHERE id = @m AND chat_id = @id AND schedule_state = N'sent' AND deleted_at IS NULL)
             BEGIN

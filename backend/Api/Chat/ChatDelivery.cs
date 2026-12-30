@@ -18,6 +18,8 @@ public sealed class ChatDelivery(Db db, Push push, ILogger<ChatDelivery> logger)
         await using var c = await db.OpenAsync(ct);
         var ready = await OnlineReadyAsync(c, ct);
         await using var tx = (SqlTransaction)await c.BeginTransactionAsync(ct);
+        /* 0170 — written before a rule came between the two, due after it: it does not go out. */
+        await RefuseRuledAsync(c, tx, ready, ct);
         /* 0080 — im Kanał schreibt nur, wer im Bereich schreibt; dabei ist ein Platz, wie ChatRules.SeatOfChat sagt. */
         await using var cmd = new SqlCommand($"""
             DECLARE @now datetimeoffset(7) = SYSDATETIMEOFFSET();
@@ -58,6 +60,48 @@ public sealed class ChatDelivery(Db db, Push push, ILogger<ChatDelivery> logger)
         foreach (var chatId in sent) push.Chat(chatId, null);
     }
 
+    /// <summary>
+    /// 0170 — the due messages of conversations between two people (and with a personal link) that a rule stands in front of become
+    /// "not sent", like those whose writer no longer may. Asked for each of them: few are due at the same moment.
+    /// </summary>
+    private static async Task RefuseRuledAsync(SqlConnection c, SqlTransaction tx, List<Guid> ready, CancellationToken ct)
+    {
+        if (!await Schema.ContactRulesAsync(c, ct, tx)) return;
+        var due = new List<(Guid Id, string Kind, Guid Area, string? Pair, Guid? Seat, Guid? Role, Guid? Person, Guid? BySeat)>();
+        await using (var cmd = new SqlCommand($"""
+            SELECT m.id, c.kind, c.area_id, c.pair_key, c.seat_id, m.author_role_id, m.author_person_id, m.author_access_id
+              FROM app.chat_message m JOIN app.chat c ON c.id = m.chat_id
+             WHERE m.schedule_state = N'pending' AND c.kind IN (N'direct', N'seat')
+               AND (m.scheduled_at <= SYSDATETIMEOFFSET() OR m.id IN ({ReadyList(ready.Count)}));
+            """, c, tx))
+        {
+            for (var i = 0; i < ready.Count; i++) cmd.Parameters.AddWithValue($"@ready{i}", ready[i]);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            Guid? At(int i) => r.IsDBNull(i) ? null : r.GetGuid(i);
+            while (await r.ReadAsync(ct))
+                due.Add((r.GetGuid(0), r.GetString(1), r.GetGuid(2), r.IsDBNull(3) ? null : r.GetString(3), At(4), At(5), At(6), At(7)));
+        }
+        foreach (var one in due)
+        {
+            /* Who wrote it: the person who spoke, else the role - the account behind it. */
+            var writer = (one.Person ?? one.Role) is { } role ? await ContactRules.PersonBehindAsync(c, tx, role, ct) : null;
+            var standing = one switch
+            {
+                { Kind: "direct" } when writer is { } me => await ContactRules.PairAsync(c, tx, one.Pair, me, ct, hold: true),
+                { BySeat: { } seat } => await ContactRules.SeatAsync(c, tx, seat, null, one.Area, ct, hold: true),
+                { Seat: { } seat } when writer is { } leader => await ContactRules.LeaderAsync(c, tx, leader, seat, ct, hold: true),
+                _ => default
+            };
+            if (!standing.Any) continue;
+            await using var fail = new SqlCommand("""
+                UPDATE app.chat_message SET schedule_state = N'failed', created_at = SYSDATETIMEOFFSET(), changed_at = SYSDATETIMEOFFSET(), wait_online_from = NULL
+                 WHERE id = @id AND schedule_state = N'pending';
+                """, c, tx);
+            fail.Parameters.AddWithValue("@id", one.Id);
+            await fail.ExecuteNonQueryAsync(ct);
+        }
+    }
+
     private static string ReadyList(int count) => count == 0 ? "NULL" : string.Join(",", Enumerable.Range(0, count).Select(i => $"@ready{i}"));
 
     /// <summary>
@@ -87,6 +131,8 @@ public sealed class ChatDelivery(Db db, Push push, ILogger<ChatDelivery> logger)
         foreach (var (message, chat, principal) in waiting)
         {
             if (ready.Contains(message)) continue;
+            /* 0170 — whether somebody I have a rule with is in the app must not show in when a message fails. */
+            if (await ContactRules.StandsWithSenderAsync(c, message, principal, ct)) continue;
             if (!shares.TryGetValue((principal, chat), out var yes))
                 shares[(principal, chat)] = yes = await Chat.SharesOnlineAsync(c, principal, chat, ct);
             if (yes) ready.Add(message);
