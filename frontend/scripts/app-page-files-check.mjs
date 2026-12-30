@@ -27,6 +27,7 @@ export { eventImageUrl } from '${app}events/events';
 export { rememberOpened } from '${app}pages/openedFiles';
 export { loadPage, saveParts } from '${app}pages/page';
 export { loadSite } from '${app}pages/site';
+export { filesIn, namesAround } from '${app}pages/fileNames';
 export { loadPageImages, uploadPageFile, usesOf, deletePageImage } from '${app}pages/pageImages';
 export { loadPublicProfile } from '${app}areas/profile';
 `);
@@ -56,7 +57,7 @@ const base = m.fileUrl(A).split('/page-image/')[0];
 check('a file without a key: the plain address', m.imageUrl(`page-image:${A}`), `${base}/page-image/${A}`);
 answer = () => ({ path: 'club', aliasOf: null, title: 'T', lead: null, parts: [], fileKeys: { [A]: key('one') } });
 await m.loadPage('club', ['seat'], ['proof']);
-check('the page is asked with keys=1, seat and link', new URL(asked.at(-1)).search, '?keys=1&seats=seat&links=proof');
+check('the page is asked with keys=1 and short=1, seat and link', new URL(asked.at(-1)).search, '?keys=1&short=1&seats=seat&links=proof');
 check('its key stands in the address of the picture', m.imageUrl(`page-image:${A}`), `${base}/page-image/${A}?k=${key('one')}`);
 check('written in capitals: the same file', m.imageUrl(`page-image:${A.toUpperCase()}`).endsWith(`?k=${key('one')}`), true);
 check('a card asks the same place', m.eventImageUrl(A), `${base}/page-image/${A}?k=${key('one')}`);
@@ -65,7 +66,7 @@ check('an address from elsewhere is left alone', m.imageUrl('https://example.org
 check('the id in an address', [m.fileIdOf(m.fileUrl(A)), m.fileIdOf(`https://example.org/page-image/${A}`), m.fileIdOf(`${base}/page/x`)], [A, null, null]);
 answer = () => ({ path: '', aliasOf: null, title: 'T', lead: null, parts: [], fileKeys: null });
 await m.loadSite('club.example');
-check('a domain of its own asks with keys=1, too', new URL(asked.at(-1)).searchParams.get('keys'), '1');
+check('a domain of its own asks with both, too', ['keys', 'short'].map((one) => new URL(asked.at(-1)).searchParams.get(one)), ['1', '1']);
 
 /* -- The editor and cards -- */
 answer = () => ({ images: [], fileKeys: { [B]: key('list') } });
@@ -85,6 +86,7 @@ check('the card of a group brings one', m.eventImageUrl(B).endsWith(`?k=${key('c
 /* -- Before a key ends -- */
 check('a key ends after the last window it names', m.endOfKey(key('x', 10), 9 * 12 * HOUR + HOUR), 11 * 12 * HOUR);
 check('a clock that does not agree with it: twelve hours from the moment it came', [m.endOfKey(key('x', 10), 5 * HOUR), m.endOfKey(key('x', 10), 900 * HOUR)], [17 * HOUR, 912 * HOUR]);
+check('a short key: an hour is its window; one for another program: five minutes', [m.endOfKey('s10.x', 9 * HOUR + 1), m.endOfKey('s10.x', 900 * HOUR), m.endOfKey('o10.x', 9.5 * HOUR / 12)], [11 * HOUR, 901 * HOUR, 11 * HOUR / 12]);
 check('something else ends at once', [m.endOfKey('', 5), m.endOfKey('abc.def', 5)], [0, 0]);
 let count = asked.length;
 await m.renewFileKeys();
@@ -107,6 +109,26 @@ check('… and not again within a minute', asked.length - count, 1);
 answer = () => ({ status: 403, body: { error: 'no', verdict: 'noaccess' } });
 await m.renewFileKeys(later + 61 * 1000, A);
 check('refused: nothing breaks, the key stays', [asked.length - count, keyIn(m.freshFileUrl(A))], [2, key('three', windowNow + 3)]);
+
+/* -- A short key: the open page asks again within its hour -- */
+const hourNow = Math.floor(Date.now() / HOUR), F = '01a15629-8c30-764d-88ad-8cfee5e4f6de';
+answer = () => ({ path: 'short', aliasOf: null, title: 'T', lead: null, parts: [], fileKeys: { [F]: `s${hourNow + 1}.one` } });
+await m.loadPage('short', ['seat']);
+const toShort = () => asked.filter((one) => one.includes('/page/short')).length;
+const began = toShort(), until = (hourNow + 2) * HOUR;
+await m.renewFileKeys(until - 45 * 60 * 1000);
+check('a short key with 45 minutes left: nothing is asked', toShort() - began, 0);
+answer = () => ({ fileKeys: { [F]: `s${hourNow + 2}.two` } });
+await m.renewFileKeys(until - 39 * 60 * 1000);
+check('… with 39 minutes left: the page is asked for a new one', [toShort() - began, keyIn(m.freshFileUrl(F))], [1, `s${hourNow + 2}.two`]);
+
+/* -- What a sealed page tells -- */
+check('files in a content: named, by an address, in a text inside a text, each once', m.filesIn({ a: `page-image:${A}`, b: JSON.stringify({ c: `x/page-image/${B.toUpperCase()}?k=1` }) }, `page-image:${A}`), [A, B]);
+const around = (raw, open) => m.namesAround({ path: 'p', ...raw }, { path: 'p', ...open });
+check('around the parts: what stands there, and nothing where nothing stands', around({ theme: 'e', menu: { from: 'p', items: 'e' } }, { theme: `page-image:${A}`, menu: { from: 'p', items: [{ image: `page-image:${B}` }] } }),
+  { look: [A], logic: [], subject: [], menu: [B] });
+check('… what did not open is not told; the menu of another page is not its own', [around({ theme: 'e', menu: { from: 'p', items: 'e' } }, { theme: null, menu: { from: 'p', items: [] } }), around({ menu: { from: 'q', items: [{ image: `page-image:${B}` }] } }, { menu: { from: 'q', items: [{ image: `page-image:${B}` }] } })],
+  [{ logic: [], subject: [] }, { look: [], logic: [], subject: [], menu: [] }]);
 
 /* -- A device whose clock is two days ahead, or a year behind -- */
 const realNow = Date.now;
@@ -159,6 +181,33 @@ const refused = await m.deletePageImage(A).then(() => null, (e) => e);
 check('refused, and it says where', m.usesOf(refused), { pages: ['choir'], cards: 1, others: 2 });
 check('another refusal is another refusal', m.usesOf(new Error('x')), null);
 check('all the same, when the person says so', await m.deletePageImage(A, true), { deleted: true });
+
+/* -- In the phone app a document opens in another program: its address is asked for at the tap -- */
+await writeFile(join(work, 'phone.ts'), `export * from '${app}pages/fileKeys';`);
+await build({
+  entryPoints: [join(work, 'phone.ts')], bundle: true, format: 'esm', platform: 'node', outfile: join(work, 'phone.mjs'),
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: 'https://service.example' }) }, logLevel: 'error',
+  plugins: [{ name: 'phone', setup: (b) => { b.onLoad({ filter: /core[\\/]platform\.ts$/ }, () => ({ contents: 'export const native = true; export const vault = {};', loader: 'ts' })); } }]
+});
+const heard = {};
+globalThis.Element = class {};
+globalThis.document = { querySelectorAll: () => [], addEventListener: (name, run) => { heard[name] = run; }, visibilityState: 'visible' };
+await import(pathToFileURL(join(work, 'phone.mjs')).href);
+const link = new class extends globalThis.Element {
+  href = `${base}/page-image/${A}?k=here`; opened = [];
+  closest() { return this; } getAttribute() { return this.href; } setAttribute(_, to) { this.href = to; }
+  click() { const e = { type: 'click', target: this, stopped: false, preventDefault() { this.stopped = true; }, stopPropagation() {} }; heard.click(e); if (!e.stopped) this.opened.push(this.href); }
+}();
+answer = () => ({ key: 'o7.short' });
+link.click();
+check('the tap waits for the address', link.opened, []);
+await new Promise((done) => setTimeout(done, 20));
+check('… and then opens once, with the key of a few minutes', [link.opened, asked.at(-1)], [[`${base}/page-image/${A}?k=o7.short`], `${base}/page-image/${A}/outside`]);
+answer = () => ({ status: 404, body: {} });
+link.opened = []; link.href = `${base}/page-image/${A}`;
+link.click();
+await new Promise((done) => setTimeout(done, 20));
+check('an older service, or nobody signed in: it opens as before', link.opened, [`${base}/page-image/${A}`]);
 
 await rm(work, { recursive: true, force: true });
 console.log(`page files: ${done - failed}/${done} ok`);
