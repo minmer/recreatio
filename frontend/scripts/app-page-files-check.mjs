@@ -4,7 +4,7 @@
  */
 import { useLocale } from './i18n-node.mjs';
 import { build } from 'esbuild';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -181,6 +181,42 @@ const refused = await m.deletePageImage(A).then(() => null, (e) => e);
 check('refused, and it says where', m.usesOf(refused), { pages: ['choir'], cards: 1, others: 2 });
 check('another refusal is another refusal', m.usesOf(new Error('x')), null);
 check('all the same, when the person says so', await m.deletePageImage(A, true), { deleted: true });
+
+/* -- Every save of a sealed page sends which files stand where (its key is given here, and what goes out is only noted) -- */
+await writeFile(join(work, 'sealed.ts'), `export { loadPage, saveParts, savePageLook, savePageLogic, savePageSubject } from '${app}pages/page'; export { saveMenu } from '${app}pages/menu'; export { sealPiece, sealAad } from '${app}pages/pageSeal';`);
+await build({
+  entryPoints: [join(work, 'sealed.ts')], bundle: true, format: 'esm', platform: 'node', outfile: join(work, 'sealed.mjs'),
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: 'https://service.example' }) }, loader: { '.css': 'empty' }, logLevel: 'error',
+  plugins: [{ name: 'sealed', setup: (b) => {
+    b.onLoad({ filter: /roles[\\/]change\.ts$/ }, () => ({ contents: 'export const changeThing = { page: (p) => p, menu: (p) => p }; export const changeCall = async (_thing, act, _url, init) => { globalThis.sent.push([act, JSON.parse(init.body).names]); return {}; };', loader: 'ts' }));
+    b.onLoad({ filter: /pages[\\/]pageSeal\.ts$/ }, async (one) => ({ contents: (await readFile(one.path, 'utf8')).replace('export function openPageKey(', 'export const openPageKey = async () => globalThis.pageKey;\nfunction openPageKeyByRing('), loader: 'ts' }));
+  } }]
+});
+const s = await import(pathToFileURL(join(work, 'sealed.mjs')).href);
+globalThis.sent = [];
+const k = globalThis.pageKey = { id: D, v: 1, key: crypto.getRandomValues(new Uint8Array(32)) };
+const sealedPage = async (menu) => ({
+  path: 'shut', aliasOf: null, id: D, title: null, lead: null, seal: { v: 1, w: [] }, parts: [], fileKeys: null, files: null, logic: null, subject: null,
+  theme: await s.sealPiece(k, s.sealAad.look(D, 1), `{"ground":"page-image:${A}"}`), menu
+});
+const envelope = await s.sealPiece(k, s.sealAad.menu(D, 1), JSON.stringify([{ label: 'x', kind: 'none', target: '', children: [], image: `page-image:${B}` }]));
+const page = await sealedPage({ from: 'shut', items: envelope });
+answer = () => page;
+await s.loadPage('shut');
+const draft = (id, file) => ({ id, moduleId: null, kind: 'image', layout: {}, config: { url: `page-image:${file}` } });
+await s.saveParts('shut', [draft('p1', C), draft('p2', E)]);
+check('sealed, the parts saved: which files stand in which part, and what stands around them', globalThis.sent.pop(), ['page-parts', { look: [A], logic: [], subject: [], menu: [B], parts: { p1: [C], p2: [E] } }]);
+await s.savePageLook('shut', { mode: 'page', theme: `{"ground":"page-image:${C}"}` });
+check('… the look saved: the new one; the parts are told only with the parts', globalThis.sent.pop(), ['page-look', { look: [C], logic: [], subject: [], menu: [B] }]);
+await s.savePageLogic('shut', `{"a":"page-image:${A}"}`);
+await s.savePageSubject('shut', null);
+check('… the map and the subject', globalThis.sent.splice(0), [['page-logic', { look: [C], logic: [A], subject: [], menu: [B] }], ['page-subject', { look: [C], logic: [A], subject: [], menu: [B] }]]);
+await s.saveMenu('shut', [{ label: 'y', kind: 'none', target: '', children: [], image: `page-image:${E}` }]);
+check('… the menu', globalThis.sent.pop(), ['menu-save', { look: [C], logic: [A], subject: [], menu: [E] }]);
+answer = () => ({ path: 'plain', aliasOf: null, title: 'T', lead: null, parts: [], fileKeys: null });
+await s.loadPage('plain');
+await s.saveParts('plain', [draft('p1', C)]);
+check('an open page tells nothing: the service reads it itself', globalThis.sent.pop(), ['page-parts', undefined]);
 
 /* -- In the phone app a document opens in another program: its address is asked for at the tap -- */
 await writeFile(join(work, 'phone.ts'), `export * from '${app}pages/fileKeys';`);
