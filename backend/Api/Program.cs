@@ -138,6 +138,8 @@ HeldGrants.Map(app);
 SignInOperator.Map(app);
 /* Das Konto löschen — selbst, in der App wie im Browser (Google Play verlangt beides). */
 AccountDeletion.Map(app);
+/* 2026-12-30 (0170) — who agreed to the terms before writing. */
+Agreement.Map(app);
 AreaDeletion.Map(app);
 Keeping.Map(app);
 Workspace.Map(app);
