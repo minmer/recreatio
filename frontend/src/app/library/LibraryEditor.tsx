@@ -32,6 +32,7 @@ import { KnowledgeBox, KnowledgeLine } from './LibraryKnowledge';
 import { FieldList } from './LibraryFields';
 import { useEntryDraft } from './entryDraft';
 import { MergeBox } from './DuplicateBoxes';
+import { ReportButton } from '../reports/ReportButton';
 import { SourceBox, type SourceTargets } from './SourceBox';
 
 /* 2026-12-28 — a piece or a score on the screen, and by a link. */
@@ -143,6 +144,7 @@ function Editor({ me, store, library, existing, kind, preset, sources }: {
         )}
         {draft.failed !== null && state !== 'stale' && <p className="wk-error">{draft.failed}</p>}
         {readOnly && <p className="wk-note">{t('library.editor.readOnly')}</p>}
+        {readOnly && saved !== undefined && <p><ReportButton what={() => ({ itemKind: 'entry', itemId: saved.id, title, quote: [title, str(data, 'text')].filter((x) => x !== '').join('\n') })} /></p>}
       </header>
 
       <div className="lib-editor-grid">
