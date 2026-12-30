@@ -109,9 +109,9 @@ internal static class OrbisChecks
         check(attached.Count == 2 && attached.Contains(new(klass, world)) && attached.Contains(new(klass, layer, true)), "attached: a world and the layers said to lie beneath it; a layer of a world that is not attached, or an unreadable line, says nothing");
         check(Library.ReadAttached([(klass, "base", world), (home, $"base-{Ids.ToText(other)}", other), (home, "world-x", null)]).Count == 2, "attached: the bases of a class or course count too");
 
-        var homes = new Dictionary<Guid, Guid> { [world] = home, [layer] = home };
+        var classes = new HashSet<Guid> { klass };
         Library.Way[] pupil = [new(pupils, klass, false), new(pupils, home, false)];
-        bool Opens(Library.Way[] ways, Guid library, Guid at, bool open = false) => Library.OpensLayer(ways, attached, homes, library, at, open);
+        bool Opens(Library.Way[] ways, Guid library, Guid at, bool open = false) => Library.OpensLayer(ways, attached, classes, library, at, open);
         check(Opens(pupil, world, home) && Opens(pupil, layer, home) && !Opens(pupil, other, home), "rule: a class opens what is attached to it and what lies beneath, nothing else of that area");
         check(!Opens(pupil, other, klass) && !Opens([new(null, klass, false)], other, klass), "rule: also in its own area only what is attached");
         check(Opens([new(friends, home, false)], other, home), "rule: a link of the group itself opens the layers of the group");
@@ -120,6 +120,7 @@ internal static class OrbisChecks
         check(!Opens([new(friends, klass, false)], world, home) && Opens([new(friends, klass, false)], world, home, true) && !Opens([new(friends, klass, false)], other, home, true),
             "rule: attaching gives nothing in an area the role does not reach, unless everybody reads the world");
         check(!Opens([], world, home, true), "rule: nobody, nothing");
+        check(!Library.OpensLayer(pupil, [], classes, world, home, false) && Library.OpensLayer(pupil, [], new HashSet<Guid>(), world, home, false), "rule: nothing attached any more, the role of a class still in the other area: closed; roles of two ordinary groups read both");
     }
 
     private static string PathOf(string path, [CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "Api", path);
@@ -313,6 +314,7 @@ internal static class OrbisChecks
                     DELETE FROM app.library_entry WHERE library_id IN (SELECT id FROM #l);
                     DELETE FROM app.library WHERE area_id = @area;
                     DELETE FROM app.area_import_key WHERE area_id = @area;
+                    DELETE FROM app.area_profile WHERE area_id = @area;
                     DELETE r FROM app.access_role r JOIN app.access a ON a.id = r.access_id WHERE a.area_id = @area;
                     DELETE g FROM app.access_grant g JOIN app.access a ON a.id = g.access_id WHERE a.area_id = @area;
                     DELETE FROM app.access WHERE area_id = @area;
@@ -706,6 +708,9 @@ internal static class OrbisChecks
             await ExecAsync("DELETE FROM app.area_import_key WHERE area_id = @a AND item_key = @k;", ("@a", klass), ("@k", $"world-{Ids.ToText(attached.Id)}"));
             check(await Place(attached) == "" && await Place(layer) == "" && await Link(attached) == "", "taken off the class: the world and its layer are closed at once");
             check((await GetAsync($"/seat/{place}/learn/batches?libraryId={attached.Id}", null)).List("batches").Count == 1, "… and what the pupil learned stays theirs");
+            await ExecAsync("DELETE FROM app.area_import_key WHERE area_id = @a;", ("@a", klass));
+            await ExecAsync("INSERT INTO app.area_profile (area_id, kind, created_at, updated_at) VALUES (@a, N'class', @now, @now);", ("@a", klass), ("@now", now));
+            check(await Place(attached) == "" && await Link(beside) == "" && await Place(draft) == "", "a class with nothing attached any more: its role stands in the other area, and opens nothing there");
         }
 
         private async Task AiAsync(Actor author, Guid below, Guid ground)

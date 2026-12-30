@@ -11,6 +11,8 @@ namespace Api;
 ///   the link of a group               the layers in the area of the group
 ///   the code of a class, a place      the layers the class remembers, wherever they lie, and nothing else of those areas
 ///   in it                             (also not a layer in the class's own area that nobody attached)
+///   the role of a class in another    what the class has attached there, no more
+///   group
 ///   a role that writes in the area    every layer there
 /// </code>
 ///
@@ -55,18 +57,21 @@ public static partial class Library
 
     /// <summary>
     /// THE RULE, without a database: does somebody with these ways open the layer <paramref name="library"/>, which lies in <paramref name="home"/>?
-    /// <paramref name="homes"/>: where the attached collections lie. <paramref name="open"/>: everybody reads the layer.
+    /// <paramref name="classes"/>: the areas that learn with what is attached to them: a class or course, or any area that remembers a collection.
+    /// <paramref name="open"/>: everybody reads the layer.
     /// </summary>
-    internal static bool OpensLayer(IReadOnlyList<Way> ways, IReadOnlyList<Attached> attached, IReadOnlyDictionary<Guid, Guid> homes, Guid library, Guid home, bool open)
+    internal static bool OpensLayer(IReadOnlyList<Way> ways, IReadOnlyList<Attached> attached, IReadOnlySet<Guid> classes, Guid library, Guid home, bool open)
     {
         var named = attached.Any(a => a.Library == library && ways.Any(w => w.Area == a.Area));
         if (!ways.Any(w => w.Area == home)) return named && open;
         if (named || ways.Any(w => w.Area == home && w.Writes)) return true;
         /* A class opens what was attached to it, also in its own area. */
-        if (attached.Any(a => a.Area == home)) return false;
-        /* A role that a class let into this area for what is attached reads only that here; a role that is here by itself reads the area. */
-        return ways.Any(w => w.Area == home && !attached.Any(a => a.Area != home && homes.TryGetValue(a.Library, out var at) && at == home
-            && ways.Any(c => c.Area == a.Area && c.Role == w.Role)));
+        if (classes.Contains(home)) return false;
+        /*
+         * A role that also belongs to a class is only a guest here and reads what the class has attached: also after everything was taken off the class
+         * again and the role stayed in this area. A role that is here by itself reads the area.
+         */
+        return ways.Any(w => w.Area == home && !ways.Any(c => c.Area != home && c.Role == w.Role && classes.Contains(c.Area)));
     }
 
     /// <summary>What somebody without an account reaches, loaded once and asked for as many layers as needed.</summary>
@@ -75,7 +80,8 @@ public static partial class Library
         private readonly IReadOnlyList<Way> ways;
         private readonly List<Attached> attached;
         private readonly Dictionary<Guid, Guid> homes;
-        private OrbisReader(IReadOnlyList<Way> ways, List<Attached> attached, Dictionary<Guid, Guid> homes) { this.ways = ways; this.attached = attached; this.homes = homes; }
+        private readonly HashSet<Guid> classes;
+        private OrbisReader(IReadOnlyList<Way> ways, List<Attached> attached, Dictionary<Guid, Guid> homes, HashSet<Guid> classes) { this.ways = ways; this.attached = attached; this.homes = homes; this.classes = classes; }
 
         /// <summary>Attached collections in areas these ways do not reach. The ones everybody reads belong to the place all the same.</summary>
         public List<Guid> Elsewhere => [.. attached.Where(a => homes.TryGetValue(a.Library, out var at) && !ways.Any(w => w.Area == at)).Select(a => a.Library).Distinct()];
@@ -84,26 +90,33 @@ public static partial class Library
         public bool OnlyBeneath(Guid library) => attached.Any(a => a.Library == library) && attached.All(a => a.Library != library || a.Beneath);
 
         /// <summary>Opened as somebody of the group: the entries and files as its members get them.</summary>
-        public bool Opens(Guid library, Guid home) => OpensLayer(ways, attached, homes, library, home, false);
+        public bool Opens(Guid library, Guid home) => OpensLayer(ways, attached, classes, library, home, false);
         /// <summary>
         /// … or made for it all the same, although the place does not belong to its area: a world everybody reads, attached to a class. Its content
         /// comes by the way for everybody, which leaves out what is for members only.
         /// </summary>
         public async Task<bool> MadeForAsync(SqlConnection connection, Guid library, Guid home, CancellationToken ct) =>
-            Opens(library, home) || (OpensLayer(ways, attached, homes, library, home, true) && await PublicLibraryAsync(connection, library, home, ct));
+            Opens(library, home) || (OpensLayer(ways, attached, classes, library, home, true) && await PublicLibraryAsync(connection, library, home, ct));
 
         internal static async Task<OrbisReader> OfAsync(SqlConnection connection, IReadOnlyList<Way> ways, CancellationToken ct)
         {
-            var keys = new List<(Guid, string, Guid?)>();
+            var keys = new List<(Guid Area, string, Guid?)>();
+            var classes = new HashSet<Guid>();
             var areas = ways.Select(w => w.Area).Distinct().ToList();
             /* In parts: one question takes at most 2,100 values. */
             foreach (var part in areas.Chunk(1000))
             {
-                await using var cmd = new SqlCommand($"SELECT area_id, item_key, ref_id FROM app.area_import_key WHERE item_kind = N'library' AND area_id IN ({Names(part, "a")});", connection);
+                await using var cmd = new SqlCommand($"""
+                    SELECT area_id, item_key, ref_id FROM app.area_import_key WHERE item_kind = N'library' AND area_id IN ({Names(part, "a")});
+                    SELECT area_id FROM app.area_profile WHERE kind IN (N'class', N'course') AND area_id IN ({Names(part, "a")});
+                    """, connection);
                 Bind(cmd, part, "a");
                 await using var reader = await cmd.ExecuteReaderAsync(ct);
                 while (await reader.ReadAsync(ct)) keys.Add((reader.GetGuid(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetGuid(2)));
+                await reader.NextResultAsync(ct);
+                while (await reader.ReadAsync(ct)) classes.Add(reader.GetGuid(0));
             }
+            foreach (var (area, _, _) in keys) classes.Add(area);
             var attached = ReadAttached(keys);
             var homes = new Dictionary<Guid, Guid>();
             foreach (var part in attached.Select(a => a.Library).Distinct().Chunk(1000))
@@ -113,7 +126,7 @@ public static partial class Library
                 await using var reader = await cmd.ExecuteReaderAsync(ct);
                 while (await reader.ReadAsync(ct)) homes[reader.GetGuid(0)] = reader.GetGuid(1);
             }
-            return new OrbisReader(ways, attached, homes);
+            return new OrbisReader(ways, attached, homes, classes);
         }
     }
 
