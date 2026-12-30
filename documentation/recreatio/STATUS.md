@@ -15,7 +15,7 @@ Not pushed and not deployed by the one who built it.
 | 4 links | built: one dialog, first for whom |
 | 5 names in a group | waits for the owner's rules for groups |
 | 6 bin for pages | built, hidden until 0169 has run |
-| 7 earlier worlds with the learners' progress | see PLAN.md 7 |
+| 7 earlier worlds with the learners' progress | built; somebody signed out cannot open an Orbis world, so with a personal link or without an account it is offered after signing in |
 | 8 one tool, 9b forms and bookings | concepts, nothing built: [CONCEPT-MOTION.md](CONCEPT-MOTION.md) with [motion-sample.html](motion-sample.html), [CONCEPT-SIGNUPS.md](CONCEPT-SIGNUPS.md) |
 | 11 the signed record | built: every night, one line in Matters (Sprawy) |
 
