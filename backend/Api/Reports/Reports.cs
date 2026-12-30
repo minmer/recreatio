@@ -51,6 +51,8 @@ public static partial class Reports
         app.MapGet("/workspace/reports", QueueAsync);
         app.MapGet("/workspace/reports/ledger", LedgerAsync);
         app.MapPost("/workspace/report/{id:guid}/decide", DecideAsync);
+        app.MapGet("/workspace/report/{id:guid}/author", AuthorAsync);
+        app.MapPost("/workspace/report/{id:guid}/author", BlockAuthorAsync);
 
         app.MapGet("/workspace/takedowns", MineAsync);
         app.MapPost("/workspace/takedown/{id:guid}/objection", ObjectAsync);

@@ -38,6 +38,17 @@ The service checks it every night as well, together with the record of changes (
 | delete | blocked for 14 days, or right after an objection | deleted by id, per kind (`Reports.DeleteForGoodAsync`); files after commit |
 | reject | new report | nothing happens to the item |
 
+**The author's account** (2026-12-30, `Reports.Author.cs`, `AuthorAccount.tsx`): beside a report whose content is blocked the operator can block the
+account it was written with, after a question, and open it again; beside a report about a person or a personal link, the account of that person, also
+before and after the report is closed. It is a signed step of the same chain (`item_kind = 'account'`). Blocked means:
+`account.disabled_at` is set, every session ends, signing in is refused (the right password hears that it is blocked and whom to write to, not that there was a report), the person's connections of
+an assistant and the assistant links they made rest (`AiAccess.MakerMayAsync`), the phone is not woken and hears of nothing new, messages planned for later
+stay unsent. With a personal link connected with the account one still reads but does not write (`Seat.Blocked.cs`, one list of routes, kept equal to
+`agreement/writing.ts` by `app-agreement-check`); links not connected with it are untouched, and a place two people hold is written with by the other one
+once signed in. After opening the account all of this goes on by itself; nothing is deleted. Blocking needs the report's secret, opening again only the signature,
+because the report's text is emptied after half a year. Not offered for the operator's own accounts, for what a group's role wrote, for a person who
+stands in two accounts, for a personal link that two accounts hold, and for people without an account (their place in a group ends in the group). Accounts closed by hand are not touched.
+
 No step gives anyone a key to content: blocking is a service-side refusal to serve; deleting removes rows the service
 holds anyway.
 
@@ -47,8 +58,9 @@ A person or somebody with a personal link can be reported too (kinds `person` an
 them, from the menu of a conversation, their window and their page. The sealed letter says who it is; the reported person hears
 nothing, and no group is named to the operator unless the reporter writes it. The one exception is said in the form, in general
 words: reports go to the operator, so whoever wants to report the operator turns to somebody else they trust, to the police or
-another authority. There is nothing to block or to delete: the
-operator reads the letter and closes the report (the step `reject`, shown as "Close the report").
+another authority. The person itself
+cannot be blocked or deleted: the operator reads the letter, may block the account of the person ("The author's account" above, without blocked content
+before it), and closes the report (the step `reject`, shown as "Close the report").
 
 **"A child may be in danger"** (`danger`) is a reason for every report. While such a report is open, it stands first in
 Sprawy, marked before it is opened, and before everything else in the operator's bell. `GET /report/operator` says with
@@ -70,5 +82,5 @@ address cannot use it up: 10 per hour for each account, 30 per address for peopl
 
 Public: `GET /report/operator` (the operator role's public keys), `GET /report/target`, `POST /report`,
 `POST /report/status`. Operator: `GET /workspace/reports`, `GET /workspace/reports/ledger`,
-`POST /workspace/report/{id}/decide`. Author: `GET /workspace/takedowns`, `POST /workspace/takedown/{id}/objection`.
+`POST /workspace/report/{id}/decide`, `GET` and `POST /workspace/report/{id}/author`. Author: `GET /workspace/takedowns`, `POST /workspace/takedown/{id}/objection`.
 Code: `backend/Api/Reports/`, `frontend/src/app/reports/` (client `reports.ts`, `ReportPage.tsx`, `Sprawy.tsx`).

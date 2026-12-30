@@ -14,8 +14,9 @@ public static partial class Reports
     internal static readonly string[] Kinds = ["page", "part", "file", "form", "message", "entry", "item", "share", "link", "event", "person", "seat"];
 
     /// <summary>
-    /// 0170 — a human, not a thing: a person (a role), or somebody with a personal link. There is nothing to block or to delete; the
-    /// operator reads the letter and notes that it is dealt with. Who it is stands sealed in the letter, and the person hears nothing.
+    /// 0170 — a human, not a thing: a person (a role), or somebody with a personal link. The person itself cannot be blocked or
+    /// deleted; the operator reads the letter, may block their account (Reports.Author.cs), and notes that it is dealt with. Who it is stands
+    /// sealed in the letter, and the person does not hear of the report.
     /// </summary>
     internal static bool IsHuman(string kind) => kind is "person" or "seat";
 

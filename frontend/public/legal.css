@@ -1,5 +1,5 @@
 /*
- * Die Rechtsseite usun-konto/ — statisch, ohne Skript,
+ * Die Rechtsseiten prywatnosc/, regulamin/, ochrona-dzieci/ (scripts/legal-pages.mjs) und usun-konto/ — statisch, ohne Skript,
  * damit Google Play, eine Suchmaschine und ein Mensch ohne JavaScript sie lesen.
  * Dieselben Farben wie der Arbeitsplatz (app.css), in beiden Themen.
  */
@@ -67,9 +67,17 @@ main {
 .brand { font-weight: 600; color: var(--ink); text-decoration: none; }
 .top a:not(.brand) { font-size: 0.95rem; }
 
+/* The other pages of the same kind: each link large enough for a finger. */
+.pages { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: -0.75rem 0 1.25rem; font-size: 0.95rem; }
+.pages a { padding: 0.5rem 0; }
+section .pages { margin: 2rem 0 0; }
+
 h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 0.4rem; text-wrap: balance; }
+h2.title { font-size: 1.8rem; line-height: 1.2; margin: 0 0 0.4rem; }
 h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; text-wrap: balance; }
 h3 { font-size: 1rem; margin: 1.2rem 0 0.3rem; }
+/* The English half stands one heading lower, its sections look the same. */
+section h3 { font-size: 1.15rem; margin: 2rem 0 0.5rem; text-wrap: balance; }
 p, ul, ol { margin: 0 0 0.8rem; }
 ul, ol { padding-left: 1.3rem; }
 li { margin-bottom: 0.25rem; }
@@ -95,5 +103,20 @@ table { width: 100%; border-collapse: collapse; margin: 0.5rem 0 1rem; font-size
 th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 600; }
 .scroll { overflow-x: auto; }
+.scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a, td, p, li { overflow-wrap: break-word; }
 
 hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0 1.5rem; }
+
+/* On paper: black on white, without what one can only press, and the whole table. */
+@media print {
+  :root, :root:not([data-theme="light"]), :root[data-theme="dark"] {
+    color-scheme: light;
+    --ground: #ffffff; --surface: #ffffff; --ink: #000000; --muted: #333333; --line: #999999; --accent: #000000; --danger: #000000;
+  }
+  main { max-width: none; padding: 0; }
+  .pages, .top a:not(.brand) { display: none; }
+  .scroll { overflow: visible; }
+  h1, h2, h3 { break-after: avoid; }
+  li, tr, .box { break-inside: avoid; }
+}

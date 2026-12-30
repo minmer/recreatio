@@ -145,7 +145,7 @@ public sealed class Push(Db db, IConfiguration configuration, IHostEnvironment e
             )
             SELECT DISTINCT d.id, d.push_token, a.id
             FROM (SELECT DISTINCT role_id FROM up) u
-            JOIN app.account a ON a.person_role_id = u.role_id
+            JOIN app.account a ON a.person_role_id = u.role_id AND a.disabled_at IS NULL
             JOIN app.notify_device d ON d.account_id = a.id AND d.revoked_at IS NULL AND d.push_token IS NOT NULL
             WHERE @except IS NULL OR a.id <> @except
             OPTION (MAXRECURSION {RoleGraph.MaxDepth + 1});

@@ -1,0 +1,22 @@
+{
+  "agree": {
+    "title": "Bevor du schreibst.",
+    "body": "Sei gut zu den anderen. Verletzen, beleidigen und sexuelle Inhalte sind nicht erlaubt. Wenn dich etwas beunruhigt, tippe auf „Melden“. Ich nehme die <terms>Nutzungsregeln</terms> an und kenne die <privacy>Datenschutzerklärung</privacy>.",
+    "accept": "Annehmen",
+    "later": "Nicht jetzt",
+    "again": "Die Nutzungsregeln haben sich geändert, deshalb fragen wir noch einmal.",
+    "declined": "Es wurde nichts gesendet: Zuerst müssen die Nutzungsregeln angenommen werden."
+  },
+  "links": {
+    "label": "Regeln und Datenschutz",
+    "privacy": "Datenschutz",
+    "terms": "Nutzungsregeln",
+    "children": "Schutz von Kindern",
+    "deletion": "Konto löschen",
+    "info": "Über diese Seite"
+  },
+  "coming": "Ab {date} gelten neue <terms>Nutzungsregeln</terms>.",
+  "account": {
+    "agreed": "Nutzungsregeln, gültig ab {from}: angenommen am {date}."
+  }
+}

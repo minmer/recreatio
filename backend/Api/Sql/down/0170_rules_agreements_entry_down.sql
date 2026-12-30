@@ -33,3 +33,14 @@ BEGIN
 END
 
 /* === END OF BLOCK 1 === */
+GO
+
+/* === BLOCK 2 — who agreed to the terms of use ============================================================================
+
+   Who agreed, and when, is lost: everybody is asked once more. It waits until block 1 is gone, so that a stop there leaves everything
+   as it was. */
+
+IF OBJECT_ID('app.contact_rule', 'U') IS NULL AND OBJECT_ID('app.agreement', 'U') IS NOT NULL DROP TABLE app.agreement;
+GO
+
+/* === END OF BLOCK 2 === */

@@ -30,6 +30,7 @@ import { Field, Post, Posts } from '../ui/trail/Trail';
 import { linkSecrets, redeemLink, showLink, type LinkArea, type LinkInfo } from './linkAccess';
 import { linkEntered, markLinkEntered } from './linkKeep';
 import { GROUPS_SHOWN, labelWords, welcomeOf, type Welcome } from './welcome';
+import { LegalLinks } from '../agreement/LegalLinks';
 
 type Found = { readonly info: LinkInfo } | { readonly why: string } | 'away' | undefined;
 
@@ -94,6 +95,7 @@ function Page({ token, info, welcome, signedIn, state, children }: {
         <div className="gs-about">
           {!dead && <p data-link-allows="">{allows(t, info, welcome)}</p>}
           <About areas={info.areas} invitationId={info.invitationId} />
+          <LegalLinks />
         </div>
       </div></div>
     </div>

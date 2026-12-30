@@ -11,7 +11,8 @@ import { useEffect, useRef, useState } from 'react';
 import { operatorLine } from '../operator';
 import { isHumanKind, reportStatusPath, type ReportKind } from './reportPath';
 import { KIND_WORDS, operatorKey, reasonsFor, said, sendReport, type ReportReason, type Sent } from './reports';
-import { t as tApp, useT } from '../core/i18n';
+import { rich, t as tApp, useT } from '../core/i18n';
+import { LegalLink, LegalLinks } from '../agreement/LegalLinks';
 
 
 /** Was gemeldet wird — und, wo es geht, was der Meldende davon sieht. */
@@ -125,7 +126,7 @@ export function ReportForm({ what, onDone }: {
           placeholder={t('reports.form.contactPlaceholder')} onChange={(e) => setContact(e.target.value)} />
       </label>
 
-      {human && <p className="wk-report-small" data-report-human="">{t('reports.person.privacy')} {t('reports.person.aboutOperator')}</p>}
+      {human && <p className="wk-report-small" data-report-human="">{t('reports.person.privacy')} {rich(t('reports.person.aboutOperator'), { children: (s) => <LegalLink key="children" page="children">{s}</LegalLink> })}</p>}
       <p className="wk-report-small">{t('reports.form.privacy', { operator: operatorLine() })}</p>
 
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
@@ -134,6 +135,7 @@ export function ReportForm({ what, onDone }: {
         <button type="submit" className="wk-btn" disabled={!ready} data-report-send="">{busy ? t('reports.form.sending') : t('reports.form.send')}</button>
         {onDone !== undefined && <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={onDone}>{t('common.cancel')}</button>}
       </div>
+      <LegalLinks />
     </form>
   );
 }

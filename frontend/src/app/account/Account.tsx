@@ -59,6 +59,8 @@ import { Loading } from '../ui/Loading';
 import { forgetAway } from '../core/away';
 import { forgetCopies } from '../core/copies';
 import { LANG_NAME, rich, useT, type T } from '../core/i18n';
+import { AgreedLine } from '../agreement/AgreedLine';
+import { LegalLinks } from '../agreement/LegalLinks';
 
 /** <b>…</b> fett, <em>…</em> betont — für Sätze mit Auszeichnung. */
 const marks = {
@@ -316,6 +318,12 @@ function AccountPage({ who }: { who: Who }) {
         </details>
         {rest.map((one) => entry(one, 1))}
         <AppVersionLine />
+      </section>
+
+      {/* 2026-12-30 — the terms: what this account agreed to and when, and the pages themselves. */}
+      <section aria-label={t('legal.links.label')}>
+        <AgreedLine />
+        <LegalLinks pages={['privacy', 'terms', 'children', 'deletion']} />
       </section>
 
       {ring !== null && <MySeats ring={ring} />}

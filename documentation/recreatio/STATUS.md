@@ -11,6 +11,7 @@ replaced by the order of deployment. Until then everything on main works on a da
 | Part | On main |
 |---|---|
 | No new conversation with a person, reporting a person | yes, checked by somebody who did not build it |
+| Legal pages, agreeing before writing, blocking an account | yes, checked by somebody who did not build it; in force from 1 January 2027 (`frontend/src/app/agreement/terms.json`) |
 
 ## The owner's answers of 2026-12-30
 

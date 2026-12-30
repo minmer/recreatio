@@ -118,6 +118,22 @@
     "decision": "Decision",
     "another": "Report other content"
   },
+  "authorAccount": {
+    "personBlock": "Block this person’s account",
+    "personBlocked": "The account of this person is blocked.",
+    "personAsk": "Block the account of this person?",
+    "personNote": "The person is not told that there was a report, only that the account is blocked and where to write.",
+    "seatNote": "It is the account this personal link is connected with. Somebody else may use the same link: make sure you mean the right person.",
+    "block": "Block this account",
+    "restore": "Unblock this account",
+    "blocked": "The account of the author is blocked.",
+    "askBlock": "Block the account of the author?",
+    "askBlockBody": "They are signed out everywhere and cannot sign in again until you unblock the account. Until then they get no notifications, and links for an AI assistant that they made do not work. With a personal link connected with this account they can still read, but no longer write. Personal links that are not connected with it go on as before. Nothing is deleted. The decision is signed with the operator role's key and added to the chain.",
+    "askRestore": "Unblock this account?",
+    "askRestoreBody": "They can sign in again and find everything as it was. The decision is signed and added to the chain.",
+    "doneBlock": "The account is blocked.",
+    "doneRestore": "The account is unblocked."
+  },
   "sprawy": {
     "listsTitle": "Requests for a place in the event list",
     "nothing": "Nothing is waiting for your decision.",
@@ -325,8 +341,8 @@
     "text": "What happened?",
     "placeholder": "Briefly: what the person did, when and where.",
     "privacy": "The person is not told about the report. Which group you know each other from is only known to the operator if you write it here.",
-    "aboutOperator": "One exception: reports go to the operator of the app. If yours is about the operator, tell somebody else you trust instead, or the police or another authority. The page “Protection of children” has addresses and numbers.",
-    "operator": "A person cannot be blocked or deleted here. Read the report, do what is needed, then close it. The person is not told.",
+    "aboutOperator": "One exception: reports go to the operator of the app. If yours is about the operator, tell somebody else you trust instead, or the police or another authority. The page <children>Protection of children</children> has addresses and numbers.",
+    "operator": "Read the report and do what is needed. If the person has an account, you can block it below. Then close the report. The person is not told about the report.",
     "about": "It is about: {name}",
     "noName": "A name was not given."
   }

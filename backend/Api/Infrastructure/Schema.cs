@@ -231,4 +231,18 @@ internal static class Schema
         await using var connection = await db.OpenAsync(ct);
         return await ReviewAsync(connection, ct);
     }
+
+    private static volatile bool agreement;
+
+    /// <summary>0170, block "agreements" — is it kept who agreed to the terms? A no is not kept: until the migration has run nobody is asked.</summary>
+    internal static async Task<bool> AgreementAsync(SqlConnection connection, CancellationToken ct)
+    {
+        if (agreement) return true;
+        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'app.agreement', N'U') IS NOT NULL THEN 1 ELSE 0 END;", connection);
+        if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) agreement = true;
+        return agreement;
+    }
+
+    /// <summary>For the checks: ask the catalogue again.</summary>
+    internal static void ForgetAgreement() => agreement = false;
 }

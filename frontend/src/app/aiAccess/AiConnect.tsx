@@ -26,6 +26,7 @@ import {
   type AiAccessRow, type ConnectRequest
 } from './aiAccess';
 import { day, ManageLink, said } from './aiView';
+import { LegalLinks } from '../agreement/LegalLinks';
 
 /** 2026-12-29 (0168) — the review data is made before the way back to the assistant, but nobody waits longer than this for it. */
 const REVIEW_WAIT = 15_000;
@@ -225,6 +226,7 @@ export function AiConnect({ grantId, who }: { grantId: string | null; who: Who }
             <button type="submit" className="wk-btn" disabled={busy !== null || chosen.size === 0}>{t('aiAccess.connect.allow')}</button>
             <button type="button" className="wk-link-btn" disabled={busy !== null} onClick={() => void deny()}>{t('aiAccess.connect.deny')}</button>
           </div>
+          <LegalLinks pages={['privacy', 'terms']} />
         </form>
       )}
 
