@@ -110,6 +110,17 @@
     "decision": "Decision",
     "another": "Report other content"
   },
+  "authorAccount": {
+    "block": "Block this account",
+    "restore": "Unblock this account",
+    "blocked": "The account of the author is blocked.",
+    "askBlock": "Block the account of the author?",
+    "askBlockBody": "They are signed out everywhere and cannot sign in again until you unblock the account. Nothing is deleted. The decision is signed with the operator role's key and added to the chain.",
+    "askRestore": "Unblock this account?",
+    "askRestoreBody": "They can sign in again and find everything as it was. The decision is signed and added to the chain.",
+    "doneBlock": "The account is blocked.",
+    "doneRestore": "The account is unblocked."
+  },
   "sprawy": {
     "listsTitle": "Requests for a place in the event list",
     "nothing": "Nothing is waiting for your decision.",

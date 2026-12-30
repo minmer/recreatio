@@ -38,6 +38,13 @@ The service checks it every night as well, together with the record of changes (
 | delete | blocked for 14 days, or right after an objection | deleted by id, per kind (`Reports.DeleteForGoodAsync`); files after commit |
 | reject | new report | nothing happens to the item |
 
+**The author's account** (2026-12-30, `Reports.Author.cs`, `AuthorAccount.tsx`): beside a report whose content is blocked the operator can block the
+account it was written with, after a question, and open it again. It is a signed step of the same chain (`item_kind = 'account'`). Blocked means:
+`account.disabled_at` is set, every session ends, signing in is refused (the right password hears why and whom to write to), the person's connections of
+an assistant rest, messages planned for later stay unsent; nothing is deleted. Blocking needs the report's secret, opening again only the signature,
+because the report's text is emptied after half a year. Not offered for the operator's own accounts, for what a group's role wrote, for a person who
+stands in two accounts, and for people without an account (their place in a group ends in the group). Accounts closed by hand are not touched.
+
 No step gives anyone a key to content: blocking is a service-side refusal to serve; deleting removes rows the service
 holds anyway.
 
@@ -56,5 +63,5 @@ per hour, in memory, forgotten after an hour.
 
 Public: `GET /report/operator` (the operator role's public keys), `GET /report/target`, `POST /report`,
 `POST /report/status`. Operator: `GET /workspace/reports`, `GET /workspace/reports/ledger`,
-`POST /workspace/report/{id}/decide`. Author: `GET /workspace/takedowns`, `POST /workspace/takedown/{id}/objection`.
+`POST /workspace/report/{id}/decide`, `GET` and `POST /workspace/report/{id}/author`. Author: `GET /workspace/takedowns`, `POST /workspace/takedown/{id}/objection`.
 Code: `backend/Api/Reports/`, `frontend/src/app/reports/` (client `reports.ts`, `ReportPage.tsx`, `Sprawy.tsx`).

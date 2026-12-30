@@ -234,6 +234,7 @@
       "memory": "Dem Dienst reichte der Arbeitsspeicher für diese Aufgabe nicht.",
       "code": "Fehlercode: {code}"
     },
+    "blocked": "Dieses Konto ist nach einer Meldung gesperrt. Wenn du nicht einverstanden bist, schreib an kontakt@recreatio.pl.",
     "ownExpected": "Dieses Gerät hat sich bei diesem Konto schon auf die neuere Art angemeldet, und der Dienst bietet jetzt nur die alte Art an. Zur Sicherheit wird das Passwort nicht verwendet. Versuch es später noch einmal oder frag den Administrator.",
     "noEnvelope": "Der Dienst hat nicht geschickt, was zum Öffnen deines Kontos nötig ist.",
     "wrongPassword": "Dieses Passwort öffnet dieses Konto nicht.",

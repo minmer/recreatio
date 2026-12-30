@@ -26,6 +26,7 @@ import { Unlock } from '../shell/Unlock';
 import { pagePath, pageSteps, viewPath } from '../routes';
 import { ask, toast } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
+import { AuthorAccount } from './AuthorAccount';
 import {
   ACTION_WORDS, actionsFor, checkLedger, DECISION_REASONS, decideReport, KIND_WORDS, loadLedger, loadMyTakedowns, loadQueue, said,
   openLetter, openObjection, operatorKey, REASONS, sendObjection, STATE_WORDS,
@@ -317,6 +318,9 @@ function ReportCase({ row, ring, opRole, head, focused, onDecided }: {
             </div>
             <p className="wk-report-small">{t('reports.sprawy.signedNote')}</p>
           </div>
+        )}
+        {ring !== null && letter !== undefined && row.state !== 'received' && row.state !== 'rejected' && (
+          <AuthorAccount reportId={row.id} ring={ring} opRole={opRole} head={head} secret={letter?.secret ?? null} onDecided={onDecided} />
         )}
         {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
       </div>

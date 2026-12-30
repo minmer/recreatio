@@ -484,7 +484,12 @@ export async function signInWithKey(loginId: string, given: Uint8Array | HeldKey
 }
 
 async function login(loginId: string, proof: { passwordKeyBase64Url: string } | { signInKeyBase64Url: string }): Promise<Who> {
-  return call<Who>('/auth/login', { method: 'POST', body: JSON.stringify({ loginId, ...proof }) });
+  try {
+    return await call<Who>('/auth/login', { method: 'POST', body: JSON.stringify({ loginId, ...proof }) });
+  } catch (e) {
+    /* 2026-12-30 — blocked by the operator after a report; the service says so only to the right password. */
+    throw e instanceof WorkspaceError && e.verdict === 'account-blocked' ? new WorkspaceError(t('core.session.blocked'), e.verdict) : e;
+  }
 }
 
 /** Nach jeder Anmeldung, jedem Anlegen und jedem Umzug: der Schlüssel dieses Tabs, die Marke des Geräts, die Verwahrung. */

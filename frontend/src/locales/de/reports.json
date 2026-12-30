@@ -110,6 +110,17 @@
     "decision": "Entscheidung",
     "another": "Anderen Inhalt melden"
   },
+  "authorAccount": {
+    "block": "Dieses Konto sperren",
+    "restore": "Dieses Konto entsperren",
+    "blocked": "Das Konto des Verfassers ist gesperrt.",
+    "askBlock": "Das Konto des Verfassers sperren?",
+    "askBlockBody": "Die Person wird überall abgemeldet und kann sich nicht mehr anmelden, bis du das Konto entsperrst. Nichts wird gelöscht. Die Entscheidung wird mit dem Schlüssel der Betreiberrolle unterschrieben und kommt in die Kette.",
+    "askRestore": "Dieses Konto entsperren?",
+    "askRestoreBody": "Die Person kann sich wieder anmelden und findet alles vor wie zuvor. Die Entscheidung wird unterschrieben und kommt in die Kette.",
+    "doneBlock": "Das Konto ist gesperrt.",
+    "doneRestore": "Das Konto ist entsperrt."
+  },
   "sprawy": {
     "listsTitle": "Bitten um einen Platz in der Veranstaltungsliste",
     "nothing": "Nichts wartet auf deine Entscheidung.",

@@ -14,7 +14,7 @@ void Check(bool condition, string message)
 if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
 {
     if (only is not ("pages" or "legal")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\" and \"legal\" are known, not \"{only}\".");
-    foreach (var group in only == "legal" ? [AgreementChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
+    foreach (var group in only == "legal" ? [AgreementChecks.RunAsync, AuthorBlockChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
              {
                  PageBinChecks.RunAsync, PageFileAccessChecks.RunAsync, PageFileSealChecks.RunAsync, PageMarkChecks.RunAsync, EntranceChecks.RunAsync,
                  GroupChecks.RunAsync, WhereChecks.RunAsync, ChangeChecks.RunAsync, TogetherChecks.RunAsync, SessionLinkChecks.RunAsync,
@@ -198,6 +198,7 @@ await PageFileAccessChecks.RunAsync(Check);
 await PageBinChecks.RunAsync(Check);
 /* 2026-12-30 (0170) — who agreed to the terms before writing. */
 await AgreementChecks.RunAsync(Check);
+await AuthorBlockChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 2: where a seat or role appears, under R1–R7 (PEOPLE-AND-GROUPS.md §10.1 BB3). */
 await WhereChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 3: the group window — its history only for who leads it, people by link (§17.3). */

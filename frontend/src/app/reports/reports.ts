@@ -289,26 +289,43 @@ export const ACTION_WORDS: Record<TakedownAction, string> = texts({
  */
 export async function decideReport(ring: Ring, operatorRoleId: string, row: QueueRow, letter: ReportLetter, action: TakedownAction,
   reasonCode: DecisionReason, head: ChainHead): Promise<{ state: ReportState; head: ChainHead }> {
+  const entry = await signedStep(ring, operatorRoleId, row.id, row, action, head);
+  return call(`/workspace/report/${encodeURIComponent(row.id)}/decide`, {
+    method: 'POST',
+    body: JSON.stringify({ action, secret: letter.secret, reasonCode, entry })
+  });
+}
+
+/** Der nächste Schritt der Kette über diese Sache, unterschrieben. */
+async function signedStep(ring: Ring, operatorRoleId: string, reportId: string, item: { readonly itemKind: string; readonly itemId: string; readonly itemAt: number | null },
+  action: TakedownAction, head: ChainHead) {
   const facts: TakedownFacts = {
     sequence: head.sequence + 1,
     previousHash: head.sequence === 0 ? GENESIS_HASH : head.hash,
     entryId: crypto.randomUUID(),
-    reportId: row.id,
-    itemKind: row.itemKind,
-    itemId: row.itemId,
-    itemAt: row.itemAt,
+    reportId,
+    itemKind: item.itemKind,
+    itemId: item.itemId,
+    itemAt: item.itemAt,
     action,
     signerRoleId: operatorRoleId,
     signedAt: nowSeconds()
   };
   const signature = await signCanonical(await ring.signKey(operatorRoleId), takedownCanon(facts));
-  return call(`/workspace/report/${encodeURIComponent(row.id)}/decide`, {
-    method: 'POST',
-    body: JSON.stringify({
-      action, secret: letter.secret, reasonCode,
-      entry: { entryId: facts.entryId, sequence: facts.sequence, previousHash: facts.previousHash, signedAt: facts.signedAt, signature: toBase64Url(signature) }
-    })
-  });
+  return { entryId: facts.entryId, sequence: facts.sequence, previousHash: facts.previousHash, signedAt: facts.signedAt, signature: toBase64Url(signature) };
+}
+
+/* -- 2026-12-30: the account of whoever wrote it ------------------------------------- */
+
+export interface AuthorState { readonly state: 'open' | 'blocked' | 'none'; readonly accountId: string | null }
+
+/** Is there one account behind the blocked content, and may it be blocked? The service does not say whose it is. */
+export const authorOf = (reportId: string): Promise<AuthorState> => call(`/workspace/report/${encodeURIComponent(reportId)}/author`);
+
+/** Blocks it (with the secret of the report) or opens it again (the signature is enough) — a step of the same chain. */
+export async function decideAuthor(ring: Ring, operatorRoleId: string, reportId: string, accountId: string, action: 'block' | 'restore', secret: string | null, head: ChainHead): Promise<void> {
+  const entry = await signedStep(ring, operatorRoleId, reportId, { itemKind: 'account', itemId: accountId, itemAt: null }, action, head);
+  await call(`/workspace/report/${encodeURIComponent(reportId)}/author`, { method: 'POST', body: JSON.stringify({ action, accountId, secret, entry }) });
 }
 
 /* -- Die Kette nachprüfen ------------------------------------------------------------ */

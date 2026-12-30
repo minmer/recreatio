@@ -110,6 +110,17 @@
     "decision": "Decyzja",
     "another": "Zgłoś inną treść"
   },
+  "authorAccount": {
+    "block": "Zablokuj to konto",
+    "restore": "Odblokuj to konto",
+    "blocked": "Konto autora jest zablokowane.",
+    "askBlock": "Zablokować konto autora?",
+    "askBlockBody": "Ta osoba zostanie wszędzie wylogowana i nie zaloguje się, dopóki nie odblokujesz konta. Nic nie zostanie usunięte. Decyzję podpisze klucz roli operatora i trafi ona do łańcucha.",
+    "askRestore": "Odblokować to konto?",
+    "askRestoreBody": "Ta osoba znów może się zalogować i znajdzie wszystko tak, jak było. Decyzja zostanie podpisana i trafi do łańcucha.",
+    "doneBlock": "Konto jest zablokowane.",
+    "doneRestore": "Konto jest odblokowane."
+  },
   "sprawy": {
     "listsTitle": "Prośby o miejsce na liście wydarzeń",
     "nothing": "Nic nie czeka na Twoją decyzję.",
