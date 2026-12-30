@@ -13,6 +13,7 @@ import { App } from './App';
 import { LangReady } from './core/i18n';
 import { ViewGuard } from './shell/ViewGuard';
 import { startTheme } from './core/theme';
+import { startAgreement } from './agreement/start';
 import { keepFromAddress } from './seats/seatKeep';
 import { keepLinkFromAddress } from './links/linkKeep';
 import './app.css';
@@ -51,6 +52,8 @@ export function mountApp(node: HTMLElement, wrap: (app: ReactNode) => ReactNode 
   tidyAddress();
   /* 2026-11-06 — hell/dunkel und Farben wie gewählt (core/theme.ts), auch die Leiste des Telefons. */
   startTheme();
+  /* 2026-12-30 — whoever writes for the first time agrees to the terms (agreement/). */
+  startAgreement();
 
   const root = ReactDOM.createRoot(node);
   root.render(

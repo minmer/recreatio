@@ -25,6 +25,7 @@ import { SeatContext } from './seatContext';
 import { useSeat } from './seatView';
 import { ReviewSubmissions } from '../forms/Submission';
 import { rich, useT } from '../core/i18n';
+import { LegalLinks } from '../agreement/LegalLinks';
 
 export function SeatPortal({ token, keyText, under }: {
   token: string;
@@ -41,7 +42,7 @@ export function SeatPortal({ token, keyText, under }: {
 
   /* ERST BESTÄTIGEN (0046) — solange nichts aufgeschlossen ist, gibt es nichts anderes zu zeigen. */
   if (challenge !== null) {
-    return <FirstOpen token={token} challenge={challenge} onPassed={reload} />;
+    return <><FirstOpen token={token} challenge={challenge} onPassed={reload} /><LegalLinks /></>;
   }
 
   if (portal === undefined) return <p className="wk-lede">{t('seats.page.opening')}</p>;
@@ -99,6 +100,7 @@ export function SeatPortal({ token, keyText, under }: {
 
       <MyLink token={token} under={under} />
       {seat !== null && <BindSeat seat={seat} />}
+      <LegalLinks />
     </SeatContext.Provider>
   );
 }

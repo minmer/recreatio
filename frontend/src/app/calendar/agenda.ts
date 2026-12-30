@@ -25,7 +25,7 @@ import { fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import { newId } from '../core/ids';
 import type { Ring, SealedRole } from '../core/keys';
 import { callFrom, type From } from '../core/copies';
-import { call, WorkspaceError } from '../core/session';
+import { call, withoutAsking, WorkspaceError } from '../core/session';
 import { t } from '../core/i18n';
 import { keyOf } from '../core/dayMath';
 
@@ -224,7 +224,7 @@ export async function ensurePrivateArea(ring: Ring, person: SealedRole, areas: r
   if (had !== undefined) return had.areaId;
 
   try {
-    const { areaId } = await createArea(ring, person, 'Prywatne', undefined, { personal: true });
+    const { areaId } = await withoutAsking(() => createArea(ring, person, 'Prywatne', undefined, { personal: true }));
     made?.(areaId);
     return areaId;
   } catch (e) {

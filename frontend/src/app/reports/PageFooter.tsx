@@ -10,6 +10,7 @@ import { clauseLines, type ClauseController } from '../areas/clause';
 import { foreignHost, PRIMARY_HOST } from '../routes';
 import { reportPath } from './reportPath';
 import { useT } from '../core/i18n';
+import { LegalLinks } from '../agreement/LegalLinks';
 
 export function PageFooter({ pageId, responsible, restricted }: {
   /** Die Kennung der Seite (bei einem Alias: die ihres Ziels) — `undefined`: ein Dienst von vorher. */
@@ -39,6 +40,7 @@ export function PageFooter({ pageId, responsible, restricted }: {
           <> <a className="wk-link" href={href} data-report="page" {...(away ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{t('reports.reportContent')}</a></>
         )}
       </p>
+      <LegalLinks />
     </footer>
   );
 }

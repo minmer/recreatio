@@ -16,6 +16,7 @@
  */
 
 import { newId } from '../core/ids';
+import { withoutAsking } from '../core/session';
 import { openedLibraryWrites } from '../library/library';
 import type { Entry, LibraryStore } from '../library/libraryStore';
 import { accountSources, drawnFrom, loadSources } from './sources';
@@ -104,7 +105,7 @@ export async function rebuildIndex(store: LibraryStore, force = false): Promise<
     if (index) items.push({ sort: 'doc', kind: INDEX_KIND, id: had?.id ?? newId(), data: buildWorldIndex({ own, world }) });
     if (map !== null) items.push({ sort: 'doc', kind: HEIGHT_KIND, id: hadHeight?.doc.id ?? newId(), data: { ...map } });
     if (items.length === 0) return false;
-    await lib.saveBatch(items);
+    await withoutAsking(() => lib.saveBatch(items));
     return true;
   } finally {
     running.delete(store.libraryId);

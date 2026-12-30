@@ -12,6 +12,7 @@ import { operatorLine } from '../operator';
 import { reportStatusPath, type ReportKind } from './reportPath';
 import { KIND_WORDS, REASONS, said, sendReport, type ReportReason, type Sent } from './reports';
 import { t as tApp, useT } from '../core/i18n';
+import { LegalLinks } from '../agreement/LegalLinks';
 
 
 /** Was gemeldet wird — und, wo es geht, was der Meldende davon sieht. */
@@ -125,6 +126,7 @@ export function ReportForm({ what, onDone }: {
         <button type="submit" className="wk-btn" disabled={!ready} data-report-send="">{busy ? t('reports.form.sending') : t('reports.form.send')}</button>
         {onDone !== undefined && <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={onDone}>{t('common.cancel')}</button>}
       </div>
+      <LegalLinks />
     </form>
   );
 }

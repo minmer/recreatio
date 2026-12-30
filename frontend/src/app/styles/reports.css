@@ -60,6 +60,12 @@
 
 /* Unter einer öffentlichen Seite (die Klausel selbst: controllers.css). */
 .wk-page-footer { margin-top: var(--wk-space-6); }
+.wk-modal .wk-page-footer { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* The sign in the header of a page without a foot (AboutPage.tsx). */
+.wk-about-page { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--wk-muted); cursor: pointer; }
+.wk-about-page:hover { color: var(--wk-accent); }
+.wk-about-page svg { width: 1.25rem; height: 1.25rem; }
 
 /* Im ganzen Fenster unter dem Baustein. */
 .wk-full-report { margin: var(--wk-space-3) 0 0; font-size: var(--wk-text-sm); color: var(--wk-muted); text-align: right; }

@@ -37,6 +37,7 @@ import { DESK_EVENT } from './viewData';
 import { Icon } from '../ui/icons';
 import { later } from '../ui/later';
 import { automatic } from '../core/ahead';
+import { ComingLine } from '../agreement/LegalLinks';
 
 /* Nothing but the start page is loaded with the workspace: every view comes when it is opened (the likely next ones while idle). */
 const FormOffice = lazy(() => import('../forms/FormOffice').then((m) => ({ default: m.FormOffice })));
@@ -182,7 +183,7 @@ export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
   }
 
   /* 0094 — die Seite des Warsztat ist ein Widok (`WorkspaceHome`): was neu ist, Termine, Teile auf Wunsch. */
-  return desk == null ? <StartLoading /> : <LangScope section="workspace"><WorkspaceHome who={who} desk={desk} /></LangScope>;
+  return desk == null ? <StartLoading /> : <LangScope section="workspace"><ComingLine /><WorkspaceHome who={who} desk={desk} /></LangScope>;
 }
 
 function ViewTitle({ view }: { view: View }) {

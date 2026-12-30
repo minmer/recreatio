@@ -2,7 +2,7 @@ import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { aad, Field, fromBase64Url, open, seal, toBase64Url } from '../core/crypto';
-import { API, call, WorkspaceError } from '../core/session';
+import { API, beforeWriting, call, WorkspaceError } from '../core/session';
 import { dropFile, keepFile, keptFile } from '../core/keptFiles';
 import { fetchRanged, RangeOffline, RangeRefused } from '../core/rangeFetch';
 import type { Attachment } from './chat';
@@ -82,7 +82,8 @@ export function lastOnline(iso: string, now = new Date()): string {
  * weit das Hochladen ist. Auf dem Telefon dauern zehn Megabyte über Mobilfunk
  * eine Minute; ein Satz ohne Fortschritt sieht dann aus wie ein Hänger.
  */
-function send(path: string, body: Blob, onProgress?: (part: number) => void): Promise<{ attachmentId: string }> {
+async function send(path: string, body: Blob, onProgress?: (part: number) => void): Promise<{ attachmentId: string }> {
+  await beforeWriting('POST', path);
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${API}${path}`);
