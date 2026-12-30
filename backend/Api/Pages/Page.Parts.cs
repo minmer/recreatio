@@ -192,6 +192,37 @@ public static partial class Page
             return;
         }
 
+        /*
+         * 2026-12-30 — newly named files: only from pages that open for whoever saves (PageFiles.cs). What a module says that is put here
+         * counts as well: from now on this page shows it.
+         */
+        var written = new List<(Guid? Audience, string? Text)>();
+        /* The same module may stand here several times, for different people: each of them counts. */
+        var guests = new Dictionary<Guid, HashSet<Guid?>>();
+        foreach (var part in parts)
+        {
+            Guid? forArea = audiences.TryGetValue(Guid.Parse(part.Id), out var some) ? some : null;
+            written.Add((forArea, part.Layout));
+            written.Add((forArea, part.Config));
+            var module = string.IsNullOrWhiteSpace(part.ModuleId) ? Guid.Parse(part.Id) : Guid.Parse(part.ModuleId);
+            if (!guests.TryGetValue(module, out var people)) guests[module] = people = [];
+            people.Add(forArea);
+        }
+        foreach (var some in guests.Chunk(500))
+        {
+            await using var cmd = new SqlCommand(
+                $"SELECT id, config FROM app.module WHERE config LIKE N'%page-image:%' AND id IN ({string.Join(", ", some.Select((_, i) => $"@m{i}"))});", connection);
+            for (var i = 0; i < some.Length; i++) cmd.Parameters.AddWithValue($"@m{i}", some[i].Key);
+            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
+            while (await reader.ReadAsync(ctx.RequestAborted)) written.AddRange(guests[reader.GetGuid(0)].Select((one) => (one, (string?)reader.GetString(1))));
+        }
+        if (await PageFiles.RefusalAsync(connection, who.Value.AccountId, slugId, written,
+                await PageFiles.StoredAsync(connection, slugId, ctx.RequestAborted), ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+            return;
+        }
+
         /* §15 — die unterschriebene Änderung: die Anordnung der Seite (Changes.cs). */
         var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "page-parts",
             new Changes.Target("page", slugId, Changes.PageThing(wanted), Changes.PageRole(grip)));

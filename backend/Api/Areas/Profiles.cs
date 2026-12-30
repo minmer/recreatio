@@ -146,7 +146,7 @@ public static class Profiles
 
     /* -- Lesen ------------------------------------------------------------------------- */
 
-    private static async Task GetAsync(HttpContext ctx, Db db, Guid id)
+    private static async Task GetAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
@@ -171,7 +171,10 @@ public static class Profiles
             controller = Controllers.Json(await Controllers.OfAreaAsync(connection, id, ctx.RequestAborted)),
             @public = await PublicAreaAsync(connection, id, ctx.RequestAborted),
             publishPublic = await PublicAreaAsync(connection, publishTo, ctx.RequestAborted),
-            openForms = (await OpenFormsAsync(connection, id, ctx.RequestAborted)).Select(Ids.ToText).ToList()
+            openForms = (await OpenFormsAsync(connection, id, ctx.RequestAborted)).Select(Ids.ToText).ToList(),
+            /* 2026-12-30 — the picture may belong to a page with limited access: its key for whoever reads the group (PageFiles.cs). */
+            fileKeys = profile?.Image is not { } image ? null : await PageFiles.KeysAsync(connection, config, PageFiles.Place.Area(id),
+                new PageFiles.Reader(PageFiles.ReaderKind.Account, who.Value.AccountId), [image], ctx.RequestAborted)
         });
     }
 
@@ -237,6 +240,11 @@ public static class Profiles
 
         if (body.Off == true)
         {
+            if (await AfterOpensAsync(connection, who.Value.AccountId, await OfAsync(connection, id, ctx.RequestAborted), null, null, ctx.RequestAborted) is { } keeps)
+            {
+                await Fail(ctx, StatusCodes.Status403Forbidden, keeps);
+                return;
+            }
             await using var off = new SqlCommand("DELETE FROM app.area_profile WHERE area_id = @area;", connection);
             off.Parameters.AddWithValue("@area", id);
             await off.ExecuteNonQueryAsync(ctx.RequestAborted);
@@ -374,6 +382,20 @@ public static class Profiles
             }
         }
 
+        /* 2026-12-30 — the picture stays, but the card moves to another page or area: whoever moves it must be able to open the page of the picture. */
+        if (image is { } kept && kept == before?.Image && (slugId != before.Slug || cardArea != before.CardArea)
+            && await PageFiles.RefusalAsync(connection, who.Value.AccountId, null, [(null, PageFiles.NameOf(kept))], [], ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+            return;
+        }
+
+        if (await AfterOpensAsync(connection, who.Value.AccountId, before, afterId, item, ctx.RequestAborted) is { } opens)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, opens);
+            return;
+        }
+
         var archiveMode = body.ArchiveMode ?? before?.ArchiveMode ?? "auto";
         if (archiveMode is not ("auto" or "manual")) { await Fail(ctx, StatusCodes.Status400BadRequest, "Archiwum: auto albo manual."); return; }
 
@@ -391,6 +413,25 @@ public static class Profiles
 
         var after = await OfAsync(connection, id, ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), profile = after is null ? null : Json(after, now) });
+    }
+
+    /// <summary>
+    /// 2026-12-30 — THE PAGE „po wydarzeniu" OPENS NOW, before the end: it is taken off the event, or the event is archived or gets an
+    /// appointment that is over. What it shows from another page with limited access goes out with it, so that page must open for whoever
+    /// decides this (PageFiles.cs). <paramref name="after"/>, <paramref name="item"/>: as they will be. <c>null</c>: nothing to say.
+    /// </summary>
+    internal static async Task<string?> AfterOpensAsync(SqlConnection connection, Guid account, Profile? before, Guid? after, Guid? item, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (before?.AfterSlug is not { } page || before.Ended(now)) return null;
+        if (after == page)
+        {
+            if (item is null || item == before.Item) return null;
+            await using var cmd = new SqlCommand("SELECT ends_at FROM app.calendar_item WHERE id = @item;", connection);
+            cmd.Parameters.AddWithValue("@item", item.Value);
+            if (await cmd.ExecuteScalarAsync(ct) is not DateTimeOffset ends || ends >= now) return null;
+        }
+        return await PageFiles.RefusalAsync(connection, account, page, await PageFiles.StoredAsync(connection, page, ct), [], ct);
     }
 
     internal const string KindError = "Rodzaj grupy: wydarzenie, zwykła grupa, parafia/organizacja, kurs, szkoła albo klasa.";
@@ -444,7 +485,12 @@ public static class Profiles
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma albo jej nie prowadzisz.");
             return;
         }
-        if (await OfAsync(connection, id, ctx.RequestAborted) is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Ta grupa nie ma profilu."); return; }
+        if (await OfAsync(connection, id, ctx.RequestAborted) is not { } before) { await Fail(ctx, StatusCodes.Status404NotFound, "Ta grupa nie ma profilu."); return; }
+        if (body.Archived && await AfterOpensAsync(connection, who.Value.AccountId, before, null, null, ctx.RequestAborted) is { } opens)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, opens);
+            return;
+        }
 
         var now = DateTimeOffset.UtcNow;
         if (body.Archived) await ArchiveNowAsync(connection, id, now, ctx.RequestAborted);
@@ -698,7 +744,7 @@ public static class Profiles
     /// Die Wizytówka eines Bereichs, ohne Konto: versiegelt, wenn ihr Bereich jawny ist (dann
     /// öffnet sie jeder mit dem offengelegten Schlüssel) oder wer ruft dort liest.
     /// </summary>
-    private static async Task PublicAsync(HttpContext ctx, Db db, Guid id)
+    private static async Task PublicAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var profile = await OfAsync(connection, id, ctx.RequestAborted);
@@ -734,6 +780,16 @@ public static class Profiles
 
         var forms = await OpenFormsAsync(connection, id, ctx.RequestAborted);
 
+        /* 2026-12-30 — a card that not everybody reads: the key of its picture for whoever reads it (PageFiles.cs). */
+        Dictionary<string, string>? fileKeys = null;
+        if (cardVisible && profile.Image is { } image && caller is not null && !await PublicAreaAsync(connection, profile.CardArea!.Value, ctx.RequestAborted))
+        {
+            var reads = caller.AccountId is { } account ? new PageFiles.Reader(PageFiles.ReaderKind.Account, account)
+                : await PageFiles.LinkReaderAsync(connection, ctx.Request.Headers[Callers.Header].ToString(), profile.CardArea.Value, ctx.RequestAborted);
+            if (reads is { } reader)
+                fileKeys = await PageFiles.KeysAsync(connection, config, PageFiles.Place.Area(profile.CardArea.Value), reader, [image], ctx.RequestAborted);
+        }
+
         /* Der Name des Bereichs nur, wo das Profil ohnehin zu sehen ist: Wizytówka lesbar, oder die Hauptseite öffentlich. */
         var named = cardVisible || (profile.Slug is { } main && await PublicPageAsync(connection, main, ctx.RequestAborted));
         await ctx.Response.WriteAsJsonAsync(new
@@ -755,6 +811,7 @@ public static class Profiles
             ended,
             archived = profile.ArchivedAt is not null,
             forms = forms.Select(Ids.ToText).ToList(),
+            fileKeys,
             controller = Controllers.Json(await Controllers.OfAreaAsync(connection, id, ctx.RequestAborted))
         });
     }

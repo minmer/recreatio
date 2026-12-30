@@ -385,6 +385,19 @@ public static partial class Module
             return;
         }
 
+        /* 2026-12-30 — newly named files: only from pages that open for whoever saves (PageFiles.cs). */
+        if (body.Config is not null)
+        {
+            await using var had = new SqlCommand("SELECT config FROM app.module WHERE id = @id;", connection);
+            had.Parameters.AddWithValue("@id", id);
+            var stands = await had.ExecuteScalarAsync(ctx.RequestAborted) as string;
+            if (await PageFiles.RefusalAsync(connection, who.Value.AccountId, null, [(null, body.Config)], [(null, stands)], ctx.RequestAborted) is { } notYours)
+            {
+                await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+                return;
+            }
+        }
+
         /* §15 — die unterschriebene Änderung (Changes.cs): erlaubt über die Rolle, die ihn bisher pflegt. */
         var role = await Changes.ModuleRoleAsync(connection, who.Value.AccountId, id, found.Value.AreaId, creating: false, ctx.RequestAborted);
         if (role is null)

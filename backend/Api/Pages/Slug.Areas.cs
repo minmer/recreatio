@@ -104,6 +104,25 @@ public static partial class Slug
             return;
         }
 
+        /*
+         * 2026-12-30 — THE PAGE OPENS FOR MORE PEOPLE (for everybody, or for one more area): what it shows from another page with limited
+         * access goes out to them, too — so that page must open for whoever decides this (PageFiles.cs).
+         */
+        var bound = new List<Guid>();
+        await using (var had = new SqlCommand("SELECT area_id FROM app.slug_area WHERE slug_id = @slug;", connection))
+        {
+            had.Parameters.AddWithValue("@slug", slugId);
+            await using var reader = await had.ExecuteReaderAsync(ctx.RequestAborted);
+            while (await reader.ReadAsync(ctx.RequestAborted)) bound.Add(reader.GetGuid(0));
+        }
+        if (bound.Count > 0 && (areas.Count == 0 || areas.Any(area => !bound.Contains(area)))
+            && await PageFiles.RefusalAsync(connection, who.Value.AccountId, slugId,
+                (await PageFiles.StoredAsync(connection, slugId, ctx.RequestAborted)).Where(one => one.Audience is null), [], ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+            return;
+        }
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         /*

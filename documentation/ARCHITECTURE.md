@@ -261,7 +261,7 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   of areas that left. A sealed page cannot become public, and its parts and menu are not shared with other pages.
   **Files of a sealed page** (0155) are sealed too: each under its own random key (`page_file_body:<id>`), that key
   with name, type and size in an envelope under the page key (`page_image.sealed_meta`, `page_file:<id>`). The
-  service keeps `<id>.sealed` and gives it to anyone with the id as `application/octet-stream`, without a name;
+  service keeps `<id>.sealed` and gives it, to whoever may open the page, as `application/octet-stream`, without a name;
   the page response lists `files: [{id, m}]`, and the browser opens the files the page names into `blob:`
   addresses (`pages/openedFiles.ts`, read by `imageUrl`). Uploads to a sealed page are sealed (the browser picks
   the id); an open upload there is refused (409, verdict `sealed`). A new page key rewraps only the envelopes; the
@@ -272,6 +272,30 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   `pages/pageFileSeal.ts`, `Pages/PageImage.cs`. Code: `pages/pageSeal.ts` (envelopes, wraps, opening),
   `pages/pageSealing.ts` (the whole-page step), `pages/page.ts` (load opens, save seals); service
   `Pages/Page.Seal.cs`.
+- **Files of pages** (2026-12-30, `Pages/PageFiles.cs`, `pages/fileKeys.ts`) — a file goes to whoever may open the page.
+  *Public page*: everybody, plain address `/page-image/{id}`, cached everywhere for 5 minutes. As public is a file of a limited page
+  that a public page, a menu on one, or a public card shows too, if somebody who leads that place may open the page the file belongs to.
+  *Page with limited access* (bound to areas, or the page for afterwards before the end): the answer that gives the page out
+  (`/page`, `/site`; also the editor's file list and uploads, `/area/{id}/profile`, `/workspace/area/{id}/profile`) carries
+  `fileKeys: {id: key}`, and the browser asks for `/page-image/{id}?k=<key>`. A key names file, place (page or card) and reader (account,
+  seat or link), covered and marked with HMAC under a secret the service makes itself (`page-files.key` in the folder of the files). It
+  opens nothing by itself: each request asks `Page.OpensAsync`, the same three questions as the page, remembered for 30 seconds (each
+  remembered answer is asked afresh, never made from another remembered one). A part only for the people of an area (0133), on a public
+  page as well, gives its files keys of their own, good as long as the reader belongs to that area or leads the page.
+  Whoever is removed gets no new keys at once, and the old addresses end within those 30 seconds (the browser's own cache keeps a file for
+  5 minutes). A key ends by itself after 12 to 24 hours and is the same within 12 hours. Without a key the session decides (an account that
+  opens the page; the operator, for a reported file). Everybody else: 404. The browser asks for new keys before they end, while the tab is
+  looked at; what is on the screen keeps its address until it fails. A browser that does not say `keys=1` gets full addresses in the page
+  instead of `page-image:<id>`, unless it may change the page. *Naming a file*: a page (parts, look, map, subject, menu, also a menu taken
+  over), a module, a form or a card that newly names a file of another page with limited access is saved only by somebody for whom that page
+  opens (403 otherwise). Only what the account itself may open counts here; a seat or a link in the same browser does not. The same is asked
+  when a page or a card opens for more people: fewer or other areas, the page for afterwards taken off its event or the event archived
+  before the end, the area of a card made public. What is stored already stays. *Blocked after a report*: the files of
+  a blocked page, and those only a blocked part shows, go to nobody (451). `Sql/diagnostics/page-files.sql` (read-only) lists public
+  places whose pictures nobody there vouches for. *Versions*: the files of sealed pages need an app or website that knows `fileKeys`
+  (from 2026-12-30); an older installed app shows the text of a sealed page and leaves out its files until it is updated.
+  Deleting a file that another page, a menu, a card or a module shows is refused (409, verdict `used`, with the pages) unless
+  `?anyway=1`. Checks: `PageFileAccessChecks`, `app-page-files-check`.
 - **AI access** (0126) — the one place where the service reads content, and only with the link in hand. An AI
   assistant cannot open envelopes; it fetches addresses and reads JSON. So:
   - the service draws the secret `T` (`Kernel.Token`, 18 bytes), returns it once and keeps only its SHA-256;

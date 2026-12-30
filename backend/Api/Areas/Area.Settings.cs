@@ -139,6 +139,29 @@ public static partial class Area
             return;
         }
 
+        /*
+         * 2026-12-30 — THE CARDS THAT ARE READ IN THIS AREA GO OUT TO EVERYBODY, with their pictures: the page of such a picture must open
+         * for whoever decides this (PageFiles.cs). A card whose main page is public is out already.
+         */
+        if (level != "none" && !await Profiles.PublicAreaAsync(connection, id, ctx.RequestAborted))
+        {
+            var pictures = new List<(Guid? Audience, string? Text)>();
+            await using (var cards = new SqlCommand($"""
+                SELECT p.image_id FROM app.area_profile p
+                WHERE p.card_area_id = @id AND p.image_id IS NOT NULL AND (p.slug_id IS NULL OR {PageFiles.Limited("p.slug_id")});
+                """, connection))
+            {
+                cards.Parameters.AddWithValue("@id", id);
+                await using var reader = await cards.ExecuteReaderAsync(ctx.RequestAborted);
+                while (await reader.ReadAsync(ctx.RequestAborted)) pictures.Add((null, PageFiles.NameOf(reader.GetGuid(0))));
+            }
+            if (await PageFiles.RefusalAsync(connection, who.Value.AccountId, null, pictures, [], ctx.RequestAborted) is { } notYours)
+            {
+                await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+                return;
+            }
+        }
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         try

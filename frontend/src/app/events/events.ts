@@ -12,11 +12,12 @@
 
 import { forgetOnLeaving } from '../core/leaving';
 import { fromBase64Url, openText } from '../core/crypto';
-import { API, call } from '../core/session';
+import { call } from '../core/session';
 import { appLang, fmtDate, texts, type Lang } from '../core/i18n';
 import { itemFieldAad } from '../calendar/calendar';
 import type { ControllerInfo } from '../areas/controllers';
 import { openCard as openProfileCard, type ProfileKind, type SealedCard } from '../areas/profile';
+import { fileUrl } from '../pages/fileKeys';
 import { openedFile } from '../pages/openedFiles';
 
 /** Die Adresse des Katalogs — die eigene Seite des Betreibers. */
@@ -111,7 +112,7 @@ export const loadEvent = (areaId: string): Promise<{ event: EventCard; forms: re
   call(`/event/${encodeURIComponent(areaId)}`);
 
 /** Das Bild einer Karte (ein Bild der Hauptseite; 0155 — versiegelt und in diesem Tab geöffnet: seine Adresse im Browser). */
-export const eventImageUrl = (imageId: string): string => openedFile(imageId)?.url ?? `${API}/page-image/${encodeURIComponent(imageId)}`;
+export const eventImageUrl = (imageId: string): string => openedFile(imageId)?.url ?? fileUrl(imageId);
 
 /* -- Titel und Ort öffnen -------------------------------------------------------- */
 

@@ -66,6 +66,13 @@ To take it back: `ui/look/trail.css` and `ui/trail/trail-kit.css` of `02874d9a9`
 **R16 The five names stand alone.** Bibliotheca, Lexicon, Orbis, Scriptorium, Cantorium and Cogita are proper names; no plain word below them, neither in the menu nor on a first page. What one can do in a part is said there as long as it is empty, and disappears with the first entry.
 To take it back: the condition beside the `lede` texts in the five first pages.
 
+**R17 A file goes to whoever may open its page.** Pictures, films and documents of a page follow the rules of the page.
+Ways: (a) every request for a file carries the session; (b) an address with a mark that says for whom it was made, asked anew each time; (c) as (b), but the mark alone opens the file until it ends.
+Taken: (b). (a) does not work for people who came by a link and have no account; with (c) somebody who was removed would keep the files for hours. Public pages stay as fast as before.
+A page may show a file of another page only if the person saving may open that page. What is already stored stays. Deleting a file says first where else it is shown.
+Installed apps from before this day show the text of a sealed page without its files until they are updated.
+To take it back: one commit; no data was changed.
+
 **R18 An existing page changes over in place.** The owner wants to see an old page in the new form, confirm, and be able to go back with one press.
 Ways: (a) copy the page into a draft and exchange the addresses afterwards; (b) arrange the same parts of the same page anew and remember how they stood.
 Taken: (b). The new form is only another arrangement of the same parts. So address, menu, links from elsewhere, forms with their answers, who may read and edit, and the seal of a limited page are not touched at all, and there is nothing that could get lost between two pages. It also works for sealed pages, which could not be copied. Looking (`…?nowa=1`, only for whoever may edit) changes nothing; "Take it" writes twice (parts, then form), so a break in between leaves the old page standing. Each part remembers where it stood; the way back needs no time limit. What was written since stays, what was added stands below, what was removed stays away. In the list of pages "Pages in the older form" goes through them one by one. The copy into a draft is gone.

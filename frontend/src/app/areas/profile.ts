@@ -20,6 +20,7 @@ import type { Ring } from '../core/keys';
 import { callFrom, type From } from '../core/copies';
 import { t } from '../core/i18n';
 import { call } from '../core/session';
+import { rememberFileKeys, type FileKeys } from '../pages/fileKeys';
 import { areaKeys, newestKey } from '../chat/chat';
 import type { AreaRow } from './area';
 import type { ControllerInfo } from './controllers';
@@ -84,7 +85,15 @@ export interface ProfileState {
 }
 
 export const loadProfile = (areaId: string): Promise<ProfileState> =>
-  call(`/workspace/area/${encodeURIComponent(areaId)}/profile`);
+  withKeys(`/workspace/area/${encodeURIComponent(areaId)}/profile`);
+
+/** A profile, with the key of its picture remembered (the picture of a page with limited access, `pages/fileKeys.ts`). */
+async function withKeys<T>(path: string): Promise<T> {
+  const ask = () => call<T & { readonly fileKeys?: FileKeys }>(path);
+  const found = await ask();
+  rememberFileKeys(found.fileKeys, { name: path, ask: async () => (await ask()).fileKeys });
+  return found;
+}
 
 /** Was fehlt, bleibt; `''` leert es. */
 export interface ProfilePatch {
@@ -238,7 +247,7 @@ export const loadChildren = (areaId: string): Promise<{ areaId: string; children
   call(`/workspace/area/${encodeURIComponent(areaId)}/children`);
 
 export const loadPublicProfile = (areaId: string): Promise<PublicProfile> =>
-  call(`/area/${encodeURIComponent(areaId)}/profile`);
+  withKeys(`/area/${encodeURIComponent(areaId)}/profile`);
 
 /* Leaving the account (core/leaving.ts). */
 forgetOnLeaving(() => {

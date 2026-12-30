@@ -83,6 +83,18 @@ public static partial class Reports
         return role;
     }
 
+    /// <summary>2026-12-30 — the operator sees a file that somebody reported, although its page does not open for them (<see cref="PageFiles"/>).</summary>
+    internal static async Task<bool> JudgesFileAsync(SqlConnection connection, IConfiguration config, Guid accountId, Guid file, CancellationToken ct)
+    {
+        await using (var cmd = new SqlCommand("SELECT TOP 1 1 FROM app.report WHERE item_kind = N'file' AND item_id = @id;", connection))
+        {
+            cmd.Parameters.AddWithValue("@id", file);
+            if (await cmd.ExecuteScalarAsync(ct) is null) return false;
+        }
+        return await OperatorRoleAsync(connection, config, ct) is { } role
+            && (await Workspace.RolesOfAsync(connection, accountId, ct)).Any(r => r.Id == role);
+    }
+
     /// <summary>Wohin eine Meldung versiegelt wird: der öffentliche Verpackungsschlüssel der Rolle des Betreibers.</summary>
     private static async Task OperatorKeyAsync(HttpContext ctx, Db db, IConfiguration config)
     {

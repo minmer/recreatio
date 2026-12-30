@@ -43,6 +43,22 @@ public static class HeldLinks
             .Take(Max)
             .ToList()!;
 
+    /// <summary>SQL: der Link mit dem Alias <c>i</c> gilt jetzt.</summary>
+    private const string Valid = "i.revoked_at IS NULL AND i.expires_at > @now AND i.used_count < i.max_uses";
+
+    /// <summary>2026-12-30 — the role of one link, by the link's own id, while it is valid (the address of a file names it, <see cref="PageFiles"/>).</summary>
+    internal static async Task<Guid?> RoleByIdAsync(SqlConnection connection, Guid invitationId, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"""
+            SELECT i.role_id FROM app.invitation i
+            JOIN app.role r ON r.id = i.role_id AND r.revoked_at IS NULL
+            WHERE i.id = @id AND i.purpose = N'area-link' AND {Valid};
+            """, connection);
+        cmd.Parameters.AddWithValue("@id", invitationId);
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+        return await cmd.ExecuteScalarAsync(ct) as Guid?;
+    }
+
     /// <summary>Die Links, die gelten — zu jedem Beweis höchstens einer.</summary>
     public static async Task<List<Held>> ValidAsync(SqlConnection connection, IReadOnlyList<byte[]> proofs, CancellationToken ct)
     {
@@ -55,7 +71,7 @@ public static class HeldLinks
             FROM app.invitation i
             JOIN app.role r ON r.id = i.role_id AND r.revoked_at IS NULL
             WHERE i.purpose = N'area-link' AND i.token_sha256 IN ({names})
-              AND i.revoked_at IS NULL AND i.expires_at > @now AND i.used_count < i.max_uses;
+              AND {Valid};
             """, connection);
         for (var i = 0; i < lookups.Count; i++) cmd.Parameters.Add($"@t{i}", System.Data.SqlDbType.VarBinary, 32).Value = lookups[i];
         cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);

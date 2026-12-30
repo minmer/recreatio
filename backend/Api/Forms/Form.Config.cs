@@ -322,6 +322,13 @@ public static partial class Form
             return;
         }
 
+        /* 2026-12-30 — newly named files: only from pages that open for whoever saves (PageFiles.cs). */
+        if (await PageFiles.RefusalAsync(connection, who.Value.AccountId, null, [(null, written)], [(null, current)], ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+            return;
+        }
+
         await using (var save = new SqlCommand(
             """
             UPDATE app.module SET config = @c WHERE id = @id;

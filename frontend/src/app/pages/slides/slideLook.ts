@@ -2,11 +2,11 @@
  * Das Aussehen einer Seite als Slajdy (0062, aus `legacy/pages/events/shell/layers.ts`): Hintergrundschichten, Themen und Farben, das Deck — lesen (duldsam) und schreiben.
  */
 
-import { API } from '../../core/session';
 import { isLang, type Lang } from '../../core/i18n';
 import { type MotionUse, motionsJson, readMotions } from '../motion/motion';
 import { pageStyleJson, readPageStyle, type PageStyle } from '../pageStyle';
 import { record } from '../../core/jsonKit';
+import { fileUrl } from '../fileKeys';
 import { openedFile } from '../openedFiles';
 
 /* -- Schichten ---------------------------------------------------------------- */
@@ -315,7 +315,7 @@ export function imageUrl(url: string): string {
   const own = /^page-image:([0-9a-f-]{36})$/i.exec(url.trim());
   if (own === null) return url.trim();
   /* 0155 — eine versiegelte Datei, in diesem Tab geöffnet: ihre Adresse im Browser. */
-  return previewFiles.get(own[1].toLowerCase()) ?? openedFile(own[1])?.url ?? `${API}/page-image/${own[1]}`;
+  return previewFiles.get(own[1].toLowerCase()) ?? openedFile(own[1])?.url ?? fileUrl(own[1]);
 }
 
 /* -- Das Thema ------------------------------------------------------------------ */

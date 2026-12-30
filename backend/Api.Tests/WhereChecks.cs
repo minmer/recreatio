@@ -352,26 +352,38 @@ internal static class WhereChecks
             check(!Mentions(p.Items, declined) && !Mentions(p.Items, longAgo), "where role: what was declined, or is over a year old, is not there");
             check(!Mentions(p.Items, named) && !Mentions(s.Items, named), "where: a booking with only a name belongs to nobody until the office says so");
 
-            check(await NoteAsync(stranger, named, role: them.Person) == 404 && await NoteAsync(leader, namedElsewhere, role: them.Person) == 404
-                  && await NoteAsync(leader, namedReadOnly, role: them.Person) == 404, "booking note: only who writes in the group of the booking");
-            check(await NoteAsync(leader, named, role: stranger.Person) == 404 && await NoteAsync(leader, named, role: Guid.NewGuid()) == 404,
-                "booking note: only somebody this account sees; an unknown id gets the same answer");
-            check(await NoteAsync(leader, byAccount, seat: seat) == 409, "booking note: a booking that has its person keeps it");
-            check(await NoteAsync(leader, named, seat: seat, role: them.Person) == 400, "booking note: one of the two, never both");
-            check(await NoteAsync(leader, named, role: them.Person) == 200, "booking note: the office says whose it is");
-            p = await CallAsync("RoleAsync", leader, them.Person);
-            check(p.Items.Any(i => i.Id == Ids.ToText(named) && i.Origin == "hand"), "booking note: then it stands at the person, and says that it was noted by hand");
-            check((await CallAsync("RoleAsync", stranger, them.Person)).Body == unknownRole.Body, "booking note: it opens nothing for anybody else");
+            /* Noting whose a booking is needs step 0169; a database without it says so, and everything else is as before. */
+            bool notes;
             await using (var c0 = new SqlConnection(connectionString))
             {
                 await c0.OpenAsync();
-                await using var look = new SqlCommand("SELECT COUNT(*) FROM app.claim WHERE id = @id AND access_id IS NULL AND role_id IS NULL AND status = N'confirmed';", c0);
-                look.Parameters.AddWithValue("@id", named);
-                check((int)(await look.ExecuteScalarAsync())! == 1, "booking note: a note only — the person holds nothing, the booking itself is as it was");
+                await using var look = new SqlCommand("SELECT CASE WHEN COL_LENGTH('app.claim', 'noted_at') IS NULL THEN 0 ELSE 1 END;", c0);
+                notes = (int)(await look.ExecuteScalarAsync())! == 1;
             }
-            check(await NoteAsync(leader, named, seat: seat) == 200 && !Mentions((await CallAsync("RoleAsync", leader, them.Person)).Items, named)
-                  && Mentions((await CallAsync("SeatAsync", leader, seat)).Items, named), "booking note: another choice replaces the first");
-            check(await NoteAsync(leader, named) == 200 && !Mentions((await CallAsync("SeatAsync", leader, seat)).Items, named), "booking note: taken away again");
+            if (!notes) check(await NoteAsync(leader, named, role: them.Person) == 409, "booking note: without step 0169 it is not there");
+            else
+            {
+                check(await NoteAsync(stranger, named, role: them.Person) == 404 && await NoteAsync(leader, namedElsewhere, role: them.Person) == 404
+                      && await NoteAsync(leader, namedReadOnly, role: them.Person) == 404, "booking note: only who writes in the group of the booking");
+                check(await NoteAsync(leader, named, role: stranger.Person) == 404 && await NoteAsync(leader, named, role: Guid.NewGuid()) == 404,
+                    "booking note: only somebody this account sees; an unknown id gets the same answer");
+                check(await NoteAsync(leader, byAccount, seat: seat) == 409, "booking note: a booking that has its person keeps it");
+                check(await NoteAsync(leader, named, seat: seat, role: them.Person) == 400, "booking note: one of the two, never both");
+                check(await NoteAsync(leader, named, role: them.Person) == 200, "booking note: the office says whose it is");
+                p = await CallAsync("RoleAsync", leader, them.Person);
+                check(p.Items.Any(i => i.Id == Ids.ToText(named) && i.Origin == "hand"), "booking note: then it stands at the person, and says that it was noted by hand");
+                check((await CallAsync("RoleAsync", stranger, them.Person)).Body == unknownRole.Body, "booking note: it opens nothing for anybody else");
+                await using (var c0 = new SqlConnection(connectionString))
+                {
+                    await c0.OpenAsync();
+                    await using var look = new SqlCommand("SELECT COUNT(*) FROM app.claim WHERE id = @id AND access_id IS NULL AND role_id IS NULL AND status = N'confirmed';", c0);
+                    look.Parameters.AddWithValue("@id", named);
+                    check((int)(await look.ExecuteScalarAsync())! == 1, "booking note: a note only — the person holds nothing, the booking itself is as it was");
+                }
+                check(await NoteAsync(leader, named, seat: seat) == 200 && !Mentions((await CallAsync("RoleAsync", leader, them.Person)).Items, named)
+                      && Mentions((await CallAsync("SeatAsync", leader, seat)).Items, named), "booking note: another choice replaces the first");
+                check(await NoteAsync(leader, named) == 200 && !Mentions((await CallAsync("SeatAsync", leader, seat)).Items, named), "booking note: taken away again");
+            }
             await ExecAsync("DELETE FROM app.claim WHERE resource_id IN (@r1, @r2, @r3); DELETE FROM app.resource WHERE id IN (@r1, @r2, @r3);",
                 ("@r1", room), ("@r2", readRoom), ("@r3", foreignRoom));
 

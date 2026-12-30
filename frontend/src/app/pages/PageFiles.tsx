@@ -11,12 +11,12 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import {
   deletePageImage, describeFile, FILE_ACCEPT, imageRef, isAudioType, isImageType, isMediaType, isVideoType, loadPageImages, mediaAccept, typeOfFile,
-  SEALED_TYPE, uploadPageFile, uploadPageImage, type PageImageRow
+  SEALED_TYPE, uploadPageFile, uploadPageImage, usesOf, type PageImageRow
 } from './pageImages';
 import { WorkspaceError } from '../core/session';
 import { imageUrl } from './slides/slideLook';
 import { askText } from '../ui/dialogs';
-import { useT } from '../core/i18n';
+import { t as say, useT } from '../core/i18n';
 import { pageKeyOf } from './page';
 
 /**
@@ -43,9 +43,28 @@ function usePageFiles(path: string) {
   return { files, setFiles, sealed };
 }
 
+/** Take a file away. Shown somewhere else, too: the person is told where and decides. `false`: it stays. */
+async function takeAway(id: string): Promise<boolean> {
+  try {
+    await deletePageImage(id);
+    return true;
+  } catch (e) {
+    const uses = usesOf(e);
+    if (uses === null) throw e;
+    const where = [
+      ...uses.pages.map((path) => `#/${path}`),
+      ...(uses.cards > 0 ? [say('pages.files.usedCard')] : []),
+      ...(uses.others > 0 ? [say('pages.files.usedOthers')] : [])
+    ].join(', ');
+    if (!(await askText(say('pages.files.removeUsed', { where })))) return false;
+    await deletePageImage(id, true);
+    return true;
+  }
+}
+
 /**
- * Ein Bild wählen oder hochladen. Die Bilder gehören der Seite und sind
- * öffentlich wie sie — das steht dabei.
+ * Ein Bild wählen oder hochladen. Die Bilder gehören der Seite: wer sie
+ * öffnen kann, sieht sie — das steht dabei.
  */
 export function ImagePicker({ path, value, busy, onPick }: {
   path: string;
@@ -84,8 +103,8 @@ export function ImagePicker({ path, value, busy, onPick }: {
                 style={{ backgroundImage: `url(${JSON.stringify(imageUrl(ref))})` } as CSSProperties} aria-label={t('pages.files.pick', { name: one.name ?? t('pages.files.image') })} />
               <button type="button" className="se-thumb-x" disabled={busy} aria-label={t('pages.files.removeImage')}
                 onClick={async () => {
-                  if (!(await askText(t('pages.files.removeAsk')))) return;
-                  void deletePageImage(one.id).then(() => setFiles((was) => (was ?? []).filter((x) => x.id !== one.id)))
+                  if (!(await askText(t(one.shown === true || value === ref ? 'pages.files.removeAskShown' : 'pages.files.removeAsk')))) return;
+                  void takeAway(one.id).then((gone) => { if (gone) setFiles((was) => (was ?? []).filter((x) => x.id !== one.id)); })
                     .catch((e: unknown) => setFailed(e instanceof WorkspaceError ? e.message : t('pages.files.removeFailed')));
                 }}>×</button>
             </span>
@@ -164,7 +183,7 @@ export function FilePicker({ path, value, busy, onPick }: {
 
 /**
  * 2026-10-19 — EIN FILM ODER EIN KLANG der Seite (Präsentation): wählen oder
- * hochladen. Öffentlich wie die Seite, wie ihre Bilder.
+ * hochladen. So offen wie die Seite, wie ihre Bilder.
  */
 export function MediaPicker({ path, kind, value, busy, onPick }: {
   path: string;

@@ -11,8 +11,8 @@
  * </code>
  *
  * Ein neuer Seitenschlüssel verpackt nur die Hüllen neu, nie die Dateien.
- * Ausgeliefert wird die versiegelte Datei jedem, der ihre Kennung hat — lesen
- * kann sie nur, wer die Seite öffnet; dann liegt sie in diesem Tab als `blob:`
+ * Ausgeliefert wird die versiegelte Datei denen, für die die Seite aufgeht
+ * (`fileKeys.ts`); geöffnet liegt sie in diesem Tab als `blob:`
  * (`openedFiles.ts`), und die Seite zeigt sie wie zuvor.
  *
  * <b>Eine Seite, die schon versiegelt war, als ihre Dateien noch offen lagen</b>:
@@ -27,6 +27,7 @@ import { t } from '../core/i18n';
 import { openPiece, sealPiece, type PageKey } from './pageSeal';
 import { loadPage, pageKeyOf } from './page';
 import { encodePath, SEALED_TYPE, type PageImageRow } from './pageImages';
+import { freshFileUrl, rememberFileKeys, type FileKeys } from './fileKeys';
 import { openedFile, rememberOpened } from './openedFiles';
 
 const META_HEADER = 'X-File-Meta';
@@ -93,7 +94,7 @@ export async function rewrapMeta(from: PageKey, to: PageKey, fileId: string, env
 async function fetchFile(fileId: string, fresh = false): Promise<Uint8Array> {
   let response: Response;
   try {
-    response = await fetch(`${API}/page-image/${encodeURIComponent(fileId)}`, { cache: fresh ? 'no-store' : 'no-cache' });
+    response = await fetch(freshFileUrl(fileId), { cache: fresh ? 'no-store' : 'no-cache', credentials: 'include' });
   } catch {
     throw new WorkspaceError(t('pages.files.noConnection'));
   }
@@ -106,6 +107,7 @@ interface Said {
   readonly error?: string;
   readonly verdict?: string;
   readonly deleted?: number;
+  readonly fileKeys?: FileKeys;
 }
 
 async function send(url: string, method: string, body: Uint8Array | null, meta: string | null, type = SEALED_TYPE): Promise<Said> {
@@ -149,8 +151,11 @@ async function keyOf(path: string): Promise<PageKey | null> {
 }
 
 /** Die Zeilen, wie der Dienst sie nennt — ungeöffnet. */
-const rawRows = (path: string): Promise<{ images: readonly PageImageRow[] }> =>
-  call(`/workspace/page-images/${encodePath(path)}`);
+const rawRows = async (path: string): Promise<{ images: readonly PageImageRow[] }> => {
+  const found = await call<{ images: readonly PageImageRow[]; fileKeys?: FileKeys }>(`/workspace/page-images/${encodePath(path)}`);
+  rememberFileKeys(found.fileKeys);
+  return found;
+};
 
 /* -- Eine Seite lesen --------------------------------------------------------------------------- */
 
@@ -202,7 +207,7 @@ export async function sealedUpload(path: string, file: Blob, name: string, type:
   const bytes = new Uint8Array(await file.arrayBuffer());
   const { meta, body } = await sealFile(key, id, bytes, name, type);
   try {
-    await send(`${API}/workspace/page-image/${encodePath(path)}?sealed=1&id=${id}`, 'POST', body, meta);
+    rememberFileKeys((await send(`${API}/workspace/page-image/${encodePath(path)}?sealed=1&id=${id}`, 'POST', body, meta)).fileKeys);
   } catch (e) {
     /* Der Schlüssel ist inzwischen ein anderer (oder die Seite wieder offen): einmal neu. */
     if (e instanceof WorkspaceError && e.verdict === 'sealed' && !reload) return sealedUpload(path, file, name, type, true);

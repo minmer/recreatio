@@ -219,6 +219,13 @@ public static partial class Module
             }
         }
 
+        /* 2026-12-30 — files it names: only from pages that open for whoever saves (PageFiles.cs). */
+        if (await PageFiles.RefusalAsync(connection, who.Value.AccountId, null, [(null, body.Config)], [], ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+            return;
+        }
+
         /*
          * §15 — die unterschriebene Änderung (Changes.cs). Die Rolle: mit Bereich die mit Schreibrecht dort; ohne
          * Bereich erlaubt es niemand Bestimmtes (er steht noch auf keiner Seite) — dann das Konto selbst.

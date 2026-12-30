@@ -11,6 +11,7 @@
 import { forgetOnLeaving } from '../core/leaving';
 import type { Layout } from './layout';
 import { encodePath } from './pageImages';
+import { rememberFileKeys, type FileKeys } from './fileKeys';
 import { readConfig } from '../modules/module';
 import { call, WorkspaceError } from '../core/session';
 import { changeCall, changeThing } from '../roles/change';
@@ -115,6 +116,9 @@ export interface PageContent {
 
   /** 0155 — die versiegelten Dateien der Seite: Kennung und Hülle (`pageFileSeal.ts`). */
   readonly files?: readonly { readonly id: string; readonly m: string }[] | null;
+
+  /** 2026-12-30 — a page with limited access: the keys of its files for this reader (`fileKeys.ts`). */
+  readonly fileKeys?: FileKeys;
 
   /**
    * 0121 — versiegelt, und dieser Browser hat keinen Schlüssel dazu: Titel,
@@ -272,11 +276,20 @@ async function piece(key: PageKey | null, label: (seal: SealModule, key: PageKey
 /** `links`: die Beweise der Links mit Zugang in diesem Browser (0073, `linkAccess.heldProofs`). */
 export const loadPage = async (path: string, seats: readonly string[] = [], links: readonly string[] = []): Promise<PageContent> => {
   const query = [
+    'keys=1',
     ...(seats.length === 0 ? [] : [`seats=${encodeURIComponent(seats.join(','))}`]),
     ...(links.length === 0 ? [] : [`links=${encodeURIComponent(links.join(','))}`])
   ];
-  return openLoadedPage(await call<PageContent>(`/page/${encodePath(path)}${query.length === 0 ? '' : `?${query.join('&')}`}`));
+  return askPage(`page:${path}`, `/page/${encodePath(path)}?${query.join('&')}`);
 };
+
+/** Ask for a page, remember the keys of its files (`fileKeys.ts`) and open it. `keys=1` in the address: this browser puts them into the addresses itself. */
+export async function askPage(name: string, address: string): Promise<PageContent> {
+  const ask = () => call<PageContent>(address);
+  const raw = await ask();
+  rememberFileKeys(raw.fileKeys, { name, ask: async () => (await ask()).fileKeys });
+  return openLoadedPage(raw);
+}
 
 export const savePage = (
   path: string, body: { readonly title: string; readonly lead: string | null }

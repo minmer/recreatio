@@ -530,6 +530,7 @@ public static class Menu
         }
 
         Guid? uses = null;
+        string? shown = null;
 
         if (borrowed != string.Empty)
         {
@@ -578,9 +579,18 @@ public static class Menu
             }
 
             uses = sourceId.Value;
+            shown = theirs.Value.Items.GetRawText();
         }
 
         var json = uses is null ? JsonSerializer.Serialize(clean, Web) : null;
+
+        /* 2026-12-30 — newly named files: only from pages that open for whoever saves, in a menu that is taken over as well (PageFiles.cs). */
+        if (await PageFiles.RefusalAsync(connection, who.Value.AccountId, slugId.Value, [(null, json ?? shown)],
+                await PageFiles.StoredAsync(connection, slugId.Value, ctx.RequestAborted), ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+            return;
+        }
 
         try
         {

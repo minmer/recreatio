@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -16,7 +17,7 @@ public static partial class Page
     /// </para>
     /// </summary>
     private static async Task WritePageAsync(
-        HttpContext ctx, Db db, SqlConnection connection, string wanted, IReadOnlyList<string> seat, string? links = null)
+        HttpContext ctx, Db db, IConfiguration config, SqlConnection connection, string wanted, IReadOnlyList<string> seat, string? links, bool knowsKeys)
     {
         Guid slugId, askedId;
         string? title = null, lead = null, aliasOf = null, logic = null, mode = null, theme = null, subject = null, seal = null;
@@ -100,6 +101,7 @@ public static partial class Page
          * Konto, das ihn hat. Titel und Inhalt gehen trotzdem nicht hinaus.
          */
         object access = new { restricted = false };
+        PageFiles.Reader? reads = null;
 
         /* Die Bereiche der Seite (0051) — keiner: oeffentlich. */
         var areas = new List<Guid>();
@@ -127,6 +129,7 @@ public static partial class Page
                 return;
             }
 
+            reads = seen.Reader;
             access = new { restricted = true, seats = seen.Seats, roles = seen.Roles, manages = seen.Manages, links = seen.Links };
         }
 
@@ -137,7 +140,10 @@ public static partial class Page
          */
         var editable = false;
         if (await Auth.WhoAsync(ctx, db) is { } me)
+        {
             editable = (await Access.OfAsync(connection, me.AccountId, aliasOf ?? wanted, ctx.RequestAborted)).MayWrite;
+            if (editable) reads = new PageFiles.Reader(PageFiles.ReaderKind.Account, me.AccountId);
+        }
 
         /*
          * 0133 — DIE SEITE „PO WYDARZENIU" ist vorbereitet, aber erst nach dem Ende zu sehen
@@ -161,7 +167,9 @@ public static partial class Page
          * eigene Platz, ein Link, ein Konto, das dort liest); wer die Seite führt, sieht alle.
          */
         var rows = await PartRowsAsync(connection, slugId, ctx.RequestAborted);
-        var parts = await PartsJsonAsync(rows, editable ? null : area => SeesAreaAsync(ctx, db, connection, area, seat, links));
+        var readers = new Dictionary<Guid, PageFiles.Reader?>();
+        var parts = await PartsJsonAsync(rows, editable ? null : async area =>
+            (readers[area] = await AreaReaderAsync(ctx, db, connection, area, seat, links)) is not null);
 
         /*
          * 0054 — DAS MENÜ, das hier gilt: das eigene der Seite oder das der nächsten
@@ -172,8 +180,32 @@ public static partial class Page
         /* 0129 — wer für die Seite geradesteht: der Bereich, den sie (oder eine darüber) nennt, und sein Datensatz. */
         var (responsible, responsibleArea, responsibleFrom) = await Controllers.OfPageAsync(connection, aliasOf ?? wanted, ctx.RequestAborted);
 
+        /*
+         * 2026-12-30 — THE KEYS FOR THE FILES this reader sees here (PageFiles.cs): the ones the page names (a sealed page may show the open
+         * menu of another one), and on a sealed page all of its own. Files of public pages need none, so nothing is looked up for the visitor
+         * of a public page — except where a part only for the people of an area went out to them: its files go through that part.
+         */
+        var fileKeys = reads is not { } forWhom ? null : await PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(askedId), forWhom,
+            PageFiles.IdsIn(JsonSerializer.Serialize(new
+            {
+                parts = rows.Where((one) => one.Audience is null).Select((one) => new { one.Layout, one.Config }),
+                theme, logic, subject, menu = menu?.Items
+            })),
+            ctx.RequestAborted, allOf: seal is null ? null : slugId, opened: slugId);
+        foreach (var part in rows)
+        {
+            if (part.Audience is not { } audience || (editable ? reads : readers.GetValueOrDefault(audience)) is not { } member) continue;
+            var ids = PageFiles.IdsIn(part.Layout + " " + part.Config).Where((one) => fileKeys?.ContainsKey(Ids.ToText(one)) != true).ToList();
+            if (ids.Count == 0) continue;
+            var some = await PageFiles.KeysAsync(connection, config, PageFiles.Place.Part(part.Id), member, ids, ctx.RequestAborted);
+            /* The page opened through one link and this part through another: then through the page. */
+            if (some is null && areas.Count > 0 && reads is { } reader)
+                some = await PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(askedId), reader, ids, ctx.RequestAborted, opened: slugId);
+            foreach (var (id, key) in some ?? []) (fileKeys ??= [])[id] = key;
+        }
+
         /* 0048 — die Karte der Seite: was wann zu sehen ist, und die Schritte. */
-        await ctx.Response.WriteAsJsonAsync(new
+        var said = new
         {
             path = wanted, aliasOf, title, lead, updatedAt, parts, logic, access, editable,
 
@@ -208,8 +240,19 @@ public static partial class Page
                 areaId = Ids.ToText(responsibleArea!.Value),
                 fromPath = responsibleFrom,
                 controller = Controllers.Json(responsible)
-            }
-        });
+            },
+
+            /* 2026-12-30 — the file's id → its key, for the address (`?k=`). */
+            fileKeys
+        };
+
+        if (fileKeys is not null && !knowsKeys && !editable)
+        {
+            ctx.Response.ContentType = "application/json; charset=utf-8";
+            await ctx.Response.WriteAsync(PageFiles.WithAddresses(ctx, JsonSerializer.Serialize(said, WebJson), fileKeys), ctx.RequestAborted);
+            return;
+        }
+        await ctx.Response.WriteAsJsonAsync(said);
     }
 
     /* -- Schreiben ---------------------------------------------------------- */
@@ -414,6 +457,14 @@ public static partial class Page
             return;
         }
 
+        /* 2026-12-30 — newly named files: only from pages that open for whoever saves (PageFiles.cs). */
+        if (await PageFiles.RefusalAsync(connection, who.Value.AccountId, row.Value.Id, [(null, logic)],
+                await PageFiles.StoredAsync(connection, row.Value.Id, ctx.RequestAborted), ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+            return;
+        }
+
         var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "page-logic",
             new Changes.Target("page", row.Value.Id, Changes.PageThing(wanted), Changes.PageRole(grip)));
         if (signed is null) return;
@@ -494,6 +545,14 @@ public static partial class Page
         if (!Fits(sealedPage, subject))
         {
             await SealMismatch(ctx, sealedPage);
+            return;
+        }
+
+        /* 2026-12-30 — newly named files: only from pages that open for whoever saves (PageFiles.cs). */
+        if (await PageFiles.RefusalAsync(connection, who.Value.AccountId, row.Value.Id, [(null, subject)],
+                await PageFiles.StoredAsync(connection, row.Value.Id, ctx.RequestAborted), ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
             return;
         }
 
@@ -601,6 +660,14 @@ public static partial class Page
         if (!Fits(sealedPage, theme))
         {
             await SealMismatch(ctx, sealedPage);
+            return;
+        }
+
+        /* 2026-12-30 — newly named files: only from pages that open for whoever saves (PageFiles.cs). */
+        if (await PageFiles.RefusalAsync(connection, who.Value.AccountId, row.Value.Id, [(null, theme)],
+                await PageFiles.StoredAsync(connection, row.Value.Id, ctx.RequestAborted), ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
             return;
         }
 

@@ -91,6 +91,11 @@ public static class AreaEvent
 
         if (body.Off == true)
         {
+            if (await Profiles.AfterOpensAsync(connection, who.Value.AccountId, await Profiles.OfAsync(connection, id, ctx.RequestAborted), null, null, ctx.RequestAborted) is { } keeps)
+            {
+                await Fail(ctx, StatusCodes.Status403Forbidden, keeps);
+                return;
+            }
             await using var off = new SqlCommand("DELETE FROM app.area_profile WHERE area_id = @area;", connection);
             off.Parameters.AddWithValue("@area", id);
             await off.ExecuteNonQueryAsync(ctx.RequestAborted);
@@ -143,6 +148,20 @@ public static class AreaEvent
             cmd.Parameters.AddWithValue("@slug", slug.Value);
             if (await cmd.ExecuteScalarAsync(ctx.RequestAborted) is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Tego pliku nie ma na stronie wydarzenia."); return; }
             image = parsed;
+        }
+
+        /* 2026-12-30 — the picture stays, but the event gets another page: whoever changes it must be able to open the page of the picture. */
+        var before = await Profiles.OfAsync(connection, id, ctx.RequestAborted);
+        if (image is null && body.ImageId != "" && before is { Image: { } kept } && before.Slug != slug
+            && await PageFiles.RefusalAsync(connection, who.Value.AccountId, slug, [(null, PageFiles.NameOf(kept))], [], ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+            return;
+        }
+        if (await Profiles.AfterOpensAsync(connection, who.Value.AccountId, before, before?.AfterSlug, item, ctx.RequestAborted) is { } opens)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, opens);
+            return;
         }
 
         var now = DateTimeOffset.UtcNow;

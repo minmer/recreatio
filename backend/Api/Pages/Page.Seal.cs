@@ -591,6 +591,15 @@ public static partial class Page
             }
         }
 
+        /* 2026-12-30 — opened again, the page names its files for the service to read: only from pages that open for whoever saves (PageFiles.cs). */
+        if (seal is null && await PageFiles.RefusalAsync(connection, who.Value.AccountId, slugId,
+                [(null, theme), (null, logic), (null, subject), (null, menu), .. parts.SelectMany((one) => new (Guid?, string?)[] { (null, one.Layout), (null, one.Config) })],
+                await PageFiles.StoredAsync(connection, slugId, ctx.RequestAborted), ctx.RequestAborted) is { } notYours)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, notYours);
+            return;
+        }
+
         /* -- Alles in einem Zug ------------------------------------------------------------------------- */
 
         /* §15 — die unterschriebene Änderung (Changes.cs), im selben Zug. */

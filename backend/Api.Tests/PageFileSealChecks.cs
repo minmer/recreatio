@@ -17,7 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 ///
 /// <para>
 /// <b>Mit Datenbank</b> (<see cref="Phase0Db"/>, nie die Produktion): die echten Endpunkte über Reflexion — auf einer
-/// versiegelten Seite kommt nichts Offenes an; eine versiegelte Datei geht an jeden, der ihre Kennung hat, nur als
+/// versiegelten Seite kommt nichts Offenes an; eine versiegelte Datei geht hinaus nur als
 /// versiegelte Bytes ohne Namen und Art; eine offene alte wird daneben versiegelt und geht danach nur noch versiegelt
 /// hinaus, ihre offene Abschrift bleibt bis zur Bestätigung; ein neuer Seitenschlüssel braucht genau die Hüllen aller
 /// Dateien, wieder offen erst, wenn keine mehr versiegelt ist; Wegnehmen räumt beide Dateien weg. Zeilen mit dem
@@ -174,7 +174,7 @@ internal static class PageFileSealChecks
             CallAsync(typeof(PageImage), "UploadAsync", who, bytes, PageImage.SealedType,
                 new Dictionary<string, string> { [PageImage.MetaHeader] = meta }, true, path, null, "1", Ids.ToText(id));
 
-        private Task<Reply> ServeAsync(Guid id) => CallAsync(typeof(PageImage), "ServeAsync", null, null, null, null, true, id);
+        private Task<Reply> ServeAsync(Guid id, Actor? who = null) => CallAsync(typeof(PageImage), "ServeAsync", who, null, null, null, true, id);
 
         private Task<Reply> SealBesideAsync(Actor who, Guid id, byte[] bytes, string meta) =>
             CallAsync(typeof(PageImage), "SealBesideAsync", who, bytes, PageImage.SealedType,
@@ -266,11 +266,12 @@ internal static class PageFileSealChecks
                 "sealed upload: on disk only the sealed bytes");
             check((await UploadSealedAsync(a, path, first, sealedBytes, Envelope(1))).Status == 409, "sealed upload: the same id twice is refused");
 
-            /* 3. Wer nur die Kennung hat, bekommt nichts Lesbares: die versiegelten Bytes, ohne Namen, ohne Art. */
-            var served = await ServeAsync(first);
+            /* 3. Wer die Seite nicht öffnet, bekommt nichts; wer sie öffnet, die versiegelten Bytes, ohne Namen, ohne Art. */
+            check((await ServeAsync(first)).Status == 404 && (await ServeAsync(first, stranger)).Status == 404, "stranger with the id: the page does not open for them, nor does its file");
+            var served = await ServeAsync(first, a);
             check(served.Status == 200 && served.Type == PageImage.SealedType && served.Bytes.SequenceEqual(sealedBytes)
                   && string.IsNullOrEmpty(served.Disposition),
-                "stranger with the id: only the sealed bytes, as octet-stream, without a file name");
+                "who may open the page: only the sealed bytes, as octet-stream, without a file name");
 
             /* 4. Eine alte offene Datei derselben Seite — so lag es bis 0155. */
             var old = Guid.NewGuid();
@@ -280,7 +281,7 @@ internal static class PageFileSealChecks
                 INSERT INTO app.page_image (id, slug_id, content_type, byte_length, name, created_at, created_by_role_id)
                 VALUES (@id, @s, N'image/png', @n, N'made-up-photo.png', @now, @r);
                 """, ("@id", old), ("@s", slug), ("@n", Png.Length), ("@now", now), ("@r", r.Id));
-            check((await ServeAsync(old)).Type == "image/png", "old open file: still served open before it is sealed");
+            check((await ServeAsync(old, a)).Type == "image/png", "old open file: still served open before it is sealed");
 
             var beside = RandomNumberGenerator.GetBytes(Png.Length + 48);
             check((await SealBesideAsync(stranger, old, beside, Envelope(1))).Status == 403, "seal beside: only who writes the page");
@@ -289,21 +290,21 @@ internal static class PageFileSealChecks
             var oldRow = await RowAsync(old);
             check(sealedBeside.Status == 200 && oldRow is { Kept: true, Name: "made-up-photo.png", Type: "image/png" } && oldRow.Value.Meta == Envelope(1),
                 "seal beside: sealed, the open copy kept (name and type stay until confirmed)");
-            var afterBeside = await ServeAsync(old);
+            var afterBeside = await ServeAsync(old, a);
             check(afterBeside.Type == PageImage.SealedType && afterBeside.Bytes.SequenceEqual(beside) && File.Exists(Disk(old, ".img")),
                 "seal beside: from now on only the sealed file goes out; the open one still lies beside it");
             check((await SealBesideAsync(a, old, beside, Envelope(1))).Status == 409, "seal beside: a sealed file is not sealed again");
 
             /* 5. Die Liste für den Editor und die Seite für wen sie liest. */
-            var list = await CallAsync(typeof(PageImage), "ListAsync", a, null, null, null, false, path);
+            var list = await CallAsync(typeof(PageImage), "ListAsync", a, null, null, null, true, path);
             check(list.Status == 200 && list.Body.Contains("\"openKept\":true", StringComparison.Ordinal)
                   && list.Body.Contains($"\"sealed\":\"{Envelope(1)}\"", StringComparison.Ordinal),
                 "list: sealed files with their meta, kept copies marked");
-            var page = await CallAsync(typeof(Page), "ShowAsync", a, null, null, null, false, path, null, null, null);
+            var page = await CallAsync(typeof(Page), "ShowAsync", a, null, null, null, true, path, null, null, null, null);
             check(page.Status == 200 && page.Body.Contains(Ids.ToText(first), StringComparison.Ordinal) && page.Body.Contains(Ids.ToText(old), StringComparison.Ordinal)
                   && page.Body.Contains("\"files\":[", StringComparison.Ordinal),
                 "page: who may read it gets both sealed files with their metas");
-            var refused = await CallAsync(typeof(Page), "ShowAsync", stranger, null, null, null, false, path, null, null, null);
+            var refused = await CallAsync(typeof(Page), "ShowAsync", stranger, null, null, null, true, path, null, null, null, null);
             check(refused.Status == 403 && !refused.Body.Contains(Ids.ToText(first), StringComparison.Ordinal), "page: a stranger gets neither the page nor its file list");
 
             /* 6. Ein neuer Seitenschlüssel braucht genau die Hüllen aller versiegelten Dateien — unter ihm. */
@@ -334,7 +335,7 @@ internal static class PageFileSealChecks
             check((await OpenAgainAsync(a, old, Encoding.UTF8.GetBytes("<html>not a picture at all</html>"))).Status == 400, "open again: checked like an upload");
             var reopened = await OpenAgainAsync(a, old, Png);
             check(reopened.Status == 200 && (await RowAsync(old)) is { Meta: null, Type: "image/png", Name: "made-up-photo.png" }
-                  && !File.Exists(Disk(old, ".sealed")) && (await ServeAsync(old)).Bytes.SequenceEqual(Png),
+                  && !File.Exists(Disk(old, ".sealed")) && (await ServeAsync(old, a)).Bytes.SequenceEqual(Png),
                 "open again: open on disk and in the row, the sealed file gone");
             check((await OpenAgainAsync(a, first, Png)).Status == 200, "open again: the second file too");
 
@@ -350,7 +351,7 @@ internal static class PageFileSealChecks
                 INSERT INTO app.page_image (id, slug_id, content_type, byte_length, name, created_at, created_by_role_id, sealed_meta, open_kept)
                 VALUES (@id, @s, N'image/png', @n, N'made-up-photo.png', @now, @r, @m, 1);
                 """, ("@id", both), ("@s", slug), ("@n", Png.Length), ("@now", now), ("@r", r.Id), ("@m", Envelope(2)));
-            var dropped = await CallAsync(typeof(PageImage), "DeleteAsync", a, null, null, null, true, both);
+            var dropped = await CallAsync(typeof(PageImage), "DeleteAsync", a, null, null, null, true, both, null);
             check(dropped.Status == 200 && !File.Exists(Disk(both, ".img")) && !File.Exists(Disk(both, ".sealed")) && await RowAsync(both) is null,
                 "delete: the row, the open and the sealed file go together");
         }

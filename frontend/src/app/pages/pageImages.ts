@@ -1,8 +1,8 @@
 /**
  * BILDER UND DATEIEN EINER SEITE (0062, 0063) — hochladen, auflisten, wegnehmen.
  *
- * Öffentlich wie die Seite: ein Hintergrund wird jedem gezeigt, der sie öffnet
- * (`PageImage.cs`). In einer Schicht steht er als `page-image:<id>` — die
+ * So offen wie die Seite: ein Hintergrund wird jedem gezeigt, der sie öffnet
+ * (`PageImage.cs`, `fileKeys.ts`). In einer Schicht steht er als `page-image:<id>` — die
  * Adresse des Dienstes setzt erst die Anzeige davor (`slides.imageUrl`), damit
  * dieselbe Seite in der Entwicklung und im Betrieb auf ihren Dienst zeigt.
  *
@@ -20,6 +20,7 @@
 
 import { API, call, WorkspaceError } from '../core/session';
 import { fmtNumber, t } from '../core/i18n';
+import { rememberFileKeys, type FileKeys } from './fileKeys';
 
 export interface PageImageRow {
   readonly id: string;
@@ -31,6 +32,8 @@ export interface PageImageRow {
   readonly sealed?: string | null;
   /** 0155 — versiegelt, und die offene Abschrift liegt noch beim Dienst, bis der Eigentümer bestätigt. */
   readonly openKept?: boolean;
+  /** 2026-12-30 — the stored page shows it; `null`: the page is sealed, the service cannot see it. */
+  readonly shown?: boolean | null;
 }
 
 /* Jeder Teil für sich kodiert: ein Schrägstrich TRENNT die Teile und darf
@@ -156,7 +159,8 @@ export function describeFile(name: string, bytes: number): string {
 }
 
 export async function loadPageImages(path: string): Promise<{ images: readonly PageImageRow[] }> {
-  const found = await call<{ images: readonly PageImageRow[] }>(`/workspace/page-images/${encodePath(path)}`);
+  const found = await call<{ images: readonly PageImageRow[]; fileKeys?: FileKeys }>(`/workspace/page-images/${encodePath(path)}`);
+  rememberFileKeys(found.fileKeys);
   if (!found.images.some((one) => one.sealed != null)) return found;
   /* 0155 — versiegelt: Name, Art und Grösse stehen nur in der Hülle, die Datei selbst nur versiegelt beim Dienst. */
   const { openRows } = await import('./pageFileSeal');
@@ -192,7 +196,7 @@ export async function uploadPageFile(path: string, file: File | Blob, name: stri
     throw new WorkspaceError(t('pages.files.noConnection'));
   }
 
-  const said = await response.json().catch(() => null) as { id?: string; error?: string; verdict?: string; contentType?: string; size?: number } | null;
+  const said = await response.json().catch(() => null) as { id?: string; error?: string; verdict?: string; contentType?: string; size?: number; fileKeys?: FileKeys } | null;
   if (!response.ok || said?.id === undefined) {
     /* Die Seite ist inzwischen versiegelt: neu laden, versiegelt hochladen. */
     if (response.status === 409 && said?.verdict === 'sealed') {
@@ -202,6 +206,7 @@ export async function uploadPageFile(path: string, file: File | Blob, name: stri
     }
     throw new WorkspaceError(said?.error ?? t(image ? 'pages.files.imageFailed' : 'pages.files.fileFailed'));
   }
+  rememberFileKeys(said.fileKeys);
   return { id: said.id, contentType: said.contentType ?? type, size: said.size ?? file.size, name, createdAt: new Date().toISOString() };
 }
 
@@ -212,8 +217,20 @@ export async function uploadPageImage(path: string, given: File): Promise<PageIm
   return uploadPageFile(path, file, file.name, type);
 }
 
-export const deletePageImage = (id: string): Promise<{ deleted: boolean }> =>
-  call(`/workspace/page-image-file/${encodeURIComponent(id)}`, { method: 'DELETE' });
+/** `anyway`: also when another page, a menu or a card shows it (otherwise the service refuses, verdict `used`, and says where). */
+export const deletePageImage = (id: string, anyway = false): Promise<{ deleted: boolean }> =>
+  call(`/workspace/page-image-file/${encodeURIComponent(id)}${anyway ? '?anyway=1' : ''}`, { method: 'DELETE' });
+
+/** Where else a file is shown, as the service says it with the verdict `used` — `null`: it refused for another reason. */
+export function usesOf(e: unknown): { readonly pages: readonly string[]; readonly cards: number; readonly others: number } | null {
+  if (!(e instanceof WorkspaceError) || e.verdict !== 'used') return null;
+  const said = e.detail as { pages?: unknown; cards?: unknown; others?: unknown } | null;
+  return {
+    pages: Array.isArray(said?.pages) ? said.pages.filter((one): one is string => typeof one === 'string') : [],
+    cards: typeof said?.cards === 'number' ? said.cards : 0,
+    others: typeof said?.others === 'number' ? said.others : 0
+  };
+}
 
 /** Wie die Schicht das Bild (und der Baustein die Datei) nennt. */
 export const imageRef = (id: string): string => `page-image:${id}`;

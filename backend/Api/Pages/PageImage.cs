@@ -7,11 +7,10 @@ namespace Api;
 /// BILDER EINER SEITE (0062) — vor allem die Hintergründe der Slajdy.
 ///
 /// <para>
-/// <b>Öffentlich wie die Seite.</b> Ein Hintergrund wird jedem gezeigt, der
-/// die Seite öffnet, auch ohne Konto; versiegelt wäre er für niemanden lesbar,
-/// der keinen Schlüssel hat. Die Kennung ist zufällig und nirgends aufgelistet
-/// — wer sie nicht kennt, findet das Bild nicht —, aber geheim ist ein Bild
-/// hier nicht, und so steht es auch im Editor.
+/// <b>So offen wie die Seite.</b> Ein Hintergrund wird jedem gezeigt, der die
+/// Seite öffnet, auch ohne Konto: auf einer öffentlichen Seite allen, auf
+/// einer Seite nur mit Zugang denen, für die sie aufgeht
+/// (<see cref="PageFiles"/> — dort steht auch, wie die Adresse das trägt).
 /// </para>
 ///
 /// <para>
@@ -40,8 +39,8 @@ namespace Api;
 /// <b>0155 — die Dateien einer VERSIEGELTEN Seite sind versiegelt</b> (2026-12-25). Der Browser versiegelt jede
 /// unter einem eigenen Schlüssel; den Schlüssel, Namen, Art und Grösse unter dem Seitenschlüssel (<c>sealed_meta</c>,
 /// eine Hülle wie die Stücke der Seite, <see cref="Page.IsEnvelope"/>). Hier liegt dann nur
-/// <c>&lt;id&gt;.sealed</c>; ausgeliefert wird es jedem, der die Kennung hat — lesen kann es nur, wer die Seite
-/// öffnet. Eine Datei, die vor dem Versiegeln offen lag, wird DANEBEN versiegelt (<c>open_kept</c>): die offene
+/// <c>&lt;id&gt;.sealed</c>; ausgeliefert wird es denen, für die die Seite aufgeht (<see cref="PageFiles"/>) — lesen kann es,
+/// wer ihren Schlüssel hat. Eine Datei, die vor dem Versiegeln offen lag, wird DANEBEN versiegelt (<c>open_kept</c>): die offene
 /// geht nie mehr hinaus und wird gelöscht, wenn der Eigentümer bestätigt. Wieder öffnen geht denselben Weg zurück.
 /// </para>
 /// </summary>
@@ -108,7 +107,7 @@ public static class PageImage
         app.MapPost("/workspace/page-files-confirm/{*path}", ConfirmSealedAsync);
     }
 
-    private static string Root(IConfiguration config) =>
+    internal static string Root(IConfiguration config) =>
         Path.GetFullPath(config["Page:ImageDirectory"] ?? Path.Combine(AppContext.BaseDirectory, "public-page-files"));
 
     internal static string FileOf(IConfiguration config, Guid id) => Path.Combine(Root(config), id.ToString("N") + ".img");
@@ -219,7 +218,7 @@ public static class PageImage
     }
 
     /// <summary>Wer auf dieser Adresse schreiben darf — dieselbe Frage wie beim Titel.</summary>
-    private static async Task<(Guid SlugId, Guid Role)?> WriterAsync(
+    private static async Task<(Guid SlugId, Guid Role, Guid Account)?> WriterAsync(
         HttpContext ctx, Db db, SqlConnection connection, string? path)
     {
         var who = await Auth.WhoAsync(ctx, db);
@@ -247,8 +246,14 @@ public static class PageImage
             return null;
         }
 
-        return (slugId, grip.ViaRoleId ?? grip.OwnerRoleId.Value);
+        return (slugId, grip.ViaRoleId ?? grip.OwnerRoleId.Value, who.Value.AccountId);
     }
+
+    /// <summary>2026-12-30 — the keys for the editor's own files of this page (<see cref="PageFiles"/>); <c>null</c>: the page is public.</summary>
+    private static Task<Dictionary<string, string>?> KeysForWriterAsync(
+        HttpContext ctx, SqlConnection connection, IConfiguration config, (Guid SlugId, Guid Role, Guid Account) writer) =>
+        PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(writer.SlugId),
+            new PageFiles.Reader(PageFiles.ReaderKind.Account, writer.Account), [], ctx.RequestAborted, allOf: writer.SlugId, opened: writer.SlugId);
 
     private static async Task UploadAsync(HttpContext ctx, Db db, IConfiguration config, string? path, string? name, string? @sealed,
         [Microsoft.AspNetCore.Mvc.FromQuery(Name = "id")] string? fileId)
@@ -323,7 +328,7 @@ public static class PageImage
             throw;
         }
 
-        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), contentType = type, size = bytes.Length });
+        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), contentType = type, size = bytes.Length, fileKeys = await KeysForWriterAsync(ctx, connection, config, writer.Value) });
     }
 
     /// <summary>
@@ -392,7 +397,7 @@ public static class PageImage
             throw;
         }
 
-        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), contentType = SealedType, size = bytes.Length, @sealed = true });
+        await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), contentType = SealedType, size = bytes.Length, @sealed = true, fileKeys = await KeysForWriterAsync(ctx, connection, config, writer.Value) });
     }
 
     /// <summary>Die Zeile einer Datei, mit der Adresse ihrer Seite — und ob sie versiegelt ist.</summary>
@@ -564,7 +569,7 @@ public static class PageImage
     }
 
     /// <summary>Die Bilder dieser Adresse — für die Auswahl im Editor, neueste zuerst.</summary>
-    private static async Task ListAsync(HttpContext ctx, Db db, string? path)
+    private static async Task ListAsync(HttpContext ctx, Db db, IConfiguration config, string? path)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var writer = await WriterAsync(ctx, db, connection, path);
@@ -572,6 +577,11 @@ public static class PageImage
 
         var sealedColumns = await SealedReadyAsync(connection, ctx.RequestAborted)
             ? "sealed_meta, open_kept" : "CAST(NULL AS nvarchar(2000)), CAST(0 AS bit)";
+        var fileKeys = await KeysForWriterAsync(ctx, connection, config, writer.Value);
+
+        /* 2026-12-30 — what the page shows now, for the question before a file goes; on a sealed page the service cannot see it. */
+        var shown = await Page.SealOfAsync(connection, writer.Value.SlugId, ctx.RequestAborted) is null
+            ? await PageFiles.ShownOnAsync(connection, writer.Value.SlugId, ctx.RequestAborted) : null;
         await using var cmd = new SqlCommand($"""
             SELECT id, content_type, byte_length, name, created_at, {sealedColumns}
             FROM app.page_image WHERE slug_id = @slug ORDER BY created_at DESC;
@@ -591,14 +601,19 @@ public static class PageImage
                 createdAt = reader.GetDateTimeOffset(4),
                 /* 0155 — versiegelt: die Hülle mit Name, Art und Grösse; `openKept`: die offene Abschrift liegt noch da. */
                 @sealed = reader.IsDBNull(5) ? null : reader.GetString(5),
-                openKept = reader.GetBoolean(6)
+                openKept = reader.GetBoolean(6),
+                shown = shown?.Contains(reader.GetGuid(0))
             });
         }
 
-        await ctx.Response.WriteAsJsonAsync(new { images });
+        await ctx.Response.WriteAsJsonAsync(new { images, fileKeys });
     }
 
-    private static async Task DeleteAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
+    /// <summary>
+    /// Eine Datei wegnehmen. 2026-12-30 — another page, a menu, a card or a module may show it, too: then nothing goes, and the answer says where
+    /// (verdict <c>used</c>); with <paramref name="anyway"/> it goes all the same.
+    /// </summary>
+    private static async Task DeleteAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, string? anyway)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
@@ -611,10 +626,26 @@ public static class PageImage
         }
 
         if (path is null) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
-        if (await WriterAsync(ctx, db, connection, path) is null) return;
+        if (await WriterAsync(ctx, db, connection, path) is not { } writer) return;
 
-        /* 0131 — das Bild eines Wydarzenie zeigt dann auf nichts mehr. */
-        await using (var drop = new SqlCommand("UPDATE app.slug_page SET image_id = NULL WHERE image_id = @id; DELETE FROM app.page_image WHERE id = @id;", connection))
+        if (anyway != "1" && await PageFiles.UsesAsync(connection, id, writer.SlugId, ctx.RequestAborted) is { Any: true } uses)
+        {
+            /* A page with limited access is named only to who leads it; the others are only counted. */
+            var pages = new List<string>();
+            foreach (var page in uses.Pages)
+                if (!page.Limited || (await Access.OfAsync(connection, writer.Account, page.Path, ctx.RequestAborted)).MayWrite) pages.Add(page.Path);
+            var others = uses.Pages.Count - pages.Count + uses.Modules;
+            ctx.Response.StatusCode = StatusCodes.Status409Conflict;
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                error = "Ten plik jest używany także gdzie indziej" + (pages.Count > 0 ? $" ({string.Join(", ", pages.Take(5))})" : "") + " — najpierw usuń go stamtąd.",
+                verdict = "used", pages, cards = uses.Cards, others
+            });
+            return;
+        }
+
+        /* 0131 — das Bild einer Wizytówka zeigt dann auf nichts mehr. */
+        await using (var drop = new SqlCommand("UPDATE app.slug_page SET image_id = NULL WHERE image_id = @id; UPDATE app.area_profile SET image_id = NULL WHERE image_id = @id; DELETE FROM app.page_image WHERE id = @id;", connection))
         {
             drop.Parameters.AddWithValue("@id", id);
             await drop.ExecuteNonQueryAsync(ctx.RequestAborted);
@@ -625,32 +656,72 @@ public static class PageImage
         await ctx.Response.WriteAsJsonAsync(new { deleted = true });
     }
 
-    /// <summary>Ausliefern — ohne Konto, lange zwischenspeicherbar: eine Datei ändert sich nie, sie wird ersetzt.</summary>
+    /// <summary>
+    /// Ausliefern — eine Datei einer öffentlichen Seite ohne Konto und für jeden; eine Datei einer Seite nur mit Zugang denen, für die die
+    /// Seite aufgeht (<see cref="PageFiles.GivenAsync"/>), sonst wie eine, die es nicht gibt.
+    /// </summary>
     private static async Task ServeAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
     {
         string type;
         string? name;
         var isSealed = false;
+        var given = PageFiles.Given.Everybody;
+
+        /* Eine Antwort für „gibt es nicht" und „nicht für dich": 404, und niemand hebt sie auf. */
+        void NotHere()
+        {
+            ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+            ctx.Response.Headers.CacheControl = "no-store";
+        }
+
+        Guid? limited;
+        bool blocked;
         await using (var connection = await db.OpenAsync(ctx.RequestAborted))
         {
             var sealedColumn = await SealedReadyAsync(connection, ctx.RequestAborted) ? "sealed_meta" : "CAST(NULL AS nvarchar(2000))";
-            await using (var cmd = new SqlCommand($"SELECT content_type, name, {sealedColumn} FROM app.page_image WHERE id = @id;", connection))
-            {
-                cmd.Parameters.AddWithValue("@id", id);
-                await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
-                if (!await reader.ReadAsync(ctx.RequestAborted)) { ctx.Response.StatusCode = 404; return; }
-                type = reader.GetString(0);
-                name = reader.IsDBNull(1) ? null : reader.GetString(1);
-                isSealed = !reader.IsDBNull(2);
-            }
+            await using var cmd = new SqlCommand($"""
+                SELECT i.content_type, i.name, {sealedColumn}, CASE WHEN {PageFiles.Limited("i.slug_id")} THEN i.slug_id END,
+                       CASE WHEN {Takedowns.Exists("file", "i.id")} OR {Takedowns.Exists("page", "i.slug_id")} THEN 1 ELSE 0 END
+                FROM app.page_image i WHERE i.id = @id;
+                """, connection);
+            cmd.Parameters.AddWithValue("@id", id);
+            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
+            if (!await reader.ReadAsync(ctx.RequestAborted)) { NotHere(); return; }
+            type = reader.GetString(0);
+            name = reader.IsDBNull(1) ? null : reader.GetString(1);
+            isSealed = !reader.IsDBNull(2);
+            limited = reader.IsDBNull(3) ? null : reader.GetGuid(3);
+            blocked = reader.GetInt32(4) == 1;
+        }
 
-            /* 0130 — nach einer Meldung gesperrt: die Datei geht an niemanden hinaus. */
-            if (await Takedowns.IsBlockedAsync(connection, "file", id, ctx.RequestAborted))
+        /* 2026-12-30 — wer die Seite nicht öffnet, bekommt dieselbe Antwort wie für eine Datei, die es nicht gibt. Ab hier hält die Anfrage keine Verbindung fest. */
+        if (limited is { } page)
+        {
+            given = await PageFiles.GivenAsync(ctx, db, config, id, page);
+            if (given == PageFiles.Given.No)
             {
-                await Takedowns.BlockedResponse(ctx);
+                NotHere();
                 return;
             }
         }
+
+        /* 0130 — nach einer Meldung gesperrt (sie selbst, ihre Seite, oder jeder Baustein, der sie zeigt): die Datei geht an niemanden hinaus. */
+        if (blocked || await PageFiles.OnlyInBlocked.HasAsync(db, id, ctx.RequestAborted))
+        {
+            await Takedowns.BlockedResponse(ctx);
+            return;
+        }
+
+        /*
+         * Für alle: fünf Minuten, überall. Über einen Schlüssel: fünf Minuten, nur in diesem Browser. Über die Sitzung (die Adresse
+         * sagt nicht, für wen): jedes Mal nachgefragt — das kostet nur ein 304.
+         */
+        var cache = given switch
+        {
+            PageFiles.Given.Everybody => "public, max-age=300",
+            PageFiles.Given.ByKey => "private, max-age=300",
+            _ => "private, no-cache"
+        };
 
         /*
          * 0155 — VERSIEGELT: nur die versiegelte Datei geht hinaus, ohne Namen und ohne Art — lesen kann sie, wer die Seite
@@ -659,9 +730,9 @@ public static class PageImage
         if (isSealed)
         {
             var sealedFile = SealedFileOf(config, id);
-            if (!File.Exists(sealedFile)) { ctx.Response.StatusCode = 404; return; }
+            if (!File.Exists(sealedFile)) { NotHere(); return; }
             var sealedTag = $"\"{id:N}s\"";
-            ctx.Response.Headers.CacheControl = "public, max-age=300";
+            ctx.Response.Headers.CacheControl = cache;
             ctx.Response.Headers.ETag = sealedTag;
             if (ctx.Request.Headers.IfNoneMatch.ToString().Contains(sealedTag, StringComparison.Ordinal))
             {
@@ -677,7 +748,7 @@ public static class PageImage
         }
 
         var file = FileOf(config, id);
-        if (!File.Exists(file)) { ctx.Response.StatusCode = 404; return; }
+        if (!File.Exists(file)) { NotHere(); return; }
 
         if (!IsImage(type) && !IsMedia(type))
         {
@@ -692,7 +763,7 @@ public static class PageImage
          * sich nie (sie wird ersetzt) — das Nachfragen kostet deshalb nur ein 304.
          */
         var etag = $"\"{id:N}\"";
-        ctx.Response.Headers.CacheControl = "public, max-age=300";
+        ctx.Response.Headers.CacheControl = cache;
         ctx.Response.Headers.ETag = etag;
         if (ctx.Request.Headers.IfNoneMatch.ToString().Contains(etag, StringComparison.Ordinal))
         {
