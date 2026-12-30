@@ -20,6 +20,8 @@ The questions stand with pictures and samples in [entscheidungen.html](entscheid
 
 **9 One person.** a: built 2026-12-30 (R19); noting by hand waits for migration 0169. b: concept in [CONCEPT-SIGNUPS.md](CONCEPT-SIGNUPS.md), nothing built.
 
+**11 Checking the signed record.** Built 2026-12-30 (DECISIONS.md R21). The very first check on the server shows one notice ("no earlier state to compare with"): confirm it once.
+
 **10 The names.** Done 2026-12-30: the Latin names stand alone, an empty part explains itself (R16).
 
 ## Later, without a question

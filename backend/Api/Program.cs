@@ -68,6 +68,10 @@ builder.Services.AddHostedService<CogitaClock>();
 /* 0130 — einmal am Tag: was von Meldungen nach seiner Frist nicht mehr aufbewahrt wird. */
 builder.Services.AddHostedService<ReportSweep>();
 
+/* PEOPLE-AND-GROUPS.md §15.4 — once a day: the signed record is reckoned again and compared with the state kept beside the service. */
+builder.Services.AddSingleton<RecordWatch>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<RecordWatch>());
+
 /* 0133 — jede Stunde: was zu Ende ist und von selbst archiviert wird (Formulare zu, die Seite danach offen). */
 builder.Services.AddHostedService<ProfileSweep>();
 
@@ -206,6 +210,8 @@ Notify.Map(app);
 
 /* 0130 — melden, und was der Betreiber nach Kennung tut (gesperrt, wiederhergestellt, gelöscht — in der Kette). */
 Reports.Map(app);
+/* PEOPLE-AND-GROUPS.md §15.4 — what the operator sees of the check of the signed record. */
+RecordWatch.Map(app);
 
 /* 0131 — ein Bereich als Wydarzenie: Listen nach einer Regel, auf Bitte, der Katalog des Betreibers. */
 AreaEvent.Map(app);

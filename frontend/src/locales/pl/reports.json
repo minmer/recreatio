@@ -204,5 +204,129 @@
     "pageSub": "Wskaż grupę, która za nią odpowiada — bez tego nie zapiszesz zmian.",
     "title": "Administrator danych",
     "see": "Zobacz"
+  },
+  "record": {
+    "today": "dziś o {time}",
+    "yesterday": "wczoraj o {time}",
+    "onDay": "{date} o {time}",
+    "ok": "Zapis zmian sprawdzony {when}, wszystko w porządku.",
+    "noticed": "Zapis zmian sprawdzony {when}: wpisy się zgadzają, ale jest coś, o czym trzeba wiedzieć.",
+    "old": "Zapis zmian sprawdzono ostatnio {when}. Od tego czasu nie sprawdzono go ponownie. Może serwis był wtedy wyłączony.",
+    "never": "Zapisu zmian jeszcze nie sprawdzono. Dzieje się to samo z siebie, w nocy.",
+    "unknown": "Nie udało się zapytać serwisu o zapis zmian. Nie wiadomo teraz, czy wszystko jest w porządku.",
+    "askAgain": "Zapytaj ponownie",
+    "runningFirst": "Zapis zmian jest sprawdzany po raz pierwszy.",
+    "found": {
+      "one": "Zapis zmian sprawdzony {when}: {count} miejsce się nie zgadza.",
+      "few": "Zapis zmian sprawdzony {when}: {count} miejsca się nie zgadzają.",
+      "many": "Zapis zmian sprawdzony {when}: {count} miejsc się nie zgadza.",
+      "other": "Zapis zmian sprawdzony {when}: {count} miejsc się nie zgadza."
+    },
+    "endsEarlier": {
+      "one": "Zapis zmian kończy się wcześniej niż poprzednio: brakuje {count} wpisu (sprawdzono {when}).",
+      "few": "Zapis zmian kończy się wcześniej niż poprzednio: brakuje {count} wpisów (sprawdzono {when}).",
+      "many": "Zapis zmian kończy się wcześniej niż poprzednio: brakuje {count} wpisów (sprawdzono {when}).",
+      "other": "Zapis zmian kończy się wcześniej niż poprzednio: brakuje {count} wpisów (sprawdzono {when})."
+    },
+    "backup": "Tak to wygląda po przywróceniu bazy danych z kopii zapasowej. Jeśli nikt jej nie przywracał, ktoś usunął wpisy.",
+    "agrees": "To, co było widać {when}, jest nadal kompletne.",
+    "notice": {
+      "new": "Nie było wcześniejszego stanu do porównania; porównywanie zaczęło się {when}. Przy pierwszym sprawdzeniu na tym serwerze tak ma być. Jeśli to nie było pierwsze, zniknął plik z wcześniejszym stanem.",
+      "unreadable": "Wcześniejszego stanu nie dało się odczytać. Odłożono go na bok, a porównywanie zaczęło się od nowa {when}.",
+      "older": "Najnowszego zachowanego stanu brakowało albo nie dało się go odczytać. Porównano {when} ze stanem o jedno sprawdzenie starszym.",
+      "clock": "Zegar serwera przy poprzednim sprawdzeniu się spieszył. Zauważono to {when}; sprawdzanie idzie dalej."
+    },
+    "noticeKnown": {
+      "new": "Oznaczono jako znane {when}: porównywanie zaczęło się od początku.",
+      "unreadable": "Oznaczono jako znane {when}: wcześniejszego stanu nie dało się odczytać.",
+      "older": "Oznaczono jako znane {when}: porównano ze starszym stanem.",
+      "clock": "Oznaczono jako znane {when}: zegar serwera się spieszył."
+    },
+    "counts": {
+      "one": "{entries} wpis, rzeczy: {chains}.",
+      "few": "{entries} wpisy, rzeczy: {chains}.",
+      "many": "{entries} wpisów, rzeczy: {chains}.",
+      "other": "{entries} wpisów, rzeczy: {chains}."
+    },
+    "compared": "Porównano ze stanem przechowywanym poza bazą danych od {date}.",
+    "unchecked": {
+      "one": "Podpisu {count} dawnego wpisu nie da się sprawdzić: nie ma już klucza osoby, która podpisała. To nie błąd.",
+      "few": "Podpisów {count} dawnych wpisów nie da się sprawdzić: nie ma już kluczy osób, które podpisały. To nie błąd.",
+      "many": "Podpisów {count} dawnych wpisów nie da się sprawdzić: nie ma już kluczy osób, które podpisały. To nie błąd.",
+      "other": "Podpisów {count} dawnych wpisów nie da się sprawdzić: nie ma już kluczy osób, które podpisały. To nie błąd."
+    },
+    "unwritable": "Stanu nie da się przechować poza bazą danych, bo serwis nie może zapisywać w swoim folderze. Dopóki tak jest, nikt nie zauważy, jeśli na końcu zabraknie wpisów.",
+    "failed": "Ostatnia próba się nie udała ({when}). Zostanie powtórzona sama.",
+    "insideHere": "Wszystko, co ta przeglądarka widziała {when}, nadal tam jest.",
+    "lostHere": {
+      "one": "Ta przeglądarka widziała {when} {count} wpis. Nie ma go już w tej postaci.",
+      "few": "Ta przeglądarka widziała {when} {count} wpisy. Nie wszystkie są jeszcze takie, jakie były.",
+      "many": "Ta przeglądarka widziała {when} {count} wpisów. Nie wszystkie są jeszcze takie, jakie były.",
+      "other": "Ta przeglądarka widziała {when} {count} wpisów. Nie wszystkie są jeszcze takie, jakie były."
+    },
+    "acknowledged": {
+      "one": "Oznaczono jako znane {when}: {count} miejsce.",
+      "few": "Oznaczono jako znane {when}: {count} miejsca.",
+      "many": "Oznaczono jako znane {when}: {count} miejsc.",
+      "other": "Oznaczono jako znane {when}: {count} miejsc."
+    },
+    "acknowledgedMissing": {
+      "one": "Od tego czasu brakuje {count} wpisu.",
+      "few": "Od tego czasu brakuje {count} wpisów.",
+      "many": "Od tego czasu brakuje {count} wpisów.",
+      "other": "Od tego czasu brakuje {count} wpisów."
+    },
+    "what": "Każda zmiana stron, menu, modułów i ról oraz każda decyzja o skardze jest podpisana i połączona z poprzednią. Co noc serwis sprawdza, czy czegoś nie zmieniono i czy niczego nie brakuje. Nie widać tylko tego, co zapisano i usunięto między dwoma sprawdzeniami.",
+    "nothingRepaired": "Niczego nie naprawiono ani nie usunięto.",
+    "andMore": {
+      "one": "I jeszcze {count}.",
+      "few": "I jeszcze {count}.",
+      "many": "I jeszcze {count}.",
+      "other": "I jeszcze {count}."
+    },
+    "checkNow": "Sprawdź teraz",
+    "soon": "Sprawdzono przed chwilą. Spróbuj za minutę.",
+    "moved": "W międzyczasie sprawdzono jeszcze raz. Odśwież stronę.",
+    "running": "Sprawdzanie…",
+    "known": "Wiem o tym",
+    "knownAsk": "Czy wiesz, skąd się to wzięło?",
+    "knownBody": "Od teraz zapis będzie porównywany z tym, co jest dzisiaj. W samym zapisie nic się nie zmieni, a tutaj zostanie ślad, że coś się nie zgadzało.",
+    "knownPart": {
+      "one": "Dotyczy to {count} miejsca z listy. Pozostałe pokażą się zaraz potem.",
+      "few": "Dotyczy to {count} miejsc z listy. Pozostałe pokażą się zaraz potem.",
+      "many": "Dotyczy to {count} miejsc z listy. Pozostałe pokażą się zaraz potem.",
+      "other": "Dotyczy to {count} miejsc z listy. Pozostałe pokażą się zaraz potem."
+    },
+    "thing": {
+      "page": "Strona recreatio.pl/{path}",
+      "menu": "Menu strony recreatio.pl/{path}",
+      "module": "Moduł na stronie recreatio.pl/{path}",
+      "pageAlone": "Strona",
+      "menuAlone": "Menu",
+      "moduleAlone": "Moduł, który nie stoi na żadnej stronie",
+      "otherAlone": "Jakaś rzecz",
+      "other": "recreatio.pl/{path}",
+      "role": "Rola „{name}”",
+      "roleHidden": "Rola, której nazwy nie widzisz ({id})",
+      "takedown": "Twoje decyzje o skargach"
+    },
+    "gone": {
+      "page": "Strona, której już nie ma",
+      "menu": "Menu strony, której już nie ma",
+      "module": "Moduł, którego już nie ma",
+      "role": "Rola, której już nie ma",
+      "other": "Rzecz, której już nie ma"
+    },
+    "finding": {
+      "missing": "{thing}: brakuje wpisu {seq}, a późniejsze są.",
+      "changed": "{thing}: wpis {seq} został później zmieniony.",
+      "signature": "{thing}: podpis wpisu {seq} nie jest prawdziwy.",
+      "key": "{thing}: wpisu {seq} nie da się sprawdzić, bo nie ma klucza osoby, która go podpisała.",
+      "cut": "{thing}: od wpisu {seq} brakuje końca. Wpisów było {was}, a jest {now}.",
+      "other": "{thing}: od wpisu {seq} jest tam coś innego niż przedtem. Wpisów było {was}, a jest {now}.",
+      "gone": "{thing}: brakuje całego zapisu. Wpisów było {was}.",
+      "late": "{thing}: wpis {seq} pojawił się później, niż sam podaje.",
+      "whole": "Cały zapis zmian: nie zgadza się z tym, co widziano przy wcześniejszym sprawdzeniu. Wpisów z tamtego czasu było {was}, a jest {now}."
+    }
   }
 }

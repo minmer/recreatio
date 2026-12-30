@@ -155,6 +155,7 @@ Conventions:
 
 | Folder | Responsibility |
 |---|---|
+| `Record/` | the nightly check of the signed record (`app.change`, `app.takedown_ledger`) and the state kept outside the database for it (PEOPLE-AND-GROUPS.md §15.4) |
 | `Infrastructure/` | `Db`, `Migrate`, error middleware, file logging, `Caller` (account or link), time zones |
 | `Identity/` | register/login (`Auth`) in two ways: the first (PasswordKey) and own keys (0154, `Auth.Own.cs`: register, sign in, the move `POST /auth/own-keys`; who may move or register is the switch `SignIn:OwnKeys` in `OwnKeys.cs`), the operator's counts and steps (`SignInOperator.cs`: `/workspace/sign-in`, close the first way, empty RSA envelopes), kept keys, state, persons, sealed-name checks, account deletion |
 | `Roles/` | the role graph, creating roles and holders, invitations (links), reach; held copies of grants beside the RSA envelope (`HeldGrants.cs`, `POST /workspace/grants/held`) |

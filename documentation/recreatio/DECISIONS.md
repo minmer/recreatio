@@ -82,3 +82,9 @@ To take it back: one press per page.
 **R19 Bookings in the window of a person: only certain ones.** Tied by account, by link, or noted by hand; never found by a name. Only what still counts, of the last year and ahead, and only from places whose bookings the viewer sees anyway.
 "By hand" could mean (a) the booking becomes theirs, or (b) the office notes whose it is. Taken: (b), because (a) would hand somebody a booking with the right to give it back, only because the office sorted its list. The note waits for step 0169; until then the button is not there. Mass intentions stay in the Mass book.
 To take it back: `bookings/personSection.tsx` and its line in `people/sectionsAll.ts`.
+
+**R21 The signed record is checked every night.** The service reckons the record of changes and of blocked content again, only reading, and compares it with the state it kept from the night before.
+Where to keep that state: (a) by e-mail or at a service outside; (b) a file the operator saves by hand; (c) a file beside the service, outside the database, and a second mark in the operator's browser.
+Taken: (c). (a) would give data away to somebody else, (b) depends on discipline. The file and the mark hold numbers and fingerprints, no names, no contents, nothing about who did what.
+In order, the operator sees one quiet line in Matters (Sprawy); if something does not fit, it stands on top with the thing and the entry, and in the bell, until the operator says "I know about this". Nothing is ever repaired or deleted. What is written and removed again between two checks is not noticed.
+To take it back: the setting `RecordCheck:Enabled`.

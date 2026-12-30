@@ -200,5 +200,111 @@
     "pageSub": "Wähle die Gruppe, die für sie verantwortlich ist — ohne sie speicherst du keine Änderungen.",
     "title": "Datenverantwortliche",
     "see": "Ansehen"
+  },
+  "record": {
+    "today": "heute um {time}",
+    "yesterday": "gestern um {time}",
+    "onDay": "am {date} um {time}",
+    "ok": "Verlauf der Änderungen {when} geprüft, alles in Ordnung.",
+    "noticed": "Verlauf der Änderungen {when} geprüft: Die Einträge passen, aber es gibt etwas, das du wissen musst.",
+    "old": "Der Verlauf der Änderungen wurde zuletzt {when} geprüft. Seitdem wurde er nicht wieder geprüft. Vielleicht war der Dienst ausgeschaltet.",
+    "never": "Der Verlauf der Änderungen wurde noch nicht geprüft. Das geschieht nachts von selbst.",
+    "unknown": "Der Dienst konnte nicht nach dem Verlauf der Änderungen gefragt werden. Ob alles in Ordnung ist, weiß gerade niemand.",
+    "askAgain": "Noch einmal fragen",
+    "runningFirst": "Der Verlauf der Änderungen wird zum ersten Mal geprüft.",
+    "found": {
+      "one": "Verlauf der Änderungen {when} geprüft: {count} Stelle passt nicht.",
+      "other": "Verlauf der Änderungen {when} geprüft: {count} Stellen passen nicht."
+    },
+    "endsEarlier": {
+      "one": "Der Verlauf der Änderungen endet früher als vorher: {count} Eintrag fehlt (geprüft {when}).",
+      "other": "Der Verlauf der Änderungen endet früher als vorher: {count} Einträge fehlen (geprüft {when})."
+    },
+    "backup": "So sieht es aus, wenn eine Sicherung der Datenbank zurückgespielt wurde. Hat das niemand getan, dann hat jemand Einträge entfernt.",
+    "agrees": "Was {when} zu sehen war, ist noch vollständig da.",
+    "notice": {
+      "new": "Es gab keinen früheren Stand zum Vergleichen; der Vergleich begann {when}. Bei der ersten Prüfung auf diesem Server gehört das so. War es nicht die erste, dann ist die Datei mit dem früheren Stand verschwunden.",
+      "unreadable": "Der frühere Stand war nicht lesbar. Er wurde beiseitegelegt, und der Vergleich begann {when} neu.",
+      "older": "Der neueste aufbewahrte Stand fehlte oder war nicht lesbar. Verglichen wurde {when} mit dem Stand von einer Prüfung davor.",
+      "clock": "Die Uhr des Servers ging bei der vorigen Prüfung vor. Das fiel {when} auf; die Prüfungen gehen weiter."
+    },
+    "noticeKnown": {
+      "new": "{when} als bekannt vermerkt: Der Vergleich begann von vorn.",
+      "unreadable": "{when} als bekannt vermerkt: Der frühere Stand war nicht lesbar.",
+      "older": "{when} als bekannt vermerkt: Verglichen wurde mit einem älteren Stand.",
+      "clock": "{when} als bekannt vermerkt: Die Uhr des Servers ging vor."
+    },
+    "counts": {
+      "one": "{entries} Eintrag zu {chains} Dingen.",
+      "other": "{entries} Einträge zu {chains} Dingen."
+    },
+    "compared": "Verglichen mit dem Stand, der seit dem {date} außerhalb der Datenbank aufbewahrt wird.",
+    "unchecked": {
+      "one": "Bei {count} Eintrag von früher lässt sich die Unterschrift nicht prüfen: der Schlüssel dessen, der unterschrieb, ist nicht mehr da. Das ist kein Fehler.",
+      "other": "Bei {count} Einträgen von früher lässt sich die Unterschrift nicht prüfen: die Schlüssel derer, die unterschrieben, sind nicht mehr da. Das ist kein Fehler."
+    },
+    "unwritable": "Der Stand kann nicht außerhalb der Datenbank aufbewahrt werden, weil der Dienst nicht in seinen Ordner schreiben darf. Solange das so ist, fällt niemandem auf, wenn am Ende Einträge fehlen.",
+    "failed": "Der letzte Versuch ist nicht gelungen ({when}). Er wird von selbst wiederholt.",
+    "insideHere": "Alles, was dieser Browser {when} gesehen hat, ist noch da.",
+    "lostHere": {
+      "one": "Dieser Browser hat {when} {count} Eintrag gesehen. Er ist nicht mehr so da, wie er war.",
+      "other": "Dieser Browser hat {when} {count} Einträge gesehen. Sie sind nicht mehr alle so da, wie sie waren."
+    },
+    "acknowledged": {
+      "one": "{when} als bekannt vermerkt: {count} Stelle.",
+      "other": "{when} als bekannt vermerkt: {count} Stellen."
+    },
+    "acknowledgedMissing": {
+      "one": "Seitdem fehlt {count} Eintrag.",
+      "other": "Seitdem fehlen {count} Einträge."
+    },
+    "what": "Jede Änderung an Seiten, Menüs, Bausteinen und Rollen und jede Entscheidung über eine Meldung ist unterschrieben und hängt an der vorigen. Jede Nacht wird geprüft, ob etwas verändert wurde oder fehlt. Nur was zwischen zwei Prüfungen geschrieben und wieder entfernt wurde, fällt nicht auf.",
+    "nothingRepaired": "Es wurde nichts repariert und nichts gelöscht.",
+    "andMore": {
+      "one": "Und {count} weitere.",
+      "other": "Und {count} weitere."
+    },
+    "checkNow": "Jetzt prüfen",
+    "soon": "Gerade eben geprüft. Versuch es in einer Minute wieder.",
+    "moved": "Inzwischen wurde noch einmal geprüft. Lade die Seite neu.",
+    "running": "Wird geprüft …",
+    "known": "Ich weiß davon",
+    "knownAsk": "Weißt du, wie es dazu kam?",
+    "knownBody": "Ab jetzt wird mit dem verglichen, was heute da ist. Am Verlauf selbst ändert sich nichts, und hier bleibt vermerkt, dass etwas nicht passte.",
+    "knownPart": {
+      "one": "Das gilt für die {count} Stelle in dieser Liste. Die übrigen erscheinen gleich danach.",
+      "other": "Das gilt für die {count} Stellen in dieser Liste. Die übrigen erscheinen gleich danach."
+    },
+    "thing": {
+      "page": "Seite recreatio.pl/{path}",
+      "menu": "Menü von recreatio.pl/{path}",
+      "module": "Ein Baustein der Seite recreatio.pl/{path}",
+      "pageAlone": "Eine Seite",
+      "menuAlone": "Ein Menü",
+      "moduleAlone": "Ein Baustein, der auf keiner Seite steht",
+      "otherAlone": "Ein Ding",
+      "other": "recreatio.pl/{path}",
+      "role": "Rolle „{name}“",
+      "roleHidden": "Eine Rolle, deren Namen du nicht siehst ({id})",
+      "takedown": "Deine Entscheidungen über Meldungen"
+    },
+    "gone": {
+      "page": "Eine Seite, die es nicht mehr gibt",
+      "menu": "Das Menü einer Seite, die es nicht mehr gibt",
+      "module": "Ein Baustein, den es nicht mehr gibt",
+      "role": "Eine Rolle, die es nicht mehr gibt",
+      "other": "Ein Ding, das es nicht mehr gibt"
+    },
+    "finding": {
+      "missing": "{thing}: Eintrag {seq} fehlt, spätere sind da.",
+      "changed": "{thing}: Eintrag {seq} wurde nachträglich verändert.",
+      "signature": "{thing}: Die Unterschrift von Eintrag {seq} ist nicht echt.",
+      "key": "{thing}: Eintrag {seq} lässt sich nicht prüfen, weil der Schlüssel dessen fehlt, der unterschrieb.",
+      "cut": "{thing}: Ab Eintrag {seq} fehlt das Ende. Es waren {was} Einträge, jetzt sind es {now}.",
+      "other": "{thing}: Ab Eintrag {seq} steht dort nicht mehr, was vorher da war. Es waren {was} Einträge, jetzt sind es {now}.",
+      "gone": "{thing}: Der ganze Verlauf fehlt. Es waren {was} Einträge.",
+      "late": "{thing}: Eintrag {seq} kam später, als er angibt.",
+      "whole": "Der Verlauf der Änderungen als Ganzes passt nicht zu dem, was bei einer früheren Prüfung zu sehen war. Aus jener Zeit waren es {was} Einträge, jetzt sind es {now}."
+    }
   }
 }

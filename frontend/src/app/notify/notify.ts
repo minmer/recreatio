@@ -153,6 +153,8 @@ export interface Duties {
   };
   /** Der Betreiber: neue Meldungen und Widersprüche. */
   readonly reports: { readonly count: number; readonly isOperator: boolean };
+  /** The operator: how many places the check of the signed record found (a service from before does not send it). */
+  readonly record?: number;
   /** Was von mir nach einer Meldung gesperrt ist. */
   readonly takedowns: readonly {
     readonly id: string; readonly itemKind: string; readonly itemId: string; readonly state: 'blocked' | 'deleted'; readonly reason: string;

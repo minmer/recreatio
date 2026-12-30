@@ -123,7 +123,9 @@
     "listing": "{name} bittet um einen Platz in der Liste",
     "listingAt": "{name} bittet um einen Platz in der Liste {path}",
     "catalogue": "Katalog",
-    "list": "Liste"
+    "list": "Liste",
+    "record": "Verlauf der Änderungen",
+    "recordFound": "es gibt etwas anzusehen"
   },
   "alertList": {
     "seenTitle": "Durchgesehen — nicht mehr als neu zeigen",

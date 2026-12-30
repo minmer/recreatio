@@ -200,5 +200,111 @@
     "pageSub": "Choose the group responsible for it — without it you can't save changes.",
     "title": "Data controller",
     "see": "See"
+  },
+  "record": {
+    "today": "today at {time}",
+    "yesterday": "yesterday at {time}",
+    "onDay": "on {date} at {time}",
+    "ok": "Record of changes checked {when}, everything in order.",
+    "noticed": "Record of changes checked {when}: the entries fit, but there is something you need to know.",
+    "old": "The record of changes was last checked {when}. It has not been checked again since. Perhaps the service was switched off.",
+    "never": "The record of changes has not been checked yet. That happens by itself at night.",
+    "unknown": "The service could not be asked about the record of changes. Nobody knows right now whether everything is in order.",
+    "askAgain": "Ask again",
+    "runningFirst": "The record of changes is being checked for the first time.",
+    "found": {
+      "one": "Record of changes checked {when}: {count} place does not fit.",
+      "other": "Record of changes checked {when}: {count} places do not fit."
+    },
+    "endsEarlier": {
+      "one": "The record of changes ends earlier than it did before: {count} entry is missing (checked {when}).",
+      "other": "The record of changes ends earlier than it did before: {count} entries are missing (checked {when})."
+    },
+    "backup": "This is what it looks like after a backup of the database was restored. If nobody restored one, somebody has removed entries.",
+    "agrees": "What was seen {when} is still complete.",
+    "notice": {
+      "new": "There was no earlier state to compare with; the comparison began {when}. At the first check on this server that is as it should be. If it was not the first, the file with the earlier state has disappeared.",
+      "unreadable": "The earlier state could not be read. It was put aside, and the comparison began anew {when}.",
+      "older": "The newest kept state was missing or could not be read. The record was compared {when} with the state from one check before.",
+      "clock": "The clock of the server was fast at the previous check. This was noticed {when}; the checks go on."
+    },
+    "noticeKnown": {
+      "new": "Marked as known {when}: the comparison began from the start.",
+      "unreadable": "Marked as known {when}: the earlier state could not be read.",
+      "older": "Marked as known {when}: compared with an older state.",
+      "clock": "Marked as known {when}: the clock of the server was fast."
+    },
+    "counts": {
+      "one": "{entries} entry about {chains} things.",
+      "other": "{entries} entries about {chains} things."
+    },
+    "compared": "Compared with the state that has been kept outside the database since {date}.",
+    "unchecked": {
+      "one": "The signature of {count} entry from before cannot be checked: the key of the person who signed is no longer there. That is not a fault.",
+      "other": "The signatures of {count} entries from before cannot be checked: the keys of the people who signed are no longer there. That is not a fault."
+    },
+    "unwritable": "The state cannot be kept outside the database, because the service may not write to its folder. As long as that is so, nobody notices when entries at the end are missing.",
+    "failed": "The last attempt did not succeed ({when}). It is repeated by itself.",
+    "insideHere": "Everything this browser saw {when} is still there.",
+    "lostHere": {
+      "one": "This browser saw {count} entry {when}. It is not there any more as it was.",
+      "other": "This browser saw {count} entries {when}. They are not all there any more as they were."
+    },
+    "acknowledged": {
+      "one": "Marked as known {when}: {count} place.",
+      "other": "Marked as known {when}: {count} places."
+    },
+    "acknowledgedMissing": {
+      "one": "{count} entry has been missing since.",
+      "other": "{count} entries have been missing since."
+    },
+    "what": "Every change to pages, menus, page parts and roles, and every decision about a report, is signed and hangs on the one before. Every night it is checked whether something was changed or is missing. Only what was written and removed between two checks cannot be noticed.",
+    "nothingRepaired": "Nothing was repaired or deleted.",
+    "andMore": {
+      "one": "And {count} more.",
+      "other": "And {count} more."
+    },
+    "checkNow": "Check now",
+    "soon": "It was checked just now. Try again in a minute.",
+    "moved": "It has been checked again in the meantime. Reload the page.",
+    "running": "Checking…",
+    "known": "I know about this",
+    "knownAsk": "Do you know how this happened?",
+    "knownBody": "From now on the record is compared with what is there today. Nothing in it is changed, and it stays written down here that something did not fit.",
+    "knownPart": {
+      "one": "This is about the {count} place listed here. The others appear right after.",
+      "other": "This is about the {count} places listed here. The others appear right after."
+    },
+    "thing": {
+      "page": "Page recreatio.pl/{path}",
+      "menu": "Menu of recreatio.pl/{path}",
+      "module": "A part of the page recreatio.pl/{path}",
+      "pageAlone": "A page",
+      "menuAlone": "A menu",
+      "moduleAlone": "A page part that stands on no page",
+      "otherAlone": "A thing",
+      "other": "recreatio.pl/{path}",
+      "role": "Role “{name}”",
+      "roleHidden": "A role whose name you cannot see ({id})",
+      "takedown": "Your decisions about reports"
+    },
+    "gone": {
+      "page": "A page that no longer exists",
+      "menu": "The menu of a page that no longer exists",
+      "module": "A page part that no longer exists",
+      "role": "A role that no longer exists",
+      "other": "A thing that no longer exists"
+    },
+    "finding": {
+      "missing": "{thing}: entry {seq} is missing, later ones are there.",
+      "changed": "{thing}: entry {seq} was changed afterwards.",
+      "signature": "{thing}: the signature of entry {seq} is not genuine.",
+      "key": "{thing}: entry {seq} cannot be checked, because the key of the person who signed is not there.",
+      "cut": "{thing}: from entry {seq} on the end is missing. There were {was} entries, now there are {now}.",
+      "other": "{thing}: from entry {seq} on it is not what was there before. There were {was} entries, now there are {now}.",
+      "gone": "{thing}: the whole record is missing. There were {was} entries.",
+      "late": "{thing}: entry {seq} came later than it says.",
+      "whole": "The record of changes as a whole does not fit what was seen at an earlier check. From that time there were {was} entries, now there are {now}."
+    }
   }
 }

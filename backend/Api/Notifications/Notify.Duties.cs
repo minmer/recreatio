@@ -10,7 +10,7 @@ namespace Api;
 ///   <item>Administrator danych: Bitten an die Heimat, Angebote an den Bereich, Entscheidungen
 ///   über die eigenen Bitten, Bereiche, für die niemand mehr geradesteht, Datensätze ohne
 ///   angenommene Bedingungen oder Bestätigung;</item>
-///   <item>der Betreiber: neue Meldungen und Widersprüche;</item>
+///   <item>der Betreiber: neue Meldungen und Widersprüche, und wenn die Prüfung des Verlaufs etwas fand (RecordWatch);</item>
 ///   <item>der Verfasser: was von ihm nach einer Meldung gesperrt ist;</item>
 ///   <item>Listen von Wydarzenia: Bitten, darin zu stehen.</item>
 /// </list>
@@ -150,9 +150,10 @@ public static partial class Notify
 
         return new
         {
-            count = asks.Count + offers.Count + reports + listings.Count,
+            count = asks.Count + offers.Count + reports + listings.Count + (isOperator && RecordWatch.Findings > 0 ? 1 : 0),
             controllers = new { asks, offers, decided, nobody, missing, pages },
             reports = new { count = reports, isOperator },
+            record = isOperator ? RecordWatch.Findings : 0,
             takedowns,
             listings
         };

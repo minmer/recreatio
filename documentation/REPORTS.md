@@ -29,6 +29,7 @@ S and one **step of the chain**, signed in the browser with the operator role's 
 signer, time; same bytes as `core/dutyRecords.ts`). The service checks S, that the step is the next one and hangs on the
 current head, and the signature — and only then applies the effect in the same transaction. "Sprawdź łańcuch"
 recomputes every hash and link and checks every signature in the browser. The chain is the log: it is never emptied.
+The service checks it every night as well, together with the record of changes (PEOPLE-AND-GROUPS.md §15.4).
 
 | Action | When | Effect |
 | --- | --- | --- |

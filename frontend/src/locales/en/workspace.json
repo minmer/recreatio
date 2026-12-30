@@ -123,7 +123,9 @@
     "listing": "{name} asks for a place in the list",
     "listingAt": "{name} asks for a place in the list {path}",
     "catalogue": "catalogue",
-    "list": "list"
+    "list": "list",
+    "record": "Record of changes",
+    "recordFound": "there is something to look at"
   },
   "alertList": {
     "seenTitle": "Reviewed — don't show as new any more",

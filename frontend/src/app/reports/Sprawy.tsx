@@ -3,6 +3,7 @@
  *
  * <code>
  *   Zgłoszenia treści     der Betreiber: Meldungen öffnen (seine Rolle), entscheiden (unterschrieben, in der Kette)
+ *   Zapis zmian           der Betreiber: eine Zeile, wann der unterschriebene Verlauf geprüft wurde (`RecordLine.tsx`)
  *   Katalog wydarzeń      der Betreiber: Karten für recreatio.pl/events freigeben
  *   Prośby o miejsce      Listen „Wydarzenia", die ich pflege
  *   Zablokowane           was von mir nach einer Meldung gesperrt ist — mit Widerspruch
@@ -30,6 +31,7 @@ import {
   openLetter, openObjection, operatorKey, REASONS, sendObjection, STATE_WORDS,
   type ChainHead, type DecisionReason, type MyTakedown, type OperatorKey, type QueueRow, type ReportLetter
 } from './reports';
+import { RecordLine, useRecord } from './RecordLine';
 import type { ReportKind } from './reportPath';
 import { appLang, localeOf, rich, useT } from '../core/i18n';
 
@@ -100,6 +102,7 @@ function OperatorSection({ who, focus, catalogue, onFound }: {
   const [round, setRound] = useState(0);
   const again = useCallback(() => setRound((n) => n + 1), []);
   const t = useT();
+  const record = useRecord();
 
   useEffect(() => {
     let alive = true;
@@ -156,6 +159,7 @@ function OperatorSection({ who, focus, catalogue, onFound }: {
     <>
       <section aria-labelledby="sprawy-reports-h" data-operator="">
         <h2 className="wk-h2" id="sprawy-reports-h">{t('workspace.duty.reports')}</h2>
+        <RecordLine view={record} at="top" />
         {ring === null && (
           <Unlock who={who} why={t('reports.sprawy.unlockWhy')} onDone={again} />
         )}
@@ -177,6 +181,7 @@ function OperatorSection({ who, focus, catalogue, onFound }: {
           </details>
         )}
         <LedgerCheck signPublicKey={queue.op.signPublicKey} head={queue.head} />
+        <RecordLine view={record} at="end" />
       </section>
 
       {catalogue.length > 0 && (

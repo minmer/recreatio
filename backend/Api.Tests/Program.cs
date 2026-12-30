@@ -189,6 +189,8 @@ await TogetherChecks.RunAsync(Check);
 await ChatDeleteChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 1 (PEOPLE-AND-GROUPS.md §17): signed changes of pages, modules, menus; message record version 2. */
 await ChangeChecks.RunAsync(Check);
+/* 2026-12-30 — §15.4: the signed record is reckoned again and compared with the state kept outside the database. */
+await RecordChecks.RunAsync(Check);
 /* 2026-12-25 — 0155: files of a sealed page are sealed too; a stranger with the id gets nothing readable. */
 await PageFileSealChecks.RunAsync(Check);
 /* 2026-12-30 — who gets a file of a page: stranger, member, link, seat, and each of them after they were removed. */

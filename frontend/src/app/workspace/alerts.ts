@@ -269,6 +269,9 @@ function dutyItems(digest: Digest | null, inScope: (areaId: string | null | unde
   if (d.reports.isOperator && d.reports.count > 0) {
     out.push({ kind, key: 'dr', label: t('workspace.duty.reports'), count: d.reports.count, detail: t('workspace.duty.toDecide', { count: d.reports.count }), href: viewPath('sprawy') });
   }
+  if (d.reports.isOperator && (d.record ?? 0) > 0) {
+    out.push({ kind, key: 'drec', label: t('workspace.duty.record'), count: null, detail: t('workspace.duty.recordFound'), href: viewPath('sprawy') });
+  }
   for (const one of d.takedowns.filter((x) => x.state === 'blocked')) {
     out.push({
       kind, key: `dt${one.id}`, label: t('workspace.duty.blocked', { what: one.path ?? t('workspace.duty.yourContent') }), count: null,

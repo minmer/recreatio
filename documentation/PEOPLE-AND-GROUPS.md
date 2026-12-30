@@ -1519,6 +1519,49 @@ the saved content, hash of the previous record, time, signature.
 Phase 1 covers pages, blocks, menus and chat. Appointments, tasks, library and Cogita entries follow with the same
 table in Phase 2.
 
+### 15.4 The check (2026-12-30)
+
+Every night at 3:10 (Warsaw) the service reckons both records again, `app.change` and `app.takedown_ledger`. It only
+reads; it repairs and deletes nothing. No migration. Code: `backend/Api/Record/`, `Kernel/RecordSeal.cs`; browser:
+`reports/record.ts`, `reports/RecordLine.tsx`.
+
+- **Each entry:** the fingerprint of the signed bytes, the columns against the signed bytes, number and link to the entry
+  before, every signature with the key of its role. A role has one signing key for life, and its row stays when it is
+  taken back or the account is deleted, so old entries stay verifiable.
+- **One fingerprint over all chains, for a moment** (`RecordSeal`, version 1, every step with its own prefix): the running
+  fingerprint of each chain up to its last entry not later than T, all chains in a fixed order. Later entries do not
+  touch it, so whoever keeps `(T, root)` can have it reckoned again at any time.
+- **The second place** is a file beside the service (`record-state.txt` in `RecordCheck:Directory`, otherwise
+  `private-record-check` beside the program, like the files of the Library): the seals of the last month and the first of
+  each month for two years, and per chain a fingerprint of its id, its length, its last fingerprint and three bytes per
+  entry, so that a finding says from which entry on. It holds no id, no name, no content. About 80 bytes per chain.
+- **After a finding the comparison goes on.** Every chain is kept as the last look saw it, also one with a finding. An
+  earlier state that did not hold is kept beside it until the operator marks it as known, or until it holds again.
+  Marking takes the record as it is now; whatever comes after is a finding of its own. A fingerprint over all chains that
+  does not fit is a finding even if no single chain says why. A hundred findings are listed at a time, and only listed
+  ones can be marked.
+- **The third place** is the operator's browser: it keeps the last seal it saw (one number and its moment) and asks at
+  each visit whether everything from then is still there. The service answers from the record alone, so this also works
+  on a new server without the file. The browser takes a newer seal only when the old one held.
+- **Nothing in the service removes entries**, also not when an area or an account is deleted (§16.1). So there is no
+  exception to allow for: whatever is not there any more is reported. What was written and removed between two looks
+  cannot be noticed; the operator's text says so.
+- **Notices** stand on the line and in the bell until the operator marks them as known: the comparison begins (`new`, also
+  at the very first look), the kept state could not be read (`unreadable`), the newest one was missing or damaged and the
+  one before was taken (`older`), the clock of the service had been ahead (`clock`). A damaged file is put aside, a good
+  one is never overwritten by it. **A restored backup** is said as what it is: the record ends earlier than it did, so
+  many entries are missing, complete up to that day.
+- **Cost:** short queries of 300 rows along the index, with a rest as long as each took; a few megabytes of memory.
+  20,000 chains with 60,000 entries: about 3 seconds of work. One run at a time, also between two processes. A run that
+  fails is in the log and is tried again after two hours.
+- **What the operator sees** (Sprawy): one line; only findings and notices stand on top, open, and in the bell. "Check now" and
+  "I know about this" are in it. If the service does not answer, the line says that, with a way to ask again.
+- **Endpoints** (operator only): `GET /workspace/record-check[?at=&root=]`, `POST …/run`, `POST …/known`.
+  By hand once a minute; a browser's seal that needs a pass through the record, six times in ten minutes.
+  Settings: `RecordCheck:Directory`, `RecordCheck:Enabled` (missing = on).
+- **Tests:** `RecordChecks` (both kinds of chain, what comes after a finding, keys, the file, the clock, a backup;
+  `RECORD_CHAINS=20000` for many), `app-record-check`.
+
 ---
 
 ## 16. Phase 0 as built (2026-12-23)
