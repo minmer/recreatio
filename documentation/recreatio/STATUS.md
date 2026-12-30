@@ -2,7 +2,32 @@
 
 Order: [RECREATIO-ORDER.md](RECREATIO-ORDER.md). It was carried out after the Orbis order ([../orbis/STATUS.md](../orbis/STATUS.md)).
 
-## What the owner has to do
+## The owner's answers of 2026-12-30
+
+Built on main, one commit for each stage; why and how to take it back: [DECISIONS.md](DECISIONS.md) R15 to R23, per point [PLAN.md](PLAN.md).
+Not pushed and not deployed by the one who built it.
+
+| Point | State |
+|---|---|
+| 1 the look, 10 the names | built: "Trail" quieter; [look.html](look.html) shows before, quiet, very quiet |
+| 2 older pages, 9a bookings of a person | built; noting a booking by hand waits for 0169 |
+| 3 files of pages | built; `Sql/diagnostics/page-files.sql` before the service is deployed |
+| 4 links | built: one dialog, first for whom |
+| 5 names in a group | waits for the owner's rules for groups |
+| 6 bin for pages | built, hidden until 0169 has run |
+| 7 earlier worlds with the learners' progress | see PLAN.md 7 |
+| 8 one tool, 9b forms and bookings | concepts, nothing built: [CONCEPT-MOTION.md](CONCEPT-MOTION.md) with [motion-sample.html](motion-sample.html), [CONCEPT-SIGNUPS.md](CONCEPT-SIGNUPS.md) |
+| 11 the signed record | built: every night, one line in Matters (Sprawy) |
+
+Before and while deploying, in this order:
+
+1. Run `backend/Api/Sql/diagnostics/page-files.sql` on the database (it only reads). Its second list names pictures that would no longer be shown.
+2. Migration 0169 (only adds). It may also run later; the bin and the notes on bookings stay hidden until then.
+3. The website, and the service directly after it. Then the app for phones: older installed apps show the text of sealed pages without their files.
+4. The first check of the signed record says once that there was no earlier state. That is as it should be: confirm it.
+5. Once pages lie in the bin, do not go back to an older service: it does not know the bin and shows them again.
+
+## What the owner has to do (order of 2026-12-29)
 
 1. Open [entscheidungen.html](entscheidungen.html) in a browser, choose, copy the answer at the end and send it. Nothing hangs on it: what is
    recommended there is either built already or can wait. The complete version was given to the owner as a private page.
