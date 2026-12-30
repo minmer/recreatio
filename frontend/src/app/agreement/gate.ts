@@ -9,7 +9,7 @@
  *   not now        the request fails with a sentence; what was written stays where the view keeps it. Asked again only after a new press,
  *                  so a page that saves by itself does not open the dialog over and over
  *   no network     whoever agreed has agreed: this browser remembers it, the request goes on, the service hears of it at the next writing
- *   any doubt      (an older service, before the migration, no answer) nobody is asked and the request goes on
+ *   any doubt      (an older service, before the migration, no answer within four seconds) nobody is asked and the request goes on
  * </code>
  */
 import { appLang, t } from '../core/i18n';
@@ -46,7 +46,17 @@ function mark(ids: readonly string[], one: Mark): void {
 
 /* -- Who is asking -------------------------------------------------------------------------------------------------- */
 
+/** So long a writing waits for the service to say who agreed. Then it goes on; a later one uses the answer if it has come by then. */
+const PATIENCE_MS = 4000;
+
+const inTime = <T>(one: Promise<T>): Promise<T | null> => new Promise((done, fail) => {
+  const clock = setTimeout(() => done(null), PATIENCE_MS);
+  one.then((v) => { clearTimeout(clock); done(v); }, (e) => { clearTimeout(clock); fail(e); });
+});
+
 const standings = new Map<string, Promise<Standing | null>>();
+/** The question has hung too long already: the next writing does not wait for it again. */
+const slow = new Set<Promise<Standing | null>>();
 const agreedIn = new Map<string, number>();
 forgetOnLeaving(() => { standings.clear(); agreedIn.clear(); });
 
@@ -56,14 +66,18 @@ const baseOf = (path: string): string => /^\/seat\/[^/?]+/.exec(path)?.[0] ?? ''
 /** The same person within this page: another account in the same tab is asked anew. */
 const keyOf = (base: string): string => `${whoNow()?.accountId ?? ''} ${base}`;
 
-function standing(base: string): Promise<Standing | null> {
+/** `fresh`: what was read earlier in this tab is not enough. */
+async function standing(base: string, fresh = false): Promise<Standing | null> {
   const key = keyOf(base);
-  let found = standings.get(key);
+  let found = fresh ? undefined : standings.get(key);
+  if (found !== undefined && slow.has(found)) return null;
   if (found === undefined) {
-    found = call<Standing>(`${base}/agreement`).catch(() => { standings.delete(key); return null; });
-    standings.set(key, found);
+    const asked = call<Standing>(`${base}/agreement`).catch(() => { if (standings.get(key) === asked) standings.delete(key); return null; }).finally(() => { slow.delete(asked); });
+    standings.set(key, found = asked);
   }
-  return found;
+  const said = await inTime(found);
+  if (said === null && standings.get(key) === found) slow.add(found);
+  return said;
 }
 
 const tell = (base: string, version: number, lang: string): Promise<Standing> =>
@@ -92,7 +106,10 @@ export function beforeWriting(method: string, path: string, version: TermsVersio
 
 async function ask(base: string, version: TermsVersion): Promise<void> {
   const key = keyOf(base);
-  const has = await standing(base);
+  const before = standings.get(key);
+  let has = await standing(base);
+  /* Not agreed, as far as this tab read some time ago: another tab may have asked in the meantime. */
+  if (before !== undefined && has !== null && has.holder !== 'link' && open === null && !(has.agreed ?? []).some((a) => a.version >= version.version)) has = await standing(base, true);
   const ids = has?.ids ?? [];
   if (has === null || !has.ready || !has.holder || ids.length === 0) return;
 
@@ -108,7 +125,7 @@ async function ask(base: string, version: TermsVersion): Promise<void> {
   }
 
   const signs = lastSigns();
-  if (open === null && declined !== 0 && signs.pressed <= declined && !(signs.entered > declined && Date.now() - signs.entered < 1000)) throw notNow();
+  if (open === null && declined !== 0 && signs.pressed <= declined) throw notNow();
   /* Whoever agreed to an earlier version is told that the terms are new; whoever comes later reads them for the first time. */
   const yes = await show(known > 0 || ids.some((id) => marks()[id] !== undefined));
   if (yes === null) return;
@@ -116,7 +133,7 @@ async function ask(base: string, version: TermsVersion): Promise<void> {
 
   agreedIn.set(key, version.version);
   const lang = appLang();
-  const told = await tell(base, version.version, lang).then(() => true, () => false);
+  const told = await inTime(tell(base, version.version, lang)).then((said) => said !== null, () => false);
   /* An account and a place the service remembers; a link only this browser can. */
   if (!told || has.holder === 'link') mark(ids, { version: version.version, lang, told });
   standings.delete(key);

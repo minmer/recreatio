@@ -137,6 +137,7 @@ async function visit({ holder = 'account', ids = ['id-1'], agreed = [], day = '2
     if (s.offline) throw new TypeError('Failed to fetch');
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     if (/\/agreement$/.test(path)) {
+      if (s.agreement === 'hangs') { s.looked = (s.looked ?? 0) + 1; await new Promise((r) => { s.comes = r; }); }
       if (s.agreement === 'older') return json({ error: 'Nie ma takiego adresu.' }, 404);
       if (s.agreement === 'unready') return json({ ready: false });
       if (method === 'POST') {
@@ -216,9 +217,43 @@ s = await visit({ answer: async () => false });
 await refused(s.write());
 s.answer = async () => true;
 await press('keydown', { key: 'Enter' });
-await s.write();
-assert.equal(s.asked.length, 2, 'Enter counts as pressing');
+await press('keydown', { key: ' ' });
+await press('click', { isTrusted: false });
+await refused(s.write());
+assert.equal(s.asked.length, 1, 'a new line, a key and a click made by the program are no press');
+s.answer = async () => false;
+for (const [n, kind, event] of [[2, 'click', { isTrusted: true }], [3, 'keydown', { key: 'Enter', defaultPrevented: true }], [4, 'submit', { isTrusted: true }]]) {
+  await press(kind, event);
+  shift += 8000;
+  await refused(s.write());
+  assert.equal(s.asked.length, n, `with the keyboard (${kind}), also when what is sent took eight seconds to seal`);
+}
 ok('"not now": nothing is sent, reading goes on, asked again only when somebody presses again');
+
+s = await visit({ answer: async () => false });
+await refused(s.write());
+s.agreed.push({ version: 1, lang: 'en', at: '' });
+await s.write();
+assert.deepEqual([s.asked.length, s.sent.length], [1, 1], 'accepted in another tab: goes on without a question');
+ok('"not now" in one tab, accepted in another');
+
+s = await visit({ agreement: 'hangs' });
+const from = performance.now();
+await s.write();
+const waited = performance.now() - from;
+assert.ok(waited > 3500 && waited < 6000, `waited ${Math.round(waited)} ms`);
+await s.write();
+assert.ok(performance.now() - from - waited < 500, 'the next one does not wait again');
+assert.deepEqual([s.asked.length, s.sent.length, s.looked], [0, 2, 1]);
+s.agreement = 'ok';
+s.comes();
+await later(20);
+await s.write();
+assert.deepEqual([s.asked.length, s.sent.length], [1, 3], 'the answer came after all');
+s = await visit({ answer: async () => { s.agreement = 'hangs'; return true; } });
+await s.write();
+assert.deepEqual([s.asked.length, s.sent.length], [1, 1], 'keeping the answer hangs: the writing goes on');
+ok('the service does not answer: a writing waits four seconds, once');
 
 let let1;
 s = await visit({ answer: () => new Promise((r) => { let1 = r; }) });

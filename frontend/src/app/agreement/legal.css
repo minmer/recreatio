@@ -4,6 +4,9 @@
 .wk-legal.is-centred { justify-content: center; }
 .wk-legal-soon, .wk-legal-said { flex: 1 0 100%; margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); }
 
+/* On paper a link leads nowhere; who answers for the page stays (controllers.css). */
+@media print { .wk-legal { display: none; } }
+
 /* The step before writing: the text has room, the buttons stand below it. */
 .wk-agree { display: grid; gap: var(--wk-space-3); }
 .wk-agree:focus { outline: none; }

@@ -76,6 +76,8 @@
 .wk-public-head:not(:has(> :not(.wk-about-page))) > .wk-about-page svg { width: 1rem; height: 1rem; }
 .wk-about-page svg { width: 1.25rem; height: 1.25rem; }
 
+@media print { .wk-about-page { display: none !important; } }
+
 /* Im ganzen Fenster unter dem Baustein. */
 .wk-full-report { margin: var(--wk-space-3) 0 0; font-size: var(--wk-text-sm); color: var(--wk-muted); text-align: right; }
 

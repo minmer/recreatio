@@ -14,10 +14,9 @@ const THERE_MS = 10 * 60_000;
 
 let touched = 0;
 let pressed = 0;
-let entered = 0;
 
-/** When somebody last touched the page, pressed something, and pressed Enter (sending with the keyboard). */
-export const lastSigns = (): { readonly touched: number; readonly pressed: number; readonly entered: number } => ({ touched, pressed, entered });
+/** When somebody last touched the page, and last pressed something: with a finger, with the space bar on a button, with an Enter that sends. */
+export const lastSigns = (): { readonly touched: number; readonly pressed: number } => ({ touched, pressed });
 
 let gate: typeof Gate | null = null;
 
@@ -25,7 +24,11 @@ export function startAgreement(): void {
   if (typeof window === 'undefined') return;
   const quiet = { capture: true, passive: true } as const;
   window.addEventListener('pointerdown', () => { touched = pressed = Date.now(); }, quiet);
-  window.addEventListener('keydown', (e) => { touched = Date.now(); if (e.key === 'Enter') entered = touched; }, quiet);
+  /* The space bar or Enter on a button; a form that is sent. A click made by the program is nobody's. */
+  for (const kind of ['click', 'submit'] as const) window.addEventListener(kind, (e) => { if (e.isTrusted) touched = pressed = Date.now(); }, quiet);
+  window.addEventListener('keydown', () => { touched = Date.now(); }, quiet);
+  /* Enter that a field took for itself (the chat sends with it) is a press; Enter that only begins a new line is not. Looked at on the way up, when the field has decided. */
+  window.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && e.defaultPrevented) pressed = Date.now(); }, { passive: true });
   window.addEventListener('input', () => { touched = Date.now(); }, quiet);
 
   carryWriting((method, path, lane) => {
