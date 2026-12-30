@@ -142,6 +142,31 @@ public static partial class Area
         return Capabilities.CoversAny(held, needed);
     }
 
+    /// <summary>2026-12-30 — which of these areas may the account read? The same question as <see cref="MayAsync(SqlConnection, Guid, Guid, Capability, CancellationToken)"/> for many areas in two commands.</summary>
+    internal static async Task<HashSet<Guid>> ReadAmongAsync(SqlConnection connection, Guid accountId, IReadOnlyCollection<Guid> areas, CancellationToken ct)
+    {
+        var read = new HashSet<Guid>();
+        if (areas.Count == 0) return read;
+        var mine = await Workspace.RolesOfAsync(connection, accountId, ct);
+        if (mine.Count == 0) return read;
+        foreach (var some in areas.Chunk(500))
+        {
+            await using var cmd = new SqlCommand($"""
+                SELECT DISTINCT scope_id, capability FROM app.certificate
+                WHERE scope_kind = N'area' AND scope_id IN ({string.Join(", ", some.Select((_, i) => $"@a{i}"))})
+                  AND revoked_at IS NULL AND expires_at > @now
+                  AND subject_role_id IN ({string.Join(", ", mine.Select((_, i) => $"@r{i}"))});
+                """, connection);
+            for (var i = 0; i < some.Length; i++) cmd.Parameters.AddWithValue($"@a{i}", some[i]);
+            for (var i = 0; i < mine.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", mine[i].Id);
+            cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                if (Capabilities.TryParse(reader.GetString(1), out var held) && Capabilities.CoversAny([held], Capability.Read)) read.Add(reader.GetGuid(0));
+        }
+        return read;
+    }
+
     internal static async Task<byte[]?> PublicSignKeyAsync(
         SqlConnection connection, Guid roleId, CancellationToken ct)
     {

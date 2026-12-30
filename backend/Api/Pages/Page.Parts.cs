@@ -304,6 +304,9 @@ public static partial class Page
             return;
         }
 
+        /* 0170 — which files stood where before this change. */
+        var stood = await PageFiles.StandingAsync(connection, tx, [slugId], ctx.RequestAborted);
+
         /* 0063 — die Bausteine der Stellen, die gehen (siehe unten, vor dem Abschluss). */
         var dropped = new List<Guid>();
 
@@ -483,6 +486,10 @@ public static partial class Page
             await orphan.ExecuteNonQueryAsync(ctx.RequestAborted);
         }
 
+        /* 0170 — a sealed page tells which files it shows; a file taken out of its last part for a group stays with this group. */
+        if (sealedPage) await PageFiles.ToldAsync(connection, tx, slugId, PageFiles.InParts, body.Names, ctx.RequestAborted);
+        await PageFiles.RememberAsync(connection, tx, stood, ctx.RequestAborted);
+
         var mark = MarkOf(await PartRowsAsync(connection, slugId, ctx.RequestAborted, tx));
         await tx.CommitAsync(ctx.RequestAborted);
 
@@ -490,7 +497,7 @@ public static partial class Page
          * 2026-12-30 — a part that is only for a group from now on takes its files along, at once; one for everybody gives them to all. The editor
          * gets the keys of what the page does not show to everybody: its pictures stay on the screen without loading the page again.
          */
-        PageFiles.Forget();
+        PageFiles.ForgetShown();
         var fileKeys = sealedPage ? null : await PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(slugId),
             new PageFiles.Reader(PageFiles.ReaderKind.Account, who.Value.AccountId), [], ctx.RequestAborted, allOf: slugId, opened: slugId);
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, parts = parts.Count, mark, fileKeys });

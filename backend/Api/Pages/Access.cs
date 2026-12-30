@@ -112,6 +112,34 @@ public static class Access
         return new Grip(false, false, owner.Path is null ? null : owner.RoleId, owner.Path, null);
     }
 
+    /// <summary>
+    /// 2026-12-30 — which of these pages may the account change? The same question as <see cref="OfAsync"/> for many pages in two commands: one of
+    /// its roles leads the nearest claimed address, the page's own or one above.
+    /// </summary>
+    internal static async Task<HashSet<Guid>> LedAmongAsync(SqlConnection connection, Guid accountId, IReadOnlyCollection<Guid> pages, CancellationToken ct)
+    {
+        var led = new HashSet<Guid>();
+        if (pages.Count == 0) return led;
+        var mine = (await Workspace.RolesOfAsync(connection, accountId, ct)).Select(r => r.Id).ToHashSet();
+        if (mine.Count == 0) return led;
+        foreach (var some in pages.Chunk(500))
+        {
+            await using var cmd = new SqlCommand($"""
+                SELECT s.id, up.role_id
+                FROM app.slug s
+                CROSS APPLY (SELECT TOP 1 u.claimed_by_role_id AS role_id FROM app.slug u
+                              WHERE u.claimed_by_role_id IS NOT NULL AND (u.path = s.path OR LEFT(s.path, LEN(u.path) + 1) = u.path + N'/')
+                              ORDER BY LEN(u.path) DESC) up
+                WHERE s.id IN ({string.Join(", ", some.Select((_, i) => $"@s{i}"))});
+                """, connection);
+            for (var i = 0; i < some.Length; i++) cmd.Parameters.AddWithValue($"@s{i}", some[i]);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                if (mine.Contains(reader.GetGuid(1))) led.Add(reader.GetGuid(0));
+        }
+        return led;
+    }
+
     /* -- Eine Unterseite öffnen --------------------------------------------- */
 
     public sealed record OpenRequest(string Path, string RoleId, string? Note, Roles.RoleActProof? Act = null);

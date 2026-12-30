@@ -9,7 +9,7 @@ public static partial class Page
     /* -- Zeigen ------------------------------------------------------------- */
 
     /// <summary><paramref name="keys"/>: the browser knows the keys of files (<see cref="PageFiles"/>) and puts them into the addresses itself.</summary>
-    private static async Task ShowAsync(HttpContext ctx, Db db, IConfiguration config, string? path, string? seat, string? seats, string? links, string? keys)
+    private static async Task ShowAsync(HttpContext ctx, Db db, IConfiguration config, string? path, string? seat, string? seats, string? links, string? keys, string? @short)
     {
         var wanted = Slug.Normalise(path);
 
@@ -20,7 +20,7 @@ public static partial class Page
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        await WritePageAsync(ctx, db, config, connection, wanted, Tokens(seat, seats), links, keys == "1");
+        await WritePageAsync(ctx, db, config, connection, wanted, Tokens(seat, seats), links, keys == "1", @short == "1");
     }
 
     /// <summary>
@@ -47,7 +47,7 @@ public static partial class Page
     /// dabei herauskommt, ist ohnehin öffentlich.
     /// </para>
     /// </summary>
-    private static async Task SiteAsync(HttpContext ctx, Db db, IConfiguration config, string? host, string? path, string? seat, string? seats, string? links, string? keys)
+    private static async Task SiteAsync(HttpContext ctx, Db db, IConfiguration config, string? host, string? path, string? seat, string? seats, string? links, string? keys, string? @short)
     {
         var name = (host ?? string.Empty).Trim().ToLowerInvariant();
 
@@ -114,7 +114,7 @@ public static partial class Page
             return;
         }
 
-        await WritePageAsync(ctx, db, config, connection, wanted, Tokens(seat, seats), links, keys == "1");
+        await WritePageAsync(ctx, db, config, connection, wanted, Tokens(seat, seats), links, keys == "1", @short == "1");
     }
 
     /// <summary>

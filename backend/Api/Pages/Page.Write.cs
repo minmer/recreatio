@@ -17,7 +17,7 @@ public static partial class Page
     /// </para>
     /// </summary>
     private static async Task WritePageAsync(
-        HttpContext ctx, Db db, IConfiguration config, SqlConnection connection, string wanted, IReadOnlyList<string> seat, string? links, bool knowsKeys)
+        HttpContext ctx, Db db, IConfiguration config, SqlConnection connection, string wanted, IReadOnlyList<string> seat, string? links, bool knowsKeys, bool renews)
     {
         Guid slugId, askedId;
         string? title = null, lead = null, aliasOf = null, logic = null, mode = null, theme = null, subject = null, seal = null;
@@ -208,17 +208,18 @@ public static partial class Page
         });
         var fileKeys = reads is not { } forWhom ? null : await PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(askedId), forWhom,
             PageFiles.IdsIn(forAll), ctx.RequestAborted, allOf: seal is null ? null : slugId, opened: slugId, text: forAll);
+        var forGroups = new List<PageFiles.GivenPart>();
         foreach (var part in rows)
+            if (part.Audience is { } audience && (editable ? reads : readers.GetValueOrDefault(audience)) is { } member) forGroups.Add(new(part.Id, audience, member));
+        fileKeys = await PageFiles.PartKeysAsync(connection, config, slugId, askedId, everybody: areas.Count == 0, reads, editable, forGroups, fileKeys, renews, ctx.RequestAborted);
+
+        /* 0155 — the envelopes of a sealed page's files; what only a part for a group shows goes out with that part, and so does its envelope. */
+        List<(Guid Id, string Meta)>? envelopes = null;
+        if (seal is not null)
         {
-            if (part.Audience is not { } audience || (editable ? reads : readers.GetValueOrDefault(audience)) is not { } member) continue;
-            var said = part.Layout + " " + part.Config;
-            var ids = PageFiles.IdsIn(said).Where((one) => fileKeys?.ContainsKey(Ids.ToText(one)) != true).ToList();
-            if (PageFiles.LinkedIn(said).Count == 0) continue;
-            var some = await PageFiles.KeysAsync(connection, config, PageFiles.Place.Part(part.Id), member, ids, ctx.RequestAborted, text: said);
-            /* The page opened through one link and this part through another: the key names both. */
-            if (some is null && areas.Count > 0 && reads is { } reader && reader != member)
-                some = await PageFiles.KeysAsync(connection, config, PageFiles.Place.Part(part.Id, reader), member, ids, ctx.RequestAborted, text: said);
-            foreach (var (id, key) in some ?? []) (fileKeys ??= [])[id] = key;
+            var front = await PageFiles.FrontAsync(connection, slugId);
+            envelopes = (await PageImage.SealedOfAsync(connection, slugId, ctx.RequestAborted))
+                .Where((one) => editable || !front.Narrow(one.Id) || fileKeys?.ContainsKey(Ids.ToText(one.Id)) == true).ToList();
         }
 
         /* 0048 — die Karte der Seite: was wann zu sehen ist, und die Schritte. */
@@ -253,8 +254,7 @@ public static partial class Page
              * 0155 — die VERSIEGELTEN DATEIEN der Seite: Kennung und Hülle (Schlüssel, Name, Art, Grösse unter dem
              * Seitenschlüssel). Der Browser holt die Datei unter ihrer Kennung und öffnet sie damit.
              */
-            files = seal is null ? null
-                : (await PageImage.SealedOfAsync(connection, slugId, ctx.RequestAborted)).Select((one) => new { id = Ids.ToText(one.Id), m = one.Meta }).ToList(),
+            files = envelopes?.Select((one) => new { id = Ids.ToText(one.Id), m = one.Meta }).ToList(),
             responsible = responsible is null ? null : new
             {
                 areaId = Ids.ToText(responsibleArea!.Value),
@@ -404,7 +404,7 @@ public static partial class Page
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, title, lead, updatedAt = now });
     }
 
-    public sealed record LogicRequest(string? Logic);
+    public sealed record LogicRequest(string? Logic, PageFileNames? Names = null);
 
     /// <summary>Grösser wird keine Karte, die ein Mensch noch überblickt.</summary>
     private const int MaxLogic = 200_000;
@@ -499,12 +499,13 @@ public static partial class Page
             save.Parameters.AddWithValue("@logic", (object?)logic ?? DBNull.Value);
             save.Parameters.AddWithValue("@id", row.Value.Id);
             await save.ExecuteNonQueryAsync(ctx.RequestAborted);
-        })) return;
+            if (sealedPage) await PageFiles.ToldAsync(connection, tx, row.Value.Id, PageFiles.InLogic, body.Names, ctx.RequestAborted);
+        }, row.Value.Id)) return;
 
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, saved = true });
     }
 
-    public sealed record SubjectRequest(string? Subject);
+    public sealed record SubjectRequest(string? Subject, PageFileNames? Names = null);
 
     private const int MaxSubject = 2000;
 
@@ -592,12 +593,13 @@ public static partial class Page
             save.Parameters.AddWithValue("@subject", (object?)subject ?? DBNull.Value);
             save.Parameters.AddWithValue("@id", row.Value.Id);
             await save.ExecuteNonQueryAsync(ctx.RequestAborted);
-        })) return;
+            if (sealedPage) await PageFiles.ToldAsync(connection, tx, row.Value.Id, PageFiles.InSubject, body.Names, ctx.RequestAborted);
+        }, row.Value.Id)) return;
 
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, subject });
     }
 
-    public sealed record LookRequest(string? Mode, string? Theme);
+    public sealed record LookRequest(string? Mode, string? Theme, PageFileNames? Names = null);
 
     /// <summary>
     /// 0085 — eine Präsentation trägt ihre Szenen im Aussehen ("show"): Namen,
@@ -711,7 +713,8 @@ public static partial class Page
             save.Parameters.AddWithValue("@theme", (object?)theme ?? DBNull.Value);
             save.Parameters.AddWithValue("@id", row.Value.Id);
             await save.ExecuteNonQueryAsync(ctx.RequestAborted);
-        })) return;
+            if (sealedPage) await PageFiles.ToldAsync(connection, tx, row.Value.Id, PageFiles.InLook, body.Names, ctx.RequestAborted);
+        }, row.Value.Id)) return;
 
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, mode, theme });
     }

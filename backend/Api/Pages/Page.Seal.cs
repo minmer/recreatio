@@ -298,7 +298,7 @@ public static partial class Page
     /// </summary>
     public sealed record SealRequest(
         JsonElement? Seal, string? Title, string? Lead, string? Theme, string? Logic, string? Subject,
-        IReadOnlyList<SealPart>? Parts, string? Menu, IReadOnlyList<SealFile>? Files = null);
+        IReadOnlyList<SealPart>? Parts, string? Menu, IReadOnlyList<SealFile>? Files = null, PageFileNames? Names = null);
 
     /// <summary>0155 — eine versiegelte Datei der Seite: ihre Kennung und ihre Hülle unter dem NEUEN Seitenschlüssel.</summary>
     public sealed record SealFile(string Id, string? Meta);
@@ -618,6 +618,7 @@ public static partial class Page
                 return;
             }
 
+            var stood = await PageFiles.StandingAsync(connection, tx, [slugId], ctx.RequestAborted);
             await using (var cmd = new SqlCommand("""
                 UPDATE app.slug
                    SET page_seal = @seal, page_theme = @theme, page_logic = @logic, page_subject = @subject
@@ -681,8 +682,12 @@ public static partial class Page
                 return;
             }
 
+            /* 0170 — sealed: the page tells which files it shows, for the service can read it no more; open again: what it told goes. */
+            await PageFiles.ToldAsync(connection, tx, slugId, null, body.Names, ctx.RequestAborted);
+            await PageFiles.RememberAsync(connection, tx, stood, ctx.RequestAborted);
+
             await tx.CommitAsync(ctx.RequestAborted);
-            PageFiles.Forget();
+            PageFiles.ForgetShown();
         }
         catch
         {

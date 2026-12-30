@@ -101,6 +101,7 @@ public static class PageImage
         app.MapGet("/workspace/page-images/{*path}", ListAsync);
         app.MapDelete("/workspace/page-image-file/{id:guid}", DeleteAsync);
         app.MapGet("/page-image/{id:guid}", ServeAsync);
+        app.MapGet("/page-image/{id:guid}/outside", PageFiles.OutsideAsync);
 
         /* 0155 — eine offene Datei einer versiegelten Seite daneben versiegeln, eine versiegelte wieder öffnen, die offenen Abschriften löschen. */
         app.MapPut("/workspace/page-image-file/{id:guid}/sealed", SealBesideAsync);
@@ -257,6 +258,13 @@ public static class PageImage
 
         return (slugId, grip.ViaRoleId ?? grip.OwnerRoleId.Value, who.Value.AccountId);
     }
+
+    /// <summary>
+    /// 2026-12-30 — asked before anything is said about a file that is named by its id alone: whoever may not change its page hears the same as
+    /// about a file that does not exist.
+    /// </summary>
+    private static async Task<bool> MayWriteAsync(HttpContext ctx, Db db, SqlConnection connection, string path) =>
+        await Auth.WhoAsync(ctx, db) is { } who && (await Access.OfAsync(connection, who.AccountId, path, ctx.RequestAborted)).MayWrite;
 
     /// <summary>2026-12-30 — the keys for the editor's own files of this page (<see cref="PageFiles"/>); <c>null</c>: everybody sees all of them on the public page.</summary>
     private static Task<Dictionary<string, string>?> KeysForWriterAsync(
@@ -439,7 +447,7 @@ public static class PageImage
         }
 
         var row = await FileRowAsync(connection, id, ctx.RequestAborted);
-        if (row is null) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
+        if (row is null || !await MayWriteAsync(ctx, db, connection, row.Path)) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
         if (await WriterAsync(ctx, db, connection, row.Path) is null) return;
 
         var version = await SealVersionAsync(connection, row.SlugId, ctx.RequestAborted);
@@ -479,7 +487,7 @@ public static class PageImage
         if (!await SealedReadyAsync(connection, ctx.RequestAborted)) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
 
         var row = await FileRowAsync(connection, id, ctx.RequestAborted);
-        if (row is null) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
+        if (row is null || !await MayWriteAsync(ctx, db, connection, row.Path)) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
         if (await WriterAsync(ctx, db, connection, row.Path) is null) return;
         if (row.Meta is null) { await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), @sealed = false }); return; }
 
@@ -634,7 +642,7 @@ public static class PageImage
             path = await cmd.ExecuteScalarAsync(ctx.RequestAborted) as string;
         }
 
-        if (path is null) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
+        if (path is null || !await MayWriteAsync(ctx, db, connection, path)) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
         if (await WriterAsync(ctx, db, connection, path) is not { } writer) return;
 
         if (anyway != "1" && await PageFiles.UsesAsync(connection, id, writer.SlugId, ctx.RequestAborted) is { Any: true } uses)
@@ -708,16 +716,18 @@ public static class PageImage
             front = await PageFiles.FrontAsync(connection, home);
         }
 
-        /* A file only a blocked part for all shows is one the page showed to everybody: the answer below says that it is blocked. */
-        var wide = front.Has(id) || (front.Blocked.Contains(id) && (await PageFiles.OnlyInBlocked.GetAsync(db, ctx.RequestAborted)).Contains(id));
+        /* 2026-12-30 — zeigt sie nur ein Teil für eine Gruppe? Ab hier hält die Anfrage keine Verbindung fest. */
+        var narrow = await PageFiles.NarrowAsync(db, front, id, ctx.RequestAborted);
 
-        /* 2026-12-30 — wer die Seite oder den Teil nicht öffnet, bekommt dieselbe Antwort wie für eine Datei, die es nicht gibt. Ab hier hält die Anfrage keine Verbindung fest. */
-        if (limited || !wide)
+        /* Wer die Seite oder den Teil nicht öffnet, bekommt dieselbe Antwort wie für eine Datei, die es nicht gibt. */
+        if (limited || narrow)
         {
-            given = await PageFiles.GivenAsync(ctx, db, config, id, home, wide);
+            given = await PageFiles.GivenAsync(ctx, db, config, id, home, narrow);
             if (given == PageFiles.Given.No)
             {
-                NotHere();
+                /* Die Gruppe selbst hört, dass ihr Teil gesperrt ist. */
+                if (narrow && await PageFiles.BlockedForAsync(ctx, db, config, id, front)) await Takedowns.BlockedResponse(ctx);
+                else NotHere();
                 return;
             }
         }

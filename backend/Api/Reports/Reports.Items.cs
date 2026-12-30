@@ -87,19 +87,28 @@ public static partial class Reports
     private sealed record SeenOf(bool All, HashSet<Guid> Hidden, PageFiles.Front Front, HashSet<Guid> Files)
     {
         public bool Part(Guid id) => All || !Hidden.Contains(id);
-        public bool File(Guid id) => All || Front.Has(id) || Front.Blocked.Contains(id) || Files.Contains(id);
+        public bool File(Guid id) => All || !Front.Narrow(id) || Files.Contains(id);
     }
 
     private static async Task<SeenOf> SeenOfAsync(SqlConnection connection, Caller? caller, Guid page, string path, CancellationToken ct)
     {
         var all = caller?.AccountId is { } account && (await Access.OfAsync(connection, account, path, ct)).MayWrite;
         var (hidden, files, reads) = (new HashSet<Guid>(), new HashSet<Guid>(), new Dictionary<Guid, bool>());
-        foreach (var (part, area, named) in all ? [] : await PageFiles.GroupPartsAsync(connection, page, ct, evenBlocked: true))
+        var front = await PageFiles.FrontAsync(connection, page);
+        async Task<bool> MemberAsync(Guid area)
         {
             if (!reads.TryGetValue(area, out var ok)) reads[area] = ok = await ReadsAsync(connection, caller, area, ct);
-            if (ok) files.UnionWith(named); else hidden.Add(part);
+            return ok;
         }
-        return new SeenOf(all, hidden, await PageFiles.FrontAsync(connection, page), files);
+        if (!all)
+        {
+            foreach (var (id, part) in front.Parts)
+                if (await MemberAsync(part.Area)) files.UnionWith(part.Files); else hidden.Add(id);
+            foreach (var (file, at) in front.Left)
+                foreach (var (_, area) in at)
+                    if (await MemberAsync(area)) files.Add(file);
+        }
+        return new SeenOf(all, hidden, front, files);
     }
 
     private static async Task<Guid?> PageAreaAsync(SqlConnection connection, PageRow page, CancellationToken ct) =>
@@ -332,6 +341,15 @@ public static partial class Reports
             return list;
         }
 
+        /* 0170 — a file that stood last in a part for a group stays with this group, also when an operator removes the part or the page. */
+        var stood = kind switch
+        {
+            "page" => await PageFiles.StandingAsync(connection, tx, [id], ct),
+            "part" when await IdList("SELECT module_id FROM app.slug_part WHERE id = @id AND module_id IS NOT NULL;") is [var module] => await PageFiles.StandingOfModuleAsync(connection, tx, module, ct),
+            "part" => await PageFiles.StandingAsync(connection, tx, await IdList("SELECT slug_id FROM app.slug_part WHERE id = @id;"), ct),
+            _ => null
+        };
+
         switch (kind)
         {
             case "page":
@@ -424,6 +442,8 @@ public static partial class Reports
                 break;
         }
 
+        if (kind == "page") await PageFiles.TidyAsync(connection, tx, ct);
+        await PageFiles.RememberAsync(connection, tx, stood, ct);
         return files;
     }
 
