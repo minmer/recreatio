@@ -4,6 +4,34 @@ Decisions of the owner, 2026-12-29. They belong to stage 3 of RECREATIO-ORDER.md
 
 This file names weak points. Keep it out of the public repository, like OWNER-ANSWERS.md.
 
+## Two answers of the owner, 2026-12-30: do these first
+
+They answer the questions 2 and 3 of your last report and may be built.
+
+**1. Who can open an Orbis world without signing in**
+
+| Who | What they can do | Where the progress is kept |
+| --- | --- | --- |
+| Somebody with a personal link, or with a place from a class code | learns normally | in Orbis, for good, like with an account. What they learned in the earlier world comes along |
+| Somebody who opens a public world from a public page, without link or code | uses everything normally: map, explanations, questions, arena, stories | only in this browser and only for this visit. Nothing of it goes to the service |
+| Somebody without link or code, and the world is not public | cannot open it | nothing |
+
+- The visitor is told once, in one plain sentence, that nothing is kept after this visit and how to keep it. No repeated reminders.
+- Closing or reloading a page by accident should not lose the visit as long as the browser tab lives.
+- **(idea)** Whoever signs in during the visit is asked once whether to take the progress along. Nothing is taken without this question.
+- A link or a code opens only the worlds it was made for. The service holds this line, not only the interface.
+- Whether a world is public is decided by the person who leads it, as today. No world becomes public through this change.
+- The earlier worlds stay as they are until the owner has transferred them.
+
+**2. Files in a part that is only for one group**
+
+- Only this group gets them, also when the part stands on a public page. Knowing the exact address of a file must not be enough.
+- The service checks this for every way a file is given out, also for small previews and for the installed apps.
+- The same file used in a public place as well stays public there. List such cases for the owner instead of deciding them.
+- Before it goes online, prepare a list that only reads, like `page-files.sql`, of files that would no longer be visible to somebody who sees them today.
+
+---
+
 ## How it is built: areas and roles
 
 The owner keeps the model that exists. Nothing new is invented for "sub-areas".
@@ -80,7 +108,7 @@ Examples:
 - This includes the position "member" of a weekly group, which can create and change dates today.
 - What a role can do in which area is shown in one table that the leader understands, and it is changed there.
 - Rights in existing groups are not changed silently. List them for the owner.
-- Files of a page with limited access are given only to those who may see the page. This was built on 2026-12-30 as point 3 of OWNER-ANSWERS.md. Check it against these rules.
+- Files of a page with limited access are given only to those who may see the page. This was built on 2026-12-30 as point 3 of OWNER-ANSWERS.md. Files in a part for one group on a public page follow the second answer at the top of this file.
 
 ## 8. What exists already
 
