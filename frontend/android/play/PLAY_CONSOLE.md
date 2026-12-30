@@ -2,17 +2,17 @@
 
 ## Kurz: was du in der Konsole einträgst, der Reihe nach
 
-Stand 30.12.2026. Erst eintragen, wenn Dienst, Webseite und App mit den neuen Regeln online sind: Google öffnet die Adressen und probiert die App aus.
+Stand 30.12.2026. Erst eintragen, wenn Dienst, Webseite und App mit den neuen Regeln online sind: Google öffnet die Adressen und probiert die App aus. **Zur Prüfung erst ab dem Tag einreichen, an dem die Nutzungsbedingungen gelten** (`frontend/src/app/agreement/terms.json`, jetzt 1. Januar 2027): Vorher fragt die App niemanden, ob er zustimmt.
 
 1. **Vorher selbst ansehen:** `https://recreatio.pl/prywatnosc/`, `https://recreatio.pl/regulamin/`, `https://recreatio.pl/ochrona-dzieci/` und `https://recreatio.pl/usun-konto/` öffnen sich ohne Anmeldung.
 2. **App-Inhalte → Datenschutzerklärung:** `https://recreatio.pl/prywatnosc/`
 3. **App-Inhalte → Zielgruppe:** nur **16–17** und **18+**. Kein Alter unter 16 ankreuzen.
 4. **App-Inhalte → Standards zur Sicherheit von Kindern:** Adresse `https://recreatio.pl/ochrona-dzieci/`. Meldeweg in der App: **ja**. Kontaktperson: dein Name und `kontakt@recreatio.pl`. Die Gesetze zum Schutz von Kindern werden eingehalten: **ja**, wenn das für dich so stimmt.
-5. **App-Inhalte → Altersfreigabe (Fragebogen):** Nutzer schreiben einander: **ja**. Inhalte und Personen lassen sich melden, Personen sperren: **ja**. „Personen sperren" erst mit der Version ankreuzen, in der Punkt 12 (keine neue Unterhaltung mit einer Person) enthalten ist.
+5. **App-Inhalte → Altersfreigabe (Fragebogen):** Nutzer schreiben einander: **ja**. Inhalte und Personen lassen sich melden, Personen sperren: **ja**. Das stimmt ab der Version mit „Keine neuen Gespräche"; eine ältere nicht einreichen.
 6. **App-Inhalte → Datensicherheit:** nach der Tabelle unter „6. Data safety". Konto löschen: `https://recreatio.pl/usun-konto/`
 7. **App-Inhalte → App-Zugriff:** Konto und Passwort aus `play-review.txt`. Dazu der Satz unter „5. App content", wo man meldet, sperrt und den Regeln zustimmt.
 8. **Store-Eintrag:** Kategorie **Soziales**, E-Mail `kontakt@recreatio.pl`, Webseite `https://recreatio.pl`.
-9. Erst danach die neue Version zur Prüfung einreichen.
+9. Erst danach die neue Version zur Prüfung einreichen, frühestens am Tag der Nutzungsbedingungen (siehe oben).
 
 Die Namen der Menüs können in der Konsole etwas anders heißen.
 
@@ -77,10 +77,10 @@ Copy the fields from `listings/`, or upload them with `npm run android:publish -
 | --- | --- |
 | Privacy policy | `https://recreatio.pl/prywatnosc/` (Polish, English below). Also inside the app: at sign-in, in the account, at the foot of public pages |
 | Child safety standards | Required for the category *Social*. Published standards: `https://recreatio.pl/ochrona-dzieci/` (they name REcreatio). In-app way to raise a concern: **yes**, *Zgłoś* beside content, also without an account. Contact person: Michael Mleczek, `kontakt@recreatio.pl` |
-| App access | *All or some functionality is restricted.* Instructions: "Log in with the account below. Everything else is reachable from the Warsztat (workspace) screen." Credentials from `play-review.txt`. Add: "The terms of use are accepted once, before the first message, picture or page is sent. Report: long press or menu of a message → Zgłoś; foot of every public page → Zgłoś treść." When point 12 is in the version, add where a person is blocked. |
+| App access | *All or some functionality is restricted.* Instructions: "Log in with the account below. Everything else is reachable from the Warsztat (workspace) screen." Credentials from `play-review.txt`. Add: "The terms of use are accepted once, before the first message, picture or page is sent. Report content: long press or menu of a message → Zgłoś; foot of every public page → Zgłoś treść. Report a person: menu of a conversation → Zgłoś tę osobę. Block a person: menu of a conversation → Bez nowej rozmowy; the list, and lifting a block: Konto → Bez nowych rozmów." The first sentence is true only from the day in `terms.json` (1 January 2027) on: **submit after that day** |
 | User-generated content | See the table below. |
 | Ads | No ads. |
-| Content rating (IARC) | Category *Social / communication*. Violence, sexuality, language, drugs, gambling: **no**. Users can interact and exchange content: **yes**. Content can be reported: **yes**; people can be blocked: **yes**, from the version with point 12 on. Shares location: **no**. Digital purchases: **no**. |
+| Content rating (IARC) | Category *Social / communication*. Violence, sexuality, language, drugs, gambling: **no**. Users can interact and exchange content: **yes**. Content and people can be reported: **yes**; people can be blocked: **yes**. Shares location: **no**. Digital purchases: **no**. |
 | Target audience | **16–17 and 18+.** The app is not designed for children. If you choose an age group under 13, the Families policy applies. With any group of children Google also wants a safety reminder and an act of an adult before personal information is exchanged; the app has neither. |
 | News app | No |
 | Health / financial features / government app | None / no |
@@ -93,8 +93,8 @@ Copy the fields from `listings/`, or upload them with `npm run android:publish -
 | --- | --- |
 | Terms accepted before somebody creates or uploads something | Yes, from the day in `frontend/src/app/agreement/terms.json` on. One step before the first writing (`frontend/src/app/agreement/`). For accounts and people with a personal link the service keeps version, day and language (`backend/Api/Identity/Agreement.cs`); for a link that may write without either, only the browser remembers. Not asked: a stranger who fills in a form of a page, and whoever sends a report |
 | Reporting content in the app | Yes: messages of others, public pages, their modules (also forms) and files, appointments of others, and library entries one can only read. `#/zglos` takes the address of a page. A report goes to the operator |
-| Reporting people in the app | Through something they wrote: the operator sees which content is meant and can block the account behind it. There is no separate button "report this person" |
-| Blocking people (needed because of conversations between two) | Point 12 of AGES-AND-PROTECTION.md. **Do not submit a version without it with the answer "yes"** |
+| Reporting people in the app | Yes: *Zgłoś tę osobę* in the menu of a conversation, in the window of a person and on their page, for people with an account and for people with a personal link. The reported person is not told. "A child may be in danger" is a reason of its own and stands first in the operator's list |
+| Blocking people (needed because of conversations between two) | Yes: *Bez nowej rozmowy* in the menu of a conversation, when a conversation is deleted, and in the window of a person. From then on the service refuses a new conversation and every message between the two, in both directions. Groups both are in go on. The list, and lifting it: Konto → *Bez nowych rozmów*. **Do not submit an older version, which does not have it** |
 | Moderation | After a report the operator blocks, restores or deletes reported content, and can block and open an account (`documentation/REPORTS.md`). Private conversations are encrypted, nobody looks through them |
 
 ### 6. Data safety
@@ -112,6 +112,7 @@ Google does not count data as "collected" when it leaves the device end-to-end e
 | Photos and videos → **Photos**: pictures on pages that are not encrypted | App functionality | Optional |
 | App activity → **Other user-generated content**: group names, names of links, calendars and things to book, words of pages that are not encrypted | App functionality | Required |
 | App activity → **Other actions**: when messages were sent, dates and state of tasks and attendance, what somebody learns in, when answers came and what is due, connections of an AI assistant (name, when and how often it read) | App functionality | Required |
+| App activity → **Other actions**: with whom somebody wants no new conversations, and since when (the name they gave the person is encrypted) | App functionality | Optional |
 | App activity → **Other actions**: which version of the terms was accepted, when and in which language | Account management | Required |
 | App info and performance → **Other app performance data**: measurements of the world map, kept 60 days | Analytics | Required |
 | App info and performance → **Diagnostics**: IP address in server logs | Security, fraud prevention | Required |

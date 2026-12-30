@@ -41,7 +41,10 @@ The service checks it every night as well, together with the record of changes (
 **The author's account** (2026-12-30, `Reports.Author.cs`, `AuthorAccount.tsx`): beside a report whose content is blocked the operator can block the
 account it was written with, after a question, and open it again. It is a signed step of the same chain (`item_kind = 'account'`). Blocked means:
 `account.disabled_at` is set, every session ends, signing in is refused (the right password hears why and whom to write to), the person's connections of
-an assistant rest, messages planned for later stay unsent; nothing is deleted. Blocking needs the report's secret, opening again only the signature,
+an assistant and the assistant links they made rest (`AiAccess.MakerMayAsync`), the phone is not woken and hears of nothing new, messages planned for later
+stay unsent. With a personal link connected with the account one still reads but does not write (`Seat.Blocked.cs`, one list of routes, kept equal to
+`agreement/writing.ts` by `app-agreement-check`); links not connected with it are untouched, and a place two people hold is written with by the other one
+once signed in. After opening the account all of this goes on by itself; nothing is deleted. Blocking needs the report's secret, opening again only the signature,
 because the report's text is emptied after half a year. Not offered for the operator's own accounts, for what a group's role wrote, for a person who
 stands in two accounts, and for people without an account (their place in a group ends in the group). Accounts closed by hand are not touched.
 
