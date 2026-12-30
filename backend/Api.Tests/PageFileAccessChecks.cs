@@ -37,6 +37,7 @@ internal static partial class PageFileAccessChecks
         try
         {
             Pure(check, folder);
+            PureKeys(check, folder);
             var connection = Phase0Db.Connection("PageFileAccessChecks");
             if (connection is null) { Console.WriteLine($"PageFileAccessChecks: {count} checks passed (no database)."); return; }
             Environment.SetEnvironmentVariable("API_CONNECTION", connection);
@@ -47,6 +48,7 @@ internal static partial class PageFileAccessChecks
             await scenario.WaitingAsync();
             await scenario.PartsAndMenusAsync();
             await scenario.GroupOnlyAsync();
+            await scenario.PlacesAsync();
             await scenario.BlockedAsync();
             await scenario.ManyHoldersAsync();
             await scenario.SecretAsync();
@@ -406,7 +408,7 @@ internal static partial class PageFileAccessChecks
             var madeId = Guid.Parse(made.Json.GetProperty("id").GetString()!);
             check(made.Status == 200 && await StatusAsync(madeId, made.Key(madeId)) == 200 && await StatusAsync(madeId) == 404, "editor: a new file comes with its key, and only so");
             var fresh = await AskAsync($"/workspace/page-image/{open.Path}?name=new.png", leader, HttpMethod.Post, Png);
-            check(fresh.Key(Guid.Parse(fresh.Json.GetProperty("id").GetString()!)) is not null && fresh.Key(openFile) is null, "editor: on a public page only for what it does not show to everybody (yet)");
+            check(fresh.Status == 200 && fresh.Json.GetProperty("fileKeys").ValueKind == JsonValueKind.Null && await StatusAsync(Guid.Parse(fresh.Json.GetProperty("id").GetString()!)) == 200, "editor: on a public page a new file needs no key");
             await MayAsync(group, area, "admin");
             await ExecAsync("INSERT INTO app.area_profile (area_id, kind, image_id, card_area_id, card_epoch, card_sealed, created_at, updated_at) VALUES (@a, N'group', @i, @a, 1, @b, @now, @now);",
                 ("@a", area), ("@i", film), ("@b", Blob), ("@now", now));
@@ -457,7 +459,7 @@ internal static partial class PageFileAccessChecks
                   && await StatusAsync(alsoOpen) == 200, "delete: a file another page shows stays, and the answer names the page");
             var onCard = await AskAsync($"/workspace/page-image-file/{cardFile}", leader, HttpMethod.Delete);
             check(onCard.Status == 409 && onCard.Json.GetProperty("cards").GetInt32() == 1, "delete: the picture of a card, too");
-            check((await AskAsync($"/workspace/page-image-file/{alsoOpen}", stranger, HttpMethod.Delete)).Status == 403, "delete: only who writes the page, and nobody else hears where it is used");
+            check((await AskAsync($"/workspace/page-image-file/{alsoOpen}", stranger, HttpMethod.Delete)).Status == 404, "delete: only who writes the page, and nobody else hears where it is used");
             check((await AskAsync($"/workspace/page-image-file/{alsoOpen}?anyway=1", leader, HttpMethod.Delete)).Status == 200 && await StatusAsync(alsoOpen) == 404, "delete: all the same, when asked for");
             check((await AskAsync($"/workspace/page-image-file/{paper}", leader, HttpMethod.Delete)).Status == 200, "delete: a file only its own page shows goes at once");
 
@@ -730,8 +732,8 @@ internal static partial class PageFileAccessChecks
             var bySeat2 = await AskAsync($"/page/{publicPage.Path}?keys=1&seats={seat.Token}");
             var byMember = await AskAsync($"/page/{publicPage.Path}?keys=1", member);
             var byLeader = await AskAsync($"/page/{publicPage.Path}?keys=1", leader);
-            foreach (var (name, page) in new[] { ("seat", bySeat2), ("member", byMember), ("leader", byLeader) })
-                check(page.Key(photo) is not null && (await FileAsync(photo, page.Key(photo))) is { Status: 200, Headers.CacheControl.Private: true }, $"part for an area on a public page, {name}: its file has a key");
+            foreach (var (name, page, who) in new[] { ("seat", bySeat2, (Actor?)null), ("member", byMember, member), ("leader", byLeader, leader) })
+                check(page.Key(photo) is not null && (await FileAsync(photo, page.Key(photo), who)) is { Status: 200, Headers.CacheControl.Private: true }, $"part for an area on a public page, {name}: its file has a key");
             var forAll = await AskAsync($"/page/{publicPage.Path}?keys=1");
             check(forAll.Status == 200 && !forAll.Body.Contains(Ids.ToText(photo), StringComparison.OrdinalIgnoreCase) && await StatusAsync(photo) == 404, "… a stranger gets the page without the part, and not the file");
             var older = await AskAsync($"/page/{publicPage.Path}", member);
@@ -740,8 +742,8 @@ internal static partial class PageFileAccessChecks
             await RemovedAsync(member.Person, area);
             await ExecAsync("UPDATE app.access SET revoked_at = SYSDATETIMEOFFSET() WHERE id = @id;", ("@id", seat.Id));
             PageFiles.Forget();
-            check(await StatusAsync(photo, byMember.Key(photo)) == 404 && await StatusAsync(photo, bySeat2.Key(photo)) == 404, "… who left the area loses the file, although the page is public");
-            check(await StatusAsync(photo, byLeader.Key(photo)) == 200, "… who leads the page keeps it");
+            check(await StatusAsync(photo, byMember.Key(photo), member) == 404 && await StatusAsync(photo, bySeat2.Key(photo)) == 404, "… who left the area loses the file, although the page is public");
+            check(await StatusAsync(photo, byLeader.Key(photo), leader) == 200, "… who leads the page keeps it");
             await ExecAsync("DELETE FROM app.slug_part WHERE id = @id;", ("@id", part));
             PageFiles.Forget();
             check(await StatusAsync(photo, byLeader.Key(photo)) == 404, "… and with the part its addresses end");

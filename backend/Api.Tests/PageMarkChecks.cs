@@ -103,7 +103,7 @@ internal static class PageMarkChecks
             var part = Guid.NewGuid();
             Page.PartInput Words(string words, Guid? of = null) => new(Ids.ToText(of ?? part), "text", "{\"doc\":1}", JsonSerializer.Serialize(new { body = words }));
             Task<(int Status, JsonElement Body)> Save(string? seen, params Page.PartInput[] parts) => CallAsync("SavePartsAsync", secret, new ConfigurationBuilder().Build(), new Page.PartsRequest(path, parts, seen));
-            async Task<string?> Mark(string? who) { await using var c = new SqlConnection(connectionString); await c.OpenAsync(); return Text((await CallAsync("WritePageAsync", who, new ConfigurationBuilder().Build(), c, path, Array.Empty<string>(), null, true)).Body, "partsMark"); }
+            async Task<string?> Mark(string? who) { await using var c = new SqlConnection(connectionString); await c.OpenAsync(); return Text((await CallAsync("WritePageAsync", who, new ConfigurationBuilder().Build(), c, path, Array.Empty<string>(), null, true, true)).Body, "partsMark"); }
             async Task<string> Stored() => (string)(await RunSqlAsync("SELECT config FROM app.slug_part WHERE id = @p;", ("@p", part)))!;
 
             var empty = await Mark(secret);

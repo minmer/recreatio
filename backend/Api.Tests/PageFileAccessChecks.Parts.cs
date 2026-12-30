@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Api;
+using Microsoft.Extensions.DependencyInjection;
 using Kernel;
 using Microsoft.Data.SqlClient;
 
@@ -91,14 +92,15 @@ internal static partial class PageFileAccessChecks
             Guid[] hidden = [photo, ground, inModule, copied, film, paper];
             Guid[] shown = [forAll, both, behind, linkedByAll];
             check(saved.Status == 200, $"group part: saved ({saved.Status} {saved.Body})");
-            check(hidden.Append(unused).All((one) => saved.Key(one) is not null) && shown.All((one) => saved.Key(one) is null), "group part: the answer to the save brings the editor the keys of exactly what not everybody sees");
+            check(hidden.All((one) => saved.Key(one) is not null) && shown.Append(unused).All((one) => saved.Key(one) is null), "group part: the answer to the save brings the editor the keys of exactly what only the group sees");
 
             /* A stranger, with and without an account, in every way a file is given out. */
-            foreach (var one in hidden.Append(unused))
+            foreach (var one in hidden)
                 check(await FileAsync(one) is { Status: 404, Headers.CacheControl.NoStore: true } && await StatusAsync(one, null, stranger) == 404, "group part: a stranger who knows the address gets nothing, like for a file that does not exist");
             check((await FileAsync(photo)).Body == (await FileAsync(Guid.NewGuid())).Body, "… with the very same words");
             check((await FileAsync(film, null, null, ("Range", "bytes=10-19"))).Status == 404, "… nor a piece of a film");
             foreach (var one in shown) check(await FileAsync(one) is { Status: 200, Headers.CacheControl.Public: true }, "what a part for all shows, too, or stands behind the page, stays public");
+            check(await FileAsync(unused) is { Status: 200, Headers.CacheControl.Public: true }, "uploaded and placed nowhere: as before, whoever knows the address");
 
             var plain = await AskAsync($"/page/{page.Path}?keys=1");
             check(plain.Status == 200 && plain.Json.GetProperty("fileKeys").ValueKind == JsonValueKind.Null
@@ -111,7 +113,7 @@ internal static partial class PageFileAccessChecks
             foreach (var (name, reply) in new[] { ("member", byMember), ("seat", bySeat), ("link", byLink) })
             {
                 var all = true;
-                foreach (var one in hidden) all &= reply.Key(one) is { } key && await FileAsync(one, key) is { Status: 200, Headers.CacheControl: { Private: true, Public: false } };
+                foreach (var one in hidden) all &= reply.Key(one) is { } key && await FileAsync(one, key, name == "member" ? member : null) is { Status: 200, Headers.CacheControl: { Private: true, Public: false } };
                 check(all, $"{name}: a key for every file of the parts for their group, kept only in this browser");
                 check(shown.All((one) => reply.Key(one) is null) && reply.Key(unused) is null, $"{name}: none for what everybody sees, none for what is not shown");
             }
@@ -121,7 +123,6 @@ internal static partial class PageFileAccessChecks
 
             /* Without a key: the session decides, also for an older app. */
             foreach (var one in hidden) check(await FileAsync(one, null, member) is { Status: 200, Headers.CacheControl: { Private: true, NoCache: true } }, "member signed in, without a key: the session is enough");
-            check(await StatusAsync(unused, null, member) == 404 && await StatusAsync(unused, null, leader) == 200, "uploaded and shown nowhere: whoever may change the page, nobody else");
             check(await StatusAsync(photo, null, leader) == 200, "the editor signed in, without a key");
             foreach (var (name, asks, who) in new[] { ("seat", $"?seats={seat.Token}", (Actor?)null), ("link", $"?{link.Asks}", null), ("member", "", member) })
             {
@@ -134,15 +135,15 @@ internal static partial class PageFileAccessChecks
             PageFiles.Reader Seat() => new(PageFiles.ReaderKind.Seat, seat.Id);
             var config = ConfigOf(folder);
             check(await StatusAsync(photo, PageFiles.Sign(config, photo, PageFiles.Place.Page(page.Id), Seat(), now)) == 404, "a key for the page is not enough for a part of it");
-            check(await StatusAsync(unused, PageFiles.Sign(config, unused, PageFiles.Place.Part(mine), Seat(), now)) == 404, "a key for a part that does not show the file is none");
+            check(await StatusAsync(inModule, PageFiles.Sign(config, inModule, PageFiles.Place.Part(mine), Seat(), now)) == 404, "a key for a part that does not show the file is none");
             check(await StatusAsync(photo, bySeat.Key(film)) == 404, "a key of another file is none");
 
             /* The report form: what is there to choose. */
             async Task<string> TargetAsync(Actor? who) => (await AskAsync($"/report/target?address={page.Path}", who)).Body;
             var (toStranger, toMember) = (await TargetAsync(null), await TargetAsync(member));
-            check(hidden.Append(unused).Append(mine).Append(second).All((one) => !toStranger.Contains(Ids.ToText(one), StringComparison.Ordinal)) && toStranger.Contains(Ids.ToText(forAll), StringComparison.Ordinal) && toStranger.Contains(Ids.ToText(open), StringComparison.Ordinal),
+            check(hidden.Append(mine).Append(second).All((one) => !toStranger.Contains(Ids.ToText(one), StringComparison.Ordinal)) && toStranger.Contains(Ids.ToText(forAll), StringComparison.Ordinal) && toStranger.Contains(Ids.ToText(open), StringComparison.Ordinal),
                 "reporting: a stranger is offered neither the part nor its files");
-            check(hidden.Append(mine).All((one) => toMember.Contains(Ids.ToText(one), StringComparison.Ordinal)) && !toMember.Contains(Ids.ToText(unused), StringComparison.Ordinal), "reporting: the group is offered both");
+            check(hidden.Append(mine).All((one) => toMember.Contains(Ids.ToText(one), StringComparison.Ordinal)), "reporting: the group is offered both");
             check((await AskAsync($"/report/target?kind=file&id={photo}")).Status == 404 && (await AskAsync($"/report/target?kind=file&id={photo}", member)).Status == 200 && (await AskAsync($"/report/target?kind=file&id={forAll}")).Status == 200, "reporting: nor by the id");
 
             /* From the group to everybody and back: at once, without waiting for what is remembered. */
@@ -168,11 +169,20 @@ internal static partial class PageFileAccessChecks
             var alien = await PageAsync("galien", theirs, null);
             await AnsweredAsync(alien.Id);
             check((await PutAsync(alien.Path, stranger, Input(Guid.NewGuid(), Shot(photo)))).Status == 403, "a stranger cannot name such a file on a page of their own");
-            check((await PutAsync(alien.Path, stranger, Input(Guid.NewGuid(), JsonSerializer.Serialize(new { body = $"https://x.example/page-image/{unused}" }), kind: "text"))).Status == 403, "… nor by its address, nor one that is shown nowhere");
+            check((await PutAsync(alien.Path, stranger, Input(Guid.NewGuid(), JsonSerializer.Serialize(new { body = $"https://x.example/page-image/{photo}" }), kind: "text"))).Status == 403, "… nor by its address");
             check((await PutAsync(alien.Path, stranger, Input(Guid.NewGuid(), Shot(forAll)))).Status == 200, "… a file everybody sees they can");
-            await ShowsAsync(alien.Id, photo);
+
+            /* A public place that names it makes it public, whoever leads that place: also when the member who placed it has left the group. */
+            var placed = await PartAsync(alien.Id, paper);
             PageFiles.Forget();
-            check(await StatusAsync(photo) == 404 && await StatusAsync(photo, null, stranger) == 404, "named there all the same: that opens nothing, for nobody");
+            check(await StatusAsync(paper) == 200 && await StatusAsync(photo) == 404, "it stands on somebody else's public page: public, whoever leads that page");
+            var again7 = await PutAsync(alien.Path, stranger, Input(placed, Shot(paper)));
+            check(again7.Status == 200, $"… and stays there when that page is saved again ({again7.Status} {again7.Body})");
+            await ExecAsync("DELETE FROM app.slug_part WHERE id = @id;", ("@id", placed));
+            PageFiles.Forget();
+            check(await StatusAsync(paper) == 404, "… gone from there: the group only");
+            await PartAsync(alien.Id, copied);
+            PageFiles.Forget();
 
             /* A public place of somebody who may: public there, and so everywhere. */
             var ours = await PageAsync("gours", group, null);
@@ -199,7 +209,7 @@ internal static partial class PageFileAccessChecks
             await PartAsync(twice.Id, film, singers);
             PageFiles.Forget();
             var bySinger = await AskAsync($"/page/{twice.Path}?keys=1", singer);
-            check(await StatusAsync(film, bySinger.Key(film)) == 200 && await StatusAsync(film, null, singer) == 200 && await StatusAsync(film) == 404 && await StatusAsync(photo, null, singer) == 404, "in a part for another group on another page: that group gets this file, and only this one");
+            check(await StatusAsync(film, bySinger.Key(film), singer) == 200 && await StatusAsync(film, null, singer) == 200 && await StatusAsync(film) == 404 && await StatusAsync(photo, null, singer) == 404, "in a part for another group on another page: that group gets this file, and only this one");
 
             /* A page with limited access, with a part for a smaller group; one browser holds a link for the page and a seat for the group. */
             var (readers, few) = (await AreaAsync("greaders"), await AreaAsync("gfew"));
@@ -225,14 +235,14 @@ internal static partial class PageFileAccessChecks
             PageFiles.Forget();
             check(await StatusAsync(paper, null, hers) == 200, "before: the group gets the paper");
             var report = await BlockAsync("part", mine);
-            check(await StatusAsync(paper, null, hers) != 200 && await StatusAsync(paper) == 404, "the part blocked after a report: its files go to the group no more");
+            check(await StatusAsync(paper, null, hers) == 451 && await StatusAsync(paper) == 404 && await StatusAsync(paper, null, stranger) == 404, "the part blocked after a report: the group hears that its files are blocked, anybody else nothing");
             await RestoreAsync(report);
 
             await ScriptAsync([page.Id, alien.Id, ours.Id, from.Id, twice.Id, closed.Id]);
 
             /* The part removed. */
             check((await PutAsync(page.Path, leader, Whole(area)[^1])).Status == 200, "the parts for the group removed");
-            check(await StatusAsync(paper) == 404 && await StatusAsync(paper, null, hers) == 404 && await StatusAsync(paper, null, leader) == 200, "… their files stay with whoever may change the page, at once");
+            check(await StatusAsync(paper) == (await RemembersAsync() ? 404 : 200) && await StatusAsync(paper, null, hers) == 200 && await StatusAsync(paper, null, leader) == 200, "… their files stay with the group and whoever may change the page, at once");
 
             /* What it costs. */
             var gallery = await PageAsync("gmany", group, null);
@@ -287,16 +297,16 @@ internal static partial class PageFileAccessChecks
                 await using var reader = await cmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync()) files.Add(reader.GetGuid(0));
             }
-            foreach (var one in pages)
-                foreach (var part in await PageFiles.GroupPartsAsync(c, one, CancellationToken.None)) inGroupPart.UnionWith(part.Files);
-
             PageFiles.Forget();
+            foreach (var one in pages)
+                foreach (var part in (await PageFiles.FrontAsync(c, one)).Parts.Values.Where((one) => !one.Blocked)) inGroupPart.UnionWith(part.Files);
+
             var (wrong, hidden, open) = (new List<Guid>(), 0, 0);
             foreach (var file in files)
             {
                 var everybody = await StatusAsync(file) == 200;
                 var home = await PageFiles.FrontAsync(c, await HomeOfAsync(c, file));
-                var expected = !everybody && !home.Has(file);
+                var expected = !everybody && await PageFiles.NarrowAsync(app!.Services.GetRequiredService<Db>(), home, file, CancellationToken.None);
                 if (gone.Contains(file) != expected || stay.Contains(file) != (everybody && inGroupPart.Contains(file))) wrong.Add(file);
                 if (expected) hidden++;
                 if (everybody && inGroupPart.Contains(file)) open++;
