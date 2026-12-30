@@ -55,6 +55,7 @@ import './classes.css';
 /* 2026-12-26 (COGITA-ORDER E) — „Beginnen" / „Weiter bei …" mit einem Tipp, und was früher geplant wurde (Pläne, Einheiten). */
 const ClassStart = lazy(() => import('../lesson/prepare/ClassStart').then((m) => ({ default: m.ClassStart })));
 const OfficeProgress = lazy(() => import('../Progress').then((m) => ({ default: m.OfficeProgress })));
+const ShareDialog = lazy(() => import('../../links/Share').then((m) => ({ default: m.ShareDialog })));
 /* 2026-12-25 (P5) — „Nowa grupa" von People & Groups, erst beim Klick geladen. */
 const NewGroup = lazy(() => import('../../groups/NewGroup').then((m) => ({ default: m.NewGroup })));
 
@@ -253,13 +254,9 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
     setFailed(null);
     void work().then(onChanged, (err: unknown) => setFailed(err instanceof WorkspaceError ? err.message : t('cogitaClass.err.failed'))).finally(() => setBusy(false));
   };
-  const renew = () => {
-    if (me === null) return;
-    const make = () => act(async () => { const fresh = await renewJoinLink(me, klass); setDead(null); onShow(fresh); });
-    /* Ein toter Code hört nicht erst auf — nichts zu fragen. */
-    if (dead !== null) { make(); return; }
-    void ask({ title: t('cogitaClass.card.renewAsk'), body: t('cogitaClass.card.renewSays'), confirm: t('cogitaClass.card.renew') }).then((yes) => { if (yes) make(); });
-  };
+  /* 2026-12-30 — how long the new code works is asked in the one dialog for links. */
+  const [renewing, setRenewing] = useState(false);
+  const renew = () => setRenewing(true);
   const close = () => {
     void ask({ title: t('cogitaClass.card.closeAsk'), body: t('cogitaClass.card.closeSays'), confirm: t('cogitaClass.card.close'), danger: true }).then((yes) => { if (yes) act(() => closeJoining(klass)); });
   };
@@ -348,6 +345,13 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
       {dead !== null && klass.joinInvitationId !== null && <DeadCode dead={dead} />}
       {url === null && dead === null && klass.joinInvitationId !== null && <p className="cl-note">{t('cogitaClass.card.notYours')}</p>}
       {failed !== null && <p className="wk-error">{failed}</p>}
+      {renewing && me !== null && (
+        <Suspense fallback={null}>
+          <ShareDialog target={{ title: klass.name, aim: null, areaIds: [klass.areaId] }} only={['group']} make={(terms) => renewJoinLink(me, klass, terms)}
+            note={klass.joinInvitationId !== null && dead === null ? t('cogitaClass.card.renewSays') : undefined} onClose={() => setRenewing(false)}
+            onMade={(made) => { setRenewing(false); setDead(null); onChanged(); onShow(made.url); }} />
+        </Suspense>
+      )}
       {open && (
         <div className="cl-console" data-class-console-of={klass.areaId}>
           <div className="cl-tabs" role="tablist" aria-label={klass.name}>

@@ -265,7 +265,15 @@ const STEPS = {
         const made = await create.createGroup({ who, blueprint: bp, name: arg.name, parentAreaId: ids.parish.areaId, lang: 'pl' });
         const { ring } = await mine();
         const found = await (await M('groups/groupStore.ts')).loadGroupSetup(ring, made.areaId);
-        return { areaId: made.areaId, name: arg.name, links: Object.fromEntries(made.links.map((l) => [l.key, l.url])), missing: made.missing, stored: { roles: found.stored.roles, things: found.stored.things } };
+        /* A group makes no link by itself: here one for every position, as its leader would with the dialog. */
+        const { person } = await mine();
+        const access = await M('links/linkAccess.ts'), rules = await M('links/shareRules.ts'), links = {};
+        for (const i of made.invites) {
+          const link = await access.createLink(ring, person, { label: i.name, roles: [{ roleId: i.roleId, lead: i.leads }], aim: 'moje/' + made.areaId,
+            ...rules.termsBody(rules.termsFor({ whom: 'group', level: i.level, most: i.days })) });
+          links[i.key] = link.url;
+        }
+        return { areaId: made.areaId, name: arg.name, links, missing: made.missing, stored: { roles: found.stored.roles, things: found.stored.things } };
       `, one);
       save();
     }

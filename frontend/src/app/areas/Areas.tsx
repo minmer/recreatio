@@ -281,7 +281,7 @@ export function Areas({ who, trail, desk }: { who: Who; trail: readonly string[]
           <p className="wk-hint">
             {t('areas.list.linksHint')}
           </p>
-          <AccessLinks ring={ring} self={person} areas={areas} busy={busy !== null} onAct={act} />
+          <AccessLinks ring={ring} areas={areas} busy={busy !== null} onAct={act} />
         </details>
       )}
     </>

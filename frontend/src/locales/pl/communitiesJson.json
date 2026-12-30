@@ -83,7 +83,7 @@
       "note": "uwaga, np. \"wybierana w czerwcu; na początku mianuje para pilotująca na rok\"",
       "words": "{ \"en\": …, \"de\": …, \"pl\": … } — nazwa w trzech językach aplikacji (gdy brak, angielska, potem \"name\")",
       "learns": "true — ta pozycja się uczy (uczniowie klasy): nauka w Cogicie pyta grupę o tę rolę",
-      "link": "{ \"days\": 365 } — grupa z planu dostaje link dołączenia do tej pozycji, ważny tyle dni",
+      "link": "{ \"days\": 365 } — w grupie z planu można zapraszać do tej pozycji linkiem, najwyżej na tyle dni",
       "optional": "true — „Nowa grupa” pyta, czy grupa ma mieć tę pozycję (pole do zaznaczenia); bez zaznaczenia ją pomija. We wspólnocie to pozycja jak każda inna"
     },
     "fields": {

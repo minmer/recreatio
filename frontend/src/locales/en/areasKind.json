@@ -375,8 +375,6 @@
     "title": "Roles",
     "says": "A role gives access to the group — via a link or from a form. Creating a role and a link takes a dozen or so seconds.",
     "ready": "The role “{name}” is ready.",
-    "makingLink": "Creating the link…",
-    "linkReady": "The link is ready — copy it below.",
     "exists": "exists",
     "others": "Other roles in the group: {count}.",
     "linksLater": "You'll find the links later on the <a>Access</a> tab."

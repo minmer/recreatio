@@ -68,43 +68,18 @@
     "seal": "Link wird versiegelt…"
   },
   "needPassword": "Gib zuerst dein Passwort ein.",
-  "expiry": {
-    "day": "ein Tag",
-    "week": "eine Woche",
-    "month": "ein Monat",
-    "months3": "3 Monate",
-    "year": "ein Jahr"
-  },
   "list": {
     "loadFailed": "Die Links ließen sich nicht laden.",
-    "ready": "Link bereit: {label}",
     "active": "Gültige Links",
     "noActive": "Es gibt keine gültigen Links.",
     "inactive": "Inaktiv ({count})"
   },
   "busy": {
     "create": "Link wird erstellt…",
-    "createRole": "Rolle und Link werden erstellt…",
     "aim": "Ziel des Links wird geändert…",
     "revokeAll": "Link und Zugang werden zurückgezogen…",
     "revoke": "Link wird zurückgezogen…",
     "takeAccess": "Zugang wird entzogen…"
-  },
-  "new": {
-    "noPerson": "Das Konto führt noch keine Person.",
-    "pickRole": "Wähle die Rolle, die der Link gibt — oder leg eine neue an.",
-    "nameRole": "Benenne die neue Rolle.",
-    "pickAreas": "Markiere die Gruppen, zu denen die neue Rolle Zugang gibt.",
-    "nameLink": "Benenne den Link — z. B. „Pfarrgemeinderat\" oder den Namen der Person.",
-    "title": "Neuer Zugangslink",
-    "label": "Für wen / wozu",
-    "labelPlaceholder": "z. B. Pfarrgemeinderat",
-    "labelHint": "Den Namen sieht, wer den Link öffnet — bevor er beitritt.",
-    "lead": "kann auch andere in diese Rolle einladen",
-    "roleHint": "Wer den Link hat, hat, was die Rolle gibt. Änderst du die Gruppen der Rolle, ändern sie sich für alle ihre Links und Formulare.",
-    "once": "Einmalig — sobald eine Person ihn ihrem Konto hinzufügt, hört der Link auf zu gelten (vorher gilt er in jedem Browser, in dem er geöffnet wurde)",
-    "validFor": "Gültig für",
-    "create": "Link erstellen"
   },
   "item": {
     "someRole": "Rolle",
@@ -113,9 +88,9 @@
       "other": "Rollen: <b>{names}</b>"
     },
     "canInvite": "(kann andere einladen)",
-    "once": "einmalig",
-    "many": "mehrfach",
-    "upTo": "bis zu {count} Personen",
+    "once": "für eine Person",
+    "many": "für alle, die ihn haben",
+    "upTo": "für bis zu {count} Personen",
     "used": "{count}× benutzt",
     "usedActive": "{count}× benutzt, {active} mit Zugang",
     "validUntil": "gültig bis {date}",
@@ -132,7 +107,8 @@
     "keep": "Sie bleiben",
     "dropToo": "Sie verlieren auch den Zugang",
     "aimHint": "Der Link bleibt derselbe — ein früher verschickter gilt weiter und führt dorthin, wohin er führte. Ab jetzt gezeigte Adressen haben das neue Ziel.",
-    "saveAim": "Ziel speichern"
+    "saveAim": "Ziel speichern",
+    "noEnd": "gilt, bis du ihn beendest"
   },
   "held": {
     "title": "In diesem Browser geöffnete Links",
@@ -145,20 +121,9 @@
   },
   "share": {
     "title": "Einladung zu recreatio.pl",
-    "warn": "Wer diesen Link hat, hat Zugang. Schick ihn nur denen, für die er gedacht ist."
-  },
-  "shareDialog": {
-    "needPassword": "Gib zuerst dein Passwort ein — dein Zugang ist in diesem Tab gesperrt.",
-    "failed": "Der Link ließ sich nicht erstellen.",
-    "title": "Teilen: {title}",
-    "public": "Das ist öffentlich — diese Adresse genügt. Wer sie öffnet, sieht es ohne Anmeldung.",
-    "ready": "Link bereit. Wer ihn öffnet, hat sofort Zugang.",
-    "lede": "Der Link gibt eine Rolle — und die Rolle Zugang zu ihren Gruppen. Er öffnet sich gleich hier.",
-    "ledeAim": "Der Link gibt eine Rolle — und die Rolle Zugang zu ihren Gruppen. Er öffnet sich gleich hier: {aim}.",
-    "lead": "kann auch andere einladen",
-    "more": "Name, Gültigkeit, einmalig",
-    "name": "Name des Links (sieht, wer ihn öffnet)",
-    "once": "Einmalig — für eine Person"
+    "warn": "Wer diesen Link hat, hat Zugang. Schick ihn nur denen, für die er gedacht ist.",
+    "print": "Code drucken",
+    "address": "Adresse"
   },
   "bar": {
     "label": "Link mit Zugang",
@@ -217,5 +182,106 @@
     "needName": "Gib Vor- und Nachnamen ein.",
     "dead": "Dieser Link gilt in diesem Browser nicht mehr.",
     "noKeys": "Dieser Link gibt keinen Zugang zu dieser Gruppe."
+  },
+  "make": {
+    "title": "Jemanden hereinlassen: {title}",
+    "titleNew": "Neuer Link",
+    "forWhom": "Für wen ist der Link?",
+    "whom": {
+      "one": {
+        "name": "Eine Person",
+        "says": "Gilt einmal, einen Monat lang."
+      },
+      "few": {
+        "name": "Eine Familie oder ein paar Leute",
+        "says": "Bis zum Ende des Schuljahrs."
+      },
+      "group": {
+        "name": "Leute, die ich kenne",
+        "says": "Bis zu einem Tag, den du wählst."
+      },
+      "all": {
+        "name": "Alle, die ihn bekommen",
+        "says": "Auf einem Plakat, in einem Rundbrief."
+      }
+    },
+    "says": {
+      "one": {
+        "read": "Gilt für eine Person, {until}, und erlaubt zu lesen.",
+        "write": "Gilt für eine Person, {until}, und erlaubt zu lesen und zu schreiben.",
+        "admin": "Gilt für eine Person, {until}, und erlaubt zu leiten."
+      },
+      "some": {
+        "read": {
+          "one": "Gilt für {count} Person, {until}, und erlaubt zu lesen.",
+          "other": "Gilt für bis zu {count} Personen, {until}, und erlaubt zu lesen."
+        },
+        "write": {
+          "one": "Gilt für {count} Person, {until}, und erlaubt zu lesen und zu schreiben.",
+          "other": "Gilt für bis zu {count} Personen, {until}, und erlaubt zu lesen und zu schreiben."
+        },
+        "admin": {
+          "one": "Gilt für {count} Person, {until}, und erlaubt zu leiten.",
+          "other": "Gilt für bis zu {count} Personen, {until}, und erlaubt zu leiten."
+        }
+      },
+      "many": {
+        "read": "Gilt für alle, die ihn haben, {until}, und erlaubt zu lesen.",
+        "write": "Gilt für alle, die ihn haben, {until}, und erlaubt zu lesen und zu schreiben.",
+        "admin": "Gilt für alle, die ihn haben, {until}, und erlaubt zu leiten."
+      },
+      "byName": "Wer die Adresse öffnet, bittet um Einlass, und du lässt jede Person mit Namen herein.",
+      "own": "Alle bekommen einen eigenen Link. Er gilt {until}, auf allen ihren Geräten."
+    },
+    "untilDay": "bis {date}",
+    "untilEnded": "bis du ihn beendest",
+    "change": "Ändern",
+    "until": "Gilt bis",
+    "noEnd": "Kein letzter Tag: er gilt, bis ich ihn beende (höchstens zehn Jahre)",
+    "uses": "Für wie viele Personen",
+    "usesOne": "eine Person",
+    "usesSome": "ein paar Personen",
+    "usesMany": "alle, die ihn haben",
+    "usesNumber": "Höchstens so viele Personen",
+    "usesHint": "Es zählt, wer ihn in sein Konto aufnimmt. Ohne Konto öffnet sich der Link überall, wohin er geschickt wurde, bis er endet oder verbraucht ist.",
+    "byName": "Ich lasse jede Person mit Namen herein (die Adresse allein öffnet nichts)",
+    "may": "Was dürfen sie?",
+    "mayRead": "Lesen",
+    "mayWrite": "Lesen und schreiben",
+    "chatHint": "Wer den Link ohne Konto benutzt, kann im Chat der Gruppe trotzdem schreiben, unter einem eigenen Namen.",
+    "comeAs": "Sie kommen herein als",
+    "comeNew": "Nur für Links wie diesen",
+    "as": "Sie kommen herein als <b>{name}</b>.",
+    "newReaders": "Lesende · {name}",
+    "newWriters": "Schreibende · {name}",
+    "exactly": "Genau wählen, was der Link öffnet",
+    "lead": "kann auch andere hereinlassen",
+    "name": "Name des Links (sieht, wer ihn öffnet)",
+    "namePlaceholder": "z. B. Pfarrgemeinderat",
+    "allReads": "Alle, die dieser Link erreicht, können hier lesen, auch Leute, die du nicht kennst.",
+    "allWrites": "Alle, die dieser Link erreicht, können hier schreiben, auch Leute, die du nicht kennst.",
+    "leads": "Wer diesen Link hat, kann hier alles ändern. Schick ihn nur denen, die leiten sollen.",
+    "create": "Link erstellen",
+    "showAddress": "Adresse zeigen",
+    "again": "Noch ein Link",
+    "ready": "Der Link ist fertig.",
+    "readyNames": "Das ist die Adresse.",
+    "paperNames": "Adresse öffnen und um Einlass bitten.",
+    "onceSays": "Sobald diese Person den Link in ihr Konto aufnimmt, ist er verbraucht und weist alle anderen ab. Bis dahin öffnet er sich auch ohne Konto.",
+    "endWhere": "Du kannst ihn jederzeit beenden: hier oder später unter <a>Zugang</a>.",
+    "endWhereNames": "Sie hat keinen letzten Tag. Du kannst jederzeit aufhören, Bitten anzunehmen: hier oder am Eingang der Gruppe.",
+    "end": "Diesen Link beenden",
+    "endNames": "Keine Bitten mehr annehmen",
+    "endAsk": "Diesen Link beenden?",
+    "endAskNames": "Keine Bitten mehr annehmen?",
+    "endSays": "Er gilt sofort nicht mehr, wohin er auch geschickt wurde. Wer ihn in sein Konto aufgenommen hat, bleibt.",
+    "ended": "Beendet. Damit kommt niemand Neues mehr herein.",
+    "endFailed": "Das Beenden hat nicht geklappt. Bitte versuch es noch einmal.",
+    "needPassword": "Gib zuerst dein Passwort ein: dein Zugang ist in diesem Tab gesperrt.",
+    "pickRight": "Wähle, was der Link öffnet.",
+    "needName": "Gib dem Link einen Namen.",
+    "failed": "Der Link ließ sich nicht erstellen.",
+    "public": "Das ist öffentlich. Die Adresse genügt: wer sie öffnet, sieht es ohne Anmeldung.",
+    "comePick": "Wähle, als wer"
   }
 }

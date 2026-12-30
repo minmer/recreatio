@@ -605,7 +605,7 @@ function PageList({ desk, who }: { desk: Desk; who: Who }) {
               <span className="wk-part-acts">
                 <a className="wk-link-btn" href={`#/${one.path}`}>{t('common.open')}</a>
                 <a className="wk-link-btn" href={viewPath('pages', ...pageSteps(one.path))}>{t('common.edit')}</a>
-                <ShareButton who={who} label={t('workspace.parts.share')} className="wk-link-btn"
+                <ShareButton label={t('workspace.parts.share')} className="wk-link-btn"
                   target={{ title: pageName(one.path, one.title), aim: one.path === '' ? null : one.path, areaIds: areas, open: areas.length === 0 }} />
               </span>
               <PageNotes path={one.path} />

@@ -1,7 +1,8 @@
 /**
  * P5 — „NOWA GRUPA": eine Art wählen (mitgeliefert, auf diesem Gerät gespeichert oder aus einer Datei), den Namen
  * tippen, sagen, worunter sie liegt. Darunter steht, was entsteht: die Rollen mit ihren Rechten und die Dinge. Ein
- * Knopf legt alles an, was Rechte trägt, in einem Schritt (`createGroup`); danach die Links zum Beitreten.
+ * Knopf legt alles an, was Rechte trägt, in einem Schritt (`createGroup`); danach lädt man ein, je Position mit dem
+ * einen Dialog für Links.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -12,7 +13,7 @@ import { kindLabel } from '../areas/profile';
 import { rightsLabel, wordOf } from '../communities/community';
 import { useT } from '../core/i18n';
 import { WorkspaceError, type Who } from '../core/session';
-import { LinkShare } from '../links/AccessLinks';
+import { ShareButton } from '../links/Share';
 import { openGroup } from '../people/personStore';
 import { viewPath } from '../routes';
 import { Modal } from '../ui/Modal';
@@ -121,15 +122,15 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
     return (
       <Modal title={t('groups.done.title')} onClose={onClose}>
         <div className="wk-group-new" data-group-made={done.areaId}>
-          {done.links.length > 0 && (
+          {done.invites.length > 0 && (
             <>
-              <p>{t('groups.done.links')}</p>
+              <p>{t('groups.done.invite')}</p>
               <ul className="wk-group-links">
-                {done.links.map((l) => (
-                  <li key={l.key} data-group-link={l.key}>
+                {done.invites.map((l) => (
+                  <li key={l.key} data-group-invite={l.key}>
                     <span className="wk-group-link-name">{l.name}</span>
-                    {l.leads && <p className="wk-warn" data-group-link-leads="">{t('groups.done.leadsLink')}</p>}
-                    <LinkShare url={l.url} />
+                    <ShareButton label={t('groups.done.inviteOne')} className="wk-btn wk-btn-line" whom={l.level === 'admin' ? 'one' : 'group'} most={l.days}
+                      target={{ title: l.name, aim: `moje/${done.areaId}`, areaIds: [done.areaId], as: { roleId: l.roleId, name: l.name, level: l.level, lead: l.leads } }} />
                   </li>
                 ))}
               </ul>
@@ -203,7 +204,7 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
                   <strong>{positionName(p, t.lang)}</strong>
                   <span className="wk-card-muted"> · {rightsLabel(p.rights)}</span>
                   {p.learns === true && <span className="wk-card-muted"> · {t('groups.new.learns')}</span>}
-                  {p.link !== undefined && <span className="wk-card-muted"> · {t('groups.new.link', { count: p.link.days })}</span>}
+                  {p.link !== undefined && <span className="wk-card-muted"> · {t('groups.new.link')}</span>}
                 </li>
               ))}
             </ul>

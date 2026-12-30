@@ -267,13 +267,7 @@ export function distribute(lessons: readonly Lesson[], realizations: readonly Re
   return remaining.slice(0, free.length).map((l, i) => ({ textId: l.textId, date: free[i] }));
 }
 
-/** Der Rok szkolny, in dem dieser Tag liegt: 1. September bis zum letzten Freitag im Juni. */
-export function schoolYear(today: Date): { from: string; until: string } {
-  const start = today.getMonth() >= 7 ? today.getFullYear() : today.getFullYear() - 1;
-  const end = new Date(start + 1, 5, 30);
-  while (end.getDay() !== 5) end.setDate(end.getDate() - 1);
-  return { from: `${start}-09-01`, until: dayOf(end) };
-}
+export { schoolYear } from './schoolYear';
 
 /** pn=1 … nd=64, wie der Kalender. 1 = poniedziałek … 7 = niedziela. */
 export const weekdayBit = (weekday: number): number => 1 << (Math.min(7, Math.max(1, weekday)) - 1);

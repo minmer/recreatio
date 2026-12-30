@@ -385,8 +385,6 @@
     "title": "Role",
     "says": "Rola daje dostęp do grupy — przez link albo z formularza. Tworzenie roli i linku trwa kilkanaście sekund.",
     "ready": "Rola „{name}” jest gotowa.",
-    "makingLink": "Tworzenie linku…",
-    "linkReady": "Link jest gotowy — skopiuj go poniżej.",
     "exists": "jest",
     "others": "Inne role w grupie: {count}.",
     "linksLater": "Linki znajdziesz potem w karcie <a>Dostęp</a>."

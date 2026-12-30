@@ -35,6 +35,7 @@ import { forgetKeys, keysFor } from '../../core/ringOf';
 import { whoIsThere, whoNow, WorkspaceError } from '../../core/session';
 import { createIntake, loadIntake, loadIntakeHolders, shareIntake } from '../../forms/intake';
 import { createLink, issuerIn, linkState, linkUrlOf, loadLinks, revokeLink, setLinkAim, type LinkRow } from '../../links/linkAccess';
+import { termsBody, termsFor, type LinkTerms } from '../../links/shareRules';
 import { personsOf } from '../../roles/roles';
 import { actSigner } from '../../roles/roleAct';
 import {
@@ -405,14 +406,16 @@ async function letInto(ring: Ring, baseAreaId: string, groupAreaId: string, role
   } catch { /* ohne Namen — die Rolle liest trotzdem */ }
 }
 
-/** Der Link zum Beitreten: gibt die Rolle der Uczniowie, ein Jahr, ohne Grenze der Zahl; gemerkt als `class-join`. `holder`: wer ihn hält (die eigene Person). */
-async function joinLink(ring: Me['ring'], holder: SealedRole, areaId: string, libraryId: string, title: string, studentsRoleId: string): Promise<{ url: string; invitationId: string }> {
+/**
+ * Der Link zum Beitreten: gibt die Rolle der Uczniowie, gemerkt als `class-join`. `holder`: wer ihn hält (die eigene Person). `terms`: wie lange und
+ * für wie viele — von selbst wie für „Leute, die ich kenne“ (`links/shareRules.ts`), bis zum Ende des Schuljahrs.
+ */
+async function joinLink(ring: Me['ring'], holder: SealedRole, areaId: string, libraryId: string, title: string, studentsRoleId: string,
+  terms: LinkTerms = termsFor({ whom: 'group', level: 'read' })): Promise<{ url: string; invitationId: string }> {
   const link = await createLink(ring, holder, {
     label: t('cogitaClass.linkLabel', { name: title }).slice(0, 120),
     roles: [{ roleId: studentsRoleId, lead: false }],
-    once: false,
-    maxUses: null,
-    expiresDays: 365,
+    ...termsBody(terms),
     aim: classAim(areaId, libraryId)
   });
   await saveImportKeys(areaId, [{ kind: 'link', key: CLASS_JOIN, refId: link.invitationId, refText: null }]);
@@ -466,7 +469,7 @@ const ringNow = async () => { const who = await whoIsThere(); return who === nul
  * EIN NEUER CODE — der alte gilt nicht mehr (wer beigetreten ist, bleibt), ein neuer Link mit derselben Rolle. Für den Fall,
  * dass der Code in falsche Hände kam.
  */
-export async function renewJoinLink(me: Me, klass: ClassOf): Promise<string> {
+export async function renewJoinLink(me: Me, klass: ClassOf, terms?: LinkTerms): Promise<{ url: string; invitationId: string }> {
   /* 2026-12-25 (P5) — die Rolle, die lernt (die der Gruppe, sonst `students`). */
   const learns = await learnersOf(klass);
   if (learns === null) throw new WorkspaceError(t('cogitaClass.err.noStudents'));
@@ -474,12 +477,12 @@ export async function renewJoinLink(me: Me, klass: ClassOf): Promise<string> {
   if (libraryId === undefined) throw new WorkspaceError(t('cogitaClass.err.noBase'));
   /* Der jetzige Bund — der der Ansicht kennt die Rolle der Uczniowie einer eben angelegten Klasse noch nicht. */
   const ring = (await ringNow().catch(() => null)) ?? me.ring;
-  const link = await joinLink(ring, me.person, klass.areaId, libraryId, klass.name, learns);
+  const link = await joinLink(ring, me.person, klass.areaId, libraryId, klass.name, learns, terms);
   /* 2026-12-25 — erst der neue, dann der alte zurück: misslingt der neue, bleibt die Klasse nicht ohne Code. */
   if (klass.joinInvitationId !== null && klass.joinInvitationId.toLowerCase() !== link.invitationId.toLowerCase()) await revokeLink(klass.joinInvitationId, false).catch(() => undefined);
   forgetKeys();
   forgetClasses();
-  return link.url;
+  return link;
 }
 
 /**

@@ -8,7 +8,7 @@ The questions stand with pictures and samples in [entscheidungen.html](entscheid
 
 **3 Files of limited pages.** Built 2026-12-30 (DECISIONS.md R17). Before the service is deployed the owner runs `backend/Api/Sql/diagnostics/page-files.sql` (it only reads) and looks at its second list.
 
-**4 Rules for links.** One dialog (`links/Share.tsx`) used from `AccessLinks.tsx`, `people/GroupRoles.tsx`, group blueprints, classes, communities. It asks for whom; from this follow days and number of uses: person 30 days once; group a day named by the leader, at most a year; child or parent end of the school year; everybody without an end, reading only. The format of links and links already sent stay as they are.
+**4 Rules for links.** Built 2026-12-30: one dialog, first for whom, then defaults that can be changed (DECISIONS.md R22).
 
 **5 Names in a group.** Built: names for those who write or lead, numbers for readers (one constant in `groupspace/people.ts`). *First names for all:* the same place, first word of the name, small. *All names for all:* the constant. Writing stays after a leader has confirmed the person; writing at once by link would need a key to sign with (design and independent review first).
 

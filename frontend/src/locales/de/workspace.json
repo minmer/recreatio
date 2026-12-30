@@ -20,7 +20,10 @@
     "groups": "Deine Gruppen"
   },
   "alert": {
-    "keys": {"label":"Warten auf Einlass","says":"Personen, denen deine App den Schlüssel nicht geben konnte."},
+    "keys": {
+      "label": "Warten auf Einlass",
+      "says": "Personen, denen deine App den Schlüssel nicht geben konnte."
+    },
     "forms": {
       "label": "Neue Anmeldungen",
       "says": "Jemand hat ein Formular geschickt — zum Durchsehen."
@@ -273,14 +276,14 @@
     "group": {
       "title": "Neue Gruppe",
       "says": "Schola, Jugendgruppe, Rat — ein Ort, ein Gespräch und ein Link für die Mitglieder.",
-      "makes": "Es entsteht: eine Gruppe, eine Rolle für die Mitglieder, das Gespräch der Gruppe und ein Link, der die Gruppe öffnet.",
+      "makes": "Es entsteht: eine Gruppe, eine Rolle für die Mitglieder und das Gespräch der Gruppe. Danach lädst du die Mitglieder ein.",
       "nameLabel": "Name der Gruppe",
       "namePlaceholder": "z. B. Schola"
     },
     "course": {
       "title": "Lernkurs",
       "says": "Vokabeln, Katechismus, Prüfungsvorbereitung — Wiederholungen für Lernende.",
-      "makes": "Es entsteht: eine Gruppe für den Kurs, eine Wissensbasis mit täglicher Wiederholung, eine Rolle für Lernende (sie lesen), die Annahme der Antworten (du siehst Fortschritte) und ein Link für Lernende.",
+      "makes": "Es entsteht: eine Gruppe für den Kurs, eine Wissensbasis mit täglicher Wiederholung, eine Rolle für Lernende (sie lesen) und die Annahme der Antworten (du siehst Fortschritte). Danach lädst du die Lernenden ein.",
       "nameLabel": "Name des Kurses",
       "namePlaceholder": "z. B. Firmung 2027 — Fragen"
     },
@@ -298,7 +301,6 @@
     "kindLost": "Die Art der Gruppe konnte nicht gespeichert werden.",
     "kindLostLink": "Stelle sie in den Einstellungen der Gruppe ein",
     "roleLearners": "Lernende: {name}",
-    "linkLearners": "Link für Lernende wird erstellt…",
     "addFirstEntries": "Erste Einträge hinzufügen",
     "roleTeachers": "Lehrkräfte: {name}",
     "teachers": "Lehrkräfte",
@@ -314,7 +316,6 @@
     "groupChat": "Gespräch der Gruppe wird angelegt…",
     "groupChatFailed": "Das Gespräch der Gruppe ist noch nicht entstanden: die Gruppe hat keine Datenverantwortliche.",
     "pickControllerLink": "Wähle sie in den Einstellungen der Gruppe",
-    "linkMembers": "Link für Mitglieder wird erstellt…",
     "openGroup": "Gruppe öffnen",
     "event": "Veranstaltung…",
     "mainTerm": "Haupttermin im Kalender…",
@@ -354,7 +355,8 @@
     "newMenu": "Neu",
     "menuItem": "{title}…",
     "emptyForm": "Leeres Formular",
-    "newArea": "Leere Gruppe"
+    "newArea": "Leere Gruppe",
+    "invite": "Leute einladen"
   },
   "parts": {
     "locked": "Dieser Tab ist gesperrt — melde dich erneut an oder gib dein Passwort ein, um das zu sehen.",

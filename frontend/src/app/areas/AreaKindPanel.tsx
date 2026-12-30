@@ -27,8 +27,7 @@ import { Listings } from '../events/AreaEventSettings';
 import { eventImageUrl, loadEvent, whenText, type EventCard } from '../events/events';
 import { moveQuestions } from '../forms/questionsArea';
 import { libraryKindOf, loadLibraries, openLibraries, type LibraryRow, type OpenLibrary } from '../library/library';
-import { LinkShare } from '../links/AccessLinks';
-import { createLink } from '../links/linkAccess';
+import { ShareButton } from '../links/Share';
 import { createModule, questionsAreaOf, readConfig, updateModule, type ModuleRow } from '../modules/module';
 import { loadPage, type PageContent } from '../pages/page';
 import { isImageType, loadPageImages, type PageImageRow } from '../pages/pageImages';
@@ -179,7 +178,6 @@ export function AreaKindPanel({ who, area, areas, ring, state, profile, onChange
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [links, setLinks] = useState<Readonly<Record<string, string>>>({});
 
   useEffect(() => {
     let alive = true;
@@ -222,8 +220,7 @@ export function AreaKindPanel({ who, area, areas, ring, state, profile, onChange
     who, area, areas, state, profile, world, busy: busy !== null, run,
     title: (world.card?.title ?? '').trim() || area.name,
     publishTo: profile.publishAreaId ?? area.areaId,
-    main, signup, open, setOpen, links,
-    setLink: (key, url) => setLinks((was) => ({ ...was, [key]: url })),
+    main, signup, open, setOpen,
     t
   };
 
@@ -934,13 +931,10 @@ export function RolesTool({ ctx, defs }: { ctx: Ctx; defs: readonly RoleDef[] })
                   {t('common.create')}
                 </button>
               ) : role.mine ? (
-                <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={ctx.busy}
-                  onClick={() => void ctx.run(t('areasKind.roles.makingLink'), t('areasKind.roles.linkReady'), (held) => makeLink(ctx, held, def, role))}>
-                  {def.link}
-                </button>
+                <ShareButton label={def.link} className="wk-btn wk-btn-line wk-btn-small" whom={def.capability === 'admin' ? 'one' : 'group'} disabled={ctx.busy}
+                  target={{ title: roleName(ctx, def), aim: aimFor(ctx, def), areaIds: [ctx.area.areaId], as: { roleId: role.roleId, name: roleName(ctx, def), level: def.capability } }} />
               ) : <span className="wk-tag">{t('areasKind.roles.exists')}</span>}
             </span>
-            {ctx.links[def.key] !== undefined && <LinkShare url={ctx.links[def.key]} />}
           </li>
         ))}
       </ul>
@@ -1061,7 +1055,7 @@ async function makeChat(ctx: Ctx, held: Held, channel: boolean): Promise<string 
 }
 
 async function makeRole(ctx: Ctx, held: Held, def: RoleDef): Promise<string | void> {
-  const made = await createAreaRole(held.ring, held.person, { areaId: ctx.area.areaId, name: ctx.t('areasKind.act.roleName', { role: def.label, name: ctx.title }), capability: def.capability, onStage: held.step });
+  const made = await createAreaRole(held.ring, held.person, { areaId: ctx.area.areaId, name: roleName(ctx, def), capability: def.capability, onStage: held.step });
   /* Unter ihrem Schlüssel — dann trifft sie auch ein JSON-Import und der Export nennt sie so. */
   if (!ctx.world.roles.some((r) => r.key === def.key)) {
     await saveImportKeys(ctx.area.areaId, [{ kind: 'role', key: def.key, refId: made.roleId, refText: def.label }]).catch(() => undefined);
@@ -1087,13 +1081,7 @@ function aimFor(ctx: Ctx, def: RoleDef): string {
   return `workspace/areas/${ctx.area.areaId}`;
 }
 
-async function makeLink(ctx: Ctx, held: Held, def: RoleDef, role: RoleSeen): Promise<void> {
-  const link = await createLink(held.ring, held.person, {
-    label: ctx.t('areasKind.act.roleName', { role: def.label, name: ctx.title }), roles: [{ roleId: role.roleId, lead: false }], once: false,
-    expiresDays: def.key === LEARNERS.key ? 365 : 90, aim: aimFor(ctx, def)
-  }, held.step);
-  ctx.setLink(def.key, link.url);
-}
+const roleName = (ctx: Ctx, def: RoleDef): string => ctx.t('areasKind.act.roleName', { role: def.label, name: ctx.title });
 
 async function placeList(ctx: Ctx, type: 'event' | 'group'): Promise<void> {
   if (ctx.main === null) throw new WorkspaceError(ctx.t('areasKind.mainFirst'));

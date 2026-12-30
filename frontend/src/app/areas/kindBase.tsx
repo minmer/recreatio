@@ -156,8 +156,6 @@ export interface Ctx {
   readonly signup: ModuleRow | null;
   readonly open: string | null;
   readonly setOpen: (id: string | null) => void;
-  readonly links: Readonly<Record<string, string>>;
-  readonly setLink: (key: string, url: string) => void;
   /** Die Wörter in der Sprache des Reiters. */
   readonly t: T;
 }

@@ -14,7 +14,6 @@
     "stageKeys": "Odblokowywanie…",
     "stageArea": "Przygotowanie grupy…",
     "stageRole": "Przygotowanie roli „{name}”…",
-    "stageLink": "Przygotowanie linku dla „{name}”…",
     "stageSend": "Tworzenie wszystkiego w jednym kroku…",
     "stageForm": "Dodawanie formularza…",
     "stageBase": "Dodawanie bazy wiedzy…",
@@ -46,12 +45,7 @@
     "learns": "uczy się",
     "also": "Także wejście dla roli: {name}",
     "alsoReads": "Także wejście dla roli: {name}. Będą wtedy czytać też rozmowę grupy.",
-    "link": {
-      "one": "link do dołączenia, ważny {count} dzień",
-      "few": "link do dołączenia, ważny {count} dni",
-      "many": "link do dołączenia, ważny {count} dni",
-      "other": "link do dołączenia, ważny {count} dnia"
-    },
+    "link": "zaproszenie linkiem",
     "things": "Dostaje też",
     "later": "dochodzi zaraz potem",
     "warnings": {
@@ -78,11 +72,11 @@
   },
   "done": {
     "title": "Grupa gotowa",
-    "links": "Linki do dołączenia — wyślij każdy tym, dla których jest:",
     "missing": "Jeszcze brakuje: {what}. Grupa to pokazuje, a jeden przycisk to uzupełnia.",
     "open": "Otwórz grupę",
-    "leadsLink": "Kto ma ten link, prowadzi grupę: może wszystko zmienić i przyjmować innych. Wyślij go tylko osobom, które mają prowadzić.",
-    "setController": "Wskaż, kto odpowiada za dane"
+    "setController": "Wskaż, kto odpowiada za dane",
+    "invite": "Kogo chcesz wpuścić? Każda osoba albo grupa dostaje własny link:",
+    "inviteOne": "Zaproś"
   },
   "roles": {
     "open": "Kto co robi",
@@ -95,7 +89,6 @@
     "removeAsk": "Odebrać rolę „{role}”: {who}?",
     "removeLink": "Wszyscy, którzy weszli przez ten link, też ją tracą.",
     "add": "Dodaj do tej roli",
-    "addMade": "Wyślij ten link tej osobie. Kto otworzy go pierwszy, dołącza do tej roli (ważny 30 dni).",
     "linkLabel": "Rola",
     "notYours": "To nie przyszło przez Twój link; zmienić to może tylko ten, kto sam to prowadzi.",
     "failed": "Nie udało się: {why}"

@@ -20,7 +20,10 @@
     "groups": "Your groups"
   },
   "alert": {
-    "keys": {"label":"Waiting to be let in","says":"People whose key your app could not hand over."},
+    "keys": {
+      "label": "Waiting to be let in",
+      "says": "People whose key your app could not hand over."
+    },
     "forms": {
       "label": "New entries",
       "says": "Someone sent a form — to review."
@@ -273,14 +276,14 @@
     "group": {
       "title": "New group",
       "says": "Choir, youth group, council — a place, a conversation and a link for members.",
-      "makes": "This creates: a group, a members role, the group's conversation and a link that opens the group.",
+      "makes": "This creates: a group, a members role and the group's conversation. Then you invite the members.",
       "nameLabel": "Group name",
       "namePlaceholder": "e.g. Choir"
     },
     "course": {
       "title": "Learning course",
       "says": "Vocabulary, catechism, exam preparation — reviews for learners.",
-      "makes": "This creates: a group for the course, a knowledge base with a daily review, a learners role (they read), answer intake (you see progress) and a link for learners.",
+      "makes": "This creates: a group for the course, a knowledge base with a daily review, a learners role (they read) and answer intake (you see progress). Then you invite the learners.",
       "nameLabel": "Course name",
       "namePlaceholder": "e.g. Confirmation 2027 — questions"
     },
@@ -298,7 +301,6 @@
     "kindLost": "The group's kind could not be saved.",
     "kindLostLink": "Set it in the group settings",
     "roleLearners": "Learners: {name}",
-    "linkLearners": "Creating the link for learners…",
     "addFirstEntries": "Add the first entries",
     "roleTeachers": "Teachers: {name}",
     "teachers": "Teachers",
@@ -314,7 +316,6 @@
     "groupChat": "Setting up the group conversation…",
     "groupChatFailed": "The group conversation has not been created yet: the group has no data controller.",
     "pickControllerLink": "Choose one in the group settings",
-    "linkMembers": "Creating the link for members…",
     "openGroup": "Open the group",
     "event": "Event…",
     "mainTerm": "Main date in the calendar…",
@@ -354,7 +355,8 @@
     "newMenu": "New",
     "menuItem": "{title}…",
     "emptyForm": "Empty form",
-    "newArea": "Empty group"
+    "newArea": "Empty group",
+    "invite": "Invite people"
   },
   "parts": {
     "locked": "This tab is locked — sign in again or enter your password to see this.",

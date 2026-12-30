@@ -1,17 +1,11 @@
 /**
  * LINKI DOSTĘPU (0065) — anlegen, wieder zeigen, zurückziehen.
  *
- * <b>0091: ein Link gibt eine ROLLE.</b> Gewählt wird nicht mehr Bereich für
- * Bereich, sondern die Rolle, die sagt, wozu sie führt („Rada parafialna —
- * Rada pisze · Ogłoszenia czyta") — oder gleich hier eine neue. Ändert sich
- * die Rolle, ändert sich jeder Link mit. Alte Links (direkt zu Bereichen)
- * stehen weiter in der Liste und gelten.
+ * Angelegt wird im einen Dialog für Links (`Share.tsx`); hier steht die Liste.
  *
- * <b>Ein Link, mehrere Bereiche.</b> Wer ihn einlöst, steht danach in jedem
- * der gewählten Bereiche mit derselben Stufe — als Mensch mit eigenem Konto,
- * nicht als Platz. Deshalb die Frage „einmalig?": ein Link für EINE Person
- * hört nach dem Einlösen auf zu gelten; einer für eine Gruppe (die Rada, die
- * Schola) bleibt, bis er abläuft oder zurückgezogen wird.
+ * <b>0091: ein Link gibt eine ROLLE.</b> Ändert sich die Rolle, ändert sich
+ * jeder Link mit. Alte Links (direkt zu Bereichen) stehen weiter in der Liste
+ * und gelten.
  *
  * <b>Mit Ziel (0073).</b> Ein Link kann eine Adresse öffnen — die Seite der
  * Gruppe, ihren Kalender —, und dort gilt der Zugang sofort, auch ohne Konto:
@@ -25,24 +19,25 @@
  */
 
 import { forgetOnLeaving } from '../core/leaving';
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { QrCode } from '../ui/QrCode';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
-  accessWords, aimOf, createLink, heldLinkKeys, linkState, linkStateWord, linkUrl, linkUrlOf, loadLinks, revokeLink, setLinkAim,
+  accessWords, aimOf, heldLinkKeys, linkState, linkStateWord, linkUrl, linkUrlOf, loadLinks, revokeLink, setLinkAim,
   type HeldInfo, type LinkRow
 } from './linkAccess';
 import { forgetLink } from './linkKeep';
-import { createCommonRole, reachWords, type NewRoleDraft } from '../roles/commonRole';
-import { CommonRoleChoice, EMPTY_DRAFT, NEW_ROLE, useGivableRoles } from '../roles/CommonRoleField';
+import { reachWords } from '../roles/commonRole';
+import { AimField, aimWords, useAimChoices } from './AimField';
+import { LinkShare } from './LinkShare';
+import { ShareButton } from './Share';
+import { rowNoEnd, rowWhom } from './shareRules';
 import { markLinksSeen } from '../notify/notify';
 import type { AreaRow } from '../areas/area';
-import { loadDesk, type PageCard } from '../workspace/desk';
-import type { Ring, SealedRole } from '../core/keys';
+import type { Ring } from '../core/keys';
 import { WorkspaceError } from '../core/session';
 import { describeLink, useHeldLinksStamp } from './HeldLinkBar';
 import { Loading } from '../ui/Loading';
-import { rich, useT, type T } from '../core/i18n';
+import { rich, useT } from '../core/i18n';
 
 /**
  * Was in diesem Tab eben angelegt wurde — das Geheimnis, sofort wieder zu
@@ -51,45 +46,8 @@ import { rich, useT, type T } from '../core/i18n';
  */
 const madeHere = new Map<string, string>();
 
-export const EXPIRY = [
-  { days: 1, label: 'links.expiry.day' },
-  { days: 7, label: 'links.expiry.week' },
-  { days: 30, label: 'links.expiry.month' },
-  { days: 90, label: 'links.expiry.months3' },
-  { days: 365, label: 'links.expiry.year' }
-];
-
-/** Ziele, die man nicht tippen muss: die eigenen Seiten (die der gewählten Bereiche zuerst) und Ansichten des Arbeitsplatzes. */
-const VIEW_AIMS: readonly { aim: string; label: string }[] = [
-  { aim: 'workspace/calendar', label: 'links.aim.view.calendar' },
-  { aim: 'workspace/chat', label: 'links.aim.view.chat' },
-  { aim: 'workspace/areas', label: 'links.aim.view.areas' }
-];
-
-function useAimChoices(areaIds: ReadonlySet<string>): readonly { aim: string; label: string }[] {
-  const t = useT();
-  const [pages, setPages] = useState<readonly PageCard[]>([]);
-  useEffect(() => {
-    let alive = true;
-    loadDesk().then((desk) => { if (alive) setPages(desk.pages.filter((p) => p.aliasOf === null && p.path !== '')); }).catch(() => undefined);
-    return () => { alive = false; };
-  }, []);
-  return useMemo(() => {
-    const bound = (p: PageCard) => (p.accessAreaIds ?? []).some((a) => areaIds.has(a));
-    const sorted = [...pages].sort((a, b) => Number(bound(b)) - Number(bound(a)) || a.path.localeCompare(b.path));
-    return [
-      ...sorted.map((p) => ({ aim: p.path, label: bound(p) ? t('links.aim.pageBound') : (p.accessAreaIds ?? []).length > 0 ? t('links.aim.pageAccess') : t('links.aim.page') })),
-      ...VIEW_AIMS.map((one) => ({ aim: one.aim, label: t(one.label) }))
-    ];
-  }, [pages, areaIds, t]);
-}
-
-/** Wo der Link aufgeht — ein Weg hier, für Menschen lesbar. */
-const aimWords = (aim: string | null, t: T): string => (aim === null ? t('links.aim.joinPage') : `recreatio.pl/#/${aim}`);
-
-export function AccessLinks({ ring, self, areas, focusAreaId, busy, onAct }: {
+export function AccessLinks({ ring, areas, focusAreaId, busy, onAct }: {
   ring: Ring | null;
-  self: SealedRole | null;
   areas: readonly AreaRow[];
   /** Im Bereich geöffnet: nur seine Links, und er ist vorgewählt. */
   focusAreaId?: string;
@@ -99,7 +57,6 @@ export function AccessLinks({ ring, self, areas, focusAreaId, busy, onAct }: {
   const t = useT();
   const [links, setLinks] = useState<readonly LinkRow[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [made, setMade] = useState<{ url: string; label: string } | null>(null);
   const [shown, setShown] = useState<{ id: string; url: string | null } | null>(null);
 
   const look = useCallback(async () => {
@@ -122,7 +79,7 @@ export function AccessLinks({ ring, self, areas, focusAreaId, busy, onAct }: {
   };
 
   /* Ein anderer Bereich: was hier eben angelegt oder gezeigt wurde, gehört nicht dorthin. */
-  useEffect(() => { setMade(null); setShown(null); }, [focusAreaId]);
+  useEffect(() => { setShown(null); }, [focusAreaId]);
 
   /* Ein gezeigter Link folgt seinem Ziel, wenn es sich ändert (dasselbe Geheimnis, eine andere Adresse). */
   const shownId = shown?.id ?? null;
@@ -139,6 +96,7 @@ export function AccessLinks({ ring, self, areas, focusAreaId, busy, onAct }: {
   const mine = useMemo(() => (links ?? []).filter((l) =>
     focusAreaId === undefined || l.areas.some((a) => a.areaId === focusAreaId)), [links, focusAreaId]);
 
+  const focus = areas.find((a) => a.areaId === focusAreaId);
   const open = mine.filter((l) => linkState(l) === 'active');
   const closed = mine.filter((l) => linkState(l) !== 'active');
 
@@ -146,37 +104,12 @@ export function AccessLinks({ ring, self, areas, focusAreaId, busy, onAct }: {
     <div className="wk-links">
       {failed !== null && <p className="wk-error">{failed}</p>}
 
-      {made !== null && (
-        <div className="wk-link-made" role="status">
-          <h3 className="wk-h2">{t('links.list.ready', { label: made.label })}</h3>
-          <LinkShare url={made.url} />
-          <button type="button" className="wk-link-btn" onClick={() => setMade(null)}>{t('common.close')}</button>
-        </div>
-      )}
-
-      <NewLink
-        key={focusAreaId ?? 'all'}
-        ring={ring}
-        self={self}
-        areas={areas}
-        focusAreaId={focusAreaId}
-        busy={busy}
-        onCreate={(what) => onAct(what.draft === null ? t('links.busy.create') : t('links.busy.createRole'), async () => {
-          if (ring === null || self === null) throw new WorkspaceError(t('links.needPassword'));
-          /* 0091 — eine neue Rolle zuerst; der Link hält sie danach wie jede andere. */
-          let bund = ring;
-          const roles = [...what.roles];
-          if (what.draft !== null) {
-            const made = await createCommonRole(ring, self, what.draft.role);
-            bund = made.ring;
-            roles.push({ roleId: made.roleId, lead: what.draft.lead });
-          }
-          const out = await createLink(bund, self, { label: what.label, roles, once: what.once, expiresDays: what.expiresDays, aim: what.aim });
-          setMade({ url: out.url, label: what.label.trim() || 'Link' });
-          madeHere.set(out.invitationId, out.token);
-          await look();
-        })}
-      />
+      <div className="wk-actions">
+        <ShareButton label={t('links.make.titleNew')} className="wk-btn" disabled={busy}
+          target={{ title: focus?.name ?? '', aim: null, areaIds: focus === undefined ? [] : [focus.areaId] }}
+          onMade={(made) => { if (made.token !== undefined) madeHere.set(made.invitationId, made.token); }}
+          onClosed={(made) => { if (made) void onAct(t('links.busy.create'), look); }} />
+      </div>
 
       <h3 className="wk-h2">{t('links.list.active')}</h3>
       {links === null ? (failed === null ? <Loading /> : null)
@@ -214,155 +147,6 @@ export function AccessLinks({ ring, self, areas, focusAreaId, busy, onAct }: {
 
       <HeldHere ring={ring} />
     </div>
-  );
-}
-
-/** Was ein neuer Link gibt (0091): Rollen — und vielleicht eine neue, die erst beim Absenden entsteht. */
-interface NewLinkWhat {
-  label: string;
-  roles: { roleId: string; lead: boolean }[];
-  draft: { role: NewRoleDraft; lead: boolean } | null;
-  once: boolean;
-  expiresDays: number;
-  aim: string | null;
-}
-
-function NewLink({ ring, self, areas, focusAreaId, busy, onCreate }: {
-  ring: Ring | null;
-  self: SealedRole | null;
-  areas: readonly AreaRow[];
-  focusAreaId?: string;
-  busy: boolean;
-  onCreate: (what: NewLinkWhat) => Promise<void>;
-}) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const [label, setLabel] = useState('');
-  const [once, setOnce] = useState(true);
-  const [days, setDays] = useState(30);
-  const [aimText, setAimText] = useState('');
-  /* 0091 — gewählte Rollen (→ führt, wer den Link einlöst, sie mit?) und der Entwurf einer neuen. */
-  const [picked, setPicked] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const [draft, setDraft] = useState<NewRoleDraft>(EMPTY_DRAFT);
-  const { roles, failed } = useGivableRoles(open ? ring : null);
-
-  /* Wohin die gewählten Rollen führen — die Seiten dieser Bereiche stehen beim Ziel vorne. */
-  const reached = useMemo(() => new Set([
-    ...(roles ?? []).filter((r) => picked.has(r.roleId)).flatMap((r) => r.areas.map((a) => a.areaId)),
-    ...(picked.has(NEW_ROLE) ? draft.areas.map((a) => a.areaId) : [])
-  ]), [roles, picked, draft]);
-  const choices = useAimChoices(reached);
-  const aim = aimOf(aimText);
-
-  const blocker =
-    ring === null ? t('links.needPassword')
-    : self === null ? t('links.new.noPerson')
-    : picked.size === 0 ? t('links.new.pickRole')
-    : picked.has(NEW_ROLE) && draft.name.trim() === '' ? t('links.new.nameRole')
-    : picked.has(NEW_ROLE) && draft.areas.length === 0 ? t('links.new.pickAreas')
-    : label.trim() === '' ? t('links.new.nameLink')
-    : 'error' in aim ? aim.error
-    : null;
-
-  if (!open) {
-    return (
-      <button type="button" className="wk-tree-add" disabled={busy} onClick={() => setOpen(true)}>
-        <span aria-hidden="true">+</span> {t('links.new.title')}
-      </button>
-    );
-  }
-
-  return (
-    <form className="wk-form wk-add-role" onSubmit={(e) => {
-      e.preventDefault();
-      if (blocker !== null || 'error' in aim) return;
-      void onCreate({
-        label,
-        roles: [...picked].filter(([roleId]) => roleId !== NEW_ROLE).map(([roleId, lead]) => ({ roleId, lead })),
-        draft: picked.has(NEW_ROLE) ? { role: draft, lead: picked.get(NEW_ROLE) === true } : null,
-        once, expiresDays: days, aim: aim.aim
-      }).then(() => {
-        setOpen(false);
-        setLabel('');
-        setAimText('');
-        setPicked(new Map());
-        setDraft(EMPTY_DRAFT);
-      });
-    }}>
-      <h3 className="wk-h2">{t('links.new.title')}</h3>
-
-      <label className="wk-field">
-        <span>{t('links.new.label')}</span>
-        <input value={label} placeholder={t('links.new.labelPlaceholder')} autoComplete="off" onChange={(e) => setLabel(e.target.value)} />
-        <span className="wk-hint">{t('links.new.labelHint')}</span>
-      </label>
-
-      <CommonRoleChoice roles={roles} failed={failed} areas={areas} focusAreaId={focusAreaId} many busy={busy}
-        picked={picked} onPicked={setPicked} draft={draft} onDraft={setDraft}
-        leadLabel={t('links.new.lead')} />
-      <p className="wk-hint">{t('links.new.roleHint')}</p>
-
-      <AimField value={aimText} onChange={setAimText} choices={choices} />
-
-      <label className="wk-check">
-        <input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} />
-        <span>{t('links.new.once')}</span>
-      </label>
-
-      <label className="wk-field">
-        <span>{t('links.new.validFor')}</span>
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-          {EXPIRY.map((x) => <option key={x.days} value={x.days}>{t(x.label)}</option>)}
-        </select>
-      </label>
-
-      {blocker !== null && !busy && <p className="wk-blocker">{blocker}</p>}
-
-      <div className="wk-actions">
-        <button type="submit" className="wk-btn" disabled={busy || blocker !== null}>{t('links.new.create')}</button>
-        <button type="button" className="wk-link-btn" disabled={busy} onClick={() => setOpen(false)}>{t('common.cancel')}</button>
-      </div>
-    </form>
-  );
-}
-
-/**
- * Braucht dieses Ziel ein Konto? Der Arbeitsplatz ja — bis auf den Kalender,
- * der mit einem Link auch ohne Konto aufgeht (`LinkCalendar`). Das Formular
- * sagte vorher bei jedem Ziel „także bez konta", und für die Rozmowy stimmte
- * es nicht.
- */
-const needsAccount = (aim: string): boolean => {
-  const [part, view] = aim.split('?')[0].split('/');
-  return part === 'workspace' && view !== 'calendar';
-};
-
-/** Das Ziel: tippen, einfügen oder aus der Liste wählen. */
-function AimField({ value, onChange, choices }: {
-  value: string;
-  onChange: (next: string) => void;
-  choices: readonly { aim: string; label: string }[];
-}) {
-  const t = useT();
-  const parsed = aimOf(value);
-  const listId = useId();
-  return (
-    <label className="wk-field wk-link-aim">
-      <span>{t('links.aim.label')}</span>
-      <input list={listId} value={value} autoComplete="off" spellCheck={false}
-        placeholder={t('links.aim.placeholder')}
-        onChange={(e) => onChange(e.target.value)} />
-      <datalist id={listId}>
-        {choices.map((c) => <option key={c.aim} value={c.aim}>{c.label}</option>)}
-      </datalist>
-      {'error' in parsed
-        ? <span className="wk-error">{parsed.error}</span>
-        : parsed.aim === null
-          ? <span className="wk-hint">{t('links.aim.empty')}</span>
-          : <span className="wk-hint">{t('links.aim.willOpen')} <a href={`#/${parsed.aim}`} target="_blank" rel="noopener noreferrer">{aimWords(parsed.aim, t)}</a> — {needsAccount(parsed.aim)
-            ? t('links.aim.needsAccount')
-            : t('links.aim.noAccount')}</span>}
-    </label>
   );
 }
 
@@ -411,9 +195,9 @@ function LinkItem({ row, ring, busy, shown, onShow, onHide, onAim, onRevoke }: {
       {roleNames.length > 0 && <p className="wk-link-roles">{rich(t('links.item.roles', { count: roleNames.length, names: roleNames.join(', ') }), { b: (s) => <strong>{s}</strong> })}{row.capability === 'admin' ? ` ${t('links.item.canInvite')}` : ''}</p>}
       <p className="wk-hint">
         {roleNames.length > 0 ? reachWords(row.areas) : accessWords(row.areas)}
-        {' · '}{row.maxUses === 1 ? t('links.item.once') : row.maxUses === null ? t('links.item.many') : t('links.item.upTo', { count: row.maxUses })}
+        {' · '}<span data-link-row-whom={rowWhom(row)}>{rowWhom(row) === 'one' ? t('links.item.once') : row.maxUses === null ? t('links.item.many') : t('links.item.upTo', { count: row.maxUses })}</span>
         {' · '}{active > 0 ? t('links.item.usedActive', { count: row.used, active }) : t('links.item.used', { count: row.used })}
-        {' · '}{t('links.item.validUntil', { date: new Date(row.expiresAt).toLocaleDateString(t.locale) })}
+        {' · '}{rowNoEnd(row) ? t('links.item.noEnd') : t('links.item.validUntil', { date: new Date(row.expiresAt).toLocaleDateString(t.locale) })}
       </p>
       <p className="wk-hint wk-link-aim-now">
         {t('links.item.opens')} {row.aim === null ? t('links.item.joinPage') : <a href={`#/${row.aim}`}>{aimWords(row.aim, t)}</a>}
@@ -427,7 +211,7 @@ function LinkItem({ row, ring, busy, shown, onShow, onHide, onAim, onRevoke }: {
       {shown !== undefined && (
         shown === null
           ? <p className="wk-note">{t('links.item.cannotShow')}</p>
-          : <LinkShare url={shown} />
+          : <LinkShare url={shown} title={row.label ?? undefined} />
       )}
 
       <div className="wk-actions">
@@ -521,30 +305,6 @@ function HeldHere({ ring }: { ring: Ring | null }) {
         })}
       </ul>
     </section>
-  );
-}
-
-/** Adresse, Kopieren, Teilen, QR. */
-export function LinkShare({ url }: { url: string }) {
-  const t = useT();
-  const [copied, setCopied] = useState(false);
-
-  return (
-    <div className="wk-link-share">
-      <input className="wk-link-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
-      <div className="wk-actions">
-        <button type="button" className="wk-btn" onClick={() => {
-          void navigator.clipboard?.writeText(url).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); });
-        }}>{copied ? t('common.copied') : t('common.copy')}</button>
-        {typeof navigator.share === 'function' && (
-          <button type="button" className="wk-link-btn" onClick={() => void navigator.share({ url, title: t('links.share.title') }).catch(() => undefined)}>
-            {t('common.share')}
-          </button>
-        )}
-      </div>
-      <div className="wk-link-qr"><QrCode value={url} size={168} marginSize={2} /></div>
-      <p className="wk-hint">{t('links.share.warn')}</p>
-    </div>
   );
 }
 

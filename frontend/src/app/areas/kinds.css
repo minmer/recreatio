@@ -77,7 +77,6 @@
 .wk-kind-roles { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
 .wk-kind-roles > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-1) var(--wk-space-3); min-width: 0; }
 .wk-kind-roles > li > .wk-actions { margin: 0; }
-.wk-kind-roles > li > .wk-link-share { flex-basis: 100%; }
 .wk-kind-role-name { min-width: 0; font-size: var(--wk-text-sm); overflow-wrap: anywhere; }
 
 /* 2026-11-01 — die Bazy eines Kurses: je eine Zeile mit Stand und Handgriffen, durch eine Linie getrennt. */

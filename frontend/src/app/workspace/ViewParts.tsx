@@ -25,7 +25,6 @@ import { later } from '../ui/later';
 import { useMe } from '../core/me';
 import { current, subscribe } from '../notify/notify';
 import { keysFor } from '../core/ringOf';
-import { selfOf } from '../roles/roles';
 import { formNewsPath, formPath, pageSteps, viewPath } from '../routes';
 import { loadSeats } from '../seats/seat';
 import { WorkspaceError, type Who } from '../core/session';
@@ -295,7 +294,7 @@ function FormsPart({ mode, scope }: PartProps) {
 
 /* -- Strony ------------------------------------------------------------------------------- */
 
-function PagesPart({ scope, desk, who }: PartProps) {
+function PagesPart({ scope, desk }: PartProps) {
   const t = useT();
   const pages = desk.pages.filter((p) => p.aliasOf === null)
     .filter((p) => scope === null || (p.accessAreaIds ?? []).some((id) => scope.has(id)));
@@ -311,7 +310,7 @@ function PagesPart({ scope, desk, who }: PartProps) {
           {(p.accessAreaIds ?? []).length > 0 && <span className="wk-tag">{t('workspace.parts.withAccess')}</span>}
           <span className="wk-part-acts">
             <a className="wk-link-btn" href={viewPath('pages', ...pageSteps(p.path))}>{t('common.edit')}</a>
-            <ShareButton who={who} label={t('workspace.parts.share')} className="wk-link-btn"
+            <ShareButton label={t('workspace.parts.share')} className="wk-link-btn"
               target={{ title: pageName(p.path, p.title), aim: p.path === '' ? null : p.path, areaIds: p.accessAreaIds ?? [], open: (p.accessAreaIds ?? []).length === 0 }} />
           </span>
         </li>
@@ -383,7 +382,7 @@ function AccessPart({ mode, scope, view, who }: PartProps) {
   const t = useT();
   const links = useLoaded(mode === 'links' ? () => linksNow() : null, [mode]);
   const share = scope !== null && (
-    <ShareButton who={who} label={t('workspace.parts.shareNamed', { name: view.name })} className="wk-btn wk-btn-small"
+    <ShareButton label={t('workspace.parts.shareNamed', { name: view.name })} className="wk-btn wk-btn-small"
       target={{ title: view.name, aim: null, areaIds: view.areaIds }} />
   );
 
@@ -418,11 +417,10 @@ function AccessFull({ view, who }: { view: ViewConfig; who: Who }) {
   const areas = useLoaded(() => areasNow(), [tick]);
   if (keys === undefined || areas === undefined) return <Waiting what={t('common.loading')} />;
   if (keys === null || areas === null) return <p className="wk-error">{t('workspace.parts.loadFailed')}</p>;
-  const self = selfOf(keys.graph);
   return (
     <>
       {failed !== null && <p className="wk-error">{failed}</p>}
-      <AccessLinks ring={keys.ring} self={self} areas={areas as AreaRow[]} focusAreaId={view.areaIds[0]} busy={busy !== null}
+      <AccessLinks ring={keys.ring} areas={areas as AreaRow[]} focusAreaId={view.areaIds[0]} busy={busy !== null}
         onAct={async (what, todo) => {
           setBusy(what);
           setFailed(null);

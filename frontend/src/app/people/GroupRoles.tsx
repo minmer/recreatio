@@ -1,7 +1,7 @@
 /**
  * P5 — WER WAS TUT: im Gruppenfenster die Rollen der Gruppe und die Menschen in ihnen, und sonst nichts auf diesem
  * Schirm. Wer eine Rolle führt (§14: die Handlung trägt seine Unterschrift), sieht, wer in ihr ist, und kann
- * „Od teraz prowadzi", „Dodaj do tej roli" (ein Link für eine Person) und „Odbierz tę rolę". Alle anderen sehen die
+ * „Od teraz prowadzi", „Dodaj do tej roli" (der eine Dialog für Links, `links/Share.tsx`) und „Odbierz tę rolę". Alle anderen sehen die
  * Rolle, nicht die Menschen in ihr.
  *
  * Eine Gruppe aus einem Bauplan nennt ihre Rollen mit den Worten des Bauplans und in seiner Reihenfolge
@@ -11,15 +11,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { loadMembers } from '../areas/area';
-import { rightsLabel } from '../communities/community';
+import { levelOf, rightsLabel } from '../communities/community';
 import { useT } from '../core/i18n';
 import type { Ring, SealedRole } from '../core/keys';
 import { forgetKeys, keysFor } from '../core/ringOf';
 import { WorkspaceError, whoNow } from '../core/session';
 import { readBlueprint, positionName } from '../groups/groupPlan';
 import { loadGroupSetup } from '../groups/groupStore';
-import { createLink } from '../links/linkAccess';
-import { LinkShare } from '../links/AccessLinks';
+import { ShareButton } from '../links/Share';
 import { mayAct } from '../roles/roleAct';
 import { addHolder, dropHolder, loadHoldersOf, type HolderOfRole } from '../roles/roles';
 import { ask } from '../ui/dialogs';
@@ -96,7 +95,6 @@ function RoleBlock({ row, areaId, ring, person, onChanged }: {
   const [holders, setHolders] = useState<{ list: readonly HolderOfRole[]; names: Map<string, string> } | 'failed' | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
 
   useEffect(() => {
     if (!leads || ring === null) return;
@@ -130,20 +128,6 @@ function RoleBlock({ row, areaId, ring, person, onChanged }: {
     const yes = await ask({ title: t('groups.roles.removeAsk', { role: row.name ?? t('people.changes.hiddenRole'), who: who(h, names) }), body: h.link !== null ? t('groups.roles.removeLink') : undefined, confirm: t('groups.roles.remove'), danger: true });
     if (!yes || ring === null) return;
     await run(() => dropHolder(ring, row.roleId, h.roleId).then(() => undefined));
-  })();
-
-  const addOne = () => void (async () => {
-    if (ring === null || person === null) return;
-    setBusy(true);
-    setFailed(null);
-    try {
-      const made = await createLink(ring, person, { label: row.name ?? t('groups.roles.linkLabel'), roles: [{ roleId: row.roleId, lead: false }], once: true, expiresDays: 30, aim: null });
-      setLink(made.url);
-    } catch (e) {
-      setFailed(t('groups.roles.failed', { why: failure(e, t('groups.new.unknown')) }));
-    } finally {
-      setBusy(false);
-    }
   })();
 
   return (
@@ -185,13 +169,9 @@ function RoleBlock({ row, areaId, ring, person, onChanged }: {
       )}
       {leads && (
         <div className="wk-actions">
-          <button type="button" className="wk-btn" disabled={busy || person === null} onClick={addOne} data-add-to-role={row.roleId}>{t('groups.roles.add')}</button>
-        </div>
-      )}
-      {link !== null && (
-        <div data-role-link="">
-          <p className="wk-side-quiet">{t('groups.roles.addMade')}</p>
-          <LinkShare url={link} />
+          <ShareButton label={t('groups.roles.add')} className="wk-btn" whom="one" disabled={busy || person === null}
+            target={{ title: row.name ?? t('groups.roles.linkLabel'), aim: null, areaIds: [areaId], as: { roleId: row.roleId, name: row.name ?? '', level: row.rights !== null ? levelOf(row.rights) : row.how === 'write' || row.how === 'read' ? row.how : 'admin' } }}
+            onClosed={(made) => { if (made) onChanged(); }} />
         </div>
       )}
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}

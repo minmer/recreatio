@@ -14,7 +14,6 @@
     "stageKeys": "Wird entsperrt …",
     "stageArea": "Die Gruppe wird vorbereitet …",
     "stageRole": "Die Rolle „{name}“ wird vorbereitet …",
-    "stageLink": "Der Link für „{name}“ wird vorbereitet …",
     "stageSend": "Alles wird in einem Schritt angelegt …",
     "stageForm": "Das Formular wird angelegt …",
     "stageBase": "Die Wissensbasis wird angelegt …",
@@ -46,10 +45,7 @@
     "learns": "lernt",
     "also": "Auch ein Eingang für: {name}",
     "alsoReads": "Auch ein Eingang für: {name}. Sie lesen dann auch das Gespräch der Gruppe mit.",
-    "link": {
-      "one": "ein Link zum Beitreten, {count} Tag gültig",
-      "other": "ein Link zum Beitreten, {count} Tage gültig"
-    },
+    "link": "mit einem Link einladen",
     "things": "Dazu bekommt sie",
     "later": "folgt gleich danach",
     "warnings": {
@@ -74,11 +70,11 @@
   },
   "done": {
     "title": "Die Gruppe ist da",
-    "links": "Links zum Beitreten — schick jeden an die, für die er ist:",
     "missing": "Noch nicht da: {what}. Die Gruppe zeigt es, und ein Knopf holt es nach.",
     "open": "Gruppe öffnen",
-    "leadsLink": "Wer diesen Link hat, leitet die Gruppe: Er oder sie kann alles ändern und andere aufnehmen. Schick ihn nur an Menschen, die leiten sollen.",
-    "setController": "Festlegen, wer verantwortlich ist"
+    "setController": "Festlegen, wer verantwortlich ist",
+    "invite": "Wen willst du hereinlassen? Jede Person oder Gruppe bekommt einen eigenen Link:",
+    "inviteOne": "Einladen"
   },
   "roles": {
     "open": "Wer was tut",
@@ -91,7 +87,6 @@
     "removeAsk": "{who} die Rolle „{role}“ wegnehmen?",
     "removeLink": "Alle, die über diesen Link kamen, verlieren sie auch.",
     "add": "Zu dieser Rolle hinzufügen",
-    "addMade": "Schick diesen Link der Person. Wer ihn zuerst öffnet, kommt in diese Rolle (30 Tage gültig).",
     "linkLabel": "Rolle",
     "notYours": "Das kam nicht über deinen Link; ändern kann es nur, wer es selbst leitet.",
     "failed": "Das ging nicht: {why}"

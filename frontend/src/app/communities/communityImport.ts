@@ -29,6 +29,7 @@ import type { Ring, SealedRole } from '../core/keys';
 import { forgetKeys, keysFor } from '../core/ringOf';
 import { WorkspaceError, type Who } from '../core/session';
 import { createLink, issuerIn, loadLinks, revokeLink } from '../links/linkAccess';
+import { ownTerms, termsBody, type LinkTerms } from '../links/shareRules';
 import { addHolder } from '../roles/roles';
 import { councilOf, flatten, positionsOf, rankOf, withAutoSubgroups, type CommunityDoc, type Person, type Unit } from './community';
 import { addressOf, compileCouncil, compileUnit, desiredAccess, joinMark, linkLabel, personRoles, roleKey, unitView } from './communityCompile';
@@ -92,6 +93,8 @@ export async function runCommunityImport(input: {
   readonly seed?: Pick<StoredCommunity, 'doc' | 'state'> | null;
   /** Diese Personen bekommen einen neuen Link, auch wenn ihre Rollen gleich bleiben (der alte war weitergegeben, verloren …). */
   readonly renew?: readonly string[];
+  /** Wie lange und für wie viele die neuen Links gelten (`links/shareRules.ts`); fehlt es: `ownTerms`. */
+  readonly terms?: LinkTerms;
   readonly stage: (what: string) => void;
 }): Promise<RunResult> {
   const { who, stage } = input;
@@ -363,7 +366,7 @@ export async function runCommunityImport(input: {
     if (missing.length > 0) { warnings.push(t('communities.run.notAllRoles', { name: p.name })); continue; }
     try {
       stage(t('communities.run.stageLink', { name: p.name }));
-      const link = await createLink(ring, person, { label: linkLabel(full, p.key), roles: want, once: false, maxUses: null, expiresDays: 365, aim: 'moje' }, (what) => stage(`${p.name}: ${what}`));
+      const link = await createLink(ring, person, { label: linkLabel(full, p.key), roles: want, aim: 'moje', ...termsBody(input.terms ?? ownTerms()) }, (what) => stage(`${p.name}: ${what}`));
       links.push({ name: p.name, url: link.url });
       created.set(p.key, link.invitationId);
       s.links[p.key] = { invitationId: link.invitationId, linkRoleId: '', roles: ids, at: new Date().toISOString() };

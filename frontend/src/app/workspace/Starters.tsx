@@ -8,7 +8,7 @@
  * Formular, das nichts annahm. Hier fragt ein Fenster nach dem Namen und dem
  * Ort und legt alles an, mit den Teilen, die es ohnehin gibt
  * (`createArea`, `writeFormContent`, `createCommonRole`, `setMemberRole`,
- * `createLink`) — nichts davon ist eigens für diesen Weg gebaut.
+ * der Dialog für Links) — nichts davon ist eigens für diesen Weg gebaut.
  *
  * <code>
  *   Nowe wydarzenie        Bereich mit der Art Wydarzenie (0133) · Haupttermin
@@ -29,7 +29,8 @@
 
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
-import { LinkShare } from '../links/AccessLinks';
+import { LinkShare } from '../links/LinkShare';
+import { ShareButton, type ShareTarget } from '../links/Share';
 import { createArea, loadMembers, type AreaRow } from '../areas/area';
 import {
   aboutPart, cardPart, createAreaRole, createCourseBase, createSignupForm, createSubpage, formPart, publishAreaFor, slugOf
@@ -38,7 +39,6 @@ import { loadProfile, saveImportKeys, saveProfile, sealCard } from '../areas/pro
 import { savePublishedItem } from '../areas/profileItem';
 import { startAreaChat } from '../chat/chat';
 import { loadDesk, type PageCard } from './desk';
-import { createLink } from '../links/linkAccess';
 import { setMemberRole } from '../roles/memberRole';
 import { Modal } from '../ui/Modal';
 import { forgetKeys, keysFor } from '../core/ringOf';
@@ -95,7 +95,7 @@ export function StarterDialog({ who, starter, onClose }: { who: Who; starter: St
   const [pages, setPages] = useState<readonly PageCard[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [done, setDone] = useState<{ open: string; label: string; link?: string; notes?: readonly Note[] } | null>(null);
+  const [done, setDone] = useState<{ open: string; label: string; link?: string; invite?: ShareTarget; notes?: readonly Note[] } | null>(null);
   /* 0131 — der Haupttermin und die Art des Wydarzenie. */
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
@@ -142,15 +142,13 @@ export function StarterDialog({ who, starter, onClose }: { who: Who; starter: St
         await saveProfile(area.areaId, { kind: 'course' }).catch(kindLost);
         const libraryId = await createCourseBase(ring, person, area.areaId, name.trim(), setBusy);
         const role = await createAreaRole(ring, person, { areaId: area.areaId, name: t('workspace.starter.roleLearners', { name: name.trim() }), capability: 'read', onStage: setBusy });
-        setBusy(t('workspace.starter.linkLearners'));
-        const link = await createLink(role.ring, person, {
-          label: name.trim(), roles: [{ roleId: role.roleId, lead: false }], once: false, expiresDays: 365,
-          aim: `workspace/learn/${libraryId}`
-        });
         forgetKeys();
         invalidate();
         refreshDesk();
-        setDone({ open: viewPath('knowledge', libraryId, 'wpisy'), label: t('workspace.starter.addFirstEntries'), link: link.url, notes });
+        setDone({
+          open: viewPath('knowledge', libraryId, 'wpisy'), label: t('workspace.starter.addFirstEntries'), notes,
+          invite: { title: name.trim(), aim: `workspace/learn/${libraryId}`, areaIds: [area.areaId], as: { roleId: role.roleId, name: t('workspace.starter.roleLearners', { name: name.trim() }), level: 'read' } }
+        });
         return;
       }
 
@@ -192,16 +190,14 @@ export function StarterDialog({ who, starter, onClose }: { who: Who; starter: St
         /* 0129 — eine Rozmowa des Bereichs braucht einen Administrator danych; ohne ihn sagt es der Abschluss. */
         const chatMade = await startAreaChat(area.areaId, person.id).then(() => true, () => false);
         if (!chatMade) notes.push({ text: t('workspace.starter.groupChatFailed'), href: settings, link: t('workspace.starter.pickControllerLink') });
-        setBusy(t('workspace.starter.linkMembers'));
-        /* 0133 — der Link führt in die eigene Ansicht der Grupa. */
-        const link = await createLink(role.ring, person, {
-          label: name.trim(), roles: [{ roleId: role.roleId, lead: false }], once: false, expiresDays: 90,
-          aim: `workspace/areas/${area.areaId}`
-        });
         forgetKeys();
         invalidate();
         refreshDesk();
-        setDone({ open: kindTab, label: t('workspace.starter.openGroup'), link: link.url, notes });
+        /* 0133 — der Link führt in die eigene Ansicht der Grupa. */
+        setDone({
+          open: kindTab, label: t('workspace.starter.openGroup'), notes,
+          invite: { title: name.trim(), aim: `workspace/areas/${area.areaId}`, areaIds: [area.areaId], as: { roleId: role.roleId, name: t('workspace.starter.roleMembers', { name: name.trim() }), level: 'write' } }
+        });
         return;
       }
 
@@ -287,7 +283,8 @@ export function StarterDialog({ who, starter, onClose }: { who: Who; starter: St
       {done !== null ? (
         <div className="wk-starter-done">
           <p className="wk-done" role="status">{t('workspace.starter.done')}</p>
-          {done.link !== undefined && <LinkShare url={done.link} />}
+          {done.link !== undefined && <LinkShare url={done.link} title={name.trim()} opens={false} />}
+          {done.invite !== undefined && <div className="wk-actions"><ShareButton label={t('workspace.starter.invite')} className="wk-btn wk-btn-line" whom="group" target={done.invite} /></div>}
           {(done.notes ?? []).map((one) => (
             <p key={one.text} className="wk-note" data-starter-note="">
               {one.text} <a className="wk-link" href={one.href} onClick={onClose}>{one.link}</a>

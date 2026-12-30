@@ -88,3 +88,9 @@ Where to keep that state: (a) by e-mail or at a service outside; (b) a file the 
 Taken: (c). (a) would give data away to somebody else, (b) depends on discipline. The file and the mark hold numbers and fingerprints, no names, no contents, nothing about who did what.
 In order, the operator sees one quiet line in Matters (Sprawy); if something does not fit, it stands on top with the thing and the entry, and in the bell, until the operator says "I know about this". Nothing is ever repaired or deleted. What is written and removed again between two checks is not noticed.
 To take it back: the setting `RecordCheck:Enabled`.
+
+**R22 One dialog for links that let somebody in.** About eight places made such links, each with its own days and number of people; some made them unasked, also for leaders.
+Ways: (a) the same defaults everywhere without a dialog; (b) one form with all fields; (c) first for whom, the rest follows and can be changed each time.
+Taken: (c), `links/Share.tsx` with the rules in `links/shareRules.ts`. One person: 30 days, once. A family or a few: end of the school year, 5 people. People I know: a day the leader names, at most a year. Everybody who gets it: the address opens nothing, the leader lets each person in by name; where that is not possible, reading only, a year. A link that lets somebody lead is never offered for everybody.
+New groups no longer make links by themselves. Links already sent, links to files, SMS and the personal links of forms and seats stay as they are.
+To take it back: the numbers stand only in `termsFor` in `shareRules.ts`; the whole is one commit, no data was changed.

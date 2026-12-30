@@ -9,6 +9,8 @@ import { useState } from 'react';
 import { useT } from '../core/i18n';
 import type { Who } from '../core/session';
 import { Modal } from '../ui/Modal';
+import { ownTerms, untilWords, type LinkTerms } from '../links/shareRules';
+import { EndField, TermsFold } from '../links/ShareTerms';
 import type { CommunityDoc } from './community';
 import type { PlanLine } from './communityCompile';
 import type { StoredCommunity } from './communityJson';
@@ -71,11 +73,14 @@ export function RunDialog({ who, rootAreaId, doc, seed, lines, renew, title, onC
   const [stage, setStage] = useState<string | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  /* 2026-12-30 — every person gets a link of their own: how long it works stands here, and can be changed. */
+  const [terms, setTerms] = useState<LinkTerms>(ownTerms);
+  const givesLinks = (renew ?? []).length > 0 || lines.some((l) => l.kind === 'person');
   const go = async () => {
     setFailed(null);
     setStage(t('communities.result.starting'));
     try {
-      const r = await runCommunityImport({ who, rootAreaId, doc, seed: seed ?? null, renew, stage: setStage });
+      const r = await runCommunityImport({ who, rootAreaId, doc, seed: seed ?? null, renew, terms, stage: setStage });
       setResult(r);
       onDone(r);
     } catch (e) {
@@ -89,6 +94,11 @@ export function RunDialog({ who, rootAreaId, doc, seed, lines, renew, title, onC
       {result === null ? (
         <>
           <PlanLines lines={lines} />
+          {givesLinks && (
+            <TermsFold says={t('links.make.says.own', { until: untilWords(t, terms.days) })}>
+              <EndField terms={terms} of={{ whom: 'group', level: 'write' }} busy={stage !== null} onTerms={setTerms} />
+            </TermsFold>
+          )}
           <p className="wk-note">{t('communities.result.slowKeys')}</p>
           {failed && <p className="wk-error">{failed}</p>}
           <div className="wk-actions">

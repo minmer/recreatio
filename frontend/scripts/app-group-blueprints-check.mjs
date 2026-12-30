@@ -181,10 +181,10 @@ try {
   assert.equal(b.area.certificates.length, 1);
   assert.equal(b.area.certificates[0].capability, 'admin');
   assert.equal(b.kind, null, 'no kind named, none set');
-  assert.equal(b.roles.length, 5, 'three roles and two link roles');
+  assert.equal(b.roles.length, 3, 'three roles, and no link by itself');
   const roles = built.stored.roles;
   assert.deepEqual(Object.keys(roles), ['keepers', 'apprentices', 'guests']);
-  assert.deepEqual(b.roles.slice(0, 3).map((r) => r.id), [roles.keepers, roles.apprentices, roles.guests]);
+  assert.deepEqual(b.roles.map((r) => r.id), [roles.keepers, roles.apprentices, roles.guests]);
   assert.ok(b.roles.every((r) => r.holderRoleId === PERSON && r.edge && r.grantSealedBlob && r.signGrantSealedBlob));
   assert.deepEqual(b.grants.map((g) => [g.roleId, g.epoch, g.issuerRoleId, g.certificate.capability]), [
     [roles.keepers, 1, PERSON, 'admin'], [roles.apprentices, 1, PERSON, 'write'], [roles.guests, 1, PERSON, 'read']
@@ -192,15 +192,12 @@ try {
   assert.deepEqual(b.names.map((n) => [n.roleId, n.byRoleId, n.epoch]), [[roles.keepers, PERSON, 1], [roles.apprentices, PERSON, 1], [roles.guests, PERSON, 1]]);
   ok('area under its parent with the admin certificate; three roles held by the person; one grant each at admin/write/read; names sealed');
 
-  assert.equal(b.holders.length, 2);
-  assert.deepEqual(b.holders.map((h) => [h.roleId, h.edgeKind, h.signGrantSealedBlob !== undefined, h.act.act]),
-    [[roles.keepers, 'holds', true, 'add-holder'], [roles.apprentices, 'holds', false, 'add-holder']]);
-  assert.deepEqual(b.invites.map((i) => [i.capability, i.expiresDays, i.maxUses, i.act.act]), [['admin', 90, null, 'make-link'], ['read', 90, null, 'make-link']]);
-  assert.deepEqual(Object.keys(built.stored.links), ['keepers', 'apprentices']);
-  assert.equal(built.links.length, 2);
-  assert.deepEqual(built.links.map((l) => [l.key, l.leads]), [['apprentices', false], ['keepers', true]], 'the link that lets somebody lead stands last and says so');
-  assert.ok(built.links.every((l) => l.url.includes('#')), 'links to share');
-  ok('two links: the keepers\' link leads its role (sign key along), the apprentices\' only joins; signed acts');
+  assert.equal(b.holders.length, 0);
+  assert.deepEqual(b.invites, [], 'no link is made by itself');
+  assert.deepEqual(built.stored.links, {});
+  assert.deepEqual(built.invites.map((i) => [i.key, i.roleId, i.level, i.leads, i.days]),
+    [['apprentices', roles.apprentices, 'write', false, 90], ['keepers', roles.keepers, 'admin', true, 90]], 'those who lead stand last and say so');
+  ok('two positions to invite to with the dialog for links; what the blueprint names is the longest time');
 
   assert.deepEqual(b.chats.map((c) => [c.areaId, c.kind, c.asRoleId, c.postingPolicy]), [[built.areaId, 'area', PERSON, 'members']]);
   assert.deepEqual(b.calendars.map((c) => [c.areaId, c.title]), [[built.areaId, 'Hive 1']]);
@@ -227,7 +224,7 @@ try {
   assert.deepEqual(again.blueprint.positions, bp.positions);
   ok('joint 10: the role that learns is the apprentices\' role; the group remembers its blueprint without people; form and base still to follow');
 
-  const routes = b.area && b.holders.length && b.grants.length ? Object.keys(b) : [];
+  const routes = b.area && b.grants.length ? Object.keys(b) : [];
   assert.deepEqual(routes, ['area', 'kind', 'roles', 'holders', 'grants', 'names', 'invites', 'calendars', 'chats', 'setup']);
   assert.throws(() => m.batchOf([{ path: '/workspace/area/x/drop', body: {} }]));
   assert.equal(m.batchOf([{ path: '/workspace/area/x/profile', body: { kind: 'course' } }]).kind, 'course', 'a kind the blueprint names travels as the area\'s kind');
@@ -238,9 +235,11 @@ try {
   /* -- 4. Interrupted ------------------------------------------------------------------------------------------ */
   console.log('4. an interrupted creation sends nothing');
   const before = fetches;
-  await assert.rejects(m.buildGroup(ring, person, bp, plan, null, (s) => { if (s.includes('link') || s.includes('Link')) throw new Error('interrupted'); }));
+  let steps = 0;
+  await assert.rejects(m.buildGroup(ring, person, bp, plan, null, (s) => { if (++steps === 3) throw new Error('interrupted'); }));
   assert.equal(fetches, before, 'nothing went out');
-  assert.ok(stages.length >= 5);
+  assert.ok(stages.length >= 3);
+  assert.equal(steps, 3);
   ok('a creation broken off before the request leaves nothing behind (nothing was sent)');
 
   /* 0129 — ohne jemanden, der für die Daten geradesteht, nähme der Dienst keine Rozmowa an: sie wartet, der Rest entsteht. */

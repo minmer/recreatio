@@ -41,6 +41,9 @@ export function usePortal(top = false): HTMLElement | null {
   return host;
 }
 
+/* What lies open, the topmost last: Esc closes only that one. */
+const openOnes: object[] = [];
+
 /** Esc schliesst, die Seite darunter steht still, und der Fokus kommt zurück, wo er war. */
 function useOverlay(onClose: () => void, box: React.RefObject<HTMLElement | null>) {
   const close = useRef(onClose);
@@ -51,7 +54,9 @@ function useOverlay(onClose: () => void, box: React.RefObject<HTMLElement | null
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } };
+    const me = {};
+    openOnes.push(me);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && openOnes[openOnes.length - 1] === me) { e.stopImmediatePropagation(); close.current(); } };
     document.addEventListener('keydown', onKey);
 
     /* Das erste Feld bekommt den Fokus — sonst tippt man ins Leere. Links zählen mit (2026-12-29): in einer Liste von Links stand der Fokus sonst auf dem letzten Knopf („Abmelden“). */
@@ -59,6 +64,7 @@ function useOverlay(onClose: () => void, box: React.RefObject<HTMLElement | null
     first?.focus();
 
     return () => {
+      openOnes.splice(openOnes.indexOf(me), 1);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
       before?.focus?.();

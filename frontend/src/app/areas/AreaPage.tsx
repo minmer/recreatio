@@ -273,7 +273,7 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
             {/* 2026-12-29 — the entrance of the group: the address everybody of it shares; there it is also shared. */}
             <a className="wk-btn wk-btn-line" href={`#/moje/${area.areaId}`} data-area-entrance="">{t('groupHome.areaButton')}</a>
             {area.mayCertify && (
-              <ShareButton who={who} label={t('areas.page.share')} className="wk-btn"
+              <ShareButton label={t('areas.page.share')} className="wk-btn"
                 target={{ title: area.name, aim: null, areaIds: [area.areaId] }} />
             )}
           </>
@@ -386,7 +386,7 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
       {area.personal !== true && tab === 'dostep' && area.mayCertify && (
         <div className="wk-panel">
           <h2 className="wk-h2 wk-area-h">{t('areas.page.links')}</h2>
-          <AccessLinks ring={ring} self={self} areas={areas} focusAreaId={area.areaId} busy={busy} onAct={onAct} />
+          <AccessLinks ring={ring} areas={areas} focusAreaId={area.areaId} busy={busy} onAct={onAct} />
         </div>
       )}
 

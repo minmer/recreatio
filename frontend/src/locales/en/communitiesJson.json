@@ -83,7 +83,7 @@
       "note": "note, e.g. \"elected in June; at first the pilot couple appoints for a year\"",
       "words": "{ \"en\": …, \"de\": …, \"pl\": … } — the name in the three languages of the app (a missing one falls back to English, then to \"name\")",
       "learns": "true — this position learns (a class's students): learning in Cogita asks the group for this role",
-      "link": "{ \"days\": 365 } — a group made from a blueprint gets a link to join this position, valid so many days",
+      "link": "{ \"days\": 365 } — in a group made from a blueprint people can be invited to this position with a link, so many days at most",
       "optional": "true — \"New group\" asks with a tick whether the group gets this position, and leaves it out without one; in a community it is a position like any other"
     },
     "fields": {

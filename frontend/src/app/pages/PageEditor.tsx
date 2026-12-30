@@ -443,7 +443,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           actions={(
             <>
               <a className="wk-btn wk-btn-quiet" href={pagePath(path)}><Icon name="eye" />{t('pages.editor.view')}</a>
-              <ShareButton who={who} label={t('pages.editor.share')} className="wk-btn wk-btn-quiet"
+              <ShareButton label={t('pages.editor.share')} className="wk-btn wk-btn-quiet"
                 target={{ title: title.trim() === '' ? path : title.trim(), aim: path, areaIds: accessAreaIds, open: accessAreaIds.length === 0 }} />
             </>
           )}
@@ -499,7 +499,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
           <>
             <a className="wk-btn wk-btn-quiet" href={pagePath(path)}><Icon name="eye" />{t('pages.editor.view')}</a>
             {/* 0094 — die Adresse weitergeben; verlangt die Seite Zugang, mit einem Link, der ihn gibt. */}
-            <ShareButton who={who} label={t('pages.editor.share')} className="wk-btn wk-btn-quiet"
+            <ShareButton label={t('pages.editor.share')} className="wk-btn wk-btn-quiet"
               target={{ title: title.trim() === '' ? path : title.trim(), aim: path, areaIds: accessAreaIds, open: accessAreaIds.length === 0 }} />
           </>
         )}

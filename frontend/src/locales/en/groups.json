@@ -14,7 +14,6 @@
     "stageKeys": "Unlocking…",
     "stageArea": "Preparing the group…",
     "stageRole": "Preparing the role “{name}”…",
-    "stageLink": "Preparing the link for “{name}”…",
     "stageSend": "Creating everything in one step…",
     "stageForm": "Adding the form…",
     "stageBase": "Adding the knowledge base…",
@@ -46,10 +45,7 @@
     "learns": "learns",
     "also": "Also an entrance for: {name}",
     "alsoReads": "Also an entrance for: {name}. They then read the conversation of the group too.",
-    "link": {
-      "one": "a link to join, valid {count} day",
-      "other": "a link to join, valid {count} days"
-    },
+    "link": "invite with a link",
     "things": "It also gets",
     "later": "follows right after",
     "warnings": {
@@ -74,11 +70,11 @@
   },
   "done": {
     "title": "The group is ready",
-    "links": "Links to join — send each one to the people it is for:",
     "missing": "Not there yet: {what}. The group shows it, and one button adds it.",
     "open": "Open the group",
-    "leadsLink": "Whoever has this link leads the group: they can change everything and let others in. Send it only to people who are to lead.",
-    "setController": "Name who is responsible"
+    "setController": "Name who is responsible",
+    "invite": "Whom do you want to let in? Each person or group gets a link of its own:",
+    "inviteOne": "Invite"
   },
   "roles": {
     "open": "Who does what",
@@ -91,7 +87,6 @@
     "removeAsk": "Take the role “{role}” away from {who}?",
     "removeLink": "Everyone who came in through this link loses it too.",
     "add": "Add to this role",
-    "addMade": "Send this link to the person. Whoever opens it first joins this role (valid 30 days).",
     "linkLabel": "Role",
     "notYours": "This one did not come in through your link, so only its own leader can change it.",
     "failed": "That did not work: {why}"

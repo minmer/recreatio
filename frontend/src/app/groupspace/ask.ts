@@ -78,7 +78,7 @@ export async function askingOf(areaId: string): Promise<Asking> {
 }
 
 /** Open the asking: the same form again if there is one, else a new one with its two questions. */
-export async function openAsking(caller: AccountCaller, shown: Asking): Promise<void> {
+export async function openAsking(caller: Pick<AccountCaller, 'areaId'> & { readonly me: Pick<Me, 'ring'> }, shown: Asking): Promise<void> {
   const { areaId, me: { ring } } = caller;
   /* Somebody else who leads may have opened it since this was shown. */
   const asking = shown.formId === null ? await askingOf(areaId) : shown;

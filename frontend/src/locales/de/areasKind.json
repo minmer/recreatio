@@ -375,8 +375,6 @@
     "title": "Rollen",
     "says": "Eine Rolle gibt Zugang zur Gruppe — über einen Link oder aus einem Formular. Rolle und Link anzulegen dauert gut zehn Sekunden.",
     "ready": "Die Rolle „{name}“ ist fertig.",
-    "makingLink": "Link wird angelegt…",
-    "linkReady": "Der Link ist fertig — kopiere ihn unten.",
     "exists": "vorhanden",
     "others": "Andere Rollen in der Gruppe: {count}.",
     "linksLater": "Die Links findest du später im Reiter <a>Zugang</a>."

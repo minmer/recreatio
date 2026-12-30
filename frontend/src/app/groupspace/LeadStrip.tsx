@@ -79,7 +79,7 @@ export function LeadStrip({ caller, name, onChanged }: { readonly caller: Accoun
             {caller.area.mayCertify && (
               <p className="gs-hint">
                 {t('groupHome.lead.linkWords')}{' '}
-                <ShareButton who={caller.who} label={t('groupHome.lead.makeLink')} className="wk-btn wk-btn-line" target={{ title: name, aim: entrancePath(caller.areaId).slice(2), areaIds: [caller.areaId] }} />
+                <ShareButton label={t('groupHome.lead.makeLink')} className="wk-btn wk-btn-line" target={{ title: name, aim: entrancePath(caller.areaId).slice(2), areaIds: [caller.areaId] }} />
               </p>
             )}
           </div>

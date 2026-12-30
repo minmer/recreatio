@@ -46,7 +46,6 @@ import { addHolder, createRoleWithKeys, signEdge } from '../roles/roles';
 import { actSigner, actSubject, signAct } from '../roles/roleAct';
 import { ringHere } from '../core/ringOf';
 import { call, WorkspaceError } from '../core/session';
-import type { Send } from '../core/send';
 import { createIntake, loadPublicIntake, type Controller } from '../forms/intake';
 import { t, texts, tIn, type Lang } from '../core/i18n';
 
@@ -234,9 +233,7 @@ export async function createLink(
     /** 0073 — wo der Link aufgeht. */
     aim?: string | null;
   },
-  progress: (step: string) => void = () => undefined,
-  /** P5 — gleich an den Dienst, oder eingesammelt (`core/send.ts`); nur ein Link aus Rollen lässt sich einsammeln. */
-  send: Send = call
+  progress: (step: string) => void = () => undefined
 ): Promise<{ url: string; invitationId: string; token: string }> {
   const areas = what.areas ?? [];
   const roles = what.roles ?? [];
@@ -267,7 +264,7 @@ export async function createLink(
 
   progress(t('links.progress.keys'));
   const label = what.label.trim() === '' ? 'Link' : what.label.trim();
-  const role = await createRoleWithKeys(ring, holder, { kind: 'role', name: `Link: ${label}` }, send);
+  const role = await createRoleWithKeys(ring, holder, { kind: 'role', name: `Link: ${label}` });
 
   for (const { areaId, capability } of areas) {
     progress(t('links.progress.areas'));
@@ -287,7 +284,7 @@ export async function createLink(
   if (roles.length > 0) {
     for (const { roleId, lead } of roles) {
       progress(t('links.progress.role'));
-      await addHolder(withLink, roleId, role.role, 'holds', lead, send);
+      await addHolder(withLink, roleId, role.role, 'holds', lead);
     }
   }
 
@@ -306,7 +303,7 @@ export async function createLink(
   /* §14.2 — „make-link", unterschrieben mit dem Schlüssel der eben entstandenen Linkrolle (und der eigenen Wurzel). */
   const act = await signAct(withLink, 'make-link', role.id, actSubject.invite(invitationId));
 
-  await send('/workspace/invites', {
+  await call('/workspace/invites', {
     method: 'POST',
     body: JSON.stringify({
       invitationId,

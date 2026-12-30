@@ -8,6 +8,7 @@
 import { AREA_FORMAT } from '../areas/areaJson';
 import { DEFAULT_ENTRY } from '../calendar/appointmentsJson';
 import { t } from '../core/i18n';
+import { termsFor } from '../links/shareRules';
 import {
   councilOf, DAY_NAMES, DAY_VALUES, flatten, kindOf, levelOf, pagesByOf, pagesOwner, positionsOf, rankOf, slug, unitsOf, valueOf,
   type CommunityDoc, type FlatUnit, type Level, type Position, type Unit
@@ -92,7 +93,7 @@ export function compileUnit(doc: CommunityDoc, flat: FlatUnit, now: Date = new D
 
   const roles = positions.map((p) => ({
     key: p.key, name: roleName(p, u), level: levelOf(p.rights),
-    ...(mode === 'link' && intake?.key === p.key ? { link: { days: 365, label: t('communities.compile.joinLink', { name: u.name }).slice(0, 80) } } : {})
+    ...(mode === 'link' && intake?.key === p.key ? { link: { days: termsFor({ whom: 'group', level: levelOf(p.rights), today: now }).days, label: t('communities.compile.joinLink', { name: u.name }).slice(0, 80) } } : {})
   }));
   if (roles.length > 0) says.push(`role: ${roles.map((r) => r.name).join(', ')}`); // i18n-ignore — Markierung, wird beim Plan herausgefiltert
 

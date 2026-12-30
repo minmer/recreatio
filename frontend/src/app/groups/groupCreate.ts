@@ -2,7 +2,7 @@
  * P5 — EINE GRUPPE AUS EINEM BAUPLAN ANLEGEN: alles, was Rechte trägt, in EINER Anfrage.
  *
  * <b>Dieselben Bausteine wie sonst.</b> Bereich (`createArea`), Rollen (`createRoleWithKeys`), Zuteilungen und
- * Zertifikate (`joinAreaWithKey`), Namen im Bereich (`setMemberName`), Links (`createLink`), Rozmowa und Kanał,
+ * Zertifikate (`joinAreaWithKey`), Namen im Bereich (`setMemberName`), Rozmowa und Kanał,
  * Terminarz, die Art und das Dokument der Gruppe: jeder rechnet seine Schlüssel und Unterschriften im Browser wie
  * immer — nur schickt er nicht selbst, sondern legt sein Stück in den Korb (`collect`). Erst wenn alles gerechnet ist,
  * geht der Korb als `POST /workspace/groups` hinaus, und der Dienst schreibt alles in einer Transaktion oder nichts.
@@ -28,9 +28,9 @@ import type { Ring, SealedRole } from '../core/keys';
 import { forgetKeys, keysFor } from '../core/ringOf';
 import type { Send } from '../core/send';
 import { call, WorkspaceError, type Who } from '../core/session';
+import type { LinkLevel } from '../links/linkAccess';
 import { setMemberRoles } from '../roles/memberRole';
 import { createRoleWithKeys } from '../roles/roles';
-import { createLink } from '../links/linkAccess';
 import { createModule } from '../modules/module';
 import { invalidate, refreshDesk } from '../workspace/viewData';
 import {
@@ -46,7 +46,6 @@ export interface Piece { readonly path: string; readonly body: Readonly<Record<s
 /** Was der Dienst auf das einzelne Stück geantwortet hätte — die Bausteine lesen daraus höchstens eine Kennung. */
 function answerOf(path: string, body: Readonly<Record<string, unknown>>): unknown {
   if (path === '/workspace/roles') return { id: body.id };
-  if (path === '/workspace/invites') return { invitationId: body.invitationId };
   if (path === '/workspace/chats') return { chatId: body.chatId };
   if (path === '/workspace/calendar') return { calendarId: body.calendarId };
   if (/\/holders$/.test(path)) return { id: (body.edge as { id?: unknown } | undefined)?.id ?? null };
@@ -88,7 +87,6 @@ const ROUTES: readonly { readonly re: RegExp; readonly put: (b: GroupBatch, m: R
   { re: /^\/workspace\/roles\/([^/]+)\/holders$/, put: (b, m, body) => { b.holders.push({ roleId: decodeURIComponent(m[1]), ...body }); } },
   { re: /^\/workspace\/area\/[^/]+\/grant$/, put: (b, _m, body) => { b.grants.push(body); } },
   { re: /^\/workspace\/area\/[^/]+\/names$/, put: (b, _m, body) => { b.names.push(body); } },
-  { re: /^\/workspace\/invites$/, put: (b, _m, body) => { b.invites.push(body); } },
   { re: /^\/workspace\/calendar$/, put: (b, _m, body) => { b.calendars.push(body); } },
   { re: /^\/workspace\/chats$/, put: (b, _m, body) => { b.chats.push(body); } },
   { re: /^\/workspace\/area\/[^/]+\/setup$/, put: (b, _m, body) => { b.setup = body; } }
@@ -120,14 +118,14 @@ export interface CreateInput {
   readonly optional?: readonly string[];
 }
 
-/** `leads`: whoever has it leads the group. */
-export interface CreatedLink { readonly key: string; readonly name: string; readonly url: string; readonly leads: boolean }
+/** A position people can be invited to. `leads`: whoever comes in may let others in; `days`: the longest a link works, from the template. */
+export interface Invite { readonly key: string; readonly name: string; readonly roleId: string; readonly level: LinkLevel; readonly leads: boolean; readonly days: number }
 
 const RANK = { read: 0, write: 1, admin: 2 } as const;
 
 export interface Created {
   readonly areaId: string;
-  readonly links: readonly CreatedLink[];
+  readonly invites: readonly Invite[];
   /** Was noch fehlt — die Gruppe sagt es, „Uzupełnij" holt es nach. */
   readonly missing: readonly Thing[];
 }
@@ -148,7 +146,7 @@ async function mine(who: Who): Promise<{ ring: Ring; person: SealedRole }> {
  */
 export async function buildGroup(ring: Ring, person: SealedRole, bp: GroupBlueprint, plan: GroupPlan, parentAreaId: string | null,
   stage: (what: string) => void = () => undefined, at: Date = new Date()):
-  Promise<{ areaId: string; key: Uint8Array; batch: GroupBatch; links: CreatedLink[]; stored: StoredGroup; pieces: readonly Piece[] }> {
+  Promise<{ areaId: string; key: Uint8Array; batch: GroupBatch; invites: Invite[]; stored: StoredGroup; pieces: readonly Piece[] }> {
   const { send, pieces } = collect();
 
   stage(t('groups.create.stageArea'));
@@ -168,20 +166,9 @@ export async function buildGroup(ring: Ring, person: SealedRole, bp: GroupBluepr
     roles[r.key] = made.id;
   }
 
-  const links: Record<string, string> = {};
-  const shown: (CreatedLink & { readonly rank: number })[] = [];
-  for (const r of plan.roles) {
-    if (r.linkDays === null) continue;
-    stage(t('groups.create.stageLink', { name: r.name }));
-    const made = await createLink(here, person,
-      { label: r.name, roles: [{ roleId: roles[r.key], lead: r.linkLeads }], once: false, maxUses: null, expiresDays: r.linkDays, aim: `moje/${area.areaId}` },
-      () => undefined, send);
-    links[r.key] = made.invitationId;
-    shown.push({ key: r.key, name: r.name, url: made.url, leads: r.capability === 'admin', rank: RANK[r.capability] });
-  }
-
-  /* 2026-12-29 — the link for most people first, the one that lets somebody lead last: nobody sends that one by mistake. */
-  shown.sort((a, b) => a.rank - b.rank);
+  /* 2026-12-30 — no link by itself: whoever made the group invites with the one dialog (`links/Share.tsx`), for most people first, for those who lead last. */
+  const invites = plan.roles.filter((r) => r.linkDays !== null).sort((a, b) => RANK[a.capability] - RANK[b.capability])
+    .map((r): Invite => ({ key: r.key, name: r.name, roleId: roles[r.key]!, level: r.capability, leads: r.linkLeads, days: r.linkDays! }));
 
   const made: Record<string, string> = {};
   for (const x of plan.now) {
@@ -202,11 +189,11 @@ export async function buildGroup(ring: Ring, person: SealedRole, bp: GroupBluepr
     }
   }
 
-  const stored = storedFor(bp, plan, roles, links, made, at);
+  const stored = storedFor(bp, plan, roles, {}, made, at);
   const sealed = await sealSetupValue(area.key, area.areaId, stored);
   await send(`${areaPath}/setup`, { method: 'POST', body: JSON.stringify({ epoch: area.epoch, sealed: toBase64Url(sealed), version: 0, roleId: null }) });
 
-  return { areaId: area.areaId, key: area.key, batch: batchOf(pieces), links: shown, stored, pieces };
+  return { areaId: area.areaId, key: area.key, batch: batchOf(pieces), invites, stored, pieces };
 }
 
 /**
@@ -248,7 +235,7 @@ export async function createGroup(input: CreateInput): Promise<Created> {
   refreshDesk();
 
   const missing = await completeGroup(input.who, built.areaId, input.lang, stage, plan.name).catch(() => missingThings(built.stored));
-  return { areaId: built.areaId, links: built.links, missing };
+  return { areaId: built.areaId, invites: built.invites, missing };
 }
 
 /* -- Was folgt ------------------------------------------------------------------------------------------------- */
