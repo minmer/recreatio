@@ -9,7 +9,7 @@
  * pages lie in git; the build only copies them. `app-legal-check.mjs` fails when a page is not what this script makes.
  *
  * It reads just what the texts use: headings, paragraphs, lists, tables, **bold** and [links](…). Anything else is an error,
- * so that no sign of the markup ever stands on a page.
+ * so that no sign of the markup, no gap that was left open and no foreign mail address ever stands on a page.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -34,18 +34,44 @@ const MONTHS = {
 };
 export const dayIn = (iso, lang) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${MONTHS[lang][m - 1]} ${y}`; };
 
+/** The one mail address of the service: another one on these pages is a slip of the pen. */
+const MAIL = 'kontakt@recreatio.pl';
+
+/** What the texts must not hold, and what it is. Looked for in the words, not in the address of a link. */
+const REFUSED = [
+  [/@@/, 'a gap that was left open'],
+  [/[{}]/, 'a placeholder nobody has filled'],
+  [/</, 'an HTML tag or an address in angle brackets'],
+  [/~~/, 'struck text'],
+  [/(^|[^\p{L}\d_])_+[^_\s][^_]*_/u, 'text between underscores'],
+  [/!\[/, 'a picture'],
+  [/\\/, 'a backslash'],
+  [/&#?\w+;/, 'an HTML entity']
+];
+
+function refuse(raw) {
+  const words = raw.replace(/\]\([^)\s]*\)/g, ']');
+  for (const [sign, what] of REFUSED) if (sign.test(words)) throw new Error(`legal pages: ${what} in "${raw}"`);
+  if (/@@|[{}<]/.test(raw)) throw new Error(`legal pages: an address that is not finished in "${raw}"`);
+  for (const [mail] of raw.matchAll(/[^\s()[\]:<>,;"„”“]*@[^\s()[\]?<>,;"„”“]*/g)) {
+    if (mail.replace(/[.!:]+$/, '') !== MAIL) throw new Error(`legal pages: "${mail}" is not the mail address of the service (${MAIL})`);
+  }
+}
+
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function link(text, to) {
   /* An address of the app itself stays on this origin: inside the Android app it opens there and not in the browser. `_top`: the app shows these pages in a frame. */
   const own = to.replace(/^https:\/\/recreatio\.pl(?=\/)/, '');
   if (own.startsWith('/#')) return `<a href="${esc(own)}" target="_top">${text}</a>`;
+  if (own.startsWith('mailto:') && own.slice(7).split('?')[0] !== MAIL) throw new Error(`legal pages: "${to}" is not the mail address of the service (${MAIL})`);
   if (/^(\/|#|mailto:|tel:)/.test(own)) return `<a href="${esc(own)}">${text}</a>`;
   if (/^https:\/\//.test(own)) return `<a href="${esc(own)}" target="_blank" rel="noopener">${text}</a>`;
   throw new Error(`legal pages: the address "${to}" is not one a page may name`);
 }
 
 function inline(raw) {
+  refuse(raw);
   const out = esc(raw)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, to) => link(text, to.replace(/&amp;/g, '&')))
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
@@ -86,12 +112,16 @@ export function half(markdown, level) {
       const mark = kind === 'ul' ? /^- / : /^\d+\. /;
       const items = [];
       while (i < lines.length && mark.test(lines[i])) { items.push(lines[i].replace(mark, '')); i += 1; }
+      if (i < lines.length && lines[i].trim() !== '') throw new Error(`legal pages: the line "${lines[i]}" goes on after a list; one point is one line, and an empty line ends the list`);
       out.push(`<${kind}>\n${items.map((t) => `<li>${inline(t)}</li>`).join('\n')}\n</${kind}>`);
       continue;
     }
-    if (/^([#*+>]|---|```)\s?/.test(line) && !line.startsWith('**')) throw new Error(`legal pages: this markup is not known here: "${line}"`);
+    if (/^([#*+>]|---|===|```|\d+\))\s?/.test(line) && !line.startsWith('**')) throw new Error(`legal pages: this markup is not known here: "${line}"`);
     const text = [];
-    while (i < lines.length && lines[i].trim() !== '' && !/^(#|\||- |\d+\. )/.test(lines[i])) { text.push(lines[i].trim()); i += 1; }
+    while (i < lines.length && lines[i].trim() !== '' && !/^(#|\||- |\d+\. )/.test(lines[i])) {
+      if (/^([*+] |>|---|===|```|\d+\))/.test(lines[i])) throw new Error(`legal pages: this markup is not known here: "${lines[i]}"`);
+      text.push(lines[i].trim()); i += 1;
+    }
     out.push(`<p>${inline(text.join(' '))}</p>`);
   }
   if (title === null || meta === null || out.length === 0) throw new Error('legal pages: a half without its title, its line of the day or its text');

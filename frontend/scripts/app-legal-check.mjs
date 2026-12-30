@@ -65,6 +65,21 @@ assert.throws(() => legalPages(source.replace('## 3. Czego nie wolno', '#### 3. 
 assert.throws(() => legalPages(source.replace('| Dane | Po co |', '| Dane |')), /table that is not whole/);
 assert.ok(legalPages(source.replace('## 7. Reklamacje', '## 7. Skargi\n\nNowe **zdanie** o [czymś](/regulamin/).')).get('regulamin').includes('Nowe <strong>zdanie</strong> o <a href="/regulamin/">czymś</a>.'), 'changed words come through');
 ok('a changed page, a placeholder, a wrong link, a script, a missing half and a broken table are seen');
+/* What the script refuses, in a paragraph, in a point of a list and in a table; and what looks like it and is all right. */
+const put = (words) => legalPages(source.replace('## 7. Reklamacje', () => `## 7. Reklamacje\n\n${words}\n`)).get('regulamin');
+const slips = {
+  'a gap left open': '@@PL-MEMBERS@@', 'a foreign placeholder': 'Od {OTHER}.', 'the placeholder of the other language': 'Od {DATE}.', 'a tag': 'To jest <b>ważne</b>.', 'an address in angle brackets': '<https://recreatio.pl/>',
+  'underscores': 'To jest _ważne_.', 'two underscores': 'To __ważne__ słowo.', 'struck text': '~~stare~~', 'a picture': '![Logo](/logo.svg)', 'a backslash': 'Tak \\* nie.', 'an entity': 'a&nbsp;b',
+  'a mistyped mail address': 'Napisz na kontakt@recreatio.p.', 'another mail address': 'Napisz na kontakt@recreati0.pl', 'a mistyped address behind a link': '[napisz](mailto:kontakt@recreati.pl)', 'a gap in a link': '[tu](/@@X@@/)'
+};
+for (const [what, words] of Object.entries(slips)) {
+  for (const shape of [words, `- ${words}`, `| A | B |\n| --- | --- |\n| x | ${words} |`]) assert.throws(() => put(shape), /^Error: legal pages: /, `${what}: ${shape}`);
+}
+for (const [what, words] of [['1)', '1) pierwszy'], ['1) below a line', 'Słowa:\n1) pierwszy'], ['* as a point', '* punkt'], ['a quotation', '> słowa'], ['a point that goes on without an indent', '- pierwszy punkt\nidzie dalej'], ['a point that goes on with one', '- pierwszy punkt\n  idzie dalej'], ['a line of ===', 'Tytuł\n==='], ['code', '`kod`'], ['an uneven **', 'a **b']]) {
+  assert.throws(() => put(words), /^Error: legal pages: /, what);
+}
+assert.ok(put('Napisz: kontakt@recreatio.pl. Albo [tu](mailto:kontakt@recreatio.pl?subject=Ochrona_dzieci_w_sieci). [Strona](https://example.org/a_b_c). Plik nazwa_pliku_x, §5 & 6.\n\n1. raz\n2. dwa').includes('<ol>'), 'what is right comes through');
+ok(`${Object.keys(slips).length + 9} slips of the pen stop the script`);
 
 console.log('2. the versions of the terms');
 /** What is wrong with this list of versions? */
