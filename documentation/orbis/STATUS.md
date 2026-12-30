@@ -18,6 +18,10 @@ Going back: the website with a new commit that restores `docs/` from the commit 
 
 **To hide Orbis again:** undo the commit "Orbis: the switch is gone". Worlds that exist stay untouched.
 
+## Without signing in (2026-12-30, not deployed yet)
+
+Built: visits in public worlds, learning for good with a personal link or a place of a class, worlds attached to a class, the line in the service (D91 to D93). No migration. Shown in the real app against a local database: `scripts/orbis-open-look.mjs`.
+
 ## Where things stand
 
 All nine stages of the order are done; the summary for the owner is [REPORT.md](REPORT.md) (German). Design: [ARCHITECTURE.md](ARCHITECTURE.md), reasons: [DECISIONS.md](DECISIONS.md), review log: [REVIEW-LOG.md](REVIEW-LOG.md), what had to keep working: [INVENTORY.md](INVENTORY.md).
