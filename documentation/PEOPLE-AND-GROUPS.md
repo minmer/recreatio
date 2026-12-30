@@ -1930,11 +1930,12 @@ the office name opens only the seat. Way back: the previous site; the two GETs a
 - **Behind the gear** of the group window head (`people/GroupSettings.tsx`), its own page in the same sheet, ◀ back to
   the group. The daily sections (people, things, history) never show keys.
 - **What it shows:** what the viewer may do; how many key epochs this browser holds of how many; published epochs;
-  what the public and the personal links see (the same words as the area page's Access tab); the list "who may do
-  what": every member with its rights and the latest end of its certificates.
+  what the public and the personal links see (the same words as the area page's Access tab); "who may do what": for
+  whoever leads the group the table of §25, for others every member with its rights and the latest end of its
+  certificates.
 - **Where it is changed:** links to the area page's tabs Access (links, public level, keys), People, Settings (data
-  controller, AI access, deletion) and the JSON/profile tab. Nothing is changed in the sheet itself: one place per
-  setting, otherwise two would drift apart.
+  controller, AI access, deletion) and the JSON/profile tab. In the sheet itself only the level of a role is changed
+  (§25): one place per setting, otherwise two would drift apart.
 - **Tests:** `app-people-check` (the gear opens settings on the back stack, ◀ goes back to the group).
 
 **Decided while building (DOC/CODE against §9):** the gear is shown to every viewer of the group; what follows is only
@@ -2211,3 +2212,29 @@ No migration and no change in the service: all of it is read through the calls t
 - **Same person in two forms:** the same link or account, an own "same person" note, or the same full name together
   with the same phone number. A match by name and number is said on the entry; nothing is connected or stored by it.
 - Check: `app-people-group-check`.
+
+## 25. What a role may do in a group (2026-12-30, [GROUP-RULES.md](recreatio/GROUP-RULES.md))
+
+Whoever only takes part reads and talks. Whoever leads or helps to lead adds and changes.
+
+- **Talking as oneself** (`Chat/Chat.Speakers.cs`, `SpeakingHereAsync`). In the conversation of a described group (0170,
+  `Entry.DescribedAsync`) a person may write who can read there, under their own name and key, without a certificate to
+  write. Only a person the account itself holds, only through a way that still holds, and never in a conversation where
+  only some may write (`ChatRules.PersonsSpeak`). Sending, changing, bringing back and sending later ask the same
+  function; what waits to be sent (`ChatDelivery.cs`) is asked again at its time, so whoever left says nothing any more.
+  Everywhere else it is as before. The message is signed by the person, so an app from before reads and checks it.
+- **The templates** `weekly-group` and `choir` give members and singers `participant` (read) instead of `member`.
+- **The table** (`people/RightsTable.tsx`, rules in `people/rights.ts`) behind the gear of a group, for whoever leads it: each
+  role and each single person, in the group and in its protected parts, in plain words; how many people hold it, how many
+  open links lead to it, how many personal links have it. The service counts (`GET /workspace/area/{id}/rights`,
+  `Areas/Area.Level.cs`).
+- **Another level** (`POST /workspace/area/{id}/level`): the old certificates go and the new one comes in one transaction
+  behind the lock of the group; the keys stay, so there is no moment without access. Only with `admin`, also for
+  `certify`. Refused by name: `last` (nobody with an account would lead), `part` (the part of the administrators),
+  `outside` (a role that is not in the group: letting in is another act), `elsewhere`. A renewal that was on its way meanwhile
+  brings nothing back (`Area.Renew.cs`).
+- **Nothing changes by itself.** Groups from before keep their rights. The table marks what is more than in a new group,
+  and one press per role changes it. The page "Groups" lists the own groups with such roles (`people/WideGroups.tsx`,
+  `GET /workspace/areas/wide`); `Sql/diagnostics/group-rights.sql` lists them for the operator, read-only.
+- A service from before does not know the table: the list from before stands there.
+- Checks: `GroupRightsChecks` (Api.Tests), `app-group-rights-check`.

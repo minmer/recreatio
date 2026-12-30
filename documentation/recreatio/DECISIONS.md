@@ -116,3 +116,10 @@ A described group refuses what would go past the description: being opened to ev
 Classes ask what they asked before. Groups from before stay as they are.
 Nothing of it shows until people can also enter through a description (the next step), and it waits for step 0170. The switch: `Entry.Live` and `enter` in `Areas/Entry.cs`.
 To take it back: before the switch, one commit and the down script of 0170; it refuses while a group has parts.
+
+**R26 Whoever takes part reads and talks; adding and changing is for those who lead or help.** Until now writing in a conversation needed the right to change everything in the group, dates included. So members of a weekly group could move dates.
+Ways: (a) a fourth level "talks" between reading and writing; (b) each person speaks as themselves in the conversation of the group, and the right to change stays with those who lead or help.
+Taken: (b). A new level would have to be understood by every part and every older app; a person signs already, and older apps can read it. It holds only in groups that describe how one enters; elsewhere nothing changes. Whoever left the group cannot write any more, also not with what was set to be sent later.
+New weekly groups and choirs start like this. **Rights in groups that exist are not changed by anybody but their leaders:** the settings of a group show for each role what it may do, mark what is more than in a new group, and change it with one press and a question. The page "Groups" says which of the own groups have such roles; the operator has a list to run (`Sql/diagnostics/group-rights.sql`).
+A change holds at once and takes away nothing on the way: old and new level are exchanged in one step. The last person who leads a group cannot give that up. A role that could only let people in loses that when its level is set; the question says so.
+To take it back: a role by choosing its old level in the table; the templates by `member` in the two files; writing as oneself by `PersonsSpeak` in `Chat/ChatRules.cs`. No data was changed, no step of the database is needed.
