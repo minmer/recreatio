@@ -15,7 +15,7 @@ import { later } from '../ui/later';
 import { Modal } from '../ui/Modal';
 import { CHATS_CHANGED } from './chat';
 import type { MenuItem } from './ChatKit';
-import { liftRules, makeRule, rulesOn, useContactRules, type RuleTarget } from './contactRules';
+import { liftRules, makeRule, maybeShared, rulesOn, useContactRules, type RuleTarget } from './contactRules';
 import { rulesPath } from './RuleWay';
 
 const ReportDialog = later(() => import('../reports/ReportDialog').then((m) => m.ReportDialog), null);
@@ -72,6 +72,7 @@ export function RuleDialog({ target, leaders = false, onClose, onMade }: {
         <p>{t('contactRules.what')}</p>
         <p>{t('contactRules.quiet')}</p>
         <p>{t('contactRules.groups')}{leaders && <> {t('contactRules.leaders')}</>}</p>
+        {maybeShared(target) && <p data-rule-shared="">{t('contactRules.shared')}</p>}
         {rules?.several === true && <p data-rule-several="">{t('contactRules.several')}</p>}
         <p>{t('contactRules.where')}</p>
         {failed !== null && <p className="wk-error" role="alert">{failed}</p>}

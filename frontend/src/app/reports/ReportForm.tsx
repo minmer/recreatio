@@ -125,7 +125,7 @@ export function ReportForm({ what, onDone }: {
           placeholder={t('reports.form.contactPlaceholder')} onChange={(e) => setContact(e.target.value)} />
       </label>
 
-      {human && <p className="wk-report-small" data-report-human="">{t('reports.person.privacy')}</p>}
+      {human && <p className="wk-report-small" data-report-human="">{t('reports.person.privacy')} {t('reports.person.aboutOperator')}</p>}
       <p className="wk-report-small">{t('reports.form.privacy', { operator: operatorLine() })}</p>
 
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}

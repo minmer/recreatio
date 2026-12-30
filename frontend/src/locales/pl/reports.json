@@ -347,6 +347,7 @@
     "text": "Co się stało?",
     "placeholder": "Krótko: co ta osoba zrobiła, kiedy i gdzie.",
     "privacy": "Ta osoba nie dowie się o zgłoszeniu. Z jakiej grupy się znacie, operator dowie się tylko, jeśli to tu napiszesz.",
+    "aboutOperator": "Jeden wyjątek: zgłoszenia trafiają do operatora aplikacji. Jeśli sprawa dotyczy samego operatora, powiedz o niej innej osobie, której ufasz, albo policji lub innemu urzędowi. Adresy i numery są na stronie „Ochrona dzieci”.",
     "operator": "Osoby nie da się tu zablokować ani usunąć. Przeczytaj zgłoszenie, zrób, co trzeba, a potem je zamknij. Ta osoba się o tym nie dowie.",
     "about": "Dotyczy: {name}",
     "noName": "Imienia nie podano."

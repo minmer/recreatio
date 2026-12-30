@@ -64,7 +64,10 @@ export async function openLabel(key: Uint8Array, accountId: string, sealed: stri
 export const rulesOn = (rules: readonly ContactRule[], refs: readonly string[]): readonly ContactRule[] =>
   rules.filter((r) => r.label !== null && r.label.refs.some((one) => refs.includes(one)));
 
-/** One line of the list: what I made in one step (a person with an account and a link) stands together and is lifted together. */
+/**
+ * One line of the list: what I made in one step (a person with an account and a link) stands together and is lifted together. Another entry
+ * of mine may mean the same human; the service does not say so, and nor does the list.
+ */
 export interface RuleLine { readonly ids: readonly string[]; readonly name: string | null; readonly refs: readonly string[]; readonly createdAt: string }
 
 export function linesOf(rules: readonly ContactRule[]): readonly RuleLine[] {
@@ -141,6 +144,12 @@ export interface RuleTarget {
   /** The conversation with exactly this human, where there is one. */
   readonly chatId?: string | null;
 }
+
+/**
+ * A personal link can lie in several hands (two parents), and the rule then meets each of them. How many hold it is not mine to know, so
+ * this is said for every link.
+ */
+export const maybeShared = (target: RuleTarget): boolean => target.refs.some((r) => r.kind === 'seat');
 
 /** What the label remembers: every entry, and the conversation. */
 export const labelOf = (target: RuleTarget): RuleLabel => ({

@@ -2,7 +2,7 @@
  * 0170 — THE HARNESS PAGE of `app-contact-rules-check.mjs`: "no new conversation with this person" where it is offered. The real parts
  * with a made-up account (`stubRuleKeys.ts`); the service is `window.fetch`, answered by the check.
  *
- * Query: at=menu|remove|removeGroup|person|personClass|own|list · lang=en|de|pl
+ * Query: at=menu|remove|removeGroup|person|personClass|own|list · lang=en|de|pl · seat=1: Ben has only a personal link
  */
 import { createRoot } from 'react-dom/client';
 import { Component, createElement, useState, type ReactNode } from 'react';
@@ -29,7 +29,7 @@ const q = new URLSearchParams(location.search);
 if (q.get('lang') !== null) setAppLang(q.get('lang') as never, false);
 knowWho({ accountId: '0a1b2c3d-0000-4000-8000-0000000000f1', loginId: 'anna' } as never);
 
-const BEN = { kind: 'person' as const, id: '0a1b2c3d-0000-4000-8000-00000000000b' };
+const BEN = { kind: q.get('seat') === '1' ? 'seat' as const : 'person' as const, id: '0a1b2c3d-0000-4000-8000-00000000000b' };
 const CHAT = '0a1b2c3d-0000-4000-8000-0000000000c1';
 const them: RuleTarget = { name: 'Ben', refs: [BEN], chatId: CHAT };
 

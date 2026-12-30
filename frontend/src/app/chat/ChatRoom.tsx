@@ -32,7 +32,7 @@ import { ChatSettings } from './ChatSettings';
 import { type Me, shortTitle, titleOfArea, useAreas } from './chatShared';
 import { type RemovalMode, removalOf } from './chatHidden';
 import { useAboutPerson } from './ContactRuleParts';
-import { makeRule, type RuleTarget } from './contactRules';
+import { makeRule, maybeShared, type RuleTarget } from './contactRules';
 import { type Topic, collectToTopic, createTopic, loadTopics, openTopics, titleFrom } from './chatTopics';
 import { Composer, type ComposerHandle, type ReplyTarget } from './Composer';
 import { HistoryDialog } from './MessageBits';
@@ -554,7 +554,7 @@ export function RemoveChat({ chatId, title, kind, seats, them, onClose }: {
               <input type="checkbox" checked={never} disabled={busy} data-remove-never="" onChange={(e) => setNever(e.target.checked)} />
               <span>{t('contactRules.tick')}</span>
             </label>
-            {never && <p>{t('contactRules.tickedHint')}</p>}
+            {never && <p>{t('contactRules.tickedHint')}{maybeShared(them) && <> {t('contactRules.shared')}</>}</p>}
           </>
         )}
         {failed !== null && <p className="wk-error" role="alert">{failed}</p>}

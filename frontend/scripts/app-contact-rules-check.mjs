@@ -114,6 +114,7 @@ export { alertItems, DEFAULT_ALERTS, moveAlert, toggleAlert } from '${FE}/src/ap
   answers.set('POST /workspace/contact-rules', [200, (b) => (b.roleId !== undefined ? [409, { error: 'Za tą rolą nie stoi teraz nikt.' }] : { ruled: true, removed: false, hiddenAt: null })]);
   check('2: an entry nobody stands behind does not stop the others', await M.makeRule(target).then(() => 'made', (e) => e.message), 'made');
   check('2: when none can be made, it is said', await M.makeRule({ ...target, refs: target.refs.slice(0, 1) }).then(() => 'made', (e) => e.message), 'Za tą rolą nie stoi teraz nikt.');
+  check('2: a name met twice under different entries is two lines, each lifted alone', M.linesOf([{ id: 'a', createdAt: '2026-12-02', label: { name: 'Ben', refs: [`seat:${SEAT}`] } }, { id: 'b', createdAt: '2026-12-01', label: { name: 'Ben', refs: [`person:${BEN}`] } }]).map((l) => l.ids), [['a'], ['b']]);
   answers.set('DELETE /workspace/contact-rules/1', [200, { lifted: true }]);
   answers.set('DELETE /workspace/contact-rules/2', [404, { error: 'Tego ustawienia już nie ma.' }]);
   check('2: lifted in another tab meanwhile is no failure', await M.liftRules(['1', '2']).then(() => 'lifted', (e) => e.message), 'lifted');
@@ -191,9 +192,24 @@ export { alertItems, DEFAULT_ALERTS, moveAlert, toggleAlert } from '${FE}/src/ap
       check('5: now the menu offers to lift it', await item(W.actionLift), true);
       await there('[data-ask-yes]'); await tap('[data-ask-yes]');
       check('5: lifted', await b.until(`document.querySelector('#stands').innerText === 'false'`), true);
+      check('5: and it says the same always: that another entry may mean the same person', (await body()).includes(W.lifted), true);
       await tap('[aria-haspopup=menu]'); await there('[role=menuitem]'); await item(W.report); await there('[data-report-form="person"]');
       check('5: the report about a person: danger first, and what the operator is not told', [await b.until(`(document.querySelector('[data-reason]') || {dataset:{}}).dataset.reason === 'danger'`), await has('[data-report-human]')], [true, true]);
       await shot('report'); await fits('the report');
+
+      for (const lang of ['en', 'de', 'pl']) {
+        const R = JSON.parse(await readFile(`src/locales/${lang}/reports.json`, 'utf8')).person;
+        await b.open(`at=menu&seat=1&lang=${lang}`); await there('[aria-haspopup=menu]'); await b.sleep(300); await tap('[aria-haspopup=menu]'); await there('[role=menuitem]'); await item(words[lang].rules.report); await there('[data-report-human]');
+        check(`5: ${lang}: the report says who reads it, and what to do when it is about the operator`, [R.aboutOperator.length > 60, (await b.eval(`document.querySelector('[data-report-human]').innerText`)).includes(R.aboutOperator)], [true, true]);
+        await shot(`report-operator-${lang}`);
+        await b.open(`at=menu&seat=1&lang=${lang}`); await there('[aria-haspopup=menu]'); await b.sleep(300); await tap('[aria-haspopup=menu]'); await there('[role=menuitem]'); await item(words[lang].rules.action); await there('[data-rule-dialog]');
+        check(`5: ${lang}: somebody with a personal link: it says that it holds for all who use it`, (await body()).includes(words[lang].rules.shared), true);
+        await shot(`dialog-link-${lang}`); await fits(`the window about a link (${lang})`);
+      }
+      await b.open('at=menu'); await there('[aria-haspopup=menu]'); await b.sleep(300); await tap('[aria-haspopup=menu]'); await there('[role=menuitem]'); await item(W.action); await there('[data-rule-dialog]');
+      check('5: about an account it is not said', await has('[data-rule-shared]'), false);
+      await b.open('at=remove&seat=1'); await there('[data-remove-never]'); await tap('[data-remove-never]');
+      check('5: the delete window says it too, once it is ticked', (await body()).includes(W.shared), true);
 
       await b.open('at=menu&persons=2'); await there('[aria-haspopup=menu]'); await b.sleep(300); await tap('[aria-haspopup=menu]'); await there('[role=menuitem]'); await item(W.action); await there('[data-rule-dialog]');
       check('5: with several persons it says that it holds for all', await has('[data-rule-several]'), true);

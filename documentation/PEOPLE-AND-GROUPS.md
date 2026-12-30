@@ -2219,12 +2219,23 @@ between two people can also say that they do not want a new one. The service hol
 
 - **Between accounts.** A rule (`app.contact_rule`) stands between two accounts, or between an account and a personal link
   that no account holds yet; when the link is bound, the rule follows to the account. Which roles, persons and links belong
-  to somebody is looked up at each check. A role held by several accounts (an office) is not a person: nobody is refused
-  there. The table has room for a rule made by somebody with only a personal link; nothing writes one yet.
+  to somebody is looked up at each check. The table has room for a rule made by somebody with only a personal link; nothing
+  writes one yet.
+- **An office is not a person.** A role that several accounts hold is never refused because of one of them, and nobody is
+  reached through it: neither its links from a member, nor its members from a link. When only the two hold a role, it leads
+  to the other one. A *person* that several accounts hold stays one person; that another account comes to hold it changes
+  nothing.
+- **One link in several hands.** Two parents often use one personal link. A rule made against them stands against the link
+  and meets both, also with their accounts. The window says so for every link, because the browser does not know how many
+  hold it.
+- **Every rule is its own entry.** Whoever makes a rule gets a row with their own label, also when another one already means
+  the same person; the answer is always the same. Lifting ends this entry only. A rule against a link of two that goes with
+  its group becomes two rows, shown and lifted as one.
 - **One place.** `backend/Api/Chat/ContactRules.cs`; every way asks there, inside the writing transaction: a new
   conversation of two or of a group, adding somebody to a conversation or a group, invitations, redeeming a link, "Write to
   us", groups made one by one or in batches (only this person is left out), messages, attachments, reactions, edits, topics,
-  scheduled messages (they become "failed"), and the group a conversation of two lives in.
+  scheduled messages (they become "failed"), and the group a conversation of two lives in, with its library, voices and
+  notes about questions. For an invitation the person counts who signed for this very link.
 - **Both directions.** Whoever made the rule reads why it does not work, with the way to the list (409, code
   `contact-rule`). The other person always gets the same answer, "The message could not be delivered" (409, code
   `undelivered`), after the checks of rights and signature. Presence of an existing conversation then looks like being away.
@@ -2234,7 +2245,7 @@ between two people can also say that they do not want a new one. The service hol
 - **Where it is offered** (`frontend/src/app/chat/contactRules.ts`, `ContactRuleParts.tsx`): the menu of a conversation with
   one person, a choice that is not ticked in the delete window (deleting and the rule are one request), the window and the page
   of a person (not in front of a class). All rules are in Account → "No new conversations" (`account/RulesPage.tsx`); each can
-  be lifted there, which deletes it. The name in the list is sealed for its owner (`contact_rule`).
+  be lifted there, which deletes this entry. The name in the list is sealed for its owner (`contact_rule`).
 - **Before 0170** `GET /workspace/contact-rules` answers `ready: false` and nothing of it is shown. Deleting an account, a
   group or a link deletes its rules.
 - **Reporting a person** stands beside it: [REPORTS.md](REPORTS.md), "A person".
