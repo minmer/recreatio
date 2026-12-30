@@ -200,7 +200,8 @@ export { alertItems, DEFAULT_ALERTS, moveAlert, toggleAlert } from '${FE}/src/ap
       for (const lang of ['en', 'de', 'pl']) {
         const R = JSON.parse(await readFile(`src/locales/${lang}/reports.json`, 'utf8')).person;
         await b.open(`at=menu&seat=1&lang=${lang}`); await there('[aria-haspopup=menu]'); await b.sleep(300); await tap('[aria-haspopup=menu]'); await there('[role=menuitem]'); await item(words[lang].rules.report); await there('[data-report-human]');
-        check(`5: ${lang}: the report says who reads it, and what to do when it is about the operator`, [R.aboutOperator.length > 60, (await b.eval(`document.querySelector('[data-report-human]').innerText`)).includes(R.aboutOperator)], [true, true]);
+        check(`5: ${lang}: the report says who reads it, and what to do when it is about the operator`, [R.aboutOperator.length > 60, (await b.eval(`document.querySelector('[data-report-human]').innerText`)).includes(R.aboutOperator.replace(/<\/?children>/g, ''))], [true, true]);
+        check(`5: ${lang}: and the page it names is a link to that page`, await b.eval(`document.querySelector('[data-report-human] a').getAttribute('href').replace('https://recreatio.pl', '')`), `/ochrona-dzieci/${lang === 'pl' ? '' : '#english'}`);
         await shot(`report-operator-${lang}`);
         await b.open(`at=menu&seat=1&lang=${lang}`); await there('[aria-haspopup=menu]'); await b.sleep(300); await tap('[aria-haspopup=menu]'); await there('[role=menuitem]'); await item(words[lang].rules.action); await there('[data-rule-dialog]');
         check(`5: ${lang}: somebody with a personal link: it says that it holds for all who use it`, (await body()).includes(words[lang].rules.shared), true);

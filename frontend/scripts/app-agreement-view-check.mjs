@@ -112,6 +112,24 @@ try {
   await shot('new-version');
   ok('a new version: announced in one line, then asked once more');
 
+  for (const lang of ['en', 'de', 'pl']) {
+    const w = JSON.parse(await readFile(new URL(`../src/locales/${lang}/reports.json`, import.meta.url), 'utf8')).authorAccount;
+    for (const [kind, block, title, body] of [['message', w.block, w.askBlock, [w.askBlockBody]], ['person', w.personBlock, w.personAsk, [w.askBlockBody, w.personNote]], ['seat', w.personBlock, w.personAsk, [w.seatNote, w.askBlockBody, w.personNote]]]) {
+      await b.open(`case=${kind}&lang=${lang}`, 900);
+      assert.equal(await b.eval("document.querySelector('[data-author-action=block]').textContent.trim()"), block, `${lang}, ${kind}`);
+      await tap('[data-author-action=block]');
+      assert.ok(await b.until("document.querySelector('.wk-modal') !== null"));
+      const text = await b.eval("document.querySelector('.wk-modal').textContent");
+      assert.ok(text.includes(title) && text.includes(body.join(' ')) && [w.seatNote, w.personNote].every((x) => body.includes(x) === text.includes(x)), `${lang}, ${kind}: ${text}`);
+      assert.ok(await b.eval('document.documentElement.scrollWidth <= innerWidth'), 'not wider than a phone');
+      await shot(`account-${kind}-${lang}`);
+    }
+    await b.open(`case=person&blocked=1&lang=${lang}`, 900);
+    assert.equal(await b.eval("document.querySelector('[data-report-author] p').textContent"), w.personBlocked);
+  }
+  ok('the operator is asked before an account is blocked: what ends, what goes on, and what a reported person hears');
+
+  await b.open('', 900);
   const links = await b.eval("[...document.querySelectorAll('.wk-legal a')].map((a) => [a.dataset.legal, a.getAttribute('href'), a.target, Math.round(a.getBoundingClientRect().height)])");
   assert.ok(links.length >= 4 && links.every(([, href, target, high]) => /\/(prywatnosc|regulamin|ochrona-dzieci|usun-konto)\/(#english)?$/.test(href) && target === '_blank' && high >= 44), JSON.stringify(links));
   assert.deepEqual(b.problems, []);

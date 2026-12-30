@@ -3,6 +3,8 @@
  * (`agreement/start.ts`), the line to the legal pages, the sign in the header of a page without a foot, the foot of a group. A made-up
  * service answers.
  *
+ * With `case=message|person|seat` instead: the line of the operator that blocks an account (`reports/AuthorAccount.tsx`).
+ *
  * Query: lang=en|de|pl · dark=1 · look=trail|… · known=0 (agreed to an earlier version) · day=2027-03-01
  */
 import { createRoot } from 'react-dom/client';
@@ -18,6 +20,8 @@ import { call } from '../../src/app/core/session';
 import { holdPage, startTheme } from '../../src/app/core/theme';
 import { GroupFooter } from '../../src/app/groupspace/GroupFooter';
 import { AboutPage } from '../../src/app/reports/AboutPage';
+import { AuthorAccount } from '../../src/app/reports/AuthorAccount';
+import { UiHosts } from '../../src/app/ui/dialogs';
 
 const q = new URLSearchParams(location.search);
 const win = window as unknown as Record<string, unknown>;
@@ -35,6 +39,7 @@ window.fetch = async (url, init) => {
     if (method === 'POST') agreed.push({ ...(JSON.parse(String(init!.body)) as { version: number; lang: string }), at: new Date().toISOString() });
     return json({ ready: true, holder: 'account', ids: ['a1'], agreed });
   }
+  if (path.endsWith('/author')) return json({ state: q.get('blocked') === '1' ? 'blocked' : 'open', accountId: 'a9' });
   if (path.endsWith('/controller')) return json({ areaId: 'g1', controller: { id: 'c1', version: 1, name: 'Example School', address: 'Example Street 1, 00-001 Example', email: 'office@example.org', phone: null, dpoName: null, dpoContact: null, authority: null, sourceAreaId: 'g1' } });
   if (method !== 'GET') sent.push(`${method} ${path} ${String(init?.body)}`);
   return json({ ok: true });
@@ -56,7 +61,13 @@ function Writing() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(
+const about = q.get('case') as 'message' | 'person' | 'seat' | null;
+createRoot(document.getElementById('root')!).render(about !== null ? (
+  <div className="wk-root" style={{ minHeight: '100vh', padding: 16 }}>
+    <AuthorAccount kind={about} reportId="r1" ring={{} as never} opRole="o1" head={{} as never} secret="s" onDecided={() => undefined} />
+    <UiHosts />
+  </div>
+) : (
   <div className="wk-root" style={{ minHeight: '100vh', padding: 16 }}>
     <header style={{ display: 'flex', justifyContent: 'flex-end' }}><AboutPage pageId="p1" responsible={null} restricted={false} /></header>
     <Writing />
@@ -64,4 +75,4 @@ createRoot(document.getElementById('root')!).render(
     <LegalLinks pages={['privacy', 'terms', 'children', 'deletion']} />
     <GroupFooter areaId="g1" />
   </div>
-);
+));
