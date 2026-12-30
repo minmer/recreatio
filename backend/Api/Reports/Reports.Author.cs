@@ -10,8 +10,9 @@ namespace Api;
 /// (<c>item_kind = 'account'</c>), in the same transaction as its effect.
 ///
 /// <code>
-///   block     app.account.disabled_at: no sign-in, every session ends, connections of an assistant rest, messages that were still to be
-///             sent stay unsent. Nothing is deleted
+///   block     app.account.disabled_at: no sign-in, every session ends, messages that were still to be sent stay unsent. Nothing is deleted
+///   rests     notifications, connections of an assistant, links for an assistant they made, writing with a personal link connected with the
+///             account (Seat.Blocked.cs; reading with it goes on)
 ///   restore   the same account as before, with everything in it; they sign in again
 ///   never     an account that holds the operator's role, or the one that asks
 ///   nobody    content without an account behind it, or with more than one: then there is nothing to block here
@@ -151,7 +152,8 @@ public static partial class Reports
                     var names = string.Join(", ", chunk.Select((_, i) => $"@p{i}"));
                     await using var cmd = new SqlCommand($"""
                         UPDATE app.chat_message SET schedule_state = N'failed', changed_at = @now, wait_online_from = NULL
-                        WHERE schedule_state = N'pending' AND (author_role_id IN ({names}) OR author_person_id IN ({names}));
+                        WHERE schedule_state = N'pending' AND (author_role_id IN ({names}) OR author_person_id IN ({names})
+                            OR author_access_id IN (SELECT h.access_id FROM app.access_holder h WHERE h.role_id IN ({names}) AND (h.until IS NULL OR h.until > @now)));
                         """, connection, tx);
                     cmd.Parameters.AddWithValue("@now", now);
                     for (var i = 0; i < chunk.Length; i++) cmd.Parameters.AddWithValue($"@p{i}", chunk[i]);

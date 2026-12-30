@@ -115,7 +115,7 @@
     "restore": "Dieses Konto entsperren",
     "blocked": "Das Konto des Verfassers ist gesperrt.",
     "askBlock": "Das Konto des Verfassers sperren?",
-    "askBlockBody": "Die Person wird überall abgemeldet und kann sich nicht mehr anmelden, bis du das Konto entsperrst. Nichts wird gelöscht. Die Entscheidung wird mit dem Schlüssel der Betreiberrolle unterschrieben und kommt in die Kette.",
+    "askBlockBody": "Die Person wird überall abgemeldet und kann sich nicht mehr anmelden, bis du das Konto entsperrst. Bis dahin bekommt sie keine Benachrichtigungen, und Links für einen KI-Assistenten, die sie gemacht hat, gehen nicht. Mit einem persönlichen Link, der mit diesem Konto verbunden ist, kann sie noch lesen, aber nicht mehr schreiben. Persönliche Links, die nicht damit verbunden sind, gehen weiter wie bisher. Nichts wird gelöscht. Die Entscheidung wird mit dem Schlüssel der Betreiberrolle unterschrieben und kommt in die Kette.",
     "askRestore": "Dieses Konto entsperren?",
     "askRestoreBody": "Die Person kann sich wieder anmelden und findet alles vor wie zuvor. Die Entscheidung wird unterschrieben und kommt in die Kette.",
     "doneBlock": "Das Konto ist gesperrt.",

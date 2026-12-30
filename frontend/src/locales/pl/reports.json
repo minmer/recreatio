@@ -115,7 +115,7 @@
     "restore": "Odblokuj to konto",
     "blocked": "Konto autora jest zablokowane.",
     "askBlock": "Zablokować konto autora?",
-    "askBlockBody": "Ta osoba zostanie wszędzie wylogowana i nie zaloguje się, dopóki nie odblokujesz konta. Nic nie zostanie usunięte. Decyzję podpisze klucz roli operatora i trafi ona do łańcucha.",
+    "askBlockBody": "Ta osoba zostanie wszędzie wylogowana i nie zaloguje się, dopóki nie odblokujesz konta. Do tego czasu nie dostaje powiadomień, a linki dla asystenta AI, które zrobiła, nie działają. Przez osobisty link połączony z tym kontem może nadal czytać, ale już nie pisać. Osobiste linki, które nie są z nim połączone, działają jak dotąd. Nic nie zostanie usunięte. Decyzję podpisze klucz roli operatora i trafi ona do łańcucha.",
     "askRestore": "Odblokować to konto?",
     "askRestoreBody": "Ta osoba znów może się zalogować i znajdzie wszystko tak, jak było. Decyzja zostanie podpisana i trafi do łańcucha.",
     "doneBlock": "Konto jest zablokowane.",

@@ -115,7 +115,7 @@
     "restore": "Unblock this account",
     "blocked": "The account of the author is blocked.",
     "askBlock": "Block the account of the author?",
-    "askBlockBody": "They are signed out everywhere and cannot sign in again until you unblock the account. Nothing is deleted. The decision is signed with the operator role's key and added to the chain.",
+    "askBlockBody": "They are signed out everywhere and cannot sign in again until you unblock the account. Until then they get no notifications, and links for an AI assistant that they made do not work. With a personal link connected with this account they can still read, but no longer write. Personal links that are not connected with it go on as before. Nothing is deleted. The decision is signed with the operator role's key and added to the chain.",
     "askRestore": "Unblock this account?",
     "askRestoreBody": "They can sign in again and find everything as it was. The decision is signed and added to the chain.",
     "doneBlock": "The account is blocked.",

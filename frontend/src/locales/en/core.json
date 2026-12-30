@@ -235,6 +235,7 @@
       "code": "Error code: {code}"
     },
     "blocked": "This account is blocked after a report. If you do not agree, write to kontakt@recreatio.pl.",
+    "blockedLink": "This link belongs to a blocked account: you can read, but not write. If you do not agree, write to kontakt@recreatio.pl.",
     "ownExpected": "This device has signed in to this account the newer way before, and the service now offers only the old way. For safety the password is not sent. Try again later or ask the administrator.",
     "noEnvelope": "The service did not send what is needed to open your account.",
     "wrongPassword": "That password does not open this account.",

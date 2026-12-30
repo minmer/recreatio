@@ -185,8 +185,10 @@ const faultText = (code: unknown, trace: string): string => {
 };
 
 /** 2026-12-30 — the page, or the address, lies in the bin (`PageBin.cs`): said in the language of the app, wherever it comes from. */
-const binText = (said: object): string | null => {
-  const { code, until, binned, living } = said as { code?: unknown; until?: unknown; binned?: unknown; living?: unknown };
+const knownText = (said: object): string | null => {
+  const { code, until, binned, living, verdict } = said as { code?: unknown; until?: unknown; binned?: unknown; living?: unknown; verdict?: unknown };
+  /* A personal link connected with an account the operator blocked (`Seat.Blocked.cs`). */
+  if (verdict === 'link-of-blocked-account') return t('core.session.blockedLink');
   if (code === 'in-bin') return t('core.session.bin.page');
   if (code === 'module-in-bin' && typeof binned === 'number') {
     return t('core.session.bin.module', { count: binned }) + (typeof living === 'number' && living > 0 ? ` ${t('core.session.bin.moduleToo', { count: living })}` : '');
@@ -393,7 +395,7 @@ async function ask(path: string, init: RequestInit, extra: Readonly<Record<strin
       const trace = (said as { traceId?: unknown }).traceId;
       noteReach(true);
       if (response.status >= 500 && typeof trace === 'string' && trace !== '') throw new WorkspaceError(faultText((said as { code?: unknown }).code, trace), null, said);
-      throw new Refused(binText(said) ?? String((said as { error: unknown }).error), response.status, typeof verdict === 'string' ? verdict : null, said);
+      throw new Refused(knownText(said) ?? String((said as { error: unknown }).error), response.status, typeof verdict === 'string' ? verdict : null, said);
     }
 
     // Keine Antwort des Dienstes, sondern des Weiterleiters: der Dienst läuft

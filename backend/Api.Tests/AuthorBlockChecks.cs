@@ -21,6 +21,23 @@ internal static class AuthorBlockChecks
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     private static readonly byte[] Blob = [1, 2, 3, 4, 5, 6, 7, 8];
 
+    /// <summary>What <see cref="Push"/> says it would do: without Firebase it only writes it down.</summary>
+    private sealed class Heard : ILogger<Push>
+    {
+        public readonly List<string> Lines = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? error, Func<TState, Exception?, string> say) => Lines.Add(say(state, error));
+    }
+
+    private sealed class Development : Microsoft.Extensions.Hosting.IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Development";
+        public string ApplicationName { get; set; } = "checks";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = new Microsoft.Extensions.FileProviders.NullFileProvider();
+    }
+
     private sealed record Who(Guid Account, Guid Root, Guid Person, string Session, byte[] PasswordKey, string Login);
 
     public static async Task RunAsync(Action<bool, string> given)
@@ -43,10 +60,18 @@ internal static class AuthorBlockChecks
         builder.Logging.ClearProviders();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Operator:RoleId"] = operatorRole.ToString() });
         builder.Services.AddSingleton<Db>();
+        builder.Services.AddSingleton<ChatDelivery>();
+        var log = new Heard();
+        var push = new Push(new Db(builder.Configuration), new ConfigurationBuilder().Build(), new Development(), log);
+        builder.Services.AddSingleton(push);
         await using var app = builder.Build();
         app.Urls.Add("http://127.0.0.1:0");
+        Seat.UseBlockedAccounts(app);
         Reports.Map(app);
         Auth.Map(app);
+        Seat.Map(app);
+        Chat.Map(app);
+        Notify.Map(app);
         using var http = new HttpClient(new SocketsHttpHandler { UseCookies = false });
 
         async Task<object?> Sql(string sql, params (string Name, object Value)[] args)
@@ -169,10 +194,83 @@ internal static class AuthorBlockChecks
                 VALUES (@m1, @chat, 1, @b, @b, @now, @now, @a, @a, @b, N'pending', DATEADD(day, 1, @now)), (@m2, @chat, 1, @b, @b, @now, @now, @n, @n, @b, N'pending', DATEADD(day, 1, @now));
                 """, ("@area", area), ("@name", $"zz-aub {stamp}"), ("@now", now), ("@chat", chat), ("@a", author.Person), ("@n", neighbour.Person), ("@m1", theirs), ("@m2", others), ("@b", Blob));
 
+            /* What of the account rests: a phone that is told of news, links for an assistant they made, personal links connected with it. */
+            var (phone, aiLink, aiOther) = (Base64Url.Encode(RandomNumberGenerator.GetBytes(32)), Token.NewSecret(), Token.NewSecret());
+            var everyone = Guid.NewGuid();
+            await Role(everyone, "group");
+            await Holds(author.Person, everyone);
+            foreach (var role in new[] { author.Person, neighbour.Person })
+                await Sql("""
+                    INSERT INTO app.certificate (id, subject_role_id, scope_kind, scope_id, capability, issued_by_role_id, signature, issued_at, expires_at)
+                    VALUES (NEWID(), @role, N'area', @area, N'admin', @role, @b, @now, DATEADD(day, 30, @now));
+                    """, ("@role", role), ("@area", area), ("@b", Blob), ("@now", now));
+            foreach (var (account, secretOf) in new[] { (author.Account, aiLink), (neighbour.Account, aiOther) })
+            {
+                var (access, key) = (Guid.NewGuid(), RandomNumberGenerator.GetBytes(32));
+                await Sql("""
+                    INSERT INTO app.ai_access (id, area_id, account_id, token_sha256, created_at, expires_at, uses, whole_area, key_wrapped, key_id, epoch, key_sealed, token_sealed)
+                    VALUES (@id, @area, @account, @hash, @now, DATEADD(day, 30, @now), 0, 0, @wrapped, @key, 1, @long, @long);
+                    """, ("@id", access), ("@area", area), ("@account", account), ("@hash", Token.HashSecret(secretOf)), ("@now", now), ("@long", new byte[64]),
+                    ("@wrapped", Crypto.Seal(AiAccess.LinkKey(secretOf, access), AiAccess.WrapAad(access), key)), ("@key", Crypto.KeyId(key)));
+            }
+            await Sql("INSERT INTO app.notify_device (id, account_id, token_sha256, label, platform, created_at, push_token) VALUES (NEWID(), @account, @hash, N'zz', N'android', @now, @push);",
+                ("@account", author.Account), ("@hash", SHA256.HashData(Base64Url.Decode(phone))), ("@now", now), ("@push", $"zz-aub-{stamp}"));
+            async Task<string> Place(params Guid[] held)
+            {
+                var (place, key) = (Guid.NewGuid(), Token.NewSecret());
+                await Sql("INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, epoch, created_at, seat_key_for_area) VALUES (@id, @area, @token, @b, 1, @now, @b);",
+                    ("@id", place), ("@area", area), ("@token", SHA256.HashData(Encoding.UTF8.GetBytes(key))), ("@b", Blob), ("@now", now));
+                foreach (var role in held)
+                    await Sql("INSERT INTO app.access_holder (access_id, role_id, added_by_role_id, since, seat_key_sealed) VALUES (@id, @role, @role, @now, @b);", ("@id", place), ("@role", role), ("@now", now), ("@b", Blob));
+                return key;
+            }
+            var (own, shared, free, ofGroup) = (await Place(author.Person), await Place(author.Person, neighbour.Person), await Place(), await Place(everyone));
+            var planned = Guid.NewGuid();
+            await Sql("""
+                INSERT INTO app.chat_message (id, chat_id, epoch, body_sha256, signature, signed_at, created_at, author_access_id, body_sealed, schedule_state, scheduled_at)
+                SELECT @m, @chat, 1, @b, @b, @now, @now, id, @b, N'pending', DATEADD(day, 1, @now) FROM app.access WHERE token_sha256 = @token;
+                """, ("@m", planned), ("@chat", chat), ("@b", Blob), ("@now", now), ("@token", SHA256.HashData(Encoding.UTF8.GetBytes(own))));
+
+            var db = app.Services.GetRequiredService<Db>();
+            async Task<bool> Refused(string key, string? session = null)
+            {
+                var (status, json) = await Ask($"/seat/{key}/chat/{chat}/messages", new { }, session);
+                return status == 403 && json.TryGetProperty("verdict", out var v) && v.GetString() == "link-of-blocked-account";
+            }
+            async Task<(int Status, int Loud)> Bell()
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, "/notify/digest");
+                request.Headers.Add("X-Notify-Token", phone);
+                using var response = await http.SendAsync(request);
+                var text = await response.Content.ReadAsStringAsync();
+                return ((int)response.StatusCode, text == "" ? -1 : JsonDocument.Parse(text).RootElement.GetProperty("chats").GetProperty("loud").GetInt32());
+            }
+            async Task<bool> Woken()
+            {
+                log.Lines.Clear();
+                await (Task)typeof(Push).GetMethod("WakeAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(push, [new Push.Wake("phone", area, null), CancellationToken.None])!;
+                return log.Lines.Any(l => l.Contains("would wake 1 device"));
+            }
+            async Task<bool> Assistant(string key) => await AiAccess.LinkWorksAsync(db, key, CancellationToken.None);
+            async Task<bool> Opens(string key)
+            {
+                using var opened = (await AiAccess.OpenLinkAsync(db, key, $"zz-{Guid.NewGuid():N}", "", CancellationToken.None)).Opened;
+                return opened is not null;
+            }
+            await Sql("""
+                INSERT INTO app.chat_message (id, chat_id, epoch, body_sha256, signature, signed_at, created_at, author_role_id, author_person_id, body_sealed, schedule_state)
+                VALUES (NEWID(), @chat, 1, @b, @b, @now, @now, @n, @n, @b, N'sent');
+                UPDATE app.chat SET last_message_at = @now WHERE id = @chat;
+                """, ("@chat", chat), ("@b", Blob), ("@now", now), ("@n", neighbour.Person));
+            check(await Bell() == (200, 1) && await Woken() && await Assistant(aiLink) && await Opens(aiLink) && !await Refused(own) && !await Refused(shared),
+                "until then: the phone is told, the assistant's link works, the personal link writes");
+            var routes = ((Microsoft.AspNetCore.Routing.IEndpointRouteBuilder)app).DataSources.SelectMany(s => s.Endpoints).OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+                .SelectMany(e => (e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()?.HttpMethods ?? []).Select(m => $"{m} {e.RoutePattern.RawText}")).ToHashSet();
+            check(Seat.Written.All(routes.Contains), $"every address that counts as writing exists: {string.Join(", ", Seat.Written.Where(w => !routes.Contains(w)))}");
+
             (status, json) = await Decide(one, author.Account, "block", secret);
             check((string)(await Sql("SELECT schedule_state FROM app.chat_message WHERE id = @id;", ("@id", theirs)))! == "failed"
                   && (string)(await Sql("SELECT schedule_state FROM app.chat_message WHERE id = @id;", ("@id", others)))! == "pending", "what they had planned to send stays unsent, what others planned does not");
-            await Sql("DELETE FROM app.chat_message WHERE chat_id = @chat; DELETE FROM app.chat WHERE id = @chat; DELETE FROM app.area_epoch WHERE area_id = @area; DELETE FROM app.area WHERE id = @area;", ("@chat", chat), ("@area", area));
             check(status == 200 && json.GetProperty("state").GetString() == "blocked" && await Disabled(author.Account) && await State(one) == "blocked", "blocked");
             check((await Ask("/session", null, author.Session)).Status == 401
                   && (int)(await Sql("SELECT COUNT(*) FROM app.session WHERE account_id = @id AND revoked_at IS NULL;", ("@id", author.Account)))! == 0, "every session has ended");
@@ -180,12 +278,30 @@ internal static class AuthorBlockChecks
             check(told.Status == 403 && told.Json.GetProperty("verdict").GetString() == "account-blocked", "the right password hears that the account is blocked");
             check(await Login(author, right: false) == 401, "a wrong password hears nothing about it");
             check((await Ask("/session", null, neighbour.Session)).Status == 200, "nobody else is touched");
+            check(await Bell() == (200, 0) && !await Woken(), "the phone hears of nothing new and is not woken; not 401, or the installed app would forget its token for good");
+            check(!await Assistant(aiLink) && !await Opens(aiLink) && await Assistant(aiOther) && await Opens(aiOther), "the assistant's links they made rest, those of others in the same group work");
+            check(await Refused(own) && (await Ask($"/seat/{own}/chats")).Status == 200, "with the personal link connected with the account one reads, but does not write");
+            var forms = Seat.Written.Select(w => w.Split(' ')).ToList();
+            var open = new List<string>();
+            foreach (var way in forms)
+            {
+                var address = System.Text.RegularExpressions.Regex.Replace(way[1].Replace("{token}", own), @"\{[^}]+\}", Guid.NewGuid().ToString());
+                using var request = new HttpRequestMessage(new HttpMethod(way[0]), address) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+                using var response = await http.SendAsync(request);
+                if ((int)response.StatusCode != 403 || !(await response.Content.ReadAsStringAsync()).Contains("link-of-blocked-account")) open.Add(string.Join(" ", way));
+            }
+            check(open.Count == 0, $"nor in any other way: {string.Join(", ", open)}");
+            check(await Refused(shared) && !await Refused(shared, neighbour.Session), "a place two people hold: the one who is not blocked signs in and writes");
+            check(!await Refused(free) && !await Refused(ofGroup), "a place without an account, and one that a group holds, stay as they are");
+            check((string)(await Sql("SELECT schedule_state FROM app.chat_message WHERE id = @id;", ("@id", planned)))! == "failed", "what was planned with the personal link stays unsent too");
             check((await Decide(one, author.Account, "block", secret)).Status == 409, "blocking twice is refused");
 
             /* -- The way back: after half a year the text of the report and its secret are gone -- */
             (status, json) = await Decide(one, author.Account, "restore", null);
             check(status == 200 && !await Disabled(author.Account) && await State(one) == "open" && await Login(author) == 200, "opened again without the secret, and they sign in as before");
             check((await Ask("/session", null, author.Session)).Status == 401, "the old sessions stay ended");
+            check(await Bell() == (200, 1) && await Woken() && await Assistant(aiLink) && await Opens(aiLink) && !await Refused(own) && !await Refused(shared),
+                "the phone, the assistant's link and the personal link go on, nothing has to be set up again");
             check((await Decide(one, author.Account, "restore", null)).Status == 409, "what is not blocked cannot be opened");
             await Sql("UPDATE app.account SET disabled_at = @now WHERE id = @id;", ("@now", now), ("@id", author.Account));
             check(await State(one) == "none" && (await Decide(one, author.Account, "restore", null)).Status == 409, "an account closed by hand is not opened here");
@@ -219,6 +335,19 @@ internal static class AuthorBlockChecks
         {
             foreach (var id in reports) await Sql("DELETE FROM app.takedown WHERE report_id = @id; DELETE FROM app.report WHERE id = @id;", ("@id", id));
             await Sql("DELETE FROM app.takedown_ledger WHERE sequence > @n;", ("@n", startedAt));
+            await Sql("""
+                DECLARE @area uniqueidentifier = (SELECT id FROM app.area WHERE name = @name);
+                DELETE FROM app.chat_message WHERE chat_id IN (SELECT id FROM app.chat WHERE area_id = @area);
+                DELETE FROM app.chat WHERE area_id = @area;
+                DELETE FROM app.access_holder WHERE access_id IN (SELECT id FROM app.access WHERE area_id = @area);
+                DELETE FROM app.access WHERE area_id = @area;
+                DELETE FROM app.ai_access WHERE area_id = @area;
+                DELETE FROM app.certificate WHERE scope_id = @area;
+                DELETE FROM app.area_epoch WHERE area_id = @area;
+                DELETE FROM app.area WHERE id = @area;
+                DELETE d FROM app.notify_device d JOIN app.account a ON a.id = d.account_id WHERE a.login_id LIKE @like;
+                DELETE s FROM app.notify_seen s JOIN app.account a ON a.id = s.account_id WHERE a.login_id LIKE @like;
+                """, ("@name", $"zz-aub {stamp}"), ("@like", $"zz-aub-{stamp}-%"));
             await Sql("""
                 DELETE s FROM app.session s JOIN app.account a ON a.id = s.account_id WHERE a.login_id LIKE @like;
                 DELETE FROM app.account WHERE login_id LIKE @like;
