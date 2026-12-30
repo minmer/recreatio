@@ -113,5 +113,65 @@
     "save": "Save on this device",
     "download": "Download as a file",
     "saved": "Saved. “New group” offers it now."
+  },
+  "rights": {
+    "about": "Every role and what it may do. A change holds at once; nobody loses what they have read.",
+    "place": {
+      "group": "In the group",
+      "person": "Personal data",
+      "leaders": "For whoever leads the group",
+      "extra": "Another protected part"
+    },
+    "level": {
+      "none": "sees nothing",
+      "read": "reads and talks",
+      "write": "also adds and changes",
+      "admin": "leads",
+      "certify": "only lets people in"
+    },
+    "andCertify": "and lets people in",
+    "choose": "{who}, {where}: what they may do",
+    "persons": {
+      "one": "{count} person",
+      "other": "{count} people"
+    },
+    "places": {
+      "one": "{count} without an account",
+      "other": "{count} without an account"
+    },
+    "links": {
+      "one": "{count} open link",
+      "other": "{count} open links"
+    },
+    "wide": {
+      "write": "In a new group only those add and change who lead or help to lead.",
+      "certify": "In a new group only those let people in who lead.",
+      "narrow": "Only read and talk from now on"
+    },
+    "ask": {
+      "title": "{who} in “{where}”: “{level}”?",
+      "read": "They read everything here and take part in the conversation. They can no longer add or change anything else.",
+      "write": "They read everything here, and they add and change things, for example dates and materials.",
+      "admin": "They may do everything: change the group, let people in, take away the rights of others, yours too, and delete the group.",
+      "certify": "They no longer let people in.",
+      "yours": "After that you do not lead here any more, and you cannot undo it yourself.",
+      "yes": "Change it"
+    },
+    "refused": {
+      "last": "Nobody else with an account leads here. Let somebody else lead first.",
+      "outside": "This role is not in here any more.",
+      "part": "Only the administrators see this part, so there is no other level here.",
+      "key": "To change this you need the key of a role that leads here. It is not open in this browser.",
+      "other": "That did not work: {why}"
+    },
+    "count": {
+      "one": "In {count} of your groups somebody who does not lead may add and change things",
+      "other": "In {count} of your groups somebody who does not lead may add and change things"
+    },
+    "countHint": "That can be right, for example for helpers. Nothing changes by itself: open a group and decide for each role.",
+    "countRoles": {
+      "one": "{count} role",
+      "other": "{count} roles"
+    }
   }
 }

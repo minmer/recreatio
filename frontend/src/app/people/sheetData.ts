@@ -85,6 +85,9 @@ export function membersNow(areaId: string): Promise<readonly Member[] | null> {
   return members;
 }
 
+/** Who is in this group has changed: the next question goes to the service again. */
+export const forgetMembers = (areaId: string): void => { membersAsked.delete(areaId); };
+
 /* Leaving the account (core/leaving.ts). */
 forgetOnLeaving(() => {
   ringAsked = null; areasAsked = null; membersAsked.clear();

@@ -237,7 +237,7 @@ export function roleWord(name: string, groupName: string): string {
 /**
  * Ein Bauplan aus einer Gruppe — die Rollen und ihre Rechte, die Dinge, keine Menschen, keine Namen von Menschen. Eine
  * Rolle aus dem Bauplan der Gruppe bleibt, wie sie dort stand (Worte, lernt, Link); eine dazugekommene bekommt ihr
- * Recht aus ihrer Stufe im Bereich.
+ * Recht aus ihrer Stufe im Bereich — auch eine aus dem Bauplan, deren Stufe jemand seither geändert hat (people/RightsTable.tsx).
  */
 export function shapeToBlueprint(shape: GroupShape): Record<string, unknown> {
   const taken = new Set<string>();
@@ -247,7 +247,7 @@ export function shapeToBlueprint(shape: GroupShape): Record<string, unknown> {
     if (word === '') continue;
     const key = freeKey(r.position?.key ?? keyFrom(word, 32), taken, 32);
     taken.add(key);
-    const rights: Rights = r.position !== undefined && isRights(r.position.rights) ? r.position.rights : RIGHTS_OF[r.capability] ?? 'participant';
+    const rights: Rights = r.position !== undefined && isRights(r.position.rights) && levelOf(r.position.rights) === r.capability ? r.position.rights : RIGHTS_OF[r.capability] ?? 'participant';
     positions.push({ ...(r.position ?? {}), key, name: word, rights });
     if (positions.length >= MAX_POSITIONS) break;
   }

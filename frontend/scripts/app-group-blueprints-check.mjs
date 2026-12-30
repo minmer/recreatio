@@ -70,6 +70,7 @@ try {
       for (const p of bp.positions) assert.ok(p.words?.[lang], `${f}: ${p.key} word ${lang}`);
     }
     assert.ok(bp.positions.some((p) => p.rights === 'lead'), `${f}: someone leads`);
+    assert.ok(bp.positions.every((p) => p.rights !== 'member'), `${f}: whoever only takes part reads and talks (GROUP-RULES.md)`);
     keys.push(bp.blueprint.key, ...bp.positions.map((p) => p.key));
   }
   ok(`${files.length} files read without warnings; every blueprint and role has its words in en/de/pl and someone who leads`);
@@ -278,6 +279,11 @@ try {
   assert.equal(back.blueprint.blueprint.under, 'garden');
   assert.ok(!JSON.stringify(doc).includes('Hive 1'), 'the group\'s name stays out');
   ok('the roles keep key, rights, learns and link; a role added later gets its rights from its level; the group name stays out');
+
+  /* A level changed since (people/RightsTable.tsx): the template says what holds now, not what it once said. */
+  const changed = m.shapeToBlueprint({ ...shape, roles: shape.roles.map((r, i) => (i === 1 ? { ...r, capability: 'read' } : r)) });
+  assert.deepEqual(changed.positions.map((p) => p.rights), ['lead', 'participant', 'participant', 'member']);
+  ok('a role that only reads by now is saved like that');
 
   const old = m.readBlueprint(m.shapeToBlueprint({
     name: 'Old group', groupName: 'Choir of St. X', kind: null, things: ['chat'],

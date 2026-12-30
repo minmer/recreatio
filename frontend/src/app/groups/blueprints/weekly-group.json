@@ -4,7 +4,7 @@
   "name": "Weekly group",
   "positions": [
     { "key": "leaders", "name": "Leaders", "words": { "en": "Leaders", "de": "Leitung", "pl": "Prowadzący" }, "rights": "lead", "link": { "days": 365 } },
-    { "key": "members", "name": "Members", "words": { "en": "Members", "de": "Mitglieder", "pl": "Członkowie" }, "rights": "member", "link": { "days": 365 } }
+    { "key": "members", "name": "Members", "words": { "en": "Members", "de": "Mitglieder", "pl": "Członkowie" }, "rights": "participant", "link": { "days": 365 } }
   ],
   "blueprints": [
     {

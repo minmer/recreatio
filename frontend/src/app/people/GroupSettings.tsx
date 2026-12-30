@@ -3,10 +3,11 @@
  * Gruppenfensters. Der Alltag (Menschen, Dinge, Verlauf) zeigt keine Schlüssel; hier stehen sie: wer was darf und bis
  * wann, welche Schlüssel dieser Browser hält, wer von aussen und über Formulare hineinsieht — und die Wege zu den
  * Stellen, an denen es geändert wird (Links, AI-Zugang, Administrator danych, JSON, Löschen). Geändert wird dort, nicht
- * hier: eine zweite Stelle für dieselbe Einstellung liefe auseinander.
+ * hier: eine zweite Stelle für dieselbe Einstellung liefe auseinander. Hier geändert wird nur, was eine Rolle darf: dafür
+ * gibt es keine andere Stelle (`RightsTable.tsx`, wer die Gruppe leitet).
  */
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import type { AreaRow } from '../areas/area';
 import { fmtDate, useT } from '../core/i18n';
@@ -17,6 +18,7 @@ import { namesFor } from './names';
 import { PersonName } from './PersonName';
 import { closeSheet, type OpenGroup } from './personStore';
 import { personRef } from './refs';
+import { RightsTable } from './RightsTable';
 import { areasNow, membersNow } from './sheetData';
 
 interface Roles {
@@ -30,6 +32,9 @@ export function GroupSettings({ open }: { open: OpenGroup }) {
   const t = useT();
   const [area, setArea] = useState<AreaRow | null | undefined>(undefined);
   const [roles, setRoles] = useState<Roles[] | null>(null);
+  /* 2026-12-30 — whoever leads the group has the table; a service that does not know it yet: the list, as for everybody else. */
+  const [noTable, setNoTable] = useState(false);
+  const without = useCallback(() => setNoTable(true), []);
 
   useEffect(() => {
     let live = true;
@@ -84,7 +89,14 @@ export function GroupSettings({ open }: { open: OpenGroup }) {
           </section>
         )}
 
-        {roles !== null && roles.length > 0 && (
+        {area?.myLevel === 'admin' && !noTable && (
+          <section className="wk-side-section" data-section="rights">
+            <h3 className="wk-h3">{t('people.settings.roles')}</h3>
+            <RightsTable areaId={open.areaId} groupName={name} onUnavailable={without} />
+          </section>
+        )}
+
+        {(area?.myLevel !== 'admin' || noTable) && roles !== null && roles.length > 0 && (
           <section className="wk-side-section" data-section="roles">
             <h3 className="wk-h3">{t('people.settings.roles')}</h3>
             <ul className="wk-side-list">
