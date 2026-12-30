@@ -325,6 +325,8 @@
     "text": "What happened?",
     "placeholder": "Briefly: what the person did, when and where.",
     "privacy": "The person is not told about the report. Which group you know each other from is only known to the operator if you write it here.",
-    "operator": "A person cannot be blocked or deleted here. Read the report, do what is needed, then close it. The person is not told."
+    "operator": "A person cannot be blocked or deleted here. Read the report, do what is needed, then close it. The person is not told.",
+    "about": "It is about: {name}",
+    "noName": "A name was not given."
   }
 }

@@ -132,7 +132,8 @@ function Whole({ name: given, refs, known, areaId, modules, nav }: {
   /* The entries and their steps stand above, in full. */
   const sections = useMemo(() => personSections().filter((s) => s.id !== 'forms' && s.id !== 'steps'), []);
 
-  const name = given ?? found ?? entries[0]?.row.name ?? t('people.person.unknownName');
+  const called = given ?? found ?? entries[0]?.row.name ?? null;
+  const name = called ?? t('people.person.unknownName');
   const states = entries.filter((e) => !e.row.s.hidden && e.row.s.withdrawnAt === null).flatMap((e) => e.row.states);
   const progress = progressOf(states);
   const phones = [...new Map(entries.flatMap((e) => e.row.phones.map((p) => [p.dial, p] as const))).values()];
@@ -168,7 +169,7 @@ function Whole({ name: given, refs, known, areaId, modules, nav }: {
         <h2 className="wk-h2">{t('peopleGroup.moreAbout')}</h2>
         {input === null ? <p className="wk-side-quiet">{t('people.person.loading')}</p>
           : <Sections sections={sections} input={input} className="wk-person-cards" />}
-        <PersonActions refs={refs} name={name} own={own} />
+        <PersonActions refs={refs} name={called} own={own} />
       </section>
     </div>
   );

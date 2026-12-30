@@ -325,6 +325,8 @@
     "text": "Was ist passiert?",
     "placeholder": "Kurz: was die Person getan hat, wann und wo.",
     "privacy": "Die Person erfährt nichts von der Meldung. Aus welcher Gruppe ihr euch kennt, erfährt der Betreiber nur, wenn du es hier schreibst.",
-    "operator": "Eine Person lässt sich hier nicht sperren oder löschen. Lies die Meldung, tu, was nötig ist, und schließe sie dann ab. Die Person erfährt nichts davon."
+    "operator": "Eine Person lässt sich hier nicht sperren oder löschen. Lies die Meldung, tu, was nötig ist, und schließe sie dann ab. Die Person erfährt nichts davon.",
+    "about": "Es geht um: {name}",
+    "noName": "Ein Name wurde nicht angegeben."
   }
 }

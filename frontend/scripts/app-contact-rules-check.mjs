@@ -41,6 +41,9 @@ export { sealLabel, openLabel, rulesOn, linesOf, labelOf, isMyRule, isRefusal, l
 export { call, knowWho } from '${FE}/src/app/core/session';
 export { setAppLang } from '${FE}/src/app/core/i18n';
 export { reasonsFor, actionsFor, stateWord, actionWord } from '${FE}/src/app/reports/reports';
+export { Letter } from '${FE}/src/app/reports/Sprawy';
+export { renderToStaticMarkup } from 'react-dom/server';
+export { createElement } from 'react';
 export { isReportKind } from '${FE}/src/app/reports/reportPath';
 export { alertItems, DEFAULT_ALERTS, moveAlert, toggleAlert } from '${FE}/src/app/workspace/alerts';
 `);
@@ -123,6 +126,12 @@ export { alertItems, DEFAULT_ALERTS, moveAlert, toggleAlert } from '${FE}/src/ap
   check('3: about a person there is only closing', [M.actionsFor(row('person', 'received')), M.actionsFor(row('seat', 'received')), M.actionsFor(row('person', 'rejected')), M.actionsFor(row('page', 'received'))], [['reject'], ['reject'], [], ['block', 'reject']]);
   check('3: and it is called so', [M.actionWord('person', 'reject'), M.stateWord('person', 'rejected'), M.actionWord('page', 'reject'), M.stateWord('page', 'rejected')], ['Close the report', 'closed', 'Reject report', 'Rejected — the content stays']);
   check('3: both kinds have an address', [M.isReportKind('person'), M.isReportKind('seat'), M.isReportKind('household')], [true, true, false]);
+
+  {
+    const letter = { title: 'Ben', reason: 'danger', text: 'x', quote: null, contact: null, sentAt: '2026-12-30T10:00:00Z' };
+    const said = (one, human) => /data-report-who[^>]*><strong>([^<]*)/.exec(M.renderToStaticMarkup(M.createElement(M.Letter, { letter: one, objection: null, human })))?.[1] ?? null;
+    check('3: the opened letter names the person, or says that no name was given', [said(letter, true), said({ ...letter, title: null }, true), said(letter, false)], ['It is about: Ben', 'A name was not given.', null]);
+  }
 
   /* == 4 ================================================================================================================================ */
   {

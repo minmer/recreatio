@@ -294,7 +294,7 @@ function ReportCase({ row, ring, opRole, head, focused, onDecided }: {
         ) : letter === null ? (
           <p className="wk-case-meta">{t('reports.sprawy.letterGone')}</p>
         ) : (
-          <Letter letter={letter} objection={objection} />
+          <Letter letter={letter} objection={objection} human={isHumanKind(row.itemKind)} />
         )}
 
         {letter != null && actions.length > 0 && (
@@ -326,11 +326,13 @@ function ReportCase({ row, ring, opRole, head, focused, onDecided }: {
   );
 }
 
-function Letter({ letter, objection }: { letter: ReportLetter; objection: string | null }) {
+export function Letter({ letter, objection, human }: { letter: ReportLetter; objection: string | null; human: boolean }) {
   const t = useT();
   return (
     <div className="wk-case-letter" data-report-letter="">
       <p><strong>{REASONS.find((one) => one.value === letter.reason)?.label ?? letter.reason}</strong> · {t('reports.sprawy.sentAt', { date: day(letter.sentAt) })}</p>
+      {/* 0170 — the name stands only in here: the row outside has just a number. */}
+      {human && <p data-report-who=""><strong>{letter.title === null || letter.title === '' ? t('reports.person.noName') : t('reports.person.about', { name: letter.title })}</strong></p>}
       <p className="wk-case-text">{letter.text}</p>
       {letter.quote !== null && (
         <>
