@@ -123,6 +123,15 @@ public sealed class Push(Db db, IConfiguration configuration, IHostEnvironment e
                 return;
         }
 
+        /* 0170 — a leader who made a rule against the person behind this link is not woken; the others are. */
+        var quiet = new HashSet<Guid>();
+        if (wake.Kind == "chat")
+        {
+            await using var of = new SqlCommand("SELECT seat_id FROM app.chat WHERE id = @id AND kind = N'seat';", connection);
+            of.Parameters.AddWithValue("@id", wake.Id);
+            if (await of.ExecuteScalarAsync(ct) is Guid seat) quiet = await ContactRules.QuietForAsync(connection, seat, ct);
+        }
+
         var devices = new List<(Guid Id, string Token)>();
         await using (var cmd = new SqlCommand($"""
             WITH up (role_id, depth) AS (
@@ -134,7 +143,7 @@ public sealed class Push(Db db, IConfiguration configuration, IHostEnvironment e
                 JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
                 WHERE u.depth < {RoleGraph.MaxDepth}
             )
-            SELECT DISTINCT d.id, d.push_token
+            SELECT DISTINCT d.id, d.push_token, a.id
             FROM (SELECT DISTINCT role_id FROM up) u
             JOIN app.account a ON a.person_role_id = u.role_id AND a.disabled_at IS NULL
             JOIN app.notify_device d ON d.account_id = a.id AND d.revoked_at IS NULL AND d.push_token IS NOT NULL
@@ -146,7 +155,8 @@ public sealed class Push(Db db, IConfiguration configuration, IHostEnvironment e
             cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
             cmd.Parameters.AddWithValue("@except", (object?)wake.ExceptAccount ?? DBNull.Value);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) devices.Add((reader.GetGuid(0), reader.GetString(1)));
+            while (await reader.ReadAsync(ct))
+                if (!quiet.Contains(reader.GetGuid(2))) devices.Add((reader.GetGuid(0), reader.GetString(1)));
         }
 
         if (devices.Count == 0) return;

@@ -7,7 +7,13 @@ public sealed class ApiErrorMiddleware(RequestDelegate next, ILogger<ApiErrorMid
     {
         try
         {
+            ContactRules.Begin(context.Request.Method, context.Request.Path.Value ?? "");
             await next(context);
+        }
+        // 0170 — a rule stands between two people and this writes into what they share: an answer, not a failure (Chat/ContactRules.cs).
+        catch (ContactRefused refused) when (!context.Response.HasStarted)
+        {
+            await ContactRules.SayAsync(context, refused.Verdict);
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {

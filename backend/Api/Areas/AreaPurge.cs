@@ -89,6 +89,7 @@ internal static class AreaPurge
     internal static async Task AreasAsync(SqlConnection connection, SqlTransaction tx, DateTimeOffset now, Leftovers left, CancellationToken ct)
     {
         await PruneSealsAsync(connection, tx, ct);
+        await ContactRules.LinksGoAsync(connection, tx, ct);
 
         await using var cmd = new SqlCommand(Areas, connection, tx) { CommandTimeout = 120 };
         cmd.Parameters.AddWithValue("@now", now);

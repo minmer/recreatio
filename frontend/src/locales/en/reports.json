@@ -41,6 +41,10 @@
     "other": {
       "label": "Something else",
       "says": "Describe what it's about."
+    },
+    "danger": {
+      "label": "A child may be in danger",
+      "says": "These reports are read first. If somebody is in danger right now, call 112 first."
     }
   },
   "kind": {
@@ -53,7 +57,9 @@
     "item": "Appointment",
     "share": "File by link",
     "link": "Access link",
-    "event": "Event"
+    "event": "Event",
+    "person": "Person",
+    "seat": "Person with a personal link"
   },
   "state": {
     "received": "New — waiting for a decision",
@@ -61,7 +67,8 @@
     "objected": "The author objected",
     "deleted": "Deleted forever",
     "restored": "Restored",
-    "rejected": "Rejected — the content stays"
+    "rejected": "Rejected — the content stays",
+    "closed": "closed"
   },
   "decision": {
     "personalData": "personal data without grounds",
@@ -74,7 +81,8 @@
     "block": "Block",
     "restore": "Restore",
     "delete": "Delete forever",
-    "reject": "Reject report"
+    "reject": "Reject report",
+    "close": "Close the report"
   },
   "chain": {
     "hash": "Entry {n}: the hash doesn't match.",
@@ -317,5 +325,20 @@
       "late": "{thing}: entry {seq} came later than it says.",
       "whole": "The record of changes as a whole does not fit what was seen at an earlier check. From that time there were {was} entries, now there are {now}."
     }
+  },
+  "personReason": {
+    "data": "This person passes on or collects data about me, or about somebody I am responsible for.",
+    "illegal": "For example threats, insults, pressure or cheating.",
+    "other": "Describe what happened."
+  },
+  "person": {
+    "title": "Report a person",
+    "text": "What happened?",
+    "placeholder": "Briefly: what the person did, when and where.",
+    "privacy": "The person is not told about the report. Which group you know each other from is only known to the operator if you write it here.",
+    "aboutOperator": "One exception: reports go to the operator of the app. If yours is about the operator, tell somebody else you trust instead, or the police or another authority. The page “Protection of children” has addresses and numbers.",
+    "operator": "A person cannot be blocked or deleted here. Read the report, do what is needed, then close it. The person is not told.",
+    "about": "It is about: {name}",
+    "noName": "A name was not given."
   }
 }

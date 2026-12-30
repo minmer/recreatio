@@ -106,12 +106,17 @@ public static partial class Area
      */
     internal static async Task<bool> MayAsync(
         SqlConnection connection, Guid accountId, Guid areaId, Capability needed, CancellationToken ct) =>
-        await MayAsync(connection, await Workspace.RolesOfAsync(connection, accountId, ct), areaId, needed, ct);
+        await MayAsync(connection, new Caller(accountId, await Workspace.RolesOfAsync(connection, accountId, ct)), areaId, needed, ct);
 
     /// <summary>Dasselbe für einen Rufer — ein Konto oder die Links eines Browsers (<see cref="Caller"/>).</summary>
-    internal static Task<bool> MayAsync(
-        SqlConnection connection, Caller caller, Guid areaId, Capability needed, CancellationToken ct) =>
-        MayAsync(connection, caller.Roles, areaId, needed, ct);
+    internal static async Task<bool> MayAsync(
+        SqlConnection connection, Caller caller, Guid areaId, Capability needed, CancellationToken ct)
+    {
+        if (!await MayAsync(connection, caller.Roles, areaId, needed, ct)) return false;
+        /* 0170 — the area of a conversation between two people is a way to the other one as well (Chat/ContactRules.cs). */
+        if (needed != Capability.Read) await ContactRules.GuardAsync(connection, caller.AccountId, areaId, ct);
+        return true;
+    }
 
     private static async Task<bool> MayAsync(
         SqlConnection connection, List<Workspace.RoleRow> mine, Guid areaId, Capability needed, CancellationToken ct)

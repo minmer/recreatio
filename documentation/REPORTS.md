@@ -51,6 +51,19 @@ stands in two accounts, and for people without an account (their place in a grou
 No step gives anyone a key to content: blocking is a service-side refusal to serve; deleting removes rows the service
 holds anyway.
 
+## A person (2026-12-30, migration 0170)
+
+A person or somebody with a personal link can be reported too (kinds `person` and `seat`), by an account that can see
+them, from the menu of a conversation, their window and their page. The sealed letter says who it is; the reported person hears
+nothing, and no group is named to the operator unless the reporter writes it. The one exception is said in the form, in general
+words: reports go to the operator, so whoever wants to report the operator turns to somebody else they trust, to the police or
+another authority. There is nothing to block or to delete: the
+operator reads the letter and closes the report (the step `reject`, shown as "Close the report").
+
+**"A child may be in danger"** (`danger`) is a reason for every report. While such a report is open, it stands first in
+Sprawy, marked before it is opened, and before everything else in the operator's bell. `GET /report/operator` says with
+`persons` whether the service takes both; an app does not offer them otherwise.
+
 ## The author
 
 The bell tells the author (the role that wrote the item, or leads its page) what is blocked, why, and until when he can
@@ -60,7 +73,8 @@ object. An objection is sealed for the operator like a report (`report_objection
 
 Sealed texts (report and objection) are emptied 183 days after a final decision (deleted, restored, rejected) by a
 daily sweep; what was reported and decided stays, the chain always. Rate limit: 10 reports and 10 status checks per IP
-per hour, in memory, forgotten after an hour.
+per hour, in memory, forgotten after an hour. "A child may be in danger" has its own allowance, so that others behind the same
+address cannot use it up: 10 per hour for each account, 30 per address for people who are not signed in.
 
 ## Endpoints
 

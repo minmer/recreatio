@@ -124,10 +124,14 @@ public static partial class Chat
         }
 
         var chatId = Ids.NewId();
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        /* 0170 — somebody has to be left who reads it (Chat/ContactRules.cs). */
+        if (await ContactRules.RefusedAsync(ctx, await ContactRules.SeatAsync(connection, tx, seat, (await Auth.WhoAsync(ctx, db))?.AccountId,
+                areaId, ctx.RequestAborted, hold: true))) return;
         await using (var insert = new SqlCommand("""
             INSERT INTO app.chat (id, area_id, kind, pair_key, created_by_role_id, created_at, posting_policy, seat_id)
             VALUES (@id, @area, N'seat', NULL, NULL, @now, N'members', @seat);
-            """, connection))
+            """, connection, tx))
         {
             insert.Parameters.AddWithValue("@id", chatId);
             insert.Parameters.AddWithValue("@area", areaId);
@@ -137,9 +141,11 @@ public static partial class Chat
             try
             {
                 await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
+                await tx.CommitAsync(ctx.RequestAborted);
             }
             catch (SqlException e) when (e.Number is 2601 or 2627)
             {
+                await tx.RollbackAsync(ctx.RequestAborted);
                 // Ein zweites Fenster (oder der Bereich) war schneller — dann ist es diese.
                 var first = await SeatChatAtAsync(connection, seat, areaId, ctx.RequestAborted);
                 await ctx.Response.WriteAsJsonAsync(new { chatId = first is null ? null : Ids.ToText(first.Value), started = false });

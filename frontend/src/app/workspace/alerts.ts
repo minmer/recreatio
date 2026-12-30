@@ -224,8 +224,11 @@ export function alertItems(
       out.push(...dutyItems(digest, inScope, scope === null));
     }
   }
-  return out;
+  /* 0170 — a report that a child may be in danger stands before everything else, whatever order somebody chose. */
+  return [...out.filter((one) => one.key === DANGER), ...out.filter((one) => one.key !== DANGER)];
 }
+
+const DANGER = 'drd';
 
 /**
  * 0129–0131 — SPRAWY: was den Administrator danych betrifft, führt in die
@@ -266,8 +269,11 @@ function dutyItems(digest: Digest | null, inScope: (areaId: string | null | unde
   for (const p of d.controllers.pages ?? []) {
     out.push({ kind, key: `dp${p.path}`, label: t('workspace.duty.pageNobody', { page: p.path === '' ? 'recreatio.pl' : p.path }), count: null, detail: t('workspace.duty.pickArea'), href: viewPath('pages', ...pageSteps(p.path)) });
   }
-  if (d.reports.isOperator && d.reports.count > 0) {
-    out.push({ kind, key: 'dr', label: t('workspace.duty.reports'), count: d.reports.count, detail: t('workspace.duty.toDecide', { count: d.reports.count }), href: viewPath('sprawy') });
+  const danger = d.reports.isOperator ? d.reports.danger ?? 0 : 0;
+  if (danger > 0) out.push({ kind, key: DANGER, label: t('workspace.duty.danger'), count: danger, detail: t('workspace.duty.toDecide', { count: danger }), href: viewPath('sprawy') });
+  if (d.reports.isOperator && d.reports.count > danger) {
+    const rest = d.reports.count - danger;
+    out.push({ kind, key: 'dr', label: t('workspace.duty.reports'), count: rest, detail: t('workspace.duty.toDecide', { count: rest }), href: viewPath('sprawy') });
   }
   if (d.reports.isOperator && (d.record ?? 0) > 0) {
     out.push({ kind, key: 'drec', label: t('workspace.duty.record'), count: null, detail: t('workspace.duty.recordFound'), href: viewPath('sprawy') });

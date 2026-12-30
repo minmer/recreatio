@@ -13,6 +13,8 @@ import { viewPath } from '../routes';
 import { askText } from '../ui/dialogs';
 import { type ChatDetail, type ChatRow, type Invitee, addToChat, chatMode, loadChats, setMemberName, moderatesIn } from './chat';
 import type { Me } from './chatShared';
+import { RuleWay } from './RuleWay';
+import { isRefusal } from './contactRules';
 import { fmtDate, useT } from '../core/i18n';
 import { loadModules, type ModuleRow } from '../modules/module';
 import { PersonName } from '../people/PersonName';
@@ -164,9 +166,17 @@ export function ChatSettings({ me, chat, names, keys, onChanged }: {
         <form className="wk-form" onSubmit={(e) => {
           e.preventDefault();
           void run(t('chat.askSetup.adding'), async () => {
-            for (const one of adding) await addToChat(me.ring, chat, one, issuer, chat.kind === 'channel' || chat.postingPolicy === 'writers' ? 'read' : 'write');
-            const said = t('chat.settings.added', { names: adding.map((a) => a.name).join(', ') });
-            setAdding([]);
+            /* 0170 — one who cannot be added does not stop the others, and stays in the field. */
+            const refused: { readonly one: Invitee; readonly why: string }[] = [];
+            for (const one of adding) {
+              try { await addToChat(me.ring, chat, one, issuer, chat.kind === 'channel' || chat.postingPolicy === 'writers' ? 'read' : 'write'); } catch (e) {
+                if (!isRefusal(e)) throw e;
+                refused.push({ one, why: (e as Error).message });
+              }
+            }
+            const said = t('chat.settings.added', { names: adding.filter((a) => !refused.some((r) => r.one === a)).map((a) => a.name).join(', ') });
+            setAdding(refused.map((r) => r.one));
+            if (refused.length > 0) { onChanged(); throw new WorkspaceError(refused.map((r) => t('chat.new.notJoined', { name: r.one.name, why: r.why })).join(' ')); }
             return said;
           });
         }}>
@@ -198,7 +208,7 @@ export function ChatSettings({ me, chat, names, keys, onChanged }: {
         </form>
       )}
 
-      {failed !== null && <p className="wk-error">{failed}</p>}
+      {failed !== null && <p className="wk-error">{failed}<RuleWay text={failed} /></p>}
       {done !== null && <p className="wk-done">{done}</p>}
       {busy !== null && <p className="wk-hint" role="status">{busy}</p>}
     </section>

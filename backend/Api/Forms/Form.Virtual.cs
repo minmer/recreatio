@@ -996,6 +996,19 @@ public static partial class Form
                     await Area.InsertCertificateAsync(connection, tx, record, signature, ctx.RequestAborted);
                 }
 
+                /* 0170 — the area of one submission is a room with that person; and nobody new comes in through the rule of the form.
+                   Only this one is left out, the others go on. */
+                var standing = forSeat is null ? default
+                    : await ContactRules.LeaderAsync(connection, tx, who.Value.AccountId, registration.Value.Seat!.Value, ctx.RequestAborted, hold: true);
+                foreach (var (record, _) in certificates)
+                    if (!standing.Any) standing = await ContactRules.GrantAsync(connection, tx, who.Value.AccountId, record.SubjectRoleId, row.AreaId, ctx.RequestAborted);
+                if (standing.Any)
+                {
+                    await tx.RollbackAsync(ctx.RequestAborted);
+                    results.Add(new { registrationId = Ids.ToText(registrationId), status = ContactRules.Code(standing.Verdict), error = ContactRules.Said(standing.Verdict) });
+                    continue;
+                }
+
                 if (forSeat is not null)
                 {
                     await using var seat = new SqlCommand("""
@@ -1154,6 +1167,13 @@ public static partial class Form
                     continue;
                 }
 
+                /* 0170 — the same question as when the area is made. */
+                if ((await ContactRules.LeaderAsync(connection, null, who.Value.AccountId, instance.Seat.Value, ctx.RequestAborted)).Any)
+                {
+                    refused++;
+                    continue;
+                }
+
                 await using var seat = new SqlCommand("""
                     INSERT INTO app.access_grant (access_id, area_id, epoch, sealed_blob, created_at)
                     SELECT @seat, @area, @epoch, @blob, @now
@@ -1201,6 +1221,11 @@ public static partial class Form
                 if ((int)(await there.ExecuteScalarAsync(ctx.RequestAborted))! == 0)
                 {
                     await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+                    if ((await ContactRules.GrantAsync(connection, tx, who.Value.AccountId, record.SubjectRoleId, row.AreaId, ctx.RequestAborted)).Any)
+                    {
+                        refused++;
+                        continue;
+                    }
                     await Area.InsertCertificateAsync(connection, tx, record, signature!, ctx.RequestAborted);
                     await tx.CommitAsync(ctx.RequestAborted);
                     certificatesAdded++;

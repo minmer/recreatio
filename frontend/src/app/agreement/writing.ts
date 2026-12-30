@@ -57,6 +57,7 @@ export const QUIET: readonly (readonly [why: string, patterns: readonly string[]
     'POST /workspace/state', 'PUT /workspace/chat-preferences', 'PUT /workspace/chat/*/preferences', 'PUT /seat/*/chat/*/preferences', 'PUT /workspace/chat/*/policy',
     'POST /workspace/online', 'POST /seat/*/chat/*/online', 'POST /workspace/chat/*/read', 'POST /workspace/chat/*/seen', 'POST /seat/*/chat/*/seen',
     'POST /workspace/chat/*/typing', 'POST /seat/*/chat/*/typing', 'POST /workspace/chat/*/marks', 'POST /seat/*/chat/*/marks']],
+  ['protecting oneself: no new conversation with a person, and lifting it', ['POST /workspace/contact-rules', 'DELETE /workspace/contact-rules/*']],
   ['taking something away, or bringing back what stood there', [
     'POST /workspace/area/*/delete', 'POST /workspace/area/*/drop', 'POST /workspace/area/*/archive', 'POST /workspace/item/*/delete', 'POST /workspace/calendar-doc/*/delete',
     'POST /workspace/record/*/delete', 'POST /workspace/task/*/archive', 'POST /workspace/chat/message/*/delete', 'POST /seat/*/chat/message/*/delete',

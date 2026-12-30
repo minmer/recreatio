@@ -18,6 +18,7 @@ public static partial class Chat
         if (ctx.Request.ContentType != "application/octet-stream" || ctx.Request.ContentLength is not long size || size < 32 || size > MaxAttachment)
         { await Fail(ctx, 400, "Zaszyfrowany plik musi mieć najwyżej 50 MB."); return; }
         await using var tx = (SqlTransaction)await c.BeginTransactionAsync(ctx.RequestAborted);
+        if (await RuledAsync(ctx, db, c, tx, actor)) return;
         await using (var quota = new SqlCommand("SELECT COALESCE(SUM(byte_length), 0) FROM app.chat_attachment WITH (UPDLOCK, HOLDLOCK) WHERE uploaded_by = @p AND created_at > DATEADD(day, -1, SYSDATETIMEOFFSET());", c, tx))
         {
             quota.Parameters.AddWithValue("@p", actor.Principal);
