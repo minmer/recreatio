@@ -45,6 +45,8 @@ public static partial class Entry
     /// The work tables: <c>#up</c> holds, for each group and part, every role that opens it — the ones named directly and everybody above them
     /// — with the mark <c>a</c> for whoever leads the group itself. <c>#place</c> holds the personal links that read there. Both only grow and
     /// never hold a row twice, so a ring of roles ends.
+    /// <c>v</c> and <c>w</c> are the same two marks for personal links, by the rule of the view <c>app.access_role_area</c>. The view itself is
+    /// not asked: it walks through every personal link there is, and through each way to a role once more.
     /// </summary>
     private static string Work(string areas) => $"""
         SET NOCOUNT ON;
@@ -54,12 +56,18 @@ public static partial class Entry
         SELECT DISTINCT c.scope_id, N'a', c.subject_role_id
           FROM app.certificate c JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
          WHERE c.scope_kind = N'area' AND c.scope_id = @a0 AND c.capability = N'admin' AND c.revoked_at IS NULL AND c.expires_at > @now;
+        INSERT INTO #up (area_id, mark, role_id)
+        SELECT DISTINCT c.scope_id, m.mark, c.subject_role_id
+          FROM app.certificate c JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
+          JOIN (VALUES (N'v'), (N'w')) m (mark) ON m.mark = N'v' OR (c.scope_id = @a0 AND c.capability = N'admin')
+         WHERE c.scope_kind = N'area' AND c.scope_id IN ({areas}) AND c.capability IN (N'read', N'write', N'admin')
+           AND c.revoked_at IS NULL AND c.expires_at > @now;
         WHILE 1 = 1
         BEGIN
             INSERT INTO #up (area_id, mark, role_id)
             SELECT DISTINCT u.area_id, u.mark, e.from_role_id
               FROM #up u
-              JOIN app.role_edge e ON e.to_role_id = u.role_id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+              JOIN app.role_edge e ON e.to_role_id = u.role_id AND e.edge_kind = N'holds' AND e.revoked_at IS NULL AND (u.mark IN (N'v', N'w') OR {RoleEdges.Live("e")})
               JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
              WHERE NOT EXISTS (SELECT 1 FROM #up h WHERE h.area_id = u.area_id AND h.mark = u.mark AND h.role_id = e.from_role_id);
             IF @@ROWCOUNT = 0 BREAK;
@@ -68,15 +76,11 @@ public static partial class Entry
         CREATE TABLE #place (area_id uniqueidentifier NOT NULL, mark nchar(1) NOT NULL, access_id uniqueidentifier NOT NULL, PRIMARY KEY (area_id, mark, access_id));
         INSERT INTO #place (area_id, mark, access_id)
         SELECT x.area_id, x.mark, x.access_id
-          FROM (SELECT u.area_id, u.mark, ar.access_id
+          FROM (SELECT u.area_id, CASE WHEN u.mark IN (N'a', N'w') THEN N'a' ELSE N'r' END AS mark, ar.access_id
                   FROM app.access_role ar JOIN #up u ON u.role_id = ar.role_id
                  WHERE ar.module_id IS NULL
                     OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = ar.access_id AND g.part_id = ar.module_id
                                   AND g.withdrawn_at IS NULL AND g.is_hidden = 0)
-                UNION
-                SELECT v.area_id, N'r', v.access_id FROM app.access_role_area v WHERE v.area_id IN ({areas})
-                UNION
-                SELECT v.area_id, N'a', v.access_id FROM app.access_role_area v WHERE v.area_id = @a0 AND v.capability = N'admin'
                 UNION
                 SELECT g.area_id, N'r', g.access_id FROM app.access_grant g WHERE g.area_id IN ({areas})) x
           JOIN app.access s ON s.id = x.access_id
@@ -100,7 +104,7 @@ public static partial class Entry
         END
 
         /* The people among them: an account, or a person no account holds. */
-        SELECT u.area_id, u.mark, u.role_id FROM #up u JOIN app.role r ON r.id = u.role_id WHERE {Human("r")};
+        SELECT u.area_id, u.mark, u.role_id FROM #up u JOIN app.role r ON r.id = u.role_id WHERE u.mark IN (N'r', N'a') AND {Human("r")};
         SELECT p.area_id, p.mark, p.access_id FROM #place p;
         SELECT h.access_id, h.role_id FROM #hold h JOIN app.role r ON r.id = h.role_id WHERE {Human("r")};
 

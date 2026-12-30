@@ -698,6 +698,8 @@ internal static class GroupEntryChecks
                 if (seen.SequenceEqual(counted)) equal++;
                 else Console.WriteLine($"   world {n} (GROUP_ENTRY_SEED={seed}):\n   service {string.Join(" ", seen)}\n   counted {string.Join(" ", counted)}");
                 people += seen.Sum(s => s.People);
+                /* The world goes again: it has rings of roles, which the service never makes, and other checks walk through all roles. */
+                await ExecAsync($"DELETE FROM app.role_edge WHERE from_role_id IN ({string.Join(", ", tied.Select(t => t.Item1).Distinct().Select(id => $"'{id}'"))});");
                 kinds[0] += seen.Sum(s => s.Administrators); kinds[1] += seen.Sum(s => s.Leaders); kinds[2] += seen.Sum(s => s.Members); kinds[3] += seen.Sum(s => s.Others);
             }
             check(equal == Worlds, $"who sees: {Worlds} worlds at random, counted a second time from the people down — {equal} alike (GROUP_ENTRY_SEED={seed})");
@@ -761,13 +763,15 @@ internal static class GroupEntryChecks
             var can = humans.ToDictionary(h => h.Key, h => (Areas: areas.Where(a => h.Value.Any(r => opens.Contains((a, r)))).ToHashSet(), Leads: h.Value.Any(leads.Contains)));
             var seatRoles = (await Rows("SELECT access_id, role_id FROM app.access_role WHERE module_id IS NULL")).ToLookup(x => (Guid)x[0]!, x => (Guid)x[1]!);
             var seatKeys = (await Rows("SELECT access_id, area_id FROM app.access_grant")).ToLookup(x => (Guid)x[0]!, x => (Guid)x[1]!);
+            /* What a personal link may do is said by one view, and every door asks it. Its word counts here too, beside the own walk. */
+            var seatMay = (await Rows("SELECT access_id, area_id, capability FROM app.access_role_area")).ToLookup(x => (Guid)x[0]!, x => ((Guid)x[1]!, (string)x[2]!));
             var seatOf = (await Rows("SELECT access_id, role_id FROM app.access_holder WHERE until IS NULL")).ToLookup(x => (Guid)x[0]!, x => (Guid)x[1]!);
             foreach (var x in await Rows("SELECT id, status, revoked_at, expires_at, verify_hash, verified_at FROM app.access"))
             {
                 if ((string)x[1]! != "active" || x[2] is not null || Past(x[3]) || (x[4] is not null && x[5] is null)) continue;
                 var id = (Guid)x[0]!;
                 var reach = Below(seatRoles[id]);
-                var there = areas.Where(a => seatKeys[id].Contains(a) || reach.Any(r => opens.Contains((a, r)))).ToHashSet();
+                var there = areas.Where(a => seatKeys[id].Contains(a) || seatMay[id].Any(m => m.Item1 == a) || reach.Any(r => opens.Contains((a, r)))).ToHashSet();
                 if (there.Count == 0) continue;
                 var whose = humans.Where(h => seatOf[id].Any(h.Value.Contains)).Select(h => h.Key).ToList();
                 if (whose.Count == 0) whose.Add(id);
@@ -775,7 +779,7 @@ internal static class GroupEntryChecks
                 {
                     var had = can.GetValueOrDefault(human, ([], false));
                     had.Areas.UnionWith(there);
-                    can[human] = (had.Areas, had.Leads || reach.Any(leads.Contains));
+                    can[human] = (had.Areas, had.Leads || reach.Any(leads.Contains) || seatMay[id].Contains((given[0], "admin")));
                 }
             }
 
