@@ -25,7 +25,7 @@ export { forgetHeld } from '${app}core/leaving';
 export { imageUrl } from '${app}pages/slides/slideLook';
 export { eventImageUrl } from '${app}events/events';
 export { rememberOpened } from '${app}pages/openedFiles';
-export { loadPage } from '${app}pages/page';
+export { loadPage, saveParts } from '${app}pages/page';
 export { loadSite } from '${app}pages/site';
 export { loadPageImages, uploadPageFile, usesOf, deletePageImage } from '${app}pages/pageImages';
 export { loadPublicProfile } from '${app}areas/profile';
@@ -48,7 +48,7 @@ const m = await import(pathToFileURL(join(work, 'entry.mjs')).href);
 
 const HOUR = 3600 * 1000;
 const windowNow = Math.floor(Date.now() / (12 * HOUR));
-const A = '01a15629-8c30-764d-88ad-8cfee5e4f6d9', B = '01a15629-8c30-764d-88ad-8cfee5e4f6da', C = '01a15629-8c30-764d-88ad-8cfee5e4f6db';
+const A = '01a15629-8c30-764d-88ad-8cfee5e4f6d9', B = '01a15629-8c30-764d-88ad-8cfee5e4f6da', C = '01a15629-8c30-764d-88ad-8cfee5e4f6db', E = '01a15629-8c30-764d-88ad-8cfee5e4f6dd';
 const key = (name, last = windowNow + 1) => `${last}.${name}`;
 const base = m.fileUrl(A).split('/page-image/')[0];
 
@@ -74,6 +74,10 @@ check('the list of files brings keys', m.fileUrl(B).endsWith(`?k=${key('list')}`
 answer = () => ({ id: C, contentType: 'image/png', size: 3, fileKeys: { [C]: key('new') } });
 await m.uploadPageFile('club', new Blob(['abc']), 'a.png', 'image/png');
 check('a new file brings its key', m.fileUrl(C).endsWith(`?k=${key('new')}`), true);
+answer = () => ({ path: 'club', parts: 0, mark: 'm', fileKeys: { [E]: key('saved') } });
+check('a part that is only for a group from now on: the answer to the save brings the keys, and nothing else changes', [await m.saveParts('club', []), m.fileUrl(E).endsWith(`?k=${key('saved')}`)], [{ path: 'club', parts: 0, mark: 'm' }, true]);
+answer = () => ({ path: 'club', parts: 0, mark: 'm', fileKeys: null });
+check('… a page whose files everybody sees brings none', await m.saveParts('club', []), { path: 'club', parts: 0, mark: 'm' });
 answer = () => ({ areaId: 'a', imageId: B, fileKeys: { [B]: key('card') } });
 await m.loadPublicProfile('a');
 check('the card of a group brings one', m.eventImageUrl(B).endsWith(`?k=${key('card')}`), true);

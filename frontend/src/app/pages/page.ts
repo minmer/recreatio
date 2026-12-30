@@ -397,9 +397,18 @@ export function toDraft(part: PagePart): DraftPart {
  * Anordnung — deshalb geht sie als Ganzes hinaus und wird in einer Transaktion
  * ersetzt.
  */
-/** `seen`: the mark of the parts this was written on; without it the last one wins (`partsSaver.ts` for an editor that stays open). */
-export const saveParts = (path: string, parts: readonly DraftPart[], seen: string | null = null): Promise<{ parts: number; mark?: string | null }> =>
-  sealedWrite(path, async (key) => changeCall<{ parts: number; mark?: string | null }>(changeThing.page(path), 'page-parts', '/workspace/parts', {
+/**
+ * `seen`: the mark of the parts this was written on; without it the last one wins (`partsSaver.ts` for an editor that stays open).
+ * 2026-12-30 — a part that is only for a group from now on takes its files along: the answer brings the keys whoever edits needs for them.
+ */
+export const saveParts = async (path: string, parts: readonly DraftPart[], seen: string | null = null): Promise<{ parts: number; mark?: string | null }> => {
+  const { fileKeys, ...saved } = await sendParts(path, parts, seen);
+  rememberFileKeys(fileKeys);
+  return saved;
+};
+
+const sendParts = (path: string, parts: readonly DraftPart[], seen: string | null): Promise<{ parts: number; mark?: string | null; fileKeys?: FileKeys }> =>
+  sealedWrite(path, async (key) => changeCall<{ parts: number; mark?: string | null; fileKeys?: FileKeys }>(changeThing.page(path), 'page-parts', '/workspace/parts', {
     method: 'PUT',
     body: JSON.stringify({
       path,
