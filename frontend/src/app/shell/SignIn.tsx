@@ -35,6 +35,7 @@ import { LangPick } from '../ui/LangPick';
 import { signIn, WorkspaceError, type Who } from '../core/session';
 import { createAccount } from './accountCreate';
 import { PasswordInput } from '../ui/PasswordInput';
+import { LegalLinks } from '../agreement/LegalLinks';
 
 type Mode = 'in' | 'new';
 
@@ -199,6 +200,8 @@ export function SignIn({ onDone }: { onDone: (who: Who) => void }) {
       <p className="wk-swap wk-lang-line">
         <LangPick className="wk-input wk-lang-pick" value={langChosen() ? initialLang() : null} follow={t('shell.lang.browser')} onChange={setAppLang} />
       </p>
+
+      <LegalLinks className="is-centred" />
     </form>
   );
 }

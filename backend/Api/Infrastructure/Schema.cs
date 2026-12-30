@@ -179,6 +179,29 @@ internal static class Schema
         return orbis;
     }
 
+    private static volatile bool contactRules;
+
+    /// <summary>
+    /// 0170, block 1 — are there rules "no new conversation with this person", and may a person be reported? All of the block or nothing;
+    /// a no is not kept. Until then the choice is shown nowhere and nothing is refused.
+    /// </summary>
+    internal static async Task<bool> ContactRulesAsync(SqlConnection connection, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        if (contactRules) return true;
+        await using var cmd = new SqlCommand("""
+            SELECT CASE WHEN OBJECT_ID(N'app.contact_rule', N'U') IS NOT NULL
+                         AND OBJECT_ID(N'app.pair_area', N'U') IS NOT NULL
+                         AND EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_report_kind' AND definition LIKE N'%person%')
+                         AND EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_report_reason' AND definition LIKE N'%danger%')
+                        THEN 1 ELSE 0 END;
+            """, connection, tx);
+        if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) contactRules = true;
+        return contactRules;
+    }
+
+    /// <summary>For the checks only: ask the database again.</summary>
+    internal static void ForgetContactRules() => contactRules = false;
+
     private static volatile bool review;
 
     /// <summary>
@@ -208,6 +231,20 @@ internal static class Schema
         await using var connection = await db.OpenAsync(ct);
         return await ReviewAsync(connection, ct);
     }
+
+    private static volatile bool agreement;
+
+    /// <summary>0170, block "agreements" — is it kept who agreed to the terms? A no is not kept: until the migration has run nobody is asked.</summary>
+    internal static async Task<bool> AgreementAsync(SqlConnection connection, CancellationToken ct)
+    {
+        if (agreement) return true;
+        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'app.agreement', N'U') IS NOT NULL THEN 1 ELSE 0 END;", connection);
+        if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) agreement = true;
+        return agreement;
+    }
+
+    /// <summary>For the checks: ask the catalogue again.</summary>
+    internal static void ForgetAgreement() => agreement = false;
 
     private static volatile bool entries;
 

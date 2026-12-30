@@ -22,6 +22,7 @@ import { entrancePath, SPOTS, spotsFor, type Spot } from './arrange';
 import { DateStop, dateWords, dayWords, PartsMissing, whenWords } from './bits';
 import { howMany, myWords, positionsOf, type GroupPeople } from './people';
 import type { Entrance } from './useEntrance';
+import { GroupFooter } from './GroupFooter';
 
 const LeadStrip = lazy(() => import('./LeadStrip').then((m) => ({ default: m.LeadStrip })));
 const TalkPage = lazy(() => import('./TalkPage').then((m) => ({ default: m.TalkPage })));
@@ -97,6 +98,7 @@ export function EntrancePage({ entrance, caller, spot, item, alone }: {
         {(here === 'start' || here === 'nauka') && caller.kind === 'link' && (
           <p className="gs-hint" data-group-link="">{t('groupHome.link.here')} <a className="wk-link" href={`#/dolacz/${encodeURIComponent(caller.token)}/o-linku`}>{t('groupHome.link.about')}</a></p>
         )}
+        {here === 'start' && <GroupFooter areaId={caller.areaId} />}
       </div>
     </div>
   );

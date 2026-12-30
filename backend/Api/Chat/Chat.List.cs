@@ -31,6 +31,7 @@ public static partial class Chat
             return;
         }
 
+        var ruled = await ContactRules.HiddenSeatsAsync(connection, who.Value.AccountId, ctx.RequestAborted);
         var names = string.Join(", ", mine.Select((_, i) => $"@r{i}"));
         var rows = new List<(Guid Id, Guid Area, string AreaName, string Kind, DateTimeOffset Created, DateTimeOffset? Last,
             int Unread, int Seats, int Pending, Guid? Seat, byte[]? SeatSealed, int? SeatEpoch, Guid? SeatArea)>();
@@ -73,6 +74,8 @@ public static partial class Chat
               /* §14.3 — eine Rozmowa, die dieses Konto für sich löschte und in der seither nichts kam, steht nicht in seiner Liste
                  (auch nicht für einen Browser von vorher, der das selbst nicht wüsste). */
               {(hidden == true ? "" : "AND " + ChatHidden.ChatShown("c", "@account"))}
+              /* 0170 — nor one with a person I made a rule against, while others of the group go on answering it. */
+              {(hidden == true ? "" : "AND " + ContactRules.SeatShown("c", ruled))}
             ORDER BY COALESCE(c.last_message_at, c.created_at) DESC;
             """, connection))
         {
@@ -337,6 +340,9 @@ public static partial class Chat
                 return;
             }
 
+            /* 0170 — before "it exists already": that answer would lead right into it. */
+            if (await ContactRules.RefusedAsync(ctx, await ContactRules.LeaderAsync(connection, null, who.Value.AccountId, wanted, ctx.RequestAborted))) return;
+
             await using var existing = new SqlCommand("SELECT id FROM app.chat WHERE seat_id = @seat AND area_id = @area;", connection);
             existing.Parameters.AddWithValue("@seat", wanted);
             existing.Parameters.AddWithValue("@area", areaId);
@@ -367,6 +373,7 @@ public static partial class Chat
             }
 
             pair = PairOf(asRole, with);
+            if (await ContactRules.RefusedAsync(ctx, await ContactRules.PairAsync(connection, null, pair, who.Value.AccountId, ctx.RequestAborted))) return;
 
             await using var existing = new SqlCommand("SELECT id FROM app.chat WHERE pair_key = @pair;", connection);
             existing.Parameters.AddWithValue("@pair", pair);
@@ -383,13 +390,19 @@ public static partial class Chat
             }
         }
 
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         try
         {
-            await InsertChatAsync(connection, null, chatId, areaId, kind, policy, pair, asRole, seatId,
+            await InsertChatAsync(connection, tx, chatId, areaId, kind, policy, pair, asRole, seatId,
                 DateTimeOffset.UtcNow, ctx.RequestAborted);
+            /* 0170 — a group of two is a conversation with one person, whatever it is called; asked again here, where it is written. */
+            if (await ContactRules.RefusedAsync(ctx,
+                    await ContactRules.CreatedAsync(connection, tx, kind, chatId, areaId, pair, seatId, who.Value.AccountId, ctx.RequestAborted))) return;
+            await tx.CommitAsync(ctx.RequestAborted);
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
+            await tx.RollbackAsync(ctx.RequestAborted);
             /* 0080 — die Rozmowa (der Kanał) dieses Bereichs gibt es schon: dann ist SIE es. */
             Guid? had = null;
             if (kind is "area" or "channel")

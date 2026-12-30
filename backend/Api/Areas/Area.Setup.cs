@@ -304,7 +304,7 @@ public static partial class Area
     {
         if (parent == id) return new(StatusCodes.Status409Conflict, "Grupa nie może leżeć w sobie samej.", null, false);
         var mine = await Workspace.RolesOfAsync(connection, accountId, ct);
-        if (!await MayAsync(connection, mine, id, Capability.Admin, ct))
+        if (!await MayAsync(connection, new Caller(accountId, mine), id, Capability.Admin, ct))
             return new(StatusCodes.Status403Forbidden, "Przenosi ten, kto prowadzi tę grupę.", null, false);
         if (await PersonalOwnerAsync(connection, id, ct) is not null)
             return new(StatusCodes.Status409Conflict, PersonalStaysPersonal, null, false);
@@ -312,7 +312,7 @@ public static partial class Area
             return new(StatusCodes.Status409Conflict, narrow.Error, null, false);
         if (parent is { } target)
         {
-            if (!await MayAsync(connection, mine, target, Capability.Admin, ct))
+            if (!await MayAsync(connection, new Caller(accountId, mine), target, Capability.Admin, ct))
                 return new(StatusCodes.Status404NotFound, "Takiej grupy wyżej nie ma — przenosi ten, kto prowadzi obie.", null, false);
             if (await PersonalOwnerAsync(connection, target, ct) is not null)
                 return new(StatusCodes.Status409Conflict, PersonalStaysPersonal, null, false);

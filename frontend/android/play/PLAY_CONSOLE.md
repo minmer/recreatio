@@ -1,5 +1,21 @@
 # Publishing REcreatio on Google Play
 
+## Kurz: was du in der Konsole einträgst, der Reihe nach
+
+Stand 30.12.2026. Erst eintragen, wenn Dienst, Webseite und App mit den neuen Regeln online sind: Google öffnet die Adressen und probiert die App aus. **Zur Prüfung erst ab dem Tag einreichen, an dem die Nutzungsbedingungen gelten** (`frontend/src/app/agreement/terms.json`, jetzt 1. Januar 2027): Vorher fragt die App niemanden, ob er zustimmt.
+
+1. **Vorher selbst ansehen:** `https://recreatio.pl/prywatnosc/`, `https://recreatio.pl/regulamin/`, `https://recreatio.pl/ochrona-dzieci/` und `https://recreatio.pl/usun-konto/` öffnen sich ohne Anmeldung.
+2. **App-Inhalte → Datenschutzerklärung:** `https://recreatio.pl/prywatnosc/`
+3. **App-Inhalte → Zielgruppe:** nur **16–17** und **18+**. Kein Alter unter 16 ankreuzen.
+4. **App-Inhalte → Standards zur Sicherheit von Kindern:** Adresse `https://recreatio.pl/ochrona-dzieci/`. Meldeweg in der App: **ja**. Kontaktperson: dein Name und `kontakt@recreatio.pl`. Die Gesetze zum Schutz von Kindern werden eingehalten: **ja**, wenn das für dich so stimmt.
+5. **App-Inhalte → Altersfreigabe (Fragebogen):** Nutzer schreiben einander: **ja**. Inhalte und Personen lassen sich melden, Personen sperren: **ja**. Das stimmt ab der Version mit „Keine neuen Gespräche"; eine ältere nicht einreichen.
+6. **App-Inhalte → Datensicherheit:** nach der Tabelle unter „6. Data safety". Konto löschen: `https://recreatio.pl/usun-konto/`
+7. **App-Inhalte → App-Zugriff:** Konto und Passwort aus `play-review.txt`. Dazu der Satz unter „5. App content", wo man meldet, sperrt und den Regeln zustimmt.
+8. **Store-Eintrag:** Kategorie **Soziales**, E-Mail `kontakt@recreatio.pl`, Webseite `https://recreatio.pl`.
+9. Erst danach die neue Version zur Prüfung einreichen, frühestens am Tag der Nutzungsbedingungen (siehe oben).
+
+Die Namen der Menüs können in der Konsole etwas anders heißen.
+
 This page covers everything Google Play asks for, and where each answer comes from. The texts and images live next to it:
 
 - `listings/pl-PL/*`, `listings/en-US/*`: title, short and full description, and in `pl-PL/images` the icon, feature graphic and 6 phone screenshots.
@@ -59,15 +75,27 @@ Copy the fields from `listings/`, or upload them with `npm run android:publish -
 ### 5. App content
 | Section | Answer |
 | --- | --- |
-| Privacy policy | the page `/prywatnosc/` was removed on 2026-10-25 by the owner's decision; the console asks for a privacy policy address before the next review |
-| App access | *All or some functionality is restricted.* Instructions: "Log in with the account below. Everything else is reachable from the Warsztat (workspace) screen." Credentials from `play-review.txt`. |
+| Privacy policy | `https://recreatio.pl/prywatnosc/` (Polish, English below). Also inside the app: at sign-in, in the account, at the foot of public pages |
+| Child safety standards | Required for the category *Social*. Published standards: `https://recreatio.pl/ochrona-dzieci/` (they name REcreatio). In-app way to raise a concern: **yes**, *Zgłoś* beside content, also without an account. Contact person: Michael Mleczek, `kontakt@recreatio.pl` |
+| App access | *All or some functionality is restricted.* Instructions: "Log in with the account below. Everything else is reachable from the Warsztat (workspace) screen." Credentials from `play-review.txt`. Add: "The terms of use are accepted once, before the first message, picture or page is sent. Report content: long press or menu of a message → Zgłoś; foot of every public page → Zgłoś treść. Report a person: menu of a conversation → Zgłoś tę osobę. Block a person: menu of a conversation → Bez nowej rozmowy; the list, and lifting a block: Konto → Bez nowych rozmów." The first sentence is true only from the day in `terms.json` (1 January 2027) on: **submit after that day** |
+| User-generated content | See the table below. |
 | Ads | No ads. |
-| Content rating (IARC) | Category *Social / communication*. Violence, sexuality, language, drugs, gambling: **no**. Users can interact and exchange content: **yes**. Shares location: **no**. Digital purchases: **no**. |
-| Target audience | **16–17 and 18+.** The app is not designed for children. If you choose an age group under 13, the Families policy applies. |
+| Content rating (IARC) | Category *Social / communication*. Violence, sexuality, language, drugs, gambling: **no**. Users can interact and exchange content: **yes**. Content and people can be reported: **yes**; people can be blocked: **yes**. Shares location: **no**. Digital purchases: **no**. |
+| Target audience | **16–17 and 18+.** The app is not designed for children. If you choose an age group under 13, the Families policy applies. With any group of children Google also wants a safety reminder and an act of an adult before personal information is exchanged; the app has neither. |
 | News app | No |
 | Health / financial features / government app | None / no |
 | Advertising ID | The app does **not** use the advertising ID. |
 | Account deletion | In the app: **yes** (Konto → Usunięcie konta). Web link: `https://recreatio.pl/usun-konto/` |
+
+**User-generated content: what Google asks for, and where it is**
+
+| Google asks for | In REcreatio |
+| --- | --- |
+| Terms accepted before somebody creates or uploads something | Yes, from the day in `frontend/src/app/agreement/terms.json` on. One step before the first writing (`frontend/src/app/agreement/`). For accounts and people with a personal link the service keeps version, day and language (`backend/Api/Identity/Agreement.cs`); for a link that may write without either, only the browser remembers. Not asked: a stranger who fills in a form of a page, and whoever sends a report |
+| Reporting content in the app | Yes: messages of others, public pages, their modules (also forms) and files, appointments of others, and library entries one can only read. `#/zglos` takes the address of a page. A report goes to the operator |
+| Reporting people in the app | Yes: *Zgłoś tę osobę* in the menu of a conversation, in the window of a person and on their page, for people with an account and for people with a personal link. The reported person is not told. "A child may be in danger" is a reason of its own and stands first in the operator's list |
+| Blocking people (needed because of conversations between two) | Yes: *Bez nowej rozmowy* in the menu of a conversation, when a conversation is deleted, and in the window of a person. From then on the service refuses a new conversation and every message between the two, in both directions. Groups both are in go on. The list, and lifting it: Konto → *Bez nowych rozmów*. **Do not submit an older version, which does not have it** |
+| Moderation | After a report the operator blocks, restores or deletes reported content, and can block and open an account (`documentation/REPORTS.md`). Private conversations are encrypted, nobody looks through them |
 
 ### 6. Data safety
 Google does not count data as "collected" when it leaves the device end-to-end encrypted, so that nobody but sender and recipient can read it. **Check the current wording in the Play Console help when you fill this in.** If unsure, over-declare: that is allowed, under-declaring is not.
@@ -77,13 +105,24 @@ Google does not count data as "collected" when it leaves the device end-to-end e
 | Data type | Purpose | Optional? |
 | --- | --- | --- |
 | Personal info → **User IDs** (account name) | App functionality, account management | Required |
-| App activity → **Other user-generated content**: group names, event times and public titles, bookings, message metadata | App functionality | Required |
+| Personal info → **Name**: names in public Mass intentions, the player's name in an outdoor game, contact of an organisation that answers for data | App functionality | Optional |
+| Personal info → **Address**, **Email address**, **Phone number**: contact of such an organisation (public); streets, house and flat numbers in the address register (who lives there is encrypted) | App functionality | Optional |
+| Calendar → **Calendar events**: times, public titles, bookings | App functionality | Optional |
+| Files and docs → **Files and docs**: names of files on pages, and files of pages that are not encrypted | App functionality | Optional |
+| Photos and videos → **Photos**: pictures on pages that are not encrypted | App functionality | Optional |
+| App activity → **Other user-generated content**: group names, names of links, calendars and things to book, words of pages that are not encrypted | App functionality | Required |
+| App activity → **Other actions**: when messages were sent, dates and state of tasks and attendance, what somebody learns in, when answers came and what is due, connections of an AI assistant (name, when and how often it read) | App functionality | Required |
+| App activity → **Other actions**: with whom somebody wants no new conversations, and since when (the name they gave the person is encrypted) | App functionality | Optional |
+| App activity → **Other actions**: which version of the terms was accepted, when and in which language | Account management | Required |
+| App info and performance → **Other app performance data**: measurements of the world map, kept 60 days | Analytics | Required |
 | App info and performance → **Diagnostics**: IP address in server logs | Security, fraud prevention | Required |
 | Device or other IDs → **Device or other IDs**: the Firebase Cloud Messaging token of the phone (0075), stored so the service can wake the app when something new arrives | App functionality | Optional (only once notifications are switched on) |
 
 **Firebase Cloud Messaging (0075)** carries only an empty wake-up signal (`{"kind":"check"}`), never content, names or counts. Since 0076 the notifications do show content (who wrote what, registrant names, task titles). The phone fetches it end-to-end encrypted from our own service and decrypts it on the device, so nothing is added to the data safety answers. The app then fetches the counts itself. Firebase Analytics is off (`firebase_analytics_collection_enabled=false`), and Firebase only fetches its token once notifications are switched on (auto-init is off). Google acts as a service provider for the delivery, so the answer under **Data shared** stays "No". Declaring the token under **Device or other IDs** is the safe over-declaration.
 
-**End-to-end encrypted** (not collected as defined by Google): names and personal data, message content, photos, files and voice messages, private event details, tasks, form answers.
+**Location:** the Play edition has no location permission. The outdoor game stores positions, which it asks the browser for. Without the permission the app should get none, but this has not been tried on a phone. If it does get one, declare **Location → Precise location** (optional).
+
+**End-to-end encrypted** (not collected as defined by Google): names and personal data except those above, message content, photos, files and voice messages in conversations, private event details, tasks, form answers.
 
 The remaining questions:
 

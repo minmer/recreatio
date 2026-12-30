@@ -403,7 +403,8 @@
     "openChannel": "Kanal öffnen",
     "createChannel": "Kanal anlegen",
     "openAreaChat": "Chat der Gruppe öffnen",
-    "createAreaChat": "Chat der Gruppe anlegen"
+    "createAreaChat": "Chat der Gruppe anlegen",
+    "notJoined": "{name} konnte nicht hinzugefügt werden: {why}"
   },
   "office": {
     "noReader": "Keine deiner Rollen liest die Gruppe dieses Chats.",

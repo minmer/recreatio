@@ -222,20 +222,35 @@ public static partial class Notify
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         Guid account;
+        bool rests;
         await using (var cmd = new SqlCommand("""
+            DECLARE @seen TABLE (account_id uniqueidentifier NOT NULL);
             UPDATE app.notify_device SET last_seen_at = @now
-            OUTPUT inserted.account_id
+            OUTPUT inserted.account_id INTO @seen
             WHERE token_sha256 = @hash AND revoked_at IS NULL;
+            SELECT a.id, a.disabled_at FROM @seen s JOIN app.account a ON a.id = s.account_id;
             """, connection))
         {
             cmd.Parameters.AddWithValue("@hash", SHA256.HashData(raw));
             cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-            if (await cmd.ExecuteScalarAsync(ctx.RequestAborted) is not Guid found)
+            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
+            if (!await reader.ReadAsync(ctx.RequestAborted))
             {
                 ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return;
             }
-            account = found;
+            account = reader.GetGuid(0);
+            rests = !reader.IsDBNull(1);
+        }
+
+        /*
+         * 2026-12-30 — a blocked account: nothing new, and nothing said about it. Not 401: the installed app throws its token away then and
+         * never asks again, so notifications would not come back when the account is opened again.
+         */
+        if (rests)
+        {
+            await ctx.Response.WriteAsJsonAsync(new { now = DateTimeOffset.UtcNow, total = 0, chats = new { unread = 0, loud = 0 }, registrations = new { count = 0 }, links = 0, phoneOutbox = 0, nextPollSeconds = 120 });
+            return;
         }
 
         await ctx.Response.WriteAsJsonAsync(await BuildAsync(connection, account, Asked(since), ctx.RequestAborted, countsOnly: true));
@@ -284,6 +299,7 @@ public static partial class Notify
         if (mine.Count > 0)
         {
             var names = string.Join(", ", mine.Select((_, i) => $"@r{i}"));
+            var ruled = await ContactRules.HiddenSeatsAsync(connection, account, ct);
             await using var cmd = new SqlCommand($"""
                 SELECT c.id, a.name, c.kind,
                        (SELECT COUNT(*) FROM app.chat_message m
@@ -307,7 +323,9 @@ public static partial class Notify
                       AND capability IN (N'read', N'write', N'admin')
                       AND subject_role_id IN ({names}))
                   /* §14.3 — eine für sich gelöschte Rozmowa ohne Neues meldet sich nicht. */
-                  AND {ChatHidden.ChatShown("c", "@account")};
+                  AND {ChatHidden.ChatShown("c", "@account")}
+                  /* 0170 — nor one with a person I made a rule against. */
+                  AND {ContactRules.SeatShown("c", ruled)};
                 """, connection);
             cmd.Parameters.AddWithValue("@account", account);
             cmd.Parameters.AddWithValue("@now", now);

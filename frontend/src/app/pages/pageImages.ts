@@ -18,7 +18,7 @@
  * hochgeladen, aufgelistet und gezeigt wird dann über den Schlüssel der Seite.
  */
 
-import { API, call, WorkspaceError } from '../core/session';
+import { API, beforeWriting, call, WorkspaceError } from '../core/session';
 import { fmtNumber, t } from '../core/i18n';
 import { rememberFileKeys, type FileKeys } from './fileKeys';
 
@@ -180,6 +180,7 @@ export async function uploadPageFile(path: string, file: File | Blob, name: stri
   }
 
   /* 0155 — eine versiegelte Seite bekommt ihre Dateien versiegelt (`null`: die Seite ist offen). */
+  await beforeWriting('POST', `/workspace/page-image/${encodePath(path)}`);
   const sealing = await import('./pageFileSeal');
   const sealedRow = await sealing.sealedUpload(path, file, name, type);
   if (sealedRow !== null) return sealedRow;

@@ -47,6 +47,7 @@ import { InLang } from './pageLang';
 import { PageHead, StyledPage } from './PageStyleView';
 import { gapOf } from './pageStyle';
 import { later as laterOf } from '../ui/later';
+import { AboutPage } from '../reports/AboutPage';
 
 /* 2026-12-29 — jede Gestalt der Seite erst, wenn eine Seite sie hat: ein Dokument lädt weder Raster noch Slajdy noch Präsentation. */
 const waiting = <Loading />;
@@ -265,6 +266,11 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
               <Icon name="edit" />
               {t('pages.public.edit')}
             </a>
+          )}
+
+          {/* 2026-12-30 — a page that fills the window has no foot: who answers for it, reporting and the legal pages stand behind one sign in the header. */}
+          {!trying && (mode === 'slides' || mode === 'presentation' || (mode === 'page' && pageLook.whole === true)) && (
+            <InHeader><AboutPage pageId={page.id} responsible={page.responsible} restricted={page.access?.restricted === true} /></InHeader>
           )}
 
           {/*

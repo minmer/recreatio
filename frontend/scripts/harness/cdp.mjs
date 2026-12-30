@@ -78,7 +78,7 @@ export async function launch({ page, width = 390, height = 844, touch = false, l
     async touchDrag(x, y0, y1) { await api.touch('touchStart', [[x, y0]]); for (let i = 1; i <= 6; i += 1) { await api.touch('touchMove', [[x, y0 + ((y1 - y0) * i) / 6]]); await sleep(16); } await api.touch('touchEnd', []); },
     async key(key) { await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : 0 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : 0 }); },
     async shot(file) { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(file, Buffer.from(r.result.data, 'base64')); },
-    async close() { try { ws.close(); } catch { /* ignore */ } endBrowser(proc); await sleep(300); try { rmSync(profile, { recursive: true, force: true }); } catch { /* locked: temp dir */ } }
+    async close() { try { ws.close(); } catch { /* ignore */ } endBrowser(proc); await sleep(300); try { rmSync(profile, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 }); } catch { /* still locked: it stays in the temp folder */ } }
   };
   await api.size(width, height, touch);
   return api;

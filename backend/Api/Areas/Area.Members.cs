@@ -414,6 +414,9 @@ public static partial class Area
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
+        /* 0170 — bringing somebody in is the first step of every conversation (Chat/ContactRules.cs); the area of two people as well. */
+        if (await ContactRules.RefusedAsync(ctx, await ContactRules.GrantAsync(connection, tx, who.Value.AccountId, subjectId, id, ctx.RequestAborted))) return;
+
         try
         {
             /* 0170: a protected part gives its key only to whom the description of the group names. */

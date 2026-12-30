@@ -415,7 +415,8 @@
     "openChannel": "Otwórz kanał",
     "createChannel": "Załóż kanał",
     "openAreaChat": "Otwórz rozmowę grupy",
-    "createAreaChat": "Załóż rozmowę grupy"
+    "createAreaChat": "Załóż rozmowę grupy",
+    "notJoined": "Nie udało się dodać osoby ({name}): {why}"
   },
   "office": {
     "noReader": "Żadna z Twoich ról nie czyta grupy tej rozmowy.",

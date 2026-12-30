@@ -117,7 +117,8 @@ export function VirtualAreasSettings({ partId, ring, person }: {
     const parts = [
       done.created > 0 ? t('formsData.va.created', { count: done.created }) : '',
       done.mirrored > 0 ? t('formsData.va.mirrored', { count: done.mirrored }) : '',
-      done.seatless > 0 ? t('formsData.va.seatless', { count: done.seatless }) : ''
+      done.seatless > 0 ? t('formsData.va.seatless', { count: done.seatless }) : '',
+      done.refused > 0 ? t('formsData.va.refused', { count: done.refused }) : ''
     ].filter((x) => x !== '');
     return parts.length === 0 ? t('formsData.va.allInPlace') : t('formsData.va.done', { list: parts.join(' · ') });
   });

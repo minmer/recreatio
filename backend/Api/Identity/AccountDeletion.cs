@@ -431,6 +431,9 @@ public static class AccountDeletion
         DELETE FROM app.chat_read     WHERE account_id = @account;
         DELETE FROM app.notify_device WHERE account_id = @account;
         DELETE FROM app.notify_seen WHERE account_id = @account;
+        -- 0170: rules against this account; its own go with its row (ON DELETE CASCADE).
+        IF OBJECT_ID('app.contact_rule', 'U') IS NOT NULL
+            EXEC sp_executesql N'DELETE FROM app.contact_rule WHERE against_account_id = @account;', N'@account uniqueidentifier', @account = @account;
         UPDATE app.slug SET claimed_by_account_id = NULL WHERE claimed_by_account_id = @account;
         DELETE FROM app.account WHERE id = @account;
 

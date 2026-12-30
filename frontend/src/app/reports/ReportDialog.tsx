@@ -6,12 +6,13 @@
 
 import { Modal } from '../ui/Modal';
 import { ReportForm, type ReportWhat } from './ReportForm';
+import { isHumanKind } from './reportPath';
 import { useT } from '../core/i18n';
 
 export function ReportDialog({ what, onClose }: { what: ReportWhat; onClose: () => void }) {
   const t = useT();
   return (
-    <Modal title={t('reports.reportContent')} onClose={onClose}>
+    <Modal title={isHumanKind(what.itemKind) ? t('reports.person.title') : t('reports.reportContent')} onClose={onClose}>
       <ReportForm what={what} onDone={onClose} />
     </Modal>
   );

@@ -612,6 +612,9 @@ public static partial class Roles
             return;
         }
 
+        /* 0170 — an invitation from a person a rule stands with (Chat/ContactRules.cs). */
+        if (await ContactRules.RefusedAsync(ctx, await ContactRules.LinkAsync(connection, tx, inv.Id, who.Value.AccountId, ctx.RequestAborted, hold: true))) return;
+
         await InsertEdgeAsync(connection, tx, edgeId, holderId, inv.Role, holderId, createdAt,
             Base64Url.Decode(body.Edge.Signature), inv.EdgeKind, ctx.RequestAborted);
         await InsertGrantAsync(connection, tx, holderId, inv.Role, Base64Url.Decode(body.GrantSealedBlob!), holderId, ctx.RequestAborted);

@@ -113,7 +113,7 @@ public static class Groups
         string? taken;
         try
         {
-            taken = await WriteAsync(connection, tx, plan, now, ct);
+            taken = await WriteAsync(connection, tx, plan, who.Value.AccountId, now, ct);
         }
         catch
         {
@@ -693,7 +693,7 @@ public static class Groups
     /// Alles in der Reihenfolge der Endpunkte, in der Transaktion des Aufrufers. <c>null</c>: geschrieben; sonst die Antwort
     /// (409) des Endpunkts, an dessen Stück eine eindeutige Spalte anschlug — der Aufrufer rollt zurück.
     /// </summary>
-    private static async Task<string?> WriteAsync(SqlConnection connection, SqlTransaction tx, Plan plan, DateTimeOffset now, CancellationToken ct)
+    private static async Task<string?> WriteAsync(SqlConnection connection, SqlTransaction tx, Plan plan, Guid account, DateTimeOffset now, CancellationToken ct)
     {
         var conflict = AreaTaken;
         try
@@ -754,7 +754,12 @@ public static class Groups
 
             conflict = Chat.ChatExists;
             foreach (var c in plan.ChatSteps)
+            {
                 await Chat.InsertChatAsync(connection, tx, c.Id, plan.AreaId, c.Kind, c.Policy, c.Pair, c.AsRole, c.Seat, now, ct);
+                /* 0170 — the same question as at POST /workspace/chats; the whole group is taken back, the middleware answers. */
+                var standing = await ContactRules.CreatedAsync(connection, tx, c.Kind, c.Id, plan.AreaId, c.Pair, c.Seat, account, ct);
+                if (standing.Any) throw new ContactRefused(standing.Verdict);
+            }
 
             if (plan.Setup is { } s)
             {

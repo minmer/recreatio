@@ -185,8 +185,10 @@ const faultText = (code: unknown, trace: string): string => {
 };
 
 /** 2026-12-30 — the page, or the address, lies in the bin (`PageBin.cs`): said in the language of the app, wherever it comes from. */
-const binText = (said: object): string | null => {
-  const { code, until, binned, living } = said as { code?: unknown; until?: unknown; binned?: unknown; living?: unknown };
+const knownText = (said: object): string | null => {
+  const { code, until, binned, living, verdict } = said as { code?: unknown; until?: unknown; binned?: unknown; living?: unknown; verdict?: unknown };
+  /* A personal link connected with an account the operator blocked (`Seat.Blocked.cs`). */
+  if (verdict === 'link-of-blocked-account') return t('core.session.blockedLink');
   if (code === 'in-bin') return t('core.session.bin.page');
   if (code === 'module-in-bin' && typeof binned === 'number') {
     return t('core.session.bin.module', { count: binned }) + (typeof living === 'number' && living > 0 ? ` ${t('core.session.bin.moduleToo', { count: living })}` : '');
@@ -194,6 +196,12 @@ const binText = (said: object): string | null => {
   if (code !== 'address-in-bin') return null;
   if (typeof until !== 'string') return t('core.session.bin.addressLate');
   return t('core.session.bin.address', { date: fmtDate(new Date(until), { day: 'numeric', month: 'long', year: 'numeric' }) });
+};
+
+/** 0170 — "no new conversation" (`ContactRules.cs`): the neutral sentence for the other one, the plain one for whoever made the rule. */
+const ruleText = (said: object): string | null => {
+  const { code } = said as { code?: unknown };
+  return code === 'undelivered' ? t('core.session.undelivered') : code === 'contact-rule' ? t('core.session.contactRule') : null;
 };
 
 /** In der Entwicklung ist die Ursache fast immer, dass der Dienst nicht läuft. */
@@ -254,6 +262,28 @@ export interface AnswerCopies {
 
 let copies: AnswerCopies | null = null;
 export function carryCopies(keeper: AnswerCopies | null): void { copies = keeper; }
+
+/*
+ * -- 2026-12-30: before something is written (`agreement/start.ts`) ---------------------------------
+ *
+ * Handed in and not imported, like the links and the copies. Every changing request asks here first; `undefined`: it goes at once.
+ * Otherwise it waits (a person reads the terms and accepts), and fails with the sentence of the refusal if they do not.
+ */
+export type WritingGate = (method: string, path: string, lane: Lane) => Promise<void> | undefined;
+let writingGate: WritingGate | null = null;
+export function carryWriting(gate: WritingGate | null): void { writingGate = gate; }
+
+let unasked = 0;
+/** What the app writes by itself in the middle of something else (the map of a large world, the private group of a learner): nobody is asked for it. */
+export async function withoutAsking<T>(run: () => Promise<T>): Promise<T> {
+  unasked += 1;
+  try { return await run(); } finally { unasked -= 1; }
+}
+
+const gateFor = (method: string, path: string, lane: Lane): Promise<void> | undefined => (writingGate === null || unasked > 0 ? undefined : writingGate(method, path, lane));
+
+/** For the few requests that do not go through `call` (a file with its progress): the same question before them. */
+export const beforeWriting = (method: string, path: string): Promise<void> | undefined => gateFor(method, path, laneNow());
 
 /*
  * DIESELBE FRAGE ZWEIMAL ZUGLEICH (die Liste der Rozmowy und die offene Rozmowa fragen beide nach den Bereichen) geht einmal
@@ -336,6 +366,8 @@ class Refused extends WorkspaceError {
 
 /** 2026-12-26 — `lane` (`core/lanes.ts`): was im Voraus oder von selbst gefragt wird, lässt dem den Vortritt, worauf jemand wartet. */
 async function ask(path: string, init: RequestInit, extra: Readonly<Record<string, string>>, lane: Lane): Promise<Response> {
+  const agreeing = init.method === undefined || init.method === 'GET' ? undefined : gateFor(init.method, path, lane);
+  if (agreeing !== undefined) await agreeing;
   let response: Response;
   try {
     const links = linkProofs === null ? [] : await linkProofs().catch(() => [] as readonly string[]);
@@ -369,7 +401,7 @@ async function ask(path: string, init: RequestInit, extra: Readonly<Record<strin
       const trace = (said as { traceId?: unknown }).traceId;
       noteReach(true);
       if (response.status >= 500 && typeof trace === 'string' && trace !== '') throw new WorkspaceError(faultText((said as { code?: unknown }).code, trace), null, said);
-      throw new Refused(binText(said) ?? String((said as { error: unknown }).error), response.status, typeof verdict === 'string' ? verdict : null, said);
+      throw new Refused(knownText(said) ?? ruleText(said) ?? String((said as { error: unknown }).error), response.status, typeof verdict === 'string' ? verdict : null, said);
     }
 
     // Keine Antwort des Dienstes, sondern des Weiterleiters: der Dienst läuft
@@ -460,7 +492,12 @@ export async function signInWithKey(loginId: string, given: Uint8Array | HeldKey
 }
 
 async function login(loginId: string, proof: { passwordKeyBase64Url: string } | { signInKeyBase64Url: string }): Promise<Who> {
-  return call<Who>('/auth/login', { method: 'POST', body: JSON.stringify({ loginId, ...proof }) });
+  try {
+    return await call<Who>('/auth/login', { method: 'POST', body: JSON.stringify({ loginId, ...proof }) });
+  } catch (e) {
+    /* 2026-12-30 — blocked by the operator after a report; the service says so only to the right password. */
+    throw e instanceof WorkspaceError && e.verdict === 'account-blocked' ? new WorkspaceError(t('core.session.blocked'), e.verdict) : e;
+  }
 }
 
 /** Nach jeder Anmeldung, jedem Anlegen und jedem Umzug: der Schlüssel dieses Tabs, die Marke des Geräts, die Verwahrung. */

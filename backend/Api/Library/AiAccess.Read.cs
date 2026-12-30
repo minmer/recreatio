@@ -1001,6 +1001,20 @@ public static partial class AiAccess
             area = reader.GetGuid(0);
             creator = reader.GetGuid(1);
         }
+        return await MakerMayAsync(connection, creator, area, ct);
+    }
+
+    /// <summary>
+    /// A link works only as long as whoever made it leads the area — and, since 2026-12-30, while their account is not blocked: the link rests
+    /// then, and goes on when the account is opened again. The one question for every way a link is used.
+    /// </summary>
+    internal static async Task<bool> MakerMayAsync(SqlConnection connection, Guid creator, Guid area, CancellationToken ct)
+    {
+        await using (var live = new SqlCommand("SELECT 1 FROM app.account WHERE id = @id AND disabled_at IS NULL;", connection))
+        {
+            live.Parameters.AddWithValue("@id", creator);
+            if (await live.ExecuteScalarAsync(ct) is null) return false;
+        }
         return await Area.MayAsync(connection, creator, area, Capability.Admin, ct);
     }
 
@@ -1056,7 +1070,7 @@ public static partial class AiAccess
         }
 
         /* Der Link gilt nur, solange sein Urheber den Bereich prowadzi. */
-        if (!await Area.MayAsync(connection, creator, areaId, Capability.Admin, ct)) return (null, LinkProblem.Gone);
+        if (!await MakerMayAsync(connection, creator, areaId, ct)) return (null, LinkProblem.Gone);
 
         if (Count($"ai:{Ids.ToText(id)}") > PerMinute) return (null, LinkProblem.TooManyRequests);
 
