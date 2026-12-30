@@ -10,6 +10,7 @@ import { call } from '../core/session';
 import { Modal } from '../ui/Modal';
 import type { Attachment, SendOptions } from './chat';
 import { photoForChat, uploadAttachment } from './chatFeatures';
+import { RuleWay } from './RuleWay';
 import { Icon, PopMenu, cls, coarsePointer, failure, hueOf, localInput, sizeOf, whenLong } from './ChatKit';
 
 /* -- Das Feld ---------------------------------------------------------------------------- */
@@ -499,7 +500,7 @@ export const Composer = forwardRef<ComposerHandle, {
           <Icon name="ban" />
           <span className="ch-outbox-text">
             <strong>{t('chat.compose.notSent')}</strong> {o.body !== '' ? t('chat.compose.quote', { text: `${o.body.slice(0, 80)}${o.body.length > 80 ? '…' : ''}` }) : t('chat.compose.files', { count: o.files.length })}
-            {o.error !== null && <span className="ch-outbox-why"> — {o.error}</span>}
+            {o.error !== null && <span className="ch-outbox-why"> — {o.error}<RuleWay text={o.error} /></span>}
           </span>
           <button type="button" className="wk-link-btn" onClick={() => setOutbox((was) => was.map((x) => (x.id === o.id ? { ...x, state: 'waiting', error: null } : x)))}>{t('chat.compose.retry')}</button>
           <button type="button" className="wk-link-btn" onClick={() => setOutbox((was) => was.filter((x) => x.id !== o.id))}>{t('common.remove')}</button>
@@ -617,7 +618,7 @@ export const Composer = forwardRef<ComposerHandle, {
 
       {line !== null && (
         <p className={cls('ch-compose-line', (failed !== null || recorder.failed !== null) && 'is-error')} role={failed !== null ? 'alert' : 'status'}>
-          {line}
+          {line}<RuleWay text={failed} />
           {failed === null && recorder.denied && openSettings !== null && <> <button type="button" className="wk-link-btn" onClick={openSettings}>{t('chat.compose.micSettings')}</button></>}
         </p>
       )}

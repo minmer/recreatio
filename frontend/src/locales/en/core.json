@@ -249,7 +249,9 @@
         "one": "It also stands on {count} other page.",
         "other": "It also stands on {count} other pages."
       }
-    }
+    },
+    "undelivered": "The message could not be delivered.",
+    "contactRule": "You do not want a new conversation with this person, so this does not work. First lift it in your account, under “No new conversations”."
   },
   "json": {
     "invalid": "Invalid JSON."

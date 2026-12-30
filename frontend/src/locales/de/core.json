@@ -249,7 +249,9 @@
         "one": "Es steht auch auf {count} anderen Seite.",
         "other": "Es steht auch auf {count} anderen Seiten."
       }
-    }
+    },
+    "undelivered": "Die Nachricht konnte nicht zugestellt werden.",
+    "contactRule": "Du möchtest mit dieser Person kein neues Gespräch, deshalb geht das nicht. Hebe es zuerst in deinem Konto auf, unter „Keine neuen Gespräche“."
   },
   "json": {
     "invalid": "Ungültiges JSON."

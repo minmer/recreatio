@@ -196,6 +196,12 @@ const binText = (said: object): string | null => {
   return t('core.session.bin.address', { date: fmtDate(new Date(until), { day: 'numeric', month: 'long', year: 'numeric' }) });
 };
 
+/** 0170 — "no new conversation" (`ContactRules.cs`): the neutral sentence for the other one, the plain one for whoever made the rule. */
+const ruleText = (said: object): string | null => {
+  const { code } = said as { code?: unknown };
+  return code === 'undelivered' ? t('core.session.undelivered') : code === 'contact-rule' ? t('core.session.contactRule') : null;
+};
+
 /** In der Entwicklung ist die Ursache fast immer, dass der Dienst nicht läuft. */
 const unreachable = (): string => (import.meta.env.DEV ? t('core.session.unreachableDev') : t('core.session.unreachable'));
 
@@ -369,7 +375,7 @@ async function ask(path: string, init: RequestInit, extra: Readonly<Record<strin
       const trace = (said as { traceId?: unknown }).traceId;
       noteReach(true);
       if (response.status >= 500 && typeof trace === 'string' && trace !== '') throw new WorkspaceError(faultText((said as { code?: unknown }).code, trace), null, said);
-      throw new Refused(binText(said) ?? String((said as { error: unknown }).error), response.status, typeof verdict === 'string' ? verdict : null, said);
+      throw new Refused(binText(said) ?? ruleText(said) ?? String((said as { error: unknown }).error), response.status, typeof verdict === 'string' ? verdict : null, said);
     }
 
     // Keine Antwort des Dienstes, sondern des Weiterleiters: der Dienst läuft

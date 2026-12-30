@@ -34,6 +34,9 @@ import { TRANSFER, TransferPage } from './TransferPage';
 import { AppVersionLine } from './AppVersionLine';
 import { Choice } from './Choice';
 import { LANGUAGE, LanguagePage } from './LanguagePage';
+import { RulesPage } from './RulesPage';
+import { RULES_PAGE, rulesPath } from '../chat/RuleWay';
+import { linesOf, useContactRules } from '../chat/contactRules';
 import { APPEARANCE, AppearancePage } from './AppearancePage';
 import { appearance } from '../core/theme';
 import { forget as forgetState } from '../core/prefs';
@@ -71,6 +74,7 @@ export function Account({ who, trail = [] }: { who: Who; trail?: readonly string
   if (trail[0] === TRANSFER) return <TransferPage who={who} />;
   if (trail[0] === LANGUAGE) return <LanguagePage />;
   if (trail[0] === APPEARANCE) return <AppearancePage />;
+  if (trail[0] === RULES_PAGE) return <RulesPage />;
   if (trail[0] === STORAGE) return <Suspense fallback={<Loading />}><StoragePage who={who} /></Suspense>;
   if (trail[0] === AI_ACCESS) return <Suspense fallback={<Loading />}><AiConnectionsPage who={who} /></Suspense>;
   return <AccountPage who={who} />;
@@ -258,6 +262,9 @@ function AccountPage({ who }: { who: Who }) {
   const look = first.flatMap((id) => listed.filter((one) => one.id === id));
   const security = listed.filter((one) => one.id === 'security');
   const rest = listed.filter((one) => !first.includes(one.id) && one.id !== 'security');
+  /* 0170 — "No new conversations": only here and not in the menu, and only where the service has it. */
+  const rules = useContactRules();
+  const ruled = linesOf(rules?.rules ?? []).length;
 
   return (
     <div className="wk-narrow ui-page wk-account">
@@ -270,7 +277,18 @@ function AccountPage({ who }: { who: Who }) {
       </div>
 
       <section className="wk-box" aria-label={t('account.page.lookGroup')}>{look.map(entry)}</section>
-      <section className="wk-box" aria-label={t('account.page.loginKeys')}>{security.map(entry)}</section>
+      <section className="wk-box" aria-label={t('account.page.loginKeys')}>{security.map(entry)}
+        {rules?.ready === true && (
+          <a className="wk-line" href={rulesPath()} data-account-entry="rules">
+            <span className="wk-line-ic"><Icon name="ban" /></span>
+            <span className="wk-line-text">
+              <span className="wk-line-title">{t('contactRules.title')}</span>
+              <span className="wk-line-sub">{t('contactRules.sub')}{ruled > 0 && <> · {ruled}</>}</span>
+            </span>
+            <span className="wk-line-end"><Icon name="next" /></span>
+          </a>
+        )}
+      </section>
 
       <section className="wk-box" aria-label={t('account.page.more')}>
         <details className="wk-account-data" open={dataOpen || waiting || undefined} onToggle={(e) => setDataOpen(e.currentTarget.open)}>

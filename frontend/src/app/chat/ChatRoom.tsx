@@ -14,9 +14,10 @@ import { rich, useT } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
 import { WorkspaceError } from '../core/session';
 import { nameOf } from '../roles/RolePicker';
-import { personRef } from '../people/refs';
+import { personRef, type PersonRef } from '../people/refs';
 import { viewPath } from '../routes';
 import { later } from '../ui/later';
+import { toast } from '../ui/dialogs';
 import { Modal } from '../ui/Modal';
 import { CHATS_CHANGED, type ChatDetail, type Opened, type SealedMessage, type SealedVersion, type SendOptions, authorOf, deleteMessage, editMessage, fixedPolicy, loadVersions, markRead, moderatesIn, openVersion, removeChat, restoreMessage, sendMessage, setMemberName } from './chat';
 import { authorText, chooseSpeaker, isMine, messageAuthor, speakerKey, speakerText, speakersOf, throughRole } from './chatAuthor';
@@ -30,11 +31,14 @@ import { ChatLog, type MessageHandlers, type MessageRules, lastEditable, withDel
 import { ChatSettings } from './ChatSettings';
 import { type Me, shortTitle, titleOfArea, useAreas } from './chatShared';
 import { type RemovalMode, removalOf } from './chatHidden';
+import { useAboutPerson } from './ContactRuleParts';
+import { makeRule, type RuleTarget } from './contactRules';
 import { type Topic, collectToTopic, createTopic, loadTopics, openTopics, titleFrom } from './chatTopics';
 import { Composer, type ComposerHandle, type ReplyTarget } from './Composer';
 import { HistoryDialog } from './MessageBits';
 import { SpeakerPick } from './SpeakerPick';
 import { CollectToTopic, LinkedDialog, TopicBar } from './TopicBar';
+import { rulesPath } from './RuleWay';
 import { useRoom } from './useRoom';
 
 /* 2026-10-29 — „Rozmowa jako JSON" erst, wenn jemand es öffnet: das Fach zieht den Leser der Seiten nach sich. */
@@ -148,6 +152,19 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
   /* 2026-10-29 — eine eigene Person schreibt hier (ein Kanał kann es trotzdem verbieten) — für den Import als JSON. */
   const writes = speaker !== null && extras.features?.canWrite !== false;
 
+  const other = chat?.kind === 'direct' ? chat.members.find((m) => !me.ring.has(m.roleId)) : undefined;
+  const seatChat = chat?.kind === 'seat';
+  /* 2026-12-25 — mit einem Menschen: sein Name im Kopf öffnet sein Fenster (der Platz aus dem Formular, die Person). */
+  const titlePerson = chat == null ? undefined : seatChat
+    ? { refs: [personRef('seat', chat.seatId ?? chat.seats[0]?.seatId)], hint: { name: chat.seats[0]?.name, areaId: chat.seatAreaId ?? chat.areaId } }
+    : other !== undefined && (other.kind === 'person' || other.kind === 'account')
+      ? { refs: [personRef('person', other.roleId)], hint: { name: nameOf(other.roleId, other.kind, names, me.names), areaId: chat.areaId } }
+      : undefined;
+  /* 0170 — the one human at the other end: "No new conversation" and "Report this person". An office with several people is nobody. */
+  const them: RuleTarget | null = titlePerson === undefined ? null
+    : { name: titlePerson.hint.name ?? '', refs: titlePerson.refs.filter((r): r is PersonRef => r !== null), chatId };
+  const aboutThem = useAboutPerson(them, { leaders: seatChat, onMade: seatChat ? () => { window.location.hash = viewPath('chat'); } : undefined });
+
   if (chat === undefined) return <RoomLoading id={chatId} load={room.load} />;
   if (chat === null) {
     return (
@@ -159,20 +176,11 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
   }
 
   const self = chat.kind === 'self';
-  const other = chat.kind === 'direct' ? chat.members.find((m) => !me.ring.has(m.roleId)) : undefined;
-  const seatChat = chat.kind === 'seat';
   const title = self ? t('chat.title.notes')
     : seatChat ? t('chat.title.seat', { name: chat.seats[0]?.name ?? t('chat.title.formPerson') })
     : other !== undefined ? nameOf(other.roleId, other.kind, names, me.names)
     : chat.kind === 'channel' ? t('chat.title.channel', { name: titleOfArea(areas, chat.areaId, chat.areaName) })
     : titleOfArea(areas, chat.areaId, chat.areaName);
-  /* 2026-12-25 — mit einem Menschen: sein Name im Kopf öffnet sein Fenster (der Platz aus dem Formular, die Person). */
-  const titlePerson = seatChat
-    ? { refs: [personRef('seat', chat.seatId ?? chat.seats[0]?.seatId)], hint: { name: chat.seats[0]?.name, areaId: chat.seatAreaId ?? chat.areaId } }
-    : other !== undefined && (other.kind === 'person' || other.kind === 'account')
-      ? { refs: [personRef('person', other.roleId)], hint: { name: nameOf(other.roleId, other.kind, names, me.names), areaId: chat.areaId } }
-      : undefined;
-
   /* 0068 — das gewählte Thema, wenn es das noch gibt. */
   const currentTopic = topic !== '' && topics.some((tp) => tp.topicId === topic) ? topic : null;
   const person = me.roles.find((r) => r.kind === 'person') ?? null;
@@ -296,13 +304,15 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
     { label: t('chat.room.json'), icon: 'braces' as const, onSelect: () => setJson(true) },
     ...(self ? [] : [{ label: t('chat.room.settings'), icon: 'users' as const, onSelect: () => setSettings(true) }]),
     { label: self ? t('chat.room.privateArea') : t('chat.settings.area'), icon: 'area', onSelect: () => { window.location.hash = viewPath('areas', chat.areaId); } },
+    ...aboutThem.items,
     /* 0105 — wer den Bereich führt (zu zweit: jeder der beiden) löscht die Rozmowa für alle; 2026-12-23: zu zweit nur für sich. */
     ...(moderates || (chat.kind === 'direct' && chat.writers.length > 0)
       ? [{ label: t('chat.room.remove'), icon: 'trash' as const, danger: true, onSelect: () => setRemoving(true) }]
       : [])
   ];
 
-  const readOnly = noPerson ? t('chat.room.needPerson')
+  /* 0170 — a rule of mine stands: writing would only be refused. */
+  const readOnly = aboutThem.stands ? t('contactRules.stands') : noPerson ? t('chat.room.needPerson')
     : speakers.length === 0 ? (chat.kind === 'channel' ? t('chat.room.channelRead') : t('chat.forward.readOnly'))
     : extras.features?.canWrite === false ? t('chat.room.channelOnlyRead')
     : null;
@@ -322,6 +332,11 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
       />
       {chrome.banner}
       {failed !== null && <p className="ch-bar is-error">{failed}</p>}
+      {aboutThem.stands && (
+        <p className="ch-bar" role="status" data-rule-stands="">
+          <span>{t('contactRules.stands')} <a className="wk-link" href={rulesPath()}>{t('contactRules.toList')}</a></span>
+        </p>
+      )}
       {note !== null && <p className="ch-bar" role="status" data-chat-note="">{note}</p>}
 
       {/* 0068 — Tematy: Filter und Ziel des Schreibens. */}
@@ -416,7 +431,8 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
           onClose={() => setJson(false)}
         />
       )}
-      {removing && <RemoveChat chatId={chat.chatId} title={title} kind={chat.kind} seats={chat.seats.length} onClose={() => setRemoving(false)} />}
+      {removing && <RemoveChat chatId={chat.chatId} title={title} kind={chat.kind} seats={chat.seats.length} them={aboutThem.atRemove} onClose={() => setRemoving(false)} />}
+      {aboutThem.view}
       {collecting !== null && (
         <CollectToTopic count={collecting.messages.length} topics={topics} canCreate={speakers.length > 0 && !self}
           onClose={() => setCollecting(null)}
@@ -465,17 +481,20 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
  * behält seine Kopie — oder (ohne Schalter, ein älterer Dienst) für beide, wie bisher. Was es sagt, schickt es mit;
  * passt es inzwischen nicht mehr (409), steht der neue Text da, und es braucht einen neuen Klick.
  */
-function RemoveChat({ chatId, title, kind, seats, onClose }: {
+export function RemoveChat({ chatId, title, kind, seats, them, onClose }: {
   chatId: string;
   title: string;
   kind: ChatDetail['kind'];
   seats: number;
+  /** 0170 — with exactly one person: "and no new conversation" can be chosen with it (one request, both or neither). */
+  them: RuleTarget | null;
   onClose: () => void;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [mode, setMode] = useState<RemovalMode | null>(kind === 'direct' ? null : 'all');
+  const [never, setNever] = useState(false);
 
   useEffect(() => {
     if (kind !== 'direct') return undefined;
@@ -489,7 +508,12 @@ function RemoveChat({ chatId, title, kind, seats, onClose }: {
     setBusy(true);
     setFailed(null);
     try {
-      await removeChat(chatId, mode);
+      if (never && them !== null) {
+        await makeRule(them, mode);
+        toast(t('contactRules.made'), { kind: 'ok' });
+      } else {
+        await removeChat(chatId, mode);
+      }
       window.dispatchEvent(new Event(CHATS_CHANGED));
       onClose();
       window.location.hash = viewPath('chat');
@@ -510,7 +534,7 @@ function RemoveChat({ chatId, title, kind, seats, onClose }: {
         {mode === null ? <Loading lines={1} label={t('common.loading')} /> : mode === 'mine' ? (
           <>
             <p>{rich(t('chat.room.removeTextMine', { title }), { b: (s, k) => <strong key={k}>{s}</strong> })}</p>
-            <p>{t('chat.room.removeHintMine')}</p>
+            {!never && <p>{t('chat.room.removeHintMine')}</p>}
           </>
         ) : (
           <>
@@ -524,7 +548,16 @@ function RemoveChat({ chatId, title, kind, seats, onClose }: {
             </p>
           </>
         )}
-        {failed !== null && <p className="wk-error">{failed}</p>}
+        {them !== null && mode !== null && (
+          <>
+            <label className="wk-check">
+              <input type="checkbox" checked={never} disabled={busy} data-remove-never="" onChange={(e) => setNever(e.target.checked)} />
+              <span>{t('contactRules.tick')}</span>
+            </label>
+            {never && <p>{t('contactRules.tickedHint')}</p>}
+          </>
+        )}
+        {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
         <div className="wk-actions">
           {/* Der Fokus steht zuerst auf „Anuluj" — Enter löscht nichts aus Versehen. */}
           <button type="button" className="wk-link-btn" disabled={busy} onClick={onClose}>{t('common.cancel')}</button>

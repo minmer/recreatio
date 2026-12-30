@@ -253,7 +253,9 @@
         "many": "Stoi też na {count} innych stronach.",
         "other": "Stoi też na {count} innych stronach."
       }
-    }
+    },
+    "undelivered": "Wiadomości nie udało się dostarczyć.",
+    "contactRule": "Nie chcesz nowej rozmowy z tą osobą, dlatego to się nie uda. Najpierw cofnij to w swoim koncie: „Bez nowych rozmów”."
   },
   "json": {
     "invalid": "Nieprawidłowy JSON."

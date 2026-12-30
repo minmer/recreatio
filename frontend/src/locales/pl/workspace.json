@@ -144,7 +144,8 @@
     "catalogue": "katalog",
     "list": "lista",
     "record": "Zapis zmian",
-    "recordFound": "jest coś do obejrzenia"
+    "recordFound": "jest coś do obejrzenia",
+    "danger": "Zgłoszenie: dziecko może być w niebezpieczeństwie"
   },
   "alertList": {
     "seenTitle": "Przejrzane — nie pokazuj już jako nowe",
