@@ -9,7 +9,8 @@ namespace Api;
 /// <para>
 /// <b>So offen wie die Seite.</b> Ein Hintergrund wird jedem gezeigt, der die
 /// Seite öffnet, auch ohne Konto: auf einer öffentlichen Seite allen, auf
-/// einer Seite nur mit Zugang denen, für die sie aufgeht
+/// einer Seite nur mit Zugang denen, für die sie aufgeht; was nur in einem Teil
+/// für eine Gruppe steht, nur ihr
 /// (<see cref="PageFiles"/> — dort steht auch, wie die Adresse das trägt).
 /// </para>
 ///
@@ -257,7 +258,7 @@ public static class PageImage
         return (slugId, grip.ViaRoleId ?? grip.OwnerRoleId.Value, who.Value.AccountId);
     }
 
-    /// <summary>2026-12-30 — the keys for the editor's own files of this page (<see cref="PageFiles"/>); <c>null</c>: the page is public.</summary>
+    /// <summary>2026-12-30 — the keys for the editor's own files of this page (<see cref="PageFiles"/>); <c>null</c>: everybody sees all of them on the public page.</summary>
     private static Task<Dictionary<string, string>?> KeysForWriterAsync(
         HttpContext ctx, SqlConnection connection, IConfiguration config, (Guid SlugId, Guid Role, Guid Account) writer) =>
         PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(writer.SlugId),
@@ -665,8 +666,8 @@ public static class PageImage
     }
 
     /// <summary>
-    /// Ausliefern — eine Datei einer öffentlichen Seite ohne Konto und für jeden; eine Datei einer Seite nur mit Zugang denen, für die die
-    /// Seite aufgeht (<see cref="PageFiles.GivenAsync"/>), sonst wie eine, die es nicht gibt.
+    /// Ausliefern — was eine öffentliche Seite allen zeigt, ohne Konto und für jeden; eine Datei einer Seite nur mit Zugang denen, für die die
+    /// Seite aufgeht, eine, die nur ein Teil für eine Gruppe zeigt, nur ihr (<see cref="PageFiles.GivenAsync"/>), sonst wie eine, die es nicht gibt.
     /// </summary>
     private static async Task ServeAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
     {
@@ -682,30 +683,38 @@ public static class PageImage
             ctx.Response.Headers.CacheControl = "no-store";
         }
 
-        Guid? limited;
-        bool blocked;
+        Guid home;
+        bool limited, blocked;
+        PageFiles.Front front;
         await using (var connection = await db.OpenAsync(ctx.RequestAborted))
         {
             var sealedColumn = await SealedReadyAsync(connection, ctx.RequestAborted) ? "sealed_meta" : "CAST(NULL AS nvarchar(2000))";
             await using var cmd = new SqlCommand($"""
-                SELECT i.content_type, i.name, {sealedColumn}, CASE WHEN {PageFiles.Limited("i.slug_id")} THEN i.slug_id END,
+                SELECT i.content_type, i.name, {sealedColumn}, i.slug_id, CASE WHEN {PageFiles.Limited("i.slug_id")} THEN 1 ELSE 0 END,
                        CASE WHEN {Takedowns.Exists("file", "i.id")} OR {Takedowns.ReportedPage("i.slug_id")} THEN 1 ELSE 0 END
                 FROM app.page_image i WHERE i.id = @id;
                 """, connection);
             cmd.Parameters.AddWithValue("@id", id);
-            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
-            if (!await reader.ReadAsync(ctx.RequestAborted)) { NotHere(); return; }
-            type = reader.GetString(0);
-            name = reader.IsDBNull(1) ? null : reader.GetString(1);
-            isSealed = !reader.IsDBNull(2);
-            limited = reader.IsDBNull(3) ? null : reader.GetGuid(3);
-            blocked = reader.GetInt32(4) == 1;
+            await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
+            {
+                if (!await reader.ReadAsync(ctx.RequestAborted)) { NotHere(); return; }
+                type = reader.GetString(0);
+                name = reader.IsDBNull(1) ? null : reader.GetString(1);
+                isSealed = !reader.IsDBNull(2);
+                home = reader.GetGuid(3);
+                limited = reader.GetInt32(4) == 1;
+                blocked = reader.GetInt32(5) == 1;
+            }
+            front = await PageFiles.FrontAsync(connection, home);
         }
 
-        /* 2026-12-30 — wer die Seite nicht öffnet, bekommt dieselbe Antwort wie für eine Datei, die es nicht gibt. Ab hier hält die Anfrage keine Verbindung fest. */
-        if (limited is { } page)
+        /* A file only a blocked part for all shows is one the page showed to everybody: the answer below says that it is blocked. */
+        var wide = front.Has(id) || (front.Blocked.Contains(id) && (await PageFiles.OnlyInBlocked.GetAsync(db, ctx.RequestAborted)).Contains(id));
+
+        /* 2026-12-30 — wer die Seite oder den Teil nicht öffnet, bekommt dieselbe Antwort wie für eine Datei, die es nicht gibt. Ab hier hält die Anfrage keine Verbindung fest. */
+        if (limited || !wide)
         {
-            given = await PageFiles.GivenAsync(ctx, db, config, id, page);
+            given = await PageFiles.GivenAsync(ctx, db, config, id, home, wide);
             if (given == PageFiles.Given.No)
             {
                 NotHere();
@@ -714,7 +723,7 @@ public static class PageImage
         }
 
         /* 0130 — nach einer Meldung gesperrt (sie selbst, ihre Seite, oder jeder Baustein, der sie zeigt): die Datei geht an niemanden hinaus. */
-        if (blocked || await PageFiles.OnlyInBlocked.HasAsync(db, id, ctx.RequestAborted))
+        if (blocked || (await PageFiles.OnlyInBlocked.GetAsync(db, ctx.RequestAborted)).Contains(id))
         {
             await Takedowns.BlockedResponse(ctx);
             return;

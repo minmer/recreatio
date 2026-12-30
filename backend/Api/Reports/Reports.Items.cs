@@ -83,6 +83,25 @@ public static partial class Reports
         return false;
     }
 
+    /// <summary>What of a page whoever asks sees: everything, or everything but the parts for groups they do not belong to and what only those show.</summary>
+    private sealed record SeenOf(bool All, HashSet<Guid> Hidden, PageFiles.Front Front, HashSet<Guid> Files)
+    {
+        public bool Part(Guid id) => All || !Hidden.Contains(id);
+        public bool File(Guid id) => All || Front.Has(id) || Front.Blocked.Contains(id) || Files.Contains(id);
+    }
+
+    private static async Task<SeenOf> SeenOfAsync(SqlConnection connection, Caller? caller, Guid page, string path, CancellationToken ct)
+    {
+        var all = caller?.AccountId is { } account && (await Access.OfAsync(connection, account, path, ct)).MayWrite;
+        var (hidden, files, reads) = (new HashSet<Guid>(), new HashSet<Guid>(), new Dictionary<Guid, bool>());
+        foreach (var (part, area, named) in all ? [] : await PageFiles.GroupPartsAsync(connection, page, ct, evenBlocked: true))
+        {
+            if (!reads.TryGetValue(area, out var ok)) reads[area] = ok = await ReadsAsync(connection, caller, area, ct);
+            if (ok) files.UnionWith(named); else hidden.Add(part);
+        }
+        return new SeenOf(all, hidden, await PageFiles.FrontAsync(connection, page), files);
+    }
+
     private static async Task<Guid?> PageAreaAsync(SqlConnection connection, PageRow page, CancellationToken ct) =>
         page.Areas.Count > 0 ? page.Areas[0] : (await Controllers.OfPageAsync(connection, page.Path, ct)).AreaId;
 
@@ -133,6 +152,8 @@ public static partial class Reports
                 }
                 var page = await PageRowAsync(connection, slug, ct);
                 if (page is null || (!trusted && !await PageReadableAsync(connection, caller, page, ct))) return null;
+                /* 2026-12-30 — a file whoever asks does not get is here one that does not exist, too. */
+                if (!trusted && !(await SeenOfAsync(connection, caller, slug, page.Path, ct)).File(id) && !await PageFiles.PublicElsewhereAsync(connection, id, slug, ct)) return null;
                 return new Item(kind, id, await PageAreaAsync(connection, page, ct), by ?? await LeaderOfAsync(connection, page.Path, ct), page.Path, page.Title);
             }
             case "form":

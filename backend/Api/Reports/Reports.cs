@@ -178,19 +178,21 @@ public static partial class Reports
         if (page is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Pod tym adresem nie ma strony, którą możesz zgłosić."); return; }
 
         var parts = new List<object>();
+        /* 2026-12-30 — a part for one group and its files (their names, too) are offered only to whoever sees them. */
+        var sees = await SeenOfAsync(connection, caller, slug!.Value, page.Path!, ctx.RequestAborted);
         await using (var cmd = new SqlCommand("""
             SELECT p.id, COALESCE(m.kind, p.kind) FROM app.slug_part p LEFT JOIN app.module m ON m.id = p.module_id
             WHERE p.slug_id = @slug ORDER BY p.position;
             SELECT id, name, content_type FROM app.page_image WHERE slug_id = @slug ORDER BY created_at;
             """, connection))
         {
-            cmd.Parameters.AddWithValue("@slug", slug!.Value);
+            cmd.Parameters.AddWithValue("@slug", slug.Value);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted))
-                parts.Add(new { itemKind = "part", itemId = Ids.ToText(reader.GetGuid(0)), kind = reader.GetString(1) });
+                if (sees.Part(reader.GetGuid(0))) parts.Add(new { itemKind = "part", itemId = Ids.ToText(reader.GetGuid(0)), kind = reader.GetString(1) });
             await reader.NextResultAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted))
-                parts.Add(new { itemKind = "file", itemId = Ids.ToText(reader.GetGuid(0)), kind = reader.GetString(2), name = reader.IsDBNull(1) ? null : reader.GetString(1) });
+                if (sees.File(reader.GetGuid(0))) parts.Add(new { itemKind = "file", itemId = Ids.ToText(reader.GetGuid(0)), kind = reader.GetString(2), name = reader.IsDBNull(1) ? null : reader.GetString(1) });
         }
 
         await ctx.Response.WriteAsJsonAsync(new { itemKind = "page", itemId = Ids.ToText(slug.Value), path = page.Path, title = page.Title, parts });

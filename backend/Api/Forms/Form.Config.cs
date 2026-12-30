@@ -344,6 +344,7 @@ public static partial class Form
 
             await save.ExecuteNonQueryAsync(ctx.RequestAborted);
         }
+        PageFiles.Forget();
 
         if (newPortal is not null)
         {

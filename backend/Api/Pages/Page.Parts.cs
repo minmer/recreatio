@@ -28,7 +28,7 @@ public static partial class Page
     /// ersten hinterherhinkt.
     /// </para>
     /// </summary>
-    private static async Task SavePartsAsync(HttpContext ctx, Db db, PartsRequest body)
+    private static async Task SavePartsAsync(HttpContext ctx, Db db, IConfiguration config, PartsRequest body)
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
@@ -213,7 +213,7 @@ public static partial class Page
         foreach (var some in guests.Chunk(500))
         {
             await using var cmd = new SqlCommand(
-                $"SELECT id, config FROM app.module WHERE config LIKE N'%page-image:%' AND id IN ({string.Join(", ", some.Select((_, i) => $"@m{i}"))});", connection);
+                $"SELECT id, config FROM app.module WHERE config LIKE N'%page-image_%' AND id IN ({string.Join(", ", some.Select((_, i) => $"@m{i}"))});", connection);
             for (var i = 0; i < some.Length; i++) cmd.Parameters.AddWithValue($"@m{i}", some[i].Key);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted)) written.AddRange(guests[reader.GetGuid(0)].Select((one) => (one, (string?)reader.GetString(1))));
@@ -485,7 +485,15 @@ public static partial class Page
 
         var mark = MarkOf(await PartRowsAsync(connection, slugId, ctx.RequestAborted, tx));
         await tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { path = wanted, parts = parts.Count, mark });
+
+        /*
+         * 2026-12-30 — a part that is only for a group from now on takes its files along, at once; one for everybody gives them to all. The editor
+         * gets the keys of what the page does not show to everybody: its pictures stay on the screen without loading the page again.
+         */
+        PageFiles.Forget();
+        var fileKeys = sealedPage ? null : await PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(slugId),
+            new PageFiles.Reader(PageFiles.ReaderKind.Account, who.Value.AccountId), [], ctx.RequestAborted, allOf: slugId, opened: slugId);
+        await ctx.Response.WriteAsJsonAsync(new { path = wanted, parts = parts.Count, mark, fileKeys });
 
         }
         catch (SqlException e) when (e.Number is 547 or 2601 or 2627)

@@ -682,6 +682,7 @@ public static partial class Page
             }
 
             await tx.CommitAsync(ctx.RequestAborted);
+            PageFiles.Forget();
         }
         catch
         {

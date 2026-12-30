@@ -190,6 +190,7 @@ public static class AreaEvent
                 return;
             }
         }
+        PageFiles.Forget();
 
         await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), mark = MarkJson(await Profiles.OfAsync(connection, id, ctx.RequestAborted)) });
     }

@@ -22,7 +22,7 @@ using Microsoft.Extensions.Logging;
 /// were removed. Rows with the prefix <c>zz-pfa</c>, files in a folder of their own that goes afterwards.
 /// </para>
 /// </summary>
-internal static class PageFileAccessChecks
+internal static partial class PageFileAccessChecks
 {
     private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. Enumerable.Range(0, 120).Select((i) => (byte)i)];
     private static readonly byte[] Film = [0, 0, 0, 0x20, (byte)'f', (byte)'t', (byte)'y', (byte)'p', .. Enumerable.Range(0, 400).Select((i) => (byte)i)];
@@ -46,6 +46,7 @@ internal static class PageFileAccessChecks
             await scenario.OpeningAsync();
             await scenario.WaitingAsync();
             await scenario.PartsAndMenusAsync();
+            await scenario.GroupOnlyAsync();
             await scenario.BlockedAsync();
             await scenario.ManyHoldersAsync();
             await scenario.SecretAsync();
@@ -104,7 +105,7 @@ internal static class PageFileAccessChecks
             && keys.TryGetProperty(Ids.ToText(file), out var key) ? key.GetString() : null;
     }
 
-    private sealed class Scenario(string connectionString, string folder, Action<bool, string> check) : IAsyncDisposable
+    private sealed partial class Scenario(string connectionString, string folder, Action<bool, string> check) : IAsyncDisposable
     {
         private static readonly byte[] Blob = [1, 2, 3, 4, 5, 6, 7, 8];
         private readonly DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -134,6 +135,7 @@ internal static class PageFileAccessChecks
             Slug.Map(app);
             Area.Map(app);
             AreaEvent.Map(app);
+            Reports.Map(app);
             await app.StartAsync();
             http.BaseAddress = new Uri(app.Urls.First());
         }
@@ -403,7 +405,8 @@ internal static class PageFileAccessChecks
             var made = await AskAsync($"/workspace/page-image/{closed.Path}?name=new.png", leader, HttpMethod.Post, Png);
             var madeId = Guid.Parse(made.Json.GetProperty("id").GetString()!);
             check(made.Status == 200 && await StatusAsync(madeId, made.Key(madeId)) == 200 && await StatusAsync(madeId) == 404, "editor: a new file comes with its key, and only so");
-            check((await AskAsync($"/workspace/page-image/{open.Path}?name=new.png", leader, HttpMethod.Post, Png)).Json.GetProperty("fileKeys").ValueKind == JsonValueKind.Null, "editor: none on a public page");
+            var fresh = await AskAsync($"/workspace/page-image/{open.Path}?name=new.png", leader, HttpMethod.Post, Png);
+            check(fresh.Key(Guid.Parse(fresh.Json.GetProperty("id").GetString()!)) is not null && fresh.Key(openFile) is null, "editor: on a public page only for what it does not show to everybody (yet)");
             await MayAsync(group, area, "admin");
             await ExecAsync("INSERT INTO app.area_profile (area_id, kind, image_id, card_area_id, card_epoch, card_sealed, created_at, updated_at) VALUES (@a, N'group', @i, @a, 1, @b, @now, @now);",
                 ("@a", area), ("@i", film), ("@b", Blob), ("@now", now));
@@ -643,6 +646,7 @@ internal static class PageFileAccessChecks
             var open = await PageAsync("wopen", group, null);
             var (file, picture) = (await FileOfAsync(limited.Id), await FileOfAsync(open.Id));
             await ShowsAsync(limited.Id, file);
+            await ShowsAsync(open.Id, picture);
             var key = (await AskAsync($"/page/{limited.Path}?keys=1", leader)).Key(file);
 
             PageFiles.Forget();
@@ -669,7 +673,7 @@ internal static class PageFileAccessChecks
                 await using var c = new SqlConnection(connectionString);
                 await c.OpenAsync();
                 c.StatisticsEnabled = true;
-                var files = await PageFiles.LookAsync(c, CancellationToken.None);
+                var files = (await PageFiles.LookAsync(c, CancellationToken.None)).Public;
                 return ((long)c.RetrieveStatistics()["ServerRoundtrips"]!, files);
             }
             var before = await LookAsync();

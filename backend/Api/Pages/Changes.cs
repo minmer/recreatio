@@ -316,6 +316,7 @@ public static class Changes
         }
         await write(tx);
         await tx.CommitAsync(ctx.RequestAborted);
+        PageFiles.Forget();   // what a page shows decides who gets its files: it holds at once
         return true;
     }
 

@@ -497,6 +497,7 @@ public static partial class Module
             }
 
             await tx.CommitAsync(ctx.RequestAborted);
+            PageFiles.Forget();   // the files it shows now
         }
         catch
         {
