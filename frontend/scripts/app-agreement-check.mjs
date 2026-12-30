@@ -147,6 +147,7 @@ async function visit({ holder = 'account', ids = ['id-1'], agreed = [], day = '2
       } else s.looked = (s.looked ?? 0) + 1;
       return json({ ready: true, holder: s.holder, ids: s.holder === null ? [] : s.ids, agreed: s.holder === 'link' ? [] : s.agreed });
     }
+    if (s.blocked) return json({ error: 'Nein.', verdict: s.blocked }, 403);
     if (method !== 'GET') s.sent.push(`${method} ${path}`);
     return json({ ok: true });
   };
@@ -181,6 +182,12 @@ assert.deepEqual([s.asked.length, s.told[0].path], [1, '/seat/tok-1/agreement'])
 await s.write('/seat/tok-2/chat/c1/messages');
 assert.equal(s.looked >= 2, true, 'another place is asked about by itself');
 ok('a place without an account: kept with the place');
+
+const verdict = /"(link-of-[a-z-]+)"/.exec(readFileSync(join(ROOT, '../backend/Api/Forms/Seat.Blocked.cs'), 'utf8'))?.[1];
+assert.ok(verdict, 'the word the service answers with');
+s.blocked = verdict;
+await assert.rejects(s.write('/seat/tok-1/chat/c1/messages'), (e) => { assert.match(e.message, /^This link belongs to a blocked account/); return true; });
+ok('a personal link of a blocked account: the refusal is said in the language of the app');
 
 s = await visit({ holder: 'link' });
 await s.write('/links/chat/c1/messages');
