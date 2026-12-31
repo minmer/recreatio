@@ -312,6 +312,7 @@ internal static partial class GroupEnterChecks
             await RefusedAsync("groups: behind: … nobody introduces themselves with it", () => IntroduceAsync(s.W, link), null, 404);
             var shown = await GetAsync($"/invite/{B(SHA256.HashData(link.Proof))}", null);
             check(shown.Json.GetProperty("account").GetBoolean() && shown.Json.GetProperty("entry").ValueKind == JsonValueKind.Null, "groups: behind: … and it says so");
+            check(shown.Body.Contains(T(s.W.Group)) && shown.Json.GetProperty("areas").EnumerateArray().All(a => a.GetProperty("name").GetString()!.Contains(" small")), $"groups: behind: … it names the small group and not where that goes ({shown.Body})");
             check((await GetAsync("/workspace/invites", s.W.Leader)).Json.GetProperty("invites").EnumerateArray().Single(i => i.GetProperty("invitationId").GetString() == T(link.Id)).GetProperty("account").GetBoolean(), "groups: behind: … also in the list of links");
             var later = await ActorAsync("later");
             var given = await RedeemAsync(later, link);
@@ -426,6 +427,7 @@ internal static partial class GroupEnterChecks
             var row = people.Single();
             check(row.GetProperty("group").GetBoolean() && Texts(row, "missing").Count == 0 && Texts(row, "maybe").Count == 0, $"groups: pages: in the protected part a group owes nothing that is asked of persons, and its members are not listed as participants ({row})");
             var members = await GetAsync($"/area/{l.W.Group}/entry/members", s.Second);
+            check(List(members.Json, "people").Single(p => p.GetProperty("group").GetBoolean()).GetProperty("people").GetInt32() == 2, "groups: pages: the name of a group says for how many of them it stands");
             check(List(members.Json, "people").Count(p => p.GetProperty("group").GetBoolean()) == 1 && await TotalAsync() == before + 2, $"groups: pages: the others see a group, and its two leaders are in the number, not its members ({before}, {members})");
         }
 

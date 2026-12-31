@@ -237,7 +237,8 @@ public static partial class Roles
     /// Klartext). 0091: auch über die Rollen, die sie hält — ein Link, der
     /// „Rada parafialna" gibt, gibt deren Bereiche.
     /// </summary>
-    internal static async Task<List<object>> AreasOfRoleAsync(SqlConnection connection, Guid roleId, CancellationToken ct)
+    /// <param name="without">Areas that are not named to whoever asks.</param>
+    internal static async Task<List<object>> AreasOfRoleAsync(SqlConnection connection, Guid roleId, CancellationToken ct, IReadOnlySet<Guid>? without = null)
     {
         var reach = (await Workspace.ClosureAsync(connection, [roleId], ct)).Select(r => r.Id).ToList();
         if (reach.Count == 0) return [];
@@ -266,6 +267,7 @@ public static partial class Roles
         var list = new List<object>();
         foreach (var a in areas)
         {
+            if (without?.Contains(a.Key) == true) continue;
             list.Add(new
             {
                 areaId = Ids.ToText(a.Key), name = a.Value.Name, capability = a.Value.Capability,
@@ -417,6 +419,7 @@ public static partial class Roles
         /* 0170: the group whose questions come first (#/moje/<id>/wejscie). A link from before opens the group as it did; into an account it leads through them too. */
         var asks = await EntryGate.AskingAsync(connection, null, r.Role, soon: true, ctx.RequestAborted);
         var closed = await Entry.LinksThatAskAsync(connection, [r.Id], ctx.RequestAborted) is { Count: > 0 };
+        var held = await HeldRoleIdsAsync(connection, r.Role, ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new
         {
             invitationId = Ids.ToText(r.Id),
@@ -430,8 +433,8 @@ public static partial class Roles
             sealedRoleKey = Base64Url.Encode(r.Sealed),
             aim = r.Aim,
             learns = await Library.LearnsWithAsync(connection, r.Role, r.Aim, ctx.RequestAborted),
-            areas = await AreasOfRoleAsync(connection, r.Role, ctx.RequestAborted),
-            roles = await HeldRoleIdsAsync(connection, r.Role, ctx.RequestAborted),
+            areas = await AreasOfRoleAsync(connection, r.Role, ctx.RequestAborted, await Entry.WhereTheyAreAsync(connection, [.. held.Select(Guid.Parse)], ctx.RequestAborted)),
+            roles = held,
             /* It opens nothing by itself, and nobody asks anything: it is for somebody with an account (EntryGate.NeedAccountAsync). */
             account = closed && asks.Count == 0,
             entry = asks.Count == 0 ? null : new

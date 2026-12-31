@@ -15,7 +15,7 @@ import type { Caller } from '../caller';
 
 interface MemberRow {
   readonly registrationId: string | null; readonly seatId: string | null; readonly roleId: string | null;
-  readonly me: boolean; readonly agreed: boolean; readonly leads: boolean; readonly group?: boolean;
+  readonly me: boolean; readonly agreed: boolean; readonly leads: boolean; readonly group?: boolean; readonly people?: number | null;
   readonly nameSealed: string | null; readonly nameEpoch: number | null; readonly shownSealed: string | null; readonly shownEpoch: number | null;
 }
 
@@ -30,6 +30,8 @@ export interface SeenMember {
   readonly leads: boolean;
   /** Not a person but a whole group that belongs here (`GroupsPage`). */
   readonly group: boolean;
+  /** Of a group: how many of the people that are counted it stands for. */
+  readonly people: number;
   readonly shown: readonly ShownAnswer[];
 }
 
@@ -68,7 +70,7 @@ export async function entryMembers(caller: Caller): Promise<{ readonly people: r
     const key = p.shownEpoch === null ? undefined : keys.get(p.shownEpoch);
     const text = p.shownSealed === null || p.registrationId === null || key === undefined ? null
       : await openText(key, shownAad(p.registrationId), fromBase64Url(p.shownSealed)).catch(() => null);
-    return { key: (p.roleId ?? p.seatId ?? '').toLowerCase(), name, me: p.me, leads: p.leads, group: p.group === true, shown: text === null ? [] : readShown(text) };
+    return { key: (p.roleId ?? p.seatId ?? '').toLowerCase(), name, me: p.me, leads: p.leads, group: p.group === true, people: p.group === true ? p.people ?? 0 : 1, shown: text === null ? [] : readShown(text) };
   }));
   return { people, total: found.total };
 }

@@ -689,6 +689,27 @@ public static partial class Entry
     }
 
     /// <summary>
+    /// Where groups are with one of these roles: those areas and their parts. Whoever only holds a link that would make them lead one of these
+    /// groups is not told where it goes; it stands at its entrance once they are in it.
+    /// </summary>
+    internal static async Task<HashSet<Guid>> WhereTheyAreAsync(SqlConnection connection, IReadOnlyCollection<Guid> roles, CancellationToken ct)
+    {
+        var there = new HashSet<Guid>();
+        if (roles.Count == 0 || !await Schema.EntriesAsync(connection, ct)) return there;
+        await using (var cmd = new SqlCommand($"""
+            SELECT area_id FROM app.group_person
+             WHERE role_id IN ({string.Join(", ", roles.Select((_, i) => $"@r{i}"))}) AND group_id IS NOT NULL AND through_id IS NULL AND ended_at IS NULL;
+            """, connection))
+        {
+            foreach (var (role, i) in roles.Select((r, i) => (r, i))) cmd.Parameters.AddWithValue($"@r{i}", role);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) there.Add(reader.GetGuid(0));
+        }
+        foreach (var group in there.ToList()) there.UnionWith((await PartsAsync(connection, group, ct)).Select(p => p.AreaId));
+        return there;
+    }
+
+    /// <summary>
     /// What members of groups have sent, each with the entry of their group, and the groups that went out lately. How many members a group has
     /// is not known here and not said: only who sent something.
     /// </summary>

@@ -77,6 +77,7 @@ public static partial class Entry
     internal static async Task<object> MembersOfAsync(SqlConnection connection, Guid group, IReadOnlyCollection<Guid> self, CancellationToken ct)
     {
         var leading = await EntryGate.LeadingAsync(connection, group, ct);
+        var groups = await LeadingHereAsync(connection, group, ct);
         var people = new List<object>();
         var named = new HashSet<Guid>();
         await using (var cmd = new SqlCommand("""
@@ -101,8 +102,8 @@ public static partial class Entry
                 {
                     /* The numbers are part of the labels the seals are bound to; they open nothing (GroupEnterChecks, the matrix). */
                     registrationId = Ids.ToText(reader.GetGuid(0)), seatId = role is null ? Ids.ToText(seat) : null, roleId = role is { } r ? Ids.ToText(r) : null, me, agreed,
-                    /* The name of a whole group: not one of the people that are counted. */
-                    @group = reader.GetInt32(8) == 1,
+                    /* The name of a whole group: not one of the people that are counted, and how many of them it stands for. */
+                    @group = reader.GetInt32(8) == 1, people = reader.GetInt32(8) == 1 && role is { } g && groups.TryGetValue(g, out var many) ? many : (int?)null,
                     leads = role is { } w && leading.Contains(w),
                     nameSealed = agreed && !reader.IsDBNull(6) ? Base64Url.Encode((byte[])reader[6]) : null, nameEpoch = agreed && !reader.IsDBNull(7) ? reader.GetInt32(7) : (int?)null,
                     shownSealed = agreed && !reader.IsDBNull(5) ? Base64Url.Encode((byte[])reader[5]) : null, shownEpoch = agreed && !reader.IsDBNull(4) ? reader.GetInt32(4) : (int?)null
@@ -123,7 +124,7 @@ public static partial class Entry
                 if (named.Contains(role) || !leading.Contains(role)) continue;
                 people.Add(new
                 {
-                    registrationId = (string?)null, seatId = (string?)null, roleId = Ids.ToText(role), me = self.Contains(role), agreed = true, @group = false, leads = true,
+                    registrationId = (string?)null, seatId = (string?)null, roleId = Ids.ToText(role), me = self.Contains(role), agreed = true, @group = false, people = (int?)null, leads = true,
                     nameSealed = Base64Url.Encode((byte[])reader[1]), nameEpoch = (int?)reader.GetInt32(2), shownSealed = (string?)null, shownEpoch = (int?)null
                 });
             }

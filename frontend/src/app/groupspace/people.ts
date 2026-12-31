@@ -191,21 +191,21 @@ async function agreedOf(caller: Caller, doc: GroupDoc, lang: string): Promise<Gr
 
   const had = caller.kind !== 'seat' && seesNames(caller) ? await namesOf(caller, doc, lang) : null;
   const people = new Map((had?.people ?? []).map((p) => [p.key.toLowerCase(), p]));
-  let nameless = 0, groups = 0;
+  let nameless = 0, inGroups = 0;
   for (const one of seen.people) {
     const was = people.get(one.key);
     /* Oneself by the name this browser knows, also without a yes: it is only on this screen. */
     const own = !one.me ? null : caller.kind === 'seat' ? caller.name : caller.kind === 'account' ? caller.me.names.get(caller.me.roles.find((r) => r.id.toLowerCase() === one.key)?.id ?? '') ?? null : null;
     const name = one.name ?? was?.name ?? own;
     if (name === null) { nameless += 1; continue; }
-    /* A whole group stands here with its name; its people are in the number. */
-    if (one.group) groups += 1;
+    /* A whole group stands here with its name, for all who lead it. */
+    if (one.group) inGroups += one.people - 1;
     people.set(one.key, {
       key: one.key, name, word: was?.word ?? (one.me ? myWords(caller, doc, lang).join(', ') || null : null), leads: one.leads || was?.leads === true, me: one.me || was?.me === true,
       ...(one.shown.length === 0 ? {} : { shown: one.shown })
     });
   }
-  const others = Math.max(nameless, seen.total - (people.size - groups));
+  const others = Math.max(nameless, seen.total - people.size - inGroups);
   return {
     people: [...people.values()].sort(byName(lang)), agreed: true,
     ...(had !== null ? { unnamed: others, counts: [] } : { unnamed: 0, counts: others === 0 ? [] : [{ word: null, count: others }] })
