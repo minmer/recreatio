@@ -4,7 +4,7 @@
   "nothing": "This group asks for nothing.",
   "back": "Back to the group",
   "noDescription": "This group has not written down what it asks for.",
-  "offline": "No connection. Nothing was sent.",
+  "offline": "No connection. Try again when you are online.",
   "failed": "That did not work. Try again in a moment.",
   "part": {
     "person": "personal data",

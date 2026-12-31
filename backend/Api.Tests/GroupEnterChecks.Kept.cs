@@ -268,6 +268,8 @@ internal static partial class GroupEnterChecks
         private async Task StampedAsync()
         {
             var w = await WorldAsync(new Kind("stamped", Asking: "ask"));
+            /* Nobody takes part yet, also none of those who help: the first one who does is the one that must not matter. */
+            await ExecAsync("UPDATE app.role_edge SET revoked_at = @now WHERE to_role_id = @r;", ("@r", w.Animators.Id), ("@now", DateTimeOffset.UtcNow));
             var first = (await LookAsync(w)).Stamp;
             var x = await ActorAsync("stamped");
             var coming = await ComingAsync(w, x);

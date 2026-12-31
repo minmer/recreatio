@@ -4,7 +4,7 @@
   "nothing": "Ta grupa o nic nie pyta.",
   "back": "Wróć do grupy",
   "noDescription": "Ta grupa jeszcze nie napisała, o co pyta.",
-  "offline": "Brak połączenia. Nic nie zostało wysłane.",
+  "offline": "Brak połączenia. Spróbuj ponownie, gdy znów będziesz online.",
   "failed": "To się nie udało. Spróbuj za chwilę jeszcze raz.",
   "part": {
     "person": "dane osobowe",
