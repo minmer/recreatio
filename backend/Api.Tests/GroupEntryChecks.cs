@@ -1058,6 +1058,8 @@ internal static class GroupEntryChecks
             var full = await StateAsync();
             check(full.Contains("page_file_place.") && full.Contains("ck_report_reason") && full.Contains("invitation.asks_at"), "taken back: the step is there");
             await RunAsync("DELETE FROM app.contact_rule; DELETE FROM app.group_entry; DELETE FROM app.group_part; DELETE FROM app.report WHERE item_kind IN (N'person', N'seat') OR reason = N'danger';");
+            /* Whole groups that another check left inside another group stop it as well. */
+            await RunAsync("UPDATE app.group_person SET ended_at = @now WHERE group_id IS NOT NULL AND ended_at IS NULL;");
             foreach (var (what, make, undo) in new[]
                      {
                          ("a rule between two people", "INSERT INTO app.contact_rule (id, account_id, against_account_id, created_at) SELECT TOP 1 NEWID(), id, NEWID(), @now FROM app.account;", "DELETE FROM app.contact_rule;"),
