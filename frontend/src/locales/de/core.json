@@ -258,8 +258,10 @@
     "gives": "Dieses Formular gehört zum Beitritt einer Gruppe. Wer beitritt, bekommt nur, was die Gruppe dort sagt, nichts aus dem Formular.",
     "oldLink": "Zu dieser Rolle führt ein Link, der nichts fragt. Zieh ihn zuerst zurück und mach einen neuen.",
     "behindGroup": "Mit dieser Rolle ist eine Gruppe in einer anderen. Gib sie nur einer Person mit Konto, keiner anderen Rolle und keinem Link ohne Konto.",
-    "groupInPart": "Mit dieser Rolle ist eine ganze Gruppe in einer anderen. Einen geschützten Teil kann sie dort nicht lesen; gib dieses Recht nur einer Person.",
-    "adminOnly": "Diese Gruppe stellt zuerst ein paar Fragen. Ohne sie kann nur ein Administrator der Gruppe jemanden hereinlassen."
+    "adminOnly": "Diese Gruppe stellt zuerst ein paar Fragen. Ohne sie kann nur ein Administrator der Gruppe jemanden hereinlassen.",
+    "tied": "Das Gespräch dieser Gruppe lesen nur Menschen, die eingetreten sind. Ein Formular kann es deshalb niemandem öffnen. Für Fragen an die Leitung gibt es „Schreib uns“.",
+    "partStays": "Diese Rolle öffnet einen geschützten Teil der Gruppe. Man kann sie einer Person geben, aber keiner anderen Rolle oder Gruppe.",
+    "nameInside": "Du zeigst deinen Namen in dieser Gruppe nicht, aber diese Nachricht hätte ihn mitgenommen. Öffne das Gespräch neu und schick sie noch einmal."
   },
   "json": {
     "invalid": "Ungültiges JSON."

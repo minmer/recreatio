@@ -49,11 +49,14 @@ export function readShown(text: string): ShownAnswer[] {
   } catch { return []; }
 }
 
-/** `null`: the group has no description, or the service is from before. `total`: everybody who belongs to it, named or not. */
-export async function entryMembers(caller: Caller): Promise<{ readonly people: readonly SeenMember[]; readonly total: number } | null> {
+/**
+ * `null`: the group has no description, or the service is from before. `total`: everybody who belongs to it, named or not. `leadersNamed`:
+ * everybody who leads it wrote their name down; `nameFor`: the person of this account who leads it and has not.
+ */
+export async function entryMembers(caller: Caller): Promise<{ readonly people: readonly SeenMember[]; readonly total: number; readonly leadersNamed: boolean; readonly nameFor: string | null } | null> {
   const { areaId } = caller;
   const path = caller.kind === 'seat' ? `/seat/${encodeURIComponent(caller.token)}/entry/${encodeURIComponent(areaId)}/members` : `/area/${encodeURIComponent(areaId)}/entry/members`;
-  let found: { readonly people: readonly MemberRow[]; readonly total: number };
+  let found: { readonly people: readonly MemberRow[]; readonly total: number; readonly leadersNamed: boolean; readonly nameFor: string | null };
   try { found = await call(path); } catch (e) { if (isNo(e)) return null; throw e; }
 
   const epochs = new Set(found.people.flatMap((p) => [p.nameEpoch, p.shownEpoch]).filter((e): e is number => e !== null));
@@ -72,5 +75,5 @@ export async function entryMembers(caller: Caller): Promise<{ readonly people: r
       : await openText(key, shownAad(p.registrationId), fromBase64Url(p.shownSealed)).catch(() => null);
     return { key: (p.roleId ?? p.seatId ?? '').toLowerCase(), name, me: p.me, leads: p.leads, group: p.group === true, people: p.group === true ? p.people ?? 0 : 1, shown: text === null ? [] : readShown(text) };
   }));
-  return { people, total: found.total };
+  return { people, total: found.total, leadersNamed: found.leadersNamed, nameFor: found.nameFor };
 }

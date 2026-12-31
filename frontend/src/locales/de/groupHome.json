@@ -105,7 +105,8 @@
     "notAgreed": {
       "one": "{count} weitere Person ist in der Gruppe, hier ohne Namen.",
       "other": "{count} weitere Personen sind in der Gruppe, hier ohne Namen."
-    }
+    },
+    "numbersAllowed": "Du siehst die Namen von allen, die es erlaubt haben."
   },
   "rest": {
     "pages": "Seiten",

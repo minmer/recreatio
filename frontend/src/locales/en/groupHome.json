@@ -105,7 +105,8 @@
     "notAgreed": {
       "one": "{count} more person is in the group without a name here.",
       "other": "{count} more people are in the group without a name here."
-    }
+    },
+    "numbersAllowed": "You see the names of those who allowed it."
   },
   "rest": {
     "pages": "Pages",

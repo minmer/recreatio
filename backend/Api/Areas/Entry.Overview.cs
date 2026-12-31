@@ -52,8 +52,8 @@ public static partial class Entry
     }
 
     /// <summary>
-    /// SQL: the roles one gets by entering the group — the ones its newest description gives (<c>@e0</c> …), and each role that itself only
-    /// reads the group. The second also holds for a group that has no description yet, and for whoever entered by an earlier one. A person or
+    /// SQL: the roles one gets by entering the group — the ones its descriptions give or gave (<c>@e0</c> …), and each role that itself only
+    /// reads the group. The second also holds for a group that has no description yet. A person or
     /// an account is never such a role: whoever was given the right to read themselves and leads through a role does lead.
     /// </summary>
     private static string EntryRoles(int given) => $"""
@@ -113,7 +113,17 @@ public static partial class Entry
                     OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = ar.access_id AND g.part_id = ar.module_id
                                   AND g.withdrawn_at IS NULL AND g.is_hidden = 0)
                 UNION
-                SELECT g.area_id, N'r', g.access_id FROM app.access_grant g WHERE g.area_id IN ({areas})) x
+                SELECT g.area_id, N'r', g.access_id FROM app.access_grant g WHERE g.area_id IN ({areas})
+                UNION
+                /* c: only the conversation of the group. By a form tied to it, or because their own data lie in the group since before. */
+                SELECT c.area_id, N'c', g.access_id
+                  FROM app.chat c JOIN app.audience_form f ON f.subject_kind = N'chat' AND f.subject_id = c.id
+                  JOIN app.registration g ON g.part_id = f.module_id AND g.access_id IS NOT NULL AND g.withdrawn_at IS NULL AND g.is_hidden = 0
+                 WHERE c.kind IN (N'area', N'channel') AND c.area_id IN ({areas})
+                UNION
+                SELECT h.area_id, N'c', h.id FROM app.access h
+                 WHERE h.area_id IN ({areas}) AND {Audience.AtHome("h", "h.area_id")}
+                   AND EXISTS (SELECT 1 FROM app.chat c WHERE c.area_id = h.area_id AND c.kind IN (N'area', N'channel'))) x
           JOIN app.access s ON s.id = x.access_id
          WHERE {Audience.LiveSeat("s")};
 
@@ -166,7 +176,7 @@ public static partial class Entry
         SqlConnection connection, Guid group, IReadOnlyList<PartRow> parts, DateTimeOffset now, CancellationToken ct, SqlTransaction? tx = null)
     {
         var areas = parts.Select(p => p.AreaId).Prepend(group).ToList();
-        var given = (await NewestAsync(connection, group, ct, tx))?.Roles ?? [];
+        var given = await NamedRolesAsync(connection, group, ct, tx);
         await using var cmd = new SqlCommand(Work(string.Join(", ", areas.Select((_, i) => $"@a{i}")), given.Count), connection, tx) { CommandTimeout = 60 };
         for (var i = 0; i < areas.Count; i++) cmd.Parameters.AddWithValue($"@a{i}", areas[i]);
         for (var i = 0; i < given.Count; i++) cmd.Parameters.AddWithValue($"@e{i}", given[i]);
@@ -204,7 +214,8 @@ public static partial class Entry
         return areas.Select(area =>
         {
             int administrators = 0, leaders = 0, members = 0, others = 0;
-            foreach (var who in Of(area, 'r'))
+            /* Whoever reads only the conversation does not belong to the group: one of the others. */
+            foreach (var who in Of(area, 'r').Union(Of(area, 'c')))
             {
                 if (admins.Contains(who)) administrators++;
                 else if (leads.Contains(who)) leaders++;

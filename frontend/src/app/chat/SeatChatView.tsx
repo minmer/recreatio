@@ -493,7 +493,7 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
   const saveEdit = async (text: string) => {
     if (editing === null || identity === null) return;
     const { message, opened } = editing;
-    const done = await editSeatMessage(token, seatId, message.messageId, keys, identity, text, opened.name, (message.version ?? 1) + 1, opened);
+    const done = await editSeatMessage(token, seatId, chat.row.chatId, message.messageId, keys, identity, text, opened.name, (message.version ?? 1) + 1, opened);
     setShown((was) => withEdit(was ?? [], message.messageId, done, text));
     setEditing(null);
   };

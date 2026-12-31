@@ -167,7 +167,8 @@ public static partial class Entry
 
     /// <summary>
     /// What still leads into the group past its questions, so that whoever describes it sees it beforehand and can end it: forms that give a
-    /// role of the group or make small groups (of the form that is to ask the questions: any role), and links that were sent out before.
+    /// role of the group or make small groups (of the form that is to ask the questions: any role), forms that open its conversation to whoever
+    /// filled them in, and links that were sent out before.
     /// </summary>
     private static async Task<object> PastAsync(SqlConnection connection, Caller mine, Guid group, Guid? asked, CancellationToken ct)
     {
@@ -225,7 +226,10 @@ public static partial class Entry
                 /* What it may go on giving: roles that lead elsewhere. The form that asks the questions gives none at all. */
                 keeps = form.Where(f => form.Key.Form != asked && !f.Leads).Select(f => Ids.ToText(f.Role))
             });
-        return new { forms = found, small = small.Select(s => new { areaId = Ids.ToText(s.Area), used = s.Used }), links };
+        var ties = new List<object>();
+        foreach (var tie in await TiesAsync(connection, null, group, ct))
+            ties.Add(new { chatId = Ids.ToText(tie.Chat), formId = Ids.ToText(tie.Form), mayEnd = await Area.MayAsync(connection, mine, tie.Area, Audience.DetachNeeds, ct) });
+        return new { forms = found, small = small.Select(s => new { areaId = Ids.ToText(s.Area), used = s.Used }), links, ties };
     }
 
     /* -- What is not needed any more -------------------------------------------- */

@@ -82,6 +82,16 @@ public static class Audience
         + $"AND ({a}.verify_hash IS NULL OR {a}.verified_at IS NOT NULL)";
 
     /// <summary>
+    /// SQL: this place belongs to the group <paramref name="area"/> because its own data lie there. 0170: not in a group that describes how one
+    /// enters it: whoever filled in one of its forms after the first description did not enter. Those from before stay. And never in a protected
+    /// part: the answers of everybody who entered lie there, and each of them reads only their own.
+    /// </summary>
+    internal static string AtHome(string seat, string area) => $"({seat}.area_id = {area}" + (!Schema.EntriesKnown ? ")" : $"""
+         AND NOT EXISTS (SELECT 1 FROM app.group_part hp WHERE hp.area_id = {seat}.area_id)
+         AND NOT EXISTS (SELECT 1 FROM app.group_entry_version hv WHERE hv.area_id = {seat}.area_id AND hv.version = 1 AND hv.made_at <= {seat}.created_at))
+        """);
+
+    /// <summary>
     /// SEINE MENSCHEN — ob der Platz <paramref name="seat"/> (ein Alias auf
     /// app.access) zu den Menschen eines Dings gehört: als SQL über die
     /// Ausdrücke für dessen Kennung und Bereich. Ob der Platz lebt, fragt der
@@ -100,9 +110,12 @@ public static class Audience
          * Regel seines virtuellen Bereichs ihn hineinlässt — sonst gibt es die
          * Hülle nicht (der Dienst legt sie nur dann an und nimmt sie bei
          * „nie widzi" zurück). Eine alte Tabelle, keine neue: gilt auch vor 0120.
+         *
+         * 0170 — in a conversation the own place counts only as AtHome says. At "write to us" (module) it goes on counting: there somebody
+         * reads nothing but the conversation with themselves.
          */
         return $"""
-            ({seat}.area_id = {areaId} OR EXISTS (
+            ({(kind == "chat" ? AtHome(seat, areaId) : $"{seat}.area_id = {areaId}")} OR EXISTS (
                 SELECT 1 FROM app.audience_form af
                 JOIN app.registration ar ON ar.part_id = af.module_id
                 WHERE af.subject_kind = N'{kind}' AND af.subject_id = {subjectId} AND ar.access_id = {seat}.id
@@ -385,9 +398,30 @@ public static class Audience
 
         var by = Guid.TryParse(body.ByRoleId, out var wanted) && leading.Contains(wanted) ? wanted : leading[0];
 
+        var (tied, rule) = await AttachOfAsync(connection, who.Value.AccountId, kind, id, areaId.Value, moduleId, by, ctx.RequestAborted);
+        if (tied is not null) { await tied.WriteAsync(ctx); return; }
+        if (await ContactRules.RefusedAsync(ctx, rule)) return;
+
+        await ctx.Response.WriteAsJsonAsync(new { kind, id = Ids.ToText(id), moduleId = Ids.ToText(moduleId), linked = true, changed = true });
+    }
+
+    /// <summary>
+    /// The row itself, after the rights were looked at — for the checks too. 0170: whoever filled in the form would read a conversation of a group
+    /// that says how one enters it, or of one of its protected parts, without having entered: refused. "Write to us" is something else.
+    /// </summary>
+    internal static async Task<(Entry.Refusal? Tied, ContactRules.Standing Rule)> AttachOfAsync(
+        SqlConnection connection, Guid account, string kind, Guid id, Guid area, Guid moduleId, Guid by, CancellationToken ct)
+    {
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        /* The lock first: nobody publishes a description in between. */
+        if (kind == "chat" && await EntryGate.LockAsync(connection, tx, ct, always: true) && await Entry.TiedRefusalAsync(connection, tx, area, ct) is { } tied)
+        {
+            await tx.RollbackAsync(ct);
+            return (tied, default);
+        }
+
         /* 0170 — a form brings its people into the conversation: not when that makes it one with a single person a rule stands with. */
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
-        var before = kind == "chat" ? await ContactRules.NewChatAsync(connection, tx, id, areaId.Value, who.Value.AccountId, ctx.RequestAborted) : default;
+        var before = kind == "chat" ? await ContactRules.NewChatAsync(connection, tx, id, area, account, ct) : default;
         await using (var add = new SqlCommand("""
             IF NOT EXISTS (SELECT 1 FROM app.audience_form WHERE subject_kind = @kind AND subject_id = @id AND module_id = @module)
                 INSERT INTO app.audience_form (subject_kind, subject_id, module_id, added_by_role_id, added_at)
@@ -402,18 +436,16 @@ public static class Audience
 
             try
             {
-                await add.ExecuteNonQueryAsync(ctx.RequestAborted);
-                if (kind == "chat" && !before.Any && await ContactRules.RefusedAsync(ctx,
-                        await ContactRules.NewChatAsync(connection, tx, id, areaId.Value, who.Value.AccountId, ctx.RequestAborted))) return;
-                await tx.CommitAsync(ctx.RequestAborted);
+                await add.ExecuteNonQueryAsync(ct);
+                if (kind == "chat" && !before.Any && await ContactRules.NewChatAsync(connection, tx, id, area, account, ct) is { Any: true } rule) return (null, rule);
+                await tx.CommitAsync(ct);
             }
             catch (SqlException e) when (e.Number is 2601 or 2627)
             {
                 // Ein zweites Fenster war schneller — dran ist es so oder so.
             }
         }
-
-        await ctx.Response.WriteAsJsonAsync(new { kind, id = Ids.ToText(id), moduleId = Ids.ToText(moduleId), linked = true, changed = true });
+        return (null, default);
     }
 
     private static Task Fail(HttpContext ctx, int status, string message)

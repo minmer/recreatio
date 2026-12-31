@@ -325,6 +325,55 @@ public static partial class Entry
     }
 
     /// <summary>
+    /// A QUESTION THAT WAS PUBLISHED KEEPS ITS MEANING: the answers to it were given to these words, and what the others see stands under them. So
+    /// the words of a question, and those of a consent, are only corrected, never exchanged: whoever publishes says so (<paramref name="confirmed"/>),
+    /// the change is small (<see cref="Correction"/>), and everybody is told the new wording. Anything else is a new question (<c>replaces</c>).
+    /// </summary>
+    internal static Refusal? Rewords(Doc next, IReadOnlyList<Doc> before, IReadOnlySet<Guid> confirmed)
+    {
+        foreach (var entry in next.Entries)
+        {
+            if (before.LastOrDefault(d => d.Entries.Any(e => e.Id == entry.Id))?.Entries.First(e => e.Id == entry.Id) is not { } last) continue;
+            var words = new List<(string Old, string New)> { (last.Label, entry.Label) };
+            if (last.Kind == "consent") words.Add((last.Help ?? "", entry.Help ?? ""));
+            words.RemoveAll(w => w.Old == w.New);
+            if (words.Count == 0) continue;
+            if (words.Any(w => !Correction(w.Old, w.New)))
+                return new("meaning", $"Pytanie „{last.Label}” zostało już opublikowane i zachowuje swoje znaczenie. Zamiast zmieniać jego słowa, dodaj nowe pytanie, które je zastępuje.");
+            if (!confirmed.Contains(entry.Id))
+                return new("reworded", $"Zmieniły się słowa pytania „{last.Label}”. Jeśli to tylko poprawka pisowni, potwierdź to — wszyscy zobaczą nowe brzmienie.");
+        }
+        return null;
+    }
+
+    /// <summary>Few enough letters are different for it to be a correction: three, or a quarter of the text, at most twelve.</summary>
+    internal static bool Correction(string before, string now)
+    {
+        var most = Math.Clamp(Math.Min(before.Length, now.Length) / 4, 3, 12);
+        if (Math.Abs(before.Length - now.Length) > most) return false;
+        var row = Enumerable.Range(0, now.Length + 1).ToArray();
+        for (var i = 1; i <= before.Length; i++)
+        {
+            var (corner, least) = (row[0], row[0] = i);
+            for (var j = 1; j <= now.Length; j++)
+            {
+                var here = Math.Min(Math.Min(row[j], row[j - 1]) + 1, corner + (before[i - 1] == now[j - 1] ? 0 : 1));
+                (corner, row[j]) = (row[j], here);
+                least = Math.Min(least, here);
+            }
+            if (least > most) return false;
+        }
+        return row[now.Length] <= most;
+    }
+
+    /// <summary>
+    /// The roles one gets by entering, of every version there was. Whoever came by an earlier one goes on taking part with the role they got: that
+    /// a newer description gives another one makes nobody lead the group.
+    /// </summary>
+    internal static async Task<IReadOnlyList<Guid>> NamedRolesAsync(SqlConnection connection, Guid group, CancellationToken ct, SqlTransaction? tx = null) =>
+        [.. (await VersionsAsync(connection, group, ct, tx)).SelectMany(v => Stored(v.Doc).Roles).Distinct()];
+
+    /// <summary>
     /// DOES THIS DESCRIPTION LEAD ANSWERS THAT WERE ALREADY GIVEN TO MORE PEOPLE? A question that was asked before keeps its part, and a part
     /// keeps its readers or loses some. Whatever shall reach more people is a new question (<c>replaces</c>) in a new part: then each person
     /// decides. <c>null</c>: it does not.
@@ -350,8 +399,11 @@ public static partial class Entry
 
     /* -- Publishing --------------------------------------------------------- */
 
-    /// <summary><paramref name="Base"/>: the version the browser started from; 0 for the first one.</summary>
-    public sealed record PublishRequest(int Base, JsonElement Doc);
+    /// <summary>
+    /// <paramref name="Base"/>: the version the browser started from; 0 for the first one. <paramref name="Reworded"/>: the published questions
+    /// in whose words only the spelling was corrected (<see cref="Rewords"/>).
+    /// </summary>
+    public sealed record PublishRequest(int Base, JsonElement Doc, IReadOnlyList<string>? Reworded = null);
 
     internal sealed record Published(int Status, string? Code, string? Error, int Version, bool Changed);
 
@@ -410,13 +462,13 @@ public static partial class Entry
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
         /* Whoever is just coming in without questions is in before this, or is asked. */
         await EntryGate.LockAsync(connection, tx, ct, always: true);
-        var result = await PublishUnderLockAsync(connection, tx, group, by, body.Base, doc, ct);
+        var result = await PublishUnderLockAsync(connection, tx, group, by, body.Base, doc, (body.Reworded ?? []).Select(r => Guid.TryParse(r, out var one) ? one : Guid.Empty).ToHashSet(), ct);
         if (result.Error is null) await tx.CommitAsync(ct); else await tx.RollbackAsync(ct);
         return result;
     }
 
     private static async Task<Published> PublishUnderLockAsync(
-        SqlConnection connection, SqlTransaction tx, Guid group, Guid by, int from, Doc doc, CancellationToken ct)
+        SqlConnection connection, SqlTransaction tx, Guid group, Guid by, int from, Doc doc, IReadOnlySet<Guid> reworded, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
         if (await StateAsync(connection, group, ct, tx, alone: true) is not { } state || state.FormId is not { } form)
@@ -442,6 +494,8 @@ public static partial class Entry
                 return No(StatusCodes.Status409Conflict,
                     "Kto wypełni formularz tej grupy, czyta ją dziś od razu. Najpierw ustaw w ustawieniach grupy, że widzi tylko swoje.", "seats");
         }
+
+        if ((await TiesAsync(connection, tx, group, ct)).Count > 0) return No(StatusCodes.Status409Conflict, TiedForms, "tied");
 
         /* A form that gives a role or makes a small group for each person gives more than the description says. */
         if (await FormGivesAsync(connection, tx, form, ct))
@@ -473,6 +527,8 @@ public static partial class Entry
         if (entries.Any(e => e.Replaces is { } old && (old == e.Id || before.All(b => b.Read.Entries.All(x => x.Id != old)))))
             return No(StatusCodes.Status409Conflict, "Nowe pytanie zastępuje takie, którego nigdy nie było.", "fields");
 
+        if (Rewords(doc, [.. before.Select(b => b.Read)], reworded) is { } other) return No(StatusCodes.Status409Conflict, other.Error, other.Code);
+
         /* Nothing new: nobody is asked a second time about the same words. */
         var text = Text(doc);
         if (Encoding.UTF8.GetByteCount(text) > MaxDocBytes) return No(StatusCodes.Status400BadRequest, "Ten opis jest za długi.");
@@ -490,6 +546,31 @@ public static partial class Entry
         await cmd.ExecuteNonQueryAsync(ct);
         if (before.Count > 0) await HideLessShownAsync(connection, tx, group, before[^1].Read, doc, ct);
         return new Published(StatusCodes.Status200OK, null, null, state.Version + 1, true);
+    }
+
+    /* -- A form tied to a conversation (app.audience_form) -- */
+
+    internal static readonly Refusal Tied = new("tied",
+        "Rozmowę tej grupy czytają tylko ci, którzy weszli do grupy — formularz nie może jej nikomu otworzyć. Kto chce napisać do prowadzących, robi to przez „Napisz do nas”.");
+    private const string TiedForms = "Kto wypełnił jeden z formularzy, czyta rozmowę tej grupy, choć do niej nie wszedł. Najpierw odłącz te formularze od rozmowy.";
+
+    /// <summary>May a form be tied to a conversation of this group? Not if the group describes how one enters it, and never in a protected part.</summary>
+    internal static async Task<Refusal?> TiedRefusalAsync(SqlConnection connection, SqlTransaction tx, Guid area, CancellationToken ct) =>
+        await PartOfAsync(connection, area, ct, tx) is not null || await DescribedAsync(connection, area, ct, tx) ? Tied : null;
+
+    /// <summary>The forms that open a conversation of the group or of one of its parts to whoever filled them in.</summary>
+    internal static async Task<List<(Guid Chat, Guid Area, Guid Form)>> TiesAsync(SqlConnection connection, SqlTransaction? tx, Guid group, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT c.id, c.area_id, f.module_id FROM app.chat c JOIN app.audience_form f ON f.subject_kind = N'chat' AND f.subject_id = c.id
+             WHERE c.kind IN (N'area', N'channel') AND (c.area_id = @group OR c.area_id IN (SELECT area_id FROM app.group_part WHERE group_id = @group))
+             ORDER BY f.added_at, f.module_id;
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@group", group);
+        var ties = new List<(Guid, Guid, Guid)>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) ties.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2)));
+        return ties;
     }
 
     private const string FormGives = "Formularz z tymi pytaniami daje też rolę albo zakłada grupy dla osób. Kto wchodzi przez opis, dostaje tylko to, co mówi opis — najpierw to wyłącz.";
@@ -634,6 +715,7 @@ public static partial class Entry
             doc = doc is null || rows.Any(p => !opens.Contains(p.AreaId)) ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(versions[^1].Doc),
             versions = versions.Select(v => new { version = v.Version, madeAt = v.MadeAt }),
             places = PlacesJson(seen, keys, numbers: true),
+            nameFor = await NameForAsync(connection, id, await PersonsAsync(connection, who.Value.AccountId, ct), ct),
             past = await PastAsync(connection, new Caller(who.Value.AccountId, await Workspace.RolesOfAsync(connection, who.Value.AccountId, ct)), id, state?.FormId, ct)
         });
     }

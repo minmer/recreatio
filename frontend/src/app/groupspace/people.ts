@@ -35,6 +35,10 @@ export interface GroupPeople {
   readonly counts: readonly { readonly word: string | null; readonly count: number }[];
   /** 0170 — a group that says what it asks for: the names here are of those who agreed to be seen, and of whoever leads. */
   readonly agreed?: boolean;
+  /** 0170 — everybody who leads it is among them by name, so a page may say so. */
+  readonly leadersNamed?: boolean;
+  /** 0170 — the person of this account who leads here and has not written down the name the others see. */
+  readonly nameFor?: string | null;
 }
 
 const NOBODY: GroupPeople = { people: [], unnamed: 0, counts: [] };
@@ -207,7 +211,7 @@ async function agreedOf(caller: Caller, doc: GroupDoc, lang: string): Promise<Gr
   }
   const others = Math.max(nameless, seen.total - people.size - inGroups);
   return {
-    people: [...people.values()].sort(byName(lang)), agreed: true,
+    people: [...people.values()].sort(byName(lang)), agreed: true, leadersNamed: seen.leadersNamed, nameFor: seen.nameFor,
     ...(had !== null ? { unnamed: others, counts: [] } : { unnamed: 0, counts: others === 0 ? [] : [{ word: null, count: others }] })
   };
 }

@@ -474,14 +474,13 @@ public static partial class Cogita
         await using (var cmd = new SqlCommand($"""
             SELECT TOP 100 {SessionColumns} FROM app.cogita_session s
             WHERE s.state NOT IN (N'closed') AND s.host_role_id IS NOT NULL AND s.kind <> N'together'
-              AND (s.area_id = @area
+              AND (EXISTS (SELECT 1 FROM app.access h WHERE h.id = @seat AND {Audience.AtHome("h", "s.area_id")})
                    OR EXISTS (SELECT 1 FROM app.access_grant g WHERE g.access_id = @seat AND g.area_id = s.area_id)
                    OR EXISTS (SELECT 1 FROM app.access_role_area r WHERE r.access_id = @seat AND r.area_id = s.area_id)
                    OR EXISTS (SELECT 1 FROM app.cogita_session_key k WHERE k.session_id = s.id AND k.access_id = @seat))
             ORDER BY s.updated_at DESC;
             """, connection))
         {
-            cmd.Parameters.AddWithValue("@area", seat.Value.AreaId);
             cmd.Parameters.AddWithValue("@seat", seat.Value.Id);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted)) rows.Add(ReadSession(reader));

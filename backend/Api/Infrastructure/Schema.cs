@@ -271,6 +271,9 @@ internal static class Schema
         return entries;
     }
 
+    /// <summary>What <see cref="EntriesAsync(SqlConnection, CancellationToken, SqlTransaction?)"/> said last, for the words of a query (<c>Audience.AtHome</c>). <c>Db.OpenAsync</c> has asked by then.</summary>
+    internal static bool EntriesKnown => entries;
+
     internal static async Task<bool> EntriesAsync(Db db, CancellationToken ct)
     {
         if (entries) return true;

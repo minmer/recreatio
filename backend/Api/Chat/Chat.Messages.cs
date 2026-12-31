@@ -301,7 +301,26 @@ public static partial class Chat
         bool WhenOnline = false, bool Silent = false,
 
         /* §15.2 (Phase 1) — 2: die Person steht im unterschriebenen Datensatz (Kernel/MessageRecord.cs). Fehlt: 1, wie vorher. */
-        int? RecordV = null);
+        int? RecordV = null,
+
+        /* 0170 — the app knows that this person does not show their name here, and left it out (NameInsideAsync). */
+        bool Unnamed = false);
+
+    /// <summary>
+    /// 0170 — THE NAME IS INSIDE THE MESSAGE, sealed, where the service cannot see it. So the app says that it left it out. One from before
+    /// this knows nothing of it and would show the name of somebody who did not agree: it is asked to update, and nothing goes out.
+    /// The words stand in all three languages, because such an app has none of its own for them. <c>null</c>: it may go out.
+    /// </summary>
+    internal static async Task<Entry.Refusal?> NameInsideAsync(SqlConnection connection, Guid area, string kind, Guid? person, Guid? seat, bool unnamed, CancellationToken ct)
+    {
+        if (unnamed || kind == "seat") return null;
+        var quiet = seat is { } place ? (await Entry.UnnamedInAsync(connection, place, ct)).Contains(area)
+            : person is { } who && (await Entry.UnnamedAsync(connection, area, ct)).Contains(who);
+        return quiet ? new("nameInside",
+            "Nie pokazujesz tu swojego imienia, a ta wersja aplikacji wysłałaby je razem z wiadomością. Zaktualizuj aplikację albo odśwież stronę. · "
+            + "You do not show your name here, and this version of the app would send it with the message. Please update the app or reload the page. · "
+            + "Du zeigst deinen Namen hier nicht, und diese Version der App würde ihn mitschicken. Bitte aktualisiere die App oder lade die Seite neu.") : null;
+    }
 
     /// <summary>Was an einer Nachricht zu pruefen ist, bevor jemand gefragt wird, wer sie schreibt.</summary>
     private sealed record Incoming(Guid MessageId, int Epoch, byte[] Body, byte[] BodyHash, byte[] Signature,
@@ -541,6 +560,7 @@ public static partial class Chat
         }
 
         if (!await ValidSendAtAsync(ctx, body.SendAt) || !await OneWayAsync(ctx, body.SendAt, body.WhenOnline)) return;
+        if (await NameInsideAsync(connection, chat.AreaId, chat.Kind, speaking.Person, null, body.Unnamed, ctx.RequestAborted) is { } named) { await named.WriteAsync(ctx); return; }
         var at = await InsertAsync(ctx, connection, chat, message, author, null, body.SendAt, body.TopicId, speaking.Person,
             body.WhenOnline ? account : null, body.Silent, recordV, account);
         if (at is null) return;

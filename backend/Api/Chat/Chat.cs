@@ -168,7 +168,7 @@ public static partial class Chat
     /// alle Plaetze des Bereichs und der Formulare der Rozmowa (0080), in der
     /// eines Platzes (0069) nur er.
     /// </summary>
-    private static readonly string SeatOfChat = ChatRules.SeatOfChat;
+    private static string SeatOfChat => ChatRules.SeatOfChat;
 
     private static bool HasSeats(ChatRow chat) => ChatRules.HasSeats(chat.Kind);
 

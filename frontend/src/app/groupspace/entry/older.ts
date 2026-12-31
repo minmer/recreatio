@@ -98,6 +98,11 @@ export async function endGiving(past: Past): Promise<void> {
   for (const s of past.small) if (!s.used) await call(`/workspace/virtual/${encodeURIComponent(s.areaId)}/release`, { method: 'POST', body: '{}' });
 }
 
+/** Forms that open a conversation of the group to whoever fills them in: untied, they go on asking what they ask. */
+export async function endTies(past: Past): Promise<void> {
+  for (const one of past.ties) if (one.mayEnd) await call(`/workspace/audience/chat/${encodeURIComponent(one.chatId)}/forms`, { method: 'POST', body: JSON.stringify({ moduleId: one.formId, linked: false }) });
+}
+
 /** What stays after that press, because somebody else has to do it. */
 export const cannotEnd = (past: Past): boolean => past.forms.some((f) => !f.mayChange) || past.small.some((s) => s.used);
 

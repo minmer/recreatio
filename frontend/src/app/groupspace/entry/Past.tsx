@@ -1,13 +1,13 @@
 /**
- * WHAT STILL LEADS INTO THE GROUP PAST ITS QUESTIONS (0170), for whoever describes it: forms that give a role of the group, and links that were
- * sent out before. It only says so and offers one press; nothing is ended by itself.
+ * WHAT STILL LEADS INTO THE GROUP PAST ITS QUESTIONS (0170), for whoever describes it: forms that give a role of the group or open its
+ * conversation, and links that were sent out before. It only says so and offers one press; nothing is ended by itself.
  */
 
 import { useState } from 'react';
 
 import { useT } from '../../core/i18n';
 import type { Past } from './description';
-import { cannotEnd, endGiving, givesStill, letLinksAsk } from './older';
+import { cannotEnd, endGiving, endTies, givesStill, letLinksAsk } from './older';
 
 interface Acts { readonly busy: boolean; readonly act: (work: () => Promise<void>) => Promise<void> }
 
@@ -23,6 +23,20 @@ export function StillGives({ past, busy, act }: Acts & { readonly past: Past }) 
       <p className="ge-who">{t('groupEntry.past.givesSay')}</p>
       {mine && <div className="wk-actions"><button type="button" className="wk-btn wk-btn-line" disabled={busy} data-entry-end-giving="" onClick={() => { void act(() => endGiving(past)); }}>{t('groupEntry.past.end')}</button></div>}
       {cannotEnd(past) && <p className="ge-who">{t('groupEntry.past.cannot')}</p>}
+    </div>
+  );
+}
+
+/** Forms that open the conversation of the group to whoever fills them in: they would read it without having entered. */
+export function TiedForms({ past, busy, act }: Acts & { readonly past: Past }) {
+  const t = useT();
+  if (past.ties.length === 0) return null;
+  return (
+    <div className="ge-missing" data-entry-ties={past.ties.length}>
+      <p>{t('groupEntry.past.ties', { count: past.ties.length })}</p>
+      <p className="ge-who">{t('groupEntry.past.tiesSay')}</p>
+      {past.ties.some((x) => x.mayEnd) && <div className="wk-actions"><button type="button" className="wk-btn wk-btn-line" disabled={busy} data-entry-end-ties="" onClick={() => { void act(() => endTies(past)); }}>{t('groupEntry.past.endTies')}</button></div>}
+      {past.ties.some((x) => !x.mayEnd) && <p className="ge-who">{t('groupEntry.past.cannotTies')}</p>}
     </div>
   );
 }

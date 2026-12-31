@@ -85,6 +85,8 @@ public static partial class Entry
     private const string ChangedWords = "W opisie tej grupy coś się właśnie zmieniło. Zobacz go jeszcze raz — Twoje odpowiedzi zostały.";
     private const string OtherGroup = "Ta rola prowadzi jeszcze do innej grupy, która zadaje własne pytania. Napisz o tym prowadzącym.";
     private const string FullWords = "Na odpowiedź czeka tu już bardzo wiele osób. Spróbuj później.";
+    /// <summary>Not how many are waiting: how many came from one place (<see cref="MaxFromOneAddress"/>).</summary>
+    private const string AddressWords = "Z Twojej sieci wysłano w ostatniej godzinie bardzo wiele próśb. Spróbuj za godzinę albo użyj linku od prowadzących.";
     private const string SharedPerson = "Tę osobę ma jeszcze ktoś inny albo prowadzi do niej link. Czytałby tę grupę bez pytań. Wejdź jako osoba, którą masz tylko Ty.";
     private const string ClosedWords = "Ta grupa nikogo teraz nie przyjmuje.";
 
@@ -117,7 +119,8 @@ public static partial class Entry
             var s = seen[i];
             text.Append('|').Append(Ids.ToText(s.AreaId));
             if (!numbers) { text.Append(MoreOf(s, i == 0 ? "group" : keys.GetValueOrDefault(s.AreaId) ?? "extra") ? '+' : '-'); continue; }
-            text.Append(s.Others > 0 ? 'o' : '-').Append(s.Members > 0 ? 'm' : '-').Append(s.Leaders > 0 ? 'l' : '-')
+            /* That somebody takes part in the group itself is no news to anybody; that they read a part is. */
+            text.Append(s.Others > 0 ? 'o' : '-').Append(i > 0 && s.Members > 0 ? 'm' : '-').Append(s.Leaders > 0 ? 'l' : '-')
                 .Append(s.Links > 0 ? 'k' : '-').Append(s.Everybody ? 'e' : '-').Append(s.Ai ? 'a' : '-')
                 .Append(s.Administrators).Append(',').Append(s.Leaders).Append(',').Append(s.Others);
         }
@@ -247,7 +250,7 @@ public static partial class Entry
         var account = (await Auth.WhoAsync(ctx, db))?.AccountId;
         /* A stranger without an account and without a link; only what is written down counts, not a forgotten answer. */
         var from = account is null && body.Link is null ? $"{id:N}:{ctx.Connection.RemoteIpAddress}" : null;
-        if (from is not null && AskedTooMuch(from, DateTimeOffset.UtcNow)) { await Fail(ctx, StatusCodes.Status429TooManyRequests, FullWords, "full"); return; }
+        if (from is not null && AskedTooMuch(from, DateTimeOffset.UtcNow)) { await Fail(ctx, StatusCodes.Status429TooManyRequests, AddressWords, "address"); return; }
 
         var done = await EnterOfAsync(connection, account, id, body, ctx.RequestAborted);
         if (await ContactRules.RefusedAsync(ctx, done.Rule)) return;
@@ -370,9 +373,10 @@ public static partial class Entry
                 var redeem = Roles.ReadRedeem(new Roles.RedeemRequest(link.Proof, Ids.ToText(redeemer), link.Edge, link.GrantSealedBlob, link.SignGrantSealedBlob), out var step);
                 if (redeem is not null) return Not(StatusCodes.Status400BadRequest, redeem);
                 if (person is null) return Not(StatusCodes.Status403Forbidden, "Nie masz jeszcze roli osobistej.");
-                var redeemed = await Roles.RedeemOfAsync(connection, tx, account!.Value, person.Value, step!, ct, group: wanted.Group is not null);
+                /* Each person for themselves: a parent and a child of one account come by the same link. */
+                var redeemed = await Roles.RedeemOfAsync(connection, tx, account!.Value, person.Value, step!, ct, each: true, group: wanted.Group is not null);
                 if (redeemed.Rule.Any) return new Entered(StatusCodes.Status409Conflict, Rule: redeemed.Rule);
-                if (redeemed.Error is not null) return Not(redeemed.Status, redeemed.Error);
+                if (redeemed.Error is not null) return Not(redeemed.Status, redeemed.Error, redeemed.Code);
                 invitation = redeemed.Id;
             }
             else
@@ -394,6 +398,9 @@ public static partial class Entry
         var shows = wanted.Body.Agreed && wanted.OfficeBy is null && asked.Any(e => e.Shown);
         var registration = Ids.NewId();
         await WriteEntryAsync(connection, tx, group, personPart, state, wanted, registration, wanted.Holder is null ? invitation : null, linkRole, shows, shows && ShowsName(doc, wanted.Group is null ? Comes.Person : Comes.Group), now, ct);
+
+        /* Whoever has just read the page was told who answers for the data; whoever was entered by somebody else was not. */
+        if (wanted.OfficeBy is null && ControllerMark(controller) is { } told) await TellAsync(connection, tx, registration, told, ct);
 
         if (await gate.RefusalAsync(ct) is { } no)
             /* Not another group but this one: somebody else holds the person who enters. */
@@ -548,6 +555,7 @@ public static partial class Entry
     internal static async Task<List<object>> OwnEntriesAsync(SqlConnection connection, Guid group, IReadOnlyCollection<Guid> who, CancellationToken ct)
     {
         var found = new List<object>();
+        var docs = who.Count == 0 ? [] : (await VersionsAsync(connection, group, ct)).ToDictionary(v => v.Version, v => Stored(v.Doc));
         foreach (var chunk in who.Distinct().Chunk(500))
         {
             var ids = string.Join(", ", chunk.Select((_, i) => $"@w{i}"));
@@ -566,7 +574,8 @@ public static partial class Entry
                 found.Add(new
                 {
                     registrationId = Ids.ToText(e.Registration), seatId = Ids.ToText(e.Seat), roleId = e.Role is { } r ? Ids.ToText(r) : null, letIn = e.LetIn,
-                    version = e.Version, askedVersion = e.AskedVersion, agreed = e.AgreedVersion is not null, named = reader.GetInt32(8) == 1, @group = e.Group is not null
+                    version = e.Version, askedVersion = e.AskedVersion, agreed = e.AgreedVersion is not null, named = reader.GetInt32(8) == 1, @group = e.Group is not null,
+                    allowed = AllowedOf(docs, e.AgreedVersion, e.Comes)
                 });
             }
         }

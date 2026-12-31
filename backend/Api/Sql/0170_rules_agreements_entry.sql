@@ -218,6 +218,8 @@ IF OBJECT_ID('app.group_person', 'U') IS NULL
         by_role_id      uniqueidentifier  NULL,
         version         int               NOT NULL,
         asked_version   int               NOT NULL,
+        /* who answers for the data, as this person was told last: id:version */
+        told_controller nvarchar(60)      NULL,
         /* NULL: does not agree, or was not asked */
         agreed_version  int               NULL,
         name_sealed     varbinary(max)    NULL,

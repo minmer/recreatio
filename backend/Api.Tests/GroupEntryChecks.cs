@@ -868,12 +868,11 @@ internal static class GroupEntryChecks
                 opens.Add(((Guid)x[0]!, (Guid)x[1]!));
                 if ((Guid)x[0]! == given[0]) ((string)x[2]! switch { "admin" => leads, "write" => changes, _ => reads }).Add((Guid)x[1]!);
             }
-            /* What one gets by entering makes nobody a leader: what the newest description gives, and every role that only reads the group. */
-            var newest = (await Rows($"SELECT version, doc FROM app.group_entry_version WHERE area_id = '{given[0]}'")).OrderBy(v => (int)v[0]!).LastOrDefault();
+            /* What one gets by entering makes nobody a leader: what any description gave, and every role that only reads the group. */
             var byEntering = reads.Where(r => role.GetValueOrDefault(r) is not ("account" or "person") && !changes.Contains(r) && !leads.Contains(r)).ToHashSet();
-            if (newest is not null)
+            foreach (var version in await Rows($"SELECT doc FROM app.group_entry_version WHERE area_id = '{given[0]}'"))
             {
-                using var doc = JsonDocument.Parse((string)newest[1]!);
+                using var doc = JsonDocument.Parse((string)version[0]!);
                 byEntering.UnionWith(doc.RootElement.GetProperty("roles").EnumerateArray().Select(r => Guid.Parse(r.GetString()!)));
             }
             (bool Leads, bool Changes) Own(IEnumerable<Guid> from, ILookup<Guid, Guid> ties)

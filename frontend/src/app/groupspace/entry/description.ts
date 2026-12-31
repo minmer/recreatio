@@ -31,17 +31,21 @@ export interface StoredDoc {
   readonly roles: readonly string[];
   readonly entries: readonly {
     readonly id: string; readonly label: string; readonly purpose: string; readonly shown: boolean; readonly kept: string;
-    readonly when?: string; readonly until?: Until; readonly replaces?: string; readonly about?: 'name' | 'lead' | 'group';
+    readonly when?: string; readonly until?: Until; readonly replaces?: string; readonly about?: 'name' | 'lead' | 'group'; readonly help?: string | null;
   }[];
   readonly members?: readonly string[];
 }
 
-/** What leads into the group without asking: forms that give a role of it, small groups the form makes, links from before. */
+/**
+ * What leads into the group without asking: forms that give a role of it, small groups the form makes, links from before; and forms that open
+ * its conversation, or that of a part, to whoever fills them in (`ties`).
+ */
 export interface Past {
   readonly forms: readonly { readonly formId: string; readonly asks: boolean; readonly mayChange: boolean; readonly keeps: readonly string[] }[];
   readonly small: readonly { readonly areaId: string; readonly used: boolean }[];
   /** `mayAsk` `false`: it leads into several groups with questions, and a link can lead through those of one only. */
   readonly links: readonly { readonly invitationId: string; readonly label: string | null; readonly mayAsk?: boolean }[];
+  readonly ties: readonly { readonly chatId: string; readonly formId: string; readonly mayEnd: boolean }[];
 }
 
 export interface EntrySettings {
@@ -57,6 +61,8 @@ export interface EntrySettings {
   readonly doc: StoredDoc | null;
   readonly versions: readonly { readonly version: number; readonly madeAt: string }[];
   readonly places: readonly Place[];
+  /** The own person who leads here and has not written down the name the others see. */
+  readonly nameFor: string | null;
   readonly past: Past;
 }
 
@@ -68,9 +74,9 @@ export const loadEntrySettings = (areaId: string): Promise<EntrySettings> => cal
 export const setEntry = (areaId: string, what: { readonly formId?: string; readonly asking?: 'no' | 'ask' }): Promise<{ version: number }> =>
   call(path(areaId), { method: 'POST', body: JSON.stringify(what) });
 
-/** `base`: the version this one was made from. Somebody else published meanwhile: code `changed`. */
-export const publishEntry = (areaId: string, base: number, doc: unknown): Promise<{ version: number; changed: boolean }> =>
-  call(`${path(areaId)}/version`, { method: 'POST', body: JSON.stringify({ base, doc }) });
+/** `base`: the version this one was made from. Somebody else published meanwhile: code `changed`. `reworded`: only their spelling was corrected. */
+export const publishEntry = (areaId: string, base: number, doc: unknown, reworded: readonly string[] = []): Promise<{ version: number; changed: boolean }> =>
+  call(`${path(areaId)}/version`, { method: 'POST', body: JSON.stringify({ base, doc, reworded }) });
 
 /* -- The draft ------------------------------------------------------------------------------------------------------- */
 
@@ -143,6 +149,31 @@ export const linesOf = (s: EntrySettings, fields: readonly OpenField[], draft: D
     };
   });
 
+/* -- A published question keeps its meaning -------------------------------------------------------------------------- */
+
+/** Few enough letters are different for it to be a correction. The same rule as the service (`Entry.Correction`). */
+export function isCorrection(before: string, now: string): boolean {
+  const most = Math.min(Math.max(Math.floor(Math.min(before.length, now.length) / 4), 3), 12);
+  if (Math.abs(before.length - now.length) > most) return false;
+  let row = Array.from({ length: now.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= before.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= now.length; j += 1) next.push(Math.min(Math.min(row[j]!, next[j - 1]!) + 1, row[j - 1]! + (before[i - 1] === now[j - 1] ? 0 : 1)));
+    row = next;
+  }
+  return row[now.length]! <= most;
+}
+
+/** The published questions whose words are different now; `small`: it can be a correction of the spelling. */
+export const rewordedIn = (s: Pick<EntrySettings, 'doc'>, lines: readonly Line[]): readonly { readonly id: string; readonly before: string; readonly now: string; readonly small: boolean }[] =>
+  lines.flatMap(({ field }) => {
+    const was = s.doc?.entries.find((e) => same(e.id, field.fieldId));
+    if (was === undefined || field.label === null) return [];
+    const words: [string, string][] = [[was.label, field.label.trim()], ...(field.kind === 'consent' ? [[was.help ?? '', (field.help ?? '').trim()] as [string, string]] : [])];
+    const other = words.filter(([before, now]) => before !== now);
+    return other.length === 0 ? [] : [{ id: field.fieldId, before: other[0]![0], now: other[0]![1], small: other.every(([before, now]) => isCorrection(before, now)) }];
+  });
+
 /** What is still missing before it can be published — keys of `groupEntry.missing.*`, each once, with the question where there is one. */
 export function missingIn(s: EntrySettings, lines: readonly Line[], draft: Draft): { readonly key: string; readonly label?: string }[] {
   const { roles } = draft;
@@ -165,6 +196,7 @@ export function missingIn(s: EntrySettings, lines: readonly Line[], draft: Draft
     if (names.length > 1) out.push({ key: 'groupNameOnce' });
     else if (names.some((l) => l.field.kind !== 'line' || !l.field.isRequired)) out.push({ key: 'groupNameForm', label: names[0]!.field.label ?? '' });
   }
+  for (const r of rewordedIn(s, lines)) if (!r.small) out.push({ key: 'meaning', label: r.before });
   return out;
 }
 
@@ -213,4 +245,4 @@ export const isPartDoc = (value: unknown): value is PartDoc =>
   value !== null && typeof value === 'object' && (value as { kind?: unknown }).kind === 'part' && typeof (value as { of?: unknown }).of === 'string';
 
 /** Refused by the service: a sentence for each reason it names (`groupEntry.refused.*`); others are said in its own words. */
-export const REFUSED: readonly string[] = ['changed', 'readers', 'seats', 'wider', 'controller', 'fields', 'parts', 'role', 'form', 'class', 'gives', 'about'];
+export const REFUSED: readonly string[] = ['changed', 'readers', 'seats', 'wider', 'controller', 'fields', 'parts', 'role', 'form', 'class', 'gives', 'about', 'tied', 'meaning', 'reworded'];

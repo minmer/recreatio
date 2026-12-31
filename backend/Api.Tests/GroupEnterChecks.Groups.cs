@@ -694,20 +694,20 @@ internal static partial class GroupEnterChecks
             await ExecAsync("UPDATE app.group_entry_version SET doc = REPLACE(doc, @from, @to) WHERE area_id = @g;", ("@g", l.W.Group), ("@from", $"\"{T(l.W.Leader.Person.Id)}\""),
                 ("@to", string.Join(",", new[] { l.W.Leader.Person.Id, s.W.Admins.Id, helpers.Id, s.Second.Person.Id }.Select(r => $"\"{T(r)}\""))));
             foreach (var (name, part) in new[] { ("person", l.W.Person), ("leaders", l.W.Leaders) })
-                await RefusedAsync($"groups: parts: the role a group is here with gets the part {name}", () => PostAsync($"/workspace/area/{part}/grant", l.W.Leader, Grant(part, l.W.Leader.Person, s.W.Admins.Id, "read")), "groupInPart");
+                await RefusedAsync($"groups: parts: the role a group is here with gets the part {name}", () => PostAsync($"/workspace/area/{part}/grant", l.W.Leader, Grant(part, l.W.Leader.Person, s.W.Admins.Id, "read")), "partStays");
             await HoldsAsync(l.W.Leader.Person.Id, helpers.Id);
             await HoldsAsync(s.W.Admins.Id, helpers.Id);
-            await RefusedAsync("groups: parts: … or a role it holds gets it", () => PostAsync($"/workspace/area/{l.W.Person}/grant", l.W.Leader, Grant(l.W.Person, l.W.Leader.Person, helpers.Id, "read")), "groupInPart");
+            await RefusedAsync("groups: parts: … or a role it holds gets it", () => PostAsync($"/workspace/area/{l.W.Person}/grant", l.W.Leader, Grant(l.W.Person, l.W.Leader.Person, helpers.Id, "read")), "partStays");
             var readers = await RoleAsync();
             await HoldsAsync(s.W.Leader.Person.Id, readers.Id);
             await MemberAsync(readers.Id, l.W.Person, "read");
-            await RefusedAsync("groups: parts: … or it gets a role that reads one", () => AddHolderAsync(s.W.Leader, s.W.Admins, readers), "groupInPart");
+            await RefusedAsync("groups: parts: … or it gets a role that reads one", () => AddHolderAsync(s.W.Leader, s.W.Admins, readers), "partStays");
             check((await PostAsync($"/workspace/area/{l.W.Person}/grant", l.W.Leader, Grant(l.W.Person, l.W.Leader.Person, s.Second.Person.Id, "read"))).Status == 200, "groups: parts: a person who leads that group may get it, for themselves");
 
             var (l2, s2) = (await LargeAsync(), await SmallAsync());
             await MemberAsync(s2.W.Admins.Id, l2.W.Leaders, "read");
             var way = await LinkAsync(l2.W, l2.W.Member, asks: true);
-            await RefusedAsync("groups: parts: a role that reads one already brings no group in", () => GroupEntersAsync(l2, s2, way), "groupInPart");
+            await RefusedAsync("groups: parts: a role that reads one already brings no group in", () => GroupEntersAsync(l2, s2, way), "partStays");
         }
 
         private async Task<Guid> RegistrationAsync(Guid entry, Guid person)

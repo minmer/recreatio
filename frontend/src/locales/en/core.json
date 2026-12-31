@@ -258,8 +258,10 @@
     "gives": "This form belongs to the way into a group. Whoever enters gets only what the group says there, nothing from the form.",
     "oldLink": "A link that asks nothing leads to this role. Take it back first and make a new one.",
     "behindGroup": "With this role a group is in another group. Give it only to a person with an account, not to another role or a link without an account.",
-    "groupInPart": "A whole group is in another group with this role. It cannot read a protected part there; give that right only to a person.",
-    "adminOnly": "This group asks a few questions first. Only an administrator of the group can let somebody in without them."
+    "adminOnly": "This group asks a few questions first. Only an administrator of the group can let somebody in without them.",
+    "tied": "Only people who entered this group read its conversation, so a form cannot open it to anybody. For questions to whoever leads the group there is “Write to us”.",
+    "partStays": "This role opens a protected part of the group. It can be given to a person, but not to another role or group.",
+    "nameInside": "You do not show your name in this group, but this message would have carried it. Open the conversation again and send it once more."
   },
   "json": {
     "invalid": "Invalid JSON."

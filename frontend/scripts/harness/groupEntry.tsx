@@ -37,7 +37,7 @@ document.documentElement.lang = lang;
 (globalThis as any).__recreatioI18n.app = lang;
 
 const id = (n: number) => `0a1b2c3d-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const boss = { id: id(900), name: 'Quiet Meadow Association', address: 'Sample Street 1, 12345 Sampletown', email: 'office@example.org', phone: null, dpo: null, authority: null };
+const boss = { id: id(900), version: 2, name: 'Quiet Meadow Association', address: 'Sample Street 1, 12345 Sampletown', email: 'office@example.org', phone: null, dpo: null, authority: null };
 const W = { en: 0, de: 1, pl: 2 }[lang as 'en' | 'de' | 'pl'] ?? 0;
 const w = (...all: string[]) => all[W]!;
 
@@ -82,9 +82,11 @@ const town = asked(6, w('Where you get on', 'Wo du einsteigst', 'Gdzie wsiadasz'
 let [forPerson, forLeaders] = ['', ''];
 const entrance = (mine: readonly OwnEntry[]) => ({
   ...CASES.stranger!(), name: which === 'account' || view === 'who' ? 'Quiet Meadow' : null, version: 3, open: which !== 'closed', stamp: 'stamp-1', keys: { person: forPerson, leaders: forLeaders }, mine,
-  entries: (which === 'short' ? entries.slice(0, 1) : which === 'news' ? [...entries, town] : entries).map((e): Asked => ({ ...e, kind: e.id === id(4) ? 'date' : e.id === id(5) ? 'consent' : 'line', identity: e.id === id(1) ? 'given_name' : e.id === id(2) ? 'surname' : e.id === id(4) ? 'born' : 'none' }))
+  entries: (which === 'short' ? entries.slice(0, 1) : which === 'news' ? [...entries, town] : entries).map((e): Asked => ({ ...e, ...(which === 'shows' && e.id === id(3) ? { shown: true } : which === 'told' && e.id === id(3) ? { until: null } : {}), kind: e.id === id(4) ? 'date' : e.id === id(5) ? 'consent' : 'line', identity: e.id === id(1) ? 'given_name' : e.id === id(2) ? 'surname' : e.id === id(4) ? 'born' : 'none' }))
 });
-const own = (more: Partial<OwnEntry> = {}): OwnEntry => ({ registrationId: id(700), seatId: id(701), roleId: PERSON_ID, letIn: true, version: 3, askedVersion: 3, agreed: false, named: false, ...more });
+const own = (more: Partial<OwnEntry> = {}): OwnEntry => ({ registrationId: id(700), seatId: id(701), roleId: PERSON_ID, letIn: true, version: 3, askedVersion: 3, agreed: false, allowed: more.agreed === true ? YES() : [], named: false, ...more });
+/* What this person said yes to: the surname had another spelling then. */
+const YES = () => [{ id: id(1), label: entries[0]!.label }, { id: id(2), label: which === 'told' || which === 'renamed' ? w('Surnam', 'Nachnam', 'Nazwiko') : entries[1]!.label }];
 const PERSON_ID = id(500);
 const entered = { mine: [] as OwnEntry[], posts: 0 };
 
@@ -149,7 +151,7 @@ async function service() {
     return [areaId, { areaId, sealedForRoleId: PERSON, publicKey: toBase64Url(pair.wrapPublicKey), privateKeySealed: toBase64Url(await seal(ring.keyOf(PERSON), aad('intake', 'area', areaId, Field.EventIntakeKey, 1), pair.wrapPrivateKey)) }] as const;
   })));
   const linked = view === 'edit' && which === 'links';
-  const state = { formId: linked ? id(60) : null as string | null, version: linked ? 1 : 0, asking: 'no', doc: null as any, fields: [] as any[] };
+  const state = { formId: linked ? id(60) : null as string | null, version: linked ? 1 : 0, asking: 'no', doc: null as any, fields: [] as any[], named: false, tied: which === 'past' };
   (window as any).__state = state;
   const G = built.areaId;
   const readers = (areaId: string) => [PERSON, ...grants(areaId).map((g) => g.roleId)];
@@ -161,8 +163,9 @@ async function service() {
     controller: which === 'nobody' ? null : boss,
     parts: which === 'older' ? [] : parts.map((p) => (which === 'notMine' && p.part === 'person' ? { part: p.part, key: p.part, areaId: null, readers: null } : { part: p.part, key: p.part, areaId: p.area.areaId, readers: readers(p.area.areaId) })),
     fields: state.formId === null ? null : state.fields.map((f) => ({ id: f.fieldId, areaId: f.areaId, kind: f.kind, identity: f.identityRole, required: f.isRequired })),
-    past: which === 'past' ? { forms: [{ formId: id(60), asks: true, mayChange: true, keeps: [] }], small: [], links: [] }
-      : linked ? { forms: [], small: [], links: [{ invitationId: id(61), label: w('Poster in the hall', 'Aushang im Saal', 'Plakat w sali') }, { invitationId: id(62), label: null }, { invitationId: id(63), label: w('Both choirs', 'Beide Chöre', 'Oba chóry'), mayAsk: false }] } : { forms: [], small: [], links: [] },
+    nameFor: state.named ? null : PERSON,
+    past: { ties: state.tied ? [{ chatId: id(64), formId: id(65), mayEnd: true }] : [], ...(which === 'past' ? { forms: [{ formId: id(60), asks: true, mayChange: true, keeps: [] }], small: [], links: [] }
+      : linked ? { forms: [], small: [], links: [{ invitationId: id(61), label: w('Poster in the hall', 'Aushang im Saal', 'Plakat w sali') }, { invitationId: id(62), label: null }, { invitationId: id(63), label: w('Both choirs', 'Beide Chöre', 'Oba chóry'), mayAsk: false }] } : { forms: [], small: [], links: [] }) },
     doc: state.doc, versions: [], places: [place('group', 1, 0, 0, 0), place('person', 1, 0, 0, 0), place('leaders', 1, 0, 0, 0)]
   });
 
@@ -237,18 +240,24 @@ async function service() {
     if (has('/entry/mine')) {
       const fresh = which === 'news' && news.left;
       return say({ version: 3, notes: true, entries: entered.mine.map((m) => ({
-        ...m, seatKeySealed, values: answers, cleared: [], mayShow: [id(1), id(2)], shownSealed: null, shownEpoch: null,
-        news: { added: fresh ? [id(6)] : [], shown: [], purpose: fresh ? [id(3)] : [] },
+        ...m, seatKeySealed, values: answers, cleared: [], shownSealed: null, shownEpoch: null,
+        news: {
+          added: fresh ? [id(6)] : [], shown: !news.left ? [] : which === 'shows' ? [id(3)] : which === 'renamed' ? [id(2)] : [], purpose: fresh || (which === 'told' && news.left) ? [id(3)] : [],
+          wording: news.left && (which === 'told' || which === 'renamed') ? [{ id: id(2), before: YES()[1]!.label }] : [],
+          details: which === 'told' && news.left ? [id(4)] : [], required: which === 'told' && news.left ? [id(3)] : [], until: which === 'told' && news.left ? [id(3)] : [], controller: which === 'told' && news.left
+        },
         older: which === 'news' ? [{ id: id(8), label: w('Town', 'Ort', 'Miejscowość'), kind: 'line', identity: 'none', kept: 'leaders' }] : []
       })) });
     }
     if (has('/entry/answers') && post) { news.left = false; return say({ registrationId: body.registrationId }); }
-    if (has('/entry/members')) return say({ people: [], total: 1 });
+    if (has('/entry/members')) return say({ people: [], total: 1, leadersNamed: true, nameFor: null });
+    if (has(`/workspace/area/${G}/names`) && post) state.named = true;
     if (has('/entry/shown') || has(`/workspace/area/${G}/names`)) return say({});
+    if (path.includes('/workspace/audience/chat/') && post) { state.tied = false; return say({ linked: false }); }
     if (view === 'enter' || view === 'who' || view === 'part') {
       if (/\/entry\/(agree|leave)$/.test(path)) {
         if (which === 'elsewhere' && path.endsWith('leave')) return say({ error: 'Po polsku.', code: 'elsewhere' }, 409);
-        entered.mine = path.endsWith('leave') ? [] : entered.mine.map((m) => ({ ...m, agreed: body.agreed, named: false }));
+        entered.mine = path.endsWith('leave') ? [] : entered.mine.map((m) => ({ ...m, agreed: body.agreed, allowed: body.agreed ? YES() : [], named: false }));
         return say({ registrationId: body.registrationId });
       }
       if (has(`/area/${G}/entry`) && post) {
@@ -274,7 +283,7 @@ if (view === 'overview') {
   void service().then((G) => {
     (window as any).__group = G;
     const who = { accountId: id(1), loginId: 'sample' } as any;
-    if (view === 'who' && which !== 'plain') entered.mine = [own(which === 'agreed' ? { agreed: true } : which === 'waiting' ? { letIn: false } : which === 'news' ? { askedVersion: 2, agreed: true, named: true } : {})];
+    if (view === 'who' && which !== 'plain') entered.mine = [own(which === 'agreed' ? { agreed: true } : which === 'waiting' ? { letIn: false } : ['news', 'told', 'shows', 'renamed'].includes(which) ? { askedVersion: 2, agreed: true, named: true } : {})];
     const { ring } = (window as any).__keys;
     const { graph } = (window as any).__keys;
     const caller = { kind: 'account', areaId: G, areaName: 'Quiet Meadow', level: 'read', who, areas: (window as any).__areas ?? [], me: { ring, names: new Map([[PERSON, 'Ada Meadow']]), roles: graph.roles }, key: async () => undefined } as any;

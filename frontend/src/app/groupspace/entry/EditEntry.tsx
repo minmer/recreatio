@@ -6,6 +6,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { areaKeys, setMemberName } from '../../chat/chat';
+import { nameText } from '../../core/names';
 import { loadAreas, loadMembers, myEpochKeys, type AreaRow } from '../../areas/area';
 import { newId } from '../../core/ids';
 import type { Ring, SealedRole } from '../../core/keys';
@@ -21,9 +23,9 @@ import { Loading } from '../../ui/Loading';
 import { Away } from '../bits';
 import {
   docOf, draftOf, linesOf, loadEntrySettings, membersOf, missingIn, MOST_PURPOSE, previewOf, publishEntry, REFUSED, setEntry,
-  replaceable, type Draft, type EntrySettings, type Extra, type Line
+  replaceable, rewordedIn, type Draft, type EntrySettings, type Extra, type Line
 } from './description';
-import { OldLinks, StillGives } from './Past';
+import { OldLinks, StillGives, TiedForms } from './Past';
 import { Sides } from './Sides';
 import { loadPartDoc, saveDraft } from './partDoc';
 import './entry.css';
@@ -66,6 +68,9 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  /* The name the others see of whoever publishes: put in as it is known, sent as they leave it. */
+  const [shownAs, setShownAs] = useState('');
+  const [spelling, setSpelling] = useState(false);
   /* What is written is kept one after the other, always the newest. */
   const kept = useRef<{ version: number; next: Draft | null; running: Promise<void> | null }>({ version: 0, next: null, running: null });
 
@@ -96,6 +101,7 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
         .map(async (m) => ({ id: m.roleId, name: (await ring.name(m.roleId)) ?? t('groupEntry.edit.member') })));
       const doc = home === null ? { doc: null, version: 0 } : await loadPartDoc(ring, home);
       kept.current = { version: doc.version, next: null, running: null };
+      if (settings.nameFor !== null) { const known = await ring.name(settings.nameFor); setShownAs((was) => (was === '' ? known ?? '' : was)); }
       setDraft(draftOf(settings, doc.doc?.draft ?? null, roles.map((r) => r.id)));
       setWork({ settings, name: rowOf(areaId)?.name ?? '', ring, person: graph.roles.find((r) => r.kind === 'person' && ring.maySign(r.id)) ?? null, places, fields, position, roles });
     } catch (e) {
@@ -195,8 +201,12 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
     await load();
   });
 
+  const reworded = rewordedIn(settings, lines);
   const publish = () => act(async () => {
-    const done = await publishEntry(areaId, settings.version, docOf(settings, draft, lines));
+    const done = await publishEntry(areaId, settings.version, docOf(settings, draft, lines), reworded.map((r) => r.id));
+    /* After it: only a group that asks says who leads it by name. Not written: the entrance asks again. */
+    const name = nameText(shownAs);
+    if (settings.nameFor !== null && name !== '') await areaKeys(ring, areaId, true).then((keys) => setMemberName(areaId, keys, settings.nameFor!, name, settings.nameFor!)).catch(() => undefined);
     setPreview(false);
     await load();
     setNote(t(done.changed ? 'groupEntry.edit.published' : 'groupEntry.edit.same'));
@@ -215,9 +225,24 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
         <h1 className="wk-h1">{t('groupEntry.edit.previewTitle')}</h1>
         <p className="gs-say">{t('groupEntry.edit.previewSay')}</p>
         <div className="ge-paper"><Sides description={previewOf(settings, work.name, draft, lines)} /></div>
+        {settings.nameFor !== null && (
+          <label className="wk-field" data-entry-leader-name="">
+            <span>{t('groupEntry.mine.name')}</span>
+            <input value={shownAs} maxLength={120} autoComplete="name" onChange={(e) => setShownAs(e.target.value)} />
+            <span className="ge-who">{t('groupEntry.leader.say')}</span>
+          </label>
+        )}
+        {reworded.length > 0 && (
+          <div className="ge-missing" data-entry-reworded={reworded.length}>
+            <p>{t('groupEntry.edit.rewordedTitle')}</p>
+            <ul>{reworded.map((r) => <li key={r.id}>{t('groupEntry.edit.rewordedOne', { before: r.before, now: r.now })}</li>)}</ul>
+            <label className="wk-check"><input type="checkbox" checked={spelling} data-entry-spelling="" onChange={(e) => setSpelling(e.target.checked)} /><span>{t('groupEntry.edit.spelling')}</span></label>
+            <p className="ge-who">{t('groupEntry.edit.spellingElse')}</p>
+          </div>
+        )}
         {messages}
         <div className="wk-actions">
-          <button type="button" className="wk-btn" disabled={busy} onClick={() => void publish()} data-entry-publish="">{t(busy ? 'groupEntry.edit.publishing' : 'groupEntry.edit.publish')}</button>
+          <button type="button" className="wk-btn" disabled={busy || (reworded.length > 0 && !spelling)} onClick={() => void publish()} data-entry-publish="">{t(busy ? 'groupEntry.edit.publishing' : 'groupEntry.edit.publish')}</button>
           <button type="button" className="wk-link-btn" disabled={busy} onClick={() => setPreview(false)}>{t('groupEntry.edit.backToWriting')}</button>
         </div>
       </div>
@@ -302,6 +327,7 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
                 <span>{t('groupEntry.edit.asking')}<span className="ge-who">{t('groupEntry.edit.askingSay')}</span></span>
               </label>
 
+              <TiedForms past={settings.past} busy={busy} act={(work) => act(async () => { await work(); await load(); })} />
               <StillGives past={settings.past} busy={busy} act={(work) => act(async () => { await work(); await load(); })} />
               {messages}
               {coming !== 'persons' && missing.length === 0 && membersOf(draft, lines)?.length === 0 && <p className="gs-note" data-entry-asks-no-members="">{t('groupGoing.edit.noMembers')}</p>}
@@ -312,7 +338,7 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
                 </div>
               )}
               <div className="wk-actions">
-                <button type="button" className="wk-btn" disabled={busy || missing.length > 0 || open !== null} onClick={() => { setError(null); setNote(null); setPreview(true); }} data-entry-look="">
+                <button type="button" className="wk-btn" disabled={busy || missing.length > 0 || open !== null} onClick={() => { setError(null); setNote(null); setSpelling(false); setPreview(true); }} data-entry-look="">
                   {t('groupEntry.edit.look')}
                 </button>
               </div>

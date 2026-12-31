@@ -453,6 +453,7 @@ internal static partial class GroupEnterChecks
             await StoppedAsync();
             await NamesAsync();
             await InsideAsync();
+            await KeptAsync();
             await LeavingAsync();
             await RightsAsync();
             await ClassAsync();

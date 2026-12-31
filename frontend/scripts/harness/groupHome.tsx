@@ -158,7 +158,7 @@ const App = () => {
   const p = PERSONS[who]!;
   const entrance: any = {
     at: { state: 'here', caller: p.caller }, things: arrange(p.lines), waiting: new Set(), failed: q.get('part') === 'off',
-    doc: { view: null, group: null }, people: { people: p.people, unnamed: 0, counts: p.counts ?? [] }, road: p.road, again: () => { asked.push('again'); }
+    doc: { view: null, group: null }, people: { people: p.people, unnamed: 0, counts: p.counts ?? [], ...(q.get('named') === null ? {} : { agreed: true, leadersNamed: q.get('named') === '1', nameFor: q.get('named') === '1' ? null : id(51) }) }, road: p.road, again: () => { asked.push('again'); }
   };
   return <EntrancePage alone={false} spot={spotOf(q.get('spot') ?? undefined)} caller={p.caller} entrance={entrance} />;
 };
