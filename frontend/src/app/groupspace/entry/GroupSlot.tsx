@@ -1,6 +1,6 @@
 /**
- * 0170 — GROUPS IN A GROUP, at the entrance (package E). `EntrancePage.tsx` loads this only for a group that says how one enters it, and
- * puts it on the first page behind everything of the group itself. Nothing stands here yet.
+ * 0170 — GROUPS IN A GROUP, at the entrance (package E). `EntrancePage.tsx` puts it on the first page of every group, behind
+ * everything of the group itself; it asks by itself whether there is anything to show. Nothing stands here yet.
  */
 
 import type { Caller } from '../caller';
