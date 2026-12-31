@@ -149,6 +149,10 @@ function watch(): void {
   watching = true;
   const look = (): void => { if (document.visibilityState === 'visible') void renewFileKeys(); };
   document.addEventListener('visibilitychange', look);
+  /* A device that slept with the page in front becomes neither hidden nor visible, and a page kept by the browser comes back as it was. What
+     has no second try of its own (a slide's background, a picture in a drawing, a sound) then finds a good address at its next use. */
+  window.addEventListener('focus', look);
+  window.addEventListener('pageshow', look);
   window.setInterval(look, 15 * 60 * 1000);
 
   const tried = new WeakMap<Element, number>();

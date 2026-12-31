@@ -146,7 +146,7 @@ Date.now = realNow;
 globalThis.HTMLMediaElement = class { constructor(src) { this.src = src; this.error = null; } getAttribute() { return this.src; } };
 let shown = [];
 globalThis.document = { querySelectorAll: () => shown, addEventListener: () => {}, visibilityState: 'visible' };
-globalThis.window = { setInterval: () => 0 };
+globalThis.window = { setInterval: () => 0, addEventListener: () => {} };
 const D = '01a15629-8c30-764d-88ad-8cfee5e4f6dc';
 m.rememberFileKeys({ [D]: key('old', windowNow - 1) });
 const film = new globalThis.HTMLMediaElement(m.fileUrl(D));
@@ -228,7 +228,8 @@ await build({
 const heard = {};
 globalThis.Element = class {};
 globalThis.document = { querySelectorAll: () => [], addEventListener: (name, run) => { heard[name] = run; }, visibilityState: 'visible' };
-await import(pathToFileURL(join(work, 'phone.mjs')).href);
+globalThis.window = { setInterval: () => 0, addEventListener: (name, run) => { heard[name] = run; } };
+const phone = await import(pathToFileURL(join(work, 'phone.mjs')).href);
 const link = new class extends globalThis.Element {
   href = `${base}/page-image/${A}?k=here`; opened = [];
   closest() { return this; } getAttribute() { return this.href; } setAttribute(_, to) { this.href = to; }
@@ -244,6 +245,21 @@ link.opened = []; link.href = `${base}/page-image/${A}`;
 link.click();
 await new Promise((done) => setTimeout(done, 20));
 check('an older service, or nobody signed in: it opens as before', link.opened, [`${base}/page-image/${A}`]);
+
+/* A device that slept with the page in front: nothing became visible, only the window came back. */
+for (const [i, name] of ['focus', 'pageshow', 'visibilitychange'].entries()) {
+  const later = realNow() + (i + 1) * 30 * HOUR;
+  let calls = 0;
+  phone.rememberFileKeys({ [B]: key('slept') }, { name: 'slept', ask: async () => { calls += 1; return { [B]: key(`woke${i}`, Math.floor(later / (12 * HOUR)) + 1) }; } }, realNow());
+  heard[name]();
+  await new Promise((ready) => setTimeout(ready, 5));
+  const early = calls;
+  Date.now = () => later;
+  heard[name]();
+  await new Promise((ready) => setTimeout(ready, 5));
+  check(`awake again, ${name}: new keys are asked for if the old ones ended, and the next use gets them`, [early, calls, keyIn(phone.fileUrl(B))], [0, 1, key(`woke${i}`, Math.floor(later / (12 * HOUR)) + 1)]);
+  Date.now = realNow;
+}
 
 await rm(work, { recursive: true, force: true });
 console.log(`page files: ${done - failed}/${done} ok`);
