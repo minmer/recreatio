@@ -32,7 +32,8 @@ public static partial class Seat
         "POST /seat/{token}/chat/{id:guid}/topics",
         "POST /seat/{token}/ask/{moduleId:guid}",
         "POST /seat/{token}/submission",
-        "POST /seat/{token}/entry/{id:guid}/shown"
+        "POST /seat/{token}/entry/{id:guid}/shown",
+        "POST /seat/{token}/entry/{id:guid}/answers"
     };
 
     public static void UseBlockedAccounts(IApplicationBuilder app) => app.Use(async (ctx, next) =>

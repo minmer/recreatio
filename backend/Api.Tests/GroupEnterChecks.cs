@@ -27,7 +27,7 @@ using Microsoft.Extensions.Logging;
 /// </list>
 /// On a LocalDB (<see cref="Phase0Db"/>, never the production). Rows with the prefix <c>zz-enter</c>.
 /// </summary>
-internal static class GroupEnterChecks
+internal static partial class GroupEnterChecks
 {
     public static async Task RunAsync(Action<bool, string> given)
     {
@@ -85,7 +85,7 @@ internal static class GroupEnterChecks
     /// <summary>What a browser that enters has made: its place, and what it sends.</summary>
     private sealed record Coming(string Token, Guid Seat, object Body);
 
-    private sealed class Scenario(string connectionString, string folder, Action<bool, string> check) : IAsyncDisposable
+    private sealed partial class Scenario(string connectionString, string folder, Action<bool, string> check) : IAsyncDisposable
     {
         private static readonly byte[] Blob = [1, 2, 3, 4, 5, 6, 7, 8];
         private readonly DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -450,6 +450,7 @@ internal static class GroupEnterChecks
             await EnteringAsync();
             await StoppedAsync();
             await NamesAsync();
+            await InsideAsync();
             await LeavingAsync();
             await RightsAsync();
             await ClassAsync();

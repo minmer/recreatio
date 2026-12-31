@@ -79,7 +79,16 @@ public static partial class Entry
         var state = await StateAsync(connection, group, ct, tx);
         /* Taking it back never depends on having read the newest text. */
         if (agreed && (state is null || state.Version != version)) return Not(StatusCodes.Status409Conflict, ChangedWords, "changed");
-        if (agreed && (await DocAsync(connection, group, version, ct, tx))?.Entries.Any(e => e.Shown) != true)
+        if (await SayAsync(connection, tx, group, entry, state, agreed ? await DocAsync(connection, group, version, ct, tx) : null, version, agreed, DateTimeOffset.UtcNow, ct) is { } no) return no;
+        await tx.CommitAsync(ct);
+        return null;
+    }
+
+    /// <summary>The yes or no itself, in the transaction of the caller. <c>null</c>: written.</summary>
+    private static async Task<Entered?> SayAsync(SqlConnection connection, SqlTransaction tx, Guid group, LiveEntry entry, State? state, Doc? doc, int version, bool agreed,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        if (agreed && doc?.Entries.Any(e => e.Shown) != true)
             return Not(StatusCodes.Status409Conflict, "Ta grupa nikomu nie pokazuje danych uczestników.", "nothing");
 
         await using var cmd = new SqlCommand($"""
@@ -89,32 +98,32 @@ public static partial class Entry
             {(agreed ? "" : "DELETE FROM app.area_member_name WHERE area_id = @group AND role_id = @role;")}
             INSERT INTO app.group_agreement (id, registration_id, version, agreed, at) VALUES (@log, @id, @version, @yes, @now);
             """, connection, tx);
-        cmd.Parameters.AddWithValue("@id", registration);
+        cmd.Parameters.AddWithValue("@id", entry.Registration);
         cmd.Parameters.AddWithValue("@group", group);
         cmd.Parameters.Add("@role", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)entry.Role ?? DBNull.Value;
         cmd.Parameters.Add("@agreed", System.Data.SqlDbType.Int).Value = agreed ? version : DBNull.Value;
         cmd.Parameters.AddWithValue("@version", agreed ? version : Math.Max(entry.AskedVersion, Math.Min(version, state?.Version ?? 0)));
         cmd.Parameters.AddWithValue("@yes", agreed);
         cmd.Parameters.AddWithValue("@log", Ids.NewId());
-        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+        cmd.Parameters.AddWithValue("@now", now);
         await cmd.ExecuteNonQueryAsync(ct);
-        await tx.CommitAsync(ct);
         return null;
     }
 
     public sealed record ShownRequest(string? RegistrationId, string? NameSealed, int Epoch, string? ShownSealed = null);
 
     /// <summary>
-    /// The name of a personal link for the others of the group, sealed with the key of the group: its browser writes it when it is in. (An
-    /// account writes its name as in every group, <c>Chat.NameAsync</c>, under the same rule.)
+    /// What the others of the group see of somebody, sealed with the key of the group: their own browser writes it when they are in. An account
+    /// writes its name as in every group (<c>Chat.NameAsync</c>, under the same rule) and here only the rest; a personal link writes both here.
+    /// Both always together: they lie under one epoch of the key.
     /// </summary>
-    private static async Task SeatShownAsync(HttpContext ctx, Db db, string token, Guid id, ShownRequest body)
+    private static async Task ShownAsync(HttpContext ctx, Db db, string? token, Guid id, ShownRequest body)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (await SelfAsync(ctx, db, connection, token) is not { } self) return;
-        var name = Names.Blob(body.NameSealed);
-        byte[]? shown = null;
-        if (!Guid.TryParse(body.RegistrationId, out var registration) || name is null
+        byte[]? name = null, shown = null;
+        if (!Guid.TryParse(body.RegistrationId, out var registration)
+            || (!string.IsNullOrWhiteSpace(body.NameSealed) && (name = Names.Blob(body.NameSealed)) is null)
             || (!string.IsNullOrWhiteSpace(body.ShownSealed) && (shown = Seat.Envelope(body.ShownSealed)) is null))
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna zapieczętowana nazwa.");
@@ -129,17 +138,17 @@ public static partial class Entry
     }
 
     internal static async Task<Entered?> ShownOfAsync(SqlConnection connection, IReadOnlyCollection<Guid> self, Guid group, Guid registration,
-        byte[] name, byte[]? shown, int epoch, CancellationToken ct)
+        byte[]? name, byte[]? shown, int epoch, CancellationToken ct)
     {
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
         if (await OwnAsync(connection, tx, self, group, registration, ct) is not { } entry) return Not(StatusCodes.Status404NotFound, NoGroup);
         if (entry.AgreedVersion is null || !entry.LetIn) return Not(StatusCodes.Status409Conflict, NotAgreed.Error, NotAgreed.Code);
         if (await Names.EpochProblemAsync(connection, tx, group, epoch, person: true, ct) is { } problem) return Not(StatusCodes.Status409Conflict, problem);
         await using var cmd = new SqlCommand("""
-            UPDATE app.group_person SET name_sealed = @name, shown_sealed = COALESCE(@shown, shown_sealed), shown_epoch = @epoch WHERE registration_id = @id;
+            UPDATE app.group_person SET name_sealed = @name, shown_sealed = @shown, shown_epoch = CASE WHEN @name IS NULL AND @shown IS NULL THEN NULL ELSE @epoch END WHERE registration_id = @id;
             """, connection, tx);
         cmd.Parameters.AddWithValue("@id", registration);
-        cmd.Parameters.AddBlob("@name", name);
+        cmd.Parameters.AddBlob("@name", entry.Role is null ? name : null);
         cmd.Parameters.AddBlob("@shown", shown);
         cmd.Parameters.AddWithValue("@epoch", epoch);
         await cmd.ExecuteNonQueryAsync(ct);

@@ -191,6 +191,20 @@ internal sealed class EntryGate
         return (Standing)(int)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
+    /// <summary>The persons who lead the group or help to, by a role the description does not give. They came without the questions.</summary>
+    internal static async Task<HashSet<Guid>> LeadingAsync(SqlConnection connection, Guid group, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(Walk(await NamedAsync(connection, null, group, ct), out var named) + """
+            SELECT f.id FROM #free f JOIN app.role r ON r.id = f.id AND r.kind = N'person';
+            DROP TABLE #part; DROP TABLE #free;
+            """, connection);
+        Bind(cmd, group, named);
+        var persons = new HashSet<Guid>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) persons.Add(reader.GetGuid(0));
+        return persons;
+    }
+
     internal static async Task<bool> ReachesAsync(SqlConnection connection, SqlTransaction? tx, Guid role, Guid group, CancellationToken ct) =>
         await StandsAsync(connection, tx, role, group, ct) != Standing.Out;
 

@@ -196,7 +196,7 @@ public static partial class Roles
         }
 
         /* §14.2 — und nur, wer die Rolle FÜHRT: die Handlung trägt ihre Unterschrift (Roles.Acts.cs). */
-        await using var scope = await BeginActAsync(ctx, db);
+        await using var scope = await BeginActAsync(ctx, db, ties: true);
         if (scope is null) return;
 
         var (connection, tx, person, roles, edges, reachable) =

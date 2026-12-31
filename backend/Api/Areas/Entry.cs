@@ -14,6 +14,8 @@ namespace Api;
 ///   GET  /workspace/area/{id}/entry             the description as whoever leads the group works on it
 ///   POST /workspace/area/{id}/entry             { formId?, asking? } — which form asks the questions, and who may ask to be let in
 ///   POST /workspace/area/{id}/entry/version     publish a description (Entry.Version.cs)
+///   …/entry/members, /mine, /answers, /shown    whoever is in: the others, oneself, answering later (Entry.Agree.cs)
+///   …/entry/inside, /clear, /parts              the protected parts, for whoever reads them (Entry.Inside.cs)
 /// </code>
 ///
 /// <para>
@@ -42,6 +44,8 @@ public static partial class Entry
         app.MapPost("/workspace/area/{id:guid}/entry", DraftAsync);
         app.MapPost("/workspace/area/{id:guid}/entry/version", PublishAsync);
         MapEnter(app);
+        MapAgree(app);
+        MapInside(app);
     }
 
     /// <summary>

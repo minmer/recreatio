@@ -348,7 +348,8 @@ public static partial class Entry
             /* For entering (Entry.Enter.cs): whether anybody is taken now, what this answer promised, and the keys the answers are sealed for. */
             open,
             stamp = StampOf(state.Version, seen, keys, kept, controller, numbers: known),
-            keys = open ? await IntakeKeysAsync(connection, doc, ct) : null,
+            /* Whoever is in goes on answering and correcting, also while nobody new is taken. */
+            keys = open || mine.Count > 0 ? await IntakeKeysAsync(connection, doc, ct) : null,
             mine,
             asking = state.Asking,
             who = doc.Who,

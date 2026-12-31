@@ -67,7 +67,7 @@ public static partial class Entry
         app.MapPost("/area/{id:guid}/entry/leave", (HttpContext ctx, Db db, Guid id, LeaveRequest body) => LeaveAsync(ctx, db, null, id, body));
         app.MapPost("/seat/{token}/entry/{id:guid}/agree", (HttpContext ctx, Db db, string token, Guid id, AgreeRequest body) => AgreeAsync(ctx, db, token, id, body));
         app.MapPost("/seat/{token}/entry/{id:guid}/leave", (HttpContext ctx, Db db, string token, Guid id, LeaveRequest body) => LeaveAsync(ctx, db, token, id, body));
-        app.MapPost("/seat/{token}/entry/{id:guid}/shown", SeatShownAsync);
+        app.MapPost("/seat/{token}/entry/{id:guid}/shown", (HttpContext ctx, Db db, string token, Guid id, ShownRequest body) => ShownAsync(ctx, db, token, id, body));
         app.MapGet("/workspace/area/{id:guid}/entry/people", PeopleAsync);
         app.MapPost("/workspace/area/{id:guid}/entry/let-in", LetInAsync);
         app.MapPost("/workspace/invite/{id:guid}/asks", LinkAsksFromNowAsync);
@@ -135,16 +135,7 @@ public static partial class Entry
         byte[]? ownName = null;
         if (!string.IsNullOrWhiteSpace(seat.OwnNameSealed) && (ownName = Names.Blob(seat.OwnNameSealed)) is null) return unreadable;
 
-        var values = new List<(Guid, byte[], byte[], byte[]?)>();
-        if (body.Values is { Count: > MaxEntries }) return $"Najwyżej {MaxEntries} pytań.";
-        foreach (var one in body.Values ?? [])
-        {
-            if (one is null || !Guid.TryParse(one.FieldId, out var field) || values.Any(v => v.Item1 == field)
-                || !Base64Url.TryDecode(one.Sealed ?? "", out var sealedValue) || sealedValue.Length is 0 or > MaxValue
-                || !Base64Url.TryDecode(one.WrappedKey ?? "", out var wrapped) || wrapped.Length is 0 or > 4096
-                || !Envelope(one.SeatKeySealed, out var forSeat)) return "Nieczytelna zapieczętowana odpowiedź.";
-            values.Add((field, sealedValue, wrapped, forSeat));
-        }
+        if (ReadValues(body.Values, out var values) is { } bad) return bad;
 
         Guid? holder = null;
         byte[]? holderKey = null;
@@ -172,12 +163,43 @@ public static partial class Entry
 
         wanted = new Wanted(body, seatId, token, forLink, forIntake, linkSealed, ownName, values, holder, holderKey, proof, roleKey, by, given);
         return null;
+    }
 
-        static bool Envelope(string? text, out byte[]? bytes)
+    /// <summary>The answers as they are sent: each question once, each sealed. <c>null</c>: read.</summary>
+    private static string? ReadValues(IReadOnlyList<Form.ValueIn>? sent, out List<(Guid Field, byte[] Sealed, byte[] Wrapped, byte[]? ForSeat)> values)
+    {
+        values = [];
+        if (sent is { Count: > MaxEntries }) return $"Najwyżej {MaxEntries} pytań.";
+        foreach (var one in sent ?? [])
         {
-            bytes = null;
-            return string.IsNullOrWhiteSpace(text) || (bytes = Seat.Envelope(text)) is not null;
+            if (one is null || !Guid.TryParse(one.FieldId, out var field) || values.Any(v => v.Field == field)
+                || !Base64Url.TryDecode(one.Sealed ?? "", out var sealedValue) || sealedValue.Length is 0 or > MaxValue
+                || !Base64Url.TryDecode(one.WrappedKey ?? "", out var wrapped) || wrapped.Length is 0 or > 4096
+                || !Envelope(one.SeatKeySealed, out var forSeat)) return "Nieczytelna zapieczętowana odpowiedź.";
+            values.Add((field, sealedValue, wrapped, forSeat));
         }
+        return null;
+    }
+
+    /// <summary>An envelope that may be left out, but not be unreadable.</summary>
+    private static bool Envelope(string? text, out byte[]? bytes)
+    {
+        bytes = null;
+        return string.IsNullOrWhiteSpace(text) || (bytes = Seat.Envelope(text)) is not null;
+    }
+
+    /// <summary>
+    /// Is what was read still true? With the numbers for whoever has a way in, without them for a stranger: both are true, and which one the
+    /// page got is its own affair.
+    /// </summary>
+    private static async Task<bool> PromisedAsync(SqlConnection connection, Guid group, State state, Doc doc, IReadOnlyList<PartRow> parts, IReadOnlyList<Field> fields, string? stamp,
+        DateTimeOffset now, CancellationToken ct, SqlTransaction tx)
+    {
+        var controller = await Controllers.OfAreaAsync(connection, group, ct, tx: tx);
+        var seen = await SeenAsync(connection, group, parts, now, ct, tx);
+        var kept = fields.ToDictionary(f => f.Id, f => f.AreaId);
+        var keys = doc.Parts.ToDictionary(p => p.AreaId, p => p.Key);
+        return stamp == StampOf(state.Version, seen, keys, kept, controller, true) || stamp == StampOf(state.Version, seen, keys, kept, controller, false);
     }
 
     /* -- Entering ------------------------------------------------------------ */
@@ -259,12 +281,7 @@ public static partial class Entry
         var parts = await PartsAsync(connection, group, ct, tx);
         var personPart = parts.First(p => p.Part == Person).AreaId;
         var fields = await DescribedFieldsAsync(connection, state.FormId!.Value, personPart, doc, ct, tx);
-        var seen = await SeenAsync(connection, group, parts, now, ct, tx);
-        /* With the numbers for whoever has a way in, without them for a stranger: both are true, and which one the page got is its own affair. */
-        var kept = fields.ToDictionary(f => f.Id, f => f.AreaId);
-        var keys = doc.Parts.ToDictionary(p => p.AreaId, p => p.Key);
-        if (wanted.Body.Version != state.Version
-            || (wanted.Body.Stamp != StampOf(state.Version, seen, keys, kept, controller, true) && wanted.Body.Stamp != StampOf(state.Version, seen, keys, kept, controller, false)))
+        if (wanted.Body.Version != state.Version || !await PromisedAsync(connection, group, state, doc, parts, fields, wanted.Body.Stamp, now, ct, tx))
             return Not(StatusCodes.Status409Conflict, ChangedWords, "changed");
 
         /* -- The answers: to the questions of the description, and all that are needed. */
