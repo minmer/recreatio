@@ -56,7 +56,7 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
     setBusy(true); setWhy(null);
     try { await after(await how(self, caller.areaId, g, member)); } finally { setBusy(false); }
   };
-  const news = g.entries.filter((e) => said?.news.some((id) => same(id, e.id)) === true).map((e) => e.label);
+  const news = g.entries.filter((e) => said?.news.some((id) => same(id, e.id)) === true);
 
   return (
     <div className="ge-enter" data-member={member} data-member-state={said === undefined ? 'open' : said.again ? 'again' : said.state}>
@@ -70,9 +70,10 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
       {said !== undefined && (
         <p className="gs-note" role="status">
           {t(`groupGoing.member.said.${said.state}`, { group: g.name, day: dayOf(said.at, t.locale) })}
-          {said.again && ` ${t('groupGoing.member.again', { group: g.name, what: listed(news, t.locale) })}`}
+          {said.again && ` ${t('groupGoing.member.again', { group: g.name, what: listed(news.map((e) => e.label), t.locale) })}`}
         </p>
       )}
+      {said?.again === true && news.map((e) => <p key={e.id} className="ge-who" data-member-news="">{t('groupEntry.news.purpose', { what: e.label, purpose: e.purpose })}</p>)}
       {asks ? (
         <EnterForm key={`${member}:${g.version}:${g.stamp}`} first={first} name={name} button={t('groupGoing.member.send', { group: g.name })}
           again={async () => {

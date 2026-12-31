@@ -261,6 +261,10 @@
       "one": "{count} person has entered.",
       "other": "{count} people have entered."
     },
+    "groups": {
+      "one": "{count} whole group has entered.",
+      "other": "{count} whole groups have entered."
+    },
     "lacking": {
       "one": "An answer is missing from {count}.",
       "other": "Answers are missing from {count}."

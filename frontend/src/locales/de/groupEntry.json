@@ -261,6 +261,10 @@
       "one": "{count} Person ist eingetreten.",
       "other": "{count} Personen sind eingetreten."
     },
+    "groups": {
+      "one": "{count} ganze Gruppe ist eingetreten.",
+      "other": "{count} ganze Gruppen sind eingetreten."
+    },
     "lacking": {
       "one": "Von {count} fehlt eine Antwort.",
       "other": "Von {count} fehlen Antworten."

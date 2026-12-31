@@ -273,6 +273,12 @@
       "many": "Weszło {count} osób.",
       "other": "Weszło {count} osoby."
     },
+    "groups": {
+      "one": "Weszła {count} cała grupa.",
+      "few": "Weszły {count} całe grupy.",
+      "many": "Weszło {count} całych grup.",
+      "other": "Weszło {count} całej grupy."
+    },
     "lacking": {
       "one": "Od {count} brakuje odpowiedzi.",
       "few": "Od {count} brakuje odpowiedzi.",

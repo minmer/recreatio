@@ -33,8 +33,10 @@ export function InsideParts({ caller }: { readonly caller: Caller }) {
     return () => { live = false; };
   }, [caller]);
   if (caller.kind !== 'account' || inside === null || inside.version === 0) return null;
-  const people = inside.people.filter((p) => p.letIn);
-  const lacking = people.filter((p) => p.missing.length > 0).length;
+  const entered = inside.people.filter((p) => p.letIn);
+  const groups = entered.filter((p) => p.group === true).length;
+  const persons = entered.length - groups;
+  const lacking = entered.filter((p) => p.missing.length > 0).length;
   const order = { leaders: 0, extra: 1, person: 2 } as const;
   return (
     <div data-group-parts="">
@@ -42,7 +44,7 @@ export function InsideParts({ caller }: { readonly caller: Caller }) {
         <Posts>
           {[...inside.parts].sort((a, b) => order[a.part] - order[b.part]).map((p) => (
             <Post key={p.key} plain href={partPath(caller.areaId, p.key)} title={partTitle(p, caller.areas)}
-              sub={[t('groupEntry.inside.people', { count: people.length }), ...(lacking > 0 ? [t('groupEntry.inside.lacking', { count: lacking })] : [])].join(' ')} />
+              sub={[...(persons > 0 || groups === 0 ? [t('groupEntry.inside.people', { count: persons })] : []), ...(groups > 0 ? [t('groupEntry.inside.groups', { count: groups })] : []), ...(lacking > 0 ? [t('groupEntry.inside.lacking', { count: lacking })] : [])].join(' ')} />
           ))}
         </Posts>
         {inside.overdue.length > 0 && <p className="gs-note" data-part-overdue="">{t('groupEntry.inside.overdue')} <a className="wk-link" href={partPath(caller.areaId, 'person')}>{t('groupEntry.mine.look')}</a></p>}

@@ -87,7 +87,7 @@
       "gone": "Odpowiedzi były wysłane: {day}. Grupa „{group}” je odłożyła."
     },
     "again": "Od tego czasu „{group}” ma dla Ciebie coś nowego do przeczytania: {what}. Spójrz na to jeszcze raz.",
-    "keep": "Zostaw to, co mam wysłane",
+    "keep": "Nie zmieniaj tego, co było wysłane",
     "introduce": "Najpierw powiedz, kim jesteś. To imię i nazwisko zobaczy Twoja grupa, a grupa „{group}” nie.",
     "introduceGo": "To ja",
     "notYou": "Odpowiedzieć może tu tylko ktoś, kto należy do tej grupy."
