@@ -72,6 +72,15 @@ export function withOptional(bp: GroupBlueprint, chosen: readonly string[] = [])
   return { ...bp, positions: bp.positions.filter((p) => !out.has(p.key)), blueprint: { ...bp.blueprint, positions: (bp.blueprint.positions ?? []).filter((k) => !out.has(k)) } };
 }
 
+/**
+ * The blueprint of a group that describes how one enters it (`on`): a position with `rightsDescribed` gets those rights. There whoever takes
+ * part talks as themselves, so they need no right to change things. In every other group it stays as it stands.
+ */
+export function withEntry(bp: GroupBlueprint, on: boolean): GroupBlueprint {
+  if (!on || bp.positions.every((p) => p.rightsDescribed === undefined)) return bp;
+  return { ...bp, positions: bp.positions.map(({ rightsDescribed, ...p }) => (rightsDescribed === undefined ? p : { ...p, rights: rightsDescribed })) };
+}
+
 /* -- Der Plan ------------------------------------------------------------------------------------------------- */
 
 export type NowThing = 'chat' | 'channel' | 'calendar';
@@ -237,7 +246,7 @@ export function roleWord(name: string, groupName: string): string {
 /**
  * Ein Bauplan aus einer Gruppe — die Rollen und ihre Rechte, die Dinge, keine Menschen, keine Namen von Menschen. Eine
  * Rolle aus dem Bauplan der Gruppe bleibt, wie sie dort stand (Worte, lernt, Link); eine dazugekommene bekommt ihr
- * Recht aus ihrer Stufe im Bereich.
+ * Recht aus ihrer Stufe im Bereich — auch eine aus dem Bauplan, deren Stufe jemand seither geändert hat (people/RightsTable.tsx).
  */
 export function shapeToBlueprint(shape: GroupShape): Record<string, unknown> {
   const taken = new Set<string>();
@@ -247,7 +256,7 @@ export function shapeToBlueprint(shape: GroupShape): Record<string, unknown> {
     if (word === '') continue;
     const key = freeKey(r.position?.key ?? keyFrom(word, 32), taken, 32);
     taken.add(key);
-    const rights: Rights = r.position !== undefined && isRights(r.position.rights) ? r.position.rights : RIGHTS_OF[r.capability] ?? 'participant';
+    const rights: Rights = r.position !== undefined && isRights(r.position.rights) && levelOf(r.position.rights) === r.capability ? r.position.rights : RIGHTS_OF[r.capability] ?? 'participant';
     positions.push({ ...(r.position ?? {}), key, name: word, rights });
     if (positions.length >= MAX_POSITIONS) break;
   }

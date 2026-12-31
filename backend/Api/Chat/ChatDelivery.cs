@@ -27,6 +27,9 @@ public sealed class ChatDelivery(Db db, Push push, ILogger<ChatDelivery> logger)
         await using var cmd = new SqlCommand($"""
             DECLARE @now datetimeoffset(7) = SYSDATETIMEOFFSET();
             DECLARE @sent TABLE(chat_id uniqueidentifier, silent bit);
+            /* A person who writes as themselves in a described group (Chat.Speakers.cs): asked again now, whoever left no longer does. */
+            DECLARE @self TABLE(person uniqueidentifier, area uniqueidentifier, PRIMARY KEY (person, area));
+            {(await Schema.EntriesAsync(c, ct, tx) ? Chat.ThemselvesWaiting() : "")}
             UPDATE m WITH (UPDLOCK)
             SET schedule_state = CASE WHEN a.current_epoch = m.epoch AND (
                 (m.author_role_id IS NOT NULL AND EXISTS (
@@ -36,6 +39,8 @@ public sealed class ChatDelivery(Db db, Push push, ILogger<ChatDelivery> logger)
                       AND cert.revoked_at IS NULL AND cert.expires_at > @now
                       AND (cert.capability IN (N'write', N'admin') OR (cert.capability = N'read' AND c.kind <> N'channel'
                            AND c.posting_policy = N'members'))))
+                OR (c.kind = N'area' AND c.posting_policy = N'members'
+                    AND EXISTS (SELECT 1 FROM @self s WHERE s.person = m.author_role_id AND s.area = c.area_id))
                 OR (m.author_access_id IS NOT NULL AND c.kind IN (N'area', N'seat') AND c.posting_policy <> N'writers' AND EXISTS (
                     SELECT 1 FROM app.access s WHERE s.id = m.author_access_id AND {ChatRules.SeatOfChat}
                       AND s.revoked_at IS NULL AND s.status = N'active' AND (s.expires_at IS NULL OR s.expires_at > @now)

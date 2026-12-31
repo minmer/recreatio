@@ -32,6 +32,12 @@ public static class ChatRules
         : ModeOf(kind) is { } mode ? Audience.Speakers(mode)
         : policy == "members" ? Audience.Readers : Audience.Writers;
 
+    /// <summary>
+    /// 2026-12-30 (GROUP-RULES.md) — wo ein Mensch als er selbst schreiben kann, nicht nur durch eine Rolle, die hier steht: in der Rozmowa
+    /// aller, wenn die Gruppe beschreibt, wie man hineinkommt (Chat.Speakers.cs prüft das und seinen Weg hinein). Mit `writers` ist sie ein Kanał.
+    /// </summary>
+    public static bool PersonsSpeak(string kind, string policy) => kind == "area" && policy != "writers";
+
     /// <summary>Ein Platz schreibt in der Rozmowa seines Bereichs — und in seiner eigenen (0069). Im Kanał liest er (0080).</summary>
     public static bool SeatCanWrite(string kind, string policy) =>
         ModeOf(kind) is { } mode && Audience.SeatWrites(mode) && policy != "writers";

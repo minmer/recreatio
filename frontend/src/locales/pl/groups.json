@@ -117,5 +117,82 @@
     "save": "Zapisz na tym urządzeniu",
     "download": "Pobierz jako plik",
     "saved": "Zapisano. „Nowa grupa” teraz go proponuje."
+  },
+  "rights": {
+    "about": "Każda rola i to, co może. Zmiana działa od razu; co ktoś przeczytał, to przeczytał.",
+    "place": {
+      "group": "W grupie",
+      "person": "Dane osobowe",
+      "leaders": "Dla prowadzących grupę",
+      "extra": "Jeszcze jedna chroniona część"
+    },
+    "level": {
+      "none": "nic nie widzi",
+      "read": "czyta i rozmawia",
+      "readOnly": "czyta",
+      "write": "także dodaje i zmienia",
+      "admin": "prowadzi",
+      "certify": "tylko wpuszcza"
+    },
+    "andCertify": "i wpuszcza innych",
+    "choose": "{who}, {where}: co wolno",
+    "persons": {
+      "one": "{count} osoba",
+      "few": "{count} osoby",
+      "many": "{count} osób",
+      "other": "{count} osoby"
+    },
+    "places": {
+      "one": "{count} bez konta",
+      "few": "{count} bez konta",
+      "many": "{count} bez konta",
+      "other": "{count} bez konta"
+    },
+    "links": {
+      "one": "{count} otwarty link",
+      "few": "{count} otwarte linki",
+      "many": "{count} otwartych linków",
+      "other": "{count} otwartego linku"
+    },
+    "wide": {
+      "write": "W nowej grupie dodaje i zmienia tylko ten, kto prowadzi albo pomaga prowadzić.",
+      "certify": "W nowej grupie wpuszcza innych tylko ten, kto prowadzi.",
+      "narrow": "Od teraz tylko czyta i rozmawia"
+    },
+    "plain": {
+      "write": "Ta rola tu nie prowadzi, ale może dodawać i zmieniać.",
+      "certify": "Ta rola tu nie prowadzi, ale może wpuszczać innych.",
+      "narrow": "Od teraz tylko czyta"
+    },
+    "ask": {
+      "title": "{who}, „{where}”: „{level}”?",
+      "read": "Ta rola czyta tu wszystko i bierze udział w rozmowie. Niczego innego już nie doda ani nie zmieni.",
+      "readOnly": "Ta rola czyta tu wszystko. Niczego już nie doda ani nie zmieni. To nie znaczy, że może pisać w rozmowie.",
+      "write": "Ta rola czyta tu wszystko, dodaje i zmienia, na przykład terminy i materiały.",
+      "admin": "Ta rola może wtedy wszystko: zmieniać grupę, wpuszczać innych, odbierać prawa, także Tobie, i usunąć grupę.",
+      "certify": "Nikogo już nie wpuści.",
+      "yours": "Potem już tu nie prowadzisz i nie cofniesz tego samodzielnie.",
+      "yes": "Zmień"
+    },
+    "refused": {
+      "last": "Nikt inny z kontem tu nie prowadzi. Najpierw daj prowadzenie komuś innemu.",
+      "outside": "Tej roli już tu nie ma.",
+      "part": "Tę część widzą tylko administratorzy, dlatego nie ma tu innego stopnia.",
+      "key": "Do tego potrzebny jest klucz roli, która tu prowadzi. W tej przeglądarce nie jest otwarty.",
+      "other": "Nie udało się: {why}"
+    },
+    "count": {
+      "one": "W {count} Twojej grupie dodaje i zmienia ktoś, kto nie prowadzi",
+      "few": "W {count} Twoich grupach dodaje i zmienia ktoś, kto nie prowadzi",
+      "many": "W {count} Twoich grupach dodaje i zmienia ktoś, kto nie prowadzi",
+      "other": "W {count} Twoich grupach dodaje i zmienia ktoś, kto nie prowadzi"
+    },
+    "countHint": "To może być w porządku, na przykład u pomocników. Samo nic się nie zmienia: otwórz grupę i zdecyduj o każdej roli.",
+    "countRoles": {
+      "one": "{count} rola",
+      "few": "{count} role",
+      "many": "{count} ról",
+      "other": "{count} roli"
+    }
   }
 }

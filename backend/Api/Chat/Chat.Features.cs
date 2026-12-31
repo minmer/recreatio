@@ -50,7 +50,7 @@ public static partial class Chat
         if (read is null) return null;
         var (chat, mine, account) = read.Value;
         return new(chat, account, mine, false,
-            (await HoldingAsync(c, mine, chat.AreaId, SpeakersOf(chat), ctx.RequestAborted)).Count > 0,
+            (await SpeakingHereAsync(c, chat, account, mine, ctx.RequestAborted)).Count > 0,
             await ModeratesAsync(c, chat, mine, ctx.RequestAborted));
     }
 

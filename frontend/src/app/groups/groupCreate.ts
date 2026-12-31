@@ -27,6 +27,8 @@ import { newId } from '../core/ids';
 import type { Ring, SealedRole } from '../core/keys';
 import { forgetKeys, keysFor } from '../core/ringOf';
 import type { Send } from '../core/send';
+import { mayDescribe } from '../groupspace/entry/model';
+import type { PartPiece, PartRole } from '../groupspace/entry/parts';
 import { call, WorkspaceError, type Who } from '../core/session';
 import type { LinkLevel } from '../links/linkAccess';
 import { setMemberRoles } from '../roles/memberRole';
@@ -34,7 +36,7 @@ import { createRoleWithKeys } from '../roles/roles';
 import { createModule } from '../modules/module';
 import { invalidate, refreshDesk } from '../workspace/viewData';
 import {
-  missingThings, planGroup, planProblem, storedBlueprintName, storedFor, withOptional,
+  missingThings, planGroup, planProblem, storedBlueprintName, storedFor, withEntry, withOptional,
   type GroupBlueprint, type GroupPlan, type StoredGroup
 } from './groupPlan';
 import { loadGroupSetup } from './groupStore';
@@ -78,6 +80,8 @@ export interface GroupBatch {
   calendars: Readonly<Record<string, unknown>>[];
   chats: Readonly<Record<string, unknown>>[];
   setup: Readonly<Record<string, unknown>> | null;
+  /** 0170 — the protected parts of the group. Missing: a group without them, the request as it always was. */
+  parts?: readonly PartPiece[];
 }
 
 const ROUTES: readonly { readonly re: RegExp; readonly put: (b: GroupBatch, m: RegExpMatchArray, body: Readonly<Record<string, unknown>>) => void }[] = [
@@ -116,6 +120,8 @@ export interface CreateInput {
   readonly talk?: boolean;
   /** The optional positions that were ticked, by key. Missing: none. */
   readonly optional?: readonly string[];
+  /** 0170 — with protected parts, so that the group can say what it asks for and who sees it. Only where the service offers it (`entryFeatures`). */
+  readonly parts?: boolean;
 }
 
 /** A position people can be invited to. `leads`: whoever comes in may let others in; `days`: the longest a link works, from the template. */
@@ -128,6 +134,10 @@ export interface Created {
   readonly invites: readonly Invite[];
   /** Was noch fehlt — die Gruppe sagt es, „Uzupełnij" holt es nach. */
   readonly missing: readonly Thing[];
+  /** The service made the group and knows nothing of its protected parts: said, never passed over. */
+  readonly partsMissing: boolean;
+  /** The group has its protected parts: what it asks for can be written now. */
+  readonly withParts: boolean;
 }
 
 /** Bund und eigene Person — ohne beide entsteht nichts. */
@@ -145,7 +155,7 @@ async function mine(who: Who): Promise<{ ring: Ring; person: SealedRole }> {
  * `app-groups-check` ruft es mit einem eigenen Bund.
  */
 export async function buildGroup(ring: Ring, person: SealedRole, bp: GroupBlueprint, plan: GroupPlan, parentAreaId: string | null,
-  stage: (what: string) => void = () => undefined, at: Date = new Date()):
+  stage: (what: string) => void = () => undefined, at: Date = new Date(), withParts = false):
   Promise<{ areaId: string; key: Uint8Array; batch: GroupBatch; invites: Invite[]; stored: StoredGroup; pieces: readonly Piece[] }> {
   const { send, pieces } = collect();
 
@@ -157,6 +167,7 @@ export async function buildGroup(ring: Ring, person: SealedRole, bp: GroupBluepr
 
   let here = ring;
   const roles: Record<string, string> = {};
+  const given: PartRole[] = [];
   for (const r of plan.roles) {
     stage(t('groups.create.stageRole', { name: r.name }));
     const made = await createRoleWithKeys(here, person, { kind: 'group', name: r.name }, send);
@@ -164,6 +175,7 @@ export async function buildGroup(ring: Ring, person: SealedRole, bp: GroupBluepr
     await joinAreaWithKey(here, area.areaId, area.epoch, area.key, { id: made.id, kind: 'group', wrapPublicKey: made.wrapPublicKey }, person.id, r.capability, send);
     await setMemberName(area.areaId, keys, made.id, r.name, person.id, send);
     roles[r.key] = made.id;
+    given.push({ id: made.id, wrapPublicKey: made.wrapPublicKey, rights: r.rights });
   }
 
   /* 2026-12-30 — no link by itself: whoever made the group invites with the one dialog (`links/Share.tsx`), for most people first, for those who lead last. */
@@ -193,7 +205,12 @@ export async function buildGroup(ring: Ring, person: SealedRole, bp: GroupBluepr
   const sealed = await sealSetupValue(area.key, area.areaId, stored);
   await send(`${areaPath}/setup`, { method: 'POST', body: JSON.stringify({ epoch: area.epoch, sealed: toBase64Url(sealed), version: 0, roleId: null }) });
 
-  return { areaId: area.areaId, key: area.key, batch: batchOf(pieces), invites, stored, pieces };
+  const batch = batchOf(pieces);
+  if (withParts) {
+    const parts = await (await import('../groupspace/entry/parts')).buildParts(here, person, area.areaId, plan.name, given, stage);
+    if (parts.length > 0) batch.parts = parts;
+  }
+  return { areaId: area.areaId, key: area.key, batch, invites, stored, pieces };
 }
 
 /**
@@ -219,23 +236,25 @@ export async function parentsThatTalk(parents: readonly AreaRow[]): Promise<read
 export async function createGroup(input: CreateInput): Promise<Created> {
   const stage = input.stage ?? (() => undefined);
   const talk = input.talk ?? await mayTalk(input.parentAreaId);
-  const blueprint = withOptional(input.blueprint, input.optional);
+  const parts = input.parts === true && mayDescribe(input.blueprint.blueprint.kind);
+  const blueprint = withEntry(withOptional(input.blueprint, input.optional), parts);
   const plan = planGroup(blueprint, input.name, input.lang, talk);
   const problem = planProblem(plan);
   if (problem !== null) throw new WorkspaceError(problem);
 
   stage(t('groups.create.stageKeys'));
   const { ring, person } = await mine(input.who);
-  const built = await buildGroup(ring, person, blueprint, plan, input.parentAreaId, stage);
+  const built = await buildGroup(ring, person, blueprint, plan, input.parentAreaId, stage, new Date(), parts);
 
   stage(t('groups.create.stageSend'));
-  await call('/workspace/groups', { method: 'POST', body: JSON.stringify(built.batch) });
+  const made = await call<{ partIds?: readonly string[] }>('/workspace/groups', { method: 'POST', body: JSON.stringify(built.batch) });
   forgetKeys();
   invalidate();
   refreshDesk();
 
   const missing = await completeGroup(input.who, built.areaId, input.lang, stage, plan.name).catch(() => missingThings(built.stored));
-  return { areaId: built.areaId, invites: built.invites, missing };
+  const [asked, got] = [built.batch.parts?.length ?? 0, made.partIds?.length ?? 0];
+  return { areaId: built.areaId, invites: built.invites, missing, partsMissing: asked > got, withParts: got > 0 };
 }
 
 /* -- Was folgt ------------------------------------------------------------------------------------------------- */

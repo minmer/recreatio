@@ -55,6 +55,7 @@ import { AreaPage } from './AreaPage';
 import { NewArea } from './NewArea';
 import { GroupButton } from '../people/GroupButton';
 import { NewGroupLine } from '../groups/NewGroupButton';
+import { WideGroups } from '../people/WideGroups';
 
 const tabOf = (word: string | undefined): AreaTab =>
   AREA_TABS.find((one) => one.id === word)?.id ?? 'przeglad';
@@ -270,6 +271,9 @@ export function Areas({ who, trail, desk }: { who: Who; trail: readonly string[]
         },
         reload: () => void look()
       }} />
+
+      {/* 2026-12-30 — wo jemand, der nicht leitet, mehr darf als mitlesen und mitreden: nur gezählt, geändert wird je Gruppe. */}
+      <WideGroups areas={areas} />
 
       {/*
         0065 — LINKI DOSTĘPU über alle Bereiche: ein Link kann mehrere öffnen.

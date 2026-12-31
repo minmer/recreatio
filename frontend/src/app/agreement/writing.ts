@@ -33,7 +33,7 @@ export const WRITING: readonly string[] = [
   'POST /workspace/tasks', 'POST /workspace/task/*',
   /* Groups: a new one, its name and what it says about itself, an event and its place in a list. */
   'POST /workspace/area', 'POST /workspace/groups', 'POST /workspace/area/*/name', 'POST /workspace/area/*/profile', 'POST /workspace/area/*/public',
-  'POST /workspace/area/*/setup', 'POST /workspace/area/*/event', 'POST /workspace/event/*/listing', 'POST /workspace/listing/*/*',
+  'POST /workspace/area/*/setup', 'POST /workspace/area/*/entry/version', 'POST /workspace/area/*/event', 'POST /workspace/event/*/listing', 'POST /workspace/listing/*/*',
   'POST /workspace/area/*/addresses', 'PUT /workspace/household/*',
   /* Library, Scriptorium, worlds, Cantorium: entries, files, publishing. */
   'POST /workspace/libraries', 'POST /workspace/library/*', 'PUT /workspace/library/*/entry/*', 'POST /workspace/library/*/entries/save',
@@ -69,7 +69,7 @@ export const QUIET: readonly (readonly [why: string, patterns: readonly string[]
     'DELETE /workspace/page-image-file/*', 'POST /workspace/address/*/delete', 'POST /workspace/household/*/delete',
     'DELETE /workspace/phone/**', 'DELETE /share-device', 'DELETE /share-device/share/*', 'POST /workspace/phone/*/outbox/*/cancel']],
   ['who may do what', [
-    'POST /workspace/area/*/grant', 'POST /workspace/area/*/renew', 'POST /workspace/area/*/seat-level', 'POST /workspace/area/*/parent', 'POST /workspace/area/*/move-check',
+    'POST /workspace/area/*/grant', 'POST /workspace/area/*/level', 'POST /workspace/area/*/entry', 'POST /workspace/area/*/renew', 'POST /workspace/area/*/seat-level', 'POST /workspace/area/*/parent', 'POST /workspace/area/*/move-check',
     'POST /workspace/area/*/intake', 'POST /workspace/area/*/intake/holders', 'POST /workspace/area/*/import-keys', 'POST /workspace/area/*/names',
     'POST /workspace/audience/*/*/forms', 'POST /workspace/chat/*/seats', 'POST /workspace/item/*/people', 'POST /workspace/item/*/handover',
     'POST /workspace/part/*/members/**', 'POST /workspace/part/*/rewrap', 'POST /workspace/part/*/linkcheck', 'POST /workspace/form/*/questions-area',

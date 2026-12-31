@@ -96,7 +96,14 @@ export interface AreaRow {
 
   /** Der eigene Bereich einer Rozmowa (Gruppe, zu zweit) — `null`: keiner. */
   readonly ownChat?: 'group' | 'direct' | null;
+
+  /** 0170 — the group whose protected part this is, and which part. Lists show such an area with its group (`isPart`). */
+  readonly partOf?: string | null;
+  readonly part?: 'person' | 'leaders' | 'extra' | null;
 }
+
+/** A protected part belongs to its group: it is no group to choose, to open or to be counted on its own. */
+export const isPart = (area: Pick<AreaRow, 'partOf'>): boolean => (area.partOf ?? null) !== null;
 
 export interface Member {
   readonly roleId: string;
@@ -537,7 +544,7 @@ export const dropFromArea = (
 
 /** Was im Weg steht (`overridable`: geht nur mit ausdrücklicher Zustimmung mit) — `code` wie im Dienst (AreaDeletion.cs). */
 export interface AreaDeletionBlocker {
-  readonly code: 'personal' | 'conversation' | 'virtualArea' | 'instance' | 'children' | 'othersInside' | 'linksInside' | 'childKept' | 'controller' | 'pages' | 'foreignForms' | 'seatEntries' | 'uses' | string;
+  readonly code: 'personal' | 'conversation' | 'virtualArea' | 'instance' | 'part' | 'children' | 'othersInside' | 'linksInside' | 'childKept' | 'controller' | 'pages' | 'foreignForms' | 'seatEntries' | 'uses' | string;
   readonly detail: unknown;
   readonly overridable: boolean;
 }

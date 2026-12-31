@@ -134,6 +134,7 @@
     "conversation": "This is the group of a conversation between two people — it belongs to both of them.",
     "virtualArea": "This group is the rule of a form (“people's own groups”). Remove it in that form's settings.",
     "instance": "This group belongs to one form entry. It goes when the entry or its form is deleted.",
+    "part": "This is a protected part of a group. It goes together with its group.",
     "children": "Subgroups: {areas}. Delete them or move them elsewhere first.",
     "othersInside": "Others also have access to these subgroups: {areas}. Take their access away first or move those groups elsewhere.",
     "linksInside": "Only access links still lead into these subgroups — no other account and no person with a personal link: {areas}.",

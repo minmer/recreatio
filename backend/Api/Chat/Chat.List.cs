@@ -269,6 +269,13 @@ public static partial class Chat
             return;
         }
 
+        /* 0170: whoever entered a described group has a personal link in its person part and would be in this conversation. */
+        if (kind is "area" or "channel" && await Entry.NarrowAsync(connection, areaId, Entry.Act.GroupChat, ctx.RequestAborted) is { } narrow)
+        {
+            await narrow.WriteAsync(ctx);
+            return;
+        }
+
         /*
          * 0129 — EINE ROZMOWA DES BEREICHS braucht jemanden, der für ihre Daten geradesteht
          * (auch ein Kanał). Private Gespräche — auch mit einem Menschen vom Formular —,

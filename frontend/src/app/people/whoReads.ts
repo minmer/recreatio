@@ -269,6 +269,9 @@ export function whoReads(areaId: string): Promise<ReaderFacts> {
   return value;
 }
 
+/** Who is in this group, or what they may do, has changed: worked out anew at the next question. */
+export const forgetWhoReads = (areaId: string): void => { kept.delete(areaId.toLowerCase()); };
+
 /** What this tab already knows about `areaId` — `null`: nothing yet (ask `whoReads`). */
 export const whoReadsNow = (areaId: string | null | undefined): ReaderFacts | null =>
   (areaId == null ? null : known.get(areaId.toLowerCase()) ?? null);

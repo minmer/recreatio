@@ -308,6 +308,8 @@ public static partial class Area
             return new(StatusCodes.Status403Forbidden, "Przenosi ten, kto prowadzi tę grupę.", null, false);
         if (await PersonalOwnerAsync(connection, id, ct) is not null)
             return new(StatusCodes.Status409Conflict, PersonalStaysPersonal, null, false);
+        if (await Entry.NarrowAsync(connection, id, Entry.Act.Move, ct) is { } narrow)
+            return new(StatusCodes.Status409Conflict, narrow.Error, null, false);
         if (parent is { } target)
         {
             if (!await MayAsync(connection, new Caller(accountId, mine), target, Capability.Admin, ct))

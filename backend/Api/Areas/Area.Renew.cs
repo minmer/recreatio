@@ -105,6 +105,21 @@ public static partial class Area
         return live;
     }
 
+    /// <summary>The living memberships, read inside the transaction that writes, behind the lock of the group's row.</summary>
+    private static async Task<HashSet<(Guid Role, string Capability)>> StillLiveAsync(
+        SqlConnection connection, SqlTransaction tx, Guid areaId, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"SELECT id FROM app.area WITH (UPDLOCK, ROWLOCK) WHERE id = @area; {LiveMemberships("@area")};", connection, tx);
+        cmd.Parameters.AddWithValue("@area", areaId);
+        cmd.Parameters.AddWithValue("@now", now);
+        var live = new HashSet<(Guid, string)>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) { /* the lock */ }
+        await reader.NextResultAsync(ct);
+        while (await reader.ReadAsync(ct)) live.Add((reader.GetGuid(0), reader.GetString(1)));
+        return live;
+    }
+
     public sealed record RenewItem(string RoleId, Proof Certificate);
 
     public sealed record RenewRequest(string IssuerRoleId, List<RenewItem>? Renewals);
@@ -225,6 +240,17 @@ public static partial class Area
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
         try
         {
+            /*
+             * 2026-12-30 — once more behind the lock of the group's row: somebody may have taken this level away since it was read
+             * (Area.Level.cs, DropOfAsync), and a renewal never brings back what was taken away.
+             */
+            var still = await StillLiveAsync(connection, tx, id, now, ct);
+            if (accepted.Any(a => !still.Contains((a.Record.SubjectRoleId, Capabilities.ToText(a.Record.Capability)))))
+            {
+                await tx.RollbackAsync(ct);
+                return new(StatusCodes.Status409Conflict, "Ta rola nie ma już tego dostępu — przedłużyć można tylko to, co trwa (to, co wygasło, zostaje wygasłe).");
+            }
+
             foreach (var (record, signature) in accepted)
             {
                 await InsertCertificateAsync(connection, tx, record, signature, ct);

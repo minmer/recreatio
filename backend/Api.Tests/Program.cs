@@ -11,6 +11,7 @@ void Check(bool condition, string message)
     checks++;
 }
 /* CHECKS_ONLY=pages: only the groups about pages, their files and who may open them — a minute instead of all of it. */
+/* CHECKS_ONLY=entry: how a group is made and entered (0170). */
 if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
 {
     if (only == "contact")
@@ -19,8 +20,8 @@ if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
         Console.WriteLine($"Passed {checks} checks about rules between people{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
         Environment.Exit(failures.Count > 0 ? 1 : 0);
     }
-    if (only is not ("pages" or "legal")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\", \"legal\" and \"contact\" are known, not \"{only}\".");
-    foreach (var group in only == "legal" ? [AgreementChecks.RunAsync, AuthorBlockChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
+    if (only is not ("pages" or "legal" or "entry")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\", \"legal\", \"entry\" and \"contact\" are known, not \"{only}\".");
+    foreach (var group in only == "legal" ? [AgreementChecks.RunAsync, AuthorBlockChecks.RunAsync] : only == "entry" ? [GroupEntryChecks.RunAsync, GroupRightsChecks.RunAsync, GroupCreateChecks.RunAsync, AreaDeletionChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
              {
                  PageBinChecks.RunAsync, PageFileAccessChecks.RunAsync, PageFileSealChecks.RunAsync, PageMarkChecks.RunAsync, EntranceChecks.RunAsync,
                  GroupChecks.RunAsync, WhereChecks.RunAsync, ChangeChecks.RunAsync, TogetherChecks.RunAsync, SessionLinkChecks.RunAsync,
@@ -232,5 +233,9 @@ await CalendarPeopleChecks.RunAsync(Check);
 await GroupCreateChecks.RunAsync(Check);
 /* 2026-12-30 (0170) — no new conversation with this person, and reporting a person: every way, both directions, before the migration. */
 await ContactRuleChecks.RunAsync(Check);
+/* 2026-12-30 (0170) — how one enters a group: its description, who sees what, its protected parts (Entry.cs). */
+await GroupEntryChecks.RunAsync(Check);
+/* 2026-12-30 — who may do what in a group: a person speaks as themselves, another level in one move (Chat.Speakers.cs, Area.Level.cs). */
+await GroupRightsChecks.RunAsync(Check);
 if (failures.Count > 0) { Console.WriteLine($"{failures.Count} FAILED, {checks} passed."); Environment.Exit(1); }
 Console.WriteLine($"Passed {checks} chat authorization, scheduling and availability checks.");

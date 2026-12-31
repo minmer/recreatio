@@ -155,3 +155,7 @@ Format: `words` (Namen auf en/de/pl) an Positionen und Bauplänen, `learns` und 
 `things`, `under` und `rename` am Bauplan (`communityJson.ts` liest sie, die Beschreibung nennt sie). Eine Wspólnota
 übergeht `learns`, `link` und `things` (sie gibt jeder Person ihren eigenen Link); eine Gruppe aus einer Vorlage ist
 keine Wspólnota: ihr Dokument hat die Art `group`, und der Import einer Wspólnota lehnt einen solchen Bereich ab.
+
+Seit 2026-12-31 kann eine Position auch `rightsDescribed` haben: die Rechte statt `rights` in einer neuen Gruppe, die
+beschreibt, wie man hineinkommt (`withEntry` in `groups/groupPlan.ts`). In jeder anderen Gruppe und in einer Wspólnota
+gilt `rights`.

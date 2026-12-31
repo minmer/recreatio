@@ -113,5 +113,72 @@
     "save": "Auf diesem Gerät speichern",
     "download": "Als Datei herunterladen",
     "saved": "Gespeichert. „Neue Gruppe“ bietet sie jetzt an."
+  },
+  "rights": {
+    "about": "Jede Rolle und was sie darf. Eine Änderung gilt sofort; was jemand gelesen hat, bleibt gelesen.",
+    "place": {
+      "group": "In der Gruppe",
+      "person": "Persönliche Angaben",
+      "leaders": "Für alle, die die Gruppe leiten",
+      "extra": "Noch ein geschützter Teil"
+    },
+    "level": {
+      "none": "sieht nichts",
+      "read": "liest und redet mit",
+      "readOnly": "liest",
+      "write": "trägt auch ein und ändert",
+      "admin": "leitet",
+      "certify": "lässt nur herein"
+    },
+    "andCertify": "und lässt herein",
+    "choose": "{who}, {where}: was erlaubt ist",
+    "persons": {
+      "one": "{count} Person",
+      "other": "{count} Personen"
+    },
+    "places": {
+      "one": "{count} ohne Konto",
+      "other": "{count} ohne Konto"
+    },
+    "links": {
+      "one": "{count} offener Link",
+      "other": "{count} offene Links"
+    },
+    "wide": {
+      "write": "Einträge macht und ändert in einer neuen Gruppe nur, wer leitet oder beim Leiten hilft.",
+      "certify": "In einer neuen Gruppe lässt nur herein, wer leitet.",
+      "narrow": "Ab jetzt nur lesen und mitreden"
+    },
+    "plain": {
+      "write": "Diese Rolle leitet hier nicht, darf aber eintragen und ändern.",
+      "certify": "Diese Rolle leitet hier nicht, darf aber andere hereinlassen.",
+      "narrow": "Ab jetzt nur lesen"
+    },
+    "ask": {
+      "title": "{who} in „{where}“: „{level}“?",
+      "read": "Diese Rolle liest hier alles und redet mit. Sonst kann sie nichts mehr eintragen oder ändern.",
+      "readOnly": "Diese Rolle liest hier alles. Eintragen oder ändern kann sie nichts mehr. Das heißt nicht, dass sie im Gespräch schreiben kann.",
+      "write": "Diese Rolle liest hier alles, trägt ein und ändert, zum Beispiel Termine und Material.",
+      "admin": "Diese Rolle darf dann alles: die Gruppe ändern, Leute hereinlassen, anderen die Rechte nehmen, auch dir, und die Gruppe löschen.",
+      "certify": "Sie lässt niemanden mehr herein.",
+      "yours": "Danach leitest du hier nicht mehr und kannst das selbst nicht zurücknehmen.",
+      "yes": "Ändern"
+    },
+    "refused": {
+      "last": "Sonst leitet hier niemand mit einem Konto. Lass zuerst jemand anderen leiten.",
+      "outside": "Diese Rolle ist hier nicht mehr dabei.",
+      "part": "Diesen Teil sehen nur die Administratoren, darum gibt es hier keine andere Stufe.",
+      "key": "Dafür braucht es den Schlüssel einer Rolle, die hier leitet. In diesem Browser ist er nicht offen.",
+      "other": "Das ging nicht: {why}"
+    },
+    "count": {
+      "one": "In {count} deiner Gruppen darf jemand eintragen und ändern, der nicht leitet",
+      "other": "In {count} deiner Gruppen darf jemand eintragen und ändern, der nicht leitet"
+    },
+    "countHint": "Das kann richtig sein, zum Beispiel für Helfer. Von selbst ändert sich nichts: Öffne eine Gruppe und entscheide für jede Rolle.",
+    "countRoles": {
+      "one": "{count} Rolle",
+      "other": "{count} Rollen"
+    }
   }
 }

@@ -38,6 +38,10 @@ export interface Controller {
   readonly fromAreaId?: string;
 }
 
+/** The private half of an intake, sealed under the key of one role. */
+export const sealIntakeKey = async (ring: Ring, areaId: string, roleId: string, privateKey: Uint8Array): Promise<string> =>
+  toBase64Url(await seal(ring.keyOf(roleId), intakeAad(areaId), privateKey));
+
 /* -- Anlegen ---------------------------------------------------------------- */
 
 /**
@@ -55,14 +59,13 @@ export async function createIntake(
   const pair = await newWrapPair();
 
   // Unter dem Schlüssel DES AMTES. Genau das ist der Unterschied.
-  const sealedPrivate = await seal(
-    ring.keyOf(officeRoleId), intakeAad(areaId), pair.privateKey);
+  const privateKeySealed = await sealIntakeKey(ring, areaId, officeRoleId, pair.privateKey);
 
   await call(`/workspace/area/${encodeURIComponent(areaId)}/intake`, {
     method: 'POST',
     body: JSON.stringify({
       publicKey: toBase64Url(pair.publicKey),
-      privateKeySealed: toBase64Url(sealedPrivate),
+      privateKeySealed,
       roleId: officeRoleId
     })
   });
@@ -147,10 +150,10 @@ export async function shareIntake(ring: Ring, areaId: string, roleId: string): P
   const before = await openIntakePrivate(areaId, ring);
   if (before === null) throw new WorkspaceError(t('seats.secure.intakeClosed'));
 
-  const sealed = await seal(ring.keyOf(roleId), intakeAad(areaId), before);
+  const privateKeySealed = await sealIntakeKey(ring, areaId, roleId, before);
   await call(`/workspace/area/${encodeURIComponent(areaId)}/intake/holders`, {
     method: 'POST',
-    body: JSON.stringify({ roleId, privateKeySealed: toBase64Url(sealed) })
+    body: JSON.stringify({ roleId, privateKeySealed })
   });
 
   const stored = (await loadIntakeHolders(areaId)).find((h) => h.roleId.toLowerCase() === roleId.toLowerCase());

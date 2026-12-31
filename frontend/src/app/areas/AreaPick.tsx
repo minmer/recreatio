@@ -16,15 +16,19 @@ import { useMemo } from 'react';
 
 import { useT } from '../core/i18n';
 import { TreeList, TreePick, type TreeExtra, type TreeNode } from '../ui/TreePick';
-import { parentInSight, type AreaRow } from './area';
+import { isPart, parentInSight, type AreaRow } from './area';
 
 /** Der Ordner der Rozmowy — keine Kennung eines Bereichs (die sind UUIDs). */
 const CHATS = '~rozmowy';
 
 /** Die Bereiche als Knoten: alle für den Weg, wählbar nur `only`; „Tylko ja" kommt als feste Zeile. */
-function useAreaNodes(areas: readonly AreaRow[], only: readonly AreaRow[] | undefined, note?: (areaId: string) => string | null) {
+/* 0170: the protected parts of a group are no choice of their own; one that is chosen already keeps its name. */
+function useAreaNodes(every: readonly AreaRow[], choice: readonly AreaRow[] | undefined, note?: (areaId: string) => string | null, value?: string) {
   const t = useT();
   return useMemo(() => {
+    const shown = (a: AreaRow) => !isPart(a) || a.areaId === value;
+    const areas = every.filter(shown);
+    const only = choice?.filter(shown);
     const offered = new Set((only ?? areas).map((a) => a.areaId));
     const known = new Set(areas.map((a) => a.areaId));
     const personal = areas.find((a) => a.personal === true && offered.has(a.areaId)) ?? null;
@@ -51,7 +55,7 @@ function useAreaNodes(areas: readonly AreaRow[], only: readonly AreaRow[] | unde
     }
 
     return { nodes, personal };
-  }, [areas, only, note, t]);
+  }, [every, choice, note, value, t]);
 }
 
 export function AreaPick({ areas, only, value, onChange, extras = [], recent, note, placeholder, label, disabled, personalLabel, id }: {
@@ -76,7 +80,7 @@ export function AreaPick({ areas, only, value, onChange, extras = [], recent, no
   id?: string;
 }) {
   const t = useT();
-  const { nodes, personal } = useAreaNodes(areas, only, note);
+  const { nodes, personal } = useAreaNodes(areas, only, note, value);
   const all = personal === null || extras.some((e) => e.value === personal.areaId)
     ? extras
     : [{ value: personal.areaId, label: personalLabel ?? t('areas.pick.onlyMe') }, ...extras];

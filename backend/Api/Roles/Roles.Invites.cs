@@ -648,8 +648,9 @@ public static partial class Roles
     /// <summary>
     /// Einen Link zurückziehen. <c>dropMembers</c>: auch wer über ihn
     /// hereinkam, verliert den Zugang — die Kanten zur Linkrolle fallen, mit
-    /// ihren Zuteilungen. (Was schon gelesen wurde, ist gelesen; Neues sieht er
-    /// nach dem Wechsel der Epoche nicht mehr.)
+    /// ihren Zuteilungen. (Was schon gelesen wurde, ist gelesen. Ab jetzt gibt der
+    /// Dienst ihm nichts mehr heraus; einen neuen Schlüssel macht das NICHT: wer
+    /// den alten behalten hat, hat ihn noch.)
     /// </summary>
     private static async Task RevokeInviteAsync(HttpContext ctx, Db db, Guid id, RevokeInviteRequest body)
     {

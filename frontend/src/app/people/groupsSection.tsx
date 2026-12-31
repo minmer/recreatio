@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { areaPath, type AreaRow } from '../areas/area';
+import { areaPath, isPart, type AreaRow } from '../areas/area';
 import { fmtDate, useT } from '../core/i18n';
 import { GroupName } from './PersonName';
 import { PERSON_ORDER, registerPersonSection, type PersonInput, type SectionResult } from './sections';
@@ -38,9 +38,9 @@ export function groupsOf(input: PersonInput, skip: ReadonlySet<string> = new Set
   return [...by.values()];
 }
 
-/** Bereiche, die keine Gruppe sind: das Gespräch zu zweit und „Tylko ja". */
-export const notGroups = (areas: readonly Pick<AreaRow, 'areaId' | 'ownChat' | 'personal'>[]): Set<string> =>
-  new Set(areas.filter((a) => a.ownChat === 'direct' || a.personal === true).map((a) => a.areaId));
+/** Bereiche, die keine Gruppe sind: das Gespräch zu zweit, „Tylko ja" und ein geschützter Teil einer Gruppe (0170). */
+export const notGroups = (areas: readonly Pick<AreaRow, 'areaId' | 'ownChat' | 'personal' | 'partOf'>[]): Set<string> =>
+  new Set(areas.filter((a) => a.ownChat === 'direct' || a.personal === true || isPart(a)).map((a) => a.areaId));
 
 function GroupsView({ data }: { data: GroupLine[] }) {
   const t = useT();

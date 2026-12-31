@@ -14,8 +14,9 @@
  * bleibt derselbe.
  *
  * <b>Zurückziehen hat zwei Stärken.</b> Nur den Link (wer drin ist, bleibt),
- * oder den Link UND alle, die über ihn hereinkamen. Das zweite nimmt ihnen
- * den Schlüssel für Neues; was sie schon gelesen haben, haben sie.
+ * oder den Link UND alle, die über ihn hereinkamen. Das zweite beendet ihren
+ * Zugang beim Dienst: er gibt ihnen nichts mehr heraus. Den Schlüssel, den sie
+ * schon geöffnet haben, nimmt es ihnen nicht.
  */
 
 import { forgetOnLeaving } from '../core/leaving';

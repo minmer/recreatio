@@ -131,23 +131,9 @@ public static class Intake
             return;
         }
 
-        await using var insert = new SqlCommand("""
-            IF EXISTS (SELECT 1 FROM app.intake WHERE area_id = @area)
-                THROW 50001, 'intake exists', 1;
-
-            INSERT INTO app.intake (area_id, public_key, private_key_sealed, sealed_for_role_id, created_at)
-            VALUES (@area, @public, @private, @role, @now);
-            """, connection);
-
-        insert.Parameters.AddWithValue("@area", id);
-        insert.Parameters.AddWithValue("@public", publicKey);
-        insert.Parameters.AddWithValue("@private", privateSealed);
-        insert.Parameters.AddWithValue("@role", roleId);
-        insert.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-
         try
         {
-            await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await InsertAsync(connection, null, id, publicKey, privateSealed, roleId, DateTimeOffset.UtcNow, ctx.RequestAborted);
         }
         catch (SqlException e) when (e.Number == 50001 || e.Number is 2601 or 2627)
         {
@@ -161,6 +147,26 @@ public static class Intake
             areaId = Ids.ToText(id),
             sealedForRoleId = Ids.ToText(roleId)
         });
+    }
+
+    /// <summary>The intake of an area, once — also for a group that is made in one go (Groups.cs). 50001: there is one already.</summary>
+    internal static async Task InsertAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid area, byte[] publicKey, byte[] privateSealed, Guid roleId, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var insert = new SqlCommand("""
+            IF EXISTS (SELECT 1 FROM app.intake WHERE area_id = @area)
+                THROW 50001, 'intake exists', 1;
+
+            INSERT INTO app.intake (area_id, public_key, private_key_sealed, sealed_for_role_id, created_at)
+            VALUES (@area, @public, @private, @role, @now);
+            """, connection, tx);
+
+        insert.Parameters.AddWithValue("@area", area);
+        insert.Parameters.AddWithValue("@public", publicKey);
+        insert.Parameters.AddWithValue("@private", privateSealed);
+        insert.Parameters.AddWithValue("@role", roleId);
+        insert.Parameters.AddWithValue("@now", now);
+        await insert.ExecuteNonQueryAsync(ct);
     }
 
     /* -- Fuer das Amt ------------------------------------------------------- */

@@ -246,6 +246,109 @@ internal static class GroupCreateChecks
                 Setup: new Area.SetupRequest(1, B(RandomNumberGenerator.GetBytes(300)), 0, null));
         }
 
+        /* -- 0170: a group with protected parts --------------------------------------------------------------------- */
+
+        private sealed record PartIds(Guid Area, Guid[] Certificates);
+
+        private PartIds NewPart()
+        {
+            var id = Ids.NewId();
+            areas.Add(id);
+            return new PartIds(id, [Ids.NewId(), Ids.NewId(), Ids.NewId()]);
+        }
+
+        /// <summary>One protected part as the browser makes it: its own key, whom it is given to, its intake and the document in it.</summary>
+        private Groups.PartItem Part(Shape s, PartIds ids, string part, params (Made Role, Capability Capability)[] readers)
+        {
+            var at = Now();
+            var key = Crypto.NewSymmetricKey();
+            return new Groups.PartItem(part,
+                new Area.CreateRequest(Ids.ToText(ids.Area), $"zz-grp {stamp} {part}", Ids.ToText(person.Id), B(WrapFor(person.Keys.WrapPublicKey, ids.Area, key)),
+                    [Proof(ids.Certificates[0], ids.Area, person.Id, Capability.Admin, person, at)], Ids.ToText(s.Area)),
+                [.. readers.Select((r, i) => new Area.GrantRequest(Ids.ToText(r.Role.Id), 1, B(WrapFor(r.Role.Keys.WrapPublicKey, ids.Area, key)), Ids.ToText(person.Id),
+                    Proof(ids.Certificates[i + 1], ids.Area, r.Role.Id, r.Capability, person, at)))],
+                new Groups.PartIntake(B(pool[0].Keys.WrapPublicKey), B(RandomNumberGenerator.GetBytes(600)), Ids.ToText(readers[0].Role.Id),
+                    [.. readers.Skip(1).Select(r => new Groups.PartHolder(Ids.ToText(r.Role.Id), B(RandomNumberGenerator.GetBytes(600))))]),
+                new Area.SetupRequest(1, B(RandomNumberGenerator.GetBytes(80)), 0, null));
+        }
+
+        private Task<int> PartRowsAsync(Shape s, params PartIds[] parts) => CountAsync($"""
+            SELECT (SELECT COUNT(*) FROM app.area WHERE id IN ({In(parts.Select(p => p.Area))}))
+                 + (SELECT COUNT(*) FROM app.area_epoch WHERE area_id IN ({In(parts.Select(p => p.Area))}))
+                 + (SELECT COUNT(*) FROM app.certificate WHERE scope_id IN ({In(parts.Select(p => p.Area))}))
+                 + (SELECT COUNT(*) FROM app.key_grant WHERE key_ref IN ({In(parts.Select(p => p.Area))}))
+                 + (SELECT COUNT(*) FROM app.intake WHERE area_id IN ({In(parts.Select(p => p.Area))}))
+                 + (SELECT COUNT(*) FROM app.intake_holder WHERE area_id IN ({In(parts.Select(p => p.Area))}))
+                 + (SELECT COUNT(*) FROM app.area_setup WHERE area_id IN ({In(parts.Select(p => p.Area))}))
+                 + (SELECT COUNT(*) FROM app.group_part WHERE group_id = @a)
+                 + (SELECT COUNT(*) FROM app.group_entry WHERE area_id = @a);
+            """, ("@a", s.Area));
+
+        private async Task PartsAsync(Guid parent)
+        {
+            var off = NewShape();
+            Groups.CreateRequest With(Shape s, Groups.CreateRequest body, params Groups.PartItem[] parts) => body with { Parts = parts };
+            Groups.PartItem PersonOf(Shape s, PartIds ids) => Part(s, ids, "person", (s.Admin, Capability.Admin));
+            Groups.PartItem LeadersOf(Shape s, PartIds ids) => Part(s, ids, "leaders", (s.Admin, Capability.Admin), (s.Write, Capability.Write));
+            await using (var c = await OpenAsync())
+            {
+                if (!await Schema.EntriesAsync(c, CancellationToken.None))
+                {
+                    Entry.Live = true;
+                    var early = await GroupAsync(With(off, Build(off, parent), PersonOf(off, NewPart())));
+                    check(early.Status == 503 && await RowsAsync(off) == 0, $"group with parts: before 0170 — 503, and not one row ({early.Status} {early.Body})");
+                    return;
+                }
+            }
+
+            Entry.Live = false;
+            var (op, ol) = (NewPart(), NewPart());
+            var closed = await GroupAsync(With(off, Build(off, parent), PersonOf(off, op), LeadersOf(off, ol)));
+            check(closed.Status == 503 && await RowsAsync(off) + await PartRowsAsync(off, op, ol) == 0, $"group with parts: while it is not offered — 503, and not one row ({closed.Status})");
+            Entry.Live = true;
+
+            var s = NewShape();
+            var (p, l) = (NewPart(), NewPart());
+            var done = await GroupAsync(With(s, Build(s, parent), PersonOf(s, p), LeadersOf(s, l)));
+            check(done.Status == 200 && done.List("partIds").SequenceEqual([Ids.ToText(p.Area), Ids.ToText(l.Area)]), $"group with parts: in one request, and the reply names them ({done.Status} {done.Body})");
+            if (done.Status != 200) return;
+            /* 2 areas, 2 epochs, 5 certificates, 5 keys, 2 intakes, 1 second envelope, 2 documents, 2 parts, 1 beginning of a description. */
+            check(await PartRowsAsync(s, p, l) == 22, $"group with parts: every row stands ({await PartRowsAsync(s, p, l)})");
+            check(await CountAsync("SELECT COUNT(*) FROM app.area WHERE id IN (@p, @l) AND parent_area_id = @a;", ("@p", p.Area), ("@l", l.Area), ("@a", s.Area)) == 2
+                  && await CountAsync("SELECT COUNT(*) FROM app.group_entry WHERE area_id = @a AND version = 0 AND form_id IS NULL AND asking = N'no';", ("@a", s.Area)) == 1,
+                "group with parts: they lie in the group; nothing is published and nobody may ask");
+            check(await CountAsync("SELECT COUNT(*) FROM app.invitation WHERE id = @i AND asks_at IS NOT NULL;", ("@i", s.Invite)) == 1, "group with parts: the link it is made with asks first");
+            await using (var c = await OpenAsync())
+            {
+                var seen = await Entry.SeenAsync(c, s.Area, await Entry.PartsAsync(c, s.Area, CancellationToken.None), DateTimeOffset.UtcNow, CancellationToken.None);
+                check(seen.Count == 3 && seen.All(x => (x.Administrators, x.People, x.Links) == (1, 1, 0)), "group with parts: so far whoever made it sees all three, nobody else");
+            }
+
+            /* Every bad piece: nothing stays, neither of the group nor of a part. */
+            async Task Refused(int status, string what, Func<Shape, Groups.CreateRequest, Groups.PartItem, Groups.PartItem, Groups.CreateRequest> bend)
+            {
+                var b = NewShape();
+                var (bp, bl) = (NewPart(), NewPart());
+                var reply = await GroupAsync(bend(b, Build(b, parent), PersonOf(b, bp), LeadersOf(b, bl)));
+                check(reply.Status == status, $"group with parts: {what} — {status} ({reply.Status} {reply.Body})");
+                check(await RowsAsync(b) + await PartRowsAsync(b, bp, bl) == 0, $"group with parts: {what} — not one row");
+            }
+            await Refused(409, "a class has none", (b, body, x, y) => With(b, body, x, y) with { Kind = "class" });
+            await Refused(400, "without the person part", (b, body, x, y) => With(b, body, y));
+            await Refused(400, "the person part twice", (b, body, x, y) => With(b, body, x, PersonOf(b, NewPart())));
+            await Refused(400, "a part without an intake", (b, body, x, y) => With(b, body, x with { Intake = null }, y));
+            await Refused(400, "a part that lies elsewhere", (b, body, x, y) => With(b, body, x with { Area = x.Area! with { ParentAreaId = Ids.ToText(parent) } }, y));
+            await Refused(400, "the person part for a role that only reads the group", (b, body, x, y) => With(b, body, Part(b, NewPart(), "person", (b.Read, Capability.Read)), y));
+            await Refused(400, "the leaders' part for a role that only reads the group", (b, body, x, y) => With(b, body, x, Part(b, NewPart(), "leaders", (b.Admin, Capability.Admin), (b.Read, Capability.Read))));
+            await Refused(400, "an envelope for somebody who does not read the part", (b, body, x, y) =>
+                With(b, body, x with { Intake = x.Intake! with { Holders = [new Groups.PartHolder(Ids.ToText(b.Write.Id), B(new byte[600]))] } }, y));
+            await Refused(400, "a certificate of a part with a wrong signature, the very last piece", (b, body, x, y) =>
+                With(b, body, x, y with { Grants = [y.Grants![0], y.Grants[1] with { Certificate = y.Grants[1].Certificate with { Signature = y.Grants[0].Certificate.Signature } }] }));
+            /* Found only when writing, after everything else of the group is in the transaction. */
+            await Refused(409, "a part whose id is taken", (b, body, x, y) => With(b, body, x, Part(b, l with { Certificates = [Ids.NewId(), Ids.NewId(), Ids.NewId()] }, "leaders", (b.Admin, Capability.Admin))));
+            check(await PartRowsAsync(s, p, l) == 22, "group with parts: the group whose id was tried keeps every row");
+        }
+
         /// <summary>Wie viele Zeilen eine Gruppe hinterlassen hat — über alle Tabellen, die sie beschreibt.</summary>
         private Task<int> RowsAsync(Shape s) => CountAsync($"""
             SELECT (SELECT COUNT(*) FROM app.area WHERE id = @a)
@@ -275,6 +378,13 @@ internal static class GroupCreateChecks
                         DELETE FROM app.area_setup_history WHERE area_id IN ({In(areas)});
                     IF OBJECT_ID(N'app.area_setup', N'U') IS NOT NULL
                         DELETE FROM app.area_setup WHERE area_id IN ({In(areas)});
+                    IF OBJECT_ID(N'app.group_part', N'U') IS NOT NULL
+                    BEGIN
+                        DELETE FROM app.group_part WHERE group_id IN ({In(areas)});
+                        DELETE FROM app.group_entry WHERE area_id IN ({In(areas)});
+                    END
+                    DELETE FROM app.intake_holder WHERE area_id IN ({In(areas)});
+                    DELETE FROM app.intake WHERE area_id IN ({In(areas)});
                     DELETE FROM app.area_profile WHERE area_id IN ({In(areas)});
                     DELETE FROM app.area_member_name WHERE area_id IN ({In(areas)});
                     DELETE FROM app.chat WHERE area_id IN ({In(areas)});
@@ -311,6 +421,7 @@ internal static class GroupCreateChecks
             }
             finally
             {
+                Entry.Live = false;
                 cleanup = await CleanupAsync();
             }
             check(cleanup is null, $"group in one go: test rows removed{(cleanup is null ? "" : $" — {cleanup}")}");
@@ -518,6 +629,8 @@ internal static class GroupCreateChecks
             check(r13.Status == 400 && r13.Text("error") == "Nieczytelny identyfikator rozmowy.", $"group in one go: ids written as in the labels only (lower case) — 400 ({r13.Status})");
 
             check(await RowsAsync(f5) == 0, "group in one go: none of the refused requests left a row");
+
+            await PartsAsync(parent);
         }
     }
 }

@@ -39,6 +39,7 @@ namespace Api;
 ///   conversation  der Bereich einer Rozmowa zu zweit — er gehört beiden
 ///   virtualArea   der virtuelle Bereich eines Formulars (0120) — er ist dessen Regel; man nimmt ihn im Formular weg
 ///   instance      ein Kleinbereich einer Einsendung — er geht mit der Einsendung, dem Formular, dem Bereich
+///   part          a protected part of a group (0170) — it goes with its group, always, and is no group below it
 ///   children      Unterbereiche, die keine eigenen Kleinbereiche sind — erst löschen oder umhängen (die Vorschau nennt sie)
 ///   controller    Heimat eines Administratora danych, an dem andere Bereiche hängen — sie stünden ohne da
 ///   pages         der Bereich steht für öffentliche Seiten gerade, die bleiben — sie bräuchten einen anderen
@@ -265,6 +266,7 @@ public static class AreaDeletion
         if (reader.GetInt32(2) == 1) blockers.Add(new Blocker("conversation"));
         if (reader.GetInt32(3) == 1) blockers.Add(new Blocker("virtualArea"));
         if (reader.GetInt32(4) == 1) blockers.Add(new Blocker("instance"));
+        if (reader.GetInt32(5) == 1) blockers.Add(new Blocker("part"));
 
         var children = new List<object>();
         await reader.NextResultAsync(ct);
@@ -381,6 +383,10 @@ public static class AreaDeletion
 
         INSERT INTO #dead (id) SELECT id FROM app.area WHERE id = @area;
 
+        -- 0170: the protected parts of groups, if there are any (guarded: without the migration the table is missing).
+        DELETE FROM #part;
+        IF OBJECT_ID(N'app.group_part', N'U') IS NOT NULL INSERT INTO #part (id, group_id) SELECT area_id, group_id FROM app.group_part;
+
         -- 0120: die virtuellen Bereiche seiner Formulare und deren Kleinbereiche — so tief sie gehen.
         -- 2026-12-23: mit @children auch die Unterbereiche, so tief sie gehen (ein Kreis endet, wo nichts mehr dazukommt).
         WHILE 1 = 1
@@ -392,6 +398,8 @@ public static class AreaDeletion
             UNION
             SELECT i.area_id FROM app.area_instance i
              WHERE i.virtual_area_id IN (SELECT id FROM #dead) AND i.area_id NOT IN (SELECT id FROM #dead)
+            UNION
+            SELECT p.id FROM #part p WHERE p.group_id IN (SELECT id FROM #dead) AND p.id NOT IN (SELECT id FROM #dead)
             UNION
             SELECT a.id FROM app.area a
              WHERE @children = 1 AND a.parent_area_id IN (SELECT id FROM #dead) AND a.id NOT IN (SELECT id FROM #dead);
@@ -454,6 +462,8 @@ public static class AreaDeletion
         INSERT INTO #subs (id)
         SELECT d.id FROM #dead d
          WHERE d.id <> @area
+           -- 0170: its own protected parts belong to the group itself; those of a group below are looked at like that group.
+           AND NOT EXISTS (SELECT 1 FROM #part p WHERE p.id = d.id AND p.group_id = @area)
            AND NOT EXISTS (SELECT 1 FROM app.virtual_area v JOIN app.module m ON m.id = v.module_id
                             WHERE v.area_id = d.id AND m.area_id IN (SELECT id FROM #dead))
            AND NOT EXISTS (SELECT 1 FROM app.area_instance i WHERE i.area_id = d.id AND i.virtual_area_id IN (SELECT id FROM #dead));
@@ -483,7 +493,8 @@ public static class AreaDeletion
                CASE WHEN a.personal_role_id IS NOT NULL THEN 1 ELSE 0 END,
                CASE WHEN EXISTS (SELECT 1 FROM app.chat c WHERE c.area_id = a.id AND c.kind = N'direct') THEN 1 ELSE 0 END,
                CASE WHEN EXISTS (SELECT 1 FROM app.virtual_area v WHERE v.area_id = a.id) THEN 1 ELSE 0 END,
-               CASE WHEN EXISTS (SELECT 1 FROM app.area_instance i WHERE i.area_id = a.id) THEN 1 ELSE 0 END
+               CASE WHEN EXISTS (SELECT 1 FROM app.area_instance i WHERE i.area_id = a.id) THEN 1 ELSE 0 END,
+               CASE WHEN EXISTS (SELECT 1 FROM #part p WHERE p.id = a.id) THEN 1 ELSE 0 END
           FROM app.area a WHERE a.id = @area;
 
         -- 2. Unterbereiche, die keine eigenen Kleinbereiche sind
@@ -596,7 +607,8 @@ public static class AreaDeletion
 
         -- 8. was mitgeht
         SELECT
-            (SELECT COUNT(*) FROM #dead WHERE id <> @area AND id NOT IN (SELECT id FROM #subs)) AS instances,
+            (SELECT COUNT(*) FROM #dead WHERE id <> @area AND id NOT IN (SELECT id FROM #subs)
+                AND id NOT IN (SELECT id FROM #part WHERE group_id = @area)) AS instances,
             (SELECT COUNT(*) FROM #subs) AS subAreas,
             (SELECT COUNT(DISTINCT subject_role_id) FROM app.certificate
               WHERE scope_kind = N'area' AND scope_id = @area AND revoked_at IS NULL AND expires_at > @now) AS members,

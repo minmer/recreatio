@@ -134,7 +134,8 @@ function RoleBlock({ row, areaId, ring, person, onChanged }: {
     <li className="wk-group-role" data-group-role={row.roleId}>
       <h3 className="wk-h3">{row.name ?? t('people.changes.hiddenRole')}</h3>
       <p className="wk-side-quiet">
-        {row.rights !== null ? rightsLabel(row.rights) : t(`people.groups.how.${row.how}`)}
+        {/* What it may do now; the word of the template only while the two agree (rights.ts changes one level without the other). */}
+        {row.rights !== null && levelOf(row.rights) === row.how ? rightsLabel(row.rights) : t(`people.groups.how.${row.how}`)}
         {row.learns && ` · ${t('groups.new.learns')}`}
       </p>
       {!leads && <p className="wk-side-quiet">{t('groups.roles.locked')}</p>}
@@ -170,7 +171,7 @@ function RoleBlock({ row, areaId, ring, person, onChanged }: {
       {leads && (
         <div className="wk-actions">
           <ShareButton label={t('groups.roles.add')} className="wk-btn" whom="one" disabled={busy || person === null}
-            target={{ title: row.name ?? t('groups.roles.linkLabel'), aim: null, areaIds: [areaId], as: { roleId: row.roleId, name: row.name ?? '', level: row.rights !== null ? levelOf(row.rights) : row.how === 'write' || row.how === 'read' ? row.how : 'admin' } }}
+            target={{ title: row.name ?? t('groups.roles.linkLabel'), aim: null, areaIds: [areaId], as: { roleId: row.roleId, name: row.name ?? '', level: row.how === 'write' || row.how === 'read' ? row.how : 'admin' } }}
             onClosed={(made) => { if (made) onChanged(); }} />
         </div>
       )}

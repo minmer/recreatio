@@ -6,19 +6,25 @@
  * (`AskPage.tsx`). Hiding something here protects nothing: what is shown is what the service gave.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 import { knowWho, type Who } from '../core/session';
 import { useT } from '../core/i18n';
 import { Loading } from '../ui/Loading';
 import { AskPage } from './AskPage';
-import { isAreaId, spotOf } from './arrange';
+import { entrancePath, isAreaId, spotOf } from './arrange';
 import { Away } from './bits';
 import { callerId } from './caller';
 import { EntrancePage } from './EntrancePage';
+import { entryFeatures, offersEntry } from './entry/model';
 import { MyGroups } from './MyGroups';
 import { useEntrance } from './useEntrance';
 import './groupspace.css';
+
+/* 0170 — how one enters, and who sees what: loaded only by whoever opens it. */
+const EditEntry = lazy(() => import('./entry/EditEntry').then((m) => ({ default: m.EditEntry })));
+const WhoSeesPage = lazy(() => import('./entry/Overview').then((m) => ({ default: m.WhoSeesPage })));
+const ENTRY_PAGES: readonly (string | undefined)[] = ['wejscie', 'kto-widzi'];
 
 export function GroupSpace({ tail, onWho }: { readonly tail: readonly string[]; readonly onWho?: (who: Who) => void }) {
   const areaId = tail[0];
@@ -38,12 +44,21 @@ function GroupEntrance({ areaId, tail, onWho, alone = false }: {
   const who = at.state === 'here' ? (at.caller.kind === 'account' ? at.caller.who : null) : at.state === 'stranger' ? at.stranger.who : null;
   useEffect(() => { if (who !== null) onWho?.(who); }, [who, onWho]);
   const [entered, setEntered] = useState(false);
+  const [offered, setOffered] = useState<boolean | null>(null);
+  const page = ENTRY_PAGES.includes(tail[0]) ? tail[0] : null;
+  useEffect(() => { if (page !== null) void entryFeatures().then((f) => setOffered(offersEntry(f))); }, [page]);
   const signedIn = useCallback((one: Who) => { knowWho(one); onWho?.(one); setEntered(true); again(); }, [again, onWho]);
 
   if (at.state === 'asking') return <div className="gs-page gs-plain"><Loading label={t('groupHome.opening')} lines={3} /></div>;
   if (at.state === 'away') return <Away onAgain={again} />;
   if (at.state === 'failed') return <Away onAgain={again} why={at.why} />;
   if (at.state === 'stranger') return <AskPage key={at.stranger.who?.accountId ?? 'nobody'} areaId={areaId} stranger={at.stranger} onSignedIn={signedIn} again={again} entered={entered} />;
+  if (page !== null && offered !== false) {
+    const waiting = <div className="gs-page gs-plain"><Loading label={t('groupHome.opening')} lines={4} /></div>;
+    if (offered === null) return waiting;
+    if (page === 'kto-widzi') return <Suspense fallback={waiting}><WhoSeesPage areaId={areaId} back={entrancePath(areaId)} /></Suspense>;
+    if (who !== null) return <Suspense fallback={waiting}><EditEntry areaId={areaId} who={who} back={entrancePath(areaId)} /></Suspense>;
+  }
   return <EntrancePage key={callerId(at.caller)} entrance={entrance} caller={at.caller} spot={spotOf(tail[0])} item={tail[1]} alone={alone} />;
 }
 

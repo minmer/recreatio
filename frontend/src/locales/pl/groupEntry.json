@@ -1,0 +1,144 @@
+{
+  "title": "O co pyta ta grupa i kto to widzi",
+  "why": "Po co?",
+  "nothing": "Ta grupa o nic nie pyta.",
+  "back": "Wróć do grupy",
+  "noDescription": "Ta grupa jeszcze nie napisała, o co pyta.",
+  "offline": "Brak połączenia. Nic nie zostało wysłane.",
+  "failed": "To się nie udało. Spróbuj za chwilę jeszcze raz.",
+  "part": {
+    "person": "dane osobowe",
+    "leaders": "prowadzący"
+  },
+  "sees": {
+    "group": "Inni w grupie widzą: {what}.",
+    "person": "Tylko Ty i administratorzy widzą: {what}.",
+    "personMore": "Ty, administratorzy i jeszcze inni widzą: {what}.",
+    "personAnyway": "Administratorzy widzą w każdym razie: {what}.",
+    "leaders": "Ty i wszyscy, którzy prowadzą grupę, widzą: {what}.",
+    "extra": "Ty i niektóre osoby z tej grupy widzą: {what}.",
+    "elsewhere": "Leży w innym miejscu, zapytaj administratorów, kto to widzi: {what}.",
+    "ifYouAgree": "Tylko jeśli się zgodzisz.",
+    "count": {
+      "one": "Teraz to jedna osoba.",
+      "few": "Teraz to {count} osoby.",
+      "many": "Teraz to {count} osób.",
+      "other": "Teraz to {count} osób."
+    },
+    "moreInside": {
+      "one": "Wśród nich jest jeszcze jedna osoba z grupy.",
+      "few": "Wśród nich są jeszcze {count} osoby z grupy.",
+      "many": "Wśród nich jest jeszcze {count} osób z grupy.",
+      "other": "Wśród nich jest jeszcze {count} osób z grupy."
+    },
+    "moreOutside": {
+      "one": "Wśród nich jest jedna osoba spoza tej grupy.",
+      "few": "Wśród nich są {count} osoby spoza tej grupy.",
+      "many": "Wśród nich jest {count} osób spoza tej grupy.",
+      "other": "Wśród nich jest {count} osób spoza tej grupy."
+    },
+    "more": "Mogą to czytać jeszcze inni.",
+    "links": {
+      "one": "Kto ma link, też to widzi.",
+      "few": "Kto ma jeden z {count} linków, też to widzi.",
+      "many": "Kto ma jeden z {count} linków, też to widzi.",
+      "other": "Kto ma jeden z {count} linków, też to widzi."
+    },
+    "everybody": "To jest otwarte dla wszystkich, także bez konta.",
+    "ai": "Czytać może tu też asystent AI, którego ktoś podłączył."
+  },
+  "need": {
+    "yes": "Potrzebne.",
+    "minor": "Potrzebne tylko od osób poniżej 18 lat.",
+    "no": "Możesz to pominąć."
+  },
+  "until": {
+    "day": "Potrzebne do {day}.",
+    "after": "Potrzebne do końca wydarzenia."
+  },
+  "where": {
+    "person": "Widzą to administratorzy.",
+    "leaders": "Widzą to wszyscy, którzy prowadzą grupę.",
+    "extra": "Widzą to niektóre osoby z grupy.",
+    "elsewhere": "Odpowiedź nie trafia jeszcze do chronionej części."
+  },
+  "first": {
+    "given_name": "Imię",
+    "surname": "Nazwisko"
+  },
+  "edit": {
+    "title": "Jak się wchodzi do grupy",
+    "say": "Napisz, o co grupa pyta i po co jest każda odpowiedź. Każdy czyta to przed wejściem.",
+    "noNames": "Nie wpisuj tu nazwisk. Kto może wejść, może przeczytać ten tekst.",
+    "beginSay": "Zacznij od imienia i nazwiska. Kolejne pytania dodasz potem.",
+    "begin": "Zacznij",
+    "working": "Chwileczkę…",
+    "formName": "Wejście",
+    "member": "Członek",
+    "closedQuestion": "Pytanie, którego nie możesz przeczytać",
+    "purpose": "Po co to jest?",
+    "purposeExample": "Żebyśmy mogli zadzwonić do rodziców, gdyby coś się stało.",
+    "shown": "Inni w grupie mogą to widzieć, jeśli ta osoba się zgodzi.",
+    "minor": "Potrzebne tylko od osób poniżej 18 lat.",
+    "more": "Poniżej 18 lat, do kiedy",
+    "until": "Potrzebne do (jeśli jest taki dzień)",
+    "change": "Zmień pytanie",
+    "remove": "Usuń",
+    "removeNew": "Usunąć „{what}”?",
+    "removeAsked": "Usunąć „{what}”? Nikt już nie będzie o to pytany. Udzielone odpowiedzi zostają.",
+    "add": "Dodaj pytanie",
+    "roles": "Kto wchodzi, dostaje",
+    "asking": "Można poprosić o przyjęcie także bez linku.",
+    "askingSay": "Wtedy każdy, kto ma adres grupy, może przeczytać ten tekst. Nazwa grupy nie jest pokazana.",
+    "look": "Zobacz, jak to czytają inni",
+    "nowDescribed": "Obowiązuje ostatnio opublikowany opis, dopóki nie opublikujesz nowego.",
+    "nowNot": "Nic nie jest jeszcze opublikowane.",
+    "previewTitle": "To czytają inni",
+    "previewSay": "Liczby to osoby, które są teraz w grupie.",
+    "publish": "Opublikuj",
+    "publishing": "Publikuję…",
+    "backToWriting": "Pisz dalej",
+    "published": "Opublikowano.",
+    "same": "Nic się nie zmieniło, więc nikt nie będzie pytany ponownie.",
+    "notKept": "Ostatnie zmiany nie zostały zapisane. Otwórz tę stronę jeszcze raz."
+  },
+  "missing": {
+    "title": "Zanim opublikujesz, brakuje jeszcze:",
+    "controller": "Nikt jeszcze nie odpowiada za dane.",
+    "questions": "Przynajmniej jedno pytanie.",
+    "roles": "Rola dla tych, którzy wchodzą.",
+    "parts": "Nie możesz otworzyć każdej chronionej części tej grupy.",
+    "closed": "Pytanie, którego nie możesz przeczytać.",
+    "long": "Krótsze pytanie zamiast „{what}…”.",
+    "place": "„{what}”: kto widzi odpowiedź.",
+    "purpose": "„{what}”: po co to jest."
+  },
+  "closed": {
+    "class": "Klasa pyta o to, o co zawsze pytała. Nie ma tu nic do ustawienia.",
+    "older": "Ta grupa powstała bez chronionych części. Zostaje taka, jaka jest.",
+    "notMine": "Nie zarządzasz każdą chronioną częścią tej grupy. Poproś kogoś, kto nimi zarządza."
+  },
+  "refused": {
+    "changed": "Ktoś inny opublikował w międzyczasie. Otwórz tę stronę jeszcze raz i zobacz.",
+    "readers": "Właśnie się zmieniło, kto widzi odpowiedzi. Otwórz tę stronę jeszcze raz i zobacz.",
+    "seats": "Kto wypełni formularz tej grupy, od razu czyta całą grupę. Najpierw zmień to w ustawieniach grupy.",
+    "wider": "Więcej osób widziałoby odpowiedzi, które już padły. Zadaj zamiast tego nowe pytanie.",
+    "controller": "Nikt jeszcze nie odpowiada za dane. Najpierw wskaż kogoś w ustawieniach grupy.",
+    "fields": "Pytania się zmieniły. Otwórz tę stronę jeszcze raz.",
+    "parts": "Chronione części tej grupy się zmieniły. Otwórz tę stronę jeszcze raz.",
+    "role": "Kto wchodzi, dostałby rolę, która nie prowadzi do tej grupy. Wybierz inną.",
+    "form": "Ta grupa nie ma jeszcze pytań. Otwórz tę stronę jeszcze raz.",
+    "class": "Klasa pyta o to, o co zawsze pytała."
+  },
+  "make": {
+    "title": "Dane osobowe",
+    "say": "To, co ludzie podają grupie, leży w dwóch chronionych częściach. Kto tylko uczestniczy, nie może ich otworzyć.",
+    "above": "Za dane odpowiada, tak jak w grupie powyżej: {name}.",
+    "nobodyYet": "Nikt jeszcze nie odpowiada za dane. Możesz utworzyć grupę, ale nikt nie wejdzie, dopóki kogoś nie wskażesz.",
+    "stage": "Przygotowuję chronione części…",
+    "partsMissing": "Grupa jest utworzona. Brakuje jeszcze jej chronionych części.",
+    "nobody": "Nikt jeszcze nie wejdzie przez pytania, bo nikt nie odpowiada za dane.",
+    "next": "Grupa może teraz powiedzieć, o co pyta. Napisz to, zanim zaprosisz ludzi:",
+    "describe": "Jak się wchodzi do grupy"
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "title": "Was diese Gruppe fragt und wer es sieht",
+  "why": "Wofür?",
+  "nothing": "Diese Gruppe fragt nach nichts.",
+  "back": "Zurück zur Gruppe",
+  "noDescription": "Diese Gruppe hat noch nicht aufgeschrieben, was sie fragt.",
+  "offline": "Keine Verbindung. Es wurde nichts gesendet.",
+  "failed": "Das hat nicht geklappt. Versuch es gleich noch einmal.",
+  "part": {
+    "person": "persönliche Angaben",
+    "leaders": "Leitung"
+  },
+  "sees": {
+    "group": "Die anderen in der Gruppe sehen: {what}.",
+    "person": "Nur du und die Administratoren sehen: {what}.",
+    "personMore": "Du, die Administratoren und noch andere sehen: {what}.",
+    "personAnyway": "Die Administratoren sehen auf jeden Fall: {what}.",
+    "leaders": "Du und alle, die die Gruppe leiten, sehen: {what}.",
+    "extra": "Du und einige aus dieser Gruppe sehen: {what}.",
+    "elsewhere": "Liegt an einem anderen Ort, frag die Administratoren, wer es sieht: {what}.",
+    "ifYouAgree": "Nur wenn du zustimmst.",
+    "count": {
+      "one": "Das ist jetzt eine Person.",
+      "other": "Das sind jetzt {count} Personen."
+    },
+    "moreInside": {
+      "one": "Darunter ist noch eine Person aus der Gruppe.",
+      "other": "Darunter sind noch {count} Personen aus der Gruppe."
+    },
+    "moreOutside": {
+      "one": "Darunter ist eine Person, die nicht zu dieser Gruppe gehört.",
+      "other": "Darunter sind {count} Personen, die nicht zu dieser Gruppe gehören."
+    },
+    "more": "Noch andere können es lesen.",
+    "links": {
+      "one": "Wer den Link hat, sieht es auch.",
+      "other": "Wer einen von {count} Links hat, sieht es auch."
+    },
+    "everybody": "Das ist für alle offen, auch ohne Konto.",
+    "ai": "Ein KI-Assistent, den jemand verbunden hat, kann hier auch lesen."
+  },
+  "need": {
+    "yes": "Nötig.",
+    "minor": "Nur nötig, wenn du unter 18 bist.",
+    "no": "Du kannst es weglassen."
+  },
+  "until": {
+    "day": "Gebraucht bis {day}.",
+    "after": "Gebraucht, bis die Veranstaltung vorbei ist."
+  },
+  "where": {
+    "person": "Das sehen die Administratoren.",
+    "leaders": "Das sehen alle, die die Gruppe leiten.",
+    "extra": "Das sehen einige aus der Gruppe.",
+    "elsewhere": "Die Antwort geht noch nicht in einen geschützten Teil."
+  },
+  "first": {
+    "given_name": "Vorname",
+    "surname": "Nachname"
+  },
+  "edit": {
+    "title": "Wie man beitritt",
+    "say": "Schreib auf, was die Gruppe fragt und wofür jede Antwort ist. Alle lesen das, bevor sie beitreten.",
+    "noNames": "Schreib hier keine Namen hinein. Wer beitreten darf, kann diesen Text lesen.",
+    "beginSay": "Fang mit Vorname und Nachname an. Weitere Fragen kannst du danach hinzufügen.",
+    "begin": "Anfangen",
+    "working": "Einen Moment…",
+    "formName": "Beitritt",
+    "member": "Mitglied",
+    "closedQuestion": "Eine Frage, die du nicht lesen kannst",
+    "purpose": "Wofür ist das?",
+    "purposeExample": "Damit wir deine Eltern anrufen können, wenn etwas passiert.",
+    "shown": "Die anderen in der Gruppe dürfen es sehen, wenn die Person zustimmt.",
+    "minor": "Nur von Personen unter 18 nötig.",
+    "more": "Unter 18, bis wann",
+    "until": "Gebraucht bis (wenn es einen Tag gibt)",
+    "change": "Frage ändern",
+    "remove": "Entfernen",
+    "removeNew": "„{what}“ entfernen?",
+    "removeAsked": "„{what}“ entfernen? Danach wird niemand mehr gefragt. Schon gegebene Antworten bleiben.",
+    "add": "Frage hinzufügen",
+    "roles": "Wer beitritt, bekommt",
+    "asking": "Auch ohne Link darf man um Aufnahme bitten.",
+    "askingSay": "Dann kann jeder, der die Adresse der Gruppe hat, diesen Text lesen. Der Name der Gruppe steht nicht dabei.",
+    "look": "Ansehen, wie es andere lesen",
+    "nowDescribed": "Es gilt, was zuletzt veröffentlicht wurde, bis du neu veröffentlichst.",
+    "nowNot": "Noch ist nichts veröffentlicht.",
+    "previewTitle": "Das lesen die anderen",
+    "previewSay": "Die Zahlen sind die Personen, die jetzt in der Gruppe sind.",
+    "publish": "Veröffentlichen",
+    "publishing": "Wird veröffentlicht…",
+    "backToWriting": "Weiter schreiben",
+    "published": "Veröffentlicht.",
+    "same": "Es hat sich nichts geändert, also wird niemand neu gefragt.",
+    "notKept": "Was du zuletzt geschrieben hast, wurde nicht gespeichert. Öffne die Seite neu."
+  },
+  "missing": {
+    "title": "Das fehlt noch, bevor du veröffentlichen kannst:",
+    "controller": "Noch ist niemand für die Daten verantwortlich.",
+    "questions": "Mindestens eine Frage.",
+    "roles": "Eine Rolle für alle, die beitreten.",
+    "parts": "Du kannst nicht jeden geschützten Teil dieser Gruppe öffnen.",
+    "closed": "Eine Frage, die du nicht lesen kannst.",
+    "long": "Eine kürzere Frage statt „{what}…“.",
+    "place": "„{what}“: wer die Antwort sieht.",
+    "purpose": "„{what}“: wofür es ist."
+  },
+  "closed": {
+    "class": "Eine Klasse fragt, was sie immer gefragt hat. Hier gibt es nichts einzustellen.",
+    "older": "Diese Gruppe wurde ohne geschützte Teile angelegt. Sie bleibt, wie sie ist.",
+    "notMine": "Du verwaltest nicht jeden geschützten Teil dieser Gruppe. Frag jemanden, der es tut."
+  },
+  "refused": {
+    "changed": "Inzwischen hat jemand anderes veröffentlicht. Öffne die Seite neu und sieh es dir an.",
+    "readers": "Wer die Antworten sieht, hat sich gerade geändert. Öffne die Seite neu und sieh es dir an.",
+    "seats": "Wer ein Formular dieser Gruppe ausfüllt, liest sofort die ganze Gruppe. Ändere das zuerst in den Einstellungen der Gruppe.",
+    "wider": "Mehr Personen würden Antworten sehen, die schon gegeben wurden. Stell stattdessen eine neue Frage.",
+    "controller": "Noch ist niemand für die Daten verantwortlich. Nenne zuerst jemanden in den Einstellungen der Gruppe.",
+    "fields": "Die Fragen haben sich geändert. Öffne die Seite neu.",
+    "parts": "Die geschützten Teile dieser Gruppe haben sich geändert. Öffne die Seite neu.",
+    "role": "Wer beitritt, bekäme eine Rolle, die nicht in diese Gruppe führt. Wähle eine andere.",
+    "form": "Diese Gruppe hat noch keine Fragen. Öffne die Seite neu.",
+    "class": "Eine Klasse fragt, was sie immer gefragt hat."
+  },
+  "make": {
+    "title": "Persönliche Angaben",
+    "say": "Was Menschen der Gruppe mitteilen, liegt in zwei geschützten Teilen. Wer nur teilnimmt, kann sie nicht öffnen.",
+    "above": "Verantwortlich für die Daten, wie in der Gruppe darüber: {name}.",
+    "nobodyYet": "Noch ist niemand für die Daten verantwortlich. Du kannst die Gruppe anlegen, aber beitreten kann erst jemand, wenn das feststeht.",
+    "stage": "Die geschützten Teile werden vorbereitet…",
+    "partsMissing": "Die Gruppe ist angelegt. Ihre geschützten Teile fehlen noch.",
+    "nobody": "Über die Fragen kann noch niemand beitreten, weil niemand für die Daten verantwortlich ist.",
+    "next": "Die Gruppe kann jetzt sagen, was sie fragt. Schreib es auf, bevor du Leute einlädst:",
+    "describe": "Wie man beitritt"
+  }
+}
