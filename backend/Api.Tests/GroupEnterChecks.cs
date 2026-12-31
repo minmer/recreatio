@@ -847,6 +847,8 @@ internal static class GroupEnterChecks
             check(portal.Status == 200 && portal.Body.Contains(T(link.Role.Id)), $"entering: link without account: its page has the role with its key ({portal.Status})");
             check(await CountAsync("SELECT used_count FROM app.invitation WHERE id = @i;", ("@i", link.Id)) == 2, "entering: both count as a use of the link");
             var talks = await GetAsync($"/seat/{coming.Token}/chats", null);
+            check(await CountAsync("SELECT COUNT(*) FROM app.group_person p JOIN app.registration r ON r.id = p.registration_id WHERE p.access_id = @s AND p.let_in_at IS NOT NULL AND r.confirmed_at IS NOT NULL;", ("@s", coming.Seat)) == 1,
+                "entering: link without account: the entry says that it is let in, and nobody has to confirm what they have just typed");
             check(talks.Status == 200 && talks.Json.GetProperty("chats").EnumerateArray().Where(c => c.GetProperty("chatId").GetString() == T(w.Chat)).All(c => c.GetProperty("unnamed").GetBoolean()),
                 $"entering: link without account: the conversation of the group says that this place writes without a name ({talks})");
             var seat = await GetAsync($"/seat/{coming.Token}/entry/{w.Group}", null);

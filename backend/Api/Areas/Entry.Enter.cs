@@ -339,7 +339,9 @@ public static partial class Entry
             SELECT @seat, a.id, @token, @forLink, @forIntake, a.current_epoch, @ownName, @origin, @by, @now, @linkSealed, @invitation
               FROM app.area a WHERE a.id = @part;
 
-            INSERT INTO app.registration (id, part_id, access_id, role_id, submitted_at, by_office) VALUES (@id, @form, @seat, @person, @now, @office);
+            /* Whoever has just typed it does not have to look through it once more; what somebody else filled in, they do. */
+            INSERT INTO app.registration (id, part_id, access_id, role_id, submitted_at, by_office, confirmed_at)
+            VALUES (@id, @form, @seat, @person, @now, @office, CASE WHEN @office = 0 THEN @now END);
 
             INSERT INTO app.group_person (registration_id, area_id, access_id, role_id, by_role_id, version, asked_version, agreed_version, created_at)
             VALUES (@id, @group, @seat, @person, @by, @version, @asked, @agreed, @now);
