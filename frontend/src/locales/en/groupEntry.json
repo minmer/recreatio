@@ -37,7 +37,11 @@
       "other": "Whoever has one of {count} links sees it too."
     },
     "everybody": "This is open to everybody, also without an account.",
-    "ai": "An AI assistant that somebody connected can read here too."
+    "ai": "An AI assistant that somebody connected can read here too.",
+    "classes": {
+      "one": "One person learns in a class with a world of this group. They can open that world, not these answers.",
+      "other": "{count} people learn in a class with a world of this group. They can open that world, not these answers."
+    }
   },
   "need": {
     "yes": "Needed.",

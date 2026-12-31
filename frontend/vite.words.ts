@@ -27,25 +27,33 @@ const AT_START = 25;
 
 interface Group { names: string[]; users: Set<string>; bytes: number }
 
-function merged(groups: Group[], start: ReadonlySet<string>): Group[] {
-  const list = [...groups];
+/**
+ * `first`: which chunks come together with a first picture, by its name (the program itself, a public page). They are fetched at the same time, so they
+ * count as ONE user: two groups of the same picture may join for nothing, a word that this picture does not need is dear.
+ */
+function merged(groups: Group[], first: ReadonlyMap<string, string>): Group[] {
+  const own = groups.map((g) => g.users);
+  const list = groups.map((g, i) => ({ names: g.names, bytes: g.bytes, at: [i], users: new Set([...g.users].map((u) => first.get(u) ?? u)) }));
+  const pictures = new Set(first.values());
+  const cost = (u: string): number => (pictures.has(u) ? AT_START : 1);
+  const out = (): Group[] => list.map((g) => ({ names: g.names, bytes: g.bytes, users: new Set(g.at.flatMap((i) => [...own[i]!])) }));
   for (;;) {
     let at = -1;
     for (let i = 0; i < list.length; i += 1) if (list[i]!.bytes < SMALL && (at < 0 || list[i]!.bytes < list[at]!.bytes)) at = i;
-    if (at < 0 || list.length < 2) return list;
+    if (at < 0 || list.length < 2) return out();
     const small = list.splice(at, 1)[0]!;
     let best = 0;
     let least = Infinity;
     list.forEach((other, i) => {
       let extra = 0;
-      for (const u of other.users) if (!small.users.has(u)) extra += small.bytes * (start.has(u) ? AT_START : 1);
-      for (const u of small.users) if (!other.users.has(u)) extra += other.bytes * (start.has(u) ? AT_START : 1);
+      for (const u of other.users) if (!small.users.has(u)) extra += small.bytes * cost(u);
+      for (const u of small.users) if (!other.users.has(u)) extra += other.bytes * cost(u);
       /* Between equals, the smaller one. */
       extra += other.bytes / 1e6;
       if (extra < least) { least = extra; best = i; }
     });
     const into = list[best]!;
-    list[best] = { names: [...into.names, ...small.names], users: new Set([...into.users, ...small.users]), bytes: into.bytes + small.bytes };
+    list[best] = { names: [...into.names, ...small.names], users: new Set([...into.users, ...small.users]), bytes: into.bytes + small.bytes, at: [...into.at, ...small.at] };
   }
 }
 
@@ -111,10 +119,12 @@ export function words(): Plugin {
           }
         }
         /* What the program brings before anything is opened. */
-        const start = new Set<string>();
-        const follow = (file: string): void => { if (start.has(file)) return; start.add(file); for (const one of meta.chunks[file]?.imports ?? []) follow(one); };
+        const first = new Map<string, string>();
+        const follow = (file: string, picture = 'start:'): void => { if (first.has(file)) return; first.set(file, picture); for (const one of meta.chunks[file]?.imports ?? []) follow(one, picture); };
         if (entry !== '') { follow(entry); for (const one of meta.chunks[entry]?.dynamicImports ?? []) if (/(^|\/)mount-/.test(one)) follow(one); }
-        for (const group of merged([...same.values()], start)) {
+        /* … and what a public page brings: the first picture of most visitors. */
+        for (const [file, one] of Object.entries(meta.chunks)) if (Object.keys(one.modules).some((id) => /[\\/]pages[\\/](PublicPage|PageParts)\.tsx$/.test(id))) follow(file, 'page:');
+        for (const group of merged([...same.values()], first)) {
           const sources = LANGS.map((lang) => {
             const out: Record<string, Record<string, unknown>> = {};
             for (const piece of group.names.sort()) {

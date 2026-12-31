@@ -19,11 +19,11 @@ import { knownFrom, type Known, type Loaded, type Shelf } from './shelf';
 import type { Standing } from './standing';
 
 export class SessionTrouble extends Error implements Trouble {
-  constructor(readonly text: string, readonly again: boolean) { super(text); this.name = 'SessionTrouble'; }
+  constructor(readonly text: string, readonly again: boolean, readonly closed = false) { super(text); this.name = 'SessionTrouble'; }
 }
 export const troubleOf = (faults: readonly Fault[]): SessionTrouble | null => {
   const worst = faults.find(passes) ?? faults[0];
-  return worst === undefined ? null : new SessionTrouble(faultText(worst), passes(worst));
+  return worst === undefined ? null : new SessionTrouble(faultText(worst), passes(worst), worst.code === 'noAccess');
 };
 
 /** A question ready for choosing: what it touches and which mistakes are known. */

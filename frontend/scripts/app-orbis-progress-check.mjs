@@ -561,7 +561,7 @@ try {
       localStorage.removeItem(`recreatio.orbis.learner:${NEW}`);
       from = performance.now();
       const other = await bare((await visiting('seat-r')).M);
-      check('4 … an answer that never comes: the world does not wait for it without end', [got.trouble?.again, waited < 9000, other.session?.learner.holder.kind, performance.now() - from < 9000], [true, true, 'local', true]);
+      check('4 … an answer that never comes: the world does not wait for it without end, and says so, whether somebody learned here before or not', [got.trouble?.again, waited < 16_000, other.trouble?.again, other.session === undefined, performance.now() - from < 16_000], [true, true, true, true, true]);
       other.session?.close();
       globalThis.fetch = usual;
 
@@ -615,7 +615,8 @@ try {
     fresh.hold(F.M);
     s = await open({ M: F.M, ring: null });
     await s.brought.look();
-    check('4 a held link that never learned, a public world: nobody, and nothing is made', [s.learner.holder.kind, fresh.made, fresh.identity], ['local', 0, null]);
+    /* 2026-12-30 (D92): the link was given for this world, so what is learned from now on is kept for its person, also where everybody may read it. */
+    check('4 a held link that never learned, a public world it was given for: its person learns, and nothing is made by looking', [s.learner.holder.kind, fresh.made, fresh.identity], ['seat', 0, null]);
     await s.end();
     service.areas.get(PUBLIC).open = false;
     const wrote = service.batches.length;

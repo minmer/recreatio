@@ -69,7 +69,7 @@ export const QUIET: readonly (readonly [why: string, patterns: readonly string[]
     'DELETE /workspace/page-image-file/*', 'POST /workspace/address/*/delete', 'POST /workspace/household/*/delete',
     'POST /workspace/area/*/entry/clear', 'DELETE /workspace/phone/**', 'DELETE /share-device', 'DELETE /share-device/share/*', 'POST /workspace/phone/*/outbox/*/cancel']],
   ['who may do what', [
-    'POST /workspace/area/*/grant', 'POST /workspace/area/*/level', 'POST /workspace/area/*/entry', 'POST /workspace/area/*/entry/let-in',
+    'POST /workspace/area/*/grant', 'POST /workspace/area/*/guest', 'POST /workspace/area/*/level', 'POST /workspace/area/*/entry', 'POST /workspace/area/*/entry/let-in',
     'POST /area/*/entry/agree', 'POST /area/*/entry/leave', 'POST /seat/*/entry/*/agree', 'POST /seat/*/entry/*/leave', 'POST /seat/*/entry/*/shown', 'POST /workspace/invite/*/asks',
     'POST /area/*/entry/shown', 'POST /workspace/area/*/entry/parts',
     'POST /workspace/area/*/renew', 'POST /workspace/area/*/seat-level', 'POST /workspace/area/*/parent', 'POST /workspace/area/*/move-check',

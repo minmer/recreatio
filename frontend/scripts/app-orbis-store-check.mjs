@@ -63,7 +63,7 @@ export const heldAreaKey = async (areaId: string, epoch: number) => (globalThis 
   aiAccess: `export const libraryWritten = (_ring: unknown, areaId: string, libraryId: string) => { const g = globalThis as any; (g.__copied ??= []).push(areaId + ' ' + libraryId); if (g.__copyFails) throw new Error('no copy'); };\n`,
   seatUnlock: `import { rememberSeatAreaKeys } from '${app}roles/roleBundle';
 export const seatsToTry = () => (globalThis as any).__held.seats;
-export const unlockSeat = async () => { rememberSeatAreaKeys((globalThis as any).__held.seatKeys); return true; };\n`
+export const unlockSeat = async () => { rememberSeatAreaKeys((globalThis as any).__held.seatKeys); return true; };\nexport const notAnswered = () => false;\n`
 };
 for (const [name, text] of Object.entries(stubs)) await writeFile(join(workspace, `${name}.ts`), text);
 const entry = join(workspace, 'entry.ts');
@@ -329,7 +329,7 @@ try {
   const { M, ring } = A;
 
   /* ══ 1. Entries and files ═════════════════════════════════════════════════════════════════════════════════════════════ */
-  check('1 the service can hold Orbis', await M.features.orbisFeatures(), { orbis: true });
+  check('1 the service can hold Orbis', await M.features.orbisFeatures(), { orbis: true, places: false });
   const world = await M.layer.createLayer(ring, HOME.anna, NEW);
   let layer = must(await M.layer.openLayer(ring, world));
   check('1 a new layer: its name, its world, nothing wrong', [layer.name, layer.world.data.handle, layer.world.data.state, layer.world.data.next, layer.writes, layer.whole, layer.faults], ['Optyka', 'optics', 0, { tower: 1, region: 1, inner: 1 }, true, true, []]);

@@ -63,6 +63,21 @@ A collection of kind `orbis` (`app.library.kind`, 0167) is one **layer**. Types:
 **Loading.** Always: entries and skeleton files of the stack. Per region: its reach file. On entering: its pack. Files are kept
 sealed on the device (`core/keptFiles.ts`); their ids never change content, so a copy is never stale.
 
+**Who may call what.** Not public and not there is the same answer (404) everywhere. "Its worlds": D91.
+
+| Request | Account | Held link | Place (seat) | Nobody |
+|---|---|---|---|---|
+| `GET /library/{id}/open`, `…/file/{f}/sealed`, `GET /area/{id}/key` | public | public | public | public |
+| `GET /workspace/libraries` | its groups; a pupil of a class: its worlds | its worlds | no | no |
+| `GET /workspace/library/{id}/entries`, `POST …/entries/pick`, `GET …/file/{f}`, `…/files`, `…/entry/{e}/versions`, `…/version/{n}`, `POST /workspace/learn/library/{id}/report` | its groups; a pupil of a class: its worlds | its worlds | no | no |
+| `POST /workspace/area/{id}/guest` (the key alone, for a role of a class) | who may let people in there | no | no | no |
+| `GET /workspace/library/{id}/room` and everything that writes a layer | who writes in the group | no | no | no |
+| `GET /seat/{token}/libraries`, `…/library/{id}`, `…/entries`, `…/entries/pick`, `…/file/{f}` | with the token | with the token | its worlds | no |
+| `POST`, `GET /workspace/learn/batches`, `…/due` | own answers; new ones to what it opens, to public worlds, to the worlds of a linked place | no | no | no |
+| `POST`, `GET /seat/{token}/learn/batches`, `…/due`, `…/report` | with the token | with the token | own answers; new ones to its worlds and public ones | no |
+
+`Api.Tests/OrbisChecks.cs` asks these directly. For the content of a world the browser of a visit asks only the first row.
+
 ## 4. Layers
 
 A layer names its one base in `orbis-world.base`; the base holds no trace of it. A world = the opened layer and all below it.
@@ -93,7 +108,8 @@ covers, bridges and slides. It cannot change or remove anything below; there is 
   and towers, no answers. `transfer/progress.ts` reads it from the earlier world with that world's own engine, `run/brought.ts` shows the trial, takes it
   along and back, `run/whoHere.ts` says who else learned with this browser and who learns where nobody is signed in, `core/knowing.ts` (`sow`) and `core/wins.ts` go on from it. `scripts/app-orbis-progress-check.mjs` compares both worlds over a year,
   `scripts/app-orbis-answers-go-check.mjs` where answers in the earlier worlds go.
-- Without an account: on the device, unsealed as today, taken along after signing in, in batches that fit. Two tabs write in one transaction
+- Without an account: a personal link or a place in a class learns as its own person, at the service. Nobody of these: a visit, only in the tab (D92,
+  `store/place.ts`, `store/visitAlong.ts`, `ui/Visit.tsx`). A place linked with an account: `store/placeAlong.ts` (D94). What older versions kept on the device: unsealed, taken along after signing in, in batches that fit. Two tabs write in one transaction
   (`core/idb.ts`, `idbUpdate`), so none loses the answers of the other.
 - Every answer and every win goes to the device at once, a small write of its own (`store/journal.ts`); sending stays bundled. What a crash
   left there is taken up on the next opening.
@@ -142,5 +158,5 @@ One source for description, example, guide, MCP list and `check_import`, as for 
 
 `app-orbis-core-check` (rules), `-curves-check` (2,000 random groups), `-import-check`, `-stack-check`, `-place-check`,
 `-store-check` (seals, all or nothing, with a service made up in memory), `-session-check` (a learner from opening to closing, several
-devices), `app-idb-update-check` (two tabs, in a real browser), `-nav-check`, `-size-check` (100,000 towers; alone, measures),
+devices), `-open-check` (a visit, signing in during it, personal links, closed worlds, the keys of a class), `app-idb-update-check` (two tabs, in a real browser), `-nav-check`, `-size-check` (100,000 towers; alone, measures),
 and `Api.Tests` for the service. Browser drives run only against LocalDB.

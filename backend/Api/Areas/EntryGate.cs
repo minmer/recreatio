@@ -48,6 +48,21 @@ internal sealed class EntryGate
     private static readonly Entry.Refusal OldLink = new("oldLink",
         "Do tej roli prowadzi link, który nikogo o nic nie pyta. Najpierw go wycofaj i zrób nowy.");
 
+    /// <summary>To whoever wants to give the key alone (<c>Area.GuestAsync</c>) of a group that asks, or of a protected part.</summary>
+    internal static readonly Entry.Refusal KeepsKey = new("keepsKey",
+        "Ta grupa mówi każdemu, kto ją czyta, dlatego nie daje swojego klucza klasie. Przenieś świat do innej grupy.");
+
+    /// <summary>A group with a published description, or a protected part of any group: its key goes to nobody who does not belong there.</summary>
+    internal static async Task<bool> KeepsItsKeyAsync(SqlConnection connection, SqlTransaction tx, Guid area, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM app.group_entry WHERE area_id = @area AND version > 0)
+                          OR EXISTS (SELECT 1 FROM app.group_part WHERE area_id = @area) THEN 1 ELSE 0 END;
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@area", area);
+        return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
+    }
+
     private readonly SqlConnection _connection;
     private readonly SqlTransaction _tx;
     private readonly Dictionary<Guid, HashSet<(string Kind, Guid Id)>> _before = [];

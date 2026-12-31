@@ -24,7 +24,7 @@ import { Marker } from '../ui/useMarker';
 import type { Desk } from '../workspace/desk';
 import { AreaOverview } from '../workspace/WorkspaceHome';
 import { AddRole } from './AddRole';
-import { type AreaRow, type Member, PUBLIC_LEVELS, type PublicLevel, SEAT_LEVELS, dropFromArea, loadMembers, myEpochKeys, setPublicLevel, setSeatLevel } from './area';
+import { type AreaRow, type Member, type MemberGuest, PUBLIC_LEVELS, type PublicLevel, SEAT_LEVELS, dropFromArea, loadMembers, myEpochKeys, setPublicLevel, setSeatLevel } from './area';
 import { AreaControllerSettings } from './AreaController';
 import { AreaDelete } from './AreaDelete';
 import { AreaKindPanel, AreaKindSetting } from './AreaKindPanel';
@@ -36,6 +36,7 @@ import { ManagedBy } from '../communities/ManagedBy';
 import { PersonName } from '../people/PersonName';
 import { personRef } from '../people/refs';
 import { GroupButton } from '../people/GroupButton';
+import { guestWords, wordsText } from '../people/whoReads';
 import { WhoReads } from '../people/WhoReadsBox';
 
 /* -- Ein Bereich, ganz ------------------------------------------------------ */
@@ -90,6 +91,7 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
 }) {
   const t = useT();
   const [members, setMembers] = useState<readonly Member[] | null>(null);
+  const [guests, setGuests] = useState<readonly MemberGuest[]>([]);
   const [names, setNames] = useState<ReadonlyMap<string, Called>>(new Map());
   const [note, setNote] = useState<string | null>(null);
   /* 2026-10-22 — was beim Erneuern nicht ging (hier oder zuletzt im Hintergrund). */
@@ -147,11 +149,12 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
     let dropped = false;
 
     void (async () => {
-      let found: readonly Member[] = [];
-      try { found = (await loadMembers(area.areaId)).members; } catch { /* leer */ }
+      let found: readonly Member[] = [], beside: readonly MemberGuest[] = [];
+      try { const got = await loadMembers(area.areaId); found = got.members; beside = got.guests ?? []; } catch { /* leer */ }
       if (dropped) return;
 
       setMembers(found);
+      setGuests(beside);
 
       /*
        * 2026-10-22 — FÄLLIGES GLEICH HIER ERNEUERN: wer aufnehmen darf und
@@ -457,6 +460,31 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
                         const out = await dropFromArea(area.areaId, m.roleId);
                         setNote(out.note);
                         setMembers((was) => (was ?? []).filter((x) => x.roleId !== m.roleId));
+                      })}
+                    >
+                      {t('common.remove')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* 2026-12-31 — who reads here without belonging: classes that learn with a world of this group. They get the attached worlds and nothing else. */}
+          {members !== null && guests.length > 0 && (
+            <ul className="wk-people" data-area-guests={guests.length}>
+              {guests.map((one) => (
+                <li className="wk-person" key={one.roleIds.join()}>
+                  <span className="wk-person-who">
+                    {guestWords(one.classes).map((w) => wordsText(w, t)).join(' ')}
+                  </span>
+                  <span className="wk-person-can"><span className="wk-tag">{t('areas.page.guestOnly')}</span></span>
+                  {mine && (
+                    <button
+                      type="button" className="wk-link-btn" disabled={busy}
+                      onClick={() => void onAct(t('areas.page.removing'), async () => {
+                        for (const roleId of one.roleIds) setNote((await dropFromArea(area.areaId, roleId)).note);
+                        setGuests((was) => was.filter((x) => x !== one));
                       })}
                     >
                       {t('common.remove')}

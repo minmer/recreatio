@@ -22,6 +22,43 @@ internal static partial class GroupEnterChecks
             await PartsGivenAsync();
             await RingAsync();
             await PastAsync();
+            await KeyAloneAsync();
+        }
+
+        /// <summary>
+        /// The key alone, for a class that learns with a world (<c>Area.GuestAsync</c>): a described group and a protected part give it to nobody,
+        /// and where it was given before the group asked anything, the overview says so and counts these people apart.
+        /// </summary>
+        private async Task KeyAloneAsync()
+        {
+            object Key(World w, Guid role) => new { roleId = T(role), epoch = 1, wrappedKey = Sealed(), issuerRoleId = T(w.Leader.Person.Id) };
+            Task<int> Given(Guid area) => CountAsync("SELECT COUNT(*) FROM app.key_grant WHERE key_kind = N'shared_view' AND key_ref = @a AND destroyed_at IS NULL;", ("@a", area));
+            var pupils = await RoleAsync();
+            var pupil = await ActorAsync("key pupil");
+            await HoldsAsync(pupil.Person.Id, pupils.Id);
+
+            var asks = await WorldAsync(new Kind("key asks"));
+            foreach (var area in new[] { asks.Group, asks.Person, asks.Leaders })
+            {
+                await RefusedAsync("key alone: a group that asks, and its parts", () => PostAsync($"/workspace/area/{area}/guest", asks.Leader, Key(asks, pupils.Id)), "keepsKey");
+                check(await Given(area) == 0, "key alone: nothing was given");
+            }
+
+            var older = await WorldAsync(new Kind("key older"), described: false);
+            await RefusedAsync("key alone: a part of a group that asks nothing yet", () => PostAsync($"/workspace/area/{older.Person}/guest", older.Leader, Key(older, pupils.Id)), "keepsKey");
+            var first = await PostAsync($"/workspace/area/{older.Group}/guest", older.Leader, Key(older, pupils.Id));
+            check(first.Status == 200 && await Given(older.Group) == 1, $"key alone: a group that asks nothing gives it as before ({first})");
+            check(await PublishAsync(older) == 200, "key alone: setup: the group is described now");
+
+            var place = (await GetAsync($"/area/{older.Group}/entry", older.Leader)).Json.GetProperty("places")[0];
+            check(place.GetProperty("classes").GetInt32() == 1 && place.GetProperty("more").GetBoolean() && place.GetProperty("others").GetInt32() == 0, $"key alone: the overview names who learns there, apart from the group ({place})");
+            var plain = (await GetAsync($"/area/{asks.Group}/entry", asks.Leader)).Json.GetProperty("places");
+            check(plain.EnumerateArray().All(p => p.GetProperty("classes").ValueKind == JsonValueKind.Null), "key alone: without such a class nothing is said");
+            foreach (var path in new[] { $"/area/{older.Group}/entry/members", $"/area/{older.Group}/entry/mine", $"/workspace/area/{older.Group}/entry/inside", $"/workspace/area/{older.Group}/members" })
+                check((await GetAsync(path, pupil)).Status == 404, $"key alone: whoever only learns there reads nothing of the group ({path.Split('/')[^1]})");
+            await MemberAsync(pupil.Person.Id, older.Group, "read");
+            place = (await GetAsync($"/area/{older.Group}/entry", older.Leader)).Json.GetProperty("places")[0];
+            check(place.GetProperty("classes").GetInt32() == 0 && place.GetProperty("members").GetInt32() == 1, $"key alone: whoever belongs to the group as well is counted once ({place})");
         }
 
         /// <summary>Before describing: what still leads into the group past its questions.</summary>

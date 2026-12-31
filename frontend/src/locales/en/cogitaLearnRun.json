@@ -393,6 +393,7 @@
   "intro": {
     "failed": "That did not work — try again.",
     "text": "Introduce yourself and the course leader (“{course}”) will see your progress — and it will wait for you on another device with this link too.",
+    "textWorld": "Say who you are: then your progress is kept and waits for you on another device with your own link too. The leader of “{course}” sees your name, not your answers.",
     "given": "First name",
     "surname": "Surname",
     "busy": "One moment…",
@@ -404,6 +405,7 @@
     "group": "Class",
     "school": "School",
     "consent": "I agree to take part: my answers and progress are visible to the teacher of this class.",
+    "consentWorld": "I agree to take part: the teacher sees my name. What I answer in this world, only I see.",
     "madeTitle": "Your personal link",
     "madeText": "Keep this link — it is your access, without a password. Whoever has it learns as you (so do not pass it on). Your progress waits for you there on any device.",
     "copy": "Copy the link",

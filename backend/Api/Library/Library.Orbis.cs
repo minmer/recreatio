@@ -33,17 +33,11 @@ public static partial class Library
         /* 0168 — the review log (Library.Review.cs). */
         var review = await Schema.ReviewAsync(db, ctx.RequestAborted);
         ctx.Response.Headers.CacheControl = "no-cache";
-        await ctx.Response.WriteAsJsonAsync(new { orbis, review });
+        /* `places`: a place opens every world of its class and may learn in it, also a public one. The app asks before it tells a pupil where they learn. */
+        await ctx.Response.WriteAsJsonAsync(new { orbis, review, places = orbis });
     }
 
     /// <summary>Does <c>ck_library_kind</c> (its text from <c>sys.check_constraints</c>) allow the kind <c>orbis</c>?</summary>
     public static bool AllowsOrbis(string? checkDefinition) =>
         checkDefinition is not null && checkDefinition.Contains($"'{OrbisKind}'", StringComparison.Ordinal);
-
-    /// <summary>
-    /// A layer everybody may read. Whoever learns there with an account keeps answers and dates in an area of their own (<c>Cogita.cs</c>) —
-    /// for the older kinds only a member can, that stays.
-    /// </summary>
-    internal static async Task<bool> PublicOrbisAsync(SqlConnection connection, Guid id, Guid areaId, CancellationToken ct) =>
-        await KindOfLibraryAsync(connection, id, ct) == OrbisKind && await PublicLibraryAsync(connection, id, areaId, ct);
 }

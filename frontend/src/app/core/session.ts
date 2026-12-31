@@ -293,7 +293,8 @@ export const beforeWriting = (method: string, path: string): Promise<void> | und
  * DIESELBE FRAGE ZWEIMAL ZUGLEICH (die Liste der Rozmowy und die offene Rozmowa fragen beide nach den Bereichen) geht einmal
  * hinaus. Nur, solange niemand schrieb: eine Antwort, die vor einem Schreiben losging, gilt nicht für die Frage danach.
  */
-const asking = new Map<string, { readonly writes: number; readonly text: Promise<string> }>();
+const asking = new Map<string, { readonly writes: number; readonly at: number; readonly text: Promise<string> }>();
+const HANGS = 7_500;
 let writes = 0;
 
 /**
@@ -325,9 +326,10 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
   const running = asking.get(path);
   /* 2026-12-27 — a long answer keeps the page busy while it is read: under the name of what was asked (no ids, no question). */
   const open = (text: string): T | Promise<T> => (read === undefined ? step(readName(path), () => JSON.parse(text) as T) : read(text));
-  if (running !== undefined && running.writes === writes) return open(await running.text);
+  /* 2026-12-31 — a question of a link that hangs is asked anew: whoever tries again must not wait for the same one. */
+  if (running !== undefined && running.writes === writes && !(path.startsWith('/seat/') && Date.now() - running.at > HANGS)) return open(await running.text);
 
-  const mine = { writes, text: readText(path) };
+  const mine = { writes, at: Date.now(), text: readText(path) };
   asking.set(path, mine);
   const done = () => { if (asking.get(path) === mine) asking.delete(path); };
   mine.text.then(done, done);

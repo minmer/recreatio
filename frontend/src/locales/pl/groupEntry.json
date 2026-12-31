@@ -45,7 +45,13 @@
       "other": "Kto ma jeden z {count} linków, też to widzi."
     },
     "everybody": "To jest otwarte dla wszystkich, także bez konta.",
-    "ai": "Czytać może tu też asystent AI, którego ktoś podłączył."
+    "ai": "Czytać może tu też asystent AI, którego ktoś podłączył.",
+    "classes": {
+      "one": "Jedna osoba uczy się w klasie ze świata tej grupy. Może otworzyć ten świat, ale nie te odpowiedzi.",
+      "few": "{count} osoby uczą się w klasie ze świata tej grupy. Mogą otworzyć ten świat, ale nie te odpowiedzi.",
+      "many": "{count} osób uczy się w klasie ze świata tej grupy. Mogą otworzyć ten świat, ale nie te odpowiedzi.",
+      "other": "{count} osoby uczy się w klasie ze świata tej grupy. Mogą otworzyć ten świat, ale nie te odpowiedzi."
+    }
   },
   "need": {
     "yes": "Potrzebne.",

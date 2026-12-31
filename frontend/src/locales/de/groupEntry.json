@@ -37,7 +37,11 @@
       "other": "Wer einen von {count} Links hat, sieht es auch."
     },
     "everybody": "Das ist für alle offen, auch ohne Konto.",
-    "ai": "Ein KI-Assistent, den jemand verbunden hat, kann hier auch lesen."
+    "ai": "Ein KI-Assistent, den jemand verbunden hat, kann hier auch lesen.",
+    "classes": {
+      "one": "Eine Person lernt in einer Klasse mit einer Welt dieser Gruppe. Sie kann diese Welt öffnen, nicht diese Antworten.",
+      "other": "{count} Personen lernen in einer Klasse mit einer Welt dieser Gruppe. Sie können diese Welt öffnen, nicht diese Antworten."
+    }
   },
   "need": {
     "yes": "Nötig.",

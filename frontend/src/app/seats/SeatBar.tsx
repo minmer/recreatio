@@ -14,25 +14,22 @@
  *                     wo er auf der Seite liegt, und an seiner Stelle
  *   SeatTools         das Binden an ein Konto
  *   PersonalSections  die eingebauten Abschnitte — wo die Seite keine eigenen hat
- *   MyLink, BindSeat  einzeln, für die Ansicht eines Platzes ohne Seite
+ *   MyLink            einzeln, für die Ansicht eines Platzes ohne Seite; das Binden: `BindSeat.tsx`
  * </code>
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
-import type { SealedRole } from '../core/keys';
-import { keysFor } from '../core/ringOf';
-import { useRoleNames } from '../roles/roleNames';
-import { bindSeat } from './seat';
 import { FirstOpen } from './FirstOpen';
 import { useSeatStates, type SeatView } from './seatContext';
 import { SeatChatSections } from '../chat/SeatChatView';
 import { freshSeat, linkTo, seatsExactly, wasReplaced, whyReplaced } from './seatKeep';
-import { whoIsThere, WorkspaceError, type Who } from '../core/session';
 import { SeatSteps } from '../steps/StepList';
 import { OwnSubmissions } from '../forms/Submission';
 import { rich, useT } from '../core/i18n';
+import { later } from '../ui/later';
 
+const BindSeat = later(() => import('./BindSeat').then((m) => m.BindSeat), null);
 const bold = { b: (s: string, key: number) => <strong key={key}>{s}</strong> };
 
 /* -- Oben auf der Seite ----------------------------------------------------- */
@@ -238,124 +235,5 @@ export function MyLink({ token, under }: { token: string; under?: string | null 
         </>
       )}
     </details>
-  );
-}
-
-/* -- An ein Konto binden ---------------------------------------------------- */
-
-/**
- * Den Platz an eine eigene Person binden — dann geht es ohne Link.
- *
- * Der Platzschlüssel wird in DIESEM Browser unter dem Schlüssel der Person
- * verpackt; der Dienst bekommt die fertige Hülle.
- *
- * 2026-12-23 — auch gleich nach dem Absenden (`FormCard`), als FRAGE: „Połączyć
- * to zgłoszenie z kontem…?" mit „Przypisz" und „Nie teraz" (`onSkip`). Gebunden
- * wird nur auf die Antwort, nie von selbst (Eigentümer). Dort nur für
- * Angemeldete (`quiet`) — wer ohne Konto schickt, bekommt den Hinweis erst auf
- * seiner Seite. `prefer`: die Person (oder Rolle), die oben im Formular gewählt
- * war — vorgewählt, nicht gebunden.
- */
-export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
-  seat: Pick<SeatView, 'token' | 'seatId' | 'seatKey'>;
-  quiet?: boolean;
-  prefer?: string | null;
-  onSkip?: () => void;
-}) {
-  const [who, setWho] = useState<Who | null | undefined>(undefined);
-  const [persons, setPersons] = useState<readonly SealedRole[]>([]);
-  const [chosen, setChosen] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [bound, setBound] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-  const names = useRoleNames(who);
-  const t = useT();
-
-  useEffect(() => {
-    let alive = true;
-    void whoIsThere().then((found) => { if (alive) setWho(found); });
-    return () => { alive = false; };
-  }, []);
-
-  useEffect(() => {
-    if (who === null || who === undefined) return;
-    let alive = true;
-
-    void keysFor(who)
-      .then(({ graph }) => {
-        if (!alive) return;
-        const wanted = prefer?.toLowerCase() ?? null;
-        const people = graph.roles.filter((r) => r.kind === 'person' || r.id.toLowerCase() === wanted);
-        const first = people.find((r) => r.id.toLowerCase() === wanted) ?? people[0];
-        setPersons(people);
-        setChosen((current) => (current === '' ? (first?.id ?? '') : current));
-      })
-      .catch(() => { if (alive) setPersons([]); });
-
-    return () => { alive = false; };
-  }, [who, prefer]);
-
-  const bind = async () => {
-    const person = persons.find((p) => p.id === chosen);
-    if (person === undefined || seat.seatKey === null) return;
-
-    setBusy(true);
-    setFailed(null);
-
-    try {
-      await bindSeat(seat.token, seat.seatId, seat.seatKey, person);
-      setBound(true);
-    } catch (e) {
-      setFailed(e instanceof WorkspaceError ? e.message : t('seats.bind.failed'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (bound) {
-    return (
-      <p className="wk-done">{t('seats.bind.done')}</p>
-    );
-  }
-
-  if (seat.seatKey === null || who === undefined) return null;
-
-  if (who === null) {
-    return quiet ? null : (
-      <p className="wk-hint">{t('seats.bind.haveAccount')}</p>
-    );
-  }
-
-  if (persons.length === 0) {
-    return (
-      <p className="wk-hint">{rich(t('seats.bind.needPerson'), bold)}</p>
-    );
-  }
-
-  return (
-    <form className="wk-form" onSubmit={(e) => { e.preventDefault(); void bind(); }}>
-      {onSkip !== undefined && <p className="wk-lede">{t('seats.bind.ask')}</p>}
-      <label className="wk-field">
-        <span>{t('seats.bind.label')}</span>
-        <select value={chosen} onChange={(e) => setChosen(e.target.value)}>
-          {persons.map((p) => (
-            <option key={p.id} value={p.id}>{names.get(p.id) ?? t('seats.bind.person', { id: p.id.slice(0, 8) })}</option>
-          ))}
-        </select>
-      </label>
-
-      <p className="wk-hint">{t('seats.bind.hint')}</p>
-
-      {failed !== null && <p className="wk-error">{failed}</p>}
-
-      <div className="wk-actions">
-        <button type="submit" className="wk-btn" disabled={busy || chosen === ''}>
-          {busy ? t('seats.bind.binding') : t('seats.bind.bind')}
-        </button>
-        {onSkip !== undefined && (
-          <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={onSkip}>{t('seats.bind.skip')}</button>
-        )}
-      </div>
-    </form>
   );
 }

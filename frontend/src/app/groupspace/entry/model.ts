@@ -71,6 +71,8 @@ export interface Place {
   readonly wide?: boolean;
   readonly everybody?: boolean;
   readonly ai?: boolean;
+  /** People of a class that learns with a world of this group: they see that world and nothing else. `null`: there is no such class. */
+  readonly classes?: number | null;
 }
 
 export interface Description {
@@ -150,6 +152,7 @@ function notesOf(p: Place | undefined, meant: PartKind | 'group', named: boolean
   if (p.outside) out.push({ text: 'sees.moreOutside', count: p.others ?? 0 });
   if ((p.links ?? 0) > 0) out.push({ text: 'sees.links', count: p.links! });
   if (p.ai) out.push({ text: 'sees.ai' });
+  if (p.classes != null) out.push({ text: 'sees.classes', count: p.classes });
   return out;
 }
 

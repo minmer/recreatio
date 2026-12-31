@@ -5,7 +5,10 @@
     "cannotShare": "Einer Klasse öffnen kann diese Baza nur, wer in ihre Gruppe hineinlassen darf — oder die Baza ist öffentlich. Frag, wer die Baza führt.",
     "noStudents": "Diese Klasse hat keine Rolle der Schüler.",
     "noBase": "Diese Klasse hat keine Baza wiedzy.",
-    "failed": "Das ging nicht. Versuch es gleich noch einmal."
+    "failed": "Das ging nicht. Versuch es gleich noch einmal.",
+    "worldUnread": "Diese Welt öffnet sich hier nicht ganz, darum kann sie keiner Klasse gegeben werden. Frag, wer sie leitet.",
+    "cannotShareLayers": "Diese Welt liegt auf einer anderen, und einer Klasse geben kann sie nur, wer in deren Gruppe hineinlassen darf. Frag, wer sie leitet.",
+    "groupAsks": "Die Gruppe dieser Welt sagt allen, wer sie sieht. Darum gibt sie nichts an eine Klasse. Verschiebe die Welt zuerst in eine andere Gruppe."
   },
   "page": {
     "noClass": "Diese Adresse führt zu keiner Klasse",
@@ -13,6 +16,7 @@
     "aClass": "Eine Klasse",
     "checking": "Die Klasse wird geprüft…",
     "youLead": "Du leitest diese Klasse. Hier zeigst du ihren QR-Code und siehst, wie es deinen Schülern geht.",
+    "youLeadWorlds": "Du leitest diese Klasse. Mit diesem Code kommen deine Schülerinnen und Schüler dazu.",
     "toClasses": "Klassen und QR-Code",
     "toProgress": "Fortschritt der Schüler",
     "noCode": "Zum Beitreten scanne den QR-Code, den die Lehrkraft zeigt.",
@@ -51,6 +55,8 @@
     "loginHint": "Mindestens 3 Zeichen, z. B. anna.k — damit meldest du dich an.",
     "passwordHint": "Mindestens 8 Zeichen. Schreib es dir an einem sicheren Ort auf.",
     "consent": "Ich möchte in der Klasse „{name}“ lernen und bin einverstanden, dass die Lehrkraft meinen Namen, meine Antworten und meinen Fortschritt sieht.",
+    "consentWorlds": "Ich möchte in der Klasse „{name}“ lernen. Die Lehrkraft sieht meinen Namen. Was ich in dieser Welt antworte, sehe nur ich.",
+    "consentBoth": "Ich möchte in der Klasse „{name}“ lernen. Die Lehrkraft sieht meinen Namen. Was ich in der Welt antworte, sehe nur ich. In der Wissensbasis sieht die Lehrkraft auch meine Antworten und Fortschritte.",
     "needGiven": "Schreib deinen Vornamen.",
     "needSurname": "Schreib deinen Nachnamen.",
     "needConsent": "Hake das Einverständnis an — ohne es geht das Beitreten nicht.",

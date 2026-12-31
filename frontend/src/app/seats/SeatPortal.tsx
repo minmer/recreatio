@@ -19,7 +19,8 @@
 import { useMemo } from 'react';
 
 import { pagePath } from '../routes';
-import { BindSeat, MyLink, PersonalSections } from './SeatBar';
+import { BindSeat } from './BindSeat';
+import { MyLink, PersonalSections } from './SeatBar';
 import { FirstOpen } from './FirstOpen';
 import { SeatContext } from './seatContext';
 import { useSeat } from './seatView';

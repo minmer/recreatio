@@ -32,7 +32,7 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-who-reads-'));
 const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
-export { readersWords, readerCount, readersChain, canRead, verdictWords, wordsText, factsOf } from '${app}people/whoReads';
+export { besideWords, readersWords, readerCount, readersChain, canRead, verdictWords, wordsText, factsOf } from '${app}people/whoReads';
 export { mergePeople, filterPeople, fromWords, lineOf, registerPersonLines, personLines } from '${app}people/peopleList';
 export { personEntry } from '${app}people/peopleSearch';
 export { appointmentHits } from '${app}calendar/calendarSearch';
@@ -77,6 +77,10 @@ try {
   assert.equal(m.readersWords(facts({ personal: true })).key, 'whoReads.line.onlyYou');
   assert.equal(m.readersWords(facts({ members: [person(1, 'admin', { you: true })] })).key, 'whoReads.line.onlyYou');
   ok('the own space, and a group with only me in it: „Only you"');
+  const besides = (more) => m.besideWords(facts({ members: [person(1, 'admin', { you: true })], guests: [{ classes: ['7b'] }, { classes: ['7b', null] }, { classes: [] }], ...more }));
+  assert.deepEqual(besides({}), ['The class 7b opens a world of this group.', 'A class opens a world of this group.']);
+  assert.deepEqual([besides({ personal: true }), besides({ open: 'read' }), besides({ guests: undefined })], [[], [], []]);
+  ok('a class that opens a world here without belonging is named beside the line, each once; not where everyone reads anyway');
   assert.equal(m.readersWords(facts({ open: 'read' })).key, 'whoReads.line.public');
   assert.equal(m.readersWords(facts({ open: 'read', openWaiting: true })).key, 'whoReads.line.publicSoon');
   ok('public, and public by choice but not yet open');

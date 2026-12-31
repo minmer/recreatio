@@ -10,7 +10,7 @@ void Check(bool condition, string message)
     if (!condition) throw new InvalidOperationException(message);
     checks++;
 }
-/* CHECKS_ONLY=pages: only the groups about pages, their files and who may open them — a minute instead of all of it. */
+/* CHECKS_ONLY=pages: only the groups about pages, their files and who may open them — a minute instead of all of it. CHECKS_ONLY=orbis: the layers of Orbis, places and classes. */
 /* CHECKS_ONLY=entry: how a group is made and entered (0170). */
 if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
 {
@@ -26,8 +26,10 @@ if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
         Console.WriteLine($"Passed {checks} checks about rules between people{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
         Environment.Exit(failures.Count > 0 ? 1 : 0);
     }
-    if (only is not ("pages" or "legal" or "entry")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\", \"legal\", \"entry\", \"enter\" and \"contact\" are known, not \"{only}\".");
-    foreach (var group in only == "legal" ? [AgreementChecks.RunAsync, AuthorBlockChecks.RunAsync] : only == "entry" ? [GroupEntryChecks.RunAsync, GroupEnterChecks.RunAsync, GroupRightsChecks.RunAsync, GroupCreateChecks.RunAsync, AreaDeletionChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
+    if (only is not ("pages" or "legal" or "entry" or "orbis")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\", \"legal\", \"entry\", \"enter\", \"orbis\" and \"contact\" are known, not \"{only}\".");
+    foreach (var group in only == "legal" ? [AgreementChecks.RunAsync, AuthorBlockChecks.RunAsync]
+                 : only == "entry" ? [GroupEntryChecks.RunAsync, GroupEnterChecks.RunAsync, GroupRightsChecks.RunAsync, GroupCreateChecks.RunAsync, AreaDeletionChecks.RunAsync]
+                 : only == "orbis" ? [OrbisChecks.RunAsync, ClassChecks.RunAsync, EntryChecks.RunAsync, SeatKeyChecks.RunAsync, ReviewChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
              {
                  PageBinChecks.RunAsync, PageFileAccessChecks.RunAsync, PageFileSealChecks.RunAsync, PageMarkChecks.RunAsync, EntranceChecks.RunAsync,
                  GroupChecks.RunAsync, WhereChecks.RunAsync, ChangeChecks.RunAsync, TogetherChecks.RunAsync, SessionLinkChecks.RunAsync,
