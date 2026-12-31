@@ -41,13 +41,15 @@ const sayNo = (t: T, no: Extract<Outcome, { state: 'no' }>): string =>
 export interface EnterDone { readonly state: 'in' | 'waiting'; readonly place: ReturnType<typeof newPlace>; readonly answers: Readonly<Record<string, string>> }
 
 /** The description, the questions, the decision, the button. Reads the description again when the service says that it has changed. */
-export function EnterForm({ first, again, send: sends, name, button, hand = false, head, agreeWords = 'groupEntry.enter.agree', onDone, children }: {
+export function EnterForm({ first, again, send: sends, name, before, button, hand = false, head, agreeWords = 'groupEntry.enter.agree', onDone, children }: {
   readonly first: Entrance;
   readonly again: () => Promise<Entrance>;
   /** Sends it, by whatever way: `enter` for whoever enters. */
   readonly send: Send;
   /** How the person is called in their account: offered in the fields for the name. */
   readonly name: string | null;
+  /** What was sent before, as far as it is still asked: offered in place of the name. */
+  readonly before?: Readonly<Record<string, string>> | undefined;
   readonly button: string;
   /** Filled in for somebody else: that person is asked themselves whether the others may see them. */
   readonly hand?: boolean;
@@ -69,7 +71,7 @@ export function EnterForm({ first, again, send: sends, name, button, hand = fals
   const place = useRef(newPlace());
   const top = useRef<HTMLDivElement | null>(null);
 
-  const answers = useMemo(() => ({ ...prefilled(d.entries, name), ...typed }), [d, name, typed]);
+  const answers = useMemo(() => ({ ...(before === undefined ? prefilled(d.entries, name) : keptAnswers(d.entries, before)), ...typed }), [d, name, before, typed]);
   const fields = useMemo(() => fieldsOf(d, t('groupEntry.need.minor')), [d, t]);
   const outcome = useMemo((): FormOutcome => ({
     ...PLAIN,

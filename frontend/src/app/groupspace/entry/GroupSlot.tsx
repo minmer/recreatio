@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../../core/i18n';
 import { entrancePath } from '../arrange';
 import type { Caller } from '../caller';
-import { dayOf, GROUPS_PAGE, loadGoing, open, type Mine } from './groups';
+import { dayOf, GROUPS_PAGE, loadGoing, open, quietHere, sentThere, type Going, type Mine } from './groups';
 import { entryFeatures, listed } from './model';
 import { loadEntryPeople } from './requests';
 import './entry.css';
@@ -63,21 +63,29 @@ function MemberNotice({ caller, mine }: { readonly caller: Caller; readonly mine
   const { list, self } = mine;
   const href = `${entrancePath(caller.areaId)}/${GROUPS_PAGE}`;
   /* Whoever has nobody here yet is asked as well: first who they are, then this. */
-  const asked = list.going.filter((g) => (self === null ? g.open && g.entries.length > 0 : list.members.some((m) => open(g, m))));
+  const asked = list.going.filter((g) => (self === null ? g.open && g.entries.length > 0 && !quietHere(g) : list.members.some((m) => open(g, m))));
   const calm = list.going.filter((g) => !asked.includes(g));
+  /* It asks nothing (any more), and something still lies there. */
+  const stays = calm.filter((g) => g.entries.length === 0 && sentThere(g));
+  /* What of mine is there, of those who are asked: only whoever sent nothing reads that nothing went there. */
+  const there = (g: Going) => {
+    const said = g.mine.filter((m) => open(g, m.memberId));
+    return said.some((m) => m.state === 'sent') ? 'stillThere' : said.some((m) => m.state === 'gone') ? 'changed' : 'nothingYet';
+  };
   return (
     <>
       {asked.map((g) => (
         <div key={g.entryId} className="gs-note ge-going" data-going-asks={g.entryId}>
           <p><strong>{t('groupGoing.member.goes', { group: g.name })}</strong> {t('groupGoing.member.asksYou', { group: g.name, what: listed(g.entries.map((e) => e.label), t.locale) })}</p>
-          <p>{t('groupGoing.member.nothingYet')}</p>
+          <p data-going-there={there(g)}>{t(`groupGoing.member.${there(g)}`)}</p>
           <p className="wk-actions"><a className="wk-btn" href={href} data-going-look="">{t('groupGoing.member.look')}</a></p>
         </div>
       ))}
       {calm.length > 0 && (
         <p className="gs-hint" data-going-calm="">
           {t('groupGoing.member.goesTo', { groups: listed(calm.map((g) => g.name), t.locale), count: calm.length })}{' '}
-          {calm.every((g) => g.entries.length === 0) && `${t('groupGoing.nothing')} `}
+          {calm.every((g) => g.entries.length === 0) && stays.length === 0 && `${t('groupGoing.nothing')} `}
+          {stays.map((g) => <span key={g.entryId} data-going-stays={g.entryId}>{t('groupGoing.member.sentStays', { group: g.name })} </span>)}
           <a className="wk-link" href={href}>{t('groupGoing.member.more')}</a>
         </p>
       )}

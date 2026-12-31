@@ -1,6 +1,6 @@
 /**
  * How one enters a group, and who sees what, with made-up persons (`app-group-entry-check.mjs`). `?view=overview&case=<case>`, `?view=sides&case=<case>` (a group that whole groups enter), `?view=edit&case=<case>`,
- * `?view=new`, `?view=enter&case=<case>`, `?view=who&case=<case>`, `?view=older`, `?view=part&case=<part>`, `?view=member&case=<case>` (what another group asks a member), each with `&lang=&mode=`. The group, its parts and all keys are made on this page by the code of the app itself; the service is
+ * `?view=new`, `?view=enter&case=<case>`, `?view=who&case=<case>`, `?view=older`, `?view=part&case=<part>`, `?view=member&case=<case>` (what another group asks a member), `?view=slot&case=<case>` (the same at the entrance), `?view=groups&case=<case>` (the page of a group about other groups), `?view=enters` (a leader brings a group), each with `&lang=&mode=`. The group, its parts and all keys are made on this page by the code of the app itself; the service is
  * a small one in memory that keeps what it is sent. Nothing here is real.
  */
 import { createRoot } from 'react-dom/client';
@@ -17,7 +17,10 @@ import weekly from '../../src/app/groups/blueprints/weekly-group.json';
 import { EditEntry } from '../../src/app/groupspace/entry/EditEntry';
 import { EnterBox } from '../../src/app/groupspace/entry/EnterPage';
 import { MemberGoing } from '../../src/app/groupspace/entry/ForMembers';
-import type { Going } from '../../src/app/groupspace/entry/groups';
+import { GroupEnters } from '../../src/app/groupspace/entry/GroupEnters';
+import type { Going, SentCopy } from '../../src/app/groupspace/entry/groups';
+import { GroupSlot } from '../../src/app/groupspace/entry/GroupSlot';
+import { GroupsPage } from '../../src/app/groupspace/entry/GroupsPage';
 import { Overview } from '../../src/app/groupspace/entry/Overview';
 import { Sides } from '../../src/app/groupspace/entry/Sides';
 import { OlderGroup } from '../../src/app/groupspace/entry/OlderGroup';
@@ -111,14 +114,19 @@ if (view === 'older' || view === 'part') registerGroupThings({
     { key: `form:${id(60)}`, kind: 'form', icon: 'list', label: w('Sign-up for the journey', 'Anmeldung zur Fahrt', 'Zapisy na wyjazd'), href: '#/' }, { key: 'calendar:1', kind: 'calendar', icon: 'calendar', label: 'x', href: null }])
 });
 
-/* What another group says to a member since they answered: `boss` only who answers for the data; `all` everything else as well. */
+/* What lies there of what this person sent: the copy they open themselves. */
+let copy: SentCopy | null = null;
+/*
+ * What another group says to a member since they answered: `boss` only who answers for the data; `all` everything else as well. `sent`: nothing new;
+ * `over`: it asks nothing any more, and what was sent is still there; `closed`: the same in a browser without the key; `none`: nothing was sent and nothing is asked; `link`: somebody with only the link of the group.
+ */
 const going = (): Going => {
   const none = { added: [], shown: [], purpose: [], wording: [], details: [], required: [], until: [], controller: true };
   const news = which === 'all' ? { ...none, added: [id(1)], purpose: [id(3)], wording: [{ id: id(2), before: w('Surnam', 'Nachnam', 'Nazwiko') }], details: [id(3)], required: [id(2)], until: [id(3)] } : none;
   return {
     entryId: id(800), areaId: id(801), name: w('Summer retreat', 'Sommerfahrt', 'Rekolekcje letnie'), since: '2026-12-01T10:00:00Z', open: true, version: 3, stamp: 'stamp-1', keys: { person: forPerson, leaders: forLeaders },
-    entries: entries.slice(0, 3).map((e) => ({ ...e, shown: false })), parts: describe([]).parts, places: CASES.stranger!().places, controller: boss as Description['controller'],
-    mine: [{ memberId: PERSON_ID, at: '2026-12-10T10:00:00Z', state: which === 'silent' ? 'nothing' : 'sent', again: true, news }]
+    entries: ['over', 'closed', 'none'].includes(which) ? [] : entries.slice(0, 3).map((e) => ({ ...e, shown: false })), parts: describe([]).parts, places: CASES.stranger!().places, controller: boss as Description['controller'],
+    mine: which === 'link' || which === 'none' ? [] : [{ memberId: PERSON_ID, at: '2026-12-10T10:00:00Z', state: which === 'silent' ? 'nothing' : which === 'aside' ? 'gone' : 'sent', again: which !== 'sent', news, sent: which === 'silent' || which === 'aside' ? null : copy }]
   };
 };
 
@@ -151,6 +159,10 @@ async function service() {
   const seatKey = crypto.getRandomValues(new Uint8Array(32));
   const answers = await sealedAnswers(GIVEN, seatKey);
   const seatKeySealed = toBase64Url(await wrapKey(fromBase64Url(person.wrapPublicKey), seatAad(id(701)), seatKey));
+  copy = {
+    seatId: id(701), forPerson: which === 'closed' ? toBase64Url(crypto.getRandomValues(new Uint8Array(384))) : seatKeySealed, forLink: null,
+    values: answers.slice(0, 3).map((a, i) => ({ fieldId: a.fieldId, label: entries[i]!.label, kind: 'line', identity: 'none', sealed: a.sealed, seatKeySealed: a.seatKeySealed }))
+  };
   const news = { left: true };
   holdRing(ring);
   (window as any).__keys = { ring, graph: { personRoleId: PERSON, roles: [person], edges: [] } };
@@ -205,7 +217,21 @@ async function service() {
       if (body.asking !== undefined) state.asking = body.asking;
       return say({ areaId: G, version: state.version });
     }
-    if (view === 'part' || view === 'older') {
+    if (path.endsWith(`/workspace/area/${G}/going`)) {
+      const one = { entryId: id(800), areaId: id(801), name: w('Summer retreat', 'Sommerfahrt', 'Rekolekcje letnie'), letIn: true, since: '2026-12-01T10:00:00Z', endedAt: null, mine: true, people: 2, asks: [], answered: [] };
+      return say({ areaId: G, people: [], roles: [], going: view !== 'groups' || which === 'certify' || which === 'taken' ? [] : which === 'waiting' ? [{ ...one, letIn: false, name: null }] : [{ ...one, more: which !== 'plain' }] });
+    }
+    if (path.endsWith(`/area/${G}/going`)) return say({ areaId: G, members: which === 'link' ? [] : [PERSON], ended: [], going: view === 'slot' ? [going()] : [] });
+    if (view === 'groups' && has('/entry/people')) {
+      const one = { seatId: id(721), roleId: id(504), letIn: true, version: 3, askedVersion: 3, agreed: true, at: '2026-12-22T10:00:00Z', byOffice: false, group: true, leading: 2 };
+      return say({
+        areaId: G, version: 3, asking: 'no', formId: which === 'certify' ? null : id(60), personAreaId: null, roles: [], people: which === 'plain' || which === 'waiting' ? [] : [{ ...one, registrationId: id(720), more: which === 'taken' }],
+        through: { entries: [], left: [], back: which === 'taken' && !sent.some((x) => x.path.endsWith('/remove')) ? [{ registrationId: id(700), at: '2026-12-24T10:00:00Z' }] : [] }
+      });
+    }
+    if (view === 'groups' && /\/registration\/[^/]+\/(hide|remove)$/.test(path)) return say({ removed: true, hidden: true });
+    if (view === 'groups' && has('/leave')) return say({ error: 'Po polsku.', code: 'last' }, 409);
+    if (view === 'part' || view === 'older' || view === 'groups') {
       const intake = /\/workspace\/area\/([^/]+)\/intake$/.exec(path);
       if (intake !== null) return say(intakes.get(intake[1]!) ?? {}, intakes.has(intake[1]!) ? 200 : 404);
       if (path.includes('/registrations')) return say({ registrations: [{ registrationId: id(700), seatId: id(701), roleId: PERSON, submittedAt: '2026-12-20T10:00:00Z', withdrawnAt: null, hidden: false, values: answers, checks: [], confirmedAt: null, baseId: null }] });
@@ -301,11 +327,16 @@ if (view === 'overview') {
     const { ring } = (window as any).__keys;
     const { graph } = (window as any).__keys;
     const caller = { kind: 'account', areaId: G, areaName: 'Quiet Meadow', level: 'read', who, areas: (window as any).__areas ?? [], me: { ring, names: new Map([[PERSON, 'Ada Meadow']]), roles: graph.roles }, key: async () => undefined } as any;
+    /* Somebody who only holds the link of their group. */
+    const asLink = { kind: 'link', areaId: G, areaName: 'Quiet Meadow', level: 'read', token: 'link-1', label: null, held: { links: [{ token: 'link-1', info: { invitationId: id(61), roleId: id(502) } }] }, key: async () => undefined } as any;
     root.render(
       <main className="wk-main">
         {view === 'new' ? <NewGroup who={who} parentAreaId={G} onClose={() => undefined} />
           : view === 'older' ? <OlderGroup caller={caller} back="#/moje" />
-          : view === 'member' ? <div className="gs-page gs-plain"><h1 className="wk-h1">Quiet Meadow</h1><MemberGoing caller={caller} mine={{ self: { kind: 'account', ring }, list: { areaId: G, members: [PERSON], going: [going()], ended: [] } }} g={going()} look={async () => undefined} /></div>
+          : view === 'member' ? <div className="gs-page gs-plain"><h1 className="wk-h1">Quiet Meadow</h1><MemberGoing caller={which === 'link' ? asLink : caller} mine={{ self: which === 'link' ? null : { kind: 'account', ring }, list: { areaId: G, members: which === 'link' ? [] : [PERSON], going: [going()], ended: [] } }} g={going()} look={async () => undefined} /></div>
+          : view === 'slot' ? <div className="gs-page gs-plain"><h1 className="wk-h1">Quiet Meadow</h1><GroupSlot caller={which === 'link' ? asLink : caller} lead={false} again={() => undefined} /></div>
+          : view === 'groups' ? <GroupsPage caller={{ ...caller, level: which === 'certify' ? 'read' : 'admin', area: { mayCertify: true } }} back="#/moje" again={() => undefined} />
+          : view === 'enters' ? <div className="gs-page gs-plain"><h1 className="wk-h1">Quiet Meadow</h1><GroupEnters whole={{ ...withGroups(), name: 'Quiet Meadow', open: true, stamp: 'stamp-1', keys: { person: forPerson, leaders: forLeaders }, mine: [] }} me={caller.me} who={who} link={null} alone={null} personIn={false} onIn={() => undefined} /></div>
           : view === 'part' ? <PartPage caller={caller} part={which} back="#/moje" />
           : view === 'who' ? <WhoSeesPage caller={caller} back="#/moje" again={() => undefined} />
           : view === 'enter' ? <div className="gs-page gs-plain"><h1 className="wk-h1">Quiet Meadow</h1><EnterBox areaId={G} who={null} link={null} onIn={() => { (window as any).__in = true; }} none={<p data-none="">none</p>} /></div> : <EditEntry areaId={G} who={who} back="#/moje" />}

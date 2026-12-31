@@ -181,7 +181,7 @@ function OneGroup({ whole, small, me, who, link, onIn, below }: {
             <p className="gs-say">{t('groupGoing.enter.notMembers')}</p>
           </section>
           <Overview description={d} title={t('groupGoing.enter.aboutGroup')} clause={false} />
-          <Overview description={sideOf(latest, 'member')} title={t('groupGoing.enter.aboutMembers')} nothing={t('groupGoing.nothing')} />
+          <Overview description={sideOf(latest, 'member')} member title={t('groupGoing.enter.aboutMembers')} nothing={t('groupGoing.nothing')} />
           {asksMembers(latest) && <p className="ge-who">{t('groupGoing.enter.themselves')}</p>}
         </>
       )}>

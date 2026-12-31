@@ -15,12 +15,14 @@ import type { SealedRole } from '../../core/keys';
 import { openSeatName } from '../../core/names';
 import { call, LINKS_HEADER, Unreachable } from '../../core/session';
 import { heldProofs } from '../../links/linkAccess';
-import { announceSeats, forget, heldSeats, remember } from '../../seats/seatKeep';
+import { fromBase64Url, open as unseal, unwrapKey } from '../../core/crypto';
+import { seatAad } from '../../seats/seat';
+import { announceSeats, forget, heldSeats, keyTextOf, remember } from '../../seats/seatKeep';
 import { splitPath } from '../../ui/pathName';
 import { dayWords } from '../bits';
 import { isGroup, same, type AccountCaller, type Caller } from '../caller';
 import { REFUSALS, sentOf, whyNot, type Answers, type NewPlace, type Outcome, type Self } from './enter';
-import { controllerMark, type News } from './mine';
+import { controllerMark, openMine, type News } from './mine';
 import type { Description, Entrance } from './model';
 
 /** Its page: `#/moje/<group>/grupy`. */
@@ -39,6 +41,14 @@ export interface Answered {
   /** The large group asks something new since, or says something else about a question or about who answers for the data; `news`: what. */
   readonly again: boolean;
   readonly news: News;
+  /** What still lies there of it, in the copy only this person can open, under the words they answered to. */
+  readonly sent?: SentCopy | null;
+}
+export interface SentCopy {
+  readonly seatId: string;
+  /** The key of the place: for the person of an account, or for the link this browser kept when it was sent. */
+  readonly forPerson: string | null; readonly forLink: string | null;
+  readonly values: readonly { readonly fieldId: string; readonly label: string | null; readonly kind: string | null; readonly identity: string | null; readonly sealed: string; readonly seatKeySealed: string | null }[];
 }
 
 /** One group this group goes to, as a member reads it. No questions: nothing is asked about the members. */
@@ -65,7 +75,7 @@ export interface GoingList {
 export interface Mine { readonly self: Self | null; readonly list: GoingList }
 
 /** Without the groups it lies in: "Summer retreat", not "Parish › Summer retreat". */
-const plain = <G extends { readonly name: string }>(g: G): G => ({ ...g, name: splitPath(g.name).last });
+const plain = <G extends { readonly name: string | null }>(g: G): G => (g.name === null ? g : { ...g, name: splitPath(g.name).last });
 const named = (l: GoingList): GoingList => ({ ...l, going: l.going.map(plain), ended: l.ended.map(plain) });
 const seatGoing = (token: string, small: string): Promise<GoingList> => call<GoingList>(`/seat/${encodeURIComponent(token)}/going/${encodeURIComponent(small)}`).then(named);
 const no = (e: unknown): null => { if (e instanceof Unreachable) throw e; return null; };
@@ -91,6 +101,32 @@ export const open = (g: Going, memberId: string): boolean => {
   const said = g.mine.find((m) => same(m.memberId, memberId));
   return g.open && g.entries.length > 0 && (said === undefined || said.again);
 };
+
+/** What somebody sent, by question; `null`: this browser has no key to it (it was sent from another one). */
+export async function openSent(self: Self, memberId: string, copy: SentCopy): Promise<Map<string, string> | null> {
+  const label = seatAad(copy.seatId);
+  if (self.kind === 'account') {
+    if (copy.forPerson === null) return null;
+    return openMine(copy, await unwrapKey(await self.ring.wrapPrivate(memberId), label, fromBase64Url(copy.forPerson)));
+  }
+  if (copy.forLink === null) return null;
+  /* Which of the links it was is not written anywhere: the one that opens it. */
+  for (const token of heldSeats()) {
+    const text = keyTextOf(token);
+    const key = text === null ? null : await unseal(fromBase64Url(text), label, fromBase64Url(copy.forLink)).catch(() => null);
+    if (key !== null) return openMine(copy, key);
+  }
+  return null;
+}
+
+/* Somebody with only the link of the group is nobody the service knows: "nothing" is remembered in this browser, until something new is asked. */
+const QUIET = 'recreatio.group.nothing.';
+const asked = (g: Pick<Going, 'version' | 'controller'>): string => `${g.version} ${controllerMark(g) ?? ''}`;
+export const quietHere = (g: Going): boolean => { try { return window.localStorage.getItem(QUIET + g.entryId) === asked(g); } catch { return false; } };
+export const stayQuiet = (g: Going): void => { try { window.localStorage.setItem(QUIET + g.entryId, asked(g)); } catch { /* asked again the next time */ } };
+
+/** Has one of them sent something that is still there? */
+export const sentThere = (g: Pick<Going, 'mine'>): boolean => g.mine.some((m) => m.state === 'sent');
 
 /** The large group as `EnterForm` draws it: only the questions about a member. */
 export const asEntrance = (g: Going): Entrance => ({ ...g, asking: 'no', who: 'persons', roles: null, members: null, mine: [] });
@@ -140,12 +176,15 @@ export async function keepMine(self: Self, small: string, g: Pick<Going, 'entryI
 export interface OurGoing {
   readonly entryId: string;
   readonly areaId: string;
-  readonly name: string;
+  /** `null` while it waits: who only asks is not told the name. */
+  readonly name: string | null;
   readonly letIn: boolean;
   readonly since: string;
   readonly endedAt: string | null;
   /** This account holds the role the group entered with, so it can take the group out. */
   readonly mine: boolean;
+  /** The role has more there than the way in, and all of that ends when the group leaves. */
+  readonly more?: boolean;
   /** How many people lead this group with that role now: they are all there. */
   readonly people?: number | null;
   /** The questions its members are asked. */

@@ -9,6 +9,15 @@
     "extra": "Ty i niektóre osoby z grupy „{group}” widzą: {what}.",
     "elsewhere": "Leży w innym miejscu, zapytaj administratorów grupy „{group}”, kto to widzi: {what}."
   },
+  "memberSees": {
+    "group": "Inni w tej grupie widzą: {what}.",
+    "person": "Tylko członek grupy i administratorzy widzą: {what}.",
+    "personMore": "Członek grupy, administratorzy i jeszcze inni widzą: {what}.",
+    "personAnyway": "Administratorzy widzą w każdym razie: {what}.",
+    "leaders": "Członek grupy i wszyscy, którzy prowadzą tę grupę, widzą: {what}.",
+    "extra": "Członek grupy i niektóre osoby z tej grupy widzą: {what}.",
+    "elsewhere": "Leży w innym miejscu, zapytaj administratorów, kto to widzi: {what}."
+  },
   "sides": {
     "person": "O co pyta kogoś, kto przychodzi bez grupy",
     "group": "O co pyta całą grupę",
@@ -37,7 +46,7 @@
     },
     "alongYou": "Na razie tylko Ty. Twoja grupa „{group}” dostanie rolę dla tych, którzy ją prowadzą. Kto dostanie tę rolę później, też tu wejdzie.",
     "alongOpen": "Na razie tylko Ty, bo do prowadzenia „{group}” dopuszcza link bez konta albo inna rola. Twoja grupa dostanie nową rolę dla prowadzących. Kto dostanie ją później, też wejdzie.",
-    "notMembers": "Członkowie nie wchodzą i nikt się tu nie dowie, kim są ani ilu ich jest.",
+    "notMembers": "Członkowie nie wchodzą. Nikt się tu nie dowie, kim są ani ilu ich jest, dopóki sami czegoś nie wyślą.",
     "aboutGroup": "O co pytamy Twoją grupę",
     "aboutMembers": "O co potem zapytamy każdego członka",
     "themselves": "Członkowie przeczytają to przy wejściu do Waszej grupy. Każdy wyśle to sam albo nie. Nie możesz zrobić tego za nich.",
@@ -47,7 +56,7 @@
     "isIn": "Grupa „{group}” już tu jest.",
     "nowMembers": "Teraz pytania dostaną członkowie: przy wejściu do grupy „{group}”. Powiedz im, żeby tam zajrzeli.",
     "toOurs": "Zobacz, kto odpowiedział",
-    "waiting": "Prośba za grupę „{group}” jest wysłana. Zdecyduje ten, kto tu wpuszcza. Do tego czasu członkowie o niczym się nie dowiedzą."
+    "waiting": "Prośba za grupę „{group}” jest wysłana. Zdecyduje ten, kto tam wpuszcza. Do tego czasu członkowie o niczym się nie dowiedzą."
   },
   "mine": {
     "title": "Twoja grupa w tej grupie",
@@ -58,7 +67,9 @@
   "leave": {
     "go": "Odejdź z całą grupą",
     "say": "Wszyscy, którzy prowadzą Twoją grupę, od razu tracą dostęp. To, co wysłali członkowie, będzie tam oznaczone jako wycofane, a oni dowiedzą się, że grupa odeszła. Administratorzy tamtej grupy mają te odpowiedzi, dopóki ich nie usuną.",
-    "yes": "Odejdź z całą grupą"
+    "yes": "Odejdź z całą grupą",
+    "more": "Twoja grupa ma tam więcej niż inni, na przykład prawo do zmian albo rolę, która otwiera też inne grupy. To też się skończy.",
+    "last": "Nikt inny nie prowadzi tamtej grupy. Niech najpierw zacznie ją prowadzić ktoś jeszcze."
   },
   "member": {
     "goes": "Twoja grupa idzie do grupy „{group}”.",
@@ -91,9 +102,16 @@
     "until": "Grupa „{group}” przechowuje teraz „{what}” dłużej, niż było powiedziane.",
     "controller": "Za dane w grupie „{group}” odpowiada teraz: {name}.",
     "keep": "Nie zmieniaj tego, co było wysłane",
-    "introduce": "Najpierw powiedz, kim jesteś. To imię i nazwisko zobaczy Twoja grupa, a grupa „{group}” nie.",
+    "introduce": "Jeśli chcesz coś wysłać, najpierw powiedz, kim jesteś. To imię i nazwisko zobaczy Twoja grupa, a grupa „{group}” nie.",
     "introduceGo": "To ja",
-    "notYou": "Odpowiedzieć może tu tylko ktoś, kto należy do tej grupy."
+    "notYou": "Odpowiedzieć może tu tylko ktoś, kto należy do tej grupy.",
+    "stillThere": "Twoje odpowiedzi nadal tam są. Od tego czasu coś się zmieniło. Spójrz na to jeszcze raz.",
+    "changed": "Od Twojej odpowiedzi coś się zmieniło. Spójrz na to jeszcze raz.",
+    "sentStays": "Grupa „{group}” już o nic Cię nie pyta. Twoje odpowiedzi nadal tam są i możesz je wycofać.",
+    "sent": "Twoje wysłane odpowiedzi",
+    "sentClosed": "Wysłanych odpowiedzi nie da się otworzyć w tej przeglądarce.",
+    "backSay": "Wycofane odpowiedzi będą tam tak oznaczone. Administratorzy grupy „{group}” mają je, dopóki ich nie usuną.",
+    "quiet": "Nic nie wysyłasz do grupy „{group}”. Nikt się o tym nie dowie."
   },
   "lead": {
     "who": "Dokąd idzie ta grupa i kto jeszcze nie odpowiedział",
@@ -122,14 +140,15 @@
   },
   "ended": {
     "say": "„{group}”: Twojej grupy już tam nie ma. Od kiedy: {day}.",
-    "sent": "To, co było wysłane, jest tam oznaczone jako wycofane."
+    "sent": "To, co było wysłane, jest tam oznaczone jako wycofane. Administratorzy mają to, dopóki tego nie usuną."
   },
   "page": {
     "title": "Z innymi grupami",
     "none": "Ta grupa nie idzie do żadnej innej grupy.",
     "noneLead": "Ta grupa nie idzie do żadnej innej grupy i żadna grupa tu nie przyszła. Żeby dokądś iść, otwórz link albo adres tamtej grupy.",
     "goes": "Ta grupa idzie do grupy „{group}”",
-    "since": "Od kiedy: {day}."
+    "since": "Od kiedy: {day}.",
+    "asked": "Ta grupa prosi o wejście do innej grupy"
   },
   "here": {
     "title": "Grupy w tej grupie",
@@ -152,7 +171,13 @@
     "left": "Grupy „{group}” już tu nie ma. Od kiedy: {day}. To, co wysłali jej członkowie, jest oznaczone jako wycofane.",
     "out": "Wyprowadź tę grupę",
     "outSay": "Wszyscy, którzy ją prowadzą, od razu tracą dostęp. To, co wysłali członkowie, będzie oznaczone jako wycofane, a oni dowiedzą się, że grupy już tu nie ma.",
-    "outYes": "Wyprowadź"
+    "outYes": "Wyprowadź",
+    "more": "Ta grupa może tu więcej niż inni. To też się skończy.",
+    "back": "Wycofane, ale nadal tutaj",
+    "backSay": "Ktoś wycofał te odpowiedzi albo jego grupy już tu nie ma. Zostaną, dopóki ich nie usuniesz.",
+    "delete": "Usuń",
+    "deleteSay": "Te odpowiedzi znikną na zawsze.",
+    "deleteYes": "Usuń na zawsze"
   },
   "edit": {
     "who": "Kto wchodzi?",

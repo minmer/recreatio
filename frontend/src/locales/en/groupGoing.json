@@ -9,6 +9,15 @@
     "extra": "You and some people of “{group}” see: {what}.",
     "elsewhere": "Kept in another place, ask an administrator of “{group}” who sees it: {what}."
   },
+  "memberSees": {
+    "group": "The others in this group see: {what}.",
+    "person": "Only the member and the administrators see: {what}.",
+    "personMore": "The member, the administrators and others see: {what}.",
+    "personAnyway": "The administrators see in any case: {what}.",
+    "leaders": "The member and everybody who leads this group see: {what}.",
+    "extra": "The member and some people of this group see: {what}.",
+    "elsewhere": "Kept in another place, ask an administrator who sees it: {what}."
+  },
   "sides": {
     "person": "What it asks a person who comes alone",
     "group": "What it asks about a whole group",
@@ -35,7 +44,7 @@
     },
     "alongYou": "Only you for now. Your group “{group}” gets a role for those who lead it. Whoever gets this role later comes in too.",
     "alongOpen": "Only you for now, because a link without an account, or another role, makes people lead “{group}”. Your group gets a new role for those who lead it here. Whoever gets this role later comes in too.",
-    "notMembers": "The members do not come in, and nobody here is told who they are or how many.",
+    "notMembers": "The members do not come in. Nobody here is told who they are or how many, unless they send something themselves.",
     "aboutGroup": "What is asked about your group",
     "aboutMembers": "What each member is asked afterwards",
     "themselves": "Your members read this at the entrance of your group. Each of them sends it alone, or not. You cannot do it for them.",
@@ -45,7 +54,7 @@
     "isIn": "“{group}” is in.",
     "nowMembers": "Now its members are asked: at the entrance of “{group}”. Tell them to look there.",
     "toOurs": "See who has answered",
-    "waiting": "You have asked for “{group}”. Whoever lets people in decides. Until then your members are told nothing."
+    "waiting": "You have asked for “{group}”. Whoever lets people in there decides. Until then your members are told nothing."
   },
   "mine": {
     "title": "Your group in this group",
@@ -56,7 +65,9 @@
   "leave": {
     "go": "Leave with the whole group",
     "say": "Everybody who leads your group loses access at once. What your members sent is marked as taken back there, and they are told that the group has left. The administrators there keep the answers until they delete them.",
-    "yes": "Leave with the whole group"
+    "yes": "Leave with the whole group",
+    "more": "Your group has more there than others, for example the right to change something, or a role that opens other groups too. That ends as well.",
+    "last": "Nobody else leads that group. First let somebody else there lead it."
   },
   "member": {
     "goes": "Your group goes to “{group}”.",
@@ -87,9 +98,16 @@
     "until": "“{group}” now keeps “{what}” longer than was said.",
     "controller": "Responsible for the data in “{group}” now: {name}.",
     "keep": "Leave what I sent as it is",
-    "introduce": "First say who you are. Your own group sees this name, “{group}” does not.",
+    "introduce": "If you want to send something, first say who you are. Your own group sees this name, “{group}” does not.",
     "introduceGo": "This is me",
-    "notYou": "Only somebody who belongs to this group can answer here."
+    "notYou": "Only somebody who belongs to this group can answer here.",
+    "stillThere": "What you sent is still there. Something has changed since then. Please look at it once more.",
+    "changed": "Something has changed since you answered. Please look at it once more.",
+    "sentStays": "“{group}” asks you nothing any more. What you sent is still there, and you can take it back.",
+    "sent": "What you sent",
+    "sentClosed": "What you sent cannot be opened in this browser.",
+    "backSay": "What you take back is marked as taken back there. The administrators of “{group}” keep the answers until they delete them.",
+    "quiet": "You send nothing to “{group}”. Nobody is told."
   },
   "lead": {
     "who": "Where this group goes, and who has not answered yet",
@@ -112,14 +130,15 @@
   },
   "ended": {
     "say": "“{group}”: your group has not been there since {day}.",
-    "sent": "What you sent is marked as taken back there."
+    "sent": "What you sent is marked as taken back there. The administrators keep it until they delete it."
   },
   "page": {
     "title": "With other groups",
     "none": "This group does not go to any other group.",
     "noneLead": "This group does not go to any other group, and no group has come here. To go somewhere, open the link or the address of the other group.",
     "goes": "This group goes to “{group}”",
-    "since": "Since {day}."
+    "since": "Since {day}.",
+    "asked": "This group has asked to join another group"
   },
   "here": {
     "title": "Groups in this group",
@@ -138,7 +157,13 @@
     "left": "“{group}” has not been here since {day}. What its members sent is marked as taken back.",
     "out": "Take this group out",
     "outSay": "Everybody who leads it loses access at once. What its members sent is marked as taken back, and they are told that the group is no longer here.",
-    "outYes": "Take it out"
+    "outYes": "Take it out",
+    "more": "This group may do more here than others. That ends as well.",
+    "back": "Taken back, but still here",
+    "backSay": "Somebody took these answers back, or their group is no longer here. They stay until you delete them.",
+    "delete": "Delete",
+    "deleteSay": "These answers are deleted for good.",
+    "deleteYes": "Delete for good"
   },
   "edit": {
     "who": "Who enters?",

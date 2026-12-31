@@ -3,7 +3,7 @@
  *
  *   where this group goes      a member answers for themselves (`ForMembers.tsx`); whoever leads the group sees who has not answered yet,
  *                              never what the others said, and can take the group out
- *   groups in this group       for the administrators: which groups are here, what their members have sent, who has gone
+ *   groups in this group       for the administrators, and for whoever lets people in, as far as they may read it: which groups are here, what their members have sent, who has gone
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -16,11 +16,11 @@ import { Loading } from '../../ui/Loading';
 import { entrancePath } from '../arrange';
 import { Away } from '../bits';
 import { same, type AccountCaller, type Caller } from '../caller';
-import { leaveGroup } from './enter';
+import { leaveGroup, whyNot } from './enter';
 import { MemberGoing } from './ForMembers';
 import { dayOf, loadGoing, loadOurs, silentOf, type Mine, type OurGoing, type Ours } from './groups';
 import { listed, saidDay } from './model';
-import { answersOf, loadEntryPeople, putEntryAside, type EntryPeople } from './requests';
+import { answersOf, deleteAnswers, loadEntryPeople, putEntryAside, type EntryPeople } from './requests';
 import './entry.css';
 
 /** Only a missing network is an answer about nothing; what one may not read is not there. */
@@ -34,8 +34,10 @@ export function GroupsPage({ caller, back, again }: { readonly caller: Caller; r
   const look = useCallback(async () => {
     try {
       const lead = caller.kind === 'account' && caller.level === 'admin';
+      /* The entrance leads whoever lets people in to this page as well. */
+      const lets = lead || (caller.kind === 'account' && caller.area.mayCertify);
       const [mine, ours, people] = await Promise.all([
-        loadGoing(caller).catch(orNull), lead ? loadOurs(caller.areaId).catch(orNull) : null, lead ? loadEntryPeople(caller.areaId).catch(orNull) : null
+        loadGoing(caller).catch(orNull), lead ? loadOurs(caller.areaId).catch(orNull) : null, lets ? loadEntryPeople(caller.areaId).catch(orNull) : null
       ]);
       setFound({ mine, ours, people });
     } catch { setFound('away'); }
@@ -50,7 +52,8 @@ export function GroupsPage({ caller, back, again }: { readonly caller: Caller; r
   const ended = [...(mine?.list.ended ?? [])];
   const here = people === null ? [] : people.people.filter((p) => p.group === true && p.letIn);
   const left = people?.through?.left ?? [];
-  const nothing = goes.length === 0 && ended.length === 0 && here.length === 0 && left.length === 0;
+  const taken = people?.formId == null ? [] : people.through?.back ?? [];
+  const nothing = goes.length === 0 && ended.length === 0 && here.length === 0 && left.length === 0 && taken.length === 0;
   return (
     <div className="gs-page gs-plain" data-group-entry="groups">
       <p className="ge-back"><a href={back} onClick={again}><Icon name="back" />{caller.areaName === '' ? t('groupEntry.back') : caller.areaName}</a></p>
@@ -59,10 +62,10 @@ export function GroupsPage({ caller, back, again }: { readonly caller: Caller; r
       {goes.map((id) => {
         const g = mine?.list.going.find((x) => x.entryId === id);
         const our = ours?.going.find((x) => x.entryId === id);
-        const name = g?.name ?? our?.name ?? '';
+        const name = g?.name ?? our?.name ?? null;
         return (
           <section key={id} className="ge-group" data-going={id}>
-            <h2 className="ge-big">{t('groupGoing.page.goes', { group: name })}</h2>
+            <h2 className="ge-big">{name === null ? t('groupGoing.page.asked') : t('groupGoing.page.goes', { group: name })}</h2>
             {our?.letIn === false ? <p className="gs-note" role="status">{t('groupGoing.enter.waiting', { group: caller.areaName })}</p>
               : <p className="ge-who">{t('groupGoing.page.since', { day: dayOf(g?.since ?? our!.since, t.locale) })}</p>}
             {our !== undefined && ours !== null && caller.kind === 'account' && <OurPart caller={caller} ours={ours} one={our} look={look} again={again} />}
@@ -73,7 +76,7 @@ export function GroupsPage({ caller, back, again }: { readonly caller: Caller; r
       {ended.map((g) => (
         <p key={g.entryId} className="gs-say" data-going-ended={g.entryId}>{t('groupGoing.ended.say', { group: g.name, day: dayOf(g.endedAt, t.locale) })}{g.sent && ` ${t('groupGoing.ended.sent')}`}</p>
       ))}
-      {people !== null && caller.kind === 'account' && (here.length > 0 || left.length > 0) && <Here caller={caller} people={people} look={look} />}
+      {people !== null && caller.kind === 'account' && (here.length > 0 || left.length > 0 || taken.length > 0) && <Here caller={caller} people={people} look={look} />}
     </div>
   );
 }
@@ -108,7 +111,7 @@ function OurPart({ caller, ours, one, look, again }: {
         </>
       )}
       <Ending words={one.letIn ? { go: 'groupGoing.leave.go', say: 'groupGoing.leave.say', yes: 'groupGoing.leave.yes' } : { go: 'groupEntry.mine.withdraw', say: 'groupEntry.mine.withdrawSay', yes: 'groupEntry.mine.withdraw' }}
-        off={!one.mine} act={async () => {
+        more={one.more === true ? 'groupGoing.leave.more' : undefined} off={!one.mine} act={async () => {
           await leaveGroup({ kind: 'account', ring: caller.me.ring }, one.areaId, { registrationId: one.entryId });
           forgetKeys(); await look(); again();
         }} />
@@ -118,21 +121,25 @@ function OurPart({ caller, ours, one, look, again }: {
 }
 
 /** Two presses: what it means stands between them. */
-function Ending({ words, off = false, act }: { readonly words: { readonly go: string; readonly say: string; readonly yes: string }; readonly off?: boolean; readonly act: () => Promise<void> }) {
+function Ending({ words, more, off = false, act }: { readonly words: { readonly go: string; readonly say: string; readonly yes: string }; readonly more?: string | undefined; readonly off?: boolean; readonly act: () => Promise<void> }) {
   const t = useT();
   const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   if (off) return null;
-  const go = async () => { setBusy(true); setFailed(false); try { await act(); setAsked(false); } catch { setFailed(true); } finally { setBusy(false); } };
+  const go = async () => {
+    setBusy(true); setFailed(null);
+    try { await act(); setAsked(false); } catch (e) { setFailed(whyNot(e).code === 'last' ? 'groupGoing.leave.last' : 'groupEntry.failed'); } finally { setBusy(false); }
+  };
   return asked ? (
     <div className="ge-leave" data-group-leaving="">
       <p>{t(words.say)}</p>
+      {more !== undefined && <p data-group-more="">{t(more)}</p>}
       <div className="wk-actions">
         <button type="button" className="wk-btn" disabled={busy} data-group-leave-yes="" onClick={() => { void go(); }}>{t(words.yes)}</button>
         <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={() => setAsked(false)}>{t('common.cancel')}</button>
       </div>
-      {failed && <p className="wk-error" role="alert">{t('groupEntry.failed')}</p>}
+      {failed !== null && <p className="wk-error" role="alert">{t(failed)}</p>}
     </div>
   ) : <p><button type="button" className="wk-link-btn" data-group-leave="" onClick={() => setAsked(true)}>{t(words.go)}</button></p>;
 }
@@ -145,9 +152,12 @@ function Here({ caller, people, look }: { readonly caller: AccountCaller; readon
   const [failed, setFailed] = useState(false);
   const here = people.people.filter((p) => p.group === true && p.letIn);
   const { entries, left } = people.through ?? { entries: [], left: [] };
+  const back = people.formId === null ? [] : people.through?.back ?? [];
+  /* Whoever only lets people in reads here and changes nothing. */
+  const lead = caller.level === 'admin';
   useEffect(() => {
     let live = true;
-    const ids = [...people.people.filter((p) => p.group === true).map((p) => p.registrationId), ...(people.through?.entries ?? []).map((e) => e.registrationId), ...(people.through?.left ?? []).map((e) => e.registrationId)];
+    const ids = [...people.people.filter((p) => p.group === true).map((p) => p.registrationId), ...(people.through?.entries ?? []).map((e) => e.registrationId), ...[...(people.through?.left ?? []), ...(people.through?.back ?? [])].map((e) => e.registrationId)];
     answersOf(caller, people, ids, true).then((s) => { if (live) setSaid(() => s); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [caller, people]);
@@ -173,12 +183,29 @@ function Here({ caller, people, look }: { readonly caller: AccountCaller; readon
                 {from.map((e) => { const one = said(e.registrationId); return <li key={e.registrationId} data-sent={e.registrationId}><b>{one.name ?? t('groupHome.lead.someone')}</b>{one.answers.length > 0 && <Words answers={one.answers} />}</li>; })}
               </ul>
             )}
-            <Ending words={{ go: 'groupGoing.here.out', say: 'groupGoing.here.outSay', yes: 'groupGoing.here.outYes' }} act={async () => { await putEntryAside({ row: g }); await look(); }} />
+            <Ending off={!lead} more={g.more === true ? 'groupGoing.here.more' : undefined} words={{ go: 'groupGoing.here.out', say: 'groupGoing.here.outSay', yes: 'groupGoing.here.outYes' }} act={async () => { await putEntryAside({ row: g }); await look(); }} />
           </article>
         );
       })}
       {here.length > 0 && <p className="ge-who">{t('groupGoing.here.notTold')}</p>}
       {left.map((g) => <p key={g.registrationId} className="gs-say" data-group-left={g.registrationId}>{t('groupGoing.here.left', { group: name(g.registrationId), day: dayOf(g.at, t.locale) })}</p>)}
+      {back.length > 0 && (
+        <section className="ge-here" data-taken-back={back.length}>
+          <h3 className="ge-label">{t('groupGoing.here.back')}</h3>
+          <p className="ge-who">{t('groupGoing.here.backSay')}</p>
+          <ul className="ge-sent">
+            {back.map((e) => {
+              const one = said(e.registrationId);
+              return (
+                <li key={e.registrationId} data-back={e.registrationId}><b>{one.name ?? t('groupHome.lead.someone')}</b> <span className="ge-who">{t('groupGoing.page.since', { day: dayOf(e.at, t.locale) })}</span>
+                  {one.answers.length > 0 && <Words answers={one.answers} />}
+                  <Ending off={!lead} words={{ go: 'groupGoing.here.delete', say: 'groupGoing.here.deleteSay', yes: 'groupGoing.here.deleteYes' }} act={async () => { await deleteAnswers(e.registrationId); await look(); }} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <p><a className="wk-link" href={entrancePath(caller.areaId)}>{t('groupEntry.back')}</a></p>
     </section>
   );

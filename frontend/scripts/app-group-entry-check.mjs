@@ -660,6 +660,79 @@ try {
       await press('[data-member-nothing-go]');
       assert.ok(await b.until("window.__sent.some((s) => s.path.endsWith('/nothing') && (s.body.controller ?? '').endsWith(':2'))", 20000), 'who was named on the page goes back with a no');
 
+      assert.ok(!/heisst|Seit dem/.test(JSON.stringify(going.de)), 'German: the day stands without an article, and ß where it belongs');
+      /* What somebody sent stands there in their own words, also when nothing is asked any more; and it can always be taken back. */
+      const at = async (query) => { await b.open(`${query}&lang=${lang}&mode=${mode}`, 60); };
+      await at('view=member&case=sent');
+      assert.ok(await has('[data-member-sent="3"]', 30000), 'what was sent, opened by the one who sent it');
+      const words = await measure(`member-sent-${width}-${lang}`, width);
+      assert.ok(words.includes('Ada') && words.includes({ en: 'Nuts', de: 'Nüsse', pl: 'Orzechy' }[lang]) && words.includes(going[lang].member.backSay.split('{')[0].trim()) && await b.eval("!!document.querySelector('[data-member-nothing-go]')"), 'the answers, the way back, and that they stay there');
+      await press('[data-member-write]');
+      assert.ok(await b.until("[...document.querySelectorAll('.ge-form input')].map((i) => i.value).includes('Ada')", 20000), 'corrections start from what was sent');
+      await at('view=member&case=over');
+      assert.ok(await has('[data-member-sent="3"]', 30000), 'it asks nothing any more: what was sent is still shown');
+      assert.ok(!(await measure(`member-over-${width}-${lang}`, width)).includes(going[lang].nothing) && await b.eval("!document.querySelector('[data-member-write], [data-member-keep], .ge-form')"), 'and nobody says that nothing is passed on');
+      await press('[data-member-nothing-go]');
+      assert.ok(await b.until("window.__sent.some((s) => s.path.endsWith('/nothing'))", 20000), 'it can be taken back');
+      await at('view=member&case=closed');
+      assert.ok(await has('[data-member-sent="0"]', 30000) && await b.eval("!!document.querySelector('[data-member-nothing-go]')"), 'without the key it cannot be read here, and still taken back');
+      await at('view=member&case=none');
+      assert.ok(await has('[data-member-nothing]', 30000), 'nothing is asked, nothing was sent');
+      /* Only the link of the group: "nothing" needs no name, and nobody is told. */
+      await at('view=member&case=link');
+      assert.ok(await has('[data-member-introduce] [data-member-nothing-go]', 30000), 'without a name one can say no');
+      await b.eval("localStorage.clear()");
+      await measure(`member-link-${width}-${lang}`, width);
+      await press('[data-member-nothing-go]');
+      assert.ok(await has('[data-member-quiet]') && await b.eval("window.__sent.length === 0 && !document.querySelector('[data-member-introduce]')"), 'said, and nothing sent anywhere');
+      await at('view=slot&case=link');
+      assert.ok(await has('[data-going-calm]', 30000) && await b.eval("!document.querySelector('[data-going-asks]')"), 'and this browser is not asked again');
+      await b.eval("localStorage.clear()");
+      await at('view=slot&case=link');
+      assert.ok(await has('[data-going-there=nothingYet]', 30000), 'another one is');
+      /* At the entrance: whoever sent something never reads that nothing about them went there. */
+      for (const [one, sel] of [['boss', '[data-going-there=stillThere]'], ['aside', '[data-going-there=changed]'], ['silent', '[data-going-there=nothingYet]'], ['over', '[data-going-stays]']]) {
+        await at(`view=slot&case=${one}`);
+        assert.ok(await has(sel, 30000), `at the entrance: ${one}`);
+        const text = await measure(`slot-${one}-${width}-${lang}`, width);
+        assert.ok(one === 'silent' || (!text.includes(going[lang].member.nothingYet) && !text.includes(going[lang].nothing)), `at the entrance: ${one}: not that nothing went there`);
+      }
+      /* Whoever leads the group: a request has no name, and what ends besides is said before. */
+      await at('view=groups&case=waiting');
+      assert.ok(await has('[data-going]', 30000));
+      assert.ok((await measure(`groups-waiting-${width}-${lang}`, width)).includes(going[lang].page.asked), 'a request that waits: no name of the other group');
+      for (const [one, more] of [['plain', false], ['more', true]]) {
+        await at(`view=groups&case=${one}`);
+        assert.ok(await has('[data-our-going] [data-group-leave]', 30000));
+        await press('[data-our-going] [data-group-leave]');
+        assert.ok(await has('[data-group-leaving]'));
+        assert.equal(await b.eval("!!document.querySelector('[data-our-going] [data-group-more]')"), more, `leaving: ${one}: whether something else ends as well`);
+        await measure(`groups-${one}-${width}-${lang}`, width);
+      }
+      await press('[data-group-leave-yes]');
+      assert.ok(await b.until(`document.querySelector('[data-group-leaving] [role=alert]')?.textContent === ${JSON.stringify(going[lang].leave.last)}`, 20000), 'the only ones who lead the other group read what to do');
+      /* The administrators there: what was taken back is still listed, and can be deleted. */
+      await at('view=groups&case=taken');
+      assert.ok(await has('[data-taken-back="1"] [data-back]', 30000), 'answers that were taken back are listed');
+      assert.ok((await b.eval("document.querySelector('[data-back]').textContent")).includes('Ada'), 'with whose they are');
+      await press('[data-group-here] [data-group-leave]');
+      assert.ok(await has('[data-group-here] [data-group-more]'), 'taking the group out: what ends besides is said too');
+      await press('[data-back] [data-group-leave]');
+      await measure(`groups-taken-${width}-${lang}`, width);
+      await press('[data-back] [data-group-leave-yes]');
+      assert.ok(await b.until("window.__sent.some((s) => s.path.endsWith('/remove')) && !document.querySelector('[data-taken-back]')", 20000), 'deleted, and off the list');
+      await at('view=groups&case=certify');
+      assert.ok(await has('[data-group-here]', 30000), 'whoever only lets people in finds the groups on this page as well');
+      assert.equal(await b.eval("document.querySelectorAll('[data-group-leave]').length"), 0, 'and takes none out');
+      await measure(`groups-certify-${width}-${lang}`, width);
+      /* Whoever brings a group reads about its members, not about themselves. */
+      await at('view=enters');
+      assert.ok(await has('[data-coming=group]', 30000));
+      await press('[data-coming=group]');
+      assert.ok(await has('[data-entry-along]', 30000));
+      const brings = await measure(`enters-${width}-${lang}`, width);
+      assert.ok(brings.includes(going[lang].memberSees.leaders.split('{')[0].trim()) && brings.includes(going[lang].enter.notMembers), 'who sees what a member sends, and that they can become known by sending');
+
       await b.open(`view=who&case=renamed&lang=${lang}&mode=${mode}`, 60);
       assert.ok(await has('[data-news-agree]', 30000), 'shown under other words: asked');
       await measure(`who-renamed-${width}-${lang}`, width);

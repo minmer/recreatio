@@ -9,6 +9,15 @@
     "extra": "Du und einige aus „{group}“ sehen: {what}.",
     "elsewhere": "Liegt an einem anderen Ort, frag die Administratoren von „{group}“, wer es sieht: {what}."
   },
+  "memberSees": {
+    "group": "Die anderen in dieser Gruppe sehen: {what}.",
+    "person": "Nur das Mitglied und die Administratoren sehen: {what}.",
+    "personMore": "Das Mitglied, die Administratoren und noch andere sehen: {what}.",
+    "personAnyway": "Die Administratoren sehen auf jeden Fall: {what}.",
+    "leaders": "Das Mitglied und alle, die diese Gruppe leiten, sehen: {what}.",
+    "extra": "Das Mitglied und einige aus dieser Gruppe sehen: {what}.",
+    "elsewhere": "Liegt an einem anderen Ort, frag die Administratoren, wer es sieht: {what}."
+  },
   "sides": {
     "person": "Was sie jemanden fragt, der allein kommt",
     "group": "Was sie über eine ganze Gruppe fragt",
@@ -35,7 +44,7 @@
     },
     "alongYou": "Vorerst nur du. Deine Gruppe „{group}“ bekommt eine Rolle für alle, die sie leiten. Wer diese Rolle später bekommt, kommt auch herein.",
     "alongOpen": "Vorerst nur du, denn ein Link ohne Konto oder eine andere Rolle macht Leute zu Leitenden von „{group}“. Deine Gruppe bekommt eine neue Rolle für die, die sie hier leiten. Wer diese Rolle später bekommt, kommt auch herein.",
-    "notMembers": "Die Mitglieder kommen nicht herein, und niemand hier erfährt, wer sie sind oder wie viele.",
+    "notMembers": "Die Mitglieder kommen nicht herein. Wer sie sind und wie viele, erfährt hier niemand, solange sie nicht selbst etwas schicken.",
     "aboutGroup": "Was über deine Gruppe gefragt wird",
     "aboutMembers": "Was danach jedes Mitglied gefragt wird",
     "themselves": "Deine Mitglieder lesen das am Eingang eurer Gruppe. Jedes schickt es selbst, oder nicht. Du kannst es nicht für sie tun.",
@@ -45,7 +54,7 @@
     "isIn": "„{group}“ ist dabei.",
     "nowMembers": "Jetzt werden die Mitglieder gefragt: am Eingang von „{group}“. Sag ihnen, dass sie dort nachsehen.",
     "toOurs": "Sehen, wer geantwortet hat",
-    "waiting": "Du hast für „{group}“ gefragt. Wer hier Leute aufnimmt, entscheidet. Bis dahin erfahren deine Mitglieder nichts."
+    "waiting": "Du hast für „{group}“ gefragt. Wer dort Leute aufnimmt, entscheidet. Bis dahin erfahren deine Mitglieder nichts."
   },
   "mine": {
     "title": "Deine Gruppe in dieser Gruppe",
@@ -56,7 +65,9 @@
   "leave": {
     "go": "Mit der ganzen Gruppe gehen",
     "say": "Alle, die deine Gruppe leiten, verlieren den Zugang sofort. Was deine Mitglieder geschickt haben, wird dort als zurückgenommen markiert, und sie erfahren, dass die Gruppe gegangen ist. Die Administratoren dort behalten die Antworten, bis sie sie löschen.",
-    "yes": "Mit der ganzen Gruppe gehen"
+    "yes": "Mit der ganzen Gruppe gehen",
+    "more": "Deine Gruppe hat dort mehr als andere, zum Beispiel das Recht, etwas zu ändern, oder eine Rolle, die noch andere Gruppen öffnet. Auch das endet.",
+    "last": "Niemand sonst leitet jene Gruppe. Lass sie zuerst dort jemand anderen leiten."
   },
   "member": {
     "goes": "Deine Gruppe geht zu „{group}“.",
@@ -87,9 +98,16 @@
     "until": "„{group}“ behält „{what}“ jetzt länger, als gesagt war.",
     "controller": "Verantwortlich für die Daten bei „{group}“ ist jetzt: {name}.",
     "keep": "Was ich geschickt habe, bleibt so",
-    "introduce": "Sag zuerst, wer du bist. Deine eigene Gruppe sieht diesen Namen, „{group}“ nicht.",
+    "introduce": "Wenn du etwas schicken willst, sag zuerst, wer du bist. Deine eigene Gruppe sieht diesen Namen, „{group}“ nicht.",
     "introduceGo": "Das bin ich",
-    "notYou": "Hier kann nur jemand antworten, der zu dieser Gruppe gehört."
+    "notYou": "Hier kann nur jemand antworten, der zu dieser Gruppe gehört.",
+    "stillThere": "Was du geschickt hast, ist noch dort. Seitdem hat sich etwas geändert. Bitte sieh es dir noch einmal an.",
+    "changed": "Seit deiner Antwort hat sich etwas geändert. Bitte sieh es dir noch einmal an.",
+    "sentStays": "„{group}“ fragt dich nichts mehr. Was du geschickt hast, ist noch dort, und du kannst es zurücknehmen.",
+    "sent": "Was du geschickt hast",
+    "sentClosed": "Was du geschickt hast, lässt sich in diesem Browser nicht öffnen.",
+    "backSay": "Was du zurücknimmst, wird dort als zurückgenommen markiert. Die Administratoren von „{group}“ behalten die Antworten, bis sie sie löschen.",
+    "quiet": "Du schickst „{group}“ nichts. Niemand erfährt davon."
   },
   "lead": {
     "who": "Wohin diese Gruppe geht, und wer noch nicht geantwortet hat",
@@ -111,15 +129,16 @@
     "notMine": "Jemand anderes hat die Gruppe mit einer anderen Rolle gebracht. Nur wer diese Rolle hat, kann sie hier herausnehmen."
   },
   "ended": {
-    "say": "„{group}“: Deine Gruppe ist seit dem {day} nicht mehr dort.",
-    "sent": "Was du geschickt hast, ist dort als zurückgenommen markiert."
+    "say": "„{group}“: Deine Gruppe ist seit {day} nicht mehr dort.",
+    "sent": "Was du geschickt hast, ist dort als zurückgenommen markiert. Die Administratoren behalten es, bis sie es löschen."
   },
   "page": {
     "title": "Mit anderen Gruppen",
     "none": "Diese Gruppe geht zu keiner anderen Gruppe.",
     "noneLead": "Diese Gruppe geht zu keiner anderen Gruppe, und keine Gruppe ist hierher gekommen. Um irgendwohin zu gehen, öffne den Link oder die Adresse der anderen Gruppe.",
     "goes": "Diese Gruppe geht zu „{group}“",
-    "since": "Seit dem {day}."
+    "since": "Seit {day}.",
+    "asked": "Diese Gruppe hat gefragt, ob sie einer anderen beitreten darf"
   },
   "here": {
     "title": "Gruppen in dieser Gruppe",
@@ -135,10 +154,16 @@
       "other": "{count} Mitglieder haben etwas geschickt:"
     },
     "notTold": "Du erfährst nicht, wie viele Mitglieder eine Gruppe hat oder wer nicht geantwortet hat.",
-    "left": "„{group}“ ist seit dem {day} nicht mehr hier. Was die Mitglieder geschickt haben, ist als zurückgenommen markiert.",
+    "left": "„{group}“ ist seit {day} nicht mehr hier. Was die Mitglieder geschickt haben, ist als zurückgenommen markiert.",
     "out": "Diese Gruppe herausnehmen",
     "outSay": "Alle, die sie leiten, verlieren den Zugang sofort. Was die Mitglieder geschickt haben, wird als zurückgenommen markiert, und sie erfahren, dass die Gruppe nicht mehr hier ist.",
-    "outYes": "Herausnehmen"
+    "outYes": "Herausnehmen",
+    "more": "Diese Gruppe darf hier mehr als andere. Auch das endet.",
+    "back": "Zurückgenommen, aber noch hier",
+    "backSay": "Jemand hat diese Antworten zurückgenommen, oder ihre Gruppe ist nicht mehr hier. Sie bleiben, bis du sie löschst.",
+    "delete": "Löschen",
+    "deleteSay": "Diese Antworten werden für immer gelöscht.",
+    "deleteYes": "Für immer löschen"
   },
   "edit": {
     "who": "Wer tritt bei?",
@@ -148,7 +173,7 @@
       "both": "Einzelne Personen und ganze Gruppen"
     },
     "whoSay": "Mit einer ganzen Gruppe kommen nur die herein, die sie leiten. Du kannst etwas über die Gruppe fragen und etwas von jedem Mitglied. Die Mitglieder entscheiden dann selbst.",
-    "nameFirst": "Eine Gruppe muss sagen, wie sie heisst.",
+    "nameFirst": "Eine Gruppe muss sagen, wie sie heißt.",
     "askName": "Nach dem Namen der Gruppe fragen",
     "nameQuestion": "Name der Gruppe",
     "namePurpose": "Damit wir wissen, welche Gruppe es ist.",

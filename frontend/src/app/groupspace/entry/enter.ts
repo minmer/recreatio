@@ -181,7 +181,7 @@ export function whyNot(e: unknown): { readonly code: string | null; readonly sta
 export type Outcome = { readonly state: 'in' | 'waiting' } | { readonly state: 'no'; readonly why: string; readonly text: string | null };
 
 /** The refusals this page has words of its own for (`groupEntry.enter.no.*`). */
-export const REFUSALS: readonly string[] = ['changed', 'closed', 'missing', 'enough', 'full', 'who', 'role', 'other', 'shared', 'gone', 'leads', 'itself', 'class', 'brought', 'ended', 'nothing', 'behindGroup', 'partStays', 'have', 'address'];
+export const REFUSALS: readonly string[] = ['changed', 'closed', 'missing', 'enough', 'full', 'who', 'role', 'other', 'shared', 'gone', 'leads', 'itself', 'class', 'brought', 'ended', 'nothing', 'behindGroup', 'partStays', 'leadsBoth', 'have', 'address'];
 
 /** How `EnterForm` sends what was typed: `enter`, or a member's own answers to another group. */
 export type Send = (d: Entrance, place: NewPlace, answers: Answers, agreed: boolean) => Promise<Outcome>;

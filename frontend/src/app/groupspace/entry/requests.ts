@@ -14,7 +14,7 @@ import { call, WorkspaceError } from '../../core/session';
 import { shownAnswer, loadFields } from '../../forms/form';
 import { openIntakePrivate } from '../../forms/intake';
 import { intakeKeyOf } from '../../forms/rewrap';
-import { hideSubmission, loadRegistrations, readAcross, type IntakeKey } from '../../forms/submissions';
+import { hideSubmission, loadRegistrations, removeSubmission, readAcross, type IntakeKey } from '../../forms/submissions';
 import { issuerIn } from '../../links/linkAccess';
 import { isNo } from '../../orbis/store/faults';
 import { seatOpener, seatRoleAad } from '../../roles/memberRole';
@@ -31,6 +31,8 @@ interface EntryRow {
   readonly group?: boolean;
   /** How many people lead that group now: they are all in. */
   readonly leading?: number | null;
+  /** Its role may do more here than the others; that ends when it is taken out. */
+  readonly more?: boolean;
 }
 
 export interface EntryPeople {
@@ -46,6 +48,8 @@ export interface EntryPeople {
   readonly through?: {
     readonly entries: readonly { readonly registrationId: string; readonly entryId: string; readonly at: string }[];
     readonly left: readonly { readonly registrationId: string; readonly at: string }[];
+    /** Taken back, put aside or over with their group, and the answers are still here. */
+    readonly back?: readonly { readonly registrationId: string; readonly at: string }[];
   };
 }
 
@@ -145,3 +149,6 @@ export async function letInByEntry(caller: AccountCaller, people: EntryPeople, r
 
 /** Not let in. The request is gone, and with it the way in that it held open. */
 export const putEntryAside = (request: Pick<EntryRequest, 'row'>): Promise<unknown> => hideSubmission(request.row.registrationId, true);
+
+/** Answers nobody stands behind any more: gone for good. */
+export const deleteAnswers = (registrationId: string): Promise<unknown> => removeSubmission(registrationId);

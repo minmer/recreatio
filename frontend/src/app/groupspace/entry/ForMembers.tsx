@@ -7,15 +7,17 @@
  * Each person answers for themselves. Whoever leads their group sees that they have answered and not what, and has no way to do it for them.
  */
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { useT } from '../../core/i18n';
 import { createLinkPerson } from '../../links/linkPerson';
 import { same, type Caller, type LinkCaller } from '../caller';
 import { EnterForm } from './EnterPage';
-import { asEntrance, dayOf, keepMine, loadGoing, open, sendMine, sendNothing, type Going, type Mine } from './groups';
+import { shownAnswer } from '../../forms/form';
+import { Loading } from '../../ui/Loading';
+import { asEntrance, dayOf, keepMine, loadGoing, open, openSent, quietHere, sendMine, sendNothing, sentThere, stayQuiet, type Going, type Mine, type SentCopy } from './groups';
 import type { Outcome } from './enter';
-import { listed } from './model';
+import { listed, saidDay } from './model';
 import { Overview } from './Overview';
 import { Told } from './Told';
 
@@ -30,23 +32,33 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
   const [writing, setWriting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
+  const [quiet, setQuiet] = useState(() => quietHere(g));
   const first = useMemo(() => asEntrance(g), [g]);
+  /* It asks nothing (any more). Whoever sent something before still sees what, and takes it back whenever they like. */
+  const over = g.entries.length === 0;
+  const member = list.members.find((m) => m === pick) ?? list.members.find((m) => open(g, m) || (over && g.mine.some((x) => x.state === 'sent' && same(x.memberId, m)))) ?? list.members[0] ?? null;
+  const said = member === null ? undefined : g.mine.find((m) => same(m.memberId, member));
+  const copy = useSent(self, member, said?.state === 'sent' ? said.sent ?? null : null);
 
-  if (g.entries.length === 0) return <p className="gs-say" data-member-nothing="">{t('groupGoing.nothing')}</p>;
-  if (self === null || list.members.length === 0) {
+  if (over && !sentThere(g)) return <p className="gs-say" data-member-nothing="">{t('groupGoing.nothing')}</p>;
+  if (self === null || member === null) {
     return (
       <div className="ge" data-member-unknown="">
         <Overview description={first} there={g.name} title={t('groupGoing.member.title', { group: g.name })} />
-        {caller.kind === 'link' ? <Introduce caller={caller} there={g.name} onDone={look} /> : <p className="gs-say">{t('groupGoing.member.notYou')}</p>}
+        {caller.kind === 'link' && quiet ? (
+          <>
+            <p className="gs-note" role="status" data-member-quiet="">{t('groupGoing.member.quiet', { group: g.name })}</p>
+            <div className="wk-actions"><button type="button" className="wk-btn wk-btn-line" data-member-write="" onClick={() => setQuiet(false)}>{t('groupGoing.member.sendAfter')}</button></div>
+          </>
+        ) : caller.kind === 'link' ? <Introduce caller={caller} there={g.name} onDone={look} onNothing={() => { stayQuiet(g); setQuiet(true); }} /> : <p className="gs-say">{t('groupGoing.member.notYou')}</p>}
       </div>
     );
   }
 
-  const member = list.members.find((m) => m === pick) ?? list.members.find((m) => open(g, m)) ?? list.members[0]!;
   const person = caller.kind === 'account' ? caller.me.roles.find((r) => same(r.id, member)) ?? null : null;
   const name = caller.kind === 'account' ? caller.me.names.get(member) ?? null : caller.kind === 'seat' ? caller.name : null;
-  const said = g.mine.find((m) => same(m.memberId, member));
-  const asks = open(g, member) || writing;
+  const again = said?.again === true && !over;
+  const asks = !over && (open(g, member) || writing);
 
   const after = async (done: Outcome) => {
     if (done.state === 'no') { setWhy(done.why); if (done.why === 'changed' || done.why === 'ended') await look(); return; }
@@ -60,7 +72,7 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
   const added = g.entries.filter((e) => said?.news.added.some((id) => same(id, e.id)) === true);
 
   return (
-    <div className="ge-enter" data-member={member} data-member-state={said === undefined ? 'open' : said.again ? 'again' : said.state}>
+    <div className="ge-enter" data-member={member} data-member-state={said === undefined ? 'open' : again ? 'again' : said.state}>
       {list.members.length > 1 && (
         <label className="wk-field ge-which"><span>{t('groupGoing.member.who')}</span>
           <select value={member} onChange={(e) => { setPick(e.target.value); setWriting(false); setWhy(null); }}>
@@ -71,17 +83,19 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
       {said !== undefined && (
         <p className="gs-note" role="status">
           {t(`groupGoing.member.said.${said.state}`, { group: g.name, day: dayOf(said.at, t.locale) })}
-          {said.again && ` ${t('groupGoing.member.again', { group: g.name })}`}
+          {again && ` ${t('groupGoing.member.again', { group: g.name })}`}
+          {over && said.state === 'sent' && ` ${t('groupGoing.member.sentStays', { group: g.name })}`}
         </p>
       )}
-      {said?.again === true && (
+      {said?.state === 'sent' && said.sent != null && <Sent copy={said.sent} values={copy} />}
+      {again && (
         <div data-member-news="">
           {added.length > 0 && <p className="ge-who" data-news-added="">{t('groupGoing.member.added', { group: g.name, what: listed(added.map((e) => e.label), t.locale) })}</p>}
           <Told d={g} news={said.news} there={g.name} />
         </div>
       )}
-      {asks ? (
-        <EnterForm key={`${member}:${g.version}:${g.stamp}`} first={first} name={name} button={t('groupGoing.member.send', { group: g.name })}
+      {over ? null : asks && copy === undefined ? <Loading lines={3} /> : asks ? (
+        <EnterForm key={`${member}:${g.version}:${g.stamp}`} first={first} name={name} before={copy == null || copy.size === 0 ? undefined : Object.fromEntries(copy)} button={t('groupGoing.member.send', { group: g.name })}
           again={async () => {
             const now = (await loadGoing(caller)).list.going.find((x) => x.entryId === g.entryId);
             if (now === undefined) throw new Error('not there any more');
@@ -98,17 +112,51 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
       ) : <Overview description={first} there={g.name} title={t('groupGoing.member.title', { group: g.name })} />}
       {why !== null && <p className="wk-error" role="alert" data-member-no={why}>{t(sayNo(why))}</p>}
       <div className="wk-actions">
-        {!asks && g.open && <button type="button" className="wk-btn wk-btn-line" data-member-write="" onClick={() => { setWhy(null); setWriting(true); }}>{t(said?.state === 'sent' ? 'groupGoing.member.sendAgain' : 'groupGoing.member.sendAfter')}</button>}
-        {said?.state === 'sent' && said.again && <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-member-keep="" onClick={() => { void say(keepMine); }}>{t('groupGoing.member.keep')}</button>}
-        {(said === undefined || said.again || said.state === 'sent') && <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-member-nothing-go="" onClick={() => { void say(sendNothing); }}>{t(said?.state === 'sent' ? 'groupGoing.member.takeBack' : 'groupGoing.member.sendNothing')}</button>}
+        {!asks && !over && g.open && <button type="button" className="wk-btn wk-btn-line" data-member-write="" onClick={() => { setWhy(null); setWriting(true); }}>{t(said?.state === 'sent' ? 'groupGoing.member.sendAgain' : 'groupGoing.member.sendAfter')}</button>}
+        {said?.state === 'sent' && again && <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-member-keep="" onClick={() => { void say(keepMine); }}>{t('groupGoing.member.keep')}</button>}
+        {((said === undefined && !over) || again || said?.state === 'sent') && <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-member-nothing-go="" onClick={() => { void say(sendNothing); }}>{t(said?.state === 'sent' ? 'groupGoing.member.takeBack' : 'groupGoing.member.sendNothing')}</button>}
       </div>
-      <p className="ge-who">{t('groupGoing.member.leaders')}</p>
+      {said?.state === 'sent' && <p className="ge-who" data-member-back-say="">{t('groupGoing.member.backSay', { group: g.name })}</p>}
+      {!over && <p className="ge-who">{t('groupGoing.member.leaders')}</p>}
     </div>
   );
 }
 
-/** A link of the group is nobody. Whoever wants to send something says first who they are; that makes a personal link of it in this browser. */
-function Introduce({ caller, there, onDone }: { readonly caller: LinkCaller; readonly there: string; readonly onDone: () => Promise<unknown> }) {
+/** What somebody sent, opened with their own key. `undefined`: not yet; `null`: there is nothing, or this browser has no key to it. */
+function useSent(self: Mine['self'], member: string | null, copy: SentCopy | null): ReadonlyMap<string, string> | null | undefined {
+  const [found, setFound] = useState<{ readonly of: string; readonly values: ReadonlyMap<string, string> | null } | null>(null);
+  const seat = copy?.seatId ?? null;
+  useEffect(() => {
+    let live = true;
+    if (self === null || member === null || copy === null || seat === null) return undefined;
+    openSent(self, member, copy).catch(() => null).then((values) => { if (live) setFound({ of: seat, values }); }, () => undefined);
+    return () => { live = false; };
+    /* One copy is one place: it never changes under its number. */
+  }, [self, member, seat]);
+  return seat === null ? null : found?.of === seat ? found.values : undefined;
+}
+
+/** One's own answers as they lie there, under the words one answered to. */
+function Sent({ copy, values }: { readonly copy: SentCopy; readonly values: ReadonlyMap<string, string> | null | undefined }) {
+  const t = useT();
+  if (values === undefined) return null;
+  const lines = copy.values.flatMap((v) => {
+    const said = shownAnswer((v.kind ?? 'line') as Parameters<typeof shownAnswer>[0], values?.get(v.fieldId) ?? '');
+    return said === '' ? [] : [{ id: v.fieldId, label: v.label ?? '', said: saidDay(said, t.locale) }];
+  });
+  return (
+    <section className="ge" data-member-sent={lines.length}>
+      <h3 className="ge-label">{t('groupGoing.member.sent')}</h3>
+      {lines.length === 0 ? <p className="ge-who">{t('groupGoing.member.sentClosed')}</p>
+        : <dl className="ge-answers">{lines.map((l) => <div key={l.id}><dt>{l.label}</dt><dd>{l.said}</dd></div>)}</dl>}
+    </section>
+  );
+}
+
+/** A link of the group is nobody. Whoever wants to send something says first who they are; that makes a personal link of it in this
+ * browser. Whoever sends nothing does not have to: nobody is told, so nobody has to know who it was.
+ */
+function Introduce({ caller, there, onDone, onNothing }: { readonly caller: LinkCaller; readonly there: string; readonly onDone: () => Promise<unknown>; readonly onNothing: () => void }) {
   const t = useT();
   const [given, setGiven] = useState('');
   const [surname, setSurname] = useState('');
@@ -130,7 +178,8 @@ function Introduce({ caller, there, onDone }: { readonly caller: LinkCaller; rea
       <label className="wk-field"><span>{t('groupEntry.first.given_name')}</span><input value={given} maxLength={80} autoComplete="given-name" onChange={(e) => setGiven(e.target.value)} /></label>
       <label className="wk-field"><span>{t('groupEntry.first.surname')}</span><input value={surname} maxLength={100} autoComplete="family-name" onChange={(e) => setSurname(e.target.value)} /></label>
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
-      <div className="wk-actions"><button type="submit" className="wk-btn" disabled={busy || given.trim() === '' || surname.trim() === ''}>{t('groupGoing.member.introduceGo')}</button></div>
+      <div className="wk-actions"><button type="submit" className="wk-btn" disabled={busy || given.trim() === '' || surname.trim() === ''}>{t('groupGoing.member.introduceGo')}</button>
+        <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-member-nothing-go="" onClick={onNothing}>{t('groupGoing.member.sendNothing')}</button></div>
     </form>
   );
 }

@@ -185,6 +185,7 @@
       "brought": "With the same role another group came in already. Ask whoever leads this group.",
       "behindGroup": "More people than those who lead the group would come in. Open this page again.",
       "partStays": "The role you lead your group with reads a protected part here. Your group cannot come in with it.",
+      "leadsBoth": "The role you lead your group with leads this group too. Give those who lead your group a role of its own, only for your group, and come back with it.",
       "ended": "Your group is not there any more. Nothing was sent.",
       "nothing": "Nothing is asked about the members any more. Nothing was sent.",
       "shared": "Somebody else also has this person, or a link leads to them. Enter as a person only you have.",

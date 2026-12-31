@@ -21,7 +21,7 @@ export function Sides({ description: d, heading = 2 }: { readonly description: D
       {persons && <Overview description={sideOf(d, 'person')} title={t('groupGoing.sides.person')} clause={false} />}
       <Overview description={sideOf(d, 'group')} title={t('groupGoing.sides.group')} clause={false} />
       <p className="ge-who" data-entry-with="">{t('groupGoing.sides.along')}</p>
-      <Overview description={sideOf(d, 'member')} title={t('groupGoing.sides.members')} nothing={t('groupGoing.sides.nothing')} clause={false} />
+      <Overview description={sideOf(d, 'member')} member title={t('groupGoing.sides.members')} nothing={t('groupGoing.sides.nothing')} clause={false} />
       {asksMembers(d) && <p className="ge-who">{t('groupGoing.sides.themselves')}</p>}
       <ControllerClause controller={d.controller} context="collect" />
     </div>

@@ -16,14 +16,14 @@ function termsOf(e: Asked, t: T): string {
   return `${need} ${typeof e.until === 'string' ? t('groupEntry.until.day', { day: saidDay(e.until, t.locale) }) : t('groupEntry.until.after')}`;
 }
 
-function SentenceLine({ s, there }: { readonly s: Sentence; readonly there: string | null }) {
+function SentenceLine({ s, there, member }: { readonly s: Sentence; readonly there: string | null; readonly member: boolean }) {
   const t = useT();
   const what = listed(s.entries.map((e) => e.label), t.locale);
   const note = (n: Sentence['notes'][number]) => t(`groupEntry.${n.text}`, n.count === undefined ? undefined : { count: n.count });
   const asked = (n: Sentence['notes'][number]) => n.text === 'sees.ifYouAgree' || n.text === 'sees.leadersToo';
   return (
     <li className="ge-one" data-sees={s.text}>
-      <p className="ge-say">{there === null ? t(`groupEntry.${s.text}`, { what }) : t(`groupGoing.${s.text}`, { what, group: there })}</p>
+      <p className="ge-say">{there !== null ? t(`groupGoing.${s.text}`, { what, group: there }) : member ? t(`groupGoing.memberSees.${s.text.slice('sees.'.length)}`, { what }) : t(`groupEntry.${s.text}`, { what })}</p>
       {(s.count !== null || s.notes.length > 0) && (
         <p className="ge-who">
           {[...s.notes.filter(asked).map(note), ...(s.count === null ? [] : [t('groupEntry.sees.count', { count: s.count })]), ...s.notes.filter((n) => !asked(n)).map(note)].join(' ')}
@@ -47,16 +47,17 @@ function SentenceLine({ s, there }: { readonly s: Sentence; readonly there: stri
 
 /** Only the sentences: for a part of the questions (what has come since somebody was asked). */
 export function Sentences({ of }: { readonly of: Pick<Description, 'entries' | 'parts' | 'places'> }) {
-  return <>{sentencesOf(of).map((s) => <SentenceLine key={s.key} s={s} there={null} />)}</>;
+  return <>{sentencesOf(of).map((s) => <SentenceLine key={s.key} s={s} there={null} member={false} />)}</>;
 }
 
 /**
  * `there`: the reader is not in this group but in another one that goes there, so each sentence names the group whose people see it.
+ * `member`: the reader is not asked this, a member of the group they lead (or of one that comes) is: no sentence says "you".
  * `title` and `nothing` say it in other words, `clause`: who answers for the data (once on a page).
  */
-export function Overview({ description, heading = 2, there = null, title, nothing, clause = true }: {
+export function Overview({ description, heading = 2, there = null, member = false, title, nothing, clause = true }: {
   readonly description: Pick<Description, 'version' | 'entries' | 'parts' | 'places' | 'controller'>; readonly heading?: 1 | 2;
-  readonly there?: string | null; readonly title?: string; readonly nothing?: string; readonly clause?: boolean;
+  readonly there?: string | null; readonly member?: boolean; readonly title?: string; readonly nothing?: string; readonly clause?: boolean;
 }) {
   const t = useT();
   const Title = heading === 2 ? 'h2' : 'h1';
@@ -66,7 +67,7 @@ export function Overview({ description, heading = 2, there = null, title, nothin
       <Title className={heading === 2 ? 'ge-title' : 'wk-h1'}>{title ?? t('groupEntry.title')}</Title>
       {sentences.length === 0
         ? <p className="gs-say">{nothing ?? t('groupEntry.nothing')}</p>
-        : <ul className="ge-list">{sentences.map((s) => <SentenceLine key={s.key} s={s} there={there} />)}</ul>}
+        : <ul className="ge-list">{sentences.map((s) => <SentenceLine key={s.key} s={s} there={there} member={member} />)}</ul>}
       {clause && <ControllerClause controller={description.controller} context="collect" />}
     </section>
   );
