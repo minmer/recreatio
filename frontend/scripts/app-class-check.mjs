@@ -44,6 +44,8 @@ const key = (kind, k, refId = null, refText = null) => ({ kind, key: k, refId, r
   check('a class is an area that remembers a base (the parish without one is no class); sorted by name', all.map((c) => c.name), ['2a', '3b fizyka']);
   check('a class carries its base, its students role and its join code', [all[1].bases, all[1].studentsRoleId, all[1].joinInvitationId], [[{ libraryId: LIB, name: 'Fizyka' }], 'r1', 'inv1']);
   check('a class without a join code (joining closed, or a course) — no code', all[0].joinInvitationId, null);
+  const said = [{ ...areas[0], keys: [...areas[0].keys, key('role', M.learningKey('AAAA-R1'))] }];
+  check('the line that says who learns has the role in its key and no reference: nobody takes it for the name of the position', [M.learningKey('AAAA-R1'), M.classesIn(said)[0].studentsRoleId], ['learning-role-aaaa-r1', 'r1']);
   check('only the classes of one base (any letter case)', M.classesIn(areas, LIB.toUpperCase()).map((c) => c.areaId), [A]);
 }
 

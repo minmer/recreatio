@@ -49,7 +49,7 @@ import { useFormCard, type FormCardProps } from './useFormCard';
 import { later } from '../ui/later';
 
 /* Das Binden an ein Konto nach dem Absenden — aus dem Bündel der Plätze, erst wenn es gebraucht wird. */
-const BindSeat = later(() => import('../seats/SeatBar').then((m) => m.BindSeat), null);
+const BindSeat = later(() => import('../seats/BindSeat').then((m) => m.BindSeat), null);
 
 export function FormCard(props: FormCardProps) {
   const { seat: givenSeat, partId, title, portalUnder: under } = props;

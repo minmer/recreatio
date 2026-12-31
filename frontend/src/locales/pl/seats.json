@@ -93,11 +93,35 @@
     "needPerson": "Żeby przypisać to miejsce do siebie, potrzebujesz <b>osoby</b> — konto tylko przechowuje dostępy, nie jest człowiekiem. Załóż ją w zakładce „Role\".",
     "label": "Przypisz do siebie — kogo dotyczy to miejsce",
     "person": "Osoba · {id}",
-    "hint": "Twoja przeglądarka zapieczętuje dostęp do tego miejsca dla tej osoby. Usługa nie uczestniczy w tym — dostaje gotową kopertę.",
+    "hint": "Twoja przeglądarka zapieczętuje dostęp do tego miejsca dla tej osoby. Usługa nie uczestniczy w tym — dostaje gotową kopertę. Jeśli ktoś uczył się w Orbis z tym miejscem, najpierw zapytamy, czy to ty, zanim cokolwiek przejdzie.",
     "binding": "Przypisywanie…",
+    "orbis": {
+      "going": "Postępy z tego miejsca w Orbis właśnie przechodzą na konto — nie zamykaj tej strony.",
+      "came": "Postępy z tego miejsca w Orbis przeszły na konto.",
+      "later": "Postępy z tego miejsca w Orbis nie przeszły jeszcze w całości. Reszta przejdzie, gdy następnym razem zalogujesz się tutaj. Do tego czasu zostają w tym miejscu.",
+      "stays": "Postępy z Orbis zostają w tym miejscu.",
+      "unread": "Postępów z Orbis nie da się teraz sprawdzić. Spróbuj ponownie później.",
+      "take": "Zabierz postępy z Orbis",
+      "ask": {
+        "title": "Czy to twoje?",
+        "answers": {
+          "one": "Z tym miejscem ktoś uczył się w Orbis: {count} odpowiedź.",
+          "few": "Z tym miejscem ktoś uczył się w Orbis: {count} odpowiedzi.",
+          "many": "Z tym miejscem ktoś uczył się w Orbis: {count} odpowiedzi.",
+          "other": "Z tym miejscem ktoś uczył się w Orbis: {count} odpowiedzi."
+        },
+        "goals": "Z tym miejscem ktoś wybrał cele w Orbis.",
+        "place": "To miejsce jest na nazwisko: {place}.",
+        "who": "Jeśli to ty, można to zabrać do: {name}. Jeśli nie, zostanie w tym miejscu. Nic nie zostanie usunięte.",
+        "yes": "Tak, zabierz",
+        "no": "Nie, zostaw"
+      }
+    },
     "bind": "Przypisz",
     "ask": "Połączyć to zgłoszenie z kontem, na którym jesteś zalogowany? Wtedy znajdziesz je na koncie także bez linku. Nic nie zostanie połączone, jeśli tego nie wybierzesz; link działa tak czy inaczej.",
-    "skip": "Nie teraz"
+    "skip": "Nie teraz",
+    "choose": "Wybierz osobę",
+    "boundTo": "To miejsce jest przypisane do: {name}."
   },
   "page": {
     "opening": "Otwieranie…",

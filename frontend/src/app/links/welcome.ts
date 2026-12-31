@@ -24,7 +24,7 @@ export function aimOfLink(aim: string | null): WelcomeAim | null {
   const [part, view] = aim.split('?')[0]!.split('/');
   if (part !== 'workspace') return { href: `#/${aim}`, kind: 'page', account: false };
   const kind = KINDS[view ?? ''] ?? 'workspace';
-  return { href: `#/${aim}`, kind, account: kind !== 'calendar' && kind !== 'class' };
+  return { href: `#/${aim}`, kind, account: kind !== 'calendar' && kind !== 'class' && view !== 'orbis' };
 }
 
 const levelOf = (word: string): WelcomeGroup['level'] => (word === 'admin' || word === 'write' ? word : 'read');

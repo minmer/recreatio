@@ -206,7 +206,7 @@ public static partial class Area
         var found = new Dictionary<Guid, (string Kind, byte[] Wrap, List<string> Caps, Dictionary<string, DateTimeOffset> Until)>();
         var order = new List<Guid>();
 
-        await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
+        await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
         while (await reader.ReadAsync(ctx.RequestAborted))
         {
             var roleId = reader.GetGuid(0);
@@ -244,7 +244,32 @@ public static partial class Area
             };
         }).ToList();
 
-        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), members });
+        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), members, guests = await GuestsAsync(connection, caller, id, ctx.RequestAborted) });
+    }
+
+    /// <summary>
+    /// 2026-12-31 — WHO READS HERE WITHOUT BELONGING: the roles of classes that hold the key alone (<see cref="GuestAsync"/>), each with its classes. The
+    /// name of a class says who lets people in here, or who reads the class; for everybody else it is a class without a name. Not for a link.
+    /// </summary>
+    private static async Task<List<object>> GuestsAsync(SqlConnection connection, Caller caller, Guid id, CancellationToken ct)
+    {
+        var list = new List<object>();
+        if (caller.AccountId is null) return list;
+        var lets = await MayAsync(connection, caller, id, Capability.Certify, ct);
+        /* One line for each class, not for each of its roles: who learns and who leads hold the key both. */
+        foreach (var same in (await Library.GuestsOfAsync(connection, id, ct)).GroupBy(g => string.Join(",", g.Classes.Order())))
+        {
+            var classes = same.First().Classes;
+            var names = new List<string?>();
+            foreach (var one in classes)
+            {
+                await using var cmd = new SqlCommand("SELECT name FROM app.area WHERE id = @id;", connection);
+                cmd.Parameters.AddWithValue("@id", one);
+                names.Add(lets || await MayAsync(connection, caller, one, Capability.Read, ct) ? await cmd.ExecuteScalarAsync(ct) as string : null);
+            }
+            list.Add(new { roleIds = same.Select(g => Ids.ToText(g.Role)).Distinct().ToArray(), classes = names });
+        }
+        return list;
     }
 
     /// <summary>
@@ -273,7 +298,9 @@ public static partial class Area
         var caller = await Callers.OfAsync(ctx, db, connection);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        if (!await MayAsync(connection, caller, id, Capability.Read, ctx.RequestAborted))
+        /* 2026-12-30 — or a role of theirs holds the key alone, for a world its class attached (GuestAsync): these are the keys then. */
+        var member = await MayAsync(connection, caller, id, Capability.Read, ctx.RequestAborted);
+        if (!member && !await HoldsKeyAloneAsync(connection, caller.RoleIds, id, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej grupy nie ma.");
             return;
@@ -289,7 +316,13 @@ public static partial class Area
 
         var names = string.Join(", ", mine.Select((_, i) => $"@r{i}"));
 
-        await using var cmd = new SqlCommand($"""
+        await using var cmd = new SqlCommand(!member
+            ? $"""
+            SELECT g.role_id, a.current_epoch, g.sealed_blob, g.sealed_held
+            FROM app.key_grant g JOIN app.area a ON a.id = g.key_ref
+            WHERE g.key_kind = N'{Library.GuestKind}' AND g.key_ref = @area AND g.destroyed_at IS NULL AND g.role_id IN ({names});
+            """
+            : $"""
             SELECT role_id, key_epoch, sealed_blob, sealed_held
             FROM app.key_grant
             WHERE key_kind = N'epoch' AND key_ref = @area
@@ -314,7 +347,9 @@ public static partial class Area
                 epoch = reader.GetInt32(1),
                 sealedBlob = reader.IsDBNull(2) ? null : Base64Url.Encode((byte[])reader[2]),
                 /* 0154 — die zweite Hülle unter dem Schlüssel der Rolle (HeldGrants.cs). */
-                sealedHeld = reader.IsDBNull(3) ? null : Base64Url.Encode((byte[])reader[3])
+                sealedHeld = reader.IsDBNull(3) ? null : Base64Url.Encode((byte[])reader[3]),
+                /* The key alone: there is no second envelope to write back for it. */
+                alone = !member
             });
         }
 
@@ -322,6 +357,83 @@ public static partial class Area
     }
 
     /* -- Weitergeben -------------------------------------------------------- */
+
+    public sealed record GuestRequest(string? RoleId, int Epoch, string? WrappedKey, string? IssuerRoleId);
+
+    /// <summary>
+    /// 2026-12-30 — THE KEY ALONE, for a world of Orbis that a class learns with: the role of the class can open what the service hands out, and the
+    /// service hands out only the attached worlds (Library.OrbisGate.cs). No certificate, so the role does not belong to the group and every other
+    /// route refuses it. Allowed to whoever may let people in here. A role that already holds it, or belongs here, stays as it is.
+    /// </summary>
+    private static async Task GuestAsync(HttpContext ctx, Db db, Guid id, GuestRequest body)
+    {
+        var who = await Auth.WhoAsync(ctx, db);
+        if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        if (!Guid.TryParse(body.RoleId, out var subject) || !Guid.TryParse(body.IssuerRoleId, out var issuer)
+            || !Base64Url.TryDecode(body.WrappedKey, out var wrapped) || wrapped.Length is 0 or > 4096)
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny klucz albo podpis.");
+            return;
+        }
+
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var mine = await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted);
+        if (!mine.Any(r => r.Id == issuer) || !await MayAsync(connection, mine, id, Capability.Certify, ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Tu nikogo nie wpuszczasz.");
+            return;
+        }
+        if (await Workspace.IsAnyAccountAsync(connection, null, subject, ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status409Conflict, Workspace.AccountTakesNothing);
+            return;
+        }
+        if (await PersonalOwnerAsync(connection, id, ctx.RequestAborted) is not null)
+        {
+            await Fail(ctx, StatusCodes.Status409Conflict, PersonalStaysPersonal);
+            return;
+        }
+
+        /* The line keeps no number of an epoch, so it is only for a group that has one; so far every group has. */
+        await using var cmd = new SqlCommand($"""
+            SET XACT_ABORT ON;
+            BEGIN TRANSACTION;
+            DECLARE @out int = 0;
+            IF NOT EXISTS (SELECT 1 FROM app.role WHERE id = @role AND revoked_at IS NULL) SET @out = 1;
+            ELSE IF (SELECT COUNT(*) FROM app.area_epoch WHERE area_id = @area) <> 1 OR NOT EXISTS (SELECT 1 FROM app.area WHERE id = @area AND current_epoch = @epoch) SET @out = 2;
+            ELSE IF NOT EXISTS (SELECT 1 FROM app.key_grant WITH (UPDLOCK, HOLDLOCK) WHERE role_id = @role AND key_kind = N'{Library.GuestKind}' AND key_ref = @area AND destroyed_at IS NULL)
+                INSERT INTO app.key_grant (id, role_id, key_kind, key_ref, key_epoch, sealed_blob, granted_by_role_id, created_at)
+                VALUES (@id, @role, N'{Library.GuestKind}', @area, NULL, @blob, @by, @now);
+            COMMIT;
+            SELECT @out;
+            """, connection);
+        cmd.Parameters.AddWithValue("@id", Ids.NewId());
+        cmd.Parameters.AddWithValue("@role", subject);
+        cmd.Parameters.AddWithValue("@area", id);
+        cmd.Parameters.AddWithValue("@epoch", body.Epoch);
+        cmd.Parameters.AddWithValue("@blob", wrapped);
+        cmd.Parameters.AddWithValue("@by", issuer);
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+        switch ((int)(await cmd.ExecuteScalarAsync(ctx.RequestAborted))!)
+        {
+            case 1: await Fail(ctx, StatusCodes.Status404NotFound, "Takiej roli nie ma."); return;
+            case 2: await Fail(ctx, StatusCodes.Status409Conflict, "Klucz grupy się zmienił — odśwież stronę."); return;
+        }
+        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), roleId = Ids.ToText(subject) });
+    }
+
+    /// <summary>Does one of these roles hold the key of the group alone (<see cref="GuestAsync"/>)?</summary>
+    private static async Task<bool> HoldsKeyAloneAsync(SqlConnection connection, IReadOnlyList<Guid> roles, Guid areaId, CancellationToken ct)
+    {
+        if (roles.Count == 0) return false;
+        await using var cmd = new SqlCommand($"""
+            SELECT COUNT(*) FROM app.key_grant WHERE key_kind = N'{Library.GuestKind}' AND key_ref = @area AND destroyed_at IS NULL
+              AND role_id IN ({string.Join(", ", roles.Select((_, i) => $"@r{i}"))});
+            """, connection);
+        cmd.Parameters.AddWithValue("@area", areaId);
+        for (var i = 0; i < roles.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", roles[i]);
+        return (int)(await cmd.ExecuteScalarAsync(ct))! > 0;
+    }
 
     public sealed record GrantRequest(
         string RoleId, int Epoch, string WrappedKey, string IssuerRoleId, Proof Certificate);

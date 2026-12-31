@@ -384,7 +384,7 @@ public static partial class Area
                   AND subject_role_id = @role AND revoked_at IS NULL;
 
                 UPDATE app.key_grant SET destroyed_at = @now
-                WHERE key_kind = N'epoch' AND key_ref = @area
+                WHERE key_kind IN (N'epoch', N'{Library.GuestKind}') AND key_ref = @area
                   AND role_id = @role AND destroyed_at IS NULL;
 
                 /* 0170: whoever leaves a protected part loses its second envelope too, or they would still be counted as somebody who sees it. */

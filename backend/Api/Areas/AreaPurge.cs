@@ -581,7 +581,7 @@ internal static class AreaPurge
         DELETE FROM app.access_grant WHERE area_id IN (SELECT id FROM #dead);
         DELETE FROM app.certificate WHERE scope_kind = N'area' AND scope_id IN (SELECT id FROM #dead)
            AND id NOT IN (SELECT certificate_id FROM app.controller_attachment WHERE certificate_id IS NOT NULL);
-        DELETE FROM app.key_grant   WHERE key_kind = N'epoch' AND key_ref IN (SELECT id FROM #dead);
+        DELETE FROM app.key_grant   WHERE key_kind IN (N'epoch', N'shared_view') AND key_ref IN (SELECT id FROM #dead);
         DELETE FROM app.area_epoch  WHERE area_id IN (SELECT id FROM #dead);
         DELETE FROM app.area        WHERE id IN (SELECT id FROM #dead);
 

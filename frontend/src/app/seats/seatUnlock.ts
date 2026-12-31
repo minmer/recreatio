@@ -10,12 +10,18 @@
 import { forgetOnLeaving } from '../core/leaving';
 import { rememberSeatAreaKeys } from '../roles/roleBundle';
 import { openSeatRoles } from '../roles/memberRole';
+import { WorkspaceError } from '../core/session';
 import { isChallenge, loadPortal, openGrants, openPortal } from './seat';
 import { heldSeats, recall, seatsFor } from './seatKeep';
 
 const unlocked = new Map<string, Promise<boolean>>();
+/** 2026-12-31 — länger wird auf eine Antwort nicht gewartet: eine Anfrage, die hängt, hielte sonst jeden weiteren Versuch in diesem Tab auf. */
+const WAITS = 8_000;
 
-/** Den Platz aufschliessen (einmal je Tab) — `false`: er geht nicht auf (zurückgenommen, neuer Link, Bestätigung offen). */
+/**
+ * Den Platz aufschliessen (einmal je Tab) — `false`: er geht nicht auf (zurückgenommen, neuer Link, Bestätigung offen).
+ * 2026-12-30: eine Frage, die nicht ankam oder hängt, wird nicht gemerkt — sonst bliebe der Platz für diesen Tab zu.
+ */
 export function unlockSeat(token: string): Promise<boolean> {
   let found = unlocked.get(token);
   if (found === undefined) {
@@ -29,11 +35,22 @@ export function unlockSeat(token: string): Promise<boolean> {
       rememberSeatAreaKeys(new Map([...grants].map(([areaId, one]) => [areaId, new Map([[one.epoch, one.key]])])));
       await openSeatRoles(reply.seatId, seatKey, reply.roles).catch(() => null);
       return true;
-    })().catch(() => false);
+    })().catch((e: unknown) => {
+      if (e instanceof WorkspaceError && ![403, 404, 410].includes((e as { readonly status?: number }).status ?? 0)) forget();
+      return false;
+    });
+    const asked = found;
+    let waits: ReturnType<typeof setTimeout> | undefined;
+    const inTime = Promise.race([asked, new Promise<boolean>((done) => { waits = setTimeout(() => { forget(); done(false); }, WAITS); })]).finally(() => { clearTimeout(waits); });
+    const forget = (): void => { if (unlocked.get(token) === inTime) unlocked.delete(token); };
+    found = inTime;
     unlocked.set(token, found);
   }
   return found;
 }
+
+/** Nach `unlockSeat` = `false`: wurde nur nicht geantwortet? Dann kann er beim nächsten Mal aufgehen. */
+export const notAnswered = (token: string): boolean => !unlocked.has(token);
 
 /** Der Pfad der Seite, die gerade offen ist (hinter `#/`, ohne `?…`). */
 const pathHere = (): string => (typeof window === 'undefined' ? '' : window.location.hash.replace(/^#\/?/, '').split('?')[0] ?? '');

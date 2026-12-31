@@ -676,6 +676,17 @@ public static class Profiles
             return;
         }
 
+        /* 2026-12-30 — a world of another group is named for this one only by whoever may let people in there (Library.OrbisGate.cs). */
+        if (!await Library.MayNameLayersAsync(connection, who.Value.AccountId, id,
+                [.. rows.Where(r => r.Kind == "library" && r.Remove != true).Select(r => (r.Key!.Trim(), r.RefId is null ? (Guid?)null : Guid.Parse(r.RefId)))], ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Tego świata nie możesz dodać do tej grupy.");
+            return;
+        }
+        if (rows.Any(r => Library.OnlyTheService(r.Kind!, r.Key!.Trim(), r.Remove == true))) { await Fail(ctx, StatusCodes.Status403Forbidden, KeptByTheService); return; }
+        var asked = rows.Where(r => Library.AsksToRemember(r.Kind!, r.Key!.Trim())).Select(r => Library.LearnerNamed(r.Key!.Trim())).ToList();
+        if (asked.Contains(null)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny klucz importu."); return; }
+
         /*
          * 2026-12-29 — which form asks at the entrance of the group is for whoever lets people in (the right that opening the
          * asking needs anyway). Compared before and after, so that the database alone says which spellings mean this key.
@@ -684,9 +695,13 @@ public static class Profiles
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         var askBefore = mayAsk ? null : await AskKeyAsync(connection, tx, id, ctx.RequestAborted);
+        /* Who learns here is remembered before a line it was known by goes, and again with the new ones. */
+        await Library.RememberLearnersAsync(connection, tx, id, [], ctx.RequestAborted);
         foreach (var row in rows)
         {
-            await using var cmd = new SqlCommand(row.Remove == true
+            if (Library.AsksToRemember(row.Kind!, row.Key!.Trim())) continue;
+            if (row.Kind == "library") await Library.RememberDetachedAsync(connection, tx, id, row.Key!.Trim(), row.Remove == true, ctx.RequestAborted);
+            await using var cmd = new SqlCommand($"IF {Library.MeetsLineOfTheService} SELECT 1; ELSE BEGIN " + (row.Remove == true
                 ? "DELETE FROM app.area_import_key WHERE area_id = @area AND item_kind = @kind AND item_key = @key;"
                 : """
                   UPDATE app.area_import_key SET ref_id = @ref, ref_text = @text, updated_at = @now
@@ -694,15 +709,19 @@ public static class Profiles
                   IF @@ROWCOUNT = 0
                       INSERT INTO app.area_import_key (area_id, item_kind, item_key, ref_id, ref_text, updated_at)
                       VALUES (@area, @kind, @key, @ref, @text, @now);
-                  """, connection, tx);
+                  """) + " END;", connection, tx);
             cmd.Parameters.AddWithValue("@area", id);
             cmd.Parameters.AddWithValue("@kind", row.Kind!);
             cmd.Parameters.AddWithValue("@key", row.Key!.Trim());
             cmd.Parameters.AddWithValue("@ref", row.RefId is null ? DBNull.Value : Guid.Parse(row.RefId));
             cmd.Parameters.AddWithValue("@text", (object?)row.RefText ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-            await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+            if (await cmd.ExecuteScalarAsync(ctx.RequestAborted) is null) continue;
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status403Forbidden, KeptByTheService);
+            return;
         }
+        await Library.RememberLearnersAsync(connection, tx, id, [.. asked.OfType<Guid>().Distinct()], ctx.RequestAborted);
         if (!mayAsk && await AskKeyAsync(connection, tx, id, ctx.RequestAborted) != askBefore)
         {
             await tx.RollbackAsync(ctx.RequestAborted);
@@ -710,8 +729,12 @@ public static class Profiles
             return;
         }
         await tx.CommitAsync(ctx.RequestAborted);
+        /* After the last world of another group its key goes too. */
+        await Library.LetKeysGoAsync(connection, id, [.. rows.Where(r => r.Kind == "library" && r.Remove == true).Select(r => Library.NamedBy(r.Key!.Trim())).OfType<Guid>()], ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), saved = rows.Count });
     }
+
+    private const string KeptByTheService = "Ten zapis prowadzi serwis.";
 
     /// <summary>What the group remembers under the key for asking (<see cref="Form.AskKey"/>), as one text.</summary>
     private static async Task<string?> AskKeyAsync(SqlConnection connection, SqlTransaction tx, Guid area, CancellationToken ct)

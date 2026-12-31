@@ -10,6 +10,7 @@
 import { copiesOf, keepText, keptText } from '../../core/copies';
 import { fromBase64Url, toBase64Url } from '../../core/crypto';
 import { idbGet, idbPut } from '../../core/idb';
+import { VISIT_SIGN } from '../../core/visit';
 import { isObject } from '../../core/jsonKit';
 import type { Curve, GroupId, GroupState, LayerId, Level, Mistake, QuestionId, Reach, TowerId, TowerState } from '../core/types';
 import { gunzip, gzip } from './files';
@@ -185,6 +186,8 @@ const isLocal = (holder: string): boolean => holder.startsWith('l:');
 
 /** `holder`: `holderKey` of the learner. Does nothing where nothing may be kept. */
 export async function keepComputed(world: LayerId, holder: string, computed: Computed): Promise<void> {
+  /* A visit leaves nothing here; it computes anew after a reload (`place.ts`). */
+  if (holder.startsWith(`l:${VISIT_SIGN}`)) return;
   if (isLocal(holder)) { await idbPut('progress', nameOf(world, holder), await pack(computed)); return; }
   if (copiesOf() === null) return;
   await keepText(nameOf(world, holder), toBase64Url(await pack(computed)));

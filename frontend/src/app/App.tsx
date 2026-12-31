@@ -21,12 +21,14 @@ import {
   type Address
 } from './routes';
 import { forgetHeld } from './core/leaving';
+import { endVisit, visitThere } from './core/visit';
+import { placesToBring } from './orbis/store/placeNote';
 import { shellSeenHere, useShell } from './cogita/classes/shellChoice';
 import { automatic, resetAhead } from './core/ahead';
 import { callFrom, forgetCopies, openCopies } from './core/copies';
 import { knownDevice } from './core/kept';
 import { onReach, reachable } from './core/reach';
-import { keepFromAddress } from './seats/seatKeep';
+import { heldSeats, keepFromAddress } from './seats/seatKeep';
 import { heldLinks, keepLinkFromAddress } from './links/linkKeep';
 import { askKeptAhead, keepsKey, knowWho, sessionNow, signOut, type Who } from './core/session';
 import { awayNow, onAway, refreshAway, resumeAway } from './core/away';
@@ -51,6 +53,8 @@ const WorkspaceShell = lazy(loadWorkspaceShell);
 const LearnerShell = lazy(loadLearnerShell);
 /* 2026-11-22 — die Seite einer Klasse ohne Anmeldung: hierher führt ihr QR-Code. */
 const ClassPage = lazy(() => import('./cogita/classes/ClassPage').then((m) => ({ default: m.ClassPage })));
+const OrbisHome = lazy(() => import('./orbis/ui/OrbisHome'));
+const VisitOfAccount = lazy(() => import('./orbis/ui/VisitOfAccount'));
 /* 2026-12-06 — die Wache: eine Sitzung meiner Klasse, die beginnt, öffnet sich über jeder Seite. */
 const ClassSessionWatch = lazy(() => import('./cogita/classes/ClassSessions'));
 const LinkCalendar = lazy(() => import('./calendar/LinkCalendar').then((m) => ({ default: m.LinkCalendar })));
@@ -219,8 +223,16 @@ export function App() {
   const [later, setLater] = useState<Who | null>(null);
   const laterRef = useRef<Who | null>(null);
   const aloneOpen = useRef(false);
+  /*
+   * 2026-12-30 — A WORLD OF ORBIS WITHOUT AN ACCOUNT and a request that failed: the world says it itself and tries again (`openSession.ts`). The page
+   * without the network would take it away in the middle of an answer and ask for an account. So for whoever holds a link or a place, and wherever
+   * a world was on the screen already; not for somebody who signed in on the device without the network.
+   */
+  const worldHere = viewHere !== null && viewHere.view === 'orbis' && (viewHere.trail[0] ?? '') !== '' && viewHere.trail[0] !== 'transfer';
+  const worldOpen = useRef(false);
+  const worldStays = worldHere && !awayOn && (worldOpen.current || heldLinks().length > 0 || heldSeats().length > 0);
   const showAlone = address.route === 'workspace' && !signInWanted && acting == null
-    && ((smsHere && (who === null || (who === undefined && late))) || (who === null && (cut || awayOn)));
+    && ((smsHere && (who === null || (who === undefined && late))) || (who === null && (cut || awayOn) && !worldStays));
 
   useEffect(() => {
     if (who !== undefined || !smsHere) return undefined;
@@ -229,6 +241,7 @@ export function App() {
   }, [who, smsHere]);
 
   useEffect(() => { aloneOpen.current = showAlone; }, [showAlone]);
+  useEffect(() => { worldOpen.current = worldHere && who === null && !showAlone && !signInWanted; }, [worldHere, who, showAlone, signInWanted]);
 
   const takeLater = useCallback(() => {
     const had = laterRef.current;
@@ -308,6 +321,12 @@ export function App() {
       if ((await idbKeys('outbox', 'r:')).length > 0) await (await import('./cogita/learn')).flushWaiting();
       /* 2026-12-29 — the waiting answers of Orbis lie under a prefix of their own. */
       if ((await idbKeys('outbox', 'orbis:r:')).length > 0) await (await import('./orbis/store/learner')).flushWaitingOrbis();
+      /* 2026-12-30 — a place was linked with this account here, and what was learned with it has not come along completely. */
+      if (placesToBring().length > 0) {
+        const [{ loadMe }, { bringPlaces }] = await Promise.all([import('./core/me'), import('./orbis/store/placeAlong')]);
+        const me = who == null ? null : await loadMe(who);
+        if (me !== null) await bringPlaces(me);
+      }
     }).catch(() => undefined);
   }, [whoId, cut]);
 
@@ -403,7 +422,7 @@ export function App() {
        * Everything a module of this tab holds of the account — keys, names, texts, lists, a voice message still playing —
        * says itself how it is forgotten (`core/leaving.ts`). The libraries also leave the device.
        */
-      libraries?.forgetLibraries(); forgetHeld(); setWho(null);
+      libraries?.forgetLibraries(); forgetHeld(); endVisit(); setWho(null);
       setLeft((n) => n + 1);
     })();
   };
@@ -521,6 +540,20 @@ export function App() {
     }
 
     /*
+     * 2026-12-30 — A WORLD OF ORBIS WITHOUT AN ACCOUNT: with a personal link, a place in a class, a link of the group, or because everybody may read
+     * it. What does not open says so there (`orbis/ui/Visit.tsx`). Only a world with its address: the list and what belongs to an author need one.
+     */
+    if (worldHere && !signInWanted) {
+      return (
+        <PlainFrame wide>
+          <Suspense fallback={<Loading />}>
+            <OrbisHome onSignIn={() => setSignInWanted(true)} />
+          </Suspense>
+        </PlainFrame>
+      );
+    }
+
+    /*
      * DER LINK OHNE ZIEL (`#/dolacz/<T>`), ohne Konto: was er hier gibt und
      * wohin es geht — KEIN Angebot, ihn einem Konto hinzuzufügen. Das bekommt
      * nur, wer angemeldet ist (`JoinLink`); die Anmeldung ist einen Klick weit.
@@ -604,6 +637,8 @@ function Shells({ who, spot, onSignOut, cut }: { who: Who; spot: ReturnType<type
   const shell = useShell(who.accountId);
   /* 2026-12-06 — die Wache nur, wo das Konto in einer Klasse lernt (`classMember.ts`). */
   const member = useSyncExternalStore(onClassMember, () => isClassMember(who.accountId));
+  /* 2026-12-30 — somebody learned in a public world of Orbis in this tab before signing in: asked once whether it comes along. */
+  const [visited] = useState(visitThere);
   if (shell === undefined) return <div className="wk-root wk-plain"><main className="wk-main"><Loading /></main></div>;
   return (
     <>
@@ -611,6 +646,7 @@ function Shells({ who, spot, onSignOut, cut }: { who: Who; spot: ReturnType<type
         ? <LearnerShell who={who} spot={spot} onSignOut={onSignOut} cut={cut} />
         : <WorkspaceShell who={who} spot={spot} onSignOut={onSignOut} cut={cut} />}
       {/* 2026-12-06 — eine Sitzung meiner Klasse beginnt: sie öffnet sich über jeder Seite (`ClassSessions.tsx`). */}
+      {visited && <Suspense fallback={null}><VisitOfAccount who={who} /></Suspense>}
       {(shell === 'learn' || member) && <Suspense fallback={null}><ClassSessionWatch who={who} /></Suspense>}
     </>
   );

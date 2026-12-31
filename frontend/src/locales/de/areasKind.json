@@ -222,6 +222,7 @@
     "unlinkModules": "Ihre Module verschwinden von der Hauptseite des Kurses.",
     "unlinkRole": "Die Rolle „{role}“ liest die Gruppe „{name}“ nicht mehr.",
     "unlinkRoleStays": "Die Rolle „{role}“ liest die Gruppe „{name}“ weiter — herausnehmen kann sie nur, wer diese Gruppe leitet.",
+    "unlinkWorldsStay": "Die Orbis-Welten der Klasse bleiben für sie offen, auch wenn sie in dieser Gruppe liegen.",
     "unlinkStays": "Die Basis, ihre Einträge und Fortschritte bleiben, wie sie sind — auch in anderen Kursen, die sie nutzen.",
     "unlinking": "Basis wird gelöst…",
     "unlinked": "„{name}“ ist nicht mehr im Kurs.",
@@ -247,7 +248,16 @@
     "roleWillBeMade": "Die Rolle der Lernenden entsteht dabei (gut zehn Sekunden).",
     "settingsStay": "Die Einstellungen der Basis ändern sich nicht — sie kann auch anderen Kursen und Seiten dienen.",
     "placeToo": "Ihre Wiederholung auf die Hauptseite setzen (Antworten in den Kurs)",
-    "addThis": "Diese Basis hinzufügen"
+    "addThis": "Diese Basis hinzufügen",
+    "worlds": "Orbis-Welten",
+    "existingAny": "Bestehende Basis oder Welt",
+    "worldSays": "Die Welt bleibt, wo sie ist. Die Lernenden der Klasse öffnen diese Welt und sonst nichts aus ihrer Gruppe, mit Konto und ohne.",
+    "addWorld": "Diese Welt hinzufügen",
+    "worldLinking": "Die Welt wird hinzugefügt…",
+    "worldAgain": "Auf den neuesten Stand bringen",
+    "worldUpdated": "„{name}“ ist für die Klasse auf dem neuesten Stand.",
+    "worldStays": "Die Lernenden der Klasse öffnen diese Welt nicht mehr mit ihr, weder mit Konto noch ohne. Dürfen alle die Welt lesen, bleibt sie auch für sie offen. Die Welt und das Gelernte bleiben.",
+    "worldUnlinking": "Die Welt wird gelöst…"
   },
   "main": {
     "edit": "Seite bearbeiten",

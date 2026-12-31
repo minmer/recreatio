@@ -93,11 +93,33 @@
     "needPerson": "To assign this place to yourself, you need a <b>person</b> — an account only holds access, it isn't a human. Create one in the “Roles” tab.",
     "label": "Assign to yourself — who this place is about",
     "person": "Person · {id}",
-    "hint": "Your browser seals access to this place for this person. The service takes no part in this — it gets a ready envelope.",
+    "hint": "Your browser seals access to this place for this person. The service takes no part in this — it gets a ready envelope. If somebody learned in Orbis with this place, you are asked whether that was you before anything comes along.",
     "binding": "Assigning…",
+    "orbis": {
+      "going": "What you learned with it in Orbis is coming along now — please leave this page open.",
+      "came": "What you learned with it in Orbis came along.",
+      "later": "What you learned with it in Orbis has not come along completely yet. It goes on when you are signed in here the next time. Until then the place keeps it.",
+      "stays": "What was learned with it in Orbis stays with this place.",
+      "unread": "What was learned with it in Orbis cannot be looked at right now. Try again later.",
+      "take": "Take along what was learned in Orbis",
+      "ask": {
+        "title": "Was that you?",
+        "answers": {
+          "one": "With this place somebody learned in Orbis: {count} answer.",
+          "other": "With this place somebody learned in Orbis: {count} answers."
+        },
+        "goals": "With this place somebody chose goals in Orbis.",
+        "place": "The place is in the name of {place}.",
+        "who": "If that was you, it can come along to {name}. If not, it stays with the place. Nothing is deleted.",
+        "yes": "Yes, take it along",
+        "no": "No, leave it there"
+      }
+    },
     "bind": "Assign",
     "ask": "Connect this entry with the account you are signed in to? Then you will find it in your account without the link. Nothing is connected unless you choose to; the link keeps working either way.",
-    "skip": "Not now"
+    "skip": "Not now",
+    "choose": "Choose a person",
+    "boundTo": "This place is assigned to {name}."
   },
   "page": {
     "opening": "Opening…",

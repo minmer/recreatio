@@ -101,6 +101,8 @@ export interface LinkInfo {
   readonly sealedRoleKey: string;
   readonly areas: readonly LinkArea[];
   readonly aim: string | null;
+  /** 2026-12-30 — the code of a class: what it learns with. `null`: no class; an older service does not say it. */
+  readonly learns?: { readonly worlds: boolean; readonly bases: boolean } | null;
   /** 0091 — die Rollen, die er gibt (ihre Namen liegen verschlossen). */
   readonly roles?: readonly string[];
 }

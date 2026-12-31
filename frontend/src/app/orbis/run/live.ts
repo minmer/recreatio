@@ -27,6 +27,8 @@ import { Trees, VisitOf } from './trees';
 import { Brought } from './brought';
 import { notThisOne } from './whoHere';
 import type { Past } from '../store/carried';
+import { isVisit } from '../store/place';
+import { takeVisit } from '../store/visitAlong';
 
 /** Computed values are written down when nothing has happened for so long, and on leaving. */
 const KEEP_AFTER = 20_000;
@@ -239,6 +241,11 @@ export class LiveSession implements Session {
   }
   /** Learned with a personal link: whose. */
   get byLink(): { readonly name: string | null } | null { return this.learner.holder.kind === 'seat' ? { name: this.from.linkName ?? this.brought?.linkName ?? null } : null; }
+  get guest(): { readonly link: string | null } | null { const { access } = this.from.stack.top; return isVisit(this.learner.holder) ? { link: access.door === 'link' ? access.areaId : null } : null; }
+  async takeVisit(): Promise<boolean> {
+    const { holder } = this.learner;
+    return holder.kind !== 'local' && await takeVisit(holder);
+  }
   /** That is not me: the world has to be opened anew. */
   notMe(): void { notThisOne(this.learner.world, this.learner.holder); }
 

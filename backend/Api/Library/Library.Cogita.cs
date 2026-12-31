@@ -67,7 +67,7 @@ public static partial class Library
     {
         /* 2026-12-25 (0151) — a collection notes only for its owner's account, never through a link. */
         var library = await LibraryAsync(connection, id, ctx.RequestAborted, caller.AccountId);
-        if (library is null || !await Area.MayAsync(connection, caller, library.Value.AreaId, Capability.Read, ctx.RequestAborted))
+        if (library is null || !await CallerReadsAsync(connection, caller, id, library.Value.AreaId, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return null;
@@ -108,7 +108,7 @@ public static partial class Library
     {
         var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
         var library = seat is null ? null : await LibraryAsync(connection, id, ctx.RequestAborted);
-        if (seat is null || library is null || !await SeatReadsAsync(connection, seat.Value.Id, library.Value.AreaId, ctx.RequestAborted))
+        if (seat is null || library is null || !await SeatOpensAsync(connection, seat.Value.Id, id, library.Value.AreaId, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return null;
@@ -127,8 +127,12 @@ public static partial class Library
         var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
         if (seat is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma."); return; }
 
+        /* 2026-12-30 — of the layers of Orbis only the ones this place was made for (Library.OrbisGate.cs). */
+        var orbis = await OrbisOfSeatAsync(connection, seat.Value.Id, ctx.RequestAborted);
+        var also = orbis.Elsewhere;
+        var layers = new List<(int At, Guid Id, Guid Area)>();
         var rows = new List<object>();
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = new SqlCommand($"""
             SELECT l.id, l.area_id, l.epoch, l.name_sealed, l.created_at,
                    COALESCE((SELECT MAX(e.updated_at) FROM app.library_entry e WHERE e.library_id = l.id), l.updated_at),
                    (SELECT COUNT(*) FROM app.library_entry e WHERE e.library_id = l.id AND e.deleted_at IS NULL),
@@ -137,13 +141,17 @@ public static partial class Library
             FROM app.library l
             WHERE l.kind <> N'notes'
               AND (EXISTS (SELECT 1 FROM app.access_grant g WHERE g.access_id = @seat AND g.area_id = l.area_id)
-                   OR EXISTS (SELECT 1 FROM app.access_role_area r WHERE r.access_id = @seat AND r.area_id = l.area_id))
+                   OR EXISTS (SELECT 1 FROM app.access_role_area r WHERE r.access_id = @seat AND r.area_id = l.area_id)
+                   {(also.Count == 0 ? "" : $"OR (l.kind = N'{OrbisKind}' AND l.id IN ({Names(also, "o")}))")})
             ORDER BY l.created_at;
             """, connection))
         {
             cmd.Parameters.AddWithValue("@seat", seat.Value.Id);
+            Bind(cmd, also, "o");
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted))
+            {
+                if (reader.GetString(8) == OrbisKind) layers.Add((rows.Count, reader.GetGuid(0), reader.GetGuid(1)));
                 rows.Add(new
                 {
                     libraryId = Ids.ToText(reader.GetGuid(0)),
@@ -155,10 +163,14 @@ public static partial class Library
                     entries = reader.GetInt32(6),
                     published = reader.GetInt32(7),
                     kind = reader.GetString(8),
+                    beneath = reader.GetString(8) == OrbisKind && orbis.OnlyBeneath(reader.GetGuid(0)),
                     writes = false
                 });
+            }
         }
-        await ctx.Response.WriteAsJsonAsync(new { libraries = rows }, ctx.RequestAborted);
+        var closed = new HashSet<int>();
+        foreach (var one in layers) if (!await orbis.MadeForAsync(connection, one.Id, one.Area, ctx.RequestAborted)) closed.Add(one.At);
+        await ctx.Response.WriteAsJsonAsync(new { libraries = rows.Where((_, at) => !closed.Contains(at)) }, ctx.RequestAborted);
     }
 
     /// <summary>
@@ -169,7 +181,16 @@ public static partial class Library
     private static async Task SeatLibraryRowAsync(HttpContext ctx, Db db, string token, Guid id)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        if (await SeatLibraryAsync(ctx, connection, token, id) is null) return;
+        /* 2026-12-30 — also a world for everybody that a class of this place attached: it was made for it (Library.OrbisGate.cs). */
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var library = seat is null ? null : await LibraryAsync(connection, id, ctx.RequestAborted);
+        if (seat is null || library is null || !(await KindOfLibraryAsync(connection, id, ctx.RequestAborted) == OrbisKind
+                ? await (await OrbisOfSeatAsync(connection, seat.Value.Id, ctx.RequestAborted)).MadeForAsync(connection, id, library.Value.AreaId, ctx.RequestAborted)
+                : await SeatReadsAsync(connection, seat.Value.Id, library.Value.AreaId, ctx.RequestAborted)))
+        {
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
+            return;
+        }
         await using var cmd = new SqlCommand("""
             SELECT l.area_id, l.epoch, l.name_sealed, l.created_at,
                    COALESCE((SELECT MAX(e.updated_at) FROM app.library_entry e WHERE e.library_id = l.id), l.updated_at),

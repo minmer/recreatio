@@ -13,6 +13,7 @@ replaced by the order of deployment. Until then everything on main works on a da
 | No new conversation with a person, reporting a person | yes, checked by somebody who did not build it |
 | Legal pages, agreeing before writing, blocking an account | yes, checked by somebody who did not build it; in force from 1 January 2027 (`frontend/src/app/agreement/terms.json`) |
 | Files in a part for one group go only to this group | yes, checked twice by somebody who did not build it; `Sql/diagnostics/part-files.sql` before the service is deployed |
+| Orbis without signing in; a class opens its Orbis worlds | yes, checked twice by somebody who did not build it; `Sql/diagnostics/orbis-open.sql` before the service is deployed |
 | Rules for groups: protected parts, the table of rights | yes, checked by somebody who did not build it; describing a group stays switched off until one can also enter through it |
 
 ## The owner's answers of 2026-12-30

@@ -5,7 +5,9 @@
     "cannotShare": "Only someone who may let people into this base's group can open it to a class — or the base must be public. Ask whoever manages the base.",
     "noStudents": "This class has no students role.",
     "noBase": "This class has no knowledge base.",
-    "failed": "That did not work. Try again in a moment."
+    "failed": "That did not work. Try again in a moment.",
+    "worldUnread": "This world does not open completely here, so it cannot be given to a class. Ask whoever leads it.",
+    "cannotShareLayers": "This world lies on another one, and only somebody who may let people into that group can give it to a class. Ask whoever leads it."
   },
   "page": {
     "noClass": "This address leads to no class",
@@ -13,6 +15,7 @@
     "aClass": "A class",
     "checking": "Checking the class…",
     "youLead": "You lead this class. Here you show its QR code and see how your students are doing.",
+    "youLeadWorlds": "You lead this class. Your pupils join with this code.",
     "toClasses": "Classes and QR code",
     "toProgress": "Students' progress",
     "noCode": "To join, scan the QR code your teacher shows.",
@@ -51,6 +54,8 @@
     "loginHint": "At least 3 characters, e.g. anna.k — you sign in with it.",
     "passwordHint": "At least 8 characters. Write it down somewhere safe.",
     "consent": "I want to learn in the class „{name}”, and I agree that the teacher sees my name, my answers and my progress.",
+    "consentWorlds": "I want to learn in the class “{name}”. The teacher sees my name. What I answer in this world, only I see.",
+    "consentBoth": "I want to learn in the class “{name}”. The teacher sees my name. What I answer in the world, only I see. In the knowledge base the teacher also sees my answers and progress.",
     "needGiven": "Write your first name.",
     "needSurname": "Write your last name.",
     "needConsent": "Tick that you agree — without it you cannot join.",

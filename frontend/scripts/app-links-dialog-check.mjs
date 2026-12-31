@@ -131,7 +131,7 @@ try {
   };
   await walk(APP);
   const having = (re) => Object.keys(source).filter((f) => re.test(source[f])).sort();
-  assert.deepEqual(having(/<Share(Button|Dialog)\b/), ['areas/AreaKindPanel.tsx', 'areas/AreaPage.tsx', 'cogita/classes/TeacherConsole.tsx', 'groups/NewGroup.tsx', 'groupspace/LeadStrip.tsx', 'links/AccessLinks.tsx',
+  assert.deepEqual(having(/<Share(Button|Dialog)\b/), ['areas/AreaKindPanel.tsx', 'areas/AreaPage.tsx', 'cogita/classes/ClassCode.tsx', 'cogita/classes/TeacherConsole.tsx', 'groups/NewGroup.tsx', 'groupspace/LeadStrip.tsx', 'links/AccessLinks.tsx',
     'links/Share.tsx', 'pages/PageEditor.tsx', 'people/GroupRoles.tsx', 'workspace/Starters.tsx', 'workspace/ViewParts.tsx', 'workspace/Workspace.tsx'], 'the places that open the dialog');
   /* Besides the dialog: the first code of a class, one link per person of a community, and a document that says it itself. */
   assert.deepEqual(having(/\bcreateLink\(/), ['areas/areaImport.ts', 'cogita/classes/classes.ts', 'communities/communityImport.ts', 'links/Share.tsx', 'links/linkAccess.ts'], 'where a link is made');

@@ -26,7 +26,8 @@ import { WorkspaceError, type Who } from '../core/session';
 import { Listings } from '../events/AreaEventSettings';
 import { eventImageUrl, loadEvent, whenText, type EventCard } from '../events/events';
 import { moveQuestions } from '../forms/questionsArea';
-import { libraryKindOf, loadLibraries, openLibraries, type LibraryRow, type OpenLibrary } from '../library/library';
+import { libraryKindOf, loadLibraries, openLibraries, orbisRows, type LibraryRow, type OpenLibrary } from '../library/library';
+import { worldsIn } from '../cogita/classes/classModel';
 import { ShareButton } from '../links/Share';
 import { createModule, questionsAreaOf, readConfig, updateModule, type ModuleRow } from '../modules/module';
 import { loadPage, type PageContent } from '../pages/page';
@@ -137,6 +138,10 @@ async function loadWorld(who: Who, areaId: string, profile: Profile, held: Ring 
   const others = holdsBases(profile.kind) ? knowledge.filter((l) => !refs.some((b) => b.libraryId.toLowerCase() === l.libraryId.toLowerCase())) : [];
   const named = ring === null || !holdsBases(profile.kind) ? [] : await openLibraries(ring, [...rows, ...others]).catch(() => [] as OpenLibrary[]);
   const baseNames = new Map(named.map((l) => [l.libraryId, l.name]));
+  /* 2026-12-30 — the worlds of Orbis, attached and to attach: the list was read above. */
+  const attached = holdsBases(profile.kind) ? worldsIn(keys) : [];
+  const orbis = ring === null || !holdsBases(profile.kind) ? [] : await openLibraries(ring, orbisRows()).catch(() => [] as OpenLibrary[]);
+  const isOf = (libraryId: string) => orbis.find((l) => l.libraryId.toLowerCase() === libraryId) ?? null;
 
   return {
     card,
@@ -154,6 +159,8 @@ async function loadWorld(who: Who, areaId: string, profile: Profile, held: Ring 
       return { ...b, row, name: row === null ? null : baseNames.get(row.libraryId) ?? null };
     }),
     otherBases: named.filter((l) => others.some((o) => o.libraryId === l.libraryId)),
+    worlds: attached.map((libraryId) => ({ libraryId, row: isOf(libraryId), name: isOf(libraryId)?.name ?? null })),
+    otherWorlds: orbis.filter((l) => !attached.includes(l.libraryId.toLowerCase())),
     baseNames,
     learnersIn
   };

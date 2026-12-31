@@ -25,6 +25,7 @@ import { createLayer, myLayers, openLayer, startWorld } from '../store/layer';
 import { openedWorlds } from './opened';
 import { wordsOf } from './wordsOf';
 import { DeleteWorld } from './DeleteWorld';
+import { SignInDoor } from './Visit';
 import './orbis.css';
 
 const OrbisPage = lazy(() => import('./OrbisPage'));
@@ -39,14 +40,15 @@ const heard = (changed: () => void) => {
 };
 const hashNow = (): string => window.location.hash;
 
-export default function OrbisHome() {
+/** `onSignIn`: nobody is signed in, only one world with its address opens (`App.tsx`). */
+export default function OrbisHome({ onSignIn }: { readonly onSignIn?: () => void }) {
   const hash = useSyncExternalStore(heard, hashNow);
   const spot = spotOf(parsePath(hash));
   const trail = spot.kind === 'view' && spot.view === 'orbis' ? spot.trail : [];
   const layer = trail[0];
   /* `transfer/<earlier world>`: taking an earlier world into Orbis. */
   if (layer === 'transfer' && trail[1] !== undefined) return <Suspense fallback={<Loading />}><TransferView key={trail[1]} libraryId={trail[1]} go={(path) => { window.location.hash = path; }} /></Suspense>;
-  if (layer !== undefined && layer !== '') return <Suspense fallback={<Loading />}><OrbisPage key={layer} layer={layer} trail={trail.slice(1)} /></Suspense>;
+  if (layer !== undefined && layer !== '') return <SignInDoor.Provider value={onSignIn ?? null}><Suspense fallback={<Loading />}><OrbisPage key={layer} layer={layer} trail={trail.slice(1)} /></Suspense></SignInDoor.Provider>;
   return <Start />;
 }
 

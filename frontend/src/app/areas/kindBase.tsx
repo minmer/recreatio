@@ -107,6 +107,10 @@ export interface World {
   readonly bases: readonly CourseBase[];
   /** Bestehende Bazy anderer Bereiche (mit Namen), die der Kurs noch nicht nutzt: „Dodaj istniejącą". */
   readonly otherBases: readonly OpenLibrary[];
+  /** 2026-12-30 — the worlds of Orbis attached to it (`worldsIn`). `row`: `null`, I cannot read it (any more), or it is a public one of another group. */
+  readonly worlds: readonly { readonly libraryId: string; readonly row: LibraryRow | null; readonly name: string | null }[];
+  /** Worlds that are not attached yet. */
+  readonly otherWorlds: readonly OpenLibrary[];
   /** Die Namen der Bazy, die geöffnet werden konnten. */
   readonly baseNames: ReadonlyMap<string, string>;
   /** Bereiche ausser dem Kurs, die die Rolle der Uczący się liest. */

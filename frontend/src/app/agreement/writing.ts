@@ -69,7 +69,7 @@ export const QUIET: readonly (readonly [why: string, patterns: readonly string[]
     'DELETE /workspace/page-image-file/*', 'POST /workspace/address/*/delete', 'POST /workspace/household/*/delete',
     'DELETE /workspace/phone/**', 'DELETE /share-device', 'DELETE /share-device/share/*', 'POST /workspace/phone/*/outbox/*/cancel']],
   ['who may do what', [
-    'POST /workspace/area/*/grant', 'POST /workspace/area/*/level', 'POST /workspace/area/*/entry', 'POST /workspace/area/*/renew', 'POST /workspace/area/*/seat-level', 'POST /workspace/area/*/parent', 'POST /workspace/area/*/move-check',
+    'POST /workspace/area/*/grant', 'POST /workspace/area/*/guest', 'POST /workspace/area/*/level', 'POST /workspace/area/*/entry', 'POST /workspace/area/*/renew', 'POST /workspace/area/*/seat-level', 'POST /workspace/area/*/parent', 'POST /workspace/area/*/move-check',
     'POST /workspace/area/*/intake', 'POST /workspace/area/*/intake/holders', 'POST /workspace/area/*/import-keys', 'POST /workspace/area/*/names',
     'POST /workspace/audience/*/*/forms', 'POST /workspace/chat/*/seats', 'POST /workspace/item/*/people', 'POST /workspace/item/*/handover',
     'POST /workspace/part/*/members/**', 'POST /workspace/part/*/rewrap', 'POST /workspace/part/*/linkcheck', 'POST /workspace/form/*/questions-area',
