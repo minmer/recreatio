@@ -323,18 +323,14 @@ internal sealed class EntryGate
         return (Standing)(int)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
-    /// <summary>
-    /// The persons who lead the group or help to, by a role the description does not give. They came without the questions.
-    /// <paramref name="roles"/>: every role that does.
-    /// </summary>
-    internal static async Task<HashSet<Guid>> LeadingAsync(SqlConnection connection, Guid group, CancellationToken ct, bool roles = false)
+    /// <summary>The persons who lead the group or help to, by a role the description does not give. They came without the questions.</summary>
+    internal static async Task<HashSet<Guid>> LeadingAsync(SqlConnection connection, Guid group, CancellationToken ct)
     {
         await using var cmd = new SqlCommand(Walk(await NamedAsync(connection, null, group, ct), out var named) + """
-            SELECT f.id FROM #free f JOIN app.role r ON r.id = f.id AND (r.kind = N'person' OR @roles = 1);
+            SELECT f.id FROM #free f JOIN app.role r ON r.id = f.id AND r.kind = N'person';
             DROP TABLE #part; DROP TABLE #free; DROP TABLE #led;
             """, connection);
         Bind(cmd, group, named);
-        cmd.Parameters.AddWithValue("@roles", roles);
         var persons = new HashSet<Guid>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct)) persons.Add(reader.GetGuid(0));
@@ -372,55 +368,119 @@ internal sealed class EntryGate
     /* -- What a group has in another one ----------------------------------------------------------------------------- */
 
     /// <summary>
-    /// The roles this role holds that lead into the group. <c>Elsewhere</c>: also into something else. <c>Others</c>: somebody else holds it too,
-    /// or a link gives it. A person it holds is not among them: that person is somebody else, with an entry of their own.
+    /// What happens in the group when the role leaves it with which another group is there. <c>Entries</c>: the roles of links it holds because it
+    /// entered by them: that is the entry itself. <c>Ends</c>: roles nobody else has, whose right in the group ends. <c>More</c>: something ends
+    /// that the others who take part do not have. <c>Stays</c>: it goes on reading the group through one of its other roles.
+    /// <c>Reads</c>: it reads the group now, by whatever way.
     /// </summary>
-    private static async Task<List<(Guid Role, bool Elsewhere, bool Others)>> WaysAsync(
-        SqlConnection connection, SqlTransaction? tx, Guid role, IReadOnlySet<Guid> places, Guid group, CancellationToken ct)
-    {
-        var held = new List<(Guid Role, bool Others)>();
-        await using (var cmd = new SqlCommand($"""
-            SELECT DISTINCT r.id, CASE WHEN EXISTS (SELECT 1 FROM app.role_edge o WHERE o.to_role_id = r.id AND o.from_role_id <> @role AND o.edge_kind = N'holds' AND {RoleEdges.Live("o")})
-                                         OR EXISTS (SELECT 1 FROM app.invitation i WHERE i.role_id = r.id) THEN 1 ELSE 0 END
-              FROM app.role_edge e JOIN app.role r ON r.id = e.to_role_id AND r.revoked_at IS NULL AND r.kind <> N'person'
-             WHERE e.from_role_id = @role AND {RoleEdges.Live("e")};
-            """, connection, tx))
-        {
-            cmd.Parameters.AddWithValue("@role", role);
-            cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-            await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) held.Add((reader.GetGuid(0), reader.GetInt32(1) == 1));
-        }
-        var ways = new List<(Guid, bool, bool)>();
-        foreach (var (one, others) in held)
-        {
-            var reached = await ReachedAsync(connection, tx, null, [one], "1 = 1", ct);
-            if (reached.Contains(group)) ways.Add((one, reached.Any(a => !places.Contains(a)), others));
-        }
-        return ways;
-    }
-
-    private static async Task<HashSet<Guid>> PlacesOfAsync(SqlConnection connection, SqlTransaction? tx, Guid group, CancellationToken ct) =>
-        [group, .. (await Entry.PartsAsync(connection, group, ct, tx)).Select(p => p.AreaId)];
-
-    /// <summary>Would a group that leaves lose more than the way in: a right of its own there, or a role that opens something else as well?</summary>
-    internal static async Task<bool> HasMoreAsync(SqlConnection connection, Guid role, Guid group, CancellationToken ct) =>
-        await StandsAsync(connection, null, role, group, ct) == Standing.Leads
-        || (await WaysAsync(connection, null, role, await PlacesOfAsync(connection, null, group, ct), group, ct)).Any(w => w.Elsewhere);
+    internal sealed record Leaving(IReadOnlyList<Guid> Entries, IReadOnlyList<Guid> Ends, bool More, bool Stays, bool Reads);
 
     /// <summary>
-    /// A group leaves with all it has there: the certificates of its role in the group and its parts, and the roles it holds that lead there. So
-    /// leaving never waits for somebody else. One thing stops it (<c>false</c>): nobody would be left who leads the group it leaves.
+    /// NO OTHER ROLE IS EVER TAKEN AWAY FROM A GROUP THAT LEAVES. What its role holds besides may open something else that is none of this group's
+    /// business, so only the right in this group can end, and only that of a role which nobody else has: no person, no other role, no valid link,
+    /// no personal link; and not of a role the description names. Everything else stays as it is and is said, before and after, on both sides.
+    ///
+    /// <para>
+    /// The one role that is let go is that of the link the group came by, for it is nothing but the way in. If it opens something else as well, it
+    /// is a role like any other. All roles are looked at in one go, however many groups are there.
+    /// </para>
+    /// </summary>
+    internal static async Task<Dictionary<Guid, Leaving>> LeavingAsync(
+        SqlConnection connection, SqlTransaction? tx, IReadOnlyCollection<Guid> roles, Guid group, CancellationToken ct)
+    {
+        var found = new Dictionary<Guid, Leaving>();
+        if (roles.Count == 0) return found;
+        var named = await NamedAsync(connection, tx, group, ct);
+        foreach (var chunk in roles.Distinct().Chunk(500))
+        {
+            var asked = string.Join(", ", chunk.Select((_, i) => $"@r{i}"));
+            var direct = new List<(Guid Holder, Guid Role, bool Person, bool Entry, bool Shared)>();
+            var behind = new List<(Guid First, Guid Role)>();
+            var opens = new List<(Guid Role, bool Here, bool More)>();
+            await using var cmd = new SqlCommand($"""
+                SET NOCOUNT ON;
+                CREATE TABLE #first (holder uniqueidentifier NOT NULL, id uniqueidentifier NOT NULL, kind nvarchar(16) NOT NULL, PRIMARY KEY (holder, id));
+                INSERT INTO #first (holder, id, kind)
+                SELECT DISTINCT e.from_role_id, r.id, r.kind FROM app.role_edge e JOIN app.role r ON r.id = e.to_role_id AND r.revoked_at IS NULL
+                 WHERE e.from_role_id IN ({asked}) AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")};
+                CREATE TABLE #way (first uniqueidentifier NOT NULL, id uniqueidentifier NOT NULL, PRIMARY KEY (first, id));
+                INSERT INTO #way (first, id) SELECT DISTINCT id, id FROM #first;
+                WHILE 1 = 1
+                BEGIN
+                    INSERT INTO #way (first, id)
+                    SELECT DISTINCT w.first, e.to_role_id
+                      FROM #way w
+                      JOIN app.role_edge e ON e.from_role_id = w.id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+                      JOIN app.role r ON r.id = e.to_role_id AND r.revoked_at IS NULL
+                     WHERE NOT EXISTS (SELECT 1 FROM #way h WHERE h.first = w.first AND h.id = e.to_role_id);
+                    IF @@ROWCOUNT = 0 BREAK;
+                END
+
+                SELECT f.holder, f.id, CASE WHEN f.kind IN (N'person', N'account') THEN 1 ELSE 0 END,
+                       CASE WHEN EXISTS (SELECT 1 FROM app.invitation i JOIN app.invitation_redemption d ON d.invitation_id = i.id AND d.role_id = f.holder
+                                          WHERE i.role_id = f.id AND i.purpose = N'area-link') THEN 1 ELSE 0 END,
+                       CASE WHEN EXISTS (SELECT 1 FROM app.role_edge o JOIN app.role w ON w.id = o.from_role_id AND w.revoked_at IS NULL
+                                          WHERE o.to_role_id = f.id AND o.from_role_id <> f.holder AND o.edge_kind = N'holds' AND {RoleEdges.Live("o")}
+                                            /* The role of a link that is over and that nobody ever took is nobody. */
+                                            AND NOT (EXISTS (SELECT 1 FROM app.invitation i WHERE i.role_id = w.id AND i.purpose = N'area-link')
+                                                     AND NOT EXISTS (SELECT 1 FROM app.invitation i WHERE i.role_id = w.id AND i.purpose = N'area-link' AND {HeldLinks.Valid})
+                                                     AND NOT EXISTS (SELECT 1 FROM app.role_edge u WHERE u.to_role_id = w.id AND u.edge_kind = N'holds' AND {RoleEdges.Live("u")})))
+                              OR EXISTS (SELECT 1 FROM app.invitation i WHERE i.role_id = f.id AND i.purpose = N'area-link' AND {HeldLinks.Valid})
+                              OR EXISTS (SELECT 1 FROM app.access_role ar JOIN app.access s ON s.id = ar.access_id WHERE ar.role_id = f.id AND {Stands} AND {Audience.LiveSeat("s")})
+                            THEN 1 ELSE 0 END
+                  FROM #first f;
+                SELECT first, id FROM #way;
+                SELECT c.subject_role_id, CASE WHEN c.scope_id = @group OR p.area_id IS NOT NULL THEN 1 ELSE 0 END, CASE WHEN c.capability <> N'read' THEN 1 ELSE 0 END
+                  FROM app.certificate c LEFT JOIN app.group_part p ON p.area_id = c.scope_id AND p.group_id = @group
+                 WHERE c.scope_kind = N'area' AND c.revoked_at IS NULL AND c.expires_at > @now
+                   AND (c.subject_role_id IN ({asked}) OR c.subject_role_id IN (SELECT id FROM #way));
+                DROP TABLE #way; DROP TABLE #first;
+                """, connection, tx);
+            for (var i = 0; i < chunk.Length; i++) cmd.Parameters.AddWithValue($"@r{i}", chunk[i]);
+            cmd.Parameters.AddWithValue("@group", group);
+            cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+            await using (var reader = await cmd.ExecuteReaderAsync(ct))
+            {
+                while (await reader.ReadAsync(ct)) direct.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2) == 1, reader.GetInt32(3) == 1, reader.GetInt32(4) == 1));
+                await reader.NextResultAsync(ct);
+                while (await reader.ReadAsync(ct)) behind.Add((reader.GetGuid(0), reader.GetGuid(1)));
+                await reader.NextResultAsync(ct);
+                while (await reader.ReadAsync(ct)) opens.Add((reader.GetGuid(0), reader.GetInt32(1) == 1, reader.GetInt32(2) == 1));
+            }
+
+            var way = behind.ToLookup(b => b.First, b => b.Role);
+            var here = opens.Where(o => o.Here).Select(o => o.Role).ToHashSet();
+            var strong = opens.Where(o => o is { Here: true, More: true }).Select(o => o.Role).ToHashSet();
+            var elsewhere = opens.Where(o => !o.Here).Select(o => o.Role).ToHashSet();
+            foreach (var role in chunk)
+            {
+                var held = direct.Where(d => d.Holder == role).ToList();
+                /* Nothing behind the link but this group: letting it go takes nothing else away. */
+                var entries = held.Where(d => d is { Entry: true, Person: false } && way[d.Role].All(r => !elsewhere.Contains(r) && (r == d.Role || here.Contains(r)))).Select(d => d.Role).ToList();
+                var rest = held.Where(d => !entries.Contains(d.Role)).ToList();
+                var ends = rest.Where(d => d is { Person: false, Shared: false } && here.Contains(d.Role) && !named.Contains(d.Role)).Select(d => d.Role).ToList();
+                found[role] = new(entries, ends,
+                    More: strong.Contains(role) || ends.Count > 0,
+                    Stays: rest.SelectMany(d => way[d.Role]).Any(r => r != role && here.Contains(r) && !ends.Contains(r)),
+                    Reads: here.Contains(role) || held.SelectMany(d => way[d.Role]).Any(here.Contains));
+            }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// A group leaves (<see cref="LeavingAsync"/>): the link it came by, the certificates and keys of its role in the group and its parts, and those
+    /// of the roles nobody else has. So leaving never waits for somebody else. One thing stops it (<c>false</c>): nobody would be left who leads the
+    /// group it leaves.
     /// </summary>
     internal static async Task<bool> EndWaysAsync(SqlConnection connection, SqlTransaction tx, Guid role, Guid group, DateTimeOffset now, CancellationToken ct)
     {
         async Task<bool> LedAsync() => (await Area.LeadingAsync(connection, tx, group, now, ct)).ContainsValue(true);
         var led = await LedAsync();
-        var places = await PlacesOfAsync(connection, tx, group, ct);
-        var (done, open) = (new HashSet<Guid>(), new Queue<Guid>([role]));
-        while (open.TryDequeue(out var one))
-        {
-            if (!done.Add(one)) continue;
+        var leaving = (await LeavingAsync(connection, tx, [role], group, ct))[role];
+        foreach (var link in leaving.Entries) await DropHeldAsync(connection, tx, role, link, now, ct);
+        var places = (await Entry.PartsAsync(connection, group, ct, tx)).Select(p => p.AreaId).Prepend(group).ToList();
+        foreach (var one in leaving.Ends.Prepend(role))
             foreach (var place in places)
             {
                 await using var own = new SqlCommand("""
@@ -432,10 +492,6 @@ internal sealed class EntryGate
                 own.Parameters.AddWithValue("@now", now);
                 await own.ExecuteNonQueryAsync(ct);
             }
-            foreach (var way in await WaysAsync(connection, tx, one, places, group, ct))
-                /* A role nobody else holds is not let go: no one could ever open it again. It loses what it has there. */
-                if (way.Others) await DropHeldAsync(connection, tx, one, way.Role, now, ct); else open.Enqueue(way.Role);
-        }
         return !led || await LedAsync();
     }
 

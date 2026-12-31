@@ -14,7 +14,7 @@ void Check(bool condition, string message)
 /* CHECKS_ONLY=entry: how a group is made and entered (0170). */
 if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
 {
-    if (only is "enter" or "groups")
+    if (only is "enter" or "groups" or "kept")
     {
         await GroupEnterChecks.RunAsync(Check);
         Console.WriteLine($"Passed {checks} checks about entering a group{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
@@ -26,7 +26,7 @@ if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
         Console.WriteLine($"Passed {checks} checks about rules between people{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
         Environment.Exit(failures.Count > 0 ? 1 : 0);
     }
-    if (only is not ("pages" or "legal" or "entry" or "orbis")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\", \"legal\", \"entry\", \"enter\", \"groups\", \"orbis\" and \"contact\" are known, not \"{only}\".");
+    if (only is not ("pages" or "legal" or "entry" or "orbis")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\", \"legal\", \"entry\", \"enter\", \"groups\", \"kept\", \"orbis\" and \"contact\" are known, not \"{only}\".");
     foreach (var group in only == "legal" ? [AgreementChecks.RunAsync, AuthorBlockChecks.RunAsync]
                  : only == "entry" ? [GroupEntryChecks.RunAsync, GroupEnterChecks.RunAsync, GroupRightsChecks.RunAsync, GroupCreateChecks.RunAsync, AreaDeletionChecks.RunAsync]
                  : only == "orbis" ? [OrbisChecks.RunAsync, ClassChecks.RunAsync, EntryChecks.RunAsync, SeatKeyChecks.RunAsync, ReviewChecks.RunAsync] : new Func<Action<bool, string>, Task>[]

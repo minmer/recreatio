@@ -214,6 +214,23 @@ public static partial class Cogita
     internal static Presence? StillIn(Presence? p, Credentials cred) =>
         p is { ByJoin: true } && !JoinAdmits(p.Session, cred.Join, DateTimeOffset.UtcNow) ? null : p;
 
+    private static async Task<bool> JoinsInAsync(SqlConnection connection, Guid seat, Guid area, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"SELECT 1 FROM app.access h WHERE h.id = @seat AND {Audience.JoinsIn("h", "@area")};", connection);
+        cmd.Parameters.AddWithValue("@seat", seat);
+        cmd.Parameters.AddWithValue("@area", area);
+        return await cmd.ExecuteScalarAsync(ct) is not null;
+    }
+
+    /// <summary>
+    /// SQL: anybody can join this session now with its link or its code, also without an account (<see cref="JoinAdmits"/>). For the overview of a
+    /// group (<c>Entry.Overview.cs</c>).
+    /// </summary>
+    internal static string JoinableSql(string s) => $"""
+        {s}.state <> N'closed' AND ({s}.join_sha256 IS NOT NULL OR {s}.join_code IS NOT NULL)
+        AND (({s}.host_role_id IS NULL AND {s}.ends_at > @now) OR ({s}.host_role_id IS NOT NULL AND ({s}.join_until IS NULL OR {s}.join_until > @now)))
+        """;
+
     internal static async Task<Presence?> PresenceAsync(HttpContext ctx, Db db, SqlConnection connection, Guid id, Credentials cred)
     {
         var ct = ctx.RequestAborted;
@@ -232,8 +249,8 @@ public static partial class Cogita
         if (!string.IsNullOrWhiteSpace(cred.Seat))
         {
             var seat = await Seat.LiveSeatAsync(connection, cred.Seat, gated: true, ct);
-            if (seat is not null && (seat.Value.AreaId == session.AreaId
-                || await Library.SeatReadsAsync(connection, seat.Value.Id, session.AreaId, ct)
+            /* 0170 — not whoever only filled in a form of a group that asks before one enters: the same people the lesson is listed for. */
+            if (seat is not null && (await JoinsInAsync(connection, seat.Value.Id, session.AreaId, ct)
                 || await HasSeatKeyAsync(connection, id, seat.Value.Id, ct)))
                 return new Presence(session, false, null, [], seat.Value.Id, false);
         }
@@ -474,9 +491,7 @@ public static partial class Cogita
         await using (var cmd = new SqlCommand($"""
             SELECT TOP 100 {SessionColumns} FROM app.cogita_session s
             WHERE s.state NOT IN (N'closed') AND s.host_role_id IS NOT NULL AND s.kind <> N'together'
-              AND (EXISTS (SELECT 1 FROM app.access h WHERE h.id = @seat AND {Audience.AtHome("h", "s.area_id")})
-                   OR EXISTS (SELECT 1 FROM app.access_grant g WHERE g.access_id = @seat AND g.area_id = s.area_id)
-                   OR EXISTS (SELECT 1 FROM app.access_role_area r WHERE r.access_id = @seat AND r.area_id = s.area_id)
+              AND (EXISTS (SELECT 1 FROM app.access h WHERE h.id = @seat AND {Audience.JoinsIn("h", "s.area_id")})
                    OR EXISTS (SELECT 1 FROM app.cogita_session_key k WHERE k.session_id = s.id AND k.access_id = @seat))
             ORDER BY s.updated_at DESC;
             """, connection))

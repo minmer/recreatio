@@ -334,7 +334,7 @@ public static partial class Cogita
                STUFF((SELECT N',' + CAST(k.epoch AS nvarchar(12)) FROM app.cogita_session_key k WHERE k.session_id = @session AND k.access_id = s.id
                       FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, N'')
         FROM app.access s JOIN app.seat_identity i ON i.access_id = s.id
-        WHERE {Audience.AtHome("s", "@area")} AND {Audience.LiveSeat("s")};
+        WHERE {Audience.JoinsIn("s", "@area")} AND {Audience.LiveSeat("s")};
         """;
 
     /// <summary>Plätze des Bereichs mit Identität, denen der Schlüssel einer Epoche noch fehlt.</summary>
@@ -393,7 +393,7 @@ public static partial class Cogita
         {
             if (!Guid.TryParse(k.SeatId, out var seat) || k.Epoch < 1 || !Blob(k.KeySealed, MaxKey, out var sealedKey)) continue;
             await using var cmd = new SqlCommand($"""
-                IF EXISTS (SELECT 1 FROM app.access h WHERE h.id = @seat AND {Audience.AtHome("h", "@area")})
+                IF EXISTS (SELECT 1 FROM app.access h WHERE h.id = @seat AND {Audience.JoinsIn("h", "@area")})
                    AND NOT EXISTS (SELECT 1 FROM app.cogita_session_key WHERE session_id = @session AND access_id = @seat AND epoch = @epoch)
                     INSERT INTO app.cogita_session_key (session_id, access_id, epoch, key_sealed, sealed_by_role_id, sealed_at)
                     VALUES (@session, @seat, @epoch, @key, @by, SYSDATETIMEOFFSET());

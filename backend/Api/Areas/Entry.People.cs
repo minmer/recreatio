@@ -285,10 +285,14 @@ public static partial class Entry
         if (whole > 0 && person is { } leaders)
         {
             /*
-             * A group always gets out, with whatever its role has there besides; the page has said so. Its people keep what is theirs alone. A
-             * request that only waits has given nothing, so nothing is taken.
+             * A group always gets out, and keeps every other role it has, also one it reads this group through: the page has said so. Its people
+             * keep what is theirs alone. A request that only waits has given nothing, so nothing is taken.
              */
-            if (whole == 2 && !await EntryGate.EndWaysAsync(connection, tx, leaders, group, now, ct)) return LastThere;
+            if (whole == 2)
+            {
+                if (!await EntryGate.EndWaysAsync(connection, tx, leaders, group, now, ct)) return LastThere;
+                await LeadersUnnamedAsync(connection, tx, leaders, group, now, ct);
+            }
         }
         else if (!through && person is { } who && await EntryGate.StandsAsync(connection, tx, who, group, ct) is var stands and not EntryGate.Standing.Out)
         {
@@ -499,7 +503,7 @@ public static partial class Entry
         var reads = person is not null && await Area.MayAsync(connection, who.Value.AccountId, person.AreaId, Capability.Read, ct);
 
         var leading = await LeadingHereAsync(connection, id, ct);
-        var more = leading.Count == 0 ? [] : await EntryGate.LeadingAsync(connection, id, ct, roles: true);
+        var leaving = await EntryGate.LeavingAsync(connection, null, leading.Keys, id, ct);
         var people = new List<object>();
         await using (var cmd = new SqlCommand($"""
             SELECT {LiveEntryColumns}, created_at, by_role_id,
@@ -522,7 +526,9 @@ public static partial class Entry
                     /* How many lead it now: they are all in, also whoever leads it since yesterday. */
                     leading = e.Group is not null && e.Role is { } with && leading.TryGetValue(with, out var many) ? many : (int?)null,
                     /* Its role may do more here than the others: that ends with it, and whoever takes it out reads so before. */
-                    more = e.Group is not null && e.Role is { } its && more.Contains(its),
+                    more = e.Group is not null && e.Role is { } its && leaving.GetValueOrDefault(its)?.More == true,
+                    /* It has another role that opens this group. That stays. */
+                    stays = e.Group is not null && e.Role is { } also && leaving.GetValueOrDefault(also)?.Stays == true,
                     /* To let in somebody with a personal link: the key of their place, sealed for the part with the answers. */
                     seatKeyForIntake = reader.IsDBNull(10) ? null : Base64Url.Encode((byte[])reader[10])
                 });

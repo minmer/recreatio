@@ -310,6 +310,37 @@ public static partial class Entry
     }
 
     /// <summary>
+    /// The names the leaders of a group put down in the large one go with its entry, also where they still read it through another role. Whoever is
+    /// there in a way of their own keeps their name.
+    /// </summary>
+    private static async Task LeadersUnnamedAsync(SqlConnection connection, SqlTransaction tx, Guid role, Guid group, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"""
+            SET NOCOUNT ON;
+            CREATE TABLE #up (id uniqueidentifier NOT NULL, own bit NOT NULL, PRIMARY KEY (own, id));
+            INSERT INTO #up (id, own) VALUES (@role, 0);
+            INSERT INTO #up (id, own)
+            SELECT DISTINCT r.id, 1 FROM app.certificate c JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
+             WHERE c.scope_kind = N'area' AND c.scope_id = @group AND c.revoked_at IS NULL AND c.expires_at > @now AND r.id <> @role;
+            WHILE 1 = 1
+            BEGIN
+                INSERT INTO #up (id, own)
+                SELECT DISTINCT e.from_role_id, u.own
+                  FROM #up u JOIN app.role_edge e ON e.to_role_id = u.id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+                 WHERE NOT (u.own = 1 AND e.from_role_id = @role) AND NOT EXISTS (SELECT 1 FROM #up h WHERE h.own = u.own AND h.id = e.from_role_id);
+                IF @@ROWCOUNT = 0 BREAK;
+            END
+            DELETE n FROM app.area_member_name n
+             WHERE n.area_id = @group AND n.role_id IN (SELECT id FROM #up WHERE own = 0) AND n.role_id NOT IN (SELECT id FROM #up WHERE own = 1);
+            DROP TABLE #up;
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@role", role);
+        cmd.Parameters.AddWithValue("@group", group);
+        cmd.Parameters.AddWithValue("@now", now);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>
     /// The right to lead the small group can also simply run out, and nobody presses anything then. Every hour (<c>ProfileSweep</c>): such an
     /// entry ends like one whose role was given less.
     /// </summary>
@@ -743,6 +774,7 @@ public static partial class Entry
         var going = new List<object>();
         foreach (var to in await GoesAsync(connection, id, ct))
         {
+            var leaving = to.LetIn && to.Role is { } having && held.Contains(having) ? (await EntryGate.LeavingAsync(connection, null, [having], to.Group, ct))[having] : null;
             var doc = await NewestAsync(connection, to.Group, ct);
             var asked = doc?.AskedOf(Comes.Member) ?? [];
             List<Guid> answered = [];
@@ -759,7 +791,9 @@ public static partial class Entry
                 /* May I take it out: do I hold the role it entered through? */
                 mine = to.Role is { } role && held.Contains(role),
                 /* What else ends when it goes. */
-                more = to.LetIn && to.Ended is null && to.Role is { } having && held.Contains(having) && await EntryGate.HasMoreAsync(connection, having, to.Group, ct),
+                more = to.Ended is null && leaving?.More == true,
+                /* Through another role its leaders go on reading that group; once it has gone: they still do. */
+                stays = to.Ended is null ? leaving?.Stays == true : leaving?.Reads == true,
                 /* The role it is there with, and how many have it: all of them are there. */
                 roleId = to.Role is { } at && held.Contains(at) ? Ids.ToText(at) : null, people = to.Role is { } its && to.Ended is null ? await EntryGate.LedByAsync(connection, null, its, ct) : null,
                 asks = asked.Select(e => e.Label),
@@ -854,12 +888,14 @@ public static partial class Entry
     /// </summary>
     private static async Task<object> ThroughAsync(SqlConnection connection, Guid group, CancellationToken ct)
     {
-        var (entries, left, back) = (new List<object>(), new List<object>(), new List<object>());
+        var (entries, back) = (new List<object>(), new List<object>());
+        var left = new List<(Guid Registration, DateTimeOffset At, Guid? Role)>();
         await using var cmd = new SqlCommand("""
             SELECT registration_id, access_id, through_id, version, created_at FROM app.group_person
              WHERE area_id = @group AND through_id IS NOT NULL AND ended_at IS NULL ORDER BY created_at;
-            SELECT registration_id, ended_at FROM app.group_person
-             WHERE area_id = @group AND through_id IS NULL AND group_id IS NOT NULL AND let_in_at IS NOT NULL AND ended_at > @since ORDER BY ended_at DESC;
+            SELECT e.registration_id, e.ended_at, CASE WHEN EXISTS (SELECT 1 FROM app.group_person n WHERE n.area_id = @group AND n.role_id = e.role_id AND n.let_in_at IS NOT NULL AND n.ended_at IS NULL) THEN NULL ELSE e.role_id END
+              FROM app.group_person e
+             WHERE e.area_id = @group AND e.through_id IS NULL AND e.group_id IS NOT NULL AND e.let_in_at IS NOT NULL AND e.ended_at > @since ORDER BY e.ended_at DESC;
             /* Taken back, put aside, or over with their group: as long as the answers are here, somebody can read and delete them. */
             SELECT e.registration_id, e.ended_at FROM app.group_person e
              WHERE e.area_id = @group AND (e.through_id IS NOT NULL OR e.group_id IS NOT NULL) AND e.ended_at IS NOT NULL
@@ -867,13 +903,22 @@ public static partial class Entry
             """, connection);
         cmd.Parameters.AddWithValue("@group", group);
         cmd.Parameters.AddWithValue("@since", DateTimeOffset.UtcNow.AddDays(-ToldDays));
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            entries.Add(new { registrationId = Ids.ToText(reader.GetGuid(0)), seatId = Ids.ToText(reader.GetGuid(1)), entryId = Ids.ToText(reader.GetGuid(2)), version = reader.GetInt32(3), at = reader.GetDateTimeOffset(4) });
-        await reader.NextResultAsync(ct);
-        while (await reader.ReadAsync(ct)) left.Add(new { registrationId = Ids.ToText(reader.GetGuid(0)), at = reader.GetDateTimeOffset(1) });
-        await reader.NextResultAsync(ct);
-        while (await reader.ReadAsync(ct)) back.Add(new { registrationId = Ids.ToText(reader.GetGuid(0)), at = reader.GetDateTimeOffset(1) });
-        return new { entries, left, back };
+        await using (var reader = await cmd.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
+                entries.Add(new { registrationId = Ids.ToText(reader.GetGuid(0)), seatId = Ids.ToText(reader.GetGuid(1)), entryId = Ids.ToText(reader.GetGuid(2)), version = reader.GetInt32(3), at = reader.GetDateTimeOffset(4) });
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) left.Add((reader.GetGuid(0), reader.GetDateTimeOffset(1), reader.IsDBNull(2) ? null : reader.GetGuid(2)));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) back.Add(new { registrationId = Ids.ToText(reader.GetGuid(0)), at = reader.GetDateTimeOffset(1) });
+        }
+
+        /* It has gone, and its leaders still read here through another role: only an administrator can end that. */
+        var now = await EntryGate.LeavingAsync(connection, null, [.. left.Where(l => l.Role is not null).Select(l => l.Role!.Value)], group, ct);
+        return new
+        {
+            entries, back,
+            left = left.Select(l => new { registrationId = Ids.ToText(l.Registration), at = l.At, stays = l.Role is { } role && now.GetValueOrDefault(role)?.Reads == true })
+        };
     }
 }

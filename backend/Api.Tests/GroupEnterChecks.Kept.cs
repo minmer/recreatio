@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Api;
 using Kernel;
+using Microsoft.Data.SqlClient;
 
 /// <summary>
 /// 2027-01-02 (0170) — WHAT WAS SAID STAYS TRUE: nobody reads the conversation of a described group who did not enter, a published question
@@ -15,6 +16,8 @@ internal static partial class GroupEnterChecks
     {
         private async Task KeptAsync()
         {
+            await OlderScriptAsync();
+            await LessonsAsync();
             await TiedFormsAsync();
             await MeaningAsync();
             await ToldAsync();
@@ -147,6 +150,16 @@ internal static partial class GroupEnterChecks
 
         private async Task MeaningAsync()
         {
+            foreach (var (was, now, small) in new[]
+            {
+                ("Hat dein Kind eine Alergie?", "Hat dein Kind eine Allergie?", true), ("Czy masz jakieś alergje", "Czy masz jakieś alergie?", true), ("Adress of the parents", "Address of the parents", true), ("Vorname, Nachname", "Vorname und Nachname", false),
+                ("Mein Kind darf alleine nach Hause gehen", "Mein Kind darf nicht alleine nach Hause gehen", false), ("Hat dein Kind keine Allergie?", "Hat dein Kind eine Allergie?", false), ("Hat dein Kind eine Allergie?", "Hat dein Kind keine Allergie?", false),
+                ("Mein Kind darf nicht schwimmen", "Mein Kind darf schwimmen", false), ("Mein Kind darf nicht schwimmen", "Mein Kind darf nichts schwimmen", false), ("Moje dziecko nie może pływać", "Moje dziecko może pływać", false),
+                ("Bez orzechów", "Brak orzechów", false), ("Tylko dla dorosłych", "Tyle dla dorosłych", false), ("My child may never swim", "My child may ever swim", false), ("I agree without photos", "I agree with photos", false),
+                ("Only with my parents", "Holy with my parents", false), ("Older than 16", "Older than 18", false), ("Klasse 3a", "Klasse 3b", false), ("My child is healthy", "My child is unhealthy", false), ("Ich bin gesund", "Ich bin ungesund", false),
+                ("Ich darf das", "Ich darf was", false), ("Name des Vaters", "Name der Mutter", false), ("Telefon", "Telefonnummer", false), ("Wohnort", "Wohnung", false), ("Reise2026", "Reise2027", false), ("Telefon", "Telefon der Eltern", false)
+            })
+                check(Entry.Correction(was, now) == small, $"meaning: \"{was}\" → \"{now}\" is {(small ? "" : "no ")}correction of the spelling");
             check(Entry.Correction("Telefon", "Telefn") && Entry.Correction("What dont you eat", "What don't you eat?") && !Entry.Correction("Phone", "Parents' phone") && !Entry.Correction("Food", "Birthday"), "meaning: what is a correction");
 
             var w = await WorldAsync(new Kind("meaning"));
@@ -160,6 +173,116 @@ internal static partial class GroupEnterChecks
             check((await SayAsync(w, asked, [w.Food])).Status == 200, "meaning: … then it goes out");
             asked[2].Label = "Moods";
             check((await SayAsync(w, asked, [w.Food])).Code == null, "meaning: small steps are small");
+        }
+
+        /* -- The live lessons of a group ---------------------------------------------------------------------------- */
+
+        /// <summary>
+        /// A live lesson is for whoever belongs to the group, also for somebody who entered without an account; not for whoever only filled in one of
+        /// its forms. And the overview names everybody who can come in by it.
+        /// </summary>
+        private async Task LessonsAsync()
+        {
+            async Task<Guid> LessonAsync(World w)
+            {
+                var id = Guid.NewGuid();
+                await ExecAsync("""
+                    INSERT INTO app.cogita_session (id, area_id, kind, state, epoch, host_role_id, created_at, updated_at) VALUES (@id, @g, N'live', N'running', 1, @host, @now, @now);
+                    """, ("@id", id), ("@g", w.Group), ("@host", w.Admins.Id), ("@now", now));
+                return id;
+            }
+            async Task<(string Token, Guid Seat)> PlaceOf(Guid home, DateTimeOffset since)
+            {
+                var (token, seat) = (B(RandomNumberGenerator.GetBytes(32)), await PlaceAsync(home));
+                await ExecAsync("UPDATE app.access SET token_sha256 = @t, created_at = @at WHERE id = @s;", ("@t", Token.HashSecret(token)), ("@s", seat), ("@at", since));
+                return (token, seat);
+            }
+            Task ItselfAsync(Guid seat) => ExecAsync("""
+                IF NOT EXISTS (SELECT 1 FROM app.seat_identity WHERE access_id = @s) INSERT INTO app.seat_identity (access_id, wrap_public_key, sign_public_key, private_sealed, created_at) VALUES (@s, @b, @b, @b, @now);
+                """, ("@s", seat), ("@b", Blob), ("@now", now));
+            async Task<int> JoinsAsync(Guid lesson, string token)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, $"/cogita/session/{lesson}");
+                request.Headers.Add(Cogita.SeatHeader, token);
+                using var response = await http.SendAsync(request);
+                return (int)response.StatusCode;
+            }
+            async Task<bool> ListedAsync(Guid lesson, Guid seat, World w) => (await GetAsync($"/workspace/cogita/session/{lesson}/seats", w.Leader)).Body.Contains(T(seat));
+            async Task<int> GivesAsync(Guid lesson, Guid seat, World w) => (await PostAsync($"/workspace/cogita/session/{lesson}/keys", w.Leader, new { byRoleId = T(w.Admins.Id), keys = new[] { new { seatId = T(seat), epoch = 1, keySealed = Sealed() } } })).Json.GetProperty("granted").GetInt32();
+            async Task<JsonElement> PlaceNowAsync(World w) => (await GetAsync($"/area/{w.Group}/entry", w.Leader)).Json.GetProperty("places")[0];
+
+            var older = await WorldAsync(new Kind("lessons"), described: false);
+            await ExecAsync("DELETE FROM app.chat WHERE id = @c;", ("@c", older.Chat));
+            var early = await PlaceOf(older.Group, now.AddDays(-2));
+            await PublishAsync(older);
+            var late = await PlaceOf(older.Group, DateTimeOffset.UtcNow);
+            var link = await LinkAsync(older, older.Member, asks: true);
+            var coming = await ComingAsync(older, null, link);
+            if ((await EnterAsync(older, null, link, coming)).Status != 200) throw new InvalidOperationException("setup: somebody enters without an account");
+            var lesson = await LessonAsync(older);
+            foreach (var seat in new[] { early.Seat, late.Seat, coming.Seat }) await ItselfAsync(seat);
+
+            check(await ListedAsync(lesson, coming.Seat, older) && await GivesAsync(lesson, coming.Seat, older) == 1, "lessons: whoever entered without an account gets the key of a live lesson");
+            check(await ListedAsync(lesson, early.Seat, older) && await GivesAsync(lesson, early.Seat, older) == 1, "lessons: … and whoever was there before the group asked anything");
+            check(!await ListedAsync(lesson, late.Seat, older) && await GivesAsync(lesson, late.Seat, older) == 0, "lessons: … not whoever only filled in a form of the group");
+            var (one, two, three) = (await JoinsAsync(lesson, coming.Token), await JoinsAsync(lesson, early.Token), await JoinsAsync(lesson, late.Token));
+            check((one, two, three) == (200, 200, 404), $"lessons: the same people join, nobody else ({one}, {two}, {three})");
+
+            /* Nobody talks in this group, and the one from before is counted all the same. */
+            var place = await PlaceNowAsync(older);
+            check(place.GetProperty("others").GetInt32() == 1 && place.GetProperty("more").GetBoolean(), $"lessons: whoever was there before is counted, also in a group without a conversation ({place})");
+
+            /* A code or a link lets anybody join: said as long as it works, and never longer. */
+            async Task SetAsync(string set) => await ExecAsync($"UPDATE app.cogita_session SET {set} WHERE id = @id;", ("@id", lesson));
+            async Task<bool> SaidAsync() => (await PlaceNowAsync(older)).GetProperty("live").GetBoolean();
+            var stampBefore = (await GetAsync($"/area/{older.Group}/entry", older.Leader)).Json.GetProperty("stamp").GetString();
+            check(!await SaidAsync(), "lessons: without a code nothing is said");
+            await SetAsync($"join_code = N'{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}', join_until = DATEADD(hour, 1, SYSDATETIMEOFFSET())");
+            check(await SaidAsync(), "lessons: with an open code the overview says that anybody who has it joins");
+            check((await GetAsync($"/area/{older.Group}/entry", older.Leader)).Json.GetProperty("stamp").GetString() == stampBefore, "lessons: … which sends nobody back who is just answering the questions");
+            check((await PlaceNowAsync(older)).GetProperty("others").GetInt32() == 1, "lessons: … and counts nobody");
+            await SetAsync("join_until = DATEADD(minute, -1, SYSDATETIMEOFFSET())");
+            check(!await SaidAsync(), "lessons: … not once the code is over");
+            await SetAsync("join_until = NULL, join_code = NULL, join_sha256 = 0x01");
+            check(await SaidAsync(), "lessons: … also for a link");
+            await SetAsync("state = N'closed'");
+            check(!await SaidAsync(), "lessons: … not when the lesson is closed");
+        }
+
+        /* -- An earlier state of the script ------------------------------------------------------------------------- */
+
+        /// <summary>
+        /// Where an earlier state of 0170 was applied, the columns that came last are missing: entering is switched off then and nothing fails, and the
+        /// script run once more adds them.
+        /// </summary>
+        private async Task OlderScriptAsync()
+        {
+            await using var c = await OpenAsync();
+            await using var tx = (SqlTransaction)await c.BeginTransactionAsync();
+            async Task RunAsync(string sql) { await using var cmd = new SqlCommand(sql, c, tx) { CommandTimeout = 60 }; await cmd.ExecuteNonQueryAsync(); }
+            async Task<bool> OnAsync() { Schema.ForgetEntries(); return await Schema.EntriesAsync(c, default, tx); }
+            try
+            {
+                var file = typeof(Entry).Assembly.GetManifestResourceNames().Single(n => n.EndsWith("0170_rules_agreements_entry.sql", StringComparison.Ordinal));
+                using var reader = new StreamReader(typeof(Entry).Assembly.GetManifestResourceStream(file)!);
+                var script = await reader.ReadToEndAsync();
+                var block = script[script.IndexOf("IF OBJECT_ID('app.group_entry'", StringComparison.Ordinal)..script.IndexOf("END OF BLOCK \"GROUP RULES\"", StringComparison.Ordinal)];
+                var steps = System.Text.RegularExpressions.Regex.Split(block, @"^\s*GO\s*$", System.Text.RegularExpressions.RegexOptions.Multiline)[..^1];
+                check(await OnAsync(), "older script: here everything is there");
+                foreach (var table in new[] { "group_person", "group_through" })
+                {
+                    await RunAsync($"ALTER TABLE app.{table} DROP COLUMN told_controller;");
+                    check(!await OnAsync(), $"older script: without the last column of {table} it is switched off");
+                    foreach (var step in steps) await RunAsync(step);
+                    check(await OnAsync(), $"older script: the script once more adds it to {table}");
+                }
+            }
+            finally
+            {
+                await tx.RollbackAsync();
+                Schema.ForgetEntries();
+                await Schema.EntriesAsync(c, default);
+            }
         }
 
         /* -- Everything that changed is told ----------------------------------------------------------------------- */

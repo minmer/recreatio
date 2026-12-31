@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using Api;
 using Microsoft.Data.SqlClient;
@@ -73,57 +74,153 @@ internal static partial class GroupEnterChecks
             check(real.Status == 404 && real.Body == made.Body, $"groups: back: an outsider cannot tell an entry from none ({real}, {made})");
         }
 
-        /// <summary>The role of a group got more in the large one, afterwards. The group leaves all the same, and that ends with it.</summary>
+        /// <summary>
+        /// The role of a group got more in the large one, afterwards. The group leaves all the same, and keeps every other role it has: only a right in
+        /// the large group ends, and only of a role nobody else has. <c>More</c> and <c>Stays</c>: what both sides read before. <c>Own</c>: the other
+        /// role, <c>Led</c>: another group that only this role leads.
+        /// </summary>
         private async Task WithMoreAsync()
         {
-            foreach (var (what, give) in new (string, Func<Large, Small, Task>)[]
+            async Task<(Key Role, World Led)> BothAsync(Large l, string right)
             {
-                ("the right to change something", async (l, s) => { if ((await GrantAsync(l.W, s.W.Admins.Id, "write")).Status != 200) throw new InvalidOperationException("setup: a right"); }),
-                ("the right to lead", async (l, s) => { if ((await GrantAsync(l.W, s.W.Admins.Id, "admin")).Status != 200) throw new InvalidOperationException("setup: a right"); }),
-                ("a role that helps to lead and others have", async (l, s) =>
+                var (x, v) = (await RoleAsync(), await WorldAsync(new Kind("another of theirs"), described: false));
+                await ExecAsync("UPDATE app.certificate SET revoked_at = @now WHERE scope_id = @v AND revoked_at IS NULL;", ("@now", now), ("@v", v.Group));
+                await MemberAsync(x.Id, v.Group, "admin");
+                await MemberAsync(x.Id, l.W.Group, right);
+                return (x, v);
+            }
+            async Task<Guid> OldLinkAsync(Key to, int days)
+            {
+                var (role, id) = (await RoleAsync(), Guid.NewGuid());
+                await HoldsAsync(role.Id, to.Id);
+                await ExecAsync("""
+                    INSERT INTO app.invitation (id, role_id, token_sha256, sealed_role_key, max_uses, used_count, created_by_role_id, created_at, expires_at, edge_kind, capability, purpose)
+                    VALUES (@id, @l, @tok, @b, 5, 0, @l, @now, DATEADD(day, @days, @now), N'holds', N'read', N'area-link');
+                    """, ("@id", id), ("@l", role.Id), ("@tok", RandomNumberGenerator.GetBytes(32)), ("@b", Blob), ("@now", now), ("@days", days));
+                return role.Id;
+            }
+
+            var gives = new (string What, bool Everyway, bool More, bool Stays, Func<Large, Small, Task<(Key? Own, World? Led)>> Give)[]
+            {
+                ("the right to change something", true, true, false, async (l, s) => (await GrantAsync(l.W, s.W.Admins.Id, "write")).Status == 200 ? (null, null) : throw new InvalidOperationException("setup: a right")),
+                ("the right to lead", false, true, false, async (l, s) => (await GrantAsync(l.W, s.W.Admins.Id, "admin")).Status == 200 ? (null, null) : throw new InvalidOperationException("setup: a right")),
+                ("a role that helps to lead and others have", true, false, true, async (l, s) =>
                 {
                     var helpers = await RoleAsync();
                     await MemberAsync(helpers.Id, l.W.Group, "write");
                     await HoldsAsync(l.W.Leader.Person.Id, helpers.Id);
                     await HoldsAsync(s.W.Admins.Id, helpers.Id);
+                    return (helpers, null);
                 }),
-                ("a role that nobody else has", async (l, s) =>
+                ("a role that nobody else has and that leads another group", true, true, false, async (l, s) =>
                 {
-                    var alone = await RoleAsync();
-                    await MemberAsync(alone.Id, l.W.Group, "write");
-                    await HoldsAsync(s.W.Admins.Id, alone.Id);
+                    var (x, v) = await BothAsync(l, "write");
+                    await HoldsAsync(s.W.Admins.Id, x.Id);
+                    await OldLinkAsync(x, -1);
+                    return (x, v);
                 }),
-                ("a role that opens another group as well", async (l, s) =>
+                ("a role that others have and that leads another group", true, false, true, async (l, s) =>
                 {
-                    var (wide, elsewhere) = (await RoleAsync(), await WorldAsync(new Kind("elsewhere"), described: false));
-                    await MemberAsync(wide.Id, l.W.Group, "read");
-                    await MemberAsync(wide.Id, elsewhere.Group, "read");
-                    await HoldsAsync(l.W.Leader.Person.Id, wide.Id);
-                    await HoldsAsync(s.W.Admins.Id, wide.Id);
+                    var (x, v) = await BothAsync(l, "read");
+                    await HoldsAsync(s.W.Admins.Id, x.Id);
+                    await HoldsAsync(l.W.Leader.Person.Id, x.Id);
+                    return (x, v);
+                }),
+                ("a role that a valid link gives", false, false, true, async (l, s) =>
+                {
+                    var (x, v) = await BothAsync(l, "read");
+                    await HoldsAsync(s.W.Admins.Id, x.Id);
+                    await OldLinkAsync(x, 5);
+                    return (x, v);
+                }),
+                ("a role that a personal link has", false, false, true, async (l, s) =>
+                {
+                    var (x, v) = await BothAsync(l, "read");
+                    await HoldsAsync(s.W.Admins.Id, x.Id);
+                    await ExecAsync("INSERT INTO app.access_role (access_id, role_id, module_id, key_sealed, granted_at, sealed_at, sealed_by_role_id) VALUES (@s, @r, NULL, @b, @now, @now, @r);",
+                        ("@s", await PlaceAsync(v.Group)), ("@r", x.Id), ("@b", Blob), ("@now", now));
+                    return (x, v);
+                }),
+                ("a role the description names", false, false, true, async (l, s) =>
+                {
+                    await ExecAsync("UPDATE app.role_edge SET revoked_at = @now WHERE to_role_id = @r;", ("@now", now), ("@r", l.W.Member.Id));
+                    await HoldsAsync(s.W.Admins.Id, l.W.Member.Id);
+                    return (l.W.Member, null);
                 })
-            })
-            foreach (var (way, end) in new (string, Func<Large, Small, Guid, Task<Reply>>)[]
+            };
+            var ways = new (string Way, Func<Large, Small, Guid, Task<Reply>> End)[]
             {
                 ("it leaves", (l, s, e) => PostAsync($"/area/{l.W.Group}/entry/leave", s.W.Leader, new { registrationId = T(e) })),
                 ("it is put aside", (l, _, e) => PostAsync($"/workspace/registration/{e}/hide", l.W.Leader, new { hidden = true })),
-                ("its answers are deleted", (l, _, e) => PostAsync($"/workspace/registration/{e}/remove", l.W.Leader, new { }))
-            })
+                ("its answers are deleted", (l, _, e) => PostAsync($"/workspace/registration/{e}/remove", l.W.Leader, new { })),
+                ("its right to lead the small group ran out", async (_, s, _) =>
+                {
+                    await ExecAsync("UPDATE app.certificate SET expires_at = DATEADD(minute, -1, SYSDATETIMEOFFSET()) WHERE scope_id = @g AND subject_role_id = @r;", ("@g", s.W.Group), ("@r", s.W.Admins.Id));
+                    await using var c = await OpenAsync();
+                    await Entry.RunOutAsync(c, default);
+                    return new Reply(200, "");
+                }),
+                ("its role leads the small group no longer", (_, s, _) => PostAsync($"/workspace/area/{s.W.Group}/level", s.W.Leader, Grant(s.W.Group, s.W.Leader.Person, s.W.Admins.Id, "read", key: false)))
+            };
+            foreach (var (what, everyway, more, stays, give) in gives)
+            foreach (var (way, end) in everyway ? ways : ways[..1])
             {
                 var (l, s) = (await LargeAsync(), await SmallAsync());
                 var entry = await GoesInAsync(l, s);
                 async Task<JsonElement> OursAsync() => (await GetAsync($"/workspace/area/{s.W.Group}/going", s.W.Leader)).Json.GetProperty("going")[0];
-                if (way == "it leaves") check(!(await OursAsync()).GetProperty("more").GetBoolean(), "groups: more: a group that only takes part has nothing more there");
-                await give(l, s);
+                async Task<JsonElement> TheirsAsync() => (await GetAsync($"/workspace/area/{l.W.Group}/entry/people", l.W.Leader)).Json;
+                Task<int> ReadersAsync() => PeopleOfAsync(l.W);
+                static bool Says(JsonElement e, bool more, bool stays) => e.GetProperty("more").GetBoolean() == more && e.GetProperty("stays").GetBoolean() == stays;
+                var it = $"groups: more: {what}: {way}";
+                if (way == "it leaves" && what == gives[0].What) check(Says(await OursAsync(), false, false) && Says((await TheirsAsync()).GetProperty("people")[0], false, false), "groups: more: a group that only takes part has nothing more there");
+                var (own, led) = await give(l, s);
                 if ((await SendsAsync(l, s, entry, s.One)).Status != 200) throw new InvalidOperationException("setup: a member sends");
-                if (way == "it leaves") check((await OursAsync()).GetProperty("more").GetBoolean(), $"groups: more: {what}: whoever leads the group reads before it leaves that this ends too");
-                if (way == "it leaves" && what != "a role that opens another group as well")
-                    check((await GetAsync($"/workspace/area/{l.W.Group}/entry/people", l.W.Leader)).Json.GetProperty("people")[0].GetProperty("more").GetBoolean(), $"groups: more: {what}: … and so does whoever would take it out");
+                if (way == "it leaves")
+                {
+                    check(Says(await OursAsync(), more, stays), $"{it}: whoever leads the group reads before what ends and what stays ({await OursAsync()})");
+                    check(Says((await TheirsAsync()).GetProperty("people")[0], more, stays), $"{it}: … and so does whoever would take it out");
+                }
                 /* One of them leads the large group for themselves: that is theirs. */
                 await MemberAsync(s.Second.Person.Id, l.W.Group, "write");
+                await ExecAsync("INSERT INTO app.area_member_name (area_id, role_id, name_sealed, epoch, set_by_role_id, updated_at) VALUES (@g, @r, @b, 1, @r, @now), (@g, @s, @b, 1, @s, @now);", ("@g", l.W.Group), ("@r", s.W.Leader.Person.Id), ("@s", s.Second.Person.Id), ("@b", Blob), ("@now", now));
+                Task<int> HeldAsync() => CountAsync("""
+                    SELECT COUNT(*) FROM app.role_edge e JOIN app.key_grant g ON g.role_id = e.from_role_id AND g.key_ref = e.to_role_id AND g.key_kind = N'role' AND g.destroyed_at IS NULL
+                     WHERE e.from_role_id = @r AND e.revoked_at IS NULL AND NOT EXISTS (SELECT 1 FROM app.invitation i JOIN app.invitation_redemption d ON d.invitation_id = i.id WHERE i.role_id = e.to_role_id AND d.role_id = @r);
+                    """, ("@r", s.W.Admins.Id));
+                var (held, readers) = (await HeldAsync(), await ReadersAsync());
+
                 var reply = await end(l, s, entry);
-                check(reply.Status == 200 && !await LiveAsync(entry) && await LiveThroughAsync(entry) == 0 && !await ReadsAsync(s.W.Leader, l.W.Group), $"groups: more: {what}: {way}, and all of it is over ({reply})");
-                check(await ReadsAsync(s.Second, l.W.Group) && await ReadsAsync(l.W.Leader, l.W.Group) && await ReadsAsync(s.W.Leader, s.W.Group), $"groups: more: {what}: {way}: whoever has a right there alone keeps it, and so does everybody else");
+                check(reply.Status == 200 && !await LiveAsync(entry) && await LiveThroughAsync(entry) == 0, $"{it}: it is over ({reply})");
+                check(await HeldAsync() == held && held == (own is null ? 0 : 1), $"{it}: no other role is taken away ({held})");
+                check(await ReadsAsync(s.W.Leader, l.W.Group) == stays, $"{it}: {(stays ? "they still read the large group by the role others have too" : "they do not read the large group any more")}");
+                check(await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE subject_role_id = @r AND scope_id = @g AND revoked_at IS NULL;", ("@r", own?.Id ?? s.W.Admins.Id), ("@g", l.W.Group)) == (stays ? 1 : 0), $"{it}: … and that right is {(stays ? "left to its administrators" : "ended")}");
+                if (led is not null)
+                {
+                    await using var c = await OpenAsync();
+                    await using var tx = (SqlTransaction)await c.BeginTransactionAsync();
+                    var leading = await Area.LeadingAsync(c, tx, led.Group, DateTimeOffset.UtcNow, default);
+                    check(leading.GetValueOrDefault(own!.Id) && await ReadsAsync(s.W.Leader, led.Group) && await ReadsAsync(s.Second, led.Group), $"{it}: the other group keeps those who lead it, all of them");
+                }
+                check(await ReadsAsync(s.Second, l.W.Group) && await ReadsAsync(l.W.Leader, l.W.Group) && (way == "its right to lead the small group ran out" || await ReadsAsync(s.W.Leader, s.W.Group)), $"{it}: whoever has a right there alone keeps it, and so does everybody else");
+                check(await CountAsync("SELECT COUNT(*) FROM app.area_member_name WHERE area_id = @g AND role_id = @r;", ("@g", l.W.Group), ("@r", s.W.Leader.Person.Id)) == 0
+                    && await CountAsync("SELECT COUNT(*) FROM app.area_member_name WHERE area_id = @g AND role_id = @r;", ("@g", l.W.Group), ("@r", s.Second.Person.Id)) == 1, $"{it}: the names they put down there are gone, not of whoever is there alone");
+                check(await ReadersAsync() == readers - (stays ? 0 : 1), $"{it}: the overview counts whoever still reads ({readers}, {await ReadersAsync()})");
+
+                /* Afterwards, on both sides. */
+                var left = (await TheirsAsync()).GetProperty("through").GetProperty("left").EnumerateArray().ToList();
+                if (way != "its answers are deleted") check(left.Count == 1 && left[0].GetProperty("stays").GetBoolean() == stays, $"{it}: the large group reads whether they still read it ({left.Count})");
+                if (!way.StartsWith("its right", StringComparison.Ordinal) && way != "its answers are deleted")
+                    check((await OursAsync()).GetProperty("endedAt").ValueKind == JsonValueKind.String && (await OursAsync()).GetProperty("stays").GetBoolean() == stays, $"{it}: … and the small one ({await OursAsync()})");
             }
+
+            /* The link they came by opens another group as well: then it is a role like any other. */
+            var (wide, group) = (await LargeAsync(), await SmallAsync());
+            var elsewhere = await WorldAsync(new Kind("elsewhere"), described: false);
+            var both = await LinkAsync(wide.W, wide.W.Member, asks: true);
+            await MemberAsync(both.Role.Id, elsewhere.Group, "read");
+            var came = await GroupEntersAsync(wide, group, both);
+            check(came.Status == 200 && (await PostAsync($"/area/{wide.W.Group}/entry/leave", group.W.Leader, new { registrationId = came.Json.GetProperty("registrationId").GetString() })).Status == 200
+                && await ReadsAsync(group.W.Leader, elsewhere.Group), $"groups: more: the link they came by opens another group as well: that stays open ({came})");
 
             /* Nobody else would lead the large group: then it stays, and says why. */
             var (big, small) = (await LargeAsync(), await SmallAsync());
@@ -141,6 +238,13 @@ internal static partial class GroupEnterChecks
                 await RefusedAsync($"groups: more: a role that has the right {right} there already brings no group in", () => GroupEntersAsync(l, s, link), "leadsBoth");
                 await RefusedAsync($"groups: more: … nor by asking ({right})", () => GroupEntersAsync(l, s), "leadsBoth");
             }
+        }
+
+        /// <summary>How many people the overview of a group names.</summary>
+        private async Task<int> PeopleOfAsync(World w)
+        {
+            await using var c = await OpenAsync();
+            return (await Entry.SeenAsync(c, w.Group, await Entry.PartsAsync(c, w.Group, default), DateTimeOffset.UtcNow, default))[0].People;
         }
 
         /// <summary>The name a leader put down in the large group goes when they do not reach it any more; the names of others stay.</summary>

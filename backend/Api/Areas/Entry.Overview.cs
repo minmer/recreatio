@@ -28,6 +28,8 @@ namespace Api;
 ///   ai              an assistant of somebody reads collections of this group
 ///   classes         people who only learn: a class of theirs was given the key of this group for one of its worlds, before the group asked
 ///                   anything (Library.OrbisGate.cs). The service hands them that world and nothing else, but they do hold the key: always said
+///   live            a live lesson runs, and whoever has its link or code joins it without being asked anything. They see that lesson and
+///                   nothing else, so they are not counted; it is said as long as the code works
 /// </code>
 ///
 /// <para>
@@ -46,7 +48,7 @@ namespace Api;
 public static partial class Entry
 {
     /// <summary>Who can open one group or part.</summary>
-    internal sealed record Seen(Guid AreaId, int Administrators, int Leaders, int Members, int Others, int Links, bool Everybody, bool Ai, int Classes = 0, bool KeyAlone = false)
+    internal sealed record Seen(Guid AreaId, int Administrators, int Leaders, int Members, int Others, int Links, bool Everybody, bool Ai, int Classes = 0, bool KeyAlone = false, bool Live = false)
     {
         internal int People => Administrators + Leaders + Members + Others;
     }
@@ -115,15 +117,17 @@ public static partial class Entry
                 UNION
                 SELECT g.area_id, N'r', g.access_id FROM app.access_grant g WHERE g.area_id IN ({areas})
                 UNION
-                /* c: only the conversation of the group. By a form tied to it, or because their own data lie in the group since before. */
+                /*
+                 * c: a part of what is here, without the key of the group. By a form tied to its conversation; or because their own data lie in the
+                 * group since before: its conversation, its live lessons with their keys, its sealed pages. So also where nobody talks.
+                 */
                 SELECT c.area_id, N'c', g.access_id
                   FROM app.chat c JOIN app.audience_form f ON f.subject_kind = N'chat' AND f.subject_id = c.id
                   JOIN app.registration g ON g.part_id = f.module_id AND g.access_id IS NOT NULL AND g.withdrawn_at IS NULL AND g.is_hidden = 0
                  WHERE c.kind IN (N'area', N'channel') AND c.area_id IN ({areas})
                 UNION
                 SELECT h.area_id, N'c', h.id FROM app.access h
-                 WHERE h.area_id IN ({areas}) AND {Audience.AtHome("h", "h.area_id")}
-                   AND EXISTS (SELECT 1 FROM app.chat c WHERE c.area_id = h.area_id AND c.kind IN (N'area', N'channel'))) x
+                 WHERE h.area_id IN ({areas}) AND {Audience.AtHome("h", "h.area_id")}) x
           JOIN app.access s ON s.id = x.access_id
          WHERE {Audience.LiveSeat("s")};
 
@@ -158,7 +162,8 @@ public static partial class Entry
         SELECT a.id,
                CASE WHEN a.public_level <> N'none' OR EXISTS (SELECT 1 FROM app.area_epoch ep WHERE ep.area_id = a.id AND ep.key_public IS NOT NULL) THEN 1 ELSE 0 END,
                CASE WHEN EXISTS (SELECT 1 FROM app.ai_access x WHERE x.area_id = a.id AND x.key_wrapped IS NOT NULL AND x.expires_at > @now) THEN 1 ELSE 0 END,
-               CASE WHEN EXISTS (SELECT 1 FROM #up u WHERE u.area_id = a.id AND u.mark = N'k') THEN 1 ELSE 0 END
+               CASE WHEN EXISTS (SELECT 1 FROM #up u WHERE u.area_id = a.id AND u.mark = N'k') THEN 1 ELSE 0 END,
+               CASE WHEN EXISTS (SELECT 1 FROM app.cogita_session se WHERE se.area_id = a.id AND {Cogita.JoinableSql("se")}) THEN 1 ELSE 0 END
           FROM app.area a WHERE a.id IN ({areas});
 
         DROP TABLE #hold; DROP TABLE #place; DROP TABLE #up; DROP TABLE #entry;
@@ -186,7 +191,7 @@ public static partial class Entry
         var places = new List<(Guid Area, char Mark, Guid Access)>();
         var holders = new List<(Guid Access, Guid Who)>();
         var links = new Dictionary<Guid, int>();
-        var flags = new Dictionary<Guid, (bool Everybody, bool Ai, bool KeyAlone)>();
+        var flags = new Dictionary<Guid, (bool Everybody, bool Ai, bool KeyAlone, bool Live)>();
         await using (var reader = await cmd.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct)) up.Add((reader.GetGuid(0), reader.GetString(1)[0], reader.GetGuid(2)));
@@ -197,7 +202,7 @@ public static partial class Entry
             await reader.NextResultAsync(ct);
             while (await reader.ReadAsync(ct)) links[reader.GetGuid(0)] = reader.GetInt32(1);
             await reader.NextResultAsync(ct);
-            while (await reader.ReadAsync(ct)) flags[reader.GetGuid(0)] = (reader.GetInt32(1) == 1, reader.GetInt32(2) == 1, reader.GetInt32(3) == 1);
+            while (await reader.ReadAsync(ct)) flags[reader.GetGuid(0)] = (reader.GetInt32(1) == 1, reader.GetInt32(2) == 1, reader.GetInt32(3) == 1, reader.GetInt32(4) == 1);
         }
 
         /* A personal link that belongs to nobody known is a human being of its own. */
@@ -214,7 +219,7 @@ public static partial class Entry
         return areas.Select(area =>
         {
             int administrators = 0, leaders = 0, members = 0, others = 0;
-            /* Whoever reads only the conversation does not belong to the group: one of the others. */
+            /* Whoever reads only the conversation or the lessons does not belong to the group: one of the others. */
             foreach (var who in Of(area, 'r').Union(Of(area, 'c')))
             {
                 if (admins.Contains(who)) administrators++;
@@ -222,10 +227,10 @@ public static partial class Entry
                 else if (reads.Contains(who)) members++;
                 else others++;
             }
-            var (everybody, ai, alone) = flags.GetValueOrDefault(area);
+            var (everybody, ai, alone, live) = flags.GetValueOrDefault(area);
             /* Whoever reads here anyway is counted as that. */
             var classes = Of(area, 'k').Except(Of(area, 'r')).Count();
-            return new Seen(area, administrators, leaders, members, others, links.GetValueOrDefault(area), everybody, ai, classes, alone);
+            return new Seen(area, administrators, leaders, members, others, links.GetValueOrDefault(area), everybody, ai, classes, alone, live);
         }).ToList();
     }
 
@@ -245,7 +250,7 @@ public static partial class Entry
             var key = i == 0 ? "group" : keys.GetValueOrDefault(s.AreaId) ?? "extra";
             var (outside, wide, more) = (s.Others > 0, WideOf(s, key), MoreOf(s, key));
             return numbers
-                ? new { key, more, administrators = s.Administrators, leaders = s.Leaders, members = s.Members, others = s.Others, links = s.Links, outside, wide, everybody = s.Everybody, ai = s.Ai, classes = s.KeyAlone ? s.Classes : (int?)null }
+                ? new { key, more, administrators = s.Administrators, leaders = s.Leaders, members = s.Members, others = s.Others, links = s.Links, outside, wide, everybody = s.Everybody, ai = s.Ai, classes = s.KeyAlone ? s.Classes : (int?)null, live = s.Live }
                 : (object)new { key, more };
         }).ToList();
 

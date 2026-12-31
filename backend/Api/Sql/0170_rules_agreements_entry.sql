@@ -266,6 +266,10 @@ GO
 IF COL_LENGTH('app.group_person', 'group_id') IS NULL
     ALTER TABLE app.group_person ADD group_id uniqueidentifier NULL;
 GO
+/* A table made by an earlier state of this file has everything but what came last. */
+IF COL_LENGTH('app.group_person', 'told_controller') IS NULL
+    ALTER TABLE app.group_person ADD told_controller nvarchar(60) NULL;
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_group_person_group' AND object_id = OBJECT_ID('app.group_person'))
     CREATE INDEX ix_group_person_group ON app.group_person (group_id) WHERE group_id IS NOT NULL;
 GO
@@ -284,6 +288,9 @@ IF OBJECT_ID('app.group_through', 'U') IS NULL
         at              datetimeoffset(7) NOT NULL,
         CONSTRAINT pk_group_through PRIMARY KEY (through_id, member_id)
     );
+GO
+IF COL_LENGTH('app.group_through', 'told_controller') IS NULL
+    ALTER TABLE app.group_through ADD told_controller nvarchar(60) NULL;
 GO
 
 /* ============================================= END OF BLOCK "GROUP RULES" ============================================= */

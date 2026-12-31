@@ -92,6 +92,16 @@ public static class Audience
         """);
 
     /// <summary>
+    /// SQL: the live lessons of the group are for this place: its own data lie there (<see cref="AtHome"/>), or it reads the group, by a role or by
+    /// its key. Whoever entered a described group without an account is one of these: their data lie in the part for the administrators.
+    /// </summary>
+    internal static string JoinsIn(string seat, string area) => $"""
+        ({AtHome(seat, area)}
+         OR EXISTS (SELECT 1 FROM app.access_grant jg WHERE jg.access_id = {seat}.id AND jg.area_id = {area})
+         OR EXISTS (SELECT 1 FROM app.access_role_area jr WHERE jr.access_id = {seat}.id AND jr.area_id = {area}))
+        """;
+
+    /// <summary>
     /// SEINE MENSCHEN — ob der Platz <paramref name="seat"/> (ein Alias auf
     /// app.access) zu den Menschen eines Dings gehört: als SQL über die
     /// Ausdrücke für dessen Kennung und Bereich. Ob der Platz lebt, fragt der

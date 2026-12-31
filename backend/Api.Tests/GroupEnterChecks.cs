@@ -443,8 +443,9 @@ internal static partial class GroupEnterChecks
             await using (var c = await OpenAsync())
                 if (!await Schema.EntriesAsync(c, default)) { check(true, "entering: before 0170 there is nothing to enter"); return; }
             await StartAsync();
-            /* CHECKS_ONLY=groups: only a whole group that enters another one (GroupEnterChecks.Groups.cs). */
+            /* CHECKS_ONLY=groups: only a whole group that enters another one (GroupEnterChecks.Groups.cs); kept: only GroupEnterChecks.Kept.cs. */
             if (Environment.GetEnvironmentVariable("CHECKS_ONLY") == "groups") { await GroupsAsync(); return; }
+            if (Environment.GetEnvironmentVariable("CHECKS_ONLY") == "kept") { await KeptAsync(); return; }
             await DoorsAsync();
             await TwoMovesAsync();
             await AtTheSameMomentAsync();

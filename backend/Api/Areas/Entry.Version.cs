@@ -346,24 +346,47 @@ public static partial class Entry
         return null;
     }
 
-    /// <summary>Few enough letters are different for it to be a correction: three, or a quarter of the text, at most twelve.</summary>
+    /// <summary>
+    /// Is this the same question, only spelled better? As many words as before, and each word that is different has four letters or more, before and
+    /// now, and at most two of them are different. No number changes, and no word that turns a sentence round or limits it. An answer somebody gave
+    /// stands under the new words, so everything else is a new question. The same rule as the browser (`description.ts`).
+    /// </summary>
     internal static bool Correction(string before, string now)
     {
-        var most = Math.Clamp(Math.Min(before.Length, now.Length) / 4, 3, 12);
-        if (Math.Abs(before.Length - now.Length) > most) return false;
+        var (old, words) = (WordsOf(before), WordsOf(now));
+        if (old.Count != words.Count || !old.SelectMany(w => w.Where(char.IsDigit)).SequenceEqual(words.SelectMany(w => w.Where(char.IsDigit)))) return false;
+        return old.Zip(words).All(w => w.First == w.Second
+            || (w.First.Count(char.IsLetter) >= 4 && w.Second.Count(char.IsLetter) >= 4 && !Turns(w.First) && !Turns(w.Second)
+                && w.First != "un" + w.Second && w.Second != "un" + w.First && Different(w.First, w.Second) <= 2));
+    }
+
+    /// <summary>The words without the marks between and in them, in small letters: a comma, an apostrophe or a capital letter more says nothing else.</summary>
+    private static List<string> WordsOf(string text) =>
+        [.. text.Normalize(System.Text.NormalizationForm.FormC).ToLowerInvariant().Split([' ', '\t', '\r', '\n', '\u00a0', '/', '-', '\u2013', '\u2014'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => new string([.. w.Where(char.IsLetterOrDigit)])).Where(w => w.Length > 0)];
+
+    /// <summary>Words that turn a sentence round or limit it, in the languages of the app. The browser has the same list.</summary>
+    private static readonly HashSet<string> Turning = new(StringComparer.Ordinal)
+    {
+        "nicht", "nichts", "nie", "niemals", "niemand", "nirgends", "nein", "ohne", "nur", "weder", "noch", "außer", "ausser", "höchstens", "mindestens", "allein", "alleine", "bloß", "bloss", "kaum",
+        "not", "no", "never", "none", "nobody", "nothing", "neither", "nor", "cannot", "without", "only", "except", "unless", "alone", "most", "least", "hardly",
+        "dont", "doesnt", "didnt", "cant", "couldnt", "wont", "wouldnt", "isnt", "arent", "wasnt", "werent", "hasnt", "havent", "hadnt", "mustnt", "shouldnt", "neednt",
+        "nigdy", "nikt", "nic", "niczego", "żaden", "żadna", "żadne", "żadnych", "żadnego", "żadnej", "ani", "bez", "brak", "tylko", "jedynie", "wyłącznie", "oprócz", "poza", "chyba", "sam", "sama", "samo", "sami", "same", "samodzielnie", "najwyżej", "najmniej"
+    };
+
+    private static bool Turns(string word) => Turning.Contains(word) || word.StartsWith("kein", StringComparison.Ordinal);
+
+    /// <summary>How many letters have to be put in, left out or changed.</summary>
+    private static int Different(string before, string now)
+    {
         var row = Enumerable.Range(0, now.Length + 1).ToArray();
         for (var i = 1; i <= before.Length; i++)
         {
-            var (corner, least) = (row[0], row[0] = i);
+            var (corner, _) = (row[0], row[0] = i);
             for (var j = 1; j <= now.Length; j++)
-            {
-                var here = Math.Min(Math.Min(row[j], row[j - 1]) + 1, corner + (before[i - 1] == now[j - 1] ? 0 : 1));
-                (corner, row[j]) = (row[j], here);
-                least = Math.Min(least, here);
-            }
-            if (least > most) return false;
+                (corner, row[j]) = (row[j], Math.Min(Math.Min(row[j], row[j - 1]) + 1, corner + (before[i - 1] == now[j - 1] ? 0 : 1)));
         }
-        return row[now.Length] <= most;
+        return row[now.Length];
     }
 
     /// <summary>

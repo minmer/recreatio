@@ -249,7 +249,8 @@ internal static class Schema
     private static volatile bool entries;
 
     /// <summary>
-    /// 0170, block "GROUP RULES" — may a group describe how one enters it? All seven tables and the columns, or nothing. A no is not
+    /// 0170, block "GROUP RULES" — may a group describe how one enters it? All seven tables and the columns that came last, or nothing: with
+    /// an earlier state of the script it is switched off, and no query fails on a column that is not there. A no is not
     /// kept (as with the review log), so every group stays as it was until the migration has run, and it works right after it.
     /// </summary>
     internal static async Task<bool> EntriesAsync(SqlConnection connection, CancellationToken ct, SqlTransaction? tx = null)
@@ -264,12 +265,17 @@ internal static class Schema
                          AND OBJECT_ID(N'app.group_cleared', N'U') IS NOT NULL
                          AND OBJECT_ID(N'app.group_through', N'U') IS NOT NULL
                          AND COL_LENGTH(N'app.group_person', N'group_id') IS NOT NULL
+                         AND COL_LENGTH(N'app.group_person', N'told_controller') IS NOT NULL
+                         AND COL_LENGTH(N'app.group_through', N'told_controller') IS NOT NULL
                          AND COL_LENGTH(N'app.invitation', N'asks_at') IS NOT NULL
                         THEN 1 ELSE 0 END;
             """, connection, tx);
         if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) entries = true;
         return entries;
     }
+
+    /// <summary>For the checks: ask the catalogue again.</summary>
+    internal static void ForgetEntries() => entries = false;
 
     /// <summary>What <see cref="EntriesAsync(SqlConnection, CancellationToken, SqlTransaction?)"/> said last, for the words of a query (<c>Audience.AtHome</c>). <c>Db.OpenAsync</c> has asked by then.</summary>
     internal static bool EntriesKnown => entries;
