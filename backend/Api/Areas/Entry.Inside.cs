@@ -314,6 +314,27 @@ public static partial class Entry
         return (null, count);
     }
 
+    /// <summary>
+    /// All answers of one entry are deleted, and what the others see of them; the entry itself goes on. Noted as deleted, so that nobody is
+    /// asked for them as if they were missing. In the transaction of the caller, behind the lock. Returns how many there were.
+    /// </summary>
+    internal static async Task<int> ClearOneAsync(SqlConnection connection, SqlTransaction tx, Guid registration, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            INSERT INTO app.group_cleared (registration_id, field_id, cleared_at)
+            SELECT v.registration_id, v.field_id, @now FROM app.registration_value v
+             WHERE v.registration_id = @id AND NOT EXISTS (SELECT 1 FROM app.group_cleared c WHERE c.registration_id = v.registration_id AND c.field_id = v.field_id);
+            DELETE n FROM app.area_member_name n JOIN app.group_person e ON e.area_id = n.area_id AND e.role_id = n.role_id WHERE e.registration_id = @id AND e.ended_at IS NULL;
+            UPDATE app.group_person SET name_sealed = NULL, shown_sealed = NULL, shown_epoch = NULL WHERE registration_id = @id;
+            DELETE FROM app.value_check WHERE registration_id = @id OR registration_id IN (SELECT id FROM app.registration WHERE base_id = @id);
+            DELETE FROM app.registration_value WHERE registration_id = @id OR registration_id IN (SELECT id FROM app.registration WHERE base_id = @id);
+            SELECT @@ROWCOUNT;
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@id", registration);
+        cmd.Parameters.AddWithValue("@now", now);
+        return (int)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
     /* -- An older group gets its parts ------------------------------------------- */
 
     public sealed record PartsRequest(IReadOnlyList<Groups.PartItem>? Parts);

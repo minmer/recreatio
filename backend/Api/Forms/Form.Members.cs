@@ -370,6 +370,11 @@ public static partial class Form
                     await new Entry.Refusal(EntryGate.Code, RoleAsks).WriteAsync(ctx);
                     return;
                 }
+                if (await EntryGate.PastQuestionsAsync(connection, null, mine.Select(r => r.Id).ToHashSet(), role, ctx.RequestAborted))
+                {
+                    await EntryGate.AdminOnly.WriteAsync(ctx);
+                    return;
+                }
             }
         }
 

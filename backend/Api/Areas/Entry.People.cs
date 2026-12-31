@@ -37,8 +37,24 @@ public static partial class Entry
             if (await cmd.ExecuteScalarAsync(ct) is not "person") return null;
         }
         return await LiveEntryAsync(connection, tx, group, role, ct) is { } entry
-            ? entry.AgreedVersion is null ? NotAgreed : null
+            ? await NameAgreedAsync(connection, group, ct, tx) is var agreed && agreed(entry.AgreedVersion) ? null : NotAgreed
             : role == byRole ? null : NotAgreed;
+    }
+
+    /// <summary>Do the others see the name of whoever says yes to this?</summary>
+    internal static bool ShowsName(Doc doc) => doc.Entries.Any(e => e.Shown && NameParts.Contains(e.Identity));
+
+    /// <summary>
+    /// Whoever said yes to version n, did they say yes to their name? Only if that text showed a part of it which the newest still shows: a yes
+    /// to "Instrument" says nothing about the name.
+    /// </summary>
+    internal static async Task<Func<int?, bool>> NameAgreedAsync(SqlConnection connection, Guid group, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        var docs = (await VersionsAsync(connection, group, ct, tx)).Select(v => (v.Version, Doc: Stored(v.Doc))).ToList();
+        if (docs.Count == 0) return _ => false;
+        var now = docs.MaxBy(d => d.Version).Doc.Entries.Where(e => e.Shown && NameParts.Contains(e.Identity)).Select(e => e.Id).ToHashSet();
+        var versions = docs.Where(d => d.Doc.Entries.Any(e => e.Shown && now.Contains(e.Id))).Select(d => d.Version).ToHashSet();
+        return version => version is { } v && versions.Contains(v);
     }
 
     /// <summary>
@@ -142,7 +158,8 @@ public static partial class Entry
     {
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
         if (await OwnAsync(connection, tx, self, group, registration, ct) is not { } entry) return Not(StatusCodes.Status404NotFound, NoGroup);
-        if (entry.AgreedVersion is null || !entry.LetIn) return Not(StatusCodes.Status409Conflict, NotAgreed.Error, NotAgreed.Code);
+        if (entry.AgreedVersion is null || !entry.LetIn || (name is not null && !(await NameAgreedAsync(connection, group, ct, tx))(entry.AgreedVersion)))
+            return Not(StatusCodes.Status409Conflict, NotAgreed.Error, NotAgreed.Code);
         if (await Names.EpochProblemAsync(connection, tx, group, epoch, person: true, ct) is { } problem) return Not(StatusCodes.Status409Conflict, problem);
         await using var cmd = new SqlCommand("""
             UPDATE app.group_person SET name_sealed = @name, shown_sealed = @shown, shown_epoch = CASE WHEN @name IS NULL AND @shown IS NULL THEN NULL ELSE @epoch END WHERE registration_id = @id;
@@ -309,13 +326,33 @@ public static partial class Entry
     internal static async Task<HashSet<Guid>> UnnamedAsync(SqlConnection connection, Guid group, CancellationToken ct)
     {
         var persons = new HashSet<Guid>();
-        if (!await Schema.EntriesAsync(connection, ct)) return persons;
-        await using var cmd = new SqlCommand(
-            "SELECT role_id FROM app.group_person WHERE area_id = @group AND ended_at IS NULL AND agreed_version IS NULL AND role_id IS NOT NULL;", connection);
-        cmd.Parameters.AddWithValue("@group", group);
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) persons.Add(reader.GetGuid(0));
+        foreach (var (who, person) in await QuietAsync(connection, group, ct))
+            if (person) persons.Add(who);
         return persons;
+    }
+
+    /// <summary>The same for the personal links of the group: neither their name nor the words on the link they came by are for the others.</summary>
+    internal static async Task<HashSet<Guid>> UnnamedPlacesAsync(SqlConnection connection, Guid group, CancellationToken ct)
+    {
+        var places = new HashSet<Guid>();
+        foreach (var (who, person) in await QuietAsync(connection, group, ct))
+            if (!person) places.Add(who);
+        return places;
+    }
+
+    private static async Task<List<(Guid Who, bool Person)>> QuietAsync(SqlConnection connection, Guid group, CancellationToken ct)
+    {
+        var rows = new List<(Guid Who, bool Person, int? Agreed)>();
+        if (!await Schema.EntriesAsync(connection, ct)) return [];
+        await using (var cmd = new SqlCommand("SELECT COALESCE(role_id, access_id), CASE WHEN role_id IS NULL THEN 0 ELSE 1 END, agreed_version FROM app.group_person WHERE area_id = @group AND ended_at IS NULL;", connection))
+        {
+            cmd.Parameters.AddWithValue("@group", group);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) rows.Add((reader.GetGuid(0), reader.GetInt32(1) == 1, reader.IsDBNull(2) ? null : reader.GetInt32(2)));
+        }
+        if (rows.Count == 0) return [];
+        var agreed = await NameAgreedAsync(connection, group, ct);
+        return rows.Where(r => !agreed(r.Agreed)).Select(r => (r.Who, r.Person)).ToList();
     }
 
     /// <summary>The same for a personal link: in which groups the others do not see its name.</summary>
@@ -323,10 +360,15 @@ public static partial class Entry
     {
         var groups = new HashSet<Guid>();
         if (!await Schema.EntriesAsync(connection, ct)) return groups;
-        await using var cmd = new SqlCommand("SELECT area_id FROM app.group_person WHERE access_id = @seat AND ended_at IS NULL AND agreed_version IS NULL;", connection);
-        cmd.Parameters.AddWithValue("@seat", seat);
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) groups.Add(reader.GetGuid(0));
+        var rows = new List<(Guid Group, int? Agreed)>();
+        await using (var cmd = new SqlCommand("SELECT area_id, agreed_version FROM app.group_person WHERE access_id = @seat AND ended_at IS NULL;", connection))
+        {
+            cmd.Parameters.AddWithValue("@seat", seat);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) rows.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetInt32(1)));
+        }
+        foreach (var (group, agreed) in rows)
+            if (!(await NameAgreedAsync(connection, group, ct))(agreed)) groups.Add(group);
         return groups;
     }
 

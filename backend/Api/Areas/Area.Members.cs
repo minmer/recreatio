@@ -563,8 +563,17 @@ public static partial class Area
             return;
         }
 
+        var leads = await MayAsync(connection, mine, id, Capability.Admin, ctx.RequestAborted);
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         var gate = await EntryGate.WatchAsync(connection, tx, id, [], ctx.RequestAborted);
+        /* 0170 — whoever may write in a group that asks is asked nothing: only an administrator lets somebody in like this. */
+        if (gate is not null && capability != Capability.Read && !leads)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await EntryGate.AdminOnly.WriteAsync(ctx);
+            return;
+        }
 
         /* 0170 — bringing somebody in is the first step of every conversation (Chat/ContactRules.cs); the area of two people as well. */
         if (await ContactRules.RefusedAsync(ctx, await ContactRules.GrantAsync(connection, tx, who.Value.AccountId, subjectId, id, ctx.RequestAborted))) return;

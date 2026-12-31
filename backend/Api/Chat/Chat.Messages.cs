@@ -130,6 +130,9 @@ public static partial class Chat
             }
         }
 
+        /* 0170 — whoever did not agree to show their name is not named by the words on their link either. */
+        var quiet = await Entry.UnnamedPlacesAsync(connection, chat.AreaId, ct);
+
         var epochs = new Dictionary<Guid, List<int>>();
         await using (var cmd = new SqlCommand(
             "SELECT access_id, epoch FROM app.chat_seat_key WHERE chat_id = @chat;", connection))
@@ -151,7 +154,7 @@ public static partial class Chat
             nameSealed = r.Sealed is null ? null : Base64Url.Encode(r.Sealed),
             nameEpoch = r.Epoch,
             areaId = Ids.ToText(r.Area),
-            via = r.Via,
+            via = quiet.Contains(r.Id) ? null : r.Via,
 
             /* `null`: er hat die Rozmowa noch nie geoeffnet — dann gibt es nichts, wofuer man verpacken koennte. */
             wrapPublicKey = r.Wrap is null ? null : Base64Url.Encode(r.Wrap),

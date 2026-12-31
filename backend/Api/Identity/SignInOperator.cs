@@ -164,6 +164,17 @@ public static class SignInOperator
     /// Die RSA-Umschläge leeren, wo die zweite Hülle daneben liegt. <c>grants</c>: <c>key_grant.sealed_blob</c>;
     /// <c>forms</c>: <c>registration_value.wrapped_key</c>. Die Hüllen der Plätze (<c>seat_key_for_intake</c>) bleiben.
     /// </summary>
+    /// <remarks>
+    /// 0170 — not where more than one role opens the answers (<c>app.intake_holder</c>, every protected part of a group): the second envelope lies
+    /// under the key of ONE role, and the others would lose what they are meant to read.
+    /// </remarks>
+    internal const string EmptyForms = """
+        UPDATE v SET wrapped_key = NULL
+          FROM app.registration_value v
+         WHERE v.office_key_sealed IS NOT NULL AND v.wrapped_key IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM app.slug_field f JOIN app.intake_holder h ON h.area_id = f.area_id WHERE f.id = v.field_id);
+        """;
+
     private static async Task EmptyAsync(HttpContext ctx, Db db, IConfiguration config, EmptyRequest body)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
@@ -176,10 +187,7 @@ public static class SignInOperator
                 WHERE sealed_held IS NOT NULL AND sealed_blob IS NOT NULL AND destroyed_at IS NULL
                   AND key_kind IN (N'role', N'role_sign', N'epoch');
                 """,
-            "forms" => """
-                UPDATE app.registration_value SET wrapped_key = NULL
-                WHERE office_key_sealed IS NOT NULL AND wrapped_key IS NOT NULL;
-                """,
+            "forms" => EmptyForms,
             _ => null
         };
         if (sql is null) { await Fail(ctx, StatusCodes.Status400BadRequest, "grants albo forms."); return; }

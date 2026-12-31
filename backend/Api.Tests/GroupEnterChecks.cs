@@ -272,17 +272,17 @@ internal static partial class GroupEnterChecks
             return w;
         }
 
-        private async Task<int> PublishAsync(World w, string purpose = "so that we can call")
+        private async Task<int> PublishAsync(World w, string purpose = "so that we can call", Guid[]? shown = null)
         {
             await using var c = await OpenAsync();
             var from = (await Entry.StateAsync(c, w.Group, default))!.Version;
             var readers = new[] { w.Admins.Id, w.Leader.Person.Id }.Select(T);
-            object Ask(Guid id, string label, Guid kept, bool required, bool shown) => new { id = T(id), label, purpose, required, kept = T(kept), shown };
+            object Ask(Guid id, string label, Guid kept, bool required) => new { id = T(id), label, purpose, required, kept = T(kept), shown = (shown ?? [w.Name]).Contains(id) };
             var doc = JsonSerializer.SerializeToElement(new
             {
                 v = 1, who = "persons", roles = new[] { w.Member.Id }.Concat(w.Kind.Parents ? [w.Parent.Id] : []).Select(T),
                 parts = new[] { new { areaId = T(w.Person), part = "person", key = "person", readers }, new { areaId = T(w.Leaders), part = "leaders", key = "leaders", readers } },
-                entries = new[] { Ask(w.Name, "First name and surname", w.Leaders, true, true), Ask(w.Birth, "Birthday", w.Person, true, false), Ask(w.Food, "Food", w.Leaders, false, false) }
+                entries = new[] { Ask(w.Name, "First name and surname", w.Leaders, true), Ask(w.Birth, "Birthday", w.Person, true), Ask(w.Food, "Food", w.Leaders, false) }
             });
             var done = await Entry.PublishOfAsync(c, w.Leader.Account, w.Group, new Entry.PublishRequest(from, doc), default);
             if (done.Error is not null) throw new InvalidOperationException($"setup: publishing: {done.Error}");
@@ -972,7 +972,7 @@ internal static partial class GroupEnterChecks
             await RefusedAsync("stopped: in the name of somebody else's person", () => EnterAsync(w, a, link, stranger), null, 403);
             var elsewhere = await WorldAsync(Kinds[0]);
             var foreign = await ComingAsync(w, a, await LinkAsync(elsewhere, elsewhere.Member, asks: true), version: 1, stamped: "x");
-            await RefusedAsync("stopped: with the link of another group", () => EnterAsync(w, a, null, foreign), null, 403);
+            await RefusedAsync("stopped: with the link of another group", () => EnterAsync(w, a, null, foreign), null, 404);
             var bare = await ComingAsync(w, a, version: 1, stamped: "x");
             await RefusedAsync("stopped: at a group that takes no requests there is no such group", () => EnterAsync(w, a, null, bare), null, 404);
 

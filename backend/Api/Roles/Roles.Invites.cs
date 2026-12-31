@@ -138,6 +138,14 @@ public static partial class Roles
             return;
         }
 
+        /* 0170 — a link that leads in a group that asks lets people in without the questions: that is for its administrators. */
+        if (await EntryGate.PastQuestionsAsync(connection, scope.Tx, led, roleId, ctx.RequestAborted))
+        {
+            await scope.Tx.RollbackAsync(ctx.RequestAborted);
+            await EntryGate.AdminOnly.WriteAsync(ctx);
+            return;
+        }
+
         var creator = CreatorOf(roleId, edges, led, person.Value);
 
         try
@@ -316,6 +324,10 @@ public static partial class Roles
         }
 
         var asking = await Entry.LinksThatAskAsync(connection, rows.Select(r => r.Id).ToList(), ctx.RequestAborted);
+        /* 0170 — which of the links still open a group that asks by now: all of them in one go. */
+        var alive = rows.Where(r => r.Revoked is null && r.Expires > DateTimeOffset.UtcNow && !asking.Contains(r.Id)).Select(r => r.Role).ToList();
+        var could = await EntryGate.AskingAsync(connection, null, alive, soon: false, ctx.RequestAborted);
+
         var invites = new List<object>();
         foreach (var row in rows)
         {
@@ -356,8 +368,7 @@ public static partial class Roles
                 redeemed,
                 /* 0170: true: the questions of the group come first. false: it could ask, but was sent out before and still opens the group at once. */
                 asks = asking.Contains(row.Id) ? true
-                    : row.Revoked is null && row.Expires > DateTimeOffset.UtcNow
-                        && (await EntryGate.AskingAsync(connection, null, row.Role, soon: false, ctx.RequestAborted)).Count == 1 ? false : (bool?)null
+                    : row.Revoked is null && row.Expires > DateTimeOffset.UtcNow && could.GetValueOrDefault(row.Role) is { Count: 1 } ? false : (bool?)null
             });
         }
 
@@ -637,6 +648,24 @@ public static partial class Roles
     internal sealed record Redeemed(int Status, string? Error, Guid Id = default, Guid Role = default, string EdgeKind = HoldsEdge, string Capability = "read",
         ContactRules.Standing Rule = default);
 
+    private static string? EndedWords(string? state) => state switch
+    {
+        null => null,
+        "revoked" => "Ten link został wycofany.",
+        "expired" => "Ten link wygasł.",
+        _ => "Ten link został już wykorzystany."
+    };
+
+    /// <summary>Why this link gives nothing any more — <c>null</c>: it does, or there is none. Read only; <see cref="UseLinkAsync"/> decides.</summary>
+    internal static async Task<string?> LinkEndedAsync(SqlConnection connection, SqlTransaction tx, byte[] lookup, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT max_uses, used_count, expires_at, revoked_at FROM app.invitation WHERE token_sha256 = @token AND purpose = N'area-link';", connection, tx);
+        cmd.Parameters.Add("@token", System.Data.SqlDbType.VarBinary, 32).Value = lookup;
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct)
+            ? EndedWords(InviteState(reader.GetInt32(0), reader.GetInt32(1), reader.GetDateTimeOffset(2), reader.IsDBNull(3) ? null : reader.GetDateTimeOffset(3), DateTimeOffset.UtcNow)) : null;
+    }
+
     /// <summary>
     /// The link, held until the end of the transaction, and one use of it counted. Counted for a personal link too (0170): "for one person"
     /// means one person, with an account or without.
@@ -660,15 +689,7 @@ public static partial class Roles
         }
 
         if (invite is not { } inv) return new(StatusCodes.Status404NotFound, "Takiego linku nie ma.");
-        if (InviteState(inv.Max, inv.Used, inv.Expires, inv.Revoked, DateTimeOffset.UtcNow) is { } state)
-        {
-            return new(StatusCodes.Status410Gone, state switch
-            {
-                "revoked" => "Ten link został wycofany.",
-                "expired" => "Ten link wygasł.",
-                _ => "Ten link został już wykorzystany."
-            });
-        }
+        if (EndedWords(InviteState(inv.Max, inv.Used, inv.Expires, inv.Revoked, DateTimeOffset.UtcNow)) is { } ended) return new(StatusCodes.Status410Gone, ended);
         /* Die Linkrolle selbst zurückgenommen (im Rollengraphen) — dann gilt auch der Link nicht mehr; und auch der nach einer Meldung gesperrte (0130) nicht. */
         if (inv.RoleGone) return new(StatusCodes.Status410Gone, "Ten link został wycofany.");
         if (place && inv.Places >= Chat.MaxLinkPersons) return new(StatusCodes.Status429TooManyRequests, "Przez ten link przedstawiło się już zbyt wiele osób.");

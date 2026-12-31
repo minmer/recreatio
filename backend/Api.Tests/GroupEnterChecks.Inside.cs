@@ -26,6 +26,156 @@ internal static partial class GroupEnterChecks
             await HeldPersonsAsync();
             await LockFirstAsync();
             await TakenOutAsync();
+            await NamedOnlyWhenAskedAsync();
+            await AnswersAloneAsync();
+            await RequestsAsync();
+            await OnlyAdministratorsAsync();
+            await EnvelopesAsync();
+        }
+
+        /// <summary>Tidying up the old envelopes of forms leaves those of the protected parts: more than one role reads there.</summary>
+        private async Task EnvelopesAsync()
+        {
+            var w = await WorldAsync(new Kind("envelopes"));
+            var (_, id) = await InAsync(w, await LinkAsync(w, w.Member, asks: true), "envelopes");
+            Task<int> Left(string before) => CountAsync($"""
+                BEGIN TRAN;
+                UPDATE app.registration_value SET office_key_sealed = @b WHERE registration_id = @i;
+                {before}
+                {SignInOperator.EmptyForms}
+                SELECT COUNT(*) FROM app.registration_value WHERE registration_id = @i AND wrapped_key IS NOT NULL;
+                ROLLBACK;
+                """, ("@b", Blob), ("@i", id));
+            check(await Left("") == 3, "envelopes: every reader of a protected part still opens the answers");
+            check(await Left("DELETE h FROM app.intake_holder h JOIN app.slug_field f ON f.area_id = h.area_id JOIN app.registration_value v ON v.field_id = f.id WHERE v.registration_id = @i;") == 0, "envelopes: … an ordinary form is tidied up as before");
+        }
+
+        /// <summary>The others learn a name only from somebody who said yes to their name: not from before, not from a link, not from another yes.</summary>
+        private async Task NamedOnlyWhenAskedAsync()
+        {
+            Task<int> Names(World w, Actor who) => CountAsync("SELECT COUNT(*) FROM app.area_member_name WHERE area_id = @g AND role_id = @r;", ("@g", w.Group), ("@r", who.Person.Id));
+            Task<Reply> Name(World w, Actor who, Guid role) =>
+                PostAsync($"/workspace/area/{w.Group}/names", who, new { roleId = T(role), nameSealed = Sealed(), epoch = 1, byRoleId = T(who.Person.Id) });
+
+            var w = await WorldAsync(new Kind("names"));
+            var link = await LinkAsync(w, w.Member, asks: true);
+            foreach (var agreed in new[] { false, true })
+            {
+                var x = await ActorAsync("name before");
+                await ExecAsync("INSERT INTO app.area_member_name (area_id, role_id, name_sealed, epoch, set_by_role_id, updated_at) VALUES (@g, @r, @b, 1, @r, @now);", ("@g", w.Group), ("@r", x.Person.Id), ("@b", Blob), ("@now", now));
+                check((await EnterAsync(w, x, link, await ComingAsync(w, x, link, agreed: agreed))).Status == 200 && await Names(w, x) == (agreed ? 1 : 0), $"names: one from before the questions stays only with a yes ({agreed})");
+            }
+
+            var labelled = await LinkAsync(w, w.Member, asks: true);
+            await ExecAsync("UPDATE app.invitation SET label = N'zz Anna Nowak' WHERE id = @i;", ("@i", labelled.Id));
+            var quiet = await ComingAsync(w, null, labelled, agreed: false);
+            check((await EnterAsync(w, null, labelled, quiet)).Status == 200, "names: setup: in by a link with a name on it");
+            async Task<string?> Via(Guid seat) => (await GetAsync($"/workspace/chat/{w.Chat}", w.Leader)).Json.GetProperty("seats").EnumerateArray().Single(s => s.GetProperty("seatId").GetString() == T(seat)).GetProperty("via").GetString();
+            check(await Via(quiet.Seat) is null, "names: the words on the link do not name whoever said no");
+            var open = await ComingAsync(w, null, labelled);
+            check((await EnterAsync(w, null, labelled, open)).Status == 200 && await Via(open.Seat) == "zz Anna Nowak", "names: … whoever said yes is shown with them as before");
+
+            var other = await WorldAsync(new Kind("names other"), described: false);
+            await PublishAsync(other, shown: [other.Food]);
+            var way = await LinkAsync(other, other.Member, asks: true);
+            var (y, id) = await InAsync(other, way, "name other");
+            await RefusedAsync("names: a yes to something else is none to the name", () => Name(other, y, y.Person.Id), "agree");
+            await RefusedAsync("names: … nor may the leader write it", () => Name(other, other.Leader, y.Person.Id), "agree");
+            check(Texts((await GetAsync($"/workspace/chat/{other.Chat}", y)).Json, "unnamed").Contains(T(y.Person.Id)), "names: … and the conversation says so to their own browser");
+            var version = await PublishAsync(other, "so that everybody knows who comes", [other.Food, other.Name]);
+            await RefusedAsync("names: a text that shows the name now asks for a new yes", () => Name(other, y, y.Person.Id), "agree");
+            var yes = await PostAsync($"/area/{other.Group}/entry/agree", y, new { registrationId = T(id), version, agreed = true });
+            check(yes.Status == 200 && (await Name(other, y, y.Person.Id)).Status == 200, $"names: with that yes it is written ({yes})");
+        }
+
+        /// <summary>Somebody who helps to lead by now, or whose role leads elsewhere too: their answers can be deleted, and they stay.</summary>
+        private async Task AnswersAloneAsync()
+        {
+            var w = await WorldAsync(new Kind("answers alone"));
+            var (x, id) = await InAsync(w, await LinkAsync(w, w.Member, asks: true), "answers");
+            await ExecAsync("UPDATE app.group_person SET shown_sealed = @b, shown_epoch = 1 WHERE registration_id = @i;", ("@b", Blob), ("@i", id));
+            await HoldsAsync(x.Person.Id, w.Animators.Id);
+            var gone = await PostAsync($"/workspace/registration/{id}/remove", w.Leader, new { });
+            check(gone.Status == 200 && gone.Json.GetProperty("stays").GetBoolean() && !gone.Json.GetProperty("removed").GetBoolean() && gone.Json.GetProperty("values").GetInt32() == 3, $"answers alone: deleted, and the person stays ({gone})");
+            check(await CountAsync("SELECT COUNT(*) FROM app.registration_value WHERE registration_id = @i;", ("@i", id)) == 0
+                && await CountAsync("SELECT COUNT(*) FROM app.group_cleared WHERE registration_id = @i;", ("@i", id)) == 3
+                && await CountAsync("SELECT COUNT(*) FROM app.group_person WHERE registration_id = @i AND ended_at IS NULL AND shown_sealed IS NULL;", ("@i", id)) == 1
+                && await ReadsAsync(x, w.Group), "answers alone: nothing of them is left, they are noted as deleted, the entry goes on");
+            var (y, idY) = await InAsync(w, await LinkAsync(w, w.Member, asks: true), "answers y");
+            var all = await PostAsync($"/workspace/registration/{idY}/remove", w.Leader, new { });
+            check(all.Status == 200 && all.Json.GetProperty("removed").GetBoolean() && !all.Json.GetProperty("stays").GetBoolean() && !await ReadsAsync(y, w.Group), $"answers alone: whoever is in by the questions only goes with them, as before ({all})");
+        }
+
+        /// <summary>Requests without an account fill neither the places of those with one, nor all of them from one address.</summary>
+        private async Task RequestsAsync()
+        {
+            var w = await WorldAsync(new Kind("requests", Asking: "ask"));
+            await ExecAsync($"""
+                DECLARE @i int = 0;
+                WHILE @i < {Entry.MaxNamelessWaiting}
+                BEGIN
+                    DECLARE @s uniqueidentifier = NEWID(), @r uniqueidentifier = NEWID();
+                    INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, epoch, created_at, seat_key_for_area) VALUES (@s, @p, CAST(NEWID() AS binary(16)) + CAST(NEWID() AS binary(16)), @b, 1, @now, @b);
+                    INSERT INTO app.registration (id, part_id, submitted_at, access_id) VALUES (@r, @m, @now, @s);
+                    INSERT INTO app.group_person (registration_id, area_id, access_id, version, asked_version, created_at) VALUES (@r, @g, @s, 1, 1, @now);
+                    SET @i = @i + 1;
+                END
+                """, ("@p", w.Person), ("@b", Blob), ("@now", now), ("@m", w.Form), ("@g", w.Group));
+            await RefusedAsync("requests: too many without an account", () => EnterAsync(w), "full", 429);
+            var x = await ActorAsync("requests");
+            var asked = await EnterAsync(w, x);
+            check(asked.Status == 200, $"requests: whoever has an account still gets through ({asked})");
+            check((await EnterAsync(w, null, await LinkAsync(w, w.Member, asks: true))).Status == 200, "requests: … and whoever has a link");
+
+            string one = Guid.NewGuid().ToString("N"), two = Guid.NewGuid().ToString("N");
+            for (var i = 1; i < Entry.MaxFromOneAddress; i++) if (Entry.AskedTooMuch(one, now, count: true)) check(false, "requests: too early");
+            check(!Entry.AskedTooMuch(one, now) && Entry.AskedTooMuch(one, now, count: true) && Entry.AskedTooMuch(one, now), $"requests: one address asks {Entry.MaxFromOneAddress} times in an hour");
+            check(!Entry.AskedTooMuch(two, now) && !Entry.AskedTooMuch(one, now.AddMinutes(61)), "requests: another address is not touched by it, and after an hour it may again");
+            var v = await WorldAsync(new Kind("requests address", Asking: "ask"));
+            foreach (var home in new[] { "127.0.0.1", "::ffff:127.0.0.1" })
+                for (var i = 0; i < Entry.MaxFromOneAddress; i++) Entry.AskedTooMuch($"{v.Group:N}:{home}", now, count: true);
+            await RefusedAsync("requests: from this address there were too many", () => EnterAsync(v), "full", 429);
+            check((await EnterAsync(v, await ActorAsync("requests v"))).Status == 200, "requests: with an account the address does not matter");
+        }
+
+        /// <summary>Without the questions only an administrator lets somebody in: as a certificate, as a holder, by a link or by a form.</summary>
+        private async Task OnlyAdministratorsAsync()
+        {
+            var w = await WorldAsync(new Kind("only administrators"));
+            var helper = await ActorAsync("co-leader");
+            foreach (var word in new[] { "read", "write", "certify" }) await MemberAsync(helper.Person.Id, w.Group, word);
+            var x = await ActorAsync("unasked");
+            await RefusedAsync("administrators: somebody who may write and let people in gives the right to write", () => GrantAsync(w, x.Person.Id, "write", by: helper), "adminOnly");
+            await RefusedAsync("administrators: … or to read", () => GrantAsync(w, x.Person.Id, by: helper), "needsEntry");
+            check((await GrantAsync(w, x.Person.Id, "write")).Status == 200, "administrators: an administrator does");
+
+            await RefusedAsync("administrators: a further holder of a role that helps to lead", () => AddHolderAsync(w.Animator, w.Animator.Second, w.Animators), "adminOnly");
+            check((await AddHolderAsync(w.Leader, w.Leader.Second, w.Admins)).Status == 200, "administrators: … an administrator gives it");
+            async Task<Reply> Invite(Actor who, Key gives)
+            {
+                var made = new Link(Guid.NewGuid(), await RoleAsync(), RandomNumberGenerator.GetBytes(32));
+                await HoldsAsync(made.Role.Id, gives.Id);
+                await HoldsAsync(who.Person.Id, made.Role.Id);
+                return await PostAsync("/workspace/invites", who, new
+                {
+                    invitationId = T(made.Id), roleId = T(made.Role.Id), tokenSha256 = B(SHA256.HashData(made.Proof)), sealedRoleKey = Sealed(), capability = "read",
+                    act = Act(who, made.Role, "make-link", made.Role.Id, Roles.ActSubject.Invite(made.Id))
+                });
+            }
+            var link = await Invite(w.Animator, w.Animators);
+            check(link.Status == 409 && link.Code == "adminOnly", $"administrators: a link that helps to lead ({link})");
+            check((await Invite(w.Leader, w.Animators)).Status == 200, "administrators: … an administrator makes it");
+            var form = await OtherFormAsync(w);
+            await MemberAsync(w.Animator.Person.Id, w.Group, "write");
+            await RefusedAsync("administrators: a form that gives a role that helps to lead", () => PostAsync($"/workspace/part/{form}/members/role", w.Animator, new { roleIds = new[] { T(w.Animators.Id) } }), "adminOnly");
+            var plain = await WorldAsync(new Kind("only administrators plain"), described: false);
+            check((await AddHolderAsync(plain.Animator, plain.Animator.Second, plain.Animators)).Status == 200, "administrators: in a group that asks nothing it stays as it was");
+
+            /* A link that has ended says so, also when the group takes nobody in at the moment. */
+            var ended = await LinkAsync(w, w.Member, asks: true);
+            var coming = await ComingAsync(w, null, ended);
+            await ExecAsync("UPDATE app.invitation SET revoked_at = @now WHERE id = @i; UPDATE app.module SET closed_at = @now WHERE id = @m;", ("@now", now), ("@i", ended.Id), ("@m", w.Form));
+            await RefusedAsync("links: one taken back is said to have ended, not the group to be closed", () => EnterAsync(w, null, ended, coming), null, 410);
         }
 
         /// <summary>
