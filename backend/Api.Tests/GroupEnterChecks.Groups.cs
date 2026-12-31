@@ -30,6 +30,7 @@ internal static partial class GroupEnterChecks
             await GroupOverAsync();
             await HiddenLaterAsync();
             await OlderWaysAsync();
+            await GroupsOutAsync();
         }
 
         /* -- Ground -------------------------------------------------------------------------------------------------- */

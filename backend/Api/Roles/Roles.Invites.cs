@@ -330,7 +330,11 @@ public static partial class Roles
         }
 
         var asking = await Entry.LinksThatAskAsync(connection, rows.Select(r => r.Id).ToList(), ctx.RequestAborted);
-        var account = await EntryGate.NeedAccountAsync(connection, null, rows.Where(r => asking.Contains(r.Id)).Select(r => r.Role).ToList(), ctx.RequestAborted);
+        var first = rows.Where(r => asking.Contains(r.Id)).Select(r => r.Role).ToList();
+        var account = await EntryGate.NeedAccountAsync(connection, null, first, ctx.RequestAborted);
+        /* As the page of the link has it (ShowInviteAsync): made while the group was in another one, and that is over. No questions, but still an account. */
+        var questions = await EntryGate.AskingAsync(connection, null, first, soon: true, ctx.RequestAborted);
+        account.UnionWith(rows.Where(r => asking.Contains(r.Id) && r.Revoked is null && r.Expires > DateTimeOffset.UtcNow && !questions.ContainsKey(r.Role)).Select(r => r.Role));
         /* 0170 — which of the links still open a group that asks by now: all of them in one go. */
         var alive = rows.Where(r => r.Revoked is null && r.Expires > DateTimeOffset.UtcNow && !asking.Contains(r.Id)).Select(r => r.Role).ToList();
         var could = await EntryGate.AskingAsync(connection, null, alive, soon: false, ctx.RequestAborted);

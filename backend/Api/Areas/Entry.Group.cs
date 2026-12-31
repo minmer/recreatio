@@ -143,6 +143,10 @@ public static partial class Entry
         if (await EntryGate.LedByAsync(connection, tx, role, ct) is null)
             return Not(StatusCodes.Status409Conflict, "Do roli prowadzących prowadzi link albo inna rola. Weszłoby z nią więcej osób, niż prowadzi grupę.", "behindGroup");
 
+        /* The role leads there too: whoever leads the one would lead the other without anybody having asked, and neither side could part them. */
+        if (await EntryGate.StandsAsync(connection, tx, role, group, ct) == EntryGate.Standing.Leads)
+            return Not(StatusCodes.Status409Conflict, "Ta rola prowadzi już obie grupy. Daj prowadzącym swojej grupy osobną rolę, tylko do tej grupy, i wejdź z nią.", "leadsBoth");
+
         await using var there = new SqlCommand("""
             SELECT TOP 1 let_in_at FROM app.group_person WITH (UPDLOCK)
              WHERE area_id = @group AND ended_at IS NULL AND through_id IS NULL AND role_id <> @role AND group_id = @small ORDER BY let_in_at DESC;
@@ -184,8 +188,7 @@ public static partial class Entry
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct)) persons.Add(reader.GetGuid(0));
         }
-        foreach (var person in persons.ToList())
-            if (await EntryGate.StandsAsync(connection, null, person, group, ct) == EntryGate.Standing.Leads) persons.Remove(person);
+        if (persons.Count > 0) persons.ExceptWith(await EntryGate.LeadingAsync(connection, group, ct));
         return persons;
     }
 
@@ -300,7 +303,42 @@ public static partial class Entry
     /// <summary>The entry of a group whose role leads it no longer: the access goes, and where the role stays in for another reason, the entry at least.</summary>
     private static async Task EndGroupAsync(SqlConnection connection, SqlTransaction tx, Guid registration, DateTimeOffset now, CancellationToken ct)
     {
-        if (await EndAsync(connection, tx, registration, now, ct) is not null) await CloseAsync(connection, tx, [registration], now, ct);
+        await tx.SaveAsync("group", ct);
+        if (await EndAsync(connection, tx, registration, now, ct) is null) return;
+        await tx.RollbackAsync("group", ct);
+        await CloseAsync(connection, tx, [registration], now, ct);
+    }
+
+    /// <summary>
+    /// The right to lead the small group can also simply run out, and nobody presses anything then. Every hour (<c>ProfileSweep</c>): such an
+    /// entry ends like one whose role was given less.
+    /// </summary>
+    internal static async Task RunOutAsync(SqlConnection connection, CancellationToken ct)
+    {
+        if (!await Schema.EntriesAsync(connection, ct)) return;
+        var now = DateTimeOffset.UtcNow;
+        var over = $"""
+            SELECT g.registration_id FROM app.group_person g
+             WHERE g.group_id IS NOT NULL AND g.through_id IS NULL AND g.ended_at IS NULL AND NOT {LeadsSql("g.role_id", "g.group_id")}
+            """;
+        var entries = new List<Guid>();
+        await using (var cmd = new SqlCommand(over + ";", connection))
+        {
+            cmd.Parameters.AddWithValue("@now", now);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) entries.Add(reader.GetGuid(0));
+        }
+        foreach (var entry in entries)
+        {
+            await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+            await EntryGate.LockAsync(connection, tx, ct);
+            /* Behind the lock once more: it may lead again by now. */
+            await using var still = new SqlCommand(over + " AND g.registration_id = @id;", connection, tx);
+            still.Parameters.AddWithValue("@now", now);
+            still.Parameters.AddWithValue("@id", entry);
+            if (await still.ExecuteScalarAsync(ct) is not null) await EndGroupAsync(connection, tx, entry, now, ct);
+            await tx.CommitAsync(ct);
+        }
     }
 
     /// <summary>The groups in <c>#dead</c> are deleted (AreaPurge): they go out of the groups they had entered.</summary>
@@ -364,6 +402,46 @@ public static partial class Entry
     }
 
     /// <summary>
+    /// What these members have sent and what still lies there, each answer in the copy that was sealed for them, under the words they answered to.
+    /// Only for themselves: the key of the place is sealed for the person, or for the link that their browser kept.
+    /// </summary>
+    private static async Task<Dictionary<Guid, object>> SentAsync(SqlConnection connection, Guid group, IEnumerable<Said> said, CancellationToken ct)
+    {
+        var sent = new Dictionary<Guid, object>();
+        Dictionary<int, Doc>? docs = null;
+        foreach (var one in said)
+        {
+            if (one is not { Live: true, Registration: { } registration, Seat: { } seat }) continue;
+            docs ??= (await VersionsAsync(connection, group, ct)).ToDictionary(v => v.Version, v => Stored(v.Doc));
+            await using var cmd = new SqlCommand("""
+                SELECT g.version, (SELECT TOP 1 h.seat_key_sealed FROM app.access_holder h WHERE h.access_id = g.access_id AND h.role_id = g.role_id AND h.until IS NULL),
+                       CASE WHEN g.role_id IS NULL THEN s.seat_key_sealed END
+                  FROM app.group_person g JOIN app.access s ON s.id = g.access_id WHERE g.registration_id = @id;
+                SELECT field_id, value_sealed, seat_key_sealed FROM app.registration_value WHERE registration_id = @id;
+                """, connection);
+            cmd.Parameters.AddWithValue("@id", registration);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct)) continue;
+            var read = docs.GetValueOrDefault(reader.GetInt32(0));
+            var (forPerson, forLink) = (reader.IsDBNull(1) ? null : (byte[])reader[1], reader.IsDBNull(2) ? null : (byte[])reader[2]);
+            var values = new List<object>();
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var field = reader.GetGuid(0);
+                var words = read?.Entries.FirstOrDefault(e => e.Id == field);
+                values.Add(new
+                {
+                    fieldId = Ids.ToText(field), label = words?.Label, kind = words?.Kind, identity = words?.Identity,
+                    @sealed = Base64Url.Encode((byte[])reader[1]), seatKeySealed = reader.IsDBNull(2) ? null : Base64Url.Encode((byte[])reader[2])
+                });
+            }
+            sent[one.Member] = new { seatId = Ids.ToText(seat), forPerson = forPerson is null ? null : Base64Url.Encode(forPerson), forLink = forLink is null ? null : Base64Url.Encode(forLink), values };
+        }
+        return sent;
+    }
+
+    /// <summary>
     /// What is new for a member who has said something (<see cref="NewsOf"/>, as for a person inside), and who answers for the data now. The same
     /// for whoever sent something and whoever did not: otherwise those who lead the small group could tell the two apart by who has to answer
     /// once more. So it is never looked at which questions somebody answered.
@@ -377,6 +455,8 @@ public static partial class Entry
         var all = NewsOf(null, asked, none, none);
         return said => since.GetValueOrDefault(said.Version, all) with { Controller = now is not null && said.Told != now };
     }
+
+    private static readonly News NothingNew = new([], [], [], [], [], [], [], false);
 
     private static async Task GoingAsync(HttpContext ctx, Db db, string? token, Guid id)
     {
@@ -419,7 +499,19 @@ public static partial class Entry
                 ended.Add(new { entryId = Ids.ToText(to.Registration), name = to.Name, endedAt = end, sent = said.Any(s => s.Registration is not null) });
                 continue;
             }
-            if (await StateAsync(connection, to.Group, ct) is not { Version: > 0 } state || await DocAsync(connection, to.Group, state.Version, ct) is not { } doc) continue;
+            var sent = await SentAsync(connection, to.Group, said, ct);
+            if (await StateAsync(connection, to.Group, ct) is not { Version: > 0 } state || await DocAsync(connection, to.Group, state.Version, ct) is not { } doc)
+            {
+                /* It describes nothing (any more). Whoever has sent something still reads that, and can take it back. */
+                if (sent.Count > 0)
+                    going.Add(new
+                    {
+                        entryId = Ids.ToText(to.Registration), areaId = Ids.ToText(to.Group), name = to.Name, since = to.At, version = 0, open = false, stamp = "", keys = (object?)null,
+                        entries = Array.Empty<object>(), parts = Array.Empty<object>(), places = Array.Empty<object>(), controller = Controllers.Json(await Controllers.OfAreaAsync(connection, to.Group, ct)),
+                        mine = said.Where(s => s.Live).Select(s => new { memberId = Ids.ToText(s.Member), at = s.At, state = "sent", again = false, news = NothingNew, sent = sent.GetValueOrDefault(s.Member) })
+                    });
+                continue;
+            }
 
             var asked = doc.AskedOf(Comes.Member);
             var rows = await PartsAsync(connection, to.Group, ct);
@@ -455,7 +547,8 @@ public static partial class Entry
                     state = x.Said.Registration is null ? "nothing" : x.Said.Live ? "sent" : "gone",
                     /* The large group asks or says something new since: it comes once more. */
                     again = x.News.Any, news = x.News,
-                    seatId = x.Said is { Live: true, Seat: { } seat } ? Ids.ToText(seat) : null
+                    seatId = x.Said is { Live: true, Seat: { } seat } ? Ids.ToText(seat) : null,
+                    sent = sent.GetValueOrDefault(x.Said.Member)
                 })
             });
         }
@@ -534,6 +627,8 @@ public static partial class Entry
         var now = DateTimeOffset.UtcNow;
         await EntryGate.LockAsync(connection, tx, ct);
 
+        /* Before anything else: whoever does not belong here is told the same about an entry that exists and one that does not. */
+        if (!await ReadsAsync(connection, tx, member, small, ct)) return Not(StatusCodes.Status404NotFound, NoGroup);
         Guid group;
         await using (var cmd = new SqlCommand("""
             SELECT area_id FROM app.group_person WITH (UPDLOCK)
@@ -545,21 +640,20 @@ public static partial class Entry
             if (await cmd.ExecuteScalarAsync(ct) is not Guid found) return Not(StatusCodes.Status404NotFound, "Twoja grupa tam nie idzie.", "ended");
             group = found;
         }
-        if (!await ReadsAsync(connection, tx, member, small, ct)) return Not(StatusCodes.Status404NotFound, NoGroup);
-        if (await StateAsync(connection, group, ct, tx) is not { Version: > 0 } state || await DocAsync(connection, group, state.Version, ct, tx) is not { } doc)
-            return Not(StatusCodes.Status404NotFound, NoGroup);
-
         var had = (await SaidAsync(connection, through, ct, tx, member)).FirstOrDefault();
+        var state = await StateAsync(connection, group, ct, tx);
+        var doc = state is { Version: > 0 } ? await DocAsync(connection, group, state.Version, ct, tx) : null;
         if (body.Keeps && had is not { Live: true }) return Not(StatusCodes.Status409Conflict, "Nic od Ciebie już tam nie leży.", "gone");
         if (wanted is null && !body.Keeps)
         {
-            /* Taking it back never depends on having read the newest text. */
+            /* Taking it back never depends on having read the newest text, nor on whether the large group asks or describes anything today. */
             if (had?.Registration is { } sent) await CloseAsync(connection, tx, [sent], now, ct);
             var told = ControllerMark(await Controllers.OfAreaAsync(connection, group, ct, tx: tx));
-            await SayAsync(connection, tx, through, member, Math.Clamp(body.Version, 1, state.Version), null, string.Equals(told, body.Controller, StringComparison.OrdinalIgnoreCase) ? told : null, now, ct);
+            await SayAsync(connection, tx, through, member, Math.Clamp(body.Version, 1, Math.Max(state?.Version ?? 1, 1)), null, string.Equals(told, body.Controller, StringComparison.OrdinalIgnoreCase) ? told : null, now, ct);
             return new Entered(StatusCodes.Status200OK);
         }
 
+        if (state is null || doc is null) return Not(StatusCodes.Status404NotFound, NoGroup);
         if (wanted is not null && had is { Live: true } && had.Seat == wanted.Seat) return Not(StatusCodes.Status409Conflict, "To już zostało wysłane.", "already");
         var asked = doc.AskedOf(Comes.Member);
         if (asked.Count == 0) return Not(StatusCodes.Status409Conflict, "Ta grupa o nic nie pyta członków Twojej grupy.", "nothing");
@@ -659,9 +753,13 @@ public static partial class Entry
             }
             going.Add(new
             {
-                entryId = Ids.ToText(to.Registration), areaId = Ids.ToText(to.Group), name = to.Name, letIn = to.LetIn, since = to.At, endedAt = to.Ended,
+                entryId = Ids.ToText(to.Registration), areaId = Ids.ToText(to.Group),
+                /* Who asks to be let in learns nothing by asking: not even the full name, with the groups it lies in. */
+                name = to.LetIn ? to.Name : null, letIn = to.LetIn, since = to.At, endedAt = to.Ended,
                 /* May I take it out: do I hold the role it entered through? */
                 mine = to.Role is { } role && held.Contains(role),
+                /* What else ends when it goes. */
+                more = to.LetIn && to.Ended is null && to.Role is { } having && held.Contains(having) && await EntryGate.HasMoreAsync(connection, having, to.Group, ct),
                 /* The role it is there with, and how many have it: all of them are there. */
                 roleId = to.Role is { } at && held.Contains(at) ? Ids.ToText(at) : null, people = to.Role is { } its && to.Ended is null ? await EntryGate.LedByAsync(connection, null, its, ct) : null,
                 asks = asked.Select(e => e.Label),
@@ -756,12 +854,16 @@ public static partial class Entry
     /// </summary>
     private static async Task<object> ThroughAsync(SqlConnection connection, Guid group, CancellationToken ct)
     {
-        var (entries, left) = (new List<object>(), new List<object>());
+        var (entries, left, back) = (new List<object>(), new List<object>(), new List<object>());
         await using var cmd = new SqlCommand("""
             SELECT registration_id, access_id, through_id, version, created_at FROM app.group_person
              WHERE area_id = @group AND through_id IS NOT NULL AND ended_at IS NULL ORDER BY created_at;
             SELECT registration_id, ended_at FROM app.group_person
              WHERE area_id = @group AND through_id IS NULL AND group_id IS NOT NULL AND let_in_at IS NOT NULL AND ended_at > @since ORDER BY ended_at DESC;
+            /* Taken back, put aside, or over with their group: as long as the answers are here, somebody can read and delete them. */
+            SELECT e.registration_id, e.ended_at FROM app.group_person e
+             WHERE e.area_id = @group AND (e.through_id IS NOT NULL OR e.group_id IS NOT NULL) AND e.ended_at IS NOT NULL
+               AND EXISTS (SELECT 1 FROM app.registration_value v WHERE v.registration_id = e.registration_id) ORDER BY e.ended_at DESC;
             """, connection);
         cmd.Parameters.AddWithValue("@group", group);
         cmd.Parameters.AddWithValue("@since", DateTimeOffset.UtcNow.AddDays(-ToldDays));
@@ -770,6 +872,8 @@ public static partial class Entry
             entries.Add(new { registrationId = Ids.ToText(reader.GetGuid(0)), seatId = Ids.ToText(reader.GetGuid(1)), entryId = Ids.ToText(reader.GetGuid(2)), version = reader.GetInt32(3), at = reader.GetDateTimeOffset(4) });
         await reader.NextResultAsync(ct);
         while (await reader.ReadAsync(ct)) left.Add(new { registrationId = Ids.ToText(reader.GetGuid(0)), at = reader.GetDateTimeOffset(1) });
-        return new { entries, left };
+        await reader.NextResultAsync(ct);
+        while (await reader.ReadAsync(ct)) back.Add(new { registrationId = Ids.ToText(reader.GetGuid(0)), at = reader.GetDateTimeOffset(1) });
+        return new { entries, left, back };
     }
 }

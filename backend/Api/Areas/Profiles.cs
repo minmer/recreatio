@@ -864,7 +864,7 @@ public static class Profiles
     }
 }
 
-/// <summary>Jede Stunde: was zu Ende ist und von selbst archiviert wird.</summary>
+/// <summary>Jede Stunde: was zu Ende ist und von selbst archiviert wird; 0170: Gruppen, die niemand mehr in eine andere führt.</summary>
 internal sealed class ProfileSweep(Db db, ILogger<ProfileSweep> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -879,6 +879,16 @@ internal sealed class ProfileSweep(Db db, ILogger<ProfileSweep> log) : Backgroun
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 log.LogWarning(e, "Profile sweep failed.");
+            }
+            /* 0170: on its own, so that neither waits for the other. */
+            try
+            {
+                await using var connection = await db.OpenAsync(stoppingToken);
+                await Entry.RunOutAsync(connection, stoppingToken);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                log.LogWarning(e, "Sweep of the groups in groups failed.");
             }
             try { await Task.Delay(TimeSpan.FromHours(1), stoppingToken); } catch (OperationCanceledException) { return; }
         }

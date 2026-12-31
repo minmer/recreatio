@@ -230,6 +230,9 @@ public static partial class Entry
     private static readonly Refusal AlsoElsewhere = new("elsewhere",
         "Do tej grupy prowadzi też rola, która daje jeszcze coś innego albo pomaga ją prowadzić. Najpierw trzeba wyjąć tę osobę z tej roli — robią to prowadzący.");
 
+    /// <summary>The one thing that keeps a group in: it would leave the other one with nobody who leads it.</summary>
+    private static readonly Refusal LastThere = new("last", "Ta grupa prowadzi tamtą jako ostatnia. Najpierw daj jej prowadzenie komuś innemu.");
+
     private static async Task LeaveAsync(HttpContext ctx, Db db, string? token, Guid id, LeaveRequest body)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
@@ -266,33 +269,32 @@ public static partial class Entry
         Guid group, seat;
         Guid? person;
         bool through;
+        int whole;
         await using (var cmd = new SqlCommand("""
-            SELECT area_id, role_id, access_id, CASE WHEN through_id IS NULL THEN 0 ELSE 1 END
+            SELECT area_id, role_id, access_id, CASE WHEN through_id IS NULL THEN 0 ELSE 1 END, CASE WHEN group_id IS NULL THEN 0 WHEN let_in_at IS NULL THEN 1 ELSE 2 END
               FROM app.group_person WITH (UPDLOCK) WHERE registration_id = @id AND ended_at IS NULL;
             """, connection, tx))
         {
             cmd.Parameters.AddWithValue("@id", registration);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             if (!await reader.ReadAsync(ct)) return null;
-            (group, person, seat, through) = (reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetGuid(2), reader.GetInt32(3) == 1);
+            (group, person, seat, through, whole) = (reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetGuid(2), reader.GetInt32(3) == 1, reader.GetInt32(4));
         }
 
         /* What a member sent for their own group gives nothing: nothing is taken either, also not what the same person has here themselves. */
-        if (!through && person is { } who && await EntryGate.StandsAsync(connection, tx, who, group, ct) is var stands and not EntryGate.Standing.Out)
+        if (whole > 0 && person is { } leaders)
+        {
+            /*
+             * A group always gets out, with whatever its role has there besides; the page has said so. Its people keep what is theirs alone. A
+             * request that only waits has given nothing, so nothing is taken.
+             */
+            if (whole == 2 && !await EntryGate.EndWaysAsync(connection, tx, leaders, group, now, ct)) return LastThere;
+        }
+        else if (!through && person is { } who && await EntryGate.StandsAsync(connection, tx, who, group, ct) is var stands and not EntryGate.Standing.Out)
         {
             if (stands == EntryGate.Standing.Leads) return AlsoElsewhere;
             foreach (var role in await EntryGate.OnlyWaysAsync(connection, tx, who, group, ct))
-            {
-                await using var drop = new SqlCommand("""
-                    UPDATE app.role_edge SET revoked_at = @now WHERE from_role_id = @who AND to_role_id = @role AND revoked_at IS NULL;
-                    UPDATE app.key_grant SET destroyed_at = @now
-                     WHERE role_id = @who AND key_ref = @role AND key_kind IN (N'role', N'role_sign') AND destroyed_at IS NULL;
-                    """, connection, tx);
-                drop.Parameters.AddWithValue("@who", who);
-                drop.Parameters.AddWithValue("@role", role);
-                drop.Parameters.AddWithValue("@now", now);
-                await drop.ExecuteNonQueryAsync(ct);
-            }
+                await EntryGate.DropHeldAsync(connection, tx, who, role, now, ct);
             await using (var own = new SqlCommand("""
                 UPDATE app.certificate SET revoked_at = @now WHERE scope_kind = N'area' AND scope_id = @group AND subject_role_id = @who AND revoked_at IS NULL;
                 UPDATE app.key_grant SET destroyed_at = @now WHERE key_kind = N'epoch' AND key_ref = @group AND role_id = @who AND destroyed_at IS NULL;
@@ -439,7 +441,39 @@ public static partial class Entry
             var inside = await EntryGate.InsideAsync(connection, tx, group.Key, ct);
             await CloseAsync(connection, tx, [.. group.Where(r => !inside.Contains(r.Who)).Select(r => r.Registration)], now, ct);
         }
+        await NamesGoneAsync(connection, tx, lost, ct);
         await MembersGoneAsync(connection, tx, lost, now, ct);
+    }
+
+    /// <summary>
+    /// The names that persons have put down themselves in a described group they do not reach any more: also of whoever was there without an
+    /// entry of their own, because their group was, or because they led it.
+    /// </summary>
+    private static async Task NamesGoneAsync(SqlConnection connection, SqlTransaction tx, IReadOnlyCollection<Guid> lost, CancellationToken ct)
+    {
+        var named = new List<(Guid Group, Guid Person)>();
+        foreach (var chunk in lost.Chunk(500))
+        {
+            await using var cmd = new SqlCommand($"""
+                SELECT n.area_id, n.role_id FROM app.area_member_name n JOIN app.group_entry g ON g.area_id = n.area_id AND g.version > 0
+                  JOIN app.role r ON r.id = n.role_id AND r.kind = N'person'
+                 WHERE n.role_id IN ({string.Join(", ", chunk.Select((_, i) => $"@p{i}"))});
+                """, connection, tx);
+            for (var i = 0; i < chunk.Length; i++) cmd.Parameters.AddWithValue($"@p{i}", chunk[i]);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) named.Add((reader.GetGuid(0), reader.GetGuid(1)));
+        }
+        foreach (var group in named.GroupBy(n => n.Group))
+        {
+            var inside = await EntryGate.InsideAsync(connection, tx, group.Key, ct);
+            foreach (var (_, person) in group.Where(n => !inside.Contains(n.Person)))
+            {
+                await using var drop = new SqlCommand("DELETE FROM app.area_member_name WHERE area_id = @group AND role_id = @person;", connection, tx);
+                drop.Parameters.AddWithValue("@group", group.Key);
+                drop.Parameters.AddWithValue("@person", person);
+                await drop.ExecuteNonQueryAsync(ct);
+            }
+        }
     }
 
     /* -- Letting in ----------------------------------------------------------- */
@@ -465,6 +499,7 @@ public static partial class Entry
         var reads = person is not null && await Area.MayAsync(connection, who.Value.AccountId, person.AreaId, Capability.Read, ct);
 
         var leading = await LeadingHereAsync(connection, id, ct);
+        var more = leading.Count == 0 ? [] : await EntryGate.LeadingAsync(connection, id, ct, roles: true);
         var people = new List<object>();
         await using (var cmd = new SqlCommand($"""
             SELECT {LiveEntryColumns}, created_at, by_role_id,
@@ -486,6 +521,8 @@ public static partial class Entry
                     group = e.Group is not null,
                     /* How many lead it now: they are all in, also whoever leads it since yesterday. */
                     leading = e.Group is not null && e.Role is { } with && leading.TryGetValue(with, out var many) ? many : (int?)null,
+                    /* Its role may do more here than the others: that ends with it, and whoever takes it out reads so before. */
+                    more = e.Group is not null && e.Role is { } its && more.Contains(its),
                     /* To let in somebody with a personal link: the key of their place, sealed for the part with the answers. */
                     seatKeyForIntake = reader.IsDBNull(10) ? null : Base64Url.Encode((byte[])reader[10])
                 });

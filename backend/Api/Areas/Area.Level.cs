@@ -63,7 +63,7 @@ public static partial class Area
     /// The roles that lead this group now, each with the answer whether somebody with an account holds it. Behind the lock of the group's
     /// row: two leaders who take each other's lead at the same moment are counted one after the other (as in <see cref="DropOfAsync"/>).
     /// </summary>
-    private static async Task<Dictionary<Guid, bool>> LeadingAsync(SqlConnection connection, SqlTransaction tx, Guid area, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, bool>> LeadingAsync(SqlConnection connection, SqlTransaction tx, Guid area, DateTimeOffset now, CancellationToken ct)
     {
         await using var cmd = new SqlCommand($"""
             SELECT id FROM app.area WITH (UPDLOCK, ROWLOCK) WHERE id = @area;
