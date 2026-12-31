@@ -153,7 +153,7 @@ const App = () => {
   if (who === 'away') return <Away onAgain={() => { asked.push('again'); }} />;
   if (who === 'stranger' || who === 'stranger-in') {
     const signed: any = who === 'stranger' ? null : { accountId: id(61), loginId: 'made-up-2' };
-    return <AskPage areaId={AREA} stranger={{ kind: 'stranger', who: signed, locked: false, linkToAdd: null, holds: false }} onSignedIn={() => undefined} again={() => { asked.push('entrance again'); }} entered={false} />;
+    return <AskPage areaId={AREA} stranger={{ kind: 'stranger', who: signed, locked: false, linkToAdd: null, linkThatAsks: null, holds: false }} onSignedIn={() => undefined} again={() => { asked.push('entrance again'); }} entered={false} />;
   }
   const p = PERSONS[who]!;
   const entrance: any = {

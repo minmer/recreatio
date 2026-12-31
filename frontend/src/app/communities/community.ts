@@ -64,6 +64,8 @@ export interface Position {
   readonly link?: { readonly days: number };
   /** 2026-12-29 — „New group" asks for it with a tick and leaves it out without one (`withOptional`). A community takes it as any other. */
   readonly optional?: boolean;
+  /** 2026-12-31 — the rights instead of `rights` in a group that describes how one enters it (`withEntry` in groups/groupPlan.ts). A community ignores it. */
+  readonly rightsDescribed?: Rights;
   /** Eine Position für ein Paar (jeder der beiden bekommt einen eigenen Link). */
   readonly pair?: boolean;
   readonly assign?: Assign;

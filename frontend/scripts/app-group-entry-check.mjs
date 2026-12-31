@@ -61,8 +61,10 @@ try {
   /* -- 1. The sentences ------------------------------------------------------------------------------------------ */
   console.log('1. who sees what, in sentences');
   const e = (n, label, kept, shown = false) => ({ id: id(n), kind: 'line', identity: 'none', label, help: null, options: null, purpose: 'x', required: true, when: null, kept, shown, until: null, replaces: null });
-  const at = (key, administrators, leaders, members, others, more = {}) => ({
-    key, administrators, leaders, members, others, links: 0, outside: others > 0, wide: key === 'person' ? leaders + members > 0 : key === 'leaders' && members > 0, everybody: false, ai: false, ...more });
+  const at = (key, administrators, leaders, members, others, added = {}) => {
+    const p = { key, administrators, leaders, members, others, links: 0, outside: others > 0, wide: key === 'person' ? leaders + members > 0 : key === 'leaders' && members > 0, everybody: false, ai: false, ...added };
+    return { ...p, more: p.outside || p.wide || p.links > 0 || p.everybody || p.ai };
+  };
   const parts = [{ key: 'leaders', part: 'leaders' }, { key: 'person', part: 'person' }];
   const entries = [e(1, 'First name', 'leaders', true), e(2, 'Food', 'leaders'), e(3, 'Birthday', 'person')];
   const say = (places, list = entries, of = parts) => m.sentencesOf({ entries: list, parts: of, places });
@@ -78,19 +80,21 @@ try {
   for (const [why, one, note] of [
     ['a leader reads it', at('person', 2, 1, 0, 0), 'sees.moreInside:1'], ['a member reads it', at('person', 2, 0, 4, 0), 'sees.moreInside:4'],
     ['both', at('person', 2, 1, 4, 0), 'sees.moreInside:5'], ['somebody from outside', at('person', 2, 0, 0, 1), 'sees.moreOutside:1'],
-    ['a link', at('person', 2, 0, 0, 0, { links: 1 }), 'sees.links:1'], ['open to everybody', at('person', 2, 0, 0, 0, { everybody: true }), 'sees.everybody']
+    ['a link', at('person', 2, 0, 0, 0, { links: 1 }), 'sees.links:1'], ['open to everybody', at('person', 2, 0, 0, 0, { everybody: true }), 'sees.everybody'], ['an assistant', at('person', 2, 0, 0, 0, { ai: true }), 'sees.ai']
   ]) {
     assert.ok(!only(withPerson(one)), `not "only": ${why}`);
     const s = say(withPerson(one)).find((x) => x.text === 'sees.personMore');
     assert.ok(s.notes.some((n) => `${n.text}${n.count === undefined ? '' : `:${n.count}`}` === note), `${why}: ${note}`);
     assert.equal(s.count, one.administrators + one.leaders + one.members + one.others, `${why}: everybody is counted`);
   }
-  const mute = { administrators: null, leaders: null, members: null, others: null, links: null };
-  assert.deepEqual(short(say([{ ...plain[0], ...mute }, { ...plain[1], ...mute, wide: true, outside: true }, { ...plain[2], ...mute, wide: true }])), [
-    ['sees.group', 'First name', null, 'sees.ifYouAgree'], ['sees.personMore', 'Birthday', null, 'sees.alsoInside sees.alsoOutside'], ['sees.leaders', 'First name+Food', null, 'sees.alsoInside']
-  ], 'whoever has no way in gets no number, and is told all the same');
+  const outside = (...more) => ['group', 'person', 'leaders'].map((key, i) => ({ key, more: more[i] }));
+  assert.deepEqual(short(say(outside(false, true, true))), [
+    ['sees.group', 'First name', null, 'sees.ifYouAgree'], ['sees.personMore', 'Birthday', null, ''], ['sees.leaders', 'First name+Food', null, 'sees.more']
+  ], 'whoever has no way in gets no number, and is told all the same that there is somebody more');
+  assert.deepEqual(short(say(outside(false, false, false))).map((x) => [x[0], x[3]]), [['sees.group', 'sees.ifYouAgree'], ['sees.person', ''], ['sees.leaders', '']], 'and "only" where it is true');
+  assert.deepEqual(short(say(outside(false, true, false), [e(1, 'A', 'person', true)])).at(-1), ['sees.personAnyway', 'A', null, 'sees.more']);
   assert.ok(say(plain).find((s) => s.text === 'sees.leaders').notes.length === 0 && say([plain[0], plain[1], at('leaders', 2, 3, 2, 4, { ai: true })]).find((s) => s.text === 'sees.leaders').notes.map((n) => n.text).join() === 'sees.moreInside,sees.moreOutside,sees.ai');
-  ok('"only the administrators" is said only if it is true: 6 ways to break it, each named under the sentence; without numbers the warning stays');
+  ok('"only the administrators" is said only if it is true: 7 ways to break it, each named under the sentence; without numbers the warning stays');
 
   assert.deepEqual(short(say(plain, [e(1, 'A', 'person', true), e(2, 'B', 'group'), e(3, 'C', 'elsewhere')])).map((x) => x.slice(0, 2)),
     [['sees.group', 'A'], ['sees.group', 'B'], ['sees.personAnyway', 'A'], ['sees.elsewhere', 'C']]);
@@ -99,7 +103,7 @@ try {
   for (const kept of ['group', 'person', 'leaders', 'elsewhere']) for (const shown of [true, false]) { assert.ok(say(plain, [e(1, 'A', kept, shown)]).length >= 1, `${kept} ${shown}`); told += 1; }
   ok(`no question is left out, wherever its answer lies (${told} ways)`);
 
-  const texts = ['group', 'person', 'personMore', 'personAnyway', 'leaders', 'extra', 'elsewhere', 'ifYouAgree', 'count', 'moreInside', 'alsoInside', 'moreOutside', 'alsoOutside', 'links', 'everybody', 'ai'];
+  const texts = ['group', 'person', 'personMore', 'personAnyway', 'leaders', 'extra', 'elsewhere', 'ifYouAgree', 'count', 'moreInside', 'moreOutside', 'more', 'links', 'everybody', 'ai'];
   for (const l of ['en', 'de', 'pl']) {
     for (const k of texts) assert.ok(words[l].sees[k], `${l} sees.${k}`);
     for (const k of m.REFUSED) assert.ok(words[l].refused[k], `${l} refused.${k}`);
@@ -344,7 +348,8 @@ try {
     }
     ok('a class, an older group and a part one does not lead: said, and nothing to press');
 
-    for (const [one, lang, width] of [['plain', 'de', 320], ['nobody', 'pl', 390], ['old', 'en', 1280]]) {
+    /* `today`: people cannot enter through a description yet — a group is made exactly as before, and its members may change things. */
+    for (const [one, lang, width] of [['plain', 'de', 320], ['nobody', 'pl', 390], ['old', 'en', 1280], ['today', 'de', 390]]) {
       await b.size(width, 860, width < 700);
       await b.open(`view=new&case=${one}&lang=${lang}`, 60);
       assert.ok(await has('[data-group-kind]', 30000));
@@ -352,22 +357,23 @@ try {
       for (const k of kinds) {
         await press(`[data-group-kind="${k}"]`);
         await b.sleep(60);
-        assert.equal(await b.eval("!!document.querySelector('[data-group-parts]')"), k !== 'class' && !k.endsWith(':class'), `${k}: parts are announced, for a class never`);
+        assert.equal(await b.eval("!!document.querySelector('[data-group-parts]')"), one !== 'today' && k !== 'class' && !k.endsWith(':class'), `${k}: parts are announced, for a class never`);
       }
       await press(`[data-group-kind="${kinds.find((k) => k.includes('weekly'))}"]`);
-      assert.ok(await b.until(`document.querySelector('[data-group-above]')?.dataset.groupAbove === '${one === 'nobody' ? 'nobody' : 'named'}'`), 'who answers for the data is shown');
+      if (one !== 'today') assert.ok(await b.until(`document.querySelector('[data-group-above]')?.dataset.groupAbove === '${one === 'nobody' ? 'nobody' : 'named'}'`), 'who answers for the data is shown');
       await type('[data-group-name]', 'Evening walk');
       await shot(`new-${one}-${lang}`);
       await press('[data-group-create]');
       assert.ok(await has('[data-group-made]', 60000), 'made');
       const sentGroup = await b.eval("window.__sent.find((s) => s.path.endsWith('/workspace/groups')).body");
-      assert.deepEqual(sentGroup.parts.map((p) => p.part), ['person', 'leaders']);
+      assert.deepEqual(sentGroup.parts?.map((p) => p.part), one === 'today' ? undefined : ['person', 'leaders']);
+      assert.deepEqual(sentGroup.grants.map((g) => g.certificate.capability), ['admin', one === 'today' ? 'write' : 'read'], `${one}: whoever takes part changes things only as long as nobody enters through a description`);
       assert.equal(await b.eval("!!document.querySelector('[data-group-parts-missing]')"), one === 'old', 'a service without parts: said');
-      assert.equal(await b.eval("!!document.querySelector('[data-group-describe]')"), one !== 'old');
+      assert.equal(await b.eval("!!document.querySelector('[data-group-describe]')"), one !== 'old' && one !== 'today');
       assert.ok(await b.eval('document.documentElement.scrollWidth') <= width);
       await shot(`made-${one}-${lang}`);
     }
-    ok('a new group says what it makes and who answers for the data; an older service without parts is noticed');
+    ok('a new group says what it makes and who answers for the data; an older service without parts is noticed; until people can enter through a description a group is made as before');
     /* Entering. */
     const send = '[data-entry-send]';
     const answer = async (label, text) => b.eval(`(() => { const f = [...document.querySelectorAll('.ge-form label')].find((x) => x.textContent.includes(${JSON.stringify(label)})); const e = f.querySelector('input, textarea') ?? document.getElementById(f.htmlFor); e.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, ${JSON.stringify(text)}); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);

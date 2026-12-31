@@ -272,6 +272,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
       ...(readWords(r.words) === undefined ? {} : { words: readWords(r.words) }),
       ...(r.learns === true ? { learns: true } : {}),
       ...(r.optional === true ? { optional: true } : {}),
+      ...(isRights(r.rightsDescribed) ? { rightsDescribed: r.rightsDescribed } : {}),
       ...(typeof record(r.link).days === 'number' && (record(r.link).days as number) > 0
         ? { link: { days: Math.min(3650, Math.round(record(r.link).days as number)) } } : {})
     });
@@ -466,7 +467,7 @@ const TOP = (): string => keyLines({
 const POSITIONS = (): string => t(`communitiesJson.desc.positions.text`, { keys: keyLines({
   ...keysOf('positions', ['key', 'name']),
   rights: RIGHTS.map((r) => `"${r.value}" — ${r.label.toLowerCase()}: ${r.says}`).join('; '),
-  ...keysOf('positions', ['pair', 'assign', 'term', 'need', 'per', 'note', 'words', 'learns', 'link', 'optional'], {
+  ...keysOf('positions', ['pair', 'assign', 'term', 'need', 'per', 'note', 'words', 'learns', 'link', 'optional', 'rightsDescribed'], {
     assign: { words: Object.entries(ASSIGN_WORD).map(([k, v]) => `"${k}" (${v})`).join(', ') }
   })
 }) });

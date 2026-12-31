@@ -71,7 +71,7 @@ public static class Menu
     /// unter ihrem Schlüssel (dann bleibt <c>Items</c> leer). Der Dienst sieht
     /// seine Form nicht mehr und prüft nur die Hülle.
     /// </remarks>
-    public sealed record SaveRequest(string Path, IReadOnlyList<Item>? Items, string? Uses, string? Sealed = null);
+    public sealed record SaveRequest(string Path, IReadOnlyList<Item>? Items, string? Uses, string? Sealed = null, PageFileNames? Names = null);
 
     public static void Map(WebApplication app)
     {
@@ -514,7 +514,8 @@ public static class Menu
                 keep.Parameters.AddWithValue("@menu", JsonSerializer.Serialize(sealedMenu));
                 keep.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
                 await keep.ExecuteNonQueryAsync(ctx.RequestAborted);
-            })) return;
+                await PageFiles.ToldAsync(connection, tx, slugId.Value, PageFiles.InMenu, body.Names, ctx.RequestAborted);
+            }, slugId.Value)) return;
             await ctx.Response.WriteAsJsonAsync(new { path = wanted, @sealed = true });
             return;
         }
@@ -526,7 +527,8 @@ public static class Menu
                 await using var drop = new SqlCommand("DELETE FROM app.slug_menu WHERE slug_id = @slug;", connection, tx);
                 drop.Parameters.AddWithValue("@slug", slugId.Value);
                 await drop.ExecuteNonQueryAsync(ctx.RequestAborted);
-            })) return;
+                if (sealedPage) await PageFiles.ToldAsync(connection, tx, slugId.Value, PageFiles.InMenu, new PageFileNames(Menu: []), ctx.RequestAborted);
+            }, slugId.Value)) return;
             await ctx.Response.WriteAsJsonAsync(new { path = wanted, items = 0 });
             return;
         }
@@ -613,7 +615,9 @@ public static class Menu
                 save.Parameters.AddWithValue("@uses", (object?)uses ?? DBNull.Value);
                 save.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
                 await save.ExecuteNonQueryAsync(ctx.RequestAborted);
-            })) return;
+                /* No sealed menu of its own any more: that is all there is to tell. */
+                if (sealedPage) await PageFiles.ToldAsync(connection, tx, slugId.Value, PageFiles.InMenu, new PageFileNames(Menu: []), ctx.RequestAborted);
+            }, slugId.Value)) return;
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {

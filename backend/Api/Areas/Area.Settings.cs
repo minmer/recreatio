@@ -192,6 +192,7 @@ public static partial class Area
             }
 
             await tx.CommitAsync(ctx.RequestAborted);
+            PageFiles.Forget();
         }
         catch
         {

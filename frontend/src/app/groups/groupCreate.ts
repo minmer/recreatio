@@ -36,7 +36,7 @@ import { createRoleWithKeys } from '../roles/roles';
 import { createModule } from '../modules/module';
 import { invalidate, refreshDesk } from '../workspace/viewData';
 import {
-  missingThings, planGroup, planProblem, storedBlueprintName, storedFor, withOptional,
+  missingThings, planGroup, planProblem, storedBlueprintName, storedFor, withEntry, withOptional,
   type GroupBlueprint, type GroupPlan, type StoredGroup
 } from './groupPlan';
 import { loadGroupSetup } from './groupStore';
@@ -236,14 +236,15 @@ export async function parentsThatTalk(parents: readonly AreaRow[]): Promise<read
 export async function createGroup(input: CreateInput): Promise<Created> {
   const stage = input.stage ?? (() => undefined);
   const talk = input.talk ?? await mayTalk(input.parentAreaId);
-  const blueprint = withOptional(input.blueprint, input.optional);
+  const parts = input.parts === true && mayDescribe(input.blueprint.blueprint.kind);
+  const blueprint = withEntry(withOptional(input.blueprint, input.optional), parts);
   const plan = planGroup(blueprint, input.name, input.lang, talk);
   const problem = planProblem(plan);
   if (problem !== null) throw new WorkspaceError(problem);
 
   stage(t('groups.create.stageKeys'));
   const { ring, person } = await mine(input.who);
-  const built = await buildGroup(ring, person, blueprint, plan, input.parentAreaId, stage, new Date(), input.parts === true && mayDescribe(plan.kind));
+  const built = await buildGroup(ring, person, blueprint, plan, input.parentAreaId, stage, new Date(), parts);
 
   stage(t('groups.create.stageSend'));
   const made = await call<{ partIds?: readonly string[] }>('/workspace/groups', { method: 'POST', body: JSON.stringify(built.batch) });

@@ -55,20 +55,22 @@ export interface Asked {
   readonly replaces: string | null;
 }
 
-/** Who can open the group (`group`) or one part. The numbers are `null` for somebody who has no way in yet. */
+/** Who can open the group (`group`) or one part. Somebody who has no way in yet is only told `key` and `more`. */
 export interface Place {
   readonly key: string;
-  readonly administrators: number | null;
-  readonly leaders: number | null;
-  readonly members: number | null;
-  readonly others: number | null;
-  readonly links: number | null;
+  /** Somebody more can read it than the sentence says: people, a link, everybody or an assistant. */
+  readonly more: boolean;
+  readonly administrators?: number;
+  readonly leaders?: number;
+  readonly members?: number;
+  readonly others?: number;
+  readonly links?: number;
   /** Somebody who does not belong to the group can read it. */
-  readonly outside: boolean;
+  readonly outside?: boolean;
   /** People of the group read it for whom the part is not meant. */
-  readonly wide: boolean;
-  readonly everybody: boolean;
-  readonly ai: boolean;
+  readonly wide?: boolean;
+  readonly everybody?: boolean;
+  readonly ai?: boolean;
 }
 
 export interface Description {
@@ -134,19 +136,19 @@ export interface Sentence {
   readonly notes: readonly { readonly text: string; readonly count?: number }[];
 }
 
-const total = (p: Place): number | null => (p.administrators === null ? null : p.administrators + (p.leaders ?? 0) + (p.members ?? 0) + (p.others ?? 0));
+const total = (p: Place): number | null => (p.administrators === undefined ? null : p.administrators + (p.leaders ?? 0) + (p.members ?? 0) + (p.others ?? 0));
 
-/** What is true of a place besides the sentence itself: the ones nobody would expect there. */
-function notesOf(p: Place | undefined, meant: PartKind | 'group'): Sentence['notes'] {
+/** What is true of a place besides the sentence itself: the ones nobody would expect there. `named`: the sentence says "others" already. */
+function notesOf(p: Place | undefined, meant: PartKind | 'group', named: boolean): Sentence['notes'] {
   if (p === undefined) return [];
+  if (p.administrators === undefined) return p.more && !named ? [{ text: 'sees.more' }] : [];
   const out: { text: string; count?: number }[] = [];
   if (p.everybody) out.push({ text: 'sees.everybody' });
   if (p.wide && meant !== 'group' && meant !== 'extra') {
-    const more = meant === 'person' ? (p.leaders ?? 0) + (p.members ?? 0) : p.members ?? 0;
-    out.push(p.members === null ? { text: 'sees.alsoInside' } : { text: 'sees.moreInside', count: more });
+    out.push({ text: 'sees.moreInside', count: meant === 'person' ? (p.leaders ?? 0) + (p.members ?? 0) : p.members ?? 0 });
   }
-  if (p.outside) out.push(p.others === null ? { text: 'sees.alsoOutside' } : { text: 'sees.moreOutside', count: p.others });
-  if (p.links !== null && p.links > 0) out.push({ text: 'sees.links', count: p.links });
+  if (p.outside) out.push({ text: 'sees.moreOutside', count: p.others ?? 0 });
+  if ((p.links ?? 0) > 0) out.push({ text: 'sees.links', count: p.links! });
   if (p.ai) out.push({ text: 'sees.ai' });
   return out;
 }
@@ -161,7 +163,7 @@ export function sentencesOf(d: Pick<Description, 'entries' | 'parts' | 'places'>
   const add = (key: string, text: string, entries: readonly Asked[], meant: PartKind | 'group', extra: Sentence['notes'] = []) => {
     if (entries.length === 0) return;
     const at = place(key);
-    out.push({ key: `${key}:${text}`, text, entries, count: at === undefined ? null : total(at), notes: [...extra, ...notesOf(at, meant)] });
+    out.push({ key: `${key}:${text}`, text, entries, count: at === undefined ? null : total(at), notes: [...extra, ...notesOf(at, meant, text === 'sees.personMore')] });
   };
 
   add('group', 'sees.group', d.entries.filter((e) => e.shown && e.kept !== 'group'), 'group', [{ text: 'sees.ifYouAgree' }]);
@@ -170,10 +172,8 @@ export function sentencesOf(d: Pick<Description, 'entries' | 'parts' | 'places'>
 
   for (const { key, part } of [...d.parts].sort((a, b) => ORDER[a.part] - ORDER[b.part])) {
     const here = d.entries.filter((e) => e.kept === key);
-    const at = place(key);
-    const more = at !== undefined && (at.wide || at.outside || at.everybody || (at.links ?? 0) > 0);
     if (part === 'person') {
-      add(key, more ? 'sees.personMore' : 'sees.person', here.filter((e) => !e.shown), part);
+      add(key, place(key)?.more === true ? 'sees.personMore' : 'sees.person', here.filter((e) => !e.shown), part);
       add(key, 'sees.personAnyway', here.filter((e) => e.shown), part);
     } else {
       add(key, part === 'leaders' ? 'sees.leaders' : 'sees.extra', here, part);

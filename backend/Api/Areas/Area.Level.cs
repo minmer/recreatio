@@ -250,6 +250,8 @@ public static partial class Area
         await ctx.Response.WriteAsJsonAsync(new
         {
             areaId = Ids.ToText(id),
+            /* Only there whoever reads also talks (Chat.Speakers.cs): the words of the table depend on it. */
+            described = await Entry.DescribedAsync(connection, id, ct),
             columns = columns.Select(c => new { areaId = Ids.ToText(c.Area), part = c.Part, mayChange = c.Change }),
             rows = held.GroupBy(h => (h.Role, h.Kind)).Select(row =>
             {

@@ -72,6 +72,15 @@ export function withOptional(bp: GroupBlueprint, chosen: readonly string[] = [])
   return { ...bp, positions: bp.positions.filter((p) => !out.has(p.key)), blueprint: { ...bp.blueprint, positions: (bp.blueprint.positions ?? []).filter((k) => !out.has(k)) } };
 }
 
+/**
+ * The blueprint of a group that describes how one enters it (`on`): a position with `rightsDescribed` gets those rights. There whoever takes
+ * part talks as themselves, so they need no right to change things. In every other group it stays as it stands.
+ */
+export function withEntry(bp: GroupBlueprint, on: boolean): GroupBlueprint {
+  if (!on || bp.positions.every((p) => p.rightsDescribed === undefined)) return bp;
+  return { ...bp, positions: bp.positions.map(({ rightsDescribed, ...p }) => (rightsDescribed === undefined ? p : { ...p, rights: rightsDescribed })) };
+}
+
 /* -- Der Plan ------------------------------------------------------------------------------------------------- */
 
 export type NowThing = 'chat' | 'channel' | 'calendar';

@@ -272,6 +272,7 @@ public static partial class Module
         {
             await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
             await tx.CommitAsync(ctx.RequestAborted);
+            PageFiles.Forget();
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {

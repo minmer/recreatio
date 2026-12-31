@@ -20,7 +20,7 @@ import { viewPath } from '../routes';
 import { Modal } from '../ui/Modal';
 import { builtInBlueprints, forgetBlueprint, savedBlueprints } from './blueprints';
 import { createGroup, mayTalk, parentsThatTalk, type Created } from './groupCreate';
-import { blueprintName, optionalOf, planGroup, positionName, readBlueprint, waitsForController, withOptional, type GroupBlueprint } from './groupPlan';
+import { blueprintName, optionalOf, planGroup, positionName, readBlueprint, waitsForController, withEntry, withOptional, type GroupBlueprint } from './groupPlan';
 import type { Thing } from '../communities/community';
 
 const failure = (e: unknown, fallback: string): string => (e instanceof WorkspaceError || e instanceof Error ? e.message : fallback);
@@ -84,10 +84,10 @@ export function NewGroup({ who, parentAreaId = null, preferred, onClose, onMade 
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const optional = whole === null ? [] : optionalOf(whole);
   const also = optional.filter((p) => ticked.has(`${chosen} ${p.key}`)).map((p) => p.key);
-  const bp = whole === null ? null : withOptional(whole, also);
+  const withParts = offered && whole !== null && mayDescribe(whole.blueprint.kind);
+  const bp = whole === null ? null : withEntry(withOptional(whole, also), withParts);
   const plan = bp === null ? null : planGroup(bp, name.trim() === '' ? t('groups.new.nameExample') : name, t.lang, talk ?? true);
   const parents = areas.filter((a) => a.myLevel === 'admin' && a.personal !== true && (a.ownChat ?? null) === null && !isPart(a));
-  const withParts = offered && plan !== null && mayDescribe(plan.kind);
   const waiting = talk === false && (plan?.waits.length ?? 0) > 0;
   useEffect(() => {
     if (!waiting || talkers !== null || areas.length === 0) return undefined;

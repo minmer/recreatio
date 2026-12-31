@@ -9,7 +9,8 @@ namespace Api;
 /// <para>
 /// <b>So offen wie die Seite.</b> Ein Hintergrund wird jedem gezeigt, der die
 /// Seite öffnet, auch ohne Konto: auf einer öffentlichen Seite allen, auf
-/// einer Seite nur mit Zugang denen, für die sie aufgeht
+/// einer Seite nur mit Zugang denen, für die sie aufgeht; was nur in einem Teil
+/// für eine Gruppe steht, nur ihr
 /// (<see cref="PageFiles"/> — dort steht auch, wie die Adresse das trägt).
 /// </para>
 ///
@@ -100,6 +101,7 @@ public static class PageImage
         app.MapGet("/workspace/page-images/{*path}", ListAsync);
         app.MapDelete("/workspace/page-image-file/{id:guid}", DeleteAsync);
         app.MapGet("/page-image/{id:guid}", ServeAsync);
+        app.MapGet("/page-image/{id:guid}/outside", PageFiles.OutsideAsync);
 
         /* 0155 — eine offene Datei einer versiegelten Seite daneben versiegeln, eine versiegelte wieder öffnen, die offenen Abschriften löschen. */
         app.MapPut("/workspace/page-image-file/{id:guid}/sealed", SealBesideAsync);
@@ -257,11 +259,18 @@ public static class PageImage
         return (slugId, grip.ViaRoleId ?? grip.OwnerRoleId.Value, who.Value.AccountId);
     }
 
-    /// <summary>2026-12-30 — the keys for the editor's own files of this page (<see cref="PageFiles"/>); <c>null</c>: the page is public.</summary>
+    /// <summary>
+    /// 2026-12-30 — asked before anything is said about a file that is named by its id alone: whoever may not change its page hears the same as
+    /// about a file that does not exist.
+    /// </summary>
+    private static async Task<bool> MayWriteAsync(HttpContext ctx, Db db, SqlConnection connection, string path) =>
+        await Auth.WhoAsync(ctx, db) is { } who && (await Access.OfAsync(connection, who.AccountId, path, ctx.RequestAborted)).MayWrite;
+
+    /// <summary>2026-12-30 — the keys for the editor's own files of this page (<see cref="PageFiles"/>); <c>null</c>: everybody sees all of them on the public page.</summary>
     private static Task<Dictionary<string, string>?> KeysForWriterAsync(
         HttpContext ctx, SqlConnection connection, IConfiguration config, (Guid SlugId, Guid Role, Guid Account) writer) =>
         PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(writer.SlugId),
-            new PageFiles.Reader(PageFiles.ReaderKind.Account, writer.Account), [], ctx.RequestAborted, allOf: writer.SlugId, opened: writer.SlugId);
+            new PageFiles.Reader(PageFiles.ReaderKind.Account, writer.Account), [], ctx.RequestAborted, allOf: writer.SlugId, opened: writer.SlugId, editable: true);
 
     private static async Task UploadAsync(HttpContext ctx, Db db, IConfiguration config, string? path, string? name, string? @sealed,
         [Microsoft.AspNetCore.Mvc.FromQuery(Name = "id")] string? fileId)
@@ -438,7 +447,7 @@ public static class PageImage
         }
 
         var row = await FileRowAsync(connection, id, ctx.RequestAborted);
-        if (row is null) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
+        if (row is null || !await MayWriteAsync(ctx, db, connection, row.Path)) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
         if (await WriterAsync(ctx, db, connection, row.Path) is null) return;
 
         var version = await SealVersionAsync(connection, row.SlugId, ctx.RequestAborted);
@@ -478,7 +487,7 @@ public static class PageImage
         if (!await SealedReadyAsync(connection, ctx.RequestAborted)) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
 
         var row = await FileRowAsync(connection, id, ctx.RequestAborted);
-        if (row is null) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
+        if (row is null || !await MayWriteAsync(ctx, db, connection, row.Path)) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
         if (await WriterAsync(ctx, db, connection, row.Path) is null) return;
         if (row.Meta is null) { await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(id), @sealed = false }); return; }
 
@@ -633,7 +642,7 @@ public static class PageImage
             path = await cmd.ExecuteScalarAsync(ctx.RequestAborted) as string;
         }
 
-        if (path is null) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
+        if (path is null || !await MayWriteAsync(ctx, db, connection, path)) { await Fail(ctx, 404, "Takiego pliku nie ma."); return; }
         if (await WriterAsync(ctx, db, connection, path) is not { } writer) return;
 
         if (anyway != "1" && await PageFiles.UsesAsync(connection, id, writer.SlugId, ctx.RequestAborted) is { Any: true } uses)
@@ -665,8 +674,8 @@ public static class PageImage
     }
 
     /// <summary>
-    /// Ausliefern — eine Datei einer öffentlichen Seite ohne Konto und für jeden; eine Datei einer Seite nur mit Zugang denen, für die die
-    /// Seite aufgeht (<see cref="PageFiles.GivenAsync"/>), sonst wie eine, die es nicht gibt.
+    /// Ausliefern — was eine öffentliche Seite allen zeigt, ohne Konto und für jeden; eine Datei einer Seite nur mit Zugang denen, für die die
+    /// Seite aufgeht, eine, die nur ein Teil für eine Gruppe zeigt, nur ihr (<see cref="PageFiles.GivenAsync"/>), sonst wie eine, die es nicht gibt.
     /// </summary>
     private static async Task ServeAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
     {
@@ -682,39 +691,49 @@ public static class PageImage
             ctx.Response.Headers.CacheControl = "no-store";
         }
 
-        Guid? limited;
-        bool blocked;
+        Guid home;
+        bool limited, blocked;
+        PageFiles.Front front;
         await using (var connection = await db.OpenAsync(ctx.RequestAborted))
         {
             var sealedColumn = await SealedReadyAsync(connection, ctx.RequestAborted) ? "sealed_meta" : "CAST(NULL AS nvarchar(2000))";
             await using var cmd = new SqlCommand($"""
-                SELECT i.content_type, i.name, {sealedColumn}, CASE WHEN {PageFiles.Limited("i.slug_id")} THEN i.slug_id END,
+                SELECT i.content_type, i.name, {sealedColumn}, i.slug_id, CASE WHEN {PageFiles.Limited("i.slug_id")} THEN 1 ELSE 0 END,
                        CASE WHEN {Takedowns.Exists("file", "i.id")} OR {Takedowns.ReportedPage("i.slug_id")} THEN 1 ELSE 0 END
                 FROM app.page_image i WHERE i.id = @id;
                 """, connection);
             cmd.Parameters.AddWithValue("@id", id);
-            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
-            if (!await reader.ReadAsync(ctx.RequestAborted)) { NotHere(); return; }
-            type = reader.GetString(0);
-            name = reader.IsDBNull(1) ? null : reader.GetString(1);
-            isSealed = !reader.IsDBNull(2);
-            limited = reader.IsDBNull(3) ? null : reader.GetGuid(3);
-            blocked = reader.GetInt32(4) == 1;
+            await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
+            {
+                if (!await reader.ReadAsync(ctx.RequestAborted)) { NotHere(); return; }
+                type = reader.GetString(0);
+                name = reader.IsDBNull(1) ? null : reader.GetString(1);
+                isSealed = !reader.IsDBNull(2);
+                home = reader.GetGuid(3);
+                limited = reader.GetInt32(4) == 1;
+                blocked = reader.GetInt32(5) == 1;
+            }
+            front = await PageFiles.FrontAsync(connection, home);
         }
 
-        /* 2026-12-30 — wer die Seite nicht öffnet, bekommt dieselbe Antwort wie für eine Datei, die es nicht gibt. Ab hier hält die Anfrage keine Verbindung fest. */
-        if (limited is { } page)
+        /* 2026-12-30 — zeigt sie nur ein Teil für eine Gruppe? Ab hier hält die Anfrage keine Verbindung fest. */
+        var narrow = await PageFiles.NarrowAsync(db, front, id, ctx.RequestAborted);
+
+        /* Wer die Seite oder den Teil nicht öffnet, bekommt dieselbe Antwort wie für eine Datei, die es nicht gibt. */
+        if (limited || narrow)
         {
-            given = await PageFiles.GivenAsync(ctx, db, config, id, page);
+            given = await PageFiles.GivenAsync(ctx, db, config, id, home, narrow);
             if (given == PageFiles.Given.No)
             {
-                NotHere();
+                /* Die Gruppe selbst hört, dass ihr Teil gesperrt ist. */
+                if (narrow && await PageFiles.BlockedForAsync(ctx, db, config, id, front)) await Takedowns.BlockedResponse(ctx);
+                else NotHere();
                 return;
             }
         }
 
         /* 0130 — nach einer Meldung gesperrt (sie selbst, ihre Seite, oder jeder Baustein, der sie zeigt): die Datei geht an niemanden hinaus. */
-        if (blocked || await PageFiles.OnlyInBlocked.HasAsync(db, id, ctx.RequestAborted))
+        if (blocked || (await PageFiles.OnlyInBlocked.GetAsync(db, ctx.RequestAborted)).Contains(id))
         {
             await Takedowns.BlockedResponse(ctx);
             return;

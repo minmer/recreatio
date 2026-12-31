@@ -12,6 +12,7 @@ import { forgetOnLeaving } from '../core/leaving';
 import type { Layout } from './layout';
 import { encodePath } from './pageImages';
 import { rememberFileKeys, type FileKeys } from './fileKeys';
+import { filesIn, namesAround, type FileNames } from './fileNames';
 import { readConfig } from '../modules/module';
 import { call, WorkspaceError } from '../core/session';
 import { changeCall, changeThing } from '../roles/change';
@@ -201,6 +202,17 @@ const pageKeys = new Map<string, PageKey>();
 /** Der Schlüssel dieser Seite in diesem Tab — `null`: offen, oder (noch) nicht geladen. */
 export const pageKeyOf = (path: string): PageKey | null => pageKeys.get(path) ?? null;
 
+/** 2026-12-30 — beside the key: which files the page shows besides its parts, to tell the service with the next save (`fileNames.ts`). */
+const sealedNames = new Map<string, FileNames>();
+
+/** What to send along with a save of a sealed page: what was saved, and of the rest what this tab has read. The service takes the rest only where nobody has told it yet. */
+export const fileNamesOf = (path: string, saved: FileNames): FileNames => {
+  const names = { ...sealedNames.get(path), ...saved };
+  const { parts: _, ...around } = names;
+  sealedNames.set(path, around);
+  return names;
+};
+
 /**
  * 2026-12-29 — the addresses that came sealed when they were last read. Only the address, so it stays when the keys are forgotten: a page
  * still open in an editor must not go out in the open because its key is gone.
@@ -219,6 +231,7 @@ const sealing = (): Promise<SealModule> => (sealModule ??= import('./pageSeal'))
  */
 export function forgetLoadedPageKeys(options: { readonly keepFiles?: boolean } = {}): void {
   pageKeys.clear();
+  sealedNames.clear();
   if (options.keepFiles !== true) forgetOpened();
   if (sealModule !== null) void sealModule.then((m) => m.forgetPageKeys()).catch(() => undefined);
 }
@@ -233,13 +246,14 @@ export async function openLoadedPage(raw: PageContent): Promise<PageContent> {
   if (raw.seal == null) {
     for (const path of [real, raw.path]) sealedPaths.delete(path);
     pageKeys.delete(real);
+    sealedNames.delete(real);
     return raw;
   }
   for (const path of [real, raw.path]) sealedPaths.add(path);
   const { openPageContent } = await sealing();
   const { content, key } = await openPageContent(raw);
-  if (key !== null) pageKeys.set(real, key);
-  else pageKeys.delete(real);
+  if (key !== null) { pageKeys.set(real, key); sealedNames.set(real, namesAround(raw, content)); }
+  else { pageKeys.delete(real); sealedNames.delete(real); }
 
   /* 0155 — die versiegelten Dateien, die die Seite zeigt, gleich mit: danach steht sie da wie eine offene. */
   if (key !== null && raw.files != null && raw.files.length > 0) {
@@ -286,14 +300,14 @@ async function piece(key: PageKey | null, label: (seal: SealModule, key: PageKey
 /** `links`: die Beweise der Links mit Zugang in diesem Browser (0073, `linkAccess.heldProofs`). */
 export const loadPage = async (path: string, seats: readonly string[] = [], links: readonly string[] = []): Promise<PageContent> => {
   const query = [
-    'keys=1',
+    'keys=1&short=1',
     ...(seats.length === 0 ? [] : [`seats=${encodeURIComponent(seats.join(','))}`]),
     ...(links.length === 0 ? [] : [`links=${encodeURIComponent(links.join(','))}`])
   ];
   return askPage(`page:${path}`, `/page/${encodePath(path)}?${query.join('&')}`);
 };
 
-/** Ask for a page, remember the keys of its files (`fileKeys.ts`) and open it. `keys=1` in the address: this browser puts them into the addresses itself. */
+/** Ask for a page, remember the keys of its files (`fileKeys.ts`) and open it. `keys=1` in the address: this browser puts them into the addresses itself; `short=1`: it asks for new ones in time. */
 export async function askPage(name: string, address: string): Promise<PageContent> {
   const ask = () => call<PageContent>(address);
   const raw = await ask();
@@ -324,7 +338,7 @@ export const savePageLook = (
   sealedWrite(path, async (key) => {
     const saved = await changeCall<{ mode: string; theme: string | null }>(changeThing.page(path), 'page-look', `/workspace/page-look/${encodePath(path)}`, {
       method: 'PUT',
-      body: JSON.stringify({ mode: look.mode, theme: await piece(key, (s, k) => s.sealAad.look(k.id, k.v), look.theme) })
+      body: JSON.stringify({ mode: look.mode, theme: await piece(key, (s, k) => s.sealAad.look(k.id, k.v), look.theme), ...(key === null ? {} : { names: fileNamesOf(path, { look: filesIn(look.theme ?? '') }) }) })
     });
     return { ...saved, theme: look.theme };
   });
@@ -334,7 +348,7 @@ export const savePageLogic = (path: string, logic: string | null): Promise<{ sav
   sealedWrite(path, async (key) =>
     changeCall<{ saved: boolean }>(changeThing.page(path), 'page-logic', `/workspace/page-logic/${encodePath(path)}`, {
       method: 'PUT',
-      body: JSON.stringify({ logic: await piece(key, (s, k) => s.sealAad.logic(k.id, k.v), logic) })
+      body: JSON.stringify({ logic: await piece(key, (s, k) => s.sealAad.logic(k.id, k.v), logic), ...(key === null ? {} : { names: fileNamesOf(path, { logic: filesIn(logic ?? '') }) }) })
     }));
 
 /** 0082 — „Wybór na stronie" speichern; `null` nimmt ihn weg. */
@@ -342,7 +356,7 @@ export const savePageSubject = (path: string, subject: string | null): Promise<{
   sealedWrite(path, async (key) => {
     await changeCall(changeThing.page(path), 'page-subject', `/workspace/page-subject/${encodePath(path)}`, {
       method: 'PUT',
-      body: JSON.stringify({ subject: await piece(key, (s, k) => s.sealAad.subject(k.id, k.v), subject) })
+      body: JSON.stringify({ subject: await piece(key, (s, k) => s.sealAad.subject(k.id, k.v), subject), ...(key === null ? {} : { names: fileNamesOf(path, { subject: filesIn(subject ?? '') }) }) })
     });
     return { subject };
   });
@@ -397,13 +411,23 @@ export function toDraft(part: PagePart): DraftPart {
  * Anordnung — deshalb geht sie als Ganzes hinaus und wird in einer Transaktion
  * ersetzt.
  */
-/** `seen`: the mark of the parts this was written on; without it the last one wins (`partsSaver.ts` for an editor that stays open). */
-export const saveParts = (path: string, parts: readonly DraftPart[], seen: string | null = null): Promise<{ parts: number; mark?: string | null }> =>
-  sealedWrite(path, async (key) => changeCall<{ parts: number; mark?: string | null }>(changeThing.page(path), 'page-parts', '/workspace/parts', {
+/**
+ * `seen`: the mark of the parts this was written on; without it the last one wins (`partsSaver.ts` for an editor that stays open).
+ * 2026-12-30 — a part that is only for a group from now on takes its files along: the answer brings the keys whoever edits needs for them.
+ */
+export const saveParts = async (path: string, parts: readonly DraftPart[], seen: string | null = null): Promise<{ parts: number; mark?: string | null }> => {
+  const { fileKeys, ...saved } = await sendParts(path, parts, seen);
+  rememberFileKeys(fileKeys);
+  return saved;
+};
+
+const sendParts = (path: string, parts: readonly DraftPart[], seen: string | null): Promise<{ parts: number; mark?: string | null; fileKeys?: FileKeys }> =>
+  sealedWrite(path, async (key) => changeCall<{ parts: number; mark?: string | null; fileKeys?: FileKeys }>(changeThing.page(path), 'page-parts', '/workspace/parts', {
     method: 'PUT',
     body: JSON.stringify({
       path,
       ...(seen === null ? {} : { seen }),
+      ...(key === null ? {} : { names: fileNamesOf(path, { parts: Object.fromEntries(parts.map((part) => [part.id, filesIn(part.layout, part.config)])) }) }),
       /*
        * 0121 — auf einer versiegelten Seite Anordnung und Inhalt als Hülle; ein
        * Formular behält seine offenen Einstellungen (der Dienst liest sie).

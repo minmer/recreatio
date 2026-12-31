@@ -125,6 +125,7 @@
     "level": {
       "none": "sieht nichts",
       "read": "liest und redet mit",
+      "readOnly": "liest",
       "write": "trägt auch ein und ändert",
       "admin": "leitet",
       "certify": "lässt nur herein"
@@ -148,9 +149,15 @@
       "certify": "In einer neuen Gruppe lässt nur herein, wer leitet.",
       "narrow": "Ab jetzt nur lesen und mitreden"
     },
+    "plain": {
+      "write": "Diese Rolle leitet hier nicht, darf aber eintragen und ändern.",
+      "certify": "Diese Rolle leitet hier nicht, darf aber andere hereinlassen.",
+      "narrow": "Ab jetzt nur lesen"
+    },
     "ask": {
       "title": "{who} in „{where}“: „{level}“?",
       "read": "Diese Rolle liest hier alles und redet mit. Sonst kann sie nichts mehr eintragen oder ändern.",
+      "readOnly": "Diese Rolle liest hier alles. Eintragen oder ändern kann sie nichts mehr. Das heißt nicht, dass sie im Gespräch schreiben kann.",
       "write": "Diese Rolle liest hier alles, trägt ein und ändert, zum Beispiel Termine und Material.",
       "admin": "Diese Rolle darf dann alles: die Gruppe ändern, Leute hereinlassen, anderen die Rechte nehmen, auch dir, und die Gruppe löschen.",
       "certify": "Sie lässt niemanden mehr herein.",

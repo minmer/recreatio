@@ -70,6 +70,7 @@ internal static class AuthorBlockChecks
         Reports.Map(app);
         Auth.Map(app);
         Seat.Map(app);
+        Entry.Map(app);
         Chat.Map(app);
         Notify.Map(app);
         using var http = new HttpClient(new SocketsHttpHandler { UseCookies = false });

@@ -77,16 +77,21 @@ public static partial class Entry
 
     /// <summary>
     /// A stamp of everything the overview says about who sees what. How many take part changes all the time and nobody decides by it; who
-    /// leads, who helps and who stands outside is named in the sentences and belongs to it.
+    /// leads, who helps and who stands outside is named in the sentences and belongs to it. Whoever is not told the numbers gets a stamp of what
+    /// they are told, only <c>more</c>: another one would betray the rest, and would change where their page does not.
     /// </summary>
-    internal static string StampOf(int version, IReadOnlyList<Seen> seen, IReadOnlyDictionary<Guid, Guid> kept, Controllers.Info? controller, bool numbers)
+    internal static string StampOf(int version, IReadOnlyList<Seen> seen, IReadOnlyDictionary<Guid, string> keys, IReadOnlyDictionary<Guid, Guid> kept,
+        Controllers.Info? controller, bool numbers)
     {
         var text = new System.Text.StringBuilder().Append(version).Append('|').Append(controller?.Id).Append(':').Append(controller?.Version);
-        foreach (var s in seen)
+        for (var i = 0; i < seen.Count; i++)
         {
-            text.Append('|').Append(Ids.ToText(s.AreaId)).Append(s.Others > 0 ? 'o' : '-').Append(s.Members > 0 ? 'm' : '-').Append(s.Leaders > 0 ? 'l' : '-')
-                .Append(s.Links > 0 ? 'k' : '-').Append(s.Everybody ? 'e' : '-').Append(s.Ai ? 'a' : '-');
-            if (numbers) text.Append(s.Administrators).Append(',').Append(s.Leaders).Append(',').Append(s.Others);
+            var s = seen[i];
+            text.Append('|').Append(Ids.ToText(s.AreaId));
+            if (!numbers) { text.Append(MoreOf(s, i == 0 ? "group" : keys.GetValueOrDefault(s.AreaId) ?? "extra") ? '+' : '-'); continue; }
+            text.Append(s.Others > 0 ? 'o' : '-').Append(s.Members > 0 ? 'm' : '-').Append(s.Leaders > 0 ? 'l' : '-')
+                .Append(s.Links > 0 ? 'k' : '-').Append(s.Everybody ? 'e' : '-').Append(s.Ai ? 'a' : '-')
+                .Append(s.Administrators).Append(',').Append(s.Leaders).Append(',').Append(s.Others);
         }
         foreach (var (field, area) in kept.OrderBy(k => k.Key)) text.Append('|').Append(Ids.ToText(field)).Append('>').Append(Ids.ToText(area));
         return Base64Url.Encode(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text.ToString())).AsSpan(0, 16).ToArray());
@@ -257,8 +262,9 @@ public static partial class Entry
         var seen = await SeenAsync(connection, group, parts, now, ct, tx);
         /* With the numbers for whoever has a way in, without them for a stranger: both are true, and which one the page got is its own affair. */
         var kept = fields.ToDictionary(f => f.Id, f => f.AreaId);
+        var keys = doc.Parts.ToDictionary(p => p.AreaId, p => p.Key);
         if (wanted.Body.Version != state.Version
-            || (wanted.Body.Stamp != StampOf(state.Version, seen, kept, controller, true) && wanted.Body.Stamp != StampOf(state.Version, seen, kept, controller, false)))
+            || (wanted.Body.Stamp != StampOf(state.Version, seen, keys, kept, controller, true) && wanted.Body.Stamp != StampOf(state.Version, seen, keys, kept, controller, false)))
             return Not(StatusCodes.Status409Conflict, ChangedWords, "changed");
 
         /* -- The answers: to the questions of the description, and all that are needed. */

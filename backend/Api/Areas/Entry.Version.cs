@@ -297,6 +297,14 @@ public static partial class Entry
         return await cmd.ExecuteScalarAsync(ct) is string text ? Stored(text) : null;
     }
 
+    /// <summary>The description that holds now; <c>null</c>: none was published.</summary>
+    internal static async Task<Doc?> NewestAsync(SqlConnection connection, Guid group, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        await using var cmd = new SqlCommand("SELECT TOP 1 doc FROM app.group_entry_version WHERE area_id = @group ORDER BY version DESC;", connection, tx);
+        cmd.Parameters.AddWithValue("@group", group);
+        return await cmd.ExecuteScalarAsync(ct) is string text ? Stored(text) : null;
+    }
+
     /// <summary>
     /// DOES THIS DESCRIPTION LEAD ANSWERS THAT WERE ALREADY GIVEN TO MORE PEOPLE? A question that was asked before keeps its part, and a part
     /// keeps its readers or loses some. Whatever shall reach more people is a new question (<c>replaces</c>) in a new part: then each person

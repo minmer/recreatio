@@ -125,6 +125,7 @@
     "level": {
       "none": "sees nothing",
       "read": "reads and talks",
+      "readOnly": "reads",
       "write": "also adds and changes",
       "admin": "leads",
       "certify": "only lets people in"
@@ -148,9 +149,15 @@
       "certify": "In a new group only those let people in who lead.",
       "narrow": "Only read and talk from now on"
     },
+    "plain": {
+      "write": "This role does not lead here, but it may add and change things.",
+      "certify": "This role does not lead here, but it may let people in.",
+      "narrow": "Only read from now on"
+    },
     "ask": {
       "title": "{who} in “{where}”: “{level}”?",
       "read": "They read everything here and take part in the conversation. They can no longer add or change anything else.",
+      "readOnly": "They read everything here. They can no longer add or change anything. This does not mean that they can write in the conversation.",
       "write": "They read everything here, and they add and change things, for example dates and materials.",
       "admin": "They may do everything: change the group, let people in, take away the rights of others, yours too, and delete the group.",
       "certify": "They no longer let people in.",

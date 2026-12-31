@@ -10,11 +10,19 @@ using Microsoft.Data.SqlClient;
 namespace Api;
 
 /// <summary>
-/// WHO GETS A FILE OF A PAGE (2026-12-30) — whoever may open the page.
+/// WHO GETS A FILE OF A PAGE (2026-12-30) — whoever may open the page, or the part of it that shows the file.
 ///
 /// <para>
-/// <b>A public page: everybody</b>, with nothing in the address. A file is just as public when a public page, the menu of a public page or a
-/// public card shows it, although it belongs to a page with limited access (<see cref="OpenElsewhereAsync"/>).
+/// <b>What a public page shows to everybody: everybody</b>, with nothing in the address. A file is just as public when another public page,
+/// the menu of a public page or a public card shows it, although it belongs to a page with limited access (<see cref="Elsewhere"/>).
+/// </para>
+///
+/// <para>
+/// <b>What only a part for one group shows goes to this group</b> (0133), also when the page is public, and to whoever may change the page: the
+/// page does not give it to everybody it opens for (<see cref="Front.Narrow"/>). A public place that names the file, too, makes it public,
+/// whoever leads that place; what protects a file is the question when it is named (<see cref="RefusalAsync"/>). A file whose last place was a
+/// part for a group stays with that group (<c>PageFiles.Places.cs</c>). One that stands nowhere on pages, uploaded and not used yet or shown in
+/// something else than a page, is given out as its page is: of a public page to whoever knows the address.
 /// </para>
 ///
 /// <para>
@@ -30,6 +38,11 @@ namespace Api;
 /// the files within that time, and whoever keeps it may leave the page open for hours. Besides, a key ends by itself after 12 to 24 hours,
 /// so that an address that was passed on does not live for long. Within 12 hours the same reader gets the same key: the browser's cache
 /// goes on working.
+/// </para>
+///
+/// <para>
+/// <b>For what only a part for a group shows</b> the key of an account counts together with the session of this account only
+/// (<see cref="Said"/>); that of a seat or a link counts alone, for one to two hours (<see cref="ShortWindow"/>).
 /// </para>
 ///
 /// <para>
@@ -64,11 +77,12 @@ internal static partial class PageFiles
     }
 
     /// <summary>What showed the file.</summary>
-    internal readonly record struct Place(PlaceKind Kind, Guid Id)
+    /// <param name="Through">Only for a part: its page opened through somebody else in the same browser (the page through a link, the part through a seat).</param>
+    internal readonly record struct Place(PlaceKind Kind, Guid Id, Reader? Through = null)
     {
         internal static Place Page(Guid slug) => new(PlaceKind.Page, slug);
         internal static Place Area(Guid area) => new(PlaceKind.Area, area);
-        internal static Place Part(Guid part) => new(PlaceKind.Part, part);
+        internal static Place Part(Guid part, Reader? through = null) => new(PlaceKind.Part, part, through);
     }
 
     /// <summary>
@@ -81,6 +95,26 @@ internal static partial class PageFiles
     internal static readonly TimeSpan Window = TimeSpan.FromHours(12);
 
     internal const string QueryName = "k";
+
+    /// <summary>
+    /// For somebody without an account (a seat, a link) the address of a file that only a part for a group shows holds one to two hours; the open
+    /// page asks for new ones (<c>pages/fileKeys.ts</c>). For a browser that says it does (<c>short=1</c>), and from <see cref="OlderUntil"/> on for
+    /// every one: until then an older app counts with <see cref="Window"/> and would go on using an address that is over.
+    /// </summary>
+    internal static readonly TimeSpan ShortWindow = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Until this day a browser that does not say <c>short=1</c> gets the long key, and an older app the one that counts alone for a document. By
+    /// then the installed apps should have renewed themselves. From then on everybody gets the short one; an app that is still older must load its page
+    /// again after an hour or two to see such a picture.
+    /// </summary>
+    internal static readonly DateTimeOffset OlderUntil = new(2027, 4, 1, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The clock by which keys are made and read; the checks move it.</summary>
+    internal static TimeProvider Clock { get; set; } = TimeProvider.System;
+
+    /// <summary>For a document that another program opens (<see cref="OutsideAsync"/>): five to ten minutes.</summary>
+    internal static readonly TimeSpan OutsideWindow = TimeSpan.FromMinutes(5);
 
     /* -- Which pages are not for everybody --------------------------------------------------------------- */
 
@@ -138,13 +172,17 @@ internal static partial class PageFiles
 
     private const int MarkSize = 16;
     private const int SaidSize = 1 + 16 + 16;
+    /// <summary>With the one through whom the page opened (<see cref="Place.Through"/>).</summary>
+    private const int LongSize = SaidSize + 1 + 16;
 
-    private static byte[] MarkOf(Secrets secrets, Guid file, long until, ReadOnlySpan<byte> said)
+    private static byte[] MarkOf(Secrets secrets, Guid file, long until, ReadOnlySpan<byte> said, char kind)
     {
-        Span<byte> text = stackalloc byte[16 + 8 + SaidSize];
+        /* The kind of window is in the mark, except for the ordinary one: keys that were given before this went online go on. */
+        Span<byte> text = stackalloc byte[16 + 8 + said.Length + (kind == Usual ? 0 : 1)];
         file.TryWriteBytes(text, bigEndian: true, out _);
         BinaryPrimitives.WriteInt64BigEndian(text[16..], until);
         said.CopyTo(text[24..]);
+        if (kind != Usual) text[^1] = (byte)kind;
         return HMACSHA256.HashData(secrets.Mark, text)[..MarkSize];
     }
 
@@ -155,127 +193,372 @@ internal static partial class PageFiles
         for (var i = 0; i < said.Length; i++) said[i] ^= stream[i];
     }
 
-    internal static long WindowOf(DateTimeOffset at) => at.ToUnixTimeSeconds() / (long)Window.TotalSeconds;
+    /// <summary>How long a key holds, as its first letter: none, <c>s</c> (<see cref="ShortWindow"/>), <c>o</c> (<see cref="OutsideWindow"/>).</summary>
+    internal const char Usual = '\0', Short = 's', Outside = 'o';
 
-    /// <summary><c>&lt;last window&gt;.&lt;mark and covered text&gt;</c>. The browser reads the first part to know when to ask for new keys.</summary>
-    internal static string Sign(IConfiguration config, Guid file, Place place, Reader reader, DateTimeOffset now)
+    private static TimeSpan LengthOf(char kind) => kind switch { Short => ShortWindow, Outside => OutsideWindow, _ => Window };
+
+    internal static long WindowOf(DateTimeOffset at, char kind = Usual) => at.ToUnixTimeSeconds() / (long)LengthOf(kind).TotalSeconds;
+
+    /// <summary>In the first byte: the key counts without the session of its account (<see cref="Said.Free"/>).</summary>
+    private const byte FreeBit = 0x80;
+
+    /// <summary>
+    /// <c>&lt;kind&gt;&lt;last window&gt;.&lt;mark and covered text&gt;</c>. The browser reads what stands before the point to know when to ask for new keys.
+    /// </summary>
+    internal static string Sign(IConfiguration config, Guid file, Place place, Reader reader, DateTimeOffset now, char kind = Usual, bool free = false)
     {
         var secrets = SecretsFor(config);
-        var until = WindowOf(now) + 1;
-        var all = new byte[MarkSize + SaidSize];
+        var until = WindowOf(now, kind) + 1;
+        var all = new byte[MarkSize + (place.Through is null ? SaidSize : LongSize)];
         var said = all.AsSpan(MarkSize);
-        said[0] = (byte)((byte)reader.Kind | ((byte)place.Kind << 4));
+        said[0] = (byte)((byte)reader.Kind | ((byte)place.Kind << 4) | (free ? FreeBit : 0));
         place.Id.TryWriteBytes(said[1..], bigEndian: true, out _);
         reader.Id.TryWriteBytes(said[17..], bigEndian: true, out _);
-        var mark = MarkOf(secrets, file, until, said);
+        if (place.Through is { } through)
+        {
+            said[SaidSize] = (byte)through.Kind;
+            through.Id.TryWriteBytes(said[(SaidSize + 1)..], bigEndian: true, out _);
+        }
+        var mark = MarkOf(secrets, file, until, said, kind);
         mark.CopyTo(all, 0);
         Cover(secrets, mark, said);
-        return $"{until.ToString(CultureInfo.InvariantCulture)}.{Base64Url.Encode(all)}";
+        return $"{(kind == Usual ? "" : kind)}{until.ToString(CultureInfo.InvariantCulture)}.{Base64Url.Encode(all)}";
+    }
+
+    /// <summary>
+    /// What a key says. For a file that only a part for a group shows, a key of an account counts only together with the session of this account:
+    /// the address, passed on, opens nothing. <c>Free</c>: it counts alone, made for a program that has no session.
+    /// </summary>
+    internal readonly record struct Said(Place Place, Reader Reader, bool Free)
+    {
+        /// <summary>The accounts from which its right comes.</summary>
+        public IEnumerable<Guid> Accounts
+        {
+            get
+            {
+                if (Reader.Kind == ReaderKind.Account) yield return Reader.Id;
+                if (Place.Through is { Kind: ReaderKind.Account } through) yield return through.Id;
+            }
+        }
     }
 
     /// <summary>What a key says — or <c>null</c>: not made here, made for another file, or over.</summary>
-    internal static (Place Place, Reader Reader)? Read(IConfiguration config, Guid file, string? key, DateTimeOffset now)
+    internal static Said? Read(IConfiguration config, Guid file, string? key, DateTimeOffset now)
     {
         if (key is null || key.Length is 0 or > 120) return null;
+        var kind = key[0] is Short or Outside ? key[0] : Usual;
+        if (kind != Usual) key = key[1..];
         var dot = key.IndexOf('.');
         if (dot is < 1 or > 12 || !long.TryParse(key.AsSpan(0, dot), NumberStyles.None, CultureInfo.InvariantCulture, out var until)) return null;
-        if (WindowOf(now) > until || !Base64Url.TryDecode(key[(dot + 1)..], out var all) || all.Length != MarkSize + SaidSize) return null;
+        if (WindowOf(now, kind) > until || !Base64Url.TryDecode(key[(dot + 1)..], out var all) || all.Length is not (MarkSize + SaidSize or MarkSize + LongSize)) return null;
 
         var secrets = SecretsFor(config);
         var mark = all.AsSpan(0, MarkSize);
         var said = all.AsSpan(MarkSize);
         Cover(secrets, mark, said);
-        if (!CryptographicOperations.FixedTimeEquals(mark, MarkOf(secrets, file, until, said))) return null;
+        if (!CryptographicOperations.FixedTimeEquals(mark, MarkOf(secrets, file, until, said, kind))) return null;
 
-        var kind = (ReaderKind)(said[0] & 0x0F);
-        var shown = (PlaceKind)(said[0] >> 4);
-        if (kind > ReaderKind.Link || shown > PlaceKind.Part) return null;
-        return (new Place(shown, new Guid(said.Slice(1, 16), bigEndian: true)), new Reader(kind, new Guid(said.Slice(17, 16), bigEndian: true)));
+        var reader = (ReaderKind)(said[0] & 0x0F);
+        var shown = (PlaceKind)((said[0] & ~FreeBit) >> 4);
+        if (reader > ReaderKind.Link || shown > PlaceKind.Part) return null;
+        Reader? through = said.Length == LongSize ? new Reader((ReaderKind)said[SaidSize], new Guid(said[(SaidSize + 1)..], bigEndian: true)) : null;
+        if (through is { Kind: > ReaderKind.Link } || (through is not null && shown != PlaceKind.Part)) return null;
+        return new Said(new Place(shown, new Guid(said.Slice(1, 16), bigEndian: true), through), new Reader(reader, new Guid(said.Slice(17, 16), bigEndian: true)), (said[0] & FreeBit) != 0);
     }
 
     /* -- What is remembered for half a minute ------------------------------------------------------------------ */
 
     private readonly record struct Answer<T>(T Said, long Until);
 
-    /// <summary>Where a place stands that opened: the page (behind an alias: the target) or the area; <c>null</c>: it does not open.</summary>
-    private static readonly ConcurrentDictionary<(Place, Reader), Answer<Place?>> Opened = new();
+    /// <summary>May the place show files of this page?</summary>
     private static readonly ConcurrentDictionary<(Place, Guid), Answer<bool>> Vouched = new();
+    private static readonly ConcurrentDictionary<Guid, Answer<Front>> Fronts = new();
+    private static readonly ConcurrentDictionary<Guid, Task<Front>> Asking = new();
+
+    /// <summary>Counted up when something is forgotten: what was looked up before is not remembered after it.</summary>
+    private static int round;
 
     /// <summary>Taken BEFORE the question is asked: an answer is as old as the moment it was looked up.</summary>
     private static long Later => Environment.TickCount64 + (long)Remembered.TotalMilliseconds;
 
-    private static void Keep<TKey, T>(ConcurrentDictionary<TKey, Answer<T>> store, TKey key, T said, long until) where TKey : notnull
+    private static void Keep<TKey, T>(ConcurrentDictionary<TKey, Answer<T>> store, TKey key, T said, long until, int since) where TKey : notnull
     {
+        if (since != Volatile.Read(ref round)) return;
         /* Nothing here is needed for longer than half a minute: too many at once, and all of them go. */
         if (store.Count > 20_000) store.Clear();
         store[key] = new Answer<T>(said, until);
     }
 
-    /// <summary>For the checks: as if half a minute had passed.</summary>
+    /// <summary>As if half a minute had passed: after a module, a card or a right was changed, so that what holds now holds at once.</summary>
     internal static void Forget()
     {
-        Opened.Clear();
+        Interlocked.Increment(ref round);
+        PageOpen.Clear();
+        Reading.Clear();
+        Changing.Clear();
+        PageOfPart.Clear();
         Vouched.Clear();
+        Fronts.Clear();
+        Asking.Clear();
         Elsewhere.Forget();
         OnlyInBlocked.Forget();
     }
 
-    /// <summary>For the checks: as if the service had been started anew — the secret is read from its file again.</summary>
+    /// <summary>
+    /// Only what a page shows was changed: who may what stays known. All pages are read again, not only this one: its menu and its modules may
+    /// stand on others, and a file that has left it may belong to another.
+    /// </summary>
+    internal static void ForgetShown()
+    {
+        Interlocked.Increment(ref round);
+        Fronts.Clear();
+        Asking.Clear();
+        Elsewhere.Forget();
+        OnlyInBlocked.Forget();
+    }
+
+    /// <summary>For the checks: as if the service had been started anew — the secret is read from its file again, and whether 0170 has run is asked again.</summary>
     internal static void Restart()
     {
+        placesReady = false;
+        Interlocked.Exchange(ref placesCheckedAt, 0);
         Forget();
         SecretsOf.Clear();
     }
 
-    /// <summary>Does the place still open for this reader, and where does it stand?</summary>
-    private static async Task<Place?> OpensAsync(SqlConnection connection, Place place, Reader reader, CancellationToken ct)
+    /// <summary>
+    /// Does the place still open for this reader, and where does it stand? Put together each time from the simple answers that are remembered
+    /// (<c>PageFiles.Places.cs</c>), never remembered itself: so nothing is older than <see cref="Remembered"/>.
+    /// </summary>
+    private static async Task<Place?> OpensAsync(SqlConnection connection, Place place, Reader reader, CancellationToken ct) => place.Kind switch
     {
-        if (Opened.TryGetValue((place, reader), out var known) && known.Until > Environment.TickCount64) return known.Said;
-        var until = Later;
-        Place? where = place.Kind switch
-        {
-            PlaceKind.Page => await Page.OpensAsync(connection, place.Id, reader, ct) is { } slug ? Place.Page(slug) : null,
-            PlaceKind.Part => await PartOpensAsync(connection, place.Id, reader, ct),
-            _ => !await Takedowns.IsBlockedAsync(connection, "event", place.Id, ct) && await Page.ReadsAreaAsync(connection, place.Id, reader, ct) ? place : null
-        };
-        Keep(Opened, (place, reader), where, until);
-        return where;
+        PlaceKind.Page => await PageOpensAsync(connection, place.Id, reader, ct) is { } slug ? Place.Page(slug) : null,
+        PlaceKind.Part => await PartOpensAsync(connection, place.Id, reader, place.Through, ct),
+        _ => await ReadsAsync(connection, place.Id, reader, ct) && !await Takedowns.IsBlockedAsync(connection, "event", place.Id, ct) ? place : null
+    };
+
+    /// <summary>
+    /// A part for the people of an area: the reader belongs to them or may change the page, and the page opens (maybe through another reader of
+    /// the same browser) — under its own address or under another one that leads to it: a seat may have been given the second address only.
+    /// </summary>
+    private static async Task<Place?> PartOpensAsync(SqlConnection connection, Guid part, Reader reader, Reader? through, CancellationToken ct)
+    {
+        if (await PageOfPartAsync(connection, part, ct) is not { } page) return null;
+        var front = await FrontAsync(connection, page);
+        if (!front.Parts.TryGetValue(part, out var said) || said.Blocked) return null;
+        if (!await ReadsAsync(connection, said.Area, reader, ct) && !(reader.Kind == ReaderKind.Account && await ChangesAsync(connection, page, reader.Id, ct))) return null;
+        foreach (var address in front.Addresses)
+            if (await PageOpensAsync(connection, address, through ?? reader, ct) is not null) return Place.Page(page);
+        return null;
     }
 
-    /// <summary>A part for the people of an area: its page opens, and the reader belongs to them or may change the page.</summary>
-    private static async Task<Place?> PartOpensAsync(SqlConnection connection, Guid part, Reader reader, CancellationToken ct)
+    /* -- What a page shows, and to whom ------------------------------------------------------------------------------- */
+
+    /// <summary>A part for the people of one area: the files it names, and those it only leads to by an address that was copied into it, too.</summary>
+    internal sealed class GroupPart(Guid area)
     {
-        Guid slug, area;
-        string path;
+        public Guid Area { get; } = area;
+        /// <summary>Blocked after a report (0130).</summary>
+        public bool Blocked { get; set; }
+        public HashSet<Guid> Named { get; } = [];
+        public HashSet<Guid> Files { get; } = [];
+    }
+
+    /// <summary>
+    /// What a page shows. <c>Files</c>: to everybody it opens for — in its parts for all, behind it, in its map, subject and menu. <c>All</c>: the
+    /// service cannot tell (<see cref="Untold"/>). <c>Limited</c>: it does not open for everybody. <c>Parts</c>: those for one group. <c>Left</c>: files
+    /// of this page whose last place was a part for a group, with that group and the page where it stood. <c>Addresses</c>: the page and its aliases.
+    /// </summary>
+    internal sealed record Front(bool All, bool Limited, HashSet<Guid> Files, Dictionary<Guid, GroupPart> Parts, Dictionary<Guid, HashSet<(Guid Page, Guid Area)>> Left, List<Guid> Addresses)
+    {
+        public bool Has(Guid file) => All || Files.Contains(file);
+
+        /// <summary>Not for everybody the page opens for: only a part for a group shows it here, or was the last to show it.</summary>
+        public bool Narrow(Guid file) => !Has(file) && (Left.ContainsKey(file) || Parts.Values.Any((one) => one.Files.Contains(file)));
+    }
+
+    /// <summary>
+    /// Asked for every file of a page and remembered for <see cref="Remembered"/>: thirty pictures of one page are one short question. Whoever
+    /// comes while it is being asked waits for that answer; the one who asks has a connection already, so nobody waits for one.
+    /// </summary>
+    internal static async Task<Front> FrontAsync(SqlConnection connection, Guid page)
+    {
+        if (Fronts.TryGetValue(page, out var known) && known.Until > Environment.TickCount64) return known.Said;
+        var (until, since) = (Later, Volatile.Read(ref round));
+        var mine = new TaskCompletionSource<Front>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var asked = Asking.GetOrAdd(page, mine.Task);
+        if (asked != mine.Task) return await asked;
+        try
+        {
+            /* Whoever asked just before may have finished between the two looks above. */
+            if (Fronts.TryGetValue(page, out known) && known.Until > Environment.TickCount64) { mine.SetResult(known.Said); return known.Said; }
+            /* Others wait for it: finished also when the one who asked first has gone. */
+            var front = await AskFrontAsync(connection, page, CancellationToken.None);
+            Keep(Fronts, page, front, until, since);
+            mine.SetResult(front);
+            return front;
+        }
+        catch (Exception e)
+        {
+            mine.SetException(e);
+            _ = mine.Task.Exception;
+            throw;
+        }
+        finally
+        {
+            Asking.TryRemove(new KeyValuePair<Guid, Task<Front>>(page, mine.Task));
+        }
+    }
+
+    private static async Task<Front> AskFrontAsync(SqlConnection connection, Guid page, CancellationToken ct)
+    {
+        var (until, since) = (Later, Volatile.Read(ref round));
+        var ready = await PlacesReadyAsync(connection, ct);
+        await using var cmd = new SqlCommand($"""
+            SELECT CASE WHEN {Untold("s")} THEN 1 ELSE 0 END, CASE WHEN {Limited("s.id")} THEN 1 ELSE 0 END FROM app.slug s WHERE s.id = @slug;
+            {Texts("x.slug_id = @slug AND (x.aud IS NOT NULL OR x.t LIKE N'%page-image_%')")};
+            SELECT a.id FROM app.slug a JOIN app.slug s ON s.path = a.alias_of WHERE s.id = @slug;
+            {(ready ? "SELECT g.file_id, g.slug_id, g.area_id FROM app.page_file_place g JOIN app.page_image i ON i.id = g.file_id WHERE i.slug_id = @slug AND g.place = N'gone';" : "")}
+            """, connection);
+        cmd.Parameters.AddWithValue("@slug", page);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        var (all, limited) = await reader.ReadAsync(ct) ? (reader.GetInt32(0) == 1, reader.GetInt32(1) == 1) : (false, true);
+        var front = new Front(all, limited, [], [], [], [page]);
+        await reader.NextResultAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var (text, blocked) = (reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetInt32(3) == 1);
+            if (reader.IsDBNull(2)) { if (!blocked) front.Files.UnionWith(LinkedIn(text)); continue; }
+            /* A part comes several times: what it says, how it looks. */
+            if (!front.Parts.TryGetValue(reader.GetGuid(4), out var part)) front.Parts[reader.GetGuid(4)] = part = new GroupPart(reader.GetGuid(2));
+            part.Blocked |= blocked;
+            part.Named.UnionWith(IdsIn(text));
+            part.Files.UnionWith(LinkedIn(text));
+        }
+        foreach (var part in front.Parts.Keys) Keep(PageOfPart, part, page, until, since);
+        await reader.NextResultAsync(ct);
+        while (await reader.ReadAsync(ct)) front.Addresses.Add(reader.GetGuid(0));
+        if (await reader.NextResultAsync(ct))
+            while (await reader.ReadAsync(ct))
+            {
+                if (!front.Left.TryGetValue(reader.GetGuid(0), out var at)) front.Left[reader.GetGuid(0)] = at = [];
+                at.Add((reader.GetGuid(1), reader.GetGuid(2)));
+            }
+        return front;
+    }
+
+    /// <summary>
+    /// DOES THIS PLACE SHOW THIS READER THIS FILE? For a file that only parts for groups show on pages. The place must open for the reader and
+    /// name the file; on the page of the file itself (<paramref name="home"/>) only whoever may change it sees such a file besides the group.
+    /// </summary>
+    internal static async Task<bool> ShowsToAsync(SqlConnection connection, Place place, Reader reader, Guid file, Guid home, CancellationToken ct)
+    {
+        if (await OpensAsync(connection, place, reader, ct) is not { } where) return false;
+        switch (place.Kind)
+        {
+            case PlaceKind.Part:
+                if (!(await FrontAsync(connection, where.Id)).Parts[place.Id].Files.Contains(file)) return false;
+                break;
+            case PlaceKind.Page:
+                if (where.Id == home) return reader.Kind == ReaderKind.Account && await ChangesAsync(connection, home, reader.Id, ct);
+                if (!(await FrontAsync(connection, where.Id)).Has(file)) return false;
+                break;
+            default:
+                await using (var cmd = new SqlCommand("SELECT TOP 1 1 FROM app.area_profile WHERE image_id = @file AND (area_id = @area OR card_area_id = @area);", connection))
+                {
+                    cmd.Parameters.AddWithValue("@file", file);
+                    cmd.Parameters.AddWithValue("@area", place.Id);
+                    if (await cmd.ExecuteScalarAsync(ct) is null) return false;
+                }
+                break;
+        }
+        return await MayShowAsync(connection, where, home, ct);
+    }
+
+    /// <summary>A place that shows a file: a part for a group (with its page and its area), a page with limited access, a card.</summary>
+    internal readonly record struct At(Place Place, Guid Page, Guid Area)
+    {
+        internal static At Part(Guid part, Guid page, Guid area) => new(Place.Part(part), page, area);
+    }
+
+    /// <summary>
+    /// The same for an account and all these places. Who reads the groups and who may change the pages is asked once for all of them; only
+    /// where that says yes is looked closer.
+    /// </summary>
+    private static async Task<bool> SomeShowsToAsync(SqlConnection connection, IReadOnlyCollection<At> places, Reader me, Guid file, Guid home, CancellationToken ct)
+    {
+        var parts = places.Where((one) => one.Place.Kind == PlaceKind.Part).ToList();
+        if (parts.Count > 0)
+        {
+            var reads = await ReadsSomeAsync(connection, parts.Select((one) => one.Area), me.Id, ct);
+            var changes = await ChangesSomeAsync(connection, parts.Where((one) => !reads.Contains(one.Area)).Select((one) => one.Page), me.Id, ct);
+            foreach (var one in parts)
+                if ((reads.Contains(one.Area) || changes.Contains(one.Page)) && await ShowsToAsync(connection, one.Place, me, file, home, ct)) return true;
+        }
+        foreach (var one in places)
+            if (one.Place.Kind != PlaceKind.Part && await ShowsToAsync(connection, one.Place, me, file, home, ct)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// A file whose last place was a part for a group: does this account belong to it, or may it change the page where that part stood? Only asked
+    /// as long as no other part for a group names the file: moved to another group, it is that group's, whichever of the two was changed first.
+    /// </summary>
+    private static async Task<bool> LeftToAsync(SqlConnection connection, Front home, Guid file, Reader me, CancellationToken ct) =>
+        home.Left.TryGetValue(file, out var at)
+        && ((await ReadsSomeAsync(connection, at.Select((one) => one.Area), me.Id, ct)).Count > 0 || (await ChangesSomeAsync(connection, at.Select((one) => one.Page), me.Id, ct)).Count > 0);
+
+    /// <summary>
+    /// For a single question that has a connection already (a report): does another public page or a public card show this file of
+    /// <paramref name="home"/>? Everything else asks <see cref="Elsewhere"/>.
+    /// </summary>
+    internal static async Task<bool> PublicElsewhereAsync(SqlConnection connection, Guid file, Guid home, CancellationToken ct)
+    {
+        var places = new HashSet<Place>();
         await using (var cmd = new SqlCommand($"""
-            SELECT p.slug_id, p.audience_area_id, s.path FROM app.slug_part p JOIN app.slug s ON s.id = p.slug_id
-            WHERE p.id = @part AND p.audience_area_id IS NOT NULL AND NOT {Takedowns.PartBlocked("p")};
+            {Texts($"x.t LIKE @named AND x.aud IS NULL AND x.slug_id <> @home AND {GoesOut} AND NOT {Limited("x.slug_id")}")};
+            SELECT p.area_id FROM app.area_profile p WHERE p.image_id = @file AND {CardGoesOut("p")};
             """, connection))
         {
-            cmd.Parameters.AddWithValue("@part", part);
-            await using var row = await cmd.ExecuteReaderAsync(ct);
-            if (!await row.ReadAsync(ct)) return null;
-            (slug, area, path) = (row.GetGuid(0), row.GetGuid(1), row.GetString(2));
+            cmd.Parameters.AddWithValue("@named", $"%page-image_{file:D}%");
+            cmd.Parameters.AddWithValue("@home", home);
+            cmd.Parameters.AddWithValue("@file", file);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) places.Add(Place.Page(reader.GetGuid(0)));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) places.Add(Place.Area(reader.GetGuid(0)));
         }
-        if (await Page.OpensAsync(connection, slug, reader, ct) is null) return null;
-        return await Page.ReadsAreaAsync(connection, area, reader, ct)
-               || (reader.Kind == ReaderKind.Account && (await Access.OfAsync(connection, reader.Id, path, ct)).MayWrite)
-            ? Place.Page(slug) : null;
+        foreach (var place in places)
+            if (await MayShowAsync(connection, place, home, ct)) return true;
+        return false;
     }
+
+    /// <summary>SQL: the card goes out to everybody — its main page is public (/events) or its area is (/area/{id}/profile) — and is not blocked.</summary>
+    private static string CardGoesOut(string p) => $"""
+        (NOT {Takedowns.Exists("event", $"{p}.area_id")}
+         AND (({p}.slug_id IS NOT NULL AND NOT {Limited($"{p}.slug_id")})
+              OR EXISTS (SELECT 1 FROM app.area a JOIN app.area_epoch e ON e.area_id = a.id AND e.key_public IS NOT NULL
+                          WHERE a.id = {p}.card_area_id AND a.public_level <> N'none')))
+        """;
 
     /* -- A file shown somewhere else than on its own page ---------------------------------------------------------- */
 
+    /// <summary>A place that names a file of a public page shows it, whoever leads the place; for a page with limited access see <see cref="VouchedAsync"/>.</summary>
+    private static async Task<bool> MayShowAsync(SqlConnection connection, Place place, Guid home, CancellationToken ct) =>
+        place == Place.Page(home) || !(await FrontAsync(connection, home)).Limited || await VouchedAsync(connection, place, home, ct);
+
     /// <summary>
-    /// MAY THIS PLACE SHOW FILES OF THAT PAGE? Writing the id of a file into a page of one's own gives nobody a right: somebody who leads the
-    /// place must be able to open the page the file belongs to. The same role leading both is the ordinary case.
+    /// MAY THIS PLACE SHOW FILES OF THAT PAGE WITH LIMITED ACCESS? Writing the id of a file into a page of one's own gives nobody a right:
+    /// somebody who leads the place must be able to open the page the file belongs to. The same role leading both is the ordinary case.
     /// </summary>
     private static async Task<bool> VouchedAsync(SqlConnection connection, Place place, Guid home, CancellationToken ct)
     {
         if (place == Place.Page(home)) return true;
         if (Vouched.TryGetValue((place, home), out var known) && known.Until > Environment.TickCount64) return known.Said;
-        var until = Later;
+        var (until, since) = (Later, Volatile.Read(ref round));
         var ok = await new Vouching(connection, ct).ForAsync(place, home);
-        Keep(Vouched, (place, home), ok, until);
+        Keep(Vouched, (place, home), ok, until, since);
         return ok;
     }
 
@@ -291,9 +574,12 @@ internal static partial class PageFiles
         private readonly Dictionary<Guid, HashSet<Guid>> openers = [];
         private readonly Dictionary<(Guid Page, Guid Account), bool> opens = [];
 
+        private async Task<List<Guid>> LeadingAsync(Place place) =>
+            place.Kind == PlaceKind.Area ? await AdminsAsync(place.Id) : await LeaderAsync(place.Id) is { } leads ? [leads] : [];
+
         public async Task<bool> ForAsync(Place place, Guid home)
         {
-            var leading = place.Kind == PlaceKind.Area ? await AdminsAsync(place.Id) : await LeaderAsync(place.Id) is { } leads ? [leads] : [];
+            var leading = await LeadingAsync(place);
             if (leading.Count == 0) return false;
             /* A page in the bin that was for everybody: whoever showed a file of it was allowed to. */
             if (await WasOpenAsync(home)) return true;
@@ -356,7 +642,7 @@ internal static partial class PageFiles
 
         /// <summary>The accounts that hold this role, however many.</summary>
         private async Task<HashSet<Guid>> HoldersAsync(Guid role) =>
-            holders.TryGetValue(role, out var known) ? known : holders[role] = await AccountsAsync("SELECT @leader", role, null, false);
+            holders.TryGetValue(role, out var known) ? known : holders[role] = await AccountsAsync(role, null);
 
         /// <summary>The accounts that hold something that opens this page: its leading role, a certificate for one of its areas, a link.</summary>
         private async Task<HashSet<Guid>> OpenersAsync(Guid page)
@@ -366,40 +652,65 @@ internal static partial class PageFiles
             if (await Takedowns.IsReportedPageAsync(connection, page, ct)) return openers[page] = [];
             /* The page „po wydarzeniu" before the end: only for who may change it. */
             var leadersOnly = await Profiles.OfAfterPageAsync(connection, page, ct) is { } before && !before.Ended(DateTimeOffset.UtcNow);
-            return openers[page] = await AccountsAsync("""
-                SELECT @leader
-                UNION SELECT c.subject_role_id FROM app.certificate c JOIN app.slug_area w ON w.area_id = c.scope_id AND w.slug_id = @page
-                       WHERE @all = 1 AND c.scope_kind = N'area' AND c.revoked_at IS NULL AND c.expires_at > @now
-                         AND c.capability IN (N'read', N'write', N'admin')
-                UNION SELECT h.role_id FROM app.access_holder h JOIN app.access a ON a.id = h.access_id
-                       WHERE @all = 1 AND h.until IS NULL AND a.revoked_at IS NULL AND a.status = N'active'
-                         AND (EXISTS (SELECT 1 FROM app.access_slug g WHERE g.access_id = a.id AND g.slug_id = @page)
-                              OR a.area_id IN (SELECT w.area_id FROM app.slug_area w WHERE w.slug_id = @page)
-                              OR EXISTS (SELECT 1 FROM app.access_role_area rx JOIN app.slug_area w ON w.area_id = rx.area_id
-                                          WHERE rx.access_id = a.id AND w.slug_id = @page))
-                """, await LeaderAsync(page), page, !leadersOnly);
+            return openers[page] = await AccountsAsync(await LeaderAsync(page), leadersOnly ? null : page);
         }
 
-        private async Task<HashSet<Guid>> AccountsAsync(string start, Guid? leader, Guid? page, bool all)
+        /// <summary>
+        /// The accounts that hold <paramref name="leader"/> or something else that opens <paramref name="page"/>. In sets, one storey of roles
+        /// after the other and no role twice, so it stays quick however many roles, ways between them and personal links there are. What a personal
+        /// link opens by its roles goes by the rule of the view <c>app.access_role_area</c>, asked from the areas of the page upwards; the view
+        /// itself walks through every link there is.
+        /// </summary>
+        private async Task<HashSet<Guid>> AccountsAsync(Guid? leader, Guid? page)
         {
+            static string Upwards(string table, string live) => $"""
+                WHILE 1 = 1
+                BEGIN
+                    INSERT INTO {table} (id)
+                    SELECT DISTINCT e.from_role_id
+                      FROM {table} u
+                      JOIN app.role_edge e ON e.to_role_id = u.id AND e.edge_kind = N'holds' AND {live}
+                      JOIN app.role r      ON r.id = e.from_role_id AND r.revoked_at IS NULL
+                     WHERE NOT EXISTS (SELECT 1 FROM {table} h WHERE h.id = e.from_role_id);
+                    IF @@ROWCOUNT = 0 BREAK;
+                END;
+                """;
             var found = new HashSet<Guid>();
             await using var cmd = new SqlCommand($"""
-                DECLARE @up TABLE (id uniqueidentifier NOT NULL PRIMARY KEY);
-                WITH up (id, depth) AS (
-                    SELECT r.id, 0 FROM app.role r WHERE r.revoked_at IS NULL AND r.id IN ({start})
-                    UNION ALL
-                    SELECT e.from_role_id, u.depth + 1
-                    FROM up u
-                    JOIN app.role_edge e ON e.to_role_id = u.id AND {RoleEdges.Live("e")} AND e.edge_kind = N'holds'
-                    JOIN app.role r      ON r.id = e.from_role_id AND r.revoked_at IS NULL
-                    WHERE u.depth < {RoleGraph.MaxDepth}
-                )
-                INSERT INTO @up SELECT DISTINCT id FROM up OPTION (MAXRECURSION {RoleGraph.MaxDepth + 1});
-                SELECT a.id FROM app.account a JOIN @up u ON u.id = a.person_role_id WHERE a.disabled_at IS NULL;
+                SET NOCOUNT ON;
+                CREATE TABLE #up (id uniqueidentifier NOT NULL PRIMARY KEY);
+                INSERT INTO #up (id) SELECT r.id FROM app.role r WHERE r.id = @leader AND r.revoked_at IS NULL;
+                {(page is null ? "" : $"""
+                CREATE TABLE #reads (id uniqueidentifier NOT NULL PRIMARY KEY);
+                CREATE TABLE #link (id uniqueidentifier NOT NULL PRIMARY KEY);
+                INSERT INTO #reads (id)
+                SELECT DISTINCT c.subject_role_id
+                  FROM app.slug_area w
+                  JOIN app.certificate c ON c.scope_kind = N'area' AND c.scope_id = w.area_id AND c.capability IN (N'read', N'write', N'admin')
+                   AND c.revoked_at IS NULL AND c.expires_at > @now
+                  JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
+                 WHERE w.slug_id = @page;
+                INSERT INTO #up (id) SELECT id FROM #reads WHERE id NOT IN (SELECT id FROM #up);
+                {Upwards("#reads", "e.revoked_at IS NULL")}
+                INSERT INTO #link (id)
+                SELECT g.access_id FROM app.access_slug g WHERE g.slug_id = @page
+                UNION SELECT a.id FROM app.slug_area w JOIN app.access a ON a.area_id = w.area_id WHERE w.slug_id = @page
+                UNION SELECT x.access_id FROM #reads u JOIN app.access_role x ON x.role_id = u.id
+                       WHERE x.module_id IS NULL
+                          OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = x.access_id AND g.part_id = x.module_id AND g.withdrawn_at IS NULL AND g.is_hidden = 0);
+                INSERT INTO #up (id)
+                SELECT DISTINCT r.id
+                  FROM #link l
+                  JOIN app.access a        ON a.id = l.id AND a.revoked_at IS NULL AND a.status = N'active'
+                  JOIN app.access_holder h ON h.access_id = a.id AND h.until IS NULL
+                  JOIN app.role r          ON r.id = h.role_id AND r.revoked_at IS NULL
+                 WHERE r.id NOT IN (SELECT id FROM #up);
+                """)}
+                {Upwards("#up", RoleEdges.Live("e"))}
+                SELECT a.id FROM app.account a JOIN #up u ON u.id = a.person_role_id WHERE a.disabled_at IS NULL;
                 """, connection);
             cmd.Parameters.Add("@leader", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)leader ?? DBNull.Value;
             cmd.Parameters.Add("@page", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)page ?? DBNull.Value;
-            cmd.Parameters.AddWithValue("@all", all ? 1 : 0);
             cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct)) found.Add(reader.GetGuid(0));
@@ -417,23 +728,26 @@ internal static partial class PageFiles
     /// <summary>
     /// SQL: every page and every text on it that names files, <c>{0}</c> the condition on the text <c>t</c>. The module wins over what stands
     /// at its place (0036); a menu also stands on the pages that took it over (0056). <c>aud</c>: only for the people of an area (0133);
-    /// <c>blocked</c>: the part is blocked after a report (0130).
+    /// <c>blocked</c>: the part is blocked after a report (0130). <c>part</c>: the part, if it is one.
     /// </summary>
-    private static readonly string TextsSql = $$"""
-        SELECT x.slug_id, x.t, x.aud FROM (
-            SELECT p.slug_id, COALESCE(m.config, p.config) AS t, p.audience_area_id AS aud, CASE WHEN {{Takedowns.PartBlocked("p")}} THEN 1 ELSE 0 END AS blocked
+    private static readonly (string Before, string After) TextsSql = ($$"""
+        SELECT x.slug_id, x.t, x.aud, x.blocked, x.part FROM (
+            SELECT p.slug_id, COALESCE(m.config, p.config) AS t, p.audience_area_id AS aud, CASE WHEN {{Takedowns.PartBlocked("p")}} THEN 1 ELSE 0 END AS blocked, p.id AS part
               FROM app.slug_part p LEFT JOIN app.module m ON m.id = p.module_id
-            UNION ALL SELECT p.slug_id, p.layout, p.audience_area_id, 0 FROM app.slug_part p
-            UNION ALL SELECT s.id, s.page_theme, NULL, 0 FROM app.slug s
-            UNION ALL SELECT s.id, s.page_logic, NULL, 0 FROM app.slug s
-            UNION ALL SELECT s.id, s.page_subject, NULL, 0 FROM app.slug s
-            UNION ALL SELECT m.slug_id, m.menu, NULL, 0 FROM app.slug_menu m
-            UNION ALL SELECT u.slug_id, m.menu, NULL, 0 FROM app.slug_menu u JOIN app.slug_menu m ON m.slug_id = u.uses_slug_id WHERE u.menu IS NULL
+            UNION ALL SELECT p.slug_id, p.layout, p.audience_area_id, 0, p.id FROM app.slug_part p
+            UNION ALL SELECT s.id, s.page_theme, NULL, 0, NULL FROM app.slug s
+            UNION ALL SELECT s.id, s.page_logic, NULL, 0, NULL FROM app.slug s
+            UNION ALL SELECT s.id, s.page_subject, NULL, 0, NULL FROM app.slug s
+            UNION ALL SELECT m.slug_id, m.menu, NULL, 0, NULL FROM app.slug_menu m
+            UNION ALL SELECT u.slug_id, m.menu, NULL, 0, NULL FROM app.slug_menu u JOIN app.slug_menu m ON m.slug_id = u.uses_slug_id WHERE u.menu IS NULL
+        """, """
         ) x
         WHERE {0}
-        """;
+        """);
 
-    private static string Texts(string condition) => string.Format(CultureInfo.InvariantCulture, TextsSql, condition);
+    /// <summary>With what sealed pages told, once 0170 has run (<see cref="ToldSql"/>).</summary>
+    private static string Texts(string condition) =>
+        $"{TextsSql.Before}\n{(placesReady ? ToldSql : "")}\n{string.Format(CultureInfo.InvariantCulture, TextsSql.After, condition)}";
 
     /// <summary>SQL: the text goes out — neither its part nor its page is blocked after a report (0130).</summary>
     private static readonly string GoesOut = $"x.blocked = 0 AND NOT {Takedowns.Exists("page", "x.slug_id")}";
@@ -445,14 +759,21 @@ internal static partial class PageFiles
     internal static HashSet<Guid> IdsIn(string? text) =>
         text is null ? [] : Named().Matches(text).Select((one) => Guid.Parse(one.Groups[1].ValueSpan)).ToHashSet();
 
+    [GeneratedRegex("page-image[:/]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Linked();
+
+    /// <summary>The files a text names or leads to by their address (<c>…/page-image/&lt;id&gt;</c>, copied out of a page): what somebody can click there is shown there.</summary>
+    internal static HashSet<Guid> LinkedIn(string? text) =>
+        text is null ? [] : Linked().Matches(text).Select((one) => Guid.Parse(one.Groups[1].ValueSpan)).ToHashSet();
+
     /// <summary>
-    /// A set of files found in one look over all pages, remembered for half a minute. One look at a time, each kind in a line of its own; the
-    /// look opens a connection for itself, and whoever waits for it holds none (<see cref="HasAsync"/> takes the <see cref="Db"/>, not a
+    /// What was found in one look over all pages, remembered for half a minute. One look at a time, each kind in a line of its own; the
+    /// look opens a connection for itself, and whoever waits for it holds none (<see cref="GetAsync"/> takes the <see cref="Db"/>, not a
     /// connection). A look that has begun is finished, also when the one who asked first has gone.
     /// </summary>
-    internal sealed class Look(Func<SqlConnection, CancellationToken, Task<HashSet<Guid>>> ask)
+    internal sealed class Look<T>(Func<SqlConnection, CancellationToken, Task<T>> ask)
     {
-        private sealed record Snapshot(HashSet<Guid> Files, long Until);
+        private sealed record Snapshot(T Said, long Until);
 
         private volatile Snapshot? last;
 
@@ -461,18 +782,18 @@ internal static partial class PageFiles
 
         internal void Forget() => last = null;
 
-        internal async Task<bool> HasAsync(Db db, Guid file, CancellationToken ct)
+        internal async Task<T> GetAsync(Db db, CancellationToken ct)
         {
-            if (last is { } known && known.Until > Environment.TickCount64) return known.Files.Contains(file);
+            if (last is { } known && known.Until > Environment.TickCount64) return known.Said;
             await Line.WaitAsync(ct);
             try
             {
-                if (last is { } fresh && fresh.Until > Environment.TickCount64) return fresh.Files.Contains(file);
-                var until = Later;
+                if (last is { } fresh && fresh.Until > Environment.TickCount64) return fresh.Said;
+                var (until, since) = (Later, Volatile.Read(ref round));
                 await using var connection = await db.OpenAsync(ct);
-                var files = await ask(connection, CancellationToken.None);
-                last = new Snapshot(files, until);
-                return files.Contains(file);
+                var said = await ask(connection, CancellationToken.None);
+                if (since == Volatile.Read(ref round)) last = new Snapshot(said, until);
+                return said;
             }
             finally
             {
@@ -482,16 +803,23 @@ internal static partial class PageFiles
     }
 
     /// <summary>
-    /// The files of pages with limited access that a public page, its menu or a public card shows — by somebody who may. Looked up only when
-    /// somebody asks for such a file without a key that opens.
+    /// For files that their own page does not give to everybody — it has limited access, or does not show them to all. <c>Public</c>: those that a
+    /// public page, its menu or a public card shows. <c>Places</c>: where else each is shown: parts for a group, pages with limited access, cards.
+    /// <c>OutOfSight</c>: those in a part for a group that shows them to nobody now, because the part or its page is blocked or in the bin. That is
+    /// no place, but the file stays one for a group: it does not go to everybody because its part is gone for a while.
     /// </summary>
-    internal static readonly Look Elsewhere = new(LookAsync);
+    internal sealed record Showing(HashSet<Guid> Public, Dictionary<Guid, HashSet<At>> Places, HashSet<Guid> OutOfSight)
+    {
+        public bool InGroupPart(Guid file) => OutOfSight.Contains(file) || (Places.TryGetValue(file, out var at) && at.Any((one) => one.Place.Kind == PlaceKind.Part));
+    }
+
+    internal static readonly Look<Showing> Elsewhere = new(LookAsync);
 
     /// <summary>
     /// The files that nothing but parts blocked after a report show (0130): they go to nobody, like the part. Asked for every file, so it is
     /// one short question as long as no part is blocked.
     /// </summary>
-    internal static readonly Look OnlyInBlocked = new(LookInBlockedAsync);
+    internal static readonly Look<HashSet<Guid>> OnlyInBlocked = new(LookInBlockedAsync);
 
     private static async Task<HashSet<Guid>> LookInBlockedAsync(SqlConnection connection, CancellationToken ct)
     {
@@ -521,84 +849,208 @@ internal static partial class PageFiles
         return files;
     }
 
-    internal static async Task<HashSet<Guid>> LookAsync(SqlConnection connection, CancellationToken ct)
+    internal static async Task<Showing> LookAsync(SqlConnection connection, CancellationToken ct)
     {
-        var limited = new Dictionary<Guid, Guid>();
-        await using (var cmd = new SqlCommand($"SELECT i.id, i.slug_id FROM app.page_image i WHERE {Limited("i.slug_id")};", connection))
-        {
-            await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) limited[reader.GetGuid(0)] = reader.GetGuid(1);
-        }
+        var (open, places, hidden) = (new HashSet<Guid>(), new Dictionary<Guid, HashSet<At>>(), new HashSet<Guid>());
+        await PlacesReadyAsync(connection, ct);
 
-        var open = new HashSet<Guid>();
-        if (limited.Count == 0) return open;
-
-        var shown = new HashSet<(Place Place, Guid File)>();
-        await using (var cmd = new SqlCommand(Texts(
-            $"x.t LIKE N'%page-image:%' AND x.aud IS NULL AND {GoesOut} AND NOT {Limited("x.slug_id")}") + ";", connection))
-        {
-            await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-                foreach (var file in IdsIn(reader.GetString(1)))
-                    if (limited.ContainsKey(file)) shown.Add((Place.Page(reader.GetGuid(0)), file));
-        }
-
-        /* A card goes out where its main page is public (/events) or where its area is (/area/{id}/profile). */
+        /* The files, the pages they belong to, and what those pages show to everybody they open for (as in FrontAsync, all at once). */
+        var homes = new Dictionary<Guid, (bool Limited, bool All)>();
+        var home = new Dictionary<Guid, Guid>();
         await using (var cmd = new SqlCommand($"""
-            SELECT p.area_id, p.image_id FROM app.area_profile p
-            WHERE p.image_id IS NOT NULL AND NOT {Takedowns.Exists("event", "p.area_id")}
-              AND ((p.slug_id IS NOT NULL AND NOT {Limited("p.slug_id")})
-                   OR EXISTS (SELECT 1 FROM app.area a JOIN app.area_epoch e ON e.area_id = a.id AND e.key_public IS NOT NULL
-                               WHERE a.id = p.card_area_id AND a.public_level <> N'none'));
+            SELECT s.id, CASE WHEN {Limited("s.id")} THEN 1 ELSE 0 END, CASE WHEN {Untold("s")} THEN 1 ELSE 0 END
+            FROM app.slug s WHERE EXISTS (SELECT 1 FROM app.page_image i WHERE i.slug_id = s.id);
+            SELECT i.id, i.slug_id FROM app.page_image i;
+            """, connection))
+        {
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) homes[reader.GetGuid(0)] = (reader.GetInt32(1) == 1, reader.GetInt32(2) == 1);
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) home[reader.GetGuid(0)] = reader.GetGuid(1);
+        }
+        if (home.Count == 0) return new Showing(open, places, hidden);
+
+        var texts = new List<(Guid Page, Guid? Area, Guid? Part, bool Limited, bool GoesOut, HashSet<Guid> Named, HashSet<Guid> Linked)>();
+        await using (var cmd = new SqlCommand($"""
+            SELECT y.slug_id, y.t, y.aud, y.part, CASE WHEN {Limited("y.slug_id")} THEN 1 ELSE 0 END, CASE WHEN y.blocked = 1 OR {Takedowns.Exists("page", "y.slug_id")} THEN 1 ELSE 0 END
+            FROM ({Texts("(x.blocked = 0 OR x.aud IS NOT NULL) AND x.t LIKE N'%page-image_%'")}) y;
             """, connection))
         {
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
-                if (limited.ContainsKey(reader.GetGuid(1))) shown.Add((Place.Area(reader.GetGuid(0)), reader.GetGuid(1)));
+                texts.Add((reader.GetGuid(0), reader.IsDBNull(2) ? null : reader.GetGuid(2), reader.IsDBNull(3) ? null : reader.GetGuid(3),
+                    reader.GetInt32(4) == 1, reader.GetInt32(5) == 0, IdsIn(reader.GetString(1)), LinkedIn(reader.GetString(1))));
+        }
+
+        var front = homes.Keys.ToDictionary((one) => one, (_) => new HashSet<Guid>());
+        foreach (var one in texts)
+            if (one.Area is null && front.TryGetValue(one.Page, out var files)) files.UnionWith(one.Linked);
+        bool Wide(Guid file) => homes[home[file]].All || front[home[file]].Contains(file);
+
+        void Add(Guid file, At at)
+        {
+            if (!places.TryGetValue(file, out var list)) places[file] = list = [];
+            list.Add(at);
+        }
+
+        var shown = new HashSet<(Place Place, Guid File)>();
+        foreach (var one in texts.Where((one) => !one.GoesOut && one.Area is not null)) hidden.UnionWith(one.Linked.Where((file) => home.ContainsKey(file) && !Wide(file)));
+        foreach (var one in texts.Where((one) => one.GoesOut))
+            /* An address copied into a text counts for files of public pages only; one of a page with limited access never opened by itself. */
+            foreach (var file in one.Linked)
+            {
+                if (!home.TryGetValue(file, out var its)) continue;
+                var wide = Wide(file);
+                if (one.Area is { } area) { if (!wide) Add(file, At.Part(one.Part!.Value, one.Page, area)); }
+                else if (one.Limited) { if (!wide && one.Page != its) Add(file, new At(Place.Page(one.Page), one.Page, Guid.Empty)); }
+                else if (!homes[its].Limited) { if (!wide) open.Add(file); }
+                else if (one.Named.Contains(file)) shown.Add((Place.Page(one.Page), file));
+            }
+
+        /* A card that does not go out to everybody goes to whoever reads its area. */
+        await using (var cmd = new SqlCommand($"""
+            SELECT p.area_id, p.image_id, p.card_area_id, CASE WHEN {CardGoesOut("p")} THEN 1 ELSE 0 END
+            FROM app.area_profile p
+            WHERE p.image_id IS NOT NULL AND NOT {Takedowns.Exists("event", "p.area_id")};
+            """, connection))
+        {
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var file = reader.GetGuid(1);
+                if (!home.TryGetValue(file, out var its)) continue;
+                var (wide, goesOut) = (Wide(file), reader.GetInt32(3) == 1);
+                if (goesOut && homes[its].Limited) shown.Add((Place.Area(reader.GetGuid(0)), file));
+                else if (goesOut && !wide) open.Add(file);
+                if (wide) continue;
+                Add(file, new At(Place.Area(reader.GetGuid(0)), Guid.Empty, reader.GetGuid(0)));
+                if (!reader.IsDBNull(2)) Add(file, new At(Place.Area(reader.GetGuid(2)), Guid.Empty, reader.GetGuid(2)));
+            }
         }
 
         var vouching = new Vouching(connection, ct);
-        foreach (var pair in shown.GroupBy((one) => (one.Place, Home: limited[one.File])))
-            if (pair.Any((one) => !open.Contains(one.File)) && (pair.Key.Place == Place.Page(pair.Key.Home) || await vouching.ForAsync(pair.Key.Place, pair.Key.Home)))
-                open.UnionWith(pair.Select((one) => one.File));
-        return open;
+        foreach (var pair in shown.GroupBy((one) => (one.Place, Home: home[one.File])))
+        {
+            var asked = pair.Where((one) => !open.Contains(one.File)).Select((one) => one.File).ToList();
+            if (asked.Count > 0 && await vouching.ForAsync(pair.Key.Place, pair.Key.Home)) open.UnionWith(asked);
+        }
+        return new Showing(open, places, hidden);
     }
+
+    /// <summary>Does only a part for a group show this file, or was it the last to show it? Asked about all pages only if its own page (<paramref name="front"/>) says nothing about it.</summary>
+    internal static async Task<bool> NarrowAsync(Db db, Front front, Guid file, CancellationToken ct) =>
+        front.Narrow(file) || (!front.Has(file) && (await Elsewhere.GetAsync(db, ct)).InGroupPart(file));
 
     /* -- Giving keys -------------------------------------------------------------------------------------------- */
 
     /// <summary>
     /// The keys for these files, for a reader who has just been let in at this place; <paramref name="allOf"/>: also for all files of this
-    /// page (a sealed page does not tell the service which ones it shows). <paramref name="opened"/>: the caller has just decided that the place
-    /// opens, as this page. Files of public pages need no key and are not in it.
+    /// page (a sealed page may not have told the service which ones it shows) — of one that has told, a file that stands nowhere (uploaded and not
+    /// saved yet, or of a draft) only for whoever may change it (<paramref name="editable"/>). <paramref name="opened"/>: the caller has just decided that the
+    /// place opens, as this page. What a public page shows to everybody needs no key and is not in it. A file that a group part shows gets one
+    /// here only for whoever may change the page; the group gets it with the part (<see cref="PartKeysAsync"/>).
     /// </summary>
     internal static async Task<Dictionary<string, string>?> KeysAsync(
-        SqlConnection connection, IConfiguration config, Place place, Reader reader, IReadOnlyCollection<Guid> files, CancellationToken ct, Guid? allOf = null, Guid? opened = null)
+        SqlConnection connection, IConfiguration config, Place place, Reader reader, IReadOnlyCollection<Guid> files, CancellationToken ct, Guid? allOf = null, Guid? opened = null, string? text = null, bool editable = false)
     {
-        var found = new List<(Guid File, Guid Home)>();
-        foreach (var some in files.Chunk(500))
+        var (until, since) = (Later, Volatile.Read(ref round));
+        var rows = await HomesAsync(connection, files.Union(LinkedIn(text)), allOf, ct);
+        var named = files.ToHashSet();
+        var found = new List<(Guid File, Guid Home, bool Narrow)>();
+        foreach (var (file, home, limited, _) in rows)
         {
-            await using var cmd = new SqlCommand(
-                $"SELECT i.id, i.slug_id FROM app.page_image i WHERE i.id IN ({string.Join(", ", some.Select((_, i) => $"@f{i}"))}) AND {Limited("i.slug_id")};", connection);
-            for (var i = 0; i < some.Length; i++) cmd.Parameters.AddWithValue($"@f{i}", some[i]);
-            await using var rows = await cmd.ExecuteReaderAsync(ct);
-            while (await rows.ReadAsync(ct)) found.Add((rows.GetGuid(0), rows.GetGuid(1)));
-        }
-        if (allOf is { } page)
-        {
-            await using var cmd = new SqlCommand($"SELECT i.id, i.slug_id FROM app.page_image i WHERE i.slug_id = @page AND {Limited("i.slug_id")};", connection);
-            cmd.Parameters.AddWithValue("@page", page);
-            await using var rows = await cmd.ExecuteReaderAsync(ct);
-            while (await rows.ReadAsync(ct)) found.Add((rows.GetGuid(0), rows.GetGuid(1)));
+            var front = await FrontAsync(connection, home);
+            var narrow = front.Narrow(file);
+            if (!narrow && !editable && !front.Has(file) && !named.Contains(file)) continue;
+            if (narrow || (limited && (home == allOf || named.Contains(file)))) found.Add((file, home, narrow));
         }
         if (found.Count == 0) return null;
 
-        if (opened is { } slug) Keep(Opened, (place, reader), Place.Page(slug), Later);
+        if (opened is { } slug && place.Kind == PlaceKind.Page) Keep(PageOpen, (place.Id, reader), slug, until, since);
         if (await OpensAsync(connection, place, reader, ct) is not { } from) return null;
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock.GetUtcNow();
         var keys = new Dictionary<string, string>();
-        foreach (var (file, home) in found)
-            if (await VouchedAsync(connection, from, home, ct)) keys[Ids.ToText(file)] = Sign(config, file, place, reader, now);
+        foreach (var (file, home, narrow) in found)
+            if (narrow ? await ShowsToAsync(connection, place, reader, file, home, ct) : await VouchedAsync(connection, from, home, ct))
+                keys[Ids.ToText(file)] = Sign(config, file, place, reader, now);
         return keys.Count == 0 ? null : keys;
+    }
+
+    /// <summary>A part for a group that went out to somebody, and through whom of this browser.</summary>
+    internal readonly record struct GivenPart(Guid Part, Guid Area, Reader Member);
+
+    /// <summary>
+    /// The keys for the files of the parts for groups that have just gone out with this page (<paramref name="asked"/>: under this address), all
+    /// in one go: a page with a hundred such parts costs hardly more than one with one. <paramref name="everybody"/>: the page opened for
+    /// everybody; otherwise for <paramref name="reads"/>. <paramref name="renews"/>: this browser asks for new keys in time.
+    /// </summary>
+    internal static async Task<Dictionary<string, string>?> PartKeysAsync(
+        SqlConnection connection, IConfiguration config, Guid page, Guid asked, bool everybody, Reader? reads, bool editable, IReadOnlyCollection<GivenPart> parts,
+        Dictionary<string, string>? have, bool renews, CancellationToken ct)
+    {
+        if (parts.Count == 0) return have;
+        var front = await FrontAsync(connection, page);
+        var said = parts.Where((one) => front.Parts.TryGetValue(one.Part, out var part) && !part.Blocked && part.Files.Count > 0).ToList();
+        if (said.Count == 0) return have;
+
+        /* What the caller has just found out need not be asked again. */
+        var (until, since) = (Later, Volatile.Read(ref round));
+        if (reads is { } reader) Keep(PageOpen, (asked, reader), page, until, since);
+        foreach (var one in said)
+        {
+            if (everybody) Keep(PageOpen, (page, one.Member), page, until, since);
+            if (!editable) Keep(Reading, (one.Area, one.Member), true, until, since);
+            else Keep(Changing, (page, one.Member.Id), true, until, since);
+        }
+
+        var rows = (await HomesAsync(connection, said.SelectMany((one) => front.Parts[one.Part].Files).Distinct(), null, ct)).ToDictionary((one) => one.File);
+        var now = Clock.GetUtcNow();
+        renews |= now >= OlderUntil;
+        foreach (var one in said)
+        {
+            var place = Place.Part(one.Part);
+            if (await OpensAsync(connection, place, one.Member, ct) is null)
+            {
+                /* The page opened through one link and this part through another: the key names both. */
+                if (reads is not { } through || through == one.Member) continue;
+                place = Place.Part(one.Part, through);
+                if (await OpensAsync(connection, place, one.Member, ct) is null) continue;
+            }
+            foreach (var file in front.Parts[one.Part].Files)
+            {
+                if (have?.ContainsKey(Ids.ToText(file)) == true || !rows.TryGetValue(file, out var row)) continue;
+                var narrow = !(await FrontAsync(connection, row.Home)).Has(file);
+                /* Everybody has it, or it is one of a page with limited access that is not named but only linked to. */
+                if (!narrow && (!row.Limited || !front.Parts[one.Part].Named.Contains(file))) continue;
+                if (!await MayShowAsync(connection, Place.Page(page), row.Home, ct)) continue;
+                var bearer = one.Member.Kind != ReaderKind.Account && place.Through is not { Kind: ReaderKind.Account };
+                /*
+                 * An older app opens a document in another program with the very address it has, and that program has no session: there the address
+                 * goes on counting alone (a sealed file the app fetches and opens itself), until
+                 * OlderUntil. A present one asks for a key of a few minutes when the document is opened (OutsideAsync).
+                 */
+                var free = narrow && !bearer && !renews && !PageImage.IsImage(row.Type) && !PageImage.IsMedia(row.Type) && row.Type != PageImage.SealedType;
+                (have ??= [])[Ids.ToText(file)] = Sign(config, file, place, one.Member, now, narrow && bearer && renews ? Short : Usual, free);
+            }
+        }
+        return have;
+    }
+
+    /// <summary>The pages these files belong to, whether they have limited access, and what kind of file it is; <paramref name="allOf"/>: also every file of this page.</summary>
+    private static async Task<List<(Guid File, Guid Home, bool Limited, string Type)>> HomesAsync(SqlConnection connection, IEnumerable<Guid> files, Guid? allOf, CancellationToken ct)
+    {
+        var found = new Dictionary<Guid, (Guid File, Guid Home, bool Limited, string Type)>();
+        async Task AskAsync(string which, Action<SqlParameterCollection> with)
+        {
+            await using var cmd = new SqlCommand($"SELECT i.id, i.slug_id, CASE WHEN {Limited("i.slug_id")} THEN 1 ELSE 0 END, i.content_type FROM app.page_image i WHERE {which};", connection);
+            with(cmd.Parameters);
+            await using var rows = await cmd.ExecuteReaderAsync(ct);
+            while (await rows.ReadAsync(ct)) found[rows.GetGuid(0)] = (rows.GetGuid(0), rows.GetGuid(1), rows.GetInt32(2) == 1, rows.GetString(3));
+        }
+        foreach (var some in files.Chunk(500))
+            await AskAsync($"i.id IN ({string.Join(", ", some.Select((_, i) => $"@f{i}"))})", (all) => { for (var i = 0; i < some.Length; i++) all.AddWithValue($"@f{i}", some[i]); });
+        if (allOf is { } page) await AskAsync("i.slug_id = @page", (all) => all.AddWithValue("@page", page));
+        return [.. found.Values];
     }
 
     /// <summary>The link among those this browser holds that reads the area — for the card of a group.</summary>
@@ -639,26 +1091,114 @@ internal static partial class PageFiles
         BySession
     }
 
-    /// <summary>MAY WHOEVER ASKS HAVE THIS FILE of a page with limited access? No connection is held between the questions: one of them may take a while.</summary>
-    internal static async Task<Given> GivenAsync(HttpContext ctx, Db db, IConfiguration config, Guid file, Guid home)
+    /// <summary>
+    /// MAY WHOEVER ASKS HAVE THIS FILE? Asked for a file of a page with limited access, and for one that only a part for a group shows
+    /// (<paramref name="narrow"/>). No connection is held between the questions: one of them may take a while.
+    /// </summary>
+    internal static async Task<Given> GivenAsync(HttpContext ctx, Db db, IConfiguration config, Guid file, Guid home, bool narrow)
     {
         var ct = ctx.RequestAborted;
-        if (Read(config, file, ctx.Request.Query[QueryName].ToString(), DateTimeOffset.UtcNow) is { } said)
+        var (account, asked) = ((Guid?)null, false);
+        async Task<Guid?> AccountAsync()
+        {
+            if (!asked) { account = (await Auth.WhoAsync(ctx, db))?.AccountId; asked = true; }
+            return account;
+        }
+
+        if (Read(config, file, ctx.Request.Query[QueryName].ToString(), Clock.GetUtcNow()) is { } said)
+        {
+            var counts = true;
+            if (narrow && !said.Free)
+                foreach (var one in said.Accounts) counts &= await AccountAsync() == one;
+            if (counts)
+            {
+                await using var connection = await db.OpenAsync(ct);
+                if (narrow ? await ShowsToAsync(connection, said.Place, said.Reader, file, home, ct)
+                           : await OpensAsync(connection, said.Place, said.Reader, ct) is { } where && await VouchedAsync(connection, where, home, ct)) return Given.ByKey;
+            }
+        }
+        else said = default;
+
+        var elsewhere = await Elsewhere.GetAsync(db, ct);
+        if (elsewhere.Public.Contains(file)) return Given.Everybody;
+
+        /* A document that another program opens (OutsideAsync): as if the account asked itself that got the key a few minutes ago. */
+        if (said is { Free: true, Reader.Kind: ReaderKind.Account })
         {
             await using var connection = await db.OpenAsync(ct);
-            if (await OpensAsync(connection, said.Place, said.Reader, ct) is { } where && await VouchedAsync(connection, where, home, ct)) return Given.ByKey;
+            if (await GivenToAsync(connection, config, elsewhere, said.Reader, file, home, narrow, ct)) return Given.ByKey;
         }
 
-        if (await Elsewhere.HasAsync(db, file, ct)) return Given.Everybody;
-
-        if (await Auth.WhoAsync(ctx, db) is not { } who) return Given.No;
+        if (await AccountAsync() is not { } me) return Given.No;
         await using (var connection = await db.OpenAsync(ct))
+            return await GivenToAsync(connection, config, elsewhere, new Reader(ReaderKind.Account, me), file, home, narrow, ct) ? Given.BySession : Given.No;
+    }
+
+    /// <summary>May this account have the file, whatever it has been shown so far?</summary>
+    private static async Task<bool> GivenToAsync(SqlConnection connection, IConfiguration config, Showing elsewhere, Reader me, Guid file, Guid home, bool narrow, CancellationToken ct)
+    {
+        await using (var live = new SqlCommand("SELECT 1 FROM app.account WHERE id = @id AND disabled_at IS NULL;", connection))
         {
-            if (await OpensAsync(connection, Place.Page(home), new Reader(ReaderKind.Account, who.AccountId), ct) is not null) return Given.BySession;
-            /* 0169 — a file that was kept when its page went: whoever led the page goes on seeing it, e.g. in the editor of the module. */
-            if (await LedKeptAsync(connection, home, who.AccountId, ct)) return Given.BySession;
-            return await Reports.JudgesFileAsync(connection, config, who.AccountId, file, ct) ? Given.BySession : Given.No;
+            live.Parameters.AddWithValue("@id", me.Id);
+            if (await live.ExecuteScalarAsync(ct) is null) return false;
         }
+        if (!narrow)
+        {
+            if (await PageOpensAsync(connection, home, me, ct) is not null) return true;
+        }
+        else
+        {
+            if (await ShowsToAsync(connection, Place.Page(home), me, file, home, ct)
+                || (!elsewhere.InGroupPart(file) && await LeftToAsync(connection, await FrontAsync(connection, home), file, me, ct))
+                || await SomeShowsToAsync(connection, elsewhere.Places.GetValueOrDefault(file) ?? [], me, file, home, ct)) return true;
+        }
+        /* 0169 — a file that was kept when its page went: whoever led the page goes on seeing it, e.g. in the editor of the module. */
+        return await LedKeptAsync(connection, home, me.Id, ct) || await Reports.JudgesFileAsync(connection, config, me.Id, file, ct);
+    }
+
+    /// <summary>
+    /// A KEY FOR ANOTHER PROGRAM (<c>GET /page-image/{id}/outside</c>). The phone app hands a document over to the browser or a reader of the phone,
+    /// and that program has no session. So the app asks at the tap, with its session, for a key that holds five to ten minutes; within them the
+    /// account is asked about as always. Nobody signed in: no key (a seat and a link have one in their address already).
+    /// </summary>
+    internal static async Task OutsideAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
+    {
+        ctx.Response.Headers.CacheControl = "no-store";
+        if (await Auth.WhoAsync(ctx, db) is { } who)
+        {
+            var ct = ctx.RequestAborted;
+            var elsewhere = await Elsewhere.GetAsync(db, ct);
+            await using var connection = await db.OpenAsync(ct);
+            if ((await HomesAsync(connection, [id], null, ct)) is [var row])
+            {
+                var front = await FrontAsync(connection, row.Home);
+                var narrow = front.Narrow(id) || (!front.Has(id) && elsewhere.InGroupPart(id));
+                var me = new Reader(ReaderKind.Account, who.AccountId);
+                if (await GivenToAsync(connection, config, elsewhere, me, id, row.Home, narrow, ct))
+                {
+                    await ctx.Response.WriteAsJsonAsync(new { key = Sign(config, id, Place.Page(row.Home), me, Clock.GetUtcNow(), Outside, free: true) });
+                    return;
+                }
+            }
+        }
+        ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+    }
+
+    /// <summary>
+    /// A file that is not given out because its part for a group is blocked after a report (0130): does whoever asks belong to that group? Then
+    /// they hear that it is blocked, like everybody does on a page for all; anybody else hears nothing.
+    /// </summary>
+    internal static async Task<bool> BlockedForAsync(HttpContext ctx, Db db, IConfiguration config, Guid file, Front front)
+    {
+        var areas = front.Parts.Values.Where((one) => one.Blocked && one.Files.Contains(file)).Select((one) => one.Area).ToHashSet();
+        if (areas.Count == 0) return false;
+        var account = (await Auth.WhoAsync(ctx, db))?.AccountId;
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        if (account is { } me && (await ReadsSomeAsync(connection, areas, me, ctx.RequestAborted)).Count > 0) return true;
+        if (Read(config, file, ctx.Request.Query[QueryName].ToString(), Clock.GetUtcNow()) is { Reader.Kind: not ReaderKind.Account } said)
+            foreach (var area in areas)
+                if (await ReadsAsync(connection, area, said.Reader, ctx.RequestAborted)) return true;
+        return false;
     }
 
     /* -- Naming a file ------------------------------------------------------------------------------------------------- */
@@ -667,7 +1207,7 @@ internal static partial class PageFiles
     internal static async Task<List<(Guid? Audience, string? Text)>> StoredAsync(SqlConnection connection, Guid slug, CancellationToken ct)
     {
         var texts = new List<(Guid?, string?)>();
-        await using var cmd = new SqlCommand(Texts("x.slug_id = @slug AND x.t LIKE N'%page-image:%'") + ";", connection);
+        await using var cmd = new SqlCommand(Texts("x.slug_id = @slug AND x.t LIKE N'%page-image_%'") + ";", connection);
         cmd.Parameters.AddWithValue("@slug", slug);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct)) texts.Add((reader.IsDBNull(2) ? null : reader.GetGuid(2), reader.GetString(1)));
@@ -675,30 +1215,64 @@ internal static partial class PageFiles
     }
 
     /// <summary>
-    /// MAY THIS ACCOUNT SAVE THIS? A file that is newly named and belongs to another page with limited access: only if that page opens for
-    /// whoever saves, or if it was kept when its page went and they led that page (0169). What was named before (<paramref name="stored"/>) stays as it is and is not asked about, except where it would now go
-    /// to more people than the area it was meant for. <c>null</c>: yes; otherwise the words of the refusal.
+    /// MAY THIS ACCOUNT SAVE THIS? A file that is newly named and belongs to another page: if only a part for a group shows it (or was the last
+    /// to show it), only whoever may change its page or belongs to that group; and if its page has limited access, only if that page opens for them,
+    /// or if it was kept when its page went and they led that page (0169). An address copied into a text is asked about like a name where a part
+    /// for a group shows the file (<see cref="LinkedIn"/>). What was named before (<paramref name="stored"/>) stays as it is and is not asked
+    /// about, except where it would now go to more people than the area it was meant for. <c>null</c>: yes; otherwise the words of the refusal.
     /// </summary>
     internal static async Task<string?> RefusalAsync(
         SqlConnection connection, Guid account, Guid? page, IEnumerable<(Guid? Audience, string? Text)> written, IEnumerable<(Guid? Audience, string? Text)> stored, CancellationToken ct)
     {
-        var had = stored.SelectMany((one) => IdsIn(one.Text).Select((id) => (one.Audience, id))).ToHashSet();
-        var fresh = written.SelectMany((one) => IdsIn(one.Text).Select((id) => (one.Audience, id)))
-            .Where((one) => !had.Contains(one) && !had.Contains((null, one.id))).Select((one) => one.id).Distinct().ToList();
-
-        var homes = new HashSet<Guid>();
-        foreach (var some in fresh.Chunk(500))
+        var (before, now) = (stored.ToList(), written.ToList());
+        HashSet<Guid> Fresh(Func<string?, HashSet<Guid>> idsIn)
         {
-            await using var cmd = new SqlCommand(
-                $"SELECT DISTINCT i.slug_id FROM app.page_image i WHERE i.id IN ({string.Join(", ", some.Select((_, i) => $"@f{i}"))}) AND {Limited("i.slug_id")};", connection);
-            for (var i = 0; i < some.Length; i++) cmd.Parameters.AddWithValue($"@f{i}", some[i]);
-            await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) if (reader.GetGuid(0) != page) homes.Add(reader.GetGuid(0));
+            var had = before.SelectMany((one) => idsIn(one.Text).Select((id) => (one.Audience, id))).ToHashSet();
+            return now.SelectMany((one) => idsIn(one.Text).Select((id) => (one.Audience, id)))
+                .Where((one) => !had.Contains(one) && !had.Contains((null, one.id))).Select((one) => one.id).ToHashSet();
         }
+        var (named, linked) = (Fresh(IdsIn), Fresh(LinkedIn));
+
+        const string refusal = "Nie zapisano: jest tu plik ze strony, do której nie masz dostępu. Wybierz inny plik albo dodaj własny.";
+        var me = new Reader(ReaderKind.Account, account);
+        var (homes, narrow, unsaid) = (new HashSet<Guid>(), new List<(Guid File, Guid Home)>(), new List<(Guid File, Guid Home)>());
+        foreach (var (file, home, limited, _) in await HomesAsync(connection, named.Union(linked), null, ct))
+        {
+            if (home == page) continue;
+            if (limited && named.Contains(file)) homes.Add(home);
+            var front = await FrontAsync(connection, home);
+            if (front.Narrow(file)) narrow.Add((file, home));
+            else if (!front.Has(file)) unsaid.Add((file, home));
+        }
+
+        /* Its own page says nothing about it: a part for a group on another page may. */
+        var elsewhere = await InGroupPartsAsync(connection, [.. narrow.Select((one) => one.File), .. unsaid.Select((one) => one.File)], ct);
+        narrow.AddRange(unsaid.Where((one) => elsewhere.ContainsKey(one.File)));
+
+        foreach (var (file, home) in narrow)
+            if (!await ShowsToAsync(connection, Place.Page(home), me, file, home, ct)
+                && (elsewhere.ContainsKey(file) || !await LeftToAsync(connection, await FrontAsync(connection, home), file, me, ct))
+                && !await SomeShowsToAsync(connection, elsewhere.GetValueOrDefault(file) ?? [], me, file, home, ct)) return refusal;
         foreach (var home in homes)
-            if (await Page.OpensAsync(connection, home, new Reader(ReaderKind.Account, account), ct) is null && !await LedKeptAsync(connection, home, account, ct))
-                return "Nie zapisano: jest tu plik ze strony, do której nie masz dostępu. Wybierz inny plik albo dodaj własny.";
+            if (await Page.OpensAsync(connection, home, me, ct) is null && !await LedKeptAsync(connection, home, account, ct)) return refusal;
         return null;
+    }
+
+    /// <summary>The parts for groups, on whatever page, that name one of these files; whether a part shows it to somebody now is asked afterwards. One look over all pages, and only when somebody newly names such a file.</summary>
+    private static async Task<Dictionary<Guid, HashSet<At>>> InGroupPartsAsync(SqlConnection connection, IReadOnlyCollection<Guid> files, CancellationToken ct)
+    {
+        var found = new Dictionary<Guid, HashSet<At>>();
+        if (files.Count == 0) return found;
+        var wanted = files.ToHashSet();
+        await using var cmd = new SqlCommand(Texts("x.aud IS NOT NULL AND x.t LIKE N'%page-image_%'") + ";", connection);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            foreach (var file in LinkedIn(reader.GetString(1)).Where(wanted.Contains))
+            {
+                if (!found.TryGetValue(file, out var at)) found[file] = at = [];
+                at.Add(At.Part(reader.GetGuid(4), reader.GetGuid(0), reader.GetGuid(2)));
+            }
+        return found;
     }
 
     /// <summary>0169 — files that were kept when their page went (<see cref="PageBin.Kept"/>): does this account hold the role that led the page?</summary>
@@ -721,7 +1295,7 @@ internal static partial class PageFiles
         public Dictionary<Guid, Guid> Home { get; } = [];
         /// <summary>Those of <see cref="Home"/> that were kept when their page went, and no page any more.</summary>
         public HashSet<Guid> KeptHomes { get; } = [];
-        /// <summary>Pages for everybody first (0), then those with limited access (1), those in the bin last (2).</summary>
+        /// <summary>Pages that show it to everybody first (0), then those with limited access and parts for a group (1), those in the bin last (2).</summary>
         public Dictionary<Guid, List<(Guid Page, int Rank)>> Pages { get; } = [];
         public Dictionary<Guid, List<(Guid Area, Guid? Main)>> Cards { get; } = [];
         /// <summary>Modules, by the group they belong to; <c>null</c>: to none, and they stand on no page, or it is a form of the page itself.</summary>
@@ -756,7 +1330,7 @@ internal static partial class PageFiles
         var named = new List<(Guid Module, Guid? Area, bool Form, HashSet<Guid> Files)>();
         var standing = new Dictionary<Guid, HashSet<Guid>>();
         await using (var cmd = new SqlCommand($"""
-            SELECT y.slug_id, y.t, CASE WHEN {PageBin.Out("y.slug_id")} THEN 2 WHEN {Bound("y.slug_id")} THEN 1 ELSE 0 END AS rank_
+            SELECT y.slug_id, y.t, CASE WHEN {PageBin.Out("y.slug_id")} THEN 2 WHEN {Bound("y.slug_id")} OR y.aud IS NOT NULL THEN 1 ELSE 0 END AS rank_
             FROM ({Texts("x.t LIKE N'%page-image:%'")}) y ORDER BY rank_, y.slug_id;
             SELECT p.area_id, p.image_id, p.slug_id FROM app.area_profile p WHERE p.image_id IS NOT NULL ORDER BY p.area_id;
             SELECT m.id, m.area_id, m.kind, m.config FROM app.module m WHERE m.config LIKE N'%page-image:%';

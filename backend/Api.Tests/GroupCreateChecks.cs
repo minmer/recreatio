@@ -421,7 +421,7 @@ internal static class GroupCreateChecks
             }
             finally
             {
-                Entry.Live = false;
+                Entry.Live = true;
                 cleanup = await CleanupAsync();
             }
             check(cleanup is null, $"group in one go: test rows removed{(cleanup is null ? "" : $" — {cleanup}")}");

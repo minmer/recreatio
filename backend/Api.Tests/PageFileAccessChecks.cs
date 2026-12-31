@@ -22,7 +22,7 @@ using Microsoft.Extensions.Logging;
 /// were removed. Rows with the prefix <c>zz-pfa</c>, files in a folder of their own that goes afterwards.
 /// </para>
 /// </summary>
-internal static class PageFileAccessChecks
+internal static partial class PageFileAccessChecks
 {
     private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. Enumerable.Range(0, 120).Select((i) => (byte)i)];
     private static readonly byte[] Film = [0, 0, 0, 0x20, (byte)'f', (byte)'t', (byte)'y', (byte)'p', .. Enumerable.Range(0, 400).Select((i) => (byte)i)];
@@ -37,6 +37,7 @@ internal static class PageFileAccessChecks
         try
         {
             Pure(check, folder);
+            PureKeys(check, folder);
             var connection = Phase0Db.Connection("PageFileAccessChecks");
             if (connection is null) { Console.WriteLine($"PageFileAccessChecks: {count} checks passed (no database)."); return; }
             Environment.SetEnvironmentVariable("API_CONNECTION", connection);
@@ -46,6 +47,8 @@ internal static class PageFileAccessChecks
             await scenario.OpeningAsync();
             await scenario.WaitingAsync();
             await scenario.PartsAndMenusAsync();
+            await scenario.GroupOnlyAsync();
+            await scenario.PlacesAsync();
             await scenario.BlockedAsync();
             await scenario.ManyHoldersAsync();
             await scenario.SecretAsync();
@@ -104,7 +107,7 @@ internal static class PageFileAccessChecks
             && keys.TryGetProperty(Ids.ToText(file), out var key) ? key.GetString() : null;
     }
 
-    private sealed class Scenario(string connectionString, string folder, Action<bool, string> check) : IAsyncDisposable
+    private sealed partial class Scenario(string connectionString, string folder, Action<bool, string> check) : IAsyncDisposable
     {
         private static readonly byte[] Blob = [1, 2, 3, 4, 5, 6, 7, 8];
         private readonly DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -134,6 +137,7 @@ internal static class PageFileAccessChecks
             Slug.Map(app);
             Area.Map(app);
             AreaEvent.Map(app);
+            Reports.Map(app);
             await app.StartAsync();
             http.BaseAddress = new Uri(app.Urls.First());
         }
@@ -403,7 +407,8 @@ internal static class PageFileAccessChecks
             var made = await AskAsync($"/workspace/page-image/{closed.Path}?name=new.png", leader, HttpMethod.Post, Png);
             var madeId = Guid.Parse(made.Json.GetProperty("id").GetString()!);
             check(made.Status == 200 && await StatusAsync(madeId, made.Key(madeId)) == 200 && await StatusAsync(madeId) == 404, "editor: a new file comes with its key, and only so");
-            check((await AskAsync($"/workspace/page-image/{open.Path}?name=new.png", leader, HttpMethod.Post, Png)).Json.GetProperty("fileKeys").ValueKind == JsonValueKind.Null, "editor: none on a public page");
+            var fresh = await AskAsync($"/workspace/page-image/{open.Path}?name=new.png", leader, HttpMethod.Post, Png);
+            check(fresh.Status == 200 && fresh.Json.GetProperty("fileKeys").ValueKind == JsonValueKind.Null && await StatusAsync(Guid.Parse(fresh.Json.GetProperty("id").GetString()!)) == 200, "editor: on a public page a new file needs no key");
             await MayAsync(group, area, "admin");
             await ExecAsync("INSERT INTO app.area_profile (area_id, kind, image_id, card_area_id, card_epoch, card_sealed, created_at, updated_at) VALUES (@a, N'group', @i, @a, 1, @b, @now, @now);",
                 ("@a", area), ("@i", film), ("@b", Blob), ("@now", now));
@@ -454,7 +459,7 @@ internal static class PageFileAccessChecks
                   && await StatusAsync(alsoOpen) == 200, "delete: a file another page shows stays, and the answer names the page");
             var onCard = await AskAsync($"/workspace/page-image-file/{cardFile}", leader, HttpMethod.Delete);
             check(onCard.Status == 409 && onCard.Json.GetProperty("cards").GetInt32() == 1, "delete: the picture of a card, too");
-            check((await AskAsync($"/workspace/page-image-file/{alsoOpen}", stranger, HttpMethod.Delete)).Status == 403, "delete: only who writes the page, and nobody else hears where it is used");
+            check((await AskAsync($"/workspace/page-image-file/{alsoOpen}", stranger, HttpMethod.Delete)).Status == 404, "delete: only who writes the page, and nobody else hears where it is used");
             check((await AskAsync($"/workspace/page-image-file/{alsoOpen}?anyway=1", leader, HttpMethod.Delete)).Status == 200 && await StatusAsync(alsoOpen) == 404, "delete: all the same, when asked for");
             check((await AskAsync($"/workspace/page-image-file/{paper}", leader, HttpMethod.Delete)).Status == 200, "delete: a file only its own page shows goes at once");
 
@@ -643,6 +648,7 @@ internal static class PageFileAccessChecks
             var open = await PageAsync("wopen", group, null);
             var (file, picture) = (await FileOfAsync(limited.Id), await FileOfAsync(open.Id));
             await ShowsAsync(limited.Id, file);
+            await ShowsAsync(open.Id, picture);
             var key = (await AskAsync($"/page/{limited.Path}?keys=1", leader)).Key(file);
 
             PageFiles.Forget();
@@ -669,7 +675,7 @@ internal static class PageFileAccessChecks
                 await using var c = new SqlConnection(connectionString);
                 await c.OpenAsync();
                 c.StatisticsEnabled = true;
-                var files = await PageFiles.LookAsync(c, CancellationToken.None);
+                var files = (await PageFiles.LookAsync(c, CancellationToken.None)).Public;
                 return ((long)c.RetrieveStatistics()["ServerRoundtrips"]!, files);
             }
             var before = await LookAsync();
@@ -726,8 +732,8 @@ internal static class PageFileAccessChecks
             var bySeat2 = await AskAsync($"/page/{publicPage.Path}?keys=1&seats={seat.Token}");
             var byMember = await AskAsync($"/page/{publicPage.Path}?keys=1", member);
             var byLeader = await AskAsync($"/page/{publicPage.Path}?keys=1", leader);
-            foreach (var (name, page) in new[] { ("seat", bySeat2), ("member", byMember), ("leader", byLeader) })
-                check(page.Key(photo) is not null && (await FileAsync(photo, page.Key(photo))) is { Status: 200, Headers.CacheControl.Private: true }, $"part for an area on a public page, {name}: its file has a key");
+            foreach (var (name, page, who) in new[] { ("seat", bySeat2, (Actor?)null), ("member", byMember, member), ("leader", byLeader, leader) })
+                check(page.Key(photo) is not null && (await FileAsync(photo, page.Key(photo), who)) is { Status: 200, Headers.CacheControl.Private: true }, $"part for an area on a public page, {name}: its file has a key");
             var forAll = await AskAsync($"/page/{publicPage.Path}?keys=1");
             check(forAll.Status == 200 && !forAll.Body.Contains(Ids.ToText(photo), StringComparison.OrdinalIgnoreCase) && await StatusAsync(photo) == 404, "… a stranger gets the page without the part, and not the file");
             var older = await AskAsync($"/page/{publicPage.Path}", member);
@@ -736,8 +742,8 @@ internal static class PageFileAccessChecks
             await RemovedAsync(member.Person, area);
             await ExecAsync("UPDATE app.access SET revoked_at = SYSDATETIMEOFFSET() WHERE id = @id;", ("@id", seat.Id));
             PageFiles.Forget();
-            check(await StatusAsync(photo, byMember.Key(photo)) == 404 && await StatusAsync(photo, bySeat2.Key(photo)) == 404, "… who left the area loses the file, although the page is public");
-            check(await StatusAsync(photo, byLeader.Key(photo)) == 200, "… who leads the page keeps it");
+            check(await StatusAsync(photo, byMember.Key(photo), member) == 404 && await StatusAsync(photo, bySeat2.Key(photo)) == 404, "… who left the area loses the file, although the page is public");
+            check(await StatusAsync(photo, byLeader.Key(photo), leader) == 200, "… who leads the page keeps it");
             await ExecAsync("DELETE FROM app.slug_part WHERE id = @id;", ("@id", part));
             PageFiles.Forget();
             check(await StatusAsync(photo, byLeader.Key(photo)) == 404, "… and with the part its addresses end");
@@ -843,6 +849,51 @@ internal static class PageFileAccessChecks
             watch.Restart();
             await StatusAsync(shown);
             Console.WriteLine($"PageFileAccessChecks: … and the next one {watch.ElapsedMilliseconds} ms.");
+
+            /* Personal links that open the page through a role: one, and then 300 with very many ways to that role (4 storeys of 7, each held by all of the next). */
+            var (tower, top) = (await PageAsync("mtower", owners, area), await RoleAsync("group"));
+            await MayAsync(top, area, "read");
+            var climber = await AccountAsync("climber");
+            var ledByClimber = await RoleAsync("group");
+            await HoldsAsync(climber.Person, ledByClimber);
+            var (byClimber, high) = (await PageAsync("mclimb", ledByClimber, null), await FileOfAsync(tower.Id));
+            await ShowsAsync(byClimber.Id, high);
+            var (aside, onlyLink, below) = (await AreaAsync("mtowerelse"), Guid.NewGuid(), await RoleAsync("group"));
+            await HoldsAsync(below, top);
+            await ExecAsync("""
+                INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, epoch, created_at, seat_key_for_area) VALUES (@id, @a, @t, @b, 1, @now, @b);
+                INSERT INTO app.access_role (access_id, role_id, granted_at) VALUES (@id, @r, @now);
+                INSERT INTO app.access_holder (access_id, role_id, since) VALUES (@id, @p, @now);
+                """, ("@id", onlyLink), ("@a", aside), ("@t", RandomNumberGenerator.GetBytes(32)), ("@b", Blob), ("@now", now), ("@r", below), ("@p", climber.Person));
+            PageFiles.Forget();
+            check(await StatusAsync(high) == 200, "whoever leads a public page opens the page of the picture through the role of their personal link: everybody gets it");
+            await ExecAsync("DELETE FROM app.access_holder WHERE access_id = @id; DELETE FROM app.access_role WHERE access_id = @id;", ("@id", onlyLink));
+            PageFiles.Forget();
+            check(await StatusAsync(high) == 404, "… without that link: nobody");
+            await ExecAsync("""
+                CREATE TABLE #g (i int NOT NULL PRIMARY KEY, id uniqueidentifier NOT NULL);
+                INSERT INTO #g SELECT TOP 28 ROW_NUMBER() OVER (ORDER BY object_id) - 1, NEWID() FROM sys.all_objects;
+                INSERT INTO app.role (id, kind, wrap_public_key, sign_public_key, created_at, display_name_sealed, sign_private_sealed, wrap_private_sealed) SELECT id, N'group', @b, @b, @now, @b, @b, @b FROM #g;
+                INSERT INTO app.role_edge (id, from_role_id, to_role_id, signer_role_id, signature, created_at, edge_kind)
+                SELECT NEWID(), g.id, h.id, g.id, @b, @now, N'holds' FROM #g g JOIN #g h ON h.i / 7 = g.i / 7 + 1
+                UNION ALL SELECT NEWID(), g.id, @top, g.id, @b, @now, N'holds' FROM #g g WHERE g.i / 7 = 3;
+                CREATE TABLE #l (i int NOT NULL PRIMARY KEY, id uniqueidentifier NOT NULL);
+                INSERT INTO #l SELECT TOP 300 ROW_NUMBER() OVER (ORDER BY object_id) - 1, NEWID() FROM sys.all_objects;
+                INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, epoch, created_at, seat_key_for_area) SELECT id, @else, HASHBYTES('SHA2_256', CAST(id AS binary(16))), @b, 1, @now, @b FROM #l;
+                INSERT INTO app.access_role (access_id, role_id, granted_at) SELECT l.id, g.id, @now FROM #l l JOIN #g g ON g.i = l.i % 7;
+                INSERT INTO app.access_holder (access_id, role_id, since) SELECT id, @person, @now FROM #l WHERE i = 299;
+                """, ("@b", Blob), ("@now", now), ("@top", top), ("@else", aside), ("@person", climber.Person));
+            var asking = typeof(PageFiles).GetNestedType("Vouching", System.Reflection.BindingFlags.NonPublic)!;
+            var openers = asking.GetMethod("OpenersAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            await using (var own = new SqlConnection(connectionString))
+            {
+                await own.OpenAsync();
+                watch.Restart();
+                var may = await (Task<HashSet<Guid>>)openers.Invoke(Activator.CreateInstance(asking, own, CancellationToken.None), [tower.Id])!;
+                check(may.SetEquals([last.Account, climber.Account]), $"who can open a page, with 300 personal links under four storeys of roles: exactly these two ({may.Count})");
+            }
+            Console.WriteLine($"PageFileAccessChecks: 300 personal links under four storeys of roles: {watch.ElapsedMilliseconds} ms (way by way it takes longer than the time limit of the database).");
+            await ExecAsync("DELETE x FROM app.access_role x JOIN app.access a ON a.id = x.access_id WHERE a.area_id = @else;", ("@else", aside));
 
             static string? Script(string? from)
             {

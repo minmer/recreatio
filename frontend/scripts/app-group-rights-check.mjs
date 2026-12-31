@@ -21,7 +21,7 @@ import { findBrowser, launch } from './harness/cdp.mjs';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-group-rights-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), `export { heldIn, isWide, signerFor, leadsWithout } from '${app}people/rights';`);
+await writeFile(join(workspace, 'entry.ts'), `export { heldIn, isWide, signerFor, leadsWithout, talksIn } from '${app}people/rights';`);
 const out = join(workspace, 'bundle.mjs');
 await build({
   entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error', nodePaths: [join(process.cwd(), 'node_modules')],
@@ -48,6 +48,10 @@ try {
   assert.equal(m.signerFor(rows, 'other', 'one', () => true), null, 'nor one that leads somewhere else');
   assert.deepEqual([m.leadsWithout(rows, 'g', 'one', () => true), m.leadsWithout(rows, 'g', 'one', (r) => r === 'one')], [true, false]);
   ok('the signing role leads in that very place');
+
+  const talks = (described, part) => m.talksIn({ described }, part === undefined ? undefined : { part });
+  assert.deepEqual([talks(true, 'group'), talks(true, 'leaders'), talks(true, 'person'), talks(false, 'group'), talks(undefined, 'group'), talks(true)], [true, false, false, false, false, false]);
+  ok('"reads and talks" only in a group that describes how one enters, not in its parts, and not when a service does not say');
 
   console.log('2. the words');
   for (const l of ['en', 'de', 'pl']) assert.ok(!/\barea|\bBereich|\bobszar/i.test(JSON.stringify(words[l])), `${l}: says "group"`);
@@ -95,7 +99,7 @@ try {
       for (const lang of ['en', 'de', 'pl']) {
         const w = words[lang];
         await b.size(width, height, width < 700);
-        for (const one of ['parts', 'older']) {
+        for (const one of ['parts', 'older', 'wider']) {
           await b.open(`view=settings&case=${one}&lang=${lang}&mode=${mode}`, 60);
           assert.ok(await has('[data-rights] [data-role]', 60000), `${one}: the table stands there`);
           await b.eval("document.querySelector('[data-section=rights]').scrollIntoView()");
@@ -105,7 +109,12 @@ try {
           const marked = await b.eval("[...document.querySelectorAll('[data-wide]')].map((e) => e.dataset.role)");
           const roles = await b.eval('window.__roles');
           assert.equal(marked.length, one === 'parts' ? 0 : 3, `${one}: what is more than in a new group is marked`);
-          if (one === 'older') assert.ok(marked.includes(roles.singers) && !marked.includes(roles.helpers), 'the singers are, the helpers are not');
+          /* Talking is promised only where it is true: in the group itself, once it describes how one enters. */
+          const places = await b.eval("[...document.querySelectorAll('.wk-rights-places')].map((e) => e.innerText).join(' | ') + [...document.querySelectorAll('[data-rights] option')].map((e) => e.textContent).join(' | ')");
+          assert.equal(places.includes(w.level.read), one !== 'older', `${one}: "${w.level.read}"`);
+          const inParts = await b.eval("[...document.querySelectorAll('[data-place=leaders] option, [data-place=person] option')].map((e) => e.textContent)");
+          assert.ok(!inParts.includes(w.level.read) && (one !== 'parts' || inParts.includes(w.level.readOnly)), `${one}: in a protected part one reads`);
+          if (one !== 'parts') assert.ok(marked.includes(roles.singers) && !marked.includes(roles.helpers), 'the singers are, the helpers are not');
           if (one === 'parts') {
             assert.equal(await b.eval("document.querySelectorAll('[data-place=person] select').length"), 0, 'in the part of the administrators there is nothing to choose');
             assert.equal(await b.eval("document.querySelectorAll('[data-place=group] select').length"), 4);
@@ -113,7 +122,10 @@ try {
             await press(`[data-narrow="${roles.singers}"]`);
             assert.ok(await has('.wk-modal'), 'first a question');
             await b.sleep(150);
-            assert.ok((await measure(`ask-${width}-${lang}`, width)).includes(w.ask.read));
+            const [says, not, kind] = one === 'older' ? [w.ask.readOnly, w.ask.read, w.plain] : [w.ask.read, w.ask.readOnly, w.wide];
+            const asked = await measure(`ask-${one}-${width}-${lang}`, width);
+            assert.ok(asked.includes(says) && !asked.includes(not), `${one}: the question says what is true here`);
+            assert.ok([kind.write, kind.certify, kind.narrow].every((x) => text.includes(x)), `${one}: and so do the notes`);
           }
         }
         await b.open(`view=groups&lang=${lang}&mode=${mode}`, 60);

@@ -19,7 +19,8 @@
  */
 
 import { registryPath } from './menuPath';
-import { loadPage, pageKeyOf, type MenuItem } from './page';
+import { filesIn } from './fileNames';
+import { fileNamesOf, loadPage, pageKeyOf, type MenuItem } from './page';
 import { pagePath } from '../routes';
 import { call, WorkspaceError } from '../core/session';
 import { changeCall, changeThing } from '../roles/change';
@@ -81,7 +82,7 @@ export async function saveMenu(path: string, items: readonly MenuItem[]): Promis
     const seal = await import('./pageSeal');
     await changeCall(changeThing.menu(path), 'menu-save', '/workspace/menu', {
       method: 'POST',
-      body: JSON.stringify({ path, items: [], sealed: await seal.sealPiece(key, seal.sealAad.menu(key.id, key.v), JSON.stringify(items)) })
+      body: JSON.stringify({ path, items: [], sealed: await seal.sealPiece(key, seal.sealAad.menu(key.id, key.v), JSON.stringify(items)), names: fileNamesOf(path, { menu: filesIn(items) }) })
     });
     return { items: items.length };
   };

@@ -284,7 +284,7 @@ internal static class PageFileSealChecks
             check((await ServeAsync(old, a)).Type == "image/png", "old open file: still served open before it is sealed");
 
             var beside = RandomNumberGenerator.GetBytes(Png.Length + 48);
-            check((await SealBesideAsync(stranger, old, beside, Envelope(1))).Status == 403, "seal beside: only who writes the page");
+            check((await SealBesideAsync(stranger, old, beside, Envelope(1))).Status == 404, "seal beside: only who writes the page; anybody else hears the same as about no file");
             check((await SealBesideAsync(a, old, beside, Envelope(2))).Status == 409, "seal beside: under the current key version only");
             var sealedBeside = await SealBesideAsync(a, old, beside, Envelope(1));
             var oldRow = await RowAsync(old);
@@ -300,11 +300,11 @@ internal static class PageFileSealChecks
             check(list.Status == 200 && list.Body.Contains("\"openKept\":true", StringComparison.Ordinal)
                   && list.Body.Contains($"\"sealed\":\"{Envelope(1)}\"", StringComparison.Ordinal),
                 "list: sealed files with their meta, kept copies marked");
-            var page = await CallAsync(typeof(Page), "ShowAsync", a, null, null, null, true, path, null, null, null, null);
+            var page = await CallAsync(typeof(Page), "ShowAsync", a, null, null, null, true, path, null, null, null, null, null);
             check(page.Status == 200 && page.Body.Contains(Ids.ToText(first), StringComparison.Ordinal) && page.Body.Contains(Ids.ToText(old), StringComparison.Ordinal)
                   && page.Body.Contains("\"files\":[", StringComparison.Ordinal),
                 "page: who may read it gets both sealed files with their metas");
-            var refused = await CallAsync(typeof(Page), "ShowAsync", stranger, null, null, null, true, path, null, null, null, null);
+            var refused = await CallAsync(typeof(Page), "ShowAsync", stranger, null, null, null, true, path, null, null, null, null, null);
             check(refused.Status == 403 && !refused.Body.Contains(Ids.ToText(first), StringComparison.Ordinal), "page: a stranger gets neither the page nor its file list");
 
             /* 6. Ein neuer Seitenschlüssel braucht genau die Hüllen aller versiegelten Dateien — unter ihm. */

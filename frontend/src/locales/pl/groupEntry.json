@@ -31,14 +31,13 @@
       "many": "Wśród nich jest jeszcze {count} osób z grupy.",
       "other": "Wśród nich jest jeszcze {count} osób z grupy."
     },
-    "alsoInside": "Wśród nich są też inne osoby z grupy.",
     "moreOutside": {
       "one": "Wśród nich jest jedna osoba spoza tej grupy.",
       "few": "Wśród nich są {count} osoby spoza tej grupy.",
       "many": "Wśród nich jest {count} osób spoza tej grupy.",
       "other": "Wśród nich jest {count} osób spoza tej grupy."
     },
-    "alsoOutside": "Wśród nich są też osoby spoza tej grupy.",
+    "more": "Mogą to czytać jeszcze inni.",
     "links": {
       "one": "Kto ma link, też to widzi.",
       "few": "Kto ma jeden z {count} linków, też to widzi.",

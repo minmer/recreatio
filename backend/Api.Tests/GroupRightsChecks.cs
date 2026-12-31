@@ -410,6 +410,7 @@ internal static class GroupRightsChecks
 
             var table = Parse((await CallAsync(typeof(Area), "RightsAsync", w.Leader, w.Area)).Body);
             var columns = table.GetProperty("columns").EnumerateArray().Select(c => $"{c.GetProperty("part").GetString()}:{c.GetProperty("mayChange").GetBoolean()}");
+            check(table.GetProperty("described").GetBoolean(), "table: a group with a description says so");
             check(string.Join(",", columns) == "group:True,person:False,leaders:True", $"table: the group first, then its parts ({string.Join(",", columns)})");
             check(Level(table, w.Team.Id, w.Area) == "write" && Level(table, w.Team.Id, leaders) == "read" && Level(table, w.Team.Id, person) == "", "table: per part its level, or nothing");
             /* Somebody leads the group but was never let into the person part: they do not learn that it is there. */
@@ -458,7 +459,11 @@ internal static class GroupRightsChecks
                 var gaps = 0; var looks = 0;
                 var watch = Task.Run(async () =>
                 {
-                    while (!stop.IsCancellationRequested) { if (await HeldAsync(w.Members, w.Area) == "") gaps++; looks++; }
+                    while (!stop.IsCancellationRequested)
+                    {
+                        /* A look that the database gave up in favour of the change has seen nothing, neither access nor a gap. */
+                        try { if (await HeldAsync(w.Members, w.Area) == "") gaps++; looks++; } catch (SqlException e) when (e.Number == 1205) { }
+                    }
                 });
                 for (var i = 0; i < 12; i++) await LevelAsync(w.Leader, w.Area, w.Members, i % 2 == 0 ? "write" : "read", w.Admins);
                 stop.Cancel();
@@ -558,6 +563,9 @@ internal static class GroupRightsChecks
                 """, ("@l", w.Link), ("@t", RandomNumberGenerator.GetBytes(32)), ("@b", Blob), ("@now", now));
             var reply = await CallAsync(typeof(Area), "RightsAsync", w.Leader, w.Area);
             var table = Parse(reply.Body);
+            var older = await WorldAsync("table-older", null);
+            check(table.GetProperty("described").GetBoolean() == ready && !Parse((await CallAsync(typeof(Area), "RightsAsync", older.Leader, older.Area)).Body).GetProperty("described").GetBoolean(),
+                "table: it says whether the group describes how one enters; without that the words promise no talking");
             check(reply.Status == 200 && Level(table, w.Admins.Id, w.Area) == "admin" && Level(table, w.Members, w.Area) == "read", "table: every role with its level");
             var row = table.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("roleId").GetString() == Ids.ToText(w.Members));
             check((row.GetProperty("persons").GetInt32(), row.GetProperty("links").GetInt32(), row.GetProperty("places").GetInt32()) == (1, 1, 0), "table: how many hold it, how many links lead to it");
