@@ -7,5 +7,6 @@
   `frontend/src/locales/{en,de,pl}/<file>.json` — all three languages, same keys. Read
   [documentation/LOCALIZATION.md](documentation/LOCALIZATION.md) before adding or changing UI, and run
   `npm run app:i18n` (in `frontend/`) before finishing.
+- **Parts of Cogita.** Read [documentation/COGITA-AIM.md](documentation/COGITA-AIM.md) before any change to a part.
 - The map of the code is [documentation/ARCHITECTURE.md](documentation/ARCHITECTURE.md).
 - **Motion.** New movements use a rule M1 to M9 or W1 to W12 ([documentation/COGITA.md](documentation/COGITA.md), "Motion and rewards"). If none fits, there is no movement, or the owner is asked first.
