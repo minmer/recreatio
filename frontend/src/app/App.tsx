@@ -28,7 +28,7 @@ import { automatic, resetAhead } from './core/ahead';
 import { callFrom, forgetCopies, openCopies } from './core/copies';
 import { knownDevice } from './core/kept';
 import { onReach, reachable } from './core/reach';
-import { keepFromAddress } from './seats/seatKeep';
+import { heldSeats, keepFromAddress } from './seats/seatKeep';
 import { heldLinks, keepLinkFromAddress } from './links/linkKeep';
 import { askKeptAhead, keepsKey, knowWho, sessionNow, signOut, type Who } from './core/session';
 import { awayNow, onAway, refreshAway, resumeAway } from './core/away';
@@ -223,8 +223,16 @@ export function App() {
   const [later, setLater] = useState<Who | null>(null);
   const laterRef = useRef<Who | null>(null);
   const aloneOpen = useRef(false);
+  /*
+   * 2026-12-30 — A WORLD OF ORBIS WITHOUT AN ACCOUNT and a request that failed: the world says it itself and tries again (`openSession.ts`). The page
+   * without the network would take it away in the middle of an answer and ask for an account. So for whoever holds a link or a place, and wherever
+   * a world was on the screen already; not for somebody who signed in on the device without the network.
+   */
+  const worldHere = viewHere !== null && viewHere.view === 'orbis' && (viewHere.trail[0] ?? '') !== '' && viewHere.trail[0] !== 'transfer';
+  const worldOpen = useRef(false);
+  const worldStays = worldHere && !awayOn && (worldOpen.current || heldLinks().length > 0 || heldSeats().length > 0);
   const showAlone = address.route === 'workspace' && !signInWanted && acting == null
-    && ((smsHere && (who === null || (who === undefined && late))) || (who === null && (cut || awayOn)));
+    && ((smsHere && (who === null || (who === undefined && late))) || (who === null && (cut || awayOn) && !worldStays));
 
   useEffect(() => {
     if (who !== undefined || !smsHere) return undefined;
@@ -233,6 +241,7 @@ export function App() {
   }, [who, smsHere]);
 
   useEffect(() => { aloneOpen.current = showAlone; }, [showAlone]);
+  useEffect(() => { worldOpen.current = worldHere && who === null && !showAlone && !signInWanted; }, [worldHere, who, showAlone, signInWanted]);
 
   const takeLater = useCallback(() => {
     const had = laterRef.current;
@@ -534,7 +543,7 @@ export function App() {
      * 2026-12-30 — A WORLD OF ORBIS WITHOUT AN ACCOUNT: with a personal link, a place in a class, a link of the group, or because everybody may read
      * it. What does not open says so there (`orbis/ui/Visit.tsx`). Only a world with its address: the list and what belongs to an author need one.
      */
-    if (view === 'orbis' && here !== null && here.kind === 'view' && (here.trail[0] ?? '') !== '' && here.trail[0] !== 'transfer' && !signInWanted) {
+    if (worldHere && !signInWanted) {
       return (
         <PlainFrame wide>
           <Suspense fallback={<Loading />}>

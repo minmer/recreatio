@@ -15,15 +15,15 @@ let failed = 0, passed = 0;
 const check = (name, ok, more = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${more === '' ? '' : `: ${more}`}`); if (ok) passed += 1; else failed += 1; };
 const text = () => D.evaluate('document.body.innerText');
 const shot = (name) => D.shot(`open-${width}-${lang}-${name}`);
-const there = (selector, ms) => D.waitFor(`document.querySelector(${JSON.stringify(selector)})`, ms);
+const there = (selector, ms) => D.waitFor(`document.querySelector(${JSON.stringify(selector)})`, ms).catch(async (e) => { await D.shot(`${width}-${lang}-missing`).catch(() => 0); console.log('     missing:', selector, 'at', await D.evaluate('location.hash').catch(() => ''), await D.evaluate('document.body.innerText.slice(0, 600)').catch(() => '')); throw e; });
 const has = (selector) => D.evaluate(`document.querySelector(${JSON.stringify(selector)}) !== null`);
 const hash = () => D.evaluate('location.hash');
 const wide = () => D.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1');
 const rest = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const words = (file) => JSON.parse(readFileSync(new URL(`../src/locales/${lang}/${file}.json`, import.meta.url), 'utf8'));
 const visit = words('orbisVisit'), carry = words('orbisCarry'), bind = words('seats').bind;
-/** The network fails for these requests until `mend`; the page itself is not loaded anew. */
-const cut = (what) => D.evaluate(`(() => { window.__fetch ??= window.fetch; window.fetch = (at, more) => (${what}.test(String(at?.url ?? at)) ? Promise.reject(new TypeError('cut')) : window.__fetch(at, more)); return 0; })()`);
+/** The network (or, with a status, the service) fails for these requests until `mend`; the page itself is not loaded anew. */
+const cut = (what, status = 0) => D.evaluate(`(() => { window.__fetch ??= window.fetch; window.fetch = (at, more) => (${what}.test(String(at?.url ?? at)) ? (${status} === 0 ? Promise.reject(new TypeError('cut')) : Promise.resolve(new Response('{}', { status: ${status}, headers: { 'Content-Type': 'application/json' } }))) : window.__fetch(at, more)); return 0; })()`);
 const mend = () => D.evaluate('window.fetch = window.__fetch; 0');
 const inPage = (body, arg = null) => D.evaluate(`(async () => {
   const M = (p) => import('/src/app/' + p), arg = ${JSON.stringify(arg)};
@@ -157,7 +157,7 @@ code = await inPage(`
   const C = await M('cogita/classes/classes.ts'), klass = (await C.myClasses(true, arg.klass, true)).find((c) => c.areaId === arg.classArea);
   return (await C.classJoinLink(me, klass)).url;
 `, { klass: S.klass, classArea: S.classArea });
-check('the teacher has the code of the class, although it has no base', /dostep=/.test(code) && code.includes(S.klass), code.replace(/dostep=.*/, 'dostep=…'));
+check('the teacher has the code of the class, although it has no base', /dostep=/.test(code) && code.includes(S.classArea), code.replace(/dostep=.*/, 'dostep=…'));
 for (const e of D.errors({ clear: true })) console.log('PROBLEM', e.at, e.kind, e.text);
 
 /* -- 2. A pupil with the code of the class: a place, learning, another device ------------------------------------------- */
@@ -215,7 +215,7 @@ if (only.includes('pupil')) {
 
   /* A public world, a held place and a bad network: never a visit. */
   await reload();
-  await cut('/\\/seat\\//');
+  await cut('/\\/seat\\//', 503);
   await D.open(worldAt(S.open));
   await there('[role=alert]', 60000);
   await D.settle(500);
@@ -226,12 +226,24 @@ if (only.includes('pupil')) {
   await there('[data-orb-visit]', 60000);
   check('trying again: this world has nothing to do with the class, so it is a visit', true);
   await reload();
-  await cut('/\\/seat\\//');
+  await cut('/\\/seat\\//', 503);
   await D.open(worldAt(S.klass));
   await there('[role=alert]', 60000);
   check('the world of the class without a connection: not "closed", and it can be tried again', !(await has('[data-orb-closed]')) && await has('.orb-main-action'));
   await mend();
   await D.click('.orb-main-action');
+  await there('[data-orb-by-link]', 60000);
+  /* No network at all: the same words, in the same place. (The visit before is let go of, so that a new one would be seen.) */
+  await D.evaluate('Object.keys(sessionStorage).filter((k) => k.startsWith("recreatio.orbis.visit")).forEach((k) => sessionStorage.removeItem(k)); 0');
+  await reload();
+  await cut('/\\/seat\\//');
+  await D.open(worldAt(S.open));
+  await there('[role=alert]', 60000);
+  await shot('14b-offline');
+  check('no network at all: the same words, no visit', (await text()).includes(carry.fault.who) && !(await has('[data-orb-visit]')) && (await D.evaluate('Object.keys(sessionStorage).filter((k) => k.startsWith("recreatio.orbis.visit")).length')) === 0);
+  await mend();
+  await reload();
+  await D.open(worldAt(S.klass));
   await there('[data-orb-by-link]', 60000);
 
   /* "That is not me", without an earlier world. */
@@ -263,7 +275,7 @@ if (only.includes('pupil')) {
   await D.open(`#/seat/${token}/${key}`);
   await there('form select option', 60000);
   await D.settle(1500);
-  await cut('/workspace\\/learn\\/batches/');
+  await cut('/workspace\\/learn\\/batches/', 503);
   await D.click({ text: bind.bind, selector: 'button' });
   await there('[data-seat-bound="later"]', 60000);
   await D.evaluate('document.querySelector("[data-seat-bound]").scrollIntoView({ block: "center" }); 0');
@@ -271,6 +283,7 @@ if (only.includes('pupil')) {
   check('linked while the service takes nothing: it says that not everything came', (await text()).includes(bind.orbis.later) && await wide());
   await mend();
   D.requests({ clear: true });
+  await D.open('#/workspace');
   await reload();
   await D.waitFor('!Object.keys(localStorage).some((k) => k.startsWith("recreatio.orbis.place-along:"))', 90000);
   await D.settle(1000);
@@ -471,10 +484,22 @@ if (only.includes('base')) {
   await D.click('[data-ask-yes]');
   await D.waitFor(`!document.querySelector('[data-course-base="${base}"]')`, 90000);
   await D.settle(2500);
+  /* Left in the group: the author, the link of the set-up, and the teachers of the class, whom a base lets in and who stay, as ever. */
   const member = await inPage(`return (await (await M('areas/area.ts')).loadMembers(arg)).members.length;`, S.groups.worlds);
   const after = await look();
   await shot('72-consent-worlds');
-  check('… and they do: the world is open, the one beside it is not, nobody of the class is left in the group', after.opens === '{"klass":"open","beside":"closed"}' && member === 1, `${after.opens}, ${member} member`);
+  check('… and they do: the world is open, the one beside it is not, and no pupil is left in the group', after.opens === '{"klass":"open","beside":"closed"}' && member === 3, `${after.opens}, ${member} members`);
+  await D.type('[data-class-given]', 'Ivo');
+  await D.type('[data-class-surname]', 'Quill');
+  await D.click('[data-class-consent]');
+  await D.click('[data-class-submit]');
+  await there('[data-class-own-link]', 60000);
+  await D.click('[data-class-kept]');
+  await D.click('[data-class-start]');
+  await there(`[data-class-world="${S.klass}"]`, 60000);
+  await D.settle(1500);
+  await shot('73-old-code');
+  check('a code from before, that names the base taken off: the world, and no fault', !(await has('.cl-learn .wk-error')) && await wide());
   check('with worlds only: the consent says that nobody else sees the answers', after.says.includes(said('consentWorlds')) && await wide());
   for (const e of D.errors({ clear: true })) console.log('PROBLEM', e.at, e.kind, e.text);
 }

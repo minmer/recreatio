@@ -53,6 +53,13 @@ export interface ClassOf {
 }
 
 /** Aus den Bereichen mit ihren Schlüsseln die Klassen — nur die mit einer Baza; `libraryId`: nur die mit dieser. */
+/**
+ * 2026-12-30 — THE PAGE OF A CLASS IS NOT NAMED AFTER A KNOWLEDGE BASE IT HAS: after a world, or after a base that was taken off since (a printed code
+ * keeps its address). With worlds in the class that is no fault: the worlds are shown, and the base the class has now, if any.
+ */
+export const withoutNamedBase = (named: string, bases: readonly string[], worlds: readonly string[]): boolean =>
+  worlds.length > 0 && !bases.some((b) => b.toLowerCase() === named.toLowerCase());
+
 export function classesIn(areas: readonly { readonly areaId: string; readonly name: string; readonly keys: readonly KeyLike[]; readonly parentAreaId?: string | null }[], libraryId?: string): ClassOf[] {
   const out: ClassOf[] = [];
   const wanted = libraryId?.toLowerCase();

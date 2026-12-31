@@ -41,9 +41,9 @@ import { PasswordInput } from '../../ui/PasswordInput';
 import { usePageBase } from '../pageBase';
 import { BaseNextStep } from '../learnNext/BaseNextStep';
 import { loadSessions, type SessionRow } from '../live';
-import { bareGuestName, classAim, consentOf, classIdOf, classWorldEmpty, keyboardInset } from './classModel';
+import { bareGuestName, classAim, consentOf, classIdOf, classWorldEmpty, keyboardInset, withoutNamedBase } from './classModel';
 import { classOnly, classViewOf } from './subWorld';
-import { forgetClasses, forgetJoined, joinedJust, markClassHere, markJoined, myClasses } from './classes';
+import { classOfPage, forgetClasses, forgetJoined, joinedJust, markClassHere, markJoined } from './classes';
 import { chooseShell } from './shellChoice';
 import { worldsOfAccount, worldsOfSeat, type ClassWorld } from './worldsOfClass';
 import { WorldLinks } from './ClassWorlds';
@@ -123,15 +123,12 @@ function useMembership(who: Who | null, where: Where, tick: number): { readonly 
     let alive = true;
     setFound(undefined);
     const look = async (from: From) => {
-      const [lead, member] = await Promise.all([myClasses(true, where.libraryId, tick > 0, from), myClasses(false, where.libraryId, tick > 0, from)]);
-      const at = (list: typeof lead) => list.find((c) => c.areaId.toLowerCase() === where.areaId);
-      const l = at(lead);
-      const m = at(member);
-      const one = l ?? m;
+      const [lead, member] = await Promise.all([classOfPage(true, where, tick > 0, from), classOfPage(false, where, tick > 0, from)]);
+      const one = lead ?? member;
       /* 2026-12-20 — „nicht in der Klasse" sagt nur der Dienst: vielleicht ist man eben beigetreten. */
-      if (from === 'kept' && one === undefined) throw new NotKept('class');
+      if (from === 'kept' && one === null) throw new NotKept('class');
       const base = one?.bases.find((b) => b.libraryId.toLowerCase() === where.libraryId)?.name ?? null;
-      return { role: l !== undefined ? 'lead' as const : m !== undefined ? 'member' as const : 'none' as const, name: one?.name ?? null, base };
+      return { role: lead !== null ? 'lead' as const : member !== null ? 'member' as const : 'none' as const, name: one?.name ?? null, base };
     };
     void keptFirst(look, (next) => {
       if (alive) setFound((had) => (had !== undefined && had.role === next.role && had.name === next.name && had.base === next.base ? had : next));
@@ -460,7 +457,7 @@ function SignInAndJoin({ where, link, className, onWho }: { where: Where; link: 
         setPassword('');
         setBusy(t('cogitaClass.join.busyJoin'));
         /* Schon in der Klasse (ein zweites Gerät): nichts einzulösen. */
-        const inside = (await myClasses(false, where.libraryId, true)).some((c) => c.areaId.toLowerCase() === where.areaId);
+        const inside = await classOfPage(false, where, true) !== null;
         if (!inside) await joinAs(who, link, t('cogitaClass.join.noPerson'));
         onWho(who);
       } catch (err) {
@@ -566,7 +563,7 @@ function KeepLink({ url, onStart }: { url: string; onStart: () => void }) {
 
 interface WorldsHere {
   readonly worlds: readonly ClassWorld[];
-  /** The page is named after a world: the class has no knowledge base, or had none when its code was made. */
+  /** The page is named after a world, or after a knowledge base the class no longer has (`withoutNamedBase`). */
   readonly onWorld: boolean;
   /** The knowledge base to show then, if there is one by now. */
   readonly base: string | null;
@@ -586,11 +583,11 @@ function useWorldsHere(where: Where, who: Who | null, asSeat: boolean, lead: boo
         const pass = await seatPassOf(seat, seatsExactly(aim)[0] ?? null);
         if (pass === null) return { worlds: [], onWorld: false, base: null, klass: null };
         const { worlds, bases } = await worldsOfSeat(pass);
-        return { worlds, onWorld: worlds.some((w) => w.libraryId === where.libraryId), base: bases.length === 1 ? bases[0]! : null, klass: null };
+        return { worlds, onWorld: withoutNamedBase(where.libraryId, bases, worlds.map((w) => w.libraryId)), base: bases.length === 1 ? bases[0]! : null, klass: null };
       }
-      const klass = (await myClasses(lead, where.libraryId, tick > 0)).find((c) => c.areaId.toLowerCase() === where.areaId) ?? null;
+      const klass = await classOfPage(lead, where, tick > 0);
       const ids = klass?.worlds ?? [];
-      return { worlds: await worldsOfAccount(ids), onWorld: ids.includes(where.libraryId), base: klass?.bases[0]?.libraryId ?? null, klass };
+      return { worlds: await worldsOfAccount(ids), onWorld: withoutNamedBase(where.libraryId, (klass?.bases ?? []).map((b) => b.libraryId), ids), base: klass?.bases[0]?.libraryId ?? null, klass };
     };
     void looked().then((next) => { if (alive) setFound(next); }, () => { if (alive) setFound({ worlds: [], onWorld: false, base: null, klass: null }); });
     return () => { alive = false; };

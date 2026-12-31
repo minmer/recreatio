@@ -185,6 +185,14 @@ async function learningOnly(list: ClassOf[], from: From): Promise<ClassOf[]> {
   return list.filter((_, i) => learnsIn(learns[i], (roleId) => ring.has(roleId) || ring.has(roleId.toLowerCase())));
 }
 
+/** 2026-12-30 — the class of a page: by what its address names, else by its group, when it has worlds (`withoutNamedBase`). */
+export async function classOfPage(lead: boolean, where: { readonly areaId: string; readonly libraryId: string }, fresh = false, from: From = 'service'): Promise<ClassOf | null> {
+  const here = (list: readonly ClassOf[]): ClassOf[] => list.filter((c) => c.areaId.toLowerCase() === where.areaId.toLowerCase());
+  const named = here(await classesSeen(lead, where.libraryId, fresh, from));
+  const found = named.length > 0 ? named : here(await classesSeen(lead, undefined, false, from)).filter((c) => (c.worlds ?? []).length > 0);
+  return (lead ? found : await learningOnly(found, from))[0] ?? null;
+}
+
 async function classesSeen(lead: boolean, libraryId: string | undefined, fresh: boolean, from: From): Promise<ClassOf[]> {
   const mine = (a: AreaRow): boolean => a.personal !== true && a.myLevel !== null && (lead ? a.myLevel === 'admin' : a.myLevel !== 'admin');
   if (from === 'kept') {

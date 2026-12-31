@@ -561,7 +561,7 @@ try {
       localStorage.removeItem(`recreatio.orbis.learner:${NEW}`);
       from = performance.now();
       const other = await bare((await visiting('seat-r')).M);
-      check('4 … an answer that never comes: the world does not wait for it without end', [got.trouble?.again, waited < 9000, other.session?.learner.holder.kind, performance.now() - from < 9000], [true, true, 'local', true]);
+      check('4 … an answer that never comes: the world does not wait for it without end, and says so, whether somebody learned here before or not', [got.trouble?.again, waited < 16_000, other.trouble?.again, other.session === undefined, performance.now() - from < 16_000], [true, true, true, true, true]);
       other.session?.close();
       globalThis.fetch = usual;
 

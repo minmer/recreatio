@@ -133,13 +133,14 @@ export async function waitFor(expression, timeout = 60000) {
 
 /** Until nothing has been asked for a moment. */
 export async function settle(quiet = 900, timeout = 60000) {
-  const from = Date.now();
+  const from = Date.now(), before = asked.length;
   quietSince = Math.max(quietSince, Date.now());
   while (Date.now() - from < timeout) {
     const pending = [...inflight.values()].filter((url) => !/\/hub|\/api\/.*negotiate|^wss?:/.test(url));
     if (pending.length === 0 && Date.now() - quietSince >= quiet) return;
     await sleep(150);
   }
+  console.log(`     not quiet after ${timeout} ms: ${asked.length - before} asked meanwhile; open: ${[...new Set(inflight.values())].slice(0, 5).join(' ')}`);
 }
 
 /** Closes the tab and opens a new one in the same browser: what the browser keeps stays, what the tab kept goes. */

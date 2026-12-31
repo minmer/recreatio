@@ -176,7 +176,7 @@ try {
   check('4 nobody made a visit of it', inTab(), 0);
 
   /* ══ 5. What a class remembers ══ */
-  const { classesIn, worldKey, layersKey, worldsIn, classHref, attachPlan, consentOf } = G.M.classModel;
+  const { classesIn, worldKey, layersKey, worldsIn, classHref, attachPlan, consentOf, withoutNamedBase } = G.M.classModel;
   const id = (k) => `0000000${k}-0000-4000-8000-000000000000`;
   const key = (k, refId = null) => ({ kind: 'library', key: k, refId, refText: null });
   const world = [key(worldKey(id(1).toUpperCase())), key(layersKey(id(1)) + id(2))], base = key(`base-${id(4)}`, id(4));
@@ -189,6 +189,8 @@ try {
   const only = classesIn(areas(world)), both = classesIn(areas([...world, base]));
   check('5 a class with a world only; with both, its page is named after the base', [only.map((c) => [c.bases.length, c.worlds]), only.map(classHref), both.map(classHref)],
     [[[0, [id(1)]]], [`#/workspace/klasa/${id(6)}/${id(1)}`], [`#/workspace/klasa/${id(6)}/${id(4)}`]]);
+  check('5 a page named after a world, or after a base taken off: the worlds are shown', [withoutNamedBase(id(1), [], [id(1)]), withoutNamedBase(id(9), [], [id(1)]), withoutNamedBase(id(9), [id(8)], [id(1)])], [true, true, true]);
+  check('5 … named after a base it has, or a class without worlds: as ever', [withoutNamedBase(id(9), [id(9)], [id(1)]), withoutNamedBase(id(9), [], [])], [false, false]);
   check('5 asked for by its world', [classesIn(areas(world), id(1)).length, classesIn(areas(world), id(2)).length], [1, 0]);
   const facts = { areaId: id(6), libraryId: id(1), world: true, keysOf: [id(7), id(2)], baseAreaId: id(7), opening: 'public', learns: id(5), lead: null, personId: id(8), inBaseArea: [], intake: { sealedFor: id(8), holders: [id(8)] }, code: null, groupLink: null, mayLink: true };
   const steps = (keys) => attachPlan({ ...facts, keys }).map((x) => x.kind);
