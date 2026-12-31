@@ -9,10 +9,11 @@ Everything of this package is on main. Not pushed and not deployed by the one wh
 
 1. Run these lists on the database, they only read (`backend/Api/Sql/diagnostics/`): `page-files.sql`, `part-files.sql` (files somebody would no longer see, and
    files that stay public), `orbis-open.sql` (worlds that close for links and pupils), `group-rights.sql` (roles that may do more than read and talk).
-2. Migration 0169 if it has not run yet, then 0170. Both only add. 0170 is one file for the whole package: `migrate` does not
-   run it again on a database that has run an earlier state of it. There, run the file by hand once: it adds what is missing and can run any number of times.
+2. First the dry run of the migrations: it says what is still to be applied. If it says that 0170 was changed after it had been applied, stop: 0170 is then put back
+   to the state that ran, and the rest goes into a new migration (decision of the owner, 2026-12-31). Else 0169 if it has not run yet, then 0170. Both only add,
+   and the service that runs today goes on working after them.
 3. The service.
-4. The website directly after it, then the app.
+4. The website directly after it, then the app. Both have to be built anew from this state.
 5. The pages in list 4 of `part-files.sql`: save each once with the new app. Run `part-files.sql` again.
 6. Once a group has a description, do not go back to an older service: it does not know these rules.
 7. The terms of use hold from 1 January 2027 (`frontend/src/app/agreement/terms.json`). Submit to Google Play only after that day and with this app online.
