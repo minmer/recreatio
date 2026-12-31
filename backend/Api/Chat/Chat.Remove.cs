@@ -75,31 +75,7 @@ public static partial class Chat
         var read = await ReadableAsync(ctx, db, connection, id);
         if (read is null) return;
         var (chat, mine, account) = read.Value;
-
-        var mode = ChatHidden.ModeOf(chat.Kind, ChatHidden.PerSide(config));
-        if (ChatHidden.Refused(mode, expect) is { } verdict)
-        {
-            ctx.Response.StatusCode = StatusCodes.Status409Conflict;
-            await ctx.Response.WriteAsJsonAsync(new
-            {
-                error = verdict == ChatHidden.Mine
-                    ? "Rozmowa we dwoje znika teraz tylko u Ciebie — druga osoba zachowuje swoją kopię. Odśwież aplikację i usuń ją jeszcze raz."
-                    : "Ta rozmowa zniknie u wszystkich — odśwież aplikację i przeczytaj, co zostanie usunięte.",
-                verdict
-            });
-            return;
-        }
-
-        /* Für sich löscht jeder, der sie liest — er nimmt niemandem etwas. Für alle: wer den Bereich führt (zu zweit, ohne Schalter: jeder der beiden). */
-        var may = mode == ChatHidden.Mine
-            || (chat.Kind == "direct"
-                ? (await HoldingAsync(connection, mine, chat.AreaId, Writers, ctx.RequestAborted)).Count > 0
-                : await ModeratesAsync(connection, chat, mine, ctx.RequestAborted));
-        if (!may)
-        {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Rozmowę usuwa ktoś, kto prowadzi jej grupę.");
-            return;
-        }
+        if (await RemovalModeAsync(ctx, connection, config, chat, mine, expect) is not { } mode) return;
 
         var now = DateTimeOffset.UtcNow;
         var (gone, files, messages) = await RemoveRowsAsync(connection, chat.Id, chat.AreaId, mode, account, mine, now, ctx.RequestAborted);
@@ -115,6 +91,36 @@ public static partial class Chat
         });
     }
 
+    /// <summary>How this conversation would be deleted, for this account - or null: it may not, and the answer is written.</summary>
+    private static async Task<string?> RemovalModeAsync(HttpContext ctx, SqlConnection connection, IConfiguration config, ChatRow chat, List<Guid> mine, string? expect)
+    {
+        var mode = ChatHidden.ModeOf(chat.Kind, ChatHidden.PerSide(config));
+        if (ChatHidden.Refused(mode, expect) is { } verdict)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status409Conflict;
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                error = verdict == ChatHidden.Mine
+                    ? "Rozmowa we dwoje znika teraz tylko u Ciebie — druga osoba zachowuje swoją kopię. Odśwież aplikację i usuń ją jeszcze raz."
+                    : "Ta rozmowa zniknie u wszystkich — odśwież aplikację i przeczytaj, co zostanie usunięte.",
+                verdict
+            });
+            return null;
+        }
+
+        /* Für sich löscht jeder, der sie liest — er nimmt niemandem etwas. Für alle: wer den Bereich führt (zu zweit, ohne Schalter: jeder der beiden). */
+        var may = mode == ChatHidden.Mine
+            || (chat.Kind == "direct"
+                ? (await HoldingAsync(connection, mine, chat.AreaId, Writers, ctx.RequestAborted)).Count > 0
+                : await ModeratesAsync(connection, chat, mine, ctx.RequestAborted));
+        if (!may)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Rozmowę usuwa ktoś, kto prowadzi jej grupę.");
+            return null;
+        }
+        return mode;
+    }
+
     /// <summary>
     /// Was in der Datenbank geschieht, in einer Transaktion: <c>mine</c> — für dieses Konto verbergen und, hat danach
     /// niemand mehr etwas darin, ganz löschen; <c>all</c> — ganz löschen. Die Dateien der Anhänge löscht der Aufrufer
@@ -123,26 +129,28 @@ public static partial class Chat
     internal static async Task<(bool Gone, List<Guid> Files, int Messages)> RemoveRowsAsync(SqlConnection connection, Guid chatId, Guid areaId,
         string mode, Guid account, IReadOnlyList<Guid> mine, DateTimeOffset now, CancellationToken ct)
     {
-        var gone = true;
-        var files = new List<Guid>();
-        var messages = 0;
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
         try
         {
-            if (mode == ChatHidden.Mine)
-                gone = await ChatHidden.HideAsync(connection, tx, chatId, areaId, account, mine, now, ct);
-            if (gone)
-                (files, messages) = await PurgeAsync(connection, tx, chatId, ct);
-
+            var done = await RemoveRowsAsync(connection, tx, chatId, areaId, mode, account, mine, now, ct);
             await tx.CommitAsync(ct);
+            return done;
         }
         catch
         {
             await tx.RollbackAsync(CancellationToken.None);
             throw;
         }
+    }
 
-        return (gone, files, messages);
+    /// <summary>The same in the transaction of the caller (0170: together with a rule, Chat.Rules.cs).</summary>
+    private static async Task<(bool Gone, List<Guid> Files, int Messages)> RemoveRowsAsync(SqlConnection connection, SqlTransaction tx, Guid chatId, Guid areaId,
+        string mode, Guid account, IReadOnlyList<Guid> mine, DateTimeOffset now, CancellationToken ct)
+    {
+        var gone = mode != ChatHidden.Mine || await ChatHidden.HideAsync(connection, tx, chatId, areaId, account, mine, now, ct);
+        if (!gone) return (false, [], 0);
+        var (files, messages) = await PurgeAsync(connection, tx, chatId, ct);
+        return (true, files, messages);
     }
 
     /// <summary>Die Dateien gelöschter Anhänge — nach bestem Vermögen.</summary>
@@ -161,6 +169,18 @@ public static partial class Chat
     /// </summary>
     internal static async Task<(List<Guid> Files, int Messages)> PurgeAsync(SqlConnection connection, SqlTransaction tx, Guid chatId, CancellationToken ct)
     {
+        /* 0170 — the area stays; that it belonged to two people has to be known later on (ContactRules.PairOfAreaAsync). */
+        if (await Schema.ContactRulesAsync(connection, ct, tx))
+        {
+            await using var note = new SqlCommand("""
+                INSERT INTO app.pair_area (area_id, pair_key)
+                SELECT area_id, pair_key FROM app.chat c WHERE c.id = @chat AND c.kind = N'direct'
+                   AND NOT EXISTS (SELECT 1 FROM app.pair_area p WHERE p.area_id = c.area_id);
+                """, connection, tx);
+            note.Parameters.AddWithValue("@chat", chatId);
+            await note.ExecuteNonQueryAsync(ct);
+        }
+
         var files = new List<Guid>();
         var messages = 0;
         await using var cmd = new SqlCommand("""

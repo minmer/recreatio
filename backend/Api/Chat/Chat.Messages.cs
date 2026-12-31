@@ -374,10 +374,29 @@ public static partial class Chat
     /// <summary>§15.2 — welche Fassung des Datensatzes der Browser unterschrieb: 2 mit der Person, sonst 1 (wie vorher).</summary>
     internal static int RecordVOf(int? said) => said == 2 ? 2 : 1;
 
+    /// <summary>
+    /// 0170 — does a rule stand between whoever acts here and the other one (Chat/ContactRules.cs)? Asked last, after rights and
+    /// signature; then the answer is written. Conversations of groups never ask.
+    /// </summary>
+    /// <param name="account">The signed-in account - also beside a personal link, when the browser has both.</param>
+    /// <param name="seat">Who acts through a personal link.</param>
+    private static async Task<bool> RuledAsync(HttpContext ctx, SqlConnection connection, SqlTransaction? tx, ChatRow chat, Guid? account, Guid? seat)
+    {
+        var ct = ctx.RequestAborted;
+        var standing = chat.Kind switch
+        {
+            "direct" when account is { } me => await ContactRules.PairAsync(connection, tx, chat.PairKey, me, ct, hold: tx is not null),
+            "seat" when seat is { } person => await ContactRules.SeatAsync(connection, tx, person, account, chat.AreaId, ct, hold: tx is not null),
+            "seat" when account is { } leader && chat.SeatId is { } person => await ContactRules.LeaderAsync(connection, tx, leader, person, ct, hold: tx is not null),
+            _ => default
+        };
+        return await ContactRules.RefusedAsync(ctx, standing);
+    }
+
     /// <summary>Die Zeile — und der Chat bekommt seinen Zeitpunkt. 409, wenn es sie schon gibt.</summary>
     private static async Task<DateTimeOffset?> InsertAsync(
         HttpContext ctx, SqlConnection connection, ChatRow chat, Incoming message, Guid? authorRole, Guid? authorSeat, DateTimeOffset? sendAt = null,
-        string? topicText = null, Guid? authorPerson = null, Guid? waitOnlineFrom = null, bool silent = false, int recordV = 1)
+        string? topicText = null, Guid? authorPerson = null, Guid? waitOnlineFrom = null, bool silent = false, int recordV = 1, Guid? signedIn = null)
     {
         /*
          * 0129 — DIE ROZMOWA ALLER EINES BEREICHS und sein Kanał sammeln Daten über Menschen: ohne
@@ -403,6 +422,9 @@ public static partial class Chat
 
         try
         {
+            /* 0170 — no new conversation with this person: the one insert of a role and of a link (Chat/ContactRules.cs). */
+            if (await RuledAsync(ctx, connection, tx, chat, signedIn, authorSeat)) return null;
+
             await using (var insert = new SqlCommand($"""
                 INSERT INTO app.chat_message
                     (id, chat_id, author_role_id, author_access_id, epoch, body_sealed, body_sha256,
@@ -513,7 +535,7 @@ public static partial class Chat
 
         if (!await ValidSendAtAsync(ctx, body.SendAt) || !await OneWayAsync(ctx, body.SendAt, body.WhenOnline)) return;
         var at = await InsertAsync(ctx, connection, chat, message, author, null, body.SendAt, body.TopicId, speaking.Person,
-            body.WhenOnline ? account : null, body.Silent, recordV);
+            body.WhenOnline ? account : null, body.Silent, recordV, account);
         if (at is null) return;
         var now = body.SendAt is null && !body.WhenOnline;
 

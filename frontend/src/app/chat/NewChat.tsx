@@ -12,6 +12,7 @@ import { viewPath } from '../routes';
 import { Segment } from '../ui/Segment';
 import { type ChatRow, type Invitee, loadChats, startAreaChat, startOwnChat } from './chat';
 import type { Me } from './chatShared';
+import { RuleWay } from './RuleWay';
 import { useT } from '../core/i18n';
 
 /* -- Neu ------------------------------------------------------------------------------ */
@@ -159,7 +160,7 @@ export function NewChat({ me }: { me: Me }) {
           </>
         )}
 
-        {failed !== null && <p className="wk-error">{failed}</p>}
+        {failed !== null && <p className="wk-error" role="alert">{failed}<RuleWay text={failed} /></p>}
         {busy !== null && <p className="wk-hint" role="status">{busy}</p>}
 
         <div className="wk-actions">

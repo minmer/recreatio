@@ -19,6 +19,7 @@ import { Unreachable, WorkspaceError, type Who } from '../core/session';
 import { entrancePath } from '../groupspace/arrange';
 import { Away } from '../groupspace/bits';
 import { linkGroupWords } from '../groupspace/people';
+import { RuleWay } from '../chat/RuleWay';
 import '../groupspace/groupspace.css';
 import { personsOf } from '../roles/roles';
 import { tilesPath } from '../routes';
@@ -29,6 +30,7 @@ import { Field, Post, Posts } from '../ui/trail/Trail';
 import { linkSecrets, redeemLink, showLink, type LinkArea, type LinkInfo } from './linkAccess';
 import { linkEntered, markLinkEntered } from './linkKeep';
 import { GROUPS_SHOWN, labelWords, welcomeOf, type Welcome } from './welcome';
+import { LegalLinks } from '../agreement/LegalLinks';
 
 type Found = { readonly info: LinkInfo } | { readonly why: string } | 'away' | undefined;
 
@@ -93,6 +95,7 @@ function Page({ token, info, welcome, signedIn, state, children }: {
         <div className="gs-about">
           {!dead && <p data-link-allows="">{allows(t, info, welcome)}</p>}
           <About areas={info.areas} invitationId={info.invitationId} />
+          <LegalLinks />
         </div>
       </div></div>
     </div>
@@ -282,7 +285,7 @@ export function JoinLink({ token, who, about = false }: { readonly token: string
                 )}
                 {/* Entscheidung 3 (PEOPLE-AND-GROUPS.md §13.3): wer die Rolle des Links führt, sieht ihre Menschen. */}
                 <p className="gs-hint" data-join-leaders-see="">{t('links.join.leadersSee')}</p>
-                {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+                {failed !== null && <p className="wk-error" role="alert">{failed}<RuleWay text={failed} /></p>}
                 <div className="wk-actions">
                   <button type="submit" className="wk-btn" disabled={busy}>{busy ? t('links.join.joining') : t('links.join.join')}</button>
                   <a className="wk-btn wk-btn-quiet" href={tilesPath()}>{t('links.bar.notNow')}</a>

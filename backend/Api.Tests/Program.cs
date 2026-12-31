@@ -13,8 +13,15 @@ void Check(bool condition, string message)
 /* CHECKS_ONLY=pages: only the groups about pages, their files and who may open them — a minute instead of all of it. CHECKS_ONLY=orbis: the layers of Orbis, places and classes. */
 if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
 {
-    if (only is not ("pages" or "orbis")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\" and \"orbis\" are known, not \"{only}\".");
-    foreach (var group in only == "orbis" ? [OrbisChecks.RunAsync, ClassChecks.RunAsync, EntryChecks.RunAsync, SeatKeyChecks.RunAsync, ReviewChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
+    if (only == "contact")
+    {
+        await ContactRuleChecks.RunAsync(Check);
+        Console.WriteLine($"Passed {checks} checks about rules between people{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
+        Environment.Exit(failures.Count > 0 ? 1 : 0);
+    }
+    if (only is not ("pages" or "legal" or "orbis")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\", \"legal\", \"orbis\" and \"contact\" are known, not \"{only}\".");
+    foreach (var group in only == "legal" ? [AgreementChecks.RunAsync, AuthorBlockChecks.RunAsync]
+                 : only == "orbis" ? [OrbisChecks.RunAsync, ClassChecks.RunAsync, EntryChecks.RunAsync, SeatKeyChecks.RunAsync, ReviewChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
              {
                  PageBinChecks.RunAsync, PageFileAccessChecks.RunAsync, PageFileSealChecks.RunAsync, PageMarkChecks.RunAsync, EntranceChecks.RunAsync,
                  GroupChecks.RunAsync, WhereChecks.RunAsync, ChangeChecks.RunAsync, TogetherChecks.RunAsync, SessionLinkChecks.RunAsync,
@@ -196,6 +203,9 @@ await PageFileSealChecks.RunAsync(Check);
 /* 2026-12-30 — who gets a file of a page: stranger, member, link, seat, and each of them after they were removed. */
 await PageFileAccessChecks.RunAsync(Check);
 await PageBinChecks.RunAsync(Check);
+/* 2026-12-30 (0170) — who agreed to the terms before writing. */
+await AgreementChecks.RunAsync(Check);
+await AuthorBlockChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 2: where a seat or role appears, under R1–R7 (PEOPLE-AND-GROUPS.md §10.1 BB3). */
 await WhereChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 3: the group window — its history only for who leads it, people by link (§17.3). */
@@ -221,5 +231,7 @@ await ReviewChecks.RunAsync(Check);
 await CalendarPeopleChecks.RunAsync(Check);
 /* 2026-12-25 — a group in one go: area, roles, keys, link, calendar, chat, setup in one transaction (Groups.cs). */
 await GroupCreateChecks.RunAsync(Check);
+/* 2026-12-30 (0170) — no new conversation with this person, and reporting a person: every way, both directions, before the migration. */
+await ContactRuleChecks.RunAsync(Check);
 if (failures.Count > 0) { Console.WriteLine($"{failures.Count} FAILED, {checks} passed."); Environment.Exit(1); }
 Console.WriteLine($"Passed {checks} chat authorization, scheduling and availability checks.");

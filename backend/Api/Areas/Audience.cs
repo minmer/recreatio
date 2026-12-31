@@ -384,11 +384,15 @@ public static class Audience
         }
 
         var by = Guid.TryParse(body.ByRoleId, out var wanted) && leading.Contains(wanted) ? wanted : leading[0];
+
+        /* 0170 — a form brings its people into the conversation: not when that makes it one with a single person a rule stands with. */
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        var before = kind == "chat" ? await ContactRules.NewChatAsync(connection, tx, id, areaId.Value, who.Value.AccountId, ctx.RequestAborted) : default;
         await using (var add = new SqlCommand("""
             IF NOT EXISTS (SELECT 1 FROM app.audience_form WHERE subject_kind = @kind AND subject_id = @id AND module_id = @module)
                 INSERT INTO app.audience_form (subject_kind, subject_id, module_id, added_by_role_id, added_at)
                 VALUES (@kind, @id, @module, @by, @now);
-            """, connection))
+            """, connection, tx))
         {
             add.Parameters.AddWithValue("@kind", kind);
             add.Parameters.AddWithValue("@id", id);
@@ -399,6 +403,9 @@ public static class Audience
             try
             {
                 await add.ExecuteNonQueryAsync(ctx.RequestAborted);
+                if (kind == "chat" && !before.Any && await ContactRules.RefusedAsync(ctx,
+                        await ContactRules.NewChatAsync(connection, tx, id, areaId.Value, who.Value.AccountId, ctx.RequestAborted))) return;
+                await tx.CommitAsync(ctx.RequestAborted);
             }
             catch (SqlException e) when (e.Number is 2601 or 2627)
             {

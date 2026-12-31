@@ -50,13 +50,20 @@ function ownLink(url: string): URL | null {
  * Eine blosse Raute wechselt ohne Neuladen (der Schlüssel im Speicher bleibt);
  * ein anderer Pfad (etwa /usun-konto/) lädt die Seite von hier neu — die
  * App liefert sie aus sich selbst, nicht aus dem Netz.
+ *
+ * 2026-12-30 — with its file name: an address that ends in a folder the app answers with its own start page (Capacitor's
+ * `html5mode`), so `/regulamin/` showed the workspace. `staticPage` puts it right where a page links to another one.
  */
+const STATIC = /^\/(prywatnosc|regulamin|ochrona-dzieci|usun-konto)\/?$/;
+const withFile = (path: string): string => path.replace(STATIC, '/$1/index.html');
+
 function openHere(link: URL, starting: boolean): void {
   const rootPath = link.pathname === '/' || link.pathname === '' || link.pathname === '/index.html';
 
   if (!rootPath) {
-    if (window.location.pathname !== link.pathname || window.location.hash !== link.hash) {
-      window.location.replace(`${link.pathname}${link.search}${link.hash}`);
+    const path = withFile(link.pathname);
+    if (window.location.pathname !== path || window.location.hash !== link.hash) {
+      window.location.replace(`${path}${link.search}${link.hash}`);
     }
     return;
   }
@@ -128,7 +135,15 @@ function onDownload(event: MouseEvent): void {
     .catch(() => { window.alert(t('app.shell.saveFailed')); });
 }
 
+/** The start page came for the address of a static page: on to the page itself. */
+function staticPage(): boolean {
+  if (!STATIC.test(window.location.pathname)) return false;
+  window.location.replace(`${withFile(window.location.pathname)}${window.location.hash}`);
+  return true;
+}
+
 export async function startShell(): Promise<void> {
+  if (staticPage()) { await new Promise(() => undefined); return; }
   /* Die App erkennt sich an dieser Klasse (app.css: was in der App anders aussieht). */
   document.documentElement.classList.add('is-app');
 

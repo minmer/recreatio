@@ -48,7 +48,8 @@
     "addArea": "Dodaj grupę",
     "submitterWrite": "osoba pisze",
     "submitterRead": "osoba czyta",
-    "submitterNone": "osoba nie widzi"
+    "submitterNone": "osoba nie widzi",
+    "refused": "niemożliwe dla: {count}"
   },
   "pa": {
     "loadFailed": "Nie udało się wczytać własnych grup osoby.",

@@ -48,7 +48,8 @@
     "addArea": "Add group",
     "submitterWrite": "the person writes",
     "submitterRead": "the person reads",
-    "submitterNone": "the person does not see it"
+    "submitterNone": "the person does not see it",
+    "refused": "not possible for {count}"
   },
   "pa": {
     "loadFailed": "Could not load the person's own groups.",

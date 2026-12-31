@@ -101,7 +101,7 @@ public static partial class Chat
     /// überschreiben einander nicht still (409).
     /// </summary>
     private static async Task<DateTimeOffset?> WriteVersionAsync(
-        HttpContext ctx, SqlConnection connection, MessageRow message, Incoming next, int version, int recordV = 1)
+        HttpContext ctx, SqlConnection connection, ChatRow chat, Guid? signedIn, MessageRow message, Incoming next, int version, int recordV = 1)
     {
         var now = DateTimeOffset.UtcNow;
         /* 0150 — die Fassung des Datensatzes, sobald es die Spalte gibt. */
@@ -110,6 +110,9 @@ public static partial class Chat
 
         try
         {
+            /* 0170 — a changed message is a new one for whoever reads it. */
+            if (await RuledAsync(ctx, connection, tx, chat, signedIn, message.AuthorSeat)) return null;
+
             await using (var update = new SqlCommand($"""
                 UPDATE app.chat_message
                    SET epoch = @epoch, body_sealed = @body, body_sha256 = @hash, signature = @sig, signed_at = @signed,
@@ -201,7 +204,7 @@ public static partial class Chat
 
         var seen = await ReadableAsync(ctx, db, connection, message.ChatId);
         if (seen is null) return;
-        var (chat, mine, _) = seen.Value;
+        var (chat, mine, account) = seen.Value;
 
         if (message.AuthorRole is not Guid author || !message.OwnedBy(mine))
         {
@@ -250,7 +253,7 @@ public static partial class Chat
             return;
         }
 
-        var at = await WriteVersionAsync(ctx, connection, message, next, body.Version, recordV);
+        var at = await WriteVersionAsync(ctx, connection, chat, account, message, next, body.Version, recordV);
         if (at is null) return;
 
         await ctx.Response.WriteAsJsonAsync(new { messageId = Ids.ToText(id), version = body.Version, editedAt = at.Value });
@@ -308,7 +311,7 @@ public static partial class Chat
             return;
         }
 
-        var at = await WriteVersionAsync(ctx, connection, message, next, body.Version);
+        var at = await WriteVersionAsync(ctx, connection, chat, (await Auth.WhoAsync(ctx, db))?.AccountId, message, next, body.Version);
         if (at is null) return;
 
         await ctx.Response.WriteAsJsonAsync(new { messageId = Ids.ToText(id), version = body.Version, editedAt = at.Value });
@@ -319,8 +322,11 @@ public static partial class Chat
        ====================================================================== */
 
     /// <summary>Die jüngste Fassung wieder in die Zeile — oder 409, wenn es keine gibt (vor 0058 gelöscht).</summary>
-    private static async Task<bool> BringBackAsync(HttpContext ctx, SqlConnection connection, Guid id)
+    private static async Task<bool> BringBackAsync(HttpContext ctx, SqlConnection connection, ChatRow chat, Guid? signedIn, Guid? seat, Guid id)
     {
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        /* 0170 — what comes back is read again. */
+        if (await RuledAsync(ctx, connection, tx, chat, signedIn, seat)) return false;
         await using var cmd = new SqlCommand("""
             UPDATE m
                SET epoch = v.epoch, body_sealed = v.body_sealed, body_sha256 = v.body_sha256,
@@ -330,11 +336,11 @@ public static partial class Chat
               JOIN app.chat_message_version v ON v.message_id = m.id
              WHERE m.id = @id AND m.deleted_at IS NOT NULL
                AND v.version = (SELECT MAX(x.version) FROM app.chat_message_version x WHERE x.message_id = m.id);
-            """, connection);
+            """, connection, tx);
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
 
-        if (await cmd.ExecuteNonQueryAsync(ctx.RequestAborted) > 0) return true;
+        if (await cmd.ExecuteNonQueryAsync(ctx.RequestAborted) > 0) { await tx.CommitAsync(ctx.RequestAborted); return true; }
 
         await Fail(ctx, StatusCodes.Status409Conflict,
             "Tej wiadomości nie da się przywrócić — usunięto ją, zanim rozmowy zapamiętywały wersje.");
@@ -354,7 +360,7 @@ public static partial class Chat
 
         var seen = await ReadableAsync(ctx, db, connection, message.ChatId);
         if (seen is null) return;
-        var (chat, mine, _) = seen.Value;
+        var (chat, mine, account) = seen.Value;
 
         if (!message.Deleted)
         {
@@ -374,7 +380,7 @@ public static partial class Chat
             && (await HoldingAsync(connection, [message.AuthorRole!.Value], chat.AreaId, SpeakersOf(chat), ctx.RequestAborted)).Count == 0)
         { await Fail(ctx, 403, "W tej rozmowie już tylko czytasz."); return; }
 
-        if (!await BringBackAsync(ctx, connection, id)) return;
+        if (!await BringBackAsync(ctx, connection, chat, account, null, id)) return;
         await ctx.Response.WriteAsJsonAsync(new { messageId = Ids.ToText(id), restored = true });
     }
 
@@ -406,7 +412,7 @@ public static partial class Chat
             return;
         }
 
-        if (!await BringBackAsync(ctx, connection, id)) return;
+        if (!await BringBackAsync(ctx, connection, found.Value.Chat, (await Auth.WhoAsync(ctx, db))?.AccountId, found.Value.Seat.Id, id)) return;
         await ctx.Response.WriteAsJsonAsync(new { messageId = Ids.ToText(id), restored = true });
     }
 

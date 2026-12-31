@@ -19,7 +19,7 @@ import { partLabel } from '../pages/parts/registry';
 import { pagePath } from '../routes';
 import { Loading } from '../ui/Loading';
 import { isReportKind, reportAnyPath, reportStatusPath, type ReportKind } from './reportPath';
-import { KIND_WORDS, reportStatus, STATE_WORDS, targetOf, targetOfAddress, type ReportStatus, type ReportTarget } from './reports';
+import { KIND_WORDS, reportStatus, stateWord, targetOf, targetOfAddress, type ReportStatus, type ReportTarget } from './reports';
 import { ReportForm, whatText, type ReportWhat } from './ReportForm';
 import { t as tApp, useT, type T } from '../core/i18n';
 
@@ -254,7 +254,7 @@ function StatusCheck() {
       {status !== null && (
         <dl className="wk-report-status" data-report-state={status.state}>
           <div><dt>{t('reports.page.what')}</dt><dd>{KIND_WORDS[status.itemKind] ?? status.itemKind}</dd></div>
-          <div><dt>{t('reports.page.state')}</dt><dd><strong>{STATE_WORDS[status.state] ?? status.state}</strong></dd></div>
+          <div><dt>{t('reports.page.state')}</dt><dd><strong>{stateWord(status.itemKind, status.state)}</strong></dd></div>
           <div><dt>{t('reports.page.sent')}</dt><dd>{day(status.receivedAt, t)}</dd></div>
           {status.decidedAt !== null && <div><dt>{t('reports.page.decision')}</dt><dd>{day(status.decidedAt, t)}</dd></div>}
         </dl>

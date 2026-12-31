@@ -89,17 +89,34 @@ internal static class AreaPurge
     internal static async Task AreasAsync(SqlConnection connection, SqlTransaction tx, DateTimeOffset now, Leftovers left, CancellationToken ct)
     {
         await PruneSealsAsync(connection, tx, ct);
+        await ContactRules.LinksGoAsync(connection, tx, ct);
 
-        await using var cmd = new SqlCommand(Areas, connection, tx) { CommandTimeout = 120 };
-        cmd.Parameters.AddWithValue("@now", now);
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) left.Attachments.Add(reader.GetGuid(0));
-        await reader.NextResultAsync(ct);
-        while (await reader.ReadAsync(ct)) left.Libraries.Add(reader.GetGuid(0));
-        await reader.NextResultAsync(ct);
-        while (await reader.ReadAsync(ct)) left.Phones.Add(reader.GetGuid(0));
-        await reader.NextResultAsync(ct);
-        while (await reader.ReadAsync(ct)) left.PageImages.Add(reader.GetGuid(0));
+        /* 0170 — the pages that lose something with these areas: a file whose last place there was a part for a group stays with that group. */
+        var pages = new List<Guid>();
+        await using (var which = new SqlCommand("""
+            SELECT p.slug_id FROM app.slug_part p JOIN app.module m ON m.id = p.module_id WHERE m.area_id IN (SELECT id FROM #dead)
+            UNION SELECT w.slug_id FROM app.slug_area w WHERE w.area_id IN (SELECT id FROM #dead);
+            """, connection, tx))
+        {
+            await using var row = await which.ExecuteReaderAsync(ct);
+            while (await row.ReadAsync(ct)) pages.Add(row.GetGuid(0));
+        }
+        var stood = await PageFiles.StandingAsync(connection, tx, pages, ct);
+
+        await using (var cmd = new SqlCommand(Areas, connection, tx) { CommandTimeout = 120 })
+        {
+            cmd.Parameters.AddWithValue("@now", now);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) left.Attachments.Add(reader.GetGuid(0));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) left.Libraries.Add(reader.GetGuid(0));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) left.Phones.Add(reader.GetGuid(0));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) left.PageImages.Add(reader.GetGuid(0));
+        }
+        await PageFiles.TidyAsync(connection, tx, ct);
+        await PageFiles.RememberAsync(connection, tx, stood, ct);
     }
 
     /// <summary>Die Rollen in <c>#doomed</c> werden Grabsteine; was sie anderswo hinterlassen, geht.</summary>

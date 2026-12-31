@@ -329,6 +329,8 @@ public static partial class Form
             return;
         }
 
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        var stood = await PageFiles.StandingOfModuleAsync(connection, tx, id, ctx.RequestAborted);
         await using (var save = new SqlCommand(
             """
             UPDATE app.module SET config = @c WHERE id = @id;
@@ -337,13 +339,16 @@ public static partial class Form
                zwei Staende derselben Sache laufen sonst auseinander. Auf JEDER
                Seite, auf der der Baustein steht. */
             UPDATE app.slug_part SET config = @c WHERE module_id = @id;
-            """, connection))
+            """, connection, tx))
         {
             save.Parameters.AddWithValue("@c", written);
             save.Parameters.AddWithValue("@id", id);
 
             await save.ExecuteNonQueryAsync(ctx.RequestAborted);
         }
+        await PageFiles.RememberAsync(connection, tx, stood, ctx.RequestAborted);
+        await tx.CommitAsync(ctx.RequestAborted);
+        PageFiles.Forget();
 
         if (newPortal is not null)
         {

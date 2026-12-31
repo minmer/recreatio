@@ -11,7 +11,14 @@ namespace Api;
 /// </summary>
 public static partial class Reports
 {
-    internal static readonly string[] Kinds = ["page", "part", "file", "form", "message", "entry", "item", "share", "link", "event"];
+    internal static readonly string[] Kinds = ["page", "part", "file", "form", "message", "entry", "item", "share", "link", "event", "person", "seat"];
+
+    /// <summary>
+    /// 0170 — a human, not a thing: a person (a role), or somebody with a personal link. The person itself cannot be blocked or
+    /// deleted; the operator reads the letter, may block their account (Reports.Author.cs), and notes that it is dealt with. Who it is stands
+    /// sealed in the letter, and the person does not hear of the report.
+    /// </summary>
+    internal static bool IsHuman(string kind) => kind is "person" or "seat";
 
     internal sealed record Item(string Kind, Guid Id, Guid? AreaId, Guid? AuthorRoleId, string? Path, string? Title);
 
@@ -83,6 +90,34 @@ public static partial class Reports
         return false;
     }
 
+    /// <summary>What of a page whoever asks sees: everything, or everything but the parts for groups they do not belong to and what only those show.</summary>
+    private sealed record SeenOf(bool All, HashSet<Guid> Hidden, PageFiles.Front Front, HashSet<Guid> Files)
+    {
+        public bool Part(Guid id) => All || !Hidden.Contains(id);
+        public bool File(Guid id) => All || !Front.Narrow(id) || Files.Contains(id);
+    }
+
+    private static async Task<SeenOf> SeenOfAsync(SqlConnection connection, Caller? caller, Guid page, string path, CancellationToken ct)
+    {
+        var all = caller?.AccountId is { } account && (await Access.OfAsync(connection, account, path, ct)).MayWrite;
+        var (hidden, files, reads) = (new HashSet<Guid>(), new HashSet<Guid>(), new Dictionary<Guid, bool>());
+        var front = await PageFiles.FrontAsync(connection, page);
+        async Task<bool> MemberAsync(Guid area)
+        {
+            if (!reads.TryGetValue(area, out var ok)) reads[area] = ok = await ReadsAsync(connection, caller, area, ct);
+            return ok;
+        }
+        if (!all)
+        {
+            foreach (var (id, part) in front.Parts)
+                if (await MemberAsync(part.Area)) files.UnionWith(part.Files); else hidden.Add(id);
+            foreach (var (file, at) in front.Left)
+                foreach (var (_, area) in at)
+                    if (await MemberAsync(area)) files.Add(file);
+        }
+        return new SeenOf(all, hidden, front, files);
+    }
+
     private static async Task<Guid?> PageAreaAsync(SqlConnection connection, PageRow page, CancellationToken ct) =>
         page.Areas.Count > 0 ? page.Areas[0] : (await Controllers.OfPageAsync(connection, page.Path, ct)).AreaId;
 
@@ -133,6 +168,8 @@ public static partial class Reports
                 }
                 var page = await PageRowAsync(connection, slug, ct);
                 if (page is null || (!trusted && !await PageReadableAsync(connection, caller, page, ct))) return null;
+                /* 2026-12-30 — a file whoever asks does not get is here one that does not exist, too. */
+                if (!trusted && !(await SeenOfAsync(connection, caller, slug, page.Path, ct)).File(id) && !await PageFiles.PublicElsewhereAsync(connection, id, slug, ct)) return null;
                 return new Item(kind, id, await PageAreaAsync(connection, page, ct), by ?? await LeaderOfAsync(connection, page.Path, ct), page.Path, page.Title);
             }
             case "form":
@@ -278,6 +315,21 @@ public static partial class Reports
                 }
                 return new Item(kind, id, id, by, null, null);
             }
+            case "person":
+            case "seat":
+            {
+                /* Whoever sees them may report them (the same question as the window of a person). No group is named: which one we share is
+                   for the reporter to write or not. No author: nobody is told. */
+                if (trusted) return new Item(kind, id, null, null, null, null);
+                if (caller?.AccountId is not { } account) return null;
+                if (kind == "person")
+                {
+                    await using var cmd = new SqlCommand("SELECT COUNT(*) FROM app.role WHERE id = @id AND kind <> N'account' AND revoked_at IS NULL;", connection);
+                    cmd.Parameters.AddWithValue("@id", id);
+                    if ((int)(await cmd.ExecuteScalarAsync(ct))! == 0) return null;
+                }
+                return await Where.SeesAsync(connection, account, kind == "seat", id, ct) ? new Item(kind, id, null, null, null, null) : null;
+            }
             default:
                 return null;
         }
@@ -310,6 +362,15 @@ public static partial class Reports
             while (await reader.ReadAsync(ct)) list.Add(reader.GetGuid(0));
             return list;
         }
+
+        /* 0170 — a file that stood last in a part for a group stays with this group, also when an operator removes the part or the page. */
+        var stood = kind switch
+        {
+            "page" => await PageFiles.StandingAsync(connection, tx, [id], ct),
+            "part" when await IdList("SELECT module_id FROM app.slug_part WHERE id = @id AND module_id IS NOT NULL;") is [var module] => await PageFiles.StandingOfModuleAsync(connection, tx, module, ct),
+            "part" => await PageFiles.StandingAsync(connection, tx, await IdList("SELECT slug_id FROM app.slug_part WHERE id = @id;"), ct),
+            _ => null
+        };
 
         switch (kind)
         {
@@ -403,6 +464,8 @@ public static partial class Reports
                 break;
         }
 
+        if (kind == "page") await PageFiles.TidyAsync(connection, tx, ct);
+        await PageFiles.RememberAsync(connection, tx, stood, ct);
         return files;
     }
 

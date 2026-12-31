@@ -16,6 +16,7 @@ import { type CalEvent, programOf } from './calendarModel';
 import { dutyOf, peopleWord, time } from './eventWords';
 import { EventLinks } from './EventLinks';
 import { ItemLink } from './ItemLink';
+import { ReportButton } from '../reports/ReportButton';
 import { PeoplePicker, type Pinned, nameOfPinned, useAreaPeople } from './PeoplePicker';
 import { useCalendarDocs } from './calendarDocs';
 import { RecordsPanel } from './RecordsPanel';
@@ -340,6 +341,10 @@ export function Details({ me, areas, calendars, event, onClose, onSaved }: {
           </button>
         )}
         <button type="button" className="wk-btn" onClick={onClose}>{t('common.close')}</button>
+        {/* 2026-12-30 — somebody else's appointment: its words go along, the operator has no key to them. */}
+        {occurrence !== undefined && !mayPin && (
+          <ReportButton what={() => ({ itemKind: 'item', itemId: occurrence.itemId, title: event.title, quote: [event.title, when, item?.location ?? '', item?.notes ?? ''].filter((x) => x !== '').join('\n') })} />
+        )}
       </div>
     </Modal>
   );

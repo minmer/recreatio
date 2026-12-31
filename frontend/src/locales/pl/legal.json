@@ -1,0 +1,22 @@
+{
+  "agree": {
+    "title": "Zanim napiszesz.",
+    "body": "Bądź dla innych dobry. Nie wolno krzywdzić, obrażać ani wysyłać treści seksualnych. Gdy coś Cię niepokoi, naciśnij „Zgłoś”. Akceptuję <terms>Regulamin</terms> i znam <privacy>Politykę prywatności</privacy>.",
+    "accept": "Akceptuję",
+    "later": "Nie teraz",
+    "again": "Regulamin się zmienił, dlatego pytamy jeszcze raz.",
+    "declined": "Nic nie wysłano: najpierw trzeba zaakceptować regulamin."
+  },
+  "links": {
+    "label": "Zasady i prywatność",
+    "privacy": "Prywatność",
+    "terms": "Regulamin",
+    "children": "Ochrona dzieci",
+    "deletion": "Usunięcie konta",
+    "info": "O tej stronie"
+  },
+  "coming": "Od {date} obowiązuje nowy <terms>regulamin</terms>.",
+  "account": {
+    "agreed": "Regulamin obowiązujący od {from}: zaakceptowany {date}."
+  }
+}

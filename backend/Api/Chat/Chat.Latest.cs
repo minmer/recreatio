@@ -49,6 +49,7 @@ public static partial class Chat
         if (mine.Count == 0) return chats;
 
         var names = string.Join(", ", mine.Select((_, i) => $"@r{i}"));
+        var ruled = await ContactRules.HiddenSeatsAsync(connection, account, ct);
         await using var cmd = new SqlCommand($"""
             SELECT m.*, c.id
             FROM (
@@ -60,6 +61,7 @@ public static partial class Chat
                       AND capability IN (N'read', N'write', N'admin')
                       AND subject_role_id IN ({names}))
                   AND {ChatHidden.ChatShown("c", "@account")}
+                  AND {ContactRules.SeatShown("c", ruled)}
                 ORDER BY c.last_message_at DESC
             ) c
             CROSS APPLY (

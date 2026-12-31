@@ -138,11 +138,14 @@ public static partial class Notify
         /* Der Betreiber: was auf ihn wartet. */
         var isOperator = false;
         var reports = 0;
+        var danger = 0;
         if (config is not null && await Reports.OperatorRoleAsync(connection, config, ct) is { } op && mine.Contains(op))
         {
             isOperator = true;
-            await using var cmd = new SqlCommand("SELECT COUNT(*) FROM app.report WHERE state IN (N'received', N'objected');", connection);
-            reports = (int)(await cmd.ExecuteScalarAsync(ct))!;
+            /* 0170 — how many of them say that a child may be in danger: the bell says so first. */
+            await using var cmd = new SqlCommand("SELECT COUNT(*), COUNT(CASE WHEN reason = N'danger' THEN 1 END) FROM app.report WHERE state IN (N'received', N'objected');", connection);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct)) (reports, danger) = (reader.GetInt32(0), reader.GetInt32(1));
         }
 
         var takedowns = await Reports.AuthoredAsync(connection, mine, ct);
@@ -152,7 +155,7 @@ public static partial class Notify
         {
             count = asks.Count + offers.Count + reports + listings.Count + (isOperator && RecordWatch.Findings > 0 ? 1 : 0),
             controllers = new { asks, offers, decided, nobody, missing, pages },
-            reports = new { count = reports, isOperator },
+            reports = new { count = reports, danger, isOperator },
             record = isOperator ? RecordWatch.Findings : 0,
             takedowns,
             listings

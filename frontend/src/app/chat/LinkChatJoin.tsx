@@ -30,6 +30,7 @@ import {
   createLinkPerson, linkChats, loadLinkChat, loadLinkMessages, personFor, portalOf, type HeldPerson, type LinkChat, type LinkChatDetail
 } from '../links/linkPerson';
 import type { SeatView } from '../seats/seatContext';
+import { RuleWay } from './RuleWay';
 import { SeatChatBody } from './SeatChatView';
 import { loadSeatChats } from '../seats/seatChat';
 import { WorkspaceError } from '../core/session';
@@ -74,7 +75,7 @@ function IntroduceToChat({ chat, under, onJoined }: {
         <span>{t('chat.link.surname')}</span>
         <input value={surname} maxLength={100} autoComplete="family-name" data-introduce-surname="" onChange={(e) => setSurname(e.target.value)} />
       </label>
-      {failed !== null && <p className="wk-error">{failed}</p>}
+      {failed !== null && <p className="wk-error">{failed}<RuleWay text={failed} /></p>}
       <div className="wk-actions">
         <button type="submit" className="wk-btn" data-introduce-go="" disabled={busy || given.trim() === '' || surname.trim() === ''}>
           {busy ? t('chat.link.joining') : t('chat.link.joinChat')}

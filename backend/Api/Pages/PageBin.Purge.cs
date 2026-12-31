@@ -148,6 +148,8 @@ public static partial class PageBin
                 return false;
             }
 
+            /* A file of another page whose last place was a part for a group here stays with this group (0170). */
+            var stood = await PageFiles.StandingAsync(connection, tx, [id], ct);
             if (!wasKept) await MenusLetGoAsync(connection, tx, id, path, now, ct);
 
             await using (var cmd = new SqlCommand($"""
@@ -226,6 +228,8 @@ public static partial class PageBin
                 await reader.NextResultAsync(ct);
                 while (await reader.ReadAsync(ct)) files.Add(reader.GetGuid(0));
             }
+            await PageFiles.TidyAsync(connection, tx, ct);
+            await PageFiles.RememberAsync(connection, tx, stood, ct);
             await tx.CommitAsync(ct);
         }
 

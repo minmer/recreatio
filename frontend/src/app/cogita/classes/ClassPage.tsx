@@ -41,6 +41,7 @@ import { PasswordInput } from '../../ui/PasswordInput';
 import { usePageBase } from '../pageBase';
 import { BaseNextStep } from '../learnNext/BaseNextStep';
 import { loadSessions, type SessionRow } from '../live';
+import { LegalLinks } from '../../agreement/LegalLinks';
 import { bareGuestName, classAim, consentOf, classIdOf, classWorldEmpty, keyboardInset, withoutNamedBase } from './classModel';
 import { classOnly, classViewOf } from './subWorld';
 import { classOfPage, forgetClasses, forgetJoined, joinedJust, markClassHere, markJoined } from './classes';
@@ -355,10 +356,13 @@ function WayCard({ icon, title, says, onPick, best = false, badge, way }: { icon
 function Consent({ checked, onChange, name, link, missing: lacking = false }: { checked: boolean; onChange: (yes: boolean) => void; name: string; link: HeldClassLink; missing?: boolean }) {
   const t = useT();
   return (
-    <label className={lacking ? 'wk-check cl-consent is-missing' : 'wk-check cl-consent'}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={lacking} data-class-consent="" />
-      <span>{t(`cogitaClass.join.${consentOf(link.info.learns)}`, { name })}</span>
-    </label>
+    <>
+      <label className={lacking ? 'wk-check cl-consent is-missing' : 'wk-check cl-consent'}>
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={lacking} data-class-consent="" />
+        <span>{t(`cogitaClass.join.${consentOf(link.info.learns)}`, { name })}</span>
+      </label>
+      <LegalLinks />
+    </>
   );
 }
 

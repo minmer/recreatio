@@ -794,6 +794,8 @@ public static partial class Cogita
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;
         }
+        /* 0170 — reading is enough to report something, but the report is a text to whoever writes here. */
+        await ContactRules.GuardAsync(connection, caller.AccountId, area.Value, ctx.RequestAborted);
         await StoreReportAsync(ctx, connection, id, area.Value, body);
     }
 

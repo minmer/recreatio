@@ -252,8 +252,9 @@ public static class AiMcpConnections
         byte[] privateSealed;
         string client;
         await using (var cmd = new SqlCommand("""
-            SELECT id, account_id, expires_at, private_sealed, client_name FROM app.ai_mcp_connection
-            WHERE token_sha256 = @hash AND claimed_at IS NOT NULL AND expires_at > SYSDATETIMEOFFSET();
+            SELECT c.id, c.account_id, c.expires_at, c.private_sealed, c.client_name FROM app.ai_mcp_connection c
+            JOIN app.account o ON o.id = c.account_id AND o.disabled_at IS NULL
+            WHERE c.token_sha256 = @hash AND c.claimed_at IS NOT NULL AND c.expires_at > SYSDATETIMEOFFSET();
             """, connection))
         {
             cmd.Parameters.Add("@hash", System.Data.SqlDbType.VarBinary, 32).Value = Token.HashSecret(secret);

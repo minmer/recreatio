@@ -59,6 +59,8 @@ public static partial class Chat
         MapLinkPersons(app);
         /* 0105 — eine Rozmowa löschen (für alle). */
         MapRemove(app);
+        /* 0170 — "no new conversation with this person" (Chat.Rules.cs; the check itself: ContactRules.cs). */
+        MapRules(app);
         app.MapGet("/workspace/chats", ListAsync);
         app.MapGet("/workspace/chats/latest", LatestAsync);
         app.MapPost("/workspace/chats", CreateAsync);

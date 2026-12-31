@@ -97,7 +97,7 @@ public sealed partial class AiMcpTools
                 name = reader.IsDBNull(2) ? "" : reader.GetString(2);
             }
             if (areas.Any(a => a.Id == area)) continue;
-            if (await Area.MayAsync(connection, creator, area, Capability.Admin, ct)) areas.Add(new PageArea(area, name));
+            if (await AiAccess.MakerMayAsync(connection, creator, area, ct)) areas.Add(new PageArea(area, name));
         }
         if (areas.Count == 0)
             throw new McpException(ctx.Items[AiMcpConnections.ConnectionKey] is AiMcpConnections.Opened

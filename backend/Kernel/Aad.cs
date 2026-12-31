@@ -549,7 +549,12 @@ public enum Field
     /// </summary>
     ReviewKey,
     ReviewNote,
-    ReviewPart
+    ReviewPart,
+
+    /// <summary>
+    /// 0170 — how I call somebody in my list "No new conversations", under the key of my own person. Only the browser seals and opens it.
+    /// </summary>
+    ContactRuleLabel
 }
 
 /// <summary>
@@ -775,6 +780,7 @@ public readonly record struct Aad
         Field.ReviewKey               => "review_key",
         Field.ReviewNote              => "review_note",
         Field.ReviewPart              => "review_part",
+        Field.ContactRuleLabel        => "contact_rule",
         _ => throw new ArgumentOutOfRangeException(nameof(f))
     };
 }

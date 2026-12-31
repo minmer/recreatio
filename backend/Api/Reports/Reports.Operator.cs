@@ -25,7 +25,9 @@ public static partial class Reports
             LEFT JOIN app.data_controller_version v ON v.controller_id = d.id AND v.version = d.current_version
             LEFT JOIN app.takedown t ON t.item_kind = r.item_kind AND t.item_id = r.item_id
                  AND ((t.item_at IS NULL AND r.item_at IS NULL) OR t.item_at = r.item_at)
-            ORDER BY CASE WHEN r.state IN (N'received', N'objected') THEN 0 WHEN r.state = N'blocked' THEN 1 ELSE 2 END, r.received_at DESC;
+            /* 0170 — what is open and says that a child may be in danger comes first, as the terms of use promise. */
+            ORDER BY CASE WHEN r.state IN (N'received', N'objected') THEN CASE WHEN r.reason = N'danger' THEN 0 ELSE 1 END WHEN r.state = N'blocked' THEN 2 ELSE 3 END,
+                     r.received_at DESC;
             """, connection))
         {
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
@@ -120,6 +122,82 @@ public static partial class Reports
 
     public sealed record DecideRequest(string? Action, string? Secret, string? ReasonCode, LedgerStep? Entry);
 
+    /// <summary>One signed step as it came, readable and of now; what it is about the caller says (<see cref="AppendAsync"/>).</summary>
+    private sealed record Step(Guid EntryId, long Sequence, byte[] Previous, DateTimeOffset SignedAt, byte[] Signature);
+
+    private static (Step? Step, string? Error) ReadStep(LedgerStep? entry, DateTimeOffset now)
+    {
+        byte[] signature, previous;
+        try { signature = Base64Url.Decode(entry?.Signature ?? ""); previous = Crypto.FromHex(entry?.PreviousHash ?? ""); }
+        catch (Exception e) when (e is FormatException or ArgumentException) { return (null, "Nieczytelna decyzja."); }
+        if (entry is null || !Guid.TryParse(entry.EntryId, out var entryId) || signature.Length is 0 or > 1024 || previous.Length != 32)
+            return (null, "Brakuje podpisanego wpisu do łańcucha.");
+        var signedAt = DateTimeOffset.FromUnixTimeSeconds(entry.SignedAt);
+        return (signedAt - now).Duration() > Area.ClockSlack
+            ? (null, "Czas podpisu się nie zgadza — sprawdź zegar urządzenia.")
+            : (new Step(entryId, entry.Sequence, previous, signedAt, signature), null);
+    }
+
+    /// <summary>
+    /// DIE KETTE: dieses Glied muss das nächste sein, am Hash des letzten hängen und vom Betreiber unterschrieben sein — über genau diese
+    /// Sache und diese Entscheidung. <c>null</c>: es steht darin.
+    /// </summary>
+    private static async Task<(int Status, string Error)?> AppendAsync(SqlConnection connection, SqlTransaction tx, Guid operatorRole, Step given,
+        Guid report, string kind, Guid item, DateTimeOffset? at, string action, DateTimeOffset now, CancellationToken ct)
+    {
+        var (sequence, head) = await HeadValuesAsync(connection, tx, ct, lockIt: true);
+        if (given.Sequence != sequence + 1 || !CryptographicOperations.FixedTimeEquals(given.Previous, head))
+            return (StatusCodes.Status409Conflict, "Łańcuch się przesunął — odśwież i podpisz jeszcze raz.");
+
+        var step = new TakedownEntryRecord
+        {
+            Sequence = given.Sequence, PreviousHash = given.Previous, EntryId = given.EntryId, ReportId = report,
+            ItemKind = kind, ItemId = item, ItemAt = at, Action = action, SignerRoleId = operatorRole, SignedUtc = given.SignedAt
+        };
+
+        byte[]? spki;
+        await using (var cmd = new SqlCommand("SELECT sign_public_key FROM app.role WHERE id = @id AND revoked_at IS NULL;", connection, tx))
+        {
+            cmd.Parameters.AddWithValue("@id", operatorRole);
+            spki = await cmd.ExecuteScalarAsync(ct) as byte[];
+        }
+        var valid = false;
+        if (spki is not null)
+        {
+            try
+            {
+                using var rsa = RSA.Create();
+                rsa.ImportSubjectPublicKeyInfo(spki, out _);
+                valid = step.Verify(rsa, given.Signature);
+            }
+            catch (CryptographicException) { valid = false; }
+        }
+        if (!valid) return (StatusCodes.Status403Forbidden, "Podpis wpisu do łańcucha się nie zgadza.");
+
+        await using (var cmd = new SqlCommand("""
+            INSERT INTO app.takedown_ledger (sequence, entry_id, previous_hash, entry_hash, report_id, item_kind, item_id, item_at,
+                action, signer_role_id, signed_at, signature, recorded_at)
+            VALUES (@seq, @entry, @prev, @hash, @report, @kind, @item, @at, @action, @signer, @signedAt, @sig, @now);
+            """, connection, tx))
+        {
+            cmd.Parameters.AddWithValue("@seq", step.Sequence);
+            cmd.Parameters.AddWithValue("@entry", step.EntryId);
+            cmd.Parameters.AddWithValue("@prev", step.PreviousHash);
+            cmd.Parameters.AddWithValue("@hash", step.EntryHash());
+            cmd.Parameters.AddWithValue("@report", report);
+            cmd.Parameters.AddWithValue("@kind", kind);
+            cmd.Parameters.AddWithValue("@item", item);
+            cmd.Parameters.AddWithValue("@at", at is null ? DBNull.Value : at.Value);
+            cmd.Parameters.AddWithValue("@action", action);
+            cmd.Parameters.AddWithValue("@signer", operatorRole);
+            cmd.Parameters.AddWithValue("@signedAt", given.SignedAt);
+            cmd.Parameters.AddWithValue("@sig", given.Signature);
+            cmd.Parameters.AddWithValue("@now", now);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+        return null;
+    }
+
     private sealed record Case(Guid Id, string Kind, Guid Item, DateTimeOffset? At, string State, byte[] Decision);
 
     /// <summary>
@@ -145,31 +223,16 @@ public static partial class Reports
             return;
         }
 
-        byte[] secret, signature, previous;
-        try
-        {
-            secret = Base64Url.Decode(body.Secret ?? "");
-            signature = Base64Url.Decode(body.Entry?.Signature ?? "");
-            previous = Crypto.FromHex(body.Entry?.PreviousHash ?? "");
-        }
+        byte[] secret;
+        try { secret = Base64Url.Decode(body.Secret ?? ""); }
         catch (Exception e) when (e is FormatException or ArgumentException)
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelna decyzja.");
             return;
         }
-        if (body.Entry is null || !Guid.TryParse(body.Entry.EntryId, out var entryId) || signature.Length is 0 or > 1024 || previous.Length != 32)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Brakuje podpisanego wpisu do łańcucha.");
-            return;
-        }
-
         var now = DateTimeOffset.UtcNow;
-        var signedAt = DateTimeOffset.FromUnixTimeSeconds(body.Entry.SignedAt);
-        if ((signedAt - now).Duration() > Area.ClockSlack)
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Czas podpisu się nie zgadza — sprawdź zegar urządzenia.");
-            return;
-        }
+        var (step, unreadable) = ReadStep(body.Entry, now);
+        if (step is null) { await Fail(ctx, StatusCodes.Status400BadRequest, unreadable!); return; }
 
         var files = new List<string>();
         string state;
@@ -227,6 +290,7 @@ public static partial class Reports
 
             string? refuse = action switch
             {
+                not "reject" when IsHuman(found.Kind) => "Osoby nie da się tu zablokować ani usunąć. Zgłoszenie można tylko zamknąć.",
                 "block" when found.State is not ("received" or "restored") => "To zgłoszenie jest już rozpatrzone.",
                 "restore" when found.State is not ("blocked" or "objected") => "Przywrócić można tylko to, co jest zablokowane.",
                 "delete" when found.State is not ("blocked" or "objected") => "Usunąć na zawsze można dopiero to, co jest zablokowane.",
@@ -237,60 +301,10 @@ public static partial class Reports
             };
             if (refuse is not null) { await Fail(ctx, StatusCodes.Status409Conflict, refuse); return; }
 
-            /* DIE KETTE: dieses Glied muss das nächste sein, am Hash des letzten hängen und vom Betreiber unterschrieben sein. */
-            var (sequence, head) = await HeadValuesAsync(connection, tx, ctx.RequestAborted, lockIt: true);
-            if (body.Entry.Sequence != sequence + 1 || !CryptographicOperations.FixedTimeEquals(previous, head))
+            if (await AppendAsync(connection, tx, operatorRole.Value, step, found.Id, found.Kind, found.Item, found.At, action, now, ctx.RequestAborted) is { } no)
             {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Łańcuch się przesunął — odśwież i podpisz jeszcze raz.");
+                await Fail(ctx, no.Status, no.Error);
                 return;
-            }
-
-            var step = new TakedownEntryRecord
-            {
-                Sequence = body.Entry.Sequence, PreviousHash = previous, EntryId = entryId, ReportId = found.Id,
-                ItemKind = found.Kind, ItemId = found.Item, ItemAt = found.At, Action = action,
-                SignerRoleId = operatorRole.Value, SignedUtc = signedAt
-            };
-
-            byte[]? spki;
-            await using (var cmd = new SqlCommand("SELECT sign_public_key FROM app.role WHERE id = @id AND revoked_at IS NULL;", connection, tx))
-            {
-                cmd.Parameters.AddWithValue("@id", operatorRole.Value);
-                spki = await cmd.ExecuteScalarAsync(ctx.RequestAborted) as byte[];
-            }
-            var valid = false;
-            if (spki is not null)
-            {
-                try
-                {
-                    using var rsa = RSA.Create();
-                    rsa.ImportSubjectPublicKeyInfo(spki, out _);
-                    valid = step.Verify(rsa, signature);
-                }
-                catch (CryptographicException) { valid = false; }
-            }
-            if (!valid) { await Fail(ctx, StatusCodes.Status403Forbidden, "Podpis wpisu do łańcucha się nie zgadza."); return; }
-
-            await using (var cmd = new SqlCommand("""
-                INSERT INTO app.takedown_ledger (sequence, entry_id, previous_hash, entry_hash, report_id, item_kind, item_id, item_at,
-                    action, signer_role_id, signed_at, signature, recorded_at)
-                VALUES (@seq, @entry, @prev, @hash, @report, @kind, @item, @at, @action, @signer, @signedAt, @sig, @now);
-                """, connection, tx))
-            {
-                cmd.Parameters.AddWithValue("@seq", step.Sequence);
-                cmd.Parameters.AddWithValue("@entry", entryId);
-                cmd.Parameters.AddWithValue("@prev", previous);
-                cmd.Parameters.AddWithValue("@hash", step.EntryHash());
-                cmd.Parameters.AddWithValue("@report", found.Id);
-                cmd.Parameters.AddWithValue("@kind", found.Kind);
-                cmd.Parameters.AddWithValue("@item", found.Item);
-                cmd.Parameters.AddWithValue("@at", found.At is null ? DBNull.Value : found.At.Value);
-                cmd.Parameters.AddWithValue("@action", action);
-                cmd.Parameters.AddWithValue("@signer", operatorRole.Value);
-                cmd.Parameters.AddWithValue("@signedAt", signedAt);
-                cmd.Parameters.AddWithValue("@sig", signature);
-                cmd.Parameters.AddWithValue("@now", now);
-                await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
             }
 
             /* Und erst jetzt, in derselben Transaktion, die Wirkung. */
