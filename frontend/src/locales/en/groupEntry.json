@@ -27,12 +27,11 @@
       "one": "Among them is one more person from the group.",
       "other": "Among them are {count} more people from the group."
     },
-    "alsoInside": "Among them are other people from the group.",
     "moreOutside": {
       "one": "Among them is one person from outside this group.",
       "other": "Among them are {count} people from outside this group."
     },
-    "alsoOutside": "Among them are people from outside this group.",
+    "more": "Others can read it too.",
     "links": {
       "one": "Whoever has the link sees it too.",
       "other": "Whoever has one of {count} links sees it too."

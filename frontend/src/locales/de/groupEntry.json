@@ -27,12 +27,11 @@
       "one": "Darunter ist noch eine Person aus der Gruppe.",
       "other": "Darunter sind noch {count} Personen aus der Gruppe."
     },
-    "alsoInside": "Darunter sind auch andere aus der Gruppe.",
     "moreOutside": {
       "one": "Darunter ist eine Person, die nicht zu dieser Gruppe gehört.",
       "other": "Darunter sind {count} Personen, die nicht zu dieser Gruppe gehören."
     },
-    "alsoOutside": "Darunter sind auch Personen, die nicht zu dieser Gruppe gehören.",
+    "more": "Noch andere können es lesen.",
     "links": {
       "one": "Wer den Link hat, sieht es auch.",
       "other": "Wer einen von {count} Links hat, sieht es auch."

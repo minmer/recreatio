@@ -20,8 +20,8 @@ namespace Api;
 /// </para>
 /// <code>
 ///   administrators  leads the group
-///   leaders         sees what is meant for whoever leads the group
-///   members         reads the group
+///   leaders         adds and changes things in the group: whoever leads it with others, or helps
+///   members         reads the group, or came to more only through a role that one gets by entering
 ///   others          reads this part, but does not read the group: always said, never hidden
 ///   links           not people but doors: links nobody has to answer anything for
 ///   everybody       the group is open to everybody
@@ -29,8 +29,16 @@ namespace Api;
 /// </code>
 ///
 /// <para>
+/// <b>Leading comes from a right in the group itself</b>, never from being able to read the part of the leaders: else a mistake in the rights
+/// of that part would turn everybody who takes part into a leader, and nobody would be told. And what one gets by entering does not make a
+/// leader (<see cref="EntryRoles"/>): gets that role into the hands of more, they are named as people of the group who read there too.
+/// </para>
+///
+/// <para>
 /// <b>Who gets it.</b> Whoever reads the group, whoever holds a valid link to it, whoever has a personal link of it. At the bare address only
-/// if the group takes requests, and then without its name and without a number. Everybody else gets the 404 of a group that does not exist.
+/// if the group takes requests, and then without its name, without a number, and of each part only whether somebody more reads it than the
+/// sentence says. Who answers for the data is told to them too: the page has to say it before somebody writes the first answer. Everybody else
+/// gets the 404 of a group that does not exist.
 /// </para>
 /// </summary>
 public static partial class Entry
@@ -42,24 +50,41 @@ public static partial class Entry
     }
 
     /// <summary>
-    /// The work tables: <c>#up</c> holds, for each group and part, every role that opens it — the ones named directly and everybody above them
-    /// — with the mark <c>a</c> for whoever leads the group itself. <c>#place</c> holds the personal links that read there. Both only grow and
-    /// never hold a row twice, so a ring of roles ends.
-    /// <c>v</c> and <c>w</c> are the same two marks for personal links, by the rule of the view <c>app.access_role_area</c>. The view itself is
-    /// not asked: it walks through every personal link there is, and through each way to a role once more.
+    /// SQL: the roles one gets by entering the group — the ones its newest description gives (<c>@e0</c> …), and each role that itself only
+    /// reads the group. The second also holds for a group that has no description yet, and for whoever entered by an earlier one. A person or
+    /// an account is never such a role: whoever was given the right to read themselves and leads through a role does lead.
     /// </summary>
-    private static string Work(string areas) => $"""
+    private static string EntryRoles(int given) => $"""
+        SELECT r.id FROM app.role r
+         WHERE r.id IN ({string.Join(", ", Enumerable.Range(0, given).Select(i => $"@e{i}").Prepend("NULL"))})
+            OR (r.kind NOT IN (N'account', N'person')
+                AND EXISTS (SELECT 1 FROM app.certificate c WHERE c.subject_role_id = r.id AND c.scope_kind = N'area' AND c.scope_id = @a0
+                               AND c.capability = N'read' AND c.revoked_at IS NULL AND c.expires_at > @now)
+                AND NOT EXISTS (SELECT 1 FROM app.certificate c WHERE c.subject_role_id = r.id AND c.scope_kind = N'area' AND c.scope_id = @a0
+                               AND c.capability IN (N'write', N'admin') AND c.revoked_at IS NULL AND c.expires_at > @now))
+        """;
+
+    /// <summary>
+    /// The work tables: <c>#up</c> holds, for each group and part, every role that opens it — the ones named directly and everybody above them.
+    /// Two more marks belong to the group itself: <c>a</c> for whoever is an administrator, <c>l</c> for whoever may change something there.
+    /// These two never walk through a role one gets by entering. <c>#place</c> holds the personal links that read there. All only grow and never
+    /// hold a row twice, so a ring of roles ends.
+    /// <c>v</c>, <c>w</c> and <c>x</c> are the same three marks for personal links, by the rule of the view <c>app.access_role_area</c>. The view
+    /// itself is not asked: it walks through every personal link there is, and through each way to a role once more.
+    /// </summary>
+    private static string Work(string areas, int given) => $"""
         SET NOCOUNT ON;
+        CREATE TABLE #entry (role_id uniqueidentifier NOT NULL PRIMARY KEY);
+        INSERT INTO #entry (role_id) {EntryRoles(given)};
         CREATE TABLE #up (area_id uniqueidentifier NOT NULL, mark nchar(1) NOT NULL, role_id uniqueidentifier NOT NULL, PRIMARY KEY (area_id, mark, role_id));
         INSERT INTO #up (area_id, mark, role_id) SELECT DISTINCT x.area_id, N'r', x.role_id FROM ({DirectReaders(areas)}) x;
         INSERT INTO #up (area_id, mark, role_id)
-        SELECT DISTINCT c.scope_id, N'a', c.subject_role_id
-          FROM app.certificate c JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
-         WHERE c.scope_kind = N'area' AND c.scope_id = @a0 AND c.capability = N'admin' AND c.revoked_at IS NULL AND c.expires_at > @now;
-        INSERT INTO #up (area_id, mark, role_id)
         SELECT DISTINCT c.scope_id, m.mark, c.subject_role_id
           FROM app.certificate c JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
-          JOIN (VALUES (N'v'), (N'w')) m (mark) ON m.mark = N'v' OR (c.scope_id = @a0 AND c.capability = N'admin')
+          JOIN (VALUES (N'v'), (N'a'), (N'w'), (N'l'), (N'x')) m (mark)
+            ON m.mark = N'v'
+            OR (c.scope_id = @a0 AND c.capability IN (N'admin', CASE WHEN m.mark IN (N'l', N'x') THEN N'write' ELSE N'admin' END)
+                AND c.subject_role_id NOT IN (SELECT role_id FROM #entry))
          WHERE c.scope_kind = N'area' AND c.scope_id IN ({areas}) AND c.capability IN (N'read', N'write', N'admin')
            AND c.revoked_at IS NULL AND c.expires_at > @now;
         WHILE 1 = 1
@@ -67,16 +92,17 @@ public static partial class Entry
             INSERT INTO #up (area_id, mark, role_id)
             SELECT DISTINCT u.area_id, u.mark, e.from_role_id
               FROM #up u
-              JOIN app.role_edge e ON e.to_role_id = u.role_id AND e.edge_kind = N'holds' AND e.revoked_at IS NULL AND (u.mark IN (N'v', N'w') OR {RoleEdges.Live("e")})
+              JOIN app.role_edge e ON e.to_role_id = u.role_id AND e.edge_kind = N'holds' AND e.revoked_at IS NULL AND (u.mark IN (N'v', N'w', N'x') OR {RoleEdges.Live("e")})
               JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
-             WHERE NOT EXISTS (SELECT 1 FROM #up h WHERE h.area_id = u.area_id AND h.mark = u.mark AND h.role_id = e.from_role_id);
+             WHERE NOT EXISTS (SELECT 1 FROM #up h WHERE h.area_id = u.area_id AND h.mark = u.mark AND h.role_id = e.from_role_id)
+               AND (u.mark IN (N'r', N'v') OR e.from_role_id NOT IN (SELECT role_id FROM #entry));
             IF @@ROWCOUNT = 0 BREAK;
         END
 
         CREATE TABLE #place (area_id uniqueidentifier NOT NULL, mark nchar(1) NOT NULL, access_id uniqueidentifier NOT NULL, PRIMARY KEY (area_id, mark, access_id));
         INSERT INTO #place (area_id, mark, access_id)
         SELECT x.area_id, x.mark, x.access_id
-          FROM (SELECT u.area_id, CASE WHEN u.mark IN (N'a', N'w') THEN N'a' ELSE N'r' END AS mark, ar.access_id
+          FROM (SELECT u.area_id, CASE WHEN u.mark IN (N'a', N'w') THEN N'a' WHEN u.mark IN (N'l', N'x') THEN N'l' ELSE N'r' END AS mark, ar.access_id
                   FROM app.access_role ar JOIN #up u ON u.role_id = ar.role_id
                  WHERE ar.module_id IS NULL
                     OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = ar.access_id AND g.part_id = ar.module_id
@@ -104,7 +130,7 @@ public static partial class Entry
         END
 
         /* The people among them: an account, or a person no account holds. */
-        SELECT u.area_id, u.mark, u.role_id FROM #up u JOIN app.role r ON r.id = u.role_id WHERE u.mark IN (N'r', N'a') AND {Human("r")};
+        SELECT u.area_id, u.mark, u.role_id FROM #up u JOIN app.role r ON r.id = u.role_id WHERE u.mark IN (N'r', N'a', N'l') AND {Human("r")};
         SELECT p.area_id, p.mark, p.access_id FROM #place p;
         SELECT h.access_id, h.role_id FROM #hold h JOIN app.role r ON r.id = h.role_id WHERE {Human("r")};
 
@@ -119,7 +145,7 @@ public static partial class Entry
                CASE WHEN EXISTS (SELECT 1 FROM app.ai_access x WHERE x.area_id = a.id AND x.key_wrapped IS NOT NULL AND x.expires_at > @now) THEN 1 ELSE 0 END
           FROM app.area a WHERE a.id IN ({areas});
 
-        DROP TABLE #hold; DROP TABLE #place; DROP TABLE #up;
+        DROP TABLE #hold; DROP TABLE #place; DROP TABLE #up; DROP TABLE #entry;
         """;
 
     /// <summary>SQL: this role stands for one human being — an account, or a person that no account holds (somebody entered by the office).</summary>
@@ -134,20 +160,22 @@ public static partial class Entry
         SqlConnection connection, Guid group, IReadOnlyList<PartRow> parts, DateTimeOffset now, CancellationToken ct, SqlTransaction? tx = null)
     {
         var areas = parts.Select(p => p.AreaId).Prepend(group).ToList();
-        await using var cmd = new SqlCommand(Work(string.Join(", ", areas.Select((_, i) => $"@a{i}"))), connection, tx) { CommandTimeout = 60 };
+        var given = (await NewestAsync(connection, group, ct, tx))?.Roles ?? [];
+        await using var cmd = new SqlCommand(Work(string.Join(", ", areas.Select((_, i) => $"@a{i}")), given.Count), connection, tx) { CommandTimeout = 60 };
         for (var i = 0; i < areas.Count; i++) cmd.Parameters.AddWithValue($"@a{i}", areas[i]);
+        for (var i = 0; i < given.Count; i++) cmd.Parameters.AddWithValue($"@e{i}", given[i]);
         cmd.Parameters.AddWithValue("@now", now);
 
-        var up = new List<(Guid Area, bool Admin, Guid Who)>();
-        var places = new List<(Guid Area, bool Admin, Guid Access)>();
+        var up = new List<(Guid Area, char Mark, Guid Who)>();
+        var places = new List<(Guid Area, char Mark, Guid Access)>();
         var holders = new List<(Guid Access, Guid Who)>();
         var links = new Dictionary<Guid, int>();
         var flags = new Dictionary<Guid, (bool Everybody, bool Ai)>();
         await using (var reader = await cmd.ExecuteReaderAsync(ct))
         {
-            while (await reader.ReadAsync(ct)) up.Add((reader.GetGuid(0), reader.GetString(1) == "a", reader.GetGuid(2)));
+            while (await reader.ReadAsync(ct)) up.Add((reader.GetGuid(0), reader.GetString(1)[0], reader.GetGuid(2)));
             await reader.NextResultAsync(ct);
-            while (await reader.ReadAsync(ct)) places.Add((reader.GetGuid(0), reader.GetString(1) == "a", reader.GetGuid(2)));
+            while (await reader.ReadAsync(ct)) places.Add((reader.GetGuid(0), reader.GetString(1)[0], reader.GetGuid(2)));
             await reader.NextResultAsync(ct);
             while (await reader.ReadAsync(ct)) holders.Add((reader.GetGuid(0), reader.GetGuid(1)));
             await reader.NextResultAsync(ct);
@@ -161,21 +189,19 @@ public static partial class Entry
         foreach (var place in places)
         {
             var humans = owner[place.Access].DefaultIfEmpty(place.Access);
-            up.AddRange(humans.Select(who => (place.Area, place.Admin, who)));
+            up.AddRange(humans.Select(who => (place.Area, place.Mark, who)));
         }
 
-        var leadersPart = parts.FirstOrDefault(p => p.Part == Leaders)?.AreaId;
-        var admins = up.Where(u => u.Admin && u.Area == group).Select(u => u.Who).ToHashSet();
-        var leads = up.Where(u => !u.Admin && u.Area == leadersPart).Select(u => u.Who).ToHashSet();
-        var reads = up.Where(u => !u.Admin && u.Area == group).Select(u => u.Who).ToHashSet();
+        HashSet<Guid> Of(Guid area, char mark) => up.Where(u => u.Mark == mark && u.Area == area).Select(u => u.Who).ToHashSet();
+        var (admins, leads, reads) = (Of(group, 'a'), Of(group, 'l'), Of(group, 'r'));
 
         return areas.Select(area =>
         {
             int administrators = 0, leaders = 0, members = 0, others = 0;
-            foreach (var who in up.Where(u => !u.Admin && u.Area == area).Select(u => u.Who).Distinct())
+            foreach (var who in Of(area, 'r'))
             {
                 if (admins.Contains(who)) administrators++;
-                else if (leads.Contains(who) && reads.Contains(who)) leaders++;
+                else if (leads.Contains(who)) leaders++;
                 else if (reads.Contains(who)) members++;
                 else others++;
             }
@@ -185,22 +211,20 @@ public static partial class Entry
     }
 
     /// <summary>
-    /// For the browser: the group is <c>group</c>, a part is named by its key and never by its id. Without <paramref name="numbers"/> it only
-    /// says that there is somebody the text must name.
+    /// For the browser: the group is <c>group</c>, a part is named by its key and never by its id. Without <paramref name="numbers"/> it is
+    /// only <c>more</c>: somebody reads it whom the sentence does not name — a person, a link, everybody or an assistant, but not which.
     /// </summary>
     private static object PlacesJson(IReadOnlyList<Seen> seen, IReadOnlyDictionary<Guid, string> keys, bool numbers) =>
-        seen.Select((s, i) => new
+        seen.Select((s, i) =>
         {
-            key = i == 0 ? "group" : keys.GetValueOrDefault(s.AreaId) ?? "extra",
-            administrators = numbers ? s.Administrators : (int?)null,
-            leaders = numbers ? s.Leaders : (int?)null,
-            members = numbers ? s.Members : (int?)null,
-            others = numbers ? s.Others : (int?)null,
-            links = numbers ? s.Links : (int?)null,
-            outside = s.Others > 0,
-            wide = i > 0 && (s.Members > 0 || (s.Leaders > 0 && keys.GetValueOrDefault(s.AreaId) == Person)),
-            everybody = s.Everybody,
-            ai = s.Ai
+            var key = i == 0 ? "group" : keys.GetValueOrDefault(s.AreaId) ?? "extra";
+            var outside = s.Others > 0;
+            /* A part of its own is meant for some people of the group: that they read it is what its sentence says. */
+            var wide = key == Person ? s.Members + s.Leaders > 0 : key == Leaders && s.Members > 0;
+            var more = outside || wide || s.Links > 0 || s.Everybody || s.Ai;
+            return numbers
+                ? new { key, more, administrators = s.Administrators, leaders = s.Leaders, members = s.Members, others = s.Others, links = s.Links, outside, wide, everybody = s.Everybody, ai = s.Ai }
+                : (object)new { key, more };
         }).ToList();
 
     /* -- The endpoints ------------------------------------------------------ */

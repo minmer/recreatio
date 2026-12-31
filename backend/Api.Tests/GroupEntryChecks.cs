@@ -335,9 +335,11 @@ internal static class GroupEntryChecks
             await PublishingAsync(w);
             await WhoIsToldAsync(w);
             await OddOnesAsync();
+            await WideAsync();
             await AtRandomAsync();
             await RefusalsAsync(w);
             await EndingAsync();
+            await TakenBackAsync();
         }
 
         /// <summary>The new service on a database without the step: everything as before, and the new things are not there.</summary>
@@ -425,9 +427,10 @@ internal static class GroupEntryChecks
             var open = await LookAsync(w.Group);
             using (var json = JsonDocument.Parse(open.Body))
             {
-                var place = json.RootElement.GetProperty("places")[0];
                 check(open.Status == 200 && json.RootElement.GetProperty("name").ValueKind == JsonValueKind.Null && !open.Body.Contains("oasis"), "told: at the bare address without the name of the group");
-                check(place.GetProperty("members").ValueKind == JsonValueKind.Null && json.RootElement.GetProperty("roles").ValueKind == JsonValueKind.Null, "told: … without a number, and without the role one would get");
+                check(json.RootElement.GetProperty("places").EnumerateArray().All(p => p.EnumerateObject().Count() == 2) && json.RootElement.GetProperty("roles").ValueKind == JsonValueKind.Null,
+                    "told: … without a number, and without the role one would get");
+                check(open.Body.Contains("Verein Beispiel"), "told: … and who answers for the data, because the page says it before the first answer");
             }
             check((await CallAsync(typeof(Entry), "DraftAsync", [w.Group, new Entry.DraftRequest(Asking: "ask")], stranger)).Status == 404
                   && (await CallAsync(typeof(Entry), "DraftAsync", [w.Group, new Entry.DraftRequest(Asking: "ask")], member)).Status == 404, "asking: nobody else sets it");
@@ -574,14 +577,18 @@ internal static class GroupEntryChecks
             await Shows("an envelope of the intake alone opens every answer", (1, 1, 2, 0), (1, 0, 1, 0), (1, 1, 0, 0));
             await ExecAsync("DELETE FROM app.intake_holder WHERE role_id = @r;", ("@r", member.Person));
 
-            /* A ring of roles ends, and a tie that ran out does not lead on. */
+            /* A ring of roles ends, and a tie that ran out does not lead on. No ring stays behind: other checks walk through all roles. */
             Guid ring1 = await RoleAsync(), ring2 = await RoleAsync();
-            await HoldsAsync(ring1, ring2);
-            await HoldsAsync(ring2, ring1);
-            await HoldsAsync(ring2, w.Team);
             var far = await AccountAsync("far");
-            await HoldsAsync(far.Person, ring1);
-            await Shows("through a ring of roles", (1, 2, 2, 0), (1, 0, 0, 0), (1, 2, 0, 0));
+            try
+            {
+                await HoldsAsync(ring1, ring2);
+                await HoldsAsync(ring2, ring1);
+                await HoldsAsync(ring2, w.Team);
+                await HoldsAsync(far.Person, ring1);
+                await Shows("through a ring of roles", (1, 2, 2, 0), (1, 0, 0, 0), (1, 2, 0, 0));
+            }
+            finally { await ExecAsync("DELETE FROM app.role_edge WHERE from_role_id = @f AND to_role_id = @t;", ("@f", ring2), ("@t", ring1)); }
             await ExecAsync("UPDATE app.role_edge SET expires_at = DATEADD(hour, -1, @now) WHERE from_role_id = @f AND to_role_id = @t;", ("@now", now), ("@f", far.Person), ("@t", ring1));
             await Shows("a tie that ran out", (1, 1, 2, 0), (1, 0, 0, 0), (1, 1, 0, 0));
 
@@ -597,7 +604,7 @@ internal static class GroupEntryChecks
             await Shows("not confirmed yet, it opens nothing", (1, 1, 2, 0), (1, 0, 0, 0), (1, 1, 0, 0));
             await ExecAsync("UPDATE app.access SET verify_hash = NULL WHERE id = @s; INSERT INTO app.access_grant (access_id, area_id, epoch, sealed_blob, created_at) VALUES (@s, @l, 1, @b, @now);",
                 ("@s", seat), ("@l", w.Leaders), ("@b", Blob), ("@now", now));
-            await Shows("a personal link with a key of the leaders' part leads too", (1, 2, 2, 0), (1, 0, 0, 0), (1, 2, 0, 0));
+            await Shows("a personal link with a key of the leaders' part reads there and does not lead", (1, 1, 3, 0), (1, 0, 0, 0), (1, 1, 1, 0));
             await ExecAsync("UPDATE app.access SET revoked_at = @now WHERE id = @s;", ("@now", now), ("@s", seat));
             await Shows("taken back", (1, 1, 2, 0), (1, 0, 0, 0), (1, 1, 0, 0));
 
@@ -617,7 +624,79 @@ internal static class GroupEntryChecks
             check((await SeenAsync(w.Areas)) is [{ Everybody: true }, { Everybody: false }, { Everybody: false }], "who sees: a group whose key was once given to everybody is open to everybody");
         }
 
-        /// <summary>Forty worlds of people, roles, keys and links thrown together; what the service says must be what is counted.</summary>
+        /// <summary>
+        /// PEOPLE WHO TAKE PART COME INTO THE PART OF THE LEADERS — by a right that their role gets there, or because their role is put into the
+        /// one of the helpers. In both ways they are named as people of the group who read there too; nobody becomes a leader by it. And the
+        /// bare address says that there is somebody more, and nothing else.
+        /// </summary>
+        private async Task WideAsync()
+        {
+            async Task Named(string what, World w, Actor who, int part, (int A, int L, int M, int O) there, bool wide)
+            {
+                var seen = await SeenAsync(w.Areas);
+                var here = (seen[part].Administrators, seen[part].Leaders, seen[part].Members, seen[part].Others);
+                check(here == there && seen[0].Administrators == 1 && seen[0].Leaders == 1 && seen[0].Members == 1, $"wide: {what} — {here} there, {seen[0]} in the group");
+                check(seen.SequenceEqual(await CountedAsync(w.Areas)), $"wide: {what} — the same when it is counted from the people down");
+                /* What the browser is told: inside with the numbers, at the bare address only that there is somebody more. */
+                if (who.Account == w.Leader.Account) return;
+                using var inside = JsonDocument.Parse((await LookAsync(w.Group, who)).Body);
+                var place = inside.RootElement.GetProperty("places")[part];
+                check(place.GetProperty("wide").GetBoolean() == wide && place.GetProperty("more").GetBoolean() == wide && place.GetProperty("members").GetInt32() == there.M, $"wide: {what} — said to whoever belongs ({place})");
+                await OutsideAsync(what, w, part, wide);
+            }
+
+            async Task OutsideAsync(string what, World w, int part, bool more)
+            {
+                using var outside = JsonDocument.Parse((await LookAsync(w.Group)).Body);
+                var places = outside.RootElement.GetProperty("places").EnumerateArray().ToList();
+                check(places[part].GetProperty("more").GetBoolean() == more, $"outside: {what} — somebody more: {more} ({places[part]})");
+                check(places.All(p => p.EnumerateObject().Select(x => x.Name).SequenceEqual(["key", "more"])), $"outside: {what} — neither who nor how many ({places[part]})");
+            }
+
+            foreach (var described in new[] { false, true })
+            {
+                var w = await WorldAsync(described ? "wide" : "wide-draft");
+                Actor helper = await AccountAsync(described ? "wh" : "wh-draft"), member = await AccountAsync(described ? "wm" : "wm-draft");
+                await HoldsAsync(helper.Person, w.Team);
+                await HoldsAsync(member.Person, w.Member);
+                if (described)
+                {
+                    check((await PublishAsync(w)).Status == 200, "wide: described");
+                    await CallAsync(typeof(Entry), "DraftAsync", [w.Group, new Entry.DraftRequest(Asking: "ask")], w.Leader);
+                }
+                var (who, when) = (described ? member : w.Leader, described ? "described" : "before the description");
+                await Named($"as it was made, {when}", w, who, 2, (1, 1, 0, 0), wide: false);
+
+                await MemberAsync(w.Member, w.Leaders, "read");
+                await Named($"the role of the members reads the leaders' part, {when}", w, who, 2, (1, 1, 1, 0), wide: true);
+                await ExecAsync("DELETE FROM app.certificate WHERE subject_role_id = @r AND scope_id = @a; DELETE FROM app.key_grant WHERE role_id = @r AND key_ref = @a;", ("@r", w.Member), ("@a", w.Leaders));
+
+                await HoldsAsync(w.Member, w.Team);
+                await Named($"the role of the members holds the one of the helpers, {when}", w, who, 2, (1, 1, 1, 0), wide: true);
+                await HoldsAsync(w.Member, w.Admins);
+                await Named($"… and the one of the administrators, {when}", w, who, 1, (1, 0, 1, 0), wide: true);
+                await ExecAsync("DELETE FROM app.role_edge WHERE from_role_id = @r;", ("@r", w.Member));
+
+                /* In a group from before the role itself may change everything: the description says that one gets it by entering. */
+                if (!described) continue;
+                await CertAsync(w.Member, w.Group, "write");
+                await Named("the role one gets may change everything", w, who, 2, (1, 1, 0, 0), wide: false);
+
+                /* A door into a part, without a number and without its kind. */
+                await LinkAsync(w.Team, RandomNumberGenerator.GetBytes(32), asks: true);
+                await OutsideAsync("a link that asks first", w, 2, more: false);
+                await LinkAsync(w.Team, RandomNumberGenerator.GetBytes(32));
+                await OutsideAsync("a link into the leaders' part", w, 2, more: true);
+                await OutsideAsync("not into the person part", w, 1, more: false);
+                await KeyAsync((await AccountAsync("wo")).Person, w.Person);
+                await OutsideAsync("somebody from outside", w, 1, more: true);
+            }
+        }
+
+        /// <summary>
+        /// Forty worlds of people, roles, keys and links thrown together; what the service says must be what is counted. No rings of roles here,
+        /// and every tie goes again at the end, however it ends: other checks walk through all roles there are.
+        /// </summary>
         private async Task AtRandomAsync()
         {
             var seed = Environment.GetEnvironmentVariable("GROUP_ENTRY_SEED") is { } given ? int.Parse(given) : Random.Shared.Next();
@@ -660,7 +739,11 @@ internal static class GroupEntryChecks
                 Tie(accounts[0], persons[7]);
                 var roles = Enumerable.Range(0, 9).Select(_ => Role("role")).ToList();
                 for (var i = 0; i < 16; i++) Tie(Any(persons), Any(roles));
-                for (var i = 0; i < 9; i++) Tie(Any(roles), Any(roles));
+                for (var i = 0; i < 9; i++)
+                {
+                    int one = dice.Next(roles.Count), other = dice.Next(roles.Count);
+                    Tie(roles[Math.Min(one, other)], roles[Math.Max(one, other)]);
+                }
 
                 List<Guid> subjects = [.. roles, .. roles, .. persons];
                 for (var i = 0; i < 12; i++)
@@ -690,16 +773,29 @@ internal static class GroupEntryChecks
                 }
                 for (var i = 0; i < 4; i++)
                     sql.AppendLine($"INSERT INTO app.invitation (id, role_id, token_sha256, sealed_role_key, created_by_role_id, created_at, expires_at, purpose, asks_at, revoked_at) VALUES (NEWID(), '{Any(roles)}', CRYPT_GEN_RANDOM(32), @b, '{persons[0]}', DATEADD(day, -3, @now), DATEADD(day, {(One(5) ? -1 : 30)}, @now), N'area-link', {(One(3) ? "@now" : "NULL")}, {When(5)});");
+                /* Two of three describe how one enters, once or twice, and give one or two of the roles. */
+                var versions = dice.Next(3);
+                for (var version = 1; version <= versions; version++)
+                {
+                    var doc = Doc([new(areas[1], "person", "person", [roles[0]])], [new(Guid.NewGuid(), "Name", areas[1])], [.. new[] { Any(roles), Any(roles) }.Distinct()]);
+                    sql.AppendLine($"INSERT INTO app.group_entry_version (area_id, version, doc, made_at, made_by_role_id) VALUES ('{areas[0]}', {version}, N'{doc.GetRawText()}', @now, '{persons[0]}');");
+                }
                 sql.AppendLine("COMMIT;");
-                await ExecAsync(sql.ToString(), ("@b", Blob), ("@now", now));
 
-                var seen = await SeenAsync(areas);
-                var counted = await CountedAsync(areas);
-                if (seen.SequenceEqual(counted)) equal++;
-                else Console.WriteLine($"   world {n} (GROUP_ENTRY_SEED={seed}):\n   service {string.Join(" ", seen)}\n   counted {string.Join(" ", counted)}");
+                List<Entry.Seen> seen;
+                try
+                {
+                    await ExecAsync(sql.ToString(), ("@b", Blob), ("@now", now));
+                    seen = await SeenAsync(areas);
+                    var counted = await CountedAsync(areas);
+                    if (seen.SequenceEqual(counted)) equal++;
+                    else Console.WriteLine($"   world {n} (GROUP_ENTRY_SEED={seed}):\n   service {string.Join(" ", seen)}\n   counted {string.Join(" ", counted)}");
+                }
+                finally
+                {
+                    await ExecAsync($"DELETE FROM app.role_edge WHERE from_role_id IN ({string.Join(", ", tied.Select(t => t.Item1).Distinct().Select(id => $"'{id}'"))});");
+                }
                 people += seen.Sum(s => s.People);
-                /* The world goes again: it has rings of roles, which the service never makes, and other checks walk through all roles. */
-                await ExecAsync($"DELETE FROM app.role_edge WHERE from_role_id IN ({string.Join(", ", tied.Select(t => t.Item1).Distinct().Select(id => $"'{id}'"))});");
                 kinds[0] += seen.Sum(s => s.Administrators); kinds[1] += seen.Sum(s => s.Leaders); kinds[2] += seen.Sum(s => s.Members); kinds[3] += seen.Sum(s => s.Others);
             }
             check(equal == Worlds, $"who sees: {Worlds} worlds at random, counted a second time from the people down — {equal} alike (GROUP_ENTRY_SEED={seed})");
@@ -732,35 +828,51 @@ internal static class GroupEntryChecks
             var partRows = await Rows($"SELECT area_id, part, created_at FROM app.group_part WHERE group_id = '{given[0]}'");
             var parts = partRows.OrderBy(p => (string)p[1]! == "person" ? 0 : (string)p[1]! == "leaders" ? 1 : 2).ToList();
             var areas = parts.Select(p => (Guid)p[0]!).Prepend(given[0]).ToList();
-            var leadersPart = parts.Where(p => (string)p[1]! == "leaders").Select(p => (Guid)p[0]!).FirstOrDefault();
 
             var role = (await Rows("SELECT id, kind, revoked_at FROM app.role")).Where(r => r[2] is null).ToDictionary(r => (Guid)r[0]!, r => (string)r[1]!);
             var down = (await Rows("SELECT from_role_id, to_role_id, revoked_at, expires_at FROM app.role_edge WHERE edge_kind = N'holds'"))
                 .Where(e => e[2] is null && !Past(e[3]) && role.ContainsKey((Guid)e[0]!) && role.ContainsKey((Guid)e[1]!)).ToLookup(e => (Guid)e[0]!, e => (Guid)e[1]!);
-            HashSet<Guid> Below(IEnumerable<Guid> from)
+            /* For personal links the rule of their view: a tie counts until it is taken back. */
+            var downSeat = (await Rows("SELECT from_role_id, to_role_id, revoked_at FROM app.role_edge WHERE edge_kind = N'holds'"))
+                .Where(e => e[2] is null && role.ContainsKey((Guid)e[0]!) && role.ContainsKey((Guid)e[1]!)).ToLookup(e => (Guid)e[0]!, e => (Guid)e[1]!);
+            HashSet<Guid> Walk(IEnumerable<Guid> from, ILookup<Guid, Guid> ties, HashSet<Guid> not)
             {
-                var all = new HashSet<Guid>(from.Where(role.ContainsKey));
+                var all = new HashSet<Guid>(from.Where(r => role.ContainsKey(r) && !not.Contains(r)));
                 var next = new Stack<Guid>(all);
-                while (next.TryPop(out var one)) foreach (var held in down[one]) if (all.Add(held)) next.Push(held);
+                while (next.TryPop(out var one)) foreach (var held in ties[one]) if (!not.Contains(held) && all.Add(held)) next.Push(held);
                 return all;
             }
+            HashSet<Guid> Below(IEnumerable<Guid> from) => Walk(from, down, []);
 
             var owned = role.Where(r => r.Value == "account").SelectMany(r => down[r.Key]).ToHashSet();
             var humans = role.Where(r => r.Value == "account" || (r.Value == "person" && !owned.Contains(r.Key))).ToDictionary(r => r.Key, r => Below([r.Key]));
 
             var opens = new HashSet<(Guid Area, Guid Role)>();
-            var leads = new HashSet<Guid>();
+            HashSet<Guid> leads = [], changes = [], reads = [];
             foreach (var x in await Rows("SELECT scope_id, subject_role_id, capability, revoked_at, expires_at FROM app.certificate WHERE scope_kind = N'area'"))
             {
                 if (x[3] is not null || Past(x[4]) || (string)x[2]! is not ("read" or "write" or "admin")) continue;
                 opens.Add(((Guid)x[0]!, (Guid)x[1]!));
-                if ((string)x[2]! == "admin" && (Guid)x[0]! == given[0]) leads.Add((Guid)x[1]!);
+                if ((Guid)x[0]! == given[0]) ((string)x[2]! switch { "admin" => leads, "write" => changes, _ => reads }).Add((Guid)x[1]!);
+            }
+            /* What one gets by entering makes nobody a leader: what the newest description gives, and every role that only reads the group. */
+            var newest = (await Rows($"SELECT version, doc FROM app.group_entry_version WHERE area_id = '{given[0]}'")).OrderBy(v => (int)v[0]!).LastOrDefault();
+            var byEntering = reads.Where(r => role.GetValueOrDefault(r) is not ("account" or "person") && !changes.Contains(r) && !leads.Contains(r)).ToHashSet();
+            if (newest is not null)
+            {
+                using var doc = JsonDocument.Parse((string)newest[1]!);
+                byEntering.UnionWith(doc.RootElement.GetProperty("roles").EnumerateArray().Select(r => Guid.Parse(r.GetString()!)));
+            }
+            (bool Leads, bool Changes) Own(IEnumerable<Guid> from, ILookup<Guid, Guid> ties)
+            {
+                var own = Walk(from, ties, byEntering);
+                return (own.Overlaps(leads), own.Overlaps(changes));
             }
             foreach (var x in await Rows("SELECT key_ref, role_id FROM app.key_grant WHERE key_kind = N'epoch' AND destroyed_at IS NULL")) opens.Add(((Guid)x[0]!, (Guid)x[1]!));
             foreach (var x in await Rows("SELECT area_id, sealed_for_role_id FROM app.intake UNION ALL SELECT area_id, role_id FROM app.intake_holder")) opens.Add(((Guid)x[0]!, (Guid)x[1]!));
 
             /* What each human being can do: with their roles, and with the personal links that are theirs. */
-            var can = humans.ToDictionary(h => h.Key, h => (Areas: areas.Where(a => h.Value.Any(r => opens.Contains((a, r)))).ToHashSet(), Leads: h.Value.Any(leads.Contains)));
+            var can = humans.ToDictionary(h => h.Key, h => (Areas: areas.Where(a => h.Value.Any(r => opens.Contains((a, r)))).ToHashSet(), Can: Own([h.Key], down)));
             var seatRoles = (await Rows("SELECT access_id, role_id FROM app.access_role WHERE module_id IS NULL")).ToLookup(x => (Guid)x[0]!, x => (Guid)x[1]!);
             var seatKeys = (await Rows("SELECT access_id, area_id FROM app.access_grant")).ToLookup(x => (Guid)x[0]!, x => (Guid)x[1]!);
             /* What a personal link may do is said by one view, and every door asks it. Its word counts here too, beside the own walk. */
@@ -772,14 +884,15 @@ internal static class GroupEntryChecks
                 var id = (Guid)x[0]!;
                 var reach = Below(seatRoles[id]);
                 var there = areas.Where(a => seatKeys[id].Contains(a) || seatMay[id].Any(m => m.Item1 == a) || reach.Any(r => opens.Contains((a, r)))).ToHashSet();
+                var (now1, now2) = (Own(seatRoles[id], down), Own(seatRoles[id], downSeat));
                 if (there.Count == 0) continue;
                 var whose = humans.Where(h => seatOf[id].Any(h.Value.Contains)).Select(h => h.Key).ToList();
                 if (whose.Count == 0) whose.Add(id);
                 foreach (var human in whose)
                 {
-                    var had = can.GetValueOrDefault(human, ([], false));
+                    var had = can.GetValueOrDefault(human, ([], default));
                     had.Areas.UnionWith(there);
-                    can[human] = (had.Areas, had.Leads || reach.Any(leads.Contains) || seatMay[id].Contains((given[0], "admin")));
+                    can[human] = (had.Areas, (had.Can.Leads || now1.Leads || now2.Leads, had.Can.Changes || now1.Changes || now2.Changes));
                 }
             }
 
@@ -788,10 +901,9 @@ internal static class GroupEntryChecks
             return areas.Select(a =>
             {
                 var here = can.Values.Where(h => h.Areas.Contains(a)).ToList();
-                bool Reads((HashSet<Guid> Areas, bool Leads) h) => h.Areas.Contains(given[0]);
-                var admins = here.Count(h => h.Leads);
-                var helpers = here.Count(h => !h.Leads && Reads(h) && h.Areas.Contains(leadersPart));
-                var members = here.Count(h => !h.Leads && Reads(h) && !h.Areas.Contains(leadersPart));
+                var admins = here.Count(h => h.Can.Leads);
+                var helpers = here.Count(h => !h.Can.Leads && h.Can.Changes);
+                var members = here.Count(h => h.Can == default && h.Areas.Contains(given[0]));
                 return new Entry.Seen(a, admins, helpers, members, here.Count - admins - helpers - members, links.Count(l => l.Any(r => opens.Contains((a, r)))), false, false);
             }).ToList();
         }
@@ -883,6 +995,74 @@ internal static class GroupEntryChecks
         }
 
         /* -- The end -------------------------------------------------------------------------------------------------------- */
+
+        /// <summary>
+        /// THE STEP IS TAKEN BACK (`Sql/down/0170…`), in a transaction that never ends: one reason to stop, in whichever block, leaves all of it as
+        /// it was; without one, everything of the step is gone and it can run once more.
+        /// </summary>
+        private async Task TakenBackAsync()
+        {
+            var folder = AppContext.BaseDirectory;
+            while (!File.Exists(Path.Combine(folder, "Api", "Sql", "0170_rules_agreements_entry.sql")))
+                folder = Path.GetDirectoryName(folder) ?? throw new InvalidOperationException("Run the checks inside the repository.");
+            string[] Batches(string path) => System.Text.RegularExpressions.Regex.Split(File.ReadAllText(Path.Combine(folder, "Api", "Sql", path)), @"(?m)^GO\s*$").Where(b => b.Trim().Length > 0).ToArray();
+
+            await using var c = await OpenAsync();
+            await using var tx = (SqlTransaction)await c.BeginTransactionAsync();
+            async Task<string> RunAsync(string sql)
+            {
+                await using var cmd = new SqlCommand(sql, c, tx) { CommandTimeout = 120 };
+                cmd.Parameters.AddWithValue("@now", now);
+                try { await cmd.ExecuteNonQueryAsync(); return ""; } catch (SqlException e) { return e.Message; }
+            }
+            async Task<string> ScriptAsync(string path)
+            {
+                var said = "";
+                foreach (var batch in Batches(path))
+                {
+                    await using var cmd = new SqlCommand(batch, c, tx) { CommandTimeout = 120 };
+                    try { await cmd.ExecuteNonQueryAsync(); } catch (SqlException e) { said += e.Message; }
+                }
+                return said;
+            }
+            /* Everything the step made: tables, their columns and indexes, the two lists of words, the column at the links. */
+            async Task<string> StateAsync()
+            {
+                await using var cmd = new SqlCommand("""
+                    SELECT t.name + N'.' + x.name FROM sys.tables t JOIN sys.columns x ON x.object_id = t.object_id
+                     WHERE t.name IN (N'contact_rule', N'pair_area', N'agreement', N'group_entry', N'group_part', N'group_entry_version', N'group_person', N'group_agreement', N'group_cleared', N'page_file_place')
+                        OR (t.name = N'invitation' AND x.name = N'asks_at')
+                    UNION ALL SELECT name FROM sys.indexes WHERE name = N'ix_registration_role'
+                    UNION ALL SELECT name FROM sys.check_constraints WHERE (name = N'ck_report_kind' AND definition LIKE N'%person%') OR (name = N'ck_report_reason' AND definition LIKE N'%danger%')
+                    ORDER BY 1;
+                    """, c, tx);
+                var all = new List<string>();
+                await using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync()) all.Add(reader.GetString(0));
+                return string.Join(" ", all);
+            }
+
+            const string Down = "down/0170_rules_agreements_entry_down.sql";
+            var full = await StateAsync();
+            check(full.Contains("page_file_place.") && full.Contains("ck_report_reason") && full.Contains("invitation.asks_at"), "taken back: the step is there");
+            await RunAsync("DELETE FROM app.contact_rule; DELETE FROM app.group_entry; DELETE FROM app.group_part; DELETE FROM app.report WHERE item_kind IN (N'person', N'seat') OR reason = N'danger';");
+            foreach (var (what, make, undo) in new[]
+                     {
+                         ("a rule between two people", "INSERT INTO app.contact_rule (id, account_id, against_account_id, created_at) SELECT TOP 1 NEWID(), id, NEWID(), @now FROM app.account;", "DELETE FROM app.contact_rule;"),
+                         ("a group that is described", "INSERT INTO app.group_entry (area_id, created_at, created_by_role_id) VALUES (NEWID(), @now, NEWID());", "DELETE FROM app.group_entry;"),
+                         ("a protected part", "INSERT INTO app.group_part (area_id, group_id, part, created_at) VALUES (NEWID(), NEWID(), N'person', @now);", "DELETE FROM app.group_part;")
+                     })
+            {
+                check(await RunAsync(make) is "", $"taken back: {what} is there");
+                var said = await ScriptAsync(Down);
+                check(said.Contains("0170 down: 1 ") && await StateAsync() == full, $"taken back: {what} stops all of it, and nothing is changed ({said})");
+                check(await RunAsync(undo) is "", $"taken back: without {what}");
+            }
+            check(await ScriptAsync(Down) is "" && await StateAsync() is "", "taken back: with nothing to lose, everything of the step goes");
+            check(await ScriptAsync(Down) is "" && await StateAsync() is "", "taken back: a second time changes nothing");
+            check(await ScriptAsync("0170_rules_agreements_entry.sql") is "" && await StateAsync() == full, "taken back: and the step can run once more");
+            await tx.RollbackAsync();
+        }
 
         private const string Rows = """
             SELECT (SELECT COUNT(*) FROM app.area WHERE id IN (@g, @p, @l)) + (SELECT COUNT(*) FROM app.group_entry WHERE area_id = @g)
