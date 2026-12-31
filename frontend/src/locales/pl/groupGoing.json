@@ -160,7 +160,7 @@
       "many": "Prowadzi ją {count} osób i wszystkie są tutaj.",
       "other": "Prowadzi ją {count} osoby i wszystkie są tutaj."
     },
-    "noneSent": "Nikt z jej członków jeszcze nic nie wysłał.",
+    "noneSent": "Od jej członków nic tu teraz nie ma.",
     "sent": {
       "one": "Jedna osoba z tej grupy coś wysłała:",
       "few": "{count} osoby z tej grupy coś wysłały:",

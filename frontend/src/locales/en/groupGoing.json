@@ -148,7 +148,7 @@
       "one": "One person leads it and is in.",
       "other": "{count} people lead it and are all in."
     },
-    "noneSent": "None of its members has sent anything yet.",
+    "noneSent": "There is nothing from its members at the moment.",
     "sent": {
       "one": "One member has sent something:",
       "other": "{count} members have sent something:"

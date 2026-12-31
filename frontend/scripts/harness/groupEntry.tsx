@@ -118,15 +118,15 @@ if (view === 'older' || view === 'part') registerGroupThings({
 let copy: SentCopy | null = null;
 /*
  * What another group says to a member since they answered: `boss` only who answers for the data; `all` everything else as well. `sent`: nothing new;
- * `over`: it asks nothing any more, and what was sent is still there; `closed`: the same in a browser without the key; `none`: nothing was sent and nothing is asked; `link`: somebody with only the link of the group.
+ * `over`: it asks nothing any more, and what was sent is still there; `closed`: the same in a browser without the key; `back`: the same after it was taken back; `none`: nothing was sent and nothing is asked; `link`: somebody with only the link of the group.
  */
 const going = (): Going => {
   const none = { added: [], shown: [], purpose: [], wording: [], details: [], required: [], until: [], controller: true };
   const news = which === 'all' ? { ...none, added: [id(1)], purpose: [id(3)], wording: [{ id: id(2), before: w('Surnam', 'Nachnam', 'Nazwiko') }], details: [id(3)], required: [id(2)], until: [id(3)] } : none;
   return {
     entryId: id(800), areaId: id(801), name: w('Summer retreat', 'Sommerfahrt', 'Rekolekcje letnie'), since: '2026-12-01T10:00:00Z', open: true, version: 3, stamp: 'stamp-1', keys: { person: forPerson, leaders: forLeaders },
-    entries: ['over', 'closed', 'none'].includes(which) ? [] : entries.slice(0, 3).map((e) => ({ ...e, shown: false })), parts: describe([]).parts, places: CASES.stranger!().places, controller: boss as Description['controller'],
-    mine: which === 'link' || which === 'none' ? [] : [{ memberId: PERSON_ID, at: '2026-12-10T10:00:00Z', state: which === 'silent' ? 'nothing' : which === 'aside' ? 'gone' : 'sent', again: which !== 'sent', news, sent: which === 'silent' || which === 'aside' ? null : copy }]
+    entries: ['over', 'closed', 'none', 'back'].includes(which) ? [] : entries.slice(0, 3).map((e) => ({ ...e, shown: false })), parts: describe([]).parts, places: CASES.stranger!().places, controller: boss as Description['controller'],
+    mine: which === 'link' || which === 'none' ? [] : [{ memberId: PERSON_ID, at: '2026-12-10T10:00:00Z', state: which === 'silent' || which === 'back' ? 'nothing' : which === 'aside' ? 'gone' : 'sent', again: which !== 'sent', news, sent: ['silent', 'aside', 'back'].includes(which) ? null : copy }]
   };
 };
 

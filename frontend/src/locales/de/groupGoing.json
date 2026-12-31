@@ -148,7 +148,7 @@
       "one": "Eine Person leitet sie und ist dabei.",
       "other": "{count} Personen leiten sie und sind alle dabei."
     },
-    "noneSent": "Noch kein Mitglied hat etwas geschickt.",
+    "noneSent": "Von ihren Mitgliedern gibt es gerade nichts.",
     "sent": {
       "one": "Ein Mitglied hat etwas geschickt:",
       "other": "{count} Mitglieder haben etwas geschickt:"

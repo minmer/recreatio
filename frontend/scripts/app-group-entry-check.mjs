@@ -677,7 +677,9 @@ try {
       await at('view=member&case=closed');
       assert.ok(await has('[data-member-sent="0"]', 30000) && await b.eval("!!document.querySelector('[data-member-nothing-go]')"), 'without the key it cannot be read here, and still taken back');
       await at('view=member&case=none');
-      assert.ok(await has('[data-member-nothing]', 30000), 'nothing is asked, nothing was sent');
+      assert.ok(await has('[data-member-nothing]', 30000) && await b.eval("!document.querySelector('[data-member-last]')"), 'nothing is asked, nothing was sent');
+      await at('view=member&case=back');
+      assert.ok(await has('[data-member-last=nothing]', 30000) && await b.eval("!!document.querySelector('[data-member-nothing]')"), 'taken back when nothing is asked any more: it says that it is done');
       /* Only the link of the group: "nothing" needs no name, and nobody is told. */
       await at('view=member&case=link');
       assert.ok(await has('[data-member-introduce] [data-member-nothing-go]', 30000), 'without a name one can say no');

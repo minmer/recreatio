@@ -40,7 +40,15 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
   const said = member === null ? undefined : g.mine.find((m) => same(m.memberId, member));
   const copy = useSent(self, member, said?.state === 'sent' ? said.sent ?? null : null);
 
-  if (over && !sentThere(g)) return <p className="gs-say" data-member-nothing="">{t('groupGoing.nothing')}</p>;
+  if (over && !sentThere(g)) {
+    /* What somebody said last still stands here: whoever has just taken something back reads that it is done. */
+    return (
+      <div className="ge-enter">
+        {said !== undefined && <p className="gs-note" role="status" data-member-last={said.state}>{t(`groupGoing.member.said.${said.state}`, { group: g.name, day: dayOf(said.at, t.locale) })}</p>}
+        <p className="gs-say" data-member-nothing="">{t('groupGoing.nothing')}</p>
+      </div>
+    );
+  }
   if (self === null || member === null) {
     return (
       <div className="ge" data-member-unknown="">

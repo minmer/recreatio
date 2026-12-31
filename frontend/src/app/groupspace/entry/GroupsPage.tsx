@@ -164,9 +164,12 @@ function Here({ caller, people, look }: { readonly caller: AccountCaller; readon
   if (failed) return <p className="wk-error" role="alert">{t('groupEntry.failed')}</p>;
   if (said === null) return <Loading lines={3} />;
   const name = (id: string): string => said(id).name ?? t('groupGoing.here.nameless');
+  /* Only what was taken back is left: then its own heading is the first one. */
+  const only = here.length === 0 && left.length === 0;
+  const Taken = only ? 'h2' : 'h3';
   return (
     <section className="ge-group" data-groups-here={here.length}>
-      <h2 className="ge-big">{t('groupGoing.here.title')}</h2>
+      {!only && <h2 className="ge-big">{t('groupGoing.here.title')}</h2>}
       {people.formId === null && <p className="gs-hint">{t('groupGoing.here.sealed')}</p>}
       {here.map((g) => {
         const own = said(g.registrationId);
@@ -191,7 +194,7 @@ function Here({ caller, people, look }: { readonly caller: AccountCaller; readon
       {left.map((g) => <p key={g.registrationId} className="gs-say" data-group-left={g.registrationId}>{t('groupGoing.here.left', { group: name(g.registrationId), day: dayOf(g.at, t.locale) })}</p>)}
       {back.length > 0 && (
         <section className="ge-here" data-taken-back={back.length}>
-          <h3 className="ge-label">{t('groupGoing.here.back')}</h3>
+          <Taken className={only ? 'ge-big' : 'ge-label'}>{t('groupGoing.here.back')}</Taken>
           <p className="ge-who">{t('groupGoing.here.backSay')}</p>
           <ul className="ge-sent">
             {back.map((e) => {
