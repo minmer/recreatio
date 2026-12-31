@@ -128,8 +128,9 @@ export function MyData({ caller, self, d, own, onChanged }: {
 }
 
 /**
- * What has come since. New questions with who reads the answers, what the others would see from now on, and a changed "what for". Two buttons:
- * the second one says that everything stays as it was, and that is what happens.
+ * What has come since. New questions with who reads the answers, what the others would see from now on, and everything else that is different.
+ * Two buttons where there is something to decide: the second one says that everything stays as it was, and that is what happens. Where there
+ * is only something to read, nothing "stays as it was", and nobody says so.
  */
 function News({ d, entry, values, busy, onSend }: {
   readonly d: Entrance; readonly entry: MyEntry; readonly values: ReadonlyMap<string, string>; readonly busy: boolean;
@@ -141,7 +142,16 @@ function News({ d, entry, values, busy, onSend }: {
   const [agreed, setAgreed] = useState(false);
   const [asked, setAsked] = useState(false);
   const of = (ids: readonly string[]): readonly Asked[] => d.entries.filter((e) => ids.includes(e.id));
-  const added = of(entry.news.added), shown = of(entry.news.shown), purpose = of(entry.news.purpose);
+  const { news } = entry;
+  /* Needed now and never answered: asked like a new one. */
+  const added = d.entries.filter((e) => news.added.includes(e.id) || (news.required.includes(e.id) && (values.get(e.id) ?? '').trim() === ''));
+  const shown = of(news.shown), purpose = of(news.purpose), details = of(news.details), until = of(news.until);
+  const needed = of(news.required).filter((e) => !added.includes(e));
+  const oldWords = new Map(news.wording.map((x) => [x.id, x.before]));
+  const wording = d.entries.filter((e) => oldWords.has(e.id));
+  /* The others saw it already, under other words: that is another question than whether they may see it at all. */
+  const renamed = entry.agreed && shown.length > 0 && shown.every((e) => oldWords.has(e.id) && entry.allowed.some((a) => a.id === e.id));
+  const decides = added.length + shown.length > 0;
   const before = new Map<string, { readonly label: string; readonly kind: FieldKind }>([...d.entries.map((e) => [e.id, e] as const), ...entry.older.map((o) => [o.id, { label: o.label, kind: o.kind as FieldKind }] as const)]);
   /* The old answer is offered, never taken along by itself: the new question has other readers. */
   const offers = added.flatMap((e) => {
@@ -159,7 +169,7 @@ function News({ d, entry, values, busy, onSend }: {
       e.preventDefault(); setAsked(true);
       if (lacks.length === 0) void onSend(Object.fromEntries(Object.entries(typed).filter(([, v]) => v.trim() !== '')), shown.length > 0 && agreed ? true : null);
     }}>
-      <h3 className="ge-label">{t('groupEntry.news.title')}</h3>
+      <h3 className="ge-label" data-news-title={decides ? 'asks' : 'told'}>{t(decides ? 'groupEntry.news.title' : 'groupEntry.news.changed')}</h3>
       {added.length > 0 && <ul className="ge-list"><Sentences of={{ ...d, entries: added }} /></ul>}
       {offers.map((o) => (
         <label key={o.to.id} className="wk-check" data-news-take={o.to.id}>
@@ -172,18 +182,23 @@ function News({ d, entry, values, busy, onSend }: {
         </label>
       ))}
       {open.length > 0 && <FormFlow items={open.map((e) => ({ type: 'field' as const, id: e.id }))} fields={fields} answers={typed} outcome={PLAIN} onAnswer={(id, value) => setTyped((had) => ({ ...had, [id]: value }))} />}
+      {wording.map((e) => <p key={e.id} className="ge-who" data-news-wording={e.id}>{t('groupEntry.news.wording', { before: oldWords.get(e.id)!, what: e.label })}</p>)}
       {purpose.map((e) => <p key={e.id} className="ge-who">{t('groupEntry.news.purpose', { what: e.label, purpose: e.purpose })}</p>)}
+      {details.map((e) => <p key={e.id} className="ge-who" data-news-details={e.id}>{t('groupEntry.news.details', { what: e.label })}{e.help !== null && e.help !== '' && <> {e.help}</>}{e.options !== null && e.options.length > 0 && <> {t('groupEntry.news.options', { list: listed(e.options, t.locale) })}</>}</p>)}
+      {needed.map((e) => <p key={e.id} className="ge-who">{t('groupEntry.news.required', { what: e.label })}</p>)}
+      {until.map((e) => <p key={e.id} className="ge-who" data-news-until={e.id}>{e.until === null ? t('groupEntry.news.untilNone', { what: e.label }) : typeof e.until === 'string' ? t('groupEntry.news.untilDay', { what: e.label, day: saidDay(e.until, t.locale) }) : t('groupEntry.news.untilAfter', { what: e.label })}</p>)}
+      {news.controller && d.controller !== null && <p className="ge-who" data-news-controller="">{t('groupEntry.news.controller', { name: d.controller.name })}</p>}
       {shown.length > 0 && (
         <label className="wk-check" data-news-agree="">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-          <span>{t(entry.agreed ? 'groupEntry.news.agree' : 'groupEntry.enter.agree', { what: listed((entry.agreed ? shown : d.entries.filter((e) => e.shown)).map((e) => e.label), t.locale) })}</span>
+          <span>{t(renamed ? 'groupEntry.news.agreeWords' : entry.agreed ? 'groupEntry.news.agree' : 'groupEntry.enter.agree', { what: listed((entry.agreed ? shown : d.entries.filter((e) => e.shown)).map((e) => e.label), t.locale) })}</span>
         </label>
       )}
-      <p className="ge-who" data-news-stays="">{t('groupEntry.news.stays')}</p>
+      {decides && <p className="ge-who" data-news-stays="">{t('groupEntry.news.stays')}</p>}
       {asked && lacks.length > 0 && <p className="wk-error" role="alert">{t('groupEntry.enter.lacks', { what: listed(lacks.map((e) => e.label), t.locale) })}</p>}
       <div className="wk-actions">
-        {added.length + shown.length > 0 && <button type="submit" className="wk-btn" disabled={busy} data-news-send="">{t(busy ? 'groupEntry.enter.sending' : 'groupEntry.news.send')}</button>}
-        <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-news-no="" onClick={() => { void onSend({}, null); }}>{t(added.length + shown.length > 0 ? 'groupEntry.news.no' : 'groupEntry.news.read')}</button>
+        {decides && <button type="submit" className="wk-btn" disabled={busy} data-news-send="">{t(busy ? 'groupEntry.enter.sending' : 'groupEntry.news.send')}</button>}
+        <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-news-no="" onClick={() => { void onSend({}, null); }}>{t(decides ? 'groupEntry.news.no' : 'groupEntry.news.read')}</button>
       </div>
     </form>
   );

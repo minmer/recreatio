@@ -11,7 +11,7 @@ import { seatAad } from '../../seats/seat';
 import type { Caller } from '../caller';
 import { at, NAMES, post, sealedValues, shownName, writeName, type Answers, type Self } from './enter';
 import { readShown, shownAad, type ShownAnswer } from './members';
-import type { Asked, Entrance } from './model';
+import type { Allowed, Asked, Entrance } from './model';
 
 export interface MyEntry {
   readonly registrationId: string; readonly seatId: string; readonly roleId: string | null; readonly letIn: boolean;
@@ -20,11 +20,22 @@ export interface MyEntry {
   readonly values: readonly { readonly fieldId: string; readonly sealed: string; readonly seatKeySealed: string | null }[];
   /** Deleted by an administrator because it is not needed any more. */
   readonly cleared: readonly string[];
-  /** What the version this person said yes to had shown: nothing more is ever written down for the others. */
-  readonly mayShow: readonly string[];
+  /** What the version this person said yes to had shown, in its words: nothing more, and under no other words, is ever written down for the others. */
+  readonly allowed: readonly Allowed[];
   readonly shownSealed: string | null; readonly shownEpoch: number | null;
   /** What has come since this person was asked last. */
-  readonly news: { readonly added: readonly string[]; readonly shown: readonly string[]; readonly purpose: readonly string[] };
+  readonly news: {
+    readonly added: readonly string[]; readonly shown: readonly string[]; readonly purpose: readonly string[];
+    /** Its spelling was corrected; `before`: the words from before. */
+    readonly wording: readonly { readonly id: string; readonly before: string }[];
+    /** Its help, the words of a permission, or the answers to choose from. */
+    readonly details: readonly string[];
+    readonly required: readonly string[];
+    /** Kept longer than was said. */
+    readonly until: readonly string[];
+    /** Somebody else is responsible for the data, or they changed their details. */
+    readonly controller: boolean;
+  };
   /** Answers to questions that are not asked any more. */
   readonly older: readonly { readonly id: string; readonly label: string; readonly kind: string; readonly identity: string; readonly kept: string }[];
 }
@@ -53,19 +64,30 @@ export async function openMine(entry: Pick<MyEntry, 'values'>, key: Uint8Array):
   return out;
 }
 
-/** Is there anything this person has not been asked about yet? */
-export const somethingNew = (m: Pick<MyEntry, 'news'>): boolean => m.news.added.length + m.news.shown.length + m.news.purpose.length > 0;
+/** Is there anything this person has to decide or to answer? */
+export const asksSomething = ({ news }: Pick<MyEntry, 'news'>): boolean => news.added.length + news.shown.length + news.required.length > 0;
+
+/** Is there anything this person has not been told yet? */
+export const somethingNew = (m: Pick<MyEntry, 'news'>): boolean =>
+  asksSomething(m) || m.news.purpose.length + m.news.wording.length + m.news.details.length + m.news.until.length > 0 || m.news.controller;
+
+/** Who answers for the data on the page that was read, as the service compares it (`Entry.ControllerMark`). */
+export const controllerMark = (d: Pick<Entrance, 'controller'>): string | null =>
+  d.controller?.id === undefined || d.controller.version === undefined ? null : `${d.controller.id.toLowerCase()}:${d.controller.version}`;
 
 /** `agreed: null` leaves it as it was. Whatever is not in `answers` stays. */
 export async function sendAnswers(self: Self, d: Entrance, entry: Pick<MyEntry, 'registrationId'>, key: Uint8Array, answers: Answers, agreed: boolean | null): Promise<void> {
   await post(`${at(self, d.areaId)}/answers`, {
-    registrationId: entry.registrationId, version: d.version, stamp: d.stamp, agreed, values: await sealedValues(d, key, answers)
+    registrationId: entry.registrationId, version: d.version, stamp: d.stamp, agreed, controller: controllerMark(d), values: await sealedValues(d, key, answers)
   });
 }
 
-/** Pure: what the others may see of these answers — shown today, and shown by the version that was agreed to. */
-export function toShow(entries: readonly Asked[], entry: Pick<MyEntry, 'mayShow' | 'cleared'>, values: ReadonlyMap<string, string>): { readonly name: string | null; readonly shown: readonly ShownAnswer[] } {
-  const may = entries.filter((e) => e.shown && entry.mayShow.includes(e.id) && !entry.cleared.includes(e.id) && (values.get(e.id) ?? '').trim() !== '');
+/** Pure: what the others may see of these answers — shown today, and shown by the version that was agreed to, under the words it had. */
+export function toShow(entries: readonly Asked[], entry: Pick<MyEntry, 'allowed' | 'cleared'>, values: ReadonlyMap<string, string>): { readonly name: string | null; readonly shown: readonly ShownAnswer[] } {
+  const may = entries.flatMap((e) => {
+    const yes = entry.allowed.find((a) => a.id === e.id);
+    return yes === undefined || !e.shown || entry.cleared.includes(e.id) || (values.get(e.id) ?? '').trim() === '' ? [] : [{ ...e, label: yes.label }];
+  });
   return {
     name: shownName(may, Object.fromEntries(values)),
     shown: may.filter((e) => !NAMES.includes(e.identity)).flatMap((e) => { const value = shownAnswer(e.kind, values.get(e.id)!.trim()); return value === '' ? [] : [{ id: e.id, label: e.label, value }]; })

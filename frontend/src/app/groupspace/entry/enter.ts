@@ -150,7 +150,7 @@ export async function entryRequest(d: Entrance, place: NewPlace, answers: Answer
 export type Outcome = { readonly state: 'in' | 'waiting' } | { readonly state: 'no'; readonly why: string; readonly text: string | null };
 
 /** The refusals this page has words of its own for (`groupEntry.enter.no.*`). */
-export const REFUSALS: readonly string[] = ['changed', 'closed', 'missing', 'enough', 'full', 'who', 'role', 'other', 'shared', 'gone'];
+export const REFUSALS: readonly string[] = ['changed', 'closed', 'missing', 'enough', 'full', 'who', 'role', 'other', 'shared', 'gone', 'have', 'address'];
 
 export async function enter(d: Entrance, place: NewPlace, answers: Answers, agreed: boolean, way: Way): Promise<Outcome> {
   const mine = way.kind !== 'hand' && way.person === null;

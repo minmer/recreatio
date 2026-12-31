@@ -102,7 +102,11 @@
     "replaces": "Ersetzt sie eine ältere Frage?",
     "replacesNone": "Nein",
     "replacesSay": "Jede Person wird gefragt, ob ihre alte Antwort hier gelten darf. Ohne sie wird nichts übernommen.",
-    "firstTime": "Links, die du früher verschickt hast, öffnen die Gruppe weiter ohne diese Fragen. Nach dem Veröffentlichen kannst du das hier ändern."
+    "firstTime": "Links, die du früher verschickt hast, öffnen die Gruppe weiter ohne diese Fragen. Nach dem Veröffentlichen kannst du das hier ändern.",
+    "rewordedTitle": "Du hast die Worte einer Frage geändert, die schon gestellt wurde:",
+    "rewordedOne": "aus „{before}“ wird „{now}“",
+    "spelling": "Ich habe nur die Schreibung verbessert. Alle, die geantwortet haben, erfahren die neuen Worte.",
+    "spellingElse": "Wenn du jetzt etwas anderes meinst, geh zurück und stell eine neue Frage, die die alte ersetzt."
   },
   "missing": {
     "title": "Das fehlt noch, bevor du veröffentlichen kannst:",
@@ -113,7 +117,8 @@
     "closed": "Eine Frage, die du nicht lesen kannst.",
     "long": "Eine kürzere Frage statt „{what}…“.",
     "place": "„{what}“: wer die Antwort sieht.",
-    "purpose": "„{what}“: wofür es ist."
+    "purpose": "„{what}“: wofür es ist.",
+    "meaning": "„{what}“ wurde schon gefragt und sagt jetzt etwas anderes. Gib der Frage die alten Worte zurück und stell eine neue, die sie ersetzt."
   },
   "closed": {
     "class": "Eine Klasse fragt, was sie immer gefragt hat. Hier gibt es nichts einzustellen.",
@@ -131,7 +136,10 @@
     "role": "Wer beitritt, bekäme eine Rolle, die nicht in diese Gruppe führt. Wähle eine andere.",
     "form": "Diese Gruppe hat noch keine Fragen. Öffne die Seite neu.",
     "class": "Eine Klasse fragt, was sie immer gefragt hat.",
-    "gives": "Das Formular mit diesen Fragen vergibt auch eine Rolle oder legt kleine Gruppen für Personen an. Wer beitritt, bekommt nur, was hier steht. Schalte das zuerst im Formular aus."
+    "gives": "Das Formular mit diesen Fragen vergibt auch eine Rolle oder legt kleine Gruppen für Personen an. Wer beitritt, bekommt nur, was hier steht. Schalte das zuerst im Formular aus.",
+    "tied": "Wer eines deiner Formulare ausfüllt, liest das Gespräch dieser Gruppe, ohne eingetreten zu sein. Beende das zuerst, auf dieser Seite.",
+    "meaning": "Eine Frage, die schon gestellt wurde, behält ihren Sinn. Gib ihr die alten Worte zurück und stell dafür eine neue Frage.",
+    "reworded": "Die Worte einer Frage haben sich geändert. Sieh noch einmal nach und bestätige, dass nur die Schreibung anders ist."
   },
   "make": {
     "title": "Persönliche Angaben",
@@ -166,7 +174,9 @@
       "role": "Die Gruppe hat geändert, was man hier bekommt. Öffne diese Seite noch einmal.",
       "other": "Das führt auch in eine andere Gruppe, die eigene Fragen stellt. Sag es denen, die die Gruppe leiten.",
       "gone": "Dieser Link gilt nicht mehr. Bitte die Person, von der du ihn hast, um einen neuen.",
-      "shared": "Diese Person hat auch jemand anderes, oder ein Link führt zu ihr. Tritt als eine Person bei, die nur du hast."
+      "shared": "Diese Person hat auch jemand anderes, oder ein Link führt zu ihr. Tritt als eine Person bei, die nur du hast.",
+      "have": "Diese Person hat den Link schon. Nimm eine andere deiner Personen, oder öffne die Gruppe.",
+      "address": "Aus deinem Netz kamen in der letzten Stunde sehr viele Anfragen. Versuch es in einer Stunde noch einmal, oder nimm einen Link von jemandem, der die Gruppe leitet."
     },
     "handTitle": "Jemanden eintragen",
     "handSay": "Für jemanden, der bei dir ist, oder von einer Liste auf Papier. Du siehst, was die Person sehen würde.",
@@ -202,7 +212,8 @@
     "leftSay": "Um zurückzukommen, brauchst du einen Link, oder du fragst, ob man dich hereinlässt.",
     "elsewhere": "Du bist auch auf anderem Weg hier, zum Beispiel weil du beim Leiten hilfst. Bitte jemanden, der die Gruppe leitet, dich herauszunehmen.",
     "fresh": "Diese Gruppe fragt etwas Neues.",
-    "data": "Meine Angaben, und wer sie sieht"
+    "data": "Meine Angaben, und wer sie sieht",
+    "told": "In dieser Gruppe hat sich etwas geändert."
   },
   "lead": {
     "sealed": "Du darfst die Antworten nicht lesen. Jemand, der die persönlichen Daten sieht, muss sie hereinlassen.",
@@ -232,7 +243,17 @@
     "stays": "Wenn du Nein sagst, bleibt alles, wie es war.",
     "send": "Senden",
     "no": "Nein, alles so lassen",
-    "read": "Gelesen"
+    "read": "Gelesen",
+    "changed": "In dieser Gruppe hat sich etwas geändert",
+    "wording": "Die Frage „{before}“ heißt jetzt: „{what}“.",
+    "details": "„{what}“ ist jetzt anders erklärt.",
+    "options": "Zur Wahl stehen: {list}.",
+    "required": "„{what}“ wird jetzt gebraucht.",
+    "untilDay": "Deine Antwort auf „{what}“ bleibt länger als angekündigt, bis {day}.",
+    "untilNone": "Für deine Antwort auf „{what}“ gibt es keinen Tag mehr, bis zu dem sie gebraucht wird.",
+    "untilAfter": "Deine Antwort auf „{what}“ wird jetzt gebraucht, bis der Termin vorbei ist.",
+    "controller": "Für die Daten ist hier jetzt verantwortlich: {name}.",
+    "agreeWords": "Die anderen dürfen meine Antwort weiterhin sehen, unter den neuen Worten: {what}."
   },
   "inside": {
     "title": "Nur für einige von euch",
@@ -343,6 +364,16 @@
       "other": "Das lässt sich nicht zurücknehmen. Wer die Gruppe mit einem dieser {count} Links öffnet, muss zuerst antworten."
     },
     "yes": "Ja",
-    "several": "Er öffnet mehrere Gruppen mit Fragen und kann deshalb nicht durch sie führen. Mach für jede Gruppe einen neuen Link und beende diesen."
+    "several": "Er öffnet mehrere Gruppen mit Fragen und kann deshalb nicht durch sie führen. Mach für jede Gruppe einen neuen Link und beende diesen.",
+    "ties": {
+      "one": "Ein Formular öffnet allen, die es ausfüllen, ein Gespräch dieser Gruppe.",
+      "other": "{count} Formulare öffnen allen, die sie ausfüllen, ein Gespräch dieser Gruppe."
+    },
+    "tiesSay": "Sie würden lesen, was die Gruppe schreibt, ohne eingetreten zu sein. Das muss enden, bevor du veröffentlichst. Wer euch schreiben möchte, kann das weiterhin.",
+    "endTies": "Gespräch für sie schließen",
+    "cannotTies": "Einen Teil davon kann nur jemand beenden, der diesen Teil der Gruppe verwaltet."
+  },
+  "leader": {
+    "say": "Damit die Leute wissen, wer die Gruppe leitet. Lass das Feld leer, wenn du das nicht möchtest."
   }
 }

@@ -270,13 +270,13 @@ try {
       await row(622, { seatId: KID, nameSealed: await m.sealName(key, m.seatNameAad(KID), 'Kaja Platz'), nameEpoch: 1 }),
       await row(623, { roleId: NAMELESS }), await row(624, { roleId: LEADS, agreed: false, leads: true, ...await name(LEADS, 'Alma Leitfaden') })
     ];
-    let described = true, features = { describe: true, enter: true }, mine = null;
+    let described = true, features = { describe: true, enter: true }, mine = null, allNamed = true;
     const asks = [];
     net = true;
     globalThis.fetch = async (url) => {
       const path = String(url).replace(/^https?:\/\/[^/]+/, '').replace(/^\/api/, '').split('?')[0];
       asks.push(path);
-      const members = { areaId: HOME, total: 9, people: mine === null ? rows : [...rows, mine] };
+      const members = { areaId: HOME, total: 9, people: mine === null ? rows : [...rows, mine], leadersNamed: allNamed, nameFor: allNamed ? null : person.id };
       const body = {
         '/workspace/entry/features': features, ...(described ? { [`/area/${HOME}/entry/members`]: members, [`/seat/SEAT/entry/${HOME}/members`]: members } : {}),
         [`/workspace/area/${HOME}/members`]: { areaId: HOME, unnamed: 1, members: [{ roleId: LEADS, kind: 'person', wrapPublicKey: '', capabilities: ['admin'] }, { roleId: SHY, kind: 'person', wrapPublicKey: '', capabilities: ['read'] }] },
@@ -302,6 +302,10 @@ try {
     mine = null;
     const leads = await see({ ...account('admin'), ...own });
     assert.ok(leads.names.includes('Sina Verborgen') && leads.names.includes('Yara Offen') && leads.shown.length === 1, 'whoever leads keeps the longer list');
+    const promise = async () => { const who = await m.peopleOf({ ...account('read'), ...own }, none, 'en'); return [who.leadersNamed, who.nameFor]; };
+    const all = await promise();
+    allNamed = false;
+    assert.deepEqual([all, await promise()], [[true, null], [false, person.id]], 'whether the names of those who lead may be promised, and who is asked for theirs');
     described = false;
     assert.equal((await see({ ...account('read'), ...own })).agreed, false, 'a group without a description: as before');
   }
@@ -500,6 +504,13 @@ try {
       }
       assert.ok(await has('[data-group-numbers-only]'));
     }
+    for (const [named, want] of [['1', 'numbersAgreed'], ['0', 'numbersAllowed']]) {
+      await open(`who=participant&spot=osoby&named=${named}`, '[data-group-numbers-only=agreed]');
+      assert.equal(await b.eval("document.querySelector('[data-group-numbers-only]').textContent"), (JSON.parse(await readFile('src/locales/en/groupHome.json', 'utf8'))).people[want], 'the names of those who lead are promised only when they are there');
+    }
+    await open('who=admin&named=0', '[data-leader-name]');
+    await open('who=admin&named=1', '[data-group-lead]');
+    assert.equal(await b.eval("!!document.querySelector('[data-leader-name]')"), false, 'whoever leads is asked for their name only while it is missing');
     await open('who=animator&spot=osoby', '.gs-people');
     assert.ok(await b.eval("document.body.innerText.includes('Bruno') && !document.querySelector('[data-group-counts]')"));
     ok('the pages inside, and a page that is not there');

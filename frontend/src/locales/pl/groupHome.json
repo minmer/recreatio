@@ -123,7 +123,8 @@
       "few": "W grupie są jeszcze {count} osoby, tu bez imienia.",
       "many": "W grupie jest jeszcze {count} osób, tu bez imienia.",
       "other": "W grupie jest jeszcze {count} osoby, tu bez imienia."
-    }
+    },
+    "numbersAllowed": "Widzisz imiona osób, które na to pozwoliły."
   },
   "rest": {
     "pages": "Strony",

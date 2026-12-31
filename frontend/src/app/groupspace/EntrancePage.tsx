@@ -91,7 +91,7 @@ export function EntrancePage({ entrance, caller, spot, item, alone }: {
       )}
 
       <div className="gs-in">
-        {here === 'start' && lead && <Suspense fallback={null}><LeadStrip caller={caller} name={name} onChanged={entrance.again} /></Suspense>}
+        {here === 'start' && lead && <Suspense fallback={null}><LeadStrip caller={caller} name={name} nameFor={people?.nameFor ?? null} onChanged={entrance.again} /></Suspense>}
         {here === 'start' && <Start {...seen} spots={spots} lead={lead} />}
         {here === 'terminy' && <Dates {...seen} />}
         {here === 'rozmowa' && (things.chats.length === 0 ? <Loading label={t('groupHome.opening')} lines={4} />
@@ -330,7 +330,7 @@ function People({ entrance }: Seen) {
       {others.some((p) => !byWord || p.word === null) && (
         <Part title={t(numbers && people.agreed !== true ? 'groupHome.people.self' : lead.length > 0 || byWord ? 'groupHome.people.others' : 'groupHome.people.title')}>{list(byWord ? others.filter((p) => p.word === null) : others)}</Part>
       )}
-      {numbers && <Part title={t('groupHome.people.numbers')}><Numbers people={people} /><p className="gs-hint" data-group-numbers-only={people.agreed === true ? 'agreed' : ''}>{t(people.agreed === true ? 'groupHome.people.numbersAgreed' : 'groupHome.people.numbersOnly')}</p></Part>}
+      {numbers && <Part title={t('groupHome.people.numbers')}><Numbers people={people} /><p className="gs-hint" data-group-numbers-only={people.agreed === true ? 'agreed' : ''}>{t(people.agreed !== true ? 'groupHome.people.numbersOnly' : people.leadersNamed === true ? 'groupHome.people.numbersAgreed' : 'groupHome.people.numbersAllowed')}</p></Part>}
       {people.unnamed > 0 && <p className="gs-hint">{t(people.agreed === true ? 'groupHome.people.notAgreed' : 'groupHome.people.unnamed', { count: people.unnamed })}</p>}
       {positions.length > 0 && !numbers && people.people.every((p) => p.word === null) && <p className="gs-hint">{t('groupHome.people.positions', { list: positions.map((p) => p.word).join(', ') })}</p>}
     </div>

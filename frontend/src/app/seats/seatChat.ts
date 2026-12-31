@@ -24,7 +24,7 @@ import { chatSeatAad, sealMessage, sealVersion, versionValue, type SendOptions, 
 import {
   aad, Field, fromBase64Url, newSeatPairs, openText, sealText, signCanonicalP256, toBase64Url, unwrapKeyP256
 } from '../core/crypto';
-import { nameFor, noteUnnamed } from '../chat/unnamed';
+import { isUnnamed, nameFor, noteUnnamed } from '../chat/unnamed';
 import { personName, sealName, seatOwnNameAad } from '../core/names';
 import { t } from '../core/i18n';
 import { call, WorkspaceError } from '../core/session';
@@ -208,7 +208,8 @@ export async function sendSeatMessage(
       body: JSON.stringify({
         messageId, epoch, bodySealed: toBase64Url(sealedBody), signature: toBase64Url(signature), signedAt, sendAt: options.sendAt,
         topicId: options.topicId ?? null,
-        whenOnline: options.whenOnline === true, silent: options.silent === true
+        whenOnline: options.whenOnline === true, silent: options.silent === true,
+        unnamed: isUnnamed(chatId, seatId)
       })
     });
   return { ...done, epoch };
@@ -226,17 +227,17 @@ export const loadSeatVersions = (token: string, messageId: string): Promise<{ ve
   call(`${seatPath(token)}/chat/message/${encodeURIComponent(messageId)}/versions`);
 
 export async function editSeatMessage(
-  token: string, seatId: string, messageId: string, keys: ReadonlyMap<number, Uint8Array>,
+  token: string, seatId: string, chatId: string, messageId: string, keys: ReadonlyMap<number, Uint8Array>,
   identity: SeatIdentity, text: string, name: string | null, version: number, extras: MessageExtras = {}
 ): Promise<{ version: number; editedAt: string; epoch: number; bodySealed: string }> {
-  const { epoch, sealedBody, signedAt, bodyHash } = await sealVersion(keys, messageId, seatId, text, name, extras);
+  const { epoch, sealedBody, signedAt, bodyHash } = await sealVersion(keys, messageId, seatId, text, nameFor(chatId, seatId, name), extras);
   const signature = await signCanonicalP256(identity.signPrivateKey, versionValue({
     messageId, authorRoleId: seatId, bodyHash, createdAt: signedAt, version
   }));
   const done = await call<{ version: number; editedAt: string }>(
     `${seatPath(token)}/chat/message/${encodeURIComponent(messageId)}/edit`, {
       method: 'POST',
-      body: JSON.stringify({ version, epoch, bodySealed: toBase64Url(sealedBody), signature: toBase64Url(signature), signedAt })
+      body: JSON.stringify({ version, epoch, bodySealed: toBase64Url(sealedBody), signature: toBase64Url(signature), signedAt, unnamed: isUnnamed(chatId, seatId) })
     });
   return { ...done, epoch, bodySealed: toBase64Url(sealedBody) };
 }

@@ -25,13 +25,15 @@ const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(join(workspace, 'entry.ts'), `
 export { fieldsOf, isMinor, missingOf, prefilled, keptAnswers, shownName, showsWholeName, REFUSALS } from '${app}groupspace/entry/enter';
 export { wordsOf } from '${app}groupspace/entry/requests';
-export { toShow, openMine, somethingNew } from '${app}groupspace/entry/mine';
+export { toShow, openMine, somethingNew, asksSomething, controllerMark } from '${app}groupspace/entry/mine';
 export { readShown } from '${app}groupspace/entry/members';
 export { owed, positionWords } from '${app}groupspace/entry/inside';
 export { goesTo, givesStill, cannotEnd } from '${app}groupspace/entry/older';
 export { nameFor, noteUnnamed } from '${app}chat/unnamed';
+export { sendMessage, editMessage, openVersion } from '${app}chat/chat';
+export { sendSeatMessage, editSeatMessage } from '${app}seats/seatChat';
 export { sentencesOf, listed, offersEntry, saidDay } from '${app}groupspace/entry/model';
-export { draftOf, linesOf, missingIn, docOf, previewOf, freshExtra, isPartDoc, REFUSED, replaceable } from '${app}groupspace/entry/description';
+export { draftOf, linesOf, missingIn, docOf, previewOf, freshExtra, isPartDoc, REFUSED, replaceable, rewordedIn, isCorrection } from '${app}groupspace/entry/description';
 export { partName } from '${app}groupspace/entry/parts';
 export { readBlueprint, planGroup, isStoredGroup } from '${app}groups/groupPlan';
 export { buildGroup } from '${app}groups/groupCreate';
@@ -237,13 +239,28 @@ try {
   ok('the name for the others is made only of what the group shows them; every refusal has its words');
   /* Inside: what the others may see now, what somebody still owes, where an older answer would go. */
   const S = [...E.slice(0, 2), { ...e(6, 'Voice', 'leaders', true) }, { ...e(7, 'Town', 'leaders', true) }];
-  const mineOf = (mayShow, cleared = []) => m.toShow(S, { mayShow, cleared }, new Map([[id(1), 'Ada'], [id(2), 'Meadow'], [id(6), ' Alto '], [id(7), 'Riverton']]));
+  const said = { [id(1)]: 'First name', [id(2)]: 'Surname', [id(6)]: 'Voice' };
+  const mineOf = (ids, cleared = []) => m.toShow(S, { allowed: ids.map((one) => ({ id: one, label: said[one] })), cleared }, new Map([[id(1), 'Ada'], [id(2), 'Meadow'], [id(6), ' Alto '], [id(7), 'Riverton']]));
   assert.deepEqual([mineOf([id(1), id(2), id(6)]).name, mineOf([id(1), id(2), id(6)]).shown], ['Ada Meadow', [{ id: id(6), label: 'Voice', value: 'Alto' }]], 'only what the version one said yes to had shown: a town shown since then stays closed');
   assert.deepEqual([mineOf([]).name, mineOf([]).shown, mineOf([id(6)], [id(6)]).shown], [null, [], []], 'nothing without a yes, nothing that was deleted');
   assert.deepEqual([m.saidDay('1990-05-01', 'de'), m.saidDay('1990-05-01x', 'de'), m.saidDay('2026-99-99', 'de')], ['1. Mai 1990', '1990-05-01x', '2026-99-99'], 'a day is said as one says it');
-  assert.deepEqual(m.toShow([{ ...S[2], kind: 'consent' }], { mayShow: [id(6)], cleared: [] }, new Map([[id(6), 'something else']])).shown, [], 'a permission nobody gave is not shown as one');
-  assert.deepEqual(m.toShow(S.map((x) => (x.id === id(6) ? { ...x, shown: false } : x)), { mayShow: [id(6)], cleared: [] }, new Map([[id(6), 'Alto']])).shown, [], 'nothing the group does not show any more');
-  assert.deepEqual([m.somethingNew({ news: { added: [], shown: [], purpose: [] } }), m.somethingNew({ news: { added: [], shown: [], purpose: ['x'] } })], [false, true]);
+  assert.deepEqual(m.toShow([{ ...S[2], kind: 'consent' }], { allowed: [{ id: id(6), label: 'Voice' }], cleared: [] }, new Map([[id(6), 'something else']])).shown, [], 'a permission nobody gave is not shown as one');
+  assert.deepEqual(m.toShow(S.map((x) => (x.id === id(6) ? { ...x, shown: false } : x)), { allowed: [{ id: id(6), label: 'Voice' }], cleared: [] }, new Map([[id(6), 'Alto']])).shown, [], 'nothing the group does not show any more');
+  assert.deepEqual(m.toShow([{ ...S[2], label: 'Allergy' }], { allowed: [{ id: id(6), label: 'Voice' }], cleared: [] }, new Map([[id(6), 'Alto']])).shown, [{ id: id(6), label: 'Voice', value: 'Alto' }], 'an answer stands under the words one said yes to, never under newer ones');
+  const none = { added: [], shown: [], purpose: [], wording: [], details: [], required: [], until: [], controller: false };
+  assert.deepEqual([{}, { purpose: ['x'] }, { wording: [{ id: 'x', before: 'y' }] }, { details: ['x'] }, { until: ['x'] }, { controller: true }, { required: ['x'] }, { shown: ['x'] }].map((x) => [m.somethingNew({ news: { ...none, ...x } }), m.asksSomething({ news: { ...none, ...x } })]),
+    [[false, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]], 'what is told, and what is asked');
+  assert.deepEqual([m.controllerMark({ controller: null }), m.controllerMark({ controller: { name: 'x', id: 'AB', version: 3 } })], [null, 'ab:3']);
+
+  /* A published question keeps its meaning: the same examples as in the check of the service. */
+  assert.deepEqual([['Telefon', 'Telefn'], ['What dont you eat', "What don't you eat?"], ['Phone', "Parents' phone"], ['Food', 'Birthday']].map((x) => m.isCorrection(...x)), [true, true, false, false]);
+  const line = (n, label, kind = 'line', help = null) => ({ field: { fieldId: id(n), label, kind, help }, extra: { purpose: 'x' }, part: {} });
+  const was = { controller: {}, parts: [], doc: { entries: [{ id: id(1), label: 'Food' }, { id: id(2).toUpperCase(), label: 'I agree', help: 'to photographs' }] } };
+  assert.deepEqual(m.rewordedIn(was, [line(1, 'Foods '), line(2, 'I agree', 'consent', 'to photographs on the internet'), line(3, 'New')]).map((r) => [r.id, r.before, r.now, r.small]),
+    [[id(1), 'Food', 'Foods', true], [id(2), 'to photographs', 'to photographs on the internet', false]], 'the words of a permission count as well');
+  assert.deepEqual(m.missingIn(was, [line(1, 'Illnesses')], ['x']).map((x) => [x.key, x.label]), [['meaning', 'Food']], 'another question under the same number is not published');
+  assert.deepEqual(m.missingIn(was, [line(1, 'Foods')], ['x']), []);
+  ok('a published question keeps its meaning; what is new is told or asked; an answer stands under the words one allowed');
   assert.deepEqual([m.readShown('{'), m.readShown('null'), m.readShown('{"shown":[1,{"id":"a","label":"b"},{"id":"a","label":"b","value":"c"}]}')], [[], [], [{ id: 'a', label: 'b', value: 'c' }]], 'what another browser wrote is looked at before it is shown');
   const owes = (born, missing = [], maybe = [id(4)]) => m.owed(E, { missing, maybe }, new Map(born === null ? [] : [[id(3), born]]), day);
   assert.deepEqual([owes('1990-01-01'), owes('2015-01-01'), owes(null), owes('1990-01-01', [id(2).toUpperCase()])], [[], ['Parents agree'], [], ['Surname']], 'what only a minor owes is missing only from a minor');
@@ -257,6 +274,32 @@ try {
 
   m.noteUnnamed(id(1), [id(2)]);
   assert.deepEqual([m.nameFor(id(1).toUpperCase(), id(2).toUpperCase(), 'Ada'), m.nameFor(id(1), id(3), 'Ben'), m.nameFor(id(4), id(2), 'Ada')], [null, 'Ben', 'Ada']);
+  /* Sent and corrected, by an account and by a place: the text goes out without the name, and says so. A name may go out only where it is allowed. */
+  {
+    const pair = await m.newRolePair(), roleKey = crypto.getRandomValues(new Uint8Array(32)), text = new Map([[1, crypto.getRandomValues(new Uint8Array(32))]]);
+    const closed = async (what, field) => m.toBase64Url(await m.seal(roleKey, m.aad('kernel', 'role', id(2), field, 1), what));
+    const ring = m.Ring.ofRoles([{ key: roleKey, role: {
+      id: id(2), kind: 'person', isPersonal: true, displayNameSealed: null, keyLayout: 0, wrapPublicKey: m.toBase64Url(pair.wrapPublicKey), signPublicKey: m.toBase64Url(pair.signPublicKey),
+      wrapPrivateSealed: await closed(pair.wrapPrivateKey, m.Field.RoleWrapPrivate), signPrivateSealed: await closed(pair.signPrivateKey, m.Field.RoleSignPrivate)
+    } }]);
+    const of = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+    const identity = { signPrivateKey: new Uint8Array(await crypto.subtle.exportKey('pkcs8', of.privateKey)) };
+    const before = globalThis.fetch;
+    let body = null;
+    globalThis.fetch = async (_url, init) => { body = JSON.parse(init.body); return new Response(JSON.stringify({ messageId: body.messageId, createdAt: '', version: 2, editedAt: '' }), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+    const went = async (messageId) => [(await m.openVersion(text, messageId ?? body.messageId, id(2), body)).name ?? null, body.unnamed];
+    for (const [chat, want] of [[id(1), [null, true]], [id(4), ['Ada', false]]]) {
+      await m.sendMessage(ring, chat, text, id(2), 'Hello', 'Ada');
+      assert.deepEqual(await went(), want, 'sent');
+      await m.editMessage(ring, chat, id(77), text, id(2), 'Hello again', 'Ada', 2);
+      assert.deepEqual(await went(id(77)), want, 'corrected');
+      await m.sendSeatMessage('T', id(2), chat, text, identity, 'Hello', 'Ada');
+      assert.deepEqual(await went(), want, 'sent by a place');
+      await m.editSeatMessage('T', id(2), chat, id(77), text, identity, 'Hello again', 'Ada', 2);
+      assert.deepEqual(await went(id(77)), want, 'corrected by a place');
+    }
+    globalThis.fetch = before;
+  }
   m.noteUnnamed(id(1), undefined);
   assert.equal(m.nameFor(id(1), id(2), 'Ada'), 'Ada');
   ok('a message of somebody who does not show their name carries none, in this conversation only');
@@ -334,10 +377,13 @@ try {
       assert.ok(await has('[data-group-entry=preview] [data-entry-overview]'), 'first what others will read');
       assert.equal(await b.eval("window.__sent.some((s) => s.path.endsWith('/entry/version'))"), false, 'looking publishes nothing');
       await measure(`edit-preview-${tag}`, width);
+      await type('[data-entry-leader-name] input', 'Alma Leitfaden');
       await press('[data-entry-publish]');
       assert.ok(await has('[data-entry-note]', 20000), 'published, and said so');
       const doc1 = await b.eval("window.__sent.filter((s) => s.path.endsWith('/entry/version')).map((s) => s.body)");
       assert.equal(doc1.length, 1);
+      const own = await b.eval("window.__sent.filter((s) => s.path.endsWith('/names')).map((s) => s.body)");
+      assert.deepEqual([own.length, own[0]?.roleId === own[0]?.byRoleId, JSON.stringify(own).includes('Alma')], [1, true, false], 'whoever leads writes down the name they show, sealed, themselves');
       assert.deepEqual([doc1[0].base, doc1[0].doc.entries.map((x) => [x.purpose, x.shown]), doc1[0].doc.parts.map((p) => p.part).sort()], [0, [['Reason 0', true], ['Reason 1', true]], ['leaders', 'person']]);
     }
 
@@ -362,6 +408,29 @@ try {
     await press('[data-entry-publish]');
     assert.ok(await b.until(`document.querySelector('[data-entry-error]')?.textContent === ${JSON.stringify(words.en.offline)}`, 20000), 'no network: nothing was sent');
     ok('from nothing to a published description; the draft goes out sealed; refusals and a lost network are said in own words');
+
+    /* The words of a published question: a corrected letter is confirmed, anything else is another question. */
+    await b.eval('window.__offline = false');
+    await press('[data-entry-publish]');
+    assert.ok(await has('[data-entry-note]', 20000));
+    const again = async (label) => {
+      await b.eval(`window.__state.doc.entries[0].label = ${JSON.stringify(label)}`);
+      await press('[data-entry-asking]');
+      await b.sleep(600);
+    };
+    await again('Frst name');
+    await press('[data-entry-look]');
+    assert.ok(await has('[data-entry-reworded="1"]'), 'other words than were published: said');
+    assert.equal(await b.eval("document.querySelector('[data-entry-publish]').disabled && !document.querySelector('[data-entry-spelling]').checked"), true, 'not published before somebody says it is only the spelling');
+    await measure('edit-reworded', 390);
+    await press('[data-entry-spelling]');
+    await b.until("!document.querySelector('[data-entry-publish]').disabled");
+    await press('[data-entry-publish]');
+    assert.ok(await has('[data-entry-note]', 20000));
+    assert.equal(await b.eval("window.__sent.filter((s) => s.path.endsWith('/entry/version')).pop().body.reworded.length"), 1, 'and the service is told so');
+    await again('Something else entirely');
+    assert.ok(await b.until("document.querySelector('[data-entry-look]').disabled && document.querySelector('[data-entry-missing]')?.textContent.includes('Something else entirely')", 20000), 'another question is a new one');
+    ok('a published question keeps its words: a correction is confirmed and told, anything else is not published');
 
     for (const [one, want] of [['class', 'class'], ['older', 'older'], ['notMine', 'notMine']]) {
       await b.open(`view=edit&case=${one}&lang=en`, 60);
@@ -497,7 +566,36 @@ try {
       assert.ok(await has('[data-entry-begin]', 30000));
       await press('[data-entry-begin]');
       assert.ok(await has('[data-entry-gives]', 30000), 'what still gives a role is said');
+      assert.ok(await has('[data-entry-ties="1"]'), 'a form that opens the conversation is said');
       await measure(`edit-past-${width}-${lang}`, width);
+      await press('[data-entry-end-ties]');
+      assert.ok(await b.until("!document.querySelector('[data-entry-ties]')", 20000), 'ended with one press');
+      assert.deepEqual(await b.eval("window.__sent.filter((s) => s.path.includes('/workspace/audience/chat/')).map((s) => s.body)"), [{ moduleId: id(65), linked: false }]);
+
+      /* Before one answers: what one allowed, not what a newer text would like to show, and under the words of then. */
+      await b.open(`view=who&case=shows&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-entry-news]', 30000));
+      const shows = await b.eval("[document.querySelector('[data-entry-what]').textContent, document.querySelector('[data-news-title]').dataset.newsTitle, !!document.querySelector('[data-news-stays]')]");
+      const food = { de: 'Was du nicht isst', en: 'What you do not eat', pl: 'Czego nie jesz' }[lang];
+      assert.ok(!shows[0].includes(food), `"${shows[0]}" does not name what was never allowed`);
+      assert.deepEqual(shows.slice(1), ['asks', true]);
+      await measure(`who-shows-${width}-${lang}`, width);
+      await press('[data-news-no]');
+      assert.ok(await b.until("!document.querySelector('[data-entry-news]')", 20000));
+      assert.ok(!(await b.eval("document.querySelector('[data-entry-what]').textContent")).includes(food), 'nor after a no');
+
+      /* Only something to read: no "stays as it was", one button. */
+      await b.open(`view=who&case=told&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-news-title=told]', 30000), 'something has changed, nothing is asked');
+      assert.deepEqual(await b.eval("['[data-news-stays]', '[data-news-send]', '[data-news-wording]', '[data-news-details]', '[data-news-until]', '[data-news-controller]'].map((s) => document.querySelectorAll(s).length)"), [0, 0, 1, 1, 1, 1]);
+      await measure(`who-told-${width}-${lang}`, width);
+      await press('[data-news-no]');
+      assert.ok(await b.until("!document.querySelector('[data-entry-news]')", 20000));
+      assert.ok((await b.eval("window.__sent.find((s) => s.path.endsWith('/answers')).body.controller")).endsWith(':2'), 'who was named on the page goes back with it');
+
+      await b.open(`view=who&case=renamed&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-news-agree]', 30000), 'shown under other words: asked');
+      await measure(`who-renamed-${width}-${lang}`, width);
       await b.open(`view=edit&case=links&lang=${lang}&mode=${mode}`, 60);
       assert.ok(await has('[data-entry-old-links="3"]', 30000), 'links without the questions are listed');
       assert.ok(await b.eval("document.querySelectorAll('[data-old-link-asks]').length === 2 && document.querySelector('[data-old-link-several]') !== null"), 'one into several groups can only be ended');

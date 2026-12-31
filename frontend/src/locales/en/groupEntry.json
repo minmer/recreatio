@@ -102,7 +102,11 @@
     "replaces": "Does it take the place of an older question?",
     "replacesNone": "No",
     "replacesSay": "Each person is asked whether their old answer may be used here. Nothing is copied without them.",
-    "firstTime": "Links you sent out before still open the group without these questions. After you publish, this page lets you change that."
+    "firstTime": "Links you sent out before still open the group without these questions. After you publish, this page lets you change that.",
+    "rewordedTitle": "You changed the words of a question that was already asked:",
+    "rewordedOne": "“{before}” is now “{now}”",
+    "spelling": "I only corrected the spelling. Everybody who answered is told the new words.",
+    "spellingElse": "If you mean something else now, go back and add a new question that takes the place of the old one."
   },
   "missing": {
     "title": "Still missing before you can publish:",
@@ -113,7 +117,8 @@
     "closed": "A question you cannot read.",
     "long": "A shorter question instead of “{what}…”.",
     "place": "“{what}”: who sees the answer.",
-    "purpose": "“{what}”: what it is for."
+    "purpose": "“{what}”: what it is for.",
+    "meaning": "“{what}” was already asked and now says something else. Give it back its old words and add a new question that takes its place."
   },
   "closed": {
     "class": "A class asks what it has always asked. There is nothing to set here.",
@@ -131,7 +136,10 @@
     "role": "Whoever enters would get a role that does not lead into this group. Choose another one.",
     "form": "This group has no questions yet. Open this page again.",
     "class": "A class asks what it has always asked.",
-    "gives": "The form with these questions also gives a role or makes small groups for people. Whoever enters gets only what this page says. Switch that off in the form first."
+    "gives": "The form with these questions also gives a role or makes small groups for people. Whoever enters gets only what this page says. Switch that off in the form first.",
+    "tied": "Whoever fills in one of your forms can read the conversation of this group without having entered. End that first, on this page.",
+    "meaning": "A question that was already asked keeps its meaning. Give it back its old words and add a new question instead.",
+    "reworded": "The words of a question have changed. Look at it once more and say that only the spelling is different."
   },
   "make": {
     "title": "Personal data",
@@ -166,7 +174,9 @@
       "role": "The group has changed what people get here. Open this page again.",
       "other": "This also leads into another group that asks its own questions. Tell whoever leads the group.",
       "gone": "This link works no longer. Ask the person who gave it to you for a new one.",
-      "shared": "Somebody else also has this person, or a link leads to them. Enter as a person only you have."
+      "shared": "Somebody else also has this person, or a link leads to them. Enter as a person only you have.",
+      "have": "This person already has this link. Choose another person of yours, or open the group.",
+      "address": "Very many requests came from your network in the last hour. Try again in an hour, or use a link from whoever leads the group."
     },
     "handTitle": "Enter somebody",
     "handSay": "For somebody who is with you, or from a list on paper. You see what they would see.",
@@ -202,7 +212,8 @@
     "leftSay": "To come back you need a link, or you ask to be let in.",
     "elsewhere": "You are also here in another way, for example because you help to lead. Ask whoever leads the group to take you out.",
     "fresh": "This group asks something new.",
-    "data": "My data, and who sees it"
+    "data": "My data, and who sees it",
+    "told": "Something has changed in this group."
   },
   "lead": {
     "sealed": "You may not read what they answered. Somebody who sees the personal data has to let them in.",
@@ -232,7 +243,17 @@
     "stays": "If you say no, everything stays as it was.",
     "send": "Send",
     "no": "No, leave it as it was",
-    "read": "I have read it"
+    "read": "I have read it",
+    "changed": "Something has changed in this group",
+    "wording": "The question “{before}” is now written: “{what}”.",
+    "details": "“{what}” is now explained in another way.",
+    "options": "You choose from: {list}.",
+    "required": "“{what}” is needed now.",
+    "untilDay": "Your answer to “{what}” is kept longer than was said, until {day}.",
+    "untilNone": "There is no day any more until which your answer to “{what}” is needed.",
+    "untilAfter": "Your answer to “{what}” is now needed until the event is over.",
+    "controller": "Responsible for the data here now: {name}.",
+    "agreeWords": "The others may go on seeing my answer under the new words: {what}."
   },
   "inside": {
     "title": "Only for some of you",
@@ -343,6 +364,16 @@
       "other": "There is no way back. Whoever opens the group with one of these {count} links has to answer first."
     },
     "yes": "Yes",
-    "several": "It opens several groups that ask questions, so it cannot lead through them. Make a new link for each group and end this one."
+    "several": "It opens several groups that ask questions, so it cannot lead through them. Make a new link for each group and end this one.",
+    "ties": {
+      "one": "A form opens a conversation of this group to whoever fills it in.",
+      "other": "{count} forms open a conversation of this group to whoever fills them in."
+    },
+    "tiesSay": "They would read what the group writes without having entered. It has to end before you publish. Whoever wants to write to you can still do so.",
+    "endTies": "Close the conversation for them",
+    "cannotTies": "Some of it only an administrator of that part of the group can end."
+  },
+  "leader": {
+    "say": "So that people know who leads the group. Leave it empty if you do not want that."
   }
 }

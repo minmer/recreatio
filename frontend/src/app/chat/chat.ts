@@ -45,7 +45,7 @@ import { call, withoutAsking, WorkspaceError } from '../core/session';
 import type { Send } from '../core/send';
 import { isRefusal } from './contactRules';
 import { t } from '../core/i18n';
-import { nameFor, noteUnnamed } from './unnamed';
+import { isUnnamed, nameFor, noteUnnamed } from './unnamed';
 import { hiddenMarks, knownMarks, noteHidden, shownChat, shownMessages, type HiddenMarks, type RemovalMode } from './chatHidden';
 
 export type ChatKind = 'area' | 'channel' | 'group' | 'direct' | 'self' | 'seat';
@@ -621,11 +621,11 @@ export async function openVersion(
  * (`authorPersonId`) — mit ihr Fassung 2 des Datensatzes (§15.2).
  */
 export async function editMessage(
-  ring: Ring, messageId: string, keys: ReadonlyMap<number, Uint8Array>, authorRoleId: string, text: string,
+  ring: Ring, chatId: string, messageId: string, keys: ReadonlyMap<number, Uint8Array>, authorRoleId: string, text: string,
   name: string | null, version: number, extras: MessageExtras = {}, personId: string | null = null
 ): Promise<{ version: number; editedAt: string; epoch: number; bodySealed: string }> {
   if (!ring.maySign(authorRoleId)) throw new WorkspaceError(t('chat.err.roleCannotSign'));
-  const { epoch, sealedBody, signedAt, bodyHash } = await sealVersion(keys, messageId, authorRoleId, text, name, extras);
+  const { epoch, sealedBody, signedAt, bodyHash } = await sealVersion(keys, messageId, authorRoleId, text, nameFor(chatId, personId ?? authorRoleId, name), extras);
   const signature = await signCanonical(await ring.signKey(authorRoleId), versionValue({
     messageId, authorRoleId, bodyHash, createdAt: signedAt, version, personId
   }));
@@ -633,7 +633,8 @@ export async function editMessage(
     method: 'POST',
     body: JSON.stringify({
       version, epoch, bodySealed: toBase64Url(sealedBody), signature: toBase64Url(signature), signedAt,
-      ...(personId === null ? {} : { recordV: 2 })
+      ...(personId === null ? {} : { recordV: 2 }),
+      unnamed: isUnnamed(chatId, personId ?? authorRoleId)
     })
   });
   return { ...done, epoch, bodySealed: toBase64Url(sealedBody) };
@@ -676,7 +677,8 @@ export async function sendMessage(
       topicId: options.topicId ?? null,
       personId: options.personId ?? personId,
       ...(personId === null ? {} : { recordV: 2 }),
-      whenOnline: options.whenOnline === true, silent: options.silent === true
+      whenOnline: options.whenOnline === true, silent: options.silent === true,
+      unnamed: isUnnamed(chatId, personId ?? authorRoleId)
     })
   });
   return { ...done, epoch };

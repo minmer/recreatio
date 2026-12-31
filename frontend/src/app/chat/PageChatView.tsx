@@ -279,7 +279,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
     if (editing === null) return;
     const { message, opened } = editing;
     const { talk: newest } = await room.settled();
-    const done = await editMessage(ring, message.messageId, newest, message.authorRoleId!, text, opened.name, (message.version ?? 1) + 1, opened, message.authorPersonId ?? null);
+    const done = await editMessage(ring, chat.chatId, message.messageId, newest, message.authorRoleId!, text, opened.name, (message.version ?? 1) + 1, opened, message.authorPersonId ?? null);
     setShown((was) => withEdit(was ?? [], message.messageId, done, text));
     setEditing(null);
   };

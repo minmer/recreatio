@@ -17,10 +17,15 @@ import type { AccountCaller } from './caller';
 import { loadEntrySettings } from './entry/description';
 import { entryFeatures, offersEntry } from './entry/model';
 import { linksAside, putLinksAside } from './entry/older';
+import { LeaderName } from './entry/LeaderName';
 import { EntryRequests } from './entry/RequestList';
 import { entryRequestsOf, loadEntryPeople, type EntryPeople, type EntryRequest } from './entry/requests';
 
-export function LeadStrip({ caller, name, onChanged }: { readonly caller: AccountCaller; readonly name: string; readonly onChanged: () => void }) {
+export function LeadStrip({ caller, name, nameFor = null, onChanged }: {
+  readonly caller: AccountCaller; readonly name: string;
+  /** Whoever leads and has not written down the name the others see (`GroupPeople.nameFor`). */
+  readonly nameFor?: string | null; readonly onChanged: () => void;
+}) {
   const t = useT();
   const [asking, setAsking] = useState<Asking | null>(null);
   const [requests, setRequests] = useState<readonly Request[]>([]);
@@ -71,6 +76,7 @@ export function LeadStrip({ caller, name, onChanged }: { readonly caller: Accoun
       {people !== null && people.version > 0 && caller.level === 'admin' && (
         <p className="gs-hint" data-lead-pages=""><a className="wk-link" href={entryPage('wejscie')}>{t('groupEntry.edit.title')}</a>{' · '}<a className="wk-link" href={entryPage('kto-widzi')}>{t('groupEntry.title')}</a></p>
       )}
+      {nameFor !== null && <LeaderName caller={caller} roleId={nameFor} onDone={onChanged} />}
       {oldLinks && (
         <p className="gs-note" data-lead-old-links="">
           {t('groupEntry.lead.oldLinks')} <a className="wk-link" href={entryPage('wejscie')}>{t('groupEntry.lead.oldLinksLook')}</a>{' '}

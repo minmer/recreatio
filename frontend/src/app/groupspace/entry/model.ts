@@ -89,6 +89,9 @@ export interface Description {
   readonly controller: Controller | null;
 }
 
+/** A question somebody allowed the others to see, under the words it had then. */
+export interface Allowed { readonly id: string; readonly label: string }
+
 /** One's own entry, as the overview gives it back to the person themselves. */
 export interface OwnEntry {
   readonly registrationId: string;
@@ -101,6 +104,8 @@ export interface OwnEntry {
   /** For which version this person was asked whether the others may see them; 0: never, somebody else filled it in. */
   readonly askedVersion: number;
   readonly agreed: boolean;
+  /** What this person lets the others see, in the words they said yes to. */
+  readonly allowed: readonly Allowed[];
   /** The name is written down for the others. */
   readonly named: boolean;
 }
