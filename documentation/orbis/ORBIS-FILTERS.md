@@ -31,6 +31,7 @@ Two views that contradict each other (Catholic and Protestant theology, two ways
 2. **A filter only switches on.** It is a plain list of what is there. It never takes away, never changes and never contains anything itself.
 3. **It counts questions.** A question is on or not. A group is there when at least one of its questions is on, a tower when at least one of its groups is there.
 4. **Several filters together:** on is whatever at least one of them switches on. Two filters may switch on the same question. It is still one question with one history of answers.
+   A filter changes only what is shown. What somebody knows, what a question covers and what a tower needs is always computed over the whole world.
 5. **Chosen subject by subject, in steps.** Mathematics can stand at class 7 while geography stands at class 5. Within one subject a step contains all steps below it: whoever chooses class 7 in physics has class 6 too. A higher step without the lower ones cannot be chosen. The learner can change it at any time, and nothing they learned is lost.
 6. **A region in which nothing is on stays on the map, grey.** It can be opened. It then says that nothing is chosen here yet and which filters would bring something, and how much. One press switches one on.
 7. **Laboratories need no filter.** They open by themselves when their prerequisites are met. Stories have rules of their own. Both do not exist in Orbis yet: only keep the way free.
@@ -44,6 +45,8 @@ Two views that contradict each other (Catholic and Protestant theology, two ways
 ### Prerequisites
 
 11. **Prerequisites stay between whole towers.** They are not written between groups.
+    - **They always hold,** also when the needed tower is not chosen. The learner is told which tower has to be conquered first and can go straight to it.
+    - **Additions are the opposite.** What another filter adds to a tower, for example a question that mathematics of class 8 brings into a tower of physics, is neither offered nor mentioned until that filter is chosen. Then it is simply there.
 12. **Whoever makes a filter has to cut it so that a tower that others need is never on only in part.** If it happens, the tower usually has to be divided into two.
 13. **If it happens all the same, the part that is on is enough.** Nobody gets stuck. The author is told and finds it in a list of things to put right.
 
@@ -61,7 +64,7 @@ These follow from the rules and have no answer yet. Find a good one for each. Wh
 | --- | --- |
 | is on | the normal case |
 | is not on, and belongs to the same class or a lower one | It comes along by itself: only this tower and what it needs in turn, not the whole class. It is marked "needed for physics". |
-| is not on, and belongs to a higher class than the tower that needs it | The tower that needs it waits. It stands there as an outline and says "comes with mathematics, class 8". It locks nothing else and does not count in the progress of physics. One press chooses the step. |
+| is not on, and belongs to a higher class than the tower that needs it | The tower that needs it waits. It stands there as an outline and says "comes with mathematics, class 8". It locks nothing else and does not count in the progress of physics. One press goes to the tower that is missing, another chooses the whole step. |
 | is needed by a filter without a class, for example the aeroplanes | Everything it needs comes along, whatever class it belongs to. |
 
 - So physics of class 7 may hold a tower for those who are ahead in mathematics. The others see that it waits and lose nothing.
@@ -123,6 +126,8 @@ These follow from the rules and have no answer yet. Find a good one for each. Wh
 - Everything an AI reads stays read-only.
 - Science and Chemia stay untouched.
 - If the database is needed, only adding, prepared for the owner. If it works without, better.
+
+- A second, sober way of showing the same world is planned (a study plan with subjects, topics, progress and "for today", without 3D, animations and the words of the game), for people who prefer it. Do not build it now. Keep rules and texts of the filters free of the map, so that both can use them.
 
 ## 8. Proof
 
