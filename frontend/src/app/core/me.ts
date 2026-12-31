@@ -46,6 +46,9 @@ export function useWho(given?: Who | null): Who | null | undefined {
 /** Dasselbe einmal, ausserhalb einer Ansicht. */
 export const loadMe = (who: Who): Promise<Me | null> => meOf(who, 'kept').catch(() => meOf(who, 'service'));
 
+/** Dasselbe, wie der Dienst es jetzt sagt: wer eben erst dazukam, hat noch nichts davon auf dem Gerät. */
+export const loadMeNow = (who: Who): Promise<Me | null> => meOf(who, 'service');
+
 async function meOf(who: Who, from: From): Promise<Me | null> {
   const { ring, graph } = await keysFor(who, from);
   if (ring === null) return null;

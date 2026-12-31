@@ -15,7 +15,7 @@ import type { GraphLike } from '../chat/chatAuthor';
 import type { StoredGroup } from '../groups/groupPlan';
 import type { UnitView } from '../communities/communityJson';
 import { loadSetup } from '../communities/communityStore';
-import { loadMe, type Me } from '../core/me';
+import { loadMe, loadMeNow, type Me } from '../core/me';
 import { openWith, seatOwnNameAad } from '../core/names';
 import { keysFor } from '../core/ringOf';
 import { knowWho, sessionNow, Unreachable, whoNow, type Who } from '../core/session';
@@ -99,6 +99,13 @@ const orNull = (e: unknown): null => { if (e instanceof Unreachable) throw e; re
 /** A group one belongs to: not one's own area, not the hidden area of a conversation, not a protected part of a group (0170). */
 export const isGroup = (a: Pick<AreaRow, 'myLevel' | 'personal' | 'ownChat' | 'partOf'>): boolean => a.myLevel !== null && a.personal !== true && a.ownChat == null && !isPart(a);
 
+/**
+ * What this device has kept is good while the service says the same. Whoever has only just come in holds more than that: with the older ring
+ * the group would stay without names and without one's own role until the next visit.
+ */
+export const freshest = async (kept: Me | null, ring: Me['ring'] | null, now: () => Promise<Me | null>): Promise<Me | null> =>
+  (kept !== null && (ring === null || kept.ring === ring) ? kept : now());
+
 /** The account behind this tab as a caller — also for the window of a group (`people/thingsSection.tsx`). */
 export async function accountCaller(areaId: string, given?: { readonly who: Who; readonly areas: readonly AreaRow[] }): Promise<AccountCaller | null> {
   const who = given?.who ?? whoNow();
@@ -106,7 +113,8 @@ export async function accountCaller(areaId: string, given?: { readonly who: Who;
   const areas = given?.areas ?? (await loadAreas()).areas;
   const area = areas.find((a) => same(a.areaId, areaId));
   if (area === undefined || area.myLevel === null) return null;
-  const [me, keys] = await Promise.all([loadMe(who), keysFor(who)]);
+  const [kept, keys] = await Promise.all([loadMe(who), keysFor(who)]);
+  const me = await freshest(kept, keys.ring, () => loadMeNow(who));
   if (me === null) return null;
   return {
     kind: 'account', who, me, graph: keys.graph, area, areas, areaId: area.areaId, areaName: area.name, level: area.myLevel,

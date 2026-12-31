@@ -20,8 +20,8 @@
     "elsewhere": "Kept in another place, ask an administrator who sees it: {what}.",
     "ifYouAgree": "Only if you agree.",
     "count": {
-      "one": "That is one person now.",
-      "other": "That is {count} people now."
+      "one": "One person can read this now.",
+      "other": "{count} people can read this now."
     },
     "moreInside": {
       "one": "Among them is one more person from the group.",
@@ -41,7 +41,9 @@
     "classes": {
       "one": "One person learns in a class with a world of this group. They can open that world, not these answers.",
       "other": "{count} people learn in a class with a world of this group. They can open that world, not these answers."
-    }
+    },
+    "leadersAnyway": "You and everybody who leads the group always see what the others may see.",
+    "leadersToo": "And always what the others may see."
   },
   "need": {
     "yes": "Needed.",
@@ -175,7 +177,8 @@
       "brought": "With the same role another group came in already. Ask whoever leads this group.",
       "behindGroup": "More people than those who lead the group would come in. Open this page again.",
       "ended": "Your group is not there any more. Nothing was sent.",
-      "nothing": "Nothing is asked about the members any more. Nothing was sent."
+      "nothing": "Nothing is asked about the members any more. Nothing was sent.",
+      "shared": "Somebody else also has this person, or a link leads to them. Enter as a person only you have."
     },
     "handTitle": "Enter somebody",
     "handSay": "For somebody who is with you, or from a list on paper. You see what they would see.",
@@ -185,7 +188,10 @@
     "handed": "{name} is in.",
     "handedNobody": "The person is in.",
     "handedSay": "This is their own link. Hand it over now: with it they open the group, see their answers and decide what the others see.",
-    "handNext": "Enter somebody else"
+    "handNext": "Enter somebody else",
+    "inTitle": "You are in.",
+    "inLink": "This is your own link. Keep it now, it is not shown again. It opens the group on another device too. Give it to nobody: whoever has it goes in as you.",
+    "waitLink": "This is your own link back to here. Keep it now, it is not shown again. Give it to nobody."
   },
   "mine": {
     "title": "You in this group",
@@ -214,7 +220,7 @@
     "sealed": "You may not read what they answered. Somebody who sees the personal data has to let them in.",
     "notYet": "Nobody can enter yet: first write down what the group asks for.",
     "linkWords": "To invite somebody, make a link. It shows the questions of this group first; then the person is in.",
-    "oldLinks": "Some older links still open this group without its questions.",
+    "oldLinks": "Some links open this group without its questions.",
     "oldLinksLook": "Look at them",
     "aside": "Not now"
   },
@@ -302,7 +308,11 @@
     "done": "The group has its protected parts",
     "doneSay": "They are empty. Now write down what the group asks for.",
     "notYours": "You cannot change this group.",
-    "unit": "This group belongs to a community, which names its people itself. Protected parts are not offered here yet."
+    "unit": "This group belongs to a community, which names its people itself. Protected parts are not offered here yet.",
+    "withoutNames": {
+      "one": "One person leads the group without a role you share, and does not get these parts. Give them such a role first if they should.",
+      "other": "{count} people lead the group without a role you share, and do not get these parts. Give them such a role first if they should."
+    }
   },
   "lying": {
     "title": "What lies in the group today",
@@ -332,10 +342,10 @@
     "givesSay": "Whoever got a role that way keeps it. From now on people enter by answering the questions here.",
     "end": "Stop giving roles",
     "cannot": "Some of it you cannot end here: somebody else looks after that form, or its small groups are in use.",
-    "linksTitle": "Links from before",
+    "linksTitle": "Links without the questions",
     "linksSay": {
-      "one": "{count} link is older than the questions. Whoever opens it sees the group without answering.",
-      "other": "{count} links are older than the questions. Whoever opens them sees the group without answering."
+      "one": "{count} link opens the group without the questions.",
+      "other": "{count} links open the group without the questions."
     },
     "nameless": "A link without a name",
     "linkAsks": "Lead through the questions",
@@ -344,6 +354,7 @@
       "one": "There is no way back. Whoever opens the group with this link has to answer first.",
       "other": "There is no way back. Whoever opens the group with one of these {count} links has to answer first."
     },
-    "yes": "Yes"
+    "yes": "Yes",
+    "several": "It opens several groups that ask questions, so it cannot lead through them. Make a new link for each group and end this one."
   }
 }

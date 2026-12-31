@@ -19,6 +19,7 @@ import type { Ring, SealedRole } from '../core/keys';
 import { forgetKeys, keysFor } from '../core/ringOf';
 import { WorkspaceError, whoNow } from '../core/session';
 import type { Asking } from '../groupspace/ask';
+import { useAsksFirst } from '../groupspace/entry/onlyAdmins';
 import { createCommonRole, draftProblem, reachWords, type GivableRole, type NewRoleDraft } from '../roles/commonRole';
 import { CommonRoleChoice, EMPTY_DRAFT, NEW_ROLE, useGivableRoles } from '../roles/CommonRoleField';
 import { selfOf } from '../roles/roles';
@@ -178,6 +179,8 @@ export function ShareDialog({ target, whom: begin, only, most, note, make, onMad
     ...(roles ?? []).filter((r) => picked?.has(r.roleId) === true).flatMap((r) => r.areas.map((a) => a.areaId)),
     ...(picked?.has(NEW_ROLE) === true ? draft.areas.map((a) => a.areaId) : [])
   ]), [roles, picked, draft, target.areaIds]);
+  /* 0170 — a link to help or to lead past the questions of a group is made by its administrators only. */
+  const asksFirst = useAsksFirst(open || areas === null || linkLevel === 'read' ? [] : [...reached].filter((id) => areas.find((a) => lower(a.areaId) === lower(id))?.myLevel !== 'admin'));
   const aimed = aimOf(aimText);
 
   const chooseExactly = () => {
@@ -189,6 +192,7 @@ export function ShareDialog({ target, whom: begin, only, most, note, make, onMad
   const blocker = keys !== null && (keys.ring === null || keys.self === null) ? t('links.make.needPassword')
     : !fixed && !free && !mayAdmit && comers.list.length === 0 ? t('links.error.cannotAdmit')
     : byName ? null
+    : asksFirst && linkLevel !== 'read' ? t('core.session.adminOnly')
     : !exact && !fixed && comerNow === '' ? t('links.make.comePick')
     : exact && !fixed && (picked?.size ?? 0) === 0 ? t('links.make.pickRight')
     : exact && picked?.has(NEW_ROLE) === true ? draftProblem(draft)

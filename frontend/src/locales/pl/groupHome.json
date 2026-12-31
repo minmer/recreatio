@@ -226,7 +226,8 @@
       "read": "Z tym linkiem możesz tu czytać. Link działa do: {date}.",
       "write": "Z tym linkiem możesz tu czytać i pisać. Link działa do: {date}.",
       "admin": "Z tym linkiem możesz prowadzić tę grupę. Link działa do: {date}.",
-      "mixed": "Ten link otwiera te grupy. Działa do: {date}."
+      "mixed": "Ten link otwiera te grupy. Działa do: {date}.",
+      "join": "Z tym linkiem możesz dołączyć. Link działa do: {date}."
     },
     "level": {
       "read": "do czytania",

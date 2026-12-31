@@ -35,6 +35,8 @@ registerGroupThings({
       });
       for (const s of states) {
         if (s.doneBy !== 'person' || !s.visibleToPerson) continue;
+        /* Checked once is no news at the entrance; the own page still shows it. */
+        if (s.key === 'confirm' && s.status === 'done') continue;
         out.push({
           key: `step:${form.registrationId}:${s.key}`, kind: 'task', icon: 'check', label: s.label, href,
           note: s.dueAt === null ? null : fmtDate(new Date(s.dueAt), { weekday: 'short', day: 'numeric', month: 'short' }),

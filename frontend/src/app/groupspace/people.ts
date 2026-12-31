@@ -40,7 +40,7 @@ export interface GroupPeople {
 const NOBODY: GroupPeople = { people: [], unnamed: 0, counts: [] };
 
 /** How many there are, named or not: whether there is something to show. */
-export const howMany = (who: GroupPeople | null): number => (who === null ? 0 : who.people.length + who.counts.reduce((n, c) => n + c.count, 0));
+export const howMany = (who: GroupPeople | null): number => (who === null ? 0 : who.people.length + who.unnamed + who.counts.reduce((n, c) => n + c.count, 0));
 
 /** The positions of a group with their role and their word in this language. */
 export interface HeldPosition {

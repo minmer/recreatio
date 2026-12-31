@@ -347,5 +347,6 @@
   "refused": {
     "givesAccess": "Osoba z tego zgłoszenia dostała przez nie rolę albo własną grupę. Ukryć je albo usunąć może tylko administrator grupy formularza.",
     "areaBlocked": "Tego zgłoszenia nie da się jeszcze usunąć, bo grupa tej osoby jest wciąż używana: {reasons} Najpierw to przenieś albo usuń."
-  }
+  },
+  "stays": "Odpowiedzi są usunięte. Osoba zostaje w grupie."
 }

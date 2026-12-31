@@ -1,13 +1,13 @@
 /**
  * How one enters a group, and who sees what, with made-up persons (`app-group-entry-check.mjs`). `?view=overview&case=<case>`, `?view=sides&case=<case>` (a group that whole groups enter), `?view=edit&case=<case>`,
- * `?view=new`, `?view=enter&case=<case>`, `?view=who&case=<case>`, each with `&lang=&mode=`. The group, its parts and all keys are made on this page by the code of the app itself; the service is
+ * `?view=new`, `?view=enter&case=<case>`, `?view=who&case=<case>`, `?view=older`, `?view=part&case=<part>`, each with `&lang=&mode=`. The group, its parts and all keys are made on this page by the code of the app itself; the service is
  * a small one in memory that keeps what it is sent. Nothing here is real.
  */
 import { createRoot } from 'react-dom/client';
 import '../../src/app/styles/base.css';
 import '../../src/app/ui/ui.css';
 import '../../src/app/groupspace/groupspace.css';
-import { aad, Field, newRolePair, seal, toBase64Url } from '../../src/app/core/crypto';
+import { aad, Field, fromBase64Url, newRolePair, seal, sealText, toBase64Url, wrapKey } from '../../src/app/core/crypto';
 import { Ring, type SealedRole } from '../../src/app/core/keys';
 import { holdRing } from '../../src/app/core/names';
 import { planGroup, readBlueprint } from '../../src/app/groups/groupPlan';
@@ -18,7 +18,12 @@ import { EditEntry } from '../../src/app/groupspace/entry/EditEntry';
 import { EnterBox } from '../../src/app/groupspace/entry/EnterPage';
 import { Overview } from '../../src/app/groupspace/entry/Overview';
 import { Sides } from '../../src/app/groupspace/entry/Sides';
+import { OlderGroup } from '../../src/app/groupspace/entry/OlderGroup';
+import { PartPage } from '../../src/app/groupspace/entry/PartPage';
 import { WhoSeesPage } from '../../src/app/groupspace/entry/WhoSees';
+import { valueAad } from '../../src/app/forms/form';
+import { registerGroupThings } from '../../src/app/people/things';
+import { seatAad } from '../../src/app/seats/seat';
 import type { Asked, Description, OwnEntry, Place } from '../../src/app/groupspace/entry/model';
 
 const q = new URLSearchParams(location.search);
@@ -73,14 +78,34 @@ const withGroups = (): Description => describe([place('group', 2, 3, 14, 0), pla
 });
 
 /* Entering: the names are fields of their own here. Two public halves of real keys, so that the answers are really sealed. */
+const town = asked(6, w('Where you get on', 'Wo du einsteigst', 'Gdzie wsiadasz'), 'leaders', false, w('For the stops of the coach.', 'Für die Halte des Busses.', 'Żeby zaplanować przystanki.'), { replaces: id(8) });
 let [forPerson, forLeaders] = ['', ''];
 const entrance = (mine: readonly OwnEntry[]) => ({
   ...CASES.stranger!(), name: which === 'account' || view === 'who' ? 'Quiet Meadow' : null, version: 3, open: which !== 'closed', stamp: 'stamp-1', keys: { person: forPerson, leaders: forLeaders }, mine,
-  entries: (which === 'short' ? entries.slice(0, 1) : entries).map((e): Asked => ({ ...e, kind: e.id === id(4) ? 'date' : e.id === id(5) ? 'consent' : 'line', identity: e.id === id(1) ? 'given_name' : e.id === id(2) ? 'surname' : e.id === id(4) ? 'born' : 'none' }))
+  entries: (which === 'short' ? entries.slice(0, 1) : which === 'news' ? [...entries, town] : entries).map((e): Asked => ({ ...e, kind: e.id === id(4) ? 'date' : e.id === id(5) ? 'consent' : 'line', identity: e.id === id(1) ? 'given_name' : e.id === id(2) ? 'surname' : e.id === id(4) ? 'born' : 'none' }))
 });
 const own = (more: Partial<OwnEntry> = {}): OwnEntry => ({ registrationId: id(700), seatId: id(701), roleId: PERSON_ID, letIn: true, version: 3, askedVersion: 3, agreed: false, named: false, ...more });
 const PERSON_ID = id(500);
 const entered = { mine: [] as OwnEntry[], posts: 0 };
+
+/** Ada's answers and the empty ones of a minor, sealed as the app seals them; the surname also hides whether the wrong part was opened. */
+const GIVEN: readonly (readonly [number, string])[] = [[1, 'Ada'], [2, 'Meadow'], [3, w('Nuts', 'Nüsse', 'Orzechy')], [4, '1990-05-01'], [8, 'Riverton']];
+const inPart = (n: number): 'person' | 'leaders' => (n === 4 || n === 5 ? 'person' : 'leaders');
+interface Sealed { readonly fieldId: string; readonly sealed: string; readonly wrappedKey: string; readonly officeKeySealed: null; readonly seatKeySealed: string }
+async function sealedAnswers(given: readonly (readonly [number, string])[], seatKey: Uint8Array): Promise<Sealed[]> {
+  return Promise.all(given.map(async ([n, text]) => {
+    const key = crypto.getRandomValues(new Uint8Array(32)), a = valueAad(id(n));
+    return {
+      fieldId: id(n), sealed: toBase64Url(await sealText(key, a, text)), officeKeySealed: null, seatKeySealed: toBase64Url(await seal(seatKey, a, key)),
+      wrappedKey: toBase64Url(await wrapKey(fromBase64Url(inPart(n) === 'person' ? forPerson : forLeaders), a, key))
+    };
+  }));
+}
+/* What lies in a group from before, and in a part besides the entries. */
+if (view === 'older' || view === 'part') registerGroupThings({
+  id: 'sample', order: 1, load: async () => (view === 'part' ? [{ key: 'calendar:1', kind: 'calendar', icon: 'calendar', label: w('Meetings of the leaders', 'Treffen der Leitung', 'Spotkania prowadzących'), href: '#/' }] : [
+    { key: `form:${id(60)}`, kind: 'form', icon: 'list', label: w('Sign-up for the journey', 'Anmeldung zur Fahrt', 'Zapisy na wyjazd'), href: '#/' }, { key: 'calendar:1', kind: 'calendar', icon: 'calendar', label: 'x', href: null }])
+});
 
 /* -- The service in memory ------------------------------------------------------------------------------------------- */
 
@@ -106,24 +131,39 @@ async function madeUpGroup() {
 
 async function service() {
   const { ring, person, built } = await madeUpGroup();
-  [forPerson, forLeaders] = (await Promise.all([newRolePair(), newRolePair()])).map((p) => toBase64Url(p.wrapPublicKey)) as [string, string];
+  const pairs = await Promise.all([newRolePair(), newRolePair()]);
+  [forPerson, forLeaders] = pairs.map((p) => toBase64Url(p.wrapPublicKey)) as [string, string];
+  const seatKey = crypto.getRandomValues(new Uint8Array(32));
+  const answers = await sealedAnswers(GIVEN, seatKey);
+  const seatKeySealed = toBase64Url(await wrapKey(fromBase64Url(person.wrapPublicKey), seatAad(id(701)), seatKey));
+  const news = { left: true };
   holdRing(ring);
   (window as any).__keys = { ring, graph: { personRoleId: PERSON, roles: [person], edges: [] } };
   const parts = (built.batch.parts ?? []) as readonly any[];
   const areas = [built.batch.area as any, ...parts.map((p) => p.area)];
   const setups = new Map<string, any>(parts.map((p) => [p.area.areaId, { ...p.setup, version: 1 }]));
   const grants = (areaId: string): any[] => (areaId === built.areaId ? built.batch.grants as any[] : parts.find((p) => p.area.areaId === areaId)?.grants ?? []);
-  const state = { formId: null as string | null, version: 0, asking: 'no', doc: null as any, fields: [] as any[] };
+  const partOf = (kind: string): string => parts.find((p) => p.part === kind)?.area.areaId;
+  const intakes = new Map(await Promise.all(pairs.map(async (pair, i) => {
+    const areaId = partOf(i === 0 ? 'person' : 'leaders');
+    return [areaId, { areaId, sealedForRoleId: PERSON, publicKey: toBase64Url(pair.wrapPublicKey), privateKeySealed: toBase64Url(await seal(ring.keyOf(PERSON), aad('intake', 'area', areaId, Field.EventIntakeKey, 1), pair.wrapPrivateKey)) }] as const;
+  })));
+  const linked = view === 'edit' && which === 'links';
+  const state = { formId: linked ? id(60) : null as string | null, version: linked ? 1 : 0, asking: 'no', doc: null as any, fields: [] as any[] };
   (window as any).__state = state;
   const G = built.areaId;
   const readers = (areaId: string) => [PERSON, ...grants(areaId).map((g) => g.roleId)];
+  const rows = () => areas.map((a) => ({ areaId: a.areaId, name: a.name, currentEpoch: 1, heldEpochs: 1, publicEpochs: 0, myLevel: 'admin', mayCertify: true, parentAreaId: a.parentAreaId, publicLevel: 'none', seatLevel: 'own', personal: false, ownChat: null,
+    partOf: a.areaId === G ? null : G, part: parts.find((p) => p.area.areaId === a.areaId)?.part ?? null }));
+  (window as any).__areas = rows();
   const settings = () => ({
     areaId: G, described: state.version > 0, isClass: which === 'class', version: state.version, asking: state.asking, formId: state.formId,
     controller: which === 'nobody' ? null : boss,
     parts: which === 'older' ? [] : parts.map((p) => (which === 'notMine' && p.part === 'person' ? { part: p.part, key: p.part, areaId: null, readers: null } : { part: p.part, key: p.part, areaId: p.area.areaId, readers: readers(p.area.areaId) })),
     fields: state.formId === null ? null : state.fields.map((f) => ({ id: f.fieldId, areaId: f.areaId, kind: f.kind, identity: f.identityRole, required: f.isRequired })),
-    doc: state.doc, versions: [], places: [place('group', 1, 0, 0, 0), place('person', 1, 0, 0, 0), place('leaders', 1, 0, 0, 0)],
-    past: { forms: [], small: [], links: [] }
+    past: which === 'past' ? { forms: [{ formId: id(60), asks: true, mayChange: true, keeps: [] }], small: [], links: [] }
+      : linked ? { forms: [], small: [], links: [{ invitationId: id(61), label: w('Poster in the hall', 'Aushang im Saal', 'Plakat w sali') }, { invitationId: id(62), label: null }, { invitationId: id(63), label: w('Both choirs', 'Beide Chöre', 'Oba chóry'), mayAsk: false }] } : { forms: [], small: [], links: [] },
+    doc: state.doc, versions: [], places: [place('group', 1, 0, 0, 0), place('person', 1, 0, 0, 0), place('leaders', 1, 0, 0, 0)]
   });
 
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
@@ -136,10 +176,7 @@ async function service() {
     const has = (end: string) => path.endsWith(end);
     if (has('/workspace/entry/features')) return say({ describe: true, enter: which !== 'today' });
     if (has('/session')) return say({ accountId: id(1), loginId: 'sample' });
-    if (has('/workspace/areas')) {
-      return say({ areas: areas.map((a) => ({ areaId: a.areaId, name: a.name, currentEpoch: 1, heldEpochs: 1, publicEpochs: 0, myLevel: 'admin', mayCertify: true, parentAreaId: a.parentAreaId, publicLevel: 'none', seatLevel: 'own', personal: false, ownChat: null,
-        partOf: a.areaId === G ? null : G, part: parts.find((p) => p.area.areaId === a.areaId)?.part ?? null })) });
-    }
+    if (has('/workspace/areas')) return say({ areas: rows() });
     if (has(`/workspace/area/${G}/entry/version`)) {
       if ((window as any).__refuse !== undefined) return say({ error: 'Po polsku.', code: (window as any).__refuse }, 409);
       if (state.doc !== null && JSON.stringify(state.doc) === JSON.stringify(body.doc)) return say({ areaId: G, version: state.version, changed: false });
@@ -152,10 +189,31 @@ async function service() {
       if (body.asking !== undefined) state.asking = body.asking;
       return say({ areaId: G, version: state.version });
     }
+    if (view === 'part' || view === 'older') {
+      const intake = /\/workspace\/area\/([^/]+)\/intake$/.exec(path);
+      if (intake !== null) return say(intakes.get(intake[1]!) ?? {}, intakes.has(intake[1]!) ? 200 : 404);
+      if (path.includes('/registrations')) return say({ registrations: [{ registrationId: id(700), seatId: id(701), roleId: PERSON, submittedAt: '2026-12-20T10:00:00Z', withdrawnAt: null, hidden: false, values: answers, checks: [], confirmedAt: null, baseId: null }] });
+      if (/\/workspace\/part\/[^/]+\/fields$/.test(path)) return say({ fields: entries.map((e) => ({ fieldId: e.id, areaId: partOf(inPart(Number(e.id.slice(-3)))), kind: 'line', identityRole: e.id === id(4) ? 'born' : 'none', position: 0 })), design: null });
+      if (has('/entry/inside')) {
+        const one = { letIn: true, byOffice: false, askedVersion: 3, agreed: true, positions: [], missing: [], maybe: [], cleared: [], roleId: PERSON };
+        return say({
+          areaId: G, version: 3, formId: id(60), notesId: null, before: { persons: [id(503)], places: 1 },
+          parts: parts.map((p) => ({ areaId: p.area.areaId, part: p.part, key: p.part, leads: true })),
+          people: [{ ...one, registrationId: id(700), seatId: id(701), at: '2026-12-20T10:00:00Z' }, { ...one, registrationId: id(710), seatId: id(711), roleId: null, byOffice: true, at: '2026-12-21T10:00:00Z', missing: [id(2), id(4)] }],
+          overdue: [{ fieldId: id(4), label: entries[3]!.label, count: 2, until: '2026-12-01' }]
+        });
+      }
+    }
     const area = /\/workspace\/area\/([^/]+)\/(keys|members|setup)$/.exec(path);
     if (area !== null) {
       const [, areaId, what] = area as unknown as [string, string, string];
       if (what === 'keys') return say({ keys: [{ roleId: PERSON, epoch: 1, sealedBlob: areas.find((a) => a.areaId === areaId)?.wrappedKey ?? null, sealedHeld: null }] });
+      if (what === 'members' && view === 'older') {
+        return say({ areaId, members: [
+          { roleId: PERSON, kind: 'person', wrapPublicKey: person.wrapPublicKey, capabilities: ['admin', 'write', 'read'] }, { roleId: id(502), kind: 'person', wrapPublicKey: '', capabilities: ['admin'] },
+          ...grants(areaId).map((g) => ({ roleId: g.roleId, kind: 'group', wrapPublicKey: '', capabilities: [g.certificate.capability] }))
+        ] });
+      }
       if (what === 'members') return say({ areaId, members: grants(areaId).map((g) => ({ roleId: g.roleId, kind: 'group', wrapPublicKey: '', capabilities: [g.certificate.capability] })) });
       if (!post) return say({ setup: setups.get(areaId) ?? null });
       if (body.version !== (setups.get(areaId)?.version ?? 0)) return say({ error: 'changed' }, 409);
@@ -175,7 +233,18 @@ async function service() {
     if (has('/workspace/groups')) return say({ areaId: body.area.areaId, ...(which === 'old' || body.parts === undefined ? {} : { partIds: body.parts.map((p: any) => p.area.areaId) }) });
     if (has('/controller')) return say({ areaId: G, controller: which === 'nobody' ? null : boss });
     if (has('/workspace/controllers')) return say({ records: [] });
-    if (view === 'enter' || view === 'who') {
+    if (has('/entry/mine')) {
+      const fresh = which === 'news' && news.left;
+      return say({ version: 3, notes: true, entries: entered.mine.map((m) => ({
+        ...m, seatKeySealed, values: answers, cleared: [], mayShow: [id(1), id(2)], shownSealed: null, shownEpoch: null,
+        news: { added: fresh ? [id(6)] : [], shown: [], purpose: fresh ? [id(3)] : [] },
+        older: which === 'news' ? [{ id: id(8), label: w('Town', 'Ort', 'Miejscowość'), kind: 'line', identity: 'none', kept: 'leaders' }] : []
+      })) });
+    }
+    if (has('/entry/answers') && post) { news.left = false; return say({ registrationId: body.registrationId }); }
+    if (has('/entry/members')) return say({ people: [], total: 1 });
+    if (has('/entry/shown') || has(`/workspace/area/${G}/names`)) return say({});
+    if (view === 'enter' || view === 'who' || view === 'part') {
       if (/\/entry\/(agree|leave)$/.test(path)) {
         if (which === 'elsewhere' && path.endsWith('leave')) return say({ error: 'Po polsku.', code: 'elsewhere' }, 409);
         entered.mine = path.endsWith('leave') ? [] : entered.mine.map((m) => ({ ...m, agreed: body.agreed, named: false }));
@@ -204,12 +273,15 @@ if (view === 'overview') {
   void service().then((G) => {
     (window as any).__group = G;
     const who = { accountId: id(1), loginId: 'sample' } as any;
-    if (view === 'who' && which !== 'plain') entered.mine = [own(which === 'agreed' ? { agreed: true } : which === 'waiting' ? { letIn: false } : {})];
+    if (view === 'who' && which !== 'plain') entered.mine = [own(which === 'agreed' ? { agreed: true } : which === 'waiting' ? { letIn: false } : which === 'news' ? { askedVersion: 2, agreed: true, named: true } : {})];
     const { ring } = (window as any).__keys;
-    const caller = { kind: 'account', areaId: G, areaName: 'Quiet Meadow', level: 'read', who, me: { ring, names: new Map([[PERSON, 'Ada Meadow']]), roles: [] } } as any;
+    const { graph } = (window as any).__keys;
+    const caller = { kind: 'account', areaId: G, areaName: 'Quiet Meadow', level: 'read', who, areas: (window as any).__areas ?? [], me: { ring, names: new Map([[PERSON, 'Ada Meadow']]), roles: graph.roles }, key: async () => undefined } as any;
     root.render(
       <main className="wk-main">
         {view === 'new' ? <NewGroup who={who} parentAreaId={G} onClose={() => undefined} />
+          : view === 'older' ? <OlderGroup caller={caller} back="#/moje" />
+          : view === 'part' ? <PartPage caller={caller} part={which} back="#/moje" />
           : view === 'who' ? <WhoSeesPage caller={caller} back="#/moje" again={() => undefined} />
           : view === 'enter' ? <div className="gs-page gs-plain"><h1 className="wk-h1">Quiet Meadow</h1><EnterBox areaId={G} who={null} link={null} onIn={() => { (window as any).__in = true; }} none={<p data-none="">none</p>} /></div> : <EditEntry areaId={G} who={who} back="#/moje" />}
       </main>

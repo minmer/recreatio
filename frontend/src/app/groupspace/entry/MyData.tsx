@@ -14,7 +14,7 @@ import { Loading } from '../../ui/Loading';
 import type { Caller } from '../caller';
 import { fieldsOf, isMinor, missingOf, type Self } from './enter';
 import { loadMine, openMine, placeKey, sendAnswers, showMine, somethingNew, type MyEntry } from './mine';
-import { listed, type Asked, type Entrance, type OwnEntry } from './model';
+import { saidDay, listed, type Asked, type Entrance, type OwnEntry } from './model';
 import { Sentences } from './Overview';
 
 interface Open { readonly entry: MyEntry; readonly key: Uint8Array | null; readonly values: ReadonlyMap<string, string>; readonly notes: boolean }
@@ -106,8 +106,8 @@ export function MyData({ caller, self, d, own, onChanged }: {
         <>
           {key === null && <p className="gs-hint">{t('groupEntry.data.closed')}</p>}
           {key !== null && answered.length === 0 && <p className="gs-hint">{t('groupEntry.data.none')}</p>}
-          {answered.length > 0 && <dl className="ge-answers">{answered.map((a) => <div key={a.id} data-my-answer={a.id}><dt>{a.label}</dt><dd>{a.value}</dd></div>)}</dl>}
-          {older.length > 0 && <><p className="ge-who">{t('groupEntry.data.older')}</p><dl className="ge-answers" data-my-older="">{older.map((a) => <div key={a.id}><dt>{a.label}</dt><dd>{a.value}</dd></div>)}</dl></>}
+          {answered.length > 0 && <dl className="ge-answers">{answered.map((a) => <div key={a.id} data-my-answer={a.id}><dt>{a.label}</dt><dd>{saidDay(a.value, t.locale)}</dd></div>)}</dl>}
+          {older.length > 0 && <><p className="ge-who">{t('groupEntry.data.older')}</p><dl className="ge-answers" data-my-older="">{older.map((a) => <div key={a.id}><dt>{a.label}</dt><dd>{saidDay(a.value, t.locale)}</dd></div>)}</dl></>}
           {cleared.length > 0 && <p className="ge-who" data-my-cleared="">{t('groupEntry.data.cleared', { what: listed(cleared.map((e) => e.label), t.locale) })}</p>}
           {at.notes && <p className="ge-who" data-my-notes="">{t('groupEntry.data.notes')}</p>}
           {said !== null && <p className="gs-note" role="status">{said}</p>}
@@ -168,7 +168,7 @@ function News({ d, entry, values, busy, onSend }: {
             setTaken((had) => { const next = new Set(had); if (on) next.add(o.to.id); else next.delete(o.to.id); return next; });
             setTyped((had) => { const next = { ...had }; if (on) next[o.to.id] = o.value; else delete next[o.to.id]; return next; });
           }} />
-          <span>{t('groupEntry.news.take', { what: o.label, value: shownAnswer(o.to.kind, o.value) })}</span>
+          <span>{t('groupEntry.news.take', { what: o.label, value: saidDay(shownAnswer(o.to.kind, o.value), t.locale) })}</span>
         </label>
       ))}
       {open.length > 0 && <FormFlow items={open.map((e) => ({ type: 'field' as const, id: e.id }))} fields={fields} answers={typed} outcome={PLAIN} onAnswer={(id, value) => setTyped((had) => ({ ...had, [id]: value }))} />}

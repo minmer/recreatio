@@ -25,9 +25,13 @@ const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(join(workspace, 'entry.ts'), `
 export { fieldsOf, isMinor, missingOf, prefilled, keptAnswers, shownName, showsWholeName, sentOf, whyNot, REFUSALS } from '${app}groupspace/entry/enter';
 export { wordsOf } from '${app}groupspace/entry/requests';
+export { toShow, openMine, somethingNew } from '${app}groupspace/entry/mine';
+export { readShown } from '${app}groupspace/entry/members';
+export { owed, positionWords } from '${app}groupspace/entry/inside';
+export { goesTo, givesStill, cannotEnd } from '${app}groupspace/entry/older';
 export { nameFor, noteUnnamed } from '${app}chat/unnamed';
-export { sentencesOf, listed, offersEntry, sideOf } from '${app}groupspace/entry/model';
-export { draftOf, linesOf, missingIn, docOf, previewOf, membersOf, freshExtra, isPartDoc, REFUSED } from '${app}groupspace/entry/description';
+export { sentencesOf, listed, offersEntry, sideOf, saidDay } from '${app}groupspace/entry/model';
+export { draftOf, linesOf, missingIn, docOf, previewOf, membersOf, freshExtra, isPartDoc, REFUSED, replaceable } from '${app}groupspace/entry/description';
 export { bestRole, ledGroups, open as openFor, asEntrance } from '${app}groupspace/entry/groups';
 export { partName } from '${app}groupspace/entry/parts';
 export { readBlueprint, planGroup, isStoredGroup } from '${app}groups/groupPlan';
@@ -72,8 +76,10 @@ try {
   const short = (list) => list.map((s) => [s.text, s.entries.map((x) => x.label).join('+'), s.count, s.notes.map((n) => n.text + (n.count === undefined ? '' : `:${n.count}`)).join(' ')]);
   const plain = [at('group', 2, 3, 14, 0), at('person', 2, 0, 0, 0), at('leaders', 2, 3, 0, 0)];
   assert.deepEqual(short(say(plain)), [
-    ['sees.group', 'First name', 19, 'sees.ifYouAgree'], ['sees.person', 'Birthday', 2, ''], ['sees.leaders', 'First name+Food', 5, '']
-  ]);
+    ['sees.group', 'First name', 19, 'sees.ifYouAgree'], ['sees.person', 'Birthday', 2, ''], ['sees.leaders', 'Food', 5, 'sees.leadersToo']
+  ], 'what the others may see is not listed a second time for the leaders');
+  assert.deepEqual(short(say(plain, [entries[0]])).at(-1), ['sees.leadersAnyway', 'First name', 5, ''], 'nothing on top of it: said without a list');
+  assert.deepEqual(short(say(plain, [entries[0], entries[1], e(9, 'Voice', 'person', true)])).at(-1), ['sees.leaders', 'First name+Food', 5, ''], 'the others see something the leaders do not: then the list is whole');
   ok('first what the others see, then only the administrators, then the leaders; the numbers are all who can read');
 
   const only = (places, list) => say(places, list).some((s) => s.text === 'sees.person');
@@ -90,12 +96,15 @@ try {
   }
   const outside = (...more) => ['group', 'person', 'leaders'].map((key, i) => ({ key, more: more[i] }));
   assert.deepEqual(short(say(outside(false, true, true))), [
-    ['sees.group', 'First name', null, 'sees.ifYouAgree'], ['sees.personMore', 'Birthday', null, ''], ['sees.leaders', 'First name+Food', null, 'sees.more']
+    ['sees.group', 'First name', null, 'sees.ifYouAgree'], ['sees.personMore', 'Birthday', null, ''], ['sees.leaders', 'Food', null, 'sees.leadersToo sees.more']
   ], 'whoever has no way in gets no number, and is told all the same that there is somebody more');
-  assert.deepEqual(short(say(outside(false, false, false))).map((x) => [x[0], x[3]]), [['sees.group', 'sees.ifYouAgree'], ['sees.person', ''], ['sees.leaders', '']], 'and "only" where it is true');
+  assert.deepEqual(short(say(outside(false, false, false))).map((x) => [x[0], x[3]]), [['sees.group', 'sees.ifYouAgree'], ['sees.person', ''], ['sees.leaders', 'sees.leadersToo']], 'and "only" where it is true');
   assert.deepEqual(short(say(outside(false, true, false), [e(1, 'A', 'person', true)])).at(-1), ['sees.personAnyway', 'A', null, 'sees.more']);
-  assert.ok(say(plain).find((s) => s.text === 'sees.leaders').notes.length === 0 && say([plain[0], plain[1], at('leaders', 2, 3, 2, 4, { ai: true })]).find((s) => s.text === 'sees.leaders').notes.map((n) => n.text).join() === 'sees.moreInside,sees.moreOutside,sees.ai');
+  assert.ok(say(plain).find((s) => s.text === 'sees.leaders').notes.length === 1 && say([plain[0], plain[1], at('leaders', 2, 3, 2, 4, { ai: true })]).find((s) => s.text === 'sees.leaders').notes.map((n) => n.text).join() === 'sees.leadersToo,sees.moreInside,sees.moreOutside,sees.ai');
   ok('"only the administrators" is said only if it is true: 7 ways to break it, each named under the sentence; without numbers the warning stays');
+
+  assert.deepEqual(short(say([at('group', 2, 3, 14, 0, { classes: 7 }), plain[1], plain[2]]))[0], ['sees.group', 'First name', 19, 'sees.ifYouAgree sees.classes:7'], 'whoever only learns with a world of the group is named beside the number, not in it');
+  assert.ok(!JSON.stringify(say([at('group', 2, 3, 14, 0, { classes: null }), plain[1], plain[2]])).includes('sees.classes'));
 
   assert.deepEqual(short(say(plain, [e(1, 'A', 'person', true), e(2, 'B', 'group'), e(3, 'C', 'elsewhere')])).map((x) => x.slice(0, 2)),
     [['sees.group', 'A'], ['sees.group', 'B'], ['sees.personAnyway', 'A'], ['sees.elsewhere', 'C']]);
@@ -104,7 +113,7 @@ try {
   for (const kept of ['group', 'person', 'leaders', 'elsewhere']) for (const shown of [true, false]) { assert.ok(say(plain, [e(1, 'A', kept, shown)]).length >= 1, `${kept} ${shown}`); told += 1; }
   ok(`no question is left out, wherever its answer lies (${told} ways)`);
 
-  const texts = ['group', 'person', 'personMore', 'personAnyway', 'leaders', 'extra', 'elsewhere', 'ifYouAgree', 'count', 'moreInside', 'moreOutside', 'more', 'links', 'everybody', 'ai'];
+  const texts = ['group', 'person', 'personMore', 'personAnyway', 'leaders', 'leadersAnyway', 'leadersToo', 'extra', 'elsewhere', 'ifYouAgree', 'count', 'moreInside', 'moreOutside', 'more', 'links', 'everybody', 'ai', 'classes'];
   for (const l of ['en', 'de', 'pl']) {
     for (const k of texts) assert.ok(words[l].sees[k], `${l} sees.${k}`);
     for (const k of m.REFUSED) assert.ok(words[l].refused[k], `${l} refused.${k}`);
@@ -143,7 +152,7 @@ try {
   assert.deepEqual([again.roles, again.extras[id(4)]], [[id(31)], { purpose: 'told', shown: true, when: 'minor', until: '2027-01-01', replaces: id(8), about: null }], 'what is published is where one goes on');
   assert.deepEqual([m.docOf(later, again, m.linesOf(later, fields, again)).who, m.docOf(later, again, m.linesOf(later, fields, again)).members], ['both', [id(4)]], 'who enters and what the members are asked stay as published');
   assert.equal(m.draftOf(later, { roles: [], extras: { [id(4)]: { ...again.extras[id(4)], purpose: 'kept' } } }, []).extras[id(4)].purpose, 'kept', 'what was being written goes before it');
-  assert.deepEqual(m.sentencesOf(m.previewOf(settings(), 'X', full, m.linesOf(settings(), fields, full))).map((s) => s.text), ['sees.group', 'sees.person', 'sees.leaders']);
+  assert.deepEqual(m.sentencesOf(m.previewOf(settings(), 'X', full, m.linesOf(settings(), fields, full))).map((s) => s.text), ['sees.group', 'sees.person', 'sees.leadersAnyway']);
   ok('the document names parts, readers and questions as the service reads them; the preview uses the same sentences');
 
   /* A whole group enters, or belongs here: what is asked about it, and what each of its members is asked. */
@@ -269,6 +278,26 @@ try {
   assert.deepEqual([asks.name, asks.shown, asks.answers.map((a) => a.label)], ['Ada Meadow', 'Ada', ['Parents agree', 'Food']], 'who leads reads all of it and writes down only what the others may see');
   for (const l of ['en', 'de', 'pl']) for (const k of m.REFUSALS) assert.ok(words[l].enter.no[k], `${l} enter.no.${k}`);
   ok('the name for the others is made only of what the group shows them; every refusal has its words');
+  /* Inside: what the others may see now, what somebody still owes, where an older answer would go. */
+  const S = [...E.slice(0, 2), { ...e(6, 'Voice', 'leaders', true) }, { ...e(7, 'Town', 'leaders', true) }];
+  const mineOf = (mayShow, cleared = []) => m.toShow(S, { mayShow, cleared }, new Map([[id(1), 'Ada'], [id(2), 'Meadow'], [id(6), ' Alto '], [id(7), 'Riverton']]));
+  assert.deepEqual([mineOf([id(1), id(2), id(6)]).name, mineOf([id(1), id(2), id(6)]).shown], ['Ada Meadow', [{ id: id(6), label: 'Voice', value: 'Alto' }]], 'only what the version one said yes to had shown: a town shown since then stays closed');
+  assert.deepEqual([mineOf([]).name, mineOf([]).shown, mineOf([id(6)], [id(6)]).shown], [null, [], []], 'nothing without a yes, nothing that was deleted');
+  assert.deepEqual([m.saidDay('1990-05-01', 'de'), m.saidDay('1990-05-01x', 'de'), m.saidDay('2026-99-99', 'de')], ['1. Mai 1990', '1990-05-01x', '2026-99-99'], 'a day is said as one says it');
+  assert.deepEqual(m.toShow([{ ...S[2], kind: 'consent' }], { mayShow: [id(6)], cleared: [] }, new Map([[id(6), 'something else']])).shown, [], 'a permission nobody gave is not shown as one');
+  assert.deepEqual(m.toShow(S.map((x) => (x.id === id(6) ? { ...x, shown: false } : x)), { mayShow: [id(6)], cleared: [] }, new Map([[id(6), 'Alto']])).shown, [], 'nothing the group does not show any more');
+  assert.deepEqual([m.somethingNew({ news: { added: [], shown: [], purpose: [] } }), m.somethingNew({ news: { added: [], shown: [], purpose: ['x'] } })], [false, true]);
+  assert.deepEqual([m.readShown('{'), m.readShown('null'), m.readShown('{"shown":[1,{"id":"a","label":"b"},{"id":"a","label":"b","value":"c"}]}')], [[], [], [{ id: 'a', label: 'b', value: 'c' }]], 'what another browser wrote is looked at before it is shown');
+  const owes = (born, missing = [], maybe = [id(4)]) => m.owed(E, { missing, maybe }, new Map(born === null ? [] : [[id(3), born]]), day);
+  assert.deepEqual([owes('1990-01-01'), owes('2015-01-01'), owes(null), owes('1990-01-01', [id(2).toUpperCase()])], [[], ['Parents agree'], [], ['Surname']], 'what only a minor owes is missing only from a minor');
+  assert.deepEqual([[{ identityRole: 'surname', kind: 'line' }], [{ identityRole: 'none', kind: 'text' }, { identityRole: 'phone', kind: 'line' }], [{ identityRole: 'none', kind: 'consent' }]].map(m.goesTo), ['leaders', 'person', 'person']);
+  const asked1 = { doc: { entries: [{ id: id(1), label: 'Old one' }] } };
+  assert.deepEqual([m.replaceable(asked1, { published: false, field: { fieldId: id(9) } }).map((x) => x.label), m.replaceable(asked1, { published: true, field: { fieldId: id(9) } }), m.replaceable({ doc: null }, { published: false, field: { fieldId: id(9) } })], [['Old one'], [], []], 'only a new question takes the place of one that was asked');
+  const past = (forms, small) => ({ forms, small, links: [] });
+  assert.deepEqual([m.givesStill(past([], [])), m.cannotEnd(past([{ mayChange: true }], [{ used: false }])), m.cannotEnd(past([], [{ used: true }]))], [false, false, true]);
+  assert.deepEqual(m.positionWords([id(1), id(2).toUpperCase(), id(3)], [{ roleId: id(2), word: 'Members' }, { roleId: null, word: 'x' }], new Map([[id(1), 'Parents'], [id(2), 'zz']])), ['Parents', 'Members'], 'a role is called what the group calls it, also for somebody who does not hold it');
+  ok('inside: the others see only what was shown when one agreed; what is missing; where answers of before would go');
+
   m.noteUnnamed(id(1), [id(2)]);
   assert.deepEqual([m.nameFor(id(1).toUpperCase(), id(2).toUpperCase(), 'Ada'), m.nameFor(id(1), id(3), 'Ben'), m.nameFor(id(4), id(2), 'Ada')], [null, 'Ben', 'Ada']);
   m.noteUnnamed(id(1), undefined);
@@ -282,7 +311,7 @@ try {
     assert.ok(findBrowser() !== null, 'a browser is there (or NO_BROWSER=1)');
     globalThis.fetch = realFetch;
     const page = await buildPage(workspace, 'groupEntry', join(process.cwd(), 'scripts/harness/groupEntry.tsx'), {
-      lang: 'en', body: 'margin:0', alias: [[/\/core\/ringOf$/, join(process.cwd(), 'scripts/harness/stubGroupKeys.ts')]],
+      lang: 'en', body: 'margin:0', alias: [[/\/ringOf$/, join(process.cwd(), 'scripts/harness/stubGroupKeys.ts')]],
       /* What the app's own build does with `import.meta.glob`: each blueprint file by its path. */
       setup: (one) => one.onLoad({ filter: /[\\/]groups[\\/]blueprints\.ts$/ }, async (file) => {
         const files = (await readdir(join(process.cwd(), 'src/app/groups/blueprints'))).filter((f) => f.endsWith('.json'));
@@ -469,6 +498,26 @@ try {
     assert.deepEqual([last.version, last.stamp, last.agreed, last.values.length, last.holder, last.link, last.office], [3, 'stamp-1', true, 3, null, null, null]);
     const bare = JSON.stringify(posts).match(/.{0,80}("Ada"|Ada Mea|Meadow|1990-05).{0,40}/);
     assert.equal(bare?.[0] ?? null, null, 'nothing of it can be read on the way');
+    assert.ok(await has('[data-entry-waiting] [data-link-share]'), 'without an account the way back is shown, once');
+    for (const [width, lang] of [[320, 'de'], [390, 'pl'], [1280, 'en']]) {
+      await b.size(width, 860, width < 700);
+      await b.open(`view=enter&case=in&lang=${lang}`, 60);
+      await has(send, 30000);
+      await b.eval("document.querySelectorAll('.ge-form input:not([type=checkbox]):not([type=date])').forEach((e, i) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ['Ada', 'Meadow', 'x'][i]); e.dispatchEvent(new Event('input', { bubbles: true })); })");
+      await b.eval("(() => { const e = document.querySelector('.ge-form input[type=date]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '1990-05-01'); e.dispatchEvent(new Event('input', { bubbles: true })); })()");
+      await press(send);
+      assert.ok(await has('[data-entry-in]', 20000), 'in, and said so');
+      const text = await measure(`enter-in-${width}-${lang}`, width);
+      assert.ok(text.includes(words[lang].enter.inTitle), lang);
+      const posted = await b.eval("window.__sent.find((s) => s.path.endsWith('/entry') && s.body.seat)?.path !== undefined");
+      const url = await b.eval("document.querySelector('[data-link-share] input').value");
+      assert.ok(posted && /#\/moje\/[^/]+.+/.test(url), `one's own link leads into the group: ${url.replace(/[A-Za-z0-9_-]{30,}/g, '…')}`);
+      assert.ok(await b.eval("document.querySelector('[data-link-copy]') !== null && window.__in !== true"), 'nobody is led on before they have seen it');
+      await press('[data-entry-inside]');
+      assert.ok(await b.until('window.__in === true'), 'and on into the group');
+    }
+    await b.size(390, 844, true);
+    ok('without an account one sees one\'s own link once: after entering, and after asking');
     await b.open('view=enter&case=none&lang=en', 60);
     assert.ok(await has('[data-none]', 30000), 'no description: the way of before');
     ok('entering: missing answers, no network and a changed description lose nothing; no answer goes out readable');
@@ -489,6 +538,56 @@ try {
     await press('[data-entry-leave-yes]');
     assert.ok(await b.until(`document.querySelector('[data-entry-mine] .wk-error')?.textContent === ${JSON.stringify(words.en.mine.elsewhere)}`, 20000), 'why it is not possible is said');
     ok('inside: yes, taking it back and leaving, each by the person themselves');
+
+    /* What is new is asked once; "no" sends nothing but that one was asked. */
+    for (const [width, lang, mode] of [[320, 'de', 'light'], [390, 'pl', 'dark'], [1280, 'en', 'light']]) {
+      await b.size(width, 860, width < 700);
+      await b.open(`view=who&case=news&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-entry-news]', 30000), 'something new is asked');
+      await measure(`who-news-${width}-${lang}`, width);
+      await press('[data-my-correct]');
+      await b.sleep(100);
+      await measure(`who-correct-${width}-${lang}`, width);
+      await b.open(`view=edit&case=past&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-entry-begin]', 30000));
+      await press('[data-entry-begin]');
+      assert.ok(await has('[data-entry-gives]', 30000), 'what still gives a role is said');
+      await measure(`edit-past-${width}-${lang}`, width);
+      await b.open(`view=edit&case=links&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-entry-old-links="3"]', 30000), 'links without the questions are listed');
+      assert.ok(await b.eval("document.querySelectorAll('[data-old-link-asks]').length === 2 && document.querySelector('[data-old-link-several]') !== null"), 'one into several groups can only be ended');
+      await press('[data-old-links-all]');
+      await measure(`edit-links-${width}-${lang}`, width);
+      await b.open(`view=older&case=older&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-lying-readers]', 60000), 'an older group: what is made, and what lies there today');
+      assert.equal(await b.eval("document.querySelectorAll('[data-older-nameless=\"2\"]').length"), 1, 'who leads without a role in common gets no part, and is counted where nobody knows the name');
+      await measure(`older-${width}-${lang}`, width);
+      await b.open(`view=part&case=leaders&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-part-person]', 60000), 'the part of the leaders');
+      const text = await measure(`part-leaders-${width}-${lang}`, width);
+      assert.ok(text.includes('Ada Meadow') && !text.includes('1990'), 'the name is there, an answer of the other part is not');
+      await b.open(`view=part&case=person&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-overdue-ask]', 60000), 'what is not needed any more');
+      await press('[data-overdue-ask]');
+      await measure(`part-person-${width}-${lang}`, width);
+    }
+    await b.size(390, 844, true);
+    const answers = "window.__sent.filter((s) => s.path.endsWith('/answers')).map((s) => s.body)";
+    await b.open('view=who&case=news&lang=en', 60);
+    await has('[data-news-no]', 30000);
+    assert.equal(await b.eval("document.querySelector('[data-news-take] input').checked"), false, 'an old answer is offered, not taken along');
+    await press('[data-news-no]');
+    assert.ok(await b.until("!document.querySelector('[data-entry-news]')", 20000), 'asked once');
+    assert.deepEqual((await b.eval(answers)).map((a) => [a.agreed, a.values]), [[null, []]], 'no: nothing changes');
+    await b.open('view=who&case=news&lang=en', 60);
+    await has('[data-news-take]', 30000);
+    await press('[data-news-take] input');
+    await press('[data-news-send]');
+    assert.ok(await b.until("!document.querySelector('[data-entry-news]')", 20000));
+    const took = (await b.eval(answers))[0];
+    assert.deepEqual([took.agreed, took.values.map((v) => v.fieldId)], [null, [id(6)]], 'the old answer is sealed anew by the person');
+    assert.ok(!JSON.stringify(took).includes('Riverton'), 'and does not go out readable');
+    ok('inside: what is new is asked once, "no" changes nothing, an old answer goes along only if one says so; the parts, older groups and links on the screen');
 
     assert.deepEqual(wrong, []);
     ok(`${seen} screens: width, one heading, places to press, no text missing`);

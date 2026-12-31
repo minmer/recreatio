@@ -26,6 +26,7 @@ import type { ReactNode } from 'react';
 
 import { FormControllerNote } from '../areas/AreaController';
 import { fmtDate, useT } from '../core/i18n';
+import { toast } from '../ui/dialogs';
 import { questionsAreaOf, updateModule } from '../modules/module';
 import { QuestionsAreaSettings } from './QuestionsAreaSettings';
 import { ModuleSettings } from '../modules/ModuleSettings';
@@ -644,7 +645,7 @@ export function FormOffice(props: FormOfficeProps) {
               await reread();
             })}
             onRemove={(s) => void act(t('formsOffice.deleting'), async () => {
-              await removeSubmission(s.registrationId);
+              if ((await removeSubmission(s.registrationId)).stays === true) toast(t('formsOffice.stays'));
               await reread();
             })}
             onError={setFailed}

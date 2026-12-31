@@ -195,6 +195,7 @@ const knownText = (said: object): string | null => {
   if (code === 'gives') return t('core.session.gives');
   if (code === 'oldLink') return t('core.session.oldLink');
   if (code === 'behindGroup') return t('core.session.behindGroup');
+  if (code === 'adminOnly') return t('core.session.adminOnly');
   if (code === 'module-in-bin' && typeof binned === 'number') {
     return t('core.session.bin.module', { count: binned }) + (typeof living === 'number' && living > 0 ? ` ${t('core.session.bin.moduleToo', { count: living })}` : '');
   }

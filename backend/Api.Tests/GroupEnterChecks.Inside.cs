@@ -45,9 +45,9 @@ internal static partial class GroupEnterChecks
                 {SignInOperator.EmptyForms}
                 SELECT COUNT(*) FROM app.registration_value WHERE registration_id = @i AND wrapped_key IS NOT NULL;
                 ROLLBACK;
-                """, ("@b", Blob), ("@i", id));
-            check(await Left("") == 3, "envelopes: every reader of a protected part still opens the answers");
-            check(await Left("DELETE h FROM app.intake_holder h JOIN app.slug_field f ON f.area_id = h.area_id JOIN app.registration_value v ON v.field_id = f.id WHERE v.registration_id = @i;") == 0, "envelopes: … an ordinary form is tidied up as before");
+                """, ("@b", Blob), ("@i", id), ("@r", w.Leader.Person.Id), ("@now", now));
+            check(await Left("INSERT INTO app.intake_holder (area_id, role_id, private_key_sealed, made_at) SELECT area_id, @r, @b, @now FROM app.intake WHERE area_id IN (SELECT f.area_id FROM app.slug_field f JOIN app.registration_value v ON v.field_id = f.id WHERE v.registration_id = @i);") == 3, "envelopes: every reader of a protected part still opens the answers");
+            check(await Left("") == 0, "envelopes: … an ordinary form is tidied up as before");
         }
 
         /// <summary>The others learn a name only from somebody who said yes to their name: not from before, not from a link, not from another yes.</summary>
@@ -340,7 +340,7 @@ internal static partial class GroupEnterChecks
         private async Task PastAsync()
         {
             var w = await WorldAsync(new Kind("past"), described: false);
-            Link old = await LinkAsync(w, w.Member, asks: false), asking = await LinkAsync(w, w.Member, asks: true), elsewhere = await LinkAsync(w, await RoleAsync(), asks: false);
+            Link old = await LinkAsync(w, w.Member, asks: false), asking = await LinkAsync(w, w.Member, asks: true), elsewhere = await LinkAsync(w, await RoleAsync(), asks: false), leading = await LinkAsync(w, w.Admins, asks: false);
             var other = await RoleAsync();
             await HoldsAsync(w.Leader.Person.Id, other.Id);
             Guid gives = await OtherFormAsync(w, w.Member), harmless = await OtherFormAsync(w, other);
@@ -349,6 +349,7 @@ internal static partial class GroupEnterChecks
             check(reply.Status == 200, $"past: the settings ({reply})");
             var past = reply.Json.GetProperty("past");
             check(List(past, "links").Select(l => l.GetProperty("invitationId").GetString()).SequenceEqual([T(old.Id)]) && !past.ToString().Contains(T(asking.Id)) && !past.ToString().Contains(T(elsewhere.Id)), $"past: only the link that opens this group at once ({past})");
+            check(!past.ToString().Contains(T(leading.Id)) && List(past, "links").All(l => l.GetProperty("mayAsk").GetBoolean()), $"past: a link that leads is without questions on purpose and is not in the list ({past})");
             var forms = List(past, "forms").ToDictionary(f => f.GetProperty("formId").GetString()!);
             check(forms.Count == 2 && !forms.ContainsKey(T(harmless)), "past: the form that gives a role of the group, and the one that is to ask the questions");
             check(Texts(forms[T(gives)], "keeps").SequenceEqual([T(other.Id)]) && Texts(forms[T(w.Form)], "keeps").Count == 0 && forms[T(w.Form)].GetProperty("asks").GetBoolean(), "past: the one keeps what leads elsewhere, the other keeps nothing");

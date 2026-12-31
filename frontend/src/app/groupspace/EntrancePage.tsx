@@ -21,6 +21,7 @@ import { Field, Part, Post, Posts, Quiet, Road, Tick, Way } from '../ui/trail/Tr
 import { entrancePath, SPOTS, spotsFor, type Spot } from './arrange';
 import { DateStop, dateWords, dayWords, PartsMissing, whenWords } from './bits';
 import { howMany, myWords, positionsOf, type GroupPeople } from './people';
+import { saidDay } from './entry/model';
 import type { Entrance } from './useEntrance';
 import { GroupFooter } from './GroupFooter';
 
@@ -146,11 +147,11 @@ function Start({ entrance, caller, hue, now, spots, lead }: Seen & { readonly sp
   if (people !== null && people.counts.length > 0 && howMany(people) > 1 && people.agreed !== true) put('people', false, (
     <Part title={t('groupHome.people.title')} more={to('osoby')}><Numbers people={people} /></Part>
   ));
-  else if (people !== null && (people.people.length > 1 || people.counts.length > 0) && howMany(people) > 1) put('people', false, (
+  else if (people !== null && howMany(people) > 1) put('people', false, (
     <Part title={t('groupHome.people.title')} more={to('osoby')}>
       <p className="gs-names">
         {people.people.slice(0, FACES).map((p) => p.name).join(', ')}
-        {howMany(people) > Math.min(people.people.length, FACES) && ` ${t('groupHome.people.andMore', { count: howMany(people) - Math.min(people.people.length, FACES) })}`}
+        {people.people.length === 0 ? t('groupHome.people.notAgreed', { count: howMany(people) }) : howMany(people) > Math.min(people.people.length, FACES) && ` ${t('groupHome.people.andMore', { count: howMany(people) - Math.min(people.people.length, FACES) })}`}
       </p>
     </Part>
   ));
@@ -319,7 +320,7 @@ function People({ entrance }: Seen) {
   const byWord = words.length > 0 && words.length * 3 <= others.length;
   const list = (some: typeof lead, withWord = true) => (
     <ul className="gs-people">
-      {some.map((p) => <li key={p.key}><b>{p.name}</b>{withWord && p.word !== null && <span>{p.word}</span>}{p.me && <span>{t('groupHome.people.you')}</span>}{p.shown?.map((s) => <span key={s.label} data-person-shown="">{s.label}: {s.value}</span>)}</li>)}
+      {some.map((p) => <li key={p.key}><b>{p.name}</b>{withWord && p.word !== null && <span>{p.word}</span>}{p.me && <span>{t('groupHome.people.you')}</span>}{p.shown?.map((s) => <span key={s.label} data-person-shown="">{s.label}: {saidDay(s.value, t.locale)}</span>)}</li>)}
     </ul>
   );
   return (

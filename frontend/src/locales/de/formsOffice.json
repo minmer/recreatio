@@ -319,5 +319,6 @@
   "refused": {
     "givesAccess": "Die Person dieser Anmeldung hat dadurch eine Rolle oder eine eigene Gruppe bekommen. Ausblenden oder löschen kann sie nur, wer die Gruppe des Formulars verwaltet.",
     "areaBlocked": "Diese Anmeldung lässt sich noch nicht löschen, weil die eigene Gruppe der Person noch gebraucht wird: {reasons} Verschiebe oder lösche das zuerst."
-  }
+  },
+  "stays": "Die Antworten sind gelöscht. Die Person bleibt in der Gruppe."
 }

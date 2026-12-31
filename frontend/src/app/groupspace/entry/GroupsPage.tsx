@@ -19,7 +19,7 @@ import { same, type AccountCaller, type Caller } from '../caller';
 import { leaveGroup } from './enter';
 import { MemberGoing } from './ForMembers';
 import { dayOf, loadGoing, loadOurs, silentOf, type Mine, type OurGoing, type Ours } from './groups';
-import { listed } from './model';
+import { listed, saidDay } from './model';
 import { answersOf, loadEntryPeople, putEntryAside, type EntryPeople } from './requests';
 import './entry.css';
 
@@ -184,6 +184,7 @@ function Here({ caller, people, look }: { readonly caller: AccountCaller; readon
   );
 }
 
-const Words = ({ answers }: { readonly answers: readonly { readonly label: string; readonly value: string }[] }) => (
-  <dl className="ge-answers">{answers.map((a, i) => <div key={i}><dt>{a.label}</dt><dd>{a.value}</dd></div>)}</dl>
-);
+function Words({ answers }: { readonly answers: readonly { readonly label: string; readonly value: string }[] }) {
+  const t = useT();
+  return <dl className="ge-answers">{answers.map((a, i) => <div key={i}><dt>{a.label}</dt><dd>{saidDay(a.value, t.locale)}</dd></div>)}</dl>;
+}

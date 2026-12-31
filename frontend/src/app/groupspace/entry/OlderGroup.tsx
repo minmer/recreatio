@@ -90,6 +90,7 @@ export function OlderGroup({ caller, back }: { readonly caller: AccountCaller; r
         </fieldset>
       )}
       {plan.without.length > 0 && <p className="ge-who" data-older-without="">{t('groupEntry.older.without', { who: listed(plan.without, t.locale) })}</p>}
+      {plan.nameless > 0 && <p className="ge-who" data-older-nameless={plan.nameless}>{t('groupEntry.older.withoutNames', { count: plan.nameless })}</p>}
       <p className="ge-who">{t('groupEntry.older.stays')}</p>
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
       <div className="wk-actions"><button type="button" className="wk-btn" disabled={busy} data-older-give="" onClick={() => { void give(); }}>{t(busy ? 'groupEntry.edit.working' : 'groupEntry.older.give')}</button></div>

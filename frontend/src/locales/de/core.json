@@ -257,7 +257,8 @@
     "needsEntry": "Diese Gruppe stellt zuerst ein paar Fragen. Wer dazukommt, geht über einen Link oder den Eingang der Gruppe hinein. Siehst du dort keine Fragen, aktualisiere die App.",
     "gives": "Dieses Formular gehört zum Beitritt einer Gruppe. Wer beitritt, bekommt nur, was die Gruppe dort sagt, nichts aus dem Formular.",
     "oldLink": "Zu dieser Rolle führt ein Link, der nichts fragt. Zieh ihn zuerst zurück und mach einen neuen.",
-    "behindGroup": "Mit dieser Rolle ist eine Gruppe in einer anderen. Gib sie nur einer Person mit Konto, keiner anderen Rolle und keinem Link ohne Konto."
+    "behindGroup": "Mit dieser Rolle ist eine Gruppe in einer anderen. Gib sie nur einer Person mit Konto, keiner anderen Rolle und keinem Link ohne Konto.",
+    "adminOnly": "Diese Gruppe stellt zuerst ein paar Fragen. Ohne sie kann nur ein Administrator der Gruppe jemanden hereinlassen."
   },
   "json": {
     "invalid": "Ungültiges JSON."

@@ -39,10 +39,11 @@ export { aimOfLink, labelWords, welcomeOf } from '${app}links/welcome';
 export { heldLinks, keepLinkFromAddress, linkEntered, markLinkEntered } from '${app}links/linkKeep';
 export { heldEpochAad } from '${app}core/keys';
 export { seal } from '${app}core/crypto';
-export { callerId, findCaller } from '${app}groupspace/caller';
+export { callerId, findCaller, freshest } from '${app}groupspace/caller';
 export { howMany, myWords, NAMES_FOR, peopleOf, seesNames } from '${app}groupspace/people';
 export { aad, Field } from '${app}core/crypto';
 export { sealName, seatNameAad } from '${app}core/names';
+export { shownAad } from '${app}groupspace/entry/members';
 export { remember, forget as forgetSeat } from '${app}seats/seatKeep';
 export { datesAhead, taskNow } from '${app}calendar/groupThings';
 export { itemFieldAad } from '${app}calendar/calendar';
@@ -193,6 +194,11 @@ try {
   assert.deepEqual([stranger.kind, stranger.who, stranger.linkToAdd], ['stranger', null, null]);
   assert.equal(new Set([account('read'), { ...account('read'), who: { accountId: id(61) } }, link, seat, stranger, { ...stranger, who: { accountId: id(60) } }].map(m.callerId)).size, 6, 'everybody who can stand here is told apart');
   assert.equal(m.callerId(account('read')), m.callerId(account('admin')), 'and stays the same person with another right');
+  {
+    const [older, newer] = [{ ring: {} }, { ring: {} }], now = async () => newer;
+    assert.deepEqual([await m.freshest(older, newer.ring, now) === newer, await m.freshest(older, older.ring, now) === older, await m.freshest(older, null, now) === older, await m.freshest(null, null, now) === newer], [true, true, true, true],
+      'whoever has just come in is read with the keys of now, not with those the device kept; without the service the kept ones stay');
+  }
   ok('each caller asks its own questions and shows no more than the answers; no is absent, no network is an error');
 
   /* WHO SEES WHOM, AND WHOSE WORK: a candidate and a parent (link), a candidate with an account, an animator, a leader. */
@@ -252,6 +258,54 @@ try {
     assert.deepEqual([await tasksOf(byAccount('write')), await tasksOf(byAccount('admin'))], [['551', '552', '553'], ['551', '552', '553']]);
   }
   ok('names and tasks: a candidate and a parent see who leads, themselves and numbers; an animator and a leader see all');
+
+  /* A GROUP THAT SAYS WHO SEES WHAT (0170): whoever agreed is there by name, the others are a number — as its description promises. */
+  {
+    const HOME = id(600), [YES, NAMELESS, LEADS, KID, SHY] = [601, 602, 603, 604, 605].map(id);
+    const name = async (roleId, word) => ({ nameSealed: await m.sealName(key, m.aad('area', 'member_name', `${HOME}.${roleId}`, m.Field.AreaMemberName, 1), word), nameEpoch: 1 });
+    const row = async (n, more) => ({ registrationId: id(n), seatId: null, roleId: null, me: false, agreed: true, leads: false, nameSealed: null, nameEpoch: null, shownSealed: null, shownEpoch: null, ...more });
+    const food = JSON.stringify({ v: 1, shown: [{ id: id(1), label: 'What I like to sing', value: 'Alto' }, { id: 7, label: 'x', value: 'y' }] });
+    const rows = [
+      await row(621, { roleId: YES, ...await name(YES, 'Yara Offen'), shownSealed: m.toBase64Url(await m.sealText(key, m.shownAad(id(621)), food)), shownEpoch: 1 }),
+      await row(622, { seatId: KID, nameSealed: await m.sealName(key, m.seatNameAad(KID), 'Kaja Platz'), nameEpoch: 1 }),
+      await row(623, { roleId: NAMELESS }), await row(624, { roleId: LEADS, agreed: false, leads: true, ...await name(LEADS, 'Alma Leitfaden') })
+    ];
+    let described = true, features = { describe: true, enter: true }, mine = null;
+    const asks = [];
+    net = true;
+    globalThis.fetch = async (url) => {
+      const path = String(url).replace(/^https?:\/\/[^/]+/, '').replace(/^\/api/, '').split('?')[0];
+      asks.push(path);
+      const members = { areaId: HOME, total: 9, people: mine === null ? rows : [...rows, mine] };
+      const body = {
+        '/workspace/entry/features': features, ...(described ? { [`/area/${HOME}/entry/members`]: members, [`/seat/SEAT/entry/${HOME}/members`]: members } : {}),
+        [`/workspace/area/${HOME}/members`]: { areaId: HOME, unnamed: 1, members: [{ roleId: LEADS, kind: 'person', wrapPublicKey: '', capabilities: ['admin'] }, { roleId: SHY, kind: 'person', wrapPublicKey: '', capabilities: ['read'] }] },
+        [`/workspace/area/${HOME}/names`]: { names: [{ roleId: LEADS, epoch: 1, ...await name(LEADS, 'Alma Leitfaden') }, { roleId: SHY, epoch: 1, ...await name(SHY, 'Sina Verborgen') }] },
+        [`/workspace/area/${HOME}/keys`]: { keys: [{ epoch: 1, roleId: person.id, sealedBlob: null, sealedHeld: m.toBase64Url(await m.seal(key, m.heldEpochAad(HOME, 1), key)) }] }
+      }[path];
+      return new Response(JSON.stringify(body ?? { error: 'no' }), { status: body === undefined ? 404 : 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    const ring = { has: (r) => r === person.id, maySign: () => true, keyOf: () => key, wrapPrivate: async () => { throw new Error('no'); } };
+    const own = { areaId: HOME, key: async () => key, me: { ...me, ring, names: new Map([[person.id, 'Wanda Eigene']]) } };
+    const none = { view: null, group: null };
+    const see = async (caller) => { const who = await m.peopleOf(caller, none, 'en'); return { names: who.people.map((p) => p.name), agreed: who.agreed === true, me: who.people.filter((p) => p.me).map((p) => p.name), shown: who.people.flatMap((p) => p.shown ?? []).map((s) => `${s.label}: ${s.value}`), others: who.counts.reduce((n, c) => n + c.count, 0) + who.unnamed }; };
+
+    const reads = await see({ ...account('read'), ...own });
+    assert.deepEqual(reads, { names: ['Alma Leitfaden', 'Kaja Platz', 'Yara Offen'], agreed: true, me: [], shown: ['What I like to sing: Alto'], others: 6 }, 'whoever agreed by name, whoever leads, the others a number');
+    assert.ok(!asks.includes(`/workspace/area/${HOME}/names`), 'the list of all names is not even asked for');
+    mine = await row(625, { roleId: person.id, me: true, agreed: false });
+    const withMe = await see({ ...account('read'), ...own });
+    assert.deepEqual([withMe.me, withMe.others], [['Wanda Eigene'], 5], 'oneself is there without a yes, and is not counted among the others');
+    mine = await row(625, { seatId: id(70), me: true, agreed: false });
+    const place = await see({ ...seat, ...own });
+    assert.deepEqual([place.names, place.me, place.others], [['Alma Leitfaden', 'Kaja Platz', 'Made-up', 'Yara Offen'], ['Made-up'], 5], 'a personal link sees the same');
+    mine = null;
+    const leads = await see({ ...account('admin'), ...own });
+    assert.ok(leads.names.includes('Sina Verborgen') && leads.names.includes('Yara Offen') && leads.shown.length === 1, 'whoever leads keeps the longer list');
+    described = false;
+    assert.equal((await see({ ...account('read'), ...own })).agreed, false, 'a group without a description: as before');
+  }
+  ok('a group that says who sees what: names of those who agreed and what they show, for an account and a personal link alike; the others are a number');
 
   /* Letting in: who has a key already is no failure, nobody is renamed, and without a right it is no "is in". */
   {

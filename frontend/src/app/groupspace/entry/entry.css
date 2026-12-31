@@ -4,6 +4,8 @@
 .ge > * { margin-block: 0; }
 .ge-title { font-size: var(--wk-text-lg); font-weight: 750; line-height: 1.25; text-wrap: balance; }
 .ge-list { list-style: none; margin: 0; padding: 0; }
+/* A line of its own between what was said and the first of a list. */
+:is(.gs-hint, .ge-say, .ge-label + p) + .ge-list { margin-top: var(--wk-space-3); }
 .ge-one { padding: var(--wk-space-3) 0; border-top: 1px solid var(--wk-line-strong); }
 .ge-one:last-child { border-bottom: 1px solid var(--wk-line-strong); }
 .ge-say { margin: 0; max-width: 56ch; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
@@ -34,6 +36,7 @@ span.ge-who { display: block; }
 .ge-agree .wk-check { min-height: 2rem; align-items: start; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
 .ge-mine { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-3); margin-top: var(--wk-space-6); }
 .ge-mine > *, .ge-leave > * { margin-block: 0; }
+.ge-mine > .ge-title:not(:first-child) { margin-top: var(--wk-space-4); }
 .ge-leave { display: grid; gap: var(--wk-space-3); }
 
 .ge-questions { list-style: none; margin: 0; padding: 0; }
@@ -47,7 +50,7 @@ span.ge-who { display: block; }
 .ge-begin, .ge-new { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-3); }
 .ge-begin > *, .ge-missing > * { margin-block: 0; }
 .ge-missing { display: grid; gap: var(--wk-space-2); color: var(--wk-ink-2); }
-:is([data-group-entry], .ge-enter) :is(.wk-btn, .wk-link-btn, input[type="date"]) { min-height: 2.75rem; }
+:is([data-group-entry], .ge-enter) :is(.wk-btn, .wk-link-btn, input:not([type="checkbox"], [type="radio"]), select) { min-height: 2.75rem; }
 [data-group-entry] .wk-check { min-height: 2.75rem; }
 
 /* A whole group enters another one; the page of both sides. */

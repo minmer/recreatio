@@ -67,10 +67,12 @@ const goTo = (href: string): void => { window.location.replace(href); };
 
 /* -- What every kind of the page has ------------------------------------------------------------------ */
 
-function Page({ token, info, welcome, signedIn, state, entering = false, children }: {
+function Page({ token, info, welcome, signedIn, state, entering = false, entered = false, children }: {
   readonly token: string; readonly info: LinkInfo; readonly welcome: Welcome; readonly signedIn: boolean; readonly state: string;
   /** The group says itself what it asks for and who answers for the data: not twice. */
   readonly entering?: boolean;
+  /** The own link stands here: until when the link of the group lets people in would be read as the day of the own one. */
+  readonly entered?: boolean;
   readonly children: ReactNode;
 }) {
   const t = useT();
@@ -102,7 +104,7 @@ function Page({ token, info, welcome, signedIn, state, entering = false, childre
       <div className="gs-in"><div className="gs-one">
         {children}
         <div className="gs-about">
-          {!dead && <p data-link-allows="">{allows(t, info, welcome)}</p>}
+          {!dead && !entered && <p data-link-allows="">{allows(t, info, welcome, entering)}</p>}
           {entering ? <p><a className="wk-link" href={reportPath('link', info.invitationId)} data-report="link">{t('areas.clause.report')}</a></p> : <About areas={info.areas} invitationId={info.invitationId} />}
           <LegalLinks />
         </div>
@@ -111,10 +113,11 @@ function Page({ token, info, welcome, signedIn, state, entering = false, childre
   );
 }
 
-function allows(t: T, info: LinkInfo, { groups }: Welcome): string {
+/** `entering`: the day ends the joining and not what somebody may do who has joined. */
+function allows(t: T, info: LinkInfo, { groups }: Welcome, entering: boolean): string {
   const levels = new Set(groups.map((g) => g.level));
   const date = new Date(info.expiresAt).toLocaleDateString(t.locale, { day: 'numeric', month: 'long', year: 'numeric' });
-  const say = t(`groupHome.welcome.may.${levels.size === 1 ? [...levels][0]! : 'mixed'}`, { date });
+  const say = t(`groupHome.welcome.may.${entering ? 'join' : levels.size === 1 ? [...levels][0]! : 'mixed'}`, { date });
   return info.once ? `${say} ${t('groupHome.welcome.once')}` : say;
 }
 
@@ -191,13 +194,14 @@ const SignInLine = ({ onSignIn }: { readonly onSignIn: () => void }) => {
 };
 
 /** The questions of the group, then in. `onIn` also for whoever is in already. */
-function Entering({ entry, who, token, info, onIn }: {
+function Entering({ entry, who, token, info, onIn, onEntered }: {
   readonly entry: NonNullable<LinkInfo['entry']>; readonly who: Who | null; readonly token: string; readonly info: LinkInfo; readonly onIn: () => void;
+  readonly onEntered?: () => void;
 }) {
   const t = useT();
   const none = <p className="gs-note" role="status" data-entry-none="">{t('groupEntry.enter.notYet')}</p>;
   return entry.described
-    ? <Suspense fallback={<Loading lines={4} />}><EnterBox areaId={entry.areaId} who={who} link={{ token, info }} onIn={onIn} none={none} /></Suspense>
+    ? <Suspense fallback={<Loading lines={4} />}><EnterBox areaId={entry.areaId} who={who} link={{ token, info }} onIn={onIn} onEntered={onEntered} none={none} /></Suspense>
     : none;
 }
 
@@ -211,6 +215,7 @@ export function JoinWithoutAccount({ token, about = false, onSignIn }: {
 }) {
   const t = useT();
   const [found, again] = useLink(token);
+  const [entered, setEntered] = useState(false);
   const info = found !== undefined && typeof found === 'object' && 'info' in found ? found.info : null;
   const welcome = useMemo(() => (info === null ? null : welcomeOf(info)), [info]);
   /* 0170 — the link opens nothing by itself: whether this browser is in is known by its personal link (`EnterBox`). */
@@ -222,9 +227,9 @@ export function JoinWithoutAccount({ token, about = false, onSignIn }: {
   if (found === 'away') return <Away onAgain={again} />;
   if (info === null || welcome === null || token === null) return <NoLink why={(found as { why: string }).why}><SignInLine onSignIn={onSignIn} /></NoLink>;
   return (
-    <Page token={token} info={info} welcome={welcome} signedIn={false} entering={entry?.described === true && info.state === null} state={info.state === null ? 'welcome' : 'dead'}>
+    <Page token={token} info={info} welcome={welcome} signedIn={false} entering={entry?.described === true && info.state === null} entered={entered} state={info.state === null ? 'welcome' : 'dead'}>
       {info.state !== null ? <Dead state={info.state} onSignIn={onSignIn} />
-        : entry !== null ? <Entering entry={entry} who={null} token={token} info={info} onIn={() => goTo(welcome.aim?.href ?? entrancePath(entry.areaId))} />
+        : entry !== null ? <Entering entry={entry} who={null} token={token} info={info} onIn={() => goTo(welcome.aim?.href ?? entrancePath(entry.areaId))} onEntered={() => setEntered(true)} />
         : info.account === true ? <p className="gs-say" data-link-account="">{t('groupHome.welcome.account')}</p>
         : <Ways welcome={welcome} signedIn={false} onEnter={() => markLinkEntered(token)} />}
       <SignInLine onSignIn={onSignIn} />
