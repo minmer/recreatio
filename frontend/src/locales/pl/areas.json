@@ -264,7 +264,11 @@
     "startChat": "Załóż: rozmowa",
     "startChannel": "Załóż: kanał",
     "chatLink": "Rozmowa",
-    "channelLink": "Kanał"
+    "channelLink": "Kanał",
+    "guestClass": "Klasa {name} otwiera świat z tej grupy.",
+    "guestClassNoName": "Jedna z klas otwiera świat z tej grupy.",
+    "guestLeft": "Jedna z klas miała świat z tej grupy. Teraz nic już tu nie otwiera.",
+    "guestOnly": "tylko ten świat"
   },
   "ctl": {
     "noKey": "Do podpisu potrzebny jest klucz roli, która prowadzi tę grupę — odblokuj warsztat hasłem.",

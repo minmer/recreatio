@@ -17,9 +17,10 @@ export function Sides({ description: d, heading = 2 }: { readonly description: D
   const persons = d.who === 'both';
   return (
     <div className="ge" data-entry-sides={d.who}>
-      {persons ? <Overview description={sideOf(d, 'person')} heading={heading} clause={false} />
-        : heading === 1 && <h1 className="wk-h1">{t('groupEntry.title')}</h1>}
+      {heading === 1 && <h1 className="wk-h1">{t('groupEntry.title')}</h1>}
+      {persons && <Overview description={sideOf(d, 'person')} title={t('groupGoing.sides.person')} clause={false} />}
       <Overview description={sideOf(d, 'group')} title={t('groupGoing.sides.group')} clause={false} />
+      <p className="ge-who" data-entry-with="">{t('groupGoing.sides.along')}</p>
       <Overview description={sideOf(d, 'member')} title={t('groupGoing.sides.members')} nothing={t('groupGoing.sides.nothing')} clause={false} />
       {asksMembers(d) && <p className="ge-who">{t('groupGoing.sides.themselves')}</p>}
       <ControllerClause controller={d.controller} context="collect" />

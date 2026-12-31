@@ -101,6 +101,7 @@ Examples:
 - The description of the larger group decides this too: whether only the name of the smaller group and who leads it are needed, or also its members, and which information about them.
 - If the description says nothing about members, they do not become visible.
 - If it asks for members, each of them sees the overview and agrees before anything about them is passed on. The leader of the smaller group cannot agree for them.
+- As built (R29 in DECISIONS.md): in come those who lead the smaller group, with the role they lead it with, today and later. Its members never come in with it. They are asked at the entrance of their own group. Their answers go to the protected parts, are shown to nobody else, and end with the entry of the group. The service holds each of these lines (`Areas/Entry.Group.cs`, `Areas/EntryGate.cs`); `GroupEnterChecks.Groups.cs` tries them.
 
 ## 7. Rights
 

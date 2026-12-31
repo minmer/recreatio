@@ -376,6 +376,9 @@ public static partial class Form
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
+        /* 0170 — first of all, because it takes the lock of the entrances: which roles this form gives (Form.Members.cs). */
+        List<Guid> gives = seatId is null ? [] : await GivenRolesAsync(connection, tx, id, ctx.RequestAborted);
+
         /* 0170 — a request to be let into a group whose only reader has a rule with me (Chat/ContactRules.cs). Other forms never ask. */
         if (ctx.Items[AskedArea] is Guid askedArea && (await Auth.WhoAsync(ctx, db))?.AccountId is { } asker
             && await ContactRules.RefusedAsync(ctx, await ContactRules.LeadersAsync(connection, tx, asker, askedArea, ctx.RequestAborted, hold: true))) return;
@@ -513,7 +516,7 @@ public static partial class Form
              * Schlüssel der Rolle bekommt er, sobald der Browser eines Mitglieds
              * vorbeikommt (`Form.Members.cs`); bis dahin wartet die Zeile.
              */
-            if (seatId is not null) await JoinMemberRoleAsync(connection, tx, id, seatId.Value, now, ctx.RequestAborted);
+            if (seatId is not null) await JoinMemberRoleAsync(connection, tx, id, seatId.Value, gives, now, ctx.RequestAborted);
 
             await tx.CommitAsync(ctx.RequestAborted);
         }

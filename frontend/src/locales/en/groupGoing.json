@@ -10,7 +10,9 @@
     "elsewhere": "Kept in another place, ask an administrator of “{group}” who sees it: {what}."
   },
   "sides": {
+    "person": "What it asks a person who comes alone",
     "group": "What it asks about a whole group",
+    "along": "Everybody who leads the group comes in with it, also whoever leads it later. Its members do not.",
     "members": "What it asks each member of such a group",
     "themselves": "Each member decides alone, at the entrance of their own group. The group here is not told who has not answered, or how many members there are.",
     "nothing": "This group asks nothing about the members of a group that comes. Nothing about them is passed on."
@@ -32,6 +34,7 @@
       "other": "Everybody who leads “{group}”. That is {count} people now. Whoever leads it later comes in too."
     },
     "alongYou": "Only you for now. Your group “{group}” gets a role for those who lead it. Whoever gets this role later comes in too.",
+    "alongOpen": "Only you for now, because a link without an account, or another role, makes people lead “{group}”. Your group gets a new role for those who lead it here. Whoever gets this role later comes in too.",
     "notMembers": "The members do not come in, and nobody here is told who they are or how many.",
     "aboutGroup": "What is asked about your group",
     "aboutMembers": "What each member is asked afterwards",
@@ -87,6 +90,10 @@
   "lead": {
     "who": "Where this group goes, and who has not answered yet",
     "typed": "This group wants to come in. The name was typed by whoever brings it. With it come all who lead it, not the members.",
+    "along": {
+      "one": "One person is there with the leading role of this group. Whoever gets it later is there too.",
+      "other": "{count} people are there with the leading role of this group. Whoever gets it later is there too."
+    },
     "answered": {
       "one": "One of {all} has answered.",
       "other": "{count} of {all} have answered."
@@ -114,6 +121,10 @@
     "title": "Groups in this group",
     "sealed": "You may not read what they answered.",
     "nameless": "A group",
+    "leading": {
+      "one": "One person leads it and is in.",
+      "other": "{count} people lead it and are all in."
+    },
     "noneSent": "None of its members has sent anything yet.",
     "sent": {
       "one": "One member has sent something:",

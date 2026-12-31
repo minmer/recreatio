@@ -211,6 +211,7 @@ function LinkItem({ row, ring, busy, shown, onShow, onHide, onAim, onAsk, onRevo
       </p>
 
       {/* 0170 — a group that says what it asks for: does this link lead through it? */}
+      {row.account === true && <p className="wk-card-muted" data-link-asks="account">{t('links.asks.account')}</p>}
       {row.asks === true && <p className="wk-card-muted" data-link-asks="yes">{t('links.asks.does')}</p>}
       {row.asks === false && state === 'active' && (
         <p className="wk-card-muted" data-link-asks="no">

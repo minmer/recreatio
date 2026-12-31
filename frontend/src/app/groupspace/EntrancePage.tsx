@@ -26,6 +26,7 @@ import { GroupFooter } from './GroupFooter';
 
 const LeadStrip = lazy(() => import('./LeadStrip').then((m) => ({ default: m.LeadStrip })));
 const EntryNote = lazy(() => import('./entry/WhoSees').then((m) => ({ default: m.EntryNote })));
+const InsideParts = lazy(() => import('./entry/PartPage').then((m) => ({ default: m.InsideParts })));
 const GroupSlot = lazy(() => import('./entry/GroupSlot').then((m) => ({ default: m.GroupSlot })));
 const TalkPage = lazy(() => import('./TalkPage').then((m) => ({ default: m.TalkPage })));
 
@@ -100,6 +101,7 @@ export function EntrancePage({ entrance, caller, spot, item, alone }: {
         {(here === 'start' || here === 'nauka') && caller.kind === 'link' && (
           <p className="gs-hint" data-group-link="">{t('groupHome.link.here')} <a className="wk-link" href={`#/dolacz/${encodeURIComponent(caller.token)}/o-linku`}>{t('groupHome.link.about')}</a></p>
         )}
+        {here === 'start' && caller.kind === 'account' && <Suspense fallback={null}><InsideParts caller={caller} /></Suspense>}
         {here === 'start' && loaded && <Suspense fallback={null}><GroupSlot caller={caller} lead={lead} again={entrance.again} /></Suspense>}
         {(here === 'start' || here === 'osoby') && <Suspense fallback={null}><EntryNote caller={caller} again={entrance.again} /></Suspense>}
         {here === 'start' && <GroupFooter areaId={caller.areaId} />}
@@ -141,14 +143,14 @@ function Start({ entrance, caller, hue, now, spots, lead }: Seen & { readonly sp
       <ul className="gs-people">{groupTasks.slice(0, TODO).map((l) => <li key={l.key}><b>{l.label}</b>{l.task!.due !== null && <span>{t('groupHome.todo.until', { day: dayWords(l.task!.due, t.locale) })}</span>}</li>)}</ul>
     </Part>
   ));
-  if (people !== null && people.counts.length > 0 && howMany(people) > 1) put('people', false, (
+  if (people !== null && people.counts.length > 0 && howMany(people) > 1 && people.agreed !== true) put('people', false, (
     <Part title={t('groupHome.people.title')} more={to('osoby')}><Numbers people={people} /></Part>
   ));
-  else if ((people?.people.length ?? 0) > 1) put('people', false, (
+  else if (people !== null && (people.people.length > 1 || people.counts.length > 0) && howMany(people) > 1) put('people', false, (
     <Part title={t('groupHome.people.title')} more={to('osoby')}>
       <p className="gs-names">
-        {people!.people.slice(0, FACES).map((p) => p.name).join(', ')}
-        {people!.people.length > FACES && ` ${t('groupHome.people.andMore', { count: people!.people.length - FACES })}`}
+        {people.people.slice(0, FACES).map((p) => p.name).join(', ')}
+        {howMany(people) > Math.min(people.people.length, FACES) && ` ${t('groupHome.people.andMore', { count: howMany(people) - Math.min(people.people.length, FACES) })}`}
       </p>
     </Part>
   ));
@@ -317,7 +319,7 @@ function People({ entrance }: Seen) {
   const byWord = words.length > 0 && words.length * 3 <= others.length;
   const list = (some: typeof lead, withWord = true) => (
     <ul className="gs-people">
-      {some.map((p) => <li key={p.key}><b>{p.name}</b>{withWord && p.word !== null && <span>{p.word}</span>}{p.me && <span>{t('groupHome.people.you')}</span>}</li>)}
+      {some.map((p) => <li key={p.key}><b>{p.name}</b>{withWord && p.word !== null && <span>{p.word}</span>}{p.me && <span>{t('groupHome.people.you')}</span>}{p.shown?.map((s) => <span key={s.label} data-person-shown="">{s.label}: {s.value}</span>)}</li>)}
     </ul>
   );
   return (
@@ -325,10 +327,10 @@ function People({ entrance }: Seen) {
       {lead.length > 0 && <Part title={t('groupHome.people.lead')}>{list(lead)}</Part>}
       {byWord && words.map((word) => <Part key={word} title={word}>{list(others.filter((p) => p.word === word), false)}</Part>)}
       {others.some((p) => !byWord || p.word === null) && (
-        <Part title={t(numbers ? 'groupHome.people.self' : lead.length > 0 || byWord ? 'groupHome.people.others' : 'groupHome.people.title')}>{list(byWord ? others.filter((p) => p.word === null) : others)}</Part>
+        <Part title={t(numbers && people.agreed !== true ? 'groupHome.people.self' : lead.length > 0 || byWord ? 'groupHome.people.others' : 'groupHome.people.title')}>{list(byWord ? others.filter((p) => p.word === null) : others)}</Part>
       )}
-      {numbers && <Part title={t('groupHome.people.numbers')}><Numbers people={people} /><p className="gs-hint" data-group-numbers-only="">{t('groupHome.people.numbersOnly')}</p></Part>}
-      {people.unnamed > 0 && <p className="gs-hint">{t('groupHome.people.unnamed', { count: people.unnamed })}</p>}
+      {numbers && <Part title={t('groupHome.people.numbers')}><Numbers people={people} /><p className="gs-hint" data-group-numbers-only={people.agreed === true ? 'agreed' : ''}>{t(people.agreed === true ? 'groupHome.people.numbersAgreed' : 'groupHome.people.numbersOnly')}</p></Part>}
+      {people.unnamed > 0 && <p className="gs-hint">{t(people.agreed === true ? 'groupHome.people.notAgreed' : 'groupHome.people.unnamed', { count: people.unnamed })}</p>}
       {positions.length > 0 && !numbers && people.people.every((p) => p.word === null) && <p className="gs-hint">{t('groupHome.people.positions', { list: positions.map((p) => p.word).join(', ') })}</p>}
     </div>
   );

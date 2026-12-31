@@ -393,6 +393,7 @@
   "intro": {
     "failed": "Das hat nicht geklappt — versuch es noch einmal.",
     "text": "Stell dich vor, dann sieht die Kursleitung („{course}“) deinen Fortschritt — und er wartet auch auf einem anderen Gerät mit diesem Link auf dich.",
+    "textWorld": "Sag, wer du bist: Dann bleibt dein Fortschritt und wartet mit deinem eigenen Link auch auf einem anderen Gerät auf dich. Die Leitung von „{course}“ sieht deinen Namen, nicht deine Antworten.",
     "given": "Vorname",
     "surname": "Nachname",
     "busy": "Einen Moment…",
@@ -404,6 +405,7 @@
     "group": "Klasse",
     "school": "Schule",
     "consent": "Ich bin einverstanden mitzumachen: meine Antworten und mein Fortschritt sind für die Lehrkraft dieser Klasse sichtbar.",
+    "consentWorld": "Ich bin einverstanden mitzumachen: Die Lehrkraft sieht meinen Namen. Was ich in dieser Welt antworte, sehe nur ich.",
     "madeTitle": "Dein persönlicher Link",
     "madeText": "Behalte diesen Link — er ist dein Zugang, ohne Passwort. Wer ihn hat, lernt als du (gib ihn also nicht weiter). Dein Fortschritt wartet dort auf jedem Gerät auf dich.",
     "copy": "Link kopieren",

@@ -288,6 +288,7 @@
     "does": "Führt zuerst zu den Fragen der Gruppe.",
     "old": "Öffnet die Gruppe ohne ihre Fragen, weil er älter ist als sie.",
     "make": "Ab jetzt durch die Fragen führen",
-    "sure": "Das lässt sich nicht zurücknehmen. Wer die Gruppe mit diesem Link öffnet, muss zuerst antworten."
+    "sure": "Das lässt sich nicht zurücknehmen. Wer die Gruppe mit diesem Link öffnet, muss zuerst antworten.",
+    "account": "Macht Leute zu Leitenden einer Gruppe, die in einer anderen ist. Darum geht er nur mit einem Konto."
   }
 }

@@ -26,6 +26,8 @@ namespace Api;
 ///   links           not people but doors: links nobody has to answer anything for
 ///   everybody       the group is open to everybody
 ///   ai              an assistant of somebody reads collections of this group
+///   classes         people who only learn: a class of theirs was given the key of this group for one of its worlds, before the group asked
+///                   anything (Library.OrbisGate.cs). The service hands them that world and nothing else, but they do hold the key: always said
 /// </code>
 ///
 /// <para>
@@ -44,7 +46,7 @@ namespace Api;
 public static partial class Entry
 {
     /// <summary>Who can open one group or part.</summary>
-    internal sealed record Seen(Guid AreaId, int Administrators, int Leaders, int Members, int Others, int Links, bool Everybody, bool Ai)
+    internal sealed record Seen(Guid AreaId, int Administrators, int Leaders, int Members, int Others, int Links, bool Everybody, bool Ai, int Classes = 0, bool KeyAlone = false)
     {
         internal int People => Administrators + Leaders + Members + Others;
     }
@@ -79,6 +81,9 @@ public static partial class Entry
         CREATE TABLE #up (area_id uniqueidentifier NOT NULL, mark nchar(1) NOT NULL, role_id uniqueidentifier NOT NULL, PRIMARY KEY (area_id, mark, role_id));
         INSERT INTO #up (area_id, mark, role_id) SELECT DISTINCT x.area_id, N'r', x.role_id FROM ({DirectReaders(areas)}) x;
         INSERT INTO #up (area_id, mark, role_id)
+        SELECT DISTINCT g.key_ref, N'k', r.id FROM app.key_grant g JOIN app.role r ON r.id = g.role_id AND r.revoked_at IS NULL
+         WHERE g.key_kind = N'{Library.GuestKind}' AND g.key_ref IN ({areas}) AND g.destroyed_at IS NULL;
+        INSERT INTO #up (area_id, mark, role_id)
         SELECT DISTINCT c.scope_id, m.mark, c.subject_role_id
           FROM app.certificate c JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
           JOIN (VALUES (N'v'), (N'a'), (N'w'), (N'l'), (N'x')) m (mark)
@@ -95,14 +100,14 @@ public static partial class Entry
               JOIN app.role_edge e ON e.to_role_id = u.role_id AND e.edge_kind = N'holds' AND e.revoked_at IS NULL AND (u.mark IN (N'v', N'w', N'x') OR {RoleEdges.Live("e")})
               JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
              WHERE NOT EXISTS (SELECT 1 FROM #up h WHERE h.area_id = u.area_id AND h.mark = u.mark AND h.role_id = e.from_role_id)
-               AND (u.mark IN (N'r', N'v') OR e.from_role_id NOT IN (SELECT role_id FROM #entry));
+               AND (u.mark IN (N'r', N'v', N'k') OR e.from_role_id NOT IN (SELECT role_id FROM #entry));
             IF @@ROWCOUNT = 0 BREAK;
         END
 
         CREATE TABLE #place (area_id uniqueidentifier NOT NULL, mark nchar(1) NOT NULL, access_id uniqueidentifier NOT NULL, PRIMARY KEY (area_id, mark, access_id));
         INSERT INTO #place (area_id, mark, access_id)
         SELECT x.area_id, x.mark, x.access_id
-          FROM (SELECT u.area_id, CASE WHEN u.mark IN (N'a', N'w') THEN N'a' WHEN u.mark IN (N'l', N'x') THEN N'l' ELSE N'r' END AS mark, ar.access_id
+          FROM (SELECT u.area_id, CASE WHEN u.mark IN (N'a', N'w') THEN N'a' WHEN u.mark IN (N'l', N'x') THEN N'l' WHEN u.mark = N'k' THEN N'k' ELSE N'r' END AS mark, ar.access_id
                   FROM app.access_role ar JOIN #up u ON u.role_id = ar.role_id
                  WHERE ar.module_id IS NULL
                     OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = ar.access_id AND g.part_id = ar.module_id
@@ -130,7 +135,7 @@ public static partial class Entry
         END
 
         /* The people among them: an account, or a person no account holds. */
-        SELECT u.area_id, u.mark, u.role_id FROM #up u JOIN app.role r ON r.id = u.role_id WHERE u.mark IN (N'r', N'a', N'l') AND {Human("r")};
+        SELECT u.area_id, u.mark, u.role_id FROM #up u JOIN app.role r ON r.id = u.role_id WHERE u.mark IN (N'r', N'a', N'l', N'k') AND {Human("r")};
         SELECT p.area_id, p.mark, p.access_id FROM #place p;
         SELECT h.access_id, h.role_id FROM #hold h JOIN app.role r ON r.id = h.role_id WHERE {Human("r")};
 
@@ -142,7 +147,8 @@ public static partial class Entry
 
         SELECT a.id,
                CASE WHEN a.public_level <> N'none' OR EXISTS (SELECT 1 FROM app.area_epoch ep WHERE ep.area_id = a.id AND ep.key_public IS NOT NULL) THEN 1 ELSE 0 END,
-               CASE WHEN EXISTS (SELECT 1 FROM app.ai_access x WHERE x.area_id = a.id AND x.key_wrapped IS NOT NULL AND x.expires_at > @now) THEN 1 ELSE 0 END
+               CASE WHEN EXISTS (SELECT 1 FROM app.ai_access x WHERE x.area_id = a.id AND x.key_wrapped IS NOT NULL AND x.expires_at > @now) THEN 1 ELSE 0 END,
+               CASE WHEN EXISTS (SELECT 1 FROM #up u WHERE u.area_id = a.id AND u.mark = N'k') THEN 1 ELSE 0 END
           FROM app.area a WHERE a.id IN ({areas});
 
         DROP TABLE #hold; DROP TABLE #place; DROP TABLE #up; DROP TABLE #entry;
@@ -170,7 +176,7 @@ public static partial class Entry
         var places = new List<(Guid Area, char Mark, Guid Access)>();
         var holders = new List<(Guid Access, Guid Who)>();
         var links = new Dictionary<Guid, int>();
-        var flags = new Dictionary<Guid, (bool Everybody, bool Ai)>();
+        var flags = new Dictionary<Guid, (bool Everybody, bool Ai, bool KeyAlone)>();
         await using (var reader = await cmd.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct)) up.Add((reader.GetGuid(0), reader.GetString(1)[0], reader.GetGuid(2)));
@@ -181,7 +187,7 @@ public static partial class Entry
             await reader.NextResultAsync(ct);
             while (await reader.ReadAsync(ct)) links[reader.GetGuid(0)] = reader.GetInt32(1);
             await reader.NextResultAsync(ct);
-            while (await reader.ReadAsync(ct)) flags[reader.GetGuid(0)] = (reader.GetInt32(1) == 1, reader.GetInt32(2) == 1);
+            while (await reader.ReadAsync(ct)) flags[reader.GetGuid(0)] = (reader.GetInt32(1) == 1, reader.GetInt32(2) == 1, reader.GetInt32(3) == 1);
         }
 
         /* A personal link that belongs to nobody known is a human being of its own. */
@@ -205,8 +211,10 @@ public static partial class Entry
                 else if (reads.Contains(who)) members++;
                 else others++;
             }
-            var (everybody, ai) = flags.GetValueOrDefault(area);
-            return new Seen(area, administrators, leaders, members, others, links.GetValueOrDefault(area), everybody, ai);
+            var (everybody, ai, alone) = flags.GetValueOrDefault(area);
+            /* Whoever reads here anyway is counted as that. */
+            var classes = Of(area, 'k').Except(Of(area, 'r')).Count();
+            return new Seen(area, administrators, leaders, members, others, links.GetValueOrDefault(area), everybody, ai, classes, alone);
         }).ToList();
     }
 
@@ -214,7 +222,7 @@ public static partial class Entry
     private static bool WideOf(Seen s, string key) => key == Person ? s.Members + s.Leaders > 0 : key == Leaders && s.Members > 0;
 
     /// <summary>Somebody reads it whom the sentence does not name.</summary>
-    private static bool MoreOf(Seen s, string key) => s.Others > 0 || WideOf(s, key) || s.Links > 0 || s.Everybody || s.Ai;
+    private static bool MoreOf(Seen s, string key) => s.Others > 0 || WideOf(s, key) || s.Links > 0 || s.Everybody || s.Ai || s.KeyAlone;
 
     /// <summary>
     /// For the browser: the group is <c>group</c>, a part is named by its key and never by its id. Without <paramref name="numbers"/> it is
@@ -226,7 +234,7 @@ public static partial class Entry
             var key = i == 0 ? "group" : keys.GetValueOrDefault(s.AreaId) ?? "extra";
             var (outside, wide, more) = (s.Others > 0, WideOf(s, key), MoreOf(s, key));
             return numbers
-                ? new { key, more, administrators = s.Administrators, leaders = s.Leaders, members = s.Members, others = s.Others, links = s.Links, outside, wide, everybody = s.Everybody, ai = s.Ai }
+                ? new { key, more, administrators = s.Administrators, leaders = s.Leaders, members = s.Members, others = s.Others, links = s.Links, outside, wide, everybody = s.Everybody, ai = s.Ai, classes = s.KeyAlone ? s.Classes : (int?)null }
                 : (object)new { key, more };
         }).ToList();
 
@@ -352,7 +360,8 @@ public static partial class Entry
             /* For entering (Entry.Enter.cs): whether anybody is taken now, what this answer promised, and the keys the answers are sealed for. */
             open,
             stamp = StampOf(state.Version, seen, keys, kept, controller, numbers: known),
-            keys = open ? await IntakeKeysAsync(connection, doc, ct) : null,
+            /* Whoever is in goes on answering and correcting, also while nobody new is taken. */
+            keys = open || mine.Count > 0 ? await IntakeKeysAsync(connection, doc, ct) : null,
             mine,
             asking = state.Asking,
             who = doc.Who,

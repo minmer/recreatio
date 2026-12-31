@@ -1,5 +1,5 @@
 /**
- * `#/moje/<group>/grupy` — THIS GROUP AND OTHER GROUPS (0170, GROUP-RULES.md section 7), on one page for everybody it concerns:
+ * `#/moje/<group>/grupy` — THIS GROUP AND OTHER GROUPS (0170, GROUP-RULES.md section 6), on one page for everybody it concerns:
  *
  *   where this group goes      a member answers for themselves (`ForMembers.tsx`); whoever leads the group sees who has not answered yet,
  *                              never what the others said, and can take the group out
@@ -94,6 +94,7 @@ function OurPart({ caller, ours, one, look, again }: {
   const answered = ours.people.filter((p) => one.answered.some((id) => same(id, p.memberId))).length;
   return (
     <div className="ge-ours" data-our-going={one.entryId}>
+      {one.letIn && one.people != null && <p className="ge-who" data-along={one.people}>{t('groupGoing.lead.along', { count: one.people })}</p>}
       {asks && (
         <>
           <p className="ge-say" data-answered={answered}>{t('groupGoing.lead.answered', { count: answered, all: ours.people.length })}</p>
@@ -165,6 +166,7 @@ function Here({ caller, people, look }: { readonly caller: AccountCaller; readon
             <h3 className="ge-label">{name(g.registrationId)}</h3>
             <p className="ge-who">{t('groupGoing.page.since', { day: dayOf(g.at, t.locale) })}</p>
             {own.answers.length > 0 && <Words answers={own.answers} />}
+            {g.leading != null && <p className="ge-who" data-leading={g.leading}>{t('groupGoing.here.leading', { count: g.leading })}</p>}
             <p className="gs-say">{from.length === 0 ? t('groupGoing.here.noneSent') : t('groupGoing.here.sent', { count: from.length })}</p>
             {from.length > 0 && (
               <ul className="ge-sent">

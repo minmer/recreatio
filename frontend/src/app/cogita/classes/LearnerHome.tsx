@@ -4,7 +4,7 @@
  * zu wiederholen ist, Zadania mit Frist. Sonst nichts; der Weg zur ganzen Werkstatt steht im Menü.
  */
 
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useState } from 'react';
 
 import type { From } from '../../core/copies';
 import { useMe } from '../../core/me';
@@ -16,10 +16,12 @@ import { Loading } from '../../ui/Loading';
 import { loadDue, type DueRow } from '../learn';
 import { BaseNextStep } from '../learnNext/BaseNextStep';
 import { loadSessions, type SessionRow } from '../live';
-import { classAim, type ClassOf } from './classModel';
+import { classHref, type ClassOf } from './classModel';
 import { myClasses } from './classes';
 import './classes.css';
 import { FollowGate } from '../follow/FollowScreen';
+
+const ClassWorlds = lazy(() => import('./ClassWorlds'));
 
 interface Home {
   readonly classes: readonly ClassOf[];
@@ -72,7 +74,7 @@ export function LearnerHome({ who }: { who: Who }) {
   const now = Date.now();
   const dueOf = (libraryId: string) => home.due.filter((d) => d.libraryId.toLowerCase() === libraryId.toLowerCase() && d.dueAt !== null && Date.parse(d.dueAt) <= now)
     .reduce((n, d) => n + d.dueCount, 0);
-  const pageOf = (klass: ClassOf) => `#/${classAim(klass.areaId, klass.bases[0]!.libraryId)}`;
+  const pageOf = classHref;
 
   return (
     <div className="cl-home wk-narrow" data-learner-home="">
@@ -120,6 +122,7 @@ export function LearnerHome({ who }: { who: Who }) {
               </a>
               {/* 2026-12-26 (COGITA-ORDER D3) — and what is next there, one card for each base, once it is known. */}
               {me != null && klass.bases.map((b) => <BaseNextStep key={b.libraryId} me={me} libraryId={b.libraryId} name={b.name} classArea={klass.areaId} {...(klass.bases.length > 1 && b.name !== '' ? { title: b.name } : {})} />)}
+              {klass.worlds !== undefined && <Suspense fallback={null}><ClassWorlds ids={klass.worlds} /></Suspense>}
               </Fragment>
             );
           })}
@@ -149,7 +152,7 @@ export function LearnerHome({ who }: { who: Who }) {
         <section className="wk-box" aria-labelledby="home-leads">
           <div className="wk-box-head"><h2 className="wk-box-title" id="home-leads">{t('cogitaClass.home.youLead')}</h2></div>
           {home.leads.map((klass) => (
-            <a key={klass.areaId} className="wk-line" href={viewPath('learn', klass.bases[0]!.libraryId, 'klasy')}>
+            <a key={klass.areaId} className="wk-line" href={klass.bases[0] === undefined ? classHref(klass) : viewPath('learn', klass.bases[0].libraryId, 'klasy')}>
               <span className="wk-line-ic"><Icon name="users" /></span>
               <span className="wk-line-text"><span className="wk-line-title">{klass.name}</span></span>
               <span className="wk-line-end"><Icon name="next" /></span>

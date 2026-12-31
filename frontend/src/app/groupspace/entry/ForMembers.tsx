@@ -1,5 +1,5 @@
 /**
- * "YOUR GROUP GOES TO …" (0170, GROUP-RULES.md section 7), for the members of a group that belongs to another one or goes there.
+ * "YOUR GROUP GOES TO …" (0170, GROUP-RULES.md section 6), for the members of a group that belongs to another one or goes there.
  *
  * On the page `#/moje/<group>/grupy` (`GroupsPage.tsx`): who would see it, their own answers, or nothing; later once more, or taken back. The
  * way there stands at the entrance of their group (`GroupSlot.tsx`).

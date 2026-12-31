@@ -1,5 +1,5 @@
 /**
- * How one enters a group, and who sees what, with made-up persons (`app-group-entry-check.mjs`). `?view=overview&case=<case>`, `?view=edit&case=<case>`,
+ * How one enters a group, and who sees what, with made-up persons (`app-group-entry-check.mjs`). `?view=overview&case=<case>`, `?view=sides&case=<case>` (a group that whole groups enter), `?view=edit&case=<case>`,
  * `?view=new`, `?view=enter&case=<case>`, `?view=who&case=<case>`, each with `&lang=&mode=`. The group, its parts and all keys are made on this page by the code of the app itself; the service is
  * a small one in memory that keeps what it is sent. Nothing here is real.
  */
@@ -17,6 +17,7 @@ import weekly from '../../src/app/groups/blueprints/weekly-group.json';
 import { EditEntry } from '../../src/app/groupspace/entry/EditEntry';
 import { EnterBox } from '../../src/app/groupspace/entry/EnterPage';
 import { Overview } from '../../src/app/groupspace/entry/Overview';
+import { Sides } from '../../src/app/groupspace/entry/Sides';
 import { WhoSeesPage } from '../../src/app/groupspace/entry/WhoSees';
 import type { Asked, Description, OwnEntry, Place } from '../../src/app/groupspace/entry/model';
 
@@ -62,6 +63,14 @@ const CASES: Record<string, () => Description> = {
   nobody: () => describe([place('group', 1, 0, 0, 0), place('person', 1, 0, 0, 0), place('leaders', 1, 0, 0, 0)], { controller: null }),
   nothing: () => describe([place('group', 1, 0, 0, 0)], { entries: [] })
 };
+/* Whole groups enter as well: `both`, only they (`groups`), and nothing is asked about their members (`silent`). */
+const ofGroup: Asked[] = [
+  asked(6, w('Name of the group', 'Name der Gruppe', 'Nazwa grupy'), 'leaders', true, w('So that we know who comes.', 'Damit wir wissen, wer kommt.', 'Żebyśmy wiedzieli, kto przyjedzie.'), { about: 'name' }),
+  asked(7, w('Who leads it, and how do we reach them?', 'Wer leitet sie, und wie erreichen wir sie?', 'Kto ją prowadzi i jak się skontaktować?'), 'leaders', false, w('For questions before the journey.', 'Für Fragen vor der Fahrt.', 'Na pytania przed wyjazdem.'), { about: 'lead' })
+];
+const withGroups = (): Description => describe([place('group', 2, 3, 14, 0), place('person', 2, 0, 0, 0), place('leaders', 2, 3, 0, 0)], {
+  who: which === 'groups' ? 'groups' : 'both', entries: [...entries, ...ofGroup], members: which === 'silent' ? null : [id(1), id(3)]
+});
 
 /* Entering: the names are fields of their own here. Two public halves of real keys, so that the answers are really sealed. */
 let [forPerson, forLeaders] = ['', ''];
@@ -113,7 +122,8 @@ async function service() {
     controller: which === 'nobody' ? null : boss,
     parts: which === 'older' ? [] : parts.map((p) => (which === 'notMine' && p.part === 'person' ? { part: p.part, key: p.part, areaId: null, readers: null } : { part: p.part, key: p.part, areaId: p.area.areaId, readers: readers(p.area.areaId) })),
     fields: state.formId === null ? null : state.fields.map((f) => ({ id: f.fieldId, areaId: f.areaId, kind: f.kind, identity: f.identityRole, required: f.isRequired })),
-    doc: state.doc, versions: [], places: [place('group', 1, 0, 0, 0), place('person', 1, 0, 0, 0), place('leaders', 1, 0, 0, 0)]
+    doc: state.doc, versions: [], places: [place('group', 1, 0, 0, 0), place('person', 1, 0, 0, 0), place('leaders', 1, 0, 0, 0)],
+    past: { forms: [], small: [], links: [] }
   });
 
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
@@ -188,6 +198,8 @@ async function service() {
 const root = createRoot(document.getElementById('root')!);
 if (view === 'overview') {
   root.render(<main className="wk-main"><div className="gs-page gs-plain"><h1 className="wk-h1">Quiet Meadow</h1><Overview description={CASES[which]!()} /></div></main>);
+} else if (view === 'sides') {
+  root.render(<main className="wk-main"><div className="gs-page gs-plain"><Sides description={withGroups()} heading={1} /></div></main>);
 } else {
   void service().then((G) => {
     (window as any).__group = G;

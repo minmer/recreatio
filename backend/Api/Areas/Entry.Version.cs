@@ -488,6 +488,7 @@ public static partial class Entry
         cmd.Parameters.AddWithValue("@now", now);
         cmd.Parameters.AddWithValue("@by", by);
         await cmd.ExecuteNonQueryAsync(ct);
+        if (before.Count > 0) await HideLessShownAsync(connection, tx, group, before[^1].Read, doc, ct);
         return new Published(StatusCodes.Status200OK, null, null, state.Version + 1, true);
     }
 
@@ -632,7 +633,8 @@ public static partial class Entry
             /* Raw: whoever leads the group publishes from it again. */
             doc = doc is null || rows.Any(p => !opens.Contains(p.AreaId)) ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(versions[^1].Doc),
             versions = versions.Select(v => new { version = v.Version, madeAt = v.MadeAt }),
-            places = PlacesJson(seen, keys, numbers: true)
+            places = PlacesJson(seen, keys, numbers: true),
+            past = await PastAsync(connection, new Caller(who.Value.AccountId, await Workspace.RolesOfAsync(connection, who.Value.AccountId, ct)), id, state?.FormId, ct)
         });
     }
 }

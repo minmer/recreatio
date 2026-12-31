@@ -88,6 +88,8 @@ export interface LinkRow {
   readonly roles: readonly string[];
   /** 0170 — `true`: the group asks its questions first; `false`: it could, but this link is older and opens the group at once; otherwise there is nothing to ask. */
   readonly asks?: boolean | null;
+  /** 0170 — it makes somebody lead a group that is in another one: only for an account. */
+  readonly account?: boolean;
 }
 
 export interface LinkInfo {
@@ -103,10 +105,14 @@ export interface LinkInfo {
   readonly sealedRoleKey: string;
   readonly areas: readonly LinkArea[];
   readonly aim: string | null;
+  /** 2026-12-30 — the code of a class: what it learns with. `null`: no class; an older service does not say it. */
+  readonly learns?: { readonly worlds: boolean; readonly bases: boolean } | null;
   /** 0091 — die Rollen, die er gibt (ihre Namen liegen verschlossen). */
   readonly roles?: readonly string[];
   /** 0170 — the group whose questions come before entering. `described`: it has written them down; `first`: the link opens nothing before that. */
   readonly entry?: { readonly areaId: string; readonly described: boolean; readonly first: boolean } | null;
+  /** 0170 — it opens nothing by itself, only in an account. */
+  readonly account?: boolean;
 }
 
 const PROOF_INFO = 'recreatio:v1:invite:proof';

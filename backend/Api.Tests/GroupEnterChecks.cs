@@ -452,6 +452,7 @@ internal static partial class GroupEnterChecks
             await EnteringAsync();
             await StoppedAsync();
             await NamesAsync();
+            await InsideAsync();
             await LeavingAsync();
             await RightsAsync();
             await ClassAsync();
@@ -559,7 +560,7 @@ internal static partial class GroupEnterChecks
                 await using var c = await OpenAsync();
                 await using var tx = (SqlTransaction)await c.BeginTransactionAsync();
                 var seat = await PlaceAsync(closed.Group);
-                await Form.JoinMemberRoleAsync(c, tx, form, seat, now, default);
+                await Form.JoinMemberRoleAsync(c, tx, form, seat, await Form.GivenRolesAsync(c, tx, form, default), now, default);
                 await tx.CommitAsync();
                 check(await CountAsync("SELECT COUNT(*) FROM app.access_role WHERE access_id = @s;", ("@s", seat)) == 0, "door: another form that gives the role of a described group gives it no more");
             }

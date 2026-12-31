@@ -14,7 +14,9 @@ import { askingOf, closeAsking, letIn, openAsking, putAside, requestsOf, type As
 import { entrancePath } from './arrange';
 import { whenWords } from './bits';
 import type { AccountCaller } from './caller';
+import { loadEntrySettings } from './entry/description';
 import { entryFeatures, offersEntry } from './entry/model';
+import { linksAside, putLinksAside } from './entry/older';
 import { EntryRequests } from './entry/RequestList';
 import { entryRequestsOf, loadEntryPeople, type EntryPeople, type EntryRequest } from './entry/requests';
 
@@ -25,6 +27,8 @@ export function LeadStrip({ caller, name, onChanged }: { readonly caller: Accoun
   /* 0170 — a group that says what it asks for: `null` for every other one. */
   const [people, setPeople] = useState<EntryPeople | null>(null);
   const [asked, setAsked] = useState<readonly EntryRequest[]>([]);
+  /* Links from before the questions, once: until they ask as well, or until this is put aside. */
+  const [oldLinks, setOldLinks] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,6 +39,8 @@ export function LeadStrip({ caller, name, onChanged }: { readonly caller: Accoun
     setPeople(described);
     setAsked(described === null ? [] : await entryRequestsOf(caller, described));
     setAsking(found);
+    setOldLinks(described !== null && described.version > 0 && caller.level === 'admin' && !linksAside(caller.areaId)
+      && await loadEntrySettings(caller.areaId).then((s) => s.past.links.length > 0, () => false));
     setRequests(found.formId === null || found.lost === true ? [] : await requestsOf(caller, found.formId));
   }, [caller]);
   useEffect(() => { void look().catch(() => setFailed(t('groupHome.lead.notRead'))); }, [look, t]);
@@ -61,6 +67,15 @@ export function LeadStrip({ caller, name, onChanged }: { readonly caller: Accoun
       </div>
       {people !== null && people.version === 0 && caller.level === 'admin' && (
         <p className="gs-hint" data-lead-describe="">{t('groupEntry.lead.notYet')} <a className="wk-link" href={entryPage('wejscie')}>{t('groupEntry.edit.title')}</a></p>
+      )}
+      {people !== null && people.version > 0 && caller.level === 'admin' && (
+        <p className="gs-hint" data-lead-pages=""><a className="wk-link" href={entryPage('wejscie')}>{t('groupEntry.edit.title')}</a>{' · '}<a className="wk-link" href={entryPage('kto-widzi')}>{t('groupEntry.title')}</a></p>
+      )}
+      {oldLinks && (
+        <p className="gs-note" data-lead-old-links="">
+          {t('groupEntry.lead.oldLinks')} <a className="wk-link" href={entryPage('wejscie')}>{t('groupEntry.lead.oldLinksLook')}</a>{' '}
+          <button type="button" className="wk-link-btn" data-lead-old-aside="" onClick={() => { putLinksAside(caller.areaId); setOldLinks(false); }}>{t('groupEntry.lead.aside')}</button>
+        </p>
       )}
       {people !== null && asked.length > 0 && <EntryRequests caller={caller} people={people} requests={asked} busy={busy} act={act} />}
       {requests.length > 0 && (

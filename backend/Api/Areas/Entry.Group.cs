@@ -32,8 +32,9 @@ namespace Api;
 /// <code>
 ///   GET  /area/{small}/going                    where this group goes, what is asked of its members, what I have said to it
 ///   GET  /seat/{token}/going/{small}            the same for a personal link
-///   POST /area/{small}/going/{entry}            { sends, … } — my own answers, or that I send nothing, also later
-///   POST /seat/{token}/going/{small}/{entry}    the same for a personal link
+///   POST /area/{small}/going/{entry}            my own answers, also later
+///   POST /area/{small}/going/{entry}/nothing    I send nothing, or no longer
+///   POST /seat/{token}/going/{small}/{entry}    both for a personal link; one of a blocked account may still take back, not send (Seat.Blocked.cs)
 ///   GET  /workspace/area/{small}/going          for whoever leads the small group: where it goes, who has not answered yet
 /// </code>
 /// </summary>
@@ -57,8 +58,10 @@ public static partial class Entry
     {
         app.MapGet("/area/{id:guid}/going", (HttpContext ctx, Db db, Guid id) => GoingAsync(ctx, db, null, id));
         app.MapGet("/seat/{token}/going/{id:guid}", (HttpContext ctx, Db db, string token, Guid id) => GoingAsync(ctx, db, token, id));
-        app.MapPost("/area/{id:guid}/going/{entry:guid}", (HttpContext ctx, Db db, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, null, id, entry, body));
-        app.MapPost("/seat/{token}/going/{id:guid}/{entry:guid}", (HttpContext ctx, Db db, string token, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, token, id, entry, body));
+        app.MapPost("/area/{id:guid}/going/{entry:guid}", (HttpContext ctx, Db db, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, null, id, entry, body with { Sends = true }));
+        app.MapPost("/area/{id:guid}/going/{entry:guid}/nothing", (HttpContext ctx, Db db, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, null, id, entry, body));
+        app.MapPost("/seat/{token}/going/{id:guid}/{entry:guid}", (HttpContext ctx, Db db, string token, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, token, id, entry, body with { Sends = true }));
+        app.MapPost("/seat/{token}/going/{id:guid}/{entry:guid}/nothing", (HttpContext ctx, Db db, string token, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, token, id, entry, body));
         app.MapGet("/workspace/area/{id:guid}/going", OursAsync);
     }
 
@@ -261,32 +264,6 @@ public static partial class Entry
     }
 
     /// <summary>
-    /// These roles, persons and places, and everybody who holds one of these roles, through however many others. Whoever loses something loses
-    /// it for all of them: a person holds the role of a link, and the link the role that is taken away.
-    /// </summary>
-    private static async Task<HashSet<Guid>> AboveAsync(SqlConnection connection, SqlTransaction tx, IReadOnlyCollection<Guid> ids, CancellationToken ct)
-    {
-        var all = ids.ToHashSet();
-        foreach (var chunk in ids.Distinct().Chunk(500))
-        {
-            await using var cmd = new SqlCommand($"""
-                WITH up (id, depth) AS (
-                    SELECT r.id, 1 FROM app.role r WHERE r.id IN ({string.Join(", ", chunk.Select((_, i) => $"@g{i}"))})
-                    UNION ALL
-                    SELECT e.from_role_id, u.depth + 1 FROM up u
-                      JOIN app.role_edge e ON e.to_role_id = u.id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
-                     WHERE u.depth <= {RoleGraph.MaxDepth})
-                SELECT u.id FROM up u UNION SELECT ar.access_id FROM up u JOIN app.access_role ar ON ar.role_id = u.id
-                OPTION (MAXRECURSION {RoleGraph.MaxDepth + 2});
-                """, connection, tx);
-            for (var i = 0; i < chunk.Length; i++) cmd.Parameters.AddWithValue($"@g{i}", chunk[i]);
-            await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) all.Add(reader.GetGuid(0));
-        }
-        return all;
-    }
-
-    /// <summary>
     /// Somebody was taken out of something: whoever among them does not belong to their small group any more has nothing in the groups it goes
     /// to either. In the transaction that takes them out, after its rows are written.
     /// </summary>
@@ -308,7 +285,7 @@ public static partial class Entry
             foreach (var row in rows)
             {
                 if (await ReadsAsync(connection, tx, row.Member, row.Small, ct)) continue;
-                if (row.Registration is { } sent) await CloseAsync(connection, tx, sent, now, ct);
+                if (row.Registration is { } sent) await CloseAsync(connection, tx, [sent], now, ct);
                 await using var drop = new SqlCommand("DELETE FROM app.group_through WHERE through_id = @through AND member_id = @member;", connection, tx);
                 drop.Parameters.AddWithValue("@through", row.Through);
                 drop.Parameters.AddWithValue("@member", row.Member);
@@ -320,7 +297,7 @@ public static partial class Entry
     /// <summary>The entry of a group whose role leads it no longer: the access goes, and where the role stays in for another reason, the entry at least.</summary>
     private static async Task EndGroupAsync(SqlConnection connection, SqlTransaction tx, Guid registration, DateTimeOffset now, CancellationToken ct)
     {
-        if (await EndAsync(connection, tx, registration, now, ct) is not null) await CloseAsync(connection, tx, registration, now, ct);
+        if (await EndAsync(connection, tx, registration, now, ct) is not null) await CloseAsync(connection, tx, [registration], now, ct);
     }
 
     /// <summary>The groups in <c>#dead</c> are deleted (AreaPurge): they go out of the groups they had entered.</summary>
@@ -474,9 +451,13 @@ public static partial class Entry
 
     /* -- What a member sends --------------------------------------------------- */
 
-    /// <summary><c>Sends</c> false: nothing, or no longer. <c>RoleId</c>: then with an account, which person says it.</summary>
-    public sealed record MemberRequest(bool Sends, int Version, string? Stamp = null, IReadOnlyList<Form.ValueIn>? Values = null, EnterSeat? Seat = null,
-        EnterHolder? Holder = null, string? RoleId = null);
+    /// <summary><c>RoleId</c>: with an account and nothing to send, which person says it.</summary>
+    public sealed record MemberRequest(int Version, string? Stamp = null, IReadOnlyList<Form.ValueIn>? Values = null, EnterSeat? Seat = null,
+        EnterHolder? Holder = null, string? RoleId = null)
+    {
+        /// <summary>By the address, not by the request: false is nothing, or no longer.</summary>
+        internal bool Sends { get; init; }
+    }
 
     private static async Task MemberAsync(HttpContext ctx, Db db, string? token, Guid id, Guid entry, MemberRequest body)
     {
@@ -555,7 +536,7 @@ public static partial class Entry
         if (wanted is null)
         {
             /* Taking it back never depends on having read the newest text. */
-            if (had?.Registration is { } sent) await CloseAsync(connection, tx, sent, now, ct);
+            if (had?.Registration is { } sent) await CloseAsync(connection, tx, [sent], now, ct);
             await SayAsync(connection, tx, through, member, Math.Clamp(body.Version, 1, state.Version), null, now, ct);
             return new Entered(StatusCodes.Status200OK);
         }
@@ -586,7 +567,7 @@ public static partial class Entry
             if ((int)(await many.ExecuteScalarAsync(ct))! >= MaxThrough) return Not(StatusCodes.Status429TooManyRequests, "Z tej grupy przyszło już bardzo wiele odpowiedzi.", "full");
         }
 
-        if (had?.Registration is { } before) await CloseAsync(connection, tx, before, now, ct);
+        if (had?.Registration is { } before) await CloseAsync(connection, tx, [before], now, ct);
         var registration = Ids.NewId();
         await WriteEntryAsync(connection, tx, group, personPart, state, wanted, registration, null, null, false, now, ct, through);
         await SayAsync(connection, tx, through, member, state.Version, registration, now, ct);

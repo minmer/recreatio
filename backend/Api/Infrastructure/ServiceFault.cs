@@ -32,7 +32,8 @@ public static class ServiceFault
     public static Kind? OfNumber(int number) => number switch
     {
         -2 => Timeout,
-        1204 or 1205 or 1222 or 3960 or 8645 or 8651 => Busy,
+        /* 51701 is our own: the lock of the entrances did not come free in time (EntryGate.LockAsync). */
+        1204 or 1205 or 1222 or 3960 or 8645 or 8651 or 51701 => Busy,
         701 or 802 or 8902 => Memory,
         /* No space: filegroup, file, the size quota of the database, the transaction log. */
         1101 or 1105 or 1827 or 5149 or 9002 => Full,

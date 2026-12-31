@@ -3,19 +3,20 @@
  * Bibliotheken, Skryptoria, Liturgie im Bereich, mit dem Namen, den der Betrachter öffnet.
  *
  * 2026-12-29 — and the worlds of Orbis; for an account, a link and a seat. The parts for learning need an account: without one only the
- * page of a class can be opened (`classes/ClassPage.tsx`), everything else stands there without a way.
+ * page of a class can be opened (`classes/ClassPage.tsx`) and, 2026-12-30, the worlds of Orbis (D91); everything else stands there without a way.
  */
 
+import { loadImportKeys } from '../areas/profile';
 import { t } from '../core/i18n';
-import { call } from '../core/session';
 import type { Caller } from '../groupspace/caller';
 import { libraryKindOf, libraryNameWith, loadLibraries, ORBIS_KIND, orbisRows, shownLibraryRow, type LibraryRow } from '../library/library';
 import { seatsExactly } from '../seats/seatKeep';
 import { heldLinks } from '../links/linkKeep';
 import { registerGroupThings, THING_ORDER, type ThingKind, type ThingLine } from '../people/things';
-import { viewPath } from '../routes';
+import { partPath, viewPath } from '../routes';
 import type { IconName } from '../ui/icons';
-import { classAim } from './classes/classModel';
+import { classAim, worldsIn } from './classes/classModel';
+import { seatLibraries } from './classes/worldsOfClass';
 import { loadDue } from './learn';
 
 interface Shown { readonly kind: ThingKind; readonly icon: IconName; readonly note: string; readonly view: 'learn' | 'scriptorium' | 'library' | 'orbis' }
@@ -27,13 +28,9 @@ const SHOWN: Readonly<Record<string, Shown>> = {
   orbis: { kind: 'world', icon: 'map', note: 'people.things.world', view: 'orbis' }
 };
 
-/** The collections of a seat (`GET /seat/{token}/libraries`); an older service does not know the question. */
-const seatLibraries = (token: string): Promise<readonly LibraryRow[]> =>
-  call<{ libraries: readonly LibraryRow[] }>(`/seat/${encodeURIComponent(token)}/libraries`).then((r) => r.libraries);
-
 async function rowsOf(caller: Caller): Promise<readonly LibraryRow[]> {
   /* The same kinds as in the list of an account: a studio of the Cantorium, or a kind this browser does not know, is not shown as a library. */
-  if (caller.kind === 'seat') return (await seatLibraries(caller.token)).filter((row) => row.kind === ORBIS_KIND || shownLibraryRow(row));
+  if (caller.kind === 'seat') return (await seatLibraries(caller.token)).filter((row) => (row.kind === ORBIS_KIND ? row.beneath !== true : shownLibraryRow(row)));
   const { libraries } = await loadLibraries();
   return [...libraries, ...orbisRows()];
 }
@@ -48,7 +45,10 @@ registerGroupThings({
   id: 'cogita',
   order: THING_ORDER.cogita,
   load: async (areaId, { caller, whole }) => {
-    const here = (await rowsOf(caller)).filter((l) => l.areaId.toLowerCase() === areaId.toLowerCase());
+    const rows = await rowsOf(caller);
+    /* 2026-12-30 — a world of another group that is attached to this one (a class, a course) stands here too. */
+    const attached = new Set(caller.kind === 'account' && rows.some((l) => l.kind === ORBIS_KIND) ? worldsIn((await loadImportKeys(areaId).catch(() => ({ keys: [] }))).keys) : []);
+    const here = rows.filter((l) => l.areaId.toLowerCase() === areaId.toLowerCase() || attached.has(l.libraryId.toLowerCase()));
     if (here.length === 0) return [];
     const due = new Map<string, number>();
     if (whole && caller.kind === 'account') {
@@ -61,7 +61,7 @@ registerGroupThings({
       return {
         key: `library:${row.libraryId}`, kind: shown.kind, icon: shown.icon,
         label: key === undefined ? t(shown.note) : await libraryNameWith(key, row),
-        href: caller.kind === 'account' ? viewPath(shown.view, row.libraryId) : shown.kind === 'base' ? classWay(row.areaId, row.libraryId) : null,
+        href: shown.kind === 'world' ? partPath('orbis', row.libraryId) : caller.kind === 'account' ? viewPath(shown.view, row.libraryId) : shown.kind === 'base' ? classWay(row.areaId, row.libraryId) : null,
         note: t(shown.note),
         ...(shown.kind === 'base' || shown.kind === 'world' ? { learn: { due: due.get(row.libraryId.toLowerCase()) ?? null } } : {})
       };

@@ -497,6 +497,7 @@ public static partial class Seat
         if (!await MayManageLinkAsync(ctx, connection, who.Value.AccountId, id)) return;
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        await EntryGate.LockAsync(connection, tx, ctx.RequestAborted);
         await using var cmd = new SqlCommand(
             "UPDATE app.access SET status = N'revoked', revoked_at = @now WHERE id = @id AND revoked_at IS NULL;",
             connection, tx);

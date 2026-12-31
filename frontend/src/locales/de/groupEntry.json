@@ -37,7 +37,11 @@
       "other": "Wer einen von {count} Links hat, sieht es auch."
     },
     "everybody": "Das ist für alle offen, auch ohne Konto.",
-    "ai": "Ein KI-Assistent, den jemand verbunden hat, kann hier auch lesen."
+    "ai": "Ein KI-Assistent, den jemand verbunden hat, kann hier auch lesen.",
+    "classes": {
+      "one": "Eine Person lernt in einer Klasse mit einer Welt dieser Gruppe. Sie kann diese Welt öffnen, nicht diese Antworten.",
+      "other": "{count} Personen lernen in einer Klasse mit einer Welt dieser Gruppe. Sie können diese Welt öffnen, nicht diese Antworten."
+    }
   },
   "need": {
     "yes": "Nötig.",
@@ -92,7 +96,11 @@
     "backToWriting": "Weiter schreiben",
     "published": "Veröffentlicht.",
     "same": "Es hat sich nichts geändert, also wird niemand neu gefragt.",
-    "notKept": "Was du zuletzt geschrieben hast, wurde nicht gespeichert. Öffne die Seite neu."
+    "notKept": "Was du zuletzt geschrieben hast, wurde nicht gespeichert. Öffne die Seite neu.",
+    "replaces": "Ersetzt sie eine ältere Frage?",
+    "replacesNone": "Nein",
+    "replacesSay": "Jede Person wird gefragt, ob ihre alte Antwort hier gelten darf. Ohne sie wird nichts übernommen.",
+    "firstTime": "Links, die du früher verschickt hast, öffnen die Gruppe weiter ohne diese Fragen. Nach dem Veröffentlichen kannst du das hier ändern."
   },
   "missing": {
     "title": "Das fehlt noch, bevor du veröffentlichen kannst:",
@@ -111,7 +119,7 @@
   },
   "closed": {
     "class": "Eine Klasse fragt, was sie immer gefragt hat. Hier gibt es nichts einzustellen.",
-    "older": "Diese Gruppe wurde ohne geschützte Teile angelegt. Sie bleibt, wie sie ist.",
+    "older": "Diese Gruppe hat noch keine geschützten Teile. Darum kann sie noch nichts fragen.",
     "notMine": "Du verwaltest nicht jeden geschützten Teil dieser Gruppe. Frag jemanden, der es tut."
   },
   "refused": {
@@ -165,6 +173,7 @@
       "itself": "Eine Gruppe kann sich nicht selbst beitreten.",
       "class": "Eine Klasse tritt keiner anderen Gruppe bei.",
       "brought": "Mit derselben Rolle ist schon eine andere Gruppe hier. Frag jemanden, der diese Gruppe leitet.",
+      "behindGroup": "Es kämen mehr Leute herein als die, die die Gruppe leiten. Öffne diese Seite noch einmal.",
       "ended": "Deine Gruppe ist nicht mehr dort. Nichts wurde geschickt.",
       "nothing": "Über die Mitglieder wird nichts mehr gefragt. Nichts wurde geschickt."
     },
@@ -197,11 +206,144 @@
     "withdrawSay": "Dann lässt dich niemand herein. Du kannst später wieder fragen.",
     "left": "Du hast die Gruppe verlassen.",
     "leftSay": "Um zurückzukommen, brauchst du einen Link, oder du fragst, ob man dich hereinlässt.",
-    "elsewhere": "Du bist auch auf anderem Weg hier, zum Beispiel weil du beim Leiten hilfst. Bitte jemanden, der die Gruppe leitet, dich herauszunehmen."
+    "elsewhere": "Du bist auch auf anderem Weg hier, zum Beispiel weil du beim Leiten hilfst. Bitte jemanden, der die Gruppe leitet, dich herauszunehmen.",
+    "fresh": "Diese Gruppe fragt etwas Neues.",
+    "data": "Meine Angaben, und wer sie sieht"
   },
   "lead": {
     "sealed": "Du darfst die Antworten nicht lesen. Jemand, der die persönlichen Daten sieht, muss sie hereinlassen.",
     "notYet": "Noch kann niemand eintreten: Schreib zuerst auf, wonach die Gruppe fragt.",
-    "linkWords": "Um jemanden einzuladen, erstelle einen Link. Er zeigt zuerst die Fragen dieser Gruppe, dann ist die Person dabei."
+    "linkWords": "Um jemanden einzuladen, erstelle einen Link. Er zeigt zuerst die Fragen dieser Gruppe, dann ist die Person dabei.",
+    "oldLinks": "Einige ältere Links öffnen diese Gruppe noch ohne ihre Fragen.",
+    "oldLinksLook": "Ansehen",
+    "aside": "Jetzt nicht"
+  },
+  "data": {
+    "title": "Meine Angaben",
+    "none": "Du hast hier noch nichts beantwortet.",
+    "closed": "Deine Antworten lassen sich in diesem Browser nicht öffnen. Melde dich neu an oder nimm deinen eigenen Link.",
+    "notRead": "Deine Antworten konnten nicht geladen werden. Öffne die Seite noch einmal.",
+    "older": "Das wird niemand mehr gefragt, deine Antwort ist aber noch gespeichert:",
+    "cleared": "Gelöscht, weil es nicht mehr gebraucht wird: {what}.",
+    "notes": "Wer die Gruppe leitet, kann hier kurze Notizen über die Leute schreiben. Frag nach, wenn du deine lesen willst.",
+    "correct": "Ändern",
+    "saved": "Gespeichert.",
+    "notYours": "Diese Antwort kannst du nicht selbst ändern. Frag jemanden, der die Gruppe verwaltet."
+  },
+  "news": {
+    "title": "Diese Gruppe fragt etwas Neues",
+    "take": "Meine Antwort auf „{what}“ auch hier verwenden: {value}",
+    "purpose": "„{what}“ wird jetzt hierfür gebraucht: {purpose}",
+    "agree": "Ab jetzt dürfen die anderen auch das von mir sehen: {what}.",
+    "stays": "Wenn du Nein sagst, bleibt alles, wie es war.",
+    "send": "Senden",
+    "no": "Nein, alles so lassen",
+    "read": "Gelesen"
+  },
+  "inside": {
+    "title": "Nur für einige von euch",
+    "leaders": "Für die Leitung",
+    "person": "Persönliche Angaben",
+    "extra": "Ein weiterer Teil der Gruppe",
+    "say": {
+      "leaders": "Das lesen alle, die die Gruppe leiten oder dabei mithelfen. Die anderen können es nicht öffnen.",
+      "person": "Das lesen nur die Administratoren. Jede Person sieht ihre eigenen Antworten.",
+      "extra": "Das lesen nur einige aus der Gruppe."
+    },
+    "people": {
+      "one": "{count} Person ist eingetreten.",
+      "other": "{count} Personen sind eingetreten."
+    },
+    "lacking": {
+      "one": "Von {count} fehlt eine Antwort.",
+      "other": "Von {count} fehlen Antworten."
+    },
+    "missing": "Fehlt: {what}.",
+    "overdue": "Einige Antworten werden nicht mehr gebraucht.",
+    "notYours": "Diesen Teil der Gruppe kannst du nicht öffnen.",
+    "notDescribed": "Noch wurde niemand etwas gefragt: Die Gruppe hat ihre Fragen noch nicht aufgeschrieben.",
+    "nobody": "Noch ist niemand eingetreten.",
+    "someone": "Eine Person, deren Namen du nicht lesen kannst",
+    "noPosition": "gehört dazu, ohne Rolle",
+    "since": "seit {day}",
+    "before": {
+      "one": "{count} Person war schon vor den Fragen da. Von ihr gibt es keine Antworten.",
+      "other": "{count} Personen waren schon vor den Fragen da. Von ihnen gibt es keine Antworten."
+    },
+    "things": "Außerdem hier"
+  },
+  "notes": {
+    "title": "Notiz",
+    "begin": "Notizen erlauben",
+    "beginSay": "Ihr könnt hier kurze Notizen über die Leute schreiben. Alle in der Leitung lesen sie, und die Leute erfahren, dass es Notizen gibt.",
+    "say": "Schreib in eine Notiz nur, was du der Person auch sagen könntest.",
+    "write": "Notiz schreiben",
+    "change": "Notiz ändern"
+  },
+  "over": {
+    "title": "Nicht mehr gebraucht",
+    "say": "Die Gruppe hat gesagt, bis wann sie diese Antworten braucht. Der Tag ist vorbei. Von selbst wird nichts gelöscht.",
+    "line": {
+      "one": "{what}: {count} Antwort",
+      "other": "{what}: {count} Antworten"
+    },
+    "ask": "Diese Antworten löschen",
+    "sure": "Alle Antworten auf „{what}“ löschen, auch von denen, die gegangen sind? Sie lassen sich nicht zurückholen.",
+    "yes": "Endgültig löschen"
+  },
+  "older": {
+    "title": "Dieser Gruppe geschützte Teile geben",
+    "say": "In dieser Gruppe entstehen zwei Teile. Dorthin kommt, was die Leute der Gruppe sagen, und wer nur mitmacht, kann sie nicht öffnen.",
+    "readBy": "Das lesen: {who}.",
+    "helps": "Wer hilft beim Leiten und liest den Teil für die Leitung?",
+    "without": "{who}: leitet die Gruppe ohne eine gemeinsame Rolle mit dir und bekommt diese Teile nicht. Gib vorher eine solche Rolle, wenn es anders sein soll.",
+    "stays": "Alle in der Gruppe können weiter, was sie jetzt können. Nichts in der Gruppe wird verschoben.",
+    "give": "Die zwei Teile anlegen",
+    "done": "Die Gruppe hat ihre geschützten Teile",
+    "doneSay": "Sie sind leer. Schreib jetzt auf, was die Gruppe fragt.",
+    "notYours": "Diese Gruppe kannst du nicht ändern.",
+    "unit": "Diese Gruppe gehört zu einer Gemeinschaft, die ihre Leute selbst nennt. Geschützte Teile gibt es hier noch nicht."
+  },
+  "lying": {
+    "title": "Was heute in der Gruppe liegt",
+    "readers": {
+      "one": "{count} Person kann alles lesen, was in der Gruppe selbst liegt.",
+      "other": "{count} Personen können alles lesen, was in der Gruppe selbst liegt."
+    },
+    "failed": "Nicht alles konnte geladen werden. Öffne die Seite noch einmal.",
+    "noAnswers": "Kein Formular dieser Gruppe hat Antworten.",
+    "answers": {
+      "one": "Antworten von {count} Person.",
+      "other": "Antworten von {count} Personen."
+    },
+    "to": {
+      "person": "Sie würden zu den persönlichen Angaben gehören.",
+      "leaders": "Sie würden in den Teil für die Leitung gehören."
+    },
+    "others": "Gespräche, Termine, Aufgaben und Seiten bleiben dort, wo alle in der Gruppe sie lesen.",
+    "notMoved": "Das zeigt dir nur, was da ist. Nichts wird verschoben, und das geht auch noch nicht."
+  },
+  "past": {
+    "gives": "Das Formular mit diesen Fragen gibt auch eine Rolle oder macht kleine Gruppen. Das muss vor dem Veröffentlichen enden.",
+    "otherGives": {
+      "one": "Ein anderes Formular gibt allen, die es ausfüllen, eine Rolle dieser Gruppe.",
+      "other": "{count} andere Formulare geben allen, die sie ausfüllen, eine Rolle dieser Gruppe."
+    },
+    "givesSay": "Wer so eine Rolle bekommen hat, behält sie. Ab jetzt tritt man ein, indem man die Fragen hier beantwortet.",
+    "end": "Keine Rollen mehr geben",
+    "cannot": "Einen Teil kannst du hier nicht beenden: Um das Formular kümmert sich jemand anderes, oder seine kleinen Gruppen werden genutzt.",
+    "linksTitle": "Ältere Links",
+    "linksSay": {
+      "one": "{count} Link ist älter als die Fragen. Wer ihn öffnet, sieht die Gruppe, ohne zu antworten.",
+      "other": "{count} Links sind älter als die Fragen. Wer sie öffnet, sieht die Gruppe, ohne zu antworten."
+    },
+    "nameless": "Ein Link ohne Namen",
+    "linkAsks": "Durch die Fragen führen",
+    "allAsk": "Alle durch die Fragen führen",
+    "sure": {
+      "one": "Das lässt sich nicht zurücknehmen. Wer die Gruppe mit diesem Link öffnet, muss zuerst antworten.",
+      "other": "Das lässt sich nicht zurücknehmen. Wer die Gruppe mit einem dieser {count} Links öffnet, muss zuerst antworten."
+    },
+    "yes": "Ja"
   }
 }

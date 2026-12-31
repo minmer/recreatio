@@ -215,7 +215,7 @@ export function JoinWithoutAccount({ token, about = false, onSignIn }: {
   const welcome = useMemo(() => (info === null ? null : welcomeOf(info)), [info]);
   /* 0170 — the link opens nothing by itself: whether this browser is in is known by its personal link (`EnterBox`). */
   const entry = info?.entry?.first === true ? info.entry : null;
-  const straight = !about && token !== null && info !== null && info.state === null && entry === null && linkEntered(token) ? welcome?.straight ?? null : null;
+  const straight = !about && token !== null && info !== null && info.state === null && entry === null && info.account !== true && linkEntered(token) ? welcome?.straight ?? null : null;
   useEffect(() => { if (straight !== null) goTo(straight); }, [straight]);
 
   if (found === undefined || straight !== null) return <div className="gs-page gs-plain"><Loading label={t('links.join.checkingLink')} /></div>;
@@ -225,6 +225,7 @@ export function JoinWithoutAccount({ token, about = false, onSignIn }: {
     <Page token={token} info={info} welcome={welcome} signedIn={false} entering={entry?.described === true && info.state === null} state={info.state === null ? 'welcome' : 'dead'}>
       {info.state !== null ? <Dead state={info.state} onSignIn={onSignIn} />
         : entry !== null ? <Entering entry={entry} who={null} token={token} info={info} onIn={() => goTo(welcome.aim?.href ?? entrancePath(entry.areaId))} />
+        : info.account === true ? <p className="gs-say" data-link-account="">{t('groupHome.welcome.account')}</p>
         : <Ways welcome={welcome} signedIn={false} onEnter={() => markLinkEntered(token)} />}
       <SignInLine onSignIn={onSignIn} />
     </Page>

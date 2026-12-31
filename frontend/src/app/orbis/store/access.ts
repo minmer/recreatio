@@ -21,7 +21,7 @@ import {
 } from '../../library/library';
 import { heldProofs } from '../../links/linkAccess';
 import { heldLinks } from '../../links/linkKeep';
-import { seatsToTry, unlockSeat } from '../../seats/seatUnlock';
+import { notAnswered, seatsToTry, unlockSeat } from '../../seats/seatUnlock';
 import { isNo } from './faults';
 
 export type Door = 'member' | 'visitor' | 'link' | 'seat';
@@ -131,7 +131,7 @@ export async function accessTo(ring: Ring | null, library: string, since: string
     if (row != null) return rowAccess(row, 'link');
   }
   for (const token of seatsToTry().slice(0, 6)) {
-    if (!(await unlockSeat(token))) continue;
+    if (!(await unlockSeat(token))) { if (notAnswered(token)) passing.push(new Unreachable()); continue; }
     const row = await loadSeatLibrary(token, library).catch(quiet);
     if (row !== null && (row.kind as string | undefined) === ORBIS_KIND) return rowAccess(row, 'seat', token);
   }

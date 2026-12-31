@@ -5,7 +5,7 @@
  */
 
 import { forgetOnLeaving } from '../core/leaving';
-import { loadAreas, loadMembers, type AreaRow, type Member } from '../areas/area';
+import { loadAreas, loadMembers, type AreaRow, type Member, type MemberGuest } from '../areas/area';
 import type { Ring } from '../core/keys';
 import { keysFor } from '../core/ringOf';
 import { whoNow } from '../core/session';
@@ -74,16 +74,22 @@ export const dateOf = (at: string | null | undefined): Date | null => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
-const membersAsked = new Map<string, { at: number; members: Promise<readonly Member[] | null> }>();
+type Listed = Awaited<ReturnType<typeof loadMembers>>;
+const membersAsked = new Map<string, { at: number; listed: Promise<Listed | null> }>();
+
+function listedNow(areaId: string): Promise<Listed | null> {
+  const had = membersAsked.get(areaId);
+  if (had !== undefined && Date.now() - had.at <= KEEP_MS) return had.listed;
+  const listed = loadMembers(areaId).catch(() => null);
+  membersAsked.set(areaId, { at: Date.now(), listed });
+  return listed;
+}
 
 /** Die Mitglieder einer Gruppe (eine Minute lang dieselbe Antwort) — `null`: der Betrachter liest sie nicht. */
-export function membersNow(areaId: string): Promise<readonly Member[] | null> {
-  const had = membersAsked.get(areaId);
-  if (had !== undefined && Date.now() - had.at <= KEEP_MS) return had.members;
-  const members = loadMembers(areaId).then((r) => r.members).catch(() => null);
-  membersAsked.set(areaId, { at: Date.now(), members });
-  return members;
-}
+export const membersNow = (areaId: string): Promise<readonly Member[] | null> => listedNow(areaId).then((r) => r?.members ?? null);
+
+/** 2026-12-31 — classes that open a world of this group without belonging to it (the same answer of the service). */
+export const guestsNow = (areaId: string): Promise<readonly MemberGuest[]> => listedNow(areaId).then((r) => r?.guests ?? []);
 
 /** Who is in this group has changed: the next question goes to the service again. */
 export const forgetMembers = (areaId: string): void => { membersAsked.delete(areaId); };

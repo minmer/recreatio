@@ -18,7 +18,7 @@ import type { Brought } from './brought';
 import type { World } from '../world/world';
 
 /** A sentence for the person, already in their language, and whether trying again makes sense. */
-export interface Trouble { readonly text: string; readonly again: boolean }
+export interface Trouble { readonly text: string; readonly again: boolean; /** Not for this browser, or not there at all: nobody can say which. */ readonly closed?: boolean }
 
 /** What the map colours a tower by. `care`: 0 nothing to do, 1 due for repetition, 2 warning (all groups below 30 percent). */
 export interface TowerLook {
@@ -182,6 +182,13 @@ export interface Session {
   /** Somebody learns here with a personal link: whose it is; `null`: not with one. `notMe`: said, then the world is opened anew. */
   readonly byLink?: { readonly name: string | null } | null;
   notMe?(): void;
+  /**
+   * Nobody is signed in and no personal link or place learns here: what is learned stays in this tab for this visit. `link`: the world opened by a link
+   * that several may hold, given to this area; whoever says who they are learns for good (`ui/Visit.tsx`). `null`: not a visit.
+   */
+  readonly guest?: { readonly link: string | null } | null;
+  /** What a visit left in this tab becomes this learner's. `false`: not now, it is still there. */
+  takeVisit?(): Promise<boolean>;
   /** Sends what waits and lets everything go. */
   close(): void;
 }

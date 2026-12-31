@@ -48,6 +48,11 @@ function SentenceLine({ s, there }: { readonly s: Sentence; readonly there: stri
   );
 }
 
+/** Only the sentences: for a part of the questions (what has come since somebody was asked). */
+export function Sentences({ of }: { readonly of: Pick<Description, 'entries' | 'parts' | 'places'> }) {
+  return <>{sentencesOf(of).map((s) => <SentenceLine key={s.key} s={s} there={null} />)}</>;
+}
+
 /**
  * `there`: the reader is not in this group but in another one that goes there, so each sentence names the group whose people see it.
  * `title` and `nothing` say it in other words, `clause`: who answers for the data (once on a page).

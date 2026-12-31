@@ -347,6 +347,8 @@ public static partial class Area
 
         try
         {
+            /* 0170 — entries can end with this: the lock of the entrances comes before the row of the group, as everywhere. */
+            await EntryGate.LockAsync(connection, tx, ct);
             /*
              * WER HIER NOCH FÜHRT — in derselben Transaktion, hinter der Sperre der Bereichszeile: zwei Führende,
              * die einander zugleich hinausnehmen, zählen nacheinander, und der zweite sieht, dass er der letzte ist.
@@ -384,7 +386,7 @@ public static partial class Area
                   AND subject_role_id = @role AND revoked_at IS NULL;
 
                 UPDATE app.key_grant SET destroyed_at = @now
-                WHERE key_kind = N'epoch' AND key_ref = @area
+                WHERE key_kind IN (N'epoch', N'{Library.GuestKind}') AND key_ref = @area
                   AND role_id = @role AND destroyed_at IS NULL;
 
                 /* 0170: whoever leaves a protected part loses its second envelope too, or they would still be counted as somebody who sees it. */

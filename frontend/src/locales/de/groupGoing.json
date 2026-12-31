@@ -10,7 +10,9 @@
     "elsewhere": "Liegt an einem anderen Ort, frag die Administratoren von „{group}“, wer es sieht: {what}."
   },
   "sides": {
+    "person": "Was sie jemanden fragt, der allein kommt",
     "group": "Was sie über eine ganze Gruppe fragt",
+    "along": "Mit einer Gruppe kommen alle herein, die sie leiten, auch wer sie später leitet. Ihre Mitglieder nicht.",
     "members": "Was sie jedes Mitglied einer solchen Gruppe fragt",
     "themselves": "Jedes Mitglied entscheidet selbst, am Eingang der eigenen Gruppe. Hier erfährt man nicht, wer noch nicht geantwortet hat oder wie viele Mitglieder es sind.",
     "nothing": "Diese Gruppe fragt nichts über die Mitglieder einer Gruppe, die kommt. Nichts über sie wird weitergegeben."
@@ -32,6 +34,7 @@
       "other": "Alle, die „{group}“ leiten. Das sind jetzt {count} Personen. Wer sie später leitet, kommt auch herein."
     },
     "alongYou": "Vorerst nur du. Deine Gruppe „{group}“ bekommt eine Rolle für alle, die sie leiten. Wer diese Rolle später bekommt, kommt auch herein.",
+    "alongOpen": "Vorerst nur du, denn ein Link ohne Konto oder eine andere Rolle macht Leute zu Leitenden von „{group}“. Deine Gruppe bekommt eine neue Rolle für die, die sie hier leiten. Wer diese Rolle später bekommt, kommt auch herein.",
     "notMembers": "Die Mitglieder kommen nicht herein, und niemand hier erfährt, wer sie sind oder wie viele.",
     "aboutGroup": "Was über deine Gruppe gefragt wird",
     "aboutMembers": "Was danach jedes Mitglied gefragt wird",
@@ -87,6 +90,10 @@
   "lead": {
     "who": "Wohin diese Gruppe geht, und wer noch nicht geantwortet hat",
     "typed": "Diese Gruppe möchte herein. Den Namen hat eingetippt, wer sie bringt. Mit ihr kommen alle, die sie leiten, nicht die Mitglieder.",
+    "along": {
+      "one": "Eine Person ist mit der Leitungsrolle dieser Gruppe dort. Wer sie später bekommt, ist es auch.",
+      "other": "{count} Personen sind mit der Leitungsrolle dieser Gruppe dort. Wer sie später bekommt, ist es auch."
+    },
     "answered": {
       "one": "Eine Person von {all} hat geantwortet.",
       "other": "{count} von {all} haben geantwortet."
@@ -114,6 +121,10 @@
     "title": "Gruppen in dieser Gruppe",
     "sealed": "Du darfst nicht lesen, was sie geantwortet haben.",
     "nameless": "Eine Gruppe",
+    "leading": {
+      "one": "Eine Person leitet sie und ist dabei.",
+      "other": "{count} Personen leiten sie und sind alle dabei."
+    },
     "noneSent": "Noch kein Mitglied hat etwas geschickt.",
     "sent": {
       "one": "Ein Mitglied hat etwas geschickt:",

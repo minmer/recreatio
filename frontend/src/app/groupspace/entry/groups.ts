@@ -1,5 +1,5 @@
 /**
- * A WHOLE GROUP ENTERS ANOTHER ONE (0170, GROUP-RULES.md section 7; `Entry.Group.cs`): what the pages of both groups ask the service.
+ * A WHOLE GROUP ENTERS ANOTHER ONE (0170, GROUP-RULES.md section 6; `Entry.Group.cs`): what the pages of both groups ask the service.
  *
  *   the leader of the small group    brings it in with the role of those who lead it, and sees who has not answered yet, never what
  *   a member of the small group      reads at the entrance of their own group where it goes, and sends their data themselves, or not
@@ -105,7 +105,7 @@ export async function sendMine(self: Self, small: string, g: Going, d: Entrance,
   /* Without an account the way to these answers is kept in this browser, before anything is sent. */
   if (self.kind === 'seat') remember(place.link.token, place.linkKey, null);
   try {
-    await call(goingPath(self, small, g.entryId), { method: 'POST', body: JSON.stringify({ sends: true, ...await sentOf(d, place, answers, person) }) });
+    await call(goingPath(self, small, g.entryId), { method: 'POST', body: JSON.stringify(await sentOf(d, place, answers, person)) });
     if (self.kind === 'seat') announceSeats();
     return { state: 'in' };
   } catch (e) {
@@ -120,7 +120,7 @@ export async function sendMine(self: Self, small: string, g: Going, d: Entrance,
 /** Nothing for this group. What was sent before is over there with it. */
 export async function sendNothing(self: Self, small: string, g: Pick<Going, 'entryId' | 'version'>, memberId: string): Promise<Outcome> {
   try {
-    await call(goingPath(self, small, g.entryId), { method: 'POST', body: JSON.stringify({ sends: false, version: g.version, roleId: self.kind === 'account' ? memberId : null }) });
+    await call(`${goingPath(self, small, g.entryId)}/nothing`, { method: 'POST', body: JSON.stringify({ version: g.version, roleId: self.kind === 'account' ? memberId : null }) });
     return { state: 'in' };
   } catch (e) { return refused(e); }
 }
@@ -136,14 +136,19 @@ export interface OurGoing {
   readonly endedAt: string | null;
   /** This account holds the role the group entered with, so it can take the group out. */
   readonly mine: boolean;
+  /** How many people lead this group with that role now: they are all there. */
+  readonly people?: number | null;
   /** The questions its members are asked. */
   readonly asks: readonly string[];
   /** Who has answered. Not what. */
   readonly answered: readonly string[];
 }
 interface OurPerson { readonly memberId: string; readonly place: boolean; readonly nameSealed: string | null; readonly nameEpoch: number | null; readonly nameAreaId: string | null }
-/** A role that leads the group: how many people come in with it, and whether it leads or reads other groups too. */
-export interface LeadingRole { readonly roleId: string; readonly people: number; readonly elsewhere: boolean }
+/**
+ * A role that leads the group: how many people come in with it, and whether it leads or reads other groups too. `open`: a link that needs no
+ * account, a personal link or another role leads to it, so nobody can say who would come in; the service does not take it.
+ */
+export interface LeadingRole { readonly roleId: string; readonly people: number; readonly elsewhere: boolean; readonly open: boolean }
 export interface Ours { readonly areaId: string; readonly going: readonly OurGoing[]; readonly people: readonly OurPerson[]; readonly roles: readonly LeadingRole[] }
 
 export const loadOurs = (small: string): Promise<Ours> => call<Ours>(`/workspace/area/${encodeURIComponent(small)}/going`).then((o) => ({ ...o, going: o.going.map(plain) }));
@@ -154,7 +159,7 @@ export const ledGroups = (areas: readonly AreaRow[], large: string): readonly Ar
 
 /** With which role the group enters: one that leads nothing else, held by the most people; so nobody comes along unawares. */
 export const bestRole = (roles: readonly LeadingRole[], holds: (id: string) => boolean): LeadingRole | null =>
-  [...roles].filter((r) => holds(r.roleId)).sort((a, b) => Number(a.elsewhere) - Number(b.elsewhere) || b.people - a.people || a.roleId.localeCompare(b.roleId))[0] ?? null;
+  [...roles].filter((r) => !r.open && holds(r.roleId)).sort((a, b) => Number(a.elsewhere) - Number(b.elsewhere) || b.people - a.people || a.roleId.localeCompare(b.roleId))[0] ?? null;
 
 /** Who has not answered yet, by name; `unnamed`: how many have no name here. */
 export async function silentOf(caller: AccountCaller, ours: Ours, one: OurGoing): Promise<{ readonly names: readonly string[]; readonly unnamed: number }> {

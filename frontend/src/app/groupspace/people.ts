@@ -12,6 +12,7 @@ import { readBlueprint } from '../groups/groupPlan';
 import { linkChats, loadLinkChat, personFor } from '../links/linkPerson';
 import { isNo } from '../orbis/store/faults';
 import { loadSeatChats } from '../seats/seatChat';
+import { entryFeatures, offersEntry } from './entry/model';
 import { groupDocOf, linkCaller, same, type Caller, type GroupDoc } from './caller';
 
 /** THE ONE PLACE THAT DECIDES IT: `writers` — everybody's names for those who write or lead; `readers` — for everybody in the group. */
@@ -21,13 +22,19 @@ export const NAMES_FOR = 'writers' as 'writers' | 'readers';
 export const seesNames = (caller: Pick<Caller, 'kind' | 'level'> & { readonly area?: { readonly mayCertify?: boolean } }): boolean =>
   NAMES_FOR === 'readers' || caller.level !== 'read' || (caller.kind === 'account' && caller.area?.mayCertify === true);
 
-export interface GroupPerson { readonly key: string; readonly name: string; readonly word: string | null; readonly leads: boolean; readonly me: boolean }
+export interface GroupPerson {
+  readonly key: string; readonly name: string; readonly word: string | null; readonly leads: boolean; readonly me: boolean;
+  /** 0170 — what this person lets the others see besides the name. */
+  readonly shown?: readonly { readonly label: string; readonly value: string }[];
+}
 export interface GroupPeople {
   readonly people: readonly GroupPerson[];
   /** Members whose name this caller does not see. */
   readonly unnamed: number;
   /** Everybody this caller sees only as a number, per position in the word of the group; `null`: without a position. */
   readonly counts: readonly { readonly word: string | null; readonly count: number }[];
+  /** 0170 — a group that says what it asks for: the names here are of those who agreed to be seen, and of whoever leads. */
+  readonly agreed?: boolean;
 }
 
 const NOBODY: GroupPeople = { people: [], unnamed: 0, counts: [] };
@@ -172,7 +179,46 @@ async function numbersOf(caller: Exclude<Caller, { kind: 'seat' }>, doc: GroupDo
   return { people: people.sort(byName(lang)), unnamed: 0, counts: counted(others, positions) };
 }
 
+/**
+ * 0170 — a group that says what it asks for shows whoever agreed to it by name, and counts the others: the promise of its description, kept
+ * the same way for an account, a link and a personal link. `null`: any other group. Whoever leads keeps the longer list they have.
+ */
+async function agreedOf(caller: Caller, doc: GroupDoc, lang: string): Promise<GroupPeople | null> {
+  if (!offersEntry(await entryFeatures())) return null;
+  const { entryMembers } = await import('./entry/members');
+  const seen = await entryMembers(caller);
+  if (seen === null) return null;
+
+  const had = caller.kind !== 'seat' && seesNames(caller) ? await namesOf(caller, doc, lang) : null;
+  const people = new Map((had?.people ?? []).map((p) => [p.key.toLowerCase(), p]));
+  let nameless = 0, groups = 0;
+  for (const one of seen.people) {
+    const was = people.get(one.key);
+    /* Oneself by the name this browser knows, also without a yes: it is only on this screen. */
+    const own = !one.me ? null : caller.kind === 'seat' ? caller.name : caller.kind === 'account' ? caller.me.names.get(caller.me.roles.find((r) => r.id.toLowerCase() === one.key)?.id ?? '') ?? null : null;
+    const name = one.name ?? was?.name ?? own;
+    if (name === null) { nameless += 1; continue; }
+    /* A whole group stands here with its name; its people are in the number. */
+    if (one.group) groups += 1;
+    people.set(one.key, {
+      key: one.key, name, word: was?.word ?? (one.me ? myWords(caller, doc, lang).join(', ') || null : null), leads: one.leads || was?.leads === true, me: one.me || was?.me === true,
+      ...(one.shown.length === 0 ? {} : { shown: one.shown })
+    });
+  }
+  const others = Math.max(nameless, seen.total - (people.size - groups));
+  return {
+    people: [...people.values()].sort(byName(lang)), agreed: true,
+    ...(had !== null ? { unnamed: others, counts: [] } : { unnamed: 0, counts: others === 0 ? [] : [{ word: null, count: others }] })
+  };
+}
+
 export async function peopleOf(caller: Caller, doc: GroupDoc, lang: string): Promise<GroupPeople> {
+  /* A unit of a community names its people itself. */
+  const units = doc.view !== null && doc.view.people.length > 0;
+  return (units ? null : await agreedOf(caller, doc, lang)) ?? namesOf(caller, doc, lang);
+}
+
+async function namesOf(caller: Caller, doc: GroupDoc, lang: string): Promise<GroupPeople> {
   if (caller.kind !== 'seat' && !seesNames(caller)) return numbersOf(caller, doc, lang);
 
   /* A unit of a community names its people itself. */

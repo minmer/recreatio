@@ -19,6 +19,7 @@ import { openSeatRoles, seatRoleAad } from '../../roles/memberRole';
 import { isChallenge, loadPortal, newLink, openPortal, seatAad, type Link } from '../../seats/seat';
 import { sealLink } from '../../seats/seatCheck';
 import { announceSeats, forget, heldSeats, recall, remember } from '../../seats/seatKeep';
+import { shownAad } from './members';
 import { loadSeatDescription, type Asked, type Entrance, type OwnEntry } from './model';
 
 /* -- The questions ------------------------------------------------------------------------------------------------- */
@@ -61,7 +62,8 @@ export const shownOf = (d: Pick<Entrance, 'entries'>): readonly Asked[] => d.ent
 export const shownName = (entries: readonly Asked[], answers: Answers): string | null => nameIn(entries.filter((e) => e.shown), answers);
 
 const NAMES: readonly string[] = ['given_name', 'surname', 'nickname'];
-const isName = (e: Asked): boolean => NAMES.includes(e.identity) || e.about === 'name';
+/** Part of a name: of a person, or of the group that enters. */
+export const isName = (e: Asked): boolean => NAMES.includes(e.identity) || e.about === 'name';
 
 /** Does the group show the others a name at all? */
 export const showsName = (d: Pick<Entrance, 'entries'>): boolean => d.entries.some((e) => e.shown && isName(e));
@@ -113,7 +115,7 @@ export function newPlace(): NewPlace {
 }
 
 /** Each answer under a key of its own; that key for whoever may read the part, and for the person themselves. */
-async function sealedValues(d: Entrance, seatKey: Uint8Array, answers: Answers): Promise<object[]> {
+export async function sealedValues(d: Pick<Entrance, 'entries' | 'keys'>, seatKey: Uint8Array, answers: Answers): Promise<object[]> {
   return Promise.all(d.entries.filter((e) => (answers[e.id] ?? '').trim() !== '').map(async (e) => {
     const publicKey = d.keys?.[e.kept];
     if (publicKey === undefined) throw new Error('no key for this answer');
@@ -179,7 +181,7 @@ export function whyNot(e: unknown): { readonly code: string | null; readonly sta
 export type Outcome = { readonly state: 'in' | 'waiting' } | { readonly state: 'no'; readonly why: string; readonly text: string | null };
 
 /** The refusals this page has words of its own for (`groupEntry.enter.no.*`). */
-export const REFUSALS: readonly string[] = ['changed', 'closed', 'missing', 'enough', 'full', 'who', 'role', 'other', 'gone', 'leads', 'itself', 'class', 'brought', 'ended', 'nothing'];
+export const REFUSALS: readonly string[] = ['changed', 'closed', 'missing', 'enough', 'full', 'who', 'role', 'other', 'gone', 'leads', 'itself', 'class', 'brought', 'ended', 'nothing', 'behindGroup'];
 
 /** How `EnterForm` sends what was typed: `enter`, or a member's own answers to another group. */
 export type Send = (d: Entrance, place: NewPlace, answers: Answers, agreed: boolean) => Promise<Outcome>;
@@ -217,9 +219,9 @@ export async function enter(d: Entrance, place: NewPlace, answers: Answers, agre
 /** Who says something about their own entry: an account, or a personal link of this browser. */
 export type Self = { readonly kind: 'account'; readonly ring: Ring } | { readonly kind: 'seat'; readonly token: string };
 
-const at = (self: Self, areaId: string): string =>
+export const at = (self: Self, areaId: string): string =>
   self.kind === 'seat' ? `/seat/${encodeURIComponent(self.token)}/entry/${encodeURIComponent(areaId)}` : `/area/${encodeURIComponent(areaId)}/entry`;
-const post = (path: string, body: object): Promise<unknown> => call(path, { method: 'POST', body: JSON.stringify(body) });
+export const post = (path: string, body: object): Promise<unknown> => call(path, { method: 'POST', body: JSON.stringify(body) });
 
 /** Yes or no to showing the name, now or later. A "no" takes the name away from the others at the same moment. */
 export const setAgreed = (self: Self, areaId: string, entry: Pick<OwnEntry, 'registrationId'>, version: number, agreed: boolean): Promise<unknown> =>
@@ -238,10 +240,13 @@ async function seatKeysOf(token: string, areaId: string): Promise<{ readonly sea
   return keys === undefined ? null : { seatId: portal.seatId, keys };
 }
 
-/** Write one's name down for the others. Only the person themselves does it, after saying yes; the service refuses it otherwise. */
-export async function writeName(self: Self, areaId: string, entry: Pick<OwnEntry, 'registrationId' | 'roleId'>, name: string): Promise<void> {
+/**
+ * Write one's name down for the others. Only the person themselves does it, after saying yes; the service refuses it otherwise. `shown`: what
+ * they see besides (`mine.ts`); a personal link writes both together, because they lie under one key.
+ */
+export async function writeName(self: Self, areaId: string, entry: Pick<OwnEntry, 'registrationId' | 'roleId'>, name: string, shown: string | null = null): Promise<void> {
   const words = nameText(name);
-  if (words === '') return;
+  if (words === '' && (self.kind === 'account' || shown === null)) return;
   if (self.kind === 'account') {
     if (entry.roleId !== null) await setMemberName(areaId, await areaKeys(self.ring, areaId, true), entry.roleId, words, entry.roleId);
     return;
@@ -249,7 +254,11 @@ export async function writeName(self: Self, areaId: string, entry: Pick<OwnEntry
   const seat = await seatKeysOf(self.token, areaId);
   const newest = seat === null ? null : newestKey(seat.keys);
   if (seat === null || newest === null) return;
-  await post(`${at(self, areaId)}/shown`, { registrationId: entry.registrationId, epoch: newest.epoch, nameSealed: await sealName(newest.key, seatNameAad(seat.seatId), words) });
+  await post(`${at(self, areaId)}/shown`, {
+    registrationId: entry.registrationId, epoch: newest.epoch,
+    nameSealed: words === '' ? null : await sealName(newest.key, seatNameAad(seat.seatId), words),
+    shownSealed: shown === null ? null : toBase64Url(await sealText(newest.key, shownAad(entry.registrationId), shown))
+  });
 }
 
 /** A personal link of this browser with which somebody entered this group already, or waits to be let in. */

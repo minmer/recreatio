@@ -228,6 +228,7 @@
     "unlinkModules": "Jej moduły znikną ze strony głównej kursu.",
     "unlinkRole": "Rola „{role}” przestanie czytać grupę „{name}”.",
     "unlinkRoleStays": "Rola „{role}” dalej czyta grupę „{name}” — usunąć ją może tylko ten, kto prowadzi tamtą grupę.",
+    "unlinkWorldsStay": "Światy Orbis tej klasy pozostaną dla niej otwarte, także gdy są w tej grupie.",
     "unlinkStays": "Baza, jej wpisy i postępy zostają, jak są — także w innych kursach, które z niej korzystają.",
     "unlinking": "Odłączanie bazy…",
     "unlinked": "„{name}” nie jest już w kursie.",
@@ -255,7 +256,16 @@
     "roleWillBeMade": "Rola uczących się powstanie przy tym (kilkanaście sekund).",
     "settingsStay": "Ustawienia bazy się nie zmieniają — może też służyć innym kursom i stronom.",
     "placeToo": "Dodaj jej powtórkę na stronę główną (odpowiedzi do kursu)",
-    "addThis": "Dodaj tę bazę"
+    "addThis": "Dodaj tę bazę",
+    "worlds": "Światy Orbis",
+    "existingAny": "Istniejąca baza albo świat",
+    "worldSays": "Świat zostaje tam, gdzie jest. Uczniowie klasy otwierają ten świat i nic więcej z jego grupy — z kontem i bez konta.",
+    "addWorld": "Dodaj ten świat",
+    "worldLinking": "Dodawanie świata…",
+    "worldAgain": "Zaktualizuj",
+    "worldUpdated": "„{name}” jest dla klasy aktualny.",
+    "worldStays": "Uczniowie klasy nie otworzą już tego świata razem z nią, ani z kontem, ani bez konta. Jeśli świat jest otwarty dla wszystkich, pozostanie otwarty także dla nich. Świat i to, czego się nauczyli, zostają.",
+    "worldUnlinking": "Odłączanie świata…"
   },
   "main": {
     "edit": "Edytuj stronę",

@@ -36,6 +36,13 @@ export interface StoredDoc {
   readonly members?: readonly string[];
 }
 
+/** What leads into the group without asking: forms that give a role of it, small groups the form makes, links from before. */
+export interface Past {
+  readonly forms: readonly { readonly formId: string; readonly asks: boolean; readonly mayChange: boolean; readonly keeps: readonly string[] }[];
+  readonly small: readonly { readonly areaId: string; readonly used: boolean }[];
+  readonly links: readonly { readonly invitationId: string; readonly label: string | null }[];
+}
+
 export interface EntrySettings {
   readonly areaId: string;
   readonly described: boolean;
@@ -49,6 +56,7 @@ export interface EntrySettings {
   readonly doc: StoredDoc | null;
   readonly versions: readonly { readonly version: number; readonly madeAt: string }[];
   readonly places: readonly Place[];
+  readonly past: Past;
 }
 
 const path = (areaId: string) => `/workspace/area/${encodeURIComponent(areaId)}/entry`;
@@ -158,6 +166,10 @@ export function missingIn(s: EntrySettings, lines: readonly Line[], draft: Draft
   }
   return out;
 }
+
+/** The questions this new one can take the place of: asked in a published version, and with answers that lie in another part. */
+export const replaceable = (s: Pick<EntrySettings, 'doc'>, line: Line): readonly { readonly id: string; readonly label: string }[] =>
+  line.published ? [] : (s.doc?.entries ?? []).filter((e) => !same(e.id, line.field.fieldId)).map((e) => ({ id: e.id, label: e.label }));
 
 /** The questions as somebody will read them. A question about a group knows no age; and where only groups enter, no member is shown to the others. */
 export const askedOf = (lines: readonly Line[], who: Description['who'] = 'persons'): Asked[] => lines.map(({ field, extra, part }) => ({

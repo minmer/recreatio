@@ -5,7 +5,10 @@
     "cannotShare": "Udostępnić tę bazę klasie może tylko ktoś, kto może wpuszczać do jej grupy — albo baza musi być publiczna. Zapytaj osobę, która prowadzi bazę.",
     "noStudents": "Ta klasa nie ma roli uczniów.",
     "noBase": "Ta klasa nie ma bazy wiedzy.",
-    "failed": "Nie udało się. Spróbuj za chwilę."
+    "failed": "Nie udało się. Spróbuj za chwilę.",
+    "worldUnread": "Ten świat nie otwiera się tu w całości, dlatego nie można go dać klasie. Zapytaj osobę, która go prowadzi.",
+    "cannotShareLayers": "Ten świat leży na innym, a dać go klasie może tylko ktoś, kto może wpuszczać do tamtej grupy. Zapytaj osobę, która go prowadzi.",
+    "groupAsks": "Grupa tego świata mówi wszystkim, kto ją widzi, dlatego niczego nie daje klasie. Najpierw przenieś świat do innej grupy."
   },
   "page": {
     "noClass": "Ten adres nie prowadzi do żadnej klasy",
@@ -13,6 +16,7 @@
     "aClass": "Klasa",
     "checking": "Sprawdzam klasę…",
     "youLead": "Prowadzisz tę klasę. Tu pokazujesz jej kod QR i widzisz, jak idzie uczniom.",
+    "youLeadWorlds": "Prowadzisz tę klasę. Uczniowie dołączają z tym kodem.",
     "toClasses": "Klasy i kod QR",
     "toProgress": "Postępy uczniów",
     "noCode": "Aby dołączyć, zeskanuj kod QR, który pokazuje nauczyciel.",
@@ -51,6 +55,8 @@
     "loginHint": "Co najmniej 3 znaki, np. anna.k — tym się logujesz.",
     "passwordHint": "Co najmniej 8 znaków. Zapisz je w bezpiecznym miejscu.",
     "consent": "Chcę uczyć się w klasie „{name}” i zgadzam się, że nauczyciel widzi moje imię i nazwisko, moje odpowiedzi i postępy.",
+    "consentWorlds": "Chcę uczyć się w klasie „{name}”. Nauczyciel widzi moje imię i nazwisko. Moje odpowiedzi w tym świecie widzę tylko ja.",
+    "consentBoth": "Chcę uczyć się w klasie „{name}”. Nauczyciel widzi moje imię i nazwisko. Moje odpowiedzi w świecie widzę tylko ja. W bazie wiedzy nauczyciel widzi też moje odpowiedzi i postępy.",
     "needGiven": "Wpisz swoje imię.",
     "needSurname": "Wpisz swoje nazwisko.",
     "needConsent": "Zaznacz zgodę — bez niej nie można dołączyć.",

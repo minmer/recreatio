@@ -258,7 +258,11 @@
     "startChat": "Anlegen: Gespräch",
     "startChannel": "Anlegen: Kanal",
     "chatLink": "Gespräch",
-    "channelLink": "Kanal"
+    "channelLink": "Kanal",
+    "guestClass": "Die Klasse {name} öffnet eine Welt dieser Gruppe.",
+    "guestClassNoName": "Eine Klasse öffnet eine Welt dieser Gruppe.",
+    "guestLeft": "Eine Klasse hatte eine Welt dieser Gruppe. Jetzt öffnet sie hier nichts mehr.",
+    "guestOnly": "nur diese Welt"
   },
   "ctl": {
     "noKey": "Zum Unterschreiben braucht es den Schlüssel einer Rolle, die diese Gruppe leitet — entsperre den Arbeitsplatz mit deinem Passwort.",

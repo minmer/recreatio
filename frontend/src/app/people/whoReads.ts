@@ -9,6 +9,7 @@
  *   person    a person with a live membership: reads, writes or leads
  *   role      a role with a live membership: whoever holds it — who that is, only its leader sees (decision 3)
  *   seat      a personal link of the group: reads along when the group lets its links read, else only its own entry
+ *   class     a class of another group that learns with an Orbis world of this one: it opens this world and nothing else
  * </code>
  * Nothing is asked that this browser does not get anyway: the members (every reader gets them), the names (what this
  * browser can open), the holders of roles this account leads (signed, as in the group window), and the history — since
@@ -19,7 +20,7 @@
  */
 
 import { forgetOnLeaving } from '../core/leaving';
-import type { AreaRow, Member } from '../areas/area';
+import type { AreaRow, Member, MemberGuest } from '../areas/area';
 import { t, type T } from '../core/i18n';
 import { keysFor } from '../core/ringOf';
 import { whoNow } from '../core/session';
@@ -29,7 +30,7 @@ import { loadSeatRows } from '../seats/seat';
 import { historyOf } from './groupData';
 import { namesFor } from './names';
 import type { PersonRef } from './refs';
-import { areasNow, membersNow, ringNow } from './sheetData';
+import { areasNow, guestsNow, membersNow, ringNow } from './sheetData';
 
 /* -- The facts ------------------------------------------------------------------------------------------------- */
 
@@ -69,6 +70,8 @@ export interface ReaderFacts {
   readonly seats: readonly string[];
   /** `null`: the list could not be read (offline, or this browser does not read the group). */
   readonly members: readonly ReaderMember[] | null;
+  /** Classes that open a world of this group and nothing else. */
+  readonly guests?: readonly Pick<MemberGuest, 'classes'>[];
   /** Since when and by whom are known (the viewer leads the group). */
   readonly dates: boolean;
 }
@@ -121,6 +124,16 @@ export function readersWords(f: ReaderFacts): Words {
   if (roles === 0) return { key: 'whoReads.line.group', values: { name, count: people } };
   if (people === 0) return { key: 'whoReads.line.rolesOnly', values: { name, count: roles } };
   return { key: 'whoReads.line.groupRoles', values: { name, count: people, roles } };
+}
+
+/** Who opens a world here without belonging, one sentence each. Pure. */
+export function guestWords(classes: MemberGuest['classes']): Words[] {
+  if (classes.length === 0) return [{ key: 'areas.page.guestLeft' }];
+  return classes.map((name) => (name === null ? { key: 'areas.page.guestClassNoName' } : { key: 'areas.page.guestClass', values: { name } }));
+}
+export function besideWords(f: ReaderFacts, tt: T | typeof t = t): string[] {
+  if (f.personal || (f.open !== 'none' && !f.openWaiting)) return [];
+  return [...new Set((f.guests ?? []).filter((g) => g.classes.length > 0).flatMap((g) => guestWords(g.classes)).map((w) => wordsText(w, tt)))];
 }
 
 /* -- The chain, pure -------------------------------------------------------------------------------------------- */
@@ -229,6 +242,7 @@ export function factsOf(input: {
   holders: ReadonlyMap<string, readonly Holder[]>;
   seats: readonly string[];
   joined: ReadonlyMap<string, { at: string; by: string | null }> | null;
+  guests?: ReaderFacts['guests'];
 }): ReaderFacts {
   const { area } = input;
   const named = (id: string | null) => (id === null ? null : input.names.get(id) ?? null);
@@ -240,6 +254,7 @@ export function factsOf(input: {
     openWaiting: area !== null && area.publicLevel !== 'none' && area.publishedEpochs === 0,
     seatLevel: area?.seatLevel ?? 'own',
     seats: input.seats,
+    guests: input.guests ?? [],
     members: input.members === null ? null : input.members.map((m): ReaderMember => {
       const id = m.roleId.toLowerCase();
       const role = m.kind === 'role' || m.kind === 'group';
@@ -284,8 +299,9 @@ async function gather(areaId: string): Promise<ReaderFacts> {
   if (area.personal === true) return factsOf({ ...empty, area, members: [] });
 
   const who = whoNow();
-  const [members, ring, graph, seats, history] = await Promise.all([
+  const [members, guests, ring, graph, seats, history] = await Promise.all([
     membersNow(areaId),
+    guestsNow(areaId),
     ringNow(),
     who === null ? Promise.resolve(null) : keysFor(who).then((k) => k.graph).catch(() => null),
     loadSeatRows(areaId).then((r) => r.seats.filter((s) => s.revokedAt === null).map((s) => s.seatId.toLowerCase())).catch(() => [] as string[]),
@@ -329,7 +345,7 @@ async function gather(areaId: string): Promise<ReaderFacts> {
   const names = await namesFor([...ids], [areaId]).catch(() => new Map<string, string>());
   const named = new Map([...holders].map(([k, list]) => [k, list.map((h) => ({ ...h, name: names.get(h.id) ?? null }))]));
 
-  return factsOf({ area, areaId, members, names, mine, holders: named, seats, joined });
+  return factsOf({ area, areaId, members, names, mine, holders: named, seats, joined, guests });
 }
 
 /* Leaving the account (core/leaving.ts). */

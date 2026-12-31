@@ -256,7 +256,8 @@
     "contactRule": "You do not want a new conversation with this person, so this does not work. First lift it in your account, under “No new conversations”.",
     "needsEntry": "This group asks a few questions first. Whoever joins goes in through a link or the entrance of the group. If you see no questions there, update the app.",
     "gives": "This form belongs to the way into a group. Whoever enters gets only what the group says there, nothing from the form.",
-    "oldLink": "A link that asks nothing leads to this role. Take it back first and make a new one."
+    "oldLink": "A link that asks nothing leads to this role. Take it back first and make a new one.",
+    "behindGroup": "With this role a group is in another group. Give it only to a person with an account, not to another role or a link without an account."
   },
   "json": {
     "invalid": "Invalid JSON."

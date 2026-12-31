@@ -111,6 +111,7 @@ try {
     assert.ok(!/\barea|\bBereich|\bobszar/i.test(JSON.stringify(words[l])), `${l}: says "group"`);
   }
   assert.equal(m.listed(['A', 'B', 'C'], 'de'), 'A, B und C');
+  assert.equal(m.listed(['A', 'Who leads it?'], 'en'), 'A and Who leads it');
   ok('the words are there in three languages, and none says "area"');
 
   /* -- 2. The description ------------------------------------------------------------------------------------------ */
@@ -168,10 +169,10 @@ try {
     assert.ok(m.sideOf({ ...seen, members: [id(3).toUpperCase()] }, 'member').entries.every((x) => x.id === id(3) && !x.shown), 'what a member sends is never said to be seen by the others');
     ok('a whole group: its name is asked once and has to be there; each side reads only what it is asked; what members send is shown to nobody else');
 
-    const role = (n, people, elsewhere = false) => ({ roleId: id(n), people, elsewhere });
+    const role = (n, people, elsewhere = false, open = false) => ({ roleId: id(n), people, elsewhere, open });
     const best = (roles, not = []) => m.bestRole(roles, (x) => !not.includes(x))?.roleId ?? null;
-    assert.deepEqual([best([]), best([role(1, 1), role(2, 3)]), best([role(1, 9, true), role(2, 1)]), best([role(1, 9), role(2, 1)], [id(1)]), best([role(1, 9)], [id(1)])], [null, id(2), id(2), id(2), null],
-      'the role that leads only this group, with the most people; none one does not hold');
+    assert.deepEqual([best([]), best([role(1, 1), role(2, 3)]), best([role(1, 9, true), role(2, 1)]), best([role(1, 9), role(2, 1)], [id(1)]), best([role(1, 9)], [id(1)]), best([role(1, 9, false, true), role(2, 1)]), best([role(1, 9, false, true)])], [null, id(2), id(2), id(2), null, id(2), null],
+      'the role that leads only this group, with the most people; none one does not hold, and none that a link or another role leads to');
     const row = (n, more = {}) => ({ areaId: id(n), name: 'G', myLevel: 'admin', personal: false, ownChat: null, partOf: null, ...more });
     assert.deepEqual(m.ledGroups([row(1), row(2), row(3, { myLevel: 'write' }), row(4, { personal: true }), row(5, { partOf: id(2) })], id(1).toUpperCase()).map((a) => a.areaId), [id(2)], 'groups one leads: not this one, no part, not the own one');
     const going = (mine, more = {}) => ({ open: true, entries: [e(1, 'A', 'leaders')], mine, ...more });
@@ -315,13 +316,14 @@ try {
       if (v.wide > width) wrong.push(`${name}: ${v.wide} px wide`);
       if (v.h1 !== 1) wrong.push(`${name}: ${v.h1} main headings`);
       if (v.small.length > 0) wrong.push(`${name}: too small to press: ${v.small.join(' | ')}`);
-      if (/groupEntry\.|\{\w+\}|undefined/.test(v.text)) wrong.push(`${name}: a text is missing: ${v.text.match(/.*(groupEntry\.|\{\w+\}|undefined).*/)?.[0]}`);
+      if (/group(Entry|Going)\.|\{\w+\}|undefined/.test(v.text)) wrong.push(`${name}: a text is missing: ${v.text.match(/.*(group(?:Entry|Going)\.|\{\w+\}|undefined).*/)?.[0]}`);
       seen += 1;
       await shot(name);
       return v.text;
     };
     const type = (sel, text) => b.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, ${JSON.stringify(text)}); e.dispatchEvent(new Event('input', { bubbles: true })); e.blur(); })()`);
 
+    const going = Object.fromEntries(await Promise.all(['en', 'de', 'pl'].map(async (l) => [l, JSON.parse(await readFile(join(process.cwd(), `src/locales/${l}/groupGoing.json`), 'utf8'))])));
     for (const [width, height, lang, mode] of [[320, 640, 'de', 'light'], [320, 640, 'pl', 'dark'], [390, 844, 'en', 'light'], [390, 844, 'pl', 'light'], [1280, 860, 'en', 'dark'], [1280, 860, 'de', 'light']]) {
       await b.size(width, height, width < 700);
       const tag = `${width}-${lang}`;
@@ -331,6 +333,17 @@ try {
         if (one === 'plain') await b.eval("document.querySelectorAll('.ge details').forEach((d) => { d.open = true; })");
         const text = await measure(`overview-${one}-${tag}`, width);
         if (one === 'stranger') assert.ok(!/\d+ (people|Personen|os)/.test(text), 'no number for somebody without a way in');
+      }
+
+      /* Whole groups enter too: three sides, and who comes in is always said. */
+      for (const one of ['both', 'groups', 'silent']) {
+        await b.open(`view=sides&case=${one}&lang=${lang}&mode=${mode}`, 60);
+        assert.ok(await has('[data-entry-sides]'), `groups: ${one} stands there`);
+        const text = await measure(`sides-${one}-${tag}`, width);
+        assert.ok(text.includes(going[lang].sides.along), `groups: ${one}: who comes in with a group (${lang})`);
+        assert.equal(text.includes(going[lang].sides.nothing), one === 'silent', `groups: ${one}: whether anything is asked about the members (${lang})`);
+        assert.equal(text.includes(going[lang].sides.themselves), one !== 'silent', `groups: ${one}: that each member decides alone (${lang})`);
+        assert.equal(await b.eval("document.querySelectorAll('[data-entry-overview]').length"), one === 'groups' ? 2 : 3, `groups: ${one}: the sides`);
       }
 
       /* From nothing to a published description. */

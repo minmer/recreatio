@@ -224,7 +224,7 @@ public static partial class Library
         /* 2026-12-25 (0151) — a page session never reads a collection notes. */
         await KindOfLibraryAsync(connection, id, ct) != NotesKind
         && (await PublicLibraryAsync(connection, id, areaId, ct)
-            || (caller is not null && await Area.MayAsync(connection, caller, areaId, Capability.Read, ct)));
+            || (caller is not null && await CallerReadsAsync(connection, caller, id, areaId, ct)));
 
     /// <summary>
     /// Öffentlich lesbar: eine Bibliothek, eine Baza wiedzy (Schritt 8) oder ein
@@ -313,12 +313,16 @@ public static partial class Library
             member[area] = caller is not null && await Area.MayAsync(connection, caller, area, Capability.Read, ctx.RequestAborted);
             open[area] = await AreaIsPublicAsync(connection, area, ctx.RequestAborted);
         }
+        /* 2026-12-30 — of the layers of Orbis only the ones this caller opens (Library.OrbisGate.cs). */
+        var orbis = caller is not null && rows.Any(r => r.Kind == OrbisKind) ? await OrbisOfAsync(connection, caller, ctx.RequestAborted) : null;
+        bool Member((Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden) r) =>
+            r.Kind == OrbisKind && orbis is not null ? orbis.Opens(r.Library, r.Area) : member[r.Area];
         var settled = new Dictionary<Guid, bool>();
         foreach (var base_ in rows.Where(r => r.Kind is "knowledge" or "liturgy" or OrbisKind).Select(r => r.Library).Distinct())
             settled[base_] = await AreaRuleSetAsync(connection, base_, ctx.RequestAborted);
         /* 2026-12-29 — Hidden: an import record of an Orbis layer, only for those who read its area. */
         bool Readable((Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden) r) =>
-            member[r.Area] || (open[r.Area] && !r.Hidden && (r.Kind is "books" or "writing" || settled.GetValueOrDefault(r.Library)));
+            Member(r) || (open[r.Area] && !r.Hidden && (r.Kind is "books" or "writing" || settled.GetValueOrDefault(r.Library)));
 
         ctx.Response.Headers.CacheControl = "no-cache";
         await ctx.Response.WriteAsJsonAsync(new

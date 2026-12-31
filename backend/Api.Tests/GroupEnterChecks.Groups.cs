@@ -24,7 +24,8 @@ internal static partial class GroupEnterChecks
             await GroupComesAsync();
             await GroupStoppedAsync();
             await BehindAsync();
-            await MembersAsync();
+            await GroupPagesAsync();
+            await SentByMembersAsync();
             await GroupOverAsync();
             await OlderWaysAsync();
         }
@@ -122,7 +123,7 @@ internal static partial class GroupEnterChecks
         /// <summary>What the browser of a member sends.</summary>
         private object MemberBody(JsonElement going, Guid[] answers, Guid? person, string? stamped = null) => new
         {
-            sends = true, version = going.GetProperty("version").GetInt32(), stamp = stamped ?? going.GetProperty("stamp").GetString(),
+            version = going.GetProperty("version").GetInt32(), stamp = stamped ?? going.GetProperty("stamp").GetString(),
             values = answers.Select(f => new { fieldId = T(f), @sealed = Sealed(), wrappedKey = Sealed(384), seatKeySealed = Sealed() }),
             seat = new { seatId = T(Guid.NewGuid()), tokenSha256 = B(RandomNumberGenerator.GetBytes(32)), seatKeySealed = Sealed(), seatKeyForIntake = Sealed(384) },
             holder = person is { } p ? new { roleId = T(p), seatKeySealed = Sealed() } : null
@@ -319,6 +320,8 @@ internal static partial class GroupEnterChecks
             check(row.GetProperty("leading").GetInt32() == 3, "groups: behind: … and the large group reads that three lead it now");
             check((await GetAsync($"/workspace/area/{s.W.Group}/going", s.W.Leader)).Json.GetProperty("going")[0].GetProperty("people").GetInt32() == 3, "groups: behind: … and so does whoever leads the small one");
 
+            /* They are in with their group. A way of their own is something else: it would be there still when the group has gone. */
+            await RefusedAsync("groups: behind: who leads the small group gets a certificate of their own", () => GrantAsync(l.W, later.Person.Id), "needsEntry");
             await RefusedAsync("groups: behind: the role of the members gets the role of the leaders", () => AddHolderAsync(s.W.Leader, s.W.Member, admins), "behindGroup");
             check(!await ReadsAsync(s.One, l.W.Group), "groups: behind: no member is there");
 
@@ -333,6 +336,10 @@ internal static partial class GroupEnterChecks
             await RefusedAsync("groups: behind: then a link for that role, put into an account", () => RedeemAsync(x, old), "behindGroup");
             await ExecAsync("UPDATE app.invitation SET revoked_at = @now WHERE id = @id;", ("@now", now), ("@id", old.Id));
             check((await LinkedAsync(s, between)).Reply is { Status: 409, Code: "behindGroup" }, "groups: behind: then a new link for that role");
+            var y = await ActorAsync("y");
+            await HoldsAsync(y.Person.Id, between.Id);
+            check((await TakingPartAsync(l.W)).Any(p => p.Id == y.Person.Id), "groups: behind: a person who has that role is somebody without an entry, not one of those who lead");
+            await ExecAsync("UPDATE app.role_edge SET revoked_at = @now WHERE from_role_id = @y AND to_role_id = @r;", ("@now", now), ("@y", y.Person.Id), ("@r", between.Id));
 
             /* The person of a leader is one person, not a door. */
             var hers = await RoleAsync();
@@ -369,6 +376,14 @@ internal static partial class GroupEnterChecks
             await ExecAsync("UPDATE app.invitation SET revoked_at = NULL WHERE id = @id;", ("@id", open.Id));
             check((await TakingPartAsync(l2.W)).Any(p => p.Kind == "link"), "groups: behind: a link that is there again is somebody without an entry");
 
+            /* Another role that holds it: refused before anybody has that role, not only when somebody gets it. */
+            var (l4, s4) = (await LargeAsync(), await SmallAsync());
+            var above = await RoleAsync();
+            await HoldsAsync(s4.W.Leader.Person.Id, above.Id);
+            await HoldsAsync(above.Id, s4.W.Admins.Id);
+            var way4 = await LinkAsync(l4.W, l4.W.Member, asks: true);
+            await RefusedAsync("groups: behind: the group enters while another role holds its role", () => GroupEntersAsync(l4, s4, way4), "behindGroup");
+
             /* A personal link with the role of the leaders, before and after. */
             var (l3, s3) = (await LargeAsync(), await SmallAsync());
             await ExecAsync("INSERT INTO app.access_role (access_id, role_id, module_id, key_sealed, granted_at, sealed_at, sealed_by_role_id) VALUES (@s, @m, NULL, @b, @now, @now, @m);", ("@s", s3.Place), ("@m", s3.W.Admins.Id), ("@b", Blob), ("@now", now));
@@ -376,9 +391,47 @@ internal static partial class GroupEnterChecks
             await RefusedAsync("groups: behind: the group enters while a personal link has its role", () => GroupEntersAsync(l3, s3, way3), "behindGroup");
         }
 
+        /// <summary>The pages for whoever is in (Entry.Agree.cs, Entry.Inside.cs), for a whole group: its own answers, what is new to it, and what is missing.</summary>
+        private async Task GroupPagesAsync()
+        {
+            var (l, s) = (await LargeAsync(), await SmallAsync());
+            async Task<int> TotalAsync() => (await GetAsync($"/area/{l.W.Group}/entry/members", l.W.Leader)).Json.GetProperty("total").GetInt32();
+            var before = await TotalAsync();
+            var reply = await GroupEntersAsync(l, s, await LinkAsync(l.W, l.W.Member, asks: true), agreed: true);
+            var entry = Guid.Parse(reply.Json.GetProperty("registrationId").GetString()!);
+            check((await SendsAsync(l, s, entry, s.One)).Status == 200, "groups: pages: (a member sends something)");
+            async Task<JsonElement> MineAsync(Actor who) => List((await GetAsync($"/area/{l.W.Group}/entry/mine", who)).Json, "entries").Single();
+            var mine = await MineAsync(s.Second);
+            check(mine.GetProperty("group").GetBoolean() && Texts(mine, "mayShow").SequenceEqual([T(l.GroupName)]) && List(mine, "values").Count == 2, $"groups: pages: whoever leads the group reads its answers, and only its name may be shown ({mine})");
+            check(Texts(mine.GetProperty("news"), "added").Count == 0 && Texts(mine.GetProperty("news"), "shown").Count == 0, "groups: pages: what a person is asked is not new to a group");
+            check((await GetAsync($"/area/{l.W.Group}/entry/mine", s.One)).Status == 404, "groups: pages: a member of it has nothing of their own there, also after sending");
+
+            /* From now on the others see what a person eats: that is a question to persons, not to groups. */
+            var next = await PublishGroupsAsync(l, "both", [l.W.Name, l.W.Food], change: x => { if (x["id"] as string == T(l.W.Food)) x["shown"] = true; if (x["id"] as string == T(l.GroupLead)) x["shown"] = true; return x; });
+            check(next.Error is null, $"groups: pages: (a new version: {next.Error})");
+            mine = await MineAsync(s.Second);
+            check(Texts(mine.GetProperty("news"), "shown").SequenceEqual([T(l.GroupLead)]), $"groups: pages: a group is asked only about what concerns a group ({mine.GetProperty("news")})");
+
+            var look = await LookAsync(l.W, s.Second);
+            Task<Reply> Say(Actor who, Guid field) => PostAsync($"/area/{l.W.Group}/entry/answers", who, new
+            {
+                registrationId = T(entry), version = look.Version, stamp = look.Stamp,
+                values = new[] { new { fieldId = T(field), @sealed = Sealed(), wrappedKey = Sealed(384), seatKeySealed = Sealed() } }
+            });
+            await RefusedAsync("groups: pages: a member corrects the answers of the group", () => Say(s.One, l.GroupName), null, 404);
+            await RefusedAsync("groups: pages: a group answers what a person is asked", () => Say(s.Second, l.W.Name), null, 400);
+            check((await Say(s.Second, l.GroupName)).Status == 200, "groups: pages: whoever leads it corrects them");
+
+            var people = List((await GetAsync($"/workspace/area/{l.W.Group}/entry/inside", l.W.Leader)).Json, "people");
+            var row = people.Single();
+            check(row.GetProperty("group").GetBoolean() && Texts(row, "missing").Count == 0 && Texts(row, "maybe").Count == 0, $"groups: pages: in the protected part a group owes nothing that is asked of persons, and its members are not listed as participants ({row})");
+            var members = await GetAsync($"/area/{l.W.Group}/entry/members", s.Second);
+            check(List(members.Json, "people").Count(p => p.GetProperty("group").GetBoolean()) == 1 && await TotalAsync() == before + 2, $"groups: pages: the others see a group, and its two leaders are in the number, not its members ({before}, {members})");
+        }
+
         /* -- 3. The members ---------------------------------------------------------------------------------------------- */
 
-        private async Task MembersAsync()
+        private async Task SentByMembersAsync()
         {
             var (l, s) = (await LargeAsync(), await SmallAsync());
             var entry = await GoesInAsync(l, s);
@@ -396,17 +449,17 @@ internal static partial class GroupEnterChecks
             var linked = await LinkAsync(s.W, s.W.Member, asks: false);
             var byLink = await GetAsync($"/area/{s.W.Group}/going", null, linked.Header);
             check(byLink.Status == 200 && byLink.Json.GetProperty("members").GetArrayLength() == 0 && byLink.Json.GetProperty("going").GetArrayLength() == 1, $"groups: members: the link of the group is told where it goes, and is nobody ({byLink.Status})");
-            check((await PostAsync($"/area/{s.W.Group}/going/{entry}", null, new { sends = false, version = 1 }, linked.Header)).Status == 401, "groups: members: … and answers for nobody");
+            check((await PostAsync($"/area/{s.W.Group}/going/{entry}/nothing", null, new { version = 1 }, linked.Header)).Status == 401, "groups: members: … and answers for nobody");
             check((await GetAsync($"/area/{s.W.Group}/going", outsider)).Status == 404 && (await GetAsync($"/area/{s.W.Group}/going", l.W.Leader)).Status == 404, "groups: members: nobody else is told, not even whoever leads the large group");
             check((await GetAsync($"/workspace/area/{s.W.Group}/going", s.One)).Status == 404 && (await GetAsync($"/workspace/area/{s.W.Group}/going", l.W.Leader)).Status == 404, "groups: members: who has answered is for whoever leads the small group");
 
             /* Nobody answers for somebody else. */
             await RefusedAsync("groups: members: whoever leads the group sends for a member", () => SendsAsync(l, s, entry, s.W.Leader, s.One.Person.Id), null, 403);
-            await RefusedAsync("groups: members: … or says no for them", () => PostAsync($"/area/{s.W.Group}/going/{entry}", s.W.Leader, new { sends = false, version = 1, roleId = T(s.One.Person.Id) }), null, 403);
+            await RefusedAsync("groups: members: … or says no for them", () => PostAsync($"/area/{s.W.Group}/going/{entry}/nothing", s.W.Leader, new { version = 1, roleId = T(s.One.Person.Id) }), null, 403);
             await RefusedAsync("groups: members: … or in the name of the role of the members", () => SendsAsync(l, s, entry, s.W.Leader, s.W.Member.Id), null, 403);
             await RefusedAsync("groups: members: an outsider", () => SendsAsync(l, s, entry, outsider), null, 404);
             await RefusedAsync("groups: members: whoever leads the large group", () => SendsAsync(l, s, entry, l.W.Leader), null, 404);
-            await RefusedAsync("groups: members: the place of another group", async () => await PostAsync($"/seat/{stranger.PlaceToken}/going/{s.W.Group}/{entry}", null, new { sends = false, version = 1 }), null, 404);
+            await RefusedAsync("groups: members: the place of another group", async () => await PostAsync($"/seat/{stranger.PlaceToken}/going/{s.W.Group}/{entry}/nothing", null, new { version = 1 }), null, 404);
             await RefusedAsync("groups: members: through the entry of another group", async () => { var o = await SmallAsync(); var e = await GoesInAsync(l, o); beforeRows = await RowsAsync(); return await SendsAsync(l, s, e, s.One); }, "ended", 404, own: true);
 
             /* What is wrong with it. */
@@ -428,7 +481,7 @@ internal static partial class GroupEnterChecks
                 SELECT COUNT(*) FROM app.group_person p JOIN app.group_agreement a ON a.registration_id = p.registration_id AND a.agreed = 1
                  WHERE p.through_id = @e AND p.agreed_version IS NULL AND p.let_in_at IS NULL AND p.name_sealed IS NULL AND p.group_id IS NULL;
                 """, ("@e", entry)) == 2, "groups: members: each yes is in the log, and nobody is shown to the others");
-            var says = await PostAsync($"/area/{s.W.Group}/going/{entry}", s.Two, new { sends = false, version = 1, roleId = T(s.Two.Person.Id) });
+            var says = await PostAsync($"/area/{s.W.Group}/going/{entry}/nothing", s.Two, new { version = 1, roleId = T(s.Two.Person.Id) });
             var answered = await Answered();
             check(says.Status == 200 && answered.ToHashSet().SetEquals([T(s.One.Person.Id), T(s.Two.Person.Id), T(s.Place)]), $"groups: members: whoever leads the group sees that all three answered ({string.Join(", ", answered)})");
             var view = await GetAsync($"/workspace/area/{s.W.Group}/going", s.W.Leader);
@@ -475,7 +528,7 @@ internal static partial class GroupEnterChecks
 
             /* Once more, and taking it back. */
             check((await SendsAsync(l, s, entry, s.One, answers: [l.W.Name])).Status == 200 && await LiveThroughAsync(entry) == 2, "groups: members: sent again it takes the place of the first");
-            check((await PostAsync($"/area/{s.W.Group}/going/{entry}", s.One, new { sends = false, version = 1, roleId = T(s.One.Person.Id) })).Status == 200 && await LiveThroughAsync(entry) == 1,
+            check((await PostAsync($"/area/{s.W.Group}/going/{entry}/nothing", s.One, new { version = 1, roleId = T(s.One.Person.Id) })).Status == 200 && await LiveThroughAsync(entry) == 1,
                 "groups: members: taken back it is over there");
             check(await CountAsync("SELECT COUNT(*) FROM app.group_person p JOIN app.registration r ON r.id = p.registration_id AND r.withdrawn_at IS NULL WHERE p.through_id = @e AND p.role_id = @r;", ("@e", entry), ("@r", s.One.Person.Id)) == 0,
                 "groups: members: … and marked as withdrawn for the administrators");
@@ -533,7 +586,7 @@ internal static partial class GroupEnterChecks
                 var going = await GoingAsync(s, s.One);
                 check(going.GetProperty("going").GetArrayLength() == 0 && going.GetProperty("ended")[0].GetProperty("sent").GetBoolean() && !(await GoingAsync(s, s.Two)).GetProperty("ended")[0].GetProperty("sent").GetBoolean(),
                     $"groups: over: {name}: the members read it, and who sent something reads that too");
-                await RefusedAsync($"groups: over: {name}: sending afterwards", async () => await PostAsync($"/area/{s.W.Group}/going/{entry}", s.One, new { sends = false, version = 1, roleId = T(s.One.Person.Id) }), "ended", 404);
+                await RefusedAsync($"groups: over: {name}: sending afterwards", async () => await PostAsync($"/area/{s.W.Group}/going/{entry}/nothing", s.One, new { version = 1, roleId = T(s.One.Person.Id) }), "ended", 404);
             }
 
             /* It goes out and comes back: what is over is not told beside it. */
@@ -570,6 +623,12 @@ internal static partial class GroupEnterChecks
             var (l2, s2) = (await LargeAsync(), await SmallAsync(described: true));
             var e2 = await GoesInAsync(l2, s2);
             check((await SendsAsync(l2, s2, e2, s2.One)).Status == 200 && (await PlaceSendsAsync(l2, s2, e2)).Status == 200, "groups: a described small group: its members send too");
+            var extra = await RoleAsync();
+            await HoldsAsync(s2.W.Leader.Person.Id, extra.Id);
+            await HoldsAsync(s2.One.Person.Id, extra.Id);
+            var lost = await SendAsync(HttpMethod.Delete, $"/workspace/roles/{extra.Id}/holders/{s2.One.Person.Id}", s2.W.Leader,
+                act: Act(s2.W.Leader, extra, "drop-holder", extra.Id, Roles.ActSubject.Drop(s2.One.Person.Id, null)));
+            check(lost.Status == 200 && await LiveThroughAsync(e2) == 2, $"groups: a described small group: a member who loses some other role keeps what they sent ({lost})");
             var mine = (await GetAsync($"/area/{s2.W.Group}/entry", s2.One)).Json.GetProperty("mine")[0].GetProperty("registrationId").GetString();
             check((await PostAsync($"/area/{s2.W.Group}/entry/leave", s2.One, new { registrationId = mine })).Status == 200 && await LiveThroughAsync(e2) == 1, "groups: a described small group: whoever leaves it is out of the large one as well");
             var portal = (await GetAsync($"/seat/{s2.PlaceToken}/entry/{s2.W.Group}", null)).Json.GetProperty("mine")[0].GetProperty("registrationId").GetString();

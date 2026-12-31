@@ -312,8 +312,9 @@ public static partial class Cogita
             }
 
             var libraryArea = await LibraryAreaAsync(connection, batch.LibraryId, ctx.RequestAborted);
-            /* 2026-12-29 — a public Orbis layer: who learns there with an account is no member of its area; the answers go to the learner's own. */
-            if (libraryArea is null || !(await Reads(libraryArea.Value) || await Library.PublicOrbisAsync(connection, batch.LibraryId, libraryArea.Value, ctx.RequestAborted)))
+            /* 2026-12-29 — a layer of Orbis: who learns there with an account need not belong to its area; the answers go to the learner's own. */
+            if (libraryArea is null || !(await Reads(libraryArea.Value)
+                || await Library.AccountLearnsAsync(connection, new Caller(who.Value.AccountId, mine), holder, batch.LibraryId, libraryArea.Value, ctx.RequestAborted)))
             {
                 await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
                 return;
@@ -591,7 +592,7 @@ public static partial class Cogita
         var mine = await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted);
         var caller = new Caller(who.Value.AccountId, mine);
         var libraryArea = await LibraryAreaAsync(connection, id, ctx.RequestAborted);
-        if (libraryArea is null || !await Area.MayAsync(connection, caller, libraryArea.Value, Capability.Read, ctx.RequestAborted))
+        if (libraryArea is null || !await Library.CallerReadsAsync(connection, caller, id, libraryArea.Value, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;
@@ -682,8 +683,7 @@ public static partial class Cogita
             return;
         }
         var area = await LibraryAreaAsync(connection, libraryId, ctx.RequestAborted);
-        if (area is null || !(await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), area.Value, Capability.Read, ctx.RequestAborted)
-                              || await Library.PublicOrbisAsync(connection, libraryId, area.Value, ctx.RequestAborted)))
+        if (area is null || !await Library.AccountLearnsAsync(connection, new Caller(who.Value.AccountId, mine), role, libraryId, area.Value, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;
@@ -789,7 +789,7 @@ public static partial class Cogita
         var caller = await Callers.OfAsync(ctx, db, connection);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         var area = await LibraryAreaAsync(connection, id, ctx.RequestAborted);
-        if (area is null || !await Area.MayAsync(connection, caller, area.Value, Capability.Read, ctx.RequestAborted))
+        if (area is null || !await Library.CallerReadsAsync(connection, caller, id, area.Value, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;
@@ -804,7 +804,7 @@ public static partial class Cogita
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
         var area = seat is null ? null : await LibraryAreaAsync(connection, id, ctx.RequestAborted);
-        if (seat is null || area is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, area.Value, ctx.RequestAborted))
+        if (seat is null || area is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, id, area.Value, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;
@@ -868,7 +868,7 @@ public static partial class Cogita
             if (batch is null) { await Fail(ctx, StatusCodes.Status400BadRequest, problem!); return; }
 
             var libraryArea = await LibraryAreaAsync(connection, batch.LibraryId, ctx.RequestAborted);
-            if (libraryArea is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, libraryArea.Value, ctx.RequestAborted))
+            if (libraryArea is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, batch.LibraryId, libraryArea.Value, ctx.RequestAborted))
             {
                 await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
                 return;
@@ -944,7 +944,7 @@ public static partial class Cogita
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
         var area = seat is null ? null : await LibraryAreaAsync(connection, libraryId, ctx.RequestAborted);
-        if (seat is null || area is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, area.Value, ctx.RequestAborted))
+        if (seat is null || area is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, libraryId, area.Value, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;

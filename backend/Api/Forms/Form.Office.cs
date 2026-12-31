@@ -304,6 +304,7 @@ public static partial class Form
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         /* 0170 — putting an entry aside ends it, and the access with it. Bringing it back does not: that person enters again. */
+        await EntryGate.LockAsync(connection, tx, ctx.RequestAborted);
         var gate = await EntryGate.WatchAsync(connection, tx, null, await RolesOfRegistrationAsync(connection, tx, id, ctx.RequestAborted), ctx.RequestAborted);
         if (body.Hidden && await Entry.EndAsync(connection, tx, id, DateTimeOffset.UtcNow, ctx.RequestAborted) is { } stays)
         {

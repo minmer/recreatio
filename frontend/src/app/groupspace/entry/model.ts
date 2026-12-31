@@ -73,6 +73,8 @@ export interface Place {
   readonly wide?: boolean;
   readonly everybody?: boolean;
   readonly ai?: boolean;
+  /** People of a class that learns with a world of this group: they see that world and nothing else. `null`: there is no such class. */
+  readonly classes?: number | null;
 }
 
 export interface Description {
@@ -165,6 +167,7 @@ function notesOf(p: Place | undefined, meant: PartKind | 'group', named: boolean
   if (p.outside) out.push({ text: 'sees.moreOutside', count: p.others ?? 0 });
   if ((p.links ?? 0) > 0) out.push({ text: 'sees.links', count: p.links! });
   if (p.ai) out.push({ text: 'sees.ai' });
+  if (p.classes != null) out.push({ text: 'sees.classes', count: p.classes });
   return out;
 }
 
@@ -201,6 +204,6 @@ export function sentencesOf(d: Pick<Description, 'entries' | 'parts' | 'places'>
 
 const ORDER: Readonly<Record<PartKind, number>> = { person: 0, leaders: 1, extra: 2 };
 
-/** "First name, Surname and Birthday" in the language of the reader. */
+/** "First name, Surname and Birthday" in the language of the reader. A question that is asked as one stands in a sentence without its mark. */
 export const listed = (words: readonly string[], locale: string): string =>
-  new (Intl as unknown as { ListFormat: new (l: string, o: { type: string }) => { format(x: readonly string[]): string } }).ListFormat(locale, { type: 'conjunction' }).format(words);
+  new (Intl as unknown as { ListFormat: new (l: string, o: { type: string }) => { format(x: readonly string[]): string } }).ListFormat(locale, { type: 'conjunction' }).format(words.map((w) => w.replace(/\s*[?:]+$/, '')));

@@ -60,6 +60,7 @@ public static partial class Area
          */
         app.MapGet("/workspace/area/{id:guid}/keys", MyKeysAsync);
         app.MapPost("/workspace/area/{id:guid}/grant", GrantAsync);
+        app.MapPost("/workspace/area/{id:guid}/guest", GuestAsync);
         app.MapGet("/workspace/area/{id:guid}/renewals", RenewalsAsync);
         app.MapPost("/workspace/area/{id:guid}/renew", RenewAsync);
 

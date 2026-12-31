@@ -296,6 +296,7 @@
     "does": "Prowadzi najpierw do pytań grupy.",
     "old": "Otwiera grupę bez jej pytań, bo jest starszy niż one.",
     "make": "Niech od teraz prowadzi przez pytania",
-    "sure": "Tego nie da się cofnąć. Kto otwiera grupę tym linkiem, musi najpierw odpowiedzieć."
+    "sure": "Tego nie da się cofnąć. Kto otwiera grupę tym linkiem, musi najpierw odpowiedzieć.",
+    "account": "Dopuszcza do prowadzenia grupy, która jest w innej grupie. Dlatego działa tylko z kontem."
   }
 }

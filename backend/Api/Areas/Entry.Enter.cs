@@ -60,6 +60,7 @@ public static partial class Entry
 
     private const string ChangedWords = "W opisie tej grupy coś się właśnie zmieniło. Zobacz go jeszcze raz — Twoje odpowiedzi zostały.";
     private const string OtherGroup = "Ta rola prowadzi jeszcze do innej grupy, która zadaje własne pytania. Napisz o tym prowadzącym.";
+    private const string SharedPerson = "Tę osobę ma jeszcze ktoś inny albo prowadzi do niej link. Czytałby tę grupę bez pytań. Wejdź jako osoba, którą masz tylko Ty.";
     private const string ClosedWords = "Ta grupa nikogo teraz nie przyjmuje.";
 
     private static void MapEnter(WebApplication app)
@@ -69,7 +70,7 @@ public static partial class Entry
         app.MapPost("/area/{id:guid}/entry/leave", (HttpContext ctx, Db db, Guid id, LeaveRequest body) => LeaveAsync(ctx, db, null, id, body));
         app.MapPost("/seat/{token}/entry/{id:guid}/agree", (HttpContext ctx, Db db, string token, Guid id, AgreeRequest body) => AgreeAsync(ctx, db, token, id, body));
         app.MapPost("/seat/{token}/entry/{id:guid}/leave", (HttpContext ctx, Db db, string token, Guid id, LeaveRequest body) => LeaveAsync(ctx, db, token, id, body));
-        app.MapPost("/seat/{token}/entry/{id:guid}/shown", SeatShownAsync);
+        app.MapPost("/seat/{token}/entry/{id:guid}/shown", (HttpContext ctx, Db db, string token, Guid id, ShownRequest body) => ShownAsync(ctx, db, token, id, body));
         app.MapGet("/workspace/area/{id:guid}/entry/people", PeopleAsync);
         app.MapPost("/workspace/area/{id:guid}/entry/let-in", LetInAsync);
         app.MapPost("/workspace/invite/{id:guid}/asks", LinkAsksFromNowAsync);
@@ -137,16 +138,7 @@ public static partial class Entry
         byte[]? ownName = null;
         if (!string.IsNullOrWhiteSpace(seat.OwnNameSealed) && (ownName = Names.Blob(seat.OwnNameSealed)) is null) return unreadable;
 
-        var values = new List<(Guid, byte[], byte[], byte[]?)>();
-        if (body.Values is { Count: > MaxEntries }) return $"Najwyżej {MaxEntries} pytań.";
-        foreach (var one in body.Values ?? [])
-        {
-            if (one is null || !Guid.TryParse(one.FieldId, out var field) || values.Any(v => v.Item1 == field)
-                || !Base64Url.TryDecode(one.Sealed ?? "", out var sealedValue) || sealedValue.Length is 0 or > MaxValue
-                || !Base64Url.TryDecode(one.WrappedKey ?? "", out var wrapped) || wrapped.Length is 0 or > 4096
-                || !Envelope(one.SeatKeySealed, out var forSeat)) return "Nieczytelna zapieczętowana odpowiedź.";
-            values.Add((field, sealedValue, wrapped, forSeat));
-        }
+        if (ReadValues(body.Values, out var values) is { } bad) return bad;
 
         Guid? holder = null;
         byte[]? holderKey = null;
@@ -182,12 +174,43 @@ public static partial class Entry
 
         wanted = new Wanted(body, seatId, token, forLink, forIntake, linkSealed, ownName, values, holder, holderKey, proof, roleKey, by, given, comes);
         return null;
+    }
 
-        static bool Envelope(string? text, out byte[]? bytes)
+    /// <summary>The answers as they are sent: each question once, each sealed. <c>null</c>: read.</summary>
+    private static string? ReadValues(IReadOnlyList<Form.ValueIn>? sent, out List<(Guid Field, byte[] Sealed, byte[] Wrapped, byte[]? ForSeat)> values)
+    {
+        values = [];
+        if (sent is { Count: > MaxEntries }) return $"Najwyżej {MaxEntries} pytań.";
+        foreach (var one in sent ?? [])
         {
-            bytes = null;
-            return string.IsNullOrWhiteSpace(text) || (bytes = Seat.Envelope(text)) is not null;
+            if (one is null || !Guid.TryParse(one.FieldId, out var field) || values.Any(v => v.Field == field)
+                || !Base64Url.TryDecode(one.Sealed ?? "", out var sealedValue) || sealedValue.Length is 0 or > MaxValue
+                || !Base64Url.TryDecode(one.WrappedKey ?? "", out var wrapped) || wrapped.Length is 0 or > 4096
+                || !Envelope(one.SeatKeySealed, out var forSeat)) return "Nieczytelna zapieczętowana odpowiedź.";
+            values.Add((field, sealedValue, wrapped, forSeat));
         }
+        return null;
+    }
+
+    /// <summary>An envelope that may be left out, but not be unreadable.</summary>
+    private static bool Envelope(string? text, out byte[]? bytes)
+    {
+        bytes = null;
+        return string.IsNullOrWhiteSpace(text) || (bytes = Seat.Envelope(text)) is not null;
+    }
+
+    /// <summary>
+    /// Is what was read still true? With the numbers for whoever has a way in, without them for a stranger: both are true, and which one the
+    /// page got is its own affair.
+    /// </summary>
+    private static async Task<bool> PromisedAsync(SqlConnection connection, Guid group, State state, Doc doc, IReadOnlyList<PartRow> parts, IReadOnlyList<Field> fields, string? stamp,
+        DateTimeOffset now, CancellationToken ct, SqlTransaction tx)
+    {
+        var controller = await Controllers.OfAreaAsync(connection, group, ct, tx: tx);
+        var seen = await SeenAsync(connection, group, parts, now, ct, tx);
+        var kept = fields.ToDictionary(f => f.Id, f => f.AreaId);
+        var keys = doc.Parts.ToDictionary(p => p.AreaId, p => p.Key);
+        return stamp == StampOf(state.Version, seen, keys, kept, controller, true) || stamp == StampOf(state.Version, seen, keys, kept, controller, false);
     }
 
     /* -- Entering ------------------------------------------------------------ */
@@ -223,11 +246,12 @@ public static partial class Entry
                 || !await Area.MayAsync(connection, new Caller(account, mine), group, Capability.Certify, ct)))
             return Not(StatusCodes.Status403Forbidden, "Tu nikogo nie wpuszczasz.");
         var person = account is { } b ? await Roles.PersonRoleAsync(connection, null, b, ct) : null;
+        var linkRole = wanted.Proof is { } proof ? await Roles.LinkRoleAsync(connection, null, SHA256.HashData(proof), ct) : null;
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
         try
         {
-            var done = await EnterUnderLockAsync(connection, tx, account, person, mine, group, wanted, ct);
+            var done = await EnterUnderLockAsync(connection, tx, account, person, mine, group, wanted, linkRole, ct);
             if (done.Error is null && !done.Rule.Any) await tx.CommitAsync(ct); else await tx.RollbackAsync(ct);
             return done;
         }
@@ -240,12 +264,11 @@ public static partial class Entry
     }
 
     private static async Task<Entered> EnterUnderLockAsync(SqlConnection connection, SqlTransaction tx, Guid? account, Guid? person,
-        List<Workspace.RoleRow> mine, Guid group, Wanted wanted, CancellationToken ct)
+        List<Workspace.RoleRow> mine, Guid group, Wanted wanted, Guid? linkRole, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
 
         /* First of all the lock: from here on nobody publishes and nobody else comes in. */
-        var linkRole = wanted.Proof is { } proof ? await Roles.LinkRoleAsync(connection, tx, SHA256.HashData(proof), ct) : null;
         var gate = await EntryGate.WatchAsync(connection, tx, group,
             [.. new[] { linkRole, wanted.OfficeRole }.Where(r => r is not null).Select(r => r!.Value)], ct);
         if (gate is null || await StateAsync(connection, group, ct, tx) is not { Version: > 0 } state || await DocAsync(connection, group, state.Version, ct, tx) is not { } doc)
@@ -271,12 +294,7 @@ public static partial class Entry
         var parts = await PartsAsync(connection, group, ct, tx);
         var personPart = parts.First(p => p.Part == Person).AreaId;
         var fields = await DescribedFieldsAsync(connection, state.FormId!.Value, personPart, doc, ct, tx);
-        var seen = await SeenAsync(connection, group, parts, now, ct, tx);
-        /* With the numbers for whoever has a way in, without them for a stranger: both are true, and which one the page got is its own affair. */
-        var kept = fields.ToDictionary(f => f.Id, f => f.AreaId);
-        var keys = doc.Parts.ToDictionary(p => p.AreaId, p => p.Key);
-        if (wanted.Body.Version != state.Version
-            || (wanted.Body.Stamp != StampOf(state.Version, seen, keys, kept, controller, true) && wanted.Body.Stamp != StampOf(state.Version, seen, keys, kept, controller, false)))
+        if (wanted.Body.Version != state.Version || !await PromisedAsync(connection, group, state, doc, parts, fields, wanted.Body.Stamp, now, ct, tx))
             return Not(StatusCodes.Status409Conflict, ChangedWords, "changed");
 
         /* -- The answers: to the questions of the description, and all that are needed. */
@@ -293,7 +311,7 @@ public static partial class Entry
             {
                 if (inside && had.LetIn) return Not(StatusCodes.Status409Conflict, wanted.Group is null ? "Ta osoba już tu należy." : GroupIsIn, "already");
                 if (!known) return Not(StatusCodes.Status409Conflict, "Ta prośba już czeka na odpowiedź.", "waiting");
-                await CloseAsync(connection, tx, had.Registration, now, ct);
+                await CloseAsync(connection, tx, [had.Registration], now, ct);
             }
             if (!known && await AskedOftenAsync(connection, tx, group, entering, mine, ct))
                 return Not(StatusCodes.Status409Conflict, "O to miejsce nie można już poprosić ponownie.", "enough");
@@ -344,7 +362,8 @@ public static partial class Entry
         await WriteEntryAsync(connection, tx, group, personPart, state, wanted, registration, wanted.Holder is null ? invitation : null, linkRole, shows, now, ct);
 
         if (await gate.RefusalAsync(ct) is { } no)
-            return no.Code == EntryGate.Code ? Not(StatusCodes.Status409Conflict, OtherGroup, "other") : Not(StatusCodes.Status409Conflict, no.Error, no.Code);
+            /* Not another group but this one: somebody else holds the person who enters. */
+            return wanted.Holder is not null && wanted.Group is null && gate.RefusedBy == group ? Not(StatusCodes.Status409Conflict, SharedPerson, "shared") : no.Code == EntryGate.Code ? Not(StatusCodes.Status409Conflict, OtherGroup, "other") : Not(StatusCodes.Status409Conflict, no.Error, no.Code);
         return new Entered(StatusCodes.Status200OK, Registration: registration, Seat: wanted.Seat, LetIn: known, Invitation: invitation, Form: state.FormId);
     }
 
@@ -437,7 +456,11 @@ public static partial class Entry
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
-    internal sealed record LiveEntry(Guid Registration, Guid Seat, Guid? Role, bool LetIn, int Version, int AskedVersion, int? AgreedVersion, Guid? Group);
+    internal sealed record LiveEntry(Guid Registration, Guid Seat, Guid? Role, bool LetIn, int Version, int AskedVersion, int? AgreedVersion, Guid? Group)
+    {
+        /// <summary>As what it came: a person or a whole group. Each is asked and shown something else (<see cref="Doc.AskedOf"/>).</summary>
+        internal Comes Comes => Group is null ? Comes.Person : Comes.Group;
+    }
 
     private const string LiveEntryColumns = "registration_id, access_id, role_id, let_in_at, version, asked_version, agreed_version, group_id";
 

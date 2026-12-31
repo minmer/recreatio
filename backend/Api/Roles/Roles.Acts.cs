@@ -195,7 +195,11 @@ public static partial class Roles
     internal sealed record VerifiedAct(RoleActRecord Record, byte[] RoleSignature, byte[] BySignature);
 
     /// <summary><c>null</c>: die Antwort ist schon geschrieben (nicht angemeldet, keine Person).</summary>
-    private static async Task<ActScope?> BeginActAsync(HttpContext ctx, Db db)
+    /// <param name="ties">
+    /// This act ties one role to another. Then the lock is taken also while no group describes its entry: two such acts at the same moment
+    /// would each look for a ring in a graph that does not show the other one, and together make it.
+    /// </param>
+    private static async Task<ActScope?> BeginActAsync(HttpContext ctx, Db db, bool ties = false)
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return null; }
@@ -211,7 +215,7 @@ public static partial class Roles
 
         var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         /* 0170 — before the graph is read: from here on nobody else gives access to anything (EntryGate). */
-        await EntryGate.LockAsync(connection, tx, ctx.RequestAborted);
+        await EntryGate.LockAsync(connection, tx, ctx.RequestAborted, always: ties);
         var (roles, edges) = await GraphAsync(connection, tx, ctx.RequestAborted);
         return new ActScope
         {

@@ -13,7 +13,7 @@ import { Icon } from '../ui/icons';
 import { filterPeople, keptPeople, peopleHere, peopleNow, type PeopleRow } from './peopleList';
 import { PersonName } from './PersonName';
 import { personRef, type PersonRef } from './refs';
-import { canRead, readersChain, readersWords, verdictWords, whoReads, wordsText, type ReaderFacts, type ReaderMember } from './whoReads';
+import { besideWords, canRead, readersChain, readersWords, verdictWords, whoReads, wordsText, type ReaderFacts, type ReaderMember } from './whoReads';
 
 /** The line, and on request why. `areaId`: the group the thing lies in. */
 export function WhoReads({ areaId, label }: { areaId: string; label?: string }) {
@@ -34,7 +34,7 @@ export function WhoReads({ areaId, label }: { areaId: string; label?: string }) 
     <div className="wk-who-reads" data-who-reads={areaId}>
       <p className="wk-who-reads-line">
         <Icon name="eye" />
-        <span>{label !== undefined && <span className="wk-side-quiet">{label} </span>}{wordsText(readersWords(facts), t)}</span>
+        <span>{label !== undefined && <span className="wk-side-quiet">{label} </span>}{wordsText(readersWords(facts), t)}{besideWords(facts, t).map((one) => <span key={one} data-who-beside="">{'. '}{one.replace(/\.$/, '')}</span>)}</span>
       </p>
       {!facts.personal && (
         <details className="wk-fold wk-who-why" data-who-why="">
@@ -154,7 +154,7 @@ function Ask({ facts }: { facts: ReaderFacts }) {
       {query.trim() !== '' && shown.length === 0 && chosen === null && <p className="wk-side-quiet">{t('whoReads.ask.nobody')}</p>}
       {verdict !== null && chosen !== null && (
         <p className={`wk-who-verdict is-${verdict.answer}`} role="status" data-verdict={verdict.answer}>
-          {wordsText(verdictWords(verdict, facts, chosen.name), t)}
+          {[wordsText(verdictWords(verdict, facts, chosen.name), t), ...(verdict.answer === 'yes' ? [] : besideWords(facts, t))].join(' ')}
         </p>
       )}
     </div>

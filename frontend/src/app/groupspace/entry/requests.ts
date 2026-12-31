@@ -27,6 +27,8 @@ interface EntryRow {
   readonly seatKeyForIntake?: string | null;
   /** A whole group: whoever leads it comes in with this entry (`GroupEnters.tsx`). */
   readonly group?: boolean;
+  /** How many people lead that group now: they are all in. */
+  readonly leading?: number | null;
 }
 
 export interface EntryPeople {

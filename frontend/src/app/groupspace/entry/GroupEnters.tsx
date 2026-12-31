@@ -1,5 +1,5 @@
 /**
- * A WHOLE GROUP ENTERS (0170, GROUP-RULES.md section 7): whoever leads a small group opens the link of the large one, chooses "my group",
+ * A WHOLE GROUP ENTERS (0170, GROUP-RULES.md section 6): whoever leads a small group opens the link of the large one, chooses "my group",
  * reads what is asked about the group and what its members will be asked, answers the first and sends it. One link, one page.
  *
  * In come those who lead the small group, with the role they lead it with; the page says how many that is. The members do not: they are asked
@@ -177,7 +177,7 @@ function OneGroup({ whole, small, me, who, link, onIn, below }: {
         <>
           <section className="ge" data-entry-along={best?.people ?? 1}>
             <h2 className="ge-title">{t('groupGoing.enter.along')}</h2>
-            <p className="gs-say">{best === null ? t('groupGoing.enter.alongYou', { group }) : t('groupGoing.enter.alongLeaders', { group, count: best.people })}</p>
+            <p className="gs-say">{best === null ? t(ours.roles.some((r) => r.open) ? 'groupGoing.enter.alongOpen' : 'groupGoing.enter.alongYou', { group }) : t('groupGoing.enter.alongLeaders', { group, count: best.people })}</p>
             <p className="gs-say">{t('groupGoing.enter.notMembers')}</p>
           </section>
           <Overview description={d} title={t('groupGoing.enter.aboutGroup')} clause={false} />

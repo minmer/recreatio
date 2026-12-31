@@ -116,7 +116,14 @@
       "many": "{count} osób nie podało tu imienia.",
       "other": "{count} osoby nie podało tu imienia."
     },
-    "positions": "Role w tej grupie: {list}"
+    "positions": "Role w tej grupie: {list}",
+    "numbersAgreed": "Widzisz imiona osób, które na to pozwoliły, i osób, które prowadzą grupę.",
+    "notAgreed": {
+      "one": "W grupie jest jeszcze {count} osoba, tu bez imienia.",
+      "few": "W grupie są jeszcze {count} osoby, tu bez imienia.",
+      "many": "W grupie jest jeszcze {count} osób, tu bez imienia.",
+      "other": "W grupie jest jeszcze {count} osoby, tu bez imienia."
+    }
   },
   "rest": {
     "pages": "Strony",
@@ -240,6 +247,7 @@
       "page": "Otwórz stronę"
     },
     "aimAccount": "Do tego potrzebne jest konto.",
+    "account": "Z tym linkiem pomagasz prowadzić grupę. Do tego potrzebne jest konto.",
     "deadNow": "Poproś o nowy osobę, od której go masz.",
     "deadUsed": "Jeśli to Ty, zaloguj się. Jeśli nie, poproś o nowy link osobę, od której go masz.",
     "joinAsk": "Jesteś na koncie <b>{login}</b>. Dodać ten link do konta? Wtedy masz grupę na każdym urządzeniu."

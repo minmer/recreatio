@@ -1,0 +1,27 @@
+{
+  "text": "You are not signed in, so what you learn here is only kept until you close this tab.",
+  "signIn": "Sign in to keep it",
+  "link": "What you learn here is only kept until you close this tab.",
+  "introduce": "Keep my progress",
+  "keep": "Keep my progress",
+  "noLink": "The link you came with does not work any more. Ask for a new one.",
+  "class": "This world belongs to a class. Join the class, then everything you learn is kept.",
+  "toClass": "To the class",
+  "closed": {
+    "title": "This world does not open here",
+    "text": "It is not open to everybody, or it is no longer there. If you have a link of your own, the code of your class or an account, open it with that."
+  },
+  "ask": {
+    "title": "Was that you?",
+    "text": {
+      "one": "In this tab somebody learned without signing in: {count} answer.",
+      "other": "In this tab somebody learned without signing in: {count} answers."
+    },
+    "goals": "In this tab somebody chose goals in a world without signing in.",
+    "who": "If that was you, it can come along to {name}. If not, it is deleted here.",
+    "whoNoName": "If that was you, it can come along. If not, it is deleted here.",
+    "yes": "Yes, take it along",
+    "no": "No, delete it",
+    "failed": "It could not be taken along right now. It is still here, try again."
+  }
+}

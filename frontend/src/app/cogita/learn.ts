@@ -645,6 +645,10 @@ export async function loadOwnBatches(holder: Exclude<Holder, { kind: 'local' }>,
 export const loadEveryBatch = (after: string | null, kinds: readonly BatchKind[]): Promise<BatchPage> =>
   call(`/workspace/learn/batches?kinds=${kinds.join(',')}${after === null ? '' : `&after=${encodeURIComponent(after)}`}`);
 
+/** … and of a place, whatever collection it learned with. */
+export const loadEverySeatBatch = (token: string, after: string | null, kinds: readonly BatchKind[]): Promise<BatchPage> =>
+  call(`${seatPath(token)}/learn/batches?kinds=${kinds.join(',')}${after === null ? '' : `&after=${encodeURIComponent(after)}`}`);
+
 /** 2026-11-01 — ein Bereich, in den Antworten zu einer Baza gingen (nur Zahlen; nur Bereiche, die ich lese). */
 export interface AnswerArea {
   readonly areaId: string;

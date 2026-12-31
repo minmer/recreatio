@@ -103,9 +103,16 @@ internal static class RoleBundle
 
         var epochGrants = new List<object>();
         var areaIds = new HashSet<Guid>();
+        /*
+         * 2026-12-30 — also the keys a role holds alone, for the worlds its class attached (Library.OrbisGate.cs). These areas are not named: the role
+         * does not belong to them, and neither their name nor their calendars are its business.
+         */
         await using (var cmd = new SqlCommand($"""
-            SELECT role_id, key_ref, key_epoch, sealed_blob, sealed_held FROM app.key_grant
+            SELECT role_id, key_ref, key_epoch, sealed_blob, sealed_held, CAST(0 AS bit) AS alone FROM app.key_grant
             WHERE key_kind = N'epoch' AND destroyed_at IS NULL AND key_epoch IS NOT NULL AND role_id IN ({names})
+            UNION ALL
+            SELECT g.role_id, g.key_ref, a.current_epoch, g.sealed_blob, NULL, CAST(1 AS bit) FROM app.key_grant g JOIN app.area a ON a.id = g.key_ref
+            WHERE g.key_kind = N'{Library.GuestKind}' AND g.destroyed_at IS NULL AND g.role_id IN ({names})
             ORDER BY key_ref, key_epoch;
             """, connection))
         {
@@ -113,7 +120,7 @@ internal static class RoleBundle
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
             {
-                areaIds.Add(reader.GetGuid(1));
+                if (!reader.GetBoolean(5)) areaIds.Add(reader.GetGuid(1));
                 epochGrants.Add(new
                 {
                     roleId = Ids.ToText(reader.GetGuid(0)),

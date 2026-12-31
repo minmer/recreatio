@@ -43,6 +43,7 @@ let browser = null;
 let page = null;
 let problems = [];
 let outside = [];
+let asked = [];
 const inflight = new Map();
 let quietSince = Date.now();
 
@@ -75,15 +76,24 @@ export async function start({ width = 1366, height = 860, lang = 'en', theme = '
   /* Every address but this computer goes to a proxy that is not there (loopback never uses a proxy). */
   process.env.RECREATIO_PREVIEW_BROWSER_ARGS = '--proxy-server=127.0.0.1:9';
   browser = await Browser.launch();
-  const phone = width < 700;
+  problems = []; outside = []; asked = []; inflight.clear();
+  how = { width, height, lang, theme, orbis };
+  await readyPage();
+}
+
+let how = null;
+async function readyPage() {
+  const { width, height, lang, theme, orbis } = how, phone = width < 700;
   page = await browser.newPage({ width, height, mobile: phone, dark: theme === 'dark' });
-  problems = []; outside = []; inflight.clear();
 
   const on = (method, handler) => page.listeners.set(method, [...(page.listeners.get(method) ?? []), handler]);
   const note = (kind, text) => problems.push({ kind, text, at: currentHash });
   on('Runtime.consoleAPICalled', (p) => { if (p.type === 'error' || p.type === 'assert') note('console', p.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 500)); });
   on('Runtime.exceptionThrown', (p) => note('exception', (p.exceptionDetails.exception?.description ?? p.exceptionDetails.text ?? '').slice(0, 600)));
-  on('Network.requestWillBeSent', (p) => { inflight.set(p.requestId, p.request.url); quietSince = Date.now(); });
+  on('Network.webSocketCreated', (p) => asked.push({ method: 'WS', url: p.url, body: '' }));
+  /* What the left document still asked never says that it ended. */
+  on('Runtime.executionContextsCleared', () => { inflight.clear(); quietSince = Date.now(); });
+  on('Network.requestWillBeSent', (p) => { asked.push({ method: p.request.method, url: p.request.url, body: p.request.postData ?? '' }); inflight.set(p.requestId, p.request.url); quietSince = Date.now(); });
   on('Network.responseReceived', (p) => { if (p.response.status >= 400) note('http', `${p.response.status} ${p.response.url}`); });
   const done = (p) => { inflight.delete(p.requestId); quietSince = Date.now(); };
   on('Network.loadingFinished', done);
@@ -125,13 +135,22 @@ export async function waitFor(expression, timeout = 60000) {
 
 /** Until nothing has been asked for a moment. */
 export async function settle(quiet = 900, timeout = 60000) {
-  const from = Date.now();
+  const from = Date.now(), before = asked.length;
   quietSince = Math.max(quietSince, Date.now());
   while (Date.now() - from < timeout) {
     const pending = [...inflight.values()].filter((url) => !/\/hub|\/api\/.*negotiate|^wss?:/.test(url));
     if (pending.length === 0 && Date.now() - quietSince >= quiet) return;
     await sleep(150);
   }
+  console.log(`     not quiet after ${timeout} ms: ${asked.length - before} asked meanwhile; open: ${[...new Set(inflight.values())].slice(0, 5).join(' ')}`);
+}
+
+/** Closes the tab and opens a new one in the same browser: what the browser keeps stays, what the tab kept goes. */
+export async function otherTab() {
+  const old = page;
+  await readyPage();
+  await old.close();
+  inflight.clear();
 }
 
 export async function open(hash) {
@@ -255,6 +274,12 @@ export async function signIn(account) {
 export function errors({ clear = false } = {}) {
   const out = [...problems];
   if (clear) problems.length = 0;
+  return out;
+}
+/** Every request to the service since the start, or since the last `clear`: method, address, what was sent. The files of the website are left out. */
+export function requests({ clear = false } = {}) {
+  const out = asked.filter((r) => r.method !== 'GET' || /\/api\/|^wss?:/.test(r.url));
+  if (clear) asked.length = 0;
   return out;
 }
 /** Requests to other computers, all aborted. */
