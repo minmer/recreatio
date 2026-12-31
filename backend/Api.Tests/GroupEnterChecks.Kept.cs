@@ -270,13 +270,15 @@ internal static partial class GroupEnterChecks
             var w = await WorldAsync(new Kind("stamped", Asking: "ask"));
             /* Nobody takes part yet, also none of those who help: the first one who does is the one that must not matter. */
             await ExecAsync("UPDATE app.role_edge SET revoked_at = @now WHERE to_role_id = @r;", ("@r", w.Animators.Id), ("@now", DateTimeOffset.UtcNow));
-            var first = (await LookAsync(w)).Stamp;
+            /* With a link one is told the numbers: only there it could be seen. */
+            var link = await LinkAsync(w, w.Member, asks: true);
             var x = await ActorAsync("stamped");
-            var coming = await ComingAsync(w, x);
-            await InAsync(w, await LinkAsync(w, w.Member, asks: true), "stamped first");
-            check((await LookAsync(w)).Stamp == first && (await EnterAsync(w, x, null, coming)).Status == 200, "stamp: that somebody entered meanwhile is no reason to read everything again");
+            var first = (await LookAsync(w, x, link)).Stamp;
+            var coming = await ComingAsync(w, x, link);
+            await InAsync(w, link, "stamped first");
+            check((await LookAsync(w, x, link)).Stamp == first && (await EnterAsync(w, x, link, coming)).Status == 200, "stamp: that somebody entered meanwhile is no reason to read everything again");
             await MemberAsync(w.Member.Id, w.Leaders, "read");
-            check((await LookAsync(w)).Stamp != first, "stamp: that they read a protected part is");
+            check((await LookAsync(w, x, link)).Stamp != first, "stamp: that they read a protected part is");
         }
 
         /* -- The name inside a message --------------------------------------------------------------------------------- */
