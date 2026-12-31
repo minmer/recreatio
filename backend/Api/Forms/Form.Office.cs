@@ -656,6 +656,13 @@ public static partial class Form
             return;
         }
 
+        /* 0170: an answer to a question the description does not ask yet would lie where nobody was told. */
+        if (await Seat.AskedOfAsync(connection, id, ctx.RequestAborted) is { } described && parsed.Any(p => !described.Contains(p.Field)))
+        {
+            await Fail(ctx, StatusCodes.Status409Conflict, "O to opis wejścia do grupy jeszcze nie pyta — najpierw go opublikuj.");
+            return;
+        }
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         try

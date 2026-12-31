@@ -453,6 +453,8 @@ internal static class GroupEnterChecks
             await LeavingAsync();
             await RightsAsync();
             await ClassAsync();
+            await DraftAsync();
+            await LinkWordAsync();
         }
 
         /* -- 1. The doors ------------------------------------------------------------------------------------------ */
@@ -844,6 +846,9 @@ internal static class GroupEnterChecks
             var portal = await GetAsync($"/seat/{coming.Token}", null);
             check(portal.Status == 200 && portal.Body.Contains(T(link.Role.Id)), $"entering: link without account: its page has the role with its key ({portal.Status})");
             check(await CountAsync("SELECT used_count FROM app.invitation WHERE id = @i;", ("@i", link.Id)) == 2, "entering: both count as a use of the link");
+            var talks = await GetAsync($"/seat/{coming.Token}/chats", null);
+            check(talks.Status == 200 && talks.Json.GetProperty("chats").EnumerateArray().Where(c => c.GetProperty("chatId").GetString() == T(w.Chat)).All(c => c.GetProperty("unnamed").GetBoolean()),
+                $"entering: link without account: the conversation of the group says that this place writes without a name ({talks})");
             var seat = await GetAsync($"/seat/{coming.Token}/entry/{w.Group}", null);
             check(seat.Status == 200 && !seat.Json.GetProperty("mine")[0].GetProperty("agreed").GetBoolean(), "entering: the place finds its entry too");
 
@@ -868,6 +873,9 @@ internal static class GroupEnterChecks
             reply = await EnterAsync(w, null, null, coming);
             registration = Guid.Parse(reply.Json.GetProperty("registrationId").GetString()!);
             check(reply.Status == 200 && await PlaceReadsAsync(coming.Seat, w.Group) == 0, $"entering: asking without an account: waits ({reply})");
+            async Task<string?> SeatKey(Actor who) => (await GetAsync($"/workspace/area/{w.Group}/entry/people", who)).Json.GetProperty("people").EnumerateArray()
+                .First(p => p.GetProperty("registrationId").GetString() == T(registration)).GetProperty("seatKeyForIntake").GetString();
+            check(await SeatKey(w.Leader) is { Length: > 0 } && await SeatKey(w.Animator) is null, "entering: the key of a place that waits goes to whoever reads the answers, not to everybody who lets people in");
             object LetIn(Key role, Key by) => new { registrationId = T(registration), byRoleId = T(by.Id), roleId = T(role.Id), roleKeySealed = Sealed() };
             check((await PostAsync($"/workspace/area/{w.Group}/entry/let-in", a, LetIn(w.Member, a.Person))).Status == 404, "entering: a participant lets nobody in");
             await RefusedAsync("entering: a role the animator does not have", () => PostAsync($"/workspace/area/{w.Group}/entry/let-in", w.Animator, LetIn(w.Member, w.Animators)), null, 403);
@@ -1012,6 +1020,8 @@ internal static class GroupEnterChecks
 
             var said = await NameAsync(w, yes, yes.Person, yes.Person.Id);
             check(said.Status == 200 && await Named(yes) == 1, $"names: whoever agreed writes their name down ({said})");
+            async Task<string> Unnamed(Actor who) => (await GetAsync($"/workspace/chat/{w.Chat}", who)).Json.GetProperty("unnamed").ToString();
+            check(await Unnamed(yes) == "[]" && (await Unnamed(no)).Contains(T(no.Person.Id)) && await Unnamed(w.Leader) == "[]", "names: the conversation tells only whoever did not agree that they write without a name");
             await RefusedAsync("names: whoever did not agree does not, not even themselves", () => NameAsync(w, no, no.Person, no.Person.Id), "agree");
             await RefusedAsync("names: and not the leader for them", () => NameAsync(w, w.Leader, w.Leader.Person, no.Person.Id), "agree");
             await RefusedAsync("names: nor the animator", () => NameAsync(w, w.Animator, w.Animators, no.Person.Id), "agree");
@@ -1152,6 +1162,118 @@ internal static class GroupEnterChecks
                     check(reply.Status == (should.Contains(word) ? 200 : 403), $"rights: with {string.Join("+", own)} one renews {word}: {should.Contains(word)} ({reply})");
                 }
             }
+        }
+
+        /* -- 6. What is published, and what is being changed ----------------------------------------------------------- */
+
+        /// <summary>The form after publishing is work on the next version: whoever enters is asked, may answer and gets exactly what is published.</summary>
+        private async Task DraftAsync()
+        {
+            var w = await WorldAsync(new Kind("draft", Asking: "ask"));
+            var link = await LinkAsync(w, w.Member, asks: true);
+            var before = await ComingAsync(w, null, link);
+            var stamp = (await LookAsync(w, null, link)).Stamp;
+
+            /* A question more, kept where everybody in the group reads. */
+            var more = await QuestionAsync(w.Form, w.Group, "line", 9, true, "none");
+            check((await LookAsync(w, null, link)).Stamp == stamp, "draft: a new question of the form changes nothing in the description somebody is looking at");
+            await RefusedAsync("draft: an answer to a question that is not published", async () => await EnterAsync(w, null, link, await ComingAsync(w, null, link, extra: more)), null, 400);
+            var entered = await EnterAsync(w, null, link, before);
+            check(entered.Status == 200, $"draft: and nobody misses it when they enter ({entered})");
+            var registration = Guid.Parse(entered.Json.GetProperty("registrationId").GetString()!);
+            object Value(Guid field) => new { fieldId = T(field), @sealed = Sealed(), wrappedKey = Sealed(384), seatKeySealed = Sealed() };
+            Task<Reply> Own(Guid field) => PostAsync($"/seat/{before.Token}/submission", null, new { registrationId = T(registration), values = new[] { Value(field) } });
+            Task<Reply> Office(Guid field) => PostAsync($"/workspace/registration/{registration}/values", w.Leader, new { values = new[] { Value(field) } });
+            await ExecAsync("UPDATE app.slug_field SET self_edit = 1 WHERE part_id = @f;", ("@f", w.Form));
+            await RefusedAsync("draft: nor is it answered on the own page", () => Own(more), null);
+            await RefusedAsync("draft: nor written in by the leader", () => Office(more), null);
+            check((await Own(w.Food)).Status == 200 && (await Office(w.Food)).Status == 200, "draft: what the description asks is corrected as before");
+            var open = await GetAsync($"/form/{w.Form}", null);
+            check(!open.Body.Contains(T(more)), $"draft: the form itself does not show it either ({open.Status})");
+
+            /* A question less: it is asked until the next description says otherwise, also when nobody has answered it yet. */
+            var fresh = await WorldAsync(new Kind("draft less", Asking: "ask"));
+            var way = await LinkAsync(fresh, fresh.Member, asks: true);
+            var held = (await LookAsync(fresh, null, way)).Stamp;
+            var gone = await PostAsync($"/workspace/field/{fresh.Birth}/remove", fresh.Leader, new { });
+            check(gone.Status == 200 && await CountAsync("SELECT COUNT(*) FROM app.slug_field WHERE id = @f AND removed_at IS NOT NULL;", ("@f", fresh.Birth)) == 1, $"draft: a published question is taken out of the form, never deleted ({gone})");
+            check((await LookAsync(fresh, null, way)).Stamp == held, "draft: … and the description somebody is looking at stands");
+            await RefusedAsync("draft: … it is still needed", async () => await EnterAsync(fresh, null, way, await ComingAsync(fresh, null, way, without: [fresh.Birth])), null, 400);
+            check((await EnterAsync(fresh, null, way)).Status == 200, "draft: … and still answered");
+            var never = await QuestionAsync(fresh.Form, fresh.Person, "line", 9, false, "none");
+            await PostAsync($"/workspace/field/{never}/remove", fresh.Leader, new { });
+            check(await CountAsync("SELECT COUNT(*) FROM app.slug_field WHERE id = @f;", ("@f", never)) == 0, "draft: a question nobody was ever asked is deleted as before");
+
+            /* The form gives nothing: no role, no small groups. */
+            await RefusedAsync("draft: a role given by the form", () => PostAsync($"/workspace/part/{w.Form}/members/role", w.Leader, new { roleIds = new[] { T(w.Parent.Id) } }), "gives");
+            check((await PostAsync($"/workspace/part/{w.Form}/members/role", w.Leader, new { roleIds = Array.Empty<string>() })).Status == 200, "draft: taking a role off the form always works");
+            var other = await RoleAsync();
+            await HoldsAsync(w.Leader.Person.Id, other.Id);
+            await ExecAsync("INSERT INTO app.module_role (module_id, role_id, position, created_at) VALUES (@m, @r, 0, @now);", ("@m", w.Form), ("@r", other.Id), ("@now", now));
+            var second = await ComingAsync(w, null, link);
+            check((await EnterAsync(w, null, link, second)).Status == 200 && await CountAsync("SELECT COUNT(*) FROM app.access_role WHERE access_id = @s AND role_id = @r;", ("@s", second.Seat), ("@r", other.Id)) == 0,
+                "draft: a role that stands on the form all the same is given to nobody who enters");
+            await RefusedAsync("draft: … nor to those who are in", () => PostAsync($"/workspace/part/{w.Form}/members/enroll", w.Leader, new { }), "gives");
+            var small = await AreaAsync("small", w.Person, (w.Leader.Person.Id, "admin"));
+            await RefusedAsync("draft: small groups for each person", () => PostAsync($"/workspace/part/{w.Form}/virtual", w.Leader, new { areaId = T(small), submitterLevel = "read" }), "gives");
+            await ExecAsync("INSERT INTO app.virtual_area (area_id, module_id, submitter_level, position, created_by_role_id, created_at) VALUES (@a, @m, N'read', 0, @r, @now);", ("@r", w.Leader.Person.Id), ("@a", small), ("@m", w.Form), ("@now", now));
+            await RefusedAsync("draft: … made for somebody who is in", () => PostAsync($"/workspace/virtual/{small}/instances", w.Leader, new
+            {
+                issuerRoleId = T(w.Leader.Person.Id), items = new[] { new { registrationId = T(registration), areaId = T(Guid.NewGuid()) } }
+            }), "gives");
+            await RefusedAsync("draft: … or filled up", () => PostAsync($"/workspace/virtual/{small}/mirror", w.Leader, new
+            {
+                issuerRoleId = T(w.Leader.Person.Id), items = new[] { new { areaId = T(small), roleId = T(w.Leader.Person.Id) } }
+            }), "gives");
+
+            /* And a description of a form that gives something is not published in the first place. */
+            var first = await WorldAsync(new Kind("draft first"), described: false);
+            await ExecAsync("INSERT INTO app.module_role (module_id, role_id, position, created_at) VALUES (@m, @r, 0, @now);", ("@m", first.Form), ("@r", other.Id), ("@now", now));
+            var said = "";
+            try { await PublishAsync(first); } catch (InvalidOperationException e) { said = e.Message; }
+            check(said.Contains("daje też rolę"), $"draft: a form that gives a role does not become a description ({said})");
+            await ExecAsync("DELETE FROM app.module_role WHERE module_id = @m;", ("@m", first.Form));
+            check(await PublishAsync(first) == 1, "draft: without it, it does");
+        }
+
+        /// <summary>A link is called one that leads only if its role leads something: the word alone hands nothing on.</summary>
+        private async Task LinkWordAsync()
+        {
+            var giver = await ActorAsync("word");
+            var leader = await ActorAsync("word leader");
+            var area = await AreaAsync("word", null, (leader.Person.Id, "admin"), (giver.Person.Id, "certify"), (giver.Person.Id, "read"));
+            async Task<(Key Role, byte[] Proof, Func<Task<Reply>> Make)> New(Actor maker, string word)
+            {
+                var role = await RoleAsync();
+                await HoldsAsync(maker.Person.Id, role.Id);
+                var (id, proof) = (Guid.NewGuid(), RandomNumberGenerator.GetBytes(32));
+                return (role, proof, () => PostAsync("/workspace/invites", maker, new
+                {
+                    invitationId = T(id), roleId = T(role.Id), tokenSha256 = B(SHA256.HashData(proof)), sealedRoleKey = Sealed(), label = "Link", expiresDays = 30, capability = word,
+                    act = Act(maker, role, "make-link", role.Id, Roles.ActSubject.Invite(id))
+                }));
+            }
+            async Task<int> SignKeys(Actor who, Key role) => await CountAsync("SELECT COUNT(*) FROM app.key_grant WHERE role_id = @p AND key_kind = N'role_sign' AND key_ref = @r AND destroyed_at IS NULL;", ("@p", who.Person.Id), ("@r", role.Id));
+            Task<Reply> Take(Actor who, Key role, byte[] proof) => PostAsync("/workspace/invite/redeem", who, new
+            {
+                proof = B(proof), holderRoleId = T(who.Person.Id), grantSealedBlob = Sealed(200), signGrantSealedBlob = Sealed(200), edge = Edge(who.Person, role.Id)
+            });
+
+            var plain = await New(giver, "read");
+            check((await PostAsync($"/workspace/area/{area}/grant", giver, Grant(area, giver.Person, plain.Role.Id, "read"))).Status == 200 && (await plain.Make()).Status == 200, "links: whoever lets people in makes a link for reading");
+            var guest = await ActorAsync("word guest");
+            check((await Take(guest, plain.Role, plain.Proof)).Status == 200 && await SignKeys(guest, plain.Role) == 0, "links: such a link hands on no signing key");
+
+            var word = await New(giver, "admin");
+            await PostAsync($"/workspace/area/{area}/grant", giver, Grant(area, giver.Person, word.Role.Id, "read"));
+            await RefusedAsync("links: the word \"admin\" on a link that only reads", word.Make, null, 403);
+
+            var real = await New(leader, "admin");
+            await PostAsync($"/workspace/area/{area}/grant", leader, Grant(area, leader.Person, real.Role.Id, "admin"));
+            var (one, two) = (await ActorAsync("word one"), await ActorAsync("word two"));
+            check((await real.Make()).Status == 200 && (await Take(one, real.Role, real.Proof)).Status == 200 && await SignKeys(one, real.Role) == 1, "links: whoever leads makes one that leads, as before");
+            await ExecAsync("UPDATE app.certificate SET revoked_at = @now WHERE subject_role_id = @r;", ("@r", real.Role.Id), ("@now", now));
+            check((await Take(two, real.Role, real.Proof)).Status == 200 && await SignKeys(two, real.Role) == 0, "links: … and once its role leads nothing any more, it hands no signing key on");
         }
 
         /// <summary>A class asks what it asks today: no description, no question more, every way as before (GROUP-RULES.md, "What we leave out").</summary>

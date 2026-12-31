@@ -327,6 +327,9 @@ public static partial class Form
             return;
         }
 
+        /* 0170: whoever enters by a published description gets the role it names, and nothing the form adds. */
+        if (roles.Count > 0 && await Entry.GivesNothingAsync(connection, sheet.ModuleId, ctx.RequestAborted) is { } nothing) { await nothing.WriteAsync(ctx); return; }
+
         var mine = await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted);
         if (roles.Count > 0)
         {
@@ -436,6 +439,9 @@ public static partial class Form
             await Fail(ctx, StatusCodes.Status403Forbidden, NotYours);
             return;
         }
+
+        /* 0170: whoever enters by a published description gets the role it names, and nothing the form adds. */
+        if (await Entry.GivesNothingAsync(connection, sheet.ModuleId, ctx.RequestAborted) is { } nothing) { await nothing.WriteAsync(ctx); return; }
 
         var roles = await MemberRolesOfAsync(connection, sheet.ModuleId, ctx.RequestAborted);
         if (roles.Count == 0) { await Fail(ctx, StatusCodes.Status409Conflict, "Najpierw wybierz rolę uczestników."); return; }

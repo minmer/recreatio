@@ -57,7 +57,10 @@ public static partial class Form
             return;
         }
 
-        var fields = await ReadFieldsAsync(connection, id, ctx.RequestAborted);
+        var asked = await Entry.AskedAsync(connection, id, ctx.RequestAborted);
+        var fields = await ReadFieldsAsync(connection, id, ctx.RequestAborted, withRemoved: asked is not null);
+        /* 0170: in a described group people are asked what is published; what is being changed in the form is for the next version. */
+        if (asked is not null) fields.RemoveAll(f => !asked.Contains(f.Id));
         if (fields.Count == 0)
         {
             /* 0099 — es gibt ihn, nur noch ohne Fragen: das sagen, statt „hier ist keiner". */

@@ -247,10 +247,12 @@ public static partial class Entry
 
     /// <summary>
     /// The form that asks the questions of a published description stays where it is, and so do its answers: people entered because the
-    /// description says where they lie. <paramref name="form"/>: the form somebody wants to move or remove. <c>null</c>: nothing in the way.
+    /// description says where they lie. <paramref name="form"/>: the form somebody wants to move or remove; <paramref name="question"/>: only
+    /// this question of it, and one that no version has asked yet may go where it likes. <c>null</c>: nothing in the way.
     /// </summary>
-    internal static async Task<Refusal?> FormStaysAsync(SqlConnection connection, Guid form, CancellationToken ct)
+    internal static async Task<Refusal?> FormStaysAsync(SqlConnection connection, Guid form, CancellationToken ct, Guid? question = null)
     {
+        if (question is { } one && await AskedAsync(connection, form, ct, ever: true) is { } asked && !asked.Contains(one)) return null;
         if (!await Schema.EntriesAsync(connection, ct)) return null;
         await using var cmd = new SqlCommand("SELECT TOP 1 1 FROM app.group_entry WHERE form_id = @form AND version > 0;", connection);
         cmd.Parameters.AddWithValue("@form", form);

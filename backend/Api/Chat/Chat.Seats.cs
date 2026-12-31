@@ -235,6 +235,7 @@ public static partial class Chat
             }
         }
 
+        var unnamed = await Entry.UnnamedInAsync(connection, seat.Value.Id, ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new
         {
             seatId = Ids.ToText(seat.Value.Id),
@@ -250,6 +251,8 @@ public static partial class Chat
                 /* 0069 — `seat`: die Rozmowa nur mit der Kanzlei; `area`: die mit allen im Bereich. 0080 — `channel`: er liest. */
                 kind = c.Kind,
                 unread = c.Unread,
+                /* 0170 — in this group the others do not see the name of this place; in the conversation with those who lead they do. */
+                unnamed = c.Kind != "seat" && unnamed.Contains(c.Area),
 
                 /* 0102 — bis wann er gelesen hat: davor steht im Verlauf „Nieprzeczytane". */
                 readAt = c.ReadAt,

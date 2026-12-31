@@ -738,6 +738,7 @@ public static class Groups
             {
                 if (!await Roles.WriteActAsync(connection, tx, i.Act, i.Role, ct)) return Roles.ActRepeated;
                 await Roles.InsertInviteAsync(connection, tx, i.Id, i.Role, i.Creator, i.Body, now, ct);
+                if (i.Body.Capability == "admin" && !await Roles.LeadsAsync(connection, tx, i.Role, ct)) return Area.GivesTooMuch;
 
                 /* 0170: in a group with protected parts whoever comes to take part reads the description first; whoever leads does not. */
                 if (plan.PartSteps.Count > 0

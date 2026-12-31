@@ -70,6 +70,9 @@ public static partial class Chat
             members = members.TryGetValue(chat.AreaId, out var m) ? m : [],
             names = names.TryGetValue(chat.AreaId, out var n) ? n : [],
 
+            /* 0170 — which of my persons did not agree that the others see their name: their messages go out without it. */
+            unnamed = (await Entry.UnnamedAsync(connection, chat.AreaId, ctx.RequestAborted)).Where(mine.Contains).Select(Ids.ToText),
+
             /* 0053 — die Menschen mit Link, und ob ihr Schluessel schon bei ihnen ist (0069: in der eines Platzes nur er). */
             seatId = chat.SeatId is null ? null : Ids.ToText(chat.SeatId.Value),
             seats = HasSeats(chat) ? await SeatsOfAsync(connection, chat, ctx.RequestAborted) : [],

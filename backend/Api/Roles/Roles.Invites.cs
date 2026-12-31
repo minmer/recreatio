@@ -151,6 +151,13 @@ public static partial class Roles
             return;
         }
 
+        if (body.Capability == "admin" && !await LeadsAsync(connection, scope.Tx, roleId, ctx.RequestAborted))
+        {
+            await scope.Tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status403Forbidden, Area.GivesTooMuch);
+            return;
+        }
+
         /* 0170: a link into a group with protected parts leads to its questions, from its first moment. */
         var asking = await EntryGate.AskingAsync(connection, scope.Tx, roleId, soon: true, ctx.RequestAborted);
         if (asking.Count > 1)
@@ -163,6 +170,23 @@ public static partial class Roles
 
         await scope.Tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { invitationId = Ids.ToText(id), asks = asking.Count == 1 });
+    }
+
+    /// <summary>
+    /// Does the role of this link lead anything: a group (its own certificate says so), or a role whose signing key it was given? Only then a
+    /// link may be called one that leads, and hand on the signing key of its role: the word alone gives nothing.
+    /// </summary>
+    internal static async Task<bool> LeadsAsync(SqlConnection connection, SqlTransaction? tx, Guid linkRole, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM app.certificate c WHERE c.subject_role_id = @role AND c.scope_kind = N'area' AND c.capability = N'admin'
+                                        AND c.revoked_at IS NULL AND c.expires_at > @now)
+                          OR EXISTS (SELECT 1 FROM app.key_grant g WHERE g.role_id = @role AND g.key_kind = N'role_sign' AND g.key_ref <> @role AND g.destroyed_at IS NULL)
+                        THEN 1 ELSE 0 END;
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@role", linkRole);
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+        return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
     }
 
     internal const string InviteNotLed = "Link może dawać tylko rolę, którą prowadzisz.";
@@ -695,7 +719,7 @@ public static partial class Roles
          * Namen der Linkrolle Zertifikate ausstellen. Wer liest oder schreibt,
          * braucht ihn nicht — und ohne ihn kann er die Rolle nicht weitergeben.
          */
-        if (step.SignGrant is not null && inv.EdgeKind == HoldsEdge && inv.Capability == "admin")
+        if (step.SignGrant is not null && inv.EdgeKind == HoldsEdge && inv.Capability == "admin" && await LeadsAsync(connection, tx, inv.Role, ct))
         {
             await InsertGrantAsync(connection, tx, holderId, inv.Role, step.SignGrant, holderId, ct, "role_sign");
         }

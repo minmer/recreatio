@@ -304,6 +304,18 @@ public static partial class Entry
         return persons;
     }
 
+    /// <summary>The same for a personal link: in which groups the others do not see its name.</summary>
+    internal static async Task<HashSet<Guid>> UnnamedInAsync(SqlConnection connection, Guid seat, CancellationToken ct)
+    {
+        var groups = new HashSet<Guid>();
+        if (!await Schema.EntriesAsync(connection, ct)) return groups;
+        await using var cmd = new SqlCommand("SELECT area_id FROM app.group_person WHERE access_id = @seat AND ended_at IS NULL AND agreed_version IS NULL;", connection);
+        cmd.Parameters.AddWithValue("@seat", seat);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) groups.Add(reader.GetGuid(0));
+        return groups;
+    }
+
     /// <summary>
     /// Somebody was taken out in another way (a role, a certificate, a link that was taken back with everybody who came through it): the entries
     /// that lead nowhere any more end as well. So whoever comes back is asked again, and no name stays behind.
@@ -349,12 +361,18 @@ public static partial class Entry
             return;
         }
 
+        var person = (await PartsAsync(connection, id, ct)).FirstOrDefault(p => p.Part == Person);
+        var reads = person is not null && await Area.MayAsync(connection, who.Value.AccountId, person.AreaId, Capability.Read, ct);
+
         var people = new List<object>();
         await using (var cmd = new SqlCommand($"""
-            SELECT {LiveEntryColumns}, created_at, by_role_id FROM app.group_person WHERE area_id = @group AND ended_at IS NULL AND through_id IS NULL ORDER BY created_at DESC;
+            SELECT {LiveEntryColumns}, created_at, by_role_id,
+                   CASE WHEN @reads = 1 AND role_id IS NULL AND let_in_at IS NULL THEN (SELECT s.seat_key_for_intake FROM app.access s WHERE s.id = access_id) END
+              FROM app.group_person WHERE area_id = @group AND ended_at IS NULL AND through_id IS NULL ORDER BY created_at DESC;
             """, connection))
         {
             cmd.Parameters.AddWithValue("@group", id);
+            cmd.Parameters.AddWithValue("@reads", reads);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
             {
@@ -362,12 +380,12 @@ public static partial class Entry
                 people.Add(new
                 {
                     registrationId = Ids.ToText(e.Registration), seatId = Ids.ToText(e.Seat), roleId = e.Role is { } r ? Ids.ToText(r) : null, letIn = e.LetIn,
-                    version = e.Version, askedVersion = e.AskedVersion, agreed = e.AgreedVersion is not null, at = reader.GetDateTimeOffset(7), byOffice = !reader.IsDBNull(8)
+                    version = e.Version, askedVersion = e.AskedVersion, agreed = e.AgreedVersion is not null, at = reader.GetDateTimeOffset(7), byOffice = !reader.IsDBNull(8),
+                    /* To let in somebody with a personal link: the key of their place, sealed for the part with the answers. */
+                    seatKeyForIntake = reader.IsDBNull(9) ? null : Base64Url.Encode((byte[])reader[9])
                 });
             }
         }
-        var person = (await PartsAsync(connection, id, ct)).FirstOrDefault(p => p.Part == Person);
-        var reads = person is not null && await Area.MayAsync(connection, who.Value.AccountId, person.AreaId, Capability.Read, ct);
         ctx.Response.Headers.CacheControl = "no-store";
         await ctx.Response.WriteAsJsonAsync(new
         {

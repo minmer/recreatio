@@ -301,7 +301,7 @@ public static partial class Entry
          */
         var kept = new Dictionary<Guid, Guid>();
         if (state.FormId is { } form && rows.FirstOrDefault(p => p.Part == Person) is { } person)
-            foreach (var field in await FieldsAsync(connection, form, person.AreaId, ct) ?? []) kept[field.Id] = field.AreaId;
+            foreach (var field in await DescribedFieldsAsync(connection, form, person.AreaId, doc, ct)) kept[field.Id] = field.AreaId;
 
         string? name = null;
         if (known)

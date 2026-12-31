@@ -14,6 +14,27 @@ public static partial class Seat
     public sealed record SelfCheckRequest(string RegistrationId, string FieldId);
 
     /// <summary>
+    /// 0170 — the questions this submission may answer when it belongs to a described group: what the published description asks, and what the
+    /// person has answered already. <c>null</c>: an ordinary form, everything as before.
+    /// </summary>
+    internal static async Task<HashSet<Guid>?> AskedOfAsync(SqlConnection connection, Guid registration, CancellationToken ct)
+    {
+        Guid? form;
+        await using (var of = new SqlCommand("SELECT part_id FROM app.registration WHERE id = @id;", connection))
+        {
+            of.Parameters.AddWithValue("@id", registration);
+            form = await of.ExecuteScalarAsync(ct) as Guid?;
+        }
+        if (form is not { } known || await Entry.AskedAsync(connection, known, ct) is not { } asked) return null;
+
+        await using var cmd = new SqlCommand("SELECT field_id FROM app.registration_value WHERE registration_id = @id;", connection);
+        cmd.Parameters.AddWithValue("@id", registration);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) asked.Add(reader.GetGuid(0));
+        return asked;
+    }
+
+    /// <summary>
     /// „To mój numer" — der Mensch bestaetigt seine eigene Angabe (0031).
     ///
     /// <para>
@@ -273,6 +294,10 @@ public static partial class Seat
             await using var reader = await ask.ExecuteReaderAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted)) askable[reader.GetGuid(0)] = reader.GetBoolean(1);
         }
+
+        /* 0170: whoever entered a described group answers what its description asks, also while the form is being changed. */
+        if (await AskedOfAsync(connection, registrationId, ctx.RequestAborted) is { } described)
+            foreach (var known in askable.Keys.Where(k => !described.Contains(k)).ToList()) askable.Remove(known);
 
         foreach (var (fieldId, _, _, _) in parsed)
         {

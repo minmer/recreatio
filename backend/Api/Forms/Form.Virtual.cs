@@ -386,6 +386,9 @@ public static partial class Form
             return;
         }
 
+        /* 0170: whoever enters by a published description gets the role it names, and nothing the form adds. */
+        if (await Entry.GivesNothingAsync(connection, sheet.ModuleId, ctx.RequestAborted) is { } nothing) { await nothing.WriteAsync(ctx); return; }
+
         if (sheet.AreaId is not Guid formArea)
         {
             await Fail(ctx, StatusCodes.Status409Conflict, "Formularz bez grupy nie ma własnych grup osób.");
@@ -1071,6 +1074,9 @@ public static partial class Form
             await Fail(ctx, StatusCodes.Status403Forbidden, NotYours);
             return null;
         }
+
+        /* 0170: whoever enters by a published description gets the role it names, and nothing the form adds. */
+        if (await Entry.GivesNothingAsync(connection, row.ModuleId, ctx.RequestAborted) is { } nothing) { await nothing.WriteAsync(ctx); return null; }
 
         var mine = await Workspace.RolesOfAsync(connection, accountId, ctx.RequestAborted);
         if (!mine.Any(r => r.Id == issuer))

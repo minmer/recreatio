@@ -197,12 +197,12 @@ public static partial class Entry
     internal sealed record Field(Guid Id, Guid AreaId, string Kind, string Identity, bool Required);
 
     /// <summary>The questions the form asks today (<c>null</c>: it is no form of the person part).</summary>
-    internal static async Task<List<Field>?> FieldsAsync(SqlConnection connection, Guid form, Guid personPart, CancellationToken ct, SqlTransaction? tx = null)
+    internal static async Task<List<Field>?> FieldsAsync(SqlConnection connection, Guid form, Guid personPart, CancellationToken ct, SqlTransaction? tx = null, bool withRemoved = false)
     {
-        await using var cmd = new SqlCommand("""
+        await using var cmd = new SqlCommand($"""
             SELECT 1 FROM app.module WHERE id = @form AND kind = N'form' AND area_id = @part AND extends_id IS NULL;
             SELECT id, area_id, kind, identity_role, is_required FROM app.slug_field
-             WHERE part_id = @form AND removed_at IS NULL ORDER BY position, created_at;
+             WHERE part_id = @form {(withRemoved ? "" : "AND removed_at IS NULL")} ORDER BY position, created_at;
             """, connection, tx);
         cmd.Parameters.AddWithValue("@form", form);
         cmd.Parameters.AddWithValue("@part", personPart);
@@ -213,6 +213,31 @@ public static partial class Entry
         while (await reader.ReadAsync(ct))
             fields.Add(new Field(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3), reader.GetBoolean(4)));
         return fields;
+    }
+
+    /// <summary>
+    /// The questions a published description asks, as they lie in its form today — also one that was taken out of the form since: until the next
+    /// version is published, the description stands as it is, and whatever changes in the form is work on the next one.
+    /// </summary>
+    internal static async Task<List<Field>> DescribedFieldsAsync(SqlConnection connection, Guid form, Guid personPart, Doc doc, CancellationToken ct, SqlTransaction? tx = null) =>
+        (await FieldsAsync(connection, form, personPart, ct, tx, withRemoved: true) ?? []).Where(f => doc.Entries.Any(e => e.Id == f.Id)).ToList();
+
+    /// <summary>
+    /// The questions a form may ask when it belongs to a described group: those of the published version. <c>null</c>: an ordinary form, or the
+    /// group has published nothing yet. <paramref name="ever"/>: those of every version, for what was answered before.
+    /// </summary>
+    internal static async Task<HashSet<Guid>?> AskedAsync(SqlConnection connection, Guid form, CancellationToken ct, bool ever = false)
+    {
+        if (!await Schema.EntriesAsync(connection, ct)) return null;
+        await using var cmd = new SqlCommand($"""
+            SELECT v.doc FROM app.group_entry e JOIN app.group_entry_version v ON v.area_id = e.area_id {(ever ? "" : "AND v.version = e.version")}
+             WHERE e.form_id = @form AND e.version > 0;
+            """, connection);
+        cmd.Parameters.AddWithValue("@form", form);
+        HashSet<Guid>? asked = null;
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) (asked ??= []).UnionWith(Stored(reader.GetString(0)).Entries.Select(e => e.Id));
+        return asked;
     }
 
     /// <summary>
@@ -391,6 +416,10 @@ public static partial class Entry
                     "Kto wypełni formularz tej grupy, czyta ją dziś od razu. Najpierw ustaw w ustawieniach grupy, że widzi tylko swoje.", "seats");
         }
 
+        /* A form that gives a role or makes a small group for each person gives more than the description says. */
+        if (await FormGivesAsync(connection, tx, form, ct))
+            return No(StatusCodes.Status409Conflict, FormGives, "gives");
+
         /* Each question of the form exactly once, and as the form asks it. */
         var person = parts.First(p => p.Part == Person).AreaId;
         if (await FieldsAsync(connection, form, person, ct, tx) is not { } fields)
@@ -433,6 +462,21 @@ public static partial class Entry
         await cmd.ExecuteNonQueryAsync(ct);
         return new Published(StatusCodes.Status200OK, null, null, state.Version + 1, true);
     }
+
+    private const string FormGives = "Formularz z tymi pytaniami daje też rolę albo zakłada grupy dla osób. Kto wchodzi przez opis, dostaje tylko to, co mówi opis — najpierw to wyłącz.";
+
+    private static async Task<bool> FormGivesAsync(SqlConnection connection, SqlTransaction? tx, Guid form, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(await Schema.VirtualAreasAsync(connection, ct, tx)
+            ? "SELECT CASE WHEN EXISTS (SELECT 1 FROM app.module_role WHERE module_id = @form) OR EXISTS (SELECT 1 FROM app.virtual_area WHERE module_id = @form) THEN 1 ELSE 0 END;"
+            : "SELECT CASE WHEN EXISTS (SELECT 1 FROM app.module WHERE id = @form AND member_role_id IS NOT NULL) THEN 1 ELSE 0 END;", connection, tx);
+        cmd.Parameters.AddWithValue("@form", form);
+        return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
+    }
+
+    /// <summary>The form of a published description gives no role of its own and makes no small groups. <c>null</c>: an ordinary form.</summary>
+    internal static async Task<Refusal?> GivesNothingAsync(SqlConnection connection, Guid form, CancellationToken ct) =>
+        await IsEntryFormAsync(connection, form, ct) ? new Refusal("gives", FormGives) : null;
 
     private static async Task<string?> KindAsync(SqlConnection connection, Guid group, CancellationToken ct)
     {

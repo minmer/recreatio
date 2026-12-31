@@ -253,7 +253,7 @@ public static partial class Entry
         if (!await OpenAsync(connection, state, controller, ct, tx)) return Not(StatusCodes.Status409Conflict, ClosedWords, "closed");
         var parts = await PartsAsync(connection, group, ct, tx);
         var personPart = parts.First(p => p.Part == Person).AreaId;
-        var fields = await FieldsAsync(connection, state.FormId!.Value, personPart, ct, tx) ?? [];
+        var fields = await DescribedFieldsAsync(connection, state.FormId!.Value, personPart, doc, ct, tx);
         var seen = await SeenAsync(connection, group, parts, now, ct, tx);
         /* With the numbers for whoever has a way in, without them for a stranger: both are true, and which one the page got is its own affair. */
         var kept = fields.ToDictionary(f => f.Id, f => f.AreaId);
