@@ -2,19 +2,32 @@
 
 Order: [RECREATIO-ORDER.md](RECREATIO-ORDER.md). It was carried out after the Orbis order ([../orbis/STATUS.md](../orbis/STATUS.md)).
 
-## In the middle of a package (2026-12-30): please wait with deploying
+## Group rules, "no new conversation", legal texts, files of a group, Orbis without signing in (2026-12-31): how to deploy
 
-The rules for groups, "no new conversation with a person" and the legal texts come into main one after the other. **Do not run migration 0170 yet:**
-every part adds its own block to this one file, and a database that has run it once does not run it again. When all parts are in, this paragraph is
-replaced by the order of deployment. Until then everything on main works on a database without 0170; what needs it stays hidden.
+Everything of this package is on main. Not pushed and not deployed by the one who built it. Why and how to take it back: [DECISIONS.md](DECISIONS.md) R24 to R29,
+[../orbis/DECISIONS.md](../orbis/DECISIONS.md). Until migration 0170 has run, everything works as before, and what needs it stays hidden.
 
-| Part | On main |
+1. Run these lists on the database, they only read (`backend/Api/Sql/diagnostics/`): `page-files.sql`, `part-files.sql` (files somebody would no longer see, and
+   files that stay public), `orbis-open.sql` (worlds that close for links and pupils), `group-rights.sql` (roles that may do more than read and talk).
+2. Migration 0169 if it has not run yet, then 0170. Both only add. 0170 is one file for the whole package: `migrate` does not
+   run it again on a database that has run an earlier state of it. There, run the file by hand once: it adds what is missing and can run any number of times.
+3. The service.
+4. The website directly after it, then the app.
+5. The pages in list 4 of `part-files.sql`: save each once with the new app. Run `part-files.sql` again.
+6. Once a group has a description, do not go back to an older service: it does not know these rules.
+7. The terms of use hold from 1 January 2027 (`frontend/src/app/agreement/terms.json`). Submit to Google Play only after that day and with this app online.
+
+| Part | State |
 |---|---|
-| No new conversation with a person, reporting a person | yes, checked by somebody who did not build it |
-| Legal pages, agreeing before writing, blocking an account | yes, checked by somebody who did not build it; in force from 1 January 2027 (`frontend/src/app/agreement/terms.json`) |
-| Files in a part for one group go only to this group | yes, checked twice by somebody who did not build it; `Sql/diagnostics/part-files.sql` before the service is deployed |
-| Orbis without signing in; a class opens its Orbis worlds | yes, checked twice by somebody who did not build it; `Sql/diagnostics/orbis-open.sql` before the service is deployed |
-| Rules for groups: protected parts, the table of rights | yes, checked by somebody who did not build it; describing a group stays switched off until one can also enter through it |
+| No new conversation with a person, reporting a person | built, checked by somebody who did not build it |
+| Legal pages, agreeing before writing, blocking an account | built, checked by somebody who did not build it |
+| Files in a part for one group go only to this group | built, checked twice |
+| Orbis without signing in; a class opens its Orbis worlds | built, checked twice |
+| Rules for groups: protected parts, description, entering, table of rights, a whole group enters another | built, checked six times; groups from before change only by their leaders |
+| Moving personal data of older groups | only a preview; waits for the owner's yes |
+| Insight of parents, new key when somebody leaves | concepts, nothing built |
+
+Not checked: a real phone, an installed older app, Firefox, a real SQL Server 2012 or 2014, printing.
 
 ## The owner's answers of 2026-12-30
 
@@ -27,7 +40,7 @@ Not pushed and not deployed by the one who built it.
 | 2 older pages, 9a bookings of a person | built; noting a booking by hand waits for 0169 |
 | 3 files of pages | built; `Sql/diagnostics/page-files.sql` before the service is deployed |
 | 4 links | built: one dialog, first for whom |
-| 5 names in a group | waits for the owner's rules for groups |
+| 5 names in a group | built with the rules for groups, see above |
 | 6 bin for pages | built, hidden until 0169 has run |
 | 7 earlier worlds with the learners' progress | built; somebody signed out cannot open an Orbis world, so with a personal link or without an account it is offered after signing in |
 | 8 one tool, 9b forms and bookings | concepts, nothing built: [CONCEPT-MOTION.md](CONCEPT-MOTION.md) with [motion-sample.html](motion-sample.html), [CONCEPT-SIGNUPS.md](CONCEPT-SIGNUPS.md) |
