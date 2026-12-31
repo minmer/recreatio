@@ -58,6 +58,7 @@ public static partial class Entry
 
     private const string ChangedWords = "W opisie tej grupy coś się właśnie zmieniło. Zobacz go jeszcze raz — Twoje odpowiedzi zostały.";
     private const string OtherGroup = "Ta rola prowadzi jeszcze do innej grupy, która zadaje własne pytania. Napisz o tym prowadzącym.";
+    private const string SharedPerson = "Tę osobę ma jeszcze ktoś inny albo prowadzi do niej link. Czytałby tę grupę bez pytań. Wejdź jako osoba, którą masz tylko Ty.";
     private const string ClosedWords = "Ta grupa nikogo teraz nie przyjmuje.";
 
     private static void MapEnter(WebApplication app)
@@ -235,11 +236,12 @@ public static partial class Entry
                 || !await Area.MayAsync(connection, new Caller(account, mine), group, Capability.Certify, ct)))
             return Not(StatusCodes.Status403Forbidden, "Tu nikogo nie wpuszczasz.");
         var person = account is { } b ? await Roles.PersonRoleAsync(connection, null, b, ct) : null;
+        var linkRole = wanted.Proof is { } proof ? await Roles.LinkRoleAsync(connection, null, SHA256.HashData(proof), ct) : null;
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
         try
         {
-            var done = await EnterUnderLockAsync(connection, tx, account, person, mine, group, wanted, ct);
+            var done = await EnterUnderLockAsync(connection, tx, account, person, mine, group, wanted, linkRole, ct);
             if (done.Error is null && !done.Rule.Any) await tx.CommitAsync(ct); else await tx.RollbackAsync(ct);
             return done;
         }
@@ -252,12 +254,11 @@ public static partial class Entry
     }
 
     private static async Task<Entered> EnterUnderLockAsync(SqlConnection connection, SqlTransaction tx, Guid? account, Guid? person,
-        List<Workspace.RoleRow> mine, Guid group, Wanted wanted, CancellationToken ct)
+        List<Workspace.RoleRow> mine, Guid group, Wanted wanted, Guid? linkRole, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
 
         /* First of all the lock: from here on nobody publishes and nobody else comes in. */
-        var linkRole = wanted.Proof is { } proof ? await Roles.LinkRoleAsync(connection, tx, SHA256.HashData(proof), ct) : null;
         var gate = await EntryGate.WatchAsync(connection, tx, group,
             [.. new[] { linkRole, wanted.OfficeRole }.Where(r => r is not null).Select(r => r!.Value)], ct);
         if (gate is null || await StateAsync(connection, group, ct, tx) is not { Version: > 0 } state || await DocAsync(connection, group, state.Version, ct, tx) is not { } doc)
@@ -298,7 +299,7 @@ public static partial class Entry
             {
                 if (inside && had.LetIn) return Not(StatusCodes.Status409Conflict, "Ta osoba już tu należy.", "already");
                 if (!known) return Not(StatusCodes.Status409Conflict, "Ta prośba już czeka na odpowiedź.", "waiting");
-                await CloseAsync(connection, tx, had.Registration, now, ct);
+                await CloseAsync(connection, tx, [had.Registration], now, ct);
             }
             if (!known && await AskedOftenAsync(connection, tx, group, entering, mine, ct))
                 return Not(StatusCodes.Status409Conflict, "O to miejsce nie można już poprosić ponownie.", "enough");
@@ -349,7 +350,8 @@ public static partial class Entry
         await WriteEntryAsync(connection, tx, group, personPart, state, wanted, registration, wanted.Holder is null ? invitation : null, linkRole, shows, now, ct);
 
         if (await gate.RefusalAsync(ct) is { } no)
-            return no.Code == EntryGate.Code ? Not(StatusCodes.Status409Conflict, OtherGroup, "other") : Not(StatusCodes.Status409Conflict, no.Error, no.Code);
+            /* Not another group but this one: somebody else holds the person who enters. */
+            return wanted.Holder is not null && gate.RefusedBy == group ? Not(StatusCodes.Status409Conflict, SharedPerson, "shared") : no.Code == EntryGate.Code ? Not(StatusCodes.Status409Conflict, OtherGroup, "other") : Not(StatusCodes.Status409Conflict, no.Error, no.Code);
         return new Entered(StatusCodes.Status200OK, Registration: registration, Seat: wanted.Seat, LetIn: known, Invitation: invitation, Form: state.FormId);
     }
 

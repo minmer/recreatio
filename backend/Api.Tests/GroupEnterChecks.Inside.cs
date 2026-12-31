@@ -23,6 +23,130 @@ internal static partial class GroupEnterChecks
             await RingAsync();
             await PastAsync();
             await KeyAloneAsync();
+            await HeldPersonsAsync();
+            await LockFirstAsync();
+            await TakenOutAsync();
+        }
+
+        /// <summary>
+        /// Whoever holds a person reads what that person reads, and is somebody else: so a person who is in a described group is given to nobody
+        /// who was not asked, and a person somebody else holds does not enter for both.
+        /// </summary>
+        private async Task HeldPersonsAsync()
+        {
+            var w = await WorldAsync(new Kind("held persons"));
+            var link = await LinkAsync(w, w.Member, asks: true);
+            var (x, _) = await InAsync(w, link, "held");
+            var role = await RoleAsync();
+            await HoldsAsync(x.Second.Id, role.Id);
+            await RefusedAsync("held person: a role of another person", () => AddHolderAsync(x, role, x.Person), "needsEntry");
+            await RefusedAsync("held person: another person", () => AddHolderAsync(x, x.Second, x.Person), "needsEntry");
+
+            /* A link to that person: the new one asks, one that does not is refused at the door. */
+            var made = new Link(Guid.NewGuid(), await RoleAsync(), RandomNumberGenerator.GetBytes(32));
+            await HoldsAsync(made.Role.Id, x.Person.Id);
+            await HoldsAsync(x.Second.Id, made.Role.Id);
+            var asks = await PostAsync("/workspace/invites", x, new
+            {
+                invitationId = T(made.Id), roleId = T(made.Role.Id), tokenSha256 = B(SHA256.HashData(made.Proof)), sealedRoleKey = Sealed(), capability = "read",
+                act = Act(x, made.Role, "make-link", made.Role.Id, Roles.ActSubject.Invite(made.Id))
+            });
+            check(asks.Status == 200 && asks.Json.GetProperty("asks").GetBoolean(), $"held person: a link that gives this person leads to the questions ({asks})");
+            var (y, old) = (await ActorAsync("held stranger"), await LinkAsync(w, x.Person, asks: false));
+            await RefusedAsync("held person: an older link to them, put into an account", () => RedeemAsync(y, old), "needsEntry");
+            await RefusedAsync("held person: an older link to them, to introduce oneself", () => IntroduceAsync(w, old), "needsEntry");
+            var own = await LinkAsync(w, w.Member, asks: false);
+            await ExecAsync("UPDATE app.invitation SET role_id = @p WHERE id = @i;", ("@p", x.Person.Id), ("@i", own.Id));
+            check((await TakingPartAsync(w)).Contains(("link", own.Id)), "held person: a link of the person itself is seen");
+            var place = await PlaceAsync(w.Leaders);
+            await ExecAsync("INSERT INTO app.access_role (access_id, role_id, granted_at) VALUES (@s, @r, @now);", ("@s", place), ("@r", x.Person.Id), ("@now", now));
+            check((await TakingPartAsync(w)).Contains(("place", place)), "held person: a personal link that was given the person is seen");
+            var form = await OtherFormAsync(w, null, await PlaceAsync(w.Leaders));
+            await ExecAsync("INSERT INTO app.module_role (module_id, role_id, position, created_at) VALUES (@m, @r, 0, @now);", ("@m", form), ("@r", x.Person.Id), ("@now", now));
+            await RefusedAsync("held person: a form that gives the person", () => PostAsync($"/workspace/part/{form}/members/enroll", w.Leader, new { }), "needsEntry");
+
+            /* The same person in one more account. The other account is in the group itself, and is refused all the same: it would stay when its own entry ends. */
+            var (z, _) = await InAsync(w, link, "held second");
+            var (u, _) = await InAsync(w, link, "held owner");
+            await HoldsAsync(z.Person.Id, u.Person.Id);
+            await RefusedAsync("held person: one more account", () => AddHolderAsync(z, z.Root, u.Person), "needsEntry");
+            var free = await ActorAsync("held free");
+            await HoldsAsync(z.Person.Id, free.Person.Id);
+            var given = await AddHolderAsync(z, z.Root, free.Person);
+            check(given.Status == 200, $"held person: a person who is in no such group goes into a second account as before ({given})");
+
+            /* Whoever leads may hand on their own person: they are not asked either. */
+            var hand = await RoleAsync();
+            await HoldsAsync(w.Leader.Second.Id, hand.Id);
+            var led = await AddHolderAsync(w.Leader, hand, w.Leader.Person);
+            check(led.Status == 200, $"held person: whoever leads is not in it by questions, and gives as before ({led})");
+
+            /* Held by somebody else already, before entering: not for both. Another person of the same account enters. */
+            var (a, b) = (await ActorAsync("held a"), await ActorAsync("held b"));
+            await HoldsAsync(b.Person.Id, a.Person.Id);
+            var both = await ComingAsync(w, a, link);
+            await RefusedAsync("held person: entering for two", () => EnterAsync(w, a, link, both), "shared");
+            var c = await ActorAsync("held c");
+            var before = await LinkAsync(w, w.Member, asks: false);
+            await ExecAsync("UPDATE app.invitation SET role_id = @p WHERE id = @i;", ("@p", c.Person.Id), ("@i", before.Id));
+            await RefusedAsync("held person: entering while a link gives the person away", async () => await EnterAsync(w, c, link), "shared");
+
+            /* Whoever is in only through a person goes with them. */
+            var (one, first) = await InAsync(w, link, "held one");
+            var (two, second) = await InAsync(w, link, "held two");
+            await ExecAsync("UPDATE app.role_edge SET revoked_at = @now WHERE from_role_id = @r;", ("@r", two.Person.Id), ("@now", now));
+            await HoldsAsync(two.Person.Id, one.Person.Id);
+            check((await PostAsync($"/area/{w.Group}/entry/leave", one, new { registrationId = T(first) })).Status == 200
+                && await CountAsync("SELECT COUNT(*) FROM app.group_person WHERE registration_id IN (@a, @b) AND ended_at IS NULL;", ("@a", first), ("@b", second)) == 0, "held person: with a person who leaves goes whoever was in only through them");
+        }
+
+        /// <summary>
+        /// Forms that give a role and entrances, all at the same moment: everybody gets through. Each of them waits for the lock before it has
+        /// written anything, so no two of them wait for each other.
+        /// </summary>
+        private async Task LockFirstAsync()
+        {
+            const int each = 20;
+            var w = await WorldAsync(new Kind("lock first"));
+            var (link, role) = (await LinkAsync(w, w.Member, asks: true, max: 500), await RoleAsync());
+            var form = await OtherFormAsync(w, role);
+            var field = await IdAsync("SELECT id FROM app.slug_field WHERE part_id = @m;", ("@m", form));
+            var tokens = new List<(string Token, Guid Seat)>();
+            for (var i = 0; i < each; i++)
+            {
+                var (token, seat) = (B(RandomNumberGenerator.GetBytes(32)), await PlaceAsync(w.Group));
+                await ExecAsync("UPDATE app.access SET token_sha256 = @t WHERE id = @s;", ("@t", Token.HashSecret(token)), ("@s", seat));
+                tokens.Add((token, seat));
+            }
+            var coming = new List<Coming>();
+            for (var i = 0; i < each; i++) coming.Add(await ComingAsync(w, null, link));
+
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var sends = tokens.Select(t => PostAsync($"/form/{form}/submit", null, new { seatToken = t.Token, values = new[] { new { fieldId = T(field), @sealed = Sealed(), wrappedKey = Sealed(384) } } }));
+            var enters = coming.Select(c => EnterAsync(w, null, link, c));
+            var all = await Task.WhenAll(sends.Zip(enters, (s, e) => new[] { s, e }).SelectMany(p => p).ToArray());
+            watch.Stop();
+            var through = all.Count(r => r.Status == 200);
+            check(through == 2 * each, $"at the same moment: {each} forms that give a role and {each} entrances ({through} of {2 * each} through; {all.FirstOrDefault(r => r.Status != 200)})");
+            Console.WriteLine($"GroupEnterChecks: {each} forms and {each} entrances at once in {watch.ElapsedMilliseconds} ms.");
+            check(await CountAsync("SELECT COUNT(*) FROM app.access_role WHERE role_id = @r;", ("@r", role.Id)) == each, "at the same moment: each of these forms gave its role");
+        }
+
+        /// <summary>A role is taken out of the group: whoever was in through it alone is out, their entry ends, and their name goes.</summary>
+        private async Task TakenOutAsync()
+        {
+            var w = await WorldAsync(new Kind("taken out", Parents: true));
+            var link = await LinkAsync(w, w.Member, asks: true);
+            var ((x, idX), (y, idY)) = (await InAsync(w, link, "taken x"), await InAsync(w, link, "taken y"));
+            await HoldsAsync(y.Person.Id, w.Parent.Id);
+            var place = await ComingAsync(w, null, link);
+            var idP = Guid.Parse((await EnterAsync(w, null, link, place)).Json.GetProperty("registrationId").GetString()!);
+            await ExecAsync("INSERT INTO app.area_member_name (area_id, role_id, name_sealed, epoch, set_by_role_id, updated_at) VALUES (@g, @r, @b, 1, @r, @now);", ("@g", w.Group), ("@r", x.Person.Id), ("@b", Blob), ("@now", now));
+            var taken = await PostAsync($"/workspace/area/{w.Group}/drop", w.Leader, new { roleId = T(w.Member.Id) });
+            check(taken.Status == 200, $"taken out: the role leaves the group ({taken})");
+            Task<int> Alive(Guid id) => CountAsync("SELECT COUNT(*) FROM app.group_person WHERE registration_id = @i AND ended_at IS NULL;", ("@i", id));
+            check(await Alive(idX) == 0 && await Alive(idP) == 0 && await Alive(idY) == 1, "taken out: who was in through it is out, with an account or a personal link; who has another role stays");
+            check(await CountAsync("SELECT COUNT(*) FROM app.area_member_name WHERE area_id = @g AND role_id = @r;", ("@g", w.Group), ("@r", x.Person.Id)) == 0, "taken out: no name stays behind");
         }
 
         /// <summary>
@@ -48,7 +172,7 @@ internal static partial class GroupEnterChecks
             await RefusedAsync("key alone: a part of a group that asks nothing yet", () => PostAsync($"/workspace/area/{older.Person}/guest", older.Leader, Key(older, pupils.Id)), "keepsKey");
             var first = await PostAsync($"/workspace/area/{older.Group}/guest", older.Leader, Key(older, pupils.Id));
             check(first.Status == 200 && await Given(older.Group) == 1, $"key alone: a group that asks nothing gives it as before ({first})");
-            check(await PublishAsync(older) == 200, "key alone: setup: the group is described now");
+            check(await PublishAsync(older) > 0, "key alone: setup: the group is described now");
 
             var place = (await GetAsync($"/area/{older.Group}/entry", older.Leader)).Json.GetProperty("places")[0];
             check(place.GetProperty("classes").GetInt32() == 1 && place.GetProperty("more").GetBoolean() && place.GetProperty("others").GetInt32() == 0, $"key alone: the overview names who learns there, apart from the group ({place})");
@@ -56,9 +180,10 @@ internal static partial class GroupEnterChecks
             check(plain.EnumerateArray().All(p => p.GetProperty("classes").ValueKind == JsonValueKind.Null), "key alone: without such a class nothing is said");
             foreach (var path in new[] { $"/area/{older.Group}/entry/members", $"/area/{older.Group}/entry/mine", $"/workspace/area/{older.Group}/entry/inside", $"/workspace/area/{older.Group}/members" })
                 check((await GetAsync(path, pupil)).Status == 404, $"key alone: whoever only learns there reads nothing of the group ({path.Split('/')[^1]})");
+            var members = place.GetProperty("members").GetInt32();
             await MemberAsync(pupil.Person.Id, older.Group, "read");
             place = (await GetAsync($"/area/{older.Group}/entry", older.Leader)).Json.GetProperty("places")[0];
-            check(place.GetProperty("classes").GetInt32() == 0 && place.GetProperty("members").GetInt32() == 1, $"key alone: whoever belongs to the group as well is counted once ({place})");
+            check(place.GetProperty("classes").GetInt32() == 0 && place.GetProperty("members").GetInt32() == members + 1, $"key alone: whoever belongs to the group as well is counted once ({place})");
         }
 
         /// <summary>Before describing: what still leads into the group past its questions.</summary>

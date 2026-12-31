@@ -60,43 +60,57 @@ public static partial class Form
     private const int MaxMemberRoles = 12;
 
     /// <summary>
-    /// Beim Einsenden: der Platz gehört zu den Rollen des Formulars (der
-    /// Schlüssel jeder Rolle folgt aus dem Browser eines Mitglieds).
+    /// The roles this form gives to whoever sends it in. The first step of a transaction: if there is one, it takes the lock of the entrances
+    /// (<see cref="EntryGate.LockAsync"/>), which always comes before any row. A form that gives nothing waits for nobody.
+    ///
+    /// <para>
+    /// 0170 — a role whose group asks its own questions is not given by another form: the answers arrive all the same, and who sent them is
+    /// let in through the questions. Whoever sets such a role hears it at once (MemberRoleAsync).
+    /// </para>
     /// </summary>
-    internal static async Task JoinMemberRoleAsync(SqlConnection connection, SqlTransaction tx, Guid moduleId, Guid seatId, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<List<Guid>> GivenRolesAsync(SqlConnection connection, SqlTransaction tx, Guid moduleId, CancellationToken ct)
     {
         /* 0120 — die Liste in `module_role`; ohne die Migration die eine Rolle von 0091. */
         var source = await Schema.VirtualAreasAsync(connection, ct, tx)
             ? "SELECT mr.role_id FROM app.module_role mr WHERE mr.module_id = @module"
             : "SELECT m.member_role_id FROM app.module m WHERE m.id = @module AND m.member_role_id IS NOT NULL";
 
-        /*
-         * 0170 — a role whose group asks its own questions is not given by another form: the answers arrive all the same, and who
-         * sent them is let in through the questions (EntryGate). Whoever sets such a role hears it at once (MemberRoleAsync).
-         */
-        var asking = new List<Guid>();
-        if (await EntryGate.LockAsync(connection, tx, ct))
+        async Task<List<Guid>> SetAsync()
         {
-            var given = new List<Guid>();
-            await using (var which = new SqlCommand(source + ";", connection, tx))
-            {
-                which.Parameters.AddWithValue("@module", moduleId);
-                await using var reader = await which.ExecuteReaderAsync(ct);
-                while (await reader.ReadAsync(ct)) given.Add(reader.GetGuid(0));
-            }
-            foreach (var role in given)
-                if ((await EntryGate.AskingAsync(connection, tx, role, soon: false, ct)).Count > 0) asking.Add(role);
+            var set = new List<Guid>();
+            await using var which = new SqlCommand(source + ";", connection, tx);
+            which.Parameters.AddWithValue("@module", moduleId);
+            await using var reader = await which.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) set.Add(reader.GetGuid(0));
+            return set;
         }
 
+        var given = await SetAsync();
+        if (given.Count == 0 || !await EntryGate.LockAsync(connection, tx, ct)) return given;
+        /* Once more behind the lock: it may have been a while. */
+        given = await SetAsync();
+        var free = new List<Guid>();
+        foreach (var role in given)
+            if ((await EntryGate.AskingAsync(connection, tx, role, soon: false, ct)).Count == 0) free.Add(role);
+        return free;
+    }
+
+    /// <summary>
+    /// Beim Einsenden: der Platz gehört zu den Rollen des Formulars (der
+    /// Schlüssel jeder Rolle folgt aus dem Browser eines Mitglieds).
+    /// </summary>
+    internal static async Task JoinMemberRoleAsync(
+        SqlConnection connection, SqlTransaction tx, Guid moduleId, Guid seatId, IReadOnlyList<Guid> roles, DateTimeOffset now, CancellationToken ct)
+    {
+        if (roles.Count == 0) return;
         await using var cmd = new SqlCommand($"""
             INSERT INTO app.access_role (access_id, role_id, module_id, granted_at)
             SELECT @seat, r.id, @module, @now
             FROM app.role r
-            WHERE r.id IN ({source}) AND r.revoked_at IS NULL
-              {(asking.Count == 0 ? "" : $"AND r.id NOT IN ({string.Join(", ", asking.Select((_, i) => $"@a{i}"))})")}
+            WHERE r.id IN ({string.Join(", ", roles.Select((_, i) => $"@r{i}"))}) AND r.revoked_at IS NULL
               AND NOT EXISTS (SELECT 1 FROM app.access_role x WHERE x.access_id = @seat AND x.role_id = r.id);
             """, connection, tx);
-        for (var i = 0; i < asking.Count; i++) cmd.Parameters.AddWithValue($"@a{i}", asking[i]);
+        for (var i = 0; i < roles.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", roles[i]);
         cmd.Parameters.AddWithValue("@seat", seatId);
         cmd.Parameters.AddWithValue("@module", moduleId);
         cmd.Parameters.AddWithValue("@now", now);

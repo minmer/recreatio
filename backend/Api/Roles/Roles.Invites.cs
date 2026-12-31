@@ -577,10 +577,11 @@ public static partial class Roles
         var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
         if (person is null) { await Fail(ctx, StatusCodes.Status403Forbidden, "Nie masz jeszcze roli osobistej."); return; }
 
+        /* Which role a link gives never changes; read before the transaction, which starts with the lock and holds on to every row it reads. */
+        var asked = await LinkRoleAsync(connection, null, step!.Lookup, ctx.RequestAborted);
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ctx.RequestAborted);
 
         /* 0170 — a link that leads to the questions of a group first gives nothing here; neither does an older one into a group that asks. */
-        var asked = await LinkRoleAsync(connection, tx, step!.Lookup, ctx.RequestAborted);
         var gate = asked is { } linkRole ? await EntryGate.WatchAsync(connection, tx, null, [linkRole], ctx.RequestAborted) : null;
 
         var done = await RedeemOfAsync(connection, tx, who.Value.AccountId, person.Value, step, ctx.RequestAborted);

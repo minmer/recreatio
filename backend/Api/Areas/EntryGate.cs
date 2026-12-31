@@ -65,7 +65,16 @@ internal sealed class EntryGate
 
     private readonly SqlConnection _connection;
     private readonly SqlTransaction _tx;
-    private readonly Dictionary<Guid, HashSet<(string Kind, Guid Id)>> _before = [];
+    private readonly Dictionary<Guid, There> _before = [];
+
+    /// <summary>
+    /// Who is in a group at one moment. <c>Who</c>: everybody without an entry. <c>Persons</c>: every person who takes part, with an entry or
+    /// without; <c>Accounts</c>: whose accounts they are.
+    /// </summary>
+    private sealed record There(HashSet<(string Kind, Guid Id)> Who, HashSet<Guid> Persons, HashSet<(Guid Person, Guid Account)> Accounts);
+
+    /// <summary>The group a refusal of <see cref="RefusalAsync"/> is about.</summary>
+    internal Guid? RefusedBy { get; private set; }
 
     private EntryGate(SqlConnection connection, SqlTransaction tx) { _connection = connection; _tx = tx; }
 
@@ -96,7 +105,7 @@ internal sealed class EntryGate
         var groups = await DescribedAsync(connection, tx, area, roles, ct);
         if (groups.Count == 0) return null;
         var gate = new EntryGate(connection, tx);
-        foreach (var group in groups) gate._before[group] = await TakingPartAsync(connection, tx, group, null, ct);
+        foreach (var group in groups) gate._before[group] = await ThereAsync(connection, tx, group, null, ct);
         return gate;
     }
 
@@ -106,9 +115,13 @@ internal sealed class EntryGate
         Entry.Refusal? link = null;
         foreach (var (group, before) in _before)
         {
-            foreach (var who in await TakingPartAsync(_connection, _tx, group, DateTimeOffset.UtcNow, ct))
+            var after = await ThereAsync(_connection, _tx, group, DateTimeOffset.UtcNow, ct);
+            /* A person who was there already, now in one more account: that is one more human being. */
+            if (after.Accounts.Any(a => before.Persons.Contains(a.Person) && !before.Accounts.Contains(a))) { RefusedBy = group; return Needs; }
+            foreach (var who in after.Who)
             {
-                if (before.Contains(who)) continue;
+                if (before.Who.Contains(who)) continue;
+                RefusedBy = group;
                 if (who.Kind != "link") return Needs;
                 link = OldLink;
             }
@@ -265,8 +278,9 @@ internal sealed class EntryGate
 
     /// <summary>
     /// The work tables. <c>#free</c>: every role that may write, lead or let people in otherwise than through a named role, and everybody who
-    /// holds one. <c>#part</c>: every role that takes part and is not free, upwards from the ones with the certificate. It stops at whoever
-    /// has an entry (<c>stop</c>): what a person or a group holds is theirs. An account above a person is that person and not counted again.
+    /// holds one. <c>#part</c>: every role that takes part and is not free, upwards from the ones with the certificate. <c>stop</c>: it has an
+    /// entry itself. Above a person the walk goes on all the same: whoever holds a person reads everything that person reads, and is somebody
+    /// else. Above a group with an entry it ends. The account of a person is that person and not counted again (but see <see cref="There"/>).
     /// </summary>
     private static string Walk(IReadOnlyList<Guid> roles, out IReadOnlyList<Guid> named)
     {
@@ -303,7 +317,7 @@ internal sealed class EntryGate
                   FROM #part u
                   JOIN app.role_edge e ON e.to_role_id = u.id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
                   JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
-                 WHERE u.stop = 0 AND NOT (u.kind = N'person' AND r.kind = N'account')
+                 WHERE (u.stop = 0 OR u.kind = N'person') AND NOT (u.kind = N'person' AND r.kind = N'account')
                    AND NOT EXISTS (SELECT 1 FROM #free f WHERE f.id = r.id)
                    AND NOT EXISTS (SELECT 1 FROM #part h WHERE h.id = r.id);
                 IF @@ROWCOUNT = 0 BREAK;
@@ -319,12 +333,18 @@ internal sealed class EntryGate
         for (var i = 0; i < named.Count; i++) cmd.Parameters.AddWithValue($"@n{i}", named[i]);
     }
 
+    /// <summary>SQL: a role of <c>#part</c> that somebody else may have been given: a person with an entry as well, and no group with one.</summary>
+    private const string Open = "(p.stop = 0 OR p.kind = N'person')";
+
+    /// <summary>SQL: the place has this role now — given to it, or by a form whose answers still stand.</summary>
+    private const string Stands = """
+        (ar.module_id IS NULL OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = ar.access_id AND g.part_id = ar.module_id
+                                            AND g.withdrawn_at IS NULL AND g.is_hidden = 0))
+        """;
+
     /// <summary>SQL: the personal links that read the group through a role of <c>#part</c>, or by the key of the group itself.</summary>
     private static readonly string Places = $"""
-        SELECT ar.access_id FROM app.access_role ar JOIN #part p ON p.id = ar.role_id AND p.stop = 0
-         WHERE ar.module_id IS NULL
-            OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = ar.access_id AND g.part_id = ar.module_id
-                          AND g.withdrawn_at IS NULL AND g.is_hidden = 0)
+        SELECT ar.access_id FROM app.access_role ar JOIN #part p ON p.id = ar.role_id AND {Open} WHERE {Stands}
         UNION
         SELECT k.access_id FROM app.access_grant k WHERE k.area_id = @group
         """;
@@ -334,7 +354,10 @@ internal sealed class EntryGate
     /// <paramref name="letIn"/> the entries of whoever reaches the group now are marked as let in.
     /// </summary>
     internal static async Task<HashSet<(string Kind, Guid Id)>> TakingPartAsync(
-        SqlConnection connection, SqlTransaction? tx, Guid group, DateTimeOffset? letIn, CancellationToken ct)
+        SqlConnection connection, SqlTransaction? tx, Guid group, DateTimeOffset? letIn, CancellationToken ct) =>
+        (await ThereAsync(connection, tx, group, letIn, ct)).Who;
+
+    private static async Task<There> ThereAsync(SqlConnection connection, SqlTransaction? tx, Guid group, DateTimeOffset? letIn, CancellationToken ct)
     {
         await using var cmd = new SqlCommand(Walk(await NamedAsync(connection, tx, group, ct), out var named) + $"""
             {(letIn is null ? "" : $"""
@@ -356,14 +379,43 @@ internal sealed class EntryGate
                                        OR EXISTS (SELECT 1 FROM app.group_person g WHERE g.role_id = h.role_id AND {Live("g")})))
             UNION ALL
             SELECT N'link', i.id
-              FROM app.invitation i JOIN #part p ON p.id = i.role_id AND p.stop = 0
+              FROM app.invitation i JOIN #part p ON p.id = i.role_id AND {Open}
              WHERE i.purpose = N'area-link' AND i.asks_at IS NULL AND {HeldLinks.Valid};
+            SELECT p.id, a.id
+              FROM #part p
+              LEFT JOIN (app.role_edge e JOIN app.role a ON a.id = e.from_role_id AND a.kind = N'account' AND a.revoked_at IS NULL)
+                ON e.to_role_id = p.id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+             WHERE p.kind = N'person';
             DROP TABLE #part; DROP TABLE #free;
             """, connection, tx);
         Bind(cmd, group, named);
-        var who = new HashSet<(string, Guid)>();
+        var there = new There([], [], []);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) who.Add((reader.GetString(0), reader.GetGuid(1)));
-        return who;
+        while (await reader.ReadAsync(ct)) there.Who.Add((reader.GetString(0), reader.GetGuid(1)));
+        await reader.NextResultAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            there.Persons.Add(reader.GetGuid(0));
+            if (!reader.IsDBNull(1)) there.Accounts.Add((reader.GetGuid(0), reader.GetGuid(1)));
+        }
+        return there;
+    }
+
+    /// <summary>Every role and every personal link the group is open for now, whether it leads or takes part.</summary>
+    internal static async Task<HashSet<Guid>> InsideAsync(SqlConnection connection, SqlTransaction tx, Guid group, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(Walk(await NamedAsync(connection, tx, group, ct), out var named) + $"""
+            SELECT id FROM #free UNION SELECT id FROM #part
+            UNION
+            SELECT s.id FROM app.access s
+             WHERE {Audience.LiveSeat("s")}
+               AND (s.id IN ({Places}) OR EXISTS (SELECT 1 FROM app.access_role ar JOIN #free f ON f.id = ar.role_id WHERE ar.access_id = s.id AND {Stands}));
+            DROP TABLE #part; DROP TABLE #free;
+            """, connection, tx);
+        Bind(cmd, group, named);
+        var inside = new HashSet<Guid>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) inside.Add(reader.GetGuid(0));
+        return inside;
     }
 }

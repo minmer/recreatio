@@ -347,6 +347,8 @@ public static partial class Area
 
         try
         {
+            /* 0170 — entries can end with this: the lock of the entrances comes before the row of the group, as everywhere. */
+            await EntryGate.LockAsync(connection, tx, ct);
             /*
              * WER HIER NOCH FÜHRT — in derselben Transaktion, hinter der Sperre der Bereichszeile: zwei Führende,
              * die einander zugleich hinausnehmen, zählen nacheinander, und der zweite sieht, dass er der letzte ist.
