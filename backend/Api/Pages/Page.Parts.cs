@@ -499,7 +499,7 @@ public static partial class Page
          */
         PageFiles.ForgetShown();
         var fileKeys = sealedPage ? null : await PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(slugId),
-            new PageFiles.Reader(PageFiles.ReaderKind.Account, who.Value.AccountId), [], ctx.RequestAborted, allOf: slugId, opened: slugId);
+            new PageFiles.Reader(PageFiles.ReaderKind.Account, who.Value.AccountId), [], ctx.RequestAborted, allOf: slugId, opened: slugId, editable: true);
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, parts = parts.Count, mark, fileKeys });
 
         }

@@ -270,7 +270,7 @@ public static class PageImage
     private static Task<Dictionary<string, string>?> KeysForWriterAsync(
         HttpContext ctx, SqlConnection connection, IConfiguration config, (Guid SlugId, Guid Role, Guid Account) writer) =>
         PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(writer.SlugId),
-            new PageFiles.Reader(PageFiles.ReaderKind.Account, writer.Account), [], ctx.RequestAborted, allOf: writer.SlugId, opened: writer.SlugId);
+            new PageFiles.Reader(PageFiles.ReaderKind.Account, writer.Account), [], ctx.RequestAborted, allOf: writer.SlugId, opened: writer.SlugId, editable: true);
 
     private static async Task UploadAsync(HttpContext ctx, Db db, IConfiguration config, string? path, string? name, string? @sealed,
         [Microsoft.AspNetCore.Mvc.FromQuery(Name = "id")] string? fileId)

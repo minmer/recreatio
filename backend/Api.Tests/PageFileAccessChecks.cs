@@ -850,6 +850,51 @@ internal static partial class PageFileAccessChecks
             await StatusAsync(shown);
             Console.WriteLine($"PageFileAccessChecks: … and the next one {watch.ElapsedMilliseconds} ms.");
 
+            /* Personal links that open the page through a role: one, and then 300 with very many ways to that role (4 storeys of 7, each held by all of the next). */
+            var (tower, top) = (await PageAsync("mtower", owners, area), await RoleAsync("group"));
+            await MayAsync(top, area, "read");
+            var climber = await AccountAsync("climber");
+            var ledByClimber = await RoleAsync("group");
+            await HoldsAsync(climber.Person, ledByClimber);
+            var (byClimber, high) = (await PageAsync("mclimb", ledByClimber, null), await FileOfAsync(tower.Id));
+            await ShowsAsync(byClimber.Id, high);
+            var (aside, onlyLink, below) = (await AreaAsync("mtowerelse"), Guid.NewGuid(), await RoleAsync("group"));
+            await HoldsAsync(below, top);
+            await ExecAsync("""
+                INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, epoch, created_at, seat_key_for_area) VALUES (@id, @a, @t, @b, 1, @now, @b);
+                INSERT INTO app.access_role (access_id, role_id, granted_at) VALUES (@id, @r, @now);
+                INSERT INTO app.access_holder (access_id, role_id, since) VALUES (@id, @p, @now);
+                """, ("@id", onlyLink), ("@a", aside), ("@t", RandomNumberGenerator.GetBytes(32)), ("@b", Blob), ("@now", now), ("@r", below), ("@p", climber.Person));
+            PageFiles.Forget();
+            check(await StatusAsync(high) == 200, "whoever leads a public page opens the page of the picture through the role of their personal link: everybody gets it");
+            await ExecAsync("DELETE FROM app.access_holder WHERE access_id = @id; DELETE FROM app.access_role WHERE access_id = @id;", ("@id", onlyLink));
+            PageFiles.Forget();
+            check(await StatusAsync(high) == 404, "… without that link: nobody");
+            await ExecAsync("""
+                CREATE TABLE #g (i int NOT NULL PRIMARY KEY, id uniqueidentifier NOT NULL);
+                INSERT INTO #g SELECT TOP 28 ROW_NUMBER() OVER (ORDER BY object_id) - 1, NEWID() FROM sys.all_objects;
+                INSERT INTO app.role (id, kind, wrap_public_key, sign_public_key, created_at, display_name_sealed, sign_private_sealed, wrap_private_sealed) SELECT id, N'group', @b, @b, @now, @b, @b, @b FROM #g;
+                INSERT INTO app.role_edge (id, from_role_id, to_role_id, signer_role_id, signature, created_at, edge_kind)
+                SELECT NEWID(), g.id, h.id, g.id, @b, @now, N'holds' FROM #g g JOIN #g h ON h.i / 7 = g.i / 7 + 1
+                UNION ALL SELECT NEWID(), g.id, @top, g.id, @b, @now, N'holds' FROM #g g WHERE g.i / 7 = 3;
+                CREATE TABLE #l (i int NOT NULL PRIMARY KEY, id uniqueidentifier NOT NULL);
+                INSERT INTO #l SELECT TOP 300 ROW_NUMBER() OVER (ORDER BY object_id) - 1, NEWID() FROM sys.all_objects;
+                INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, epoch, created_at, seat_key_for_area) SELECT id, @else, HASHBYTES('SHA2_256', CAST(id AS binary(16))), @b, 1, @now, @b FROM #l;
+                INSERT INTO app.access_role (access_id, role_id, granted_at) SELECT l.id, g.id, @now FROM #l l JOIN #g g ON g.i = l.i % 7;
+                INSERT INTO app.access_holder (access_id, role_id, since) SELECT id, @person, @now FROM #l WHERE i = 299;
+                """, ("@b", Blob), ("@now", now), ("@top", top), ("@else", aside), ("@person", climber.Person));
+            var asking = typeof(PageFiles).GetNestedType("Vouching", System.Reflection.BindingFlags.NonPublic)!;
+            var openers = asking.GetMethod("OpenersAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            await using (var own = new SqlConnection(connectionString))
+            {
+                await own.OpenAsync();
+                watch.Restart();
+                var may = await (Task<HashSet<Guid>>)openers.Invoke(Activator.CreateInstance(asking, own, CancellationToken.None), [tower.Id])!;
+                check(may.SetEquals([last.Account, climber.Account]), $"who can open a page, with 300 personal links under four storeys of roles: exactly these two ({may.Count})");
+            }
+            Console.WriteLine($"PageFileAccessChecks: 300 personal links under four storeys of roles: {watch.ElapsedMilliseconds} ms (way by way it takes longer than the time limit of the database).");
+            await ExecAsync("DELETE x FROM app.access_role x JOIN app.access a ON a.id = x.access_id WHERE a.area_id = @else;", ("@else", aside));
+
             static string? Script(string? from)
             {
                 for (; from is not null; from = Path.GetDirectoryName(from))

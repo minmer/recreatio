@@ -60,6 +60,8 @@ internal static partial class PageFileAccessChecks
             Console.WriteLine($"PageFileAccessChecks: {(remembers ? "with" : "without")} migration 0170.");
             await SealedAsync(remembers);
             await LastPlaceAsync(remembers);
+            await MovedAsync(remembers);
+            await OutOfSightAsync();
             await KeysOfReadersAsync();
             await CostAsync();
         }
@@ -116,12 +118,15 @@ internal static partial class PageFileAccessChecks
             check(byMember.Page.Status == 200 && byMember.Envelope != remembers && byMember.Key != remembers && byMember.ByKey == wanted && byMember.BySession == wanted, "sealed page: who does not belong to the group gets neither the envelope, nor a key, nor the bytes of a file of its part");
             check(await SeesAsync(few, forFew) is { Envelope: true, Key: true, ByKey: 404 or 200, BySession: 200 }, "sealed page: the group gets all three");
             check(await StatusAsync(forFew, (await SeesAsync(few, forFew)).Page.Key(forFew), few) == 200, "… with the key and the session");
-            foreach (var one in new[] { forAll, behind, inMenu, loose })
-                check(await SeesAsync(member, one) is { Envelope: true, Key: true, ByKey: 200, BySession: 200 }, "sealed page: what stands for everybody, or nowhere, goes to whoever opens it");
-            check(await SeesAsync(leader, forFew) is { Envelope: true, Key: true, BySession: 200 }, "sealed page: whoever may change it sees all of it");
+            foreach (var one in new[] { forAll, behind, inMenu })
+                check(await SeesAsync(member, one) is { Envelope: true, Key: true, ByKey: 200, BySession: 200 }, "sealed page: what stands for everybody goes to whoever opens it");
+            var unused = await SeesAsync(member, loose);
+            check(unused.Page.Status == 200 && unused.Envelope != remembers && unused.Key != remembers, "sealed page that has told: a file that stands nowhere (not saved yet, or of a draft) is not listed for its readers, neither envelope nor key");
+            foreach (var one in new[] { forFew, loose })
+                check(await SeesAsync(leader, one) is { Envelope: true, Key: true, BySession: 200 }, "sealed page: whoever may change it sees all of it");
             var seat = await SeatAsync(all);
             var bySeat = await AskAsync($"/page/{page.Path}?keys=1&short=1&seats={seat.Token}");
-            check(bySeat.Key(forAll) is not null && (bySeat.Key(forFew) is null) == remembers && bySeat.Body.Contains(Ids.ToText(behind), StringComparison.Ordinal), "sealed page: a seat of the page the same");
+            check(bySeat.Key(forAll) is not null && (bySeat.Key(forFew) is null) == remembers && (bySeat.Key(loose) is null) == remembers && bySeat.Body.Contains(Ids.ToText(loose), StringComparison.Ordinal) != remembers && bySeat.Body.Contains(Ids.ToText(behind), StringComparison.Ordinal), "sealed page: a seat of the page the same");
 
             /* Saving the parts: by the present app, from the group to everybody and back; then by an older one, which tells nothing. */
             object[] Parts(Guid? audience) => [Input(open, Envelope(), layout: Envelope()), Input(closed, Envelope(), audience, Envelope())];
@@ -187,6 +192,104 @@ internal static partial class PageFileAccessChecks
             check(await WhoAsync(common) == (200, 200, 200), "… and the one a part for all shows as well stays public");
         }
 
+        /// <summary>From one group to another on another page, whichever of the two pages is saved first; and what a new place does to the old one.</summary>
+        private async Task MovedAsync(bool remembers)
+        {
+            var (leader, first, second) = (await AccountAsync("leadsC"), await AccountAsync("firstC"), await AccountAsync("secondC"));
+            var group = await RoleAsync("group");
+            await HoldsAsync(leader.Person, group);
+            var (one, two, readers) = (await AreaAsync("mone"), await AreaAsync("mtwo"), await AreaAsync("mreaders"));
+            await MayAsync(first.Person, one, "read");
+            await MayAsync(second.Person, two, "read");
+            foreach (var area in new[] { one, two, readers }) await MayAsync(leader.Person, area, "admin");
+            var office = await OfficeAsync("moffice");
+            var (page, other, limited) = (await PageAsync("mpage", group, null), await PageAsync("mother", group, null), await PageAsync("mlimited", group, readers));
+            foreach (var at in new[] { page, other, limited }) await RespondsAsync(at.Id, office);
+            async Task<(int All, int First, int Second, int Editor)> WhoAsync(Guid file) => (await StatusAsync(file), await StatusAsync(file, null, first), await StatusAsync(file, null, second), await StatusAsync(file, null, leader));
+            async Task<int> LeftAsync(Guid file) => remembers ? (int)(await OneAsync("SELECT COUNT(*) FROM app.page_file_place WHERE file_id = @f AND place = N'gone';", ("@f", file)))! : 0;
+            async Task<bool> PutsAsync(string path, params object[] parts) => (await PutAsync(path, leader, parts)).Status == 200;
+
+            foreach (var newFirst in new[] { true, false })
+            {
+                var photo = await FileOfAsync(page.Id);
+                check(await PutsAsync(page.Path, Input(Guid.NewGuid(), Shot(photo), one)) && await WhoAsync(photo) == (404, 200, 404, 200), "in a part for the first group");
+                object there = Input(Guid.NewGuid(), Shot(photo), two);
+                check(newFirst ? await PutsAsync(other.Path, there) && await PutsAsync(page.Path) : await PutsAsync(page.Path) && await PutsAsync(other.Path, there), "moved to the second group on another page");
+                check(await WhoAsync(photo) == (404, 404, 200, 200), $"… the first group has it no more ({(newFirst ? "the new place first" : "the old place first")})");
+                check(await PutsAsync(other.Path) && await WhoAsync(photo) == (remembers ? (404, 404, 200, 200) : (200, 200, 200, 200)), "… taken out there, too: it stays with the second group only");
+            }
+
+            var kept = await FileOfAsync(page.Id);
+            check(await PutsAsync(page.Path, Input(Guid.NewGuid(), Shot(kept), one)) && await PutsAsync(page.Path) && await LeftAsync(kept) == (remembers ? 1 : 0), "its last place is noted");
+            check(await PutsAsync(limited.Path, Input(Guid.NewGuid(), Shot(kept))) && await LeftAsync(kept) == 0 && await WhoAsync(kept) == (200, 200, 200, 200), "newly placed for the readers of another page: the old place is forgotten, and it goes out as its own page does");
+            var stays = await FileOfAsync(page.Id);
+            check(await PutsAsync(page.Path, Input(Guid.NewGuid(), Shot(stays), one)) && await PutsAsync(limited.Path, Input(Guid.NewGuid(), Shot(stays))) && await PutsAsync(page.Path)
+                  && (await StatusAsync(stays), await StatusAsync(stays, null, first)) == (remembers ? (404, 200) : (200, 200)), "taken out while only a page with limited access still shows it: not for everybody because of that");
+        }
+
+        /// <summary>A file of a public page in a part for a group on another page, and that page, or the part, is out of sight for a while.</summary>
+        private async Task OutOfSightAsync()
+        {
+            var (leader, member, guest, stranger) = (await AccountAsync("leadsD"), await AccountAsync("readsD"), await AccountAsync("guestD"), await AccountAsync("otherD"));
+            var (group, theirs) = (await RoleAsync("group"), await RoleAsync("group"));
+            await HoldsAsync(leader.Person, group);
+            await HoldsAsync(stranger.Person, theirs);
+            var (area, readers) = (await AreaAsync("ogroup"), await AreaAsync("oreaders"));
+            await MayAsync(member.Person, area, "read");
+            await MayAsync(guest.Person, readers, "read");
+            var (page, other, limited, alien) = (await PageAsync("opage", group, null), await PageAsync("oother", group, null), await PageAsync("olimited", group, readers), await PageAsync("oalien", theirs, null));
+            await RespondsAsync(alien.Id, await OfficeAsync("ooffice"));
+            var (photo, both, open) = (await FileOfAsync(page.Id), await FileOfAsync(page.Id), await FileOfAsync(page.Id));
+            var part = Guid.NewGuid();
+            await ExecAsync("INSERT INTO app.slug_part (id, slug_id, kind, position, layout, config, created_at, audience_area_id) VALUES (@id, @s, N'text', 1, N'{}', @c, @now, @a);",
+                ("@id", part), ("@s", other.Id), ("@c", JsonSerializer.Serialize(new { items = new[] { photo, both, open }.Select((one) => new { url = $"page-image:{one}" }) })), ("@now", now), ("@a", area));
+            await PartAsync(limited.Id, both);
+            await PartAsync(page.Id, open);
+            PageFiles.Forget();
+            async Task<(int All, int Group, int Editor)> WhoAsync(Guid file) => (await StatusAsync(file), await StatusAsync(file, null, member), await StatusAsync(file, null, leader));
+            async Task<bool> NamesAsync() => (await PutAsync(alien.Path, stranger, Input(Guid.NewGuid(), Shot(both)))).Status == 200;
+            Guid[] pages = [page.Id, other.Id, limited.Id];
+            async Task InSightAsync(string when)
+            {
+                PageFiles.Forget();
+                check(await WhoAsync(photo) == (404, 200, 200) && await WhoAsync(both) == (404, 200, 200) && await StatusAsync(both, null, guest) == 200 && await WhoAsync(open) == (200, 200, 200), $"in a part for a group on another page, {when}: the group");
+                await ScriptAsync(pages, 2, 1, $", {when}");
+            }
+            await InSightAsync("in sight");
+
+            if (await OneAsync("SELECT COL_LENGTH(N'app.slug', N'deleted_at');") is not (null or DBNull))
+            {
+                await ExecAsync("UPDATE app.slug SET deleted_at = @now WHERE id = @id;", ("@now", now), ("@id", other.Id));
+                PageFiles.Forget();
+                check(await WhoAsync(photo) == (404, 404, 200) && await WhoAsync(both) == (404, 404, 200) && await StatusAsync(both, null, guest) == 200 && await StatusAsync(open) == 200, "… that page in the bin: not for everybody because of that");
+                check(!await NamesAsync(), "… and nobody else can name it now");
+                await ScriptAsync(pages, 2, 0, ", its page in the bin");
+                await ExecAsync("UPDATE app.slug SET deleted_at = NULL WHERE id = @id;", ("@id", other.Id));
+                await InSightAsync("back from the bin");
+            }
+            else Console.WriteLine("PageFileAccessChecks: without 0169 no page lies in the bin — skipped.");
+
+            var report = await BlockAsync("page", other.Id);
+            check(await WhoAsync(photo) == (404, 404, 200) && await WhoAsync(both) == (404, 404, 200) && await StatusAsync(both, null, guest) == 200, "… that page blocked after a report: not for everybody because of that");
+            check(!await NamesAsync(), "… and nobody else can name it now");
+            await ScriptAsync(pages, 2, 0, ", its page blocked");
+            await RestoreAsync(report);
+            await InSightAsync("no longer blocked");
+
+            report = await BlockAsync("part", part);
+            check((await StatusAsync(photo), await StatusAsync(photo, null, member)) is ( >= 400, >= 400), "… only the part blocked, and nothing else shows it: nobody");
+            check(await WhoAsync(both) == (404, 404, 200) && await StatusAsync(both, null, guest) == 200 && await StatusAsync(open) == 200, "… what a page with limited access shows as well: its readers, not everybody");
+            check(!await NamesAsync(), "… and nobody else can name it now");
+            await ScriptAsync(pages, 1, 0, ", the part blocked");
+            await RestoreAsync(report);
+            await InSightAsync("the part back");
+        }
+
+        private sealed class MovedClock(DateTimeOffset at) : TimeProvider
+        {
+            public override DateTimeOffset GetUtcNow() => at;
+        }
+
         private async Task KeysOfReadersAsync()
         {
             var (leader, member, other) = (await AccountAsync("leadsA"), await AccountAsync("readsA"), await AccountAsync("otherA"));
@@ -227,6 +330,19 @@ internal static partial class PageFileAccessChecks
             var held = await OutsideAsync(paper, member);
             var older = await AskAsync(Asks(""), member);
             check(await StatusAsync(paper, older.Key(paper)) == 200 && await StatusAsync(photo, older.Key(photo)) == 404, "an older app opens a document with the address it has; a picture it asks for with its session");
+            /* The day from which on an older app gets the keys of a present one. */
+            try
+            {
+                foreach (var (at, ends) in new[] { (PageFiles.OlderUntil.AddMinutes(-1), false), (PageFiles.OlderUntil, true) })
+                {
+                    PageFiles.Clock = new MovedClock(at);
+                    var (laterSeat, laterMember) = ((await AskAsync(Asks($"&seats={seat.Token}"))).Key(photo), (await AskAsync(Asks(""), member)).Key(paper));
+                    check(laterSeat is ['s', ..] == ends && await StatusAsync(photo, laterSeat) == 200, $"an older app, {(ends ? "from April 2027 on: the short key" : "a minute before: the long one")}");
+                    check(await StatusAsync(paper, laterMember) == (ends ? 404 : 200) && await StatusAsync(paper, laterMember, member) == 200, $"… and its address of a document {(ends ? "needs the session, too" : "counts alone")}");
+                }
+            }
+            finally { PageFiles.Clock = TimeProvider.System; }
+
             await RemovedAsync(member.Person, area);
             PageFiles.Forget();
             check(await StatusAsync(paper, held) == 404 && await StatusAsync(paper, older.Key(paper)) == 404 && await StatusAsync(photo, mine.Key(photo), member) == 404, "former member: none of these addresses opens any more");

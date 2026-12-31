@@ -98,10 +98,20 @@ internal static partial class PageFiles
 
     /// <summary>
     /// For somebody without an account (a seat, a link) the address of a file that only a part for a group shows holds one to two hours; the open
-    /// page asks for new ones (<c>pages/fileKeys.ts</c>). Only for a browser that says it does (<c>short=1</c>): an older app counts with
-    /// <see cref="Window"/> and would go on using an address that is over.
+    /// page asks for new ones (<c>pages/fileKeys.ts</c>). For a browser that says it does (<c>short=1</c>), and from <see cref="OlderUntil"/> on for
+    /// every one: until then an older app counts with <see cref="Window"/> and would go on using an address that is over.
     /// </summary>
     internal static readonly TimeSpan ShortWindow = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Until this day a browser that does not say <c>short=1</c> gets the long key, and an older app the one that counts alone for a document. By
+    /// then the installed apps should have renewed themselves. From then on everybody gets the short one; an app that is still older must load its page
+    /// again after an hour or two to see such a picture.
+    /// </summary>
+    internal static readonly DateTimeOffset OlderUntil = new(2027, 4, 1, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The clock by which keys are made and read; the checks move it.</summary>
+    internal static TimeProvider Clock { get; set; } = TimeProvider.System;
 
     /// <summary>For a document that another program opens (<see cref="OutsideAsync"/>): five to ten minutes.</summary>
     internal static readonly TimeSpan OutsideWindow = TimeSpan.FromMinutes(5);
@@ -491,7 +501,10 @@ internal static partial class PageFiles
         return false;
     }
 
-    /// <summary>A file whose last place was a part for a group: does this account belong to it, or may it change the page where that part stood?</summary>
+    /// <summary>
+    /// A file whose last place was a part for a group: does this account belong to it, or may it change the page where that part stood? Only asked
+    /// as long as no other part for a group names the file: moved to another group, it is that group's, whichever of the two was changed first.
+    /// </summary>
     private static async Task<bool> LeftToAsync(SqlConnection connection, Front home, Guid file, Reader me, CancellationToken ct) =>
         home.Left.TryGetValue(file, out var at)
         && ((await ReadsSomeAsync(connection, at.Select((one) => one.Area), me.Id, ct)).Count > 0 || (await ChangesSomeAsync(connection, at.Select((one) => one.Page), me.Id, ct)).Count > 0);
@@ -629,7 +642,7 @@ internal static partial class PageFiles
 
         /// <summary>The accounts that hold this role, however many.</summary>
         private async Task<HashSet<Guid>> HoldersAsync(Guid role) =>
-            holders.TryGetValue(role, out var known) ? known : holders[role] = await AccountsAsync("SELECT @leader", role, null, false);
+            holders.TryGetValue(role, out var known) ? known : holders[role] = await AccountsAsync(role, null);
 
         /// <summary>The accounts that hold something that opens this page: its leading role, a certificate for one of its areas, a link.</summary>
         private async Task<HashSet<Guid>> OpenersAsync(Guid page)
@@ -639,40 +652,65 @@ internal static partial class PageFiles
             if (await Takedowns.IsReportedPageAsync(connection, page, ct)) return openers[page] = [];
             /* The page „po wydarzeniu" before the end: only for who may change it. */
             var leadersOnly = await Profiles.OfAfterPageAsync(connection, page, ct) is { } before && !before.Ended(DateTimeOffset.UtcNow);
-            return openers[page] = await AccountsAsync("""
-                SELECT @leader
-                UNION SELECT c.subject_role_id FROM app.certificate c JOIN app.slug_area w ON w.area_id = c.scope_id AND w.slug_id = @page
-                       WHERE @all = 1 AND c.scope_kind = N'area' AND c.revoked_at IS NULL AND c.expires_at > @now
-                         AND c.capability IN (N'read', N'write', N'admin')
-                UNION SELECT h.role_id FROM app.access_holder h JOIN app.access a ON a.id = h.access_id
-                       WHERE @all = 1 AND h.until IS NULL AND a.revoked_at IS NULL AND a.status = N'active'
-                         AND (EXISTS (SELECT 1 FROM app.access_slug g WHERE g.access_id = a.id AND g.slug_id = @page)
-                              OR a.area_id IN (SELECT w.area_id FROM app.slug_area w WHERE w.slug_id = @page)
-                              OR EXISTS (SELECT 1 FROM app.access_role_area rx JOIN app.slug_area w ON w.area_id = rx.area_id
-                                          WHERE rx.access_id = a.id AND w.slug_id = @page))
-                """, await LeaderAsync(page), page, !leadersOnly);
+            return openers[page] = await AccountsAsync(await LeaderAsync(page), leadersOnly ? null : page);
         }
 
-        private async Task<HashSet<Guid>> AccountsAsync(string start, Guid? leader, Guid? page, bool all)
+        /// <summary>
+        /// The accounts that hold <paramref name="leader"/> or something else that opens <paramref name="page"/>. In sets, one storey of roles
+        /// after the other and no role twice, so it stays quick however many roles, ways between them and personal links there are. What a personal
+        /// link opens by its roles goes by the rule of the view <c>app.access_role_area</c>, asked from the areas of the page upwards; the view
+        /// itself walks through every link there is.
+        /// </summary>
+        private async Task<HashSet<Guid>> AccountsAsync(Guid? leader, Guid? page)
         {
+            static string Upwards(string table, string live) => $"""
+                WHILE 1 = 1
+                BEGIN
+                    INSERT INTO {table} (id)
+                    SELECT DISTINCT e.from_role_id
+                      FROM {table} u
+                      JOIN app.role_edge e ON e.to_role_id = u.id AND e.edge_kind = N'holds' AND {live}
+                      JOIN app.role r      ON r.id = e.from_role_id AND r.revoked_at IS NULL
+                     WHERE NOT EXISTS (SELECT 1 FROM {table} h WHERE h.id = e.from_role_id);
+                    IF @@ROWCOUNT = 0 BREAK;
+                END;
+                """;
             var found = new HashSet<Guid>();
             await using var cmd = new SqlCommand($"""
-                DECLARE @up TABLE (id uniqueidentifier NOT NULL PRIMARY KEY);
-                WITH up (id, depth) AS (
-                    SELECT r.id, 0 FROM app.role r WHERE r.revoked_at IS NULL AND r.id IN ({start})
-                    UNION ALL
-                    SELECT e.from_role_id, u.depth + 1
-                    FROM up u
-                    JOIN app.role_edge e ON e.to_role_id = u.id AND {RoleEdges.Live("e")} AND e.edge_kind = N'holds'
-                    JOIN app.role r      ON r.id = e.from_role_id AND r.revoked_at IS NULL
-                    WHERE u.depth < {RoleGraph.MaxDepth}
-                )
-                INSERT INTO @up SELECT DISTINCT id FROM up OPTION (MAXRECURSION {RoleGraph.MaxDepth + 1});
-                SELECT a.id FROM app.account a JOIN @up u ON u.id = a.person_role_id WHERE a.disabled_at IS NULL;
+                SET NOCOUNT ON;
+                CREATE TABLE #up (id uniqueidentifier NOT NULL PRIMARY KEY);
+                INSERT INTO #up (id) SELECT r.id FROM app.role r WHERE r.id = @leader AND r.revoked_at IS NULL;
+                {(page is null ? "" : $"""
+                CREATE TABLE #reads (id uniqueidentifier NOT NULL PRIMARY KEY);
+                CREATE TABLE #link (id uniqueidentifier NOT NULL PRIMARY KEY);
+                INSERT INTO #reads (id)
+                SELECT DISTINCT c.subject_role_id
+                  FROM app.slug_area w
+                  JOIN app.certificate c ON c.scope_kind = N'area' AND c.scope_id = w.area_id AND c.capability IN (N'read', N'write', N'admin')
+                   AND c.revoked_at IS NULL AND c.expires_at > @now
+                  JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
+                 WHERE w.slug_id = @page;
+                INSERT INTO #up (id) SELECT id FROM #reads WHERE id NOT IN (SELECT id FROM #up);
+                {Upwards("#reads", "e.revoked_at IS NULL")}
+                INSERT INTO #link (id)
+                SELECT g.access_id FROM app.access_slug g WHERE g.slug_id = @page
+                UNION SELECT a.id FROM app.slug_area w JOIN app.access a ON a.area_id = w.area_id WHERE w.slug_id = @page
+                UNION SELECT x.access_id FROM #reads u JOIN app.access_role x ON x.role_id = u.id
+                       WHERE x.module_id IS NULL
+                          OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = x.access_id AND g.part_id = x.module_id AND g.withdrawn_at IS NULL AND g.is_hidden = 0);
+                INSERT INTO #up (id)
+                SELECT DISTINCT r.id
+                  FROM #link l
+                  JOIN app.access a        ON a.id = l.id AND a.revoked_at IS NULL AND a.status = N'active'
+                  JOIN app.access_holder h ON h.access_id = a.id AND h.until IS NULL
+                  JOIN app.role r          ON r.id = h.role_id AND r.revoked_at IS NULL
+                 WHERE r.id NOT IN (SELECT id FROM #up);
+                """)}
+                {Upwards("#up", RoleEdges.Live("e"))}
+                SELECT a.id FROM app.account a JOIN #up u ON u.id = a.person_role_id WHERE a.disabled_at IS NULL;
                 """, connection);
             cmd.Parameters.Add("@leader", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)leader ?? DBNull.Value;
             cmd.Parameters.Add("@page", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)page ?? DBNull.Value;
-            cmd.Parameters.AddWithValue("@all", all ? 1 : 0);
             cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct)) found.Add(reader.GetGuid(0));
@@ -767,10 +805,12 @@ internal static partial class PageFiles
     /// <summary>
     /// For files that their own page does not give to everybody — it has limited access, or does not show them to all. <c>Public</c>: those that a
     /// public page, its menu or a public card shows. <c>Places</c>: where else each is shown: parts for a group, pages with limited access, cards.
+    /// <c>OutOfSight</c>: those in a part for a group that shows them to nobody now, because the part or its page is blocked or in the bin. That is
+    /// no place, but the file stays one for a group: it does not go to everybody because its part is gone for a while.
     /// </summary>
-    internal sealed record Showing(HashSet<Guid> Public, Dictionary<Guid, HashSet<At>> Places)
+    internal sealed record Showing(HashSet<Guid> Public, Dictionary<Guid, HashSet<At>> Places, HashSet<Guid> OutOfSight)
     {
-        public bool InGroupPart(Guid file) => Places.TryGetValue(file, out var at) && at.Any((one) => one.Place.Kind == PlaceKind.Part);
+        public bool InGroupPart(Guid file) => OutOfSight.Contains(file) || (Places.TryGetValue(file, out var at) && at.Any((one) => one.Place.Kind == PlaceKind.Part));
     }
 
     internal static readonly Look<Showing> Elsewhere = new(LookAsync);
@@ -811,7 +851,7 @@ internal static partial class PageFiles
 
     internal static async Task<Showing> LookAsync(SqlConnection connection, CancellationToken ct)
     {
-        var (open, places) = (new HashSet<Guid>(), new Dictionary<Guid, HashSet<At>>());
+        var (open, places, hidden) = (new HashSet<Guid>(), new Dictionary<Guid, HashSet<At>>(), new HashSet<Guid>());
         await PlacesReadyAsync(connection, ct);
 
         /* The files, the pages they belong to, and what those pages show to everybody they open for (as in FrontAsync, all at once). */
@@ -828,12 +868,12 @@ internal static partial class PageFiles
             await reader.NextResultAsync(ct);
             while (await reader.ReadAsync(ct)) home[reader.GetGuid(0)] = reader.GetGuid(1);
         }
-        if (home.Count == 0) return new Showing(open, places);
+        if (home.Count == 0) return new Showing(open, places, hidden);
 
         var texts = new List<(Guid Page, Guid? Area, Guid? Part, bool Limited, bool GoesOut, HashSet<Guid> Named, HashSet<Guid> Linked)>();
         await using (var cmd = new SqlCommand($"""
-            SELECT y.slug_id, y.t, y.aud, y.part, CASE WHEN {Limited("y.slug_id")} THEN 1 ELSE 0 END, CASE WHEN {Takedowns.Exists("page", "y.slug_id")} THEN 1 ELSE 0 END
-            FROM ({Texts("x.blocked = 0 AND x.t LIKE N'%page-image_%'")}) y;
+            SELECT y.slug_id, y.t, y.aud, y.part, CASE WHEN {Limited("y.slug_id")} THEN 1 ELSE 0 END, CASE WHEN y.blocked = 1 OR {Takedowns.Exists("page", "y.slug_id")} THEN 1 ELSE 0 END
+            FROM ({Texts("(x.blocked = 0 OR x.aud IS NOT NULL) AND x.t LIKE N'%page-image_%'")}) y;
             """, connection))
         {
             await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -854,6 +894,7 @@ internal static partial class PageFiles
         }
 
         var shown = new HashSet<(Place Place, Guid File)>();
+        foreach (var one in texts.Where((one) => !one.GoesOut && one.Area is not null)) hidden.UnionWith(one.Linked.Where((file) => home.ContainsKey(file) && !Wide(file)));
         foreach (var one in texts.Where((one) => one.GoesOut))
             /* An address copied into a text counts for files of public pages only; one of a page with limited access never opened by itself. */
             foreach (var file in one.Linked)
@@ -893,7 +934,7 @@ internal static partial class PageFiles
             var asked = pair.Where((one) => !open.Contains(one.File)).Select((one) => one.File).ToList();
             if (asked.Count > 0 && await vouching.ForAsync(pair.Key.Place, pair.Key.Home)) open.UnionWith(asked);
         }
-        return new Showing(open, places);
+        return new Showing(open, places, hidden);
     }
 
     /// <summary>Does only a part for a group show this file, or was it the last to show it? Asked about all pages only if its own page (<paramref name="front"/>) says nothing about it.</summary>
@@ -904,12 +945,13 @@ internal static partial class PageFiles
 
     /// <summary>
     /// The keys for these files, for a reader who has just been let in at this place; <paramref name="allOf"/>: also for all files of this
-    /// page (a sealed page may not have told the service which ones it shows). <paramref name="opened"/>: the caller has just decided that the
+    /// page (a sealed page may not have told the service which ones it shows) — of one that has told, a file that stands nowhere (uploaded and not
+    /// saved yet, or of a draft) only for whoever may change it (<paramref name="editable"/>). <paramref name="opened"/>: the caller has just decided that the
     /// place opens, as this page. What a public page shows to everybody needs no key and is not in it. A file that a group part shows gets one
     /// here only for whoever may change the page; the group gets it with the part (<see cref="PartKeysAsync"/>).
     /// </summary>
     internal static async Task<Dictionary<string, string>?> KeysAsync(
-        SqlConnection connection, IConfiguration config, Place place, Reader reader, IReadOnlyCollection<Guid> files, CancellationToken ct, Guid? allOf = null, Guid? opened = null, string? text = null)
+        SqlConnection connection, IConfiguration config, Place place, Reader reader, IReadOnlyCollection<Guid> files, CancellationToken ct, Guid? allOf = null, Guid? opened = null, string? text = null, bool editable = false)
     {
         var (until, since) = (Later, Volatile.Read(ref round));
         var rows = await HomesAsync(connection, files.Union(LinkedIn(text)), allOf, ct);
@@ -917,14 +959,16 @@ internal static partial class PageFiles
         var found = new List<(Guid File, Guid Home, bool Narrow)>();
         foreach (var (file, home, limited, _) in rows)
         {
-            var narrow = (await FrontAsync(connection, home)).Narrow(file);
+            var front = await FrontAsync(connection, home);
+            var narrow = front.Narrow(file);
+            if (!narrow && !editable && !front.Has(file) && !named.Contains(file)) continue;
             if (narrow || (limited && (home == allOf || named.Contains(file)))) found.Add((file, home, narrow));
         }
         if (found.Count == 0) return null;
 
         if (opened is { } slug && place.Kind == PlaceKind.Page) Keep(PageOpen, (place.Id, reader), slug, until, since);
         if (await OpensAsync(connection, place, reader, ct) is not { } from) return null;
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock.GetUtcNow();
         var keys = new Dictionary<string, string>();
         foreach (var (file, home, narrow) in found)
             if (narrow ? await ShowsToAsync(connection, place, reader, file, home, ct) : await VouchedAsync(connection, from, home, ct))
@@ -960,7 +1004,8 @@ internal static partial class PageFiles
         }
 
         var rows = (await HomesAsync(connection, said.SelectMany((one) => front.Parts[one.Part].Files).Distinct(), null, ct)).ToDictionary((one) => one.File);
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock.GetUtcNow();
+        renews |= now >= OlderUntil;
         foreach (var one in said)
         {
             var place = Place.Part(one.Part);
@@ -981,7 +1026,8 @@ internal static partial class PageFiles
                 var bearer = one.Member.Kind != ReaderKind.Account && place.Through is not { Kind: ReaderKind.Account };
                 /*
                  * An older app opens a document in another program with the very address it has, and that program has no session: there the address
-                 * goes on counting alone (a sealed file the app fetches and opens itself). A present one asks for a key of a few minutes when the document is opened (OutsideAsync).
+                 * goes on counting alone (a sealed file the app fetches and opens itself), until
+                 * OlderUntil. A present one asks for a key of a few minutes when the document is opened (OutsideAsync).
                  */
                 var free = narrow && !bearer && !renews && !PageImage.IsImage(row.Type) && !PageImage.IsMedia(row.Type) && row.Type != PageImage.SealedType;
                 (have ??= [])[Ids.ToText(file)] = Sign(config, file, place, one.Member, now, narrow && bearer && renews ? Short : Usual, free);
@@ -1059,7 +1105,7 @@ internal static partial class PageFiles
             return account;
         }
 
-        if (Read(config, file, ctx.Request.Query[QueryName].ToString(), DateTimeOffset.UtcNow) is { } said)
+        if (Read(config, file, ctx.Request.Query[QueryName].ToString(), Clock.GetUtcNow()) is { } said)
         {
             var counts = true;
             if (narrow && !said.Free)
@@ -1103,7 +1149,7 @@ internal static partial class PageFiles
         else
         {
             if (await ShowsToAsync(connection, Place.Page(home), me, file, home, ct)
-                || await LeftToAsync(connection, await FrontAsync(connection, home), file, me, ct)
+                || (!elsewhere.InGroupPart(file) && await LeftToAsync(connection, await FrontAsync(connection, home), file, me, ct))
                 || await SomeShowsToAsync(connection, elsewhere.Places.GetValueOrDefault(file) ?? [], me, file, home, ct)) return true;
         }
         /* 0169 — a file that was kept when its page went: whoever led the page goes on seeing it, e.g. in the editor of the module. */
@@ -1130,7 +1176,7 @@ internal static partial class PageFiles
                 var me = new Reader(ReaderKind.Account, who.AccountId);
                 if (await GivenToAsync(connection, config, elsewhere, me, id, row.Home, narrow, ct))
                 {
-                    await ctx.Response.WriteAsJsonAsync(new { key = Sign(config, id, Place.Page(row.Home), me, DateTimeOffset.UtcNow, Outside, free: true) });
+                    await ctx.Response.WriteAsJsonAsync(new { key = Sign(config, id, Place.Page(row.Home), me, Clock.GetUtcNow(), Outside, free: true) });
                     return;
                 }
             }
@@ -1149,7 +1195,7 @@ internal static partial class PageFiles
         var account = (await Auth.WhoAsync(ctx, db))?.AccountId;
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (account is { } me && (await ReadsSomeAsync(connection, areas, me, ctx.RequestAborted)).Count > 0) return true;
-        if (Read(config, file, ctx.Request.Query[QueryName].ToString(), DateTimeOffset.UtcNow) is { Reader.Kind: not ReaderKind.Account } said)
+        if (Read(config, file, ctx.Request.Query[QueryName].ToString(), Clock.GetUtcNow()) is { Reader.Kind: not ReaderKind.Account } said)
             foreach (var area in areas)
                 if (await ReadsAsync(connection, area, said.Reader, ctx.RequestAborted)) return true;
         return false;
@@ -1205,20 +1251,20 @@ internal static partial class PageFiles
 
         foreach (var (file, home) in narrow)
             if (!await ShowsToAsync(connection, Place.Page(home), me, file, home, ct)
-                && !await LeftToAsync(connection, await FrontAsync(connection, home), file, me, ct)
+                && (elsewhere.ContainsKey(file) || !await LeftToAsync(connection, await FrontAsync(connection, home), file, me, ct))
                 && !await SomeShowsToAsync(connection, elsewhere.GetValueOrDefault(file) ?? [], me, file, home, ct)) return refusal;
         foreach (var home in homes)
             if (await Page.OpensAsync(connection, home, me, ct) is null && !await LedKeptAsync(connection, home, account, ct)) return refusal;
         return null;
     }
 
-    /// <summary>The parts for groups, on whatever page, that show one of these files. One look over all pages, and only when somebody newly names such a file.</summary>
+    /// <summary>The parts for groups, on whatever page, that name one of these files; whether a part shows it to somebody now is asked afterwards. One look over all pages, and only when somebody newly names such a file.</summary>
     private static async Task<Dictionary<Guid, HashSet<At>>> InGroupPartsAsync(SqlConnection connection, IReadOnlyCollection<Guid> files, CancellationToken ct)
     {
         var found = new Dictionary<Guid, HashSet<At>>();
         if (files.Count == 0) return found;
         var wanted = files.ToHashSet();
-        await using var cmd = new SqlCommand(Texts("x.aud IS NOT NULL AND x.blocked = 0 AND x.t LIKE N'%page-image_%'") + ";", connection);
+        await using var cmd = new SqlCommand(Texts("x.aud IS NOT NULL AND x.t LIKE N'%page-image_%'") + ";", connection);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             foreach (var file in LinkedIn(reader.GetString(1)).Where(wanted.Contains))

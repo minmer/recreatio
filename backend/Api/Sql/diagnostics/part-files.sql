@@ -11,6 +11,8 @@
      2. files somebody sees today with their address and would no longer see: one row per place that shows them.
           seen_today_by   everybody: the page is public. whoever opens the page: it has limited access.
           place           group part:   the people of this group go on seeing it.
+                          hidden part:  a part for this group on a page in the bin, or the part or its page is blocked after a report. Nobody
+                                        sees it there now; the group does as soon as the page or the part is back.
                           last place:   it was taken out of its last part for this group (known from migration 0170 on); the group goes on
                                         seeing it.
                           limited page: whoever opens that page goes on seeing it there.
@@ -22,8 +24,8 @@
         go to everybody the page opens for, as today, until the page has been saved once by the new app: renew its key in the tree of
         addresses, or change something in its parts. An older app that saves the page later puts it back on this list.
 
-   Not looked at in 1 to 3: the pages of list 4, sealed pages without such a part that have told nothing, pages in the bin, and files that
-   are blocked after a report.
+   Not looked at in 1 to 3: files of the pages of list 4, of sealed pages without such a part that have told nothing, and of pages in the bin;
+   and files that are blocked after a report, themselves, with their page, or because only blocked parts show them.
 
    page-files.sql is the older question (pages with limited access) and stays beside it.
    Works on SQL Server 2012/2014, before and after migrations 0169 and 0170. Outside the embedded migration directory: it runs only when you
@@ -102,11 +104,18 @@ INTO #at FROM #found a JOIN #file f ON f.file_id = a.file_id
 GROUP BY a.file_id, a.slug_id, a.part_id, a.area_id, a.blocked;
 CREATE CLUSTERED INDEX ix_at ON #at (file_id, slug_id);
 
-/* `narrow`: its page does not show it to everybody it opens for, and a part for a group shows it, here or elsewhere, or was the last to. */
+/* What only blocked parts show goes to nobody, today and tomorrow. (Of a sealed page the service cannot say that.) */
+DELETE f FROM #file f
+WHERE EXISTS (SELECT 1 FROM #at a JOIN #page p ON p.id = a.slug_id WHERE a.file_id = f.file_id AND a.blocked = 1 AND a.named = 1 AND p.sealed = 0)
+  AND NOT EXISTS (SELECT 1 FROM #at a JOIN #page p ON p.id = a.slug_id WHERE a.file_id = f.file_id AND a.blocked = 0 AND a.named = 1 AND p.bin = 0 AND p.blocked = 0)
+  AND NOT EXISTS (SELECT 1 FROM app.area_profile c WHERE c.image_id = f.file_id
+                     AND NOT EXISTS (SELECT 1 FROM app.takedown d WHERE d.item_at IS NULL AND d.item_kind = N'event' AND d.item_id = c.area_id));
+
+/* `narrow`: its page does not show it to everybody it opens for, and a part for a group names it, here or elsewhere, or was the last to. Also
+   a part that shows it to nobody now (blocked, or its page in the bin): the file does not go to everybody because its part is gone for a while. */
 UPDATE f SET narrow = 1 FROM #file f
 WHERE NOT EXISTS (SELECT 1 FROM #at a WHERE a.file_id = f.file_id AND a.slug_id = f.home AND a.area_id IS NULL AND a.blocked = 0)
-  AND (EXISTS (SELECT 1 FROM #at a JOIN #page p ON p.id = a.slug_id
-                WHERE a.file_id = f.file_id AND a.area_id IS NOT NULL AND (a.slug_id = f.home OR (a.blocked = 0 AND p.blocked = 0)))
+  AND (EXISTS (SELECT 1 FROM #at a WHERE a.file_id = f.file_id AND a.area_id IS NOT NULL)
        OR EXISTS (SELECT 1 FROM #left l WHERE l.file_id = f.file_id));
 
 /* The public places that show them. `ok`: so everybody gets the file. A file of a public page: always. */
@@ -185,14 +194,14 @@ WHERE s.ok = 0
                    JOIN #hold b ON b.side = 2 AND b.thing = f.home AND b.role_id = a.role_id
                   WHERE a.side = 1 AND a.thing = s.place));
 
-/* The parts for one group that show them, on pages that are not in the bin. */
-SELECT DISTINCT a.file_id, a.slug_id, a.part_id, a.area_id INTO #group
-FROM #at a JOIN #page p ON p.id = a.slug_id WHERE a.area_id IS NOT NULL AND a.blocked = 0 AND p.bin = 0;
+/* The parts for one group that show them. `hidden`: to nobody now. */
+SELECT a.file_id, a.slug_id, a.part_id, a.area_id, MAX(CASE WHEN a.blocked = 1 OR p.bin = 1 OR p.blocked = 1 THEN 1 ELSE 0 END) AS hidden INTO #group
+FROM #at a JOIN #page p ON p.id = a.slug_id WHERE a.area_id IS NOT NULL GROUP BY a.file_id, a.slug_id, a.part_id, a.area_id;
 
 /* A file is public when one public place gives it to everybody. */
 SELECT f.file_id, f.home, f.limited, f.narrow, CASE WHEN EXISTS (SELECT 1 FROM #shown s WHERE s.file_id = f.file_id AND s.ok = 1) THEN 1 ELSE 0 END AS open_,
        CASE WHEN EXISTS (SELECT 1 FROM #shown s WHERE s.file_id = f.file_id) THEN 1 ELSE 0 END AS in_public,
-       CASE WHEN EXISTS (SELECT 1 FROM #group g WHERE g.file_id = f.file_id) THEN 1 ELSE 0 END AS in_group
+       CASE WHEN EXISTS (SELECT 1 FROM #group g WHERE g.file_id = f.file_id AND g.hidden = 0) THEN 1 ELSE 0 END AS in_group
 INTO #end FROM #file f;
 
 /* Sealed pages with a part for one group that have not told. */
@@ -212,13 +221,14 @@ SELECT N'2. no longer' AS section, e.file_id, h.path AS file_belongs_to, CASE WH
        w.place, w.shown_on, w.part_kind, w.part_position, w.group_id, w.group_name
 FROM #end e JOIN #page h ON h.id = e.home
 OUTER APPLY (
-    SELECT N'group part' AS place, p.path AS shown_on, COALESCE(m.kind, sp.kind) AS part_kind, sp.position AS part_position, g.area_id AS group_id,
+    SELECT CASE WHEN g.hidden = 1 THEN N'hidden part' ELSE N'group part' END AS place, p.path AS shown_on, COALESCE(m.kind, sp.kind) AS part_kind, sp.position AS part_position, g.area_id AS group_id,
            CASE WHEN ar.personal_role_id IS NULL THEN ar.name ELSE N'(of one person)' END AS group_name
       FROM #group g JOIN #page p ON p.id = g.slug_id JOIN app.slug_part sp ON sp.id = g.part_id LEFT JOIN app.module m ON m.id = sp.module_id JOIN app.area ar ON ar.id = g.area_id
      WHERE g.file_id = e.file_id
     UNION ALL
     SELECT N'last place', p.path, NULL, NULL, l.area_id, CASE WHEN ar.personal_role_id IS NULL THEN ar.name ELSE N'(of one person)' END
-      FROM #left l LEFT JOIN #page p ON p.id = l.slug_id LEFT JOIN app.area ar ON ar.id = l.area_id WHERE l.file_id = e.file_id
+      FROM #left l LEFT JOIN #page p ON p.id = l.slug_id LEFT JOIN app.area ar ON ar.id = l.area_id
+     WHERE l.file_id = e.file_id AND NOT EXISTS (SELECT 1 FROM #group g WHERE g.file_id = e.file_id)
     UNION ALL
     SELECT DISTINCT N'limited page', p.path, NULL, NULL, NULL, NULL
       FROM #at a JOIN #page p ON p.id = a.slug_id
@@ -238,7 +248,7 @@ ORDER BY file_belongs_to, e.file_id, place, w.shown_on;
 SELECT N'3. stay public' AS section, e.file_id, h.path AS file_belongs_to, p.path AS part_on, COALESCE(m.kind, sp.kind) AS part_kind, sp.position AS part_position,
        g.area_id AS group_id, CASE WHEN ar.personal_role_id IS NULL THEN ar.name ELSE N'(of one person)' END AS group_name,
        s.kind AS public_place, COALESCE(sh.path, cm.path, N'(a card without a page)') AS public_on
-FROM #end e JOIN #page h ON h.id = e.home JOIN #group g ON g.file_id = e.file_id JOIN #page p ON p.id = g.slug_id
+FROM #end e JOIN #page h ON h.id = e.home JOIN #group g ON g.file_id = e.file_id AND g.hidden = 0 JOIN #page p ON p.id = g.slug_id
 JOIN app.slug_part sp ON sp.id = g.part_id LEFT JOIN app.module m ON m.id = sp.module_id JOIN app.area ar ON ar.id = g.area_id
 JOIN #shown s ON s.file_id = e.file_id AND s.ok = 1
 LEFT JOIN #page sh ON s.kind = N'page' AND sh.id = s.place

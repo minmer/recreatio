@@ -198,7 +198,7 @@ public static partial class Page
 
         /*
          * 2026-12-30 — THE KEYS FOR THE FILES this reader sees here (PageFiles.cs): the ones the page names (a sealed page may show the open
-         * menu of another one), and on a sealed page all of its own. What a public page shows to everybody needs none, so nothing is looked up
+         * menu of another one), and on a sealed page all of its own that stand on it. What a public page shows to everybody needs none, so nothing is looked up
          * for its visitors — except where a part only for the people of an area went out to them: its files go through that part.
          */
         var forAll = reads is null ? null : JsonSerializer.Serialize(new
@@ -207,19 +207,19 @@ public static partial class Page
             theme, logic, subject, menu = menu?.Items
         });
         var fileKeys = reads is not { } forWhom ? null : await PageFiles.KeysAsync(connection, config, PageFiles.Place.Page(askedId), forWhom,
-            PageFiles.IdsIn(forAll), ctx.RequestAborted, allOf: seal is null ? null : slugId, opened: slugId, text: forAll);
+            PageFiles.IdsIn(forAll), ctx.RequestAborted, allOf: seal is null ? null : slugId, opened: slugId, text: forAll, editable: editable);
         var forGroups = new List<PageFiles.GivenPart>();
         foreach (var part in rows)
             if (part.Audience is { } audience && (editable ? reads : readers.GetValueOrDefault(audience)) is { } member) forGroups.Add(new(part.Id, audience, member));
         fileKeys = await PageFiles.PartKeysAsync(connection, config, slugId, askedId, everybody: areas.Count == 0, reads, editable, forGroups, fileKeys, renews, ctx.RequestAborted);
 
-        /* 0155 — the envelopes of a sealed page's files; what only a part for a group shows goes out with that part, and so does its envelope. */
+        /* 0155 — the envelopes of a sealed page's files; what only a part for a group shows goes out with that part, and so does its envelope. One that stands nowhere (not saved yet, or of a draft) is listed for whoever may change the page. */
         List<(Guid Id, string Meta)>? envelopes = null;
         if (seal is not null)
         {
             var front = await PageFiles.FrontAsync(connection, slugId);
             envelopes = (await PageImage.SealedOfAsync(connection, slugId, ctx.RequestAborted))
-                .Where((one) => editable || !front.Narrow(one.Id) || fileKeys?.ContainsKey(Ids.ToText(one.Id)) == true).ToList();
+                .Where((one) => editable || front.Has(one.Id) || fileKeys?.ContainsKey(Ids.ToText(one.Id)) == true).ToList();
         }
 
         /* 0048 — die Karte der Seite: was wann zu sehen ist, und die Schritte. */

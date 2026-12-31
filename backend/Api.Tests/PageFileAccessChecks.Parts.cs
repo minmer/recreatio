@@ -266,7 +266,7 @@ internal static partial class PageFileAccessChecks
         }
 
         /// <summary><c>part-files.sql</c> and the service agree about every file of these pages.</summary>
-        private async Task ScriptAsync(IReadOnlyCollection<Guid> pages)
+        private async Task ScriptAsync(IReadOnlyCollection<Guid> pages, int atLeastHidden = 4, int atLeastOpen = 3, string when = "")
         {
             static string? Script(string? from)
             {
@@ -299,21 +299,27 @@ internal static partial class PageFileAccessChecks
             }
             PageFiles.Forget();
             foreach (var one in pages)
+            {
+                /* A page that is blocked, or in the bin, shows its parts to nobody. */
+                if (await OneAsync($"SELECT 1 WHERE {Takedowns.Exists("page", "@id")};", ("@id", one)) is not null) continue;
                 foreach (var part in (await PageFiles.FrontAsync(c, one)).Parts.Values.Where((one) => !one.Blocked)) inGroupPart.UnionWith(part.Files);
+            }
 
+            /* What only a blocked part shows nobody sees today either. */
+            var blocked = await PageFiles.OnlyInBlocked.GetAsync(app!.Services.GetRequiredService<Db>(), CancellationToken.None);
             var (wrong, hidden, open) = (new List<Guid>(), 0, 0);
             foreach (var file in files)
             {
                 var everybody = await StatusAsync(file) == 200;
                 var home = await PageFiles.FrontAsync(c, await HomeOfAsync(c, file));
-                var expected = !everybody && await PageFiles.NarrowAsync(app!.Services.GetRequiredService<Db>(), home, file, CancellationToken.None);
+                var expected = !everybody && !blocked.Contains(file) && await PageFiles.NarrowAsync(app!.Services.GetRequiredService<Db>(), home, file, CancellationToken.None);
                 if (gone.Contains(file) != expected || stay.Contains(file) != (everybody && inGroupPart.Contains(file))) wrong.Add(file);
                 if (expected) hidden++;
                 if (everybody && inGroupPart.Contains(file)) open++;
             }
-            check(wrong.Count == 0, $"part-files.sql: both lists agree with the service (not for {string.Join(", ", wrong)})");
-            check(hidden > 3 && open > 2, $"part-files.sql: there was something to compare ({files.Count} files, {hidden} no longer for everybody, {open} in a group part and public)");
-            Console.WriteLine($"PageFileAccessChecks: part-files.sql against the service: {files.Count} files, {hidden} no longer for all, {open} in a group part and public, {wrong.Count} differ.");
+            check(wrong.Count == 0, $"part-files.sql: both lists agree with the service{when} (not for {string.Join(", ", wrong)})");
+            check(hidden >= atLeastHidden && open >= atLeastOpen, $"part-files.sql: there was something to compare ({files.Count} files, {hidden} no longer for everybody, {open} in a group part and public)");
+            Console.WriteLine($"PageFileAccessChecks: part-files.sql against the service{when}: {files.Count} files, {hidden} no longer for all, {open} in a group part and public, {wrong.Count} differ.");
         }
 
         private static async Task<Guid> HomeOfAsync(SqlConnection c, Guid file)

@@ -288,7 +288,8 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   opens nothing by itself: each request asks `Page.OpensAsync`, the same three questions as the page, remembered for 30 seconds (each
   remembered answer is asked afresh, never made from another remembered one). *What only parts for a group show* (0133; `Front.Narrow`) does not go
   out with the page, public or not: the group gets it, and whoever may change the page. A public place that names it makes it public,
-  whoever leads that place; a file that stands nowhere goes out as its page does. `FrontAsync` reads for a whole page at once what stands
+  whoever leads that place; a file that stands nowhere goes out as its page does. One in such a part on a page in the bin, or blocked, goes to
+  nobody through it, and stays a file for a group (`Showing.OutOfSight`). `FrontAsync` reads for a whole page at once what stands
   where; `ShowsToAsync` answers for one file, place and reader; `PartKeysAsync` gives the keys of all such parts of a page in one go. What
   is remembered are only the simple answers per reader (`PageFiles.Places.cs`: the page opens, reads the area, may change the page), so many
   parts cost hardly more than one. *Where a file stands* (0170, `app.page_file_place`): a sealed page cannot be read, so the browser tells
@@ -297,7 +298,7 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   taken out of its last part for a group is remembered for this group: `StandingAsync` before and `RememberAsync` after a change, in the
   same transaction; whoever adds a way to change what a page shows puts them around it. Before 0170 has run both are left out. *Keys of
   such files*: that of an account counts only with its session; that of a seat or a link (`s…`) for one to two hours, if the browser says
-  `short=1`; one for a document the phone app opens in another program (`o…`, `GET /page-image/{id}/outside`) for five to ten minutes.
+  `short=1` (from `OlderUntil` on for every one); one for a document the phone app opens in another program (`o…`, `GET /page-image/{id}/outside`) for five to ten minutes.
   Each save that can change what a page shows calls `PageFiles.Forget()` or `ForgetShown()`, so it holds at once.
   Whoever is removed gets no new keys at once, and the old addresses end within those 30 seconds (the browser's own cache keeps a file for
   5 minutes). A key ends by itself after 12 to 24 hours and is the same within 12 hours. Without a key the session decides (an account that
