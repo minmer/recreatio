@@ -172,7 +172,7 @@ public static partial class Entry
     {
         var forms = new List<(Guid Form, Guid Area, Guid Role, bool Leads)>();
         var small = new List<(Guid Form, Guid Area, bool Used)>();
-        var links = new List<object>();
+        var old = new List<(Guid Id, Guid Role, string? Label)>();
         var lists = await Schema.VirtualAreasAsync(connection, ct);
         await using (var cmd = new SqlCommand($"""
             SET NOCOUNT ON;
@@ -192,7 +192,7 @@ public static partial class Entry
               FROM {(lists ? "app.module_role mr JOIN app.module m ON m.id = mr.module_id" : "(SELECT id AS module_id, member_role_id AS role_id FROM app.module WHERE member_role_id IS NOT NULL) mr JOIN app.module m ON m.id = mr.module_id")}
              WHERE m.closed_at IS NULL AND m.area_id IS NOT NULL
                AND (m.id = @asked OR EXISTS (SELECT 1 FROM {(lists ? "app.module_role x" : "(SELECT id AS module_id, member_role_id AS role_id FROM app.module) x")} JOIN #in i ON i.id = x.role_id WHERE x.module_id = m.id));
-            SELECT i.id, i.label FROM app.invitation i JOIN #in x ON x.id = i.role_id
+            SELECT i.id, i.role_id, i.label FROM app.invitation i JOIN #in x ON x.id = i.role_id
              WHERE i.purpose = N'area-link' AND i.asks_at IS NULL AND {HeldLinks.Valid} ORDER BY i.created_at DESC;
             DROP TABLE #in;
             {(lists ? "SELECT v.module_id, v.area_id, CASE WHEN EXISTS (SELECT 1 FROM app.area_instance a WHERE a.virtual_area_id = v.area_id) THEN 1 ELSE 0 END FROM app.virtual_area v WHERE v.module_id = @asked;" : "")}
@@ -204,10 +204,17 @@ public static partial class Entry
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct)) forms.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetInt32(3) == 1));
             await reader.NextResultAsync(ct);
-            while (await reader.ReadAsync(ct)) links.Add(new { invitationId = Ids.ToText(reader.GetGuid(0)), label = reader.IsDBNull(1) ? null : reader.GetString(1) });
+            while (await reader.ReadAsync(ct)) old.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
             if (await reader.NextResultAsync(ct))
                 while (await reader.ReadAsync(ct)) small.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2) == 1));
         }
+
+        /* A link to a role that leads is made without questions on purpose: only those that let somebody take part. Into several described groups none can ask. */
+        var roles = old.Select(l => l.Role).ToList();
+        var asking = await EntryGate.AskingAsync(connection, null, roles, soon: true, ct);
+        var described = await EntryGate.AskingAsync(connection, null, roles, soon: false, ct);
+        var links = old.Where(l => asking.GetValueOrDefault(l.Role)?.Contains(group) == true)
+            .Select(l => new { invitationId = Ids.ToText(l.Id), label = l.Label, mayAsk = (described.GetValueOrDefault(l.Role)?.Count ?? 0) <= 1 }).ToList();
 
         var found = new List<object>();
         foreach (var form in forms.GroupBy(f => (f.Form, f.Area)))
