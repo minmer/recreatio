@@ -699,10 +699,9 @@ internal static partial class GroupEnterChecks
             await HoldsAsync(s.W.Admins.Id, helpers.Id);
             await RefusedAsync("groups: parts: … or a role it holds gets it", () => PostAsync($"/workspace/area/{l.W.Person}/grant", l.W.Leader, Grant(l.W.Person, l.W.Leader.Person, helpers.Id, "read")), "groupInPart");
             var readers = await RoleAsync();
-            await HoldsAsync(l.W.Leader.Person.Id, readers.Id);
+            await HoldsAsync(s.W.Leader.Person.Id, readers.Id);
             await MemberAsync(readers.Id, l.W.Person, "read");
-            var held = await AddHolderAsync(l.W.Leader, readers, s.W.Admins);
-            check(held.Status is 403 or 409 && !await ReadsAsync(s.Second, l.W.Person), $"groups: parts: … or it gets a role that reads one ({held})");
+            await RefusedAsync("groups: parts: … or it gets a role that reads one", () => AddHolderAsync(s.W.Leader, s.W.Admins, readers), "groupInPart");
             check((await PostAsync($"/workspace/area/{l.W.Person}/grant", l.W.Leader, Grant(l.W.Person, l.W.Leader.Person, s.Second.Person.Id, "read"))).Status == 200, "groups: parts: a person who leads that group may get it, for themselves");
 
             var (l2, s2) = (await LargeAsync(), await SmallAsync());
