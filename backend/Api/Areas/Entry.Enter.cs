@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Kernel;
 using Microsoft.Data.SqlClient;
@@ -31,8 +32,31 @@ public static partial class Entry
 {
     internal const int MaxValue = 64 * 1024;
 
-    /// <summary>So many may wait to be let in at the same time; an address that takes requests is open to everybody.</summary>
+    /// <summary>
+    /// So many may wait to be let in at the same time; an address that takes requests is open to everybody. Whoever asks with an account and
+    /// whoever asks without one are counted apart: requests nobody has to put a name to never take the places of the others.
+    /// </summary>
     internal const int MaxWaiting = 300;
+    internal const int MaxNamelessWaiting = 200;
+
+    /// <summary>Requests without an account from one address in an hour, for one group: a whole hall behind one address, but not one machine for everybody.</summary>
+    internal const int MaxFromOneAddress = 40;
+    private static readonly ConcurrentDictionary<string, List<DateTimeOffset>> Asked = new();
+
+    /// <summary>What one address has asked in the last hour, in memory only. Empty lists go.</summary>
+    internal static bool AskedTooMuch(string from, DateTimeOffset now, bool count = false)
+    {
+        if (Asked.Count > 2000)
+            foreach (var (key, had) in Asked)
+                lock (had) if (had.Count == 0 || had[^1] < now.AddHours(-1)) Asked.TryRemove(key, out _);
+        var times = Asked.GetOrAdd(from, _ => []);
+        lock (times)
+        {
+            times.RemoveAll(t => t < now.AddHours(-1));
+            if (count) times.Add(now);
+            return times.Count >= MaxFromOneAddress;
+        }
+    }
 
     /// <summary>The place of whoever enters, made in their browser: only the hash of its link arrives here.</summary>
     public sealed record EnterSeat(string? SeatId, string? TokenSha256, string? SeatKeySealed, string? SeatKeyForIntake,
@@ -60,6 +84,7 @@ public static partial class Entry
 
     private const string ChangedWords = "W opisie tej grupy coś się właśnie zmieniło. Zobacz go jeszcze raz — Twoje odpowiedzi zostały.";
     private const string OtherGroup = "Ta rola prowadzi jeszcze do innej grupy, która zadaje własne pytania. Napisz o tym prowadzącym.";
+    private const string FullWords = "Na odpowiedź czeka tu już bardzo wiele osób. Spróbuj później.";
     private const string SharedPerson = "Tę osobę ma jeszcze ktoś inny albo prowadzi do niej link. Czytałby tę grupę bez pytań. Wejdź jako osoba, którą masz tylko Ty.";
     private const string ClosedWords = "Ta grupa nikogo teraz nie przyjmuje.";
 
@@ -220,10 +245,14 @@ public static partial class Entry
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await OnAsync(connection, ctx.RequestAborted)) { await Fail(ctx, StatusCodes.Status404NotFound, NoGroup); return; }
         var account = (await Auth.WhoAsync(ctx, db))?.AccountId;
+        /* A stranger without an account and without a link; only what is written down counts, not a forgotten answer. */
+        var from = account is null && body.Link is null ? $"{id:N}:{ctx.Connection.RemoteIpAddress}" : null;
+        if (from is not null && AskedTooMuch(from, DateTimeOffset.UtcNow)) { await Fail(ctx, StatusCodes.Status429TooManyRequests, FullWords, "full"); return; }
 
         var done = await EnterOfAsync(connection, account, id, body, ctx.RequestAborted);
         if (await ContactRules.RefusedAsync(ctx, done.Rule)) return;
         if (done.Error is not null) { await Fail(ctx, done.Status, done.Error, done.Code); return; }
+        if (from is not null) AskedTooMuch(from, DateTimeOffset.UtcNow, count: true);
 
         if (done.Invitation is { } link) push.Link(link, account);
         else if (!done.LetIn && done.Form is { } form) push.Form(form);
@@ -279,9 +308,14 @@ public static partial class Entry
 
         /* -- Is there a way in at all? The answer to a stranger stays the 404 of a group that does not exist. */
         if (wanted.Proof is not null && linkRole is null) return Not(StatusCodes.Status404NotFound, "Takiego linku nie ma.");
+        /* The same words as for a link that does not exist: whether the group exists is not said to whoever has a link to another one. A link that
+           makes somebody lead a group that is in here is no way in either: it is for an account, and leads into that group. */
         if (linkRole is { } leads && (!await EntryGate.ReachesAsync(connection, tx, leads, group, ct) || (await EntryGate.NeedAccountAsync(connection, tx, [leads], ct)).Count > 0))
-            return Not(StatusCodes.Status403Forbidden, "Ten link nie otwiera tej grupy.");
+            return Not(StatusCodes.Status404NotFound, "Takiego linku nie ma.");
         var inside = wanted.Holder is { } holder && await EntryGate.ReachesAsync(connection, tx, holder, group, ct);
+        /* A link that has ended says so before anything about the group does. */
+        if (linkRole is not null && !inside && await Roles.LinkEndedAsync(connection, tx, SHA256.HashData(wanted.Proof!), ct) is { } ended)
+            return Not(StatusCodes.Status410Gone, ended);
         var known = linkRole is not null || wanted.OfficeBy is not null || inside;
         if (!known && state.Asking == "no") return Not(StatusCodes.Status404NotFound, NoGroup);
         if (WhoRefusal(doc, wanted.Group is not null) is { } others) return Not(StatusCodes.Status409Conflict, others.Error, others.Code);
@@ -316,8 +350,8 @@ public static partial class Entry
             if (!known && await AskedOftenAsync(connection, tx, group, entering, mine, ct))
                 return Not(StatusCodes.Status409Conflict, "O to miejsce nie można już poprosić ponownie.", "enough");
         }
-        if (!known && await WaitingAsync(connection, tx, group, ct) >= MaxWaiting)
-            return Not(StatusCodes.Status429TooManyRequests, "Na odpowiedź czeka tu już bardzo wiele osób. Spróbuj później.", "full");
+        if (!known && await WaitingAsync(connection, tx, group, wanted.Holder is not null, ct) >= (wanted.Holder is null ? MaxNamelessWaiting : MaxWaiting))
+            return Not(StatusCodes.Status429TooManyRequests, FullWords, "full");
 
         /* -- A rule between two people (Chat/ContactRules.cs): asked as at the other ways in. */
         if (!known && account is { } asker)
@@ -359,7 +393,7 @@ public static partial class Entry
         /* -- And everything that belongs to it. */
         var shows = wanted.Body.Agreed && wanted.OfficeBy is null && asked.Any(e => e.Shown);
         var registration = Ids.NewId();
-        await WriteEntryAsync(connection, tx, group, personPart, state, wanted, registration, wanted.Holder is null ? invitation : null, linkRole, shows, now, ct);
+        await WriteEntryAsync(connection, tx, group, personPart, state, wanted, registration, wanted.Holder is null ? invitation : null, linkRole, shows, shows && ShowsName(doc, wanted.Group is null ? Comes.Person : Comes.Group), now, ct);
 
         if (await gate.RefusalAsync(ct) is { } no)
             /* Not another group but this one: somebody else holds the person who enters. */
@@ -368,7 +402,7 @@ public static partial class Entry
     }
 
     private static async Task WriteEntryAsync(SqlConnection connection, SqlTransaction tx, Guid group, Guid personPart, State state, Wanted wanted,
-        Guid registration, Guid? invitation, Guid? linkRole, bool shows, DateTimeOffset now, CancellationToken ct, Guid? through = null)
+        Guid registration, Guid? invitation, Guid? linkRole, bool shows, bool showsName, DateTimeOffset now, CancellationToken ct, Guid? through = null)
     {
         await using (var cmd = new SqlCommand("""
             INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, seat_key_for_intake, epoch, own_name_sealed, origin, created_by_role_id, created_at,
@@ -385,6 +419,10 @@ public static partial class Entry
 
             IF @office = 0
                 INSERT INTO app.group_agreement (id, registration_id, version, agreed, at) VALUES (@log, @id, @version, @yes, @now);
+
+            /* A name from before the questions stays only if they say so now. What a member sends says nothing about a name they have there themselves. */
+            IF @person IS NOT NULL AND @name = 0 AND @through IS NULL
+                DELETE FROM app.area_member_name WHERE area_id = @group AND role_id = @person;
 
             IF @person IS NOT NULL
                 INSERT INTO app.access_holder (access_id, role_id, added_by_role_id, since, seat_key_sealed) VALUES (@seat, @person, @person, @now, @holderKey);
@@ -418,6 +456,7 @@ public static partial class Entry
             /* A member of a group shows nothing to anybody there; what they agreed to is that it is sent. */
             cmd.Parameters.AddWithValue("@yes", shows || through is not null);
             cmd.Parameters.Add("@through", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)through ?? DBNull.Value;
+            cmd.Parameters.AddWithValue("@name", showsName);
             cmd.Parameters.AddWithValue("@log", Ids.NewId());
             cmd.Parameters.AddWithValue("@now", now);
             cmd.Parameters.AddBlob("@holderKey", wanted.HolderKey);
@@ -498,9 +537,9 @@ public static partial class Entry
         return reader.GetInt32(0) >= Form.MaxAsks || reader.GetInt32(1) >= Form.MaxAsksOfAccount;
     }
 
-    private static async Task<int> WaitingAsync(SqlConnection connection, SqlTransaction tx, Guid group, CancellationToken ct)
+    private static async Task<int> WaitingAsync(SqlConnection connection, SqlTransaction tx, Guid group, bool account, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM app.group_person WHERE area_id = @group AND ended_at IS NULL AND let_in_at IS NULL AND through_id IS NULL;", connection, tx);
+        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM app.group_person WHERE area_id = @group AND ended_at IS NULL AND let_in_at IS NULL AND through_id IS NULL AND role_id IS {(account ? "NOT NULL" : "NULL")};", connection, tx);
         cmd.Parameters.AddWithValue("@group", group);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }

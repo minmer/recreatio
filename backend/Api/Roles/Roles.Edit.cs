@@ -262,6 +262,14 @@ public static partial class Roles
             return;
         }
 
+        /* 0170 — a role that leads a group that asks: whoever holds it is asked nothing, so only an administrator gives it. */
+        if (edgeKind == HoldsEdge && await EntryGate.PastQuestionsAsync(connection, tx, reachable, id, ctx.RequestAborted))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await EntryGate.AdminOnly.WriteAsync(ctx);
+            return;
+        }
+
         var gate = await EntryGate.WatchAsync(connection, tx, null, [id], ctx.RequestAborted);
         await InsertHolderAsync(connection, tx, id, holderId, edgeId, edgeKind, createdAt, body, ctx.RequestAborted);
         if (await EntryGate.RefusedAsync(ctx, gate, tx)) return;

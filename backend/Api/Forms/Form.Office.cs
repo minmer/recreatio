@@ -379,8 +379,6 @@ public static partial class Form
         var left = new AreaPurge.Leftovers();
         var outcome = await RemoveEntryAsync(connection, id, DateTimeOffset.UtcNow, left, ctx.RequestAborted);
 
-        if (outcome.Stays is { } stays) { await stays.WriteAsync(ctx); return; }
-
         if (outcome.Blocked is not null)
         {
             ctx.Response.StatusCode = StatusCodes.Status409Conflict;
@@ -394,7 +392,9 @@ public static partial class Form
         await ctx.Response.WriteAsJsonAsync(new
         {
             registrationId = Ids.ToText(id),
-            removed = true,
+            removed = !outcome.Stays,
+            /* 0170 — the person is still in the group; their answers are gone. */
+            stays = outcome.Stays,
             values = outcome.Values,
             areas = outcome.Areas
         });
@@ -408,7 +408,8 @@ public static partial class Form
     /// Wie das Loeschen ausging: <c>Blocked</c> <c>null</c> heisst geloescht;
     /// sonst je Kleinbereich, was im Weg steht (die Codes von <see cref="AreaDeletion"/>).
     /// </summary>
-    internal sealed record RemoveOutcome(int Values, int Areas, List<object>? Blocked, Entry.Refusal? Stays = null);
+    /// <c>Stays</c> (0170): only the answers are gone; the person is in the group in another way too, and their entry goes on without them.
+    internal sealed record RemoveOutcome(int Values, int Areas, List<object>? Blocked, bool Stays = false);
 
     /// <summary>
     /// B2 — EINE EINSENDUNG LOESCHEN, ihre Kleinbereiche zuerst, in EINER Transaktion.
@@ -440,10 +441,14 @@ public static partial class Form
         {
             /* 0170 — nobody is in a described group whose answers are gone: with the entry goes the access. */
             await EntryGate.LockAsync(connection, tx, ct);
-            if (await Entry.EndAsync(connection, tx, id, now, ct) is { } stays)
+            await tx.SaveAsync("entry", ct);
+            if (await Entry.EndAsync(connection, tx, id, now, ct) is not null)
             {
-                await tx.RollbackAsync(ct);
-                return new RemoveOutcome(0, 0, null, stays);
+                /* Somebody who also leads, or whose role leads elsewhere too: they stay, but their answers do not have to. */
+                await tx.RollbackAsync("entry", ct);
+                var cleared = await Entry.ClearOneAsync(connection, tx, id, now, ct);
+                await tx.CommitAsync(ct);
+                return new RemoveOutcome(cleared, 0, null, Stays: true);
             }
 
             var areas = 0;

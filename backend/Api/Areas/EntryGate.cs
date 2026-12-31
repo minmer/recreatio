@@ -190,23 +190,67 @@ internal sealed class EntryGate
     /// </summary>
     internal static async Task<List<Guid>> AskingAsync(SqlConnection connection, SqlTransaction? tx, Guid role, bool soon, CancellationToken ct)
     {
-        if (!await Schema.EntriesAsync(connection, ct, tx)) return [];
+        return (await AskingAsync(connection, tx, [role], soon, ct)).GetValueOrDefault(role) ?? [];
+    }
+
+    /// <summary>The same for many roles at once: each group is looked at one time, however many of them lead there. Without an entry: none.</summary>
+    internal static async Task<Dictionary<Guid, List<Guid>>> AskingAsync(
+        SqlConnection connection, SqlTransaction? tx, IReadOnlyCollection<Guid> roles, bool soon, CancellationToken ct)
+    {
+        var asking = new Dictionary<Guid, List<Guid>>();
+        if (roles.Count == 0 || !await Schema.EntriesAsync(connection, ct, tx)) return asking;
         await using (var any = new SqlCommand($"SELECT TOP 1 1 FROM app.group_entry {(soon ? "" : "WHERE version > 0")};", connection, tx))
-            if (await any.ExecuteScalarAsync(ct) is null) return [];
-        var groups = await ReachedAsync(connection, tx, null, [role],
-            soon ? "EXISTS (SELECT 1 FROM app.group_entry g WHERE g.area_id = x.id)" : "EXISTS (SELECT 1 FROM app.group_entry g WHERE g.area_id = x.id AND g.version > 0)", ct);
-        var asking = new List<Guid>();
+            if (await any.ExecuteScalarAsync(ct) is null) return asking;
+        var groups = new HashSet<Guid>();
+        foreach (var chunk in roles.Distinct().Chunk(500))
+            groups.UnionWith(await ReachedAsync(connection, tx, null, chunk,
+                soon ? "EXISTS (SELECT 1 FROM app.group_entry g WHERE g.area_id = x.id)" : "EXISTS (SELECT 1 FROM app.group_entry g WHERE g.area_id = x.id AND g.version > 0)", ct));
+        var wanted = roles.ToHashSet();
         foreach (var group in groups)
         {
             await using var cmd = new SqlCommand(Walk(await NamedAsync(connection, tx, group, ct), out var named) + """
-                SELECT CASE WHEN EXISTS (SELECT 1 FROM #part WHERE id = @role AND led = 0) THEN 1 ELSE 0 END;
+                SELECT id FROM #part WHERE led = 0;
                 DROP TABLE #part; DROP TABLE #free; DROP TABLE #led;
                 """, connection, tx);
             Bind(cmd, group, named);
-            cmd.Parameters.AddWithValue("@role", role);
-            if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) asking.Add(group);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var role = reader.GetGuid(0);
+                if (!wanted.Contains(role)) continue;
+                if (!asking.TryGetValue(role, out var list)) asking[role] = list = [];
+                list.Add(group);
+            }
         }
         return asking;
+    }
+
+    /// <summary>What whoever is not an administrator is told who would let somebody in without the questions.</summary>
+    internal static readonly Entry.Refusal AdminOnly = new("adminOnly",
+        "Do tej grupy wchodzi się przez pytania. Bez nich może tu kogoś wpuścić tylko administrator grupy.");
+
+    /// <summary>
+    /// Does this role lead a described group, or help to, where none of <paramref name="mine"/> is an administrator? Whoever gets it is not
+    /// asked anything (<c>#free</c>), so only an administrator gives it: to a further holder, by a link or by a form.
+    /// </summary>
+    internal static async Task<bool> PastQuestionsAsync(SqlConnection connection, SqlTransaction? tx, IReadOnlySet<Guid> mine, Guid role, CancellationToken ct)
+    {
+        if (!await Schema.EntriesAsync(connection, ct, tx)) return false;
+        foreach (var group in await DescribedAsync(connection, tx, null, [role], ct))
+        {
+            if (await StandsAsync(connection, tx, role, group, ct) != Standing.Leads) continue;
+            await using var cmd = new SqlCommand("""
+                SELECT subject_role_id FROM app.certificate
+                 WHERE scope_kind = N'area' AND scope_id = @group AND capability = N'admin' AND revoked_at IS NULL AND expires_at > @now;
+                """, connection, tx);
+            cmd.Parameters.AddWithValue("@group", group);
+            cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+            var leads = false;
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) leads |= mine.Contains(reader.GetGuid(0));
+            if (!leads) return true;
+        }
+        return false;
     }
 
     /// <summary>How a role stands to a group now.</summary>

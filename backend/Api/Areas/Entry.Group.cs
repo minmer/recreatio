@@ -569,7 +569,7 @@ public static partial class Entry
 
         if (had?.Registration is { } before) await CloseAsync(connection, tx, [before], now, ct);
         var registration = Ids.NewId();
-        await WriteEntryAsync(connection, tx, group, personPart, state, wanted, registration, null, null, false, now, ct, through);
+        await WriteEntryAsync(connection, tx, group, personPart, state, wanted, registration, null, null, false, false, now, ct, through);
         await SayAsync(connection, tx, through, member, state.Version, registration, now, ct);
         return new Entered(StatusCodes.Status200OK, Registration: registration, Seat: wanted.Seat);
     }

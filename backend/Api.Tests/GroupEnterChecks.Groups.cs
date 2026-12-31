@@ -308,7 +308,7 @@ internal static partial class GroupEnterChecks
             check(keys.Status == 200 && keys.Json.GetProperty("links").GetArrayLength() == 0 && keys.Json.GetProperty("asking").GetArrayLength() == 0, "groups: behind: … it hands out no key");
             check(!(await GetAsync($"/area/{l.W.Group}/entry", null, link.Header)).Body.Contains("administrators"), "groups: behind: … and tells no more about the large group than anybody may read");
             var guest = await ActorAsync("guest");
-            await RefusedAsync("groups: behind: … it is no way into the large group either", async () => await EnterAsync(l.W, guest, link), null, 403);
+            await RefusedAsync("groups: behind: … it is no way into the large group either", async () => await EnterAsync(l.W, guest, link), null, 404);
             await RefusedAsync("groups: behind: … nobody introduces themselves with it", () => IntroduceAsync(s.W, link), null, 404);
             var shown = await GetAsync($"/invite/{B(SHA256.HashData(link.Proof))}", null);
             check(shown.Json.GetProperty("account").GetBoolean() && shown.Json.GetProperty("entry").ValueKind == JsonValueKind.Null, "groups: behind: … and it says so");
@@ -395,6 +395,12 @@ internal static partial class GroupEnterChecks
         /// <summary>The pages for whoever is in (Entry.Agree.cs, Entry.Inside.cs), for a whole group: its own answers, what is new to it, and what is missing.</summary>
         private async Task GroupPagesAsync()
         {
+            /* A yes to who leads the group is no yes to its name. */
+            var (l0, s0) = (await LargeAsync(), await SmallAsync());
+            var quiet = await PublishGroupsAsync(l0, "both", null, change: x => { if (x["id"] as string == T(l0.GroupName)) x["shown"] = false; if (x["id"] as string == T(l0.GroupLead)) x["shown"] = true; return x; });
+            check(quiet.Error is null && (await GroupEntersAsync(l0, s0, await LinkAsync(l0.W, l0.W.Member, asks: true), agreed: true)).Status == 200, $"groups: pages: (a group says yes to showing who leads it: {quiet.Error})");
+            await RefusedAsync("groups: pages: the name of a group that said yes to something else", () => PostAsync($"/workspace/area/{l0.W.Group}/names", s0.W.Leader, new { roleId = T(s0.W.Admins.Id), nameSealed = Sealed(), epoch = 1, byRoleId = T(s0.W.Admins.Id) }), "agree");
+
             var (l, s) = (await LargeAsync(), await SmallAsync());
             async Task<int> TotalAsync() => (await GetAsync($"/area/{l.W.Group}/entry/members", l.W.Leader)).Json.GetProperty("total").GetInt32();
             var before = await TotalAsync();
@@ -604,8 +610,10 @@ internal static partial class GroupEnterChecks
             var x = small.One;
             var own = await PostAsync($"/area/{big.W.Group}/entry", x, (await ComingAsync(big.W, x, await LinkAsync(big.W, big.W.Member, asks: true))).Body);
             check(own.Status == 200 && await ReadsAsync(x, big.W.Group), $"groups: one member: enters the large group themselves too ({own})");
+            await ExecAsync("INSERT INTO app.area_member_name (area_id, role_id, name_sealed, epoch, set_by_role_id, updated_at) VALUES (@g, @r, @b, 1, @r, @now);", ("@g", big.W.Group), ("@r", x.Person.Id), ("@b", Blob), ("@now", now));
             var sent = await SendsAsync(big, small, second, x);
             check(sent.Status == 200, $"groups: one member: and sends what the group is asked for ({sent})");
+            check(await CountAsync("SELECT COUNT(*) FROM app.area_member_name WHERE area_id = @g AND role_id = @r;", ("@g", big.W.Group), ("@r", x.Person.Id)) == 1, "groups: one member: … which says nothing about the name they have there themselves");
             var through = await RegistrationAsync(second, x.Person.Id);
             check((await PostAsync($"/area/{big.W.Group}/entry/leave", x, new { registrationId = T(through) })).Status == 404, "groups: one member: what was sent is no entry one leaves the large group with");
             check((await PostAsync($"/workspace/registration/{through}/hide", big.W.Leader, new { hidden = true })).Status == 200 && await ReadsAsync(x, big.W.Group) && await LiveThroughAsync(second) == 0,
