@@ -34,6 +34,7 @@ namespace Api;
 ///   GET  /seat/{token}/going/{small}            the same for a personal link
 ///   POST /area/{small}/going/{entry}            my own answers, also later
 ///   POST /area/{small}/going/{entry}/nothing    I send nothing, or no longer
+///   POST /area/{small}/going/{entry}/keep       I have read what is new; what I sent stays as it is
 ///   POST /seat/{token}/going/{small}/{entry}    both for a personal link; one of a blocked account may still take back, not send (Seat.Blocked.cs)
 ///   GET  /workspace/area/{small}/going          for whoever leads the small group: where it goes, who has not answered yet
 /// </code>
@@ -60,6 +61,8 @@ public static partial class Entry
         app.MapGet("/seat/{token}/going/{id:guid}", (HttpContext ctx, Db db, string token, Guid id) => GoingAsync(ctx, db, token, id));
         app.MapPost("/area/{id:guid}/going/{entry:guid}", (HttpContext ctx, Db db, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, null, id, entry, body with { Sends = true }));
         app.MapPost("/area/{id:guid}/going/{entry:guid}/nothing", (HttpContext ctx, Db db, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, null, id, entry, body));
+        app.MapPost("/area/{id:guid}/going/{entry:guid}/keep", (HttpContext ctx, Db db, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, null, id, entry, body with { Keeps = true }));
+        app.MapPost("/seat/{token}/going/{id:guid}/{entry:guid}/keep", (HttpContext ctx, Db db, string token, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, token, id, entry, body with { Keeps = true }));
         app.MapPost("/seat/{token}/going/{id:guid}/{entry:guid}", (HttpContext ctx, Db db, string token, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, token, id, entry, body with { Sends = true }));
         app.MapPost("/seat/{token}/going/{id:guid}/{entry:guid}/nothing", (HttpContext ctx, Db db, string token, Guid id, Guid entry, MemberRequest body) => MemberAsync(ctx, db, token, id, entry, body));
         app.MapGet("/workspace/area/{id:guid}/going", OursAsync);
@@ -359,11 +362,22 @@ public static partial class Entry
         return said;
     }
 
-    /// <summary>The versions of a description after which a member does not have to be asked again: they asked everything the newest one asks.</summary>
-    private static async Task<HashSet<int>> EnoughAsync(SqlConnection connection, Guid group, Doc newest, CancellationToken ct) =>
-        (await VersionsAsync(connection, group, ct))
-            .Where(v => { var asked = Stored(v.Doc).AskedOf(Comes.Member).Select(e => e.Id).ToHashSet(); return newest.AskedOf(Comes.Member).All(e => asked.Contains(e.Id)); })
-            .Select(v => v.Version).ToHashSet();
+    /// <summary>
+    /// What is new for a member who answered at each version: questions that came since, and those that read differently now. Whoever answered at
+    /// a version without anything new does not have to be asked again. The same for whoever sent something and whoever did not: otherwise those
+    /// who lead the small group could tell the two apart by who has to answer once more.
+    /// </summary>
+    private static async Task<Dictionary<int, List<Guid>>> SinceAsync(SqlConnection connection, Guid group, Doc newest, CancellationToken ct) =>
+        (await VersionsAsync(connection, group, ct)).ToDictionary(v => v.Version, v =>
+        {
+            var asked = Stored(v.Doc).AskedOf(Comes.Member).ToDictionary(e => e.Id);
+            return newest.AskedOf(Comes.Member).Where(e => !asked.TryGetValue(e.Id, out var was) || ReadsOtherwise(was, e)).Select(e => e.Id).ToList();
+        });
+
+    /// <summary>Does a question say something else than before: its words, what the answer is for, who keeps it, that it is needed now, or that it is needed longer?</summary>
+    private static bool ReadsOtherwise(DocEntry was, DocEntry now) =>
+        was.Label != now.Label || was.Help != now.Help || was.Purpose != now.Purpose || was.Kept != now.Kept || (now.Required && !was.Required)
+        || !(was.Options ?? []).SequenceEqual(now.Options ?? []) || (was.Until is { } until && until != now.Until && !(until.Day is { } day && now.Until?.Day is { } sooner && string.CompareOrdinal(sooner, day) < 0));
 
     private static async Task GoingAsync(HttpContext ctx, Db db, string? token, Guid id)
     {
@@ -417,7 +431,7 @@ public static partial class Entry
                 foreach (var field in await DescribedFieldsAsync(connection, form, person.AreaId, doc, ct)) kept[field.Id] = field.AreaId;
             var controller = await Controllers.OfAreaAsync(connection, to.Group, ct);
             var open = await OpenAsync(connection, state, controller, ct);
-            var enough = await EnoughAsync(connection, to.Group, doc, ct);
+            var since = await SinceAsync(connection, to.Group, doc, ct);
 
             going.Add(new
             {
@@ -441,7 +455,7 @@ public static partial class Entry
                     memberId = Ids.ToText(s.Member), at = s.At,
                     state = s.Registration is null ? "nothing" : s.Live ? "sent" : "gone",
                     /* The large group asks something new since: the question comes once more. */
-                    again = !enough.Contains(s.Version),
+                    again = since.GetValueOrDefault(s.Version) is not { Count: 0 }, news = (since.GetValueOrDefault(s.Version) ?? []).Select(Ids.ToText),
                     seatId = s is { Live: true, Seat: { } seat } ? Ids.ToText(seat) : null
                 })
             });
@@ -457,6 +471,8 @@ public static partial class Entry
     {
         /// <summary>By the address, not by the request: false is nothing, or no longer.</summary>
         internal bool Sends { get; init; }
+        /// <summary>What was sent stays, and the newest text has been read.</summary>
+        internal bool Keeps { get; init; }
     }
 
     private static async Task MemberAsync(HttpContext ctx, Db db, string? token, Guid id, Guid entry, MemberRequest body)
@@ -484,7 +500,7 @@ public static partial class Entry
 
         var done = await MemberOfAsync(connection, member, token is not null, id, entry, body, ct);
         if (done.Error is not null) { await Fail(ctx, done.Status, done.Error, done.Code); return; }
-        await ctx.Response.WriteAsJsonAsync(new { entryId = Ids.ToText(entry), sent = body.Sends, seatId = body.Sends ? Ids.ToText(done.Seat) : null });
+        await ctx.Response.WriteAsJsonAsync(new { entryId = Ids.ToText(entry), sent = body.Sends || body.Keeps, seatId = body.Sends ? Ids.ToText(done.Seat) : null });
     }
 
     /// <summary>The core, without HTTP. <paramref name="member"/> is proven by the caller: a person of the account, or the personal link itself.</summary>
@@ -533,7 +549,8 @@ public static partial class Entry
             return Not(StatusCodes.Status404NotFound, NoGroup);
 
         var had = (await SaidAsync(connection, through, ct, tx, member)).FirstOrDefault();
-        if (wanted is null)
+        if (body.Keeps && had is not { Live: true }) return Not(StatusCodes.Status409Conflict, "Nic od Ciebie już tam nie leży.", "gone");
+        if (wanted is null && !body.Keeps)
         {
             /* Taking it back never depends on having read the newest text. */
             if (had?.Registration is { } sent) await CloseAsync(connection, tx, [sent], now, ct);
@@ -541,20 +558,35 @@ public static partial class Entry
             return new Entered(StatusCodes.Status200OK);
         }
 
-        if (had is { Live: true } && had.Seat == wanted.Seat) return Not(StatusCodes.Status409Conflict, "To już zostało wysłane.", "already");
+        if (wanted is not null && had is { Live: true } && had.Seat == wanted.Seat) return Not(StatusCodes.Status409Conflict, "To już zostało wysłane.", "already");
         var asked = doc.AskedOf(Comes.Member);
         if (asked.Count == 0) return Not(StatusCodes.Status409Conflict, "Ta grupa o nic nie pyta członków Twojej grupy.", "nothing");
 
         /* What was read is still what is true — as at entering. */
         var controller = await Controllers.OfAreaAsync(connection, group, ct, tx: tx);
-        if (!await OpenAsync(connection, state, controller, ct, tx)) return Not(StatusCodes.Status409Conflict, ClosedWords, "closed");
+        if (wanted is not null && !await OpenAsync(connection, state, controller, ct, tx)) return Not(StatusCodes.Status409Conflict, ClosedWords, "closed");
         var parts = await PartsAsync(connection, group, ct, tx);
         var personPart = parts.First(p => p.Part == Person).AreaId;
         var fields = await DescribedFieldsAsync(connection, state.FormId!.Value, personPart, doc, ct, tx);
         var seen = await SeenAsync(connection, group, parts, now, ct, tx);
-        if (wanted.Body.Version != state.Version || wanted.Body.Stamp != StampOf(state.Version, seen, doc.Parts.ToDictionary(p => p.AreaId, p => p.Key),
+        if (body.Version != state.Version || body.Stamp != StampOf(state.Version, seen, doc.Parts.ToDictionary(p => p.AreaId, p => p.Key),
                 fields.ToDictionary(f => f.Id, f => f.AreaId), controller, false))
             return Not(StatusCodes.Status409Conflict, ChangedWords, "changed");
+
+        if (wanted is null)
+        {
+            /* The day it was sent stays: only what has been read is newer. */
+            await using var cmd = new SqlCommand("""
+                UPDATE app.group_through SET version = @version WHERE through_id = @through AND member_id = @member;
+                UPDATE app.group_person SET asked_version = @version WHERE registration_id = @registration;
+                """, connection, tx);
+            cmd.Parameters.AddWithValue("@version", state.Version);
+            cmd.Parameters.AddWithValue("@through", through);
+            cmd.Parameters.AddWithValue("@member", member);
+            cmd.Parameters.AddWithValue("@registration", had!.Registration!.Value);
+            await cmd.ExecuteNonQueryAsync(ct);
+            return new Entered(StatusCodes.Status200OK, Registration: had.Registration.Value, Seat: had.Seat!.Value);
+        }
 
         if (wanted.Values.Any(v => asked.All(e => e.Id != v.Field) || fields.All(f => f.Id != v.Field)))
             return Not(StatusCodes.Status400BadRequest, "Odpowiedź na pole, którego tu nie ma.");
@@ -613,7 +645,7 @@ public static partial class Entry
         foreach (var to in await GoesAsync(connection, id, ct))
         {
             var doc = await NewestAsync(connection, to.Group, ct);
-            var enough = doc is null ? [] : await EnoughAsync(connection, to.Group, doc, ct);
+            var since = doc is null ? [] : await SinceAsync(connection, to.Group, doc, ct);
             var asked = doc?.AskedOf(Comes.Member) ?? [];
             going.Add(new
             {
@@ -624,7 +656,7 @@ public static partial class Entry
                 roleId = to.Role is { } at && held.Contains(at) ? Ids.ToText(at) : null, people = to.Role is { } its && to.Ended is null ? await EntryGate.LedByAsync(connection, null, its, ct) : null,
                 asks = asked.Select(e => e.Label),
                 answered = to.Ended is null && asked.Count > 0
-                    ? (await SaidAsync(connection, to.Registration, ct)).Where(s => enough.Contains(s.Version)).Select(s => Ids.ToText(s.Member)) : []
+                    ? (await SaidAsync(connection, to.Registration, ct)).Where(s => since.GetValueOrDefault(s.Version) is { Count: 0 }).Select(s => Ids.ToText(s.Member)) : []
             });
         }
         ctx.Response.Headers.CacheControl = "no-store";

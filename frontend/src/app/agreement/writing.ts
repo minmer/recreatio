@@ -72,7 +72,7 @@ export const QUIET: readonly (readonly [why: string, patterns: readonly string[]
   ['who may do what', [
     'POST /workspace/area/*/grant', 'POST /workspace/area/*/guest', 'POST /workspace/area/*/level', 'POST /workspace/area/*/entry', 'POST /workspace/area/*/entry/let-in',
     'POST /area/*/entry/agree', 'POST /area/*/entry/leave', 'POST /seat/*/entry/*/agree', 'POST /seat/*/entry/*/leave', 'POST /seat/*/entry/*/shown', 'POST /workspace/invite/*/asks',
-    'POST /area/*/entry/shown', 'POST /workspace/area/*/entry/parts', 'POST /area/*/going/*/nothing', 'POST /seat/*/going/*/*/nothing',
+    'POST /area/*/entry/shown', 'POST /workspace/area/*/entry/parts', 'POST /area/*/going/*/nothing', 'POST /seat/*/going/*/*/nothing', 'POST /area/*/going/*/keep', 'POST /seat/*/going/*/*/keep',
     'POST /workspace/area/*/renew', 'POST /workspace/area/*/seat-level', 'POST /workspace/area/*/parent', 'POST /workspace/area/*/move-check',
     'POST /workspace/area/*/intake', 'POST /workspace/area/*/intake/holders', 'POST /workspace/area/*/import-keys', 'POST /workspace/area/*/names',
     'POST /workspace/audience/*/*/forms', 'POST /workspace/chat/*/seats', 'POST /workspace/item/*/people', 'POST /workspace/item/*/handover',

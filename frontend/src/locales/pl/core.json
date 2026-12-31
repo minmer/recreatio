@@ -262,6 +262,7 @@
     "gives": "Ten formularz należy do wejścia do grupy. Kto wchodzi, dostaje tylko to, co mówi tam grupa, nic z formularza.",
     "oldLink": "Do tej roli prowadzi link, który o nic nie pyta. Najpierw go wycofaj i zrób nowy.",
     "behindGroup": "Z tą rolą grupa jest w innej grupie. Daj ją tylko osobie z kontem, nie innej roli i nie linkiem bez konta.",
+    "groupInPart": "Z tą rolą cała grupa jest w innej grupie. Nie może czytać tam chronionej części; daj to prawo tylko osobie.",
     "adminOnly": "Ta grupa najpierw zadaje kilka pytań. Bez nich może tu kogoś wpuścić tylko administrator grupy."
   },
   "json": {

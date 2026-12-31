@@ -82,7 +82,8 @@
       "nothing": "Du hast am {day} gesagt, dass du „{group}“ nichts schickst.",
       "gone": "Du hast deine Antworten am {day} geschickt. „{group}“ hat sie weggelegt."
     },
-    "again": "„{group}“ fragt jetzt etwas Neues. Bitte sieh es dir noch einmal an.",
+    "again": "Seitdem gibt es bei „{group}“ etwas Neues zu lesen: {what}. Bitte sieh es dir noch einmal an.",
+    "keep": "Was ich geschickt habe, bleibt so",
     "introduce": "Sag zuerst, wer du bist. Deine eigene Gruppe sieht diesen Namen, „{group}“ nicht.",
     "introduceGo": "Das bin ich",
     "notYou": "Hier kann nur jemand antworten, der zu dieser Gruppe gehört."

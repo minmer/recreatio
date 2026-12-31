@@ -82,7 +82,8 @@
       "nothing": "You said on {day} that you send nothing to “{group}”.",
       "gone": "You sent your answers on {day}. “{group}” has put them aside."
     },
-    "again": "“{group}” now asks something new. Please look at it once more.",
+    "again": "“{group}” has something new for you to read since then: {what}. Please look at it once more.",
+    "keep": "Leave what I sent as it is",
     "introduce": "First say who you are. Your own group sees this name, “{group}” does not.",
     "introduceGo": "This is me",
     "notYou": "Only somebody who belongs to this group can answer here."

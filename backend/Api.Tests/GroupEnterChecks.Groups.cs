@@ -24,6 +24,7 @@ internal static partial class GroupEnterChecks
             await GroupComesAsync();
             await GroupStoppedAsync();
             await BehindAsync();
+            await NoPartAsync();
             await GroupPagesAsync();
             await SentByMembersAsync();
             await GroupOverAsync();
@@ -547,6 +548,7 @@ internal static partial class GroupEnterChecks
             check(more is { Error: null, Changed: true } && (await Answered()).Count == 0 && (await GoingAsync(s, s.Two)).GetProperty("going")[0].GetProperty("mine")[0].GetProperty("again").GetBoolean(),
                 $"groups: members: a new question for members is put to everybody once more ({more.Error})");
             check((await PublishGroupsAsync(l, "both", [l.W.Name])).Error is null && (await Answered()).Count == 3, "groups: members: fewer questions are put to nobody again");
+            await NewsAsync(l, s, entry, Answered);
             check((await PublishGroupsAsync(l, "both", null)).Error is null, "groups: members: (now nothing is asked about members)");
             var none = (await GoingAsync(s, s.One)).GetProperty("going")[0];
             check(none.GetProperty("entries").GetArrayLength() == 0 && none.GetProperty("name").GetString()!.Contains("retreat"), "groups: members: asked nothing, they are told where the group goes and that nothing is asked");
@@ -644,6 +646,69 @@ internal static partial class GroupEnterChecks
             check((await PostAsync($"/area/{s2.W.Group}/entry/leave", s2.One, new { registrationId = mine })).Status == 200 && await LiveThroughAsync(e2) == 1, "groups: a described small group: whoever leaves it is out of the large one as well");
             var portal = (await GetAsync($"/seat/{s2.PlaceToken}/entry/{s2.W.Group}", null)).Json.GetProperty("mine")[0].GetProperty("registrationId").GetString();
             check((await PostAsync($"/seat/{s2.PlaceToken}/entry/{s2.W.Group}/leave", null, new { registrationId = portal })).Status == 200 && await LiveThroughAsync(e2) == 0, "groups: a described small group: a personal link too");
+        }
+
+        /// <summary>A question that reads differently is news for the members as well. Each answers it alone: sends again, takes back, or leaves it as it is.</summary>
+        private async Task NewsAsync(Large l, Small s, Guid entry, Func<Task<List<string>>> answered)
+        {
+            string Day(int days) => DateTime.UtcNow.AddDays(days).ToString("yyyy-MM-dd");
+            Dictionary<string, object?> With(Dictionary<string, object?> e, string key, object? value) { if ((string?)e["id"] == T(l.W.Name)) e[key] = value; return e; }
+            async Task<JsonElement> SaidAsync(Actor who) => (await GoingAsync(s, who)).GetProperty("going")[0].GetProperty("mine")[0];
+            async Task KeepAsync(Actor who, string? stamp = null, int status = 200)
+            {
+                var going = (await GoingAsync(s, who)).GetProperty("going")[0];
+                var reply = await PostAsync($"/area/{s.W.Group}/going/{entry}/keep", who, new { version = going.GetProperty("version").GetInt32(), stamp = stamp ?? going.GetProperty("stamp").GetString(), roleId = T(who.Person.Id) });
+                if (reply.Status != status) throw new InvalidOperationException($"keeping: {reply}");
+            }
+            if ((await SendsAsync(l, s, entry, s.One, answers: [l.W.Name])).Status != 200) throw new InvalidOperationException("setup: a member sends once more");
+            var before = await SaidAsync(s.One);
+
+            foreach (var (what, change) in new (string, Func<Dictionary<string, object?>, Dictionary<string, object?>>)[]
+                { ("another purpose", e => With(With(e, "purpose", "for something else"), "until", Day(10))), ("a sooner day", e => With(With(e, "purpose", "for something else"), "until", Day(5))),
+                  ("a later day", e => With(With(e, "purpose", "for something else"), "until", Day(20))) })
+            {
+                if ((await PublishGroupsAsync(l, "both", [l.W.Name], change: change)).Error is { } wrong) throw new InvalidOperationException($"{what}: {wrong}");
+                var (one, two) = (await SaidAsync(s.One), await SaidAsync(s.Two));
+                var news = what != "a sooner day";
+                check(one.GetProperty("again").GetBoolean() == news && (!news || two.GetProperty("again").GetBoolean()) && Texts(one, "news").SequenceEqual(news ? [T(l.W.Name)] : []), $"groups: members: {what}: {(news ? "news for whoever sent something and whoever did not" : "nobody is asked again")} ({one})");
+                if (!news) continue;
+                check((await answered()).Count == 0, $"groups: members: {what}: whoever leads their group cannot tell the two apart");
+                await RefusedAsync($"groups: members: {what}: keeping without having read it", async () => await PostAsync($"/area/{s.W.Group}/going/{entry}/keep", s.One, new { version = 1, stamp = "x", roleId = T(s.One.Person.Id) }), "changed");
+                await RefusedAsync($"groups: members: {what}: whoever leads the group keeps it for a member", () => PostAsync($"/area/{s.W.Group}/going/{entry}/keep", s.W.Leader, new { version = 1, stamp = "x", roleId = T(s.One.Person.Id) }), null, 403);
+                await RefusedAsync($"groups: members: {what}: keeping what was never sent", () => PostAsync($"/area/{s.W.Group}/going/{entry}/keep", s.Two, new { version = 1, stamp = "x", roleId = T(s.Two.Person.Id) }), "gone");
+                await KeepAsync(s.One);
+                var after = await SaidAsync(s.One);
+                check(!after.GetProperty("again").GetBoolean() && after.GetProperty("at").GetString() == before.GetProperty("at").GetString() && after.GetProperty("seatId").GetString() == before.GetProperty("seatId").GetString()
+                    && (await answered()).SequenceEqual([T(s.One.Person.Id)]), $"groups: members: {what}: read and left as it is: what was sent is the same, and one is asked no more ({after})");
+            }
+        }
+
+        /// <summary>The role a group is here with reads no protected part, in one move or in two; a person who leads that group may.</summary>
+        private async Task NoPartAsync()
+        {
+            var (l, s) = (await LargeAsync(), await SmallAsync());
+            await GoesInAsync(l, s);
+            var helpers = await RoleAsync();
+            await RefusedAsync("groups: parts: a role the description does not name as a reader", () => PostAsync($"/workspace/area/{l.W.Person}/grant", l.W.Leader, Grant(l.W.Person, l.W.Leader.Person, s.W.Admins.Id, "read")), "reader");
+            /* Even if the description names them. */
+            await ExecAsync("UPDATE app.group_entry_version SET doc = REPLACE(doc, @from, @to) WHERE area_id = @g;", ("@g", l.W.Group), ("@from", $"\"{T(l.W.Leader.Person.Id)}\""),
+                ("@to", string.Join(",", new[] { l.W.Leader.Person.Id, s.W.Admins.Id, helpers.Id, s.Second.Person.Id }.Select(r => $"\"{T(r)}\""))));
+            foreach (var (name, part) in new[] { ("person", l.W.Person), ("leaders", l.W.Leaders) })
+                await RefusedAsync($"groups: parts: the role a group is here with gets the part {name}", () => PostAsync($"/workspace/area/{part}/grant", l.W.Leader, Grant(part, l.W.Leader.Person, s.W.Admins.Id, "read")), "groupInPart");
+            await HoldsAsync(l.W.Leader.Person.Id, helpers.Id);
+            await HoldsAsync(s.W.Admins.Id, helpers.Id);
+            await RefusedAsync("groups: parts: … or a role it holds gets it", () => PostAsync($"/workspace/area/{l.W.Person}/grant", l.W.Leader, Grant(l.W.Person, l.W.Leader.Person, helpers.Id, "read")), "groupInPart");
+            var readers = await RoleAsync();
+            await HoldsAsync(l.W.Leader.Person.Id, readers.Id);
+            await MemberAsync(readers.Id, l.W.Person, "read");
+            var held = await AddHolderAsync(l.W.Leader, readers, s.W.Admins);
+            check(held.Status is 403 or 409 && !await ReadsAsync(s.Second, l.W.Person), $"groups: parts: … or it gets a role that reads one ({held})");
+            check((await PostAsync($"/workspace/area/{l.W.Person}/grant", l.W.Leader, Grant(l.W.Person, l.W.Leader.Person, s.Second.Person.Id, "read"))).Status == 200, "groups: parts: a person who leads that group may get it, for themselves");
+
+            var (l2, s2) = (await LargeAsync(), await SmallAsync());
+            await MemberAsync(s2.W.Admins.Id, l2.W.Leaders, "read");
+            var way = await LinkAsync(l2.W, l2.W.Member, asks: true);
+            await RefusedAsync("groups: parts: a role that reads one already brings no group in", () => GroupEntersAsync(l2, s2, way), "groupInPart");
         }
 
         private async Task<Guid> RegistrationAsync(Guid entry, Guid person)

@@ -13,8 +13,9 @@ import { useT } from '../../core/i18n';
 import { createLinkPerson } from '../../links/linkPerson';
 import { same, type Caller, type LinkCaller } from '../caller';
 import { EnterForm } from './EnterPage';
-import { asEntrance, dayOf, loadGoing, open, sendMine, sendNothing, type Going, type Mine } from './groups';
+import { asEntrance, dayOf, keepMine, loadGoing, open, sendMine, sendNothing, type Going, type Mine } from './groups';
 import type { Outcome } from './enter';
+import { listed } from './model';
 import { Overview } from './Overview';
 
 /* -- On the page ---------------------------------------------------------------------------------------------------------- */
@@ -51,10 +52,11 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
     setWriting(false);
     await look();
   };
-  const nothing = async () => {
+  const say = async (how: typeof sendNothing | typeof keepMine) => {
     setBusy(true); setWhy(null);
-    try { await after(await sendNothing(self, caller.areaId, g, member)); } finally { setBusy(false); }
+    try { await after(await how(self, caller.areaId, g, member)); } finally { setBusy(false); }
   };
+  const news = g.entries.filter((e) => said?.news.some((id) => same(id, e.id)) === true).map((e) => e.label);
 
   return (
     <div className="ge-enter" data-member={member} data-member-state={said === undefined ? 'open' : said.again ? 'again' : said.state}>
@@ -68,7 +70,7 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
       {said !== undefined && (
         <p className="gs-note" role="status">
           {t(`groupGoing.member.said.${said.state}`, { group: g.name, day: dayOf(said.at, t.locale) })}
-          {said.again && ` ${t('groupGoing.member.again', { group: g.name })}`}
+          {said.again && ` ${t('groupGoing.member.again', { group: g.name, what: listed(news, t.locale) })}`}
         </p>
       )}
       {asks ? (
@@ -90,7 +92,8 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
       {why !== null && <p className="wk-error" role="alert" data-member-no={why}>{t(sayNo(why))}</p>}
       <div className="wk-actions">
         {!asks && g.open && <button type="button" className="wk-btn wk-btn-line" data-member-write="" onClick={() => { setWhy(null); setWriting(true); }}>{t(said?.state === 'sent' ? 'groupGoing.member.sendAgain' : 'groupGoing.member.sendAfter')}</button>}
-        {(said === undefined || said.again || said.state === 'sent') && <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-member-nothing-go="" onClick={() => { void nothing(); }}>{t(said?.state === 'sent' ? 'groupGoing.member.takeBack' : 'groupGoing.member.sendNothing')}</button>}
+        {said?.state === 'sent' && said.again && <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-member-keep="" onClick={() => { void say(keepMine); }}>{t('groupGoing.member.keep')}</button>}
+        {(said === undefined || said.again || said.state === 'sent') && <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-member-nothing-go="" onClick={() => { void say(sendNothing); }}>{t(said?.state === 'sent' ? 'groupGoing.member.takeBack' : 'groupGoing.member.sendNothing')}</button>}
       </div>
       <p className="ge-who">{t('groupGoing.member.leaders')}</p>
     </div>

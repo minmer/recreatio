@@ -35,8 +35,9 @@ export interface Answered {
   readonly at: string;
   /** `gone`: it was sent, and the large group has put it aside. */
   readonly state: 'nothing' | 'sent' | 'gone';
-  /** The large group has asked something new since. */
+  /** The large group asks something new since, or says something else about a question; `news`: which. */
   readonly again: boolean;
+  readonly news: readonly string[];
 }
 
 /** One group this group goes to, as a member reads it. No questions: nothing is asked about the members. */
@@ -121,6 +122,14 @@ export async function sendMine(self: Self, small: string, g: Going, d: Entrance,
 export async function sendNothing(self: Self, small: string, g: Pick<Going, 'entryId' | 'version'>, memberId: string): Promise<Outcome> {
   try {
     await call(`${goingPath(self, small, g.entryId)}/nothing`, { method: 'POST', body: JSON.stringify({ version: g.version, roleId: self.kind === 'account' ? memberId : null }) });
+    return { state: 'in' };
+  } catch (e) { return refused(e); }
+}
+
+/** What is new has been read, and what was sent stays as it is. */
+export async function keepMine(self: Self, small: string, g: Pick<Going, 'entryId' | 'version' | 'stamp'>, memberId: string): Promise<Outcome> {
+  try {
+    await call(`${goingPath(self, small, g.entryId)}/keep`, { method: 'POST', body: JSON.stringify({ version: g.version, stamp: g.stamp, roleId: self.kind === 'account' ? memberId : null }) });
     return { state: 'in' };
   } catch (e) { return refused(e); }
 }
