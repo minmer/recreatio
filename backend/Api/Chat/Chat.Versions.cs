@@ -36,7 +36,9 @@ public static partial class Chat
 {
     public sealed record EditRequest(int Version, int Epoch, string BodySealed, string Signature, long SignedAt,
         /* §15.2 (Phase 1) — 2: die Person der Nachricht ist mit unterschrieben. Fehlt: 1, wie vorher. */
-        int? RecordV = null);
+        int? RecordV = null,
+        /* 0170 — as in PostRequest: the new wording goes out without the name. */
+        bool Unnamed = false);
 
     private sealed record MessageRow(
         Guid Id, Guid ChatId, Guid? AuthorRole, Guid? AuthorSeat, int Version, bool Deleted,
@@ -253,6 +255,7 @@ public static partial class Chat
             return;
         }
 
+        if (await NameInsideAsync(connection, chat.AreaId, chat.Kind, message.AuthorPerson ?? author, null, body.Unnamed, ctx.RequestAborted) is { } named) { await named.WriteAsync(ctx); return; }
         var at = await WriteVersionAsync(ctx, connection, chat, account, message, next, body.Version, recordV);
         if (at is null) return;
 
@@ -311,6 +314,7 @@ public static partial class Chat
             return;
         }
 
+        if (await NameInsideAsync(connection, chat.AreaId, chat.Kind, null, seat.Id, body.Unnamed, ctx.RequestAborted) is { } named) { await named.WriteAsync(ctx); return; }
         var at = await WriteVersionAsync(ctx, connection, chat, (await Auth.WhoAsync(ctx, db))?.AccountId, message, next, body.Version);
         if (at is null) return;
 

@@ -134,7 +134,7 @@ internal static partial class GroupEnterChecks
             var v = await WorldAsync(new Kind("requests address", Asking: "ask"));
             foreach (var home in new[] { "127.0.0.1", "::ffff:127.0.0.1" })
                 for (var i = 0; i < Entry.MaxFromOneAddress; i++) Entry.AskedTooMuch($"{v.Group:N}:{home}", now, count: true);
-            await RefusedAsync("requests: from this address there were too many", () => EnterAsync(v), "full", 429);
+            await RefusedAsync("requests: from this address there were too many", () => EnterAsync(v), "address", 429);
             check((await EnterAsync(v, await ActorAsync("requests v"))).Status == 200, "requests: with an account the address does not matter");
         }
 
@@ -225,10 +225,11 @@ internal static partial class GroupEnterChecks
             var given = await AddHolderAsync(z, z.Root, free.Person);
             check(given.Status == 200, $"held person: a person who is in no such group goes into a second account as before ({given})");
 
-            /* Whoever leads may hand on their own person: they are not asked either. */
+            /* Whoever leads may hand on their own person to a person: they are not asked either. To a role they may not (PartHoldersAsync). */
             var hand = await RoleAsync();
             await HoldsAsync(w.Leader.Second.Id, hand.Id);
-            var led = await AddHolderAsync(w.Leader, hand, w.Leader.Person);
+            await RefusedAsync("held person: whoever reads the answers does not hand on their person to a role", () => AddHolderAsync(w.Leader, hand, w.Leader.Person), "partStays");
+            var led = await AddHolderAsync(w.Leader, w.Leader.Second, w.Leader.Person);
             check(led.Status == 200, $"held person: whoever leads is not in it by questions, and gives as before ({led})");
 
             /* Held by somebody else already, before entering: not for both. Another person of the same account enters. */

@@ -329,12 +329,12 @@ public static partial class Cogita
     /// Die lebenden Plätze des Bereichs mit Identität, und die Epochen, für die sie den Schlüssel der Sitzung schon haben (durch Komma).
     /// 2026-12-23 (B1) — <c>FOR XML PATH</c> statt <c>STRING_AGG</c>: der SQL Server der Produktion kennt die Funktion nicht (LocalDB schon).
     /// </summary>
-    internal static readonly string SeatEpochsSql = $"""
+    internal static string SeatEpochsSql => $"""
         SELECT TOP 2000 s.id, i.wrap_public_key,
                STUFF((SELECT N',' + CAST(k.epoch AS nvarchar(12)) FROM app.cogita_session_key k WHERE k.session_id = @session AND k.access_id = s.id
                       FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, N'')
         FROM app.access s JOIN app.seat_identity i ON i.access_id = s.id
-        WHERE s.area_id = @area AND {Audience.LiveSeat("s")};
+        WHERE {Audience.AtHome("s", "@area")} AND {Audience.LiveSeat("s")};
         """;
 
     /// <summary>Plätze des Bereichs mit Identität, denen der Schlüssel einer Epoche noch fehlt.</summary>
@@ -392,8 +392,8 @@ public static partial class Cogita
         foreach (var k in keys)
         {
             if (!Guid.TryParse(k.SeatId, out var seat) || k.Epoch < 1 || !Blob(k.KeySealed, MaxKey, out var sealedKey)) continue;
-            await using var cmd = new SqlCommand("""
-                IF EXISTS (SELECT 1 FROM app.access WHERE id = @seat AND area_id = @area)
+            await using var cmd = new SqlCommand($"""
+                IF EXISTS (SELECT 1 FROM app.access h WHERE h.id = @seat AND {Audience.AtHome("h", "@area")})
                    AND NOT EXISTS (SELECT 1 FROM app.cogita_session_key WHERE session_id = @session AND access_id = @seat AND epoch = @epoch)
                     INSERT INTO app.cogita_session_key (session_id, access_id, epoch, key_sealed, sealed_by_role_id, sealed_at)
                     VALUES (@session, @seat, @epoch, @key, @by, SYSDATETIMEOFFSET());

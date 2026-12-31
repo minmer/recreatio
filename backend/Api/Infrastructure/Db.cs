@@ -65,6 +65,8 @@ public sealed class Db(IConfiguration configuration)
     {
         var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(ct);
+        /* 0170 — some queries are worded by whether groups can describe how one enters: known before the first of them. After the migration this is asked once. */
+        if (!Schema.EntriesKnown) await Schema.EntriesAsync(connection, ct);
         return connection;
     }
 }

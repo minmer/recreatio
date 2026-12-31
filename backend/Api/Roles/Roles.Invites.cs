@@ -646,7 +646,7 @@ public static partial class Roles
     }
 
     internal sealed record Redeemed(int Status, string? Error, Guid Id = default, Guid Role = default, string EdgeKind = HoldsEdge, string Capability = "read",
-        ContactRules.Standing Rule = default);
+        ContactRules.Standing Rule = default, string? Code = null);
 
     private static string? EndedWords(string? state) => state switch
     {
@@ -705,9 +705,10 @@ public static partial class Roles
     /// <summary>
     /// The core of <see cref="RedeemInviteAsync"/>, in the transaction of the caller, who rolls back when there is an <c>Error</c> or a
     /// <c>Rule</c>. Entering a described group takes the same step together with the answers (<c>Entry.EnterOfAsync</c>).
+    /// <paramref name="each"/>: whether the link was taken already is asked of the person, not of the whole account.
     /// </summary>
     internal static async Task<Redeemed> RedeemOfAsync(
-        SqlConnection connection, SqlTransaction tx, Guid account, Guid person, RedeemStep step, CancellationToken ct)
+        SqlConnection connection, SqlTransaction tx, Guid account, Guid person, RedeemStep step, CancellationToken ct, bool each = false)
     {
         var holderId = step.Holder;
         var inv = await UseLinkAsync(connection, tx, step.Lookup, ct, place: false);
@@ -725,7 +726,7 @@ public static partial class Roles
         if (holder is null || !reachable.Contains(holderId) || holderId == person || holder.Kind != "person")
             return new(StatusCodes.Status403Forbidden, "Link przyjmuje Twoja osoba — nie konto ani cudza rola.");
 
-        if (reachable.Contains(inv.Role)) return new(StatusCodes.Status409Conflict, "Ten dostęp już masz.");
+        if ((each ? RoleGraph.Reachable(holderId, links) : reachable).Contains(inv.Role)) return new(StatusCodes.Status409Conflict, "Ten dostęp już masz.", Code: "have");
 
         if (RoleGraph.WouldCreateCycle(holderId, inv.Role, links)
             || !VerifyEdge(holder.SignPublic, step.Edge, holderId, inv.Role, holderId, step.CreatedAt, step.Signature, inv.EdgeKind))

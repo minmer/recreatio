@@ -443,7 +443,7 @@ public static partial class Chat
     }
 
     public sealed record SeatPostRequest(string MessageId, int Epoch, string BodySealed, string Signature, long SignedAt, DateTimeOffset? SendAt = null,
-        string? TopicId = null, bool WhenOnline = false, bool Silent = false);
+        string? TopicId = null, bool WhenOnline = false, bool Silent = false, bool Unnamed = false);
 
     /// <summary>
     /// EINE NACHRICHT VOM LINK — versiegelt unter dem Chatschluessel,
@@ -478,6 +478,7 @@ public static partial class Chat
         }
 
         if (!await SeatMayPostAsync(ctx, connection, chat) || !await ValidSendAtAsync(ctx, body.SendAt) || !await OneWayAsync(ctx, body.SendAt, body.WhenOnline)) return;
+        if (await NameInsideAsync(connection, chat.AreaId, chat.Kind, null, seat.Id, body.Unnamed, ctx.RequestAborted) is { } named) { await named.WriteAsync(ctx); return; }
         var at = await InsertAsync(ctx, connection, chat, message, null, seat.Id, body.SendAt, body.TopicId, null,
             body.WhenOnline ? seat.Id : null, body.Silent, signedIn: (await Auth.WhoAsync(ctx, db))?.AccountId);
         if (at is null) return;

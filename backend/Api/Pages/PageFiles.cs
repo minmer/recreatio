@@ -694,7 +694,7 @@ internal static partial class PageFiles
                 {Upwards("#reads", "e.revoked_at IS NULL")}
                 INSERT INTO #link (id)
                 SELECT g.access_id FROM app.access_slug g WHERE g.slug_id = @page
-                UNION SELECT a.id FROM app.slug_area w JOIN app.access a ON a.area_id = w.area_id WHERE w.slug_id = @page
+                UNION SELECT a.id FROM app.slug_area w JOIN app.access a ON {Audience.AtHome("a", "w.area_id")} WHERE w.slug_id = @page
                 UNION SELECT x.access_id FROM #reads u JOIN app.access_role x ON x.role_id = u.id
                        WHERE x.module_id IS NULL
                           OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = x.access_id AND g.part_id = x.module_id AND g.withdrawn_at IS NULL AND g.is_hidden = 0);

@@ -125,8 +125,34 @@ public static partial class Entry
                 });
             }
         }
-        var total = (await SeenAsync(connection, group, [], DateTimeOffset.UtcNow, ct))[0].People;
-        return new { areaId = Ids.ToText(group), total, people };
+        /* Whoever only reads the conversation does not belong to the group. */
+        var there = (await SeenAsync(connection, group, [], DateTimeOffset.UtcNow, ct))[0];
+        var total = there.People - there.Others;
+        /* Whether everybody who leads is among them: only then a page may promise their names. And for whom the caller could write one. */
+        var nameless = await NamelessLeadersAsync(connection, group, ct);
+        return new { areaId = Ids.ToText(group), total, people, leadersNamed = nameless.Count == 0, nameFor = await NameForAsync(connection, group, self, ct, nameless) };
+    }
+
+    /// <summary>Who leads the group and has not written down the name the others see.</summary>
+    private static async Task<HashSet<Guid>> NamelessLeadersAsync(SqlConnection connection, Guid group, CancellationToken ct)
+    {
+        var leading = await EntryGate.LeadingAsync(connection, group, ct);
+        await using var cmd = new SqlCommand("SELECT role_id FROM app.area_member_name WHERE area_id = @group;", connection);
+        cmd.Parameters.AddWithValue("@group", group);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) leading.Remove(reader.GetGuid(0));
+        return leading;
+    }
+
+    /// <summary>
+    /// The person of the caller who leads this group and has no name there yet: they are asked for the one they show, and write it themselves
+    /// (<see cref="NameRefusalAsync"/>). <c>null</c>: nobody is asked. Whoever answered the questions has said there whether their name is shown.
+    /// </summary>
+    private static async Task<string?> NameForAsync(SqlConnection connection, Guid group, IReadOnlyCollection<Guid> self, CancellationToken ct, HashSet<Guid>? nameless = null)
+    {
+        foreach (var person in (nameless ?? await NamelessLeadersAsync(connection, group, ct)).Where(self.Contains))
+            if ((await OwnEntriesAsync(connection, group, [person], ct)).Count == 0) return Ids.ToText(person);
+        return null;
     }
 
     /* -- Oneself --------------------------------------------------------------- */
@@ -166,6 +192,7 @@ public static partial class Entry
         var docs = (await VersionsAsync(connection, group, ct)).ToDictionary(v => v.Version, v => Stored(v.Doc));
         if (docs.Count == 0) return null;
         var newest = docs[docs.Keys.Max()];
+        var now = ControllerMark(await Controllers.OfAreaAsync(connection, group, ct));
         var found = new List<object>();
         foreach (var (entry, holderKey, shown, epoch) in entries)
         {
@@ -192,8 +219,9 @@ public static partial class Entry
                 values, cleared = cleared.Select(Ids.ToText),
                 /* What the others may see: only what the version they said yes to had shown. */
                 mayShow = (entry.AgreedVersion is { } yes ? docs.GetValueOrDefault(yes)?.Entries.Where(e => e.Shown).Select(e => Ids.ToText(e.Id)) : null) ?? [],
+                allowed = AllowedOf(docs, entry.AgreedVersion),
                 shownSealed = shown is null ? null : Base64Url.Encode(shown), shownEpoch = epoch,
-                news = NewsOf(asked, newest, answered, cleared),
+                news = NewsOf(asked, newest, answered, cleared, entry.AskedVersion > 0 && now is not null && await ToldAsync(connection, entry.Registration, ct) != now ? now : null),
                 /* Answers to questions that are not asked any more: they are still there, so they are named. */
                 older = answered.Where(a => newest.Entries.All(e => e.Id != a)).Select(a =>
                 {
@@ -209,13 +237,68 @@ public static partial class Entry
         return new { areaId = Ids.ToText(group), version = docs.Keys.Max(), notes, entries = found };
     }
 
-    /// <summary>What a description says that one from before did not. <paramref name="asked"/> <c>null</c>: this person was never asked.</summary>
-    internal static object NewsOf(Doc? asked, Doc newest, IReadOnlySet<Guid> answered, IReadOnlySet<Guid> cleared) => new
+    /// <summary>
+    /// What somebody lets the others see, in the words they said yes to: a new wording needs a new yes before anything stands under it, and what
+    /// is shown for the first time is not among it before they were asked.
+    /// </summary>
+    private static List<object> AllowedOf(IReadOnlyDictionary<int, Doc> docs, int? agreed) =>
+        agreed is { } yes && docs.GetValueOrDefault(yes) is { } doc ? [.. doc.Entries.Where(e => e.Shown).Select(e => new { id = Ids.ToText(e.Id), label = e.Label })] : [];
+
+    /// <summary>
+    /// What a description says that one from before did not. <paramref name="asked"/> <c>null</c>: this person was never asked.
+    /// <code>
+    ///   added       a new question
+    ///   shown       the others would see it from now on, or under other words than before: needs a new yes
+    ///   purpose     what the answer is for
+    ///   wording     the question itself, only its spelling (<see cref="Rewords"/>); with the words from before
+    ///   details     its help, the words of a consent, the answers to choose from
+    ///   required    could be left out before, is needed now
+    ///   until       kept longer than was said, or without an end; shorter is nothing to ask about
+    ///   controller  who answers for the data: <paramref name="controller"/> is the new one, <c>null</c>: the same as before
+    /// </code>
+    /// </summary>
+    internal static object NewsOf(Doc? asked, Doc newest, IReadOnlySet<Guid> answered, IReadOnlySet<Guid> cleared, string? controller = null)
     {
-        added = newest.Entries.Where(e => asked?.Entries.Any(o => o.Id == e.Id) != true && !answered.Contains(e.Id) && !cleared.Contains(e.Id)).Select(e => Ids.ToText(e.Id)),
-        shown = newest.Entries.Where(e => e.Shown && asked?.Entries.Any(o => o.Id == e.Id && o.Shown) != true).Select(e => Ids.ToText(e.Id)),
-        purpose = asked is null ? [] : newest.Entries.Where(e => asked.Entries.Any(o => o.Id == e.Id && o.Purpose != e.Purpose)).Select(e => Ids.ToText(e.Id))
-    };
+        var both = asked is null ? [] : newest.Entries.Select(e => (New: e, Old: asked.Entries.FirstOrDefault(o => o.Id == e.Id))).Where(x => x.Old is not null).ToList();
+        IEnumerable<string> Where(Func<DocEntry, DocEntry, bool> differs) => both.Where(x => differs(x.New, x.Old!)).Select(x => Ids.ToText(x.New.Id));
+        return new
+        {
+            added = newest.Entries.Where(e => asked?.Entries.Any(o => o.Id == e.Id) != true && !answered.Contains(e.Id) && !cleared.Contains(e.Id)).Select(e => Ids.ToText(e.Id)),
+            shown = newest.Entries.Where(e => e.Shown && asked?.Entries.Any(o => o.Id == e.Id && o.Shown && o.Label == e.Label) != true).Select(e => Ids.ToText(e.Id)),
+            purpose = Where((e, o) => o.Purpose != e.Purpose),
+            wording = both.Where(x => x.New.Label != x.Old!.Label).Select(x => new { id = Ids.ToText(x.New.Id), before = x.Old!.Label }),
+            details = Where((e, o) => (o.Help ?? "") != (e.Help ?? "") || !(o.Options ?? []).SequenceEqual(e.Options ?? [])),
+            required = Where((e, o) => e.Required && (!o.Required || (o.When is not null && e.When is null))),
+            until = Where((e, o) => Later(o.Until, e.Until)),
+            controller = controller is not null
+        };
+    }
+
+    /// <summary>
+    /// Is an answer kept longer than was said? An end that is gone is later than any; one that is new is earlier. Two days are compared; between a
+    /// day and an appointment, or two appointments, nobody can say: then it is told.
+    /// </summary>
+    internal static bool Later(DocUntil? before, DocUntil? now) =>
+        before is not null && (now is null || (before.Day is { } was && now.Day is { } day ? string.CompareOrdinal(day, was) > 0 : before != now));
+
+    /// <summary>Who answers for the data, as it is remembered that somebody was told: another one, or the same with other words.</summary>
+    internal static string? ControllerMark(Controllers.Info? controller) => controller is null ? null : $"{Ids.ToText(controller.Id)}:{controller.Version}";
+
+    private static async Task<string?> ToldAsync(SqlConnection connection, Guid registration, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT told_controller FROM app.group_person WHERE registration_id = @id;", connection);
+        cmd.Parameters.AddWithValue("@id", registration);
+        return await cmd.ExecuteScalarAsync(ct) as string;
+    }
+
+    /// <summary>Noted: this person has read who answers for the data now. In the transaction that writes the rest.</summary>
+    private static async Task TellAsync(SqlConnection connection, SqlTransaction tx, Guid registration, string mark, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("UPDATE app.group_person SET told_controller = @mark WHERE registration_id = @id;", connection, tx);
+        cmd.Parameters.AddWithValue("@id", registration);
+        cmd.Parameters.AddWithValue("@mark", mark);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
 
     /// <summary>The questions whose answer was deleted because it was not needed any more: this person is not asked again.</summary>
     internal static async Task<HashSet<Guid>> ClearedAsync(SqlConnection connection, Guid registration, CancellationToken ct)
@@ -232,9 +315,10 @@ public static partial class Entry
 
     /// <summary>
     /// <c>Version</c> and <c>Stamp</c>: the description that was read. <c>Agreed</c>: whether the others may see what it shows; left out, that
-    /// stays as it was. <c>Values</c>: new or corrected answers; whatever is not named stays.
+    /// stays as it was. <c>Values</c>: new or corrected answers; whatever is not named stays. <c>Controller</c>: who answers for the data on the
+    /// page that was read (<see cref="ControllerMark"/>); left out, the person is told again.
     /// </summary>
-    public sealed record AnswersRequest(string? RegistrationId, int Version, string? Stamp, bool? Agreed = null, IReadOnlyList<Form.ValueIn>? Values = null);
+    public sealed record AnswersRequest(string? RegistrationId, int Version, string? Stamp, bool? Agreed = null, IReadOnlyList<Form.ValueIn>? Values = null, string? Controller = null);
 
     private static async Task AnswersAsync(HttpContext ctx, Db db, string? token, Guid id, AnswersRequest body)
     {
@@ -266,6 +350,11 @@ public static partial class Entry
         var fields = await DescribedFieldsAsync(connection, form, parts.First(p => p.Part == Person).AreaId, doc, ct, tx);
         if (body.Version != state.Version || (values.Count > 0 && !await PromisedAsync(connection, group, state, doc, parts, fields, body.Stamp, now, ct, tx)))
             return Not(StatusCodes.Status409Conflict, ChangedWords, "changed");
+        if (body.Controller is { } told)
+        {
+            if (!string.Equals(told, ControllerMark(await Controllers.OfAreaAsync(connection, group, ct, tx: tx)), StringComparison.OrdinalIgnoreCase)) return Not(StatusCodes.Status409Conflict, ChangedWords, "changed");
+            await TellAsync(connection, tx, registration, told.ToLowerInvariant(), ct);
+        }
 
         foreach (var value in values)
         {

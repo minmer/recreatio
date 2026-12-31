@@ -55,7 +55,7 @@ public static class ChatRules
     /// einem Menschen nur er; im Kanał und in der Rozmowa aller die Menschen
     /// des Bereichs (<see cref="Audience.PeopleOf"/>).
     /// </summary>
-    public static readonly string SeatOfChat =
+    public static string SeatOfChat =>
         $"((c.kind = N'seat' AND s.id = c.seat_id) OR (c.kind IN (N'area', N'channel') AND {Audience.PeopleOf("chat", "c.id", "c.area_id")}))";
 
     public static bool ValidSchedule(DateTimeOffset? at, DateTimeOffset now) =>

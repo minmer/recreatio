@@ -48,6 +48,10 @@ internal sealed class EntryGate
     private static readonly Entry.Refusal OldLink = new("oldLink",
         "Do tej roli prowadzi link, który nikogo o nic nie pyta. Najpierw go wycofaj i zrób nowy.");
 
+    /// <summary>A role that opens a protected part goes to persons only: behind another role stand people the description says nothing about.</summary>
+    internal static readonly Entry.Refusal PartStays = new("partStays",
+        "Ta rola otwiera chronioną część grupy. Można ją dać osobie, ale nie innej roli ani grupie — opis wejścia mówi, kto czyta tę część.");
+
     /// <summary>To whoever wants to give the key alone (<c>Area.GuestAsync</c>) of a group that asks, or of a protected part.</summary>
     internal static readonly Entry.Refusal KeepsKey = new("keepsKey",
         "Ta grupa mówi każdemu, kto ją czyta, dlatego nie daje swojego klucza klasie. Przenieś świat do innej grupy.");
@@ -66,6 +70,7 @@ internal sealed class EntryGate
     private readonly SqlConnection _connection;
     private readonly SqlTransaction _tx;
     private readonly Dictionary<Guid, There> _before = [];
+    private readonly Dictionary<Guid, HashSet<(Guid Part, Guid Role)>> _behindParts = [];
 
     /// <summary>
     /// Who is in a group at one moment. <c>Who</c>: everybody without an entry. <c>Persons</c>: every person who takes part, with an entry or
@@ -105,7 +110,11 @@ internal sealed class EntryGate
         var groups = await DescribedAsync(connection, tx, area, roles, ct);
         if (groups.Count == 0) return null;
         var gate = new EntryGate(connection, tx);
-        foreach (var group in groups) gate._before[group] = await ThereAsync(connection, tx, group, null, ct);
+        foreach (var group in groups)
+        {
+            gate._before[group] = await ThereAsync(connection, tx, group, null, ct);
+            gate._behindParts[group] = await PartRolesAsync(connection, tx, group, ct);
+        }
         return gate;
     }
 
@@ -115,6 +124,7 @@ internal sealed class EntryGate
         Entry.Refusal? link = null;
         foreach (var (group, before) in _before)
         {
+            if ((await PartRolesAsync(_connection, _tx, group, ct)).Any(r => !_behindParts[group].Contains(r))) { RefusedBy = group; return PartStays; }
             var after = await ThereAsync(_connection, _tx, group, DateTimeOffset.UtcNow, ct);
             /* A person who was there already, now in one more account: that is one more human being. */
             if (after.Accounts.Any(a => before.Persons.Contains(a.Person) && !before.Accounts.Contains(a))) { RefusedBy = group; return Needs; }
@@ -138,9 +148,44 @@ internal sealed class EntryGate
         return true;
     }
 
+    /// <summary>
+    /// The roles that open a protected part of the group and are no persons, without those the description names. The role of a link is none of
+    /// them: whoever takes the link is a person, and the overview counts the link itself. Also asked when a whole group enters: with a role that
+    /// opens a part it does not (Entry.Group.cs).
+    /// </summary>
+    private static async Task<HashSet<(Guid Part, Guid Role)>> PartRolesAsync(SqlConnection connection, SqlTransaction tx, Guid group, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"""
+            SET NOCOUNT ON;
+            CREATE TABLE #opens (part uniqueidentifier NOT NULL, id uniqueidentifier NOT NULL, PRIMARY KEY (part, id));
+            INSERT INTO #opens (part, id) SELECT DISTINCT x.area_id, x.role_id FROM ({Entry.DirectReaders("SELECT area_id FROM app.group_part WHERE group_id = @group")}) x;
+            WHILE 1 = 1
+            BEGIN
+                INSERT INTO #opens (part, id)
+                SELECT DISTINCT o.part, e.from_role_id
+                  FROM #opens o
+                  JOIN app.role_edge e ON e.to_role_id = o.id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+                  JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
+                 WHERE NOT EXISTS (SELECT 1 FROM #opens h WHERE h.part = o.part AND h.id = e.from_role_id);
+                IF @@ROWCOUNT = 0 BREAK;
+            END
+            SELECT o.part, o.id FROM #opens o JOIN app.role r ON r.id = o.id
+             WHERE r.kind NOT IN (N'person', N'account') AND NOT EXISTS (SELECT 1 FROM app.invitation i WHERE i.role_id = r.id AND i.purpose = N'area-link');
+            DROP TABLE #opens;
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@group", group);
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+        var open = new HashSet<(Guid Part, Guid Role)>();
+        await using (var reader = await cmd.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct)) open.Add((reader.GetGuid(0), reader.GetGuid(1)));
+        if (open.Count > 0 && await Entry.NewestAsync(connection, group, ct, tx) is { } doc)
+            open.RemoveWhere(o => doc.Parts.FirstOrDefault(p => p.AreaId == o.Part)?.Readers.Contains(o.Role) == true);
+        return open;
+    }
+
     /* -- Which groups --------------------------------------------------------------------------------------------- */
 
-    /// <summary>The described groups among <paramref name="area"/> and what the roles reach, themselves or through roles they hold.</summary>
+    /// <summary>The described groups among <paramref name="area"/> and what the roles reach, themselves or through roles they hold. A protected part leads to its group.</summary>
     private static async Task<List<Guid>> DescribedAsync(
         SqlConnection connection, SqlTransaction? tx, Guid? area, IReadOnlyCollection<Guid> roles, CancellationToken ct) =>
         await ReachedAsync(connection, tx, area, roles, "EXISTS (SELECT 1 FROM app.group_entry g WHERE g.area_id = x.id AND g.version > 0)", ct);
@@ -163,13 +208,15 @@ internal sealed class EntryGate
                  WHERE NOT EXISTS (SELECT 1 FROM #down h WHERE h.id = e.to_role_id);
                 IF @@ROWCOUNT = 0 BREAK;
             END
-            SELECT x.id FROM (
-                SELECT @area AS id WHERE @area IS NOT NULL
-                UNION
-                SELECT c.scope_id FROM app.certificate c JOIN #down d ON d.id = c.subject_role_id
-                 WHERE c.scope_kind = N'area' AND c.revoked_at IS NULL AND c.expires_at > @now) x
+            CREATE TABLE #at (id uniqueidentifier NOT NULL PRIMARY KEY);
+            INSERT INTO #at (id)
+            SELECT @area WHERE @area IS NOT NULL
+            UNION
+            SELECT c.scope_id FROM app.certificate c JOIN #down d ON d.id = c.subject_role_id
+             WHERE c.scope_kind = N'area' AND c.revoked_at IS NULL AND c.expires_at > @now;
+            SELECT x.id FROM (SELECT id FROM #at UNION SELECT p.group_id FROM app.group_part p JOIN #at a ON a.id = p.area_id) x
              WHERE {which};
-            DROP TABLE #down;
+            DROP TABLE #at; DROP TABLE #down;
             """, connection, tx);
         cmd.Parameters.Add("@area", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)area ?? DBNull.Value;
         cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
@@ -307,16 +354,9 @@ internal sealed class EntryGate
 
     /* -- Who takes part -------------------------------------------------------------------------------------------- */
 
-    /// <summary>The roles the newest description names: whoever enters gets one of them, also if it may write.</summary>
-    private static async Task<IReadOnlyList<Guid>> NamedAsync(SqlConnection connection, SqlTransaction? tx, Guid group, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("""
-            SELECT v.doc FROM app.group_entry e JOIN app.group_entry_version v ON v.area_id = e.area_id AND v.version = e.version
-             WHERE e.area_id = @group;
-            """, connection, tx);
-        cmd.Parameters.AddWithValue("@group", group);
-        return await cmd.ExecuteScalarAsync(ct) is string doc ? Entry.Stored(doc).Roles : [];
-    }
+    /// <summary>The roles the descriptions name, every version: whoever enters gets one of them, also if it may write.</summary>
+    private static Task<IReadOnlyList<Guid>> NamedAsync(SqlConnection connection, SqlTransaction? tx, Guid group, CancellationToken ct) =>
+        Entry.NamedRolesAsync(connection, group, ct, tx);
 
     private static string Live(string e) => $"{e}.area_id = @group AND {e}.ended_at IS NULL AND {e}.through_id IS NULL";
 
