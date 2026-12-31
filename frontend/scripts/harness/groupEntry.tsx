@@ -68,7 +68,7 @@ const describe = (places: Place[], more: Partial<Description> = {}): Description
 });
 const CASES: Record<string, () => Description> = {
   plain: () => describe([place('group', 2, 3, 14, 0), place('person', 2, 0, 0, 0), place('leaders', 2, 3, 0, 0)]),
-  odd: () => describe([place('group', 1, 3, 14, 2, { links: 3, everybody: true, ai: true }), place('person', 1, 1, 0, 1, { links: 1 }), place('leaders', 1, 3, 2, 5, { ai: true })]),
+  odd: () => describe([place('group', 1, 3, 14, 2, { links: 3, everybody: true, ai: true, live: true }), place('person', 1, 1, 0, 1, { links: 1 }), place('leaders', 1, 3, 2, 5, { ai: true })]),
   stranger: () => describe([{ key: 'group', more: false }, { key: 'person', more: true }, { key: 'leaders', more: true }], { name: null }),
   nobody: () => describe([place('group', 1, 0, 0, 0), place('person', 1, 0, 0, 0), place('leaders', 1, 0, 0, 0)], { controller: null }),
   nothing: () => describe([place('group', 1, 0, 0, 0)], { entries: [] })
@@ -78,7 +78,7 @@ const ofGroup: Asked[] = [
   asked(6, w('Name of the group', 'Name der Gruppe', 'Nazwa grupy'), 'leaders', true, w('So that we know who comes.', 'Damit wir wissen, wer kommt.', 'Żebyśmy wiedzieli, kto przyjedzie.'), { about: 'name' }),
   asked(7, w('Who leads it, and how do we reach them?', 'Wer leitet sie, und wie erreichen wir sie?', 'Kto ją prowadzi i jak się skontaktować?'), 'leaders', false, w('For questions before the journey.', 'Für Fragen vor der Fahrt.', 'Na pytania przed wyjazdem.'), { about: 'lead' })
 ];
-const withGroups = (): Description => describe([place('group', 2, 3, 14, 0), place('person', 2, 0, 0, 0), place('leaders', 2, 3, 0, 0)], {
+const withGroups = (): Description => describe([place('group', 2, 3, 14, 0, { live: which === 'both' }), place('person', 2, 0, 0, 0), place('leaders', 2, 3, 0, 0)], {
   who: which === 'groups' ? 'groups' : 'both', entries: [...entries, ...ofGroup], members: which === 'silent' ? null : [id(1), id(3)]
 });
 
@@ -219,14 +219,16 @@ async function service() {
     }
     if (path.endsWith(`/workspace/area/${G}/going`)) {
       const one = { entryId: id(800), areaId: id(801), name: w('Summer retreat', 'Sommerfahrt', 'Rekolekcje letnie'), letIn: true, since: '2026-12-01T10:00:00Z', endedAt: null, mine: true, people: 2, asks: [], answered: [] };
-      return say({ areaId: G, people: [], roles: [], going: view !== 'groups' || which === 'certify' || which === 'taken' ? [] : which === 'waiting' ? [{ ...one, letIn: false, name: null }] : [{ ...one, more: which !== 'plain' }] });
+      return say({ areaId: G, people: [], roles: [], going: view !== 'groups' || which === 'certify' || which === 'taken' ? [] : which === 'waiting' ? [{ ...one, letIn: false, name: null }] : which === 'left' ? [{ ...one, endedAt: '2026-12-27T10:00:00Z', stays: true }]
+        : [{ ...one, more: which === 'more', stays: which === 'stays' }] });
     }
-    if (path.endsWith(`/area/${G}/going`)) return say({ areaId: G, members: which === 'link' ? [] : [PERSON], ended: [], going: view === 'slot' ? [going()] : [] });
+    if (path.endsWith(`/area/${G}/going`)) return say({ areaId: G, members: which === 'link' ? [] : [PERSON],
+      ended: which === 'left' ? [{ entryId: id(800), name: w('Summer retreat', 'Sommerfahrt', 'Rekolekcje letnie'), endedAt: '2026-12-27T10:00:00Z', sent: false }] : [], going: view === 'slot' ? [going()] : [] });
     if (view === 'groups' && has('/entry/people')) {
       const one = { seatId: id(721), roleId: id(504), letIn: true, version: 3, askedVersion: 3, agreed: true, at: '2026-12-22T10:00:00Z', byOffice: false, group: true, leading: 2 };
       return say({
-        areaId: G, version: 3, asking: 'no', formId: which === 'certify' ? null : id(60), personAreaId: null, roles: [], people: which === 'plain' || which === 'waiting' ? [] : [{ ...one, registrationId: id(720), more: which === 'taken' }],
-        through: { entries: [], left: [], back: which === 'taken' && !sent.some((x) => x.path.endsWith('/remove')) ? [{ registrationId: id(700), at: '2026-12-24T10:00:00Z' }] : [] }
+        areaId: G, version: 3, asking: 'no', formId: which === 'certify' ? null : id(60), personAreaId: null, roles: [], people: ['plain', 'waiting', 'left'].includes(which) ? [] : [{ ...one, registrationId: id(720), more: which === 'taken', stays: which === 'stays' }],
+        through: { entries: [], left: which === 'left' ? [{ registrationId: id(720), at: '2026-12-27T10:00:00Z', stays: true }] : [], back: which === 'taken' && !sent.some((x) => x.path.endsWith('/remove')) ? [{ registrationId: id(700), at: '2026-12-24T10:00:00Z' }] : [] }
       });
     }
     if (view === 'groups' && /\/registration\/[^/]+\/(hide|remove)$/.test(path)) return say({ removed: true, hidden: true });

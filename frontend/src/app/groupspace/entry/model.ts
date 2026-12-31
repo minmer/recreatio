@@ -75,6 +75,8 @@ export interface Place {
   readonly ai?: boolean;
   /** People of a class that learns with a world of this group: they see that world and nothing else. `null`: there is no such class. */
   readonly classes?: number | null;
+  /** A live lesson is open, and whoever has its code or link joins it without being asked. They see that lesson only. */
+  readonly live?: boolean;
 }
 
 export interface Description {

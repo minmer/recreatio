@@ -64,9 +64,11 @@
   },
   "leave": {
     "go": "Mit der ganzen Gruppe gehen",
-    "say": "Alle, die deine Gruppe leiten, verlieren den Zugang sofort. Was deine Mitglieder geschickt haben, wird dort als zurückgenommen markiert, und sie erfahren, dass die Gruppe gegangen ist. Die Administratoren dort behalten die Antworten, bis sie sie löschen.",
+    "access": "Alle, die deine Gruppe leiten, verlieren den Zugang sofort.",
+    "stays": "Alle, die deine Gruppe leiten, lesen „{group}“ weiter, über eine andere Rolle, die sie haben. Die Administratoren dort können das in den Einstellungen der Gruppe beenden, unter „Menschen und ihre Rollen“.",
+    "say": "Was deine Mitglieder geschickt haben, wird dort als zurückgenommen markiert, und sie erfahren, dass die Gruppe gegangen ist. Die Administratoren dort behalten die Antworten, bis sie sie löschen.",
     "yes": "Mit der ganzen Gruppe gehen",
-    "more": "Deine Gruppe hat dort mehr als andere, zum Beispiel das Recht, etwas zu ändern, oder eine Rolle, die noch andere Gruppen öffnet. Auch das endet.",
+    "more": "Deine Gruppe hat dort mehr als andere, zum Beispiel das Recht, etwas zu ändern. Auch das endet.",
     "last": "Niemand sonst leitet jene Gruppe. Lass sie zuerst dort jemand anderen leiten."
   },
   "member": {
@@ -130,7 +132,8 @@
   },
   "ended": {
     "say": "„{group}“: Deine Gruppe ist seit {day} nicht mehr dort.",
-    "sent": "Was du geschickt hast, ist dort als zurückgenommen markiert. Die Administratoren behalten es, bis sie es löschen."
+    "sent": "Was du geschickt hast, ist dort als zurückgenommen markiert. Die Administratoren behalten es, bis sie es löschen.",
+    "stays": "Alle, die deine Gruppe leiten, lesen „{group}“ noch, über eine andere Rolle. Die Administratoren dort können das in den Einstellungen der Gruppe beenden, unter „Menschen und ihre Rollen“."
   },
   "page": {
     "title": "Mit anderen Gruppen",
@@ -155,8 +158,11 @@
     },
     "notTold": "Du erfährst nicht, wie viele Mitglieder eine Gruppe hat oder wer nicht geantwortet hat.",
     "left": "„{group}“ ist seit {day} nicht mehr hier. Was die Mitglieder geschickt haben, ist als zurückgenommen markiert.",
+    "still": "Alle, die sie leiten, lesen hier noch, über eine andere Rolle. Die Administratoren können das in den Einstellungen der Gruppe beenden:",
     "out": "Diese Gruppe herausnehmen",
-    "outSay": "Alle, die sie leiten, verlieren den Zugang sofort. Was die Mitglieder geschickt haben, wird als zurückgenommen markiert, und sie erfahren, dass die Gruppe nicht mehr hier ist.",
+    "access": "Alle, die sie leiten, verlieren den Zugang sofort.",
+    "stays": "Alle, die sie leiten, lesen hier weiter, über eine andere Rolle, die sie haben. Die Administratoren können das in den Einstellungen der Gruppe beenden, unter „Menschen und ihre Rollen“.",
+    "outSay": "Was die Mitglieder geschickt haben, wird als zurückgenommen markiert, und sie erfahren, dass die Gruppe nicht mehr hier ist.",
     "outYes": "Herausnehmen",
     "more": "Diese Gruppe darf hier mehr als andere. Auch das endet.",
     "back": "Zurückgenommen, aber noch hier",
@@ -188,5 +194,6 @@
     "memberOnly": "Jedes Mitglied einer Gruppe, die kommt, wird das gefragt. Die anderen in der Gruppe sehen es nicht.",
     "shownGroup": "Die anderen in der Gruppe dürfen es sehen, wenn zustimmt, wer jene Gruppe leitet.",
     "noMembers": "Du fragst nichts über die Mitglieder einer Gruppe, die kommt. Genau das erfahren sie und alle, die sie leiten."
-  }
+  },
+  "live": "In „{group}“ läuft gerade eine Live-Stunde oder ein Wettbewerb. Wer den Code oder den Link dazu hat, kann mitmachen, auch ohne Konto. Zu sehen ist dort nur das, sonst nichts."
 }

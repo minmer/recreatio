@@ -64,9 +64,11 @@
   },
   "leave": {
     "go": "Leave with the whole group",
-    "say": "Everybody who leads your group loses access at once. What your members sent is marked as taken back there, and they are told that the group has left. The administrators there keep the answers until they delete them.",
+    "access": "Everybody who leads your group loses access at once.",
+    "stays": "Everybody who leads your group still reads “{group}” through another role they have. An administrator there can end that in the settings of the group, under “People and their roles”.",
+    "say": "What your members sent is marked as taken back there, and they are told that the group has left. The administrators there keep the answers until they delete them.",
     "yes": "Leave with the whole group",
-    "more": "Your group has more there than others, for example the right to change something, or a role that opens other groups too. That ends as well.",
+    "more": "Your group has more there than others, for example the right to change something. That ends as well.",
     "last": "Nobody else leads that group. First let somebody else there lead it."
   },
   "member": {
@@ -130,7 +132,8 @@
   },
   "ended": {
     "say": "“{group}”: your group has not been there since {day}.",
-    "sent": "What you sent is marked as taken back there. The administrators keep it until they delete it."
+    "sent": "What you sent is marked as taken back there. The administrators keep it until they delete it.",
+    "stays": "Those who lead your group still read “{group}” through another role. An administrator there can end that in the settings of the group, under “People and their roles”."
   },
   "page": {
     "title": "With other groups",
@@ -155,8 +158,11 @@
     },
     "notTold": "You are not told how many members a group has, or who has not answered.",
     "left": "“{group}” has not been here since {day}. What its members sent is marked as taken back.",
+    "still": "Those who lead it still read here through another role. An administrator can end that in the settings of the group:",
     "out": "Take this group out",
-    "outSay": "Everybody who leads it loses access at once. What its members sent is marked as taken back, and they are told that the group is no longer here.",
+    "access": "Everybody who leads it loses access at once.",
+    "stays": "Everybody who leads it still reads here through another role they have. An administrator can end that in the settings of the group, under “People and their roles”.",
+    "outSay": "What its members sent is marked as taken back, and they are told that the group is no longer here.",
     "outYes": "Take it out",
     "more": "This group may do more here than others. That ends as well.",
     "back": "Taken back, but still here",
@@ -188,5 +194,6 @@
     "memberOnly": "Each member of a group that comes is asked this. The others in the group do not see it.",
     "shownGroup": "The others in the group may see it, if whoever leads that group agrees.",
     "noMembers": "You ask nothing about the members of a group that comes. They and whoever leads them are told exactly that."
-  }
+  },
+  "live": "A live lesson or a contest is open in “{group}” right now. Whoever has its code or link can join it, also without an account. They see only this and nothing else."
 }

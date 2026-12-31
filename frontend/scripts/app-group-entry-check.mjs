@@ -296,6 +296,21 @@ try {
   assert.deepEqual([m.controllerMark({ controller: null }), m.controllerMark({ controller: { name: 'x', id: 'AB', version: 3 } })], [null, 'ab:3']);
 
   /* A published question keeps its meaning: the same examples as in the check of the service. */
+  for (const [before, now, small] of [
+    ['Hat dein Kind eine Alergie?', 'Hat dein Kind eine Allergie?', true], ['Czy masz jakieś alergje', 'Czy masz jakieś alergie?', true], ['Adress of the parents', 'Address of the parents', true], ['Vorname, Nachname', 'Vorname und Nachname', false],
+    ['Mein Kind darf alleine nach Hause gehen', 'Mein Kind darf nicht alleine nach Hause gehen', false], ['Hat dein Kind keine Allergie?', 'Hat dein Kind eine Allergie?', false], ['Hat dein Kind eine Allergie?', 'Hat dein Kind keine Allergie?', false],
+    ['Mein Kind darf nicht schwimmen', 'Mein Kind darf schwimmen', false], ['Mein Kind darf nicht schwimmen', 'Mein Kind darf nichts schwimmen', false], ['Moje dziecko nie może pływać', 'Moje dziecko może pływać', false],
+    ['Bez orzechów', 'Brak orzechów', false], ['Tylko dla dorosłych', 'Tyle dla dorosłych', false], ['My child may never swim', 'My child may ever swim', false], ['I agree without photos', 'I agree with photos', false],
+    ['Only with my parents', 'Holy with my parents', false], ['Older than 16', 'Older than 18', false], ['Klasse 3a', 'Klasse 3b', false], ['My child is healthy', 'My child is unhealthy', false], ['Ich bin gesund', 'Ich bin ungesund', false],
+    ['Ich darf das', 'Ich darf was', false], ['Name des Vaters', 'Name der Mutter', false], ['Telefon', 'Telefonnummer', false],
+    ['Wohnort', 'Wohnung', false], ['Reise2026', 'Reise2027', false], ['Telefon', 'Telefon der Eltern', false]
+  ]) assert.equal(m.isCorrection(before, now), small, `"${before}" → "${now}"`);
+  /* The two lists of words that turn a sentence round are one. */
+  const listed = async (path, from, to) => { const s = await readFile(join(process.cwd(), path), 'utf8'); return s.slice(s.indexOf(from), s.indexOf(to, s.indexOf(from))); };
+  const here = [...(await listed('src/app/groupspace/entry/description.ts', 'const TURNING', ').split')).matchAll(/'([^']+)'/g)].flatMap((x) => x[1].trim().split(' '));
+  const there = [...(await listed('../backend/Api/Areas/Entry.Version.cs', '> Turning = new', '};')).matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  assert.ok(here.length > 75 && new Set(here).size === here.length);
+  assert.deepEqual([...here].sort(), [...new Set(there)].sort(), 'the page and the service know the same words');
   assert.deepEqual([['Telefon', 'Telefn'], ['What dont you eat', "What don't you eat?"], ['Phone', "Parents' phone"], ['Food', 'Birthday']].map((x) => m.isCorrection(...x)), [true, true, false, false]);
   const line = (n, label, kind = 'line', help = null) => ({ field: { fieldId: id(n), label, kind, help }, extra: { purpose: 'x' }, part: {} });
   const was = { controller: {}, parts: [], doc: { entries: [{ id: id(1), label: 'Food' }, { id: id(2).toUpperCase(), label: 'I agree', help: 'to photographs' }] } };
@@ -404,6 +419,7 @@ try {
         assert.ok(await has('[data-entry-overview]'), `${one} stands there`);
         if (one === 'plain') await b.eval("document.querySelectorAll('.ge details').forEach((d) => { d.open = true; })");
         const text = await measure(`overview-${one}-${tag}`, width);
+        assert.equal(await b.eval("document.querySelectorAll('[data-live]').length"), one === 'odd' ? 1 : 0, `${one}: that anybody joins the open lesson, only while there is one`);
         if (one === 'stranger') assert.ok(!/\d+ (people|Personen|os)/.test(text), 'no number for somebody without a way in');
       }
 
@@ -416,6 +432,7 @@ try {
         assert.equal(text.includes(going[lang].sides.nothing), one === 'silent', `groups: ${one}: whether anything is asked about the members (${lang})`);
         assert.equal(text.includes(going[lang].sides.themselves), one !== 'silent', `groups: ${one}: that each member decides alone (${lang})`);
         assert.equal(await b.eval("document.querySelectorAll('[data-entry-overview]').length"), one === 'groups' ? 2 : 3, `groups: ${one}: the sides`);
+        assert.equal(await b.eval("document.querySelectorAll('[data-live]').length"), one === 'both' ? 1 : 0, `groups: ${one}: the open lesson, once`);
       }
 
       /* From nothing to a published description. */
@@ -713,6 +730,19 @@ try {
       }
       await press('[data-group-leave-yes]');
       assert.ok(await b.until(`document.querySelector('[data-group-leaving] [role=alert]')?.textContent === ${JSON.stringify(going[lang].leave.last)}`, 20000), 'the only ones who lead the other group read what to do');
+      /* Another role still opens it: nobody promises that the access ends, before and after, on both sides. */
+      await at('view=groups&case=stays');
+      assert.ok(await has('[data-our-going] [data-group-leave]', 30000) && await has('[data-group-here] [data-group-leave]'));
+      for (const [side, words] of [['[data-our-going]', going[lang].leave], ['[data-group-here]', going[lang].here]]) {
+        await press(`${side} [data-group-leave]`);
+        const says = await b.eval(`document.querySelector('${side} [data-group-leaving]').textContent`);
+        assert.ok(says.includes(words.stays.split('{group}').pop()) && !says.includes(words.access), `${side}: before: who still reads, and who ends that (${says})`);
+        if (side === '[data-our-going]') await measure(`groups-stays-${width}-${lang}`, width);
+      }
+      await measure(`groups-stays-here-${width}-${lang}`, width);
+      await at('view=groups&case=left');
+      assert.ok(await has('[data-going-ended] [data-group-stays]', 30000) && await has('[data-group-left] [data-group-stays] a[href]'), 'after: both sides read it, and the administrators get there with one press');
+      assert.ok((await measure(`groups-left-${width}-${lang}`, width)).includes(going[lang].here.still));
       /* The administrators there: what was taken back is still listed, and can be deleted. */
       await at('view=groups&case=taken');
       assert.ok(await has('[data-taken-back="1"] [data-back]', 30000), 'answers that were taken back are listed');

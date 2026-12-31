@@ -274,6 +274,10 @@ const LIFETIME_SECONDS = 2 * 365 * 24 * 60 * 60;
 
 export type Capability = 'read' | 'write' | 'admin' | 'certify';
 
+/** Nobody gives more than they have here: whoever only lets people in gives reading (0170; the service says the same). Only this is offered. */
+export const levelsToGive = (mine: AreaRow['myLevel']): readonly ('read' | 'write' | 'admin')[] =>
+  (mine === 'admin' ? ['read', 'write', 'admin'] : mine === 'write' ? ['read', 'write'] : ['read']);
+
 /**
  * Ein Zertifikat auf einen BEREICH.
  *

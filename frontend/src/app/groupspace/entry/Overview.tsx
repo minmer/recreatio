@@ -50,10 +50,17 @@ export function Sentences({ of }: { readonly of: Pick<Description, 'entries' | '
   return <>{sentencesOf(of).map((s) => <SentenceLine key={s.key} s={s} there={null} member={false} />)}</>;
 }
 
+/** Anybody with the code or the link joins the lesson that is open now, without a question. They read no answers, so it stands beside the sentences. */
+export function LiveNow({ places, there = null }: { readonly places: Description['places']; readonly there?: string | null }) {
+  const t = useT();
+  if (!places.some((p) => p.live === true)) return null;
+  return <p className="gs-say" data-live="">{there === null ? t('groupEntry.live') : t('groupGoing.live', { group: there })}</p>;
+}
+
 /**
  * `there`: the reader is not in this group but in another one that goes there, so each sentence names the group whose people see it.
  * `member`: the reader is not asked this, a member of the group they lead (or of one that comes) is: no sentence says "you".
- * `title` and `nothing` say it in other words, `clause`: who answers for the data (once on a page).
+ * `title` and `nothing` say it in other words, `clause`: who answers for the data, and whether a live lesson is open (once on a page).
  */
 export function Overview({ description, heading = 2, there = null, member = false, title, nothing, clause = true }: {
   readonly description: Pick<Description, 'version' | 'entries' | 'parts' | 'places' | 'controller'>; readonly heading?: 1 | 2;
@@ -68,6 +75,7 @@ export function Overview({ description, heading = 2, there = null, member = fals
       {sentences.length === 0
         ? <p className="gs-say">{nothing ?? t('groupEntry.nothing')}</p>
         : <ul className="ge-list">{sentences.map((s) => <SentenceLine key={s.key} s={s} there={there} member={member} />)}</ul>}
+      {clause && <LiveNow places={description.places} there={there} />}
       {clause && <ControllerClause controller={description.controller} context="collect" />}
     </section>
   );

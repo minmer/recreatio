@@ -5,7 +5,8 @@
  *      nothing the service would refuse;
  *   3. as whom somebody comes in: only what opens exactly these groups with exactly this right, and what the maker leads;
  *   4. the sentence in all three languages, for every choice, right and number;
- *   5. every place that lets somebody in opens the dialog; a link is made only where it is written down here.
+ *   5. every place that lets somebody in opens the dialog; a link is made only where it is written down here;
+ *   6. nobody is offered to give a right they do not have in the group themselves.
  *
  *   node scripts/app-links-dialog-check.mjs
  */
@@ -25,12 +26,13 @@ const ok = (what) => console.log(`  ok  ${what}`);
 try {
   await useLocale('en');
   const entry = join(workspace, 'entry.ts'), out = join(workspace, 'bundle.mjs');
-  await writeFile(entry, `export * from '${app}links/shareRules';\nexport { schoolYear } from '${app}areas/schoolYear';\n`);
+  await writeFile(entry, `export * from '${app}links/shareRules';\nexport { schoolYear } from '${app}areas/schoolYear';\nexport { levelsToGive } from '${app}areas/area';\nexport { levelToAdd } from '${app}chat/chat';\n`
+    + `export { CommonRoleChoice, NEW_ROLE } from '${app}roles/CommonRoleField';\nexport { createElement } from 'react';\nexport { renderToStaticMarkup } from 'react-dom/server';\n`);
   await build({
     entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', outfile: out, logLevel: 'error',
     nodePaths: [join(process.cwd(), 'node_modules')],
     banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
-    define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) },
+    define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' },
     loader: { '.css': 'empty', '.svg': 'text', '.png': 'empty', '.woff2': 'empty' }
   });
   const m = await import(pathToFileURL(out).href);
@@ -140,7 +142,29 @@ try {
   for (const f of having(/<TermsFold\b/)) assert.ok(['communities/CommunityRun.tsx', 'links/Share.tsx'].includes(f), f);
   ok('the places as listed; a link is made in five files, three of them with the rules of the dialog, one from a document, one is the maker itself');
 
+  console.log('6. nobody is offered to give more than they have');
+  await useLocale('en');
+  const words = JSON.parse(await readFile(join(process.cwd(), 'src/locales/en/links.json'), 'utf8')).level;
+  assert.deepEqual(['admin', 'write', 'read', null].map(m.levelsToGive), [['read', 'write', 'admin'], ['read', 'write'], ['read'], ['read']]);
+  const offered = (myLevel) => {
+    const html = m.renderToStaticMarkup(m.createElement(m.CommonRoleChoice, {
+      roles: [], failed: null, areas: [{ areaId: 'A', name: 'Choir', myLevel, mayCertify: true }], many: true, picked: new Map([[m.NEW_ROLE, false]]), onPicked: () => undefined,
+      draft: { name: 'x', areas: [{ areaId: 'A', capability: 'read' }] }, onDraft: () => undefined, busy: false
+    }));
+    return ['read', 'write', 'admin'].filter((l) => html.includes(`>${words[l].label}<`));
+  };
+  assert.deepEqual([offered('read'), offered('write'), offered('admin')], [['read'], ['read', 'write'], ['read', 'write', 'admin']], 'a new role from a link or a form');
+  const chat = (capabilities, more = {}) => ({ kind: 'area', postingPolicy: 'members', members: [{ roleId: 'me', capabilities }, { roleId: 'other', capabilities: ['admin'] }], ...more });
+  assert.deepEqual([chat(['read', 'certify']), chat(['write', 'certify']), chat(['admin']), chat(['admin'], { postingPolicy: 'writers' }), chat(['admin'], { kind: 'channel' })].map((c) => m.levelToAdd(c, (id) => id === 'me')),
+    ['read', 'write', 'write', 'read', 'read'], 'into a conversation');
+  assert.match(source['areas/AddRole.tsx'], /levelsToGive\(area\.myLevel\)/);
+  assert.match(source['chat/ChatSettings.tsx'], /await addToChat\([^\n]*levelToAdd\(chat, /);
+  assert.match(source['chat/AskSetup.tsx'], /levelsToGive\(ownArea\?\.myLevel \?\? null\)\.includes\('write'\) && <InviteePicker/);
+  ok('whoever only lets people in is offered reading, in a new role, a role added here, a conversation and among those who answer');
+
   console.log('app-links-dialog-check: ok');
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }
+/* The app itself keeps something waiting (its conversations): done is done. */
+process.exit(0);

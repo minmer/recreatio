@@ -11,7 +11,7 @@ import { WorkspaceError } from '../core/session';
 import { InviteePicker, KIND, nameOf, useKnown } from '../roles/RolePicker';
 import { viewPath } from '../routes';
 import { askText } from '../ui/dialogs';
-import { type ChatDetail, type ChatRow, type Invitee, addToChat, chatMode, loadChats, setMemberName, moderatesIn } from './chat';
+import { type ChatDetail, type ChatRow, type Invitee, addToChat, chatMode, levelToAdd, loadChats, setMemberName, moderatesIn } from './chat';
 import type { Me } from './chatShared';
 import { RuleWay } from './RuleWay';
 import { isRefusal } from './contactRules';
@@ -169,7 +169,7 @@ export function ChatSettings({ me, chat, names, keys, onChanged }: {
             /* 0170 — one who cannot be added does not stop the others, and stays in the field. */
             const refused: { readonly one: Invitee; readonly why: string }[] = [];
             for (const one of adding) {
-              try { await addToChat(me.ring, chat, one, issuer, chat.kind === 'channel' || chat.postingPolicy === 'writers' ? 'read' : 'write'); } catch (e) {
+              try { await addToChat(me.ring, chat, one, issuer, levelToAdd(chat, (id) => me.ring.has(id))); } catch (e) {
                 if (!isRefusal(e)) throw e;
                 refused.push({ one, why: (e as Error).message });
               }

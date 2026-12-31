@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { createArea, dropFromArea, joinArea, loadAreas, loadMembers, renameArea, type AreaRow } from '../areas/area';
+import { createArea, dropFromArea, joinArea, levelsToGive, loadAreas, loadMembers, renameArea, type AreaRow } from '../areas/area';
 import { AreaPick } from '../areas/AreaPick';
 import { inheritController, publicAreaController, controllerChanged, type ControllerInfo } from '../areas/controllers';
 import { setParent } from '../communities/communityStore';
@@ -243,7 +243,8 @@ export function AskSetup({ raw, onSet, ctx, busy }: EditorProps) {
           </ul>
           {issuer !== null && (
             <>
-              <InviteePicker known={known} chosen={adding} single={false} busy={blocked} onChange={setAdding} />
+              {/* Whoever answers may write: only who may write here themselves gives that. */}
+              {levelsToGive(ownArea?.myLevel ?? null).includes('write') && <InviteePicker known={known} chosen={adding} single={false} busy={blocked} onChange={setAdding} />}
               {adding.length > 0 && (
                 <div className="wk-actions">
                   <button type="button" className="wk-btn wk-btn-quiet" disabled={blocked}

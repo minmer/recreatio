@@ -6,7 +6,7 @@
 import { ControllerClause } from '../../areas/ControllerClause';
 import { useT } from '../../core/i18n';
 import { sideOf, type Description } from './model';
-import { Overview } from './Overview';
+import { LiveNow, Overview } from './Overview';
 
 /** Nothing is asked about the members: both sides are told exactly that. */
 export const asksMembers = (d: Pick<Description, 'members'>): boolean => (d.members ?? []).length > 0;
@@ -23,6 +23,7 @@ export function Sides({ description: d, heading = 2 }: { readonly description: D
       <p className="ge-who" data-entry-with="">{t('groupGoing.sides.along')}</p>
       <Overview description={sideOf(d, 'member')} member title={t('groupGoing.sides.members')} nothing={t('groupGoing.sides.nothing')} clause={false} />
       {asksMembers(d) && <p className="ge-who">{t('groupGoing.sides.themselves')}</p>}
+      <LiveNow places={d.places} />
       <ControllerClause controller={d.controller} context="collect" />
     </div>
   );

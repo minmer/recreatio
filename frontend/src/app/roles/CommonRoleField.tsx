@@ -12,7 +12,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import type { AreaRow } from '../areas/area';
+import { levelsToGive, type AreaRow } from '../areas/area';
 import { Segment } from '../ui/Segment';
 import { givableRoles, reachWords, type GivableRole, type NewRoleDraft } from './commonRole';
 import type { Ring } from '../core/keys';
@@ -143,7 +143,7 @@ export function CommonRoleChoice({
                           <span>{a.name}</span>
                         </label>
                         {level !== undefined && (
-                          <Segment now={level} busy={busy} options={LINK_LEVELS.map((l) => ({ value: l.value, label: l.label }))}
+                          <Segment now={level} busy={busy} options={LINK_LEVELS.filter((l) => levelsToGive(a.myLevel).includes(l.value)).map((l) => ({ value: l.value, label: l.label }))}
                             onPick={(next: LinkLevel) => onDraft({ ...draft, areas: draft.areas.map((x) => (x.areaId === a.areaId ? { ...x, capability: next } : x)) })} />
                         )}
                       </li>

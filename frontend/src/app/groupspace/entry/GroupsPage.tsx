@@ -13,6 +13,7 @@ import { forgetKeys } from '../../core/ringOf';
 import { Unreachable } from '../../core/session';
 import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
+import { viewPath } from '../../routes';
 import { entrancePath } from '../arrange';
 import { Away } from '../bits';
 import { same, type AccountCaller, type Caller } from '../caller';
@@ -74,7 +75,10 @@ export function GroupsPage({ caller, back, again }: { readonly caller: Caller; r
         );
       })}
       {ended.map((g) => (
-        <p key={g.entryId} className="gs-say" data-going-ended={g.entryId}>{t('groupGoing.ended.say', { group: g.name, day: dayOf(g.endedAt, t.locale) })}{g.sent && ` ${t('groupGoing.ended.sent')}`}</p>
+        <p key={g.entryId} className="gs-say" data-going-ended={g.entryId}>
+          {t('groupGoing.ended.say', { group: g.name, day: dayOf(g.endedAt, t.locale) })}{g.sent && ` ${t('groupGoing.ended.sent')}`}
+          {ours?.going.some((o) => o.entryId === g.entryId && o.stays === true) && <span data-group-stays=""> {t('groupGoing.ended.stays', { group: g.name })}</span>}
+        </p>
       ))}
       {people !== null && caller.kind === 'account' && (here.length > 0 || left.length > 0 || taken.length > 0) && <Here caller={caller} people={people} look={look} />}
     </div>
@@ -110,8 +114,9 @@ function OurPart({ caller, ours, one, look, again }: {
           <p className="ge-who">{t('groupGoing.lead.notWhat')}</p>
         </>
       )}
-      <Ending words={one.letIn ? { go: 'groupGoing.leave.go', say: 'groupGoing.leave.say', yes: 'groupGoing.leave.yes' } : { go: 'groupEntry.mine.withdraw', say: 'groupEntry.mine.withdrawSay', yes: 'groupEntry.mine.withdraw' }}
-        more={one.more === true ? 'groupGoing.leave.more' : undefined} off={!one.mine} act={async () => {
+      <Ending words={!one.letIn ? { go: 'groupEntry.mine.withdraw', say: ['groupEntry.mine.withdrawSay'], yes: 'groupEntry.mine.withdraw' }
+        : { go: 'groupGoing.leave.go', say: [one.stays === true ? 'groupGoing.leave.stays' : 'groupGoing.leave.access', 'groupGoing.leave.say'], yes: 'groupGoing.leave.yes' }}
+        group={one.name ?? ''} stays={one.stays === true} more={one.more === true ? 'groupGoing.leave.more' : undefined} off={!one.mine} act={async () => {
           await leaveGroup({ kind: 'account', ring: caller.me.ring }, one.areaId, { registrationId: one.entryId });
           forgetKeys(); await look(); again();
         }} />
@@ -121,7 +126,7 @@ function OurPart({ caller, ours, one, look, again }: {
 }
 
 /** Two presses: what it means stands between them. */
-function Ending({ words, more, off = false, act }: { readonly words: { readonly go: string; readonly say: string; readonly yes: string }; readonly more?: string | undefined; readonly off?: boolean; readonly act: () => Promise<void> }) {
+function Ending({ words, group = '', stays = false, more, off = false, act }: { readonly words: { readonly go: string; readonly say: readonly string[]; readonly yes: string }; readonly group?: string; readonly stays?: boolean; readonly more?: string | undefined; readonly off?: boolean; readonly act: () => Promise<void> }) {
   const t = useT();
   const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -132,8 +137,8 @@ function Ending({ words, more, off = false, act }: { readonly words: { readonly 
     try { await act(); setAsked(false); } catch (e) { setFailed(whyNot(e).code === 'last' ? 'groupGoing.leave.last' : 'groupEntry.failed'); } finally { setBusy(false); }
   };
   return asked ? (
-    <div className="ge-leave" data-group-leaving="">
-      <p>{t(words.say)}</p>
+    <div className="ge-leave" data-group-leaving="" data-group-stays={stays || undefined}>
+      {words.say.map((s) => <p key={s}>{t(s, { group })}</p>)}
       {more !== undefined && <p data-group-more="">{t(more)}</p>}
       <div className="wk-actions">
         <button type="button" className="wk-btn" disabled={busy} data-group-leave-yes="" onClick={() => { void go(); }}>{t(words.yes)}</button>
@@ -186,12 +191,16 @@ function Here({ caller, people, look }: { readonly caller: AccountCaller; readon
                 {from.map((e) => { const one = said(e.registrationId); return <li key={e.registrationId} data-sent={e.registrationId}><b>{one.name ?? t('groupHome.lead.someone')}</b>{one.answers.length > 0 && <Words answers={one.answers} />}</li>; })}
               </ul>
             )}
-            <Ending off={!lead} more={g.more === true ? 'groupGoing.here.more' : undefined} words={{ go: 'groupGoing.here.out', say: 'groupGoing.here.outSay', yes: 'groupGoing.here.outYes' }} act={async () => { await putEntryAside({ row: g }); await look(); }} />
+            <Ending off={!lead} more={g.more === true ? 'groupGoing.here.more' : undefined} stays={g.stays === true} words={{ go: 'groupGoing.here.out', say: [g.stays === true ? 'groupGoing.here.stays' : 'groupGoing.here.access', 'groupGoing.here.outSay'], yes: 'groupGoing.here.outYes' }} act={async () => { await putEntryAside({ row: g }); await look(); }} />
           </article>
         );
       })}
       {here.length > 0 && <p className="ge-who">{t('groupGoing.here.notTold')}</p>}
-      {left.map((g) => <p key={g.registrationId} className="gs-say" data-group-left={g.registrationId}>{t('groupGoing.here.left', { group: name(g.registrationId), day: dayOf(g.at, t.locale) })}</p>)}
+      {left.map((g) => (
+        <p key={g.registrationId} className="gs-say" data-group-left={g.registrationId}>{t('groupGoing.here.left', { group: name(g.registrationId), day: dayOf(g.at, t.locale) })}
+          {g.stays === true && <span data-group-stays=""> {t('groupGoing.here.still')}{lead && <> <a className="wk-link" href={viewPath('areas', caller.areaId, 'osoby')}>{t('people.settings.goPeople')}</a></>}</span>}
+        </p>
+      ))}
       {back.length > 0 && (
         <section className="ge-here" data-taken-back={back.length}>
           <Taken className={only ? 'ge-big' : 'ge-label'}>{t('groupGoing.here.back')}</Taken>
@@ -202,7 +211,7 @@ function Here({ caller, people, look }: { readonly caller: AccountCaller; readon
               return (
                 <li key={e.registrationId} data-back={e.registrationId}><b>{one.name ?? t('groupHome.lead.someone')}</b> <span className="ge-who">{t('groupGoing.page.since', { day: dayOf(e.at, t.locale) })}</span>
                   {one.answers.length > 0 && <Words answers={one.answers} />}
-                  <Ending off={!lead} words={{ go: 'groupGoing.here.delete', say: 'groupGoing.here.deleteSay', yes: 'groupGoing.here.deleteYes' }} act={async () => { await deleteAnswers(e.registrationId); await look(); }} />
+                  <Ending off={!lead} words={{ go: 'groupGoing.here.delete', say: ['groupGoing.here.deleteSay'], yes: 'groupGoing.here.deleteYes' }} act={async () => { await deleteAnswers(e.registrationId); await look(); }} />
                 </li>
               );
             })}

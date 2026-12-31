@@ -33,6 +33,8 @@ interface EntryRow {
   readonly leading?: number | null;
   /** Its role may do more here than the others; that ends when it is taken out. */
   readonly more?: boolean;
+  /** Its leaders have another role that opens this group: they go on reading here after it is taken out. */
+  readonly stays?: boolean;
 }
 
 export interface EntryPeople {
@@ -47,7 +49,8 @@ export interface EntryPeople {
   /** What members of groups have sent, each with the entry of their group; and the groups that went out lately. */
   readonly through?: {
     readonly entries: readonly { readonly registrationId: string; readonly entryId: string; readonly at: string }[];
-    readonly left: readonly { readonly registrationId: string; readonly at: string }[];
+    /** `stays`: the group has gone, and its leaders still read here through another role. */
+    readonly left: readonly { readonly registrationId: string; readonly at: string; readonly stays?: boolean }[];
     /** Taken back, put aside or over with their group, and the answers are still here. */
     readonly back?: readonly { readonly registrationId: string; readonly at: string }[];
   };

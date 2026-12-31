@@ -925,6 +925,13 @@ export async function startOwnChat(ring: Ring, me: { role: SealedRole; name: str
   return chatId;
 }
 
+/**
+ * With which level somebody comes into this conversation: writing where only those talk who may write is given in the group. Whoever only lets
+ * people in, and may not write in the group, gives reading: talking along comes with it.
+ */
+export const levelToAdd = (chat: Pick<ChatDetail, 'kind' | 'postingPolicy' | 'members'>, mine: (roleId: string) => boolean): 'read' | 'write' =>
+  (chat.kind === 'channel' || chat.postingPolicy === 'writers' || !chat.members.some((m) => mine(m.roleId) && (m.capabilities.includes('write') || m.capabilities.includes('admin'))) ? 'read' : 'write');
+
 /** Jemanden in den Chat nehmen — das heisst: in seinen Bereich, mit allen Schlüsseln, die ich halte. */
 export async function addToChat(
   ring: Ring, chat: ChatDetail, invitee: Invitee, issuerRoleId: string, level: 'read' | 'write' | 'admin' = 'write'

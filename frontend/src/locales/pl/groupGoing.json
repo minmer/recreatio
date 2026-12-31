@@ -66,9 +66,11 @@
   },
   "leave": {
     "go": "Odejdź z całą grupą",
-    "say": "Wszyscy, którzy prowadzą Twoją grupę, od razu tracą dostęp. To, co wysłali członkowie, będzie tam oznaczone jako wycofane, a oni dowiedzą się, że grupa odeszła. Administratorzy tamtej grupy mają te odpowiedzi, dopóki ich nie usuną.",
+    "access": "Wszyscy, którzy prowadzą Twoją grupę, od razu tracą dostęp.",
+    "stays": "Wszyscy, którzy prowadzą Twoją grupę, nadal czytają grupę „{group}”, bo mają jeszcze inną rolę. Administratorzy tamtej grupy mogą to zakończyć w ustawieniach grupy, w „Ludzie i ich role”.",
+    "say": "To, co wysłali członkowie, będzie tam oznaczone jako wycofane, a oni dowiedzą się, że grupa odeszła. Administratorzy tamtej grupy mają te odpowiedzi, dopóki ich nie usuną.",
     "yes": "Odejdź z całą grupą",
-    "more": "Twoja grupa ma tam więcej niż inni, na przykład prawo do zmian albo rolę, która otwiera też inne grupy. To też się skończy.",
+    "more": "Twoja grupa ma tam więcej niż inni, na przykład prawo do zmian. To też się skończy.",
     "last": "Nikt inny nie prowadzi tamtej grupy. Niech najpierw zacznie ją prowadzić ktoś jeszcze."
   },
   "member": {
@@ -140,7 +142,8 @@
   },
   "ended": {
     "say": "„{group}”: Twojej grupy już tam nie ma. Od kiedy: {day}.",
-    "sent": "To, co było wysłane, jest tam oznaczone jako wycofane. Administratorzy mają to, dopóki tego nie usuną."
+    "sent": "To, co było wysłane, jest tam oznaczone jako wycofane. Administratorzy mają to, dopóki tego nie usuną.",
+    "stays": "Osoby, które prowadzą Twoją grupę, nadal czytają grupę „{group}”, bo mają jeszcze inną rolę. Administratorzy tamtej grupy mogą to zakończyć w ustawieniach grupy, w „Ludzie i ich role”."
   },
   "page": {
     "title": "Z innymi grupami",
@@ -169,8 +172,11 @@
     },
     "notTold": "Nie dowiesz się, ilu członków ma grupa ani kto nie odpowiedział.",
     "left": "Grupy „{group}” już tu nie ma. Od kiedy: {day}. To, co wysłali jej członkowie, jest oznaczone jako wycofane.",
+    "still": "Osoby, które ją prowadzą, nadal tu czytają, bo mają jeszcze inną rolę. Administratorzy mogą to zakończyć w ustawieniach grupy:",
     "out": "Wyprowadź tę grupę",
-    "outSay": "Wszyscy, którzy ją prowadzą, od razu tracą dostęp. To, co wysłali członkowie, będzie oznaczone jako wycofane, a oni dowiedzą się, że grupy już tu nie ma.",
+    "access": "Wszyscy, którzy ją prowadzą, od razu tracą dostęp.",
+    "stays": "Wszyscy, którzy ją prowadzą, nadal tu czytają, bo mają jeszcze inną rolę. Administratorzy mogą to zakończyć w ustawieniach grupy, w „Ludzie i ich role”.",
+    "outSay": "To, co wysłali członkowie, będzie oznaczone jako wycofane, a oni dowiedzą się, że grupy już tu nie ma.",
     "outYes": "Wyprowadź",
     "more": "Ta grupa może tu więcej niż inni. To też się skończy.",
     "back": "Wycofane, ale nadal tutaj",
@@ -202,5 +208,6 @@
     "memberOnly": "O to pytamy każdego członka grupy, która przychodzi. Inni w grupie tego nie widzą.",
     "shownGroup": "Inni w grupie mogą to widzieć, jeśli zgodzi się ten, kto prowadzi tamtą grupę.",
     "noMembers": "Nie pytasz o członków grupy, która przychodzi. Dokładnie tego dowiedzą się oni i ci, którzy ich prowadzą."
-  }
+  },
+  "live": "W grupie „{group}” trwa teraz lekcja na żywo albo zawody. Kto ma kod lub link, może dołączyć, także bez konta. Widzi tylko to i nic więcej."
 }

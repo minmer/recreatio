@@ -183,8 +183,10 @@ export interface OurGoing {
   readonly endedAt: string | null;
   /** This account holds the role the group entered with, so it can take the group out. */
   readonly mine: boolean;
-  /** The role has more there than the way in, and all of that ends when the group leaves. */
+  /** The role has more there than the way in, and that ends when the group leaves. */
   readonly more?: boolean;
+  /** Through another role its leaders go on reading that group afterwards; with `endedAt`: they still do. */
+  readonly stays?: boolean;
   /** How many people lead this group with that role now: they are all there. */
   readonly people?: number | null;
   /** The questions its members are asked. */
