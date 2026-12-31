@@ -303,7 +303,8 @@ try {
     ['Bez orzechów', 'Brak orzechów', false], ['Tylko dla dorosłych', 'Tyle dla dorosłych', false], ['My child may never swim', 'My child may ever swim', false], ['I agree without photos', 'I agree with photos', false],
     ['Only with my parents', 'Holy with my parents', false], ['Older than 16', 'Older than 18', false], ['Klasse 3a', 'Klasse 3b', false], ['My child is healthy', 'My child is unhealthy', false], ['Ich bin gesund', 'Ich bin ungesund', false],
     ['Ich darf das', 'Ich darf was', false], ['Name des Vaters', 'Name der Mutter', false], ['Telefon', 'Telefonnummer', false],
-    ['Wohnort', 'Wohnung', false], ['Reise2026', 'Reise2027', false], ['Telefon', 'Telefon der Eltern', false]
+    ['Wohnort', 'Wohnung', false], ['Reise2026', 'Reise2027', false], ['Telefon', 'Telefon der Eltern', false],
+    ['Telephone of the mohter', 'Telephone of the mother', true], ['Telephone of the mother', 'Telephone of the father', false], ['Treffen am Montag', 'Treffen am Sonntag', false], ['Fahrt im Juni', 'Fahrt im Juli', false], ['Trip in June', 'Trip in July', false], ['Seit zwei Jahren', 'Seit drei Jahren', false], ['Is it legal', 'Is it illegal', false], ['Maximum height', 'Minimum height', false], ['Das darf es immer', 'Das darf es nimmer', false], ['Adresse der\u202fEltren', 'Adresse der Eltern', true]
   ]) assert.equal(m.isCorrection(before, now), small, `"${before}" → "${now}"`);
   /* The two lists of words that turn a sentence round are one. */
   const listed = async (path, from, to) => { const s = await readFile(join(process.cwd(), path), 'utf8'); return s.slice(s.indexOf(from), s.indexOf(to, s.indexOf(from))); };

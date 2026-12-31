@@ -174,14 +174,6 @@ public static partial class Cogita
         return held.Count == 0 ? null : new Caller(null, held);
     }
 
-    private static async Task<bool> HasSeatKeyAsync(SqlConnection connection, Guid sessionId, Guid seatId, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("SELECT TOP 1 1 FROM app.cogita_session_key WHERE session_id = @s AND access_id = @a;", connection);
-        cmd.Parameters.AddWithValue("@s", sessionId);
-        cmd.Parameters.AddWithValue("@a", seatId);
-        return await cmd.ExecuteScalarAsync(ct) is not null;
-    }
-
     /// <summary>Stimmt das Geheimnis (oder der Code) der Sitzung? In fester Zeit verglichen.</summary>
     private static bool JoinMatches(SessionRow s, string? join)
     {
@@ -250,8 +242,8 @@ public static partial class Cogita
         {
             var seat = await Seat.LiveSeatAsync(connection, cred.Seat, gated: true, ct);
             /* 0170 — not whoever only filled in a form of a group that asks before one enters: the same people the lesson is listed for. */
-            if (seat is not null && (await JoinsInAsync(connection, seat.Value.Id, session.AreaId, ct)
-                || await HasSeatKeyAsync(connection, id, seat.Value.Id, ct)))
+            /* A key of the lesson from before is no way in: whoever left the group has left the lesson too. */
+            if (seat is not null && await JoinsInAsync(connection, seat.Value.Id, session.AreaId, ct))
                 return new Presence(session, false, null, [], seat.Value.Id, false);
         }
 
@@ -491,8 +483,7 @@ public static partial class Cogita
         await using (var cmd = new SqlCommand($"""
             SELECT TOP 100 {SessionColumns} FROM app.cogita_session s
             WHERE s.state NOT IN (N'closed') AND s.host_role_id IS NOT NULL AND s.kind <> N'together'
-              AND (EXISTS (SELECT 1 FROM app.access h WHERE h.id = @seat AND {Audience.JoinsIn("h", "s.area_id")})
-                   OR EXISTS (SELECT 1 FROM app.cogita_session_key k WHERE k.session_id = s.id AND k.access_id = @seat))
+              AND EXISTS (SELECT 1 FROM app.access h WHERE h.id = @seat AND {Audience.JoinsIn("h", "s.area_id")})
             ORDER BY s.updated_at DESC;
             """, connection))
         {

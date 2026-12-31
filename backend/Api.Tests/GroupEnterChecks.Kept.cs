@@ -157,7 +157,8 @@ internal static partial class GroupEnterChecks
                 ("Mein Kind darf nicht schwimmen", "Mein Kind darf schwimmen", false), ("Mein Kind darf nicht schwimmen", "Mein Kind darf nichts schwimmen", false), ("Moje dziecko nie może pływać", "Moje dziecko może pływać", false),
                 ("Bez orzechów", "Brak orzechów", false), ("Tylko dla dorosłych", "Tyle dla dorosłych", false), ("My child may never swim", "My child may ever swim", false), ("I agree without photos", "I agree with photos", false),
                 ("Only with my parents", "Holy with my parents", false), ("Older than 16", "Older than 18", false), ("Klasse 3a", "Klasse 3b", false), ("My child is healthy", "My child is unhealthy", false), ("Ich bin gesund", "Ich bin ungesund", false),
-                ("Ich darf das", "Ich darf was", false), ("Name des Vaters", "Name der Mutter", false), ("Telefon", "Telefonnummer", false), ("Wohnort", "Wohnung", false), ("Reise2026", "Reise2027", false), ("Telefon", "Telefon der Eltern", false)
+                ("Ich darf das", "Ich darf was", false), ("Name des Vaters", "Name der Mutter", false), ("Telefon", "Telefonnummer", false), ("Wohnort", "Wohnung", false), ("Reise2026", "Reise2027", false), ("Telefon", "Telefon der Eltern", false),
+                ("Telephone of the mohter", "Telephone of the mother", true), ("Telephone of the mother", "Telephone of the father", false), ("Treffen am Montag", "Treffen am Sonntag", false), ("Fahrt im Juni", "Fahrt im Juli", false), ("Trip in June", "Trip in July", false), ("Seit zwei Jahren", "Seit drei Jahren", false), ("Is it legal", "Is it illegal", false), ("Maximum height", "Minimum height", false), ("Das darf es immer", "Das darf es nimmer", false), ("Adresse der\u202fEltren", "Adresse der Eltern", true)
             })
                 check(Entry.Correction(was, now) == small, $"meaning: \"{was}\" → \"{now}\" is {(small ? "" : "no ")}correction of the spelling");
             check(Entry.Correction("Telefon", "Telefn") && Entry.Correction("What dont you eat", "What don't you eat?") && !Entry.Correction("Phone", "Parents' phone") && !Entry.Correction("Food", "Birthday"), "meaning: what is a correction");
@@ -227,6 +228,14 @@ internal static partial class GroupEnterChecks
             check(!await ListedAsync(lesson, late.Seat, older) && await GivesAsync(lesson, late.Seat, older) == 0, "lessons: … not whoever only filled in a form of the group");
             var (one, two, three) = (await JoinsAsync(lesson, coming.Token), await JoinsAsync(lesson, early.Token), await JoinsAsync(lesson, late.Token));
             check((one, two, three) == (200, 200, 404), $"lessons: the same people join, nobody else ({one}, {two}, {three})");
+
+            /* Whoever leaves the group leaves the lesson that runs, also with its key. */
+            var entry = await IdAsync("SELECT registration_id FROM app.group_person WHERE access_id = @s AND ended_at IS NULL;", ("@s", coming.Seat));
+            var gone = await PostAsync($"/seat/{coming.Token}/entry/{older.Group}/leave", null, new { registrationId = T(entry) });
+            var listed = (await GetAsync($"/seat/{coming.Token}/cogita/sessions", null)).Body;
+            var (after, still) = (await JoinsAsync(lesson, coming.Token), await JoinsAsync(lesson, early.Token));
+            check(gone.Status == 200 && await CountAsync("SELECT COUNT(*) FROM app.cogita_session_key WHERE access_id = @s;", ("@s", coming.Seat)) == 1 && (after, still) == (404, 200) && !listed.Contains(T(lesson)),
+                $"lessons: whoever left does not go on in the lesson, also with its key ({gone.Status}, {after}, {still})");
 
             /* Nobody talks in this group, and the one from before is counted all the same. */
             var place = await PlaceNowAsync(older);

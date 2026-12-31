@@ -153,8 +153,8 @@ export const linesOf = (s: EntrySettings, fields: readonly OpenField[], draft: D
 
 /** Words that turn a sentence round or limit it. The same list as the service (`Entry.Turning`): matched against, never shown. */
 const TURNING = new Set(( // i18n-ignore
-  'nicht nichts nie niemals niemand nirgends nein ohne nur weder noch außer ausser höchstens mindestens allein alleine bloß bloss kaum ' + // i18n-ignore
-  'not no never none nobody nothing neither nor cannot without only except unless alone most least hardly ' + // i18n-ignore
+  'nicht nichts nie niemals niemand nirgends nein ohne nur weder noch außer ausser höchstens mindestens allein alleine bloß bloss kaum immer nimmer juni juli ' + // i18n-ignore
+  'not no never none nobody nothing neither nor cannot without only except unless alone most least hardly june july ' + // i18n-ignore
   'dont doesnt didnt cant couldnt wont wouldnt isnt arent wasnt werent hasnt havent hadnt mustnt shouldnt neednt ' + // i18n-ignore
   'nigdy nikt nic niczego żaden żadna żadne żadnych żadnego żadnej ani bez brak tylko jedynie wyłącznie oprócz poza chyba sam sama samo sami same samodzielnie najwyżej najmniej' // i18n-ignore
 ).split(' '));
@@ -165,19 +165,19 @@ const wordsOf = (text: string): string[] => text.normalize('NFC').toLowerCase().
 const letters = (word: string): number => word.replace(/\P{L}/gu, '').length;
 const digits = (text: string): string => text.replace(/\P{Nd}/gu, '');
 
-/** How many letters have to be put in, left out or changed. */
-function different(before: string, now: string): number {
-  let row = Array.from({ length: now.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= before.length; i += 1) {
-    const next = [i];
-    for (let j = 1; j <= now.length; j += 1) next.push(Math.min(Math.min(row[j]!, next[j - 1]!) + 1, row[j - 1]! + (before[i - 1] === now[j - 1] ? 0 : 1)));
-    row = next;
-  }
-  return row[now.length]!;
+/** One letter was put in, left out or changed, or two neighbours changed places: that is a slip. Two letters make Monday of Sunday. */
+function slip(before: string, now: string): boolean {
+  const least = Math.min(before.length, now.length);
+  let from = 0;
+  while (from < least && before[from] === now[from]) from += 1;
+  let end = 0;
+  while (end < least - from && before[before.length - 1 - end] === now[now.length - 1 - end]) end += 1;
+  const [old, other] = [before.slice(from, before.length - end), now.slice(from, now.length - end)];
+  return (old.length <= 1 && other.length <= 1) || (old.length === 2 && other.length === 2 && old[0] === other[1] && old[1] === other[0]);
 }
 
 /**
- * The same question, only spelled better: as many words, each different one long enough and at most two letters away, no number and no word that
+ * The same question, only spelled better: as many words, each different one long enough and with one slip in it, no number and no word that
  * turns the sentence round. An answer somebody gave stands under the new words. The same rule as the service (`Entry.Correction`).
  */
 export function isCorrection(before: string, now: string): boolean {
@@ -185,7 +185,7 @@ export function isCorrection(before: string, now: string): boolean {
   if (old.length !== words.length || digits(before) !== digits(now)) return false;
   return old.every((a, i) => {
     const b = words[i]!;
-    return a === b || (letters(a) >= 4 && letters(b) >= 4 && !turns(a) && !turns(b) && a !== `un${b}` && b !== `un${a}` && different(a, b) <= 2);
+    return a === b || (letters(a) >= 4 && letters(b) >= 4 && !turns(a) && !turns(b) && a !== `un${b}` && b !== `un${a}` && slip(a, b));
   });
 }
 
