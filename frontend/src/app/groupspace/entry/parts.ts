@@ -32,11 +32,14 @@ export const partName = (group: string, part: 'person' | 'leaders'): string => {
   return `${group.trim().slice(0, 120 - tail.length)}${tail}`;
 };
 
-/** `ring`: holds the keys of the new roles already. Without a role that leads there is nobody for whom an answer could be sealed: then no parts. */
+/**
+ * `ring`: holds the keys of the new roles already. Without a role that leads there is nobody for whom an answer could be sealed: then no parts.
+ * `own`: an older group, which may be led by single persons without any role; whoever makes the parts then keeps an envelope for themselves.
+ */
 export async function buildParts(ring: Ring, person: SealedRole, groupId: string, groupName: string, roles: readonly PartRole[],
-  stage: (what: string) => void = () => undefined): Promise<PartPiece[]> {
+  stage: (what: string) => void = () => undefined, own = false): Promise<PartPiece[]> {
   const leads = roles.filter((r) => r.rights === 'lead');
-  if (leads.length === 0) return [];
+  if (leads.length === 0 && !own) return [];
   const helps = roles.filter((r) => r.rights === 'cooperate');
   const out: PartPiece[] = [];
   for (const part of ['person', 'leaders'] as const) {
@@ -54,7 +57,8 @@ export async function buildParts(ring: Ring, person: SealedRole, groupId: string
 
     /* Whoever enters seals the answers for this pair. Its private half: one envelope for each role that reads the part. */
     const pair = await newWrapPair();
-    const envelopes = await Promise.all(readers.map(async (r) => ({ roleId: r.id, privateSealed: await sealIntakeKey(ring, area.areaId, r.id, pair.privateKey) })));
+    const envelopes = await Promise.all([...(own ? [person] : []), ...readers]
+      .map(async (r) => ({ roleId: r.id, privateSealed: await sealIntakeKey(ring, area.areaId, r.id, pair.privateKey) })));
     const doc: PartDoc = { kind: 'part', part, of: groupId };
     out.push({
       part,

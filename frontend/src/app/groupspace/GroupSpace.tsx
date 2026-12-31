@@ -25,7 +25,9 @@ import './groupspace.css';
 const EditEntry = lazy(() => import('./entry/EditEntry').then((m) => ({ default: m.EditEntry })));
 const WhoSeesPage = lazy(() => import('./entry/WhoSees').then((m) => ({ default: m.WhoSeesPage })));
 const HandPage = lazy(() => import('./entry/EnterPage').then((m) => ({ default: m.HandPage })));
-const ENTRY_PAGES: readonly (string | undefined)[] = ['wejscie', 'kto-widzi', 'dodaj'];
+const PartPage = lazy(() => import('./entry/PartPage').then((m) => ({ default: m.PartPage })));
+const OlderGroup = lazy(() => import('./entry/OlderGroup').then((m) => ({ default: m.OlderGroup })));
+const ENTRY_PAGES: readonly (string | undefined)[] = ['wejscie', 'kto-widzi', 'dodaj', 'czesc', 'czesci'];
 
 export function GroupSpace({ tail, onWho }: { readonly tail: readonly string[]; readonly onWho?: (who: Who) => void }) {
   const areaId = tail[0];
@@ -58,6 +60,8 @@ function GroupEntrance({ areaId, tail, onWho, alone = false }: {
     const waiting = <div className="gs-page gs-plain"><Loading label={t('groupHome.opening')} lines={4} /></div>;
     if (offered === null) return waiting;
     if (page === 'kto-widzi') return <Suspense fallback={waiting}><WhoSeesPage caller={at.caller} back={entrancePath(areaId)} again={again} /></Suspense>;
+    if (page === 'czesc' && at.caller.kind === 'account' && tail[1] !== undefined) return <Suspense fallback={waiting}><PartPage key={tail[1]} caller={at.caller} part={tail[1]} back={entrancePath(areaId)} /></Suspense>;
+    if (page === 'czesci' && at.caller.kind === 'account') return <Suspense fallback={waiting}><OlderGroup caller={at.caller} back={entrancePath(areaId)} /></Suspense>;
     if (page === 'dodaj' && who !== null) return <Suspense fallback={waiting}><HandPage areaId={areaId} who={who} back={entrancePath(areaId)} /></Suspense>;
     if (page === 'wejscie' && who !== null) return <Suspense fallback={waiting}><EditEntry areaId={areaId} who={who} back={entrancePath(areaId)} /></Suspense>;
   }

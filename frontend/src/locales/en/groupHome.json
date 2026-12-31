@@ -100,7 +100,12 @@
       "one": "{count} person has not given a name here.",
       "other": "{count} people have not given a name here."
     },
-    "positions": "Roles in this group: {list}"
+    "positions": "Roles in this group: {list}",
+    "numbersAgreed": "You see the names of those who allowed it, and of whoever leads the group.",
+    "notAgreed": {
+      "one": "{count} more person is in the group without a name here.",
+      "other": "{count} more people are in the group without a name here."
+    }
   },
   "rest": {
     "pages": "Pages",

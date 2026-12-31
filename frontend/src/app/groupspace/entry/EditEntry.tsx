@@ -21,8 +21,9 @@ import { Loading } from '../../ui/Loading';
 import { Away } from '../bits';
 import {
   docOf, draftOf, linesOf, loadEntrySettings, missingIn, MOST_PURPOSE, previewOf, publishEntry, REFUSED, setEntry,
-  type Draft, type EntrySettings, type Extra, type Line
+  replaceable, type Draft, type EntrySettings, type Extra, type Line
 } from './description';
+import { OldLinks, StillGives } from './Past';
 import { Overview } from './Overview';
 import { loadPartDoc, saveDraft } from './partDoc';
 import './entry.css';
@@ -214,7 +215,10 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
     <div className="gs-page gs-plain" data-group-entry="edit">
       {top}
       <h1 className="wk-h1">{t('groupEntry.edit.title')}</h1>
-      {closed !== null ? <p className="gs-say" data-entry-closed={closed}>{t(`groupEntry.closed.${closed}`)}</p> : (
+      {closed !== null ? <>
+        <p className="gs-say" data-entry-closed={closed}>{t(`groupEntry.closed.${closed}`)}</p>
+        {closed === 'older' && <p className="wk-actions"><a className="wk-btn" href={`${back}/czesci`} data-entry-give-parts="">{t('groupEntry.older.title')}</a></p>}
+      </> : (
         <>
           <p className="gs-say">{t('groupEntry.edit.say')}</p>
           <p className="gs-note">{t('groupEntry.edit.noNames')}</p>
@@ -238,7 +242,7 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
                       busy={busy} onCancel={() => setOpen(null)} onSave={(c) => void save(l.field, c)} />
                   </li>
                 ) : (
-                  <QuestionCard key={l.field.fieldId} line={l} busy={busy} onChange={(x, typing = false) => change(l.field.fieldId, x, typing)} onEdit={() => setOpen(l.field.fieldId)}
+                  <QuestionCard key={l.field.fieldId} line={l} busy={busy} olds={replaceable(settings, l)} onChange={(x, typing = false) => change(l.field.fieldId, x, typing)} onEdit={() => setOpen(l.field.fieldId)}
                     onRemove={() => void act(async () => { await removeField(l.field.fieldId); await load(); })} />
                 ))}
               </ul>
@@ -272,6 +276,7 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
                 <span>{t('groupEntry.edit.asking')}<span className="ge-who">{t('groupEntry.edit.askingSay')}</span></span>
               </label>
 
+              <StillGives past={settings.past} busy={busy} act={(work) => act(async () => { await work(); await load(); })} />
               {messages}
               {missing.length > 0 && (
                 <div className="ge-missing" data-entry-missing={missing.length}>
@@ -285,6 +290,8 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
                 </button>
               </div>
               <p className="gs-hint">{t(settings.described ? 'groupEntry.edit.nowDescribed' : 'groupEntry.edit.nowNot')}</p>
+              {!settings.described && <p className="gs-hint" data-entry-first="">{t('groupEntry.edit.firstTime')}</p>}
+              {settings.described && <OldLinks past={settings.past} busy={busy} act={(work) => act(async () => { await work(); await load(); })} />}
             </>
           )}
         </>
@@ -293,8 +300,8 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
   );
 }
 
-function QuestionCard({ line, busy, onChange, onEdit, onRemove }: {
-  readonly line: Line; readonly busy: boolean; readonly onChange: (next: Extra, typing?: boolean) => void; readonly onEdit: () => void; readonly onRemove: () => void;
+function QuestionCard({ line, olds, busy, onChange, onEdit, onRemove }: {
+  readonly line: Line; readonly olds: ReturnType<typeof replaceable>; readonly busy: boolean; readonly onChange: (next: Extra, typing?: boolean) => void; readonly onEdit: () => void; readonly onRemove: () => void;
 }) {
   const t = useT();
   const { field, extra, part } = line;
@@ -314,6 +321,16 @@ function QuestionCard({ line, busy, onChange, onEdit, onRemove }: {
         <input type="checkbox" checked={extra.shown} onChange={(e) => onChange({ ...extra, shown: e.target.checked })} data-shown="" />
         <span>{t('groupEntry.edit.shown')}</span>
       </label>
+      {olds.length > 0 && (
+        <label className="wk-field">
+          <span>{t('groupEntry.edit.replaces')}</span>
+          <select value={extra.replaces ?? ''} data-replaces="" onChange={(e) => onChange({ ...extra, replaces: e.target.value === '' ? null : e.target.value })}>
+            <option value="">{t('groupEntry.edit.replacesNone')}</option>
+            {olds.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </select>
+          {extra.replaces !== null && <span className="ge-who">{t('groupEntry.edit.replacesSay')}</span>}
+        </label>
+      )}
       <details className="gs-details ge-why" open={extra.when !== null || extra.until !== null}>
         <summary><Icon name="next" />{t('groupEntry.edit.more')}</summary>
         {field.isRequired && (

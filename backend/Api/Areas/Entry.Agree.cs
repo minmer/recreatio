@@ -202,7 +202,11 @@ public static partial class Entry
                 }).Where(x => x is not null)
             });
         }
-        return new { areaId = Ids.ToText(group), version = docs.Keys.Max(), entries = found };
+        /* Whoever leads the group can write notes about people here: said, so that somebody can ask for theirs. */
+        var state = await StateAsync(connection, group, ct);
+        var leaders = (await PartsAsync(connection, group, ct)).FirstOrDefault(p => p.Part == Leaders);
+        var notes = state?.FormId is { } form && leaders is not null && await NotesAsync(connection, form, leaders.AreaId, ct) is not null;
+        return new { areaId = Ids.ToText(group), version = docs.Keys.Max(), notes, entries = found };
     }
 
     /// <summary>What a description says that one from before did not. <paramref name="asked"/> <c>null</c>: this person was never asked.</summary>

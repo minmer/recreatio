@@ -92,7 +92,11 @@
     "backToWriting": "Keep writing",
     "published": "Published.",
     "same": "Nothing has changed, so nobody is asked again.",
-    "notKept": "What you wrote last could not be saved. Open this page again."
+    "notKept": "What you wrote last could not be saved. Open this page again.",
+    "replaces": "Does it take the place of an older question?",
+    "replacesNone": "No",
+    "replacesSay": "Each person is asked whether their old answer may be used here. Nothing is copied without them.",
+    "firstTime": "Links you sent out before still open the group without these questions. After you publish, this page lets you change that."
   },
   "missing": {
     "title": "Still missing before you can publish:",
@@ -107,7 +111,7 @@
   },
   "closed": {
     "class": "A class asks what it has always asked. There is nothing to set here.",
-    "older": "This group was made without protected parts. It stays as it is.",
+    "older": "This group was made without protected parts, so it cannot ask for anything yet.",
     "notMine": "You do not administer every protected part of this group. Ask somebody who does."
   },
   "refused": {
@@ -186,11 +190,144 @@
     "withdrawSay": "Nobody will let you in then. You can ask again later.",
     "left": "You have left the group.",
     "leftSay": "To come back you need a link, or you ask to be let in.",
-    "elsewhere": "You are also here in another way, for example because you help to lead. Ask whoever leads the group to take you out."
+    "elsewhere": "You are also here in another way, for example because you help to lead. Ask whoever leads the group to take you out.",
+    "fresh": "This group asks something new.",
+    "data": "My data, and who sees it"
   },
   "lead": {
     "sealed": "You may not read what they answered. Somebody who sees the personal data has to let them in.",
     "notYet": "Nobody can enter yet: first write down what the group asks for.",
-    "linkWords": "To invite somebody, make a link. It shows the questions of this group first; then the person is in."
+    "linkWords": "To invite somebody, make a link. It shows the questions of this group first; then the person is in.",
+    "oldLinks": "Some older links still open this group without its questions.",
+    "oldLinksLook": "Look at them",
+    "aside": "Not now"
+  },
+  "data": {
+    "title": "My data",
+    "none": "You have not answered anything here.",
+    "closed": "Your answers do not open in this browser. Sign in again, or use your own link.",
+    "notRead": "Your answers could not be loaded. Open this page again.",
+    "older": "Nobody is asked this any more, but your answer is still kept:",
+    "cleared": "Deleted, because it is not needed any more: {what}.",
+    "notes": "Whoever leads the group can write short notes about people here. Ask them if you want to read yours.",
+    "correct": "Correct",
+    "saved": "Saved.",
+    "notYours": "You cannot change this answer yourself. Ask an administrator."
+  },
+  "news": {
+    "title": "This group asks something new",
+    "take": "Use my answer to “{what}” here too: {value}",
+    "purpose": "“{what}” is now needed for this: {purpose}",
+    "agree": "From now on the others may also see my: {what}.",
+    "stays": "If you say no, everything stays as it was.",
+    "send": "Send",
+    "no": "No, leave it as it was",
+    "read": "I have read it"
+  },
+  "inside": {
+    "title": "Only for some of you",
+    "leaders": "For the leaders",
+    "person": "Personal data",
+    "extra": "Another part of the group",
+    "say": {
+      "leaders": "Whoever leads the group or helps to lead it reads this. The others cannot open it.",
+      "person": "Only administrators read this. Everybody sees their own answers.",
+      "extra": "Only some people of the group read this."
+    },
+    "people": {
+      "one": "{count} person has entered.",
+      "other": "{count} people have entered."
+    },
+    "lacking": {
+      "one": "An answer is missing from {count}.",
+      "other": "Answers are missing from {count}."
+    },
+    "missing": "Missing: {what}.",
+    "overdue": "Some answers are not needed any more.",
+    "notYours": "You cannot open this part of the group.",
+    "notDescribed": "Nobody has been asked anything yet: the group has not written down its questions.",
+    "nobody": "Nobody has entered yet.",
+    "someone": "A person whose name you cannot read",
+    "noPosition": "belongs, without a role",
+    "since": "since {day}",
+    "before": {
+      "one": "{count} person was here before the questions. There are no answers from them.",
+      "other": "{count} people were here before the questions. There are no answers from them."
+    },
+    "things": "Also here"
+  },
+  "notes": {
+    "title": "Note",
+    "begin": "Allow notes",
+    "beginSay": "You can write short notes about people here. Everybody who leads reads them, and the people are told that there are notes.",
+    "say": "In a note, write only what you could also say to the person.",
+    "write": "Write a note",
+    "change": "Change the note"
+  },
+  "over": {
+    "title": "No longer needed",
+    "say": "The group said until when it needs these answers. That day is over. Nothing is deleted by itself.",
+    "line": {
+      "one": "{what}: {count} answer",
+      "other": "{what}: {count} answers"
+    },
+    "ask": "Delete these answers",
+    "sure": "Delete all answers to “{what}”, also from those who have left? They cannot be brought back.",
+    "yes": "Delete for good"
+  },
+  "older": {
+    "title": "Give this group its protected parts",
+    "say": "Two parts are made in this group. What people tell the group goes there, and whoever only takes part cannot open them.",
+    "readBy": "Read by: {who}.",
+    "helps": "Who helps to lead, and reads the part for the leaders?",
+    "without": "{who}: leads the group without a role you share, and does not get these parts. Give them such a role first if they should.",
+    "stays": "Everybody in the group keeps what they can do now. Nothing in the group is moved.",
+    "give": "Make the two parts",
+    "done": "The group has its protected parts",
+    "doneSay": "They are empty. Now write down what the group asks for.",
+    "notYours": "You cannot change this group.",
+    "unit": "This group belongs to a community, which names its people itself. Protected parts are not offered here yet."
+  },
+  "lying": {
+    "title": "What lies in the group today",
+    "readers": {
+      "one": "{count} person can read everything in the group itself.",
+      "other": "{count} people can read everything in the group itself."
+    },
+    "failed": "Not everything could be loaded. Open this page again.",
+    "noAnswers": "No form of this group has answers.",
+    "answers": {
+      "one": "Answers from {count} person.",
+      "other": "Answers from {count} people."
+    },
+    "to": {
+      "person": "They would belong to the personal data.",
+      "leaders": "They would belong to the part for the leaders."
+    },
+    "others": "Conversations, appointments, tasks and pages stay where everybody in the group reads them.",
+    "notMoved": "This only shows you what is there. Nothing is moved, and there is no way to move it yet."
+  },
+  "past": {
+    "gives": "The form with these questions also gives a role or makes small groups. It has to stop before you publish.",
+    "otherGives": {
+      "one": "Another form gives a role of this group to whoever fills it in.",
+      "other": "{count} other forms give a role of this group to whoever fills them in."
+    },
+    "givesSay": "Whoever got a role that way keeps it. From now on people enter by answering the questions here.",
+    "end": "Stop giving roles",
+    "cannot": "Some of it you cannot end here: somebody else looks after that form, or its small groups are in use.",
+    "linksTitle": "Links from before",
+    "linksSay": {
+      "one": "{count} link is older than the questions. Whoever opens it sees the group without answering.",
+      "other": "{count} links are older than the questions. Whoever opens them sees the group without answering."
+    },
+    "nameless": "A link without a name",
+    "linkAsks": "Lead through the questions",
+    "allAsk": "Lead all of them through the questions",
+    "sure": {
+      "one": "There is no way back. Whoever opens the group with this link has to answer first.",
+      "other": "There is no way back. Whoever opens the group with one of these {count} links has to answer first."
+    },
+    "yes": "Yes"
   }
 }

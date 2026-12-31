@@ -11,6 +11,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import type { AreaRow } from '../areas/area';
 import { fmtDate, useT } from '../core/i18n';
+import { entryFeatures, offersEntry } from '../groupspace/entry/model';
+import { entrancePath } from '../groupspace/arrange';
 import { viewPath } from '../routes';
 import { Icon, type IconName } from '../ui/icons';
 import { memberLines, type MemberLine } from './groupData';
@@ -35,6 +37,9 @@ export function GroupSettings({ open }: { open: OpenGroup }) {
   /* 2026-12-30 — whoever leads the group has the table; a service that does not know it yet: the list, as for everybody else. */
   const [noTable, setNoTable] = useState(false);
   const without = useCallback(() => setNoTable(true), []);
+  /* 0170 — the two pages of the group about entering and about who sees what, where this service knows them. */
+  const [entry, setEntry] = useState(false);
+  useEffect(() => { let live = true; void entryFeatures().then((f) => { if (live) setEntry(offersEntry(f)); }); return () => { live = false; }; }, []);
 
   useEffect(() => {
     let live = true;
@@ -119,6 +124,8 @@ export function GroupSettings({ open }: { open: OpenGroup }) {
           <section className="wk-side-section" data-section="where">
             <h3 className="wk-h3">{t('people.settings.where')}</h3>
             <ul className="wk-side-list">
+              {entry && area.myLevel === 'admin' && area.personal !== true && area.ownChat == null && <Go icon="users" href={`${entrancePath(open.areaId)}/wejscie`} label={t('groupEntry.edit.title')} />}
+              {entry && area.personal !== true && area.ownChat == null && <Go icon="eye" href={`${entrancePath(open.areaId)}/kto-widzi`} label={t('groupEntry.title')} />}
               <Go icon="link" href={viewPath('areas', open.areaId, 'dostep')} label={t('people.settings.goAccess')} />
               <Go icon="users" href={viewPath('areas', open.areaId, 'osoby')} label={t('people.settings.goPeople')} />
               <Go icon="shield" href={viewPath('areas', open.areaId, 'ustawienia')} label={t('people.settings.goSettings')} />

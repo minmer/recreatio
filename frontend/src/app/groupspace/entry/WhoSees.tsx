@@ -17,6 +17,8 @@ import { Loading } from '../../ui/Loading';
 import { entrancePath } from '../arrange';
 import { Away } from '../bits';
 import type { Caller } from '../caller';
+import { MyData } from './MyData';
+import { loadMine, openMine, placeKey, showMine, somethingNew } from './mine';
 import { leaveGroup, NAMES, setAgreed, shownOf, showsWholeName, writeName, type Self } from './enter';
 import { entryFeatures, listed, loadDescription, loadSeatDescription, offersEntry, type Entrance, type OwnEntry } from './model';
 import { Overview } from './Overview';
@@ -35,6 +37,23 @@ function knownName(caller: Caller, d: Entrance, entry: OwnEntry): string | null 
 }
 
 const showsName = (d: Entrance): boolean => d.entries.some((e) => e.shown && NAMES.includes(e.identity));
+
+/**
+ * Write down for the others what this person allowed them to see: from their own answers, so that nothing has to be typed again; and where
+ * these do not say a name, the one this browser knows. Returns whether anything was written, and whether there is something new to ask.
+ */
+async function showOwn(self: Self, caller: Caller, d: Entrance, own: OwnEntry): Promise<{ readonly wrote: boolean; readonly fresh: boolean }> {
+  const entry = (await loadMine(self, d.areaId)).entries.find((e) => e.registrationId === own.registrationId);
+  if (entry === undefined) return { wrote: false, fresh: false };
+  const fresh = entry.letIn && entry.askedVersion > 0 && somethingNew(entry);
+  if (!entry.letIn || !entry.agreed) return { wrote: false, fresh };
+  const key = await placeKey(caller, entry).catch(() => null);
+  const values = key === null ? new Map<string, string>() : await openMine(entry, key);
+  if (await showMine(self, caller, d, entry, values, own.named)) return { wrote: true, fresh };
+  const known = own.named || values.size > 0 || !showsName(d) ? null : knownName(caller, d, own);
+  if (known !== null) await writeName(self, d.areaId, entry, known);
+  return { wrote: known !== null, fresh };
+}
 
 /* -- The page --------------------------------------------------------------------------------------------------------------- */
 
@@ -91,8 +110,7 @@ function MySay({ caller, self, d, entry, several, look, onLeft }: {
   const say = (agreed: boolean) => act(async () => {
     try {
       await setAgreed(self, d.areaId, entry, d.version, agreed);
-      const known = agreed && showsName(d) ? knownName(caller, d, entry) : null;
-      if (known !== null) await writeName(self, d.areaId, entry, known).catch(() => undefined);
+      if (agreed) await showOwn(self, caller, d, entry).catch(() => undefined);
     } finally { await look(); }
   });
   const write = (e: FormEvent) => { e.preventDefault(); if (name.trim() !== '') void act(async () => { await writeName(self, d.areaId, entry, name); await look(); }); };
@@ -115,6 +133,7 @@ function MySay({ caller, self, d, entry, several, look, onLeft }: {
           )}
         </>
       )}
+      <MyData caller={caller} self={self} d={d} own={entry} onChanged={look} />
       {leaving ? (
         <div className="ge-leave" data-entry-leaving="">
           <p>{t(entry.letIn ? 'groupEntry.mine.leaveSay' : 'groupEntry.mine.withdrawSay')}</p>
@@ -135,6 +154,7 @@ function MySay({ caller, self, d, entry, several, look, onLeft }: {
 export function EntryNote({ caller, again }: { readonly caller: Caller; readonly again: () => void }) {
   const t = useT();
   const [d, setD] = useState<Entrance | null>(null);
+  const [fresh, setFresh] = useState(false);
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -143,13 +163,17 @@ export function EntryNote({ caller, again }: { readonly caller: Caller; readonly
       if (!live) return;
       setD(found);
       const self = selfOf(caller);
-      if (self === null || !showsName(found)) return;
+      if (self === null) return;
       let wrote = false;
       for (const entry of found.mine) {
-        const known = entry.letIn && entry.agreed && !entry.named ? knownName(caller, found, entry) : null;
-        if (known !== null) await writeName(self, caller.areaId, entry, known).then(() => { wrote = true; });
+        if (!entry.letIn || (!entry.agreed && entry.askedVersion === found.version)) continue;
+        const done = await showOwn(self, caller, found, entry);
+        wrote ||= done.wrote;
+        if (live && done.fresh) setFresh(true);
       }
-      if (live && wrote) again();
+      if (!live || !wrote) return;
+      setD(await read(caller).catch(() => found));
+      again();
     })().catch(() => undefined);
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each group, not after every reload of it
@@ -159,7 +183,8 @@ export function EntryNote({ caller, again }: { readonly caller: Caller; readonly
   /* Somebody else filled it in for them, or a name is missing that they agreed to show: this is worth a sentence of its own. */
   const unseen = d.mine.some((m) => m.letIn && m.askedVersion === 0);
   const nameless = showsName(d) && d.mine.some((m) => m.letIn && m.agreed && !m.named && knownName(caller, d, m) === null);
-  return unseen || nameless
-    ? <p className="gs-note" data-entry-note={unseen ? 'unseen' : 'nameless'}>{t(unseen ? 'groupEntry.mine.unseen' : 'groupEntry.mine.nameless')} <a className="wk-link" href={href}>{t('groupEntry.mine.look')}</a></p>
-    : <p className="gs-hint" data-entry-note=""><a className="wk-link" href={href}>{t('groupEntry.title')}</a></p>;
+  const word = unseen ? 'unseen' : fresh ? 'fresh' : nameless ? 'nameless' : null;
+  return word !== null
+    ? <p className="gs-note" data-entry-note={word}>{t(`groupEntry.mine.${word}`)} <a className="wk-link" href={href}>{t('groupEntry.mine.look')}</a></p>
+    : <p className="gs-hint" data-entry-note=""><a className="wk-link" href={href}>{t(d.mine.length > 0 ? 'groupEntry.mine.data' : 'groupEntry.title')}</a></p>;
 }

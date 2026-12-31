@@ -100,7 +100,11 @@
     "backToWriting": "Pisz dalej",
     "published": "Opublikowano.",
     "same": "Nic się nie zmieniło, więc nikt nie będzie pytany ponownie.",
-    "notKept": "Ostatnie zmiany nie zostały zapisane. Otwórz tę stronę jeszcze raz."
+    "notKept": "Ostatnie zmiany nie zostały zapisane. Otwórz tę stronę jeszcze raz.",
+    "replaces": "Czy zastępuje starsze pytanie?",
+    "replacesNone": "Nie",
+    "replacesSay": "Każda osoba dostanie pytanie, czy jej dawna odpowiedź może tu trafić. Bez niej nic się nie przenosi.",
+    "firstTime": "Linki wysłane wcześniej nadal otwierają grupę bez tych pytań. Po opublikowaniu możesz to tutaj zmienić."
   },
   "missing": {
     "title": "Zanim opublikujesz, brakuje jeszcze:",
@@ -115,7 +119,7 @@
   },
   "closed": {
     "class": "Klasa pyta o to, o co zawsze pytała. Nie ma tu nic do ustawienia.",
-    "older": "Ta grupa powstała bez chronionych części. Zostaje taka, jaka jest.",
+    "older": "Ta grupa nie ma jeszcze chronionych części, dlatego nie może o nic pytać.",
     "notMine": "Nie zarządzasz każdą chronioną częścią tej grupy. Poproś kogoś, kto nimi zarządza."
   },
   "refused": {
@@ -194,11 +198,162 @@
     "withdrawSay": "Wtedy nikt Cię nie wpuści. Później możesz poprosić jeszcze raz.",
     "left": "Nie należysz już do tej grupy.",
     "leftSay": "Żeby wrócić, potrzebujesz linku albo prosisz o wpuszczenie.",
-    "elsewhere": "Jesteś tu także w inny sposób, na przykład dlatego, że pomagasz prowadzić. Poproś kogoś z prowadzących, żeby Cię wypisał."
+    "elsewhere": "Jesteś tu także w inny sposób, na przykład dlatego, że pomagasz prowadzić. Poproś kogoś z prowadzących, żeby Cię wypisał.",
+    "fresh": "Ta grupa pyta o coś nowego.",
+    "data": "Moje dane i kto je widzi"
   },
   "lead": {
     "sealed": "Nie możesz czytać odpowiedzi. Wpuścić musi ktoś, kto widzi dane osobowe.",
     "notYet": "Nikt jeszcze nie może wejść: najpierw napisz, o co grupa pyta.",
-    "linkWords": "Aby kogoś zaprosić, zrób link. Najpierw pokaże pytania tej grupy, potem osoba jest w środku."
+    "linkWords": "Aby kogoś zaprosić, zrób link. Najpierw pokaże pytania tej grupy, potem osoba jest w środku.",
+    "oldLinks": "Niektóre starsze linki nadal otwierają tę grupę bez jej pytań.",
+    "oldLinksLook": "Zobacz je",
+    "aside": "Nie teraz"
+  },
+  "data": {
+    "title": "Moje dane",
+    "none": "Nie ma tu jeszcze Twoich odpowiedzi.",
+    "closed": "Twoje odpowiedzi nie otwierają się w tej przeglądarce. Zaloguj się ponownie albo użyj swojego linku.",
+    "notRead": "Nie udało się wczytać Twoich odpowiedzi. Otwórz tę stronę jeszcze raz.",
+    "older": "O to już nikt nie jest pytany, ale Twoja odpowiedź nadal jest zapisana:",
+    "cleared": "Usunięte, bo nie jest już potrzebne: {what}.",
+    "notes": "Prowadzący mogą tu pisać krótkie notatki o osobach. Zapytaj ich, jeśli chcesz przeczytać swoją.",
+    "correct": "Popraw",
+    "saved": "Zapisane.",
+    "notYours": "Tej odpowiedzi nie możesz zmienić samodzielnie. Zapytaj administratora."
+  },
+  "news": {
+    "title": "Ta grupa pyta o coś nowego",
+    "take": "Użyj tu też mojej odpowiedzi na „{what}”: {value}",
+    "purpose": "„{what}” jest teraz potrzebne do tego: {purpose}",
+    "agree": "Od teraz inni mogą widzieć także moje: {what}.",
+    "stays": "Jeśli powiesz „nie”, wszystko zostanie tak, jak było.",
+    "send": "Wyślij",
+    "no": "Nie, zostaw tak, jak było",
+    "read": "Przeczytane"
+  },
+  "inside": {
+    "title": "Tylko dla niektórych",
+    "leaders": "Dla prowadzących",
+    "person": "Dane osobowe",
+    "extra": "Inna część grupy",
+    "say": {
+      "leaders": "Czytają to osoby, które prowadzą grupę albo w tym pomagają. Pozostali nie mogą tego otworzyć.",
+      "person": "Czytają to tylko administratorzy. Każdy widzi swoje własne odpowiedzi.",
+      "extra": "Czytają to tylko niektóre osoby z grupy."
+    },
+    "people": {
+      "one": "Weszła {count} osoba.",
+      "few": "Weszły {count} osoby.",
+      "many": "Weszło {count} osób.",
+      "other": "Weszło {count} osoby."
+    },
+    "lacking": {
+      "one": "Od {count} brakuje odpowiedzi.",
+      "few": "Od {count} brakuje odpowiedzi.",
+      "many": "Od {count} brakuje odpowiedzi.",
+      "other": "Od {count} brakuje odpowiedzi."
+    },
+    "missing": "Brakuje: {what}.",
+    "overdue": "Niektóre odpowiedzi nie są już potrzebne.",
+    "notYours": "Nie możesz otworzyć tej części grupy.",
+    "notDescribed": "Nikt nie był jeszcze o nic pytany: grupa nie zapisała jeszcze swoich pytań.",
+    "nobody": "Nikt jeszcze nie wszedł.",
+    "someone": "Osoba, której imienia nie możesz przeczytać",
+    "noPosition": "należy, bez roli",
+    "since": "od {day}",
+    "before": {
+      "one": "{count} osoba była tu przed pytaniami. Nie ma od niej odpowiedzi.",
+      "few": "{count} osoby były tu przed pytaniami. Nie ma od nich odpowiedzi.",
+      "many": "{count} osób było tu przed pytaniami. Nie ma od nich odpowiedzi.",
+      "other": "{count} osoby było tu przed pytaniami. Nie ma od nich odpowiedzi."
+    },
+    "things": "Także tutaj"
+  },
+  "notes": {
+    "title": "Notatka",
+    "begin": "Włącz notatki",
+    "beginSay": "Można tu pisać krótkie notatki o osobach. Czytają je wszyscy prowadzący, a osoby dowiadują się, że są notatki.",
+    "say": "W notatce pisz tylko to, co można też powiedzieć tej osobie.",
+    "write": "Napisz notatkę",
+    "change": "Zmień notatkę"
+  },
+  "over": {
+    "title": "Już niepotrzebne",
+    "say": "Grupa napisała, do kiedy potrzebuje tych odpowiedzi. Ten dzień już minął. Nic nie usuwa się samo.",
+    "line": {
+      "one": "{what}: {count} odpowiedź",
+      "few": "{what}: {count} odpowiedzi",
+      "many": "{what}: {count} odpowiedzi",
+      "other": "{what}: {count} odpowiedzi"
+    },
+    "ask": "Usuń te odpowiedzi",
+    "sure": "Usunąć wszystkie odpowiedzi na „{what}”, także osób, które odeszły? Nie da się ich przywrócić.",
+    "yes": "Usuń na zawsze"
+  },
+  "older": {
+    "title": "Dodaj tej grupie chronione części",
+    "say": "W tej grupie powstaną dwie części. Trafi do nich to, co osoby powiedzą grupie, a kto tylko bierze udział, ich nie otworzy.",
+    "readBy": "Czytają: {who}.",
+    "helps": "Kto pomaga prowadzić i czyta część dla prowadzących?",
+    "without": "{who}: prowadzi grupę bez wspólnej z Tobą roli i nie dostanie tych części. Jeśli ma być inaczej, najpierw nadaj taką rolę.",
+    "stays": "Każdy w grupie może nadal to, co teraz. Nic w grupie nie zostaje przeniesione.",
+    "give": "Utwórz dwie części",
+    "done": "Grupa ma chronione części",
+    "doneSay": "Są puste. Teraz napisz, o co grupa pyta.",
+    "notYours": "Nie możesz zmienić tej grupy.",
+    "unit": "Ta grupa należy do wspólnoty, która sama wymienia swoje osoby. Chronionych części jeszcze tu nie ma."
+  },
+  "lying": {
+    "title": "Co dziś leży w grupie",
+    "readers": {
+      "one": "{count} osoba może czytać wszystko, co leży w samej grupie.",
+      "few": "{count} osoby mogą czytać wszystko, co leży w samej grupie.",
+      "many": "{count} osób może czytać wszystko, co leży w samej grupie.",
+      "other": "{count} osoby może czytać wszystko, co leży w samej grupie."
+    },
+    "failed": "Nie wszystko udało się wczytać. Otwórz tę stronę jeszcze raz.",
+    "noAnswers": "Żaden formularz tej grupy nie ma odpowiedzi.",
+    "answers": {
+      "one": "Odpowiedzi od {count} osoby.",
+      "few": "Odpowiedzi od {count} osób.",
+      "many": "Odpowiedzi od {count} osób.",
+      "other": "Odpowiedzi od {count} osoby."
+    },
+    "to": {
+      "person": "Należałyby do danych osobowych.",
+      "leaders": "Należałyby do części dla prowadzących."
+    },
+    "others": "Rozmowy, terminy, zadania i strony zostają tam, gdzie czytają je wszyscy w grupie.",
+    "notMoved": "To tylko pokazuje, co tu jest. Nic nie zostaje przeniesione i na razie nie da się tego zrobić."
+  },
+  "past": {
+    "gives": "Formularz z tymi pytaniami daje też rolę albo tworzy małe grupy. Trzeba to wyłączyć przed opublikowaniem.",
+    "otherGives": {
+      "one": "Inny formularz daje rolę w tej grupie każdemu, kto go wypełni.",
+      "few": "{count} inne formularze dają rolę w tej grupie każdemu, kto je wypełni.",
+      "many": "{count} innych formularzy daje rolę w tej grupie każdemu, kto je wypełni.",
+      "other": "{count} innego formularza daje rolę w tej grupie każdemu, kto go wypełni."
+    },
+    "givesSay": "Kto dostał tak rolę, zachowuje ją. Odtąd wchodzi się, odpowiadając na pytania tutaj.",
+    "end": "Przestań dawać role",
+    "cannot": "Części nie da się tu wyłączyć: tym formularzem zajmuje się ktoś inny albo jego małe grupy są w użyciu.",
+    "linksTitle": "Wcześniejsze linki",
+    "linksSay": {
+      "one": "{count} link jest starszy niż pytania. Kto go otworzy, widzi grupę bez odpowiadania.",
+      "few": "{count} linki są starsze niż pytania. Kto je otworzy, widzi grupę bez odpowiadania.",
+      "many": "{count} linków jest starszych niż pytania. Kto je otworzy, widzi grupę bez odpowiadania.",
+      "other": "{count} linku jest starsze niż pytania. Kto je otworzy, widzi grupę bez odpowiadania."
+    },
+    "nameless": "Link bez nazwy",
+    "linkAsks": "Niech prowadzi przez pytania",
+    "allAsk": "Niech wszystkie prowadzą przez pytania",
+    "sure": {
+      "one": "Tego nie da się cofnąć. Kto otwiera grupę tym linkiem, musi najpierw odpowiedzieć.",
+      "few": "Tego nie da się cofnąć. Kto otwiera grupę jednym z tych {count} linków, musi najpierw odpowiedzieć.",
+      "many": "Tego nie da się cofnąć. Kto otwiera grupę jednym z tych {count} linków, musi najpierw odpowiedzieć.",
+      "other": "Tego nie da się cofnąć. Kto otwiera grupę jednym z tych {count} linków, musi najpierw odpowiedzieć."
+    },
+    "yes": "Tak"
   }
 }

@@ -100,7 +100,12 @@
       "one": "{count} Person hat hier keinen Namen angegeben.",
       "other": "{count} Personen haben hier keinen Namen angegeben."
     },
-    "positions": "Rollen in dieser Gruppe: {list}"
+    "positions": "Rollen in dieser Gruppe: {list}",
+    "numbersAgreed": "Du siehst die Namen von allen, die es erlaubt haben, und von allen, die die Gruppe leiten.",
+    "notAgreed": {
+      "one": "{count} weitere Person ist in der Gruppe, hier ohne Namen.",
+      "other": "{count} weitere Personen sind in der Gruppe, hier ohne Namen."
+    }
   },
   "rest": {
     "pages": "Seiten",

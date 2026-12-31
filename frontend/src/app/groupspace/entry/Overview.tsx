@@ -47,6 +47,11 @@ function SentenceLine({ s }: { readonly s: Sentence }) {
   );
 }
 
+/** Only the sentences: for a part of the questions (what has come since somebody was asked). */
+export function Sentences({ of }: { readonly of: Pick<Description, 'entries' | 'parts' | 'places'> }) {
+  return <>{sentencesOf(of).map((s) => <SentenceLine key={s.key} s={s} />)}</>;
+}
+
 export function Overview({ description, heading = 2 }: { readonly description: Description; readonly heading?: 1 | 2 }) {
   const t = useT();
   const Title = heading === 2 ? 'h2' : 'h1';
