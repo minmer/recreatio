@@ -2,21 +2,18 @@
 
 Order: [RECREATIO-ORDER.md](RECREATIO-ORDER.md). It was carried out after the Orbis order ([../orbis/STATUS.md](../orbis/STATUS.md)).
 
-## Group rules, "no new conversation", legal texts, files of a group, Orbis without signing in (2026-12-31): how to deploy
+## Group rules, "no new conversation", legal texts, files of a group, Orbis without signing in (2026-12-31): online
 
-Everything of this package is on main. Not pushed and not deployed by the one who built it. Why and how to take it back: [DECISIONS.md](DECISIONS.md) R24 to R29,
-[../orbis/DECISIONS.md](../orbis/DECISIONS.md). Until migration 0170 has run, everything works as before, and what needs it stays hidden.
+Main is pushed. The service and the website are online from it since 2026-12-31; the owner publishes the app. Why and how to take it back:
+[DECISIONS.md](DECISIONS.md) R24 to R29, [../orbis/DECISIONS.md](../orbis/DECISIONS.md).
 
-1. Run these lists on the database, they only read (`backend/Api/Sql/diagnostics/`): `page-files.sql`, `part-files.sql` (files somebody would no longer see, and
-   files that stay public), `orbis-open.sql` (worlds that close for links and pupils), `group-rights.sql` (roles that may do more than read and talk).
-2. First the dry run of the migrations: it says what is still to be applied. If it says that 0170 was changed after it had been applied, stop: 0170 is then put back
-   to the state that ran, and the rest goes into a new migration (decision of the owner, 2026-12-31). Else 0169 if it has not run yet, then 0170. Both only add,
-   and the service that runs today goes on working after them.
-3. The service.
-4. The website directly after it, then the app. Both have to be built anew from this state.
-5. The pages in list 4 of `part-files.sql`: save each once with the new app. Run `part-files.sql` again.
-6. Once a group has a description, do not go back to an older service: it does not know these rules.
-7. The terms of use hold from 1 January 2027 (`frontend/src/app/agreement/terms.json`). Submit to Google Play only after that day and with this app online.
+- **Migration 0170 is on production and closed.** An earlier form of it ran first, then the final file from main by hand, without errors. A check confirmed that everything
+  of the final file is there; its checksum was corrected and the dry run is clean. Never change this file again: every further change of the database gets a new number.
+- The pages in list 4 of `Sql/diagnostics/part-files.sql`: save each once with the new app, then run the list again.
+- Once a group has a description, do not go back to an older service: it does not know these rules.
+- The terms of use hold from 1 January 2027 (`frontend/src/app/agreement/terms.json`). Submit to Google Play only after that day and with this app online.
+
+Next, each on a branch of its own and in this order: point 13, steps 1 and 2; filters in Orbis ([../orbis/ORBIS-FILTERS.md](../orbis/ORBIS-FILTERS.md)); step 1 of the new key.
 
 | Part | State |
 |---|---|
@@ -26,7 +23,9 @@ Everything of this package is on main. Not pushed and not deployed by the one wh
 | Orbis without signing in; a class opens its Orbis worlds | built, checked twice |
 | Rules for groups: protected parts, description, entering, table of rights, a whole group enters another | built, checked six times; groups from before change only by their leaders |
 | Moving personal data of older groups | only a preview; waits for the owner's yes |
-| Insight of parents, new key when somebody leaves | concepts, nothing built |
+| Personal link belongs to the person, class place only for learning (point 13, steps 1 and 2) | allowed by the owner, being built on a branch |
+| New key when somebody leaves, step 1 | allowed by the owner, comes last, on a branch |
+| Insight of parents, and the other steps of both | concepts, nothing built |
 
 Not checked: a real phone, an installed older app, Firefox, a real SQL Server 2012 or 2014, printing.
 
