@@ -1,11 +1,152 @@
 /* 0170 — RULES, AGREEMENTS AND ENTRY (documentation/recreatio/AGES-AND-PROTECTION.md and GROUP-RULES.md, 2026-12-30).
 
    One file for one package; every part has its own marked block. Only adds. Runs on SQL Server 2012/2014; running it again changes
-   nothing. A service that does not know these things goes on as before; a service that knows them hides them until this step has run.
-   Down step (not run by the service): Sql/down/0170_rules_agreements_entry_down.sql. */
+   nothing. A service that does not know these things goes on as before; a service that knows them hides them until this step has run
+   (Infrastructure/Schema.cs). Down step (not run by the service): Sql/down/0170_rules_agreements_entry_down.sql. */
 
 /* ======================================================================================================================
-   BLOCK "FILES OF A GROUP" — WHERE A FILE OF A PAGE STANDS, WHERE THE SERVICE CANNOT READ IT (GROUP-RULES.md, answer 2;
+   BLOCK 1 — "NO NEW CONVERSATION WITH THIS PERSON", AND REPORTING A PERSON (AGES-AND-PROTECTION.md, point 12)
+
+   contact_rule  whoever made it wants no new conversation with somebody. While the row stands the service refuses it in both
+                 directions (Chat/ContactRules.cs). Lifting a rule deletes the row; there is no history.
+
+                 The rule stands between ACCOUNTS, not between roles: which roles, persons and personal links belong to an account is
+                 looked up at the moment of each check. Against a personal link that no account holds yet it stands on the link, and
+                 follows to the account once somebody binds it.
+
+                 account_id / access_id                  who made it: an account - or a personal link (room for people without an
+                                                         account; nothing writes it yet)
+                 against_account_id / against_access_id  whom it is against. NO foreign keys on purpose: a service that does not know
+                                                         this table must still be able to delete an account or a link. The present one
+                                                         tidies up (AreaPurge.cs, AccountDeletion.cs).
+                 label_sealed                            how I call this person in my list, sealed in my browser; the service cannot
+                                                         read it.
+
+   pair_area     the area of a conversation between two people that was deleted by both. Without the conversation such an area looks like
+                 any small group; the service has to know what it was, or it could be used on past a rule. Written for every such
+                 conversation, whether there is a rule or not.
+
+   report        two more things that can be reported (a person, a personal link) and one more reason: a child may be in danger.
+                 Only the lists of allowed words change; nothing stored is touched.
+   ====================================================================================================================== */
+
+IF OBJECT_ID('app.contact_rule', 'U') IS NULL
+BEGIN
+    CREATE TABLE app.contact_rule
+    (
+        id                 uniqueidentifier  NOT NULL,
+        account_id         uniqueidentifier  NULL,
+        access_id          uniqueidentifier  NULL,
+        against_account_id uniqueidentifier  NULL,
+        against_access_id  uniqueidentifier  NULL,
+        label_sealed       varbinary(1024)   NULL,
+        created_at         datetimeoffset(7) NOT NULL,
+        CONSTRAINT pk_contact_rule PRIMARY KEY (id),
+        CONSTRAINT fk_contact_rule_account FOREIGN KEY (account_id) REFERENCES app.account (id) ON DELETE CASCADE,
+        CONSTRAINT fk_contact_rule_access FOREIGN KEY (access_id) REFERENCES app.access (id) ON DELETE CASCADE,
+        CONSTRAINT ck_contact_rule_owner CHECK ((account_id IS NULL AND access_id IS NOT NULL) OR (account_id IS NOT NULL AND access_id IS NULL)),
+        CONSTRAINT ck_contact_rule_against CHECK ((against_account_id IS NULL AND against_access_id IS NOT NULL) OR (against_account_id IS NOT NULL AND against_access_id IS NULL))
+    );
+END
+GO
+
+/* The lookup from the side of whoever made it. Not unique on purpose: every rule somebody makes is a row of its own, also when another
+   one means the same human. A refusal of the second one would tell which persons and links belong together. */
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_contact_rule_account' AND object_id = OBJECT_ID('app.contact_rule'))
+    CREATE INDEX ix_contact_rule_account ON app.contact_rule (account_id, against_account_id, against_access_id) INCLUDE (created_at) WHERE account_id IS NOT NULL;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_contact_rule_access' AND object_id = OBJECT_ID('app.contact_rule'))
+    CREATE INDEX ix_contact_rule_access ON app.contact_rule (access_id, against_account_id, against_access_id) INCLUDE (created_at) WHERE access_id IS NOT NULL;
+GO
+/* The lookup from the other side. */
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_contact_rule_against_account' AND object_id = OBJECT_ID('app.contact_rule'))
+    CREATE INDEX ix_contact_rule_against_account ON app.contact_rule (against_account_id) INCLUDE (account_id, access_id, created_at) WHERE against_account_id IS NOT NULL;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_contact_rule_against_access' AND object_id = OBJECT_ID('app.contact_rule'))
+    CREATE INDEX ix_contact_rule_against_access ON app.contact_rule (against_access_id) INCLUDE (account_id, access_id, created_at) WHERE against_access_id IS NOT NULL;
+GO
+
+/* "Which links belong to this person" is asked for every message between two people. */
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_registration_role' AND object_id = OBJECT_ID('app.registration'))
+    CREATE INDEX ix_registration_role ON app.registration (role_id) INCLUDE (access_id) WHERE role_id IS NOT NULL;
+GO
+
+IF OBJECT_ID('app.pair_area', 'U') IS NULL
+BEGIN
+    CREATE TABLE app.pair_area
+    (
+        area_id  uniqueidentifier NOT NULL,
+        pair_key nvarchar(80)     NOT NULL,
+        CONSTRAINT pk_pair_area PRIMARY KEY (area_id),
+        CONSTRAINT fk_pair_area_area FOREIGN KEY (area_id) REFERENCES app.area (id) ON DELETE CASCADE
+    );
+END
+GO
+
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_report_kind'
+           AND parent_object_id = OBJECT_ID(N'app.report') AND definition NOT LIKE N'%person%')
+    ALTER TABLE app.report DROP CONSTRAINT ck_report_kind;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_report_kind' AND parent_object_id = OBJECT_ID(N'app.report'))
+    ALTER TABLE app.report ADD CONSTRAINT ck_report_kind CHECK (item_kind IN
+        (N'page', N'part', N'file', N'form', N'message', N'entry', N'item', N'share', N'link', N'event', N'person', N'seat'));
+GO
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_report_reason'
+           AND parent_object_id = OBJECT_ID(N'app.report') AND definition NOT LIKE N'%danger%')
+    ALTER TABLE app.report DROP CONSTRAINT ck_report_reason;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_report_reason' AND parent_object_id = OBJECT_ID(N'app.report'))
+    ALTER TABLE app.report ADD CONSTRAINT ck_report_reason CHECK (reason IN (N'data', N'illegal', N'other', N'danger'));
+GO
+
+/* ================================================== END OF BLOCK 1 ================================================== */
+
+/* ======================================================================================================================
+   BLOCK 2 — WHO AGREED TO THE TERMS OF USE (documentation/recreatio/LEGAL-TEXTS.md, section F)
+
+   app.agreement   who agreed to the terms of use before writing for the first time: which version, in which language, when. One line is
+                   about exactly one of three: an account, a place with a personal link, or a link somebody writes with who has neither.
+                   An account and a place agree to a version once; a link may be used by many people, each of them agrees in their own browser.
+
+   The lines go with the account, the place or the link (ON DELETE CASCADE): the service that runs today deletes those and does not know this
+   table. A service that knows it asks nobody until this step has run.
+   ====================================================================================================================== */
+
+IF OBJECT_ID('app.agreement', 'U') IS NULL
+    CREATE TABLE app.agreement
+    (
+        id             uniqueidentifier   NOT NULL,
+        account_id     uniqueidentifier   NULL,
+        access_id      uniqueidentifier   NULL,
+        invitation_id  uniqueidentifier   NULL,
+        version        int                NOT NULL,
+        lang           nvarchar(8)        NOT NULL,
+        agreed_at      datetimeoffset(7)  NOT NULL,
+        CONSTRAINT pk_agreement PRIMARY KEY (id),
+        CONSTRAINT ck_agreement_whose CHECK (
+            CASE WHEN account_id IS NULL THEN 0 ELSE 1 END + CASE WHEN access_id IS NULL THEN 0 ELSE 1 END + CASE WHEN invitation_id IS NULL THEN 0 ELSE 1 END = 1),
+        CONSTRAINT ck_agreement_version CHECK (version >= 1),
+        CONSTRAINT fk_agreement_account FOREIGN KEY (account_id) REFERENCES app.account (id) ON DELETE CASCADE,
+        CONSTRAINT fk_agreement_access FOREIGN KEY (access_id) REFERENCES app.access (id) ON DELETE CASCADE,
+        CONSTRAINT fk_agreement_invitation FOREIGN KEY (invitation_id) REFERENCES app.invitation (id) ON DELETE CASCADE
+    );
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_agreement_account' AND object_id = OBJECT_ID('app.agreement'))
+    CREATE UNIQUE INDEX ux_agreement_account ON app.agreement (account_id, version) WHERE account_id IS NOT NULL;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_agreement_access' AND object_id = OBJECT_ID('app.agreement'))
+    CREATE UNIQUE INDEX ux_agreement_access ON app.agreement (access_id, version) WHERE access_id IS NOT NULL;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_agreement_invitation' AND object_id = OBJECT_ID('app.agreement'))
+    CREATE INDEX ix_agreement_invitation ON app.agreement (invitation_id, version) WHERE invitation_id IS NOT NULL;
+GO
+/* ================================================== END OF BLOCK 2 ================================================== */
+
+/* ======================================================================================================================
+   BLOCK 4, FILES OF A GROUP — WHERE A FILE OF A PAGE STANDS, WHERE THE SERVICE CANNOT READ IT (GROUP-RULES.md, answer 2;
    Pages/PageFiles.Places.cs)
 
    page_file_place  one row for a file at one place of one page.
@@ -49,4 +190,4 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_page_file_place_file' 
     CREATE INDEX ix_page_file_place_file ON app.page_file_place (file_id, place) INCLUDE (slug_id, area_id);
 GO
 
-/* ========================================== END OF BLOCK "FILES OF A GROUP" =========================================== */
+/* ================================================== END OF BLOCK 4 ================================================== */

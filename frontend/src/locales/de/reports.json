@@ -41,6 +41,10 @@
     "other": {
       "label": "Etwas anderes",
       "says": "Beschreibe, worum es geht."
+    },
+    "danger": {
+      "label": "Ein Kind ist vielleicht in Gefahr",
+      "says": "Diese Meldungen werden zuerst gelesen. Ist gerade jetzt jemand in Gefahr, ruf zuerst 112 an."
     }
   },
   "kind": {
@@ -53,7 +57,9 @@
     "item": "Termin",
     "share": "Datei per Link",
     "link": "Link mit Zugang",
-    "event": "Veranstaltung"
+    "event": "Veranstaltung",
+    "person": "Person",
+    "seat": "Person mit persönlichem Link"
   },
   "state": {
     "received": "Neu — wartet auf Entscheidung",
@@ -61,7 +67,8 @@
     "objected": "Der Verfasser hat widersprochen",
     "deleted": "Für immer gelöscht",
     "restored": "Wiederhergestellt",
-    "rejected": "Abgelehnt — der Inhalt bleibt"
+    "rejected": "Abgelehnt — der Inhalt bleibt",
+    "closed": "abgeschlossen"
   },
   "decision": {
     "personalData": "persönliche Daten ohne Grundlage",
@@ -74,7 +81,8 @@
     "block": "Sperren",
     "restore": "Wiederherstellen",
     "delete": "Für immer löschen",
-    "reject": "Meldung ablehnen"
+    "reject": "Meldung ablehnen",
+    "close": "Meldung abschließen"
   },
   "chain": {
     "hash": "Eintrag {n}: der Hash stimmt nicht.",
@@ -109,6 +117,22 @@
     "sent": "Gesendet",
     "decision": "Entscheidung",
     "another": "Anderen Inhalt melden"
+  },
+  "authorAccount": {
+    "personBlock": "Konto dieser Person sperren",
+    "personBlocked": "Das Konto dieser Person ist gesperrt.",
+    "personAsk": "Das Konto dieser Person sperren?",
+    "personNote": "Die Person erfährt nicht, dass es eine Meldung gab, nur dass das Konto gesperrt ist und wohin sie schreiben kann.",
+    "seatNote": "Es ist das Konto, mit dem dieser persönliche Link verbunden ist. Vielleicht nutzt noch jemand denselben Link: Achte darauf, dass du die richtige Person meinst.",
+    "block": "Dieses Konto sperren",
+    "restore": "Dieses Konto entsperren",
+    "blocked": "Das Konto des Verfassers ist gesperrt.",
+    "askBlock": "Das Konto des Verfassers sperren?",
+    "askBlockBody": "Die Person wird überall abgemeldet und kann sich nicht mehr anmelden, bis du das Konto entsperrst. Bis dahin bekommt sie keine Benachrichtigungen, und Links für einen KI-Assistenten, die sie gemacht hat, gehen nicht. Mit einem persönlichen Link, der mit diesem Konto verbunden ist, kann sie noch lesen, aber nicht mehr schreiben. Persönliche Links, die nicht damit verbunden sind, gehen weiter wie bisher. Nichts wird gelöscht. Die Entscheidung wird mit dem Schlüssel der Betreiberrolle unterschrieben und kommt in die Kette.",
+    "askRestore": "Dieses Konto entsperren?",
+    "askRestoreBody": "Die Person kann sich wieder anmelden und findet alles vor wie zuvor. Die Entscheidung wird unterschrieben und kommt in die Kette.",
+    "doneBlock": "Das Konto ist gesperrt.",
+    "doneRestore": "Das Konto ist entsperrt."
   },
   "sprawy": {
     "listsTitle": "Bitten um einen Platz in der Veranstaltungsliste",
@@ -306,5 +330,20 @@
       "late": "{thing}: Eintrag {seq} kam später, als er angibt.",
       "whole": "Der Verlauf der Änderungen als Ganzes passt nicht zu dem, was bei einer früheren Prüfung zu sehen war. Aus jener Zeit waren es {was} Einträge, jetzt sind es {now}."
     }
+  },
+  "personReason": {
+    "data": "Diese Person gibt Daten über mich weiter oder sammelt sie, oder über jemanden, für den ich verantwortlich bin.",
+    "illegal": "Zum Beispiel Drohungen, Beleidigungen, Druck oder Betrug.",
+    "other": "Beschreibe, was passiert ist."
+  },
+  "person": {
+    "title": "Eine Person melden",
+    "text": "Was ist passiert?",
+    "placeholder": "Kurz: was die Person getan hat, wann und wo.",
+    "privacy": "Die Person erfährt nichts von der Meldung. Aus welcher Gruppe ihr euch kennt, erfährt der Betreiber nur, wenn du es hier schreibst.",
+    "aboutOperator": "Eine Ausnahme: Meldungen gehen an den Betreiber der App. Geht es um den Betreiber selbst, wende dich lieber an jemand anderen, dem du vertraust, oder an die Polizei oder eine andere Behörde. Adressen und Nummern stehen auf der Seite <children>Schutz von Kindern</children>.",
+    "operator": "Lies die Meldung und tu, was nötig ist. Hat die Person ein Konto, kannst du es unten sperren. Schließe die Meldung dann ab. Von der Meldung erfährt die Person nichts.",
+    "about": "Es geht um: {name}",
+    "noName": "Ein Name wurde nicht angegeben."
   }
 }

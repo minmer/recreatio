@@ -15,7 +15,7 @@
 import { fromBase64Url, toBase64Url } from '../core/crypto';
 import { newId } from '../core/ids';
 import { fmtDate, t } from '../core/i18n';
-import { API, call, Unreachable, WorkspaceError } from '../core/session';
+import { API, beforeWriting, call, Unreachable, WorkspaceError } from '../core/session';
 import { fetchRange, RangeOffline, RangeRefused } from '../core/rangeFetch';
 import type { PhoneCtx } from './phoneContext';
 import {
@@ -73,10 +73,11 @@ export class ShareStopped extends Error {
  * nichts); Keks und Fehlerform wie bei `call`. `signal` hält es an: der Dienst legt
  * nur ab, was ganz ankam.
  */
-function put(
+async function put(
   path: string, body: Uint8Array, headers: Readonly<Record<string, string>>,
   onProgress?: (done: number, total: number) => void, signal?: AbortSignal
 ): Promise<unknown> {
+  await beforeWriting('PUT', path);
   return new Promise((resolve, reject) => {
     if (signal?.aborted === true) { reject(new ShareStopped()); return; }
     const xhr = new XMLHttpRequest();

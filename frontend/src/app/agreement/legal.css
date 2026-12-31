@@ -1,0 +1,16 @@
+/* The line to the legal pages: small, in one row, each link large enough for a finger. */
+.wk-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--wk-space-4); font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.wk-legal > .wk-link { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.wk-legal.is-centred { justify-content: center; }
+.wk-legal-soon, .wk-legal-said { flex: 1 0 100%; margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); }
+
+/* On paper a link leads nowhere; who answers for the page stays (controllers.css). */
+@media print { .wk-legal { display: none; } }
+
+/* The step before writing: the text has room, the buttons stand below it. */
+.wk-agree { display: grid; gap: var(--wk-space-3); }
+.wk-agree:focus { outline: none; }
+.wk-agree > p { margin: 0; }
+
+/* A legal page over the app (only in the Android app). */
+.wk-legal-frame { display: block; width: 100%; height: min(70vh, 48rem); border: 0; background: var(--wk-surface); }

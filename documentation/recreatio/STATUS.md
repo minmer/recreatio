@@ -2,6 +2,17 @@
 
 Order: [RECREATIO-ORDER.md](RECREATIO-ORDER.md). It was carried out after the Orbis order ([../orbis/STATUS.md](../orbis/STATUS.md)).
 
+## In the middle of a package (2026-12-30): please wait with deploying
+
+The rules for groups, "no new conversation with a person" and the legal texts come into main one after the other. **Do not run migration 0170 yet:**
+every part adds its own block to this one file, and a database that has run it once does not run it again. When all parts are in, this paragraph is
+replaced by the order of deployment. Until then everything on main works on a database without 0170; what needs it stays hidden.
+
+| Part | On main |
+|---|---|
+| No new conversation with a person, reporting a person | yes, checked by somebody who did not build it |
+| Legal pages, agreeing before writing, blocking an account | yes, checked by somebody who did not build it; in force from 1 January 2027 (`frontend/src/app/agreement/terms.json`) |
+
 ## The owner's answers of 2026-12-30
 
 Built on main, one commit for each stage; why and how to take it back: [DECISIONS.md](DECISIONS.md) R15 to R23, per point [PLAN.md](PLAN.md).

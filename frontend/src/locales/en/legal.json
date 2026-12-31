@@ -1,0 +1,22 @@
+{
+  "agree": {
+    "title": "Before you write.",
+    "body": "Be kind to others. Hurting, insulting and sexual content are not allowed. If something worries you, press \"Report\". I accept the <terms>Terms of use</terms> and know the <privacy>Privacy policy</privacy>.",
+    "accept": "Accept",
+    "later": "Not now",
+    "again": "The terms of use have changed, so we ask once more.",
+    "declined": "Nothing was sent: the terms of use have to be accepted first."
+  },
+  "links": {
+    "label": "Terms and privacy",
+    "privacy": "Privacy",
+    "terms": "Terms of use",
+    "children": "Protection of children",
+    "deletion": "Deleting your account",
+    "info": "About this page"
+  },
+  "coming": "From {date} new <terms>terms of use</terms> hold.",
+  "account": {
+    "agreed": "Terms of use in force from {from}: accepted on {date}."
+  }
+}

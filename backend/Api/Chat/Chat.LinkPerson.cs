@@ -342,7 +342,11 @@ public static partial class Chat
         }
 
         var now = DateTimeOffset.UtcNow;
+        /* 0170 — whoever is signed in cannot come in as somebody new either; without an account nobody can tell who it is. */
+        var signedIn = (await Auth.WhoAsync(ctx, db))?.AccountId;
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        if (signedIn is { } account && await ContactRules.RefusedAsync(ctx,
+                await ContactRules.LinkAsync(connection, tx, link.InvitationId, account, ctx.RequestAborted, hold: true))) return;
 
         try
         {

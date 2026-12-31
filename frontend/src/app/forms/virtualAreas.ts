@@ -168,6 +168,8 @@ export function planWork(plan: Pick<VirtualPlan, 'missing' | 'behind'>): { reado
 
 interface ApplyResult {
   readonly created: number;
+  /** 0170 — left out because one of the two does not want a new conversation; the others are made. */
+  readonly refused: number;
   readonly mirrored: number;
   /** Einsendungen, deren Platz dieser Bund nicht öffnet — ihr Kleinbereich entsteht ohne Hülle für den Platz. */
   readonly seatless: number;
@@ -189,7 +191,7 @@ export async function applyVirtualArea(
   ring: Ring, plan: VirtualPlan, options: { only?: string; onProgress?: (done: number, of: number) => void } = {}
 ): Promise<ApplyResult> {
   const issuer = issuerOf(plan, ring);
-  if (issuer === null) return { created: 0, mirrored: 0, seatless: 0, keyless: 0, noIssuer: true };
+  if (issuer === null) return { created: 0, refused: 0, mirrored: 0, seatless: 0, keyless: 0, noIssuer: true };
 
   const rule = ruleOf(plan.members);
   const holders = keyHolders(plan.members);
@@ -204,6 +206,7 @@ export async function applyVirtualArea(
 
   /* 1. Anlegen. */
   let created = 0;
+  let refused = 0;
   for (let at = 0; at < missing.length; at += BATCH) {
     const items = [];
     for (const one of missing.slice(at, at + BATCH)) {
@@ -234,10 +237,11 @@ export async function applyVirtualArea(
       options.onProgress?.(++done, total);
     }
 
-    const result = await call<{ created: number }>(`${virtual(plan.areaId)}/instances`, {
+    const result = await call<{ created: number; results?: readonly { status: string }[] }>(`${virtual(plan.areaId)}/instances`, {
       method: 'POST', body: JSON.stringify({ issuerRoleId: issuer, items })
     });
     created += result.created;
+    refused += (result.results ?? []).filter((r) => r.status === 'undelivered' || r.status === 'contact-rule').length;
   }
 
   /* 2. Nachtragen. */
@@ -293,7 +297,7 @@ export async function applyVirtualArea(
     mirrored += result.certificates + result.keys + result.seats;
   }
 
-  return { created, mirrored, seatless, keyless, noIssuer: false };
+  return { created, refused, mirrored, seatless, keyless, noIssuer: false };
 }
 
 /**

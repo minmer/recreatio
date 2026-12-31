@@ -152,7 +152,7 @@ export interface Duties {
     readonly pages?: readonly { readonly path: string }[];
   };
   /** Der Betreiber: neue Meldungen und Widersprüche. */
-  readonly reports: { readonly count: number; readonly isOperator: boolean };
+  readonly reports: { readonly count: number; readonly isOperator: boolean; /** 0170 — of them "a child may be in danger" (an older service does not send it). */ readonly danger?: number };
   /** The operator: how many places the check of the signed record found (a service from before does not send it). */
   readonly record?: number;
   /** Was von mir nach einer Meldung gesperrt ist. */

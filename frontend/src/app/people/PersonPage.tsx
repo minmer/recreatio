@@ -10,6 +10,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { PersonActions } from '../chat/ContactRuleParts';
 import { fmtDate, useT } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import { loadEntryDesk, officeEntryPath, onDeskChange, type PanelSection } from '../forms/entryDesk';
@@ -125,13 +126,14 @@ function Whole({ name: given, refs, known, areaId, modules, nav }: {
   const { who, ring, retry } = useOfficeRing();
   const id = refs.map(refKey).join(',');
   const open = useMemo<OpenPerson>(() => ({ refs: refsOfText(id), hint: { name: given, areaId } }), [id, given, areaId]);
-  const { name: found, input } = usePersonInput(open);
+  const { name: found, input, own } = usePersonInput(open);
   const { entries, looking } = useEntries(known, input, modules, ring);
   const chats = useSeatChats();
   /* The entries and their steps stand above, in full. */
   const sections = useMemo(() => personSections().filter((s) => s.id !== 'forms' && s.id !== 'steps'), []);
 
-  const name = given ?? found ?? entries[0]?.row.name ?? t('people.person.unknownName');
+  const called = given ?? found ?? entries[0]?.row.name ?? null;
+  const name = called ?? t('people.person.unknownName');
   const states = entries.filter((e) => !e.row.s.hidden && e.row.s.withdrawnAt === null).flatMap((e) => e.row.states);
   const progress = progressOf(states);
   const phones = [...new Map(entries.flatMap((e) => e.row.phones.map((p) => [p.dial, p] as const))).values()];
@@ -167,6 +169,7 @@ function Whole({ name: given, refs, known, areaId, modules, nav }: {
         <h2 className="wk-h2">{t('peopleGroup.moreAbout')}</h2>
         {input === null ? <p className="wk-side-quiet">{t('people.person.loading')}</p>
           : <Sections sections={sections} input={input} className="wk-person-cards" />}
+        <PersonActions refs={refs} name={called} own={own} />
       </section>
     </div>
   );

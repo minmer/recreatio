@@ -302,7 +302,10 @@ export const Field = {
   /* 0168 — the review log of a collection (`review/`): its key under the area key, a record under that key, what a reviewing assistant needs. */
   ReviewKey: 'review_key',
   ReviewNote: 'review_note',
-  ReviewPart: 'review_part'
+  ReviewPart: 'review_part',
+
+  /* 0170 — whom I want no new conversation with, as I know the person, under the key of my own person (`chat/contactRules.ts`). */
+  ContactRuleLabel: 'contact_rule'
 } as const;
 
 export type FieldName = (typeof Field)[keyof typeof Field];

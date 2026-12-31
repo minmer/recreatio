@@ -29,7 +29,7 @@
  */
 
 import { forgetOnLeaving } from '../core/leaving';
-import { createArea, joinArea, myEpochKeys } from '../areas/area';
+import { createArea, deleteArea, joinArea, myEpochKeys } from '../areas/area';
 import { I, O, S, type Canon } from '../core/canonical';
 import {
   aad, derive, Field, fromBase64Url, KEY_SIZE, openText, sealText, sha256Bytes, signCanonical, toBase64Url,
@@ -41,8 +41,9 @@ import type { Ring, SealedRole } from '../core/keys';
 import { callFrom, dropKeptExcept, NotKept, wasCopy, type From } from '../core/copies';
 import { areaKeysPath } from '../areas/area';
 import { forgetNameKeys, openFormNames, openSeatName } from '../core/names';
-import { call, WorkspaceError } from '../core/session';
+import { call, withoutAsking, WorkspaceError } from '../core/session';
 import type { Send } from '../core/send';
+import { isRefusal } from './contactRules';
 import { t } from '../core/i18n';
 import { hiddenMarks, knownMarks, noteHidden, shownChat, shownMessages, type HiddenMarks, type RemovalMode } from './chatHidden';
 
@@ -805,9 +806,10 @@ const createChat = (body: {
  * (etwa „Ksiądz" statt allen, die „Kandydaci" lesen). Je Bereich eine.
  */
 export async function startSeatChat(areaId: string, asRoleId: string, seatId: string): Promise<string> {
+  // 2026-12-30 — opening an empty conversation, here and in the two below, is not writing yet: the terms are asked for with the first message.
   const chatId = newId();
   try {
-    await createChat({ chatId, areaId, kind: 'seat', asRoleId, seatId, postingPolicy: 'members' });
+    await withoutAsking(() => createChat({ chatId, areaId, kind: 'seat', asRoleId, seatId, postingPolicy: 'members' }));
     return chatId;
   } catch (e) {
     if (e instanceof WorkspaceError && e.verdict === 'exists') {
@@ -828,7 +830,7 @@ export async function startSeatChat(areaId: string, asRoleId: string, seatId: st
 export async function startAreaChat(areaId: string, asRoleId: string, channel = false): Promise<string> {
   const chatId = newId();
   try {
-    await createChat({ chatId, areaId, kind: channel ? 'channel' : 'area', asRoleId, postingPolicy: channel ? 'writers' : 'members' });
+    await withoutAsking(() => createChat({ chatId, areaId, kind: channel ? 'channel' : 'area', asRoleId, postingPolicy: channel ? 'writers' : 'members' }));
     return chatId;
   } catch (e) {
     if (e instanceof WorkspaceError && e.verdict === 'exists') {
@@ -849,7 +851,7 @@ export async function startAreaChat(areaId: string, asRoleId: string, channel = 
 export async function startSelfChat(areaId: string, personRoleId: string): Promise<string> {
   const chatId = newId();
   try {
-    await createChat({ chatId, areaId, kind: 'self', asRoleId: personRoleId, postingPolicy: 'members' });
+    await withoutAsking(() => createChat({ chatId, areaId, kind: 'self', asRoleId: personRoleId, postingPolicy: 'members' }));
     return chatId;
   } catch (e) {
     const had = (await loadChats('service', true).catch(() => ({ chats: [] as readonly ChatRow[] }))).chats.find((c) => c.areaId === areaId);
@@ -883,18 +885,30 @@ export async function startOwnChat(ring: Ring, me: { role: SealedRole; name: str
   const keys = new Map([[area.epoch, area.key]]);
   keyCache.set(area.areaId, Promise.resolve(keys));
 
-  for (const one of what.invitees) {
-    await joinArea(ring, area.areaId, { id: one.roleId, kind: one.kind, wrapPublicKey: one.wrapPublicKey },
-      me.role.id, what.channel ? 'read' : 'write');
-  }
-
   const chatId = newId();
-  await createChat({
-    chatId, areaId: area.areaId, kind: what.kind, asRoleId: me.role.id,
-    withRoleId: what.kind === 'direct' ? what.invitees[0].roleId : undefined,
-    /* Wer dazukommt, schreibt — im Kanał einer Gruppe nur, wem das Schreibrecht gegeben wird. */
-    postingPolicy: what.channel ? 'writers' : 'members'
-  });
+  try {
+    for (const one of what.invitees) {
+      try {
+        await joinArea(ring, area.areaId, { id: one.roleId, kind: one.kind, wrapPublicKey: one.wrapPublicKey },
+          me.role.id, what.channel ? 'read' : 'write');
+      } catch (e) {
+        /* 0170 — with several people it has to be said who could not come along; the group can then be started without them. */
+        if (what.kind === 'group' && isRefusal(e)) throw new WorkspaceError(t('chat.new.notJoined', { name: one.name, why: (e as WorkspaceError).message }), null, (e as WorkspaceError).detail);
+        throw e;
+      }
+    }
+
+    await createChat({
+      chatId, areaId: area.areaId, kind: what.kind, asRoleId: me.role.id,
+      withRoleId: what.kind === 'direct' ? what.invitees[0].roleId : undefined,
+      /* Wer dazukommt, schreibt — im Kanał einer Gruppe nur, wem das Schreibrecht gegeben wird. */
+      postingPolicy: what.channel ? 'writers' : 'members'
+    });
+  } catch (e) {
+    /* 0170 — refused: the area made a moment ago is of no use to anybody. After any other failure it stays, as before: the chat may be there. */
+    if (isRefusal(e)) await deleteArea(area.areaId, areaName).catch(() => undefined);
+    throw e;
+  }
 
   await setMemberName(area.areaId, keys, me.role.id, me.name, me.role.id).catch(() => undefined);
   for (const one of what.invitees) {

@@ -6,12 +6,13 @@
  * Steht auf `#/zglos` (`ReportPage`) und im Fenster an einer Nachricht (`ReportDialog`).
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { operatorLine } from '../operator';
-import { reportStatusPath, type ReportKind } from './reportPath';
-import { KIND_WORDS, REASONS, said, sendReport, type ReportReason, type Sent } from './reports';
-import { t as tApp, useT } from '../core/i18n';
+import { isHumanKind, reportStatusPath, type ReportKind } from './reportPath';
+import { KIND_WORDS, operatorKey, reasonsFor, said, sendReport, type ReportReason, type Sent } from './reports';
+import { rich, t as tApp, useT } from '../core/i18n';
+import { LegalLink, LegalLinks } from '../agreement/LegalLinks';
 
 
 /** Was gemeldet wird — und, wo es geht, was der Meldende davon sieht. */
@@ -48,6 +49,14 @@ export function ReportForm({ what, onDone }: {
   const [failed, setFailed] = useState<string | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
   const t = useT();
+  const human = isHumanKind(what.itemKind);
+  /* 0170 — does this service take "a child may be in danger"? Until it says so, the reasons it always took. */
+  const [persons, setPersons] = useState(human);
+  useEffect(() => {
+    let alive = true;
+    void operatorKey().then((op) => { if (alive) setPersons(op.persons === true); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
 
   if (sent !== null) return <Receipt sent={sent} onDone={onDone} />;
 
@@ -75,7 +84,7 @@ export function ReportForm({ what, onDone }: {
 
       <fieldset className="ui-choices" disabled={busy}>
         <legend className="wk-report-legend">{t('reports.form.reasonLegend')}</legend>
-        {REASONS.map((one) => (
+        {reasonsFor(what.itemKind, persons).map((one) => (
           <label key={one.value} className="ui-choice" data-reason={one.value}>
             <input type="radio" name="report-reason" checked={reason === one.value} onChange={() => setReason(one.value)} />
             <span className="ui-choice-title">{one.label}</span>
@@ -85,9 +94,9 @@ export function ReportForm({ what, onDone }: {
       </fieldset>
 
       <label className="wk-field">
-        <span>{t('reports.form.textLabel')}</span>
+        <span>{human ? t('reports.person.text') : t('reports.form.textLabel')}</span>
         <textarea rows={4} maxLength={5000} value={text} disabled={busy} data-report-text=""
-          placeholder={t('reports.form.textPlaceholder')}
+          placeholder={human ? t('reports.person.placeholder') : t('reports.form.textPlaceholder')}
           onChange={(e) => setText(e.target.value)} />
       </label>
 
@@ -117,6 +126,7 @@ export function ReportForm({ what, onDone }: {
           placeholder={t('reports.form.contactPlaceholder')} onChange={(e) => setContact(e.target.value)} />
       </label>
 
+      {human && <p className="wk-report-small" data-report-human="">{t('reports.person.privacy')} {rich(t('reports.person.aboutOperator'), { children: (s) => <LegalLink key="children" page="children">{s}</LegalLink> })}</p>}
       <p className="wk-report-small">{t('reports.form.privacy', { operator: operatorLine() })}</p>
 
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
@@ -125,6 +135,7 @@ export function ReportForm({ what, onDone }: {
         <button type="submit" className="wk-btn" disabled={!ready} data-report-send="">{busy ? t('reports.form.sending') : t('reports.form.send')}</button>
         {onDone !== undefined && <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={onDone}>{t('common.cancel')}</button>}
       </div>
+      <LegalLinks />
     </form>
   );
 }

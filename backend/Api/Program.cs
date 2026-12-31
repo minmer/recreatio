@@ -110,6 +110,8 @@ app.UseMiddleware<ApiErrorMiddleware>();
 app.UseOriginGuard(origins);
 /* Phase 1 (PEOPLE-AND-GROUPS.md §15) — der Körper einer unterschriebenen Änderung wird behalten, um ihn mit ihrem Abdruck zu vergleichen. */
 Changes.UseBuffering(app);
+/* 2026-12-30 — with a personal link of a blocked account one reads, but writes nothing (Forms/Seat.Blocked.cs). */
+Seat.UseBlockedAccounts(app);
 
 /*
  * Lebt der Dienst — und rechnet er richtig? Die zweite Hälfte ist die
@@ -138,6 +140,8 @@ HeldGrants.Map(app);
 SignInOperator.Map(app);
 /* Das Konto löschen — selbst, in der App wie im Browser (Google Play verlangt beides). */
 AccountDeletion.Map(app);
+/* 2026-12-30 (0170) — who agreed to the terms before writing. */
+Agreement.Map(app);
 AreaDeletion.Map(app);
 Keeping.Map(app);
 Workspace.Map(app);

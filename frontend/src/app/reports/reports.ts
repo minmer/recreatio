@@ -19,7 +19,7 @@ import { serialize } from '../core/canonical';
 import { GENESIS_HASH, nowSeconds, takedownCanon, takedownHash, type TakedownAction, type TakedownFacts } from '../core/dutyRecords';
 import type { Ring } from '../core/keys';
 import { call, WorkspaceError } from '../core/session';
-import type { ReportKind } from './reportPath';
+import { isHumanKind, type ReportKind } from './reportPath';
 import { t, texts } from '../core/i18n';
 
 /** Der Text eines Fehlers des Dienstes oder des Browsers, sonst der Ersatz. */
@@ -27,7 +27,7 @@ export const said = (e: unknown, fallback: string) => (e instanceof WorkspaceErr
 
 /* -- Worte ---------------------------------------------------------------------- */
 
-export type ReportReason = 'data' | 'illegal' | 'other';
+export type ReportReason = 'danger' | 'data' | 'illegal' | 'other';
 
 /** Bezeichnung und Erklärung erst beim Lesen übersetzt: `reports.reason.<value>.label|says`. */
 const reasonOf = (value: ReportReason) => ({
@@ -36,13 +36,20 @@ const reasonOf = (value: ReportReason) => ({
   get says() { return t(`reports.reason.${value}.says`); }
 });
 
+/** 0170 — "a child may be in danger" stands first, here and in the list of the operator (the terms of use promise it). */
 export const REASONS: readonly { readonly value: ReportReason; readonly label: string; readonly says: string }[] = [
-  reasonOf('data'), reasonOf('illegal'), reasonOf('other')
+  reasonOf('danger'), reasonOf('data'), reasonOf('illegal'), reasonOf('other')
 ];
+
+/** What the form offers: a service from before 0170 takes no "danger"; about a person the examples are other ones. */
+export const reasonsFor = (kind: ReportKind, persons: boolean): readonly { readonly value: ReportReason; readonly label: string; readonly says: string }[] =>
+  REASONS.filter((one) => persons || one.value !== 'danger').map((one) =>
+    (!isHumanKind(kind) || one.value === 'danger' ? one : { value: one.value, label: one.label, says: t(`reports.personReason.${one.value}`) }));
 
 export const KIND_WORDS: Record<ReportKind, string> = texts({
   page: 'reports.kind.page', part: 'reports.kind.part', file: 'reports.kind.file', form: 'reports.kind.form', message: 'reports.kind.message',
-  entry: 'reports.kind.entry', item: 'reports.kind.item', share: 'reports.kind.share', link: 'reports.kind.link', event: 'reports.kind.event'
+  entry: 'reports.kind.entry', item: 'reports.kind.item', share: 'reports.kind.share', link: 'reports.kind.link', event: 'reports.kind.event',
+  person: 'reports.kind.person', seat: 'reports.kind.seat'
 });
 
 type ReportState = 'received' | 'blocked' | 'objected' | 'deleted' | 'restored' | 'rejected';
@@ -51,6 +58,10 @@ export const STATE_WORDS: Record<ReportState, string> = texts({
   received: 'reports.state.received', blocked: 'reports.state.blocked', objected: 'reports.state.objected',
   deleted: 'reports.state.deleted', restored: 'reports.state.restored', rejected: 'reports.state.rejected'
 });
+
+/** 0170 — a report about a person is read and closed, not "rejected". */
+export const stateWord = (kind: string, state: ReportState): string =>
+  (isHumanKind(kind) && state === 'rejected' ? t('reports.state.closed') : STATE_WORDS[state] ?? state);
 
 /** Warum der Betreiber sperrt — das Wort, das der Verfasser liest. */
 export type DecisionReason = 'personal-data' | 'illegal' | 'rights' | 'other';
@@ -91,6 +102,8 @@ export interface OperatorKey {
   readonly roleId: string;
   readonly wrapPublicKey: string;
   readonly signPublicKey: string;
+  /** 0170 — a person can be reported, and "a child may be in danger" is taken (an older service does not send it). */
+  readonly persons?: boolean;
 }
 
 export const operatorKey = (): Promise<OperatorKey> => call('/report/operator');
@@ -269,6 +282,7 @@ export async function openObjection(ring: Ring, operatorRoleId: string, row: Que
 
 /** Welche Schritte ein Fall jetzt zulässt — dieselben Regeln wie der Dienst. */
 export function actionsFor(row: QueueRow, now: Date = new Date()): readonly TakedownAction[] {
+  if (isHumanKind(row.itemKind)) return row.state === 'received' ? ['reject'] : [];
   if (row.state === 'received') return ['block', 'reject'];
   if (row.state === 'restored') return ['block'];
   if (row.state === 'objected') return ['restore', 'delete'];
@@ -283,32 +297,52 @@ export const ACTION_WORDS: Record<TakedownAction, string> = texts({
   block: 'reports.action.block', restore: 'reports.action.restore', delete: 'reports.action.delete', reject: 'reports.action.reject'
 });
 
+export const actionWord = (kind: string, action: TakedownAction): string =>
+  (isHumanKind(kind) && action === 'reject' ? t('reports.action.close') : ACTION_WORDS[action]);
+
 /**
  * Entscheiden: mit dem Geheimnis aus der versiegelten Meldung und einem Schritt
  * der Kette, den die Rolle des Betreibers hier unterschreibt.
  */
 export async function decideReport(ring: Ring, operatorRoleId: string, row: QueueRow, letter: ReportLetter, action: TakedownAction,
   reasonCode: DecisionReason, head: ChainHead): Promise<{ state: ReportState; head: ChainHead }> {
+  const entry = await signedStep(ring, operatorRoleId, row.id, row, action, head);
+  return call(`/workspace/report/${encodeURIComponent(row.id)}/decide`, {
+    method: 'POST',
+    body: JSON.stringify({ action, secret: letter.secret, reasonCode, entry })
+  });
+}
+
+/** Der nächste Schritt der Kette über diese Sache, unterschrieben. */
+async function signedStep(ring: Ring, operatorRoleId: string, reportId: string, item: { readonly itemKind: string; readonly itemId: string; readonly itemAt: number | null },
+  action: TakedownAction, head: ChainHead) {
   const facts: TakedownFacts = {
     sequence: head.sequence + 1,
     previousHash: head.sequence === 0 ? GENESIS_HASH : head.hash,
     entryId: crypto.randomUUID(),
-    reportId: row.id,
-    itemKind: row.itemKind,
-    itemId: row.itemId,
-    itemAt: row.itemAt,
+    reportId,
+    itemKind: item.itemKind,
+    itemId: item.itemId,
+    itemAt: item.itemAt,
     action,
     signerRoleId: operatorRoleId,
     signedAt: nowSeconds()
   };
   const signature = await signCanonical(await ring.signKey(operatorRoleId), takedownCanon(facts));
-  return call(`/workspace/report/${encodeURIComponent(row.id)}/decide`, {
-    method: 'POST',
-    body: JSON.stringify({
-      action, secret: letter.secret, reasonCode,
-      entry: { entryId: facts.entryId, sequence: facts.sequence, previousHash: facts.previousHash, signedAt: facts.signedAt, signature: toBase64Url(signature) }
-    })
-  });
+  return { entryId: facts.entryId, sequence: facts.sequence, previousHash: facts.previousHash, signedAt: facts.signedAt, signature: toBase64Url(signature) };
+}
+
+/* -- 2026-12-30: the account of whoever wrote it ------------------------------------- */
+
+export interface AuthorState { readonly state: 'open' | 'blocked' | 'none'; readonly accountId: string | null }
+
+/** Is there one account behind the blocked content, and may it be blocked? The service does not say whose it is. */
+export const authorOf = (reportId: string): Promise<AuthorState> => call(`/workspace/report/${encodeURIComponent(reportId)}/author`);
+
+/** Blocks it (with the secret of the report) or opens it again (the signature is enough) — a step of the same chain. */
+export async function decideAuthor(ring: Ring, operatorRoleId: string, reportId: string, accountId: string, action: 'block' | 'restore', secret: string | null, head: ChainHead): Promise<void> {
+  const entry = await signedStep(ring, operatorRoleId, reportId, { itemKind: 'account', itemId: accountId, itemAt: null }, action, head);
+  await call(`/workspace/report/${encodeURIComponent(reportId)}/author`, { method: 'POST', body: JSON.stringify({ action, accountId, secret, entry }) });
 }
 
 /* -- Die Kette nachprüfen ------------------------------------------------------------ */

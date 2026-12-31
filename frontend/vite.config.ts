@@ -80,8 +80,22 @@ const cantoriumModelsOut = (): Plugin => {
   };
 };
 
+/*
+ * 2026-12-30 — THE STATIC PAGES IN DEVELOPMENT: `/regulamin/` is a folder in `public/` with an `index.html`. The web server and
+ * `vite preview` answer it with that file; the development server would answer with the app.
+ */
+const staticPages: Plugin = {
+  name: 'static-pages',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      req.url = req.url?.replace(/^\/(prywatnosc|regulamin|ochrona-dzieci|usun-konto)\/(?=$|\?)/, '/$1/index.html');
+      next();
+    });
+  }
+};
+
 export default defineConfig({
-  plugins: [katexWoff2, mediaWorker, cantoriumModelsOut(), react(), words()],
+  plugins: [staticPages, katexWoff2, mediaWorker, cantoriumModelsOut(), react(), words()],
   base: '/',
   server: {
     proxy: {

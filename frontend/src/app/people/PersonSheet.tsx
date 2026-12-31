@@ -11,6 +11,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { createPortal } from 'react-dom';
 
 import { useT } from '../core/i18n';
+import { keysFor } from '../core/ringOf';
+import { whoNow } from '../core/session';
 import { usePortal } from '../ui/Modal';
 import { Icon, type IconName } from '../ui/icons';
 import { namesFor } from './names';
@@ -28,6 +30,7 @@ import { connectedRefs } from './notesDoc';
 import { GroupHead } from './GroupHead';
 import { GroupSettings } from './GroupSettings';
 import { GroupRoles } from './GroupRoles';
+import { PersonActions } from '../chat/ContactRuleParts';
 
 const ICON: Record<PersonRef['kind'], IconName> = { person: 'user', seat: 'link', link: 'key', contact: 'phone', household: 'home' };
 
@@ -112,7 +115,7 @@ export function PersonSheet() {
 /* -- Person ---------------------------------------------------------------------------------------------- */
 
 /** Was das Fenster und die ganze Seite einer Person brauchen: der Name, die verbundenen Einträge, wo sie vorkommen. */
-export function usePersonInput(open: OpenPerson): { name: string | null; input: PersonInput | null } {
+export function usePersonInput(open: OpenPerson): { name: string | null; input: PersonInput | null; own: boolean } {
   const [name, setName] = useState<string | null>(open.hint.name ?? null);
   const [input, setInput] = useState<PersonInput | null>(null);
 
@@ -126,6 +129,16 @@ export function usePersonInput(open: OpenPerson): { name: string | null; input: 
       const found = ids.map((id) => names.get(id)).find((n) => n !== undefined && n !== '');
       if (found !== undefined) setName(found);
     }).catch(() => undefined);
+    return () => { live = false; };
+  }, [open]);
+
+  /* 0170 — one of my own persons: nothing to report, no rule. Until that is known, `true`: the choice comes a moment later. */
+  const [own, setOwn] = useState(true);
+  useEffect(() => {
+    let live = true;
+    const who = whoNow();
+    if (who === null) return undefined;
+    void keysFor(who).then(({ graph }) => { if (live) setOwn(open.refs.some((r) => r.kind === 'person' && graph.roles.some((role) => role.id === r.id))); }).catch(() => undefined);
     return () => { live = false; };
   }, [open]);
 
@@ -145,12 +158,12 @@ export function usePersonInput(open: OpenPerson): { name: string | null; input: 
     return () => abort.abort();
   }, [open, notesTick]);
 
-  return { name, input };
+  return { name, input, own };
 }
 
 function PersonBody({ open }: { open: OpenPerson }) {
   const t = useT();
-  const { name, input } = usePersonInput(open);
+  const { name, input, own } = usePersonInput(open);
   const shownRefs = input?.refs ?? open.refs;
   const clicked = new Set(open.refs.map(refKey));
 
@@ -171,6 +184,7 @@ function PersonBody({ open }: { open: OpenPerson }) {
       {input === null
         ? <p className="wk-side-quiet">{t('people.person.loading')}</p>
         : <Sections sections={personSections()} input={input} folded={(section) => foldedAtFirst(section, input.hint)} />}
+      <PersonActions refs={open.refs} name={name} own={own} from={open.hint.from} />
     </>
   );
 }

@@ -78,7 +78,7 @@ internal static class ChatHidden
     /// SQL: <c>@readers</c> — jedes Konto, das die Rozmowa im Bereich <c>@area</c> lesen kann: die Rollen mit Zugang, hinauf
     /// über <c>holds</c> bis zur Wurzel eines Kontos (dieselbe Rechnung wie <c>Workspace.RolesOfAsync</c>, umgekehrt).
     /// </summary>
-    private static readonly string Readers = $"""
+    internal static readonly string Readers = $"""
         DECLARE @readers TABLE (account_id uniqueidentifier PRIMARY KEY);
         WITH up (role_id, depth) AS (
             SELECT c.subject_role_id, 0

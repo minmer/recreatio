@@ -11,7 +11,14 @@ namespace Api;
 /// </summary>
 public static partial class Reports
 {
-    internal static readonly string[] Kinds = ["page", "part", "file", "form", "message", "entry", "item", "share", "link", "event"];
+    internal static readonly string[] Kinds = ["page", "part", "file", "form", "message", "entry", "item", "share", "link", "event", "person", "seat"];
+
+    /// <summary>
+    /// 0170 — a human, not a thing: a person (a role), or somebody with a personal link. The person itself cannot be blocked or
+    /// deleted; the operator reads the letter, may block their account (Reports.Author.cs), and notes that it is dealt with. Who it is stands
+    /// sealed in the letter, and the person does not hear of the report.
+    /// </summary>
+    internal static bool IsHuman(string kind) => kind is "person" or "seat";
 
     internal sealed record Item(string Kind, Guid Id, Guid? AreaId, Guid? AuthorRoleId, string? Path, string? Title);
 
@@ -307,6 +314,21 @@ public static partial class Reports
                     by = found as Guid?;
                 }
                 return new Item(kind, id, id, by, null, null);
+            }
+            case "person":
+            case "seat":
+            {
+                /* Whoever sees them may report them (the same question as the window of a person). No group is named: which one we share is
+                   for the reporter to write or not. No author: nobody is told. */
+                if (trusted) return new Item(kind, id, null, null, null, null);
+                if (caller?.AccountId is not { } account) return null;
+                if (kind == "person")
+                {
+                    await using var cmd = new SqlCommand("SELECT COUNT(*) FROM app.role WHERE id = @id AND kind <> N'account' AND revoked_at IS NULL;", connection);
+                    cmd.Parameters.AddWithValue("@id", id);
+                    if ((int)(await cmd.ExecuteScalarAsync(ct))! == 0) return null;
+                }
+                return await Where.SeesAsync(connection, account, kind == "seat", id, ct) ? new Item(kind, id, null, null, null, null) : null;
             }
             default:
                 return null;

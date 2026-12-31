@@ -234,6 +234,8 @@
       "memory": "Usłudze zabrakło pamięci na to zadanie.",
       "code": "Kod błędu: {code}"
     },
+    "blocked": "To konto jest zablokowane. Jeśli się z tym nie zgadzasz, napisz na kontakt@recreatio.pl.",
+    "blockedLink": "Ten link należy do zablokowanego konta: możesz czytać, ale nie pisać. Jeśli się z tym nie zgadzasz, napisz na kontakt@recreatio.pl.",
     "ownExpected": "To urządzenie logowało się już do tego konta nowszym sposobem, a serwis proponuje teraz tylko stary sposób. Dla bezpieczeństwa hasło nie zostanie użyte. Spróbuj później albo zapytaj administratora.",
     "noEnvelope": "Serwis nie przysłał tego, co potrzebne do otwarcia Twojego konta.",
     "wrongPassword": "To hasło nie otwiera tego konta.",
@@ -253,7 +255,9 @@
         "many": "Stoi też na {count} innych stronach.",
         "other": "Stoi też na {count} innych stronach."
       }
-    }
+    },
+    "undelivered": "Wiadomości nie udało się dostarczyć.",
+    "contactRule": "Nie chcesz nowej rozmowy z tą osobą, dlatego to się nie uda. Najpierw cofnij to w swoim koncie: „Bez nowych rozmów”."
   },
   "json": {
     "invalid": "Nieprawidłowy JSON."

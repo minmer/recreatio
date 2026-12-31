@@ -373,6 +373,10 @@ public static partial class Form
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
+        /* 0170 — a request to be let into a group whose only reader has a rule with me (Chat/ContactRules.cs). Other forms never ask. */
+        if (ctx.Items[AskedArea] is Guid askedArea && (await Auth.WhoAsync(ctx, db))?.AccountId is { } asker
+            && await ContactRules.RefusedAsync(ctx, await ContactRules.LeadersAsync(connection, tx, asker, askedArea, ctx.RequestAborted, hold: true))) return;
+
         try
         {
             if (mint is not null)

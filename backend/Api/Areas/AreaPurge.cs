@@ -89,6 +89,7 @@ internal static class AreaPurge
     internal static async Task AreasAsync(SqlConnection connection, SqlTransaction tx, DateTimeOffset now, Leftovers left, CancellationToken ct)
     {
         await PruneSealsAsync(connection, tx, ct);
+        await ContactRules.LinksGoAsync(connection, tx, ct);
 
         /* 0170 — the pages that lose something with these areas: a file whose last place there was a part for a group stays with that group. */
         var pages = new List<Guid>();

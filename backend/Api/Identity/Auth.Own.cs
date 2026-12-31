@@ -110,6 +110,8 @@ public static partial class Auth
                 ? Password.VerifyLogin(signInKey, loginSalt, verifier)
                 : Decoy(signInKey, name);
 
+            /* 2026-12-30 — blocked by the operator: said only to somebody who knows the password. */
+            if (ok && disabled) { await Reports.AccountBlockedAsync(ctx); return; }
             if (!ok || disabled)
             {
                 await Fail(ctx, StatusCodes.Status401Unauthorized, "Nazwa konta albo hasło się nie zgadza.");
