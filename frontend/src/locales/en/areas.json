@@ -258,7 +258,11 @@
     "startChat": "Create: chat",
     "startChannel": "Create: channel",
     "chatLink": "Chat",
-    "channelLink": "Channel"
+    "channelLink": "Channel",
+    "guestClass": "The class {name} opens a world of this group.",
+    "guestClassNoName": "A class opens a world of this group.",
+    "guestLeft": "A class had a world of this group. Now it opens nothing here any more.",
+    "guestOnly": "only this world"
   },
   "ctl": {
     "noKey": "Signing needs the key of a role that leads this group — unlock the workspace with your password.",

@@ -157,6 +157,13 @@ code = await inPage(`
   const C = await M('cogita/classes/classes.ts'), klass = (await C.myClasses(true, arg.klass, true)).find((c) => c.areaId === arg.classArea);
   return (await C.classJoinLink(me, klass)).url;
 `, { klass: S.klass, classArea: S.classArea });
+/* Who reads in the group of the world, said there; and the class remembers who learns, code or no code. */
+const guestsIn = async () => { await D.open(`#/workspace/areas/${S.groups.worlds}/osoby`); await reload(); await there('.wk-people', 60000); await D.settle(1500); return D.evaluate('document.querySelector("[data-area-guests]")?.innerText ?? ""'); };
+const listed = await guestsIn();
+await D.evaluate('document.querySelector("[data-area-guests]")?.scrollIntoView({ block: "center" }); 0');
+await shot('04-who-reads');
+check('the list of who reads there names the class', listed.includes(words('areas').page.guestClass.replace('{name}', 'Class 7b')) && await wide(), JSON.stringify(listed));
+check('the class remembers who learns', await inPage(`return (await (await M('areas/profile.ts')).loadImportKeys(arg)).keys.some((k) => k.kind === 'role' && k.key.startsWith('learning-role-') && k.refId === null);`, S.classArea));
 check('the teacher has the code of the class, although it has no base', /dostep=/.test(code) && code.includes(S.classArea), code.replace(/dostep=.*/, 'dostep=…'));
 for (const e of D.errors({ clear: true })) console.log('PROBLEM', e.at, e.kind, e.text);
 
@@ -273,10 +280,31 @@ if (only.includes('pupil')) {
   await fresh();
   await D.signIn(linking);
   await D.open(`#/seat/${token}/${key}`);
-  await there('form select option', 60000);
+  await there('[data-seat-bind] select option', 60000);
   await D.settle(1500);
+  await D.evaluate('document.querySelector("[data-seat-bind]").scrollIntoView({ block: "center" }); 0');
+  await shot('16a-whose-place');
+  check('the place is in another name than the person of the account: nobody is chosen before', (await D.evaluate('document.querySelector("[data-seat-bind] select").value')) === '' && await D.evaluate('document.querySelector("[data-seat-bind] button[type=submit]").disabled'));
+  await D.evaluate(`(() => { const s = document.querySelector('[data-seat-bind] select'); s.value = [...s.options].at(-1).value; s.dispatchEvent(new Event('change', { bubbles: true })); return 0; })()`);
+  D.requests({ clear: true });
+  await D.click('[data-seat-bind] button[type=submit]');
+  await there('[data-place-ask]', 60000);
+  await D.settle(500);
+  await D.evaluate('document.querySelector("[data-place-ask]").scrollIntoView({ block: "center" }); 0');
+  await shot('16b-was-that-you');
+  const asks = await D.evaluate('document.querySelector("[data-place-ask]").innerText');
+  check('asked whether that was them, with the name of the place and how many answers', asks.includes('Mira Pebble') && asks.includes(String(n)) && await wide(), JSON.stringify(asks));
+  await D.click('[data-place-no]');
+  await there('[data-seat-bound="stays"]', 60000);
+  check('no: linked, and nothing was taken along', sent().every((r) => !/learn\/batches/.test(r.url)) && (await text()).includes(bind.orbis.stays));
+  await reload();
+  await there('[data-seat-bound="offer"] [data-place-take]', 60000);
+  await D.evaluate('document.querySelector("[data-seat-bound]").scrollIntoView({ block: "center" }); 0');
+  await shot('16c-later-from-the-place');
+  await D.click('[data-place-take]');
+  await there('[data-place-ask]', 60000);
   await cut('/workspace\\/learn\\/batches/', 503);
-  await D.click({ text: bind.bind, selector: 'button' });
+  await D.click('[data-place-yes]');
   await there('[data-seat-bound="later"]', 60000);
   await D.evaluate('document.querySelector("[data-seat-bound]").scrollIntoView({ block: "center" }); 0');
   await shot('16-linked-later');
@@ -523,6 +551,25 @@ if (only.includes('account')) {
   await D.click('[data-class-world]');
   await D.settle(2500);
   check('… and opens it as themselves', await has('canvas') && !(await has('[data-orb-visit]')) && !(await has('[data-orb-by-link]')));
+
+  /* The last world is taken off the class: nobody of it reads in that group any more. */
+  await fresh();
+  await D.signIn(S.teacher);
+  await D.open(`#/workspace/areas/${S.classArea}/profil`);
+  await there(`[data-course-world="${S.klass}"] [data-course-world-unlink]`, 60000);
+  await D.settle(1500);
+  await D.click(`[data-course-world="${S.klass}"] [data-course-world-unlink]`);
+  await there('[data-ask-yes]');
+  await D.click('[data-ask-yes]');
+  await D.waitFor(`!document.querySelector('[data-course-world="${S.klass}"]')`, 90000);
+  await D.settle(1500);
+  check('the last world taken off: no role of the class holds the key of that group any more', (await guestsIn()) === '');
+  await fresh();
+  await D.signIn(pupil);
+  await D.open(worldAt(S.klass));
+  await there('[data-orb-closed], [role=alert]', 60000);
+  check('… and the world is closed for the pupil', !(await has('canvas')));
+  for (const e of D.errors({ clear: true })) console.log('PROBLEM', e.at, e.kind, e.text);
 }
 await D.stop();
 console.log(`${passed} ok, ${failed} failed`);

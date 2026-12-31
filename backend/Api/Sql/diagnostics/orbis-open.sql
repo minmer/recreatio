@@ -11,6 +11,8 @@
      2. which worlds these are. 1 in `in_the_class_itself`: the world lies in the group of the class and only has to be attached to it.
      3. classes that learn with an earlier knowledge base of another group: their pupils read that whole group, as before. How much
         lies there beside this base. Nothing changes here; it is a list to decide by.
+     4. worlds of another group that an earlier line of a class names as a base. They stay open as far as they are today; from now on only
+        whoever may let people into the group of the world can write such a line. Look whether each of them is meant.
 
    What to do with a row of 2 that should stay open: open the class, choose "Add an existing one" and pick the world.
 
@@ -30,7 +32,11 @@ SELECT N'link', i.id, i.role_id, 0 FROM app.invitation i JOIN app.role r ON r.id
 UNION
 SELECT N'place', x.id, ar.role_id, 0 FROM app.access x JOIN app.access_role ar ON ar.access_id = x.id JOIN app.role r ON r.id = ar.role_id AND r.revoked_at IS NULL
  WHERE x.revoked_at IS NULL AND x.status = N'active' AND (x.expires_at IS NULL OR x.expires_at > @now)
-   AND (ar.module_id IS NULL OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = ar.access_id AND g.part_id = ar.module_id AND g.withdrawn_at IS NULL AND g.is_hidden = 0));
+   AND (ar.module_id IS NULL OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = ar.access_id AND g.part_id = ar.module_id AND g.withdrawn_at IS NULL AND g.is_hidden = 0))
+UNION
+/* A group given to the place itself, without a role: the place stands for one here. */
+SELECT N'place', x.id, x.id, 0 FROM app.access x
+ WHERE x.revoked_at IS NULL AND x.status = N'active' AND (x.expires_at IS NULL OR x.expires_at > @now) AND EXISTS (SELECT 1 FROM app.access_grant g WHERE g.access_id = x.id);
 
 DECLARE @depth int = 0, @more int = 1;
 WHILE @more > 0 AND @depth < 32
@@ -49,7 +55,8 @@ END;
 SELECT DISTINCT c.subject_role_id AS role_id, c.scope_id AS area_id, MAX(CASE WHEN c.capability = N'read' THEN 0 ELSE 1 END) AS writes
 INTO #way FROM app.certificate c
 WHERE c.scope_kind = N'area' AND c.revoked_at IS NULL AND c.expires_at > @now AND c.capability IN (N'read', N'write', N'admin')
-GROUP BY c.subject_role_id, c.scope_id;
+GROUP BY c.subject_role_id, c.scope_id
+UNION ALL SELECT g.access_id, g.area_id, 0 FROM app.access_grant g;
 
 /* Classes: by their kind, or because worlds are or were attached. `strict` 0: only an earlier base was attached. */
 SELECT area_id, MAX(strict) AS strict INTO #class FROM (
@@ -60,7 +67,8 @@ SELECT area_id, MAX(strict) AS strict INTO #class FROM (
 
 /* Roles that are only the pupils of a class, or only a link. */
 SELECT role_id INTO #only FROM app.invitation WHERE purpose = N'area-link'
-UNION SELECT w.role_id FROM #way w JOIN app.area_import_key k ON k.area_id = w.area_id AND k.ref_id = w.role_id AND k.item_kind = N'role' AND k.item_key IN (N'students', N'learners')
+UNION SELECT w.role_id FROM #way w JOIN app.area_import_key k ON k.area_id = w.area_id AND k.item_kind = N'role'
+       AND ((k.ref_id = w.role_id AND k.item_key IN (N'students', N'learners', N'candidates')) OR k.item_key = N'learning-role-' + CONVERT(nvarchar(36), w.role_id))
 UNION SELECT w.role_id FROM #way w
       JOIN app.area_import_key k ON k.area_id = w.area_id AND k.item_kind = N'link' AND k.item_key = N'class-join'
       JOIN app.invitation i ON i.id = k.ref_id
@@ -72,8 +80,10 @@ SELECT l.id, l.area_id, l.created_at INTO #world FROM app.library l WHERE l.kind
 SELECT k.area_id, w.id AS library_id INTO #attached
 FROM #world w JOIN app.area_import_key k ON k.item_kind = N'library'
  AND (k.item_key = N'world-' + CONVERT(nvarchar(36), w.id)
+      OR (k.item_key = N'base-' + CONVERT(nvarchar(36), w.id) AND k.ref_id = w.id)
       OR (k.item_key LIKE N'layer-%' AND LEN(k.item_key) = 79 AND RIGHT(k.item_key, 36) = CONVERT(nvarchar(36), w.id)
-          AND EXISTS (SELECT 1 FROM app.area_import_key t WHERE t.area_id = k.area_id AND t.item_kind = N'library' AND t.item_key = N'world-' + SUBSTRING(k.item_key, 7, 36))));
+          AND EXISTS (SELECT 1 FROM app.area_import_key t WHERE t.area_id = k.area_id AND t.item_kind = N'library' AND (t.item_key = N'world-' + SUBSTRING(k.item_key, 7, 36)
+                        OR (t.item_key = N'base-' + SUBSTRING(k.item_key, 7, 36) AND CONVERT(nvarchar(36), t.ref_id) = SUBSTRING(k.item_key, 7, 36))))));
 
 /* Every way of somebody into a group in which worlds lie; `alone`: this role is there by itself, not as a guest from a class. */
 SELECT x.whom, x.id, x.area_id, MAX(x.writes) AS writes, MAX(x.member) AS member, MAX(x.alone) AS alone
@@ -124,5 +134,11 @@ JOIN app.area h ON h.id = b.area_id
 WHERE k.item_kind = N'library' AND k.item_key LIKE N'base-%'
   AND EXISTS (SELECT 1 FROM #way w JOIN #way v ON v.role_id = w.role_id AND v.area_id = h.id JOIN #only o ON o.role_id = w.role_id WHERE w.area_id = c.id)
 GROUP BY c.id, c.name, h.id, h.name ORDER BY c.name, h.name;
+
+/* 4 */
+SELECT N'worlds named as an earlier base' AS list, c.name AS class_name, h.name AS group_name, w.id AS world_id, k.updated_at AS written
+FROM app.area_import_key k JOIN #world w ON w.id = k.ref_id AND w.area_id <> k.area_id JOIN app.area c ON c.id = k.area_id JOIN app.area h ON h.id = w.area_id
+WHERE k.item_kind = N'library' AND k.item_key = N'base-' + CONVERT(nvarchar(36), w.id)
+ORDER BY c.name, h.name;
 
 DROP TABLE #closed, #enter, #attached, #world, #only, #class, #way, #reach;

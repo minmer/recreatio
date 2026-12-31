@@ -7,6 +7,12 @@
 export const CLASS_STUDENTS = 'students';
 /** Unter diesem Schlüssel (Art `link`) merkt sich die Klasse ihren Link zum Beitreten (den QR-Code). */
 export const CLASS_JOIN = 'class-join';
+/**
+ * 2026-12-31 — WHO LEARNS HERE, for the service: which position learns stands only inside the seal of the group, and the code of a class can be closed. The
+ * role stands in the key alone: an app from before finds roles by their reference and must go on finding them under the name of their position. Never
+ * taken away; the service writes it only for a role that reads here and does nothing else.
+ */
+export const learningKey = (roleId: string): string => `learning-role-${roleId.toLowerCase()}`;
 /** Wohin der Link einer Klasse führt (hinter `#/`): die Klasse und ihre Baza — so weiss die Seite auch ohne Konto, was zu lernen ist. */
 export const classAim = (areaId: string, libraryId: string): string => `workspace/klasa/${areaId.toLowerCase()}/${libraryId.toLowerCase()}`;
 

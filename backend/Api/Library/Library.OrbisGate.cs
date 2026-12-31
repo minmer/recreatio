@@ -22,7 +22,13 @@ namespace Api;
 /// <c>base-&lt;id&gt;</c>, a world as <c>world-&lt;id&gt;</c>. Which layers lie beneath a world stands only inside its seal, so whoever attaches it says so:
 /// <c>layer-&lt;world&gt;-&lt;layer&gt;</c>. Both name the layer in the key alone, without a reference, so an app that does not know them takes them for
 /// nothing. Taken off, a world leaves <c>was-…</c> behind (written by the service, <see cref="RememberDetachedAsync"/>): what somebody learned before
-/// that and sends later is still taken.
+/// that and sends within <see cref="LateDays"/> days is still taken. Nobody else writes these lines.
+/// </para>
+///
+/// <para>
+/// WHO LEARNS. The role of the pupils is remembered as <c>learning-role-&lt;role&gt;</c> (kind <c>role</c>): when the class is made, when its code is
+/// opened, and by the service itself before anything it was known by goes (<see cref="RememberLearnersAsync"/>). So closing the joining, or renaming a
+/// position, moves no line.
 /// </para>
 ///
 /// <para>
@@ -38,6 +44,9 @@ public static partial class Library
     private const string LayerKey = "layer-";
     private const string BaseKey = "base-";
     private const string WasKey = "was-";
+    private const string LearningKey = "learning-role-";
+    /// <summary>How long after a world was taken off a class answers from before are still taken.</summary>
+    internal const int LateDays = 30;
 
     /// <summary>The kind of <c>app.key_grant</c> for the key alone: <c>key_ref</c> the area, no epoch (an area has only its first).</summary>
     internal const string GuestKind = "shared_view";
@@ -50,7 +59,7 @@ public static partial class Library
 
     /// <summary>
     /// WHAT THE IMPORT KEYS OF KIND <c>library</c> NAME. A layer counts only as long as the world above it is attached, so taking a world off a
-    /// class takes its layers off too.
+    /// class takes its layers off too. A reference counts only where the key names the same collection: <see cref="MayNameLayersAsync"/> has looked at both.
     /// </summary>
     internal static List<Attached> ReadAttached(IEnumerable<(Guid Area, string Key, Guid? Ref)> keys)
     {
@@ -58,13 +67,16 @@ public static partial class Library
         var bases = new HashSet<(Guid, Guid)>();
         foreach (var (area, key, to) in rows)
             if (Starts(key, WorldKey)) { if (LayerNamed(key) is { } world) bases.Add((area, world)); }
-            else if (!Starts(key, LayerKey) && to is { } library) bases.Add((area, library));
+            else if (to is { } library && BaseNamed(key) == library) bases.Add((area, library));
         var out_ = bases.Select(b => new Attached(b.Item1, b.Item2)).ToList();
         foreach (var (area, key, _) in rows)
             if (Starts(key, LayerKey) && LayerNamed(key) is { } layer && Guid.TryParse(key.AsSpan(LayerKey.Length, 36), out var above) && bases.Contains((area, above)))
                 out_.Add(new Attached(area, layer, true));
         return out_;
     }
+
+    /// <summary>The collection a line <c>base-…</c> names; <c>null</c>: another line, or a base under the word of a plan.</summary>
+    private static Guid? BaseNamed(string key) => Starts(key, BaseKey) && Guid.TryParse(key.AsSpan(BaseKey.Length), out var library) ? library : null;
 
     private static bool Starts(string key, string with) => key.StartsWith(with, StringComparison.OrdinalIgnoreCase);
 
@@ -105,9 +117,9 @@ public static partial class Library
         private readonly Dictionary<Guid, Guid> homes;
         private readonly HashSet<Guid> classes;
         private readonly HashSet<Guid> learning;
-        private readonly List<(Guid Library, DateTimeOffset At)> before;
+        private readonly List<(Guid Area, Guid Library, DateTimeOffset At)> before;
         private readonly HashSet<Guid> member;
-        private OrbisReader(IReadOnlyList<Way> ways, List<Attached> attached, Dictionary<Guid, Guid> homes, HashSet<Guid> classes, HashSet<Guid> learning, List<(Guid, DateTimeOffset)> before, HashSet<Guid> member)
+        private OrbisReader(IReadOnlyList<Way> ways, List<Attached> attached, Dictionary<Guid, Guid> homes, HashSet<Guid> classes, HashSet<Guid> learning, List<(Guid, Guid, DateTimeOffset)> before, HashSet<Guid> member)
         { this.ways = ways; this.attached = attached; this.homes = homes; this.classes = classes; this.learning = learning; this.before = before; this.member = member; }
 
         /// <summary>Attached collections in areas these ways reach not at all, or only with the key. The ones everybody reads belong to the place all the same.</summary>
@@ -128,14 +140,21 @@ public static partial class Library
         public async Task<bool> MadeForAsync(SqlConnection connection, Guid library, Guid home, CancellationToken ct) =>
             Opens(library, home) || (OpensLayer(ways, attached, classes, learning, library, home, true) && await PublicLibraryAsync(connection, library, home, ct));
 
-        /// <summary>Taken off the class since, but not before <paramref name="there"/>: who was there then may still send what they had learned.</summary>
-        public bool OpenedSince(Guid library, DateTimeOffset there) => before.Any(b => b.Library == library && b.At >= there);
+        public IReadOnlyList<Way> Ways => ways;
+
+        /// <summary>The classes that had this layer until a short while ago, and when it was taken off: who was there then may still send what they had learned.</summary>
+        public List<(Guid Area, DateTimeOffset At)> TakenOff(Guid library, DateTimeOffset now) =>
+            [.. before.Where(b => b.Library == library && b.At >= now.AddDays(-LateDays)).Select(b => (b.Area, b.At))];
+
+        /// <summary>The classes of <paramref name="role"/> with something attached that lies in <paramref name="home"/>.</summary>
+        public List<Guid> ClassesOf(Guid role, Guid home) =>
+            [.. attached.Where(a => homes.TryGetValue(a.Library, out var at) && at == home && ways.Any(w => w.Role == role && w.Area == a.Area && !w.Guest)).Select(a => a.Area).Distinct()];
 
         internal static async Task<OrbisReader> OfAsync(SqlConnection connection, IReadOnlyList<Way> ways, CancellationToken ct, HashSet<Guid>? member = null)
         {
             var keys = new List<(Guid Area, string Key, Guid? Ref)>();
             var classes = new HashSet<Guid>();
-            var before = new List<(Guid, DateTimeOffset)>();
+            var before = new List<(Guid, Guid, DateTimeOffset)>();
             var areas = ways.Where(w => !w.Guest).Select(w => w.Area).Distinct().ToList();
             /* In parts: one question takes at most 2,100 values. */
             foreach (var part in areas.Chunk(1000))
@@ -150,7 +169,7 @@ public static partial class Library
                 {
                     var key = reader.GetString(1);
                     keys.Add((reader.GetGuid(0), key, reader.IsDBNull(2) ? null : reader.GetGuid(2)));
-                    if (Starts(key, WasKey) && LayerNamed(key[WasKey.Length..]) is { } was) before.Add((was, reader.GetDateTimeOffset(3)));
+                    if (Starts(key, WasKey) && LayerNamed(key[WasKey.Length..]) is { } was) before.Add((reader.GetGuid(0), was, reader.GetDateTimeOffset(3)));
                 }
                 await reader.NextResultAsync(ct);
                 while (await reader.ReadAsync(ct)) classes.Add(reader.GetGuid(0));
@@ -158,7 +177,7 @@ public static partial class Library
             /* A base of its own (a group made from a plan names it by the plan's word) does not make a group a class. */
             foreach (var one in keys) if (Starts(one.Key, WorldKey) || Starts(one.Key, WasKey)) classes.Add(one.Area);
             var learning = new HashSet<Guid>(classes);
-            foreach (var one in keys) if (Starts(one.Key, BaseKey) && Guid.TryParse(one.Key.AsSpan(BaseKey.Length), out _)) learning.Add(one.Area);
+            foreach (var one in keys) if (BaseNamed(one.Key) is not null) learning.Add(one.Area);
             var attached = ReadAttached(keys);
             var homes = new Dictionary<Guid, Guid>();
             foreach (var part in attached.Select(a => a.Library).Distinct().Chunk(1000))
@@ -214,9 +233,10 @@ public static partial class Library
     }
 
     /// <summary>
-    /// Which of these roles are the role of a link, or the pupils of a class they belong to: by the name of the position (<c>students</c>, in a course
-    /// <c>learners</c>), or because the code of the class gives them. Which position learns stands otherwise only inside the group's seal.
+    /// Which of these roles are the role of a link, or the pupils of a class they belong to: remembered as such, by the name of the position
+    /// (<see cref="LearnerNames"/>), or because the code of the class gives them. Which position learns stands otherwise only inside the group's seal.
     /// </summary>
+    private const string LearnerNames = "N'students', N'learners', N'candidates'";
     private static async Task<HashSet<Guid>> PupilsAndLinksAsync(SqlConnection connection, IReadOnlyList<Guid> roles, CancellationToken ct)
     {
         var out_ = new HashSet<Guid>();
@@ -229,7 +249,8 @@ public static partial class Library
                 SELECT role_id FROM app.invitation WHERE purpose = N'area-link' AND role_id IN ({Names(part, "r")})
                 UNION
                 SELECT m.role_id FROM mine m
-                JOIN app.area_import_key k ON k.area_id = m.area_id AND k.item_kind = N'role' AND k.item_key IN (N'students', N'learners') AND k.ref_id = m.role_id
+                JOIN app.area_import_key k ON k.area_id = m.area_id AND k.item_kind = N'role'
+                 AND ((k.item_key IN ({LearnerNames}) AND k.ref_id = m.role_id) OR k.item_key = N'{LearningKey}' + CONVERT(nvarchar(36), m.role_id))
                 UNION
                 SELECT m.role_id FROM mine m
                 JOIN app.area_import_key k ON k.area_id = m.area_id AND k.item_kind = N'link' AND k.item_key = N'class-join'
@@ -297,9 +318,9 @@ public static partial class Library
             : await Area.MayAsync(connection, caller, areaId, Capability.Read, ct);
 
     /// <summary>
-    /// May an account keep answers to this layer? One it opens, one everybody reads, and one it read before: what was learned must not be lost because a
-    /// world was taken off a class (<paramref name="person"/> was there then), or because a pupil opens only the worlds of the class now. And what a place
-    /// learns with that was linked with this person: its answers come along (<c>POST /seat/{token}/bind</c>).
+    /// May an account keep answers to this layer? One it opens, one everybody reads, and for a while one that its class had when it was there already
+    /// (<see cref="WasThereAsync"/>). And what a place learns or learned with that was linked with <paramref name="person"/>: its answers come along
+    /// (<c>POST /seat/{token}/bind</c>), whenever they say so.
     /// </summary>
     internal static async Task<bool> AccountLearnsAsync(SqlConnection connection, Caller caller, Guid person, Guid id, Guid areaId, CancellationToken ct)
     {
@@ -307,8 +328,9 @@ public static partial class Library
         if (await KindOfLibraryAsync(connection, id, ct) != OrbisKind) return false;
         if (await PublicLibraryAsync(connection, id, areaId, ct)) return true;
         var orbis = await OrbisOfAccountAsync(connection, caller.RoleIds, ct);
-        if (orbis.Opens(id, areaId) || (await MadeAtAsync(connection, "app.role", person, ct) is { } made && orbis.OpenedSince(id, made))) return true;
-        foreach (var place in await PlacesOfAsync(connection, person, ct)) if (await SeatUsesAsync(connection, place, id, areaId, ct)) return true;
+        if (orbis.Opens(id, areaId) || await WasThereAsync(connection, orbis, id, caller.RoleIds, null, ct)) return true;
+        foreach (var place in await PlacesOfAsync(connection, person, ct))
+            if (await SeatUsesAsync(connection, place, id, areaId, ct) || await LearnedAsync(connection, place, id, ct)) return true;
         return false;
     }
 
@@ -355,21 +377,82 @@ public static partial class Library
 
     /// <summary>
     /// May a place learn with this collection (<see cref="SeatUsesAsync(SqlConnection, Guid, Guid, CancellationToken)"/>)? With a layer of Orbis: one it
-    /// opens, one that everybody reads, or one that its class had when the place was already there.
+    /// opens, one that everybody reads, or for a while one that its class had when the place was already there.
     /// </summary>
     internal static async Task<bool> SeatUsesAsync(SqlConnection connection, Guid seatId, Guid id, Guid areaId, CancellationToken ct)
     {
         if (await KindOfLibraryAsync(connection, id, ct) != OrbisKind) return await SeatUsesAsync(connection, seatId, areaId, ct);
         var orbis = await OrbisOfSeatAsync(connection, seatId, ct);
         return orbis.Opens(id, areaId) || await PublicLibraryAsync(connection, id, areaId, ct)
-            || (await MadeAtAsync(connection, "app.access", seatId, ct) is { } made && orbis.OpenedSince(id, made));
+            || await WasThereAsync(connection, orbis, id, [], seatId, ct);
     }
 
-    private static async Task<DateTimeOffset?> MadeAtAsync(SqlConnection connection, string table, Guid id, CancellationToken ct)
+    /// <summary>Did this place learn with the collection already? Its answers lie there.</summary>
+    private static async Task<bool> LearnedAsync(SqlConnection connection, Guid seatId, Guid id, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand($"SELECT created_at FROM {table} WHERE id = @id;", connection);
+        await using var cmd = new SqlCommand("SELECT CASE WHEN EXISTS (SELECT 1 FROM app.learn_batch WHERE holder_access_id = @seat AND library_id = @id) THEN 1 ELSE 0 END;", connection);
+        cmd.Parameters.AddWithValue("@seat", seatId);
         cmd.Parameters.AddWithValue("@id", id);
-        return await cmd.ExecuteScalarAsync(ct) as DateTimeOffset?;
+        return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
+    }
+
+    /// <summary>
+    /// LEARNED BEFORE, SENT LATER: was somebody already in a class when this layer was taken off it, not more than <see cref="LateDays"/> days ago? They
+    /// were in it since the last step of their way there: the role was given to them, and the role was let into the class (its first certificate, a
+    /// renewed one is not a new beginning). An account begins at its own roles (<paramref name="roles"/>), a place at what was given to it.
+    /// </summary>
+    private static async Task<bool> WasThereAsync(SqlConnection connection, OrbisReader orbis, Guid library, IReadOnlyList<Guid> roles, Guid? seat, CancellationToken ct)
+    {
+        var off = orbis.TakenOff(library, DateTimeOffset.UtcNow);
+        if (off.Count == 0) return false;
+        var given = new Dictionary<Guid, DateTimeOffset>();
+        if (seat is { } place)
+        {
+            await using var cmd = new SqlCommand("""
+                SELECT role_id, granted_at, CAST(0 AS bit) FROM app.access_role WHERE access_id = @seat
+                UNION ALL SELECT area_id, created_at, CAST(1 AS bit) FROM app.access_grant WHERE access_id = @seat;
+                """, connection);
+            cmd.Parameters.AddWithValue("@seat", place);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            var direct = false;
+            while (await reader.ReadAsync(ct))
+                if (!reader.GetBoolean(2)) given[reader.GetGuid(0)] = reader.GetDateTimeOffset(1);
+                else direct |= off.Any(o => o.Area == reader.GetGuid(0) && reader.GetDateTimeOffset(1) <= o.At);
+            if (direct) return true;
+            await reader.CloseAsync();
+            roles = [.. (await Workspace.ClosureAsync(connection, [.. given.Keys], ct)).Select(r => r.Id)];
+        }
+        var steps = new List<(Guid From, Guid To, DateTimeOffset At)>();
+        var first = new List<(Guid Role, Guid Area, DateTimeOffset At)>();
+        var known = roles.ToHashSet();
+        foreach (var part in known.Chunk(1000))
+        {
+            await using var cmd = new SqlCommand($"""
+                SELECT e.from_role_id, e.to_role_id, e.created_at FROM app.role_edge e WHERE {RoleEdges.Live("e")} AND e.edge_kind = N'holds' AND e.to_role_id IN ({Names(part, "r")});
+                SELECT subject_role_id, scope_id, MIN(issued_at) FROM app.certificate WHERE scope_kind = N'area' AND subject_role_id IN ({Names(part, "r")}) GROUP BY subject_role_id, scope_id;
+                """, connection);
+            Bind(cmd, part, "r");
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) if (known.Contains(reader.GetGuid(0))) steps.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetDateTimeOffset(2)));
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct)) first.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetDateTimeOffset(2)));
+        }
+        if (seat is null) foreach (var role in known) if (!steps.Any(s => s.To == role)) given[role] = DateTimeOffset.MinValue;
+        /* The earliest way counts; the longest one has as many steps as there are roles. */
+        for (var more = true; more;)
+        {
+            more = false;
+            foreach (var (from, to, at) in steps)
+            {
+                if (!given.TryGetValue(from, out var since)) continue;
+                var when = since > at ? since : at;
+                if (given.TryGetValue(to, out var had) && had <= when) continue;
+                given[to] = when;
+                more = true;
+            }
+        }
+        return off.Any(o => orbis.Ways.Any(w => w.Area == o.Area && !w.Guest && w.Role is { } role && given.TryGetValue(role, out var since) && since <= o.At
+            && first.Any(f => f.Role == role && f.Area == o.Area && f.At <= o.At)));
     }
 
     /// <summary>May a place put questions of this collection into a session of a page (Cogita.Temporary.cs)? Its own area counts, except for Orbis.</summary>
@@ -379,19 +462,126 @@ public static partial class Library
     /* -- Attaching and taking off (Profiles.SetKeysAsync) ------------------------------------------------------------------ */
 
     /// <summary>
-    /// WHO MAY NAME A LAYER FOR A CLASS that was not named there yet: whoever may let people into its area. A layer of the class's own area and one that
-    /// everybody reads may be named by everybody who writes in the class. <c>false</c> also for one that does not exist.
+    /// LINES THAT ONLY THE SERVICE WRITES: what was attached earlier (<c>was-…</c>). And who learns is not forgotten as long as the role is in the group;
+    /// to remember one may be asked for (<see cref="AsksToRemember"/>), the service looks itself whether it is one.
     /// </summary>
-    internal static async Task<bool> MayNameLayersAsync(SqlConnection connection, Guid accountId, Guid area, IEnumerable<string> keys, CancellationToken ct)
+    internal static bool OnlyTheService(string kind, string key, bool remove) => kind == "library" ? Starts(key, WasKey) : kind == "role" && remove && Starts(key, LearningKey);
+    internal static bool AsksToRemember(string kind, string key) => kind == "role" && Starts(key, LearningKey);
+    /// <summary>The same for a spelling that only the database takes for such a line: does <c>@key</c> meet one that is there?</summary>
+    internal const string MeetsLineOfTheService = $"""
+        EXISTS (SELECT 1 FROM app.area_import_key WHERE area_id = @area AND item_kind = @kind AND item_key = @key
+                 AND ((@kind = N'library' AND item_key LIKE N'{WasKey}%') OR (@kind = N'role' AND item_key LIKE N'{LearningKey}%')))
+        """;
+
+    /// <summary>
+    /// WHO LEARNS HERE, REMEMBERED: every role by which the pupils are known now, and the ones in <paramref name="asked"/>. Only a role that reads this
+    /// group and does nothing else in it: nobody who writes or leads here becomes a pupil by a line. The role stands in the key alone, without a reference,
+    /// so that a program that finds roles by their reference still finds them under the name of their position.
+    /// </summary>
+    internal static async Task RememberLearnersAsync(SqlConnection connection, SqlTransaction tx, Guid area, IReadOnlyList<Guid> asked, CancellationToken ct)
     {
-        var wanted = keys.Select(LayerNamed).OfType<Guid>().ToHashSet();
-        if (wanted.Count == 0) return true;
-        await using (var cmd = new SqlCommand("SELECT item_key FROM app.area_import_key WHERE area_id = @area AND item_kind = N'library';", connection))
+        await using var cmd = new SqlCommand($"""
+            INSERT INTO app.area_import_key (area_id, item_kind, item_key, ref_id, ref_text, updated_at)
+            SELECT @area, N'role', N'{LearningKey}' + LOWER(CONVERT(nvarchar(36), x.role_id)), NULL, NULL, @now
+            FROM (SELECT k.ref_id AS role_id FROM app.area_import_key k WHERE k.area_id = @area AND k.item_kind = N'role' AND k.item_key IN ({LearnerNames}) AND k.ref_id IS NOT NULL
+                  UNION
+                  SELECT e.to_role_id FROM app.area_import_key k
+                  JOIN app.invitation i ON i.id = k.ref_id
+                  JOIN app.role_edge e ON e.from_role_id = i.role_id AND e.revoked_at IS NULL AND e.edge_kind = N'holds'
+                  WHERE k.area_id = @area AND k.item_kind = N'link' AND k.item_key = N'class-join'
+                  {string.Concat(asked.Select((_, i) => $"UNION SELECT @q{i} "))}) x
+            WHERE EXISTS (SELECT 1 FROM app.certificate c WHERE c.scope_kind = N'area' AND c.scope_id = @area AND c.subject_role_id = x.role_id
+                           AND c.revoked_at IS NULL AND c.expires_at > @now AND c.capability = N'read')
+              AND NOT EXISTS (SELECT 1 FROM app.certificate c WHERE c.scope_kind = N'area' AND c.scope_id = @area AND c.subject_role_id = x.role_id
+                               AND c.revoked_at IS NULL AND c.expires_at > @now AND c.capability <> N'read')
+              AND NOT EXISTS (SELECT 1 FROM app.area_import_key k WHERE k.area_id = @area AND k.item_kind = N'role' AND k.item_key = N'{LearningKey}' + CONVERT(nvarchar(36), x.role_id));
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@area", area);
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+        Bind(cmd, asked, "q");
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+    internal static Guid? LearnerNamed(string key) => Starts(key, LearningKey) && Guid.TryParse(key.AsSpan(LearningKey.Length), out var role) ? role : null;
+
+    /// <summary>
+    /// THE KEY GOES WITH THE LAST WORLD: after something was taken off the class <paramref name="area"/>, its roles lose the key they hold alone of the
+    /// groups in which it lay (<paramref name="gone"/>), unless a class of theirs has something attached there still.
+    /// </summary>
+    internal static async Task LetKeysGoAsync(SqlConnection connection, Guid area, IReadOnlyCollection<Guid> gone, CancellationToken ct)
+    {
+        if (gone.Count == 0) return;
+        var held = new List<(Guid Id, Guid Role, Guid Home)>();
+        foreach (var part in gone.Distinct().Chunk(1000))
+        {
+            await using var cmd = new SqlCommand($"""
+                SELECT DISTINCT g.id, g.role_id, g.key_ref FROM app.key_grant g
+                JOIN app.library l ON l.area_id = g.key_ref AND l.id IN ({Names(part, "l")})
+                WHERE g.key_kind = N'{GuestKind}' AND g.destroyed_at IS NULL
+                  AND EXISTS (SELECT 1 FROM app.certificate c WHERE c.scope_kind = N'area' AND c.scope_id = @area AND c.subject_role_id = g.role_id);
+                """, connection);
+            cmd.Parameters.AddWithValue("@area", area);
+            Bind(cmd, part, "l");
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) held.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2)));
+        }
+        if (held.Count == 0) return;
+        var orbis = await OrbisReader.OfAsync(connection, await WaysAsync(connection, [.. held.Select(h => h.Role)], ct), ct);
+        foreach (var (id, role, home) in held.DistinctBy(h => h.Id))
+        {
+            if (orbis.ClassesOf(role, home).Count > 0) continue;
+            await using var cmd = new SqlCommand("UPDATE app.key_grant SET destroyed_at = @now WHERE id = @id AND destroyed_at IS NULL;", connection);
+            cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+            cmd.Parameters.AddWithValue("@id", id);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+    }
+    /// <summary>What a line of kind <c>library</c> names, a world, a layer or a base.</summary>
+    internal static Guid? NamedBy(string key) => LayerNamed(key) ?? BaseNamed(key);
+
+    /// <summary>Who holds the key of this group alone, and which classes open a world of it with this role (none: it stayed behind, and opens nothing).</summary>
+    internal static async Task<List<(Guid Role, string Kind, List<Guid> Classes)>> GuestsOfAsync(SqlConnection connection, Guid home, CancellationToken ct)
+    {
+        var held = new List<(Guid Role, string Kind)>();
+        await using (var cmd = new SqlCommand($"""
+            SELECT DISTINCT r.id, r.kind FROM app.key_grant g JOIN app.role r ON r.id = g.role_id AND r.revoked_at IS NULL
+            WHERE g.key_kind = N'{GuestKind}' AND g.key_ref = @area AND g.destroyed_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM app.certificate c WHERE c.scope_kind = N'area' AND c.scope_id = @area AND c.subject_role_id = r.id AND c.revoked_at IS NULL AND c.expires_at > @now);
+            """, connection))
+        {
+            cmd.Parameters.AddWithValue("@area", home);
+            cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) held.Add((reader.GetGuid(0), reader.GetString(1)));
+        }
+        if (held.Count == 0) return [];
+        var orbis = await OrbisReader.OfAsync(connection, await WaysAsync(connection, [.. held.Select(h => h.Role)], ct), ct);
+        return [.. held.Select(h => (h.Role, h.Kind, orbis.ClassesOf(h.Role, home)))];
+    }
+
+    /// <summary>
+    /// WHO MAY NAME A LAYER FOR A CLASS that was not named there yet: whoever may let people into its area. A layer of the class's own area and one that
+    /// everybody reads may be named by everybody who writes in the class. <c>false</c> also for one that does not exist. A layer may stand in the
+    /// reference of a line as well, whatever the key says: the same right. Such a line may be written again as it is, but it counts for no other one.
+    /// </summary>
+    internal static async Task<bool> MayNameLayersAsync(SqlConnection connection, Guid accountId, Guid area, IReadOnlyCollection<(string Key, Guid? Ref)> rows, CancellationToken ct)
+    {
+        var wanted = rows.Select(r => LayerNamed(r.Key)).OfType<Guid>().ToHashSet();
+        var named = new HashSet<Guid>();
+        var same = new HashSet<(string, Guid)>();
+        await using (var cmd = new SqlCommand("SELECT item_key, ref_id FROM app.area_import_key WHERE area_id = @area AND item_kind = N'library';", connection))
         {
             cmd.Parameters.AddWithValue("@area", area);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) if (LayerNamed(reader.GetString(0)) is { } there) wanted.Remove(there);
+            while (await reader.ReadAsync(ct))
+            {
+                if (LayerNamed(reader.GetString(0)) is { } there) named.Add(there);
+                if (!reader.IsDBNull(1)) same.Add((reader.GetString(0).ToLowerInvariant(), reader.GetGuid(1)));
+            }
         }
+        wanted.ExceptWith(named);
+        foreach (var (key, to) in rows)
+            if (to is { } layer && !wanted.Contains(layer) && !named.Contains(layer) && !same.Contains((key.ToLowerInvariant(), layer)) && await KindOfLibraryAsync(connection, layer, ct) == OrbisKind)
+                wanted.Add(layer);
         foreach (var layer in wanted)
         {
             if (await KindOfLibraryAsync(connection, layer, ct) != OrbisKind || await LibraryAsync(connection, layer, ct) is not var (home, _)) return false;
@@ -402,7 +592,7 @@ public static partial class Library
 
     /// <summary>
     /// TAKEN OFF: the line goes and <c>was-…</c> stays, with the time (<c>updated_at</c>). Attached again, it goes. So answers that were learned before and
-    /// come later still find their way (<see cref="OrbisReader.OpenedSince"/>), and the group stays one that learns with worlds.
+    /// come later still find their way (<see cref="WasThereAsync"/>), and the group stays one that learns with worlds.
     /// </summary>
     internal static async Task RememberDetachedAsync(SqlConnection connection, SqlTransaction tx, Guid area, string key, bool removed, CancellationToken ct)
     {

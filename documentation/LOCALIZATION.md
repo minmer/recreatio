@@ -22,7 +22,8 @@ frontend/src/locales/
 
 A build does not load a language as one bundle (dev, the Node checks and esbuild bundles still do). `vite.words.ts`
 groups the files by the chunks that name them (`scripts/lib/words-scan.mjs`), writes `assets/words-<lang>-<hash>.json`,
-and every `import()` fetches the words of the chunk before that chunk is evaluated. `t()` stays synchronous. So:
+and every `import()` fetches the words of the chunk before that chunk is evaluated. Small groups are joined; what one first
+picture brings (the program, a public page) counts as one user, so no foreign words come with it. `t()` stays synchronous. So:
 
 - a key in code **starts in the source** with its file: `t(\`chat.${x}\`)`, or through a `const` of the same file that
   is the file name. A file name that only arrives from elsewhere is not seen (`npm run app:i18n` fails on it);

@@ -18,6 +18,7 @@ import { orbisFeatures } from '../store/features';
 import { keptComputed } from '../store/kept';
 import { OrbisLearner } from '../store/learner';
 import { visitor } from '../store/place';
+import { bringAgain } from '../store/placeAlong';
 import { restoredIn } from '../store/older';
 import { wayOf } from '../transfer/memory';
 import { LearnerDoc } from '../store/learnerDoc';
@@ -43,7 +44,7 @@ export type SessionOpened = { readonly session: LiveSession } | { readonly troub
 
 /** So long the first picture waits for the goals and the last place written on another device. */
 const DOC_WAIT = 400;
-/** … and so long for the links this browser holds. After that somebody is told, so it may be long for a bad network. */
+/** … and so long for the next answer about the links this browser holds. After that somebody is told, so it may be long for a bad network. */
 const LINKS_WAIT = 12_000;
 
 const as = (holder: Holder): LinkFound => ({ one: { holder, name: null } });
@@ -59,7 +60,11 @@ export async function learnerHere(ring: Ring | null, access: Pick<Access, 'libra
   if (ring !== null) {
     const who = whoNow() ?? await whoIsThere().catch(() => null);
     const me = who === null ? null : await loadMe(who).catch(() => null);
-    if (me !== null) return as(holderOfMe(me));
+    if (me !== null) {
+      /* Beside it: what a place of theirs has learned on another device since they said that it was them. */
+      void bringAgain(me).catch(() => undefined);
+      return as(holderOfMe(me));
+    }
   } else if (whoNow() !== null) signedIn = true;
   else {
     const said = await sessionNow();
@@ -71,8 +76,10 @@ export async function learnerHere(ring: Ring | null, access: Pick<Access, 'libra
   if (!held || (ring !== null && access.door !== 'seat')) return HERE();
   const reads = (token: string): Promise<boolean | null> => loadSeatLibrary(token, access.library).then(() => true, (e: unknown) => (isNo(e) ? false : null));
   /* Asked whatever the door is: a class can have a world that everybody reads, and its pupils learn there as themselves. */
-  const late = new Promise<null>((done) => { setTimeout(() => { done(null); }, LINKS_WAIT); });
-  const found = await Promise.race([linkLearner(access.library, from, reads, now, ring === null).catch(() => null), late]);
+  let waits: ReturnType<typeof setTimeout> | undefined, heard = (): void => undefined;
+  const late = new Promise<null>((done) => { heard = () => { clearTimeout(waits); waits = setTimeout(() => { done(null); }, LINKS_WAIT); }; heard(); });
+  const found = await Promise.race([linkLearner(access.library, from, reads, now, ring === null, () => { heard(); }).catch(() => null), late]);
+  clearTimeout(waits);
   /* Not found out in time: never quietly into a visit. */
   if (found === null || 'unsure' in found) return ring === null ? { unsure: true } : HERE();
   if (!('one' in found) || found.one !== null) return found;

@@ -176,11 +176,9 @@ export async function adoptHere(holder: Known, place: Place = DEVICE): Promise<n
 
 /* -- A place linked with an account -------------------------------------------------------------------------------- */
 
-/**
- * WHAT A PLACE LEARNED, FOR THE PERSON IT WAS LINKED WITH (`placeAlong.ts`): from the service, and what lies here and was not sent yet. Only what the person
- * does not have is sealed for them. `whole`: all of it is at the service under their name; else begin again later. `layers`: the collections it is about.
- */
-export async function adoptPlace(seat: Extract<Holder, { kind: 'seat' }>, holder: Extract<Holder, { kind: 'role' }>): Promise<{ readonly layers: LayerId[]; readonly whole: boolean }> {
+type PlaceHolder = Extract<Holder, { kind: 'seat' }>;
+/** What a place learned: from the service, and what lies here and was not sent yet. `docs`: the collections in which it set something (goals, the place on the map). */
+export async function atPlace(seat: PlaceHolder): Promise<{ readonly by: ReadonlyMap<LayerId, Fresh>; readonly docs: ReadonlySet<LayerId>; readonly complete: boolean }> {
   const by = new Map<LayerId, Fresh>(), docs = new Set<LayerId>();
   const add = (library: LayerId, kept: Kept): void => {
     const had = by.get(library) ?? { answers: [], wins: [], carried: [] };
@@ -196,7 +194,15 @@ export async function adoptPlace(seat: Extract<Holder, { kind: 'seat' }>, holder
   const { complete } = await allPages((after) => loadEverySeatBatch(seat.token, after, ['answers', 'values']), async (batches) => { for (const batch of batches) await open(batch); });
   for (const batch of await waitingOf(seat)) await open(asStored(batch));
   for (const library of await notedOf(seat)) add(library.toLowerCase(), await new Journal(seat).read(library));
+  return { by, docs, complete };
+}
 
+/**
+ * WHAT A PLACE LEARNED, FOR THE PERSON IT WAS LINKED WITH (`placeAlong.ts`). Only what the person does not have is sealed for them, so it may be done again
+ * and again. `whole`: all of it is at the service under their name; else begin again later. `layers`: the collections it is about.
+ */
+export async function adoptPlace(seat: PlaceHolder, holder: Extract<Holder, { kind: 'role' }>): Promise<{ readonly layers: LayerId[]; readonly whole: boolean }> {
+  const { by, docs, complete } = await atPlace(seat);
   const layers = [...new Set([...by.keys(), ...docs])];
   if (layers.length === 0) return { layers, whole: complete };
   const areaId = await ownArea(holder, true);

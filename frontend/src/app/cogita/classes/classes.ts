@@ -40,7 +40,7 @@ import { personsOf } from '../../roles/roles';
 import { actSigner } from '../../roles/roleAct';
 import {
   attachCandidates, attachPlan, chooseClass, classAim, CLASS_JOIN, CLASS_STUDENTS, classesIn, groupLearnLink, joinedSince, leadRoleOf,
-  layersKey, learnersRole, learnsIn, worldKey, worldsIn, type AttachFacts, type ClassOf, type GroupDocLike
+  layersKey, learnersRole, learningKey, learnsIn, worldKey, worldsIn, type AttachFacts, type ClassOf, type GroupDocLike
 } from './classModel';
 import { openedLibraryNames } from '../../library/library';
 import { loadSeats } from '../../seats/seat';
@@ -395,7 +395,7 @@ export async function attachBase(me: Me, base: ClassBase, areaId: string, stage:
       */
       const aim = classAim(areaId, base.libraryId);
       await setLinkAim(step.invitationId, aim);
-      await saveImportKeys(areaId, [{ kind: 'link', key: CLASS_JOIN, refId: step.invitationId, refText: null }]);
+      await saveImportKeys(areaId, codeKeys(step.invitationId, learns));
       joinId = step.invitationId;
       url = groupRow === undefined ? null : await linkUrlOf(ring, { ...groupRow, aim });
     } else {
@@ -466,7 +466,7 @@ export async function rememberLayers(areaId: string, world: string, layers: read
   ]);
 }
 
-/** Taken off the class: its pupils open it no more, at once. What they learned stays theirs. The key stays with their role, and nothing opens with it. */
+/** Taken off the class: its pupils open it no more, at once. What they learned stays theirs. With the last world of a group its key goes too (the service does that). */
 export async function detachWorld(areaId: string, world: string): Promise<void> {
   const { keys } = await loadImportKeys(areaId);
   await saveImportKeys(areaId, [
@@ -509,9 +509,14 @@ async function joinLink(ring: Me['ring'], holder: SealedRole, areaId: string, li
     ...termsBody(terms),
     aim: classAim(areaId, libraryId)
   });
-  await saveImportKeys(areaId, [{ kind: 'link', key: CLASS_JOIN, refId: link.invitationId, refText: null }]);
+  await saveImportKeys(areaId, codeKeys(link.invitationId, studentsRoleId));
   return link;
 }
+/** With the code the class remembers who learns: closing the joining later changes nothing for them. */
+const codeKeys = (invitationId: string, learns: string) => [
+  { kind: 'link' as const, key: CLASS_JOIN, refId: invitationId, refText: null },
+  { kind: 'role' as const, key: learningKey(learns), refId: null, refText: null }
+];
 
 /* -- Der QR-Code einer Klasse --------------------------------------------------------------------------------------- */
 

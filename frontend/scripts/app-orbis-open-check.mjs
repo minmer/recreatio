@@ -211,6 +211,7 @@ try {
     ['whether it opens this world is not answered', () => { service.broken = (_, p) => (/^\/seat\/place\/library\//.test(p) ? 503 : null); }],
     ['whether it learned here is not answered', () => offline((p) => p === '/seat/place/learn/batches')],
     ['whether somebody is signed in is not answered', () => offline((p) => p === '/session')],
+    /* The request that hangs is not waited for again: the next one in the same tab asks anew. */
     ['the answer takes too long', () => { service.slow = (_, p) => (p === '/seat/place' ? new Promise(() => undefined) : Promise.resolve()); }]
   ];
   for (const [n, [what, breaks]] of cases.entries()) {
@@ -222,7 +223,6 @@ try {
     breaks();
     check(`6 ${what}: said, never a visit`, says(await start(P.M, null)), UNSURE);
     service.slow = null; service.broken = null;
-    if (n === cases.length - 1) continue;
     const then = await start(P.M, null);
     check(`6 … and trying again in the same tab: the person of the link`, says(then), ['seat', null]);
     await end(then);
@@ -259,6 +259,26 @@ try {
   await end(s);
   service.places = true;
 
+  /* A family or a school computer: more links than are asked at once, and the one that learned here is the oldest. */
+  const others = [];
+  for (let i = 0; i < 9; i += 1) others.push(await newSeat(`also-${i}`, `Somebody ${i}`, []));
+  const many = async (device) => {
+    fresh();
+    P = await visiting(device);
+    seat.hold(P.M);
+    for (const one of others) { await pause(3); one.hold(P.M); }
+    localStorage.removeItem(`recreatio.orbis.learner:${open}`);
+  };
+  await many('school-pc');
+  service.log.length = 0;
+  s = await start(P.M, null);
+  check('6 ten links, the oldest one learned here: every one is asked, and it is them', [s.byLink?.name, new Set(service.log.filter((l) => /^GET \/seat\/[a-z0-9-]+$/.test(l))).size], ['Mira Pebble', 10]);
+  await end(s);
+  await many('school-pc-2');
+  service.broken = (_, p) => (p === '/seat/place' ? 500 : null);
+  check('6 … and as long as one of them has not answered, nobody says that nobody learned here', says(await start(P.M, null)), UNSURE);
+  service.broken = null;
+
   /* ══ 7. "That is not me" ══ */
   fresh();
   P = await visiting('shared-pc');
@@ -291,13 +311,18 @@ try {
   await learn(s, 0);
   s.setGoals([{ kind: 'tower', id: towers(s)[1] }]);
   await s.learner.flush();
-  const place = levels(s);
   await end(s);
   await pause(100);
   const ofPlace = () => service.batches.filter((b) => b.holderSeatId === 'seat-place'), ofAnna = () => service.batches.filter((b) => b.holderRoleId === anna.roleId && b.kind === 'answers');
   const before8 = ofPlace().length;
   const L = await signedIn('linking-pc');
-  const { bringPlace } = L.M.placeAlong, { placesToBring } = L.M.placeNote;
+  const { bringPlace, placeLeft, sayYes, bringAgain } = L.M.placeAlong, { placesToBring } = L.M.placeNote;
+  /* The question before it: what is there, and nothing moves by looking. */
+  const there8 = await placeLeft('place');
+  check('8 asked first: how many answers lie there; looking takes nothing along', [there8.answers > 0, ofAnna().length, placesToBring().length], [true, 0, 0]);
+  service.off = true;
+  check('8 … without a connection nobody says that there is nothing', await placeLeft('place'), null);
+  service.off = false;
   /* Only the first request fails: the one with the answers. The goals after it arrive. */
   let first = true;
   service.broken = (m, p) => { if (m !== 'POST' || p !== '/workspace/learn/batches' || !first) return null; first = false; return 503; };
@@ -309,11 +334,34 @@ try {
   check('8 every answer once', [all.length > 0, new Set(all).size === all.length], [true, true]);
   check('8 … also when it is done a second time', [await bringPlace('place', anna), ofAnna().length, (await ids()).length], ['came', count, all.length]);
   check('8 the place keeps its own', ofPlace().length, before8);
+  /* Another device of the place sends what it still had, after the link was made. Whoever said yes gets it the next time, once. */
+  const late8 = await visiting('second-device');
+  seat.hold(late8.M);
+  s = await start(late8.M, null);
+  await learn(s, 1);
+  await s.learner.flush();
+  const after8 = levels(s);
+  await end(s);
+  await pause(100);
+  service.as = 'anna';
+  const me = { person: { id: anna.roleId, kind: 'person', wrapPublicKey: L.M.toBase64Url(anna.wrapPublicKey) }, roles: [{ id: anna.roleId, kind: 'person', wrapPublicKey: L.M.toBase64Url(anna.wrapPublicKey) }], ring: { wrapPrivate: anna.wrapPrivate }, names: new Map() };
+  const had8 = (await ids()).length;
+  await bringAgain(me);
+  check('8 later answers of the place: nothing comes to somebody who did not say that it was them', (await ids()).length, had8);
+  sayYes('seat-place', 'person-other');
+  await bringAgain(me, Date.now() + 3_600_000);
+  check('8 … nor to an account whose person did not say it', (await ids()).length, had8);
+  sayYes('seat-place', anna.roleId);
+  await bringAgain(me, Date.now() + 7_200_000);
+  const then8 = await ids();
+  check('8 … to the one who said yes they come, once', [then8.length > had8, new Set(then8).size === then8.length, placesToBring().length], [true, true, 0]);
+  await bringAgain(me, Date.now() + 10_800_000);
+  check('8 … and nothing twice', (await ids()).length, then8.length);
   check('8 all of it in the own area of the account', ofAnna().every((b) => b.areaId === HOME), true);
   const M8 = await signedIn('linking-other');
   s = await start(M8.M, M8.ring);
   await pause(300);
-  check('8 the account stands where the place stood, on another device too, with its goals', [s.learner.holder.kind, levels(s), s.goals.map((g) => g.id)], ['role', place, [towers(s)[1]]]);
+  check('8 the account stands where the place stood, on another device too, with its goals', [s.learner.holder.kind, levels(s), s.goals.map((g) => g.id)], ['role', after8, [towers(s)[1]]]);
   await end(s);
   await newSeat('unused', 'Nobody Yet', [PUBLIC]).then((one) => one.hold(L.M));
   check('8 a place nobody learned with: nothing, and nothing is remembered', [await bringPlace('unused', anna), placesToBring().length], ['nothing', 0]);

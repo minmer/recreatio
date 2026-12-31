@@ -93,16 +93,33 @@
     "needPerson": "Um diesen Platz dir zuzuordnen, brauchst du eine <b>Person</b> — ein Konto verwahrt nur Zugänge, es ist kein Mensch. Lege sie im Reiter „Rollen“ an.",
     "label": "Dir zuordnen — wen dieser Platz betrifft",
     "person": "Person · {id}",
-    "hint": "Dein Browser versiegelt den Zugang zu diesem Platz für diese Person. Der Dienst ist daran nicht beteiligt — er bekommt einen fertigen Umschlag. Was du mit diesem Platz in Orbis gelernt hast, kommt mit.",
+    "hint": "Dein Browser versiegelt den Zugang zu diesem Platz für diese Person. Der Dienst ist daran nicht beteiligt — er bekommt einen fertigen Umschlag. Hat jemand mit diesem Platz in Orbis gelernt, wirst du gefragt, ob du das warst, bevor etwas mitkommt.",
     "binding": "Wird zugeordnet…",
     "orbis": {
       "going": "Was du damit in Orbis gelernt hast, kommt gerade mit — lass diese Seite bitte offen.",
       "came": "Was du damit in Orbis gelernt hast, ist mitgekommen.",
-      "later": "Was du damit in Orbis gelernt hast, ist noch nicht ganz mitgekommen. Es geht weiter, wenn du hier das nächste Mal angemeldet bist. So lange behält es der Platz."
+      "later": "Was du damit in Orbis gelernt hast, ist noch nicht ganz mitgekommen. Es geht weiter, wenn du hier das nächste Mal angemeldet bist. So lange behält es der Platz.",
+      "stays": "Was damit in Orbis gelernt wurde, bleibt bei diesem Platz.",
+      "unread": "Was damit in Orbis gelernt wurde, lässt sich gerade nicht nachsehen. Versuche es später noch einmal.",
+      "take": "Mitnehmen, was in Orbis gelernt wurde",
+      "ask": {
+        "title": "Warst du das?",
+        "answers": {
+          "one": "Mit diesem Platz hat jemand in Orbis gelernt: {count} Antwort.",
+          "other": "Mit diesem Platz hat jemand in Orbis gelernt: {count} Antworten."
+        },
+        "goals": "Mit diesem Platz hat jemand in Orbis Ziele gewählt.",
+        "place": "Der Platz lautet auf den Namen {place}.",
+        "who": "Wenn du das warst, kann es zu {name} mitkommen. Wenn nicht, bleibt es bei dem Platz. Gelöscht wird nichts.",
+        "yes": "Ja, mitnehmen",
+        "no": "Nein, dort lassen"
+      }
     },
     "bind": "Zuordnen",
     "ask": "Diese Anmeldung mit dem Konto verbinden, mit dem du angemeldet bist? Dann findest du sie auch ohne Link in deinem Konto. Verbunden wird nur, wenn du es wählst; der Link funktioniert so oder so weiter.",
-    "skip": "Nicht jetzt"
+    "skip": "Nicht jetzt",
+    "choose": "Person wählen",
+    "boundTo": "Dieser Platz ist {name} zugeordnet."
   },
   "page": {
     "opening": "Wird geöffnet…",

@@ -17,6 +17,7 @@
 
 import { createArea, joinAreaWithKey, type AreaRow } from '../areas/area';
 import { saveImportKeys } from '../areas/profile';
+import { learningKey } from '../cogita/classes/classModel';
 import { setMemberName } from '../chat/chat';
 import { sealSetupValue } from '../communities/communityRoot';
 import { saveSetup } from '../communities/communityStore';
@@ -254,6 +255,9 @@ export async function completeGroup(who: Who, areaId: string, lang: Lang, stage:
   let { stored, version } = found;
 
   await saveImportKeys(areaId, Object.entries(stored.roles).map(([key, refId]) => ({ kind: 'role' as const, key, refId, refText: null }))).catch(() => undefined);
+  /* Beside it, for the service: the position that learns (`learningKey`). */
+  const learns = stored.learns === null ? undefined : stored.roles[stored.learns];
+  if (learns !== undefined) await saveImportKeys(areaId, [{ kind: 'role', key: learningKey(learns), refId: null, refText: null }]).catch(() => undefined);
 
   let talk: boolean | null = null;
   for (const x of missingThings(stored)) {

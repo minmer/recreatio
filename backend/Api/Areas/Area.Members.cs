@@ -194,7 +194,7 @@ public static partial class Area
         var found = new Dictionary<Guid, (string Kind, byte[] Wrap, List<string> Caps, Dictionary<string, DateTimeOffset> Until)>();
         var order = new List<Guid>();
 
-        await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
+        await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
         while (await reader.ReadAsync(ctx.RequestAborted))
         {
             var roleId = reader.GetGuid(0);
@@ -232,7 +232,30 @@ public static partial class Area
             };
         }).ToList();
 
-        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), members });
+        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), members, guests = await GuestsAsync(connection, caller, id, ctx.RequestAborted) });
+    }
+
+    /// <summary>
+    /// 2026-12-31 — WHO READS HERE WITHOUT BELONGING: the roles of classes that hold the key alone (<see cref="GuestAsync"/>), each with its classes. The
+    /// name of a class says who lets people in here, or who reads the class; for everybody else it is a class without a name. Not for a link.
+    /// </summary>
+    private static async Task<List<object>> GuestsAsync(SqlConnection connection, Caller caller, Guid id, CancellationToken ct)
+    {
+        var list = new List<object>();
+        if (caller.AccountId is null) return list;
+        var lets = await MayAsync(connection, caller, id, Capability.Certify, ct);
+        foreach (var (role, kind, classes) in await Library.GuestsOfAsync(connection, id, ct))
+        {
+            var names = new List<string?>();
+            foreach (var one in classes)
+            {
+                await using var cmd = new SqlCommand("SELECT name FROM app.area WHERE id = @id;", connection);
+                cmd.Parameters.AddWithValue("@id", one);
+                names.Add(lets || await MayAsync(connection, caller, one, Capability.Read, ct) ? await cmd.ExecuteScalarAsync(ct) as string : null);
+            }
+            list.Add(new { roleId = Ids.ToText(role), kind, classes = names });
+        }
+        return list;
     }
 
     /// <summary>

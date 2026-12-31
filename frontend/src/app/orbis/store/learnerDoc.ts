@@ -180,6 +180,17 @@ export async function copyDocs(from: Holder, to: Exclude<Holder, { kind: 'local'
   return whole;
 }
 
+/** Did a place choose goals in one of these worlds? */
+export async function goalsOf(seat: Holder, worlds: Iterable<LayerId>): Promise<boolean> {
+  for (const world of worlds) {
+    const doc = new LearnerDoc(world, seat);
+    await doc.here();
+    await doc.pull();
+    if (doc.doc.goals.list.length > 0) return true;
+  }
+  return false;
+}
+
 /** After signing in: what was set in this browser without an account (`place`: or in this visit). It leaves here only when it has arrived. */
 export async function adoptDocs(holder: Exclude<Holder, { kind: 'local' }>, place: Place = DEVICE): Promise<void> {
   for (const key of await place.keys(HERE)) {
