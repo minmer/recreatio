@@ -848,9 +848,13 @@ internal static class OrbisChecks
             await ExecAsync("INSERT INTO app.access_holder (access_id, role_id, added_by_role_id, since, seat_key_sealed) SELECT id, @r, @r, @now, @b FROM app.access WHERE token_sha256 = @t;",
                 ("@r", linked.Person), ("@now", now), ("@b", Blob), ("@t", SHA256.HashData(Encoding.UTF8.GetBytes(place))));
             var along = $"{stranger},{await Along(attached)},{await Along(layer)},{await Along(beside)},{(await GetAsync($"/workspace/library/{attached.Id}/entries", linked)).Status}";
+            var alive = SHA256.HashData(Encoding.UTF8.GetBytes(place));
+            await ExecAsync("UPDATE app.access SET revoked_at = @now WHERE token_sha256 = @t;", ("@now", now), ("@t", alive));
+            along += $",{await Along(attached)}";
+            await ExecAsync("UPDATE app.access SET revoked_at = NULL WHERE token_sha256 = @t;", ("@t", alive));
             await HoldAsync("until = @now");
             along += $",{await Along(attached)}";
-            check(along == $"{stranger},200,200,{stranger},404,{stranger}" && stranger is 403 or 404, $"linked with a place: the answers of its worlds are taken, no others, and only as long as it is linked ({along})");
+            check(along == $"{stranger},200,200,{stranger},404,{stranger},{stranger}" && stranger is 403 or 404, $"linked with a place: the answers of its worlds are taken, no others, and only as long as the place lives and is linked ({along})");
 
             /* What the words of the consent are chosen by. */
             async Task<string> LearnsAsync(Guid? area)
