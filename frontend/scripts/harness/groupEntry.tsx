@@ -38,9 +38,10 @@ const w = (...all: string[]) => all[W]!;
 const asked = (n: number, label: string, kept: string, shown: boolean, purpose: string, more: Partial<Asked> = {}): Asked => ({
   id: id(n), kind: 'line', identity: 'none', label, help: null, options: null, purpose, required: true, when: null, kept, shown, until: null, replaces: null, ...more
 });
-const place = (key: string, administrators: number, leaders: number, members: number, others: number, more: Partial<Place> = {}): Place => ({
-  key, administrators, leaders, members, others, links: 0, outside: others > 0, wide: key === 'person' ? leaders + members > 0 : key === 'leaders' && members > 0, everybody: false, ai: false, ...more
-});
+const place = (key: string, administrators: number, leaders: number, members: number, others: number, added: Partial<Place> = {}): Place => {
+  const p = { key, administrators, leaders, members, others, links: 0, outside: others > 0, wide: key === 'person' ? leaders + members > 0 : key === 'leaders' && members > 0, everybody: false, ai: false, ...added };
+  return { ...p, more: p.outside || p.wide || p.links > 0 || p.everybody || p.ai };
+};
 const entries: Asked[] = [
   asked(1, w('First name', 'Vorname', 'Imię'), 'leaders', true, w('So that the others know how to call you.', 'Damit die anderen wissen, wie du heisst.', 'Żeby inni wiedzieli, jak masz na imię.')),
   asked(2, w('Surname', 'Nachname', 'Nazwisko'), 'leaders', true, w('For the list of the journey.', 'Für die Liste der Fahrt.', 'Do listy uczestników wyjazdu.')),
@@ -55,8 +56,7 @@ const describe = (places: Place[], more: Partial<Description> = {}): Description
 const CASES: Record<string, () => Description> = {
   plain: () => describe([place('group', 2, 3, 14, 0), place('person', 2, 0, 0, 0), place('leaders', 2, 3, 0, 0)]),
   odd: () => describe([place('group', 1, 3, 14, 2, { links: 3, everybody: true, ai: true }), place('person', 1, 1, 0, 1, { links: 1 }), place('leaders', 1, 3, 2, 5, { ai: true })]),
-  stranger: () => describe([place('group', 0, 0, 0, 0), place('person', 0, 0, 0, 0), place('leaders', 0, 0, 0, 0)]
-    .map((p, i) => ({ ...p, administrators: null, leaders: null, members: null, others: null, links: null, outside: i === 1 })), { name: null }),
+  stranger: () => describe([{ key: 'group', more: false }, { key: 'person', more: true }, { key: 'leaders', more: true }], { name: null }),
   nobody: () => describe([place('group', 1, 0, 0, 0), place('person', 1, 0, 0, 0), place('leaders', 1, 0, 0, 0)], { controller: null }),
   nothing: () => describe([place('group', 1, 0, 0, 0)], { entries: [] })
 };
@@ -111,7 +111,7 @@ async function service() {
     const say = (answer: unknown, status = 200) => new Response(JSON.stringify(answer), { status, headers: { 'Content-Type': 'application/json' } });
     if ((window as any).__offline === true) throw new TypeError('no network');
     const has = (end: string) => path.endsWith(end);
-    if (has('/workspace/entry/features')) return say({ describe: true, enter: true });
+    if (has('/workspace/entry/features')) return say({ describe: true, enter: which !== 'today' });
     if (has('/session')) return say({ accountId: id(1), loginId: 'sample' });
     if (has('/workspace/areas')) {
       return say({ areas: areas.map((a) => ({ areaId: a.areaId, name: a.name, currentEpoch: 1, heldEpochs: 1, publicEpochs: 0, myLevel: 'admin', mayCertify: true, parentAreaId: a.parentAreaId, publicLevel: 'none', seatLevel: 'own', personal: false, ownChat: null,
@@ -149,7 +149,7 @@ async function service() {
       return say({ removed: true });
     }
     if (/\/intake\/[^/]+$/.test(path)) return say({ publicKey: 'AA', controller: boss });
-    if (has('/workspace/groups')) return say({ areaId: body.area.areaId, ...(which === 'old' ? {} : { partIds: body.parts.map((p: any) => p.area.areaId) }) });
+    if (has('/workspace/groups')) return say({ areaId: body.area.areaId, ...(which === 'old' || body.parts === undefined ? {} : { partIds: body.parts.map((p: any) => p.area.areaId) }) });
     if (has('/controller')) return say({ areaId: G, controller: which === 'nobody' ? null : boss });
     if (has('/workspace/controllers')) return say({ records: [] });
     if (has(`/area/${G}/entry`)) return which === 'none' ? say({ error: 'Nie ma takiej grupy.' }, 404) : say(CASES.plain!());

@@ -27,7 +27,7 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-group-blueprints-'));
 const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
-export { readBlueprint, planGroup, planProblem, blueprintName, positionName, roleNameIn, storedFor, learningRoleIn, missingThings, waitsForController, storedBlueprintName, shapeToBlueprint, roleWord, isStoredGroup, MAX_POSITIONS, optionalOf, withOptional, blueprintDocOf } from '${app}groups/groupPlan';
+export { readBlueprint, planGroup, planProblem, blueprintName, positionName, roleNameIn, storedFor, learningRoleIn, missingThings, waitsForController, storedBlueprintName, shapeToBlueprint, roleWord, isStoredGroup, MAX_POSITIONS, optionalOf, withOptional, withEntry, blueprintDocOf } from '${app}groups/groupPlan';
 export { buildGroup, batchOf, collect } from '${app}groups/groupCreate';
 export { groupRoleRows } from '${app}people/groupData';
 export { Ring } from '${app}core/keys';
@@ -70,7 +70,11 @@ try {
       for (const p of bp.positions) assert.ok(p.words?.[lang], `${f}: ${p.key} word ${lang}`);
     }
     assert.ok(bp.positions.some((p) => p.rights === 'lead'), `${f}: someone leads`);
-    assert.ok(bp.positions.every((p) => p.rights !== 'member'), `${f}: whoever only takes part reads and talks (GROUP-RULES.md)`);
+    /* Whoever only takes part reads and talks (GROUP-RULES.md), and that needs a group that describes how one enters: until then as before. */
+    assert.ok(m.withEntry(bp, true).positions.every((p) => p.rights !== 'member' && p.rightsDescribed === undefined), `${f}: described, nobody who only takes part changes things`);
+    assert.equal(m.withEntry(bp, false), bp, `${f}: not described, nothing is different`);
+    const [now, then] = [false, true].map((on) => m.planGroup(m.withEntry(bp, on), 'X', 'en').roles.map((r) => r.capability).join());
+    assert.deepEqual([now, then], { 'weekly-group.json': ['admin,write', 'admin,read'], 'choir.json': ['admin,write,write', 'admin,write,read'] }[f] ?? [now, now], `${f}: the rights without and with a description`);
     keys.push(bp.blueprint.key, ...bp.positions.map((p) => p.key));
   }
   ok(`${files.length} files read without warnings; every blueprint and role has its words in en/de/pl and someone who leads`);
@@ -315,8 +319,8 @@ try {
   /* -- 7. One format ------------------------------------------------------------------------------------------- */
   console.log('7. one format');
   const description = m.communityDescription();
-  for (const k of ['"words"', '"learns"', '"link"', '"optional"', '"things"', '"under"', '"rename"']) assert.ok(description.includes(k), `description names ${k}`);
-  ok('the description of recreatio/community (app and MCP) names words, learns, link, optional, things, under, rename');
+  for (const k of ['"words"', '"learns"', '"link"', '"optional"', '"rightsDescribed"', '"things"', '"under"', '"rename"']) assert.ok(description.includes(k), `description names ${k}`);
+  ok('the description of recreatio/community (app and MCP) names words, learns, link, optional, rightsDescribed, things, under, rename');
 
   console.log('app-group-blueprints-check: all passed');
 } finally {

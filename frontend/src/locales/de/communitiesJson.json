@@ -84,7 +84,8 @@
       "words": "{ \"en\": …, \"de\": …, \"pl\": … } — der Name in den drei Sprachen der App (fehlt einer, gilt Englisch, dann \"name\")",
       "learns": "true — diese Position lernt (die Schüler einer Klasse): das Lernen in Cogita fragt die Gruppe nach dieser Rolle",
       "link": "{ \"days\": 365 } — in einer Gruppe aus einem Bauplan kann man mit einem Link zu dieser Position einladen, höchstens so viele Tage lang",
-      "optional": "true — \"Neue Gruppe\" fragt mit einem Häkchen, ob die Gruppe diese Position bekommt, und lässt sie ohne Häkchen weg; in einer Gemeinschaft ist sie eine Position wie jede andere"
+      "optional": "true — \"Neue Gruppe\" fragt mit einem Häkchen, ob die Gruppe diese Position bekommt, und lässt sie ohne Häkchen weg; in einer Gemeinschaft ist sie eine Position wie jede andere",
+      "rightsDescribed": "\"participant\" — die Rechte statt \"rights\" in einer neuen Gruppe, die beschreibt, wie man hineinkommt; in jeder anderen Gruppe gilt \"rights\""
     },
     "fields": {
       "text": "Eintrag in \"fields\" — ein Feld der Person (z. B. Stimme, Formationsstufe, Ernährung):\n{keys}\nEin Feld mit \"options\" kann eine Einheit von selbst in Untergruppen teilen (\"structure.subgroups\": \"byField\", \"structure.byField\": \"glos\").",

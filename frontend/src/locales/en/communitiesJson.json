@@ -84,7 +84,8 @@
       "words": "{ \"en\": …, \"de\": …, \"pl\": … } — the name in the three languages of the app (a missing one falls back to English, then to \"name\")",
       "learns": "true — this position learns (a class's students): learning in Cogita asks the group for this role",
       "link": "{ \"days\": 365 } — in a group made from a blueprint people can be invited to this position with a link, so many days at most",
-      "optional": "true — \"New group\" asks with a tick whether the group gets this position, and leaves it out without one; in a community it is a position like any other"
+      "optional": "true — \"New group\" asks with a tick whether the group gets this position, and leaves it out without one; in a community it is a position like any other",
+      "rightsDescribed": "\"participant\" — the rights in place of \"rights\" in a new group that describes how one enters it; in every other group \"rights\" holds"
     },
     "fields": {
       "text": "Entry in \"fields\" — a person field (e.g. voice, formation stage, diet):\n{keys}\nA field with \"options\" can split a unit into subgroups by itself (\"structure.subgroups\": \"byField\", \"structure.byField\": \"glos\").",
