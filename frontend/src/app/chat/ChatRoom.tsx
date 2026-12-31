@@ -39,6 +39,7 @@ import { HistoryDialog } from './MessageBits';
 import { SpeakerPick } from './SpeakerPick';
 import { CollectToTopic, LinkedDialog, TopicBar } from './TopicBar';
 import { rulesPath } from './RuleWay';
+import { isUnnamed } from './unnamed';
 import { useRoom } from './useRoom';
 
 /* 2026-10-29 — „Rozmowa jako JSON" erst, wenn jemand es öffnet: das Fach zieht den Leser der Seiten nach sich. */
@@ -112,7 +113,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
     if (!room.confirmed || chat == null) return;
     const introduce = new Set([...chat.writers, ...speakersOf(chat.writers, me.graph, (id) => me.ring.maySign(id)).map((one) => one.personId)]);
     for (const roleId of introduce) {
-      if (introduced.current.has(roleId) || chat.names.some((n) => n.roleId === roleId)) continue;
+      if (introduced.current.has(roleId) || isUnnamed(chat.chatId, roleId) || chat.names.some((n) => n.roleId === roleId)) continue;
       const mine = me.names.get(roleId);
       if (mine === undefined) continue;
       introduced.current.add(roleId);
@@ -374,7 +375,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
         endpoint={endpoint}
         onlineSend={chrome.onlineSend}
         readOnly={readOnly}
-        placeholder={speaker !== null && speakers.length > 1 ? t('chat.room.messageAs', { name: speakerText(speaker, known) }) : self ? t('chat.room.note') : t('chat.chrome.message')}
+        placeholder={speaker !== null && isUnnamed(chat.chatId, speaker.personId) ? t('chat.room.withoutName') : speaker !== null && speakers.length > 1 ? t('chat.room.messageAs', { name: speakerText(speaker, known) }) : self ? t('chat.room.note') : t('chat.chrome.message')}
         reply={reply}
         onClearReply={() => setReply(null)}
         editing={editing === null ? null : { id: editing.message.messageId, text: editing.opened.text }}

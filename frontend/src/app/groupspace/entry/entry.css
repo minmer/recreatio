@@ -20,6 +20,22 @@ span.ge-who { display: block; }
 .ge-back svg { flex: none; width: 1.125rem; height: 1.125rem; }
 .ge-paper { padding: var(--wk-space-4); border-inline-start: 0.1875rem solid var(--wk-accent); background: var(--wk-surface); }
 
+.ge-answers { display: grid; gap: var(--wk-space-1); margin: var(--wk-space-2) 0 0; }
+.ge-answers > div { display: flex; flex-wrap: wrap; gap: 0 var(--wk-space-2); }
+.ge-answers dt { color: var(--wk-ink-2); }
+.ge-answers dt::after { content: ':'; }
+.ge-answers dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* Entering: the overview, the questions, the decision, one button. */
+.ge-enter { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-5); min-width: 0; scroll-margin-top: var(--wk-space-5); }
+.ge-enter > * { margin-block: 0; }
+.ge-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-4); max-width: 34rem; }
+.ge-form > * { margin-block: 0; }
+.ge-agree .wk-check { min-height: 2rem; align-items: start; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
+.ge-mine { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-3); margin-top: var(--wk-space-6); }
+.ge-mine > *, .ge-leave > * { margin-block: 0; }
+.ge-leave { display: grid; gap: var(--wk-space-3); }
+
 .ge-questions { list-style: none; margin: 0; padding: 0; }
 .ge-questions > li { padding: var(--wk-space-4) 0; border-top: 1px solid var(--wk-line-strong); }
 .ge-questions > li:last-child { border-bottom: 1px solid var(--wk-line-strong); }
@@ -31,5 +47,5 @@ span.ge-who { display: block; }
 .ge-begin, .ge-new { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-3); }
 .ge-begin > *, .ge-missing > * { margin-block: 0; }
 .ge-missing { display: grid; gap: var(--wk-space-2); color: var(--wk-ink-2); }
-[data-group-entry] :is(.wk-btn, .wk-link-btn, input[type="date"]) { min-height: 2.75rem; }
+:is([data-group-entry], .ge-enter) :is(.wk-btn, .wk-link-btn, input[type="date"]) { min-height: 2.75rem; }
 [data-group-entry] .wk-check { min-height: 2.75rem; }

@@ -283,5 +283,11 @@
     "failed": "The link could not be made.",
     "public": "This is public. The address is enough: whoever opens it sees it without signing in.",
     "comePick": "Choose as whom"
+  },
+  "asks": {
+    "does": "Leads to the questions of the group first.",
+    "old": "Opens the group without its questions, because it is older than they are.",
+    "make": "Lead through the questions from now on",
+    "sure": "There is no way back. Whoever opens the group with this link has to answer first."
   }
 }

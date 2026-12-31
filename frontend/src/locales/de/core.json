@@ -253,7 +253,10 @@
       }
     },
     "undelivered": "Die Nachricht konnte nicht zugestellt werden.",
-    "contactRule": "Du möchtest mit dieser Person kein neues Gespräch, deshalb geht das nicht. Hebe es zuerst in deinem Konto auf, unter „Keine neuen Gespräche“."
+    "contactRule": "Du möchtest mit dieser Person kein neues Gespräch, deshalb geht das nicht. Hebe es zuerst in deinem Konto auf, unter „Keine neuen Gespräche“.",
+    "needsEntry": "Diese Gruppe stellt zuerst ein paar Fragen. Wer dazukommt, geht über einen Link oder den Eingang der Gruppe hinein. Siehst du dort keine Fragen, aktualisiere die App.",
+    "gives": "Dieses Formular gehört zum Beitritt einer Gruppe. Wer beitritt, bekommt nur, was die Gruppe dort sagt, nichts aus dem Formular.",
+    "oldLink": "Zu dieser Rolle führt ein Link, der nichts fragt. Zieh ihn zuerst zurück und mach einen neuen."
   },
   "json": {
     "invalid": "Ungültiges JSON."

@@ -176,4 +176,4 @@ export const isPartDoc = (value: unknown): value is PartDoc =>
   value !== null && typeof value === 'object' && (value as { kind?: unknown }).kind === 'part' && typeof (value as { of?: unknown }).of === 'string';
 
 /** Refused by the service: a sentence for each reason it names (`groupEntry.refused.*`); others are said in its own words. */
-export const REFUSED: readonly string[] = ['changed', 'readers', 'seats', 'wider', 'controller', 'fields', 'parts', 'role', 'form', 'class'];
+export const REFUSED: readonly string[] = ['changed', 'readers', 'seats', 'wider', 'controller', 'fields', 'parts', 'role', 'form', 'class', 'gives'];

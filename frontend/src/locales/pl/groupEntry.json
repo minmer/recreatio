@@ -129,7 +129,8 @@
     "parts": "Chronione części tej grupy się zmieniły. Otwórz tę stronę jeszcze raz.",
     "role": "Kto wchodzi, dostałby rolę, która nie prowadzi do tej grupy. Wybierz inną.",
     "form": "Ta grupa nie ma jeszcze pytań. Otwórz tę stronę jeszcze raz.",
-    "class": "Klasa pyta o to, o co zawsze pytała."
+    "class": "Klasa pyta o to, o co zawsze pytała.",
+    "gives": "Formularz z tymi pytaniami daje też rolę albo zakłada małe grupy dla osób. Kto wchodzi, dostaje tylko to, co tu napisano. Najpierw wyłącz to w formularzu."
   },
   "make": {
     "title": "Dane osobowe",
@@ -141,5 +142,64 @@
     "nobody": "Nikt jeszcze nie wejdzie przez pytania, bo nikt nie odpowiada za dane.",
     "next": "Grupa może teraz powiedzieć, o co pyta. Napisz to, zanim zaprosisz ludzi:",
     "describe": "Jak się wchodzi do grupy"
+  },
+  "enter": {
+    "go": "Wejdź",
+    "ask": "Poproś o wpuszczenie",
+    "sending": "Chwileczkę…",
+    "askLede": "Kto tu wpuszcza, przeczyta Twoje odpowiedzi i zdecyduje.",
+    "agree": "Inni mogą zobaczyć o mnie: {what}.",
+    "agreeNo": "Możesz wejść i bez tego. Wtedy Twoje imię i nazwisko widzą tylko prowadzący.",
+    "agreeBack": "Możesz to cofnąć w każdej chwili.",
+    "lacks": "Brakuje jeszcze: {what}.",
+    "waiting": "Prośba wysłana. Zdecyduje ten, kto tu wpuszcza. Wróć później pod ten adres.",
+    "waitingKeep": "Droga powrotna jest zapisana tylko w tej przeglądarce. Wróć na tym samym urządzeniu i w tej samej przeglądarce.",
+    "notYet": "Ta grupa jeszcze nikogo nie przyjmuje. Powiedz o tym osobie, od której masz link.",
+    "no": {
+      "changed": "Ta grupa właśnie zmieniła pytania albo to, kto widzi odpowiedzi. Przeczytaj jeszcze raz. Twoje odpowiedzi zostały.",
+      "closed": "Ta grupa nikogo teraz nie przyjmuje.",
+      "missing": "Brakuje jeszcze jednej odpowiedzi.",
+      "enough": "Prośba była wysyłana już kilka razy. Porozmawiaj z prowadzącymi grupę.",
+      "full": "Czeka tu już wiele osób. Spróbuj później.",
+      "who": "Dołączają tu całe grupy, a nie pojedyncze osoby.",
+      "role": "Grupa zmieniła to, co się tu dostaje. Otwórz tę stronę jeszcze raz.",
+      "other": "To prowadzi też do innej grupy, która zadaje własne pytania. Powiedz o tym prowadzącym.",
+      "gone": "Ten link już nie działa. Poproś osobę, od której go masz, o nowy."
+    },
+    "handTitle": "Wpisz osobę",
+    "handSay": "Dla kogoś, kto jest przy Tobie, albo z listy na papierze. Widzisz to, co zobaczyłaby ta osoba.",
+    "handGo": "Wpisz",
+    "handAgree": "Inni jeszcze tego nie widzą ({what}). Pozwolić na to może tylko ta osoba, przez swój link.",
+    "handNot": "Tutaj nie możesz nikogo wpisać.",
+    "handed": "{name}: już w grupie.",
+    "handedNobody": "Osoba jest już w grupie.",
+    "handedSay": "To jej własny link. Przekaż go teraz: tak ta osoba otworzy grupę, zobaczy swoje odpowiedzi i zdecyduje, co widzą inni.",
+    "handNext": "Wpisz następną osobę"
+  },
+  "mine": {
+    "title": "Ty w tej grupie",
+    "titleOf": "{name} w tej grupie",
+    "yes": "Pozwalasz innym widzieć: {what}.",
+    "no": "Inni nie widzą: {what}. Widzą to tylko osoby prowadzące grupę.",
+    "allow": "Pokaż innym",
+    "back": "Przestań pokazywać",
+    "name": "Twoje imię, jakie zobaczą inni",
+    "write": "Wpisz",
+    "unseen": "Ktoś inny Cię tu wpisał. Zobacz, kto co widzi, i zdecyduj, co mogą widzieć inni.",
+    "nameless": "Pozwalasz innym widzieć swoje imię, ale nie jest jeszcze wpisane.",
+    "look": "Zobacz",
+    "leave": "Opuść tę grupę",
+    "leaveSay": "Od razu tracisz dostęp, a inni nie widzą już Twojego imienia. Twoje odpowiedzi zostają u administratorów, dopóki ich nie usuną.",
+    "leaveYes": "Opuść",
+    "withdraw": "Wycofaj prośbę",
+    "withdrawSay": "Wtedy nikt Cię nie wpuści. Później możesz poprosić jeszcze raz.",
+    "left": "Nie należysz już do tej grupy.",
+    "leftSay": "Żeby wrócić, potrzebujesz linku albo prosisz o wpuszczenie.",
+    "elsewhere": "Jesteś tu także w inny sposób, na przykład dlatego, że pomagasz prowadzić. Poproś kogoś z prowadzących, żeby Cię wypisał."
+  },
+  "lead": {
+    "sealed": "Nie możesz czytać odpowiedzi. Wpuścić musi ktoś, kto widzi dane osobowe.",
+    "notYet": "Nikt jeszcze nie może wejść: najpierw napisz, o co grupa pyta.",
+    "linkWords": "Aby kogoś zaprosić, zrób link. Najpierw pokaże pytania tej grupy, potem osoba jest w środku."
   }
 }

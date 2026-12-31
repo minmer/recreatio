@@ -22,7 +22,7 @@
 
 import { forgetOnLeaving } from '../../core/leaving';
 import { setParent } from '../../communities/communityStore';
-import { AREA_DELETED_EVENT, deleteArea, deletionUnknown, dropFromArea, joinArea, loadAreaDeletion, loadAreas, loadMembers, type AreaDeletionPlan, type AreaRow } from '../../areas/area';
+import { AREA_DELETED_EVENT, deleteArea, deletionUnknown, dropFromArea, isPart, joinArea, loadAreaDeletion, loadAreas, loadMembers, type AreaDeletionPlan, type AreaRow } from '../../areas/area';
 import { blockerLines } from '../../areas/areaDeletionText';
 import { baseKey } from '../../areas/courseBases';
 import { loadImportKeys, loadPublicProfile, saveImportKeys, setArchived, type ImportKey } from '../../areas/profile';
@@ -182,7 +182,7 @@ async function learningOnly(list: ClassOf[], from: From): Promise<ClassOf[]> {
 }
 
 async function classesSeen(lead: boolean, libraryId: string | undefined, fresh: boolean, from: From): Promise<ClassOf[]> {
-  const mine = (a: AreaRow): boolean => a.personal !== true && a.myLevel !== null && (lead ? a.myLevel === 'admin' : a.myLevel !== 'admin');
+  const mine = (a: AreaRow): boolean => a.personal !== true && !isPart(a) && a.myLevel !== null && (lead ? a.myLevel === 'admin' : a.myLevel !== 'admin');
   if (from === 'kept') {
     /* 2026-12-20 — was dieses Gerät davon behielt, sofort (wirft `NotKept`, wenn ihm etwas fehlt: dann sagt es der Dienst). */
     const here = (await loadAreas('kept')).areas.filter(mine);
@@ -288,7 +288,7 @@ export interface GroupToAttach {
 export async function groupsToAttach(libraryId: string, fresh = false): Promise<GroupToAttach[]> {
   const ring = await ringHere();
   if (ring === null) return [];
-  const rows = (await areasNow(fresh)).filter((a) => a.personal !== true && a.myLevel === 'admin' && (a.ownChat ?? null) === null);
+  const rows = (await areasNow(fresh)).filter((a) => a.personal !== true && !isPart(a) && a.myLevel === 'admin' && (a.ownChat ?? null) === null);
   const keyed: { areaId: string; keys: readonly ImportKey[] }[] = [];
   for (let i = 0; i < rows.length; i += LOOK_AT) {
     keyed.push(...await Promise.all(rows.slice(i, i + LOOK_AT).map(async (a) => ({ areaId: a.areaId, keys: await keysOf(a.areaId, fresh) }))));

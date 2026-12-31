@@ -14,18 +14,26 @@ import { askingOf, closeAsking, letIn, openAsking, putAside, requestsOf, type As
 import { entrancePath } from './arrange';
 import { whenWords } from './bits';
 import type { AccountCaller } from './caller';
+import { entryFeatures, offersEntry } from './entry/model';
+import { EntryRequests } from './entry/RequestList';
+import { entryRequestsOf, loadEntryPeople, type EntryPeople, type EntryRequest } from './entry/requests';
 
 export function LeadStrip({ caller, name, onChanged }: { readonly caller: AccountCaller; readonly name: string; readonly onChanged: () => void }) {
   const t = useT();
   const [asking, setAsking] = useState<Asking | null>(null);
   const [requests, setRequests] = useState<readonly Request[]>([]);
+  /* 0170 — a group that says what it asks for: `null` for every other one. */
+  const [people, setPeople] = useState<EntryPeople | null>(null);
+  const [asked, setAsked] = useState<readonly EntryRequest[]>([]);
   const [sharing, setSharing] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
 
   const look = useCallback(async () => {
-    const found = await askingOf(caller.areaId);
+    const [found, described] = await Promise.all([askingOf(caller.areaId), entryFeatures().then((f) => (offersEntry(f) ? loadEntryPeople(caller.areaId) : null))]);
+    setPeople(described);
+    setAsked(described === null ? [] : await entryRequestsOf(caller, described));
     setAsking(found);
     setRequests(found.formId === null || found.lost === true ? [] : await requestsOf(caller, found.formId));
   }, [caller]);
@@ -39,15 +47,22 @@ export function LeadStrip({ caller, name, onChanged }: { readonly caller: Accoun
   };
   const url = `${window.location.origin}${window.location.pathname}${entrancePath(caller.areaId)}`;
 
+  const entryPage = (page: string): string => `${entrancePath(caller.areaId)}/${page}`;
+
   return (
     <aside className="gs-lead" aria-label={t('groupHome.lead.title')} data-group-lead="">
       <div className="gs-lead-head">
         <h2>{t('groupHome.lead.title')}</h2>
         <div className="wk-actions">
           <button type="button" className="wk-btn wk-btn-line" aria-expanded={sharing} data-lead-share="" onClick={() => setSharing((s) => !s)}><Icon name="share" />{t('groupHome.lead.share')}</button>
+          {people !== null && people.version > 0 && caller.area.mayCertify && <a className="wk-btn wk-btn-line" href={entryPage('dodaj')} data-lead-hand=""><Icon name="plus" />{t('groupEntry.enter.handTitle')}</a>}
           <a className="wk-btn wk-btn-line" href={viewPath('areas', caller.areaId)} data-lead-manage=""><Icon name="settings" />{t('groupHome.lead.manage')}</a>
         </div>
       </div>
+      {people !== null && people.version === 0 && caller.level === 'admin' && (
+        <p className="gs-hint" data-lead-describe="">{t('groupEntry.lead.notYet')} <a className="wk-link" href={entryPage('wejscie')}>{t('groupEntry.edit.title')}</a></p>
+      )}
+      {people !== null && asked.length > 0 && <EntryRequests caller={caller} people={people} requests={asked} busy={busy} act={act} />}
       {requests.length > 0 && (
         <section aria-label={t('groupHome.lead.requests', { count: requests.length })} data-lead-requests="">
           <h3>{t('groupHome.lead.requests', { count: requests.length })}</h3>
@@ -68,7 +83,13 @@ export function LeadStrip({ caller, name, onChanged }: { readonly caller: Accoun
           <div className="gs-share-words">
             <p>{t('groupHome.lead.address')}</p>
             <CopyLine url={url} title={name} />
-            {asking !== null && (
+            {people !== null && (
+              <p className="gs-hint" data-lead-entry={people.asking}>
+                {people.version > 0 && t(people.asking === 'no' ? 'groupHome.lead.askClosed' : 'groupHome.lead.askOpen')}{' '}
+                {caller.level === 'admin' && <a className="wk-link" href={entryPage('wejscie')}>{t('groupEntry.edit.title')}</a>}
+              </p>
+            )}
+            {asking !== null && (people === null || asking.open) && (
               <p className="gs-hint">
                 {t(asking.lost === true ? 'groupHome.lead.askLost' : asking.open ? 'groupHome.lead.askOpen' : asking.controller ? 'groupHome.lead.askClosed' : 'groupHome.lead.askNoController')}{' '}
                 {asking.open && <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-ask-close="" onClick={() => act(() => closeAsking(asking), null)}>{t('groupHome.lead.closeAsking')}</button>}
@@ -78,7 +99,7 @@ export function LeadStrip({ caller, name, onChanged }: { readonly caller: Accoun
             )}
             {caller.area.mayCertify && (
               <p className="gs-hint">
-                {t('groupHome.lead.linkWords')}{' '}
+                {t(people !== null && people.version > 0 ? 'groupEntry.lead.linkWords' : 'groupHome.lead.linkWords')}{' '}
                 <ShareButton label={t('groupHome.lead.makeLink')} className="wk-btn wk-btn-line" target={{ title: name, aim: entrancePath(caller.areaId).slice(2), areaIds: [caller.areaId] }} />
               </p>
             )}

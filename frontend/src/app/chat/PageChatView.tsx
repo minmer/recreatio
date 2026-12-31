@@ -44,6 +44,7 @@ import {
 import { rich, useT } from '../core/i18n';
 import { keysFor } from '../core/ringOf';
 import { SpeakerPick } from './SpeakerPick';
+import { isUnnamed } from './unnamed';
 import type { Ring } from '../core/keys';
 import { HistoryDialog } from './MessageBits';
 import { usePerson, type PagePerson } from '../pages/pagePerson';
@@ -195,7 +196,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
     if (!room.confirmed || chat == null || areaHeld.size === 0) return;
     for (const one of speakers) {
       const id = one.personId;
-      if (introduced.current.has(id) || chat.names.some((n) => n.roleId === id)) continue;
+      if (introduced.current.has(id) || isUnnamed(chat.chatId, id) || chat.names.some((n) => n.roleId === id)) continue;
       const mine = own.get(id) ?? persons.get(id);
       if (mine === undefined) continue;
       introduced.current.add(id);
@@ -325,7 +326,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
         onlineSend={chrome.onlineSend}
         readOnly={noPerson ? t('chat.pageChat.needPerson')
           : speaker === null ? t('chat.forward.readOnly') : extras.features?.canWrite === false ? t('chat.room.channelOnlyRead') : null}
-        placeholder={speaker !== null && speakers.length > 1 ? t('chat.room.messageAs', { name: speakerText(speaker, nameOf) }) : t('chat.chrome.message')}
+        placeholder={speaker !== null && isUnnamed(chat.chatId, speaker.personId) ? t('chat.room.withoutName') : speaker !== null && speakers.length > 1 ? t('chat.room.messageAs', { name: speakerText(speaker, nameOf) }) : t('chat.chrome.message')}
         reply={reply}
         onClearReply={() => setReply(null)}
         editing={editing === null ? null : { id: editing.message.messageId, text: editing.opened.text }}

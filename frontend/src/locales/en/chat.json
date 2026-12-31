@@ -665,7 +665,8 @@
     "removeTextMine": "<b>{title}</b> will disappear for you: the messages, files and topics so far. The other person keeps their copy — unless they have deleted it too; then the chat is gone for good.",
     "removeHintMine": "If the other person writes again, the chat comes back for you — with the new messages only. Tasks and appointments created from messages stay.",
     "removeMine": "Delete for me",
-    "removeChanged": "What deleting does here has just changed — please read the text again and confirm."
+    "removeChanged": "What deleting does here has just changed — please read the text again and confirm.",
+    "withoutName": "Message (without your name)"
   },
   "seat": {
     "titleGroup": "Chat: {area}",

@@ -693,7 +693,8 @@
     "removeTextMine": "<b>{title}</b> zniknie u Ciebie: dotychczasowe wiadomości, pliki i tematy. Druga osoba zachowuje swoją kopię — chyba że też ją usunęła; wtedy rozmowa znika na dobre.",
     "removeHintMine": "Jeśli druga osoba napisze znowu, rozmowa wróci do Ciebie — tylko z nowymi wiadomościami. Zadania i terminy utworzone z wiadomości zostają.",
     "removeMine": "Usuń u mnie",
-    "removeChanged": "Właśnie zmieniło się, co tutaj robi usuwanie — przeczytaj tekst jeszcze raz i potwierdź."
+    "removeChanged": "Właśnie zmieniło się, co tutaj robi usuwanie — przeczytaj tekst jeszcze raz i potwierdź.",
+    "withoutName": "Wiadomość (bez Twojego imienia)"
   },
   "seat": {
     "titleGroup": "Rozmowa: {area}",

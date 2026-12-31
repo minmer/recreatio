@@ -1,0 +1,165 @@
+/**
+ * WHO SEES WHAT, for whoever is in already (0170): `#/moje/<group>/kto-widzi`. The same overview as before entering, and under it what this
+ * person themselves can still do: let the others see their name, take that back, leave.
+ *
+ * `EntryNote` is the way there from the entrance of the group. It also finishes what a broken connection left open: the name of somebody who
+ * agreed and which is not written down yet.
+ */
+
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+
+import { useT } from '../../core/i18n';
+import { forgetKeys } from '../../core/ringOf';
+import { Unreachable, WorkspaceError } from '../../core/session';
+import { announceSeats } from '../../seats/seatKeep';
+import { Icon } from '../../ui/icons';
+import { Loading } from '../../ui/Loading';
+import { entrancePath } from '../arrange';
+import { Away } from '../bits';
+import type { Caller } from '../caller';
+import { leaveGroup, NAMES, setAgreed, shownOf, showsWholeName, writeName, type Self } from './enter';
+import { entryFeatures, listed, loadDescription, loadSeatDescription, offersEntry, type Entrance, type OwnEntry } from './model';
+import { Overview } from './Overview';
+
+/** Who can say something about an entry here; whoever only opens a link belongs to nobody and has none. */
+const selfOf = (caller: Caller): Self | null =>
+  caller.kind === 'account' ? { kind: 'account', ring: caller.me.ring } : caller.kind === 'seat' ? { kind: 'seat', token: caller.token } : null;
+
+const read = (caller: Caller): Promise<Entrance> => (caller.kind === 'seat' ? loadSeatDescription(caller.token, caller.areaId) : loadDescription(caller.areaId));
+
+/** The name this browser knows, if the group shows a whole name: then nothing has to be typed. */
+function knownName(caller: Caller, d: Entrance, entry: OwnEntry): string | null {
+  if (!showsWholeName(d.entries)) return null;
+  const name = caller.kind === 'account' ? (entry.roleId === null ? null : caller.me.names.get(entry.roleId)) : caller.kind === 'seat' ? caller.name : null;
+  return name == null || name.trim() === '' ? null : name;
+}
+
+const showsName = (d: Entrance): boolean => d.entries.some((e) => e.shown && NAMES.includes(e.identity));
+
+/* -- The page --------------------------------------------------------------------------------------------------------------- */
+
+export function WhoSeesPage({ caller, back, again }: { readonly caller: Caller; readonly back: string; readonly again: () => void }) {
+  const t = useT();
+  const [at, setAt] = useState<Entrance | 'none' | 'away' | null>(null);
+  const [left, setLeft] = useState(false);
+  const look = useCallback(async () => {
+    try { setAt(await read(caller)); } catch (e) { setAt(e instanceof WorkspaceError && !(e instanceof Unreachable) ? 'none' : 'away'); }
+  }, [caller]);
+  useEffect(() => { void look(); }, [look]);
+
+  if (left) return <div className="gs-page gs-plain" data-group-entry="left"><h1 className="wk-h1">{t('groupEntry.mine.left')}</h1><p className="gs-say">{t('groupEntry.mine.leftSay')}</p><p className="wk-actions"><a className="wk-btn wk-btn-line" href="#/moje">{t('groupHome.title')}</a></p></div>;
+  if (at === null) return <div className="gs-page gs-plain"><Loading label={t('groupHome.opening')} lines={4} /></div>;
+  if (at === 'away') return <Away onAgain={() => { setAt(null); void look(); }} />;
+  const self = selfOf(caller);
+  return (
+    <div className="gs-page gs-plain" data-group-entry="who">
+      <p className="ge-back"><a href={back} onClick={again}><Icon name="back" />{at === 'none' || at.name === null ? t('groupEntry.back') : at.name}</a></p>
+      {at === 'none' ? <h1 className="wk-h1">{t('groupEntry.noDescription')}</h1> : (
+        <>
+          <Overview description={at} heading={1} />
+          {self !== null && at.mine.map((entry) => (
+            <MySay key={entry.registrationId} caller={caller} self={self} d={at} entry={entry} several={at.mine.length > 1} look={look} onLeft={() => {
+              if (self.kind === 'account') forgetKeys(); else announceSeats();
+              if (at.mine.length > 1) void look(); else setLeft(true);
+            }} />
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function MySay({ caller, self, d, entry, several, look, onLeft }: {
+  readonly caller: Caller; readonly self: Self; readonly d: Entrance; readonly entry: OwnEntry; readonly several: boolean;
+  readonly look: () => Promise<void>; readonly onLeft: () => void;
+}) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [leaving, setLeaving] = useState(false);
+  const what = listed(shownOf(d).map((e) => e.label), t.locale);
+  const who = caller.kind === 'account' && entry.roleId !== null ? caller.me.names.get(entry.roleId) ?? null : null;
+
+  const act = async (work: () => Promise<unknown>) => {
+    setBusy(true); setFailed(null);
+    try { await work(); } catch (e) {
+      const code = (e as { detail?: { code?: unknown } | null }).detail?.code;
+      setFailed(t(e instanceof Unreachable ? 'groupEntry.offline' : code === 'elsewhere' ? 'groupEntry.mine.elsewhere' : code === 'changed' ? 'groupEntry.enter.no.changed' : 'groupEntry.failed'));
+    } finally { setBusy(false); }
+  };
+  const say = (agreed: boolean) => act(async () => {
+    try {
+      await setAgreed(self, d.areaId, entry, d.version, agreed);
+      const known = agreed && showsName(d) ? knownName(caller, d, entry) : null;
+      if (known !== null) await writeName(self, d.areaId, entry, known).catch(() => undefined);
+    } finally { await look(); }
+  });
+  const write = (e: FormEvent) => { e.preventDefault(); if (name.trim() !== '') void act(async () => { await writeName(self, d.areaId, entry, name); await look(); }); };
+
+  return (
+    <section className="ge-mine" data-entry-mine={entry.registrationId} data-agreed={entry.agreed ? 'yes' : 'no'}>
+      <h2 className="ge-title">{several && who !== null ? t('groupEntry.mine.titleOf', { name: who }) : t('groupEntry.mine.title')}</h2>
+      {!entry.letIn && <p className="gs-note">{t('groupEntry.enter.waiting')}</p>}
+      {what !== '' && (
+        <>
+          <p className="ge-say">{t(entry.agreed ? 'groupEntry.mine.yes' : 'groupEntry.mine.no', { what })}</p>
+          <p className="wk-actions">
+            <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-entry-say={entry.agreed ? 'no' : 'yes'} onClick={() => { void say(!entry.agreed); }}>{t(entry.agreed ? 'groupEntry.mine.back' : 'groupEntry.mine.allow')}</button>
+          </p>
+          {entry.letIn && entry.agreed && !entry.named && showsName(d) && (
+            <form className="wk-form ge-form" onSubmit={write} data-entry-name="">
+              <label className="wk-field"><span>{t('groupEntry.mine.name')}</span><input value={name} maxLength={120} autoComplete="name" onChange={(e) => setName(e.target.value)} /></label>
+              <div className="wk-actions"><button type="submit" className="wk-btn" disabled={busy || name.trim() === ''}>{t('groupEntry.mine.write')}</button></div>
+            </form>
+          )}
+        </>
+      )}
+      {leaving ? (
+        <div className="ge-leave" data-entry-leaving="">
+          <p>{t(entry.letIn ? 'groupEntry.mine.leaveSay' : 'groupEntry.mine.withdrawSay')}</p>
+          <div className="wk-actions">
+            <button type="button" className="wk-btn" disabled={busy} data-entry-leave-yes="" onClick={() => { void act(async () => { await leaveGroup(self, d.areaId, entry); onLeft(); }); }}>{t(entry.letIn ? 'groupEntry.mine.leaveYes' : 'groupEntry.mine.withdraw')}</button>
+            <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={() => setLeaving(false)}>{t('common.cancel')}</button>
+          </div>
+        </div>
+      ) : <p><button type="button" className="wk-link-btn" data-entry-leave="" onClick={() => setLeaving(true)}>{t(entry.letIn ? 'groupEntry.mine.leave' : 'groupEntry.mine.withdraw')}</button></p>}
+      {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+    </section>
+  );
+}
+
+/* -- At the entrance -------------------------------------------------------------------------------------------------------- */
+
+/** One line at the entrance of a described group. Nothing at all for every other group. */
+export function EntryNote({ caller, again }: { readonly caller: Caller; readonly again: () => void }) {
+  const t = useT();
+  const [d, setD] = useState<Entrance | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      if (!offersEntry(await entryFeatures())) return;
+      const found = await read(caller);
+      if (!live) return;
+      setD(found);
+      const self = selfOf(caller);
+      if (self === null || !showsName(found)) return;
+      let wrote = false;
+      for (const entry of found.mine) {
+        const known = entry.letIn && entry.agreed && !entry.named ? knownName(caller, found, entry) : null;
+        if (known !== null) await writeName(self, caller.areaId, entry, known).then(() => { wrote = true; });
+      }
+      if (live && wrote) again();
+    })().catch(() => undefined);
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each group, not after every reload of it
+  }, [caller.areaId]);
+  if (d === null) return null;
+  const href = `${entrancePath(caller.areaId)}/kto-widzi`;
+  /* Somebody else filled it in for them, or a name is missing that they agreed to show: this is worth a sentence of its own. */
+  const unseen = d.mine.some((m) => m.letIn && m.askedVersion === 0);
+  const nameless = showsName(d) && d.mine.some((m) => m.letIn && m.agreed && !m.named && knownName(caller, d, m) === null);
+  return unseen || nameless
+    ? <p className="gs-note" data-entry-note={unseen ? 'unseen' : 'nameless'}>{t(unseen ? 'groupEntry.mine.unseen' : 'groupEntry.mine.nameless')} <a className="wk-link" href={href}>{t('groupEntry.mine.look')}</a></p>
+    : <p className="gs-hint" data-entry-note=""><a className="wk-link" href={href}>{t('groupEntry.title')}</a></p>;
+}

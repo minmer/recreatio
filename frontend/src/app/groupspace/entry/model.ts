@@ -85,14 +85,41 @@ export interface Description {
   readonly controller: Controller | null;
 }
 
+/** One's own entry, as the overview gives it back to the person themselves. */
+export interface OwnEntry {
+  readonly registrationId: string;
+  readonly seatId: string;
+  /** The person of the account; `null`: a personal link. */
+  readonly roleId: string | null;
+  /** `false`: still waiting to be let in. */
+  readonly letIn: boolean;
+  readonly version: number;
+  /** For which version this person was asked whether the others may see them; 0: never, somebody else filled it in. */
+  readonly askedVersion: number;
+  readonly agreed: boolean;
+  /** The name is written down for the others. */
+  readonly named: boolean;
+}
+
+/** The description with what entering takes (`Entry.Enter.cs`). */
+export interface Entrance extends Description {
+  /** Is anybody taken right now? */
+  readonly open: boolean;
+  /** What this overview promised. Sent back when entering: if anything of it is not true any more, nobody enters. */
+  readonly stamp: string;
+  /** Under the key of each part: the public key its answers are sealed for. */
+  readonly keys: Readonly<Record<string, string>> | null;
+  readonly mine: readonly OwnEntry[];
+}
+
 /** The description of a group, for whoever may read it: a member, somebody with a link of this browser, or anybody if the group takes requests. */
-export async function loadDescription(areaId: string): Promise<Description> {
+export async function loadDescription(areaId: string): Promise<Entrance> {
   const links = await heldProofs();
   return call(`/area/${encodeURIComponent(areaId)}/entry`, {}, links.length === 0 ? {} : { [LINKS_HEADER]: links.join(',') });
 }
 
 /** The same with a personal link. */
-export const loadSeatDescription = (token: string, areaId: string): Promise<Description> =>
+export const loadSeatDescription = (token: string, areaId: string): Promise<Entrance> =>
   call(`/seat/${encodeURIComponent(token)}/entry/${encodeURIComponent(areaId)}`);
 
 /* -- The sentences ------------------------------------------------------------------------------------------------- */

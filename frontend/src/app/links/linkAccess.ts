@@ -86,6 +86,8 @@ export interface LinkRow {
   readonly aim: string | null;
   /** 0091 — die Rollen, die er gibt (leer: ein Link direkt zu Bereichen). */
   readonly roles: readonly string[];
+  /** 0170 — `true`: the group asks its questions first; `false`: it could, but this link is older and opens the group at once; otherwise there is nothing to ask. */
+  readonly asks?: boolean | null;
 }
 
 export interface LinkInfo {
@@ -103,6 +105,8 @@ export interface LinkInfo {
   readonly aim: string | null;
   /** 0091 — die Rollen, die er gibt (ihre Namen liegen verschlossen). */
   readonly roles?: readonly string[];
+  /** 0170 — the group whose questions come before entering. `described`: it has written them down; `first`: the link opens nothing before that. */
+  readonly entry?: { readonly areaId: string; readonly described: boolean; readonly first: boolean } | null;
 }
 
 const PROOF_INFO = 'recreatio:v1:invite:proof';
@@ -328,32 +332,38 @@ export async function createLink(
  * hier auf, werden für die Person verpackt, und die Kante unterschreibt sie.
  */
 export async function redeemLink(ring: Ring, person: SealedRole, token: string, info: LinkInfo): Promise<{ areas: readonly LinkArea[] }> {
-  const { proof, sealKey } = await linkSecrets(token);
+  return call('/workspace/invite/redeem', { method: 'POST', body: JSON.stringify({ holderRoleId: person.id, ...await linkForPerson(ring, person, token, info) }) });
+}
 
-  let keys: { roleKey: string; signKey: string | null };
+/** The keys of the role of a link, opened with the link itself, and the proof that one has it. */
+export async function openLinkRole(token: string, info: Pick<LinkInfo, 'invitationId' | 'sealedRoleKey'>): Promise<{ readonly proof: string; readonly roleKey: Uint8Array; readonly signKey: Uint8Array | null }> {
+  const { proof, sealKey } = await linkSecrets(token);
   try {
-    keys = JSON.parse(new TextDecoder().decode(await open(sealKey, keysAad(info.invitationId), fromBase64Url(info.sealedRoleKey))));
+    const keys = JSON.parse(new TextDecoder().decode(await open(sealKey, keysAad(info.invitationId), fromBase64Url(info.sealedRoleKey)))) as { roleKey: string; signKey: string | null };
+    return { proof: toBase64Url(proof), roleKey: fromBase64Url(keys.roleKey), signKey: keys.signKey === null ? null : fromBase64Url(keys.signKey) };
   } catch {
     throw new WorkspaceError(t('links.error.mismatch'));
   }
-
-  const holderKey = fromBase64Url(person.wrapPublicKey);
-  const grant = await wrapKey(holderKey, aad('kernel', 'role_grant', info.roleId, Field.RoleWrapPrivate, 1), fromBase64Url(keys.roleKey));
-  const signGrant = keys.signKey === null ? null
-    : await wrapKey(holderKey, aad('kernel', 'role_grant', info.roleId, Field.RoleSignPrivate, 1), fromBase64Url(keys.signKey));
-  const edge = await signEdge(ring, person.id, info.roleId, 'holds');
-
-  return call('/workspace/invite/redeem', {
-    method: 'POST',
-    body: JSON.stringify({
-      proof: toBase64Url(proof),
-      holderRoleId: person.id,
-      edge,
-      grantSealedBlob: toBase64Url(grant),
-      signGrantSealedBlob: signGrant === null ? null : toBase64Url(signGrant)
-    })
-  });
 }
+
+/** What putting a link into an account sends — by itself (`redeemLink`), or as a part of entering a group (0170, `entry/enter.ts`). */
+export async function linkForPerson(ring: Ring, person: SealedRole, token: string, info: LinkInfo) {
+  const { proof, roleKey, signKey } = await openLinkRole(token, info);
+  const holderKey = fromBase64Url(person.wrapPublicKey);
+  const grant = await wrapKey(holderKey, aad('kernel', 'role_grant', info.roleId, Field.RoleWrapPrivate, 1), roleKey);
+  const signGrant = signKey === null ? null
+    : await wrapKey(holderKey, aad('kernel', 'role_grant', info.roleId, Field.RoleSignPrivate, 1), signKey);
+  return {
+    proof,
+    edge: await signEdge(ring, person.id, info.roleId, 'holds'),
+    grantSealedBlob: toBase64Url(grant),
+    signGrantSealedBlob: signGrant === null ? null : toBase64Url(signGrant)
+  };
+}
+
+/** 0170 — a link from before the group had questions: from now on it leads to them. There is no way back. */
+export const makeLinkAsk = (invitationId: string): Promise<{ asks: boolean }> =>
+  call(`/workspace/invite/${encodeURIComponent(invitationId)}/asks`, { method: 'POST', body: '{}' });
 
 /** Der Zustand eines Links (2026-11-05: als Kennung; das Wort dazu gibt `linkStateWord`). */
 type LinkStateCode = 'revoked' | 'expired' | 'used' | 'active';
@@ -415,6 +425,8 @@ export interface HeldInfo {
     readonly expiresAt: string;
     readonly areas: readonly LinkArea[];
   } | null;
+  /** 0170 — valid, but it opens nothing before the questions of this group are answered. */
+  readonly asks?: string;
 }
 
 /**
@@ -459,6 +471,8 @@ interface HeldAnswer {
     /** 0091 — der Weg zu den Rollen, die der Link gibt. */
     readonly bundle: RoleBundle;
   }[];
+  /** 0170 — the links that lead to the questions of a group first; a service from before does not say it. */
+  readonly asking?: readonly { readonly lookup: string; readonly areaId: string }[];
 }
 
 const roleWrapAad = (roleId: string) => aad('kernel', 'role', roleId, Field.RoleWrapPrivate, 1);
@@ -546,8 +560,12 @@ export function heldLinkKeys(): Promise<HeldKeys> {
         }
       } catch { /* der Link passt nicht zu seinen Schlüsseln — dann nur, was der Dienst ohnehin zeigt */ }
     }
+    const asking = new Map((answer.asking ?? []).flatMap((a) => { const mine = secrets.get(a.lookup); return mine === undefined ? [] : [[mine.token, a.areaId] as const]; }));
     return {
-      links: held.map((one) => ({ token: one.token, aim: one.aim, label: valid.get(one.token)?.label ?? one.label, info: valid.get(one.token) ?? null })),
+      links: held.map((one) => ({
+        token: one.token, aim: one.aim, label: valid.get(one.token)?.label ?? one.label, info: valid.get(one.token) ?? null,
+        ...(asking.has(one.token) ? { asks: asking.get(one.token)! } : {})
+      })),
       areaKeys,
       roles
     };

@@ -9,7 +9,7 @@
  * here, and only a missing network is an error (`Unreachable`).
  */
 
-import { loadAreas, type AreaRow } from '../areas/area';
+import { isPart, loadAreas, type AreaRow } from '../areas/area';
 import { areaKeyAt } from '../chat/chat';
 import type { GraphLike } from '../chat/chatAuthor';
 import type { StoredGroup } from '../groups/groupPlan';
@@ -71,6 +71,8 @@ export interface Stranger {
   readonly locked: boolean;
   /** A held link would open the group once it is in the account. */
   readonly linkToAdd: string | null;
+  /** 0170 — a held link leads into the group through its questions. */
+  readonly linkThatAsks: string | null;
   /** This browser holds something personal: links or places, for whatever. */
   readonly holds: boolean;
 }
@@ -94,8 +96,8 @@ const orNull = (e: unknown): null => { if (e instanceof Unreachable) throw e; re
 
 /* -- Signed in ---------------------------------------------------------------------------------- */
 
-/** A group one belongs to: not one's own area, not the hidden area of a conversation. */
-export const isGroup = (a: Pick<AreaRow, 'myLevel' | 'personal' | 'ownChat'>): boolean => a.myLevel !== null && a.personal !== true && a.ownChat == null;
+/** A group one belongs to: not one's own area, not the hidden area of a conversation, not a protected part of a group (0170). */
+export const isGroup = (a: Pick<AreaRow, 'myLevel' | 'personal' | 'ownChat' | 'partOf'>): boolean => a.myLevel !== null && a.personal !== true && a.ownChat == null && !isPart(a);
 
 /** The account behind this tab as a caller — also for the window of a group (`people/thingsSection.tsx`). */
 export async function accountCaller(areaId: string, given?: { readonly who: Who; readonly areas: readonly AreaRow[] }): Promise<AccountCaller | null> {
@@ -211,11 +213,12 @@ export async function findCaller(areaId: string): Promise<Caller | Stranger> {
   }
   const seated = await seatCaller(areaId, who);
   if (seated !== null) return seated;
-  const held = who === null ? null : await heldLinkKeys().catch(orNull);
+  const links = await heldLinkKeys().catch(orNull);
+  const held = who === null ? null : links;
   return {
-    kind: 'stranger', who, locked,
+    kind: 'stranger', who, locked, linkThatAsks: links?.links.find((l) => l.asks !== undefined && same(l.asks, areaId))?.token ?? null,
     linkToAdd: (held === null ? undefined : linkPlaces(held).find((p) => same(p.areaId, areaId)))?.token ?? null,
-    holds: heldSeats().length > 0 || (await heldLinkKeys().catch(() => null))?.links.some((l) => l.info !== null) === true
+    holds: heldSeats().length > 0 || links?.links.some((l) => l.info !== null || l.asks !== undefined) === true
   };
 }
 

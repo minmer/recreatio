@@ -1,6 +1,6 @@
 /**
  * How one enters a group, and who sees what, with made-up persons (`app-group-entry-check.mjs`). `?view=overview&case=<case>`, `?view=edit&case=<case>`,
- * `?view=new`, each with `&lang=&mode=`. The group, its parts and all keys are made on this page by the code of the app itself; the service is
+ * `?view=new`, `?view=enter&case=<case>`, `?view=who&case=<case>`, each with `&lang=&mode=`. The group, its parts and all keys are made on this page by the code of the app itself; the service is
  * a small one in memory that keeps what it is sent. Nothing here is real.
  */
 import { createRoot } from 'react-dom/client';
@@ -15,8 +15,10 @@ import { buildGroup } from '../../src/app/groups/groupCreate';
 import { NewGroup } from '../../src/app/groups/NewGroup';
 import weekly from '../../src/app/groups/blueprints/weekly-group.json';
 import { EditEntry } from '../../src/app/groupspace/entry/EditEntry';
-import { Overview, WhoSeesPage } from '../../src/app/groupspace/entry/Overview';
-import type { Asked, Description, Place } from '../../src/app/groupspace/entry/model';
+import { EnterBox } from '../../src/app/groupspace/entry/EnterPage';
+import { Overview } from '../../src/app/groupspace/entry/Overview';
+import { WhoSeesPage } from '../../src/app/groupspace/entry/WhoSees';
+import type { Asked, Description, OwnEntry, Place } from '../../src/app/groupspace/entry/model';
 
 const q = new URLSearchParams(location.search);
 const view = q.get('view') ?? 'overview';
@@ -61,6 +63,16 @@ const CASES: Record<string, () => Description> = {
   nothing: () => describe([place('group', 1, 0, 0, 0)], { entries: [] })
 };
 
+/* Entering: the names are fields of their own here. Two public halves of real keys, so that the answers are really sealed. */
+let [forPerson, forLeaders] = ['', ''];
+const entrance = (mine: readonly OwnEntry[]) => ({
+  ...CASES.stranger!(), name: which === 'account' || view === 'who' ? 'Quiet Meadow' : null, version: 3, open: which !== 'closed', stamp: 'stamp-1', keys: { person: forPerson, leaders: forLeaders }, mine,
+  entries: (which === 'short' ? entries.slice(0, 1) : entries).map((e): Asked => ({ ...e, kind: e.id === id(4) ? 'date' : e.id === id(5) ? 'consent' : 'line', identity: e.id === id(1) ? 'given_name' : e.id === id(2) ? 'surname' : e.id === id(4) ? 'born' : 'none' }))
+});
+const own = (more: Partial<OwnEntry> = {}): OwnEntry => ({ registrationId: id(700), seatId: id(701), roleId: PERSON_ID, letIn: true, version: 3, askedVersion: 3, agreed: false, named: false, ...more });
+const PERSON_ID = id(500);
+const entered = { mine: [] as OwnEntry[], posts: 0 };
+
 /* -- The service in memory ------------------------------------------------------------------------------------------- */
 
 const PERSON = id(500);
@@ -85,6 +97,7 @@ async function madeUpGroup() {
 
 async function service() {
   const { ring, person, built } = await madeUpGroup();
+  [forPerson, forLeaders] = (await Promise.all([newRolePair(), newRolePair()])).map((p) => toBase64Url(p.wrapPublicKey)) as [string, string];
   holdRing(ring);
   (window as any).__keys = { ring, graph: { personRoleId: PERSON, roles: [person], edges: [] } };
   const parts = (built.batch.parts ?? []) as readonly any[];
@@ -152,6 +165,20 @@ async function service() {
     if (has('/workspace/groups')) return say({ areaId: body.area.areaId, ...(which === 'old' ? {} : { partIds: body.parts.map((p: any) => p.area.areaId) }) });
     if (has('/controller')) return say({ areaId: G, controller: which === 'nobody' ? null : boss });
     if (has('/workspace/controllers')) return say({ records: [] });
+    if (view === 'enter' || view === 'who') {
+      if (/\/entry\/(agree|leave)$/.test(path)) {
+        if (which === 'elsewhere' && path.endsWith('leave')) return say({ error: 'Po polsku.', code: 'elsewhere' }, 409);
+        entered.mine = path.endsWith('leave') ? [] : entered.mine.map((m) => ({ ...m, agreed: body.agreed, named: false }));
+        return say({ registrationId: body.registrationId });
+      }
+      if (has(`/area/${G}/entry`) && post) {
+        entered.posts += 1;
+        const no = (window as any).__refuse;
+        if (no !== undefined) { if (no === 'changed') (window as any).__refuse = undefined; return say({ error: 'Po polsku.', code: no }, 409); }
+        return say({ areaId: G, registrationId: id(700), seatId: body.seat.seatId, letIn: which === 'in' });
+      }
+      if (has(`/area/${G}/entry`) && which !== 'none') return say({ ...entrance(entered.mine), areaId: G });
+    }
     if (has(`/area/${G}/entry`)) return which === 'none' ? say({ error: 'Nie ma takiej grupy.' }, 404) : say(CASES.plain!());
     return say({ error: 'nothing here' }, 404);
   }) as typeof fetch;
@@ -165,10 +192,14 @@ if (view === 'overview') {
   void service().then((G) => {
     (window as any).__group = G;
     const who = { accountId: id(1), loginId: 'sample' } as any;
+    if (view === 'who' && which !== 'plain') entered.mine = [own(which === 'agreed' ? { agreed: true } : which === 'waiting' ? { letIn: false } : {})];
+    const { ring } = (window as any).__keys;
+    const caller = { kind: 'account', areaId: G, areaName: 'Quiet Meadow', level: 'read', who, me: { ring, names: new Map([[PERSON, 'Ada Meadow']]), roles: [] } } as any;
     root.render(
       <main className="wk-main">
         {view === 'new' ? <NewGroup who={who} parentAreaId={G} onClose={() => undefined} />
-          : view === 'who' ? <WhoSeesPage areaId={G} back="#/moje" /> : <EditEntry areaId={G} who={who} back="#/moje" />}
+          : view === 'who' ? <WhoSeesPage caller={caller} back="#/moje" again={() => undefined} />
+          : view === 'enter' ? <div className="gs-page gs-plain"><h1 className="wk-h1">Quiet Meadow</h1><EnterBox areaId={G} who={null} link={null} onIn={() => { (window as any).__in = true; }} none={<p data-none="">none</p>} /></div> : <EditEntry areaId={G} who={who} back="#/moje" />}
       </main>
     );
   }, (e: unknown) => { document.body.textContent = `harness: ${String((e as Error).stack ?? e)}`; });

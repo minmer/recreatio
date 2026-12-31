@@ -6,9 +6,12 @@
  *   JoinWithoutAccount   nobody is signed in: the link works in this browser already (`linkKeep`), nothing is offered but the way in
  *                        and, quietly, signing in for whoever has an account
  *   JoinLink             signed in: first see, then decide, and AS WHOM: a link is never put into an account by itself (2026-12-23)
+ *
+ * 0170: a link into a group that says what it asks for leads to that first (`groupspace/entry/EnterPage.tsx`), and entering is one step
+ * with it. An older link goes on opening the group in this browser; put into an account it leads through the questions as well.
  */
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { ControllerClause } from '../areas/ControllerClause';
 import { hueOf } from '../calendar/calendarModel';
@@ -21,6 +24,7 @@ import { Away } from '../groupspace/bits';
 import { linkGroupWords } from '../groupspace/people';
 import { RuleWay } from '../chat/RuleWay';
 import '../groupspace/groupspace.css';
+import { reportPath } from '../reports/reportPath';
 import { personsOf } from '../roles/roles';
 import { tilesPath } from '../routes';
 import { Unlock } from '../shell/Unlock';
@@ -31,6 +35,8 @@ import { linkSecrets, redeemLink, showLink, type LinkArea, type LinkInfo } from 
 import { linkEntered, markLinkEntered } from './linkKeep';
 import { GROUPS_SHOWN, labelWords, welcomeOf, type Welcome } from './welcome';
 import { LegalLinks } from '../agreement/LegalLinks';
+
+const EnterBox = lazy(() => import('../groupspace/entry/EnterPage').then((m) => ({ default: m.EnterBox })));
 
 type Found = { readonly info: LinkInfo } | { readonly why: string } | 'away' | undefined;
 
@@ -61,8 +67,11 @@ const goTo = (href: string): void => { window.location.replace(href); };
 
 /* -- What every kind of the page has ------------------------------------------------------------------ */
 
-function Page({ token, info, welcome, signedIn, state, children }: {
-  readonly token: string; readonly info: LinkInfo; readonly welcome: Welcome; readonly signedIn: boolean; readonly state: string; readonly children: ReactNode;
+function Page({ token, info, welcome, signedIn, state, entering = false, children }: {
+  readonly token: string; readonly info: LinkInfo; readonly welcome: Welcome; readonly signedIn: boolean; readonly state: string;
+  /** The group says itself what it asks for and who answers for the data: not twice. */
+  readonly entering?: boolean;
+  readonly children: ReactNode;
 }) {
   const t = useT();
   const { groups } = welcome;
@@ -94,7 +103,7 @@ function Page({ token, info, welcome, signedIn, state, children }: {
         {children}
         <div className="gs-about">
           {!dead && <p data-link-allows="">{allows(t, info, welcome)}</p>}
-          <About areas={info.areas} invitationId={info.invitationId} />
+          {entering ? <p><a className="wk-link" href={reportPath('link', info.invitationId)} data-report="link">{t('areas.clause.report')}</a></p> : <About areas={info.areas} invitationId={info.invitationId} />}
           <LegalLinks />
         </div>
       </div></div>
@@ -181,6 +190,17 @@ const SignInLine = ({ onSignIn }: { readonly onSignIn: () => void }) => {
   );
 };
 
+/** The questions of the group, then in. `onIn` also for whoever is in already. */
+function Entering({ entry, who, token, info, onIn }: {
+  readonly entry: NonNullable<LinkInfo['entry']>; readonly who: Who | null; readonly token: string; readonly info: LinkInfo; readonly onIn: () => void;
+}) {
+  const t = useT();
+  const none = <p className="gs-note" role="status" data-entry-none="">{t('groupEntry.enter.notYet')}</p>;
+  return entry.described
+    ? <Suspense fallback={<Loading lines={4} />}><EnterBox areaId={entry.areaId} who={who} link={{ token, info }} onIn={onIn} none={none} /></Suspense>
+    : none;
+}
+
 /* -- Nobody is signed in ------------------------------------------------------------------------------ */
 
 export function JoinWithoutAccount({ token, about = false, onSignIn }: {
@@ -193,15 +213,18 @@ export function JoinWithoutAccount({ token, about = false, onSignIn }: {
   const [found, again] = useLink(token);
   const info = found !== undefined && typeof found === 'object' && 'info' in found ? found.info : null;
   const welcome = useMemo(() => (info === null ? null : welcomeOf(info)), [info]);
-  const straight = !about && token !== null && info !== null && info.state === null && linkEntered(token) ? welcome?.straight ?? null : null;
+  /* 0170 — the link opens nothing by itself: whether this browser is in is known by its personal link (`EnterBox`). */
+  const entry = info?.entry?.first === true ? info.entry : null;
+  const straight = !about && token !== null && info !== null && info.state === null && entry === null && linkEntered(token) ? welcome?.straight ?? null : null;
   useEffect(() => { if (straight !== null) goTo(straight); }, [straight]);
 
   if (found === undefined || straight !== null) return <div className="gs-page gs-plain"><Loading label={t('links.join.checkingLink')} /></div>;
   if (found === 'away') return <Away onAgain={again} />;
   if (info === null || welcome === null || token === null) return <NoLink why={(found as { why: string }).why}><SignInLine onSignIn={onSignIn} /></NoLink>;
   return (
-    <Page token={token} info={info} welcome={welcome} signedIn={false} state={info.state === null ? 'welcome' : 'dead'}>
+    <Page token={token} info={info} welcome={welcome} signedIn={false} entering={entry?.described === true && info.state === null} state={info.state === null ? 'welcome' : 'dead'}>
       {info.state !== null ? <Dead state={info.state} onSignIn={onSignIn} />
+        : entry !== null ? <Entering entry={entry} who={null} token={token} info={info} onIn={() => goTo(welcome.aim?.href ?? entrancePath(entry.areaId))} />
         : <Ways welcome={welcome} signedIn={false} onEnter={() => markLinkEntered(token)} />}
       <SignInLine onSignIn={onSignIn} />
     </Page>
@@ -252,6 +275,15 @@ export function JoinLink({ token, who, about = false }: { readonly token: string
       <Page token={token} info={info} welcome={welcome} signedIn state="joined">
         <p className="gs-say" role="status">{t('groupHome.welcome.inAccount')}</p>
         <Ways welcome={welcome} signedIn />
+      </Page>
+    );
+  }
+
+  const entry = info.entry ?? null;
+  if (entry !== null && info.state === null && ring !== null) {
+    return (
+      <Page token={token} info={info} welcome={welcome} signedIn entering={entry.described} state="join">
+        <Entering entry={entry} who={who} token={token} info={info} onIn={() => { forgetKeys(); goTo(welcome.aim?.href ?? entrancePath(entry.areaId)); }} />
       </Page>
     );
   }

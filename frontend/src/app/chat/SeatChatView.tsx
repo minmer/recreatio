@@ -444,6 +444,8 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
   if (keys.size === 0) return <Waiting seat={seat} row={chat.row} />;
 
   const mine = (message: SealedMessage) => message.authorSeatId === seatId;
+  /* 0170 — somebody who does not show their name in this group writes without it, and is told so where they write. */
+  const unnamed = chat.row.unnamed === true;
   const signedLabel = via === null ? signed : `${signed} (${via})`;
 
   /* Wer schreibt: ich, ein anderer mit Link, oder jemand aus der Gruppe mit Konto. */
@@ -538,7 +540,7 @@ function SeatChatRoom({ seat, chat, identity }: { seat: SeatView; chat: Ready; i
         endpoint={endpoint}
         onlineSend={chrome.onlineSend}
         readOnly={listens ? t('chat.room.channelOnlyRead') : null}
-        placeholder={signed !== '' ? t('chat.room.messageAs', { name: signedLabel }) : t('chat.chrome.message')}
+        placeholder={unnamed ? t('chat.room.withoutName') : signed !== '' ? t('chat.room.messageAs', { name: signedLabel }) : t('chat.chrome.message')}
         reply={reply}
         onClearReply={() => setReply(null)}
         editing={editing === null ? null : { id: editing.message.messageId, text: editing.opened.text }}

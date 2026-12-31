@@ -3,15 +3,10 @@
  * the description. Sentences, not a table: first what the others in the group see. What an answer is for stands one tap away.
  */
 
-import { useEffect, useState } from 'react';
-
 import { ControllerClause } from '../../areas/ControllerClause';
-import { Unreachable, WorkspaceError } from '../../core/session';
 import { useT, type T } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
-import { Loading } from '../../ui/Loading';
-import { Away } from '../bits';
-import { listed, loadDescription, sentencesOf, type Asked, type Description, type Sentence } from './model';
+import { listed, sentencesOf, type Asked, type Description, type Sentence } from './model';
 import './entry.css';
 
 const dayWords = (day: string, locale: string): string =>
@@ -64,27 +59,5 @@ export function Overview({ description, heading = 2 }: { readonly description: D
         : <ul className="ge-list">{sentences.map((s) => <SentenceLine key={s.key} s={s} />)}</ul>}
       <ControllerClause controller={description.controller} context="collect" />
     </section>
-  );
-}
-
-/** `#/moje/<group>/kto-widzi` — the same for whoever is in already, whenever they want to look. */
-export function WhoSeesPage({ areaId, back }: { readonly areaId: string; readonly back: string }) {
-  const t = useT();
-  const [at, setAt] = useState<Description | 'none' | 'away' | null>(null);
-  const [turn, setTurn] = useState(0);
-  useEffect(() => {
-    let live = true;
-    setAt(null);
-    loadDescription(areaId).then((d) => { if (live) setAt(d); }, (e: unknown) => { if (live) setAt(e instanceof WorkspaceError && !(e instanceof Unreachable) ? 'none' : 'away'); });
-    return () => { live = false; };
-  }, [areaId, turn]);
-
-  if (at === null) return <div className="gs-page gs-plain"><Loading label={t('groupHome.opening')} lines={4} /></div>;
-  if (at === 'away') return <Away onAgain={() => setTurn(turn + 1)} />;
-  return (
-    <div className="gs-page gs-plain" data-group-entry="who">
-      <p className="ge-back"><a href={back}><Icon name="back" />{at === 'none' || at.name === null ? t('groupEntry.back') : at.name}</a></p>
-      {at === 'none' ? <h1 className="wk-h1">{t('groupEntry.noDescription')}</h1> : <Overview description={at} heading={1} />}
-    </div>
   );
 }

@@ -24,6 +24,7 @@ import { chatSeatAad, sealMessage, sealVersion, versionValue, type SendOptions, 
 import {
   aad, Field, fromBase64Url, newSeatPairs, openText, sealText, signCanonicalP256, toBase64Url, unwrapKeyP256
 } from '../core/crypto';
+import { nameFor, noteUnnamed } from '../chat/unnamed';
 import { personName, sealName, seatOwnNameAad } from '../core/names';
 import { t } from '../core/i18n';
 import { call, WorkspaceError } from '../core/session';
@@ -48,6 +49,8 @@ export interface SeatChatRow {
    */
   readonly kind?: 'area' | 'channel' | 'seat';
   readonly unread?: number;
+  /** 0170 — this person did not agree that the others in the group see their name (`chat/unnamed.ts`). */
+  readonly unnamed?: boolean;
 
   /** 0102 — bis wann er gelesen hat (`null`: noch nie) — davor steht im Verlauf „Nieprzeczytane". */
   readonly readAt?: string | null;
@@ -84,7 +87,10 @@ export async function nameSeat(
 
 export const loadSeatChats = (token: string): Promise<{
   seatId: string; identity: SeatIdentitySealed | null; chats: readonly SeatChatRow[];
-}> => call(`${seatPath(token)}/chats`);
+}> => call<{ seatId: string; identity: SeatIdentitySealed | null; chats: readonly SeatChatRow[] }>(`${seatPath(token)}/chats`).then((found) => {
+  for (const row of found.chats) noteUnnamed(row.chatId, row.unnamed === true ? [found.seatId] : []);
+  return found;
+});
 
 /**
  * DIE EIGENE IDENTITÄT — die vorhandene aufmachen, sonst eine anlegen.
@@ -191,7 +197,7 @@ export async function sendSeatMessage(
   token: string, seatId: string, chatId: string, keys: ReadonlyMap<number, Uint8Array>,
   identity: SeatIdentity, text: string, name: string | null, options: SendOptions = {}
 ): Promise<{ messageId: string; createdAt: string; epoch: number }> {
-  const { messageId, epoch, sealedBody, signedAt, bodyHash } = await sealMessage(keys, seatId, text, name, options);
+  const { messageId, epoch, sealedBody, signedAt, bodyHash } = await sealMessage(keys, seatId, text, nameFor(chatId, seatId, name), options);
   const signature = await signCanonicalP256(identity.signPrivateKey, versionValue({
     messageId, authorRoleId: seatId, bodyHash, createdAt: signedAt
   }));

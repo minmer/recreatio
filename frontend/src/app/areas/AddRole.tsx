@@ -48,7 +48,9 @@ export function AddRole({ area, ring, graph, self, members, names, busy, onAct }
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'role' | 'group'>('role');
   const [pick, setPick] = useState('');
-  const [level, setLevel] = useState<Level>('write');
+  /* Nobody gives more than they have: whoever only lets people in gives reading (0170; the service says the same). */
+  const levels: readonly Level[] = area.myLevel === 'admin' ? ['read', 'write', 'admin'] : area.myLevel === 'write' ? ['read', 'write'] : ['read'];
+  const [level, setLevel] = useState<Level>(levels.includes('write') ? 'write' : 'read');
   const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map());
 
   useEffect(() => {
@@ -202,7 +204,7 @@ export function AddRole({ area, ring, graph, self, members, names, busy, onAct }
             { value: 'read' as const, label: t('areas.addRole.levelRead') },
             { value: 'write' as const, label: t('areas.addRole.levelWrite') },
             { value: 'admin' as const, label: t('areas.addRole.levelAdmin') }
-          ]}
+          ].filter((o) => levels.includes(o.value))}
           busy={busy}
           onPick={setLevel}
         />

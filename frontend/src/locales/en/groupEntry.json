@@ -121,7 +121,8 @@
     "parts": "The protected parts of this group have changed. Open this page again.",
     "role": "Whoever enters would get a role that does not lead into this group. Choose another one.",
     "form": "This group has no questions yet. Open this page again.",
-    "class": "A class asks what it has always asked."
+    "class": "A class asks what it has always asked.",
+    "gives": "The form with these questions also gives a role or makes small groups for people. Whoever enters gets only what this page says. Switch that off in the form first."
   },
   "make": {
     "title": "Personal data",
@@ -133,5 +134,64 @@
     "nobody": "Nobody can enter through questions yet, because nobody is responsible for the data.",
     "next": "The group can now say what it asks for. Write it down before you invite people:",
     "describe": "How one enters"
+  },
+  "enter": {
+    "go": "Enter",
+    "ask": "Ask to be let in",
+    "sending": "One moment…",
+    "askLede": "Whoever lets people in reads your answers and decides.",
+    "agree": "The others may see my: {what}.",
+    "agreeNo": "You can enter without this. Then only the leaders see your name.",
+    "agreeBack": "You can take this back at any time.",
+    "lacks": "Still missing: {what}.",
+    "waiting": "You have asked. Whoever lets people in decides. Come back to this address later.",
+    "waitingKeep": "Your way back is kept in this browser only. Use the same device and browser.",
+    "notYet": "This group is not ready to take anybody in yet. Tell whoever gave you the link.",
+    "no": {
+      "changed": "This group has just changed what it asks for or who sees it. Read it once more. Your answers are still here.",
+      "closed": "This group takes nobody in at the moment.",
+      "missing": "An answer is still missing.",
+      "enough": "You have already asked several times. Please talk to whoever leads the group.",
+      "full": "Many people are waiting here already. Try again later.",
+      "who": "Only whole groups join here, not single people.",
+      "role": "The group has changed what people get here. Open this page again.",
+      "other": "This also leads into another group that asks its own questions. Tell whoever leads the group.",
+      "gone": "This link works no longer. Ask the person who gave it to you for a new one."
+    },
+    "handTitle": "Enter somebody",
+    "handSay": "For somebody who is with you, or from a list on paper. You see what they would see.",
+    "handGo": "Enter this person",
+    "handAgree": "The others see nothing of this yet ({what}). Only the person can allow it, with their own link.",
+    "handNot": "You cannot enter anybody here.",
+    "handed": "{name} is in.",
+    "handedNobody": "The person is in.",
+    "handedSay": "This is their own link. Hand it over now: with it they open the group, see their answers and decide what the others see.",
+    "handNext": "Enter somebody else"
+  },
+  "mine": {
+    "title": "You in this group",
+    "titleOf": "{name} in this group",
+    "yes": "You allow the others to see your: {what}.",
+    "no": "The others do not see your: {what}. Whoever leads the group does.",
+    "allow": "Let the others see it",
+    "back": "Do not show it any more",
+    "name": "Your name, as the others see it",
+    "write": "Write it down",
+    "unseen": "Somebody else entered you here. Look at who sees what, and decide what the others may see.",
+    "nameless": "You allowed the others to see your name, but it is not written down yet.",
+    "look": "Look at it",
+    "leave": "Leave this group",
+    "leaveSay": "You lose access at once, and the others no longer see your name. The administrators keep your answers until they delete them.",
+    "leaveYes": "Leave",
+    "withdraw": "Take back the request",
+    "withdrawSay": "Nobody will let you in then. You can ask again later.",
+    "left": "You have left the group.",
+    "leftSay": "To come back you need a link, or you ask to be let in.",
+    "elsewhere": "You are also here in another way, for example because you help to lead. Ask whoever leads the group to take you out."
+  },
+  "lead": {
+    "sealed": "You may not read what they answered. Somebody who sees the personal data has to let them in.",
+    "notYet": "Nobody can enter yet: first write down what the group asks for.",
+    "linkWords": "To invite somebody, make a link. It shows the questions of this group first; then the person is in."
   }
 }

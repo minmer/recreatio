@@ -190,6 +190,10 @@ const knownText = (said: object): string | null => {
   /* A personal link connected with an account the operator blocked (`Seat.Blocked.cs`). */
   if (verdict === 'link-of-blocked-account') return t('core.session.blockedLink');
   if (code === 'in-bin') return t('core.session.bin.page');
+  /* 0170 — the group asks its questions first (`EntryGate.cs`), and this way in does not. */
+  if (code === 'needsEntry') return t('core.session.needsEntry');
+  if (code === 'gives') return t('core.session.gives');
+  if (code === 'oldLink') return t('core.session.oldLink');
   if (code === 'module-in-bin' && typeof binned === 'number') {
     return t('core.session.bin.module', { count: binned }) + (typeof living === 'number' && living > 0 ? ` ${t('core.session.bin.moduleToo', { count: living })}` : '');
   }

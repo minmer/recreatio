@@ -23,8 +23,9 @@ import './groupspace.css';
 
 /* 0170 — how one enters, and who sees what: loaded only by whoever opens it. */
 const EditEntry = lazy(() => import('./entry/EditEntry').then((m) => ({ default: m.EditEntry })));
-const WhoSeesPage = lazy(() => import('./entry/Overview').then((m) => ({ default: m.WhoSeesPage })));
-const ENTRY_PAGES: readonly (string | undefined)[] = ['wejscie', 'kto-widzi'];
+const WhoSeesPage = lazy(() => import('./entry/WhoSees').then((m) => ({ default: m.WhoSeesPage })));
+const HandPage = lazy(() => import('./entry/EnterPage').then((m) => ({ default: m.HandPage })));
+const ENTRY_PAGES: readonly (string | undefined)[] = ['wejscie', 'kto-widzi', 'dodaj'];
 
 export function GroupSpace({ tail, onWho }: { readonly tail: readonly string[]; readonly onWho?: (who: Who) => void }) {
   const areaId = tail[0];
@@ -56,8 +57,9 @@ function GroupEntrance({ areaId, tail, onWho, alone = false }: {
   if (page !== null && offered !== false) {
     const waiting = <div className="gs-page gs-plain"><Loading label={t('groupHome.opening')} lines={4} /></div>;
     if (offered === null) return waiting;
-    if (page === 'kto-widzi') return <Suspense fallback={waiting}><WhoSeesPage areaId={areaId} back={entrancePath(areaId)} /></Suspense>;
-    if (who !== null) return <Suspense fallback={waiting}><EditEntry areaId={areaId} who={who} back={entrancePath(areaId)} /></Suspense>;
+    if (page === 'kto-widzi') return <Suspense fallback={waiting}><WhoSeesPage caller={at.caller} back={entrancePath(areaId)} again={again} /></Suspense>;
+    if (page === 'dodaj' && who !== null) return <Suspense fallback={waiting}><HandPage areaId={areaId} who={who} back={entrancePath(areaId)} /></Suspense>;
+    if (page === 'wejscie' && who !== null) return <Suspense fallback={waiting}><EditEntry areaId={areaId} who={who} back={entrancePath(areaId)} /></Suspense>;
   }
   return <EntrancePage key={callerId(at.caller)} entrance={entrance} caller={at.caller} spot={spotOf(tail[0])} item={tail[1]} alone={alone} />;
 }

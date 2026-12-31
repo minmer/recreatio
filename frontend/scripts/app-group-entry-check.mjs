@@ -4,7 +4,8 @@
  *   1. The sentences: "only" is said only where it is true, nobody who can read is left out, and the words exist in three languages.
  *   2. The description: what is missing is named, answers go only to protected parts, and the document is what the service reads.
  *   3. The parts of a new group: in the one request, with keys only for whom each part is meant; without them the request is as before.
- *   4. On the screen (`NO_BROWSER=1`: without): the sentences and the editor in three languages at 320, 390 and 1280.
+ *   4. Entering: what is still missing, whose name is offered, what the others would see, and that a message carries no unwanted name.
+ *   5. On the screen (`NO_BROWSER=1`: without): the sentences and the editor in three languages at 320, 390 and 1280.
  *
  * Who is counted where is checked against rows in a database: `backend/Api.Tests/GroupEntryChecks.cs`.
  */
@@ -22,6 +23,9 @@ import { findBrowser, launch } from './harness/cdp.mjs';
 const workspace = await mkdtemp(join(tmpdir(), 'app-group-entry-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(join(workspace, 'entry.ts'), `
+export { fieldsOf, isMinor, missingOf, prefilled, keptAnswers, shownName, showsWholeName, REFUSALS } from '${app}groupspace/entry/enter';
+export { wordsOf } from '${app}groupspace/entry/requests';
+export { nameFor, noteUnnamed } from '${app}chat/unnamed';
 export { sentencesOf, listed, offersEntry } from '${app}groupspace/entry/model';
 export { draftOf, linesOf, missingIn, docOf, previewOf, freshExtra, isPartDoc, REFUSED } from '${app}groupspace/entry/description';
 export { partName } from '${app}groupspace/entry/parts';
@@ -196,10 +200,38 @@ try {
   assert.ok(m.isKept(`/area/${id(1)}/entry`) && !m.isKept(`/workspace/area/${id(1)}/entry`));
   ok('a part is no group in the lists; nothing is offered until people can also enter; the overview is kept for a time without network');
 
-  /* -- 4. On the screen ------------------------------------------------------------------------------------------------- */
+  /* -- 4. Entering ------------------------------------------------------------------------------------------------------- */
+  console.log('4. entering');
+  const E = [
+    { ...e(1, 'First name', 'leaders', true), identity: 'given_name' }, { ...e(2, 'Surname', 'leaders', true), identity: 'surname' }, { ...e(3, 'Birthday', 'person'), kind: 'date', identity: 'born' },
+    { ...e(4, 'Parents agree', 'person'), kind: 'consent', when: 'minor' }, { ...e(5, 'Food', 'leaders'), required: false }];
+  const day = new Date(2026, 11, 31);
+  const lacks = (a) => m.missingOf(E, a, day).map((x) => x.label);
+  const base = { [id(1)]: 'Ada', [id(2)]: 'Meadow' };
+  assert.deepEqual([lacks({}), lacks({ ...base, [id(3)]: '1990-01-01' }), lacks({ ...base, [id(3)]: '2009-01-01' }), lacks({ ...base, [id(3)]: '2008-12-31' }), lacks({ ...base, [id(3)]: '2009-01-01', [id(4)]: 'tak: yes' })],
+    [['First name', 'Surname', 'Birthday'], [], ['Parents agree'], [], []]);
+  assert.deepEqual([m.isMinor(E, {}, day), m.isMinor(E.slice(0, 2), base, day)], [null, null]);
+  assert.deepEqual([...m.fieldsOf({ entries: E }, 'MINOR').values()].map((f) => [f.isRequired, f.help]), [[true, null], [true, null], [true, null], [false, null], [false, null]]);
+  ok('what is missing is named; what only a minor has to say is asked on the last day before the 18th birthday and not on it');
+  assert.deepEqual([m.prefilled(E, 'Ada Maria Meadow'), m.prefilled(E, 'Ada'), m.prefilled(E.slice(4), 'Ada Meadow'), m.prefilled(E, null)], [{ [id(1)]: 'Ada Maria', [id(2)]: 'Meadow' }, { [id(1)]: 'Ada' }, {}, {}]);
+  assert.deepEqual(m.keptAnswers(E.slice(1), { ...base, x: 'y' }), { [id(2)]: 'Meadow' });
+  const half = E.map((x) => (x.identity === 'surname' ? { ...x, shown: false } : x));
+  assert.deepEqual([m.shownName(E, base), m.shownName(half, base), m.shownName(E.map((x) => ({ ...x, shown: false })), base)], ['Ada Meadow', 'Ada', null], 'the others see no part of the name the group does not show');
+  assert.deepEqual([m.showsWholeName(E), m.showsWholeName(half), m.showsWholeName(E.slice(2))], [true, false, false], 'the name of the account is written only where all of it may be seen');
+  const asks = m.wordsOf(half, new Map([[id(1).toUpperCase(), 'Ada'], [id(2), 'Meadow'], [id(5), 'no nuts'], [id(4), 'tak: x']]));
+  assert.deepEqual([asks.name, asks.shown, asks.answers.map((a) => a.label)], ['Ada Meadow', 'Ada', ['Parents agree', 'Food']], 'who leads reads all of it and writes down only what the others may see');
+  for (const l of ['en', 'de', 'pl']) for (const k of m.REFUSALS) assert.ok(words[l].enter.no[k], `${l} enter.no.${k}`);
+  ok('the name for the others is made only of what the group shows them; every refusal has its words');
+  m.noteUnnamed(id(1), [id(2)]);
+  assert.deepEqual([m.nameFor(id(1).toUpperCase(), id(2).toUpperCase(), 'Ada'), m.nameFor(id(1), id(3), 'Ben'), m.nameFor(id(4), id(2), 'Ada')], [null, 'Ben', 'Ada']);
+  m.noteUnnamed(id(1), undefined);
+  assert.equal(m.nameFor(id(1), id(2), 'Ada'), 'Ada');
+  ok('a message of somebody who does not show their name carries none, in this conversation only');
+
+  /* -- 5. On the screen ------------------------------------------------------------------------------------------------- */
   if (process.env.NO_BROWSER === '1') console.log('  browser part skipped');
   else {
-    console.log('4. on the screen');
+    console.log('5. on the screen');
     assert.ok(findBrowser() !== null, 'a browser is there (or NO_BROWSER=1)');
     globalThis.fetch = realFetch;
     const page = await buildPage(workspace, 'groupEntry', join(process.cwd(), 'scripts/harness/groupEntry.tsx'), {
@@ -336,6 +368,67 @@ try {
       await shot(`made-${one}-${lang}`);
     }
     ok('a new group says what it makes and who answers for the data; an older service without parts is noticed');
+    /* Entering. */
+    const send = '[data-entry-send]';
+    const answer = async (label, text) => b.eval(`(() => { const f = [...document.querySelectorAll('.ge-form label')].find((x) => x.textContent.includes(${JSON.stringify(label)})); const e = f.querySelector('input, textarea') ?? document.getElementById(f.htmlFor); e.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, ${JSON.stringify(text)}); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    for (const [width, height, lang, mode] of [[320, 640, 'de', 'light'], [390, 844, 'pl', 'dark'], [390, 844, 'en', 'light'], [1280, 860, 'en', 'light']]) {
+      await b.size(width, height, width < 700);
+      for (const one of ['ask', 'short', 'closed']) {
+        await b.open(`view=enter&case=${one}&lang=${lang}&mode=${mode}`, 60);
+        assert.ok(await has('[data-entry-form]', 30000), `entering: ${one}`);
+        await measure(`enter-${one}-${width}-${lang}`, width);
+        assert.equal(await b.eval(`document.querySelectorAll('${send}').length`), one === 'closed' ? 0 : 1);
+      }
+      await b.open(`view=who&case=mine&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-entry-mine]', 30000));
+      await measure(`who-mine-${width}-${lang}`, width);
+    }
+    await b.size(390, 844, true);
+    await b.open('view=enter&case=ask&lang=en', 60);
+    await has(send, 30000);
+    assert.equal(await b.eval("document.querySelector('[data-entry-agree] input').checked"), false, 'nobody agrees by doing nothing');
+    await press(send);
+    assert.ok(await b.until("document.querySelector('[data-entry-lacks]')?.textContent === 'Still missing: First name, Surname and Birthday.'"), 'what is missing is said');
+    assert.equal(await b.eval("window.__sent.some((s) => s.path.endsWith('/entry'))"), false, 'and nothing was sent');
+    await answer('First name', 'Ada'); await answer('Surname', 'Meadow'); await answer('Birthday', '1990-05-01');
+    await b.eval('window.__offline = true');
+    await press(send);
+    assert.ok(await b.until(`document.querySelector('[data-entry-no=offline]')?.textContent === ${JSON.stringify(words.en.offline)}`, 20000));
+    await b.eval("window.__offline = false; window.__refuse = 'changed'");
+    await press('[data-entry-agree] input');
+    await press(send);
+    assert.ok(await has('[data-entry-changed]', 20000), 'changed: read it again');
+    assert.deepEqual(await b.eval("[[...document.querySelectorAll('.ge-form input:not([type=checkbox])')].map((e) => e.value).slice(0, 2), document.querySelector('[data-entry-agree] input').checked]"), [['Ada', 'Meadow'], false], 'the answers are still there, the yes is asked anew');
+    await press('[data-entry-agree] input');
+    await press(send);
+    assert.ok(await has('[data-entry-waiting]', 20000), 'asked, and said so');
+    const posts = await b.eval("window.__sent.filter((s) => s.path.endsWith('/entry') && s.body.seat).map((s) => s.body)");
+    assert.equal(new Set(posts.map((p) => p.seat.seatId)).size, 1, 'sent again it is the same place, not a second one');
+    const last = posts.at(-1);
+    assert.deepEqual([last.version, last.stamp, last.agreed, last.values.length, last.holder, last.link, last.office], [3, 'stamp-1', true, 3, null, null, null]);
+    const bare = JSON.stringify(posts).match(/.{0,80}("Ada"|Ada Mea|Meadow|1990-05).{0,40}/);
+    assert.equal(bare?.[0] ?? null, null, 'nothing of it can be read on the way');
+    await b.open('view=enter&case=none&lang=en', 60);
+    assert.ok(await has('[data-none]', 30000), 'no description: the way of before');
+    ok('entering: missing answers, no network and a changed description lose nothing; no answer goes out readable');
+
+    await b.open('view=who&case=mine&lang=en', 60);
+    await has('[data-entry-say=yes]', 30000);
+    await press('[data-entry-say=yes]');
+    assert.ok(await has('[data-entry-say=no]', 20000), 'agreed, and it can be taken back');
+    await press('[data-entry-say=no]');
+    assert.ok(await has('[data-entry-say=yes]', 20000), 'taken back');
+    await press('[data-entry-leave]');
+    assert.ok(await has('[data-entry-leaving]'), 'asked once before leaving');
+    await press('[data-entry-leave-yes]');
+    assert.ok(await has('[data-group-entry=left]', 20000), 'left');
+    await b.open('view=who&case=elsewhere&lang=en', 60);
+    await has('[data-entry-leave]', 30000);
+    await press('[data-entry-leave]');
+    await press('[data-entry-leave-yes]');
+    assert.ok(await b.until(`document.querySelector('[data-entry-mine] .wk-error')?.textContent === ${JSON.stringify(words.en.mine.elsewhere)}`, 20000), 'why it is not possible is said');
+    ok('inside: yes, taking it back and leaving, each by the person themselves');
+
     assert.deepEqual(wrong, []);
     ok(`${seen} screens: width, one heading, places to press, no text missing`);
   }

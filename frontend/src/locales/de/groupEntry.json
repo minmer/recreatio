@@ -121,7 +121,8 @@
     "parts": "Die geschützten Teile dieser Gruppe haben sich geändert. Öffne die Seite neu.",
     "role": "Wer beitritt, bekäme eine Rolle, die nicht in diese Gruppe führt. Wähle eine andere.",
     "form": "Diese Gruppe hat noch keine Fragen. Öffne die Seite neu.",
-    "class": "Eine Klasse fragt, was sie immer gefragt hat."
+    "class": "Eine Klasse fragt, was sie immer gefragt hat.",
+    "gives": "Das Formular mit diesen Fragen vergibt auch eine Rolle oder legt kleine Gruppen für Personen an. Wer beitritt, bekommt nur, was hier steht. Schalte das zuerst im Formular aus."
   },
   "make": {
     "title": "Persönliche Angaben",
@@ -133,5 +134,64 @@
     "nobody": "Über die Fragen kann noch niemand beitreten, weil niemand für die Daten verantwortlich ist.",
     "next": "Die Gruppe kann jetzt sagen, was sie fragt. Schreib es auf, bevor du Leute einlädst:",
     "describe": "Wie man beitritt"
+  },
+  "enter": {
+    "go": "Beitreten",
+    "ask": "Um Aufnahme bitten",
+    "sending": "Einen Moment…",
+    "askLede": "Wer hier Leute aufnimmt, liest deine Antworten und entscheidet.",
+    "agree": "Die anderen dürfen von mir sehen: {what}.",
+    "agreeNo": "Du kannst auch ohne das beitreten. Dann sehen nur die Leitenden deinen Namen.",
+    "agreeBack": "Du kannst das jederzeit zurücknehmen.",
+    "lacks": "Es fehlt noch: {what}.",
+    "waiting": "Du hast gefragt. Wer hier Leute aufnimmt, entscheidet. Komm später wieder zu dieser Adresse.",
+    "waitingKeep": "Dein Rückweg liegt nur in diesem Browser. Nimm dasselbe Gerät und denselben Browser.",
+    "notYet": "Diese Gruppe kann noch niemanden aufnehmen. Sag es der Person, von der du den Link hast.",
+    "no": {
+      "changed": "Diese Gruppe hat gerade geändert, was sie fragt oder wer es sieht. Lies es noch einmal. Deine Antworten sind noch da.",
+      "closed": "Diese Gruppe nimmt im Moment niemanden auf.",
+      "missing": "Es fehlt noch eine Antwort.",
+      "enough": "Du hast schon mehrmals gefragt. Bitte sprich mit denen, die die Gruppe leiten.",
+      "full": "Hier warten schon sehr viele. Versuch es später noch einmal.",
+      "who": "Hier treten nur ganze Gruppen bei, keine einzelnen Personen.",
+      "role": "Die Gruppe hat geändert, was man hier bekommt. Öffne diese Seite noch einmal.",
+      "other": "Das führt auch in eine andere Gruppe, die eigene Fragen stellt. Sag es denen, die die Gruppe leiten.",
+      "gone": "Dieser Link gilt nicht mehr. Bitte die Person, von der du ihn hast, um einen neuen."
+    },
+    "handTitle": "Jemanden eintragen",
+    "handSay": "Für jemanden, der bei dir ist, oder von einer Liste auf Papier. Du siehst, was die Person sehen würde.",
+    "handGo": "Eintragen",
+    "handAgree": "Die anderen sehen davon noch nichts ({what}). Das kann nur die Person selbst erlauben, mit ihrem eigenen Link.",
+    "handNot": "Hier kannst du niemanden eintragen.",
+    "handed": "{name} ist dabei.",
+    "handedNobody": "Die Person ist dabei.",
+    "handedSay": "Das ist ihr eigener Link. Gib ihn jetzt weiter: Damit öffnet die Person die Gruppe, sieht ihre Antworten und entscheidet, was die anderen sehen.",
+    "handNext": "Noch jemanden eintragen"
+  },
+  "mine": {
+    "title": "Du in dieser Gruppe",
+    "titleOf": "{name} in dieser Gruppe",
+    "yes": "Du erlaubst den anderen, das zu sehen: {what}.",
+    "no": "Die anderen sehen das nicht: {what}. Wer die Gruppe leitet, sieht es.",
+    "allow": "Den anderen zeigen",
+    "back": "Nicht mehr zeigen",
+    "name": "Dein Name, wie ihn die anderen sehen",
+    "write": "Eintragen",
+    "unseen": "Jemand anderes hat dich hier eingetragen. Sieh nach, wer was sieht, und entscheide, was die anderen sehen dürfen.",
+    "nameless": "Du hast erlaubt, dass die anderen deinen Namen sehen, aber er ist noch nicht eingetragen.",
+    "look": "Ansehen",
+    "leave": "Diese Gruppe verlassen",
+    "leaveSay": "Du verlierst den Zugang sofort, und die anderen sehen deinen Namen nicht mehr. Deine Antworten bleiben bei den Verwaltern, bis sie sie löschen.",
+    "leaveYes": "Verlassen",
+    "withdraw": "Anfrage zurücknehmen",
+    "withdrawSay": "Dann lässt dich niemand herein. Du kannst später wieder fragen.",
+    "left": "Du hast die Gruppe verlassen.",
+    "leftSay": "Um zurückzukommen, brauchst du einen Link, oder du fragst, ob man dich hereinlässt.",
+    "elsewhere": "Du bist auch auf anderem Weg hier, zum Beispiel weil du beim Leiten hilfst. Bitte jemanden, der die Gruppe leitet, dich herauszunehmen."
+  },
+  "lead": {
+    "sealed": "Du darfst die Antworten nicht lesen. Jemand, der die persönlichen Daten sieht, muss sie hereinlassen.",
+    "notYet": "Noch kann niemand eintreten: Schreib zuerst auf, wonach die Gruppe fragt.",
+    "linkWords": "Um jemanden einzuladen, erstelle einen Link. Er zeigt zuerst die Fragen dieser Gruppe, dann ist die Person dabei."
   }
 }

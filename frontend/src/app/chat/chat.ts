@@ -45,6 +45,7 @@ import { call, withoutAsking, WorkspaceError } from '../core/session';
 import type { Send } from '../core/send';
 import { isRefusal } from './contactRules';
 import { t } from '../core/i18n';
+import { nameFor, noteUnnamed } from './unnamed';
 import { hiddenMarks, knownMarks, noteHidden, shownChat, shownMessages, type HiddenMarks, type RemovalMode } from './chatHidden';
 
 export type ChatKind = 'area' | 'channel' | 'group' | 'direct' | 'self' | 'seat';
@@ -137,6 +138,8 @@ export interface ChatDetail extends Omit<ChatRow, 'unread' | 'seats' | 'pendingS
    * von vorher schickt es nicht — dann gilt `certifiers` wie bisher (`moderatesIn`).
    */
   readonly moderators?: readonly string[];
+  /** 0170 — which of my persons did not agree that the others see their name (`unnamed.ts`); a service from before does not say it. */
+  readonly unnamed?: readonly string[];
 
   readonly seats: readonly ChatSeat[];
 
@@ -223,7 +226,7 @@ export async function openChatNames<T extends Pick<ChatDetail, 'seats' | 'forms'
 export const chatPath = (chatId: string): string => `/workspace/chat/${encodeURIComponent(chatId)}`;
 
 export const loadChat = async (chatId: string, from: From = 'service'): Promise<ChatDetail> =>
-  openChatNames(await callFrom<ChatDetail>(from, chatPath(chatId)));
+  openChatNames(await callFrom<ChatDetail>(from, chatPath(chatId)).then((chat) => { noteUnnamed(chatId, chat.unnamed); return chat; }));
 
 /** 2026-12-29 — who is in a conversation through a link. Only the names `opens` asks for are opened, the others stay `null`. */
 export const loadChatSeats = async (chatId: string, opens: (seat: ChatSeat) => boolean): Promise<readonly ChatSeat[]> =>
@@ -658,9 +661,9 @@ export async function sendMessage(
 ): Promise<{ messageId: string; createdAt: string; epoch: number }> {
   if (!ring.maySign(authorRoleId)) throw new WorkspaceError(t('chat.err.roleCannotSign'));
 
-  const { messageId, epoch, sealedBody, signedAt, bodyHash } = await sealMessage(keys, authorRoleId, text, name, options);
   /* §15.2 — mit der Person, die spricht: Fassung 2 (sie ist mit unterschrieben). */
   const personId = speakingPerson(ring, authorRoleId, options.personId);
+  const { messageId, epoch, sealedBody, signedAt, bodyHash } = await sealMessage(keys, authorRoleId, text, nameFor(chatId, personId ?? authorRoleId, name), options);
   const signature = await signCanonical(await ring.signKey(authorRoleId), versionValue({
     messageId, authorRoleId, bodyHash, createdAt: signedAt, personId
   }));

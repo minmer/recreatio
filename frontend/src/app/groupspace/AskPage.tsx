@@ -12,7 +12,9 @@ import { Unreachable, WorkspaceError, type Who } from '../core/session';
 import { Loading } from '../ui/Loading';
 import { loadAsk, MESSAGE_MAX, NAME_MAX, sendAsk, type Ask } from './ask';
 import type { Stranger } from './caller';
+import { useLookAgain } from './lookAgain';
 
+const EnterBox = lazy(() => import('./entry/EnterPage').then((m) => ({ default: m.EnterBox })));
 const SignIn = lazy(() => import('../shell/SignIn').then((m) => ({ default: m.SignIn })));
 const Unlock = lazy(() => import('../shell/Unlock').then((m) => ({ default: m.Unlock })));
 
@@ -20,7 +22,9 @@ export function AskPage({ areaId, stranger, onSignedIn, again, entered }: {
   readonly areaId: string; readonly stranger: Stranger; readonly onSignedIn: (who: Who) => void; readonly again: () => void; readonly entered: boolean;
 }) {
   const t = useT();
-  const { who, locked, linkToAdd, holds } = stranger;
+  const { who, locked, linkToAdd, linkThatAsks, holds } = stranger;
+  /* 0170 — a link of this browser leads into this group, through its questions. */
+  useEffect(() => { if (linkThatAsks !== null && !locked) window.location.replace(`#/dolacz/${encodeURIComponent(linkThatAsks)}`); }, [linkThatAsks, locked]);
   const [signing, setSigning] = useState(false);
 
   if (who !== null && locked) {
@@ -29,18 +33,19 @@ export function AskPage({ areaId, stranger, onSignedIn, again, entered }: {
   if (who === null && signing) {
     return <div className="gs-page gs-plain" data-group-stranger="signin"><Suspense fallback={<Loading />}><SignIn onDone={onSignedIn} /></Suspense></div>;
   }
+  if (linkThatAsks !== null) return <div className="gs-page gs-plain"><Loading label={t('groupHome.opening')} lines={3} /></div>;
   return (
     <div className="gs-page gs-plain" data-group-stranger={who === null ? 'nobody' : 'signed-in'}>
       <h1 className="wk-h1">{t('groupHome.stranger.title')}</h1>
       {who === null ? (
-        <>
+        <Suspense fallback={<Loading lines={4} />}><EnterBox areaId={areaId} who={null} link={null} onIn={again} waiting={<p className="gs-hint">{t('groupEntry.enter.waitingKeep')}</p>} below={<p className="gs-signin">{t('links.join.haveAccount')} <button type="button" className="wk-link-btn" data-group-signin="" onClick={() => setSigning(true)}>{t('common.signIn')}</button></p>} none={<>
           <p className="gs-say">{t(holds ? 'groupHome.stranger.otherLink' : 'groupHome.stranger.nobody')}</p>
           <div className="wk-actions">
             <button type="button" className="wk-btn" data-group-signin="" onClick={() => setSigning(true)}>{t('groupHome.stranger.signIn')}</button>
             {holds && <a className="wk-btn wk-btn-line" href="#/moje">{t('groupHome.title')}</a>}
           </div>
           <p className="gs-hint">{t('groupHome.stranger.afterSignIn')}</p>
-        </>
+        </>} /></Suspense>
       ) : linkToAdd !== null ? (
         <>
           <p className="gs-say">{t('groupHome.stranger.linkHere')}</p>
@@ -48,8 +53,10 @@ export function AskPage({ areaId, stranger, onSignedIn, again, entered }: {
         </>
       ) : (
         <>
-          <p className="gs-say">{t(entered ? 'groupHome.stranger.stillNot' : 'groupHome.stranger.signedIn')}</p>
-          <AskBox areaId={areaId} who={who} onIn={again} />
+          <Suspense fallback={<Loading lines={4} />}><EnterBox areaId={areaId} who={who} link={null} onIn={again} none={<>
+            <p className="gs-say">{t(entered ? 'groupHome.stranger.stillNot' : 'groupHome.stranger.signedIn')}</p>
+            <AskBox areaId={areaId} who={who} onIn={again} />
+          </>} /></Suspense>
           <p className="wk-actions"><a className="wk-btn wk-btn-line" href="#/moje">{t('groupHome.title')}</a></p>
         </>
       )}
@@ -57,27 +64,11 @@ export function AskPage({ areaId, stranger, onSignedIn, again, entered }: {
   );
 }
 
-/** Quiet: every three minutes while the tab is seen, and when somebody comes back to it, though not twice in ten seconds. */
-const LOOK_EVERY = 180_000;
-const LOOK_AGAIN = 10_000;
-
-/** While a request waits: `onAnswer` as soon as it does not any more. One small question, never the whole page. */
+/** While a request waits: `onAnswer` as soon as it does not any more. */
 function useAnswered(areaId: string, waits: boolean, onAnswer: (ask: Ask | null) => void) {
-  const say = useRef(onAnswer);
-  useEffect(() => { say.current = onAnswer; });
-  useEffect(() => {
-    if (!waits) return undefined;
-    let live = true;
-    let last = Date.now();
-    const look = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - last < LOOK_AGAIN) return;
-      last = Date.now();
-      void loadAsk(areaId).then((ask) => { if (live && ask?.mine !== 'waiting') say.current(ask); }, () => undefined);
-    };
-    const timer = window.setInterval(look, LOOK_EVERY);
-    document.addEventListener('visibilitychange', look);
-    return () => { live = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', look); };
-  }, [areaId, waits]);
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  useLookAgain(waits, () => { void loadAsk(areaId).then((ask) => { if (live.current && ask?.mine !== 'waiting') onAnswer(ask); }, () => undefined); });
 }
 
 /** Asking to be let in by name: for a stranger, and for somebody who is here only through a link and wants to write. */

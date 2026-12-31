@@ -23,7 +23,7 @@ import { forgetOnLeaving } from '../core/leaving';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
-  accessWords, aimOf, heldLinkKeys, linkState, linkStateWord, linkUrl, linkUrlOf, loadLinks, revokeLink, setLinkAim,
+  accessWords, aimOf, heldLinkKeys, linkState, linkStateWord, linkUrl, linkUrlOf, loadLinks, makeLinkAsk, revokeLink, setLinkAim,
   type HeldInfo, type LinkRow
 } from './linkAccess';
 import { forgetLink } from './linkKeep';
@@ -126,6 +126,7 @@ export function AccessLinks({ ring, areas, focusAreaId, busy, onAct }: {
                   await setLinkAim(row.invitationId, aim);
                   await look();
                 })}
+                onAsk={() => onAct(t('links.busy.aim'), async () => { await makeLinkAsk(row.invitationId); await look(); })}
                 onRevoke={(drop) => onAct(drop ? t('links.busy.revokeAll') : t('links.busy.revoke'), async () => {
                   await revokeLink(row.invitationId, drop, ring, row.roleId);
                   await look();
@@ -169,7 +170,7 @@ function useRoleNames(ring: Ring | null, ids: readonly string[]): readonly strin
   return names;
 }
 
-function LinkItem({ row, ring, busy, shown, onShow, onHide, onAim, onRevoke }: {
+function LinkItem({ row, ring, busy, shown, onShow, onHide, onAim, onAsk, onRevoke }: {
   row: LinkRow;
   ring: Ring | null;
   busy: boolean;
@@ -178,6 +179,7 @@ function LinkItem({ row, ring, busy, shown, onShow, onHide, onAim, onRevoke }: {
   onShow?: () => Promise<void>;
   onHide?: () => void;
   onAim?: (aim: string | null) => Promise<void>;
+  onAsk?: () => Promise<void>;
   onRevoke: (dropMembers: boolean) => Promise<void>;
 }) {
   const t = useT();
@@ -185,6 +187,7 @@ function LinkItem({ row, ring, busy, shown, onShow, onHide, onAim, onRevoke }: {
   const active = row.redeemed.filter((r) => r.active).length;
   const [asking, setAsking] = useState(false);
   const [aiming, setAiming] = useState(false);
+  const [sure, setSure] = useState(false);
   const roleNames = useRoleNames(ring, row.roles ?? []);
 
   return (
@@ -206,6 +209,15 @@ function LinkItem({ row, ring, busy, shown, onShow, onHide, onAim, onRevoke }: {
           <> · <button type="button" className="wk-link-btn" disabled={busy} onClick={() => setAiming(true)}>{t('links.item.changeAim')}</button></>
         )}
       </p>
+
+      {/* 0170 — a group that says what it asks for: does this link lead through it? */}
+      {row.asks === true && <p className="wk-card-muted" data-link-asks="yes">{t('links.asks.does')}</p>}
+      {row.asks === false && state === 'active' && (
+        <p className="wk-card-muted" data-link-asks="no">
+          {t(sure ? 'links.asks.sure' : 'links.asks.old')}{' '}
+          {onAsk !== undefined && <button type="button" className="wk-link-btn" disabled={busy} data-link-make-ask="" onClick={() => { if (sure) { setSure(false); void onAsk(); } else setSure(true); }}>{t('links.asks.make')}</button>}
+        </p>
+      )}
 
       {aiming && onAim !== undefined && <AimEdit row={row} busy={busy} onAim={onAim} onDone={() => setAiming(false)} />}
 
@@ -288,15 +300,19 @@ function HeldHere({ ring }: { ring: Ring | null }) {
       <p className="wk-hint">{t('links.held.lede')}</p>
       <ul className="wk-link-list">
         {held.map((h) => {
+          /* 0170 — this one leads through the questions of a group; it opens nothing by itself and works all the same. */
+          const asks = h.info === null && h.asks !== undefined;
           const owned = h.info !== null && ring !== null && ring.has(h.info.roleId);
           return (
             <li key={h.token} className="wk-link-item">
               <div className="wk-link-head">
                 <strong>{h.label ?? 'Link'}</strong>
-                <span className={h.info === null ? 'wk-tag' : 'wk-tag wk-tag-open'}>{h.info === null ? t('links.held.dead') : owned ? t('links.held.onAccount') : t('links.held.inBrowser')}</span>
+                <span className={h.info === null && !asks ? 'wk-tag' : 'wk-tag wk-tag-open'}>{h.info === null && !asks ? t('links.held.dead') : owned ? t('links.held.onAccount') : t('links.held.inBrowser')}</span>
               </div>
               {h.info !== null && <p className="wk-hint">{describeLink(h.info)} · {t('links.item.validUntil', { date: new Date(h.info.expiresAt).toLocaleDateString(t.locale) })}</p>}
+              {asks && <p className="wk-card-muted">{t('links.asks.does')}</p>}
               <div className="wk-actions">
+                {asks && <a className="wk-link-btn" href={`#/dolacz/${h.token}`}>{t('common.open')}</a>}
                 {h.info !== null && <a className="wk-link-btn" href={h.aim === null ? `#/dolacz/${h.token}` : `#/${h.aim}`}>{t('common.open')}</a>}
                 {h.info !== null && !owned && <a className="wk-link-btn" href={`#/dolacz/${h.token}`}>{t('links.held.addToAccount')}</a>}
                 <button type="button" className="wk-link-btn" onClick={() => forgetLink(h.token)}>{t('links.held.forget')}</button>

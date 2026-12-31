@@ -665,7 +665,8 @@
     "removeTextMine": "<b>{title}</b> verschwindet für dich: die bisherigen Nachrichten, Dateien und Themen. Die andere Person behält ihre Kopie — es sei denn, sie hat ihn auch gelöscht; dann ist der Chat endgültig weg.",
     "removeHintMine": "Schreibt die andere Person wieder, kommt der Chat für dich zurück — nur mit den neuen Nachrichten. Aufgaben und Termine aus Nachrichten bleiben.",
     "removeMine": "Für mich löschen",
-    "removeChanged": "Was das Löschen hier bewirkt, hat sich gerade geändert — bitte lies den Text noch einmal und bestätige."
+    "removeChanged": "Was das Löschen hier bewirkt, hat sich gerade geändert — bitte lies den Text noch einmal und bestätige.",
+    "withoutName": "Nachricht (ohne deinen Namen)"
   },
   "seat": {
     "titleGroup": "Chat: {area}",
