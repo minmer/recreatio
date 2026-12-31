@@ -18,7 +18,7 @@ import { groupRoleRows } from './groupData';
 import { namesFor } from './names';
 import { PersonName } from './PersonName';
 import { personRef } from './refs';
-import { heldIn, isWide, leadsWithout, loadRights, RIGHTS_LEVELS, setLevel, signerFor, type GroupRights, type RightsColumn, type RightsLevel, type RightsRow } from './rights';
+import { heldIn, isWide, leadsWithout, loadRights, RIGHTS_LEVELS, setLevel, signerFor, talksIn, type GroupRights, type RightsColumn, type RightsLevel, type RightsRow } from './rights';
 import { areasNow, forgetMembers, ringNow } from './sheetData';
 import { forgetWhoReads } from './whoReads';
 
@@ -63,6 +63,10 @@ export function RightsTable({ areaId, groupName, onUnavailable }: { areaId: stri
   if (table === null) return <p className="wk-side-quiet">{t('people.person.loading')}</p>;
   const { rights, lines, ring } = table;
   const nameOf = (line: Line): string => line.name ?? t(line.person ? 'people.changes.hiddenPerson' : 'people.changes.hiddenRole');
+  const levelWord = (level: RightsLevel, column: RightsColumn): string =>
+    t(level === 'read' && !talksIn(rights, column) ? 'groups.rights.level.readOnly' : `groups.rights.level.${level}`);
+  /* What a new group gives is a measure only for a group that is made like one. */
+  const note = talksIn(rights, rights.columns[0]) ? 'wide' : 'plain';
 
   const change = async (line: Line, column: RightsColumn, to: RightsLevel) => {
     const held = heldIn(line.row, column.areaId);
@@ -70,12 +74,12 @@ export function RightsTable({ areaId, groupName, onUnavailable }: { areaId: stri
     if (ring === null || issuer === null) { setFailed(t('groups.rights.refused.key')); return; }
     const mine = (id: string) => ring.has(id);
     const says = [
-      t(`groups.rights.ask.${to}`),
+      t(to === 'read' && !talksIn(rights, column) ? 'groups.rights.ask.readOnly' : `groups.rights.ask.${to}`),
       ...(held.certify && to !== 'admin' ? [t('groups.rights.ask.certify')] : []),
       ...(held.level === 'admin' && to !== 'admin' && mine(line.row.roleId) && !leadsWithout(rights.rows, column.areaId, line.row.roleId, mine) ? [t('groups.rights.ask.yours')] : [])
     ];
     const yes = await ask({
-      title: t('groups.rights.ask.title', { who: nameOf(line), where: column.part === 'group' ? groupName : place(column), level: t(`groups.rights.level.${to}`) }),
+      title: t('groups.rights.ask.title', { who: nameOf(line), where: column.part === 'group' ? groupName : place(column), level: levelWord(to, column) }),
       body: <>{says.map((s) => <p key={s}>{s}</p>)}</>, confirm: t('groups.rights.ask.yes'), danger: to === 'admin' || held.level === 'admin'
     });
     if (!yes) return;
@@ -116,7 +120,7 @@ export function RightsTable({ areaId, groupName, onUnavailable }: { areaId: stri
               <dl className="wk-rights-places">
                 {rights.columns.map((column) => {
                   const here = heldIn(line.row, column.areaId);
-                  const says = here.level === null ? t(here.certify ? 'groups.rights.level.certify' : 'groups.rights.level.none') : t(`groups.rights.level.${here.level}`);
+                  const says = here.level === null ? t(here.certify ? 'groups.rights.level.certify' : 'groups.rights.level.none') : levelWord(here.level, column);
                   return (
                     <div key={column.areaId} data-place={column.part}>
                       <dt>{place(column)}</dt>
@@ -124,7 +128,7 @@ export function RightsTable({ areaId, groupName, onUnavailable }: { areaId: stri
                         {column.mayChange && here.level !== null ? (
                           <select value={here.level} disabled={busy !== null} aria-label={t('groups.rights.choose', { who: nameOf(line), where: place(column) })}
                             onChange={(e) => void change(line, column, e.target.value as RightsLevel)}>
-                            {RIGHTS_LEVELS.map((l) => <option key={l} value={l}>{t(`groups.rights.level.${l}`)}</option>)}
+                            {RIGHTS_LEVELS.map((l) => <option key={l} value={l}>{levelWord(l, column)}</option>)}
                           </select>
                         ) : <span className={here.level === null ? 'wk-side-quiet' : undefined}>{says}</span>}
                         {here.certify && here.level !== null && <span className="wk-side-quiet">{t('groups.rights.andCertify')}</span>}
@@ -135,10 +139,10 @@ export function RightsTable({ areaId, groupName, onUnavailable }: { areaId: stri
               </dl>
               {wide && (
                 <div className="wk-rights-wide" data-wide-note="">
-                  <p>{t(held.level === 'write' ? 'groups.rights.wide.write' : 'groups.rights.wide.certify')}</p>
+                  <p>{t(`groups.rights.${note}.${held.level === 'write' ? 'write' : 'certify'}`)}</p>
                   {rights.columns[0]?.mayChange === true && held.level !== null && (
                     <button type="button" className="wk-link-btn" disabled={busy !== null} data-narrow={line.row.roleId}
-                      onClick={() => void change(line, rights.columns[0]!, 'read')}>{t('groups.rights.wide.narrow')}</button>
+                      onClick={() => void change(line, rights.columns[0]!, 'read')}>{t(`groups.rights.${note}.narrow`)}</button>
                   )}
                 </div>
               )}

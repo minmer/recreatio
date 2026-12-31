@@ -129,6 +129,7 @@
     "level": {
       "none": "nic nie widzi",
       "read": "czyta i rozmawia",
+      "readOnly": "czyta",
       "write": "także dodaje i zmienia",
       "admin": "prowadzi",
       "certify": "tylko wpuszcza"
@@ -158,9 +159,15 @@
       "certify": "W nowej grupie wpuszcza innych tylko ten, kto prowadzi.",
       "narrow": "Od teraz tylko czyta i rozmawia"
     },
+    "plain": {
+      "write": "Ta rola tu nie prowadzi, ale może dodawać i zmieniać.",
+      "certify": "Ta rola tu nie prowadzi, ale może wpuszczać innych.",
+      "narrow": "Od teraz tylko czyta"
+    },
     "ask": {
       "title": "{who}, „{where}”: „{level}”?",
       "read": "Ta rola czyta tu wszystko i bierze udział w rozmowie. Niczego innego już nie doda ani nie zmieni.",
+      "readOnly": "Ta rola czyta tu wszystko. Niczego już nie doda ani nie zmieni. To nie znaczy, że może pisać w rozmowie.",
       "write": "Ta rola czyta tu wszystko, dodaje i zmienia, na przykład terminy i materiały.",
       "admin": "Ta rola może wtedy wszystko: zmieniać grupę, wpuszczać innych, odbierać prawa, także Tobie, i usunąć grupę.",
       "certify": "Nikogo już nie wpuści.",

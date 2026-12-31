@@ -5,6 +5,9 @@
  *
  *   read    reads and talks             write   also adds and changes             admin   leads             nothing   sees nothing
  *
+ * "Reads and talks" is true only in a group that describes how one enters it: there a person writes as themselves (`Chat.Speakers.cs`). In
+ * any other group, and in a protected part, whoever came by a link reads and does not write, so the words promise reading only (`talksIn`).
+ *
  * "Lets people in" (`certify`) stands beside the level. Nothing changes by looking at the table.
  */
 
@@ -29,7 +32,12 @@ export interface RightsRow {
   readonly levels: Readonly<Record<string, readonly string[]>>;
 }
 
-export interface GroupRights { readonly areaId: string; readonly columns: readonly RightsColumn[]; readonly rows: readonly RightsRow[] }
+/** `described`: the group describes how one enters it; missing from a service that does not say so yet. */
+export interface GroupRights { readonly areaId: string; readonly described?: boolean; readonly columns: readonly RightsColumn[]; readonly rows: readonly RightsRow[] }
+
+/** May the words say that whoever reads here also talks? */
+export const talksIn = (rights: Pick<GroupRights, 'described'>, column: Pick<RightsColumn, 'part'> | undefined): boolean =>
+  rights.described === true && column?.part === 'group';
 
 export const loadRights = (areaId: string): Promise<GroupRights> => call(`/workspace/area/${encodeURIComponent(areaId)}/rights`);
 

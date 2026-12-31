@@ -11,7 +11,7 @@ import { aad, Field, newRolePair, seal, toBase64Url } from '../../src/app/core/c
 import { Ring, type SealedRole } from '../../src/app/core/keys';
 import { holdRing } from '../../src/app/core/names';
 import { knowWho } from '../../src/app/core/session';
-import { planGroup, readBlueprint } from '../../src/app/groups/groupPlan';
+import { planGroup, readBlueprint, withEntry } from '../../src/app/groups/groupPlan';
 import { buildGroup } from '../../src/app/groups/groupCreate';
 import choir from '../../src/app/groups/blueprints/choir.json';
 import { openGroupSettings } from '../../src/app/people/personStore';
@@ -46,7 +46,10 @@ async function service() {
   const ring = Ring.ofRoles([{ role: person, key }]);
   const read = readBlueprint(choir, 'built-in');
   if ('error' in read) throw new Error(read.error);
-  const built = await buildGroup(ring, person, read.blueprint, planGroup(read.blueprint, NAME, lang as 'en'), null, undefined, new Date(), true);
+  /* `parts`: made with a description; `wider`: with one, and somebody got more since; `older`: from before. */
+  const described = which === 'parts' || which === 'wider';
+  const blueprint = withEntry(read.blueprint, described);
+  const built = await buildGroup(ring, person, blueprint, planGroup(blueprint, NAME, lang as 'en'), null, undefined, new Date(), true);
   holdRing(ring);
   (window as any).__keys = { ring, graph: { personRoleId: id(499), roles: [person], edges: [] } };
   knowWho({ accountId: id(1), loginId: 'sample' } as any);
@@ -61,7 +64,7 @@ async function service() {
   at(G).set(PERSON, ['admin']);
   for (const g of built.batch.grants as any[]) at(G).set(g.roleId, [g.certificate.capability]);
   for (const p of made) { at(p.area.areaId).set(PERSON, ['admin']); for (const g of p.grants) at(p.area.areaId).set(g.roleId, [g.certificate.capability]); }
-  if (which === 'older') {
+  if (which === 'older' || which === 'wider') {
     at(G).set(roles.singers!, ['write']);
     at(G).set(DOOR, ['read', 'certify']);
     at(G).set(OTHER, ['write']);
@@ -69,7 +72,7 @@ async function service() {
   Object.assign(window, { __group: G, __me: PERSON, __roles: roles, __state: () => JSON.stringify([...state].map(([a, m]) => [a, [...m]])) });
 
   const rights = () => ({
-    areaId: G,
+    areaId: G, ...(described ? { described } : {}),
     columns: areas.map((a) => { const part = made.find((p) => p.area.areaId === a.areaId)?.part ?? 'group'; return { areaId: a.areaId, part, mayChange: part !== 'person' }; }),
     rows: [...new Set([...state.values()].flatMap((m) => [...m.keys()]))].map((roleId) => ({
       roleId, kind: roleId === PERSON || roleId === OTHER ? 'person' : 'group',
