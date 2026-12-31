@@ -176,6 +176,7 @@ public static partial class Slug
             }
 
             await tx.CommitAsync(ctx.RequestAborted);
+            PageFiles.Forget();
         }
         catch
         {

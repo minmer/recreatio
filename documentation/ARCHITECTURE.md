@@ -287,19 +287,31 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   `fileKeys: {id: key}`, and the browser asks for `/page-image/{id}?k=<key>`. A key names file, place (page or card) and reader (account,
   seat or link), covered and marked with HMAC under a secret the service makes itself (`page-files.key` in the folder of the files). It
   opens nothing by itself: each request asks `Page.OpensAsync`, the same three questions as the page, remembered for 30 seconds (each
-  remembered answer is asked afresh, never made from another remembered one). A part only for the people of an area (0133), on a public
-  page as well, gives its files keys of their own, good as long as the reader belongs to that area or leads the page.
+  remembered answer is asked afresh, never made from another remembered one). *What only parts for a group show* (0133; `Front.Narrow`) does not go
+  out with the page, public or not: the group gets it, and whoever may change the page. A public place that names it makes it public,
+  whoever leads that place; a file that stands nowhere goes out as its page does. One in such a part on a page in the bin, or blocked, goes to
+  nobody through it, and stays a file for a group (`Showing.OutOfSight`). `FrontAsync` reads for a whole page at once what stands
+  where; `ShowsToAsync` answers for one file, place and reader; `PartKeysAsync` gives the keys of all such parts of a page in one go. What
+  is remembered are only the simple answers per reader (`PageFiles.Places.cs`: the page opens, reads the area, may change the page), so many
+  parts cost hardly more than one. *Where a file stands* (0170, `app.page_file_place`): a sealed page cannot be read, so the browser tells
+  with each save which files stand in its parts, look, map, subject and menu (`pages/fileNames.ts`; `names` in the save), and those lines
+  count like the texts of an open page, also for the envelopes (`files`); a page that has not told all five is judged as a whole. And a file
+  taken out of its last part for a group is remembered for this group: `StandingAsync` before and `RememberAsync` after a change, in the
+  same transaction; whoever adds a way to change what a page shows puts them around it. Before 0170 has run both are left out. *Keys of
+  such files*: that of an account counts only with its session; that of a seat or a link (`s…`) for one to two hours, if the browser says
+  `short=1` (from `OlderUntil` on for every one); one for a document the phone app opens in another program (`o…`, `GET /page-image/{id}/outside`) for five to ten minutes.
+  Each save that can change what a page shows calls `PageFiles.Forget()` or `ForgetShown()`, so it holds at once.
   Whoever is removed gets no new keys at once, and the old addresses end within those 30 seconds (the browser's own cache keeps a file for
   5 minutes). A key ends by itself after 12 to 24 hours and is the same within 12 hours. Without a key the session decides (an account that
   opens the page; the operator, for a reported file). Everybody else: 404. The browser asks for new keys before they end, while the tab is
   looked at; what is on the screen keeps its address until it fails. A browser that does not say `keys=1` gets full addresses in the page
   instead of `page-image:<id>`, unless it may change the page. *Naming a file*: a page (parts, look, map, subject, menu, also a menu taken
   over), a module, a form or a card that newly names a file of another page with limited access is saved only by somebody for whom that page
-  opens (403 otherwise). Only what the account itself may open counts here; a seat or a link in the same browser does not. The same is asked
+  opens, and one that only parts for a group show only by somebody of this group or who may change its page (403 otherwise). Only what the account itself may open counts here; a seat or a link in the same browser does not. The same is asked
   when a page or a card opens for more people: fewer or other areas, the page for afterwards taken off its event or the event archived
   before the end, the area of a card made public. What is stored already stays. *Blocked after a report*: the files of
-  a blocked page, and those only a blocked part shows, go to nobody (451). `Sql/diagnostics/page-files.sql` (read-only) lists public
-  places whose pictures nobody there vouches for. *Versions*: the files of sealed pages need an app or website that knows `fileKeys`
+  a blocked page, and those only a blocked part shows, go to nobody (451; those of a part for a group say so only to this group, 404 to others). `Sql/diagnostics/page-files.sql` (read-only) lists public
+  places whose pictures nobody there vouches for, `part-files.sql` the files of parts for a group: who would no longer see them, which stay public, and which sealed pages have to be saved once. *Versions*: the files of sealed pages need an app or website that knows `fileKeys`
   (from 2026-12-30); an older installed app shows the text of a sealed page and leaves out its files until it is updated.
   Deleting a file that another page, a menu, a card or a module shows is refused (409, verdict `used`, with the pages) unless
   `?anyway=1`. Checks: `PageFileAccessChecks`, `app-page-files-check`.

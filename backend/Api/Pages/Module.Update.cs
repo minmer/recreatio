@@ -423,6 +423,7 @@ public static partial class Module
                 return;
             }
 
+            var stood = body.Config is null ? null : await PageFiles.StandingOfModuleAsync(connection, tx, id, ctx.RequestAborted);
             await using (var cmd = new SqlCommand("""
                 UPDATE app.module
                    SET name = @name,
@@ -499,7 +500,9 @@ public static partial class Module
                 await seal.ExecuteNonQueryAsync(ctx.RequestAborted);
             }
 
+            await PageFiles.RememberAsync(connection, tx, stood, ctx.RequestAborted);
             await tx.CommitAsync(ctx.RequestAborted);
+            PageFiles.Forget();   // the files it shows now
         }
         catch
         {
@@ -645,6 +648,7 @@ public static partial class Module
             return;
         }
 
+        var standing = await PageFiles.StandingOfModuleAsync(connection, tx, id, ctx.RequestAborted);
         await using var cmd = new SqlCommand("""
             IF @offPages = 1 DELETE FROM app.slug_part WHERE module_id = @id;
             /* 0091 — ein Rollenzugang „über dieses Formular" bleibt, nur ohne das Formular. */
@@ -672,7 +676,9 @@ public static partial class Module
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@offPages", offPages);
         await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+        await PageFiles.RememberAsync(connection, tx, standing, ctx.RequestAborted);
         await tx.CommitAsync(ctx.RequestAborted);
+        PageFiles.Forget();
 
         await ctx.Response.WriteAsJsonAsync(new { moduleId = Ids.ToText(id), removed = true });
     }

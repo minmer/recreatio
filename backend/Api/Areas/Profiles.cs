@@ -421,6 +421,7 @@ public static class Profiles
         {
             await WriteProfileAsync(connection, null, id, kind, publishArea, cardArea, cardEpoch, cardSealed, image, category,
                 slugId, afterId, item, archiveMode, admins[0].RoleId, now, ctx.RequestAborted);
+            PageFiles.Forget();
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
