@@ -40,7 +40,8 @@ export interface StoredDoc {
 export interface Past {
   readonly forms: readonly { readonly formId: string; readonly asks: boolean; readonly mayChange: boolean; readonly keeps: readonly string[] }[];
   readonly small: readonly { readonly areaId: string; readonly used: boolean }[];
-  readonly links: readonly { readonly invitationId: string; readonly label: string | null }[];
+  /** `mayAsk` `false`: it leads into several groups with questions, and a link can lead through those of one only. */
+  readonly links: readonly { readonly invitationId: string; readonly label: string | null; readonly mayAsk?: boolean }[];
 }
 
 export interface EntrySettings {

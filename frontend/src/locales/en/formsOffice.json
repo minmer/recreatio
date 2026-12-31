@@ -319,5 +319,6 @@
   "refused": {
     "givesAccess": "The person in this entry got a role or their own group through it. Only an admin of the form’s group can hide or delete it.",
     "areaBlocked": "This entry can’t be deleted yet, because the person’s own group is still in use: {reasons} Move or delete that first."
-  }
+  },
+  "stays": "The answers are deleted. The person stays in the group."
 }

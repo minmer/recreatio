@@ -260,7 +260,8 @@
     "contactRule": "Nie chcesz nowej rozmowy z tą osobą, dlatego to się nie uda. Najpierw cofnij to w swoim koncie: „Bez nowych rozmów”.",
     "needsEntry": "Ta grupa najpierw zadaje kilka pytań. Kto dołącza, wchodzi przez link albo przez wejście grupy. Jeśli nie widzisz tam pytań, zaktualizuj aplikację.",
     "gives": "Ten formularz należy do wejścia do grupy. Kto wchodzi, dostaje tylko to, co mówi tam grupa, nic z formularza.",
-    "oldLink": "Do tej roli prowadzi link, który o nic nie pyta. Najpierw go wycofaj i zrób nowy."
+    "oldLink": "Do tej roli prowadzi link, który o nic nie pyta. Najpierw go wycofaj i zrób nowy.",
+    "adminOnly": "Ta grupa najpierw zadaje kilka pytań. Bez nich może tu kogoś wpuścić tylko administrator grupy."
   },
   "json": {
     "invalid": "Nieprawidłowy JSON."

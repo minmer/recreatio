@@ -25,6 +25,8 @@ export interface OlderPlan {
   readonly leads: readonly Reader[];
   /** Persons who lead without a role this browser holds: the answers cannot be sealed for them here, so they get no part and are named. */
   readonly without: readonly string[];
+  /** The same, whose name this browser does not know. */
+  readonly nameless: number;
   /** Roles that may change something in the group. Whether they help to lead, only the group knows. */
   readonly writes: readonly (Reader & { readonly helps: boolean })[];
 }
@@ -38,11 +40,14 @@ export async function planOlder(caller: AccountCaller): Promise<OlderPlan> {
     const read = readBlueprint(doc.group.blueprint, 'device');
     if (!('error' in read)) for (const p of read.blueprint.positions) { const id = doc.group.roles[p.key]; if (id !== undefined) rights.set(low(id), p.rights); }
   }
-  const reader = async (m: Member): Promise<Reader> => ({ id: m.roleId, name: caller.me.names.get(m.roleId) ?? await ring.name(m.roleId) ?? t('groupEntry.inside.someone'), wrapPublicKey: m.wrapPublicKey, person: m.kind === 'person' });
+  const nameOf = async (m: Member): Promise<string | null> => caller.me.names.get(m.roleId) ?? await ring.name(m.roleId);
+  const reader = async (m: Member): Promise<Reader> => ({ id: m.roleId, name: await nameOf(m) ?? t('groupEntry.inside.someone'), wrapPublicKey: m.wrapPublicKey, person: m.kind === 'person' });
   const some = members.filter((m) => m.kind === 'group' || m.kind === 'person');
   const leads = await Promise.all(some.filter((m) => m.capabilities.includes('admin')).map(reader));
+  const outside = await Promise.all(some.filter((m) => m.capabilities.includes('admin') && !ring.has(m.roleId)).map(nameOf));
+  const without = outside.filter((n): n is string => n !== null && n !== '');
   return {
-    leads: leads.filter((r) => ring.has(r.id)), without: leads.filter((r) => !ring.has(r.id)).map((r) => r.name),
+    leads: leads.filter((r) => ring.has(r.id)), without, nameless: outside.length - without.length,
     writes: await Promise.all(some.filter((m) => m.kind === 'group' && m.capabilities.includes('write') && !m.capabilities.includes('admin') && ring.has(m.roleId)).map(async (m) => ({ ...await reader(m), helps: rights.get(low(m.roleId)) === 'cooperate' })))
   };
 }
@@ -53,8 +58,9 @@ export async function giveParts(caller: AccountCaller, plan: OlderPlan, helps: R
   /* In the name of a role that leads the group itself: the service takes nothing from anybody else. */
   const by = roles.find((r) => r.kind === 'person' && ring.maySign(r.id));
   if (by === undefined) throw new WorkspaceError(t('groupHome.lead.cannot'));
+  /* A role that several hold comes first: under its key the office of a form seals again what it has read. */
   const rolesOf: PartRole[] = [
-    ...plan.leads.filter((r) => low(r.id) !== low(by.id)).map((r): PartRole => ({ id: r.id, wrapPublicKey: r.wrapPublicKey, rights: 'lead' })),
+    ...[...plan.leads].sort((a, b) => Number(a.person) - Number(b.person)).filter((r) => low(r.id) !== low(by.id)).map((r): PartRole => ({ id: r.id, wrapPublicKey: r.wrapPublicKey, rights: 'lead' })),
     ...plan.writes.filter((r) => helps.has(r.id)).map((r): PartRole => ({ id: r.id, wrapPublicKey: r.wrapPublicKey, rights: 'cooperate' }))
   ];
   const parts = await buildParts(ring, by, caller.areaId, groupName, rolesOf, undefined, true);

@@ -13,7 +13,7 @@ import { checkText } from '../seats/seatCheck';
 import { mayManageLink } from '../seats/seat';
 import { PersonSteps } from '../steps/StepList';
 import { bookingTagClass, bookingTags, progressOf } from '../steps/steps';
-import { askText } from '../ui/dialogs';
+import { askText, toast } from '../ui/dialogs';
 import { type DeskRow, type EntryDesk, type Numbered, PANEL_SECTIONS, type PanelSection, STEP_CHOICES, type StepInfo, deskChanged, deskRows, formAreasOf, seatAreasOf, stepKindsOf, stepMatches } from './entryDesk';
 import { ExtensionEntry } from './ExtensionSheet';
 import { PersonAreas } from './PersonAreas';
@@ -656,7 +656,7 @@ export function EntryDeskPanel({ desk, row, ring, sections }: {
         busy={busy !== null}
         sections={sections}
         onHide={(s) => void act(s.hidden ? t('formsOffice.restoring') : t('formsOffice.hiding'), () => hideSubmission(s.registrationId, !s.hidden))}
-        onRemove={(s) => void act(t('formsOffice.deleting'), () => removeSubmission(s.registrationId))}
+        onRemove={(s) => void act(t('formsOffice.deleting'), async () => { if ((await removeSubmission(s.registrationId)).stays === true) toast(t('formsOffice.stays')); })}
         onError={setFailed}
         onChanged={async () => { await links.reload(); deskChanged(desk.formId); }}
       />

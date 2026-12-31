@@ -206,7 +206,8 @@
       "read": "Mit dem Link kannst du hier bis {date} lesen.",
       "write": "Mit dem Link kannst du hier bis {date} lesen und schreiben.",
       "admin": "Mit dem Link kannst du diese Gruppe bis {date} leiten.",
-      "mixed": "Der Link öffnet diese Gruppen bis {date}."
+      "mixed": "Der Link öffnet diese Gruppen bis {date}.",
+      "join": "Mit diesem Link kannst du bis {date} beitreten."
     },
     "level": {
       "read": "zum Lesen",

@@ -13,9 +13,10 @@ import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
 import { Part, Post, Posts } from '../../ui/trail/Trail';
 import { Away } from '../bits';
-import { accountCaller, type AccountCaller, type Caller } from '../caller';
+import { accountCaller, groupDocOf, type AccountCaller, type Caller } from '../caller';
+import { positionsOf } from '../people';
 import { beforeCount, beginNotes, clearAnswers, loadInside, partPath, partTitle, readPart, writeNote, type Inside, type Overdue, type PartPerson, type PartView } from './inside';
-import { entryFeatures, listed, offersEntry } from './model';
+import { saidDay, entryFeatures, listed, offersEntry } from './model';
 import './entry.css';
 
 /* -- On the first page of the group ---------------------------------------------------------------------------------------------- */
@@ -70,7 +71,7 @@ export function PartPage({ caller, part: key, back }: { readonly caller: Account
       if (inside === null || here === undefined) { setAt('none'); return; }
       const own = await accountCaller(here.areaId, { who: caller.who, areas: caller.areas });
       const [view, things] = await Promise.all([
-        readPart(caller, inside, key),
+        groupDocOf(caller).then((doc) => positionsOf(doc, t.lang), () => []).then((held) => readPart(caller, inside, key, held)),
         own === null ? [] : Promise.all(thingSources().map((s) => linesOf(s, here.areaId, { signal: new AbortController().signal, caller: own, whole: false }))).then((all) => all.flatMap((l) => l ?? []))
       ]);
       /* The forms of the entry itself are what this page shows already. */
@@ -140,9 +141,9 @@ function PersonLine({ p, note, busy, onNote }: { readonly p: PartPerson; readonl
     <li className="ge-one" data-part-person={p.row.registrationId}>
       <h3 className="ge-label">{p.name ?? t('groupEntry.inside.someone')}</h3>
       <p className="ge-who">
-        {p.words.length > 0 ? p.words.join(', ') : t('groupEntry.inside.noPosition')}{' · '}{t('groupEntry.inside.since', { day: fmtDate(new Date(p.row.at), { day: 'numeric', month: 'long', year: 'numeric' }) })}
+        {p.words.length > 0 ? `${p.words.join(', ')} · ` : p.row.positions.length === 0 ? `${t('groupEntry.inside.noPosition')} · ` : ''}{t('groupEntry.inside.since', { day: fmtDate(new Date(p.row.at), { day: 'numeric', month: 'long', year: 'numeric' }) })}
       </p>
-      {p.answers.length > 0 && <dl className="ge-answers">{p.answers.map((a) => <div key={a.id}><dt>{a.label}</dt><dd>{a.value}</dd></div>)}</dl>}
+      {p.answers.length > 0 && <dl className="ge-answers">{p.answers.map((a) => <div key={a.id}><dt>{a.label}</dt><dd>{saidDay(a.value, t.locale)}</dd></div>)}</dl>}
       {p.missing.length > 0 && <p className="ge-lacks" data-part-missing={p.missing.length}>{t('groupEntry.inside.missing', { what: listed(p.missing, t.locale) })}</p>}
       {note && (writing === null ? (
         <>

@@ -417,6 +417,9 @@ function entryRefusal(e: unknown): never {
   throw e;
 }
 
+/** `stays` (0170): their answers are gone, but this person is still in the described group, because they lead it or are in it another way. */
+export interface Removed { readonly registrationId: string; readonly removed: boolean; readonly stays?: boolean; readonly values: number; readonly areas?: number }
+
 /**
  * LÖSCHEN — die Antworten mit.
  *
@@ -429,8 +432,8 @@ function entryRefusal(e: unknown): never {
  */
 export const removeSubmission = (
   registrationId: string
-): Promise<{ registrationId: string; removed: boolean; values: number; areas?: number }> =>
-  call<{ registrationId: string; removed: boolean; values: number; areas?: number }>(
+): Promise<Removed> =>
+  call<Removed>(
     `/workspace/registration/${encodeURIComponent(registrationId)}/remove`, { method: 'POST' }).catch(entryRefusal);
 
 /**

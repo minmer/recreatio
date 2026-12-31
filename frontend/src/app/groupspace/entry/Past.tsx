@@ -32,7 +32,7 @@ export function OldLinks({ past, busy, act }: Acts & { readonly past: Past }) {
   const t = useT();
   const [sure, setSure] = useState<readonly string[] | null>(null);
   if (past.links.length === 0) return null;
-  const all = past.links.map((l) => l.invitationId);
+  const all = past.links.filter((l) => l.mayAsk !== false).map((l) => l.invitationId);
   return (
     <section className="ge-missing" data-entry-old-links={past.links.length}>
       <h2 className="ge-label">{t('groupEntry.past.linksTitle')}</h2>
@@ -41,11 +41,12 @@ export function OldLinks({ past, busy, act }: Acts & { readonly past: Past }) {
         {past.links.map((l) => (
           <li key={l.invitationId} className="ge-one" data-old-link={l.invitationId}>
             <p className="ge-say">{l.label === null || l.label === '' ? t('groupEntry.past.nameless') : l.label}</p>
-            <button type="button" className="wk-link-btn" disabled={busy} data-old-link-asks="" onClick={() => setSure([l.invitationId])}>{t('groupEntry.past.linkAsks')}</button>
+            {l.mayAsk === false ? <p className="ge-who" data-old-link-several="">{t('groupEntry.past.several')}</p>
+              : <button type="button" className="wk-link-btn" disabled={busy} data-old-link-asks="" onClick={() => setSure([l.invitationId])}>{t('groupEntry.past.linkAsks')}</button>}
           </li>
         ))}
       </ul>
-      {sure === null ? past.links.length > 1 && <div className="wk-actions"><button type="button" className="wk-btn wk-btn-line" disabled={busy} data-old-links-all="" onClick={() => setSure(all)}>{t('groupEntry.past.allAsk')}</button></div> : (
+      {sure === null ? all.length > 1 && <div className="wk-actions"><button type="button" className="wk-btn wk-btn-line" disabled={busy} data-old-links-all="" onClick={() => setSure(all)}>{t('groupEntry.past.allAsk')}</button></div> : (
         <div className="ge-removing">
           <p>{t('groupEntry.past.sure', { count: sure.length })}</p>
           <div className="wk-actions">

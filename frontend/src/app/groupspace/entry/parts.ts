@@ -57,7 +57,7 @@ export async function buildParts(ring: Ring, person: SealedRole, groupId: string
 
     /* Whoever enters seals the answers for this pair. Its private half: one envelope for each role that reads the part. */
     const pair = await newWrapPair();
-    const envelopes = await Promise.all([...(own ? [person] : []), ...readers]
+    const envelopes = await Promise.all([...readers, ...(own ? [person] : [])]
       .map(async (r) => ({ roleId: r.id, privateSealed: await sealIntakeKey(ring, area.areaId, r.id, pair.privateKey) })));
     const doc: PartDoc = { kind: 'part', part, of: groupId };
     out.push({

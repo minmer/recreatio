@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useT } from '../../core/i18n';
 import { whenWords } from '../bits';
 import type { AccountCaller } from '../caller';
+import { saidDay } from './model';
 import { givable, letInByEntry, putEntryAside, type EntryPeople, type EntryRequest } from './requests';
 
 export function EntryRequests({ caller, people, requests, busy, act }: {
@@ -30,7 +31,7 @@ export function EntryRequests({ caller, people, requests, busy, act }: {
           <li key={r.row.registrationId} data-entry-request={r.row.registrationId}>
             <div className="gs-request-who">
               <b>{r.name ?? t('groupHome.lead.someone')}</b> <time dateTime={r.row.at}>{whenWords(r.row.at, new Date(), t.locale)}</time>
-              {r.answers.length > 0 && <dl className="ge-answers">{r.answers.map((a, i) => <div key={i}><dt>{a.label}</dt><dd>{a.value}</dd></div>)}</dl>}
+              {r.answers.length > 0 && <dl className="ge-answers">{r.answers.map((a, i) => <div key={i}><dt>{a.label}</dt><dd>{saidDay(a.value, t.locale)}</dd></div>)}</dl>}
               {r.name !== null && <p className="gs-hint">{t('groupHome.lead.typed')}</p>}
             </div>
             <div className="wk-actions">

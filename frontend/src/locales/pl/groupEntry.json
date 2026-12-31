@@ -20,10 +20,10 @@
     "elsewhere": "Leży w innym miejscu, zapytaj administratorów, kto to widzi: {what}.",
     "ifYouAgree": "Tylko jeśli się zgodzisz.",
     "count": {
-      "one": "Teraz to jedna osoba.",
-      "few": "Teraz to {count} osoby.",
-      "many": "Teraz to {count} osób.",
-      "other": "Teraz to {count} osób."
+      "one": "Teraz może to przeczytać jedna osoba.",
+      "few": "Teraz mogą to przeczytać {count} osoby.",
+      "many": "Teraz może to przeczytać {count} osób.",
+      "other": "Teraz może to przeczytać {count} osób."
     },
     "moreInside": {
       "one": "Wśród nich jest jeszcze jedna osoba z grupy.",
@@ -51,7 +51,9 @@
       "few": "{count} osoby uczą się w klasie ze świata tej grupy. Mogą otworzyć ten świat, ale nie te odpowiedzi.",
       "many": "{count} osób uczy się w klasie ze świata tej grupy. Mogą otworzyć ten świat, ale nie te odpowiedzi.",
       "other": "{count} osoby uczy się w klasie ze świata tej grupy. Mogą otworzyć ten świat, ale nie te odpowiedzi."
-    }
+    },
+    "leadersAnyway": "Ty i wszyscy, którzy prowadzą grupę, zawsze widzicie to, co mogą widzieć inni.",
+    "leadersToo": "I zawsze to, co mogą widzieć inni."
   },
   "need": {
     "yes": "Potrzebne.",
@@ -173,7 +175,8 @@
       "who": "Dołączają tu całe grupy, a nie pojedyncze osoby.",
       "role": "Grupa zmieniła to, co się tu dostaje. Otwórz tę stronę jeszcze raz.",
       "other": "To prowadzi też do innej grupy, która zadaje własne pytania. Powiedz o tym prowadzącym.",
-      "gone": "Ten link już nie działa. Poproś osobę, od której go masz, o nowy."
+      "gone": "Ten link już nie działa. Poproś osobę, od której go masz, o nowy.",
+      "shared": "Tę osobę ma też ktoś inny albo prowadzi do niej link. Wejdź jako osoba, którą masz tylko Ty."
     },
     "handTitle": "Wpisz osobę",
     "handSay": "Dla kogoś, kto jest przy Tobie, albo z listy na papierze. Widzisz to, co zobaczyłaby ta osoba.",
@@ -183,7 +186,10 @@
     "handed": "{name}: już w grupie.",
     "handedNobody": "Osoba jest już w grupie.",
     "handedSay": "To jej własny link. Przekaż go teraz: tak ta osoba otworzy grupę, zobaczy swoje odpowiedzi i zdecyduje, co widzą inni.",
-    "handNext": "Wpisz następną osobę"
+    "handNext": "Wpisz następną osobę",
+    "inTitle": "Jesteś w grupie.",
+    "inLink": "To Twój własny link. Zachowaj go teraz, nie pokażemy go drugi raz. Otworzy grupę także na innym urządzeniu. Nie dawaj go nikomu: kto go ma, wchodzi jako Ty.",
+    "waitLink": "To Twój własny link powrotny. Zachowaj go teraz, nie pokażemy go drugi raz. Nie dawaj go nikomu."
   },
   "mine": {
     "title": "Ty w tej grupie",
@@ -212,7 +218,7 @@
     "sealed": "Nie możesz czytać odpowiedzi. Wpuścić musi ktoś, kto widzi dane osobowe.",
     "notYet": "Nikt jeszcze nie może wejść: najpierw napisz, o co grupa pyta.",
     "linkWords": "Aby kogoś zaprosić, zrób link. Najpierw pokaże pytania tej grupy, potem osoba jest w środku.",
-    "oldLinks": "Niektóre starsze linki nadal otwierają tę grupę bez jej pytań.",
+    "oldLinks": "Niektóre linki otwierają tę grupę bez jej pytań.",
     "oldLinksLook": "Zobacz je",
     "aside": "Nie teraz"
   },
@@ -308,7 +314,13 @@
     "done": "Grupa ma chronione części",
     "doneSay": "Są puste. Teraz napisz, o co grupa pyta.",
     "notYours": "Nie możesz zmienić tej grupy.",
-    "unit": "Ta grupa należy do wspólnoty, która sama wymienia swoje osoby. Chronionych części jeszcze tu nie ma."
+    "unit": "Ta grupa należy do wspólnoty, która sama wymienia swoje osoby. Chronionych części jeszcze tu nie ma.",
+    "withoutNames": {
+      "one": "Jedna osoba prowadzi grupę bez wspólnej z Tobą roli i nie dostanie tych części. Jeśli ma być inaczej, najpierw nadaj jej taką rolę.",
+      "few": "{count} osoby prowadzą grupę bez wspólnej z Tobą roli i nie dostaną tych części. Jeśli ma być inaczej, najpierw nadaj im taką rolę.",
+      "many": "{count} osób prowadzi grupę bez wspólnej z Tobą roli i nie dostanie tych części. Jeśli ma być inaczej, najpierw nadaj im taką rolę.",
+      "other": "{count} osób prowadzi grupę bez wspólnej z Tobą roli i nie dostanie tych części. Jeśli ma być inaczej, najpierw nadaj im taką rolę."
+    }
   },
   "lying": {
     "title": "Co dziś leży w grupie",
@@ -344,12 +356,12 @@
     "givesSay": "Kto dostał tak rolę, zachowuje ją. Odtąd wchodzi się, odpowiadając na pytania tutaj.",
     "end": "Przestań dawać role",
     "cannot": "Części nie da się tu wyłączyć: tym formularzem zajmuje się ktoś inny albo jego małe grupy są w użyciu.",
-    "linksTitle": "Wcześniejsze linki",
+    "linksTitle": "Linki bez pytań",
     "linksSay": {
-      "one": "{count} link jest starszy niż pytania. Kto go otworzy, widzi grupę bez odpowiadania.",
-      "few": "{count} linki są starsze niż pytania. Kto je otworzy, widzi grupę bez odpowiadania.",
-      "many": "{count} linków jest starszych niż pytania. Kto je otworzy, widzi grupę bez odpowiadania.",
-      "other": "{count} linku jest starsze niż pytania. Kto je otworzy, widzi grupę bez odpowiadania."
+      "one": "{count} link otwiera grupę bez pytań.",
+      "few": "{count} linki otwierają grupę bez pytań.",
+      "many": "{count} linków otwiera grupę bez pytań.",
+      "other": "{count} linku otwiera grupę bez pytań."
     },
     "nameless": "Link bez nazwy",
     "linkAsks": "Niech prowadzi przez pytania",
@@ -360,6 +372,7 @@
       "many": "Tego nie da się cofnąć. Kto otwiera grupę jednym z tych {count} linków, musi najpierw odpowiedzieć.",
       "other": "Tego nie da się cofnąć. Kto otwiera grupę jednym z tych {count} linków, musi najpierw odpowiedzieć."
     },
-    "yes": "Tak"
+    "yes": "Tak",
+    "several": "Otwiera kilka grup, które zadają pytania, więc nie może przez nie prowadzić. Zrób nowy link do każdej grupy i zakończ ten."
   }
 }

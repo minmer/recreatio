@@ -9,9 +9,11 @@ import { joinArea } from '../../areas/area';
 import { areaKeys, roleCard, setMemberName } from '../../chat/chat';
 import { seal, toBase64Url } from '../../core/crypto';
 import { t } from '../../core/i18n';
+import type { Ring } from '../../core/keys';
 import { call, WorkspaceError } from '../../core/session';
 import { shownAnswer, loadFields } from '../../forms/form';
 import { openIntakePrivate } from '../../forms/intake';
+import { intakeKeyOf } from '../../forms/rewrap';
 import { hideSubmission, loadRegistrations, readAcross, type IntakeKey } from '../../forms/submissions';
 import { issuerIn } from '../../links/linkAccess';
 import { isNo } from '../../orbis/store/faults';
@@ -51,6 +53,20 @@ export interface EntryRequest {
   readonly answers: readonly { readonly label: string; readonly value: string }[];
 }
 
+/**
+ * The keys of the parts this account reads. Two envelopes: the one everybody who reads the part opens, and the one of the leading role, which the
+ * office of a form lays beside an answer once it was read there. Pass the keys to `readAcross` twice, as `spare` as well: an answer with an
+ * envelope of the leading role is still open to whoever only helps to lead.
+ */
+export async function partKeys(ring: Ring, areaIds: Iterable<string>): Promise<IntakeKey[]> {
+  return (await Promise.all([...new Set(areaIds)].map(async (areaId): Promise<IntakeKey[]> => {
+    const own = await intakeKeyOf(areaId, ring);
+    if (own !== null) return [own];
+    const privateKey = await openIntakePrivate(areaId, ring).catch(() => null);
+    return privateKey === null ? [] : [{ areaId, privateKey }];
+  }))).flat();
+}
+
 /** Everybody who waits, longest first, with what they answered. */
 export async function entryRequestsOf(caller: AccountCaller, people: EntryPeople): Promise<EntryRequest[]> {
   const waiting = people.people.filter((p) => !p.letIn).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
@@ -59,13 +75,10 @@ export async function entryRequestsOf(caller: AccountCaller, people: EntryPeople
 
   const [{ registrations }, { fields }, { entries }] = await Promise.all([loadRegistrations(people.formId), loadFields(people.formId), loadDescription(people.areaId)]);
   const areaOf = new Map(fields.map((f) => [f.fieldId, f.areaId]));
-  const keys = (await Promise.all([...new Set(areaOf.values())].map(async (areaId): Promise<IntakeKey[]> => {
-    const privateKey = await openIntakePrivate(areaId, caller.me.ring).catch(() => null);
-    return privateKey === null ? [] : [{ areaId, privateKey }];
-  }))).flat();
+  const keys = await partKeys(caller.me.ring, areaOf.values());
   return Promise.all(waiting.map(async (row): Promise<EntryRequest> => {
     const sent = registrations.find((r) => r.registrationId.toLowerCase() === row.registrationId.toLowerCase());
-    const values = sent === undefined ? new Map<string, string>() : (await readAcross(sent, keys, areaOf)).values;
+    const values = sent === undefined ? new Map<string, string>() : (await readAcross(sent, keys, areaOf, keys)).values;
     return { row, ...wordsOf(entries, values) };
   }));
 }

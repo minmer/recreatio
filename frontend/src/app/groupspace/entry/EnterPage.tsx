@@ -115,6 +115,10 @@ export function EnterForm({ first, again, way, name, button, hand = false, onDon
   );
 }
 
+/** The way back of one person into this group. Its key stands behind the `#`, so no service reads it. */
+const personalLink = (areaId: string, place: EnterDone['place']): string =>
+  `${window.location.origin}${window.location.pathname}${pageLink(`moje/${areaId}`, place.link.token, place.link.key)}`;
+
 /* -- A person enters -------------------------------------------------------------------------------------------------------- */
 
 type Found = { readonly d: Entrance; readonly me: Me | null; readonly held: Awaited<ReturnType<typeof heldEntry>> };
@@ -123,11 +127,13 @@ type Found = { readonly d: Entrance; readonly me: Me | null; readonly held: Awai
  * By a link (`link`) or by asking. `onIn`: this person belongs to the group now, or did already. The names of the persons come from the
  * account; without one the browser keeps a personal link.
  */
-export function EnterBox({ areaId, who, link, onIn, none, waiting, below }: {
+export function EnterBox({ areaId, who, link, onIn, onEntered, none, waiting, below }: {
   readonly areaId: string;
   readonly who: Who | null;
   readonly link: { readonly token: string; readonly info: LinkInfo } | null;
   readonly onIn: () => void;
+  /** Without an account: entered just now, and the own link stands here until one goes on. */
+  readonly onEntered?: () => void;
   /** There is no description this browser may read, so nobody enters this way. */
   readonly none: ReactNode;
   /** While the request waits: something more to say. */
@@ -141,6 +147,8 @@ export function EnterBox({ areaId, who, link, onIn, none, waiting, below }: {
   const [pick, setPick] = useState<string | null>(null);
   const [asked, setAsked] = useState(false);
   const [failed, setFailed] = useState(false);
+  /* Without an account the personal link is the only way back from another device: shown once, right after. */
+  const [own, setOwn] = useState<{ readonly state: EnterDone['state']; readonly url: string } | null>(null);
   const inside = useRef(onIn);
   useEffect(() => { inside.current = onIn; });
 
@@ -179,6 +187,16 @@ export function EnterBox({ areaId, who, link, onIn, none, waiting, below }: {
   if (found === 'away') return <Away onAgain={() => { setFound(null); setTurn(turn + 1); }} />;
   if (found === 'none') return <>{none}</>;
   const { d, me, held } = found;
+  if (own?.state === 'in') {
+    return (
+      <div className="ge-enter" data-entry-in="">
+        <h2 className="ge-title" role="status">{t('groupEntry.enter.inTitle')}</h2>
+        <p className="gs-say">{t('groupEntry.enter.inLink')}</p>
+        <LinkShare url={own.url} title={d.name ?? undefined} opens={false} />
+        <div className="wk-actions"><button type="button" className="wk-btn" data-entry-inside="" onClick={() => inside.current()}>{t('groupHome.welcome.enter')}</button></div>
+      </div>
+    );
+  }
   if (who !== null && me === null) return <>{none}</>;
   const person = persons.find((p) => p.id === pick) ?? me?.person ?? null;
   const waits = asked || (link === null && (held !== null || d.mine.some((m) => !m.letIn && m.roleId?.toLowerCase() === person?.id.toLowerCase())));
@@ -199,11 +217,11 @@ export function EnterBox({ areaId, who, link, onIn, none, waiting, below }: {
       <div className="ge-enter" data-entry-waiting="">
         <p className="gs-note" role="status">{t('groupEntry.enter.waiting')}</p>
         {chooser}
-        {waiting}
+        {own === null ? waiting : <><p className="gs-say">{t('groupEntry.enter.waitLink')}</p><LinkShare url={own.url} title={d.name ?? undefined} opens={false} /></>}
         {mine !== null && (
           <p><button type="button" className="wk-link-btn" data-entry-withdraw="" onClick={() => {
             setFailed(false);
-            void leaveGroup(mine.self, areaId, mine.entry).then(() => { if (mine.self.kind === 'seat') forget(mine.self.token); setAsked(false); setTurn((n) => n + 1); }, () => setFailed(true));
+            void leaveGroup(mine.self, areaId, mine.entry).then(() => { if (mine.self.kind === 'seat') forget(mine.self.token); setOwn(null); setAsked(false); setTurn((n) => n + 1); }, () => setFailed(true));
           }}>{t('groupEntry.mine.withdraw')}</button></p>
         )}
         {failed && <p className="wk-error" role="alert">{t('groupEntry.failed')}</p>}
@@ -217,12 +235,13 @@ export function EnterBox({ areaId, who, link, onIn, none, waiting, below }: {
     <><EnterForm key={person?.id ?? 'nobody'} first={d} again={() => loadDescription(areaId)} way={way} name={person === null ? null : me?.names.get(person.id) ?? null}
       button={t(link === null ? 'groupEntry.enter.ask' : 'groupEntry.enter.go')}
       onDone={async (done, agreed, now) => {
-        if (done.state === 'waiting') { setAsked(true); setTurn((n) => n + 1); return; }
+        const link = who === null ? { state: done.state, url: personalLink(areaId, done.place) } : null;
+        if (done.state === 'waiting') { setOwn(link); setAsked(true); setTurn((n) => n + 1); return; }
         if (who !== null) forgetKeys();
         /* The name for the others: only after the yes, and only what the group shows. If this fails, the entrance of the group tries again. */
         const name = agreed ? shownName(now.entries, done.answers) : null;
         if (name !== null) await showName(areaId, who, person?.id ?? null, name).catch(() => undefined);
-        inside.current();
+        if (link === null) inside.current(); else { setOwn(link); onEntered?.(); }
       }}>
       {link === null && <p className="gs-say">{t('groupEntry.enter.askLede')}</p>}
       {chooser}
@@ -289,7 +308,7 @@ export function HandPage({ areaId, who, back }: { readonly areaId: string; reado
         onDone={({ place, answers }, _, d) => {
           setDone({
             name: shownName(d.entries.map((e) => ({ ...e, shown: true })), answers),
-            url: `${window.location.origin}${window.location.pathname}${pageLink(`moje/${areaId}`, place.link.token, place.link.key)}`
+            url: personalLink(areaId, place)
           });
         }}>
         {found.roles.length > 1 && (

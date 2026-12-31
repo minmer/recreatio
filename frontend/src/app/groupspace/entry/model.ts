@@ -169,7 +169,8 @@ export function sentencesOf(d: Pick<Description, 'entries' | 'parts' | 'places'>
     out.push({ key: `${key}:${text}`, text, entries, count: at === undefined ? null : total(at), notes: [...extra, ...notesOf(at, meant, text === 'sees.personMore')] });
   };
 
-  add('group', 'sees.group', d.entries.filter((e) => e.shown && e.kept !== 'group'), 'group', [{ text: 'sees.ifYouAgree' }]);
+  const shown = d.entries.filter((e) => e.shown && e.kept !== 'group');
+  add('group', 'sees.group', shown, 'group', [{ text: 'sees.ifYouAgree' }]);
   /* Not possible to publish; if the question was moved all the same, that is what is true. */
   add('group', 'sees.group', d.entries.filter((e) => e.kept === 'group'), 'group');
 
@@ -178,6 +179,10 @@ export function sentencesOf(d: Pick<Description, 'entries' | 'parts' | 'places'>
     if (part === 'person') {
       add(key, place(key)?.more === true ? 'sees.personMore' : 'sees.person', here.filter((e) => !e.shown), part);
       add(key, 'sees.personAnyway', here.filter((e) => e.shown), part);
+    } else if (part === 'leaders' && shown.length > 0 && shown.every((e) => e.kept === key)) {
+      /* The same names stood in the first sentence: here only what comes on top of them. */
+      const more = here.filter((e) => !e.shown);
+      add(key, more.length === 0 ? 'sees.leadersAnyway' : 'sees.leaders', more.length === 0 ? shown : more, part, more.length === 0 ? [] : [{ text: 'sees.leadersToo' }]);
     } else {
       add(key, part === 'leaders' ? 'sees.leaders' : 'sees.extra', here, part);
     }
@@ -188,6 +193,12 @@ export function sentencesOf(d: Pick<Description, 'entries' | 'parts' | 'places'>
 }
 
 const ORDER: Readonly<Record<PartKind, number>> = { person: 0, leaders: 1, extra: 2 };
+
+/** An answer that is a day, as one says it. Any other answer stays as it was written. */
+export function saidDay(value: string, locale: string): string {
+  const day = /^\d{4}-\d\d-\d\d$/.test(value) ? new Date(`${value}T12:00:00`) : null;
+  return day === null || Number.isNaN(day.getTime()) ? value : day.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+}
 
 /** "First name, Surname and Birthday" in the language of the reader. */
 export const listed = (words: readonly string[], locale: string): string =>

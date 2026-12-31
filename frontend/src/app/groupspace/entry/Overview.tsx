@@ -6,23 +6,20 @@
 import { ControllerClause } from '../../areas/ControllerClause';
 import { useT, type T } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
-import { listed, sentencesOf, type Asked, type Description, type Sentence } from './model';
+import { saidDay, listed, sentencesOf, type Asked, type Description, type Sentence } from './model';
 import './entry.css';
-
-const dayWords = (day: string, locale: string): string =>
-  new Date(`${day}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** "Needed." / "Needed only from whoever is under 18." / "You can leave it out." and how long. */
 function termsOf(e: Asked, t: T): string {
   const need = t(e.required ? (e.when === 'minor' ? 'groupEntry.need.minor' : 'groupEntry.need.yes') : 'groupEntry.need.no');
   if (e.until === null) return need;
-  return `${need} ${typeof e.until === 'string' ? t('groupEntry.until.day', { day: dayWords(e.until, t.locale) }) : t('groupEntry.until.after')}`;
+  return `${need} ${typeof e.until === 'string' ? t('groupEntry.until.day', { day: saidDay(e.until, t.locale) }) : t('groupEntry.until.after')}`;
 }
 
 function SentenceLine({ s }: { readonly s: Sentence }) {
   const t = useT();
   const note = (n: Sentence['notes'][number]) => t(`groupEntry.${n.text}`, n.count === undefined ? undefined : { count: n.count });
-  const asked = (n: Sentence['notes'][number]) => n.text === 'sees.ifYouAgree';
+  const asked = (n: Sentence['notes'][number]) => n.text === 'sees.ifYouAgree' || n.text === 'sees.leadersToo';
   return (
     <li className="ge-one" data-sees={s.text}>
       <p className="ge-say">{t(`groupEntry.${s.text}`, { what: listed(s.entries.map((e) => e.label), t.locale) })}</p>
@@ -31,7 +28,7 @@ function SentenceLine({ s }: { readonly s: Sentence }) {
           {[...s.notes.filter(asked).map(note), ...(s.count === null ? [] : [t('groupEntry.sees.count', { count: s.count })]), ...s.notes.filter((n) => !asked(n)).map(note)].join(' ')}
         </p>
       )}
-      <details className="gs-details ge-why">
+      {s.text !== 'sees.leadersAnyway' && <details className="gs-details ge-why">
         <summary><Icon name="next" />{t('groupEntry.why')}</summary>
         <dl>
           {s.entries.map((e) => (
@@ -42,7 +39,7 @@ function SentenceLine({ s }: { readonly s: Sentence }) {
             </div>
           ))}
         </dl>
-      </details>
+      </details>}
     </li>
   );
 }

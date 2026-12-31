@@ -10,6 +10,7 @@ import { WorkspaceError } from '../core/session';
 import type { Called } from '../roles/called';
 import { type RoleGraphData, createRole, loadRoles } from '../roles/roles';
 import { useT } from '../core/i18n';
+import { useAsksFirst } from '../groupspace/entry/onlyAdmins';
 import { Segment } from '../ui/Segment';
 import { type AreaRow, type Member, joinArea } from './area';
 import { KIND_NAME } from './areaWords';
@@ -51,6 +52,7 @@ export function AddRole({ area, ring, graph, self, members, names, busy, onAct }
   /* Nobody gives more than they have: whoever only lets people in gives reading (0170; the service says the same). */
   const levels: readonly Level[] = area.myLevel === 'admin' ? ['read', 'write', 'admin'] : area.myLevel === 'write' ? ['read', 'write'] : ['read'];
   const [level, setLevel] = useState<Level>(levels.includes('write') ? 'write' : 'read');
+  const asksFirst = useAsksFirst(open && area.myLevel !== 'admin' ? [area.areaId] : []);
   const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map());
 
   useEffect(() => {
@@ -69,6 +71,7 @@ export function AddRole({ area, ring, graph, self, members, names, busy, onAct }
 
   const blocker =
     issuer === null ? t('areas.addRole.noIssuer')
+    : asksFirst && level !== 'read' ? t('core.session.adminOnly')
     : from === 'new' && self === null ? t('areas.noPerson')
     : from === 'new' && name.trim() === '' ? t('areas.addRole.nameIt')
     : from === 'mine' && chosen === null ? t('areas.addRole.allHere')

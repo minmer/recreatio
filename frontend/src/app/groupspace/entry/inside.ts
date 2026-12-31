@@ -10,15 +10,16 @@ import { t } from '../../core/i18n';
 import { fromBase64Url } from '../../core/crypto';
 import { call, WorkspaceError } from '../../core/session';
 import { addField, loadFields } from '../../forms/form';
-import { loadPublicIntake, openIntakePrivate } from '../../forms/intake';
+import { loadPublicIntake } from '../../forms/intake';
 import { addOfficeEntry, reviseAcrossAsOffice } from '../../forms/revisions';
-import { loadRegistrations, readAcross, type IntakeKey, type Submission } from '../../forms/submissions';
+import { loadRegistrations, readAcross, type Submission } from '../../forms/submissions';
 import { createModule } from '../../modules/module';
 import { isNo } from '../../orbis/store/faults';
 import type { AccountCaller } from '../caller';
+import type { HeldPosition } from '../people';
 import { isMinor } from './enter';
 import { loadDescription, type Asked, type PartKind, type Until } from './model';
-import { wordsOf } from './requests';
+import { partKeys, wordsOf } from './requests';
 
 export interface InsidePerson {
   readonly registrationId: string; readonly seatId: string; readonly roleId: string | null; readonly letIn: boolean;
@@ -88,8 +89,12 @@ export function owed(entries: readonly Asked[], row: Pick<InsidePerson, 'missing
   return entries.filter((e) => ids.has(low(e.id))).map((e) => e.label);
 }
 
+/** What somebody is here, in the words of the group: who leads need not hold the roles of the others, and cannot read their names then. */
+export const positionWords = (ids: readonly string[], held: readonly Pick<HeldPosition, 'roleId' | 'word'>[], names: ReadonlyMap<string, string>): string[] =>
+  ids.map((id) => held.find((p) => p.roleId !== null && low(p.roleId) === low(id))?.word ?? names.get(id) ?? '').filter((w) => w !== '');
+
 /** Everybody who is in, with what this account may read of them. `key`: whose answers are listed; the name comes from wherever it lies. */
-export async function readPart(caller: AccountCaller, inside: Inside, key: string): Promise<PartView> {
+export async function readPart(caller: AccountCaller, inside: Inside, key: string, held: readonly HeldPosition[]): Promise<PartView> {
   const here = inside.parts.find((p) => p.key === key);
   if (here === undefined || inside.formId === null || inside.version === 0) return { people: [], asked: [], noteField: null };
   const { ring } = caller.me;
@@ -99,10 +104,7 @@ export async function readPart(caller: AccountCaller, inside: Inside, key: strin
     notes ? loadRegistrations(inside.notesId!) : null, notes ? loadFields(inside.notesId!) : null
   ]);
   const areaOf = new Map(fields.map((f) => [f.fieldId, f.areaId]));
-  const keys = (await Promise.all(inside.parts.map(async (p): Promise<IntakeKey[]> => {
-    const privateKey = await openIntakePrivate(p.areaId, ring).catch(() => null);
-    return privateKey === null ? [] : [{ areaId: p.areaId, privateKey }];
-  }))).flat();
+  const keys = await partKeys(ring, inside.parts.map((p) => p.areaId));
 
   const noteField = noteFields?.fields.find((f) => f.kind === 'text')?.fieldId ?? null;
   const noteOf = new Map<string, Submission>();
@@ -114,12 +116,12 @@ export async function readPart(caller: AccountCaller, inside: Inside, key: strin
 
   const people = await Promise.all(inside.people.filter((row) => row.letIn).map(async (row): Promise<PartPerson> => {
     const sent = registrations.find((r) => low(r.registrationId) === low(row.registrationId));
-    const values = sent === undefined ? new Map<string, string>() : (await readAcross(sent, keys, areaOf)).values;
+    const values = sent === undefined ? new Map<string, string>() : (await readAcross(sent, keys, areaOf, keys)).values;
     const mine = new Map([...values].map(([id, v]) => [low(id), v]));
     const noted = noteOf.get(low(row.registrationId));
-    const text = noted === undefined || noteField === null ? undefined : (await readAcross(noted, keys, new Map([[noteField, here.areaId]]))).values.get(noteField);
+    const text = noted === undefined || noteField === null ? undefined : (await readAcross(noted, keys, new Map([[noteField, here.areaId]]), keys)).values.get(noteField);
     return {
-      row, name: wordsOf(entries, values).name, missing: owed(entries, row, values), words: row.positions.map((id) => names.get(id) ?? '').filter((w) => w !== ''),
+      row, name: wordsOf(entries, values).name, missing: owed(entries, row, values), words: positionWords(row.positions, held, names),
       answers: asked.flatMap((e) => { const value = wordsOf([{ ...e, identity: 'none' }], new Map([[e.id, mine.get(low(e.id)) ?? '']])).answers[0]?.value; return value === undefined ? [] : [{ id: e.id, label: e.label, value }]; }),
       note: noted === undefined || text === undefined ? null : { registrationId: noted.registrationId, text }
     };

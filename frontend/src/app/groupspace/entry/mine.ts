@@ -6,7 +6,7 @@
 import { areaKeys, newestKey } from '../../chat/chat';
 import { fromBase64Url, open, openText, sealText, toBase64Url, unwrapKey } from '../../core/crypto';
 import { call } from '../../core/session';
-import { valueAad } from '../../forms/form';
+import { shownAnswer, valueAad } from '../../forms/form';
 import { seatAad } from '../../seats/seat';
 import type { Caller } from '../caller';
 import { at, NAMES, post, sealedValues, shownName, writeName, type Answers, type Self } from './enter';
@@ -68,7 +68,7 @@ export function toShow(entries: readonly Asked[], entry: Pick<MyEntry, 'mayShow'
   const may = entries.filter((e) => e.shown && entry.mayShow.includes(e.id) && !entry.cleared.includes(e.id) && (values.get(e.id) ?? '').trim() !== '');
   return {
     name: shownName(may, Object.fromEntries(values)),
-    shown: may.filter((e) => !NAMES.includes(e.identity)).map((e) => ({ id: e.id, label: e.label, value: values.get(e.id)!.trim() }))
+    shown: may.filter((e) => !NAMES.includes(e.identity)).flatMap((e) => { const value = shownAnswer(e.kind, values.get(e.id)!.trim()); return value === '' ? [] : [{ id: e.id, label: e.label, value }]; })
   };
 }
 
