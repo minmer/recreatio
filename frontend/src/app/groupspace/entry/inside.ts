@@ -24,6 +24,8 @@ import { partKeys, wordsOf } from './requests';
 export interface InsidePerson {
   readonly registrationId: string; readonly seatId: string; readonly roleId: string | null; readonly letIn: boolean;
   readonly at: string; readonly byOffice: boolean; readonly askedVersion: number; readonly agreed: boolean;
+  /** A whole group: whoever leads it came in with this entry. */
+  readonly group?: boolean;
   /** The roles of the description this person has. Empty: they belong to the group without a position. */
   readonly positions: readonly string[];
   /** Needed from everybody and not answered. */

@@ -199,7 +199,8 @@ async function service() {
         return say({
           areaId: G, version: 3, formId: id(60), notesId: null, before: { persons: [id(503)], places: 1 },
           parts: parts.map((p) => ({ areaId: p.area.areaId, part: p.part, key: p.part, leads: true })),
-          people: [{ ...one, registrationId: id(700), seatId: id(701), at: '2026-12-20T10:00:00Z' }, { ...one, registrationId: id(710), seatId: id(711), roleId: null, byOffice: true, at: '2026-12-21T10:00:00Z', missing: [id(2), id(4)] }],
+          people: [{ ...one, registrationId: id(700), seatId: id(701), at: '2026-12-20T10:00:00Z' }, { ...one, registrationId: id(710), seatId: id(711), roleId: null, byOffice: true, at: '2026-12-21T10:00:00Z', missing: [id(2), id(4)] },
+            { ...one, registrationId: id(720), seatId: id(721), roleId: id(504), group: true, at: '2026-12-22T10:00:00Z' }],
           overdue: [{ fieldId: id(4), label: entries[3]!.label, count: 2, until: '2026-12-01' }]
         });
       }

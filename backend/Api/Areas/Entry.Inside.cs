@@ -305,12 +305,7 @@ public static partial class Entry
             SELECT o.id, @field, @now FROM #of o WHERE NOT EXISTS (SELECT 1 FROM app.group_cleared c WHERE c.registration_id = o.id AND c.field_id = @field);
             DELETE v FROM app.value_check v JOIN #of o ON o.id = v.registration_id WHERE v.field_id = @field;
             DELETE v FROM app.registration_value v JOIN #of o ON o.id = v.registration_id WHERE v.field_id = @field;
-            {(docs.Any(d => d.Entries.Any(e => e.Id == field && e.Shown)) ? $"""
-            {(NameParts.Contains(entry.Identity) ? """
-            DELETE n FROM app.area_member_name n JOIN app.group_person e ON e.area_id = n.area_id AND e.role_id = n.role_id JOIN #of o ON o.id = e.registration_id WHERE e.ended_at IS NULL;
-            UPDATE e SET name_sealed = NULL, shown_sealed = NULL, shown_epoch = NULL FROM app.group_person e JOIN #of o ON o.id = e.registration_id;
-            """ : "UPDATE e SET shown_sealed = NULL, shown_epoch = CASE WHEN name_sealed IS NULL THEN NULL ELSE shown_epoch END FROM app.group_person e JOIN #of o ON o.id = e.registration_id;")}
-            """ : "")}
+            {(docs.Any(d => d.Entries.Any(e => e.Id == field && e.Shown)) ? HideSql([entry], "e.registration_id IN (SELECT id FROM #of)") : "")}
             SELECT COUNT(*) FROM #of;
             DROP TABLE #of;
             """, connection, tx);
@@ -320,6 +315,23 @@ public static partial class Entry
         var count = (int)(await cmd.ExecuteScalarAsync(ct))!;
         await tx.CommitAsync(ct);
         return (null, count);
+    }
+
+    /// <summary>
+    /// What the others see of these entries goes. The name goes only with an answer it is made of: of a person their own names, of a whole group
+    /// the name of the group. What a member sent for their group (`through_id`) never gave a name, so the one they have here themselves stays.
+    /// </summary>
+    private static string HideSql(IReadOnlyCollection<DocEntry> gone, string which)
+    {
+        var (person, group) = (gone.Any(e => e.About is null && NameParts.Contains(e.Identity)), gone.Any(e => e.About == AboutName));
+        var named = person && group ? "e.through_id IS NULL" : person ? "e.through_id IS NULL AND e.group_id IS NULL" : group ? "e.group_id IS NOT NULL" : null;
+        return (named is null ? "" : $"""
+            DELETE n FROM app.area_member_name n JOIN app.group_person e ON e.area_id = n.area_id AND e.role_id = n.role_id WHERE {which} AND e.ended_at IS NULL AND {named};
+            UPDATE e SET name_sealed = NULL FROM app.group_person e WHERE {which} AND {named};
+            """) + $"""
+
+            UPDATE e SET shown_sealed = NULL, shown_epoch = CASE WHEN name_sealed IS NULL THEN NULL ELSE shown_epoch END FROM app.group_person e WHERE {which};
+            """;
     }
 
     /// <summary>

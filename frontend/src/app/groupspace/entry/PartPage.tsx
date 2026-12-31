@@ -141,7 +141,7 @@ function PersonLine({ p, note, busy, onNote }: { readonly p: PartPerson; readonl
     <li className="ge-one" data-part-person={p.row.registrationId}>
       <h3 className="ge-label">{p.name ?? t('groupEntry.inside.someone')}</h3>
       <p className="ge-who">
-        {p.words.length > 0 ? `${p.words.join(', ')} · ` : p.row.positions.length === 0 ? `${t('groupEntry.inside.noPosition')} · ` : ''}{t('groupEntry.inside.since', { day: fmtDate(new Date(p.row.at), { day: 'numeric', month: 'long', year: 'numeric' }) })}
+        {p.row.group === true && `${t('groupEntry.inside.whole')} · `}{p.words.length > 0 ? `${p.words.join(', ')} · ` : p.row.positions.length === 0 ? `${t('groupEntry.inside.noPosition')} · ` : ''}{t('groupEntry.inside.since', { day: fmtDate(new Date(p.row.at), { day: 'numeric', month: 'long', year: 'numeric' }) })}
       </p>
       {p.answers.length > 0 && <dl className="ge-answers">{p.answers.map((a) => <div key={a.id}><dt>{a.label}</dt><dd>{saidDay(a.value, t.locale)}</dd></div>)}</dl>}
       {p.missing.length > 0 && <p className="ge-lacks" data-part-missing={p.missing.length}>{t('groupEntry.inside.missing', { what: listed(p.missing, t.locale) })}</p>}

@@ -285,6 +285,7 @@
     "nobody": "Nikt jeszcze nie wszedł.",
     "someone": "Osoba, której imienia nie możesz przeczytać",
     "noPosition": "należy, bez roli",
+    "whole": "cała grupa",
     "since": "od {day}",
     "before": {
       "one": "{count} osoba była tu przed pytaniami. Nie ma od niej odpowiedzi.",

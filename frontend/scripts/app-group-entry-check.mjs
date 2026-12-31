@@ -566,6 +566,7 @@ try {
       assert.ok(await has('[data-part-person]', 60000), 'the part of the leaders');
       const text = await measure(`part-leaders-${width}-${lang}`, width);
       assert.ok(text.includes('Ada Meadow') && !text.includes('1990'), 'the name is there, an answer of the other part is not');
+      assert.ok(text.includes({ en: 'a whole group', de: 'eine ganze Gruppe', pl: 'cała grupa' }[lang]), 'a whole group in the list is called one');
       await b.open(`view=part&case=person&lang=${lang}&mode=${mode}`, 60);
       assert.ok(await has('[data-overdue-ask]', 60000), 'what is not needed any more');
       await press('[data-overdue-ask]');

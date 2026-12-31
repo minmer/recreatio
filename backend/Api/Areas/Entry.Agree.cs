@@ -325,13 +325,7 @@ public static partial class Entry
     {
         var gone = before.Entries.Where(e => e.Shown && after.Entries.All(a => a.Id != e.Id || !a.Shown)).ToList();
         if (gone.Count == 0) return;
-        var name = gone.Any(e => NameParts.Contains(e.Identity));
-        await using var cmd = new SqlCommand(name
-            ? """
-                DELETE n FROM app.area_member_name n JOIN app.group_person e ON e.area_id = n.area_id AND e.role_id = n.role_id WHERE e.area_id = @group AND e.ended_at IS NULL;
-                UPDATE app.group_person SET name_sealed = NULL, shown_sealed = NULL, shown_epoch = NULL WHERE area_id = @group;
-                """
-            : "UPDATE app.group_person SET shown_sealed = NULL, shown_epoch = CASE WHEN name_sealed IS NULL THEN NULL ELSE shown_epoch END WHERE area_id = @group;", connection, tx);
+        await using var cmd = new SqlCommand(HideSql(gone, "e.area_id = @group"), connection, tx);
         cmd.Parameters.AddWithValue("@group", group);
         await cmd.ExecuteNonQueryAsync(ct);
     }

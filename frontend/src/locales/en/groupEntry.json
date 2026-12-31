@@ -271,6 +271,7 @@
     "nobody": "Nobody has entered yet.",
     "someone": "A person whose name you cannot read",
     "noPosition": "belongs, without a role",
+    "whole": "a whole group",
     "since": "since {day}",
     "before": {
       "one": "{count} person was here before the questions. There are no answers from them.",

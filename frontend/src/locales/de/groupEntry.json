@@ -271,6 +271,7 @@
     "nobody": "Noch ist niemand eingetreten.",
     "someone": "Eine Person, deren Namen du nicht lesen kannst",
     "noPosition": "gehört dazu, ohne Rolle",
+    "whole": "eine ganze Gruppe",
     "since": "seit {day}",
     "before": {
       "one": "{count} Person war schon vor den Fragen da. Von ihr gibt es keine Antworten.",

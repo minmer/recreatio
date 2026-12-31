@@ -27,6 +27,7 @@ internal static partial class GroupEnterChecks
             await GroupPagesAsync();
             await SentByMembersAsync();
             await GroupOverAsync();
+            await HiddenLaterAsync();
             await OlderWaysAsync();
         }
 
@@ -667,6 +668,41 @@ internal static partial class GroupEnterChecks
             }
             await AreaPurge.AreasAsync(c, tx, DateTimeOffset.UtcNow, new AreaPurge.Leftovers(), default);
             await tx.CommitAsync();
+        }
+
+        /// <summary>A newer description shows less: the name of a person and the name of a group are two things, and a member who sends has given none here.</summary>
+        private async Task HiddenLaterAsync()
+        {
+            var (l, s) = (await LargeAsync(), await SmallAsync());
+            var link = await LinkAsync(l.W, l.W.Member, asks: true);
+            var single = await ActorAsync("single");
+            if ((await EnterAsync(l.W, single, link)) is { Status: not 200 } no) throw new InvalidOperationException($"setup: a person in the large group: {no}");
+            var entry = await GoesInAsync(l, s);
+            if ((await SendsAsync(l, s, entry, s.One)).Status != 200) throw new InvalidOperationException("setup: a member sends");
+            async Task NamesAsync()
+            {
+                foreach (var role in new[] { single.Person.Id, s.W.Admins.Id, s.One.Person.Id })
+                    await ExecAsync("DELETE FROM app.area_member_name WHERE area_id = @g AND role_id = @r; INSERT INTO app.area_member_name (area_id, role_id, name_sealed, epoch, set_by_role_id, updated_at) VALUES (@g, @r, @b, 1, @r, @now);",
+                        ("@g", l.W.Group), ("@r", role), ("@b", Blob), ("@now", now));
+            }
+            async Task<string> LeftAsync()
+            {
+                var left = "";
+                foreach (var (word, role) in new[] { ("person ", single.Person.Id), ("group ", s.W.Admins.Id), ("member ", s.One.Person.Id) })
+                    if (await CountAsync("SELECT COUNT(*) FROM app.area_member_name WHERE area_id = @g AND role_id = @r;", ("@g", l.W.Group), ("@r", role)) == 1) left += word;
+                return left;
+            }
+            Dictionary<string, object?> Hidden(Dictionary<string, object?> e, Guid id) { if ((string?)e["id"] == T(id)) e["shown"] = false; return e; }
+
+            await NamesAsync();
+            var one = await PublishGroupsAsync(l, "both", [l.W.Name, l.W.Food], change: e => Hidden(e, l.W.Name));
+            var left = await LeftAsync();
+            check(one.Error is null && left == "group member ", $"groups: hidden later: the name of a person goes, the name of the group and of a member who only sent stay ({one.Error}, {left})");
+            if ((await PublishGroupsAsync(l, "both", [l.W.Name, l.W.Food])).Error is { } wrong) throw new InvalidOperationException(wrong);
+            await NamesAsync();
+            var two = await PublishGroupsAsync(l, "both", [l.W.Name, l.W.Food], change: e => Hidden(e, l.GroupName));
+            left = await LeftAsync();
+            check(two.Error is null && left == "person member ", $"groups: hidden later: the name of the group goes, that of a person stays ({two.Error}, {left})");
         }
 
         /* -- 5. What was there before ----------------------------------------------------------------------------------------- */
