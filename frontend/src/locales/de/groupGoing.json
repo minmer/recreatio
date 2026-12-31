@@ -1,0 +1,152 @@
+{
+  "nothing": "Über die Mitglieder deiner Gruppe wird nichts gefragt. Nichts über sie wird weitergegeben.",
+  "sees": {
+    "group": "Die anderen in „{group}“ sehen: {what}.",
+    "person": "Nur du und die Administratoren von „{group}“ sehen: {what}.",
+    "personMore": "Du, die Administratoren von „{group}“ und noch andere sehen: {what}.",
+    "personAnyway": "Die Administratoren von „{group}“ sehen auf jeden Fall: {what}.",
+    "leaders": "Du und alle, die „{group}“ leiten, sehen: {what}.",
+    "extra": "Du und einige aus „{group}“ sehen: {what}.",
+    "elsewhere": "Liegt an einem anderen Ort, frag die Administratoren von „{group}“, wer es sieht: {what}."
+  },
+  "sides": {
+    "group": "Was sie über eine ganze Gruppe fragt",
+    "members": "Was sie jedes Mitglied einer solchen Gruppe fragt",
+    "themselves": "Jedes Mitglied entscheidet selbst, am Eingang der eigenen Gruppe. Hier erfährt man nicht, wer noch nicht geantwortet hat oder wie viele Mitglieder es sind.",
+    "nothing": "Diese Gruppe fragt nichts über die Mitglieder einer Gruppe, die kommt. Nichts über sie wird weitergegeben."
+  },
+  "enter": {
+    "who": "Wer tritt bei?",
+    "as": {
+      "me": "Nur ich",
+      "group": "Eine ganze Gruppe, die ich leite"
+    },
+    "which": "Welche Gruppe?",
+    "signIn": "Hier treten nur ganze Gruppen bei. Wer eine Gruppe leitet, meldet sich zuerst an und bringt sie dann mit.",
+    "noGroup": "Hier treten nur ganze Gruppen bei, und du leitest keine. Bitte jemanden, der deine Gruppe leitet, diese Seite zu öffnen.",
+    "youAreIn": "Du bist schon in dieser Gruppe.",
+    "open": "Diese Gruppe öffnen",
+    "along": "Wer mit ihr hereinkommt",
+    "alongLeaders": {
+      "one": "Alle, die „{group}“ leiten. Das ist jetzt eine Person. Wer sie später leitet, kommt auch herein.",
+      "other": "Alle, die „{group}“ leiten. Das sind jetzt {count} Personen. Wer sie später leitet, kommt auch herein."
+    },
+    "alongYou": "Vorerst nur du. Deine Gruppe „{group}“ bekommt eine Rolle für alle, die sie leiten. Wer diese Rolle später bekommt, kommt auch herein.",
+    "notMembers": "Die Mitglieder kommen nicht herein, und niemand hier erfährt, wer sie sind oder wie viele.",
+    "aboutGroup": "Was über deine Gruppe gefragt wird",
+    "aboutMembers": "Was danach jedes Mitglied gefragt wird",
+    "themselves": "Deine Mitglieder lesen das am Eingang eurer Gruppe. Jedes schickt es selbst, oder nicht. Du kannst es nicht für sie tun.",
+    "agree": "Die anderen hier dürfen sehen: {what}.",
+    "go": "Mit „{group}“ beitreten",
+    "roleName": "Leitung von {group}",
+    "isIn": "„{group}“ ist dabei.",
+    "nowMembers": "Jetzt werden die Mitglieder gefragt: am Eingang von „{group}“. Sag ihnen, dass sie dort nachsehen.",
+    "toOurs": "Sehen, wer geantwortet hat",
+    "waiting": "Du hast für „{group}“ gefragt. Wer hier Leute aufnimmt, entscheidet. Bis dahin erfahren deine Mitglieder nichts."
+  },
+  "mine": {
+    "title": "Deine Gruppe in dieser Gruppe",
+    "name": "Der Name deiner Gruppe, wie ihn die anderen sehen",
+    "yes": "Die anderen dürfen sehen: {what}.",
+    "no": "Die anderen sehen das nicht: {what}. Wer diese Gruppe leitet, sieht es."
+  },
+  "leave": {
+    "go": "Mit der ganzen Gruppe gehen",
+    "say": "Alle, die deine Gruppe leiten, verlieren den Zugang sofort. Was deine Mitglieder geschickt haben, wird dort als zurückgenommen markiert, und sie erfahren, dass die Gruppe gegangen ist. Die Administratoren dort behalten die Antworten, bis sie sie löschen.",
+    "yes": "Mit der ganzen Gruppe gehen"
+  },
+  "member": {
+    "goes": "Deine Gruppe geht zu „{group}“.",
+    "asksYou": "„{group}“ fragt dich nach: {what}.",
+    "nothingYet": "Über dich ist noch nichts dorthin gegangen. Du entscheidest.",
+    "look": "Ansehen und entscheiden",
+    "goesTo": {
+      "one": "Deine Gruppe geht zu: {groups}.",
+      "other": "Deine Gruppe geht zu diesen Gruppen: {groups}."
+    },
+    "more": "Mehr dazu",
+    "who": "Für wen?",
+    "title": "Wonach „{group}“ dich fragt, und wer es sieht",
+    "onlyYou": "Nichts geht zu „{group}“, wenn du es nicht hier schickst. Du kannst auch nichts schicken.",
+    "send": "An „{group}“ schicken",
+    "sendNothing": "Nichts schicken",
+    "sendAgain": "Berichtigt noch einmal schicken",
+    "sendAfter": "Doch etwas schicken",
+    "takeBack": "Zurücknehmen, was ich geschickt habe",
+    "leaders": "Wer deine Gruppe leitet, sieht, dass du geantwortet hast, nicht was.",
+    "said": {
+      "sent": "Du hast deine Antworten am {day} an „{group}“ geschickt.",
+      "nothing": "Du hast am {day} gesagt, dass du „{group}“ nichts schickst.",
+      "gone": "Du hast deine Antworten am {day} geschickt. „{group}“ hat sie weggelegt."
+    },
+    "again": "„{group}“ fragt jetzt etwas Neues. Bitte sieh es dir noch einmal an.",
+    "introduce": "Sag zuerst, wer du bist. Deine eigene Gruppe sieht diesen Namen, „{group}“ nicht.",
+    "introduceGo": "Das bin ich",
+    "notYou": "Hier kann nur jemand antworten, der zu dieser Gruppe gehört."
+  },
+  "lead": {
+    "who": "Wohin diese Gruppe geht, und wer noch nicht geantwortet hat",
+    "typed": "Diese Gruppe möchte herein. Den Namen hat eingetippt, wer sie bringt. Mit ihr kommen alle, die sie leiten, nicht die Mitglieder.",
+    "answered": {
+      "one": "Eine Person von {all} hat geantwortet.",
+      "other": "{count} von {all} haben geantwortet."
+    },
+    "silent": "Noch nicht: {names}.",
+    "silentUnnamed": {
+      "one": "Und eine Person, die hier keinen Namen hat.",
+      "other": "Und {count} Personen, die hier keinen Namen haben."
+    },
+    "notWhat": "Du siehst, wer noch nicht geantwortet hat, nicht, was die anderen gesagt haben. Du kannst für niemanden antworten. Erinnere sie, wenn es wichtig ist.",
+    "notMine": "Jemand anderes hat die Gruppe mit einer anderen Rolle gebracht. Nur wer diese Rolle hat, kann sie hier herausnehmen."
+  },
+  "ended": {
+    "say": "„{group}“: Deine Gruppe ist seit dem {day} nicht mehr dort.",
+    "sent": "Was du geschickt hast, ist dort als zurückgenommen markiert."
+  },
+  "page": {
+    "title": "Mit anderen Gruppen",
+    "none": "Diese Gruppe geht zu keiner anderen Gruppe.",
+    "noneLead": "Diese Gruppe geht zu keiner anderen Gruppe, und keine Gruppe ist hierher gekommen. Um irgendwohin zu gehen, öffne den Link oder die Adresse der anderen Gruppe.",
+    "goes": "Diese Gruppe geht zu „{group}“",
+    "since": "Seit dem {day}."
+  },
+  "here": {
+    "title": "Gruppen in dieser Gruppe",
+    "sealed": "Du darfst nicht lesen, was sie geantwortet haben.",
+    "nameless": "Eine Gruppe",
+    "noneSent": "Noch kein Mitglied hat etwas geschickt.",
+    "sent": {
+      "one": "Ein Mitglied hat etwas geschickt:",
+      "other": "{count} Mitglieder haben etwas geschickt:"
+    },
+    "notTold": "Du erfährst nicht, wie viele Mitglieder eine Gruppe hat oder wer nicht geantwortet hat.",
+    "left": "„{group}“ ist seit dem {day} nicht mehr hier. Was die Mitglieder geschickt haben, ist als zurückgenommen markiert.",
+    "out": "Diese Gruppe herausnehmen",
+    "outSay": "Alle, die sie leiten, verlieren den Zugang sofort. Was die Mitglieder geschickt haben, wird als zurückgenommen markiert, und sie erfahren, dass die Gruppe nicht mehr hier ist.",
+    "outYes": "Herausnehmen"
+  },
+  "edit": {
+    "who": "Wer tritt bei?",
+    "coming": {
+      "persons": "Einzelne Personen",
+      "groups": "Ganze Gruppen",
+      "both": "Einzelne Personen und ganze Gruppen"
+    },
+    "whoSay": "Mit einer ganzen Gruppe kommen nur die herein, die sie leiten. Du kannst etwas über die Gruppe fragen und etwas von jedem Mitglied. Die Mitglieder entscheiden dann selbst.",
+    "nameFirst": "Eine Gruppe muss sagen, wie sie heisst.",
+    "askName": "Nach dem Namen der Gruppe fragen",
+    "nameQuestion": "Name der Gruppe",
+    "namePurpose": "Damit wir wissen, welche Gruppe es ist.",
+    "about": "Um wen geht es?",
+    "aboutWhom": {
+      "person": "um eine Person",
+      "name": "um die Gruppe: ihr Name",
+      "lead": "um die Gruppe: wer sie leitet",
+      "group": "um die Gruppe: etwas anderes"
+    },
+    "memberToo": "Auch jedes Mitglied einer Gruppe, die kommt, wird das gefragt.",
+    "memberOnly": "Jedes Mitglied einer Gruppe, die kommt, wird das gefragt. Die anderen in der Gruppe sehen es nicht.",
+    "shownGroup": "Die anderen in der Gruppe dürfen es sehen, wenn zustimmt, wer jene Gruppe leitet.",
+    "noMembers": "Du fragst nichts über die Mitglieder einer Gruppe, die kommt. Genau das erfahren sie und alle, die sie leiten."
+  }
+}

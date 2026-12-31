@@ -103,7 +103,11 @@
     "closed": "Eine Frage, die du nicht lesen kannst.",
     "long": "Eine kürzere Frage statt „{what}…“.",
     "place": "„{what}“: wer die Antwort sieht.",
-    "purpose": "„{what}“: wofür es ist."
+    "purpose": "„{what}“: wofür es ist.",
+    "groupName": "Eine Frage nach dem Namen der Gruppe, die kommt.",
+    "groupNameOnce": "Nur eine Frage nach dem Namen der Gruppe.",
+    "groupNameForm": "„{what}“: Der Name der Gruppe muss eine Zeile sein und wird gebraucht.",
+    "aboutPersons": "Bei „{what}“ geht es um eine Gruppe, aber es treten nur einzelne Personen bei."
   },
   "closed": {
     "class": "Eine Klasse fragt, was sie immer gefragt hat. Hier gibt es nichts einzustellen.",
@@ -121,7 +125,8 @@
     "role": "Wer beitritt, bekäme eine Rolle, die nicht in diese Gruppe führt. Wähle eine andere.",
     "form": "Diese Gruppe hat noch keine Fragen. Öffne die Seite neu.",
     "class": "Eine Klasse fragt, was sie immer gefragt hat.",
-    "gives": "Das Formular mit diesen Fragen vergibt auch eine Rolle oder legt kleine Gruppen für Personen an. Wer beitritt, bekommt nur, was hier steht. Schalte das zuerst im Formular aus."
+    "gives": "Das Formular mit diesen Fragen vergibt auch eine Rolle oder legt kleine Gruppen für Personen an. Wer beitritt, bekommt nur, was hier steht. Schalte das zuerst im Formular aus.",
+    "about": "Die Fragen über eine Gruppe passen nicht dazu, wer beitritt. Sieh sie dir noch einmal an."
   },
   "make": {
     "title": "Persönliche Angaben",
@@ -155,7 +160,13 @@
       "who": "Hier treten nur ganze Gruppen bei, keine einzelnen Personen.",
       "role": "Die Gruppe hat geändert, was man hier bekommt. Öffne diese Seite noch einmal.",
       "other": "Das führt auch in eine andere Gruppe, die eigene Fragen stellt. Sag es denen, die die Gruppe leiten.",
-      "gone": "Dieser Link gilt nicht mehr. Bitte die Person, von der du ihn hast, um einen neuen."
+      "gone": "Dieser Link gilt nicht mehr. Bitte die Person, von der du ihn hast, um einen neuen.",
+      "leads": "Eine Gruppe kann nur mitbringen, wer sie leitet. Öffne diese Seite noch einmal.",
+      "itself": "Eine Gruppe kann sich nicht selbst beitreten.",
+      "class": "Eine Klasse tritt keiner anderen Gruppe bei.",
+      "brought": "Mit derselben Rolle ist schon eine andere Gruppe hier. Frag jemanden, der diese Gruppe leitet.",
+      "ended": "Deine Gruppe ist nicht mehr dort. Nichts wurde geschickt.",
+      "nothing": "Über die Mitglieder wird nichts mehr gefragt. Nichts wurde geschickt."
     },
     "handTitle": "Jemanden eintragen",
     "handSay": "Für jemanden, der bei dir ist, oder von einer Liste auf Papier. Du siehst, was die Person sehen würde.",

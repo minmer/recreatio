@@ -16,7 +16,7 @@ export const WRITING: readonly string[] = [
   'POST /workspace/chat/*/topics', 'POST /seat/*/chat/*/topics', 'POST /workspace/chat/topic/*',
   'POST /workspace/chats', 'POST /links/chats',
   /* A question to a group, a form, an entry in one. */
-  'POST /area/*/ask', 'POST /area/*/entry', 'POST /seat/*/ask/*', 'POST /form/*/submit', 'POST /seat/*/submission',
+  'POST /area/*/ask', 'POST /area/*/entry', 'POST /area/*/going/*', 'POST /seat/*/going/*/*', 'POST /seat/*/ask/*', 'POST /form/*/submit', 'POST /seat/*/submission',
   'POST /workspace/part/*/entry', 'POST /workspace/registration/*/values',
   /* Pages, their parts, menus and pictures. */
   'PUT /workspace/page/**', 'PUT /workspace/page-logic/**', 'PUT /workspace/page-look/**', 'PUT /workspace/page-subject/**', 'PUT /workspace/parts',

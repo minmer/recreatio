@@ -17,9 +17,9 @@ import { Loading } from '../../ui/Loading';
 import { entrancePath } from '../arrange';
 import { Away } from '../bits';
 import type { Caller } from '../caller';
-import { leaveGroup, NAMES, setAgreed, shownOf, showsWholeName, writeName, type Self } from './enter';
-import { entryFeatures, listed, loadDescription, loadSeatDescription, offersEntry, type Entrance, type OwnEntry } from './model';
-import { Overview } from './Overview';
+import { leaveGroup, setAgreed, shownOf, showsName, showsWholeName, writeName, type Self } from './enter';
+import { entryFeatures, listed, loadDescription, loadSeatDescription, offersEntry, sideOf, type Entrance, type OwnEntry } from './model';
+import { Sides } from './Sides';
 
 /** Who can say something about an entry here; whoever only opens a link belongs to nobody and has none. */
 const selfOf = (caller: Caller): Self | null =>
@@ -30,11 +30,13 @@ const read = (caller: Caller): Promise<Entrance> => (caller.kind === 'seat' ? lo
 /** The name this browser knows, if the group shows a whole name: then nothing has to be typed. */
 function knownName(caller: Caller, d: Entrance, entry: OwnEntry): string | null {
   if (!showsWholeName(d.entries)) return null;
+  /* The role of those who lead a group has a name of its own, and that is not the name of the group. */
+  if (entry.group === true) return null;
   const name = caller.kind === 'account' ? (entry.roleId === null ? null : caller.me.names.get(entry.roleId)) : caller.kind === 'seat' ? caller.name : null;
   return name == null || name.trim() === '' ? null : name;
 }
 
-const showsName = (d: Entrance): boolean => d.entries.some((e) => e.shown && NAMES.includes(e.identity));
+const forEntry = (d: Entrance, entry: OwnEntry): Entrance => sideOf(d, entry.group === true ? 'group' : 'person');
 
 /* -- The page --------------------------------------------------------------------------------------------------------------- */
 
@@ -56,9 +58,9 @@ export function WhoSeesPage({ caller, back, again }: { readonly caller: Caller; 
       <p className="ge-back"><a href={back} onClick={again}><Icon name="back" />{at === 'none' || at.name === null ? t('groupEntry.back') : at.name}</a></p>
       {at === 'none' ? <h1 className="wk-h1">{t('groupEntry.noDescription')}</h1> : (
         <>
-          <Overview description={at} heading={1} />
+          <Sides description={at} heading={1} />
           {self !== null && at.mine.map((entry) => (
-            <MySay key={entry.registrationId} caller={caller} self={self} d={at} entry={entry} several={at.mine.length > 1} look={look} onLeft={() => {
+            <MySay key={entry.registrationId} caller={caller} self={self} d={forEntry(at, entry)} entry={entry} several={at.mine.length > 1} look={look} onLeft={() => {
               if (self.kind === 'account') forgetKeys(); else announceSeats();
               if (at.mine.length > 1) void look(); else setLeft(true);
             }} />
@@ -79,7 +81,8 @@ function MySay({ caller, self, d, entry, several, look, onLeft }: {
   const [name, setName] = useState('');
   const [leaving, setLeaving] = useState(false);
   const what = listed(shownOf(d).map((e) => e.label), t.locale);
-  const who = caller.kind === 'account' && entry.roleId !== null ? caller.me.names.get(entry.roleId) ?? null : null;
+  const group = entry.group === true;
+  const who = caller.kind === 'account' && !group && entry.roleId !== null ? caller.me.names.get(entry.roleId) ?? null : null;
 
   const act = async (work: () => Promise<unknown>) => {
     setBusy(true); setFailed(null);
@@ -99,17 +102,17 @@ function MySay({ caller, self, d, entry, several, look, onLeft }: {
 
   return (
     <section className="ge-mine" data-entry-mine={entry.registrationId} data-agreed={entry.agreed ? 'yes' : 'no'}>
-      <h2 className="ge-title">{several && who !== null ? t('groupEntry.mine.titleOf', { name: who }) : t('groupEntry.mine.title')}</h2>
+      <h2 className="ge-title">{group ? t('groupGoing.mine.title') : several && who !== null ? t('groupEntry.mine.titleOf', { name: who }) : t('groupEntry.mine.title')}</h2>
       {!entry.letIn && <p className="gs-note">{t('groupEntry.enter.waiting')}</p>}
       {what !== '' && (
         <>
-          <p className="ge-say">{t(entry.agreed ? 'groupEntry.mine.yes' : 'groupEntry.mine.no', { what })}</p>
+          <p className="ge-say">{group ? t(entry.agreed ? 'groupGoing.mine.yes' : 'groupGoing.mine.no', { what }) : t(entry.agreed ? 'groupEntry.mine.yes' : 'groupEntry.mine.no', { what })}</p>
           <p className="wk-actions">
             <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-entry-say={entry.agreed ? 'no' : 'yes'} onClick={() => { void say(!entry.agreed); }}>{t(entry.agreed ? 'groupEntry.mine.back' : 'groupEntry.mine.allow')}</button>
           </p>
           {entry.letIn && entry.agreed && !entry.named && showsName(d) && (
             <form className="wk-form ge-form" onSubmit={write} data-entry-name="">
-              <label className="wk-field"><span>{t('groupEntry.mine.name')}</span><input value={name} maxLength={120} autoComplete="name" onChange={(e) => setName(e.target.value)} /></label>
+              <label className="wk-field"><span>{t(group ? 'groupGoing.mine.name' : 'groupEntry.mine.name')}</span><input value={name} maxLength={120} autoComplete="name" onChange={(e) => setName(e.target.value)} /></label>
               <div className="wk-actions"><button type="submit" className="wk-btn" disabled={busy || name.trim() === ''}>{t('groupEntry.mine.write')}</button></div>
             </form>
           )}
@@ -117,13 +120,13 @@ function MySay({ caller, self, d, entry, several, look, onLeft }: {
       )}
       {leaving ? (
         <div className="ge-leave" data-entry-leaving="">
-          <p>{t(entry.letIn ? 'groupEntry.mine.leaveSay' : 'groupEntry.mine.withdrawSay')}</p>
+          <p>{t(!entry.letIn ? 'groupEntry.mine.withdrawSay' : group ? 'groupGoing.leave.say' : 'groupEntry.mine.leaveSay')}</p>
           <div className="wk-actions">
             <button type="button" className="wk-btn" disabled={busy} data-entry-leave-yes="" onClick={() => { void act(async () => { await leaveGroup(self, d.areaId, entry); onLeft(); }); }}>{t(entry.letIn ? 'groupEntry.mine.leaveYes' : 'groupEntry.mine.withdraw')}</button>
             <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={() => setLeaving(false)}>{t('common.cancel')}</button>
           </div>
         </div>
-      ) : <p><button type="button" className="wk-link-btn" data-entry-leave="" onClick={() => setLeaving(true)}>{t(entry.letIn ? 'groupEntry.mine.leave' : 'groupEntry.mine.withdraw')}</button></p>}
+      ) : <p><button type="button" className="wk-link-btn" data-entry-leave="" onClick={() => setLeaving(true)}>{t(!entry.letIn ? 'groupEntry.mine.withdraw' : group ? 'groupGoing.leave.go' : 'groupEntry.mine.leave')}</button></p>}
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
     </section>
   );
@@ -132,7 +135,7 @@ function MySay({ caller, self, d, entry, several, look, onLeft }: {
 /* -- At the entrance -------------------------------------------------------------------------------------------------------- */
 
 /** One line at the entrance of a described group. Nothing at all for every other group. */
-export function EntryNote({ caller, again, onDescribed }: { readonly caller: Caller; readonly again: () => void; readonly onDescribed?: (yes: boolean) => void }) {
+export function EntryNote({ caller, again }: { readonly caller: Caller; readonly again: () => void }) {
   const t = useT();
   const [d, setD] = useState<Entrance | null>(null);
   useEffect(() => {
@@ -142,12 +145,11 @@ export function EntryNote({ caller, again, onDescribed }: { readonly caller: Cal
       const found = await read(caller);
       if (!live) return;
       setD(found);
-      onDescribed?.(true);
       const self = selfOf(caller);
-      if (self === null || !showsName(found)) return;
+      if (self === null) return;
       let wrote = false;
       for (const entry of found.mine) {
-        const known = entry.letIn && entry.agreed && !entry.named ? knownName(caller, found, entry) : null;
+        const known = entry.letIn && entry.agreed && !entry.named && showsName(forEntry(found, entry)) ? knownName(caller, forEntry(found, entry), entry) : null;
         if (known !== null) await writeName(self, caller.areaId, entry, known).then(() => { wrote = true; });
       }
       if (live && wrote) again();
@@ -159,7 +161,7 @@ export function EntryNote({ caller, again, onDescribed }: { readonly caller: Cal
   const href = `${entrancePath(caller.areaId)}/kto-widzi`;
   /* Somebody else filled it in for them, or a name is missing that they agreed to show: this is worth a sentence of its own. */
   const unseen = d.mine.some((m) => m.letIn && m.askedVersion === 0);
-  const nameless = showsName(d) && d.mine.some((m) => m.letIn && m.agreed && !m.named && knownName(caller, d, m) === null);
+  const nameless = d.mine.some((m) => m.letIn && m.agreed && !m.named && showsName(forEntry(d, m)) && knownName(caller, forEntry(d, m), m) === null);
   return unseen || nameless
     ? <p className="gs-note" data-entry-note={unseen ? 'unseen' : 'nameless'}>{t(unseen ? 'groupEntry.mine.unseen' : 'groupEntry.mine.nameless')} <a className="wk-link" href={href}>{t('groupEntry.mine.look')}</a></p>
     : <p className="gs-hint" data-entry-note=""><a className="wk-link" href={href}>{t('groupEntry.title')}</a></p>;

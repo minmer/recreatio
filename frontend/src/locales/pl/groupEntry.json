@@ -111,7 +111,11 @@
     "closed": "Pytanie, którego nie możesz przeczytać.",
     "long": "Krótsze pytanie zamiast „{what}…”.",
     "place": "„{what}”: kto widzi odpowiedź.",
-    "purpose": "„{what}”: po co to jest."
+    "purpose": "„{what}”: po co to jest.",
+    "groupName": "Pytanie o nazwę grupy, która przychodzi.",
+    "groupNameOnce": "Tylko jedno pytanie o nazwę grupy.",
+    "groupNameForm": "„{what}”: nazwa grupy to jedna linijka i musi być potrzebna.",
+    "aboutPersons": "„{what}” dotyczy grupy, a wchodzą tylko pojedyncze osoby."
   },
   "closed": {
     "class": "Klasa pyta o to, o co zawsze pytała. Nie ma tu nic do ustawienia.",
@@ -129,7 +133,8 @@
     "role": "Kto wchodzi, dostałby rolę, która nie prowadzi do tej grupy. Wybierz inną.",
     "form": "Ta grupa nie ma jeszcze pytań. Otwórz tę stronę jeszcze raz.",
     "class": "Klasa pyta o to, o co zawsze pytała.",
-    "gives": "Formularz z tymi pytaniami daje też rolę albo zakłada małe grupy dla osób. Kto wchodzi, dostaje tylko to, co tu napisano. Najpierw wyłącz to w formularzu."
+    "gives": "Formularz z tymi pytaniami daje też rolę albo zakłada małe grupy dla osób. Kto wchodzi, dostaje tylko to, co tu napisano. Najpierw wyłącz to w formularzu.",
+    "about": "Pytania o grupę nie pasują do tego, kto wchodzi. Zajrzyj do nich jeszcze raz."
   },
   "make": {
     "title": "Dane osobowe",
@@ -163,7 +168,13 @@
       "who": "Dołączają tu całe grupy, a nie pojedyncze osoby.",
       "role": "Grupa zmieniła to, co się tu dostaje. Otwórz tę stronę jeszcze raz.",
       "other": "To prowadzi też do innej grupy, która zadaje własne pytania. Powiedz o tym prowadzącym.",
-      "gone": "Ten link już nie działa. Poproś osobę, od której go masz, o nowy."
+      "gone": "Ten link już nie działa. Poproś osobę, od której go masz, o nowy.",
+      "leads": "Grupę może wprowadzić tylko ten, kto ją prowadzi. Otwórz tę stronę jeszcze raz.",
+      "itself": "Grupa nie może wejść do samej siebie.",
+      "class": "Klasa nie wchodzi do innej grupy.",
+      "brought": "Tą samą rolą weszła tu już inna grupa. Zapytaj kogoś, kto prowadzi tę grupę.",
+      "ended": "Twojej grupy już tam nie ma. Nic nie zostało wysłane.",
+      "nothing": "Nikt już nie pyta o członków. Nic nie zostało wysłane."
     },
     "handTitle": "Wpisz osobę",
     "handSay": "Dla kogoś, kto jest przy Tobie, albo z listy na papierze. Widzisz to, co zobaczyłaby ta osoba.",

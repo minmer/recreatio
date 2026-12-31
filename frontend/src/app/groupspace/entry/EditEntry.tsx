@@ -20,10 +20,10 @@ import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
 import { Away } from '../bits';
 import {
-  docOf, draftOf, linesOf, loadEntrySettings, missingIn, MOST_PURPOSE, previewOf, publishEntry, REFUSED, setEntry,
+  docOf, draftOf, linesOf, loadEntrySettings, membersOf, missingIn, MOST_PURPOSE, previewOf, publishEntry, REFUSED, setEntry,
   type Draft, type EntrySettings, type Extra, type Line
 } from './description';
-import { Overview } from './Overview';
+import { Sides } from './Sides';
 import { loadPartDoc, saveDraft } from './partDoc';
 import './entry.css';
 
@@ -115,7 +115,8 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
   const { settings, ring, person, places } = work;
   const home = partArea(settings, 'person');
   const lines = linesOf(settings, work.fields, draft);
-  const missing = missingIn(settings, lines, draft.roles);
+  const missing = missingIn(settings, lines, draft);
+  const coming = draft.who ?? 'persons';
   const taken = work.fields.map((f) => f.identityRole).filter((r) => r !== 'none');
 
   const act = async (what: () => Promise<void>) => {
@@ -166,6 +167,19 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
     await load();
   });
 
+  /* A group has to say its name; the rest about it is free. */
+  const askName = () => act(async () => {
+    const homeRow = places.find((p) => p.areaId === home);
+    const leaders = places.find((p) => p.areaId === partArea(settings, 'leaders')) ?? homeRow;
+    if (homeRow === undefined || leaders === undefined || settings.formId === null) throw new WorkspaceError(t('groupEntry.missing.parts'));
+    const { fieldId } = await addField(settings.formId, {
+      labelArea: { areaId: homeRow.areaId, key: await keyOf(ring, homeRow), epoch: homeRow.currentEpoch }, areaId: leaders.areaId, areaKey: await keyOf(ring, leaders), epoch: leaders.currentEpoch,
+      kind: 'line', position: work.position, label: t('groupGoing.edit.nameQuestion'), isRequired: true, selfEdit: true
+    });
+    keep({ ...draft, extras: { ...draft.extras, [fieldId]: { purpose: t('groupGoing.edit.namePurpose'), shown: true, when: null, until: null, replaces: null, about: 'name' } } });
+    await load();
+  });
+
   const save = (f: OpenField, c: FieldChange) => act(async () => {
     const homeRow = places.find((p) => p.areaId === home);
     if (homeRow === undefined) throw new WorkspaceError(t('groupEntry.missing.parts'));
@@ -199,7 +213,7 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
       <div className="gs-page gs-plain" data-group-entry="preview">
         <h1 className="wk-h1">{t('groupEntry.edit.previewTitle')}</h1>
         <p className="gs-say">{t('groupEntry.edit.previewSay')}</p>
-        <div className="ge-paper"><Overview description={previewOf(settings, work.name, draft, lines)} /></div>
+        <div className="ge-paper"><Sides description={previewOf(settings, work.name, draft, lines)} /></div>
         {messages}
         <div className="wk-actions">
           <button type="button" className="wk-btn" disabled={busy} onClick={() => void publish()} data-entry-publish="">{t(busy ? 'groupEntry.edit.publishing' : 'groupEntry.edit.publish')}</button>
@@ -231,6 +245,17 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
             </div>
           ) : (
             <>
+              <fieldset className="ge-coming" data-entry-who={coming}>
+                <legend>{t('groupGoing.edit.who')}</legend>
+                {(['persons', 'groups', 'both'] as const).map((one) => (
+                  <label key={one} className="wk-check"><input type="radio" name="who" checked={coming === one} data-who={one} onChange={() => keep({ ...draft, who: one })} /><span>{t(`groupGoing.edit.coming.${one}`)}</span></label>
+                ))}
+                {coming !== 'persons' && <p className="ge-who">{t('groupGoing.edit.whoSay')}</p>}
+              </fieldset>
+              {coming !== 'persons' && !lines.some((l) => l.extra.about === 'name') && (
+                <div className="ge-begin"><p className="gs-say">{t('groupGoing.edit.nameFirst')}</p>
+                  <div className="wk-actions"><button type="button" className="wk-btn" disabled={busy} data-entry-ask-name="" onClick={() => void askName()}>{t('groupGoing.edit.askName')}</button></div></div>
+              )}
               <ul className="ge-questions">
                 {lines.map((l) => open === l.field.fieldId ? (
                   <li key={l.field.fieldId}>
@@ -238,7 +263,8 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
                       busy={busy} onCancel={() => setOpen(null)} onSave={(c) => void save(l.field, c)} />
                   </li>
                 ) : (
-                  <QuestionCard key={l.field.fieldId} line={l} busy={busy} onChange={(x, typing = false) => change(l.field.fieldId, x, typing)} onEdit={() => setOpen(l.field.fieldId)}
+                  <QuestionCard key={l.field.fieldId} line={l} busy={busy} coming={coming} member={draft.members?.some((id) => id.toLowerCase() === l.field.fieldId.toLowerCase()) === true}
+                    onMember={(yes) => keep({ ...draft, members: [...(draft.members ?? []).filter((id) => id.toLowerCase() !== l.field.fieldId.toLowerCase()), ...(yes ? [l.field.fieldId] : [])] })} onChange={(x, typing = false) => change(l.field.fieldId, x, typing)} onEdit={() => setOpen(l.field.fieldId)}
                     onRemove={() => void act(async () => { await removeField(l.field.fieldId); await load(); })} />
                 ))}
               </ul>
@@ -273,6 +299,7 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
               </label>
 
               {messages}
+              {coming !== 'persons' && missing.length === 0 && membersOf(draft, lines)?.length === 0 && <p className="gs-note" data-entry-asks-no-members="">{t('groupGoing.edit.noMembers')}</p>}
               {missing.length > 0 && (
                 <div className="ge-missing" data-entry-missing={missing.length}>
                   <p>{t('groupEntry.missing.title')}</p>
@@ -293,14 +320,18 @@ export function EditEntry({ areaId, who, back }: { readonly areaId: string; read
   );
 }
 
-function QuestionCard({ line, busy, onChange, onEdit, onRemove }: {
-  readonly line: Line; readonly busy: boolean; readonly onChange: (next: Extra, typing?: boolean) => void; readonly onEdit: () => void; readonly onRemove: () => void;
+function QuestionCard({ line, busy, coming, member, onMember, onChange, onEdit, onRemove }: {
+  readonly line: Line; readonly busy: boolean;
+  /** Who enters; and whether each member of a group is asked this too. */
+  readonly coming: 'persons' | 'groups' | 'both'; readonly member: boolean; readonly onMember: (yes: boolean) => void;
+  readonly onChange: (next: Extra, typing?: boolean) => void; readonly onEdit: () => void; readonly onRemove: () => void;
 }) {
   const t = useT();
   const { field, extra, part } = line;
 
   const [removing, setRemoving] = useState(false);
   const label = field.label ?? t('groupEntry.edit.closedQuestion');
+  const about = extra.about ?? null;
   return (
     <li className="ge-question" data-question={field.fieldId}>
       <h2 className="ge-label">{label}</h2>
@@ -310,13 +341,28 @@ function QuestionCard({ line, busy, onChange, onEdit, onRemove }: {
         <textarea rows={2} maxLength={MOST_PURPOSE} value={extra.purpose} placeholder={t('groupEntry.edit.purposeExample')}
           onChange={(e) => onChange({ ...extra, purpose: e.target.value }, true)} onBlur={() => onChange(extra)} data-purpose="" />
       </label>
-      <label className="wk-check">
-        <input type="checkbox" checked={extra.shown} onChange={(e) => onChange({ ...extra, shown: e.target.checked })} data-shown="" />
-        <span>{t('groupEntry.edit.shown')}</span>
-      </label>
+      {(coming !== 'persons' || about !== null) && (
+        <label className="wk-field"><span>{t('groupGoing.edit.about')}</span>
+          <select value={about ?? 'person'} data-about="" onChange={(e) => onChange({ ...extra, about: e.target.value === 'person' ? null : e.target.value as 'name' | 'lead' | 'group' })}>
+            {(['person', 'name', 'lead', 'group'] as const).map((one) => <option key={one} value={one}>{t(`groupGoing.edit.aboutWhom.${one}`)}</option>)}
+          </select>
+        </label>
+      )}
+      {coming === 'both' && about === null && (
+        <label className="wk-check">
+          <input type="checkbox" checked={member} onChange={(e) => onMember(e.target.checked)} data-member-too="" />
+          <span>{t('groupGoing.edit.memberToo')}</span>
+        </label>
+      )}
+      {coming === 'groups' && about === null ? <p className="ge-who">{t('groupGoing.edit.memberOnly')}</p> : (
+        <label className="wk-check">
+          <input type="checkbox" checked={extra.shown} onChange={(e) => onChange({ ...extra, shown: e.target.checked })} data-shown="" />
+          <span>{t(about === null ? 'groupEntry.edit.shown' : 'groupGoing.edit.shownGroup')}</span>
+        </label>
+      )}
       <details className="gs-details ge-why" open={extra.when !== null || extra.until !== null}>
         <summary><Icon name="next" />{t('groupEntry.edit.more')}</summary>
-        {field.isRequired && (
+        {field.isRequired && about === null && (
           <label className="wk-check">
             <input type="checkbox" checked={extra.when === 'minor'} onChange={(e) => onChange({ ...extra, when: e.target.checked ? 'minor' : null })} />
             <span>{t('groupEntry.edit.minor')}</span>

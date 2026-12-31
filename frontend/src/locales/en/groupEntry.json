@@ -103,7 +103,11 @@
     "closed": "A question you cannot read.",
     "long": "A shorter question instead of “{what}…”.",
     "place": "“{what}”: who sees the answer.",
-    "purpose": "“{what}”: what it is for."
+    "purpose": "“{what}”: what it is for.",
+    "groupName": "A question for the name of the group that comes.",
+    "groupNameOnce": "Only one question for the name of the group.",
+    "groupNameForm": "“{what}”: the name of the group has to be one line and needed.",
+    "aboutPersons": "“{what}” is about a group, but only single people enter."
   },
   "closed": {
     "class": "A class asks what it has always asked. There is nothing to set here.",
@@ -121,7 +125,8 @@
     "role": "Whoever enters would get a role that does not lead into this group. Choose another one.",
     "form": "This group has no questions yet. Open this page again.",
     "class": "A class asks what it has always asked.",
-    "gives": "The form with these questions also gives a role or makes small groups for people. Whoever enters gets only what this page says. Switch that off in the form first."
+    "gives": "The form with these questions also gives a role or makes small groups for people. Whoever enters gets only what this page says. Switch that off in the form first.",
+    "about": "The questions about a group do not fit who enters. Look at them once more."
   },
   "make": {
     "title": "Personal data",
@@ -155,7 +160,13 @@
       "who": "Only whole groups join here, not single people.",
       "role": "The group has changed what people get here. Open this page again.",
       "other": "This also leads into another group that asks its own questions. Tell whoever leads the group.",
-      "gone": "This link works no longer. Ask the person who gave it to you for a new one."
+      "gone": "This link works no longer. Ask the person who gave it to you for a new one.",
+      "leads": "Only whoever leads a group can bring it in. Open this page again.",
+      "itself": "A group cannot enter itself.",
+      "class": "A class does not enter another group.",
+      "brought": "With the same role another group came in already. Ask whoever leads this group.",
+      "ended": "Your group is not there any more. Nothing was sent.",
+      "nothing": "Nothing is asked about the members any more. Nothing was sent."
     },
     "handTitle": "Enter somebody",
     "handSay": "For somebody who is with you, or from a list on paper. You see what they would see.",

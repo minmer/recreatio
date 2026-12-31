@@ -31,7 +31,7 @@ export interface StoredDoc {
   readonly roles: readonly string[];
   readonly entries: readonly {
     readonly id: string; readonly label: string; readonly purpose: string; readonly shown: boolean; readonly kept: string;
-    readonly when?: string; readonly until?: Until; readonly replaces?: string;
+    readonly when?: string; readonly until?: Until; readonly replaces?: string; readonly about?: 'name' | 'lead' | 'group';
   }[];
   readonly members?: readonly string[];
 }
@@ -72,10 +72,16 @@ export interface Extra {
   readonly when: 'minor' | null;
   readonly until: Until | null;
   readonly replaces: string | null;
+  /** Asked about a whole group, not about a person. */
+  readonly about?: Asked['about'];
 }
 
 export interface Draft {
   readonly roles: readonly string[];
+  /** Who enters: single people, whole groups, or both. Absent in what was kept before groups could enter: people. */
+  readonly who?: Description['who'];
+  /** The questions that each member of a group is asked as well. */
+  readonly members?: readonly string[];
   readonly extras: Readonly<Record<string, Extra>>;
 }
 
@@ -97,9 +103,17 @@ export function draftOf(s: EntrySettings, kept: Draft | null, roles: readonly st
     const was = s.doc?.entries.find((e) => same(e.id, f.id));
     extras[f.id] = kept?.extras[f.id] ?? (was === undefined
       ? freshExtra(f, (f.areaId === null ? null : partOf(s, f.areaId))?.part ?? null)
-      : { purpose: was.purpose, shown: was.shown, when: was.when === 'minor' ? 'minor' : null, until: was.until ?? null, replaces: was.replaces ?? null });
+      : { purpose: was.purpose, shown: was.shown, when: was.when === 'minor' ? 'minor' : null, until: was.until ?? null, replaces: was.replaces ?? null, about: was.about ?? null });
   }
-  return { roles: kept?.roles ?? s.doc?.roles ?? roles, extras };
+  return { roles: kept?.roles ?? s.doc?.roles ?? roles, extras, who: kept?.who ?? s.doc?.who ?? 'persons', members: kept?.members ?? s.doc?.members ?? [] };
+}
+
+const whoIn = (draft: Draft): Description['who'] => draft.who ?? 'persons';
+
+/** What each member of a group is asked: what was chosen, and where only groups enter everything about a person, for nobody else would be asked it. */
+export function membersOf(draft: Draft, lines: readonly Line[]): readonly string[] | null {
+  if (whoIn(draft) === 'persons') return null;
+  return lines.filter((l) => (l.extra.about ?? null) === null && (whoIn(draft) === 'groups' || draft.members?.some((id) => same(id, l.field.fieldId)) === true)).map((l) => l.field.fieldId);
 }
 
 /** A question together with what the description says of it. */
@@ -121,7 +135,8 @@ export const linesOf = (s: EntrySettings, fields: readonly OpenField[], draft: D
   });
 
 /** What is still missing before it can be published — keys of `groupEntry.missing.*`, each once, with the question where there is one. */
-export function missingIn(s: EntrySettings, lines: readonly Line[], roles: readonly string[]): { readonly key: string; readonly label?: string }[] {
+export function missingIn(s: EntrySettings, lines: readonly Line[], draft: Draft): { readonly key: string; readonly label?: string }[] {
+  const { roles } = draft;
   const out: { key: string; label?: string }[] = [];
   if (s.controller === null) out.push({ key: 'controller' });
   if (lines.length === 0) out.push({ key: 'questions' });
@@ -133,33 +148,42 @@ export function missingIn(s: EntrySettings, lines: readonly Line[], roles: reado
     if (label.length > MOST_LABEL) out.push({ key: 'long', label: label.slice(0, 40) });
     if (l.part === null) out.push({ key: 'place', label });
     if (l.extra.purpose.trim() === '') out.push({ key: 'purpose', label });
+    if (whoIn(draft) === 'persons' && (l.extra.about ?? null) !== null) out.push({ key: 'aboutPersons', label });
+  }
+  if (whoIn(draft) !== 'persons') {
+    const names = lines.filter((l) => l.extra.about === 'name');
+    if (names.length === 0) out.push({ key: 'groupName' });
+    if (names.length > 1) out.push({ key: 'groupNameOnce' });
+    else if (names.some((l) => l.field.kind !== 'line' || !l.field.isRequired)) out.push({ key: 'groupNameForm', label: names[0]!.field.label ?? '' });
   }
   return out;
 }
 
-/** The questions as somebody will read them. */
-export const askedOf = (lines: readonly Line[]): Asked[] => lines.map(({ field, extra, part }) => ({
+/** The questions as somebody will read them. A question about a group knows no age; and where only groups enter, no member is shown to the others. */
+export const askedOf = (lines: readonly Line[], who: Description['who'] = 'persons'): Asked[] => lines.map(({ field, extra, part }) => ({
   id: field.fieldId, kind: field.kind, identity: field.identityRole, label: field.label ?? '', help: field.help, options: field.options.length === 0 ? null : field.options,
-  purpose: extra.purpose.trim(), required: field.isRequired, when: extra.when, kept: part?.key ?? 'elsewhere', shown: extra.shown, until: extra.until, replaces: extra.replaces
+  purpose: extra.purpose.trim(), required: field.isRequired, when: (extra.about ?? null) === null ? extra.when : null, kept: part?.key ?? 'elsewhere',
+  shown: extra.shown && (who !== 'groups' || (extra.about ?? null) !== null), about: extra.about ?? null, until: extra.until, replaces: extra.replaces
 }));
 
 /** How it would look now, with the people who are in the group now. */
 export const previewOf = (s: EntrySettings, name: string, draft: Draft, lines: readonly Line[]): Description => ({
-  areaId: s.areaId, name, version: s.version, asking: s.asking, who: s.doc?.who ?? 'persons', roles: draft.roles, entries: askedOf(lines), members: s.doc?.members ?? null,
+  areaId: s.areaId, name, version: s.version, asking: s.asking, who: whoIn(draft), roles: draft.roles, entries: askedOf(lines, whoIn(draft)), members: membersOf(draft, lines),
   parts: s.parts.map((p) => ({ key: p.key, part: p.part })), places: s.places, controller: s.controller
 });
 
 /** The document for the service. Call it only when nothing is missing. */
 export const docOf = (s: EntrySettings, draft: Draft, lines: readonly Line[]) => ({
   v: 1,
-  who: s.doc?.who ?? 'persons',
+  who: whoIn(draft),
   roles: draft.roles,
   parts: s.parts.map((p) => ({ areaId: p.areaId, part: p.part, key: p.key, readers: p.readers })),
-  entries: askedOf(lines).map((a, i) => ({
+  entries: askedOf(lines, whoIn(draft)).map((a, i) => ({
     id: a.id, label: a.label.trim(), help: a.help, options: a.options, purpose: a.purpose, required: a.required, when: a.when,
-    kept: lines[i]!.field.areaId, shown: a.shown, until: a.until, replaces: a.replaces
+    kept: lines[i]!.field.areaId, shown: a.shown, until: a.until, replaces: a.replaces,
+    ...((a.about ?? null) === null ? {} : { about: a.about })
   })),
-  ...(s.doc?.members === undefined ? {} : { members: s.doc.members })
+  ...((membersOf(draft, lines) ?? []).length === 0 ? {} : { members: membersOf(draft, lines) })
 });
 
 /* -- Kept while writing ------------------------------------------------------------------------------------------------ */
@@ -176,4 +200,4 @@ export const isPartDoc = (value: unknown): value is PartDoc =>
   value !== null && typeof value === 'object' && (value as { kind?: unknown }).kind === 'part' && typeof (value as { of?: unknown }).of === 'string';
 
 /** Refused by the service: a sentence for each reason it names (`groupEntry.refused.*`); others are said in its own words. */
-export const REFUSED: readonly string[] = ['changed', 'readers', 'seats', 'wider', 'controller', 'fields', 'parts', 'role', 'form', 'class', 'gives'];
+export const REFUSED: readonly string[] = ['changed', 'readers', 'seats', 'wider', 'controller', 'fields', 'parts', 'role', 'form', 'class', 'gives', 'about'];

@@ -53,6 +53,8 @@ export interface Asked {
   readonly shown: boolean;
   readonly until: Until | null;
   readonly replaces: string | null;
+  /** About a whole group that enters: its name, who leads it, something else about it. Absent: about one person. */
+  readonly about?: 'name' | 'lead' | 'group' | null;
 }
 
 /** Who can open the group (`group`) or one part. Somebody who has no way in yet is only told `key` and `more`. */
@@ -101,6 +103,8 @@ export interface OwnEntry {
   readonly agreed: boolean;
   /** The name is written down for the others. */
   readonly named: boolean;
+  /** A whole group entered with it (`GroupEnters.tsx`). */
+  readonly group?: boolean;
 }
 
 /** The description with what entering takes (`Entry.Enter.cs`). */
@@ -118,6 +122,17 @@ export interface Entrance extends Description {
 export async function loadDescription(areaId: string): Promise<Entrance> {
   const links = await heldProofs();
   return call(`/area/${encodeURIComponent(areaId)}/entry`, {}, links.length === 0 ? {} : { [LINKS_HEADER]: links.join(',') });
+}
+
+/** Who comes: one person, a whole group, or a member of a group that is in already. Each is asked something else. */
+export type Comes = 'person' | 'group' | 'member';
+
+/** The description as one of them reads it. What members of a group send is shown to nobody but those it is kept for. */
+export function sideOf<D extends Pick<Description, 'entries' | 'members'>>(d: D, comes: Comes): D {
+  const members = new Set((d.members ?? []).map((id) => id.toLowerCase()));
+  const about = (e: Asked) => (e.about ?? null) !== null;
+  const entries = comes === 'member' ? d.entries.filter((e) => members.has(e.id.toLowerCase())).map((e) => ({ ...e, shown: false })) : d.entries.filter((e) => about(e) === (comes === 'group'));
+  return entries.length === d.entries.length && comes !== 'member' ? d : { ...d, entries };
 }
 
 /** The same with a personal link. */

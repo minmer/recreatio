@@ -23,11 +23,12 @@ import { findBrowser, launch } from './harness/cdp.mjs';
 const workspace = await mkdtemp(join(tmpdir(), 'app-group-entry-'));
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(join(workspace, 'entry.ts'), `
-export { fieldsOf, isMinor, missingOf, prefilled, keptAnswers, shownName, showsWholeName, REFUSALS } from '${app}groupspace/entry/enter';
+export { fieldsOf, isMinor, missingOf, prefilled, keptAnswers, shownName, showsWholeName, sentOf, whyNot, REFUSALS } from '${app}groupspace/entry/enter';
 export { wordsOf } from '${app}groupspace/entry/requests';
 export { nameFor, noteUnnamed } from '${app}chat/unnamed';
-export { sentencesOf, listed, offersEntry } from '${app}groupspace/entry/model';
-export { draftOf, linesOf, missingIn, docOf, previewOf, freshExtra, isPartDoc, REFUSED } from '${app}groupspace/entry/description';
+export { sentencesOf, listed, offersEntry, sideOf } from '${app}groupspace/entry/model';
+export { draftOf, linesOf, missingIn, docOf, previewOf, membersOf, freshExtra, isPartDoc, REFUSED } from '${app}groupspace/entry/description';
+export { bestRole, ledGroups, open as openFor, asEntrance } from '${app}groupspace/entry/groups';
 export { partName } from '${app}groupspace/entry/parts';
 export { readBlueprint, planGroup, isStoredGroup } from '${app}groups/groupPlan';
 export { buildGroup } from '${app}groups/groupCreate';
@@ -123,11 +124,11 @@ try {
   const fields = [field(3, L, 'given_name'), field(4, P, 'born'), field(5, P, 'surname')];
   const first = m.draftOf(settings(), null, [id(30)]);
   assert.deepEqual(Object.values(first.extras).map((x) => x.shown), [true, false, false], 'only a name kept with the leaders is offered to the others');
-  assert.deepEqual(m.missingIn(settings(), m.linesOf(settings(), fields, first), first.roles).map((x) => `${x.key}:${x.label ?? ''}`), ['purpose:Q3', 'purpose:Q4', 'purpose:Q5']);
+  assert.deepEqual(m.missingIn(settings(), m.linesOf(settings(), fields, first), first).map((x) => `${x.key}:${x.label ?? ''}`), ['purpose:Q3', 'purpose:Q4', 'purpose:Q5']);
   const full = { ...first, extras: Object.fromEntries(Object.entries(first.extras).map(([k, x]) => [k, { ...x, purpose: ' why ' }])) };
-  assert.deepEqual(m.missingIn(settings(), m.linesOf(settings(), fields, full), full.roles), []);
-  assert.deepEqual(m.missingIn(settings(), m.linesOf(settings(), fields, full), []).map((x) => x.key), ['roles']);
-  const why = (s, f = fields) => m.missingIn(s, m.linesOf(s, f, full), full.roles).map((x) => x.key);
+  assert.deepEqual(m.missingIn(settings(), m.linesOf(settings(), fields, full), full), []);
+  assert.deepEqual(m.missingIn(settings(), m.linesOf(settings(), fields, full), { ...full, roles: [] }).map((x) => x.key), ['roles']);
+  const why = (s, f = fields) => m.missingIn(s, m.linesOf(s, f, full), full).map((x) => x.key);
   assert.deepEqual([why(settings({ controller: null })), why(settings(), []), why(settings(), [field(3, id(99))]), why(settings(), [field(3, L, 'none', { label: null })]), why(settings(), [field(3, L, 'none', { label: 'x'.repeat(201) })])],
     [['controller'], ['questions'], ['place'], ['closed'], ['long']]);
   ok('what is missing is named: who answers for the data, a question, its purpose, where the answer goes, words too long');
@@ -138,11 +139,52 @@ try {
   assert.equal('members' in doc, false);
   const later = settings({ version: 1, described: true, doc: { who: 'both', roles: [id(31)], entries: [{ id: id(4).toUpperCase(), label: 'Q4', purpose: 'told', shown: true, kept: P, when: 'minor', until: '2027-01-01', replaces: id(8) }], members: [id(4)] } });
   const again = m.draftOf(later, null, [id(30)]);
-  assert.deepEqual([again.roles, again.extras[id(4)]], [[id(31)], { purpose: 'told', shown: true, when: 'minor', until: '2027-01-01', replaces: id(8) }], 'what is published is where one goes on');
-  assert.deepEqual([m.docOf(later, again, m.linesOf(later, fields, again)).who, m.docOf(later, again, m.linesOf(later, fields, again)).members], ['both', [id(4)]], 'nothing the editor does not show is lost');
+  assert.deepEqual([again.roles, again.extras[id(4)]], [[id(31)], { purpose: 'told', shown: true, when: 'minor', until: '2027-01-01', replaces: id(8), about: null }], 'what is published is where one goes on');
+  assert.deepEqual([m.docOf(later, again, m.linesOf(later, fields, again)).who, m.docOf(later, again, m.linesOf(later, fields, again)).members], ['both', [id(4)]], 'who enters and what the members are asked stay as published');
   assert.equal(m.draftOf(later, { roles: [], extras: { [id(4)]: { ...again.extras[id(4)], purpose: 'kept' } } }, []).extras[id(4)].purpose, 'kept', 'what was being written goes before it');
   assert.deepEqual(m.sentencesOf(m.previewOf(settings(), 'X', full, m.linesOf(settings(), fields, full))).map((s) => s.text), ['sees.group', 'sees.person', 'sees.leaders']);
   ok('the document names parts, readers and questions as the service reads them; the preview uses the same sentences');
+
+  /* A whole group enters, or belongs here: what is asked about it, and what each of its members is asked. */
+  {
+    const all = [...fields, field(6, L), field(7, L, 'none', { isRequired: false })];
+    const with3 = (who, about, members, more = {}) => ({ ...full, who, members, extras: { ...full.extras, [id(6)]: { purpose: 'which', shown: true, when: 'minor', until: null, replaces: null, about: about[0] }, [id(7)]: { purpose: 'who', shown: false, when: null, until: null, replaces: null, about: about[1] }, ...more } });
+    const lines = (d, f = all) => m.linesOf(settings(), f, d);
+    const lacks = (d, f = all) => m.missingIn(settings(), lines(d, f), d).map((x) => x.key);
+    const both = with3('both', ['name', 'lead'], [id(4)]);
+    assert.deepEqual([lacks(both), lacks(with3('both', [null, 'lead'], [])), lacks(with3('groups', ['name', 'name'], [])), lacks(with3('persons', ['name', null], [])), lacks(both, all.map((f) => (f.fieldId === id(6) ? { ...f, isRequired: false } : f)))],
+      [[], ['groupName'], ['groupNameOnce'], ['aboutPersons'], ['groupNameForm']]);
+    const doc2 = m.docOf(settings(), both, lines(both));
+    assert.deepEqual([doc2.who, doc2.members, doc2.entries.map((x) => x.about ?? null), doc2.entries[3].when], ['both', [id(4)], [null, null, null, 'name', 'lead'], null]);
+    const groups = with3('groups', ['name', 'lead'], []);
+    const doc3 = m.docOf(settings(), groups, lines(groups));
+    assert.deepEqual([doc3.members, doc3.entries.map((x) => x.shown)], [[id(3), id(4), id(5)], [false, false, false, true, false]], 'only groups: every question about a person is one for the members, and the others see none of it');
+    assert.ok(!('members' in m.docOf(settings(), with3('both', ['name', 'lead'], []), lines(both))) && m.membersOf(full, lines(full)) === null, 'nothing asked about the members: no list, and the page says so');
+    const kept = m.docOf(settings(), first, m.linesOf(settings(), fields, first));
+    assert.ok(kept.who === 'persons' && kept.entries.every((x) => !('about' in x)), 'a group for single people is published as before');
+    const seen = m.previewOf(settings(), 'X', both, lines(both));
+    const ids = (side) => m.sideOf(seen, side).entries.map((x) => x.id);
+    assert.deepEqual([ids('person'), ids('group'), ids('member')], [[id(3), id(4), id(5)], [id(6), id(7)], [id(4)]]);
+    assert.ok(m.sideOf({ ...seen, members: [id(3).toUpperCase()] }, 'member').entries.every((x) => x.id === id(3) && !x.shown), 'what a member sends is never said to be seen by the others');
+    ok('a whole group: its name is asked once and has to be there; each side reads only what it is asked; what members send is shown to nobody else');
+
+    const role = (n, people, elsewhere = false) => ({ roleId: id(n), people, elsewhere });
+    const best = (roles, not = []) => m.bestRole(roles, (x) => !not.includes(x))?.roleId ?? null;
+    assert.deepEqual([best([]), best([role(1, 1), role(2, 3)]), best([role(1, 9, true), role(2, 1)]), best([role(1, 9), role(2, 1)], [id(1)]), best([role(1, 9)], [id(1)])], [null, id(2), id(2), id(2), null],
+      'the role that leads only this group, with the most people; none one does not hold');
+    const row = (n, more = {}) => ({ areaId: id(n), name: 'G', myLevel: 'admin', personal: false, ownChat: null, partOf: null, ...more });
+    assert.deepEqual(m.ledGroups([row(1), row(2), row(3, { myLevel: 'write' }), row(4, { personal: true }), row(5, { partOf: id(2) })], id(1).toUpperCase()).map((a) => a.areaId), [id(2)], 'groups one leads: not this one, no part, not the own one');
+    const going = (mine, more = {}) => ({ open: true, entries: [e(1, 'A', 'leaders')], mine, ...more });
+    const said = (state, again = false) => ({ memberId: id(9).toUpperCase(), at: '', state, again });
+    assert.deepEqual([going([]), going([said('sent')]), going([said('nothing')]), going([said('nothing', true)]), going([], { open: false }), going([], { entries: [] })].map((g) => m.openFor(g, id(9))), [true, false, false, true, false, false], 'asked until one has answered, and again only if something new is asked');
+    ok('with which role a group enters, which groups one can bring, and who is still asked');
+    for (const l of ['en', 'de', 'pl']) {
+      const its = JSON.parse(await readFile(join(process.cwd(), `src/locales/${l}/groupGoing.json`), 'utf8'));
+      assert.ok(!/\barea|\bBereich|\bobszar/i.test(JSON.stringify(its)), `${l}: says "group"`);
+      for (const k of ['group', 'person', 'personMore', 'personAnyway', 'leaders', 'extra', 'elsewhere']) assert.ok(its.sees[k].includes('{group}') && its.sees[k].includes('{what}'), `${l}: whoever is asked by another group reads its name in ${k}`);
+    }
+    ok('a member of another group reads in each sentence whose people see it');
+  }
 
   /* -- 3. The parts of a new group ------------------------------------------------------------------------------------ */
   console.log('3. the protected parts of a new group');

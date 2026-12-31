@@ -47,8 +47,12 @@ export const missingOf = (entries: readonly Asked[], answers: Answers, today = n
   entries.filter((e) => e.required && (e.when === null || isMinor(entries, answers, today) === true)
     && (e.kind === 'consent' ? !consentGiven(answers[e.id]) : (answers[e.id] ?? '').trim() === ''));
 
-const nameIn = (entries: readonly Asked[], answers: Answers): string | null =>
-  fullNameOf(entries.map((e) => ({ fieldId: e.id, identityRole: e.identity })), (id) => answers[id]);
+/** The name of a person, or of the group that enters. */
+const nameIn = (entries: readonly Asked[], answers: Answers): string | null => {
+  const group = entries.find((e) => e.about === 'name');
+  if (group !== undefined) return (answers[group.id] ?? '').trim() || null;
+  return fullNameOf(entries.map((e) => ({ fieldId: e.id, identityRole: e.identity })), (id) => answers[id]);
+};
 
 /** What the others may see if the person agrees. */
 export const shownOf = (d: Pick<Entrance, 'entries'>): readonly Asked[] => d.entries.filter((e) => e.shown);
@@ -56,21 +60,27 @@ export const shownOf = (d: Pick<Entrance, 'entries'>): readonly Asked[] => d.ent
 /** The name the others would see: only from what the description shows them. */
 export const shownName = (entries: readonly Asked[], answers: Answers): string | null => nameIn(entries.filter((e) => e.shown), answers);
 
-export const NAMES: readonly string[] = ['given_name', 'surname', 'nickname'];
+const NAMES: readonly string[] = ['given_name', 'surname', 'nickname'];
+const isName = (e: Asked): boolean => NAMES.includes(e.identity) || e.about === 'name';
+
+/** Does the group show the others a name at all? */
+export const showsName = (d: Pick<Entrance, 'entries'>): boolean => d.entries.some((e) => e.shown && isName(e));
 
 /** The own name can be shown as it is: every part of a name the group asks for is one it shows. */
 export const showsWholeName = (entries: readonly Asked[]): boolean => {
-  const names = entries.filter((e) => NAMES.includes(e.identity));
+  const names = entries.filter(isName);
   return names.length > 0 && names.every((e) => e.shown);
 };
 
-/** The name of the account, put into the fields it answers; the person sees it there and can change it. */
+/** The name of the account, or of the group that enters, put into the fields it answers; whoever sends it sees it there and can change it. */
 export function prefilled(entries: readonly Asked[], name: string | null): Record<string, string> {
   const words = (name ?? '').trim().split(/\s+/).filter((w) => w !== '');
   const of = (role: string) => entries.find((e) => e.identity === role);
   const given = of('given_name'), surname = of('surname');
   const out: Record<string, string> = {};
   if (words.length === 0) return out;
+  const group = entries.find((e) => e.about === 'name');
+  if (group !== undefined) return { [group.id]: words.join(' ') };
   if (given !== undefined) out[given.id] = words.length === 1 ? words[0]! : words.slice(0, -1).join(' ');
   if (surname !== undefined && words.length > 1) out[surname.id] = words[words.length - 1]!;
   return out;
@@ -82,7 +92,11 @@ export const keptAnswers = (entries: readonly Asked[], answers: Answers): Record
 
 /* -- Sending ----------------------------------------------------------------------------------------------------------- */
 
-export interface Person { readonly ring: Ring; readonly role: SealedRole }
+export interface Person {
+  readonly ring: Ring; readonly role: SealedRole;
+  /** A whole group enters: this one. `role` is then the role of those who lead it. */
+  readonly groupId?: string;
+}
 
 /** By which way somebody enters. Without a `person` it is a personal link that this browser keeps. */
 export type Way =
@@ -112,13 +126,30 @@ async function sealedValues(d: Entrance, seatKey: Uint8Array, answers: Answers):
   }));
 }
 
-export async function entryRequest(d: Entrance, place: NewPlace, answers: Answers, agreed: boolean, way: Way): Promise<object> {
+/** The answers and the place they belong to, sealed for the group `d` describes and for whoever sends them. */
+export async function sentOf(d: Entrance, place: NewPlace, answers: Answers, holder: SealedRole | null): Promise<object> {
   const { seatId, link, linkKey, seatKey } = place;
   const label = seatAad(seatId);
   const personKey = d.parts.find((p) => p.part === 'person')?.key;
   const intake = personKey === undefined ? undefined : d.keys?.[personKey];
   if (intake === undefined) throw new Error('no key for the personal part');
   const name = nameIn(d.entries, answers);
+  return {
+    version: d.version, stamp: d.stamp,
+    values: await sealedValues(d, seatKey, answers),
+    seat: {
+      seatId, tokenSha256: toBase64Url(await sha256(link.token)),
+      seatKeySealed: toBase64Url(await seal(linkKey, label, seatKey)),
+      seatKeyForIntake: toBase64Url(await wrapKey(fromBase64Url(intake), label, seatKey)),
+      linkSealed: await sealLink(seatId, seatKey, link),
+      ownNameSealed: name === null ? null : await sealName(seatKey, seatOwnNameAad(seatId), name)
+    },
+    holder: holder === null ? null : { roleId: holder.id, seatKeySealed: toBase64Url(await wrapKey(fromBase64Url(holder.wrapPublicKey), label, seatKey)) }
+  };
+}
+
+export async function entryRequest(d: Entrance, place: NewPlace, answers: Answers, agreed: boolean, way: Way): Promise<object> {
+  const { seatId, seatKey } = place;
   const person = way.kind === 'hand' ? null : way.person;
   const forPlace = async (roleId: string, roleKey: Uint8Array) => toBase64Url(await seal(seatKey, seatRoleAad(seatId, roleId), roleKey));
 
@@ -130,26 +161,28 @@ export async function entryRequest(d: Entrance, place: NewPlace, answers: Answer
     } else byLink = await linkForPerson(person.ring, person.role, way.token, way.info);
   }
   return {
-    version: d.version, stamp: d.stamp, agreed: agreed && way.kind !== 'hand',
-    values: await sealedValues(d, seatKey, answers),
-    seat: {
-      seatId, tokenSha256: toBase64Url(await sha256(link.token)),
-      seatKeySealed: toBase64Url(await seal(linkKey, label, seatKey)),
-      seatKeyForIntake: toBase64Url(await wrapKey(fromBase64Url(intake), label, seatKey)),
-      linkSealed: await sealLink(seatId, seatKey, link),
-      ownNameSealed: name === null ? null : await sealName(seatKey, seatOwnNameAad(seatId), name)
-    },
-    holder: person === null ? null : { roleId: person.role.id, seatKeySealed: toBase64Url(await wrapKey(fromBase64Url(person.role.wrapPublicKey), label, seatKey)) },
+    ...await sentOf(d, place, answers, person?.role ?? null),
+    agreed: agreed && way.kind !== 'hand', groupId: person?.groupId ?? null,
     link: byLink,
     office: way.kind !== 'hand' ? null : { byRoleId: way.byRoleId, roleId: way.roleId, roleKeySealed: await forPlace(way.roleId, way.ring.keyOf(way.roleId)) }
   };
+}
+
+/** The word of the service for a refusal, or `offline`. */
+export function whyNot(e: unknown): { readonly code: string | null; readonly status?: number } {
+  if (e instanceof Unreachable) return { code: 'offline' };
+  const { status, detail } = e as { status?: number; detail?: { code?: unknown } | null };
+  return { status, code: typeof detail?.code === 'string' ? detail.code : status === 410 ? 'gone' : null };
 }
 
 /** What came of it: in, waiting to be let in, or a "no" — by the word of the service for it, `offline` or `failed`. */
 export type Outcome = { readonly state: 'in' | 'waiting' } | { readonly state: 'no'; readonly why: string; readonly text: string | null };
 
 /** The refusals this page has words of its own for (`groupEntry.enter.no.*`). */
-export const REFUSALS: readonly string[] = ['changed', 'closed', 'missing', 'enough', 'full', 'who', 'role', 'other', 'gone'];
+export const REFUSALS: readonly string[] = ['changed', 'closed', 'missing', 'enough', 'full', 'who', 'role', 'other', 'gone', 'leads', 'itself', 'class', 'brought', 'ended', 'nothing'];
+
+/** How `EnterForm` sends what was typed: `enter`, or a member's own answers to another group. */
+export type Send = (d: Entrance, place: NewPlace, answers: Answers, agreed: boolean) => Promise<Outcome>;
 
 export async function enter(d: Entrance, place: NewPlace, answers: Answers, agreed: boolean, way: Way): Promise<Outcome> {
   const mine = way.kind !== 'hand' && way.person === null;
@@ -167,9 +200,8 @@ export async function enter(d: Entrance, place: NewPlace, answers: Answers, agre
     if (mine) announceSeats();
     return { state: 'waiting' };
   } catch (e) {
-    if (e instanceof Unreachable) return { state: 'no', why: 'offline', text: null };
-    const { status, detail } = e as { status?: number; detail?: { code?: unknown } | null };
-    const code = typeof detail?.code === 'string' ? detail.code : status === 410 ? 'gone' : null;
+    const { code, status } = whyNot(e);
+    if (code === 'offline') return { state: 'no', why: 'offline', text: null };
     /* It had arrived the first time. */
     if (code === 'waiting') return { state: 'waiting' };
     if (code === 'already') return way.kind === 'ask' && mine ? { state: 'waiting' } : inside();

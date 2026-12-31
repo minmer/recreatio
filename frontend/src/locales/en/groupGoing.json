@@ -1,0 +1,152 @@
+{
+  "nothing": "Nothing is asked about the members of your group. Nothing about them is passed on.",
+  "sees": {
+    "group": "The others in “{group}” see: {what}.",
+    "person": "Only you and the administrators of “{group}” see: {what}.",
+    "personMore": "You, the administrators of “{group}” and others see: {what}.",
+    "personAnyway": "The administrators of “{group}” see in any case: {what}.",
+    "leaders": "You and everybody who leads “{group}” see: {what}.",
+    "extra": "You and some people of “{group}” see: {what}.",
+    "elsewhere": "Kept in another place, ask an administrator of “{group}” who sees it: {what}."
+  },
+  "sides": {
+    "group": "What it asks about a whole group",
+    "members": "What it asks each member of such a group",
+    "themselves": "Each member decides alone, at the entrance of their own group. The group here is not told who has not answered, or how many members there are.",
+    "nothing": "This group asks nothing about the members of a group that comes. Nothing about them is passed on."
+  },
+  "enter": {
+    "who": "Who enters?",
+    "as": {
+      "me": "Just me",
+      "group": "A whole group that I lead"
+    },
+    "which": "Which group?",
+    "signIn": "Only whole groups join here. Whoever leads a group signs in first and then brings it in.",
+    "noGroup": "Only whole groups join here, and you lead none. Ask whoever leads your group to open this page.",
+    "youAreIn": "You are in this group already.",
+    "open": "Open this group",
+    "along": "Who comes in with it",
+    "alongLeaders": {
+      "one": "Everybody who leads “{group}”. That is one person now. Whoever leads it later comes in too.",
+      "other": "Everybody who leads “{group}”. That is {count} people now. Whoever leads it later comes in too."
+    },
+    "alongYou": "Only you for now. Your group “{group}” gets a role for those who lead it. Whoever gets this role later comes in too.",
+    "notMembers": "The members do not come in, and nobody here is told who they are or how many.",
+    "aboutGroup": "What is asked about your group",
+    "aboutMembers": "What each member is asked afterwards",
+    "themselves": "Your members read this at the entrance of your group. Each of them sends it alone, or not. You cannot do it for them.",
+    "agree": "The others here may see: {what}.",
+    "go": "Enter with “{group}”",
+    "roleName": "Leaders of {group}",
+    "isIn": "“{group}” is in.",
+    "nowMembers": "Now its members are asked: at the entrance of “{group}”. Tell them to look there.",
+    "toOurs": "See who has answered",
+    "waiting": "You have asked for “{group}”. Whoever lets people in decides. Until then your members are told nothing."
+  },
+  "mine": {
+    "title": "Your group in this group",
+    "name": "The name of your group, as the others see it",
+    "yes": "The others may see: {what}.",
+    "no": "The others do not see: {what}. Whoever leads this group does."
+  },
+  "leave": {
+    "go": "Leave with the whole group",
+    "say": "Everybody who leads your group loses access at once. What your members sent is marked as taken back there, and they are told that the group has left. The administrators there keep the answers until they delete them.",
+    "yes": "Leave with the whole group"
+  },
+  "member": {
+    "goes": "Your group goes to “{group}”.",
+    "asksYou": "“{group}” asks you for: {what}.",
+    "nothingYet": "Nothing about you has gone there. You decide.",
+    "look": "Look and decide",
+    "goesTo": {
+      "one": "Your group goes to: {groups}.",
+      "other": "Your group goes to these groups: {groups}."
+    },
+    "more": "More about it",
+    "who": "For whom?",
+    "title": "What “{group}” asks you for, and who sees it",
+    "onlyYou": "Nothing goes to “{group}” unless you send it here. You can also send nothing.",
+    "send": "Send to “{group}”",
+    "sendNothing": "Send nothing",
+    "sendAgain": "Send it once more, corrected",
+    "sendAfter": "Send something after all",
+    "takeBack": "Take back what I sent",
+    "leaders": "Whoever leads your group sees that you have answered, not what.",
+    "said": {
+      "sent": "You sent your answers to “{group}” on {day}.",
+      "nothing": "You said on {day} that you send nothing to “{group}”.",
+      "gone": "You sent your answers on {day}. “{group}” has put them aside."
+    },
+    "again": "“{group}” now asks something new. Please look at it once more.",
+    "introduce": "First say who you are. Your own group sees this name, “{group}” does not.",
+    "introduceGo": "This is me",
+    "notYou": "Only somebody who belongs to this group can answer here."
+  },
+  "lead": {
+    "who": "Where this group goes, and who has not answered yet",
+    "typed": "This group wants to come in. The name was typed by whoever brings it. With it come all who lead it, not the members.",
+    "answered": {
+      "one": "One of {all} has answered.",
+      "other": "{count} of {all} have answered."
+    },
+    "silent": "Not yet: {names}.",
+    "silentUnnamed": {
+      "one": "And one person without a name here.",
+      "other": "And {count} people without a name here."
+    },
+    "notWhat": "You see who has not answered yet, not what the others said. You cannot answer for anybody. Remind them if it matters.",
+    "notMine": "Somebody else brought the group in with another role. Only whoever has that role can take it out here."
+  },
+  "ended": {
+    "say": "“{group}”: your group has not been there since {day}.",
+    "sent": "What you sent is marked as taken back there."
+  },
+  "page": {
+    "title": "With other groups",
+    "none": "This group does not go to any other group.",
+    "noneLead": "This group does not go to any other group, and no group has come here. To go somewhere, open the link or the address of the other group.",
+    "goes": "This group goes to “{group}”",
+    "since": "Since {day}."
+  },
+  "here": {
+    "title": "Groups in this group",
+    "sealed": "You may not read what they answered.",
+    "nameless": "A group",
+    "noneSent": "None of its members has sent anything yet.",
+    "sent": {
+      "one": "One member has sent something:",
+      "other": "{count} members have sent something:"
+    },
+    "notTold": "You are not told how many members a group has, or who has not answered.",
+    "left": "“{group}” has not been here since {day}. What its members sent is marked as taken back.",
+    "out": "Take this group out",
+    "outSay": "Everybody who leads it loses access at once. What its members sent is marked as taken back, and they are told that the group is no longer here.",
+    "outYes": "Take it out"
+  },
+  "edit": {
+    "who": "Who enters?",
+    "coming": {
+      "persons": "Single people",
+      "groups": "Whole groups",
+      "both": "Single people and whole groups"
+    },
+    "whoSay": "With a whole group come in only those who lead it. You can ask something about the group, and something of each member. The members then decide alone.",
+    "nameFirst": "A group has to say what it is called.",
+    "askName": "Ask for the name of the group",
+    "nameQuestion": "Name of the group",
+    "namePurpose": "So that we know which group it is.",
+    "about": "About whom is this?",
+    "aboutWhom": {
+      "person": "a person",
+      "name": "the group: its name",
+      "lead": "the group: who leads it",
+      "group": "the group: something else"
+    },
+    "memberToo": "Each member of a group that comes is asked this too.",
+    "memberOnly": "Each member of a group that comes is asked this. The others in the group do not see it.",
+    "shownGroup": "The others in the group may see it, if whoever leads that group agrees.",
+    "noMembers": "You ask nothing about the members of a group that comes. They and whoever leads them are told exactly that."
+  }
+}

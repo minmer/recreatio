@@ -25,6 +25,8 @@ interface EntryRow {
   readonly version: number; readonly askedVersion: number; readonly agreed: boolean; readonly at: string; readonly byOffice: boolean;
   /** Only while a personal link waits, and only for whoever reads the answers. */
   readonly seatKeyForIntake?: string | null;
+  /** A whole group: whoever leads it comes in with this entry (`GroupEnters.tsx`). */
+  readonly group?: boolean;
 }
 
 export interface EntryPeople {
@@ -36,6 +38,11 @@ export interface EntryPeople {
   readonly personAreaId: string | null;
   readonly roles: readonly string[] | null;
   readonly people: readonly EntryRow[];
+  /** What members of groups have sent, each with the entry of their group; and the groups that went out lately. */
+  readonly through?: {
+    readonly entries: readonly { readonly registrationId: string; readonly entryId: string; readonly at: string }[];
+    readonly left: readonly { readonly registrationId: string; readonly at: string }[];
+  };
 }
 
 /** `null`: a group without a description, or a service from before. */
@@ -54,31 +61,41 @@ export interface EntryRequest {
 /** Everybody who waits, longest first, with what they answered. */
 export async function entryRequestsOf(caller: AccountCaller, people: EntryPeople): Promise<EntryRequest[]> {
   const waiting = people.people.filter((p) => !p.letIn).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  const closed = () => waiting.map((row): EntryRequest => ({ row, name: null, shown: null, answers: [] }));
-  if (waiting.length === 0 || people.formId === null) return closed();
+  const said = await answersOf(caller, people, waiting.map((row) => row.registrationId));
+  return waiting.map((row): EntryRequest => ({ row, ...said(row.registrationId) }));
+}
 
-  const [{ registrations }, { fields }, { entries }] = await Promise.all([loadRegistrations(people.formId), loadFields(people.formId), loadDescription(people.areaId)]);
+type Said = Omit<EntryRequest, 'row'>;
+const SEALED: Said = { name: null, shown: null, answers: [] };
+
+/** What stands in these entries, as far as this account may read it. `all`: also what was put aside or taken back. */
+export async function answersOf(caller: AccountCaller, people: EntryPeople, ids: readonly string[], all = false): Promise<(registrationId: string) => Said> {
+  if (ids.length === 0 || people.formId === null) return () => SEALED;
+  const [{ registrations }, { fields }, { entries }] = await Promise.all([loadRegistrations(people.formId, all), loadFields(people.formId), loadDescription(people.areaId)]);
   const areaOf = new Map(fields.map((f) => [f.fieldId, f.areaId]));
   const keys = (await Promise.all([...new Set(areaOf.values())].map(async (areaId): Promise<IntakeKey[]> => {
     const privateKey = await openIntakePrivate(areaId, caller.me.ring).catch(() => null);
     return privateKey === null ? [] : [{ areaId, privateKey }];
   }))).flat();
-  return Promise.all(waiting.map(async (row): Promise<EntryRequest> => {
-    const sent = registrations.find((r) => r.registrationId.toLowerCase() === row.registrationId.toLowerCase());
+  const found = new Map(await Promise.all([...new Set(ids.map((id) => id.toLowerCase()))].map(async (id): Promise<[string, Said]> => {
+    const sent = registrations.find((r) => r.registrationId.toLowerCase() === id);
     const values = sent === undefined ? new Map<string, string>() : (await readAcross(sent, keys, areaOf)).values;
-    return { row, ...wordsOf(entries, values) };
-  }));
+    return [id, wordsOf(entries, values)];
+  })));
+  return (id) => found.get(id.toLowerCase()) ?? SEALED;
 }
 
-/** Pure: the name, and the other answers in the order of the description. */
-export function wordsOf(entries: readonly Asked[], values: ReadonlyMap<string, string>): Omit<EntryRequest, 'row'> {
+/** Pure: the name, of the person or of the group, and the other answers in the order of the description. */
+export function wordsOf(entries: readonly Asked[], values: ReadonlyMap<string, string>): Said {
   const answers = Object.fromEntries([...values].map(([id, value]) => [id.toLowerCase(), value]));
-  const all = entries.map((e) => ({ ...e, id: e.id.toLowerCase() }));
+  const lower = entries.map((e) => ({ ...e, id: e.id.toLowerCase() }));
+  const group = lower.some((e) => e.about === 'name' && answers[e.id] !== undefined);
+  const all = lower.filter((e) => ((e.about ?? null) !== null) === group);
   const names = ['given_name', 'surname', 'nickname'];
   return {
     name: shownName(all.map((e) => ({ ...e, shown: true })), answers), shown: shownName(all, answers),
     answers: all.flatMap((e) => {
-      const value = names.includes(e.identity) ? '' : shownAnswer(e.kind, answers[e.id] ?? '');
+      const value = names.includes(e.identity) || e.about === 'name' ? '' : shownAnswer(e.kind, answers[e.id] ?? '');
       return value === '' ? [] : [{ label: e.label, value }];
     })
   };

@@ -10,7 +10,7 @@
  * old promise; the page shows the new one and says so.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { issuerIn, type LinkInfo } from '../../links/linkAccess';
 import { LinkShare } from '../../links/LinkShare';
@@ -25,9 +25,12 @@ import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
 import { Away } from '../bits';
 import { useLookAgain } from '../lookAgain';
-import { enter, fieldsOf, heldEntry, isMinor, keptAnswers, leaveGroup, missingOf, newPlace, prefilled, shownName, shownOf, writeName, type Outcome, type Way } from './enter';
-import { listed, loadDescription, type Entrance } from './model';
+import { enter, fieldsOf, heldEntry, isMinor, keptAnswers, leaveGroup, missingOf, newPlace, prefilled, shownName, shownOf, writeName, type Outcome, type Send, type Way } from './enter';
+import { listed, loadDescription, sideOf, type Entrance } from './model';
 import { Overview } from './Overview';
+
+/* A whole group enters: loaded only where that is possible. */
+const GroupEnters = lazy(() => import('./GroupEnters').then((m) => ({ default: m.GroupEnters })));
 
 /** Nothing about these questions is worked out from other answers. */
 const PLAIN: FormOutcome = { hidden: new Set(), messages: new Map(), labels: new Map(), required: new Set(), values: new Map() };
@@ -38,15 +41,20 @@ const sayNo = (t: T, no: Extract<Outcome, { state: 'no' }>): string =>
 export interface EnterDone { readonly state: 'in' | 'waiting'; readonly place: ReturnType<typeof newPlace>; readonly answers: Readonly<Record<string, string>> }
 
 /** The description, the questions, the decision, the button. Reads the description again when the service says that it has changed. */
-export function EnterForm({ first, again, way, name, button, hand = false, onDone, children }: {
+export function EnterForm({ first, again, send: sends, name, button, hand = false, head, agreeWords = 'groupEntry.enter.agree', onDone, children }: {
   readonly first: Entrance;
   readonly again: () => Promise<Entrance>;
-  readonly way: Way;
+  /** Sends it, by whatever way: `enter` for whoever enters. */
+  readonly send: Send;
   /** How the person is called in their account: offered in the fields for the name. */
   readonly name: string | null;
   readonly button: string;
   /** Filled in for somebody else: that person is asked themselves whether the others may see them. */
   readonly hand?: boolean;
+  /** Instead of the overview of this group. */
+  readonly head?: (d: Entrance) => ReactNode;
+  /** The key of the question whether the others may see it. */
+  readonly agreeWords?: string;
   readonly onDone: (done: EnterDone, agreed: boolean, d: Entrance) => Promise<void> | void;
   /** Between the overview and the questions: who enters, if there is a choice. */
   readonly children?: ReactNode;
@@ -78,7 +86,7 @@ export function EnterForm({ first, again, way, name, button, hand = false, onDon
     if (missing.length > 0) { setNo(null); return; }
     setBusy(true); setNo(null);
     try {
-      const done = await enter(d, place.current, answers, agreed, way);
+      const done = await sends(d, place.current, answers, agreed);
       if (done.state !== 'no') { await onDone({ state: done.state, place: place.current, answers }, agreed, d); return; }
       if (done.why === 'changed') {
         const next = await again().catch(() => null);
@@ -93,7 +101,7 @@ export function EnterForm({ first, again, way, name, button, hand = false, onDon
   return (
     <div className="ge-enter" ref={top} data-entry-form={d.version}>
       {changed && <p className="gs-note" role="alert" data-entry-changed="">{sayNo(t, no)}</p>}
-      <Overview description={d} />
+      {head === undefined ? <Overview description={d} /> : head(d)}
       {!d.open ? <p className="gs-note" role="status" data-entry-closed="">{t('groupEntry.enter.no.closed')}</p> : (
         <form className="wk-form ge-form" noValidate onSubmit={(e) => { void send(e); }}>
           {children}
@@ -101,8 +109,8 @@ export function EnterForm({ first, again, way, name, button, hand = false, onDon
             onAnswer={(id, value) => setTyped((had) => ({ ...had, [id]: value }))} />
           {shown.length > 0 && !hand && (
             <div className="ge-agree" data-entry-agree="">
-              <label className="wk-check"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /><span>{t('groupEntry.enter.agree', { what })}</span></label>
-              <p className="ge-who">{t(agreed ? 'groupEntry.enter.agreeBack' : 'groupEntry.enter.agreeNo')}</p>
+              <label className="wk-check"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /><span>{t(agreeWords, { what })}</span></label>
+              {(agreed || agreeWords === 'groupEntry.enter.agree') && <p className="ge-who">{t(agreed ? 'groupEntry.enter.agreeBack' : 'groupEntry.enter.agreeNo')}</p>}
             </div>
           )}
           {shown.length > 0 && hand && <p className="ge-who">{t('groupEntry.enter.handAgree', { what })}</p>}
@@ -117,7 +125,8 @@ export function EnterForm({ first, again, way, name, button, hand = false, onDon
 
 /* -- A person enters -------------------------------------------------------------------------------------------------------- */
 
-type Found = { readonly d: Entrance; readonly me: Me | null; readonly held: Awaited<ReturnType<typeof heldEntry>> };
+/** `d`: what one person is asked. `whole`: with what is asked about a group and its members. */
+type Found = { readonly d: Entrance; readonly whole: Entrance; readonly me: Me | null; readonly held: Awaited<ReturnType<typeof heldEntry>> };
 
 /**
  * By a link (`link`) or by asking. `onIn`: this person belongs to the group now, or did already. The names of the persons come from the
@@ -149,7 +158,7 @@ export function EnterBox({ areaId, who, link, onIn, none, waiting, below }: {
     void (async () => {
       const [me, held] = await Promise.all([who === null ? null : loadMe(who), who === null ? heldEntry(areaId) : null]);
       const d = held?.description ?? await loadDescription(areaId);
-      if (live) setFound({ d, me, held });
+      if (live) setFound({ d: sideOf(d, 'person'), whole: d, me, held });
     })().catch((e: unknown) => { if (live) setFound(e instanceof Unreachable ? 'away' : 'none'); });
     return () => { live = false; };
   }, [areaId, who, turn]);
@@ -160,7 +169,10 @@ export function EnterBox({ areaId, who, link, onIn, none, waiting, below }: {
     return found.me.roles.filter((r) => r.kind === 'person' && !isIn(r.id));
   }, [found]);
   /* Everybody of this browser is in already. */
-  const already = found !== null && typeof found !== 'string' && (found.held?.entry.letIn === true || (found.me !== null && persons.length === 0 && found.d.mine.some((m) => m.letIn)));
+  const isIn = found !== null && typeof found !== 'string' && (found.held?.entry.letIn === true || (found.me !== null && persons.length === 0 && found.d.mine.some((m) => m.letIn)));
+  /* Whoever leads a group may be in themselves and come back with their group. */
+  const groups = found !== null && typeof found !== 'string' && found.me !== null && found.whole.who !== 'persons';
+  const already = isIn && !groups;
   useEffect(() => { if (already) inside.current(); }, [already]);
 
   /* The request of whoever waits here: once it is answered, this page goes on by itself. */
@@ -191,43 +203,54 @@ export function EnterBox({ areaId, who, link, onIn, none, waiting, below }: {
       </select>
     </label>
   );
-  if (waits) {
-    /* One's own request can be taken back as long as nobody has answered it. */
-    const mine = held !== null ? { self: { kind: 'seat', token: held.token } as const, entry: held.entry }
-      : me === null ? null : (() => { const entry = d.mine.find((m) => !m.letIn && m.roleId?.toLowerCase() === person?.id.toLowerCase()); return entry === undefined ? null : { self: { kind: 'account', ring: me.ring } as const, entry }; })();
-    return (
-      <div className="ge-enter" data-entry-waiting="">
-        <p className="gs-note" role="status">{t('groupEntry.enter.waiting')}</p>
-        {chooser}
-        {waiting}
-        {mine !== null && (
-          <p><button type="button" className="wk-link-btn" data-entry-withdraw="" onClick={() => {
-            setFailed(false);
-            void leaveGroup(mine.self, areaId, mine.entry).then(() => { if (mine.self.kind === 'seat') forget(mine.self.token); setAsked(false); setTurn((n) => n + 1); }, () => setFailed(true));
-          }}>{t('groupEntry.mine.withdraw')}</button></p>
-        )}
-        {failed && <p className="wk-error" role="alert">{t('groupEntry.failed')}</p>}
-        <Overview description={d} />
-      </div>
-    );
+  /* Nobody is signed in, and only whole groups come here: whoever leads one needs their account for it. */
+  if (me === null && found.whole.who === 'groups') {
+    return <div className="ge-enter" data-entry-groups-only=""><p className="gs-note" role="status">{t('groupGoing.enter.signIn')}</p><Overview description={sideOf(found.whole, 'group')} title={t('groupGoing.enter.aboutGroup')} /></div>;
   }
+  const aloneOf = (): ReactNode => {
+    if (waits) {
+      /* One's own request can be taken back as long as nobody has answered it. */
+      const mine = held !== null ? { self: { kind: 'seat', token: held.token } as const, entry: held.entry }
+        : me === null ? null : (() => { const entry = d.mine.find((m) => !m.letIn && m.roleId?.toLowerCase() === person?.id.toLowerCase()); return entry === undefined ? null : { self: { kind: 'account', ring: me.ring } as const, entry }; })();
+      return (
+        <div className="ge-enter" data-entry-waiting="">
+          <p className="gs-note" role="status">{t('groupEntry.enter.waiting')}</p>
+          {chooser}
+          {waiting}
+          {mine !== null && (
+            <p><button type="button" className="wk-link-btn" data-entry-withdraw="" onClick={() => {
+              setFailed(false);
+              void leaveGroup(mine.self, areaId, mine.entry).then(() => { if (mine.self.kind === 'seat') forget(mine.self.token); setAsked(false); setTurn((n) => n + 1); }, () => setFailed(true));
+            }}>{t('groupEntry.mine.withdraw')}</button></p>
+          )}
+          {failed && <p className="wk-error" role="alert">{t('groupEntry.failed')}</p>}
+          <Overview description={d} />
+        </div>
+      );
+    }
 
-  const way: Way = { ...(link === null ? { kind: 'ask' } : { kind: 'link', token: link.token, info: link.info }), person: me === null || person === null ? null : { ring: me.ring, role: person } };
-  return (
-    <><EnterForm key={person?.id ?? 'nobody'} first={d} again={() => loadDescription(areaId)} way={way} name={person === null ? null : me?.names.get(person.id) ?? null}
-      button={t(link === null ? 'groupEntry.enter.ask' : 'groupEntry.enter.go')}
-      onDone={async (done, agreed, now) => {
-        if (done.state === 'waiting') { setAsked(true); setTurn((n) => n + 1); return; }
-        if (who !== null) forgetKeys();
-        /* The name for the others: only after the yes, and only what the group shows. If this fails, the entrance of the group tries again. */
-        const name = agreed ? shownName(now.entries, done.answers) : null;
-        if (name !== null) await showName(areaId, who, person?.id ?? null, name).catch(() => undefined);
-        inside.current();
-      }}>
-      {link === null && <p className="gs-say">{t('groupEntry.enter.askLede')}</p>}
-      {chooser}
-    </EnterForm>{below}</>
-  );
+    const way: Way = { ...(link === null ? { kind: 'ask' } : { kind: 'link', token: link.token, info: link.info }), person: me === null || person === null ? null : { ring: me.ring, role: person } };
+    return (
+      <><EnterForm key={person?.id ?? 'nobody'} first={d} again={async () => sideOf(await loadDescription(areaId), 'person')} send={(now, place, answers, agreed) => enter(now, place, answers, agreed, way)} name={person === null ? null : me?.names.get(person.id) ?? null}
+        button={t(link === null ? 'groupEntry.enter.ask' : 'groupEntry.enter.go')}
+        onDone={async (done, agreed, now) => {
+          if (done.state === 'waiting') { setAsked(true); setTurn((n) => n + 1); return; }
+          if (who !== null) forgetKeys();
+          /* The name for the others: only after the yes, and only what the group shows. If this fails, the entrance of the group tries again. */
+          const name = agreed ? shownName(now.entries, done.answers) : null;
+          if (name !== null) await showName(areaId, who, person?.id ?? null, name).catch(() => undefined);
+          inside.current();
+        }}>
+        {link === null && <p className="gs-say">{t('groupEntry.enter.askLede')}</p>}
+        {chooser}
+      </EnterForm>{below}</>
+    );
+  };
+
+  const alone = found.whole.who === 'groups' || isIn ? null : aloneOf();
+  return groups && who !== null
+    ? <Suspense fallback={<Loading lines={4} />}><GroupEnters whole={found.whole} me={me!} who={who} link={link} alone={alone} personIn={isIn} onIn={onIn} below={below} /></Suspense>
+    : <>{alone}</>;
 }
 
 async function showName(areaId: string, who: Who | null, personId: string | null, name: string): Promise<void> {
@@ -255,7 +278,8 @@ export function HandPage({ areaId, who, back }: { readonly areaId: string; reado
     const by = me === null ? null : await issuerIn(me.ring, areaId);
     /* Only what one has oneself can be given. */
     const roles = me === null ? [] : (d.roles ?? []).filter((id) => me.ring.has(id));
-    setFound(me === null || by === null || roles.length === 0 ? 'none' : { d, me, by, roles });
+    /* Where only whole groups enter, nobody is entered alone. */
+    setFound(me === null || by === null || roles.length === 0 || d.who === 'groups' ? 'none' : { d: sideOf(d, 'person'), me, by, roles });
   }, [areaId, who]);
   useEffect(() => {
     let live = true;
@@ -284,8 +308,8 @@ export function HandPage({ areaId, who, back }: { readonly areaId: string; reado
       {top}
       <h1 className="wk-h1">{t('groupEntry.enter.handTitle')}</h1>
       <p className="gs-say">{t('groupEntry.enter.handSay')}</p>
-      <EnterForm key={round} first={found.d} again={() => loadDescription(areaId)} name={null} hand button={t('groupEntry.enter.handGo')}
-        way={{ kind: 'hand', ring: found.me.ring, byRoleId: found.by, roleId: given }}
+      <EnterForm key={round} first={found.d} again={async () => sideOf(await loadDescription(areaId), 'person')} name={null} hand button={t('groupEntry.enter.handGo')}
+        send={(d, place, answers, agreed) => enter(d, place, answers, agreed, { kind: 'hand', ring: found.me.ring, byRoleId: found.by, roleId: given })}
         onDone={({ place, answers }, _, d) => {
           setDone({
             name: shownName(d.entries.map((e) => ({ ...e, shown: true })), answers),

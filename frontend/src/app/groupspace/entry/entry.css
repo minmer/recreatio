@@ -49,3 +49,22 @@ span.ge-who { display: block; }
 .ge-missing { display: grid; gap: var(--wk-space-2); color: var(--wk-ink-2); }
 :is([data-group-entry], .ge-enter) :is(.wk-btn, .wk-link-btn, input[type="date"]) { min-height: 2.75rem; }
 [data-group-entry] .wk-check { min-height: 2.75rem; }
+
+/* A whole group enters another one; the page of both sides. */
+.ge-coming { display: grid; gap: var(--wk-space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
+.ge-coming legend { padding: 0 0 var(--wk-space-2); font-size: var(--wk-text-lg); font-weight: 750; line-height: 1.25; }
+.ge-coming .wk-check { min-height: 2.75rem; }
+.ge-which { max-width: 34rem; }
+.ge-enter .gs-note > * { margin-block: 0; }
+.ge-enter .gs-note > * + * { margin-top: var(--wk-space-2); }
+.ge-slot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-3); margin-top: var(--wk-space-5); }
+.ge-slot > * { margin-block: 0; }
+.ge-going { display: grid; gap: var(--wk-space-2); }
+.ge-going > * { margin-block: 0; overflow-wrap: anywhere; }
+.ge-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-4); margin-top: var(--wk-space-5); min-width: 0; }
+.ge-group > *, .ge-ours > *, .ge-here > * { margin-block: 0; }
+.ge-big { font-size: var(--wk-text-xl); font-weight: 750; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.ge-ours, .ge-here { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wk-space-2); padding: var(--wk-space-4) 0; border-top: 1px solid var(--wk-line-strong); }
+.ge-ours { border-bottom: 1px solid var(--wk-line-strong); }
+.ge-sent { list-style: none; margin: 0; padding: 0; }
+.ge-sent > li { padding: var(--wk-space-2) 0; border-top: 1px solid var(--wk-line); overflow-wrap: anywhere; }

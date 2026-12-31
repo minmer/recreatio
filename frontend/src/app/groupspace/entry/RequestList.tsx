@@ -31,7 +31,7 @@ export function EntryRequests({ caller, people, requests, busy, act }: {
             <div className="gs-request-who">
               <b>{r.name ?? t('groupHome.lead.someone')}</b> <time dateTime={r.row.at}>{whenWords(r.row.at, new Date(), t.locale)}</time>
               {r.answers.length > 0 && <dl className="ge-answers">{r.answers.map((a, i) => <div key={i}><dt>{a.label}</dt><dd>{a.value}</dd></div>)}</dl>}
-              {r.name !== null && <p className="gs-hint">{t('groupHome.lead.typed')}</p>}
+              {r.name !== null && <p className="gs-hint">{t(r.row.group === true ? 'groupGoing.lead.typed' : 'groupHome.lead.typed')}</p>}
             </div>
             <div className="wk-actions">
               {/* Nobody is let in unread: one would not know whom. */}
