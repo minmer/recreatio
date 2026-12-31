@@ -44,3 +44,15 @@ IF OBJECT_ID('app.contact_rule', 'U') IS NULL AND OBJECT_ID('app.agreement', 'U'
 GO
 
 /* === END OF BLOCK 2 === */
+
+/* === BLOCK 4, FILES OF A GROUP ===========================================================================================
+
+   No file and no page is lost. What is lost is only what the table knew: a sealed page is again judged as a whole, until it is saved
+   after the step has run once more, and a file whose last place was a part for one group is again like any file that stands nowhere.
+   It comes last with the agreements and waits until blocks 1 and 3 are gone, so that a stop there leaves everything as it was. */
+
+IF OBJECT_ID('app.contact_rule', 'U') IS NULL AND OBJECT_ID('app.group_entry', 'U') IS NULL AND OBJECT_ID('app.page_file_place', 'U') IS NOT NULL
+    DROP TABLE app.page_file_place;
+GO
+
+/* === END OF BLOCK 4 === */

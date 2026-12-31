@@ -303,10 +303,11 @@ public static class Changes
 
     /// <summary>
     /// Die Änderung und ihren Datensatz in EINER Transaktion: erst der Datensatz, dann <paramref name="write"/>.
-    /// <c>false</c>: abgelehnt, zurückgerollt, die Antwort ist geschrieben.
+    /// <c>false</c>: abgelehnt, zurückgerollt, die Antwort ist geschrieben. <paramref name="page"/>: the page whose look, map, subject or menu this
+    /// is — a file it no longer names, or names anew, is noted in the same transaction (<see cref="PageFiles.RememberAsync"/>).
     /// </summary>
     internal static async Task<bool> WriteAsync(
-        HttpContext ctx, SqlConnection connection, Signed signed, Func<SqlTransaction, Task> write)
+        HttpContext ctx, SqlConnection connection, Signed signed, Func<SqlTransaction, Task> write, Guid? page = null)
     {
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         if (!await RecordAsync(ctx, connection, tx, signed))
@@ -314,8 +315,12 @@ public static class Changes
             await tx.RollbackAsync(ctx.RequestAborted);
             return false;
         }
+        var stood = page is { } shows ? await PageFiles.StandingAsync(connection, tx, [shows], ctx.RequestAborted) : null;
         await write(tx);
+        await PageFiles.RememberAsync(connection, tx, stood, ctx.RequestAborted);
         await tx.CommitAsync(ctx.RequestAborted);
+        /* What a page shows decides who gets its files: it holds at once. */
+        if (page is not null) PageFiles.ForgetShown(); else PageFiles.Forget();
         return true;
     }
 

@@ -18,6 +18,7 @@
  */
 
 import { forgetLoadedPageKeys, loadPage, pageKeyOf, type PageContent } from './page';
+import { filesIn } from './fileNames';
 import { loadMenu } from './menu';
 import { encodePath } from './pageImages';
 import { newPageKey, openAreasAmong, sealAad, sealPiece, type PageKey, type SealWrap } from './pageSeal';
@@ -85,7 +86,12 @@ export async function sealPage(path: string, areas: readonly string[], ownerRole
       config: part.kind === 'form' ? null : await piece(sealAad.config(part, version), part.config)
     }))),
     menu: await piece(sealAad.menu(key.id, version), menu),
-    files
+    files,
+    /* From now on the service cannot read which files stand where. */
+    names: {
+      parts: Object.fromEntries(page.parts.map((part) => [part.id, filesIn(part.layout, part.config ?? '')])),
+      look: filesIn(page.theme ?? ''), logic: filesIn(page.logic ?? ''), subject: filesIn(page.subject ?? ''), menu: filesIn(menu ?? '')
+    }
   };
 
   await changeCall(changeThing.page(path), 'page-seal', `/workspace/page-seal/${encodePath(path)}`, { method: 'PUT', body: JSON.stringify(body) });

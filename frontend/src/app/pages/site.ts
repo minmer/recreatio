@@ -16,7 +16,7 @@ import { askPage, type PageContent } from './page';
 /** 0121 — eine versiegelte Seite wird auch hier geöffnet, wie unter recreatio.pl. */
 export const loadSite = async (host: string, path = '', seats: readonly string[] = [], links: readonly string[] = []): Promise<PageContent> =>
   askPage(`site:${host}/${path}`,
-    `/site?keys=1&host=${encodeURIComponent(host)}`
+    `/site?keys=1&short=1&host=${encodeURIComponent(host)}`
     + (path === '' ? '' : `&path=${encodeURIComponent(path)}`)
     + (seats.length === 0 ? '' : `&seats=${encodeURIComponent(seats.join(','))}`)
     + (links.length === 0 ? '' : `&links=${encodeURIComponent(links.join(','))}`)
