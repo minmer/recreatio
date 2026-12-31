@@ -262,7 +262,9 @@ public static partial class Roles
             return;
         }
 
+        var gate = await EntryGate.WatchAsync(connection, tx, null, [id], ctx.RequestAborted);
         await InsertHolderAsync(connection, tx, id, holderId, edgeId, edgeKind, createdAt, body, ctx.RequestAborted);
+        if (await EntryGate.RefusedAsync(ctx, gate, tx)) return;
 
         await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { id = Ids.ToText(edgeId) });
@@ -456,6 +458,7 @@ public static partial class Roles
             if (kind is not null) cmd.Parameters.AddWithValue("@kind", kind);
             await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
         }
+        await Entry.EndGoneAsync(connection, tx, [holderId], DateTimeOffset.UtcNow, ctx.RequestAborted);
 
         await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { ok = true });
@@ -623,6 +626,18 @@ public static partial class Roles
             }
         }
 
+        /* 0170 — whoever is in a group only through this role is out of it now, and their entry ends with it. */
+        var holding = new List<Guid>();
+        await using (var held = new SqlCommand("""
+            SELECT from_role_id FROM app.role_edge WHERE to_role_id = @id AND revoked_at IS NULL
+            UNION SELECT access_id FROM app.access_role WHERE role_id = @id;
+            """, scope.Connection, scope.Tx))
+        {
+            held.Parameters.AddWithValue("@id", id);
+            await using var reader = await held.ExecuteReaderAsync(ctx.RequestAborted);
+            while (await reader.ReadAsync(ctx.RequestAborted)) holding.Add(reader.GetGuid(0));
+        }
+
         await using var cmd = new SqlCommand("""
             UPDATE app.role      SET revoked_at   = @now WHERE id = @id AND revoked_at IS NULL;
             UPDATE app.role_edge SET revoked_at   = @now WHERE (from_role_id = @id OR to_role_id = @id) AND revoked_at IS NULL;
@@ -632,6 +647,7 @@ public static partial class Roles
         cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
         cmd.Parameters.AddWithValue("@id", id);
         await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+        await Entry.EndGoneAsync(scope.Connection, scope.Tx, holding, DateTimeOffset.UtcNow, ctx.RequestAborted);
 
         await scope.Tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { ok = true });

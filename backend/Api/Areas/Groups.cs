@@ -366,6 +366,7 @@ public static class Groups
 
             // DARF: ohne `certify` lässt hier niemand jemanden herein — auch was eben hereinkam, zählt.
             if (!plan.May(Capability.Certify)) return new No(StatusCodes.Status403Forbidden, "Tu nikogo nie wpuszczasz.");
+            if (!Area.MayGiveAsync(capability, needed => Task.FromResult(plan.May(needed))).Result) return new No(StatusCodes.Status403Forbidden, Area.GivesTooMuch);
 
             /* „Tylko ja" ist eine Gruppe nie (CheckAreaAsync). Ein neuer Bereich hat nur die erste Epoche. */
             if (item.Epoch != 1) return Bad("Nowa grupa ma tylko epokę 1.");
@@ -634,6 +635,8 @@ public static class Groups
             if (grant.Epoch != 1) return Bad("Nowa grupa ma tylko epokę 1.");
             unproven = Area.CheckGrantCertificate(grant, areaId, subjectId, by, certificateId, capability, issuerKey, signature, now, out var record);
             if (unproven is not null) return Bad(unproven);
+            if (!Area.MayGiveAsync(capability, needed => Task.FromResult(Capabilities.CoversAny(certificates.Select(c => c.Record.Capability), needed))).Result)
+                return new No(StatusCodes.Status403Forbidden, Area.GivesTooMuch);
             if (grants.Any(g => g.Subject == subjectId)) return new No(StatusCodes.Status409Conflict, GrantTaken);
             grants.Add((subjectId, key, record!, signature));
         }

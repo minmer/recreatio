@@ -89,6 +89,13 @@ public static partial class Form
 
         var extension = shape.Value.ExtendsId is not null;
 
+        /* 0170 — somebody is written into a described group by hand on the page of its entry, together with their access. */
+        if (!extension && await Entry.IsEntryFormAsync(connection, id, ctx.RequestAborted))
+        {
+            await new Entry.Refusal(EntryGate.Code, "Do tej grupy wpisuje się kogoś na stronie wejścia — razem z dostępem.").WriteAsync(ctx);
+            return;
+        }
+
         if (extension && baseId is null)
         {
             await Fail(ctx, StatusCodes.Status400BadRequest,

@@ -106,10 +106,11 @@ public static partial class Chat
                    /* 0095 — eine Person aus einem Link: der Name des Links (in Klammern hinter ihrem). */
                    CASE WHEN s.invitation_id IS NULL THEN NULL
                         ELSE COALESCE(NULLIF(LTRIM(RTRIM((SELECT iv.label FROM app.invitation iv WHERE iv.id = s.invitation_id))), N''), N'Link') END,
-                   s.area_id, s.name_sealed, s.name_epoch
+                   seat.area_id, seat.name_sealed, seat.name_epoch
             FROM app.chat c
             JOIN app.access s ON {SeatOfChat}
             LEFT JOIN app.seat_identity i ON i.access_id = s.id
+            OUTER APPLY ({await Entry.SeatNameAsync(connection, "s.id", "c.area_id", ct)}) seat
             WHERE c.id = @chat AND {LiveSeat("s")}
             ORDER BY s.created_at;
             """, connection))

@@ -27,7 +27,7 @@ public static partial class Entry
     /// Are described groups offered? No, until a person can also enter one: until then the endpoints answer as if they were not there, and no
     /// group gets a part. The checks set it themselves; a service on a developer's machine reads <c>GROUP_ENTRY=on</c>.
     /// </summary>
-    internal static bool Live;
+    internal static bool Live = true;
 
     internal const string NoGroup = "Takiej grupy nie ma.";
 
@@ -41,6 +41,7 @@ public static partial class Entry
         app.MapGet("/workspace/area/{id:guid}/entry", SettingsAsync);
         app.MapPost("/workspace/area/{id:guid}/entry", DraftAsync);
         app.MapPost("/workspace/area/{id:guid}/entry/version", PublishAsync);
+        MapEnter(app);
     }
 
     /// <summary>
@@ -51,7 +52,7 @@ public static partial class Entry
     {
         ctx.Response.Headers.CacheControl = "no-cache";
         var on = Live && await Schema.EntriesAsync(db, ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { describe = on, enter = false });
+        await ctx.Response.WriteAsJsonAsync(new { describe = on, enter = on });
     }
 
     /// <summary>Is there anything of this here at all?</summary>

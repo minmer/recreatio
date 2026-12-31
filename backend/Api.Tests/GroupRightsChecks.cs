@@ -438,6 +438,10 @@ internal static class GroupRightsChecks
         private async Task LevelsAsync(bool ready)
         {
             var w = await WorldAsync("levels", ready ? 1 : null);
+            /* As in every published description: the role of whoever takes part is named in it (0170, EntryGate). */
+            if (ready)
+                await ExecAsync("INSERT INTO app.group_entry_version (area_id, version, doc, made_at, made_by_role_id) VALUES (@a, 1, @d, @now, @r);", ("@a", w.Area), ("@now", now), ("@r", w.Admins.Id),
+                    ("@d", $$"""{"v":1,"who":"persons","roles":["{{w.Members}}"],"parts":[{"areaId":"{{Guid.NewGuid()}}","part":"person","key":"person","readers":["{{w.Admins.Id}}"]}],"entries":[]}"""));
             var keys = await KeysAsync(w.Area);
             check(await LevelAsync(w.Leader, w.Area, w.Members, "write", w.Admins) is { Status: 200, Changed: true } && await HeldAsync(w.Members, w.Area) == "write", "level: up");
             check(await LevelAsync(w.Leader, w.Area, w.Members, "read", w.Admins) is { Status: 200, Changed: true } && await HeldAsync(w.Members, w.Area) == "read", "level: and down again");

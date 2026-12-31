@@ -56,7 +56,16 @@ public static partial class Chat
         /* 0170 — a name in the area of a conversation between two people is a line of text for the other one. */
         await ContactRules.GuardAsync(connection, who.Value.AccountId, id, ctx.RequestAborted);
 
-        await WriteNameAsync(connection, null, id, roleId, name, body.Epoch, byRole, DateTimeOffset.UtcNow, ctx.RequestAborted);
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        /* 0170 — in a described group the person says first whether the others see their name. */
+        if (await Entry.NameRefusalAsync(connection, tx, id, roleId, byRole, ctx.RequestAborted) is { } unasked)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await unasked.WriteAsync(ctx);
+            return;
+        }
+        await WriteNameAsync(connection, tx, id, roleId, name, body.Epoch, byRole, DateTimeOffset.UtcNow, ctx.RequestAborted);
+        await tx.CommitAsync(ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), roleId = Ids.ToText(roleId), named = true });
     }

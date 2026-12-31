@@ -1,0 +1,340 @@
+using Kernel;
+using Microsoft.Data.SqlClient;
+
+namespace Api;
+
+/// <summary>
+/// NOBODY GETS INTO A DESCRIBED GROUP WITHOUT GOING THROUGH THE DESCRIPTION (0170, GROUP-RULES.md, section 1). One rule, asked at every
+/// place where somebody gets access.
+///
+/// <para>
+/// <b>The rule.</b> Whoever takes part in a group that has published a description has an entry in it (<c>app.group_person</c>, not ended).
+/// Taking part is: reading it, or writing in it only through a role the description names. Whoever leads or helps to lead — may write, lead
+/// or let people in through any other role — is not asked, and is told so in the settings of the group. Whoever took part before the first
+/// description was published stays.
+/// </para>
+///
+/// <para>
+/// <b>How it is asked.</b> Not "may this step be done", but "who takes part afterwards that did not before". So a step that only leads there
+/// in two moves is seen as well: the role in between first, the group for the role afterwards, or the other way round.
+/// </para>
+/// <code>
+///   var gate = await EntryGate.WatchAsync(connection, tx, area, roles, ct);     // first in the transaction, before anything is written
+///   … the rows …
+///   if (await EntryGate.RefusedAsync(ctx, gate, tx)) return;                    // last, before the commit
+/// </code>
+///
+/// <para>
+/// <b>One after another.</b> Two halves of one way that are written at the same moment would not see each other. While there is a described
+/// group, all these transactions therefore wait for one lock, always taken first (<see cref="LockAsync"/>); publishing takes it too. Without
+/// a described group nothing of this file does anything.
+/// </para>
+///
+/// <para>
+/// The places: a certificate (<c>Area.GrantAsync</c>, <c>Area.LevelOfAsync</c>), a holder of a role (<c>Roles.AddHolderAsync</c>), a link put
+/// into an account (<c>Roles.RedeemInviteAsync</c>), a new link (<c>Roles.CreateInviteAsync</c>), somebody who introduces themselves through
+/// a link (<c>Chat.LinkPersonAsync</c>), the roles a form gives (<c>Form.Members</c>), a submission brought back (<c>Form.HideAsync</c>), and
+/// entering itself (<c>Entry.Enter.cs</c>). GroupEnterChecks tries each of them, and pairs of them at the same moment.
+/// </para>
+/// </summary>
+internal sealed class EntryGate
+{
+    /// <summary>What an app that does not know descriptions shows as it is: a sentence, no code word.</summary>
+    internal const string Sentence = "Ta grupa najpierw zadaje kilka pytań. Otwórz link w przeglądarce albo zaktualizuj aplikację.";
+    internal const string Code = "needsEntry";
+
+    internal static readonly Entry.Refusal Needs = new(Code, Sentence);
+
+    private static readonly Entry.Refusal OldLink = new("oldLink",
+        "Do tej roli prowadzi link, który nikogo o nic nie pyta. Najpierw go wycofaj i zrób nowy.");
+
+    private readonly SqlConnection _connection;
+    private readonly SqlTransaction _tx;
+    private readonly Dictionary<Guid, HashSet<(string Kind, Guid Id)>> _before = [];
+
+    private EntryGate(SqlConnection connection, SqlTransaction tx) { _connection = connection; _tx = tx; }
+
+    /// <summary>From here to the end of the transaction nobody else gives access to anything. <c>false</c>: no group describes its entry.</summary>
+    internal static async Task<bool> LockAsync(SqlConnection connection, SqlTransaction tx, CancellationToken ct, bool always = false)
+    {
+        if (!await Schema.EntriesAsync(connection, ct, tx)) return false;
+        await using var cmd = new SqlCommand($"""
+            IF {(always ? "1 = 1" : "EXISTS (SELECT 1 FROM app.group_entry WHERE version > 0)")}
+            BEGIN
+                DECLARE @got int;
+                EXEC @got = sp_getapplock @Resource = N'group-entry', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 20000;
+                IF @got < 0 THROW 51701, N'Somebody else is changing who belongs to the groups.', 1;
+                SELECT 1;
+            END
+            """, connection, tx);
+        return await cmd.ExecuteScalarAsync(ct) is not null;
+    }
+
+    /// <summary>
+    /// Who takes part now in the described groups this step can touch: <paramref name="area"/>, and every group the
+    /// <paramref name="roles"/> reach. <c>null</c>: none, and nothing has to be asked afterwards.
+    /// </summary>
+    internal static async Task<EntryGate?> WatchAsync(
+        SqlConnection connection, SqlTransaction tx, Guid? area, IReadOnlyCollection<Guid> roles, CancellationToken ct)
+    {
+        if (!await LockAsync(connection, tx, ct)) return null;
+        var groups = await DescribedAsync(connection, tx, area, roles, ct);
+        if (groups.Count == 0) return null;
+        var gate = new EntryGate(connection, tx);
+        foreach (var group in groups) gate._before[group] = await TakingPartAsync(connection, tx, group, null, ct);
+        return gate;
+    }
+
+    /// <summary>What stands in the way of the rows just written — <c>null</c>: nothing. Entries that waited to be let in are let in by this.</summary>
+    internal async Task<Entry.Refusal?> RefusalAsync(CancellationToken ct)
+    {
+        Entry.Refusal? link = null;
+        foreach (var (group, before) in _before)
+        {
+            foreach (var who in await TakingPartAsync(_connection, _tx, group, DateTimeOffset.UtcNow, ct))
+            {
+                if (before.Contains(who)) continue;
+                if (who.Kind != "link") return Needs;
+                link = OldLink;
+            }
+        }
+        return link;
+    }
+
+    /// <summary>Rolled back and answered, if somebody would get in past the description.</summary>
+    internal static async Task<bool> RefusedAsync(HttpContext ctx, EntryGate? gate, SqlTransaction tx)
+    {
+        if (gate is null || await gate.RefusalAsync(ctx.RequestAborted) is not { } no) return false;
+        await tx.RollbackAsync(ctx.RequestAborted);
+        await no.WriteAsync(ctx);
+        return true;
+    }
+
+    /* -- Which groups --------------------------------------------------------------------------------------------- */
+
+    /// <summary>The described groups among <paramref name="area"/> and what the roles reach, themselves or through roles they hold.</summary>
+    private static async Task<List<Guid>> DescribedAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid? area, IReadOnlyCollection<Guid> roles, CancellationToken ct) =>
+        await ReachedAsync(connection, tx, area, roles, "EXISTS (SELECT 1 FROM app.group_entry g WHERE g.area_id = x.id AND g.version > 0)", ct);
+
+    private static async Task<List<Guid>> ReachedAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid? area, IReadOnlyCollection<Guid> roles, string which, CancellationToken ct)
+    {
+        var seeds = roles.Distinct().ToList();
+        await using var cmd = new SqlCommand($"""
+            SET NOCOUNT ON;
+            CREATE TABLE #down (id uniqueidentifier NOT NULL PRIMARY KEY);
+            {(seeds.Count == 0 ? "" : $"INSERT INTO #down (id) SELECT r.id FROM app.role r WHERE r.revoked_at IS NULL AND r.id IN ({string.Join(", ", seeds.Select((_, i) => $"@r{i}"))});")}
+            WHILE 1 = 1
+            BEGIN
+                INSERT INTO #down (id)
+                SELECT DISTINCT e.to_role_id
+                  FROM #down d
+                  JOIN app.role_edge e ON e.from_role_id = d.id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+                  JOIN app.role r ON r.id = e.to_role_id AND r.revoked_at IS NULL
+                 WHERE NOT EXISTS (SELECT 1 FROM #down h WHERE h.id = e.to_role_id);
+                IF @@ROWCOUNT = 0 BREAK;
+            END
+            SELECT x.id FROM (
+                SELECT @area AS id WHERE @area IS NOT NULL
+                UNION
+                SELECT c.scope_id FROM app.certificate c JOIN #down d ON d.id = c.subject_role_id
+                 WHERE c.scope_kind = N'area' AND c.revoked_at IS NULL AND c.expires_at > @now) x
+             WHERE {which};
+            DROP TABLE #down;
+            """, connection, tx);
+        cmd.Parameters.Add("@area", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)area ?? DBNull.Value;
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+        for (var i = 0; i < seeds.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", seeds[i]);
+        var found = new List<Guid>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) found.Add(reader.GetGuid(0));
+        return found;
+    }
+
+    /// <summary>
+    /// The groups whose questions come first for whoever gets this role: described ones, and with <paramref name="soon"/> also the ones that
+    /// have protected parts and are not described yet. Only where the role takes part; a role that leads is not asked.
+    /// </summary>
+    internal static async Task<List<Guid>> AskingAsync(SqlConnection connection, SqlTransaction? tx, Guid role, bool soon, CancellationToken ct)
+    {
+        if (!await Schema.EntriesAsync(connection, ct, tx)) return [];
+        await using (var any = new SqlCommand($"SELECT TOP 1 1 FROM app.group_entry {(soon ? "" : "WHERE version > 0")};", connection, tx))
+            if (await any.ExecuteScalarAsync(ct) is null) return [];
+        var groups = await ReachedAsync(connection, tx, null, [role],
+            soon ? "EXISTS (SELECT 1 FROM app.group_entry g WHERE g.area_id = x.id)" : "EXISTS (SELECT 1 FROM app.group_entry g WHERE g.area_id = x.id AND g.version > 0)", ct);
+        var asking = new List<Guid>();
+        foreach (var group in groups)
+        {
+            await using var cmd = new SqlCommand(Walk(await NamedAsync(connection, tx, group, ct), out var named) + """
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM #part WHERE id = @role) THEN 1 ELSE 0 END;
+                DROP TABLE #part; DROP TABLE #free;
+                """, connection, tx);
+            Bind(cmd, group, named);
+            cmd.Parameters.AddWithValue("@role", role);
+            if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) asking.Add(group);
+        }
+        return asking;
+    }
+
+    /// <summary>How a role stands to a group now.</summary>
+    internal enum Standing { Out, Takes, Leads }
+
+    internal static async Task<Standing> StandsAsync(SqlConnection connection, SqlTransaction? tx, Guid role, Guid group, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(Walk(await NamedAsync(connection, tx, group, ct), out var named) + """
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM #free WHERE id = @role) THEN 2 WHEN EXISTS (SELECT 1 FROM #part WHERE id = @role) THEN 1 ELSE 0 END;
+            DROP TABLE #part; DROP TABLE #free;
+            """, connection, tx);
+        Bind(cmd, group, named);
+        cmd.Parameters.AddWithValue("@role", role);
+        return (Standing)(int)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    internal static async Task<bool> ReachesAsync(SqlConnection connection, SqlTransaction? tx, Guid role, Guid group, CancellationToken ct) =>
+        await StandsAsync(connection, tx, role, group, ct) != Standing.Out;
+
+    /// <summary>The roles this person holds that lead into the group and nowhere else, and that somebody else holds as well.</summary>
+    internal static async Task<List<Guid>> OnlyWaysAsync(SqlConnection connection, SqlTransaction tx, Guid person, Guid group, CancellationToken ct)
+    {
+        var held = new List<Guid>();
+        await using (var cmd = new SqlCommand($"""
+            SELECT DISTINCT e.to_role_id FROM app.role_edge e JOIN app.role r ON r.id = e.to_role_id AND r.revoked_at IS NULL
+             WHERE e.from_role_id = @person AND {RoleEdges.Live("e")}
+               AND EXISTS (SELECT 1 FROM app.role_edge o WHERE o.to_role_id = e.to_role_id AND o.from_role_id <> @person AND o.edge_kind = N'holds' AND {RoleEdges.Live("o")});
+            """, connection, tx))
+        {
+            cmd.Parameters.AddWithValue("@person", person);
+            cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) held.Add(reader.GetGuid(0));
+        }
+        var ways = new List<Guid>();
+        foreach (var role in held)
+        {
+            var reached = await ReachedAsync(connection, tx, null, [role], "1 = 1", ct);
+            var parts = (await Entry.PartsAsync(connection, group, ct, tx)).Select(p => p.AreaId).ToHashSet();
+            if (reached.Contains(group) && reached.All(a => a == group || parts.Contains(a))) ways.Add(role);
+        }
+        return ways;
+    }
+
+    /* -- Who takes part -------------------------------------------------------------------------------------------- */
+
+    /// <summary>The roles the newest description names: whoever enters gets one of them, also if it may write.</summary>
+    private static async Task<IReadOnlyList<Guid>> NamedAsync(SqlConnection connection, SqlTransaction? tx, Guid group, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT v.doc FROM app.group_entry e JOIN app.group_entry_version v ON v.area_id = e.area_id AND v.version = e.version
+             WHERE e.area_id = @group;
+            """, connection, tx);
+        cmd.Parameters.AddWithValue("@group", group);
+        return await cmd.ExecuteScalarAsync(ct) is string doc ? Entry.Stored(doc).Roles : [];
+    }
+
+    private static string Live(string e) => $"{e}.area_id = @group AND {e}.ended_at IS NULL AND {e}.through_id IS NULL";
+
+    /// <summary>
+    /// The work tables. <c>#free</c>: every role that may write, lead or let people in otherwise than through a named role, and everybody who
+    /// holds one. <c>#part</c>: every role that takes part and is not free, upwards from the ones with the certificate. It stops at whoever
+    /// has an entry (<c>stop</c>): what a person or a group holds is theirs. An account above a person is that person and not counted again.
+    /// </summary>
+    private static string Walk(IReadOnlyList<Guid> roles, out IReadOnlyList<Guid> named)
+    {
+        named = roles;
+        var names = roles.Count == 0 ? "NULL" : string.Join(", ", roles.Select((_, i) => $"@n{i}"));
+        return $"""
+            SET NOCOUNT ON;
+            CREATE TABLE #free (id uniqueidentifier NOT NULL PRIMARY KEY);
+            INSERT INTO #free (id)
+            SELECT DISTINCT c.subject_role_id FROM app.certificate c JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
+             WHERE c.scope_kind = N'area' AND c.scope_id = @group AND c.revoked_at IS NULL AND c.expires_at > @now
+               AND c.capability IN (N'write', N'admin', N'certify') {(roles.Count == 0 ? "" : $"AND c.subject_role_id NOT IN ({names})")};
+            WHILE 1 = 1
+            BEGIN
+                INSERT INTO #free (id)
+                SELECT DISTINCT e.from_role_id
+                  FROM #free u
+                  JOIN app.role_edge e ON e.to_role_id = u.id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+                  JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
+                 WHERE NOT EXISTS (SELECT 1 FROM #free h WHERE h.id = e.from_role_id);
+                IF @@ROWCOUNT = 0 BREAK;
+            END
+
+            CREATE TABLE #part (id uniqueidentifier NOT NULL PRIMARY KEY, kind nvarchar(16) NOT NULL, stop bit NOT NULL);
+            INSERT INTO #part (id, kind, stop)
+            SELECT DISTINCT r.id, r.kind, CASE WHEN EXISTS (SELECT 1 FROM app.group_person g WHERE g.role_id = r.id AND {Live("g")}) THEN 1 ELSE 0 END
+              FROM app.certificate c JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
+             WHERE c.scope_kind = N'area' AND c.scope_id = @group AND c.revoked_at IS NULL AND c.expires_at > @now
+               AND NOT EXISTS (SELECT 1 FROM #free f WHERE f.id = r.id);
+            WHILE 1 = 1
+            BEGIN
+                INSERT INTO #part (id, kind, stop)
+                SELECT DISTINCT r.id, r.kind, CASE WHEN EXISTS (SELECT 1 FROM app.group_person g WHERE g.role_id = r.id AND {Live("g")}) THEN 1 ELSE 0 END
+                  FROM #part u
+                  JOIN app.role_edge e ON e.to_role_id = u.id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+                  JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
+                 WHERE u.stop = 0 AND NOT (u.kind = N'person' AND r.kind = N'account')
+                   AND NOT EXISTS (SELECT 1 FROM #free f WHERE f.id = r.id)
+                   AND NOT EXISTS (SELECT 1 FROM #part h WHERE h.id = r.id);
+                IF @@ROWCOUNT = 0 BREAK;
+            END
+
+            """;
+    }
+
+    private static void Bind(SqlCommand cmd, Guid group, IReadOnlyList<Guid> named)
+    {
+        cmd.Parameters.AddWithValue("@group", group);
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+        for (var i = 0; i < named.Count; i++) cmd.Parameters.AddWithValue($"@n{i}", named[i]);
+    }
+
+    /// <summary>SQL: the personal links that read the group through a role of <c>#part</c>, or by the key of the group itself.</summary>
+    private static readonly string Places = $"""
+        SELECT ar.access_id FROM app.access_role ar JOIN #part p ON p.id = ar.role_id AND p.stop = 0
+         WHERE ar.module_id IS NULL
+            OR EXISTS (SELECT 1 FROM app.registration g WHERE g.access_id = ar.access_id AND g.part_id = ar.module_id
+                          AND g.withdrawn_at IS NULL AND g.is_hidden = 0)
+        UNION
+        SELECT k.access_id FROM app.access_grant k WHERE k.area_id = @group
+        """;
+
+    /// <summary>
+    /// Everybody who takes part and has NO entry: persons, personal links, and links that open the group without asking. With
+    /// <paramref name="letIn"/> the entries of whoever reaches the group now are marked as let in.
+    /// </summary>
+    internal static async Task<HashSet<(string Kind, Guid Id)>> TakingPartAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid group, DateTimeOffset? letIn, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(Walk(await NamedAsync(connection, tx, group, ct), out var named) + $"""
+            {(letIn is null ? "" : $"""
+            UPDATE e SET let_in_at = @now
+              FROM app.group_person e
+             WHERE {Live("e")} AND e.let_in_at IS NULL
+               AND (EXISTS (SELECT 1 FROM #part p WHERE p.id = e.role_id) OR EXISTS (SELECT 1 FROM #free f WHERE f.id = e.role_id)
+                    OR e.access_id IN ({Places}));
+            """)}
+            SELECT N'person' AS kind, p.id FROM #part p WHERE p.stop = 0 AND p.kind IN (N'person', N'account')
+            UNION ALL
+            SELECT N'place', s.id
+              FROM ({Places}) x JOIN app.access s ON s.id = x.access_id
+             WHERE {Audience.LiveSeat("s")}
+               AND NOT EXISTS (SELECT 1 FROM app.group_person g WHERE g.access_id = s.id AND {Live("g")})
+               AND NOT EXISTS (SELECT 1 FROM app.access_role a JOIN #free f ON f.id = a.role_id WHERE a.access_id = s.id)
+               AND NOT EXISTS (SELECT 1 FROM app.access_holder h WHERE h.access_id = s.id AND h.until IS NULL
+                                  AND (EXISTS (SELECT 1 FROM #free f WHERE f.id = h.role_id)
+                                       OR EXISTS (SELECT 1 FROM app.group_person g WHERE g.role_id = h.role_id AND {Live("g")})))
+            UNION ALL
+            SELECT N'link', i.id
+              FROM app.invitation i JOIN #part p ON p.id = i.role_id AND p.stop = 0
+             WHERE i.purpose = N'area-link' AND i.asks_at IS NULL AND {HeldLinks.Valid};
+            DROP TABLE #part; DROP TABLE #free;
+            """, connection, tx);
+        Bind(cmd, group, named);
+        var who = new HashSet<(string, Guid)>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) who.Add((reader.GetString(0), reader.GetGuid(1)));
+        return who;
+    }
+}

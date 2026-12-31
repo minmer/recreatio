@@ -212,24 +212,27 @@ public static partial class Entry
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var asker = Asker.Nobody;
+        IReadOnlyCollection<Guid> self = [];
         if (await OnAsync(connection, ctx.RequestAborted))
         {
             var caller = await Callers.OfAsync(ctx, db, connection);
+            if (caller?.AccountId is { } account) self = await PersonsAsync(connection, account, ctx.RequestAborted);
             if (caller is { ByLinks: false } && await Area.MayAsync(connection, caller, id, Capability.Read, ctx.RequestAborted)) asker = Asker.Member;
             /* Also with an account: somebody signed in opens a link to look before they decide. */
             else if (await LinkLeadsAsync(connection, ctx.Request.Headers[Callers.Header].ToString(), id, ctx.RequestAborted)) asker = Asker.Link;
         }
-        await AnswerAsync(ctx, connection, id, asker);
+        await AnswerAsync(ctx, connection, id, asker, self);
     }
 
     private static async Task SeatOverviewAsync(HttpContext ctx, Db db, string token, Guid id)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var asker = Asker.Nobody;
+        IReadOnlyCollection<Guid> self = [];
         if (await OnAsync(connection, ctx.RequestAborted)
             && await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted) is { } seat
-            && await SeatBelongsAsync(connection, seat.Id, seat.AreaId, id, ctx.RequestAborted)) asker = Asker.Seat;
-        await AnswerAsync(ctx, connection, id, asker);
+            && await SeatBelongsAsync(connection, seat.Id, seat.AreaId, id, ctx.RequestAborted)) (asker, self) = (Asker.Seat, [seat.Id]);
+        await AnswerAsync(ctx, connection, id, asker, self);
     }
 
     /// <summary>
@@ -269,20 +272,22 @@ public static partial class Entry
         return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
     }
 
-    private static async Task AnswerAsync(HttpContext ctx, SqlConnection connection, Guid id, Asker asker)
+    private static async Task AnswerAsync(HttpContext ctx, SqlConnection connection, Guid id, Asker asker, IReadOnlyCollection<Guid> self)
     {
         var ct = ctx.RequestAborted;
-        var answer = await OnAsync(connection, ct) ? await AnswerOfAsync(connection, id, asker, ct) : null;
+        var answer = await OnAsync(connection, ct) ? await AnswerOfAsync(connection, id, asker, ct, self) : null;
         if (answer is null) { await Fail(ctx, StatusCodes.Status404NotFound, NoGroup); return; }
         ctx.Response.Headers.CacheControl = "no-store";
         await ctx.Response.WriteAsJsonAsync(answer);
     }
 
     /// <summary>What this asker is told — <c>null</c>: nothing, as if there were no such group.</summary>
-    internal static async Task<object?> AnswerOfAsync(SqlConnection connection, Guid id, Asker asker, CancellationToken ct)
+    internal static async Task<object?> AnswerOfAsync(SqlConnection connection, Guid id, Asker asker, CancellationToken ct, IReadOnlyCollection<Guid>? self = null)
     {
         if (await StateAsync(connection, id, ct) is not { Version: > 0 } state) return null;
-        if (asker == Asker.Nobody && state.Asking == "no") return null;
+        /* Whoever is waiting to be let in still reads it when nobody else is taken any more. */
+        var mine = self is { Count: > 0 } ? await OwnEntriesAsync(connection, id, self, ct) : [];
+        if (asker == Asker.Nobody && state.Asking == "no" && mine.Count == 0) return null;
         if (await DocAsync(connection, id, state.Version, ct) is not { } doc) return null;
 
         var known = asker != Asker.Nobody;
@@ -306,11 +311,18 @@ public static partial class Entry
             name = await cmd.ExecuteScalarAsync(ct) as string;
         }
 
+        var controller = await Controllers.OfAreaAsync(connection, id, ct);
+        var open = await OpenAsync(connection, state, controller, ct);
         return new
         {
             areaId = Ids.ToText(id),
             name,
             version = state.Version,
+            /* For entering (Entry.Enter.cs): whether anybody is taken now, what this answer promised, and the keys the answers are sealed for. */
+            open,
+            stamp = StampOf(state.Version, seen, kept, controller, numbers: known),
+            keys = open ? await IntakeKeysAsync(connection, doc, ct) : null,
+            mine,
             asking = state.Asking,
             who = doc.Who,
             /* What one gets by entering: only for whoever has a way in already. */
@@ -327,7 +339,7 @@ public static partial class Entry
             members = doc.Members?.Select(Ids.ToText),
             parts = doc.Parts.Select(p => new { key = p.Key, part = p.Part }),
             places = PlacesJson(seen, keys, numbers: known),
-            controller = Controllers.Json(await Controllers.OfAreaAsync(connection, id, ct))
+            controller = Controllers.Json(controller)
         };
     }
 }

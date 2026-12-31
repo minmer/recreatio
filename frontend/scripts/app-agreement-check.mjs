@@ -100,9 +100,10 @@ for (const f of past) {
 }
 ok(`${past.length} files send by themselves; each asks first or is named with its reason`);
 
-/* A personal link of a blocked account writes nothing: the service keeps the same list for places (Seat.Blocked.cs), and a planned message sent now. */
+/* A personal link of a blocked account writes nothing: the service keeps the same list for places (Seat.Blocked.cs), and a planned message sent now, and a name
+   shown to a group: the person agreed to the terms when they entered it a moment before. */
 const rests = [...readFileSync(join(ROOT, '../backend/Api/Forms/Seat.Blocked.cs'), 'utf8').matchAll(/"((?:POST|PUT|PATCH|DELETE) \/seat\/[^"]+)"/g)].map((m) => m[1].replace(/\{[^}]*\}/g, '*'));
-assert.deepEqual([...rests].sort(), [...WRITING.filter((w) => w.includes(' /seat/')), 'POST /seat/*/chat/*/scheduled/*/now'].sort(), 'what counts as writing with a personal link: writing.ts and Seat.Blocked.cs differ');
+assert.deepEqual([...rests].sort(), [...WRITING.filter((w) => w.includes(' /seat/')), 'POST /seat/*/chat/*/scheduled/*/now', 'POST /seat/*/entry/*/shown'].sort(), 'what counts as writing with a personal link: writing.ts and Seat.Blocked.cs differ');
 ok(`${rests.length} ways to write with a personal link rest while its account is blocked`);
 
 /* Looking into one's notes or into the chat of a group makes the empty conversation: that is not writing, its first message is. */

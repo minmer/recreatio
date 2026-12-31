@@ -107,7 +107,7 @@ public static partial class Controllers
 
     /// <summary>Der Datensatz, der für einen Bereich gilt — jetzt oder zu <paramref name="at"/>.</summary>
     internal static async Task<Info?> OfAreaAsync(
-        SqlConnection connection, Guid areaId, CancellationToken ct, DateTimeOffset? at = null)
+        SqlConnection connection, Guid areaId, CancellationToken ct, DateTimeOffset? at = null, SqlTransaction? tx = null)
     {
         await using var cmd = new SqlCommand(ChainSql + """
             SELECT TOP 1 ch.id, x.id, d.id, d.home_area_id,
@@ -121,7 +121,7 @@ public static partial class Controllers
                           ORDER BY vv.version DESC) v
             ORDER BY ch.depth
             OPTION (MAXRECURSION 20);
-            """, connection);
+            """, connection, tx);
         cmd.Parameters.AddWithValue("@area", areaId);
         cmd.Parameters.AddWithValue("@at", at ?? DateTimeOffset.UtcNow);
 

@@ -314,7 +314,7 @@ public static partial class Notify
                 FROM app.chat c
                 JOIN app.area a ON a.id = c.area_id
                 LEFT JOIN app.chat_read r ON r.chat_id = c.id AND r.account_id = @account
-                OUTER APPLY (SELECT x.name_sealed, x.name_epoch, x.area_id FROM app.access x WHERE x.id = c.seat_id) seat
+                OUTER APPLY ({await Entry.SeatNameAsync(connection, "c.seat_id", "c.area_id", ct)}) seat
                 WHERE c.last_message_at IS NOT NULL
                   AND c.last_message_at > {ChatReaders.AccountReadPoint("r.read_at", "c.id", names)}
                   AND c.area_id IN (
@@ -452,7 +452,7 @@ public static partial class Notify
                 SELECT DISTINCT TOP 20 m.scope_id FROM app.certificate m
                 WHERE m.scope_kind = N'area' AND m.capability IN (N'admin', N'certify')
                   AND m.revoked_at IS NULL AND m.expires_at > @now AND m.subject_role_id IN ({names})
-                  AND (EXISTS ({Area.DueMemberships("m.scope_id")}) {await AiAccess.DueKeysSqlAsync(connection, "m", ct)});
+                  AND (EXISTS (SELECT 1 FROM ({Area.DueMemberships("m.scope_id")}) d WHERE {Area.RenewableBy("m.scope_id", names)}) {await AiAccess.DueKeysSqlAsync(connection, "m", ct)});
                 """, connection);
             cmd.Parameters.AddWithValue("@now", now);
             cmd.Parameters.AddWithValue("@due", now + Area.RenewBefore);

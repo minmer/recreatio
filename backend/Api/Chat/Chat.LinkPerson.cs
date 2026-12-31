@@ -34,7 +34,7 @@ namespace Api;
 public static partial class Chat
 {
     /// <summary>So viele Personen trägt ein Link höchstens — mehr ist kein Link mehr, sondern ein Leck.</summary>
-    private const int MaxLinkPersons = 2000;
+    internal const int MaxLinkPersons = 2000;
 
     private static void MapLinkPersons(WebApplication app)
     {
@@ -345,6 +345,7 @@ public static partial class Chat
         /* 0170 — whoever is signed in cannot come in as somebody new either; without an account nobody can tell who it is. */
         var signedIn = (await Auth.WhoAsync(ctx, db))?.AccountId;
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        var gate = await EntryGate.WatchAsync(connection, tx, null, [link.RoleId], ctx.RequestAborted);
         if (signedIn is { } account && await ContactRules.RefusedAsync(ctx,
                 await ContactRules.LinkAsync(connection, tx, link.InvitationId, account, ctx.RequestAborted, hold: true))) return;
 
@@ -393,6 +394,7 @@ public static partial class Chat
                 await bind.ExecuteNonQueryAsync(ctx.RequestAborted);
             }
 
+            if (await EntryGate.RefusedAsync(ctx, gate, tx)) return;
             await tx.CommitAsync(ctx.RequestAborted);
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)

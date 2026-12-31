@@ -50,6 +50,9 @@ public static partial class Form
     /// <summary>The form for asking, if it takes a request right now.</summary>
     private static async Task<AskForm?> AskFormAsync(SqlConnection connection, Guid area, CancellationToken ct)
     {
+        /* 0170 — a described group is asked through its own questions (Entry.Enter.cs). */
+        if (await Entry.DescribedAsync(connection, area, ct)) return null;
+
         Guid form;
         await using (var cmd = new SqlCommand("""
             SELECT m.id

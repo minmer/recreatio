@@ -148,6 +148,38 @@ public static partial class Area
         return mine.Where(found.Contains).ToList();
     }
 
+    /// <summary>The levels of my roles in this group that hold now.</summary>
+    private static async Task<HashSet<string>> OwnLevelsAsync(SqlConnection connection, List<Guid> mine, Guid areaId, CancellationToken ct)
+    {
+        var levels = new HashSet<string>();
+        if (mine.Count == 0) return levels;
+        await using var cmd = new SqlCommand($"""
+            SELECT DISTINCT capability FROM app.certificate
+            WHERE scope_kind = N'area' AND scope_id = @area AND revoked_at IS NULL AND expires_at > @now
+              AND subject_role_id IN ({string.Join(", ", mine.Select((_, i) => $"@r{i}"))});
+            """, connection);
+        cmd.Parameters.AddWithValue("@area", areaId);
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+        for (var i = 0; i < mine.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", mine[i]);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) levels.Add(reader.GetString(0));
+        return levels;
+    }
+
+    /// <summary>
+    /// A renewal carries a level on, it gives nothing new. So whoever lets people in may carry on reading and their own levels; the others
+    /// wait for somebody who has them (a leader has all). Nobody loses anything by this: the bell asks a year ahead.
+    /// </summary>
+    internal static bool MayRenew(IReadOnlySet<string> own, string capability) =>
+        own.Contains("admin") || (own.Contains("certify") && (capability is "read" or "certify" || own.Contains(capability)));
+
+    /// <summary>The same as SQL: may one of the roles <paramref name="roles"/> carry this row of <see cref="DueMemberships"/> on?</summary>
+    internal static string RenewableBy(string area, string roles) => $"""
+        (d.capability IN (N'read', N'certify') OR EXISTS (SELECT 1 FROM app.certificate o
+           WHERE o.scope_kind = N'area' AND o.scope_id = {area} AND o.revoked_at IS NULL AND o.expires_at > @now
+             AND o.subject_role_id IN ({roles}) AND (o.capability = N'admin' OR o.capability = d.capability)))
+        """;
+
     private static async Task RenewalsAsync(HttpContext ctx, Db db, Guid id)
     {
         var who = await Auth.WhoAsync(ctx, db);
@@ -162,7 +194,9 @@ public static partial class Area
             return;
         }
 
+        var own = await OwnLevelsAsync(connection, mine, id, ctx.RequestAborted);
         var due = (await DueOfAsync(connection, id, DateTimeOffset.UtcNow, ctx.RequestAborted))
+            .Where(d => MayRenew(own, d.Capability))
             .Select(d => (object)new { roleId = Ids.ToText(d.Role), capability = d.Capability })
             .ToList();
 
@@ -193,6 +227,7 @@ public static partial class Area
          */
         var live = await LiveOfAsync(connection, id, now, ct);
         var fresh = live.Where(p => p.Value >= now + RenewBefore).Select(p => p.Key).ToHashSet();
+        var own = await OwnLevelsAsync(connection, mine, id, ct);
 
         var accepted = new List<(CertificateRecord Record, byte[] Signature)>();
         var skipped = 0;
@@ -207,6 +242,8 @@ public static partial class Area
             /* Nur Bestehendes: wer hinausgenommen wurde oder abgelaufen ist, kommt so nicht zurück. */
             if (!live.ContainsKey(line))
                 return new(StatusCodes.Status409Conflict, "Ta rola nie ma już tego dostępu — przedłużyć można tylko to, co trwa (to, co wygasło, zostaje wygasłe).");
+
+            if (!MayRenew(own, Capabilities.ToText(capability))) return new(StatusCodes.Status403Forbidden, GivesTooMuch);
 
             var issuedAt = DateTimeOffset.FromUnixTimeSeconds(item.Certificate.IssuedAt);
             var expiresAt = DateTimeOffset.FromUnixTimeSeconds(item.Certificate.ExpiresAt);

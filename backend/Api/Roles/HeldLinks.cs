@@ -46,13 +46,20 @@ public static class HeldLinks
     /// <summary>SQL: der Link mit dem Alias <c>i</c> gilt jetzt.</summary>
     internal const string Valid = "i.revoked_at IS NULL AND i.expires_at > @now AND i.used_count < i.max_uses";
 
+    /// <summary>
+    /// 0170 — and it opens something by itself. A link that leads to the questions of a group first (<c>asks_at</c>) is not held by anybody:
+    /// only entering gives access (<c>Entry.Enter.cs</c>).
+    /// </summary>
+    private static async Task<string> OpensAsync(SqlConnection connection, CancellationToken ct) =>
+        await Schema.EntriesAsync(connection, ct) ? $"{Valid} AND i.asks_at IS NULL" : Valid;
+
     /// <summary>2026-12-30 — the role of one link, by the link's own id, while it is valid (the address of a file names it, <see cref="PageFiles"/>).</summary>
     internal static async Task<Guid?> RoleByIdAsync(SqlConnection connection, Guid invitationId, CancellationToken ct)
     {
         await using var cmd = new SqlCommand($"""
             SELECT i.role_id FROM app.invitation i
             JOIN app.role r ON r.id = i.role_id AND r.revoked_at IS NULL
-            WHERE i.id = @id AND i.purpose = N'area-link' AND {Valid};
+            WHERE i.id = @id AND i.purpose = N'area-link' AND {await OpensAsync(connection, ct)};
             """, connection);
         cmd.Parameters.AddWithValue("@id", invitationId);
         cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
@@ -60,7 +67,14 @@ public static class HeldLinks
     }
 
     /// <summary>Die Links, die gelten — zu jedem Beweis höchstens einer.</summary>
-    public static async Task<List<Held>> ValidAsync(SqlConnection connection, IReadOnlyList<byte[]> proofs, CancellationToken ct)
+    public static async Task<List<Held>> ValidAsync(SqlConnection connection, IReadOnlyList<byte[]> proofs, CancellationToken ct) =>
+        await FindAsync(connection, proofs, await OpensAsync(connection, ct), ct);
+
+    /// <summary>0170 — the links that are valid but open nothing before the questions of a group are answered.</summary>
+    internal static async Task<List<Held>> AskingAsync(SqlConnection connection, IReadOnlyList<byte[]> proofs, CancellationToken ct) =>
+        proofs.Count > 0 && await Schema.EntriesAsync(connection, ct) ? await FindAsync(connection, proofs, $"{Valid} AND i.asks_at IS NOT NULL", ct) : [];
+
+    private static async Task<List<Held>> FindAsync(SqlConnection connection, IReadOnlyList<byte[]> proofs, string which, CancellationToken ct)
     {
         if (proofs.Count == 0) return [];
         var lookups = proofs.Select(SHA256.HashData).ToList();
@@ -71,7 +85,7 @@ public static class HeldLinks
             FROM app.invitation i
             JOIN app.role r ON r.id = i.role_id AND r.revoked_at IS NULL
             WHERE i.purpose = N'area-link' AND i.token_sha256 IN ({names})
-              AND {Valid};
+              AND {which};
             """, connection);
         for (var i = 0; i < lookups.Count; i++) cmd.Parameters.Add($"@t{i}", System.Data.SqlDbType.VarBinary, 32).Value = lookups[i];
         cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);

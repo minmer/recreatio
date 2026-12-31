@@ -226,6 +226,13 @@ public static partial class Area
             if (!row.Until.TryGetValue(capability, out var had) || until > had) row.Until[capability] = until;
         }
 
+        await reader.DisposeAsync();
+
+        /* 0170: in a described group whoever only reads sees who agreed to be seen; the others are a number. */
+        var unnamed = await MayAsync(connection, caller, id, Capability.Write, ctx.RequestAborted)
+            ? [] : await Entry.UnnamedAsync(connection, id, ctx.RequestAborted);
+        var counted = order.RemoveAll(unnamed.Contains);
+
         var members = order.Select(roleId =>
         {
             var row = found[roleId];
@@ -244,7 +251,7 @@ public static partial class Area
             };
         }).ToList();
 
-        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), members });
+        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), members, unnamed = counted });
     }
 
     /// <summary>
@@ -336,6 +343,23 @@ public static partial class Area
     /// aussen aus wie ein Fehler der Plattform.
     /// </para>
     /// </summary>
+    /// <summary>What an app shows as it is when somebody wants to give more than they have.</summary>
+    internal const string GivesTooMuch = "Nikomu nie dasz wyższego prawa niż Twoje własne w tej grupie — poproś kogoś, kto ją prowadzi.";
+
+    /// <summary>
+    /// NOBODY GIVES A HIGHER RIGHT THAN THEIR OWN. Letting people in is <c>certify</c>; giving somebody the right to write also takes being
+    /// allowed to write, and leading or letting people in is given by whoever leads. <paramref name="may"/>: does the giver have this in the group?
+    /// </summary>
+    internal static async Task<bool> MayGiveAsync(Capability given, Func<Capability, Task<bool>> may) => given switch
+    {
+        Capability.Read => await may(Capability.Certify),
+        Capability.Write => await may(Capability.Certify) && await may(Capability.Write),
+        _ => await may(Capability.Admin)
+    };
+
+    private static Task<bool> MayGiveAsync(SqlConnection connection, List<Workspace.RoleRow> mine, Guid area, Capability given, CancellationToken ct) =>
+        MayGiveAsync(given, needed => MayAsync(connection, mine, area, needed, ct));
+
     private static async Task GrantAsync(HttpContext ctx, Db db, Guid id, GrantRequest body)
     {
         var who = await Auth.WhoAsync(ctx, db);
@@ -369,6 +393,12 @@ public static partial class Area
         if (!await MayAsync(connection, who.Value.AccountId, id, Capability.Certify, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, "Tu nikogo nie wpuszczasz.");
+            return;
+        }
+
+        if (!await MayGiveAsync(connection, mine, id, capability, ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, GivesTooMuch);
             return;
         }
 
@@ -413,6 +443,7 @@ public static partial class Area
         }
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        var gate = await EntryGate.WatchAsync(connection, tx, id, [], ctx.RequestAborted);
 
         /* 0170 — bringing somebody in is the first step of every conversation (Chat/ContactRules.cs); the area of two people as well. */
         if (await ContactRules.RefusedAsync(ctx, await ContactRules.GrantAsync(connection, tx, who.Value.AccountId, subjectId, id, ctx.RequestAborted))) return;
@@ -431,6 +462,7 @@ public static partial class Area
                 ctx.RequestAborted);
 
             await InsertCertificateAsync(connection, tx, record!, signature, ctx.RequestAborted);
+            if (await EntryGate.RefusedAsync(ctx, gate, tx)) return;
             await tx.CommitAsync(ctx.RequestAborted);
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)

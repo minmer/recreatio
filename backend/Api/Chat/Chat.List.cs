@@ -65,7 +65,7 @@ public static partial class Chat
             FROM app.chat c
             JOIN app.area a ON a.id = c.area_id
             LEFT JOIN app.chat_read r ON r.chat_id = c.id AND r.account_id = @account
-            OUTER APPLY (SELECT x.name_sealed, x.name_epoch, x.area_id FROM app.access x WHERE x.id = c.seat_id) seat
+            OUTER APPLY ({await Entry.SeatNameAsync(connection, "c.seat_id", "c.area_id", ctx.RequestAborted)}) seat
             WHERE c.area_id IN (
                 SELECT scope_id FROM app.certificate
                 WHERE scope_kind = N'area' AND revoked_at IS NULL AND expires_at > @now

@@ -356,6 +356,8 @@ public static partial class Entry
         var by = mine.OrderBy(r => r.Depth == 1 && r.Kind == "person" ? 0 : r.IsPersonal ? 1 : 2).First().Id;
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        /* Whoever is just coming in without questions is in before this, or is asked. */
+        await EntryGate.LockAsync(connection, tx, ct, always: true);
         var result = await PublishUnderLockAsync(connection, tx, group, by, body.Base, doc, ct);
         if (result.Error is null) await tx.CommitAsync(ct); else await tx.RollbackAsync(ct);
         return result;

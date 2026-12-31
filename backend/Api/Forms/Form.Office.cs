@@ -302,19 +302,43 @@ public static partial class Form
 
         if (!await MayTendAsync(ctx, db, connection, id, takesAway: body.Hidden)) return;
 
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        /* 0170 — putting an entry aside ends it, and the access with it. Bringing it back does not: that person enters again. */
+        var gate = await EntryGate.WatchAsync(connection, tx, null, await RolesOfRegistrationAsync(connection, tx, id, ctx.RequestAborted), ctx.RequestAborted);
+        if (body.Hidden && await Entry.EndAsync(connection, tx, id, DateTimeOffset.UtcNow, ctx.RequestAborted) is { } stays)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await stays.WriteAsync(ctx);
+            return;
+        }
+
         await using var cmd = new SqlCommand(
-            "UPDATE app.registration SET is_hidden = @hidden WHERE id = @id;", connection);
+            "UPDATE app.registration SET is_hidden = @hidden WHERE id = @id;", connection, tx);
 
         cmd.Parameters.AddWithValue("@hidden", body.Hidden);
         cmd.Parameters.AddWithValue("@id", id);
 
         await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+        if (await EntryGate.RefusedAsync(ctx, gate, tx)) return;
+        await tx.CommitAsync(ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new
         {
             registrationId = Ids.ToText(id),
             hidden = body.Hidden
         });
+    }
+
+    /// <summary>The roles the place of a submission holds.</summary>
+    private static async Task<List<Guid>> RolesOfRegistrationAsync(SqlConnection connection, SqlTransaction tx, Guid registration, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(
+            "SELECT DISTINCT a.role_id FROM app.registration r JOIN app.access_role a ON a.access_id = r.access_id WHERE r.id = @id;", connection, tx);
+        cmd.Parameters.AddWithValue("@id", registration);
+        var roles = new List<Guid>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) roles.Add(reader.GetGuid(0));
+        return roles;
     }
 
     /// <summary>
@@ -354,6 +378,8 @@ public static partial class Form
         var left = new AreaPurge.Leftovers();
         var outcome = await RemoveEntryAsync(connection, id, DateTimeOffset.UtcNow, left, ctx.RequestAborted);
 
+        if (outcome.Stays is { } stays) { await stays.WriteAsync(ctx); return; }
+
         if (outcome.Blocked is not null)
         {
             ctx.Response.StatusCode = StatusCodes.Status409Conflict;
@@ -381,7 +407,7 @@ public static partial class Form
     /// Wie das Loeschen ausging: <c>Blocked</c> <c>null</c> heisst geloescht;
     /// sonst je Kleinbereich, was im Weg steht (die Codes von <see cref="AreaDeletion"/>).
     /// </summary>
-    internal sealed record RemoveOutcome(int Values, int Areas, List<object>? Blocked);
+    internal sealed record RemoveOutcome(int Values, int Areas, List<object>? Blocked, Entry.Refusal? Stays = null);
 
     /// <summary>
     /// B2 — EINE EINSENDUNG LOESCHEN, ihre Kleinbereiche zuerst, in EINER Transaktion.
@@ -411,6 +437,14 @@ public static partial class Form
 
         try
         {
+            /* 0170 — nobody is in a described group whose answers are gone: with the entry goes the access. */
+            await EntryGate.LockAsync(connection, tx, ct);
+            if (await Entry.EndAsync(connection, tx, id, now, ct) is { } stays)
+            {
+                await tx.RollbackAsync(ct);
+                return new RemoveOutcome(0, 0, null, stays);
+            }
+
             var areas = 0;
 
             if (await Schema.VirtualAreasAsync(connection, ct, tx))

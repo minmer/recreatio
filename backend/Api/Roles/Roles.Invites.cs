@@ -151,12 +151,23 @@ public static partial class Roles
             return;
         }
 
+        /* 0170: a link into a group with protected parts leads to its questions, from its first moment. */
+        var asking = await EntryGate.AskingAsync(connection, scope.Tx, roleId, soon: true, ctx.RequestAborted);
+        if (asking.Count > 1)
+        {
+            await scope.Tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status409Conflict, InviteAsksTwice);
+            return;
+        }
+        if (asking.Count == 1) await Entry.LinkAsksAsync(connection, scope.Tx, id, DateTimeOffset.UtcNow, ctx.RequestAborted);
+
         await scope.Tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { invitationId = Ids.ToText(id) });
+        await ctx.Response.WriteAsJsonAsync(new { invitationId = Ids.ToText(id), asks = asking.Count == 1 });
     }
 
     internal const string InviteNotLed = "Link może dawać tylko rolę, którą prowadzisz.";
     internal const string InviteExists = "Ten link już jest.";
+    private const string InviteAsksTwice = "Każda z tych grup zadaje na wejściu własne pytania. Zrób osobny link do każdej.";
 
     /// <summary>Wer ihn anlegt — die Person, die die Linkrolle hält (die erste, die sie erreicht).</summary>
     internal static Guid CreatorOf(Guid roleId, IEnumerable<EdgeRow> edges, IReadOnlySet<Guid> led, Guid person)
@@ -280,6 +291,7 @@ public static partial class Roles
             }
         }
 
+        var asking = await Entry.LinksThatAskAsync(connection, rows.Select(r => r.Id).ToList(), ctx.RequestAborted);
         var invites = new List<object>();
         foreach (var row in rows)
         {
@@ -317,7 +329,11 @@ public static partial class Roles
 
                 /* 0091 — die Rollen, die der Link gibt (ihre Namen öffnet der Browser). Leer: ein Link der alten Art, direkt zu Bereichen. */
                 roles = await HeldRoleIdsAsync(connection, row.Role, ctx.RequestAborted),
-                redeemed
+                redeemed,
+                /* 0170: true: the questions of the group come first. false: it could ask, but was sent out before and still opens the group at once. */
+                asks = asking.Contains(row.Id) ? true
+                    : row.Revoked is null && row.Expires > DateTimeOffset.UtcNow
+                        && (await EntryGate.AskingAsync(connection, null, row.Role, soon: false, ctx.RequestAborted)).Count == 1 ? false : (bool?)null
             });
         }
 
@@ -368,6 +384,9 @@ public static partial class Roles
         }
 
         var r = row.Value;
+        /* 0170: the group whose questions come first (#/moje/<id>/wejscie). A link from before opens the group as it did; into an account it leads through them too. */
+        var asks = await EntryGate.AskingAsync(connection, null, r.Role, soon: true, ctx.RequestAborted);
+        var closed = asks.Count > 0 && await Entry.LinksThatAskAsync(connection, [r.Id], ctx.RequestAborted) is { Count: > 0 };
         await ctx.Response.WriteAsJsonAsync(new
         {
             invitationId = Ids.ToText(r.Id),
@@ -381,7 +400,14 @@ public static partial class Roles
             sealedRoleKey = Base64Url.Encode(r.Sealed),
             aim = r.Aim,
             areas = await AreasOfRoleAsync(connection, r.Role, ctx.RequestAborted),
-            roles = await HeldRoleIdsAsync(connection, r.Role, ctx.RequestAborted)
+            roles = await HeldRoleIdsAsync(connection, r.Role, ctx.RequestAborted),
+            entry = asks.Count == 0 ? null : new
+            {
+                areaId = Ids.ToText(asks[0]),
+                described = (await Entry.StateAsync(connection, asks[0], ctx.RequestAborted))?.Version > 0,
+                /* Does it open nothing before that? */
+                first = closed
+            }
         });
     }
 
@@ -495,7 +521,13 @@ public static partial class Roles
             });
         }
 
-        await ctx.Response.WriteAsJsonAsync(new { links });
+        /* 0170 — and the ones that open nothing yet: which group they lead to, whose questions come first. No keys. */
+        var asking = new List<object>();
+        foreach (var link in await HeldLinks.AskingAsync(connection, proofs, ctx.RequestAborted))
+            if (await EntryGate.AskingAsync(connection, null, link.RoleId, soon: true, ctx.RequestAborted) is { Count: > 0 } groups)
+                asking.Add(new { lookup = Base64Url.Encode(link.Lookup), areaId = Ids.ToText(groups[0]) });
+
+        await ctx.Response.WriteAsJsonAsync(new { links, asking });
     }
 
     /// <summary>
@@ -514,23 +546,7 @@ public static partial class Roles
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        if (!Base64Url.TryDecode(body.Proof, out var proof) || proof.Length != 32
-            || !Guid.TryParse(body.HolderRoleId, out var holderId) || body.Edge is null || !Guid.TryParse(body.Edge.Id, out var edgeId))
-        {
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny link albo podpis.");
-            return;
-        }
-
-        if (!TryBlobs(ctx, out var fail, (body.GrantSealedBlob, "grantSealedBlob"), (body.Edge.Signature, "signature")))
-        {
-            await fail;
-            return;
-        }
-
-        var createdAt = DateTimeOffset.FromUnixTimeSeconds(body.Edge.CreatedAt);
-        if (!IsFresh(createdAt)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Data podpisu nie zgadza się z zegarem."); return; }
-
-        var lookup = SHA256.HashData(proof);
+        if (ReadRedeem(body, out var step) is { } wrong) { await Fail(ctx, StatusCodes.Status400BadRequest, wrong); return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
@@ -538,111 +554,164 @@ public static partial class Roles
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ctx.RequestAborted);
 
-        (Guid Id, Guid Role, int Max, int Used, DateTimeOffset Expires, DateTimeOffset? Revoked, string EdgeKind, string Capability)? invite = null;
-        await using (var cmd = new SqlCommand("""
-            SELECT id, role_id, max_uses, used_count, expires_at, revoked_at, COALESCE(edge_kind, N'holds'), COALESCE(capability, N'read')
-            FROM app.invitation WITH (UPDLOCK, HOLDLOCK) WHERE token_sha256 = @token AND purpose = N'area-link';
+        /* 0170 — a link that leads to the questions of a group first gives nothing here; neither does an older one into a group that asks. */
+        var asked = await LinkRoleAsync(connection, tx, step!.Lookup, ctx.RequestAborted);
+        var gate = asked is { } linkRole ? await EntryGate.WatchAsync(connection, tx, null, [linkRole], ctx.RequestAborted) : null;
+
+        var done = await RedeemOfAsync(connection, tx, who.Value.AccountId, person.Value, step, ctx.RequestAborted);
+        if (await ContactRules.RefusedAsync(ctx, done.Rule)) return;
+        if (done.Error is not null)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, done.Status, done.Error);
+            return;
+        }
+        if (await Entry.LinksThatAskAsync(connection, [done.Id], ctx.RequestAborted, tx) is { Count: > 0 })
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await EntryGate.Needs.WriteAsync(ctx);
+            return;
+        }
+        if (await EntryGate.RefusedAsync(ctx, gate, tx)) return;
+
+        await tx.CommitAsync(ctx.RequestAborted);
+        push.Link(done.Id, who.Value.AccountId);
+        await ctx.Response.WriteAsJsonAsync(new { roleId = Ids.ToText(done.Role), areas = await AreasOfRoleAsync(connection, done.Role, ctx.RequestAborted) });
+    }
+
+    /// <summary>What putting a link into an account takes, read and measured.</summary>
+    internal sealed record RedeemStep(byte[] Lookup, Guid Holder, Guid Edge, DateTimeOffset CreatedAt, byte[] Signature, byte[] Grant, byte[]? SignGrant);
+
+    /// <summary>Was an einem Einlösen selbst nicht stimmt (alles 400) — oder <c>null</c>.</summary>
+    internal static string? ReadRedeem(RedeemRequest body, out RedeemStep? step)
+    {
+        step = null;
+        if (!Base64Url.TryDecode(body.Proof, out var proof) || proof.Length != 32
+            || !Guid.TryParse(body.HolderRoleId, out var holderId) || body.Edge is null || !Guid.TryParse(body.Edge.Id, out var edgeId))
+            return "Nieczytelny link albo podpis.";
+
+        if (BlobsError((body.GrantSealedBlob, "grantSealedBlob"), (body.Edge.Signature, "signature")) is { } blobs) return blobs;
+
+        var createdAt = DateTimeOffset.FromUnixTimeSeconds(body.Edge.CreatedAt);
+        if (!IsFresh(createdAt)) return "Data podpisu nie zgadza się z zegarem.";
+
+        step = new RedeemStep(SHA256.HashData(proof), holderId, edgeId, createdAt, Base64Url.Decode(body.Edge.Signature), Base64Url.Decode(body.GrantSealedBlob!),
+            !string.IsNullOrWhiteSpace(body.SignGrantSealedBlob) && Base64Url.TryDecode(body.SignGrantSealedBlob, out var sign) ? sign : null);
+        return null;
+    }
+
+    /// <summary>The role a link gives, whether the link is still valid or not. <c>null</c>: there is no such link.</summary>
+    internal static async Task<Guid?> LinkRoleAsync(SqlConnection connection, SqlTransaction? tx, byte[] lookup, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT role_id FROM app.invitation WHERE token_sha256 = @token AND purpose = N'area-link';", connection, tx);
+        cmd.Parameters.Add("@token", System.Data.SqlDbType.VarBinary, 32).Value = lookup;
+        return await cmd.ExecuteScalarAsync(ct) as Guid?;
+    }
+
+    internal sealed record Redeemed(int Status, string? Error, Guid Id = default, Guid Role = default, string EdgeKind = HoldsEdge, string Capability = "read",
+        ContactRules.Standing Rule = default);
+
+    /// <summary>
+    /// The link, held until the end of the transaction, and one use of it counted. Counted for a personal link too (0170): "for one person"
+    /// means one person, with an account or without.
+    /// </summary>
+    internal static async Task<Redeemed> UseLinkAsync(SqlConnection connection, SqlTransaction tx, byte[] lookup, CancellationToken ct, bool place = true)
+    {
+        (Guid Id, Guid Role, int Max, int Used, DateTimeOffset Expires, DateTimeOffset? Revoked, string EdgeKind, string Capability, bool RoleGone, int Places)? invite = null;
+        await using (var cmd = new SqlCommand($"""
+            SELECT i.id, i.role_id, i.max_uses, i.used_count, i.expires_at, i.revoked_at, COALESCE(i.edge_kind, N'holds'), COALESCE(i.capability, N'read'),
+                   CASE WHEN r.revoked_at IS NULL AND NOT {Takedowns.Exists("link", "i.id")} THEN 0 ELSE 1 END, (SELECT COUNT(*) FROM app.access a WHERE a.invitation_id = i.id)
+            FROM app.invitation i WITH (UPDLOCK, HOLDLOCK) JOIN app.role r ON r.id = i.role_id WHERE i.token_sha256 = @token AND i.purpose = N'area-link';
             """, connection, tx))
         {
-            cmd.Parameters.AddWithValue("@token", lookup);
-            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
-            if (await reader.ReadAsync(ctx.RequestAborted))
+            cmd.Parameters.Add("@token", System.Data.SqlDbType.VarBinary, 32).Value = lookup;
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
             {
                 invite = (reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetDateTimeOffset(4),
-                    reader.IsDBNull(5) ? null : reader.GetDateTimeOffset(5), reader.GetString(6), reader.GetString(7));
+                    reader.IsDBNull(5) ? null : reader.GetDateTimeOffset(5), reader.GetString(6), reader.GetString(7), reader.GetInt32(8) == 1, reader.GetInt32(9));
             }
         }
 
-        if (invite is null) { await tx.RollbackAsync(ctx.RequestAborted); await Fail(ctx, StatusCodes.Status404NotFound, "Takiego linku nie ma."); return; }
-        var inv = invite.Value;
-        var state = InviteState(inv.Max, inv.Used, inv.Expires, inv.Revoked, DateTimeOffset.UtcNow);
-        if (state is not null)
+        if (invite is not { } inv) return new(StatusCodes.Status404NotFound, "Takiego linku nie ma.");
+        if (InviteState(inv.Max, inv.Used, inv.Expires, inv.Revoked, DateTimeOffset.UtcNow) is { } state)
         {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status410Gone, state switch
+            return new(StatusCodes.Status410Gone, state switch
             {
                 "revoked" => "Ten link został wycofany.",
                 "expired" => "Ten link wygasł.",
                 _ => "Ten link został już wykorzystany."
             });
-            return;
         }
+        /* Die Linkrolle selbst zurückgenommen (im Rollengraphen) — dann gilt auch der Link nicht mehr; und auch der nach einer Meldung gesperrte (0130) nicht. */
+        if (inv.RoleGone) return new(StatusCodes.Status410Gone, "Ten link został wycofany.");
+        if (place && inv.Places >= Chat.MaxLinkPersons) return new(StatusCodes.Status429TooManyRequests, "Przez ten link przedstawiło się już zbyt wiele osób.");
 
-        var (roles, edges) = await GraphAsync(connection, tx, ctx.RequestAborted);
-
-        /* Die Linkrolle selbst zurückgenommen (im Rollengraphen) — dann gilt auch der Link nicht mehr. */
-        if (!roles.Any(r => r.Id == inv.Role))
+        await using (var used = new SqlCommand("UPDATE app.invitation SET used_count = used_count + 1 WHERE id = @id;", connection, tx))
         {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status410Gone, "Ten link został wycofany.");
-            return;
+            used.Parameters.AddWithValue("@id", inv.Id);
+            await used.ExecuteNonQueryAsync(ct);
         }
+        return new(StatusCodes.Status200OK, null, inv.Id, inv.Role, inv.EdgeKind, inv.Capability);
+    }
+
+    /// <summary>
+    /// The core of <see cref="RedeemInviteAsync"/>, in the transaction of the caller, who rolls back when there is an <c>Error</c> or a
+    /// <c>Rule</c>. Entering a described group takes the same step together with the answers (<c>Entry.EnterOfAsync</c>).
+    /// </summary>
+    internal static async Task<Redeemed> RedeemOfAsync(
+        SqlConnection connection, SqlTransaction tx, Guid account, Guid person, RedeemStep step, CancellationToken ct)
+    {
+        var holderId = step.Holder;
+        var inv = await UseLinkAsync(connection, tx, step.Lookup, ct, place: false);
+        if (inv.Error is not null) return inv;
+
+        var (roles, edges) = await GraphAsync(connection, tx, ct);
 
         /* 2026-12-25 — auch ein älterer Link öffnet „Tylko ja" nicht: erreicht seine Rolle inzwischen eine Person mit eigenem Bereich, gilt er nicht. */
-        if (await Area.ReachesPersonalAsync(connection, tx, inv.Role, ctx.RequestAborted))
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status409Conflict, Area.PersonalStaysPersonal);
-            return;
-        }
+        if (await Area.ReachesPersonalAsync(connection, tx, inv.Role, ct)) return new(StatusCodes.Status409Conflict, Area.PersonalStaysPersonal);
 
         var links = Held(edges);
-        var reachable = RoleGraph.Reachable(person.Value, links);
+        var reachable = RoleGraph.Reachable(person, links);
         var holder = roles.FirstOrDefault(r => r.Id == holderId);
 
-        if (holder is null || !reachable.Contains(holderId) || holderId == person.Value || holder.Kind != "person")
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Link przyjmuje Twoja osoba — nie konto ani cudza rola.");
-            return;
-        }
+        if (holder is null || !reachable.Contains(holderId) || holderId == person || holder.Kind != "person")
+            return new(StatusCodes.Status403Forbidden, "Link przyjmuje Twoja osoba — nie konto ani cudza rola.");
 
-        if (reachable.Contains(inv.Role))
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status409Conflict, "Ten dostęp już masz.");
-            return;
-        }
+        if (reachable.Contains(inv.Role)) return new(StatusCodes.Status409Conflict, "Ten dostęp już masz.");
 
         if (RoleGraph.WouldCreateCycle(holderId, inv.Role, links)
-            || !VerifyEdge(holder.SignPublic, edgeId, holderId, inv.Role, holderId, createdAt, Base64Url.Decode(body.Edge.Signature), inv.EdgeKind))
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status400BadRequest, "Podpis dołączenia się nie zgadza.");
-            return;
-        }
+            || !VerifyEdge(holder.SignPublic, step.Edge, holderId, inv.Role, holderId, step.CreatedAt, step.Signature, inv.EdgeKind))
+            return new(StatusCodes.Status400BadRequest, "Podpis dołączenia się nie zgadza.");
 
         /* 0170 — an invitation from a person a rule stands with (Chat/ContactRules.cs). */
-        if (await ContactRules.RefusedAsync(ctx, await ContactRules.LinkAsync(connection, tx, inv.Id, who.Value.AccountId, ctx.RequestAborted, hold: true))) return;
+        var rule = await ContactRules.LinkAsync(connection, tx, inv.Id, account, ct, hold: true);
+        if (rule.Any) return new(StatusCodes.Status409Conflict, null, inv.Id, inv.Role, Rule: rule);
 
-        await InsertEdgeAsync(connection, tx, edgeId, holderId, inv.Role, holderId, createdAt,
-            Base64Url.Decode(body.Edge.Signature), inv.EdgeKind, ctx.RequestAborted);
-        await InsertGrantAsync(connection, tx, holderId, inv.Role, Base64Url.Decode(body.GrantSealedBlob!), holderId, ctx.RequestAborted);
+        await InsertEdgeAsync(connection, tx, step.Edge, holderId, inv.Role, holderId, step.CreatedAt, step.Signature, inv.EdgeKind, ct);
+        await InsertGrantAsync(connection, tx, holderId, inv.Role, step.Grant, holderId, ct);
         /*
          * DEN SIGNIERSCHLÜSSEL NUR BEI „ZARZĄDZANIE": wer verwalten soll, muss im
          * Namen der Linkrolle Zertifikate ausstellen. Wer liest oder schreibt,
          * braucht ihn nicht — und ohne ihn kann er die Rolle nicht weitergeben.
          */
-        if (!string.IsNullOrWhiteSpace(body.SignGrantSealedBlob) && inv.EdgeKind == HoldsEdge && inv.Capability == "admin"
-            && Base64Url.TryDecode(body.SignGrantSealedBlob, out var signGrant))
+        if (step.SignGrant is not null && inv.EdgeKind == HoldsEdge && inv.Capability == "admin")
         {
-            await InsertGrantAsync(connection, tx, holderId, inv.Role, signGrant, holderId, ctx.RequestAborted, "role_sign");
+            await InsertGrantAsync(connection, tx, holderId, inv.Role, step.SignGrant, holderId, ct, "role_sign");
         }
 
+        /* The same person may come back by the same link after leaving: one line for each, with the last time. */
         await using (var used = new SqlCommand("""
-            INSERT INTO app.invitation_redemption (invitation_id, role_id, redeemed_at) VALUES (@id, @holder, @now);
-            UPDATE app.invitation SET used_count = used_count + 1 WHERE id = @id;
+            UPDATE app.invitation_redemption SET redeemed_at = @now WHERE invitation_id = @id AND role_id = @holder;
+            IF @@ROWCOUNT = 0 INSERT INTO app.invitation_redemption (invitation_id, role_id, redeemed_at) VALUES (@id, @holder, @now);
             """, connection, tx))
         {
             used.Parameters.AddWithValue("@id", inv.Id);
             used.Parameters.AddWithValue("@holder", holderId);
             used.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-            await used.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await used.ExecuteNonQueryAsync(ct);
         }
-
-        await tx.CommitAsync(ctx.RequestAborted);
-        push.Link(inv.Id, who.Value.AccountId);
-        await ctx.Response.WriteAsJsonAsync(new { roleId = Ids.ToText(inv.Role), areas = await AreasOfRoleAsync(connection, inv.Role, ctx.RequestAborted) });
+        return inv;
     }
 
     /// <summary>
@@ -712,6 +781,18 @@ public static partial class Roles
             drop.Parameters.AddWithValue("@role", role.Value);
             drop.Parameters.AddWithValue("@now", now);
             dropped = await drop.ExecuteNonQueryAsync(ctx.RequestAborted);
+
+            /* 0170 — and with them their entries in a described group. */
+            var gone = new List<Guid>();
+            await using (var who2 = new SqlCommand("""
+                SELECT role_id FROM app.invitation_redemption WHERE invitation_id = @id UNION SELECT id FROM app.access WHERE invitation_id = @id;
+                """, connection, tx))
+            {
+                who2.Parameters.AddWithValue("@id", id);
+                await using var reader = await who2.ExecuteReaderAsync(ctx.RequestAborted);
+                while (await reader.ReadAsync(ctx.RequestAborted)) gone.Add(reader.GetGuid(0));
+            }
+            await Entry.EndGoneAsync(connection, tx, gone, now, ctx.RequestAborted);
         }
 
         await tx.CommitAsync(ctx.RequestAborted);

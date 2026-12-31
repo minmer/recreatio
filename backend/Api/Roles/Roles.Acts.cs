@@ -210,6 +210,8 @@ public static partial class Roles
         }
 
         var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        /* 0170 — before the graph is read: from here on nobody else gives access to anything (EntryGate). */
+        await EntryGate.LockAsync(connection, tx, ctx.RequestAborted);
         var (roles, edges) = await GraphAsync(connection, tx, ctx.RequestAborted);
         return new ActScope
         {

@@ -471,14 +471,18 @@ public static partial class Seat
         /* 2026-12-23 — Phase 0, A3: den Link zurücknehmen nimmt dem Menschen den Zugang — das tut, wer den Bereich führt. */
         if (!await MayManageLinkAsync(ctx, connection, who.Value.AccountId, id)) return;
 
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         await using var cmd = new SqlCommand(
             "UPDATE app.access SET status = N'revoked', revoked_at = @now WHERE id = @id AND revoked_at IS NULL;",
-            connection);
+            connection, tx);
 
         cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
         cmd.Parameters.AddWithValue("@id", id);
 
         await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+        /* 0170 — whoever came into a described group with this link alone is out of it. */
+        await Entry.EndGoneAsync(connection, tx, [id], DateTimeOffset.UtcNow, ctx.RequestAborted);
+        await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { seatId = Ids.ToText(id), revoked = true });
     }
 }

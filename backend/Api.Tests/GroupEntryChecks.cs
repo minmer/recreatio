@@ -38,7 +38,7 @@ internal static class GroupEntryChecks
         try { await new Scenario(connection, check).RunAsync(); }
         finally
         {
-            Entry.Live = false;
+            Entry.Live = true;
             Environment.SetEnvironmentVariable("API_CONNECTION", before);
         }
         Console.WriteLine($"GroupEntryChecks: {count} checks passed (with database).");
@@ -328,7 +328,8 @@ internal static class GroupEntryChecks
             {
                 if (!await Schema.EntriesAsync(c, default)) { await BeforeTheStepAsync(); return; }
             }
-            check(!Entry.Live, "entry: off, until somebody can also enter");
+            check(Entry.Live, "entry: on, since somebody can also enter");
+            Entry.Live = false;
             await HiddenAsync();
             Entry.Live = true;
             var w = await WorldAsync("oasis");

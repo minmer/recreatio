@@ -119,6 +119,9 @@ public static partial class Form
          * Formular nichts (0042). Beides stand bisher nur im Browser; ein
          * Aufruf an ihm vorbei haette trotzdem eingesandt.
          */
+        /* 0170 — the questions of a described group are answered by entering it, with everything that belongs to that. */
+        if (await Entry.IsEntryFormAsync(connection, id, ctx.RequestAborted)) { await EntryGate.Needs.WriteAsync(ctx); return; }
+
         /* 0130 — ein gesperrtes Formular nimmt nichts an. */
         if (await Takedowns.IsBlockedAsync(connection, "form", id, ctx.RequestAborted)) { await Takedowns.BlockedResponse(ctx); return; }
 

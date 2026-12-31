@@ -54,6 +54,8 @@ public static partial class Form
     /// <summary>Ohne <c>RoleId</c>: die erste Rolle des Formulars (so schickten es die Browser bis 0120).</summary>
     public sealed record MemberKey(string? SeatId, string? KeySealed, string? RoleId = null);
 
+    private const string RoleAsks = "Ta rola prowadzi do grupy, która zadaje na wejściu własne pytania. Wyślij do niej link — formularz nie może jej dać.";
+
     /// <summary>Wie viele Rollen ein Formular geben kann — mehr ist keine Gruppe mehr, sondern ein Versehen.</summary>
     private const int MaxMemberRoles = 12;
 
@@ -68,13 +70,33 @@ public static partial class Form
             ? "SELECT mr.role_id FROM app.module_role mr WHERE mr.module_id = @module"
             : "SELECT m.member_role_id FROM app.module m WHERE m.id = @module AND m.member_role_id IS NOT NULL";
 
+        /*
+         * 0170 — a role whose group asks its own questions is not given by another form: the answers arrive all the same, and who
+         * sent them is let in through the questions (EntryGate). Whoever sets such a role hears it at once (MemberRoleAsync).
+         */
+        var asking = new List<Guid>();
+        if (await EntryGate.LockAsync(connection, tx, ct))
+        {
+            var given = new List<Guid>();
+            await using (var which = new SqlCommand(source + ";", connection, tx))
+            {
+                which.Parameters.AddWithValue("@module", moduleId);
+                await using var reader = await which.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct)) given.Add(reader.GetGuid(0));
+            }
+            foreach (var role in given)
+                if ((await EntryGate.AskingAsync(connection, tx, role, soon: false, ct)).Count > 0) asking.Add(role);
+        }
+
         await using var cmd = new SqlCommand($"""
             INSERT INTO app.access_role (access_id, role_id, module_id, granted_at)
             SELECT @seat, r.id, @module, @now
             FROM app.role r
             WHERE r.id IN ({source}) AND r.revoked_at IS NULL
+              {(asking.Count == 0 ? "" : $"AND r.id NOT IN ({string.Join(", ", asking.Select((_, i) => $"@a{i}"))})")}
               AND NOT EXISTS (SELECT 1 FROM app.access_role x WHERE x.access_id = @seat AND x.role_id = r.id);
             """, connection, tx);
+        for (var i = 0; i < asking.Count; i++) cmd.Parameters.AddWithValue($"@a{i}", asking[i]);
         cmd.Parameters.AddWithValue("@seat", seatId);
         cmd.Parameters.AddWithValue("@module", moduleId);
         cmd.Parameters.AddWithValue("@now", now);
@@ -324,6 +346,13 @@ public static partial class Form
                     await Fail(ctx, StatusCodes.Status409Conflict, "To jest rola linku — wybierz rolę grupy, którą link daje.");
                     return;
                 }
+
+                /* 0170 */
+                if ((await EntryGate.AskingAsync(connection, null, role, soon: false, ctx.RequestAborted)).Count > 0)
+                {
+                    await new Entry.Refusal(EntryGate.Code, RoleAsks).WriteAsync(ctx);
+                    return;
+                }
             }
         }
 
@@ -413,6 +442,8 @@ public static partial class Form
 
         var added = 0;
         var now = DateTimeOffset.UtcNow;
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        var gate = await EntryGate.WatchAsync(connection, tx, null, roles, ctx.RequestAborted);
         foreach (var role in roles)
         {
             await using var cmd = new SqlCommand("""
@@ -421,12 +452,19 @@ public static partial class Form
                 FROM app.registration g JOIN app.access s ON s.id = g.access_id
                 WHERE g.part_id = @module AND g.withdrawn_at IS NULL AND g.is_hidden = 0 AND s.revoked_at IS NULL
                   AND NOT EXISTS (SELECT 1 FROM app.access_role x WHERE x.access_id = g.access_id AND x.role_id = @role);
-                """, connection);
+                """, connection, tx);
             cmd.Parameters.AddWithValue("@role", role);
             cmd.Parameters.AddWithValue("@module", sheet.ModuleId);
             cmd.Parameters.AddWithValue("@now", now);
             added += await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
         }
+        if (gate is not null && await gate.RefusalAsync(ctx.RequestAborted) is not null)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await new Entry.Refusal(EntryGate.Code, RoleAsks).WriteAsync(ctx);
+            return;
+        }
+        await tx.CommitAsync(ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new
         {

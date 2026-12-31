@@ -398,6 +398,7 @@ public static partial class Area
                 cmd.Parameters.AddWithValue("@role", subjectId);
                 await cmd.ExecuteNonQueryAsync(ct);
             }
+            await Entry.EndGoneAsync(connection, tx, [subjectId], now, ct);
 
             await tx.CommitAsync(ct);
         }

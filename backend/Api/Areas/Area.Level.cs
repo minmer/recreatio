@@ -106,6 +106,7 @@ public static partial class Area
         if ((await Workspace.RolesOfAsync(connection, accountId, ct)).All(r => r.Id != issuerId)) return new(StatusCodes.Status403Forbidden, notYours);
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        var gate = await EntryGate.WatchAsync(connection, tx, area, [], ct);
         var now = DateTimeOffset.UtcNow;
 
         /* The signing role itself leads here, at this moment: whether the group exists is not said to anybody else. */
@@ -164,6 +165,9 @@ public static partial class Area
             cmd.Parameters.AddWithValue("@new", record!.Id);
             await cmd.ExecuteNonQueryAsync(ct);
         }
+
+        /* 0170: whoever led and now only takes part never went through the questions of a described group. */
+        if (gate is not null && await gate.RefusalAsync(ct) is { } no) return new(StatusCodes.Status409Conflict, no.Error, no.Code);
         await tx.CommitAsync(ct);
         return new(StatusCodes.Status200OK, Changed: true);
     }
