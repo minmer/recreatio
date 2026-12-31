@@ -132,7 +132,7 @@ function MySay({ caller, self, d, entry, several, look, onLeft }: {
 /* -- At the entrance -------------------------------------------------------------------------------------------------------- */
 
 /** One line at the entrance of a described group. Nothing at all for every other group. */
-export function EntryNote({ caller, again }: { readonly caller: Caller; readonly again: () => void }) {
+export function EntryNote({ caller, again, onDescribed }: { readonly caller: Caller; readonly again: () => void; readonly onDescribed?: (yes: boolean) => void }) {
   const t = useT();
   const [d, setD] = useState<Entrance | null>(null);
   useEffect(() => {
@@ -142,6 +142,7 @@ export function EntryNote({ caller, again }: { readonly caller: Caller; readonly
       const found = await read(caller);
       if (!live) return;
       setD(found);
+      onDescribed?.(true);
       const self = selfOf(caller);
       if (self === null || !showsName(found)) return;
       let wrote = false;

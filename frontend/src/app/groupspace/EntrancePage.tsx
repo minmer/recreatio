@@ -26,6 +26,7 @@ import { GroupFooter } from './GroupFooter';
 
 const LeadStrip = lazy(() => import('./LeadStrip').then((m) => ({ default: m.LeadStrip })));
 const EntryNote = lazy(() => import('./entry/WhoSees').then((m) => ({ default: m.EntryNote })));
+const GroupSlot = lazy(() => import('./entry/GroupSlot').then((m) => ({ default: m.GroupSlot })));
 const TalkPage = lazy(() => import('./TalkPage').then((m) => ({ default: m.TalkPage })));
 
 const TODO = 5;
@@ -58,6 +59,8 @@ export function EntrancePage({ entrance, caller, spot, item, alone }: {
   const leading = doc === null || people === null || leaders.length > 0 || lead ? [] : positionsOf(doc, t.lang).filter((p) => p.leads).map((p) => p.word);
   const words = doc === null ? [] : myWords(caller, doc, t.lang);
   const more = !alone && (caller.kind === 'account' ? caller.areas.filter(isGroup).length > 1 : caller.kind === 'link' && new Set(caller.held.roles.flatMap((r) => r.areas.map((a) => a.areaId.toLowerCase()))).size > 1);
+  /* 0170 — this group says how one enters it: told by the line at the foot, which asks for the description anyway. */
+  const [described, setDescribed] = useState(false);
   const tone = { '--tr-h': hue } as CSSProperties;
   const seen: Seen = { entrance, caller, hue, now };
 
@@ -99,7 +102,8 @@ export function EntrancePage({ entrance, caller, spot, item, alone }: {
         {(here === 'start' || here === 'nauka') && caller.kind === 'link' && (
           <p className="gs-hint" data-group-link="">{t('groupHome.link.here')} <a className="wk-link" href={`#/dolacz/${encodeURIComponent(caller.token)}/o-linku`}>{t('groupHome.link.about')}</a></p>
         )}
-        {(here === 'start' || here === 'osoby') && <Suspense fallback={null}><EntryNote caller={caller} again={entrance.again} /></Suspense>}
+        {here === 'start' && described && <Suspense fallback={null}><GroupSlot caller={caller} lead={lead} again={entrance.again} /></Suspense>}
+        {(here === 'start' || here === 'osoby') && <Suspense fallback={null}><EntryNote caller={caller} again={entrance.again} onDescribed={setDescribed} /></Suspense>}
         {here === 'start' && <GroupFooter areaId={caller.areaId} />}
       </div>
     </div>
