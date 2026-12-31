@@ -237,6 +237,12 @@ export function JoinWithoutAccount({ token, about = false, onSignIn }: {
   );
 }
 
+/** Read before the link is taken: whoever leads a group that is in another one is there with it. Which one stands at the entrance of the group afterwards. */
+const Along = ({ info }: { readonly info: LinkInfo }) => {
+  const t = useT();
+  return info.along === true ? <p className="gs-say" data-link-along="">{t('groupHome.welcome.along')}</p> : null;
+};
+
 /* -- Signed in --------------------------------------------------------------------------------------------- */
 
 interface Mine { readonly ring: Ring | null; readonly persons: readonly SealedRole[]; readonly names: ReadonlyMap<string, string> }
@@ -289,6 +295,7 @@ export function JoinLink({ token, who, about = false }: { readonly token: string
   if (entry !== null && info.state === null && ring !== null) {
     return (
       <Page token={token} info={info} welcome={welcome} signedIn entering={entry.described} state="join">
+        <Along info={info} />
         <Entering entry={entry} who={who} token={token} info={info} onIn={() => { forgetKeys(); goTo(welcome.aim?.href ?? entrancePath(entry.areaId)); }} />
       </Page>
     );
@@ -313,6 +320,7 @@ export function JoinLink({ token, who, about = false }: { readonly token: string
                   .finally(() => setBusy(false));
               }}>
                 <p className="gs-say">{rich(t('groupHome.welcome.joinAsk', { login: who.loginId }), { b: (s, k) => <strong key={k}>{s}</strong> })}</p>
+                <Along info={info} />
                 {persons.length > 1 && (
                   <label className="wk-field">
                     <span>{t('links.join.as')}</span>

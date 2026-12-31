@@ -17,6 +17,7 @@ import { asEntrance, dayOf, keepMine, loadGoing, open, sendMine, sendNothing, ty
 import type { Outcome } from './enter';
 import { listed } from './model';
 import { Overview } from './Overview';
+import { Told } from './Told';
 
 /* -- On the page ---------------------------------------------------------------------------------------------------------- */
 
@@ -56,7 +57,7 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
     setBusy(true); setWhy(null);
     try { await after(await how(self, caller.areaId, g, member)); } finally { setBusy(false); }
   };
-  const news = g.entries.filter((e) => said?.news.some((id) => same(id, e.id)) === true);
+  const added = g.entries.filter((e) => said?.news.added.some((id) => same(id, e.id)) === true);
 
   return (
     <div className="ge-enter" data-member={member} data-member-state={said === undefined ? 'open' : said.again ? 'again' : said.state}>
@@ -70,10 +71,15 @@ export function MemberGoing({ caller, mine, g, look }: { readonly caller: Caller
       {said !== undefined && (
         <p className="gs-note" role="status">
           {t(`groupGoing.member.said.${said.state}`, { group: g.name, day: dayOf(said.at, t.locale) })}
-          {said.again && ` ${t('groupGoing.member.again', { group: g.name, what: listed(news.map((e) => e.label), t.locale) })}`}
+          {said.again && ` ${t('groupGoing.member.again', { group: g.name })}`}
         </p>
       )}
-      {said?.again === true && news.map((e) => <p key={e.id} className="ge-who" data-member-news="">{t('groupEntry.news.purpose', { what: e.label, purpose: e.purpose })}</p>)}
+      {said?.again === true && (
+        <div data-member-news="">
+          {added.length > 0 && <p className="ge-who" data-news-added="">{t('groupGoing.member.added', { group: g.name, what: listed(added.map((e) => e.label), t.locale) })}</p>}
+          <Told d={g} news={said.news} there={g.name} />
+        </div>
+      )}
       {asks ? (
         <EnterForm key={`${member}:${g.version}:${g.stamp}`} first={first} name={name} button={t('groupGoing.member.send', { group: g.name })}
           again={async () => {

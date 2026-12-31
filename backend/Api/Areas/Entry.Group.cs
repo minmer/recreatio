@@ -344,12 +344,12 @@ public static partial class Entry
     }
 
     /// <summary>What somebody has said to it; <c>Live</c>: what they sent is still there.</summary>
-    private sealed record Said(Guid Member, int Version, Guid? Registration, Guid? Seat, bool Live, DateTimeOffset At);
+    private sealed record Said(Guid Member, int Version, Guid? Registration, Guid? Seat, bool Live, DateTimeOffset At, string? Told);
 
     private static async Task<List<Said>> SaidAsync(SqlConnection connection, Guid through, CancellationToken ct, SqlTransaction? tx = null, Guid? member = null)
     {
         await using var cmd = new SqlCommand($"""
-            SELECT t.member_id, t.version, t.registration_id, e.access_id, CASE WHEN e.registration_id IS NOT NULL AND e.ended_at IS NULL THEN 1 ELSE 0 END, t.at
+            SELECT t.member_id, t.version, t.registration_id, e.access_id, CASE WHEN e.registration_id IS NOT NULL AND e.ended_at IS NULL THEN 1 ELSE 0 END, t.at, t.told_controller
               FROM app.group_through t {(tx is null ? "" : "WITH (UPDLOCK)")} LEFT JOIN app.group_person e ON e.registration_id = t.registration_id
              WHERE t.through_id = @through AND (@member IS NULL OR t.member_id = @member);
             """, connection, tx);
@@ -358,26 +358,25 @@ public static partial class Entry
         var said = new List<Said>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            said.Add(new Said(reader.GetGuid(0), reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetGuid(2), reader.IsDBNull(3) ? null : reader.GetGuid(3), reader.GetInt32(4) == 1, reader.GetDateTimeOffset(5)));
+            said.Add(new Said(reader.GetGuid(0), reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetGuid(2), reader.IsDBNull(3) ? null : reader.GetGuid(3), reader.GetInt32(4) == 1, reader.GetDateTimeOffset(5),
+                reader.IsDBNull(6) ? null : reader.GetString(6)));
         return said;
     }
 
     /// <summary>
-    /// What is new for a member who answered at each version: questions that came since, and those that read differently now. Whoever answered at
-    /// a version without anything new does not have to be asked again. The same for whoever sent something and whoever did not: otherwise those
-    /// who lead the small group could tell the two apart by who has to answer once more.
+    /// What is new for a member who has said something (<see cref="NewsOf"/>, as for a person inside), and who answers for the data now. The same
+    /// for whoever sent something and whoever did not: otherwise those who lead the small group could tell the two apart by who has to answer
+    /// once more. So it is never looked at which questions somebody answered.
     /// </summary>
-    private static async Task<Dictionary<int, List<Guid>>> SinceAsync(SqlConnection connection, Guid group, Doc newest, CancellationToken ct) =>
-        (await VersionsAsync(connection, group, ct)).ToDictionary(v => v.Version, v =>
-        {
-            var asked = Stored(v.Doc).AskedOf(Comes.Member).ToDictionary(e => e.Id);
-            return newest.AskedOf(Comes.Member).Where(e => !asked.TryGetValue(e.Id, out var was) || ReadsOtherwise(was, e)).Select(e => e.Id).ToList();
-        });
-
-    /// <summary>Does a question say something else than before: its words, what the answer is for, who keeps it, that it is needed now, or that it is needed longer?</summary>
-    private static bool ReadsOtherwise(DocEntry was, DocEntry now) =>
-        was.Label != now.Label || was.Help != now.Help || was.Purpose != now.Purpose || was.Kept != now.Kept || (now.Required && !was.Required)
-        || !(was.Options ?? []).SequenceEqual(now.Options ?? []) || (was.Until is { } until && until != now.Until && !(until.Day is { } day && now.Until?.Day is { } sooner && string.CompareOrdinal(sooner, day) < 0));
+    private static async Task<Func<Said, News>> SinceAsync(SqlConnection connection, Guid group, Doc newest, Controllers.Info? controller, CancellationToken ct)
+    {
+        /* The others there do not see members of a group: that somebody else's answer is shown is nothing new for them. */
+        static Doc Asked(Doc doc) => doc with { Entries = [.. doc.AskedOf(Comes.Member).Select(e => e with { Shown = false })] };
+        var (asked, now, none) = (Asked(newest), ControllerMark(controller), new HashSet<Guid>());
+        var since = (await VersionsAsync(connection, group, ct)).ToDictionary(v => v.Version, v => NewsOf(Asked(Stored(v.Doc)), asked, none, none));
+        var all = NewsOf(null, asked, none, none);
+        return said => since.GetValueOrDefault(said.Version, all) with { Controller = now is not null && said.Told != now };
+    }
 
     private static async Task GoingAsync(HttpContext ctx, Db db, string? token, Guid id)
     {
@@ -431,7 +430,7 @@ public static partial class Entry
                 foreach (var field in await DescribedFieldsAsync(connection, form, person.AreaId, doc, ct)) kept[field.Id] = field.AreaId;
             var controller = await Controllers.OfAreaAsync(connection, to.Group, ct);
             var open = await OpenAsync(connection, state, controller, ct);
-            var since = await SinceAsync(connection, to.Group, doc, ct);
+            var since = await SinceAsync(connection, to.Group, doc, controller, ct);
 
             going.Add(new
             {
@@ -450,13 +449,13 @@ public static partial class Entry
                 parts = doc.Parts.Select(p => new { key = p.Key, part = p.Part }),
                 places = PlacesJson(seen, keys, numbers: false),
                 controller = Controllers.Json(controller),
-                mine = said.Select(s => new
+                mine = said.Select(s => (Said: s, News: since(s))).Select(x => new
                 {
-                    memberId = Ids.ToText(s.Member), at = s.At,
-                    state = s.Registration is null ? "nothing" : s.Live ? "sent" : "gone",
-                    /* The large group asks something new since: the question comes once more. */
-                    again = since.GetValueOrDefault(s.Version) is not { Count: 0 }, news = (since.GetValueOrDefault(s.Version) ?? []).Select(Ids.ToText),
-                    seatId = s is { Live: true, Seat: { } seat } ? Ids.ToText(seat) : null
+                    memberId = Ids.ToText(x.Said.Member), at = x.Said.At,
+                    state = x.Said.Registration is null ? "nothing" : x.Said.Live ? "sent" : "gone",
+                    /* The large group asks or says something new since: it comes once more. */
+                    again = x.News.Any, news = x.News,
+                    seatId = x.Said is { Live: true, Seat: { } seat } ? Ids.ToText(seat) : null
                 })
             });
         }
@@ -465,9 +464,11 @@ public static partial class Entry
 
     /* -- What a member sends --------------------------------------------------- */
 
-    /// <summary><c>RoleId</c>: with an account and nothing to send, which person says it.</summary>
+    /// <summary><c>RoleId</c>: with an account and nothing to send, which person says it. <c>Controller</c>: with nothing to send, who answers for the data
+    /// on the page that was read (<see cref="ControllerMark"/>); left out or not true any more, this member is told again.
+    /// </summary>
     public sealed record MemberRequest(int Version, string? Stamp = null, IReadOnlyList<Form.ValueIn>? Values = null, EnterSeat? Seat = null,
-        EnterHolder? Holder = null, string? RoleId = null)
+        EnterHolder? Holder = null, string? RoleId = null, string? Controller = null)
     {
         /// <summary>By the address, not by the request: false is nothing, or no longer.</summary>
         internal bool Sends { get; init; }
@@ -554,7 +555,8 @@ public static partial class Entry
         {
             /* Taking it back never depends on having read the newest text. */
             if (had?.Registration is { } sent) await CloseAsync(connection, tx, [sent], now, ct);
-            await SayAsync(connection, tx, through, member, Math.Clamp(body.Version, 1, state.Version), null, now, ct);
+            var told = ControllerMark(await Controllers.OfAreaAsync(connection, group, ct, tx: tx));
+            await SayAsync(connection, tx, through, member, Math.Clamp(body.Version, 1, state.Version), null, string.Equals(told, body.Controller, StringComparison.OrdinalIgnoreCase) ? told : null, now, ct);
             return new Entered(StatusCodes.Status200OK);
         }
 
@@ -577,13 +579,14 @@ public static partial class Entry
         {
             /* The day it was sent stays: only what has been read is newer. */
             await using var cmd = new SqlCommand("""
-                UPDATE app.group_through SET version = @version WHERE through_id = @through AND member_id = @member;
+                UPDATE app.group_through SET version = @version, told_controller = @told WHERE through_id = @through AND member_id = @member;
                 UPDATE app.group_person SET asked_version = @version WHERE registration_id = @registration;
                 """, connection, tx);
             cmd.Parameters.AddWithValue("@version", state.Version);
             cmd.Parameters.AddWithValue("@through", through);
             cmd.Parameters.AddWithValue("@member", member);
             cmd.Parameters.AddWithValue("@registration", had!.Registration!.Value);
+            cmd.Parameters.Add("@told", System.Data.SqlDbType.NVarChar, 60).Value = (object?)ControllerMark(controller) ?? DBNull.Value;
             await cmd.ExecuteNonQueryAsync(ct);
             return new Entered(StatusCodes.Status200OK, Registration: had.Registration.Value, Seat: had.Seat!.Value);
         }
@@ -602,17 +605,19 @@ public static partial class Entry
         if (had?.Registration is { } before) await CloseAsync(connection, tx, [before], now, ct);
         var registration = Ids.NewId();
         await WriteEntryAsync(connection, tx, group, personPart, state, wanted, registration, null, null, false, false, now, ct, through);
-        await SayAsync(connection, tx, through, member, state.Version, registration, now, ct);
+        await SayAsync(connection, tx, through, member, state.Version, registration, ControllerMark(controller), now, ct);
         return new Entered(StatusCodes.Status200OK, Registration: registration, Seat: wanted.Seat);
     }
 
-    private static async Task SayAsync(SqlConnection connection, SqlTransaction tx, Guid through, Guid member, int version, Guid? registration, DateTimeOffset now, CancellationToken ct)
+    /// <summary><paramref name="told"/>: who answers for the data, as this member has just read it; <c>null</c>: it stays what they were told before.</summary>
+    private static async Task SayAsync(SqlConnection connection, SqlTransaction tx, Guid through, Guid member, int version, Guid? registration, string? told, DateTimeOffset now, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            UPDATE app.group_through SET version = @version, registration_id = @registration, at = @now WHERE through_id = @through AND member_id = @member;
+            UPDATE app.group_through SET version = @version, registration_id = @registration, told_controller = COALESCE(@told, told_controller), at = @now WHERE through_id = @through AND member_id = @member;
             IF @@ROWCOUNT = 0
-                INSERT INTO app.group_through (through_id, member_id, version, registration_id, at) VALUES (@through, @member, @version, @registration, @now);
+                INSERT INTO app.group_through (through_id, member_id, version, registration_id, told_controller, at) VALUES (@through, @member, @version, @registration, @told, @now);
             """, connection, tx);
+        cmd.Parameters.Add("@told", System.Data.SqlDbType.NVarChar, 60).Value = (object?)told ?? DBNull.Value;
         cmd.Parameters.AddWithValue("@through", through);
         cmd.Parameters.AddWithValue("@member", member);
         cmd.Parameters.AddWithValue("@version", version);
@@ -645,8 +650,13 @@ public static partial class Entry
         foreach (var to in await GoesAsync(connection, id, ct))
         {
             var doc = await NewestAsync(connection, to.Group, ct);
-            var since = doc is null ? [] : await SinceAsync(connection, to.Group, doc, ct);
             var asked = doc?.AskedOf(Comes.Member) ?? [];
+            List<Guid> answered = [];
+            if (doc is not null && to.Ended is null && asked.Count > 0)
+            {
+                var since = await SinceAsync(connection, to.Group, doc, await Controllers.OfAreaAsync(connection, to.Group, ct), ct);
+                answered = [.. (await SaidAsync(connection, to.Registration, ct)).Where(s => !since(s).Any).Select(s => s.Member)];
+            }
             going.Add(new
             {
                 entryId = Ids.ToText(to.Registration), areaId = Ids.ToText(to.Group), name = to.Name, letIn = to.LetIn, since = to.At, endedAt = to.Ended,
@@ -655,8 +665,7 @@ public static partial class Entry
                 /* The role it is there with, and how many have it: all of them are there. */
                 roleId = to.Role is { } at && held.Contains(at) ? Ids.ToText(at) : null, people = to.Role is { } its && to.Ended is null ? await EntryGate.LedByAsync(connection, null, its, ct) : null,
                 asks = asked.Select(e => e.Label),
-                answered = to.Ended is null && asked.Count > 0
-                    ? (await SaidAsync(connection, to.Registration, ct)).Where(s => since.GetValueOrDefault(s.Version) is { Count: 0 }).Select(s => Ids.ToText(s.Member)) : []
+                answered = answered.Select(Ids.ToText)
             });
         }
         ctx.Response.Headers.CacheControl = "no-store";

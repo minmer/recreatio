@@ -263,21 +263,30 @@ public static partial class Entry
     ///   controller  who answers for the data: <paramref name="controller"/> is the new one, <c>null</c>: the same as before
     /// </code>
     /// </summary>
-    internal static object NewsOf(Doc? asked, Doc newest, IReadOnlySet<Guid> answered, IReadOnlySet<Guid> cleared, string? controller = null)
+    internal static News NewsOf(Doc? asked, Doc newest, IReadOnlySet<Guid> answered, IReadOnlySet<Guid> cleared, string? controller = null)
     {
         var both = asked is null ? [] : newest.Entries.Select(e => (New: e, Old: asked.Entries.FirstOrDefault(o => o.Id == e.Id))).Where(x => x.Old is not null).ToList();
-        IEnumerable<string> Where(Func<DocEntry, DocEntry, bool> differs) => both.Where(x => differs(x.New, x.Old!)).Select(x => Ids.ToText(x.New.Id));
-        return new
-        {
-            added = newest.Entries.Where(e => asked?.Entries.Any(o => o.Id == e.Id) != true && !answered.Contains(e.Id) && !cleared.Contains(e.Id)).Select(e => Ids.ToText(e.Id)),
-            shown = newest.Entries.Where(e => e.Shown && asked?.Entries.Any(o => o.Id == e.Id && o.Shown && o.Label == e.Label) != true).Select(e => Ids.ToText(e.Id)),
-            purpose = Where((e, o) => o.Purpose != e.Purpose),
-            wording = both.Where(x => x.New.Label != x.Old!.Label).Select(x => new { id = Ids.ToText(x.New.Id), before = x.Old!.Label }),
-            details = Where((e, o) => (o.Help ?? "") != (e.Help ?? "") || !(o.Options ?? []).SequenceEqual(e.Options ?? [])),
-            required = Where((e, o) => e.Required && (!o.Required || (o.When is not null && e.When is null))),
-            until = Where((e, o) => Later(o.Until, e.Until)),
-            controller = controller is not null
-        };
+        List<string> Where(Func<DocEntry, DocEntry, bool> differs) => [.. both.Where(x => differs(x.New, x.Old!)).Select(x => Ids.ToText(x.New.Id))];
+        return new News(
+            Added: [.. newest.Entries.Where(e => asked?.Entries.Any(o => o.Id == e.Id) != true && !answered.Contains(e.Id) && !cleared.Contains(e.Id)).Select(e => Ids.ToText(e.Id))],
+            Shown: [.. newest.Entries.Where(e => e.Shown && asked?.Entries.Any(o => o.Id == e.Id && o.Shown && o.Label == e.Label) != true).Select(e => Ids.ToText(e.Id))],
+            Purpose: Where((e, o) => o.Purpose != e.Purpose),
+            Wording: [.. both.Where(x => x.New.Label != x.Old!.Label).Select(x => new Reworded(Ids.ToText(x.New.Id), x.Old!.Label))],
+            Details: Where((e, o) => (o.Help ?? "") != (e.Help ?? "") || !(o.Options ?? []).SequenceEqual(e.Options ?? [])),
+            Required: Where((e, o) => e.Required && (!o.Required || (o.When is not null && e.When is null))),
+            Until: Where((e, o) => Later(o.Until, e.Until)),
+            Controller: controller is not null);
+    }
+
+    internal sealed record Reworded(string Id, string Before);
+
+    /// <summary>As the browser reads it (<see cref="NewsOf"/>).</summary>
+    internal sealed record News(
+        IReadOnlyList<string> Added, IReadOnlyList<string> Shown, IReadOnlyList<string> Purpose, IReadOnlyList<Reworded> Wording,
+        IReadOnlyList<string> Details, IReadOnlyList<string> Required, IReadOnlyList<string> Until, bool Controller)
+    {
+        /// <summary>Is there anything at all?</summary>
+        internal bool Any => Controller || Added.Count + Shown.Count + Purpose.Count + Wording.Count + Details.Count + Required.Count + Until.Count > 0;
     }
 
     /// <summary>

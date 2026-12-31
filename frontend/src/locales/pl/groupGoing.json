@@ -86,7 +86,10 @@
       "nothing": "Grupa „{group}” nic od Ciebie nie dostanie. Tak było zdecydowane: {day}.",
       "gone": "Odpowiedzi były wysłane: {day}. Grupa „{group}” je odłożyła."
     },
-    "again": "Od tego czasu „{group}” ma dla Ciebie coś nowego do przeczytania: {what}. Spójrz na to jeszcze raz.",
+    "again": "Od tego czasu „{group}” ma dla Ciebie coś nowego do przeczytania. Spójrz na to jeszcze raz.",
+    "added": "Grupa „{group}” pyta teraz też o: {what}.",
+    "until": "Grupa „{group}” przechowuje teraz „{what}” dłużej, niż było powiedziane.",
+    "controller": "Za dane w grupie „{group}” odpowiada teraz: {name}.",
     "keep": "Nie zmieniaj tego, co było wysłane",
     "introduce": "Najpierw powiedz, kim jesteś. To imię i nazwisko zobaczy Twoja grupa, a grupa „{group}” nie.",
     "introduceGo": "To ja",

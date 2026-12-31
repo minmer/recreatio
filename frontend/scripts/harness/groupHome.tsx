@@ -50,7 +50,7 @@ const inviteOf = (): any => {
   const many = [group, { ...group, areaId: id(71), name: 'Quiet Meadow Parish › Choir' }];
   return {
     invitationId: id(91), roleId: LINK_ROLE, label: 'Parents · Confirmation group', capability: 'read', state: q.get('state'), once: q.get('once') === '1', expiresAt: '2030-06-30T10:00:00Z',
-    areas: q.get('groups') === '2' ? many : [group], aim: q.get('aim')
+    areas: q.get('groups') === '2' ? many : [group], aim: q.get('aim'), ...(q.get('along') === '1' ? { along: true } : {})
   };
 };
 if (who.startsWith('link-')) {

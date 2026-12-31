@@ -1,6 +1,6 @@
 /**
  * How one enters a group, and who sees what, with made-up persons (`app-group-entry-check.mjs`). `?view=overview&case=<case>`, `?view=sides&case=<case>` (a group that whole groups enter), `?view=edit&case=<case>`,
- * `?view=new`, `?view=enter&case=<case>`, `?view=who&case=<case>`, `?view=older`, `?view=part&case=<part>`, each with `&lang=&mode=`. The group, its parts and all keys are made on this page by the code of the app itself; the service is
+ * `?view=new`, `?view=enter&case=<case>`, `?view=who&case=<case>`, `?view=older`, `?view=part&case=<part>`, `?view=member&case=<case>` (what another group asks a member), each with `&lang=&mode=`. The group, its parts and all keys are made on this page by the code of the app itself; the service is
  * a small one in memory that keeps what it is sent. Nothing here is real.
  */
 import { createRoot } from 'react-dom/client';
@@ -16,6 +16,8 @@ import { NewGroup } from '../../src/app/groups/NewGroup';
 import weekly from '../../src/app/groups/blueprints/weekly-group.json';
 import { EditEntry } from '../../src/app/groupspace/entry/EditEntry';
 import { EnterBox } from '../../src/app/groupspace/entry/EnterPage';
+import { MemberGoing } from '../../src/app/groupspace/entry/ForMembers';
+import type { Going } from '../../src/app/groupspace/entry/groups';
 import { Overview } from '../../src/app/groupspace/entry/Overview';
 import { Sides } from '../../src/app/groupspace/entry/Sides';
 import { OlderGroup } from '../../src/app/groupspace/entry/OlderGroup';
@@ -108,6 +110,17 @@ if (view === 'older' || view === 'part') registerGroupThings({
   id: 'sample', order: 1, load: async () => (view === 'part' ? [{ key: 'calendar:1', kind: 'calendar', icon: 'calendar', label: w('Meetings of the leaders', 'Treffen der Leitung', 'Spotkania prowadzących'), href: '#/' }] : [
     { key: `form:${id(60)}`, kind: 'form', icon: 'list', label: w('Sign-up for the journey', 'Anmeldung zur Fahrt', 'Zapisy na wyjazd'), href: '#/' }, { key: 'calendar:1', kind: 'calendar', icon: 'calendar', label: 'x', href: null }])
 });
+
+/* What another group says to a member since they answered: `boss` only who answers for the data; `all` everything else as well. */
+const going = (): Going => {
+  const none = { added: [], shown: [], purpose: [], wording: [], details: [], required: [], until: [], controller: true };
+  const news = which === 'all' ? { ...none, added: [id(1)], purpose: [id(3)], wording: [{ id: id(2), before: w('Surnam', 'Nachnam', 'Nazwiko') }], details: [id(3)], required: [id(2)], until: [id(3)] } : none;
+  return {
+    entryId: id(800), areaId: id(801), name: w('Summer retreat', 'Sommerfahrt', 'Rekolekcje letnie'), since: '2026-12-01T10:00:00Z', open: true, version: 3, stamp: 'stamp-1', keys: { person: forPerson, leaders: forLeaders },
+    entries: entries.slice(0, 3).map((e) => ({ ...e, shown: false })), parts: describe([]).parts, places: CASES.stranger!().places, controller: boss as Description['controller'],
+    mine: [{ memberId: PERSON_ID, at: '2026-12-10T10:00:00Z', state: which === 'silent' ? 'nothing' : 'sent', again: true, news }]
+  };
+};
 
 /* -- The service in memory ------------------------------------------------------------------------------------------- */
 
@@ -250,6 +263,7 @@ async function service() {
       })) });
     }
     if (has('/entry/answers') && post) { news.left = false; return say({ registrationId: body.registrationId }); }
+    if (/\/going\/[^/]+\/(keep|nothing)$/.test(path)) return say({ sent: false });
     if (has('/entry/members')) return say({ people: [], total: 1, leadersNamed: true, nameFor: null });
     if (has(`/workspace/area/${G}/names`) && post) state.named = true;
     if (has('/entry/shown') || has(`/workspace/area/${G}/names`)) return say({});
@@ -291,6 +305,7 @@ if (view === 'overview') {
       <main className="wk-main">
         {view === 'new' ? <NewGroup who={who} parentAreaId={G} onClose={() => undefined} />
           : view === 'older' ? <OlderGroup caller={caller} back="#/moje" />
+          : view === 'member' ? <div className="gs-page gs-plain"><h1 className="wk-h1">Quiet Meadow</h1><MemberGoing caller={caller} mine={{ self: { kind: 'account', ring }, list: { areaId: G, members: [PERSON], going: [going()], ended: [] } }} g={going()} look={async () => undefined} /></div>
           : view === 'part' ? <PartPage caller={caller} part={which} back="#/moje" />
           : view === 'who' ? <WhoSeesPage caller={caller} back="#/moje" again={() => undefined} />
           : view === 'enter' ? <div className="gs-page gs-plain"><h1 className="wk-h1">Quiet Meadow</h1><EnterBox areaId={G} who={null} link={null} onIn={() => { (window as any).__in = true; }} none={<p data-none="">none</p>} /></div> : <EditEntry areaId={G} who={who} back="#/moje" />}

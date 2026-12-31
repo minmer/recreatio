@@ -16,6 +16,7 @@ import { fieldsOf, isMinor, missingOf, type Self } from './enter';
 import { loadMine, openMine, placeKey, sendAnswers, showMine, somethingNew, type MyEntry } from './mine';
 import { saidDay, listed, type Asked, type Entrance, type OwnEntry } from './model';
 import { Sentences } from './Overview';
+import { Told } from './Told';
 
 interface Open { readonly entry: MyEntry; readonly key: Uint8Array | null; readonly values: ReadonlyMap<string, string>; readonly notes: boolean }
 
@@ -145,10 +146,9 @@ function News({ d, entry, values, busy, onSend }: {
   const { news } = entry;
   /* Needed now and never answered: asked like a new one. */
   const added = d.entries.filter((e) => news.added.includes(e.id) || (news.required.includes(e.id) && (values.get(e.id) ?? '').trim() === ''));
-  const shown = of(news.shown), purpose = of(news.purpose), details = of(news.details), until = of(news.until);
+  const shown = of(news.shown);
   const needed = of(news.required).filter((e) => !added.includes(e));
   const oldWords = new Map(news.wording.map((x) => [x.id, x.before]));
-  const wording = d.entries.filter((e) => oldWords.has(e.id));
   /* The others saw it already, under other words: that is another question than whether they may see it at all. */
   const renamed = entry.agreed && shown.length > 0 && shown.every((e) => oldWords.has(e.id) && entry.allowed.some((a) => a.id === e.id));
   const decides = added.length + shown.length > 0;
@@ -182,12 +182,7 @@ function News({ d, entry, values, busy, onSend }: {
         </label>
       ))}
       {open.length > 0 && <FormFlow items={open.map((e) => ({ type: 'field' as const, id: e.id }))} fields={fields} answers={typed} outcome={PLAIN} onAnswer={(id, value) => setTyped((had) => ({ ...had, [id]: value }))} />}
-      {wording.map((e) => <p key={e.id} className="ge-who" data-news-wording={e.id}>{t('groupEntry.news.wording', { before: oldWords.get(e.id)!, what: e.label })}</p>)}
-      {purpose.map((e) => <p key={e.id} className="ge-who">{t('groupEntry.news.purpose', { what: e.label, purpose: e.purpose })}</p>)}
-      {details.map((e) => <p key={e.id} className="ge-who" data-news-details={e.id}>{t('groupEntry.news.details', { what: e.label })}{e.help !== null && e.help !== '' && <> {e.help}</>}{e.options !== null && e.options.length > 0 && <> {t('groupEntry.news.options', { list: listed(e.options, t.locale) })}</>}</p>)}
-      {needed.map((e) => <p key={e.id} className="ge-who">{t('groupEntry.news.required', { what: e.label })}</p>)}
-      {until.map((e) => <p key={e.id} className="ge-who" data-news-until={e.id}>{e.until === null ? t('groupEntry.news.untilNone', { what: e.label }) : typeof e.until === 'string' ? t('groupEntry.news.untilDay', { what: e.label, day: saidDay(e.until, t.locale) }) : t('groupEntry.news.untilAfter', { what: e.label })}</p>)}
-      {news.controller && d.controller !== null && <p className="ge-who" data-news-controller="">{t('groupEntry.news.controller', { name: d.controller.name })}</p>}
+      <Told d={d} news={news} needed={needed.map((e) => e.id)} />
       {shown.length > 0 && (
         <label className="wk-check" data-news-agree="">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />

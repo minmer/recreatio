@@ -230,6 +230,7 @@
     },
     "aimAccount": "You need an account for this.",
     "account": "With this link you help to lead a group. For that you need an account.",
+    "along": "This group also belongs to another group. Whoever leads it belongs there too.",
     "deadNow": "Ask the person who gave it to you for a new one.",
     "deadUsed": "Was that you? Then sign in. Otherwise ask the person who gave it to you for a new one.",
     "joinAsk": "You are signed in as <b>{login}</b>. Do you want to add this link to your account? Then you have the group on every device."

@@ -113,6 +113,8 @@ export interface LinkInfo {
   readonly entry?: { readonly areaId: string; readonly described: boolean; readonly first: boolean } | null;
   /** 0170 — it opens nothing by itself, only in an account. */
   readonly account?: boolean;
+  /** 0170 — the group it makes somebody lead is in another one, and so is whoever leads it. Said only to somebody signed in; which one, to nobody. */
+  readonly along?: boolean;
 }
 
 const PROOF_INFO = 'recreatio:v1:invite:proof';

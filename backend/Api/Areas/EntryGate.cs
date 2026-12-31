@@ -431,9 +431,9 @@ internal sealed class EntryGate
 
     /// <summary>
     /// Which of these roles, each of a link, hold a role with which a group is in another one. Such a link makes somebody lead the group, and so
-    /// be there too: only a person with an account can take it, and by itself it opens nothing.
+    /// be there too: only a person with an account can take it, and by itself it opens nothing. <paramref name="there"/>: not while that group waits.
     /// </summary>
-    internal static async Task<HashSet<Guid>> NeedAccountAsync(SqlConnection connection, SqlTransaction? tx, IReadOnlyCollection<Guid> linkRoles, CancellationToken ct)
+    internal static async Task<HashSet<Guid>> NeedAccountAsync(SqlConnection connection, SqlTransaction? tx, IReadOnlyCollection<Guid> linkRoles, CancellationToken ct, bool there = false)
     {
         var found = new HashSet<Guid>();
         if (linkRoles.Count == 0 || !await Schema.EntriesAsync(connection, ct, tx)) return found;
@@ -442,7 +442,7 @@ internal sealed class EntryGate
             await using var cmd = new SqlCommand($"""
                 SELECT DISTINCT e.from_role_id FROM app.role_edge e JOIN app.group_person g ON g.role_id = e.to_role_id
                  WHERE e.from_role_id IN ({string.Join(", ", chunk.Select((_, i) => $"@r{i}"))}) AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
-                   AND g.group_id IS NOT NULL AND g.through_id IS NULL AND g.ended_at IS NULL;
+                   AND g.group_id IS NOT NULL AND g.through_id IS NULL AND g.ended_at IS NULL{(there ? " AND g.let_in_at IS NOT NULL" : "")};
                 """, connection, tx);
             for (var i = 0; i < chunk.Length; i++) cmd.Parameters.AddWithValue($"@r{i}", chunk[i]);
             cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);

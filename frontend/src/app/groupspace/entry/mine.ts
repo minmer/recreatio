@@ -13,6 +13,20 @@ import { at, isName, post, sealedValues, shownName, writeName, type Answers, typ
 import { readShown, shownAad, type ShownAnswer } from './members';
 import type { Allowed, Asked, Entrance } from './model';
 
+/** What has come since somebody was asked, or told, last (`Entry.NewsOf`). */
+export interface News {
+  readonly added: readonly string[]; readonly shown: readonly string[]; readonly purpose: readonly string[];
+  /** Its spelling was corrected; `before`: the words from before. */
+  readonly wording: readonly { readonly id: string; readonly before: string }[];
+  /** Its help, the words of a permission, or the answers to choose from. */
+  readonly details: readonly string[];
+  readonly required: readonly string[];
+  /** Kept longer than was said. */
+  readonly until: readonly string[];
+  /** Somebody else is responsible for the data, or they changed their details. */
+  readonly controller: boolean;
+}
+
 export interface MyEntry {
   readonly registrationId: string; readonly seatId: string; readonly roleId: string | null; readonly letIn: boolean;
   readonly version: number; readonly askedVersion: number; readonly agreed: boolean;
@@ -24,18 +38,7 @@ export interface MyEntry {
   readonly allowed: readonly Allowed[];
   readonly shownSealed: string | null; readonly shownEpoch: number | null;
   /** What has come since this person was asked last. */
-  readonly news: {
-    readonly added: readonly string[]; readonly shown: readonly string[]; readonly purpose: readonly string[];
-    /** Its spelling was corrected; `before`: the words from before. */
-    readonly wording: readonly { readonly id: string; readonly before: string }[];
-    /** Its help, the words of a permission, or the answers to choose from. */
-    readonly details: readonly string[];
-    readonly required: readonly string[];
-    /** Kept longer than was said. */
-    readonly until: readonly string[];
-    /** Somebody else is responsible for the data, or they changed their details. */
-    readonly controller: boolean;
-  };
+  readonly news: News;
   /** Answers to questions that are not asked any more. */
   readonly older: readonly { readonly id: string; readonly label: string; readonly kind: string; readonly identity: string; readonly kept: string }[];
 }

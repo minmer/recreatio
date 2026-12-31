@@ -431,6 +431,8 @@ public static partial class Roles
         var asks = await EntryGate.AskingAsync(connection, null, r.Role, soon: true, ctx.RequestAborted);
         var closed = await Entry.LinksThatAskAsync(connection, [r.Id], ctx.RequestAborted) is { Count: > 0 };
         var held = await HeldRoleIdsAsync(connection, r.Role, ctx.RequestAborted);
+        /* Whoever takes it leads a group that is in another one, and is there too: read before taking it. Said to somebody who is signed in, and never which group. */
+        var along = await Auth.WhoAsync(ctx, db) is not null && (await EntryGate.NeedAccountAsync(connection, null, [r.Role], ctx.RequestAborted, there: true)).Count > 0;
         await ctx.Response.WriteAsJsonAsync(new
         {
             invitationId = Ids.ToText(r.Id),
@@ -448,6 +450,7 @@ public static partial class Roles
             roles = held,
             /* It opens nothing by itself, and nobody asks anything: it is for somebody with an account (EntryGate.NeedAccountAsync). */
             account = closed && asks.Count == 0,
+            along,
             entry = asks.Count == 0 ? null : new
             {
                 areaId = Ids.ToText(asks[0]),

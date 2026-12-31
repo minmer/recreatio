@@ -82,7 +82,10 @@
       "nothing": "You said on {day} that you send nothing to “{group}”.",
       "gone": "You sent your answers on {day}. “{group}” has put them aside."
     },
-    "again": "“{group}” has something new for you to read since then: {what}. Please look at it once more.",
+    "again": "“{group}” has something new for you to read since then. Please look at it once more.",
+    "added": "“{group}” now also asks for: {what}.",
+    "until": "“{group}” now keeps “{what}” longer than was said.",
+    "controller": "Responsible for the data in “{group}” now: {name}.",
     "keep": "Leave what I sent as it is",
     "introduce": "First say who you are. Your own group sees this name, “{group}” does not.",
     "introduceGo": "This is me",

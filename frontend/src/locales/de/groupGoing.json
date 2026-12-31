@@ -82,7 +82,10 @@
       "nothing": "Du hast am {day} gesagt, dass du „{group}“ nichts schickst.",
       "gone": "Du hast deine Antworten am {day} geschickt. „{group}“ hat sie weggelegt."
     },
-    "again": "Seitdem gibt es bei „{group}“ etwas Neues zu lesen: {what}. Bitte sieh es dir noch einmal an.",
+    "again": "Seitdem gibt es bei „{group}“ etwas Neues zu lesen. Bitte sieh es dir noch einmal an.",
+    "added": "„{group}“ fragt jetzt auch nach: {what}.",
+    "until": "„{group}“ behält „{what}“ jetzt länger, als gesagt war.",
+    "controller": "Verantwortlich für die Daten bei „{group}“ ist jetzt: {name}.",
     "keep": "Was ich geschickt habe, bleibt so",
     "introduce": "Sag zuerst, wer du bist. Deine eigene Gruppe sieht diesen Namen, „{group}“ nicht.",
     "introduceGo": "Das bin ich",

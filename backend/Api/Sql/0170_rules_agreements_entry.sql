@@ -279,6 +279,8 @@ IF OBJECT_ID('app.group_through', 'U') IS NULL
         member_id       uniqueidentifier  NOT NULL,
         version         int               NOT NULL,
         registration_id uniqueidentifier  NULL,
+        /* who answers for the data over there, as this member was told last: id:version */
+        told_controller nvarchar(60)      NULL,
         at              datetimeoffset(7) NOT NULL,
         CONSTRAINT pk_group_through PRIMARY KEY (through_id, member_id)
     );

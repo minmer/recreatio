@@ -547,7 +547,7 @@ try {
     const LINKS = [
       ['who=link-guest', '[data-link-enter]'], ['who=link-guest&groups=2&once=1', '[data-link-enter]'], ['who=link-guest&aim=made-up/retreat', '[data-link-aim=page]'], ['who=link-guest&aim=workspace/chat/x', '[data-link-aim=chat]'],
       ['who=link-guest&state=expired', '[data-link-dead=expired]'], ['who=link-guest&state=used', '[data-link-dead=used]'], ['who=link-guest&state=revoked', '[data-link-dead=revoked]'], ['who=link-guest&state=none', '[data-link-page=none]'],
-      ['who=link-guest&controller=none', '[data-link-enter]'], ['who=link-in', '[data-link-join]'], ['who=link-in&aim=made-up/retreat', '[data-link-aim=page]'], ['who=link-joined&groups=2', '[data-link-page=joined]'], ['who=link-joined&about=1', '[data-link-page=joined]']
+      ['who=link-guest&controller=none', '[data-link-enter]'], ['who=link-in', '[data-link-join]'], ['who=link-in&along=1&may=admin', '[data-link-along]'], ['who=link-in&aim=made-up/retreat', '[data-link-aim=page]'], ['who=link-joined&groups=2', '[data-link-page=joined]'], ['who=link-joined&about=1', '[data-link-page=joined]']
     ];
     for (const [width, height, lang, mode] of [[320, 640, 'de', 'light'], [390, 844, 'pl', 'dark'], [1280, 860, 'en', 'light'], [1280, 860, 'de', 'dark']]) {
       await b.size(width, height, width < 700);
@@ -587,6 +587,10 @@ try {
     assert.ok(await b.until("location.hash.startsWith('#/moje/')"), 'in the account already: straight in');
     await open('who=link-in', '[data-link-join]');
     assert.equal(await b.eval("location.hash.startsWith('#/dolacz/') && document.querySelectorAll('[data-link-join] option').length === 2 && !!document.querySelector('[data-join-leaders-see]') && document.querySelectorAll('[data-link-enter]').length === 0"), true, 'signed in: it asks, and as whom');
+    await open('who=link-in&along=1', '[data-link-join]');
+    assert.equal(await b.eval("(() => { const say = document.querySelector('[data-link-join] [data-link-along]'), go = document.querySelector('[data-link-join] button[type=submit]'); return !!say && !!(say.compareDocumentPosition(go) & Node.DOCUMENT_POSITION_FOLLOWING); })()"), true, 'a group that is in another one: read before the link is taken');
+    await open('who=link-in', '[data-link-join]');
+    assert.equal(await b.eval("document.querySelectorAll('[data-link-along]').length"), 0, 'and nothing of it for any other link');
     ok('the first page of a link: one way in, asks before an account gets it, steps aside once it is known, says what a dead link needs');
 
     await open('who=stranger-in', '[data-ask-send]');

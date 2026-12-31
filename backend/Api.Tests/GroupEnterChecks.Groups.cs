@@ -212,6 +212,9 @@ internal static partial class GroupEnterChecks
             check(waits.Json.GetProperty("going").GetArrayLength() == 0, "groups: asking: the members are told nothing before it is let in");
             var ours = (await GetAsync($"/workspace/area/{small.W.Group}/going", small.W.Leader)).Json.GetProperty("going")[0];
             check(!ours.GetProperty("letIn").GetBoolean(), "groups: asking: whoever leads the small group sees that it waits");
+            var early = await LinkAsync(small.W, small.W.Admins, asks: false);
+            check(!(await SeenAsync(early, small.One)).Json.GetProperty("along").GetBoolean(), "groups: asking: a link for the leaders does not say the group is in another one while it waits");
+            await EndLinkAsync(early);
             var let = await GrantAsync(big.W, small.W.Admins.Id, by: big.W.Animator, issuer: big.W.Animators);
             check(let.Status == 200 && await ReadsAsync(small.Second, big.W.Group) && !await ReadsAsync(small.One, big.W.Group), $"groups: asking: let in, the role of the leaders and nobody else ({let})");
             check((await GoingAsync(small, small.One)).GetProperty("going").GetArrayLength() == 1, "groups: asking: from then on the members are told");
@@ -315,8 +318,18 @@ internal static partial class GroupEnterChecks
             var shown = await GetAsync($"/invite/{B(SHA256.HashData(link.Proof))}", null);
             check(shown.Json.GetProperty("account").GetBoolean() && shown.Json.GetProperty("entry").ValueKind == JsonValueKind.Null, "groups: behind: … and it says so");
             check(shown.Body.Contains(T(s.W.Group)) && shown.Json.GetProperty("areas").EnumerateArray().All(a => a.GetProperty("name").GetString()!.Contains(" small")), $"groups: behind: … it names the small group and not where that goes ({shown.Body})");
-            check((await GetAsync("/workspace/invites", s.W.Leader)).Json.GetProperty("invites").EnumerateArray().Single(i => i.GetProperty("invitationId").GetString() == T(link.Id)).GetProperty("account").GetBoolean(), "groups: behind: … also in the list of links");
+            /* Before it is taken: with an account one reads that the group is in another one, never in which. Without one, nothing of it. */
             var later = await ActorAsync("later");
+            var read = await SeenAsync(link, later);
+            check(read.Json.GetProperty("along").GetBoolean() && !read.Body.Contains(T(l.W.Group)) && !read.Body.Contains("retreat"), $"groups: behind: … whoever is signed in reads before taking it that the group is in another one, and not in which ({read.Body})");
+            check(!shown.Json.GetProperty("along").GetBoolean(), "groups: behind: … whoever only has the link is not told");
+            check(!(await SeenAsync(await LinkAsync(s.W, s.W.Member, asks: false), later)).Json.GetProperty("along").GetBoolean(), "groups: behind: … a link for the members says nothing of the kind: they do not come along");
+            var before = await LinkAsync(s.W, admins, asks: false);
+            check((await SeenAsync(before, later)).Json.GetProperty("along").GetBoolean(), "groups: behind: … an older link for the leaders says it as well");
+            await EndLinkAsync(before);
+            var alone = await SmallAsync();
+            check(!(await SeenAsync(await LinkAsync(alone.W, alone.W.Admins, asks: false), later)).Json.GetProperty("along").GetBoolean(), "groups: behind: … and nothing where the group is in no other one");
+            check((await GetAsync("/workspace/invites", s.W.Leader)).Json.GetProperty("invites").EnumerateArray().Single(i => i.GetProperty("invitationId").GetString() == T(link.Id)).GetProperty("account").GetBoolean(), "groups: behind: … also in the list of links");
             var given = await RedeemAsync(later, link);
             check(given.Status == 200 && await ReadsAsync(later, l.W.Group) && (await TakingPartAsync(l.W)).Count == 0 && await PeopleAsync(s) == 3, $"groups: behind: whoever leads the group later is in as well ({given})");
             var row = (await GetAsync($"/workspace/area/{l.W.Group}/entry/people", l.W.Leader)).Json.GetProperty("people").EnumerateArray().Single(p => p.GetProperty("group").GetBoolean());
@@ -491,7 +504,8 @@ internal static partial class GroupEnterChecks
                 SELECT COUNT(*) FROM app.group_person p JOIN app.group_agreement a ON a.registration_id = p.registration_id AND a.agreed = 1
                  WHERE p.through_id = @e AND p.agreed_version IS NULL AND p.let_in_at IS NULL AND p.name_sealed IS NULL AND p.group_id IS NULL;
                 """, ("@e", entry)) == 2, "groups: members: each yes is in the log, and nobody is shown to the others");
-            var says = await PostAsync($"/area/{s.W.Group}/going/{entry}/nothing", s.Two, new { version = 1, roleId = T(s.Two.Person.Id) });
+            check((await NothingAsync(l, s, entry, s.Two, "")).Status == 200 && !(await Answered()).Contains(T(s.Two.Person.Id)), "groups: members: a no that does not say who answers for the data on the page: told again");
+            var says = await NothingAsync(l, s, entry, s.Two);
             var answered = await Answered();
             check(says.Status == 200 && answered.ToHashSet().SetEquals([T(s.One.Person.Id), T(s.Two.Person.Id), T(s.Place)]), $"groups: members: whoever leads the group sees that all three answered ({string.Join(", ", answered)})");
             var view = await GetAsync($"/workspace/area/{s.W.Group}/going", s.W.Leader);
@@ -670,7 +684,8 @@ internal static partial class GroupEnterChecks
                 if ((await PublishGroupsAsync(l, "both", [l.W.Name], change: change)).Error is { } wrong) throw new InvalidOperationException($"{what}: {wrong}");
                 var (one, two) = (await SaidAsync(s.One), await SaidAsync(s.Two));
                 var news = what != "a sooner day";
-                check(one.GetProperty("again").GetBoolean() == news && (!news || two.GetProperty("again").GetBoolean()) && Texts(one, "news").SequenceEqual(news ? [T(l.W.Name)] : []), $"groups: members: {what}: {(news ? "news for whoever sent something and whoever did not" : "nobody is asked again")} ({one})");
+                check(one.GetProperty("again").GetBoolean() == news && (!news || two.GetProperty("again").GetBoolean()) && NewsIn(one).SequenceEqual(what == "another purpose" ? ["purpose"] : news ? ["until"] : [])
+                    && (!news || Texts(one.GetProperty("news"), what == "another purpose" ? "purpose" : "until").SequenceEqual([T(l.W.Name)])), $"groups: members: {what}: {(news ? "news for whoever sent something and whoever did not" : "nobody is asked again")} ({one})");
                 if (!news) continue;
                 check((await answered()).Count == 0, $"groups: members: {what}: whoever leads their group cannot tell the two apart");
                 await RefusedAsync($"groups: members: {what}: keeping without having read it", async () => await PostAsync($"/area/{s.W.Group}/going/{entry}/keep", s.One, new { version = 1, stamp = "x", roleId = T(s.One.Person.Id) }), "changed");
@@ -681,7 +696,40 @@ internal static partial class GroupEnterChecks
                 check(!after.GetProperty("again").GetBoolean() && after.GetProperty("at").GetString() == before.GetProperty("at").GetString() && after.GetProperty("seatId").GetString() == before.GetProperty("seatId").GetString()
                     && (await answered()).SequenceEqual([T(s.One.Person.Id)]), $"groups: members: {what}: read and left as it is: what was sent is the same, and one is asked no more ({after})");
             }
+
+            /* Who answers for the data over there, without a new description. The same for both: somebody sent something, somebody else did not. */
+            check((await NothingAsync(l, s, entry, s.Two)).Status == 200 && (await answered()).Count == 2, "groups: members: (both have answered)");
+            var old = await MarkAsync(l.W.Group);
+            await ExecAsync("""
+                INSERT INTO app.data_controller_version (controller_id, version, name, written_at) SELECT c.id, 2, N'Verein Neu', @now FROM app.data_controller c WHERE c.home_area_id = @g;
+                UPDATE app.data_controller SET current_version = 2 WHERE home_area_id = @g;
+                """, ("@g", l.W.Group), ("@now", now));
+            foreach (var (name, who) in new[] { ("whoever sent something", s.One), ("whoever did not", s.Two) })
+                check(await SaidAsync(who) is var told && told.GetProperty("again").GetBoolean() && NewsIn(told).SequenceEqual(["controller"]), $"groups: members: somebody else answers for the data: news for {name} ({told})");
+            check((await answered()).Count == 0, "groups: members: … and whoever leads their group cannot tell the two apart");
+            check((await NothingAsync(l, s, entry, s.Two, old)).Status == 200 && (await SaidAsync(s.Two)).GetProperty("again").GetBoolean(), "groups: members: … a no from an older page: told again");
+            check((await NothingAsync(l, s, entry, s.Two)).Status == 200 && !(await SaidAsync(s.Two)).GetProperty("again").GetBoolean(), "groups: members: … a no after reading it: told once");
+            await KeepAsync(s.One);
+            check(!(await SaidAsync(s.One)).GetProperty("again").GetBoolean() && (await answered()).Count == 2, "groups: members: … keeping what was sent after reading it: told once");
         }
+
+        /// <summary>The first page of a link, as this account or nobody reads it.</summary>
+        private Task<Reply> SeenAsync(Link of, Actor? who) => GetAsync($"/invite/{B(SHA256.HashData(of.Proof))}", who);
+
+        private Task EndLinkAsync(Link link) => ExecAsync("""
+            UPDATE app.role SET revoked_at = @now WHERE id = (SELECT role_id FROM app.invitation WHERE id = @id);
+            UPDATE app.invitation SET revoked_at = @now WHERE id = @id;
+            """, ("@now", now), ("@id", link.Id));
+
+        /// <summary>What of the news says something.</summary>
+        private static List<string> NewsIn(JsonElement said) =>
+            [.. said.GetProperty("news").EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Array ? p.Value.GetArrayLength() > 0 : p.Value.GetBoolean()).Select(p => p.Name)];
+
+        /// <summary>Who answers for the data of a group, as a page sends it back that has shown it.</summary>
+        private Task<string> MarkAsync(Guid group) => TextAsync("SELECT LOWER(CONCAT(id, N':', current_version)) FROM app.data_controller WHERE home_area_id = @g;", ("@g", group));
+
+        private async Task<Reply> NothingAsync(Large l, Small s, Guid entry, Actor who, string? controller = null) =>
+            await PostAsync($"/area/{s.W.Group}/going/{entry}/nothing", who, new { version = (await GoingAsync(s, who)).GetProperty("going")[0].GetProperty("version").GetInt32(), roleId = T(who.Person.Id), controller = controller ?? await MarkAsync(l.W.Group) });
 
         /// <summary>The role a group is here with reads no protected part, in one move or in two; a person who leads that group may.</summary>
         private async Task NoPartAsync()

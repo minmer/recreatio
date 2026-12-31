@@ -20,6 +20,7 @@ import { splitPath } from '../../ui/pathName';
 import { dayWords } from '../bits';
 import { isGroup, same, type AccountCaller, type Caller } from '../caller';
 import { REFUSALS, sentOf, whyNot, type Answers, type NewPlace, type Outcome, type Self } from './enter';
+import { controllerMark, type News } from './mine';
 import type { Description, Entrance } from './model';
 
 /** Its page: `#/moje/<group>/grupy`. */
@@ -35,9 +36,9 @@ export interface Answered {
   readonly at: string;
   /** `gone`: it was sent, and the large group has put it aside. */
   readonly state: 'nothing' | 'sent' | 'gone';
-  /** The large group asks something new since, or says something else about a question; `news`: which. */
+  /** The large group asks something new since, or says something else about a question or about who answers for the data; `news`: what. */
   readonly again: boolean;
-  readonly news: readonly string[];
+  readonly news: News;
 }
 
 /** One group this group goes to, as a member reads it. No questions: nothing is asked about the members. */
@@ -118,10 +119,10 @@ export async function sendMine(self: Self, small: string, g: Going, d: Entrance,
   }
 }
 
-/** Nothing for this group. What was sent before is over there with it. */
-export async function sendNothing(self: Self, small: string, g: Pick<Going, 'entryId' | 'version'>, memberId: string): Promise<Outcome> {
+/** Nothing for this group. What was sent before is over there with it. Who answers for the data goes back as it stood on the page: read. */
+export async function sendNothing(self: Self, small: string, g: Pick<Going, 'entryId' | 'version' | 'controller'>, memberId: string): Promise<Outcome> {
   try {
-    await call(`${goingPath(self, small, g.entryId)}/nothing`, { method: 'POST', body: JSON.stringify({ version: g.version, roleId: self.kind === 'account' ? memberId : null }) });
+    await call(`${goingPath(self, small, g.entryId)}/nothing`, { method: 'POST', body: JSON.stringify({ version: g.version, controller: controllerMark(g), roleId: self.kind === 'account' ? memberId : null }) });
     return { state: 'in' };
   } catch (e) { return refused(e); }
 }

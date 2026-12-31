@@ -301,8 +301,8 @@ try {
   const was = { controller: {}, parts: [], doc: { entries: [{ id: id(1), label: 'Food' }, { id: id(2).toUpperCase(), label: 'I agree', help: 'to photographs' }] } };
   assert.deepEqual(m.rewordedIn(was, [line(1, 'Foods '), line(2, 'I agree', 'consent', 'to photographs on the internet'), line(3, 'New')]).map((r) => [r.id, r.before, r.now, r.small]),
     [[id(1), 'Food', 'Foods', true], [id(2), 'to photographs', 'to photographs on the internet', false]], 'the words of a permission count as well');
-  assert.deepEqual(m.missingIn(was, [line(1, 'Illnesses')], ['x']).map((x) => [x.key, x.label]), [['meaning', 'Food']], 'another question under the same number is not published');
-  assert.deepEqual(m.missingIn(was, [line(1, 'Foods')], ['x']), []);
+  assert.deepEqual(m.missingIn(was, [line(1, 'Illnesses')], { roles: ['x'], who: 'persons', members: null, extras: {} }).map((x) => [x.key, x.label]), [['meaning', 'Food']], 'another question under the same number is not published');
+  assert.deepEqual(m.missingIn(was, [line(1, 'Foods')], { roles: ['x'], who: 'persons', members: null, extras: {} }), []);
   ok('a published question keeps its meaning; what is new is told or asked; an answer stands under the words one allowed');
   assert.deepEqual([m.readShown('{'), m.readShown('null'), m.readShown('{"shown":[1,{"id":"a","label":"b"},{"id":"a","label":"b","value":"c"}]}')], [[], [], [{ id: 'a', label: 'b', value: 'c' }]], 'what another browser wrote is looked at before it is shown');
   const owes = (born, missing = [], maybe = [id(4)]) => m.owed(E, { missing, maybe }, new Map(born === null ? [] : [[id(3), born]]), day);
@@ -647,6 +647,18 @@ try {
       await press('[data-news-no]');
       assert.ok(await b.until("!document.querySelector('[data-entry-news]')", 20000));
       assert.ok((await b.eval("window.__sent.find((s) => s.path.endsWith('/answers')).body.controller")).endsWith(':2'), 'who was named on the page goes back with it');
+
+      /* The same for a member whose group is in another one: a line each, with the name of that group, and what was on the page goes back. */
+      await b.open(`view=member&case=all&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-member-news]', 30000), 'something new for a member');
+      assert.deepEqual(await b.eval("['added', 'purpose', 'wording', 'details', 'until', 'controller'].map((s) => document.querySelectorAll('[data-member-news] [data-news-' + s + ']').length)"), [1, 1, 1, 1, 1, 1]);
+      await measure(`member-all-${width}-${lang}`, width);
+      await b.open(`view=member&case=silent&lang=${lang}&mode=${mode}`, 60);
+      assert.ok(await has('[data-member-news] [data-news-controller]', 30000), 'somebody else answers for the data: also for whoever sent nothing');
+      assert.ok((await b.eval("document.querySelector('[data-news-controller]').textContent")).includes('Quiet Meadow Association') && await b.eval("document.querySelectorAll('[data-member-news] p').length === 1 && !document.querySelector('[data-member-keep]')"));
+      await measure(`member-silent-${width}-${lang}`, width);
+      await press('[data-member-nothing-go]');
+      assert.ok(await b.until("window.__sent.some((s) => s.path.endsWith('/nothing') && (s.body.controller ?? '').endsWith(':2'))", 20000), 'who was named on the page goes back with a no');
 
       await b.open(`view=who&case=renamed&lang=${lang}&mode=${mode}`, 60);
       assert.ok(await has('[data-news-agree]', 30000), 'shown under other words: asked');

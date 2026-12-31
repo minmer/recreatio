@@ -230,6 +230,7 @@
     },
     "aimAccount": "Dafür brauchst du ein Konto.",
     "account": "Mit diesem Link leitest du eine Gruppe mit. Dafür brauchst du ein Konto.",
+    "along": "Diese Gruppe gehört auch zu einer anderen Gruppe. Wer sie leitet, gehört auch dort dazu.",
     "deadNow": "Bitte die Person, von der du ihn hast, um einen neuen.",
     "deadUsed": "Warst du das? Dann melde dich an. Sonst bitte die Person, von der du ihn hast, um einen neuen.",
     "joinAsk": "Du bist angemeldet als <b>{login}</b>. Möchtest du diesen Link zu deinem Konto hinzufügen? Dann hast du die Gruppe auf jedem Gerät."
