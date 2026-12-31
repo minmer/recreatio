@@ -92,6 +92,8 @@ internal static class AreaPurge
     {
         await PruneSealsAsync(connection, tx, ct);
         await ContactRules.LinksGoAsync(connection, tx, ct);
+        /* 0170 — a group that goes leaves the groups it had entered, and with it what its members sent there ends. */
+        await Entry.GroupsGoAsync(connection, tx, now, ct);
 
         /* 0170 — the pages that lose something with these areas: a file whose last place there was a part for a group stays with that group. */
         var pages = new List<Guid>();
@@ -511,6 +513,10 @@ internal static class AreaPurge
              WHERE registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods))
                 OR registration_id IN (SELECT registration_id FROM app.group_person
                                         WHERE area_id IN (SELECT id FROM #dead) OR access_id IN (SELECT id FROM #seats));
+            DELETE FROM app.group_through
+             WHERE member_id IN (SELECT id FROM #seats)
+                OR through_id IN (SELECT registration_id FROM app.group_person
+                                   WHERE area_id IN (SELECT id FROM #dead) OR group_id IN (SELECT id FROM #dead) OR access_id IN (SELECT id FROM #seats));
             DELETE FROM app.group_person
              WHERE area_id IN (SELECT id FROM #dead) OR access_id IN (SELECT id FROM #seats)
                 OR registration_id IN (SELECT id FROM app.registration WHERE part_id IN (SELECT id FROM #mods));
@@ -609,10 +615,17 @@ internal static class AreaPurge
         -- 0170, block GROUP RULES: whoever goes shows no name in a group any more and is no longer in it; what they once agreed to
         -- stays with their answers until an administrator deletes those.
         IF OBJECT_ID(N'app.group_person', N'U') IS NOT NULL
+        BEGIN
+            -- A group whose leading role goes is in the other groups no longer, and what its members sent there ends with it.
+            UPDATE m SET name_sealed = NULL, shown_sealed = NULL, shown_epoch = NULL, agreed_version = NULL, ended_at = @now
+              FROM app.group_person m JOIN app.group_person g ON g.registration_id = m.through_id
+             WHERE m.ended_at IS NULL AND g.role_id IN (SELECT id FROM #doomed);
+            DELETE FROM app.group_through WHERE member_id IN (SELECT id FROM #doomed);
             UPDATE app.group_person
                SET role_id = NULL, name_sealed = NULL, shown_sealed = NULL, shown_epoch = NULL, agreed_version = NULL,
                    ended_at = COALESCE(ended_at, @now)
              WHERE role_id IN (SELECT id FROM #doomed);
+        END
 
         DELETE FROM app.person_release   WHERE role_id IN (SELECT id FROM #doomed);
         DELETE FROM app.person_value     WHERE role_id IN (SELECT id FROM #doomed);

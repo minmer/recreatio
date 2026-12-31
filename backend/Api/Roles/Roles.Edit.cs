@@ -627,7 +627,7 @@ public static partial class Roles
         }
 
         /* 0170 — whoever is in a group only through this role is out of it now, and their entry ends with it. */
-        var holding = new List<Guid>();
+        var holding = new List<Guid> { id };
         await using (var held = new SqlCommand("""
             SELECT from_role_id FROM app.role_edge WHERE to_role_id = @id AND revoked_at IS NULL
             UNION SELECT access_id FROM app.access_role WHERE role_id = @id;

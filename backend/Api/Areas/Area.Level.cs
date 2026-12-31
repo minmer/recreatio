@@ -166,6 +166,9 @@ public static partial class Area
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
+        /* 0170: a group that entered another one through this role is led by it no longer, and goes out of there. */
+        if (capability != Capability.Admin) await Entry.EndGoneAsync(connection, tx, [subjectId], now, ct);
+
         /* 0170: whoever led and now only takes part never went through the questions of a described group. */
         if (gate is not null && await gate.RefusalAsync(ct) is { } no) return new(StatusCodes.Status409Conflict, no.Error, no.Code);
         await tx.CommitAsync(ct);

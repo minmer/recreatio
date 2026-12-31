@@ -59,6 +59,7 @@ GO
    group opens it again without a question. That is why it stops while there is any described group. To go on in spite of it, empty two
    tables first: DELETE FROM app.group_entry; DELETE FROM app.group_part; */
 
+IF OBJECT_ID('app.group_through', 'U') IS NOT NULL DROP TABLE app.group_through;
 IF OBJECT_ID('app.group_cleared', 'U') IS NOT NULL DROP TABLE app.group_cleared;
 IF OBJECT_ID('app.group_agreement', 'U') IS NOT NULL DROP TABLE app.group_agreement;
 IF OBJECT_ID('app.group_person', 'U') IS NOT NULL DROP TABLE app.group_person;

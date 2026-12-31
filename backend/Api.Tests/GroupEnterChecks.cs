@@ -27,7 +27,7 @@ using Microsoft.Extensions.Logging;
 /// </list>
 /// On a LocalDB (<see cref="Phase0Db"/>, never the production). Rows with the prefix <c>zz-enter</c>.
 /// </summary>
-internal static class GroupEnterChecks
+internal static partial class GroupEnterChecks
 {
     public static async Task RunAsync(Action<bool, string> given)
     {
@@ -85,7 +85,7 @@ internal static class GroupEnterChecks
     /// <summary>What a browser that enters has made: its place, and what it sends.</summary>
     private sealed record Coming(string Token, Guid Seat, object Body);
 
-    private sealed class Scenario(string connectionString, string folder, Action<bool, string> check) : IAsyncDisposable
+    private sealed partial class Scenario(string connectionString, string folder, Action<bool, string> check) : IAsyncDisposable
     {
         private static readonly byte[] Blob = [1, 2, 3, 4, 5, 6, 7, 8];
         private readonly DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -416,7 +416,7 @@ internal static class GroupEnterChecks
             SELECT (SELECT COUNT(*) FROM app.access) + (SELECT COUNT(*) FROM app.registration) + (SELECT COUNT(*) FROM app.registration_value) + (SELECT COUNT(*) FROM app.group_person)
                  + (SELECT COUNT(*) FROM app.group_agreement) + (SELECT COUNT(*) FROM app.role_edge WHERE revoked_at IS NULL) + (SELECT COUNT(*) FROM app.key_grant WHERE destroyed_at IS NULL)
                  + (SELECT COUNT(*) FROM app.access_role) + (SELECT COUNT(*) FROM app.access_holder) + (SELECT COUNT(*) FROM app.invitation_redemption)
-                 + (SELECT COUNT(*) FROM app.certificate WHERE revoked_at IS NULL) + (SELECT COALESCE(SUM(used_count), 0) FROM app.invitation) + (SELECT COUNT(*) FROM app.area_member_name);
+                 + (SELECT COUNT(*) FROM app.certificate WHERE revoked_at IS NULL) + (SELECT COALESCE(SUM(used_count), 0) FROM app.invitation) + (SELECT COUNT(*) FROM app.area_member_name) + (SELECT COUNT(*) FROM app.group_through);
             """);
 
         private async Task<bool> ReadsAsync(Actor who, Guid area)
@@ -443,6 +443,8 @@ internal static class GroupEnterChecks
             await using (var c = await OpenAsync())
                 if (!await Schema.EntriesAsync(c, default)) { check(true, "entering: before 0170 there is nothing to enter"); return; }
             await StartAsync();
+            /* CHECKS_ONLY=groups: only a whole group that enters another one (GroupEnterChecks.Groups.cs). */
+            if (Environment.GetEnvironmentVariable("CHECKS_ONLY") == "groups") { await GroupsAsync(); return; }
             await DoorsAsync();
             await TwoMovesAsync();
             await AtTheSameMomentAsync();
@@ -455,6 +457,7 @@ internal static class GroupEnterChecks
             await ClassAsync();
             await DraftAsync();
             await LinkWordAsync();
+            await GroupsAsync();
         }
 
         /* -- 1. The doors ------------------------------------------------------------------------------------------ */
@@ -736,11 +739,6 @@ internal static class GroupEnterChecks
                 ("form", w.Form, true), ("answers of somebody else", placeOf, true), ("place of somebody else", coming.Seat, true), ("role", w.Member.Id, false)
             };
             var outside = new (string Name, Actor? Who, string? Link, bool In)[] { ("nobody", null, null, false), ("a link that asks", null, asks2.Header, false), ("another account", outsider, null, false), ("another account with the link", outsider, asks2.Header, false) };
-            /* Meant for everybody: who answers for the data; the overview is checked for itself (WhoIsTold in GroupEntryChecks). */
-            string[] open = ["/area/{0}/controller", "/area/{0}/entry", "/area/{0}/ask"];
-            /* Whoever has the number of one of these is told that it is one, as anywhere: a calendar its title, an intake and a role their public
-               keys, a form its sealed questions, a place whose conversation one is in. What stands in them is looked for by its words below. */
-            string[] known = ["/calendar/{0}/public", "/workspace/calendar/{0}/items", "/workspace/calendar/{0}/docs", "/intake/{0}", "/form/{0}", "/workspace/role/{0}/card", "/workspace/where/seat/{0}"];
             var secret = $"zz-secret-{Guid.NewGuid():N}";
             await ExecAsync("""
                 INSERT INTO app.calendar_item (id, calendar_id, owner_role_id, starts_at, ends_at, title_public, visibility_area_id, created_at, updated_at)
@@ -751,7 +749,7 @@ internal static class GroupEnterChecks
             foreach (var (name, who, link, isIn) in outside.Concat(inside))
             {
                 /* For whoever is in, only what they must still not see: the protected parts and what is in them. */
-                await Parallel.ForEachAsync(addresses.Where(a => !open.Contains(a)), new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (address, _) =>
+                await Parallel.ForEachAsync(addresses.Where(a => !Open.Contains(a)), new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (address, _) =>
                 {
                     var unknown = Same(await GetAsync(string.Format(address, Guid.NewGuid()), who, link), null);
                     foreach (var thing in things.Where(t => !isIn || t.Part))
@@ -761,7 +759,7 @@ internal static class GroupEnterChecks
                         lock (told)
                         {
                             cells++;
-                            if (reply.Body.Contains(secret) || reply.Body.Contains($"zz-enter {stamp}") || (!known.Contains(address) && Same(reply, thing.Id) != unknown)) told.Add(($"{address} with {thing.Name}", name, reply));
+                            if (reply.Body.Contains(secret) || reply.Body.Contains($"zz-enter {stamp}") || (!Known.Contains(address) && Same(reply, thing.Id) != unknown)) told.Add(($"{address} with {thing.Name}", name, reply));
                         }
                     }
                 });
@@ -799,14 +797,21 @@ internal static class GroupEnterChecks
                 check((await GetAsync($"/workspace/area/{w.Group}/entry/people", who)).Status == 404, "matrix: who is in with an entry is a matter of whoever lets people in");
             check(mine != Guid.Empty, "matrix: (an entry has a number)");
             if (kind == Kinds[^1]) Console.WriteLine($"GroupEnterChecks: the matrix has {cells} cells ({addresses.Count} reading addresses, {Kinds.Length} groups).");
+        }
 
-            static string Same(Reply reply, Guid? asked)
-            {
-                var body = Regex.Replace(reply.Body, "\"(asOf|now|at|until|from)\":\"[^\"]*\"", "");
-                body = Regex.Replace(body, "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", m => asked is { } a && m.Value != Ids.ToText(a) ? m.Value : "id");
-                /* "Not yours" and "there is none" are both a no. */
-                return reply.Status is 403 or 404 ? "no" : reply.Status + " " + body;
-            }
+        /* Meant for everybody: who answers for the data; the overview is checked for itself (WhoIsTold in GroupEntryChecks). */
+        private static readonly string[] Open = ["/area/{0}/controller", "/area/{0}/entry", "/area/{0}/ask"];
+        /* Whoever has the number of one of these is told that it is one, as anywhere: a calendar its title, an intake and a role their public
+           keys, a form its sealed questions, a place whose conversation one is in. What stands in them is looked for by its words. */
+        private static readonly string[] Known =
+            ["/calendar/{0}/public", "/workspace/calendar/{0}/items", "/workspace/calendar/{0}/docs", "/intake/{0}", "/form/{0}", "/workspace/role/{0}/card", "/workspace/where/seat/{0}"];
+
+        private static string Same(Reply reply, Guid? asked)
+        {
+            var body = Regex.Replace(reply.Body, "\"(asOf|now|at|until|from)\":\"[^\"]*\"", "");
+            body = Regex.Replace(body, "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", m => asked is { } a && m.Value != Ids.ToText(a) ? m.Value : "id");
+            /* "Not yours" and "there is none" are both a no. */
+            return reply.Status is 403 or 404 ? "no" : reply.Status + " " + body;
         }
 
         /* -- 3. Entering ------------------------------------------------------------------------------------------- */

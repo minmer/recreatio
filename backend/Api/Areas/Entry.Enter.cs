@@ -18,6 +18,7 @@ namespace Api;
 ///   no link, but asking is open  nothing yet: somebody who lets people in does it (GrantAsync, or LetInAsync for a place)
 ///   in the group already         nothing changes, only the answers are there now
 ///   by hand                      whoever lets people in fills it in for somebody; that person is asked about the name themselves
+///   a whole group                the role of those who lead it takes the place of the person, by a link or by asking (Entry.Group.cs)
 /// </code>
 ///
 /// <para>
@@ -47,8 +48,9 @@ public static partial class Entry
     /// <summary>By hand: in the name of which of my roles, and which role with its key the place gets.</summary>
     public sealed record EnterOffice(string? ByRoleId, string? RoleId, string? RoleKeySealed);
 
+    /// <summary><c>GroupId</c>: not a person enters but this whole group, and the holder is the role of those who lead it (Entry.Group.cs).</summary>
     public sealed record EnterRequest(int Version, string? Stamp, IReadOnlyList<Form.ValueIn>? Values, EnterSeat? Seat, EnterHolder? Holder = null,
-        bool Agreed = false, EnterLink? Link = null, EnterOffice? Office = null);
+        bool Agreed = false, EnterLink? Link = null, EnterOffice? Office = null, string? GroupId = null);
 
     /// <summary><c>Rule</c>: refused because of a rule between two people; the answer is written by <see cref="ContactRules"/>.</summary>
     internal sealed record Entered(int Status, string? Code = null, string? Error = null, Guid Registration = default, Guid Seat = default,
@@ -122,7 +124,7 @@ public static partial class Entry
 
     private sealed record Wanted(EnterRequest Body, Guid Seat, byte[] Token, byte[] ForLink, byte[] ForIntake, byte[]? LinkSealed, byte[]? OwnName,
         List<(Guid Field, byte[] Sealed, byte[] Wrapped, byte[]? ForSeat)> Values, Guid? Holder, byte[]? HolderKey, byte[]? Proof, byte[]? RoleKey,
-        Guid? OfficeBy, Guid? OfficeRole);
+        Guid? OfficeBy, Guid? OfficeRole, Guid? Group);
 
     private static string? ReadEnter(EnterRequest body, out Wanted? wanted)
     {
@@ -170,7 +172,15 @@ public static partial class Entry
             (by, given) = (byRole, role);
         }
 
-        wanted = new Wanted(body, seatId, token, forLink, forIntake, linkSealed, ownName, values, holder, holderKey, proof, roleKey, by, given);
+        Guid? comes = null;
+        if (body.GroupId is not null)
+        {
+            /* A group enters by those who lead it, with an account. */
+            if (holder is null || !Guid.TryParse(body.GroupId, out var small) || small == Guid.Empty) return unreadable;
+            comes = small;
+        }
+
+        wanted = new Wanted(body, seatId, token, forLink, forIntake, linkSealed, ownName, values, holder, holderKey, proof, roleKey, by, given, comes);
         return null;
 
         static bool Envelope(string? text, out byte[]? bytes)
@@ -207,8 +217,8 @@ public static partial class Entry
         var wanted = read!;
 
         var mine = account is { } a ? await Workspace.RolesOfAsync(connection, a, ct) : [];
-        if (wanted.Holder is { } self && !mine.Any(r => r.Id == self && r.Kind == "person"))
-            return Not(StatusCodes.Status403Forbidden, "To nie jest Twoja osoba.");
+        if (wanted.Holder is { } self && !mine.Any(r => r.Id == self && (wanted.Group is null ? r.Kind == "person" : r.Kind is not ("person" or "account"))))
+            return wanted.Group is null ? Not(StatusCodes.Status403Forbidden, "To nie jest Twoja osoba.") : NotLeading;
         if (wanted.OfficeBy is { } by && (mine.All(r => r.Id != by) || mine.All(r => r.Id != wanted.OfficeRole)
                 || !await Area.MayAsync(connection, new Caller(account, mine), group, Capability.Certify, ct)))
             return Not(StatusCodes.Status403Forbidden, "Tu nikogo nie wpuszczasz.");
@@ -246,12 +256,14 @@ public static partial class Entry
 
         /* -- Is there a way in at all? The answer to a stranger stays the 404 of a group that does not exist. */
         if (wanted.Proof is not null && linkRole is null) return Not(StatusCodes.Status404NotFound, "Takiego linku nie ma.");
-        if (linkRole is { } leads && !await EntryGate.ReachesAsync(connection, tx, leads, group, ct))
+        if (linkRole is { } leads && (!await EntryGate.ReachesAsync(connection, tx, leads, group, ct) || (await EntryGate.NeedAccountAsync(connection, tx, [leads], ct)).Count > 0))
             return Not(StatusCodes.Status403Forbidden, "Ten link nie otwiera tej grupy.");
         var inside = wanted.Holder is { } holder && await EntryGate.ReachesAsync(connection, tx, holder, group, ct);
         var known = linkRole is not null || wanted.OfficeBy is not null || inside;
         if (!known && state.Asking == "no") return Not(StatusCodes.Status404NotFound, NoGroup);
-        if (doc.Who == "groups" && wanted.OfficeBy is null) return Not(StatusCodes.Status409Conflict, "Do tej grupy wchodzą grupy, a nie pojedyncze osoby.", "who");
+        if (WhoRefusal(doc, wanted.Group is not null) is { } others) return Not(StatusCodes.Status409Conflict, others.Error, others.Code);
+        if (wanted.Group is { } small && await GroupRefusalAsync(connection, tx, group, small, wanted.Holder!.Value, ct) is { } wrongGroup) return wrongGroup;
+        var asked = doc.AskedOf(wanted.Group is null ? Comes.Person : Comes.Group);
 
         /* -- What was read is still what is true. */
         var controller = await Controllers.OfAreaAsync(connection, group, ct, tx: tx);
@@ -269,9 +281,9 @@ public static partial class Entry
 
         /* -- The answers: to the questions of the description, and all that are needed. */
         foreach (var value in wanted.Values)
-            if (doc.Entries.All(e => e.Id != value.Field) || fields.All(f => f.Id != value.Field))
+            if (asked.All(e => e.Id != value.Field) || fields.All(f => f.Id != value.Field))
                 return Not(StatusCodes.Status400BadRequest, "Odpowiedź na pole, którego tu nie ma.");
-        if (doc.Entries.FirstOrDefault(e => e.Required && e.When is null && fields.Any(f => f.Id == e.Id) && wanted.Values.All(v => v.Field != e.Id)) is { } missing)
+        if (asked.FirstOrDefault(e => e.Required && e.When is null && fields.Any(f => f.Id == e.Id) && wanted.Values.All(v => v.Field != e.Id)) is { } missing)
             return Not(StatusCodes.Status400BadRequest, $"Brakuje odpowiedzi: {missing.Label}.", "missing");
 
         /* -- One entry for each person. One that waits, or one from before they left, makes room for the new one. */
@@ -279,7 +291,7 @@ public static partial class Entry
         {
             if (await LiveEntryAsync(connection, tx, group, entering, ct) is { } had)
             {
-                if (inside && had.LetIn) return Not(StatusCodes.Status409Conflict, "Ta osoba już tu należy.", "already");
+                if (inside && had.LetIn) return Not(StatusCodes.Status409Conflict, wanted.Group is null ? "Ta osoba już tu należy." : GroupIsIn, "already");
                 if (!known) return Not(StatusCodes.Status409Conflict, "Ta prośba już czeka na odpowiedź.", "waiting");
                 await CloseAsync(connection, tx, had.Registration, now, ct);
             }
@@ -306,7 +318,7 @@ public static partial class Entry
                 var redeem = Roles.ReadRedeem(new Roles.RedeemRequest(link.Proof, Ids.ToText(redeemer), link.Edge, link.GrantSealedBlob, link.SignGrantSealedBlob), out var step);
                 if (redeem is not null) return Not(StatusCodes.Status400BadRequest, redeem);
                 if (person is null) return Not(StatusCodes.Status403Forbidden, "Nie masz jeszcze roli osobistej.");
-                var redeemed = await Roles.RedeemOfAsync(connection, tx, account!.Value, person.Value, step!, ct);
+                var redeemed = await Roles.RedeemOfAsync(connection, tx, account!.Value, person.Value, step!, ct, group: wanted.Group is not null);
                 if (redeemed.Rule.Any) return new Entered(StatusCodes.Status409Conflict, Rule: redeemed.Rule);
                 if (redeemed.Error is not null) return Not(redeemed.Status, redeemed.Error);
                 invitation = redeemed.Id;
@@ -327,7 +339,7 @@ public static partial class Entry
             return Not(StatusCodes.Status409Conflict, "Kto wchodzi przez opis, dostaje jedną z ról, które opis wymienia.", "role");
 
         /* -- And everything that belongs to it. */
-        var shows = wanted.Body.Agreed && wanted.OfficeBy is null && doc.Entries.Any(e => e.Shown);
+        var shows = wanted.Body.Agreed && wanted.OfficeBy is null && asked.Any(e => e.Shown);
         var registration = Ids.NewId();
         await WriteEntryAsync(connection, tx, group, personPart, state, wanted, registration, wanted.Holder is null ? invitation : null, linkRole, shows, now, ct);
 
@@ -337,7 +349,7 @@ public static partial class Entry
     }
 
     private static async Task WriteEntryAsync(SqlConnection connection, SqlTransaction tx, Guid group, Guid personPart, State state, Wanted wanted,
-        Guid registration, Guid? invitation, Guid? linkRole, bool shows, DateTimeOffset now, CancellationToken ct)
+        Guid registration, Guid? invitation, Guid? linkRole, bool shows, DateTimeOffset now, CancellationToken ct, Guid? through = null)
     {
         await using (var cmd = new SqlCommand("""
             INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, seat_key_for_intake, epoch, own_name_sealed, origin, created_by_role_id, created_at,
@@ -349,8 +361,8 @@ public static partial class Entry
             INSERT INTO app.registration (id, part_id, access_id, role_id, submitted_at, by_office, confirmed_at)
             VALUES (@id, @form, @seat, @person, @now, @office, CASE WHEN @office = 0 THEN @now END);
 
-            INSERT INTO app.group_person (registration_id, area_id, access_id, role_id, by_role_id, version, asked_version, agreed_version, created_at)
-            VALUES (@id, @group, @seat, @person, @by, @version, @asked, @agreed, @now);
+            INSERT INTO app.group_person (registration_id, area_id, access_id, role_id, by_role_id, version, asked_version, agreed_version, created_at, group_id, through_id)
+            VALUES (@id, @group, @seat, @person, @by, @version, @asked, @agreed, @now, @comes, @through);
 
             IF @office = 0
                 INSERT INTO app.group_agreement (id, registration_id, version, agreed, at) VALUES (@log, @id, @version, @yes, @now);
@@ -378,12 +390,15 @@ public static partial class Entry
             cmd.Parameters.AddWithValue("@form", state.FormId!.Value);
             cmd.Parameters.Add("@person", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)wanted.Holder ?? DBNull.Value;
             cmd.Parameters.AddWithValue("@office", office);
+            cmd.Parameters.Add("@comes", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)wanted.Group ?? DBNull.Value;
             cmd.Parameters.AddWithValue("@group", group);
             cmd.Parameters.AddWithValue("@version", state.Version);
             /* Filled in by somebody else: the person themselves has not been asked yet. */
             cmd.Parameters.AddWithValue("@asked", office ? 0 : state.Version);
             cmd.Parameters.Add("@agreed", System.Data.SqlDbType.Int).Value = shows ? state.Version : DBNull.Value;
-            cmd.Parameters.AddWithValue("@yes", shows);
+            /* A member of a group shows nothing to anybody there; what they agreed to is that it is sent. */
+            cmd.Parameters.AddWithValue("@yes", shows || through is not null);
+            cmd.Parameters.Add("@through", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)through ?? DBNull.Value;
             cmd.Parameters.AddWithValue("@log", Ids.NewId());
             cmd.Parameters.AddWithValue("@now", now);
             cmd.Parameters.AddBlob("@holderKey", wanted.HolderKey);
@@ -422,12 +437,13 @@ public static partial class Entry
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
-    internal sealed record LiveEntry(Guid Registration, Guid Seat, Guid? Role, bool LetIn, int Version, int AskedVersion, int? AgreedVersion);
+    internal sealed record LiveEntry(Guid Registration, Guid Seat, Guid? Role, bool LetIn, int Version, int AskedVersion, int? AgreedVersion, Guid? Group);
 
-    private const string LiveEntryColumns = "registration_id, access_id, role_id, let_in_at, version, asked_version, agreed_version";
+    private const string LiveEntryColumns = "registration_id, access_id, role_id, let_in_at, version, asked_version, agreed_version, group_id";
 
     private static LiveEntry LiveEntryOf(SqlDataReader r) =>
-        new(r.GetGuid(0), r.GetGuid(1), r.IsDBNull(2) ? null : r.GetGuid(2), !r.IsDBNull(3), r.GetInt32(4), r.GetInt32(5), r.IsDBNull(6) ? null : r.GetInt32(6));
+        new(r.GetGuid(0), r.GetGuid(1), r.IsDBNull(2) ? null : r.GetGuid(2), !r.IsDBNull(3), r.GetInt32(4), r.GetInt32(5), r.IsDBNull(6) ? null : r.GetInt32(6),
+            r.IsDBNull(7) ? null : r.GetGuid(7));
 
     /// <summary>The entry of this person in the group, or of this place. Held until the end of a transaction, if there is one.</summary>
     internal static async Task<LiveEntry?> LiveEntryAsync(SqlConnection connection, SqlTransaction? tx, Guid group, Guid roleOrSeat, CancellationToken ct)
@@ -445,10 +461,11 @@ public static partial class Entry
     /// <summary>A "no" has to stay one: as often as at a group without questions (<c>Form.Ask</c>), counted with the requests that were put aside.</summary>
     private static async Task<bool> AskedOftenAsync(SqlConnection connection, SqlTransaction tx, Guid group, Guid person, List<Workspace.RoleRow> mine, CancellationToken ct)
     {
-        var persons = mine.Where(r => r.Kind == "person").Select(r => r.Id).Take(500).ToList();
+        /* For a group its role stands beside the persons: whoever asks in its name asks as themselves too. */
+        var persons = mine.Where(r => r.Kind == "person").Select(r => r.Id).Take(500).Append(person).Distinct().ToList();
         await using var cmd = new SqlCommand($"""
             SELECT ISNULL(SUM(CASE WHEN role_id = @person THEN 1 ELSE 0 END), 0), COUNT(*) FROM app.group_person
-             WHERE area_id = @group AND let_in_at IS NULL AND role_id IN ({string.Join(", ", persons.Select((_, i) => $"@p{i}"))});
+             WHERE area_id = @group AND let_in_at IS NULL AND through_id IS NULL AND role_id IN ({string.Join(", ", persons.Select((_, i) => $"@p{i}"))});
             """, connection, tx);
         cmd.Parameters.AddWithValue("@group", group);
         cmd.Parameters.AddWithValue("@person", person);
@@ -460,7 +477,7 @@ public static partial class Entry
 
     private static async Task<int> WaitingAsync(SqlConnection connection, SqlTransaction tx, Guid group, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM app.group_person WHERE area_id = @group AND ended_at IS NULL AND let_in_at IS NULL;", connection, tx);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM app.group_person WHERE area_id = @group AND ended_at IS NULL AND let_in_at IS NULL AND through_id IS NULL;", connection, tx);
         cmd.Parameters.AddWithValue("@group", group);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
@@ -487,7 +504,7 @@ public static partial class Entry
                 found.Add(new
                 {
                     registrationId = Ids.ToText(e.Registration), seatId = Ids.ToText(e.Seat), roleId = e.Role is { } r ? Ids.ToText(r) : null, letIn = e.LetIn,
-                    version = e.Version, askedVersion = e.AskedVersion, agreed = e.AgreedVersion is not null, named = reader.GetInt32(7) == 1
+                    version = e.Version, askedVersion = e.AskedVersion, agreed = e.AgreedVersion is not null, named = reader.GetInt32(8) == 1, @group = e.Group is not null
                 });
             }
         }

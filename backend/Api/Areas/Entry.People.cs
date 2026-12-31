@@ -33,12 +33,11 @@ public static partial class Entry
         await using (var cmd = new SqlCommand("SELECT kind FROM app.role WHERE id = @role;", connection, tx))
         {
             cmd.Parameters.AddWithValue("@role", role);
-            /* The name of a role ("Members") is nobody's name. */
-            if (await cmd.ExecuteScalarAsync(ct) is not "person") return null;
+            /* The name of a role ("Members") is nobody's name — but the role by which a whole group entered stands for that group. */
+            var person = await cmd.ExecuteScalarAsync(ct) is "person";
+            if (await LiveEntryAsync(connection, tx, group, role, ct) is { } entry) return entry.AgreedVersion is null ? NotAgreed : null;
+            return !person || role == byRole ? null : NotAgreed;
         }
-        return await LiveEntryAsync(connection, tx, group, role, ct) is { } entry
-            ? entry.AgreedVersion is null ? NotAgreed : null
-            : role == byRole ? null : NotAgreed;
     }
 
     /// <summary>
@@ -50,7 +49,7 @@ public static partial class Entry
             ? $"""
                 SELECT TOP 1 n.name_sealed, n.name_epoch, n.area_id FROM (
                     SELECT 0 AS o, g.name_sealed, g.shown_epoch AS name_epoch, g.area_id FROM app.group_person g
-                     WHERE g.access_id = {seat} AND g.area_id = {area} AND g.ended_at IS NULL AND g.name_sealed IS NOT NULL
+                     WHERE g.access_id = {seat} AND g.area_id = {area} AND g.ended_at IS NULL AND g.through_id IS NULL AND g.name_sealed IS NOT NULL
                     UNION ALL
                     SELECT 1, x.name_sealed, x.name_epoch, x.area_id FROM app.access x WHERE x.id = {seat}) n
                 ORDER BY n.o
@@ -79,7 +78,7 @@ public static partial class Entry
         var state = await StateAsync(connection, group, ct, tx);
         /* Taking it back never depends on having read the newest text. */
         if (agreed && (state is null || state.Version != version)) return Not(StatusCodes.Status409Conflict, ChangedWords, "changed");
-        if (agreed && (await DocAsync(connection, group, version, ct, tx))?.Entries.Any(e => e.Shown) != true)
+        if (agreed && (await DocAsync(connection, group, version, ct, tx))?.AskedOf(entry.Group is null ? Comes.Person : Comes.Group).Any(e => e.Shown) != true)
             return Not(StatusCodes.Status409Conflict, "Ta grupa nikomu nie pokazuje danych uczestników.", "nothing");
 
         await using var cmd = new SqlCommand($"""
@@ -160,7 +159,7 @@ public static partial class Entry
             }
             else if (await Auth.WhoAsync(ctx, db) is { } who)
             {
-                return await PersonsAsync(connection, who.AccountId, ctx.RequestAborted);
+                return await SpeaksForAsync(connection, who.AccountId, ctx.RequestAborted);
             }
             else
             {
@@ -171,6 +170,10 @@ public static partial class Entry
         await Fail(ctx, StatusCodes.Status404NotFound, NoGroup);
         return null;
     }
+
+    /// <summary>The persons of an account with the roles they hold: whoever leads a group speaks for its entry in another one (<c>Entry.Group.cs</c>).</summary>
+    internal static async Task<List<Guid>> SpeaksForAsync(SqlConnection connection, Guid account, CancellationToken ct) =>
+        (await Workspace.RolesOfAsync(connection, account, ct)).Where(r => r.Kind != "account").Select(r => r.Id).ToList();
 
     internal static async Task<List<Guid>> PersonsAsync(SqlConnection connection, Guid account, CancellationToken ct) =>
         (await Workspace.RolesOfAsync(connection, account, ct)).Where(r => r.Kind == "person").Select(r => r.Id).ToList();
@@ -227,17 +230,22 @@ public static partial class Entry
     internal static async Task<Refusal?> EndAsync(SqlConnection connection, SqlTransaction tx, Guid registration, DateTimeOffset now, CancellationToken ct)
     {
         if (!await Schema.EntriesAsync(connection, ct, tx)) return null;
-        Guid group;
+        Guid group, seat;
         Guid? person;
-        await using (var cmd = new SqlCommand("SELECT area_id, role_id FROM app.group_person WITH (UPDLOCK) WHERE registration_id = @id AND ended_at IS NULL;", connection, tx))
+        bool through;
+        await using (var cmd = new SqlCommand("""
+            SELECT area_id, role_id, access_id, CASE WHEN through_id IS NULL THEN 0 ELSE 1 END
+              FROM app.group_person WITH (UPDLOCK) WHERE registration_id = @id AND ended_at IS NULL;
+            """, connection, tx))
         {
             cmd.Parameters.AddWithValue("@id", registration);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             if (!await reader.ReadAsync(ct)) return null;
-            (group, person) = (reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1));
+            (group, person, seat, through) = (reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetGuid(2), reader.GetInt32(3) == 1);
         }
 
-        if (person is { } who && await EntryGate.StandsAsync(connection, tx, who, group, ct) is var stands and not EntryGate.Standing.Out)
+        /* What a member sent for their own group gives nothing: nothing is taken either, also not what the same person has here themselves. */
+        if (!through && person is { } who && await EntryGate.StandsAsync(connection, tx, who, group, ct) is var stands and not EntryGate.Standing.Out)
         {
             if (stands == EntryGate.Standing.Leads) return AlsoElsewhere;
             foreach (var role in await EntryGate.OnlyWaysAsync(connection, tx, who, group, ct))
@@ -266,25 +274,30 @@ public static partial class Entry
         }
 
         await CloseAsync(connection, tx, registration, now, ct);
+        if (!through) await MembersGoneAsync(connection, tx, person is { } gone ? [gone, seat] : [seat], now, ct);
         return null;
     }
 
-    /// <summary>The entry itself: ended, its name gone, its place without the group. The answers and the log stay.</summary>
+    /// <summary>
+    /// The entry itself: ended, its name gone, its place without the group. The answers and the log stay. With the entry of a group end the
+    /// entries of its members: they were sent because the group goes there.
+    /// </summary>
     private static async Task CloseAsync(SqlConnection connection, SqlTransaction tx, Guid registration, DateTimeOffset now, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
             INSERT INTO app.group_agreement (id, registration_id, version, agreed, at)
-            SELECT @log, registration_id, agreed_version, 0, @now FROM app.group_person WHERE registration_id = @id AND ended_at IS NULL AND agreed_version IS NOT NULL;
+            SELECT NEWID(), registration_id, COALESCE(agreed_version, version), 0, @now FROM app.group_person
+             WHERE (registration_id = @id OR through_id = @id) AND ended_at IS NULL AND (agreed_version IS NOT NULL OR through_id IS NOT NULL);
             DELETE n FROM app.area_member_name n JOIN app.group_person e ON e.area_id = n.area_id AND e.role_id = n.role_id
-             WHERE e.registration_id = @id AND e.ended_at IS NULL;
+             WHERE e.registration_id = @id AND e.ended_at IS NULL AND e.through_id IS NULL;
             DELETE r FROM app.access_role r JOIN app.group_person e ON e.access_id = r.access_id
              WHERE e.registration_id = @id AND e.ended_at IS NULL AND r.module_id IS NULL;
+            UPDATE r SET withdrawn_at = COALESCE(r.withdrawn_at, @now) FROM app.registration r JOIN app.group_person e ON e.registration_id = r.id
+             WHERE e.registration_id = @id OR (e.through_id = @id AND e.ended_at IS NULL);
             UPDATE app.group_person SET ended_at = @now, agreed_version = NULL, name_sealed = NULL, shown_sealed = NULL, shown_epoch = NULL
-             WHERE registration_id = @id AND ended_at IS NULL;
-            UPDATE app.registration SET withdrawn_at = COALESCE(withdrawn_at, @now) WHERE id = @id;
+             WHERE (registration_id = @id OR through_id = @id) AND ended_at IS NULL;
             """, connection, tx);
         cmd.Parameters.AddWithValue("@id", registration);
-        cmd.Parameters.AddWithValue("@log", Ids.NewId());
         cmd.Parameters.AddWithValue("@now", now);
         await cmd.ExecuteNonQueryAsync(ct);
     }
@@ -297,10 +310,11 @@ public static partial class Entry
         var persons = new HashSet<Guid>();
         if (!await Schema.EntriesAsync(connection, ct)) return persons;
         await using var cmd = new SqlCommand(
-            "SELECT role_id FROM app.group_person WHERE area_id = @group AND ended_at IS NULL AND agreed_version IS NULL AND role_id IS NOT NULL;", connection);
+            "SELECT role_id FROM app.group_person WHERE area_id = @group AND ended_at IS NULL AND through_id IS NULL AND agreed_version IS NULL AND role_id IS NOT NULL;", connection);
         cmd.Parameters.AddWithValue("@group", group);
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) persons.Add(reader.GetGuid(0));
+        await using (var reader = await cmd.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct)) persons.Add(reader.GetGuid(0));
+        persons.UnionWith(await UnaskedLeadersAsync(connection, group, ct));
         return persons;
     }
 
@@ -309,7 +323,7 @@ public static partial class Entry
     {
         var groups = new HashSet<Guid>();
         if (!await Schema.EntriesAsync(connection, ct)) return groups;
-        await using var cmd = new SqlCommand("SELECT area_id FROM app.group_person WHERE access_id = @seat AND ended_at IS NULL AND agreed_version IS NULL;", connection);
+        await using var cmd = new SqlCommand("SELECT area_id FROM app.group_person WHERE access_id = @seat AND ended_at IS NULL AND through_id IS NULL AND agreed_version IS NULL;", connection);
         cmd.Parameters.AddWithValue("@seat", seat);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct)) groups.Add(reader.GetGuid(0));
@@ -323,23 +337,30 @@ public static partial class Entry
     internal static async Task EndGoneAsync(SqlConnection connection, SqlTransaction tx, IReadOnlyCollection<Guid> personsOrPlaces, DateTimeOffset now, CancellationToken ct)
     {
         if (personsOrPlaces.Count == 0 || !await Schema.EntriesAsync(connection, ct, tx)) return;
-        foreach (var chunk in personsOrPlaces.Distinct().Chunk(500))
+        personsOrPlaces = await AboveAsync(connection, tx, personsOrPlaces, ct);
+        foreach (var chunk in personsOrPlaces.Chunk(500))
         {
-            var rows = new List<(Guid Registration, Guid Group, Guid? Role)>();
+            var rows = new List<(Guid Registration, Guid Group, Guid? Role, Guid Seat, bool Led)>();
             var ids = string.Join(", ", chunk.Select((_, i) => $"@w{i}"));
             await using (var cmd = new SqlCommand($"""
-                SELECT registration_id, area_id, role_id FROM app.group_person
-                 WHERE ended_at IS NULL AND let_in_at IS NOT NULL AND (role_id IN ({ids}) OR (role_id IS NULL AND access_id IN ({ids})));
+                SELECT registration_id, area_id, role_id, access_id, led FROM (
+                    SELECT p.*, CASE WHEN p.group_id IS NULL OR {LeadsSql("p.role_id", "p.group_id")} THEN 1 ELSE 0 END AS led FROM app.group_person p) g
+                 WHERE ended_at IS NULL AND through_id IS NULL AND (let_in_at IS NOT NULL OR led = 0) AND (role_id IN ({ids}) OR (role_id IS NULL AND access_id IN ({ids})));
                 """, connection, tx))
             {
                 for (var i = 0; i < chunk.Length; i++) cmd.Parameters.AddWithValue($"@w{i}", chunk[i]);
+                cmd.Parameters.AddWithValue("@now", now);
                 await using var reader = await cmd.ExecuteReaderAsync(ct);
-                while (await reader.ReadAsync(ct)) rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetGuid(2)));
+                while (await reader.ReadAsync(ct)) rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetGuid(2), reader.GetGuid(3), reader.GetInt32(4) == 1));
             }
             foreach (var row in rows)
-                if (row.Role is not { } role || !await EntryGate.ReachesAsync(connection, tx, role, row.Group, ct))
+            {
+                if (!row.Led) await EndGroupAsync(connection, tx, row.Registration, now, ct);
+                else if (!await ReadsAsync(connection, tx, row.Role ?? row.Seat, row.Group, ct))
                     await CloseAsync(connection, tx, row.Registration, now, ct);
+            }
         }
+        await MembersGoneAsync(connection, tx, personsOrPlaces, now, ct);
     }
 
     /* -- Letting in ----------------------------------------------------------- */
@@ -364,6 +385,7 @@ public static partial class Entry
         var person = (await PartsAsync(connection, id, ct)).FirstOrDefault(p => p.Part == Person);
         var reads = person is not null && await Area.MayAsync(connection, who.Value.AccountId, person.AreaId, Capability.Read, ct);
 
+        var leading = await LeadingHereAsync(connection, id, ct);
         var people = new List<object>();
         await using (var cmd = new SqlCommand($"""
             SELECT {LiveEntryColumns}, created_at, by_role_id,
@@ -380,9 +402,13 @@ public static partial class Entry
                 people.Add(new
                 {
                     registrationId = Ids.ToText(e.Registration), seatId = Ids.ToText(e.Seat), roleId = e.Role is { } r ? Ids.ToText(r) : null, letIn = e.LetIn,
-                    version = e.Version, askedVersion = e.AskedVersion, agreed = e.AgreedVersion is not null, at = reader.GetDateTimeOffset(7), byOffice = !reader.IsDBNull(8),
+                    version = e.Version, askedVersion = e.AskedVersion, agreed = e.AgreedVersion is not null, at = reader.GetDateTimeOffset(8), byOffice = !reader.IsDBNull(9),
+                    /* A whole group: its name lies in its answers. Which group it is on this service is not said. */
+                    group = e.Group is not null,
+                    /* How many lead it now: they are all in, also whoever leads it since yesterday. */
+                    leading = e.Group is not null && e.Role is { } with && leading.TryGetValue(with, out var many) ? many : (int?)null,
                     /* To let in somebody with a personal link: the key of their place, sealed for the part with the answers. */
-                    seatKeyForIntake = reader.IsDBNull(9) ? null : Base64Url.Encode((byte[])reader[9])
+                    seatKeyForIntake = reader.IsDBNull(10) ? null : Base64Url.Encode((byte[])reader[10])
                 });
             }
         }
@@ -394,7 +420,8 @@ public static partial class Entry
             formId = reads && state.FormId is { } form ? Ids.ToText(form) : null,
             personAreaId = reads ? Ids.ToText(person!.AreaId) : null,
             roles = (await DocAsync(connection, id, state.Version, ct))?.Roles.Select(Ids.ToText),
-            people
+            people,
+            through = await ThroughAsync(connection, id, ct)
         });
     }
 

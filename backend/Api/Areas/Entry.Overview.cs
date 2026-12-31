@@ -243,7 +243,7 @@ public static partial class Entry
         if (await OnAsync(connection, ctx.RequestAborted))
         {
             var caller = await Callers.OfAsync(ctx, db, connection);
-            if (caller?.AccountId is { } account) self = await PersonsAsync(connection, account, ctx.RequestAborted);
+            if (caller?.AccountId is { } account) self = await SpeaksForAsync(connection, account, ctx.RequestAborted);
             if (caller is { ByLinks: false } && await Area.MayAsync(connection, caller, id, Capability.Read, ctx.RequestAborted)) asker = Asker.Member;
             /* Also with an account: somebody signed in opens a link to look before they decide. */
             else if (await LinkLeadsAsync(connection, ctx.Request.Headers[Callers.Header].ToString(), id, ctx.RequestAborted)) asker = Asker.Link;
@@ -280,6 +280,8 @@ public static partial class Entry
         await using (var reader = await cmd.ExecuteReaderAsync(ct))
             while (await reader.ReadAsync(ct)) roles.Add(reader.GetGuid(0));
 
+        /* A link that makes somebody lead a group which is here says nothing about this one: it is no way in. */
+        roles.RemoveAll((await EntryGate.NeedAccountAsync(connection, null, roles, ct)).Contains);
         var reach = await Workspace.ClosureAsync(connection, roles, ct);
         return reach.Count > 0 && await Area.MayAsync(connection, new Caller(null, reach), group, Capability.Read, ct);
     }
@@ -288,7 +290,9 @@ public static partial class Entry
     private static async Task<bool> SeatBelongsAsync(SqlConnection connection, Guid seat, Guid seatArea, Guid group, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT CASE WHEN EXISTS (SELECT 1 FROM app.group_part WHERE group_id = @group AND area_id = @area)
+            /* Whoever only sent something for their own group (Entry.Group.cs) has a place there and does not belong to it. */
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM app.group_part WHERE group_id = @group AND area_id = @area
+                                        AND NOT EXISTS (SELECT 1 FROM app.group_person WHERE access_id = @seat AND area_id = @group AND through_id IS NOT NULL))
                           OR EXISTS (SELECT 1 FROM app.access_role_area WHERE access_id = @seat AND area_id = @group)
                           OR EXISTS (SELECT 1 FROM app.access_grant WHERE access_id = @seat AND area_id = @group)
                         THEN 1 ELSE 0 END;
@@ -361,7 +365,8 @@ public static partial class Entry
                 kept = kept.TryGetValue(e.Id, out var area) && area != e.Kept
                     ? area == id ? "group" : keys.GetValueOrDefault(area) ?? "elsewhere"
                     : keys[e.Kept],
-                shown = e.Shown, until = UntilJson(e.Until), replaces = e.Replaces is { } r ? Ids.ToText(r) : null
+                shown = e.Shown, until = UntilJson(e.Until), replaces = e.Replaces is { } r ? Ids.ToText(r) : null,
+                about = e.About
             }),
             members = doc.Members?.Select(Ids.ToText),
             parts = doc.Parts.Select(p => new { key = p.Key, part = p.Part }),

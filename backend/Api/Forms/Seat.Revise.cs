@@ -25,7 +25,7 @@ public static partial class Seat
             of.Parameters.AddWithValue("@id", registration);
             form = await of.ExecuteScalarAsync(ct) as Guid?;
         }
-        if (form is not { } known || await Entry.AskedAsync(connection, known, ct) is not { } asked) return null;
+        if (form is not { } known || await Entry.AskedAsync(connection, known, ct, of: await Entry.ComesAsync(connection, registration, ct)) is not { } asked) return null;
 
         await using var cmd = new SqlCommand("SELECT field_id FROM app.registration_value WHERE registration_id = @id;", connection);
         cmd.Parameters.AddWithValue("@id", registration);

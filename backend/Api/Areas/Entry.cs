@@ -42,6 +42,7 @@ public static partial class Entry
         app.MapPost("/workspace/area/{id:guid}/entry", DraftAsync);
         app.MapPost("/workspace/area/{id:guid}/entry/version", PublishAsync);
         MapEnter(app);
+        MapGroup(app);
     }
 
     /// <summary>
@@ -212,7 +213,7 @@ public static partial class Entry
     internal static async Task<int> AgreementsAsync(SqlConnection connection, Guid group, CancellationToken ct, SqlTransaction? tx = null)
     {
         await using var cmd = new SqlCommand(
-            "SELECT COUNT(*) FROM app.group_person WHERE area_id = @group AND agreed_version IS NOT NULL AND ended_at IS NULL;", connection, tx);
+            "SELECT COUNT(*) FROM app.group_person WHERE area_id = @group AND agreed_version IS NOT NULL AND ended_at IS NULL AND through_id IS NULL;", connection, tx);
         cmd.Parameters.AddWithValue("@group", group);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }

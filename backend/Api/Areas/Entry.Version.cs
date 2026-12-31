@@ -39,15 +39,24 @@ public static partial class Entry
 
     /// <summary>
     /// One thing the group asks for. <c>Kind</c> and <c>Identity</c> come from the question itself; its options and the words of a consent
-    /// are written here a second time, because in the form they are sealed for whoever is inside already.
+    /// are written here a second time, because in the form they are sealed for whoever is inside already. <c>About</c>: whom the answer is
+    /// about when a whole group enters (Entry.Group.cs) — its name, who leads it, the group; <c>null</c>: a person.
     /// </summary>
     internal sealed record DocEntry(
         Guid Id, string Kind, string Identity, string Label, string? Help, IReadOnlyList<string>? Options, string Purpose,
-        bool Required, string? When, Guid Kept, bool Shown, DocUntil? Until, Guid? Replaces);
+        bool Required, string? When, Guid Kept, bool Shown, DocUntil? Until, Guid? Replaces, string? About = null);
 
     internal sealed record Doc(string Who, IReadOnlyList<Guid> Roles, IReadOnlyList<DocPart> Parts, IReadOnlyList<DocEntry> Entries, IReadOnlyList<Guid>? Members)
     {
         internal DocPart PartOf(DocEntry entry) => Parts.First(p => p.AreaId == entry.Kept);
+
+        /// <summary>What is asked of whoever comes: a person, a whole group, a member of a group (Entry.Group.cs).</summary>
+        internal IReadOnlyList<DocEntry> AskedOf(Comes who) => who switch
+        {
+            Comes.Person => [.. Entries.Where(e => e.About is null)],
+            Comes.Group => [.. Entries.Where(e => e.About is not null)],
+            _ => [.. Entries.Where(e => Members?.Contains(e.Id) == true)]
+        };
     }
 
     private static readonly JsonSerializerOptions DocJson = new()
@@ -69,7 +78,7 @@ public static partial class Entry
         {
             id = Ids.ToText(e.Id), kind = e.Kind, identity = e.Identity, label = e.Label, help = e.Help, options = e.Options, purpose = e.Purpose,
             required = e.Required, when = e.When, kept = Ids.ToText(e.Kept), shown = e.Shown, until = UntilJson(e.Until),
-            replaces = e.Replaces is { } r ? Ids.ToText(r) : null
+            replaces = e.Replaces is { } r ? Ids.ToText(r) : null, about = e.About
         }),
         members = doc.Members?.Select(Ids.ToText)
     }, DocJson);
@@ -138,8 +147,11 @@ public static partial class Entry
             var replaces = Id(item, "replaces");
             if (Has(item, "replaces") && replaces is null) return "Nieczytelne pytanie.";
 
+            var about = String(item, "about");
+            if (about is not (null or AboutName or AboutLead or AboutGroup)) return "Nieczytelne pytanie.";
+
             entries.Add(new DocEntry(id, stored ? String(item, "kind") ?? "line" : "", stored ? String(item, "identity") ?? "none" : "",
-                label, string.IsNullOrEmpty(help) ? null : help, options, purpose, required, when, kept, shown, until, replaces));
+                label, string.IsNullOrEmpty(help) ? null : help, options, purpose, required, when, kept, shown, until, replaces, about));
         }
 
         List<Guid>? members = null;
@@ -147,6 +159,8 @@ public static partial class Entry
         {
             members = Guids(json, "members", MaxEntries);
             if (members is null || members.Any(m => entries.All(e => e.Id != m))) return "Nieczytelna lista danych o członkach.";
+            /* Nothing is asked about them: there is one way to say it. */
+            if (members.Count == 0) members = null;
         }
 
         var made = new Doc(who, roles, parts, entries, members);
@@ -225,8 +239,9 @@ public static partial class Entry
     /// <summary>
     /// The questions a form may ask when it belongs to a described group: those of the published version. <c>null</c>: an ordinary form, or the
     /// group has published nothing yet. <paramref name="ever"/>: those of every version, for what was answered before.
+    /// <paramref name="of"/>: only what is asked of a person, of a group, or of a member of a group.
     /// </summary>
-    internal static async Task<HashSet<Guid>?> AskedAsync(SqlConnection connection, Guid form, CancellationToken ct, bool ever = false)
+    internal static async Task<HashSet<Guid>?> AskedAsync(SqlConnection connection, Guid form, CancellationToken ct, bool ever = false, Comes? of = null)
     {
         if (!await Schema.EntriesAsync(connection, ct)) return null;
         await using var cmd = new SqlCommand($"""
@@ -236,7 +251,11 @@ public static partial class Entry
         cmd.Parameters.AddWithValue("@form", form);
         HashSet<Guid>? asked = null;
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) (asked ??= []).UnionWith(Stored(reader.GetString(0)).Entries.Select(e => e.Id));
+        while (await reader.ReadAsync(ct))
+        {
+            var doc = Stored(reader.GetString(0));
+            (asked ??= []).UnionWith((of is { } whom ? doc.AskedOf(whom) : doc.Entries).Select(e => e.Id));
+        }
         return asked;
     }
 
@@ -447,6 +466,7 @@ public static partial class Entry
             entries.Add(entry with { Kind = field.Kind, Identity = field.Identity });
         }
         doc = doc with { Entries = entries };
+        if (GroupsRefusal(doc) is { } about) return No(StatusCodes.Status409Conflict, about.Error, about.Code);
 
         var before = (await VersionsAsync(connection, group, ct, tx)).Select(v => (v.Version, v.Doc, Read: Stored(v.Doc))).ToList();
         if (WiderThan(doc, [.. before.Select(b => b.Read)]) is { } wider) return No(StatusCodes.Status409Conflict, wider, "wider");

@@ -139,6 +139,7 @@ public static partial class Roles
         }
 
         var creator = CreatorOf(roleId, edges, led, person.Value);
+        var gate = await EntryGate.WatchAsync(connection, scope.Tx, null, [roleId], ctx.RequestAborted);
 
         try
         {
@@ -166,10 +167,13 @@ public static partial class Roles
             await Fail(ctx, StatusCodes.Status409Conflict, InviteAsksTwice);
             return;
         }
-        if (asking.Count == 1) await Entry.LinkAsksAsync(connection, scope.Tx, id, DateTimeOffset.UtcNow, ctx.RequestAborted);
+        /* And a link that makes somebody lead a group which is in another one is only for an account: it opens nothing by itself either. */
+        var account = asking.Count == 0 && (await EntryGate.NeedAccountAsync(connection, scope.Tx, [roleId], ctx.RequestAborted)).Count > 0;
+        if (asking.Count == 1 || account) await Entry.LinkAsksAsync(connection, scope.Tx, id, DateTimeOffset.UtcNow, ctx.RequestAborted);
+        if (await EntryGate.RefusedAsync(ctx, gate, scope.Tx)) return;
 
         await scope.Tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { invitationId = Ids.ToText(id), asks = asking.Count == 1 });
+        await ctx.Response.WriteAsJsonAsync(new { invitationId = Ids.ToText(id), asks = asking.Count == 1, account });
     }
 
     /// <summary>
@@ -316,6 +320,7 @@ public static partial class Roles
         }
 
         var asking = await Entry.LinksThatAskAsync(connection, rows.Select(r => r.Id).ToList(), ctx.RequestAborted);
+        var account = await EntryGate.NeedAccountAsync(connection, null, rows.Where(r => asking.Contains(r.Id)).Select(r => r.Role).ToList(), ctx.RequestAborted);
         var invites = new List<object>();
         foreach (var row in rows)
         {
@@ -355,7 +360,8 @@ public static partial class Roles
                 roles = await HeldRoleIdsAsync(connection, row.Role, ctx.RequestAborted),
                 redeemed,
                 /* 0170: true: the questions of the group come first. false: it could ask, but was sent out before and still opens the group at once. */
-                asks = asking.Contains(row.Id) ? true
+                account = account.Contains(row.Role),
+                asks = account.Contains(row.Role) ? null : asking.Contains(row.Id) ? true
                     : row.Revoked is null && row.Expires > DateTimeOffset.UtcNow
                         && (await EntryGate.AskingAsync(connection, null, row.Role, soon: false, ctx.RequestAborted)).Count == 1 ? false : (bool?)null
             });
@@ -410,7 +416,7 @@ public static partial class Roles
         var r = row.Value;
         /* 0170: the group whose questions come first (#/moje/<id>/wejscie). A link from before opens the group as it did; into an account it leads through them too. */
         var asks = await EntryGate.AskingAsync(connection, null, r.Role, soon: true, ctx.RequestAborted);
-        var closed = asks.Count > 0 && await Entry.LinksThatAskAsync(connection, [r.Id], ctx.RequestAborted) is { Count: > 0 };
+        var closed = await Entry.LinksThatAskAsync(connection, [r.Id], ctx.RequestAborted) is { Count: > 0 };
         await ctx.Response.WriteAsJsonAsync(new
         {
             invitationId = Ids.ToText(r.Id),
@@ -425,6 +431,8 @@ public static partial class Roles
             aim = r.Aim,
             areas = await AreasOfRoleAsync(connection, r.Role, ctx.RequestAborted),
             roles = await HeldRoleIdsAsync(connection, r.Role, ctx.RequestAborted),
+            /* It opens nothing by itself, and nobody asks anything: it is for somebody with an account (EntryGate.NeedAccountAsync). */
+            account = closed && asks.Count == 0,
             entry = asks.Count == 0 ? null : new
             {
                 areaId = Ids.ToText(asks[0]),
@@ -590,7 +598,8 @@ public static partial class Roles
             await Fail(ctx, done.Status, done.Error);
             return;
         }
-        if (await Entry.LinksThatAskAsync(connection, [done.Id], ctx.RequestAborted, tx) is { Count: > 0 })
+        if (await Entry.LinksThatAskAsync(connection, [done.Id], ctx.RequestAborted, tx) is { Count: > 0 }
+            && await EntryGate.AskingAsync(connection, tx, done.Role, soon: true, ctx.RequestAborted) is { Count: > 0 })
         {
             await tx.RollbackAsync(ctx.RequestAborted);
             await EntryGate.Needs.WriteAsync(ctx);
@@ -682,9 +691,10 @@ public static partial class Roles
     /// <summary>
     /// The core of <see cref="RedeemInviteAsync"/>, in the transaction of the caller, who rolls back when there is an <c>Error</c> or a
     /// <c>Rule</c>. Entering a described group takes the same step together with the answers (<c>Entry.EnterOfAsync</c>).
+    /// <paramref name="group"/>: a whole group enters, and the holder is the role of those who lead it, looked at by the caller (Entry.Group.cs).
     /// </summary>
     internal static async Task<Redeemed> RedeemOfAsync(
-        SqlConnection connection, SqlTransaction tx, Guid account, Guid person, RedeemStep step, CancellationToken ct)
+        SqlConnection connection, SqlTransaction tx, Guid account, Guid person, RedeemStep step, CancellationToken ct, bool group = false)
     {
         var holderId = step.Holder;
         var inv = await UseLinkAsync(connection, tx, step.Lookup, ct, place: false);
@@ -699,7 +709,7 @@ public static partial class Roles
         var reachable = RoleGraph.Reachable(person, links);
         var holder = roles.FirstOrDefault(r => r.Id == holderId);
 
-        if (holder is null || !reachable.Contains(holderId) || holderId == person || holder.Kind != "person")
+        if (holder is null || !reachable.Contains(holderId) || holderId == person || (group ? holder.Kind is "person" or "account" : holder.Kind != "person"))
             return new(StatusCodes.Status403Forbidden, "Link przyjmuje Twoja osoba — nie konto ani cudza rola.");
 
         if (reachable.Contains(inv.Role)) return new(StatusCodes.Status409Conflict, "Ten dostęp już masz.");

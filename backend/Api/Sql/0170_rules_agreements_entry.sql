@@ -160,6 +160,10 @@ GO
                         see (sealed under the key of the group, and only with an agreement: ck_group_person_shown).
    group_agreement      every yes and every no to a description, with its day. Rows are only added.
    group_cleared        an answer that was deleted because it was no longer needed: it is not asked for again.
+   group_person.group_id  not a person entered but a whole group: this one, through the role of those who lead it (role_id).
+   group_through        a member of a group that entered another one, and that they have answered what the large group asks about members:
+                        with an entry of their own (registration_id; there through_id is the entry of their group), or with nothing (NULL).
+                        member_id is their person, or their personal link in the small group.
    invitation.asks_at   from then on a link leads to the description first. NULL: a link as before.
 
    NO foreign keys on purpose, as in 0169: a service that does not know these tables must still be able to delete a group, a personal
@@ -254,6 +258,27 @@ IF OBJECT_ID('app.group_cleared', 'U') IS NULL
         field_id        uniqueidentifier  NOT NULL,
         cleared_at      datetimeoffset(7) NOT NULL,
         CONSTRAINT pk_group_cleared PRIMARY KEY (registration_id, field_id)
+    );
+GO
+
+IF COL_LENGTH('app.group_person', 'group_id') IS NULL
+    ALTER TABLE app.group_person ADD group_id uniqueidentifier NULL;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_group_person_group' AND object_id = OBJECT_ID('app.group_person'))
+    CREATE INDEX ix_group_person_group ON app.group_person (group_id) WHERE group_id IS NOT NULL;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_group_person_through' AND object_id = OBJECT_ID('app.group_person'))
+    CREATE INDEX ix_group_person_through ON app.group_person (through_id) WHERE through_id IS NOT NULL;
+GO
+IF OBJECT_ID('app.group_through', 'U') IS NULL
+    CREATE TABLE app.group_through
+    (
+        through_id      uniqueidentifier  NOT NULL,
+        member_id       uniqueidentifier  NOT NULL,
+        version         int               NOT NULL,
+        registration_id uniqueidentifier  NULL,
+        at              datetimeoffset(7) NOT NULL,
+        CONSTRAINT pk_group_through PRIMARY KEY (through_id, member_id)
     );
 GO
 

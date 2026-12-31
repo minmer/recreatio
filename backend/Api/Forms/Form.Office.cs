@@ -551,6 +551,7 @@ public static partial class Form
                 BEGIN
                     DELETE FROM app.group_agreement WHERE registration_id = @id;
                     DELETE FROM app.group_cleared   WHERE registration_id = @id;
+                    DELETE FROM app.group_through   WHERE through_id = @id;
                     DELETE FROM app.group_person    WHERE registration_id = @id;
                 END
                 DELETE FROM app.registration WHERE base_id = @id;
