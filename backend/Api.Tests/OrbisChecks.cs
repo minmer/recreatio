@@ -867,7 +867,7 @@ internal static class OrbisChecks
             /* Who reads there without belonging is said to the ones who belong. */
             var friend = await AccountAsync("guest reader");
             await MemberAsync(friend.Person, home, "read");
-            async Task<string> ReadersAsync(Actor who) => string.Join(";", (await GetAsync($"/workspace/area/{home}/members", who)).List("guests").Select(g => $"{g.GetProperty("roleId").GetString()}:{string.Join("+", g.GetProperty("classes").EnumerateArray().Select(n => n.ValueKind == JsonValueKind.Null ? "-" : n.GetString()!.Contains("guest class", StringComparison.Ordinal) ? "named" : "other"))}"));
+            async Task<string> ReadersAsync(Actor who) => string.Join(";", (await GetAsync($"/workspace/area/{home}/members", who)).List("guests").Select(g => $"{string.Join("+", g.GetProperty("roleIds").EnumerateArray().Select(r => r.GetString()))}:{string.Join("+", g.GetProperty("classes").EnumerateArray().Select(n => n.ValueKind == JsonValueKind.Null ? "-" : n.GetString()!.Contains("guest class", StringComparison.Ordinal) ? "named" : "other"))}"));
             var guests = $"{await ReadersAsync(author)}|{await ReadersAsync(friend)}";
             check(guests == $"{Ids.ToText(pupils)}:named|{Ids.ToText(pupils)}:-" && !(await GetAsync($"/workspace/area/{home}/members", author)).List("members").Any(m => m.GetProperty("roleId").GetString() == Ids.ToText(pupils)),
                 $"members: the role that holds the key alone is listed, with the name of the class for who lets people in ({guests})");

@@ -239,7 +239,7 @@ export const loadAreas = (from: From = 'service'): Promise<{ areas: readonly Are
  * 2026-12-31 — reads here without belonging: the role of a class to which a world of this group was attached (it holds the key alone). `classes`: their
  * names, `null` where the caller may not know it; empty: nothing is attached any more, and the key opens nothing. An older service sends no list.
  */
-export interface MemberGuest { readonly roleId: string; readonly kind: Member['kind']; readonly classes: readonly (string | null)[] }
+export interface MemberGuest { readonly roleIds: readonly string[]; readonly classes: readonly (string | null)[] }
 
 export const loadMembers = (areaId: string): Promise<{ areaId: string; members: readonly Member[]; guests?: readonly MemberGuest[] }> =>
   call(`/workspace/area/${encodeURIComponent(areaId)}/members`);

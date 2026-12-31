@@ -91,6 +91,8 @@ async function readyPage() {
   on('Runtime.consoleAPICalled', (p) => { if (p.type === 'error' || p.type === 'assert') note('console', p.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 500)); });
   on('Runtime.exceptionThrown', (p) => note('exception', (p.exceptionDetails.exception?.description ?? p.exceptionDetails.text ?? '').slice(0, 600)));
   on('Network.webSocketCreated', (p) => asked.push({ method: 'WS', url: p.url, body: '' }));
+  /* What the left document still asked never says that it ended. */
+  on('Runtime.executionContextsCleared', () => { inflight.clear(); quietSince = Date.now(); });
   on('Network.requestWillBeSent', (p) => { asked.push({ method: p.request.method, url: p.request.url, body: p.request.postData ?? '' }); inflight.set(p.requestId, p.request.url); quietSince = Date.now(); });
   on('Network.responseReceived', (p) => { if (p.response.status >= 400) note('http', `${p.response.status} ${p.response.url}`); });
   const done = (p) => { inflight.delete(p.requestId); quietSince = Date.now(); };

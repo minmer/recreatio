@@ -162,7 +162,9 @@ const guestsIn = async () => { await D.open(`#/workspace/areas/${S.groups.worlds
 const listed = await guestsIn();
 await D.evaluate('document.querySelector("[data-area-guests]")?.scrollIntoView({ block: "center" }); 0');
 await shot('04-who-reads');
-check('the list of who reads there names the class', listed.includes(words('areas').page.guestClass.replace('{name}', 'Class 7b')) && await wide(), JSON.stringify(listed));
+check('the list of who reads there names the class', listed.split(words('areas').page.guestClass.replace('{name}', 'Class 7b')).length === 2 && await wide(), JSON.stringify(listed));
+const line = await D.evaluate('document.querySelector(".wk-who-reads-line")?.innerText ?? ""');
+check('… and so does the line that says who reads what lies there', line.includes('Class 7b'), line);
 check('the class remembers who learns', await inPage(`return (await (await M('areas/profile.ts')).loadImportKeys(arg)).keys.some((k) => k.kind === 'role' && k.key.startsWith('learning-role-') && k.refId === null);`, S.classArea));
 check('the teacher has the code of the class, although it has no base', /dostep=/.test(code) && code.includes(S.classArea), code.replace(/dostep=.*/, 'dostep=…'));
 for (const e of D.errors({ clear: true })) console.log('PROBLEM', e.at, e.kind, e.text);

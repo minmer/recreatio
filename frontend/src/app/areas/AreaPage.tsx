@@ -36,6 +36,7 @@ import { ManagedBy } from '../communities/ManagedBy';
 import { PersonName } from '../people/PersonName';
 import { personRef } from '../people/refs';
 import { GroupButton } from '../people/GroupButton';
+import { guestWords, wordsText } from '../people/whoReads';
 import { WhoReads } from '../people/WhoReadsBox';
 
 /* -- Ein Bereich, ganz ------------------------------------------------------ */
@@ -473,18 +474,17 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
           {members !== null && guests.length > 0 && (
             <ul className="wk-people" data-area-guests={guests.length}>
               {guests.map((one) => (
-                <li className="wk-person" key={one.roleId}>
+                <li className="wk-person" key={one.roleIds.join()}>
                   <span className="wk-person-who">
-                    {one.classes.length === 0 ? t('areas.page.guestLeft') : one.classes.map((name) => (name === null ? t('areas.page.guestClassNoName') : t('areas.page.guestClass', { name }))).join(' ')}
+                    {guestWords(one.classes).map((w) => wordsText(w, t)).join(' ')}
                   </span>
                   <span className="wk-person-can"><span className="wk-tag">{t('areas.page.guestOnly')}</span></span>
                   {mine && (
                     <button
                       type="button" className="wk-link-btn" disabled={busy}
                       onClick={() => void onAct(t('areas.page.removing'), async () => {
-                        const out = await dropFromArea(area.areaId, one.roleId);
-                        setNote(out.note);
-                        setGuests((was) => was.filter((x) => x.roleId !== one.roleId));
+                        for (const roleId of one.roleIds) setNote((await dropFromArea(area.areaId, roleId)).note);
+                        setGuests((was) => was.filter((x) => x !== one));
                       })}
                     >
                       {t('common.remove')}

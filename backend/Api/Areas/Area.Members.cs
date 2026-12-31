@@ -244,8 +244,10 @@ public static partial class Area
         var list = new List<object>();
         if (caller.AccountId is null) return list;
         var lets = await MayAsync(connection, caller, id, Capability.Certify, ct);
-        foreach (var (role, kind, classes) in await Library.GuestsOfAsync(connection, id, ct))
+        /* One line for each class, not for each of its roles: who learns and who leads hold the key both. */
+        foreach (var same in (await Library.GuestsOfAsync(connection, id, ct)).GroupBy(g => string.Join(",", g.Classes.Order())))
         {
+            var classes = same.First().Classes;
             var names = new List<string?>();
             foreach (var one in classes)
             {
@@ -253,7 +255,7 @@ public static partial class Area
                 cmd.Parameters.AddWithValue("@id", one);
                 names.Add(lets || await MayAsync(connection, caller, one, Capability.Read, ct) ? await cmd.ExecuteScalarAsync(ct) as string : null);
             }
-            list.Add(new { roleId = Ids.ToText(role), kind, classes = names });
+            list.Add(new { roleIds = same.Select(g => Ids.ToText(g.Role)).Distinct().ToArray(), classes = names });
         }
         return list;
     }
