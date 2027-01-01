@@ -83,6 +83,8 @@ export interface City {
   readonly x: number; readonly y: number; readonly r: number;
   /** Mean height of its towers. */
   readonly high: number;
+  /** 1: the seat of a land around it, 2: of the whole world; and the quarter whose market is the one of that land. */
+  readonly rank: number; readonly main: number;
 }
 export interface Road { readonly a: number; readonly b: number; /** How many needs go along it. */ readonly needs: number }
 /** A region above the cities: its name, and the city that is its seat. */
@@ -148,7 +150,7 @@ export function townWorldOf(index: MapIndex, level: number): TownWorld {
     });
     /* A city of the towers above the level stands where they stand. */
     raw.push(c.alone ? { x: mx / houses, y: -my / houses, r: at.r * 0.3 } : { x: at.x, y: -at.y, r: at.r });
-    made.push({ n, id: c.id, parent: c.alone ? c.id : world.regions.get(c.id)!.parent, top: topOf(c.id), regions, quarters, houses, x: 0, y: 0, r: reachOf(houses), high: high / houses });
+    made.push({ n, id: c.id, parent: c.alone ? c.id : world.regions.get(c.id)!.parent, top: topOf(c.id), regions, quarters, houses, x: 0, y: 0, r: reachOf(houses), high: high / houses, rank: 0, main: quarters.reduce((a, q, i) => (q.towers.length > quarters[a]!.towers.length ? i : a), 0) });
   }
   const count = made.length;
   if (count === 0) return { level, cities: [], around: [], roads: [], cityOf, scale: 1, seat: -1, x: 0, y: 0, r: 400 };
@@ -186,6 +188,10 @@ export function townWorldOf(index: MapIndex, level: number): TownWorld {
   };
   const around: Around[] = [...inside].map(([id, list]) => ({ id, depth: index.regions.get(id)!.depth, parent: world.regions.get(id)!.parent, ...middle(list) })).sort((a, b) => a.depth - b.depth || (a.id < b.id ? -1 : 1));
   const whole = middle(made.map((_, i) => i));
+  /* The market of a land is larger, that of the world the largest. */
+  for (const a of around) made[a.seat]!.rank = 1;
+  made[whole.seat]!.rank = 2;
+  for (const c of made) if (c.rank > 0) c.quarters = c.quarters.map((q, i) => (i === c.main ? { ...q, rank: c.rank } : q));
   return { level, cities: made, around, roads: roadsOf(index, made, cityOf), cityOf, scale, seat: whole.seat, x: whole.x, y: whole.y, r: whole.r };
 }
 

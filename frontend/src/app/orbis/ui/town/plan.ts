@@ -21,7 +21,7 @@ import { chance, more } from '../../place/shapes';
 /* -- What goes in ------------------------------------------------------------------------------------------------ */
 
 export interface TownTower { readonly id: string; readonly needs: readonly string[]; readonly height: number; /** How many towers build on it. */ readonly above: number }
-export interface TownQuarter { readonly id: string; readonly x: number; readonly y: number; readonly towers: readonly TownTower[] }
+export interface TownQuarter { readonly id: string; readonly x: number; readonly y: number; readonly towers: readonly TownTower[]; /** Its market is that of the land around (1) or of the whole world (2): larger. */ readonly rank?: number }
 
 /* -- What comes out (ground units: a house is about 26 wide, a person 7 high) ------------------------------------------- */
 
@@ -79,13 +79,13 @@ class Near {
 /* -- The land of the quarters ------------------------------------------------------------------------------------------ */
 
 const plotsFor = (n: number): number => Math.max(5, Math.ceil(n * (1 + PLOT.free)) + 1);
-const marketR = (n: number): number => 15 + 2.6 * Math.sqrt(Math.min(120, n));
+const marketR = (n: number, rank: number): number => (15 + 2.6 * Math.sqrt(Math.min(120, n))) * (1 + 0.25 * rank) + 6 * rank;
 
-interface Site { readonly id: string; x: number; y: number; r: number; readonly n: number }
+interface Site { readonly id: string; x: number; y: number; r: number; readonly n: number; readonly rank: number }
 
 /** The quarters, from where their regions lie, drawn together until they touch. */
 function settle(quarters: readonly TownQuarter[], grow: readonly number[]): Site[] {
-  const sites = quarters.map((q, i) => ({ id: q.id, x: q.x, y: q.y, n: q.towers.length, r: (Math.sqrt((plotsFor(q.towers.length) * 1300) / 3.14159) + marketR(q.towers.length) * 0.5) * grow[i]! }));
+  const sites = quarters.map((q, i) => ({ id: q.id, x: q.x, y: q.y, n: q.towers.length, rank: q.rank ?? 0, r: (Math.sqrt((plotsFor(q.towers.length) * 1300) / 3.14159) + marketR(q.towers.length, q.rank ?? 0) * 0.5) * grow[i]! }));
   if (sites.length < 2) { if (sites[0] !== undefined) { sites[0].x = 0; sites[0].y = 0; } return sites; }
   let spread = 0, want = 0;
   for (let i = 0; i < sites.length; i += 1) for (let j = 0; j < i; j += 1) { const a = sites[i]!, b = sites[j]!; spread += dist(a.x, a.y, b.x, b.y); want += a.r + b.r; }
@@ -144,7 +144,7 @@ function marketOf(site: Site, land: Land, seed: number): Market {
   let sx = 0, sy = 0, n = 0;
   const i = land.of(site.x, site.y);
   for (let a = -6; a <= 6; a += 1) for (let b = -6; b <= 6; b += 1) { const x = site.x + (a / 6) * site.r, y = site.y + (b / 6) * site.r; if (a * a + b * b <= 36 && land.of(x, y) === i) { sx += x; sy += y; n += 1; } }
-  const r = marketR(site.n);
+  const r = marketR(site.n, site.rank);
   const x = (n === 0 ? site.x : sx / n) + (more(seed, 31) - 0.5) * r * 0.9, y = (n === 0 ? site.y : sy / n) + (more(seed, 32) - 0.5) * r * 0.9;
   /* A square of five or six uneven corners, longer one way: never round. */
   const five = more(seed, 33) < 0.5;

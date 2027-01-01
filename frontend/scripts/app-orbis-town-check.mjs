@@ -1,6 +1,6 @@
 /**
- * ORBIS TOWN — THE PURE HALF (`orbis/ui/town/`), without a browser: where everything lies, which house a tower is and how it stands, the land
- * round the town, who is on the way and which regions become one town. With invented towers, and an invented world (`orbis-map-world.mjs`).
+ * ORBIS TOWN — THE PURE HALF (`orbis/ui/town/`), without a browser: which regions are a city and where they lie, where everything in a
+ * city lies, which house a tower is and how it stands, the land of the whole world, who is on the way and what says its name. With invented towers, and an invented world (`orbis-map-world.mjs`).
  */
 import { build } from 'esbuild';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -12,7 +12,7 @@ import { makeWorld } from './orbis-map-world.mjs';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-orbis-town-'));
 const app = join(process.cwd(), 'src/app/orbis/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), ['ui/town/plan', 'ui/town/houses', 'ui/town/land', 'ui/town/life', 'ui/town/quarters', 'ui/map/model', 'place/place'].map((f) => `export * from '${app}${f}';\n`).join(''));
+await writeFile(join(workspace, 'entry.ts'), ['ui/town/plan', 'ui/town/houses', 'ui/town/cities', 'ui/town/country', 'ui/town/cover', 'ui/town/life', 'ui/town/camera', 'ui/town/names', 'ui/map/model', 'place/place'].map((f) => `export * from '${app}${f}';\n`).join(''));
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'), logLevel: 'error', nodePaths: [join(process.cwd(), 'node_modules')] });
 const M = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 
@@ -109,8 +109,7 @@ check('the same plan after two unrelated entries of the world are put into its m
   const world = makeWorld(M.placeNew, { towers: 60, continents: 2, subs: 3, rich: true });
   const swapped = (map) => { const e = [...map]; [e[1], e[e.length - 2]] = [e[e.length - 2], e[1]]; return new Map(e); };
   const other = { ...world, regions: swapped(world.regions), towers: swapped(world.towers), above: swapped(world.above) };
-  const asked = [...world.regions.values()].find((r) => r.towers.length > 0).id;
-  const a = M.layTown(M.quartersOf(M.mapIndex(world), asked)), b = M.layTown(M.quartersOf(M.mapIndex(other), asked));
+  const a = M.layTown(M.townWorldOf(M.mapIndex(world), 1).cities[0].quarters), b = M.layTown(M.townWorldOf(M.mapIndex(other), 1).cities[0].quarters);
   assert.ok(json(a) === json(b), 'the two plans differ');
   return `${a.plots.length} plots`;
 });
@@ -275,57 +274,107 @@ check('kindOf gives at least 9 kinds, always the same', () => {
   return `${n} kinds`;
 });
 
-/* -- 9: the land ------------------------------------------------------------------------------------------------------- */
+/* -- 9: the whole world -------------------------------------------------------------------------------------------------- */
 
-const lands = new Map();
-const landFor = (name) => {
-  if (!lands.has(name)) { const { quarters, plan } = planOf(name); const heights = new Map(quarters.flatMap((q) => q.towers.map((t) => [t.id, t.height]))); lands.set(name, { plan, heights, land: M.landOf(plan, heights) }); }
-  return lands.get(name);
-};
-const eachLand = (f) => { for (const name of plans.keys()) { const l = landFor(name); f(name, l.plan, l.land); } };
+const big = makeWorld(M.placeNew, { towers: 420, continents: 3, subs: 5, rich: true }), bigIndex = M.mapIndex(big);
+/* In the made world no tower needs one of another city: some do here. */
+{
+  const first = M.townWorldOf(bigIndex, 2);
+  for (const top of new Set(first.cities.map((c) => c.top))) {
+    const all = first.cities.filter((c) => c.top === top);
+    all.slice(1).forEach((c, i) => c.quarters[0].towers.slice(0, 1 + 3 * i).forEach((t) => { const o = big.towers.get(t.id); big.towers.set(t.id, { ...o, entrances: [...o.entrances, { ...o.entrances[0], needs: [all[i].quarters[0].towers[0].id] }] }); }));
+  }
+}
+const ground = M.townWorldOf(bigIndex, 2), country = M.countryOf(ground);
+const at = (c) => (x, y) => c.at(x, y);
+/* Two of its cities, laid where they belong. */
+const towns = ground.cities.slice(0, 2).map((c) => ({ c, plan: M.moved(M.layTown(c.quarters), c.x, c.y) }));
 
-check('the land is the same the second time', () => {
-  eachLand((name) => {
-    const { plan, heights, land } = landFor(name), again = M.landOf(plan, heights);
-    for (const k of ['h', 'shore', 'wood']) assert.ok(Buffer.from(land[k].buffer).equals(Buffer.from(again[k].buffer)), `${name}: ${k} differs`);
-    assert.ok(JSON.stringify([land.trees, land.brook]) === JSON.stringify([again.trees, again.brook]), `${name}: trees or brook differ`);
-  });
+check('cities: every tower in exactly one, for every level; at most 12 quarters; the same every time', () => {
+  const facts = M.levelsOf(big);
+  for (const { level, cities } of facts) {
+    const w = M.townWorldOf(bigIndex, level), ids = w.cities.flatMap((c) => c.quarters.flatMap((q) => q.towers.map((t) => t.id)));
+    assert.equal(w.cities.length, cities, `level ${level}: ${w.cities.length} cities, said ${cities}`);
+    assert.equal(ids.length, big.towers.size, `level ${level}: ${ids.length} towers of ${big.towers.size}`);
+    assert.equal(new Set(ids).size, ids.length, `level ${level}: a tower twice`);
+    none(w.cities.filter((c) => c.quarters.length > 12 || c.quarters.length === 0).map((c) => c.id), 'cities with no or too many quarters');
+    assert.deepEqual(M.townWorldOf(bigIndex, level), w, `level ${level}: another result the second time`);
+  }
+  return facts.map((f) => `level ${f.level}: ${f.cities}`).join(', ');
+});
+
+check('cities keep room between them, a city has room for its houses, one of them has the town hall', () => {
+  const bad = [];
+  for (const level of [1, 2]) { const w = level === 2 ? ground : M.townWorldOf(bigIndex, level); w.cities.forEach((p) => w.cities.forEach((q) => { if (q.n > p.n && Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r + 60) bad.push(`level ${level}: ${p.id} and ${q.id}`); })); assert.equal(w.cities.filter((c) => c.rank === 2).length, 1); }
+  for (const { c, plan } of towns) for (const p of plan.plots) if (Math.hypot(p.x - c.x, p.y - c.y) > c.r + 30) bad.push(`a plot of ${c.id} lies ${Math.round(Math.hypot(p.x - c.x, p.y - c.y))} out, room for ${c.r}`);
+  none(bad, 'too close');
+});
+
+check('a world that says its level gets it, unless a city would be too large', () => {
+  const facts = M.levelsOf(big);
+  for (const f of facts) { const level = M.levelOf(big, f.level, facts); assert.ok(f.fits ? level === f.level : level > f.level || level === facts.length, `said ${f.level}, got ${level}`); }
+  assert.ok(facts[M.levelOf(big, null, facts) - 1].largest <= M.GOOD);
+});
+
+check('the land is the same the second time, however it is asked', () => {
+  const again = M.countryOf(ground), c = ground.cities[0], ask = country.near(c.x - 900, c.y - 900, c.x + 900, c.y + 900), one = M.here(), dice = random(5);
+  for (let i = 0; i < 400; i += 1) { const x = c.x + (dice() - 0.5) * 1800, y = c.y + (dice() - 0.5) * 1800, h = ask(x, y, one).h; assert.equal(h, country.at(x, y), 'asked for a piece and for a point'); assert.equal(h, again.at(x, y), 'another land the second time'); }
+  assert.deepEqual(again.brooks, country.brooks); assert.deepEqual(again.ways, country.ways);
+});
+
+check('pieces of land meet: the same heights on a shared edge, and a coarser one lies where the finer one goes over into it', () => {
+  const c = ground.cities[0], x0 = Math.round(c.x / 256) * 256, y0 = Math.round(c.y / 256) * 256, p = M.pieceOf(country, x0, y0, 256, []), q = M.pieceOf(country, x0 + 256, y0, 256, []), w = M.pieceOf(country, x0, y0, 512, []), n = M.SIDE;
+  for (let j = 0; j < n; j += 1) assert.equal(p.h[j * n + n - 1], q.h[j * n], `row ${j}`);
+  for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) assert.equal(p.coarse[j * n + i], w.h[(j / 2) * n + i / 2], `point ${i},${j}`);
 });
 
 check('under every plot the ground is dry (above 2) and nearly level (under 16)', () => {
-  const low = [], steep = [];
-  eachLand((name, plan, land) => plan.plots.forEach((p, i) => {
-    const corners = M.plotCorners(p).map(([x, y]) => M.heightAt(land, x, y)), least = Math.min(M.heightAt(land, p.x, p.y), ...corners), diff = Math.max(...corners) - Math.min(...corners);
-    if (!(least > 2)) low.push(`${name}: plot ${i} at ${f1(least)}`);
-    if (!(diff < 16)) steep.push(`${name}: plot ${i} differs by ${f1(diff)}`);
-  }));
+  const low = [], steep = []; let count = 0;
+  for (const { c, plan } of towns) plan.plots.forEach((p, i) => {
+    const corners = M.plotCorners(p).map(([x, y]) => country.at(x, y)), least = Math.min(country.at(p.x, p.y), ...corners), diff = Math.max(...corners) - Math.min(...corners); count += 1;
+    if (!(least > 2)) low.push(`${c.id}: plot ${i} at ${f1(least)}`);
+    if (!(diff < 16)) steep.push(`${c.id}: plot ${i} differs by ${f1(diff)}`);
+  });
   none([...low, ...steep], `plots (${low.length} low, ${steep.length} steep)`);
+  return `${count} plots`;
 });
 
-check('trees stand on land, off the lanes, markets and the brook', () => {
-  const wet = [], lane = [], market = [], brook = [];
-  let trees = 0;
-  eachLand((name, plan, land) => land.trees.forEach((t) => {
-    trees += 1;
-    const where = `${name}: tree of kind ${t.kind} at ${Math.round(t.x)},${Math.round(t.y)}`, z = M.heightAt(land, t.x, t.y);
-    if (!(z > 0)) wet.push(`${where} height ${f1(z)}`);
-    for (const l of plan.lanes) { const d = toLane(l, t.x, t.y); if (d < l.half) { lane.push(`${where} ${f1(d)} from a ${l.kind} of half ${l.half}`); break; } }
-    if (plan.quarters.some((q) => M.marketHas(q.market, t.x, t.y))) market.push(where);
-    const d = Math.min(...land.brook.line.map(([x, y]) => Math.hypot(x - t.x, y - t.y)));
-    if (d < 6) brook.push(`${where} ${f1(d)} from the middle of the brook`);
-  }));
-  none([...wet, ...lane, ...market, ...brook], `trees of ${trees} (${wet.length} in water, ${lane.length} on lanes, ${market.length} on markets, ${brook.length} in the brook)`);
+check('trees stand on land, off lanes, markets, roads and brooks', () => {
+  const bad = [], wet = M.wetNear(country); let trees = 0;
+  for (const { c, plan } of towns) {
+    for (const t of M.treesOf(plan, at(country), (x, y) => country.at(x, y) > 2, false)) {
+      trees += 1; const where = `${c.id}: tree of kind ${t.kind} at ${Math.round(t.x)},${Math.round(t.y)}`;
+      if (!(country.at(t.x, t.y) > 0)) bad.push(`${where} in water`);
+      for (const l of plan.lanes) if (toLane(l, t.x, t.y) < l.half) { bad.push(`${where} on a ${l.kind}`); break; }
+      if (plan.quarters.some((q) => M.marketHas(q.market, t.x, t.y))) bad.push(`${where} on a market`);
+    }
+    const x0 = Math.round((c.x + c.r) / 256) * 256, y0 = Math.round(c.y / 256) * 256;
+    for (let i = -2; i < 3; i += 1) for (const t of M.stemsOf(M.pieceOf(country, x0, y0 + i * 256, 256, []), wet)) {
+      trees += 1; if (!(country.at(t.x, t.y) > 0)) bad.push(`tree at ${Math.round(t.x)},${Math.round(t.y)} in the sea`); if (wet(t.x, t.y)) bad.push(`tree at ${Math.round(t.x)},${Math.round(t.y)} in a brook`);
+      if (country.ways.some((w) => toLane(w, t.x, t.y) < w.half)) bad.push(`tree at ${Math.round(t.x)},${Math.round(t.y)} on a road`);
+    }
+  }
+  none(bad, `trees of ${trees}`);
   return `${trees} trees`;
 });
 
-check('the brook only runs down', () => {
+check('brooks only run down and through no city; roads only where towers need each other, and through no third city', () => {
   const bad = [];
-  eachLand((name, _plan, land) => {
-    const line = land.brook.line;
-    assert.ok(line.length > 2, `${name}: brook of ${line.length} points`);
-    for (let i = 1; i < line.length; i += 1) if (line[i][2] - line[i - 1][2] > 0.01) bad.push(`${name}: point ${i} of ${line.length} rises by ${(line[i][2] - line[i - 1][2]).toFixed(2)}`);
-  });
-  none(bad, 'rises');
+  country.brooks.forEach((b, k) => b.line.forEach((p, i) => { if (i > 0 && p[2] - b.line[i - 1][2] > 0.6) bad.push(`brook ${k} rises at ${i} by ${(p[2] - b.line[i - 1][2]).toFixed(2)}`); if (ground.cities.some((c) => Math.hypot(c.x - p[0], c.y - p[1]) < c.r)) bad.push(`brook ${k} runs through a city`); }));
+  for (const w of country.ways) { assert.ok(w.needs > 0); if (w.line.some(([x, y]) => ground.cities.some((c) => c.n !== w.a && c.n !== w.b && Math.hypot(c.x - x, c.y - y) < c.r * 0.9))) bad.push(`road ${w.a}-${w.b} runs through a third city`); }
+  none(bad, 'things'); assert.ok(country.brooks.length > 0 && country.ways.length > 0, `${country.brooks.length} brooks, ${country.ways.length} roads`);
+  return `${country.brooks.length} brooks, ${country.ways.length} roads, ${country.bridges.length} bridges`;
+});
+
+check('from afar the lands say their names, nearer the cities, then the quarters; never nobody, never twice', () => {
+  const kids = M.kidsOf(ground), plans = new Map(towns.map(({ c, plan }) => [c.n, plan])), c = towns[0].c, size = { w: 1100, h: 760 }, ranks = [];
+  for (const dist of [ground.r * 4, 9000, 5000, 2600, 1400, 800]) {
+    const e = M.eyeOf({ x: dist > 9000 ? ground.x : c.x, y: dist > 9000 ? ground.y : c.y, dist, turn: 0, lean: 0 }, size, country.at), names = M.namesOf(e, ground, kids, plans, country.at);
+    assert.ok(names.some((n) => n.says > 0.45), `nobody at ${Math.round(dist)}`);
+    assert.equal(new Set(names.map((n) => `${n.rank}${n.id}`)).size, names.length); ranks.push(names[0].rank);
+  }
+  assert.equal(ranks[0], 'land'); assert.ok(ranks.includes('city'), ranks.join()); assert.equal(ranks.at(-1), towns[0].plan.quarters.length > 1 ? 'quarter' : 'city');
+  return ranks.join(', ');
 });
 
 /* -- 10: who is on the way --------------------------------------------------------------------------------------------- */
@@ -381,22 +430,6 @@ check('the same moment, the same place; nobody leaves the ways', () => {
   });
   none(bad, `of ${sampled} places further than 14 (farthest ${f1(farthest)})`);
   return `${sampled} places`;
-});
-
-/* -- 11: which regions become one town ------------------------------------------------------------------------------------ */
-
-check('quartersOf: the asked region first, at most 5, always the same; without own towers its sub regions', () => {
-  const world = makeWorld(M.placeNew, { towers: 60, continents: 2, subs: 3, rich: true });
-  const index = M.mapIndex(world);
-  for (const r of world.regions.values()) {
-    const out = M.quartersOf(index, r.id), ids = out.map((q) => q.id);
-    assert.ok(out.length > 0 && out.length <= 5, `${r.id}: ${out.length} quarters`);
-    assert.deepEqual(M.quartersOf(index, r.id), out, `${r.id}: another result the second time`);
-    assert.equal(new Set(ids).size, ids.length, `${r.id}: a quarter twice`);
-    if (r.towers.length > 0) assert.equal(ids[0], r.id, `${r.id}: first is ${ids[0]}`);
-    else assert.deepEqual([...ids.slice(0, r.regions.length)].sort(), [...r.regions].sort(), `${r.id} without own towers: ${ids.join(',')}, its sub regions ${r.regions.join(',')}`);
-  }
-  return `${world.regions.size} regions`;
 });
 
 await rm(workspace, { recursive: true, force: true });

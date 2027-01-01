@@ -1,5 +1,7 @@
 {
-  "label": "{region} i sąsiedzi jako miasto.",
+  "label": "{world} jako miasta.",
+  "towns": "Jako miasta",
+  "hall": "Co jest na dziś? ({count})",
   "open": "Zobacz jako miasto",
   "back": "Wróć do mapy",
   "show": "Pokaż",

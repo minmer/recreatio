@@ -1,6 +1,7 @@
 # Orbis as a town: how it is built
 
-The order is [ORBIS-TOWN.md](ORBIS-TOWN.md). Step 1: one region and its neighbours, behind the switch "Orbis as a town" in "Being tried out".
+The order is [ORBIS-TOWN.md](ORBIS-TOWN.md). Built: steps 1 and 2, the whole world as land with towns, behind the switch "Orbis as a town" in "Being tried out".
+With the switch on, the map offers "Towns" beside 3D and Flat; a region still has "As a town", which goes straight there.
 Everything is computed for the view; nothing is stored and no data is changed. The code lies in `frontend/src/app/orbis/ui/town/`.
 
 ## What comes from the earlier world
@@ -42,18 +43,54 @@ The earlier world stays as it is. Nothing is imported from `cogita/worldmap`, ex
 | wider or paved ways through learning | the order forbids it |
 | ownership colours and the orange border on the ground | the houses say it |
 
+## What is a city
+
+Every world says for itself at which depth of its regions a region is drawn as one city: `cityLevel`, 1 to 9 ([FORMAT.md](FORMAT.md); also on the author's page of the world).
+
+- What lies inside such a region are its quarters. What lies above it is land with a name.
+- A region that ends earlier is a city where it ends. Towers that lie directly above the level are a city of their own.
+- A world that says nothing gets the first depth at which no city has more than 300 houses. If the chosen depth would make a city of more than 600, the next deeper one that fits is taken; the deepest depth is always allowed.
+- Every land has one city near its middle as its seat, and so has the whole world. The main market of a seat is larger.
+- Places come from the map, drawn together by one factor. Cities that would touch are pushed apart.
+- Roads run only between cities whose towers need each other; a far need goes through the cities between.
+
+## What one sees from where
+
+| Distance | Picture | Names |
+|---|---|---|
+| the world | land, sea, rivers, woods as colour; fewer and larger roofs | lands, each with how much is won |
+| a land | towns as groups of roofs, roads, single trees | cities, with how much is won and a sign when something is to be repeated |
+| a city | every house with its plain shape, lanes, markets | quarters |
+| a quarter | real houses with windows, scaffolds, stalls, residents | quarters, then houses |
+
+From far away, towers that are not built yet are shown as pale straw roofs, so that a town looks as large as it is. They go as one comes near, and the meadow or the building land stays. The bar at the name says what is really won.
+
+The town hall stands in the seat of the whole world. It says "What is due today?" and opens the repetition.
+
 ## How it is made
 
 | File | Task |
 |---|---|
-| `quarters.ts` | which regions become one town: the one asked for and up to four neighbours |
+| `cities.ts` | which regions are a city, where they lie, the roads between them |
+| `country.ts` | the land as a function of the place: coast, ridges, rivers, woods; its pieces by distance |
+| `cover.ts` | what is painted on the ground: ways, paving, yards, shadows |
 | `plan.ts` | quarters, markets, lanes, plots, which tower stands where |
+| `planner.ts`, `plan.worker.ts`, `spawn.ts` | planning cities beside the page, the nearest first; on the page itself where workers are not allowed |
+| `facts.ts`, `names.ts` | what the town needs to know of a tower; which names are shown |
 | `houses.ts` | kind, look and state of a house; `pretend` shows 0, 30, 70, 100 percent for trying out |
-| `land.ts` | ridges, coast, brook, woods; what is painted on the ground (ways, paving, yards, shadows) |
 | `life.ts` | the net of lanes and who is where at a given moment |
 | `camera.ts` | the eye |
-| `gl/` | the picture: houses from a kit, shaders, three.js |
+| `gl/world3.ts` | the picture; puts together `ground3` (pieces of land), `many3` (roofs, trees), `people3` (residents, carts), `build` (the kit of houses), `shaders` |
 | `TownView.tsx` | hands, names, signs, the light that leads to the needs of a chosen house |
+
+Measured with an invented world of 16,003 towers in 152 cities:
+
+| | First picture | Complete | Pictures per second | Memory |
+|---|---|---|---|---|
+| computer | 2.1 s | 2.7 s | 60 | 257 MB |
+| window of a phone's size, processor slowed four times | 3.8 s | 5.5 s | 48 to 60 | 141 MB |
+
+No real phone has been measured.
 
 Rules of movement: gliding is W1, the scaffold that comes down is W6. Residents who walk have no rule of their own in COGITA.md yet; the order for the town asks for them.
 
@@ -91,6 +128,7 @@ Every question group is one window, seen from the front and from behind: bright 
 ## What holds and what does not yet
 
 - The same input gives the same town on every device. New towers go into gardens (`addTowers`) and nobody moves. As nothing is stored, the view lays the town anew each time: this becomes a promise only when places are stored (step 3). A suburb for a quarter whose gardens are full comes with it.
+- In a very large world seen whole, a town is only a few points; the names and bars carry that view.
 - Sets of towers are not drawn as yards yet.
 
 Checks: `node scripts/app-orbis-town-check.mjs`; to look, walk and measure: `node scripts/orbis-town-look.mjs`.

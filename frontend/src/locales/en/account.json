@@ -267,7 +267,7 @@
     },
     "orbis-town": {
       "title": "Orbis as a town",
-      "says": "A region and its neighbours as a town: every tower a house. In a region on the map: \"As a town\"."
+      "says": "The world as towns: every tower is a house, every region a city or a quarter. On the map: menu, \"As towns\"."
     },
     "recovery": {
       "title": "Helpers for a forgotten password",

@@ -1,6 +1,7 @@
 /**
- * ORBIS TOWN — THE VIEW: a region and its neighbours as a town one can move in (trial `orbis-town`; documentation/orbis/TOWN.md). The same handle as the two
- * maps, so that search, tools and panels work as before: a house is a tower, a market is a region. Everything is computed here and now; nothing is kept.
+ * ORBIS TOWN — THE VIEW: the whole world as towns one can move in (trial `orbis-town`; documentation/orbis/TOWN.md). The same handle as the two maps, so that
+ * search, tools and panels work as before: a house is a tower, a market is a region, a city is the region at the depth the world says. Everything is computed
+ * here and now; nothing is kept.
  *
  * Move: drag, arrows. Nearer and further: wheel, pinch, + and −, a second tap. Turn and tilt: right button, two fingers, Q and E, Page up and down.
  * Glide: rule W1. A scaffold comes down when a house is won: rule W6. People walk only with full motion, and only where one could see them.
@@ -15,48 +16,63 @@ import { motionLevel } from '../../../ui/motion';
 import type { Words } from '../../content/content';
 import type { RegionId, TowerId } from '../../core/types';
 import type { PartView } from '../../run/chosen';
-import type { TowerLook } from '../../run/session';
-import { coloursOf, fontOf, halo, pill, sign } from '../map/draw';
+import type { RegionLook, TowerLook } from '../../run/session';
+import type { Cam } from '../map/camera';
+import { careRow, coloursOf, fontOf, halo, pill, sign } from '../map/draw';
+import { careOf, shorten, type Font } from '../map/frame';
 import type { MapHandle, Thing } from '../map/MapCanvas';
 import type { MapIndex } from '../map/model';
 import { orbisPalette } from '../map/palette';
 import { clampCam, eyeOf, farthest, glideAt, groundAt, project, type Eye, type Size, type TownCam } from './camera';
-import { makeTown, type Standing, type TownPicture } from './gl/town3';
-import { lookOf, pretend, stateOf, type HouseState, type Stage } from './houses';
-import { heightAt } from './land';
+import { levelOf, townWorldOf } from './cities';
+import { countryOf } from './country';
+import { moved as movedTo } from './cover';
+import { makeWorldPicture, type Standing, type WorldPicture } from './gl/world3';
+import { lookOf, pretend, stateOf, type HouseState, type Look, type Stage } from './houses';
 import { Net, standAt, walksOf, type Walk } from './life';
-import { layTown, marketHas, plotCorners } from './plan';
-import { factsOf, quartersOf } from './quarters';
+import { bigOf, kidsOf, namesOf, openAt, type Name } from './names';
+import { marketHas, plotCorners, type TownPlan } from './plan';
+import { Planner } from './planner';
+import { factsOf } from './facts';
 
 export interface TownProps {
-  readonly region: RegionId;
+  /** Where one starts: at a thing, or where the other map was left. */
+  readonly start: { readonly cam?: Cam | undefined; readonly thing?: Thing | undefined };
   readonly index: MapIndex;
   readonly revision: number;
   readonly look: (id: TowerId) => TowerLook;
   readonly free: (id: TowerId) => number | null;
   readonly group: (id: string) => number | null;
-  /** These are looked at now. */
-  readonly sight: (ids: readonly TowerId[]) => void;
+  readonly region: (id: RegionId) => RegionLook;
   readonly part: PartView | null;
   readonly words: (w: Words | undefined) => string;
+  readonly short: (n: number) => string;
   readonly light: MapLight;
   readonly selected: Thing | null;
   /** What the chosen tower needs on the way that fits best, and what of it is missing. */
   readonly needs: readonly TowerId[];
   readonly inset: { readonly right: number; readonly bottom: number };
+  /** So many towers wait to be repeated: the town hall says it, and opens it. */
+  readonly due: number;
+  readonly onDue: () => void;
   readonly onSelect: (thing: Thing | null) => void;
-  /** Back to the map; with a thing that does not lie in this town. */
-  readonly onLeave: (to: Thing | null) => void;
+  /** The eye has come to rest: the same place on the other maps, and the towers one sees. */
+  readonly onRest: (cam: Cam, inSight: readonly TowerId[]) => void;
+  /** Back to the map. */
+  readonly onLeave: () => void;
   readonly onLost: () => void;
   readonly spoken: (thing: Thing) => string;
   readonly children?: ReactNode;
 }
 
-const TOUCH = 6, WALKS_TO = 950, NAMES_TO = 330;
+const TOUCH = 6, WALKS_TO = 950, NAMES_TO = 330, SIGNS_TO = 2400;
 const SHARES = [null, 0, 0.3, 0.7, 1] as const;
 const EVENING = 19.4;
 /* How each house stood when it was seen last, for as long as the app is open: so one sees what has been won meanwhile. */
 const seen = new Map<TowerId, Stage>();
+
+/** A city whose plan is there. */
+interface Town { readonly plan: TownPlan; readonly ids: readonly TowerId[]; readonly looks: ReadonlyMap<TowerId, Look>; states: ReadonlyMap<TowerId, HouseState>; net: Net | null }
 
 const stageWord = (s: Stage, t: T): string =>
   t(s === 'meadow' ? 'orbisTown.stage.meadow' : s === 'land' ? 'orbisTown.stage.land' : s === 'begun' ? 'orbisTown.stage.begun' : s === 'won' ? 'orbisTown.stage.won' : s === 'quiet' ? 'orbisTown.stage.quiet' : 'orbisTown.stage.shut');
@@ -64,75 +80,94 @@ const stageWord = (s: Stage, t: T): string =>
 export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props, ref) {
   const t = useT();
   const host = useRef<HTMLDivElement | null>(null), ground = useRef<HTMLCanvasElement | null>(null), over = useRef<HTMLCanvasElement | null>(null);
-  const picture = useRef<TownPicture | null>(null), cam = useRef<TownCam | null>(null), eye = useRef<Eye | null>(null), walks = useRef<readonly Walk[]>([]);
+  const picture = useRef<WorldPicture | null>(null), cam = useRef<TownCam | null>(null), eye = useRef<Eye | null>(null), walks = useRef<{ readonly city: number; readonly list: readonly Walk[] }>({ city: -1, list: [] });
   const [size, setSize] = useState<Size>({ w: 0, h: 0 });
   const [share, setShare] = useState<number | null>(null);
   const [evening, setEvening] = useState(false);
   const [turned, setTurned] = useState(false);
+  const [inSight, setInSight] = useState<readonly Thing[]>([]);
   const live = useRef(props); live.current = props;
   const sizeRef = useRef(size); sizeRef.current = size;
+  const shareRef = useRef(share); shareRef.current = share;
   const phone = useMemo(() => typeof window !== 'undefined' && (window.innerWidth < 700 || window.matchMedia?.('(pointer: coarse)').matches === true), []);
   const sharpest = Math.min(phone ? 1.5 : 2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
   const pace = useRef({ dpr: sharpest, slow: 0 });
-  const wanted = useRef(0), flight = useRef<{ from: TownCam; to: TownCam; at: number; ms: number } | null>(null), people = useRef(0);
+  const wanted = useRef(0), flight = useRef<{ from: TownCam; to: TownCam; at: number; ms: number } | null>(null), people = useRef(0), resting = useRef(0);
 
-  const { index, region } = props;
-  const town = useMemo(() => {
-    const quarters = quartersOf(index, region), plan = layTown(quarters), towers = quarters.flatMap((q) => q.towers), most = Math.max(1, ...plan.plots.map((p) => p.far));
-    const far = (id: TowerId): number => plan.plots[plan.at.get(id)!]!.far;
-    const list = towers.filter((o) => plan.at.has(o.id));
-    return { quarters, plan, net: new Net(plan), list, heights: new Map(towers.map((o) => [o.id, o.height])), needs: new Map(towers.map((o) => [o.id, o.needs])), looks: new Map(list.map((o) => [o.id, lookOf(factsOf(index, o.id, far(o.id) / most))])), far };
-  }, [index, region]);
-
-  const states = useMemo<ReadonlyMap<TowerId, HouseState>>(() => {
-    if (share !== null) return pretend(town.list.map((o) => ({ id: o.id, needs: o.needs, groups: index.world.towers.get(o.id)!.groups.length, far: town.far(o.id), of: index.world.towers.get(o.id)!.region })), share);
-    return new Map(town.list.map((o) => { const there = props.part === null || props.part.there(o.id); return [o.id, stateOf(props.look(o.id), there && props.free(o.id) !== null, index.world.towers.get(o.id)!.groups.map((g) => props.group(g)))]; }));
-  }, [town, share, props.revision, props.part, index]);
-  const statesRef = useRef(states); statesRef.current = states;
-  useEffect(() => { live.current.sight(town.list.map((o) => o.id)); }, [town]);
+  const { index } = props;
+  const land = useMemo(() => { const world = townWorldOf(index, levelOf(index.world)); return { world, country: countryOf(world), kids: kidsOf(world) }; }, [index]);
+  const towns = useRef(new Map<number, Town>()), plans = useRef(new Map<number, TownPlan>()), planner = useRef<Planner | null>(null);
+  /* Cities whose houses have to be looked at again; where one wants to go as soon as its city is there. */
+  const stale = useRef(new Set<number>()), goal = useRef<Thing | null>(null), labels = useRef<{ x: number; y: number; w: number; h: number; thing: Thing | 'due' }[]>([]);
 
   const [hour, setHour] = useState(() => hourOf(new Date()));
   useEffect(() => { const timer = window.setInterval(() => setHour(hourOf(new Date())), 5 * 60_000); return () => window.clearInterval(timer); }, []);
   const light: MapLight = evening ? 'day' : props.light, clockHour = evening ? EVENING : hour;
   const colours = useMemo(() => coloursOf(orbisPalette(props.light === 'dark' ? 'dark' : 'light', 13)), [props.light]);
 
-  const heightOf = (x: number, y: number): number => { const l = picture.current?.land(); return l == null ? 0 : Math.max(0, heightAt(l, x, y)); };
+  const heightOf = useCallback((x: number, y: number): number => Math.max(0, land.country.at(x, y)), [land]);
   const measured = useRef(new Map<string, number>());
+  const cityOf = useCallback((id: TowerId): number => { const r = index.world.towers.get(id)?.region; return r === undefined ? -1 : land.world.cityOf.get(r) ?? -1; }, [index, land]);
+  const plotOf = useCallback((id: TowerId) => { const town = towns.current.get(cityOf(id)), i = town?.plan.at.get(id); return town === undefined || i === undefined ? null : { town, p: town.plan.plots[i]! }; }, [cityOf]);
+  const stateAt = (id: TowerId): HouseState | undefined => towns.current.get(cityOf(id))?.states.get(id);
+
+  /** How the houses of one city stand, as far as one can know it now. */
+  const standing = useCallback((n: number): void => {
+    const pic = picture.current, p = live.current, c = land.world.cities[n]!, town = towns.current.get(n), { world } = index; if (pic === null) return;
+    if (town === undefined) {
+      let won = 0; if (shareRef.current !== null) won = Math.round(c.houses * shareRef.current * (shareRef.current >= 1 ? 1 : 0.8)); else for (const q of c.quarters) for (const o of q.towers) if (p.look(o.id).level >= 1) won += 1;
+      pic.rough(n, c.houses, won); return;
+    }
+    const s = shareRef.current, { plan } = town;
+    town.states = s !== null ? pretend(town.ids.map((id) => ({ id, needs: c.quarters[plan.plots[plan.at.get(id)!]!.quarter]!.towers.find((o) => o.id === id)!.needs, groups: world.towers.get(id)!.groups.length, far: plan.plots[plan.at.get(id)!]!.far, of: world.towers.get(id)!.region })), s)
+      : new Map(town.ids.map((id) => { const there = p.part === null || p.part.there(id); return [id, stateOf(p.look(id), there && p.free(id) !== null, world.towers.get(id)!.groups.map((g) => p.group(g)))]; }));
+    const list: Standing[] = town.ids.map((id) => ({ plot: plan.at.get(id)!, id, look: town.looks.get(id)!, state: town.states.get(id)! })), done = new Set<TowerId>();
+    for (const h of list) { const had = seen.get(h.id); if (had !== undefined && had !== 'won' && had !== 'quiet' && had !== 'shut' && h.state.stage === 'won' && motionLevel() === 'full') done.add(h.id); seen.set(h.id, h.state.stage); }
+    pic.stand(n, list, done);
+    if (walks.current.city === n) walks.current = { city: -1, list: [] };
+  }, [land, index]);
+  const allStale = useCallback((): void => { for (const c of land.world.cities) stale.current.add(c.n); }, [land]);
 
   /* -- Drawing ------------------------------------------------------------------------------------------------------------ */
   const paint = (now: number): void => {
     wanted.current = 0;
-    const at = over.current, view = sizeRef.current, pic = picture.current, p = live.current;
+    const at = over.current, view = sizeRef.current, pic = picture.current, p = live.current, { world, kids } = land;
     if (at === null || pic === null || cam.current === null || view.w === 0) return;
     if (flight.current !== null) {
       const f = flight.current, k = Math.min(1, (now - f.at) / f.ms);
-      cam.current = glideAt(f.from, f.to, k); if (k >= 1) flight.current = null;
+      cam.current = glideAt(f.from, f.to, k); if (k >= 1) { flight.current = null; rested(); }
     }
-    const begun = performance.now(), { plan } = town, c = cam.current, e = eyeOf(c, view, heightOf);
+    const begun = performance.now(), c = cam.current, e = eyeOf(c, view, heightOf);
     eye.current = e;
-    const alive = motionLevel() === 'full', shown = c.dist < WALKS_TO ? walks.current : [], clock = alive ? Date.now() / 1000 % 86400 : 0;
-    const falling = pic.draw(e, alive ? clock % 1000 : 0, shown.map((w) => standAt(w, clock)).map((s) => (alive ? s : { ...s, gone: -1 })), now);
+    /* Which cities are near: their houses are looked at first, and they are planned first. */
+    const near = world.cities.map((o) => ({ n: o.n, off: Math.hypot(o.x - e.ex, o.y - e.ey, e.ez) - o.r, big: bigOf(e, o.x, o.y, o.r) })).sort((a, b) => a.off - b.off);
+    for (const { n } of near) { if (!stale.current.has(n)) continue; stale.current.delete(n); standing(n); if (performance.now() - begun > 5) break; }
+    planner.current?.ask(near.filter((o) => o.big > 40 && !plans.current.has(o.n)).map((o) => o.n));
+    const alive = motionLevel() === 'full', shown = c.dist < WALKS_TO ? walks.current.list : [], clock = alive ? Date.now() / 1000 % 86400 : 0;
+    const more = pic.draw(e, alive ? clock % 1000 : 0, shown.map((w) => standAt(w, clock)).map((s) => (alive ? s : { ...s, gone: -1 })), now);
 
     const ctx = at.getContext('2d'); if (ctx === null) return;
     ctx.setTransform(at.width / view.w, 0, 0, at.height / view.h, 0, 0); ctx.clearRect(0, 0, view.w, view.h); ctx.textBaseline = 'middle';
-    const spot = (id: TowerId, high: number): { x: number; y: number; far: number } | null => { const i = plan.at.get(id); if (i === undefined) return null; const q = plan.plots[i]!; return project(e, q.x, q.y, heightOf(q.x, q.y) + high); };
+    const spot = (id: TowerId, high: number): { x: number; y: number; far: number } | null => { const q = plotOf(id); if (q !== null) return project(e, q.p.x, q.p.y, heightOf(q.p.x, q.p.y) + high); const o = world.cities[cityOf(id)]; return o === undefined ? null : project(e, o.x, o.y, heightOf(o.x, o.y) + 20); };
     const taken: { x: number; y: number; w: number; h: number }[] = [{ x: view.w - p.inset.right - 60, y: 0, w: 60, h: 232 }, { x: 0, y: 0, w: Math.min(430, view.w), h: 56 }];
     const room = (x: number, y: number, w: number, h: number): boolean => { const b = { x: x - w / 2, y: y - h / 2, w, h }; if (b.x < 4 || b.y < 4 || b.x + w > view.w - 4 || b.y + h > view.h - 4 || taken.some((o) => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h)) return false; taken.push(b); return true; };
-    const wide = (text: string, font: 'tower' | 'region'): number => { const k = `${font}|${text}`; let w = measured.current.get(k); if (w === undefined) { ctx.font = fontOf(font); w = ctx.measureText(text).width; measured.current.set(k, w); } return w; };
+    const wide = (text: string, font: Font): number => { const k = `${font}|${text}`; let w = measured.current.get(k); if (w === undefined) { ctx.font = fontOf(font); w = ctx.measureText(text).width; if (measured.current.size > 4000) measured.current.clear(); measured.current.set(k, w); } return w; };
+    labels.current = [];
 
     /* The needs of the one chosen house: lights that lead to it. */
-    const chosen = p.selected?.kind === 'tower' && plan.at.has(p.selected.id) ? p.selected.id : null;
+    const chosen = p.selected?.kind === 'tower' && plotOf(p.selected.id) !== null ? p.selected.id : null;
     const ring = (id: TowerId, colour: string, thick: number): void => {
-      const q = plan.plots[plan.at.get(id)!]!, points = plotCorners(q).flatMap(([x, y], i, all) => { const [u, v] = all[(i + 1) % 4]!; return [0, 0.5].map((k) => project(e, x + (u - x) * k, y + (v - y) * k, heightOf(x + (u - x) * k, y + (v - y) * k) + 0.6)); });
+      const q = plotOf(id)?.p; if (q === undefined) return;
+      const points = plotCorners(q).flatMap(([x, y], i, all) => { const [u, v] = all[(i + 1) % 4]!; return [0, 0.5].map((k) => project(e, x + (u - x) * k, y + (v - y) * k, heightOf(x + (u - x) * k, y + (v - y) * k) + 0.6)); });
       if (points.some((o) => o === null)) return;
       ctx.beginPath(); points.forEach((o, i) => (i === 0 ? ctx.moveTo(o!.x, o!.y) : ctx.lineTo(o!.x, o!.y))); ctx.closePath();
       ctx.strokeStyle = colour; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.3; ctx.lineWidth = thick * 3; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = thick; ctx.stroke();
     };
-    if (chosen !== null) {
+    if (chosen !== null && c.dist < SIGNS_TO) {
       for (const n of p.needs) {
-        if (!plan.at.has(n)) continue;
+        if (cityOf(n) < 0) continue;
         const a = spot(n, pic.high(n) * 0.7), b = spot(chosen, pic.high(chosen) * 0.7 + 3); if (a === null || b === null) continue;
-        const st = statesRef.current.get(n)?.stage, good = st === 'won' || st === 'quiet', colour = good ? '#ffd873' : '#ff9d4d', mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - Math.hypot(a.x - b.x, a.y - b.y) * 0.24 - 16;
+        const st = stateAt(n)?.stage, good = st === 'won' || st === 'quiet', colour = good ? '#ffd873' : '#ff9d4d', mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - Math.hypot(a.x - b.x, a.y - b.y) * 0.24 - 16;
         ring(n, colour, 2);
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, b.x, b.y); ctx.strokeStyle = colour; ctx.lineCap = 'round'; ctx.setLineDash(good ? [] : [7, 8]);
         ctx.globalAlpha = 0.28; ctx.lineWidth = 9; ctx.stroke(); ctx.globalAlpha = 0.95; ctx.lineWidth = 2.5; ctx.stroke(); ctx.globalAlpha = 1; ctx.setLineDash([]);
@@ -141,27 +176,47 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
       ring(chosen, '#ffffff', 3);
       const o = spot(chosen, pic.high(chosen) + 9); if (o !== null) { const name = p.words(index.world.towers.get(chosen)?.title), w = wide(name, 'tower'); room(o.x, o.y, w + 20, 26); pill(ctx, o.x - w / 2 - 10, o.y - 13, w + 20, 26, colours); ctx.textAlign = 'center'; ctx.font = fontOf('tower'); halo(ctx, name, o.x, o.y, colours.ink, colours); }
     }
-    /* The markets carry the names of their quarters. */
-    plan.quarters.forEach((q) => {
-      const o = project(e, q.market.x, q.market.y, heightOf(q.market.x, q.market.y) + 24); if (o === null) return;
-      const name = p.words(index.world.regions.get(q.id)?.title), w = wide(name, 'region');
-      for (const dy of [0, -22, 22]) if (room(o.x, o.y + dy, w + 18, 26)) { pill(ctx, o.x - w / 2 - 9, o.y + dy - 13, w + 18, 26, colours); ctx.textAlign = 'center'; ctx.font = fontOf('region'); halo(ctx, name, o.x, o.y + dy, colours.ink, colours); break; }
-    });
-    const near = town.list.map((h) => ({ id: h.id, o: spot(h.id, pic.high(h.id) + (statesRef.current.get(h.id)?.stage === 'land' ? 3 : 7)), s: statesRef.current.get(h.id)! })).filter((h) => h.o !== null && h.o.x > 0 && h.o.y > 0 && h.o.x < view.w && h.o.y < view.h).sort((a, b) => a.o!.far - b.o!.far);
+    /* Lands, cities and quarters by name, and how much is known there. */
+    const said: Name[] = [];
+    for (const o of namesOf(e, world, kids, plans.current, heightOf)) {
+      if (o.says < 0.3) continue;
+      const look = p.region(o.id), grey = p.part?.empty(o.id) === true, font: Font = o.rank === 'land' ? 'continent' : 'region', high = o.rank === 'quarter' ? 26 : 34, name = shorten(p.words(index.world.regions.get(o.id)?.title), phone ? 170 : 260, (s) => wide(s, font)), w = wide(name, font) + 20;
+      const care = grey || o.rank === 'quarter' || share !== null ? null : careOf(look); let done = false;
+      for (const dy of o.rank === 'land' ? [0, -30, 30] : [0, -24, 24]) {
+        const y = o.y + dy; if (!room(o.x, y + (care === null ? 0 : 10), w, high + (care === null ? 0 : 20))) continue;
+        ctx.globalAlpha = Math.min(1, o.says * 1.6); const is = p.selected?.kind === 'region' && p.selected.id === o.id;
+        ctx.beginPath(); ctx.roundRect(o.x - w / 2, y - high / 2, w, high, o.rank === 'quarter' ? 13 : 11); ctx.fillStyle = colours.halo; ctx.fill(); if (is) { ctx.strokeStyle = colours.ink; ctx.lineWidth = 2; ctx.stroke(); }
+        ctx.textAlign = 'center'; ctx.font = fontOf(font); ctx.fillStyle = colours.ink; ctx.fillText(name, o.x, y - (o.rank === 'quarter' ? 0 : 4));
+        if (o.rank !== 'quarter' && !grey) {
+          const part = share ?? (look.towers === 0 ? 0 : look.won / look.towers), l = Math.min(96, w - 24), y1 = y + high / 2 - 8;
+          ctx.lineCap = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = colours.ink; ctx.globalAlpha *= 0.2; ctx.beginPath(); ctx.moveTo(o.x - l / 2, y1); ctx.lineTo(o.x + l / 2, y1); ctx.stroke(); ctx.globalAlpha = Math.min(1, o.says * 1.6);
+          if (part > 0) { ctx.strokeStyle = '#e0a021'; ctx.beginPath(); ctx.moveTo(o.x - l / 2, y1); ctx.lineTo(o.x - l / 2 + l * Math.max(0.02, part), y1); ctx.stroke(); }
+        }
+        if (care !== null) careRow(ctx, o.x, y + high / 2 + 11, care, colours, (s) => wide(s, 'count'), p.short);
+        labels.current.push({ x: o.x - w / 2, y: y - high / 2, w, h: high + (care === null ? 0 : 22), thing: { kind: 'region', id: o.id } }); ctx.globalAlpha = 1; done = true; break;
+      }
+      if (done) said.push(o);
+    }
+    /* The town hall of the whole world asks what is due today. */
+    const seat = world.cities[world.seat], hall = seat === undefined ? undefined : plans.current.get(seat.n)?.quarters[seat.main]?.market;
+    if (hall !== undefined && p.due > 0 && c.dist < 1600) { const o = project(e, hall.x, hall.y, heightOf(hall.x, hall.y) + 58), text = t('orbisTown.hall', { count: p.due }), w = wide(text, 'tower') + 22; if (o !== null && room(o.x, o.y, w, 26)) { pill(ctx, o.x - w / 2, o.y - 13, w, 26, colours); ctx.textAlign = 'center'; ctx.font = fontOf('tower'); ctx.fillStyle = colours.ink; ctx.fillText(text, o.x, o.y); labels.current.push({ x: o.x - w / 2, y: o.y - 13, w, h: 26, thing: 'due' }); } }
+    const here = c.dist < SIGNS_TO ? near.filter((o) => o.off < SIGNS_TO).flatMap((o) => { const town = towns.current.get(o.n); return town === undefined ? [] : town.ids.map((id) => ({ id, s: town.states.get(id)! })); }).filter((h) => h.s !== undefined).map((h) => ({ ...h, o: spot(h.id, pic.high(h.id) + (h.s.stage === 'land' ? 3 : 7)) })).filter((h) => h.o !== null && h.o.x > 0 && h.o.y > 0 && h.o.x < view.w && h.o.y < view.h && h.o.far < SIGNS_TO).sort((a, b) => a.o!.far - b.o!.far) : [];
+    inView.current = { houses: here.slice(0, 120).map((h) => h.id), regions: said.map((o) => o.id) };
     /* What asks for somebody, by shape and not only by colour. */
-    for (const { id, o, s } of near) {
+    for (const { id, o, s } of here) {
       if (id === chosen || s.stage === 'won' || s.stage === 'meadow' || s.stage === 'begun') continue;
-      const r = Math.max(4, Math.min(8, 3400 / o!.far)); if (!room(o!.x, o!.y, r * 2, r * 2)) continue;
+      const r = Math.min(8, 3400 / o!.far); if (r < 2.6 || !room(o!.x, o!.y, r * 2, r * 2)) continue;
       if (s.stage === 'land') { ctx.beginPath(); ctx.moveTo(o!.x, o!.y - r * 1.25); ctx.lineTo(o!.x + r * 1.1, o!.y); ctx.lineTo(o!.x, o!.y + r * 1.25); ctx.lineTo(o!.x - r * 1.1, o!.y); ctx.closePath(); ctx.fillStyle = '#ffc23a'; ctx.strokeStyle = '#4a3212'; ctx.lineWidth = 1.5; ctx.fill(); ctx.stroke(); }
       else sign(ctx, s.stage === 'shut' ? 'fallen' : p.look(id).care === 2 && share === null ? 'warn' : 'due', o!.x, o!.y, r, colours);
     }
-    if (c.dist < NAMES_TO) for (const { id, o } of near.filter((h) => h.o!.far < c.dist * 1.25).slice(0, 14)) { if (id === chosen || (chosen !== null && p.needs.includes(id))) continue; const name = p.words(index.world.towers.get(id)?.title), w = wide(name, 'tower'); if (w < 260 && room(o!.x, o!.y - 12, w + 8, 20)) { ctx.textAlign = 'center'; ctx.font = fontOf('tower'); halo(ctx, name, o!.x, o!.y - 12, colours.ink, colours); } }
+    if (c.dist < NAMES_TO) for (const { id, o } of here.filter((h) => h.o!.far < c.dist * 1.25).slice(0, 14)) { if (id === chosen || (chosen !== null && p.needs.includes(id))) continue; const name = p.words(index.world.towers.get(id)?.title), w = wide(name, 'tower'); if (w < 260 && room(o!.x, o!.y - 12, w + 8, 20)) { ctx.textAlign = 'center'; ctx.font = fontOf('tower'); halo(ctx, name, o!.x, o!.y - 12, colours.ink, colours); } }
 
     const counts = pic.counts();
-    Object.assign(at.dataset, { ms: (performance.now() - begun).toFixed(1), calls: String(counts.calls), triangles: String(counts.triangles), dpr: String(pace.current.dpr), houses: String(town.list.length), walks: String(shown.length), dist: String(Math.round(c.dist)) });
+    Object.assign(at.dataset, { ms: (performance.now() - begun).toFixed(1), calls: String(counts.calls), triangles: String(counts.triangles), pieces: String(counts.pieces), trees: String(counts.trees), built: String(counts.houses), dpr: String(pace.current.dpr), houses: String(index.ids.length), cities: String(world.cities.length), planned: String(plans.current.size), walks: String(shown.length), names: String(said.length), dist: String(Math.round(c.dist)), waits: more.waits || stale.current.size > 0 ? '1' : '' });
     people.current = shown.length;
-    if (flight.current !== null || falling) again();
+    if (flight.current !== null || more.moving || more.waits || stale.current.size > 0) again();
   };
+  const inView = useRef<{ readonly houses: readonly TowerId[]; readonly regions: readonly RegionId[] }>({ houses: [], regions: [] });
   const paintRef = useRef(paint); paintRef.current = paint;
   /** Several slow pictures in a row: coarser from now on. */
   const again = useCallback((): void => {
@@ -185,26 +240,58 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     return () => window.cancelAnimationFrame(id);
   }, [again, phone]);
 
-  const bounds = useMemo(() => ({ x: town.plan.x, y: town.plan.y, r: town.plan.r }), [town]);
-  const move = useCallback((next: TownCam): void => { flight.current = null; cam.current = clampCam(next, bounds, sizeRef.current); setTurned(Math.abs(Math.sin(cam.current.turn / 2)) > 0.02 || Math.abs(cam.current.lean) > 0.02); draw(); }, [bounds, draw]);
+  const bounds = useMemo(() => ({ x: land.world.x, y: land.world.y, r: land.world.r }), [land]);
+  /* The same place on the other maps and back: each city keeps its place there, what lies between is measured from the nearest one. */
+  const nearest = useCallback((x: number, y: number, on: 'map' | 'town') => { let best = land.world.cities[0]!, least = Infinity; for (const o of land.world.cities) { const r = index.regions.get(o.id)!, d = on === 'map' ? (r.x - x) ** 2 + (r.y - y) ** 2 : (o.x - x) ** 2 + (o.y - y) ** 2; if (d < least) { least = d; best = o; } } const r = index.regions.get(best.id)!; return { c: best, x: r.x, y: r.y }; }, [land, index]);
+  const fromMap = useCallback((m: Cam): TownCam => { const o = nearest(m.x, m.y, 'map'), k = land.world.scale, v = sizeRef.current; return { x: o.c.x + (m.x - o.x) * k, y: o.c.y - (m.y - o.y) * k, dist: (Math.max(1, v.h) / 2 / 0.3093) * (k / m.s), turn: 0, lean: 0 }; }, [land, nearest]);
+  const toMap = useCallback((m: TownCam): Cam => { const o = nearest(m.x, m.y, 'town'), k = land.world.scale; return { x: o.x + (m.x - o.c.x) / k, y: o.y - (m.y - o.c.y) / k, s: (Math.max(1, sizeRef.current.h) / 2 / 0.3093) * (k / m.dist) }; }, [land, nearest]);
+  /** A little after the last movement: what others want to know, and what is worth doing only now. */
+  const rested = useCallback((): void => {
+    window.clearTimeout(resting.current);
+    resting.current = window.setTimeout(() => {
+      const c = cam.current, e = eye.current; if (c === null || e === null) return;
+      live.current.onRest(toMap(c), inView.current.houses);
+      setInSight([...inView.current.regions.map((id) => ({ kind: 'region' as const, id })), ...inView.current.houses.map((id) => ({ kind: 'tower' as const, id }))]);
+      /* Who lives in the city one looks at is on the way. */
+      if (c.dist > WALKS_TO * 1.2) return;
+      let n = -1, least = Infinity; for (const o of land.world.cities) { const d = Math.hypot(o.x - c.x, o.y - c.y) - o.r; if (d < least) { least = d; n = o.n; } }
+      const town = towns.current.get(n); if (town === undefined || walks.current.city === n || town.states.size === 0) return;
+      town.net ??= new Net(town.plan);
+      const needs = new Map(land.world.cities[n]!.quarters.flatMap((q) => q.towers.map((o) => [o.id, o.needs] as const)));
+      walks.current = { city: n, list: walksOf(town.plan, town.net, { homes: new Set(town.ids.filter((id) => town.states.get(id)?.stage === 'won')), needs: (id) => needs.get(id) ?? [], most: phone ? 26 : 72 }) };
+      draw();
+    }, 220);
+  }, [land, toMap, phone, draw]);
+  const move = useCallback((next: TownCam): void => { flight.current = null; goal.current = null; cam.current = clampCam(next, bounds, sizeRef.current); setTurned(Math.abs(Math.sin(cam.current.turn / 2)) > 0.02 || Math.abs(cam.current.lean) > 0.02); draw(); rested(); }, [bounds, draw, rested]);
   const glide = useCallback((next: TownCam): void => {
     const to = clampCam(next, bounds, sizeRef.current), from = cam.current;
-    if (from === null || motionLevel() !== 'full') { move(to); return; }
-    flight.current = { from, to, at: performance.now(), ms: Math.min(900, 700 + Math.abs(Math.log(to.dist / from.dist)) * 120) };
+    if (from === null || motionLevel() !== 'full') { const keep = goal.current; move(to); goal.current = keep; return; }
+    flight.current = { from, to, at: performance.now(), ms: Math.min(1500, 700 + Math.abs(Math.log(to.dist / from.dist)) * 120 + Math.min(500, (Math.hypot(to.x - from.x, to.y - from.y) / Math.max(from.dist, to.dist)) * 90)) };
     setTurned(Math.abs(Math.sin(to.turn / 2)) > 0.02 || Math.abs(to.lean) > 0.02); draw();
   }, [bounds, draw, move]);
   /* What the panel covers is not the middle. */
   const aside = useCallback((c: TownCam): TownCam => { const { inset } = live.current, v = sizeRef.current, per = (c.dist * 0.62) / Math.max(1, v.h), dx = (inset.right / 2) * per, dy = -(inset.bottom / 2) * per * 1.2; return { ...c, x: c.x + Math.cos(c.turn) * dx + Math.sin(c.turn) * dy, y: c.y - Math.sin(c.turn) * dx + Math.cos(c.turn) * dy }; }, []);
   const camFor = useCallback((thing: Thing): TownCam | null => {
-    const c = cam.current, turn = c?.turn ?? 0, lean = c?.lean ?? 0;
-    if (thing.kind === 'region') { const q = town.plan.quarters.find((o) => o.id === thing.id); return q === undefined ? null : aside({ x: q.market.x, y: q.market.y, dist: Math.max(300, q.r * 2.1), turn, lean }); }
-    const i = town.plan.at.get(thing.id); if (i === undefined) return null;
-    const p = town.plan.plots[i]!; return aside({ x: p.x, y: p.y, dist: Math.min(290, Math.max(170, c?.dist ?? 290)), turn, lean: Math.max(lean, 0.28) });
-  }, [town, aside]);
-  const whole = useCallback((): TownCam => aside({ x: bounds.x, y: bounds.y, dist: Math.min(farthest(bounds, sizeRef.current), ((bounds.r + 20) * 2.75) / Math.min(1, (sizeRef.current.w - live.current.inset.right) / Math.max(1, sizeRef.current.h) * 0.95)), turn: 0, lean: 0 }), [bounds, aside]);
+    const c = cam.current, turn = c?.turn ?? 0, lean = c?.lean ?? 0, v = sizeRef.current, narrow = Math.min(1, ((v.w - live.current.inset.right) / Math.max(1, v.h)) * 0.95), round = (x: number, y: number, r: number): TownCam => aside({ x, y, dist: Math.max(300, (r * 2.5) / narrow), turn, lean });
+    goal.current = null;
+    if (thing.kind === 'tower') {
+      const n = cityOf(thing.id); if (n < 0) return null;
+      const q = plotOf(thing.id); if (q !== null) return aside({ x: q.p.x, y: q.p.y, dist: Math.min(290, Math.max(170, c?.dist ?? 290)), turn, lean: Math.max(lean, 0.28) });
+      goal.current = thing; const o = land.world.cities[n]!; return round(o.x, o.y, o.r * 0.6);
+    }
+    const around = land.world.around.find((o) => o.id === thing.id), city = land.world.cities.find((o) => o.id === thing.id);
+    if (city !== undefined && (around === undefined || around.r < city.r * 1.05)) return round(city.x, city.y, city.r * 0.85);
+    if (around !== undefined) return round(around.x, around.y, around.r);
+    /* A part of a city: round its houses. */
+    const under = (id: RegionId): RegionId[] => { const r = index.world.regions.get(id); return r === undefined ? [] : [id, ...r.regions.flatMap(under)]; }, ids = under(thing.id).flatMap((id) => index.world.regions.get(id)!.towers), n = ids.length === 0 ? -1 : cityOf(ids[0]!); if (n < 0) return null;
+    const plan = plans.current.get(n); if (plan === undefined) { goal.current = thing; const o = land.world.cities[n]!; return round(o.x, o.y, o.r); }
+    const q = plan.quarters.find((o) => o.id === thing.id); if (q !== undefined) return round(q.market.x, q.market.y, q.r * 0.9);
+    const spots = ids.map((id) => plan.plots[plan.at.get(id)!]!), x = spots.reduce((a, o) => a + o.x, 0) / spots.length, y = spots.reduce((a, o) => a + o.y, 0) / spots.length; return round(x, y, Math.max(...spots.map((o) => Math.hypot(o.x - x, o.y - y))) + 30);
+  }, [land, index, aside, cityOf, plotOf]);
+  const whole = useCallback((): TownCam => /* What lies near the eye fills more of the picture: one looks a little to the south of the middle. */ aside({ x: bounds.x, y: bounds.y - bounds.r * 0.2, dist: Math.min(farthest(bounds, sizeRef.current), ((bounds.r + 20) * 2.75) / Math.min(1, (sizeRef.current.w - live.current.inset.right) / Math.max(1, sizeRef.current.h) * 0.95)), turn: 0, lean: 0 }), [bounds, aside]);
 
   useImperativeHandle(ref, () => ({
-    go: (thing) => { const to = camFor(thing); if (to === null) live.current.onLeave(thing); else glide(to); },
+    go: (thing) => { const to = camFor(thing); if (to !== null) glide(to); },
     whole: () => glide(whole()),
     zoom: (factor) => { const c = cam.current; if (c !== null) glide({ ...c, dist: c.dist / factor }); },
     focus: () => over.current?.focus({ preventScroll: true })
@@ -215,43 +302,50 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     const at = host.current; if (at === null) return undefined;
     const take = (): void => setSize((had) => (had.w === at.clientWidth && had.h === at.clientHeight ? had : { w: at.clientWidth, h: at.clientHeight }));
     take(); const watch = new ResizeObserver(take); watch.observe(at);
-    return () => { watch.disconnect(); window.cancelAnimationFrame(wanted.current); wanted.current = 0; };
+    return () => { watch.disconnect(); window.cancelAnimationFrame(wanted.current); wanted.current = 0; window.clearTimeout(resting.current); };
   }, []);
   const lightRef = useRef<readonly [MapLight, number]>([light, clockHour]); lightRef.current = [light, clockHour];
+  const camForRef = useRef(camFor); camForRef.current = camFor;
+  const glideRef = useRef(glide); glideRef.current = glide;
   useEffect(() => {
-    const made = ground.current === null ? null : makeTown(ground.current, () => live.current.onLost(), phone);
+    const made = ground.current === null ? null : makeWorldPicture(ground.current, () => live.current.onLost(), phone);
     if (made === null) { live.current.onLost(); return undefined; }
-    picture.current = made;
-    made.light(...lightRef.current);
+    picture.current = made; made.light(...lightRef.current);
     return () => { picture.current = null; made.dispose(); };
   }, [phone]);
-  useEffect(() => { picture.current?.town(town.plan, town.heights); cam.current = null; }, [town, phone]);
   useEffect(() => {
-    const pic = picture.current; if (pic === null) return;
-    const list: Standing[] = town.list.map((h) => ({ plot: town.plan.at.get(h.id)!, id: h.id, look: town.looks.get(h.id)!, state: states.get(h.id)! })), done = new Set<TowerId>();
-    for (const h of list) { const had = seen.get(h.id); if (had !== undefined && had !== 'won' && had !== 'quiet' && had !== 'shut' && h.state.stage === 'won' && motionLevel() === 'full') done.add(h.id); seen.set(h.id, h.state.stage); }
-    pic.stand(list, done);
-    walks.current = walksOf(town.plan, town.net, { homes: new Set(list.filter((h) => h.state.stage === 'won').map((h) => h.id)), needs: (id) => town.needs.get(id) ?? [], most: phone ? 26 : 72 });
-    draw();
-  }, [town, states, phone, draw]);
+    const { world, country } = land;
+    picture.current?.world(country); towns.current.clear(); plans.current.clear(); walks.current = { city: -1, list: [] }; cam.current = null; allStale();
+    const plan = new Planner((n) => world.cities[n]!.quarters, (n, raw) => {
+      if (n < 0) { again(); return; }
+      const c = world.cities[n]!, laid = movedTo(raw, c.x, c.y), most = Math.max(1, ...laid.plots.map((o) => o.far)), ids = c.quarters.flatMap((q) => q.towers.map((o) => o.id)).filter((id) => laid.at.has(id));
+      plans.current.set(n, laid); towns.current.set(n, { plan: laid, ids, looks: new Map(ids.map((id) => [id, lookOf(factsOf(index, id, laid.plots[laid.at.get(id)!]!.far / most))])), states: new Map(), net: null });
+      picture.current?.town(n, laid); stale.current.add(n); again(); if (flight.current === null) rested();
+      const to = goal.current; if (to !== null) { const next = camForRef.current(to); if (goal.current === null && next !== null) glideRef.current(next); }
+    }, phone ? 1 : 2);
+    planner.current = plan;
+    return () => { planner.current = null; plan.end(); };
+  }, [land, index, phone, again, allStale, rested]);
+  useEffect(() => { allStale(); draw(); }, [allStale, draw, share, props.revision, props.part]);
   useEffect(() => { picture.current?.light(light, clockHour); draw(); }, [light, clockHour, draw]);
+  const started = useRef(props.start);
   useEffect(() => {
     const at = over.current; if (at === null || size.w === 0 || size.h === 0) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1); at.width = Math.round(size.w * dpr); at.height = Math.round(size.h * dpr);
     picture.current?.size(size.w, size.h, pace.current.dpr);
-    const thing = live.current.selected;
-    cam.current = cam.current === null ? clampCam((thing?.kind === 'tower' ? camFor(thing) : null) ?? whole(), bounds, size) : clampCam(cam.current, bounds, size);
-    draw();
-  }, [size, bounds, camFor, whole, draw, town]);
-  useEffect(() => { draw(); }, [draw, props.selected, props.needs, props.inset, props.words, colours, states]);
+    const { thing, cam: kept } = started.current;
+    cam.current = clampCam(cam.current ?? (thing === undefined ? null : camFor(thing)) ?? (kept === undefined ? null : fromMap(kept)) ?? whole(), bounds, size);
+    draw(); rested();
+  }, [size, bounds, camFor, fromMap, whole, draw, rested, land]);
+  useEffect(() => { draw(); }, [draw, props.selected, props.needs, props.inset, props.words, props.due, colours]);
   /* A chosen house the panel would cover comes into sight. */
   useEffect(() => {
     const s = props.selected, e = eye.current; if (s?.kind !== 'tower' || e === null || flight.current !== null) return;
-    const i = town.plan.at.get(s.id); if (i === undefined) return;
-    const p = town.plan.plots[i]!, o = project(e, p.x, p.y, heightOf(p.x, p.y) + 10);
+    const q = plotOf(s.id); if (q === null) return;
+    const o = project(e, q.p.x, q.p.y, heightOf(q.p.x, q.p.y) + 10);
     if (o !== null && o.x > 30 && o.x < size.w - props.inset.right - 30 && o.y > 70 && o.y < size.h - props.inset.bottom - 30) return;
     const to = camFor(s); if (to !== null) glide(to);
-  }, [props.selected, props.inset, size, town, camFor, glide]);
+  }, [props.selected, props.inset, size, plotOf, heightOf, camFor, glide]);
 
   /* -- Hands ------------------------------------------------------------------------------------------------------------------ */
   const fingers = useRef(new Map<number, { x: number; y: number }>()), hand = useRef({ moved: false, turning: false, x: 0, y: 0, tapAt: 0, tapX: 0, tapY: 0 });
@@ -267,19 +361,27 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     return () => at.removeEventListener('wheel', wheel);
   }, [move]);
 
-  const pick = (x: number, y: number): Thing | null => {
-    const e = eye.current, pic = picture.current; if (e === null || pic === null) return null;
-    let best: TowerId | null = null, least = Infinity;
-    for (const h of town.list) {
-      const p = town.plan.plots[town.plan.at.get(h.id)!]!, z = heightOf(p.x, p.y), a = project(e, p.x, p.y, z), b = project(e, p.x, p.y, z + pic.high(h.id)); if (a === null || b === null) continue;
-      const r = Math.max(9, (p.w * 0.46 * e.k) / a.far), k = Math.min(1, Math.max(0, (a.y - y) / Math.max(1, a.y - b.y))), off = Math.hypot(x - a.x - (b.x - a.x) * k, y - a.y - (b.y - a.y) * k);
-      if (off < r && a.far + off * 0.4 < least) { least = a.far + off * 0.4; best = h.id; }
+  const pick = (x: number, y: number): Thing | 'due' | null => {
+    const e = eye.current, pic = picture.current, c = cam.current; if (e === null || pic === null || c === null) return null;
+    const label = labels.current.find((o) => x >= o.x - 3 && x <= o.x + o.w + 3 && y >= o.y - 3 && y <= o.y + o.h + 3); if (label !== undefined) return label.thing;
+    const [gx, gy] = groundAt(e, x, y, level()); let best: TowerId | null = null, least = Infinity;
+    const n = land.world.cities.reduce((a, o) => { const d = Math.hypot(o.x - gx, o.y - gy) - o.r; return d < a.d ? { d, n: o.n } : a; }, { d: Infinity, n: -1 }), town = towns.current.get(n.n), city = land.world.cities[n.n];
+    /* From afar a city is one thing. */
+    if (city !== undefined && (town === undefined || c.dist > SIGNS_TO || bigOf(e, city.x, city.y, city.r) < openAt(e) * 0.8)) return n.d < Math.max(0, (14 * c.dist) / e.k) ? { kind: 'region', id: city.id } : null;
+    for (const [k, o] of towns.current) {
+      const at = land.world.cities[k]!; if (Math.hypot(at.x - e.ex, at.y - e.ey) - at.r > SIGNS_TO) continue;
+      for (const id of o.ids) {
+        const p = o.plan.plots[o.plan.at.get(id)!]!, z = heightOf(p.x, p.y), a = project(e, p.x, p.y, z), b = project(e, p.x, p.y, z + pic.high(id)); if (a === null || b === null) continue;
+        const r = Math.max(9, (p.w * 0.46 * e.k) / a.far), f = Math.min(1, Math.max(0, (a.y - y) / Math.max(1, a.y - b.y))), off = Math.hypot(x - a.x - (b.x - a.x) * f, y - a.y - (b.y - a.y) * f);
+        if (off < r && a.far + off * 0.4 < least) { least = a.far + off * 0.4; best = id; }
+      }
     }
     /* A house before the market hides it; a market behind a house is not meant. */
-    const [gx, gy] = groundAt(e, x, y, level()), q = town.plan.quarters.find((o) => marketHas(o.market, gx, gy));
+    const q = town?.plan.quarters.find((o) => marketHas(o.market, gx, gy));
     if (q !== undefined) { const o = project(e, q.market.x, q.market.y, heightOf(q.market.x, q.market.y)); if (o !== null && (best === null || o.far < least - 12)) return { kind: 'region', id: q.id }; }
     return best === null ? null : { kind: 'tower', id: best };
   };
+  const chosenHere = (x: number, y: number): void => { const thing = pick(x, y); if (thing === 'due') props.onDue(); else props.onSelect(thing); };
   const down = (e: React.PointerEvent<HTMLCanvasElement>): void => {
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
     e.currentTarget.setPointerCapture(e.pointerId); flight.current = null; picture.current?.skip();
@@ -306,7 +408,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     const p = placeOf(e), twice = e.timeStamp - g.tapAt < 350 && Math.hypot(p.x - g.tapX, p.y - g.tapY) < 32;
     Object.assign(g, { tapAt: twice ? 0 : e.timeStamp, tapX: p.x, tapY: p.y });
     if (twice && cam.current !== null) { glide(zoom(cam.current, p.x, p.y, 2)); return; }
-    live.current.onSelect(pick(p.x, p.y));
+    chosenHere(p.x, p.y);
   };
   const key = (e: React.KeyboardEvent<HTMLCanvasElement>): void => {
     const c = cam.current; if (c === null || e.altKey || e.metaKey || e.ctrlKey) return;
@@ -314,22 +416,22 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     const to = e.key === 'ArrowLeft' ? pan(-step, 0) : e.key === 'ArrowRight' ? pan(step, 0) : e.key === 'ArrowUp' ? pan(0, step) : e.key === 'ArrowDown' ? pan(0, -step) : e.key === '+' || e.key === '=' ? { ...c, dist: c.dist / 1.4 } : e.key === '-' ? { ...c, dist: c.dist * 1.4 }
       : e.key === 'q' || e.key === 'Q' ? { ...c, turn: c.turn - 0.2 } : e.key === 'e' || e.key === 'E' ? { ...c, turn: c.turn + 0.2 } : e.key === 'PageUp' ? { ...c, lean: c.lean - 0.1 } : e.key === 'PageDown' ? { ...c, lean: c.lean + 0.1 } : e.key === 'n' || e.key === 'N' ? { ...c, turn: 0, lean: 0 } : e.key === '0' ? whole() : null;
     if (to !== null) { e.preventDefault(); move(to); return; }
-    if (e.key === 'Escape') { e.preventDefault(); if (props.selected !== null) props.onSelect(null); else props.onLeave(null); }
-    if (e.key === 'Enter') { e.preventDefault(); const thing = pick((size.w - props.inset.right) / 2, (size.h - props.inset.bottom) / 2); if (thing !== null) props.onSelect(thing); }
+    if (e.key === 'Escape') { e.preventDefault(); if (props.selected !== null) props.onSelect(null); else props.onLeave(); }
+    if (e.key === 'Enter') { e.preventDefault(); chosenHere((size.w - props.inset.right) / 2, (size.h - props.inset.bottom) / 2); }
   };
 
-  const told = props.selected?.kind === 'tower' ? states.get(props.selected.id) : undefined;
+  const told = props.selected?.kind === 'tower' ? stateAt(props.selected.id) : undefined;
   const panes = told === undefined ? null : [2, 1, 0].map((k) => told.panes.filter((v) => v === k).length);
   const choose = (thing: Thing): void => { props.onSelect(thing); const to = camFor(thing); if (to !== null) glide(to); };
   return (
     <div className="orb-map" ref={host} data-orb-town="">
       <canvas ref={ground} className="orb-ground" aria-hidden="true" />
       <canvas
-        ref={over} className="orb-canvas orb-over" tabIndex={0} role="application" aria-label={`${t('orbisTown.label', { region: props.words(index.world.regions.get(region)?.title) })} ${t('orbisMap.three.keys')}`}
+        ref={over} className="orb-canvas orb-over" tabIndex={0} role="application" aria-label={`${t('orbisTown.label', { world: props.words(index.world.title) })} ${t('orbisMap.three.keys')}`}
         onPointerDown={down} onPointerMove={moved} onPointerUp={up} onPointerCancel={up} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}
       />
       <div className="orb-town-bar">
-        <button type="button" className="wk-btn wk-btn-line" onClick={() => props.onLeave(null)}><Icon name="back" />{t('orbisTown.back')}</button>
+        <button type="button" className="wk-btn wk-btn-line" onClick={() => props.onLeave()}><Icon name="back" />{t('orbisTown.back')}</button>
         <label className="orb-town-try">
           <span>{t('orbisTown.show')}</span>
           <select value={share === null ? '' : String(share)} onChange={(e) => setShare(e.target.value === '' ? null : Number(e.target.value))}>
@@ -342,8 +444,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
         ? <p className="orb-standing orb-town-told" role="status"><strong>{stageWord(told.stage, t)}</strong>{told.stage !== 'meadow' && told.stage !== 'land' && <> {t('orbisTown.windows', { bright: panes[0]!, matt: panes[1]!, dark: panes[2]! })}</>}</p>
         : share !== null && <p className="orb-standing orb-town-told" role="status">{t('orbisTown.only')}</p>}
       <ul className="orb-sight" aria-label={t('orbisTown.list')}>
-        {town.plan.quarters.map((q) => <li key={q.id}><button type="button" onClick={() => choose({ kind: 'region', id: q.id })}>{props.spoken({ kind: 'region', id: q.id })}</button></li>)}
-        {town.list.slice(0, 120).map((h) => <li key={h.id}><button type="button" onClick={() => choose({ kind: 'tower', id: h.id })}>{`${props.spoken({ kind: 'tower', id: h.id })}, ${stageWord(states.get(h.id)!.stage, t)}`}</button></li>)}
+        {inSight.map((thing) => { const s = thing.kind === 'tower' ? stateAt(thing.id) : undefined; return <li key={`${thing.kind}:${thing.id}`}><button type="button" onClick={() => choose(thing)}>{s === undefined ? props.spoken(thing) : `${props.spoken(thing)}, ${stageWord(s.stage, t)}`}</button></li>; })}
       </ul>
       {props.children}
       {turned && <button type="button" className="orb-tool orb-north" aria-label={t('orbisMap.three.north')} title={t('orbisMap.three.north')} onClick={() => { if (cam.current !== null) glide({ ...cam.current, turn: 0, lean: 0 }); }}><Icon name="up" /></button>}

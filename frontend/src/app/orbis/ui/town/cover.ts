@@ -49,10 +49,11 @@ export function treesOf(plan: TownPlan, height: (x: number, y: number) => number
   for (let j = 0; j * 17 < plan.r * 2 + 60; j += 1) for (let i = 0; i * 17 < plan.r * 2 + 60; i += 1) {
     const c = chance(`i${i},${j},${Math.floor(seed * 1e6)}`); if (c > (few ? 0.25 : 0.5)) continue;
     const x = plan.x - plan.r - 30 + (i + more(c, 1)) * 17, y = plan.y - plan.r - 30 + (j + more(c, 2)) * 17;
-    if (!dry(x, y) || !free(plan, x, y, 6) || out.some((t) => (t.x - x) * (t.x - x) + (t.y - y) * (t.y - y) < 120)) continue;
+    /* Trees belong to the houses; what lies round the city is the country. */
+    if (!plan.plots.some((p) => (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < 44 * 44) || !dry(x, y) || !free(plan, x, y, 6) || out.some((t) => (t.x - x) * (t.x - x) + (t.y - y) * (t.y - y) < 120)) continue;
     out.push({ x, y, size: c < 0.18 ? 4 + 3 * more(c, 3) : 9 + 9 * more(c, 3), kind: c < 0.18 ? 4 : c < 0.34 ? 3 : 1, lot: more(c, 9) });
   }
-  return out.map((o) => ({ ...o, z: height(o.x, o.y) - 0.4 }));
+  return out.map((o) => ({ ...o, z: height(o.x, o.y) - 0.4, rank: more(o.lot, 21) }));
 }
 
 /** Nothing of the town lies here. */
@@ -71,7 +72,7 @@ const toLine = (a: readonly [number, number], b: readonly [number, number], x: n
 
 export interface Ground { readonly plot: number; readonly kind: 'meadow' | 'land' | 'yard' | 'garden' }
 /** What throws a shadow: its corners, and where they fall. */
-export interface Shade { readonly corners: readonly Point[]; readonly dx: number; readonly dy: number }
+export interface Shade { readonly corners: readonly Point[]; readonly dx: number; readonly dy: number; /** That of a tree, which is not there from far off. */ readonly rank?: number }
 /** All of one city. */
 export interface Laid { readonly plan: TownPlan; readonly grounds: readonly Ground[]; readonly shades: readonly Shade[]; readonly gates: readonly { readonly line: readonly Point[]; readonly half: number }[] }
 
@@ -116,10 +117,10 @@ export function paint(x0: number, y0: number, size: number, n: number, cities: r
       else more_(k, inside * (b > -p.d * 0.15 ? 0.66 : 0.24));
     });
   }
-  for (const l of plan.lanes) path(l.line, wide(l.half, 0.55), soft, l.kind === 'road');
-  for (const g of gates) path(g.line, wide(g.half, 0.55), soft, false);
+  for (const l of plan.lanes) path(l.line, wide(l.half, 0.72), soft, l.kind === 'road');
+  for (const g of gates) path(g.line, wide(g.half, 0.72), soft, false);
   for (const q of plan.quarters) { const m = q.market, r = m.r * 1.6; over(m.x - r, m.y - r, m.x + r, m.y + r, (x, y, k) => { let v = 0; for (const [ox, oy] of [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]] as const) if (marketHas(m, x + ox, y + oy)) v += 0.2; if (v > 0) { more_(k + 2, v); more_(k, v); } }); }
-  if (step < 5) for (const s of shades) dark(s);
+  if (step < 9) for (const s of shades) if (s.rank === undefined || s.rank <= (size <= 256 ? 1 : size <= 512 ? 0.42 : 0)) dark(s);
   }
   for (const w of ways) path(w.line, wide(w.half, 0.75), soft, w.needs > 8);
   if (step < 3) for (const s of extra) dark(s);

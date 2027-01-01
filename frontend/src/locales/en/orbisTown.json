@@ -1,5 +1,7 @@
 {
-  "label": "{region} and its neighbours as a town.",
+  "label": "{world} as towns.",
+  "towns": "As towns",
+  "hall": "What is due today? ({count})",
   "open": "As a town",
   "back": "Back to the map",
   "show": "Show",

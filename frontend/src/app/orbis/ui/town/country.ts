@@ -22,7 +22,8 @@ export interface Bridge { readonly x: number; readonly y: number; readonly dx: n
 /** Asks for points in one piece of land; what lies near it has been looked up once. */
 export type Ask = (x: number, y: number, out: Here) => Here;
 export interface Country {
-  near(x0: number, y0: number, x1: number, y1: number): Ask;
+  /** `isles`: also the small islands nobody lives on, which are too small to be seen from far off. */
+  near(x0: number, y0: number, x1: number, y1: number, isles?: boolean): Ask;
   /** One point at a time. */
   readonly at: (x: number, y: number) => number;
   readonly brooks: readonly Brook[]; readonly ways: readonly Way[]; readonly bridges: readonly Bridge[];
@@ -74,7 +75,7 @@ export function countryOf(world: TownWorld): Country {
   const roads = new Lines(300), water = new Lines(72);
   let wet = false;
 
-  const near = (x0: number, y0: number, x1: number, y1: number): Ask => {
+  const near = (x0: number, y0: number, x1: number, y1: number, isles = true): Ask => {
     const list = around(x0, y0, x1, y1), n = list.length, d = new Float64Array(n);
     return (x, y, out) => {
       const ax = warpX(x, y) * 80 + warp2(x, y) * 26, ay = warpY(x, y) * 80 + warp2(y, x) * 26;
@@ -96,7 +97,7 @@ export function countryOf(world: TownWorld): Country {
       if (road < 300) s = Math.max(s, 85 - road * 0.6 + coast2(x, y) * 14);
       s = Math.max(s, 62 - Math.max(0, d1) * 0.5);
       /* Small islands further out. */
-      if (s < -60) s = Math.max(s, Math.min((isle(x, y) - 0.5 - 0.5 * smooth(0.45, -0.1, sea(x, y))) * 260, -130 - s * 0.6, (s + 1100) * 0.5));
+      if (isles && s < -60) { const o = Math.min((isle(x, y) - 0.5 - 0.5 * smooth(0.45, -0.1, sea(x, y))) * 260, -130 - s * 0.6, (s + 1100) * 0.5); s = Math.max(s, o < 0 ? o * 4 : o); }
       out.shore = s; out.town = d1; out.city = a < 0 ? -1 : list[a]!.n; out.road = road;
       if (s <= 0) { out.h = Math.max(-26, s * 0.32); out.wood = 0; }
       else {
@@ -109,7 +110,7 @@ export function countryOf(world: TownWorld): Country {
         const outside = smooth(0, 190, d1), ground = lift / sum + lean + big(x, y) * 5 + outside * (big(x, y) * 13 + mid(x, y) * 9 * smooth(0, 90, road) + small(x, y) * 3 + 6) + ridge;
         const rock = smooth(0.05, 0.45, steep(x, y) * 0.85 + Math.min(0.5, high / 260) + 0.02), rise = smooth(0, 66, s) * (1 - rock) + smooth(-2, 15 + 4 * small(x, y), s) * rock;
         out.h = Math.max(3, ground) * rise + 0.6;
-        out.wood = smooth(0.02, 0.36, grove(x, y) * 0.62 + grove2(x, y) * 0.3 + 0.26 * moor(x, y) + Math.min(0.28, high / 420) + 0.05) * smooth(18, 110, d1) * smooth(10, 34, s) * smooth(13, 40, road) * (1 - smooth(260, 420, out.h));
+        out.wood = smooth(0.02, 0.3, grove(x, y) * 0.62 + grove2(x, y) * 0.3 + 0.26 * moor(x, y) + Math.min(0.3, high / 380) + 0.12) * smooth(18, 110, d1) * smooth(10, 34, s) * smooth(13, 40, road) * (1 - smooth(260, 420, out.h));
       }
       if (wet) {
         const f = water.far(x, y);
@@ -192,7 +193,7 @@ export interface Piece {
   readonly wet: boolean; readonly dry: boolean; readonly low: number; readonly high: number;
 }
 export function pieceOf(country: Country, x0: number, y0: number, size: number, colours: readonly (readonly number[])[]): Piece {
-  const step = size / (SIDE - 1), N = SIDE + 2 * PAD, ask = country.near(x0 - PAD * step, y0 - PAD * step, x0 + size + PAD * step, y0 + size + PAD * step), H = new Float32Array(N * N), p = here();
+  const step = size / (SIDE - 1), N = SIDE + 2 * PAD, ask = country.near(x0 - PAD * step, y0 - PAD * step, x0 + size + PAD * step, y0 + size + PAD * step, step < 100), H = new Float32Array(N * N), p = here();
   const n = SIDE * SIDE, out = { h: new Float32Array(n), coarse: new Float32Array(n), normal: new Float32Array(n * 3), land: new Float32Array(n * 3), tint: new Float32Array(n * 4), town: new Float32Array(n), road: new Float32Array(n) };
   let wet = false, dry = false, low = 1e6, high = -1e6;
   for (let j = 0; j < N; j += 1) for (let i = 0; i < N; i += 1) {
@@ -213,12 +214,12 @@ export function pieceOf(country: Country, x0: number, y0: number, size: number, 
   return { x0, y0, size, step, ...out, wet, dry, low, high };
 }
 
-export interface Stem { readonly x: number; readonly y: number; readonly z: number; readonly size: number; /** 0 fir, 1 round, 2 poplar, 3 fruit tree, 4 bush. */ readonly kind: number; readonly lot: number }
+export interface Stem { readonly x: number; readonly y: number; readonly z: number; readonly size: number; /** 0 fir, 1 round, 2 poplar, 3 fruit tree, 4 bush. */ readonly kind: number; readonly lot: number; /** 0 to 1: the low ones stay when one sees it from further off. */ readonly rank: number }
 const dice = (i: number, j: number, k: number): number => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); h = Math.imul(h ^ (h >>> 15), 2246822507); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-/** The trees of a piece; of a coarser one fewer and larger ones, always the same. */
+/** The trees of a piece; on a coarser one only those of low rank, always the same. */
 export function stemsOf(piece: Piece, water: (x: number, y: number) => boolean): Stem[] {
   const keep = piece.size <= 300 ? 1 : piece.size <= 600 ? 0.42 : piece.size <= 1200 ? 0.13 : 0; if (keep === 0 || !piece.dry) return [];
-  const grow = keep === 1 ? 1 : keep > 0.2 ? 1.28 : 1.8, out: Stem[] = [], G = 16, { step, x0, y0 } = piece;
+  const out: Stem[] = [], G = 16, { step, x0, y0 } = piece;
   for (let j = Math.floor(y0 / G); j * G < y0 + piece.size; j += 1) for (let i = Math.floor(x0 / G); i * G < x0 + piece.size; i += 1) {
     const lot = dice(i, j, 1); const few = dice(i, j, 2); if (few > keep) continue;
     const x = (i + 0.15 + 0.7 * dice(i, j, 3)) * G, y = (j + 0.15 + 0.7 * dice(i, j, 4)) * G; if (x < x0 || y < y0 || x >= x0 + piece.size || y >= y0 + piece.size) continue;
@@ -229,7 +230,7 @@ export function stemsOf(piece: Piece, water: (x: number, y: number) => boolean):
     if (piece.normal[k * 3 + 1]! < 0.72 || water(x, y)) continue;
     const q = piece.h[k]!, z = u + v <= 1 ? q + u * (piece.h[k + 1]! - q) + v * (piece.h[k + SIDE]! - q) : piece.h[k + SIDE + 1]! + (1 - u) * (piece.h[k + SIDE]! - piece.h[k + SIDE + 1]!) + (1 - v) * (piece.h[k + 1]! - piece.h[k + SIDE + 1]!);
     const g = dice(Math.floor(i / 5), Math.floor(j / 5), 5) * 0.45 + dice(i, j, 6) * 0.35 + Math.min(0.5, q / 260), low = wood < 0.05;
-    out.push({ x, y, z, size: (low && lot < 0.016 ? 5 : 15 + 11 * dice(i, j, 7)) * grow, kind: low && lot < 0.016 ? 4 : g > 0.5 ? 0 : g > 0.24 ? 1 : 2, lot: dice(i, j, 8) });
+    out.push({ x, y, z, size: (low && lot < 0.016 ? 5 : 15 + 11 * dice(i, j, 7)), kind: low && lot < 0.016 ? 4 : g > 0.5 ? 0 : g > 0.24 ? 1 : 2, lot: dice(i, j, 8), rank: few });
   }
   return out;
 }
