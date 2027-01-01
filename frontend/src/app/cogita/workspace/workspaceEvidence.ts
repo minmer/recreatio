@@ -9,6 +9,7 @@
  * </code>
  */
 
+import { calculated } from '../../core/calculation';
 import { checkNumber, checkText, GAP_RULE } from '../check';
 import { findUnit } from '../../core/quantities';
 import { readNumber } from '../schema';
@@ -169,7 +170,7 @@ export function inRange(given: string, range: readonly [number | null, number | 
     const kind = findUnit(unit)?.kinds[0];
     return checkNumber({ values: [(lo + hi) / 2], tolerance: (hi - lo) / 2, relative: false, ...(unit === undefined ? {} : { unit }), ...(kind === undefined ? {} : { quantity: kind }) }, given).correct;
   }
-  const n = readNumber(given);
+  const n = readNumber(calculated(given).text);
   return n !== null && (lo === null || n >= lo - 1e-9) && (hi === null || n <= hi + 1e-9);
 }
 

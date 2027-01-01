@@ -39,6 +39,7 @@ import { type Draft, gapPiece, type GeneratorRun, TEMPLATE_PALETTE } from './car
 import { questionWithKits, resolveQuestionGraphic } from './questionGraphic';
 import { checkInteractive, interactiveExpected, interactiveSpec } from './interactive';
 import { convert, findUnit, guessKind, kindById, measures, parseQuantity } from '../core/quantities';
+import { calculated } from '../core/calculation';
 import { t } from '../core/i18n';
 import { hasTex, plainWithTex } from '../core/tex';
 import { choicesOf, GAP, noneRight, pairsOf, rawList, showOf } from './questionTypes';
@@ -47,7 +48,7 @@ import { drawInstance, drawsEntries, readParamsSpec, storedValues, withParams, t
 import { optionDrawingTexts, questionDrawingText } from './questionDrawing';
 import { isObject } from '../core/jsonKit';
 import { groupId, readGroup } from './variants';
-import { calcOfQuestion, readQuestionMode } from './calc/calcRule';
+import { calcOfQuestion, gapAsksNumber, ownCalcOf, readCalcSetting, readQuestionMode } from './calc/calcRule';
 import { readMap } from '../ui/geo/mapSpec';
 import { readFactor } from './rules';
 import { isBoundScope, readOwner, readScope } from './layers/layers';
@@ -116,13 +117,21 @@ function asWritten(outcome: Outcome, accepted: readonly string[]): Outcome {
  */
 export function checkCard(card: Card, given: unknown, rule?: Partial<TextRule>): Outcome {
   const a = card.answer;
+  const inHead = readCalcSetting(ownCalcOf(card)) === false;
+  /* 2027-01-01 — a calculation typed into a gap that asks for a number counts as its result, written like the answer. */
+  const typed = (slot: { readonly accepted: readonly string[]; readonly choices?: readonly string[] }, x: unknown): string => {
+    if (typeof x !== 'string') return '';
+    if (!gapAsksNumber(slot)) return x;
+    const { text, from } = calculated(x, inHead);
+    return from !== null && /\d\.\d/.test(slot.accepted[0] ?? '') ? text.replace(',', '.') : text;
+  };
   switch (a.form) {
     case 'text': return asWritten(checkText(typedAccepted(a.accepted), typeof given === 'string' ? given : '', { ...a.rule, ...rule }), a.accepted);
     /* 2026-11-01 — mehrere Lücken: eine Antwort je Lücke, jede für sich. */
     case 'gap': return a.gaps !== undefined
-      ? checkGaps(a.gaps.map((g) => (g.choices !== undefined ? g : { accepted: typedAccepted(g.accepted) })), Array.isArray(given) ? given.map((x) => (typeof x === 'string' ? x : '')) : [], { ...a.rule, ...rule })
-      : asWritten(checkText(typedAccepted(a.accepted), typeof given === 'string' ? given : '', { ...a.rule, ...rule }), a.accepted);
-    case 'number': return checkNumber(a, given);
+      ? checkGaps(a.gaps.map((g) => (g.choices !== undefined ? g : { accepted: typedAccepted(g.accepted) })), Array.isArray(given) ? given.map((x, i) => typed(a.gaps![i] ?? { accepted: [] }, x)) : [], { ...a.rule, ...rule })
+      : asWritten(checkText(typedAccepted(a.accepted), typed(a, given), { ...a.rule, ...rule }), a.accepted);
+    case 'number': return checkNumber(inHead ? { ...a, inHead } : a, given);
     case 'date': return checkDate(a, typeof given === 'string' ? given : '');
     case 'one': return checkOne(a.correct, typeof given === 'number' ? given : null);
     case 'many': return checkMany(a.correct, Array.isArray(given) ? given.filter((g): g is number => typeof g === 'number') : [], a.options.length);

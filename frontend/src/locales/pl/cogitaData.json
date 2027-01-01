@@ -1096,7 +1096,9 @@
     "askMonth": "Podaj miesiąc i rok.",
     "askDay": "Podaj dzień, miesiąc i rok.",
     "withinTolerance": "Twoja wartość mieści się w niepewności odczytu (±{tol}).",
-    "outsideTolerance": "Poza dopuszczalnym zakresem ±{tol}."
+    "outsideTolerance": "Poza dopuszczalnym zakresem ±{tol}.",
+    "calculated": "{calc} = {value}.",
+    "calcInHead": "Wpisz tu wynik: to pytanie rozwiązuje się bez kalkulatora."
   },
   "logic": {
     "compare": {
