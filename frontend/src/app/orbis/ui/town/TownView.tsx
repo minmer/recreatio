@@ -284,7 +284,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
       let n = -1, least = Infinity; for (const o of land.world.cities) { const d = Math.hypot(o.x - c.x, o.y - c.y) - o.r; if (d < least) { least = d; n = o.n; } }
       const town = towns.current.get(n); if (town === undefined || walks.current.city === n || town.states.size === 0) return;
       town.net ??= new Net(town.plan);
-      walks.current = { city: n, list: walksOf(town.plan, town.net, { homes: new Set(town.ids.filter((id) => town.states.get(id)?.stage === 'won')), needs: (id) => land.needs.get(id) ?? [], most: phone ? 26 : 72 }) };
+      walks.current = { city: n, list: walksOf(town.plan, town.net, { homes: new Set(town.ids.filter((id) => town.states.get(id)?.stage === 'won')), stand: new Set(town.ids.filter((id) => { const s = town.states.get(id)?.stage; return s === 'won' || s === 'quiet'; })), needs: (id) => land.needs.get(id) ?? [], most: phone ? 26 : 72 }) };
       draw();
     }, 220);
   }, [land, toMap, phone, draw]);

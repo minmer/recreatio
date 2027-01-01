@@ -441,7 +441,8 @@ check('laid out anew: the same again without a change, another arrangement with 
 
 const livesIn = (quarters, takes, most) => {
   const needs = new Map(quarters.flatMap((q) => q.towers.map((t) => [t.id, t.needs])));
-  return { homes: new Set(quarters.flatMap((q, i) => q.towers.filter((_, k) => takes(i, k)).map((t) => t.id))), needs: (id) => needs.get(id) ?? [], most };
+  const homes = new Set(quarters.flatMap((q, i) => q.towers.filter((_, k) => takes(i, k)).map((t) => t.id)));
+  return { homes, stand: homes, needs: (id) => needs.get(id) ?? [], most };
 };
 /** The markets a walk halts at: where the same place stands twice. */
 const halts = (plan, walk) => walk.line.flatMap((a, i) => { const b = walk.line[i + 1]; if (b === undefined || a[0] !== b[0] || a[1] !== b[1] || b[2] - a[2] < 1) return []; return [plan.quarters.findIndex((q) => Math.hypot(q.market.x - a[0], q.market.y - a[1]) < q.market.r * 1.4)]; });
@@ -464,6 +465,21 @@ check('no more walk than allowed, only from homes, and a cart only between homes
     }
   });
   return `${walks} walks, ${carts} carts`;
+});
+
+check('a resident goes only to what his tower needs and what stands; without that he stays at home', () => {
+  let seen = 0, home = 0;
+  each((name, quarters, plan) => {
+    const net = new M.Net(plan), lives = livesIn(quarters, (_i, k) => k % 3 !== 0, 1e6), walks = M.walksOf(plan, net, lives).filter((w) => w.tower !== null), going = new Set(walks.map((w) => w.tower));
+    const doorAt = new Map([...plan.at].map(([id, i]) => { const [x, y] = door(plan.plots[i]); return [id, [x, y]]; }));
+    for (const w of walks) {
+      const stops = w.line.flatMap((a, i) => { const b = w.line[i + 1]; return b !== undefined && a[0] === b[0] && a[1] === b[1] && b[2] - a[2] >= 1 ? [a] : []; }), may = lives.needs(w.tower).filter((n) => lives.stand.has(n));
+      assert.ok(may.length > 0 && stops.length >= 2, `${name}: ${w.tower} walks without a goal`);
+      for (const [x, y] of stops.slice(1)) { seen += 1; assert.ok(may.some((n) => Math.hypot(doorAt.get(n)[0] - x, doorAt.get(n)[1] - y) < 4), `${name}: ${w.tower} halts where nothing is needed`); }
+    }
+    for (const id of lives.homes) if (!lives.needs(id).some((n) => lives.stand.has(n))) { home += 1; assert.ok(!going.has(id), `${name}: ${id} walks without a need that stands`); }
+  });
+  return `${seen} visits, ${home} stay at home`;
 });
 
 check('the same moment, the same place; nobody leaves the ways', () => {

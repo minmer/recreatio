@@ -1,6 +1,6 @@
 /**
- * ORBIS TOWN — WHO IS ON THE WAY (pure): every house that is won has one resident, its guardian. He goes between his house, the houses his tower needs and
- * the market, along the lanes. Where somebody is, is a function of the clock alone (as `m3Walkers` of the earlier world): nothing is kept, and every device
+ * ORBIS TOWN — WHO IS ON THE WAY (pure): every house that is won has one resident, its guardian. He goes along the lanes to the houses his tower needs, one
+ * after the other, and home again; only to those that stand already, and nowhere else. Who has none to go to stays at home (rule W13). Where somebody is, is a function of the clock alone (as `m3Walkers` of the earlier world): nothing is kept, and every device
  * shows the same. A cart drives between two markets only where somebody lives in both quarters and towers need each other across.
  */
 
@@ -18,7 +18,7 @@ export interface Walk {
 export interface Stand { readonly walk: Walk; readonly x: number; readonly y: number; readonly dx: number; readonly dy: number; /** Ways gone, for the feet; −1: stands. */ readonly gone: number }
 
 interface Node { readonly x: number; readonly y: number; readonly to: { readonly n: number; readonly l: number }[] }
-const SPEED = 7.5, CART = 9;
+const SPEED = 7.5, CART = 9, ROUND = 4;
 const far = (ax: number, ay: number, bx: number, by: number): number => Math.sqrt((ax - bx) ** 2 + (ay - by) ** 2);
 
 /** The lanes as one net. Where a market lies, its lanes meet round the well. */
@@ -63,7 +63,7 @@ export class Net {
   }
 }
 
-export interface Lives { /** Houses somebody lives in. */ readonly homes: ReadonlySet<string>; readonly needs: (id: string) => readonly string[]; readonly most: number }
+export interface Lives { /** Houses somebody lives in. */ readonly homes: ReadonlySet<string>; /** Houses that stand: won, also where something waits to be repeated. */ readonly stand: ReadonlySet<string>; readonly needs: (id: string) => readonly string[]; readonly most: number }
 
 export function walksOf(plan: TownPlan, net: Net, lives: Lives): Walk[] {
   const out: Walk[] = [];
@@ -93,11 +93,11 @@ export function walksOf(plan: TownPlan, net: Net, lives: Lives): Walk[] {
   }
   for (const [id, i] of homes) {
     if (out.length >= lives.most) break;
-    const lot = chance(`${id}?`), p = plan.plots[i]!, [x, y] = door(i), here = net.near(x, y), stops: [number, number, number, number][] = [[here, x, y, 5 + 20 * lot]];
-    const need = lives.needs(id).filter((n) => lives.homes.has(n) && plan.at.has(n));
-    if (need.length > 0) { const k = plan.at.get(need[Math.floor(more(lot, 1) * need.length)]!)!, [a, b] = door(k); stops.push([net.near(a, b), a, b, 4 + 8 * more(lot, 2)]); }
-    const m = plan.quarters[p.quarter]!.market, n = net.middle(p.quarter, more(lot, 3)), N = net.nodes[n]!;
-    stops.push([n, N.x + (more(lot, 4) - 0.5) * m.r * 0.35, N.y + (more(lot, 5) - 0.5) * m.r * 0.35, 6 + 16 * more(lot, 6)]);
+    const need = lives.needs(id).filter((n) => n !== id && lives.stand.has(n) && plan.at.has(n)); if (need.length === 0) continue;
+    const lot = chance(`${id}?`), [x, y] = door(i), here = net.near(x, y), stops: [number, number, number, number][] = [[here, x, y, 5 + 20 * lot]];
+    /* All of them in turn, from where the lot says; of very many only some, so that one sees him come home. */
+    const first = Math.floor(more(lot, 1) * need.length);
+    for (let k = 0; k < Math.min(ROUND, need.length); k += 1) { const [a, b] = door(plan.at.get(need[(first + k) % need.length]!)!); stops.push([net.near(a, b), a, b, 4 + 8 * more(lot, 2 + k)]); }
     add(id, lot, stops, SPEED * (0.85 + 0.3 * more(lot, 7)));
   }
   return out;
