@@ -14,7 +14,7 @@ Branch `work/orbis-names-3d`, own worktree. Nothing of it is in `main`. What was
 | 2d Names stay in their land on the flat map | `map/frame.ts` | done |
 | 2e Search for a tower | `map/MapSearch.tsx` | done |
 | 2f Measuring with an invented world of 16,003 towers | `scripts/orbis-map3-look.mjs` | done |
-| 3 Review by somebody who built nothing, pictures, report | | under way |
+| 3 Review by somebody who built nothing, pictures, report | | done; waits for the owner |
 
 ## How the 3D view works
 

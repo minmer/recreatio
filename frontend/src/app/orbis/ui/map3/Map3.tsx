@@ -35,6 +35,7 @@ export interface Map3Props extends MapProps {
 }
 
 const TOUCH = 6, FADE = 170, MOST_BEGIN = 3;
+const finest = (): number => Math.min(2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
 const upright = (c: Cam): Cam3 => ({ ...c, turn: (c as Partial<Cam3>).turn ?? 0, lean: (c as Partial<Cam3>).lean ?? 0 });
 
 export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
@@ -65,8 +66,10 @@ export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
   const begin = useRef<readonly TowerId[]>([]);
   const titles = useRef(new Map<TowerId, readonly string[] | null>());
   /* Pixels per point of the screen: fewer when the device cannot keep up. */
-  const fine = useRef(Math.min(2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1));
-  const pace = useRef({ last: 0, slow: 0, quick: 0 });
+  const fine = useRef(finest());
+  /* What was quick enough while moving; at rest the picture is as fine as the screen. */
+  const quick = useRef(finest());
+  const pace = useRef({ asked: 0, slow: 0 });
 
   const measure = useMemo(() => {
     const ctx = document.createElement('canvas').getContext('2d');
@@ -180,7 +183,7 @@ export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
     drawnAt.current = fading ? started : 0;
     if ((fading || pic.late()) && flying.current === 0) { if (wanted.current === 0) wanted.current = window.requestAnimationFrame(() => paintRef.current()); }
 
-    /* Too slow for two pictures after one another: fewer pixels, back again only for the picture at rest. */
+    /* For measuring in a browser (`scripts/orbis-map3-look.mjs`). */
     const counts = pic.counts();
     at.dataset.ms = (performance.now() - started).toFixed(1);
     at.dataset.tier = scene.spacing >= NAMES_AT ? 'names' : scene.towers.length > 0 ? 'discs' : 'land';
@@ -194,29 +197,35 @@ export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
   const paintRef = useRef(paint);
   paintRef.current = paint;
 
-  const draw = useCallback(() => { if (wanted.current === 0) wanted.current = window.requestAnimationFrame(() => paintRef.current()); }, []);
+  const sharp = useCallback((dpr: number): void => {
+    if (fine.current === dpr) return;
+    fine.current = dpr;
+    picture.current?.size(sizeRef.current, dpr);
+  }, []);
+  /** So long a picture took while moving (from asking for it). Several slow ones in a row, and the next ones are coarser. */
+  const felt = useCallback((took: number): void => {
+    const p = pace.current;
+    if (took > 400) return;
+    p.slow = took > 34 ? p.slow + 1 : 0;
+    if (p.slow >= 4 && quick.current > 0.75) { quick.current = Math.max(0.75, quick.current * 0.75); p.slow = -6; }
+    sharp(quick.current);
+  }, [sharp]);
+
+  const draw = useCallback(() => {
+    if (wanted.current !== 0) return;
+    const asked = performance.now();
+    wanted.current = window.requestAnimationFrame(() => { const moving = pace.current.asked > 0; if (moving) felt(performance.now() - asked); paintRef.current(); });
+  }, [felt]);
   const drawRef = useRef(draw);
   drawRef.current = draw;
-
-  /** While moving: how long from picture to picture. Three slow ones in a row, and the picture gets coarser. */
-  const felt = useCallback((now: number): void => {
-    const p = pace.current;
-    const gap = now - p.last;
-    p.last = now;
-    if (gap <= 0 || gap > 400) { p.slow = 0; return; }
-    p.slow = gap > 34 ? p.slow + 1 : 0;
-    if (p.slow >= 4 && fine.current > 0.75) {
-      fine.current = Math.max(0.75, fine.current * 0.75);
-      picture.current?.size(sizeRef.current, fine.current);
-      p.slow = -6;
-    }
-  }, []);
 
   const settle = useCallback(() => {
     window.clearTimeout(rest.current);
     rest.current = window.setTimeout(() => {
       const c = cam.current, s = shown.current, view = sizeRef.current, p = live.current;
       if (c === null || s === null) return;
+      pace.current.asked = 0;
+      if (fine.current !== finest()) { sharp(finest()); drawRef.current(); }
       const near = s.scene.towers.filter((o) => o.sx >= 0 && o.sx <= view.w && o.sy >= 0 && o.sy <= view.h);
       p.onRest(c, near.map((o) => p.index.ids[o.i]!));
       const regions: Thing[] = s.blocks.filter((b) => b.kind === 'region').map((b) => b.thing!);
@@ -227,9 +236,9 @@ export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
       setWhere((had) => (had.length === path.length && had.every((r, k) => r === path[k]) ? had : path));
       setTurned(Math.abs(c.turn) > 0.02 || Math.abs(c.lean) > 0.02);
     }, 220);
-  }, []);
+  }, [sharp]);
 
-  const move = useCallback((next: Cam3) => { untouched.current = false; cam.current = next; felt(performance.now()); draw(); settle(); }, [draw, felt, settle]);
+  const move = useCallback((next: Cam3) => { untouched.current = false; cam.current = next; pace.current.asked = 1; draw(); settle(); }, [draw, settle]);
   const stop = useCallback(() => { if (flying.current !== 0) { window.cancelAnimationFrame(flying.current); flying.current = 0; settle(); } }, [settle]);
 
   const glide = useCallback((to: Cam3) => {
@@ -239,12 +248,13 @@ export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
     const target = clamp3(to, live.current.index.bounds, view);
     if (from === null || motionLevel() !== 'full') { move(target); return; }
     const ms = glideMs3(from, target, view);
-    let begun = 0;
+    let begun = 0; let last = 0;
     const step = (now: number): void => {
       begun ||= now;
+      if (last > 0) felt(now - last);
+      last = now;
       const k = Math.min(1, (now - begun) / ms);
       cam.current = glideAt3(from, target, k);
-      felt(now);
       flying.current = k < 1 ? window.requestAnimationFrame(step) : 0;
       paintRef.current();
       if (k >= 1) settle();

@@ -92,10 +92,12 @@ export interface Ask {
 
 /** Where the figures of the question groups stand round a tower: in front of it, as seen from the south. */
 export function groupSpots(count: number): readonly { readonly x: number; readonly y: number }[] {
-  const spread = Math.min(2.5, 0.52 * Math.max(0, count - 1));
+  /* Up to seven in a row; more stand in further rows behind them. */
   return Array.from({ length: count }, (_, k) => {
-    const a = Math.PI / 2 + (count === 1 ? 0 : spread / 2 - (spread * k) / (count - 1));
-    return { x: Math.cos(a) * 52, y: Math.sin(a) * 52 };
+    const row = Math.floor(k / 7), many = Math.min(7, count - row * 7), at = k % 7;
+    const spread = Math.min(2.5, 0.52 * Math.max(0, many - 1));
+    const a = Math.PI / 2 + (many === 1 ? 0 : spread / 2 - (spread * at) / (many - 1));
+    return { x: Math.cos(a) * (52 + 17 * row), y: Math.sin(a) * (52 + 17 * row) };
   });
 }
 /** How tall the body of a tower stands now (world units). */
@@ -372,6 +374,8 @@ export function makePicture(canvas: HTMLCanvasElement, lost: () => void): Pictur
       for (const m of many) m.dispose();
       signGeometry.dispose(); (signMaterial.uniforms.uSigns!.value as CanvasTexture | null)?.dispose(); signMaterial.dispose();
       gl.dispose();
+      /* A browser keeps only some of these at a time. Not at once: React may put the same canvas to use again (StrictMode). */
+      window.setTimeout(() => { if (!canvas.isConnected) gl.forceContextLoss(); }, 0);
     }
   };
 }

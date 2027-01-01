@@ -68,6 +68,11 @@ knowWho({ accountId: 'look' } as never);
 localStorage.setItem('recreatio:trials:look', JSON.stringify({ 'orbis-3d': true }));
 if (q.get('flat') === '1') localStorage.setItem('recreatio.orbis.flat', '1'); else localStorage.removeItem('recreatio.orbis.flat');
 
+/* Every 3D picture that is made, for counting. */
+(window as any).__contexts = [];
+const plainGet = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: any[]) { const gl = (plainGet as any).apply(this, a); if (gl && a[0] === 'webgl2' && !(window as any).__contexts.includes(gl)) (window as any).__contexts.push(gl); return gl; } as any;
+
 const named = q.get('world') || 'large';
 const world = named === 'large' ? unpackWorld(JSON.parse((window as any).__said))
   : makeWorld(placeNew, { ...(Number(named) < 20 ? { towers: Number(named), continents: 5, subs: 1 } : { towers: Number(named), continents: 2, subs: 2 }), rich: true });
@@ -203,6 +208,13 @@ try {
     await menu('3D');
     p = await place();
     ok('and 3D again', await api.eval("!!document.querySelector('[data-orb-map3]')") && near(p, three, 60), JSON.stringify(p));
+    /* A wheel turned slowly is no slow device; and switching leaves nothing behind. */
+    await api.eval("new Promise((done) => { const c = document.querySelector('.orb-canvas'); let n = 0; const one = () => { c.dispatchEvent(new WheelEvent('wheel', { deltaY: n % 2 ? 40 : -40, clientX: 700, clientY: 400, bubbles: true, cancelable: true })); n += 1; if (n < 14) setTimeout(one, 100); else done(1); }; one(); })");
+    ok('a slow hand does not make the picture coarse', await api.eval("document.querySelector('.orb-canvas').dataset.dpr === String(Math.min(2, devicePixelRatio))"));
+    for (let k = 0; k < 20; k += 1) { await menu('Flat'); await api.sleep(60); await menu('3D'); await api.sleep(120); }
+    await api.sleep(600);
+    ok('twenty changes of the map leave one 3D picture', await api.eval("window.__contexts.filter((gl) => !gl.isContextLost()).length") === 1, String(await api.eval('window.__contexts.length')));
+    p = await place();
     const press = (key) => api.eval(`document.querySelector('.orb-canvas').dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true, cancelable: true }))`);
     await press('Escape'); await press('q'); await press('ArrowRight'); await press('+');
     const q2 = await place();
@@ -220,6 +232,22 @@ try {
     await api.eval("document.querySelector('.orb-ground').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");
     await api.sleep(800);
     ok('3D taken away: the flat map by itself, with a word', await api.eval("!document.querySelector('[data-orb-map3]') && !!document.querySelector('.orb-canvas') && !!document.querySelector('.orb-lost')"));
+    /* Two fingers on a phone: apart, and turned a little. */
+    await api.size(PHONE[0], PHONE[1], true);
+    await api.open('world=large&dist=close', 100);
+    await api.until(READY, 60000);
+    const held = await place();
+    const touch = (type, ...points) => api.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    await touch('touchStart', [150, 400], [230, 400]);
+    for (let k = 1; k <= 8; k += 1) { await touch('touchMove', [150 - 6 * k, 400 - 4 * k], [230 + 6 * k, 400 + 4 * k]); await api.sleep(20); }
+    await touch('touchEnd');
+    p = await place();
+    ok('two fingers: nearer and turned, nothing chosen', p.s > held.s * 1.5 && p.id === undefined && Math.hypot(p.x - held.x, p.y - held.y) < 200 && await api.eval("!!document.querySelector('.orb-north')"), JSON.stringify(p));
+    await touch('touchStart', [200, 500]); await touch('touchMove', [200, 440]); await touch('touchMove', [200, 380]); await touch('touchEnd');
+    const slid = await place();
+    ok('one finger moves the land', Math.hypot(slid.x - p.x, slid.y - p.y) > 30 && slid.s === p.s, JSON.stringify(slid));
+    await api.open('world=1', 100);
+    ok('a world of one tower', await api.until(READY, 20000) && Number(await api.eval("document.querySelector('.orb-canvas').dataset.towers")) === 1);
   } else if (!measuring) {
     const list = [];
     for (const [device, size] of [['desk', DESK], ['phone', PHONE]]) for (const mode of ['light', 'dark']) {

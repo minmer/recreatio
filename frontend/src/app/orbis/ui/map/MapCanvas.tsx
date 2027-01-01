@@ -123,7 +123,7 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
     if (ctx === null) return;
     if (sumsFor.current?.[0] !== p.revision || sumsFor.current[1] !== p.index) { sums.current.clear(); sumsFor.current = [p.revision, p.index]; }
     const started = performance.now();
-    const keep: Rect[] = [{ x: view.w - p.inset.right - 60, y: 0, w: 60, h: 168 }];
+    const keep: Rect[] = [{ x: view.w - p.inset.right - 60, y: 0, w: 60, h: 220 }];
     if (p.inset.right > 0) keep.push({ x: view.w - p.inset.right, y: 0, w: p.inset.right, h: view.h });
     if (p.inset.bottom > 0) keep.push({ x: 0, y: view.h - p.inset.bottom, w: view.w, h: p.inset.bottom });
     const frame = frameOf(p.index, cam.current, view, {
