@@ -15,7 +15,7 @@ import '../../src/app/styles/links-and-notices.css';
 import '../../src/app/styles/forms.css';
 import '../../src/app/cogita/classes/classes.css';
 import { fromBase64Url, seal, sha256, toBase64Url, wrapKey } from '../../src/app/core/crypto';
-import { CodeKind } from '../../src/app/cogita/classes/ClassCode';
+import { CodeKind, OldCodes } from '../../src/app/cogita/classes/ClassCode';
 import { SendPanel, type SeatLinks } from '../../src/app/forms/FormLinks';
 import HandLinks from '../../src/app/forms/HandLinks';
 import { BindSeat } from '../../src/app/seats/BindSeat';
@@ -90,6 +90,11 @@ async function start(): Promise<void> {
     asked.push(`${init?.method ?? 'GET'} ${parts.slice(2).join('/')}`);
     if (typeof init?.body === 'string') sent.push({ path: parts.slice(-1)[0]!, body: JSON.parse(init.body) });
     const signedIn = view === 'bind' || view === 'account' || taken;
+    if (parts[3] === 'class-codes') {
+      const code = (id: string, learnOnly: boolean, mayEnd: boolean) => ({ invitationId: id, roleId: `r-${id}`, learnOnly, mayEnd, createdAt: '2026-09-02T08:00:00Z', expiresAt: '2027-08-31T00:00:00Z' });
+      const codes = { none: [code('i1', true, true)], shown: [code('i1', false, true)], behind: [code('i1', true, true), code('i2', false, true)], theirs: [code('i1', false, true), code('i2', false, false)], nobodys: [code('i2', false, false)] }[which ?? ''];
+      return codes === undefined ? say({ error: 'no' }, 404) : say({ codes, learnOnly: true });
+    }
     if (parts[0] === 'session') return signedIn ? say({ accountId: 'account', loginId: 'nela', masterKeySealed: null }) : say({}, 401);
     if (parts[0] === 'workspace' && signedIn) {
       if (parts[1] === 'seats') return say({ links: true, seats: row === null ? [] : [row], gone: waiting === null ? [] : [{ seatId: SEAT, areaName: 'Class 6b', at: '2026-03-05T10:00:00Z', until: '2026-04-04T10:00:00Z', leads: false, under: PATH }] });
@@ -165,6 +170,7 @@ void start().then(async () => {
           hand={async (id) => { asked.push(`hand ${id}`); if (id === 's1' && !asked.slice(0, -1).includes('hand s1')) throw new Error('no'); return `https://example.org/#/parish/class?miejsce=${id}.key`; }} />
         : view === 'back' ? <TakenAwayHere path={PATH} />
         : view === 'kinds' ? <><CodeKind kind="old" /><CodeKind kind="learning" /></>
+        : view === 'codes' ? <OldCodes me={{} as never} klass={{ areaId: 'class-1', joinInvitationId: 'i1' } as never} kind="old" onReplaced={() => undefined} />
           : view === 'office' ? <Office /> : <Page />}
       <UiHosts />
     </main>

@@ -23,7 +23,16 @@ const one = (key: string): string => `/workspace/fetch-sources/${encodeURICompon
 type Raw = Readonly<Record<string, unknown>>;
 /** What the service adds when it answers does not belong to the template. */
 const bare = ({ checked: _, ...raw }: Record<string, unknown>): Raw => raw;
-const put = (raw: Raw, version: number, position?: number): Promise<{ version: number }> => call(one(String(raw.key)), { method: 'PUT', body: JSON.stringify({ body: raw, version, position: position ?? null }) });
+/** `open`: the switch of the operator itself was pressed; the service opens a source for everybody in no other way. */
+const put = (raw: Raw, version: number, position?: number, open = false): Promise<{ version: number }> => call(one(String(raw.key)), { method: 'PUT', body: JSON.stringify({ body: raw, version, position: position ?? null, ...(open ? { open } : {}) }) });
+/** Does this template say "everybody" where nobody has pressed the switch for it? */
+const opensItself = (raw: Raw, had: Raw | undefined): boolean => raw.use === 'allowed' && had?.use !== 'allowed';
+/** What a file brings is for the operator alone until they switch it. */
+const notOpen = (raw: Raw, had: Raw | undefined): Raw => {
+  if (!opensItself(raw, had)) return raw;
+  const { allowed: _, ...rest } = raw;
+  return { ...rest, use: raw.read === undefined ? 'link' : 'me' };
+};
 
 export function SourcesAdmin() {
   const t = useT(), on = useTrial('sources');
@@ -62,13 +71,13 @@ function Bring({ rows, onDone }: { rows: readonly SourceRow[]; onDone: () => voi
   const file = useMemo((): SourcesFile | 'unreadable' | null => {
     return text.trim() === '' ? null : fileOf(text) ?? 'unreadable';
   }, [text]);
-  const there = (raw: Raw): SourceRow | undefined => rows.find((r) => r.raw.key === raw.key), same = (raw: Raw): boolean => { const had = there(raw); return had !== undefined && JSON.stringify(bare({ ...had.raw })) === JSON.stringify(raw); };
+  const there = (raw: Raw): SourceRow | undefined => rows.find((r) => r.raw.key === raw.key), raws = file === null || file === 'unreadable' ? [] : file.raws.map((raw) => notOpen(raw, there(raw)?.raw)), same = (raw: Raw): boolean => { const had = there(raw); return had !== undefined && JSON.stringify(bare({ ...had.raw })) === JSON.stringify(raw); };
   const run = async (): Promise<void> => {
     if (file === null || file === 'unreadable') return;
     setBusy(true); setFailed('');
     try {
       let n = 0;
-      for (const [i, raw] of file.raws.entries()) if (!same(raw)) { await put(raw, there(raw)?.version ?? 0, there(raw)?.position ?? rows.length + i + 1); n += 1; }
+      for (const [i, raw] of raws.entries()) if (!same(raw)) { await put(raw, there(raw)?.version ?? 0, there(raw)?.position ?? rows.length + i + 1); n += 1; }
       toast(t('fetch.admin.brought', { count: n }));
       setText('');
       onDone();
@@ -82,10 +91,11 @@ function Bring({ rows, onDone }: { rows: readonly SourceRow[]; onDone: () => voi
       {file === 'unreadable' && <p className="wk-warn">{t('fetch.admin.unreadable')}</p>}
       {file !== null && file !== 'unreadable' && <>
         <ul>
-          {file.raws.map((raw, i) => <li key={i}><strong>{file.templates[i]!.name}</strong> — {file.templates[i]!.edition}: {t(same(raw) ? 'fetch.admin.same' : there(raw) === undefined ? 'fetch.admin.new' : 'fetch.admin.changed')} ({t(`fetch.admin.use.${file.templates[i]!.use}`)})</li>)}
+          {raws.map((raw, i) => <li key={i}><strong>{file.templates[i]!.name}</strong> — {file.templates[i]!.edition}: {t(same(raw) ? 'fetch.admin.same' : there(raw) === undefined ? 'fetch.admin.new' : 'fetch.admin.changed')} ({t(`fetch.admin.use.${String(raw.use)}`)})</li>)}
         </ul>
+        {file.raws.some((raw) => opensItself(raw, there(raw)?.raw)) && <p className="wk-note" data-fetch-not-open="">{t('fetch.admin.notOpen')}</p>}
         {file.faults.map((f, i) => <p key={i} className="wk-warn" data-fetch-fault={f.at}>{f.key}{f.at === '' ? '' : ` · ${f.at}`}: {t(`fetch.admin.fault.${f.why}`)}</p>)}
-        <button type="button" className="wk-btn" disabled={busy || file.raws.every(same)} onClick={() => { void run(); }}>{t('fetch.admin.save')}</button>
+        <button type="button" className="wk-btn" disabled={busy || raws.every(same)} onClick={() => { void run(); }}>{t('fetch.admin.save')}</button>
       </>}
       {failed !== '' && <p className="wk-warn">{failed}</p>}
     </details>
@@ -119,7 +129,7 @@ function One({ row, onChanged }: { row: SourceRow; onChanged: () => void }) {
           {USES_OF_SOURCE.filter((u) => u === 'link' || template.read !== undefined).map((u) => <label key={u}><input type="radio" name={`use-${key}`} checked={(wants ?? template.use) === u} onChange={() => change(u)} />{t(`fetch.admin.use.${u}`)}</label>)}
         </fieldset>
         {wants === 'allowed' && (
-          <form className="fch-acts" onSubmit={(e) => { e.preventDefault(); if (by.trim() !== '') void run(() => put({ ...bare({ ...row.raw }), use: 'allowed', allowed: { by: by.trim(), on: today() } }, row.version)); }}>
+          <form className="fch-acts" onSubmit={(e) => { e.preventDefault(); if (by.trim() !== '') void run(() => put({ ...bare({ ...row.raw }), use: 'allowed', allowed: { by: by.trim(), on: today() } }, row.version, undefined, true)); }}>
             <label className="wk-field"><span>{t('fetch.admin.by')}</span><input value={by} required maxLength={200} onChange={(e) => setBy(e.target.value)} /></label>
             <button className="wk-btn" disabled={busy || by.trim() === ''}>{t('fetch.admin.allow')}</button>
           </form>
@@ -131,7 +141,7 @@ function One({ row, onChanged }: { row: SourceRow; onChanged: () => void }) {
       </>}
       <details className="wk-fold" onToggle={(e) => { if (e.currentTarget.open && text === null) setText(JSON.stringify(bare({ ...row.raw }), null, 2)); }}>
         <summary>{t('fetch.admin.edit')}</summary>
-        {text !== null && <EditJson text={text} own={key} busy={busy} onText={setText} onSave={(raw) => { void run(() => put(raw, row.version)); }} />}
+        {text !== null && <EditJson text={text} own={key} had={row.raw} busy={busy} onText={setText} onSave={(raw) => { void run(() => put(raw, row.version)); }} />}
         <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={() => { void ask({ title: t('fetch.admin.removeAsk', { name: key }), confirm: t('fetch.admin.remove'), danger: true }).then((yes) => { if (yes) void run(() => call(`${one(key)}?version=${row.version}`, { method: 'DELETE' })); }); }}>{t('fetch.admin.remove')}</button>
       </details>
       {failed !== '' && <p className="wk-warn" role="alert">{failed}</p>}
@@ -139,14 +149,16 @@ function One({ row, onChanged }: { row: SourceRow; onChanged: () => void }) {
   );
 }
 
-function EditJson({ text, own, busy, onText, onSave }: { text: string; own: string; busy: boolean; onText: (x: string) => void; onSave: (raw: Raw) => void }) {
+function EditJson({ text, own, had, busy, onText, onSave }: { text: string; own: string; had: Raw; busy: boolean; onText: (x: string) => void; onSave: (raw: Raw) => void }) {
   const t = useT();
   const file = useMemo(() => fileOf(text), [text]);
-  const raw = file?.faults.length === 0 && file.raws.length === 1 && file.raws[0]!.key === own ? file.raws[0]! : null;
+  const itself = file?.raws.some((one) => opensItself(one, had)) === true;
+  const raw = !itself && file?.faults.length === 0 && file.raws.length === 1 && file.raws[0]!.key === own ? file.raws[0]! : null;
   return (
     <>
       <textarea value={text} onChange={(e) => onText(e.target.value)} spellCheck={false} aria-label={t('fetch.admin.edit')} />
       {file === null ? <p className="wk-warn">{t('fetch.admin.unreadable')}</p> : file.faults.map((f, i) => <p key={i} className="wk-warn">{f.at}: {t(`fetch.admin.fault.${f.why}`)}</p>)}
+      {itself && <p className="wk-warn" data-fetch-not-open="">{t('fetch.admin.onlySwitch')}</p>}
       <p><button type="button" className="wk-btn" disabled={busy || raw === null} onClick={() => raw !== null && onSave(raw)}>{t('common.save')}</button></p>
     </>
   );

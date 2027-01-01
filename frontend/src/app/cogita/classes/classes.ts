@@ -32,7 +32,7 @@ import { t } from '../../core/i18n';
 import type { Ring, SealedRole } from '../../core/keys';
 import type { Me } from '../../core/me';
 import { forgetKeys, keysFor } from '../../core/ringOf';
-import { whoIsThere, whoNow, WorkspaceError } from '../../core/session';
+import { call, whoIsThere, whoNow, WorkspaceError } from '../../core/session';
 import { createIntake, loadIntake, loadIntakeHolders, shareIntake } from '../../forms/intake';
 import { createLink, issuerIn, linkState, linkUrlOf, loadLinks, revokeLink, setLinkAim, type LinkRow } from '../../links/linkAccess';
 import { termsBody, termsFor, type LinkTerms } from '../../links/shareRules';
@@ -589,6 +589,33 @@ export async function renewJoinLink(me: Me, klass: ClassOf, terms?: LinkTerms): 
   forgetKeys();
   forgetClasses();
   return link;
+}
+
+/* -- 2027-01-01 — codes of the old kind that still let people in ------------------------------------------------------------ */
+
+/** A code that works. `mayEnd`: whoever is signed in may take it back. */
+export interface OpenCode { readonly invitationId: string; readonly roleId: string; readonly learnOnly: boolean; readonly createdAt: string; readonly expiresAt: string; readonly mayEnd: boolean }
+
+/** The codes of the old kind of this class that still work, whoever made them. `null`: that cannot be said (an older service, or not for whoever asks). */
+export async function oldCodesOf(klass: Pick<ClassOf, 'areaId'>): Promise<readonly OpenCode[] | null> {
+  const got = await call<{ codes: readonly OpenCode[]; learnOnly: boolean }>(`/workspace/area/${encodeURIComponent(klass.areaId)}/class-codes`).catch(() => null);
+  return got === null || !got.learnOnly ? null : got.codes.filter((one) => !one.learnOnly);
+}
+
+/**
+ * ONE PRESS: a new code, only for learning, and every old one that may be ended ends; whoever has joined stays. Where the code of the class is a new one
+ * already and only older ones were left open, it stays: `url` is `null` then. First the new one: without it no old one ends. `left`: old ones that are still
+ * open (made by somebody else, or the service could not be reached).
+ */
+export async function replaceOldCodes(me: Me, klass: ClassOf): Promise<{ readonly url: string | null; readonly left: number }> {
+  const old = await oldCodesOf(klass);
+  if (old === null) throw new WorkspaceError(t('cogitaClass.err.failed'));
+  const ring = (await ringNow().catch(() => null)) ?? me.ring, current = klass.joinInvitationId?.toLowerCase() ?? null;
+  const url = current !== null && old.some((one) => one.invitationId.toLowerCase() === current) ? (await renewJoinLink(me, klass)).url : null;
+  for (const one of old) if (one.mayEnd) await revokeLink(one.invitationId, false, ring, one.roleId).catch(() => undefined);
+  forgetClasses();
+  const left = await oldCodesOf(klass);
+  return { url, left: (left ?? old).length };
 }
 
 /**

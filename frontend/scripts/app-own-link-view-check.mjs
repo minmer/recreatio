@@ -104,6 +104,13 @@ try {
     await b.open(`view=bind&left=0&lang=${lang}`, 300);
     await connect();
     check(`${at} … nobody learned there: no question`, await b.until("!!document.querySelector('[data-seat-bound=nothing]')"));
+    /* 2027-01-01 — right after connecting: keep your link, and what happens without it. */
+    check(`${at} … connected: save or print the own link, and nobody can help without it, whoever leads neither`, await b.until("!!document.querySelector('[data-bind-keep] [data-own-link]')")
+      && await b.eval("/(auch nicht, wer die Gruppe leitet|także ten, kto prowadzi grupę)/.test(document.querySelector('[data-bind-keep]').innerText) && document.querySelector('[data-bind-keep] [data-own-link]').value.includes('miejsce=kept-link')"));
+    await good('bind-keep');
+    await b.eval("(() => { const own = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow'); Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { configurable: true, get() { const w = own.get.call(this), doc = this.contentDocument; if (w !== null) w.print = () => { window.__sheet = { words: doc.body.textContent, code: doc.querySelector('svg') !== null }; }; return w; } }); })()");
+    await press('[data-bind-keep] [data-own-link-print]');
+    check(`${at} … printed: whose place, the address, a code for the camera, and the same sentence`, await b.eval("window.__sheet?.code === true && window.__sheet.words.includes('Nela Harbour') && window.__sheet.words.includes('miejsce=kept-link') && /(auch nicht, wer die Gruppe leitet|także ten, kto prowadzi grupę)/.test(window.__sheet.words)"));
     await b.open(`view=bind&left=-1&lang=${lang}`, 300);
     await connect();
     check(`${at} … it cannot be looked up: nothing is connected`, await b.until("!!document.querySelector('[data-bind-first=unread]')") && await b.eval("!__asked.some((a) => a.includes('bind'))"));
@@ -114,18 +121,20 @@ try {
     await good('bind-old');
     await connect();
     check(`${at} … offered right after`, await b.until("!!document.querySelector('[data-seat-bound=nothing] [data-bind-old=after] [data-bind-renew]')"));
+    check(`${at} … first the question about a new link, then which one to keep`, await b.eval("document.querySelector('[data-bind-keep]') === null"));
     await good('bind-old-after');
     await press('[data-bind-renew]');
     await b.until("!!document.querySelector('[data-link-new-yes]:not(:disabled)')");
     check(`${at} … nothing is made before the press`, await b.eval("__asked.some((a) => a.includes('take'))"), false);
     await press('[data-link-new-yes]');
     check(`${at} … pressed: a new link, and it says so`, await b.until("!!document.querySelector('[data-bind-old=made]')") && await b.eval("__asked.filter((a) => a === 'POST take').length"), 1);
+    check(`${at} … and it is the new one that is to be kept`, await b.until("!!document.querySelector('[data-bind-keep] [data-own-link]')") && await b.eval("!document.querySelector('[data-bind-keep] [data-own-link]').value.includes('kept-link')"));
     await b.open(`view=bind&left=0&case=known&lang=${lang}`, 300);
     await b.until("!!document.querySelector('[data-bind-old=before]')", 20000);
     await connect();
     await b.until("!!document.querySelector('[data-bind-renew-no]')");
     await press('[data-bind-renew-no]');
-    check(`${at} … "not now": it is offered once`, await b.until("!document.querySelector('[data-bind-old]') && !!document.querySelector('[data-seat-bound=nothing]')"));
+    check(`${at} … "not now": it is offered once, and the one in use is to be kept`, await b.until("!document.querySelector('[data-bind-old]') && !!document.querySelector('[data-seat-bound=nothing]') && !!document.querySelector('[data-bind-keep]')"));
     await b.open(`view=bind&left=0&lang=${lang}`, 300);
     await b.until("!!document.querySelector('[data-seat-bind]')", 20000);
     await new Promise((r) => setTimeout(r, 400));
@@ -240,6 +249,17 @@ try {
     await b.open(`view=kinds&lang=${lang}`, 200);
     check(`${at} class codes: both kinds are named`, await b.until("!!document.querySelector('[data-class-code-kind=old]') && !!document.querySelector('[data-class-code-kind=learning]')"));
     await good('kinds');
+
+    /* 2027-01-01 — is a code of the old kind still open: said for every class. `shown`: the code of the class itself; `behind`: an older one behind a new code. */
+    for (const [which, count, button, more] of [['none', 0, 0, false], ['shown', 1, 1, false], ['behind', 1, 1, false], ['theirs', 2, 1, true], ['nobodys', 1, 0, true]]) {
+      await b.open(`view=codes&case=${which}&lang=${lang}`, 200);
+      check(`${at} old codes (${which}): how many, one button where it can be ended`, await b.until(`document.querySelector('[data-class-old-codes]')?.dataset.classOldCodes === '${count}'`) && await b.eval("document.querySelectorAll('[data-class-old-replace]').length"), button);
+      check(`${at} … and what somebody else made is said`, await b.eval("/(jemand anderes|ktoś inny)/.test(document.querySelector('[data-class-old-codes]').innerText)"), more);
+      check(`${at} … looking ends nothing`, await b.eval("__asked.filter((a) => a.startsWith('POST'))"), []);
+      await good(`codes-${which}`);
+    }
+    await b.open(`view=codes&case=old-service&lang=${lang}`, 200);
+    check(`${at} old codes, and a service that does not know the question: what is known of the code that is shown`, await b.until("!!document.querySelector('[data-class-code-kind=old]')"));
 
     await b.open(`view=office&case=free&lang=${lang}`, 300);
     check(`${at} whoever leads: no link of somebody else, a new one can be made`, await b.until("!!document.querySelector('[data-link-issue]')") && await b.eval("!document.body.innerHTML.includes('miejsce=')"));

@@ -21,6 +21,9 @@
  *
  * <b>Ein alter Link, den vielleicht noch andere kennen, steht vor dem Verbinden da</b>, mit dem Knopf für einen neuen: Wer ihn hat, kann ein Konto
  * wieder wegnehmen. Gleich nach dem Verbinden wird es noch einmal angeboten.
+ *
+ * 2027-01-01 (Eigentümer) — <b>Nach dem Verbinden bittet die Seite, den eigenen Link zu speichern oder zu drucken</b>, und sagt in einem Satz, dass ohne
+ * Passwort und Link niemand helfen kann, auch nicht, wer die Gruppe leitet. Bei einem alten Link kommt erst die Frage nach dem neuen: gespeichert wird der, der bleibt.
  */
 
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -32,8 +35,10 @@ import { keysFor } from '../core/ringOf';
 import { whoIsThere, WorkspaceError, type Who } from '../core/session';
 import type { PlaceCame, PlaceLeft } from '../orbis/store/placeAlong';
 import { useRoleNames } from '../roles/roleNames';
+import { OwnLinkBox } from './OwnLinkBox';
 import { bindSeat, loadMySeats } from './seat';
 import type { SeatView } from './seatContext';
+import { linkTo, successorOf } from './seatKeep';
 
 const bold = { b: (s: string, key: number) => <strong key={key}>{s}</strong> };
 const PlaceAccess = lazy(() => import('./PlaceAccess'));
@@ -65,7 +70,7 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
   const [left, setLeft] = useState<PlaceLeft | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   /** Others may know the link in use; `renew`: its new one is being made, was made, or is not wanted now. */
-  const [old, setOld] = useState(false);
+  const [old, setOld] = useState<boolean | null>(null);
   const [renew, setRenew] = useState<'open' | 'made' | 'no' | null>(null);
   const names = useRoleNames(who);
   const t = useT();
@@ -107,7 +112,7 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
   useEffect(() => {
     if (who == null || fresh || seat.seatKey === null) return undefined;
     let alive = true;
-    void import('./ownLink').then((m) => m.linkState(seat.token)).then((said) => { if (alive) setOld(said.ready && said.state === 'known'); }, () => undefined);
+    void import('./ownLink').then((m) => m.linkState(seat.token)).then((said) => { if (alive) setOld(said.ready && said.state === 'known'); }, () => { if (alive) setOld(false); });
     return () => { alive = false; };
   }, [who, fresh, seat.token, seat.seatKey]);
 
@@ -139,6 +144,19 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
   };
 
   const wanted = others.find((p) => p.id === chosen);
+
+  /** The link in use, to be kept: after everything else is said, and after the question about a new one. */
+  const keep = (): ReactNode => {
+    if (!fresh && (old === null || (old && renew !== 'no'))) return null;
+    const url = linkTo(successorOf(seat.token)?.token ?? seat.token);
+    return url === null ? null : (
+      <div className="wk-note wk-own-link" role="group" aria-label={t('seats.keep.title')} data-bind-keep="">
+        <p><strong>{t('seats.keep.title')}</strong></p>
+        <p>{t('seats.keep.nobody')}</p>
+        <OwnLinkBox url={url} paper={seat.recipientName ?? t('seats.page.yourPlace')} />
+      </div>
+    );
+  };
 
   /** Erst nachsehen, dann fragen, dann verbinden. Ein eben entstandener Platz hat nichts, wonach zu fragen wäre. */
   const bind = async () => {
@@ -223,7 +241,7 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
           </div>
         )}
         {/* Not while something is on its way: it goes through the link in use. */}
-        {now && step !== 'look' && step !== 'ask' && step !== 'going' && oldLink('after')}
+        {now && step !== 'look' && step !== 'ask' && step !== 'going' && <>{oldLink('after')}{keep()}</>}
       </div>
     );
   }

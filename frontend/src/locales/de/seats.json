@@ -329,5 +329,11 @@
     "leadHand": "Kommt jemand nicht mehr hinein? Dann mach einen neuen Link. Der jetzige geht danach nicht mehr. Die verbundenen Konten bleiben und sehen deinen Namen. Wer ihn bekommt, macht mit allem weiter, was in diesem Platz getan wurde, ganz gleich von wem. Trennen lässt sich das nicht.",
     "leadIn": "Du bist oder warst selbst mit diesem Platz verbunden. Darum kann nur jemand anders, der die Gruppe leitet, hier einen neuen Link machen. Leitest du die Gruppe allein? Dann trenne zuerst dein Konto von diesem Platz, in deinem Konto unter „Meine Plätze“. Ist danach kein anderes Konto mehr verbunden, kannst du hier einen neuen Link machen.",
     "closed": "War dein Konto mit dem Platz verbunden und jemand hat es weggenommen? Melde dich an: 30 Tage lang kannst du zurück."
+  },
+  "keep": {
+    "print": "Link drucken",
+    "title": "Speichere oder drucke jetzt deinen eigenen Link.",
+    "nobody": "Ohne dein Passwort und ohne diesen Link kann dir niemand mehr helfen, auch nicht, wer die Gruppe leitet.",
+    "paper": "Das ist dein eigener Link. Bewahre ihn auf wie einen Schlüssel: Wer ihn hat, kann deinen Platz öffnen. Du öffnest ihn mit der Kamera eines Handys."
   }
 }

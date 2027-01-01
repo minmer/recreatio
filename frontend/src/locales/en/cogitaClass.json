@@ -134,7 +134,30 @@
     "deleteSaysKeeps": "The class is deleted for good: the join code stops working, the students ({count}) lose access to the class and to its knowledge base, and its lessons and sessions disappear. Students with an account keep their own progress ({kept}) — the class only loses access to it. People without an account lose their personal link and their answers ({answers}). The knowledge base itself stays. This cannot be undone.",
     "deleteSaysOld": "This server cannot delete a class yet, so it is only taken apart: the join code stops working, the students ({count}) lose access to the class and to what it opened, and the class disappears from this list. Their answers stay stored but are no longer shown here.",
     "oldKind": "This code is of the old kind: whoever joins with it without an account can also write in the group and see its dates. A new code is only for learning. Everyone who has joined keeps what they have.",
-    "onlyLearning": "Whoever joins with this code without an account is here only to learn: no chat of the group, no dates, no list of names. In a contest everybody sees the names people give themselves for it. Whoever joins with an account is an ordinary member and sees the chat, dates and names of the group."
+    "onlyLearning": "Whoever joins with this code without an account is here only to learn: no chat of the group, no dates, no list of names. In a contest everybody sees the names people give themselves for it. Whoever joins with an account is an ordinary member and sees the chat, dates and names of the group.",
+    "noOld": "No code of the old kind is open here.",
+    "oldOpen": {
+      "one": "A code of the old kind is still open (made on {date}).",
+      "other": "{count} codes of the old kind are still open (made on {date})."
+    },
+    "oldMeans": "Whoever joins with it without an account can also write in the group and see its dates.",
+    "replace": "Replace with a new code",
+    "replaceSays": "The new code is only for learning. The old one stops working at once, also where it is printed. Everyone who has joined keeps what they have.",
+    "end": {
+      "one": "End the old code",
+      "other": "End the old codes"
+    },
+    "endSays": "The code you show now is a new one and stays. Everyone who has joined keeps what they have.",
+    "oldReplaced": "Done. The old code no longer works; the class has a new one.",
+    "oldEnded": "Done. The old code no longer works. The code of the class is the same as before.",
+    "oldLeft": {
+      "one": "{count} old code is still open.",
+      "other": "{count} old codes are still open."
+    },
+    "oldTheirs": {
+      "one": "Somebody else made one of them. Only they can end it, or whoever leads the group of the learners.",
+      "other": "Somebody else made {count} of them. Only they can end them, or whoever leads the group of the learners."
+    }
   },
   "qr": {
     "label": "QR code of the class {name}",

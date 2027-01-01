@@ -127,6 +127,8 @@
       "size": "ist zu lang",
       "selector": "nennt kein Element",
       "allowed": "sagt nicht, wer es wann erlaubt hat"
-    }
+    },
+    "notOpen": "Diese Datei will eine Webseite für alle öffnen. Gespeichert wird sie trotzdem als „nur ich“. Öffnen kannst du sie selbst mit der Wahl „alle (erlaubt)“.",
+    "onlySwitch": "Für alle geöffnet wird eine Webseite nur mit der Wahl „alle (erlaubt)“ oben, nicht hier."
   }
 }

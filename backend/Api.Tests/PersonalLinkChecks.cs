@@ -325,6 +325,38 @@ internal static partial class PersonalLinkChecks
             await FilledInAsync(lead, stranger);
             await OlderAppAsync(area, pupils.Id, library);
             await LearningAsync(lead, area, pupils.Id, library);
+            await OldCodesAsync(lead, reader, stranger, pupils.Id, library);
+        }
+
+        /// <summary>2027-01-01 — which codes of a class still let people in, whoever made them.</summary>
+        private async Task OldCodesAsync(Actor lead, Actor reader, Actor stranger, Guid pupils, Guid library)
+        {
+            Guid area = await AreaAsync("codes"), elsewhere = await AreaAsync("other class");
+            await MemberAsync(lead.Person, area, "admin");
+            await MemberAsync(reader.Person, area, "read");
+            async Task<Guid> Made(bool learn, Guid by, string aim, string change = "")
+            {
+                var (proof, role) = await CodeAsync(pupils, learn);
+                await ExecAsync($"UPDATE app.invitation SET created_by_role_id = @by, aim = @aim{change} WHERE role_id = @role;", ("@by", by), ("@aim", aim), ("@role", role), ("@now", now));
+                return (Guid)(await ScalarAsync("SELECT id FROM app.invitation WHERE role_id = @role;", ("@role", role)))!;
+            }
+            var here = $"workspace/klasa/{Ids.ToText(area)}/{Ids.ToText(library)}";
+            Guid mine = await Made(false, lead.Person, here), theirs = await Made(false, stranger.Person, here), fresh = await Made(true, lead.Person, here), named = await Made(false, lead.Person, "parish/class");
+            await Made(false, lead.Person, here, ", revoked_at = @now");
+            await Made(false, lead.Person, here, ", expires_at = DATEADD(day, -1, @now)");
+            await Made(false, lead.Person, here, ", max_uses = 1, used_count = 1");
+            await Made(false, lead.Person, $"workspace/klasa/{Ids.ToText(elsewhere)}/{Ids.ToText(library)}");
+            await ExecAsync("INSERT INTO app.area_import_key (area_id, item_kind, item_key, ref_id, updated_at) VALUES (@a, N'link', N'class-join', @i, @now);", ("@a", area), ("@i", named), ("@now", now));
+
+            var path = $"/workspace/area/{area}/class-codes";
+            check((await GetAsync(path)).Status == 401 && (await GetAsync(path, reader)).Status == 403 && (await GetAsync(path, stranger)).Status == 403, "codes of a class: only for whoever leads it");
+            var got = await GetAsync(path, lead);
+            var codes = got.List("codes").ToDictionary(c => Guid.Parse(c.GetProperty("invitationId").GetString()!), c => (Learn: c.GetProperty("learnOnly").GetBoolean(), May: c.GetProperty("mayEnd").GetBoolean()));
+            check(got.Yes("learnOnly") && codes.Count == 4 && codes.Keys.ToHashSet().SetEquals([mine, theirs, fresh, named]), $"codes of a class: every one that works, also of somebody else, and the one the class names; none that ended, none of another class ({codes.Count})");
+            check(codes[mine] == (false, true) && codes[theirs] == (false, false) && codes[fresh] == (true, true), "… old and new are told apart, and whether whoever asks may end it");
+            check(!got.Body.Contains("ealed") && !got.Body.Contains("sha256", StringComparison.OrdinalIgnoreCase) && !got.Body.Contains(Ids.ToText(stranger.Person), StringComparison.OrdinalIgnoreCase), "… no secret, no name of whoever made it");
+            check(await CountAsync("SELECT COUNT(*) FROM app.invitation WHERE id IN (@a, @b, @c, @d) AND revoked_at IS NULL;", ("@a", mine), ("@b", theirs), ("@c", fresh), ("@d", named)) == 4, "… and looking ended none");
+            await ExecAsync("DELETE FROM app.area_import_key WHERE area_id = @a;", ("@a", area));
         }
 
         /// <summary>The service is there, 0171 is not: with the scripts themselves. And what was there before is as it was.</summary>

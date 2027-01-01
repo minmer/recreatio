@@ -50,7 +50,7 @@ export function LinkCare({ seat, under }: { seat: Pick<SeatView, 'token' | 'seat
         {shown && (
           <>
             <p>{t('seats.link.hint')}</p>
-            <OwnLinkBox url={local} />
+            <OwnLinkBox url={local} paper={t('seats.page.yourPlace')} />
             <PlaceAccess seatId={seatId} token={token} seatKey={seatKey} />
           </>
         )}

@@ -134,7 +134,30 @@
     "deleteSaysKeeps": "Die Klasse wird endgültig gelöscht: Der Code zum Beitreten gilt nicht mehr, die Schüler ({count}) verlieren den Zugang zur Klasse und zu ihrer Wissensbasis, und ihre Lektionen und Sitzungen verschwinden. Schüler mit Konto behalten ihren eigenen Fortschritt ({kept}) — nur die Klasse verliert den Zugang dazu. Personen ohne Konto verlieren ihren persönlichen Link und ihre Antworten ({answers}). Die Wissensbasis selbst bleibt. Das lässt sich nicht rückgängig machen.",
     "deleteSaysOld": "Dieser Server kann eine Klasse noch nicht löschen, darum wird sie nur auseinandergenommen: Der Code zum Beitreten gilt nicht mehr, die Schüler ({count}) verlieren den Zugang zur Klasse und zu dem, was sie öffnete, und die Klasse verschwindet aus dieser Liste. Ihre Antworten bleiben gespeichert, werden hier aber nicht mehr gezeigt.",
     "oldKind": "Dieser Code ist von der alten Art: Wer damit ohne Konto beitritt, kann auch in der Gruppe schreiben und ihre Termine sehen. Ein neuer Code ist nur zum Lernen. Wer schon beigetreten ist, behält alles.",
-    "onlyLearning": "Wer mit diesem Code ohne Konto beitritt, ist nur zum Lernen hier: kein Chat der Gruppe, keine Termine, keine Namensliste. In einem Wettbewerb sieht man die Namen, die sich alle dafür geben. Wer mit einem Konto beitritt, ist gewöhnliches Mitglied und sieht Chat, Termine und Namen der Gruppe."
+    "onlyLearning": "Wer mit diesem Code ohne Konto beitritt, ist nur zum Lernen hier: kein Chat der Gruppe, keine Termine, keine Namensliste. In einem Wettbewerb sieht man die Namen, die sich alle dafür geben. Wer mit einem Konto beitritt, ist gewöhnliches Mitglied und sieht Chat, Termine und Namen der Gruppe.",
+    "noOld": "Hier ist kein Code der alten Art mehr offen.",
+    "oldOpen": {
+      "one": "Ein Code der alten Art ist noch offen (gemacht am {date}).",
+      "other": "{count} Codes der alten Art sind noch offen (gemacht am {date})."
+    },
+    "oldMeans": "Wer damit ohne Konto beitritt, kann auch in der Gruppe schreiben und ihre Termine sehen.",
+    "replace": "Durch neuen Code ersetzen",
+    "replaceSays": "Der neue Code ist nur zum Lernen. Der alte gilt sofort nicht mehr, auch wo er ausgedruckt hängt. Wer schon beigetreten ist, behält alles.",
+    "end": {
+      "one": "Den alten Code beenden",
+      "other": "Die alten Codes beenden"
+    },
+    "endSays": "Der Code, den du jetzt zeigst, ist ein neuer und bleibt. Wer schon beigetreten ist, behält alles.",
+    "oldReplaced": "Fertig. Der alte Code gilt nicht mehr, die Klasse hat einen neuen.",
+    "oldEnded": "Fertig. Der alte Code gilt nicht mehr. Der Code der Klasse ist derselbe wie vorher.",
+    "oldLeft": {
+      "one": "{count} alter Code ist noch offen.",
+      "other": "{count} alte Codes sind noch offen."
+    },
+    "oldTheirs": {
+      "one": "Einen davon hat jemand anderes gemacht. Nur diese Person kann ihn beenden oder wer die Gruppe der Lernenden leitet.",
+      "other": "{count} davon hat jemand anderes gemacht. Nur diese Person kann sie beenden oder wer die Gruppe der Lernenden leitet."
+    }
   },
   "qr": {
     "label": "QR-Code der Klasse {name}",

@@ -337,5 +337,11 @@
     "leadHand": "Ktoś nie może już wejść? Zrób nowy link. Obecny przestanie działać. Połączone konta zostają i zobaczą Twoje imię. Kto go dostanie, będzie kontynuować wszystko, co zrobiono w tym miejscu, bez względu na to, kto to zrobił. Nie da się tego rozdzielić.",
     "leadIn": "Twoje konto jest albo było połączone z tym miejscem. Dlatego nowy link może tu zrobić tylko ktoś inny, kto prowadzi grupę. Nikt inny nie prowadzi tej grupy? Najpierw odłącz swoje konto od tego miejsca, na swoim koncie w „Moje miejsca”. Jeśli żadne inne konto nie będzie już połączone, możesz tu zrobić nowy link.",
     "closed": "Twoje konto było połączone z tym miejscem i ktoś odebrał mu dostęp? Zaloguj się: przez 30 dni możesz wrócić."
+  },
+  "keep": {
+    "print": "Wydrukuj link",
+    "title": "Zapisz teraz albo wydrukuj swój link.",
+    "nobody": "Bez hasła i bez tego linku nikt już nie będzie mógł ci pomóc, także ten, kto prowadzi grupę.",
+    "paper": "To twój własny link. Przechowuj go jak klucz: kto go ma, może otworzyć twoje miejsce. Otworzysz go aparatem telefonu."
   }
 }

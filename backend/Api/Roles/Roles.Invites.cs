@@ -43,6 +43,7 @@ public static partial class Roles
         app.MapPost("/workspace/invite/redeem", RedeemInviteAsync);
 
         app.MapPost("/workspace/invite/{id:guid}/aim", AimInviteAsync);
+        app.MapGet("/workspace/area/{id:guid}/class-codes", ClassCodesAsync);
 
         /* Ohne Konto: wer den Link öffnet, soll sehen, wozu er einlädt, bevor er sich anmeldet. */
         app.MapGet("/invite/{lookup}", ShowInviteAsync);
@@ -302,6 +303,60 @@ public static partial class Roles
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct)) held.Add(Ids.ToText(reader.GetGuid(0)));
         return held;
+    }
+
+    /// <summary>
+    /// 2027-01-01 — THE CODES OF A CLASS THAT STILL LET PEOPLE IN, whoever made them: the list of links shows everybody only their own, so a code somebody
+    /// else made, or one that could not be taken back when a new one was made, stayed open unseen. Read by whoever manages the class. It says when a code was
+    /// made and which kind it is; not its secret, not who made it, not who came with it. <c>mayEnd</c>: whoever asks may take it back (the rule of
+    /// <see cref="RevokeInviteAsync"/>). Nothing ends here.
+    /// </summary>
+    private static async Task ClassCodesAsync(HttpContext ctx, Db db, Guid id)
+    {
+        var who = await Auth.WhoAsync(ctx, db);
+        if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        if (!await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Kody klasy widzi ten, kto prowadzi tę grupę.");
+            return;
+        }
+
+        var rows = new List<(Guid Id, Guid Role, bool Learn, DateTimeOffset Created, DateTimeOffset Expires)>();
+        await using (var cmd = new SqlCommand($"""
+            SELECT i.id, i.role_id, {(Schema.PersonalLinksKnown ? "i.learn_only" : "CAST(0 AS bit)")}, i.created_at, i.expires_at
+            FROM app.invitation i JOIN app.role r ON r.id = i.role_id AND r.revoked_at IS NULL
+            WHERE i.purpose = N'area-link' AND i.revoked_at IS NULL AND i.expires_at > @now AND i.used_count < i.max_uses
+              AND (i.aim LIKE @aim OR i.id IN (SELECT k.ref_id FROM app.area_import_key k WHERE k.area_id = @area AND k.item_kind = N'link' AND k.item_key = N'class-join'))
+            ORDER BY i.created_at DESC;
+            """, connection))
+        {
+            cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+            cmd.Parameters.AddWithValue("@area", id);
+            cmd.Parameters.AddWithValue("@aim", $"workspace/klasa/{Ids.ToText(id)}/%");
+            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
+            while (await reader.ReadAsync(ctx.RequestAborted)) rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetBoolean(2), reader.GetDateTimeOffset(3), reader.GetDateTimeOffset(4)));
+        }
+
+        var codes = new List<object>();
+        if (rows.Count > 0)
+        {
+            var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
+            var (_, edges) = await GraphAsync(connection, null, ctx.RequestAborted);
+            var held = Held(edges);
+            var mine = person is { } me ? RoleGraph.Reachable(me, held) : [];
+            var creators = await LinkCreatorsAsync(connection, null, ctx.RequestAborted);
+            foreach (var row in rows)
+                codes.Add(new
+                {
+                    invitationId = Ids.ToText(row.Id), roleId = Ids.ToText(row.Role), learnOnly = row.Learn, createdAt = row.Created, expiresAt = row.Expires,
+                    mayEnd = SignersOf(row.Role, creators, held).Overlaps(mine)
+                });
+        }
+        ctx.Response.Headers.CacheControl = "no-store";
+        /* `learnOnly`: the kinds can be told apart (0171). */
+        await ctx.Response.WriteAsJsonAsync(new { codes, learnOnly = Schema.PersonalLinksKnown });
     }
 
     private static async Task ListInvitesAsync(HttpContext ctx, Db db)

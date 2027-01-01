@@ -127,6 +127,8 @@
       "size": "is too long",
       "selector": "names no element",
       "allowed": "says neither who allowed it nor when"
-    }
+    },
+    "notOpen": "This file wants to open a website for everybody. It is saved as “only me” all the same. You open it yourself, with the choice “everybody (allowed)”.",
+    "onlySwitch": "A website is opened for everybody only with the choice “everybody (allowed)” above, not here."
   }
 }

@@ -38,7 +38,7 @@ export default function OfficeFetch({ piece }: { piece: MissingPiece }) {
   if (sources === 'lost') return piece.first ? <p className="wk-note">{t('fetch.lost')} <button type="button" className="wk-link-btn" onClick={() => { setSources('coming'); setRound((n) => n + 1); }}>{t('fetch.again')}</button></p> : null;
   const rows = sources.templates.flatMap((template): One[] => {
     if (template.of !== 'office' || tongue(template.lang) !== tongue(piece.language)) return [];
-    const ask: OfficeAsk = { date: piece.date, hour: piece.hour, today: todayIn(DEFAULT_CONTEXT.time_zone) }, there = officeFor(template, ask);
+    const ask: OfficeAsk = { me: sources.me, date: piece.date, hour: piece.hour, today: todayIn(DEFAULT_CONTEXT.time_zone) }, there = officeFor(template, ask);
     if (there === null) return [];
     const no = shut(template, { me: sources.me, device: deviceHere, use: 'read' });
     return [{ template, there, ask, why: no === 'off' || there.text === 'no' ? 'off' : there.text === 'closed' ? 'closed' : no === 'app' ? 'app' : piece.psalms === null || piece.psalms.length === 0 ? 'unknown' : null }];

@@ -186,6 +186,8 @@ try {
   await b.eval("(() => { const e = document.querySelector('[data-fetch-bring] textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(e, window.__file); e.dispatchEvent(new Event('input', { bubbles: true })); })()"); await b.sleep(150);
   assert.equal(await many('[data-fetch-bring] li'), 5);
   assert.equal(await many('[data-fetch-fault]'), 0);
+  assert.equal(await many('[data-fetch-bring] [data-fetch-not-open]'), 1, 'a file that says "everybody": said that it is saved as "only me"');
+  assert.match(await text('[data-fetch-bring] li'), /tylko ja/);
   await press('[data-fetch-bring] .wk-btn'); assert.ok(await b.until("document.querySelectorAll('[data-fetch-row]').length === 5"));
   const row = '[data-fetch-row="old-bible"]';
   assert.equal(await b.eval(`document.querySelector('${row} [data-fetch-checked]').dataset.fetchChecked`), 'never');
@@ -194,6 +196,16 @@ try {
   assert.equal(await b.eval(`document.querySelector('${row} [data-fetch-checked]').dataset.fetchChecked`), 'never', 'the check itself changes nothing');
   await shot('admin-check-1280-pl');
   await press(`${row} [data-fetch-expect]`); assert.ok(await b.until(`document.querySelector('${row} [data-fetch-checked]')?.dataset.fetchChecked === 'true'`));
+  const use = () => b.eval(`[...document.querySelectorAll('${row} [name="use-old-bible"]')].findIndex((e) => e.checked)`);
+  assert.equal(await use(), 1, '"only me", also after the check was confirmed');
+  await press(`${row} > details:last-of-type summary`); await b.sleep(120);
+  await field(`${row} > details:last-of-type textarea`, await b.eval(`document.querySelector('${row} > details:last-of-type textarea').value.replace(/"use": "me"/, '"use": "allowed", "allowed": { "by": "x", "on": "2026-12-31" }')`)); await b.sleep(120);
+  assert.equal(await many(`${row} [data-fetch-not-open]`), 1, 'the JSON opens nothing for everybody');
+  assert.equal(await b.eval(`document.querySelector('${row} > details:last-of-type .wk-btn').disabled`), true);
+  await b.eval(`document.querySelectorAll('${row} [name="use-old-bible"]')[2].click()`); await b.sleep(80);
+  await field(`${row} .fch-acts input`, 'the library'); await b.sleep(60);
+  await press(`${row} form.fch-acts button`); assert.ok(await b.until(`document.querySelector('${row} [data-fetch-checked]')?.dataset.fetchChecked === 'never'`)); await b.sleep(150);
+  assert.equal(await use(), 2, 'the switch does, and a new check is needed');
   await b.size(390, 844, true); await b.sleep(150); await fits('operator 390'); await shot('admin-390-pl');
   ok('the operator: brings a file, checks, writes the check down; somebody else sees nothing of it');
 

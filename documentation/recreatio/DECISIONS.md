@@ -215,6 +215,12 @@ Whoever leads may connect a place, because they may have one of their own; it is
 To take it back: `Forms/Seat.Back.cs` (coming back: `BackDays`), `Forms/Seat.Claimed.cs` (the marked place), `Forms/Seat.Holders.cs` and `frontend/src/app/seats/PlaceAccess.tsx`; nobody could disconnect then.
 
 **R37 What a place for learning reads.** Only collections of knowledge and worlds of Orbis. A source (a book, a text, a song) it reads only as the single entry that something it learns with cites, and what that entry names itself; never the list. The code that is held without joining gets the same. Every kind of collection has its line in `Library.Learning.cs`; a new kind that nobody decided about is refused, and a check fails until somebody does.
+
+**R38 Forgotten password and lost link (the owner, 2027-01-01).** Nobody opens such a place again, whoever leads neither. So the page says it in time: right after an account was connected it asks to save or print the own link, and says in one sentence that without password and link nobody can help. Where others may know the link, the question about a new one comes first; the link that stays is the one to keep.
+
+**R39 Old class codes (the owner, 2027-01-01).** Places that exist keep everything, and no code ends by itself. Every class says whether a code of the old kind is still open, also one that somebody else made or that was left open behind a newer one; one press puts a code only for learning in its place. Whoever leads the class is told how many there are and since when, not who made them.
+
+**R40 "Only me" stays (the owner, 2027-01-01).** A website for passages is opened for everybody only by the switch of the operator. A confirmed check, a file that is brought and a changed template do not open it: the service refuses, and the app keeps a second lock of its own.
 Every writing address of the service is asked by such a place in the check, not only the reading ones; an address that is new and answers it differently from a stranger has to be named there.
 A citation by a short key instead of the entry is not found by such a place; what the app writes itself are entries.
 To take it back: `Library.Learning.cs`.

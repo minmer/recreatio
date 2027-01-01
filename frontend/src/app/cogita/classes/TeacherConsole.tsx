@@ -29,7 +29,7 @@ import { loadLinks } from '../../links/linkAccess';
 import { viewPath } from '../../routes';
 import { openIntakePrivate } from '../../forms/intake';
 import { loadSeats, mayManageLink, officeSeatKey, relinkSeat, revokeSeat, seatKeyMiss, type SeatRow } from '../../seats/seat';
-import { CodeKind } from './ClassCode';
+import { CodeKind, OldCodes } from './ClassCode';
 import { handLink, mayHandLink } from '../../seats/handLink';
 import { openLink } from '../../seats/seatCheck';
 import { pageLink } from '../../seats/seatKeep';
@@ -346,7 +346,7 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
           : <button type="button" className="wk-btn wk-btn-line" disabled={busy} title={t('cogitaFollow.console.startSays')} onClick={() => act(() => startFollow(lib, me, { areaId: klass.areaId, name: klass.name }))} data-follow-console-start={klass.areaId}><Icon name="eye" />{t('cogitaFollow.console.start')}</button>)}
         <a className="wk-btn wk-btn-line" href={href('postepy', klass.areaId)} data-class-progress={klass.areaId}><Icon name="list" />{t('cogitaClass.card.progress')}</a>
       </div>
-      {kind === 'old' && !(open && tab === 'join') && <CodeKind kind={kind} />}
+      <OldCodes me={me} klass={klass} kind={kind} onReplaced={(made) => { onChanged(); if (made !== null) onShow(made); }} />
       <Suspense fallback={null}><ClassStart klass={klass} /></Suspense>
       {dead !== null && klass.joinInvitationId !== null && <DeadCode dead={dead} />}
       {url === null && dead === null && klass.joinInvitationId !== null && <p className="cl-note">{t('cogitaClass.card.notYours')}</p>}
@@ -578,7 +578,7 @@ function ClassJoin({ klass, url, dead, kind, count, busy, onShow, onRenew, onClo
       {dead !== null && klass.joinInvitationId !== null ? <DeadCode dead={dead} />
         : <p className="cl-note">{klass.joinInvitationId === null ? t('cogitaClass.console.joinClosed') : t('cogitaClass.console.joinOpen', { count: count ?? 0 })}</p>}
       {url !== null && url !== undefined && <div className="cl-own-qr"><QrCode value={url} size={180} marginSize={2} /></div>}
-      <CodeKind kind={kind} />
+      {kind === 'learning' && <CodeKind kind={kind} />}
       <div className="wk-actions">
         {url !== null && url !== undefined && <button type="button" className="wk-btn" onClick={() => onShow(url)}><Icon name="fit" />{t('cogitaClass.card.showQr')}</button>}
         <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={onRenew}><Icon name="refresh" />{klass.joinInvitationId === null ? t('cogitaClass.card.open') : t('cogitaClass.card.renew')}</button>

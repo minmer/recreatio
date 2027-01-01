@@ -164,10 +164,14 @@ void forms;
 is('words that are not there', why(w(m.formsIn('Tych słów tutaj nie ma'), [])), 'words');
 
 /* -- 8 The prayer of the hours ---------------------------------------------------------------------------------------------------------------------------------------------- */
-const H = T.hours, day = { date: '2026-12-31', hour: 'vespers', today: '2026-12-31' };
+const H = T.hours, day = { me: true, date: '2026-12-31', hour: 'vespers', today: '2026-12-31' };
 is('the link leads to the day', m.officeFor(H, day).link, 'https://hours.example.org/xii_26/3112/index.php3');
 is('which days are open', [['2026-12-01', '2026-12-31'], ['2026-11-30', '2026-12-31'], ['2027-01-01', '2026-12-29'], ['2027-01-01', '2026-12-30'], ['2027-01-20', '2026-12-31'], ['2027-02-01', '2026-12-31'], ['2027-02-30', '2027-02-01']].map(([d, today]) => m.officeOpen(d, today, 2)), [true, false, false, true, true, false, false]);
 is('only the link: another day, a check that failed, a source that is only a link', [m.officeFor(H, { ...day, date: '2026-10-01' }).text, m.officeFor({ ...H, checked: { ok: false, at: '' } }, day).text, m.officeFor({ ...H, use: 'link' }, day).text], ['closed', 'no', 'no']);
+{ const mine = { ...H, use: 'me', checked: { ok: true, at: '' } }, open = { ...mine, use: 'allowed', allowed: { by: 'x', on: '2026-12-31' } }; let n = 0; const wire = async () => { n += 1; return 'net'; };
+  is('"only me" stays with the operator, also after a right check, whatever the service sent along', [m.officeFor(mine, day).text, m.officeFor(mine, { ...day, me: false }).text, m.officeFor(open, { ...day, me: false }).text], ['fetch', 'no', 'fetch']);
+  await m.fetchOffice(mine, { ...day, me: false }, { psalms: [113, 147] }, wire); is('… and the website is not even asked', n, 0);
+  is('… the same for a passage: a visitor, a member, in the browser and in the app', ['browser', 'app'].flatMap((device) => [true, false].map((me) => m.shut({ ...mine, read: { ...mine.read, way: 'browser' } }, { me, device, use: 'read' }))), [null, 'off', null, 'off']); }
 is('never printed, never shown to a room', [m.officeFor(H, day).print, m.officeFor(H, day).live], [false, false]);
 is('a source that is no prayer', m.officeFor(T['old-bible'], day), null);
 const hourPage = (o = {}) => `<HTML><HEAD><META HTTP-EQUIV="Content-Type" CONTENT="text/html; CHARSET=ISO-8859-2"></HEAD><BODY><b class=day>${o.day ?? '31.12.2026'}</b><A name="hymn"></A><div class=a>Wieczór kładzie się na wodzie</div><div class=b>i gasną łodzie</div><A name="psalm"></A><div class=cd><font color=red>1 ant.</font> Woda płynie.</div><div class=c>Psalm 113</div><div class=c>Wymyślony wers pierwszy</div><div class=d>i jego druga połowa</div><div style="background: #FAE6D2">Reklama</div><div class=c>Psalm ${o.second ?? 147}</div><div class=c>Wymyślony wers drugi</div><A name="czyt"></A>Krótkie wymyślone czytanie.</BODY></HTML>`;

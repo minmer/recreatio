@@ -131,6 +131,8 @@
       "size": "jest za długie",
       "selector": "nie wskazuje żadnego elementu",
       "allowed": "nie mówi, kto i kiedy na to pozwolił"
-    }
+    },
+    "notOpen": "Ten plik chce otworzyć stronę dla wszystkich. Mimo to zostanie zapisana jako „tylko ja”. Otworzysz ją samodzielnie wyborem „wszyscy (dozwolone)”.",
+    "onlySwitch": "Stronę otwiera się dla wszystkich tylko wyborem „wszyscy (dozwolone)” powyżej, nie tutaj."
   }
 }

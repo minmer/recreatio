@@ -136,7 +136,38 @@
     "deleteSaysKeeps": "Klasa zostanie usunięta na zawsze: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do jej bazy wiedzy, a jej lekcje i sesje znikają. Uczniowie z kontem zachowują swoje postępy ({kept}) — klasa traci tylko dostęp do nich. Osoby bez konta tracą swój osobisty link i swoje odpowiedzi ({answers}). Sama baza wiedzy zostaje. Tego nie da się cofnąć.",
     "deleteSaysOld": "Ten serwer nie umie jeszcze usunąć klasy, więc zostanie ona tylko rozebrana: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do tego, co otwierała, a klasa znika z tej listy. Ich odpowiedzi zostają zapisane, ale nie są tu już pokazywane.",
     "oldKind": "Ten kod jest starego rodzaju: kto dołączy nim bez konta, może też pisać w grupie i widzieć jej terminy. Nowy kod służy tylko do nauki. Kto już dołączył, zachowuje wszystko.",
-    "onlyLearning": "Kto dołączy tym kodem bez konta, jest tu tylko do nauki: bez rozmów grupy, terminów i listy nazwisk. W zawodach widać imiona, które każdy sam sobie wpisze. Kto dołączy z kontem, jest zwykłym członkiem i widzi rozmowy, terminy i nazwiska w grupie."
+    "onlyLearning": "Kto dołączy tym kodem bez konta, jest tu tylko do nauki: bez rozmów grupy, terminów i listy nazwisk. W zawodach widać imiona, które każdy sam sobie wpisze. Kto dołączy z kontem, jest zwykłym członkiem i widzi rozmowy, terminy i nazwiska w grupie.",
+    "noOld": "Nie ma tu już otwartego kodu dawnego rodzaju.",
+    "oldOpen": {
+      "one": "Kod dawnego rodzaju jest jeszcze otwarty (utworzony {date}).",
+      "few": "{count} kody dawnego rodzaju są jeszcze otwarte (utworzone {date}).",
+      "many": "{count} kodów dawnego rodzaju jest jeszcze otwartych (utworzone {date}).",
+      "other": "{count} kodu dawnego rodzaju jest jeszcze otwarte (utworzone {date})."
+    },
+    "oldMeans": "Kto dołączy z nim bez konta, może też pisać w grupie i widzi jej terminy.",
+    "replace": "Zastąp nowym kodem",
+    "replaceSays": "Nowy kod jest tylko do nauki. Stary od razu przestaje działać, także tam, gdzie wisi wydrukowany. Kto już dołączył, zachowuje wszystko.",
+    "end": {
+      "one": "Zakończ stary kod",
+      "few": "Zakończ stare kody",
+      "many": "Zakończ stare kody",
+      "other": "Zakończ stare kody"
+    },
+    "endSays": "Kod, który teraz pokazujesz, jest nowy i zostaje. Kto już dołączył, zachowuje wszystko.",
+    "oldReplaced": "Gotowe. Stary kod już nie działa, klasa ma nowy.",
+    "oldEnded": "Gotowe. Stary kod już nie działa. Kod klasy jest ten sam co wcześniej.",
+    "oldLeft": {
+      "one": "{count} stary kod jest jeszcze otwarty.",
+      "few": "{count} stare kody są jeszcze otwarte.",
+      "many": "{count} starych kodów jest jeszcze otwartych.",
+      "other": "{count} starego kodu jest jeszcze otwarte."
+    },
+    "oldTheirs": {
+      "one": "Jeden z nich utworzył ktoś inny. Zakończyć go może tylko ta osoba albo ten, kto prowadzi grupę uczących się.",
+      "few": "{count} z nich utworzył ktoś inny. Zakończyć je może tylko ta osoba albo ten, kto prowadzi grupę uczących się.",
+      "many": "{count} z nich utworzył ktoś inny. Zakończyć je może tylko ta osoba albo ten, kto prowadzi grupę uczących się.",
+      "other": "{count} z nich utworzył ktoś inny. Zakończyć je może tylko ta osoba albo ten, kto prowadzi grupę uczących się."
+    }
   },
   "qr": {
     "label": "Kod QR klasy {name}",

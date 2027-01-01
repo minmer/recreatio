@@ -15,7 +15,7 @@ import { fillAddress, type Template } from './template';
 /** Our names of the hours; the template says how the website writes them. */
 export const OFFICE_HOURS = ['invitatory', 'readings', 'lauds', 'terce', 'sext', 'none', 'vespers', 'compline'] as const;
 export type OfficeHour = (typeof OFFICE_HOURS)[number];
-export interface OfficeAsk { /** Which office of the day, as the website marks it in its addresses; the person chose it there. */ readonly office?: string; readonly /** `2026-12-31` */ date: string; readonly hour: OfficeHour; readonly today: string }
+export interface OfficeAsk { /** The operator of the service: whom "only me" means. */ readonly me: boolean; /** Which office of the day, as the website marks it in its addresses; the person chose it there. */ readonly office?: string; readonly /** `2026-12-31` */ date: string; readonly hour: OfficeHour; readonly today: string }
 export interface OfficeThere {
   readonly key: string;
   readonly name: string;
@@ -53,7 +53,7 @@ export function officeFor(t: Template, ask: OfficeAsk): OfficeThere | null {
   if (t.of !== 'office' || !real(ask.date)) return null;
   const link = fillAddress(withOffice(t.link), valuesOf(t, ask.date, ask.hour), t.site, t.blank);
   if (link === null) return null;
-  const may = t.read !== undefined && t.use !== 'link' && t.checked?.ok !== false && t.hours[ask.hour] !== undefined;
+  const may = t.read !== undefined && (t.use === 'allowed' || (t.use === 'me' && ask.me)) && t.checked?.ok !== false && t.hours[ask.hour] !== undefined;
   return { key: t.key, name: t.name, edition: t.edition, link, text: !may ? 'no' : officeOpen(ask.date, ask.today, t.nextFrom) ? 'fetch' : 'closed', print: false, live: false };
 }
 

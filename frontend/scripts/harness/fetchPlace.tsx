@@ -87,9 +87,10 @@ window.fetch = async (url, init) => {
   if (key !== null) {
     const had = rows.find((r) => r.body.key === key[1]);
     if (init?.method === 'DELETE') { rows = rows.filter((r) => r !== had); return json({ removed: true }); }
-    const said = JSON.parse(String(init?.body)) as { body?: Record<string, unknown>; ok?: boolean; rows?: unknown; expects?: unknown; version: number };
+    const said = JSON.parse(String(init?.body)) as { body?: Record<string, unknown>; ok?: boolean; rows?: unknown; expects?: unknown; version: number; open?: boolean };
     if ((had?.version ?? 0) !== said.version) return json({ error: 'changed', verdict: 'changed' }, 409);
     if (key[2] !== undefined) { had!.checked = { ok: said.ok!, at: '2026-12-31T12:00:00Z' }; had!.says = said.rows; had!.version += 1; if (said.expects != null) had!.body = { ...had!.body, expects: said.expects }; return json({ version: had!.version }); }
+    if (said.body!.use === 'allowed' && had?.body.use !== 'allowed' && said.open !== true) return json({ error: 'only the switch', verdict: 'open' }, 409);
     if (had === undefined) rows.push({ body: said.body!, version: 1, position: rows.length + 1, says: null, checked: undefined }); else Object.assign(had, { body: said.body!, version: had.version + 1, checked: undefined, says: null });
     return json({ version: 1 });
   }

@@ -29,6 +29,7 @@ namespace Api;
 public static partial class FetchSources
 {
     public const int MaxBody = 64 * 1024;
+    private const string NotOpened = "Only the switch opens a website for everybody.";
     public const int MaxSources = 60;
     private const int MaxSays = 4000;
 
@@ -40,7 +41,8 @@ public static partial class FetchSources
         app.MapPost("/workspace/fetch-sources/{key}/check", CheckedAsync);
     }
 
-    public sealed record WriteRequest(JsonObject? Body, int? Position, int? Version);
+    /// <param name="Open">The operator's own switch: this source is from now on for everybody. Without it no writing opens one (a file that is brought, a template that is edited).</param>
+    public sealed record WriteRequest(JsonObject? Body, int? Position, int? Version, bool? Open = null);
     public sealed record CheckRequest(bool? Ok, int? Version, JsonArray? Rows, JsonArray? Expects);
 
     /* -- What a template may say ------------------------------------------------------------------------------------- */
@@ -189,6 +191,7 @@ public static partial class FetchSources
 
         /* A template that is changed has not been checked: everybody but the operator gets the link until it was. */
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, ctx.RequestAborted);
+        if (asked.Open != true && (string?)body["use"] == "allowed" && !await OpenAlreadyAsync(connection, tx, key, ctx.RequestAborted)) { await FailAsync(ctx, 409, "open", NotOpened); return; }
         await using var cmd = new SqlCommand("""
             DECLARE @had int = (SELECT version FROM app.fetch_source WITH (UPDLOCK, HOLDLOCK) WHERE source_key = @key), @all int = (SELECT COUNT(*) FROM app.fetch_source WITH (UPDLOCK, HOLDLOCK));
             IF ISNULL(@had, 0) <> @seen SELECT -1;
@@ -215,6 +218,13 @@ public static partial class FetchSources
         if (said == -1) { await FailAsync(ctx, 409, "changed", "The template was changed in the meantime."); return; }
         if (said == -2) { await FailAsync(ctx, 409, "many", $"There are already {MaxSources} templates."); return; }
         await ctx.Response.WriteAsJsonAsync(new { version = said });
+    }
+
+    private static async Task<bool> OpenAlreadyAsync(SqlConnection connection, SqlTransaction tx, string key, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT body FROM app.fetch_source WITH (UPDLOCK, HOLDLOCK) WHERE source_key = @key;", connection, tx);
+        cmd.Parameters.AddWithValue("@key", key);
+        return await cmd.ExecuteScalarAsync(ct) is string had && JsonNode.Parse(had) is JsonObject body && (string?)body["use"] == "allowed";
     }
 
     private static async Task RemoveAsync(HttpContext ctx, string key, int? version, Db db, IConfiguration config)

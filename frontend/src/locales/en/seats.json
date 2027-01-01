@@ -329,5 +329,11 @@
     "leadHand": "Can somebody no longer get in? Then make a new link. The one in use stops working. The connected accounts stay and see your name. Whoever gets it goes on with everything that was done in this place, no matter by whom. It cannot be separated.",
     "leadIn": "You are or were connected to this place yourself. So only somebody else who leads the group can make a new link here. Do you lead the group alone? Then disconnect your account from this place first, in your account under “My places”. If no other account is connected after that, you can make a new link here.",
     "closed": "Was your account connected to the place, and somebody took it away? Sign in: you can come back for 30 days."
+  },
+  "keep": {
+    "print": "Print the link",
+    "title": "Now save or print your own link.",
+    "nobody": "Without your password and without this link nobody can help you any more, not even whoever leads the group.",
+    "paper": "This is your own link. Keep it like a key: whoever has it can open your place. Open it with the camera of a phone."
   }
 }

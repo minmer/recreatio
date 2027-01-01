@@ -148,8 +148,8 @@ internal static class FetchSourceChecks
 
         private const string List = "/library/fetch-sources", One = "/workspace/fetch-sources/";
         private JsonObject Good(int at) => vectors["good"]![at]!.DeepClone().AsObject();
-        private Task<Reply> PutAsync(Actor? who, JsonObject body, int version = 0, string? key = null, string? origin = null) =>
-            SendAsync(HttpMethod.Put, One + (key ?? (string)body["key"]!), who, new JsonObject { ["body"] = body, ["version"] = version }, origin);
+        private Task<Reply> PutAsync(Actor? who, JsonObject body, int version = 0, string? key = null, string? origin = null, bool open = true) =>
+            SendAsync(HttpMethod.Put, One + (key ?? (string)body["key"]!), who, new JsonObject { ["body"] = body, ["version"] = version, ["open"] = open ? true : null }, origin);
         private Task<Reply> CheckAsync(Actor? who, string key, bool ok, int version, JsonArray? rows = null, JsonArray? expects = null) =>
             SendAsync(HttpMethod.Post, $"{One}{key}/check", who, new JsonObject { ["ok"] = ok, ["version"] = version, ["rows"] = rows ?? [], ["expects"] = expects });
         private async Task<JsonObject?> SeenAsync(Actor? who, string key) =>
@@ -223,6 +223,18 @@ internal static class FetchSourceChecks
             check((await SeenAsync(null, "old-bible"))!["body"]!["read"] is not null, "allowed and found right: a visitor may read it on their device");
             var closed = (await SeenAsync(null, "own-bible"))!["body"]!;
             check(closed["read"] is null && (string?)closed["use"] == "link" && closed["checked"] is null && (string?)closed["link"] is { Length: > 0 }, "only for the operator: everybody else gets the link, also after a right check");
+            check((string?)(await SeenAsync(lead, "own-bible"))!["body"]!["use"] == "me" && (await SeenAsync(other, "own-bible"))!["body"]!["read"] is null, "a check that was confirmed leaves \"only me\" as it is, also for somebody with an account");
+            await CheckAsync(lead, "own-bible", true, 2, rows.DeepClone().AsArray(), expects.DeepClone().AsArray());
+            check((string?)(await SeenAsync(lead, "own-bible"))!["body"]!["use"] == "me" && (await SeenAsync(null, "own-bible"))!["body"]!["read"] is null, "… also when what was found is expected from now on");
+            var wide = (await SeenAsync(lead, "own-bible"))!["body"]!.DeepClone().AsObject();
+            wide["use"] = "allowed"; wide["allowed"] = new JsonObject { ["by"] = "the operator", ["on"] = "2026-12-31" };
+            var shut = await PutAsync(lead, wide.DeepClone().AsObject(), 3, open: false);
+            check(shut.Status == 409 && shut.Verdict == "open" && (await SeenAsync(null, "own-bible"))!["body"]!["read"] is null, "\"everybody\" in a file or in the JSON opens nothing: only the switch does");
+            var strange = wide.DeepClone().AsObject(); strange["key"] = "brought";
+            check((await PutAsync(lead, strange, 0, open: false)).Verdict == "open" && await SeenAsync(lead, "brought") is null, "… not for a new one either");
+            check((await PutAsync(lead, wide.DeepClone().AsObject(), 3)).Status == 200 && (await SeenAsync(null, "own-bible"))!["body"]!["read"] is null && (await CheckAsync(lead, "own-bible", true, 4)).Status == 200
+                && (await SeenAsync(null, "own-bible"))!["body"]!["read"] is not null, "the switch, and a right check after it: then a visitor reads it");
+            check((await PutAsync(lead, wide.DeepClone().AsObject(), 5, open: false)).Status == 200, "one that is open may be changed without the switch");
             check((await SeenAsync(null, "old-bible"))!["body"]!["expects"] is null && (await SeenAsync(lead, "old-bible"))!["body"]!["expects"]!.AsArray().Count == 1, "what is expected is for the operator");
 
             check((await CheckAsync(lead, "old-bible", false, 2)).Status == 200, "a check that failed is written down");

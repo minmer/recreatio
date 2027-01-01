@@ -65,7 +65,7 @@ eq('one reading there, two here: nobody guesses', [at('reading.1', ['reading.1',
 
 /* -- 4 -- */
 {
-  const list = JSON.parse(await readFile(new URL('./fixtures/fetch-sources.json', import.meta.url), 'utf8')).good, T = m.readTemplate(list.find((x) => x.key === 'hours')).template, day = { date: '2026-12-31', hour: 'lauds', today: '2026-12-31' };
+  const list = JSON.parse(await readFile(new URL('./fixtures/fetch-sources.json', import.meta.url), 'utf8')).good, T = m.readTemplate(list.find((x) => x.key === 'hours')).template, day = { me: true, date: '2026-12-31', hour: 'lauds', today: '2026-12-31' };
   const page = (o = {}) => new TextEncoder().encode(`<html><body><b class="day">${o.day ?? '31.12.2026'}</b><a name="hymn"></a><div>Zmyslona piesn</div><a name="psalm"></a><div>Psalm 23</div><div>Zmyslony wers</div></body></html>`), wire = (o) => async () => ({ status: o?.status ?? 200, type: 'text/html', bytes: page(o) });
   const why = async (o, form, ask = day) => { const r = await m.fetchOffice(T, ask, { psalms: form }, typeof o === 'function' ? o : wire(o)); return r.ok ? 'ok' : r.why; };
   eq('the same psalms: the text; else why not', [await why({}, [23]), await why({}, [24]), await why({ day: '30.12.2026' }, [23]), await why({ status: 404 }, [23]), await why(async () => 'net', [23]), await why({}, [23], { ...day, date: '2026-10-01' })], ['ok', 'psalms', 'page', 'page', 'net', 'closed']);
