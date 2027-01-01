@@ -234,6 +234,15 @@ export function house(m: Mesh, plot: Plot, z: number, low: number, look: Look, s
   return { corners, high: top + up * 0.55, door };
 }
 
+/** The same house as one body with a roof, for seeing it from further off: where its middle is, how large, which colours. `null`: nothing one could see. */
+export interface Plain { readonly x: number; readonly y: number; readonly w: number; readonly d: number; readonly h: number; readonly up: number; readonly turned: boolean; readonly wall: Rgb; readonly roof: Rgb; /** 0 dark, 1 dull, 2 light. */ readonly lit: number }
+export function plainOf(plot: Plot, look: Look, state: HouseState): Plain | null {
+  if (state.stage === 'meadow' || state.stage === 'land') return null;
+  const lot = look.lot, loose = Math.min(1, plot.far / 260), W = plot.w - 1 - loose * 5 * lot[0]!, D = Math.min(plot.d * 0.68, 21) * (0.88 + 0.12 * lot[1]!), front = plot.d / 2 - 1 - loose * 3.5 * lot[2]!, b = front - D / 2;
+  const full = state.stage !== 'begun', street = look.roof === 'street' || look.roof === 'steps' || look.roof === 'cone' || look.roof === 'dome', [skin] = skinOf(look.skin, look.wall), h = 1.6 + (full ? look.storeys * 9 : Math.max(3.5, look.storeys * 9 * state.built));
+  return { x: plot.x + plot.dx * b, y: plot.y + plot.dy * b, w: street ? W : D, d: street ? D : W, h, up: full ? ((street ? W : D) / 2) * (0.92 + 0.35 * lot[2]!) * (look.kind === 'workshop' ? 0.72 : 1) : 0.4, turned: !street, wall: full ? skin : shift(skin, 1.05), roof: full ? (look.kind === 'garden' ? THATCH : look.kind === 'scriptorium' ? SLATE : look.kind === 'observatory' ? COPPER : TILES[look.tiles]!) : FRESH, lit: state.stage === 'won' ? 2 : state.stage === 'quiet' ? 1 : 0 };
+}
+
 function doorOf(m: Mesh, f: Face, a: number, base: number, shut: boolean): void {
   const b = f.off + 0.32, s = f.s, c = shut ? SHUTTER : shift(WOOD, 0.78);
   m.quad(s.p(a - 2.3, b - 0.08, base), s.p(a + 2.3, b - 0.08, base), s.p(a + 2.3, b - 0.08, base + 7), s.p(a - 2.3, b - 0.08, base + 7), shift(STONE, 1.1));
@@ -367,4 +376,23 @@ export function well(m: Mesh, s: Spot): void {
   round(m, s, 0, 0, 3, 3, 0.7, 3.4, STONE, MAT.stone); round(m, s, 0, 0, 3, 2.3, 3.4, 3.5, shift(STONE, 1.15)); round(m, s, 0, 0, 2.3, 0, 3.1, 3.05, hex(0x3b5f78));
   for (const a of [-2.7, 2.7]) beam(m, s, [a, 0, 3], [a, 0, 9], 0.35, BEAM);
   gable(m, s, -3.1, 3.1, -2.4, 2.4, 9, 2.6, false, TILES[0]!, MAT.tiles, WOOD, MAT.boards, 0.6);
+}
+
+/** The hall on the market of a city that is the seat of the lands around: brick, a stepped gable on both sides, a tower with a clock. `great`: the town hall of the whole world. */
+export function hall(m: Mesh, s: Spot, low: number, great: boolean): number {
+  const w = great ? 15 : 11, d = great ? 10 : 8, h = great ? 27 : 19, up = w * 1.05, c = BRICK[1]!;
+  box(m, s, -w - 1, w + 1, -d - 1, d + 1, low - 3, 1.8, STONE, MAT.stone); box(m, s, -w, w, -d, d, 1.8, h, c, MAT.brick); gable(m, s, -w, w, -d, d, h, up, true, TILES[1]!, MAT.tiles, c, MAT.brick, 0.5);
+  steps(m, s, w, d, h, up, c, MAT.brick, 1); steps(m, new Spot(s.x, s.y, s.z, -s.dx, -s.dy), w, d, h, up, c, MAT.brick, 1);
+  const back = new Spot(s.x, s.y, s.z, -s.dx, -s.dy);
+  for (const side of [s, back]) { const f = { s: side, half: w, off: d }; for (let y = 10; y < h - 5; y += 8) for (let a = -w + 3.4; a < w - 2; a += 4.4) pane(m, f, a, y, 2.4, 5, 2, false, null); doorOf(m, f, 0, 1.8, false); }
+  const r = great ? 4.4 : 3.2, t = h + up + (great ? 20 : 9), b = -d * 0.1;
+  box(m, s, -r, r, b - r, b + r, h, t, shift(c, 1.06), MAT.brick); box(m, s, -r - 0.7, r + 0.7, b - r - 0.7, b + r + 0.7, t, t + 1.2, FRAME);
+  for (const k of [1, -1]) { const y = t - r * 1.5, q = b + k * (r + 0.15); for (let i = 0; i < 8; i += 1) { const j = (i + 1) % 8; m.tri(s.p(0, q, y), s.p(C8[i]! * r * 0.72, q, y + S8[i]! * r * 0.72), s.p(C8[j]! * r * 0.72, q, y + S8[j]! * r * 0.72), FRAME, 0, undefined, 0.5); } beam(m, s, [0, q + k * 0.2, y], [0, q + k * 0.2, y + r * 0.55], 0.22, DARK); beam(m, s, [0, q + k * 0.2, y], [r * 0.4, q + k * 0.2, y], 0.22, DARK); }
+  round(m, s, 0, b, r * 1.25, r * 0.5, t + 1.2, t + 1.2 + r * 1.5, COPPER); round(m, s, 0, b, r * 0.5, 0, t + 1.2 + r * 1.5, t + r * 4.2, COPPER);
+  const y = t + r * 4; beam(m, s, [0, b, y - 1], [0, b, y + 6], 0.25, DARK); m.tri(s.p(0.2, b, y + 5.8), s.p(0.2, b, y + 2.6), s.p(6, b + 0.4, y + 4.1), CLOTH[great ? 0 : 1]!);
+  return y;
+}
+/** A bridge of beams over a brook: a deck, rails and posts. */
+export function bridge(m: Mesh, s: Spot, long: number, half: number): void {
+  const n = 5; for (let i = 0; i < n; i += 1) { const b0 = -long + (long * 2 * i) / n, b1 = b0 + (long * 2) / n, a = (v: number): number => 2.6 * (1 - (v / long) ** 2); m.quad(s.p(-half, b0, a(b0)), s.p(half, b0, a(b0)), s.p(half, b1, a(b1)), s.p(-half, b1, a(b1)), WOOD, MAT.boards, [b0, 0, b0, half * 2, b1, half * 2, b1, 0]); for (const k of [-half, half]) { beam(m, s, [k, b0, a(b0) + 3], [k, b1, a(b1) + 3], 0.3, BEAM); beam(m, s, [k, b0, -9], [k, b0, a(b0) + 3.2], 0.34, BEAM); m.quad(s.p(k, b0, a(b0) - 1.2), s.p(k, b1, a(b1) - 1.2), s.p(k, b1, a(b1)), s.p(k, b0, a(b0)), shift(WOOD, 0.75)); } }
 }

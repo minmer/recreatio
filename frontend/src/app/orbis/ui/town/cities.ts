@@ -79,7 +79,7 @@ export interface City {
   readonly regions: readonly RegionId[];
   readonly quarters: readonly TownQuarter[];
   readonly houses: number;
-  /** Where its middle lies in the town world, and how far what is built may reach. */
+  /** Where its middle lies in the town world (y to the north; on the map it grows to the south), and how far what is built may reach. */
   readonly x: number; readonly y: number; readonly r: number;
   /** Mean height of its towers. */
   readonly high: number;
@@ -144,10 +144,10 @@ export function townWorldOf(index: MapIndex, level: number): TownWorld {
     for (const r of regions) for (const t of world.regions.get(r)!.towers) { const o = world.towers.get(t)!; houses += 1; high += o.height; mx += o.x; my += o.y; cityOf.set(r, n); }
     const quarters: TownQuarter[] = quartersOf(index, regions, c.id).map(({ id, of }) => {
       const q = index.regions.get(id)!;
-      return { id, x: q.x, y: q.y, towers: of.flatMap((r) => world.regions.get(r)!.towers).map((t) => { const o = world.towers.get(t)!; return { id: t, needs: [...new Set(o.entrances.flatMap((e) => e.needs))].filter((v) => v !== t), height: o.height, above: world.above.get(t)?.length ?? 0 }; }) };
+      return { id, x: q.x, y: -q.y, towers: of.flatMap((r) => world.regions.get(r)!.towers).map((t) => { const o = world.towers.get(t)!; return { id: t, needs: [...new Set(o.entrances.flatMap((e) => e.needs))].filter((v) => v !== t), height: o.height, above: world.above.get(t)?.length ?? 0 }; }) };
     });
     /* A city of the towers above the level stands where they stand. */
-    raw.push(c.alone ? { x: mx / houses, y: my / houses, r: at.r * 0.3 } : { x: at.x, y: at.y, r: at.r });
+    raw.push(c.alone ? { x: mx / houses, y: -my / houses, r: at.r * 0.3 } : { x: at.x, y: -at.y, r: at.r });
     made.push({ n, id: c.id, parent: c.alone ? c.id : world.regions.get(c.id)!.parent, top: topOf(c.id), regions, quarters, houses, x: 0, y: 0, r: reachOf(houses), high: high / houses });
   }
   const count = made.length;
