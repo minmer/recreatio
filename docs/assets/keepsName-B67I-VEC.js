@@ -1,1 +1,0 @@
-(globalThis.__recreatioWords=globalThis.__recreatioWords||[]).push("bd654f5ce09a");const r=e=>e.trim()==="";function o(e,m){return r(e)?[]:[...new Set(m.map(a=>a.trim()).filter(a=>a!==""&&a!==e.trim()))]}const i=(e,m)=>r(m)?e:{...e,name:void 0},n=(e,m,a,t)=>o(a,t).map(s=>e(`common.keepsName.${m}`,{file:s,name:a.trim()}));export{i as a,n as k,r as m};
