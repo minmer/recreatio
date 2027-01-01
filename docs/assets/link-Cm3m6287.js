@@ -1,0 +1,1 @@
+import{c8 as a}from"./routes-DyhXVVz9.js";function e(o,s){const t=window.location;return`${t.protocol.startsWith("http")&&!(t.hostname==="localhost"&&t.port==="")?`${t.origin}${t.pathname}`:"https://recreatio.pl/"}${a("piesn",o,s)}`}export{e as s};

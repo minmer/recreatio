@@ -1,1 +1,0 @@
-import{a0 as e}from"./routes-Ce12VWgj.js";function s(r){const t=r.trim();return/^https?:\/\//i.test(t)?{href:t,away:!0}:/^(?:mailto:|tel:)/i.test(t)?{href:t,away:!1}:/^www\.[^\s/]+\.[^\s]+$/i.test(t)?{href:`https://${t}`,away:!0}:t.startsWith("#")?{href:t,away:!1}:{href:e(t),away:!1}}export{s as l};
