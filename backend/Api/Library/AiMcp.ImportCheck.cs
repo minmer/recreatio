@@ -128,7 +128,7 @@ public sealed partial class AiMcpTools
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Format id from list_import_formats, e.g. knowledge-base, page, calendar, scriptorium.")] string format,
         [Description("The JSON document to check — as a JSON object, or as a string holding the JSON text. Leave it out when the document was sent to the address of start_upload (then give upload).")] JsonElement? document = null,
-        [Description("For knowledge-base / knowledge-forms, for a scriptorium document with a \"knowledge\" section, and for a collection-set or scriptorium document that names boards or issues: the knowledge base to check against (id, name or handle). Empty: the base the section names, else the only authorized knowledge base, if there is exactly one; otherwise an empty base.")] string? collection = null,
+        [Description("For knowledge-base / knowledge-forms, for a scriptorium document with a \"knowledge\" section, and for a collection-set or scriptorium document that names boards or issues: the knowledge base to check against (id, name or handle); for orbis-region, orbis-tower and orbis-filter: the Orbis world it goes into, so that the language and the other towers of that world are known. Empty: the base the section names, else the only authorized knowledge base, if there is exactly one; otherwise an empty base.")] string? collection = null,
         [Description("Language of the messages: pl (default), en or de.")] string? language = null,
         [Description("A long document in parts: this part's number (1…of). Send the JSON TEXT split into pieces as strings in document, every part with the same upload id; the check runs when the last missing part arrives.")] int? part = null,
         [Description("A long document in parts: how many parts there are (2…500).")] int? of = null,
@@ -213,11 +213,19 @@ public sealed partial class AiMcpTools
             textsJson = await StoredTextsJsonAsync(o, documentJson, cancellationToken);
         }
 
+        /* 2027-01-01 — an Orbis document: what it cannot know of its world (language, the other towers), if this access reads that world. */
+        string? orbis = null;
+        if (format.Trim().StartsWith("orbis-", StringComparison.OrdinalIgnoreCase))
+        {
+            using var o = await OpenAsync(http, db, config, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(collection) && AiOrbisTools.AroundFor(o, collection) is var (world, worldId, fresh, around)) (name, id, current, orbis) = (world, worldId, fresh, around);
+        }
+
         ImportCheck.Outcome outcome;
         try
         {
             outcome = await ImportCheck.RunAsync(format.Trim(), documentJson, baseJson, language ?? "pl", cancellationToken, textsJson,
-                package is null ? null : PackageFilesJson(package), run, labTexts, worldRefs, additions);
+                package is null ? null : PackageFilesJson(package), run, labTexts, worldRefs, additions, orbis);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (ImportCheck.BusyException busy) { throw new McpException(busy.Message); }

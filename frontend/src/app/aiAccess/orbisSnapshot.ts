@@ -21,7 +21,9 @@ import { readShelfRef, refsInWords } from '../refs/names';
 import { canonical } from '../review/reviewRecord';
 
 export interface OrbisPiece { readonly hash: string; readonly json: string }
-export interface OrbisTowerIndex { readonly id: string; readonly name: string; readonly title: Words; readonly region: string; readonly print: string; readonly piece: string }
+export interface OrbisTowerIndex { readonly id: string; readonly name: string; readonly title: Words; readonly region: string; readonly print: string; readonly piece: string;
+  /** 2027-01-01 — what the lists of the connector need without opening a piece; an index from before does not say them (`AiMcp.OrbisRead.cs`). */
+  readonly needs: readonly string[]; readonly questions: number; readonly minutes: number }
 export interface OrbisSnapshot {
   readonly v: 1;
   readonly handle: string;
@@ -58,6 +60,9 @@ function strings(value: unknown, take: (text: string, key: string) => void, key 
   else if (Array.isArray(value)) for (const v of value) strings(v, take, key);
   else if (isObject(value)) for (const [k, v] of Object.entries(value)) strings(v, take, k);
 }
+
+/** What all entrances of an exported tower need together. */
+const needsIn = (tower: Json): string[] => [...new Set((Array.isArray(tower.entrances) ? tower.entrances : []).flatMap((e) => (isObject(e) && Array.isArray(e.needs) ? e.needs.filter((n): n is string => typeof n === 'string') : [])))];
 
 export async function buildOrbis(state: PlanState, say: (done: number, total: number) => void = () => undefined): Promise<OrbisBuilt> {
   const { world, own } = state;
@@ -115,7 +120,10 @@ export async function buildOrbis(state: PlanState, say: (done: number, total: nu
       if (size > 0 && size + length > PIECE_JSON) await close();
       size += length;
       open.push({ id, tower });
-      index.push({ id, name: called, title: world.towers.get(id)?.title ?? called, region: name, print: await printOf(tower) });
+      index.push({
+        id, name: called, title: world.towers.get(id)?.title ?? called, region: name, print: await printOf(tower),
+        needs: needsIn(tower), questions: Array.isArray(tower.questions) ? tower.questions.length : 0, minutes: typeof tower.minutes === 'number' ? tower.minutes : 0
+      });
       const found = new Map<string, OrbisRest>();
       const rest = (on: string): void => {
         const ref = readShelfRef(on);

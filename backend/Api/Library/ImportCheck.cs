@@ -77,7 +77,7 @@ public static class ImportCheck
     }
 
     /// <summary>Was das Skript bekommt: <c>{format, lang, document, base?}</c> — das Dokument als Text oder als Wert.</summary>
-    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null, string? packageFilesJson = null, double? run = null, string? labTextsJson = null, string? worldRefsJson = null, string? additionsJson = null)
+    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null, string? packageFilesJson = null, double? run = null, string? labTextsJson = null, string? worldRefsJson = null, string? additionsJson = null, string? orbisJson = null)
     {
         var sb = new StringBuilder(documentJson.Length + (baseJson?.Length ?? 0) + (textsJson?.Length ?? 0) + 128);
         sb.Append("{\"format\":").Append(JsonSerializer.Serialize(format))
@@ -95,6 +95,8 @@ public static class ImportCheck
         /* 2026-12-26 — what its references into other worlds lead to, and the shared additions of the base (AiMcp.Worlds.cs, importCheck/outer.ts). */
         if (worldRefsJson is not null) sb.Append(",\"worldRefs\":").Append(worldRefsJson);
         if (additionsJson is not null) sb.Append(",\"additions\":").Append(additionsJson);
+        /* 2027-01-01 — the Orbis world a document belongs to (AiMcp.OrbisRead.cs AroundOf). */
+        if (orbisJson is not null) sb.Append(",\"orbis\":").Append(orbisJson);
         return sb.Append('}').ToString();
     }
 
@@ -106,12 +108,12 @@ public static class ImportCheck
     /// <paramref name="baseJson"/> die Abschrift einer Baza wiedzy (nur für <c>knowledge-base</c>, <c>knowledge-forms</c>).
     /// Zurück kommt das JSON von <c>ImportCheck</c> (frontend/src/app/importCheck/check.ts). Ohne Datenbank, ohne Netz.
     /// </summary>
-    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null, string? packageFilesJson = null, double? run = null, string? labTextsJson = null, string? worldRefsJson = null, string? additionsJson = null)
+    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null, string? packageFilesJson = null, double? run = null, string? labTextsJson = null, string? worldRefsJson = null, string? additionsJson = null, string? orbisJson = null)
     {
         lang = LanguageOf(lang);
         var locales = Locales.Value;
         var dicts = $"{{\"{lang}\":{locales[lang]}{(lang == "en" ? "" : $",\"en\":{locales["en"]}")}}}";
-        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson, packageFilesJson, run, labTextsJson, worldRefsJson, additionsJson), dicts, ct);
+        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson, packageFilesJson, run, labTextsJson, worldRefsJson, additionsJson, orbisJson), dicts, ct);
     }
 
     /// <summary>

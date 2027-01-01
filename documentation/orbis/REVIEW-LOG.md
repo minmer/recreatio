@@ -110,7 +110,7 @@ Account → AI access, off by default, in plain words.
   (`orbis/import/export.ts`) plus fingerprints, and one small part with the world, the regions and the skeleton. Only parts whose
   fingerprint changed are sealed and sent again. A layer above a base brings only its own content and the names of what it builds on.
 - Present tools show an Orbis collection where they list collections; one new read tool `get_orbis` gives world, region or tower as the
-  author's JSON, so that what an agent reads is what it writes. `check_import` gets the names it needs from there when it is told the
+  author's JSON, so that what an agent reads is what it writes. Since 2027-01-01 also `get_orbis_names` and `get_orbis_checks` (MCP.md). `check_import` gets the names it needs from there when it is told the
   collection.
 
 ## In the app

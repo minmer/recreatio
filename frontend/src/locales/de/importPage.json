@@ -198,10 +198,21 @@
     "reading": "Vergleich mit der Welt …",
     "save": "Alles speichern",
     "saving": "Wird gespeichert …",
-    "writing": {
-      "one": "{count} Datei wird geschrieben …",
-      "other": "{count} Dateien werden geschrieben …"
+    "step": {
+      "start": "Wird vorbereitet …",
+      "files": "Schritt 1 von 3: Dateien speichern",
+      "index": "Schritt 2 von 3: alles in die Welt eintragen …",
+      "tidy": "Schritt 3 von 3: entfernen, was nicht mehr gebraucht wird …"
     },
+    "filesDone": "{done} von {total} Dateien ({percent} %).",
+    "left": {
+      "soon": "Noch weniger als eine Minute.",
+      "minutes": {
+        "one": "Noch etwa {count} Minute.",
+        "other": "Noch etwa {count} Minuten."
+      }
+    },
+    "stayHere": "Lass diese Seite offen. Die Welt ändert sich erst in Schritt 2; bricht es vorher ab, bleibt alles, wie es war.",
     "allOrNothing": "Alles oder nichts: scheitert etwas, bleibt die Welt, wie sie ist.",
     "nothing": "Die Welt enthält das alles schon. Es gibt nichts zu speichern.",
     "what": "Was sich ändert",

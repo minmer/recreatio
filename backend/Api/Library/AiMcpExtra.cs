@@ -25,13 +25,15 @@ public static class AiMcpExtra
     private static readonly (Type From, string Method)[] Methods =
     [
         (typeof(AiOrbisTools), nameof(AiOrbisTools.GetOrbis)),
+        (typeof(AiOrbisTools), nameof(AiOrbisTools.GetOrbisNames)),
+        (typeof(AiOrbisTools), nameof(AiOrbisTools.GetOrbisChecks)),
         (typeof(AiReviewTools), nameof(AiReviewTools.Read)),
         (typeof(AiReviewTools), nameof(AiReviewTools.Take)),
         (typeof(AiReviewTools), nameof(AiReviewTools.Write)),
         (typeof(AiReviewTools), nameof(AiReviewTools.Message))
     ];
 
-    internal const string Orbis = "get_orbis";
+    internal const string Orbis = "get_orbis", OrbisNames = "get_orbis_names", OrbisChecks = "get_orbis_checks";
 
     internal static IReadOnlyList<McpServerTool> Tools(IServiceProvider services)
     {
@@ -69,7 +71,7 @@ public static class AiMcpExtra
         if (ctx is null) return [];
         var review = ctx.Items[AiMcpConnections.ConnectionKey] is AiMcpConnections.Opened { Review.Count: > 0 };
         var orbis = ctx.Items[AiMcp.SecretsKey] is List<string> { Count: > 0 } secrets && await HasOrbisAsync(services.GetRequiredService<Db>(), secrets, ct);
-        return Tools(services).Where(t => t.ProtocolTool.Name == Orbis ? orbis : review).ToList();
+        return Tools(services).Where(t => t.ProtocolTool.Name is Orbis or OrbisNames or OrbisChecks ? orbis : review).ToList();
     }
 
     /// <summary>Does one of these links show a layer of Orbis — also one that joined its area later (a link for the whole area)?</summary>

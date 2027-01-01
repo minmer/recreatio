@@ -37,6 +37,7 @@ internal static class OrbisChecks
 
         Pure(check);
         Rule(check);
+        await OrbisReadChecks.RunAsync(check);
 
         var connection = Phase0Db.Connection("OrbisChecks");
         if (connection is null) { Console.WriteLine($"OrbisChecks: {count} checks passed (no database)."); return; }

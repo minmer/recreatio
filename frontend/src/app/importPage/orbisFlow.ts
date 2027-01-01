@@ -19,7 +19,7 @@ import { layerFrom, openLayer } from '../orbis/store/layer';
 import { Contents, openStack, type Stack } from '../orbis/store/openStack';
 import { readByEverybody } from '../orbis/store/openness';
 import { planState } from '../orbis/store/planState';
-import { commit, takeBack, type Saved } from '../orbis/store/save';
+import { commit, takeBack, type Saved, type SayStep } from '../orbis/store/save';
 
 /** What the documents say about the world they are for. */
 export interface Said {
@@ -124,11 +124,11 @@ export type SaveResult =
 const failedWith = (saved: Extract<Saved, { ok: false }>): SaveResult => ({ kind: 'failed', message: saved.message, untouched: saved.why !== 'unsure' });
 
 export async function saveChange(
-  stack: Stack, change: Change, again: { readonly reopen: () => Promise<Stack | null>; readonly plan: (stack: Stack) => Promise<Plan> }
+  stack: Stack, change: Change, again: { readonly reopen: () => Promise<Stack | null>; readonly plan: (stack: Stack) => Promise<Plan> }, say?: SayStep
 ): Promise<SaveResult> {
   /* A base of which the service shows an older state: what would be saved here may lean on something it does not have (DECISIONS D84). */
   if (stack.layers.some((l) => l.older)) return { kind: 'failed', message: t('orbisStore.save.olderState'), untouched: true };
-  const saved = await commit(stack.top, change);
+  const saved = await commit(stack.top, change, say);
   if (saved.ok) return { kind: 'saved', layer: saved.layer };
   if (saved.why !== 'stale') return failedWith(saved);
   const fresh = await again.reopen();

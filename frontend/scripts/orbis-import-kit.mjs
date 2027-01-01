@@ -38,7 +38,7 @@ await writeFile(entry, [
   ...['import/plan', 'import/export', 'import/state', 'import/recognise', 'import/findings', 'import/changes', 'import/example', 'import/tree', 'import/guide', 'import/check', 'import/formats', 'import/ownFilter', 'core/filters', 'store/choice', 'store/readFilter', 'store/save', 'store/planState'].map((m) => `export * from '${app}orbis/${m}';`),
   `export { layerFrom } from '${app}orbis/store/layer';`, `export { Contents } from '${app}orbis/store/openStack';`, `export { mergeWorld } from '${app}orbis/world/stack';`,
   `export { cardOf } from '${app}orbis/questions/card';`, `export { matchMistake } from '${app}orbis/questions/answerKey';`, `export { checkCard } from '${app}cogita/cards';`,
-  `export { lexiconScheme } from '${app}cogita/lexicon/scheme';`, `export { recreatioDrawingCheck } from '${app}importCheck/server';`, `export { samplesOf } from '${app}core/jsonTree';`, `export { tFor } from '${app}core/i18n';`, `export { checkImport } from '${app}importCheck/registry';`
+  `export { buildOrbis } from '${app}aiAccess/orbisSnapshot';`, `export { lexiconScheme } from '${app}cogita/lexicon/scheme';`, `export { recreatioDrawingCheck } from '${app}importCheck/server';`, `export { samplesOf } from '${app}core/jsonTree';`, `export { tFor } from '${app}core/i18n';`, `export { checkImport } from '${app}importCheck/registry';`
 ].join('\n'));
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'), loader: { '.css': 'empty' }, jsx: 'automatic', logLevel: 'error',

@@ -212,12 +212,23 @@
     "reading": "Porównuję ze światem …",
     "save": "Zapisz wszystko",
     "saving": "Zapisywanie …",
-    "writing": {
-      "one": "Zapisuję {count} plik …",
-      "few": "Zapisuję {count} pliki …",
-      "many": "Zapisuję {count} plików …",
-      "other": "Zapisuję {count} plików …"
+    "step": {
+      "start": "Przygotowuję …",
+      "files": "Krok 1 z 3: zapisywanie plików",
+      "index": "Krok 2 z 3: wpisywanie wszystkiego do świata …",
+      "tidy": "Krok 3 z 3: usuwanie tego, co już niepotrzebne …"
     },
+    "filesDone": "{done} z {total} plików ({percent} %).",
+    "left": {
+      "soon": "Została mniej niż minuta.",
+      "minutes": {
+        "one": "Została około {count} minuta.",
+        "few": "Zostały około {count} minuty.",
+        "many": "Zostało około {count} minut.",
+        "other": "Zostało około {count} minuty."
+      }
+    },
+    "stayHere": "Nie zamykaj tej strony. Świat zmienia się dopiero w kroku 2; jeśli coś przerwie zapis wcześniej, wszystko zostaje jak było.",
     "allOrNothing": "Wszystko albo nic: jeśli coś się nie uda, świat zostaje bez zmian.",
     "nothing": "Świat już to wszystko zawiera. Nie ma czego zapisywać.",
     "what": "Co się zmieni",

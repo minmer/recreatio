@@ -27,7 +27,7 @@ for (const [name, text] of Object.entries(stubs)) {
 }
 const entry = join(workspace, 'entry.ts');
 await writeFile(entry, [
-  ...['importPage/formats', 'importPage/places', 'importPage/documents', 'importPage/orbisFlow', 'importPage/held', 'orbis/store/layer', 'orbis/import/example', 'orbis/ui/author/authorModel', 'orbis/world/stack'].map((m) => `export * from '${app}${m}';`),
+  ...['importPage/formats', 'importPage/places', 'importPage/documents', 'importPage/orbisFlow', 'importPage/held', 'importPage/saveProgress', 'orbis/store/layer', 'orbis/import/example', 'orbis/ui/author/authorModel', 'orbis/world/stack'].map((m) => `export * from '${app}${m}';`),
   `export { CHECK_FORMATS } from '${app}importCheck/registry';`
 ].join('\n'));
 await build({
@@ -108,6 +108,16 @@ const planAgain = (stack) => M.planInto(texts, stack, async () => []);
 const first = await reopen();
 const plan = await planAgain(first);
 const saved = await M.saveChange(first, plan.change, { reopen, plan: planAgain });
+{ /* What one reads while it saves. */
+  let now = 0;
+  const shown = [];
+  const say = M.untilSaved((at) => shown.push(at), () => now);
+  for (let i = 0; i <= 1000; i += 1) { say({ step: 'files', done: i, total: 1000 }); now += 50; }
+  say({ step: 'index' });
+  check('progress: first and last are always shown, between them at most four a second', [shown[0].done, shown.at(-2).done, shown.at(-1).step, shown.length < 210], [0, 1000, 'index', true]);
+  check('progress: no time before there is enough to go by; then the right one', [shown.find((x) => x.left !== undefined).done >= 100, Math.round(shown.find((x) => x.done >= 500).left)], [true, 25]);
+  check('progress: how one says it', [M.howLong(12), M.howLong(61), M.howLong(400)], [{ unit: 'soon', count: 1 }, { unit: 'minutes', count: 1 }, { unit: 'minutes', count: 7 }]);
+}
 check('saved', [saved.kind, saved.kind === 'saved' && saved.layer.faults.length], ['saved', 0]);
 check('the same again: nothing', (await planAgain(await reopen())).empty);
 check('"try again": the chosen world and "a new one" stay; one that is gone does not', [M.keepWorld(M.NEW, []), M.keepWorld(id, [{ id }]), M.keepWorld(id, []), M.keepWorld('', [{ id }]), M.keepWorld(null, [])], [M.NEW, id, null, null, null]);

@@ -12,24 +12,30 @@ namespace Api;
 /// the app writes it (<c>orbis/import/export.ts</c>), so what an assistant reads is what it writes. The browser puts an index into the
 /// snapshot and the towers into pieces of their own (frontend/src/app/aiAccess/orbisSnapshot.ts); a call opens only the pieces it needs.
 /// </summary>
-public static class AiOrbisTools
+public static partial class AiOrbisTools
 {
     private const string RegionFormat = "recreatio/orbis-region", TowerFormat = "recreatio/orbis-tower";
     /// <summary>A page of towers ends here (characters of JSON), so that an answer stays readable for an assistant.</summary>
     private const int PageSize = 120_000;
 
-    public sealed record OrbisRegion(string Id, string Name, string? Title, string? Question, string? In, int Towers);
+    public sealed record OrbisRegion(string Id, string Name, string? Title, string? Question, string? In, int Towers,
+        [property: Description("Of its own towers together; null: an older snapshot does not say it yet.")] int? Questions = null,
+        [property: Description("Of its own towers together, as their authors wrote them; null: an older snapshot does not say it yet.")] double? Minutes = null);
     public sealed record OrbisTower(string Id, string Name, string? Title, string? Region,
-        [property: Description("Fingerprint of its content — for review_record.")] string Print);
+        [property: Description("Fingerprint of its content — for review_record.")] string Print,
+        int? Questions = null, double? Minutes = null,
+        [property: Description("Only with find: where the words stand (name, title, a slide or a question) and the text around them.")] string? Found = null);
+    public sealed record OrbisWorld(string CollectionId, string Collection, string Area, string? Handle, int Regions, int Towers, int? Questions, double? Minutes, bool SnapshotCurrent);
     public sealed record OrbisBase(string? Handle, string? Title, [property: Description("Its collection id, if this connection reads it too.")] string? CollectionId);
     public sealed record OrbisName(string Id, string Name, string? Title, string Kind);
     public sealed record OrbisResult(
         string CollectionId, string Collection, string Area, string? Handle, long? State, string? SnapshotMadeAt, bool SnapshotCurrent,
-        [property: Description("world, region, tower or find.")] string What,
+        [property: Description("worlds, world, region, tower, towers or find.")] string What,
         [property: Description("The author's JSON as an export writes it. A region with nextOffset set holds only a part of its towers: join all pages before you hand it back for an import.")] JsonObject? Document,
         IReadOnlyList<OrbisRegion> Regions, IReadOnlyList<OrbisTower> Towers, int Total, int Offset, int? NextOffset,
         [property: Description("Only a layer that lies on a base: what it lies on.")] OrbisBase? Base,
-        [property: Description("What this layer names in the layers beneath it.")] IReadOnlyList<OrbisName> BuildsOn, string Note);
+        [property: Description("What this layer names in the layers beneath it.")] IReadOnlyList<OrbisName> BuildsOn, string Note,
+        [property: Description("Only when several worlds are authorized and none is named: all of them.")] IReadOnlyList<OrbisWorld>? Worlds = null);
 
     /* -- The index, as the browser wrote it ------------------------------------------------------------------------- */
 
@@ -56,10 +62,11 @@ public static class AiOrbisTools
     ];
 
     /// <summary>
-    /// For a check of an import into this collection (<c>check_import</c>): the names an author's JSON may use — the index of the layer as
-    /// the browser wrote it (<c>world</c>, <c>regions</c>, <c>towers</c>, <c>base</c>, <c>buildsOn</c>), without the content of the towers.
+    /// For a check of an import into this collection (<c>check_import</c>): what a document alone cannot know of its world. <c>null</c>: this access
+    /// reads no such layer, or several and none is named.
     /// </summary>
-    internal static JsonElement? IndexOf(AiAccess.Opened o, string collection) => LayerOf(o, collection, false) is AiAccess.Snapshot p ? p.Orbis : null;
+    internal static (string Name, string Id, bool Current, string Around)? AroundFor(AiAccess.Opened o, string? collection) =>
+        LayerOf(o, collection, false) is AiAccess.Snapshot p ? (p.Name, Ids.ToText(p.LibraryId), p.Current, AroundOf(p, false)) : null;
 
     private static AiAccess.Snapshot? LayerOf(AiAccess.Opened o, string? collection, bool needed)
     {
@@ -87,27 +94,50 @@ public static class AiOrbisTools
         return found.Count > 0 ? found[0] : throw new McpException($"not_found: there is no {what} „{w}” in this layer. get_orbis without arguments lists the regions, with find the towers.");
     }
 
-    private static OrbisTower TowerOf(JsonElement t) => new(Str(t, "id") ?? "", Str(t, "name") ?? "", Words(t, "title"), Str(t, "region"), Str(t, "print") ?? "");
+    private static OrbisTower TowerOf(JsonElement t) => new(Str(t, "id") ?? "", Str(t, "name") ?? "", Words(t, "title"), Str(t, "region"), Str(t, "print") ?? "", Whole(t, "questions"), Number(t, "minutes"));
+
+    private static double? Number(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var n) ? n : null;
+    private static int? Whole(JsonElement e, string name) => Number(e, name) is double n ? (int)n : null;
+    /// <summary>The sum, or <c>null</c> where one of them does not say it (a snapshot from before 2027-01-01).</summary>
+    private static (int? Questions, double? Minutes) Sum(IReadOnlyCollection<JsonElement> towers) =>
+        towers.Any(t => Whole(t, "questions") is null) ? (null, null) : (towers.Sum(t => Whole(t, "questions") ?? 0), Math.Round(towers.Sum(t => Number(t, "minutes") ?? 0), 1));
 
     [McpServerTool(Name = AiMcpExtra.Orbis, Title = "Orbis world", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Read a layer of an Orbis world as the author's JSON — the same documents an import takes (get_import_format orbis-world, orbis-region, orbis-tower), so you do not need to ask the user for an export. Without region, tower and find: the world with the list of its regions. region: one region with its towers, in pages. tower: one tower. find: towers whose title or name holds the words. A layer that lies on a base brings only what it says itself, and the names of what it builds on; read the base as its own collection. The fingerprints (print) go into review_record, if you may review.")]
+    [Description("Read a layer of an Orbis world as the author's JSON — the same documents an import takes (get_import_format orbis-world, orbis-region, orbis-tower), so you do not need to ask the user for an export. Without region, tower, towers and find: the world with the tree of its regions and how many towers, questions and minutes each holds (several worlds and none named: all of them). region: one region with its towers, in pages. tower: one tower; towers: several by name. find: towers whose name, title, slides or questions hold all the words. Only names, titles, regions and needs of the whole world: get_orbis_names. What the import check says about the stored world: get_orbis_checks. A layer that lies on a base brings only what it says itself, and the names of what it builds on; read the base as its own collection. The fingerprints (print) go into review_record, if you may review.")]
     public static async Task<OrbisResult> GetOrbis(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Collection id, handle or name; empty when there is only one Orbis collection.")] string? collection = null,
         [Description("Name or id of a region.")] string? region = null,
         [Description("Name or id of a tower.")] string? tower = null,
-        [Description("Words to find in the titles and names of towers.")] string? find = null,
-        [Description("How many towers to skip.")] int offset = 0,
+        [Description("Words to find in the names, titles, slides and questions of towers.")] string? find = null,
+        [Description("How many towers to skip (from nextOffset).")] int offset = 0,
         [Description("Towers per page: with region 1–50 (default 10), with find 1–200 (default 50).")] int? limit = null,
+        [Description("Names or ids of several towers, at most 50; they come as one document per region they stand in, in pages.")] string[]? towers = null,
         CancellationToken cancellationToken = default)
     {
         using var o = await AiMcpTools.OpenAsync(http, db, config, cancellationToken);
+        return await ReadOrbisAsync(o, collection, region, tower, find, offset, limit, towers, cancellationToken);
+    }
+
+    /// <summary>The tool, over what this access has opened.</summary>
+    internal static async Task<OrbisResult> ReadOrbisAsync(AiAccess.Opened o, string? collection, string? region, string? tower, string? find, int offset, int? limit, string[]? towers, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(collection) && string.IsNullOrWhiteSpace(region) && string.IsNullOrWhiteSpace(tower) && string.IsNullOrWhiteSpace(find) && towers is not { Length: > 0 }
+            && o.Parts.Where(p => p.Part == "orbis" && p.Orbis.ValueKind == JsonValueKind.Object).ToList() is { Count: > 1 } several)
+            return new("", "", "", null, null, null, several.All(p => p.Current), "worlds", null, [], [], several.Sum(TowersIn), 0, null, null, [], "Name one of them as collection.",
+                several.Select(p => { var (q, m) = Sum(List(p.Orbis, "towers").ToList()); return new OrbisWorld(Ids.ToText(p.LibraryId), p.Name, p.AreaName, Str(p.Orbis, "handle"), List(p.Orbis, "regions").Count(), TowersIn(p), q, m, p.Current); }).ToList());
+        var wantedTowers = towers;
         var layer = LayerOf(o, collection, true)!;
         var orbis = layer.Orbis;
         offset = Math.Max(0, offset);
-        var towers = List(orbis, "towers").ToList();
-        var regions = List(orbis, "regions").Select(r => new OrbisRegion(Str(r, "id") ?? "", Str(r, "name") ?? "", Words(r, "title"), Words(r, "question"), Str(r, "in"),
-            towers.Count(t => Str(t, "region") == Str(r, "name")))).ToList();
+        var all = List(orbis, "towers").ToList();
+        var inRegion = all.ToLookup(t => Str(t, "region"));
+        var regions = List(orbis, "regions").Select(r => 
+        {
+            var here = inRegion[Str(r, "name")].ToList();
+            var (questions, minutes) = Sum(here);
+            return new OrbisRegion(Str(r, "id") ?? "", Str(r, "name") ?? "", Words(r, "title"), Words(r, "question"), Str(r, "in"), here.Count, questions, minutes);
+        }).ToList();
         var lies = orbis.TryGetProperty("base", out var b) && b.ValueKind == JsonValueKind.Object
             ? new OrbisBase(Str(b, "handle"), Words(b, "title"), Str(b, "library") is string id && o.Parts.Any(p => string.Equals(Ids.ToText(p.LibraryId), id, StringComparison.OrdinalIgnoreCase)) ? id : null) : null;
         var builds = List(orbis, "buildsOn").Select(x => new OrbisName(Str(x, "id") ?? "", Str(x, "name") ?? "", Words(x, "title"), Str(x, "kind") ?? "tower")).ToList();
@@ -116,15 +146,6 @@ public static class AiOrbisTools
 
         OrbisResult Result(string what, JsonObject? document, IReadOnlyList<OrbisRegion> rs, IReadOnlyList<OrbisTower> ts, int total, int at, int? next) =>
             new(Ids.ToText(layer.LibraryId), layer.Name, layer.AreaName, Str(orbis, "handle"), state, layer.MadeAt, layer.Current, what, document, rs, ts, total, at, next, lies, builds, note);
-
-        /* The head every document has: format, version, part, collection, state. */
-        JsonObject Head(string format)
-        {
-            var head = orbis.TryGetProperty("head", out var h) && h.ValueKind == JsonValueKind.Object ? JsonNode.Parse(h.GetRawText())!.AsObject() : [];
-            var out_ = new JsonObject { ["format"] = format };
-            foreach (var (key, value) in head) if (key != "format") out_[key] = value?.DeepClone();
-            return out_;
-        }
 
         var pieces = new Dictionary<string, JsonDocument>(StringComparer.Ordinal);
         try
@@ -142,8 +163,8 @@ public static class AiOrbisTools
 
             if (!string.IsNullOrWhiteSpace(tower))
             {
-                var one = One(towers, tower, "tower");
-                var doc = Head(TowerFormat);
+                var one = One(all, tower, "tower");
+                var doc = Head(orbis, TowerFormat);
                 if (Str(one, "region") is string home) doc["region"] = home;
                 doc["tower"] = await TowerAsync(one);
                 return Result("tower", doc, regions.Where(r => r.Name == Str(one, "region")).ToList(), [TowerOf(one)], 1, 0, null);
@@ -152,7 +173,7 @@ public static class AiOrbisTools
             if (!string.IsNullOrWhiteSpace(region))
             {
                 var one = One(List(orbis, "regions"), region, "region");
-                var here = towers.Where(t => Str(t, "region") == Str(one, "name")).ToList();
+                var here = inRegion[Str(one, "name")].ToList();
                 var page = Math.Clamp(limit ?? 10, 1, 50);
                 var list = new JsonArray();
                 var shown = new List<OrbisTower>();
@@ -165,23 +186,60 @@ public static class AiOrbisTools
                     list.Add(json);
                     shown.Add(TowerOf(t));
                 }
-                var doc = Head(RegionFormat);
+                var doc = Head(orbis, RegionFormat);
                 doc["region"] = one.TryGetProperty("json", out var head) ? JsonNode.Parse(head.GetRawText()) : new JsonObject { ["name"] = Str(one, "name") };
                 if (list.Count > 0) doc["towers"] = list;
                 var next = offset + shown.Count < here.Count ? offset + shown.Count : (int?)null;
                 return Result("region", doc, regions.Where(r => r.Id == Str(one, "id")).ToList(), shown, here.Count, offset, next);
             }
 
+            if (wantedTowers is { Length: > 0 })
+            {
+                if (wantedTowers.Length > 50) throw new McpException("invalid: at most 50 towers in one call.");
+                var chosen = wantedTowers.Select(x => One(all, x, "tower")).DistinctBy(x => Str(x, "id")).ToList();
+                var documents = new List<(string? Region, JsonArray Towers)>();
+                var shown = new List<OrbisTower>();
+                var size = 0;
+                foreach (var one in chosen.Skip(offset))
+                {
+                    var json = await TowerAsync(one);
+                    size += json.ToJsonString().Length;
+                    if (shown.Count > 0 && size > PageSize) break;
+                    var home = Str(one, "region");
+                    if (documents.FirstOrDefault(d => d.Region == home).Towers is not JsonArray list) documents.Add((home, list = []));
+                    list.Add(json);
+                    shown.Add(TowerOf(one));
+                }
+                /* A list of documents is ONE import (documentation/orbis/FORMAT.md). */
+                var joined = new JsonArray();
+                foreach (var (home, list) in documents) { var d = Head(orbis, RegionFormat); d["region"] = new JsonObject { ["name"] = home }; d["towers"] = list; joined.Add(d); }
+                var next = offset + shown.Count < chosen.Count ? offset + shown.Count : (int?)null;
+                return Result("towers", new JsonObject { ["documents"] = joined }, [], shown, chosen.Count, offset, next) with { Note = $"document.documents is a list of region documents; an import and check_import take the list itself. {note}".TrimEnd() };
+            }
+
             if (!string.IsNullOrWhiteSpace(find))
             {
                 var terms = AiAccess.Terms(find);
-                var hits = towers.Where(t => { var hay = AiAccess.Fold($"{Str(t, "name")} {Words(t, "title")}"); return terms.All(x => AiAccess.Has(hay, x)); }).ToList();
                 var page = Math.Clamp(limit ?? 50, 1, 200);
-                return Result("find", null, [], hits.Skip(offset).Take(page).Select(TowerOf).ToList(), hits.Count, offset, offset + page < hits.Count ? offset + page : null);
+                var hits = new List<OrbisTower>();
+                var unread = 0;
+                /* By piece, so that each is opened once and only one lies open. */
+                foreach (var group in all.GroupBy(t => Str(t, "piece") ?? ""))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    using var doc = layer.LoadPiece is null ? null : await layer.LoadPiece(group.Key, cancellationToken);
+                    if (doc is null) unread += group.Count();
+                    var content = doc is null ? [] : List(doc.RootElement, "towers").Where(x => Str(x, "id") is not null).DistinctBy(x => Str(x, "id")).ToDictionary(x => Str(x, "id")!, x => x);
+                    foreach (var t in group)
+                        if (FoundIn(t, content.TryGetValue(Str(t, "id") ?? "", out var c) && c.TryGetProperty("tower", out var j) ? j : default, terms) is string where)
+                            hits.Add(TowerOf(t) with { Found = where });
+                }
+                return Result("find", null, [], hits.Skip(offset).Take(page).ToList(), hits.Count, offset, offset + page < hits.Count ? offset + page : null)
+                    with { Note = unread == 0 ? note : $"{unread} tower(s) were searched by name and title only: their content is not in the snapshot yet. {note}".TrimEnd() };
             }
 
             var world = orbis.TryGetProperty("world", out var w) && w.ValueKind == JsonValueKind.Object ? JsonNode.Parse(w.GetRawText())!.AsObject() : null;
-            return Result("world", world, regions, [], towers.Count, 0, null);
+            return Result("world", world, regions, [], all.Count, 0, null);
         }
         finally { foreach (var doc in pieces.Values) doc.Dispose(); }
     }

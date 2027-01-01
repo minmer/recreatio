@@ -679,7 +679,7 @@ internal static class ReviewChecks
             var links = await LinkAsync(author, area, basis);
             var onlyBase = await ConnectAsync(author, "Base", (links.Id, links.Secret));
             await SameAsBeforeAsync(onlyBase.Token, links.Secret);
-            check(NamesIn(await ToolsAsync(readOnly.Token)).SequenceEqual([.. OldNames, "get_orbis"]), "tools: a link that shows a layer adds get_orbis, behind all others");
+            check(NamesIn(await ToolsAsync(readOnly.Token)).SequenceEqual([.. OldNames, "get_orbis", "get_orbis_names", "get_orbis_checks"]), "tools: a link that shows a layer adds the three of Orbis, behind all others");
 
             var unknown = (await CallAsync(readOnly.Token, "zz_nothing", new { })).Error.Replace("zz_nothing", "X");
             var hidden = (await CallAsync(readOnly.Token, "review_read", new { })).Error.Replace("review_read", "X");
@@ -694,7 +694,7 @@ internal static class ReviewChecks
             var wrong = await PutBytesAsync($"{PartPath(orbis)}/review?mark=x:f1", author, Crypto.Seal(r2, ReviewStore.PartAad(orbis), Gzip(new { v = 1 })));
             check(wrong.Status == 400, "right: only under the key of this link");
             var names = NamesIn(await ToolsAsync(reviewing.Token));
-            check(names.SequenceEqual([.. OldNames, "get_orbis", "review_read", "review_take", "review_record", "review_message"]), "right: now the assistant has the four tools, behind all others");
+            check(names.SequenceEqual([.. OldNames, "get_orbis", "get_orbis_names", "get_orbis_checks", "review_read", "review_take", "review_record", "review_message"]), "right: now the assistant has the four tools, behind all others");
             check(NamesIn(await ToolsAsync(readOnly.Token)).Count == names.Count - 4 && NamesIn(await ToolsAsync(onlyBase.Token)).SequenceEqual(OldNames), "right: the other connections over the same link have none, and their list is unchanged");
             check((await CallAsync(readOnly.Token, "review_read", new { })).Error.Replace("review_read", "X") == unknown, "right: nor do the tools answer them");
             var overview = (await CallAsync(reviewing.Token, "get_access_overview", new { })).Data!.Value.GetProperty("areas")[0].GetProperty("permissions").ToString();
@@ -706,6 +706,7 @@ internal static class ReviewChecks
         private static readonly (string Tool, string Added)[] Added =
         [
             ("check_import", "orbis-world, orbis-region, orbis-tower, orbis-filter, "),
+            ("check_import", "; for orbis-region, orbis-tower and orbis-filter: the Orbis world it goes into, so that the language and the other towers of that world are known"),
             ("check_import", "; for an Orbis document also which things outside it could not be checked"),
             ("list_import_formats", "an Orbis world with its regions and towers, "),
             ("get_import_format", "orbis-world, orbis-region, orbis-tower, orbis-filter, guide-orbis, ")
@@ -890,9 +891,25 @@ internal static class ReviewChecks
             var tower = (await CallAsync(readOnly.Token, "get_orbis", new { tower = "t4", collection = "swiat" })).Data!.Value;
             check(tower.GetProperty("document").GetProperty("tower").GetProperty("title").GetString() == "Wieża 4" && tower.GetProperty("document").GetProperty("region").GetString() == "r2" && tower.GetProperty("towers")[0].GetProperty("print").GetString() == "p4", "get_orbis: a tower with its fingerprint");
             check((await CallAsync(readOnly.Token, "get_orbis", new { find = "wieza 2" })).Data!.Value.GetProperty("total").GetInt32() == 1 && (await CallAsync(readOnly.Token, "get_orbis", new { tower = "zz" })).Error.Contains("not_found: ", StringComparison.Ordinal), "get_orbis: found by words; what is not there is said");
+            var names = (await CallAsync(readOnly.Token, "get_orbis_names", new { limit = 3 })).Data!.Value;
+            check(names.GetProperty("total").GetInt32() == 4 && names.GetProperty("towers").GetArrayLength() == 3 && names.GetProperty("nextOffset").GetInt32() == 3, "get_orbis_names: over the wire, in pages");
+            var open = (await CallAsync(readOnly.Token, "get_orbis_checks", new { })).Data!.Value;
+            check(open.GetProperty("total").GetInt32() == 2 && open.GetProperty("regions").GetArrayLength() == 2, "get_orbis_checks: over the wire, per region");
+            /* Who has no Orbis world in their connection hears of none: the three tools are not there, and the answer does not name it. */
+            var bare = await ConnectAsync(author, "Bare", await BareAsync());
+            foreach (var tool in new[] { "get_orbis", "get_orbis_names", "get_orbis_checks" })
+            {
+                var error = (await CallAsync(bare.Token, tool, new { collection = orbis.ToString() })).Error;
+                check(!NamesIn(await ToolsAsync(bare.Token)).Contains(tool) && error.Length > 0 && !error.Contains("Świat", StringComparison.Ordinal) && !error.Contains("swiat", StringComparison.Ordinal), $"{tool}: without access it does not exist and names nothing");
+            }
+            var listed = (await CallAsync(bare.Token, "list_collections", new { })).Data!.Value.ToString();
+            check(!listed.Contains("Świat", StringComparison.Ordinal), "without access: the world is not listed");
             var found = (await CallAsync(readOnly.Token, "search_entries", new { query = "raz" })).Data!.Value;
             check(found.GetProperty("total").GetInt32() == 1, "Orbis: the present tools read the other collections as before");
         }
+
+        /// <summary>A link of the same author that shows only the knowledge base.</summary>
+        private async Task<(Guid, string)> BareAsync() { var l = await LinkAsync(author, area, basis); return (l.Id, l.Secret); }
 
         private async Task LeavingAsync()
         {

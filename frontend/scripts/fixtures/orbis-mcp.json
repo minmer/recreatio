@@ -1,0 +1,625 @@
+{
+ "says": "Made by scripts/app-orbis-mcp-check.mjs --write. Read there and by backend/Api.Tests/OrbisReadChecks.cs. An invented world.",
+ "orbis": {
+  "v": 1,
+  "handle": "motion",
+  "state": 1,
+  "head": {
+   "version": 1,
+   "part": "orbis",
+   "collection": "motion",
+   "state": 1
+  },
+  "world": {
+   "format": "recreatio/orbis-world",
+   "version": 1,
+   "part": "orbis",
+   "collection": "motion",
+   "state": 1,
+   "world": {
+    "title": "Motion",
+    "language": "en",
+    "audience": "Grade 8, each alone; they know length, time and division.",
+    "viewpoint": "Why things move, and why they stop.",
+    "shelves": [
+     {
+      "name": "lex",
+      "library": "00000000-0000-4000-8000-000000000000",
+      "part": "lexicon"
+     }
+    ]
+   },
+   "regions": [
+    {
+     "name": "mechanics",
+     "in": null,
+     "title": "Mechanics",
+     "question": "What makes things move?"
+    },
+    {
+     "name": "newton",
+     "in": "mechanics",
+     "title": "Newton’s laws",
+     "question": "What does a force do?"
+    },
+    {
+     "name": "ramps",
+     "in": "mechanics",
+     "title": "Ramps",
+     "question": "Why is a slope easier?"
+    }
+   ]
+  },
+  "regions": [
+   {
+    "id": "motion-id:1",
+    "name": "mechanics",
+    "title": "Mechanics",
+    "question": "What makes things move?",
+    "json": {
+     "name": "mechanics",
+     "in": null,
+     "title": "Mechanics",
+     "question": "What makes things move?"
+    }
+   },
+   {
+    "id": "motion-id:2",
+    "name": "newton",
+    "title": "Newton’s laws",
+    "question": "What does a force do?",
+    "in": "mechanics",
+    "json": {
+     "name": "newton",
+     "in": "mechanics",
+     "title": "Newton’s laws",
+     "question": "What does a force do?"
+    }
+   },
+   {
+    "id": "motion-id:3",
+    "name": "ramps",
+    "title": "Ramps",
+    "question": "Why is a slope easier?",
+    "in": "mechanics",
+    "json": {
+     "name": "ramps",
+     "in": "mechanics",
+     "title": "Ramps",
+     "question": "Why is a slope easier?"
+    }
+   }
+  ],
+  "towers": [
+   {
+    "id": "motion-id:4",
+    "name": "steady-motion",
+    "title": "Steady motion",
+    "region": "newton",
+    "print": "c537e0b7eed66e44",
+    "needs": [],
+    "questions": 2,
+    "minutes": 5,
+    "piece": "8f4a952987a5a9ecdfd7524ec0939901fd4657383f85a3d921f94a7839cb65e0"
+   },
+   {
+    "id": "motion-id:5",
+    "name": "friction",
+    "title": "Friction",
+    "region": "newton",
+    "print": "89aa45e4cb54e35d",
+    "needs": [],
+    "questions": 1,
+    "minutes": 5,
+    "piece": "8f4a952987a5a9ecdfd7524ec0939901fd4657383f85a3d921f94a7839cb65e0"
+   },
+   {
+    "id": "motion-id:6",
+    "name": "inertia",
+    "title": "Inertia",
+    "region": "newton",
+    "print": "6d26c7d1e9d2646c",
+    "needs": [
+     "steady-motion",
+     "friction"
+    ],
+    "questions": 3,
+    "minutes": 6,
+    "piece": "8f4a952987a5a9ecdfd7524ec0939901fd4657383f85a3d921f94a7839cb65e0"
+   },
+   {
+    "id": "motion-id:7",
+    "name": "slope",
+    "title": "A slope",
+    "region": "ramps",
+    "print": "ae0c878e7255f046",
+    "needs": [
+     "friction",
+     "inertia"
+    ],
+    "questions": 1,
+    "minutes": 6,
+    "piece": "3ec2ae09324cbce4857a0167ce6fefc9c661a971bba977b8634bbb4ba29f58b4"
+   },
+   {
+    "id": "motion-id:8",
+    "name": "wedge",
+    "title": "A wedge",
+    "region": "ramps",
+    "print": "c693fd94bf803f03",
+    "needs": [
+     "slope"
+    ],
+    "questions": 1,
+    "minutes": 3,
+    "piece": "3ec2ae09324cbce4857a0167ce6fefc9c661a971bba977b8634bbb4ba29f58b4"
+   }
+  ],
+  "buildsOn": []
+ },
+ "pieces": [
+  {
+   "hash": "3ec2ae09324cbce4857a0167ce6fefc9c661a971bba977b8634bbb4ba29f58b4",
+   "json": "{\"towers\":[{\"id\":\"motion-id:7\",\"tower\":{\"name\":\"slope\",\"title\":\"A slope\",\"minutes\":6,\"slides\":[{\"name\":\"why\",\"text\":\"A long ramp needs a small push; a steep one needs a strong push.\"}],\"entrances\":[{\"name\":\"start\",\"needs\":[\"friction\"]},{\"name\":\"other\",\"needs\":[\"inertia\",\"friction\"]}],\"groups\":[{\"name\":\"push\",\"title\":\"Compares pushes\"}],\"questions\":[{\"name\":\"crate\",\"groups\":[\"push\"],\"ask\":{\"form\":\"one\",\"prompt\":\"Which ramp to the same height needs the smaller push?\",\"options\":[\"the long one\",\"the steep one\"],\"correct\":0},\"mistakes\":[{\"answer\":\"the steep one\",\"loses\":{\"push\":80}}]}]}},{\"id\":\"motion-id:8\",\"tower\":{\"name\":\"wedge\",\"title\":\"A wedge\",\"minutes\":3,\"slides\":[{\"name\":\"what\",\"text\":\"A wedge is a slope that moves.\"}],\"entrances\":[{\"name\":\"start\",\"needs\":[\"slope\"]}],\"groups\":[{\"name\":\"use\",\"title\":\"Knows what a wedge is for\"}],\"questions\":[{\"name\":\"axe\",\"groups\":[\"use\"],\"ask\":{\"form\":\"truefalse\",\"prompt\":\"An axe is a wedge.\",\"value\":true}}]}}]}"
+  },
+  {
+   "hash": "8f4a952987a5a9ecdfd7524ec0939901fd4657383f85a3d921f94a7839cb65e0",
+   "json": "{\"towers\":[{\"id\":\"motion-id:4\",\"tower\":{\"name\":\"steady-motion\",\"title\":\"Steady motion\",\"minutes\":5,\"slides\":[{\"name\":\"what\",\"text\":\"Motion is **steady** when a thing covers equal distances in equal times, along a straight line.\\n\\nIts speed is the distance divided by the time.\"}],\"entrances\":[{\"name\":\"start\",\"needs\":[]}],\"groups\":[{\"name\":\"speed\",\"title\":\"Finds the speed\"},{\"name\":\"steady\",\"title\":\"Recognises steady motion\"}],\"questions\":[{\"name\":\"bike\",\"groups\":[\"speed\"],\"ask\":{\"form\":\"number\",\"prompt\":\"A bike covers 30 metres in 6 seconds, always equally fast. What is its speed?\",\"answers\":[\"5\"],\"unit\":\"m/s\"},\"mistakes\":[{\"answer\":180,\"loses\":{\"speed\":80}},{\"answer\":0.2,\"loses\":{\"speed\":60}}]},{\"name\":\"which-is-steady\",\"groups\":[\"steady\"],\"ask\":{\"form\":\"one\",\"prompt\":\"Each covers 20 metres. Which motion is steady?\",\"options\":[\"10 m in 2 s, then 10 m in 2 s\",\"10 m in 2 s, then 10 m in 1 s\",\"10 m in 1 s, then 10 m in 2 s\"],\"correct\":0},\"mistakes\":[{\"answer\":\"10 m in 2 s, then 10 m in 1 s\",\"loses\":{\"steady\":80}},{\"answer\":\"10 m in 1 s, then 10 m in 2 s\",\"loses\":{\"steady\":80}}]}]}},{\"id\":\"motion-id:5\",\"tower\":{\"name\":\"friction\",\"title\":\"Friction\",\"minutes\":5,\"slides\":[{\"name\":\"what\",\"text\":\"Where two surfaces rub, **friction** acts against the motion. The rougher the surfaces, the stronger it is; on ice it is weak.\"}],\"entrances\":[{\"name\":\"start\",\"needs\":[]}],\"groups\":[{\"name\":\"against\",\"title\":\"Knows which way friction acts\"}],\"questions\":[{\"name\":\"sledge\",\"groups\":[\"against\"],\"ask\":{\"form\":\"one\",\"prompt\":\"A sledge glides to the right over snow. Which way does friction act on it?\",\"options\":[\"to the left\",\"to the right\",\"downwards\"],\"correct\":0},\"mistakes\":[{\"answer\":\"to the right\",\"loses\":{\"against\":90}},{\"answer\":\"downwards\",\"loses\":{\"against\":70}}]}]}},{\"id\":\"motion-id:6\",\"tower\":{\"name\":\"inertia\",\"title\":\"Inertia\",\"minutes\":6,\"slides\":[{\"name\":\"law\",\"text\":\"As long as no net force acts on a thing, it keeps its motion: at rest it stays at rest, moving it goes on **straight ahead and equally fast**.\"}],\"entrances\":[{\"name\":\"from-motion\",\"title\":\"From steady motion\",\"needs\":[\"steady-motion\"],\"slides\":[{\"name\":\"no-cause\",\"text\":\"You know steady motion. What keeps it going? Nothing has to.\"}]},{\"name\":\"from-friction\",\"title\":\"From friction\",\"needs\":[\"friction\"],\"slides\":[{\"name\":\"less-and-less\",\"text\":\"The smoother the ice, the farther the puck glides. Think friction away altogether: why should it ever stop?\"}]}],\"groups\":[{\"name\":\"law\",\"title\":\"States the law of inertia\"},{\"name\":\"everyday\",\"title\":\"Finds inertia in everyday life\"}],\"questions\":[{\"name\":\"no-force\",\"groups\":[\"law\"],\"ask\":{\"form\":\"one\",\"prompt\":\"A probe flies through empty space with its engine off, and nothing pulls on it. What does it do?\",\"options\":[\"It keeps its speed\",\"It slowly stops\",\"It gets faster\"],\"correct\":0},\"mistakes\":[{\"answer\":\"It slowly stops\",\"loses\":{\"law\":90}},{\"answer\":\"It gets faster\",\"loses\":{\"law\":70}}]},{\"name\":\"bus\",\"groups\":[\"everyday\"],\"ask\":{\"form\":\"one\",\"prompt\":\"A bus brakes hard and the people standing in it tip forwards. Why?\",\"options\":[\"Their bodies keep moving\",\"A force pushes them on\",\"The bus rolls backwards\"],\"correct\":0},\"mistakes\":[{\"answer\":\"A force pushes them on\",\"loses\":{\"everyday\":80}},{\"answer\":\"The bus rolls backwards\",\"loses\":{\"everyday\":50}}]},{\"name\":\"puck\",\"groups\":[\"law\",\"everyday\"],\"covers\":{\"steady-motion/speed\":60,\"friction/against\":50},\"ask\":{\"form\":\"one\",\"prompt\":\"A puck slides over rough ice, 12 metres in 2 seconds. At that moment the ice becomes perfectly smooth. How far does it slide in the next 3 seconds?\",\"options\":[\"less than 18 m\",\"exactly 18 m\",\"more than 18 m\",\"no metre at all\"],\"correct\":0,\"explanation\":\"Friction acted against the motion, so after 2 seconds the puck is slower than its average of 6 m/s. From then on it keeps that lower speed.\"},\"mistakes\":[{\"answer\":\"exactly 18 m\",\"loses\":{\"everyday\":40}},{\"answer\":\"more than 18 m\",\"loses\":{\"law\":50}},{\"answer\":\"no metre at all\",\"loses\":{\"law\":90,\"everyday\":60}}]}],\"bridges\":[{\"name\":\"to-friction\",\"to\":\"friction\",\"slides\":[{\"name\":\"why-it-stops\",\"text\":\"In everyday life everything stops at last. That is friction, not a missing push.\"}]}],\"rests\":[{\"on\":\"lex:inertia\",\"role\":\"explains\"}]}}]}"
+  }
+ ],
+ "regions": [
+  {
+   "format": "recreatio/orbis-region",
+   "version": 1,
+   "part": "orbis",
+   "collection": "motion",
+   "state": 1,
+   "region": {
+    "name": "mechanics",
+    "in": null,
+    "title": "Mechanics",
+    "question": "What makes things move?"
+   }
+  },
+  {
+   "format": "recreatio/orbis-region",
+   "version": 1,
+   "part": "orbis",
+   "collection": "motion",
+   "state": 1,
+   "region": {
+    "name": "newton",
+    "in": "mechanics",
+    "title": "Newton’s laws",
+    "question": "What does a force do?"
+   },
+   "towers": [
+    {
+     "name": "steady-motion",
+     "title": "Steady motion",
+     "minutes": 5,
+     "slides": [
+      {
+       "name": "what",
+       "text": "Motion is **steady** when a thing covers equal distances in equal times, along a straight line.\n\nIts speed is the distance divided by the time."
+      }
+     ],
+     "entrances": [
+      {
+       "name": "start",
+       "needs": []
+      }
+     ],
+     "groups": [
+      {
+       "name": "speed",
+       "title": "Finds the speed"
+      },
+      {
+       "name": "steady",
+       "title": "Recognises steady motion"
+      }
+     ],
+     "questions": [
+      {
+       "name": "bike",
+       "groups": [
+        "speed"
+       ],
+       "ask": {
+        "form": "number",
+        "prompt": "A bike covers 30 metres in 6 seconds, always equally fast. What is its speed?",
+        "answers": [
+         "5"
+        ],
+        "unit": "m/s"
+       },
+       "mistakes": [
+        {
+         "answer": 180,
+         "loses": {
+          "speed": 80
+         }
+        },
+        {
+         "answer": 0.2,
+         "loses": {
+          "speed": 60
+         }
+        }
+       ]
+      },
+      {
+       "name": "which-is-steady",
+       "groups": [
+        "steady"
+       ],
+       "ask": {
+        "form": "one",
+        "prompt": "Each covers 20 metres. Which motion is steady?",
+        "options": [
+         "10 m in 2 s, then 10 m in 2 s",
+         "10 m in 2 s, then 10 m in 1 s",
+         "10 m in 1 s, then 10 m in 2 s"
+        ],
+        "correct": 0
+       },
+       "mistakes": [
+        {
+         "answer": "10 m in 2 s, then 10 m in 1 s",
+         "loses": {
+          "steady": 80
+         }
+        },
+        {
+         "answer": "10 m in 1 s, then 10 m in 2 s",
+         "loses": {
+          "steady": 80
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "friction",
+     "title": "Friction",
+     "minutes": 5,
+     "slides": [
+      {
+       "name": "what",
+       "text": "Where two surfaces rub, **friction** acts against the motion. The rougher the surfaces, the stronger it is; on ice it is weak."
+      }
+     ],
+     "entrances": [
+      {
+       "name": "start",
+       "needs": []
+      }
+     ],
+     "groups": [
+      {
+       "name": "against",
+       "title": "Knows which way friction acts"
+      }
+     ],
+     "questions": [
+      {
+       "name": "sledge",
+       "groups": [
+        "against"
+       ],
+       "ask": {
+        "form": "one",
+        "prompt": "A sledge glides to the right over snow. Which way does friction act on it?",
+        "options": [
+         "to the left",
+         "to the right",
+         "downwards"
+        ],
+        "correct": 0
+       },
+       "mistakes": [
+        {
+         "answer": "to the right",
+         "loses": {
+          "against": 90
+         }
+        },
+        {
+         "answer": "downwards",
+         "loses": {
+          "against": 70
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "inertia",
+     "title": "Inertia",
+     "minutes": 6,
+     "slides": [
+      {
+       "name": "law",
+       "text": "As long as no net force acts on a thing, it keeps its motion: at rest it stays at rest, moving it goes on **straight ahead and equally fast**."
+      }
+     ],
+     "entrances": [
+      {
+       "name": "from-motion",
+       "title": "From steady motion",
+       "needs": [
+        "steady-motion"
+       ],
+       "slides": [
+        {
+         "name": "no-cause",
+         "text": "You know steady motion. What keeps it going? Nothing has to."
+        }
+       ]
+      },
+      {
+       "name": "from-friction",
+       "title": "From friction",
+       "needs": [
+        "friction"
+       ],
+       "slides": [
+        {
+         "name": "less-and-less",
+         "text": "The smoother the ice, the farther the puck glides. Think friction away altogether: why should it ever stop?"
+        }
+       ]
+      }
+     ],
+     "groups": [
+      {
+       "name": "law",
+       "title": "States the law of inertia"
+      },
+      {
+       "name": "everyday",
+       "title": "Finds inertia in everyday life"
+      }
+     ],
+     "questions": [
+      {
+       "name": "no-force",
+       "groups": [
+        "law"
+       ],
+       "ask": {
+        "form": "one",
+        "prompt": "A probe flies through empty space with its engine off, and nothing pulls on it. What does it do?",
+        "options": [
+         "It keeps its speed",
+         "It slowly stops",
+         "It gets faster"
+        ],
+        "correct": 0
+       },
+       "mistakes": [
+        {
+         "answer": "It slowly stops",
+         "loses": {
+          "law": 90
+         }
+        },
+        {
+         "answer": "It gets faster",
+         "loses": {
+          "law": 70
+         }
+        }
+       ]
+      },
+      {
+       "name": "bus",
+       "groups": [
+        "everyday"
+       ],
+       "ask": {
+        "form": "one",
+        "prompt": "A bus brakes hard and the people standing in it tip forwards. Why?",
+        "options": [
+         "Their bodies keep moving",
+         "A force pushes them on",
+         "The bus rolls backwards"
+        ],
+        "correct": 0
+       },
+       "mistakes": [
+        {
+         "answer": "A force pushes them on",
+         "loses": {
+          "everyday": 80
+         }
+        },
+        {
+         "answer": "The bus rolls backwards",
+         "loses": {
+          "everyday": 50
+         }
+        }
+       ]
+      },
+      {
+       "name": "puck",
+       "groups": [
+        "law",
+        "everyday"
+       ],
+       "covers": {
+        "steady-motion/speed": 60,
+        "friction/against": 50
+       },
+       "ask": {
+        "form": "one",
+        "prompt": "A puck slides over rough ice, 12 metres in 2 seconds. At that moment the ice becomes perfectly smooth. How far does it slide in the next 3 seconds?",
+        "options": [
+         "less than 18 m",
+         "exactly 18 m",
+         "more than 18 m",
+         "no metre at all"
+        ],
+        "correct": 0,
+        "explanation": "Friction acted against the motion, so after 2 seconds the puck is slower than its average of 6 m/s. From then on it keeps that lower speed."
+       },
+       "mistakes": [
+        {
+         "answer": "exactly 18 m",
+         "loses": {
+          "everyday": 40
+         }
+        },
+        {
+         "answer": "more than 18 m",
+         "loses": {
+          "law": 50
+         }
+        },
+        {
+         "answer": "no metre at all",
+         "loses": {
+          "law": 90,
+          "everyday": 60
+         }
+        }
+       ]
+      }
+     ],
+     "bridges": [
+      {
+       "name": "to-friction",
+       "to": "friction",
+       "slides": [
+        {
+         "name": "why-it-stops",
+         "text": "In everyday life everything stops at last. That is friction, not a missing push."
+        }
+       ]
+      }
+     ],
+     "rests": [
+      {
+       "on": "lex:inertia",
+       "role": "explains"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "format": "recreatio/orbis-region",
+   "version": 1,
+   "part": "orbis",
+   "collection": "motion",
+   "state": 1,
+   "region": {
+    "name": "ramps",
+    "in": "mechanics",
+    "title": "Ramps",
+    "question": "Why is a slope easier?"
+   },
+   "towers": [
+    {
+     "name": "slope",
+     "title": "A slope",
+     "minutes": 6,
+     "slides": [
+      {
+       "name": "why",
+       "text": "A long ramp needs a small push; a steep one needs a strong push."
+      }
+     ],
+     "entrances": [
+      {
+       "name": "start",
+       "needs": [
+        "friction"
+       ]
+      },
+      {
+       "name": "other",
+       "needs": [
+        "inertia",
+        "friction"
+       ]
+      }
+     ],
+     "groups": [
+      {
+       "name": "push",
+       "title": "Compares pushes"
+      }
+     ],
+     "questions": [
+      {
+       "name": "crate",
+       "groups": [
+        "push"
+       ],
+       "ask": {
+        "form": "one",
+        "prompt": "Which ramp to the same height needs the smaller push?",
+        "options": [
+         "the long one",
+         "the steep one"
+        ],
+        "correct": 0
+       },
+       "mistakes": [
+        {
+         "answer": "the steep one",
+         "loses": {
+          "push": 80
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "wedge",
+     "title": "A wedge",
+     "minutes": 3,
+     "slides": [
+      {
+       "name": "what",
+       "text": "A wedge is a slope that moves."
+      }
+     ],
+     "entrances": [
+      {
+       "name": "start",
+       "needs": [
+        "slope"
+       ]
+      }
+     ],
+     "groups": [
+      {
+       "name": "use",
+       "title": "Knows what a wedge is for"
+      }
+     ],
+     "questions": [
+      {
+       "name": "axe",
+       "groups": [
+        "use"
+       ],
+       "ask": {
+        "form": "truefalse",
+        "prompt": "An axe is a wedge.",
+        "value": true
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

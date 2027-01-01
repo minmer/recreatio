@@ -86,8 +86,12 @@ function needed(raw: Iterable<RawEntry>): Set<string> {
   return out;
 }
 
+/** How far a save is: the files that are stored already, then the one request that changes the world, then what is no longer needed. */
+export type SaveStep = { readonly step: 'files'; readonly done: number; readonly total: number } | { readonly step: 'index' | 'tidy' };
+export type SayStep = (at: SaveStep) => void;
+
 /** Steps 1 to 3. */
-async function store(layer: Layer, plan: Plan): Promise<Saved> {
+async function store(layer: Layer, plan: Plan, say: SayStep = () => undefined): Promise<Saved> {
   const { access, library } = layer;
   let newest: Awaited<ReturnType<typeof access.newest>>;
   try { newest = await access.newest(); } catch (e) { return whyNot(e); }
@@ -103,20 +107,24 @@ async function store(layer: Layer, plan: Plan): Promise<Saved> {
   const texts = new Map<string, string>();
   const sent: string[] = [];
   const failed: unknown[] = [];
+  let stored = 0;
+  const one = (): void => { stored += 1; say({ step: 'files', done: stored, total: names.size }); };
+  say({ step: 'files', done: 0, total: names.size });
   await several([...names], AT_ONCE, async (name) => {
     const text = plan.files.get(name)!;
     const hash = await hashOf(text);
     const had = have.get(hash);
-    if (had !== undefined) { refs.set(name, had); return; }
+    if (had !== undefined) { refs.set(name, had); one(); return; }
     if (failed.length > 0) return;
     const id = newId();
     /* Noted before it goes: without an answer it may have arrived. */
     sent.push(id);
-    try { refs.set(name, await writeFile(library, newest, text, hash, id)); texts.set(id, text); } catch (e) { failed.push(e); }
+    try { refs.set(name, await writeFile(library, newest, text, hash, id)); texts.set(id, text); one(); } catch (e) { failed.push(e); }
   });
   if (failed.length > 0) { await removeFiles(library, sent); return whyNot(failed[0]); }
 
   /* 2. The entries, all of them in one request. */
+  say({ step: 'index' });
   const raw = new Map(layer.raw);
   for (const id of plan.remove) raw.delete(id);
   const rows: PutEntryRow[] = [];
@@ -138,6 +146,7 @@ async function store(layer: Layer, plan: Plan): Promise<Saved> {
   access.wrote?.();
 
   /* 3. What nobody names any more. */
+  say({ step: 'tidy' });
   const still = needed(raw.values());
   for (const id of plan.keep) still.add(id);
   const left = layer.whole ? await removeFiles(library, [...needed(layer.raw.values())].filter((id) => !still.has(id))) : [];
@@ -182,7 +191,7 @@ function nextWorld(layer: Layer, data: object | undefined): Row {
 }
 
 /** SAVE A CHANGE. Never throws for what the service, the network or somebody else did. */
-export async function commit(layer: Layer, change: Change): Promise<Saved> {
+export async function commit(layer: Layer, change: Change, say?: SayStep): Promise<Saved> {
   const refused = refusal(layer, change.despite === true);
   if (refused !== null) return refused;
   const world = nextWorld(layer, change.write.find((w) => w.kind === WORLD_KIND)?.data);
@@ -213,7 +222,7 @@ export async function commit(layer: Layer, change: Change): Promise<Saved> {
     before: large ? [] : before, files, ...(large ? { rest: newFile(' before') } : {})
   };
   const old = layer.imports.slice(UNDO_KEPT - 1).map((i) => i.id);
-  return store(layer, { write: [world, ...rows, { id: newId(), kind: IMPORT_KIND, version: 0, data: undo as unknown as Record<string, unknown> }], remove: [...remove, ...old], files: texts, keep: change.keep ?? [] });
+  return store(layer, { write: [world, ...rows, { id: newId(), kind: IMPORT_KIND, version: 0, data: undo as unknown as Record<string, unknown> }], remove: [...remove, ...old], files: texts, keep: change.keep ?? [] }, say);
 }
 
 /**

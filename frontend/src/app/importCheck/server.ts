@@ -12,6 +12,7 @@
 import { isLang, type Dictionary, type Lang } from '../core/i18n';
 import { checkImport } from './registry';
 import { restoreBase, type KnowledgeSnapshot } from './knowledge';
+import type { Around } from '../orbis/import/check';
 import { outerChecksFor, useAdditions, type WorldRefs } from './outer';
 import { worldChecks } from '../cogita/worldChecks';
 import { entryWords, stepDrawing } from '../cogita/drawingLayoutImport';
@@ -47,6 +48,8 @@ interface Input {
   /** 2026-12-26 — check_import: what "@@world:@name" leads to among the shared bases, and the shared additions of this base (`outer.ts`). */
   readonly worldRefs?: unknown;
   readonly additions?: unknown;
+  /** 2027-01-01 — an Orbis document: what its world says about itself (`orbis/import/check.ts` `Around`, written by `AiMcp.OrbisRead.cs`). */
+  readonly orbis?: unknown;
 }
 
 interface I18nStore {
@@ -77,7 +80,7 @@ export async function recreatioImportCheck(input: string, dicts: string): Promis
   useAdditions(typeof base?.library === 'string' ? base.library : '', req.additions);
   /* 2026-12-20 — the scenes of the document may compute for so long together (`scene/clock.ts`): the engine stops after 90 s, and the rest of the check needs its time. */
   limitRuns(60_000);
-  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }), ...(Array.isArray(req.packageFiles) ? { packageFiles: req.packageFiles.filter((x): x is string => typeof x === 'string') } : {}), ...(packageTexts.size === 0 ? {} : { packageTexts }), ...(typeof req.run === 'number' && req.run > 0 ? { run: Math.min(120, req.run) } : {}), ...(typeof req.worldRefs === 'object' && req.worldRefs !== null ? { worldRefs: req.worldRefs as WorldRefs } : {}) });
+  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }), ...(Array.isArray(req.packageFiles) ? { packageFiles: req.packageFiles.filter((x): x is string => typeof x === 'string') } : {}), ...(packageTexts.size === 0 ? {} : { packageTexts }), ...(typeof req.run === 'number' && req.run > 0 ? { run: Math.min(120, req.run) } : {}), ...(typeof req.worldRefs === 'object' && req.worldRefs !== null ? { worldRefs: req.worldRefs as WorldRefs } : {}), ...(typeof req.orbis === 'object' && req.orbis !== null ? { orbis: req.orbis as Around } : {}) });
   return JSON.stringify(result);
 }
 

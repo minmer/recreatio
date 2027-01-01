@@ -198,10 +198,21 @@
     "reading": "Comparing with the world …",
     "save": "Save everything",
     "saving": "Saving …",
-    "writing": {
-      "one": "Writing {count} file …",
-      "other": "Writing {count} files …"
+    "step": {
+      "start": "Getting ready …",
+      "files": "Step 1 of 3: saving the files",
+      "index": "Step 2 of 3: putting everything into the world …",
+      "tidy": "Step 3 of 3: removing what is no longer needed …"
     },
+    "filesDone": "{done} of {total} files ({percent} %).",
+    "left": {
+      "soon": "Less than a minute left.",
+      "minutes": {
+        "one": "About {count} minute left.",
+        "other": "About {count} minutes left."
+      }
+    },
+    "stayHere": "Leave this page open. The world changes only in step 2; if it stops before that, everything stays as it was.",
     "allOrNothing": "All or nothing: if anything fails, the world stays as it is.",
     "nothing": "The world already says all of this. There is nothing to save.",
     "what": "What changes",

@@ -336,7 +336,9 @@ try {
   check('1 it stands in my layers and in no list of libraries', [(await M.layer.myLayers(ring)).map((l) => l.name), (await M.loadLibraries()).libraries.length], [['Optyka'], 0]);
 
   const first = regionChange(M, layer, [1, 2, 3], 'one');
-  let saved = await M.save.commit(layer, first);
+  const steps = [];
+  let saved = await M.save.commit(layer, first, (at) => steps.push(at.step === 'files' ? `${at.done}/${at.total}` : at.step));
+  check('1 a save says how far it is: every file from none to all, then the index, then the tidying', steps, [...Array.from({ length: first.files.size + 1 }, (_, i) => `${i}/${first.files.size}`), 'index', 'tidy']);
   layer = must(saved);
   const wanted = { state: 1, next: 4, inner: 30, titles: ['Tower 1one', 'Tower 2one', 'Tower 3one'], text: ['Light one', 'Light one', 'Light one'], reach: 3, faults: [], imports: 1 };
   check('1 round trip of world, region, chunk, skeleton, pack, reach and import', await seen(M, ring, world), wanted);

@@ -18,7 +18,7 @@ import { isObject } from '../core/jsonKit';
 import { finishCheck, thrown, type ImportCheck, type RawCheck } from './check';
 import { baseFor, checkKnowledge, checkKnowledgeForms, readDoc, type CheckedBase, type KnowledgeSnapshot } from './knowledge';
 import type { WorldRefs } from './outer';
-import { checkOrbis } from '../orbis/import/check';
+import { checkOrbis, type Around } from '../orbis/import/check';
 import { isOrbisFormat } from '../orbis/import/formats';
 import { checkCollectionSet } from './collectionSetCheck';
 import {
@@ -41,6 +41,8 @@ interface CheckContext {
   readonly run?: number;
   /** 2026-12-26 — what the binding references into other worlds lead to, as far as they are shared with the same access (`outer.ts`). */
   readonly worldRefs?: WorldRefs;
+  /** 2027-01-01 — the Orbis world a document belongs to, as far as it is known here. */
+  readonly orbis?: Around;
 }
 
 type Checker = (doc: unknown, ctx: CheckContext) => RawCheck | Promise<RawCheck>;
@@ -84,10 +86,10 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   persons: checkPersons,
   'workspace-view': checkWorkspaceView,
   /* 2026-12-29 — Orbis: the world, a region with its towers, one tower, filters (`orbis/import/`), each checked by itself. */
-  'orbis-world': (doc) => checkOrbis(doc, 'world'),
-  'orbis-region': (doc) => checkOrbis(doc, 'region'),
-  'orbis-tower': (doc) => checkOrbis(doc, 'tower'),
-  'orbis-filter': (doc) => checkOrbis(doc, 'filter'),
+  'orbis-world': (doc, ctx) => checkOrbis(doc, 'world', ctx.orbis),
+  'orbis-region': (doc, ctx) => checkOrbis(doc, 'region', ctx.orbis),
+  'orbis-tower': (doc, ctx) => checkOrbis(doc, 'tower', ctx.orbis),
+  'orbis-filter': (doc, ctx) => checkOrbis(doc, 'filter', ctx.orbis),
   /* 2026-12-25 (order „Circles”, package 5) — a whole set of circles: every part with its own check, per circle. */
   /* 2026-12-27 — the parts meet each other as in the app: a knowledge base of the set is laid out in memory (the given one first, when there is one), so the boards a sermon names are really looked up. */
   'collection-set': async (doc, ctx) => {

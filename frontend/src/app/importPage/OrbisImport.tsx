@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AreaPick } from '../areas/AreaPick';
 import { loadAreas, type AreaRow } from '../areas/area';
 import { ensurePrivateArea } from '../calendar/agenda';
-import { useT } from '../core/i18n';
+import { fmtNumber, useT } from '../core/i18n';
 import { useMe, useWho, type Me } from '../core/me';
 import { deleteLibrary } from '../library/library';
 import { changeLine } from '../orbis/import/changes';
@@ -24,6 +24,7 @@ import { wordsOf } from '../orbis/ui/wordsOf';
 import { askBeforeGone } from '../refs/BuildsOnThis';
 import { AfterImport } from '../review/AfterImport';
 import { partPath } from '../routes';
+import { howLong, untilSaved, type Progress } from './saveProgress';
 import { Loading } from '../ui/Loading';
 import { WORK_READY, WorkButton, type WorkState } from '../ui/WorkButton';
 import {
@@ -76,6 +77,7 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
   const [plan, setPlan] = useState<Plan | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [work, setWork] = useState<WorkState>(WORK_READY);
+  const [saving, setSaving] = useState<Progress | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [again, setAgain] = useState(false);
   const [tick, setTick] = useState(0);
@@ -164,6 +166,7 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
     setWork({ kind: 'running', run: runs.current });
     setTrouble(null);
     setAgain(false);
+    setSaving({ step: 'start' });
     const made = choice === NEW;
     let id = choice;
     try {
@@ -189,7 +192,7 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
       const now = made ? await planInto(texts, stack, others) : plan;
       const target = stack;
       if (now.change === null) { if (made) await deleteLibrary(id); setPlan(now); setWork(WORK_READY); return; }
-      const result = await saveChange(target, now.change, { reopen, plan: (s) => planInto(texts, s, others) });
+      const result = await saveChange(target, now.change, { reopen, plan: (s) => planInto(texts, s, others) }, untilSaved(setSaving));
       if (result.kind === 'saved') {
         rememberWorld(said.handle, id);
         setDone({ layer: result.layer, made, takenBack: false, names: now.changes.filter((c) => c.act !== 'deleted').map((c) => c.name) });
@@ -258,7 +261,6 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
 
   const nameOfLayer = (id: string) => worlds.find((w) => w.id === id)?.title ?? t('importPage.orbis.anotherWorld');
   const nothing = plan !== null && plan.empty;
-  const count = plan?.change?.files?.size ?? 0;
 
   return (
     <div className="imp-orbis" data-imp-orbis="preview">
@@ -299,10 +301,25 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
       {nothing && next !== undefined && <button type="button" className="wk-btn imp-main" onClick={next.run} data-imp-next="">{next.label}</button>}
       {plan !== null && !nothing && plan.errors.length === 0 && (
         <div className="wk-actions" title={t('importPage.orbis.allOrNothing')}>
-          <WorkButton label={t('importPage.orbis.save')} busyLabel={t('importPage.orbis.saving')} state={work} onRun={() => void save()} attrs={{ 'data-imp-save': '' }} />
-          {work.kind === 'running' && <span className="ui-work-said" role="status">{t('importPage.orbis.writing', { count })}</span>}
+          <WorkButton label={t('importPage.orbis.save')} busyLabel={t('importPage.orbis.saving')} state={work.kind === 'running' && saving?.step === 'files' ? { ...work, done: saving.done, total: saving.total } : work} onRun={() => void save()} attrs={{ 'data-imp-save': '' }} />
+          {work.kind === 'running' && saving !== null && <Saving at={saving} />}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Where a running save is: the step in words, how many files are stored, how long it may still take, and that nothing is changed before the end. */
+export function Saving({ at }: { readonly at: Progress }) {
+  const t = useT();
+  const left = at.step === 'files' && at.left !== undefined ? howLong(at.left) : null;
+  return (
+    <div className="imp-saving" data-imp-saving={at.step}>
+      <strong role="status">{t(`importPage.orbis.step.${at.step}`)}</strong>
+      {at.step === 'files' && at.total > 0 && (
+        <span data-imp-count="">{t('importPage.orbis.filesDone', { done: fmtNumber(at.done), total: fmtNumber(at.total), percent: Math.floor((at.done / at.total) * 100) })}{left !== null && <> {t(`importPage.orbis.left.${left.unit}`, { count: left.count })}</>}</span>
+      )}
+      {at.step !== 'tidy' && <small>{t('importPage.orbis.stayHere')}</small>}
     </div>
   );
 }
