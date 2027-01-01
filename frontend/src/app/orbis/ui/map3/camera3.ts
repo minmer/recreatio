@@ -122,7 +122,7 @@ export function fit3(box: Box, size: Size, inset: Inset = NO_INSET, turn = 0, pa
   let cam: Cam3 = { ...fit(box, size, inset, pad), turn, lean: 0 };
   cam = { ...cam, x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
   /* A few rounds: measure what the box covers on the screen, then put it into the middle at the right size. */
-  for (let round = 0; round < 6; round += 1) {
+  for (let round = 0; round < 14; round += 1) {
     const eye = eyeOf(cam, size);
     let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
     for (const [x, y] of [[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]] as const) {

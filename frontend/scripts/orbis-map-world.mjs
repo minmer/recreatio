@@ -11,7 +11,7 @@ const NAMES = {
 };
 
 /** `towers` spread over `continents` continents, each split into `subs` subregions (and those again, in large worlds). */
-export function makeWorld(placeNew, { towers = 30, continents = 2, subs = 2, language = 'en' } = {}) {
+export function makeWorld(placeNew, { towers = 30, continents = 2, subs = 2, language = 'en', rich = false } = {}) {
   const regions = new Map();
   const top = [];
   const add = (id, parent, name, question, order) => {
@@ -57,11 +57,12 @@ export function makeWorld(placeNew, { towers = 30, continents = 2, subs = 2, lan
     regions.get(t.region).towers.push(t.id);
     for (const need of t.needs) { const list = above.get(need); if (list === undefined) above.set(need, [t.id]); else list.push(t.id); }
   });
+  if (rich) enrich(map);
   return { id: 'w', title: 'Physics', language, layers: [], regions, top, towers: map, above, problems: [], elsewhere: new Map() };
 }
 
 /** A learner who has been a while in the first continents. */
-export function makeSession(world, { writes = true, fresh = false } = {}) {
+export function makeSession(world, { writes = true, fresh = false, groups = false, won = null } = {}) {
   const hash = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const looks = new Map();
   let i = 0;
@@ -73,6 +74,8 @@ export function makeSession(world, { writes = true, fresh = false } = {}) {
     looks.set(t.id, { level, care: level > 0 ? (q < 0.18 ? 1 : q < 0.25 ? 2 : 0) : 0 });
     i += 1;
   }
+  /* `won`: only these towers are won (id → { level, care }), everything else is untouched. */
+  if (won !== null) for (const id of looks.keys()) looks.set(id, won.get(id) ?? { level: 0, care: 0 });
   const sums = new Map();
   const sum = (id) => {
     const had = sums.get(id);
@@ -107,7 +110,9 @@ export function makeSession(world, { writes = true, fresh = false } = {}) {
     tower: (id) => ({ level: looks.get(id).level, repeat: null, warn: null, fall: null }),
     look: (id) => looks.get(id),
     region: sum,
-    group: () => null,
+    /* `groups`: some question groups are known to a degree, and a tower's page names them. */
+    group: groups ? (id) => (hash(`${id}/g`) < 0.55 ? Math.round(hash(`${id}/v`) * 100) / 100 : null) : () => null,
+    ...(groups ? { page: async (id) => ({ groups: (world.towers.get(id)?.groups ?? []).map((g) => ({ id: g, title: GROUPS[Math.floor(hash(g) * GROUPS.length)] })) }) } : {}),
     countRepeat: async (at) => { const s = at === null ? world.top.map(sum) : [sum(at)]; return s.reduce((a, x) => a + (x.due + x.warn) * 2, 0); },
     get goals() { return goals; },
     setGoals: (g) => { goals = g; },
@@ -117,3 +122,114 @@ export function makeSession(world, { writes = true, fresh = false } = {}) {
     close: () => undefined
   };
 }
+
+/* -- For looking at the 3D map (`orbis-map3-look.mjs`, `app-orbis-map3-check.mjs`): question groups, heights, and a large world ---- */
+
+const GROUPS = ['What it is', 'Where it shows', 'How to measure it', 'A first sum', 'Why it holds', 'The usual mistake', 'Reading the drawing', 'Two of them together', 'Names and signs', 'When it fails'];
+
+/** A number from 0 to 1 that depends on the text alone. */
+const dice = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+/** Three to five question groups per tower, and the height as the world has it: one more than the highest it needs. */
+function enrich(towers) {
+  const heights = new Map();
+  /* Without recursion: chains of needs may be long. */
+  for (const first of towers.keys()) {
+    const stack = [first];
+    while (stack.length > 0) {
+      const id = stack[stack.length - 1];
+      if (heights.has(id)) { stack.pop(); continue; }
+      heights.set(id, 0);
+      const needs = towers.get(id).entrances.flatMap((e) => e.needs).filter((n) => towers.has(n));
+      const open = needs.filter((n) => !heights.has(n));
+      if (open.length > 0) { heights.delete(id); stack.push(...open); continue; }
+      heights.set(id, 1 + needs.reduce((a, n) => Math.max(a, heights.get(n)), 0));
+      stack.pop();
+    }
+  }
+  for (const t of towers.values()) {
+    t.height = heights.get(t.id);
+    t.groups = Array.from({ length: 3 + Math.floor(dice(`${t.id}/n`) * 3) }, (_, k) => `${t.id}/q${k + 1}`);
+  }
+}
+
+const SYLLABLES = ['ar', 'bel', 'cor', 'dun', 'el', 'fen', 'gal', 'hol', 'im', 'jor', 'kel', 'lun', 'mar', 'nor', 'os', 'pen', 'quil', 'ros', 'sel', 'tor', 'ul', 'ven', 'wil', 'yar', 'zem'];
+function word(seed, least = 2) {
+  let out = '';
+  const n = least + Math.floor(dice(`${seed}/l`) * 2);
+  for (let i = 0; i < n; i += 1) out += SYLLABLES[Math.floor(dice(`${seed}/${i}`) * SYLLABLES.length)];
+  return out[0].toUpperCase() + out.slice(1);
+}
+const ASK = [(n) => `What holds ${n} together?`, (n) => `Why does ${n} move?`, (n) => `How is ${n} measured?`, (n) => `What follows from ${n}?`, (n) => `Where does ${n} end?`];
+const THING = ['law', 'rule', 'figure', 'chain', 'balance', 'sum', 'wheel', 'measure', 'path', 'sign'];
+
+/** `n` things shared out over `weights`, each getting at least one, exactly `n` altogether. */
+function share(n, weights) {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const out = weights.map((w) => 1 + Math.floor(((n - weights.length) * w) / sum));
+  let left = n - out.reduce((a, b) => a + b, 0);
+  for (let i = 0; left > 0; i = (i + 1) % out.length, left -= 1) out[i] += 1;
+  return out;
+}
+
+/**
+ * An invented large world: 8 continents, 3,420 regions (continent → country → region → in some places smaller ones), 16,003 towers
+ * unevenly spread. Needs lie mostly within the region, some in a neighbouring one. Placing takes a while: keep the result.
+ */
+export function makeLargeWorld(placeNew) {
+  const regions = new Map();
+  const top = [];
+  let n = 0;
+  const add = (parent, order) => {
+    const id = `w:${(n += 1)}`;
+    const name = word(id);
+    regions.set(id, { id, layer: 'w', name, parent, order, title: name, question: ASK[Math.floor(dice(`${id}/ask`) * ASK.length)](name), land: [], regions: [], towers: [] });
+    if (parent === null) top.push(id); else regions.get(parent).regions.push(id);
+    return id;
+  };
+  const skew = (id, by = 2.2) => Math.exp(by * dice(`${id}/w`));
+  for (let c = 0; c < 8; c += 1) add(null, c);
+  const countries = [];
+  share(152, top.map((id) => skew(id, 1.4))).forEach((k, c) => { for (let i = 0; i < k; i += 1) countries.push(add(top[c], i)); });
+  const middle = [];
+  share(2300, countries.map((id) => skew(id, 1.6))).forEach((k, c) => { for (let i = 0; i < k; i += 1) middle.push(add(countries[c], i)); });
+  const split = [...middle].sort((a, b) => dice(`${a}/s`) - dice(`${b}/s`)).slice(0, 192);
+  for (const id of split) for (let i = 0; i < 5; i += 1) add(id, i);
+  /* Leaves in the order of the tree, so that neighbours in the list are neighbours on the land. */
+  const leaves = [];
+  const walk = (id) => { const r = regions.get(id); if (r.regions.length === 0) leaves.push(id); else r.regions.forEach(walk); };
+  top.forEach(walk);
+  const counts = share(16003, leaves.map((id) => skew(id, 2.6)));
+  const things = [];
+  let before = [];
+  let i = 0;
+  leaves.forEach((leaf, l) => {
+    const mine = [];
+    for (let k = 0; k < counts[l]; k += 1) {
+      const id = `w:${100000 + (i += 1)}`;
+      const needs = [];
+      if (mine.length > 0 && dice(`${id}/a`) < 0.85) needs.push(mine[Math.max(0, mine.length - 1 - Math.floor(dice(`${id}/b`) * 3))]);
+      if (mine.length > 2 && dice(`${id}/c`) < 0.25) needs.push(mine[Math.floor(dice(`${id}/d`) * (mine.length - 1))]);
+      if (before.length > 0 && dice(`${id}/e`) < 0.07) needs.push(before[Math.floor(dice(`${id}/f`) * before.length)]);
+      mine.push(id);
+      things.push({ id, region: leaf, needs: [...new Set(needs)] });
+    }
+    before = mine;
+  });
+  const places = placeNew({ regions: new Map(), top: [], towers: new Map() }, { regions: [...regions.values()].map((r) => ({ id: r.id, parent: r.parent })), towers: things });
+  for (const [id, land] of places.land) regions.get(id).land = land;
+  const towers = new Map();
+  const above = new Map();
+  for (const t of things) {
+    const p = places.towers.get(t.id);
+    towers.set(t.id, { id: t.id, region: t.region, entrances: [{ id: '1', needs: t.needs }], groups: [], layer: 'w', name: t.id, title: `The ${THING[Math.floor(dice(`${t.id}/t`) * THING.length)]} of ${word(`${t.id}/x`)}`, x: p.x, y: p.y, height: 0, minutes: 5 });
+    regions.get(t.region).towers.push(t.id);
+    for (const need of t.needs) { const list = above.get(need); if (list === undefined) above.set(need, [t.id]); else list.push(t.id); }
+  }
+  enrich(towers);
+  return { id: 'w', title: 'Invented lands', language: 'en', layers: [], regions, top, towers, above, problems: [], elsewhere: new Map() };
+}
+
+/** A world as JSON and back (its maps as lists of pairs). */
+export const packWorld = (world) => JSON.stringify({ ...world, regions: [...world.regions], towers: [...world.towers], above: [...world.above], elsewhere: [...world.elsewhere] });
+export const unpackWorld = (said) => ({ ...said, regions: new Map(said.regions), towers: new Map(said.towers), above: new Map(said.above), elsewhere: new Map(said.elsewhere) });

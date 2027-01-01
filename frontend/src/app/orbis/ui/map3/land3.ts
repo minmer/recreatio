@@ -130,13 +130,20 @@ export interface Around { readonly shallow: Rgb; readonly haze: Rgb; readonly fr
 export class Lands {
   private readonly kept = new Map<string, { mesh: Mesh<BufferGeometry, ShaderMaterial>; zoom: number; seen: number }>();
   private now = 0;
+  private until = 0;
+  /** Something waits for the next picture: making many lands at once would make a picture late. */
+  late = false;
   constructor(private readonly add: (m: Mesh) => void, private readonly drop: (m: Mesh) => void, private readonly most = 700) {}
 
-  begin(): void { this.now += 1; for (const k of this.kept.values()) k.mesh.visible = false; }
+  begin(): void { this.now += 1; this.until = performance.now() + 5; this.late = false; for (const k of this.kept.values()) k.mesh.visible = false; }
 
   show(l: LandView, paint: LandPaint, around: Around): void {
     const step = Math.ceil(Math.log2(Math.max(1e-6, l.s)) / 2);
     let had = this.kept.get(l.region.id);
+    const busy = performance.now() > this.until;
+    /* One that has hardly risen from its parent can come one picture later, and finer corners too. */
+    if (busy && had === undefined && l.risen < 0.35) { this.late = true; return; }
+    if (busy && had !== undefined && had.zoom < step) this.late = true;
     if (had === undefined) {
       const mesh = new Mesh(landGeometry(l.region, 4 ** step), landMaterial());
       mesh.position.set(l.region.x, 0, l.region.y);
@@ -144,7 +151,7 @@ export class Lands {
       this.add(mesh);
       had = { mesh, zoom: step, seen: this.now };
       this.kept.set(l.region.id, had);
-    } else if (had.zoom !== step) {
+    } else if (!busy && (had.zoom < step || had.zoom > step + 1)) {
       had.mesh.geometry.dispose();
       had.mesh.geometry = landGeometry(l.region, 4 ** step);
       had.zoom = step;

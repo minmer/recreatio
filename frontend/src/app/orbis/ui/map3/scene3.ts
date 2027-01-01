@@ -105,6 +105,8 @@ export interface Picture {
   size(size: Size, dpr: number): void;
   draw(eye: Eye, scene: Scene, ask: Ask): void;
   paint(p: MapPalette, c: MapColours): void;
+  /** Something was left for the next picture. */
+  late(): boolean;
   /** For measuring: calls and triangles of the last picture, lands kept. */
   counts(): { readonly calls: number; readonly triangles: number; readonly lands: number };
   dispose(): void;
@@ -362,6 +364,7 @@ export function makePicture(canvas: HTMLCanvasElement, lost: () => void): Pictur
       if (signCount > 0) for (const name of ['position', 'kind', 'size', 'seen']) signGeometry.getAttribute(name).needsUpdate = true;
       gl.render(stage, camera);
     },
+    late: () => lands.late,
     counts: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, lands: lands.size }),
     dispose: () => {
       canvas.removeEventListener('webglcontextlost', gone);

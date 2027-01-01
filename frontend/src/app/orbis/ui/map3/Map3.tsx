@@ -178,7 +178,7 @@ export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
     }
     ctx.globalAlpha = 1;
     drawnAt.current = fading ? started : 0;
-    if (fading && flying.current === 0) { if (wanted.current === 0) wanted.current = window.requestAnimationFrame(() => paintRef.current()); }
+    if ((fading || pic.late()) && flying.current === 0) { if (wanted.current === 0) wanted.current = window.requestAnimationFrame(() => paintRef.current()); }
 
     /* Too slow for two pictures after one another: fewer pixels, back again only for the picture at rest. */
     const counts = pic.counts();

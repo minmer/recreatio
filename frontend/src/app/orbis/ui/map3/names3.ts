@@ -54,7 +54,7 @@ const speaks = (v: number, had: boolean): boolean => v > (had ? 0.35 : 0.65);
 /** Does this box of the screen lie wholly on the land? Asked at points of it, each in a circle of the land. */
 export function liesOn(e: Eye, region: MapRegion, h: number, box: Rect, margin: number): boolean {
   const x0 = box.x - margin, x1 = box.x + box.w + margin, y0 = box.y - margin, y1 = box.y + box.h + margin;
-  const across = Math.max(2, Math.min(8, Math.ceil((x1 - x0) / 34))), down = Math.max(1, Math.min(4, Math.ceil((y1 - y0) / 26)));
+  const across = Math.max(3, Math.ceil((x1 - x0) / 14)), down = Math.max(2, Math.ceil((y1 - y0) / 10));
   /* From afar the coast of a continent is drawn wider (`uPad` in `land3.ts`). */
   const reach = region.depth === 0 ? Math.max(reachOf(region), 5 / e.cam.s) : reachOf(region), { holes, half } = groundOf(region);
   for (let i = 0; i <= across; i += 1) for (let k = 0; k <= down; k += 1) {
@@ -235,7 +235,6 @@ export function namesOf(index: MapIndex, e: Eye, scene: Scene, d: NameDeps, befo
       const w = Math.max(...form.lines.map((x) => d.measure(x.text, x.font)), form.care === null ? 0 : careWidth(form.care, m('count'), d.short) + 8) + 8;
       const h = form.lines.reduce((a, x) => a + FONT[x.font].size * LINE, 0) + rows + 2;
       if (w > big * 2.4) continue;
-      const margin = was === undefined || full < was.full ? (full >= 4 ? 1.5 : 3) : 1;
       groundOf(region).places.forEach((p, place) => {
         const at = project(e, p[0], p[1], l.top);
         if (at === null) return;
@@ -244,7 +243,8 @@ export function namesOf(index: MapIndex, e: Eye, scene: Scene, d: NameDeps, befo
         if (!inside(box) || !taken.free(box)) return;
         const score = place * 0.5 + crowded(box) * 1.5 - (was?.place === place ? 5 : 0);
         if (best !== null && best.score <= score) return;
-        if (!liesOn(e, region, l.top, box, margin)) return;
+        /* Where it stood it may stay a little closer to the coast: so it does not come and go. */
+        if (!liesOn(e, region, l.top, box, full >= 4 ? 1.5 : 3) && !(was?.place === place && was.full === full && liesOn(e, region, l.top, box, 1))) return;
         best = { score, place, full, block: { key, kind: 'region', thing: { kind: 'region', id: region.id }, x: at.x, y, lines: form.lines, care: form.care, box } };
       });
     }
