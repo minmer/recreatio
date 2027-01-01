@@ -47,7 +47,13 @@ public static class Changes
         "module-create", "module-save", "module-remove", "menu-save",
 
         /* 0169 — a page put into the bin, and brought back (PageBin.cs). */
-        "page-bin", "page-back"
+        "page-bin", "page-back",
+
+        /* 0171 — a new personal link: made by whoever leads, to hand over, or by the person who holds the place (Seat.Links.cs). */
+        Seat.LinkNewAct, Seat.LinkOwnAct,
+
+        /* 0171 — an account that lets a place go (Seat.Holders.cs), and one that was taken away and comes back (Seat.Back.cs). */
+        Seat.LetGoAct, Seat.BackAct
     ];
 
     public const string Missing = "Ta wersja aplikacji nie podpisuje zmian stron. Odśwież stronę (albo zaktualizuj aplikację) i spróbuj jeszcze raz.";
@@ -459,6 +465,15 @@ public static class Changes
                 created = await cmd.ExecuteScalarAsync(ct) as DateTimeOffset?;
             }
             return (new Resolved("module", id, ModuleThing(id), role.Value, area, created), null);
+        }
+
+        /* 0171 — the link of a place: the person who holds it, otherwise whoever leads its group. */
+        if (kind == "seat" && Schema.PersonalLinksKnown)
+        {
+            if (!Guid.TryParse(rest, out var id)) return (null, new Refusal(400, "Nieczytelny identyfikator."));
+            return await Seat.LinkRoleAsync(connection, accountId, id, ct) is { } may
+                ? (new Resolved("seat", id, Seat.SeatThing(id), may.Role, may.Area, null), null)
+                : (null, new Refusal(404, "Takiego miejsca nie ma."));
         }
 
         return (null, new Refusal(400, "Nieczytelne „co”."));

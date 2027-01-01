@@ -1,0 +1,58 @@
+{
+  "name": { "word": "Choice", "step": "{subject}, class {class}", "upTo": "{subject} up to class {class}" },
+  "title": "What do you want to learn?",
+  "lede": "“{world}” holds more than anybody needs at once. Choose what concerns you. You can change it at any time.",
+  "class": { "ask": "Which class are you in?", "one": "Class {class}", "none": "None" },
+  "subjects": "Subjects",
+  "upTo": "up to class {class}",
+  "off": "not chosen",
+  "extras": "And what else?",
+  "only": "What interests you?",
+  "curriculum": {
+    "and": "{list} and {last}",
+    "now": "{name}.",
+    "who": { "one": "In {year}, class {classes} learns by “{name}”.", "other": "In {year}, classes {classes} learn by “{name}”." },
+    "later": "Classes learn by “{name}” from {year} on.",
+    "change": "Change to {name}"
+  },
+  "towers": { "one": "{count} tower", "other": "{count} towers" },
+  "sum": {
+    "nothing": "Nothing chosen yet.",
+    "how": "Move a slider to the right or tick something.",
+    "won": "{count} you already have",
+    "waits": { "one": "{count} tower waits for a higher class.", "other": "{count} towers wait for a higher class." }
+  },
+  "along": { "title": "Comes along because you need it", "for": "For {name}:", "forSingle": "For a tower you added:" },
+  "go": "Let’s go",
+  "keep": "Keep this choice",
+  "whole": "Show me the whole world",
+  "back": "Back",
+  "take": "Add {name}",
+  "grey": {
+    "text": "You have not chosen anything here yet. This would bring something:",
+    "nothing": "There is nothing to choose for this place.",
+    "here": { "one": "{count} tower here", "other": "{count} towers here" },
+    "take": "Add"
+  },
+  "tower": {
+    "hidden": "This tower is not part of your choice. You can conquer it all the same. What it needs comes along.",
+    "hiddenWon": "You have conquered this tower. It is not part of your choice at the moment.",
+    "add": "Add this tower",
+    "comesWith": "Comes with {subject}, class {class}.",
+    "waits": "You miss nothing, the tower waits.",
+    "first": "First needed: {tower}.",
+    "to": "To {tower}",
+    "along": "Needed for {tower}. That is why it is here.",
+    "grown": "This tower has grown. You have already conquered {won} of now {count} parts. Everything above it stays open.",
+    "comes": "{on} of {count} parts are here, the rest comes in class {class}.",
+    "comesBy": "{on} of {count} parts are here, the rest comes by class {class}.",
+    "still": "You can conquer it all the same.",
+    "later": { "one": "{count} question comes once you know what it needs.", "other": "{count} questions come once you know what they need." },
+    "whole": "The whole tower is here.",
+    "notHere": "This tower is not part of your choice."
+  },
+  "region": { "along": "Came along: {won} of {count} conquered", "waits": "The towers here wait for a higher class." },
+  "sign": { "part": "a part of it is here", "waits": "waits for a higher class", "along": "came along because it is needed", "grown": "has grown", "grey": "nothing chosen here yet" },
+  "legend": { "part": "A part is here, more comes later", "waits": "Waits for a higher class", "along": "Came along because you need it", "grown": "Has grown since you conquered it", "grey": "Nothing chosen here yet" },
+  "mine": { "lede": "You see and repeat only this.", "whole": "You see the whole world.", "along": "Came along", "alongWhy": "because you need it", "single": "Added one by one", "drop": "Take out", "dropOne": "Take out {tower}", "change": "Change", "choose": "Choose", "safe": "Whatever you change: what you have learned stays." }
+}

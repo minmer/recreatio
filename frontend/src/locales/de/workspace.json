@@ -129,7 +129,13 @@
     "list": "Liste",
     "record": "Verlauf der Änderungen",
     "recordFound": "es gibt etwas anzusehen",
-    "danger": "Meldung: Ein Kind ist vielleicht in Gefahr"
+    "danger": "Meldung: Ein Kind ist vielleicht in Gefahr",
+    "takenAway": "{area}: Jemand hat dein Konto von deinem Platz weggenommen",
+    "takenAwayUntil": "Zurück bis {date}",
+    "leaderLink": "{area}: Die Leitung der Gruppe hat einen neuen Link zu deinem Platz gemacht",
+    "leaderLinkOn": "Am {date}. Wer es war, steht bei deinem Platz.",
+    "claim": "{area}: Jemand sagt, dass dein Platz ihm gehört",
+    "claimOn": "Seit dem {date}. Du behältst alles. Aber die Leitung der Gruppe kann hier jetzt einen neuen Link machen; dann geht deiner nicht mehr."
   },
   "alertList": {
     "seenTitle": "Durchgesehen — nicht mehr als neu zeigen",

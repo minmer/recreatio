@@ -13,10 +13,10 @@ export const sermonExample = () => ({
       terms: [{ term: x('term'), kind: 'term', says: x('termSays') }], levels: [{ name: t('sermons.organize.day') }],
       dimensions: [{ key: 'audience', name: t('sermons.fields.audience'), values: [{ key: 'children', name: x('children') }, { key: 'adults', name: x('adults') }] }]
     } },
-    { kind: 'node', key: 'retreat/day1', data: { project: '@retreat', order: 1, title: x('day1'), konspekt: x('day1Core'), split: 'audience' } },
-    { kind: 'node', key: 'retreat/day1/children', data: { project: '@retreat', parent: '@retreat/day1', order: 1, variant: 'children' } },
-    { kind: 'node', key: 'retreat/day1/adults', data: { project: '@retreat', parent: '@retreat/day1', order: 2, variant: 'adults', text: '@day1-adults' } },
-    { kind: 'node', key: 'retreat/men', data: { project: '@retreat', order: 9, title: x('men'), tags: ['men'] } },
+    { kind: 'node', key: 'retreat-day1', data: { project: '@retreat', order: 1, title: x('day1'), konspekt: x('day1Core'), split: 'audience' } },
+    { kind: 'node', key: 'retreat-day1-children', data: { project: '@retreat', parent: '@retreat-day1', order: 1, variant: 'children' } },
+    { kind: 'node', key: 'retreat-day1-adults', data: { project: '@retreat', parent: '@retreat-day1', order: 2, variant: 'adults', text: '@day1-adults' } },
+    { kind: 'node', key: 'retreat-men', data: { project: '@retreat', order: 9, title: x('men'), tags: ['men'] } },
     { kind: 'text', key: 'day1-adults', data: {
       title: x('title'), readings: 'J 6,24-35', topics: [x('topic')], konspekt: x('konspekt'), // i18n-ignore
       materials: [{ kind: 'link', label: x('material'), url: 'https://example.org/' }]

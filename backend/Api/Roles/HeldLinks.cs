@@ -30,7 +30,14 @@ public static class HeldLinks
     /// <summary>So viele behält ein Browser (<c>linkKeep.ts</c>) — mehr wird nicht geprüft.</summary>
     public const int Max = 20;
 
-    public sealed record Held(Guid InvitationId, Guid RoleId, byte[] Lookup);
+    /// <param name="LearnOnly">0171 — a class code that is only for learning.</param>
+    public sealed record Held(Guid InvitationId, Guid RoleId, byte[] Lookup, bool LearnOnly = false);
+
+    /// <summary>
+    /// 0171 — SQL over <c>i</c>: not a class code that is only for learning. Asked everywhere unless the caller says that this is about learning: the
+    /// code alone opens worlds, and a place in them, and nothing else of the group.
+    /// </summary>
+    private static string Whole(bool learning) => learning || !Schema.PersonalLinksKnown ? string.Empty : " AND i.learn_only = 0";
 
     /// <summary>Die Beweise aus der Adresse: Base64URL, je 32 Bytes, durch Kommas.</summary>
     public static List<byte[]> Proofs(string? text) =>
@@ -59,7 +66,7 @@ public static class HeldLinks
         await using var cmd = new SqlCommand($"""
             SELECT i.role_id FROM app.invitation i
             JOIN app.role r ON r.id = i.role_id AND r.revoked_at IS NULL
-            WHERE i.id = @id AND i.purpose = N'area-link' AND {await OpensAsync(connection, ct)};
+            WHERE i.id = @id AND i.purpose = N'area-link' AND {await OpensAsync(connection, ct)}{Whole(learning: false)};
             """, connection);
         cmd.Parameters.AddWithValue("@id", invitationId);
         cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
@@ -67,8 +74,8 @@ public static class HeldLinks
     }
 
     /// <summary>Die Links, die gelten — zu jedem Beweis höchstens einer.</summary>
-    public static async Task<List<Held>> ValidAsync(SqlConnection connection, IReadOnlyList<byte[]> proofs, CancellationToken ct) =>
-        await FindAsync(connection, proofs, await OpensAsync(connection, ct), ct);
+    public static async Task<List<Held>> ValidAsync(SqlConnection connection, IReadOnlyList<byte[]> proofs, CancellationToken ct, bool learning = false) =>
+        await FindAsync(connection, proofs, await OpensAsync(connection, ct) + Whole(learning), ct);
 
     /// <summary>0170 — the links that are valid but open nothing before the questions of a group are answered.</summary>
     internal static async Task<List<Held>> AskingAsync(SqlConnection connection, IReadOnlyList<byte[]> proofs, CancellationToken ct) =>
@@ -81,7 +88,7 @@ public static class HeldLinks
         var names = string.Join(", ", lookups.Select((_, i) => $"@t{i}"));
 
         await using var cmd = new SqlCommand($"""
-            SELECT i.id, i.role_id, i.token_sha256
+            SELECT i.id, i.role_id, i.token_sha256, {(Schema.PersonalLinksKnown ? "i.learn_only" : "CAST(0 AS bit)")}
             FROM app.invitation i
             JOIN app.role r ON r.id = i.role_id AND r.revoked_at IS NULL
             WHERE i.purpose = N'area-link' AND i.token_sha256 IN ({names})
@@ -92,7 +99,7 @@ public static class HeldLinks
 
         var held = new List<Held>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) held.Add(new Held(reader.GetGuid(0), reader.GetGuid(1), (byte[])reader[2]));
+        while (await reader.ReadAsync(ct)) held.Add(new Held(reader.GetGuid(0), reader.GetGuid(1), (byte[])reader[2], reader.GetBoolean(3)));
         return held;
     }
 
@@ -105,11 +112,11 @@ public static class HeldLinks
         (await RoleRowsAsync(connection, links, ct)).Select(r => r.Id).ToList();
 
     /// <summary>Wie <see cref="RolesAsync"/>, mit der Art jeder Rolle — für den Rufer.</summary>
-    public static async Task<List<Workspace.RoleRow>> RoleRowsAsync(SqlConnection connection, string? links, CancellationToken ct)
+    public static async Task<List<Workspace.RoleRow>> RoleRowsAsync(SqlConnection connection, string? links, CancellationToken ct, bool learning = false)
     {
         var proofs = Proofs(links);
         if (proofs.Count == 0) return [];
-        var held = (await ValidAsync(connection, proofs, ct)).Select(h => h.RoleId).Distinct().ToList();
+        var held = (await ValidAsync(connection, proofs, ct, learning)).Select(h => h.RoleId).Distinct().ToList();
         return await Workspace.ClosureAsync(connection, held, ct);
     }
 

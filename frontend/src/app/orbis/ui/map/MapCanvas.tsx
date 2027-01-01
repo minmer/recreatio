@@ -8,6 +8,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 
 import { hourOf, type MapLight } from '../../../cogita/worldmap/wmDaylight';
 import type { TowerId } from '../../core/types';
+import type { PartView } from '../../run/chosen';
 import type { RegionLook, TowerLook } from '../../run/session';
 import type { Words } from '../../content/content';
 import { motionLevel } from '../../../ui/motion';
@@ -24,7 +25,12 @@ export interface MapProps {
   /** Counts up when values of the learner changed. */
   readonly revision: number;
   readonly look: (id: TowerId) => TowerLook;
+  readonly free: (id: TowerId) => number | null;
   readonly region: (id: string) => RegionLook;
+  /** Only a part of the world is chosen. */
+  readonly part?: PartView | null;
+  /** A small map beside a choice: towers are dots from further off, so that one sees what comes and goes. */
+  readonly early?: boolean;
   readonly words: (words: Words | undefined) => string;
   readonly short: (n: number) => string;
   readonly beginWords: string;
@@ -122,13 +128,13 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
     if (p.inset.bottom > 0) keep.push({ x: 0, y: view.h - p.inset.bottom, w: view.w, h: p.inset.bottom });
     const frame = frameOf(p.index, cam.current, view, {
       region: (id) => { let s = sums.current.get(id); if (s === undefined) { s = p.region(id); sums.current.set(id, s); } return s; },
-      look: p.look, words: p.words, short: p.short, beginWords: p.beginWords, measure, keep
+      look: p.look, free: p.free, words: p.words, short: p.short, beginWords: p.beginWords, measure, keep, part: p.part, early: p.early
     });
     shown.current = frame;
     drawMap(ctx, {
       index: p.index, frame, cam: cam.current, size: view, colours: coloursRef.current, look: p.look, measure,
       marks: { selected: p.selected, focus: focus.current, needs: p.needs, others: p.others, above: p.above } satisfies Marks,
-      dpr: at.width / view.w, short: p.short
+      dpr: at.width / view.w, short: p.short, part: p.part
     });
     /* For measuring in a browser (`scripts/orbis-map-look.mjs`). */
     at.dataset.ms = (performance.now() - started).toFixed(1);
@@ -147,12 +153,13 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
       const view = sizeRef.current;
       const p = live.current;
       if (c === null || frame === null) return;
-      const near = frame.tier === 'land' ? [] : towersIn(p.index, viewBox(c, view), 3500) ?? [];
+      const there = (i: number): boolean => p.part == null || p.part.there(p.index.ids[i]!);
+      const near = (frame.tier === 'land' ? [] : towersIn(p.index, viewBox(c, view), 3500) ?? []).filter(there);
       p.onRest(c, near.map((i) => p.index.ids[i]!));
       const things: Thing[] = frame.labels.filter((l) => !l.quiet || frame.tier === 'land').map((l) => ({ kind: 'region', id: l.id }));
       if (frame.tier === 'discs' || frame.tier === 'names') {
         const inner = viewBox(c, view);
-        const list = (towersIn(p.index, inner, 3500) ?? []).map((i) => ({ i, far: (p.index.xs[i]! - c.x) ** 2 + (p.index.ys[i]! - c.y) ** 2 }));
+        const list = (towersIn(p.index, inner, 3500) ?? []).filter(there).map((i) => ({ i, far: (p.index.xs[i]! - c.x) ** 2 + (p.index.ys[i]! - c.y) ** 2 }));
         list.sort((a, b) => a.far - b.far);
         for (const t of list.slice(0, 40)) things.push({ kind: 'tower', id: p.index.ids[t.i]! });
       }
@@ -245,7 +252,7 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
     glide({ ...c, x: c.x + (sx - free.w / 2) / c.s, y: c.y + (sy - free.h / 2) / c.s });
   }, [props.selected, props.inset.right, props.inset.bottom, props.index, size, glide]);
 
-  useEffect(() => { draw(); }, [draw, props.revision, props.selected, props.needs, props.above, props.others, props.inset.right, props.inset.bottom, colours, props.index]);
+  useEffect(() => { draw(); }, [draw, props.revision, props.part, props.selected, props.needs, props.above, props.others, props.inset.right, props.inset.bottom, colours, props.index]);
 
   /* -- Fingers, mouse, wheel --------------------------------------------------------------------------- */
 
@@ -280,7 +287,7 @@ export const MapCanvas = forwardRef<MapHandle, MapProps>(function MapCanvas(prop
     if (frame.tier !== 'land') {
       const reach = Math.max(22, frame.radius * 1.35);
       let near: string | null = null;
-      if (frame.spread === 1) near = towerNear(p.index, wx, wy, reach / c.s);
+      if (frame.spread === 1) near = towerNear(p.index, wx, wy, reach / c.s, p.part?.there);
       else {
         /* The towers of a small world stand apart from their places: asked on the screen. */
         let far = reach * reach;

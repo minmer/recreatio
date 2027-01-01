@@ -13,6 +13,7 @@ import { idbGet, idbPut } from '../../core/idb';
 import { VISIT_SIGN } from '../../core/visit';
 import { isObject } from '../../core/jsonKit';
 import type { Curve, GroupId, GroupState, LayerId, Level, Mistake, QuestionId, Reach, TowerId, TowerState } from '../core/types';
+import type { PartView } from '../core/parts';
 import { gunzip, gzip } from './files';
 
 /** Raised whenever the layout or the rules that computed it change. */
@@ -45,6 +46,8 @@ export interface Computed {
   readonly towers: ReadonlyMap<TowerId, TowerState>;
   readonly groups: ReadonlyMap<GroupId, GroupState>;
   readonly questions: ReadonlyMap<QuestionId, QuestionFacts>;
+  /** Towers of which only a part was chosen or won, as they are shown for one choice (`signOfChoice`); `towers` are always the whole ones. */
+  readonly parts?: { readonly sign: string; readonly views: ReadonlyMap<TowerId, PartView> };
 }
 
 /** The states of the layers of a world, as one word. After a restored backup two devices can reach the same number: the save itself is in it. */
@@ -86,7 +89,7 @@ export async function pack(c: Computed): Promise<Uint8Array> {
   const until = Float64Array.from((['due', 'warn', 'gone'] as const).flatMap((f) => groups.map(([, g]) => g[f] ?? Number.NaN)));
   const { ids: towerIds, heads } = shortIds(towers.map(([id]) => id));
   const head = utf8.encode(JSON.stringify({
-    v: KEPT_VERSION, stand: c.stand, mark: c.mark, wins: c.wins, silent: c.silent, past: c.past, at: c.at,
+    v: KEPT_VERSION, ...(c.parts === undefined ? {} : { parts: { sign: c.parts.sign, views: [...c.parts.views] } }), stand: c.stand, mark: c.mark, wins: c.wins, silent: c.silent, past: c.past, at: c.at,
     pasts: groups.flatMap(([, g], i) => (g.past === undefined ? [] : [[i, ...g.past.flatMap((p) => [p.height, p.scale, p.start])]])), heads, towers: towerIds, ...packFacts(groups.map(([id]) => id), c.questions)
   }));
   const parts = [bytesOf(Uint32Array.of(head.length)), head, bytesOf(levels), planes(bytesOf(dates), 4), planes(bytesOf(numbers), 8), planes(bytesOf(until), 8)];
@@ -156,7 +159,7 @@ export async function unpack(packed: Uint8Array): Promise<Computed | null> {
   if (all === null || all.length < 4) return null;
   try {
     const length = new DataView(all.buffer, all.byteOffset).getUint32(0, true);
-    const head = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + length))) as { v: number; heads: string[]; towers: number[] } & Pick<Computed, 'stand' | 'mark' | 'wins' | 'silent' | 'past' | 'at'> & PackedFacts & { pasts?: [number, ...number[]][] };
+    const head = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + length))) as { v: number; heads: string[]; towers: number[] } & Pick<Computed, 'stand' | 'mark' | 'wins' | 'silent' | 'past' | 'at'> & PackedFacts & { pasts?: [number, ...number[]][]; parts?: { sign: string; views: [TowerId, PartView][] } };
     if (head.v !== KEPT_VERSION) return null;
     const ids = longIds(head.heads, head.towers), n = ids.length, g = head.groups;
     let at = 4 + length;
@@ -172,7 +175,7 @@ export async function unpack(packed: Uint8Array): Promise<Computed | null> {
     const groups = new Map(head.names.slice(0, g).map((id, i): [GroupId, GroupState] => [id, { own: curve(i, 0), quick: curve(i, 1), slow: curve(i, 2), ...(pasts.has(i) ? { past: pasts.get(i)! } : {}), due: date(i, 0), warn: date(i, 1), gone: date(i, 2) }]));
     return {
       stand: head.stand, mark: head.mark, ...(head.wins === undefined ? {} : { wins: head.wins }), ...(head.silent === undefined ? {} : { silent: head.silent }), ...(head.past === undefined ? {} : { past: head.past }),
-      at: head.at, towers, groups, questions: unpackFacts(head)
+      ...(head.parts === undefined ? {} : { parts: { sign: head.parts.sign, views: new Map(head.parts.views) } }), at: head.at, towers, groups, questions: unpackFacts(head)
     };
   } catch {
     return null;

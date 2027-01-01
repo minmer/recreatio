@@ -21,6 +21,10 @@
     "unknownKind": "Entry {n}: unknown kind “{kind}” — skipped.",
     "idOtherKind": "Entry {n}: the id belongs to an entry of another kind — a new one will be created.",
     "repeated": "Entry {n} repeats an entry of the same document — skipped.",
+    "keyOther": {
+      "one": "{count} key is saved with other signs, and every place here that names it goes along: {list}",
+      "other": "{count} keys are saved with other signs, and every place here that names them goes along: {list}"
+    },
     "refNotFound": "{where}: “{ref}” not found — reference skipped.",
     "notNumber": "{where}: “{value}” is not a number — skipped.",
     "unknownItemFields": "{where}: unknown fields of items ({list}) — skipped.",
@@ -312,7 +316,11 @@
     "loadFailed": "Could not load the library.",
     "batchFallback": "Saving everything in one go did not work ({reason}) — the entries were saved several at a time instead.",
     "togetherTwice": "Library {id} stands twice in one save.",
-    "togetherMixed": "A save across several libraries cannot mix stores with and without the service."
+    "togetherMixed": "A save across several libraries cannot mix stores with and without the service.",
+    "picturesPublic": "Pictures of a text do not go into a public collection: whoever opens it could load every one of them.",
+    "rightsHeld": "Nothing was saved or changed: {count} whole texts or files would go further than anybody has said they may. Whoever leads the group says it on the page “Rights” of their library. When words of a public text change, it has to be said again: copy what you typed, reload the app and save once more.",
+    "rightsLead": "This collection keeps rights: whoever leads the group says that it may be shown live.",
+    "rightsLive": "This text cannot be shown live: nobody has said that people with a link may have it."
   },
   "merge": {
     "otherKind": "Only entries of the same kind can be merged."

@@ -89,6 +89,26 @@
       "few": "Uwagi o kontekście {count} kazań nie są jeszcze zatwierdzone. Ich nagrania byłyby dostępne bez nich.",
       "many": "Uwagi o kontekście {count} kazań nie są jeszcze zatwierdzone. Ich nagrania byłyby dostępne bez nich.",
       "other": "Uwagi o kontekście {count} kazania nie są jeszcze zatwierdzone. Nagrania byłyby dostępne bez nich."
-    }
+    },
+    "whole": {
+      "one": "{count} pełny tekst źródła",
+      "few": "{count} pełne teksty źródeł",
+      "many": "{count} pełnych tekstów źródeł",
+      "other": "{count} pełne teksty źródeł"
+    },
+    "quotes": {
+      "one": "{count} cytat",
+      "few": "{count} cytaty",
+      "many": "{count} cytatów",
+      "other": "{count} cytaty"
+    },
+    "pictures": {
+      "one": "{count} obraz",
+      "few": "{count} obrazy",
+      "many": "{count} obrazów",
+      "other": "{count} obrazy"
+    },
+    "rightsSays": "Te źródła mógłby wtedy czytać każdy, a ich pliki pobrać. Które z nich mogą iść do wszystkich, mówi strona „Prawa” biblioteki.",
+    "picturesSay": "Odwiedzający nie zobaczą obrazów z tekstu, dopóki biblioteka nie pilnuje praw. Jeśli ich pilnuje, otworzy się dopiero wtedy, gdy każdy obraz może iść do wszystkich."
   }
 }

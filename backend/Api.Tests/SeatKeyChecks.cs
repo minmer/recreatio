@@ -281,6 +281,10 @@ internal static class SeatKeyChecks
 
         public async Task RunAsync()
         {
+            /* 0171 (R30) — the link belongs to the person: some rules of Phase 0 hold only before it. */
+            await using (var opened = await OpenAsync()) await Schema.PersonalLinksAsync(opened, CancellationToken.None);
+            var links = Schema.PersonalLinksKnown;
+
             var admin = await AccountAsync("admin");
             var admin2 = await AccountAsync("admin2");
             var writer = await AccountAsync("writer");
@@ -323,9 +327,10 @@ internal static class SeatKeyChecks
             check(asAdmin.Status == 200 && asAdmin.Json.GetProperty("admin").GetBoolean(), "seat list: admin reads it and is told admin");
             var row1 = SeatIn(asAdmin, s1);
             check(row1.GetProperty("seatKeyForArea").GetString() == Base64Url.Encode(env1)
-                  && row1.GetProperty("linkSealed").GetString() == Base64Url.Encode(link1), "seat list: admin gets seat_key_for_area and link_sealed");
+                  && (links ? IsNull(row1, "linkSealed") : row1.GetProperty("linkSealed").GetString() == Base64Url.Encode(link1)),
+                "seat list: admin gets seat_key_for_area, and the link of somebody else only before 0171");
             check(SeatIn(asAdmin, s3).GetProperty("seatKeyForIntake").GetString() == Base64Url.Encode(intake3), "seat list: the intake envelope as before");
-            check(row1.GetProperty("linkStale").GetBoolean(), "30 days: an exposed seat, 40 days old, never renewed, is listed");
+            check(row1.GetProperty("linkStale").GetBoolean() == !links, "30 days: an exposed seat, 40 days old, never renewed, is listed (before 0171; after it no link ends by itself)");
             check(!SeatIn(asAdmin, s2).GetProperty("linkStale").GetBoolean(), "30 days: a new seat is not listed");
             check(!SeatIn(asAdmin, s3).GetProperty("linkStale").GetBoolean(), "30 days: a seat never under the area is not listed");
             check(!SeatIn(asAdmin, s4).GetProperty("linkStale").GetBoolean(), "30 days: a revoked seat is not listed");
@@ -359,9 +364,10 @@ internal static class SeatKeyChecks
             check((await CallAsync(typeof(Seat), "RelinkAsync", outsider, s2, Relink($"zz-p0seat-n2o-{stamp}"))).Status == 404, "A3: an outsider gets 404");
             check(await ScalarAsync("SELECT link_renewed_at FROM app.access WHERE id = @id;", ("@id", s2)) is null, "A3: nothing changed by the refused calls");
             var relinkA = await CallAsync(typeof(Seat), "RelinkAsync", admin, s2, Relink($"zz-p0seat-n2a-{stamp}"));
-            check(relinkA.Status == 200, "A3: admin re-issues the link");
-            check(await ScalarAsync("SELECT link_renewed_at FROM app.access WHERE id = @id;", ("@id", s2)) is DateTimeOffset,
-                "renewal: re-issue by the leader sets link_renewed_at");
+            /* Since 0171 only signed (PersonalLinkChecks.cs): without it nothing ends, whoever asks. */
+            check(links ? relinkA.Status == 400 : relinkA.Status == 200, $"A3: admin re-issues the link; since 0171 not without a signature ({relinkA.Status} {relinkA.Text})");
+            check(await ScalarAsync("SELECT link_renewed_at FROM app.access WHERE id = @id;", ("@id", s2)) is DateTimeOffset == !links,
+                "renewal: re-issue by the leader sets link_renewed_at, a refused one does not");
 
             check((await CallAsync(typeof(Seat), "RevokeAsync", writer, s5)).Status == 403, "A3: write may not withdraw a link");
             check((await CallAsync(typeof(Seat), "RevokeAsync", reader, s5)).Status == 403, "A3: read may not withdraw a link");
@@ -445,7 +451,7 @@ internal static class SeatKeyChecks
             /* -- Schritt 6: der Mensch erneuert selbst ----------------------------------------------------------- */
 
             var due = await CallAsync(typeof(Seat), "RenewalAsync", null, t1);
-            check(due.Status == 200 && due.Json.GetProperty("due").GetBoolean(), "renewal: an exposed, never renewed link is due");
+            check(due.Status == 200 && due.Json.GetProperty("due").GetBoolean() == !links, "renewal: an exposed, never renewed link is due (before 0171)");
             var notExposed = await CallAsync(typeof(Seat), "RenewalAsync", null, t3);
             check(notExposed.Status == 200 && !notExposed.Json.GetProperty("due").GetBoolean(), "renewal: a seat never under the area is not due");
             check((await CallAsync(typeof(Seat), "RenewalAsync", null, $"zz-p0seat-none-{stamp}")).Status == 404, "renewal: an unknown token -> 404");
@@ -467,9 +473,9 @@ internal static class SeatKeyChecks
                 INSERT INTO app.move_check (id, kind, ref_id, area_id, compared_at, compared_by_role_id, equal, note)
                 VALUES (NEWID(), N'seat', @s, @a, @now, NULL, 1, NULL);
                 """, ("@s", s6), ("@a", areaA), ("@now", now));
-            check(SeatIn(await CallAsync(typeof(Seat), "ListAsync", admin, areaA), s6).GetProperty("linkStale").GetBoolean(),
+            check(SeatIn(await CallAsync(typeof(Seat), "ListAsync", admin, areaA), s6).GetProperty("linkStale").GetBoolean() == !links,
                 "30 days: a seat emptied after its comparison is still listed (it was exposed)");
-            check((await CallAsync(typeof(Seat), "RenewalAsync", null, t6)).Json.GetProperty("due").GetBoolean(), "renewal: and still due");
+            check((await CallAsync(typeof(Seat), "RenewalAsync", null, t6)).Json.GetProperty("due").GetBoolean() == !links, "renewal: and still due (before 0171)");
 
             /* -- Schritt 2: ein neuer Platz aus einem Link ------------------------------------------------------- */
 

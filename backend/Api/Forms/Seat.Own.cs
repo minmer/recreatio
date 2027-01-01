@@ -147,7 +147,18 @@ public static partial class Seat
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var seat = await LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        /*
+         * 0171 — the same step as /take, for an app from before: the old link ends only where it is still the one in force. Asked twice after a lost
+         * answer, it says yes again; so this comes before the question whether the old link still works.
+         */
+        if (Schema.PersonalLinksKnown)
+        {
+            if (await TakeOverAsync(connection, Fingerprint(token), tokenHash, forLink, ctx.RequestAborted) is not { } place) { await RefuseLinkAsync(ctx, connection, token); return; }
+            await ctx.Response.WriteAsJsonAsync(new { seatId = Ids.ToText(place), rotated = true });
+            return;
+        }
+
+        var seat = await LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         if (seat is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");
@@ -183,10 +194,20 @@ public static partial class Seat
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var seat = await LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         if (seat is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");
+            return;
+        }
+
+        /*
+         * 0171 — no link ends by itself any more, a printed one or one on a second device least of all. Whoever has such a link is asked whether they
+         * want one of their own (GET /seat/{token}/link says so); an app from before asks here and hears no.
+         */
+        if (Schema.PersonalLinksKnown)
+        {
+            await ctx.Response.WriteAsJsonAsync(new { seatId = Ids.ToText(seat.Value.Id), due = false });
             return;
         }
 
@@ -211,9 +232,14 @@ public static partial class Seat
     /// <summary>
     /// Der Platz hinter einem Token — lebendig, und mit <paramref name="gated"/>
     /// nur, wenn er nicht mehr auf seine erste Bestaetigung wartet.
+    ///
+    /// <para>
+    /// 0171 — a class place that is only for learning is no place here unless the caller says that this is about <paramref name="learning"/>: worlds,
+    /// tasks, lessons, contests, its own results, and the place itself. Refused by default, so that whatever is added later stays closed to it.
+    /// </para>
     /// </summary>
     internal static async Task<(Guid Id, Guid AreaId)?> LiveSeatAsync(
-        SqlConnection connection, string token, bool gated, CancellationToken ct)
+        SqlConnection connection, string token, bool gated, CancellationToken ct, bool learning = false)
     {
         if (string.IsNullOrWhiteSpace(token)) return null;
 
@@ -221,7 +247,8 @@ public static partial class Seat
             SELECT id, area_id FROM app.access
             WHERE token_sha256 = @token AND revoked_at IS NULL AND status = N'active'
               AND (expires_at IS NULL OR expires_at > @now)
-              {(gated ? "AND (verify_hash IS NULL OR verified_at IS NOT NULL)" : "")};
+              {(gated ? "AND (verify_hash IS NULL OR verified_at IS NOT NULL)" : "")}
+              {(learning || !Schema.PersonalLinksKnown ? "" : "AND learn_only = 0")};
             """, connection);
 
         cmd.Parameters.AddWithValue("@token", SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token.Trim())));

@@ -97,7 +97,10 @@
   "seats": {
     "title": "Moje miejsca",
     "revoked": "link wycofany",
-    "hint": "Tu docierasz także bez linku."
+    "hint": "Tu docierasz także bez linku.",
+    "access": "Link i połączone konta",
+    "left": "Twoje konto jest odłączone od tego miejsca.",
+    "gone": "{group}: {date} ktoś z dostępem do tego miejsca odebrał dostęp Twojemu kontu. Twoje konto już go nie otwiera."
   },
   "field": {
     "given_name": "Imię",
@@ -261,6 +264,18 @@
       "saved": "Zapisane pola: {count}",
       "refreshed": "Odświeżone kopie w: {list}",
       "notRefreshed": "Nie udało się odświeżyć kopii w: {list} — udostępnij tam pole ponownie w „Moje dane”."
+    }
+  },
+  "trials": {
+    "title": "W trakcie prób",
+    "says": "Widzisz to tylko Ty, na tym urządzeniu. Co jest tu wyłączone, nigdzie się nie pokazuje, ale nie jest przez to chronione.",
+    "orbis-filters": {
+      "title": "Orbis: zakres",
+      "says": "Wybór części świata, której się uczysz: przedmioty do wybranej klasy i dodatki."
+    },
+    "sources": {
+      "title": "Źródła: wersje, prawa, miejsca",
+      "says": "Jedna strona dla każdego tekstu: jego wersje, gdzie stoi, kto może go zobaczyć i jak go znaleźć w innym egzemplarzu."
     }
   }
 }

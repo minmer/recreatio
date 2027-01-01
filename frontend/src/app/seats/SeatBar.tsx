@@ -30,6 +30,7 @@ import { rich, useT } from '../core/i18n';
 import { later } from '../ui/later';
 
 const BindSeat = later(() => import('./BindSeat').then((m) => m.BindSeat), null);
+const LinkCare = later(() => import('./LinkCare').then((m) => m.LinkCare), null);
 const bold = { b: (s: string, key: number) => <strong key={key}>{s}</strong> };
 
 /* -- Oben auf der Seite ----------------------------------------------------- */
@@ -87,7 +88,7 @@ export function SeatBar({ path }: { path: string }) {
         Angaben geändert haben — und wer ihn nicht mitnimmt, kommt von einem
         anderen Gerät nicht mehr herein.
       */}
-      {here !== null && wasReplaced(here.token) && (
+      {here !== null && wasReplaced(here.token) && whyReplaced() !== 'own' && (
         <div className="wk-note">
           <p>{rich(t(whyReplaced() === 'renewed' ? 'seats.bar.renewed' : 'seats.bar.replaced'), bold)}</p>
           <MyLink token={here.token} under={here.under} />
@@ -113,12 +114,14 @@ export function SeatBar({ path }: { path: string }) {
  * <b>Der eigene Link steht hier NICHT mehr.</b> Wer auf dieser Seite ist, ist
  * über seinen Link gekommen und hat ihn; ein aufklappbares „Twój link" unter
  * seinen Angaben war ein Kasten mehr ohne Anlass. Die Ansicht eines Platzes
- * ohne Seite (`SeatPortal`) behält ihn.
+ * ohne Seite (`SeatPortal`) behält ihn. 0171 — nobody else has the link any more, so it stands here again, folded: to keep it, to renew it, and to
+ * read what happened to it.
  */
 export function SeatTools({ seat }: { seat: SeatView }) {
   const t = useT();
   return (
     <div className="wk-seat-tools">
+      {seat.links === true && <LinkCare seat={seat} />}
       <BindSeat seat={seat} />
       {seat.expiresAt !== null && (
         <p className="wk-hint">

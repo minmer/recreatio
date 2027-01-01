@@ -1,0 +1,129 @@
+{
+  "bring": {
+    "filesName": {
+      "one": "{count} file",
+      "other": "{count} files"
+    },
+    "onePackage": "Choose one e-book or one ZIP at a time, not several.",
+    "protected": "This e-book has copy protection. The app does not take pictures out of protected books.",
+    "gone": "“{path}” is not in the package.",
+    "title": "Pictures of the text",
+    "button": "Pictures",
+    "reading": "Looking for the figures in the text",
+    "textFailed": "The text could not be opened. Try again.",
+    "noFigures": "This text names no figures.",
+    "have": {
+      "one": "{have} of {count} figure has its picture.",
+      "other": "{have} of {count} figures have their picture."
+    },
+    "lead": "Choose the e-book (EPUB) of this text, a ZIP, a folder or single pictures. You see first what fits; the text itself does not change.",
+    "files": "Choose files",
+    "folder": "Choose a folder",
+    "starting": "Starting…",
+    "unnamed": "Figure {n} without a name",
+    "fits": {
+      "one": "Fits: {count}",
+      "other": "Fit: {count}"
+    },
+    "there": "Already there: {count}",
+    "missing": "Missing in this package: {count}",
+    "loose": "Fit nowhere: {count}",
+    "tooBig": "Too large (over {mb} MB): {count}",
+    "small": "Very small, perhaps formulas: {count}",
+    "smallSays": "They are brought in like the others. In the text you can then write a formula instead of such a picture.",
+    "by": {
+      "name": "by its file name",
+      "caption": "by its caption in the e-book",
+      "label": "by its number"
+    },
+    "smaller": {
+      "one": "Make {count} big scan smaller ({size})",
+      "other": "Make {count} big scans smaller ({size})"
+    },
+    "run": {
+      "one": "Bring in {count} picture",
+      "other": "Bring in {count} pictures"
+    },
+    "stop": "Stop",
+    "put": {
+      "one": "{count} picture is in its place.",
+      "other": "{count} pictures are in their places."
+    },
+    "unreadable": "Could not be read as pictures: {list}",
+    "goOn": "Stopped. Press again to go on with the rest.",
+    "broke": {
+      "one": "It broke off after {count} picture: {reason} What is in stays. Press again to go on.",
+      "other": "It broke off after {count} pictures: {reason} What is in stays. Press again to go on."
+    },
+    "all": "Show all {count}",
+    "book": "The e-book says it is: {title}",
+    "otherBook": "The e-book says it is “{title}”. This text is “{mine}”. File names repeat in every e-book, so pictures of another book would land here.",
+    "inText": "Pictures inside sentences: {count}",
+    "missingInText": "Missing inside sentences: {count}",
+    "times": {
+      "one": "{count} place",
+      "other": "{count} places"
+    }
+  },
+  "zip": {
+    "notZip": "This file is not a ZIP and not an e-book (EPUB).",
+    "zip64": "This package is too large (over 4 GB). Divide it.",
+    "method": "This package is compressed in a way this browser cannot open. Pack it again as a plain ZIP.",
+    "broken": "This package is damaged. Copy or download it again."
+  },
+  "picture": "Picture",
+  "missing": "Picture missing",
+  "notOpened": "This picture could not be opened.",
+  "enlarge": "Make the picture big",
+  "edit": {
+    "add": "Add the picture",
+    "change": "Change the picture",
+    "note": "Left behind by the conversion of the book:",
+    "choose": "Choose a picture",
+    "other": "Choose another picture",
+    "working": "Working…",
+    "unreadable": "“{name}” is not a picture that can be shown here (PNG, JPEG, WebP, GIF, AVIF or SVG).",
+    "smaller": "Make this big scan smaller (now {size})",
+    "put": "Put it in",
+    "loose": "Pictures of this part that lost their place",
+    "here": "It belongs here",
+    "credit": "Whose picture (shown under it)",
+    "ownGround": "The picture has its own background",
+    "remove": "Take the picture away",
+    "removeAsk": "Take this picture away?",
+    "removeBody": "The file is deleted here. The text and its caption stay."
+  },
+  "formula": {
+    "open": "Write a formula instead",
+    "maybe": "This picture is very small. Perhaps it is a piece of a formula.",
+    "write": "The formula (LaTeX)",
+    "fault": "This formula cannot be drawn: {fault}",
+    "says": "The formula is read here instead of the picture. The text of the book does not change.",
+    "do": "Show the formula",
+    "everywhere": "The formula is read instead of this picture, everywhere in this text. The text of the book does not change.",
+    "back": "Show the picture again"
+  },
+  "pack": {
+    "noText": "There is no text of a book in this ZIP. For pictures alone open the text and choose “Pictures”.",
+    "broken": "The file {path} in the ZIP is not valid JSON.",
+    "again": "The pictures of the package that are still missing are brought in.",
+    "fits": "Pictures that find their place: {count} ({size})",
+    "missing": "Pictures not in the package: {count} ({list})",
+    "loose": "Files that fit no figure and stay out: {count} ({list})",
+    "tooBig": "Files that are too large: {count} ({list})",
+    "none": "Figures without a picture: {count} ({list}). The pictures can be brought in afterwards.",
+    "remembered": "Names of pictures remembered for later: {count}",
+    "broke": {
+      "one": "The text is saved. The pictures broke off after {count}: {reason} Choose the same package again to go on.",
+      "other": "The text is saved. The pictures broke off after {count}: {reason} Choose the same package again to go on."
+    }
+  },
+  "inText": {
+    "title": "A picture in a sentence",
+    "everywhere": "What you set here holds for every place of this text with the same file.",
+    "places": {
+      "one": "In this part it stands at {count} place. What you set here holds for every place of this text with the same file.",
+      "other": "In this part it stands at {count} places. What you set here holds for every place of this text with the same file."
+    }
+  }
+}

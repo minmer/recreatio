@@ -2,7 +2,7 @@
  * Die Links der Menschen eines Formulars: lesen, senden, an einen Platz schreiben, die Prüffragen beim ersten Öffnen.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
 import { type AreaRow, loadMembers, myEpochKeys } from '../areas/area';
 import { AreaPick } from '../areas/AreaPick';
@@ -14,7 +14,9 @@ import { fmtDate, useT } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
 import { viewPath } from '../routes';
 import { type Link, type SeatRow, loadSeats, mayManageLink, officeSeatKey, relinkSeat, revokeSeat, seatKeyMiss, seatPath } from '../seats/seat';
+import { handLink, mayHandLink } from '../seats/handLink';
 import { type CheckAnswer, checkText, openLink } from '../seats/seatCheck';
+import { pageAddress } from '../seats/seatKeep';
 import { askText } from '../ui/dialogs';
 import { numbersOf } from './entryDesk';
 import { KIND_LABEL, type OpenField, fullNameOf, setLinkCheck } from './form';
@@ -22,6 +24,8 @@ import { type ValueCheck } from './valueCheck';
 import { reviseAsOffice } from './revisions';
 import { loadPublicIntake, openIntakePrivate } from './intake';
 import { joinPhones, splitPhones, withPhone } from './phone';
+
+const ClaimedNote = lazy(() => import('../seats/ClaimedNote'));
 
 /**
  * 0069 — „NAPISZ DO TEJ OSOBY": die Rozmowa mit dem Menschen hinter diesem
@@ -167,6 +171,12 @@ export interface SeatLinks {
   /** Die Plätze dieses Formulars, wie die Kanzlei sie sieht. */
   readonly rows: ReadonlyMap<string, SeatRow>;
 
+  /**
+   * 2026-12-31 (0171, DECISIONS.md R30, R32) — THE LINKS BELONG TO THE PERSONS: nobody here reads one again (`peek` is always `null`), and a message to
+   * many carries the address of the page, never somebody's link (`forSms`). So no reminder ends a link that works.
+   */
+  readonly theirs: boolean;
+
   /** Der Link, OHNE etwas zu ändern — `null`, wenn die Kanzlei ihn nicht lesen kann. */
   readonly peek: (seatId: string) => Promise<string | null>;
 
@@ -178,6 +188,9 @@ export interface SeatLinks {
 
   /** Ein NEUER Link — der bisherige hört auf zu gelten. */
   readonly renew: (seatId: string, check: readonly CheckAnswer[]) => Promise<string>;
+
+  /** 0171 — a link to hand over, for many in a row (`HandLinks.tsx`): the list is not read again after each of them. */
+  readonly hand: (seatId: string, check: readonly CheckAnswer[]) => Promise<string>;
 
   /** Der Platzschlüssel — für eine Berichtigung durch die Kanzlei. */
   readonly key: (seatId: string) => Promise<Uint8Array>;
@@ -193,6 +206,9 @@ export interface SeatLinks {
 
 /** Die ganze Adresse eines Links — die Seite, unter der der Platz hängt, mit dem Platz daran. */
 const linkUrl = (link: Link, under: string | null, at?: string | null) => `${base()}${seatPath(link, under, at)}`;
+
+/** The address of the page alone: whoever opened their link in this browser, or is signed in, stands there with their place. */
+const pageUrl = (under: string | null, at: string): string => `${base()}${under === null || under === '' ? '' : pageAddress(under, at)}`;
 
 /**
  * DIE LINKS DER MENSCHEN — gelesen, nicht neu gewürfelt.
@@ -215,6 +231,7 @@ export function useSeatLinks(
   portal: { readonly under: string; readonly at: string } | null = null
 ): SeatLinks {
   const [rows, setRows] = useState<ReadonlyMap<string, SeatRow>>(new Map());
+  const [theirs, setTheirs] = useState(false);
   const t = useT();
 
   /*
@@ -232,7 +249,7 @@ export function useSeatLinks(
   };
 
   /* Stabil über das Zeichnen hinweg — die Funktionen unten lesen immer den neuesten Stand. */
-  const found = useRef(new Map<string, { row: SeatRow; areaId: string }>());
+  const found = useRef(new Map<string, { row: SeatRow; areaId: string; theirs: boolean }>());
   const links = useRef(new Map<string, Link>());
   const seatKeys = useRef(new Map<string, Uint8Array>());
   const areaKeys = useRef(new Map<string, { epochs: Map<number, Uint8Array>; intake: Uint8Array | undefined }>());
@@ -240,11 +257,12 @@ export function useSeatLinks(
   const areaList = areaIds.join(',');
 
   const reload = useCallback(async () => {
-    const out = new Map<string, { row: SeatRow; areaId: string }>();
+    const out = new Map<string, { row: SeatRow; areaId: string; theirs: boolean }>();
 
     for (const areaId of areaList === '' ? [] : areaList.split(',')) {
       try {
-        for (const row of (await loadSeats(areaId)).seats) out.set(row.seatId, { row, areaId });
+        const got = await loadSeats(areaId);
+        for (const row of got.seats) out.set(row.seatId, { row, areaId, theirs: got.links });
       } catch {
         // Ein Bereich, dessen Plätze ich nicht sehe — seine Menschen bleiben ohne Link.
       }
@@ -254,6 +272,7 @@ export function useSeatLinks(
 
     /* Ein Link kann sich inzwischen geändert haben — ein Mensch hat seine Angaben berichtigt. */
     links.current = new Map();
+    setTheirs([...out.values()].some((one) => one.theirs));
     setRows(new Map([...out].map(([id, one]) => [id, one.row])));
   }, [areaList]);
 
@@ -301,16 +320,34 @@ export function useSeatLinks(
   }, [key]);
 
   const renew = useCallback(async (seatId: string, check: readonly CheckAnswer[]): Promise<string> => {
+    const one = found.current.get(seatId);
+    if (one !== undefined && one.theirs) {
+      /* Shown once, by whoever asked for it, and not kept. */
+      const handed = await handLink(one.row, await key(seatId), check);
+      await reload();
+      return urlOf(handed, one.row.under);
+    }
     const link = await relinkSeat(seatId, await key(seatId), check);
     links.current.set(seatId, link);
     await reload();
     return urlOf(link, found.current.get(seatId)?.row.under ?? null);
   }, [key, reload]);
 
+  const hand = useCallback(async (seatId: string, check: readonly CheckAnswer[]): Promise<string> => {
+    const one = found.current.get(seatId);
+    if (one === undefined) throw new WorkspaceError(t('forms.links.seatUnknown'));
+    return urlOf(await handLink(one.row, await key(seatId), check), one.row.under);
+  }, [key, t]);
+
   const forSms = useCallback(async (seatId: string, check: readonly CheckAnswer[]): Promise<string> => {
     const one = found.current.get(seatId);
     if (one === undefined) throw new WorkspaceError(t('forms.links.seatUnknown'));
     if (one.row.revokedAt !== null) throw new WorkspaceError(t('forms.links.revokedNoSend'));
+
+    if (one.theirs) {
+      const p = portalRef.current, chosen = p !== null && p.under !== '';
+      return pageUrl(chosen ? p.under : one.row.under, chosen ? p.at : '');
+    }
 
     /*
      * DER VORHANDENE TAUGT, wenn er lesbar und nicht gesperrt ist — und wenn
@@ -339,7 +376,7 @@ export function useSeatLinks(
 
   const areaOf = useCallback((seatId: string) => found.current.get(seatId)?.areaId ?? null, []);
 
-  return { rows, peek, forSms, renew, key, warm, reload, areaOf };
+  return { rows, theirs, peek, forSms, renew, hand, key, warm, reload, areaOf };
 }
 
 /* -- Der Link eines Menschen (0027/0046) ----------------------------------- */
@@ -403,7 +440,7 @@ export function SendPanel({
     .map((id) => fields.find((f) => f.fieldId === id)?.label ?? t('forms.links.questionRemoved'));
 
   const renew = async () => {
-    if (url !== null && !(await askText(t('forms.links.renewAsk')))) return;
+    if (links.theirs ? !(await askText(t('forms.links.theirsAsk'))) : url !== null && !(await askText(t('forms.links.renewAsk')))) return;
 
     setBusy(true);
     onError(null);
@@ -500,9 +537,11 @@ export function SendPanel({
 
       {url === undefined ? (
         <p className="wk-hint">{t('forms.links.opening')}</p>
-      ) : url === null ? (
+      ) : url === null && row?.claimedAt != null ? null : url === null ? (
         <p className="wk-hint" data-link-admin-only={manages ? undefined : 'yes'}>
-          {manages ? t('forms.links.old') : t('forms.links.onlyAdmin')}
+          {links.theirs
+            ? row?.personHolds === true ? `${t('forms.links.theirsHeld')} ${t('seats.noWay.lead')}` : t(manages ? 'forms.links.theirs' : 'forms.links.theirsAdmin')
+            : manages ? t('forms.links.old') : t('forms.links.onlyAdmin')}
         </p>
       ) : (
         <div className="wk-link-row">
@@ -517,6 +556,12 @@ export function SendPanel({
             {copied ? t('common.copied') : t('common.copy')}
           </button>
         </div>
+      )}
+
+      {row !== undefined && row.claimedAt != null && <Suspense fallback={null}><ClaimedNote row={row} seatKey={() => links.key(seatId)} /></Suspense>}
+      {links.theirs && url != null && <p className="wk-note" data-link-once="">{t('forms.links.theirsOnce')}</p>}
+      {links.theirs && url === null && row?.handedAt != null && (
+        <p className="wk-note" data-link-waits="">{t('forms.links.theirsWaits', { date: when(row.handedAt) })}</p>
       )}
 
       {row !== undefined && (
@@ -534,9 +579,11 @@ export function SendPanel({
 
       {manages && (
         <div className="wk-actions">
-          <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void renew()}>
-            {busy ? t('forms.links.issuing') : url === null ? t('forms.links.issue') : t('forms.links.issueNew')}
-          </button>
+          {(!links.theirs || row === undefined || mayHandLink(row)) && (
+            <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void renew()} data-link-issue="">
+              {busy ? t('forms.links.issuing') : links.theirs ? t('forms.links.theirsNew') : url === null ? t('forms.links.issue') : t('forms.links.issueNew')}
+            </button>
+          )}
           <button
             type="button" className="wk-link-btn wk-danger" disabled={busy}
             title={t('forms.links.withdrawTitle')}

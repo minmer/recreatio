@@ -37,7 +37,8 @@
     "joined": "Done — you are in the class <b>{name}</b>.",
     "waitTitle": "Your teacher has not chosen yet what you will learn",
     "waitSays": "The map appears here by itself as soon as your teacher chooses — you can leave this page open.",
-    "leadEmpty": "The class sees nothing yet: students who join wait on an empty page until you choose their part of the world."
+    "leadEmpty": "The class sees nothing yet: students who join wait on an empty page until you choose their part of the world.",
+    "connect": "Connect with an account"
   },
   "join": {
     "title": "Join {name}",
@@ -64,18 +65,20 @@
     "busyJoin": "Joining the class…",
     "newGo": "Create account and join",
     "inGo": "Sign in and join",
-    "guestNote": "Without an account your progress is tied to a personal link. Lose the link and the progress is gone.",
+    "guestNote": "Without an account your progress is tied to a personal link. If you lose it, your teacher can make you a new one.",
     "guestGo": "Join",
     "asMe": "You are signed in as {login}.",
     "join": "Join the class",
     "joining": "Joining…",
     "noPerson": "This account has no person to join with. Sign in again.",
     "failed": "Joining did not work. Try again in a moment.",
-    "noController": "You cannot join this class yet: nobody is responsible for personal data here (data controller). The teacher has to set one first — then the same code will work."
+    "noController": "You cannot join this class yet: nobody is responsible for personal data here (data controller). The teacher has to set one first — then the same code will work.",
+    "guestLearn": "Only to learn: you see no chat, no dates and no list of names of the group. In a contest everybody sees the name you give yourself for it.",
+    "accountMember": "With an account you become a member of the group: you see its chat, its dates and the names of the others, and they see yours."
   },
   "keep": {
     "title": "This is your personal link",
-    "lede": "It is your key to this class. Keep it — with it you continue on any device. Without it your progress is lost.",
+    "lede": "It is your key to this class. Keep it: with it you continue on any device. Lost it? Your teacher can make you a new one, and your progress is still there.",
     "shareTitle": "My class link",
     "sendToMe": "Send it to myself",
     "how": "Tip: copy it into a note on your phone, or send it to yourself in a message.",
@@ -129,7 +132,9 @@
     "deleteAsk": "Delete the class “{name}”?",
     "deleteSays": "The class is deleted for good: the join code stops working, the students ({count}) lose access to the class and to its knowledge base, and everything in the class goes with it — also the students' answers stored in the class ({answers}), its lessons and sessions. The knowledge base itself stays, and the students keep their accounts. This cannot be undone.",
     "deleteSaysKeeps": "The class is deleted for good: the join code stops working, the students ({count}) lose access to the class and to its knowledge base, and its lessons and sessions disappear. Students with an account keep their own progress ({kept}) — the class only loses access to it. People without an account lose their personal link and their answers ({answers}). The knowledge base itself stays. This cannot be undone.",
-    "deleteSaysOld": "This server cannot delete a class yet, so it is only taken apart: the join code stops working, the students ({count}) lose access to the class and to what it opened, and the class disappears from this list. Their answers stay stored but are no longer shown here."
+    "deleteSaysOld": "This server cannot delete a class yet, so it is only taken apart: the join code stops working, the students ({count}) lose access to the class and to what it opened, and the class disappears from this list. Their answers stay stored but are no longer shown here.",
+    "oldKind": "This code is of the old kind: whoever joins with it without an account can also write in the group and see its dates. A new code is only for learning. Everyone who has joined keeps what they have.",
+    "onlyLearning": "Whoever joins with this code without an account is here only to learn: no chat of the group, no dates, no list of names. In a contest everybody sees the names people give themselves for it. Whoever joins with an account is an ordinary member and sees the chat, dates and names of the group."
   },
   "qr": {
     "label": "QR code of the class {name}",
@@ -225,7 +230,12 @@
     "removeSays": "Their link stops working. Their answers so far stay in the class progress.",
     "accountSays": "Has an account — comes in by signing in. No link needed.",
     "noKey": "I cannot open this person’s key (this device holds no key of the class group).",
-    "noOldLink": "This link can no longer be read — give a new link."
+    "noOldLink": "This link can no longer be read — give a new link.",
+    "ledeTheirs": "Everyone in the class. Someone without an account comes in with their own link, which only they have. If they lose it, give them a new one: their progress stays.",
+    "relinkTheirs": "The old link stops working on every device, and the progress stays. You see the new link only this time: let them scan or open it right away. Whoever opens it first gets the place.",
+    "onceSays": "A new link for {name}. You see it only now. Let them scan the code or open the link; after that it works for nobody else. Their progress is still there.",
+    "held": "Connected with an account: comes in by signing in and makes a new link themselves.",
+    "waits": "A new link was made on {date} and has not been opened yet."
   },
   "session": {
     "noKey": "This device cannot open the session yet (no key of the class) — it keeps trying.",

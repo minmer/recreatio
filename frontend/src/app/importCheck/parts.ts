@@ -51,6 +51,7 @@ import { planAddresses } from '../pages/addressesJson';
 import { planView } from '../workspace/viewJson';
 import { DEFAULT_ALERTS } from '../workspace/alerts';
 import { planProgress } from '../cogita/progressJson';
+import { readRightsDoc } from '../library/rights/rightsJson';
 import type { LibEntry } from '../library/libraryKinds';
 import { isObject } from '../core/jsonKit';
 
@@ -392,6 +393,15 @@ export const checkChat = (doc: unknown): RawCheck => {
     chatId: 'sprawdzenie-rozmowy', kind: 'group', now: now(), writes: true, moderates: true, me: [], topics: [], topicMayChange: () => true,
     items: [], look: { author: () => '', mine: () => true }, mayFile: () => true, marks: [], from: null, complete: true, scheduled: []
   })));
+};
+
+/** The rights of sources: what comes in is a proposal in the list of the page "Rights"; nothing is written by an import. */
+export const checkRights = (doc: unknown): RawCheck => {
+  const read = readDoc(doc);
+  if ('error' in read) return { errors: [read.error] };
+  const got = readRightsDoc(read.value);
+  if ('error' in got) return { errors: [got.error] };
+  return { note: t('rights.json.lead'), changes: got.said.map((s) => `${s.line.cells.key ?? s.line.cells.title ?? s.line.cells.id ?? ''}: ${t(`rights.states.${s.choice.state}.name`)}`), warnings: [...got.warnings] };
 };
 
 export const checkLamps = (doc: unknown): RawCheck => {

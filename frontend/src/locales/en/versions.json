@@ -1,0 +1,222 @@
+{
+  "guide": {
+    "head": "# Texts and their versions\n\nA document of the Library (format \"{format}\", version {version}) with two kinds of entries. A TEXT (\"textwork\") is the text as such. A VERSION (\"wording\") is one wording of it: a translation, the words of one edition, a shortened form. The same words exist once: where they also stand in another book, that is one more entry in \"places\", not another version. One different word makes another version.",
+    "rules": "Rules:\n- Write \"text\" exactly as printed. Never fill in words from memory; if you are not sure, leave the entry out.\n- Do not write \"rev\", \"key\" or \"on\": the app makes them.\n- \"divisions\" cut the same words into pieces; every word belongs to exactly one piece of a division. Another way to cut them is another division.\n- \"after\" says through which place an author is known who was not seen in the original.\n- A translation you made yourself: \"translates\", \"own\": \"yes\", \"ai\": \"yes\", and no \"readBy\". Translate only what is free to be translated.\n- What is only in the owner's library must not be sent anywhere.",
+    "example": "A whole example (made up):"
+  },
+  "title": "Text and its versions",
+  "link": "Text and its versions",
+  "gone": "There is no text here, or it is not open to you.",
+  "openMore": {
+    "one": "Open {count} more collection",
+    "other": "Open {count} more collections"
+  },
+  "origin": {
+    "wording": "Version",
+    "quote": "Quotation",
+    "liturgy": "Text of Liturgia",
+    "text": "Own text",
+    "transcript": "As it was said",
+    "lyrics": "Words of a song",
+    "passage": "Passage",
+    "marked": "Marked passage, not kept yet"
+  },
+  "own": "own translation",
+  "ai": "with AI",
+  "unread": "not read by a person yet",
+  "readBy": "read by {name}",
+  "translator": "Translated by {name}",
+  "of": "Version of:",
+  "rests": {
+    "on": "Comes from:",
+    "book": "Points at the book. No words are copied.",
+    "own": "Has its own words."
+  },
+  "closed": "These words lie in a place that is not open to you.",
+  "moved": "The words now stand at another place in this part of the book. They are the same.",
+  "missing": {
+    "text": "The text these words came from is not there any more.",
+    "place": "This passage is not in the book any more.",
+    "words": "These words are not there any more.",
+    "unit": "A piece of the division these words belonged to is gone."
+  },
+  "words": {
+    "start": "Mark words",
+    "stop": "Stop marking",
+    "mark": "Words to mark",
+    "how": "Tap the first word, then the last one.",
+    "marked": "Marked: {words}",
+    "take": "Go on with these words"
+  },
+  "keep": {
+    "title": "Keep as a small text",
+    "name": "Name",
+    "nameHint": "May stay empty",
+    "change": "Leave something out or write it differently",
+    "words": "Words",
+    "how": {
+      "same": "It points at the passage. No words are copied.",
+      "signs": "Only signs or line breaks are different. The text gets its own words; the passage stays noted.",
+      "left-out": "Something is left out. The text gets its own words; the passage stays noted.",
+      "other": "The words are different. The text gets its own words; the passage stays noted."
+    },
+    "save": "Keep",
+    "into": "Into which library",
+    "nowhere": "There is no open library in which you may write."
+  },
+  "same": {
+    "title": "These words are here already",
+    "says": "The same words are kept as:",
+    "add": "Add this passage there",
+    "apart": "They lie in a public library, and this book does not: this passage cannot be added there. Keep the words here as a small text of their own."
+  },
+  "place": {
+    "title": "Where it stands",
+    "none": "No book is noted yet.",
+    "closed": "a book that is not open to you",
+    "role": {
+      "original": "original",
+      "quoted": "quoted",
+      "printed": "printed"
+    },
+    "counted": "(counted by the app, not for a footnote)",
+    "after": "quoted after {place}",
+    "book": "in the book",
+    "show": "show",
+    "there": {
+      "same": "Checked: exactly these words stand there.",
+      "signs": "The same words, with other signs or line breaks.",
+      "differs": "Other words stand there.",
+      "printed": "Other words stand there. It is really printed so.",
+      "none": "These words were not found there."
+    },
+    "add": "Add where it also stands",
+    "which": "Book",
+    "where": "Page or verse",
+    "whereHint": "s. 23",
+    "what": "What it is there",
+    "via": "How do you know it?",
+    "seen": "I have seen it there"
+  },
+  "changed": {
+    "title": "The words have been corrected",
+    "looking": "Looking for the earlier words…",
+    "gone": "The words are not there any more, and nothing like them.",
+    "noOld": "The earlier words could not be found. These stand there now:",
+    "before": "before",
+    "now": "now",
+    "here": "here",
+    "take": "Take the new wording",
+    "keep": "Keep the old wording",
+    "print": "It is really printed so"
+  },
+  "compare": {
+    "title": "Two versions side by side",
+    "open": "Compare",
+    "close": "Close the comparison",
+    "missing": "not there",
+    "apart": {
+      "one": "{count} word is different.",
+      "other": "{count} words are different."
+    },
+    "how": {
+      "verses": "Side by side by their verses.",
+      "units": "Side by side line by line.",
+      "whole": "Side by side as a whole; they are divided differently."
+    }
+  },
+  "other": {
+    "title": "Versions",
+    "none": "No other version is known yet.",
+    "original": "original",
+    "translation": "translation",
+    "version": "another version",
+    "same": "same words",
+    "close": "almost the same",
+    "like": "similar sentence",
+    "maybe": "Do these belong here?",
+    "looking": "Looking for similar words…",
+    "name": "Name another version of this text",
+    "join": "It is the same text"
+  },
+  "made": {
+    "title": "What has been made of it",
+    "none": "Nothing that is open here uses it.",
+    "more": {
+      "one": "and {count} more",
+      "other": "and {count} more"
+    },
+    "everywhere": "Look everywhere, also in Orbis"
+  },
+  "about": {
+    "title": "About this version",
+    "lang": "Language (pl, la, de …)",
+    "translator": "Translated by"
+  },
+  "translate": {
+    "open": "Write an own translation",
+    "title": "Own translation",
+    "words": "Translation",
+    "to": "Into",
+    "ai": "An AI helped",
+    "readBy": "Read and found good by",
+    "nobody": "nobody yet",
+    "no": "An own translation is offered only when it is known that the original is free."
+  },
+  "divide": {
+    "title": "Divide the text",
+    "open": "Divide",
+    "how": "Mark words, then say what ends there or who says them. The words stay as they are.",
+    "tools": "What ends here",
+    "marked": "About the marked words",
+    "ends": "After the last marked word ends:",
+    "end": {
+      "line": "line",
+      "mediant": "half verse *",
+      "flex": "flexa †",
+      "pause": "pause /",
+      "verse": "verse",
+      "stanza": "stanza",
+      "part": "scene",
+      "none": "nothing"
+    },
+    "role": "Who says it",
+    "nobody": "not said",
+    "who": {
+      "presider": "the one who leads",
+      "cantor": "cantor",
+      "cantor_or_all": "cantor or all",
+      "reader": "reader",
+      "all": "all",
+      "choir1": "first choir",
+      "choir2": "second choir"
+    },
+    "label": "Name of this piece",
+    "verse": "Verse number",
+    "refrain": "Refrain",
+    "versesFrom": "Take the verses from: {name}",
+    "noVerses": "The two texts have too little in common for that.",
+    "unsure": {
+      "one": "Please look at {count} marked line: its end is not certain.",
+      "other": "Please look at the {count} marked lines: their ends are not certain."
+    },
+    "preview": "How it will look",
+    "broken": "Some words belong to no piece.",
+    "name": "Name of the division",
+    "nameHint": "for example: for the lesson",
+    "undo": "Undo",
+    "choose": "Division",
+    "mine": "own division {n}",
+    "given": "division {n}",
+    "remove": "Remove this division"
+  },
+  "json": {
+    "title": "JSON of this text",
+    "lead": "Take this text out as JSON or bring in versions of it.",
+    "file": "text-versions"
+  },
+  "reader": {
+    "open": "Text and versions",
+    "none": "These words are no running text of the book."
+  }
+}

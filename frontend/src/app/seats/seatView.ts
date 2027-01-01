@@ -25,7 +25,8 @@ import type { SeatChallenge } from './seatCheck';
 import type { SeatView } from './seatContext';
 import { openSteps, type SeatForm } from '../steps/steps';
 import { rememberSeatAreaKeys } from '../roles/roleBundle';
-import { recall, remember } from './seatKeep';
+import { noteSeat, recall, remember } from './seatKeep';
+import { followNext } from './ownLink';
 import { renewWhenDue } from './seatRenew';
 import { t } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
@@ -55,6 +56,9 @@ export interface Opened {
    */
   readonly challenge: SeatChallenge | null;
 
+  /** 0171 — why it does not open: it waits to be taken over (`handed`), or another one took its place (`link-ended`). */
+  readonly code: string | null;
+
   readonly reload: () => void;
 }
 
@@ -69,6 +73,7 @@ export function useSeat(token: string, keyText: string | null): Opened {
   const [sharedNames, setSharedNames] = useState<readonly string[]>([]);
   const [sharedAreas, setSharedAreas] = useState<readonly { areaId: string; name: string }[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(null);
 
   const [mine, setMine] = useState<readonly OwnAnswer[]>([]);
   const [forms, setForms] = useState<readonly SeatForm[]>([]);
@@ -106,6 +111,7 @@ export function useSeat(token: string, keyText: string | null): Opened {
       setChallenge(null);
       setPortal(found);
       setFailed(null);
+      setCode(null);
       setSharedNames(found.grants.map((g) => g.areaName));
       setSharedAreas(found.grants.map((g) => ({ areaId: g.areaId, name: g.areaName })));
 
@@ -130,9 +136,10 @@ export function useSeat(token: string, keyText: string | null): Opened {
 
         /* Er geht auf — also ist er der richtige, und er darf bleiben. */
         remember(token, held);
+        noteSeat(token, found.seatId);
 
         /* P0.3 Schritt 6 — lag sein Schlüssel je unter dem Bereich, macht der Browser einmal einen neuen Link. */
-        void renewWhenDue(token, found.seatId, key);
+        if (found.links !== true) void renewWhenDue(token, found.seatId, key);
       } catch {
         if (stale()) return;
         setSeatKey(null);
@@ -284,6 +291,11 @@ export function useSeat(token: string, keyText: string | null): Opened {
       setShared(rows);
     } catch (e) {
       if (stale()) return;
+      const why = e instanceof WorkspaceError ? (e.detail as { readonly code?: unknown } | null)?.code : undefined;
+      /* 0171 — replaced in another tab, or the answer to a new link was lost: this browser has the one in force, and the page goes on with it. */
+      if (why === 'link-ended' && await followNext(token).catch(() => false)) return;
+      if (stale()) return;
+      setCode(typeof why === 'string' ? why : null);
       setChallenge(null);
       setPortal(null);
       setFailed(e instanceof WorkspaceError ? e.message : t('seats.openFailed'));
@@ -308,10 +320,16 @@ export function useSeat(token: string, keyText: string | null): Opened {
     sharedNames,
     sharedAreas,
     expiresAt: portal.expiresAt,
+    links: portal.links === true,
+    linkOwn: portal.linkOwn === true,
+    accounts: portal.accounts ?? 0,
+    leaderHolds: portal.leaderHolds === true,
+    claimed: portal.claimed === true,
+    learnOnly: portal.learnOnly === true,
     reload
   };
 
-  return { portal, failed, seat, challenge, reload };
+  return { portal, failed, seat, challenge, code, reload };
 }
 
 /** Der Titel eines Eintrags — offen, wenn er offen ist, sonst aufgemacht. */

@@ -16,6 +16,7 @@
 .wk-link-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
 .wk-link-share { display: grid; gap: 0.5rem; justify-items: start; }
 .wk-link-url { width: 100%; max-width: 40rem; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--wk-text-sm); }
+.wk-own-link { display: grid; gap: var(--wk-space-3); min-width: 0; }
 .wk-link-qr { padding: 0.5rem; background: #ffffff; border-radius: 6px; line-height: 0; }
 /* The one dialog for links (links/Share.tsx): for whom, and one sentence that opens. */
 .wk-whom { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: var(--wk-space-2); margin: 0; padding: 0; border: 0; min-width: 0; }

@@ -40,7 +40,7 @@ export const WRITING: readonly string[] = [
   'POST /workspace/libraries', 'POST /workspace/library/*', 'PUT /workspace/library/*/entry/*', 'POST /workspace/library/*/entries/save',
   'POST /workspace/library/*/entries/save/stage', 'POST /workspace/library/save-together',
   'PUT /workspace/library/*/file/*', 'PUT /workspace/library/*/media/*/part/*', 'POST /workspace/library/*/publish', 'POST /workspace/publish/address',
-  'POST /workspace/library/*/voices', 'POST /workspace/library/*/review/notes',
+  'POST /workspace/library/*/voices', 'POST /workspace/library/*/review/notes', 'POST /workspace/library/*/rights',
   /* The phone: a text message sent through it, a file shared by a link. */
   'POST /workspace/phone/*/outbox', 'PUT /workspace/phone/*/share/*', 'PUT /workspace/phone/*/share/*/part/*'
 ];
@@ -52,8 +52,8 @@ export const QUIET: readonly (readonly [why: string, patterns: readonly string[]
     'POST /auth/**', 'POST /workspace/key', 'DELETE /workspace/key', 'POST /workspace/key/mode', 'POST /workspace/sign-in/close', 'POST /workspace/sign-in/empty',
     'POST /notify/push-token', 'POST /workspace/notify-devices', 'DELETE /workspace/notify-devices/*', 'POST /workspace/notifications/seen',
     'POST /oauth/**', 'POST /links/keys', 'POST /links/person', 'POST /links/chat/*',
-    'POST /seat/*/identity', 'POST /seat/*/identity/reseal', 'POST /seat/*/name', 'POST /seat/*/bind', 'POST /seat/*/check', 'POST /seat/*/confirm',
-    'POST /seat/*/rotate', 'POST /seat/*/verify', 'POST /seat/*/renewal']],
+    'POST /seat/*/identity', 'POST /seat/*/identity/reseal', 'POST /seat/*/name', 'POST /seat/*/bind', 'POST /seat/*/check', 'POST /seat/*/confirm', 'POST /seat/*/claim',
+    'POST /seat/*/rotate', 'POST /seat/*/verify', 'POST /seat/*/renewal', 'POST /seat/*/take', 'POST /seat/*/holder-link', 'POST /workspace/seat/*/own-link']],
   ['settings, and what somebody has seen', [
     'POST /workspace/state', 'PUT /workspace/chat-preferences', 'PUT /workspace/chat/*/preferences', 'PUT /seat/*/chat/*/preferences', 'PUT /workspace/chat/*/policy',
     'POST /workspace/online', 'POST /seat/*/chat/*/online', 'POST /workspace/chat/*/read', 'POST /workspace/chat/*/seen', 'POST /seat/*/chat/*/seen',
@@ -78,7 +78,7 @@ export const QUIET: readonly (readonly [why: string, patterns: readonly string[]
     'POST /workspace/audience/*/*/forms', 'POST /workspace/chat/*/seats', 'POST /workspace/item/*/people', 'POST /workspace/item/*/handover',
     'POST /workspace/part/*/members/**', 'POST /workspace/part/*/rewrap', 'POST /workspace/part/*/linkcheck', 'POST /workspace/form/*/questions-area',
     'POST /workspace/virtual/*/instances', 'POST /workspace/virtual/*/mirror', 'POST /workspace/virtual/*/release',
-    'POST /workspace/seat/*/relink', 'POST /workspace/seat/*/revoke', 'POST /workspace/seat/*/intake-key', 'POST /workspace/seats/names',
+    'POST /workspace/seat/*/relink', 'POST /workspace/seat/*/revoke', 'POST /workspace/seat/*/let-go', 'POST /workspace/seat/*/back', 'POST /workspace/seat/*/intake-key', 'POST /workspace/seats/names',
     'POST /workspace/person/**', 'POST /workspace/grants/held', 'POST /workspace/roles', 'POST /workspace/roles/**', 'DELETE /workspace/roles/**',
     'POST /workspace/invites', 'POST /workspace/invite/redeem', 'POST /workspace/invite/*/aim', 'POST /workspace/invite/*/revoke',
     'POST /workspace/slug/**', 'POST /workspace/alias', 'POST /workspace/domain']],
@@ -90,6 +90,8 @@ export const QUIET: readonly (readonly [why: string, patterns: readonly string[]
     'POST /workspace/library/move-together', 'PUT /workspace/page-seal/**', 'POST /workspace/page-files-confirm/**', 'POST /workspace/page-image-file/*/open',
     'PUT /workspace/page-image-file/*/sealed', 'PUT /workspace/library/*/review/key', 'POST /workspace/library/*/review/holds',
     'POST /workspace/chat/*/scheduled/*/now', 'POST /seat/*/chat/*/scheduled/*/now', 'POST /workspace/chat/*/topic/collect']],
+  ['where the service may fetch a passage from: set by its operator alone', [
+    'PUT /workspace/fetch-sources/*', 'DELETE /workspace/fetch-sources/*', 'POST /workspace/fetch-sources/*/check']],
   ['a question that carries a body', ['POST /workspace/library/*/entries/pick', 'POST /seat/*/library/*/entries/pick', 'POST /addresses/normalize']],
   ['a tick, a place, an answer to a day: no words of one\'s own', [
     'POST /resource/**', 'POST /workspace/resource/*/add', 'POST /workspace/resource/*/close', 'POST /workspace/claim/**',

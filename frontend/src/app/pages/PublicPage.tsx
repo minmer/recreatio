@@ -17,6 +17,7 @@
  * weiterging, und es sah aus, als hätte man den Link nie geöffnet.
  */
 
+import { TakenAwayHere } from '../seats/TakenAwayHere';
 import { WithSeat } from '../seats/WithSeat';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -31,10 +32,10 @@ import { PageLogicProvider } from './PageLogicView';
 import { PageSubjectProvider, SubjectBar } from './pageSubject';
 import { SiteMenu } from './SiteMenu';
 import { useSeatStates } from '../seats/seatContext';
-import { freshSeat, heldSeats, seatsExactly, seatsFor } from '../seats/seatKeep';
+import { freshSeat, heldSeats, SEATS_EVENT, seatsExactly, seatsFor } from '../seats/seatKeep';
 import { heldProofs } from '../links/linkAccess';
 import { useHeldLinksStamp } from '../links/HeldLinkBar';
-import { WorkspaceError } from '../core/session';
+import { whoIsThere, WorkspaceError } from '../core/session';
 import { loadParts } from './parts/catalog';
 import { loadSite } from './site';
 import { hashQuery, pageSteps, viewPath } from '../routes';
@@ -68,8 +69,8 @@ const SeatBarLater = lazy(() => import('../seats/SeatBar').then((m) => ({ defaul
 
 function SeatBar({ path }: { path: string }) {
   const states = useSeatStates();
-  if (states.length === 0 && freshSeat() === null) return null;
-  return <Suspense fallback={null}><SeatBarLater path={path} /></Suspense>;
+  const bar = states.length > 0 || freshSeat() !== null;
+  return <><TakenAwayHere path={path} />{bar && <Suspense fallback={null}><SeatBarLater path={path} /></Suspense>}</>;
 }
 
 /**
@@ -104,6 +105,16 @@ export function PublicPage({ path, host, local }: { path?: string; host?: string
 
   /* 0073 — und sobald dieser Browser einen Link mit Zugang dazubekommt (oder vergisst). */
   const linksStamp = useHeldLinksStamp();
+
+  /* 0171 — a page that was refused is asked for again once a place came to this browser with the account. */
+  useEffect(() => {
+    if (denied === null) return undefined;
+    let alive = true;
+    const again = () => setRound((n) => n + 1);
+    window.addEventListener(SEATS_EVENT, again);
+    void whoIsThere().then((who) => (who === null || !alive ? undefined : import('../seats/accountSeats').then((m) => m.placesOfAccount(who)))).catch(() => undefined);
+    return () => { alive = false; window.removeEventListener(SEATS_EVENT, again); };
+  }, [denied]);
 
   useEffect(() => {
     // Wer schnell zwischen zwei Adressen wechselt, bekommt sonst die Antwort
@@ -393,7 +404,9 @@ function UntilConfirmed({ path, children }: { path: string; children: React.Reac
     [hereToken, path]);
 
   const asking = states.some((one) => one.state === 'verify' && mine.has(one.token));
-  return asking ? null : <>{children}</>;
+  /* 0171 — the same for a link that opens nothing yet: the data of another place must not stand under it. */
+  const waits = fresh !== null && hereToken !== null && states.some((one) => one.token === hereToken && (one.code === 'handed' || one.code === 'link-ended'));
+  return asking || waits ? null : <>{children}</>;
 }
 
 /**

@@ -11,6 +11,7 @@ import { LevelMark } from '../../../ui/LevelMark';
 import { MenuButton } from '../../../ui/Menu';
 import type { TowerId } from '../../core/types';
 import type { Given, Outcome, Session, TowerPage, Turn } from '../../run/session';
+import { TowerSays } from '../choice/TowerSays';
 import { levelWord } from '../map/Panel';
 import { Screen, Trouble, useArrive, useLoad, useNames, useRevision, Wait, Waiting, type Go } from './common';
 import { Gains } from './Gains';
@@ -46,7 +47,8 @@ function Tower({ session, tower, go }: TowerPageViewProps) {
   const t = useT();
   const names = useNames(session);
   const revision = useRevision(session);
-  const page = useLoad(() => session.page(tower), tower);
+  /* Another choice is another page: with other parts of it. */
+  const page = useLoad(() => session.page(tower), `${tower}:${session.chosen?.now?.at ?? ''}`);
   const due = useLoad(() => session.countRepeat(tower, 'tower'), `${tower}:${revision}`);
   useEffect(() => { session.sight([tower]); }, [session, tower]);
   const [dueWas, setDueWas] = useState<number | undefined>(undefined);
@@ -123,7 +125,7 @@ function Front({ session, page, due, go, read, refresh, bridge }: {
   const counts = (is: Standing) => groups.filter((g) => g.is === is).length;
   const known = counts('secure') + counts('due') > 0;
   const hasSlides = page.slides.length > 0;
-  const main = mainAction(level, due, known, hasSlides);
+  const main = mainAction(level, due, known, hasSlides), waits = session.chosen?.tower(tower)?.how === 'waits';
 
   const doing: Record<Action, { readonly label: string; readonly run: () => void }> = {
     learn: { label: t('orbisLearn.tower.learn'), run: read },
@@ -136,6 +138,7 @@ function Front({ session, page, due, go, read, refresh, bridge }: {
     main !== 'show' && { label: t('orbisLearn.tower.show'), onSelect: () => go(askPath(tower)) },
     {
       label: t('orbisLearn.tower.goal'), onSelect: () => {
+        session.chosen?.want(tower);
         if (!session.goals.some((g) => g.kind === 'tower' && g.id === tower)) session.setGoals([...session.goals, { kind: 'tower', id: tower }]);
         go(TREE);
       }
@@ -154,7 +157,9 @@ function Front({ session, page, due, go, read, refresh, bridge }: {
         {level === -1 && <p className="orl-lede">{t('orbisLearn.tower.fallen')}</p>}
       </header>
 
-      {page.missing.length > 0 && (
+      {session.chosen?.part === true && <TowerSays session={session} tower={tower} later={page.later ?? 0} offer toTower={(id) => go(towerPath(id))} />}
+
+      {page.missing.length > 0 && !waits && (
         <section className="orl-missing" aria-labelledby="orl-missing">
           <h2 id="orl-missing" className="wk-h3">{t('orbisLearn.tower.missing')}</h2>
           <ul>{page.missing.map((id) => <li key={id}><button type="button" className="wk-link-btn" data-orl-missing={id} onClick={() => go(towerPath(id))}>{names.tower(id)} <Icon name="next" /></button></li>)}</ul>

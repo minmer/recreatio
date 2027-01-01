@@ -27,7 +27,7 @@ export interface TidyEntry { readonly id: string; readonly kind: string; readonl
 export interface TidyCollection { readonly libraryId: string; readonly entries: readonly TidyEntry[] }
 
 /** Kinds that are the collection's own bookkeeping: never compared, they go with the collection. */
-export const BOOKKEEPING: ReadonlySet<string> = new Set([CIRCLE_KIND, IMPORTLOG_KIND, 'trash']);
+export const BOOKKEEPING: ReadonlySet<string> = new Set([CIRCLE_KIND, IMPORTLOG_KIND, 'trash', 'rights']);
 
 export type TwinWhy = 'day' | 'start' | 'isbn';
 export interface Twin {

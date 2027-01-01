@@ -1,0 +1,109 @@
+{
+  "counted": "counted by the app, not printed in the book",
+  "loading": "Looking for the passage…",
+  "closed": {
+    "title": "This passage cannot be opened here",
+    "says": "Maybe it is not for everybody, or it is no longer there. Ask the person who gave you this address."
+  },
+  "offline": {
+    "title": "No connection",
+    "says": "Check the internet and try again."
+  },
+  "again": "Try again",
+  "where": "Where it stands",
+  "here": "The words",
+  "wholeVerse": "The address means a part of the verse. The whole verse stands here.",
+  "moved": "This passage now stands elsewhere in the text. It was found by its words.",
+  "changed": "The words in this text were changed. This is what stands there now.",
+  "unsure": "This spot is no longer in the text, and the words occur in it several times.",
+  "gone": "Neither the spot nor the words are in this text any more.",
+  "openText": "Open in the whole text",
+  "find": {
+    "title": "Find it in your copy",
+    "which": "What do you have?",
+    "print": "A book",
+    "ebook": "An e-book",
+    "audio": "An audiobook",
+    "begins": "The passage begins with",
+    "ends": "and ends with",
+    "scene": "What happens here",
+    "chapter": "Chapter",
+    "volume": "part {n}",
+    "chapterMay": "The chapters may have other numbers in your edition. Then go by the words.",
+    "paragraph": "Paragraph",
+    "start": "at the very beginning of the chapter",
+    "early": "in the first part of the chapter",
+    "middle": "about in the middle of the chapter",
+    "late": "in the second part of the chapter",
+    "end": "near the end of the chapter",
+    "bar": "{percent}% of the chapter comes before the passage",
+    "near": "These words stand nearby",
+    "type": "Type these words into the search of your e-book",
+    "more": "These words occur in the book more than once. Take the hit in the right chapter.",
+    "nothing": "Nothing found? Type only two of these words, or one of the words nearby.",
+    "open": "Open your book at this chapter. On which page does it begin, and on which does it end?",
+    "first": "Begins on page",
+    "last": "Ends on page",
+    "about": "Look at about page {page}.",
+    "beside": "If it is not there, look one page before and one page after.",
+    "order": "The last page cannot come before the first.",
+    "found": "Found it on page",
+    "keep": "Remember",
+    "kept": "Thank you. The next passages in this book will be more exact. This stays on this device only.",
+    "notKept": "This browser does not remember anything.",
+    "outside": "That page is not in this chapter.",
+    "known": "Known editions",
+    "knownPage": "{name}: page {page}",
+    "knownAbout": "{name}: about page {page}",
+    "thisEdition": "This edition: page {page}",
+    "untried": "We have not tried this with a real audiobook yet.",
+    "openAudio": "At what time does this chapter begin, and at what time does it end?",
+    "from": "Beginning",
+    "to": "End",
+    "aboutTime": "Listen from about {time}.",
+    "noPercent": "It is not known how far into the chapter it stands. Go by the words."
+  },
+  "confirm": {
+    "title": "Confirm this edition for everybody",
+    "says": "Others will see the name of the edition and these pages.",
+    "name": "Publisher and year",
+    "do": "Confirm",
+    "done": "Confirmed"
+  },
+  "share": {
+    "open": "Address and footnote",
+    "title": "Address of this passage",
+    "says": "This address always leads to the same passage. You can send it or print it as a code.",
+    "copy": "Copy address",
+    "print": "Print",
+    "narrow": "Only those who may read this book can open it. Do not put it on a page for everybody.",
+    "pageLeft": "The page is not in the address, because it belongs to another edition.",
+    "footnote": "Footnote",
+    "copyFootnote": "Copy footnote"
+  },
+  "save": {
+    "open": "Keep as a passage everybody can find",
+    "says": "Only the numbers and the few words below are kept, never the text of the book.",
+    "where": "Where to keep it",
+    "nowhere": "First, this book needs a description in a collection you can write in.",
+    "do": "Save",
+    "done": "Saved",
+    "see": "Open the page of this passage",
+    "publicMark": " (everybody can see it)"
+  },
+  "edit": {
+    "open": "Change the hints"
+  },
+  "text": {
+    "short": "Only the beginning is shown here.",
+    "kept": "The words themselves are not shown here, because it is not known that everybody may read them. This is how you find them in your own copy.",
+    "begins": "Only the beginning of the quotation is shown here. Find it in your copy: the place stands above.",
+    "away": "The text of this book is not open here.",
+    "next": "Open your own copy at the place above. If you do not have the book, ask the person who gave you this address."
+  },
+  "visitors": {
+    "free": "Whoever opens this address without an account does not see the words: nobody has written down that they are free. If they are, write it down on the page “Rights” and switch on “Keep rights” there.",
+    "guard": "Whoever opens this address without an account does not see the words yet, although they are marked as free. For that, “Keep rights” must be switched on, on the page “Rights”.",
+    "rights": "Open “Rights”"
+  }
+}

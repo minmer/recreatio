@@ -1,0 +1,104 @@
+{
+  "label": "Passage",
+  "plural": "Passages",
+  "says": "A passage of a book that everybody can find in their own copy: chapter, paragraph, a few first words. Never the text of the book.",
+  "fields": {
+    "work": {
+      "label": "Work",
+      "says": "The book it stands in: \"@key\" of the work."
+    },
+    "locator": {
+      "label": "Where it stands",
+      "says": "Chapter, verse or number, e.g. \"rozdz. 4\". A page only if it is a page of this edition."
+    },
+    "scene": {
+      "label": "What happens here",
+      "says": "In your own words, one or two sentences. Do not copy from the book."
+    },
+    "first": {
+      "label": "First words",
+      "says": "Four to six words, as printed."
+    },
+    "last": {
+      "label": "Last words",
+      "says": "Four to six words with which the passage ends."
+    },
+    "search": {
+      "label": "Words to search for",
+      "says": "Words to type into the search of an e-book: one after the other, with no comma between them."
+    },
+    "around": {
+      "label": "Words close by",
+      "says": "At most three rare words that stand nearby."
+    },
+    "chapter": {
+      "label": "Title of the chapter",
+      "says": "As printed. Empty if the chapter has only a number."
+    },
+    "chapterNumber": {
+      "label": "Number of the chapter",
+      "says": "A number. It may differ in another edition."
+    },
+    "volume": {
+      "label": "Volume or part",
+      "says": "A number, if the book has volumes or parts."
+    },
+    "paragraph": {
+      "label": "Paragraph",
+      "says": "Which paragraph of the chapter it is, counted from its beginning."
+    },
+    "percent": {
+      "label": "How far into the chapter",
+      "says": "From 0 to 100: how many percent of the chapter come before the passage."
+    },
+    "percentTo": {
+      "label": "How far it reaches",
+      "says": "From 0 to 100: where the passage ends."
+    },
+    "time": {
+      "label": "Time in the recording",
+      "says": "Minute and second, e.g. \"14:32\", if the work is a recording."
+    },
+    "lang": {
+      "label": "Language",
+      "says": "Language of this book: \"pl\", \"de\", \"la\" …"
+    },
+    "note": {
+      "label": "Note",
+      "says": "Whatever else helps to find it."
+    },
+    "editions": {
+      "label": "Confirmed editions",
+      "says": "Printed editions in which somebody really looked up the chapter."
+    },
+    "hand": {
+      "label": "Changed by hand",
+      "says": "Names of the fields somebody changed. The app does not compute them again."
+    }
+  },
+  "editions": {
+    "name": {
+      "label": "Edition",
+      "says": "Publisher and year, so that everybody knows their copy."
+    },
+    "first": {
+      "label": "First page of the chapter",
+      "says": "The page on which the chapter begins."
+    },
+    "last": {
+      "label": "Last page of the chapter",
+      "says": "The page on which the chapter ends."
+    },
+    "page": {
+      "label": "Page of the passage",
+      "says": "The page on which somebody really found it."
+    }
+  },
+  "warn": {
+    "words": "at most six words in a row and three close by are kept; the rest is left out, because everybody may read this.",
+    "scene": "the description is too long; {count} characters are kept.",
+    "percent": "a percentage lies between 0 and 100; it was left out.",
+    "note": "the note is too long; {count} characters are kept.",
+    "name": "the name of a chapter or an edition is too long; {count} characters are kept."
+  }
+}

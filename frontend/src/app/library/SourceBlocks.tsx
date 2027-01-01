@@ -17,6 +17,7 @@ import { createContext, Fragment, useContext, type MouseEvent, type ReactNode } 
 
 import { Glue, glue, Tex, TexText } from '../ui/tex/Tex';
 import { useT } from '../core/i18n';
+import { FiguresContext } from './figures/context';
 import { jump } from './markupView';
 import { boxesOf, codeAsText, pieces, type Piece, type SourceBlock } from './sourceText';
 import { statementKind } from './textLabels';
@@ -28,16 +29,16 @@ export interface TextRefs {
 }
 export const TextRefsContext = createContext<TextRefs | null>(null);
 
-function RefLink({ label }: { label: string }) {
+function RefLink({ label, says = label }: { label: string; says?: string }) {
   const refs = useContext(TextRefsContext);
   const t = useT();
   const at = refs?.where(label) ?? null;
   if (refs === null || at === null) {
-    return <span className="src-ref is-dead" title={refs === null ? undefined : t('librarySource.blocks.refMissing')}><TexText text={label} /></span>;
+    return <span className="src-ref is-dead" title={refs === null ? undefined : t('librarySource.blocks.refMissing')}><TexText text={says} /></span>;
   }
   return (
     <button type="button" className="src-ref" title={at === 'here' ? t('librarySource.blocks.showInText') : t('librarySource.blocks.showInOtherPart')} onClick={() => refs.open(label)}>
-      <TexText text={label} />
+      <TexText text={says} />
     </button>
   );
 }
@@ -45,15 +46,18 @@ function RefLink({ label }: { label: string }) {
 /** Ein Text mit seinen Zeichen ({{page}}, {{note}}, {{?}}, {{gap}}, {{ref}}) und seinen Wzory. */
 function TextPieces({ text, prefix }: { text: string; prefix: string }) {
   const t = useT();
+  /* 2026-12-31 — "rys. 6.4" written without a mark is a way to the figure too, where the reader has the pictures (`figures/`). */
+  const figures = useContext(FiguresContext);
   /* Satzzeichen nach einem Wzór im Satz bleiben bei ihm (`glue`). */
   const parts = glue(pieces(text), (p) => p.t === 'math' && !p.display, (p) => (p.t === 'text' ? p.v : null), (p, v) => ({ ...p, v }) as Piece);
   return (
     <>
       {parts.map(({ item: p, punct }, i) => {
         switch (p.t) {
-          case 'text': return <span key={i}>{p.v}</span>;
+          case 'text': return figures === null ? <span key={i}>{p.v}</span>
+            : <Fragment key={i}>{figures.bits(p.v).map((x, j) => (x.t === 'text' ? <span key={j}>{x.v}</span> : x.t === 'drawn' ? <Fragment key={j}>{x.node}</Fragment> : <RefLink key={j} label={x.label} says={x.v} />))}</Fragment>;
           case 'math': return <Glue key={i} punct={punct}><Tex tex={p.tex} display={p.display} /></Glue>;
-          case 'ref': return <RefLink key={i} label={p.label} />;
+          case 'ref': return <Fragment key={i}>{figures?.ref(p.label) ?? <RefLink label={p.label} />}</Fragment>;
           /* Zeichen am Rand und im Fluss stehen als `data-label` (CSS `::before`): sie gehören nicht zum markierten Text eines Zitats. */
           case 'page': return <span key={i} className="src-page" data-label={`s. ${p.page}`} role="note" aria-label={p.pdf === undefined ? t('librarySource.blocks.pageStart', { page: p.page }) : t('librarySource.blocks.pageStartPdf', { page: p.page, pdf: p.pdf })} title={p.pdf === undefined ? undefined : `PDF ${p.pdf}`} />;
           case 'note': return <sup key={i} className="src-noteref"><a href={`#${prefix}n-${p.id}`} data-label={p.id} aria-label={t('librarySource.blocks.note', { id: p.id })} onClick={(e: MouseEvent) => jump(e, `${prefix}n-${p.id}`)} /></sup>;
@@ -93,6 +97,7 @@ function StatementHead({ block, prefix }: { block: SourceBlock; prefix: string }
 /** Ein Block — `hit`: von der gesuchten Stelle getroffen. */
 export function SourceBlockView({ block, index, prefix, hit = false }: { block: SourceBlock; index: number; prefix: string; hit?: boolean }) {
   const t = useT();
+  const figures = useContext(FiguresContext);
   const cls = `src-block is-${block.type}${hit ? ' is-hit' : ''}${block.uncertain === true ? ' is-uncertain' : ''}`;
   const loc = block.loc !== undefined && block.loc !== '' ? <span className="src-loc" data-label={block.loc} role="note" aria-label={t('librarySource.blocks.place', { loc: block.loc })} /> : null;
   const body = (() => {
@@ -128,6 +133,7 @@ export function SourceBlockView({ block, index, prefix, hit = false }: { block: 
       case 'statement':
         return <StatementHead block={block} prefix={prefix} />;
       case 'figure':
+        if (figures !== null) return figures.draw(block, index, (text) => <TextPieces text={text} prefix={prefix} />);
         return (
           <figure className="src-figure">
             <div className="src-figure-art" role="img" aria-label={block.alt ?? block.text ?? block.label ?? t('librarySource.blocks.figure')}>

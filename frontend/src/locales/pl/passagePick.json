@@ -1,0 +1,22 @@
+{
+  "title": "Znajdź fragment",
+  "button": "Fragment",
+  "search": "Książka, cytat, psalm, pieśń, własny tekst",
+  "nothing": "Nic nie znaleziono.",
+  "other": "Coś innego",
+  "place": "Miejsce",
+  "noText": "Słów z tego miejsca tu nie ma. Samo miejsce można wziąć.",
+  "noWords": "Jego słów nie można tu odczytać.",
+  "all": "Całość. Zaznacz słowa, żeby wziąć tylko część.",
+  "behind": "Miejsce zostanie dopisane za zaznaczonymi słowami: {words}",
+  "open": "„",
+  "close": "”",
+  "take": "Weź",
+  "inNoBook": "To nie stoi w żadnej książce, którą można by tu podać.",
+  "way": {
+    "words": "Słowa z miejscem",
+    "block": "Jako osobny cytat",
+    "place": "Tylko miejsce, jako przypis",
+    "embed": "Cytat tak, jak jest zapisany"
+  }
+}

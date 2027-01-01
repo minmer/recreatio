@@ -70,6 +70,14 @@ public static partial class Cogita
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;
         }
+        /* 0172 — where rights are kept, people who come by a link get a text only when whoever leads the group says so. Taking a yes back anybody may who writes. */
+        if (body.Devices is not null && await Library.KeepsRightsAsync(connection, null, id, ctx.RequestAborted)
+            && !await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), area.Value, Capability.Admin, ctx.RequestAborted))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await ctx.Response.WriteAsJsonAsync(new { error = "Ten zbiór pilnuje praw: na pokazywanie na żywo zgadza się ten, kto prowadzi grupę.", verdict = "rightsLead" });
+            return;
+        }
         await using var cmd = new SqlCommand("""
             IF NOT EXISTS (SELECT 1 FROM app.library_entry WHERE id = @entry AND library_id = @library AND kind IN (N'lit_edition', N'work') AND deleted_at IS NULL) SELECT 0;
             ELSE IF @devices IS NULL BEGIN DELETE FROM app.library_live WHERE entry_id = @entry; SELECT 1; END
@@ -129,12 +137,13 @@ public static partial class Cogita
     }
 
     /// <summary>What <see cref="TogetherGateAsync"/> says: refused with these words, or how many devices may follow (null: only own texts — the usual number).</summary>
-    internal sealed record TogetherGate(int Status, string? Message, int? Devices);
+    internal sealed record TogetherGate(int Status, string? Message, int? Devices, string? Verdict = null);
 
     /// <summary>
     /// MAY THESE TEXTS BE SENT? Every entry named: an edition and a score need their row in library_live, and the caller reads there — for a link at everybody's
     /// own pace (<paramref name="own"/>) writes there; another entry (a text the caller wrote) must lie in an area where the caller writes. Without a single
-    /// entry nothing is sent.
+    /// entry nothing is sent. 0172 — a whole text out of a library that keeps rights only when a link may have it: the service cannot read a permission to show
+    /// something live, it knows only the yes in library_live, and that is given to an edition or a score. What the pieces really hold it cannot see either.
     /// </summary>
     internal static async Task<TogetherGate> TogetherGateAsync(SqlConnection connection, Caller caller, IReadOnlyList<string>? texts, bool own, CancellationToken ct)
     {
@@ -152,6 +161,7 @@ public static partial class Cogita
             while (await reader.ReadAsync(ct)) found.Add((reader.GetGuid(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetInt32(2)));
         }
         if (found.Count != ids.Count) return new(StatusCodes.Status403Forbidden, "Tego wydania nie wolno pokazywać na żywo.", null);
+        if (await Library.NotForLinksAsync(connection, ids, ct) > 0) return new(StatusCodes.Status403Forbidden, "Tego tekstu nie wolno pokazywać na żywo: nikt nie powiedział, że mogą go mieć osoby z linkiem.", null, "rightsLive");
         foreach (var area in found.GroupBy(f => (f.Area, Guarded: f.Kind == "work" || f.Kind.StartsWith("lit_", StringComparison.Ordinal))))
         {
             if (!await Area.MayAsync(connection, caller, area.Key.Area, area.Key.Guarded && !own ? Capability.Read : Capability.Write, ct))

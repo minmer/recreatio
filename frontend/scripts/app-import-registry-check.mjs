@@ -40,6 +40,7 @@ export { CHAT_JSON } from '${app}chat/chatJson';
 export { CONTACTS_JSON } from '${app}phone/contactsJson';
 export { ROLES_JSON } from '${app}roles/rolesJson';
 export { LAMPS_JSON } from '${app}lamps/lampsJson';
+export { RIGHTS_SAMPLE } from '${app}library/rights/rightsJson';
 export { PERSONS_JSON } from '${app}account/personsJson';
 export { ADDRESSES_JSON } from '${app}pages/addressesJson';
 export { VIEW_JSON } from '${app}workspace/viewJson';
@@ -113,6 +114,7 @@ try {
     bookings: sample(m.BOOKINGS_JSON),
     registry: { format: 'recreatio/registry', version: 1, addresses: [{ address: 'ul. Długa 5/3, 31-147 Kraków', household: { family: 'Kowalscy', people: [{ name: 'Jan Kowalski' }] } }] },
     'form-entries': { format: 'recreatio/entries', version: 1, entries: [{ answers: { 'Imię': 'Jan' } }] },
+    rights: m.RIGHTS_SAMPLE,
     contacts: sample(m.CONTACTS_JSON),
     roles: sample(m.ROLES_JSON),
     chat: sample(m.CHAT_JSON),
@@ -122,6 +124,7 @@ try {
     'orbis-world': sample(m.ORBIS_JSON.world),
     'orbis-region': sample(m.ORBIS_JSON.region),
     'orbis-tower': sample(m.ORBIS_JSON.tower),
+    'orbis-filter': sample(m.ORBIS_JSON.filter),
     /* 2026-12-25 (order „Circles”) — the made-up set with four circles. */
     'collection-set': await template('library/collection-set-example.json')
   };

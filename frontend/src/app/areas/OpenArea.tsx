@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { useT } from '../core/i18n';
+import { useTrial } from '../core/trials';
 import type { Ring } from '../core/keys';
 import { sayError } from '../library/CircleUi';
 import { moveAside, privateCircleOf } from '../library/heldAside';
@@ -34,7 +35,7 @@ export function OpenArea({ areaId, ring, level, busy, onOpen, onCancel }: {
   onOpen: () => void;
   onCancel: () => void;
 }) {
-  const t = useT();
+  const t = useT(), rights = useTrial('sources');
   const [seen, setSeen] = useState<readonly Seen[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -86,6 +87,7 @@ export function OpenArea({ areaId, ring, level, busy, onOpen, onCancel }: {
                 ...(total.held > 0 ? [t('visitorSees.open.held', { count: total.held })] : []), ...(total.proposed > 0 ? [t('visitorSees.open.proposed', { count: total.proposed })] : [])].join(' · ')}
             </p>
           )}
+          {rights && <Sources parts={parts.flatMap((p) => p.opening?.sources ?? [])} />}
           <p className="wk-note">{t('visitorSees.open.rule')}</p>
           {parts.map(({ library, store, opening, to, notes }) => {
             const held = (opening?.rows ?? []).some((r) => r.privateCount + r.proposedCount > 0);
@@ -111,6 +113,19 @@ export function OpenArea({ areaId, ring, level, busy, onOpen, onCancel }: {
         <button type="button" className="wk-link-btn" disabled={busy} onClick={onCancel}>{level === null ? t('common.close') : t('common.cancel')}</button>
       </p>
     </section>
+  );
+}
+
+/** How much of others lies here: said before the group is opened, in every library, also in one that keeps no rights. */
+function Sources({ parts }: { parts: readonly { readonly whole: number; readonly quotes: number; readonly pictures: number }[] }) {
+  const t = useT(), sum = (of: 'whole' | 'quotes' | 'pictures'): number => parts.reduce((n, p) => n + p[of], 0);
+  const whole = sum('whole'), quotes = sum('quotes'), pictures = sum('pictures');
+  if (whole + quotes + pictures === 0) return null;
+  return (
+    <div className={whole + pictures > 0 ? 'wk-warn' : 'wk-note'} data-open-sources={`${whole}:${quotes}:${pictures}`}>
+      <p>{(['whole', 'quotes', 'pictures'] as const).filter((k) => sum(k) > 0).map((k) => t(`visitorSees.open.${k}`, { count: sum(k) })).join(' · ')}</p>
+      <p>{t('visitorSees.open.rightsSays')}{pictures > 0 && ` ${t('visitorSees.open.picturesSay')}`}</p>
+    </div>
   );
 }
 

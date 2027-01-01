@@ -139,16 +139,17 @@ public static partial class Library
     /// EINE VERSIEGELTE DATEI HINAUS — mit <c>Range</c> (ein Spieler holt nur, was er spielt; ein abgebrochenes Herunterladen
     /// nur den Rest). Für die Dateien eines Kontos, eines Platzes und einer öffentlichen Baza gleich.
     /// </summary>
-    internal static Task SendSealedFileAsync(HttpContext ctx, string path, int epoch)
+    /// <param name="askAgain">0172 — from a library that keeps rights: the browser asks every time, so a right that got narrower holds at once.</param>
+    internal static Task SendSealedFileAsync(HttpContext ctx, string path, int epoch, bool askAgain = false)
     {
-        ctx.Response.Headers.CacheControl = "private, max-age=86400";
+        ctx.Response.Headers.CacheControl = askAgain ? "private, no-cache" : "private, max-age=86400";
         ctx.Response.Headers.XContentTypeOptions = "nosniff";
         ctx.Response.Headers["X-Epoch"] = epoch.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return TypedResults.PhysicalFile(Path.GetFullPath(path), "application/octet-stream", enableRangeProcessing: true).ExecuteAsync(ctx);
     }
 
     /// <summary>EIN STÜCK. Dasselbe Stück zweimal ersetzt das erste — ein abgebrochenes darf einfach noch einmal kommen.</summary>
-    private static async Task MediaPartAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId, int n)
+    private static async Task MediaPartAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId, int n, int? reach = null)
     {
         var limit = ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
         if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = MaxMediaPart;
@@ -163,7 +164,9 @@ public static partial class Library
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        if (await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write) is null) return;
+        if (await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write) is not { } library) return;
+        /* 0172 — said at the first piece already: nobody uploads for an hour to be refused at the end. */
+        if (!(await FileMayComeAsync(ctx, connection, who.Value.AccountId, id, library.AreaId, reach)).May) return;
         if (await FileRowAsync(connection, id, fileId, ctx.RequestAborted) is not null)
         {
             await Fail(ctx, StatusCodes.Status409Conflict, "Ten plik już jest.");
@@ -208,7 +211,7 @@ public static partial class Library
     /// DIE STÜCKE ZUSAMMENSETZEN und die Datei anlegen. Fehlen Stücke, sagt die Antwort welche (409, <c>missing</c>); ein
     /// zweites finish nach einem Abbruch sagt, was schon da ist.
     /// </summary>
-    private static async Task MediaFinishAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId, int? epoch, int? parts)
+    private static async Task MediaFinishAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId, int? epoch, int? parts, int? reach = null)
     {
         if (parts is not int count || count < 2 || count > MaxMediaParts)
         {
@@ -233,6 +236,8 @@ public static partial class Library
             await ctx.Response.WriteAsJsonAsync(new { fileId = Ids.ToText(fileId), epoch = had.Epoch, size = had.Size, already = true });
             return;
         }
+        (var may, reach) = await FileMayComeAsync(ctx, connection, who.Value.AccountId, id, library.Value.AreaId, reach);
+        if (!may) return;
 
         var folder = FileFolder(config, id);
         var (size, missing) = MediaPartsOf(folder, fileId, count);
@@ -268,6 +273,13 @@ public static partial class Library
         try
         {
             await JoinMediaPartsAsync(folder, fileId, count, path, size, ctx.RequestAborted);
+            if (!await FileMayStayAsync(connection, tx, id, library.Value.AreaId, reach, ctx.RequestAborted))
+            {
+                await tx.RollbackAsync(ctx.RequestAborted);
+                try { File.Delete(path); } catch (IOException) { }
+                await FailFileAsync(ctx, id, reach, reach is null);
+                return;
+            }
             await using var insert = new SqlCommand("""
                 INSERT INTO app.library_file (id, library_id, epoch, size, created_at) VALUES (@id, @library, @epoch, @size, SYSDATETIMEOFFSET());
                 """, connection, tx);
@@ -276,6 +288,7 @@ public static partial class Library
             insert.Parameters.AddWithValue("@epoch", e);
             insert.Parameters.AddWithValue("@size", (int)size);
             await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await MarkFileAsync(connection, tx, fileId, reach, ctx.RequestAborted);
             await tx.CommitAsync(ctx.RequestAborted);
         }
         catch

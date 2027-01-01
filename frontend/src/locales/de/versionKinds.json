@@ -1,0 +1,214 @@
+{
+  "wording": {
+    "label": "Fassung",
+    "says": "Ein Wortlaut eines Textes: eigene Worte oder wo sie stehen",
+    "plural": "Fassungen"
+  },
+  "textwork": {
+    "label": "Text",
+    "says": "Ein Text an sich, ohne bestimmten Wortlaut; seine Fassungen zeigen auf ihn",
+    "title": {
+      "label": "Titel",
+      "says": "Wie der Text heißt"
+    },
+    "names": {
+      "label": "Andere Namen",
+      "says": "Andere Namen, seine ersten Worte"
+    },
+    "textKind": {
+      "label": "Art des Textes",
+      "says": "In eigenen Worten: Gebet, Gedicht, Psalm …"
+    },
+    "about": {
+      "label": "Darüber",
+      "says": "Was man über den Text weiß"
+    },
+    "plural": "Texte und ihre Fassungen"
+  },
+  "title": {
+    "label": "Titel",
+    "says": "Nur wenn sie einen Namen hat; sonst stehen ihre ersten Worte da"
+  },
+  "of": {
+    "label": "Fassung von",
+    "says": "Der Text, dessen Fassung sie ist (ein \"textwork\")"
+  },
+  "lang": {
+    "label": "Sprache",
+    "says": "\"pl\", \"la\", \"de\" …"
+  },
+  "text": {
+    "label": "Worte",
+    "says": "Die Worte, genau. Nur wenn sie sonst nirgends stehen; sonst \"from\""
+  },
+  "from": {
+    "label": "Gelesen aus",
+    "says": "Wo die Worte stehen. Dann wird nichts abgeschrieben",
+    "in": {
+      "label": "Wo",
+      "says": "\"source\": ein Buch mit seinem Text · \"liturgy\": ein Text der Liturgia · \"text\": ein eigener Text · \"quote\" · \"wording\""
+    },
+    "work": {
+      "label": "Buch",
+      "says": "Bei \"source\": welches Buch (ein Verweis)"
+    },
+    "locator": {
+      "label": "Wo darin",
+      "says": "Wie bei einem Zitat: \"J 6,35\", \"s. 23\""
+    },
+    "part": {
+      "label": "Teil",
+      "says": "Schlüssel des Teils, wenn das Buch weder Seiten noch Nummern hat"
+    },
+    "words": {
+      "label": "Wörter von–bis",
+      "says": "Erstes und letztes Wort an dieser Stelle, von 1 an gezählt: [3, 12]"
+    },
+    "entry": {
+      "label": "Eintrag",
+      "says": "Bei allem außer \"source\": welcher Eintrag (ein Verweis)"
+    },
+    "field": {
+      "label": "Welche Worte",
+      "says": "Bei \"text\": wie geschrieben, wie gesprochen oder die Worte eines Liedes"
+    },
+    "units": {
+      "label": "Einheiten",
+      "says": "Nur diese Einheiten der Einteilung (ihre Kennungen)"
+    },
+    "from": {
+      "label": "Von Sekunde",
+      "says": "Bei einer Aufnahme: wo es beginnt"
+    },
+    "to": {
+      "label": "Bis Sekunde",
+      "says": "Bei einer Aufnahme: wo es endet"
+    },
+    "rev": {
+      "label": "Zeichen der Worte",
+      "says": "Macht die App (\"v…\"); ohne es kann sie nicht sagen, ob sich die Worte geändert haben"
+    },
+    "key": {
+      "label": "Gleiche Worte",
+      "says": "Macht die App (\"k…\"), um gleiche Worte wiederzufinden"
+    }
+  },
+  "translates": {
+    "label": "Übersetzung von",
+    "says": "Woraus sie übersetzt ist (ein Verweis)"
+  },
+  "translator": {
+    "label": "Übersetzt von",
+    "says": "Name, wie gedruckt"
+  },
+  "own": {
+    "label": "Eigene Übersetzung",
+    "says": "\"yes\": hier gemacht, nirgends gedruckt"
+  },
+  "ai": {
+    "label": "Mit KI",
+    "says": "\"yes\": eine KI hat geholfen"
+  },
+  "readBy": {
+    "label": "Gelesen von",
+    "says": "Wer sie gelesen und gutgeheißen hat; leer: noch niemand"
+  },
+  "places": {
+    "label": "Wo sie steht",
+    "says": "Bücher, in denen diese Worte stehen"
+  },
+  "place": {
+    "id": {
+      "label": "Kennung",
+      "says": "Kurzer Name in dieser Liste"
+    },
+    "work": {
+      "label": "Buch",
+      "says": "Welches Buch (ein Verweis)"
+    },
+    "locator": {
+      "label": "Wo darin",
+      "says": "\"s. 23\", \"J 6,35\""
+    },
+    "role": {
+      "label": "Was sie dort ist",
+      "says": "\"original\" · \"quoted\" (jemand anders zitiert sie) · \"printed\" (eine Ausgabe druckt sie)"
+    },
+    "rev": {
+      "label": "Zeichen der Worte",
+      "says": "Welche Worte dort standen, als jemand nachsah; macht die App"
+    },
+    "asPrinted": {
+      "label": "Wirklich so gedruckt",
+      "says": "\"yes\": dort lauten die Worte anders, und so ist es gedruckt"
+    },
+    "breaks": {
+      "label": "Andere Zeichen oder Zeilen",
+      "says": "Was dort anders ist, ohne dass ein Wort anders ist"
+    },
+    "note": {
+      "label": "Notiz",
+      "says": "Was man sonst wissen sollte"
+    },
+    "after": {
+      "label": "Zitiert nach",
+      "says": "Kennung des Eintrags dieser Liste, durch den man diesen kennt"
+    }
+  },
+  "divisions": {
+    "label": "Einteilungen",
+    "says": "Wege, dieselben Worte einzuteilen; sie müssen nicht ineinander passen"
+  },
+  "division": {
+    "id": {
+      "label": "Kennung",
+      "says": "Kurzer Name"
+    },
+    "title": {
+      "label": "Name",
+      "says": "„Für zwei Chöre“, „Szenen“"
+    },
+    "source": {
+      "label": "Genommen aus",
+      "says": "Die Ausgabe, die so einteilt"
+    },
+    "on": {
+      "label": "Für diese Worte",
+      "says": "Zeichen der Worte, für die sie gemacht ist; macht die App"
+    },
+    "units": {
+      "label": "Einheiten",
+      "says": "Der Reihe nach: \"text\" mit den genauen Worten, \"end\" (\"line\", \"mediant\", \"flex\", \"pause\", \"verse\", \"stanza\", \"part\"), und falls bekannt \"verse\", \"label\", \"role\" (\"choir1\", \"choir2\", \"cantor\", \"all\" …), \"kind\" (\"response\": Kehrvers). Zusammen sind sie alle Worte"
+    }
+  },
+  "note": {
+    "label": "Notiz",
+    "says": "Was sonst über diese Fassung zu sagen ist"
+  },
+  "carriers": {
+    "source": "Ein Buch",
+    "liturgy": "Ein Text der Liturgia",
+    "text": "Ein eigener Text",
+    "quote": "Ein Zitat",
+    "wording": "Eine andere Fassung"
+  },
+  "ownFields": {
+    "body": "Wie geschrieben",
+    "transcript": "Wie gesprochen",
+    "lyrics": "Worte des Liedes",
+    "plan": "Punkte des Plans"
+  },
+  "roles": {
+    "original": "Das Original",
+    "quoted": "Hier zitiert",
+    "printed": "Hier gedruckt"
+  },
+  "warn": {
+    "words": "{where}: nötig sind zwei Wortnummern, erstes und letztes Wort, zum Beispiel [3, 12]; weggelassen.",
+    "from": "{where}: \"from\" sagt nicht, welche Worte gemeint sind (\"rev\" fehlt) oder wo sie stehen; weggelassen. Schreib die Worte in \"text\" oder leg die Fassung in der App an, indem du sie markierst.",
+    "both": "{where}: sie hat eigene Worte, darum fällt \"from\" weg.",
+    "empty": "{where}: weder Worte (\"text\") noch wo sie stehen (\"from\").",
+    "own": "{where}: eine eigene Übersetzung ohne \"translates\": niemand sieht, woraus sie übersetzt ist.",
+    "division": "{where}: Einteilung {n} passt nicht zu den Worten; weggelassen."
+  }
+}

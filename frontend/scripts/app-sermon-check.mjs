@@ -169,7 +169,8 @@ try {
   imported(mine, CASES.rekolekcje, 'retreat');
   checkAll(mine);
   const retreat = SM.structuresOf(mine).find((m) => m.project.key === 'rekolekcje-2026');
-  const by = (key) => mine.list.find((e) => e.key === key);
+  /* a key with "/" is saved with "-" (`tidyKey`); an entry of a kind without keys keeps its name of the document only here */
+  const by = (key) => mine.list.find((e) => e.key === key || e.key === key.replaceAll('/', '-'));
   const adults3 = SM.sermonOf(by('rekolekcje-2026/d3/adults/kazanie'), mine, dayOf);
   const at3 = SM.positionOf(adults3.places[0], mine);
   eq([at3.index, at3.count, at3.level], [3, 4, 'Dzień'], 'retreat: day 3 of 4 — the extra sermon does not count');
@@ -236,7 +237,7 @@ try {
   /* == 4. Pogrzeb mit privater Quelle ============================================================================ */
   imported(mine, CASES.pogrzeb, 'funeral');
   checkAll(mine);
-  const funeral = by('kazanie/pogrzeb-nadzieja');
+  const funeral = by('kazanie-pogrzeb-nadzieja');
   publish(mine, open, { publish: [funeral.id] });
   room = roomAt(open);
   markup = page(room, room.sermons.find((x) => x.id === funeral.id));
@@ -276,7 +277,7 @@ try {
   ok(draw(X.PublishMode, { chosen: men.id }).includes('data-sermon="'), 'workspace: the preview is the visitor\'s page');
   for (const [what, markupOf] of [['describe', describe], ['organize', organize], ['publish', publishing]]) ok(!/sermons\.[a-z]+\.[a-zA-Z]/.test(markupOf.replace(/data-[a-z-]+="[^"]*"/g, '')), `workspace: no missing words in ${what}`);
 
-  const prompt = PT.sermonPrompt(SM.sermonOf(by('kazanie/pogrzeb-nadzieja'), mine, dayOf), null, { sermons, structures: SM.structuresOf(fresh), topics: ['zaufanie'], look: mine });
+  const prompt = PT.sermonPrompt(SM.sermonOf(by('kazanie-pogrzeb-nadzieja'), mine, dayOf), null, { sermons, structures: SM.structuresOf(fresh), topics: ['zaufanie'], look: mine });
   ok(prompt.includes('WOLNE') && prompt.includes('zaufanie') && prompt.includes('"konspekt"') && prompt.includes('"plan"') && !prompt.includes('sermons.prompt'), 'prompt: free places, words in use, the shape of the answer, a plan when there was none');
 
   /* Das Beispiel der Beschreibung lässt sich importieren; die Anweisung steht im Format. */

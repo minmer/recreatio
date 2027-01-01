@@ -5,6 +5,7 @@
 
 import type { Slide, TowerContent } from '../content/content';
 import type { RegionId, TowerId } from '../core/types';
+import { filterJson } from './filters';
 import { FORMAT_OF, ORBIS_PART, ORBIS_VERSION, type DocKind } from './formats';
 import { Model } from './model';
 import { Names } from './names';
@@ -60,8 +61,11 @@ class Exporter {
 
   private async lists(id: TowerId, c: TowerContent): Promise<Record<string, unknown>> {
     const { names } = this;
+    /* Asked for beforehand, so that the slides themselves need not wait. */
+    const groups = new Map<string, string>();
+    for (const s of [...c.slides, ...c.entrances.flatMap((e) => e.slides), ...c.bridges.flatMap((b) => b.slides)]) for (const g of s.groups ?? []) if (!groups.has(g)) groups.set(g, await names.groupName(g, id));
     const slide = (s: Slide): Record<string, unknown> => ({
-      name: s.name, text: s.text, ...(s.drawing === undefined ? {} : { drawing: s.drawing }), ...(s.image === undefined ? {} : { image: { alt: s.image.alt } })
+      name: s.name, text: s.text, ...(s.drawing === undefined ? {} : { drawing: s.drawing }), ...(s.image === undefined ? {} : { image: { alt: s.image.alt } }), ...some('groups', (s.groups ?? []).map((g) => groups.get(g)!))
     });
     const questions: Record<string, unknown>[] = [];
     for (const q of c.questions) questions.push(await questionJson(q, (g) => names.groupName(g, id)));
@@ -103,6 +107,13 @@ export async function exportTower(state: PlanState, id: TowerId): Promise<OrbisD
   if (tower === null) return null;
   const region = x.model.isOwn(id) ? x.model.home.get(id) : state.world.towers.get(id)?.region;
   return { ...x.head('tower'), ...(region === undefined ? {} : { region: x.names.regionName(region) }), tower };
+}
+
+/** All filters of the opened layer, in the order of their making; `only`: these alone. `null`: there are none. */
+export async function exportFilters(state: PlanState, only?: readonly string[]): Promise<OrbisDocument | null> {
+  const x = new Exporter(state), filters: Record<string, unknown>[] = [];
+  for (const [id, { data }] of state.own.filters) if (only === undefined || only.includes(id)) filters.push(await filterJson(x.names, data));
+  return filters.length === 0 ? null : { ...x.head('filter'), filters };
 }
 
 /** The regions of which an export has something to say, in the order of the map. */

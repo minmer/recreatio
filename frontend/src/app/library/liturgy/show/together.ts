@@ -18,6 +18,7 @@
 import { aad, Field, fromBase64Url, KEY_SIZE, open, seal, toBase64Url } from '../../../core/crypto';
 import { newId } from '../../../core/ids';
 import { t } from '../../../core/i18n';
+import { rightsRefusal } from '../../rights/refusal';
 import { createSession, joinByCode, joinLink, keepTicket, loadEvents, openEvent, postEvents, putLinkPiece, sealForSession, setSessionState, type Credentials, type SessionEvent, type Ticket } from '../../../cogita/live';
 import { pageKey, pieceCount, PIECE_BYTES, sealPiece } from './sheetBook';
 import type { ReadySheet } from './share';
@@ -151,7 +152,7 @@ export async function startTogether(input: { readonly doc: ShowDoc; readonly she
   const { epoch } = input, own = input.days !== undefined;
   /* Said before a hundred megabytes are on their way; the names of the pages come on top, so it is asked again below. */
   if (piecesOf(input.doc).length > MOST_PIECES) throw new Error(t('liturgy.together.tooLong'));
-  const made = await createSession({ areaId: input.areaId, libraryId: null, kind: 'together', epoch, title: input.doc.title, hostRoleId: input.hostRoleId, joinLink: true, joinCode: !own, ...(own ? { joinDays: input.days } : { joinMinutes: input.minutes }), texts: input.texts, maxDevices: input.devices }, input.areaKey);
+  const made = await createSession({ areaId: input.areaId, libraryId: null, kind: 'together', epoch, title: input.doc.title, hostRoleId: input.hostRoleId, joinLink: true, joinCode: !own, ...(own ? { joinDays: input.days } : { joinMinutes: input.minutes }), texts: input.texts, maxDevices: input.devices }, input.areaKey).catch((e: unknown): never => { throw rightsRefusal(e); });
   const id = made.session.sessionId, until = made.session.joinUntil == null ? null : new Date(made.session.joinUntil);
   try {
     const sheets = input.sheets === undefined || input.sheets.length === 0 ? undefined : await sendPages(id, made.key, input.sheets, input.told ?? (() => undefined), input.signal);

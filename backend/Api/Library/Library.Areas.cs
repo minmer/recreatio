@@ -70,10 +70,18 @@ public static partial class Library
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        if (await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write) is null) return;
+        var library = await AllowedAsync(ctx, connection, who.Value.AccountId, id, Capability.Write);
+        if (library is null) return;
         if (!await HasAreaRuleAsync(connection, ctx.RequestAborted))
         {
             await Fail(ctx, StatusCodes.Status409Conflict, "Baza danych nie zna jeszcze tej zmiany (0122).");
+            return;
+        }
+        /* 0172 — confirmed in a public group, this library is open to everybody from now on. */
+        if (library.Value.AreaId is var area && await AreaIsPublicAsync(connection, area, ctx.RequestAborted) && !await AreaRuleSetAsync(connection, id, ctx.RequestAborted)
+            && await NotForEverybodyAsync(connection, area, ctx.RequestAborted, only: id) is var closed && closed > 0)
+        {
+            await FailOpeningAsync(ctx, closed);
             return;
         }
 
@@ -143,21 +151,27 @@ public static partial class Library
             nameEpoch = reader.GetInt32(1);
         }
 
+        /* 0172 — a library that keeps rights gives everybody only what everybody may have (Library.Rights.cs). */
+        var gate = await GateAsync(connection, id, Reach.Everybody, ctx.RequestAborted);
+        var sync = only is null && from is not null;
+        var blocked = $"({Takedowns.Exists("entry", "e.id")} OR {PicturesHeld(gate, "e.")}{(gate is null ? "" : $" OR NOT ({gate.Passes("e.")})")})";
         await using var cmd = new SqlCommand($"""
             SELECT {page?.Top}e.id, e.kind, e.epoch,
-                   CASE WHEN {Takedowns.Exists("entry", "e.id")} THEN NULL ELSE {(thin ? $"CASE WHEN e.kind IN ({HeavyList}) THEN NULL ELSE e.sealed END" : "e.sealed")} END,
+                   CASE WHEN {blocked} THEN NULL ELSE {(thin ? $"CASE WHEN e.kind IN ({HeavyList}) THEN NULL ELSE e.sealed END" : "e.sealed")} END,
                    e.version, e.created_at, e.updated_at,
-                   CASE WHEN {Takedowns.Exists("entry", "e.id")} THEN COALESCE(e.deleted_at, e.updated_at) ELSE e.deleted_at END,
+                   CASE WHEN {blocked} THEN COALESCE(e.deleted_at, e.updated_at) ELSE e.deleted_at END,
                    CAST(CASE WHEN e.kind IN ({HeavyList}) THEN 1 ELSE 0 END AS bit)
             FROM app.library_entry e
             WHERE e.library_id = @id
-              AND {(only is not null ? $"e.deleted_at IS NULL AND e.id IN ({string.Join(", ", only.Select((_, i) => $"@e{i}"))})" : from is null ? "e.deleted_at IS NULL" : "e.updated_at >= @since")}
+              AND {(only is not null ? $"e.deleted_at IS NULL AND e.id IN ({string.Join(", ", only.Select((_, i) => $"@e{i}"))})" : from is null ? "e.deleted_at IS NULL" : gate is null ? "e.updated_at >= @since" : $"(e.updated_at >= @since OR {gate.Touched("e.")})")}
+              {(gate is null ? "" : $"AND {gate.Shown("e.", sync)}")}
               AND (e.deleted_at IS NOT NULL OR EXISTS (
                     SELECT 1 FROM app.area_epoch k WHERE k.area_id = @area AND k.epoch = e.epoch AND k.key_public IS NOT NULL))
-              AND e.kind NOT IN ({HiddenFromVisitors}){page?.Where("e.")}
+              AND e.kind NOT IN ({HiddenFromVisitors}) AND NOT {PicturesUnsaid(gate, "e.", sync)}{page?.Where("e.")}
             ORDER BY e.updated_at{page?.Order("e.")};
             """, connection) { CommandTimeout = SaveTimeout };
         page?.Bind(cmd);
+        gate?.Bind(cmd);
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@area", library.Value.AreaId);
         if (only is not null) for (var i = 0; i < only.Count; i++) cmd.Parameters.AddWithValue($"@e{i}", only[i]);
@@ -194,7 +208,7 @@ public static partial class Library
         }
 
         /* 2026-12-25 (order „Circles", package 4) — an entry moved out of a public collection is gone for its visitors too. */
-        if (next is null && only is null && from is not null) await MovedAwayAsync(connection, id, from.Value, entries, ctx.RequestAborted);
+        if (next is null && only is null && from is not null) await MovedAwayAsync(connection, id, from.Value, entries, gate, visitor: true, ctx.RequestAborted);
 
         ctx.Response.Headers.CacheControl = "no-cache";
         await ctx.Response.WriteAsJsonAsync(new
@@ -206,8 +220,10 @@ public static partial class Library
             nameSealed = Base64Url.Encode(name),
             nameEpoch,
             entries,
+            /* 0172 — this library keeps rights: whatever whole text is in here, somebody said that everybody may have it. */
+            keeps = gate is { Keeps: true } ? true : (bool?)null,
             /* 2026-12-27 (0162) — the voices of singers who agreed (`Library.Voices.cs`): a reader without an account shows no other. */
-            voices = await VoiceFilesAsync(connection, id, ctx.RequestAborted)
+            voices = await PassingFilesAsync(connection, gate, await VoiceFilesAsync(connection, id, ctx.RequestAborted), ctx.RequestAborted)
         });
     }
 
@@ -217,7 +233,9 @@ public static partial class Library
     /// them; a visitor without an account does not, not even as a tombstone.
     /// </summary>
     /* 2026-12-29 (0167) — nor the import records of an Orbis layer (what stood there before, for taking an import back). */
-    private const string HiddenFromVisitors = $"N'trash', N'importlog', N'proposal', N'{OrbisImportKind}', N'{OrbisOriginKind}'";
+    /* 2026-12-31 — nor the pictures of a source text, unless the collection keeps rights and says that everybody may have them (PicturesHeld).
+       Nor the records of rights: they say who gave a permission and in which letter; what a visitor may read is decided before it is sent. */
+    private const string HiddenFromVisitors = $"N'trash', N'importlog', N'proposal', N'rights', N'{OrbisImportKind}', N'{OrbisOriginKind}'";
 
     /// <summary>2026-12-21 — darf dieser Rufer (oder jeder) diese Bibliothek lesen? Für die vorübergehende Sitzung einer Seite (<c>Cogita.Temporary.cs</c>).</summary>
     internal static async Task<bool> ReadableAsync(SqlConnection connection, Caller? caller, Guid id, Guid areaId, CancellationToken ct) =>
@@ -257,7 +275,7 @@ public static partial class Library
             shown.Parameters.AddWithValue("@epoch", row.Value.Epoch);
             if ((int)(await shown.ExecuteScalarAsync(ctx.RequestAborted) ?? 0) != 1) { ctx.Response.StatusCode = StatusCodes.Status404NotFound; return; }
         }
-        await SendSealedAsync(ctx, connection, config, id, fileId);
+        await SendSealedAsync(ctx, connection, config, id, fileId, await GateAsync(connection, id, Reach.Everybody, ctx.RequestAborted));
     }
 
     /// <summary>Die Kennungen aus <c>ids=a,b,c</c> — höchstens <see cref="MaxWhere"/>, sonst <c>null</c>.</summary>
@@ -285,24 +303,24 @@ public static partial class Library
         if (wanted is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Od jednego do {MaxWhere} identyfikatorów."); return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
 
         /*
          * 2026-10-22 (Schritt 11) — auch Einträge einer Baza wiedzy (ein Słowo, ein Widok, auf die ein Kazanie
          * verweist). Für eine Baza gilt ihre Regel (Schritt 8): wer ihren Bereich liest — oder, ohne das,
          * nur wenn der Bereich öffentlich UND die Baza geöffnet ist. Eine Bibliothek wie bisher.
          */
-        var rows = new List<(Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden)>();
+        var rows = new List<(Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden, bool Pictures)>();
         var names = string.Join(", ", wanted.Select((_, i) => $"@e{i}"));
         await using (var cmd = new SqlCommand($"""
-            SELECT e.id, l.id, l.area_id, l.kind, CAST(CASE WHEN l.kind = N'{OrbisKind}' AND e.kind IN ({HiddenFromVisitors}) THEN 1 ELSE 0 END AS bit)
+            SELECT e.id, l.id, l.area_id, l.kind, CAST(CASE WHEN e.kind IN ({HiddenFromVisitors}) THEN 1 ELSE 0 END AS bit), CAST(CASE WHEN e.kind = N'figures' THEN 1 ELSE 0 END AS bit)
             FROM app.library_entry e JOIN app.library l ON l.id = e.library_id
             WHERE e.id IN ({names}) AND e.deleted_at IS NULL AND l.kind IN (N'books', N'knowledge', N'writing', N'liturgy', N'{OrbisKind}');
             """, connection))
         {
             for (var i = 0; i < wanted.Count; i++) cmd.Parameters.AddWithValue($"@e{i}", wanted[i]);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
-            while (await reader.ReadAsync(ctx.RequestAborted)) rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetString(3), reader.GetBoolean(4)));
+            while (await reader.ReadAsync(ctx.RequestAborted)) rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2), reader.GetString(3), reader.GetBoolean(4), reader.GetBoolean(5)));
         }
 
         /* Je Bereich EINE Frage — und je Baza, ob sie geöffnet ist. */
@@ -315,23 +333,38 @@ public static partial class Library
         }
         /* 2026-12-30 — of the layers of Orbis only the ones this caller opens (Library.OrbisGate.cs). */
         var orbis = caller is not null && rows.Any(r => r.Kind == OrbisKind) ? await OrbisOfAsync(connection, caller, ctx.RequestAborted) : null;
-        bool Member((Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden) r) =>
+        bool Member((Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden, bool Pictures) r) =>
             r.Kind == OrbisKind && orbis is not null ? orbis.Opens(r.Library, r.Area) : member[r.Area];
         var settled = new Dictionary<Guid, bool>();
         foreach (var base_ in rows.Where(r => r.Kind is "knowledge" or "liturgy" or OrbisKind).Select(r => r.Library).Distinct())
             settled[base_] = await AreaRuleSetAsync(connection, base_, ctx.RequestAborted);
-        /* 2026-12-29 — Hidden: an import record of an Orbis layer, only for those who read its area. */
-        bool Readable((Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden) r) =>
+        /* 2026-12-31 — Hidden: what no visitor ever gets (HiddenFromVisitors), in every collection. The id of a record of rights can be worked out, so an answer
+           would say that there is one. */
+        bool Readable((Guid Entry, Guid Library, Guid Area, string Kind, bool Hidden, bool Pictures) r) =>
             Member(r) || (open[r.Area] && !r.Hidden && (r.Kind is "books" or "writing" || settled.GetValueOrDefault(r.Library)));
+
+        /* 0172 — where rights are kept, only what this reader gets: a member as a member, anybody else as everybody. */
+        rows.RemoveAll(r => !Readable(r));
+        foreach (var one in rows.GroupBy(r => (r.Library, r.Area)).ToList())
+        {
+            var reads = member[one.Key.Area];
+            var gate = reads ? await GateAsync(connection, one.Key.Library, caller!, one.Key.Area, ctx.RequestAborted) : await GateAsync(connection, one.Key.Library, Reach.Everybody, ctx.RequestAborted);
+            /* The pictures of a text: a visitor gets them only where rights are kept and a mark says so (PicturesHeld). */
+            if (!reads && gate is not { Keeps: true }) rows.RemoveAll(r => r.Library == one.Key.Library && r.Pictures && !Member(r));
+            if (gate is null) continue;
+            var passing = await PassingAsync(connection, gate, [.. one.Select(r => r.Entry)], ctx.RequestAborted);
+            rows.RemoveAll(r => r.Library == one.Key.Library && !passing.Contains(r.Entry));
+        }
 
         ctx.Response.Headers.CacheControl = "no-cache";
         await ctx.Response.WriteAsJsonAsync(new
         {
-            found = rows.Where(Readable).Select(r => new { entryId = Ids.ToText(r.Entry), libraryId = Ids.ToText(r.Library) })
+            found = rows.Select(r => new { entryId = Ids.ToText(r.Entry), libraryId = Ids.ToText(r.Library) })
         });
     }
 
-    public sealed record MoveRequest(string? ToLibrary, string? Kind, int Epoch, string? Sealed, int Version);
+    /// <param name="Again">0172 — the words are the same, only sealed anew for the other group; without it a whole text counts as saved with other words.</param>
+    public sealed record MoveRequest(string? ToLibrary, string? Kind, int Epoch, string? Sealed, int Version, bool? Again = null);
 
     /// <summary>
     /// Wohin ein Eintrag ziehen darf (Schreiben müssen beide Seiten dürfen):
@@ -400,6 +433,10 @@ public static partial class Library
         }
         if (body.Epoch < 1 || body.Epoch > target.Value.CurrentEpoch) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy."); return; }
 
+        /* 0172 — in the same group the marks were said under the same lead; into another one only whoever leads there brings a wide one along. */
+        var leads = source.Value.AreaId == target.Value.AreaId || await Area.MayAsync(connection, who.Value.AccountId, target.Value.AreaId, Capability.Admin, ctx.RequestAborted);
+        var elsewhere = !leads && await KeptElsewhereAsync(connection, who.Value.AccountId, id, source.Value.AreaId, entryId, ctx.RequestAborted);
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         int? version = null;
         await using (var read = new SqlCommand(
@@ -416,6 +453,22 @@ public static partial class Library
             await ctx.Response.WriteAsJsonAsync(new { error = "Ktoś zmienił ten wpis w międzyczasie — wczytaj nowszą wersję.", verdict = "stale", version });
             return;
         }
+
+        /* A record of a right goes to members at most because of its kind; so it does not become something else on the way, nor anything else a record. */
+        await using (var kindOf = new SqlCommand("SELECT kind FROM app.library_entry WHERE id = @entry;", connection, tx))
+        {
+            kindOf.Parameters.AddWithValue("@entry", entryId);
+            if ((await kindOf.ExecuteScalarAsync(ctx.RequestAborted) as string == RecordKind) != (body.Kind == RecordKind)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Zapis o prawach zostaje zapisem o prawach."); return; }
+        }
+
+        if (body.Again != true && !await SameWordsAsync(connection, tx, entryId, sealedBytes, ctx.RequestAborted)) await ForgetMarkAsync(connection, tx, id, to, entryId, body.Kind!, ctx.RequestAborted);
+        /* 0172 — not to where nobody asks for rights, if more people would read it there than may. */
+        if (await LosesGuardAsync(connection, tx, id, to, target.Value.AreaId, "SELECT @one", ctx.RequestAborted, entryId, elsewhere) is var loses && loses > 0)
+        {
+            await FailLosesGuardAsync(ctx, to, loses);
+            return;
+        }
+        await CarryMarksAsync(connection, tx, id, "SELECT @one", leads, ctx.RequestAborted, await KeepsRightsAsync(connection, tx, to, ctx.RequestAborted), elsewhere, entryId);
 
         var now = DateTimeOffset.UtcNow;
         /*
@@ -462,6 +515,12 @@ public static partial class Library
             move.Parameters.AddWithValue("@account", who.Value.AccountId);
             await move.ExecuteNonQueryAsync(ctx.RequestAborted);
         }
+        if (await SettleAsync(connection, tx, to, "SELECT @one", moved: true, marked: false, ctx.RequestAborted, entryId) is { Count: > 0 } unmarked)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await FailUnmarkedAsync(ctx, to, unmarked);
+            return;
+        }
 
         /*
          * Die ALTE Bibliothek muss beim nächsten Abgleich erfahren, dass er fort
@@ -483,6 +542,14 @@ public static partial class Library
         await ctx.Response.WriteAsJsonAsync(new { entryId = Ids.ToText(entryId), libraryId = Ids.ToText(to), version = left ? 1 : version + 1, updatedAt = now, historyLeft = left });
     }
 
+    /// <summary>The very same envelope as the one that is stored. Sealed anew it is another one each time: then only the app knows, and says <c>again</c>.</summary>
+    private static async Task<bool> SameWordsAsync(SqlConnection connection, SqlTransaction tx, Guid entry, byte[] words, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT sealed FROM app.library_entry WHERE id = @entry;", connection, tx);
+        cmd.Parameters.AddWithValue("@entry", entry);
+        return await cmd.ExecuteScalarAsync(ct) is byte[] stored && stored.AsSpan().SequenceEqual(words);
+    }
+
     /// <summary>2026-12-25 (0158) — is the table of versions left behind there?</summary>
     internal static async Task<bool> HistoryLeftAsync(SqlConnection connection, SqlTransaction? tx, CancellationToken ct)
     {
@@ -494,13 +561,16 @@ public static partial class Library
 public static partial class Library
 {
     /// <summary>Einträge, die seit <paramref name="since"/> aus dieser Bibliothek fortgezogen sind — als Grabsteine für den Abgleich.</summary>
-    private static async Task MovedAwayAsync(SqlConnection connection, Guid id, DateTimeOffset since, List<object> into, CancellationToken ct)
+    /// <remarks>0172 — as for every other tombstone: only to those who could have had the entry; to anybody else it would say that there was something.</remarks>
+    private static async Task MovedAwayAsync(SqlConnection connection, Guid id, DateTimeOffset since, List<object> into, Gate? gate, bool visitor, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("""
+        await using var cmd = new SqlCommand($"""
             IF OBJECT_ID(N'app.library_moved', N'U') IS NOT NULL
                 SELECT m.entry_id, e.kind, m.moved_at FROM app.library_moved m JOIN app.library_entry e ON e.id = m.entry_id
-                 WHERE m.from_library_id = @id AND m.moved_at >= @since AND e.library_id <> @id;
+                 WHERE m.from_library_id = @id AND m.moved_at >= @since AND e.library_id <> @id{(gate is null ? "" : $" AND {gate.HadBeforeMove("e.")}")}
+                   {(visitor ? $"AND e.kind NOT IN ({HiddenFromVisitors}) AND NOT {PicturesUnsaid(gate, "e.", sync: true)}" : "")};
             """, connection);
+        gate?.Bind(cmd);
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@since", since);
         await using var reader = await cmd.ExecuteReaderAsync(ct);

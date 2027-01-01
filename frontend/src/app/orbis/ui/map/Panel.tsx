@@ -11,8 +11,11 @@ import { LevelMark } from '../../../ui/LevelMark';
 import { MenuButton } from '../../../ui/Menu';
 import type { Words } from '../../content/content';
 import type { Level, RegionId, TowerId } from '../../core/types';
+import type { PartView } from '../../run/chosen';
 import type { Session } from '../../run/session';
-import { needsOf, type MapIndex } from './model';
+import { Invites } from '../choice/Invites';
+import { TowerSays } from '../choice/TowerSays';
+import type { MapIndex } from './model';
 
 export interface Actions {
   readonly select: (thing: { readonly kind: 'region' | 'tower'; readonly id: string }) => void;
@@ -27,6 +30,8 @@ interface Common extends Actions {
   readonly session: Session;
   readonly index: MapIndex;
   readonly words: (words: Words | undefined) => string;
+  /** Only a part of the world is chosen. */
+  readonly part?: PartView | null;
 }
 
 export const levelWord = (level: Level, t: T): string =>
@@ -72,7 +77,7 @@ function Shell({ label, onClose, children }: { readonly label: string; readonly 
   );
 }
 
-export function RegionPanel({ id, session, index, words, close, open, go }: Common & { readonly id: RegionId }) {
+export function RegionPanel({ id, session, index, words, close, open, go, part = null }: Common & { readonly id: RegionId }) {
   const t = useT();
   const region = index.world.regions.get(id);
   const look = session.region(id);
@@ -88,7 +93,19 @@ export function RegionPanel({ id, session, index, words, close, open, go }: Comm
   }, [session, id, repeats, session.revision]);
 
   if (region === undefined) return null;
-  const title = words(region.title);
+  const title = words(region.title), along = look.along ?? { towers: 0, won: 0 };
+  if (part?.empty(id) === true && session.chosen !== undefined) {
+    const { chosen } = session;
+    return (
+      <Shell label={title} onClose={close}>
+        <header className="orb-panel-head">
+          <h2 className="wk-h2 orb-panel-title">{title}</h2>
+          <p className="orb-panel-question">{words(region.question)}</p>
+        </header>
+        <Invites chosen={chosen} world={session.world} region={id} take={(f) => chosen.take(f)} />
+      </Shell>
+    );
+  }
   const learn = () => { addGoal(session, 'region', id); open('tree'); };
   const conquer = () => open('arena', id);
   const repeat = () => open('repeat', 'region', id);
@@ -101,8 +118,13 @@ export function RegionPanel({ id, session, index, words, close, open, go }: Comm
         <h2 className="wk-h2 orb-panel-title">{title}</h2>
         <p className="orb-panel-question">{words(region.question)}</p>
       </header>
-      <p className="orb-panel-count">{t('orbisMap.panel.won', { won: look.won, count: look.towers })}</p>
-      <progress className="orb-progress" value={look.won} max={Math.max(1, look.towers)} aria-hidden="true" />
+      {(look.towers > 0 || part === null) && (
+        <>
+          <p className="orb-panel-count">{t('orbisMap.panel.won', { won: look.won, count: look.towers })}</p>
+          <progress className="orb-progress" value={look.won} max={Math.max(1, look.towers)} aria-hidden="true" />
+        </>
+      )}
+      {along.towers > 0 && <p className="orb-panel-count">{t('orbisChoice.region.along', { won: along.won, count: along.towers })}</p>}
       {care > 0 && (
         <ul className="orb-care">
           {look.due > 0 && <li><Sign kind="due" />{t('orbisMap.care.due', { count: look.due })}</li>}
@@ -110,7 +132,7 @@ export function RegionPanel({ id, session, index, words, close, open, go }: Comm
           {look.fallen > 0 && <li><Sign kind="fallen" />{t('orbisMap.care.fallen', { count: look.fallen })}</li>}
         </ul>
       )}
-      {look.towers === 0 ? <p className="orb-say">{t(session.unread != null ? 'orbisMap.unread.some' : 'orbisMap.panel.empty')}</p> : (
+      {look.towers + along.towers === 0 ? <p className="orb-say">{t(part !== null ? 'orbisChoice.region.waits' : session.unread != null ? 'orbisMap.unread.some' : 'orbisMap.panel.empty')}</p> : (
         <div className="orb-actions">
           {main === 'repeat' ? <RepeatButton className="orb-main" count={questions} onClick={repeat} /> : (
             <button type="button" className="wk-btn orb-main" onClick={main === 'learn' ? learn : conquer}>
@@ -132,13 +154,16 @@ export function RegionPanel({ id, session, index, words, close, open, go }: Comm
   );
 }
 
-export function TowerPanel({ id, session, index, words, close, open, go, select }: Common & { readonly id: TowerId }) {
+export function TowerPanel({ id, session, index, words, close, open, go, select, part = null }: Common & { readonly id: TowerId }) {
   const t = useT();
   const tower = index.world.towers.get(id);
   if (tower === undefined) return null;
   const look = session.look(id);
-  const { missing } = needsOf(index, id, (other) => session.look(other).level >= 1);
-  const above = (index.world.above.get(id) ?? []).filter((other) => index.world.towers.has(other));
+  const { missing } = session.needs(id);
+  const above = (index.world.above.get(id) ?? []).filter((other) => index.world.towers.has(other) && (part === null || part.there(other)));
+  const waits = part?.mark(id)?.waits === true, hidden = part !== null && !part.there(id);
+
+  const goTo = (other: TowerId) => { select({ kind: 'tower', id: other }); go({ kind: 'tower', id: other }); };
   const region = index.world.regions.get(tower.region);
   const title = words(tower.title);
 
@@ -148,7 +173,7 @@ export function TowerPanel({ id, session, index, words, close, open, go, select 
       <ul>
         {towers.slice(0, 6).map((other) => (
           <li key={other}>
-            <button type="button" className="orb-need" onClick={() => { select({ kind: 'tower', id: other }); go({ kind: 'tower', id: other }); }}>
+            <button type="button" className="orb-need" onClick={() => goTo(other)}>
               {words(index.world.towers.get(other)!.title)}
             </button>
           </li>
@@ -174,14 +199,15 @@ export function TowerPanel({ id, session, index, words, close, open, go, select 
           <li><Sign kind={look.care === 1 ? 'due' : 'warn'} />{t(look.care === 1 ? 'orbisMap.panel.towerDue' : 'orbisMap.panel.towerWarn')}</li>
         </ul>
       )}
-      {missing.length > 0 && list(t('orbisMap.panel.missing'), missing)}
+      {part !== null && <TowerSays session={session} tower={id} toTower={goTo} />}
+      {missing.length > 0 && !waits && !hidden && list(t('orbisMap.panel.missing'), missing)}
       <div className="orb-actions">
-        <button type="button" className="wk-btn orb-main" onClick={() => open('tower', id)}>{t('orbisMap.panel.open')}</button>
+        <button type="button" className="wk-btn orb-main" onClick={() => { session.chosen?.want(id); open('tower', id); }}>{t('orbisMap.panel.open')}</button>
         <MenuButton
           label={t('orbisMap.panel.moreOf', { name: title })} text={t('orbisMap.panel.more')}
           items={[
             { label: t('orbisMap.panel.ask'), onSelect: () => open('tower', id, 'ask') },
-            { label: t('orbisMap.panel.goal'), onSelect: () => { addGoal(session, 'tower', id); open('tree'); } },
+            { label: t('orbisMap.panel.goal'), onSelect: () => { session.chosen?.want(id); addGoal(session, 'tower', id); open('tree'); } },
             { label: t('orbisMap.panel.show'), onSelect: () => go({ kind: 'tower', id }) }
           ]}
         />

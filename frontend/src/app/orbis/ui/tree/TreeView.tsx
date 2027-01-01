@@ -14,6 +14,7 @@ import { MAP, TREE } from '../learn/paths';
 import { RunEnd } from '../learn/RunEnd';
 import { Running } from '../learn/Running';
 import { GoalPick } from './GoalPick';
+import { Resting } from './Resting';
 import { nextOf } from './treeShape';
 import { TreeDrawing, TreeRegions } from './TreeDrawing';
 import { Visit } from './Visit';
@@ -37,7 +38,7 @@ export default function TreeView({ session, go }: TreeViewProps) {
   const [round, setRound] = useState(0);
   const [last, setLast] = useState<TowerId | undefined>(undefined);
   const goals = session.goals;
-  const tree = useLoad<Tree>(() => session.tree(), `${round}:${goals.map((g) => `${g.kind}${g.id}`).join()}`);
+  const tree = useLoad<Tree>(() => session.tree(), `${round}:${goals.map((g) => `${g.kind}${g.id}`).join()}:${session.chosen?.now?.at ?? ''}`);
   const visits = useRef(0);
 
   /* On opening: is there something to bring up again first? */
@@ -86,35 +87,46 @@ export default function TreeView({ session, go }: TreeViewProps) {
       ) : tree.failed ? <Trouble session={session} retry={tree.retry} /> : tree.value === undefined ? (
         <><h1 className="wk-h1">{t('orbisTree.title')}</h1><Wait shape="list" rows={5} /></>
       ) : (
-        <Overview session={session} tree={tree.value} {...(last === undefined ? {} : { last })} visit={visit} pick={() => setMode({ is: 'pick' })} />
+        <Overview session={session} tree={tree.value} {...(last === undefined ? {} : { last })} visit={visit} pick={() => setMode({ is: 'pick' })} go={go} />
       )}
     </Screen>
   );
 }
 export { TreeView };
 
-function Overview({ session, tree, last, visit, pick }: { readonly session: Session; readonly tree: Tree; readonly last?: TowerId; readonly visit: (id: TowerId) => void; readonly pick: () => void }) {
+/** There is nothing more to do: every goal is reached, or some of them rest. */
+function useOver(session: Session, tree: Tree): string {
+  const t = useT(), rest = tree.goals.filter(({ goal }) => session.chosen?.rests(goal as SavedGoal) != null).length;
+  return rest === 0 ? t('orbisTree.reached') : t('orbisTree.rest.all', { count: rest });
+}
+
+function Overview({ session, tree, last, visit, pick, go }: { readonly go: Go; readonly session: Session; readonly tree: Tree; readonly last?: TowerId; readonly visit: (id: TowerId) => void; readonly pick: () => void }) {
   const t = useT();
   const names = useNames(session);
-  const next = nextOf(tree, last);
+  const next = nextOf(tree, last), over = useOver(session, tree);
   const Shown = tree.nodes.size > LARGE ? TreeRegions : TreeDrawing;
   return (
     <div className="orl-tower mo-fade">
       <header className="orl-head">
         <h1 className="wk-h1">{t('orbisTree.title')}</h1>
         <ul className="ort-goals">
-          {tree.goals.map(({ goal, done, towers, missing }) => (
-            <li key={`${goal.kind}:${goal.id}`} data-ort-goal={goal.id}>
-              <b>{goal.kind === 'region' ? names.region(goal.id) : names.tower(goal.id)}</b>
-              <span>
-                {goal.kind === 'region' ? t('orbisTree.ofTowers', { done, count: towers }) : done >= towers ? t('orbisTree.state.done') : ''}
-                {missing > 0 ? `${goal.kind === 'region' ? ' · ' : ''}${t('orbisTree.toGo', { count: missing })}` : ''}
-              </span>
-            </li>
-          ))}
+          {tree.goals.map(({ goal, done, towers, missing }) => {
+            const rests = session.chosen?.rests(goal as SavedGoal) ?? null;
+            return (
+              <li key={`${goal.kind}:${goal.id}`} data-ort-goal={goal.id}>
+                <b>{goal.kind === 'region' ? names.region(goal.id) : names.tower(goal.id)}</b>
+                {rests !== null ? <Resting session={session} goal={goal as SavedGoal} why={rests} go={go} /> : (
+                  <span>
+                    {goal.kind === 'region' ? t('orbisTree.ofTowers', { done, count: towers }) : done >= towers ? t('orbisTree.state.done') : ''}
+                    {missing > 0 ? `${goal.kind === 'region' ? ' · ' : ''}${t('orbisTree.toGo', { count: missing })}` : ''}
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </header>
-      {next === null ? <p className="wk-note" data-ort-reached="">{t('orbisTree.reached')}</p> : null}
+      {next === null ? <p className="wk-note" data-ort-reached="">{over}</p> : null}
       <div className="orl-actions">
         {next !== null && <button type="button" className="wk-btn orl-main" data-orl-main="next" onClick={() => visit(next)}>{t('orbisTree.next', { tower: names.tower(next) })}</button>}
         <button type="button" className={next === null ? 'wk-btn orl-main' : 'wk-link-btn'} onClick={pick} data-ort-change="">{t('orbisTree.change')}</button>
@@ -128,11 +140,11 @@ function Passed({ session, tree, tower, visit, toTree }: { readonly session: Ses
   const t = useT();
   const names = useNames(session);
   const heading = useArrive<HTMLHeadingElement>(tower);
-  const next = nextOf(tree, tower);
+  const next = nextOf(tree, tower), over = useOver(session, tree);
   return (
     <section className="orl-end" data-ort-passed={tower}>
       <h2 ref={heading} tabIndex={-1} className="wk-h2">{t('orbisTree.passed.title', { tower: names.tower(tower) })}</h2>
-      <p className="orl-lede">{next === null ? t('orbisTree.reached') : t('orbisTree.passed.says')}</p>
+      <p className="orl-lede">{next === null ? over : t('orbisTree.passed.says')}</p>
       <div className="orl-actions">
         {next !== null && <button type="button" className="wk-btn orl-main" data-orl-main="next" onClick={() => visit(next)}>{t('orbisTree.next', { tower: names.tower(next) })}</button>}
         <button type="button" className={next === null ? 'wk-btn orl-main' : 'wk-btn wk-btn-line'} onClick={toTree} data-ort-totree="">{t('orbisTree.passed.tree')}</button>

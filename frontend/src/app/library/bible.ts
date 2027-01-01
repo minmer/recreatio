@@ -32,11 +32,27 @@ interface Verse {
   readonly v: number | null;
 }
 
+/**
+ * 2026-12-31 — what somebody wrote beyond book, chapter and verse. It stands in a field of its own: places are found and compared by whole
+ * verses, and are written back the way they were typed.
+ */
+export interface VerseMarks {
+  /** The part of the first and of the last verse: "Ps 22,2a", "Rdz 1,1–2,4a", "Est 4,17a-17z". */
+  readonly a?: string;
+  readonly b?: string;
+  /** The second number of the psalm at the beginning and at the end: "Ps 51(50),3". */
+  readonly other?: string;
+  readonly otherTo?: string;
+  /** A book with one chapter, written without it: "2 J 4". */
+  readonly short?: true;
+}
+
 /** Ein Stück der Schrift: von … bis, in einem Buch. */
 export interface BibleSpan {
   readonly book: string;
   readonly from: Verse;
   readonly to: Verse;
+  readonly marks?: VerseMarks;
 }
 
 /*
@@ -167,49 +183,99 @@ const MAX_VERSE = 176;
 
 const num = (s: string | undefined): number => (s !== undefined && /^\d{1,3}$/.test(s) ? Number(s) : 0);
 
+/** 2026-12-31 — books with one chapter: a single number is a verse ("2 J 4", "Jud 3", "Flm 10"). */
+const ONE_CHAPTER: ReadonlySet<string> = new Set(['Obad', 'Phlm', '2John', '3John', 'Jude']);
+export const hasOneChapter = (book: string): boolean => ONE_CHAPTER.has(book);
+
+/** The end of a verse range as it is written: "15", "2a", "9nn" (to the end of the chapter), "9n" (and the next one). */
+interface VerseWord { readonly v: number; readonly part: string; readonly more?: 'one' | 'all' }
+function verseWord(text: string, lettersOnly: boolean): VerseWord | null {
+  const m = /^(\d{1,3})([a-z]{0,2})$/i.exec(text);
+  if (m === null) return null;
+  const v = Number(m[1]), tail = m[2]!.toLowerCase();
+  if (v < 1) return null;
+  /* "n" and "f" mean "and the next one"; after a verse with a letter they are letters too ("Est 4,17a-17n") */
+  if (!lettersOnly && /^(nn|ff)$/.test(tail)) return { v, part: '', more: 'all' };
+  if (!lettersOnly && /^[nf]$/.test(tail)) return { v, part: '', more: 'one' };
+  return { v, part: tail };
+}
+
+const marksOf = (marks: { a?: string; b?: string; other?: string; otherTo?: string; short?: boolean }): { marks?: VerseMarks } => {
+  const kept = Object.fromEntries(Object.entries(marks).filter(([, x]) => x !== undefined && x !== '' && x !== false));
+  return Object.keys(kept).length === 0 ? {} : { marks: kept };
+};
+
+/** 2026-12-31 — how a place is read: `inText`, when it is written at a block of a text and not asked for by a reader. */
+export interface BibleOptions {
+  /** "Jud 1" at a block of a text can be the heading of the only chapter: read as the whole chapter, which holds verse 1 too. */
+  readonly inText?: boolean;
+}
+
 /** Kapitel und Verse eines Buches: „1,14", „1:8,14", „1,26-2,5", „23", „23-24". */
-function spansIn(book: string, text: string): BibleSpan[] {
+function spansIn(book: string, text: string, options: BibleOptions): BibleSpan[] {
+  /* Ps 51(50) — the second number is kept beside, chapter by chapter; any other bracket says nothing about the place. */
+  const second = new Map<number, string>();
   const rest = text
-    .replace(/\([^)]*\)/g, '')                                          // Ps 51(50) — die zweite Zählung fällt weg
+    .replace(/(\d{1,3})\s*\((\d{1,3}[A-Z]?)\)/g, (_m, c: string, other: string) => { second.set(Number(c), other); return c; })
+    .replace(/\([^)]*\)/g, '')
     .replace(/[–—−]/g, '-')
-    .replace(/(\d)\s*(nn|ff)\b\.?/gi, '$1-999')                         // „i następne"
-    .replace(/(\d+)\s*[nf]\b\.?/gi, (_m, d: string) => `${d}-${Number(d) + 1}`)
-    .replace(/(\d)[a-e]\b/gi, '$1')                                     // 22,2a — ein Teil des Verses
     .replace(/\s+/g, '');
   if (rest === '') return [{ book, from: { c: 1, v: null }, to: { c: MAX_CHAPTER, v: null } }];
   const colon = rest.includes(':');
   const cv = colon ? ':' : ',';
   const list = colon ? ',' : '.';
+  const others = (c1: number, c2: number) => ({ other: second.get(c1), ...(c2 === c1 ? {} : { otherTo: second.get(c2) }) });
+
+  /* A book with one chapter, without its number: verses. */
+  const single = hasOneChapter(book) && !colon && (!rest.includes(',') || !/^1,/.test(rest));
+  if (single) {
+    const said = rest.split(/[.,-]/).map((x) => parseInt(x, 10));
+    if (rest.includes(',') && said.some((n, i) => i > 0 && n < said[i - 1]!)) return [];
+    if (options.inText === true && rest === '1') return [{ book, from: { c: 1, v: null }, to: { c: 1, v: null } }];
+    return versesIn(book, 1, rest.split(/[.,]/), cv, others, true);
+  }
 
   /* Nur Kapitel: „Ps 23", „Rdz 1-3". */
   if (!rest.includes(cv)) {
     return rest.split(list).flatMap((item): BibleSpan[] => {
-      const [a, b] = item.split('-');
+      const following = /^(\d+)(nn|ff|n|f)$/i.exec(item);
+      const [a, b] = following === null ? item.split('-') : [following[1], String(/^(nn|ff)$/i.test(following[2]!) ? 999 : Number(following[1]) + 1)];
       const c1 = num(a);
       const c2 = b === undefined ? c1 : num(b);
       if (c1 < 1 || c2 < c1 || c2 > MAX_CHAPTER) return [];
-      return [{ book, from: { c: c1, v: null }, to: { c: c2, v: null } }];
+      return [{ book, from: { c: c1, v: null }, to: { c: c2, v: null }, ...marksOf(others(c1, c2)) }];
     });
   }
-
-  const out: BibleSpan[] = [];
-  let chapter = num(rest.slice(0, rest.indexOf(cv)));
+  const chapter = num(rest.slice(0, rest.indexOf(cv)));
   if (chapter < 1 || chapter > MAX_CHAPTER) return [];
-  for (const item of rest.slice(rest.indexOf(cv) + 1).split(list)) {
+  return versesIn(book, chapter, rest.slice(rest.indexOf(cv) + 1).split(list), cv, others, false);
+}
+
+function versesIn(book: string, first: number, items: readonly string[], cv: string, others: (c1: number, c2: number) => { other?: string; otherTo?: string }, short: boolean): BibleSpan[] {
+  const out: BibleSpan[] = [];
+  let chapter = first;
+  for (const item of items) {
     const dash = item.indexOf('-');
     let a = dash < 0 ? item : item.slice(0, dash);
-    const b = dash < 0 ? undefined : item.slice(dash + 1);
+    let b = dash < 0 ? undefined : item.slice(dash + 1);
     /* Ein Punkt der Liste kann ein neues Kapitel beginnen: „1,26-38.2,1-5". */
     if (a.includes(cv)) { chapter = num(a.slice(0, a.indexOf(cv))); a = a.slice(a.indexOf(cv) + 1); }
-    const v1 = num(a);
-    if (chapter < 1 || v1 < 1) continue;
-    let to: Verse;
-    if (b === undefined) to = { c: chapter, v: v1 };
-    else if (b.includes(cv)) to = { c: num(b.slice(0, b.indexOf(cv))), v: num(b.slice(b.indexOf(cv) + 1)) };
-    else to = { c: chapter, v: Math.min(num(b), 999) };
-    if (to.c < chapter || to.c > MAX_CHAPTER || (to.v ?? 0) < 1 || (to.c === chapter && (to.v ?? 0) < v1)) continue;
-    out.push({ book, from: { c: chapter, v: v1 }, to: to.v === 999 ? { c: to.c, v: null } : to });
-    chapter = to.c;
+    const from = verseWord(a, dash >= 0 && b !== undefined && /[a-z]$/i.test(b));
+    if (chapter < 1 || from === null || (from.more !== undefined && b !== undefined)) continue;
+    let end = chapter;
+    let to: VerseWord | null = from;
+    if (b !== undefined) {
+      if (b.includes(cv)) { end = num(b.slice(0, b.indexOf(cv))); b = b.slice(b.indexOf(cv) + 1); }
+      /* "17a-z": the last letter alone belongs to the same verse */
+      to = from.part !== '' && end === chapter && /^[a-z]{1,2}$/i.test(b) ? { v: from.v, part: b.toLowerCase() } : verseWord(b, from.part !== '');
+    }
+    if (to === null || end < chapter || end > MAX_CHAPTER || (end === chapter && to.v < from.v)) continue;
+    const last = to.more === 'all' || to.v === 999 ? null : to.more === 'one' ? to.v + 1 : to.v;
+    out.push({
+      book, from: { c: chapter, v: from.v }, to: { c: end, v: last },
+      ...marksOf({ a: from.part, b: b === undefined ? '' : to.part, ...others(chapter, end), short })
+    });
+    chapter = end;
   }
   return out.filter((s) => (s.from.v ?? 0) <= MAX_VERSE);
 }
@@ -219,7 +285,7 @@ function spansIn(book: string, text: string): BibleSpan[] {
  * („6,1" nach „Mt 5,3-12;") gehört zum Buch davor; ein unbekanntes Buch
  * nimmt seine Fortsetzungen mit.
  */
-export function parseBible(text: string): BibleSpan[] {
+export function parseBible(text: string, options: BibleOptions = {}): BibleSpan[] {
   const out: BibleSpan[] = [];
   let book: string | undefined;
   for (const raw of text.split(';')) {
@@ -233,7 +299,7 @@ export function parseBible(text: string): BibleSpan[] {
       if (book === undefined) continue;
     }
     if (book === undefined) continue;
-    out.push(...spansIn(book, seg.slice(i)));
+    out.push(...spansIn(book, seg.slice(i), options));
   }
   return out;
 }
@@ -266,21 +332,30 @@ export function locatorKey(locator: string, bible: boolean): string {
 
 /* -- Schreiben ---------------------------------------------------------------------------------- */
 
-/** Eine Stelle, wie man sie schreibt: „Dz 1,14", „Dz 1,14-16", „Łk 1,26–2,5", „Ps 23" — polnisch, lateinisch oder englisch. */
-export function formatSpan(span: BibleSpan, lang: 'pl' | 'la' | 'en' = 'pl'): string {
+/**
+ * Eine Stelle, wie man sie schreibt: „Dz 1,14", „Dz 1,14-16", „Łk 1,26–2,5", „Ps 23" — polnisch, lateinisch oder englisch.
+ * 2026-12-31: with what was typed beside it ("Ps 51(50),3", "Rdz 1,1–2,4a", "2 J 4"); `plain` writes book, chapter and whole verses only.
+ */
+export function formatSpan(span: BibleSpan, lang: 'pl' | 'la' | 'en' = 'pl', plain = false): string {
   const book = bookById(span.book);
   const name = book === undefined ? span.book : book[lang];
   const sep = lang === 'en' ? ':' : ',';
   const { from, to } = span;
+  const m: VerseMarks = plain ? {} : span.marks ?? {};
+  const second = (other: string | undefined) => (other === undefined ? '' : `(${other})`);
+  const c1 = `${from.c}${second(m.other)}`, c2 = `${to.c}${second(m.otherTo)}`;
   if (from.v === null) {
     if (from.c === 1 && to.c >= MAX_CHAPTER) return name;
-    return from.c === to.c ? `${name} ${from.c}` : `${name} ${from.c}-${to.c}`;
+    return from.c === to.c ? `${name} ${c1}` : `${name} ${c1}-${c2}`;
   }
+  const head = m.short === true ? name : `${name} ${c1}`;
+  const at = m.short === true ? ' ' : sep;
+  const v1 = `${from.v}${m.a ?? ''}`, v2 = to.v === null ? '' : `${to.v}${m.b ?? ''}`;
   if (to.c === from.c) {
-    if (to.v === from.v) return `${name} ${from.c}${sep}${from.v}`;
-    return to.v === null ? `${name} ${from.c}${sep}${from.v}nn` : `${name} ${from.c}${sep}${from.v}-${to.v}`;
+    if (to.v === null) return `${head}${at}${v1}nn`;
+    return to.v === from.v && m.b === undefined ? `${head}${at}${v1}` : `${head}${at}${v1}-${v2}`;
   }
-  return `${name} ${from.c}${sep}${from.v}–${to.c}${sep}${to.v ?? ''}`.replace(/[,:]$/, '');
+  return `${head}${at}${v1}–${c2}${sep}${v2}`.replace(/[,:]$/, '');
 }
 
-export const formatBible = (spans: readonly BibleSpan[], lang: 'pl' | 'la' | 'en' = 'pl'): string => spans.map((s) => formatSpan(s, lang)).join('; ');
+export const formatBible = (spans: readonly BibleSpan[], lang: 'pl' | 'la' | 'en' = 'pl', plain = false): string => spans.map((s) => formatSpan(s, lang, plain)).join('; ');

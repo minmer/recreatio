@@ -21,6 +21,7 @@ import { DAYS, makePages, MOST_MB, myLinks, openItems, standing, type Item, type
 import { sheetsOf, shownOf, withSheets, type SheetRef } from './sheets';
 import type { ShowSource } from './source';
 import { endTogether, leading, startTogether, TOGETHER, type Started } from './together';
+import { heldBack } from '../../rights/goesOut';
 import './together.css';
 
 export interface ShareProps { readonly me: Me; readonly store: LibraryStore; readonly writes: boolean; readonly source: () => ShowSource | null; readonly storeFor?: (libraryId: string) => LibraryStore | undefined }
@@ -64,6 +65,9 @@ export function ShareWindow({ me, store, writes, source, storeFor }: ShareProps)
     running.current = control;
     setFailed(null); setCannot([]); setStep({ what: 'wait' });
     try {
+      /* What a record keeps back goes to nobody's screen, also when the edition said yes to showing it. */
+      const held = heldBack([...needed.flatMap((i) => (i.entryId === null ? [] : [{ libraryId: i.libraryId, entry: i.entryId }])), ...(withWords ? [...(now?.own ?? []).map((entry) => ({ entry })), ...(made.music ?? []).flatMap((x) => (x.text === undefined ? [] : [{ libraryId: x.libraryId, text: x.text }]))] : [])], 'live');
+      if (held.length > 0) throw new Error(t('rights.out.notShown', { count: held.length, list: held.join(', ') }));
       if (closed.length > 0) { await openItems(closed, homeOf); setNow(await look()); }
       const ready = await makePages(going, raw, homeOf, (title, page, of) => setStep({ what: 'pages', title, page, of }), control.signal);
       if (ready.cannot.length > 0) { setCannot(ready.cannot); setStep(null); return; }

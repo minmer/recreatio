@@ -129,6 +129,8 @@ export interface Win {
   readonly holds: number;
   /** It rests on knowledge carried over from an earlier world: it counts only as long as such knowledge does (DECISIONS D85). */
   readonly carried?: true;
+  /** Won over a part of the tower, because no more of it was chosen (`filters.ts`): the groups that counted. Left out: the whole tower. */
+  readonly of?: readonly GroupId[];
 }
 
 /* -- What an earlier world left (DECISIONS D85) ----------------------------------------------------------- */

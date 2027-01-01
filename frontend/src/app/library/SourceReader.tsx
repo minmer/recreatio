@@ -16,9 +16,10 @@
  * offen hat, und ein Teil wird mit dem Schlüssel seines Bereichs geöffnet.
  */
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-import type { TexMacros } from '../core/tex';
+import { hasTex, type TexMacros } from '../core/tex';
+import { trialOn, useTrial } from '../core/trials';
 import { Loading } from '../ui/Loading';
 import { useT } from '../core/i18n';
 import { selectedText, TexMacrosContext, useTexApi } from '../ui/tex/Tex';
@@ -31,12 +32,20 @@ import { SourceFlow, TextRefsContext, type TextRefs } from './SourceBlocks';
 import { ReaderAnchors } from './LibraryKnowledge';
 import { finderOf, openPart } from './sourceFind';
 import {
-  alignEditions, editionsOf, findBlocks, labelBlocks, labelPart, pageRangeLabel, placeInManifest, placeOptions, readPart, searchParts, selectionLocator, textsOfWork,
+  alignEditions, editionsOf, findBlocks, labelBlocks, labelPart, pageRangeLabel, placeInManifest, placeOptions, readPart, searchParts, selectionLocator, textOptions, textsOfWork,
   type ManifestPart, type PartData, type SourceBlock, type TextHit, type TextManifest, type WorkText
 } from './sourceText';
 import { looksLikeLabel } from './textLabels';
+import { wordSpans } from './words';
+import { PassageButton } from './passage/PassageButton';
+import { blockAddress, readBlockAddress } from './figures/context';
+import { ClosedText, partArrived } from './rights/ClosedText';
+import { PASSAGE_KIND } from './passage/kinds';
 
 const NO_MACROS: TexMacros = {};
+
+const FindClosed = lazy(() => import('./rights/FindClosed').then((m) => ({ default: m.FindClosed })));
+const FiguresIn = lazy(() => import('./figures/FiguresIn').then((m) => ({ default: m.FiguresIn })));
 
 /** Die Blöcke, die eine Stelle meint: ein Label („Twierdzenie 2.3", „(2.4)") oder eine Stelle der Struktur, sonst Seiten. */
 function blocksAt(blocks: readonly SourceBlock[], at: string, manifest: TextManifest): number[] {
@@ -105,11 +114,18 @@ function Reading({ store, library, work, text, at, writable }: {
   const t = useT();
   const textLibrary = (text.entry as Entry).libraryId ?? library.libraryId;
   const here = (locator?: string) => viewPath('library', textLibrary, work.id, 'tekst', ...(locator === undefined || locator === '' ? [] : [locator]));
-  const atPlace = useMemo(() => (at === '' ? null : placeInManifest(manifest, at)), [manifest, at]);
+  /* 2026-12-31 — one block of a part, for a place that has no name (a figure without a label, a formula that does not draw). */
+  const atBlock = useMemo(() => readBlockAddress(at), [at]);
+  const atPlace = useMemo(() => (at === '' || atBlock !== null ? null : placeInManifest(manifest, at)), [manifest, at, atBlock]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [focus, setFocus] = useState<readonly number[] | null>(null);
   useEffect(() => { setChosen(null); setFocus(null); }, [at]);
-  const part = manifest.parts.find((p) => p.id === chosen) ?? atPlace?.part ?? manifest.parts[0];
+  const part = manifest.parts.find((p) => p.id === chosen) ?? manifest.parts.find((p) => p.id === atBlock?.part) ?? atPlace?.part ?? manifest.parts[0];
+
+  /* 2026-12-31 — the pictures of the text (behind the switch): its own library holds them. A text corrected from here is drawn anew. */
+  const pictures = useTrial('sources');
+  const homeStore = useMemo(() => (store.libraryId === textLibrary ? store : loadedStores().find((s) => s.libraryId === textLibrary)), [store, textLibrary]);
+  const version = pictures && part !== undefined ? homeStore?.heavyVersion(part.id) ?? 0 : 0;
 
   const [data, setData] = useState<PartData | null | undefined>(undefined);
   useEffect(() => {
@@ -118,18 +134,20 @@ function Reading({ store, library, work, text, at, writable }: {
     setData(undefined);
     void openPart(store, part.id).then((entry) => { if (alive) setData(entry === null ? null : readPart(entry.data)); });
     return () => { alive = false; };
-  }, [store, part?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [store, part?.id, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* 2026-11-01 — ein Text mit Wzory: KaTeX gleich mit dem Teil holen, und erst zeichnen, wenn es da ist (sonst blitzte LaTeX auf). */
-  const withTex = manifest.parts.some((p) => (p.formulas ?? 0) > 0);
+  /* The count was made at the import; a text from before 2026-12-31 may hold formulas it did not know yet (an index glued to its word). */
+  const withTex = useMemo(() => manifest.parts.some((p) => (p.formulas ?? 0) > 0) || (data?.blocks.some((b) => hasTex(b.text ?? '') || (b.items ?? []).some((i) => hasTex(i))) ?? false), [manifest, data]);
   const katex = useTexApi(withTex);
 
   const hits = useMemo(() => {
     if (data === null || data === undefined) return new Set<number>();
     if (focus !== null) return new Set(focus);
     if (at === '' || chosen !== null) return new Set<number>();
+    if (atBlock !== null) return new Set(atBlock.index < data.blocks.length ? [atBlock.index] : []);
     return new Set(blocksAt(data.blocks, at, manifest));
-  }, [data, at, chosen, focus, manifest]);
+  }, [data, at, atBlock, chosen, focus, manifest]);
 
   /* 2026-11-01 — ein Verweis {{ref …}}: in diesem Teil springt er hin, in einem anderen öffnet er ihn an der Stelle. */
   const refs = useMemo<TextRefs>(() => ({
@@ -149,7 +167,7 @@ function Reading({ store, library, work, text, at, writable }: {
     document.getElementById(`${prefix}b-${first}`)?.scrollIntoView({ block: 'center' });
   }, [hits, prefix]);
 
-  const [go, setGo] = useState(at);
+  const [go, setGo] = useState(atBlock === null ? at : '');
   const submitGo = (e: FormEvent) => { e.preventDefault(); window.location.hash = here(go.trim()); };
 
   /* -- Daneben: eine andere Ausgabe ------------------------------------------------------- */
@@ -164,6 +182,8 @@ function Reading({ store, library, work, text, at, writable }: {
   const before = at0 > 0 ? manifest.parts[at0 - 1] : undefined;
   const after = at0 >= 0 ? manifest.parts[at0 + 1] : undefined;
   const pick = (p: ManifestPart) => { setChosen(p.id); setFocus(null); window.scrollTo({ top: 0 }); };
+  const homeRow = writable.find((l) => l.libraryId === textLibrary);
+  const flow = data == null ? null : <SourceFlow blocks={data.blocks} prefix={prefix} hits={hits} />;
   const labelled = manifest.parts.some((p) => (p.labels ?? []).length > 0);
   return (
     <TexMacrosContext.Provider value={manifest.edition.macros ?? NO_MACROS}>
@@ -207,10 +227,16 @@ function Reading({ store, library, work, text, at, writable }: {
         <ReaderAnchors store={store} work={work} part={part} scheme={manifest.scheme} />
         <h2 className="src-part-h">{part.label}</h2>
         {data === undefined || (withTex && katex === undefined) ? <Loading lines={4} label={data === undefined ? t('librarySource.reader.opening') : t('librarySource.reader.typesetting')} />
+          : data === null && !partArrived(part.id) ? <ClosedText work={work} look={store} locator={at} {...(work === undefined ? {} : { find: <Suspense fallback={null}><FindClosed work={work} passages={store.ofKind(PASSAGE_KIND)} locator={at} /></Suspense> })} />
           : data === null ? <p className="wk-empty">{t('librarySource.reader.partFailed')}</p>
           : beside === undefined
-            ? <Picked store={store} work={work} manifest={manifest} blocks={data.blocks} writable={writable}>
-              <div className="src-flow"><SourceFlow blocks={data.blocks} prefix={prefix} hits={hits} /></div>
+            ? <Picked store={store} work={work} manifest={manifest} blocks={data.blocks} part={part} writable={writable}>
+              <div className="src-flow">
+                {pictures && homeStore !== undefined
+                  /* Until the pictures are there the text is read as it always was. */
+                  ? <Suspense fallback={flow}><FiguresIn hrefOf={(p, index) => here(blockAddress(p, index))} textId={text.entry.id} manifest={manifest} partId={part.id} blocks={data.blocks} home={homeStore} writes={homeRow !== undefined} publicArea={homeRow?.areaPublic === true}>{flow}</FiguresIn></Suspense>
+                  : flow}
+              </div>
             </Picked>
             : <Parallel store={store} work={work} manifest={manifest} part={part} blocks={data.blocks} prefix={prefix} hits={hits} other={beside.texts[0]!} writable={writable} />}
         {withTex && katex === null && <p className="wk-note">{t('librarySource.reader.texMissing')}</p>}
@@ -273,19 +299,32 @@ function TextSearch({ store, manifest, onPick }: { store: LibraryStore; manifest
 
 /* -- Eine Auswahl wird ein Zitat -------------------------------------------------------------- */
 
-interface Pick { readonly text: string; readonly locator: string }
+interface Pick { readonly text: string; readonly locator: string; readonly first: number; readonly last: number; /** Words of the first block before the selection. */ readonly before: number }
 
-function Picked({ store, work, manifest, blocks, writable, children }: {
+/** What stands in a block before a selection begins. */
+function textBefore(range: Range, block: Element | null | undefined): string {
+  if (block === null || block === undefined) return '';
+  const lead = range.cloneRange();
+  lead.selectNodeContents(block);
+  lead.setEnd(range.startContainer, range.startOffset);
+  const part = lead.cloneContents();
+  for (const el of part.querySelectorAll('.src-loc, .src-page, .src-noteref')) el.remove();
+  return part.textContent ?? '';
+}
+
+const AddTo = lazy(() => import('./forms/AddTo'));
+function Picked({ store, work, manifest, blocks, part, writable, children }: {
   store: LibraryStore;
   work: LibEntry;
   manifest: TextManifest;
   blocks: readonly SourceBlock[];
+  part: ManifestPart;
   writable: readonly OpenLibrary[];
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [pick, setPick] = useState<Pick | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(false), [noText, setNoText] = useState(false);
   const t = useT();
   const indexOf = (node: Node | null): number | null => {
     const el = node === null ? null : (node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement);
@@ -303,7 +342,17 @@ function Picked({ store, work, manifest, blocks, writable, children }: {
     /* Nur aus diesem Text (die Spalte daneben ist eine andere Ausgabe, mit eigenen Stellen). */
     if (a === null || b === null || a < 0 || b < 0 || text === '') { setPick(null); return; }
     setCopied(false);
-    setPick({ text, locator: selectionLocator(blocks, a, b, manifest.scheme, manifest.edition) });
+    const range = sel.getRangeAt(0), from = Math.min(a, b);
+    const lead = trialOn('sources') ? textBefore(range, box.current?.querySelector(`[data-block="${from}"]`)) : '';
+    setPick({ text, locator: selectionLocator(blocks, a, b, manifest.scheme, manifest.edition), first: from, last: Math.max(a, b), before: wordSpans(lead).length });
+    setNoText(false);
+  };
+  /* the page of the marked words: what they are, where else they stand, keeping them as a small text */
+  const partHere = () => ({ work: work.id, key: part.key, blocks, words: null, scheme: manifest.scheme, edition: manifest.edition });
+  const toVersions = async (p: Pick) => {
+    const { passageAt } = await import('./versions/fromReader');
+    const to = await passageAt({ first: p.first, last: p.last, text: p.text, before: p.before }, partHere(), store, part.id);
+    if (to === null) setNoText(true); else window.location.hash = to;
   };
   /* Das Zitat kommt in die Bibliothek des Werks, wenn man dort schreibt — sonst in eine andere, in die man schreibt. */
   const home = store.homeOf(work.id)?.libraryId ?? loadedStores().find((s) => s.own(work.id) !== undefined)?.libraryId;
@@ -316,9 +365,13 @@ function Picked({ store, work, manifest, blocks, writable, children }: {
         <div className="src-pick" role="region" aria-label={t('librarySource.reader.selection')}>
           <span className="src-pick-text">„{pick.text.length > 90 ? `${pick.text.slice(0, 89)}…` : pick.text}”{pick.locator === '' ? '' : `, ${pick.locator}`}</span>
           {into !== undefined && <a className="wk-btn" href={viewPath('library', into.libraryId, 'nowy', 'quote', preset)}>{t('libraryData.quotes.addQuote')}</a>}
+          {trialOn('sources') && <button type="button" className="wk-btn wk-btn-quiet" onClick={() => void toVersions(pick)}>{t('versions.reader.open')}</button>}
+          {trialOn('sources') && <Suspense fallback={null}><AddTo key={`${pick.first} ${pick.before} ${pick.text}`} from={async () => (await import('./versions/fromReader')).carrierAt(pick, partHere(), store, part.id)} /></Suspense>}
+          {noText && <span className="src-more" role="status">{t('versions.reader.none')}</span>}
           <button type="button" className="wk-btn wk-btn-quiet" onClick={() => {
             void navigator.clipboard.writeText(`„${pick.text}” (${kindOf('work')!.title(work.data, store)}${pick.locator === '' ? '' : `, ${pick.locator}`})`).then(() => setCopied(true), () => setCopied(false));
           }}>{copied ? t('common.copied') : t('librarySource.reader.copyWithPlace')}</button>
+          <PassageButton key={pick.text} look={store} work={work} locator={pick.locator} text={pick.text} />
           <button type="button" className="wk-link-btn" onClick={() => { window.getSelection()?.removeAllRanges(); setPick(null); }}>{t('common.close')}</button>
         </div>
       )}
@@ -330,7 +383,7 @@ function Picked({ store, work, manifest, blocks, writable, children }: {
 
 function rangeOf(p: ManifestPart, manifest: TextManifest): Span | null {
   if (p.first === undefined) return null;
-  const opts = placeOptions(manifest.edition);
+  const opts = textOptions(manifest.edition);
   const a = parsePlace(p.first, manifest.scheme, opts).spans[0];
   const b = parsePlace(p.last ?? p.first, manifest.scheme, opts).spans.slice(-1)[0];
   return a === undefined || b === undefined ? null : { from: a.from, to: b.to };
@@ -374,7 +427,7 @@ function Parallel({ store, work, manifest, part, blocks, prefix, hits, other, wr
   const otherMacros = other.manifest.edition.macros ?? NO_MACROS;
   const otherIndex = (j: number) => -1 - j;
   return (
-    <Picked store={store} work={work} manifest={manifest} blocks={blocks} writable={writable}>
+    <Picked store={store} work={work} manifest={manifest} blocks={blocks} part={part} writable={writable}>
       <div className="src-parallel">
         {rows.map((row, r) => (
           <div key={r} className="src-row">

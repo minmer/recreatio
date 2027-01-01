@@ -14,7 +14,7 @@
 
 import { t } from '../../core/i18n';
 import type { ImportBase } from '../../library/libraryJson';
-import { itemsOf, str, type EntryData, type LibEntry, type Lookup } from '../../library/libraryKinds';
+import { itemsOf, str, tidyKey, type EntryData, type LibEntry, type Lookup } from '../../library/libraryKinds';
 import { planOf } from '../sermon';
 import { flatPlan, includeCycle, isBlock } from './blocks';
 import { LINK_KINDS, mergeBoard, NOTE_KINDS } from './boardData';
@@ -38,7 +38,7 @@ function lookOver(list: readonly Record<string, unknown>[], base: ImportBase & {
     const kind = typeof raw.kind === 'string' ? raw.kind : '';
     const id = typeof raw.id === 'string' && raw.id.trim() !== '' ? raw.id.trim() : '';
     const key = tokenOf(raw.key);
-    const stored = (id === '' ? undefined : base.get(id)) ?? (key === '' ? undefined : base.byKey(key));
+    const stored = (id === '' ? undefined : base.get(id)) ?? (key === '' ? undefined : base.byKey(key) ?? base.byKey(tidyKey(key)));
     const before = stored?.kind === kind ? stored.data : {};
     const given = isObj(raw.data) ? raw.data : {};
     const data: EntryData = { ...before, ...given };

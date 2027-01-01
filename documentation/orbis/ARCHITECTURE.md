@@ -119,6 +119,12 @@ covers, bridges and slides. It cannot change or remove anything below; there is 
 - **Computed and kept on the device** (sealed copy): per tower one value and three dates; per group nine numbers and three dates;
   for every answered question its direct groups, mistakes and reach, so that a later answer elsewhere can be computed without loading
   its region again.
+- **Which part of the world concerns one** ([FILTERS-DESIGN.md](FILTERS-DESIGN.md), D95 to D106). An author's filters are entries `orbis-filter`; the learner's
+  choice lies in their document and beside the answers (`store/choice.ts`, list `scope`). `core/filters.ts` computes from the skeleton alone what is there,
+  came along or waits; `run/sieve.ts` passes it to questions, repetition, tree and map; `core/parts.ts` judges wins over a part. `run/chosen.ts` tells any
+  view, without knowing a map. Nothing chosen: no sieve, everything runs as in a world without filters. It hides nothing from anybody and protects nothing.
+- Choosing itself stands behind the switch `orbis-filters` (`src/app/core/trials.ts`, D102). Screens: `ui/choice/` (choosing, my choice, what a tower and grey land
+  say), addresses `choice` and `choice/change`; the signs on the map: `ui/map/choiceSigns.ts`.
 - `core/knowing.ts` holds the answers of one learner in one world and gives the exact value and dates of a group. After an answer it
   names the groups concerned; their towers are computed at once if visible, the rest in the background. Never while loading.
 
@@ -136,6 +142,9 @@ Order section 4 is the specification. The names there and in the code:
 | level −1…3, both ways, falling, dates of the tower | `wins.ts` |
 | who may be asked, influence, the four orders | `choose.ts` |
 | goals, what is missing, stop at 70 %, repetition in the tree | `tree.ts` |
+| which part is chosen, what comes along, what waits | `filters.ts` |
+| a win over a part, a tower that has grown | `parts.ts` |
+| the way to a tower and what is missing there, where a part is chosen (outside of the core) | `run/ways.ts` |
 
 A question is **independent** when all its direct groups lie in one tower. Its covers do not make it dependent, because covers never lock.
 
@@ -147,7 +156,7 @@ gives the same result.
 
 ## 8. Formats
 
-`recreatio/orbis-world`, `recreatio/orbis-region`, `recreatio/orbis-tower`. Shared head: `format`, `version`, `part`, `collection`,
+`recreatio/orbis-world`, `recreatio/orbis-region`, `recreatio/orbis-tower`, `recreatio/orbis-filter`. Shared head: `format`, `version`, `part`, `collection`,
 `state`. JSON uses names, never numbers: tower `inertia`, group `inertia/law`, in another layer `physics:inertia/law`. Shares and
 losses are percent in JSON, 0 to 1 inside. Fields that are not named stay; deleting stands under `remove`. Computed values never appear.
 
@@ -159,4 +168,6 @@ One source for description, example, guide, MCP list and `check_import`, as for 
 `app-orbis-core-check` (rules), `-curves-check` (2,000 random groups), `-import-check`, `-stack-check`, `-place-check`,
 `-store-check` (seals, all or nothing, with a service made up in memory), `-session-check` (a learner from opening to closing, several
 devices), `-open-check` (a visit, signing in during it, personal links, closed worlds, the keys of a class), `app-idb-update-check` (two tabs, in a real browser), `-nav-check`, `-size-check` (100,000 towers; alone, measures),
+`-filters-check` (random worlds and choices against a slow calculation of its own), `-filter-import-check`, `-choice-check` (four learners, two devices, an older
+app, a year of answers against the app from before the filters, a link and a visitor), `scripts/orbis-choice-look.mjs` (the real app),
 and `Api.Tests` for the service. Browser drives run only against LocalDB.

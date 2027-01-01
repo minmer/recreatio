@@ -27,7 +27,7 @@
 
 /* Editing a note, choosing what a connection leads to. */
 .wk-notes-edit, .wk-notes-connect { display: grid; gap: var(--wk-space-2); flex: 1 1 100%; min-width: 0; }
-.wk-notes-edit textarea { width: 100%; resize: vertical; }
+.wk-notes-edit textarea { box-sizing: border-box; width: 100%; resize: vertical; }
 .wk-notes-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--wk-space-2); min-width: 0; }
 .wk-notes-chosen { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--wk-space-1) var(--wk-space-2); overflow-wrap: anywhere; }
 .wk-notes-about { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-3); }

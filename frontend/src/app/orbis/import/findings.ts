@@ -20,17 +20,24 @@ export const ERRORS = [
   /* the rules of a tower */
   'noEntrance', 'entranceEmpty', 'noGroup', 'noGroups', 'share', 'loss', 'coverOwn', 'question', 'mistake', 'mistakeStale', 'mistakeTwice', 'lossNotDirect',
   /* the whole stack */
-  'needCircle', 'coverCircle', 'regionCircle', 'noOwnQuestion', 'strayQuestion', 'stillUsed', 'removeElsewhere', 'stackProblem'
+  'needCircle', 'coverCircle', 'regionCircle', 'noOwnQuestion', 'strayQuestion', 'stillUsed', 'removeElsewhere', 'stackProblem',
+  /* filters */
+  'missingQuestion', 'filterBothWays', 'filterStepTwice', 'filterNothing', 'ownTooMany'
 ] as const;
 export const WARNINGS = [
   'unknownField', 'noCollection', 'repaired', 'wasMissing', 'nothingToRemove', 'regionWithAll', 'usedAbove', 'usedAboveUnknown', 'nameBelow', 'lossDropped', 'goneKept', 'shelfUnknown', 'shelfOpen',
   'pictureMissing', 'baseChanged', 'oldProblems', 'stateAhead', 'changedSince', 'changedSincePartly', 'changedHere',
-  'optionLengths', 'rightLongest', 'noMistake', 'easyGuess', 'manyTowers'
+  'optionLengths', 'rightLongest', 'noMistake', 'easyGuess', 'manyTowers', 'minutes',
+  /* filters */
+  'filterPartNeeded', 'filterBrings', 'filterWaits', 'filterMute', 'filterQuestionWaits', 'filterAskedAlone', 'filterTwoTowers', 'filterNoSlide', 'filterEmptied', 'ownWithoutClass'
 ] as const;
+/** Nothing to put right, but good to know. */
+export const INFOS = ['filterHolds', 'filterSlides', 'filterJoined', 'filterNone'] as const;
 export type ErrorCode = (typeof ERRORS)[number];
 export type WarningCode = (typeof WARNINGS)[number];
+export type InfoCode = (typeof INFOS)[number];
 
-export interface Finding<C extends string = ErrorCode | WarningCode> {
+export interface Finding<C extends string = ErrorCode | WarningCode | InfoCode> {
   readonly code: C;
   /** Which of the documents, counted from 0. */
   readonly document: number;
@@ -42,6 +49,7 @@ export interface Finding<C extends string = ErrorCode | WarningCode> {
 }
 export type ImportError = Finding<ErrorCode>;
 export type ImportWarning = Finding<WarningCode>;
+export type ImportInfo = Finding<InfoCode>;
 
 /** The names of the things a path leads through. */
 export function thingAt(doc: unknown, path: string): string {
@@ -60,12 +68,14 @@ export const keyed = (path: string, key: string): string => `${path}[${JSON.stri
 export class Report {
   readonly errors: ImportError[] = [];
   readonly warnings: ImportWarning[] = [];
+  readonly infos: ImportInfo[] = [];
   private readonly seen = new Set<string>();
 
   constructor(private readonly docs: readonly unknown[]) {}
 
   error(document: number, path: string, code: ErrorCode, values: Finding['values'] = {}): void { this.put(this.errors, { code, document, path, values, thing: thingAt(this.docs[document], path) }); }
   warn(document: number, path: string, code: WarningCode, values: Finding['values'] = {}): void { this.put(this.warnings, { code, document, path, values, thing: thingAt(this.docs[document], path) }); }
+  info(document: number, path: string, code: InfoCode, values: Finding['values'] = {}): void { this.put(this.infos, { code, document, path, values, thing: thingAt(this.docs[document], path) }); }
   /** Is there an error at this place or inside it? */
   has(document: number, path: string): boolean { return this.errors.some((e) => e.document === document && e.path.startsWith(path)); }
 
@@ -92,6 +102,9 @@ export function findingWords(f: Finding, documents = 1, t: T | typeof say = say)
     says: t(`orbisImport.finding.${f.code}.says`, values), todo: t(`orbisImport.finding.${f.code}.do`, values)
   };
 }
+
+/** An information says all in one sentence. */
+export const infoLine = (f: ImportInfo, t: T | typeof say = say): string => t(`orbisImport.info.${f.code}`, f.values);
 
 export function findingLine(f: Finding, documents = 1, t: T | typeof say = say): string {
   const { place, says, todo } = findingWords(f, documents, t);

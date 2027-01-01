@@ -73,7 +73,9 @@ public static partial class Seat
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var seat = await LiveSeatAsync(connection, token, gated: false, ctx.RequestAborted);
+        /* 0171 — the first questions also come before a link that was handed over can be taken over. */
+        var live = await LiveSeatAsync(connection, token, gated: false, ctx.RequestAborted, learning: true);
+        var seat = live ?? await HandedAsync(connection, token, ctx.RequestAborted);
         if (seat is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");
@@ -85,8 +87,11 @@ public static partial class Seat
         DateTimeOffset? verifiedAt;
         int failures;
 
-        await using (var read = new SqlCommand(
-            "SELECT verify_hash, verified_at, verify_failures FROM app.access WHERE id = @id;", connection))
+        /* … and that one goes on asking when an account came back meanwhile, whose own link asks nothing (handed_asks). */
+        var handed = live is null;
+        await using (var read = new SqlCommand(handed
+            ? $"SELECT a.verify_hash, CASE WHEN {HandedAsks("a")} THEN NULL ELSE a.verified_at END, a.verify_failures FROM app.access a WHERE a.id = @id;"
+            : "SELECT verify_hash, verified_at, verify_failures FROM app.access WHERE id = @id;", connection))
         {
             read.Parameters.AddWithValue("@id", seatId);
             await using var reader = await read.ExecuteReaderAsync(ctx.RequestAborted);
@@ -114,7 +119,7 @@ public static partial class Seat
         var right = proof.Length == 32 && CryptographicOperations.FixedTimeEquals(SHA256.HashData(proof), hash);
 
         await using (var mark = new SqlCommand(right
-            ? "UPDATE app.access SET verified_at = @now, verify_failures = 0 WHERE id = @id;"
+            ? $"UPDATE app.access SET verified_at = @now, verify_failures = 0{(handed ? ", handed_asks = 0" : "")} WHERE id = @id;"
             : "UPDATE app.access SET verify_failures = verify_failures + 1 WHERE id = @id;", connection))
         {
             mark.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);

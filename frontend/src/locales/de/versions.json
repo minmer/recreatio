@@ -1,0 +1,222 @@
+{
+  "guide": {
+    "head": "# Texte und ihre Fassungen\n\nEin Dokument der Bibliothek (Format \"{format}\", Version {version}) mit zwei Arten von Einträgen. Ein TEXT (\"textwork\") ist der Text an sich. Eine FASSUNG (\"wording\") ist ein Wortlaut davon: eine Übersetzung, die Worte einer Ausgabe, eine Kurzform. Dieselben Worte gibt es einmal: Stehen sie auch in einem anderen Buch, ist das ein weiterer Eintrag in \"places\", keine weitere Fassung. Ein einziges anderes Wort macht eine andere Fassung.",
+    "rules": "Regeln:\n- Schreib \"text\" genau wie gedruckt. Ergänze nie Worte aus dem Gedächtnis; wenn du nicht sicher bist, lass den Eintrag weg.\n- Schreib kein \"rev\", \"key\" oder \"on\": das macht die App.\n- \"divisions\" schneiden dieselben Worte in Stücke; jedes Wort gehört zu genau einem Stück einer Einteilung. Ein anderer Schnitt ist eine weitere Einteilung.\n- \"after\" sagt, durch welche Stelle man einen Autor kennt, den man nicht im Original gesehen hat.\n- Eine Übersetzung, die du selbst gemacht hast: \"translates\", \"own\": \"yes\", \"ai\": \"yes\" und kein \"readBy\". Übersetze nur, was übersetzt werden darf.\n- Was nur in der Bibliothek des Besitzers liegt, darf nirgendwohin geschickt werden.",
+    "example": "Ein ganzes Beispiel (erfunden):"
+  },
+  "title": "Text und seine Fassungen",
+  "link": "Text und seine Fassungen",
+  "gone": "Hier ist kein Text, oder er ist für dich nicht offen.",
+  "openMore": {
+    "one": "Noch {count} Sammlung öffnen",
+    "other": "Noch {count} Sammlungen öffnen"
+  },
+  "origin": {
+    "wording": "Fassung",
+    "quote": "Zitat",
+    "liturgy": "Text der Liturgia",
+    "text": "Eigener Text",
+    "transcript": "So, wie es gesagt wurde",
+    "lyrics": "Worte eines Liedes",
+    "passage": "Stelle",
+    "marked": "Markierte Stelle, noch nicht behalten"
+  },
+  "own": "eigene Übersetzung",
+  "ai": "mit KI",
+  "unread": "noch von keinem Menschen gelesen",
+  "readBy": "gelesen von {name}",
+  "translator": "Übersetzt von {name}",
+  "of": "Fassung von:",
+  "rests": {
+    "on": "Kommt aus:",
+    "book": "Zeigt auf das Buch. Es ist nichts kopiert.",
+    "own": "Hat eigene Worte."
+  },
+  "closed": "Diese Worte liegen dort, wo du nicht lesen darfst.",
+  "moved": "Die Worte stehen jetzt an einer anderen Stelle in diesem Teil des Buches. Es sind dieselben.",
+  "missing": {
+    "text": "Der Text, aus dem diese Worte kamen, ist nicht mehr da.",
+    "place": "Diese Stelle gibt es im Buch nicht mehr.",
+    "words": "Diese Worte stehen dort nicht mehr.",
+    "unit": "Ein Stück der Einteilung, zu dem diese Worte gehörten, gibt es nicht mehr."
+  },
+  "words": {
+    "start": "Worte markieren",
+    "stop": "Markieren beenden",
+    "mark": "Worte zum Markieren",
+    "how": "Tippe auf das erste Wort, dann auf das letzte.",
+    "marked": "Markiert: {words}",
+    "take": "Mit diesen Worten weiter"
+  },
+  "keep": {
+    "title": "Als kleinen Text behalten",
+    "name": "Name",
+    "nameHint": "Darf leer bleiben",
+    "change": "Etwas weglassen oder anders schreiben",
+    "words": "Worte",
+    "how": {
+      "same": "Er zeigt auf die Stelle. Es wird nichts kopiert.",
+      "signs": "Nur Zeichen oder Zeilen sind anders. Der Text bekommt eigene Worte; die Stelle bleibt vermerkt.",
+      "left-out": "Etwas ist weggelassen. Der Text bekommt eigene Worte; die Stelle bleibt vermerkt.",
+      "other": "Die Worte sind anders. Der Text bekommt eigene Worte; die Stelle bleibt vermerkt."
+    },
+    "save": "Behalten",
+    "into": "In welche Bibliothek",
+    "nowhere": "Es ist keine Bibliothek offen, in die du schreiben darfst."
+  },
+  "same": {
+    "title": "Diese Worte gibt es hier schon",
+    "says": "Dieselben Worte sind behalten als:",
+    "add": "Diese Stelle dort ergänzen",
+    "apart": "Sie liegen in einer öffentlichen Bibliothek und dieses Buch nicht: Diese Stelle lässt sich dort nicht ergänzen. Behalte die Worte hier als eigenen kleinen Text."
+  },
+  "place": {
+    "title": "Wo es steht",
+    "none": "Noch ist kein Buch vermerkt.",
+    "closed": "ein Buch, das für dich nicht offen ist",
+    "role": {
+      "original": "Original",
+      "quoted": "zitiert",
+      "printed": "gedruckt"
+    },
+    "counted": "(von der App gezählt, nicht für eine Fußnote)",
+    "after": "zitiert nach {place}",
+    "book": "im Buch",
+    "show": "zeigen",
+    "there": {
+      "same": "Geprüft: Dort stehen genau diese Worte.",
+      "signs": "Dieselben Worte, mit anderen Zeichen oder Zeilen.",
+      "differs": "Dort stehen andere Worte.",
+      "printed": "Dort stehen andere Worte. Es ist wirklich so gedruckt.",
+      "none": "Diese Worte wurden dort nicht gefunden."
+    },
+    "add": "Ergänzen, wo es noch steht",
+    "which": "Buch",
+    "where": "Seite oder Vers",
+    "whereHint": "S. 23",
+    "what": "Was es dort ist",
+    "via": "Woher weißt du es?",
+    "seen": "Ich habe es dort gesehen"
+  },
+  "changed": {
+    "title": "Die Worte wurden verbessert",
+    "looking": "Die früheren Worte werden gesucht …",
+    "gone": "Die Worte sind nicht mehr da, und nichts Ähnliches.",
+    "noOld": "Die früheren Worte waren nicht zu finden. Jetzt stehen dort diese:",
+    "before": "vorher",
+    "now": "jetzt",
+    "here": "hier",
+    "take": "Den neuen Wortlaut nehmen",
+    "keep": "Den alten Wortlaut behalten",
+    "print": "Es ist wirklich so gedruckt"
+  },
+  "compare": {
+    "title": "Zwei Fassungen nebeneinander",
+    "open": "Vergleichen",
+    "close": "Vergleich schließen",
+    "missing": "fehlt",
+    "apart": {
+      "one": "{count} Wort ist anders.",
+      "other": "{count} Worte sind anders."
+    },
+    "how": {
+      "verses": "Nebeneinander nach ihren Versen.",
+      "units": "Nebeneinander Zeile für Zeile.",
+      "whole": "Nebeneinander im Ganzen; sie sind verschieden eingeteilt."
+    }
+  },
+  "other": {
+    "title": "Fassungen",
+    "none": "Noch ist keine andere Fassung bekannt.",
+    "original": "Original",
+    "translation": "Übersetzung",
+    "version": "andere Fassung",
+    "same": "dieselben Worte",
+    "close": "fast gleich",
+    "like": "ähnlicher Satz",
+    "maybe": "Gehört das dazu?",
+    "looking": "Ähnliche Worte werden gesucht …",
+    "name": "Eine andere Fassung dieses Textes nennen",
+    "join": "Es ist derselbe Text"
+  },
+  "made": {
+    "title": "Was daraus geworden ist",
+    "none": "Nichts, was hier offen ist, verwendet es.",
+    "more": {
+      "one": "und {count} weiterer Eintrag",
+      "other": "und {count} weitere"
+    },
+    "everywhere": "Überall suchen, auch in Orbis"
+  },
+  "about": {
+    "title": "Zu dieser Fassung",
+    "lang": "Sprache (pl, la, de …)",
+    "translator": "Übersetzt von"
+  },
+  "translate": {
+    "open": "Eine eigene Übersetzung schreiben",
+    "title": "Eigene Übersetzung",
+    "words": "Übersetzung",
+    "to": "In",
+    "ai": "Eine KI hat geholfen",
+    "readBy": "Gelesen und für gut befunden von",
+    "nobody": "noch niemand",
+    "no": "Eine eigene Übersetzung gibt es nur, wenn bekannt ist, dass das Original frei ist."
+  },
+  "divide": {
+    "title": "Den Text einteilen",
+    "open": "Einteilen",
+    "how": "Markiere Worte und sag dann, was dort endet oder wer sie spricht. Die Worte bleiben, wie sie sind.",
+    "tools": "Was hier endet",
+    "marked": "Zu den markierten Worten",
+    "ends": "Nach dem letzten markierten Wort endet:",
+    "end": {
+      "line": "Zeile",
+      "mediant": "Halbvers *",
+      "flex": "Flexa †",
+      "pause": "Pause /",
+      "verse": "Vers",
+      "stanza": "Strophe",
+      "part": "Szene",
+      "none": "nichts"
+    },
+    "role": "Wer es spricht",
+    "nobody": "nicht gesagt",
+    "who": {
+      "presider": "wer leitet",
+      "cantor": "Kantor",
+      "cantor_or_all": "Kantor oder alle",
+      "reader": "Lektor",
+      "all": "alle",
+      "choir1": "erster Chor",
+      "choir2": "zweiter Chor"
+    },
+    "label": "Name dieses Stücks",
+    "verse": "Versnummer",
+    "refrain": "Kehrvers",
+    "versesFrom": "Verse übernehmen von: {name}",
+    "noVerses": "Dafür haben die beiden Texte zu wenig gemeinsam.",
+    "unsure": {
+      "one": "Bitte sieh dir {count} markierte Zeile an: Ihr Ende ist nicht sicher.",
+      "other": "Bitte sieh dir die {count} markierten Zeilen an: Ihre Enden sind nicht sicher."
+    },
+    "preview": "So wird es aussehen",
+    "broken": "Einige Worte gehören zu keinem Stück.",
+    "name": "Name der Einteilung",
+    "nameHint": "zum Beispiel: für den Unterricht",
+    "undo": "Rückgängig",
+    "choose": "Einteilung",
+    "mine": "eigene Einteilung {n}",
+    "given": "Einteilung {n}",
+    "remove": "Diese Einteilung entfernen"
+  },
+  "json": {
+    "title": "JSON dieses Textes",
+    "lead": "Nimm diesen Text als JSON heraus oder bring Fassungen davon herein.",
+    "file": "text-fassungen"
+  },
+  "reader": {
+    "open": "Text und Fassungen",
+    "none": "Diese Worte gehören nicht zum laufenden Text des Buches."
+  }
+}

@@ -1,0 +1,388 @@
+{
+  "title": "Was sich ordnen ließe",
+  "lead": "Diese Seite schaut nur. Sie liest auf diesem Gerät, was du lesen darfst, und zeigt Vorschläge. Sie ändert nichts, und kein Knopf hier kann etwas speichern, verschieben oder löschen.",
+  "eyes": "Nur du siehst sie: kein Mitglied, kein Besuch und kein verbundener Assistent.",
+  "start": "Meine Sammlungen durchsehen",
+  "again": "Noch einmal durchsehen",
+  "stop": "Anhalten",
+  "noneLed": "Vorschläge gibt es nur für Sammlungen von Gruppen, die du leitest. Hier ist keine.",
+  "failed": "Deine Sammlungen ließen sich nicht auflisten. Bitte später noch einmal versuchen.",
+  "opening": "Sammlungen werden geöffnet: {n} von {of}",
+  "looking": "Wird durchgesehen: {group}",
+  "lookingAt": "Wird durchgesehen: {group}, {n} von {of}",
+  "ready": {
+    "one": "{count} Vorschlag",
+    "other": "{count} Vorschläge"
+  },
+  "stopped": "Angehalten. Was bis jetzt gefunden wurde, bleibt hier stehen.",
+  "closed": "Nicht angesehen: {names}",
+  "partly": "Nicht fertig. Es kann noch mehr geben.",
+  "similarLater": "Ähnliche Sätze kommen ganz zum Schluss dran. Sie werden hier ergänzt.",
+  "nothing": "Nichts gefunden.",
+  "nothingLeft": "Nichts mit dieser Notiz.",
+  "more": "Mehr zeigen ({count})",
+  "guess": "vermutet",
+  "theirs": "nicht deins zum Ändern",
+  "home": {
+    "books": "{name} (Bibliothek)",
+    "liturgy": "{name} (Liturgie)",
+    "writing": "{name} (Scriptorium)",
+    "knowledge": "{name} (Cogita)"
+  },
+  "psalmAsked": "{said}; vielleicht {at}",
+  "used": {
+    "one": "{count}-mal verwendet",
+    "other": "{count}-mal verwendet"
+  },
+  "unused": "nirgends verwendet",
+  "show": "Zeigen",
+  "answer": {
+    "label": "Deine Notiz",
+    "all": "Alles",
+    "none": "Ohne Notiz",
+    "yes": "Ja",
+    "no": "Nein",
+    "later": "Später",
+    "says": "Ja, Nein und Später sind nur Notizen für dich. Sie bleiben auf diesem Gerät und in der Datei, die du herausnimmst. Es geschieht nichts dadurch.",
+    "forget": "Alle meine Notizen vergessen",
+    "full": "Auf diesem Gerät ist kein Platz für die Notiz. Sie gilt, bis du die Seite verlässt."
+  },
+  "file": {
+    "title": "Die Liste mitnehmen",
+    "says": "Die Datei enthält Namen aus deinen privaten Sammlungen und die ersten Wörter von Texten. Gib sie nur weiter, wo das jemand sehen darf.",
+    "json": "Datei für eine KI (JSON)",
+    "text": "Datei zum Lesen (Text)",
+    "back": "Notizen aus so einer Datei zurückholen",
+    "took": {
+      "one": "{count} Notiz übernommen, nur auf diesem Gerät.",
+      "other": "{count} Notizen übernommen, nur auf diesem Gerät."
+    },
+    "wrong": "Das ist keine Datei von dieser Seite.",
+    "name": "ordnen",
+    "forAi": "Das sind nur Vorschläge, eine private Bibliothek zu ordnen. Nichts wurde geändert. Geh sie mit mir durch. Wenn wir uns einig sind, schreib \"yes\", \"no\" oder \"later\" in \"answer\" und lass alles andere, wie es ist. Erfinde nie Quellen, Jahre oder Erlaubnisse."
+  },
+  "reach": {
+    "everybody": "Das kann jeder lesen.",
+    "others": "Mitglieder der Gruppe oder Leute mit einem Link können das lesen.",
+    "me": "Das kannst nur du lesen."
+  },
+  "group": {
+    "same": {
+      "title": "Texte, die dasselbe zu sein scheinen",
+      "says": "Ein Text kann in mehreren Büchern und in mehreren Übersetzungen stehen."
+    },
+    "open": {
+      "title": "Was andere lesen können und vielleicht nicht sollten",
+      "says": "Hier zählt nur, was über die Rechte aufgeschrieben ist. Der Computer ist kein Anwalt. Der erste genannte Weg ist der, den wir zuerst versuchen würden."
+    },
+    "psalms": {
+      "title": "Psalmen mit der Nummer der anderen Zählung",
+      "says": "Manche Bibeln zählen die meisten Psalmen um eins niedriger als andere. Bis Anfang 2027 wurden Wörter, die in einer solchen Bibel markiert wurden, um einen Psalm zu hoch gespeichert."
+    },
+    "sermons": {
+      "title": "Veröffentlichte Predigten sind Kopien",
+      "says": "Die Kopie könnte sagen, von welcher Predigt sie die veröffentlichte Fassung ist."
+    },
+    "gaps": {
+      "title": "Was noch niemand aufgeschrieben hat",
+      "says": "Keine Fehler, nur leere Zeilen. Die nützlichsten stehen vorn."
+    },
+    "tests": {
+      "title": "Was nach dem Rest eines Versuchs aussieht",
+      "says": "Nur nach dem Namen beurteilt. Bitte sieh dir jeden Eintrag selbst an."
+    },
+    "stays": {
+      "title": "Was genau so bleibt, wie es ist",
+      "says": "Keiner der Vorschläge oben berührt das."
+    }
+  },
+  "kind": {
+    "sameWords": {
+      "title": "Dieselben Wörter: „{about}“",
+      "says": "Sie unterscheiden sich höchstens in Akzenten oder kleinen Zeichen."
+    },
+    "samePsalm": {
+      "title": "{about} in mehreren Fassungen",
+      "says": "Derselbe Psalm in mehreren Büchern."
+    },
+    "samePlace": {
+      "title": "{about} in mehreren Fassungen",
+      "says": "Dieselben Verse der Heiligen Schrift."
+    },
+    "similar": {
+      "title": "Vielleicht dasselbe: „{about}“",
+      "says": "Viele Wörter sind gleich. Es kann eine andere Übersetzung sein oder ein Satz, der aus dem Gedächtnis zitiert wurde."
+    },
+    "sameBook": {
+      "title": "Dasselbe Buch mehrmals? {about}",
+      "says": "Es kann ein Buch sein, das zweimal aufgeschrieben wurde, oder es sind mehrere Ausgaben."
+    },
+    "piece": {
+      "title": "Eine Stelle ohne klares Recht, sie zu zeigen"
+    },
+    "whole": {
+      "title": "Ein ganzer Text ohne klares Recht, ihn zu zeigen"
+    },
+    "file": {
+      "title": "Eine Datei ohne klares Recht, sie zu zeigen"
+    },
+    "long": {
+      "title": "Ein sehr langes Zitat"
+    },
+    "log": {
+      "title": "Notizen über Importe: {about}",
+      "says": "Jede Notiz enthält den ganzen importierten Text noch einmal."
+    },
+    "names": {
+      "title": "Zeigt den inneren Namen von etwas Privatem: {about}",
+      "says": "Der private Eintrag selbst bleibt zu. Nur sein Kurzname ist zu sehen."
+    },
+    "points": {
+      "title": "Führt zu etwas Privatem: {about}",
+      "says": "Besucher kommen dort nicht weiter."
+    },
+    "psalmShift": {
+      "title": "Steht bei {about}, das Zitat sagt {said}",
+      "says": "Die Wörter wurden in dieser Bibel gefunden. Öffne das Zitat und berichtige die Stelle von Hand."
+    },
+    "psalmLook": {
+      "title": {
+        "one": "{count} Psalmzitat zum Nachsehen",
+        "other": "{count} Psalmzitate zum Nachsehen"
+      },
+      "says": "Der Text dieser Bibel ist nicht hier, oder die Wörter wurden darin nicht gefunden. Welche Nummer stimmt, sagt also nur das Buch."
+    },
+    "sermonSame": {
+      "title": "„{about}“: eine Kopie mit denselben Wörtern"
+    },
+    "sermonChanged": {
+      "title": "„{about}“: Kopie und dein Text unterscheiden sich",
+      "says": "Vielleicht hast du weitergeschrieben, oder beim Veröffentlichen blieb etwas Ungeprüftes weg."
+    },
+    "sermonAlone": {
+      "title": "„{about}“: das Original ist nicht hier",
+      "says": "Es wurde gelöscht oder liegt, wo du keinen Zugang hast. Dann ist die Kopie alles, was es gibt: behalten."
+    },
+    "noYears": {
+      "title": {
+        "one": "{count} Person ohne Lebensjahre",
+        "other": "{count} Personen ohne Lebensjahre"
+      },
+      "says": "Ohne sie lässt sich nicht sagen, ob eine Quelle frei ist. Quellen, bei denen nur eine Person fehlt: {won}. Die Zahl neben dem Namen sagt, wie viele Quellen warten."
+    },
+    "noPages": {
+      "title": {
+        "one": "{count} Text ohne Seitenzahlen",
+        "other": "{count} Texte ohne Seitenzahlen"
+      },
+      "says": "Mit ihnen könnte ein Zitat seine Seite nennen und dorthin führen. Zitate aus diesen Texten: {won}."
+    },
+    "noLanguage": {
+      "title": {
+        "one": "{count} Quelle ohne Sprache",
+        "other": "{count} Quellen ohne Sprache"
+      },
+      "says": "Mit ihr lassen sich die Fassungen eines Textes nach Sprache ordnen. Zitate aus diesen Quellen: {won}."
+    },
+    "noCopy": {
+      "title": {
+        "one": "{count} Quelle, bei der offen ist, ob Druck, E-Book oder Webseite",
+        "other": "{count} Quellen, bei denen offen ist, ob Druck, E-Book oder Webseite"
+      },
+      "says": "Eine Fußnote sieht für jedes davon anders aus. Zitate aus diesen Quellen: {won}."
+    },
+    "testWord": {
+      "title": "Der Name sieht nach einem Versuch aus"
+    },
+    "keys": {
+      "title": "Der Name sieht nach zufälligen Tasten aus"
+    },
+    "empty": {
+      "title": "Es steht nichts darin"
+    },
+    "songs": {
+      "title": "Lieder: {count}",
+      "says": "Sie bleiben Lieder, mit ihren Strophen. Eine Fassung darf auf ein Lied zeigen, das Lied wird dafür nicht geändert."
+    },
+    "songbooks": {
+      "title": "Liederhefte: {count}",
+      "says": "Sie zeigen nur auf Lieder. Das ist schon der richtige Weg."
+    },
+    "sermonDays": {
+      "title": "Tage, an denen eine Predigt gehalten wurde: {count}",
+      "says": "Tag, Ort und Aufnahme gehören zu diesem Tag und nicht zum Text."
+    },
+    "breviary": {
+      "title": "Texte der Liturgie: {count}",
+      "says": "Sie folgen Wort für Wort ihrer Ausgabe. Eine Fassung zeigt nur auf sie."
+    },
+    "ids": {
+      "title": "Kennungen und Adressen aller Einträge: {count}",
+      "says": "Links, Fußnoten und Seiten hängen daran."
+    },
+    "answers": {
+      "title": "Was Lernende geantwortet haben",
+      "says": "Diese Seite liest das nicht einmal."
+    }
+  },
+  "part": {
+    "does": "Was es tut",
+    "costs": "Was es kostet",
+    "risks": "Was schiefgehen kann",
+    "back": "Der Weg zurück"
+  },
+  "ways": "Was man tun könnte",
+  "members": "Welche",
+  "way": {
+    "joinWords": {
+      "name": "Eine Fassung daraus machen, die an mehreren Orten steht",
+      "does": "Die Wörter gibt es einmal. Daneben steht jedes Buch und jedes Zitat, in dem sie vorkommen.",
+      "costs": {
+        "one": "{count} neuer kleiner Eintrag. Die alten bleiben.",
+        "other": "{count} neue kleine Einträge. Die alten bleiben."
+      },
+      "risks": "Ein kleiner Unterschied, auf den es ankommt, könnte übersehen werden. Vorher vergleichen.",
+      "back": "Die neuen kleinen Einträge löschen. Dann ist alles wie vorher."
+    },
+    "joinText": {
+      "name": "Als Fassungen eines Textes verbinden",
+      "does": "Ein kleiner Eintrag nennt den Text. Jede Fassung zeigt auf ihre eigenen Wörter. Nichts wird kopiert.",
+      "costs": {
+        "one": "{count} neuer kleiner Eintrag. Die alten bleiben.",
+        "other": "{count} neue kleine Einträge. Die alten bleiben."
+      },
+      "risks": "Zwei verschiedene Texte könnten für einen gehalten werden.",
+      "back": "Die neuen kleinen Einträge löschen. Dann ist alles wie vorher."
+    },
+    "joinBook": {
+      "name": "Ausgaben verbinden oder Doppeltes zusammenführen",
+      "does": "Ausgaben nennen das Buch, zu dem sie gehören. Nur wirklich Doppeltes wird zusammengeführt, auf der Seite des Buches.",
+      "costs": {
+        "one": "Eine Zeile in {count} Eintrag.",
+        "other": "Je eine Zeile in {count} Einträgen."
+      },
+      "risks": "Sind die Seitenzahlen verschieden, sind es zwei Ausgaben. Zusammengeführt würden ihre Zitate falsche Seiten nennen.",
+      "back": "Verbunden: die Zeile wieder leeren. Zusammengeführt: nur von Hand."
+    },
+    "sayFree": {
+      "name": "Herausfinden, ob es frei ist, und es aufschreiben",
+      "does": "Auf der Seite „Rechte“ notierst du, warum es gezeigt werden darf. Sonst ändert sich nichts.",
+      "costs": "Ein Blick ins Buch und ein kleiner Eintrag.",
+      "risks": "Nach einem Irrtum bleibt etwas offen, das nicht offen sein sollte.",
+      "back": "Die Seite „Rechte“ zeigt, was notiert wurde, und kann es zurücknehmen."
+    },
+    "quote": {
+      "name": "Ein kurzes Zitat zeigen und den Rest beschreiben",
+      "does": "Andere sehen wenige Wörter mit ihrer Quelle und das, was du dazu sagst. Der Text selbst zieht in eine private Bibliothek.",
+      "costs": "Ein Zitat, eine Beschreibung in eigenen Worten, ein Umzug.",
+      "risks": "Ein Zitat braucht einen Grund: Du musst etwas dazu sagen.",
+      "back": "Den Text zurückholen. Was offen war, kann schon kopiert sein."
+    },
+    "private": {
+      "name": "Privat machen und einen Hinweis stehen lassen",
+      "does": "Es zieht in eine private Bibliothek. In der offenen bleibt nur der Name der Quelle.",
+      "costs": "Ein Umzug, ein kurzer Eintrag für den Hinweis.",
+      "risks": "Wer es dort gelesen hat, kann das nicht mehr. Vorher nachsehen, wo es gebraucht wird.",
+      "back": "Zurückholen. Die Kennung bleibt dieselbe, Links funktionieren weiter."
+    },
+    "permission": {
+      "name": "Um Erlaubnis bitten",
+      "does": "Du schreibst dem Verlag oder dem Autor. Die Seite „Rechte“ behält die Antwort und den Tag, an dem sie endet.",
+      "costs": "Ein Brief, Geduld, vielleicht Geld.",
+      "risks": "Bis eine Antwort da ist, sollte es nicht offen sein.",
+      "back": "Endet die Erlaubnis, gilt es wieder als geschlossen."
+    },
+    "shorten": {
+      "name": "Das Zitat kürzen",
+      "does": "Nur die Wörter bleiben, über die du wirklich sprichst.",
+      "costs": "Ein Eintrag wird von Hand geändert.",
+      "risks": "Gekürzt kann ein Satz etwas anderes sagen.",
+      "back": "Ein Eintrag behält seine früheren Stände."
+    },
+    "putAway": {
+      "name": "Die Notizen aus der offenen Bibliothek nehmen",
+      "does": "Die importierten Texte selbst bleiben, wo sie sind.",
+      "costs": "Es entsteht nichts Neues.",
+      "risks": "Später kann niemand nachsehen, was ein alter Import gebracht hat.",
+      "back": "Vorher eine Kopie (JSON) herausnehmen. Danach gibt es keine mehr."
+    },
+    "rewrite": {
+      "name": "Anders schreiben",
+      "does": "Statt des inneren Namens oder des Links stehen dort Wörter, die jeder versteht.",
+      "costs": "Ein Eintrag wird von Hand geändert.",
+      "risks": "Du verlierst einen Link, den du vielleicht selbst benutzt.",
+      "back": "Ein Eintrag behält seine früheren Stände."
+    },
+    "describe": {
+      "name": "Die Quelle offen beschreiben",
+      "does": "Der offene Eintrag führt zu einer öffentlichen Beschreibung: wer, was, wann, wo man es findet.",
+      "costs": "Ein neuer öffentlicher Eintrag und ein geänderter Link.",
+      "risks": "Die Beschreibung darf die privaten Wörter nicht enthalten.",
+      "back": "Den alten Link wieder setzen und die Beschreibung löschen."
+    },
+    "published": {
+      "name": "Sagen, von welcher Predigt es eine Fassung ist",
+      "does": "Die Kopie bekommt einen Hinweis auf ihre Predigt. Ihre Wörter und ihre Adresse bleiben.",
+      "costs": {
+        "one": "Eine Zeile in {count} Eintrag.",
+        "other": "Je eine Zeile in {count} Einträgen."
+      },
+      "risks": "Besucher dürfen den Hinweis nicht sehen: Er würde ihnen die Kennung eines privaten Textes zeigen.",
+      "back": "Die Zeile wieder leeren."
+    },
+    "rightPsalm": {
+      "name": "Die Nummer im Zitat berichtigen",
+      "does": "Das Zitat, seine Fußnote und sein Link führen wieder zum richtigen Psalm.",
+      "costs": {
+        "one": "Eine Zeile in {count} Zitat.",
+        "other": "Je eine Zeile in {count} Zitaten."
+      },
+      "risks": "Eine Nummer, die schon stimmt, würde falsch. Schau vorher in die Bibel.",
+      "back": "Die alte Nummer wieder hinschreiben."
+    },
+    "addYears": {
+      "name": "Die Lebensjahre aufschreiben",
+      "does": "Danach kann die Seite „Rechte“ von selbst etwas vorschlagen.",
+      "costs": {
+        "one": "Eine Zeile in {count} Eintrag.",
+        "other": "Je eine Zeile in {count} Einträgen."
+      },
+      "risks": "Zwei Menschen mit demselben Namen sind leicht verwechselt.",
+      "back": "Die Zeile wieder leeren."
+    },
+    "addPages": {
+      "name": "Den Text noch einmal importieren, mit Seitenzahlen",
+      "does": "Dieselben Wörter, und nun ist bekannt, wo jede Seite beginnt.",
+      "costs": "Die meiste Arbeit von allen: Jedes Buch muss einmal durchgegangen werden.",
+      "risks": "Ändern sich dabei Wörter, wird eine markierte Stelle vielleicht nicht mehr gefunden.",
+      "back": "Den Text vorher als JSON herausnehmen, dann lässt er sich zurücklegen."
+    },
+    "addLanguage": {
+      "name": "Die Sprache aufschreiben",
+      "does": "Eine Zeile im Eintrag der Quelle.",
+      "costs": {
+        "one": "Eine Zeile in {count} Eintrag.",
+        "other": "Je eine Zeile in {count} Einträgen."
+      },
+      "risks": "Kaum etwas.",
+      "back": "Die Zeile wieder leeren."
+    },
+    "addCopy": {
+      "name": "Aufschreiben, ob Druck, E-Book oder Webseite",
+      "does": "Eine Zeile im Eintrag der Quelle.",
+      "costs": {
+        "one": "Eine Zeile in {count} Eintrag.",
+        "other": "Je eine Zeile in {count} Einträgen."
+      },
+      "risks": "Fußnoten in deinen Texten können danach etwas anders aussehen.",
+      "back": "Die Zeile wieder leeren."
+    },
+    "removeTest": {
+      "name": "Löschen",
+      "does": "Du öffnest den Eintrag, siehst ihn dir an und löschst ihn dort.",
+      "costs": "Ein Eintrag weniger.",
+      "risks": "Er kann ernst gemeint sein. Was auf ihn zeigt, führt dann ins Leere.",
+      "back": "Vorher eine Kopie (JSON) herausnehmen. Danach gibt es keine mehr."
+    }
+  }
+}

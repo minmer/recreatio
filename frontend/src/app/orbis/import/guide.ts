@@ -5,10 +5,11 @@
 
 import { tFor } from '../../core/i18n';
 import { pretty } from '../../core/jsonTree';
-import { exampleAddition, exampleRegion, exampleTower, exampleWorld } from './example';
-import { ERRORS, WARNINGS } from './findings';
+import { exampleAddition, exampleFilters, exampleRegion, exampleTower, exampleWorld } from './example';
+import { ERRORS, INFOS, WARNINGS } from './findings';
 
 const block = (doc: unknown): string => `\`\`\`json\n${pretty(doc)}\n\`\`\``;
+const told = (): string => { const t = tFor('en'); return INFOS.map((code) => `- ${t(`orbisImport.info.${code}`)}`).join('\n'); };
 const listed = (codes: readonly string[]): string => {
   const t = tFor('en');
   return codes.map((code) => `- \`${code}\`: ${t(`orbisImport.finding.${code}.says`)} ${t(`orbisImport.finding.${code}.do`)}`).join('\n');
@@ -16,4 +17,5 @@ const listed = (codes: readonly string[]): string => {
 
 export const orbisGuide = (text: string): string => text
   .replace('<!--orbis-world-->', () => block(exampleWorld())).replace('<!--orbis-region-->', () => block(exampleRegion())).replace('<!--orbis-tower-->', () => block(exampleTower()))
+  .replace('<!--orbis-filters-->', () => block(exampleFilters())).replace('<!--orbis-infos-->', told)
   .replace('<!--orbis-addition-->', () => block(exampleAddition())).replace('<!--orbis-errors-->', () => listed(ERRORS)).replace('<!--orbis-warnings-->', () => listed(WARNINGS));

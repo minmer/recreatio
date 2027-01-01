@@ -17,6 +17,7 @@ import { openedLibraryNames, openedLibraryRow, openedLibraryWrites } from '../..
 import type { LibraryStore } from '../../libraryStore';
 import { LITURGY_FORMAT, LITURGY_VERSION } from '../liturgyJson';
 import { KIND, LIVE_DEVICES, type OfType } from '../schema';
+import { rightsRefusal } from '../../rights/refusal';
 import type { From } from './source';
 import type { SheetRef } from './sheets';
 import { TOGETHER } from './together';
@@ -33,7 +34,7 @@ export function editionIn(store: LibraryStore | undefined, edition: string): { e
   return row === undefined ? null : { entryId: row.id, edition: row.data as unknown as OfType<'text_edition'> };
 }
 export const grantLive = (libraryId: string, entryId: string, devices: number | null): Promise<unknown> =>
-  call(`/workspace/library/${encodeURIComponent(libraryId)}/entry/${encodeURIComponent(entryId)}/live`, { method: 'PUT', body: JSON.stringify({ devices }) });
+  call(`/workspace/library/${encodeURIComponent(libraryId)}/entry/${encodeURIComponent(entryId)}/live`, { method: 'PUT', body: JSON.stringify({ devices }) }).catch((e: unknown): never => { throw rightsRefusal(e); });
 export async function liveIn(libraryId: string): Promise<ReadonlyMap<string, number>> {
   const { live } = await call<{ live: readonly { entryId: string; devices: number }[] }>(`/workspace/library/${encodeURIComponent(libraryId)}/live`);
   return new Map(live.map((x) => [x.entryId.toLowerCase(), x.devices]));

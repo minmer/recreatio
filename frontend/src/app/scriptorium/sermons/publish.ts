@@ -18,6 +18,7 @@
 import { ids, isSource, itemsOf, markupsOf, PUBLICATION_KIND, refTarget, storedMarkup, str, tagsOf, WITHHELD, type EntryData, type LibEntry } from '../../library/libraryKinds';
 import { markupRefs } from '../../library/libraryMarkup';
 import { mediaOf } from '../../library/music';
+import { copyKind } from '../../library/cite/copy';
 import type { WorkModel, WorkNode } from '../work/workModel';
 import { ITEM_LISTS, uncheckedCount, uncheckedOf } from './proposals';
 import { hasRecording, isSermon, placesOf, seqOf, sermonOf, structuresOf, type DayOf, type Sermon, type SermonLook } from './sermonModel';
@@ -128,10 +129,12 @@ export function citesOf(entries: readonly LibEntry[], look: SermonLook): Piece[]
   const out = new Map<string, Piece>();
   const add = (entry: LibEntry | undefined): void => {
     if (entry === undefined || !isSource(entry) || out.has(entry.id)) return;
-    const keys = entry.kind === 'person' ? PERSON_REF : entry.kind === 'quote' ? ['work', 'locator'] : [...WORK_REF, ...(str(entry.data, 'workType') === 'web' ? ['url', 'accessed'] : [])];
-    const data = { ...pick(entry.data, keys), [WITHHELD]: 'yes' };
+    /* the kind of copy may be said at a text nobody else reads; the footnote needs it */
+    const copy = entry.kind === 'work' ? copyKind(entry, look) : undefined;
+    const keys = entry.kind === 'person' ? PERSON_REF : entry.kind === 'quote' ? ['work', 'locator', 'ownTranslation', 'after', 'afterLocator'] : [...WORK_REF, ...(str(entry.data, 'workType') === 'web' || copy === 'web' ? ['url', 'accessed'] : [])];
+    const data = { ...pick(entry.data, keys), ...(copy === undefined ? {} : { copy }), [WITHHELD]: 'yes' };
     out.set(entry.id, { id: entry.id, kind: entry.kind, data });
-    for (const key of ['work', 'authors', 'composers', 'lyricists', 'arrangers', 'editors', 'translators', 'performers', 'piece', 'album', 'container']) for (const id of ids(data, key)) add(look.get(id));
+    for (const key of ['work', 'after', 'authors', 'composers', 'lyricists', 'arrangers', 'editors', 'translators', 'performers', 'piece', 'album', 'container']) for (const id of ids(data, key)) add(look.get(id));
   };
   for (const entry of entries) {
     for (const text of markupsOf(entry)) for (const ref of markupRefs(text)) add(refTarget(look, ref.key));

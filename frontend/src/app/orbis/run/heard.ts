@@ -11,6 +11,8 @@ export class Heard {
   /** Ids of answers and wins. */
   readonly ids = new Set<string>();
   readonly wins = new Map<TowerId, Win[]>();
+  /** Wins over a part of a tower (`Win.of`). */
+  readonly parts = new Map<TowerId, Win[]>();
   /** The time of the last answer: no new one lies before it. */
   last = 0;
   private readonly said = new Map<QuestionId, { readonly answers: Answer[]; sign: number }>();
@@ -29,9 +31,10 @@ export class Heard {
     this.last = Math.max(this.last, Math.min(a.at, now));
   }
   win(id: string, w: Win): void {
+    const wins = w.of === undefined ? this.wins : this.parts;
     this.ids.add(id);
-    const list = this.wins.get(w.tower);
-    if (list === undefined) this.wins.set(w.tower, [w]); else list.push(w);
+    const list = wins.get(w.tower);
+    if (list === undefined) wins.set(w.tower, [w]); else list.push(w);
     this.winSign ^= bits(id);
     this.winCount += 1;
   }

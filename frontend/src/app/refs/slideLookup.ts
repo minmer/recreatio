@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { useTrial } from '../core/trials';
 import type { SlideLookup } from '../orbis/ui/SlideFace';
 import type { Words } from '../orbis/content/content';
 import { refsInWords } from './names';
@@ -22,9 +23,11 @@ export async function openWords(words: readonly Words[], options: OpenReferenceO
   return out;
 }
 
-export const lookupFrom = (opened: Opened, openTerm?: (reference: OpenedReference) => void): SlideLookup => ({
+/** `quotes`: the line under a quotation opens too. */
+export const lookupFrom = (opened: Opened, openTerm?: (reference: OpenedReference) => void, quotes = false): SlideLookup => ({
   term: (ref) => { const r = opened.get(keyOf(ref, '')); return r === undefined ? undefined : { title: r.title }; },
   ...(openTerm === undefined ? {} : { openTerm: (ref: string) => { const r = opened.get(keyOf(ref, '')); if (r !== undefined) openTerm(r); } }),
+  ...(openTerm === undefined || !quotes ? {} : { openQuote: (ref: string, place: string) => { const r = opened.get(keyOf(ref, place)); if (r !== undefined) openTerm(r); } }),
   quote: (ref, place) => { const r = opened.get(keyOf(ref, place)); return r === undefined ? undefined : { origin: r.origin || r.title, ...(r.text === '' ? {} : { text: r.text }) }; }
 });
 
@@ -34,7 +37,7 @@ const NOTHING: Opened = new Map();
 
 /** For the slides on screen (or of a whole tower): the lookup of each layer. `openTerm`: what a tap on a word does with the entry. */
 export function useSlideLookups(slides: readonly InLayer[], layers: readonly ShelfLayer[], language: string, openTerm?: (reference: OpenedReference) => void): (layer: string) => SlideLookup {
-  const [opened, setOpened] = useState<ReadonlyMap<string, Opened>>(new Map());
+  const [opened, setOpened] = useState<ReadonlyMap<string, Opened>>(new Map()), quotes = useTrial('sources');
   const what = JSON.stringify([language, [...new Set(slides.map((s) => s.layer))].map((layer) => [layer, shelvesIn(layers, layer), slides.filter((s) => s.layer === layer).map((s) => s.text)])]);
   useEffect(() => {
     let live = true;
@@ -46,6 +49,6 @@ export function useSlideLookups(slides: readonly InLayer[], layers: readonly She
   }, [what]);
   return useMemo(() => {
     const made = new Map<string, SlideLookup>();
-    return (layer) => { const had = made.get(layer) ?? lookupFrom(opened.get(layer) ?? NOTHING, openTerm); made.set(layer, had); return had; };
-  }, [opened, openTerm]);
+    return (layer) => { const had = made.get(layer) ?? lookupFrom(opened.get(layer) ?? NOTHING, openTerm, quotes); made.set(layer, had); return had; };
+  }, [opened, openTerm, quotes]);
 }

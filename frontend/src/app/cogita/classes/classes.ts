@@ -512,7 +512,9 @@ async function joinLink(ring: Me['ring'], holder: SealedRole, areaId: string, li
     label: t('cogitaClass.linkLabel', { name: title }).slice(0, 120),
     roles: [{ roleId: studentsRoleId, lead: false }],
     ...termsBody(terms),
-    aim: classAim(areaId, libraryId)
+    aim: classAim(areaId, libraryId),
+    /* 0171 (DECISIONS.md R34) — every new code of a class is only for learning; those that exist stay as they are. */
+    learnOnly: true
   });
   await saveImportKeys(areaId, codeKeys(link.invitationId, studentsRoleId));
   return link;
@@ -534,20 +536,23 @@ interface ClassJoinLink {
    * Konsole keinen QR-Code mehr, sondern sagt es und bietet „Nowy kod QR" (vorher stand der tote Code weiter zum Zeigen da).
    */
   readonly state: 'active' | 'expired' | 'revoked' | 'used';
+  /** 0171 — `learning`: whoever comes with it without an account only learns. `old`: they can do more. `null`: the service does not tell them apart. */
+  readonly kind: 'learning' | 'old' | null;
 }
 
 /** Der Link zum Beitreten, wie ihn die Lehrerin zeigt — mit der Zahl derer, die beigetreten sind. */
 export async function classJoinLink(me: Me, klass: ClassOf): Promise<ClassJoinLink | null> {
   if (klass.joinInvitationId === null) return null;
-  const { invites } = await loadLinks();
+  const { invites, learnOnly } = await loadLinks();
   const row = invites.find((r) => r.invitationId.toLowerCase() === klass.joinInvitationId!.toLowerCase());
   if (row === undefined) return null;
+  const kind = learnOnly !== true ? null : row.learnOnly === true ? 'learning' : 'old';
   const state = linkState(row);
   /* Ein toter Code wird nicht mehr geöffnet — es gibt nichts zu zeigen. */
-  if (state !== 'active') return { row, url: null, state };
+  if (state !== 'active') return { row, url: null, state, kind };
   /* Der Bund dieser Ansicht kann älter sein als der Link (eben angelegt): dann der jetzige. */
   const url = await linkUrlOf(me.ring, row) ?? await ringNow().then((ring) => (ring === null ? null : linkUrlOf(ring, row)), () => null);
-  return { row, url, state };
+  return { row, url, state, kind };
 }
 
 /** Wie viele in einer Klasse sind: Konten, die den Code eingelöst haben (`redeemed`), und Personen ohne Konto (Plätze der Klasse). */

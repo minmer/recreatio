@@ -158,7 +158,7 @@ try {
   const said = store.list.find((e) => e.kind === 'delivery');
   ok(said.data.recordings[0].file?.mime === 'audio/mpeg' && said.data.recordings[0].vtt?.mime === 'text/vtt', 'first import: the recording has its mp3 and its vtt');
   ok(said.data.transcript.startsWith('[0:00]'), 'first import: the delivery has the timed transcript');
-  const card = byKey(store, 'roraty-2024/02/kazanie').data.materials[0];
+  const card = byKey(store, 'roraty-2024-02-kazanie').data.materials[0];
   ok(card.file === undefined && card.package === 'karty/karta-02.png', 'first import: the missing card waits with its package path');
   eq(uploads, 4, 'first import: four files stored');
 
@@ -171,9 +171,9 @@ try {
   eq(byKey(store, 'roraty-2024').data.materials.length, 1, 're-import: the PDF material is not added twice');
   eq(byKey(store, 'roraty-2024').data.picture, before.find((e) => e.key === 'roraty-2024').data.picture, 're-import: the picture stays as stored');
   eq(store.list.find((e) => e.kind === 'delivery').data, before.find((e) => e.kind === 'delivery').data, 're-import: the delivery is unchanged (same files, transcript kept)');
-  const card2 = byKey(store, 'roraty-2024/02/kazanie').data.materials;
+  const card2 = byKey(store, 'roraty-2024-02-kazanie').data.materials;
   ok(card2.length === 1 && card2[0].file?.mime === 'image/png', 're-import: the card is attached to the existing material, not added');
-  eq(second.plan.drafts.map((d) => d.key ?? d.kind), ['roraty-2024/02/kazanie'], 're-import: only the sermon with the new card changes');
+  eq(second.plan.drafts.map((d) => d.key ?? d.kind), ['roraty-2024-02-kazanie'], 're-import: only the sermon with the new card changes');
   eq(store.list.length, 6, 're-import: no entry twice');
   const third = PK.preparePackage(doc, (await PK.openPackage([await zipOf(true)])).files, { look: { get: (id) => store.own(id), byKey: (k) => store.ownByKey(k) } });
   eq([third.report.upload.length, third.report.kept.length, third.report.missing.length], [0, 5, 0], 'a third import: everything is stored, nothing to upload');
@@ -202,6 +202,14 @@ try {
   const badFocus = JSON.parse(JSON.stringify(doc));
   badFocus.entries[0].data.picture.focus = { x: 1.4, y: 0.5 };
   ok((await X.checkImport('scriptorium', badFocus, { packageFiles: [] })).ok === false, 'check_import: a focal point outside 0–1 stops the import');
+
+  /* == A name that is not kept: still found again ================================================================================== */
+  const named = (key) => [{ kind: 'delivery', key, data: {} }, { kind: 'text', key: 'kazanie/adwent', data: {} }, { kind: 'text', key: 'adwent-1', data: {} }, { kind: 'text', id: 'x', key: 'a/b', data: {} }];
+  const given = PK.withIds({ entries: named('adwent-1-2026') }, PK.packageIds('lib', { entries: named('adwent-1-2026') })).entries;
+  ok(given[0].id !== undefined, 'a delivery with a key gets an id (deliveries keep no key, so nothing would find it again)');
+  ok(given[1].id !== undefined, 'a key with "/" is saved differently: the entry gets an id as well');
+  eq([given[2].id, given[3].id], [undefined, 'x'], 'a key that is kept, and an id that is given, stay as they are');
+  eq(PK.withIds({ entries: named('adwent-1-2026') }, PK.packageIds('lib', { entries: named('adwent-1-2026') })).entries.map((e) => e.id), given.map((e) => e.id), '… and the same ids every time');
 
   /* == Accent ===================================================================================================================== */
   const GROUND_LIGHT = PI.rgbOf('#f7f5f1');

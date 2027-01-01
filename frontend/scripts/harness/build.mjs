@@ -43,7 +43,7 @@ export async function buildOverlay(outDir, opts = {}) {
     } }],
     define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
   });
-  const vars = '*{box-sizing:border-box}body{margin:0;padding:0}';
+  const vars = 'body{margin:0;padding:0}';
   const pre = `(function(){var q=new URLSearchParams(location.search);try{localStorage.removeItem("cg-wm-power");var g=q.get("gfx");if(g)localStorage.setItem("cg-wm-graphics",g);else localStorage.removeItem("cg-wm-graphics");}catch(e){}
 window.__wmGlSoftware=true;if(q.get("tier"))window.__m3Tier=q.get("tier");
 if(q.get("fs")==="0"){try{Object.defineProperty(Element.prototype,"requestFullscreen",{value:undefined,configurable:true});}catch(e){}}
@@ -94,7 +94,7 @@ var hold=q.get("hold")==="1",kept=[],wraps=new WeakMap();window.__release=functi
 window.__holdDrawn=function(cb){if(!wraps.has(cb))wraps.set(cb,function(d){if(hold)kept.push(function(){cb(d)});else cb(d)});return wraps.get(cb)};
 window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return Promise.resolve()};})()`;
   const html = join(outDir, 'loading.html');
-  writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>*{box-sizing:border-box}body{margin:0;padding:12px}</style><link rel="stylesheet" href="out/loading.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/loading.js"></script></body></html>`);
+  writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0;padding:12px}</style><link rel="stylesheet" href="out/loading.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/loading.js"></script></body></html>`);
   return html;
 }
 
@@ -127,6 +127,6 @@ export async function buildPage(outDir, name, entry, { alias = [], pre = '', bod
     define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
   });
   const html = join(outDir, `${name}.html`);
-  writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>*{box-sizing:border-box}body{${body}}</style><link rel="stylesheet" href="out/${name}.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/${name}.js"></script></body></html>`);
+  writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{${body}}</style><link rel="stylesheet" href="out/${name}.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/${name}.js"></script></body></html>`);
   return html;
 }

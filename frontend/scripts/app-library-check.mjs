@@ -53,6 +53,8 @@ const entry = join(workspace, 'entry.tsx');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
 export * from '${app}library/libraryKinds';
+export { MemoryStore } from '${app}cogita/memoryBase';
+export { KeyBox } from '${app}library/LibraryEntryBoxes';
 export * from '${app}library/libraryMarkup';
 export * from '${app}library/libraryCite';
 export * from '${app}library/blocks';
@@ -127,8 +129,8 @@ try {
   for (const def of m.LIBRARY_KINDS) {
     for (const field of def.fields) {
       assert.ok(typeof field.says === 'string' && field.says.length > 3, `${def.kind}.${field.key} is described`);
-      /* 2026-12-27 — a field no longer offered (`old`) is read, and is not in the description. */
-      assert.equal(description.includes(`"${field.key}" — ${field.label}`), field.old !== true, `description explains ${def.kind}.${field.key}`);
+      /* 2026-12-27 — a field no longer offered (`old`), or not yet (`quiet`), is read, and is not in the description. */
+      assert.equal(description.includes(`"${field.key}" — ${field.label}`), field.old !== true && field.quiet !== true, `description explains ${def.kind}.${field.key}`);
       if (field.type === 'ref' || field.type === 'refs') assert.ok(field.to?.every((k) => m.LIBRARY_KINDS.some((x) => x.kind === k) || (field.key === 'words' && k === 'lit_text')), `${def.kind}.${field.key} points only at sources (a song also at its words in Liturgia)`);
     }
     for (const key of Object.keys(def.example.data)) assert.ok(def.fields.some((f) => f.key === key), `${def.kind} example uses only fields (${key})`);
@@ -137,7 +139,7 @@ try {
   assert.deepEqual(m.LIBRARY_KINDS.map((k) => k.kind), ['work', 'quote', 'person'], 'the library holds sources only');
   assert.ok(description.includes('[@ratzinger2007, s. 23]') && !description.includes('### "text"') && !description.includes('### "comment"') && !description.includes('### "topic"'), 'the description: how one cites the library, and no other kinds');
   const writingDoc = m.kindsDoc(m.WRITING_KINDS);
-  for (const def of m.WRITING_KINDS) for (const field of def.fields) assert.equal(writingDoc.includes(`"${field.key}" — ${field.label}`), field.old !== true, `the writing kinds are described too (${def.kind}.${field.key})`);
+  for (const def of m.WRITING_KINDS) for (const field of def.fields) assert.equal(writingDoc.includes(`"${field.key}" — ${field.label}`), field.old !== true && field.apart !== true, `the writing kinds are described too (${def.kind}.${field.key})`);
 
   const exampleDoc = { format: m.LIBRARY_FORMAT, version: m.LIBRARY_VERSION, entries: m.LIBRARY_KINDS.map((def) => ({ kind: def.kind, key: def.example.key, data: def.example.data })) };
   const empty = { get: () => undefined, byKey: () => undefined };
@@ -508,7 +510,7 @@ try {
     /* Die Arten und ihre Beispiele: alle zusammen importierbar (Quellen aus der Bibliothek daneben). */
     const told = m.scriptoriumDescription();
     for (const def of m.WRITING_KINDS) {
-      for (const field of def.fields) assert.equal(told.includes(`"${field.key}" — ${field.label}`), field.old !== true, `the Scriptorium description explains ${def.kind}.${field.key}`);
+      for (const field of def.fields) assert.equal(told.includes(`"${field.key}" — ${field.label}`), field.old !== true && field.apart !== true, `the Scriptorium description explains ${def.kind}.${field.key}`);
       assert.ok(told.includes(`### "${def.kind}" — ${def.label}`), `the Scriptorium description lists ${def.kind}`);
     }
     assert.deepEqual(m.WRITING_KINDS.map((k) => k.kind), ['text', 'delivery', 'project', 'texttype', 'node', 'rule', 'unittemplate', 'importlog', 'worktemplate', 'station']);
@@ -557,6 +559,31 @@ try {
     assert.deepEqual(text.data.fragment, { value: BT.id, locator: 'Łk 1,26-38' }, 'a reference with a place: the Bible at Łk 1,26-38');
     assert.equal(text.data.ile, 120, 'a number with a unit is a number');
     assert.ok(text.data.nieznane === undefined && ok2.warnings.some((w) => w.includes('nieznane') && w.includes('nieznane pole')), 'a field the text type does not have is reported');
+    /* 2027-01-01 — a key with signs that cannot stand in [@…]: nearest key, every place of the document goes along, and it is found again */
+    const odd = { format: 'recreatio/scriptorium', version: 1, entries: [
+      { kind: 'text', key: 'kazanie/pasterz', data: { title: 'Pasterz', body: 'Zob. [@kazanie/pasterz/2, s. 3] i [@kazanie/pasterz]. Adres anna@kazanie.example zostaje.' } }, { kind: 'text', key: 'kazanie/pasterz/2', data: { title: 'Drugi' } },
+      { kind: 'delivery', key: 'kazanie/pasterz/dzis', data: { texts: ['@kazanie/pasterz'], date: '2026-03-08' } }
+    ] };
+    const tidy = m.planScriptoriumImport(odd, look([]), ctx), [one, two] = ['kazanie-pasterz', 'kazanie-pasterz-2'].map((k) => tidy.drafts.find((d) => d.key === k)), said = tidy.drafts.find((d) => d.kind === 'delivery');
+    assert.equal(one.data.body, `Zob. [@${two.id}, s. 3] i [@${one.id}]. Adres anna@kazanie.example zostaje.`);
+    assert.deepEqual(said.data.texts, [one.id]);
+    assert.ok(tidy.lines.some((l) => l.includes('kazanie/pasterz → kazanie-pasterz')) && tidy.warnings.length === 0 && tidy.missing === undefined, [...tidy.lines, ...tidy.warnings].join(' | '));
+    const shelfNow = [one, two, { ...said, key: undefined }], again = m.planScriptoriumImport({ ...odd, entries: odd.entries.map((x, i) => (i === 2 ? { ...x, id: said.id } : x)) }, look(shelfNow), ctx);
+    assert.deepEqual([again.created, again.updated, again.unchanged], [0, 0, 3], 'the same file once more changes nothing, also where the kind has no key of its own');
+    const older = m.planScriptoriumImport({ ...odd, entries: odd.entries.slice(0, 2) }, look([{ ...one, key: 'kazaniepasterz' }, { ...two, key: 'kazaniepasterz2' }]), ctx);
+    assert.deepEqual([older.created, older.updated, older.unchanged], [0, 0, 2], 'what older imports saved without the signs is found and keeps its key');
+    const box = m.renderToStaticMarkup(m.createElement(m.KeyBox, { store: { keyTaken: () => false, keyTakenElsewhere: () => undefined }, id: one.id, value: 'kazanie/pasterz', readOnly: false, onChange: async () => null }));
+    assert.ok(box.includes('value="kazanie/pasterz"') && box.includes('Jeszcze nie zapisano') && box.includes('data-key-instead') && box.includes('Użyć „kazanie-pasterz”'), 'while typing: what was typed stays, it says that it is not saved, and offers the nearest key');
+    ok('keys: one that cannot stand in a text becomes the nearest one and says so; nothing in the document loses it; a second import changes nothing');
+    /* 2027-01-01 — a delivery has no key: in a text it is called by its sermon and its day; stored is the id */
+    const desk = new m.MemoryStore('00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a002'), D = (n) => `00000000-0000-4000-8000-00000000b00${n}`;
+    await desk.saveAll([{ id: D(1), kind: 'text', key: 'pasterz', data: { title: 'Pasterz' } }, { id: D(2), kind: 'delivery', data: { texts: [D(1)], date: '2026-03-08' } }, { id: D(3), kind: 'delivery', data: { texts: [D(1)], date: '2026-03-15' } },
+      { id: D(4), kind: 'delivery', data: { texts: [D(1)], date: '2026-03-15' } }, { id: D(5), kind: 'text', key: 'artykul', data: { title: 'A', body: `Jak mówiłem [@${D(2)}, 0:26], [@${D(3)}] i [@pasterz:2030-01-01].` } }]);
+    const shownNow = m.shownMarkup('text', desk.own(D(5)).data, desk);
+    assert.equal(shownNow.body, `Jak mówiłem [@pasterz:2026-03-08, 0:26], [@${D(3)}] i [@pasterz:2030-01-01].`, 'one on that day has a name, two on one day keep their ids');
+    assert.equal(m.storedMarkup('text', shownNow, desk).body, desk.own(D(5)).data.body, 'the name leads back to the id, old references stay');
+    assert.equal(m.refTarget(desk, 'pasterz:2026-03-08').id, D(2)); assert.ok(desk.ownBacklinks(D(2)).some((x) => x.id === D(5)));
+    ok('a delivery in a text: a short name of sermon and day instead of its id, and back');
     ok('text types: fields by the name of a kind in Nauka, core keys and unoffered types refused; a text of the type: values by the name of an entry, places, numbers, unknowns reported; sources refused');
 
     /* Gezeichnet: der Text mit den Feldern seines Rodzaju; was der Leser nicht lesen kann, fehlt. */
@@ -852,7 +879,7 @@ try {
     const description = m.quotesDescription(book);
     for (const field of m.kindOf('quote').fields) {
       if (field.key === 'work') assert.ok(!description.includes(`"work" — `), 'the book is not a field of a quote here');
-      else assert.ok(description.includes(`"${field.key}" — `), `quotes description explains ${field.key}`);
+      else if (field.quiet === true) assert.ok(!description.includes(`"${field.key}" — `), 'a field not yet offered'); else assert.ok(description.includes(`"${field.key}" — `), `quotes description explains ${field.key}`);
     }
     assert.ok(!description.includes('"photo" — ') && !description.includes('"topics" — ') && !description.includes('"comment" — '), 'no photo, topics or comment fields');
     for (const extra of ['page', 'uncertain', 'id', 'check']) assert.ok(description.includes(`"${extra}" — `), `quotes description explains ${extra}`);

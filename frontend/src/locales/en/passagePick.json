@@ -1,0 +1,22 @@
+{
+  "title": "Find a passage",
+  "button": "Passage",
+  "search": "A book, a quotation, a psalm, a song, a text of yours",
+  "nothing": "Nothing found.",
+  "other": "Another one",
+  "place": "Place",
+  "noText": "The words of this place are not here. The place itself can be taken.",
+  "noWords": "Its words cannot be read here.",
+  "all": "All of it. Mark words to take only some.",
+  "behind": "The place is written behind your marked words: {words}",
+  "open": "“",
+  "close": "”",
+  "take": "Take it",
+  "inNoBook": "This stands in no book that could be named here.",
+  "way": {
+    "words": "The words with their place",
+    "block": "As a quotation of its own",
+    "place": "Only the place, as a footnote",
+    "embed": "The quotation as it is kept"
+  }
+}

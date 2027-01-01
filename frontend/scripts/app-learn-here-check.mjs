@@ -174,7 +174,7 @@ export const learnerOf = (_me: unknown, id: string) => o().learnerOf(id);\n`);
   const pre = `(function(){var q=new URLSearchParams(location.search);try{localStorage.clear();sessionStorage.clear();var g=q.get("gfx");if(g)localStorage.setItem("cg-wm-graphics",g);localStorage.setItem("cg-wm-invite","0");}catch(e){}
 window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return Promise.resolve()};})()`;
   const html = join(outDir, 'learn.html');
-  await writeFile(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>*{box-sizing:border-box}body{margin:0;padding:0}.wk-main{padding:16px}</style><link rel="stylesheet" href="out/learn.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/learn.js"></script></body></html>`);
+  await writeFile(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0;padding:0}.wk-main{padding:16px}</style><link rel="stylesheet" href="out/learn.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/learn.js"></script></body></html>`);
   return html;
 }
 

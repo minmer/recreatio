@@ -170,6 +170,9 @@ try {
   const hash = (doc) => createHash('sha256').update([...shapeOf(doc)].sort().join('\n')).digest('hex').slice(0, 16);
   const shape = { books: hash(m.snapshotDoc(parts, 'L', 'now')), writing: hash(m.snapshotDoc(parts, 'S', 'now')) };
   const writing = m.snapshotDoc(parts, 'S', 'now');
+  /* 2026-12-31 — the pictures of a source text stay out of what an AI is given: neither their entry nor a file name. */
+  const drawn = { ...parts[0], store: store('L', [work, { id: U(90), kind: 'figures', data: { text: U(91), items: [{ id: 'i1', part: 'p', n: 1, mark: '', name: 'secret-drawing.png', file: { file: 'F1', type: 'image' } }] } }]) };
+  eq(JSON.stringify(m.snapshotDoc([drawn, ...parts.slice(1)], 'L', 'now')), JSON.stringify(m.snapshotDoc(parts, 'L', 'now')), 'pictures of a text: the snapshot is the same with and without them');
   ok(Array.isArray(writing.works) && writing.works.length === 2, 'the Scriptorium snapshot carries the work (nodes, stages, notes)');
   eq([writing.sermons.sermons.length, writing.sermons.structures.length, writing.sermons.published.length, writing.entries.some((e) => e.kind === 'publication')], [1, 1, 1, false], 'the Scriptorium snapshot carries the sermons (get_sermons); a public edition is not an entry to propose on');
   /* == 5. The whole archive (2026-12-23): writings, projects, stations, blocks (get_writings, get_block_usage) ============== */

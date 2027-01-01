@@ -135,6 +135,14 @@ public static partial class Area
             return;
         }
 
+        /* 0172 — nor does a group whose library keeps rights, while there are whole texts or files in it that not everybody may have. */
+        var wasPublic = await Profiles.PublicAreaAsync(connection, id, ctx.RequestAborted);
+        if (level != "none" && !wasPublic && await Library.NotForEverybodyAsync(connection, id, ctx.RequestAborted) is var closed && closed > 0)
+        {
+            await Library.FailOpeningAsync(ctx, closed);
+            return;
+        }
+
         /*
          * 0129 — WAS ÖFFENTLICH IST, BRAUCHT JEMANDEN, DER DAFÜR GERADESTEHT: ein jawny Bereich
          * zeigt jedem seine Formulare, Termine und Bibliotheken. Zurück auf „nur mit Zugang" geht immer.
@@ -179,6 +187,14 @@ public static partial class Area
                 set.Parameters.AddWithValue("@level", level);
                 set.Parameters.AddWithValue("@id", id);
                 await set.ExecuteNonQueryAsync(ctx.RequestAborted);
+            }
+
+            /* 0172 — and once more, now that the group is held: a text or a file may have arrived since the question above. */
+            if (level != "none" && !wasPublic && await Library.NotForEverybodyAsync(connection, id, ctx.RequestAborted, tx: tx) is var late && late > 0)
+            {
+                await tx.RollbackAsync(ctx.RequestAborted);
+                await Library.FailOpeningAsync(ctx, late);
+                return;
             }
 
             await using (var epoch = new SqlCommand("""

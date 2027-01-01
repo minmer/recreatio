@@ -144,7 +144,8 @@ async function inShelf(shelf: Shelf, one: Collection, asked: Asked, pause: () =>
     if (Date.now() - since > SLICE_MS) { await pause(); since = Date.now(); }
     if (own || asked.ids.has(low(e.id))) continue;
     if (asked.whole.size > 0) for (const [library, field] of collectionsIn(e)) if (asked.whole.has(low(library))) out.push(at(e, 'source', library, '', field));
-    if (SKIP_KINDS.has(e.kind)) continue;
+    /* the note about an import names what it brought; nothing breaks in it */
+    if (SKIP_KINDS.has(e.kind) || e.kind === 'importlog') continue;
     const seen = new Set<string>();
     for (const r of refsOf(e, resolve, cross)) {
       /* An id may be one the target had before it was joined with another entry. */
@@ -310,6 +311,11 @@ export async function lookFor(given: readonly string[] | Targets, readers: Reade
           });
         }
       }
+      /* a tower made in the app or by an import has its title in the index of the world, not in its pack: read only where something was found */
+      if (found.some((f) => f.part === 'orbis' && f.library === layer.id && f.title === '')) {
+        const known = titlesInIndex(here.layer), titles = known.size > 0 ? known : titlesInIndex((await readers.layer(c, true)).layer);
+        found.forEach((f, i) => { if (f.part === 'orbis' && f.library === layer.id && f.title === '') found[i] = { ...f, title: titles.get(f.id) ?? '' }; });
+      }
       over(c);
     } catch (e) { over(c, whyOf(e)); }
   }
@@ -318,6 +324,11 @@ export async function lookFor(given: readonly string[] | Targets, readers: Reade
     try {
       const built = await buildsOn([...layers.values()], { regions: targets.regions, towers: targets.towers, groups: targets.groups }, load);
       const titles = await titlesOf(built, open);
+      for (const c of orbis) {
+        const here = open.get(low(c.library));
+        if (here === undefined || titlesInIndex(here.layer).size > 0 || !built.some((b) => low(b.layer) === low(c.library) && b.kind !== 'region' && !titles.has(towerOf(b.at)))) continue;
+        for (const [tower, title] of titlesInIndex((await readers.layer(c, true)).layer)) if (!titles.has(tower)) titles.set(tower, title);
+      }
       for (const b of built) {
         const { layer } = open.get(low(b.layer))!;
         orbisFound(layer, b.kind, b.at, titles.get(b.at) ?? titles.get(towerOf(b.at)) ?? '', b.target, '', open.get(low(b.layer))!.href(b.kind === 'region' ? 'region' : 'tower', b.kind === 'region' ? b.at : towerOf(b.at)));
@@ -330,6 +341,8 @@ export async function lookFor(given: readonly string[] | Targets, readers: Reade
   return tell([], !stopped());
 }
 
+const titlesInIndex = ({ skeleton, world }: OpenLayer): Map<string, string> => new Map(Object.values(skeleton).flat().map((r) => [r.id, wordsIn(r.title, world.language) || r.name]));
+
 /** The titles of the towers and regions `buildsOn` names: they stand in the packs and region entries it has just read. */
 async function titlesOf(built: readonly Building[], open: ReadonlyMap<string, LayerShelf>): Promise<Map<string, string>> {
   const out = new Map<string, string>();
@@ -339,6 +352,7 @@ async function titlesOf(built: readonly Building[], open: ReadonlyMap<string, La
     const { language } = one.layer.world;
     if (!wanted.has(`${id}|${here}`)) continue;
     const towers = new Set(built.filter((b) => b.kind !== 'region').map((b) => towerOf(b.at)));
+    for (const [tower, title] of titlesInIndex(one.layer)) if (towers.has(tower) && title !== '') out.set(tower, title);
     if (entry.own !== undefined && built.some((b) => b.kind === 'region' && b.at === here)) out.set(here, wordsIn(entry.own.title, language) || entry.own.name);
     for (const file of entry.packs) {
       if (!file.towers.some((t) => towers.has(t))) continue;

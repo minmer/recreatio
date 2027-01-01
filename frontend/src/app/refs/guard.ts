@@ -2,7 +2,7 @@
  * REFERENCES — `publicOnly.ts` AT WORK (decision D70). What the owner could do before keeps working: in the collections that existed before
  * nothing is refused; the preview of an import says in one line how many references lead visitors to a closed door (`hiddenInPlan`), and the
  * editor says it quietly beside the reference (`HiddenNote.tsx`). Refused, before a save (`library/libraryStore.ts` `prepare`), are only
- * the new ready-made kinds `lexicon/…`.
+ * the new ready-made kinds `lexicon/…`, and texts with their versions.
  */
 
 import { t } from '../core/i18n';
@@ -58,9 +58,9 @@ export function hiddenLine(list: readonly Hidden[]): string {
 
 /** Refuses an entry of a new kind that would lead visitors of a public collection into a hidden one. What stood there before stays. */
 export async function refuseHidden(libraryId: string, kind: string, data: Data, before: Data | undefined, resolve: (token: string) => string | undefined, stores: Stores): Promise<void> {
-  if (kind !== 'entity' || !checksReferences(libraryId) || !ofNewKind(data, stores)) return;
-  if (newlyHidden(kind, data, before, worldOf(resolve, stores, bare)).length === 0) return;
-  const found = newlyHidden(kind, data, before, worldOf(resolve, stores, await titles()));
+  if (!checksReferences(libraryId) || !guarded(kind, data, stores)) return;
+  if (newlyClosed(kind, data, before, worldOf(resolve, stores, bare), stores).length === 0) return;
+  const found = newlyClosed(kind, data, before, worldOf(resolve, stores, await titles()), stores);
   throw new WorkspaceError(hiddenText(found, openedLibraryNames().get(libraryId) ?? '').slice(0, 5).join(' '));
 }
 
@@ -70,15 +70,35 @@ export function hiddenNames(libraryId: string, kind: string, data: Data, resolve
   return [...new Set(hiddenIn(kind, data, worldOf(resolve, stores, bare)).map((h) => h.name || t('refs.unnamed')))];
 }
 
+/** The kinds of texts and their versions (`library/versions/kinds.ts`) came with the rule: nothing public of theirs leads to something closed. */
+const VERSIONED: ReadonlySet<string> = new Set(['wording', 'textwork', 'passage']);
+const guarded = (kind: string, data: Data, stores: Stores): boolean => VERSIONED.has(kind) || (kind === 'entity' && ofNewKind(data, stores));
+
+/**
+ * A version that only points at its words (`from`) shows nothing where the book's text lies in closed collections only, also when the book itself
+ * stands in a public one. A text nobody here has open is not judged.
+ */
+function hiddenWords(data: Data, before: Data | undefined, world: PublicWorld, stores: Stores): Hidden[] {
+  const workOf = (d: Data | undefined): string => { const from = d?.from as { in?: unknown; work?: unknown } | undefined; return from?.in === 'source' && typeof from.work === 'string' ? from.work : ''; };
+  const work = workOf(data);
+  if (work === '' || workOf(before) === work) return [];
+  const homes = stores.filter((s) => s.ownTexts(work).length > 0);
+  if (homes.length === 0 || homes.some((s) => world.isPublic(s.libraryId) !== false)) return [];
+  const home = homes[0]!;
+  return [{ target: work, field: 'from', libraryId: home.libraryId, name: openedLibraryNames().get(home.libraryId) ?? '', title: world.homeOf(work)?.title ?? '' }];
+}
+const newlyClosed = (kind: string, data: Data, before: Data | undefined, world: PublicWorld, stores: Stores): Hidden[] =>
+  [...newlyHidden(kind, data, before, world), ...(kind === 'wording' ? hiddenWords(data, before, world, stores) : [])];
+
 interface Planned { readonly id: string; readonly kind?: string; readonly data: Data }
 /** The same for a whole import, before anything is saved: what saving will refuse (`refused`, new kinds only), and one line about all others. */
 export async function hiddenInPlan(libraryId: string, planned: readonly Planned[], beforeOf: (id: string) => Data | undefined, resolve: (token: string) => string | undefined, stores: Stores): Promise<{ readonly refused: readonly string[]; readonly warning: string }> {
   if (!checksReferences(libraryId)) return { refused: [], warning: '' };
   const world = worldOf(resolve, stores, bare);
-  const some = planned.filter((p) => hiddenIn(p.kind ?? 'entity', p.data, world).length > 0);
+  const some = planned.filter((p) => hiddenIn(p.kind ?? 'entity', p.data, world).length > 0 || (p.kind === 'wording' && hiddenWords(p.data, beforeOf(p.id), world, stores).length > 0));
   if (some.length === 0) return { refused: [], warning: '' };
   const named = worldOf(resolve, stores, await titles());
-  const refused = some.filter((p) => (p.kind ?? 'entity') === 'entity' && ofNewKind(p.data, stores)).flatMap((p) => newlyHidden('entity', p.data, beforeOf(p.id), named));
+  const refused = some.filter((p) => guarded(p.kind ?? 'entity', p.data, stores)).flatMap((p) => newlyClosed(p.kind ?? 'entity', p.data, beforeOf(p.id), named, stores));
   const ids = new Set(refused.map((h) => h.target));
   const others = some.flatMap((p) => hiddenIn(p.kind ?? 'entity', p.data, named)).filter((h) => !ids.has(h.target));
   return { refused: hiddenText(refused, openedLibraryNames().get(libraryId) ?? ''), warning: hiddenLine(others) };

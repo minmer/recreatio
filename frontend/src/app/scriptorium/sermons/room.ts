@@ -222,7 +222,7 @@ export function groupSermons(list: readonly Sermon[], view: RoomView, structures
     else if (view === 'year') add(s.litDay, s.litDay === '' ? '' : litDayName(s.litDay, s.litTitle), s.litDay === '' ? '~' : String(Math.round(litOrder(s.litDay) * 10)).padStart(7, '0'), s);
     else if (view === 'readings') {
       if (s.spans.length === 0) add('', '', '~', s);
-      for (const span of s.spans) { const at = formatSpan(span); add(at, at, bibleKey(at), s); }
+      for (const span of s.spans) { const at = formatSpan(span, 'pl', true); add(at, at, bibleKey(at), s); }
     } else if (view === 'topics') {
       /* 2026-12-28 — one list: the questions first (a space sorts before every letter), then the remaining words */
       const words = wordsOf(s.topics, s.text.data);

@@ -5,9 +5,10 @@ import { detect, readText, splitDocuments, type ImportId } from './formats';
 import { saidBy, type Said } from './orbisFlow';
 import { PLACES } from './places';
 
-export interface Put { readonly name: string; readonly text: string }
+/** `why`: a ZIP that could not be taken apart says why. */
+export interface Put { readonly name: string; readonly text: string; readonly why?: string }
 
-export type Fault = 'empty' | 'notJson' | 'notObject' | 'noFormat' | 'unknownFormat' | 'zip';
+export type Fault = 'empty' | 'notJson' | 'notObject' | 'noFormat' | 'unknownFormat' | 'zip' | 'zipText';
 export interface Doc {
   /** The file name; empty: pasted. */
   readonly name: string;
@@ -23,9 +24,10 @@ export interface Doc {
 }
 
 export function readDocuments(put: readonly Put[]): Doc[] {
-  return put.flatMap(({ name, text }): Doc[] => {
+  return put.flatMap(({ name, text, why }): Doc[] => {
     const bad = (fault: Fault, detail = '', value: unknown = null, format = ''): Doc => ({ name, text, value, format, id: null, fault, detail, repaired: 0 });
-    if (/\.zip$/i.test(name)) return [bad('zip')];
+    /* A ZIP with a text and its pictures comes with the text already taken out of it (`library/figures/importPictures.ts`). */
+    if (/\.zip$/i.test(name) && text === '') return [bad(why === undefined ? 'zip' : 'zipText', why ?? '')];
     return splitDocuments(text).map((one) => {
       const read = readText(one);
       if ('fault' in read) return { ...bad(read.fault, read.detail), text: one };

@@ -34,6 +34,8 @@ interface TexAt {
 const SPACE = /\s/;
 const DIGIT = /[0-9]/;
 const WORD = /[\p{L}\p{N}]/u;
+/** What follows a `$` that stands right after a letter or a digit and still opens a formula: an index, or the empty base of one. */
+const GLUED = /^\$(?:\{\}|[_^](?!\s|\$|$)(?!(?<=_)[^\s_{}^\\$]+_(?![{\p{L}\p{N}])))/u;
 /** Befehle, deren Argument Text ist — darin darf ein `$` stehen (`\text{5 $}`). */
 const TEXT_ARG = /^\\(?:text|textrm|textit|textbf|textsf|texttt|textup|textnormal|mbox|hbox)\s*\{/;
 
@@ -53,10 +55,13 @@ function braceEnd(text: string, from: number): number {
  * Der Wzór, der bei `i` (einem `$`) beginnt — oder `null`, wenn das Dollarzeichen einfach eines ist. Zu Pandocs
  * Regel kommt eine für das Polnische: der Preis steht vor dem Zeichen („10$, a tamto 20$") — ein `$` direkt nach
  * einer Ziffer oder einem Buchstaben („10$", „US$") beginnt keinen Wzór.
+ *
+ * 2026-12-31 — except where only an index can follow (GLUED): books converted from print write `k$_{promu}$`, `krok$^{-3}$`, `ω${}^{5}$`.
+ * A price is never followed by `_`, `^` or `{}`. `5$_only_` is emphasis after a price: as LaTeX it would be a double subscript, an error.
  */
 export function mathAt(text: string, i: number): TexAt | null {
   if (text[i] !== '$') return null;
-  if (i > 0 && WORD.test(text[i - 1]!)) return null;
+  if (i > 0 && WORD.test(text[i - 1]!) && !GLUED.test(text.slice(i, i + 48))) return null;
   if (text[i + 1] === '$') {
     for (let j = i + 2; j < text.length; j += 1) {
       const c = text[j];

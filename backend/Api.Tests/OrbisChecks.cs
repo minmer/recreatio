@@ -353,7 +353,7 @@ internal static class OrbisChecks
 
             await BeforeMigrationAsync(author, below);
             var features = await GetAsync("/workspace/library/features", null);
-            check(features.Status == 200 && features.Json.GetProperty("orbis").GetBoolean() && features.Json.EnumerateObject().All(p => p.Name is "orbis" or "review" or "places") && features.Json.GetProperty("places").GetBoolean(), "features: said without an account, and nothing else");
+            check(features.Status == 200 && features.Json.GetProperty("orbis").GetBoolean() && features.Json.EnumerateObject().All(p => p.Name is "orbis" or "review" or "places" or "rights") && features.Json.GetProperty("places").GetBoolean(), "features: said without an account, and nothing else");
 
             var ground = await LayersAsync(author, friend, learner, below, above);
             await VisitorAsync(author, friend, learner, ground.Base, ground.Upper, below);

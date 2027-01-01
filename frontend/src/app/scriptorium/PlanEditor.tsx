@@ -42,6 +42,8 @@ import { QuoteFigure } from '../library/LibraryText';
 import { CitePicker } from './WritingTools';
 import { embedOf, newPointId, planFromText, planOf, planPrompt, pointData, pointLine, pointNumbers, type PlanPoint } from './sermon';
 import { BasePicker } from '../library/BasePicker';
+import { PassagePick } from '../library/pick/PickButton';
+import { useTrial } from '../core/trials';
 
 /** Ein Punkt — das Feld wächst mit seinem Text. */
 function PointText({ point, readOnly, register, onFocus, onChange, onKey, hint }: {
@@ -94,7 +96,7 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
   const areas = useRef(new Map<string, HTMLTextAreaElement>());
   const [focused, setFocused] = useState<string | null>(null);
   const [caret, setCaret] = useState<{ id: string; at: number } | null>(null);
-  const [picker, setPicker] = useState<'cite' | 'embed' | 'base' | null>(null);
+  const [picker, setPicker] = useState<'cite' | 'embed' | 'base' | 'passage' | null>(null), onePicker = useTrial('sources');
   const [paste, setPaste] = useState('');
   /* 2026-12-23 — blocks: the picker (a new include, or another block for an include), the chosen points, making a block */
   const [blockPick, setBlockPick] = useState<{ readonly change: string | null } | null>(null);
@@ -217,8 +219,8 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
     return el === undefined ? '' : el.value.slice(el.selectionStart, el.selectionEnd);
   };
 
-  const cite = (key: string, locator: string) => {
-    const mark = locator === '' ? `[@${key}]` : `[@${key}, ${locator}]`;
+  const cite = (key: string, locator: string) => putMark(locator === '' ? `[@${key}]` : `[@${key}, ${locator}]`);
+  const putMark = (mark: string) => {
     const p = index < 0 ? undefined : points[index];
     if (p === undefined) { insertAt(points.length, [{ text: mark, depth: 0, kind: 'thought', note: '' }]); return; }
     const el = areas.current.get(p.id);
@@ -243,10 +245,11 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
   };
 
   /* … und ein Widok als eigener Punkt darunter: er zeigt, was er jetzt wählt. */
-  const embedBelow = (key: string, kind: PlanPoint['kind']) => {
+  const embedBelow = (key: string, kind: PlanPoint['kind']) => embedText(`![@${key}]`, kind);
+  const embedText = (text: string, kind: PlanPoint['kind']) => {
     const p = index < 0 ? undefined : points[index];
     const depth = p === undefined ? 0 : (Math.min(2, p.depth + (p.depth === 0 ? 1 : 0)) as 0 | 1 | 2);
-    insertAt(p === undefined ? points.length : index + 1, [{ text: `![@${key}]`, depth, kind, note: '' }]);
+    insertAt(p === undefined ? points.length : index + 1, [{ text, depth, kind, note: '' }]);
   };
 
   const embedView = (id: string) => embedBelow(id, 'thought');
@@ -305,8 +308,9 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
     <div className="lib-plan-edit">
       {!readOnly && (
         <div className="lib-tools" role="toolbar" aria-label={t('scriptorium.plan.toolbar')}>
+          {onePicker ? <button type="button" className={picker === 'passage' ? 'is-on' : ''} data-pick-open="" onMouseDown={(e) => e.preventDefault()} onClick={() => setPicker(picker === 'passage' ? null : 'passage')}>{t('passagePick.button')}</button> : <>
           <button type="button" className={picker === 'cite' ? 'is-on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => setPicker(picker === 'cite' ? null : 'cite')}>{t('scriptorium.plan.source')}</button>
-          <button type="button" className={picker === 'embed' ? 'is-on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => setPicker(picker === 'embed' ? null : 'embed')}>{t('scriptorium.plan.quote')}</button>
+          <button type="button" className={picker === 'embed' ? 'is-on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => setPicker(picker === 'embed' ? null : 'embed')}>{t('scriptorium.plan.quote')}</button></>}
           {/* 2026-10-22 (Schritt 11) — ein Słowo verlinken, einen Widok als eigenen Punkt einbetten (er lebt mit der Baza). */}
           <button type="button" className={picker === 'base' ? 'is-on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => setPicker(picker === 'base' ? null : 'base')}>{t('scriptorium.plan.fromBase')}</button>
           {/* 2026-12-23 — building blocks */}
@@ -347,7 +351,11 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
         <MakeBlockPanel key={chosen.join(' ')} count={runPoints.length} first={runPoints[0] === undefined ? '' : pointLine(runPoints[0].text, store, 120)}
           problem={makeProblem} busy={busy} onMake={(title) => void makeIt(title)} onClose={() => setMaking(false)} />
       )}
-      {picker !== null && picker !== 'base' && (
+      {picker === 'passage' && !readOnly && (
+        <PassagePick store={store} marked={selection().trim()} oneLine onClose={() => setPicker(null)} {...(selection().trim().length > 10 ? { onKeep: () => setPicker('embed') } : {})}
+          onMarkup={(mark, block) => { if (block) embedText(mark, 'quote'); else putMark(mark); setPicker(null); }} />
+      )}
+      {picker !== null && picker !== 'base' && picker !== 'passage' && (
         <CitePicker
           store={store} mode={picker} selection={selection()}
           onClose={() => setPicker(null)}

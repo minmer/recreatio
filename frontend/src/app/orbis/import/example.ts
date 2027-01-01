@@ -1,11 +1,11 @@
 /* i18n-ignore-file: the content of a small world, as an author would write it; English like the guide. */
 /**
- * ORBIS IMPORT — ONE SMALL COMPLETE WORLD in the three formats: for the import page, the format list and the guide. The three together are one
- * import without an error, with one warning (the Lexicon has to be chosen); `app-orbis-import-check.mjs` runs them.
+ * ORBIS IMPORT — ONE SMALL COMPLETE WORLD in the four formats: for the import page, the format list and the guide. World, region and tower together
+ * are one import without an error, with one warning (the Lexicon has to be chosen); the filters come on top. `app-orbis-import-check.mjs` runs them.
  */
 
 import { NO_LIBRARY } from '../content/content';
-import { ORBIS_PART, ORBIS_VERSION, REGION_FORMAT, TOWER_FORMAT, WORLD_FORMAT } from './formats';
+import { FILTER_FORMAT, ORBIS_PART, ORBIS_VERSION, REGION_FORMAT, TOWER_FORMAT, WORLD_FORMAT } from './formats';
 
 const head = (format: string): Record<string, unknown> => ({ format, version: ORBIS_VERSION, part: ORBIS_PART, collection: 'motion' });
 
@@ -26,7 +26,7 @@ export const exampleRegion = (): Record<string, unknown> => ({
   region: { name: 'newton' },
   towers: [
     {
-      name: 'steady-motion', title: 'Steady motion', minutes: 4,
+      name: 'steady-motion', title: 'Steady motion', minutes: 5,
       slides: [{ name: 'what', text: 'Motion is **steady** when a thing covers equal distances in equal times, along a straight line.\n\nIts speed is the distance divided by the time.' }],
       entrances: [{ name: 'start', needs: [] }],
       groups: [{ name: 'speed', title: 'Finds the speed' }, { name: 'steady', title: 'Recognises steady motion' }],
@@ -43,7 +43,7 @@ export const exampleRegion = (): Record<string, unknown> => ({
       ]
     },
     {
-      name: 'friction', title: 'Friction', minutes: 4,
+      name: 'friction', title: 'Friction', minutes: 5,
       slides: [{ name: 'what', text: 'Where two surfaces rub, **friction** acts against the motion. The rougher the surfaces, the stronger it is; on ice it is weak.' }],
       entrances: [{ name: 'start', needs: [] }],
       groups: [{ name: 'against', title: 'Knows which way friction acts' }],
@@ -98,13 +98,27 @@ export const exampleTower = (): Record<string, unknown> => ({
   }
 });
 
+/** Two classes of one subject, and an extra. In class 7 only one group of “inertia” is on; with class 8 the connecting question comes too. */
+export const exampleFilters = (): Record<string, unknown> => ({
+  ...head(FILTER_FORMAT),
+  filters: [
+    {
+      name: 'physics-7', title: 'Physics, class 7', for: 'Class 7, at the beginning of physics.',
+      curriculum: { name: 'pl-2017', title: 'Core curriculum 2017' }, subject: { name: 'physics', title: 'Physics' }, class: 7, since: 2017,
+      towers: ['steady-motion', 'friction'], groups: ['inertia/law']
+    },
+    { name: 'physics-8', title: 'Physics, class 8', for: 'Class 8.', curriculum: 'pl-2017', subject: 'physics', class: 8, since: 2017, regions: ['newton'] },
+    { name: 'on-ice', title: 'On ice', for: 'Everybody who likes skating and hockey.', regions: ['newton'], except: { groups: ['inertia/law'] } }
+  ]
+});
+
 /** One layer above it: an own tower beside those of the base, and one more entrance to a tower of the base. */
 export const exampleAddition = (): Record<string, unknown> => ({
   format: REGION_FORMAT, version: ORBIS_VERSION, part: ORBIS_PART, collection: 'motion-at-sea',
   region: { name: 'motion:newton' },
   towers: [
     {
-      name: 'drifting', title: 'Drifting ships', minutes: 3,
+      name: 'drifting', title: 'Drifting ships', minutes: 5,
       entrances: [{ name: 'start', needs: [], slides: [{ name: 'engine-off', text: 'A tanker switches its engine off and still travels for kilometres.' }] }],
       groups: [{ name: 'why', title: 'Explains why a ship goes on' }],
       questions: [{

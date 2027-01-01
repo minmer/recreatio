@@ -400,6 +400,10 @@
       "scoreFile": {
         "label": "File of the sheet music",
         "says": "The \"id\" of the MusicXML file in the sheet music's \"files\""
+      },
+      "copy": {
+        "label": "Kind of copy",
+        "says": "Which copy you have: \"print\", \"ebook\", \"web\" or \"recording\". It decides how the footnote says where the sentence stands."
       }
     },
     "more": {
@@ -432,6 +436,18 @@
       "translation": {
         "label": "Translation",
         "says": "Translation of the quote (when the text is in another language)"
+      },
+      "ownTranslation": {
+        "label": "Own translation",
+        "says": "\"yes\" if you translated it yourself."
+      },
+      "after": {
+        "label": "Quoted after",
+        "says": "The work you took the words from, as long as you have not seen the original."
+      },
+      "afterLocator": {
+        "label": "Where it stands in that work",
+        "says": "Page or chapter in the work you quote after."
       }
     }
   },
@@ -794,7 +810,8 @@
     "roraty": "Rorate",
     "index": "Index (an entrance)",
     "musical": "Musical",
-    "songbook": "Songbook or evening"
+    "songbook": "Songbook or evening",
+    "form": "Arrangement"
   },
   "projectStatus": {
     "planned": "Planned",
@@ -946,6 +963,10 @@
       "entrance": {
         "label": "Entrance",
         "says": "An index: how it leads into the archive — {list}. One index per entrance; it is never a structure of sermons, and texts placed under it stay where they are"
+      },
+      "formOrder": {
+        "label": "Order",
+        "says": "An arrangement: \"fixed\" (read from the beginning) or \"date\" (opens at today)"
       }
     }
   },
@@ -1326,6 +1347,26 @@
       "number": {
         "label": "Own number",
         "says": "In a songbook (\"projectType\": \"songbook\"): the number of the song there, as text (\"27\", \"12a\"). The song itself stands in \"materials\": { \"kind\": \"source\", \"ref\": \"@id-of-the-text-in-Liturgia\", \"locator\": \"1, 3-4\" } — the locator names the stanzas (without it: all; the refrain always stays); another version of the song is another \"ref\". An hour of a day: { \"kind\": \"hour\", \"url\": \"#/workspace/library/<collection>/screen/hour/<YYYY-MM-DD>/<hour>/-/-\" }. Never copy the words"
+      },
+      "block": {
+        "label": "What stands here",
+        "says": "A place of an arrangement: \"passage\" (exact words from elsewhere, `from`), \"heading\" (its \"title\"), \"rubric\" (how something is done, `line`), \"words\" (a few own words, `line`)"
+      },
+      "from": {
+        "label": "Which words",
+        "says": "The exact words that stand here, and where they come from. Nothing is copied"
+      },
+      "division": {
+        "label": "Division",
+        "says": "Which division of these words is shown (its id); without it the first"
+      },
+      "line": {
+        "label": "Own words",
+        "says": "An instruction or a few words between the texts"
+      },
+      "day": {
+        "label": "Day",
+        "says": "For an arrangement by date: the day this belongs to (YYYY-MM-DD); without it it stands on every day"
       }
     }
   },
@@ -2504,6 +2545,110 @@
     "doubt": {
       "label": "Unsure",
       "says": "Only when you are not sure: what the author should listen for, in one sentence"
+    }
+  },
+  "formOrders": {
+    "fixed": "fixed, read from the beginning",
+    "date": "by date, opens at the day"
+  },
+  "formBlocks": {
+    "passage": "Passage",
+    "heading": "Heading",
+    "rubric": "Instruction",
+    "words": "Own words"
+  },
+  "figures": {
+    "label": "Pictures of a text",
+    "plural": "Pictures of texts",
+    "says": "The pictures of a source text, beside it in the same collection — made by the app when pictures are brought in. Never written by hand or by an import.",
+    "fields": {
+      "text": {
+        "label": "Text",
+        "says": "The source text the pictures belong to"
+      },
+      "items": {
+        "label": "Pictures",
+        "says": "One picture for one figure of the text"
+      },
+      "part": {
+        "label": "Part",
+        "says": "The part of the text with the figure"
+      },
+      "label": {
+        "label": "Label",
+        "says": "As printed (\"Fig. 6.4\")"
+      },
+      "name": {
+        "label": "File name",
+        "says": "The name of the file it came with"
+      },
+      "file": {
+        "label": "Picture",
+        "says": "The picture itself"
+      },
+      "credit": {
+        "label": "Whose picture",
+        "says": "Who made it, as it is to be named"
+      }
+    }
+  },
+  "rights": {
+    "label": "Rights",
+    "plural": "Rights",
+    "says": "What is known about the rights of a source, a part of a text or a file: free or not, why, and what may be done with it.",
+    "fields": {
+      "of": {
+        "label": "Of",
+        "says": "The thing it speaks about."
+      },
+      "item": {
+        "label": "Part",
+        "says": "One part, picture or file of it; empty: the whole."
+      },
+      "state": {
+        "label": "State",
+        "says": "free, own, licence, permission, unclear or protected."
+      },
+      "why": {
+        "label": "Why",
+        "says": "The reason, in a few words."
+      },
+      "licence": {
+        "label": "Licence",
+        "says": "Which licence."
+      },
+      "from": {
+        "label": "From",
+        "says": "Who gave the permission."
+      },
+      "for": {
+        "label": "For",
+        "says": "What the permission is for."
+      },
+      "until": {
+        "label": "Until",
+        "says": "The last day (2027-06-30)."
+      },
+      "uses": {
+        "label": "Uses",
+        "says": "read, live, print, class, public, assistant; without it: what the state allows."
+      },
+      "by": {
+        "label": "Said by",
+        "says": "hand, list, table, years or old."
+      },
+      "on": {
+        "label": "Day",
+        "says": "When it was said."
+      },
+      "run": {
+        "label": "Step",
+        "says": "The step in which it was saved, for the way back."
+      },
+      "undo": {
+        "label": "As it was",
+        "says": "Everything as it was before the step."
+      }
     }
   }
 }

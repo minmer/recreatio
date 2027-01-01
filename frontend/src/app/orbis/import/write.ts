@@ -13,17 +13,19 @@ import type { RegionId, TowerId } from '../core/types';
 import { placeNew } from '../place/place';
 import { derive, type Derived } from '../world/derive';
 import { statesOf } from '../world/firm';
-import { mergeWorld, partsOf } from '../world/stack';
-import type { OpenLayer, World } from '../world/world';
+import { filtersOf, mergeRegion, mergeWorld, partsOf } from '../world/stack';
+import type { OpenLayer, RegionContent, World } from '../world/world';
 import type { Apply } from './apply';
+import type { OpenRegion } from './filters';
 import type { Region } from './model';
 import { same, stable } from './same';
 
 type Pack = RegionEntry['packs'][number];
-export interface Written { readonly write: Change['write']; readonly remove: readonly string[]; readonly files: ReadonlyMap<string, string>; readonly derived: Derived; readonly world: World }
+export interface Written { readonly write: Change['write']; readonly remove: readonly string[]; readonly files: ReadonlyMap<string, string>; readonly derived: Derived; readonly world: World; readonly open: OpenRegion; readonly uses: (region: RegionId) => Iterable<RegionId> }
 
 /** `changedTowers`: towers of which something changed, by id (also gone ones). `reordered`: regions whose towers changed places. */
 export async function write(a: Apply, changedTowers: ReadonlySet<TowerId>, reordered: ReadonlySet<RegionId>): Promise<Written> {
+  const { filters } = a;
   const { model } = a;
   /* An addition kept under an earlier region of its tower comes to where the tower stands now. */
   const touched = new Set([...changedTowers, ...[...model.wasHome].filter(([t, was]) => (model.home.get(t) ?? was) !== was).map(([t]) => t)]);
@@ -80,7 +82,7 @@ export async function write(a: Apply, changedTowers: ReadonlySet<TowerId>, reord
   const rowsOf = (r: Region): SkeletonRow[] => r.towers.flatMap((t) => model.rows.get(t) ?? []);
   const regionOf = new Map<RegionEntry, Region>();
   const layer: OpenLayer = {
-    id: L, world: data, chunks: top.chunks,
+    id: L, world: data, chunks: top.chunks, ...(filters.now.size === 0 ? {} : { filters: filters.entries }),
     regions: [...model.regions.values()].map((r) => { const e = entryOf(r); regionOf.set(e, r); return e; }),
     skeleton: Object.fromEntries([...model.regions.values()].map((r) => [r.id, changed.has(r.id) || top.skeleton[r.id] === undefined ? rowsOf(r) : top.skeleton[r.id]!]))
   };
@@ -98,6 +100,13 @@ export async function write(a: Apply, changedTowers: ReadonlySet<TowerId>, reord
       return { layer: from, packs: await Promise.all(entry.packs.map((ref) => made?.get(ref.file) ?? state.file(from, ref, 'pack'))) };
     }))
   });
+
+  /** The new contents of a region from all layers. */
+  const open = async (region: RegionId): Promise<RegionContent> => mergeRegion(world, region, await Promise.all(partsOf(world, region).map(async ({ layer: from, entry }) => {
+    const mine = from === L ? regionOf.get(entry) : undefined, made = mine === undefined ? undefined : packs.get(mine.id)!.made;
+    return { layer: from, packs: await Promise.all(entry.packs.map((ref) => made?.get(ref.file) ?? state.file(from, ref, 'pack'))) };
+  })));
+  if (derived.errors.length === 0) await filters.derive(world, open, touched, stale);
 
   /* -- What was computed goes into rows and entries ----------------------------------------------------------- */
   const rowed = new Set(changed);
@@ -166,7 +175,13 @@ export async function write(a: Apply, changedTowers: ReadonlySet<TowerId>, reord
     const entry: RegionEntry = { ...rest, ...(reach === undefined ? {} : { reach }), uses: derived.uses.get(r.id) ?? rest.uses };
     if (r.entry === null || stable(entry) !== stable(r.entry.data)) out.push({ kind: REGION_KIND, ...(r.entry === null ? {} : { id: r.entry.id }), data: entry });
   }
-  return { write: out, remove, files, derived, world };
+  const its = filters.written();
+  return {
+    write: [...out, ...its.write], remove: [...remove, ...its.remove], files, derived,
+    /* Made anew only if there are any: their lists have changed since. */
+    world: filters.now.size === 0 ? world : { ...world, filters: [...world.filters.filter((f) => f.layer !== L), ...filtersOf({ id: L, filters: filters.entries })] },
+    open, uses: function* (region) { yield* derived.uses.get(region) ?? []; for (const { entry } of partsOf(world, region)) yield* entry.uses; }
+  };
 }
 
 /** How high a lower tower stands without this layer: the highest layer beneath that says it. */

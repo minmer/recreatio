@@ -14,7 +14,7 @@ import { DEVICE, placeOf as storeOf, type Place } from './place';
 const NOTES = 'orbis-now:';
 const placeOf = (library: LayerId, holder: Holder): string => `${NOTES}${library}:${holderKey(holder)}:`;
 
-export interface Notes { readonly answers: readonly unknown[]; readonly wins: readonly unknown[]; readonly carried: readonly unknown[] }
+export interface Notes { readonly answers: readonly unknown[]; readonly wins: readonly unknown[]; readonly carried: readonly unknown[]; readonly scope: readonly unknown[] }
 
 export class Journal {
   /** On their way to the device: nothing is taken away before it has arrived. */
@@ -44,7 +44,7 @@ export class Journal {
 
   /** Everything noted for this learner and collection, by whatever tab. */
   async read(library: LayerId): Promise<Notes> {
-    const answers: unknown[] = [], wins: unknown[] = [], carried: unknown[] = [];
+    const answers: unknown[] = [], wins: unknown[] = [], carried: unknown[] = [], scope: unknown[] = [];
     for (const key of await storeOf(this.holder).keys(placeOf(library, this.holder))) {
       const text = await storeOf(this.holder).get<string>(key);
       const plain = typeof text === 'string' ? await openForHolder(this.holder, library, text) : null;
@@ -55,9 +55,10 @@ export class Journal {
         if (Array.isArray(one.answers)) answers.push(...one.answers);
         if (Array.isArray(one.wins)) wins.push(...one.wins);
         if (Array.isArray(one.carried)) carried.push(...one.carried);
+        if (Array.isArray(one.scope)) scope.push(...one.scope);
       } catch { /* damaged */ }
     }
-    return { answers, wins, carried };
+    return { answers, wins, carried, scope };
   }
 }
 

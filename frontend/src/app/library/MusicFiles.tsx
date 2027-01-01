@@ -76,6 +76,8 @@ export function MusicFiles({ store, data, set, commit, readOnly, which, entryId 
   const listId = useId();
   const tracks = which === 'tracks';
   const locked = readOnly || busy !== null;
+  /* 0172 — a new file goes as far as what was said about this entry; a voice only as far as its singer agreed (nobody is asked yet). */
+  const reach = () => store.reachOfNew(entryId, tracks);
   const own = (ref: MediaRef) => (ref.library ?? store.libraryId) === store.libraryId;
 
   const write = (next: readonly Record<string, unknown>[]) => set({ [which]: next });
@@ -99,7 +101,7 @@ export function MusicFiles({ store, data, set, commit, readOnly, which, entryId 
     try {
       for (const [i, file] of files.entries()) {
         setBusy(t('libraryData.music.uploadingN', { n: i + 1, total: files.length, name: file.name }));
-        const ref = await store.upload(file);
+        const ref = await store.upload(file, undefined, undefined, await reach());
         const id = itemId(taken);
         taken.add(id);
         let item: Record<string, unknown>;
@@ -131,7 +133,7 @@ export function MusicFiles({ store, data, set, commit, readOnly, which, entryId 
     const before = mediaOf(items[index]?.file);
     try {
       setBusy(t('libraryData.music.uploading', { name: file.name }));
-      const ref = await store.upload(file);
+      const ref = await store.upload(file, undefined, undefined, await reach());
       try {
         /* Die Kopie zum Hören gehört zur alten Datei; ohne sie wird die neue selbst gehört. */
         await keep(items.map((item, i) => { if (i !== index) return item; const { listen: _old, lead: _lead, seconds: _seconds, ...rest } = item; return { ...rest, file: ref }; }));
@@ -174,10 +176,11 @@ export function MusicFiles({ store, data, set, commit, readOnly, which, entryId 
   return (
     <section className="lib-music" data-music-files={which}>
       <h2 className="lib-box-h">{tracks ? t('libraryData.music.tracksTitle') : t('libraryData.music.filesTitle')}{items.length > 0 && <span className="lib-count"> {items.length}</span>}</h2>
-      <p className="wk-hint">
+      {/* how files are put up concerns whoever may put some up */}
+      {!readOnly && <p className="wk-hint">
         {tracks ? t('libraryData.music.tracksHint') : t('libraryData.music.filesHint')}
         {' '}{t('libraryData.music.encrypted', LIMITS_MB)}
-      </p>
+      </p>}
       {items.length === 0 && <p className="wk-empty">{tracks ? t('libraryData.music.noTracks') : t('libraryData.music.noFiles')}</p>}
       {items.length > 0 && (
         <ol className="lib-music-list">

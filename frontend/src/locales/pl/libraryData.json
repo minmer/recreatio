@@ -21,6 +21,12 @@
     "unknownKind": "Wpis {n}: nieznany rodzaj „{kind}” — pominięty.",
     "idOtherKind": "Wpis {n}: identyfikator należy do wpisu innego rodzaju — powstanie nowy.",
     "repeated": "Wpis {n} powtarza wpis z tego samego dokumentu — pominięty.",
+    "keyOther": {
+      "one": "{count} klucz zapisze się z innymi znakami, a każde miejsce tutaj, które go wymienia, pójdzie za nim: {list}",
+      "few": "{count} klucze zapiszą się z innymi znakami, a każde miejsce tutaj, które je wymienia, pójdzie za nimi: {list}",
+      "many": "{count} kluczy zapisze się z innymi znakami, a każde miejsce tutaj, które je wymienia, pójdzie za nimi: {list}",
+      "other": "{count} klucza zapisze się z innymi znakami, a każde miejsce tutaj, które je wymienia, pójdzie za nimi: {list}"
+    },
     "refNotFound": "{where}: nie znaleziono „{ref}” — odwołanie pominięte.",
     "notNumber": "{where}: „{value}” to nie liczba — pominięte.",
     "unknownItemFields": "{where}: nieznane pola punktów ({list}) — pominięte.",
@@ -326,7 +332,11 @@
     "loadFailed": "Nie udało się wczytać biblioteki.",
     "batchFallback": "Zapis wszystkiego naraz się nie udał ({reason}) — wpisy zapisano zamiast tego po kilka.",
     "togetherTwice": "Biblioteka {id} stoi w jednym zapisie dwa razy.",
-    "togetherMixed": "Zapis w kilku bibliotekach naraz nie może łączyć magazynów z usługą i bez niej."
+    "togetherMixed": "Zapis w kilku bibliotekach naraz nie może łączyć magazynów z usługą i bez niej.",
+    "picturesPublic": "Obrazów z tekstu nie dodaje się do publicznej kolekcji: każdy, kto ją otworzy, mógłby je pobrać.",
+    "rightsHeld": "Nic nie zapisano ani nie zmieniono. Całe teksty lub pliki poszłyby dalej, niż ktokolwiek pozwolił (liczba: {count}). Pozwala na to osoba, która prowadzi grupę, na stronie „Prawa” ich biblioteki. Gdy zmieniają się słowa publicznego tekstu, trzeba to zapisać od nowa: skopiuj to, co napisano, odśwież aplikację i zapisz jeszcze raz.",
+    "rightsLead": "Ta kolekcja pilnuje praw: na pokazywanie na żywo zgadza się osoba, która prowadzi grupę.",
+    "rightsLive": "Tego tekstu nie można pokazać na żywo: nikt nie zapisał, że mogą go mieć osoby z linkiem."
   },
   "merge": {
     "otherKind": "Scalać można tylko wpisy tego samego rodzaju."

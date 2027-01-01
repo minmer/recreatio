@@ -342,6 +342,11 @@ try {
   assert.match(err(PL(head({ portions: [{ portion: { key: 'r1' }, partial: { first: 0, last: 1, of: 3 }, blocks: [{ type: 'paragraph', text: 'x' }] }] }))), /only a piece/, 'a "partial" page of export_text is never taken back as the whole part');
   ok('check_import source-text: against the stored text the service gives (edits, stale rev, missing text, missing parts)');
 
+  /* 2027-01-01 — the printed number of a picture stands beside it: a reference to it has its target, one to no picture has none */
+  const captions = (ref) => plan(doc('ryc', 1, [{ type: 'paragraph', text: `Zob. {{ref ${ref}}}.` }, { type: 'figure', label: 'Ilustracja 6.1 (red.)', text: 'most' }, { type: 'paragraph', text: 'Rysunek 6.4. Most nad rzeką.' }, { type: 'paragraph', text: 'Rysunek 6.6 pokazuje co innego.' }])).warnings.filter((w) => w.includes('{{ref'));
+  assert.deepEqual(captions('rysunek 6.4'), []); assert.equal(captions('rysunek 6.6').length, 1);
+  ok('a reference to the printed number of a picture is not called lost');
+
   /* -- 12. Zitate gegen den vollen Text (quoteCheck) ---------------------------------------------------------------------- */
   const QB = plan(doc('q', 1, [
     { type: 'page', page: '10' }, { type: 'paragraph', text: 'Modlitwa jest rozmową z Bogiem, w której człowiek staje się sobą.' },

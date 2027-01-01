@@ -9,10 +9,13 @@ import { t } from '../../core/i18n';
 import type { Ring } from '../../core/keys';
 import { loadMe } from '../../core/me';
 import { sessionNow, whoIsThere, whoNow } from '../../core/session';
+import { trialOn } from '../../core/trials';
 import { loadSeatLibrary } from '../../library/library';
 import { heldSeats } from '../../seats/seatKeep';
+import { Filters } from '../core/filters';
 import type { LayerId, Random } from '../core/types';
 import type { Access } from '../store/access';
+import { nothingOn } from '../store/choice';
 import { isNo } from '../store/faults';
 import { orbisFeatures } from '../store/features';
 import { keptComputed } from '../store/kept';
@@ -26,6 +29,7 @@ import { layersOf, openStack, type Stack } from '../store/openStack';
 import { mergeWorld } from '../world/stack';
 import { troubleOf } from './desk';
 import { LiveSession } from './live';
+import { inSteps } from './pieces';
 import type { Trouble } from './session';
 import { linkLearner, type Candidate, type LinkFound } from './whoHere';
 
@@ -38,6 +42,8 @@ export interface SessionOptions {
   readonly holder?: Holder;
   readonly now?: () => number;
   readonly random?: Random;
+  /** May a part of the world be chosen? Left out: whoever has the trial on (`core/trials.ts`). Without it a stored choice stays, and the whole world is there. */
+  readonly choosing?: boolean;
 }
 /** `whose`: several learned here with a link; the world opens once somebody has said who it is (`whoLearns`). */
 export type SessionOpened = { readonly session: LiveSession } | { readonly trouble: Trouble } | { readonly whose: readonly Candidate[] };
@@ -103,7 +109,7 @@ export async function openSession(ring: Ring | null, layerId: LayerId, options: 
   if ('ask' in found) return { whose: found.ask };
   if ('unsure' in found) return { trouble: { text: t('orbisCarry.fault.who'), again: true } };
   const { holder, name } = found.one!;
-  const now = options.now ?? Date.now;
+  const now = options.now ?? Date.now, choosing = options.choosing ?? trialOn('orbis-filters');
 
   let session: LiveSession | null = null;
   const doc = new LearnerDoc(top.library, holder, () => { session?.docHeard(); });
@@ -116,8 +122,12 @@ export async function openSession(ring: Ring | null, layerId: LayerId, options: 
   ]);
   const world = mergeWorld(layersOf(stack));
   const learner = new OrbisLearner(top.library, stack.layers.map((l) => l.library), holder, new Map(stack.layers.map((l) => [l.library, restoredIn(l)])),
-    new Set(stack.layers.filter((l) => wayOf(l) !== null).map((l) => l.library)));
-  session = new LiveSession({ stack, world, learner, doc, kept, linkName: name, now, random: options.random ?? { next: Math.random } });
+    new Set(stack.layers.filter((l) => wayOf(l) !== null).map((l) => l.library)), (choosing && world.filters.length > 0) || doc.doc.choice !== undefined);
+  /* A large world with many filters: laid out in small steps, and only for whoever has chosen something. */
+  const choice = choosing && world.filters.length > 0 ? doc.doc.choice ?? null : null;
+  let filters: Filters | null = null;
+  if (choice !== null && !nothingOn(choice)) { filters = await inSteps(Filters.of(world, world.filters)) ?? null; await inSteps(filters!.choosing(choice)); }
+  session = new LiveSession({ stack, world, learner, doc, kept, linkName: name, now, choosing, filters, random: options.random ?? { next: Math.random } });
   return { session };
 }
 

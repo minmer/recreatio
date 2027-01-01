@@ -918,6 +918,19 @@ function inTurn(key: string, work: () => Promise<void>): Promise<void> {
   return run;
 }
 
+/** Parts that each fit one batch (the service takes 512 KiB sealed). */
+function inParts<X>(list: readonly X[], most = 300 * 1024): X[][] {
+  const out: X[][] = [];
+  let size = most + 1;
+  for (const one of list) {
+    const bytes = JSON.stringify(one).length * 2;
+    if (size + bytes > most) { out.push([]); size = 0; }
+    out[out.length - 1]!.push(one);
+    size += bytes;
+  }
+  return out;
+}
+
 /** Several batches of answers as one, in their order (`absorb` reads each part alone). */
 function joined(bodies: readonly unknown[]): unknown {
   if (bodies.length === 1) return bodies[0];
@@ -1904,6 +1917,44 @@ export class Learner {
       if (had === undefined || better) out[k] = v;
     }
     if (Object.keys(out).length > 0) await this.change(out);
+  }
+
+  /**
+   * 2026-12-31 (0171, DECISIONS.md R35) — WHAT A PLACE OF THE SAME PERSON LEARNED HERE (`placeBases.ts`), under the same ids: so it may be done again and
+   * again, and no answer counts twice. Only what is missing is sealed for this person. The place keeps its own. `whole`: all of it is at the service.
+   */
+  async takeFrom(other: Progress): Promise<{ readonly came: number; readonly whole: boolean }> {
+    const holder = this.holder, target = this.target;
+    if (holder.kind === 'local' || target === null) return { came: 0, whole: false };
+    const mine = this.stored;
+    const answers = [...other.answers.values()].filter((a) => !mine.answers.has(a.id));
+    const runs = [...other.runs.values()].filter((r) => !mine.runs.has(r.id));
+    const snapshots = [...other.snapshots].filter(([key, s]) => (mine.snapshots.get(key)?.at ?? Number.NEGATIVE_INFINITY) < s.at).map(([, s]) => s);
+    /* What was put aside there counts once: whoever takes it back here is not asked again. */
+    const first = answers.length > 0 && other.answers.size === answers.length;
+    let came = 0;
+    try {
+      const post = async (body: BatchBody): Promise<void> => {
+        await postBatches(holder, [await sealBatch(this.libraryId, holder, body.kind === 'run' ? holderOnly(target) : target, body)]);
+        this.takeIn(body);
+      };
+      const marks = inParts(snapshots);
+      for (const part of inParts(answers)) { await post({ v: 1, kind: 'answers', answers: part, snapshots: marks.shift() ?? [] }); came += part.length; }
+      for (const part of marks) await post({ v: 1, kind: 'answers', answers: [], snapshots: part });
+      for (const part of inParts(runs)) await post({ v: 1, kind: 'run', runs: part });
+    } catch (e) {
+      if (e instanceof WorkspaceError) { this.changed(); return { came, whole: false }; }
+      throw e;
+    }
+    for (const p of other.positions.values()) {
+      /* The picture of the towers is sealed for the place alone, and it is made anew. */
+      if (p.flow !== PICTURE_FLOW && (mine.positions.get(p.flow)?.at ?? Number.NEGATIVE_INFINITY) < p.at) await this.keepPosition(p);
+    }
+    if (first) await this.change({}, Object.fromEntries([...other.suspended].filter((key) => !mine.suspended.has(key)).map((key) => [key, true])));
+    await this.takeValues(other.values);
+    await this.sendPositions();
+    this.changed();
+    return { came, whole: !this.latestWaits() };
   }
 
   /** 2026-11-22 (Homer) — Items einer Klassensitzung fertig (`~unit.<sitzung>.<item>` = Zeitpunkt; `unit/unitModel.ts` `doneValueKey`). */

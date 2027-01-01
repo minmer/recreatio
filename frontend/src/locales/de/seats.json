@@ -90,23 +90,22 @@
     "failed": "Zuordnen hat nicht geklappt.",
     "done": "Fertig. Dieser Platz ist jetzt dir zugeordnet — du findest ihn in deinem Konto, auch ohne diesen Link.",
     "haveAccount": "Hast du ein Konto? Nach der Anmeldung kannst du diesen Platz dir zuordnen — dann erreichst du ihn ohne Link.",
-    "needPerson": "Um diesen Platz dir zuzuordnen, brauchst du eine <b>Person</b> — ein Konto verwahrt nur Zugänge, es ist kein Mensch. Lege sie im Reiter „Rollen“ an.",
-    "label": "Dir zuordnen — wen dieser Platz betrifft",
+    "needPerson": "In deinem Konto stehst du selbst noch nicht. Lege dich zuerst im Reiter „Rollen“ als <b>Person</b> an, mit deinem Namen.",
+    "label": "Mit wem in deinem Konto verbinden?",
     "person": "Person · {id}",
-    "hint": "Dein Browser versiegelt den Zugang zu diesem Platz für diese Person. Der Dienst ist daran nicht beteiligt — er bekommt einen fertigen Umschlag. Hat jemand mit diesem Platz in Orbis gelernt, wirst du gefragt, ob du das warst, bevor etwas mitkommt.",
     "binding": "Wird zugeordnet…",
     "orbis": {
-      "going": "Was du damit in Orbis gelernt hast, kommt gerade mit — lass diese Seite bitte offen.",
-      "came": "Was du damit in Orbis gelernt hast, ist mitgekommen.",
-      "later": "Was du damit in Orbis gelernt hast, ist noch nicht ganz mitgekommen. Es geht weiter, wenn du hier das nächste Mal angemeldet bist. So lange behält es der Platz.",
-      "stays": "Was damit in Orbis gelernt wurde, bleibt bei diesem Platz.",
-      "unread": "Was damit in Orbis gelernt wurde, lässt sich gerade nicht nachsehen. Versuche es später noch einmal.",
-      "take": "Mitnehmen, was in Orbis gelernt wurde",
+      "going": "Was du damit gelernt hast, kommt gerade mit — lass diese Seite bitte offen.",
+      "came": "Was du damit gelernt hast, ist mitgekommen.",
+      "later": "Was du damit gelernt hast, ist noch nicht ganz mitgekommen. Es geht weiter, wenn du hier das nächste Mal angemeldet bist. So lange behält es der Platz.",
+      "stays": "Was damit gelernt wurde, bleibt bei diesem Platz.",
+      "unread": "Was damit gelernt wurde, lässt sich gerade nicht nachsehen. Versuche es später noch einmal.",
+      "take": "Mitnehmen, was gelernt wurde",
       "ask": {
         "title": "Warst du das?",
         "answers": {
-          "one": "Mit diesem Platz hat jemand in Orbis gelernt: {count} Antwort.",
-          "other": "Mit diesem Platz hat jemand in Orbis gelernt: {count} Antworten."
+          "one": "Mit diesem Platz hat jemand gelernt: {count} Antwort.",
+          "other": "Mit diesem Platz hat jemand gelernt: {count} Antworten."
         },
         "goals": "Mit diesem Platz hat jemand in Orbis Ziele gewählt.",
         "place": "Der Platz lautet auf den Namen {place}.",
@@ -119,7 +118,22 @@
     "ask": "Diese Anmeldung mit dem Konto verbinden, mit dem du angemeldet bist? Dann findest du sie auch ohne Link in deinem Konto. Verbunden wird nur, wenn du es wählst; der Link funktioniert so oder so weiter.",
     "skip": "Nicht jetzt",
     "choose": "Person wählen",
-    "boundTo": "Dieser Platz ist {name} zugeordnet."
+    "boundTo": "Dieser Platz ist {name} zugeordnet.",
+    "means": "Zuordnen heißt: Dein Konto öffnet diesen Platz dann auf jedem Gerät, auch ohne den Link. Wer den Link hat, sieht, dass dein Konto verbunden ist. Du kannst es jederzeit wieder trennen.",
+    "first": {
+      "says": "Wenn du das warst, wird der Platz mit {name} verbunden, und was gelernt wurde, kommt mit. Wenn nicht, gehört der Platz jemand anderem: Dann verbinde ihn nicht.",
+      "yes": "Ja, verbinden und mitnehmen",
+      "no": "Nein, nichts verbinden",
+      "care": "Nur verbinden",
+      "nothing": "Es wurde nichts verbunden. Der Link geht weiter wie bisher.",
+      "unread": "Gerade lässt sich nicht nachsehen, ob mit diesem Platz gelernt wurde. Es wurde nichts verbunden. Versuche es später noch einmal.",
+      "careSays": "Ist es der Platz von jemandem, um den du dich kümmerst, zum Beispiel deines Kindes? Dann verbinde nur: Was gelernt wurde, bleibt beim Platz."
+    },
+    "old": {
+      "before": "Diesen Link kennen vielleicht auch andere, und wer ihn hat, kann dein Konto wieder wegnehmen. Mach deshalb gleich nach dem Verbinden einen neuen, oder schon jetzt.",
+      "after": "Dein Konto ist verbunden, aber den Link kennen vielleicht noch andere. Mach jetzt einen neuen: Dann geht der alte nicht mehr.",
+      "made": "Du hast einen neuen Link. Der alte geht nicht mehr. Du findest ihn hier unter „Dein Link“."
+    }
   },
   "page": {
     "opening": "Wird geöffnet…",
@@ -128,7 +142,7 @@
     "yourPlace": "Dein Platz",
     "isKey": "Wer diesen Link hat, sieht diese Seite — er prüft nicht, wer es ist. Gib ihn nicht weiter.",
     "noKey": "Die Adresse ist unvollständig — man sieht, dass der Platz existiert, aber nicht seinen Inhalt. Öffne den vollständigen Link, den mit dem zweiten Teil nach dem Schrägstrich.",
-    "yourPage": "<b>Das ist deine Seite.</b> Mit der Zeit geschieht alles hier: Termine und Treffen, Nachrichten der Kanzlei, die Zustimmung zu dem, was du teilst. Komm unter dieselbe Adresse zurück — sie ändert sich nicht."
+    "yourPage": "<b>Das ist deine Seite.</b> Mit der Zeit geschieht alles hier: Termine und Treffen, Nachrichten der Kanzlei, die Zustimmung zu dem, was du teilst. Komm mit deinem Link wieder hierher."
   },
   "verify": {
     "noToken": "In der Adresse fehlt der Teil nach dem Schrägstrich.",
@@ -179,7 +193,7 @@
       "write": "der Dienst hat ihn nicht angenommen"
     },
     "staleTitle": "Links, die seit 30 Tagen nicht erneuert wurden",
-    "staleHint": "Diese Links waren unter dem Schlüssel der Gruppe lesbar. Der Browser der Person macht beim nächsten Besuch selbst einen neuen; du kannst auch aus der Personenliste des Formulars einen neuen Link schicken.",
+    "staleHint": "Diese Links waren unter dem Schlüssel der Gruppe lesbar. Die Person kann unter „Dein Link“ einen neuen machen; ist kein Konto verbunden, kannst auch du es.",
     "staleSince": "unverändert seit {date}",
     "unnamed": "Person ohne lesbaren Namen",
     "unnamedRole": "Rolle ohne lesbaren Namen",
@@ -188,5 +202,132 @@
   "newMessages": {
     "one": "{count} neue Nachricht",
     "other": "{count} neue Nachrichten"
+  },
+  "arrival": {
+    "title": "Dein persönlicher Link",
+    "made": "Wer die Gruppe leitet, hat diesen Link am {date} für dich gemacht.",
+    "madeBy": "{name} hat diesen Link am {date} für dich gemacht.",
+    "says": "Drück auf den Knopf, dann gehört dieser Platz dir. <b>Der Link, den du gerade geöffnet hast, geht danach nicht mehr,</b> und du bekommst einen neuen, den sonst niemand hat.",
+    "take": "Meinen Platz öffnen",
+    "taking": "Wird geöffnet…",
+    "failed": "Das hat nicht geklappt. Dein Link geht noch, versuch es noch einmal.",
+    "tooLate": "Jemand hat diesen Link gerade vor dir geöffnet. Bitte die Leitung der Gruppe um einen neuen: Dann geht der andere nicht mehr.",
+    "yours": "Dieser Link gehört jetzt nur dir",
+    "yoursText": "Dieses Gerät merkt ihn sich. Für ein anderes Telefon oder einen anderen Computer schick ihn dir jetzt selbst oder kopiere ihn. Der Link aus der Nachricht geht nicht mehr.",
+    "private": "In einem privaten Fenster ist er weg, sobald du das Fenster schließt. Verloren? Die Leitung der Gruppe kann einen neuen machen, und alles, was du getan hast, ist noch da.",
+    "go": "Weiter"
+  },
+  "closed": {
+    "title": "Dieser Link geht nicht mehr",
+    "leader": "Am {date} hat die Leitung der Gruppe einen neuen Link für diesen Platz gemacht.",
+    "first": "Er wurde am {date} zum ersten Mal geöffnet. Seitdem hat der Platz einen eigenen Link.",
+    "person": "Am {date} hat dieser Platz einen neuen Link bekommen.",
+    "back": "Am {date} ist ein Konto auf diesen Platz zurückgekommen. Seitdem gilt ein neuer Link.",
+    "claimed": "Ist das dein Platz, und du kommst nicht mehr hinein? Frag die Leitung der Gruppe. Hier kann sie dir einen neuen Link machen.",
+    "notMe": "Hat jemand anders deinen Platz genommen? Dann sag es hier. Der Platz wird markiert: Zwei sagen, dass er ihnen gehört. Das bleibt so. Hinein kommst du damit noch nicht. Aber die Leitung der Gruppe kann dir dann einen neuen Link machen.",
+    "notMeDo": "Das war ich nicht",
+    "notMeDoing": "Wird gesagt…",
+    "notMeDone": "Gesagt. Frag jetzt die Leitung der Gruppe. Wer mit dem Platz verbunden ist, sieht, dass es jemand gesagt hat.",
+    "notMeFailed": "Das hat nicht geklappt. Versuche es später noch einmal, oder sprich mit der Leitung der Gruppe.",
+    "newest": "Hast du eine neuere Nachricht? Öffne den Link darin.",
+    "wasYou": "Warst du das? Dann öffne die Seite auf jenem Gerät oder nimm den neuen Link, den du dir gespeichert hast.",
+    "account": "Der Platz ist mit einem Konto verbunden. Ist es deins? Melde dich an, dann geht er ohne Link auf.",
+    "askLost": "Keine neuere Nachricht? Frag die Leitung der Gruppe.",
+    "wasNotYou": "Warst du das nicht? Sag es der Leitung der Gruppe. Sie macht dir einen neuen Link, und der andere geht nicht mehr.",
+    "nothingLost": "Von dem, was du hier getan hast, ist nichts verloren.",
+    "on": "Zur Seite"
+  },
+  "own": {
+    "keepsNothing": "Dieser Browser merkt sich nichts, ein neuer Link wäre verloren. Öffne den Link in einem anderen Browser.",
+    "failed": "Das hat nicht geklappt. Der Link, den du hast, geht weiter.",
+    "send": "An mich schicken",
+    "onlyYou": "Nur du hast diesen Link, seit dem {date}.",
+    "new": "Neuen Link machen",
+    "newSays": "Der bisherige Link geht dann sofort nicht mehr, auf keinem Gerät und für niemanden, der ihn hat, zum Beispiel ein Elternteil oder ein Kind.",
+    "newYes": "Neuen machen",
+    "making": "Wird gemacht…",
+    "history": "Was mit deinem Link geschah",
+    "was": {
+      "leader": "neuer Link für dich",
+      "first": "Link zum ersten Mal geöffnet; seitdem hat der Platz einen eigenen",
+      "person": "neuer Link gemacht",
+      "account": "neuer Link gemacht, mit dem Konto",
+      "connect": "Konto verbunden",
+      "letgo": "eigenes Konto getrennt",
+      "away": "Konto weggenommen: {name}",
+      "awayYou": "dein Konto weggenommen",
+      "awayUnknown": "ein Konto weggenommen",
+      "back": "Konto zurückgeholt, mit neuem Link",
+      "claim": "sagt: „Das war ich nicht“; seitdem ist der Platz markiert"
+    },
+    "known": "Vielleicht kennt auch die Leitung der Gruppe diesen Link: Er ist aus der Zeit, als sie ihn lesen konnte. Mach einen neuen, dann geht dieser hier nicht mehr.",
+    "exposed": "Diesen Link konnten früher auch andere in der Gruppe lesen. Mach einen neuen, dann geht dieser hier nicht mehr.",
+    "youAndThey": "Diesen Link hast du seit dem {date}. Auch die verbundenen Konten unten öffnen den Platz.",
+    "unread": "Das lässt sich gerade nicht nachsehen.",
+    "connected": {
+      "one": "Auch {count} Konto öffnet diesen Platz.",
+      "other": "Auch {count} Konten öffnen diesen Platz."
+    },
+    "connectedLeads": "Mindestens eines davon leitet die Gruppe.",
+    "accounts": "Verbundene Konten",
+    "accountsSay": "Wer dort angemeldet ist, öffnet diesen Platz ohne Link und kann einen neuen Link machen.",
+    "yours": "{name} (du)",
+    "since": "seit dem {date}",
+    "leads": "leitet die Gruppe",
+    "takeAway": "Konto wegnehmen",
+    "each": "Diese Konten öffnen den Platz auch ohne Link. Sag bei jedem, ob es verbunden bleibt. Wer weggenommen wird, sieht das in seinem Konto und kann 30 Tage lang zurückkommen. Dann geht dein Link nicht mehr; hast du kein Konto, hilft dir die Leitung der Gruppe. Nicht zurück kann, wer die Gruppe schon beim Verbinden geleitet hat und noch leitet.",
+    "waits": "Ein neuer Link von der Leitung der Gruppe wartet. Wer ihn öffnet, kommt hinein, und deiner geht dann nicht mehr. Willst du das nicht, mach einen neuen.",
+    "stays": "Bleibt verbunden",
+    "goes": "Wegnehmen",
+    "advice": "Unser Rat: Behalte es nur, wenn du weißt, wer das ist, zum Beispiel ein Elternteil.",
+    "adviceLeads": "Dieses Konto leitet die Gruppe. Unser Rat: Nimm es weg, außer du hast es selbst verbunden.",
+    "made": "Dein neuer Link. Der alte geht nicht mehr.",
+    "who": {
+      "you": "Du",
+      "leader": "Leitung der Gruppe",
+      "leaderNamed": "{name}, Leitung der Gruppe",
+      "link": "Jemand mit dem Link",
+      "account": "Konto ohne Namen",
+      "linkOut": "Jemand mit dem Link, nicht angemeldet",
+      "linkOld": "Jemand mit einem alten Link"
+    },
+    "leave": {
+      "do": "Mein Konto trennen",
+      "doing": "Wird getrennt…",
+      "failed": "Das hat nicht geklappt. Dein Konto ist noch verbunden.",
+      "says": "Dein Konto öffnet diesen Platz dann nicht mehr. Was mit dem Platz gelernt und eingetragen wurde, bleibt beim Platz. Was schon zu dir mitgekommen ist, behältst du.",
+      "first": "Ohne dein Konto käme niemand mehr hinein. Mach zuerst einen neuen Link und speichere ihn. Der alte geht dann nicht mehr.",
+      "keep": "Danach kommt nur noch hinein, wer diesen Link hat. Speichere ihn, oder gib ihn dem Menschen, dem der Platz gehört.",
+      "mayKeep": "Willst du selbst wieder hinein, speichere diesen Link.",
+      "saved": "Der Link ist gespeichert oder übergeben",
+      "elsewhere": "Der Platz hat einen eigenen Link, den dein Konto nicht kennt. Er geht weiter.",
+      "last": "Ohne dein Konto käme niemand mehr hinein. Speichere zuerst den Link, der jetzt gilt."
+    }
+  },
+  "noWay": {
+    "you": "Wichtig: Vergisst du dein Passwort und hast auch den Link nicht mehr, kommt niemand mehr hinein. Auch die Leitung der Gruppe kann dann keinen neuen Link machen.",
+    "lead": "Kommt sie nicht mehr in ihr Konto und hat auch den Link nicht mehr, hilft hier nichts: Dann braucht sie einen neuen Platz.",
+    "closed": "Warst du das nicht? Einen neuen Link kann nur machen, wer mit dem verbundenen Konto angemeldet ist. Die Leitung der Gruppe kann es nicht."
+  },
+  "back": {
+    "says": "{group}: Am {date} hat jemand dein Konto von deinem Platz weggenommen. Was du gelernt hast, ist noch beim Platz.",
+    "until": "Warst du das nicht? Bis zum {date} kannst du zurück. Du bekommst dann einen neuen Link, und der jetzige geht nicht mehr.",
+    "do": "Das war ich nicht",
+    "doing": "Du kommst zurück…",
+    "done": "{group}: Dein Konto öffnet deinen Platz wieder.",
+    "link": "Das ist dein neuer Link. Der alte geht nicht mehr.",
+    "others": "Mit dem Platz ist noch ein anderes Konto verbunden. Sieh in deinem Konto unter „Meine Plätze“ nach, wer das ist. Kennst du es nicht, nimm es weg.",
+    "failed": "Das hat nicht geklappt. Versuche es später noch einmal.",
+    "over": "Zurück geht es nicht mehr: Die 30 Tage sind vorbei, oder es gibt den Platz nicht mehr.",
+    "leads": "Du hast die Gruppe schon geleitet, als du dich verbunden hast, und leitest sie noch. Darum kannst du nicht zurück.",
+    "two": "Zwei sagen, dass ihnen dieser Platz gehört. Redet miteinander, und fragt die Leitung der Gruppe. Sie kann hier einen neuen Link machen; ihren Namen siehst du dann unten.",
+    "twoOther": "Kennst du ein Konto nicht? Nimm es weg. Es kann aber 30 Tage lang zurückkommen.",
+    "told": "Noch jemand sagt, dass dieser Platz ihm gehört.",
+    "toldMore": "Was heißt das?",
+    "toldSays": "Du kommst weiter hinein, und nichts ist verloren. Aber die Leitung der Gruppe kann jetzt einen neuen Link machen. Dann geht deiner nicht mehr; verbundene Konten öffnen den Platz weiter. Wer den neuen Link bekommt, macht mit allem weiter, was in diesem Platz getan wurde. Redet miteinander. Was geschah, steht hier unter „Dein Link“.",
+    "lead": "Zwei sagen, dass ihnen dieser Platz gehört, seit dem {date}. Verbunden: {names}. Vielleicht hat noch jemand nur einen Link. Sprich mit allen.",
+    "leadHand": "Kommt jemand nicht mehr hinein? Dann mach einen neuen Link. Der jetzige geht danach nicht mehr. Die verbundenen Konten bleiben und sehen deinen Namen. Wer ihn bekommt, macht mit allem weiter, was in diesem Platz getan wurde, ganz gleich von wem. Trennen lässt sich das nicht.",
+    "leadIn": "Du bist oder warst selbst mit diesem Platz verbunden. Darum kann nur jemand anders, der die Gruppe leitet, hier einen neuen Link machen. Leitest du die Gruppe allein? Dann trenne zuerst dein Konto von diesem Platz, in deinem Konto unter „Meine Plätze“. Ist danach kein anderes Konto mehr verbunden, kannst du hier einen neuen Link machen.",
+    "closed": "War dein Konto mit dem Platz verbunden und jemand hat es weggenommen? Melde dich an: 30 Tage lang kannst du zurück."
   }
 }

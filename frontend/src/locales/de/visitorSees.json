@@ -65,6 +65,20 @@
     "context": {
       "one": "Die Notizen zum Zusammenhang von {count} Predigt sind noch nicht bestätigt. Ihre Aufnahme stünde ohne sie da.",
       "other": "Die Notizen zum Zusammenhang von {count} Predigten sind noch nicht bestätigt. Ihre Aufnahmen stünden ohne sie da."
-    }
+    },
+    "whole": {
+      "one": "{count} ganzer Text einer Quelle",
+      "other": "{count} ganze Texte von Quellen"
+    },
+    "quotes": {
+      "one": "{count} Zitat",
+      "other": "{count} Zitate"
+    },
+    "pictures": {
+      "one": "{count} Bild",
+      "other": "{count} Bilder"
+    },
+    "rightsSays": "Diese Quellen könnte dann jeder lesen und ihre Dateien laden. Welche davon zu allen dürfen, steht auf der Seite „Rechte“ der Bibliothek.",
+    "picturesSay": "Besuchern werden Bilder eines Textes nicht gezeigt, solange die Bibliothek keine Rechte hütet. Hütet sie Rechte, öffnet sie sich erst, wenn jedes Bild zu allen darf."
   }
 }

@@ -4,8 +4,9 @@
  */
 
 import type {
-  BridgeContent, ChunkEntry, Circle, EntranceContent, GroupContent, PackFile, QuestionContent, ReachFile, RegionEntry, SkeletonFile, Slide, Words, WorldEntry
+  BridgeContent, ChunkEntry, Circle, EntranceContent, FilterEntry, GroupContent, PackFile, QuestionContent, ReachFile, RegionEntry, SkeletonFile, Slide, Words, WorldEntry
 } from '../content/content';
+import type { Filter } from '../core/filters';
 import type { GroupId, LayerId, Question, QuestionId, Reach, RegionId, Tower, TowerId } from '../core/types';
 
 /**
@@ -22,6 +23,8 @@ export interface OpenLayer {
   readonly chunks: readonly ChunkEntry[];
   /** The skeleton files of all chunks, merged. Region id → rows. */
   readonly skeleton: SkeletonFile['regions'];
+  /** Left out: it has none. */
+  readonly filters?: readonly { readonly id: string; readonly entry: FilterEntry }[];
 }
 
 /** `RegionEntry.over` as the merging reads it: `land` = further circles this layer needed in a lower region that was full. */
@@ -77,6 +80,16 @@ export interface Problem {
   readonly ring?: readonly TowerId[];
 }
 
+export interface WorldFilter extends Filter {
+  readonly layer: LayerId;
+  readonly name: string;
+  readonly title: Words;
+  readonly for: Words;
+  /** In which words the curriculum and the subject are shown. */
+  readonly track?: { readonly curriculum: Words; readonly subject: Words };
+  readonly since?: number;
+}
+
 export interface World {
   /** The opened layer: under this id the wins are stored. */
   readonly id: LayerId;
@@ -94,6 +107,8 @@ export interface World {
   /** Which towers need this one, across all entrances. */
   readonly above: ReadonlyMap<TowerId, readonly TowerId[]>;
   readonly problems: readonly Problem[];
+  /** What can be chosen here: the filters of all layers, those of the base first (`core/filters.ts`). Usually none. */
+  readonly filters: readonly WorldFilter[];
   /**
    * Additions kept under another region than the one their tower stands in now, because the base moved the tower: which entries to
    * open for a region besides its own (`partsOf` in `stack.ts` gives all of them).

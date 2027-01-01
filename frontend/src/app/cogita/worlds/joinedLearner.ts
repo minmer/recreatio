@@ -297,6 +297,8 @@ export class JoinedLearner extends Learner {
   override keepAwards(add: Readonly<Record<string, number>>): Promise<void> { return this.via(() => this.own.keepAwards(add)); }
   override keepUnitDone(keys: readonly string[], at: number): Promise<void> { return this.via(() => this.own.keepUnitDone(keys, at)); }
   override takeValues(values: Readonly<Record<string, number>>): Promise<void> { return this.via(() => this.own.takeValues(values)); }
+  /* 0171 — what a place learned is brought base by base (`placeBases.ts`): each into its own. */
+  override takeFrom(...a: Parameters<Learner['takeFrom']>): ReturnType<Learner['takeFrom']> { return this.via(() => this.own.takeFrom(...a)); }
   override keepPlaced(changes: Readonly<Record<string, number>>): Promise<void> {
     return this.split(changes, (place) => `~placed.${place}`, (one, part) => one.keepPlaced(part as Record<string, number>));
   }

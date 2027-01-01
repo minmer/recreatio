@@ -176,7 +176,7 @@ public static partial class Chat
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         if (seat is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");
@@ -343,7 +343,7 @@ public static partial class Chat
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         if (seat is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");
@@ -401,7 +401,7 @@ public static partial class Chat
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         if (seat is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");

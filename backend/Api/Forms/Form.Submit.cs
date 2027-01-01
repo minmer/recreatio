@@ -198,11 +198,12 @@ public static partial class Form
 
         if (!string.IsNullOrWhiteSpace(body.SeatToken))
         {
-            await using var find = new SqlCommand("""
+            /* 0171 — a class place that is only for learning fills in no forms. */
+            await using var find = new SqlCommand($"""
                 SELECT id FROM app.access
                 WHERE token_sha256 = @token AND revoked_at IS NULL AND status = N'active'
                   AND (expires_at IS NULL OR expires_at > @now)
-                  AND (verify_hash IS NULL OR verified_at IS NOT NULL);
+                  AND (verify_hash IS NULL OR verified_at IS NOT NULL) AND {Audience.Whole("access")};
                 """, connection);
 
             find.Parameters.AddWithValue("@token",
@@ -374,6 +375,8 @@ public static partial class Form
         var registrationId = Ids.NewId();
         var now = DateTimeOffset.UtcNow;
 
+        var byOffice = mint is not null && who is not null && await MayOfficeOfAsync(connection, who.Value.AccountId, id, ctx.RequestAborted);
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         /* 0170 — first of all, because it takes the lock of the entrances: which roles this form gives (Form.Members.cs). */
@@ -389,14 +392,19 @@ public static partial class Form
             {
                 var seat = mint.Value;
 
-                await using (var open = new SqlCommand("""
+                /*
+                 * 0171 — the link is theirs from the beginning, and the service keeps no copy for the office. Not when the office fills the form in for
+                 * somebody: then it has seen the link, and nothing says that only the person has it.
+                 */
+                var links = Schema.PersonalLinksKnown;
+                await using (var open = new SqlCommand($"""
                     INSERT INTO app.access
                         (id, area_id, token_sha256, seat_key_sealed, seat_key_for_intake, epoch,
                          name_sealed, name_epoch, own_name_sealed, origin, created_by_role_id, created_at,
-                         link_sealed, verify_hash, verify_fields, verified_at)
+                         link_sealed, verify_hash, verify_fields, verified_at{(links ? ", link_own_at, link_mark" : "")})
                     VALUES (@id, @area, @token, @forLink, @forIntake, @epoch,
                             @named, @namedEpoch, @ownName, N'self', NULL, @now,
-                            @linkSealed, @verifyHash, @verifyFields, @verifiedAt);
+                            @linkSealed, @verifyHash, @verifyFields, @verifiedAt{(links ? ", @ownAt, @token" : "")});
                     """, connection, tx))
                 {
                     open.Parameters.AddWithValue("@id", seat.Id);
@@ -409,7 +417,8 @@ public static partial class Form
                     open.Parameters.AddWithValue("@namedEpoch", seat.Named is null ? DBNull.Value : seat.NamedEpoch);
                     open.Parameters.AddBlob("@ownName", seat.OwnName);
                     open.Parameters.AddWithValue("@now", now);
-                    open.Parameters.AddBlob("@linkSealed", seat.LinkSealed);
+                    open.Parameters.AddBlob("@linkSealed", links ? null : seat.LinkSealed);
+                    open.Parameters.Add("@ownAt", System.Data.SqlDbType.DateTimeOffset).Value = byOffice ? DBNull.Value : now;
                     open.Parameters.AddBlob("@verifyHash", seat.VerifyHash);
                     open.Parameters.AddWithValue("@verifyFields", (object?)seat.VerifyFields ?? DBNull.Value);
 

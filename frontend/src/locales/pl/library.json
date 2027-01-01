@@ -287,7 +287,8 @@
     "hint": "W tekście: <a>[@{key}]</a> albo <b>[@{key}, s. 12]</b> — zapisze się stały odnośnik, więc zmiana klucza niczego nie zepsuje.",
     "taken": "Ten klucz ma już inny wpis w tej bibliotece — zostanie uzupełniony literą.",
     "elsewhere": "Ten klucz ma już wpis w innej bibliotece, którą widzisz. Pisząc [@{key}] w tej bibliotece wybierasz ten wpis; w tekstach zapisze się stały odnośnik, więc nic się nie pomyli.",
-    "wrong": "Tylko litery, cyfry i znaki . _ : -"
+    "wrong": "Jeszcze nie zapisano: klucz może mieć tylko litery bez znaków diakrytycznych, cyfry i znaki . _ : -",
+    "instead": "Użyć „{key}”"
   },
   "entryJson": {
     "importOnly": "Import z JSON",

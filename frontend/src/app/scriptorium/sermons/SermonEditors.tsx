@@ -15,6 +15,7 @@ import { CONTEXT_KIND, isContextItem } from './context';
 import { useEntryDraft } from '../../library/entryDraft';
 import type { Entry, LibraryStore } from '../../library/libraryStore';
 import { RefPicker } from '../../library/LibraryPick';
+import { PickButton } from '../../library/pick/PickButton';
 import { mediaOf } from '../../library/music';
 import { toast } from '../../ui/dialogs';
 import { TagsInput } from '../../ui/TagsInput';
@@ -312,6 +313,7 @@ export function MaterialsEditor({ desk, data, set, commit, readOnly }: { desk: S
                 <RefPicker store={desk.store} kinds={kind === 'source' ? SOURCES : TEXTS} value={ids(m, 'ref')} multiple={false} busy={readOnly} canMake={false} onChange={(next) => list.change(i, { ref: next[0] ?? '' })} />
               )}
               {kind === 'source' && <input value={str(m, 'locator')} disabled={readOnly} placeholder={t('libraryKinds.sourceItem.locator.label')} aria-label={t('libraryKinds.sourceItem.locator.label')} onChange={(e) => list.change(i, { locator: e.target.value })} />}
+              {kind === 'source' && !readOnly && <PickButton kinds={SOURCES} onSource={(ref, locator) => list.change(i, { ref, locator })} />}
               {kind !== 'source' && kind !== 'text' && file === null && (
                 <input type="url" value={str(m, 'url')} disabled={readOnly} aria-label={t('sermons.material.url')} onChange={(e) => list.change(i, { url: e.target.value })} />
               )}

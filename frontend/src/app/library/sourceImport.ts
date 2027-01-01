@@ -43,6 +43,8 @@ export interface StoredTexts {
   readonly other?: (workRef: string) => TextHome | undefined;
   /** 2026-12-10 — die Zitate dieses Werks: weicht eines vom neuen Text ab, sagt die Vorschau es. */
   readonly quotes?: readonly QuoteOfWork[];
+  /** 2026-12-31 — what else is to be said about the plan (`figures/importPictures.ts`: its pictures). */
+  readonly also?: (plan: TextChangePlan) => { readonly lines: readonly string[]; readonly warnings: readonly string[] };
 }
 
 export interface QuoteOfWork { readonly title: string; readonly text: string; readonly locator: string }
@@ -85,7 +87,8 @@ export function previewPortions(work: LibEntry, manifest: TextManifest | undefin
   const lines = [...plan.lines];
   if (plan.writes.length === 0 && plan.removes.length === 0 && !lines.some((l) => l !== '')) return { error: plan.warnings[0] ?? t('librarySource.preview.nothing') };
   if (plan.unchecked > 0) lines.push(t('librarySource.preview.typesetting', { n: plan.unchecked }));
-  return { lines, warnings: [...plan.warnings, ...quoteWarnings(plan, stored.quotes ?? [])] };
+  const more = stored.also?.(plan) ?? { lines: [], warnings: [] };
+  return { lines: [...lines, ...more.lines], warnings: [...plan.warnings, ...quoteWarnings(plan, stored.quotes ?? []), ...more.warnings] };
 }
 
 /** Die Teile eines Textes, die ein Dokument braucht, aus ihrem Speicher (nach Schlüssel). */
@@ -243,7 +246,7 @@ function workEntryOf(raw: Record<string, unknown>): Record<string, unknown> {
  * des Textes zu diesem Werk schon hat (ein bekanntes Werk kann schon Teile haben).
  */
 export function planWorkWithText(
-  raw: unknown, base: ImportBase, textManifest: (workId: string) => TextManifest | undefined = () => undefined, tex?: TexCheck
+  raw: unknown, base: ImportBase, textManifest: (workId: string) => TextManifest | undefined = () => undefined, tex?: TexCheck, also?: StoredTexts['also']
 ): WorkWithTextPlan | { error: string } {
   if (!isObject(raw) || raw.format !== SOURCE_FORMAT) return { error: t('librarySource.withWork.expected', { format: SOURCE_FORMAT }) };
   if (raw.version !== SOURCE_VERSION) return { error: t('librarySource.import.unknownVersion', { version: String(raw.version), known: SOURCE_VERSION }) };
@@ -281,7 +284,7 @@ export function planWorkWithText(
 
   const docs = portionDocs(raw);
   const hasText = docs.some((d) => isObject(d) && (Array.isArray(d.blocks) || isObject(d.portion)));
-  const text = hasText ? previewPortions(work, textManifest(work.id), raw, tex) : { lines: [], warnings: [t('librarySource.withWork.noText')] };
+  const text = hasText ? previewPortions(work, textManifest(work.id), raw, tex, also === undefined ? {} : { also }) : { lines: [], warnings: [t('librarySource.withWork.noText')] };
   if ('error' in text) return text;
 
   const title = workTitle(work.data);
@@ -340,7 +343,7 @@ export const WORK_WITH_TEXT_EXAMPLE: Readonly<Record<string, unknown>> = {
 const TEXT_TYPES: readonly string[] = WORK_TYPES.filter((t) => !MUSIC_TYPES.has(t.value)).map((t) => t.value);
 const forText = (def: LibKind): LibKind => ({
   kind: def.kind, label: def.label, plural: def.plural, says: def.says, keyed: def.keyed, title: def.title, sort: def.sort, example: def.example,
-  fields: def.fields.filter((f) => f.when === undefined || TEXT_TYPES.some((workType) => f.when!({ workType })))
+  fields: def.fields.filter((f) => f.quiet !== true).filter((f) => f.when === undefined || TEXT_TYPES.some((workType) => f.when!({ workType })))
 });
 
 /**

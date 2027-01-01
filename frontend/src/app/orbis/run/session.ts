@@ -15,6 +15,8 @@ import type { Tree } from '../core/tree';
 import type { Spacing } from '../../cogita/knowness';
 import type { Stack } from '../store/openStack';
 import type { Brought } from './brought';
+import type { Chosen } from './chosen';
+import type { Needs } from './ways';
 import type { World } from '../world/world';
 
 /** A sentence for the person, already in their language, and whether trying again makes sense. */
@@ -35,6 +37,8 @@ export interface RegionLook {
   readonly due: number;
   readonly warn: number;
   readonly fallen: number;
+  /** Only where a part of the world is chosen: towers nobody chose that a chosen one needs. They are in `due`, `warn` and `fallen` too. */
+  readonly along?: { readonly towers: number; readonly won: number };
 }
 
 /** A slide and the layer that says it: its `lex:` is a shelf of that layer or of one beneath it. */
@@ -54,6 +58,8 @@ export interface TowerPage {
   readonly bridges: readonly (BridgeContent & { readonly id: string; readonly seen: boolean; readonly slides: readonly LayerSlide[] })[];
   /** Quiet check questions while explaining (`way: 'path'`): they do not count for winning this tower. */
   readonly practice: readonly QuestionId[];
+  /** Only where a part of the world is chosen: so many questions wait because they need something that is neither chosen nor known (D96). */
+  readonly later?: number;
 }
 
 /** One question to be put, and what a right answer to it would bring. */
@@ -131,6 +137,10 @@ export interface Session {
   tower(id: TowerId): TowerState;
   look(id: TowerId): TowerLook;
   region(id: RegionId | null): RegionLook;
+  /** What a tower stands on, by the entrance its page shows, and what of it is missing (`ways.ts`). */
+  needs(id: TowerId): Needs;
+  /** One can begin with it: so many towers it stands on. `null`: something is missing. */
+  free(id: TowerId): number | null;
   /** Knowness of a group now, 0 to 1; `null` as long as its region is not loaded. */
   group(id: GroupId): number | null;
 
@@ -162,6 +172,9 @@ export interface Session {
   treeRepeat(): Promise<Run | null>;
   /** Half an hour has passed since `treeRepeat` was asked last. */
   readonly timeForTreeRepeat: boolean;
+
+  /** Which part of the world this learner has chosen, and what there is to choose (`chosen.ts`). Nothing chosen: everything here is as in a world without filters. Left out: nothing can be chosen here. */
+  readonly chosen?: Chosen;
 
   /** Where one was last: the map's camera and the open tower or region. */
   place(): string | null;

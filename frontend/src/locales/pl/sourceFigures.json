@@ -1,0 +1,149 @@
+{
+  "bring": {
+    "filesName": {
+      "one": "{count} plik",
+      "few": "{count} pliki",
+      "many": "{count} plików",
+      "other": "{count} pliku"
+    },
+    "onePackage": "Wybierz naraz jeden e-book albo jeden ZIP, nie kilka.",
+    "protected": "Ten e-book ma zabezpieczenie przed kopiowaniem. Aplikacja nie wyjmuje rysunków z zabezpieczonych książek.",
+    "gone": "W paczce nie ma „{path}”.",
+    "title": "Rysunki tekstu",
+    "button": "Rysunki",
+    "reading": "Szukam rysunków w tekście",
+    "textFailed": "Nie udało się otworzyć tekstu. Spróbuj jeszcze raz.",
+    "noFigures": "Ten tekst nie wymienia żadnych rysunków.",
+    "have": {
+      "one": "Gotowe rysunki: {have} z {count}.",
+      "few": "Gotowe rysunki: {have} z {count}.",
+      "many": "Gotowe rysunki: {have} z {count}.",
+      "other": "Gotowe rysunki: {have} z {count}."
+    },
+    "lead": "Wybierz e-book (EPUB) tego tekstu, ZIP, folder albo pojedyncze rysunki. Najpierw zobaczysz, co pasuje; sam tekst się nie zmieni.",
+    "files": "Wybierz pliki",
+    "folder": "Wybierz folder",
+    "starting": "Zaczynam…",
+    "unnamed": "Rysunek {n} bez nazwy",
+    "fits": {
+      "one": "Pasuje: {count}",
+      "few": "Pasują: {count}",
+      "many": "Pasuje: {count}",
+      "other": "Pasuje: {count}"
+    },
+    "there": "Już są: {count}",
+    "missing": "Brakuje w tej paczce: {count}",
+    "loose": "Nie pasują nigdzie: {count}",
+    "tooBig": "Za duże (ponad {mb} MB): {count}",
+    "small": "Bardzo małe, może wzory: {count}",
+    "smallSays": "Zostaną dodane jak pozostałe. W tekście możesz potem zapisać wzór zamiast takiego rysunku.",
+    "by": {
+      "name": "po nazwie pliku",
+      "caption": "po podpisie w e-booku",
+      "label": "po numerze"
+    },
+    "smaller": {
+      "one": "Zmniejsz {count} duży skan ({size})",
+      "few": "Zmniejsz {count} duże skany ({size})",
+      "many": "Zmniejsz {count} dużych skanów ({size})",
+      "other": "Zmniejsz {count} dużego skanu ({size})"
+    },
+    "run": {
+      "one": "Dodaj {count} rysunek",
+      "few": "Dodaj {count} rysunki",
+      "many": "Dodaj {count} rysunków",
+      "other": "Dodaj {count} rysunku"
+    },
+    "stop": "Zatrzymaj",
+    "put": {
+      "one": "{count} rysunek jest na swoim miejscu.",
+      "few": "{count} rysunki są na swoich miejscach.",
+      "many": "{count} rysunków jest na swoich miejscach.",
+      "other": "{count} rysunku jest na swoich miejscach."
+    },
+    "unreadable": "Nie dało się odczytać jako rysunki: {list}",
+    "goOn": "Zatrzymano. Naciśnij jeszcze raz, aby dodać resztę.",
+    "broke": {
+      "one": "Przerwane po {count} rysunku: {reason} To, co dodane, zostaje. Naciśnij jeszcze raz, aby dokończyć.",
+      "few": "Przerwane po {count} rysunkach: {reason} To, co dodane, zostaje. Naciśnij jeszcze raz, aby dokończyć.",
+      "many": "Przerwane po {count} rysunkach: {reason} To, co dodane, zostaje. Naciśnij jeszcze raz, aby dokończyć.",
+      "other": "Przerwane po {count} rysunku: {reason} To, co dodane, zostaje. Naciśnij jeszcze raz, aby dokończyć."
+    },
+    "all": "Pokaż wszystkie ({count})",
+    "book": "Tytuł w e-booku: {title}",
+    "otherBook": "Tytuł w e-booku to „{title}”. Ten tekst to „{mine}”. Nazwy plików powtarzają się w każdym e-booku, więc trafiłyby tu rysunki z innej książki.",
+    "inText": "Rysunki w zdaniach: {count}",
+    "missingInText": "Brakuje w zdaniach: {count}",
+    "times": {
+      "one": "{count} miejsce",
+      "few": "{count} miejsca",
+      "many": "{count} miejsc",
+      "other": "{count} miejsca"
+    }
+  },
+  "zip": {
+    "notZip": "Ten plik nie jest ZIP-em ani e-bookiem (EPUB).",
+    "zip64": "Ta paczka jest za duża (ponad 4 GB). Podziel ją.",
+    "method": "Ta paczka jest spakowana w sposób, którego przeglądarka nie otworzy. Spakuj ją jeszcze raz jako zwykły ZIP.",
+    "broken": "Ta paczka jest uszkodzona. Skopiuj albo pobierz ją jeszcze raz."
+  },
+  "picture": "Rysunek",
+  "missing": "Brak rysunku",
+  "notOpened": "Nie udało się otworzyć tego rysunku.",
+  "enlarge": "Powiększ rysunek",
+  "edit": {
+    "add": "Dodaj rysunek",
+    "change": "Zmień rysunek",
+    "note": "Pozostało po przetworzeniu książki:",
+    "choose": "Wybierz rysunek",
+    "other": "Wybierz inny rysunek",
+    "working": "Zapisywanie…",
+    "unreadable": "„{name}” to nie jest obraz, który można tu pokazać (PNG, JPEG, WebP, GIF, AVIF albo SVG).",
+    "smaller": "Zmniejsz ten duży skan (teraz {size})",
+    "put": "Wstaw",
+    "loose": "Rysunki tej części, które straciły swoje miejsce",
+    "here": "Należy tutaj",
+    "credit": "Czyj rysunek (podpis pod nim)",
+    "ownGround": "Rysunek ma własne tło",
+    "remove": "Usuń rysunek",
+    "removeAsk": "Usunąć ten rysunek?",
+    "removeBody": "Plik zostanie tu usunięty. Tekst i podpis zostają."
+  },
+  "formula": {
+    "open": "Zapisz wzór zamiast rysunku",
+    "maybe": "Ten rysunek jest bardzo mały. Może to kawałek wzoru.",
+    "write": "Wzór (LaTeX)",
+    "fault": "Tego wzoru nie da się złożyć: {fault}",
+    "says": "Tu zamiast rysunku pokaże się wzór. Tekst książki się nie zmienia.",
+    "do": "Pokazuj wzór",
+    "everywhere": "Wzór pokaże się zamiast tego rysunku w całym tekście. Tekst książki się nie zmienia.",
+    "back": "Pokazuj znów rysunek"
+  },
+  "pack": {
+    "noText": "W tym ZIP-ie nie ma tekstu książki. Same rysunki dodasz przy tekście, przyciskiem „Rysunki”.",
+    "broken": "Plik {path} w ZIP-ie nie jest poprawnym JSON-em.",
+    "again": "Brakujące jeszcze rysunki z paczki zostaną dodane.",
+    "fits": "Rysunki, które znajdują swoje miejsce: {count} ({size})",
+    "missing": "Rysunki, których nie ma w paczce: {count} ({list})",
+    "loose": "Pliki, które nie pasują do żadnego rysunku i zostają poza tekstem: {count} ({list})",
+    "tooBig": "Za duże pliki: {count} ({list})",
+    "none": "Rysunki bez obrazu: {count} ({list}). Można je dodać później.",
+    "remembered": "Zapamiętane na później nazwy rysunków: {count}",
+    "broke": {
+      "one": "Tekst jest zapisany. Rysunki przerwano po {count}: {reason} Wybierz jeszcze raz tę samą paczkę, aby dokończyć.",
+      "few": "Tekst jest zapisany. Rysunki przerwano po {count}: {reason} Wybierz jeszcze raz tę samą paczkę, aby dokończyć.",
+      "many": "Tekst jest zapisany. Rysunki przerwano po {count}: {reason} Wybierz jeszcze raz tę samą paczkę, aby dokończyć.",
+      "other": "Tekst jest zapisany. Rysunki przerwano po {count}: {reason} Wybierz jeszcze raz tę samą paczkę, aby dokończyć."
+    }
+  },
+  "inText": {
+    "title": "Rysunek w zdaniu",
+    "everywhere": "To, co tu ustawisz, dotyczy każdego miejsca w tym tekście z tym samym plikiem.",
+    "places": {
+      "one": "W tej części stoi w {count} miejscu. To, co tu ustawisz, dotyczy każdego miejsca w tym tekście z tym samym plikiem.",
+      "few": "W tej części stoi w {count} miejscach. To, co tu ustawisz, dotyczy każdego miejsca w tym tekście z tym samym plikiem.",
+      "many": "W tej części stoi w {count} miejscach. To, co tu ustawisz, dotyczy każdego miejsca w tym tekście z tym samym plikiem.",
+      "other": "W tej części stoi w {count} miejsca. To, co tu ustawisz, dotyczy każdego miejsca w tym tekście z tym samym plikiem."
+    }
+  }
+}

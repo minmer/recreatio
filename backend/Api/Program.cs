@@ -198,6 +198,7 @@ Module.Map(app);
 /* 0064 — die Bibliothek: Werke, Zitate, Personen, Themen und die eigenen Texte. */
 Library.Map(app);
 LibraryCatalog.Map(app);
+FetchSources.Map(app);
 
 /* 0126 — Dostęp dla AI: ein Link, über den ein Assistent die drei Teile eines Bereichs liest — nur lesen. */
 AiAccess.Map(app);

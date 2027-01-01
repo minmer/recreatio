@@ -1,0 +1,79 @@
+/* ORBIS — choosing what concerns me: the list on the left, the map beside it; on a phone the map stays above the list. Nothing here moves. */
+
+.orb-part { display: grid; gap: var(--wk-space-2); font-size: var(--wk-text-md); }
+.orb-part p { margin: 0; }
+p.orb-part { margin: 0; }
+.orb-invites { list-style: none; margin: 0; padding: 0; display: grid; }
+.orb-invites li { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-3); padding-block: var(--wk-space-2); border-top: 1px solid var(--wk-line); }
+.orb-invites strong, .orb-invites small { display: block; overflow-wrap: anywhere; }
+.orb-invites small { color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.orb-invites .wk-btn { flex: none; min-height: 2.75rem; }
+.orb-choice-sign { flex: none; width: 44px; height: 36px; border-radius: var(--wk-radius); }
+
+/* -- Choosing ------------------------------------------------------------------------------------------ */
+
+.orb-choose { display: grid; grid-template-columns: minmax(20rem, 2fr) 3fr; align-items: start; gap: var(--wk-space-4); min-width: 0; }
+.orb-choose h1, .orb-choose h2, .orb-choose p { margin: 0; }
+.orb-choose-form { display: grid; gap: var(--wk-space-5); min-width: 0; }
+.orb-choose-form > * { min-width: 0; }
+.orb-choose .wk-btn, .orb-choose .wk-link-btn { min-height: 2.75rem; }
+.orb-choose .wk-link-btn { display: inline-flex; align-items: center; margin: 0; padding-inline: 0; }
+.orb-choose-map { position: sticky; top: calc(3.5rem + var(--wk-space-2)); height: calc(100dvh - 9rem); min-height: 20rem; max-height: 46rem; overflow: hidden; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); }
+.orb-choose fieldset { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.orb-choose legend { padding: 0; margin-bottom: var(--wk-space-2); font-weight: 600; }
+.orb-classes { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
+.orb-classes .wk-btn { min-width: 2.75rem; justify-content: center; }
+.orb-classes [aria-pressed='true'] { border-color: var(--wk-accent); background: var(--wk-accent-soft); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-accent); }
+
+.orb-subject { display: grid; gap: 0; }
+.orb-subject-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--wk-space-3); }
+.orb-subject-head label { font-weight: 600; overflow-wrap: anywhere; }
+.orb-subject-head output { flex: none; color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }
+.orb-subject.is-off :is(label, output) { color: var(--wk-muted); }
+.orb-subject input { box-sizing: border-box; width: 100%; height: 2.75rem; margin: 0; accent-color: var(--wk-accent); touch-action: pan-y; }
+.orb-ticks { display: flex; justify-content: space-between; margin-top: -0.4rem; padding-inline: 0.1rem; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.orb-ticks span { width: 1.4em; text-align: center; white-space: nowrap; }
+.orb-curriculum { display: grid; justify-items: start; }
+.orb-curriculum p { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.orb-other { justify-self: start; font-size: var(--wk-text-sm); text-align: start; }
+
+.orb-extras { list-style: none; margin: 0; padding: 0; }
+.orb-extras label { display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; gap: var(--wk-space-3); min-height: 3.25rem; padding-block: var(--wk-space-2); border-top: 1px solid var(--wk-line); cursor: pointer; }
+.orb-extras input { width: 1.375rem; height: 1.375rem; margin: 0; accent-color: var(--wk-accent); }
+.orb-extras strong, .orb-extras small { display: block; overflow-wrap: anywhere; }
+.orb-extras small, .orb-extras em { color: var(--wk-muted); font-size: var(--wk-text-sm); font-style: normal; }
+
+.orb-comes { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3) var(--wk-space-4); border-radius: var(--wk-radius); background: var(--wk-soft); }
+.orb-comes h2 { font-size: var(--wk-text-md); }
+.orb-comes p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--wk-space-3); }
+.orb-comes p span { color: var(--wk-muted); }
+.orb-comes .wk-link-btn { padding-inline: 0; text-align: start; }
+.orb-choose .orb-choose-lede { margin-top: var(--wk-space-2); color: var(--wk-ink-2); }
+
+.orb-choose-foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-4); padding-block: var(--wk-space-3); border-top: 1px solid var(--wk-line); background: var(--wk-ground); }
+.orb-choose-foot > p { flex: 1 1 12rem; }
+.orb-choose-foot small { display: block; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+
+.orb-tell { position: absolute; left: var(--wk-space-2); right: var(--wk-space-2); bottom: var(--wk-space-2); max-width: 24rem; max-height: calc(100% - 1rem); overflow-y: auto; display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3) var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
+.orb-tell h2 { padding-right: 2.75rem; font-size: var(--wk-text-md); overflow-wrap: anywhere; }
+
+@media (max-width: 60rem) {
+  .orb-choose { grid-template-columns: minmax(0, 1fr); }
+  .orb-choose-map { order: -1; z-index: 2; height: 15rem; min-height: 0; }
+}
+/* On a phone the bar of the app lies at the very bottom. */
+@media (max-width: 63.99rem) { .wk-root:has(.wk-phone-bar) .orb-choose-foot { bottom: calc(3.8rem + env(safe-area-inset-bottom, 0px)); } }
+
+/* -- Where the choice is found afterwards --------------------------------------------------------------- */
+
+.orb-mine { display: grid; gap: var(--wk-space-4); max-width: 44rem; }
+.orb-mine h1, .orb-mine p { margin: 0; }
+.orb-mine .wk-btn, .orb-mine .wk-link-btn { min-height: 2.75rem; }
+.orb-mine-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.orb-mine-list > li { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-3) var(--wk-space-4); }
+.orb-mine-list > li + li { border-top: 1px solid var(--wk-line); }
+.orb-mine-list small { color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.orb-mine-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--wk-space-3); }
+.orb-mine-head span { color: var(--wk-ink-2); }
+.orb-mine-single { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-3); }
+.orb-head-choice { min-height: 2.75rem; }

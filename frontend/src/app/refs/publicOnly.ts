@@ -8,6 +8,7 @@
  */
 
 import { refsOf, SKIP_KINDS } from '../library/refIndex';
+import { passageIdsIn } from '../library/passage/idsIn';
 
 type Data = Readonly<Record<string, unknown>>;
 export interface Home { readonly libraryId: string; readonly name: string; readonly title: string }
@@ -38,7 +39,8 @@ export function hiddenIn(kind: string, data: Data, world: PublicWorld): Hidden[]
   }
   if (SKIP_KINDS.has(kind)) return out;
   const seen = new Set<string>();
-  for (const r of refsOf({ data }, world.resolve)) {
+  /* the lasting address of a passage names an entry too */
+  for (const r of [...refsOf({ data }, world.resolve), ...passageIdsIn(JSON.stringify(data)).map((target) => ({ target, field: 'address' }))]) {
     if (seen.has(r.target)) continue;
     seen.add(r.target);
     const home = world.homeOf(r.target);

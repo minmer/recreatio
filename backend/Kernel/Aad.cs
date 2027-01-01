@@ -95,6 +95,12 @@ public enum Field
     /// </summary>
     SeatLink,
 
+    /// <summary>0171 — the link of a place, kept with the account that holds it (<c>access_holder.link_sealed</c>, under the person's key).</summary>
+    SeatHolderLink,
+
+    /// <summary>0171 — who made somebody a new link: the name of whoever leads, under the key of the place (<c>access_link_note.by_sealed</c>).</summary>
+    SeatLinkBy,
+
     /// <summary>
     /// 0047 — ein von Hand angelegter Schritt eines Formulars (Beschriftung und
     /// Erklaerung), versiegelt unter dem Schluessel des Formularbereichs.
@@ -653,6 +659,8 @@ public readonly record struct Aad
         Field.FormDesign              => "form_design",
         Field.ClaimInvite             => "claim_invite",
         Field.SeatLink                => "seat_link",
+        Field.SeatHolderLink          => "seat_holder_link",
+        Field.SeatLinkBy              => "seat_link_by",
         Field.StepLabel               => "step_label",
         Field.StepHelp                => "step_help",
         Field.TaskDutyLabel           => "task_duty_label",

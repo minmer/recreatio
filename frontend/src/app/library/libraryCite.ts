@@ -21,6 +21,7 @@ import { unreadable } from './libraryMarkup';
 import { t } from '../core/i18n';
 import { entryTitle, ids, MUSIC_TYPES, personName, str, workTitle, type LibEntry, type Lookup } from './libraryKinds';
 import { musicPeople, pieceBehind } from './music';
+import { copyKind } from './cite/copy';
 
 export interface Seg {
   readonly text: string;
@@ -69,7 +70,7 @@ function names(list: readonly string[], look: Lookup, form: (p: LibEntry | undef
 
 /* -- Bausteine einer Angabe -------------------------------------------------------------- */
 
-const join = (parts: readonly (readonly Seg[])[], separator = ', '): Seg[] => {
+export const joinSegs = (parts: readonly (readonly Seg[])[], separator = ', '): Seg[] => {
   const out: Seg[] = [];
   for (const part of parts) {
     if (part.length === 0 || segText(part).trim() === '') continue;
@@ -103,9 +104,22 @@ const titleOf = (work: LibEntry): Seg[] => {
   return title(sub === '' ? main : `${main}. ${sub}`);
 };
 
-const shortTitle = (work: LibEntry): Seg[] => {
-  const words = str(work.data, 'title').trim().split(/\s+/);
-  return title(words.length <= 4 ? words.join(' ') : `${words.slice(0, 4).join(' ')}…`);
+export const shortened = (text: string): string => {
+  const words = text.trim().split(/\s+/);
+  return words.length <= 4 ? words.join(' ') : `${words.slice(0, 4).join(' ')}…`;
+};
+const shortTitle = (work: LibEntry): Seg[] => title(shortened(str(work.data, 'title')));
+
+/** 2026-12-31 — the title of a work in the copy somebody had: an electronic one or a recording says so ("[e-book]"), like the notes of a piece. */
+const titleInCopy = (work: LibEntry, look: Lookup): Seg[] => {
+  const kind = copyKind(work, look), said = titleOf(work);
+  return said.length === 0 || (kind !== 'ebook' && kind !== 'recording') ? said : [...said, { text: t(kind === 'ebook' ? 'libraryCite.ebook' : 'libraryCite.audiobook') }];
+};
+/** Where a copy from a website was read. */
+const online = (work: LibEntry, look: Lookup): Seg[][] => {
+  if (copyKind(work, look) !== 'web') return [];
+  const url = str(work.data, 'url').trim(), accessed = str(work.data, 'accessed').trim();
+  return [url === '' ? [] : [{ text: url, href: url }], seg(accessed === '' ? '' : t('libraryCite.accessed', { date: accessed }))];
 };
 
 /**
@@ -128,15 +142,15 @@ function musicSegs(work: LibEntry, look: Lookup, mode: 'full' | 'short' | 'bib',
     return seg(list.length === 0 ? '' : `${prefix}${names(list, look, form)}`);
   };
   const where = mode === 'bib' ? [] : seg(locator);
-  if (mode === 'short') return join([seg(names(musicPeople(work, look), look, personShort)), shortTitle(named), seg(t('libraryCite.opCit')), where]);
+  if (mode === 'short') return joinSegs([seg(names(musicPeople(work, look), look, personShort)), shortTitle(named), seg(t('libraryCite.opCit')), where]);
   const performers = seg(ids(work.data, 'performers').length === 0 ? '' : t('libraryCite.performers', { names: names(ids(work.data, 'performers'), look, form) }));
   const label = seg([str(work.data, 'publisher'), str(work.data, 'year')].map((x) => x.trim()).filter(Boolean).join(', '));
   if (type === 'piece') {
-    return join([people('composers', ''), titleOf(work), seg(str(work.data, 'catalogue')), people('lyricists', t('libraryCite.lyricsBy')), people('arrangers', t('libraryCite.arrangedBy')), where]);
+    return joinSegs([people('composers', ''), titleOf(work), seg(str(work.data, 'catalogue')), people('lyricists', t('libraryCite.lyricsBy')), people('arrangers', t('libraryCite.arrangedBy')), where]);
   }
   if (type === 'score') {
     const { editors } = roles(work, look);
-    return join([
+    return joinSegs([
       people('composers', ''), [...titleOf(named), { text: t('libraryCite.score') }], seg(str(work.data, 'catalogue')), people('lyricists', t('libraryCite.lyricsBy')), people('arrangers', t('libraryCite.arrangedBy')),
       editors, volume(work), edition(work), placeYear(work, mode === 'bib'), where
     ]);
@@ -145,7 +159,7 @@ function musicSegs(work: LibEntry, look: Lookup, mode: 'full' | 'short' | 'bib',
     const composers = names(ids(work.data, 'composers').length > 0 ? ids(work.data, 'composers') : piece.id === work.id ? [] : ids(piece.data, 'composers'), look, personShort);
     const album = look.get(ids(work.data, 'album')[0] ?? '');
     const track = str(work.data, 'track').trim();
-    return join([
+    return joinSegs([
       [...titleOf(named), ...(composers === '' ? [] : [{ text: ` (${composers})` }])], performers, people('arrangers', t('libraryCite.arrangedBy')), seg(t('libraryCite.recording')), // i18n-ignore
       album === undefined ? [] : [{ text: t('libraryCite.in') }, ...titleOf(album)], seg(track === '' ? '' : t('libraryCite.number', { n: track })),
       album === undefined ? label : seg([str(album.data, 'publisher'), str(work.data, 'year') || str(album.data, 'year')].map((x) => x.trim()).filter(Boolean).join(', ')),
@@ -153,7 +167,7 @@ function musicSegs(work: LibEntry, look: Lookup, mode: 'full' | 'short' | 'bib',
     ]);
   }
   /* Płyta. */
-  return join([titleOf(work), performers, seg(t('libraryCite.album')), label, seg(str(work.data, 'catalogue')), where]);
+  return joinSegs([titleOf(work), performers, seg(t('libraryCite.album')), label, seg(str(work.data, 'catalogue')), where]);
 }
 
 /** Die Angabe eines Werks — ganz (`full`), kurz (`short`) oder für die Bibliografie (`bib`). */
@@ -167,20 +181,20 @@ export function workSegs(work: LibEntry, look: Lookup, mode: 'full' | 'short' | 
     const siglum = str(work.data, 'siglum').trim();
     if (mode !== 'bib' && locator !== '') return seg(siglum === '' ? locator : `${locator} (${siglum})`);
     const head: Seg[] = [...titleOf(work), ...(siglum === '' ? [] : [{ text: ` (${siglum})` }])]; // i18n-ignore
-    return join([head, edition(work), placeYear(work, mode === 'bib')]);
+    return joinSegs([head, edition(work), placeYear(work, mode === 'bib')]);
   }
 
-  if (mode === 'short') return join([seg(authors), shortTitle(work), seg(t('libraryCite.opCit')), where]);
+  if (mode === 'short') return joinSegs([seg(authors), shortTitle(work), seg(t('libraryCite.opCit')), where]);
 
   const { editors, translators } = roles(work, look);
   const container = look.get(ids(work.data, 'container')[0] ?? '');
 
   if (type === 'chapter' && container !== undefined) {
     const host = roles(container, look);
-    return join([
-      seg(authors), titleOf(work),
-      [{ text: t('libraryCite.in') }, ...titleOf(container)], host.editors, volume(container),
-      placeYear(container, mode === 'bib'),
+    return joinSegs([
+      seg(authors), titleInCopy(work, look),
+      [{ text: t('libraryCite.in') }, ...titleInCopy(container, look)], host.editors, volume(container),
+      placeYear(container, mode === 'bib'), ...online(container, look),
       mode === 'bib' ? seg(str(work.data, 'pages') === '' ? '' : t('libraryCite.pages', { pages: str(work.data, 'pages') })) : where
     ]);
   }
@@ -191,21 +205,21 @@ export function workSegs(work: LibEntry, look: Lookup, mode: 'full' | 'short' | 
     const vol = str(work.data, 'volume').trim();
     const issue = str(work.data, 'issue').trim();
     const host: Seg[] = journal === '' ? [] : [{ text: `„${journal}”${vol === '' ? '' : ` ${vol}`}${year === '' ? '' : ` (${year})`}` }];
-    return join([
-      seg(authors), titleOf(work), host, seg(issue === '' ? '' : t('libraryCite.number', { n: issue })),
+    return joinSegs([
+      seg(authors), titleInCopy(work, look), host, seg(issue === '' ? '' : t('libraryCite.number', { n: issue })),
       mode === 'bib' ? seg(str(work.data, 'pages') === '' ? '' : t('libraryCite.pages', { pages: str(work.data, 'pages') })) : where
     ]);
   }
 
   if (type === 'document') {
-    return join([seg(authors), titleOf(work), mode === 'bib' ? placeYear(work, false) : where]);
+    return joinSegs([seg(authors), titleInCopy(work, look), mode === 'bib' ? placeYear(work, false) : [], ...online(work, look), mode === 'bib' ? [] : where]);
   }
 
   if (type === 'web') {
     const url = str(work.data, 'url').trim();
     const accessed = str(work.data, 'accessed').trim();
-    return join([
-      seg(authors), titleOf(work),
+    return joinSegs([
+      seg(authors), titleInCopy(work, look),
       url === '' ? [] : [{ text: url, href: url }],
       seg(accessed === '' ? '' : t('libraryCite.accessed', { date: accessed })),
       mode === 'bib' ? [] : where
@@ -213,9 +227,9 @@ export function workSegs(work: LibEntry, look: Lookup, mode: 'full' | 'short' | 
   }
 
   /* Buch, Vortrag, anderes. */
-  const head = authors === '' ? [titleOf(work), editors] : [seg(authors), titleOf(work), editors];
-  return join([
-    ...head, volume(work), translators, edition(work), placeYear(work, mode === 'bib'),
+  const head = authors === '' ? [titleInCopy(work, look), editors] : [seg(authors), titleInCopy(work, look), editors];
+  return joinSegs([
+    ...head, volume(work), translators, edition(work), placeYear(work, mode === 'bib'), ...online(work, look),
     mode === 'bib' ? [] : where
   ]);
 }
@@ -240,7 +254,7 @@ export function citeSegs(target: LibEntry | undefined, locator: string, look: Lo
       state.last = target.id;
       return workSegs(target, look, 'full', locator);
     }
-    if (state.last === target.id) return join([seg(t('libraryCite.ibid')), seg(locator)]);
+    if (state.last === target.id) return joinSegs([seg(t('libraryCite.ibid')), seg(locator)]);
     const mode = state.seen.has(target.id) ? 'short' : 'full';
     state.seen.add(target.id);
     state.last = target.id;
@@ -251,10 +265,10 @@ export function citeSegs(target: LibEntry | undefined, locator: string, look: Lo
   /* 2026-10-22 — ein eigener Text kommt hier nur noch an, wenn jemand ihn ausdrücklich als Quelle nennt (Druck eines Zitats). */
   if (target.kind === 'text') {
     const date = str(target.data, 'date');
-    return join([[{ text: str(target.data, 'title') || t('libraryCite.text'), italic: true }], seg(date === '' ? '' : `(${date})`), seg(locator)], ' ');
+    return joinSegs([[{ text: str(target.data, 'title') || t('libraryCite.text'), italic: true }], seg(date === '' ? '' : `(${date})`), seg(locator)], ' ');
   }
-  if (target.kind === 'person') return join([seg(personName(target.data)), seg(locator)]);
-  return join([title(str(target.data, 'title') || str(target.data, 'name') || target.kind), seg(locator)]);
+  if (target.kind === 'person') return joinSegs([seg(personName(target.data)), seg(locator)]);
+  return joinSegs([title(str(target.data, 'title') || str(target.data, 'name') || target.kind), seg(locator)]);
 }
 
 /**
@@ -275,18 +289,18 @@ export function refLabel(ref: string, locator: string, look: Lookup): string {
 export function workBehind(target: LibEntry | undefined, look: Lookup): LibEntry | undefined {
   if (target === undefined) return undefined;
   if (target.kind === 'work') return target;
-  if (target.kind === 'quote') return look.get(ids(target.data, 'work')[0] ?? '');
+  /* 2026-12-31 — quoted after another work: that is the one that was seen */
+  if (target.kind === 'quote') { const after = look.get(ids(target.data, 'after')[0] ?? ''); return after === undefined || after.id === target.id ? look.get(ids(target.data, 'work')[0] ?? '') : after.kind === 'quote' ? look.get(ids(after.data, 'work')[0] ?? '') : after; }
   return undefined;
 }
 
 /** Die Bibliografie: jedes Werk einmal, nach Autor und Titel. */
 export function bibliography(works: readonly LibEntry[], look: Lookup): { work: LibEntry; segs: Seg[] }[] {
   const unique = [...new Map(works.map((w) => [w.id, w])).values()];
-  return unique
-    .map((work) => { const segs = workSegs(work, look, 'bib'); return { work, segs, sort: segText(segs).toLowerCase() }; })
-    .sort((a, b) => a.sort.localeCompare(b.sort, 'pl'))
-    .map(({ work, segs }) => ({ work, segs }));
+  return bibSort(unique.map((work) => ({ work, segs: workSegs(work, look, 'bib') })));
 }
+export const bibSort = <T extends { readonly segs: readonly Seg[] }>(list: readonly T[]): T[] =>
+  list.map((one) => ({ one, sort: segText(one.segs).toLowerCase() })).sort((a, b) => a.sort.localeCompare(b.sort, 'pl')).map((x) => x.one);
 
 /** Eine kurze Herkunft für eine Liste: „J. Ratzinger, Jezus z Nazaretu, s. 168". */
 export function originOf(quote: LibEntry, look: Lookup): string {

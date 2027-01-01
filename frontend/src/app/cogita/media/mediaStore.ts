@@ -159,11 +159,11 @@ const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
 });
 
 /** Ein Stück hinauf — bis zu dreimal (ein abgebrochenes Stück darf einfach noch einmal kommen; der Dienst ersetzt es). */
-async function putPart(libraryId: string, fileId: string, n: number, bytes: Uint8Array, signal?: AbortSignal): Promise<void> {
+async function putPart(libraryId: string, fileId: string, n: number, bytes: Uint8Array, signal?: AbortSignal, reach?: number): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     signal?.throwIfAborted();
     try {
-      await call(`${mediaPath(libraryId, fileId)}/part/${n}`, { method: 'PUT', body: new Blob([bytes as BlobPart]), ...(signal === undefined ? {} : { signal }) }, { 'Content-Type': 'application/octet-stream' });
+      await call(`${mediaPath(libraryId, fileId)}/part/${n}${reach === undefined ? '' : `?reach=${reach}`}`, { method: 'PUT', body: new Blob([bytes as BlobPart]), ...(signal === undefined ? {} : { signal }) }, { 'Content-Type': 'application/octet-stream' });
       return;
     } catch (error) {
       /* Nur wenn der Dienst nicht antwortete — ein Nein des Dienstes (Quote, Grösse, Recht) gilt. */
@@ -197,7 +197,7 @@ export async function uploadMedia(lib: CogitaLibrary, given: File, onProgress?: 
  */
 export async function uploadPieces(
   libraryId: string, newest: { epoch: number; key: Uint8Array }, file: File,
-  onProgress?: (done: number, total: number) => void, signal?: AbortSignal, measured?: MediaProbe
+  onProgress?: (done: number, total: number) => void, signal?: AbortSignal, measured?: MediaProbe, reach?: number
 ): Promise<PiecedRef> {
   if (file.size > MEDIA_MAX) throw new WorkspaceError(t('cogitaMedia.errors.tooBig', { mb: MEDIA_MAX / 1024 / 1024 }));
   const probe = measured ?? await probeMedia(file);
@@ -207,22 +207,22 @@ export async function uploadPieces(
   const piece = pieceFor(file.size);
   const pieces = piecesFor(file.size, piece);
   onProgress?.(0, file.size);
-  await putPart(libraryId, fileId, 0, await sealMediaHead(k, { name, type: probe.mime, size: file.size, duration: probe.duration }, piece), signal);
+  await putPart(libraryId, fileId, 0, await sealMediaHead(k, { name, type: probe.mime, size: file.size, duration: probe.duration }, piece), signal, reach);
   for (let i = 0; i < pieces; i++) {
     const plain = new Uint8Array(await file.slice(i * piece, Math.min(file.size, (i + 1) * piece)).arrayBuffer());
-    await putPart(libraryId, fileId, i + 1, await sealMediaPiece(k, i, pieces, plain), signal);
+    await putPart(libraryId, fileId, i + 1, await sealMediaPiece(k, i, pieces, plain), signal, reach);
     onProgress?.(Math.min(file.size, (i + 1) * piece), file.size);
   }
-  await finishPieces(libraryId, fileId, newest.epoch, pieces + 1, signal);
+  await finishPieces(libraryId, fileId, newest.epoch, pieces + 1, signal, reach);
   return { file: fileId, type: mediaTypeOf(probe.mime), name, mime: probe.mime, library: libraryId, pieced: true, piece, pieces };
 }
 
 /** Zusammensetzen lassen — ein abgebrochenes `finish` darf noch einmal kommen (der Dienst sagt dann `already`). */
-async function finishPieces(libraryId: string, fileId: string, epoch: number, parts: number, signal?: AbortSignal): Promise<void> {
+async function finishPieces(libraryId: string, fileId: string, epoch: number, parts: number, signal?: AbortSignal, reach?: number): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     signal?.throwIfAborted();
     try {
-      await call(`${mediaPath(libraryId, fileId)}/finish?epoch=${epoch}&parts=${parts}`, { method: 'POST', ...(signal === undefined ? {} : { signal }) });
+      await call(`${mediaPath(libraryId, fileId)}/finish?epoch=${epoch}&parts=${parts}${reach === undefined ? '' : `&reach=${reach}`}`, { method: 'POST', ...(signal === undefined ? {} : { signal }) });
       return;
     } catch (error) {
       if (attempt >= 2 || signal?.aborted === true || !(error instanceof Unreachable)) throw spaceRefusal(error);

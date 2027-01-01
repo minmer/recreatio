@@ -12,6 +12,7 @@ import { WorkspaceError } from '../../core/session';
 import { useEntryDraft } from '../../library/entryDraft';
 import { ids, itemsOf, MARK_HOW, MARK_ROLES, NODE_STATUS, num, str, wordCount } from '../../library/libraryKinds';
 import { RefPicker } from '../../library/LibraryPick';
+import { PickButton } from '../../library/pick/PickButton';
 import { StageChip } from './LevelView';
 import { acceptPatch, readReview, roleLabel, stageOf } from './workModel';
 import type { T } from '../../core/i18n';
@@ -240,6 +241,7 @@ export function NodePanel({ ctx, node }: { ctx: WorkCtx; node: WorkNode }) {
           <div className="work-source-add">
             <RefPicker store={store} kinds={['work', 'quote']} value={[]} multiple={false} canMake={false} placeholder={t('workUi.node.addSource')}
               onChange={(next) => { if (next[0] !== undefined) set({ sources: [...itemsOf(data, 'sources'), { source: next[0] }] }); }} />
+            <PickButton kinds={['work', 'quote']} onSource={(source, locator) => set({ sources: [...itemsOf(data, 'sources'), { source, ...(locator === '' ? {} : { locator }) }] })} />
             <button type="button" className="wk-link-btn" onClick={() => set({ sources: [...itemsOf(data, 'sources'), { note: '' }] })}>{t('workUi.node.addSourceNote')}</button>
           </div>
         )}

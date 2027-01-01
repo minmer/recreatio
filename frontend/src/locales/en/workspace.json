@@ -129,7 +129,13 @@
     "list": "list",
     "record": "Record of changes",
     "recordFound": "there is something to look at",
-    "danger": "Report: a child may be in danger"
+    "danger": "Report: a child may be in danger",
+    "takenAway": "{area}: somebody took your account away from your place",
+    "takenAwayUntil": "back until {date}",
+    "leaderLink": "{area}: whoever leads the group made a new link to your place",
+    "leaderLinkOn": "On {date}. Your place says who it was.",
+    "claim": "{area}: somebody says that your place is theirs",
+    "claimOn": "Since {date}. You keep everything. But whoever leads the group can now make a new link here; yours then stops working."
   },
   "alertList": {
     "seenTitle": "Reviewed — don't show as new any more",

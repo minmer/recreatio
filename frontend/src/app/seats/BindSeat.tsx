@@ -12,12 +12,18 @@
  * war — vorgewählt, nicht gebunden.
  *
  * 2026-12-31 — VORGEWÄHLT IST SONST NUR, WER ES GEWISS IST: die einzige Person des Kontos, wenn der Platz auf ihren Namen lautet. Ein Elternteil bindet
- * den Platz eines Kindes, und der trägt einen anderen Namen. Was mit dem Platz in Orbis gelernt wurde, kommt erst nach der Frage „Warst du das?" mit
- * (`orbis/store/placeAlong.ts`); mit „Nein" bleibt es beim Platz und kann von hier aus später mitkommen. Wer einmal Ja gesagt hat, wird nicht mehr
- * gefragt: was danach noch beim Platz ankam, kommt mit, sobald er wieder benutzt wird.
+ * den Platz eines Kindes, und der trägt einen anderen Namen.
+ *
+ * <b>Hat jemand mit dem Platz gelernt, wird VOR dem Verbinden gefragt: „Warst du das?"</b> (0171, DECISIONS.md R36) „Nein" verbindet nichts. „Ja" verbindet,
+ * und was gelernt wurde, kommt mit (`orbis/store/placeAlong.ts`). Wer sich um den Platz eines anderen kümmert, sagt das: Dann wird verbunden, und das
+ * Gelernte bleibt beim Platz; es kann von hier aus später mitkommen. Wer einmal Ja gesagt hat, wird nicht mehr gefragt: was danach noch beim Platz ankam,
+ * kommt mit, sobald er wieder benutzt wird. Was Verbinden heisst, steht vor dem Druck da.
+ *
+ * <b>Ein alter Link, den vielleicht noch andere kennen, steht vor dem Verbinden da</b>, mit dem Knopf für einen neuen: Wer ihn hat, kann ein Konto
+ * wieder wegnehmen. Gleich nach dem Verbinden wird es noch einmal angeboten.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { fromBase64Url } from '../core/crypto';
 import { rich, useT } from '../core/i18n';
@@ -30,10 +36,14 @@ import { bindSeat, loadMySeats } from './seat';
 import type { SeatView } from './seatContext';
 
 const bold = { b: (s: string, key: number) => <strong key={key}>{s}</strong> };
+const PlaceAccess = lazy(() => import('./PlaceAccess'));
 const along = () => import('../orbis/store/placeAlong');
 const same = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
 
-/** `look`: wird nachgesehen. `ask`: „Warst du das?". `stays`: Nein. `unread`: gerade nicht nachzusehen. `offer`: gehört dieser Person, mitgekommen ist nichts. */
+/** Vor dem Verbinden: `look` wird nachgesehen, `ask` „Warst du das?", `no` Nein, `unread` gerade nicht nachzusehen. */
+type Before = 'look' | 'ask' | 'no' | 'unread' | null;
+
+/** Verbunden. `look`: wird nachgesehen. `ask`: „Warst du das?". `stays`: Nein. `unread`: gerade nicht nachzusehen. `offer`: gehört dieser Person, mitgekommen ist nichts. */
 type Step = 'look' | 'ask' | 'stays' | 'unread' | 'offer' | 'going' | PlaceCame;
 
 export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
@@ -51,8 +61,12 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
   /** An wen der Platz gebunden ist, und ob das eben hier geschah. */
   const [bound, setBound] = useState<{ readonly person: SealedRole; readonly now: boolean } | null>(null);
   const [step, setStep] = useState<Step>('look');
+  const [before, setBefore] = useState<Before>(null);
   const [left, setLeft] = useState<PlaceLeft | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  /** Others may know the link in use; `renew`: its new one is being made, was made, or is not wanted now. */
+  const [old, setOld] = useState(false);
+  const [renew, setRenew] = useState<'open' | 'made' | 'no' | null>(null);
   const names = useRoleNames(who);
   const t = useT();
 
@@ -89,6 +103,14 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [who, prefer, quiet, seat.seatId, seat.token]);
 
+  const fresh = quiet || seat.recipientName === undefined;
+  useEffect(() => {
+    if (who == null || fresh || seat.seatKey === null) return undefined;
+    let alive = true;
+    void import('./ownLink').then((m) => m.linkState(seat.token)).then((said) => { if (alive) setOld(said.ready && said.state === 'known'); }, () => undefined);
+    return () => { alive = false; };
+  }, [who, fresh, seat.token, seat.seatKey]);
+
   /** Wer vorgewählt ist, solange niemand gewählt hat; '' — niemand. */
   const certain = useMemo(() => {
     const wanted = persons.find((p) => p.id.toLowerCase() === prefer?.toLowerCase());
@@ -116,23 +138,61 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
     });
   };
 
+  const wanted = others.find((p) => p.id === chosen);
+
+  /** Erst nachsehen, dann fragen, dann verbinden. Ein eben entstandener Platz hat nichts, wonach zu fragen wäre. */
   const bind = async () => {
-    const person = others.find((p) => p.id === chosen);
-    if (person === undefined || seat.seatKey === null) return;
+    if (wanted === undefined) return;
+    if (seat.recipientName === undefined || ring === null || wanted.kind !== 'person') { await connect('nothing'); return; }
+    setBefore('look');
+    const got = await along().then((m) => m.placeLeft(seat.token)).catch(() => null);
+    setLeft(got);
+    if (got === null) setBefore('unread');
+    else if (got.answers > 0 || got.goals) setBefore('ask');
+    else await connect('nothing');
+  };
+
+  /** `take`: das war ich. `stays`: der Platz von jemandem, um den ich mich kümmere. `nothing`: gelernt hat dort niemand. */
+  const connect = async (then: 'take' | 'stays' | 'nothing') => {
+    if (wanted === undefined || seat.seatKey === null) return;
+    const person = wanted;
 
     setBusy(true);
     setFailed(null);
 
     try {
-      await bindSeat(seat.token, seat.seatId, seat.seatKey, person);
+      await bindSeat(seat.token, seat.seatId, seat.seatKey, person, names.get(person.id) ?? null);
+      setBefore(null);
+      setPicked(null);
       setBound({ person, now: true });
-      if (ring !== null && person.kind === 'person') ask(); else setStep('nothing');
+      /* 0171 — the account's places are read again: this device learns the page the place belongs to, too. */
+      void import('./accountSeats').then((m) => m.keepWithAccount(seat.token)).catch(() => undefined);
+      if (then === 'take' && ring !== null) { void along().then((m) => { m.sayYes(seat.seatId, person.id); }); take(person, ring); } else setStep(then === 'take' ? 'offer' : then);
     } catch (e) {
+      setBefore(null);
       setFailed(e instanceof WorkspaceError ? e.message : t('seats.bind.failed'));
     } finally {
       setBusy(false);
     }
   };
+
+  /** `after`: verbunden ist schon; dann kann man es auch lassen. */
+  const oldLink = (when: 'before' | 'after'): ReactNode => (renew === 'made' ? <p className="wk-done" role="status" data-bind-old="made">{t('seats.bind.old.made')}</p>
+    : !old || renew === 'no' ? null : (
+      <div className="wk-note wk-own-link" data-bind-old={when}>
+        <p>{t(`seats.bind.old.${when}`)}</p>
+        {renew === 'open' ? (
+          <Suspense fallback={null}>
+            <PlaceAccess seatId={seat.seatId} token={seat.token} seatKey={seat.seatKey} start="link" onMade={() => { setRenew('made'); setOld(false); }} />
+          </Suspense>
+        ) : (
+          <div className="wk-actions">
+            <button type="button" className="wk-btn wk-btn-line" onClick={() => setRenew('open')} data-bind-renew="">{t('seats.own.new')}</button>
+            {when === 'after' && <button type="button" className="wk-btn wk-btn-line" onClick={() => setRenew('no')} data-bind-renew-no="">{t('seats.bind.skip')}</button>}
+          </div>
+        )}
+      </div>
+    ));
 
   let linked: ReactNode = null;
   if (bound !== null) {
@@ -162,6 +222,8 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
             <button type="button" className="wk-btn wk-btn-line" data-place-take="" onClick={ask}>{t('seats.bind.orbis.take')}</button>
           </div>
         )}
+        {/* Not while something is on its way: it goes through the link in use. */}
+        {now && step !== 'look' && step !== 'ask' && step !== 'going' && oldLink('after')}
       </div>
     );
   }
@@ -181,9 +243,41 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
     );
   }
 
+  if (wanted !== undefined && (before === 'ask' || before === 'no' || before === 'unread')) {
+    const again = <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => setBefore(null)} data-bind-back="">{t('common.back')}</button>;
+    return (
+      <>
+        {linked}
+        <div className="wk-note wk-own-link" role="group" aria-label={t('seats.bind.orbis.ask.title')} data-bind-first={before}>
+          {before === 'ask' && left !== null ? (
+            <>
+              <p><strong>{t('seats.bind.orbis.ask.title')}</strong></p>
+              <p>{left.answers === 0 ? t('seats.bind.orbis.ask.goals') : t('seats.bind.orbis.ask.answers', { count: left.answers })}{seat.recipientName == null ? '' : ` ${t('seats.bind.orbis.ask.place', { place: seat.recipientName })}`}</p>
+              <p>{t('seats.bind.first.says', { name: called(wanted) })}</p>
+              <p>{t('seats.bind.first.careSays')}</p>
+              {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
+              <div className="wk-actions">
+                <button type="button" className="wk-btn" disabled={busy} onClick={() => void connect('take')} data-bind-yes="">{busy ? t('seats.bind.binding') : t('seats.bind.first.yes')}</button>
+                <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => setBefore('no')} data-bind-no="">{t('seats.bind.first.no')}</button>
+                <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => void connect('stays')} data-bind-care="">{t('seats.bind.first.care')}</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p role="status">{t(before === 'no' ? 'seats.bind.first.nothing' : 'seats.bind.first.unread')}</p>
+              <div className="wk-actions">{again}</div>
+            </>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  const waits = busy || before === 'look';
   return (
     <>
     {linked}
+    {oldLink('before')}
     <form className="wk-form" onSubmit={(e) => { e.preventDefault(); void bind(); }} data-seat-bind="">
       {onSkip !== undefined && <p className="wk-lede">{t('seats.bind.ask')}</p>}
       <label className="wk-field">
@@ -194,16 +288,16 @@ export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
         </select>
       </label>
 
-      <p className="wk-hint">{t('seats.bind.hint')}</p>
+      <p data-bind-means="">{t('seats.bind.means')} {t('seats.noWay.you')}</p>
 
       {failed !== null && <p className="wk-error">{failed}</p>}
 
       <div className="wk-actions">
-        <button type="submit" className="wk-btn" disabled={busy || chosen === ''}>
-          {busy ? t('seats.bind.binding') : t('seats.bind.bind')}
+        <button type="submit" className="wk-btn" disabled={waits || chosen === ''}>
+          {waits ? t('seats.bind.binding') : t('seats.bind.bind')}
         </button>
         {onSkip !== undefined && (
-          <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={onSkip}>{t('seats.bind.skip')}</button>
+          <button type="button" className="wk-btn wk-btn-line" disabled={waits} onClick={onSkip}>{t('seats.bind.skip')}</button>
         )}
       </div>
     </form>

@@ -198,11 +198,13 @@ const collections = real({
   ] },
   upper: { part: 'lexicon', entries: [entry('set2', 'settings', { handle: 'school', sources: [{ id: 'lex', kind: 'knowledge', name: 'Lex' }] }), entry('a1', 'entity', { _kinds: ['addition'], of: 't1', text: 'More' })] },
   other: { part: 'lexicon', entries: [entry('set3', 'settings', { handle: 'chem', worlds: [{ id: 'lex', handle: 'physics', name: 'Lex' }] }), entry('c1', 'entity', { name: 'Mass', needs: ['@@physics:@physics/inertia'] })] },
-  desk: { part: 'scriptorium', entries: [entry('s1', 'text', { title: 'A sermon', body: 'He says [@newton1687, p. 40] that [[rest|@t1]] is nothing special.' })] },
+  desk: { part: 'scriptorium', entries: [entry('log1', 'importlog', { at: '2026-12-31T22:48', undo: '@t1', changes: [{ id: 't1', kind: 'entity', title: 'Rest', change: 'new' }] }), entry('s1', 'text', { title: 'A sermon', body: 'He says [@newton1687, p. 40] that [[rest|@t1]] is nothing special.' })] },
   studio: { part: 'cantorium', entries: [entry('v1', 'song', { title: 'Song', work: 'w2' })] }
 });
 const slide = (n, text) => ({ n, name: `s${n}`, text });
-const tower = (id, title, more = {}) => ({ id, name: title.toLowerCase(), title, slides: [], entrances: [], groups: [], questions: [], bridges: [], ...more });
+/* as the app writes them: the title stands in the index of the world, never in the pack */
+const TITLES = {};
+const tower = (id, title, more = {}) => (TITLES[id] = title, { id, slides: [], entrances: [], groups: [], questions: [], bridges: [], ...more });
 const file = (name, towers) => ({ file: name, hash: '', bytes: 1, towers });
 const packs = real({
   p1: { v: 1, towers: [
@@ -213,7 +215,7 @@ const packs = real({
 });
 const region = (n, name, list, uses = []) => ({ v: 1, own: { n, name, parent: null, order: n, title: name, question: '?', land: [], chunk: 'c' }, towers: list[0].towers.length, packs: list, uses });
 const world = (id, more) => ({ v: 1, handle: id, title: `World ${id}`, language: 'en', audience: '', viewpoint: '', shelves: [], state: 1, next: { tower: 9, region: 9, inner: 9 }, ...more });
-const rowsOf = (list) => list.map((id, i) => ({ id, name: id, title: id, ways: [], groups: [], x: i, y: 0, height: 0, minutes: 1 }));
+const rowsOf = (list) => list.map((id, i) => ({ id, name: id, title: TITLES[id] ?? id, ways: [], groups: [], x: i, y: 0, height: 0, minutes: 1 }));
 const layers = {
   orb: { id: 'orb', world: world('orb', { shelves: [{ name: 'lex', library: 'lex', part: 'lexicon' }, { name: 'bib', library: 'books', part: 'bibliotheca' }] }), regions: [region(1, 'Mechanics', [file('p1', ['orb:1', 'orb:2'])])], chunks: [], skeleton: { 'orb:1': rowsOf(['orb:1', 'orb:2']) } },
   high: { id: 'high', world: world('high', { base: { library: 'orb', state: 1 } }), regions: [region(1, 'More', [file('p2', ['high:1'])], ['orb:1'])], chunks: [], skeleton: { 'high:1': rowsOf(['high:1']) } }
@@ -228,9 +230,9 @@ const readers = ({ closed: shut = {}, open: near = [], log = [], slow = null } =
     const { entries } = collections[one.library];
     return { library: one.library, entries: () => entries, ownByKey: (k) => entries.find((e) => e.key?.toLowerCase() === k.toLowerCase()), title: (e) => e.data.title ?? e.data.name ?? '', href: (e) => `#/${one.library}/${e.id}` };
   },
-  layer: async (one) => {
+  layer: async (one, whole) => {
     if (shut[one.library] !== undefined) throw new m.CannotRead(shut[one.library]);
-    return { layer: layers[one.library], pack: async (_r, f) => packs[f.file], href: (kind, id) => `#/${one.library}/${kind}/${id}` };
+    return { layer: whole ? layers[one.library] : { ...layers[one.library], skeleton: {} }, pack: async (_r, f) => packs[f.file], href: (kind, id) => `#/${one.library}/${kind}/${id}` };
   }
 });
 const list = (d) => d.found.map((f) => short([f.part, f.way, f.id, f.target, f.place].join(' '))).sort();
@@ -366,6 +368,9 @@ const look = m.lookupFrom(await m.openWords([{ en: '[[body|lex:inertia]] [[x|lex
 assert.equal(look.term('lex:inertia').title, 'Inertia');
 assert.equal(look.term('lex:nothing'), undefined);
 assert.match(look.quote('bib:law1', 'p. 13').origin, /Principia/);
+assert.equal(look.openQuote, undefined, 'the line under a quotation is only read');
+const seenQuotes = []; m.lookupFrom(new Map([['bib:law1|p. 13', law]]), (r) => seenQuotes.push(r), true).openQuote('bib:law1', 'p. 13');
+assert.deepEqual(seenQuotes, [law], 'with the switch it opens the card of its source');
 assert.equal(look.quote('bib:law1', 'p. 13').text, 'Every body perseveres.');
 ok('a passage of the Bibliotheca; what is missing says why; ready for the slides');
 

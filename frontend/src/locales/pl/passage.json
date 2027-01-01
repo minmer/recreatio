@@ -1,0 +1,109 @@
+{
+  "counted": "policzone przez aplikację, nie wydrukowane w książce",
+  "loading": "Szukam fragmentu…",
+  "closed": {
+    "title": "Tego fragmentu nie można tu otworzyć",
+    "says": "Możliwe, że nie jest dla wszystkich albo już go nie ma. Zapytaj osobę, od której masz ten adres."
+  },
+  "offline": {
+    "title": "Nie ma połączenia",
+    "says": "Sprawdź internet i spróbuj jeszcze raz."
+  },
+  "again": "Spróbuj ponownie",
+  "where": "Gdzie stoi",
+  "here": "Słowa",
+  "wholeVerse": "Adres prowadzi do części wersetu. Tu stoi cały werset.",
+  "moved": "Ten fragment stoi teraz gdzie indziej w tekście. Znaleźliśmy go po słowach.",
+  "changed": "Słowa w tym tekście zostały zmienione. Tu stoi to, co jest tam teraz.",
+  "unsure": "Tego miejsca w tekście już nie ma, a te słowa stoją w nim kilka razy.",
+  "gone": "W tym tekście nie ma już ani tego miejsca, ani tych słów.",
+  "openText": "Otwórz w całym tekście",
+  "find": {
+    "title": "Znajdź w swoim egzemplarzu",
+    "which": "Co masz w ręku?",
+    "print": "Książkę",
+    "ebook": "E-book",
+    "audio": "Audiobook",
+    "begins": "Fragment zaczyna się od słów",
+    "ends": "i kończy się słowami",
+    "scene": "Co się tu dzieje",
+    "chapter": "Rozdział",
+    "volume": "część {n}",
+    "chapterMay": "W Twoim wydaniu rozdziały mogą mieć inne numery. Patrz wtedy na słowa.",
+    "paragraph": "Akapit",
+    "start": "na samym początku rozdziału",
+    "early": "w pierwszej części rozdziału",
+    "middle": "mniej więcej w połowie rozdziału",
+    "late": "w drugiej części rozdziału",
+    "end": "pod koniec rozdziału",
+    "bar": "{percent}% rozdziału jest przed tym fragmentem",
+    "near": "W pobliżu stoją słowa",
+    "type": "Wpisz te słowa w wyszukiwarkę e-booka",
+    "more": "Te słowa stoją w książce więcej niż raz. Weź to miejsce, które leży we właściwym rozdziale.",
+    "nothing": "Nic nie znalazł? Wpisz tylko dwa z tych słów albo jedno ze słów w pobliżu.",
+    "open": "Otwórz książkę na tym rozdziale. Na jakich stronach się zaczyna i kończy?",
+    "first": "Zaczyna się na stronie",
+    "last": "Kończy się na stronie",
+    "about": "Szukaj około strony {page}.",
+    "beside": "Jeśli nie ma go tam, sprawdź stronę przed nią i stronę po niej.",
+    "order": "Ostatnia strona nie może być przed pierwszą.",
+    "found": "Znaleziony na stronie",
+    "keep": "Zapisz",
+    "kept": "Dziękujemy. Następne fragmenty w tej książce znajdziesz dokładniej. Zostaje to tylko na tym urządzeniu.",
+    "notKept": "Ta przeglądarka niczego nie zapamiętuje.",
+    "outside": "Ta strona nie leży w tym rozdziale.",
+    "known": "Znane wydania",
+    "knownPage": "{name}: strona {page}",
+    "knownAbout": "{name}: około strony {page}",
+    "thisEdition": "To wydanie: strona {page}",
+    "untried": "Tego jeszcze nie sprawdziliśmy z prawdziwym audiobookiem.",
+    "openAudio": "O której minucie zaczyna się ten rozdział i o której kończy?",
+    "from": "Początek",
+    "to": "Koniec",
+    "aboutTime": "Posłuchaj od około {time}.",
+    "noPercent": "Nie wiemy, jak daleko w rozdziale to stoi. Szukaj po słowach."
+  },
+  "confirm": {
+    "title": "Potwierdź to wydanie dla wszystkich",
+    "says": "Inni zobaczą nazwę wydania i te strony.",
+    "name": "Wydawnictwo i rok",
+    "do": "Potwierdź",
+    "done": "Potwierdzone"
+  },
+  "share": {
+    "open": "Adres i przypis",
+    "title": "Adres tego fragmentu",
+    "says": "Ten adres zawsze prowadzi do tego samego fragmentu. Można go wysłać albo wydrukować jako kod.",
+    "copy": "Kopiuj adres",
+    "print": "Drukuj",
+    "narrow": "Otworzy go tylko ten, kto może czytać tę książkę. Nie wstawiaj go na stronę dla wszystkich.",
+    "pageLeft": "Strony nie ma w adresie, bo należy do innego wydania.",
+    "footnote": "Przypis",
+    "copyFootnote": "Kopiuj przypis"
+  },
+  "save": {
+    "open": "Zapisz jako fragment, który każdy znajdzie",
+    "says": "Zapisane zostaną tylko liczby i kilka słów poniżej, nigdy tekst książki.",
+    "where": "Gdzie zapisać",
+    "nowhere": "Najpierw potrzebny jest opis tej książki w zbiorze, w którym możesz pisać.",
+    "do": "Zapisz",
+    "done": "Zapisane",
+    "see": "Otwórz stronę tego fragmentu",
+    "publicMark": " (widzą wszyscy)"
+  },
+  "edit": {
+    "open": "Popraw wskazówki"
+  },
+  "text": {
+    "short": "Tu widać tylko początek.",
+    "kept": "Samych słów tu nie ma, bo nie wiadomo, czy każdy może je czytać. Tak znajdziesz je w swoim egzemplarzu.",
+    "begins": "Tu widać tylko początek cytatu. Znajdź go w swoim egzemplarzu: miejsce podano wyżej.",
+    "away": "Tekst tej książki nie jest tu dostępny.",
+    "next": "Otwórz własny egzemplarz w miejscu podanym wyżej. Jeśli nie masz tej książki, zapytaj osobę, od której masz ten adres."
+  },
+  "visitors": {
+    "free": "Kto otworzy ten adres bez konta, nie zobaczy słów: nikt nie zapisał, że są wolne. Jeśli są, zapisz to na stronie „Prawa” i włącz tam „Pilnuj praw”.",
+    "guard": "Kto otworzy ten adres bez konta, jeszcze nie zobaczy słów, choć są zapisane jako wolne. Trzeba do tego włączyć „Pilnuj praw” na stronie „Prawa”.",
+    "rights": "Otwórz „Prawa”"
+  }
+}

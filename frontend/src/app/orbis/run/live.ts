@@ -25,8 +25,11 @@ import { lookOf } from './looks';
 import { Standing } from './standing';
 import { Trees, VisitOf } from './trees';
 import { Brought } from './brought';
+import { Chosen } from './chosen';
 import { notThisOne } from './whoHere';
+import type { Filters } from '../core/filters';
 import type { Past } from '../store/carried';
+import { fewest, freeOf, needsBy, wayTo, type Needs } from './ways';
 import { isVisit } from '../store/place';
 import { takeVisit } from '../store/visitAlong';
 
@@ -51,6 +54,10 @@ export interface LiveIn {
   readonly linkName?: string | null;
   readonly now: () => number;
   readonly random: Random;
+  /** May a part of the world be chosen here? If not, what is stored stays as it is and the whole world is shown. */
+  readonly choosing: boolean;
+  /** Made already, because that takes a moment in a large world. */
+  readonly filters?: Filters | null;
 }
 
 export class LiveSession implements Session {
@@ -68,6 +75,8 @@ export class LiveSession implements Session {
   private readonly pictures: Pictures;
   /** Progress from the earlier world this one was made from; `null`: there is none. */
   readonly brought: Brought | null;
+  /** Which part of the world is chosen. */
+  readonly chosen?: Chosen;
   private readonly heard = new Set<() => void>();
   private readonly ends: (() => void)[] = [];
   private keeping: ReturnType<typeof setTimeout> | null = null;
@@ -82,14 +91,16 @@ export class LiveSession implements Session {
     this.learner = learner;
     this.doc = doc;
     const shelf = new Shelf(world, new Contents(stack, undefined, world));
-    this.standing = new Standing({ world, learner, shelf, stand: stand(stack.layers), kept: from.kept, spacing: () => this.spacing.spacing, now, changed: () => { this.changed(); } });
+    this.standing = new Standing({ world, learner, shelf, stand: stand(stack.layers), kept: from.kept, spacing: () => this.spacing.spacing, choice: () => (from.choosing ? doc.doc.choice ?? null : null), filters: from.filters ?? null, now, changed: () => { this.changed(); } });
     this.desk = new Desk({ world, standing: this.standing, shelf, now, random });
     this.trees = new Trees(this.desk);
     this.pictures = new Pictures(stack.layers);
     this.brought = Brought.of({ layer: stack.top, world, learner, standing: this.standing, spacingWith: (past) => this.spacingWith(past).spacing, now, changed: () => { this.changed(); } });
     if (this.brought !== null) void this.brought.look().catch(() => undefined);
 
-    this.ends.push(learner.subscribe(() => { this.changed(); }), sendOnLeaving(learner));
+    if (from.choosing) this.chosen = new Chosen({ world, standing: this.standing, doc, learner, now });
+    /* A program from before the filters may have written the learner's document without the choice (`store/choice.ts`). */
+    this.ends.push(learner.subscribe(() => { doc.hearChoice(learner.choice); this.changed(); }), sendOnLeaving(learner));
     const leaving = (): void => { if (document.visibilityState === 'hidden') { void this.keep(); void doc.save().catch(() => undefined); } };
     document.addEventListener('visibilitychange', leaving);
     /* The dates are looked through only while somebody looks. */
@@ -119,7 +130,24 @@ export class LiveSession implements Session {
     this.standing.looks.pass(this.from.now());
     return this.standing.looks.of(id);
   }
-  group(id: GroupId): number | null { return this.standing.value(id); }
+  private readonly wayOf = new Map<TowerId, Needs>();
+  private wayAt = -1;
+  needs(id: TowerId): Needs {
+    const { world, standing, trees } = this, open = (n: TowerId): boolean => standing.won(n);
+    if (standing.sieve.scope === null) return needsBy(world, id, fewest(world, id, open), open);
+    if (this.wayAt !== this.revision) { this.wayOf.clear(); this.wayAt = this.revision; }
+    /* What one is through with in the tree counts there; it is found out once, by building it. */
+    if (trees.through === null) { trees.through = new Set(); if (this.goals.length > 0) void this.tree().then(() => { this.changed(); }, () => undefined); }
+    let its = this.wayOf.get(id);
+    if (its === undefined) {
+      const doors = standing.doors(id);
+      const way = doors.length < 2 ? null : wayTo((n) => { const tower = world.towers.get(n); return tower === undefined ? undefined : { id: n, region: tower.region, entrances: standing.doors(n), groups: tower.groups }; }, id, (n) => open(n) || trees.through!.has(n));
+      this.wayOf.set(id, its = needsBy(world, id, doors.find((e) => e.id === way) ?? doors[0], open));
+    }
+    return its;
+  }
+  free(id: TowerId): number | null { return freeOf(this.world, id, (n) => this.standing.won(n)); }
+  group(id: GroupId): number | null { return this.standing.sieve.on(id) ? this.standing.value(id) : null; }
   sight(ids: Iterable<TowerId>): void { this.standing.look(ids); }
 
   get spacing(): ReturnType<typeof effectiveSpacing> { return this.spacingWith(this.learner.past); }
@@ -130,7 +158,7 @@ export class LiveSession implements Session {
   }
   setSpacing(own: Spacing | null): void { this.doc.setSpacing(own, this.from.now()); this.docHeard(); }
   /** The learner's document is another one now, by a choice here or on another device. */
-  docHeard(): void { this.standing.respace(); this.changed(); }
+  docHeard(): void { this.standing.respace(); this.standing.rechoose(); this.changed(); }
 
   /* -- A tower --------------------------------------------------------------------------------------------------- */
 
@@ -139,7 +167,8 @@ export class LiveSession implements Session {
     this.desk.tower(id);
     /* What lies directly beneath and was touched decides the entrance. */
     const tree = this.goals.length === 0 ? null : await this.tree();
-    return pageOf(this.desk, id, this.doc.doc.seen, (tower) => (tree?.nodes.has(tower.id) === true ? this.trees.progress(tower) : { done: this.standing.level(tower.id) >= 1, shown: 0, asked: false }));
+    const part = this.standing.sieve.scope !== null, open = (one: TowerId): boolean => this.standing.opens(one) >= 1;
+    return pageOf(this.desk, id, this.doc.doc.seen, (tower) => (!part && tree?.nodes.has(tower.id) === true ? this.trees.progress(tower) : { done: open(tower.id) || (part && this.trees.through?.has(tower.id) === true), shown: 0, asked: false }));
   }
   async question(id: QuestionId): Promise<QuestionContent> { return (await this.desk.content(id)).content; }
   seenBridge(id: string): void { this.doc.setSeen(id, this.from.now()); this.changed(); }
@@ -158,7 +187,7 @@ export class LiveSession implements Session {
   private async asksOf(id: TowerId): Promise<{ readonly loaded: Loaded; readonly asks: Asked[] }> {
     await this.standing.ready;
     const loaded = await this.desk.shelf.about(id);
-    const asks = this.desk.asksOf(loaded).filter((q) => q.direct.some((g) => this.world.towers.get(id)?.groups.includes(g)));
+    const asks = (await this.desk.offered(loaded, id)).filter((q) => q.direct.some((g) => this.world.towers.get(id)?.groups.includes(g)));
     await this.desk.prepare(asks, [id]);
     if (asks.length === 0) throw troubleOf(loaded.faults.filter((f) => f.code !== 'part')) ?? new SessionTrouble(t(this.standing.quietTower(id) ? 'orbisRun.quiet' : 'orbisRun.noQuestions'), false);
     return { loaded, asks };
@@ -175,12 +204,12 @@ export class LiveSession implements Session {
 
   async startArena(region: RegionId): Promise<Run> {
     const { desk, standing } = this;
-    const ids = desk.regions(region).flatMap((r) => this.world.regions.get(r)!.towers);
     await standing.ready;
+    const ids = desk.regions(region).flatMap((r) => this.world.regions.get(r)!.towers).filter((id) => standing.sieve.there(id) && !standing.waiting(id));
     await standing.ensureAll(ids.filter((id) => standing.touched(id)));
     const run = new ArenaRun(desk, region, ids.map((id) => desk.tower(id)), async (one) => {
       const loaded = await desk.shelf.region(one);
-      const asks = desk.asksOf(loaded);
+      const asks = await desk.offered(loaded);
       const trouble = troubleOf(loaded.faults.filter((f) => f.code !== 'part'));
       if (asks.length === 0 && trouble !== null) throw trouble;
       await desk.prepare(asks);
@@ -208,7 +237,7 @@ export class LiveSession implements Session {
   /* -- The tree ------------------------------------------------------------------------------------------------------- */
 
   get goals(): readonly SavedGoal[] { return this.doc.doc.goals.list; }
-  setGoals(goals: readonly SavedGoal[]): void { this.doc.setGoals(goals, this.from.now()); this.changed(); }
+  setGoals(goals: readonly SavedGoal[]): void { this.trees.through = null; this.doc.setGoals(goals, this.from.now()); this.changed(); }
   async tree(): Promise<Tree> {
     await this.standing.ready;
     return this.trees.build(this.goals);

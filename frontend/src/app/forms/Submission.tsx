@@ -34,10 +34,11 @@ import { reviseSubmission } from './revisions';
 import { type OwnAnswer } from './submissions';
 import { loadPublicIntake } from './intake';
 import { Phones } from './Phones';
-import { rotateSeat, seatPath, type SubmittedValue } from '../seats/seat';
+import { takeLink } from '../seats/ownLink';
+import { seatPath, type SubmittedValue } from '../seats/seat';
 import { confirmSubmission } from '../seats/seatCheck';
 import type { SeatView } from '../seats/seatContext';
-import { forget, markReplaced, underOf } from '../seats/seatKeep';
+import { underOf } from '../seats/seatKeep';
 import { fmtDate, rich, useT } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
 import { SignSheetButton } from './SignSheet';
@@ -249,11 +250,9 @@ export function Submission({ seat, values, open, review = false }: {
        * fehl, bleibt der alte Link gültig, und die Änderung steht trotzdem.
        */
       try {
+        /* 0171 — kept here before the service is asked: a lost answer loses no link (`ownLink.ts`). */
         const under = underOf(seat.token);
-        const next = await rotateSeat(seat.token, seat.seatId, seatKey);
-
-        forget(seat.token);
-        markReplaced(next.token);
+        const next = await takeLink(seat.token, seat.seatId, seatKey, { way: 'rotate', why: 'saved' });
 
         /* Über die Adresse, wie jeder Link: sie legt den neuen Schlüssel ab und öffnet die Seite neu. */
         window.location.hash = seatPath(next, under);

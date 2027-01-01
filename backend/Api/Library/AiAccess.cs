@@ -203,7 +203,17 @@ public static partial class AiAccess
     /// Behälter selbst (sein Name). Weicht er von dem ab, aus dem die
     /// Abschrift gebaut wurde, ist sie alt.
     /// </summary>
-    private const string MarkSql = """
+    private static string MarkSql => Schema.RightsKnown ? MarkWithRights : MarkPlain;
+
+    /// <summary>0172 — of a library that keeps rights the marks count as well: what the assistant may no longer read leaves its copy. Every other library has the mark it had.</summary>
+    private static readonly string MarkWithRights = $"""
+        CONCAT({MarkPlain},
+          CASE WHEN EXISTS (SELECT 1 FROM app.library_guard g WHERE g.library_id = l.id AND g.keeps = 1)
+               THEN CONCAT('.r', (SELECT ISNULL(CHECKSUM_AGG(CHECKSUM(r.entry_id, r.assistant, r.until_at)), 0) FROM app.library_reach r JOIN app.library_entry e ON e.id = r.entry_id WHERE e.library_id = l.id AND r.assistant IS NOT NULL))
+               ELSE '' END)
+        """;
+
+    private const string MarkPlain = """
         CONCAT(
           (SELECT COUNT_BIG(*) FROM app.library_entry e WHERE e.library_id = l.id AND e.deleted_at IS NULL), '.',
           (SELECT ISNULL(CHECKSUM_AGG(CHECKSUM(e.id, e.version)), 0) FROM app.library_entry e WHERE e.library_id = l.id AND e.deleted_at IS NULL), '.',

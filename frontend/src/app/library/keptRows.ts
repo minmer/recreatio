@@ -18,7 +18,7 @@ const PIECE = 400_000;
 const STORE = 'library';
 const pieceKey = (key: string, made: string, i: number): string => `rows|${key}|${made}|${i}`;
 
-export interface RowsHead { readonly v: 2; readonly made: string; readonly pieces: number; readonly rows: number; readonly since: string; readonly scope?: string }
+export interface RowsHead { readonly v: 2; readonly made: string; readonly pieces: number; readonly rows: number; readonly since: string; readonly scope?: string; /** 0172 — the library kept rights when this was written. */ readonly keeps?: boolean }
 
 const isHead = (x: unknown): x is RowsHead => {
   const h = x as Partial<RowsHead> | null;
@@ -43,7 +43,7 @@ const dropPieces = async (key: string, but: string | null): Promise<void> => {
 };
 
 /** Keeps the rows under `key`; `false`: no room, or not wanted any more (`still`: the account signed out meanwhile) — the copy before stays. */
-export function keepRows(key: string, meta: { readonly since: string; readonly scope?: string }, rows: readonly SealedEntry[], still: () => boolean = () => true): Promise<boolean> {
+export function keepRows(key: string, meta: { readonly since: string; readonly scope?: string; readonly keeps?: boolean }, rows: readonly SealedEntry[], still: () => boolean = () => true): Promise<boolean> {
   return alone(key, 'exclusive', async () => {
     const made = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     let pieces = 0;
@@ -67,7 +67,7 @@ export function keepRows(key: string, meta: { readonly since: string; readonly s
  * copy in the form before (one record, taken in one go).
  */
 export function readRows(key: string, fits: (head: { readonly since: string; readonly scope?: string }) => boolean, take: (rows: readonly SealedEntry[], done: number, total: number) => Promise<void>):
-  Promise<'none' | 'broken' | { readonly since: string; readonly old: boolean }> {
+  Promise<'none' | 'broken' | { readonly since: string; readonly old: boolean; readonly keeps?: boolean }> {
   return alone(key, 'shared', async () => {
     const found = await idbGet<unknown>(STORE, key);
     if (!isHead(found)) {
@@ -87,7 +87,7 @@ export function readRows(key: string, fits: (head: { readonly since: string; rea
       await take(rows, done, found.rows);
       done += rows.length;
     }
-    return { since: found.since, old: false };
+    return { since: found.since, old: false, keeps: found.keeps === true };
   });
 }
 

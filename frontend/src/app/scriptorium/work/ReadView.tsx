@@ -25,6 +25,7 @@ import { useRemembered } from '../../core/prefs';
 import { WorkspaceError } from '../../core/session';
 import { loadVersions, type VersionRow } from '../../cogita/versions';
 import { MARK_HOW, MARK_ROLES, str } from '../../library/libraryKinds';
+import { useCiteHow } from '../../library/cite/how';
 import { Blocks, countNotes, MarkupLinks, type MarkupLinkTo } from '../../library/markupView';
 import { toast } from '../../ui/dialogs';
 import { Icon } from '../../ui/icons';
@@ -166,7 +167,7 @@ export function ReadView({ ctx, selected, filter: initialFilter = '' }: {
   const parent = useContext(MarkupLinks);
   const links: MarkupLinkTo = {
     ...parent,
-    hrefOf: (e) => (ctx.work.knowledge.get(e.id) !== undefined ? undefined : parent.hrefOf?.(e)),
+    hrefOf: (e, at) => (ctx.work.knowledge.get(e.id) !== undefined ? undefined : parent.hrefOf?.(e, at)),
     open: (e) => { if (ctx.work.knowledge.get(e.id) !== undefined || parent.open === undefined) setTerm(e.id); else parent.open(e); }
   };
 
@@ -236,7 +237,8 @@ function NodeRead({ ctx, at, depth, findings, rs, t }: { ctx: WorkCtx; at: Place
   const text = textOf(node, store);
   const prose = units.some((u) => u.kind !== 'point');
   const blocks = useMemo(() => units.map((u) => u.blocks), [units]);
-  const notes = useMemo(() => countNotes(blocks, store), [blocks, store]);
+  const how = useCiteHow(ctx.project, store);
+  const notes = useMemo(() => countNotes(blocks, store, how), [blocks, store, how]);
   const H = depth <= 0 ? 'h2' : depth === 1 ? 'h3' : 'h4';
   const here = occurrences.filter((o) => o.node === node.id && o.source !== 'plan' && (o.role === 'intro' || o.role === 'def' || o.role === 'ex'));
   const markRole = (r: string) => MARK_ROLES.find((m) => m.value === r)?.label ?? r;

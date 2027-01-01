@@ -1,0 +1,80 @@
+{
+  "about": "Invented templates for websites that do not exist, in the shapes that websites really have. `good`: both the app and the service take them. `bad`: a change to the first one that both refuse.",
+  "good": [
+    {
+      "key": "old-bible", "of": "bible", "name": "Free shelf", "edition": "Old translation, 1599", "lang": "pl", "site": "shelf.example.org", "use": "allowed",
+      "allowed": { "by": "the operator", "on": "2026-12-31" }, "rights": { "state": "free", "uses": ["print", "live"], "says": "Public domain" },
+      "link": "https://shelf.example.org/wiki/{page}", "home": "https://shelf.example.org/wiki/Old_translation", "blank": "_", "psalms": "vulgate",
+      "books": { "Gen": "Old translation/Księga Rodzaju", "Ps": "Old translation/Księga Psalmów", "Matt": "Old translation/Ewangelia Mateusza", "Luke": "Old translation/Ewangelia Łukasza", "1Cor": "Old translation/1 Koryntian", "2John": "Old translation/2 Jana" },
+      "not": ["Rdz 32"], "same": ["Old translation"],
+      "read": {
+        "url": "https://shelf.example.org/w/api.php?action=parse&page={page}&prop=text&format=json&formatversion=2&origin=*", "way": "browser", "as": "json",
+        "take": ["parse", "text"], "titled": { "take": ["parse", "title"], "is": "{page}" }, "inside": [".prp-pages-output"],
+        "leave": [".ws-pagenum", "sup.reference", ".refsection", "[style*=font-size:85%]", "[align=center]", ".center"], "mark": { "at": "span[id][style]", "attr": "id", "is": "{c}:{v}" }
+      }
+    },
+    {
+      "key": "own-bible", "of": "bible", "name": "Closed house", "edition": "New translation, 5th edition", "lang": "pl", "site": "house.example.com", "use": "me",
+      "rights": { "state": "protected", "uses": [], "says": "" }, "link": "https://house.example.com/read/{book}/{c}/", "home": "https://house.example.com/", "blank": "-", "psalms": "hebrew",
+      "books": { "Gen": "Rdz", "Ps": "Ps", "Matt": "Mt", "Luke": "Lk", "1Cor": "1-Kor", "2John": "2-J" },
+      "read": {
+        "url": "https://house.example.com/read/{book}/{c}/", "way": "app", "as": "html", "signs": [{ "at": "option[selected]", "attr": "value", "is": "https://house.example.com/read/{book}/{c}" }],
+        "inside": ["p[data-chapter={c}]"], "leave": [".footnote-trigger", ".dictionary", ".A4srod*", ".initial"], "mark": { "at": "span.num", "is": "{v}" }, "end": ".prev-next"
+      }
+    },
+    {
+      "key": "listen", "of": "bible", "name": "Voice", "edition": "Read aloud", "lang": "pl", "site": "voice.example.net", "use": "link", "listen": true,
+      "link": "https://voice.example.net/{book},{c},{verses}", "books": { "Luke": "Łk", "Ps": "Ps" }
+    },
+    {
+      "key": "hours", "of": "office", "name": "Hours", "edition": "Prayer of the hours", "lang": "pl", "site": "hours.example.org", "use": "me", "nextFrom": 2,
+      "link": "https://hours.example.org/{roman}_{yy}/{dd}{mm}/index.php3", "hours": { "vespers": "vespers", "lauds": "lauds", "compline": "night" },
+      "read": {
+        "url": "https://hours.example.org/{roman}_{yy}/{dd}{mm}/{hour}.php3", "way": "app", "as": "html", "charset": "iso-8859-2", "signs": [{ "at": "b.day", "is": "{dd}.{mm}.{yyyy}" }],
+        "leave": ["font[color=red]", "[style*=#FAE6D2]"], "parts": { "at": "a[name]", "attr": "name", "names": { "hymn": "hymn", "psalmody": "psalm", "reading": "czyt" }, "psalm": ["Psalm ", "Pieśń "] }
+      }
+    },
+    {
+      "key": "old-novels", "of": "work", "name": "Free shelf", "edition": "Novels", "lang": "pl", "site": "shelf.example.org", "use": "allowed", "allowed": { "by": "the operator", "on": "2026-12-31" },
+      "rights": { "state": "free", "uses": ["print"] }, "link": "https://shelf.example.org/wiki/{page}",
+      "works": [{ "title": "Prom nad rzeką", "author": "Wilk", "home": "https://shelf.example.org/wiki/Prom", "pages": [{ "place": "t. 1, rozdz. 4", "page": "Prom/Tom I/Rozdział IV" }] }],
+      "read": { "url": "https://shelf.example.org/w/api.php?action=parse&page={page}&prop=text&format=json&formatversion=2&origin=*", "way": "browser", "as": "json", "take": ["parse", "text"], "titled": { "take": ["parse", "title"], "is": "{page}" }, "inside": [".prp-pages-output"], "leave": [".ws-pagenum", "sup.reference"] }
+    }
+  ],
+  "bad": [
+    { "says": "no key", "set": { "key": "" } },
+    { "says": "a key with a slash", "set": { "key": "a/b" } },
+    { "says": "http", "set": { "link": "http://shelf.example.org/wiki/{page}" } },
+    { "says": "a script as an address", "set": { "link": "javascript:alert(1)" } },
+    { "says": "another host in the link", "set": { "link": "https://other.example.org/wiki/{page}" } },
+    { "says": "a host that only begins alike", "set": { "link": "https://shelf.example.org.evil.example/wiki/{page}" } },
+    { "says": "somebody before the host", "set": { "link": "https://shelf.example.org@evil.example/{page}" } },
+    { "says": "a port", "set": { "link": "https://shelf.example.org:8443/wiki/{page}" } },
+    { "says": "a hole in the host", "set": { "site": "{book}.example.org" } },
+    { "says": "this machine", "set": { "site": "localhost", "link": "https://localhost/{page}" } },
+    { "says": "a name under localhost", "set": { "site": "a.localhost", "link": "https://a.localhost/{page}" } },
+    { "says": "a number as host", "set": { "site": "127.0.0.1", "link": "https://127.0.0.1/{page}" } },
+    { "says": "an address of an inner network", "set": { "site": "10.0.0.1", "link": "https://10.0.0.1/{page}" } },
+    { "says": "the address of the machine itself", "set": { "site": "169.254.169.254", "link": "https://169.254.169.254/{page}" } },
+    { "says": "a number written as one", "set": { "site": "2130706433", "link": "https://2130706433/{page}" } },
+    { "says": "six-part addresses", "set": { "site": "[::1]", "link": "https://[::1]/{page}" } },
+    { "says": "a name inside a house", "set": { "site": "printer.local", "link": "https://printer.local/{page}" } },
+    { "says": "a name inside a firm", "set": { "site": "wiki.internal", "link": "https://wiki.internal/{page}" } },
+    { "says": "the name of a router", "set": { "site": "fritz.box", "link": "https://fritz.box/{page}" } },
+    { "says": "a name that spells an address", "set": { "site": "192-168-0-1.sslip.io", "link": "https://192-168-0-1.sslip.io/{page}" } },
+    { "says": "a name that always means this machine", "set": { "site": "app.localtest.me", "link": "https://app.localtest.me/{page}" } },
+    { "says": "a name without a dot", "set": { "site": "intranet", "link": "https://intranet/{page}" } },
+    { "says": "our own website", "set": { "site": "recreatio.pl", "link": "https://recreatio.pl/{page}" } },
+    { "says": "our own service", "set": { "site": "api.recreatio.pl", "link": "https://api.recreatio.pl/{page}" } },
+    { "says": "a way back in the path", "set": { "link": "https://shelf.example.org/../{page}" } },
+    { "says": "a hole nobody knows", "set": { "link": "https://shelf.example.org/{cookie}" } },
+    { "says": "an open bracket", "set": { "link": "https://shelf.example.org/{page" } },
+    { "says": "a quotation mark in the address", "set": { "link": "https://shelf.example.org/\"onclick=x" } },
+    { "says": "no link", "set": { "link": "" } },
+    { "says": "allowed without who and when", "set": { "allowed": null } },
+    { "says": "allowed without a day", "set": { "allowed": { "by": "me", "on": "soon" } } },
+    { "says": "a use nobody knows", "set": { "use": "everybody" } },
+    { "says": "reading from another host", "read": { "url": "https://other.example.org/{page}" } },
+    { "says": "reading over http", "read": { "url": "http://shelf.example.org/{page}" } }
+  ]
+}

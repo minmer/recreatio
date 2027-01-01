@@ -90,6 +90,8 @@ export interface LinkRow {
   readonly asks?: boolean | null;
   /** 0170 — it makes somebody lead a group that is in another one: only for an account. */
   readonly account?: boolean;
+  /** 0171 — a class code whose places are only for learning. */
+  readonly learnOnly?: boolean;
 }
 
 export interface LinkInfo {
@@ -107,6 +109,8 @@ export interface LinkInfo {
   readonly aim: string | null;
   /** 2026-12-30 — the code of a class: what it learns with. `null`: no class; an older service does not say it. */
   readonly learns?: { readonly worlds: boolean; readonly bases: boolean } | null;
+  /** 0171 — whoever joins with it without an account is here only to learn. */
+  readonly learnOnly?: boolean;
   /** 0091 — die Rollen, die er gibt (ihre Namen liegen verschlossen). */
   readonly roles?: readonly string[];
   /** 0170 — the group whose questions come before entering. `described`: it has written them down; `first`: the link opens nothing before that. */
@@ -179,7 +183,8 @@ export function aimOf(text: string, here: string = typeof window === 'undefined'
 export const setLinkAim = (invitationId: string, aim: string | null): Promise<{ aim: string | null }> =>
   call(`/workspace/invite/${encodeURIComponent(invitationId)}/aim`, { method: 'POST', body: JSON.stringify({ aim }) });
 
-export const loadLinks = (): Promise<{ invites: readonly LinkRow[] }> => call('/workspace/invites');
+/** `learnOnly` (0171): the service knows codes that are only for learning. */
+export const loadLinks = (): Promise<{ invites: readonly LinkRow[]; learnOnly?: boolean }> => call('/workspace/invites');
 
 export const showLink = (lookup: string): Promise<LinkInfo> => call(`/invite/${encodeURIComponent(lookup)}`);
 
@@ -244,6 +249,8 @@ export async function createLink(
     expiresDays: number;
     /** 0073 — wo der Link aufgeht. */
     aim?: string | null;
+    /** 0171 — the code of a class: whoever comes with it without an account is there only to learn. A service of before does not know the word. */
+    learnOnly?: boolean;
   },
   progress: (step: string) => void = () => undefined
 ): Promise<{ url: string; invitationId: string; token: string }> {
@@ -328,6 +335,7 @@ export async function createLink(
       expiresDays: what.expiresDays,
       capability: strongest,
       aim: what.aim ?? null,
+      ...(what.learnOnly === true ? { learnOnly: true } : {}),
       act
     })
   });

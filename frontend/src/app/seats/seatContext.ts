@@ -55,6 +55,14 @@ export interface SeatView {
 
   readonly expiresAt: string | null;
 
+  /** 0171 — the personal link belongs to the person (`LinkCare.tsx`); only they have this one; a place only for learning: no conversation, no dates. */
+  readonly links?: boolean;
+  readonly linkOwn?: boolean;
+  readonly accounts?: number;
+  readonly leaderHolds?: boolean;
+  readonly claimed?: boolean;
+  readonly learnOnly?: boolean;
+
   /** Nach einer Berichtigung: alles noch einmal holen. */
   readonly reload: () => void;
 }
@@ -76,6 +84,9 @@ export interface SeatState {
 
   /** Der Link wartet auf seine erste Bestätigung (0046) — die Fragen dazu. */
   readonly challenge: SeatChallenge | null;
+
+  /** 0171 — why it does not open, as the service calls it (`handed`, `link-ended`). */
+  readonly code: string | null;
 
   /** Nach der richtigen Antwort: alles noch einmal holen. */
   readonly reload: () => void;

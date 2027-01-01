@@ -151,6 +151,12 @@ export interface Duties {
     /** Öffentliche Seiten, die ich führe und für die kein Bereich geradesteht. */
     readonly pages?: readonly { readonly path: string }[];
   };
+  /** 0171 — places somebody took this account away from, and until when it can come back (`seats/ComeBack.tsx`; a service from before does not send it). */
+  readonly takenAway?: readonly { readonly seatId: string; readonly areaName: string; readonly until: string }[];
+  /** 0171 — whoever leads made a new link for a place this account is connected to (R36). */
+  readonly leaderLinks?: readonly { readonly seatId: string; readonly areaName: string; readonly at: string }[];
+  /** … somebody with an old link says that the place is theirs. */
+  readonly claims?: readonly { readonly seatId: string; readonly areaName: string; readonly at: string }[];
   /** Der Betreiber: neue Meldungen und Widersprüche. */
   readonly reports: { readonly count: number; readonly isOperator: boolean; /** 0170 — of them "a child may be in danger" (an older service does not send it). */ readonly danger?: number };
   /** The operator: how many places the check of the signed record found (a service from before does not send it). */

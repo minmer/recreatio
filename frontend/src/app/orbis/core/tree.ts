@@ -41,6 +41,8 @@ export interface TreeWorld {
   tower(id: TowerId): Tower | undefined;
   /** With all subregions. */
   towersIn(region: RegionId): Iterable<TowerId>;
+  /** Is this tower one to reach for now? Where only a part of the world is chosen, a hidden goal rests. Left out: every one. */
+  wanted?(tower: TowerId): boolean;
 }
 
 /**
@@ -82,7 +84,7 @@ export function buildTree(world: TreeWorld, goals: readonly Goal[], progress: (t
     return p;
   };
   const there = (ids: Iterable<TowerId>): TowerId[] => [...new Set(ids)].filter((id) => world.tower(id) !== undefined);
-  const tops = goals.map((goal) => there(goal.kind === 'tower' ? [goal.id] : world.towersIn(goal.id)));
+  const tops = goals.map((goal) => there(goal.kind === 'tower' ? [goal.id] : world.towersIn(goal.id)).filter((id) => world.wanted?.(id) ?? true));
   const top = new Set(tops.flat());
 
   /* Beneath what is missing: the smallest set of missing towers, over all entrances, as for the height. */

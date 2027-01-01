@@ -29,11 +29,12 @@ const library = pick('library', 'books', (id) => partPath('library', id, 'json')
 const work = pick('library', 'books', (id) => partPath('library', id));
 
 export const PLACES: Readonly<Record<ImportId, Place>> = {
-  'orbis-world': orbis, 'orbis-region': orbis, 'orbis-tower': orbis,
+  'orbis-world': orbis, 'orbis-region': orbis, 'orbis-tower': orbis, 'orbis-filter': orbis,
   persons: here('account'), 'workspace-view': here('account'), area: here('areas'),
   'knowledge-base': lexicon, 'knowledge-forms': lexicon,
   'learn-progress': pick('learn', 'knowledge', (id) => partPath('learn', id, 'postepy')),
   library, 'work-with-text': work, 'source-text': work, quotes: work,
+  rights: pick('library', 'books', (id) => partPath('library', id, 'prawa')),
   liturgy: pick('library', 'liturgy', (id) => partPath('library', id, 'import')),
   scriptorium: pick('scriptorium', 'writing', (id) => partPath('scriptorium', id, 'json')),
   'text-plan': pick('scriptorium', 'writing', (id) => partPath('scriptorium', id)),

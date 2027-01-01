@@ -121,14 +121,14 @@ export function towersIn(index: MapIndex, box: Box, most: number): number[] | nu
   return out.length > most ? null : out;
 }
 
-/** The tower nearest to the point, no further than `reach` units. */
-export function towerNear(index: MapIndex, x: number, y: number, reach: number): TowerId | null {
+/** The tower nearest to the point, no further than `reach` units. `there`: only one of these. */
+export function towerNear(index: MapIndex, x: number, y: number, reach: number, there?: (id: TowerId) => boolean): TowerId | null {
   let best: TowerId | null = null;
   let far = reach * reach;
   cells(index, { x0: x - reach, y0: y - reach, x1: x + reach, y1: y + reach }, (list) => {
     for (const i of list) {
       const d = (index.xs[i]! - x) ** 2 + (index.ys[i]! - y) ** 2;
-      if (d <= far) { far = d; best = index.ids[i]!; }
+      if (d <= far && (there === undefined || there(index.ids[i]!))) { far = d; best = index.ids[i]!; }
     }
   });
   return best;
@@ -186,18 +186,4 @@ export function regionBox(region: MapRegion): Box {
   let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
   for (const c of region.land) { x0 = Math.min(x0, c.x - c.r); y0 = Math.min(y0, c.y - c.r); x1 = Math.max(x1, c.x + c.r); y1 = Math.max(y1, c.y + c.r); }
   return x0 === Infinity ? { x0: region.x - 200, y0: region.y - 200, x1: region.x + 200, y1: region.y + 200 } : { x0, y0, x1, y1 };
-}
-
-/** What a tower still needs: the entrance with the fewest towers not yet won, as the session chooses it too. */
-export function needsOf(index: MapIndex, tower: TowerId, won: (id: TowerId) => boolean): { readonly chosen: readonly TowerId[]; readonly others: readonly TowerId[]; readonly missing: readonly TowerId[] } {
-  const entrances = index.world.towers.get(tower)?.entrances ?? [];
-  let chosen: readonly TowerId[] = [];
-  let missing: TowerId[] | null = null;
-  for (const e of entrances) {
-    const open = e.needs.filter((t) => index.world.towers.has(t) && !won(t));
-    if (missing === null || open.length < missing.length || (open.length === missing.length && e.needs.length < chosen.length)) { chosen = e.needs; missing = open; }
-  }
-  const mine = new Set(chosen);
-  const others = [...new Set(entrances.flatMap((e) => e.needs))].filter((t) => !mine.has(t) && index.world.towers.has(t));
-  return { chosen: chosen.filter((t) => index.world.towers.has(t)), others, missing: missing ?? [] };
 }

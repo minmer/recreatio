@@ -1,0 +1,38 @@
+/* The pictures of a source text (FiguresIn.tsx, FigureEdit.tsx, BringPictures.tsx). */
+
+/* The ground of a printed figure is paper: light in every theme, or a black drawing vanishes in the dark. */
+.src-pic { all: unset; box-sizing: border-box; display: block; justify-self: start; max-width: 100%; padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: #fff; color: #333; cursor: zoom-in; }
+.src-pic.is-bare { background: transparent; padding: 0; border-color: transparent; }
+.src-pic:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.src-pic img { display: block; max-width: 100%; height: auto; }
+.src-pic.is-waiting { cursor: default; background: var(--wk-soft); }
+.src-pic.is-lost { cursor: default; font-family: "Segoe UI", system-ui, sans-serif; font-size: var(--wk-text-sm); }
+.src-figure-credit { color: var(--wk-muted); }
+.src-figure-edit { display: grid; gap: var(--wk-space-2); justify-items: start; font-family: "Segoe UI", system-ui, sans-serif; font-size: var(--wk-text-sm); user-select: none; }
+
+.fig-edit { display: grid; gap: var(--wk-space-2); width: 100%; box-sizing: border-box; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); min-width: 0; }
+.fig-edit p { margin: 0; }
+.fig-note { color: var(--wk-muted); overflow-wrap: anywhere; }
+.fig-loose { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); }
+.fig-loose li { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: center; overflow-wrap: anywhere; }
+
+.fig-bring { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.fig-bring p { margin: 0; }
+.fig-drop { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px dashed var(--wk-line-strong); border-radius: var(--wk-radius-md); }
+.fig-drop[data-over] { border-color: var(--wk-accent); background: var(--wk-soft); }
+.fig-list > summary { cursor: pointer; font-weight: 600; }
+.fig-list ul { margin: 0; padding-left: var(--wk-space-5); display: grid; gap: var(--wk-space-1); font-size: var(--wk-text-sm); overflow-wrap: anywhere; }
+.fig-small { display: flex; gap: var(--wk-space-2); align-items: center; }
+.fig-small img { max-height: 3.75rem; max-width: 10rem; padding: var(--wk-space-1); background: #fff; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-xs); }
+
+/* Inside a sentence: a formula kept as a picture stands on the line of the words, on its light ground. */
+.src-in { all: unset; cursor: pointer; border-radius: var(--wk-radius-xs); }
+.src-in:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.src-in-pic { display: inline-block; max-width: 100%; height: auto; vertical-align: middle; background: #fff; border-radius: var(--wk-radius-xs); }
+.src-in-missing { font-family: "Segoe UI", system-ui, sans-serif; font-size: var(--wk-text-sm); color: var(--wk-muted); border-bottom: 1px dotted var(--wk-line-strong); }
+.fig-edit.is-plain { padding: 0; border: 0; background: transparent; }
+.fig-large img { max-height: 12rem; max-width: 100%; }
+.fig-formula { display: grid; gap: var(--wk-space-2); min-width: 0; overflow-x: auto; }
+.fig-pack { margin: 0; font-size: var(--wk-text-md); overflow-wrap: anywhere; }
+/* The big view of the chat has a black ground: a drawing of black lines lies on paper there too. */
+.ch-viewer img.is-paper { background: #fff; }

@@ -1,0 +1,92 @@
+{
+  "title": "My own works",
+  "line": "written, spoken, published",
+  "lead": "Everything of yours that is finished, with what has become of it. Nothing is copied: each line opens the text where you write it.",
+  "find": "Title",
+  "none": "Nothing of yours is finished yet.",
+  "nothing": "Nothing with this title.",
+  "more": {
+    "one": "Show {count} more",
+    "other": "Show {count} more"
+  },
+  "keepIn": "Your answers are kept in:",
+  "keepSays": "Who reads this library can see that there is a note, but not your text.",
+  "nowhere": "It could not be kept: you need a library of your own that is not public.",
+  "editions": "Written, spoken, published",
+  "words": "The words",
+  "open": "Open",
+  "here": "this one",
+  "recorded": "recorded",
+  "spokenOn": "spoken {date}",
+  "spokenTimes": {
+    "one": "spoken {count} time",
+    "other": "spoken {count} times"
+  },
+  "publishedOn": "published {date}",
+  "inMine": "In my own texts",
+  "sort": {
+    "label": "Which works",
+    "all": "All",
+    "text": "Texts",
+    "block": "Blocks",
+    "project": "Books and series"
+  },
+  "one": {
+    "block": "block",
+    "project": "book or series"
+  },
+  "step": {
+    "written": "written",
+    "spoken": "spoken",
+    "published": "published"
+  },
+  "same": {
+    "title": "Is this the same work?",
+    "many": "Perhaps the same work",
+    "says": "These look like editions of one work. You decide; the texts themselves stay as they are.",
+    "yes": "Yes, the same",
+    "no": "No",
+    "also": "The same work:",
+    "why": {
+      "words": "mostly the same words",
+      "day": "same title, same day",
+      "book": "a book with this title"
+    }
+  },
+  "connected": {
+    "title": "Connected with sources",
+    "none": "No passage has been connected yet.",
+    "find": "Look for quotations in this text",
+    "findAll": "Look for quotations in all my texts"
+  },
+  "connect": {
+    "title": "Quotations in my texts",
+    "lead": "Words in your texts that also stand in a source. If you say yes, the place is noted beside the text; the text itself stays as it is.",
+    "only": "Only in:",
+    "all": "in all my texts",
+    "things": "Looking through quotations, prayers and songs …",
+    "books": "Looking through the books: {n} of {total} parts",
+    "done": {
+      "one": "{count} passage found in quotations, prayers and songs.",
+      "other": "{count} passages found in quotations, prayers and songs."
+    },
+    "doneAll": {
+      "one": "{count} passage found, books included.",
+      "other": "{count} passages found, books included."
+    },
+    "closed": {
+      "one": "{count} part could not be opened.",
+      "other": "{count} parts could not be opened."
+    },
+    "stop": "Stop",
+    "lookBooks": {
+      "one": "Look through the full text of {count} book too",
+      "other": "Look through the full texts of {count} books too"
+    },
+    "booksSay": "Books that are not on this device yet are fetched for it. You can stop at any time.",
+    "stands": "Also stands in",
+    "written": "Connected.",
+    "yes": "Connect",
+    "no": "No, not this one"
+  }
+}

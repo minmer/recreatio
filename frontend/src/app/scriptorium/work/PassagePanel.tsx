@@ -14,6 +14,7 @@ import { newId } from '../../core/ids';
 import { fmtDate, useT, type T } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { RefPicker } from '../../library/LibraryPick';
+import { PickButton } from '../../library/pick/PickButton';
 import { entryTitle, itemsOf } from '../../library/libraryKinds';
 import { ask, toast } from '../../ui/dialogs';
 import { entityLabel, EntityPick } from './EntityPick';
@@ -189,7 +190,7 @@ export function PassagePanel({ ctx, node, passage, onDone }: {
   const kind = model.passageKinds.find((k) => k.key === p.kind);
   const set = (patch: Partial<EditPassage>) => setP((was) => ({ ...was, ...patch }));
   const setRef = (i: number, patch: Partial<PassageRef>) => set({ refs: p.refs.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
-  const addRef = (to: RefTo, target: string) => { set({ refs: [...p.refs, { to, target, place: '', note: '' }] }); setAdding(null); };
+  const addRef = (to: RefTo, target: string, place = '') => { set({ refs: [...p.refs, { to, target, place, note: '' }] }); setAdding(null); };
 
   const save = async (next: Passage = p) => {
     setBusy(true);
@@ -266,7 +267,7 @@ export function PassagePanel({ ctx, node, passage, onDone }: {
             ))}
           </div>
         )}
-        {adding === 'source' && <RefPicker store={ctx.store} kinds={['work', 'quote']} value={[]} multiple={false} canMake={false} onChange={(next) => { if (next[0] !== undefined) addRef('source', next[0]); }} />}
+        {adding === 'source' && <><RefPicker store={ctx.store} kinds={['work', 'quote']} value={[]} multiple={false} canMake={false} onChange={(next) => { if (next[0] !== undefined) addRef('source', next[0]); }} /><PickButton kinds={['work', 'quote']} onSource={(id, place) => addRef('source', id, place)} /></>}
         {adding === 'part' && (
           <label className="wk-field">
             <span>{t('workSources.panel.add.part')}</span>

@@ -95,7 +95,10 @@
   "seats": {
     "title": "My places",
     "revoked": "link revoked",
-    "hint": "You get here even without the link."
+    "hint": "You get here even without the link.",
+    "access": "Link and connected accounts",
+    "left": "Your account is disconnected from the place.",
+    "gone": "{group}: on {date} somebody with access to this place took your account away. Your account no longer opens it."
   },
   "field": {
     "given_name": "First name",
@@ -245,6 +248,18 @@
       "saved": "Saved fields: {count}",
       "refreshed": "Refreshed copies in: {list}",
       "notRefreshed": "Could not refresh copies in: {list} — share the field there again in “My details”."
+    }
+  },
+  "trials": {
+    "title": "Being tried out",
+    "says": "Only you see this, on this device. What is switched off here shows to nobody, but it is not protected.",
+    "orbis-filters": {
+      "title": "Orbis: the choice",
+      "says": "Choose which part of a world you learn: subjects up to a class, and extras."
+    },
+    "sources": {
+      "title": "Sources: versions, rights, places",
+      "says": "One page for every text: its versions, where it stands, who may see it, and how to find it in another copy."
     }
   }
 }

@@ -1,0 +1,25 @@
+/* "What could be put in order" (ProposalsPage.tsx): a long, quiet list to read. */
+.prp { display: grid; gap: var(--wk-space-4); min-width: 0; }
+.prp > p, .prp > h1, .prp section > p, .prp section > h2 { margin: 0; }
+.prp > *, .prp section { min-width: 0; }
+.prp section { display: grid; gap: var(--wk-space-3); }
+.prp-filter, .prp-answer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.prp-chip { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; min-height: 2.75rem; padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); font-size: var(--wk-text-sm); color: var(--wk-ink); }
+.prp-chip[aria-pressed="true"] { background: var(--wk-accent-soft); border-color: var(--wk-accent); }
+.prp-chip:focus-visible, .prp summary:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
+.prp-list, .prp-members { list-style: none; margin: 0; padding: 0; display: grid; min-width: 0; }
+.prp-list > li { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3) 0; border-top: 1px solid var(--wk-line); min-width: 0; overflow-wrap: anywhere; }
+.prp-list h3 { margin: 0; font-size: var(--wk-text-md); font-weight: 600; }
+.prp-list p { margin: 0; }
+.prp-quiet { font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.prp-members { gap: var(--wk-space-1); padding-left: var(--wk-space-3); border-left: 2px solid var(--wk-line); font-size: var(--wk-text-sm); }
+.prp-members a { color: var(--wk-accent); }
+.prp summary { min-height: 2.75rem; display: list-item; align-content: center; cursor: pointer; font-size: var(--wk-text-sm); }
+.prp-way { padding: 0 0 var(--wk-space-3) var(--wk-space-3); max-width: 44rem; font-size: var(--wk-text-sm); }
+.prp-way dl { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--wk-space-1) var(--wk-space-3); margin: var(--wk-space-1) 0 0; }
+.prp-way dt { color: var(--wk-muted); }
+.prp-way dd { margin: 0; }
+@media (max-width: 40rem) {
+  .prp-way dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .prp-way dd { margin-bottom: var(--wk-space-2); }
+}

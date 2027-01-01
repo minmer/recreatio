@@ -1,0 +1,92 @@
+{
+  "title": "Meine Werke",
+  "line": "geschrieben, gesprochen, veröffentlicht",
+  "lead": "Alles Eigene, das fertig ist, und was daraus geworden ist. Nichts wird kopiert: Jede Zeile öffnet den Text dort, wo du ihn schreibst.",
+  "find": "Titel",
+  "none": "Noch ist nichts Eigenes fertig.",
+  "nothing": "Nichts mit diesem Titel.",
+  "more": {
+    "one": "{count} weiteres zeigen",
+    "other": "{count} weitere zeigen"
+  },
+  "keepIn": "Deine Antworten liegen in:",
+  "keepSays": "Wer diese Bibliothek liest, kann sehen, dass es eine Notiz gibt, aber nicht deinen Text.",
+  "nowhere": "Es konnte nicht gespeichert werden: Dafür brauchst du eine eigene Bibliothek, die nicht öffentlich ist.",
+  "editions": "Geschrieben, gesprochen, veröffentlicht",
+  "words": "Der Wortlaut",
+  "open": "Öffnen",
+  "here": "diese hier",
+  "recorded": "mit Aufnahme",
+  "spokenOn": "gesprochen {date}",
+  "spokenTimes": {
+    "one": "{count}-mal gesprochen",
+    "other": "{count}-mal gesprochen"
+  },
+  "publishedOn": "veröffentlicht {date}",
+  "inMine": "In meinen Texten",
+  "sort": {
+    "label": "Welche Werke",
+    "all": "Alle",
+    "text": "Texte",
+    "block": "Bausteine",
+    "project": "Bücher und Reihen"
+  },
+  "one": {
+    "block": "Baustein",
+    "project": "Buch oder Reihe"
+  },
+  "step": {
+    "written": "geschrieben",
+    "spoken": "gesprochen",
+    "published": "veröffentlicht"
+  },
+  "same": {
+    "title": "Ist das dasselbe Werk?",
+    "many": "Vielleicht dasselbe Werk",
+    "says": "Das sieht nach Ausgaben eines Werkes aus. Du entscheidest; die Texte selbst bleiben, wie sie sind.",
+    "yes": "Ja, dasselbe",
+    "no": "Nein",
+    "also": "Dasselbe Werk:",
+    "why": {
+      "words": "zum großen Teil dieselben Worte",
+      "day": "gleicher Titel, gleicher Tag",
+      "book": "ein Buch mit diesem Titel"
+    }
+  },
+  "connected": {
+    "title": "Mit Quellen verbunden",
+    "none": "Noch ist keine Stelle verbunden.",
+    "find": "In diesem Text nach Zitaten suchen",
+    "findAll": "In allen meinen Texten nach Zitaten suchen"
+  },
+  "connect": {
+    "title": "Zitate in meinen Texten",
+    "lead": "Worte in deinen Texten, die auch in einer Quelle stehen. Sagst du ja, wird die Stelle neben dem Text vermerkt; der Text selbst bleibt, wie er ist.",
+    "only": "Nur in:",
+    "all": "in allen meinen Texten",
+    "things": "Zitate, Gebete und Lieder werden durchgesehen …",
+    "books": "Die Bücher werden durchgesehen: {n} von {total} Teilen",
+    "done": {
+      "one": "{count} Stelle in Zitaten, Gebeten und Liedern gefunden.",
+      "other": "{count} Stellen in Zitaten, Gebeten und Liedern gefunden."
+    },
+    "doneAll": {
+      "one": "{count} Stelle gefunden, auch in den Büchern.",
+      "other": "{count} Stellen gefunden, auch in den Büchern."
+    },
+    "closed": {
+      "one": "{count} Teil ließ sich nicht öffnen.",
+      "other": "{count} Teile ließen sich nicht öffnen."
+    },
+    "stop": "Anhalten",
+    "lookBooks": {
+      "one": "Auch den ganzen Text von {count} Buch durchsehen",
+      "other": "Auch die ganzen Texte von {count} Büchern durchsehen"
+    },
+    "booksSay": "Bücher, die noch nicht auf diesem Gerät liegen, werden dafür geladen. Du kannst jederzeit anhalten.",
+    "stands": "Steht auch in",
+    "written": "Verbunden.",
+    "yes": "Verbinden",
+    "no": "Nein, das nicht"
+  }
+}

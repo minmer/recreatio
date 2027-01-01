@@ -25,15 +25,16 @@ export interface Plan {
 /** All questions with which these towers can be brought back. */
 async function questionsFor(desk: Desk, towers: readonly TowerId[], inside: Inside): Promise<Asked[]> {
   const found = new Map<string, Asked>();
-  for (const [id, f] of desk.standing.askedOn(towers)) found.set(id, askOf(id, f));
+  const { sieve } = desk.standing;
+  for (const [id, f] of desk.standing.askedOn(towers)) if (sieve.scope === null || sieve.scope.asks({ id, direct: f.direct })) found.set(id, sieve.narrow(askOf(id, f)));
   const most = new Map<RegionId, number>();
   for (const t of towers) { const r = desk.shelf.regionOf(t); most.set(r, (most.get(r) ?? 0) + 1); }
   const regions = [...most].sort((a, b) => b[1] - a[1]).map(([r]) => r)
     .filter((r) => partsOf(desk.world, r).reduce((n, { entry }) => n + entry.packs.length, 0) <= SMALL).slice(0, REGIONS);
   const loads = towers.length === 1 ? [desk.shelf.about(towers[0]!)] : regions.map((r) => desk.shelf.region(r));
   /* Without a network the questions answered before have to do. */
-  for (const loaded of await Promise.all(loads)) for (const q of desk.asksOf(loaded)) found.set(q.id, q);
-  const asks = [...found.values()].filter((q) => mayAsk(q, inside, desk.levelOf));
+  for (const loaded of await Promise.all(loads)) for (const q of await desk.offered(loaded)) found.set(q.id, q);
+  const asks = [...found.values()].filter((q) => mayAsk(q, inside, desk.opens));
   await desk.prepare(asks, towers);
   return asks;
 }
@@ -46,8 +47,8 @@ export async function repeatPlan(desk: Desk, at: TowerId | RegionId | null, isTo
   const inside: Inside = at === null ? () => true : isTower ? (id) => id === at : (id) => regions!.has(world.towers.get(id)?.region ?? '');
   const now = desk.now();
   const due = new Map<RegionId, { readonly towers: TowerId[]; weight: number }>();
-  for (const [id, state] of standing.states) {
-    if (state.repeat === null || state.repeat >= now || !inside(id)) continue;
+  for (const [id, state] of standing.shown()) {
+    if (state.repeat === null || state.repeat >= now || !inside(id) || standing.waiting(id)) continue;
     const region = world.towers.get(id)?.region;
     if (region === undefined) continue;
     let one = due.get(region);
@@ -60,7 +61,7 @@ export async function repeatPlan(desk: Desk, at: TowerId | RegionId | null, isTo
   for (let from = 0; from < all.length; from += PORTION) {
     const towers = all.slice(from, from + PORTION);
     await standing.ensureAll(towers);
-    const groups: GroupId[] = towers.flatMap((t) => (standing.groupsOf(t) ?? []).filter((g) => standing.knowing.asked(g) !== null && !standing.knowing.secure(g, now)));
+    const groups: GroupId[] = towers.flatMap((t) => (standing.shownOf(t) ?? []).filter((g) => standing.knowing.asked(g) !== null && !standing.knowing.secure(g, now)));
     if (groups.length === 0) continue;
     const asks = await questionsFor(desk, towers, inside);
     const make: Plan['make'] = (its, asked) => repetition(groups, its, desk.heightOf, standing.knowing, desk.now(), asked);

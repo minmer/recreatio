@@ -168,7 +168,7 @@ public static partial class Reports
     private static async Task TargetAsync(HttpContext ctx, Db db)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
 
         var kind = ctx.Request.Query["kind"].ToString();
         if (Guid.TryParse(ctx.Request.Query["id"].ToString(), out var id) && Kinds.Contains(kind))
@@ -272,7 +272,7 @@ public static partial class Reports
             return;
         }
 
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
         var item = await ItemAsync(connection, caller, body.ItemKind!, itemId, ctx.RequestAborted);
         if (item is null)
         {

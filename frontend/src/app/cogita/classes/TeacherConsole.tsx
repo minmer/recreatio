@@ -29,6 +29,8 @@ import { loadLinks } from '../../links/linkAccess';
 import { viewPath } from '../../routes';
 import { openIntakePrivate } from '../../forms/intake';
 import { loadSeats, mayManageLink, officeSeatKey, relinkSeat, revokeSeat, seatKeyMiss, type SeatRow } from '../../seats/seat';
+import { CodeKind } from './ClassCode';
+import { handLink, mayHandLink } from '../../seats/handLink';
 import { openLink } from '../../seats/seatCheck';
 import { pageLink } from '../../seats/seatKeep';
 import { ask } from '../../ui/dialogs';
@@ -55,6 +57,7 @@ import './classes.css';
 /* 2026-12-26 (COGITA-ORDER E) — „Beginnen" / „Weiter bei …" mit einem Tipp, und was früher geplant wurde (Pläne, Einheiten). */
 const ClassStart = lazy(() => import('../lesson/prepare/ClassStart').then((m) => ({ default: m.ClassStart })));
 const OfficeProgress = lazy(() => import('../Progress').then((m) => ({ default: m.OfficeProgress })));
+const ClaimedNote = lazy(() => import('../../seats/ClaimedNote'));
 const ShareDialog = lazy(() => import('../../links/Share').then((m) => ({ default: m.ShareDialog })));
 /* 2026-12-25 (P5) — „Nowa grupa" von People & Groups, erst beim Klick geladen. */
 const NewGroup = lazy(() => import('../../groups/NewGroup').then((m) => ({ default: m.NewGroup })));
@@ -223,6 +226,7 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
   const [count, setCount] = useState<number | null>(null);
   const [url, setUrl] = useState<string | null | undefined>(undefined);
   /* 2026-12-23 — P0.5 (B6): der Code ist tot (abgelaufen oder zurückgenommen) — dann kein QR-Code, sondern „Nowy kod QR". */
+  const [kind, setKind] = useState<'learning' | 'old' | null>(null);
   const [dead, setDead] = useState<{ readonly state: 'expired' | 'revoked' | 'used'; readonly until: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -243,6 +247,7 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
     void classJoinLink(me, klass).then(async (link) => {
       if (!alive) return;
       setUrl(link?.url ?? null);
+      setKind(link !== null && link.state === 'active' ? link.kind : null);
       setDead(link === null || link.state === 'active' ? null : { state: link.state, until: link.row.expiresAt });
       const n = await studentsIn(klass, link?.row.redeemed.filter((r) => r.active).length ?? 0);
       if (alive) setCount(n);
@@ -341,6 +346,7 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
           : <button type="button" className="wk-btn wk-btn-line" disabled={busy} title={t('cogitaFollow.console.startSays')} onClick={() => act(() => startFollow(lib, me, { areaId: klass.areaId, name: klass.name }))} data-follow-console-start={klass.areaId}><Icon name="eye" />{t('cogitaFollow.console.start')}</button>)}
         <a className="wk-btn wk-btn-line" href={href('postepy', klass.areaId)} data-class-progress={klass.areaId}><Icon name="list" />{t('cogitaClass.card.progress')}</a>
       </div>
+      {kind === 'old' && !(open && tab === 'join') && <CodeKind kind={kind} />}
       <Suspense fallback={null}><ClassStart klass={klass} /></Suspense>
       {dead !== null && klass.joinInvitationId !== null && <DeadCode dead={dead} />}
       {url === null && dead === null && klass.joinInvitationId !== null && <p className="cl-note">{t('cogitaClass.card.notYours')}</p>}
@@ -363,7 +369,7 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
           </div>
           <div className="cl-tabbody" role="tabpanel" data-class-console-panel={tab}>
             {tab === 'students' && <ClassStudents klass={klass} onChanged={onChanged} />}
-            {tab === 'join' && <ClassJoin klass={klass} url={url} dead={dead} count={count} busy={busy} onShow={onShow} onRenew={renew} onClose={close} />}
+            {tab === 'join' && <ClassJoin klass={klass} url={url} dead={dead} kind={kind} count={count} busy={busy} onShow={onShow} onRenew={renew} onClose={close} />}
             {tab === 'world' && slots.world?.(klass)}
             {tab === 'explore' && slots.explore?.(klass)}
             {tab === 'lessons' && <ClassLessons klass={klass} />}
@@ -387,17 +393,18 @@ interface Student {
 }
 
 /** Die Personen der Klasse: Plätze (ohne Konto) und Konten, die einen ihrer Codes eingelöst haben — mit Namen, wo lesbar. */
-export function useStudents(klass: ClassOf, tick: number): { readonly list: readonly Student[] | null; readonly failed: string | null } {
+export function useStudents(klass: ClassOf, tick: number): { readonly list: readonly Student[] | null; readonly failed: string | null; /** 0171 — the links belong to the students. */ readonly theirs: boolean } {
   const t = useT();
   const { me, lib } = useCtx();
   const [list, setList] = useState<readonly Student[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [theirs, setTheirs] = useState(false);
   useEffect(() => {
     if (me === null) return undefined;
     let alive = true;
     void (async () => {
       try {
-        const seats = (await loadSeats(klass.areaId)).seats.filter((s) => s.revokedAt === null);
+        const got = await loadSeats(klass.areaId), seats = got.seats.filter((s) => s.revokedAt === null);
         /*
           Konten: wer einen Code dieser Klasse eingelöst hat (auch einen älteren, erneuerten) und ihn noch hält — 2026-12-25
           (Paket 5) auch über einen anderen Link, der die lernende Rolle gibt (etwa einen der Gruppe ohne Ziel).
@@ -416,14 +423,14 @@ export function useStudents(klass: ClassOf, tick: number): { readonly list: read
           ...seats.map((s): Student => ({ key: `s:${s.seatId}`, kind: 'seat', name: s.recipientName == null ? t('cogitaClass.roster.unnamed') : bareGuestName(s.recipientName), joined: s.createdAt, seat: s })),
           ...[...redeemed].map(([roleId, at]): Student => ({ key: `r:${roleId}`, kind: 'account', name: names.get(roleId.toLowerCase()) ?? t('cogitaClass.roster.account', { id: roleId.slice(-4) }), joined: at }))
         ].sort((a, b) => a.name.localeCompare(b.name, 'pl'));
-        if (alive) { setList(out); setFailed(null); }
+        if (alive) { setTheirs(got.links); setList(out); setFailed(null); }
       } catch (err) {
         if (alive) { setList([]); setFailed(err instanceof WorkspaceError ? err.message : t('cogitaClass.err.failed')); }
       }
     })();
     return () => { alive = false; };
   }, [me, klass.areaId, lib.libraryId, tick]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { list, failed };
+  return { list, failed, theirs };
 }
 
 function ClassStudents({ klass, onChanged }: { klass: ClassOf; onChanged: () => void }) {
@@ -432,7 +439,7 @@ function ClassStudents({ klass, onChanged }: { klass: ClassOf; onChanged: () => 
   const [tick, setTick] = useState(0);
   /* Wer gerade beitritt, erscheint ohne Neuladen (die Lehrerin zeigt den QR-Code, die Klasse tritt bei). */
   useEffect(() => { const timer = window.setInterval(() => setTick((n) => n + 1), 20_000); return () => window.clearInterval(timer); }, []);
-  const { list, failed } = useStudents(klass, tick);
+  const { list, failed, theirs } = useStudents(klass, tick);
   const [shown, setShown] = useState<{ readonly key: string; readonly url: string; readonly fresh: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -468,11 +475,11 @@ function ClassStudents({ klass, onChanged }: { klass: ClassOf; onChanged: () => 
     setShown({ key: s.key, url: absolute(pageLink(aim, link.token, link.key)), fresh: false });
   });
   const relink = (s: Student) => {
-    void ask({ title: t('cogitaClass.roster.relinkAsk', { name: s.name }), body: t('cogitaClass.roster.relinkSays'), confirm: t('cogitaClass.roster.relink') }).then((yes) => {
+    void ask({ title: t('cogitaClass.roster.relinkAsk', { name: s.name }), body: t(theirs ? 'cogitaClass.roster.relinkTheirs' : 'cogitaClass.roster.relinkSays'), confirm: t('cogitaClass.roster.relink') }).then((yes) => {
       if (!yes) return;
       run(s.key, async () => {
         const row = s.seat!;
-        const link = await relinkSeat(row.seatId, await seatKey(row));
+        const link = theirs ? await handLink(row, await seatKey(row)) : await relinkSeat(row.seatId, await seatKey(row));
         setShown({ key: s.key, url: absolute(pageLink(aim, link.token, link.key)), fresh: true });
         setTick((n) => n + 1);
       });
@@ -493,7 +500,7 @@ function ClassStudents({ klass, onChanged }: { klass: ClassOf; onChanged: () => 
   if (list === null) return <Loading lines={3} label={t('cogitaClass.roster.loading')} />;
   return (
     <div className="cl-students" data-class-students={list.length}>
-      <p className="cl-note">{t('cogitaClass.roster.lede')}</p>
+      <p className="cl-note">{t(theirs ? 'cogitaClass.roster.ledeTheirs' : 'cogitaClass.roster.lede')}</p>
       {failed !== null && <p className="wk-error">{failed}</p>}
       {list.length === 0 ? <p className="wk-empty">{t('cogitaClass.roster.none')}</p> : (
         <ul className="cl-people">
@@ -503,19 +510,25 @@ function ClassStudents({ klass, onChanged }: { klass: ClassOf; onChanged: () => 
                 <span className="cl-person-ic" aria-hidden="true"><Icon name={s.kind === 'seat' ? 'link' : 'user'} /></span>
                 <span className="cl-person-text">
                   <strong><PersonName refs={refOfHolder(s.key)} hint={{ name: s.name, areaId: klass.areaId }}>{s.name}</PersonName></strong>
-                  <span>{s.kind === 'seat' ? t('cogitaClass.roster.kindSeat') : t('cogitaClass.roster.kindAccount')} · {t('cogitaClass.roster.joined', { date: fmtDate(new Date(s.joined), { dateStyle: 'medium' }, t.lang) })}</span>
+                  <span>{s.kind === 'seat' && s.seat!.personHolds !== true ? t('cogitaClass.roster.kindSeat') : t('cogitaClass.roster.kindAccount')} · {t('cogitaClass.roster.joined', { date: fmtDate(new Date(s.joined), { dateStyle: 'medium' }, t.lang) })}</span>
                 </span>
               </div>
               {s.kind === 'seat' && (
                 <div className="wk-actions">
-                  <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => reveal(s)} data-class-student-link={s.seat!.seatId}><Icon name="eye" />{t('cogitaClass.roster.show')}</button>
+                  {/* 0171 — a student's link is read by nobody else. */}
+                  {!theirs && <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => reveal(s)} data-class-student-link={s.seat!.seatId}><Icon name="eye" />{t('cogitaClass.roster.show')}</button>}
                   {/* 2026-12-23 (§14.3 A3): einen Link erneuern oder beenden darf nur, wer die Klasse führt. */}
-                  {mayManageLink(s.seat!) && <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => relink(s)} data-class-student-relink={s.seat!.seatId}><Icon name="refresh" />{t('cogitaClass.roster.relink')}</button>}
+                  {mayManageLink(s.seat!) && mayHandLink(s.seat!) && <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => relink(s)} data-class-student-relink={s.seat!.seatId}><Icon name="refresh" />{t('cogitaClass.roster.relink')}</button>}
                   {mayManageLink(s.seat!) && <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => remove(s)} data-class-student-remove={s.seat!.seatId}><Icon name="trash" />{t('cogitaClass.roster.remove')}</button>}
                 </div>
               )}
+              {theirs && s.kind === 'seat' && s.seat!.personHolds === true && s.seat!.claimedAt == null && <p className="cl-note" data-class-student-held="">{t('cogitaClass.roster.held')} {t('seats.noWay.lead')}</p>}
+              {theirs && s.kind === 'seat' && s.seat!.claimedAt != null && <Suspense fallback={null}><ClaimedNote row={s.seat!} seatKey={() => seatKey(s.seat!)} /></Suspense>}
+              {theirs && s.kind === 'seat' && s.seat!.handedAt != null && shown?.key !== s.key && (
+                <p className="cl-note" data-class-student-waits="">{t('cogitaClass.roster.waits', { date: fmtDate(new Date(s.seat!.handedAt), { dateStyle: 'medium' }, t.lang) })}</p>
+              )}
               {s.kind === 'account' && <p className="cl-note">{t('cogitaClass.roster.accountSays')}</p>}
-              {shown?.key === s.key && <PersonalLink url={shown.url} fresh={shown.fresh} name={s.name} onClose={() => setShown(null)} />}
+              {shown?.key === s.key && <PersonalLink url={shown.url} fresh={shown.fresh} once={theirs} name={s.name} onClose={() => setShown(null)} />}
             </li>
           ))}
         </ul>
@@ -526,12 +539,12 @@ function ClassStudents({ klass, onChanged }: { klass: ClassOf; onChanged: () => 
 }
 
 /** Der Link einer Person — zum Kopieren und als QR-Code (sie scannt ihn auf einem neuen Gerät). */
-function PersonalLink({ url, fresh, name, onClose }: { url: string; fresh: boolean; name: string; onClose: () => void }) {
+function PersonalLink({ url, fresh, once, name, onClose }: { url: string; fresh: boolean; /** 0171 — for its first opening only. */ once: boolean; name: string; onClose: () => void }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <div className="cl-own-link" data-class-student-url={url} data-class-student-fresh={fresh ? '1' : '0'}>
-      <p className="cl-note">{fresh ? t('cogitaClass.roster.freshSays', { name }) : t('cogitaClass.roster.showSays', { name })}</p>
+      <p className="cl-note">{fresh ? t(once ? 'cogitaClass.roster.onceSays' : 'cogitaClass.roster.freshSays', { name }) : t('cogitaClass.roster.showSays', { name })}</p>
       <div className="cl-own-qr"><QrCode value={url} size={200} marginSize={2} /></div>
       <div className="wk-actions">
         <button type="button" className="wk-btn" onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true), () => undefined); }}><Icon name="copy" />{copied ? t('common.copied') : t('cogitaClass.roster.copy')}</button>
@@ -555,8 +568,8 @@ function DeadCode({ dead }: { dead: { readonly state: 'expired' | 'revoked' | 'u
   );
 }
 
-function ClassJoin({ klass, url, dead, count, busy, onShow, onRenew, onClose }: {
-  klass: ClassOf; url: string | null | undefined; dead: { readonly state: 'expired' | 'revoked' | 'used'; readonly until: string } | null;
+function ClassJoin({ klass, url, dead, kind, count, busy, onShow, onRenew, onClose }: {
+  klass: ClassOf; url: string | null | undefined; dead: { readonly state: 'expired' | 'revoked' | 'used'; readonly until: string } | null; kind: 'learning' | 'old' | null;
   count: number | null; busy: boolean; onShow: (url: string) => void; onRenew: () => void; onClose: () => void;
 }) {
   const t = useT();
@@ -565,6 +578,7 @@ function ClassJoin({ klass, url, dead, count, busy, onShow, onRenew, onClose }: 
       {dead !== null && klass.joinInvitationId !== null ? <DeadCode dead={dead} />
         : <p className="cl-note">{klass.joinInvitationId === null ? t('cogitaClass.console.joinClosed') : t('cogitaClass.console.joinOpen', { count: count ?? 0 })}</p>}
       {url !== null && url !== undefined && <div className="cl-own-qr"><QrCode value={url} size={180} marginSize={2} /></div>}
+      <CodeKind kind={kind} />
       <div className="wk-actions">
         {url !== null && url !== undefined && <button type="button" className="wk-btn" onClick={() => onShow(url)}><Icon name="fit" />{t('cogitaClass.card.showQr')}</button>}
         <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={onRenew}><Icon name="refresh" />{klass.joinInvitationId === null ? t('cogitaClass.card.open') : t('cogitaClass.card.renew')}</button>

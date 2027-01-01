@@ -16,7 +16,7 @@ import { WorkspaceError } from '../core/session';
 import { rich, useT } from '../core/i18n';
 import { JsonPanel, type JsonPreview } from '../ui/JsonPanel';
 import type { LibraryImportPlan } from './libraryJson';
-import { type LibEntry, isKey, kindOf } from './libraryKinds';
+import { type LibEntry, isKey, kindOf, tidyKey } from './libraryKinds';
 import type { Entry, LibraryStore } from './libraryStore';
 
 /** 2026-10-23 — wie ein Teil seine Einträge als JSON nimmt und gibt. */
@@ -45,9 +45,9 @@ export function KeyBox({ store, id, value, readOnly, onChange }: {
   const taken = draft !== '' && store.keyTaken(draft, id);
   const elsewhere = draft !== '' && !taken ? store.keyTakenElsewhere(draft, id) : undefined;
   const wrong = draft !== '' && !isKey(draft);
-  const commit = () => {
-    if (draft === value || wrong) return;
-    void onChange(draft).then((r) => setNote(r === null || r.pinned + r.failed === 0 ? null
+  const commit = (next = draft) => {
+    if (next === value || !(next === '' || isKey(next))) return;
+    void onChange(next).then((r) => setNote(r === null || r.pinned + r.failed === 0 ? null
       : r.failed > 0 ? t('library.key.pinnedSome', { n: r.pinned, failed: r.failed }) : t('library.key.pinned', { n: r.pinned })));
   };
   return (
@@ -55,12 +55,12 @@ export function KeyBox({ store, id, value, readOnly, onChange }: {
       <h2 className="lib-box-h">{t('library.key.title')}</h2>
       <input value={draft} disabled={readOnly} placeholder={t('library.key.placeholder')} aria-label={t('library.key.title')}
         onChange={(e) => setDraft(e.target.value.replace(/\s+/g, ''))}
-        onBlur={commit}
+        onBlur={() => commit()}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} />
       {draft !== '' && !taken && !wrong && <p className="lib-key-hint">{rich(t('library.key.hint', { key: draft }), { a: (s, k) => <code key={k}>{s}</code>, b: (s, k) => <code key={k}>{s}</code> })}</p>}
       {taken && <p className="wk-warn">{t('library.key.taken')}</p>}
       {elsewhere !== undefined && <p className="wk-warn">{t('library.key.elsewhere', { key: draft })}</p>}
-      {wrong && <p className="wk-warn">{t('library.key.wrong')}</p>}
+      {wrong && <p className="wk-warn">{t('library.key.wrong')}{tidyKey(draft) !== '' && <> <button type="button" className="wk-link-btn" data-key-instead="" onClick={() => { setDraft(tidyKey(draft)); commit(tidyKey(draft)); }}>{t('library.key.instead', { key: tidyKey(draft) })}</button></>}</p>}
       {note !== null && <p className="wk-note">{note}</p>}
     </section>
   );

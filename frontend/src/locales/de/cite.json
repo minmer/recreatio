@@ -1,0 +1,17 @@
+{
+  "after": "zit. nach: ",
+  "ownTranslation": "eigene Übersetzung",
+  "spoken": "gesprochen",
+  "spokenOn": "gehalten am {date}",
+  "written": "Text",
+  "and": " und ",
+  "noYear": "o. J.",
+  "copies": {
+    "print": "Buch mit gedruckten Seiten",
+    "ebook": "E-Book ohne Seiten",
+    "web": "Webseite",
+    "recording": "Aufnahme"
+  },
+  "copyOf": "Ausgabe:",
+  "copyUnsaid": "nicht angegeben"
+}

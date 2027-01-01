@@ -82,6 +82,12 @@ public static class Audience
         + $"AND ({a}.verify_hash IS NULL OR {a}.verified_at IS NOT NULL)";
 
     /// <summary>
+    /// 0171 — SQL: a whole place, not one that is only for learning. Such a place belongs to nobody's conversation, sees no dates and no pages for a
+    /// group. In lessons and contests (<see cref="JoinsIn"/>) it is there like the others.
+    /// </summary>
+    internal static string Whole(string seat) => Schema.PersonalLinksKnown ? $"{seat}.learn_only = 0" : "1 = 1";
+
+    /// <summary>
     /// SQL: this place belongs to the group <paramref name="area"/> because its own data lie there. 0170: not in a group that describes how one
     /// enters it: whoever filled in one of its forms after the first description did not enter. Those from before stay. And never in a protected
     /// part: the answers of everybody who entered lie there, and each of them reads only their own.
@@ -125,13 +131,13 @@ public static class Audience
          * reads nothing but the conversation with themselves.
          */
         return $"""
-            ({(kind == "chat" ? AtHome(seat, areaId) : $"{seat}.area_id = {areaId}")} OR EXISTS (
+            ({Whole(seat)} AND ({(kind == "chat" ? AtHome(seat, areaId) : $"{seat}.area_id = {areaId}")} OR EXISTS (
                 SELECT 1 FROM app.audience_form af
                 JOIN app.registration ar ON ar.part_id = af.module_id
                 WHERE af.subject_kind = N'{kind}' AND af.subject_id = {subjectId} AND ar.access_id = {seat}.id
                   AND ar.withdrawn_at IS NULL AND ar.is_hidden = 0)
              OR EXISTS (SELECT 1 FROM app.access_role_area rx WHERE rx.access_id = {seat}.id AND rx.area_id = {areaId})
-             OR EXISTS (SELECT 1 FROM app.access_grant ag WHERE ag.access_id = {seat}.id AND ag.area_id = {areaId}))
+             OR EXISTS (SELECT 1 FROM app.access_grant ag WHERE ag.access_id = {seat}.id AND ag.area_id = {areaId})))
             """;
     }
 
@@ -165,7 +171,7 @@ public static class Audience
                 SELECT a.parent_area_id FROM app.area a JOIN up ON a.id = up.id WHERE a.parent_area_id IS NOT NULL
             )
             SELECT 1 FROM app.access s
-            WHERE s.id = @seat AND {LiveSeat("s")} AND (@area IN (SELECT id FROM up)
+            WHERE s.id = @seat AND {LiveSeat("s")} AND {Whole("s")} AND (@area IN (SELECT id FROM up)
                 /*
                   2026-12-06 (Eigentümer) — der Bereich eines „Napisz do nas" (seat-ask), an den ER selbst schreiben darf
                   (dieselbe Regel wie `Chat.Ask`): dann darf die antwortende Rolle dieselbe Rozmowa auch von ihrer Seite beginnen.

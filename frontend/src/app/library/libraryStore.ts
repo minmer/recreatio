@@ -29,7 +29,7 @@ import { planForget } from './forget';
 import { originOf } from './libraryCite';
 import { MERGED, mergeEntryData, mergedOf, NOT_SAME, swapId } from './libraryDuplicates';
 import {
-  ALIASES, aliasesOf, entryTitle, fieldRefs, kindOf, recordsOf, mapMarkups, markupsOf, nextAliases, PUBLICATION_KIND, refTarget, storedMarkup, suggestKey, tagsOf, uniqueKey,
+  ALIASES, aliasesOf, entryTitle, fieldRefs, FIGURES_KIND, kindOf, recordsOf, mapMarkups, markupsOf, nextAliases, PUBLICATION_KIND, refTarget, saidOn, storedMarkup, suggestKey, tagsOf, uniqueKey,
   type EntryData, type LibEntry, type Lookup
 } from './libraryKinds';
 import { citedKeys, mapRefTokens } from './libraryMarkup';
@@ -40,8 +40,11 @@ import { fileFits, goesPieced, isPiecedRef, limitMb } from '../cogita/media/file
 import type { MediaRef } from '../cogita/schema';
 import { mediaOf } from './music';
 import { ADDITION_KIND } from './additions';
+import { FULL_KINDS, MARKED_KINDS, RIGHTS_KIND } from './rights/kind';
+import type { PutReach } from './library';
 import { openVersion, type VersionRow } from '../cogita/versions';
 import { mayStandThere } from './voices/consent';
+import { picturesComing, picturesIn, refusePictures, withPictures } from './figures/mayHold';
 import { refuseHidden } from '../refs/guard';
 import { fold } from '../shell/search';
 
@@ -72,7 +75,8 @@ export interface SaveInput {
 }
 
 /** 2026-12-23 — what a save does besides writing: `keepFiles` — the files of removed entries stay (they went to the trash with it). */
-export interface SaveOptions { readonly keepFiles?: boolean }
+/** 0172 — `reach`: how far entries and files of this library go, told together with the records of their rights (`rights/`). */
+export interface SaveOptions { readonly keepFiles?: boolean; readonly reach?: PutReach }
 
 /** 2026-11-03 — ein Eintrag, versiegelt und bereit für einen Zapis (`saveAll`), mit dem, was danach hier steht. */
 interface Prepared {
@@ -93,6 +97,7 @@ export interface PreparedSave {
   readonly store: LibraryStore;
   readonly rows: readonly PutEntryRow[];
   readonly gone: readonly { readonly entryId: string; readonly version: number }[];
+  readonly reach?: PutReach;
   readonly finish: (done: { readonly entries: readonly { entryId: string; version: number; updatedAt: string }[] }) => Promise<Entry[]>;
   readonly local?: { readonly refuses: () => string | null; readonly run: () => Promise<Entry[]> };
 }
@@ -104,7 +109,7 @@ export interface PreparedSave {
  * jede beteiligte Bibliothek ab.
  */
 export async function saveTogether(parts: readonly PreparedSave[], sent?: (done: number, total: number) => void): Promise<Entry[][]> {
-  const live = parts.filter((p) => p.rows.length + p.gone.length > 0 || p.local !== undefined);
+  const live = parts.filter((p) => p.rows.length + p.gone.length + (p.reach?.length ?? 0) > 0 || p.local !== undefined);
   const ids = new Set<string>();
   for (const p of live) {
     if (live.filter((q) => q.store.libraryId === p.store.libraryId).length > 1) throw new WorkspaceError(t('libraryData.store.togetherTwice', { id: p.store.libraryId }));
@@ -124,8 +129,8 @@ export async function saveTogether(parts: readonly PreparedSave[], sent?: (done:
   let done: Awaited<ReturnType<typeof putTogether>>;
   try {
     done = live.length === 1
-      ? [await putEntries(live[0]!.store.libraryId, live[0]!.rows, live[0]!.gone, sent)]
-      : await putTogether(live.map((p) => ({ libraryId: p.store.libraryId, entries: p.rows, remove: p.gone })), sent);
+      ? [await putEntries(live[0]!.store.libraryId, live[0]!.rows, live[0]!.gone, sent, live[0]!.reach)]
+      : await putTogether(live.map((p) => ({ libraryId: p.store.libraryId, entries: p.rows, remove: p.gone, ...(p.reach === undefined ? {} : { reach: p.reach }) })), sent);
   } catch (e) {
     if (e instanceof WorkspaceError && e.verdict === 'stale') await Promise.all(live.map((p) => p.store.sync().catch(() => undefined)));
     throw e;
@@ -272,6 +277,8 @@ export class LibraryStore implements Lookup {
    */
   content = 0;
   loaded = false;
+  /** 0172 — this library keeps rights, as the service said last (without a network: as it said when the copy on the device was written). What arrived, this reader may have. */
+  keepsRights = false;
 
   /**
    * 2026-12-25 (package 5) — MY NOTES (`openNotes`): every row says `note`, the real kind is inside the envelope; no neighbours,
@@ -340,7 +347,7 @@ export class LibraryStore implements Lookup {
 
   ownByKey(key: string): Entry | undefined {
     const id = this.keys.get(key.toLowerCase()) ?? this.aliases.get(key.toLowerCase());
-    return id === undefined ? undefined : this.entries.get(id);
+    return id !== undefined ? this.entries.get(id) : key.includes(':') ? saidOn(key, (k) => this.ownByKey(k), () => this.all()) as Entry | undefined : undefined;
   }
 
   /** In welcher Bibliothek ein Eintrag liegt — diese oder ein Nachbar. */
@@ -415,6 +422,11 @@ export class LibraryStore implements Lookup {
 
   /** Ist dieser schwere Eintrag hier (seine Zeile)? */
   ownsHeavy(id: string): boolean { return this.heavyRows.has(id); }
+  /** 2026-12-31 — the state of a heavy entry of this library, without opening it: what was worked out from it holds until this number changes. */
+  heavyVersion(id: string): number | undefined { return this.heavyRows.get(id)?.version; }
+  /** Whoever opens many of them one after the other (all texts, looked through) closes again what it opened. */
+  heavyIsOpen(id: string): boolean { return this.heavyOpen.has(id); }
+  closeHeavy(ids: readonly string[]): void { for (const id of ids) this.heavyOpen.delete(id); }
 
   /**
    * EINEN SCHWEREN EINTRAG ÖFFNEN — aus dieser Bibliothek oder einem Nachbarn; geholt nur,
@@ -541,7 +553,7 @@ export class LibraryStore implements Lookup {
       const index = new Map<string, string>();
       for (const entry of this.entries.values()) {
         /* 2026-10-24 — ein Verzeichnis eines Textes ist kein Fund; im Text sucht der Czytnik. */
-        if (entry.kind === TEXT_KIND || entry.kind === PUBLICATION_KIND || entry.kind === 'trash') continue;
+        if (entry.kind === TEXT_KIND || entry.kind === PUBLICATION_KIND || entry.kind === FIGURES_KIND || entry.kind === 'trash') continue;
         const parts = [this.title(entry), entry.key ?? ''];
         /* 2026-12-20 — Tags: das Wort und, bei einem bekannten, wie es in der Sprache der App heisst. */
         for (const field of kindOf(entry.kind)?.fields ?? []) {
@@ -687,18 +699,18 @@ export class LibraryStore implements Lookup {
    * Verweis trägt dann `pieced`, `piece`, `pieces`. Alles andere bleibt EINE Hülle bis 50 MB (`cogita/media/fileLimit.ts`).
    * `onProgress(bytes, alle)`; `signal` bricht ab.
    */
-  async upload(file: File, onProgress?: (done: number, total: number) => void, signal?: AbortSignal): Promise<MediaRef> {
+  async upload(file: File, onProgress?: (done: number, total: number) => void, signal?: AbortSignal, reach?: number): Promise<MediaRef> {
     if (!fileFits(file)) throw new WorkspaceError(t('cogitaData.files.tooBig', { mb: limitMb(file) }));
     const newest = await this.writeKey();
     if (goesPieced(file)) {
       const [{ probeMedia, uploadPieces }, { mediaFacts }] = await Promise.all([import('../cogita/media/mediaStore'), import('../cogita/media/mediaFacts')]);
       const probe = await probeMedia(file);
       /* 2026-12-26 — its length and SHA-256 are counted once, here, and go along in the reference. */
-      const [ref, facts] = await Promise.all([uploadPieces(this.libraryId, newest, file, onProgress, signal, probe), probe.mime.startsWith('audio/') || probe.mime.startsWith('video/') ? mediaFacts(file, file.name, probe).catch(() => ({})) : {}]);
+      const [ref, facts] = await Promise.all([uploadPieces(this.libraryId, newest, file, onProgress, signal, probe, reach), probe.mime.startsWith('audio/') || probe.mime.startsWith('video/') ? mediaFacts(file, file.name, probe).catch(() => ({})) : {}]);
       return { ...ref, ...facts };
     }
     signal?.throwIfAborted();
-    const ref = await uploadFile(this.libraryId, newest, file);
+    const ref = await uploadFile(this.libraryId, newest, file, reach);
     onProgress?.(file.size, file.size);
     return ref;
   }
@@ -954,12 +966,13 @@ export class LibraryStore implements Lookup {
           if (copy === 'broken') this.reset();
           else if (copy !== 'none') {
             this.since = copy.since;
+            this.keepsRights = copy.keeps === true;
             this.loaded = true;
             this.changed();
             if (copy.old) this.keepCopy();
           }
         }
-        let read: { now: string; entries: readonly SealedEntry[] };
+        let read: { now: string; entries: readonly SealedEntry[] }, keeps = false;
         if (!this.loaded) this.setOpening({ step: 'fetch', done: 0, total: 0 });
         if (this.since === null && this.scope !== null) {
           /*
@@ -972,8 +985,10 @@ export class LibraryStore implements Lookup {
           const missing = [...scope.ids].filter((id) => !seen.has(id) && !this.rowIds.has(id));
           const picked = missing.length === 0 ? [] : (await this.source(null, missing)).entries;
           read = { now: delta.now, entries: [...delta.entries, ...picked] };
-        } else read = await this.source(this.since);
-        const { now } = read;
+          keeps = delta.keeps === true;
+        } else { const got = await this.source(this.since); read = got; keeps = got.keeps === true; }
+        const { now } = read, turned = this.keepsRights !== keeps;
+        this.keepsRights = keeps;
         const entries = this.scope === null ? read.entries : read.entries.filter((r) => this.inScope(r.entryId));
         const first = !this.loaded;
         await this.absorb(entries);
@@ -986,7 +1001,7 @@ export class LibraryStore implements Lookup {
         if (first || entries.length > 0) {
           this.changed();
           this.keepCopy();
-        }
+        } else if (turned) this.keepCopy();
         /* 2026-12-06 — beim ersten Öffnen: fehlt die Abschrift für AI, ist sie alt oder aus älterer Fassung, entsteht sie (`aiCatchUp`). */
         if (first && this.ring !== null && this.peerSource === null && this.scope === null && !this.notes && !this.aside) {
           const ring = this.ring;
@@ -1017,7 +1032,7 @@ export class LibraryStore implements Lookup {
     const scope = this.scope;
     const since = this.since, all = [...this.sealedRows.values()];
     for (const [slot, kinds] of this.peekKinds) void idbPut('library', peekKey(this.libraryId, slot), { v: 1, kinds: [...kinds], rows: all.filter((r) => kinds.includes(r.kind)) } satisfies Peeked);
-    return keepRows(scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId), { since, ...(scope === null ? {} : { scope: scope.key }) }, all, () => this.copies);
+    return keepRows(scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId), { since, ...(scope === null ? {} : { scope: scope.key }), ...(this.keepsRights ? { keeps: true } : {}) }, all, () => this.copies);
   }
 
   /** Die Abschrift dieser Bibliothek wegwerfen (sie wurde gelöscht). */
@@ -1129,6 +1144,11 @@ export class LibraryStore implements Lookup {
   /** Versiegeln und schreiben — der Speicher kennt den Eintrag danach; wer zeichnet, erfährt es über `changed()`. */
   private async write(input: SaveInput, newest: { epoch: number; key: Uint8Array }): Promise<Entry> {
     const ready = await this.prepare(input, newest);
+    const reach = await this.marksOfNew([{ ...input, id: ready.row.entryId }]);
+    if (reach.length > 0) {
+      const both = await putEntries(this.libraryId, [ready.row], [], undefined, reach);
+      return this.land(ready, both.entries[0]!);
+    }
     const done = await putEntry(this.libraryId, ready.row.entryId, { kind: ready.row.kind, epoch: ready.row.epoch, sealed: ready.row.sealed, version: ready.row.version });
     return this.land(ready, done);
   }
@@ -1153,6 +1173,8 @@ export class LibraryStore implements Lookup {
     if (aliases.length > 0) data[ALIASES] = aliases; else delete data[ALIASES];
     /* 2026-12-27 (0162) — no singer's voice into a public area without a yes, whichever way it comes. */
     await mayStandThere(this.libraryId, openedLibraryRow(this.libraryId)?.areaPublic === true, input.kind, data, before?.data);
+    if (openedLibraryRow(this.libraryId)?.areaPublic === true && picturesComing(input.kind, data, before?.data).length > 0)
+      refusePictures(true, input.kind, data, before?.data, await (await import('./rights/pictures')).allowedHere(this, id));
     /* 2026-12-29 — what everybody can read never newly points at what they cannot. What comes back from a version or the trash stands as it was. */
     if (input.restoreVersion === undefined && !this.returning.has(id)) await refuseHidden(this.libraryId, input.kind, data, before?.data, (token) => this.byKey(token)?.id, [this, ...this.peers(), ...loadedStores()]);
     const doc: EntryDoc = { v: 1, id, kind: input.kind, ...(key === undefined ? {} : { key }), data };
@@ -1161,6 +1183,32 @@ export class LibraryStore implements Lookup {
       kind: input.kind, ...(key === undefined ? {} : { key }), data,
       before: before === undefined ? undefined : { createdAt: before.createdAt, publishedAt: before.publishedAt, publishedAs: before.publishedAs }
     };
+  }
+
+  /**
+   * 0172 — WHOLE TEXTS THAT COME IN, IN A LIBRARY WHERE SOMEBODY SAID SOMETHING ABOUT RIGHTS: how far each may go, from the records already there
+   * (`rights/onSave.ts`). Without a record nothing is loaded, asked or sent. A mark speaks about words: a whole text that is here already gets its mark said
+   * again with its new words, or the service takes it back. No save opens anything further, that is a step of the page "Rights".
+   */
+  private async marksOfNew(inputs: readonly (SaveInput & { readonly id: string })[]): Promise<PutReach> {
+    /* Back from the trash: the service still holds its mark, and coming back opens nothing. */
+    const back = (x: SaveInput & { readonly id: string }): boolean => x.restoreVersion !== undefined || this.returning.has(x.id);
+    const fresh = inputs.filter((x) => MARKED_KINDS.has(x.kind) && !this.entries.has(x.id) && !this.heavyRows.has(x.id) && !(back(x) && FULL_KINDS.has(x.kind)));
+    const kept = inputs.filter((x) => FULL_KINDS.has(x.kind) && !fresh.includes(x));
+    if (this.notes || (fresh.length === 0 && kept.length === 0) || ![this, ...this.peers()].some((s) => s.ofKind(RIGHTS_KIND).length > 0)) return [];
+    const { marksOfNew, marksOfKept } = await import('./rights/onSave');
+    return [...(fresh.length === 0 ? [] : await marksOfNew(this, fresh, inputs)), ...await marksOfKept(this, kept, inputs)];
+  }
+
+  /** 0172 — how far a file of this entry goes, told when it is uploaded; `undefined`: nobody said anything about it. */
+  private async reachOfFile(entry: Pick<Entry, 'id' | 'kind' | 'data'>, file: string): Promise<number | undefined> {
+    return [this, ...this.peers()].some((s) => s.ofKind(RIGHTS_KIND).length > 0) ? (await import('./rights/onSave')).reachOfFile(this, entry, file) : undefined;
+  }
+
+  /** The same for a file that has no name yet. */
+  async reachOfNew(entryId: string | undefined, voice: boolean): Promise<number | undefined> {
+    const entry = entryId === undefined ? undefined : this.get(entryId);
+    return entry === undefined || ![this, ...this.peers()].some((s) => s.ofKind(RIGHTS_KIND).length > 0) ? undefined : (await import('./rights/onSave')).reachOfFile(this, entry, '', voice);
   }
 
   /** Was geschrieben ist, steht jetzt hier (ohne `changed()` — das tut, wer schrieb, einmal). */
@@ -1189,11 +1237,11 @@ export class LibraryStore implements Lookup {
    * hier ändert sich nichts. Vorher, im Browser: ein Eintrag einer anderen Bibliothek, eine Kennung zweimal, zu viel.
    */
   async saveAll(inputs: readonly SaveInput[], progress?: (done: number, total: number) => void, remove: readonly string[] = [], sent?: (done: number, total: number) => void, options: SaveOptions = {}): Promise<Entry[]> {
-    if (inputs.length === 0 && remove.length === 0) return [];
+    if (inputs.length === 0 && remove.length === 0 && (options.reach?.length ?? 0) === 0) return [];
     const ready = await this.prepareSave(inputs, remove, progress, options);
     let done: Awaited<ReturnType<typeof putEntries>>;
     try {
-      done = await putEntries(this.libraryId, ready.rows, ready.gone, sent);
+      done = await putEntries(this.libraryId, ready.rows, ready.gone, sent, ready.reach);
     } catch (e) {
       if (e instanceof WorkspaceError && e.verdict === 'stale') await this.sync().catch(() => undefined);
       throw e;
@@ -1233,10 +1281,12 @@ export class LibraryStore implements Lookup {
       ready.push(one);
       progress?.(ready.length, inputs.length);
     }
+    const reach = options.reach ?? await this.marksOfNew(inputs.map((x, i) => ({ ...x, id: ready[i]!.row.entryId })));
     return {
       store: this,
       rows: ready.map((r) => r.row),
       gone,
+      ...(reach.length === 0 ? {} : { reach }),
       finish: async (done) => {
         const at = new Map(done.entries.map((d) => [d.entryId.toLowerCase(), d]));
         const saved = ready.map((r) => {
@@ -1295,6 +1345,8 @@ export class LibraryStore implements Lookup {
       return all.flatMap((list) => (Array.isArray(list) ? list : [])).flatMap((item) => (typeof item === 'object' && item !== null ? Object.values(item as Record<string, unknown>) : []))
         .flatMap((v) => { const ref = mediaOf(v); return ref !== null && (ref.library ?? this.libraryId) === this.libraryId ? [ref] : []; });
     }
+    /* 2026-12-31 — the pictures of a text stand at figures, as second pictures of one, and under names inside sentences. */
+    if (entry !== undefined && entry.kind === FIGURES_KIND) return [...new Map(picturesIn(entry.data).filter((ref) => (ref.library ?? this.libraryId) === this.libraryId).map((ref) => [ref.file, ref])).values()];
     const def = entry === undefined ? undefined : kindOf(entry.kind);
     if (entry === undefined || def === undefined) return [];
     const out: MediaRef[] = [];
@@ -1371,7 +1423,7 @@ export class LibraryStore implements Lookup {
   }
 
   /** Die eigenen Dateien eines Eintrags drüben neu versiegelt — die Daten mit den neuen Verweisen, und was drüben entstand. */
-  private async carryFiles(kind: string, data: EntryData, target: LibraryStore): Promise<{ data: EntryData; made: MediaRef[] }> {
+  private async carryFiles(kind: string, data: EntryData, target: LibraryStore, id?: string): Promise<{ data: EntryData; made: MediaRef[] }> {
     const def = kindOf(kind);
     const own = this.ownFiles({ kind, data });
     if (def === undefined || own.length === 0) return { data, made: [] };
@@ -1381,7 +1433,7 @@ export class LibraryStore implements Lookup {
       for (const ref of own) {
         const blob = await this.fileBlob(ref);
         if (blob === null) throw new WorkspaceError(t('libraryData.store.fileUnopenable', { name: ref.name ?? t('libraryData.music.file') }));
-        const copy = await target.upload(new File([blob], ref.name ?? 'plik', { type: ref.mime ?? blob.type }));
+        const copy = await target.upload(new File([blob], ref.name ?? 'plik', { type: ref.mime ?? blob.type }), undefined, undefined, id === undefined ? undefined : await this.reachOfFile({ id, kind, data }, ref.file));
         made.push(copy);
         moved.set(ref.file, copy);
       }
@@ -1389,6 +1441,7 @@ export class LibraryStore implements Lookup {
       await target.dropFiles(made);
       throw e;
     }
+    if (kind === FIGURES_KIND) return { data: withPictures(data, moved), made };
     const out: EntryData = { ...data };
     for (const field of def.fields) {
       const media = field.type === 'items' || field.type === 'object' ? (field.item ?? []).filter((sub) => sub.type === 'media') : [];
@@ -1457,7 +1510,7 @@ export class LibraryStore implements Lookup {
     /* 2026-12-25 (order „Circles", package 4) — moved as `as`: only the files that go along leave; the rest stays with the addition here. */
     const going = as === undefined ? null : new Set(this.ownFiles({ kind, data: as.data }).map((f) => f.file));
     const left = this.ownFiles(entry).filter((f) => going === null || going.has(f.file));
-    const carried = await this.carryFiles(kind, as === undefined ? entry.data : storedMarkup(kind, as.data, target), target);
+    const carried = await this.carryFiles(kind, as === undefined ? entry.data : storedMarkup(kind, as.data, target), target, id);
     const shaped = carried.data;
     const key = target.keyFor({ ...entry, kind, data: shaped }, entry.key);
     const aliases = nextAliases(entry.key, key, aliasesOf(shaped));
@@ -1468,8 +1521,9 @@ export class LibraryStore implements Lookup {
     try {
       await as?.before?.(data);
       await mayStandThere(target.libraryId, openedLibraryRow(target.libraryId)?.areaPublic === true, kind, data, undefined);
+      refusePictures(openedLibraryRow(target.libraryId)?.areaPublic === true, kind, data, undefined);
       done = await moveEntry(this.libraryId, id, {
-        toLibrary: target.libraryId, kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: entry.version
+        toLibrary: target.libraryId, kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: entry.version, ...(as === undefined ? { again: true as const } : {})
       });
     } catch (e) {
       await target.dropFiles(carried.made);
@@ -1507,7 +1561,7 @@ export class LibraryStore implements Lookup {
     const newest = await target.writeKey();
     const doc: EntryDoc = { v: 1, id, kind: entry.kind, ...(entry.key === undefined ? {} : { key: entry.key }), data: entry.data };
     const done = await moveEntry(this.libraryId, id, {
-      toLibrary: target.libraryId, kind: entry.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: entry.version
+      toLibrary: target.libraryId, kind: entry.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: entry.version, again: true
     });
     this.drop(id);
     const moved: Entry = { ...entry, libraryId: target.libraryId, version: done.version, epoch: newest.epoch, updatedAt: done.updatedAt, publishedAt: null, publishedAs: null };

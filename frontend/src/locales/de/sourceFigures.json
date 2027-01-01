@@ -1,0 +1,129 @@
+{
+  "bring": {
+    "filesName": {
+      "one": "{count} Datei",
+      "other": "{count} Dateien"
+    },
+    "onePackage": "Bitte ein E-Book oder ein ZIP auf einmal wählen, nicht mehrere.",
+    "protected": "Dieses E-Book hat einen Kopierschutz. Die App nimmt keine Bilder aus geschützten Büchern.",
+    "gone": "„{path}“ ist nicht im Paket.",
+    "title": "Bilder des Textes",
+    "button": "Bilder",
+    "reading": "Abbildungen im Text werden gesucht",
+    "textFailed": "Der Text ließ sich nicht öffnen. Bitte noch einmal versuchen.",
+    "noFigures": "Dieser Text nennt keine Abbildungen.",
+    "have": {
+      "one": "{have} von {count} Abbildung hat ihr Bild.",
+      "other": "{have} von {count} Abbildungen haben ihr Bild."
+    },
+    "lead": "Wähle das E-Book (EPUB) zu diesem Text, ein ZIP, einen Ordner oder einzelne Bilder. Du siehst zuerst, was passt; der Text selbst ändert sich nicht.",
+    "files": "Dateien wählen",
+    "folder": "Ordner wählen",
+    "starting": "Es geht los…",
+    "unnamed": "Abbildung {n} ohne Namen",
+    "fits": {
+      "one": "Passt: {count}",
+      "other": "Passen: {count}"
+    },
+    "there": "Schon da: {count}",
+    "missing": "Fehlen in diesem Paket: {count}",
+    "loose": "Passen nirgends: {count}",
+    "tooBig": "Zu groß (über {mb} MB): {count}",
+    "small": "Sehr klein, vielleicht Formeln: {count}",
+    "smallSays": "Sie kommen mit wie die anderen. Im Text kannst du dann statt eines solchen Bildes eine Formel schreiben.",
+    "by": {
+      "name": "nach dem Dateinamen",
+      "caption": "nach der Bildunterschrift im E-Book",
+      "label": "nach der Nummer"
+    },
+    "smaller": {
+      "one": "{count} großen Scan verkleinern ({size})",
+      "other": "{count} große Scans verkleinern ({size})"
+    },
+    "run": {
+      "one": "{count} Bild hineinnehmen",
+      "other": "{count} Bilder hineinnehmen"
+    },
+    "stop": "Anhalten",
+    "put": {
+      "one": "{count} Bild steht an seinem Platz.",
+      "other": "{count} Bilder stehen an ihrem Platz."
+    },
+    "unreadable": "Ließen sich nicht als Bild lesen: {list}",
+    "goOn": "Angehalten. Noch einmal drücken, um mit dem Rest weiterzumachen.",
+    "broke": {
+      "one": "Nach {count} Bild abgebrochen: {reason} Was drin ist, bleibt. Noch einmal drücken, um weiterzumachen.",
+      "other": "Nach {count} Bildern abgebrochen: {reason} Was drin ist, bleibt. Noch einmal drücken, um weiterzumachen."
+    },
+    "all": "Alle {count} zeigen",
+    "book": "Das E-Book nennt sich: {title}",
+    "otherBook": "Das E-Book nennt sich „{title}“. Dieser Text ist „{mine}“. Dateinamen wiederholen sich in jedem E-Book, so kämen Bilder eines anderen Buches hierher.",
+    "inText": "Bilder in Sätzen: {count}",
+    "missingInText": "Fehlen in Sätzen: {count}",
+    "times": {
+      "one": "{count} Stelle",
+      "other": "{count} Stellen"
+    }
+  },
+  "zip": {
+    "notZip": "Diese Datei ist kein ZIP und kein E-Book (EPUB).",
+    "zip64": "Dieses Paket ist zu groß (über 4 GB). Bitte teilen.",
+    "method": "Dieses Paket ist auf eine Art gepackt, die dieser Browser nicht öffnen kann. Bitte neu als gewöhnliches ZIP packen.",
+    "broken": "Dieses Paket ist beschädigt. Bitte noch einmal kopieren oder herunterladen."
+  },
+  "picture": "Bild",
+  "missing": "Bild fehlt",
+  "notOpened": "Dieses Bild ließ sich nicht öffnen.",
+  "enlarge": "Bild groß zeigen",
+  "edit": {
+    "add": "Bild einsetzen",
+    "change": "Bild ändern",
+    "note": "Aus der Umwandlung des Buches übrig:",
+    "choose": "Bild wählen",
+    "other": "Anderes Bild wählen",
+    "working": "Wird gespeichert…",
+    "unreadable": "„{name}“ ist kein Bild, das sich hier zeigen lässt (PNG, JPEG, WebP, GIF, AVIF oder SVG).",
+    "smaller": "Diesen großen Scan verkleinern (jetzt {size})",
+    "put": "Einsetzen",
+    "loose": "Bilder dieses Teils, die ihren Platz verloren haben",
+    "here": "Gehört hierher",
+    "credit": "Wessen Bild (steht darunter)",
+    "ownGround": "Das Bild hat einen eigenen Hintergrund",
+    "remove": "Bild wegnehmen",
+    "removeAsk": "Dieses Bild wegnehmen?",
+    "removeBody": "Die Datei wird hier gelöscht. Der Text und die Bildunterschrift bleiben."
+  },
+  "formula": {
+    "open": "Stattdessen eine Formel schreiben",
+    "maybe": "Dieses Bild ist sehr klein. Vielleicht ist es ein Stück einer Formel.",
+    "write": "Die Formel (LaTeX)",
+    "fault": "Diese Formel lässt sich nicht setzen: {fault}",
+    "says": "Hier steht dann die Formel statt des Bildes. Der Text des Buches ändert sich nicht.",
+    "do": "Formel zeigen",
+    "everywhere": "Die Formel steht dann überall in diesem Text statt dieses Bildes. Der Text des Buches ändert sich nicht.",
+    "back": "Wieder das Bild zeigen"
+  },
+  "pack": {
+    "noText": "In diesem ZIP ist kein Text eines Buches. Für Bilder allein öffne den Text und wähle „Bilder“.",
+    "broken": "Die Datei {path} im ZIP ist kein gültiges JSON.",
+    "again": "Die noch fehlenden Bilder des Pakets kommen hinein.",
+    "fits": "Bilder, die ihren Platz finden: {count} ({size})",
+    "missing": "Bilder, die nicht im Paket sind: {count} ({list})",
+    "loose": "Dateien, die zu keiner Abbildung passen und draußen bleiben: {count} ({list})",
+    "tooBig": "Zu große Dateien: {count} ({list})",
+    "none": "Abbildungen ohne Bild: {count} ({list}). Die Bilder können nachkommen.",
+    "remembered": "Für später gemerkte Bildnamen: {count}",
+    "broke": {
+      "one": "Der Text ist gespeichert. Die Bilder brachen nach {count} ab: {reason} Wähle dasselbe Paket noch einmal, um weiterzumachen.",
+      "other": "Der Text ist gespeichert. Die Bilder brachen nach {count} ab: {reason} Wähle dasselbe Paket noch einmal, um weiterzumachen."
+    }
+  },
+  "inText": {
+    "title": "Ein Bild im Satz",
+    "everywhere": "Was du hier einstellst, gilt für jede Stelle dieses Textes mit derselben Datei.",
+    "places": {
+      "one": "In diesem Teil steht es an {count} Stelle. Was du hier einstellst, gilt für jede Stelle dieses Textes mit derselben Datei.",
+      "other": "In diesem Teil steht es an {count} Stellen. Was du hier einstellst, gilt für jede Stelle dieses Textes mit derselben Datei."
+    }
+  }
+}

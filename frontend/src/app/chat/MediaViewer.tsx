@@ -272,7 +272,7 @@ export function MediaViewer({ items, start, onClose, onShow }: {
   let body;
   if (now !== undefined && now !== 'busy' && now !== 'failed') {
     body = item.kind === 'image'
-      ? <img key={item.key} ref={picture} src={now.url} alt={item.name} draggable={false} />
+      ? <img key={item.key} className={item.paper === true ? 'is-paper' : undefined} ref={picture} src={now.url} alt={item.name} draggable={false} />
       : <video key={item.key} className="ch-viewer-video" src={now.url} controls playsInline autoPlay aria-label={item.name} />;
   } else if (now === 'failed') {
     body = (
@@ -334,7 +334,7 @@ export function MediaViewer({ items, start, onClose, onShow }: {
         {item.who !== '' && (
           <span className="ch-viewer-who">
             <strong>{item.who}</strong>
-            <small>{when}</small>
+            {item.at > 0 && <small>{when}</small>}
           </span>
         )}
         {onShow !== undefined && (

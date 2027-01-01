@@ -1,0 +1,214 @@
+{
+  "wording": {
+    "label": "Version",
+    "says": "One wording of a text: its own words, or where they stand",
+    "plural": "Versions"
+  },
+  "textwork": {
+    "label": "Text",
+    "says": "A text as such, in no particular words; its versions point at it",
+    "title": {
+      "label": "Title",
+      "says": "What the text is called"
+    },
+    "names": {
+      "label": "Other names",
+      "says": "Other names, its first words"
+    },
+    "textKind": {
+      "label": "Kind of text",
+      "says": "In your words: prayer, poem, psalm …"
+    },
+    "about": {
+      "label": "About it",
+      "says": "What is known about the text"
+    },
+    "plural": "Texts and their versions"
+  },
+  "title": {
+    "label": "Title",
+    "says": "Only if it has a name; else its first words are shown"
+  },
+  "of": {
+    "label": "Version of",
+    "says": "The text it is a version of (a \"textwork\")"
+  },
+  "lang": {
+    "label": "Language",
+    "says": "\"pl\", \"la\", \"de\" …"
+  },
+  "text": {
+    "label": "Words",
+    "says": "The words, exactly. Only if they stand nowhere else; else \"from\""
+  },
+  "from": {
+    "label": "Read from",
+    "says": "Where the words stand. Then no words are copied",
+    "in": {
+      "label": "Where",
+      "says": "\"source\": a book with its text · \"liturgy\": a text of Liturgia · \"text\": an own text · \"quote\" · \"wording\""
+    },
+    "work": {
+      "label": "Book",
+      "says": "For \"source\": which book (a reference)"
+    },
+    "locator": {
+      "label": "Where in it",
+      "says": "As in a quotation: \"J 6,35\", \"s. 23\""
+    },
+    "part": {
+      "label": "Part",
+      "says": "Key of the part, if the book has no pages and no numbers"
+    },
+    "words": {
+      "label": "Words from–to",
+      "says": "First and last word at this place, counted from 1: [3, 12]"
+    },
+    "entry": {
+      "label": "Entry",
+      "says": "For everything but \"source\": which entry (a reference)"
+    },
+    "field": {
+      "label": "Which words",
+      "says": "For \"text\": as written, as spoken, or the words of a song"
+    },
+    "units": {
+      "label": "Units",
+      "says": "Only these units of its division (their ids)"
+    },
+    "from": {
+      "label": "From second",
+      "says": "For a recording: where it begins"
+    },
+    "to": {
+      "label": "To second",
+      "says": "For a recording: where it ends"
+    },
+    "rev": {
+      "label": "Mark of the words",
+      "says": "Made by the app (\"v…\"); without it the app cannot say whether the words have changed"
+    },
+    "key": {
+      "label": "Same words",
+      "says": "Made by the app (\"k…\"), to find the same words again"
+    }
+  },
+  "translates": {
+    "label": "Translation of",
+    "says": "What it was translated from (a reference)"
+  },
+  "translator": {
+    "label": "Translated by",
+    "says": "Name, as printed"
+  },
+  "own": {
+    "label": "Own translation",
+    "says": "\"yes\": made here, printed nowhere"
+  },
+  "ai": {
+    "label": "With AI",
+    "says": "\"yes\": an AI helped"
+  },
+  "readBy": {
+    "label": "Read by",
+    "says": "Who has read and approved it; empty: nobody yet"
+  },
+  "places": {
+    "label": "Where it stands",
+    "says": "Books in which these words stand"
+  },
+  "place": {
+    "id": {
+      "label": "Id",
+      "says": "Short name of the entry in this list"
+    },
+    "work": {
+      "label": "Book",
+      "says": "Which book (a reference)"
+    },
+    "locator": {
+      "label": "Where in it",
+      "says": "\"s. 23\", \"J 6,35\""
+    },
+    "role": {
+      "label": "What it is there",
+      "says": "\"original\" · \"quoted\" (another author quotes it) · \"printed\" (an edition prints it)"
+    },
+    "rev": {
+      "label": "Mark of the words",
+      "says": "Which words stood there when somebody looked; made by the app"
+    },
+    "asPrinted": {
+      "label": "Really printed so",
+      "says": "\"yes\": the words differ there, and the print has them so"
+    },
+    "breaks": {
+      "label": "Other signs or lines",
+      "says": "What is different there without a word being different"
+    },
+    "note": {
+      "label": "Note",
+      "says": "Anything else to know"
+    },
+    "after": {
+      "label": "Quoted after",
+      "says": "Id of the entry in this list through which this one is known"
+    }
+  },
+  "divisions": {
+    "label": "Divisions",
+    "says": "Ways to divide the same words; they need not fit into each other"
+  },
+  "division": {
+    "id": {
+      "label": "Id",
+      "says": "Short name"
+    },
+    "title": {
+      "label": "Name",
+      "says": "\"For two choirs\", \"Scenes\""
+    },
+    "source": {
+      "label": "Taken from",
+      "says": "The edition that divides it so"
+    },
+    "on": {
+      "label": "For these words",
+      "says": "Mark of the words it was made for; made by the app"
+    },
+    "units": {
+      "label": "Units",
+      "says": "In order: \"text\" with the exact words, \"end\" (\"line\", \"mediant\", \"flex\", \"pause\", \"verse\", \"stanza\", \"part\"), and if known \"verse\", \"label\", \"role\" (\"choir1\", \"choir2\", \"cantor\", \"all\" …), \"kind\" (\"response\": refrain). Together they are all the words"
+    }
+  },
+  "note": {
+    "label": "Note",
+    "says": "Anything else about this version"
+  },
+  "carriers": {
+    "source": "A book",
+    "liturgy": "A text of Liturgia",
+    "text": "An own text",
+    "quote": "A quotation",
+    "wording": "Another version"
+  },
+  "ownFields": {
+    "body": "As written",
+    "transcript": "As spoken",
+    "lyrics": "Words of the song",
+    "plan": "Points of the plan"
+  },
+  "roles": {
+    "original": "The original",
+    "quoted": "Quoted here",
+    "printed": "Printed here"
+  },
+  "warn": {
+    "words": "{where}: two word numbers are needed, first and last, for example [3, 12]; left out.",
+    "from": "{where}: \"from\" does not say which words are meant (\"rev\" is missing) or where they stand; left out. Write the words into \"text\", or make the version in the app by marking them.",
+    "both": "{where}: it has its own words, so \"from\" is left out.",
+    "empty": "{where}: neither words (\"text\") nor where they stand (\"from\").",
+    "own": "{where}: an own translation without \"translates\": nobody can see what it was translated from.",
+    "division": "{where}: division {n} does not fit the words; left out."
+  }
+}

@@ -33,6 +33,7 @@ import { areaKeys, setMemberName } from '../../chat/chat';
 import { viewPath } from '../../routes';
 import { seatPassOf } from '../holders';
 import { freshSeat, pageLink, seatsExactly, SEATS_EVENT } from '../../seats/seatKeep';
+import { TakenAwayHere } from '../../seats/TakenAwayHere';
 import { WithSeat } from '../../seats/WithSeat';
 import { createAccount } from '../../shell/accountCreate';
 import { Icon } from '../../ui/icons';
@@ -58,6 +59,9 @@ import { MapStartsFull } from '../worldmap/mapCore';
 const ViewView = lazy(() => import('../../pages/parts/viewViews').then((m) => ({ default: m.ViewView })));
 
 const ClassCode = lazy(() => import('./ClassCode'));
+const LinkCare = lazy(() => import('../../seats/LinkCare').then((m) => ({ default: m.LinkCare })));
+const ClaimedIn = lazy(() => import('../../seats/ClaimedNote').then((m) => ({ default: m.ClaimedIn })));
+const BindSeat = lazy(() => import('../../seats/BindSeat').then((m) => ({ default: m.BindSeat })));
 
 type Where = { readonly areaId: string; readonly libraryId: string };
 
@@ -72,7 +76,12 @@ export function ClassPage({ trail, who, onWho }: { trail: readonly string[]; who
       </div>
     );
   }
-  return <ClassHere where={where} who={who} onWho={onWho} />;
+  return (
+    <>
+      {who !== null && <TakenAwayHere path={classAim(where.areaId, where.libraryId)} />}
+      <ClassHere where={where} who={who} onWho={onWho} />
+    </>
+  );
 }
 
 /* -- Der Code, mit dem man hierher kam ------------------------------------------------------------------------------ */
@@ -104,15 +113,17 @@ function useClassLink(where: Where): HeldClassLink | null | undefined {
 }
 
 /** Hält dieser Browser eine Person ohne Konto in dieser Klasse? (ihr Link öffnet diese Seite) */
-function useSeatHere(where: Where): boolean {
+function useSeatHere(where: Where, who: Who | null): boolean {
   const aim = classAim(where.areaId, where.libraryId);
   const [has, setHas] = useState(() => seatsExactly(aim).length > 0);
   useEffect(() => {
     const look = () => setHas(seatsExactly(aim).length > 0);
     look();
     window.addEventListener(SEATS_EVENT, look);
+    /* 0171 — a place this account holds in the class opens on every device of it (`accountSeats.ts`). */
+    if (who !== null) void import('../../seats/accountSeats').then((m) => m.placesOfAccount(who)).catch(() => undefined);
     return () => window.removeEventListener(SEATS_EVENT, look);
-  }, [aim]);
+  }, [aim, who?.accountId]); // eslint-disable-line react-hooks/exhaustive-deps
   return has;
 }
 
@@ -147,7 +158,7 @@ function ClassHere({ where, who, onWho }: { where: Where; who: Who | null; onWho
   /* Eine Person ohne Konto entsteht eben: erst wird ihr Link gezeigt (zum Behalten), dann die Karte. */
   const [keeping, setKeeping] = useState(false);
   const link = useClassLink(where);
-  const seatHere = useSeatHere(where);
+  const seatHere = useSeatHere(where, who);
   const member = useMembership(who, where, tick);
   const className = member?.name ?? link?.info.areas.find((a) => a.areaId.toLowerCase() === where.areaId)?.name ?? null;
   const title = className ?? t('cogitaClass.page.aClass');
@@ -256,6 +267,7 @@ function JoinAsMe({ who, where, link, onJoined }: { who: Who; where: Where; link
   };
   return (
     <form className="cl-form" onSubmit={go} noValidate ref={form} data-class-join="me">
+      {link.info.learnOnly === true && <p className="cl-note">{t('cogitaClass.join.accountMember')}</p>}
       <p className="wk-lede">{t('cogitaClass.join.asMe', { login: who.loginId })}</p>
       <Consent checked={consent} onChange={setConsent} link={link} name={link.info.areas.find((a) => a.areaId.toLowerCase() === where.areaId)?.name ?? ''} missing={tried && !consent} />
       <Act problem={tried ? problem?.text ?? null : null} failed={failed} busy={busy ? t('cogitaClass.join.joining') : null}>
@@ -318,12 +330,15 @@ function JoinChoices({ where, link, className, hold, onWho }: { where: Where; li
   const t = useT();
   useKeyboardInset();
   const [way, setWay] = useState<Way | null>(null);
+  /* 0171 (DECISIONS.md R34) — with a code that is only for learning the two ways differ in what one sees and who sees whom: then none is praised as the easiest. */
+  const learning = link.info.learnOnly === true;
   if (way === null) {
     return (
       <>
         <p className="wk-lede">{t('cogitaClass.join.lede')}</p>
+        {learning && <p className="cl-note" data-class-ways-differ="">{t('cogitaClass.join.guestLearn')} {t('cogitaClass.join.accountMember')}</p>}
         <div className="cl-ways" role="list">
-          <WayCard best icon="user" title={t('cogitaClass.join.newTitle')} says={t('cogitaClass.join.newSays')} onPick={() => setWay('new')} way="new" badge={t('cogitaClass.join.easiest')} />
+          <WayCard best={!learning} icon="user" title={t('cogitaClass.join.newTitle')} says={t('cogitaClass.join.newSays')} onPick={() => setWay('new')} way="new" badge={learning ? undefined : t('cogitaClass.join.easiest')} />
           <WayCard icon="key" title={t('cogitaClass.join.inTitle')} says={t('cogitaClass.join.inSays')} onPick={() => setWay('in')} way="in" />
           <WayCard icon="link" title={t('cogitaClass.join.guestTitle')} says={t('cogitaClass.join.guestSays')} onPick={() => setWay('guest')} way="guest" />
         </div>
@@ -612,6 +627,25 @@ function ClassLearn({ where, title, who, asSeat = false, onAsMe }: { where: Wher
   return asSeat ? <WithSeat path={aim}>{body}</WithSeat> : body;
 }
 
+/**
+ * 0171 (DECISIONS.md R30, R35) — a student without an account cares for their own link here, and can connect the place with an account: then what they
+ * learned comes along.
+ */
+function ClassSeatCare() {
+  const t = useT();
+  const person = usePerson();
+  const seat = person?.chosen?.kind === 'seat' ? person.chosen.seat : null;
+  if (seat === null || seat.links !== true) return null;
+  return (
+    <section className="cl-mine" data-class-mine="">
+      <Suspense fallback={null}>
+        <LinkCare seat={seat} />
+        <details className="wk-fold" data-class-connect=""><summary>{t('cogitaClass.page.connect')}</summary><BindSeat seat={seat} /></details>
+      </Suspense>
+    </section>
+  );
+}
+
 /** Als wer man hier lernt — der Schüler des Links (mit Namen), sonst nichts. */
 function useSeatHereNow(asSeat: boolean, areaId: string): { readonly name: string; readonly klass: string | null; readonly loading: boolean } | null {
   const person = usePerson();
@@ -723,6 +757,7 @@ function ClassLearnBody({ where: at, title: known, who, asSeat, onAsMe }: { wher
             )}
           </>
         )}
+      {asSeat && <ClassSeatCare />}
     </div>
   );
 }
@@ -757,6 +792,8 @@ function ClassLead({ where: at, title, who }: { where: Where; title: string; who
       </header>
       {onlyWorlds && me != null && here?.klass != null && <Suspense fallback={<Loading />}><ClassCode me={me} klass={here.klass} onChanged={() => setTick((n) => n + 1)} /></Suspense>}
       <WorldLinks worlds={here?.worlds ?? []} />
+      {/* 0171 (R36) — two say that a place is theirs. With a knowledge base this stands at the person in the classes of the base. */}
+      {onlyWorlds && here?.klass != null && <Suspense fallback={null}><ClaimedIn areaId={where.areaId} /></Suspense>}
       {/* 2026-12-06 — die Klasse sieht noch nichts: die Lehrerin erfährt es hier, mit dem Weg zur Wahl. */}
       {lib != null && classWorldEmpty(classOnly(lib, where.areaId)) && (
         <div className="wk-warn" role="status" data-class-lead-empty="">

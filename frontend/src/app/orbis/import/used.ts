@@ -17,6 +17,7 @@ function users(t: TowerContent, targets: ReadonlySet<string>): Map<string, strin
   const group = (g: string, by: string): void => { if (targets.has(g)) hit(g, by); else if (targets.has(towerOf(g))) hit(towerOf(g), by); };
   for (const e of t.entrances) for (const n of e.needs) if (targets.has(n)) hit(n, e.name);
   for (const b of t.bridges) if (targets.has(b.to)) hit(b.to, b.name);
+  for (const s of [...t.slides, ...t.entrances.flatMap((e) => e.slides), ...t.bridges.flatMap((b) => b.slides)]) for (const g of s.groups ?? []) group(g, s.name);
   for (const q of t.questions) { for (const g of q.direct) group(g, q.name); for (const [g] of q.covers) group(g, q.name); }
   return out;
 }

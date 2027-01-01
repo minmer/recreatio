@@ -5,7 +5,8 @@
 
 import { NO_LIBRARY, type GroupContent, type Words, type WorldEntry } from '../content/content';
 import type { GroupId, RegionId, TowerId } from '../core/types';
-import { arrange } from './arrange';
+import { arrange, pair } from './arrange';
+import { FilterDocs } from './filters';
 import type { Report } from './findings';
 import { Names, split } from './names';
 import { Model, type Region } from './model';
@@ -20,26 +21,6 @@ interface RegionItem extends Said<DocRegion> { readonly list: boolean }
 interface TowerItem extends Said<DocTower> { readonly region: RegionId | undefined }
 /** What was not there when a document was checked alone. */
 export type Unseen = Set<string>;
-
-/**
- * Which of the things that exist an item means: by `was`, else by its name. After a renaming the same document finds the thing under
- * its new name; a name that becomes free in the same list may be taken by another one. Two that exchange their names are refused: nobody could tell
- * the document from the same one a second time.
- */
-export function pair<T, D extends { readonly name: string; readonly was?: string; readonly at: string }>(had: ReadonlyMap<string, T>, items: readonly { readonly doc: number; readonly d: D }[], report: Report): (T | undefined)[] {
-  const named = new Map(items.map((i) => [i.d.name, i.d]));
-  const inCircle = (d: D): boolean => { let at = named.get(d.was!); for (let n = 0; at !== undefined && at !== d && n < items.length; n += 1) at = at.was === undefined ? undefined : named.get(at.was); return at === d; };
-  const freed = (name: string): boolean => items.some((i) => i.d.was === name && i.d.name !== name && !had.has(i.d.name));
-  return items.map(({ doc, d }) => {
-    const here = had.get(d.name);
-    if (d.was === undefined || d.was === d.name) return here;
-    const before = had.get(d.was);
-    if (before === undefined) { if (here === undefined) report.warn(doc, `${d.at}.was`, 'wasMissing', { was: d.was, name: d.name }); return here; }
-    if (here === undefined || freed(d.name)) return before;
-    if (!named.has(d.was) || inCircle(d)) report.error(doc, `${d.at}.name`, 'renameTaken', { was: d.was, name: d.name });
-    return here;
-  });
-}
 
 const empty = (words: Words | undefined): boolean => words === undefined || (typeof words === 'string' ? words.trim() === '' : Object.values(words).every((w) => w.trim() === ''));
 
@@ -59,11 +40,13 @@ export class Apply {
   readonly partial = new Set<TowerId>();
   /** Shelves whose collection is refused already: what names them is not said again. */
   readonly hiddenShelves = new Set<string>();
+  readonly filters: FilterDocs;
 
-  constructor(state: PlanState, private readonly docs: readonly { readonly doc: number; readonly d: Doc }[], readonly report: Report, readonly unseen: Unseen | null) {
+  constructor(state: PlanState, readonly docs: readonly { readonly doc: number; readonly d: Doc }[], readonly report: Report, readonly unseen: Unseen | null) {
     this.model = new Model(state);
     this.names = new Names(this.model);
     this.world = { ...state.own.world.data };
+    this.filters = new FilterDocs(this, state.own.filters);
   }
 
   say(doc: number): Say {
@@ -224,7 +207,7 @@ export class Apply {
     this.missing(doc, path, ref, 'missingRegion');
     return undefined;
   }
-  missing(doc: number, path: string, ref: string, code: 'missingRegion' | 'missingTower' | 'missingGroup'): void {
+  missing(doc: number, path: string, ref: string, code: 'missingRegion' | 'missingTower' | 'missingGroup' | 'missingQuestion'): void {
     const { handle } = split(ref);
     if (handle !== null && !handle.includes('/') && this.names.layer(handle) === null) this.report.error(doc, path, 'unknownHandle', { handle, known: this.names.layers.map((l) => l.handle).join(', ') });
     else this.report.error(doc, path, code, { name: ref });

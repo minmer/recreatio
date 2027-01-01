@@ -118,7 +118,7 @@ public static partial class Library
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         /* The rewritten records must stand here already, at the version the browser saw. */
-        var (problems, had, _) = await LockPartAsync(connection, tx, id, rows, [], ctx.RequestAborted);
+        var (problems, had, _) = await LockPartAsync(connection, tx, id, rows, [], [], ctx.RequestAborted);
         if (problems.Count > 0 || rows.Any(r => !had.ContainsKey(r.Id)))
         {
             await tx.RollbackAsync(ctx.RequestAborted);
@@ -170,6 +170,11 @@ public static partial class Library
             save.Parameters.AddWithValue("@now", now);
             save.Parameters.AddWithValue("@account", who.Value.AccountId);
             await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+            /* 0172 — an import record is written again, never a whole text: this is no way around the rule for those (Library.Rights.cs). */
+            if (!FullKinds.Contains(row.Kind) || await SettleAsync(connection, tx, id, "SELECT @one", moved: true, marked: false, ctx.RequestAborted, row.Id) is not { Count: > 0 } no) continue;
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await FailUnmarkedAsync(ctx, id, no);
+            return;
         }
 
         var droppedFiles = new List<Guid>();

@@ -27,7 +27,8 @@ export function readSkeleton(d: unknown, miss: Miss): SkeletonFile | null {
 function slide(raw: Raw): Slide | null {
   if (!finite(raw.n)) return null;
   const image = isObject(raw.image) && text(raw.image.file) !== '' ? { file: text(raw.image.file), mime: text(raw.image.mime), alt: words(raw.image.alt) } : null;
-  return { n: raw.n, name: text(raw.name), text: words(raw.text), ...(raw.drawing == null ? {} : { drawing: raw.drawing }), ...(image === null ? {} : { image }) };
+  const its = strings(raw.groups).filter(isGroup);
+  return { n: raw.n, name: text(raw.name), text: words(raw.text), ...(its.length === 0 ? {} : { groups: its }), ...(raw.drawing == null ? {} : { drawing: raw.drawing }), ...(image === null ? {} : { image }) };
 }
 const slides = (raw: Raw, miss: Miss): Slide[] => items(raw.slides, 'slides', miss, slide);
 const entrance = (raw: Raw, miss: Miss): EntranceContent | null => (finite(raw.n)

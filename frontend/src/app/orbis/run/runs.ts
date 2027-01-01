@@ -109,7 +109,7 @@ export class TowerRun extends Asking {
   constructor(desk: Desk, private readonly tower: Tower, private readonly asks: Asked[]) {
     super(desk, { way: 'tower', at: tower.id });
     this.at = tower.id;
-    this.round = new Round([tower], desk.standing.knowing, desk.now());
+    this.round = new Round([desk.whole(tower.id)], desk.standing.knowing, desk.now());
     this.order = towerOrder(tower.groups, asks, desk.random) as typeof this.order;
   }
 
@@ -145,7 +145,7 @@ export class TowerRun extends Asking {
     this.times.set(question, (this.times.get(question) ?? 0) + 1);
     this.order = this.order.filter((o) => o.ask.id !== question);
   }
-  standing() { return this.stands([this.tower], (t) => this.round.went(t).right); }
+  standing() { return this.stands([this.tower], (t) => this.round.went(t, true).right); }
 }
 
 /* -- The arena of a region -------------------------------------------------------------------------------------- */
@@ -177,8 +177,9 @@ export class ArenaRun extends Asking {
     super(desk, { way: 'arena', at: region });
     this.at = region;
     this.byId = new Map(towers.map((t) => [t.id, t]));
-    this.round = new Round(towers, desk.standing.knowing, desk.now());
-    this.arena = new Arena(this.round, this.asks, desk.heightOf, this.inside, desk.levelOf);
+    const { sieve } = desk.standing;
+    this.round = sieve.scope === null ? new Round(towers, desk.standing.knowing, desk.now()) : new Round(towers.map((t) => desk.whole(t.id)), desk.standing.knowing, desk.now(), (g) => sieve.on(g));
+    this.arena = new Arena(this.round, this.asks, desk.heightOf, this.inside, (t) => (this.inside(t) ? desk.levelOf(t) : desk.opens(t)));
     const depth = new Map<RegionId, number>();
     for (const t of towers) depth.set(t.region, Math.min(depth.get(t.region) ?? Infinity, desk.heightOf(t.id)));
     this.ahead = [...depth.keys()].sort((a, b) => depth.get(b)! - depth.get(a)!);
@@ -251,7 +252,7 @@ export class ArenaRun extends Asking {
   }
   standing() {
     const towers = this.byId.size <= ARENA_ALL ? this.byId.values() : [...this.seen].map((id) => this.byId.get(id)!);
-    return this.stands(towers, (t) => this.round.went(t).right);
+    return this.stands(towers, (t) => this.round.went(t, true).right);
   }
 }
 
@@ -305,4 +306,4 @@ export class RepeatRun extends Asking {
 
 /** The questions of a tower that may be asked in it now. */
 export const askable = (desk: Desk, asks: readonly Asked[], tower: Tower, inside: Inside): Asked[] =>
-  asks.filter((q) => q.direct.some((g) => tower.groups.includes(g)) && mayAsk(q, inside, desk.levelOf));
+  asks.filter((q) => q.direct.some((g) => tower.groups.includes(g)) && mayAsk(q, inside, desk.opens));

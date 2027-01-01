@@ -210,7 +210,11 @@
     "withWorkFile": "werk-mit-text",
     "withWorkImport": "Werk mit Text importieren",
     "ai": "für KI verfügbar (MCP)",
-    "aiSays": "Aus: Der Text bleibt in der Bibliothek, fehlt aber in der Abschrift für KI-Assistenten. Jeder Text wird für KI für sich gespeichert — ein grosser verdeckt nie die anderen —, darum nur für riesige Nachschlagewerke ausschalten, die nicht gelesen werden sollen."
+    "aiSays": "Aus: Der Text bleibt in der Bibliothek, fehlt aber in der Abschrift für KI-Assistenten. Jeder Text wird für KI für sich gespeichert — ein grosser verdeckt nie die anderen —, darum nur für riesige Nachschlagewerke ausschalten, die nicht gelesen werden sollen.",
+    "removePictures": {
+      "one": "Auch sein {count} Bild wird gelöscht.",
+      "other": "Auch seine {count} Bilder werden gelöscht."
+    }
   },
   "reader": {
     "noWork": "Dieses Werk gibt es nicht (oder du hast keinen Zugang).",

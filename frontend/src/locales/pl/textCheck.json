@@ -1,0 +1,54 @@
+{
+  "title": "Co jest nie tak w moich tekstach",
+  "noPages": "Ten tekst nie ma numerów stron. Cytat z niego nie powie, z której jest strony.",
+  "opening": "Otwieram biblioteki",
+  "reading": {
+    "one": "Przeglądam teksty: {n} z {count}",
+    "few": "Przeglądam teksty: {n} z {count}",
+    "many": "Przeglądam teksty: {n} z {count}",
+    "other": "Przeglądam teksty: {n} z {count}"
+  },
+  "read": {
+    "one": "Przejrzane teksty: {n} z {count}",
+    "few": "Przejrzane teksty: {n} z {count}",
+    "many": "Przejrzane teksty: {n} z {count}",
+    "other": "Przejrzane teksty: {n} z {count}"
+  },
+  "stop": "Zatrzymaj",
+  "goOn": "Kontynuuj",
+  "someClosed": "Niektórych bibliotek nie udało się otworzyć. Ich książek nie ma na tej liście.",
+  "noTex": "Nie udało się teraz sprawdzić wzorów.",
+  "noTexts": "Żadna z twoich książek nie ma jeszcze tekstu.",
+  "unknownBook": "Książka, której nie widzisz",
+  "filter": "Pokaż tylko",
+  "all": "Wszystko",
+  "find": "Znajdź książkę",
+  "good": {
+    "one": "Bez uwag: {count} tekst.",
+    "few": "Bez uwag: {count} teksty.",
+    "many": "Bez uwag: {count} tekstów.",
+    "other": "Bez uwag: {count} tekstu."
+  },
+  "more": "Pokaż więcej ({count})",
+  "unread": {
+    "one": "Nie udało się otworzyć {count} części.",
+    "few": "Nie udało się otworzyć {count} części.",
+    "many": "Nie udało się otworzyć {count} części.",
+    "other": "Nie udało się otworzyć {count} części."
+  },
+  "kind": {
+    "picture": "Brak rysunku",
+    "formula": "Wzoru nie da się złożyć",
+    "dollar": "Pojedynczy znak dolara",
+    "ref": "Odesłanie do czegoś, czego nie ma",
+    "pages": "Brak numerów stron",
+    "maybeFormula": "Mały rysunek, może wzór",
+    "loose": "Rysunek, który stracił swoje miejsce"
+  },
+  "tex": {
+    "command": "Jest w niej polecenie, którego ta aplikacja nie zna.",
+    "bracket": "Brakuje nawiasu albo jest o jeden za dużo.",
+    "end": "Po którymś znaku albo na końcu czegoś brakuje.",
+    "other": "Jest zapisana tak, że aplikacja nie umie jej odczytać."
+  }
+}

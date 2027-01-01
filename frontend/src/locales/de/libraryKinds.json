@@ -400,6 +400,10 @@
       "scoreFile": {
         "label": "Datei der Noten",
         "says": "Die „id\" der MusicXML-Datei in den „files\" der Noten"
+      },
+      "copy": {
+        "label": "Welche Ausgabe",
+        "says": "Welche Ausgabe du hast: \"print\", \"ebook\", \"web\" oder \"recording\". Danach richtet sich, wie die Fußnote sagt, wo der Satz steht."
       }
     },
     "more": {
@@ -432,6 +436,18 @@
       "translation": {
         "label": "Übersetzung",
         "says": "Übersetzung des Zitats (wenn der Text in einer anderen Sprache ist)"
+      },
+      "ownTranslation": {
+        "label": "Eigene Übersetzung",
+        "says": "\"yes\", wenn du es selbst übersetzt hast."
+      },
+      "after": {
+        "label": "Zitiert nach",
+        "says": "Das Werk, aus dem du die Worte hast, solange du das Original nicht gesehen hast."
+      },
+      "afterLocator": {
+        "label": "Wo es in diesem Werk steht",
+        "says": "Seite oder Kapitel in dem Werk, nach dem du zitierst."
       }
     }
   },
@@ -794,7 +810,8 @@
     "roraty": "Rorate",
     "index": "Register (ein Zugang)",
     "musical": "Musical",
-    "songbook": "Liederbuch oder Abend"
+    "songbook": "Liederbuch oder Abend",
+    "form": "Zusammenstellung"
   },
   "projectStatus": {
     "planned": "Geplant",
@@ -946,6 +963,10 @@
       "entrance": {
         "label": "Zugang",
         "says": "Ein Register: wie es in das Archiv führt — {list}. Ein Register je Zugang; es ist nie eine Struktur von Predigten, und Texte darunter bleiben, wo sie sind"
+      },
+      "formOrder": {
+        "label": "Reihenfolge",
+        "says": "Eine Zusammenstellung: \"fixed\" (vom Anfang an gelesen) oder \"date\" (öffnet bei heute)"
       }
     }
   },
@@ -1326,6 +1347,26 @@
       "number": {
         "label": "Eigene Nummer",
         "says": "In einem Liederbuch (\"projectType\": \"songbook\"): die Nummer des Liedes dort, als Text (\"27\", \"12a\"). Das Lied selbst steht in \"materials\": { \"kind\": \"source\", \"ref\": \"@Kennung-des-Textes-in-Liturgia\", \"locator\": \"1, 3-4\" } — der locator nennt die Strophen (ohne ihn: alle; der Refrain bleibt immer); eine andere Fassung des Liedes ist ein anderer \"ref\". Eine Hore eines Tages: { \"kind\": \"hour\", \"url\": \"#/workspace/library/<collection>/screen/hour/<JJJJ-MM-TT>/<hour>/-/-\" }. Worte nie kopieren"
+      },
+      "block": {
+        "label": "Was hier steht",
+        "says": "Ein Eintrag in einer Zusammenstellung: \"passage\" (genaue Worte von anderswo, `from`), \"heading\" (seine Überschrift, \"title\"), \"rubric\" (wie etwas getan wird, `line`), \"words\" (ein paar eigene Worte, `line`)"
+      },
+      "from": {
+        "label": "Welche Worte",
+        "says": "Die genauen Worte, die hier stehen, und woher sie kommen. Nichts wird kopiert"
+      },
+      "division": {
+        "label": "Einteilung",
+        "says": "Welche Einteilung dieser Worte gezeigt wird (ihre Kennung); ohne sie die erste"
+      },
+      "line": {
+        "label": "Eigene Worte",
+        "says": "Eine Anweisung oder ein paar Worte zwischen den Texten"
+      },
+      "day": {
+        "label": "Tag",
+        "says": "Bei einer Zusammenstellung nach Datum: der Tag, zu dem das gehört (JJJJ-MM-TT); ohne ihn steht es an jedem Tag"
       }
     }
   },
@@ -2250,8 +2291,8 @@
       "says": "Bei \"add\": der fehlende Satz; „Erledigt\" hängt ihn an den Punkt."
     },
     "delivery": {
-      "label": "Wygłoszenie",
-      "says": "Bei \"slip\": in welchem Wygłoszenie."
+      "label": "Vortrag",
+      "says": "Bei \"slip\": in welchem Vortrag."
     },
     "at": {
       "label": "Minute",
@@ -2504,6 +2545,110 @@
     "doubt": {
       "label": "Unsicher",
       "says": "Nur wenn du unsicher bist: worauf der Autor hören soll, in einem Satz"
+    }
+  },
+  "formOrders": {
+    "fixed": "fest, vom Anfang an gelesen",
+    "date": "nach Datum, öffnet beim Tag"
+  },
+  "formBlocks": {
+    "passage": "Stelle",
+    "heading": "Überschrift",
+    "rubric": "Anweisung",
+    "words": "Eigene Worte"
+  },
+  "figures": {
+    "label": "Bilder eines Textes",
+    "plural": "Bilder von Texten",
+    "says": "Die Bilder eines Quellentextes, neben ihm in derselben Sammlung — von der App gemacht, wenn Bilder dazukommen. Nie von Hand oder von einem Import geschrieben.",
+    "fields": {
+      "text": {
+        "label": "Text",
+        "says": "Der Quellentext, zu dem die Bilder gehören"
+      },
+      "items": {
+        "label": "Bilder",
+        "says": "Ein Bild für eine Abbildung des Textes"
+      },
+      "part": {
+        "label": "Teil",
+        "says": "Der Teil des Textes mit der Abbildung"
+      },
+      "label": {
+        "label": "Bezeichnung",
+        "says": "Wie gedruckt („Abb. 6.4“)"
+      },
+      "name": {
+        "label": "Dateiname",
+        "says": "Der Name der Datei, mit der es kam"
+      },
+      "file": {
+        "label": "Bild",
+        "says": "Das Bild selbst"
+      },
+      "credit": {
+        "label": "Wessen Bild",
+        "says": "Von wem es ist, wie es genannt werden soll"
+      }
+    }
+  },
+  "rights": {
+    "label": "Rechte",
+    "plural": "Rechte",
+    "says": "Was über die Rechte einer Quelle, eines Textteils oder einer Datei bekannt ist: frei oder nicht, warum, und was damit erlaubt ist.",
+    "fields": {
+      "of": {
+        "label": "Wovon",
+        "says": "Worüber es spricht."
+      },
+      "item": {
+        "label": "Teil",
+        "says": "Ein Teil, ein Bild oder eine Datei davon; leer: das Ganze."
+      },
+      "state": {
+        "label": "Stand",
+        "says": "free, own, licence, permission, unclear oder protected."
+      },
+      "why": {
+        "label": "Warum",
+        "says": "Der Grund, in wenigen Worten."
+      },
+      "licence": {
+        "label": "Lizenz",
+        "says": "Welche Lizenz."
+      },
+      "from": {
+        "label": "Von",
+        "says": "Wer die Erlaubnis gab."
+      },
+      "for": {
+        "label": "Für",
+        "says": "Wofür die Erlaubnis gilt."
+      },
+      "until": {
+        "label": "Bis",
+        "says": "Der letzte Tag (2027-06-30)."
+      },
+      "uses": {
+        "label": "Nutzung",
+        "says": "read, live, print, class, public, assistant; ohne: was der Stand erlaubt."
+      },
+      "by": {
+        "label": "Gesagt durch",
+        "says": "hand, list, table, years oder old."
+      },
+      "on": {
+        "label": "Tag",
+        "says": "Wann es gesagt wurde."
+      },
+      "run": {
+        "label": "Schritt",
+        "says": "Der Schritt, in dem es gespeichert wurde, für den Weg zurück."
+      },
+      "undo": {
+        "label": "Wie es war",
+        "says": "Alles, wie es vor dem Schritt war."
+      }
     }
   }
 }

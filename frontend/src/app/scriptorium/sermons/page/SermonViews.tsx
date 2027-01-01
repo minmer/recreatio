@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { useT, type T } from '../../../core/i18n';
 import { IMPROVE_KINDS, str, type LibEntry, type Lookup } from '../../../library/libraryKinds';
 import { parseMarkup, plainText, type Block } from '../../../library/libraryMarkup';
-import { Blocks, countNotes, NoteList, type Notes } from '../../../library/markupView';
+import { Blocks, countNotes, NoteList, type CiteHow, type Notes } from '../../../library/markupView';
 import { dateWords, pointKindLabel, secondsOf, timeText } from '../../sermon';
 import type { ImproveNote } from '../boardData';
 import { SERMON_VIEWS, type SermonViewKind } from '../modes';
@@ -307,12 +307,12 @@ export interface Article {
 }
 
 /** The body read once: paragraphs with their points, their trees, their footnotes. */
-export function useArticle(body: string, look: Lookup): Article {
+export function useArticle(body: string, look: Lookup, how?: CiteHow): Article {
   const revision = look.revision ?? 0;
   const chunks = useMemo(() => articleChunks(body), [body]);
   const trees = useMemo(() => chunks.map((c) => parseMarkup(c.markup)), [chunks]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const notes = useMemo(() => countNotes(trees, look), [trees, look, revision]);
+  const notes = useMemo(() => countNotes(trees, look, how), [trees, look, revision, how]);
   return { chunks, trees, notes };
 }
 

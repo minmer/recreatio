@@ -166,6 +166,9 @@ const text = slide({ text: { en: 'hello', de: '## Titel\n\nDie [[Trägheit|lex:i
 check('slide heading', text.includes('Titel</h'), true);
 check('slide term is a button', /<button[^>]*lib-own-ref[^>]*>Trägheit<\/button>/.test(text), true);
 check('slide quote', text.includes('Ein Satz.') && text.includes('Newton, Principia, S. 3'), true);
+const quoted = (more) => slide({ text: '![Ein Satz.|bib:newton, S. 3]' }, { quote: () => ({ origin: 'Newton, Principia, S. 3' }), ...more });
+check('slide quote: its place once', [quoted({}).match(/S\. 3/g).length, /figcaption>— Newton/.test(quoted({}))], [1, true]);
+check('slide quote: the way to its source', /figcaption>— <button[^>]*>Newton, Principia, S\. 3<\/button>/.test(quoted({ openQuote: () => undefined })), true);
 check('slide term unreadable keeps its words', slide({ text: 'Die [[Trägheit|lex:x]].' }).includes('Trägheit') , true);
 check('slide table', slide({ text: '| a | b |\n|---|---|\n| 1 | 2 |' }).includes('<table'), true);
 check('slide drawing', slide({ text: 'x', drawing }).includes('data-slide-drawing="ok"'), true);

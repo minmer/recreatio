@@ -28,7 +28,11 @@ import { BuildsOnThis } from '../refs/BuildsOnThis';
 
 import { ReadersLine } from './ReadersLine';
 import { ADDITION_KIND } from './additions';
+import { isVersionKind } from './versions/kinds';
+import { PASSAGE_KIND } from './passage/kinds';
 import { CIRCLE_KIND } from './circles';
+import { RIGHTS_KIND } from './rights/kind';
+import { trialOn, useTrial } from '../core/trials';
 import { BelongsBox, CircleLine, CircleMark, useCircleList } from './CircleUi';
 import { useMissingGate, usePlanOnce } from './MissingLinks';
 import { placedBase } from './namePlaces';
@@ -50,7 +54,7 @@ import { LibraryEditor } from './LibraryEditor';
 import { PassageList } from './LibraryRelations';
 import { parseBible } from './bible';
 import { exportLibrary, libraryDescription, planLibraryImport } from './libraryJson';
-import { ids, isLibraryKind, isMusic, kindOf, LIBRARY_KINDS, MUSIC_GROUP, presetFrom, quoteOrder, str, WORK_TYPES, type LibEntry } from './libraryKinds';
+import { FIGURES_KIND, ids, isLibraryKind, isMusic, kindOf, LIBRARY_KINDS, MUSIC_GROUP, presetFrom, quoteOrder, str, WORK_TYPES, type LibEntry } from './libraryKinds';
 import { filesOf, musicPeople, tracksOf } from './music';
 import { storeOf, useLibraryStore, type Entry, type LibraryStore } from './libraryStore';
 import { saveImport } from './importSave';
@@ -73,12 +77,22 @@ import { Loading } from '../ui/Loading';
 import { later } from '../ui/later';
 import { t as tApp, useT } from '../core/i18n';
 import { Marker } from '../ui/useMarker';
+import { BREVIARY_STEP, breviaryPath } from './forms/address';
+import { entryTextPath, VERSIONS_STEP } from './versions/address';
 import { SHELF, ShelfPage, ShelfTop } from './shelf/Shelf';
 import { useShelf, type Shelf } from './shelf/useShelf';
+import { REPORT } from './textCheck/slug';
+import { PROPOSALS } from './proposals/slug';
+import { CONNECT, connectPath } from './own/address';
 
 /* 2026-10-24 — der Czytnik eines Textes kommt erst, wenn einer gelesen wird. */
 const LiturgyHome = later(() => import('./liturgy/LiturgyHome').then((m) => m.LiturgyHome));
+/* 2026-12-31 — the page "Rights", while it is looked at only behind the trial "sources". */
+const RightsPage = later(() => import('./rights/RightsPage').then((m) => m.RightsPage));
 const SourceReader = later(() => import('./SourceReader').then((m) => m.SourceReader));
+/* 2026-12-31 — „What is not right in my texts" (behind the switch). */
+const ProposalsPage = later(() => import('./proposals/ProposalsPage').then((m) => m.default));
+const TextReport = later(() => import('./textCheck/TextReport').then((m) => m.TextReport));
 
 /** Ein Reiter: Wort in der Adresse, Art — und (2026-10-26) welche Einträge der Art er zeigt. */
 interface Tab {
@@ -103,9 +117,11 @@ const MUSIC_NEW = WORK_TYPES.filter((t) => t.group === MUSIC_GROUP);
 
 export function LibraryView({ who, trail }: { who: Who; trail: readonly string[] }) {
   const me = useMe(who);
-  const t = useT();
+  const t = useT(), proposals = useTrial('sources');
   if (me === undefined) return <Loading label={t('common.loading')} />;
   if (me === null) return <p className="wk-note">{t('library.view.noKey')}</p>;
+  /* Beside the Library: it must not start what the Library starts (`proposals/ProposalsPage.tsx`). */
+  if (trail[0] === PROPOSALS && proposals) return <ProposalsPage me={me} />;
   return <Libraries me={me} trail={trail} />;
 }
 
@@ -114,6 +130,12 @@ export function LibraryView({ who, trail }: { who: Who; trail: readonly string[]
  * Cogita stehen daneben, in „Nauka" (`#/workspace/learn`) — eine Adresse
  * hierher, die eine nennt, führt dorthin.
  */
+/** The page of a text and its versions: behind the switch of the new sources, loaded when it is opened. */
+const VersionPage = later(() => import('./versions/VersionPage').then((m) => m.default));
+/* 2026-12-31 — passages of my own texts that also stand in a source (behind the switch). */
+const ConnectPage = later(() => import('./own/ConnectPage').then((m) => m.default));
+const BreviaryPage = later(() => import('./forms/BreviaryPage').then((m) => m.default));
+
 function Libraries({ me, trail }: { me: Me; trail: readonly string[] }) {
   const [libraries, setLibraries] = useState<readonly OpenLibrary[] | null>(null);
   const [knowledge, setKnowledge] = useState<ReadonlySet<string>>(new Set());
@@ -161,19 +183,28 @@ function Libraries({ me, trail }: { me: Me; trail: readonly string[] }) {
     beside: (libraries ?? []).filter((one) => one.libraryId !== current.libraryId).map((one) => ({ label: one.name, href: viewPath('library', one.libraryId) }))
   }]);
 
-  const shelf = useShelf(me, allRows);
+  const shelf = useShelf(me, allRows), newSources = useTrial('sources');
+  const report = newSources;
 
   if (failed !== null) return <p className="wk-error">{failed}</p>;
   if (libraries === null) return <Loading label={t('common.loading')} />;
   /* 2026-12-25 — the shelf: one search and the entrances (`shelf/Shelf.tsx`). */
   if (libraryId === SHELF) return <ShelfPage shelf={shelf} trail={trail.slice(1)} />;
+  if (report && libraryId === REPORT) return <TextReport ring={me.ring} libraries={libraries} />;
+
+  if (libraryId === CONNECT && newSources) return <ConnectPage only={trail[1] ?? ''} />;
+
+  if (libraryId === BREVIARY_STEP && newSources) return <BreviaryPage me={me} libraries={libraries} trail={trail.slice(1)} />;
+
+  if (libraryId === VERSIONS_STEP && newSources) return <VersionPage libraries={libraries} trail={trail.slice(1)} />;
 
   if (libraryId !== undefined) {
     if (current === null && knowledge.has(libraryId)) return <p className="wk-note">{t('library.view.isKnowledge')} <a href={viewPath('knowledge', libraryId)}>{t('library.view.openKnowledge')}</a></p>;
     if (current === null && writing.has(libraryId)) return <p className="wk-note">{t('library.view.isScriptorium')} <a href={viewPath('scriptorium', libraryId)}>{t('library.view.openScriptorium')}</a></p>;
     if (current === null) return <p className="wk-empty">{t('library.view.missing')} <a href={viewPath('library')}>{t('library.view.allLibraries')}</a></p>;
-    if (libraryKindOf(current) === 'liturgy') return <LiturgyHome me={me} library={current} trail={trail.slice(1)}
-      settings={(store) => <Settings me={me} store={store} library={current} areas={areas} onChanged={() => setTick((n) => n + 1)} />} />;
+    if (libraryKindOf(current) === 'liturgy' && trail[1] === 'prawa' && trialOn('sources')) return <RightsOf me={me} library={current} areas={areas} />;
+    if (libraryKindOf(current) === 'liturgy') return <>{newSources && <p className="wk-note"><a href={breviaryPath(current.libraryId)}>{t('arrangements.breviary.open')}</a></p>}<LiturgyHome me={me} library={current} trail={trail.slice(1)}
+      settings={(store) => <Settings me={me} store={store} library={current} areas={areas} onChanged={() => setTick((n) => n + 1)} />} /></>;
     return <LibraryHome me={me} library={current} libraries={libraries.filter((l) => libraryKindOf(l) === 'books')} areas={areas} trail={trail.slice(1)} onChanged={() => setTick((n) => n + 1)} />;
   }
 
@@ -189,6 +220,7 @@ function LibraryList({ me, libraries, areas, shelf, onChanged }: {
   shelf: Shelf;
   onChanged: () => void;
 }) {
+  const report = useTrial('sources');
   const writable = areas.filter((a) => (a.myLevel === 'write' || a.myLevel === 'admin') && a.heldEpochs > 0);
   const personal = areas.find((a) => a.personal === true);
   const [name, setName] = useState('');
@@ -221,6 +253,9 @@ function LibraryList({ me, libraries, areas, shelf, onChanged }: {
       {/* The names of the five parts stand alone; what one can do here is said only as long as it is empty. */}
       {libraries.length === 0 && <p className="wk-lede">{t('library.list.lede')}</p>}
       <ShelfTop shelf={shelf} />
+      {report && libraries.some((l) => l.writes) && <p><a className="wk-link-btn" data-text-report-open="" href={viewPath('library', REPORT)}>{t('textCheck.title')}</a></p>}
+      {report && shelf.any && <p><a className="wk-link-btn" data-connect-open="" href={connectPath()}>{t('ownWorks.connect.title')}</a></p>}
+      {report && libraries.some((l) => l.writes && areas.find((a) => a.areaId === l.areaId)?.myLevel === 'admin') && <p><a className="wk-link-btn" data-proposals-open="" href={viewPath('library', PROPOSALS)}>{t('proposals.title')}</a></p>}
 
       {libraries.length > 0 && (
         <ul className="lib-libraries">
@@ -260,6 +295,13 @@ function LibraryList({ me, libraries, areas, shelf, onChanged }: {
 
 /* -- Eine Bibliothek -------------------------------------------------------------------------- */
 
+/** The Liturgia has a home of its own; its rights are said on the same page. */
+function RightsOf({ me, library, areas }: { me: Me; library: OpenLibrary; areas: readonly AreaRow[] }) {
+  const { store } = useLibraryStore(me.ring, library), t = useT();
+  return store?.loaded !== true ? <p className="wk-lede">{t('library.home.opening')}</p>
+    : <><h1 className="wk-h1">{library.name}</h1><p><a href={viewPath('library', library.libraryId)}>← {library.name}</a></p><RightsPage me={me} store={store} library={library} areas={areas} /></>;
+}
+
 function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
   me: Me;
   library: OpenLibrary;
@@ -270,8 +312,12 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
   onChanged: () => void;
 }) {
   const { store, failed } = useLibraryStore(me.ring, library);
-  const t = useT();
+  const t = useT(), newSources = useTrial('sources');
   const first = trail[0] ?? 'zrodla';
+  /* a version has a page of its own */
+  const version = newSources && isUuid(first) && isVersionKind(store?.get(first)?.kind ?? '') ? entryTextPath(first) : null;
+  useEffect(() => { if (version !== null) window.location.replace(version); }, [version]);
+  const sources = newSources;
 
   if (store === null) return null;
   if (failed !== null && !store.loaded) return <p className="wk-error">{failed}</p>;
@@ -292,11 +338,11 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
     return <LibraryEditor store={store} library={library} entryId={null} kind={trail[1]!} preset={presetFrom(trail[2])} />;
   }
 
-  const tab = first === 'ustawienia' || first === 'json' || first === 'mapa' || first === 'stare' || first === 'duplikaty' ? first : (TABS.find((t) => t.slug === first)?.slug ?? 'zrodla');
+  const tab = first === 'ustawienia' || first === 'json' || first === 'mapa' || first === 'stare' || first === 'duplikaty' || (first === 'prawa' && sources) ? first : (TABS.find((t) => t.slug === first)?.slug ?? 'zrodla');
   /* 2026-10-23 — Einträge der Arten, die die Bibliothek nicht mehr hält: zum Durchsehen und Löschen. */
   /* 2026-10-24 — und die Texte der Werke (Verzeichnis und Teile): sie gehören hierher, auch ohne eigenen Reiter. */
   /* 2026-12-25 (Circles) — the statement „belongs to" and additions are this Library's own, not old entries. */
-  const known = (kind: string) => isLibraryKind(kind) || TEXT_KINDS.has(kind) || kind === CIRCLE_KIND || kind === ADDITION_KIND || kind === 'importlog';
+  const known = (kind: string) => isLibraryKind(kind) || TEXT_KINDS.has(kind) || kind === CIRCLE_KIND || kind === ADDITION_KIND || isVersionKind(kind) || kind === PASSAGE_KIND || kind === FIGURES_KIND || kind === RIGHTS_KIND || kind === 'importlog';
   const old = oldEntriesOf(store, known).length;
   /* 2026-12-08 — doppelte Einträge (dieselbe ISBN …): ein Reiter, sobald es Vorschläge gibt. */
   const dups = duplicatePairs(store.all().filter((e) => e.kind === 'work' || e.kind === 'person')).length;
@@ -317,12 +363,14 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
         <a className={tab === 'mapa' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'mapa')}>{t('library.home.map')}</a>
         <a className={tab === 'json' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'json')}>{t('library.home.json')}</a>
         <a className={tab === 'ustawienia' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'ustawienia')}>{t('library.home.settings')}</a>
+        {sources && library.writes && <a className={tab === 'prawa' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'prawa')}>{t('rights.tab')}</a>}
         {(dups > 0 || tab === 'duplikaty') && <a className={tab === 'duplikaty' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'duplikaty')}>{t('library.dup.tab')} <span className="lib-count">{dups}</span></a>}
         {(old > 0 || tab === 'stare') && <a className={tab === 'stare' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'stare')}>{t('library.home.old')} <span className="lib-count">{old}</span></a>}
         <Marker on={tab} />
       </nav>
       <div className="wk-panel">
         {tab === 'ustawienia' ? <Settings me={me} store={store} library={library} areas={areas} onChanged={onChanged} libraries={libraries} />
+          : tab === 'prawa' ? <RightsPage me={me} store={store} library={library} areas={areas} />
           : tab === 'json' ? <LibraryJson store={store} library={library} />
           : tab === 'mapa' ? <LibraryMap store={store} libraryId={library.libraryId} />
           : tab === 'duplikaty' ? <Duplicates store={store} libraryId={library.libraryId} writes={library.writes} />
@@ -663,7 +711,7 @@ function LibraryJson({ store, library, only, filter, label }: {
           ? <>{t('library.json.lead')}</>
           : <>{t('library.json.leadKind', { kind: onlyDef.plural })}</>}
         fileName={`${t('library.json.fileName')}-${library.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}${only === undefined ? '' : `-${only}`}.json`}
-        exportDoc={() => exportLibrary(library.name, store.all().filter((e) => ((kinds.includes(e.kind) && isLibraryKind(e.kind)) || e.kind === ADDITION_KIND) && (filter === undefined || filter(e))), store)}
+        exportDoc={() => exportLibrary(library.name, store.all().filter((e) => ((kinds.includes(e.kind) && isLibraryKind(e.kind)) || isVersionKind(e.kind) || e.kind === PASSAGE_KIND || e.kind === ADDITION_KIND) && (filter === undefined || filter(e))), store)}
         description={libraryDescription}
         preview={preview}
         options={(doc) => gate.options(plan(doc))}

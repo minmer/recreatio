@@ -150,6 +150,12 @@ public static partial class Notify
 
         var takedowns = await Reports.AuthoredAsync(connection, mine, ct);
         var listings = await AreaEvent.WaitingAsync(connection, account, isOperator, ct);
+        /* 0171 — somebody took this account away from a place, and it can still come back. Not counted: whoever agrees to it would have the number for 30 days. */
+        var takenAway = await Seat.TakenAwayDutiesAsync(connection, mine, ct);
+        /* 0171 — … or whoever leads made a new link for a place this account is connected to. Not counted either. */
+        var leaderLinks = await Seat.LeaderLinkDutiesAsync(connection, mine, ct);
+        /* … or somebody with an old link says that the place is theirs. */
+        var claims = await Seat.ClaimDutiesAsync(connection, mine, ct);
 
         return new
         {
@@ -158,7 +164,10 @@ public static partial class Notify
             reports = new { count = reports, danger, isOperator },
             record = isOperator ? RecordWatch.Findings : 0,
             takedowns,
-            listings
+            listings,
+            takenAway,
+            leaderLinks,
+            claims
         };
     }
 }

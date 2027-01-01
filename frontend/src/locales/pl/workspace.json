@@ -145,7 +145,13 @@
     "list": "lista",
     "record": "Zapis zmian",
     "recordFound": "jest coś do obejrzenia",
-    "danger": "Zgłoszenie: dziecko może być w niebezpieczeństwie"
+    "danger": "Zgłoszenie: dziecko może być w niebezpieczeństwie",
+    "takenAway": "{area}: ktoś odebrał Twojemu kontu dostęp do Twojego miejsca",
+    "takenAwayUntil": "powrót do {date}",
+    "leaderLink": "{area}: osoba prowadząca grupę zrobiła nowy link do Twojego miejsca",
+    "leaderLinkOn": "{date}. Kto to był, zobaczysz przy swoim miejscu.",
+    "claim": "{area}: ktoś mówi, że Twoje miejsce należy do niego",
+    "claimOn": "Od {date}. Wszystko zostaje u Ciebie. Ale osoba prowadząca grupę może tu teraz zrobić nowy link; Twój przestanie wtedy działać."
   },
   "alertList": {
     "seenTitle": "Przejrzane — nie pokazuj już jako nowe",

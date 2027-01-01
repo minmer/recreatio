@@ -301,7 +301,8 @@
       "many": "Otwarto {count} wiadomości w tym przejściu",
       "other": "Otwarto {count} wiadomości w tym przejściu"
     },
-    "clearMarks": "Wyczyść znaczniki"
+    "clearMarks": "Wyczyść znaczniki",
+    "pageOnly": "<code>{link}</code> to adres strony. Kto otworzył tam już swój link albo jest zalogowany, znajdzie na niej swoje miejsce. Niczyj link się nie zmienia. Ktoś zgubił swój? Otwórz zgłoszenie tej osoby i zrób nowy."
   },
   "list": {
     "ungrouping": "Wyjmowanie z folderu…",

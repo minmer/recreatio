@@ -50,7 +50,13 @@ import {
   type DayGroup, type DrogaFilter, type Entrance, type EntranceLine, type ShelfPart, type Theme
 } from './shelfModel';
 import { todayIso, type Shelf } from './useShelf';
+import { OWN_WORKS } from '../own/address';
+import { VersionsLink } from '../versions/VersionsLink';
+import { useTrial } from '../../core/trials';
+import { Loading } from '../../ui/Loading';
 
+/* 2026-12-31 — my own works, each with what has become of it (`library/own/`): behind the switch of the new sources. */
+const OwnWorks = lazy(() => import('../own/OwnWorks'));
 const SongbookHits = lazy(() => import('./SongbookHits').then((m) => ({ default: m.SongbookHits })));
 import { WHERE, WhereIsWhat } from './WhereIsWhat';
 
@@ -76,6 +82,7 @@ function lineWords(line: EntranceLine, t: T): string {
 export function ShelfTop({ shelf }: { shelf: Shelf }) {
   const t = useT();
   const lines = useMemo(() => entranceLines(shelf.parts, todayIso(), shelf.dayOf), [shelf.parts, shelf.dayOf]);
+  const own = useTrial('sources');
   if (!shelf.any) return null;
   return (
     <section className="shelf-top" aria-label={t('shelf.label')} data-shelf="">
@@ -89,6 +96,7 @@ export function ShelfTop({ shelf }: { shelf: Shelf }) {
             </a>
           </li>
         ))}
+        {own && <li><a className="lib-library" href={shelfPath(OWN_WORKS)} data-shelf-entrance={OWN_WORKS}><span className="lib-library-name">{t('ownWorks.title')}</span><span className="lib-library-meta">{t('ownWorks.line')}</span></a></li>}
       </ul>
     </section>
   );
@@ -150,12 +158,13 @@ function SearchBar({ words }: { words: string }) {
 /* -- The pages behind it ---------------------------------------------------------------------------------------------------------- */
 
 export function ShelfPage({ shelf, trail }: { shelf: Shelf; trail: readonly string[] }) {
-  const t = useT();
+  const t = useT(), own = useTrial('sources');
   const lines = useMemo(() => entranceLines(shelf.parts, todayIso(), shelf.dayOf), [shelf.parts, shelf.dayOf]);
   const [first, ...rest] = trail;
   const entrance: Entrance | 'szukaj' = isEntrance(first) ? first : 'szukaj';
   /* 2026-12-25 (package 8) — the help page „Gdzie co jest" */
   if (first === WHERE) return <div className="sh-home shelf" data-shelf-page={WHERE}><p className="sh-crumbs"><a href={viewPath('library')}>{t('library.list.title')}</a></p><WhereIsWhat /></div>;
+  if (first === OWN_WORKS && own) return <div className="sh-home shelf" data-shelf-page={OWN_WORKS}><p className="sh-crumbs"><a href={viewPath('library')}>{t('library.list.title')}</a></p>{shelf.opening && shelf.parts.length === 0 ? <p className="wk-lede">{t('shelf.opening')}</p> : <Suspense fallback={<Loading label={t('common.loading')} />}><OwnWorks /></Suspense>}</div>;
   if (first === SENTENCE) return <div className="sh-home shelf" data-shelf-page={SENTENCE}><p className="sh-crumbs"><a href={viewPath('library')}>{t('library.list.title')}</a></p><SentencePage shelf={shelf} /></div>;
   return (
     <div className="sh-home shelf" data-shelf-page={entrance}>
@@ -223,6 +232,7 @@ function Rows({ shelf, part, items, actions = false }: { shelf: Shelf; part: She
         <li key={i.id}>
           <ItemRow desk={look} item={i} />
           {actions && <ThingActions part={part} item={i} store={shelf.storeOf(part.libraryId)} />}
+          {actions && <VersionsLink entryId={i.id} />}
         </li>
       ))}
     </ul>

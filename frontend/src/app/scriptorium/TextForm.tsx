@@ -22,6 +22,7 @@ import type { Entry, LibraryStore } from '../library/libraryStore';
 import { TextArticle } from './TextArticle';
 import { Segs } from '../library/markupView';
 import { PlanEditor } from './PlanEditor';
+import { spokenHref } from './sermons/page/pageModel';
 import { SERMON_TEXT_FIELDS } from './sermons/sermonModel';
 import { ARCHIVE_TEXT_FIELDS, ArchiveFields } from './sermons/archive/ArchiveFields';
 import { planOf } from './sermon';
@@ -81,7 +82,7 @@ export function TextForm({ store, entry, data, set, readOnly, typeFields }: {
         )}
         {view !== 'write' && (
           <div className="lib-preview" aria-label={t('scriptorium.text.views.preview')}>
-            <TextArticle entry={entry} look={store} prefix="pv-" hrefOf={(e) => (e.kind === 'entity' ? undefined : containerPath((store.homeOf(e.id) ?? store).libraryId, e.id))} />
+            <TextArticle entry={entry} look={store} prefix="pv-" hrefOf={(e, at) => (e.kind === 'entity' ? undefined : spokenHref(e, at ?? '', (id) => (store.homeOf(id) ?? store).libraryId) ?? containerPath((store.homeOf(e.id) ?? store).libraryId, e.id))} />
           </div>
         )}
       </div>

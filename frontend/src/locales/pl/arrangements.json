@@ -1,0 +1,163 @@
+{
+  "breviary": {
+    "title": "Brewiarz",
+    "open": "Brewiarz, nowy widok: otwórz dzisiaj",
+    "none": "W twoich bibliotekach nie ma jeszcze brewiarza.",
+    "days": "Dzień",
+    "before": "Dzień wcześniej",
+    "after": "Dzień później",
+    "today": "{date} · dzisiaj",
+    "backToday": "Wróć do dzisiaj",
+    "whole": "Cały dzień",
+    "more": "Więcej",
+    "how": "Jak się modlisz?",
+    "alone": "W pojedynkę",
+    "two": "Na dwa chóry",
+    "letters": "Litery",
+    "letter": {
+      "normal": "Zwykłe",
+      "large": "Duże",
+      "larger": "Bardzo duże"
+    },
+    "collection": "Zbiór",
+    "picked": "To, co tu wybierasz, obowiązuje, póki ta strona jest otwarta. Żeby zostało na stałe, wybierz to w obecnym brewiarzu.",
+    "present": "Otwórz ten dzień w obecnym brewiarzu (także po to, by zapisać go do czytania bez internetu)",
+    "text": "tekst",
+    "textOf": "Tekst i jego wersje: {place}"
+  },
+  "part": {
+    "changed": "Słowa zostały zmienione, gdy ta strona była otwarta. Otwórz ją jeszcze raz.",
+    "closed": "Tego tekstu nie można tu przeczytać.",
+    "find": "Gdzie go znaleźć"
+  },
+  "compare": {
+    "title": "Porównaj z obecnym brewiarzem",
+    "says": "Każda linijka, każdy znak i każdy tytuł wszystkich godzin, na twoim urządzeniu. Nic nie jest zapisywane i nic nie jest wysyłane.",
+    "fetched": "Fragmenty czytane ze strony internetowej nie są porównywane.",
+    "day": "Ten dzień",
+    "month": "31 dni od tego dnia",
+    "stop": "Zatrzymaj",
+    "running": "Porównano: {done} z {days} dni",
+    "same": "Bez różnic. Dni: {days}, godziny: {hours}, linijki: {lines}.",
+    "differs": {
+      "one": "{count} różnica. Dni: {days}.",
+      "few": "{count} różnice. Dni: {days}.",
+      "many": "{count} różnic. Dni: {days}.",
+      "other": "{count} różnicy. Dni: {days}."
+    },
+    "present": "Obecny brewiarz",
+    "form": "Nowy widok",
+    "nothing": "(nic)",
+    "more": {
+      "one": "i jeszcze {count}",
+      "few": "i jeszcze {count}",
+      "many": "i jeszcze {count}",
+      "other": "i jeszcze {count}"
+    }
+  },
+  "order": {
+    "label": "Kolejność",
+    "fixed": "Czytany od początku",
+    "date": "Według dat"
+  },
+  "list": {
+    "title": "Układy",
+    "name": "Nazwa układu",
+    "make": "Nowy układ"
+  },
+  "page": {
+    "arrange": "Układaj",
+    "songbook": "Do śpiewnika",
+    "asForm": "Czytaj jako jeden tekst (nowy widok)",
+    "empty": "Nic tu jeszcze nie ma.",
+    "emptyMine": "Nic tu jeszcze nie ma. „Układaj” pozwala dodać teksty.",
+    "contents": {
+      "one": "Spis treści: {count} pozycja",
+      "few": "Spis treści: {count} pozycje",
+      "many": "Spis treści: {count} pozycji",
+      "other": "Spis treści: {count} pozycji"
+    },
+    "find": "Numer, tytuł albo słowa z linijki",
+    "further": {
+      "one": "Pokaż jeszcze {count}",
+      "few": "Pokaż jeszcze {count}",
+      "many": "Pokaż jeszcze {count}",
+      "other": "Pokaż jeszcze {count}"
+    },
+    "before": "Wcześniej: {date}",
+    "after": "Później: {date}",
+    "nothing": "Na ten dzień nie ma nic osobnego.",
+    "loose": {
+      "one": "{count} pozycja nie mówi jeszcze, które dokładnie brzmienie ma na myśli. Obejrzyj ją i ustal brzmienie.",
+      "few": "{count} pozycje nie mówią jeszcze, które dokładnie brzmienie mają na myśli. Obejrzyj je i ustal brzmienie.",
+      "many": "{count} pozycji nie mówi jeszcze, które dokładnie brzmienie ma na myśli. Obejrzyj je i ustal brzmienie.",
+      "other": "{count} pozycji nie mówi jeszcze, które dokładnie brzmienie ma na myśli. Obejrzyj je i ustal brzmienie."
+    },
+    "settle": "Ustal obecne brzmienie"
+  },
+  "place": {
+    "gone": "Nie da się znaleźć tego, co tu stało.",
+    "hour": "Otwórz: {hour}, {date}"
+  },
+  "arrange": {
+    "read": "Czytaj",
+    "empty": "Dodaj poniżej pierwszy tekst.",
+    "everyDay": "codziennie",
+    "loose": "brzmienie jeszcze nieustalone",
+    "changed": "słowa poprawiono: otwórz",
+    "day": "Dzień",
+    "dayOr": "Dzień (puste: codziennie)",
+    "remove": "Wyjmij",
+    "removeAsk": "Wyjąć „{title}” z tego układu? Sam tekst zostaje.",
+    "numberAsk": "Każdy tekst dostanie numer według kolejności na liście. Obecne numery zostaną zastąpione.",
+    "findText": "Znajdź tekst po tytule",
+    "fromReader": "Fragmenty książki: zaznacz słowa w czasie czytania i wybierz „Wstaw do układu”."
+  },
+  "add": {
+    "open": "Wstaw do układu",
+    "into": "Do którego układu",
+    "new": "Do nowego",
+    "newIn": "Do nowego w: {name}",
+    "put": "Wstaw",
+    "nowhere": "Układy leżą w części Scriptorium. Nie piszesz jeszcze w żadnym.",
+    "done": "Stoi teraz w:"
+  },
+  "in": {
+    "title": "W których układach",
+    "also": "Gdzie jeszcze stoi",
+    "none": "Nie ma go jeszcze w żadnym układzie ani śpiewniku.",
+    "same": "te słowa",
+    "other": "inne słowa"
+  },
+  "json": {
+    "title": "JSON tego układu",
+    "lead": "Wyjmij układ jako JSON albo wczytaj nowy. Słów tekstów w nim nie ma.",
+    "file": "uklad"
+  },
+  "guide": {
+    "head": "# Układy\n\nDokument części Scriptorium (format \"{format}\", wersja {version}). UKŁAD to projekt (\"projectType\": \"form\"), którego węzły są jego pozycjami, w kolejności \"order\". Pozycja pokazuje słowa, które stoją gdzie indziej (\"from\"), albo jest nagłówkiem, wskazówką lub kilkoma własnymi słowami. Słów tekstu nigdy się do niego nie kopiuje.",
+    "rules": "Zasady:\n- \"from\" nazywa tekst: {\"in\": \"wording\", \"entry\": \"@nazwa\"} wersja · {\"in\": \"liturgy\", \"entry\": \"…\"} tekst z Liturgii · {\"in\": \"quote\", \"entry\": \"…\"} cytat · {\"in\": \"text\", \"entry\": \"…\", \"field\": \"body\"} własny tekst · {\"in\": \"source\", \"work\": \"@ksiazka\", \"locator\": \"Ps 23\"} fragment książki. Tekst musi już być w bibliotece.\n- Nie pisz \"rev\", \"key\" ani \"words\": dokładne brzmienie aplikacja ustala z autorem po imporcie.\n- Nigdy nie wpisuj słów tekstu do \"line\" ani \"title\". \"line\" jest tylko na wskazówki i kilka własnych słów.\n- Przy \"formOrder\": \"date\" każda pozycja ma swój \"day\"; to, co stoi każdego dnia, go nie ma.\n- Istniejącą pozycję zmienia się przez jej identyfikator; to, czego dokument nie wymienia, zostaje.",
+    "example": "Cały przykład (zmyślony):"
+  },
+  "fetched": {
+    "alwaysSays": "Wtedy tekst jest czytany ze strony, gdy tylko brakujący fragment pojawi się na ekranie. Strona widzi, że pytało jakieś urządzenie.",
+    "closed": "Strona nie udostępnia teraz tego dnia.",
+    "unknown": "Nie wiadomo tutaj, które psalmy należą do tej godziny. Dlatego nie da się sprawdzić, czy strona modli się tak samo.",
+    "psalms": "Na stronie są w tej godzinie inne psalmy. Dlatego jest tu tylko link.",
+    "part": "Strona nie oznacza osobno tej części. Przeczytaj ją tam.",
+    "page": "Nie udało się tam na pewno znaleźć tej godziny. Otwórz link.",
+    "look": "Psalmy są te same; czy to także ten sam obchód, sprawdź samodzielnie."
+  },
+  "out": {
+    "open": "Pokaż, udostępnij, drukuj",
+    "print": "Nie na papierze:",
+    "screen": "Nie na ekranie:",
+    "link": "Nie przez link:",
+    "why": {
+      "rights": "prawa na to nie pozwalają",
+      "edition": "wydanie na to nie pozwala",
+      "words": "słów tu nie ma albo ich brzmienie nie jest ustalone",
+      "link": "udostępnić można tylko teksty Liturgii i własne teksty"
+    }
+  }
+}

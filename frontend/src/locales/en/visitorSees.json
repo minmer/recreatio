@@ -65,6 +65,20 @@
     "context": {
       "one": "The context notes of {count} sermon are not accepted yet. Its recording would be readable without them.",
       "other": "The context notes of {count} sermons are not accepted yet. Their recordings would be readable without them."
-    }
+    },
+    "whole": {
+      "one": "{count} whole text of a source",
+      "other": "{count} whole texts of sources"
+    },
+    "quotes": {
+      "one": "{count} quotation",
+      "other": "{count} quotations"
+    },
+    "pictures": {
+      "one": "{count} picture",
+      "other": "{count} pictures"
+    },
+    "rightsSays": "Everybody could then read these sources and load their files. The page “Rights” of the library says which of them may go to everybody.",
+    "picturesSay": "Visitors are not shown pictures of a text as long as the library does not keep rights. If it does, it only opens when every picture may go to everybody."
   }
 }

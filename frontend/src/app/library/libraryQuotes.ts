@@ -252,7 +252,7 @@ const QUOTE_EXAMPLE = {
 /** Was ein Zitat im Dokument haben kann — aus den Feldern der Art „Cytat" (ohne „work": das ist das Buch). */
 function quoteFieldsDoc(): string {
   const def = kindOf('quote')!;
-  const own = def.fields.filter((f) => f.key !== 'work').map((f) => `  "${f.key}" — ${f.label}: ${f.says}`);
+  const own = def.fields.filter((f) => f.key !== 'work' && f.quiet !== true).map((f) => `  "${f.key}" — ${f.label}: ${f.says}`);
   const extra = EXTRA_SAYS.map((k) => `  "${k}" — ${t(`libraryData.quotesDoc.extra.${k}`)}`);
   return [...own, ...extra].join('\n');
 }

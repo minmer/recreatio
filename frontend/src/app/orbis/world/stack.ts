@@ -18,7 +18,7 @@ import { showUpper } from '../place/aside';
 import { changedBelow, firmOf } from './firm';
 import { rings } from './rings';
 import type {
-  From, Layers, OpenLayer, OverRegion, Problem, RegionContent, RegionFiles, World, WorldRegion, WorldTower, WorldTowerContent
+  From, Layers, OpenLayer, OverRegion, Problem, RegionContent, RegionFiles, World, WorldFilter, WorldRegion, WorldTower, WorldTowerContent
 } from './world';
 
 type Open<T> = { -readonly [K in keyof T]: T[K] };
@@ -64,9 +64,15 @@ export function mergeWorld(layers: Layers): World {
   }
   const opened = done[done.length - 1];
   return {
-    id: opened?.id ?? '', title: opened?.world.title ?? '', language: opened?.world.language ?? '', layers: done, firm, regions, top, towers, above, problems, elsewhere
+    id: opened?.id ?? '', title: opened?.world.title ?? '', language: opened?.world.language ?? '', layers: done, firm, regions, top, towers, above, problems, elsewhere, filters: done.flatMap(filtersOf)
   };
 }
+
+/** A filter names what it wants; what is not there any more, `core/filters.ts` passes over. */
+export const filtersOf = (layer: Pick<OpenLayer, 'id' | 'filters'>): WorldFilter[] => (layer.filters ?? []).map(({ id, entry }) => {
+  const { v: _, curriculum, subject, class: at, ...rest } = entry;
+  return { ...rest, id, layer: layer.id, ...(curriculum === undefined || subject === undefined || at === undefined ? {} : { curriculum: curriculum.name, subject: subject.name, class: at, track: { curriculum: curriculum.title, subject: subject.title } }) };
+});
 
 function checkBase(layer: OpenLayer, lower: readonly OpenLayer[], problems: Problem[]): void {
   const { base } = layer.world;

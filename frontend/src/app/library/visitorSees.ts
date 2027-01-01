@@ -20,6 +20,7 @@
 import { heldPoint, openCorrectionsIn } from '../scriptorium/openPoints';
 import { uncheckedCount } from '../scriptorium/sermons/proposals';
 import { ADDABLE, ADDITION_KIND, PRIVATE_WORK } from './additions';
+import { picturesIn } from './figures/mayHold';
 import { ids, str, type EntryData, type LibEntry } from './libraryKinds';
 
 type Item = Record<string, unknown>;
@@ -111,6 +112,8 @@ export interface OpeningOf {
   /** Texts nobody has checked after an import. */
   readonly unchecked: number;
   readonly rows: readonly BeforeOpen[];
+  /** What comes from others: whole texts, quotations, pictures (also those that are not shown to visitors). Its rights are another matter than its state. */
+  readonly sources: { readonly whole: number; readonly quotes: number; readonly pictures: number };
 }
 
 /** A sermon whose context notes nobody has accepted yet: its recording would stand there without them. */
@@ -138,7 +141,7 @@ export function contextLeft(libraryId: string, entries: readonly LibEntry[], nar
 }
 
 /** Bookkeeping a visitor never receives (`Library.Areas.cs` HiddenFromVisitors) or that carries no content. */
-const NOT_COUNTED: ReadonlySet<string> = new Set(['trash', 'importlog', 'circle', 'proposal']);
+const NOT_COUNTED: ReadonlySet<string> = new Set(['trash', 'importlog', 'circle', 'proposal', 'figures', 'rights']);
 
 /** What a collection would show to everyone, and what in it should be looked at first. */
 export function openingOf(entries: readonly LibEntry[]): OpeningOf {
@@ -152,5 +155,7 @@ export function openingOf(entries: readonly LibEntry[]): OpeningOf {
     rows.push({ entry: e, unchecked, privateCount: aside?.privateCount ?? 0, proposedCount: aside?.proposedCount ?? 0, held: heldPoint(e.data) !== null, quoted });
   }
   const texts = seen.filter((e) => e.kind === 'text').length;
-  return { texts, others: seen.length - texts, unchecked: rows.filter((r) => r.unchecked > 0 && r.entry.kind === 'text').length, rows };
+  const count = (kinds: readonly string[]): number => entries.filter((e) => kinds.includes(e.kind)).length;
+  const sources = { whole: count(['sourcetext', 'wording', 'lit_text']), quotes: count(['quote']), pictures: new Set(entries.filter((e) => e.kind === 'figures').flatMap((e) => picturesIn(e.data).map((f) => f.file))).size };
+  return { sources, texts, others: seen.length - texts, unchecked: rows.filter((r) => r.unchecked > 0 && r.entry.kind === 'text').length, rows };
 }

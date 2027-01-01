@@ -269,7 +269,8 @@
     "hint": "Im Text: <a>[@{key}]</a> oder <b>[@{key}, s. 12]</b> — gespeichert wird ein fester Verweis, darum zerstört eine Änderung des Schlüssels nichts.",
     "taken": "Ein anderer Eintrag in dieser Bibliothek hat diesen Schlüssel schon — er wird um einen Buchstaben ergänzt.",
     "elsewhere": "Ein Eintrag in einer anderen Bibliothek, die du siehst, hat diesen Schlüssel schon. Mit [@{key}] in dieser Bibliothek wählst du diesen Eintrag; Texte speichern einen festen Verweis, also wird nichts verwechselt.",
-    "wrong": "Nur Buchstaben, Ziffern und die Zeichen . _ : -"
+    "wrong": "Noch nicht gespeichert: Ein Schlüssel kann nur Buchstaben ohne Akzente, Ziffern und die Zeichen . _ : - enthalten.",
+    "instead": "„{key}“ nehmen"
   },
   "entryJson": {
     "importOnly": "Import aus JSON",

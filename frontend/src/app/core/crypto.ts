@@ -148,6 +148,9 @@ export const Field = {
 
   /* 0046 — der Link eines Platzes, versiegelt unter dem Platzschlüssel. */
   SeatLink: 'seat_link',
+  /* 0171 — the link of a place kept with the account that holds it, and who made somebody a new one. */
+  SeatHolderLink: 'seat_holder_link',
+  SeatLinkBy: 'seat_link_by',
 
   /* 0047 — ein von Hand angelegter Schritt: Beschriftung und Erklärung. */
   StepLabel: 'step_label',

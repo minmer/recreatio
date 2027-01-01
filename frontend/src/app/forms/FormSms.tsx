@@ -23,7 +23,7 @@ import { LINK, type SmsTemplate, VERIFY, templatesOf, usesHole } from './sms';
  */
 export function SmsPanel({
   partId, config, text, onText, onConfig, fields, hasPhones, preview, previewName,
-  withoutSeat, willRenew, sentCount, onForget, onError
+  withoutSeat, willRenew, pageOnly = false, sentCount, onForget, onError
 }: {
   partId: string;
   config: Record<string, string>;
@@ -40,6 +40,9 @@ export function SmsPanel({
 
   /** Wie viele beim Verschicken einen NEUEN Link bekommen — ihr alter hört dann auf. */
   willRenew: number;
+
+  /** 0171 — `{link}` is the address of the page: a personal link belongs to its person. */
+  pageOnly?: boolean;
 
   sentCount: number;
   onForget: () => void;
@@ -157,6 +160,8 @@ export function SmsPanel({
           {rich(t('formsOffice.sms.withoutSeat', { count: withoutSeat }), code)}
         </p>
       )}
+
+      {usesHole(text, LINK) && pageOnly && <p className="wk-note" data-sms-page-only="">{rich(t('formsOffice.sms.pageOnly'), code)}</p>}
 
       {usesHole(text, LINK) && willRenew > 0 && (
         <p className="wk-hint">

@@ -74,6 +74,7 @@ async function appTexts() {
       `export { moduleDescription } from '${app}pages/pageJsonText';`,
       `export { entriesDescription } from '${app}forms/entriesJson';`,
       `export { quotesDescription } from '${app}library/libraryQuotes';`,
+      `export { rightsDescription } from '${app}library/rights/rightsJson';`,
       `export { planPrompt } from '${app}scriptorium/sermon';`,
       /* 2026-10-29 — JSON für jeden Teil: die Formate, die bis dahin fehlten. */
       `export { CONTACTS_JSON } from '${app}phone/contactsJson';`,
@@ -117,7 +118,7 @@ async function appTexts() {
       where: m.belongsTable(),
       collectionSet: m.collectionSetDescription(),
       filledGuide: m.filledGuide,
-      orbis: { world: m.orbisDescription('world'), region: m.orbisDescription('region'), tower: m.orbisDescription('tower') },
+      orbis: { world: m.orbisDescription('world'), region: m.orbisDescription('region'), tower: m.orbisDescription('tower'), filter: m.orbisDescription('filter') },
       orbisGuide: m.orbisGuide,
       workWithText: m.workWithTextPrompt(),
       sourceText: m.sourceTextDescription(),
@@ -149,6 +150,7 @@ ${m.knowledgeSectionDescription()}`,
       bookings: m.describe(m.BOOKINGS_JSON),
       chat: m.describe(m.CHAT_JSON),
       lamps: m.describe(m.LAMPS_JSON),
+      rights: m.rightsDescription(),
       calendar: m.describe(m.CALENDAR_JSON),
       masses: m.describe(m.MASSES_JSON),
       community: m.communityDescription(),
@@ -327,6 +329,7 @@ export async function formats() {
     { id: 'form', group: 'Formularze', title: 'Formularz (moduł „form”) — pytania, potrzeby, rozszerzenia, role', what: 'Jeden formularz: pytania i ich rodzaje, zgody, potrzeby, logika, rozszerzenia (np. obecność), grupy, role osób. Ten sam format stoi w „page” jako moduł; tu osobno.', where: 'Moduły → formularz → „JSON modułu — eksport i import”; na stronie: Strony → strona → moduł → „JSON tego modułu”; nowe formularze także w „page” i „area”.', text: t.form },
     { id: 'form-entries', group: 'Formularze', title: 'Lista osób formularza (zgłoszenia) — na przykładzie', what: 'Osoby zapisane w formularzu i wpisy koordynatora w rozszerzeniach (np. obecność co tydzień). Klucze odpowiedzi to pytania TEGO formularza — w aplikacji opis podaje je dla wybranego formularza; tu przykład z sześcioma pytaniami.', where: 'Formularze → formularz → zakładka „Zgłoszenia” → „JSON listy — eksport i import” (#/workspace/forms/<id>).', text: t.entries },
     { id: 'quotes', group: 'Biblioteka', title: 'Cytaty jednej książki — na przykładzie', what: 'Cytaty z książki (np. przepisane ze zdjęć stron): tekst, strona, co sprawdzić. W aplikacji opis podaje tytuł i klucz wybranej książki; tu przykład.', where: 'Biblioteka → książka (dzieło) → „Cytaty z tej książki” → „Import cytatów z JSON…”.', text: t.quotes },
+    { id: 'rights', group: 'Biblioteka', title: 'Prawa źródeł biblioteki', what: 'Co wiadomo o prawach do źródeł: wolne, własne, licencja, zgoda, do sprawdzenia, chronione, z powodem. Import jest tylko propozycją na liście; człowiek ją potwierdza.', where: 'Biblioteka → otwarta biblioteka → „Prawa” → „Dodaj tabelę (csv) lub JSON” (na razie tylko, gdy włączona jest próba „Źródła”).', text: t.rights },
     { id: 'contacts', group: 'Kontakty i konto', title: 'Kontakty (książka adresowa)', what: 'Kontakty: podpis, imię i nazwisko, firma, numery, adresy e-mail, grupy, data urodzenia, notatka. Z "id" zmienia w miejscu, bez "id" uzupełnia pasujący kontakt albo dodaje; nic nie usuwa.', where: 'Kontakty → „Więcej” → „Import i eksport (JSON)” (#/workspace/contacts); vCard zostaje dla telefonów i Google.', text: t.contacts },
     { id: 'roles', group: 'Kontakty i konto', title: 'Role konta (osoby, role, grupy, kto kogo trzyma)', what: 'Struktura ról konta: nowe role i grupy pod wskazanymi posiadaczami, zmiany nazw i rodzaju, nowe przynależności, które konto może nadać. Nigdy nie usuwa, nie tworzy osób ani kont.', where: 'Role → „Więcej” → „Import i eksport (JSON)” (#/workspace/roles).', text: t.roles },
     { id: 'chat', group: 'Rozmowy', title: 'Rozmowa (wiadomości, wątki)', what: 'Eksport rozmowy: wiadomości z autorami, wątki, odpowiedzi, załączniki (tylko nazwy). Import nigdy nie pisze w czyimś imieniu ani wstecz: nowe wątki, nowe wiadomości od importującego (oznaczone „Z importu”), przeniesienia do wątków, przypięcia.', where: 'Rozmowy → rozmowa → „⋮” (Więcej opcji rozmowy) → „Rozmowa jako JSON” (#/workspace/chat/<id>).', text: t.chat },
@@ -375,9 +378,10 @@ export async function formats() {
     { id: 'orbis-world', group: 'Orbis', title: 'Orbis — świat i jego regiony', what: 'Dane świata (tytuł, język, odbiorcy, punkt widzenia, półki) i regiony z pytaniami. Wieże stoją w „orbis-region” albo „orbis-tower”. Najpierw przeczytaj „guide-orbis”. To nie jest wcześniejszy świat wiedzy („knowledge-base”).', where: orbisWhere, text: t.orbis.world },
     { id: 'orbis-region', group: 'Orbis', title: 'Orbis — region z wieżami (zwykły sposób importu)', what: 'Jeden region i dowolnie wiele jego wież: slajdy, wejścia, grupy pytań, pytania z pokryciami i tabelą błędów, mosty. Czego dokument nie wymienia, zostaje; usuwa tylko "remove". Także dodatki do świata, na którym leży ten świat („handle:nazwa”).', where: orbisWhere, text: t.orbis.region },
     { id: 'orbis-tower', group: 'Orbis', title: 'Orbis — jedna wieża', what: 'Pojedyncza wieża w całości albo tylko to, co się w niej zmienia.', where: orbisWhere, text: t.orbis.tower },
+    { id: 'orbis-filter', group: 'Orbis', title: 'Orbis — filtry: co należy do klasy lub tematu', what: 'Filtr mówi, które regiony, wieże, grupy i pytania należą do klasy (program, przedmiot, klasa) albo do dodatku, np. regionu Polski. Tylko włącza; niczego nie ukrywa jako ochrona. Listy dodają, usuwa tylko "remove". Najpierw przeczytaj rozdział 7 w „guide-orbis”. Wybieranie filtrów w aplikacji jest jeszcze wypróbowywane.', where: orbisWhere, text: t.orbis.filter },
     {
       id: 'guide-orbis', group: 'Przewodniki dla AI', title: 'Przewodnik: jak pisać świat Orbis (po angielsku)',
-      what: 'Czym są świat, region, wieża, grupa, wejście i most; jak liczy się pytanie („groups”, „covers”, tabela błędów); jak buduje się dobre pytania łączące; mały kompletny świat; jak działają warstwy; wszystkie błędy i ostrzeżenia importu. Przeczytaj przed „orbis-world”, „orbis-region” i „orbis-tower”.',
+      what: 'Czym są świat, region, wieża, grupa, wejście i most; jak liczy się pytanie („groups”, „covers”, tabela błędów); jak buduje się dobre pytania łączące; mały kompletny świat; jak działają warstwy; jak pisze się filtry dla klas i tematów; wszystkie błędy i ostrzeżenia importu. Przeczytaj przed „orbis-world”, „orbis-region”, „orbis-tower” i „orbis-filter”.',
       where: 'Plik templates/cogita/orbis-AI.md; przykłady i lista błędów pochodzą z aplikacji.', text: t.orbisGuide(await file('orbis-AI.md'))
     }
   );

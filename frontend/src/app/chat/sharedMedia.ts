@@ -33,6 +33,8 @@ export interface ShelfFile {
 
 /** Eine Datei mit ihrer Nachricht: von wem, wann, wo im Verlauf. */
 export interface ShelfEntry extends ShelfFile {
+  /** 2026-12-31 — a printed figure (`library/figures`): black lines without a ground of their own need a light one behind them. */
+  readonly paper?: boolean;
   readonly messageKey: string;
   readonly at: number;
   readonly who: string;

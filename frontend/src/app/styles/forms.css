@@ -529,7 +529,7 @@
   background: var(--wk-soft);
 }
 
-.wk-sms textarea { width: 100%; background: var(--wk-surface); }
+.wk-sms textarea { box-sizing: border-box; width: 100%; background: var(--wk-surface); }
 
 .wk-chip.is-on { border-color: var(--wk-accent); color: var(--wk-accent); }
 

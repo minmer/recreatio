@@ -12,7 +12,7 @@ import { useT } from '../core/i18n';
 import { useMe, useWho, type Me } from '../core/me';
 import { deleteLibrary } from '../library/library';
 import { changeLine } from '../orbis/import/changes';
-import { findingWords, type Finding } from '../orbis/import/findings';
+import { findingWords, infoLine, type Finding } from '../orbis/import/findings';
 import type { Plan } from '../orbis/import/plan';
 import { NO_LIBRARY } from '../orbis/content/content';
 import { missingText, orbisFeatures, type Features } from '../orbis/store/features';
@@ -354,6 +354,12 @@ export function Preview({ plan, documents, nameOf }: { readonly plan: Plan; read
         <details className="imp-warnings" open={plan.warnings.length <= 4} data-imp-warnings="">
           <summary>{t('importPage.warnings', { count: plan.warnings.length })}</summary>
           <ul>{plan.warnings.slice(0, 100).map((w, i) => { const x = words(w); return <li key={i}><strong>{x.place}</strong>: {x.says} <small>{x.todo}</small></li>; })}</ul>
+        </details>
+      )}
+      {plan.infos.length > 0 && (
+        <details className="imp-warnings" data-imp-infos="">
+          <summary>{t('importPage.orbis.infos', { count: plan.infos.length })}</summary>
+          <ul>{plan.infos.slice(0, 100).map((one, i) => <li key={i}>{infoLine(one, t)}</li>)}</ul>
         </details>
       )}
     </div>

@@ -17,6 +17,7 @@
  * Provides the `PlayerBus`: every view follows the one player (`usePlayerNow`) and asks it to play a stretch.
  */
 
+import { useCiteHow } from '../../../library/cite/how';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { Me } from '../../../core/me';
@@ -50,6 +51,7 @@ import { TextFactsLine } from './TextFacts';
 import { FinishBar } from '../../workshop/FinishBar';
 import { AdditionsBox, CircleFills, CircleMark, readableNow, useCircles, useCombinedAll, useShowAs, writesIn } from '../../../library/CircleUi';
 import { visitorData } from '../../../library/visitorSees';
+import { PlaceOpen } from '../../../library/fetch/PlaceOpen';
 import { isAnswered } from '../../openPoints';
 import { DESK_WORDS } from '../../workshop/workshopModel';
 import { isContext, notesByPoint, passageAt } from '../context';
@@ -123,7 +125,7 @@ function Page({ desk, sermon, view, point, delivery, visitor }: { desk: SermonDe
   const rows = useMemo(() => pointRows(flat, dels), [flat, dels]);
   const rowMap = useMemo(() => new Map(rows.map((r) => [r.point.id, r])), [rows]);
   const names = useMemo(() => deliveryNames(sermon.deliveries, t), [sermon.deliveries, t]);
-  const art = useArticle(str(text.data, 'body'), store);
+  const art = useArticle(str(text.data, 'body'), store, useCiteHow(text, store));
   const pb = usePageBus(sermon.deliveries, said, chooseDelivery);
   const current = dels.find((d) => d.delivery.id === pb.delivery?.id) ?? null;
   const openFile = useCallback((ref: MediaRef) => store.openFile(ref), [store]);
@@ -290,6 +292,7 @@ function Header({ desk, sermon, openFile }: { desk: SermonDesk; sermon: Sermon; 
         {[when, day, sermon.litCycle === '' ? '' : t('sermonPage.head.cycle', { cycle: sermon.litCycle })].filter((x) => x !== '').join(' · ')}
       </p>
       {sermon.readings !== '' && <p className="lib-readings sm-pg-readings"><span>{t('sermonPage.head.readings')}</span> {sermon.readings}</p>}
+      {sermon.readings !== '' && <PlaceOpen text={sermon.readings} />}
       {(sermon.audience.length + sermon.kinds.length + sermon.topics.length) > 0 && (
         <div className="sm-marks sm-pg-chips" role="group" aria-label={t('sermonPage.head.tags')}>
           {sermon.audience.map((a) => <span key={`a-${a}`} className="ui-tag sm-pg-chip is-audience">{audienceLabel(a)}</span>)}
@@ -640,6 +643,7 @@ function SharedParts({ desk, sermon, blocks }: { desk: SermonDesk; sermon: Sermo
           <p className="sm-shared-of">{s.kind === 'project' ? t('sermonPage.shared.whole') : t('sermonPage.shared.part')} · <a className="wk-link" href={sermonsPath(lib, 'organize', project)}>{t('sermonPage.shared.edit')}</a></p>
           <h3 className="lib-h">{s.title || t('sermonPage.untitled')}</h3>
           {s.readings !== '' && <p className="lib-readings"><span>{t('sermonPage.head.readings')}</span> {s.readings}</p>}
+          {s.readings !== '' && <PlaceOpen text={s.readings} />}
           {s.intro !== '' && <div className="lib-body"><Markup source={s.intro} look={desk.store} prefix={`spg-si-${s.id}-`} /></div>}
           {s.konspekt !== '' && <details className="wk-fold"><summary>{t('sermonPage.konspekt.title')}</summary><div className="lib-body"><Markup source={s.konspekt} look={desk.store} prefix={`spg-sk-${s.id}-`} /></div></details>}
           {s.terms.length > 0 && (

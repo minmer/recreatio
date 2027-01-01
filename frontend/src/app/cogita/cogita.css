@@ -470,7 +470,7 @@
 .cg-placetabs { margin-top: calc(-1 * var(--wk-space-3)); }
 .cg-placetabs a { font-weight: 500; }
 /* "Set up": the list of lines, and at the top of a page behind one of them the way back. */
-.cg-setup-line { width: 100%; font: inherit; text-align: left; cursor: pointer; border-width: 1px 0 0; background: none; color: var(--wk-ink); }
+.cg-setup-line { box-sizing: border-box; width: 100%; font: inherit; text-align: left; cursor: pointer; border-width: 1px 0 0; background: none; color: var(--wk-ink); }
 .cg-setup-line:hover { background: var(--wk-sunk); }
 .cg-setup-settings { margin-top: var(--wk-space-4); scroll-margin-top: var(--wk-space-6); }
 .cg-setup-head { display: grid; justify-items: start; margin-bottom: var(--wk-space-3); }

@@ -21,6 +21,10 @@
     "unknownKind": "Eintrag {n}: unbekannte Art „{kind}“ — übergangen.",
     "idOtherKind": "Eintrag {n}: die Kennung gehört zu einem Eintrag einer anderen Art — ein neuer entsteht.",
     "repeated": "Eintrag {n} wiederholt einen Eintrag desselben Dokuments — übergangen.",
+    "keyOther": {
+      "one": "{count} Schlüssel wird mit anderen Zeichen gespeichert, und jede Stelle hier, die ihn nennt, geht mit: {list}",
+      "other": "{count} Schlüssel werden mit anderen Zeichen gespeichert, und jede Stelle hier, die sie nennt, geht mit: {list}"
+    },
     "refNotFound": "{where}: „{ref}“ nicht gefunden — Verweis übergangen.",
     "notNumber": "{where}: „{value}“ ist keine Zahl — übergangen.",
     "unknownItemFields": "{where}: unbekannte Felder der Punkte ({list}) — übergangen.",
@@ -312,7 +316,11 @@
     "loadFailed": "Die Bibliothek konnte nicht geladen werden.",
     "batchFallback": "Alles auf einmal zu speichern ging nicht ({reason}) — die Einträge wurden stattdessen zu mehreren gespeichert.",
     "togetherTwice": "Die Bibliothek {id} steht zweimal in einem Speichern.",
-    "togetherMixed": "Ein Speichern über mehrere Bibliotheken kann Speicher mit und ohne Dienst nicht mischen."
+    "togetherMixed": "Ein Speichern über mehrere Bibliotheken kann Speicher mit und ohne Dienst nicht mischen.",
+    "picturesPublic": "Bilder eines Textes kommen nicht in eine öffentliche Sammlung: Wer sie öffnet, könnte jedes davon laden.",
+    "rightsHeld": "Nichts wurde gespeichert oder geändert: {count} ganze Texte oder Dateien gingen weiter, als jemand erlaubt hat. Das sagt, wer die Gruppe leitet, auf der Seite „Rechte“ ihrer Bibliothek. Ändern sich Worte eines öffentlichen Textes, muss es neu gesagt werden: Kopiere, was du geschrieben hast, lade die App neu und speichere noch einmal.",
+    "rightsLead": "Diese Sammlung hütet Rechte: Dass etwas live gezeigt werden darf, sagt, wer die Gruppe leitet.",
+    "rightsLive": "Dieser Text lässt sich nicht live zeigen: Niemand hat gesagt, dass Leute mit einem Link ihn haben dürfen."
   },
   "merge": {
     "otherKind": "Zusammenführen geht nur bei Einträgen derselben Art."

@@ -23,7 +23,7 @@ import { loadLibraries } from '../library/library';
 import { isChallenge, loadPortal, openGrants, openPortal } from '../seats/seat';
 import { loadSeatChats, openIdentity, seatIdentity } from '../seats/seatChat';
 import { openSeatRoles } from '../roles/memberRole';
-import { heldSeats, keyTextOf, recall } from '../seats/seatKeep';
+import { keysHere, keyTextOf, recall } from '../seats/seatKeep';
 import type { SeatView } from '../seats/seatContext';
 import { answersArea, placeFor, seatPlaceFor } from './answersTo';
 import { allPages, Learner, loadDue, loadEveryBatch, pending, targetOf, type Holder, type Target } from './learn';
@@ -126,13 +126,11 @@ export async function seatAreaKeys(pass: SeatPass, areaId: string): Promise<Map<
 
 /** 2026-11-25 — die Link-Schlüssel dieses Browsers (der des Platzes zuerst): unter einem davon kann eine alte Identität liegen. */
 function linkKeysHere(token: string): Uint8Array[] {
-  const out: Uint8Array[] = [];
-  for (const one of [token, ...heldSeats().filter((x) => x !== token)].slice(0, 20)) {
-    const text = keyTextOf(one);
-    if (text === null) continue;
-    try { out.push(fromBase64Url(text)); } catch { /* unlesbar */ }
-  }
-  return out;
+  const own = keyTextOf(token);
+  let first: Uint8Array[] = [];
+  try { if (own !== null) first = [fromBase64Url(own)]; } catch { /* unlesbar */ }
+  /* 0171 — the keys of links that have ended, too. */
+  return [...first, ...keysHere()];
 }
 
 const LOCAL = 'recreatio:cogita:local';

@@ -1,0 +1,22 @@
+{
+  "title": "Eine Stelle finden",
+  "button": "Stelle",
+  "search": "Ein Buch, ein Zitat, ein Psalm, ein Lied, ein eigener Text",
+  "nothing": "Nichts gefunden.",
+  "other": "Etwas anderes",
+  "place": "Stelle",
+  "noText": "Der Wortlaut dieser Stelle ist nicht hier. Die Stelle selbst lässt sich übernehmen.",
+  "noWords": "Der Wortlaut lässt sich hier nicht lesen.",
+  "all": "Alles. Markiere Wörter, um nur einen Teil zu nehmen.",
+  "behind": "Die Stelle kommt hinter deine markierten Worte: {words}",
+  "open": "„",
+  "close": "“",
+  "take": "Übernehmen",
+  "inNoBook": "Das steht in keinem Buch, das hier genannt werden könnte.",
+  "way": {
+    "words": "Die Worte mit ihrer Stelle",
+    "block": "Als eigenes Zitat",
+    "place": "Nur die Stelle, als Fußnote",
+    "embed": "Das Zitat, wie es gespeichert ist"
+  }
+}

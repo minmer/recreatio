@@ -92,6 +92,10 @@
     "zip": {
       "says": "A ZIP package is taken in by its part, together with its pictures and sounds.",
       "do": "Open the import of the Lexicon, the Scriptorium or the Cantorium and choose the ZIP there."
+    },
+    "zipText": {
+      "says": "This ZIP could not be taken in here. {detail}",
+      "do": "A package for the Lexicon, the Scriptorium or the Cantorium is chosen in the import there."
     }
   },
   "held": {
@@ -107,6 +111,7 @@
     "orbis-world": "An Orbis world and its regions",
     "orbis-region": "An Orbis region with towers",
     "orbis-tower": "One Orbis tower",
+    "orbis-filter": "Filters of an Orbis world",
     "knowledge-base": "A knowledge base",
     "knowledge-forms": "Forms for adding knowledge",
     "learn-progress": "Learning progress",
@@ -114,6 +119,7 @@
     "work-with-text": "A work with its text",
     "source-text": "The text of a work",
     "quotes": "Quotations from a work",
+    "rights": "Rights of sources",
     "liturgy": "Liturgy texts",
     "scriptorium": "Writings of the Scriptorium",
     "text-plan": "A plan of a text",
@@ -148,6 +154,7 @@
     "work-with-text": "In Sources, press “Work with text (JSON)”; the document fills in.",
     "source-text": "Open the work there; in its “Source text” box open the JSON import, and the document fills in.",
     "quotes": "Open the work there; under “Quotes from this book” paste it (this field does not fill by itself yet).",
+    "rights": "Open “Rights” of that library and paste it there; it comes in as a proposal, and nothing is settled before you confirm.",
     "liturgy": "The import of the liturgy library opens with the document in it.",
     "scriptorium": "The Scriptorium’s import opens with the document in it.",
     "text-plan": "Open the text there, then its plan import; the document fills in.",
@@ -217,7 +224,8 @@
     "ownWorld": "Nothing: a world of its own",
     "needsBase": "These documents add to the world “{name}”, which you do not have yet. Import that one first.",
     "shelf": "The texts name a Lexicon or library that is not chosen yet.",
-    "shelfGo": "Choose it now"
+    "shelfGo": "Choose it now",
+    "infos": "Good to know: {count}"
   },
   "steps": {
     "title": "In this order",

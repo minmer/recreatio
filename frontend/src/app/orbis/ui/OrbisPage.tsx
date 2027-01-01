@@ -5,9 +5,10 @@
  *   `tower/<id>`        the tower's page   `tower/<id>/ask`              its questions
  *   `arena/<region>`    the arena          `repeat[/<tower or region>]`  repetition
  *   `tree`              goals              `author/…`                    the author's side
+ *   `choice[/change]`   which part of the world concerns me (only where something can be chosen)
  */
 
-import { lazy, Suspense, useCallback, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 import { useT } from '../../core/i18n';
 import { useMe, useWho } from '../../core/me';
@@ -30,6 +31,8 @@ const TowerPageView = lazy(() => import('./learn/TowerPageView'));
 const RunView = lazy(() => import('./learn/RunView'));
 const TreeView = lazy(() => import('./tree/TreeView'));
 const AuthorView = lazy(() => import('./author/AuthorView'));
+const Choosing = lazy(() => import('./choice/Choosing'));
+const ChoicePage = lazy(() => import('./choice/ChoicePage'));
 const OnlyHere = lazy(() => import('./OnlyHere'));
 
 /** Whose progress grows here, above the pages of learning; the map has the same lines (`MapScreen.tsx`). */
@@ -60,6 +63,8 @@ export default function OrbisPage({ layer, trail }: { readonly layer: LayerId; r
     window.history.replaceState(window.history.state, '', to);
   }, [layer]);
 
+  /* The choice is made: the map is shown, although nobody hears of a new revision here. */
+  const [settled, setSettled] = useState(false);
   if (session === null) {
     return (
       <div className="wk-narrow ui-page">
@@ -83,7 +88,12 @@ export default function OrbisPage({ layer, trail }: { readonly layer: LayerId; r
   }
 
   const [first, second, third] = trail;
-  const view = first === 'tower' && second !== undefined
+  /* Before a world opens for the first time one says what concerns one; an address of something in it opens that. */
+  const { chosen } = session, may = chosen !== undefined && !chosen.none;
+  const view = may && (first === undefined || first === '') && chosen.now === null && !settled ? <Choosing session={session} onDone={() => setSettled(true)} />
+    : may && first === 'choice' ? second === 'change' ? <Choosing session={session} onDone={() => open()} onBack={() => open('choice')} />
+      : <ChoicePage session={session} onBack={() => open()} onChange={() => open('choice', 'change')} toTower={(id) => open('at', id)} />
+    : first === 'tower' && second !== undefined
     ? third === 'ask' ? <RunView session={session} run={{ kind: 'tower', at: second }} go={go} /> : <TowerPageView session={session} tower={second} go={go} />
     : first === 'arena' && second !== undefined ? <RunView session={session} run={{ kind: 'arena', at: second }} go={go} />
     : first === 'repeat' ? <RunView session={session} run={{ kind: 'repeat', at: third ?? null, of: second === 'tower' ? 'tower' : 'region' }} go={go} />

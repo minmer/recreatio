@@ -10,11 +10,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
 import { originOf } from '../library/libraryCite';
-import { kindOf, str } from '../library/libraryKinds';
+import { calledIn, kindOf, str } from '../library/libraryKinds';
 import { RefPicker } from '../library/LibraryPick';
 import { entryLine } from '../library/refLabels';
 import type { Entry, LibraryStore } from '../library/libraryStore';
 import { BasePicker } from '../library/BasePicker';
+import { PassagePick } from '../library/pick/PickButton';
+import { useTrial } from '../core/trials';
 
 /** Das Schreibfeld — mit Knöpfen, die an der Schreibmarke einfügen. */
 export function WritingArea({ store, value, readOnly, placeholder, onChange, min = 320 }: {
@@ -28,7 +30,9 @@ export function WritingArea({ store, value, readOnly, placeholder, onChange, min
 }) {
   const t = useT();
   const area = useRef<HTMLTextAreaElement | null>(null);
-  const [picker, setPicker] = useState<'cite' | 'embed' | 'base' | null>(null);
+  /* a field nobody has been in yet has its mark before the first word; what is put in then belongs at the end */
+  const been = useRef(false);
+  const [picker, setPicker] = useState<'cite' | 'embed' | 'base' | 'passage' | null>(null), onePicker = useTrial('sources');
 
   /* Das Feld wächst mit dem Text. */
   useEffect(() => {
@@ -40,8 +44,8 @@ export function WritingArea({ store, value, readOnly, placeholder, onChange, min
 
   const edit = (make: (before: string, chosen: string, after: string) => { text: string; caret: [number, number] }) => {
     const el = area.current;
-    const from = el?.selectionStart ?? value.length;
-    const to = el?.selectionEnd ?? value.length;
+    const from = been.current ? el?.selectionStart ?? value.length : value.length;
+    const to = been.current ? el?.selectionEnd ?? value.length : value.length;
     const done = make(value.slice(0, from), value.slice(from, to), value.slice(to));
     onChange(done.text);
     window.requestAnimationFrame(() => {
@@ -57,8 +61,8 @@ export function WritingArea({ store, value, readOnly, placeholder, onChange, min
     const text = `${b.slice(0, start)}${prefix}${b.slice(start)}${s}${a}`;
     return { text, caret: [b.length + prefix.length, b.length + prefix.length + s.length] };
   });
-  const insert = (text: string, block = false) => edit((b, _s, a) => {
-    const lead = block && b !== '' && !b.endsWith('\n\n') ? (b.endsWith('\n') ? '\n' : '\n\n') : '';
+  const insert = (text: string, block = false, apart = false) => edit((b, _s, a) => {
+    const lead = apart && !block && /\S$/.test(b) ? ' ' : block && b !== '' && !b.endsWith('\n\n') ? (b.endsWith('\n') ? '\n' : '\n\n') : '';
     const tail = block && !a.startsWith('\n') ? '\n\n' : '';
     const out = `${b}${lead}${text}${tail}${a}`;
     const caret = b.length + lead.length + text.length + tail.length;
@@ -80,8 +84,10 @@ export function WritingArea({ store, value, readOnly, placeholder, onChange, min
           <button type="button" title={t('scriptorium.tools.blockquote')} onClick={() => line('> ')}>„ ”</button>
           <button type="button" title={t('scriptorium.tools.list')} onClick={() => line('- ')}>{t('scriptorium.tools.listButton')}</button>
           <button type="button" title={t('scriptorium.tools.footnoteTitle')} onClick={() => edit((b, s, a) => ({ text: `${b}^[${s}]${a}`, caret: [b.length + 2, b.length + 2 + s.length] }))}>{t('scriptorium.tools.footnote')}</button>
+          {/* 2026-12-31 — one way to a passage of anything that has words, while the new sources are tried out. */}
+          {onePicker ? <button type="button" className={picker === 'passage' ? 'is-on' : ''} data-pick-open="" onClick={() => setPicker(picker === 'passage' ? null : 'passage')}>{t('passagePick.button')}</button> : <>
           <button type="button" className={picker === 'cite' ? 'is-on' : ''} onClick={() => setPicker(picker === 'cite' ? null : 'cite')}>{t('scriptorium.plan.source')}</button>
-          <button type="button" className={picker === 'embed' ? 'is-on' : ''} onClick={() => setPicker(picker === 'embed' ? null : 'embed')}>{t('scriptorium.plan.quote')}</button>
+          <button type="button" className={picker === 'embed' ? 'is-on' : ''} onClick={() => setPicker(picker === 'embed' ? null : 'embed')}>{t('scriptorium.plan.quote')}</button></>}
           {/* 2026-10-22 (Schritt 11) — ein Słowo eines Słownik verlinken, einen Widok einbetten. */}
           <button type="button" className={picker === 'base' ? 'is-on' : ''} onClick={() => setPicker(picker === 'base' ? null : 'base')}>{t('scriptorium.plan.fromBase')}</button>
         </div>
@@ -93,7 +99,16 @@ export function WritingArea({ store, value, readOnly, placeholder, onChange, min
           onEmbed={(id) => { insert(`![@${id}]`, true); setPicker(null); }}
         />
       )}
-      {picker !== null && picker !== 'base' && (
+      {picker === 'passage' && (
+        <PassagePick store={store} marked={selection().trim()} onClose={() => setPicker(null)} {...(selection().trim().length > 10 ? { onKeep: () => setPicker('embed') } : {})}
+          onMarkup={(text, block) => {
+            /* marked words stay as they are; the place goes behind them */
+            if (selection().trim() !== '') edit((b, s, a) => { const said = s.trimEnd(), out = `${b}${said} ${text}`; return { text: `${out}${s.slice(said.length)}${a}`, caret: [out.length, out.length] }; });
+            else insert(text, block, true);
+            setPicker(null);
+          }} />
+      )}
+      {picker !== null && picker !== 'base' && picker !== 'passage' && (
         <CitePicker
           store={store}
           mode={picker}
@@ -109,6 +124,7 @@ export function WritingArea({ store, value, readOnly, placeholder, onChange, min
       )}
       <textarea
         ref={area}
+        onFocus={() => { been.current = true; }}
         className="lib-textarea"
         value={value}
         placeholder={placeholder}
@@ -144,7 +160,7 @@ export function CitePicker({ store, mode, selection, onClose, onCite, onEmbed }:
   const [failed, setFailed] = useState<string | null>(null);
   const kinds = mode === 'cite' ? ['work', 'quote', 'text'] : ['quote'];
   /* 2026-10-22 — getippt wird der Schlüssel, wo er von hier aus genau diesen Eintrag findet; sonst die Kennung (gespeichert wird ohnehin die Kennung). */
-  const tokenOf = (entry: Entry): string => (entry.key !== undefined && store.byKey(entry.key)?.id === entry.id ? entry.key : entry.id);
+  const tokenOf = (entry: Entry): string => calledIn(entry, store);
 
   const found = useMemo(() => (query.trim() === ''
     ? store.all().filter((e) => kinds.includes(e.kind)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))

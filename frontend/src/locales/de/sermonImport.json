@@ -4,7 +4,7 @@
   "whereLink": "Verbindung {link}",
   "whereWay": "Weg „{way}“",
   "whereNote": "Notiz {note}",
-  "whereCoverage": "Abdeckung des Wygłoszenie {date}",
+  "whereCoverage": "Abdeckung des Vortrags {date}",
   "twoGroups": "„{title}“: Punkt {point} steht in zwei Gruppen der Tafel — ein Punkt gehört zu einer Gruppe.",
   "linkKind": "„{title}“: unbekannte Art der Verbindung „{kind}“ — erlaubt: {list}.",
   "noteKind": "„{title}“: unbekannte Art der Notiz „{kind}“ — erlaubt: {list}.",

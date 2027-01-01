@@ -14,12 +14,12 @@ export type ImportId = string;
 export const BY_FORMAT: Readonly<Record<string, ImportId>> = {
   'recreatio.cogita.course': 'knowledge-base', 'recreatio.cogita.schema': 'knowledge-base', 'recreatio.cogita.entities': 'knowledge-base', 'recreatio.cogita.flow': 'knowledge-base',
   'recreatio/learn-progress': 'learn-progress', 'recreatio/page': 'page', 'recreatio/part': 'page', 'recreatio/module': 'page', 'recreatio/area': 'area',
-  'recreatio/community': 'community', 'recreatio/addresses': 'addresses', 'recreatio/library': 'library', 'recreatio/source-text': 'source-text', 'recreatio/quotes': 'quotes',
+  'recreatio/community': 'community', 'recreatio/addresses': 'addresses', 'recreatio/library': 'library', 'recreatio/source-text': 'source-text', 'recreatio/quotes': 'quotes', 'recreatio/rights': 'rights',
   'recreatio/liturgy': 'liturgy', 'recreatio.liturgy': 'liturgy', 'recreatio/scriptorium': 'scriptorium', 'recreatio/work-template': 'work-template',
   'recreatio/calendar': 'calendar', 'recreatio/scheme': 'calendar-scheme', 'recreatio/plan': 'calendar-plan', 'recreatio/tasks': 'tasks', 'recreatio/masses': 'masses',
   'recreatio/bookings': 'bookings', 'recreatio/registry': 'registry', 'recreatio/entries': 'form-entries', 'recreatio/contacts': 'contacts', 'recreatio/roles': 'roles',
   'recreatio/chat': 'chat', 'recreatio/lamps': 'lamps', 'recreatio/persons': 'persons', 'recreatio/workspace-view': 'workspace-view', 'recreatio/collection-set': 'collection-set',
-  'recreatio/orbis-world': 'orbis-world', 'recreatio/orbis-region': 'orbis-region', 'recreatio/orbis-tower': 'orbis-tower',
+  'recreatio/orbis-world': 'orbis-world', 'recreatio/orbis-region': 'orbis-region', 'recreatio/orbis-tower': 'orbis-tower', 'recreatio/orbis-filter': 'orbis-filter',
   /* No check in the registry: a recording session of the Cantorium. */
   'recreatio.cantorium.session': 'cantorium'
 };

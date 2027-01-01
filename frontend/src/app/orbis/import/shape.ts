@@ -7,14 +7,15 @@ import { isObject } from '../../core/jsonKit';
 import { QUESTION_TYPES } from '../../cogita/questionTypes';
 import { FIRST_MAX, FIRST_MIN, GROWTH_MAX, GROWTH_MIN, UNIT_MS } from '../../cogita/spacing';
 import type { Words } from '../content/content';
+import { CLASS_MAX } from '../core/filters';
 import { isLangMap } from '../questions/card';
 import type { ErrorCode, Finding, WarningCode } from './findings';
 import { keyed } from './findings';
-import { ASK_ELSEWHERE, ASK_SHARED, COMPUTED, DOCUMENT, NAME, OWN_OR_BASE, type DocKind, type FieldSpec, type NodeSpec, type Sort } from './formats';
+import { ASK_ELSEWHERE, ASK_SHARED, COMPUTED, DOCUMENT, NAME, OWN_OR_BASE, type DocKind, type FieldSpec, type NodeSpec, type Sort, type THINGS } from './formats';
 
 interface At { readonly at: string }
 interface Named extends At { readonly name: string; readonly was?: string }
-export interface DocSlide extends Named { readonly text?: Words; readonly drawing?: unknown; readonly image?: { readonly alt?: Words } | null }
+export interface DocSlide extends Named { readonly text?: Words; readonly drawing?: unknown; readonly image?: { readonly alt?: Words } | null; readonly groups?: readonly string[] }
 export interface DocEntrance extends Named { readonly title?: Words | null; readonly needs?: readonly string[]; readonly slides?: readonly DocSlide[] }
 export interface DocGroup extends Named { readonly title?: Words }
 export interface DocMistake extends At { readonly answer: unknown; readonly loses: Readonly<Record<string, number>> }
@@ -34,11 +35,19 @@ export interface DocShelf extends Named { readonly part: 'lexicon' | 'bibliothec
 export interface DocSpacing extends At { readonly first: number; readonly growth: number; readonly locked?: boolean }
 export interface DocWorld extends At { readonly title?: Words; readonly language?: string; readonly audience?: string; readonly viewpoint?: string; readonly spacing?: DocSpacing | null; readonly shelves?: readonly DocShelf[] }
 
+export type Listed = (typeof THINGS)[number];
+export type DocThings = At & { readonly [K in Listed]?: readonly string[] };
+export interface DocTitled extends At { readonly name: string; readonly title?: Words }
+export interface DocFilter extends Named, DocThings {
+  readonly title?: Words; readonly for?: Words; readonly curriculum?: DocTitled | null; readonly subject?: DocTitled; readonly class?: number; readonly since?: number | null; readonly except?: DocThings; readonly remove?: DocThings;
+}
+
 interface Head extends At { readonly collection?: string; readonly state?: number }
 export interface WorldDoc extends Head { readonly kind: 'world'; readonly world?: DocWorld; readonly regions?: readonly DocRegion[]; readonly remove?: At & { readonly regions?: readonly string[]; readonly shelves?: readonly string[] } }
 export interface RegionDoc extends Head { readonly kind: 'region'; readonly region?: DocRegion; readonly towers?: readonly DocTower[]; readonly remove?: At & { readonly towers?: readonly string[] } }
 export interface TowerDoc extends Head { readonly kind: 'tower'; readonly region?: string; readonly tower?: DocTower }
-export type Doc = WorldDoc | RegionDoc | TowerDoc;
+export interface FilterDoc extends Head { readonly kind: 'filter'; readonly filters?: readonly DocFilter[]; readonly remove?: At & { readonly filters?: readonly string[] } }
+export type Doc = WorldDoc | RegionDoc | TowerDoc | FilterDoc;
 
 export interface Say {
   readonly error: (path: string, code: ErrorCode, values?: Finding['values']) => void;
@@ -80,6 +89,8 @@ function value(sort: Sort, v: unknown, path: string, key: string, say: Say): unk
     case 'count': return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : wrong(sort);
     case 'interval': return within(v, FIRST_MIN / MINUTE, FIRST_MAX / MINUTE) ? v : wrong(sort);
     case 'growth': return within(v, GROWTH_MIN, GROWTH_MAX) ? v : wrong(sort);
+    case 'class': return within(v, 0, CLASS_MAX) && Number.isInteger(v) ? v : wrong(sort);
+    case 'year': return within(v, 1900, 2999) && Number.isInteger(v) ? v : wrong(sort);
     case 'yesNo': return typeof v === 'boolean' ? v : wrong(sort);
     case 'part': return v === 'lexicon' || v === 'bibliotheca' ? v : wrong(sort);
     case 'refs': case 'names': return Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.map((x: string) => x.trim()) : wrong(sort);
@@ -136,7 +147,13 @@ function read(spec: NodeSpec, v: Record<string, unknown>, path: string, say: Say
 function fieldValue(field: FieldSpec, v: unknown, path: string, key: string, say: Say): unknown {
   const { sort } = field;
   if (typeof sort === 'string') return value(sort, v, path, key, say);
-  if (field.list !== true) return isObject(v) ? read(sort, v, path, say) : (say.error(path, 'wrongType', { field: key, want: 'object' }), undefined);
+  if (field.list !== true) {
+    const raw = field.short === true && typeof v === 'string' ? { name: v } : v;
+    if (!isObject(raw)) { say.error(path, 'wrongType', { field: key, want: 'object' }); return undefined; }
+    const one = read(sort, raw, path, say);
+    /* What cannot be named says nothing; that it is missing is said already. */
+    return field.short === true && one.name === undefined ? undefined : one;
+  }
   if (!Array.isArray(v)) { say.error(path, 'wrongType', { field: key, want: 'list' }); return undefined; }
   const names = new Map<string, number>();
   return v.flatMap((raw: unknown, i) => {
@@ -154,5 +171,7 @@ function fieldValue(field: FieldSpec, v: unknown, path: string, key: string, say
 }
 
 export function readDocument(kind: DocKind, v: Record<string, unknown>, say: Say): Doc {
+  /* Without a list and with nothing to remove it would be taken in without a word, and nothing would come of it. */
+  if (kind === 'filter' && v.filters == null && !(isObject(v.remove) && v.remove.filters != null)) say.error('filters', 'missing', { field: 'filters' });
   return { ...read(DOCUMENT[kind], v, '', say), kind } as unknown as Doc;
 }

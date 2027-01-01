@@ -25,6 +25,14 @@ Built: visits in public worlds, learning for good with a personal link or a plac
 Before deploying: 1. run `backend/Api/Sql/diagnostics/orbis-open.sql` on the server (it only reads) and look at its three lists; 2. the service; 3. then the website.
 Shown in the real app against a local database: `scripts/orbis-open-look.mjs`.
 
+## Filters: choosing what concerns me (2026-12-31, branch `work/orbis-filters`, not deployed)
+
+Built: the format `recreatio/orbis-filter` with export, preview, check and guide; the choice of a learner on all their devices; the screens. Choosing stands behind the switch `orbis-filters` on the account page, which only the operator sees; without it a world with filters behaves as before. Decisions D95 to D106, design [FILTERS-DESIGN.md](FILTERS-DESIGN.md). No migration.
+
+Before deploying: the service first (it lists and checks the new format), then the website. An older website learns in a world with filters as before; it cannot save as an author there until it is reloaded.
+
+Not built yet: a screen for filters a learner makes for themselves (reading and writing them is ready in `import/ownFilter.ts`), and the recommendation of a class (FILTERS-DESIGN, 5j). A filter does not yet point at the document of its curriculum in the Bibliotheca. `get_orbis` of the assistants' connection does not show filters.
+
 ## Where things stand
 
 All nine stages of the order are done; the summary for the owner is [REPORT.md](REPORT.md) (German). Design: [ARCHITECTURE.md](ARCHITECTURE.md), reasons: [DECISIONS.md](DECISIONS.md), review log: [REVIEW-LOG.md](REVIEW-LOG.md), what had to keep working: [INVENTORY.md](INVENTORY.md).

@@ -890,6 +890,16 @@ internal sealed class ProfileSweep(Db db, ILogger<ProfileSweep> log) : Backgroun
             {
                 log.LogWarning(e, "Sweep of the groups in groups failed.");
             }
+            /* 0171: accounts that were taken away from a place and did not come back in time. */
+            try
+            {
+                await using var connection = await db.OpenAsync(stoppingToken);
+                await Seat.BackOverAsync(connection, stoppingToken);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                log.LogWarning(e, "Sweep of the accounts taken away from a place failed.");
+            }
             try { await Task.Delay(TimeSpan.FromHours(1), stoppingToken); } catch (OperationCanceledException) { return; }
         }
     }

@@ -7,7 +7,9 @@
 import { contrast, luminance, mix, oklch, rgbCss, type Rgb } from '../../../cogita/worldmap/wmColors';
 import type { MapPalette } from '../../../cogita/worldmap/wmDaylight';
 import type { TowerId } from '../../core/types';
+import type { PartView } from '../../run/chosen';
 import type { TowerLook } from '../../run/session';
+import { before, behind, greyFill, waiting, type Marked } from './choiceSigns';
 import type { Cam, Size } from './camera';
 import { LAND_LEAST, LAND_MOST } from './palette';
 import { careWidth, FONT, type Care, type Font, type Frame } from './frame';
@@ -48,6 +50,8 @@ export interface MapColours {
   readonly bodies: readonly Rgb[];
   readonly landRgb: (region: MapRegion) => Rgb;
   readonly land: (region: MapRegion) => string;
+  /** Land without a region of its own: behind a sign beside words. */
+  readonly ground: string;
   readonly dark: boolean;
 }
 
@@ -83,7 +87,7 @@ export function coloursOf(p: MapPalette): MapColours {
     star: rgbCss(body.star), due: rgbCss(oklch(0.76, 0.15, 68)), warn: rgbCss(oklch(dark ? 0.66 : 0.58, 0.19, 27)), onSign: dark ? '#14110c' : '#ffffff',
     rim: rgbCss(white), onBody: rgbCss(white), dueBody: rgbCss(body.due), warnBody: rgbCss(body.warn), begin: rgbCss(dark ? [255, 222, 130] : [255, 196, 40]),
     bodies: Object.values(body), landRgb,
-    land: (region) => rgbCss(landRgb(region))
+    land: (region) => rgbCss(landRgb(region)), ground: rgbCss(p.land)
   };
 }
 
@@ -267,6 +271,8 @@ export interface Drawing {
   readonly marks: Marks;
   readonly dpr: number;
   readonly short: (n: number) => string;
+  /** Only a part of the world is chosen. */
+  readonly part?: PartView | null;
 }
 
 /** A line from a prerequisite to what builds on it, gently bent, with a head at the upper end. */
@@ -290,7 +296,7 @@ function link(ctx: CanvasRenderingContext2D, from: [number, number], to: [number
 }
 
 export function drawMap(ctx: CanvasRenderingContext2D, d: Drawing): void {
-  const { index, frame, cam, size, colours: c, dpr, marks } = d;
+  const { index, frame, cam, size, colours: c, dpr, marks, part = null } = d;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sea = ctx.createLinearGradient(0, 0, 0, size.h);
   sea.addColorStop(0, c.sky); sea.addColorStop(1, c.water);
@@ -301,13 +307,14 @@ export function drawMap(ctx: CanvasRenderingContext2D, d: Drawing): void {
   world();
   const chosen = marks.selected?.kind === 'region' ? marks.selected.id : null;
   const focused = marks.focus?.kind === 'region' ? marks.focus.id : null;
-  const under = (region: MapRegion, wider: number, colour: string): void => { ctx.fillStyle = colour; ctx.fill(outlineOf(region, cam.s, wider)); };
+  const under = (region: MapRegion, wider: number, colour: string | CanvasPattern): void => { ctx.fillStyle = colour; ctx.fill(outlineOf(region, cam.s, wider)); };
+  const grey = part !== null && frame.lands.some((r) => part.empty(r.id)) ? greyFill(ctx, c.dark, dpr, dpr * cam.s) : null;
   /* The water near every coast first, so that no continent's shallows lie on another's land. */
   for (const region of frame.lands) if (region.depth === 0) under(region, 8, c.shallow);
   for (const region of frame.lands) {
     if (region.depth === 0) under(region, 3, c.coast); else under(region, 1.5, c.border);
     if (region.id === chosen) under(region, 3, c.accent);
-    under(region, 0, c.land(region));
+    under(region, 0, grey !== null && part!.empty(region.id) ? grey : c.land(region));
     if (region.id === focused && region.id !== chosen) {
       ctx.strokeStyle = c.accent; ctx.lineWidth = 3 * px; ctx.setLineDash([9 * px, 6 * px]);
       ctx.stroke(outlineOf(region, cam.s, 2)); ctx.setLineDash([]);
@@ -318,10 +325,13 @@ export function drawMap(ctx: CanvasRenderingContext2D, d: Drawing): void {
   const on = (id: TowerId): [number, number] => frame.on(index.at.get(id)!);
   const radius = frame.radius;
 
-  const tiles = frame.towers.map((i) => {
+  const all = frame.towers.map((i) => {
     const [x, y] = frame.on(i);
-    return { x, y, look: d.look(index.ids[i]!) };
+    return { x, y, look: d.look(index.ids[i]!), mark: part?.mark(index.ids[i]!) ?? null };
   });
+  const signed = part === null ? [] : all.filter((t): t is typeof t & Marked => t.mark !== null), later = signed.filter((t) => t.mark.waits);
+  const tiles = later.length === 0 ? all : all.filter((t) => t.mark?.waits !== true);
+  if (signed.length > 0) behind(ctx, signed, radius, c);
   for (const at of frame.begin) {
     const [x, y] = on(at);
     for (const [colour, width] of [[c.rim, 6], [c.begin, 3.5]] as const) {
@@ -330,6 +340,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, d: Drawing): void {
   }
   if (frame.tier === 'dots') dots(ctx, tiles, radius, c);
   else for (const t of tiles) tower(ctx, t.x, t.y, radius, t.look, c);
+  waiting(ctx, later, radius, c);
+  before(ctx, signed, radius, c);
 
   const picked = marks.selected?.kind === 'tower' && index.at.has(marks.selected.id) ? marks.selected.id : null;
   if (picked !== null) {
@@ -338,7 +350,12 @@ export function drawMap(ctx: CanvasRenderingContext2D, d: Drawing): void {
     for (const id of marks.others) link(ctx, on(id), me, r, c.soft, [3, 6], c);
     for (const id of marks.needs) link(ctx, on(id), me, r, c.accent, [], c);
     for (const id of marks.above) link(ctx, me, on(id), r, c.above, [10, 5], c);
-    for (const id of [...marks.others, ...marks.needs, ...marks.above, picked]) { const [x, y] = on(id); tower(ctx, x, y, r, d.look(id), c); }
+    for (const id of [...marks.others, ...marks.needs, ...marks.above, picked]) {
+      const [x, y] = on(id), mark = part?.mark(id) ?? null;
+      if (mark !== null) behind(ctx, [{ x, y, mark }], r, c);
+      if (mark?.waits === true) waiting(ctx, [{ x, y, mark }], r, c); else tower(ctx, x, y, r, d.look(id), c);
+      if (mark !== null) before(ctx, [{ x, y, mark }], r, c);
+    }
     ctx.beginPath(); ctx.arc(me[0], me[1], r * 1.7, 0, Math.PI * 2);
     ctx.strokeStyle = c.accent; ctx.lineWidth = 3; ctx.stroke();
   }
@@ -363,7 +380,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, d: Drawing): void {
     const font: Font = region.depth === 0 && !l.quiet ? 'continent' : l.quiet ? 'count' : 'region';
     let y = l.y + FONT[font].size * 0.68;
     ctx.textAlign = 'center'; ctx.font = fontOf(font);
-    halo(ctx, l.title, l.x, y, l.quiet ? c.soft : c.ink, c);
+    halo(ctx, l.title, l.x, y, l.quiet || part?.empty(l.id) === true ? c.soft : c.ink, c);
     y += FONT[font].size * 0.68;
     ctx.font = fontOf('question');
     for (const line of l.question) { halo(ctx, line, l.x, y + FONT.question.size * 0.66, c.soft, c); y += FONT.question.size * 1.3; }

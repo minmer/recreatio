@@ -63,11 +63,11 @@ public static partial class Library
 
     /// <summary>Die Bibliothek, wenn dieser Rufer (Konto oder Links) dort lesen darf — sonst schon die Antwort.</summary>
     private static async Task<(Guid AreaId, int CurrentEpoch)?> ReadableAsync(
-        HttpContext ctx, SqlConnection connection, Caller caller, Guid id)
+        HttpContext ctx, SqlConnection connection, Caller caller, Guid id, bool byId = false)
     {
         /* 2026-12-25 (0151) — a collection notes only for its owner's account, never through a link. */
         var library = await LibraryAsync(connection, id, ctx.RequestAborted, caller.AccountId);
-        if (library is null || !await CallerReadsAsync(connection, caller, id, library.Value.AreaId, ctx.RequestAborted))
+        if (library is null || !await CallerReadsAsync(connection, caller, id, library.Value.AreaId, ctx.RequestAborted, byId))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return null;
@@ -104,11 +104,11 @@ public static partial class Library
     }
 
     private static async Task<(Guid AreaId, int CurrentEpoch)?> SeatLibraryAsync(
-        HttpContext ctx, SqlConnection connection, string token, Guid id)
+        HttpContext ctx, SqlConnection connection, string token, Guid id, bool byId = false)
     {
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         var library = seat is null ? null : await LibraryAsync(connection, id, ctx.RequestAborted);
-        if (seat is null || library is null || !await SeatOpensAsync(connection, seat.Value.Id, id, library.Value.AreaId, ctx.RequestAborted))
+        if (seat is null || library is null || !await SeatOpensAsync(connection, seat.Value.Id, id, library.Value.AreaId, ctx.RequestAborted, byId))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return null;
@@ -124,12 +124,14 @@ public static partial class Library
     private static async Task SeatLibrariesAsync(HttpContext ctx, Db db, string token)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         if (seat is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma."); return; }
 
         /* 2026-12-30 — of the layers of Orbis only the ones this place was made for (Library.OrbisGate.cs). */
         var orbis = await OrbisOfSeatAsync(connection, seat.Value.Id, ctx.RequestAborted);
+        var learns = await OnlyLearnsAsync(connection, seat.Value.Id, ctx.RequestAborted);
         var also = orbis.Elsewhere;
+        var kept = await PlaceGatesAsync(connection, seat.Value.Id, ctx.RequestAborted);
         var layers = new List<(int At, Guid Id, Guid Area)>();
         var rows = new List<object>();
         await using (var cmd = new SqlCommand($"""
@@ -139,7 +141,7 @@ public static partial class Library
                    (SELECT COUNT(*) FROM app.library_entry e WHERE e.library_id = l.id AND e.published_at IS NOT NULL),
                    l.kind
             FROM app.library l
-            WHERE l.kind <> N'notes'
+            WHERE l.kind <> N'notes' {(learns ? $"AND l.kind IN ({LearnedWhole})" : "")}
               AND (EXISTS (SELECT 1 FROM app.access_grant g WHERE g.access_id = @seat AND g.area_id = l.area_id)
                    OR EXISTS (SELECT 1 FROM app.access_role_area r WHERE r.access_id = @seat AND r.area_id = l.area_id)
                    {(also.Count == 0 ? "" : $"OR (l.kind = N'{OrbisKind}' AND l.id IN ({Names(also, "o")}))")})
@@ -152,6 +154,8 @@ public static partial class Library
             while (await reader.ReadAsync(ctx.RequestAborted))
             {
                 if (reader.GetString(8) == OrbisKind) layers.Add((rows.Count, reader.GetGuid(0), reader.GetGuid(1)));
+                /* 0172 — a library that keeps rights counts what a place gets of it. */
+                (int Entries, DateTimeOffset? Updated)? seen = kept.TryGetValue(reader.GetGuid(0), out var found) ? found : null;
                 rows.Add(new
                 {
                     libraryId = Ids.ToText(reader.GetGuid(0)),
@@ -159,8 +163,8 @@ public static partial class Library
                     epoch = reader.GetInt32(2),
                     nameSealed = Base64Url.Encode((byte[])reader[3]),
                     createdAt = reader.GetDateTimeOffset(4),
-                    updatedAt = reader.GetDateTimeOffset(5),
-                    entries = reader.GetInt32(6),
+                    updatedAt = seen?.Updated ?? reader.GetDateTimeOffset(5),
+                    entries = seen?.Entries ?? reader.GetInt32(6),
                     published = reader.GetInt32(7),
                     kind = reader.GetString(8),
                     beneath = reader.GetString(8) == OrbisKind && orbis.OnlyBeneath(reader.GetGuid(0)),
@@ -182,15 +186,19 @@ public static partial class Library
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         /* 2026-12-30 — also a world for everybody that a class of this place attached: it was made for it (Library.OrbisGate.cs). */
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         var library = seat is null ? null : await LibraryAsync(connection, id, ctx.RequestAborted);
-        if (seat is null || library is null || !(await KindOfLibraryAsync(connection, id, ctx.RequestAborted) == OrbisKind
+        var kind = library is null ? null : await KindOfLibraryAsync(connection, id, ctx.RequestAborted);
+        if (seat is null || library is null || !(kind == OrbisKind
                 ? await (await OrbisOfSeatAsync(connection, seat.Value.Id, ctx.RequestAborted)).MadeForAsync(connection, id, library.Value.AreaId, ctx.RequestAborted)
-                : await SeatReadsAsync(connection, seat.Value.Id, library.Value.AreaId, ctx.RequestAborted)))
+                : await SeatOpensAsync(connection, seat.Value.Id, id, library.Value.AreaId, ctx.RequestAborted, byId: true)))
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej biblioteki nie ma.");
             return;
         }
+        /* 0171 — a place only for learning gets of this source what it names by id, not the list (Library.Learning.cs). */
+        var cited = !LearnsFrom(kind, byId: false) && await OnlyLearnsAsync(connection, seat.Value.Id, ctx.RequestAborted);
+        (int Entries, DateTimeOffset? Updated)? seen = await GateAsync(connection, id, Reach.Class, ctx.RequestAborted) is { } gate ? await SeenAsync(connection, gate, id, ctx.RequestAborted) : null;
         await using var cmd = new SqlCommand("""
             SELECT l.area_id, l.epoch, l.name_sealed, l.created_at,
                    COALESCE((SELECT MAX(e.updated_at) FROM app.library_entry e WHERE e.library_id = l.id), l.updated_at),
@@ -209,10 +217,11 @@ public static partial class Library
             epoch = reader.GetInt32(1),
             nameSealed = Base64Url.Encode((byte[])reader[2]),
             createdAt = reader.GetDateTimeOffset(3),
-            updatedAt = reader.GetDateTimeOffset(4),
-            entries = reader.GetInt32(5),
+            updatedAt = seen?.Updated ?? reader.GetDateTimeOffset(4),
+            entries = seen?.Entries ?? reader.GetInt32(5),
             published = reader.GetInt32(6),
             kind = reader.GetString(7),
+            cited,
             writes = false
         }, ctx.RequestAborted);
     }
@@ -226,8 +235,8 @@ public static partial class Library
         if (kinds is not null && ofKinds is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxKinds} rodzajów."); return; }
         if (!SinceOf(since, out var from) || !PageOf(paged, after, out var page)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny stan."); return; }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        if (await SeatLibraryAsync(ctx, connection, token, id) is null) return;
-        await WriteEntriesAsync(ctx, connection, id, from, light == "1", only, ofKinds, page);
+        if (await SeatLibraryAsync(ctx, connection, token, id, byId: only is not null) is null) return;
+        await WriteEntriesAsync(ctx, connection, id, from, light == "1", only, ofKinds, page, await GateAsync(connection, id, Reach.Class, ctx.RequestAborted));
     }
 
     /// <summary>2026-12-10 — viele Einträge ganz für einen Platz (<see cref="PickAsync"/>): eine Welt in Teilen.</summary>
@@ -236,8 +245,8 @@ public static partial class Library
         var only = ReadPick(body);
         if (only is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxPick} identyfikatorów."); return; }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        if (await SeatLibraryAsync(ctx, connection, token, id) is null) return;
-        await WriteEntriesAsync(ctx, connection, id, null, false, only);
+        if (await SeatLibraryAsync(ctx, connection, token, id, byId: true) is null) return;
+        await WriteEntriesAsync(ctx, connection, id, null, false, only, gate: await GateAsync(connection, id, Reach.Class, ctx.RequestAborted));
     }
 
     /* -- Fassungen ---------------------------------------------------------------------------- */
@@ -269,7 +278,7 @@ public static partial class Library
     private static async Task VersionsAsync(HttpContext ctx, Db db, Guid id, Guid entryId)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         var library = await ReadableAsync(ctx, connection, caller, id);
         if (library is null) return;
@@ -280,16 +289,20 @@ public static partial class Library
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiego wpisu nie ma.");
             return;
         }
+        /* 0172 — a right that got narrower holds for the earlier versions as well (Library.Rights.cs). */
+        var gate = await GateAsync(connection, id, caller, library.Value.AreaId, ctx.RequestAborted);
+        if (leftAt is null && !await EntryPassesAsync(connection, gate, entryId, ctx.RequestAborted)) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiego wpisu nie ma."); return; }
 
         var versions = new List<object>();
         await using (var cmd = new SqlCommand(leftAt is null ? $"""
             SELECT TOP ({MaxVersionsListed}) version, kind, epoch, written_at, written_by_account_id, DATALENGTH(sealed)
-            FROM app.library_entry_version WHERE entry_id = @entry ORDER BY version DESC;
+            FROM app.library_entry_version v WHERE entry_id = @entry AND {VersionPasses(gate)} ORDER BY version DESC;
             """ : $"""
             SELECT TOP ({MaxVersionsListed}) version, kind, epoch, written_at, written_by_account_id, DATALENGTH(sealed)
-            FROM app.library_entry_version_left WHERE entry_id = @entry AND from_library_id = @library AND left_at = @left ORDER BY version DESC;
+            FROM app.library_entry_version_left v WHERE entry_id = @entry AND from_library_id = @library AND left_at = @left AND {VersionPasses(gate)} ORDER BY version DESC;
             """, connection))
         {
+            gate?.Bind(cmd);
             cmd.Parameters.AddWithValue("@entry", entryId);
             if (leftAt is not null) { cmd.Parameters.AddWithValue("@library", id); cmd.Parameters.AddWithValue("@left", leftAt.Value); }
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
@@ -309,13 +322,15 @@ public static partial class Library
             }
         }
 
+        /* 0172 — of one that moved away nothing is left for this reader: as if it had never been here. */
+        if (leftAt is not null && gate is { Keeps: true } && versions.Count == 0) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiego wpisu nie ma."); return; }
         await ctx.Response.WriteAsJsonAsync(new { entryId = Ids.ToText(entryId), versions, leftAt });
     }
 
     private static async Task VersionAsync(HttpContext ctx, Db db, Guid id, Guid entryId, int version)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         var library = await ReadableAsync(ctx, connection, caller, id);
         if (library is null) return;
@@ -326,17 +341,20 @@ public static partial class Library
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiego wpisu nie ma.");
             return;
         }
+        var gate = await GateAsync(connection, id, caller, library.Value.AreaId, ctx.RequestAborted);
+        if (leftAt is null && !await EntryPassesAsync(connection, gate, entryId, ctx.RequestAborted)) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiego wpisu nie ma."); return; }
 
         await using var cmd = new SqlCommand(leftAt is null
-            ? "SELECT kind, epoch, sealed, written_at FROM app.library_entry_version WHERE entry_id = @entry AND version = @version;"
-            : "SELECT kind, epoch, sealed, written_at FROM app.library_entry_version_left WHERE entry_id = @entry AND from_library_id = @library AND left_at = @left AND version = @version;", connection);
+            ? $"SELECT kind, epoch, sealed, written_at FROM app.library_entry_version v WHERE entry_id = @entry AND version = @version AND {VersionPasses(gate)};"
+            : $"SELECT kind, epoch, sealed, written_at FROM app.library_entry_version_left v WHERE entry_id = @entry AND from_library_id = @library AND left_at = @left AND version = @version AND {VersionPasses(gate)};", connection);
+        gate?.Bind(cmd);
         cmd.Parameters.AddWithValue("@entry", entryId);
         cmd.Parameters.AddWithValue("@version", version);
         if (leftAt is not null) { cmd.Parameters.AddWithValue("@library", id); cmd.Parameters.AddWithValue("@left", leftAt.Value); }
         await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
         if (!await reader.ReadAsync(ctx.RequestAborted))
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiej wersji nie ma.");
+            await Fail(ctx, StatusCodes.Status404NotFound, leftAt is not null && gate is { Keeps: true } ? "Takiego wpisu nie ma." : "Takiej wersji nie ma.");
             return;
         }
 
@@ -387,17 +405,19 @@ public static partial class Library
     private static async Task FilesAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
-        if (await ReadableAsync(ctx, connection, caller, id) is null) return;
+        if (await ReadableAsync(ctx, connection, caller, id) is not { } library) return;
+        var gate = await GateAsync(connection, id, caller, library.AreaId, ctx.RequestAborted);
 
         var files = new List<object>();
         long total = 0;
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = new SqlCommand($"""
             SELECT id, epoch, size, created_at, public_size, public_type, public_at
-            FROM app.library_file WHERE library_id = @library ORDER BY created_at;
+            FROM app.library_file WHERE library_id = @library{(gate is null ? "" : $" AND {gate.PassesFile("library_file.id")}")} ORDER BY created_at;
             """, connection))
         {
+            gate?.Bind(cmd);
             cmd.Parameters.AddWithValue("@library", id);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted))
@@ -447,7 +467,7 @@ public static partial class Library
     /// (die AAD nennt sie). Wer schreiben darf; höchstens 50 MB je Datei, die Quote
     /// der Bibliothek (Library.Quota.cs) und genug Platz auf dem Datenträger.
     /// </summary>
-    private static async Task UploadAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId, int? epoch)
+    private static async Task UploadAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId, int? epoch, int? reach = null)
     {
         AllowBody(ctx);
         var who = await Auth.WhoAsync(ctx, db);
@@ -468,6 +488,8 @@ public static partial class Library
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nie ma takiej epoki grupy.");
             return;
         }
+        (var may, reach) = await FileMayComeAsync(ctx, connection, who.Value.AccountId, id, library.Value.AreaId, reach);
+        if (!may) return;
 
         /* Several files of one library at the same moment: the database may stop one of them (1205). Nothing is read from
          * the request yet, so it simply asks again. */
@@ -495,6 +517,13 @@ public static partial class Library
         try
         {
             await CopyBodyAsync(ctx, path, size);
+            if (!await FileMayStayAsync(connection, tx, id, library.Value.AreaId, reach, ctx.RequestAborted))
+            {
+                await tx.RollbackAsync(ctx.RequestAborted);
+                try { File.Delete(path); } catch (IOException) { }
+                await FailFileAsync(ctx, id, reach, reach is null);
+                return;
+            }
             await using var insert = new SqlCommand("""
                 INSERT INTO app.library_file (id, library_id, epoch, size, created_at) VALUES (@id, @library, @epoch, @size, SYSDATETIMEOFFSET());
                 """, connection, tx);
@@ -503,6 +532,7 @@ public static partial class Library
             insert.Parameters.AddWithValue("@epoch", e);
             insert.Parameters.AddWithValue("@size", (int)size);
             await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await MarkFileAsync(connection, tx, fileId, reach, ctx.RequestAborted);
             await tx.CommitAsync(ctx.RequestAborted);
         }
         catch
@@ -543,29 +573,31 @@ public static partial class Library
         return (reader.GetInt32(0), reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetInt32(2), reader.IsDBNull(3) ? null : reader.GetString(3));
     }
 
-    private static async Task SendSealedAsync(HttpContext ctx, SqlConnection connection, IConfiguration config, Guid id, Guid fileId)
+    private static async Task SendSealedAsync(HttpContext ctx, SqlConnection connection, IConfiguration config, Guid id, Guid fileId, Gate? gate)
     {
         var row = await FileRowAsync(connection, id, fileId, ctx.RequestAborted);
         var path = SealedPath(config, id, fileId);
+        /* 0172 — a file nobody said may go to this reader is not there. */
+        if (row is not null && !await FilePassesAsync(connection, gate, fileId, ctx.RequestAborted)) row = null;
         if (row is null || !File.Exists(path)) { ctx.Response.StatusCode = StatusCodes.Status404NotFound; return; }
         /* 2026-12-11 — mit Range (Library.Media.cs): ein Spieler holt nur die Stücke, die er spielt. */
-        await SendSealedFileAsync(ctx, path, row.Value.Epoch);
+        await SendSealedFileAsync(ctx, path, row.Value.Epoch, askAgain: gate is { Keeps: true });
     }
 
     private static async Task DownloadAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
-        if (await ReadableAsync(ctx, connection, caller, id) is null) return;
-        await SendSealedAsync(ctx, connection, config, id, fileId);
+        if (await ReadableAsync(ctx, connection, caller, id, byId: true) is not { } library) return;
+        await SendSealedAsync(ctx, connection, config, id, fileId, await GateAsync(connection, id, caller, library.AreaId, ctx.RequestAborted));
     }
 
     private static async Task SeatFileAsync(HttpContext ctx, Db db, IConfiguration config, string token, Guid id, Guid fileId)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        if (await SeatLibraryAsync(ctx, connection, token, id) is null) return;
-        await SendSealedAsync(ctx, connection, config, id, fileId);
+        if (await SeatLibraryAsync(ctx, connection, token, id, byId: true) is null) return;
+        await SendSealedAsync(ctx, connection, config, id, fileId, await GateAsync(connection, id, Reach.Class, ctx.RequestAborted));
     }
 
     private static async Task DropFileAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId)

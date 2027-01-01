@@ -18,7 +18,8 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useT } from '../core/i18n';
 
-import { bibliography } from '../library/libraryCite';
+import { references } from '../library/cite/cite';
+import { useCiteHow } from '../library/cite/how';
 import { ids, ownTitle, str, textTypeName, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { viewPath } from '../routes';
 import { parseMarkup } from '../library/libraryMarkup';
@@ -27,6 +28,7 @@ import { blocksKeyOf } from '../library/blocks';
 import { Blocks, countNotes, MarkupLinks, NoteList, Segs, StatementCard } from '../library/markupView';
 import { dateWords, deliveriesOf, mediaFile, timeLink } from './sermon';
 import { DeliveriesSection, MediaPlayer, PlanSection } from './SermonParts';
+import { PlaceOpen } from '../library/fetch/PlaceOpen';
 import { typeLines } from './textTypes';
 import { flatPlan } from './sermons/blocks';
 
@@ -37,7 +39,7 @@ export function TextArticle({ entry, look, prefix = '', heading = 'h2', hrefOf, 
   prefix?: string;
   heading?: 'h1' | 'h2' | 'h3';
   /** Wohin ein Link auf einen eigenen Eintrag führt (im Arbeitsbereich: sein Editor). Ohne: was die Umgebung sagt (`MarkupLinks`). */
-  hrefOf?: (e: LibEntry) => string | undefined;
+  hrefOf?: (e: LibEntry, locator?: string) => string | undefined;
   /** Ohne Bibliografie, Dalsze informacje und Wygłoszenia — für die Vorschau neben dem Schreiben. */
   compact?: boolean;
   /** 2026-10-21 — das Wygłoszenie, das gleich gewählt ist (etwa aus der Adresse). */
@@ -57,11 +59,12 @@ export function TextArticle({ entry, look, prefix = '', heading = 'h2', hrefOf, 
   const further = useMemo(() => parseMarkup(str(d, 'further')), [d]);
   /* 2026-10-23 — neu gerechnet, wenn eine Quelle nachkommt (die Bibliothek eines Textes des Skryptorium lädt auf einer Seite später). */
   const revision = look.revision ?? 0;
+  const how = useCiteHow(entry, look);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const notes = useMemo(() => countNotes([...plan.map((p) => p.blocks), body, ...(compact ? [] : [further])], look), [plan, body, further, look, compact, revision]);
+  const notes = useMemo(() => countNotes([...plan.map((p) => p.blocks), body, ...(compact ? [] : [further])], look, how), [plan, body, further, look, compact, revision, how]);
   const outer = useContext(MarkupLinks);
   const links = useMemo(() => (hrefOf === undefined ? outer : { ...outer, hrefOf }), [outer, hrefOf]);
-  const sources = useMemo(() => bibliography(notes.works, look), [notes, look]);
+  const sources = useMemo(() => references(notes.how.style ?? 'notes', notes.works, look, notes.how), [notes, look]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const deliveries = useMemo(() => (compact ? [] : deliveriesOf(entry, look)), [entry, look, compact, revision]);
   const [chosenId, setChosenId] = useState<string | null>(delivery);
@@ -106,6 +109,7 @@ export function TextArticle({ entry, look, prefix = '', heading = 'h2', hrefOf, 
         {str(d, 'subtitle') !== '' && <p className="lib-subtitle">{str(d, 'subtitle')}</p>}
         {meta.length > 0 && <p className="lib-meta">{meta.join(' · ')}</p>}
         {str(d, 'readings') !== '' && <p className="lib-readings"><span>{t('scriptorium.article.readings')}</span> {str(d, 'readings')}</p>}
+      {str(d, 'readings') !== '' && <PlaceOpen text={str(d, 'readings')} />}
         {/* 2026-10-23 — die eigenen Felder seines Rodzaj tekstu („Tajemnica: Zwiastowanie"); was der Leser nicht lesen kann, fehlt. */}
         {fieldLines.length > 0 && <dl className="lib-type-lines">{fieldLines.map((one) => <div key={one.label}><dt>{one.label}</dt><dd>{one.value}</dd></div>)}</dl>}
         {(str(d, 'audio') !== '' || str(d, 'video') !== '') && (

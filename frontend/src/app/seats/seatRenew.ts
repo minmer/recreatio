@@ -10,15 +10,15 @@
  * alte endet sofort; der Mensch verliert nichts, sein Gerät hat den neuen. Ein anderes Gerät mit dem alten Link braucht
  * danach einen neuen von der Leitung (die Liste „seit 30 Tagen nicht erneuert" nennt ihn ihr).
  *
+ * 2026-12-31 (0171, DECISIONS.md R30) — NUR NOCH BEI EINEM DIENST VOR 0171: danach sagt er nie „fällig". Von selbst endet kein Link mehr; wer seinen
+ * erneuern will, tut es selbst (`LinkCare.tsx`).
+ *
  * <b>Ob es nötig ist, sagt der Dienst</b> (`POST /seat/{token}/renewal`): nur wenn der Schlüssel je unter dem Bereich
  * lag und der Link seitdem nie neu wurde. Ein Dienst von vorher kennt die Frage nicht — dann geschieht nichts.
  */
 
-import { fromBase64Url } from '../core/crypto';
 import { call } from '../core/session';
-import { rotateSeat, seatPath } from './seat';
-import { loadSeatChats, seatIdentity } from './seatChat';
-import { announceSeats, forget, heldSeats, keyTextOf, markReplaced, remember, underOf } from './seatKeep';
+import { identityFirst, takeLink } from './ownLink';
 
 /** Einmal je Tab und Platz — zwei Bauteile desselben Platzes erneuern nicht zweimal. */
 const asked = new Set<string>();
@@ -40,40 +40,11 @@ export async function renewWhenDue(token: string, seatId: string, seatKey: Uint8
   if (!(await renewalDue(token))) return null;
 
   try {
-    const { identity } = await loadSeatChats(token);
-    if (identity !== null) {
-      const older: Uint8Array[] = [];
-      for (const one of heldSeats()) {
-        const text = keyTextOf(one);
-        if (text !== null) { try { older.push(fromBase64Url(text)); } catch { /* unlesbar */ } }
-      }
-      await seatIdentity(token, seatId, seatKey, identity, older);
-    }
+    await identityFirst(token, seatId, seatKey);
+    const next = await takeLink(token, seatId, seatKey, { way: 'rotate', why: 'renewed' });
+    asked.add(next.token);
+    return next.token;
   } catch {
     return null;
   }
-
-  const under = underOf(token);
-  let next: Awaited<ReturnType<typeof rotateSeat>>;
-  try {
-    next = await rotateSeat(token, seatId, seatKey);
-  } catch {
-    return null;
-  }
-
-  remember(next.token, fromBase64Url(next.key), under);
-  forget(token);
-  markReplaced(next.token, 'renewed');
-  asked.add(next.token);
-
-  /*
-   * Steht der alte Token in der Adresse, dann über die Adresse, wie jeder Link (wie nach einer Berichtigung,
-   * `Submission`): sie legt den neuen Schlüssel ab, räumt auf und öffnet dieselbe Seite neu. Sonst lesen die Seiten,
-   * auf denen der Platz gilt, ihre Plätze neu (`SEATS_EVENT`).
-   */
-  if (typeof window !== 'undefined' && window.location.hash.includes(encodeURIComponent(token))) {
-    window.location.hash = seatPath(next, under);
-  }
-  announceSeats();
-  return next.token;
 }

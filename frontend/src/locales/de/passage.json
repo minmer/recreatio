@@ -1,0 +1,109 @@
+{
+  "counted": "von der App gezählt, nicht im Buch gedruckt",
+  "loading": "Die Stelle wird gesucht …",
+  "closed": {
+    "title": "Diese Stelle lässt sich hier nicht öffnen",
+    "says": "Vielleicht ist sie nicht für alle da, oder es gibt sie nicht mehr. Frag die Person, von der du die Adresse hast."
+  },
+  "offline": {
+    "title": "Keine Verbindung",
+    "says": "Prüfe das Internet und versuch es noch einmal."
+  },
+  "again": "Noch einmal versuchen",
+  "where": "Wo es steht",
+  "here": "Der Wortlaut",
+  "wholeVerse": "Die Adresse meint einen Teil des Verses. Hier steht der ganze Vers.",
+  "moved": "Die Stelle steht jetzt woanders im Text. Wir haben sie an ihren Wörtern gefunden.",
+  "changed": "Der Wortlaut in diesem Text wurde geändert. Hier steht, was jetzt dort ist.",
+  "unsure": "Diese Stelle gibt es im Text nicht mehr, und die Wörter kommen mehrmals vor.",
+  "gone": "In diesem Text gibt es weder die Stelle noch die Wörter.",
+  "openText": "Im ganzen Text öffnen",
+  "find": {
+    "title": "Finde es in deiner Ausgabe",
+    "which": "Was hast du in der Hand?",
+    "print": "Ein Buch",
+    "ebook": "Ein E-Book",
+    "audio": "Ein Hörbuch",
+    "begins": "Die Stelle beginnt mit",
+    "ends": "und endet mit",
+    "scene": "Was hier geschieht",
+    "chapter": "Kapitel",
+    "volume": "Teil {n}",
+    "chapterMay": "In deiner Ausgabe können die Kapitel andere Nummern haben. Dann achte auf die Wörter.",
+    "paragraph": "Absatz",
+    "start": "ganz am Anfang des Kapitels",
+    "early": "im ersten Teil des Kapitels",
+    "middle": "ungefähr in der Mitte des Kapitels",
+    "late": "im zweiten Teil des Kapitels",
+    "end": "gegen Ende des Kapitels",
+    "bar": "{percent} % des Kapitels liegen vor der Stelle",
+    "near": "In der Nähe stehen die Wörter",
+    "type": "Gib diese Wörter in die Suche deines E-Books ein",
+    "more": "Diese Wörter kommen im Buch mehrmals vor. Nimm den Treffer im richtigen Kapitel.",
+    "nothing": "Nichts gefunden? Gib nur zwei dieser Wörter ein oder eines der Wörter in der Nähe.",
+    "open": "Schlag das Kapitel in deinem Buch auf. Auf welcher Seite beginnt es, auf welcher endet es?",
+    "first": "Beginnt auf Seite",
+    "last": "Endet auf Seite",
+    "about": "Such ungefähr auf Seite {page}.",
+    "beside": "Wenn es dort nicht steht, schau eine Seite davor und eine danach.",
+    "order": "Die letzte Seite kann nicht vor der ersten liegen.",
+    "found": "Gefunden auf Seite",
+    "keep": "Merken",
+    "kept": "Danke. Die nächsten Stellen in diesem Buch findest du genauer. Das bleibt nur auf diesem Gerät.",
+    "notKept": "Dieser Browser merkt sich nichts.",
+    "outside": "Diese Seite liegt nicht in diesem Kapitel.",
+    "known": "Bekannte Ausgaben",
+    "knownPage": "{name}: Seite {page}",
+    "knownAbout": "{name}: ungefähr Seite {page}",
+    "thisEdition": "Diese Ausgabe: Seite {page}",
+    "untried": "Das haben wir noch nicht mit einem echten Hörbuch ausprobiert.",
+    "openAudio": "Bei welcher Zeit beginnt dieses Kapitel, bei welcher endet es?",
+    "from": "Anfang",
+    "to": "Ende",
+    "aboutTime": "Hör ab ungefähr {time}.",
+    "noPercent": "Wir wissen nicht, wie weit im Kapitel es steht. Such nach den Wörtern."
+  },
+  "confirm": {
+    "title": "Diese Ausgabe für alle bestätigen",
+    "says": "Andere sehen den Namen der Ausgabe und diese Seiten.",
+    "name": "Verlag und Jahr",
+    "do": "Bestätigen",
+    "done": "Bestätigt"
+  },
+  "share": {
+    "open": "Adresse und Fußnote",
+    "title": "Adresse dieser Stelle",
+    "says": "Diese Adresse führt immer zu derselben Stelle. Du kannst sie schicken oder als Code drucken.",
+    "copy": "Adresse kopieren",
+    "print": "Drucken",
+    "narrow": "Nur wer dieses Buch lesen darf, kann sie öffnen. Setz sie nicht auf eine Seite für alle.",
+    "pageLeft": "Die Seite steht nicht in der Adresse, weil sie zu einer anderen Ausgabe gehört.",
+    "footnote": "Fußnote",
+    "copyFootnote": "Fußnote kopieren"
+  },
+  "save": {
+    "open": "Als Stelle speichern, die jeder findet",
+    "says": "Gespeichert werden nur die Zahlen und die wenigen Wörter unten, nie der Text des Buches.",
+    "where": "Wo speichern",
+    "nowhere": "Zuerst braucht es eine Beschreibung dieses Buches in einer Sammlung, in die du schreiben darfst.",
+    "do": "Speichern",
+    "done": "Gespeichert",
+    "see": "Seite dieser Stelle öffnen",
+    "publicMark": " (für alle sichtbar)"
+  },
+  "edit": {
+    "open": "Hinweise ändern"
+  },
+  "text": {
+    "short": "Hier steht nur der Anfang.",
+    "kept": "Die Worte selbst stehen hier nicht, denn es ist nicht bekannt, dass alle sie lesen dürfen. So findest du sie in deinem eigenen Exemplar.",
+    "begins": "Hier steht nur der Anfang des Zitats. Finde es in deiner Ausgabe: Die Stelle steht oben.",
+    "away": "Der Text dieses Buches ist hier nicht offen.",
+    "next": "Schlag die Stelle oben in deinem eigenen Exemplar auf. Hast du das Buch nicht, frag die Person, von der du die Adresse hast."
+  },
+  "visitors": {
+    "free": "Wer diese Adresse ohne Konto öffnet, sieht die Worte nicht: Niemand hat eingetragen, dass sie frei sind. Sind sie es, trag es auf der Seite „Rechte“ ein und schalte dort „Rechte hüten“ ein.",
+    "guard": "Wer diese Adresse ohne Konto öffnet, sieht die Worte noch nicht, obwohl sie als frei eingetragen sind. Dafür muss auf der Seite „Rechte“ noch „Rechte hüten“ eingeschaltet werden.",
+    "rights": "„Rechte“ öffnen"
+  }
+}

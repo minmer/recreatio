@@ -1,0 +1,17 @@
+{
+  "after": "cyt. za: ",
+  "ownTranslation": "przekład własny",
+  "spoken": "słowo wygłoszone",
+  "spokenOn": "wygłoszono {date}",
+  "written": "tekst",
+  "and": " i ",
+  "noYear": "b.r.",
+  "copies": {
+    "print": "książka z drukowanymi stronami",
+    "ebook": "e-book bez stron",
+    "web": "strona internetowa",
+    "recording": "nagranie"
+  },
+  "copyOf": "Egzemplarz:",
+  "copyUnsaid": "nie podano"
+}

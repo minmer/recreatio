@@ -26,7 +26,7 @@ const everything = words.length === 0;
 
 /* Diese messen Zeit und laufen deshalb allein, nach den anderen. */
 const ALONE = new Set(['app-wm-geometry-check.mjs', 'app-way-check.mjs', 'app-wm-map-check.mjs', 'app-wm-spacing-check.mjs', 'app-wm-overlay-check.mjs', 'app-cantorium-check.mjs', 'app-scheme-drawing-check.mjs',
-  'app-orbis-map-check.mjs', 'app-orbis-size-check.mjs', 'app-orbis-core-check.mjs', 'app-orbis-place-check.mjs']);
+  'app-orbis-map-check.mjs', 'app-orbis-size-check.mjs', 'app-orbis-core-check.mjs', 'app-orbis-place-check.mjs', 'app-proposals-check.mjs']);
 
 const names = (await readdir(join(ROOT, 'scripts')))
   .filter((name) => /^app-.*-check\.mjs$/.test(name))

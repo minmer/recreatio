@@ -317,7 +317,8 @@ places.
 Any text may carry **formulas in LaTeX**: `$…$` in a sentence, `$$…$$` on its own line (also mid-paragraph),
 numbered as printed with `\tag{2.4}`; `\$` is a dollar. Pandoc's rule decides what a `$` is (no space inside the
 dollars, no digit after the closing one) plus one for Polish prices: a `$` right after a digit or letter (`10$`,
-`US$`) opens nothing (`core/tex.ts`). Three blocks more: `statement` (`kind` definition, theorem, lemma,
+`US$`) opens nothing (`core/tex.ts`), unless an index follows it directly: `_`, `^` or `{}` (`k$_{promu}$`,
+`krok$^{-3}$`, `ω${}^{5}$`; since 2026-12-31, no stored text had to change). Three blocks more: `statement` (`kind` definition, theorem, lemma,
 proposition, corollary, axiom, conjecture, fact, property, example, remark, exercise, problem, solution, answer,
 proof, notation, algorithm, other; `label` as printed, `title`, content as `text` or nested `blocks`, statements
 inside statements), `figure` (`label`, caption `text`, `alt` — what it shows, by the transcriber) and `code` (kept
@@ -380,6 +381,40 @@ formula are moved there.
 - **Joining libraries** (`library/libraryJoin.ts`, Settings → "Join into another library"): every entry moves with
   its id (`moveTo`; text parts `moveHeavyTo`); sure duplicates (ISBN/ISMN/DOI) merged unless both have a text;
   unsure ones left for the Duplicates tab.
+
+### Pictures of a source text, and what is not right in the texts (2026-12-31, behind the switch `sources`)
+
+Code: `library/figures/` and `library/textCheck/`, loaded only when needed.
+
+- **Kind `figures`**: one entry beside a source text (`text`, `items`, `names`), in the same collection. The imported text is never written to,
+  so nothing is imported again and an older app drops nothing. `items` are the pictures of figures: part, printed number, place, name of the
+  original file, sealed file, a second file (`more`), credit. `names` are pictures inside sentences, by file name: a picture or a formula in its
+  place, one for all places with the same file.
+- **The number of a figure** (`figures.ts`): the printed one, also when it stands in a paragraph of its own beside the figure. A number that only a
+  converter gave names nothing. Numbers may begin again in every part, so a figure is its part and its number.
+- **Matching** (`match.ts`): by file name, then by where the picture stands in the XHTML of an e-book, then by number, else by hand. Whatever fits
+  twice does not fit. A preview, one confirmation; an interrupted run goes on, because what is there already is left out.
+- **Packages** (`open.ts`): epub, ZIP, folder, single files. A book with `META-INF/encryption.xml` is refused. SVG goes through the cleaner.
+- **Who sees them**: whoever reads the collection. A public collection takes a picture only when it keeps rights and the picture has a record of its own that
+  lets everybody have it (`mayHold.ts`, `rights/pictures.ts`; whoever puts it in is asked). Without that the service gives a visitor neither the pictures nor
+  a word that there are any (`Library.Rights.cs`). Packages with pictures and moves into a public collection stay refused. The copy for an AI does not hold them.
+- **In the reader** (`FiguresIn.tsx`): the picture in its place; "Fig. 6.4" in the text opens it. This is reckoned when reading and stored nowhere.
+- **The report** (`#/workspace/library/braki`, `TextReport.tsx`): figures without a picture, formulas that do not draw, references without a target,
+  texts without page numbers; the results are remembered by the version of a part. Other lines join in `others.ts`. The import shows the same list.
+- **Checks**: `app-figures-check`, `app-text-report-check`, `app-source-pictures-check` (browser), `SourcePictureChecks.cs` (who gets the files).
+
+### What could be put in order: a look, nothing more (2026-12-31, behind the switch `sources`)
+
+Code: `library/proposals/`, loaded only at `#/workspace/library/propozycje`, for whoever leads the group of a library. The person starts it by a button.
+
+- **It writes nothing.** What the folder may touch of a collection is the type `ReadStore` (`model.ts`), reading functions only. A collection that is not open yet is
+  opened with `asideStore`: no copy for the assistant, no index of a world. The page stands beside the Library (`LibraryView`), because opening the Library itself starts both.
+  `app-proposals-check` holds the list of every name the folder may import; a new one goes there only after somebody looked that it does not write.
+- **Groups** (`run.ts`, one after the other): the same texts (`same.ts`, over `versions/equal.ts`, `locations.ts`, `libraryDuplicates.ts`), what others read (`exposed.ts`, over
+  `rights/outside.ts`), published sermons, gaps, leftovers of a test, what stays. Similar sentences come last: about four seconds for a thousand quotations beside 7,000 texts.
+- **Ideas are made only about things in collections one leads.** Others appear only as the other side of a pair. Learning worlds are looked at only when they are public, for what they point at.
+- **Yes, no, later** are kept on the device (`marks.ts`, by a sum of ids) and in the file (`file.ts`, `recreatio/proposals`), never in an entry. From a file only these three words come back.
+- Checks: `app-proposals-check`, `app-proposals-page-check` (browser).
 
 ## Reading on pages
 
@@ -980,6 +1015,53 @@ a base, two circles, an addition and files: import, again, broken off, undo, ove
 answers; what a visitor receives). `node scripts/app-circles-desk-check.mjs [folder for pictures]` (the same in the browser:
 desk, page, addition editor, opening an area, set import; 320/360/1280 px, three languages, dark, keyboard).
 
+## Rights: how far a text goes (2026-12-31, 0172)
+
+Behind the trial `sources` while it is looked at. The trial hides screens and protects nothing: what reaches whom is decided by the service.
+
+**One question, one place.** `library/rights/decide.ts` answers "what may this person see of this passage, here?" with a step (whole text; short quotation; fetched on
+this device; link and "Find it in your copy"; description) and the reason. `known.ts` says what is known about a thing: its own record, what older fields say
+(`old.ts`: the licence of an edition, `origin`, `withheld`, `ai`, the singers' agreement) and its source. Where two speak, the stricter counts. Nothing known means
+"to check", and strangers get no whole text. Steps 3 and 4 are slots (`Fetchable`, `Findable`).
+
+**The record.** Kind `rights`, one per thing or part of it (`of`, `item`), with an id computed from both (`rightsId`), so a thing cannot have two in a library. A
+protected introduction in a free novel is a record about that part. A picture goes out only with a record of its own.
+
+**The mark.** The service cannot read a sealed record, so a plain mark goes along in the same save (`app.library_reach`): how far an entry or a file goes (0 whoever
+writes, 1 members, 2 a class, 3 an access link, 4 everybody), until when, and whether the assistant may read it. `app.library_guard` says that a library keeps
+rights. Only then the marks count, in every way out: list, single entry, older versions, files, a place in a class, links, public addresses, the connector. A whole text or file
+without a mark stays with whoever writes. Such a library cannot be opened to everybody, and nothing can be moved out of it, while that would carry a text further
+than its mark. What is held back is answered like something that does not exist. A library without the guard answers as before (`Library.Rights.cs`, `RightsReachChecks.cs`).
+
+- **Earlier versions** of anything that is or was a whole text are for whoever writes there. Records of rights never go below a member, in any library.
+- **A mark belongs to its thing** and goes along when it moves; what leaves a library with the guard takes its reach along. It also belongs to its **words**: a save
+  with other words says it again (`again`), never further than it stood, or the service takes it back. In a public library that is a refusal in plain words.
+- **Who opens.** Further than the members only whoever leads the group. What somebody else marks further stays with the members and waits; the page lists it
+  (`waiting` in `work.ts`). Closing is for whoever writes.
+- **Through a library of one's own and on, or back:** what came out of a library that keeps rights carries no further word than "the members" into a group the person
+  does not lead (`KeptElsewhereAsync`). What is theirs from the start goes where they write, as ever. A move with other words counts as a save: the app says `again`
+  when they are the same.
+- **Switching the guard off** counts everything that would open and names who would read it; in a public group it is refused while anything would. Opening the group
+  counts the same things.
+- **Live.** A yes for showing something live comes from whoever leads the group; an older yes stays. A whole text marked for fewer than people with a link needs such a yes.
+  Shown live, only a record holds something back; an edition without a yes is offered to be opened, as before.
+- **What cannot be stopped:** whoever may read a text can copy it, or save it as a file and put it into a library of their own.
+
+**The page** (`…/library/<id>/prawa`): every source with its state and a proposal from the years of death or from a table (csv, or `recreatio/rights` JSON), single lines
+to change, one confirmation, the way back for a whole run. "This library keeps rights" is a step of its own and first shows who would lose what. A list shows what is
+open to others already. Imports only propose.
+
+**Who asks it.** A wording is never freer than any source it names, however far its own record goes, and a source nobody knows counts as "to check"; laid over an
+older wording, stricter words close it in the same save (`onSave.ts`). Translating (`forVersions.ts`): only from what is free or my own, never Holy Scripture. The
+page of a passage (`forPassages.ts`): the words when they may be read, otherwise what helps to find them in one's own copy; the same hints stand beside a text that is closed (`FindClosed.tsx`). The
+report on the texts (`textLines.ts`): open and not cleared, and quotations that no longer agree with their text.
+
+**When something is about to go out** (`goesOut.ts`): prints and files of the Liturgia, a songbook, a session with others, and the copy for the assistant ask the same question,
+with the trial, and for everybody where the library keeps rights. A quotation longer than 150 words or 1500 letters is shortened for strangers (`shortened` in `decide.ts`).
+A text that did not arrive is described (`ClosedText.tsx`), never an error.
+
+Checks: `app-rights-check.mjs`, `app-share-live-check.mjs`, `app-json-rights-check.mjs`, `Api.Tests` (`CHECKS_ONLY=rights`).
+
 ## History
 
 - 2026-10-01: the library with texts, topics and projects (0064).
@@ -1005,3 +1087,58 @@ desk, page, addition editor, opening an area, set import; 320/360/1280 px, three
 3. If it gets its own workspace tab, add it to `TABS` in `LibraryView.tsx` (and `LIBRARY_TAB` in
    `LibraryEditor.tsx`), or to the Scriptorium's tabs.
 4. Run `npm run app:check`. The library check fails until every field is described and the example imports cleanly.
+
+## Passages and footnotes (2026-12-31)
+
+New things to see stand behind the switch `sources` (`core/trials.ts`); the page of an address opens for everybody.
+
+- **Reading places** (`locations.ts`, `bible.ts`): a single number in a book with one chapter is a verse; letters of verses are kept and shown
+  (`marks`), comparing sees whole verses; act and scene, stanza and line are structure; the position of a device or a percentage is no place.
+- **One function for footnotes**, `cite/cite.ts` `cite(style, target, place, look, state, options)` with `references(...)` for the list. Style `notes` is
+  what it always was (`scripts/fixtures/cite-style1.txt` holds it letter for letter), `authorYear` comes from the same data. The kind of copy
+  (`edition.copy` of a source text, else `copy` of the work: print, ebook, web, recording) decides how a place is written. An estimated page or the
+  position of a device never stands in a footnote. Fields marked `quiet` in `libraryKinds.ts` are read and exported, but not described yet.
+- **The lasting address** `#/passage/<id>/<place>[/<first...last words>][?in=<collection>]` (`passage/address.ts`, `open.ts`, `PassagePage.tsx`): the public
+  description of the work before a private one, structure before page, the words when the place has moved. Closed, deleted and unknown answer alike.
+- **The kind `passage`** (`passage/kinds.ts`, `entry.ts`): numbers, percentages and a handful of words by which everybody finds it in their own copy;
+  whatever is saved or imported is cut to that. `hand` names what a person corrected.
+- **"Find it in your copy"** (`passage/FindIt.tsx`, `estimate.ts`, `keep.ts`): what somebody finds stays on their device.
+- Checks: `app-places-check`, `app-cite-check`, `app-passage-check`, `app-passage-view-check` (browser).
+
+## My own works, and one picker for passages (2026-12-31, behind the switch `sources`)
+
+- **Finished is a state, not a copy** (`library/own/editions.ts`). *My own works* (`library/polka/moje`) lists the finished texts, blocks, books and series of
+  the Scriptoria this person may open, each once under its own id. What has become of it is read, never stored: written (the text), spoken (a `delivery`: day,
+  place, recording, transcript), published (a `publication`, by its `source`). Where only the edition can be opened, nothing says that there is a text behind it.
+- **Perhaps the same work** (`likely`, `confirm.ts`): same title or day and at least half of the words, same title and day, or a book with the same title. Only
+  proposed. A yes writes `textwork` and `wording` entries that point; a no stays on the device.
+- **Everything with words is read by `asWording`** (`library/versions/version.ts`): places in books, quotations, Liturgia, songs, texts, deliveries, and now public
+  editions and texts that have only a plan (`field: 'plan'`; what is taken in from other blocks is left out). One page (`library/wersje/…`), one pointer (`Carrier`).
+- **One picker** (`library/pick/PassagePick.tsx`; `PickButton.tsx` loads it on the first tap). What it writes is the form each place has always had (`put.ts`):
+  `[@id, place]` with or without the words, `![@id]` for a quotation, `{ value, locator }`, `{ source, locator }`, `{ ref, locator }`, or the carrier itself in an
+  arrangement. Older apps read all of it. `BlockPicker` stays: a block that is taken in keeps its plan and its usage.
+- **Quotations in my texts** (`library/polaczenia[/<text>]`; `connect.ts`, `lookThrough.ts`): five equal words in a row, followed over single different words; at
+  least eight words (five between quotation marks). Quotations, prayers and songs at once, full texts of books on asking. A yes writes a `wording` with `from` (my
+  words) and a place (the source), into a library that is not public; the text itself is never changed.
+- Checks: `app-own-check`, `app-own-page-check` (browser).
+
+## Passages from websites (2026-12-31, 0172, second block)
+
+Behind the switch `sources`; the page of an address (`#/passage/…`) shows it to everybody. The service never asks a website and never passes a text on.
+
+- **Templates are data** (`library/fetch/template.ts`, table `app.fetch_source`, `Library/FetchSources.cs`): name, edition, rights, how an address is made
+  from a place, how the passage is recognised, what is left out, who may read it (the link; only the operator; everybody, with who allowed it and when),
+  what the check expects. https, one public host, bounded sizes; the service and the app read the same vectors (`scripts/fixtures/fetch-sources.json`).
+  Everybody but the operator gets the rules of a website only while it is allowed and its last check was right; every change of a template forgets its
+  check. Written in *Sprawy → Websites for passages*: bring a JSON file, try a place, "Check now" (changes nothing until it is written down), try unsure names of books.
+- **The way of a foreign page** (`request.ts`, `appWire.ts`, `html.ts`, `recognise.ts`): no cookies, no address of ours, moves only inside the same host, 1.5 MB, 12 s.
+  In a browser only websites that allow it; in the app the request of the system, asked in this one place. The page is read by a reader of our own that hands out words
+  only; no element is ever made of it, and our own markup is not applied to it.
+- **All or nothing** (`plan.ts`, `passage.ts`): every verse, in order, on the right page, or the link. Psalms are asked for in the numbers of that edition;
+  where two countings do not match verse by verse there is the link. Half a verse shows the whole one and says so.
+- **One piece everywhere** (`Ladder.tsx`, the button `PlaceOpen.tsx`): texts of the open libraries and the psalm of the breviary, then what can be read from
+  websites after a tap (or the switch for this device), then links, then how to find it in one's own copy. The words live in this piece and are gone when it closes or
+  the page is left. They never lie in a store, an export, a copy for an assistant, or a file for reading offline; printed only where the source allows it. Nothing waits for it.
+- **The hours** (`office.ts`): `officeFor` says whether there is a link or a text for a day and an hour; `fetchOffice` gives parts only when every psalm matches the
+  form. Never printed, never shown to a room.
+- Checks: `app-fetch-check` (with noise and attacks), `app-fetch-view-check` (browser), `Api.Tests` (`CHECKS_ONLY=fetch`). Websites in them are invented.

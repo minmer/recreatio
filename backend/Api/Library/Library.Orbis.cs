@@ -34,7 +34,9 @@ public static partial class Library
         var review = await Schema.ReviewAsync(db, ctx.RequestAborted);
         ctx.Response.Headers.CacheControl = "no-cache";
         /* `places`: a place opens every world of its class and may learn in it, also a public one. The app asks before it tells a pupil where they learn. */
-        await ctx.Response.WriteAsJsonAsync(new { orbis, review, places = orbis });
+        /* 0172 — marks how far a text or file goes (Library.Rights.cs): the app saves no record of rights without it, it would only look like a protection. */
+        var rights = await Schema.RightsAsync(db, ctx.RequestAborted);
+        await ctx.Response.WriteAsJsonAsync(new { orbis, review, places = orbis, rights });
     }
 
     /// <summary>Does <c>ck_library_kind</c> (its text from <c>sys.check_constraints</c>) allow the kind <c>orbis</c>?</summary>

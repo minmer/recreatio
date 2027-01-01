@@ -21,6 +21,7 @@ import { API, call, LINKS_HEADER, Unreachable, WorkspaceError } from '../core/se
 import type { MediaRef, MediaType } from './schema';
 import { WHOLE_MAX } from './media/fileLimit';
 import { appLang, localeOf, t } from '../core/i18n';
+import { rightsRefusal } from '../library/rights/refusal';
 
 /* 2026-12-23 — die Grenze einer Hülle steht an EINER Stelle (`media/fileLimit.ts`); längere Medien gehen in Stücken (`LibraryStore.upload`). */
 const MAX = WHOLE_MAX;
@@ -61,21 +62,22 @@ export function spaceRefusal(error: unknown): unknown {
     return new WorkspaceError(t('cogitaData.files.libraryFull', { quota: gbText(quota), used: gbText(used) }), null, said);
   }
   if (said?.code === 'diskFull') return new WorkspaceError(t('cogitaData.files.diskFull'), null, said);
-  return error;
+  return rightsRefusal(error);
 }
 
 /** Eine Datei versiegeln und hinauf — gibt den Verweis zurück, der in ein Feld gehört. */
-export async function uploadFile(libraryId: string, newest: { epoch: number; key: Uint8Array }, file: File): Promise<MediaRef> {
+export async function uploadFile(libraryId: string, newest: { epoch: number; key: Uint8Array }, file: File, reach?: number): Promise<MediaRef> {
   if (file.size > MAX - 64) throw new WorkspaceError(t('cogitaData.files.tooBig', { mb: 50 }));
   const fileId = newId();
-  await putFileBytes(libraryId, newest, fileId, new Uint8Array(await file.arrayBuffer()));
+  await putFileBytes(libraryId, newest, fileId, new Uint8Array(await file.arrayBuffer()), reach);
   const mime = file.type || 'application/octet-stream';
   /* 0110 — der Verweis weiss, wo die Datei liegt: eine Baza wiedzy, die diesen Eintrag wiederverwendet, holt sie von dort. */
   return { file: fileId, type: mediaTypeOf(mime), name: file.name.slice(0, 200), mime, library: libraryId };
 }
 
+/** 0172 — `reach`: how far the file goes, in a library that keeps rights (`library/rights/marks.ts`). */
 /** Bytes under an id that is given already: sealed and sent. Back: the size as stored. (2026-12-29 — taken out of `uploadFile`, for the content files of Orbis.) */
-export async function putFileBytes(libraryId: string, newest: { epoch: number; key: Uint8Array }, fileId: string, bytes: Uint8Array): Promise<number> {
+export async function putFileBytes(libraryId: string, newest: { epoch: number; key: Uint8Array }, fileId: string, bytes: Uint8Array, reach?: number): Promise<number> {
   if (bytes.length > MAX - 64) throw new WorkspaceError(t('cogitaData.files.tooBig', { mb: 50 }));
   const sealed = await seal(newest.key, fileAad(fileId), bytes);
   /*
@@ -84,7 +86,7 @@ export async function putFileBytes(libraryId: string, newest: { epoch: number; k
    */
   for (let attempt = 1; ; attempt++) {
     try {
-      await call(`/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}?epoch=${newest.epoch}`, {
+      await call(`/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}?epoch=${newest.epoch}${reach === undefined ? '' : `&reach=${reach}`}`, {
         method: 'PUT', body: new Blob([sealed as BlobPart])
       }, { 'Content-Type': 'application/octet-stream' });
       return sealed.length;

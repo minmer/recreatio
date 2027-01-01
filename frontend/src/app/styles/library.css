@@ -579,7 +579,7 @@ audio.lib-music-view { inline-size: 100%; }
 .lib-added-row dt { font-weight: 600; display: flex; flex-wrap: wrap; gap: var(--wk-space-1); align-items: baseline; }
 .lib-added-row dd { margin: 0; overflow-wrap: anywhere; }
 .lib-belongs-list { display: grid; gap: var(--wk-space-1); border: 0; padding: 0; margin: 0 0 var(--wk-space-2); }
-.lib-addition-form textarea { width: 100%; }
+.lib-addition-form textarea { box-sizing: border-box; width: 100%; }
 .lib-addition-places { border: 0; padding: 0; margin: 0 0 var(--wk-space-2); display: grid; gap: var(--wk-space-2); }
 .lib-elsewhere { display: grid; gap: var(--wk-space-2); min-width: 0; }
 .lib-circle-move, .lib-circle-place { margin-top: var(--wk-space-2); }

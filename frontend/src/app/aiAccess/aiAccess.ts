@@ -36,6 +36,7 @@ import type { OrbisBuilt } from './orbisSnapshot';
 import { reviewFeature } from '../review/reviewKeys';
 import { madeFrom, marksOf, MAX_RESTS, openRests, restsDigest, restsMoved, reviewMark, sealRests, sealReviewPart, UNREADABLE, type Rests } from '../review/reviewPart';
 import { isReviewed, targetsOf, type TargetSet } from '../review/targets';
+import { barredForAssistant } from '../library/rights/goesOut';
 import { readManifest, TEXT_KIND } from '../library/sourceText';
 import { baseMark, markWithFormat, snapshotState } from './snapshotFormat';
 
@@ -432,7 +433,10 @@ async function withTexts(parts: readonly ScopePart[], libraryId: string, say: (d
     opened.push(...await part.store.heavyMany(ids.slice(at, at + HEAVY_BATCH)));
   }
   const byId = new Map(opened.filter((e): e is NonNullable<typeof e> => e !== null).map((e) => [e.id, e]));
-  const texts = manifests.map((entry) => ({ entry, parts: readManifest(entry.data).parts.flatMap((x) => { const e = byId.get(x.id); return e === undefined ? [] : [{ id: e.id, data: e.data }]; }) }));
+  /* 0172 — words of which a record says that the assistant does not read them: the text counts as switched off, a single part comes without its words. */
+  const barred = barredForAssistant(parts.flatMap((p) => p.store.all()));
+  const texts = manifests.map((entry) => (barred.text(entry.id) && readManifest(entry.data).parts.every((x) => barred.part(entry.id, x.id)) ? { entry: { ...entry, data: { ...entry.data, ai: false } }, parts: [] }
+    : { entry, parts: readManifest(entry.data).parts.flatMap((x) => { const e = byId.get(x.id); return e === undefined || barred.part(entry.id, x.id) ? [] : [{ id: e.id, data: e.data }]; }) }));
   return parts.map((p) => (p === part ? { ...p, texts } : p));
 }
 

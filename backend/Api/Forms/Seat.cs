@@ -86,6 +86,9 @@ public static partial class Seat
 
         /* 2026-12-23 — Phase 0, P0.3: die zweiten Umschläge der Annahme, der Platz unter der Annahme (Seat.Keys.cs). */
         MapKeys(app);
+
+        /* 0171 — the link belongs to the person: taken over, renewed by themselves, kept with the account (Seat.Links.cs). */
+        MapLinks(app);
     }
 
     /*
@@ -150,6 +153,9 @@ public static partial class Seat
          * Seit Phase 0 können BEIDE gefüllt sein; der Browser nimmt dann die Annahme
          * (`officeSeatKey`). `origin` sagt weiter, woher der Platz kommt.
          */
+        var links = Schema.PersonalLinksKnown;
+        /* 0171 — two say the place is theirs (Seat.Claimed.cs): only for whoever leads, who can open the names. */
+        var claims = admin ? await ClaimedAsync(connection, who.Value.AccountId, id, ctx.RequestAborted) : [];
         await using var cmd = new SqlCommand($"""
             SELECT a.id, a.seat_key_for_area, a.epoch,
                    a.status, a.view_count, a.created_at, a.expires_at, a.revoked_at,
@@ -162,9 +168,7 @@ public static partial class Seat
                     * sich liest wie die Adresse, unter der der Mensch ihn
                     * erwartet, und nicht als loses `#/seat/…`.
                     */
-                   (SELECT TOP 1 s.path FROM app.access_slug g
-                     JOIN app.slug s ON s.id = g.slug_id
-                    WHERE g.access_id = a.id AND NOT {PageBin.Out("s.id")} ORDER BY LEN(s.path)) AS under_path,
+                   {PageOf("a")} AS under_path,
                    a.link_sealed, a.verify_fields, a.verified_at,
                    CAST(CASE WHEN a.verify_hash IS NULL THEN 0 ELSE 1 END AS bit) AS asks,
                    a.verify_failures,
@@ -172,7 +176,10 @@ public static partial class Seat
 
                    /* 2026-12-23 — Phase 0, P0.3: wann der Link zuletzt neu wurde, und ob der Schlüssel je unter dem Bereich lag. */
                    a.link_renewed_at,
-                   CAST(CASE WHEN {ExposedSeat("a")} THEN 1 ELSE 0 END AS bit) AS exposed
+                   CAST(CASE WHEN {ExposedSeat("a")} THEN 1 ELSE 0 END AS bit) AS exposed,
+
+                   /* 0171 — whose link it is, whether a new one still waits for its first opening, and whether the place is only for learning. */
+                   {(links ? $"""{OwnSince("a")}, {WaitsSince("a")}, CAST(CASE WHEN {PersonHolds("a")} THEN 1 ELSE 0 END AS bit), a.learn_only, CAST(CASE WHEN {NeverLinked("a")} THEN 1 ELSE 0 END AS bit)""" : "NULL, NULL, CAST(0 AS bit), CAST(0 AS bit), CAST(0 AS bit)")}
             FROM app.access a
             WHERE a.area_id = @area
             ORDER BY a.created_at DESC;
@@ -187,7 +194,8 @@ public static partial class Seat
         {
             var (forArea, link) = ForCaller(admin,
                 reader.IsDBNull(1) ? null : (byte[])reader[1],
-                reader.IsDBNull(12) ? null : (byte[])reader[12]);
+                /* 0171 — nobody reads the link of somebody else again, whoever leads neither. */
+                links || reader.IsDBNull(12) ? null : (byte[])reader[12]);
             var createdAt = reader.GetDateTimeOffset(5);
             DateTimeOffset? expiresAt = reader.IsDBNull(6) ? null : reader.GetDateTimeOffset(6);
             DateTimeOffset? renewedAt = reader.IsDBNull(20) ? null : reader.GetDateTimeOffset(20);
@@ -228,12 +236,23 @@ public static partial class Seat
 
                 /* 2026-12-23 — P0.3, Schritt 6: zuletzt erneuert, und ob er in die Liste „seit 30 Tagen nicht erneuert" gehört. */
                 linkRenewedAt = renewedAt,
-                linkStale = LinkStale(live, reader.GetBoolean(21), createdAt, renewedAt, now)
+                /* 0171 — there is nothing left to renew by itself: whoever wants to makes a link of their own, or asks for one. */
+                linkStale = !links && LinkStale(live, reader.GetBoolean(21), createdAt, renewedAt, now),
+
+                /* 0171 — `links` says that the service knows all this. */
+                linkOwn = links && !reader.IsDBNull(22),
+                handedAt = links && !reader.IsDBNull(23) ? reader.GetDateTimeOffset(23) : (DateTimeOffset?)null,
+                personHolds = reader.GetBoolean(24),
+                claims = claims.GetValueOrDefault(reader.GetGuid(0))?.Accounts,
+                claimedAt = claims.GetValueOrDefault(reader.GetGuid(0))?.Since,
+                claimHand = claims.GetValueOrDefault(reader.GetGuid(0))?.MayHand,
+                learnOnly = reader.GetBoolean(25),
+                neverLinked = reader.GetBoolean(26)
             });
         }
 
         /* `admin`: ob dieser Rufer den Bereich führt — dann darf er Links lesen, neu ausstellen und zurücknehmen (A3). */
-        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), admin, seats });
+        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), admin, links, seats });
     }
 
 /* -- Gemeinsames -------------------------------------------------------- */

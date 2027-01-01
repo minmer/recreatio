@@ -27,6 +27,7 @@ import { AreaBox } from './LibraryAreaBox';
 import { CircleTools } from './CircleTools';
 import { AddedIn } from './CircleUi';
 import { DeleteBox, EntryJson, KeyBox, type EntryFormat } from './LibraryEntryBoxes';
+import { VersionsLink } from './versions/VersionsLink';
 import { PassageBox, Relations } from './LibraryRelations';
 import { KnowledgeBox, KnowledgeLine } from './LibraryKnowledge';
 import { FieldList } from './LibraryFields';
@@ -34,6 +35,7 @@ import { useEntryDraft } from './entryDraft';
 import { MergeBox } from './DuplicateBoxes';
 import { ReportButton } from '../reports/ReportButton';
 import { SourceBox, type SourceTargets } from './SourceBox';
+import { trialOn } from '../core/trials';
 
 /* 2026-12-28 — a piece or a score on the screen, and by a link. */
 const WorkActions = lazy(() => import('./liturgy/show/WorkShow').then((m) => ({ default: m.WorkActions })));
@@ -41,6 +43,9 @@ const WorkActions = lazy(() => import('./liturgy/show/WorkShow').then((m) => ({ 
 const SongOfPiece = lazy(() => import('./liturgy/songs/SongMusic').then((m) => ({ default: m.SongOfPiece })));
 const ScoreRecordings = lazy(() => import('../cantorium/links/ScoreRecordings'));
 import { ThingElsewhere } from './AdditionEditor';
+
+/* 2026-12-31 — what is known about the rights of a source; only behind the trial "sources". */
+const RightsBox = lazy(() => import('./rights/RightsBox').then((m) => ({ default: m.RightsBox })));
 
 /** Die Liste, zu der eine Art gehört (`#/workspace/library/<id>/<reiter>`). */
 const LIBRARY_TAB: Readonly<Record<string, string>> = { work: 'zrodla', quote: 'cytaty', person: 'osoby' };
@@ -176,13 +181,15 @@ function Editor({ me, store, library, existing, kind, preset, sources }: {
           )}
           {saved !== undefined && <AreaBox store={store} library={library} entry={saved} readOnly={readOnly} />}
           {saved !== undefined && <AddedIn entry={saved} here={library.libraryId} store={store} />}
+          {saved !== undefined && !readOnly && (kind === 'work' || kind === 'quote') && trialOn('sources') && <Suspense fallback={null}><RightsBox store={store} entry={live} /></Suspense>}
           {saved !== undefined && !readOnly && <CircleTools store={store} library={library} entry={saved} />}
           {saved !== undefined && kind === 'work' && !music && <SourceBox store={store} library={library} work={saved} targets={sources} />}
           {saved !== undefined && kind === 'work' && saved.data.workType === 'bible' && <PassageBox store={store} work={saved} />}
           {/* 2026-10-25 (Wywód) — was eine lesbare Baza wiedzy über dieses Werk erklärt (ihre Wejścia), als Knöpfe; nichts davon liegt hier. */}
           {saved !== undefined && kind === 'work' && <KnowledgeBox store={store} work={saved} />}
           {saved !== undefined && <Relations store={store} library={library} entry={saved} />}
-          {kind === 'quote' && str(data, 'text') !== '' && <section className="lib-box"><h2 className="lib-box-h">{t('common.preview')}</h2><QuoteFigure entry={live} look={store} /></section>}
+          {kind === 'quote' && str(data, 'text') !== '' && <section className="lib-box"><h2 className="lib-box-h">{t('common.preview')}</h2><QuoteFigure entry={live} look={store} />{saved !== undefined && <VersionsLink entryId={saved.id} />}</section>}
+          {saved !== undefined && kind === 'work' && str(saved.data, 'lyrics') !== '' && <VersionsLink entryId={saved.id} lyrics />}
           {!readOnly || saved !== undefined ? <EntryJson store={store} entry={saved ?? live} isNew={saved === undefined} format={libraryFormat(store, library.name)} home={(made) => here(made)} /> : null}
           {saved !== undefined && !readOnly && (kind === 'work' || kind === 'person') && <MergeBox store={store} libraryId={library.libraryId} entry={saved} />}
           {saved !== undefined && !readOnly && <DeleteBox store={store} entry={saved} back={here(back)} />}

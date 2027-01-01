@@ -150,7 +150,7 @@ async function buildHarness(outDir, before) {
   const pre = `(function(){var q=new URLSearchParams(location.search);try{localStorage.clear();sessionStorage.clear();var g=q.get("gfx");if(g)localStorage.setItem("cg-wm-graphics",g);localStorage.setItem("cg-wm-invite","0");}catch(e){}
 window.__wmGlSoftware=true;Element.prototype.requestFullscreen=function(){return Promise.resolve()};})()`;
   const html = join(outDir, 'tower.html');
-  await writeFile(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>*{box-sizing:border-box}body{margin:0;padding:0}</style><link rel="stylesheet" href="out/tower.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/tower.js"></script></body></html>`);
+  await writeFile(html, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0;padding:0}</style><link rel="stylesheet" href="out/tower.css"></head><body><div id="root"></div><script>${pre}</script><script src="out/tower.js"></script></body></html>`);
   return html;
 }
 
@@ -172,13 +172,14 @@ if (process.env.NO_BROWSER !== '1') {
     const tap = async (api, x, y, touch) => { if (touch) { await api.touch('touchStart', [[x, y]]); await sleep(40); await api.touch('touchEnd', []); } else await api.click(x, y); };
     const throttle = (api, rate) => api.send('Emulation.setCPUThrottlingRate', { rate });
     /* 2026-12-25 — "stands" also means the box no longer travels with the camera (the glide to the tower can outlast the box's own
-       animations, most at CPU 4×): the same place twice, 150 ms apart. A tap measured while it still moved went to the map and closed it. */
+       animations, most at CPU 4×): the same place six times, 150 ms apart (twice was not enough, 2027-01-01: the glide can begin later than that). A tap measured while it still moved went to the map and closed it. */
     const standing = async (api) => {
       const calm = await api.until(`(() => { const b = document.querySelector('.rg-box:not([inert])'); return b !== null && b.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') && !(window.__m3 && window.__m3.busy()); })()`, 8000);
-      let last = null;
-      for (const t0 = Date.now(); Date.now() - t0 < 8000; await sleep(150)) {
+      let last = null, same = 0;
+      for (const t0 = Date.now(); Date.now() - t0 < 12000; await sleep(150)) {
         const at = await api.eval(`(() => { const b = document.querySelector('.rg-box:not([inert])'); if (b === null) return null; const r = b.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); })()`);
-        if (at !== null && at === last) return calm;
+        same = at !== null && at === last ? same + 1 : 0;
+        if (same >= 5) return calm;
         last = at;
       }
       return false;

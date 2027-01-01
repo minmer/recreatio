@@ -9,6 +9,7 @@ import { forgetOnLeaving } from '../core/leaving';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 
 import { useT } from '../core/i18n';
+import { useTrial } from '../core/trials';
 import { PageHeader } from '../ui/PageHeader';
 import { isLexicon, readDocuments, stepsOf, type Doc, type Put, type Step } from './documents';
 import { Elsewhere } from './Elsewhere';
@@ -56,8 +57,15 @@ export default function ImportPage() {
     setAdding(false);
     setChosen(null);
   };
+  /* 2026-12-31 (behind the switch) — a ZIP with the text of a book and its pictures: the text goes the ordinary way, the pictures wait for it. */
+  const packs = useTrial('sources');
+  const unpack = async (f: File): Promise<Put> => {
+    if (!packs) return { name: f.name, text: '' };
+    try { const { openTextPack } = await import('../library/figures/importPictures'); return { name: f.name, text: await openTextPack(f) }; }
+    catch (e) { return { name: f.name, text: '', why: e instanceof Error ? e.message : '' }; }
+  };
   const files = async (list: readonly File[]) => {
-    add(await Promise.all(list.map(async (f) => ({ name: f.name, text: /\.zip$/i.test(f.name) ? '' : await f.text() }))));
+    add(await Promise.all(list.map(async (f) => (/\.zip$/i.test(f.name) ? unpack(f) : { name: f.name, text: await f.text() }))));
   };
   const clear = () => { setPut([]); setDraft(''); setChosen(null); setDone(new Set()); };
 

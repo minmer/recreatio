@@ -22,6 +22,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 
 import { useT, type T } from '../../core/i18n';
 import { bibliography, workBehind } from '../../library/libraryCite';
+import { references, yearLetters } from '../../library/cite/cite';
+import { useCiteHow } from '../../library/cite/how';
 import { CORRECTION_KINDS, ids, isWithheld, itemsOf, MATERIAL_KINDS, ownTitle, PARALLEL_KINDS, str, TERM_KINDS, type EntryData, type LibEntry } from '../../library/libraryKinds';
 import { parseMarkup, type Block } from '../../library/libraryMarkup';
 import { Blocks, countNotes, MarkupLinks, NoteList, Segs, type MarkupLinkTo, type Notes } from '../../library/markupView';
@@ -47,6 +49,7 @@ import { RecordingFacts, RecordingGaps, type BlobOf } from './recording/Recordin
 import type { Room, RoomFilter } from './room';
 import { SermonPlayer, tracksOf, type OpenFile } from './SermonPlayer';
 import { segmentsOf } from './transcript';
+import { PlaceOpen } from '../../library/fetch/PlaceOpen';
 import { aroundOf, audienceLabel, correctionsOf, kindLabel, sameReading, sharedAt, variantName, type Sermon, type SharedPart } from './sermonModel';
 
 /* 2026-12-28 — the walk through the boards of a base: only for a text that names some */
@@ -133,7 +136,8 @@ export function SermonPage({ sermon, room, openFile, blobOf, ways, prefix, deliv
   const rows = useMemo(() => pointRows(flat, dels), [flat, dels]);
   const rowMap = useMemo(() => new Map(rows.map((r) => [r.point.id, r])), [rows]);
   const names = useMemo(() => deliveryNames(sermon.deliveries, t), [sermon.deliveries, t]);
-  const art = useArticle(str(d, 'body'), look);
+  const how = useCiteHow(sermon.text, look);
+  const art = useArticle(str(d, 'body'), look, how);
   const current = dels.find((x) => x.delivery.id === pb.delivery?.id) ?? null;
   const row = chosen === null ? undefined : rowMap.get(chosen);
   const contextPoints = useMemo(() => notesByPoint(dels, (id) => correctionsOf(dels.find((x) => x.delivery.id === id)?.delivery.data ?? {}).filter(isContext)), [dels]);
@@ -166,10 +170,11 @@ export function SermonPage({ sermon, room, openFile, blobOf, ways, prefix, deliv
   const notes = useMemo(() => countNotes([
     parsed.konspekt, ...parsed.corrections, ...parsed.shared.flatMap((s) => [s.intro, s.konspekt, ...s.terms, ...s.materials]),
     ...parsed.materials, parsed.further
-  ], look), [parsed, look, revision]);
+  ], look, how), [parsed, look, revision, how]);
   const sources = useMemo(() => {
     const named = [...itemsOf(d, 'materials'), ...shared.flatMap((s) => s.materials)].flatMap((m) => ids(m, 'ref')).map((id) => workBehind(look.get(id), look)).filter((w): w is LibEntry => w !== undefined);
-    return bibliography([...notes.works, ...art.notes.works, ...named], look);
+    const works = [...notes.works, ...art.notes.works, ...named];
+    return references(notes.how.style ?? 'notes', works, look, notes.how.style === 'authorYear' ? { ...notes.how, letters: yearLetters(works, look) } : notes.how);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes, art, look, d, shared, revision]);
 
@@ -386,6 +391,7 @@ function SharedSection({ part, intro, konspekt, term, note, room, ways, openFile
       <p className="sm-shared-of">{part.kind === 'project' ? t('sermons.page.sharedWhole') : t('sermons.page.sharedPart')}</p>
       <h3 className="lib-section">{part.title || t('common.untitled')}</h3>
       {part.readings !== '' && <p className="lib-readings"><span>{t('scriptorium.article.readings')}</span> {part.readings}</p>}
+      {part.readings !== '' && <PlaceOpen text={part.readings} />}
       {intro !== null && <div className="lib-body">{intro}</div>}
       {konspekt !== null && <><h4 className="lib-h">{t('sermons.page.konspekt')}</h4><div className="lib-body">{konspekt}</div></>}
       {part.terms.length > 0 && (

@@ -33,7 +33,7 @@ export function GoalPick({ session, onDone, onCancel }: { readonly session: Sess
   const row = (kind: SavedGoal['kind'], id: string, label: string) => (
     <label className="ort-pick">
       <input type="checkbox" checked={has(kind, id)} onChange={() => flip(kind, id)} data-ort-pick={`${kind}:${id}`} />
-      <span>{label}</span>
+      <span>{label}{session.chosen?.rests({ kind, id }) === 'hidden' && <small data-ort-outside=""> {t('orbisTree.rest.mark')}</small>}</span>
     </label>
   );
   const regions = (ids: readonly RegionId[]) => (

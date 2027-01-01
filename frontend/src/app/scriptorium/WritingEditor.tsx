@@ -19,6 +19,7 @@ import type { OpenLibrary } from '../library/library';
 import { AreaBox } from '../library/LibraryAreaBox';
 import { DeleteBox, EntryJson, KeyBox } from '../library/LibraryEntryBoxes';
 import { Relations } from '../library/LibraryRelations';
+import { VersionsLink } from '../library/versions/VersionsLink';
 import { useEntryDraft } from '../library/entryDraft';
 import { ids, isWritingKind, kindOf, outline, PUBLICATION_KIND, str, type EntryData } from '../library/libraryKinds';
 import type { Entry, LibraryStore } from '../library/libraryStore';
@@ -140,6 +141,7 @@ function Editor({ me, who, store, library, existing, kind, preset, trail }: {
       {saved !== undefined && (kind === 'text' || (kind === 'delivery' && str(saved.data, 'classArea') === '')) && <SermonBox store={store} library={library} entry={saved} />}
       {saved !== undefined && kind === 'text' && <TextWorkBox me={me} store={store} library={library} textId={saved.id} />}
       {saved !== undefined && kind === 'text' && <DeliveriesBox store={store} library={library} text={saved} readOnly={readOnly} />}
+      {saved !== undefined && (kind === 'text' || kind === 'delivery') && <VersionsLink entryId={saved.id} />}
       {saved !== undefined && <Relations store={store} library={library} entry={saved} />}
       {saved !== undefined && (kind === 'text' || kind === 'project') && <LatexBox store={store} entry={live} />}
       {saved !== undefined && kind === 'text' && <LearnBox library={library} entry={saved} />}

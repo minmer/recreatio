@@ -6,6 +6,8 @@ import { viewPath } from '../../routes';
 import { Loading } from '../../ui/Loading';
 import { setValue, useRememberedAll } from '../../core/prefs';
 import { CircleLine } from '../CircleUi';
+import { toast } from '../../ui/dialogs';
+import { collectionOut, heldBack } from '../rights/goesOut';
 import { type OpenLibrary } from '../library';
 import { useLibraryStore, type Entry, type LibraryStore } from '../libraryStore';
 import { DEFAULT_CONTEXT, HOURS, KIND, type CalendarContext, type Hour, type LitEntity, type OfType, type TextResource, type Unit } from './schema';
@@ -21,6 +23,7 @@ import { slotTitle } from './slotTitle';
 import { EditionLive, SlotWords } from './OwnHand';
 import { ShowActions } from './show/ShowActions';
 import { MusicOfSong } from './songs/SongMusic';
+import { VersionsLink } from '../versions/VersionsLink';
 import { SongsTab } from './songs/SongsTab';
 import { ShowScreen } from './show/ShowScreen';
 import { useOwnBook } from './show/ownSheets';
@@ -75,7 +78,7 @@ function ResourceList({ own, entities, library }: { own: LitEntity[]; entities: 
     <ul className="lit-resources">{found.slice(0, limit).map(e => <li key={e.id}><a href={viewPath('library', library.libraryId, 'resource', e.id)}><strong>{e.title}</strong><span>{t(`liturgy.types.${e.entity_type}`)} · {e.id}</span></a><span className={`lit-badge is-${e.status}`}>{t(`liturgy.status.${e.status}`)}</span></li>)}</ul>
     {found.length > limit && <button className="wk-btn wk-btn-quiet" onClick={() => setLimit(n => n + 50)}>{t('liturgy.more')}</button>}
     <aside className="lit-connect"><h2 className="wk-h2">{t('liturgy.cogita')}</h2><p>{t('liturgy.cogitaHint')}</p><a href={viewPath('knowledge')}>{t('liturgy.openCogita')} →</a></aside>
-    {own.length > 0 && <div className="wk-actions"><button className="wk-btn wk-btn-quiet" onClick={() => download('liturgy-offline.html', offlineDocument(library.name, own), 'text/html')}>{t('liturgy.offline')}</button><a className="wk-btn wk-btn-quiet" href={viewPath('library', library.libraryId, 'import')}>{t('liturgy.tabs.import')}</a></div>}
+    {own.length > 0 && <div className="wk-actions"><button className="wk-btn wk-btn-quiet" onClick={() => { const { goes, stays } = collectionOut(own, library.libraryId); if (stays.length > 0) toast(t('rights.out.left', { count: stays.length, list: stays.slice(0, 8).join(', ') })); download('liturgy-offline.html', offlineDocument(library.name, goes), 'text/html'); }}>{t('liturgy.offline')}</button><a className="wk-btn wk-btn-quiet" href={viewPath('library', library.libraryId, 'import')}>{t('liturgy.tabs.import')}</a></div>}
   </>;
 }
 /** 2026-11-09 — ein Text in beiden Ansichten: fortlaufend (das Brzmienie) oder liturgisch (seine Teilung, gewählte bezeugte Teilung, ein Podział). */
@@ -148,6 +151,7 @@ function ResourceDetail({ me, entity, entities, store, library, revision }: { me
     {entity.entity_type === 'text_edition' && <EditionLive key={`${entity.id}/${entity.revision}`} edition={entity} store={store} library={library} />}
     {entity.entity_type === 'liturgical_template' && library.writes && <SlotWords key={`${entity.id}/${entity.revision}`} template={entity} store={store} library={library} />}
     {entity.entity_type === 'text_resource' && <ResourceText key={entity.id} resource={entity} entities={entities} />}
+    {entity.entity_type === 'text_resource' && stored && <VersionsLink entryId={stored.id} />}
     {entity.entity_type === 'text_resource' && stored && <MusicOfSong text={stored} />}
     {entity.entity_type === 'passage_definition' && resolved && <ResourceText key={entity.id} resource={resolved.resource} entities={entities} units={resolved.units} />}
     {entity.entity_type === 'passage_definition' && <p>{t('liturgy.passageHint')} {link(resolved?.resource.id ?? entity.resource_id ?? entity.work_id)}</p>}
@@ -194,11 +198,13 @@ function ScreenRoute({ entities, library, trail }: { entities: readonly LitEntit
   return <ShowScreen doc={doc} book={book} onClose={() => { window.location.hash = back.replace(/^#/, ''); }} />;
 }
 /** `initial` (2026-12-25): the day to open with (`calendar/<YYYY-MM-DD>`, from the shelf's „Dzień"); else today. */
+const wordsOf = (docs: readonly Composition[]): string[] => [...new Set(docs.flatMap(c => c.slots.flatMap(s => s.parts.map(p => p.resourceId))))];
 export function CalendarReader({ entities, libraryId, initial, act }: { entities: readonly LitEntity[]; libraryId: string; initial?: string; act?: { me: Me; store: LibraryStore; writes: boolean } }) {
   const t = useT(), choices = useChoices();
   const [date, setDate] = useState(() => initial ?? todayIn(DEFAULT_CONTEXT.time_zone)), [until, setUntil] = useState(date), [hour, setHour] = useState<Hour | 'all'>('lauds');
   const [profile, setProfile] = useState(''), [optional, setOptional] = useState(''), [psalmody, setPsalmody] = useState<'current' | 'complementary'>('current');
   const [paper, setPaper] = useState<'A4' | 'A5'>('A4'), [details, setDetails] = useState(false), [error, setError] = useState(''), [view, setView] = useState<View>('liturgical');
+  const heldWords = (docs: readonly Composition[]) => heldBack(wordsOf(docs).map(text => ({ libraryId, text })));
   const profiles = entities.filter(e => e.entity_type === 'calendar_profile');
   const context = useMemo<CalendarContext>(() => contextOf(entities, profile, optional), [entities, profile, optional]);
   const valid = isDate(date) && Number(date.slice(0, 4)) >= 1583 && Number(date.slice(0, 4)) <= 4099;
@@ -234,9 +240,11 @@ export function CalendarReader({ entities, libraryId, initial, act }: { entities
           const docs = days.flatMap(d => hour === 'all' ? composeAllHours(d.date, context, entities, choices) : [composeOffice(d.date, hour, context, entities, { psalmody, choices })]);
           const editions = new Set(docs.flatMap(c => c.slots.flatMap(s => [...(s.editionId ? [s.editionId] : []), ...(s.antiphon ? [s.antiphon.editionId] : [])])));
           if (entities.some(e => e.entity_type === 'text_edition' && editions.has(e.id) && !e.permitted_usage.includes('print'))) { setError(t('liturgy.errors.print_usage')); return; }
+          const held = heldWords(docs);
+          if (held.length > 0) { setError(t('rights.out.refused', { count: held.length, list: held.join(', ') })); return; }
           openPrint(printDocument(docs, paper)); setError('');
         } catch { setError(t('liturgy.errors.range')); } }}>{t('liturgy.printPdf')}</button>
-        <button className="wk-btn wk-btn-quiet" onClick={() => download(`${date}-${hour}.json`, JSON.stringify(compositions, null, 2))}>{t('liturgy.exportResolved')}</button>
+        <button className="wk-btn wk-btn-quiet" onClick={() => { const held = heldWords(compositions); if (held.length > 0) { setError(t('rights.out.refused', { count: held.length, list: held.join(', ') })); return; } download(`${date}-${hour}.json`, JSON.stringify(compositions, null, 2)); }}>{t('liturgy.exportResolved')}</button>
       </div>
       {error && <p className="wk-error">{error}</p>}
       {compositions.map(c => <CompositionView key={c.hour} composition={c} libraryId={libraryId} details={details} view={view} onChoice={choose} actions={act && c.slots.some(s => s.parts.length > 0)

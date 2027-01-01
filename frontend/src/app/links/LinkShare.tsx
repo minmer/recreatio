@@ -6,8 +6,8 @@ import { useT } from '../core/i18n';
 import { native } from '../core/platform';
 import { QrCode } from '../ui/QrCode';
 
-/** The code on a sheet of its own, with a name and one sentence. The address stays off the paper: whoever types it makes mistakes. */
-function printCode(code: SVGElement, title: string, says: string): void {
+/** Prints a page of its own that `fill` writes; nothing of the page on the screen comes along. */
+export function onPaper(title: string, style: string, fill: (paper: Document) => void): void {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
@@ -15,7 +15,15 @@ function printCode(code: SVGElement, title: string, says: string): void {
   const paper = frame.contentDocument, view = frame.contentWindow;
   if (paper === null || view === null) { frame.remove(); return; }
   paper.title = title;
-  paper.body.style.cssText = 'margin:2cm;text-align:center;font-family:system-ui,sans-serif;color:#000';
+  paper.body.style.cssText = style;
+  fill(paper);
+  view.addEventListener('afterprint', () => frame.remove());
+  view.focus();
+  view.print();
+}
+
+/** The code on a sheet of its own, with a name and one sentence. The address stays off the paper: whoever types it makes mistakes. */
+const printCode = (code: SVGElement, title: string, says: string): void => onPaper(title, 'margin:2cm;text-align:center;font-family:system-ui,sans-serif;color:#000', (paper) => {
   const name = paper.createElement('h1'), line = paper.createElement('p');
   name.textContent = title;
   line.textContent = says;
@@ -23,10 +31,7 @@ function printCode(code: SVGElement, title: string, says: string): void {
   drawn.setAttribute('width', '12cm');
   drawn.setAttribute('height', '12cm');
   paper.body.append(name, drawn, line);
-  view.addEventListener('afterprint', () => frame.remove());
-  view.focus();
-  view.print();
-}
+});
 
 export function LinkShare({ url, title, says, opens = true }: {
   readonly url: string;

@@ -8,7 +8,7 @@
  *   #/workspace/scriptorium/<id>/<songbook>/ekran[/<node>]     on the screen, from the beginning or from this song on
  * </code>
  */
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 
 import { useT } from '../../core/i18n';
 import type { Me } from '../../core/me';
@@ -29,6 +29,8 @@ import { ShowScreen } from '../../library/liturgy/show/ShowScreen';
 import type { ShowSource } from '../../library/liturgy/show/source';
 import { START, stanzaNames } from '../../library/liturgy/show/steps';
 import { viewPath } from '../../routes';
+import { useTrial } from '../../core/trials';
+import { AS_FORM } from '../../library/forms/kind';
 import { ask, askText } from '../../ui/dialogs';
 import { Icon } from '../../ui/icons';
 import { FinishBar } from '../workshop/FinishBar';
@@ -36,6 +38,8 @@ import {
   findableItem, findableSong, findSongs, firstLineOf, hourMaterial, itemsOfBook, lastOrder, moved, nextNumber, nodeInput, numbered, patched, readStanzas, showOf, songMaterial, songsIn, titleOf,
   versionsOf, withTarget, writeStanzas, type Item, type Song
 } from './songbook';
+import { useDrag } from './useDrag';
+import { heldBack } from '../../library/rights/goesOut';
 import './songbook.css';
 
 const PICK = 'lit.pick:';
@@ -95,7 +99,7 @@ function BookScreen({ source, part, onClose }: { source: ShowSource; part: numbe
   return doc === null ? null : <ShowScreen doc={doc} book={book} begin={{ ...START, part }} onClose={onClose} />;
 }
 function List({ me, store, library, book, items, title, whole, here }: { me: Me; store: LibraryStore; library: OpenLibrary; book: LibEntry; items: readonly Item[]; title: string; whole: ReturnType<typeof showOf>; here: (...rest: string[]) => string }) {
-  const t = useT(), writes = library.writes && store.own(book.id) !== undefined;
+  const t = useT(), writes = library.writes && store.own(book.id) !== undefined, newSources = useTrial('sources');
   const [query, setQuery] = useState(''), [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null), [adding, setAdding] = useState(false), [said, setSaid] = useState('');
   const [paper, setPaper] = useState<'A5' | 'A4'>('A5');
   const hits = useMemo(() => findSongs(query, items, findableItem), [items, query]);
@@ -113,6 +117,8 @@ function List({ me, store, library, book, items, title, whole, here }: { me: Me;
     if (whole.source === null) return;
     const closed = whole.source.from.filter((f) => f.edition !== undefined && editionIn(storeById(f.libraryId), f.edition)?.edition.permitted_usage.includes('print') !== true);
     if (closed.length > 0) { setFailed(t('songbook.noPrint', { list: closed.map((f) => editionIn(storeById(f.libraryId), f.edition!)?.edition.title ?? f.edition).join(', ') })); return; }
+    const held = heldBack([...(whole.source.music ?? []).flatMap((m) => (m.text === undefined ? [] : [{ libraryId: m.libraryId, text: m.text }])), ...whole.source.from.flatMap((f) => (f.entry === undefined ? [] : [{ libraryId: f.libraryId, entry: f.entry }]))]);
+    if (held.length > 0) { setFailed(t('rights.out.refused', { count: held.length, list: held.join(', ') })); return; }
     openPrint(printBooklet(whole.source.doc, paper));
   };
   const songs = items.filter((i) => i.kind !== 'heading').length;
@@ -122,6 +128,7 @@ function List({ me, store, library, book, items, title, whole, here }: { me: Me;
         {writes ? <TitleField key={title} value={title} onSave={(next) => { const e = store.own(book.id); if (e !== undefined) void save([patched(e, { title: next })]); }} /> : <h1 className="wk-h1">{title}</h1>}
         <p className="lit-meta">{t('songbook.items', { count: songs })}{writes && <> · <a href={here('dane')}>{t('songbook.allFields')}</a></>}</p>
         {writes && <FinishBar ring={me.ring} store={store} library={library} entry={book} />}
+        {newSources && items.length > 0 && <p><a href={here(AS_FORM)}>{t('arrangements.page.asForm')}</a></p>}
       </header>
       {whole.source !== null && <>
         <ShowActions me={me} store={store} writes={library.writes} href={here('ekran')} source={() => whole.source} storeFor={storeById} />
@@ -169,33 +176,6 @@ function about(item: Item, t: ReturnType<typeof useT>): string {
   if (item.kind === 'hour') return [t(`liturgy.hours.${item.at.hour}`), item.at.date, roomById(item.at.libraryId)?.name ?? ''].filter((x) => x !== '').join(' · ');
   if (item.kind === 'own') return t('songbook.ownText');
   return item.kind === 'missing' ? t('songbook.missingNote') : '';
-}
-
-/* -- Moving: the row stays where it is until it is let go; a line shows where it will stand (no movement of the others) ------------------- */
-
-function useDrag(move: (from: number, to: number) => void) {
-  const list = useRef<HTMLOListElement | null>(null);
-  const [state, setState] = useState<{ from: number; to: number } | null>(null);
-  const now = useRef(state);
-  now.current = state;
-  const target = (y: number, from: number): number => {
-    const rows = [...(list.current?.children ?? [])].map((el) => el.getBoundingClientRect());
-    const over = rows.findIndex((r) => y < r.top + r.height / 2), slot = over < 0 ? rows.length : over;
-    return slot > from ? slot - 1 : slot;
-  };
-  const grip = (at: number) => ({
-    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); setState({ from: at, to: at }); },
-    onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => {
-      const s = now.current;
-      if (s === null) return;
-      if (e.clientY < 80) window.scrollBy(0, -14); else if (e.clientY > window.innerHeight - 80) window.scrollBy(0, 14);
-      const to = target(e.clientY, s.from);
-      if (to !== s.to) setState({ from: s.from, to });
-    },
-    onPointerUp: () => { const s = now.current; setState(null); if (s !== null && s.from !== s.to) move(s.from, s.to); },
-    onPointerCancel: () => setState(null)
-  });
-  return { list, from: state?.from ?? null, to: state?.to ?? null, grip };
 }
 
 /* -- Small fields that save when one leaves them ------------------------------------------------------- */

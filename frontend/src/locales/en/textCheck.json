@@ -1,0 +1,46 @@
+{
+  "title": "What is not right in my texts",
+  "noPages": "This text has no page numbers. A quotation from it cannot say its page.",
+  "opening": "Opening the libraries",
+  "reading": {
+    "one": "Looking through the texts: {n} of {count}",
+    "other": "Looking through the texts: {n} of {count}"
+  },
+  "read": {
+    "one": "Looked through: {n} of {count} text",
+    "other": "Looked through: {n} of {count} texts"
+  },
+  "stop": "Stop",
+  "goOn": "Go on",
+  "someClosed": "Some libraries could not be opened. Their books are not in this list.",
+  "noTex": "The formulas could not be checked now.",
+  "noTexts": "None of your books has a text yet.",
+  "unknownBook": "A book you cannot see",
+  "filter": "Show only",
+  "all": "Everything",
+  "find": "Find a book",
+  "good": {
+    "one": "{count} text has nothing on this list.",
+    "other": "{count} texts have nothing on this list."
+  },
+  "more": "Show more ({count})",
+  "unread": {
+    "one": "{count} part could not be opened.",
+    "other": "{count} parts could not be opened."
+  },
+  "kind": {
+    "picture": "Picture missing",
+    "formula": "Formula cannot be drawn",
+    "dollar": "Single dollar sign",
+    "ref": "Reference to something that is not there",
+    "pages": "No page numbers",
+    "maybeFormula": "Small picture, perhaps a formula",
+    "loose": "Picture that lost its place"
+  },
+  "tex": {
+    "command": "It uses a command this app does not know.",
+    "bracket": "A bracket is missing, or there is one too many.",
+    "end": "Something is missing after a sign or at the end.",
+    "other": "It is not written the way the app can read it."
+  }
+}

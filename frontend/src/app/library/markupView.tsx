@@ -12,7 +12,8 @@ import { createPortal } from 'react-dom';
 
 import { blocksKeyOf, blocksOf, THESIS_LIMIT } from './blocks';
 import { aboutLine, isAnswered, statementOf, statementRole } from './statement';
-import { citeSegs, newCiteState, originOf, refLabel, workBehind, type CiteState, type Seg } from './libraryCite';
+import { newCiteState, originOf, refLabel, workBehind, type CiteState, type Seg } from './libraryCite';
+import { cite, cited, listed, seenWork, yearLetters, type CiteOptions, type CiteStyle } from './cite/cite';
 import { isSource, isWithheld, ownTitle, refTarget, str, type LibEntry, type Lookup } from './libraryKinds';
 import { inlineWords, isTextColor, markdownNotesAcross, parseInline, parseMarkup, unreadable, walkBlocks, walkInline, type Block, type Inline, type MarkupAttrs } from './libraryMarkup';
 import { later } from '../ui/later';
@@ -49,7 +50,8 @@ export function Segs({ segs }: { segs: readonly Seg[] }) {
  * Seite). Ohne beides steht nur sein Name da.
  */
 export interface MarkupLinkTo {
-  readonly hrefOf?: (entry: LibEntry) => string | undefined;
+  /* `locator`: the place a footnote names (a minute of something spoken, for one) */
+  readonly hrefOf?: (entry: LibEntry, locator?: string) => string | undefined;
   readonly open?: (entry: LibEntry) => void;
   /**
    * 2026-11-05 (Prompt 24) — ein Verweis in eine andere Baza ([[Wort|@@historia:@…]], `cogita/worlds.ts`): wie er gezeichnet
@@ -72,14 +74,14 @@ function NoteActs({ children }: { children: ReactNode }) {
 }
 
 /** 2026-11-08 — jede lesbare Quelle eines Przypis führt zu ihrem Eintrag („Otwórz źródło"), auch ohne abgeschriebenen Text. */
-function CitationSource({ entry, look }: { entry: LibEntry; look: Lookup }) {
+function CitationSource({ entry, look, locator }: { entry: LibEntry; look: Lookup; locator: string }) {
   const t = useT();
   const to = useContext(MarkupLinks);
   /* 2026-12-20 — nur die Angabe ist öffentlich (`scriptorium/sermons/publish.ts`): kein Weg zu einem Eintrag, den es hier nicht gibt. */
   if (isWithheld(entry)) return null;
   const owner = (entry as LibEntry & { libraryId?: string }).libraryId;
   const workspace = typeof window !== 'undefined' && window.location.hash.startsWith('#/workspace');
-  const href = to.hrefOf?.(entry) ?? (workspace && owner !== undefined ? viewPath('library', owner, entry.id) : undefined);
+  const href = to.hrefOf?.(entry, locator) ?? (workspace && owner !== undefined ? viewPath('library', owner, entry.id) : undefined);
   const title = t('librarySource.openSourceTitle', { name: ownTitle(entry, look) });
   if (href !== undefined) return <> <a className="src-jump" href={href} title={title}>{t('librarySource.openSource')}</a></>;
   if (to.open !== undefined) return <> <button type="button" className="src-jump" onClick={() => to.open!(entry)} title={title}>{t('librarySource.openSource')}</button></>;
@@ -130,7 +132,13 @@ export interface Notes {
   readonly numbers: WeakMap<Inline, number>;
   readonly list: Note[];
   readonly works: LibEntry[];
+  /** 2026-12-31 — how it was asked to be cited; style 2 stands in the sentence (`said`) and has no number. */
+  readonly how: CiteHow;
+  readonly said: WeakMap<Inline, Seg[]>;
 }
+/** 2026-12-31 — the style of the footnotes, and whether my own finished texts are cited too (`cite/cite.ts`); nothing said: as always. */
+export interface CiteHow extends CiteOptions { readonly style?: CiteStyle }
+const AS_ALWAYS: CiteHow = {};
 
 /**
  * Ein Durchgang VOR dem Zeichnen: jede Fussnote bekommt ihre Nummer in der
@@ -139,7 +147,13 @@ export interface Notes {
  * Gezählt wird an den GELESENEN Bäumen: dieselben Objekte müssen danach
  * gezeichnet werden (die Nummern hängen an ihnen).
  */
-export function countNotes(parts: readonly (readonly Block[])[], look: Lookup): Notes {
+export function countNotes(parts: readonly (readonly Block[])[], look: Lookup, asked: CiteHow = AS_ALWAYS): Notes {
+  if (asked.style !== 'authorYear') return count(parts, look, asked);
+  /* "2007a" is known only when every work is */
+  return count(parts, look, { ...asked, letters: yearLetters(count(parts, look, asked).works, look) });
+}
+function count(parts: readonly (readonly Block[])[], look: Lookup, how: CiteHow): Notes {
+  const said = new WeakMap<Inline, Seg[]>();
   const numbers = new WeakMap<Inline, number>();
   const list: Note[] = [];
   const works: LibEntry[] = [];
@@ -169,26 +183,27 @@ export function countNotes(parts: readonly (readonly Block[])[], look: Lookup): 
   const onInline = (inline: Inline) => {
       if (inline.t === 'cite') {
         /* 2026-10-22 — nur die Quellen kommen in die Fussnote; eigene Einträge stehen als Link im Text. */
-        const sources = inline.items.filter((item) => isSource(refTarget(look, item.key)));
+        const sources = inline.items.filter((item) => cited(refTarget(look, item.key), look, how));
         if (sources.length === 0) return;
         const n = list.length + 1;
-        numbers.set(inline, n);
+        if (how.style !== 'authorYear') numbers.set(inline, n);
         const segs: Seg[] = [];
         /* 2026-10-24 — hat das zitierte Werk einen Text, den dieser Leser lesen darf: dorthin (`SourceJump.tsx`). */
         const jumps: { entry: LibEntry; workId?: string; locator: string }[] = [];
         sources.forEach((item, i) => {
           const target = refTarget(look, item.key);
-          const work = workBehind(target, look);
+          const seen = seenWork(target, item.locator, look, how), work = listed(target, look, how);
           if (work !== undefined) works.push(work);
-          if (target !== undefined) jumps.push({ entry: work ?? target, workId: work?.id, locator: target.kind === 'quote' ? (item.locator || str(target.data, 'locator')) : item.locator });
+          if (target !== undefined) jumps.push({ entry: work ?? target, workId: seen?.work.id, locator: seen?.place ?? item.locator });
           if (i > 0) segs.push({ text: '; ' });
-          segs.push(...citeSegs(target, item.locator, look, state));
+          segs.push(...cite(how.style ?? 'notes', target, item.locator, look, state, how));
         });
+        if (how.style === 'authorYear') { said.set(inline, segs); return; }
         /*
           2026-11-11 (Eigentümer: „drei Links an jeder Fussnote sind zu viel") — EIN kleines Zeichen je Fussnote; ein Tippen klappt
           „Otwórz źródło", „pokaż w tekście" und „czytnik" auf.
         */
-        list.push({ n, body: <><Segs segs={segs} />.{jumps.length > 0 && <NoteActs>{jumps.map((j, i) => <Fragment key={i}><CitationSource entry={j.entry} look={look} />{j.workId !== undefined && <TextJump look={look} workId={j.workId} locator={j.locator} />}</Fragment>)}</NoteActs>}</> });
+        list.push({ n, body: <><Segs segs={segs} />.{jumps.length > 0 && <NoteActs>{jumps.map((j, i) => <Fragment key={i}><CitationSource entry={j.entry} look={look} locator={j.locator} />{j.workId !== undefined && <TextJump look={look} workId={j.workId} locator={j.locator} />}</Fragment>)}</NoteActs>}</> });
       } else if (inline.t === 'note') {
         const n = list.length + 1;
         numbers.set(inline, n);
@@ -199,7 +214,7 @@ export function countNotes(parts: readonly (readonly Block[])[], look: Lookup): 
 
   for (const blocks of parts) walkBlocks(blocks, onBlock(new Set()), onInline);
 
-  return { numbers, list, works };
+  return { numbers, list, works, how, said };
 }
 
 /* -- Aussagen (2026-10-22; seit 2026-10-23 jeder Eintrag mit Feld `blocks`) ------------------------ */
@@ -247,12 +262,11 @@ function Runs({ runs, look, notes, prefix }: { runs: readonly ParsedRun[]; look:
         /* 2026-10-22 — ein eigener Eintrag in einer Zelle ist ein Link; eine Quelle (Łk 1,35) steht als Name da. */
         if (target !== undefined && !isSource(target)) return <OwnRef key={i} token={run.ref} locator={run.locator} look={look} />;
         /* 2026-10-24 — eine Stelle eines Werks mit Text (der Vers eines Komentarza biblijnego): dorthin. */
-        const work = workBehind(target, look);
-        const locator = target?.kind === 'quote' ? (run.locator || str(target.data, 'locator')) : run.locator;
+        const seen = seenWork(target, run.locator, look);
         return (
           <Fragment key={i}>
             <span className={target === undefined ? 'lib-ref is-unreadable' : 'lib-ref'}>{refLabel(run.ref, run.locator, look)}</span>
-            {work !== undefined && <TextJump look={look} workId={work.id} locator={locator} />}
+            {seen !== undefined && <TextJump look={look} workId={seen.work.id} locator={seen.place} />}
           </Fragment>
         );
       })}
@@ -407,10 +421,11 @@ export function Inlines({ list, notes, prefix = '', look }: { list: readonly Inl
           case 'cite': {
             const n = notes?.numbers.get(one);
             /* Eigene Einträge in der Klammer stehen als Links im Text — „(zob. …)", wo sonst die Fussnote stünde; nur die Quellen haben eine. */
-            const own = look === undefined ? [] : one.items.filter((item) => !isSource(refTarget(look, item.key)));
+            const own = look === undefined ? [] : one.items.filter((item) => !cited(refTarget(look, item.key), look, notes?.how)), brackets = notes?.said.get(one);
             return (
               <Fragment key={i}>
                 {own.length > 0 && <> (zob. {own.map((item, j) => <Fragment key={j}>{j > 0 && '; '}<OwnRef token={item.key} locator={item.locator} look={look} /></Fragment>)})</>}
+                {brackets !== undefined && <> (<Segs segs={brackets} />)</>}
                 {n !== undefined && <FnRef n={n} prefix={prefix} />}
               </Fragment>
             );

@@ -1,0 +1,190 @@
+book full -	A. J. Lis, *Rzeka i most. Szkice*, t. 2, tłum. B. Wilk, wyd. 3, Zalesie 1998
+book full s. 23	A. J. Lis, *Rzeka i most. Szkice*, t. 2, tłum. B. Wilk, wyd. 3, Zalesie 1998, s. 23
+book short -	A. J. Lis, *Rzeka i most*, dz. cyt.
+book short s. 23	A. J. Lis, *Rzeka i most*, dz. cyt., s. 23
+book bib -	Lis A. J., *Rzeka i most. Szkice*, t. 2, tłum. B. Wilk, wyd. 3, Wydawnictwo Brzeg, Zalesie 1998
+book bib s. 23	Lis A. J., *Rzeka i most. Szkice*, t. 2, tłum. B. Wilk, wyd. 3, Wydawnictwo Brzeg, Zalesie 1998
+book-bare full -	*Dom nad wodą wielką i szeroką*
+book-bare full s. 23	*Dom nad wodą wielką i szeroką*, s. 23
+book-bare short -	*Dom nad wodą wielką…*, dz. cyt.
+book-bare short s. 23	*Dom nad wodą wielką…*, dz. cyt., s. 23
+book-bare bib -	*Dom nad wodą wielką i szeroką*
+book-bare bib s. 23	*Dom nad wodą wielką i szeroką*
+book-two full -	A. J. Lis, B. Wilk, *Dwa brzegi*, Zalesie 1998
+book-two full s. 23	A. J. Lis, B. Wilk, *Dwa brzegi*, Zalesie 1998, s. 23
+book-two short -	A. J. Lis, B. Wilk, *Dwa brzegi*, dz. cyt.
+book-two short s. 23	A. J. Lis, B. Wilk, *Dwa brzegi*, dz. cyt., s. 23
+book-two bib -	Lis A. J., Wilk B., *Dwa brzegi*, Wydawnictwo Brzeg, Zalesie 1998
+book-two bib s. 23	Lis A. J., Wilk B., *Dwa brzegi*, Wydawnictwo Brzeg, Zalesie 1998
+book-four full -	A. J. Lis i in., *Cztery brzegi*, Zalesie 1998
+book-four full s. 23	A. J. Lis i in., *Cztery brzegi*, Zalesie 1998, s. 23
+book-four short -	A. J. Lis i in., *Cztery brzegi*, dz. cyt.
+book-four short s. 23	A. J. Lis i in., *Cztery brzegi*, dz. cyt., s. 23
+book-four bib -	Lis A. J. i in., *Cztery brzegi*, Wydawnictwo Brzeg, Zalesie 1998
+book-four bib s. 23	Lis A. J. i in., *Cztery brzegi*, Wydawnictwo Brzeg, Zalesie 1998
+book-edited full -	*Księga rzek*, red. C. Sowa-Bór, Zalesie 1998
+book-edited full s. 23	*Księga rzek*, red. C. Sowa-Bór, Zalesie 1998, s. 23
+book-edited short -	*Księga rzek*, dz. cyt.
+book-edited short s. 23	*Księga rzek*, dz. cyt., s. 23
+book-edited bib -	*Księga rzek*, red. C. Sowa-Bór, Wydawnictwo Brzeg, Zalesie 1998
+book-edited bib s. 23	*Księga rzek*, red. C. Sowa-Bór, Wydawnictwo Brzeg, Zalesie 1998
+book-org full -	Towarzystwo Rzeczne, *Sprawozdanie*, Zalesie 1998
+book-org full s. 23	Towarzystwo Rzeczne, *Sprawozdanie*, Zalesie 1998, s. 23
+book-org short -	Towarzystwo Rzeczne, *Sprawozdanie*, dz. cyt.
+book-org short s. 23	Towarzystwo Rzeczne, *Sprawozdanie*, dz. cyt., s. 23
+book-org bib -	Towarzystwo Rzeczne, *Sprawozdanie*, Wydawnictwo Brzeg, Zalesie 1998
+book-org bib s. 23	Towarzystwo Rzeczne, *Sprawozdanie*, Wydawnictwo Brzeg, Zalesie 1998
+chapter full -	D. Dąb, *O promach*, w: *Księga rzek*, red. C. Sowa-Bór, Zalesie 1998
+chapter full s. 23	D. Dąb, *O promach*, w: *Księga rzek*, red. C. Sowa-Bór, Zalesie 1998, s. 23
+chapter short -	D. Dąb, *O promach*, dz. cyt.
+chapter short s. 23	D. Dąb, *O promach*, dz. cyt., s. 23
+chapter bib -	Dąb D., *O promach*, w: *Księga rzek*, red. C. Sowa-Bór, Wydawnictwo Brzeg, Zalesie 1998, s. 45–60
+chapter bib s. 23	Dąb D., *O promach*, w: *Księga rzek*, red. C. Sowa-Bór, Wydawnictwo Brzeg, Zalesie 1998, s. 45–60
+chapter-alone full -	D. Dąb, *O wiosłach*, 2001
+chapter-alone full s. 23	D. Dąb, *O wiosłach*, 2001, s. 23
+chapter-alone short -	D. Dąb, *O wiosłach*, dz. cyt.
+chapter-alone short s. 23	D. Dąb, *O wiosłach*, dz. cyt., s. 23
+chapter-alone bib -	Dąb D., *O wiosłach*, 2001
+chapter-alone bib s. 23	Dąb D., *O wiosłach*, 2001
+journal full -	*Zeszyty Rzeczne*
+journal full s. 23	*Zeszyty Rzeczne*, s. 23
+journal short -	*Zeszyty Rzeczne*, dz. cyt.
+journal short s. 23	*Zeszyty Rzeczne*, dz. cyt., s. 23
+journal bib -	*Zeszyty Rzeczne*
+journal bib s. 23	*Zeszyty Rzeczne*
+article full -	B. Wilk, *Mgła*, „Zeszyty Rzeczne” 12 (2020), nr 3
+article full s. 23	B. Wilk, *Mgła*, „Zeszyty Rzeczne” 12 (2020), nr 3, s. 23
+article short -	B. Wilk, *Mgła*, dz. cyt.
+article short s. 23	B. Wilk, *Mgła*, dz. cyt., s. 23
+article bib -	Wilk B., *Mgła*, „Zeszyty Rzeczne” 12 (2020), nr 3, s. 7–19
+article bib s. 23	Wilk B., *Mgła*, „Zeszyty Rzeczne” 12 (2020), nr 3, s. 7–19
+document full -	Anonim z Doliny, *De fluminibus*
+document full s. 23	Anonim z Doliny, *De fluminibus*, s. 23
+document short -	Anonim z Doliny, *De fluminibus*, dz. cyt.
+document short s. 23	Anonim z Doliny, *De fluminibus*, dz. cyt., s. 23
+document bib -	Anonim z Doliny, *De fluminibus*, Dolina 1420
+document bib s. 23	Anonim z Doliny, *De fluminibus*, Dolina 1420
+web full -	B. Wilk, *O łodziach*, <https://example.org/lodzie_%231>, (dostęp: 2026-05-02)
+web full s. 23	B. Wilk, *O łodziach*, <https://example.org/lodzie_%231>, (dostęp: 2026-05-02), s. 23
+web short -	B. Wilk, *O łodziach*, dz. cyt.
+web short s. 23	B. Wilk, *O łodziach*, dz. cyt., s. 23
+web bib -	Wilk B., *O łodziach*, <https://example.org/lodzie_%231>, (dostęp: 2026-05-02)
+web bib s. 23	Wilk B., *O łodziach*, <https://example.org/lodzie_%231>, (dostęp: 2026-05-02)
+bible full -	*Pismo Święte* (BX), wyd. 5, Zalesie 1980
+bible full s. 23	s. 23 (BX)
+bible short -	*Pismo Święte* (BX), wyd. 5, Zalesie 1980
+bible short s. 23	s. 23 (BX)
+bible bib -	*Pismo Święte* (BX), wyd. 5, Brzeg, Zalesie 1980
+bible bib s. 23	*Pismo Święte* (BX), wyd. 5, Brzeg, Zalesie 1980
+bible-bare full -	*Biblia bez skrótu*
+bible-bare full s. 23	s. 23
+bible-bare short -	*Biblia bez skrótu*
+bible-bare short s. 23	s. 23
+bible-bare bib -	*Biblia bez skrótu*
+bible-bare bib s. 23	*Biblia bez skrótu*
+lecture full -	A. J. Lis, *Wykład o tamie*, Zalesie 1999
+lecture full s. 23	A. J. Lis, *Wykład o tamie*, Zalesie 1999, s. 23
+lecture short -	A. J. Lis, *Wykład o tamie*, dz. cyt.
+lecture short s. 23	A. J. Lis, *Wykład o tamie*, dz. cyt., s. 23
+lecture bib -	Lis A. J., *Wykład o tamie*, Zalesie 1999
+lecture bib s. 23	Lis A. J., *Wykład o tamie*, Zalesie 1999
+other full -	*Notatki*
+other full s. 23	*Notatki*, s. 23
+other short -	*Notatki*, dz. cyt.
+other short s. 23	*Notatki*, dz. cyt., s. 23
+other bib -	*Notatki*
+other bib s. 23	*Notatki*
+piece full -	D. Dąb, *Pieśń o rzece*, op. 3, sł. B. Wilk, oprac. A. J. Lis
+piece full s. 23	D. Dąb, *Pieśń o rzece*, op. 3, sł. B. Wilk, oprac. A. J. Lis, s. 23
+piece short -	D. Dąb, *Pieśń o rzece*, dz. cyt.
+piece short s. 23	D. Dąb, *Pieśń o rzece*, dz. cyt., s. 23
+piece bib -	Dąb D., *Pieśń o rzece*, op. 3, sł. Wilk B., oprac. Lis A. J.
+piece bib s. 23	Dąb D., *Pieśń o rzece*, op. 3, sł. Wilk B., oprac. Lis A. J.
+score full -	D. Dąb, *Pieśń o rzece* [nuty], sł. B. Wilk, oprac. A. J. Lis, red. C. Sowa-Bór, t. 1, Zalesie 2005
+score full s. 23	D. Dąb, *Pieśń o rzece* [nuty], sł. B. Wilk, oprac. A. J. Lis, red. C. Sowa-Bór, t. 1, Zalesie 2005, s. 23
+score short -	D. Dąb, *Pieśń o rzece*, dz. cyt.
+score short s. 23	D. Dąb, *Pieśń o rzece*, dz. cyt., s. 23
+score bib -	Dąb D., *Pieśń o rzece* [nuty], sł. Wilk B., oprac. Lis A. J., red. C. Sowa-Bór, t. 1, Nuta, Zalesie 2005
+score bib s. 23	Dąb D., *Pieśń o rzece* [nuty], sł. Wilk B., oprac. Lis A. J., red. C. Sowa-Bór, t. 1, Nuta, Zalesie 2005
+album full -	*Rzeczne pieśni*, wyk. Towarzystwo Rzeczne, [płyta], Płytarnia, 2010, PL 7
+album full s. 23	*Rzeczne pieśni*, wyk. Towarzystwo Rzeczne, [płyta], Płytarnia, 2010, PL 7, s. 23
+album short -	Towarzystwo Rzeczne, *Rzeczne pieśni*, dz. cyt.
+album short s. 23	Towarzystwo Rzeczne, *Rzeczne pieśni*, dz. cyt., s. 23
+album bib -	*Rzeczne pieśni*, wyk. Towarzystwo Rzeczne, [płyta], Płytarnia, 2010, PL 7
+album bib s. 23	*Rzeczne pieśni*, wyk. Towarzystwo Rzeczne, [płyta], Płytarnia, 2010, PL 7
+recording full -	*Pieśń o rzece* (D. Dąb), wyk. Towarzystwo Rzeczne, oprac. A. J. Lis, [nagranie], w: *Rzeczne pieśni*, nr 5, Płytarnia, 2010
+recording full s. 23	*Pieśń o rzece* (D. Dąb), wyk. Towarzystwo Rzeczne, oprac. A. J. Lis, [nagranie], w: *Rzeczne pieśni*, nr 5, Płytarnia, 2010, s. 23
+recording short -	D. Dąb, *Pieśń o rzece*, dz. cyt.
+recording short s. 23	D. Dąb, *Pieśń o rzece*, dz. cyt., s. 23
+recording bib -	*Pieśń o rzece* (D. Dąb), wyk. Towarzystwo Rzeczne, oprac. Lis A. J., [nagranie], w: *Rzeczne pieśni*, nr 5, Płytarnia, 2010
+recording bib s. 23	*Pieśń o rzece* (D. Dąb), wyk. Towarzystwo Rzeczne, oprac. Lis A. J., [nagranie], w: *Rzeczne pieśni*, nr 5, Płytarnia, 2010
+note book|s. 1	A. J. Lis, *Rzeka i most. Szkice*, t. 2, tłum. B. Wilk, wyd. 3, Zalesie 1998, s. 1
+note book|s. 2	Tamże, s. 2
+note quote|	Tamże, s. 23
+note web|	B. Wilk, *O łodziach*, <https://example.org/lodzie_%231>, (dostęp: 2026-05-02)
+note book|s. 9	A. J. Lis, *Rzeka i most*, dz. cyt., s. 9
+note quote|s. 11	Tamże, s. 11
+note bible|J 6,35	J 6,35 (BX)
+note bible|J 6,36	J 6,36 (BX)
+note bible|	*Pismo Święte* (BX), wyd. 5, Zalesie 1980
+note book|	A. J. Lis, *Rzeka i most*, dz. cyt.
+note text|	*Kazanie nad rzeką* (2024-05-12)
+note text-bare|s. 2	*Tekst* s. 2
+note p-lis|s. 3	Adam Lis, s. 3
+note topic|	*Woda*
+note topic|x	*Woda*, x
+note gone|	[brak źródła]
+note gone|s. 1	[brak źródła], s. 1
+note quote-bible|	J 1,1 (BX)
+note quote-loose|	Cytat, s. 4
+note quote-bare|	Cytat
+note article|s. 8	B. Wilk, *Mgła*, „Zeszyty Rzeczne” 12 (2020), nr 3, s. 8
+note article|s. 8	Tamże, s. 8
+note chapter|s. 50	D. Dąb, *O promach*, w: *Księga rzek*, red. C. Sowa-Bór, Zalesie 1998, s. 50
+note article|s. 9	B. Wilk, *Mgła*, dz. cyt., s. 9
+note chapter|	D. Dąb, *O promach*, dz. cyt.
+note recording|1:23	*Pieśń o rzece* (D. Dąb), wyk. Towarzystwo Rzeczne, oprac. A. J. Lis, [nagranie], w: *Rzeczne pieśni*, nr 5, Płytarnia, 2010, 1:23
+note recording|2:00	Tamże, 2:00
+note score|	D. Dąb, *Pieśń o rzece* [nuty], sł. B. Wilk, oprac. A. J. Lis, red. C. Sowa-Bór, t. 1, Zalesie 2005
+note recording|	D. Dąb, *Pieśń o rzece*, dz. cyt.
+bibliography	Anonim z Doliny, *De fluminibus*, Dolina 1420
+bibliography	*Biblia bez skrótu*
+bibliography	Dąb D., *O promach*, w: *Księga rzek*, red. C. Sowa-Bór, Wydawnictwo Brzeg, Zalesie 1998, s. 45–60
+bibliography	Dąb D., *O wiosłach*, 2001
+bibliography	Dąb D., *Pieśń o rzece* [nuty], sł. Wilk B., oprac. Lis A. J., red. C. Sowa-Bór, t. 1, Nuta, Zalesie 2005
+bibliography	Dąb D., *Pieśń o rzece*, op. 3, sł. Wilk B., oprac. Lis A. J.
+bibliography	*Dom nad wodą wielką i szeroką*
+bibliography	*Księga rzek*, red. C. Sowa-Bór, Wydawnictwo Brzeg, Zalesie 1998
+bibliography	Lis A. J. i in., *Cztery brzegi*, Wydawnictwo Brzeg, Zalesie 1998
+bibliography	Lis A. J., *Rzeka i most. Szkice*, t. 2, tłum. B. Wilk, wyd. 3, Wydawnictwo Brzeg, Zalesie 1998
+bibliography	Lis A. J., Wilk B., *Dwa brzegi*, Wydawnictwo Brzeg, Zalesie 1998
+bibliography	Lis A. J., *Wykład o tamie*, Zalesie 1999
+bibliography	*Notatki*
+bibliography	*Pieśń o rzece* (D. Dąb), wyk. Towarzystwo Rzeczne, oprac. Lis A. J., [nagranie], w: *Rzeczne pieśni*, nr 5, Płytarnia, 2010
+bibliography	*Pismo Święte* (BX), wyd. 5, Brzeg, Zalesie 1980
+bibliography	*Rzeczne pieśni*, wyk. Towarzystwo Rzeczne, [płyta], Płytarnia, 2010, PL 7
+bibliography	Towarzystwo Rzeczne, *Sprawozdanie*, Wydawnictwo Brzeg, Zalesie 1998
+bibliography	Wilk B., *Mgła*, „Zeszyty Rzeczne” 12 (2020), nr 3, s. 7–19
+bibliography	Wilk B., *O łodziach*, <https://example.org/lodzie_%231>, (dostęp: 2026-05-02)
+bibliography	*Zeszyty Rzeczne*
+origin quote	A. J. Lis, Rzeka i most. Szkice, s. 23
+origin quote-bible	J 1,1 (BX)
+origin quote-loose	s. 4
+origin quote-bare	
+label book s. 1	Rzeka i most. Szkice, s. 1
+label bible J 1,1	J 1,1
+label bible -	Pismo Święte
+label quote s. 2	A. J. Lis, Rzeka i most. Szkice, s. 23, s. 2
+label text -	Kazanie nad rzeką
+label gone s. 1	[odwołanie niedostępne]
+latex notes	Pierwsze zdanie\footnote{A. J. Lis, \emph{Rzeka i most. Szkice}, t. 2, tłum. B. Wilk, wyd. 3, Zalesie 1998, s. 5.}. Drugie\footnote{Tamże, s. 6; B. Wilk, \emph{O łodziach}, \href{https://example.org/lodzie_\%231}{https://example.org/lodzie\_\%231}, (dostęp: 2026-05-02).}. Trzecie\footnote{A. J. Lis, \emph{Rzeka i most}, dz. cyt., s. 23.} i czwarte (zob. \emph{Kazanie nad rzeką}), piąte (zob. \emph{Kazanie nad rzeką})\footnote{A. J. Lis i in., \emph{Cztery brzegi}, Zalesie 1998, s. 7.}.\footnote{Własna uwaga.} Szóste\footnote{A. J. Lis, \emph{Rzeka i most}, dz. cyt., s. 8.}.⏎⏎Siódme\footnote{J 6,35 (BX).} i\footnote{[brak źródła], s. 1.} oraz\footnote{D. Dąb, \emph{O promach}, w: \emph{Księga rzek}, red. C. Sowa-Bór, Zalesie 1998, s. 50; Anonim z Doliny, \emph{De fluminibus}, 24.}\footnote{Adam Lis.}.
+latex notes sources	\section*{Źródła}⏎\begin{itemize}[label={},leftmargin=1.5em,itemindent=-1.5em]⏎  \item Anonim z Doliny, \emph{De fluminibus}, Dolina 1420.⏎  \item Dąb D., \emph{O promach}, w: \emph{Księga rzek}, red. C. Sowa-Bór, Wydawnictwo Brzeg, Zalesie 1998, s. 45--60.⏎  \item Lis A. J. i in., \emph{Cztery brzegi}, Wydawnictwo Brzeg, Zalesie 1998.⏎  \item Lis A. J., \emph{Rzeka i most. Szkice}, t. 2, tłum. B. Wilk, wyd. 3, Wydawnictwo Brzeg, Zalesie 1998.⏎  \item \emph{Pismo Święte} (BX), wyd. 5, Brzeg, Zalesie 1980.⏎  \item Wilk B., \emph{O łodziach}, \href{https://example.org/lodzie_\%231}{https://example.org/lodzie\_\%231}, (dostęp: 2026-05-02).⏎\end{itemize}
+latex authorYear	Pierwsze zdanie (Lis 1998, s. 5). Drugie (Lis 1998, s. 6; Wilk). Trzecie (Lis 1998, s. 23) i czwarte (zob. \emph{Kazanie nad rzeką}), piąte (zob. \emph{Kazanie nad rzeką}) (Lis 1998, s. 7).\footnote{Własna uwaga.} Szóste (Lis 1998, s. 8).⏎⏎Siódme (Pismo Święte 1980, J 6,35) i (s. 1) oraz (Dąb, s. 50; Anonim z Doliny 1420, 24) (Adam Lis).
+latex authorYear sources	\section*{Źródła}⏎\begin{itemize}[label={},leftmargin=1.5em,itemindent=-1.5em]⏎  \item Anonim z Doliny, \emph{De fluminibus}, Dolina 1420.⏎  \item Dąb D., \emph{O promach}, w: \emph{Księga rzek}, red. C. Sowa-Bór, Wydawnictwo Brzeg, Zalesie 1998, s. 45--60.⏎  \item Lis A. J. i in., \emph{Cztery brzegi}, Wydawnictwo Brzeg, Zalesie 1998.⏎  \item Lis A. J., \emph{Rzeka i most. Szkice}, t. 2, tłum. B. Wilk, wyd. 3, Wydawnictwo Brzeg, Zalesie 1998.⏎  \item \emph{Pismo Święte} (BX), wyd. 5, Brzeg, Zalesie 1980.⏎  \item Wilk B., \emph{O łodziach}, \href{https://example.org/lodzie_\%231}{https://example.org/lodzie\_\%231}, (dostęp: 2026-05-02).⏎\end{itemize}
+screen notes	10
+screen sources	Anonim z Doliny, *De fluminibus*, Dolina 1420
+screen sources	Dąb D., *O promach*, w: *Księga rzek*, red. C. Sowa-Bór, Wydawnictwo Brzeg, Zalesie 1998, s. 45–60
+screen sources	Lis A. J. i in., *Cztery brzegi*, Wydawnictwo Brzeg, Zalesie 1998
+screen sources	Lis A. J., *Rzeka i most. Szkice*, t. 2, tłum. B. Wilk, wyd. 3, Wydawnictwo Brzeg, Zalesie 1998
+screen sources	*Pismo Święte* (BX), wyd. 5, Brzeg, Zalesie 1980
+screen sources	Wilk B., *O łodziach*, <https://example.org/lodzie_%231>, (dostęp: 2026-05-02)

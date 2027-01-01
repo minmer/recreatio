@@ -38,14 +38,16 @@ public static partial class Seat
          * Gezaehlt wird beim Oeffnen, und zwar in derselben Anweisung: eine
          * zweite waere eine zweite Runde und koennte ausbleiben.
          */
-        await using var cmd = new SqlCommand("""
+        var links = Schema.PersonalLinksKnown;
+        await using var cmd = new SqlCommand($"""
             UPDATE app.access
                SET view_count = view_count + 1
             OUTPUT inserted.id, inserted.area_id, inserted.seat_key_sealed, inserted.epoch,
                    inserted.expires_at,
                    inserted.verify_hash, inserted.verified_at, inserted.verify_fields,
                    inserted.verify_failures, inserted.invitation_id,
-                   inserted.own_name_sealed, inserted.name_sealed, inserted.name_epoch
+                   inserted.own_name_sealed, inserted.name_sealed, inserted.name_epoch,
+                   {(links ? $"inserted.learn_only, CAST(CASE WHEN {OwnSince("inserted")} IS NULL THEN 0 ELSE 1 END AS bit), CAST(CASE WHEN inserted.claimed_at IS NULL THEN 0 ELSE 1 END AS bit)" : "CAST(0 AS bit), CAST(0 AS bit), CAST(0 AS bit)")}
              WHERE token_sha256 = @token
                AND revoked_at IS NULL
                AND status = N'active'
@@ -71,12 +73,15 @@ public static partial class Seat
         string? verifyFieldsText;
         int failures;
         Guid? invitationId;
+        bool learnOnly, linkOwn, claimed;
 
         await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
         {
             if (!await reader.ReadAsync(ctx.RequestAborted))
             {
-                await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");
+                /* 0171 — a link that waits for its first opening, or that another one replaced, says so (Seat.Links.cs). */
+                await reader.CloseAsync();
+                await RefuseLinkAsync(ctx, connection, token);
                 return;
             }
 
@@ -95,7 +100,12 @@ public static partial class Seat
             ownName = reader.IsDBNull(10) ? null : (byte[])reader[10];
             named = reader.IsDBNull(11) ? null : (byte[])reader[11];
             namedEpoch = Names.Int(reader, 12);
+            learnOnly = reader.GetBoolean(13);
+            linkOwn = reader.GetBoolean(14);
+            claimed = reader.GetBoolean(15);
         }
+
+        var holders = Schema.PersonalLinksKnown ? await HoldersAsync(connection, seatId, areaId, ctx.RequestAborted) : [];
 
         /* 0095 — die Person eines Links: durch welchen Link sie da ist (sein Name steht in Klammern hinter ihrem). */
         var via = invitationId is Guid link ? await LinkLabelAsync(connection, link, ctx.RequestAborted) : null;
@@ -126,7 +136,7 @@ public static partial class Seat
          * Versiegelt unter dem Platzschluessel: der Dienst reicht ihn durch,
          * ohne ihn zu kennen.
          */
-        var bySeat = await GrantsAsync(connection, [seatId], ctx.RequestAborted);
+        var bySeat = await GrantsAsync(connection, [seatId], ctx.RequestAborted, dates: !learnOnly);
 
         /*
          * WAS ER SELBST EINGESANDT HAT (0027). Der Wertschluessel liegt ein
@@ -154,14 +164,24 @@ public static partial class Seat
             via,
             expiresAt,
 
+            /* 0171 — a class place that is only for learning; and whether only the person has this link. `links`: the service knows both. */
+            learnOnly,
+            links,
+            linkOwn,
+            /* R36 — how many accounts hold this place, and whether one of them leads the group: the page says so without being asked. */
+            accounts = holders.Count(h => h.Person),
+            leaderHolds = holders.Any(h => h.Leads),
+            /* R36 — two say that it is theirs. With no account left it is a place like every other one. */
+            claimed = claimed && holders.Any(h => h.Person),
+
             grants = bySeat.TryGetValue(seatId, out var list) ? list : [],
             submitted,
 
             /* 0047 — was dieser Mensch noch tun muss: Erweiterungen, die er ausfüllt, und Schritte. */
-            forms = await Form.SeatFormsAsync(connection, seatId, ctx.RequestAborted),
+            forms = learnOnly ? [] : await Form.SeatFormsAsync(connection, seatId, ctx.RequestAborted),
 
             /* 0091 — die Rollen, zu denen er gehört (die seines Formulars): ihr Schlüssel unter dem Platzschlüssel, und der Weg zu ihren Bereichen. */
-            roles = await SeatRolesAsync(connection, seatId, ctx.RequestAborted)
+            roles = await SeatRolesAsync(connection, seatId, ctx.RequestAborted, learnOnly)
         });
     }
 
@@ -172,7 +192,7 @@ public static partial class Seat
     /// Schlüssel, steht sie mit <c>keySealed = null</c> da — der Platz gehört
     /// schon dazu, nur lesen kann er noch nicht.
     /// </summary>
-    internal static async Task<object> SeatRolesAsync(SqlConnection connection, Guid seatId, CancellationToken ct)
+    internal static async Task<object> SeatRolesAsync(SqlConnection connection, Guid seatId, CancellationToken ct, bool learnOnly = false)
     {
         var held = new List<object>();
         var opened = new List<Guid>();
@@ -194,7 +214,7 @@ public static partial class Seat
             }
         }
 
-        return new { held, bundle = opened.Count == 0 ? null : await RoleBundle.BuildAsync(connection, opened, ct) };
+        return new { held, bundle = opened.Count == 0 ? null : await RoleBundle.BuildAsync(connection, opened, ct, dates: !learnOnly) };
     }
 
     /// <summary>
@@ -318,7 +338,7 @@ public static partial class Seat
     /// </para>
     /// </summary>
     private static async Task<Dictionary<Guid, List<object>>> GrantsAsync(
-        SqlConnection connection, IReadOnlyList<Guid> seatIds, CancellationToken ct)
+        SqlConnection connection, IReadOnlyList<Guid> seatIds, CancellationToken ct, bool dates = true)
     {
         var map = new Dictionary<Guid, List<object>>();
         if (seatIds.Count == 0) return map;
@@ -348,10 +368,12 @@ public static partial class Seat
         var areaIds = rows.Select(r => r.Area).Distinct().ToList();
         var areaNames = string.Join(", ", areaIds.Select((_, i) => $"@a{i}"));
 
-        await using (var cmd = new SqlCommand(
-            $"SELECT area_id, id, title, time_zone FROM app.calendar WHERE area_id IN ({areaNames});",
-            connection))
+        /* 0171 — the calendars of a group are not told to a place that is only for learning. */
+        if (dates)
         {
+            await using var cmd = new SqlCommand(
+                $"SELECT area_id, id, title, time_zone FROM app.calendar WHERE area_id IN ({areaNames});",
+                connection);
             for (var i = 0; i < areaIds.Count; i++) cmd.Parameters.AddWithValue($"@a{i}", areaIds[i]);
 
             await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -401,7 +423,8 @@ public static partial class Seat
         return map;
     }
 
-    public sealed record BindRequest(string RoleId, string SeatKeySealed);
+    /// <param name="LinkSealed">0171 — the link in use, sealed for this person alone: the place opens on every device of their account.</param>
+    public sealed record BindRequest(string RoleId, string SeatKeySealed, string? LinkSealed = null, string? NameSealed = null);
 
     /// <summary>
     /// Den Platz an eine Person binden.
@@ -452,42 +475,18 @@ public static partial class Seat
             return;
         }
 
-        Guid seatId;
-        await using (var find = new SqlCommand("""
-            SELECT id FROM app.access
-            WHERE token_sha256 = @token AND revoked_at IS NULL AND status = N'active'
-              AND (expires_at IS NULL OR expires_at > @now)
-              AND (verify_hash IS NULL OR verified_at IS NOT NULL);
-            """, connection))
+        if (!NameIn(body.NameSealed, out var name))
         {
-            find.Parameters.AddWithValue("@token",
-                SHA256.HashData(System.Text.Encoding.UTF8.GetBytes((token ?? string.Empty).Trim())));
-            find.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-
-            if (await find.ExecuteScalarAsync(ctx.RequestAborted) is not Guid found)
-            {
-                await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");
-                return;
-            }
-            seatId = found;
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelne imię.");
+            return;
         }
 
-        await using var upsert = new SqlCommand("""
-            UPDATE app.access_holder
-               SET seat_key_sealed = @blob, until = NULL
-             WHERE access_id = @seat AND role_id = @role;
-
-            IF @@ROWCOUNT = 0
-                INSERT INTO app.access_holder (access_id, role_id, added_by_role_id, since, seat_key_sealed)
-                VALUES (@seat, @role, @role, @now, @blob);
-            """, connection);
-
-        upsert.Parameters.AddWithValue("@seat", seatId);
-        upsert.Parameters.AddWithValue("@role", roleId);
-        upsert.Parameters.AddWithValue("@blob", wrapped);
-        upsert.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-
-        await upsert.ExecuteNonQueryAsync(ctx.RequestAborted);
+        /* 0171 — with a note, the name for the person to see, and the link in use for the other devices of this account (Seat.Holders.cs). */
+        if (await ConnectAsync(connection, Fingerprint(token), roleId, wrapped, Envelope(body.LinkSealed), name, ctx.RequestAborted) is not { } seatId)
+        {
+            await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");
+            return;
+        }
 
         await ctx.Response.WriteAsJsonAsync(new
         {
@@ -527,7 +526,9 @@ public static partial class Seat
             SELECT a.id, a.area_id, ar.name,
                    h.role_id, h.seat_key_sealed, a.epoch,
                    a.status, a.expires_at,
-                   a.own_name_sealed
+                   a.own_name_sealed,
+                   {(Schema.PersonalLinksKnown ? $"CASE WHEN {Lives("a")} AND {Fits("a")} THEN h.link_sealed END, a.learn_only, CAST(CASE WHEN {Lives("a")} THEN 1 ELSE 0 END AS bit)" : "CAST(NULL AS varbinary(max)), CAST(0 AS bit), CAST(0 AS bit)")},
+                   {PageOf("a")}
             FROM app.access_holder h
             JOIN app.access a  ON a.id = h.access_id
             JOIN app.area   ar ON ar.id = a.area_id
@@ -538,10 +539,11 @@ public static partial class Seat
             """, connection);
 
         for (var i = 0; i < mine.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", mine[i].Id);
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
 
         /* Erst sammeln, dann den Leser schliessen — siehe `OpenAsync`. */
         var rows = new List<(Guid Seat, Guid Area, string AreaName, Guid Role,
-            byte[] KeySealed, int Epoch, string Status, DateTimeOffset? Until, byte[]? OwnName)>();
+            byte[] KeySealed, int Epoch, string Status, DateTimeOffset? Until, byte[]? OwnName, byte[]? Link, bool LearnOnly, bool Lives, string? Page)>();
 
         await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
         {
@@ -552,14 +554,21 @@ public static partial class Seat
                     reader.GetGuid(3), (byte[])reader[4], reader.GetInt32(5),
                     reader.GetString(6),
                     reader.IsDBNull(7) ? null : reader.GetDateTimeOffset(7),
-                    reader.IsDBNull(8) ? null : (byte[])reader[8]));
+                    reader.IsDBNull(8) ? null : (byte[])reader[8],
+                    reader.IsDBNull(9) ? null : (byte[])reader[9], reader.GetBoolean(10), reader.GetBoolean(11), reader.IsDBNull(12) ? null : reader.GetString(12)));
             }
         }
 
-        var bySeat = await GrantsAsync(connection, rows.Select(r => r.Seat).ToList(), ctx.RequestAborted);
+        var bySeat = await GrantsAsync(connection, rows.Where(r => !r.LearnOnly).Select(r => r.Seat).ToList(), ctx.RequestAborted);
+        foreach (var (seat, keys) in await GrantsAsync(connection, rows.Where(r => r.LearnOnly).Select(r => r.Seat).Distinct().ToList(), ctx.RequestAborted, dates: false)) bySeat[seat] = keys;
 
+        /* 0171 — the kind of the role: only a person makes a new link for the place (Seat.OwnLinkAsync). */
+        var persons = mine.Where(r => r.Kind == "person").Select(r => r.Id).ToHashSet();
+        ctx.Response.Headers.CacheControl = "no-store";
         await ctx.Response.WriteAsJsonAsync(new
         {
+            links = Schema.PersonalLinksKnown,
+            gone = await GoneAsync(connection, [.. mine.Select(r => r.Id)], ctx.RequestAborted),
             seats = rows.Select(r => new
             {
                 seatId = Ids.ToText(r.Seat),
@@ -575,6 +584,12 @@ public static partial class Seat
 
                 status = r.Status,
                 expiresAt = r.Until,
+
+                /* 0171 — the link in use, for this person alone (null: not kept yet), and what the place is. */
+                linkSealed = r.Link is null ? null : Base64Url.Encode(r.Link),
+                learnOnly = r.LearnOnly,
+                mayRenew = r.Lives && persons.Contains(r.Role),
+                under = r.Page,
 
                 grants = bySeat.TryGetValue(r.Seat, out var list) ? list : []
             })

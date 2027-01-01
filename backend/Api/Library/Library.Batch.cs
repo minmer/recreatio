@@ -56,7 +56,8 @@ public static partial class Library
     public sealed record SaveManyEntry(string? EntryId, string? Kind, int Epoch, string? Sealed, int Version);
     public sealed record SaveManyRemove(string? EntryId, int Version);
     /// <summary>2026-11-22 — `Stage`: das Zeichen der abgelegten Stücke (0143); sie kommen vor `Entries` und `Remove`.</summary>
-    public sealed record SaveManyRequest(List<SaveManyEntry>? Entries, List<SaveManyRemove>? Remove = null, string? Stage = null);
+    /// <summary>0172 — <c>Reach</c>: how far whole texts and files go (Library.Rights.cs); always in the last request, also of a save in pieces.</summary>
+    public sealed record SaveManyRequest(List<SaveManyEntry>? Entries, List<SaveManyRemove>? Remove = null, string? Stage = null, List<SaveManyReach>? Reach = null);
     /// <summary>2026-11-22 — ein Stück: ohne `Token` beginnt es einen neuen Zapis (dann `Part` 0); dasselbe Stück zweimal ersetzt das erste.</summary>
     public sealed record SaveStageRequest(string? Token, int Part, List<SaveManyEntry>? Entries, List<SaveManyRemove>? Remove = null);
 
@@ -90,9 +91,11 @@ public static partial class Library
     /// <summary>2026-11-22 — dasselbe mit anderen Grenzen: ein Stück (<see cref="MaxStagePartItems"/>), ein Zapis aus Stücken (<see cref="MaxStagedItems"/>).</summary>
     public static (List<SaveManyRow>? Rows, string? Error) ReadSaveMany(SaveManyRequest? body, int maxItems, long maxBytes)
     {
-        var list = body?.Entries ?? (body?.Remove is { Count: > 0 } ? [] : null);
+        /* 0172 — a right alone may change, without any entry. */
+        var marks = body?.Reach is { Count: > 0 };
+        var list = body?.Entries ?? (body?.Remove is { Count: > 0 } || marks ? [] : null);
         var all = (list?.Count ?? 0) + (body?.Remove?.Count ?? 0);
-        if (list is null || all == 0 || all > maxItems) return (null, $"Od 1 do {maxItems} wpisów w jednym zapisie.");
+        if (list is null || all == 0 && !marks || all > maxItems) return (null, $"Od 1 do {maxItems} wpisów w jednym zapisie.");
         var rows = new List<SaveManyRow>(list.Count);
         var seen = new HashSet<Guid>();
         long total = 0;
@@ -194,6 +197,9 @@ public static partial class Library
             token = parsed;
         }
 
+        var (reach, reachError) = ReadReach(body?.Reach);
+        if (reach is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: {reachError}"); return; }
+
         List<SaveManyRow>? rows = null;
         List<SaveManyGone>? gone = null;
         if (token is null)
@@ -250,9 +256,13 @@ public static partial class Library
             return;
         }
 
+        if (reach.Count > 0 && !await Schema.RightsAsync(connection, ctx.RequestAborted)) { await FailNoRights(ctx); return; }
+
+        var leads = await LeadsForAsync(connection, who.Value.AccountId, library.Value.AreaId, reach, ctx.RequestAborted);
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
-        var (problems, had, growth) = await LockPartAsync(connection, tx, id, rows, gone, ctx.RequestAborted);
+        var (problems, had, growth) = await LockPartAsync(connection, tx, id, rows, gone, reach, ctx.RequestAborted);
         if (problems.Count > 0)
         {
             await tx.RollbackAsync(ctx.RequestAborted);
@@ -276,14 +286,20 @@ public static partial class Library
             return;
         }
 
+        var begun = DateTimeOffset.UtcNow;
         var (saved, removed) = await WritePartAsync(connection, tx, id, rows, gone, had, who.Value.AccountId, DateTimeOffset.MinValue, ctx.RequestAborted);
+        if (await RightsHoldAsync(ctx, connection, tx, id, reach, begun, leads) is not int waits)
+        {
+            if (token is Guid refused) await DropStageAsync(connection, null, refused, ctx.RequestAborted);
+            return;
+        }
 
         /* 2026-11-22 — die Stücke gehen mit derselben Transaktion: geschrieben ist, was sie trugen. */
         if (token is Guid done) await DropStageAsync(connection, tx, done, ctx.RequestAborted);
 
         ServiceFault.MayBeSaved(ctx);
         await tx.CommitAsync(ctx.RequestAborted);
-        await ctx.Response.WriteAsJsonAsync(new { saved = saved.Count, entries = saved, removed });
+        await ctx.Response.WriteAsJsonAsync(new { saved = saved.Count, entries = saved, removed, waits });
     }
 
     /*
@@ -294,17 +310,21 @@ public static partial class Library
     /// <summary>
     /// Sperrt, was es schon gibt (bis zum Ende der Transaktion), und nennt, was nicht geht — leer, wenn alles geht. `Growth`
     /// (2026-12-29): um so viele Einträge wächst die Bibliothek — neue und wiedergeholte dazu, gelöschte fort.
+    /// 0172 — what only gets a mark is locked here too, always the entries first, then the marks: two saves that mark the same thing would otherwise both
+    /// find no mark and both write one, or wait for each other.
     /// </summary>
     private static async Task<(List<SaveManyProblem> Problems, Dictionary<Guid, (Guid Library, int Version)> Had, int Growth)> LockPartAsync(
-        SqlConnection connection, SqlTransaction tx, Guid library, IReadOnlyList<SaveManyRow> rows, IReadOnlyList<SaveManyGone> gone, CancellationToken ct)
+        SqlConnection connection, SqlTransaction tx, Guid library, IReadOnlyList<SaveManyRow> rows, IReadOnlyList<SaveManyGone> gone, IReadOnlyList<ReachRow> marks, CancellationToken ct)
     {
         var had = new Dictionary<Guid, (Guid Library, int Version)>();
         var hadGone = new Dictionary<Guid, (Guid Library, int Version, bool Deleted)>();
-        foreach (var chunk in rows.Select(r => r.Id).Concat(gone.Select(g => g.Id)).Chunk(500))
+        foreach (var chunk in rows.Select(r => r.Id).Concat(gone.Select(g => g.Id)).Concat(marks.Where(m => m.Entry is not null).Select(m => m.Entry!.Value)).Distinct().Chunk(500))
         {
             var names = string.Join(", ", chunk.Select((_, i) => $"@i{i}"));
+            /* By their ids and nothing else: in a small table the database likes to read a whole other index instead, and holds it while another save needs it (1205).
+               With 7,000 entries it chooses this way by itself, with the same number of pages read: naming it costs nothing there. */
             await using var read = new SqlCommand(
-                $"SELECT id, library_id, version, CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END FROM app.library_entry WITH (UPDLOCK, HOLDLOCK) WHERE id IN ({names});", connection, tx) { CommandTimeout = SaveTimeout };
+                $"SELECT id, library_id, version, CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END FROM app.library_entry WITH (UPDLOCK, HOLDLOCK, FORCESEEK (pk_library_entry (id))) WHERE id IN ({names});", connection, tx) { CommandTimeout = SaveTimeout };
             for (var i = 0; i < chunk.Length; i++) read.Parameters.AddWithValue($"@i{i}", chunk[i]);
             await using var reader = await read.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -313,9 +333,36 @@ public static partial class Library
                 hadGone[reader.GetGuid(0)] = (reader.GetGuid(1), reader.GetInt32(2), reader.GetInt32(3) == 1);
             }
         }
+        foreach (var chunk in marks.Where(m => m.File is not null).Select(m => m.File!.Value).Chunk(500))
+        {
+            await using var hold = new SqlCommand($"DECLARE @one int; SELECT @one = size FROM app.library_file WITH (UPDLOCK, HOLDLOCK, FORCESEEK (pk_library_file (id))) WHERE id IN ({string.Join(", ", chunk.Select((_, i) => $"@f{i}"))});", connection, tx) { CommandTimeout = SaveTimeout };
+            for (var i = 0; i < chunk.Length; i++) hold.Parameters.AddWithValue($"@f{i}", chunk[i]);
+            await hold.ExecuteNonQueryAsync(ct);
+        }
         var problems = SaveManyProblems(library, rows, had);
         problems.AddRange(RemoveManyProblems(library, gone, hadGone));
         return (problems, had, rows.Count(r => !hadGone.TryGetValue(r.Id, out var before) || before.Deleted) - gone.Count);
+    }
+
+    /// <summary>
+    /// 0172 — the marks of this save, and whether what arrived may lie here (Library.Rights.cs). <c>null</c>: said no, everything rolled back. Otherwise how
+    /// many marks wait for whoever leads the group.
+    /// </summary>
+    private static async Task<int?> RightsHoldAsync(HttpContext ctx, SqlConnection connection, SqlTransaction tx, Guid library, List<ReachRow> reach, DateTimeOffset begun, bool leads)
+    {
+        if (await WriteReachAsync(connection, tx, library, reach, begun, leads, ctx.RequestAborted) is not int waits)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nic nie zapisano: oznaczenie praw nazywa coś, czego nie ma w tej bibliotece.");
+            return null;
+        }
+        if (await SettleAsync(connection, tx, library, SavedIds, moved: false, marked: reach.Count > 0, ctx.RequestAborted) is { Count: > 0 } unmarked)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await FailUnmarkedAsync(ctx, library, unmarked);
+            return null;
+        }
+        return waits;
     }
 
     /* -- 2026-12-08: EIN ZAPIS ÜBER MEHRERE BIBLIOTHEKEN ------------------------------------------------------------- */
@@ -324,11 +371,11 @@ public static partial class Library
     public const int MaxTogetherParts = 8;
 
     /// <summary>2026-12-08 — der Teil einer Bibliothek: wie ein Zapis (`Entries`, `Remove`) oder ihre abgelegten Stücke (`Stage`).</summary>
-    public sealed record SaveTogetherPart(string? Library, List<SaveManyEntry>? Entries, List<SaveManyRemove>? Remove = null, string? Stage = null);
+    public sealed record SaveTogetherPart(string? Library, List<SaveManyEntry>? Entries, List<SaveManyRemove>? Remove = null, string? Stage = null, List<SaveManyReach>? Reach = null);
     public sealed record SaveTogetherRequest(List<SaveTogetherPart>? Parts);
 
     /// <summary>Ein gelesener Teil: seine Bibliothek, das Zeichen seiner Stücke (oder keines) und, ohne Stücke, seine geprüften Zeilen.</summary>
-    public sealed record TogetherPart(Guid Library, Guid? Stage, SaveManyRequest Body, List<SaveManyRow>? Rows, List<SaveManyGone>? Gone);
+    public sealed record TogetherPart(Guid Library, Guid? Stage, SaveManyRequest Body, List<SaveManyRow>? Rows, List<SaveManyGone>? Gone, bool Leads = false);
 
     /// <summary>
     /// 2026-12-08 — was ein gemeinsamer Zapis trägt, ohne Datenbank geprüft (<c>Api.Tests/LibraryChecks.cs</c>): 1 bis
@@ -347,7 +394,9 @@ public static partial class Library
         {
             if (one is null || !Guid.TryParse(one.Library, out var library)) return (null, "Nieczytelny identyfikator biblioteki.");
             if (!libraries.Add(library)) return (null, $"Biblioteka {Ids.ToText(library)} stoi w zapisie dwa razy.");
-            var request = new SaveManyRequest(one.Entries, one.Remove);
+            var (reach, reachError) = ReadReach(one.Reach);
+            if (reach is null) return (null, $"Biblioteka {Ids.ToText(library)}: {reachError}");
+            var request = new SaveManyRequest(one.Entries, one.Remove, Reach: one.Reach);
             if (!string.IsNullOrEmpty(one.Stage))
             {
                 if (!Guid.TryParse(one.Stage, out var stage)) return (null, "Nieczytelny znacznik części zapisu.");
@@ -467,7 +516,13 @@ public static partial class Library
                 await Fail(ctx, StatusCodes.Status400BadRequest, $"Nic nie zapisano: biblioteka {Ids.ToText(part.Library)}: nie ma takiej epoki grupy.");
                 return null;
             }
-            parts.Add((part, rows!, gone!));
+            parts.Add((part with { Leads = await LeadsForAsync(connection, account, library.Value.AreaId, ReadReach(part.Body.Reach).Rows!, ctx.RequestAborted) }, rows!, gone!));
+        }
+        if (read.Any(p => p.Body.Reach is { Count: > 0 }) && !await Schema.RightsAsync(connection, ctx.RequestAborted))
+        {
+            await dropStages();
+            await FailNoRights(ctx);
+            return null;
         }
         var cross = CrossPartProblem(parts.Select(p => (p.Rows, p.Gone)));
         if (cross is null && parts.Sum(p => p.Rows.Count + p.Gone.Count) > MaxStagedItems) cross = $"najwyżej {MaxStagedItems} wpisów w jednym zapisie.";
@@ -495,7 +550,7 @@ public static partial class Library
         var growths = new List<int>();
         foreach (var (part, rows, gone) in parts)
         {
-            var (found, had, growth) = await LockPartAsync(connection, tx, part.Library, rows, gone, ctx.RequestAborted);
+            var (found, had, growth) = await LockPartAsync(connection, tx, part.Library, rows, gone, ReadReach(part.Body.Reach).Rows!, ctx.RequestAborted);
             problems.AddRange(found.Select(f => (part.Library, f)));
             hads.Add(had);
             growths.Add(growth);
@@ -526,9 +581,11 @@ public static partial class Library
         for (var i = 0; i < parts.Count; i++)
         {
             var (part, rows, gone) = parts[i];
+            var begun = DateTimeOffset.UtcNow;
             var (saved, removed) = await WritePartAsync(connection, tx, part.Library, rows, gone, hads[i], account, notBefore ?? DateTimeOffset.MinValue, ctx.RequestAborted);
+            if (await RightsHoldAsync(ctx, connection, tx, part.Library, ReadReach(part.Body.Reach).Rows!, begun, part.Leads) is not int waits) { await dropStages(); return null; }
             if (part.Stage is Guid done) await DropStageAsync(connection, tx, done, ctx.RequestAborted);
-            answer.Add(new { library = Ids.ToText(part.Library), saved = saved.Count, entries = saved, removed });
+            answer.Add(new { library = Ids.ToText(part.Library), saved = saved.Count, entries = saved, removed, waits });
         }
         return answer;
     }

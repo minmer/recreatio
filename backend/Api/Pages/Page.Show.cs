@@ -196,6 +196,8 @@ public static partial class Page
               AND a.revoked_at IS NULL AND a.status = N'active'
               AND (a.expires_at IS NULL OR a.expires_at > @now)
               AND (a.verify_hash IS NULL OR a.verified_at IS NOT NULL)
+              /* 0171 — pages for a group are nothing for a place that is only for learning. */
+              AND {Audience.Whole("a")}
               AND (EXISTS (SELECT 1 FROM app.access_slug g
                             WHERE g.access_id = a.id AND g.slug_id IN (@slug, @asked))
                    OR EXISTS (SELECT 1 FROM app.slug_area w WHERE w.slug_id = @slug AND {Audience.AtHome("a", "w.area_id")})
@@ -274,7 +276,7 @@ public static partial class Page
                 FROM app.access_holder h
                 JOIN app.access a ON a.id = h.access_id
                 WHERE h.until IS NULL AND h.role_id IN ({names})
-                  AND a.revoked_at IS NULL AND a.status = N'active'
+                  AND a.revoked_at IS NULL AND a.status = N'active' AND {Audience.Whole("a")}
                   AND (EXISTS (SELECT 1 FROM app.access_slug g
                                 WHERE g.access_id = a.id AND g.slug_id IN (@slug, @asked))
                        OR EXISTS (SELECT 1 FROM app.slug_area w WHERE w.slug_id = @slug AND {Audience.AtHome("a", "w.area_id")})

@@ -24,7 +24,7 @@ import { checkCollectionSet } from './collectionSetCheck';
 import {
   checkAddresses, checkArea, checkBookings, checkCalendar, checkChat, checkCommunity, checkContacts, checkEntries, checkForm,
   checkLamps, checkLibrary, checkLiturgy, checkMasses, checkPage, checkPersons, checkPlan, checkProgress, checkQuotes,
-  checkRegistry, checkRoles, checkScheme, checkScriptorium, checkSourceText, checkTasks, checkWorkspaceView, checkWorkTemplate, checkWorkWithText
+  checkRegistry, checkRights, checkRoles, checkScheme, checkScriptorium, checkSourceText, checkTasks, checkWorkspaceView, checkWorkTemplate, checkWorkWithText
 } from './parts';
 
 /** Was eine Prüfung ausser dem Dokument bekommen kann. */
@@ -56,6 +56,8 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   community: checkCommunity,
   addresses: checkAddresses,
   library: checkLibrary,
+  /* 0172 — what is said about the rights of sources (`library/rights/`). */
+  rights: checkRights,
   'work-with-text': checkWorkWithText,
   'source-text': (doc, ctx) => checkSourceText(doc, ctx.texts),
   quotes: checkQuotes,
@@ -81,10 +83,11 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   lamps: checkLamps,
   persons: checkPersons,
   'workspace-view': checkWorkspaceView,
-  /* 2026-12-29 — Orbis: the world, a region with its towers, one tower (`orbis/import/`), each checked by itself. */
+  /* 2026-12-29 — Orbis: the world, a region with its towers, one tower, filters (`orbis/import/`), each checked by itself. */
   'orbis-world': (doc) => checkOrbis(doc, 'world'),
   'orbis-region': (doc) => checkOrbis(doc, 'region'),
   'orbis-tower': (doc) => checkOrbis(doc, 'tower'),
+  'orbis-filter': (doc) => checkOrbis(doc, 'filter'),
   /* 2026-12-25 (order „Circles”, package 5) — a whole set of circles: every part with its own check, per circle. */
   /* 2026-12-27 — the parts meet each other as in the app: a knowledge base of the set is laid out in memory (the given one first, when there is one), so the boards a sermon names are really looked up. */
   'collection-set': async (doc, ctx) => {

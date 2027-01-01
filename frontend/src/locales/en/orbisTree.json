@@ -11,6 +11,16 @@
   "next": "Next: {tower}",
   "change": "Change goals",
   "reached": "You have reached all your goals.",
+  "rest": {
+    "hidden": "Rests, because it is not in your choice.",
+    "waits": "Rests, because it waits for something that is not in your choice yet.",
+    "region": "Rests, because nothing here is in your choice.",
+    "add": "Add it to my choice",
+    "addOne": "Add to my choice: {goal}",
+    "choice": "Look at my choice",
+    "all": { "one": "Nothing to do here now. {count} goal rests.", "other": "Nothing to do here now. {count} goals rest." },
+    "mark": "not in your choice"
+  },
   "pick": {
     "title": "What do you want to reach?",
     "says": "Choose areas or single towers. You will see the way there.",

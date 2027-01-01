@@ -67,8 +67,11 @@ import { SermonsView } from './sermons/SermonsView';
 import { structuresOf } from './sermons/sermonModel';
 import { WritingEditor } from './WritingEditor';
 import { BOOK_ROUTES, isSongbook, newSongbook } from './songbook/kind';
+import { useTrial } from '../core/trials';
+import { AS_FORM, isForm } from '../library/forms/kind';
 
 const SongbookView = lazy(() => import('./songbook/SongbookView').then((m) => ({ default: m.SongbookView })));
+const ArrangementView = lazy(() => import('../library/forms/ArrangementView')), FormsList = lazy(() => import('../library/forms/FormsList'));
 import { stepText } from './work/GuideBar';
 import { NewWork } from './work/NewWork';
 import { BalanceBar } from './work/OverviewView';
@@ -246,7 +249,7 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
   onChanged: () => void;
 }) {
   const t = useT();
-  const { store, failed } = useLibraryStore(me.ring, library);
+  const { store, failed } = useLibraryStore(me.ring, library), newSources = useTrial('sources');
   /* 2026-12-25 — a Scriptorium opens on its workshop; what is finished stands on the Library shelf. */
   const first = trail[0] ?? WORKSHOP_TAB;
 
@@ -256,8 +259,11 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
 
   /* 2026-12-27 — a songbook is a selection and has a page of its own; „All fields" and everything else opens the editor as before. */
   const chosen = isUuid(first) ? store.get(first) : undefined;
+  /* 2026-12-31 — an arrangement has a page of its own too, and a songbook can be read as one (nothing of it is changed): behind the switch. */
+  const arranged = !newSources || chosen === undefined ? null : isForm(chosen) && trail[1] !== 'dane' ? trail.slice(1) : isSongbook(chosen) && trail[1] === AS_FORM ? trail.slice(2) : null;
+  if (chosen !== undefined && arranged !== null) return <Suspense fallback={<Loading />}><ArrangementView key={chosen.id} me={me} store={store} library={library} project={chosen} trail={arranged} /></Suspense>;
   if (chosen !== undefined && isSongbook(chosen) && BOOK_ROUTES.includes(trail[1])) return <Suspense fallback={<Loading />}><SongbookView me={me} store={store} library={library} book={chosen} trail={trail.slice(1)} /></Suspense>;
-  if (isUuid(first)) return <WritingEditor me={me} who={who} store={store} library={library} entryId={first} kind={store.get(first)?.kind ?? null} trail={chosen !== undefined && isSongbook(chosen) && trail[1] === 'dane' ? [] : trail.slice(1)} />;
+  if (isUuid(first)) return <WritingEditor me={me} who={who} store={store} library={library} entryId={first} kind={store.get(first)?.kind ?? null} trail={chosen !== undefined && (isSongbook(chosen) || isForm(chosen)) && trail[1] === 'dane' ? [] : trail.slice(1)} />;
   if (first === 'nowy' && isWritingKind(trail[1] ?? '')) {
     return <WritingEditor me={me} who={who} store={store} library={library} entryId={null} kind={trail[1]!} preset={presetFrom(trail[2])} />;
   }
@@ -333,16 +339,16 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
 
 /** Jedes Werk mit seinem Fortschritt, der letzten Arbeit und dem nächsten Schritt — und „Neues Werk". */
 export function WorksList({ store, library }: { store: LibraryStore; library: OpenLibrary }) {
-  const t = useT();
+  const t = useT(), newSources = useTrial('sources');
   const revision = store.revision;
   /* 2026-12-23 — sermon series (retreat, Roraty, a series) are not books: no "accepted x of y", no "written x of y units"; they
    * stand below with what they hold and open on their page in Kazania → Cykle. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const series = useMemo(() => new Set(structuresOf(store).map((m) => m.project.id)), [store, revision]);
-  const rows = useMemo(() => store.ofKind('project').filter((p) => !series.has(p.id) && !isSongbook(p)).map((p) => workSummary(p, store))
+  const rows = useMemo(() => store.ofKind('project').filter((p) => !series.has(p.id) && !isSongbook(p) && !(newSources && isForm(p))).map((p) => workSummary(p, store))
     .sort((a, b) => b.lastAt.localeCompare(a.lastAt) || store.title(a.project).localeCompare(store.title(b.project), t.locale)),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [store, revision, series]);
+  [store, revision, series, newSources]);
   const at = (one: WorkSummary, ...rest: string[]) => viewPath('scriptorium', library.libraryId, one.project.id, ...rest);
   return (
     <>
@@ -372,6 +378,7 @@ export function WorksList({ store, library }: { store: LibraryStore; library: Op
         </ul>
       )}
       <Songbooks store={store} library={library} />
+      {newSources && <Suspense fallback={null}><FormsList store={store} library={library} /></Suspense>}
       <SeriesList store={store} libraryId={library.libraryId} />
     </>
   );

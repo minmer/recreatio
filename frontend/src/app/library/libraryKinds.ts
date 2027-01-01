@@ -34,6 +34,10 @@ import { t, texts } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 import { addressTarget } from './addressRead';
 import { cuesField } from '../scriptorium/sermons/passages/cues';
+import { CARRIER, VERSION_KINDS } from './versions/kinds';
+import { COPY_KINDS } from './cite/copyKinds';
+import { PASSAGE } from './passage/kinds';
+import { RIGHTS_KIND } from './rights/kind';
 
 export type EntryData = Record<string, unknown>;
 
@@ -102,7 +106,7 @@ export interface LibField {
   readonly says: string;
   readonly hint?: string;
   /** 2026-10-26 — `group`: unter welcher Überschrift die Wahl steht (die Rodzaje: Texte, Musik). */
-  readonly options?: readonly { readonly value: string; readonly label: string; readonly group?: string }[];
+  readonly options?: readonly { readonly value: string; readonly label: string; readonly group?: string; /** As `apart` of a field. */ readonly apart?: true }[];
   /** Bei `ref`/`refs`: auf welche Arten es zeigen darf. */
   readonly to?: readonly string[];
   /**
@@ -112,6 +116,13 @@ export interface LibField {
   readonly pick?: { readonly only?: (entry: LibEntry) => boolean; readonly makeWith?: EntryData; /** `false`: only chosen, nothing new made here. */ readonly canMake?: boolean };
   /** 2026-12-27 — no longer offered: not in the description of the format; an import that fills it anew is told what to use instead (`says`). */
   readonly old?: boolean;
+  /**
+   * 2026-12-31 — belongs to a part that has a page and a guide of its own (an arrangement, `forms/`): read and kept like every field, but neither in
+   * the general description of the format nor among the fields of the general editors.
+   */
+  readonly apart?: true;
+  /** 2026-12-31 — read, kept and exported, but not yet offered in the forms nor described (it has a place of its own, still being tried). */
+  readonly quiet?: boolean;
   /** Nur gezeigt, wenn — etwa Seitenzahlen nur bei Kapitel und Artikel. */
   readonly when?: (data: EntryData) => boolean;
   /**
@@ -452,6 +463,8 @@ const WORK: LibKind = {
     /* 2026-12-27 — the words of a song stand in Liturgia (a hymn, `text_resource`); the piece points at them. `lyrics` is only shown where it still holds something. */
     { key: 'words', label: 'libraryKinds.work.fields.words.label', type: 'ref', to: ['lit_text'], says: 'libraryKinds.work.fields.words.says', when: typeIs('piece'), pick: { only: (e) => e.data.resource_type === 'hymn', canMake: false } },
     { key: 'lyrics', label: 'libraryKinds.work.fields.lyrics.label', type: 'text', says: 'libraryKinds.work.fields.lyrics.says', when: (d) => typeIs('piece')(d) && str(d, 'lyrics') !== '', old: true },
+    /* 2026-12-31 — which kind of copy somebody had (`cite/copy.ts`): it decides how a footnote names the place. */
+    { key: 'copy', label: 'libraryKinds.work.fields.copy.label', type: 'select', options: COPY_KINDS.map((value) => ({ value, label: `cite.copies.${value}` })), says: 'libraryKinds.work.fields.copy.says', quiet: true },
     /* 2026-10-24 — wie Stellen in diesem Werk gelesen werden, und wovon es eine Ausgabe ist (`locations.ts`, `sourceText.ts`). */
     {
       key: 'scheme', label: 'libraryKinds.work.fields.scheme.label', type: 'select', options: TEXT_SCHEMES.map((s) => ({ value: s.id, get label() { return s.label; } })),
@@ -530,7 +543,11 @@ const QUOTE: LibKind = {
     { key: 'work', label: 'libraryKinds.quote.fields.work.label', type: 'ref', to: ['work'], says: 'libraryKinds.quote.fields.work.says' },
     { key: 'locator', label: 'libraryKinds.quote.fields.locator.label', type: 'line', says: 'libraryKinds.quote.fields.locator.says', hint: 'libraryKinds.quote.fields.locator.hint' },
     { key: 'language', label: 'libraryKinds.quote.fields.language.label', type: 'line', says: 'libraryKinds.quote.fields.language.says' },
-    { key: 'translation', label: 'libraryKinds.quote.fields.translation.label', type: 'text', says: 'libraryKinds.quote.fields.translation.says' }
+    { key: 'translation', label: 'libraryKinds.quote.fields.translation.label', type: 'text', says: 'libraryKinds.quote.fields.translation.says' },
+    /* 2026-12-31 — for the footnote (`cite/cite.ts`): whose translation, and from where it was taken while the original was not seen. */
+    { key: 'ownTranslation', label: 'libraryKinds.quote.fields.ownTranslation.label', type: 'select', options: [{ value: 'yes', label: 'common.yes' }], says: 'libraryKinds.quote.fields.ownTranslation.says', quiet: true },
+    { key: 'after', label: 'libraryKinds.quote.fields.after.label', type: 'ref', to: ['work', 'quote'], says: 'libraryKinds.quote.fields.after.says', quiet: true },
+    { key: 'afterLocator', label: 'libraryKinds.quote.fields.afterLocator.label', type: 'line', says: 'libraryKinds.quote.fields.afterLocator.says', quiet: true }
   ],
   title: (data) => clip(str(data, 'text').replace(/\s+/g, ' ').trim() || t('libraryKinds.quote.label'), 90),
   sort: (entry, look) => quoteOrder(entry, look).slice(0, 64),
@@ -1185,14 +1202,29 @@ const PROJECT_TYPES = [
   { value: 'musical', label: 'libraryKinds.projectTypes.musical' },
   /* 2026-12-27 — a selection of songs, prayers, readings and hours, also for one evening (`scriptorium/songbook/`); it copies no words. */
   { value: 'songbook', label: 'libraryKinds.projectTypes.songbook' },
+  /* 2026-12-31 — an arrangement: passages of exact versions in a fixed order or by date (`library/forms/`); it copies no words either. */
+  { value: 'form', label: 'libraryKinds.projectTypes.form', apart: true },
   { value: 'other', label: 'libraryKinds.projectTypes.other' }
 ] as const;
 
 /** 2026-12-25 — what a project type counts as: 'series', 'book' or '' (decided by what its parts are). */
 const PROJECT_TYPE_COUNTS: Readonly<Record<string, 'series' | 'book'>> = {
-  book: 'book', collection: 'book', article: 'book', program: 'book', songbook: 'book', series: 'series', retreat: 'series', roraty: 'series'
+  book: 'book', collection: 'book', article: 'book', program: 'book', songbook: 'book', form: 'book', series: 'series', retreat: 'series', roraty: 'series'
 };
 export const projectTypeCounts = (value: string): 'series' | 'book' | '' => PROJECT_TYPE_COUNTS[value] ?? '';
+
+/** 2026-12-31 — an arrangement is read from its beginning, or opens at the day it is opened on. */
+const FORM_ORDERS = [
+  { value: 'fixed', label: 'libraryKinds.formOrders.fixed' },
+  { value: 'date', label: 'libraryKinds.formOrders.date' }
+];
+/** What stands at a place of an arrangement when it is no passage and no heading. */
+const FORM_BLOCKS = [
+  { value: 'passage', label: 'libraryKinds.formBlocks.passage' },
+  { value: 'heading', label: 'libraryKinds.formBlocks.heading' },
+  { value: 'rubric', label: 'libraryKinds.formBlocks.rubric' },
+  { value: 'words', label: 'libraryKinds.formBlocks.words' }
+];
 
 /** 2026-12-25 — how an index leads in: by theme (questions, topics) or by occasion (days, events). */
 export const INDEX_ENTRANCES = [
@@ -1501,6 +1533,14 @@ const PART_ITEM: readonly LibField[] = [
   { key: 'note', label: 'libraryKinds.partItem.note.label', type: 'line', says: 'libraryKinds.partItem.note.says' }
 ];
 
+/** What a place of an arrangement is called that has no name of its own: its words, or what it points at. */
+const placeName = (data: EntryData, look: Lookup | undefined): string => {
+  const own = str(data, 'line').replace(/\s+/g, ' ').trim(), from = data.from as { readonly entry?: unknown; readonly work?: unknown; readonly locator?: unknown } | undefined, at = from?.entry ?? from?.work;
+  if (own !== '') return own.length > 60 ? `${own.slice(0, 59)}…` : own;
+  const there = typeof at === 'string' ? look?.get(at) : undefined;
+  return there === undefined ? '' : [str(there.data, 'title').trim(), typeof from?.locator === 'string' ? from.locator : ''].filter((x) => x !== '').join(', ');
+};
+
 /**
  * EIN KNOTEN DER STRUKTUR eines Werks: ein Teil, Kapitel, Abschnitt … bis zur kleinsten Einheit. Er steht, bevor es
  * Prosa gibt (Zweck, Kernsatz, Rolle, Ziel); seine Prosa ist ein gewöhnlicher Text (`text`). Ein Knoten mit `split`
@@ -1559,11 +1599,18 @@ const NODE: LibKind = {
     { key: 'tags', label: 'libraryKinds.shared.tags.label', type: 'tags', options: AUDIENCES, says: 'libraryKinds.shared.tags.says' },
     /* 2026-12-23 — the picture of this day (wins over the structure's for everything below). */
     { key: 'picture', label: 'libraryKinds.shared.picture.label', type: 'object', item: PICTURE_ITEM, says: 'libraryKinds.shared.picture.says' },
+    /* 2026-12-31 — a place of an arrangement (`library/forms/`): which exact words stand here, or a few own ones; its day. */
+    { key: 'block', label: 'libraryKinds.node.fields.block.label', type: 'select', options: FORM_BLOCKS, says: 'libraryKinds.node.fields.block.says', apart: true },
+    { key: 'from', label: 'libraryKinds.node.fields.from.label', type: 'object', item: CARRIER, says: 'libraryKinds.node.fields.from.says', apart: true },
+    { key: 'division', label: 'libraryKinds.node.fields.division.label', type: 'line', says: 'libraryKinds.node.fields.division.says', apart: true },
+    { key: 'line', label: 'libraryKinds.node.fields.line.label', type: 'text', says: 'libraryKinds.node.fields.line.says', apart: true },
+    { key: 'day', label: 'libraryKinds.node.fields.day.label', type: 'date', says: 'libraryKinds.node.fields.day.says', apart: true },
     /* 2026-12-25 — the draft of a new version of this node (`library/finished.ts`). */
     { key: 'revises', label: 'libraryKinds.shared.revises.label', type: 'ref', to: ['node'], says: 'libraryKinds.shared.revises.says' }
   ],
   /* 2026-12-27 — a node of a songbook has no title of its own: it is called what it points at, so a corrected title appears here too. */
-  title: (data, look) => str(data, 'title').trim() || itemsOf(data, 'materials').flatMap((m) => ids(m, 'ref')).map((id) => look?.get(id)).filter((e) => e !== undefined && e.kind.startsWith('lit_')).map((e) => str(e!.data, 'title').trim())[0] || t('libraryKinds.untitled'),
+  title: (data, look) => str(data, 'title').trim() || itemsOf(data, 'materials').flatMap((m) => ids(m, 'ref')).map((id) => look?.get(id)).filter((e) => e !== undefined && e.kind.startsWith('lit_')).map((e) => str(e!.data, 'title').trim())[0]
+    || placeName(data, look) || t('libraryKinds.untitled'),
   sort: (entry) => `${String(Math.round((num(entry.data, 'order') ?? 0) * 1000)).padStart(12, '0')} ${str(entry.data, 'title').toLowerCase().slice(0, 40)}`,
   example: {
     key: 'r1',
@@ -1705,7 +1752,7 @@ const PROJECT: LibKind = {
   says: 'libraryKinds.project.says',
   keyed: true,
   fields: [
-    { key: 'projectType', label: 'libraryKinds.project.fields.projectType.label', type: 'select', options: PROJECT_TYPES, get says() { return t('libraryKinds.project.fields.projectType.says', { list: PROJECT_TYPES.map((p) => `"${p.value}" (${p.label})`).join(', ') }); } },
+    { key: 'projectType', label: 'libraryKinds.project.fields.projectType.label', type: 'select', options: PROJECT_TYPES, get says() { return t('libraryKinds.project.fields.projectType.says', { list: PROJECT_TYPES.filter((p) => !('apart' in p)).map((p) => `"${p.value}" (${p.label})`).join(', ') }); } },
     { key: 'title', label: 'libraryKinds.project.fields.title.label', type: 'line', says: 'libraryKinds.project.fields.title.says' },
     { key: 'subtitle', label: 'libraryKinds.project.fields.subtitle.label', type: 'line', says: 'libraryKinds.project.fields.subtitle.says' },
     { key: 'description', label: 'libraryKinds.project.fields.description.label', type: 'text', says: 'libraryKinds.project.fields.description.says' },
@@ -1759,6 +1806,7 @@ const PROJECT: LibKind = {
       key: 'entrance', label: 'libraryKinds.project.fields.entrance.label', type: 'select', options: INDEX_ENTRANCES, when: (d) => str(d, 'projectType') === 'index',
       get says() { return t('libraryKinds.project.fields.entrance.says', { list: INDEX_ENTRANCES.map((e) => `"${e.value}" (${e.label})`).join(', ') }); }
     },
+    { key: 'formOrder', label: 'libraryKinds.project.fields.formOrder.label', type: 'select', options: FORM_ORDERS, says: 'libraryKinds.project.fields.formOrder.says', apart: true },
     { key: 'revises', label: 'libraryKinds.shared.revises.label', type: 'ref', to: ['project'], says: 'libraryKinds.shared.revises.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.project.label'),
@@ -1880,12 +1928,12 @@ function localize(node: unknown, seen = new Set<object>()): void {
   for (const [prop, desc] of Object.entries(Object.getOwnPropertyDescriptors(node))) {
     if (!('value' in desc)) continue;
     const value: unknown = desc.value;
-    if (LOCALIZED.has(prop) && typeof value === 'string' && value.startsWith('libraryKinds.')) {
+    if (LOCALIZED.has(prop) && typeof value === 'string' && /^(?:libraryKinds|versionKinds|passageKinds|cite|common)\./.test(value)) {
       Object.defineProperty(node, prop, { get: () => t(value), enumerable: true, configurable: true });
     } else if (typeof value === 'object' && prop !== 'data') localize(value, seen);
   }
 }
-localize([PERSON, WORK, QUOTE, TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, WORK_TYPES, TRACK_ROLES, BINDINGS, TEXT_STATUS, POINT_KINDS, COVERAGE_STATES, LESSON_STATES, PROJECT_TYPES, PROJECT_STATUS,
+localize([PERSON, WORK, QUOTE, TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, WORK_TYPES, TRACK_ROLES, BINDINGS, TEXT_STATUS, POINT_KINDS, COVERAGE_STATES, LESSON_STATES, PROJECT_TYPES, FORM_ORDERS, FORM_BLOCKS, PROJECT_STATUS,
   WORK_LANGS, LATEX_LEVELS, LATEX_CLASSES, CITATION_STYLES, NODE_ROLES, ROLE_BRINGS, NODE_STATUS, MARK_ROLES, RULE_WEIGHTS, RULE_CHECKS, YES_NO, GAP_KINDS, REVIEW_STATES, NOTE_AUTHORS, MARK_HOW, CHANGE_KINDS, IMPORT_LOG,
   WORK_TEMPLATE, REF_NEEDS, REF_TOS, PASSAGE_VERDICTS, PASSAGE_COLOR_OPTIONS,
   PUBLICATION, SERMON_KINDS, AUDIENCES, LIT_CYCLES, MATERIAL_KINDS, PARALLEL_KINDS, CORRECTION_KINDS, TERM_KINDS,
@@ -1960,9 +2008,68 @@ export const ADDITION: LibKind = {
   example: { data: { of: '@meeting-1', fill: { leaflet: 'Words of the leaflet (made up).' }, note: 'For the participants.' } } // i18n-ignore
 };
 localize([ADDITION]);
+localize([...VERSION_KINDS, PASSAGE]);
+
+/**
+ * 2026-12-31 — THE PICTURES OF A SOURCE TEXT (`figures/figures.ts`): one entry beside the text, in the same library. A kind the app knows so that the
+ * files go along when the entry moves and go away when it is deleted; never a tab of its own, never in the export of the library, never in a copy for AI.
+ */
+export const FIGURES_KIND = 'figures';
+const FIGURES: LibKind = {
+  kind: FIGURES_KIND,
+  label: 'libraryKinds.figures.label',
+  plural: 'libraryKinds.figures.plural',
+  says: 'libraryKinds.figures.says',
+  keyed: false,
+  fields: [
+    { key: 'text', label: 'libraryKinds.figures.fields.text.label', type: 'ref', says: 'libraryKinds.figures.fields.text.says' },
+    { key: 'items', label: 'libraryKinds.figures.fields.items.label', type: 'items', item: [
+      { key: 'part', label: 'libraryKinds.figures.fields.part.label', type: 'line', says: 'libraryKinds.figures.fields.part.says' },
+      { key: 'label', label: 'libraryKinds.figures.fields.label.label', type: 'line', says: 'libraryKinds.figures.fields.label.says' },
+      { key: 'name', label: 'libraryKinds.figures.fields.name.label', type: 'line', says: 'libraryKinds.figures.fields.name.says' },
+      { key: 'file', label: 'libraryKinds.figures.fields.file.label', type: 'media', says: 'libraryKinds.figures.fields.file.says' },
+      { key: 'credit', label: 'libraryKinds.figures.fields.credit.label', type: 'line', says: 'libraryKinds.figures.fields.credit.says' }
+    ], says: 'libraryKinds.figures.fields.items.says' }
+  ],
+  title: () => t('libraryKinds.figures.label'),
+  sort: (entry) => str(entry.data, 'text'),
+  example: { data: { text: 'text', items: [{ id: 'f1', part: 'part', n: 1, mark: '', label: 'Rys. 6.4', name: 'images/f6-4.png' }] } } // i18n-ignore
+};
+localize([FIGURES]);
+
+/**
+ * The rights of one thing (`rights/rights.ts`): a record beside a source, a text, a part of it, a picture or a file. Written and shown only on the page
+ * "Rights"; the service gets a plain mark with the same save (0172).
+ */
+export const RIGHTS: LibKind = {
+  kind: RIGHTS_KIND,
+  label: 'libraryKinds.rights.label',
+  plural: 'libraryKinds.rights.plural',
+  says: 'libraryKinds.rights.says',
+  keyed: false,
+  fields: [
+    { key: 'of', label: 'libraryKinds.rights.fields.of.label', type: 'ref', says: 'libraryKinds.rights.fields.of.says' },
+    { key: 'item', label: 'libraryKinds.rights.fields.item.label', type: 'line', says: 'libraryKinds.rights.fields.item.says' },
+    { key: 'state', label: 'libraryKinds.rights.fields.state.label', type: 'line', says: 'libraryKinds.rights.fields.state.says' },
+    { key: 'why', label: 'libraryKinds.rights.fields.why.label', type: 'line', says: 'libraryKinds.rights.fields.why.says' },
+    { key: 'licence', label: 'libraryKinds.rights.fields.licence.label', type: 'line', says: 'libraryKinds.rights.fields.licence.says' },
+    { key: 'from', label: 'libraryKinds.rights.fields.from.label', type: 'line', says: 'libraryKinds.rights.fields.from.says' },
+    { key: 'for', label: 'libraryKinds.rights.fields.for.label', type: 'line', says: 'libraryKinds.rights.fields.for.says' },
+    { key: 'until', label: 'libraryKinds.rights.fields.until.label', type: 'line', says: 'libraryKinds.rights.fields.until.says' },
+    { key: 'uses', label: 'libraryKinds.rights.fields.uses.label', type: 'json', says: 'libraryKinds.rights.fields.uses.says' },
+    { key: 'by', label: 'libraryKinds.rights.fields.by.label', type: 'line', says: 'libraryKinds.rights.fields.by.says' },
+    { key: 'on', label: 'libraryKinds.rights.fields.on.label', type: 'line', says: 'libraryKinds.rights.fields.on.says' },
+    { key: 'run', label: 'libraryKinds.rights.fields.run.label', type: 'line', says: 'libraryKinds.rights.fields.run.says' },
+    { key: 'undo', label: 'libraryKinds.rights.fields.undo.label', type: 'json', says: 'libraryKinds.rights.fields.undo.says' }
+  ],
+  title: (data, look) => { const of = look.get(str(data, 'of')); return of === undefined ? t('libraryKinds.rights.label') : `${t('libraryKinds.rights.label')}: ${entryTitle(of, look)}`; },
+  sort: (entry) => str(entry.data, 'of'),
+  example: { data: { of: '@opowiesci1899', state: 'free', why: 'years', uses: ['read', 'live', 'print', 'class', 'public', 'assistant'], by: 'list', on: '2026-12-31' } } // i18n-ignore
+};
+localize([RIGHTS]);
 
 /** Alle Arten, die diese Fassung kennt — gelesen, zitiert und gezeigt wird über die Teile hinweg. */
-export const KINDS: readonly LibKind[] = [...WRITING_KINDS, PUBLICATION, TRASH, ADDITION, ...LIBRARY_KINDS, ...LITURGY_KINDS];
+export const KINDS: readonly LibKind[] = [...WRITING_KINDS, PUBLICATION, TRASH, ADDITION, ...VERSION_KINDS, PASSAGE, FIGURES, RIGHTS, ...LIBRARY_KINDS, ...LITURGY_KINDS];
 
 export const isLibraryKind = (kind: string): boolean => LIBRARY_KINDS.some((k) => k.kind === kind);
 export const isWritingKind = (kind: string): boolean => WRITING_KINDS.some((k) => k.kind === kind);
@@ -1999,6 +2106,8 @@ export function fieldRefs(entry: LibEntry): string[] {
   for (const field of def.fields) {
     if (field.type === 'ref' || field.type === 'refs') out.push(...ids(entry.data, field.key));
     if (field.type === 'outline') for (const item of outline(entry.data, field.key)) if ('text' in item) out.push(item.text);
+    /* 2026-12-31 — the words a version or a place of an arrangement points at */
+    if (field.type === 'object') { const one = entry.data[field.key]; if (typeof one === 'object' && one !== null) for (const sub of field.item ?? []) if (sub.type === 'ref') out.push(...ids(one as EntryData, sub.key)); }
     if (field.type === 'items') {
       const within = (subs: readonly LibField[] | undefined, item: Record<string, unknown>): void => { for (const sub of subs ?? []) { if (sub.type === 'ref' || sub.type === 'refs') out.push(...ids(item, sub.key)); else if (sub.type === 'items') for (const one of itemsOf(item, sub.key)) within(sub.item, one); } };
       for (const item of itemsOf(entry.data, field.key)) within(field.item, item);
@@ -2068,9 +2177,29 @@ export const storedText = (text: string, look: Lookup): string =>
 export const shownText = (text: string, look: Lookup): string =>
   mapRefTokens(text, (token) => {
     const entry = look.get(token);
-    if (entry?.key === undefined) return token;
-    return look.byKey(entry.key)?.id === entry.id ? entry.key : token;
+    return entry === undefined ? token : calledIn(entry, look, token);
   });
+
+/**
+ * 2027-01-01 — A DELIVERY HAS NO KEY: in a text it is called by the key of its sermon and its day, "pasterz:2026-03-08". Nothing of this is stored (stored
+ * is the id, as ever); the store finds it again (`saidOn`). Without a day, or with two on one day, there is no such name, and the id stands.
+ */
+function dayName(entry: LibEntry, look: Lookup): string | undefined {
+  const date = entry.kind === 'delivery' ? str(entry.data, 'date') : '', key = date === '' ? undefined : look.get(ids(entry.data, 'texts')[0] ?? '')?.key;
+  return key === undefined || !DAY_NAME.test(`${key}:${date}`) || !isKey(`${key}:${date}`) ? undefined : `${key}:${date}`;
+}
+const DAY_NAME = /^(.+):(\d{4}-\d{2}-\d{2})$/;
+/** The one delivery such a name means. Not by the list of who points where: that list asks for names itself while it is made. */
+export function saidOn(name: string, text: (key: string) => LibEntry | undefined, all: () => readonly LibEntry[]): LibEntry | undefined {
+  const m = DAY_NAME.exec(name), of = m === null ? undefined : text(m[1]!);
+  const hits = of === undefined ? [] : all().filter((e) => e.kind === 'delivery' && str(e.data, 'date') === m![2] && ids(e.data, 'texts')[0] === of.id);
+  return hits.length === 1 ? hits[0] : undefined;
+}
+/** How an entry is called in a text that is written here: its key, a delivery by its day, otherwise (or where that name means another one) its id. */
+export function calledIn(entry: LibEntry, look: Lookup, id = entry.id): string {
+  const name = entry.key ?? dayName(entry, look);
+  return name !== undefined && look.byKey(name)?.id === entry.id ? name : id;
+}
 
 /** `nowy/<Art>/work=<id>&…` — ein neuer Eintrag mit schon gewählten Feldern (Bibliothek und Skriptorium). */
 export function presetFrom(part: string | undefined): Record<string, unknown> {
@@ -2207,9 +2336,15 @@ export function suggestKey(entry: LibEntry, look: Lookup): string {
   }
 }
 
+/** A key as it can stand in `[@…]`, as near to the wished one as possible: "kazanie/pasterz" → "kazanie-pasterz". One that can stand is left alone. */
+export function tidyKey(wanted: string): string {
+  if (isKey(wanted)) return wanted;
+  return wanted.normalize('NFD').replace(/\p{M}/gu, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ß/g, 'ss') // i18n-ignore
+    .replace(/[^a-z0-9_.:-]+/gi, '-').replace(/^[^a-z0-9]+|-+$/gi, '').slice(0, 60);
+}
 /** Den Vorschlag eindeutig machen: `ratzinger2007`, `ratzinger2007b`, …; bei Zitaten `…-1`, `…-2`. */
 export function uniqueKey(wanted: string, taken: (key: string) => boolean): string {
-  const base = wanted.replace(/[^a-z0-9_.:-]/gi, '').slice(0, 60) || 'wpis';
+  const base = tidyKey(wanted) || 'wpis';
   if (!taken(base)) return base;
   const numbered = /^(.*-)(\d+)$/.exec(base);
   if (numbered !== null) {

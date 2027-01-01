@@ -21,6 +21,8 @@ import { API, WorkspaceError, type Who } from '../core/session';
 import type { TakedownAction } from '../core/dutyRecords';
 import { current as notifyNow, refresh as refreshNotify, subscribe as notifySubscribe, type Duties } from '../notify/notify';
 import { decideListing, eventImageUrl, loadEvent, openCard, whenText, type CardTexts, type EventCard } from '../events/events';
+import { trialOn } from '../core/trials';
+import { later } from '../ui/later';
 import { SignInOperatorSection } from '../shell/SignInOperator';
 import { Unlock } from '../shell/Unlock';
 import { pagePath, pageSteps, viewPath } from '../routes';
@@ -35,6 +37,9 @@ import {
 import { RecordLine, useRecord } from './RecordLine';
 import { isHumanKind, type ReportKind } from './reportPath';
 import { appLang, localeOf, rich, useT } from '../core/i18n';
+
+/* 2026-12-31 — websites for passages (behind the switch "sources"). */
+const SourcesAdmin = later(() => import('../library/fetch/SourcesAdmin').then((m) => m.SourcesAdmin), null);
 
 const day = (iso: string) => new Date(iso).toLocaleString(localeOf(appLang()), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const date = (iso: string) => new Date(iso).toLocaleDateString(localeOf(appLang()), { day: 'numeric', month: 'long', year: 'numeric' });
@@ -70,6 +75,7 @@ export function SprawyView({ who, trail }: { who: Who; trail: readonly string[] 
     <div className="wk-narrow ui-page wk-sprawy" data-sprawy="">
       <OperatorSection who={who} focus={trail[0] ?? null} catalogue={catalogue} onFound={(any) => tell('operator', any)} />
       <SignInOperatorSection />
+      {trialOn('sources') && <SourcesAdmin />}
       {lists.length > 0 && (
         <section aria-labelledby="sprawy-lists-h">
           <h2 className="wk-h2" id="sprawy-lists-h">{t('reports.sprawy.listsTitle')}</h2>

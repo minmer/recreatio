@@ -1,6 +1,6 @@
 # Orbis: what an author writes (contract for import and export)
 
-Three documents: the world's data, one region, one tower. Shares and losses are percent. Names are lower-case letters, digits and `-`,
+Four documents: the world's data, one region, one tower, and filters (what belongs to a class or a topic). Shares and losses are percent. Names are lower-case letters, digits and `-`,
 unique per layer (towers, regions) or per tower (groups, questions, entrances, slides, bridges). Computed values never appear and are
 refused by name (`height`, `position`, `reach`).
 
@@ -45,6 +45,25 @@ refused by name (`height`, `position`, `reach`).
 - **The same document twice** changes nothing the second time: nothing is written, not even `state`.
 - **Export** writes the same documents, readable as a whole, one region with its towers or one tower; export → import changes nothing.
 - **Refused as a whole:** an earlier format (`recreatio/knowledge-base` …) with the sentence where it belongs, and the other way round.
+
+**Filters** (`recreatio/orbis-filter`; the order is [ORBIS-FILTERS.md](ORBIS-FILTERS.md), how it is built [FILTERS-DESIGN.md](FILTERS-DESIGN.md)):
+
+```jsonc
+{ "format": "recreatio/orbis-filter", "version": 1, "part": "orbis", "collection": "school", "state": 12,
+  "filters": [
+    { "name": "maths-7", "title": "Mathematics, class 7", "for": "Class 7 of primary school",
+      "curriculum": { "name": "pl-2017", "title": "Core curriculum 2017" }, "subject": "maths", "class": 7, "since": 2023,
+      "regions": ["algebra"], "towers": ["percent"], "groups": ["fractions/divide"], "questions": ["roots/first-look"],
+      "except": { "towers": ["proofs"], "questions": ["percent/tax"] }, "remove": { "groups": ["fractions/halves"] } },
+    { "name": "knots", "title": "Knots", "for": "Everybody", "regions": ["knots"] } ],
+  "remove": { "filters": ["old"] } }
+```
+
+- `curriculum`, `subject` and `class` all three or none; without them it is an extra, and `curriculum: null` makes it one. Curriculum and subject are a name or name and title; one title counts for all filters.
+- The lists add; only `remove` inside the filter takes out. Named now, a thing leaves the exceptions, and the other way round. Which groups are there because of single questions is computed at import and appears in no document.
+- `slides[].groups` in a tower: the slide is shown if one of these groups is there; without it, to everybody.
+- The check says, once per filter with a list: needed towers that are on only in part, what comes along, what waits for a higher class, groups without a question that can be asked, questions that need or test something that is not there, groups without a slide; as information: towers and minutes by region, slides everybody sees, what joined by itself, and what is in no filter.
+- A learner's own filters are the same document, without a class (`import/ownFilter.ts`); they go into the choice, not into the world.
 
 Checked over the whole stack before anything is saved: circles in prerequisites and in covers, missing targets, groups without an
 independent question, incomplete entrances (no slides at all; no entrance), towers without a group, share outside 1 to 100, mistakes that

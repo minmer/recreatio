@@ -2,7 +2,8 @@
   "doc": {
     "world": "Orbis: die Welt",
     "region": "Orbis: eine Region mit ihren Türmen",
-    "tower": "Orbis: ein Turm"
+    "tower": "Orbis: ein Turm",
+    "filter": "Orbis: Filter"
   },
   "refused": "Dieses Dokument gehört zu Orbis („{format}“). Öffne die Orbis-Welt, für die es gedacht ist, und importiere es dort.",
   "place": {
@@ -29,7 +30,9 @@
     "yesNo": "true oder false",
     "object": "ein Objekt { … }",
     "list": "eine Liste [ … ]",
-    "language": "ein Sprachkürzel wie „de“"
+    "language": "ein Sprachkürzel wie „de“",
+    "class": "eine ganze Zahl von 0 bis 99",
+    "year": "ein Jahr wie 2023"
   },
   "elsewhere": {
     "covers": "Schreibe „covers“ neben „ask“, mit Prozent: {\"tower/group\": 60}.",
@@ -70,7 +73,7 @@
     "handleTaken": { "says": "Das Regal „{name}“ heißt wie eine Schicht dieser Welt.", "do": "Gib dem Regal einen anderen Namen, sonst hätte „{name}:…“ zwei Bedeutungen." },
     "missingRegion": { "says": "Es gibt keine Region „{name}“.", "do": "Prüfe die Schreibweise oder importiere die Region zusammen mit diesem Dokument." },
     "missingTower": { "says": "Es gibt keinen Turm „{name}“.", "do": "Prüfe die Schreibweise oder importiere den Turm zusammen mit diesem Dokument." },
-    "missingGroup": { "says": "Es gibt keine Gruppe „{name}“.", "do": "Eine Gruppe dieses Turms schreibt man „group“, eine eines anderen Turms „tower/group“. Prüfe beide Namen." },
+    "missingGroup": { "says": "Es gibt keine Gruppe „{name}“.", "do": "Eine Gruppe dieses Turms schreibt man „gruppe“, die eines anderen „turm/gruppe“; in einem Filter immer „turm/gruppe“. Beide Namen prüfen." },
     "unknownHandle": { "says": "Keine Schicht dieser Welt heißt „{handle}“.", "do": "Hier bekannt: {known}. Ohne Namen vor dem Doppelpunkt ist zuerst diese Welt gemeint." },
     "noShelf": { "says": "„{on}“ nennt kein Regal dieser Welt.", "do": "Schreibe „shelf:entry“. Regale hier: {known}. Ein neues Regal steht in „shelves“ der Welt." },
     "groupTwice": { "says": "Die Gruppe „{group}“ ist für diese Frage zweimal genannt.", "do": "Nenne sie einmal." },
@@ -125,22 +128,51 @@
     "rightLongest": { "says": "Die richtige Möglichkeit ist die längste ({length} Zeichen, die nächste {next}).", "do": "Kürze sie oder verlängere eine falsche; viele wählen einfach die längste." },
     "noMistake": { "says": "Die falsche Möglichkeit „{option}“ sagt nicht, was jemand missverstanden hat.", "do": "Gib ihr eine Zeile in „mistakes“ oder ersetze sie durch ein echtes Missverständnis." },
     "easyGuess": { "says": "Mit nur wenigen Möglichkeiten ({choices}) ist das leicht zu erraten, obwohl es viel aussagt (Gruppen: {groups}).", "do": "Biete mehr Möglichkeiten an oder lass ordnen, zuordnen oder rechnen." },
-    "manyTowers": { "says": "Die Frage steht direkt in {towers} Türmen und kann deshalb erst gestellt werden, wenn alle davon erreicht sind.", "do": "Lass sie in einem oder zweien und lege die anderen in „covers“." }
+    "manyTowers": { "says": "Die Frage steht direkt in {towers} Türmen und kann deshalb erst gestellt werden, wenn alle davon erreicht sind.", "do": "Lass sie in einem oder zweien und lege die anderen in „covers“." },
+    "missingQuestion": { "says": "Es gibt keine Frage „{name}“.", "do": "In einem Filter schreibt man eine Frage „turm/frage“. Beide Namen prüfen." },
+    "filterBothWays": { "says": "„{name}“ ist hier genannt und zugleich ausgenommen oder herausgenommen.", "do": "Sich für eines von beiden entscheiden." },
+    "filterStepTwice": { "says": "„{other}“ ist schon {curriculum}, {subject}, Klasse {class}; „{name}“ wäre dieselbe Stufe ein zweites Mal.", "do": "Beide in einen Filter legen oder einem eine andere Klasse geben." },
+    "filterNothing": { "says": "In „{name}“ kann man nichts lernen: Er nennt nichts, oder keine Gruppe darin hat eine eigene Frage, die an ist.", "do": "Mindestens einen Turm nennen oder eine Gruppe mit einer Frage, die nur Gruppen ihres Turms prüft." },
+    "ownTooMany": { "says": "Das ist mehr, als für eine Person aufbewahrt wird: höchstens {filters} eigene Filter mit zusammen {things} Namen.", "do": "Regionen oder Türme statt einzelner Gruppen und Fragen nennen oder weglassen, was nicht nötig ist." },
+    "ownWithoutClass": { "says": "„{name}“ ist ein eigener Filter und gehört darum zu keinem Lehrplan und keiner Klasse.", "do": "Nichts zu tun; man kreuzt ihn an wie einen Zusatz." },
+    "minutes": { "says": "Ein Turm soll {least} bis {most} Minuten dauern. Hier nicht ({count}): {list}.", "do": "Einen zu langen Turm teilen, zwei zu kurze verbinden. Beurteilt wird der ganze Turm, auch wenn ein Filter nur einen Teil zeigt." },
+    "filterPartNeeded": { "says": "In „{name}“ sind Türme, die andere brauchen, nur zum Teil an ({count}): {list}.", "do": "Brauchen die anderen das Fehlende, dann die fehlenden Gruppen in dieser oder einer niedrigeren Klasse nennen. Brauchen sie es nicht, ist alles gut." },
+    "filterBrings": { "says": "„{name}“ braucht Türme, die er nicht nennt; sie kommen von selbst mit ({count}): {list}.", "do": "Gehören sie zu dieser oder einer niedrigeren Klasse, dort nennen. Sonst ist alles gut." },
+    "filterWaits": { "says": "In „{name}“ müssen Türme warten, weil sie etwas aus einer höheren Klasse brauchen ({count}): {list}.", "do": "Den nötigen Turm in diese oder eine niedrigere Klasse holen, den wartenden höher setzen oder ihm einen Eingang geben, der ohne auskommt." },
+    "filterMute": { "says": "„{name}“ nennt Gruppen, nach denen niemand gefragt werden kann, weil keine eigene Frage an ist ({count}): {list}.", "do": "Auch die anderen Gruppen dieser Fragen nennen, eine Frage nur zu dieser Gruppe ergänzen oder die Gruppe weglassen." },
+    "filterQuestionWaits": { "says": "In „{name}“ warten Fragen, weil sie etwas brauchen, das nicht an ist ({count}): {list}.", "do": "Niemand bleibt deshalb stecken. Sollen sie gestellt werden, das Nötige nennen; sonst ausnehmen." },
+    "filterAskedAlone": { "says": "In „{name}“ werden Fragen gestellt, obwohl sie etwas brauchen, das nicht an ist, denn ihre Gruppe hat keine andere ({count}): {list}.", "do": "Jeder dieser Gruppen eine Frage geben, die ohne auskommt, oder das Nötige nennen. Sonst wird jemand nach etwas gefragt, das ihm nie begegnet ist." },
+    "filterTwoTowers": { "says": "In „{name}“ prüfen Fragen auch eine Gruppe eines anderen Turms, die nicht an ist ({count}): {list}. Sie warten und holen diesen Turm nicht herein.", "do": "Auch die andere Gruppe nennen oder die Frage ausnehmen." },
+    "filterNoSlide": { "says": "In „{name}“ sind Gruppen an, zu denen keine Folie gezeigt wird ({count}): {list}.", "do": "Die Gruppe bei einer Folie unter „groups“ nennen oder „groups“ bei einer Folie für alle weglassen." },
+    "filterEmptied": { "says": "Nach dieser Änderung bleibt im Filter „{name}“ nichts, was man lernen könnte.", "do": "Etwas darin nennen oder auch den Filter entfernen." }
   },
   "act": { "new": "Neu", "changed": "Geändert", "deleted": "Gelöscht", "renamed": "Umbenannt", "moved": "Verschoben" },
   "kind": {
-    "world": "Welt", "shelf": "Regal", "region": "Region", "tower": "Turm", "group": "Gruppe", "question": "Frage", "entrance": "Eingang", "bridge": "Brücke", "slide": "Folie"
+    "world": "Welt", "shelf": "Regal", "region": "Region", "tower": "Turm", "group": "Gruppe", "question": "Frage", "entrance": "Eingang", "bridge": "Brücke", "slide": "Folie",
+    "filter": "Filter"
   },
   "field": {
     "title": "Titel", "language": "Sprache", "audience": "Zielgruppe", "viewpoint": "Blickwinkel", "spacing": "Abstände der Wiederholungen", "part": "Teil", "library": "Sammlung", "question": "Frage", "order": "Reihenfolge", "minutes": "Minuten",
     "rests": "worauf es ruht", "text": "Text", "drawing": "Zeichnung", "image": "Bild", "place": "Platz im Turm", "needs": "was gebraucht wird", "groups": "Gruppen", "covers": "Abdeckungen",
-    "ask": "die Frage selbst", "mistakes": "falsche Antworten", "to": "wohin sie führt", "slides": "Reihenfolge der Folien", "entrances": "Reihenfolge der Eingänge", "questions": "Reihenfolge der Fragen", "bridges": "Reihenfolge der Brücken"
+    "ask": "die Frage selbst", "mistakes": "falsche Antworten", "to": "wohin sie führt", "slides": "Reihenfolge der Folien", "entrances": "Reihenfolge der Eingänge", "questions": "Reihenfolge der Fragen", "bridges": "Reihenfolge der Brücken",
+    "for": "für wen",
+    "curriculum": "Lehrplan",
+    "subject": "Fach",
+    "class": "Klasse",
+    "since": "ab wann",
+    "theRegions": "Regionen",
+    "theTowers": "Türme",
+    "theGroups": "Gruppen",
+    "theQuestions": "Fragen",
+    "except": "was ausgenommen ist"
   },
   "count": {
-    "towers": "Türme: {count}", "groups": "Gruppen: {count}", "questions": "Fragen: {count}", "entrances": "Eingänge: {count}", "slides": "Folien: {count}", "bridges": "Brücken: {count}"
+    "towers": "Türme: {count}", "groups": "Gruppen: {count}", "questions": "Fragen: {count}", "entrances": "Eingänge: {count}", "slides": "Folien: {count}", "bridges": "Brücken: {count}",
+    "regions": "Regionen: {count}"
   },
   "change": {
-    "line": "{act}: {thing}{more}", "removes": "entfernt: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} („{title}“)", "within": "in {within}", "from": "vorher in {from}", "was": "vorher „{from}“", "world": "der Welt selbst"
+    "line": "{act}: {thing}{more}", "removes": "entfernt: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} („{title}“)", "within": "in {within}", "from": "vorher in {from}", "was": "vorher „{from}“", "world": "der Welt selbst",
+    "adds": "dazu: {what} ({list})"
   },
   "what": "{names} ({acts})",
   "confirmed": "Gegen die geänderte Basis geprüft",
@@ -158,7 +190,7 @@
     "spacing": { "title": "Die Abstände der Wiederholungen", "says": "Was die Autorin oder der Autor allen vorschlägt, die hier lernen. Ohne Angabe gelten die der App (15 Minuten, dann jedes Mal dreimal so lang). Eine Änderung rechnet alle Wiederholungen aus den Antworten neu; keine Antwort geht verloren." },
     "shelf": { "title": "Ein Regal", "says": "Ein Name für ein Lexicon oder eine Bibliothek, damit Texte und Türme auf deren Einträge zeigen können: „lex:inertia“." },
     "region": { "title": "Eine Region", "says": "Ein Teil der Karte mit einer Frage. Regionen dürfen in Regionen liegen. Wo sie auf der Karte liegt, wählt die App." },
-    "tower": { "title": "Ein Turm", "says": "Ein Stück Wissen, etwa 4 bis 6 Minuten. Er ist erobert, wenn alle seine Gruppen gekonnt sind. Höhe und Platz berechnet die App." },
+    "tower": { "title": "Ein Turm", "says": "Ein Stück Wissen, etwa 5 bis 10 Minuten. Er ist erobert, wenn alle seine Gruppen gewusst werden. Höhe und Platz berechnet die App." },
     "slide": { "title": "Eine Folie", "says": "Sie erklärt einen Gedanken. Folien des Turms sind für alle, die eines Eingangs nur für die, die dort hereinkommen. Der Name einer Folie steht im ganzen Turm nur einmal." },
     "image": { "title": "Das Bild einer Folie", "says": "Das Bild selbst wird in der App eingefügt; hier steht nur seine Beschreibung." },
     "entrance": { "title": "Ein Eingang", "says": "Ein Weg in den Turm. Ein einziger Eingang, dessen nötige Türme gekonnt sind, genügt zum Anfangen. Seine Folien passen zu dem, was man auf diesem Weg schon weiß." },
@@ -170,7 +202,14 @@
     "removeInTower": { "title": "Entfernen in einem Turm", "says": "Namen dessen, was wegsoll. Weglassen allein entfernt nie etwas." },
     "removeInRegion": { "title": "Entfernen in einer Region", "says": "Namen dessen, was wegsoll. Weglassen allein entfernt nie etwas." },
     "removeInWorld": { "title": "Entfernen in der Welt", "says": "Namen dessen, was wegsoll. Weglassen allein entfernt nie etwas." },
-    "rules": { "title": "Regeln für alle drei Dokumente", "says": "NAMEN bestehen aus Kleinbuchstaben, Ziffern und „-“. Namen von Türmen und von Regionen stehen einmal in der Welt, die übrigen einmal in ihrem Turm. Namen dürfen sich ändern („was“), der Lernstand bleibt bei der Sache.\nVERWEISE: „tower“ oder „tower/group“; etwas aus einer anderen Schicht „handle:tower/group“. Ein kurzer Name meint zuerst diese Welt, dann die Schichten darunter von oben nach unten.\nTEILDOKUMENTE: Ein Feld oder Eintrag, der nicht genannt ist, bleibt. Eine Liste benannter Dinge ergänzt und ändert nach Namen. Die genannten nehmen untereinander die Plätze ein, die sie hatten, in der Reihenfolge des Dokuments; ein einzeln genanntes bleibt, wo es steht. Ein neues steht hinter dem davor genannten oder am Ende; um ihm einen Platz zu geben, nenne zuerst seinen Nachbarn, ein bloßes {\"name\": \"…\"} genügt. Listen ohne Namen (needs, groups, covers, mistakes, rests) werden als Ganzes ersetzt.\nERGÄNZUNGEN ZU EINER GRUNDLAGE: Eine Region oder ein Turm mit „handle:name“ gehört zur Basis. Dort kannst du nur ergänzen: slides, entrances, groups, questions, bridges, rests.\nDASSELBE DOKUMENT ZWEIMAL ändert beim zweiten Mal nichts.\nNIE GESCHRIEBEN, weil die App es berechnet: height, position, reach.\nTEXTE dürfen in mehreren Sprachen stehen: {\"en\": \"…\", \"de\": \"…\"}." }
+    "rules": { "title": "Regeln für alle Dokumente", "says": "NAMEN bestehen aus Kleinbuchstaben, Ziffern und „-“. Namen von Türmen und von Regionen stehen einmal in der Welt, die übrigen einmal in ihrem Turm. Namen dürfen sich ändern („was“), der Lernstand bleibt bei der Sache.\nVERWEISE: „tower“ oder „tower/group“; etwas aus einer anderen Schicht „handle:tower/group“. Ein kurzer Name meint zuerst diese Welt, dann die Schichten darunter von oben nach unten.\nTEILDOKUMENTE: Ein Feld oder Eintrag, der nicht genannt ist, bleibt. Eine Liste benannter Dinge ergänzt und ändert nach Namen. Die genannten nehmen untereinander die Plätze ein, die sie hatten, in der Reihenfolge des Dokuments; ein einzeln genanntes bleibt, wo es steht. Ein neues steht hinter dem davor genannten oder am Ende; um ihm einen Platz zu geben, nenne zuerst seinen Nachbarn, ein bloßes {\"name\": \"…\"} genügt. Listen ohne Namen (needs, groups, covers, mistakes, rests) werden als Ganzes ersetzt; nur die Listen eines Filters ergänzen, und „remove“ nimmt heraus.\nERGÄNZUNGEN ZU EINER GRUNDLAGE: Eine Region oder ein Turm mit „handle:name“ gehört zur Basis. Dort kannst du nur ergänzen: slides, entrances, groups, questions, bridges, rests.\nDASSELBE DOKUMENT ZWEIMAL ändert beim zweiten Mal nichts.\nNIE GESCHRIEBEN, weil die App es berechnet: height, position, reach.\nTEXTE dürfen in mehreren Sprachen stehen: {\"en\": \"…\", \"de\": \"…\"}." },
+    "filterDocument": { "title": "ORBIS — FILTER (JSON)", "says": "Welcher Teil einer Welt zu einer Klasse oder zu einem Thema gehört. So dient eine Welt vielen: Jeder wählt und sieht nur, was an ist. Beliebig viele Filter in einem Dokument; ein Lehrplan darf Region für Region kommen, denn was genannt wird, kommt dazu." },
+    "filter": { "title": "Ein Filter", "says": "Er schaltet nur ein. Eine Frage ist an, wenn ein Filter sie nennt oder alle Gruppen ihres eigenen Turms, die sie direkt prüft. Das engere Wort gilt: Frage vor Gruppe, Gruppe vor Turm, Turm vor Region. Mit Lehrplan, Fach und Klasse ist er eine Stufe eines Schulfachs; jede Stufe enthält alle niedrigeren. Ohne sie ist er ein Zusatz zum Ankreuzen. Filter kommen zusammen: Einer mehr nimmt nie weg, was ein anderer bringt. Was ein Filter nur zum Teil nennt, ergänzt er nicht von selbst; braucht ein anderer gewählter Filter diesen Turm, ist beides zusammen da." },
+    "curriculum": { "title": "Der Lehrplan", "says": "Filter desselben Lehrplans und Fachs bilden eine Reihe, nach Klassen geordnet. Ein Text allein ist sein Name." },
+    "subject": { "title": "Das Fach", "says": "Sein Titel wird einmal gesagt und gilt für alle Filter dieses Lehrplans und Fachs. Ein Text allein ist sein Name." },
+    "except": { "title": "Was ausgenommen ist", "says": "Ausnahmen von dem, was der Filter nennt, in denselben vier Listen." },
+    "removeInFilter": { "title": "Aus einem Filter herausnehmen", "says": "Was der Filter weder nennen noch ausnehmen soll. Die Sache selbst bleibt in der Welt." },
+    "removeInFilters": { "title": "Filter entfernen", "says": "Namen der Filter, die gehen sollen. Türme, Antworten und Siege bleiben." }
   },
   "format": {
     "common": {
@@ -194,10 +233,10 @@
     "shelf": { "part": "„lexicon“ oder „bibliotheca“ (nötig)", "library": "die Kennung des Lexicons oder der Bibliothek; fehlt sie, wird sie in der App gewählt" },
     "region": { "in": "die Region, in der sie liegt; null: direkt in der Welt", "title": "ein kurzer Titel (bei einer neuen Region nötig)", "question": "die Frage, auf die diese Region antwortet" },
     "tower": {
-      "title": "ein kurzer Titel (bei einem neuen Turm nötig)", "minutes": "wie lange das Lernen dauert, etwa 4 bis 6", "slides": "Folien für alle, die diesen Turm lernen", "entrances": "die Wege hinein, mindestens einer",
+      "title": "ein kurzer Titel (bei einem neuen Turm nötig)", "minutes": "wie lange man daran lernt, 5 bis 10, beurteilt am ganzen Turm", "slides": "Folien für alle, die diesen Turm lernen", "entrances": "die Wege hinein, mindestens einer",
       "groups": "die Fragengruppen, mindestens eine", "questions": "die Fragen", "bridges": "Brücken zu anderen Türmen", "rests": "Einträge eines Lexicons oder einer Bibliothek, auf denen er ruht", "remove": "was wegsoll"
     },
-    "slide": { "text": "der Text mit den üblichen Zeichen: **fett**, Listen, $Formeln$, [[Wort|lex:term]] für einen Eintrag eines Regals", "drawing": "eine Zeichnung als JSON; null nimmt sie weg", "image": "die Beschreibung ihres Bildes; null nimmt das Bild weg" },
+    "slide": { "text": "der Text mit den üblichen Zeichen: **fett**, Listen, $Formeln$, [[Wort|lex:term]] für einen Eintrag eines Regals", "drawing": "eine Zeichnung als JSON; null nimmt sie weg", "image": "die Beschreibung ihres Bildes; null nimmt das Bild weg", "groups": "die Gruppen, die sie erklärt; sie wird dann nur gezeigt, solange eine davon an ist. Weggelassen: für alle" },
     "image": { "alt": "was zu sehen ist, für alle, die es nicht sehen" },
     "entrance": { "title": "wie dieser Weg heißt; null nimmt den Titel weg", "needs": "die Türme, die man können muss, um hier hereinzukommen; [] am Boden", "slides": "Folien nur für diesen Weg" },
     "group": { "title": "was jemand kann oder weiß: „Nennt das Gesetz“ (bei einer neuen Gruppe nötig)" },
@@ -211,12 +250,21 @@
     "rest": { "on": "„shelf:entry“ (nötig)", "place": "die Stelle darin", "role": "was es für den Turm tut, etwa „explains“ oder „source“" },
     "removeInTower": { "questions": "Fragen", "groups": "Gruppen; ihr Lernstand bleibt gespeichert, zählt aber nicht mehr", "slides": "Folien, wo immer im Turm sie stehen", "entrances": "Eingänge", "bridges": "Brücken" },
     "removeInRegion": { "towers": "Türme dieser Region" },
-    "removeInWorld": { "regions": "Regionen mit allem darin", "shelves": "Regale" }
+    "removeInWorld": { "regions": "Regionen mit allem darin", "shelves": "Regale" },
+    "filterDocument": { "filters": "die Filter", "remove": "was gehen soll" },
+    "filter": { "title": "was der Lernende liest, etwa „Mathematik, Klasse 7“ (nötig bei einem neuen Filter)", "for": "ein Satz: für wen er ist (nötig bei einem neuen Filter)", "curriculum": "der Lehrplan, zu dem er gehört; null macht einen Zusatz daraus", "subject": "das Fach", "class": "die Klasse, eine ganze Zahl", "since": "das erste Kalenderjahr des Schuljahrs, ab dem diese Klasse diesem Lehrplan folgt", "regions": "ganze Regionen mit allem darin, auch was später dazukommt", "towers": "ganze Türme", "groups": "einzelne Gruppen, geschrieben „turm/gruppe“", "questions": "einzelne Fragen, geschrieben „turm/frage“", "except": "was von all dem ausgenommen ist", "remove": "was wieder aus dem Filter heraus soll" },
+    "curriculum": { "title": "was man liest, etwa „Kernlehrplan 2017“" },
+    "subject": { "title": "was man liest, etwa „Mathematik“" },
+    "except": { "regions": "ganze Regionen", "towers": "ganze Türme", "groups": "einzelne Gruppen, „turm/gruppe“", "questions": "einzelne Fragen, „turm/frage“" },
+    "removeInFilter": { "regions": "Namen von Regionen", "towers": "Namen von Türmen", "groups": "Gruppen, „turm/gruppe“", "questions": "Fragen, „turm/frage“" },
+    "removeInFilters": { "filters": "Namen von Filtern" }
   },
   "sample": {
     "world": "Eine kleine Welt",
     "region": "Eine Region mit zwei Türmen",
     "tower": "Ein vollständiger Turm",
-    "addition": "Ergänzungen zu einer Basis"
-  }
+    "addition": "Ergänzungen zu einer Basis",
+    "filter": "Eine Klasse und ein Zusatz"
+  },
+  "info": { "filterHolds": "„{name}“ enthält {towers} Türme mit {minutes} Minuten. Nach Regionen, mit Minuten: {list}.", "filterSlides": "In „{name}“ stehen diese Folien in Türmen, die nur zum Teil an sind, und nennen keine Gruppen; darum sieht sie jeder ({count} Türme): {list}.", "filterJoined": "Von selbst neu in „{name}“, weil er die Region oder den Turm als Ganzes nennt ({count}): {list}.", "filterNone": "In gar keinem Filter ({count}, ganze Türme: {towers}): {list}. Das ist kein Fehler; wer nichts wählt, sieht es." }
 }

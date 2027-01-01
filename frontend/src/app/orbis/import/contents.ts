@@ -4,11 +4,12 @@
  */
 
 import type { BridgeContent, EntranceContent, QuestionContent, Slide, TowerContent } from '../content/content';
+import { towerOf } from '../core/ids';
 import type { RegionId, TowerId } from '../core/types';
 import { mergeRegion, partsOf } from '../world/stack';
 import type { WorldTowerContent } from '../world/world';
-import { pair, type Apply } from './apply';
-import { arrange } from './arrange';
+import type { Apply } from './apply';
+import { arrange, pair } from './arrange';
 import { GONE } from './names';
 import { Questions } from './question';
 import type { DocSlide, DocTower, InTower } from './shape';
@@ -88,7 +89,7 @@ export class Contents {
     const firstAt = new Map<string, string>();
     for (const s of slidesSaid) { const first = firstAt.get(s.name); if (first !== undefined && first !== s.at) say.error(s.at, 'twice', { name: s.name, first }); else firstAt.set(s.name, s.at); }
     const made = new Map<string, Slide>();
-    const all = await lay('slides', slidesHad, slidesSaid.filter((s) => firstAt.get(s.name) === s.at), slidesBelow, async (s, old, n) => { const slide = this.slide(s, old, n, doc); made.set(s.at, slide); return slide; });
+    const all = await lay('slides', slidesHad, slidesSaid.filter((s) => firstAt.get(s.name) === s.at), slidesBelow, async (s, old, n) => { const slide = await this.slide(s, old, n, doc, id); made.set(s.at, slide); return slide; });
     const left = new Set(all.map((s) => s.n));
     const claimed = new Set([...made.values()].map((s) => s.n));
     const slidesOf = (old: readonly Slide[], said: readonly DocSlide[] | undefined): readonly Slide[] => {
@@ -152,7 +153,14 @@ export class Contents {
     return out;
   }
 
-  private slide(s: DocSlide, old: Slide | undefined, n: number, doc: number): Slide {
+  private async slide(s: DocSlide, old: Slide | undefined, n: number, doc: number, here: TowerId): Promise<Slide> {
+    let groups = s.groups === undefined ? old?.groups ?? [] : [];
+    for (const [i, ref] of (s.groups ?? []).entries()) {
+      const kept = ref.startsWith(GONE) ? old?.groups?.find((g) => g === ref.slice(GONE.length)) : undefined;
+      if (kept !== undefined) { this.a.report.warn(doc, `${s.at}.groups[${i}]`, 'goneKept', { ref }); groups = [...groups, kept]; continue; }
+      const id = await this.a.group(doc, ref, here, `${s.at}.groups[${i}]`);
+      if (id !== null && towerOf(id) !== here) this.a.report.error(doc, `${s.at}.groups[${i}]`, 'missingGroup', { name: ref }); else if (id !== null && !groups.includes(id)) groups = [...groups, id];
+    }
     const text = s.text ?? old?.text ?? '';
     const drawing = s.drawing === undefined ? old?.drawing : s.drawing ?? undefined;
     let image = s.image === null ? undefined : old?.image;
@@ -161,7 +169,7 @@ export class Contents {
     for (const words of typeof text === 'string' ? [text] : Object.values(text)) {
       for (const [, on] of words.matchAll(/!?\[\[?[^\]|\n]*\|([a-z0-9-]+:(?!\/\/)[^\],|\s]+)/g)) this.shelf(on!, `${s.at}.text`, doc, 'warn');
     }
-    return { n, name: s.name, text, ...(drawing === undefined ? {} : { drawing }), ...(image === undefined ? {} : { image }) };
+    return { n, name: s.name, text, ...(groups.length === 0 ? {} : { groups }), ...(drawing === undefined ? {} : { drawing }), ...(image === undefined ? {} : { image }) };
   }
 
   /** `lex:term` names a shelf of this world or of one beneath it. */

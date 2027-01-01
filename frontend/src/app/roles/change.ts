@@ -24,7 +24,11 @@ import { call, WorkspaceError } from '../core/session';
 export type ChangeAct =
   | 'page-text' | 'page-parts' | 'page-logic' | 'page-look' | 'page-subject' | 'page-seal'
   | 'module-create' | 'module-save' | 'module-remove' | 'menu-save'
-  | 'page-bin' | 'page-back';
+  | 'page-bin' | 'page-back'
+  /* 0171 — a new personal link: to hand over, or one's own with the account (`seats/ownLink.ts`); an account lets a place go. */
+  | 'link-new' | 'link-own' | 'link-letgo'
+  /* … and one that somebody else took away comes back (`seats/wayBack.ts`). */
+  | 'link-back';
 
 export const CHANGE_HEADER = 'X-Change';
 
@@ -44,7 +48,8 @@ export interface ChangeProof {
 export const changeThing = {
   page: (path: string): string => `page:${normal(path)}`,
   menu: (path: string): string => `menu:${normal(path)}`,
-  module: (moduleId: string): string => `module:${moduleId.toLowerCase()}`
+  module: (moduleId: string): string => `module:${moduleId.toLowerCase()}`,
+  seat: (seatId: string): string => `seat:${seatId.toLowerCase()}`
 } as const;
 
 function normal(path: string): string {
@@ -116,11 +121,14 @@ async function allowedFor(thing: string, area: string | null | undefined, fresh:
 /** Nach dem Speichern weiß es der Dienst ohnehin — und ein Baustein, der eben entstand, hat nun seine eigene Rolle. */
 export const forgetChangeRole = (thing: string): void => { known.delete(thing); };
 
+/** The role is known already, and the service would not name it: an account that is out of a place may change nothing there but this one step. */
+export interface ChangeAs { readonly roleId: string; readonly personId: string | null }
+
 async function proofFor(
-  act: ChangeAct, thing: string, body: string, area: string | null | undefined, given: ChangeSigner | undefined, roleId?: string
+  act: ChangeAct, thing: string, body: string, area: string | null | undefined, given: ChangeSigner | undefined, roleId?: string, as?: ChangeAs
 ): Promise<ChangeProof | null> {
   try {
-    const allowed = await allowedFor(thing, area, roleId !== undefined);
+    const allowed = as !== undefined ? { thing, roleId: as.roleId, persons: as.personId === null ? [] : [as.personId] } : await allowedFor(thing, area, roleId !== undefined);
     if (allowed === null) return null;
     const signer = given ?? await (await import('./actRing')).ringForActs();
     return await signChange(signer, act, allowed.thing, roleId ?? allowed.roleId, allowed.persons[0] ?? null, body);
@@ -136,10 +144,10 @@ async function proofFor(
  */
 export async function changeCall<T>(
   thing: string, act: ChangeAct, path: string, init: RequestInit,
-  options: { readonly area?: string | null; readonly signer?: ChangeSigner } = {}
+  options: { readonly area?: string | null; readonly signer?: ChangeSigner; readonly as?: ChangeAs } = {}
 ): Promise<T> {
   const body = typeof init.body === 'string' ? init.body : '';
-  const first = await proofFor(act, thing, body, options.area, options.signer);
+  const first = await proofFor(act, thing, body, options.area, options.signer, undefined, options.as);
   try {
     return await call<T>(path, init, first === null ? {} : changeHeader(first));
   } catch (e) {

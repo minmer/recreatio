@@ -12,7 +12,7 @@ import { emptyContent } from './model';
 import { same } from './same';
 
 export type Act = 'new' | 'changed' | 'deleted' | 'renamed' | 'moved';
-export type ThingKind = 'world' | 'shelf' | 'region' | 'tower' | 'group' | 'question' | 'entrance' | 'bridge' | 'slide';
+export type ThingKind = 'filter' | 'world' | 'shelf' | 'region' | 'tower' | 'group' | 'question' | 'entrance' | 'bridge' | 'slide';
 export interface PlanChange {
   readonly act: Act;
   readonly kind: ThingKind;
@@ -25,12 +25,14 @@ export interface PlanChange {
   /** `renamed`: the name before. `moved`: from where. */
   readonly from: string;
   /** `new` and `deleted`: what comes or goes with it. */
-  readonly holds: Readonly<Partial<Record<'towers' | 'groups' | 'questions' | 'entrances' | 'slides' | 'bridges', number>>>;
+  readonly holds: Readonly<Partial<Record<'regions' | 'towers' | 'groups' | 'questions' | 'entrances' | 'slides' | 'bridges', number>>>;
   /** `changed`: fields that are empty now, with the names of what stood there. A document that says `[]` takes away, and that is to be read. */
   readonly removes?: Readonly<Record<string, readonly string[]>>;
+  /** The other way round, for a filter: what it names more. */
+  readonly adds?: Readonly<Record<string, readonly string[]>>;
 }
 
-const said = (words: Words | undefined, language: string): string => (words === undefined ? '' : typeof words === 'string' ? words : words[language] ?? Object.values(words)[0] ?? '');
+export const said = (words: Words | undefined, language: string): string => (words === undefined ? '' : typeof words === 'string' ? words : words[language] ?? Object.values(words)[0] ?? '');
 const allSlides = (c: TowerContent): readonly Slide[] => [...c.slides, ...c.entrances.flatMap((e) => e.slides), ...c.bridges.flatMap((b) => b.slides)];
 
 export class Changes {
@@ -41,7 +43,7 @@ export class Changes {
 
   constructor(private readonly a: Apply) {}
 
-  private put(act: Act, kind: ThingKind, name: string, more: Partial<PlanChange> = {}): void {
+  put(act: Act, kind: ThingKind, name: string, more: Partial<PlanChange> = {}): void {
     this.list.push({ act, kind, name, title: '', within: '', fields: [], from: '', holds: {}, ...more });
     this.other = true;
   }
@@ -61,6 +63,7 @@ export class Changes {
       this.put('deleted', 'tower', row.name, { title: said(row.title, this.a.world.language), within: this.regionWas(home), holds: this.holds(was) });
     }
     this.order();
+    await this.a.filters.changes(this);
   }
 
   /** The first lines of all: a region goes with everything in it, and how much that is stands there. */
@@ -183,7 +186,7 @@ export class Changes {
     const language = world.language;
     const place = (c: TowerContent, n: number): string => (c.slides.some((s) => s.n === n) ? '' : `e${c.entrances.find((e) => e.slides.some((s) => s.n === n))?.n ?? ''}b${c.bridges.find((b) => b.slides.some((s) => s.n === n))?.n ?? ''}`);
     const lists: [ThingKind, string, readonly Item[], readonly Item[], (x: Item, y: Item) => string[]][] = [
-      ['slide', 'slides', allSlides(was), allSlides(now), (x, y) => [...differ(x as Slide, y as Slide, ['text', 'drawing', 'image']), ...(place(was, x.n) === place(now, y.n) ? [] : ['place'])]],
+      ['slide', 'slides', allSlides(was), allSlides(now), (x, y) => [...differ(x as Slide, y as Slide, ['text', 'drawing', 'image', 'groups']), ...(place(was, x.n) === place(now, y.n) ? [] : ['place'])]],
       ['entrance', 'entrances', was.entrances, now.entrances, (x, y) => differ(x as EntranceContent, y as EntranceContent, ['title', 'needs'])],
       ['group', 'groups', was.groups, now.groups, (x, y) => differ(x as Item & { title: Words }, y as Item & { title: Words }, ['title'])],
       ['question', 'questions', was.questions, now.questions, (x, y) => differ(x as QuestionContent, y as QuestionContent, ['direct', 'covers', 'ask', 'mistakes']).map((f) => (f === 'direct' ? 'groups' : f))],
@@ -217,7 +220,8 @@ export function changeLine(c: PlanChange, t: T | typeof say = say): string {
   const holds = Object.entries(c.holds).filter(([, n]) => n > 0).map(([what, count]) => t(`orbisImport.count.${what}`, { count })).join(', ');
   const parts = [
     c.within === '' && c.act !== 'moved' ? '' : t('orbisImport.change.within', { within: c.within || t('orbisImport.change.world') }), c.act === 'moved' ? t('orbisImport.change.from', { from: c.from || t('orbisImport.change.world') }) : c.from === '' ? '' : t('orbisImport.change.was', { from: c.from }),
-    c.fields.filter((f) => c.removes?.[f] === undefined).map((f) => t(`orbisImport.field.${f}`)).join(', '),
+    c.fields.filter((f) => c.removes?.[f] === undefined && c.adds?.[f] === undefined).map((f) => t(`orbisImport.field.${f}`)).join(', '),
+    ...Object.entries(c.adds ?? {}).map(([f, list]) => t('orbisImport.change.adds', { what: t(`orbisImport.field.${f}`), list: list.join(', ') })),
     ...Object.entries(c.removes ?? {}).map(([f, list]) => t('orbisImport.change.removes', { what: t(`orbisImport.field.${f}`), list: list.join(', ') })), holds
   ].filter((x) => x !== '');
   return t('orbisImport.change.line', { act: t(`orbisImport.act.${c.act}`), thing, more: parts.length === 0 ? '' : ` · ${parts.join(' · ')}` });

@@ -25,12 +25,12 @@
  * sie ausdrücklich schickt — und den zweiten schickt er nie.
  */
 
-import { aad, Field, fromBase64Url, KEY_SIZE, open, seal, sha256, toBase64Url, unwrapKey, wrapKey } from '../core/crypto';
+import { aad, Field, fromBase64Url, KEY_SIZE, open, openText, seal, sealText, sha256, toBase64Url, unwrapKey, wrapKey } from '../core/crypto';
 import { epochAad } from '../areas/area';
 import type { Ring, SealedRole } from '../core/keys';
 import { checkFor, sealLink, type CheckAnswer, type SeatChallenge } from './seatCheck';
 import type { SeatFormSealed } from '../steps/steps';
-import { pageLink } from './seatKeep';
+import { keyTextOf, pageLink, underOf } from './seatKeep';
 import { openIntakePrivate } from '../forms/intake';
 import { nameKey, openSeatName, openWith, ringOrNull, seatOwnNameAad } from '../core/names';
 import { call } from '../core/session';
@@ -38,6 +38,39 @@ import { call } from '../core/session';
 /* -- Die Etiketten, an EINER Stelle ---------------------------------------- */
 
 export const seatAad = (seatId: string) => aad('seat', 'access', seatId, Field.SeatKey, 1);
+/** 0171 — the link in use, for the person whose account holds the place; and who made a new one, for the person with the link. */
+export const holderLinkAad = (seatId: string) => aad('seat', 'access_holder', seatId, Field.SeatHolderLink, 1);
+export const linkByAad = (seatId: string) => aad('seat', 'access_link_note', seatId, Field.SeatLinkBy, 1);
+
+/**
+ * 0171 (DECISIONS.md R36) — THE NAME OF SOMEBODY WHO HOLDS A PLACE OR DID SOMETHING WITH ITS LINK, under the key of the place, together with the role it
+ * is the name of. The service says which role did it and has checked that; a name that was sealed for another role is not shown (`openNamed`).
+ */
+export async function sealNamed(seatKey: Uint8Array, seatId: string, by: { readonly roleId: string; readonly name: string | null | undefined } | null): Promise<string | null> {
+  const name = by?.name?.trim().slice(0, 120) ?? '';
+  return by === null || name === '' ? null : toBase64Url(await sealText(seatKey, linkByAad(seatId), JSON.stringify({ name, role: by.roleId.toLowerCase() })));
+}
+export async function openNamed(seatKey: Uint8Array | null, seatId: string, sealed: string | null | undefined, roleId: string | null | undefined): Promise<string | null> {
+  if (seatKey === null || sealed == null || roleId == null) return null;
+  const said = await quietly(async () => JSON.parse(await openText(seatKey, linkByAad(seatId), fromBase64Url(sealed))) as { readonly name?: unknown; readonly role?: unknown } | null);
+  return typeof said?.name === 'string' && said.role === roleId.toLowerCase() ? said.name : null;
+}
+
+/** RSA takes 414 bytes: a very long page is left out, the link opens the place without it. */
+const HOLDER_LINK_MAX = 380;
+
+/** `token.key.page`, sealed with the public key of the person alone. */
+export async function sealForHolder(seatId: string, wrapPublicKey: string, link: Link, under: string | null): Promise<string> {
+  const text = (page: string) => new TextEncoder().encode(`${link.token}.${link.key}${page === '' ? '' : `.${page}`}`);
+  const whole = text(under ?? '');
+  return toBase64Url(await wrapKey(fromBase64Url(wrapPublicKey), holderLinkAad(seatId), whole.length > HOLDER_LINK_MAX ? text('') : whole));
+}
+
+export async function openForHolder(seatId: string, wrapPrivate: Uint8Array, sealed: string): Promise<{ readonly link: Link; readonly under: string | null } | null> {
+  const text = await quietly(async () => new TextDecoder().decode(await unwrapKey(wrapPrivate, holderLinkAad(seatId), fromBase64Url(sealed))));
+  const [token, key, ...page] = (text ?? '').split('.');
+  return token === undefined || token === '' || key === undefined || key === '' ? null : { link: { token, key }, under: page.length === 0 ? null : page.join('.') };
+}
 
 /* -- Der Link --------------------------------------------------------------- */
 
@@ -221,6 +254,20 @@ export interface SeatRow {
   readonly linkRenewedAt?: string | null;
   /** Lag der Schlüssel unter dem Bereich und ist der Link seit 30 Tagen nicht erneuert? Dann steht er in der Liste der Leitung. */
   readonly linkStale?: boolean;
+
+  /** 0171 — is the link in use one that only the person has? Since when does one that was handed over wait? Does the person hold the place with an account? */
+  readonly linkOwn?: boolean;
+  readonly handedAt?: string | null;
+  readonly personHolds?: boolean;
+  /** R36 — an account that was taken away came back, so two say that the place is theirs: which accounts hold it, for whoever leads (`ClaimedNote.tsx`). */
+  readonly claims?: readonly { readonly roleId: string; readonly nameSealed: string | null; readonly since: string }[] | null;
+  /** … since when, and whether this caller may make a link for it (not if they are in the place themselves). */
+  readonly claimedAt?: string | null;
+  readonly claimHand?: boolean | null;
+  /** 0171 — entered by whoever leads, and nobody ever had a link: not opened, not made by the person, none waits, no account. */
+  readonly neverLinked?: boolean;
+  /** 0171 — a place of a class code that is only for learning. */
+  readonly learnOnly?: boolean;
 }
 
 /** 2026-12-23 — darf dieser Rufer den Link dieses Platzes neu ausstellen oder zurücknehmen (A3)? Ein Dienst von vorher: ja. */
@@ -232,7 +279,7 @@ export const mayManageLink = (row: Pick<SeatRow, 'mayManage'>): boolean => row.m
  * an die die Kanzlei über ihre Annahme kommt. `only`: nur diese Plätze (Kennungen klein
  * geschrieben) — ein Name ohne Kopie für die Kanzlei kostet je Platz eine RSA-Operation.
  */
-export async function loadSeats(areaId: string, only?: ReadonlySet<string>): Promise<{ seats: readonly SeatRow[]; admin?: boolean }> {
+export async function loadSeats(areaId: string, only?: ReadonlySet<string>): Promise<{ seats: readonly SeatRow[]; admin?: boolean; links: boolean }> {
   const got = await loadSeatRows(areaId);
   let intake: Promise<Uint8Array | null> | null = null;
   const intakeKey = () => (intake ??= (async () => {
@@ -242,6 +289,7 @@ export async function loadSeats(areaId: string, only?: ReadonlySet<string>): Pro
 
   return {
     admin: got.admin,
+    links: got.links,
     seats: await Promise.all(got.seats.filter((row) => only === undefined || only.has(row.seatId.toLowerCase())).map(async (row) => {
       let name = await openSeatName({ ...row, areaId });
       if (name === null && row.ownNameSealed != null) {
@@ -260,10 +308,11 @@ export async function loadSeats(areaId: string, only?: ReadonlySet<string>): Pro
  * 2026-12-23 — DIE ZEILEN, WIE DER DIENST SIE SCHICKT, ohne Namen zu öffnen (für den Lauf „Klucze miejsc", `seatSecure.ts`).
  * `mayManage` steht danach an jeder Zeile; ein Dienst von vorher schickt `admin` nicht — dann bleibt es offen.
  */
-export async function loadSeatRows(areaId: string): Promise<{ seats: readonly SeatRow[]; admin?: boolean }> {
-  const got = await call<{ seats: readonly SeatRow[]; admin?: boolean }>(`/workspace/area/${encodeURIComponent(areaId)}/seats`);
+export async function loadSeatRows(areaId: string): Promise<{ seats: readonly SeatRow[]; admin?: boolean; /** 0171 — the personal link belongs to the person: nobody else reads it. */ links: boolean }> {
+  const got = await call<{ seats: readonly SeatRow[]; admin?: boolean; links?: boolean }>(`/workspace/area/${encodeURIComponent(areaId)}/seats`);
   return {
     admin: got.admin,
+    links: got.links === true,
     seats: got.seats.map((row) => (got.admin === undefined ? row : { ...row, mayManage: got.admin }))
   };
 }
@@ -326,24 +375,34 @@ export async function relinkSeat(
    * Was der Link beim ersten Öffnen fragt (0046) — die Antworten, die die
    * Kanzlei gerade offen vor sich hat. Leer: er fragt nichts.
    */
-  check: readonly CheckAnswer[] = []
+  check: readonly CheckAnswer[] = [],
+
+  /**
+   * 0171 — A LINK TO HAND OVER (the service says so in the list of places: `links`). It can only be taken over, by the first who opens it; so it is
+   * not kept for whoever leads. `by`: who they are, for the person to read. `null`: a service of before.
+   */
+  handed: { readonly by: { readonly roleId: string; readonly name: string } | null } | null = null
 ): Promise<Link> {
   const { link, key: linkKey } = newLink();
   const asks = await checkFor(linkKey, seatId, check);
 
-  await call(`/workspace/seat/${encodeURIComponent(seatId)}/relink`, {
-    method: 'POST',
-    body: JSON.stringify({
-      tokenSha256: toBase64Url(await sha256(link.token)),
-      seatKeySealed: toBase64Url(await seal(linkKey, seatAad(seatId), seatKey)),
+  const path = `/workspace/seat/${encodeURIComponent(seatId)}/relink`;
+  const body = {
+    tokenSha256: toBase64Url(await sha256(link.token)),
+    seatKeySealed: toBase64Url(await seal(linkKey, seatAad(seatId), seatKey)),
+    verifySha256: asks?.verifySha256 ?? null,
+    verifyFields: asks?.verifyFields ?? null
+  };
 
-      /* Der Link selbst, für die Kanzlei — damit sie ihn morgen noch einmal schicken kann. */
-      linkSealed: await sealLink(seatId, seatKey, link),
-      verifySha256: asks?.verifySha256 ?? null,
-      verifyFields: asks?.verifyFields ?? null
-    })
-  });
+  if (handed === null) {
+    /* Der Link selbst, für die Kanzlei — damit sie ihn morgen noch einmal schicken kann. */
+    await call(path, { method: 'POST', body: JSON.stringify({ ...body, linkSealed: await sealLink(seatId, seatKey, link) }) });
+    return link;
+  }
 
+  const by = await sealNamed(seatKey, seatId, handed.by);
+  const { changeCall, changeThing } = await import('../roles/change');
+  await changeCall(changeThing.seat(seatId), 'link-new', path, { method: 'POST', body: JSON.stringify({ ...body, bySealed: by }) });
   return link;
 }
 
@@ -356,8 +415,8 @@ export async function relinkSeat(
  * hineinkommen. Der Platzschlüssel bleibt — nur die Hülle darum ist neu —,
  * und der neue Link liegt versiegelt für die Kanzlei bereit.
  */
-export async function rotateSeat(token: string, seatId: string, seatKey: Uint8Array): Promise<Link> {
-  const { link, key: linkKey } = newLink();
+export async function rotateSeat(token: string, seatId: string, seatKey: Uint8Array, made: { readonly link: Link; readonly key: Uint8Array } = newLink()): Promise<Link> {
+  const { link, key: linkKey } = made;
 
   await call(`/seat/${encodeURIComponent(token)}/rotate`, {
     method: 'POST',
@@ -408,6 +467,15 @@ export interface Portal {
    */
   readonly roles: import('../roles/memberRole').SeatRoles;
 
+  /** 0171 — a place only for learning; the personal link belongs to the person here; and only they have it. */
+  readonly learnOnly?: boolean;
+  readonly links?: boolean;
+  readonly linkOwn?: boolean;
+  /** R36 — how many accounts hold it; does one of them lead the group? */
+  readonly accounts?: number;
+  readonly leaderHolds?: boolean;
+  /** R36 — two say that it is theirs, and an account holds it. */
+  readonly claimed?: boolean;
 }
 
 /**
@@ -497,13 +565,18 @@ export const openPortal = (portal: Portal, linkKey: Uint8Array): Promise<Uint8Ar
  * herstellen.
  */
 export async function bindSeat(
-  token: string, seatId: string, seatKey: Uint8Array, person: SealedRole
+  token: string, seatId: string, seatKey: Uint8Array, person: SealedRole,
+  /** R36 — how this person is called, for whoever else opens the place: connecting is never hidden. */
+  name: string | null = null
 ): Promise<void> {
   const wrapped = await wrapKey(fromBase64Url(person.wrapPublicKey), seatAad(seatId), seatKey);
+  /* 0171 — and the link in use, so that the place opens on every device of this account. */
+  const key = keyTextOf(token), nameSealed = await sealNamed(seatKey, seatId, { roleId: person.id, name });
+  const linkSealed = key === null || person.kind !== 'person' ? null : await sealForHolder(seatId, person.wrapPublicKey, { token, key }, underOf(token)).catch(() => null);
 
   await call(`/seat/${encodeURIComponent(token)}/bind`, {
     method: 'POST',
-    body: JSON.stringify({ roleId: person.id, seatKeySealed: toBase64Url(wrapped) })
+    body: JSON.stringify({ roleId: person.id, seatKeySealed: toBase64Url(wrapped), ...(linkSealed === null ? {} : { linkSealed }), ...(nameSealed === null ? {} : { nameSealed }) })
   });
 }
 
@@ -520,12 +593,35 @@ export interface MySeat {
   readonly status: string;
   readonly expiresAt: string | null;
   readonly grants: readonly SeatGrant[];
+
+  /** 0171 — the link in use, for this person alone (`sealForHolder`); may this person make a new one; only for learning. */
+  readonly linkSealed?: string | null;
+  readonly mayRenew?: boolean;
+  readonly learnOnly?: boolean;
+  /** … and the page it belongs to (a form, a class). */
+  readonly under?: string | null;
 }
 
+/** … as the service sends them, nothing opened. */
+export type MySeatRow = Omit<MySeat, 'recipientName'>;
+/** R36 — a place this account held until somebody took it away. */
+export interface GoneSeat {
+  readonly seatId: string;
+  readonly areaName: string;
+  readonly at: string;
+  /** So long it can come back (`wayBack.ts`); `leads`: it could, if it did not lead the group. */
+  readonly until?: string | null;
+  readonly leads?: boolean;
+  readonly under?: string | null;
+}
+export const loadMySeatRows = (): Promise<{ readonly links?: boolean; readonly seats: readonly MySeatRow[]; readonly gone?: readonly GoneSeat[] }> => call('/workspace/seats');
+
 /** Meine Plätze — mit dem Bund auch ihre Namen (die eigene Kopie, unter dem Platzschlüssel, 0097). */
-export async function loadMySeats(ring?: Ring | null): Promise<{ seats: readonly MySeat[] }> {
-  const got = await call<{ seats: readonly Omit<MySeat, 'recipientName'>[] }>('/workspace/seats');
+export async function loadMySeats(ring?: Ring | null): Promise<{ seats: readonly MySeat[]; links: boolean; gone: readonly GoneSeat[] }> {
+  const got = await loadMySeatRows();
   return {
+    links: got.links === true,
+    gone: got.gone ?? [],
     seats: await Promise.all(got.seats.map(async (seat) => {
       if (ring == null || seat.ownNameSealed == null) return { ...seat, recipientName: null };
       /* Die dritte Verpackung: der RSA-Schlüssel der Rolle packt den Platzschlüssel aus — ohne den Link. */

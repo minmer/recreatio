@@ -28,7 +28,7 @@ const AT_START = 25;
 interface Group { names: string[]; users: Set<string>; bytes: number }
 
 /**
- * `first`: which chunks come together with a first picture, by its name (the program itself, a public page). They are fetched at the same time, so they
+ * `first`: which chunks come together with a first picture, by its name (the program itself, a public page, the workspace). They are fetched at the same time, so they
  * count as ONE user: two groups of the same picture may join for nothing, a word that this picture does not need is dear.
  */
 function merged(groups: Group[], first: ReadonlyMap<string, string>): Group[] {
@@ -124,6 +124,8 @@ export function words(): Plugin {
         if (entry !== '') { follow(entry); for (const one of meta.chunks[entry]?.dynamicImports ?? []) if (/(^|\/)mount-/.test(one)) follow(one); }
         /* … and what a public page brings: the first picture of most visitors. */
         for (const [file, one] of Object.entries(meta.chunks)) if (Object.keys(one.modules).some((id) => /[\\/]pages[\\/](PublicPage|PageParts)\.tsx$/.test(id))) follow(file, 'page:');
+        /* … and what whoever is signed in sees first: the frame of the workspace and its start. */
+        for (const [file, one] of Object.entries(meta.chunks)) if (Object.keys(one.modules).some((id) => /[\\/](WorkspaceShell|WorkspaceFrame|Workspace)\.tsx$/.test(id))) follow(file, 'work:');
         for (const group of merged([...same.values()], first)) {
           const sources = LANGS.map((lang) => {
             const out: Record<string, Record<string, unknown>> = {};

@@ -1,0 +1,58 @@
+{
+  "name": { "word": "Zakres", "step": "{subject}, klasa {class}", "upTo": "{subject} do klasy {class}" },
+  "title": "Czego chcesz się uczyć?",
+  "lede": "„{world}” zawiera więcej, niż potrzeba naraz. Wybierz to, co dotyczy ciebie. Możesz to zmienić w każdej chwili.",
+  "class": { "ask": "W której jesteś klasie?", "one": "Klasa {class}", "none": "W żadnej" },
+  "subjects": "Przedmioty",
+  "upTo": "do klasy {class}",
+  "off": "nie wybrano",
+  "extras": "A poza tym?",
+  "only": "Co cię interesuje?",
+  "curriculum": {
+    "and": "{list} i {last}",
+    "now": "{name}.",
+    "who": { "one": "W roku szkolnym {year} według „{name}” uczy się klasa {classes}.", "few": "W roku szkolnym {year} według „{name}” uczą się klasy {classes}.", "many": "W roku szkolnym {year} według „{name}” uczą się klasy {classes}.", "other": "W roku szkolnym {year} według „{name}” uczą się klasy {classes}." },
+    "later": "Według „{name}” pierwsze klasy uczą się od roku szkolnego {year}.",
+    "change": "Zmień na: {name}"
+  },
+  "towers": { "one": "{count} wieża", "few": "{count} wieże", "many": "{count} wież", "other": "{count} wieże" },
+  "sum": {
+    "nothing": "Nic jeszcze nie wybrano.",
+    "how": "Przesuń suwak w prawo albo zaznacz coś.",
+    "won": "z tego masz już {count}",
+    "waits": { "one": "{count} wieża czeka na wyższą klasę.", "few": "{count} wieże czekają na wyższą klasę.", "many": "{count} wież czeka na wyższą klasę.", "other": "{count} wieże czekają na wyższą klasę." }
+  },
+  "along": { "title": "Dochodzi, bo jest ci potrzebne", "for": "Potrzebne do: {name}.", "forSingle": "Potrzebne do wieży dodanej osobno:" },
+  "go": "Zaczynamy",
+  "keep": "Zachowaj ten zakres",
+  "whole": "Pokaż mi cały świat",
+  "back": "Wstecz",
+  "take": "Dodaj: {name}",
+  "grey": {
+    "text": "Tutaj nic jeszcze nie wybrano. To by coś tu przyniosło:",
+    "nothing": "Dla tego miejsca nie ma nic do wyboru.",
+    "here": { "one": "{count} wieża tutaj", "few": "{count} wieże tutaj", "many": "{count} wież tutaj", "other": "{count} wieże tutaj" },
+    "take": "Dodaj"
+  },
+  "tower": {
+    "hidden": "Ta wieża nie należy do twojego zakresu. Mimo to możesz ją zdobyć. To, czego potrzebuje, dojdzie samo.",
+    "hiddenWon": "Ta wieża jest zdobyta. Teraz nie należy do twojego zakresu.",
+    "add": "Dodaj tę wieżę",
+    "comesWith": "Będzie w klasie {class} ({subject}).",
+    "waits": "Nic cię nie omija, wieża czeka.",
+    "first": "Najpierw potrzebne: {tower}.",
+    "to": "Do wieży „{tower}”",
+    "along": "Potrzebna do wieży „{tower}”. Dlatego tu jest.",
+    "grown": "Ta wieża urosła. Masz już zdobyte części: {won} z {count}. Wszystko powyżej pozostaje otwarte.",
+    "comes": "Części, które już tu są: {on} z {count}. Reszta przyjdzie w klasie {class}.",
+    "comesBy": "Części, które już tu są: {on} z {count}. Reszta przyjdzie do klasy {class}.",
+    "still": "Mimo to możesz ją zdobyć.",
+    "later": { "one": "{count} pytanie przyjdzie, gdy poznasz to, czego wymaga.", "few": "{count} pytania przyjdą, gdy poznasz to, czego wymagają.", "many": "{count} pytań przyjdzie, gdy poznasz to, czego wymagają.", "other": "{count} pytania przyjdą, gdy poznasz to, czego wymagają." },
+    "whole": "Jest tu cała wieża.",
+    "notHere": "Ta wieża nie należy do twojego zakresu."
+  },
+  "region": { "along": "Doszły, zdobyte: {won} z {count}", "waits": "Wieże tutaj czekają na wyższą klasę." },
+  "sign": { "part": "jest tu jej część", "waits": "czeka na wyższą klasę", "along": "doszła, bo jest potrzebna", "grown": "urosła", "grey": "nic tu jeszcze nie wybrano" },
+  "legend": { "part": "Jest część, reszta przyjdzie później", "waits": "Czeka na wyższą klasę", "along": "Doszła, bo jest ci potrzebna", "grown": "Urosła od czasu zdobycia", "grey": "Nic tu jeszcze nie wybrano" },
+  "mine": { "lede": "Tylko to widzisz i powtarzasz.", "whole": "Widzisz cały świat.", "along": "Doszło", "alongWhy": "bo jest ci potrzebne", "single": "Dodane osobno", "drop": "Usuń z zakresu", "dropOne": "Usuń z zakresu: {tower}", "change": "Zmień", "choose": "Wybierz", "safe": "Cokolwiek zmienisz: to, co już umiesz, zostaje." }
+}

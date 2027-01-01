@@ -54,7 +54,7 @@ export function Found({ now, onGo }: { now: Dependants; onGo?: () => void }) {
           {rows.length < now.found.length && <button type="button" className="wk-link-btn" onClick={() => setAll(true)}>{t('refs.showAll', { count: now.found.length })}</button>}
         </>
       )}
-      <p className="wk-note" role="status">
+      <p className={now.done && !now.blind && now.found.length > 0 ? undefined : 'wk-note'} role="status">
         {!now.done ? (now.looking.length === 0 ? t('refs.looking') : t('refs.lookingIn', { count: now.looking.length }))
           : now.blind ? t('refs.blind')
             : now.found.length === 0 ? (now.unchecked.length === 0 ? t('refs.nothing') : t('refs.nothingSoFar')) : ''}

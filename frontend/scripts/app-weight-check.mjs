@@ -34,7 +34,7 @@ const flag = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.
  * more or less depends on the moment, so it has that much room). Run: `npm run app:weight`.
  */
 const TARGET = { public: 500, 'sign-in': 500, workspace: 1000 };
-const LIMIT = { public: 463, 'sign-in': 420, workspace: 960 };
+const LIMIT = { public: 463, 'sign-in': 420, workspace: 910 };
 
 if (findBrowser() === null) {
   if (process.env.NO_BROWSER === '1') { console.log('SKIP (no browser)'); process.exit(0); }

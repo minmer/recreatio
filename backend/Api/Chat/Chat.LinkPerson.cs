@@ -291,7 +291,7 @@ public static partial class Chat
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var link = (await HeldLinks.ValidAsync(connection, [proof], ctx.RequestAborted)).FirstOrDefault();
+        var link = (await HeldLinks.ValidAsync(connection, [proof], ctx.RequestAborted, learning: true)).FirstOrDefault();
         if (link is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Ten link już nie działa.");
@@ -351,12 +351,14 @@ public static partial class Chat
 
         try
         {
-            await using (var insert = new SqlCommand("""
+            /* 0171 — the link is theirs from the beginning, and nobody else gets it; a code that is only for learning makes such a place. */
+            var links = Schema.PersonalLinksKnown;
+            await using (var insert = new SqlCommand($"""
                 INSERT INTO app.access
                     (id, area_id, token_sha256, seat_key_sealed, epoch, name_sealed, name_epoch, own_name_sealed,
-                     origin, created_by_role_id, created_at, seat_key_for_area, seat_key_for_intake, link_sealed, invitation_id)
+                     origin, created_by_role_id, created_at, seat_key_for_area, seat_key_for_intake, link_sealed, invitation_id{(links ? ", link_own_at, link_mark, learn_only" : "")})
                 VALUES (@id, @area, @token, @forLink, @epoch, @named, @namedEpoch, @ownName,
-                        N'link', @role, @now, @forArea, @forIntake, @linkSealed, @link);
+                        N'link', @role, @now, @forArea, @forIntake, @linkSealed, @link{(links ? ", @now, @token, @learn" : "")});
 
                 INSERT INTO app.access_role (access_id, role_id, module_id, key_sealed, granted_at, sealed_at, sealed_by_role_id)
                 VALUES (@id, @role, NULL, @roleKey, @now,
@@ -376,7 +378,8 @@ public static partial class Chat
                 insert.Parameters.AddWithValue("@now", now);
                 insert.Parameters.AddBlob("@forArea", envelopes.Value.ForArea);
                 insert.Parameters.AddBlob("@forIntake", envelopes.Value.ForIntake);
-                insert.Parameters.AddBlob("@linkSealed", linkSealed);
+                insert.Parameters.AddBlob("@linkSealed", links ? null : linkSealed);
+                insert.Parameters.AddWithValue("@learn", link.LearnOnly);
                 insert.Parameters.AddWithValue("@link", link.InvitationId);
                 insert.Parameters.AddBlob("@roleKey", roleKey);
                 await insert.ExecuteNonQueryAsync(ctx.RequestAborted);
@@ -413,6 +416,7 @@ public static partial class Chat
         {
             seatId = Ids.ToText(seatId),
             areaId = Ids.ToText(areaId),
+            learnOnly = link.LearnOnly,
             via = await Seat.LinkLabelAsync(connection, link.InvitationId, ctx.RequestAborted)
         });
     }
@@ -440,7 +444,7 @@ public static partial class Chat
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         if (seat is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");

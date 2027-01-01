@@ -41,6 +41,8 @@
 
 import { finishedIn, finishedState, type FinishedState } from '../library/finished';
 import { LITURGY_KINDS } from '../library/liturgy/kinds';
+import { barredForAssistant } from '../library/rights/goesOut';
+import { FULL_KINDS } from '../library/rights/kind';
 import { ADDITION_KIND } from '../library/additions';
 import { projectLiturgyEntries } from '../library/liturgy/projection';
 import { entitiesOf as liturgicalEntities } from '../library/liturgy/resources';
@@ -289,11 +291,11 @@ const libField = (f: LibField): Record<string, unknown> => ({
   key: f.key, label: f.label, type: f.type, says: f.says,
   ...(f.hint === undefined ? {} : { hint: f.hint }),
   ...(f.to === undefined ? {} : { to: f.to }),
-  ...(f.options === undefined ? {} : { options: f.options }),
+  ...(f.options === undefined ? {} : { options: f.options.filter((o) => o.apart !== true) }),
   ...(f.item === undefined ? {} : { item: f.item.map(libField) })
 });
 
-const libKind = (def: LibKind): SnapshotKind => ({ id: def.kind, name: def.label, says: def.says, fields: def.fields.map(libField) });
+const libKind = (def: LibKind): SnapshotKind => ({ id: def.kind, name: def.label, says: def.says, fields: def.fields.filter((f) => f.apart !== true && f.quiet !== true).map(libField) });
 
 /** Eine Art von Nauka (auch ein Rodzaj tekstu) — reine Daten, ohne leere Angaben. */
 const cogitaKind = (kind: KindDef, name?: string): SnapshotKind => ({
@@ -368,12 +370,13 @@ function sourceEntries(part: ScopePart, look: Lookup, quoteCheck: QuoteChecker =
   /* 2026-12-25 (order „Circles“, package 7) — a circle's additions stand in its own snapshot only, each with the id of its thing (`of`): never merged into the wider one's. */
   if (part.kind !== 'liturgy') own.add(ADDITION_KIND);
   const out: SnapshotEntry[] = [];
+  const barred = barredForAssistant(part.store.all());
   /* 2026-11-09 — kanonisch heisst: wie die App exportiert (Teilungen als Stücke, ohne was die App zählt) — importierbar wie es ist. */
   const canonical = part.kind === 'liturgy' ? new Map(liturgicalEntities(part.store.all()).map(e => [e.id, liturgicalDoc(e)])) : null;
   const finished = part.kind === 'books' || part.kind === 'writing' ? finishedIn({ get: (id) => look.get(id), all: () => part.store.all() }) : null;
   for (const entry of part.kind === 'liturgy' ? projectLiturgyEntries(part.store.all()) : part.store.all()) {
     const def = kindOf(entry.kind);
-    if (def === undefined || !own.has(entry.kind)) continue;
+    if (def === undefined || !own.has(entry.kind) || (FULL_KINDS.has(entry.kind) && barred.text(entry.id))) continue;
     const typeId = entry.kind === 'text' ? ids(entry.data, 'textType')[0] : undefined;
     const typed = typeId !== undefined && look.get(typeId)?.kind === 'texttype';
     const typeName = typed ? textTypeName(entry.data, look) : '';

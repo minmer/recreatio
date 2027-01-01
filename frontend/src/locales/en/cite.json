@@ -1,0 +1,17 @@
+{
+  "after": "quoted in: ",
+  "ownTranslation": "own translation",
+  "spoken": "spoken",
+  "spokenOn": "given on {date}",
+  "written": "text",
+  "and": " and ",
+  "noYear": "n.d.",
+  "copies": {
+    "print": "book with printed pages",
+    "ebook": "e-book without pages",
+    "web": "website",
+    "recording": "recording"
+  },
+  "copyOf": "Copy:",
+  "copyUnsaid": "not said"
+}

@@ -116,7 +116,10 @@ async function readyPage() {
     source: `(() => { try {
       for (const [k, v] of Object.entries(${JSON.stringify(stored)})) { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); }
       localStorage.setItem('recreatio.lang.at', JSON.stringify({ app: Date.now() }));
-    } catch {} })()`
+    } catch {}
+    /* The terms of use hold since 2027-01-01: whoever writes for the first time reads them and accepts. So do the invented people here. */
+    new MutationObserver(() => { const yes = document.querySelector('[data-agree-yes]:not([data-pressed])'); if (yes) { yes.dataset.pressed = ''; setTimeout(() => yes.click(), 50); } }).observe(document, { childList: true, subtree: true });
+    })()`
   });
 }
 

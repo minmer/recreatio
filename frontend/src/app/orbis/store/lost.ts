@@ -6,7 +6,7 @@
 import type { FileRef, PackFile, RegionEntry, Words } from '../content/content';
 import { questionId } from '../core/ids';
 import type { QuestionId, RegionId, TowerId } from '../core/types';
-import { exportedRegions, exportRegion, exportWorld, type OrbisDocument } from '../import/export';
+import { exportedRegions, exportFilters, exportRegion, exportWorld, type OrbisDocument } from '../import/export';
 import { areaKeyAt } from '../../chat/chat';
 import type { Ring } from '../../core/keys';
 import { libraryNameWith, type LibraryRow } from '../../library/library';
@@ -117,5 +117,7 @@ export async function newerCopy(stack: Stack, layer: Layer): Promise<NewerCopy |
       documents.push(await exportRegion(state, id));
     } catch { missing.push({ id, title: world.regions.get(id)?.title ?? id }); }
   }
+  const filters = await exportFilters(state);
+  if (filters !== null) documents.push(filters);
   return { documents, missing };
 }

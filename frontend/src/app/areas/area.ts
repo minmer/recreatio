@@ -32,6 +32,7 @@ import { heldEpochAad, openEnvelope, type HeldWrite, type Ring, type SealedRole 
 import { t } from '../core/i18n';
 import { call, Unreachable, whoNow, WorkspaceError } from '../core/session';
 import type { Send } from '../core/send';
+import { rightsRefusal } from '../library/rights/refusal';
 
 /**
  * Die AAD des Epochenschlüssels — an EINER Stelle, wie in `keys.ts`.
@@ -525,13 +526,13 @@ export async function giveKeyAlone(ring: Ring, areaId: string, role: { readonly 
 export const setPublicLevel = (
   areaId: string, level: PublicLevel, key?: Uint8Array
 ): Promise<{ areaId: string; publicLevel: PublicLevel }> =>
-  call(`/workspace/area/${encodeURIComponent(areaId)}/public`, {
+  call<{ areaId: string; publicLevel: PublicLevel }>(`/workspace/area/${encodeURIComponent(areaId)}/public`, {
     method: 'POST',
     body: JSON.stringify({
       level,
       key: key === undefined ? null : toBase64Url(key)
     })
-  });
+  }).catch((e: unknown): never => { throw rightsRefusal(e); });
 
 /**
  * Was jemand sieht, der über ein Formular hereinkommt — ausser seinem Eigenen.

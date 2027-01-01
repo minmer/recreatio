@@ -1,0 +1,104 @@
+{
+  "label": "Stelle",
+  "plural": "Stellen",
+  "says": "Eine Stelle in einem Buch, die jeder in seiner Ausgabe findet: Kapitel, Absatz, ein paar erste Wörter. Nie der Text des Buches.",
+  "fields": {
+    "work": {
+      "label": "Werk",
+      "says": "Das Buch, in dem es steht: \"@Schlüssel\" des Werks."
+    },
+    "locator": {
+      "label": "Wo es steht",
+      "says": "Kapitel, Vers oder Nummer, z. B. \"rozdz. 4\". Eine Seite nur, wenn es die Seite dieser Ausgabe ist."
+    },
+    "scene": {
+      "label": "Was hier geschieht",
+      "says": "Mit eigenen Worten, ein oder zwei Sätze. Schreib nicht aus dem Buch ab."
+    },
+    "first": {
+      "label": "Erste Wörter",
+      "says": "Vier bis sechs Wörter, wie sie gedruckt sind."
+    },
+    "last": {
+      "label": "Letzte Wörter",
+      "says": "Vier bis sechs Wörter, mit denen die Stelle endet."
+    },
+    "search": {
+      "label": "Wörter für die Suche",
+      "says": "Wörter für die Suche im E-Book: sie stehen hintereinander, ohne Komma dazwischen."
+    },
+    "around": {
+      "label": "Wörter in der Nähe",
+      "says": "Höchstens drei seltene Wörter, die daneben stehen."
+    },
+    "chapter": {
+      "label": "Titel des Kapitels",
+      "says": "Wie er gedruckt ist. Leer, wenn das Kapitel nur eine Nummer hat."
+    },
+    "chapterNumber": {
+      "label": "Nummer des Kapitels",
+      "says": "Eine Zahl. In einer anderen Ausgabe kann sie anders sein."
+    },
+    "volume": {
+      "label": "Band oder Teil",
+      "says": "Eine Zahl, wenn das Buch Bände oder Teile hat."
+    },
+    "paragraph": {
+      "label": "Absatz",
+      "says": "Der wievielte Absatz im Kapitel, von seinem Anfang gezählt."
+    },
+    "percent": {
+      "label": "Wie weit im Kapitel",
+      "says": "Von 0 bis 100: wie viel Prozent des Kapitels vor der Stelle liegen."
+    },
+    "percentTo": {
+      "label": "Bis wohin im Kapitel",
+      "says": "Von 0 bis 100: wo die Stelle endet."
+    },
+    "time": {
+      "label": "Zeit in der Aufnahme",
+      "says": "Minute und Sekunde, z. B. \"14:32\", wenn das Werk eine Aufnahme ist."
+    },
+    "lang": {
+      "label": "Sprache",
+      "says": "Sprache dieses Buches: \"pl\", \"de\", \"la\" …"
+    },
+    "note": {
+      "label": "Notiz",
+      "says": "Was noch beim Finden hilft."
+    },
+    "editions": {
+      "label": "Bestätigte Ausgaben",
+      "says": "Ausgaben mit gedruckten Seiten, in denen jemand das Kapitel wirklich nachgesehen hat."
+    },
+    "hand": {
+      "label": "Von Hand geändert",
+      "says": "Namen der Felder, die jemand geändert hat. Die App rechnet sie nicht neu."
+    }
+  },
+  "editions": {
+    "name": {
+      "label": "Ausgabe",
+      "says": "Verlag und Jahr, damit jeder seine Ausgabe erkennt."
+    },
+    "first": {
+      "label": "Erste Seite des Kapitels",
+      "says": "Seite, auf der das Kapitel beginnt."
+    },
+    "last": {
+      "label": "Letzte Seite des Kapitels",
+      "says": "Seite, auf der das Kapitel endet."
+    },
+    "page": {
+      "label": "Seite der Stelle",
+      "says": "Seite, auf der jemand die Stelle wirklich gefunden hat."
+    }
+  },
+  "warn": {
+    "words": "höchstens sechs Wörter am Stück und drei in der Nähe bleiben; der Rest fällt weg, weil es jeder lesen kann.",
+    "scene": "die Beschreibung ist zu lang; {count} Zeichen bleiben.",
+    "percent": "Prozent müssen zwischen 0 und 100 liegen; die Angabe fällt weg.",
+    "note": "die Notiz ist zu lang; {count} Zeichen bleiben.",
+    "name": "der Name eines Kapitels oder einer Ausgabe ist zu lang; {count} Zeichen bleiben."
+  }
+}

@@ -8,17 +8,22 @@
  *                wins are played through. So a tower costs only when somebody needs it, and 100,000 towers cost nothing
  *   a question   that was answered is known by its facts (direct groups, mistakes, finished covers), kept on this device; so what it does
  *                to a tower far away is found although that region is not loaded
+ *   what is chosen (`sieve.ts`) changes only what is SHOWN of all this: `states` and everything stored are always those of whole towers, and a
+ *                tower of which only a part is there, or was won in part, has a `PartView` beside it
  */
 
-import { SECURE, type Answer, type GroupId, type GroupState, type Level, type QuestionId, type TowerId, type TowerState, type Win } from '../core/types';
+import { EPS, GONE, SECURE, type Answer, type Entrance, type GroupId, type GroupState, type Level, type QuestionId, type TowerId, type TowerState, type Win, type WinLevel } from '../core/types';
 import { isRight } from '../core/correctness';
 import { bestOf, valueAt } from '../core/curves';
 import { towerOf } from '../core/ids';
+import type { Filters, Scope } from '../core/filters';
 import { byTime, towersOf, type Facts, type Knowing } from '../core/knowing';
-import { allGone, lastFree, levelNow, Towers, type Round } from '../core/wins';
+import { grownAt, standPart, viewOf, type PartState, type PartView } from '../core/parts';
+import { allGone, arenaLevel, lastFree, levelNow, Towers, type Round } from '../core/wins';
 import type { Spacing } from '../../cogita/knowness';
 import { passes } from '../store/faults';
 import { NO_PAST, type Past } from '../store/carried';
+import { signOfChoice, type DocChoice } from '../store/choice';
 import type { Computed } from '../store/kept';
 import type { OrbisLearner } from '../store/learner';
 import type { World } from '../world/world';
@@ -26,17 +31,33 @@ import { AskedQuestions } from './asked';
 import { countOf, Heard } from './heard';
 import { Looks, UNTOUCHED } from './looks';
 import { readNeeded } from './needed';
-import { inPieces, Piece } from './pieces';
+import { inPieces, inSteps, Piece } from './pieces';
 import type { Given, Outcome } from './session';
 import { knownFrom, Signs, type Known, type Loaded, type Shelf } from './shelf';
+import { Sieve } from './sieve';
 
 /** Kept values hold for one state of all layers, one spacing, and what was brought along. */
 const keyFor = (stand: string, s: Spacing, past: string): string => `${stand}|${s.first}*${s.growth}${past === '' ? '' : `|${past}`}`;
 
 /** So many group states are kept on the device, about 100 bytes each; the others are computed when their tower is opened. */
 const GROUPS_KEPT = 60_000;
+/** So many milliseconds somebody who has pressed a button may wait for it in one go. */
+const AT_ONCE = 60;
+/** Time alone lets a win go; it is looked at again after so long. */
+const LOOK_AGAIN = 20_000;
 /** Changes in the background are told at most this often. */
 const TELL_EVERY = 150;
+
+/** The questions of a region by the tower they stand in; made once for what was loaded. */
+const sorted = new WeakMap<Loaded, ReadonlyMap<TowerId, readonly { readonly id: QuestionId; readonly direct: readonly GroupId[] }[]>>();
+function questionsBy(loaded: Loaded): NonNullable<ReturnType<(typeof sorted)['get']>> {
+  const had = sorted.get(loaded);
+  if (had !== undefined) return had;
+  const out = new Map<TowerId, { readonly id: QuestionId; readonly direct: readonly GroupId[] }[]>();
+  for (const q of loaded.content.questions.values()) { const t = towerOf(q.id), list = out.get(t); if (list === undefined) out.set(t, [q]); else list.push(q); }
+  sorted.set(loaded, out);
+  return out;
+}
 
 export interface StandingIn {
   readonly world: World;
@@ -47,6 +68,10 @@ export interface StandingIn {
   readonly kept: Computed | null;
   /** How far apart repetitions lie for this learner. What was brought along may say it, so it is asked again when that changes. */
   readonly spacing: () => Spacing;
+  /** What this learner has switched on. Left out or `null`: the whole world. */
+  readonly choice?: () => DocChoice | null;
+  /** The filters of the world, if they were made already: in a large world that takes a moment (`openSession.ts`). */
+  readonly filters?: Filters | null;
   readonly now: () => number;
   readonly changed: () => void;
 }
@@ -54,11 +79,19 @@ export interface StandingIn {
 export interface Previewed { readonly level: Level; readonly state: TowerState; readonly groups: ReadonlyMap<GroupId, number> }
 
 export class Standing {
-  readonly looks: Looks;
-  /** Everything that was ever touched. */
+  looks!: Looks;
+  /** Everything that was ever touched, as whole towers. */
   readonly states = new Map<TowerId, TowerState>();
-  /** The index stands and the answers of this device are in. */
-  readonly ready: Promise<void>;
+  readonly sieve: Sieve;
+  /** Towers of which only a part is there or was won. */
+  private readonly views = new Map<TowerId, PartView>();
+  /** Answers whose moments over a part could not be told yet, because not everything was known. */
+  private readonly owed = new Map<TowerId, Set<number>>();
+  private readonly begun: Promise<void>;
+  /** Another choice is being worked out; what was asked meanwhile waits for it. */
+  private choosing: Promise<void> | null = null;
+  /** The index stands, the answers of this device are in, and what is shown is what is chosen. */
+  get ready(): Promise<void> { return this.choosing === null ? this.begun : this.choosing.then(() => this.ready); }
   /** Files with facts could not be read; what they concern waits. */
   waits: Loaded['faults'] = [];
 
@@ -106,11 +139,43 @@ export class Standing {
     this.fresh();
     for (const [id, state] of kept?.towers ?? []) if (world.towers.has(id)) this.states.set(id, state);
     this.curves = new Map(kept?.groups);
-    this.looks = new Looks(world, this.states);
-    const now = from.now();
-    for (const id of this.states.keys()) this.looks.tell(id, now);
+    this.sieve = new Sieve(world, (t) => this.asked.groupsOf(t), from.filters);
+    this.sieve.choose(from.choice?.() ?? null);
+    if (kept?.parts?.sign === this.sieve.sign) for (const [id, view] of kept.parts.views) if (world.towers.has(id)) this.views.set(id, view);
+    this.relook();
     from.shelf.onLoaded = (loaded) => { this.loaded(loaded); };
-    this.ready = this.start();
+    this.begun = this.start();
+  }
+
+  private relook(): void {
+    const { scope } = this.sieve;
+    this.looks = scope === null ? new Looks(this.from.world, { get: (t) => this.views.get(t)?.state ?? this.states.get(t), keys: () => this.states.keys() })
+      : new Looks(this.from.world, this.states, { towers: () => scope.towers(), state: (t) => this.state(t), role: (t) => (this.waiting(t) || !scope.there(t) ? 'none' : scope.chose(t) ? 'counts' : 'along') });
+    this.looks.tellAll(scope?.towers() ?? this.states.keys(), this.from.now());
+  }
+
+  /** Something else is switched on, here or on another device: what is shown follows at once, in a very large world after a moment; a tower in part as soon as it is computed. */
+  rechoose(): void {
+    if (this.choosing !== null) return;
+    const choice = this.from.choice?.() ?? null;
+    if (signOfChoice(choice) !== this.sieve.sign) {
+      const ready = inSteps(this.sieve.ready(choice), () => !this.closed, AT_ONCE);
+      if (ready instanceof Promise) { this.choosing = ready.then(() => { this.choosing = null; if (!this.closed) this.rechoose(); }); return; }
+    }
+    if (!this.sieve.choose(choice)) return;
+    this.views.clear();
+    this.owed.clear();
+    this.wins += 1;
+    this.news = true;
+    if (this.isReady) { this.markParts(); for (const t of this.sight) if (this.dirty.has(t)) this.compute(t); }
+    this.relook();
+    this.tell();
+    if (this.isReady) void this.work();
+  }
+  /** Those that need a view and have none. */
+  private markParts(): void {
+    for (const t of this.heard.parts.keys()) if (!this.views.has(t)) this.mark(t);
+    if (this.sieve.scope !== null) for (const t of this.states.keys()) if (!this.views.has(t) && this.sieve.inPart(t)) this.mark(t);
   }
 
   private fresh(): void {
@@ -163,8 +228,10 @@ export class Standing {
 
   get knowing(): Knowing { return this.towers.knowing; }
   get round(): Pick<Towers, 'arena'> { return this.towers; }
-  /** The groups that count for the tower. `undefined`: there is no such tower. */
+  /** The groups that count for the tower, whatever is chosen. `undefined`: there is no such tower. */
   groupsOf(tower: TowerId): readonly GroupId[] | undefined { return this.asked.groupsOf(tower); }
+  /** Those that are shown; of a hidden tower that is opened all the same, all. */
+  shownOf(tower: TowerId): readonly GroupId[] | undefined { return this.sieve.there(tower) ? (this.asked.groupsOf(tower) === undefined ? undefined : this.sieve.groupsOf(tower)) : this.asked.groupsOf(tower); }
   /** Nothing is asked about it any more: every question of its own fell away. */
   quietTower(tower: TowerId): boolean { return this.groupsOf(tower)?.length === 0; }
   /* -- Opening -------------------------------------------------------------------------------------------------- */
@@ -184,6 +251,7 @@ export class Standing {
     await this.absorb();
     if (!alive()) return;
     this.isReady = true;
+    this.markParts();
     learner.subscribe(() => { if (!this.own) void this.absorb(); });
     if (this.unsettled === null) { this.provisional(); this.markAll(); }
     void whole.then(async () => { await this.absorb(); await this.settle(); if (alive()) await this.fetch(); });
@@ -198,12 +266,13 @@ export class Standing {
       const counting = wins.filter((w) => this.counts(w));
       if (this.states.has(tower) || !this.from.world.towers.has(tower) || counting.length === 0) continue;
       this.states.set(tower, { ...UNTOUCHED, level: Math.max(...counting.map((w) => w.level)) as Level });
+      this.turned(tower);
       this.looks.tell(tower, now);
     }
     this.tell();
   }
 
-  private markAll(): void { for (const t of this.states.keys()) this.mark(t); for (const t of this.asked.touching.keys()) this.mark(t); for (const t of this.heard.wins.keys()) this.mark(t); for (const t of this.past.towers.keys()) this.mark(t); }
+  private markAll(): void { for (const t of this.states.keys()) this.mark(t); for (const t of this.asked.touching.keys()) this.mark(t); for (const t of this.heard.wins.keys()) this.mark(t); for (const t of this.heard.parts.keys()) this.mark(t); for (const t of this.past.towers.keys()) this.mark(t); }
 
   /** Once everything is in: which kept values were computed from other answers? */
   private async settle(): Promise<void> {
@@ -218,7 +287,7 @@ export class Standing {
       if (!learner.whole && this.heard.answers(id).length < countOf(q.answered)) return;
       for (const t of towersOf(q)) this.mark(t);
     }, () => !this.closed);
-    if (kept.wins !== this.heard.winMark && (learner.whole || countOf(this.heard.winMark) >= countOf(kept.wins))) for (const t of this.heard.wins.keys()) this.mark(t);
+    if (kept.wins !== this.heard.winMark && (learner.whole || countOf(this.heard.winMark) >= countOf(kept.wins))) for (const t of [...this.heard.wins.keys(), ...this.heard.parts.keys()]) this.mark(t);
     void this.work();
   }
   /* -- Answers and wins from elsewhere --------------------------------------------------------------------------- */
@@ -227,9 +296,9 @@ export class Standing {
   /** Whatever the learner's store has and this does not. */
   private absorb(): Promise<void> {
     return this.absorbing = this.absorbing.then(async () => {
-      const { answers, wins } = this.from.learner;
+      const { answers, wins, parts } = this.from.learner;
       this.repast();
-      if (answers.size + wins.size === this.heard.ids.size) return;
+      if (answers.size + wins.size + parts.size === this.heard.ids.size) return;
       const alive = (): boolean => !this.closed;
       const quiet = this.unsettled !== null;
       await inPieces([...wins.values()], (w) => {
@@ -238,6 +307,7 @@ export class Standing {
         if (this.sure.has(w.tower) && this.counts(w)) this.towers.win(w);
         if (!quiet) this.mark(w.tower);
       }, alive);
+      for (const [id, w] of parts) if (!this.heard.ids.has(id)) { this.heard.win(id, w); this.mark(w.tower); }
       await inPieces([...answers.values()].filter((a) => !this.heard.ids.has(a.id)).sort(byTime), (a) => { if (!this.heard.ids.has(a.id)) this.takeAnswer(a, quiet); }, alive);
       this.news = true;
       if (this.isReady) { void this.fetch(); void this.work(); }
@@ -293,7 +363,10 @@ export class Standing {
   private loaded(loaded: Loaded): void {
     if (this.closed) return;
     for (const t of loaded.of) {
+      const learnt = this.sieve.scope !== null && this.sieve.learn(t, questionsBy(loaded).get(t) ?? []);
+      if (learnt) { this.mark(t); this.looks.tell(t, this.from.now()); }
       if (!this.asked.hush(t, loaded.content)) continue;
+      this.sieve.forget(t);
       if (this.states.has(t) || this.asked.touching.has(t)) this.mark(t);
       if (this.sure.has(t)) this.fresh();
       this.news = true;
@@ -382,15 +455,57 @@ export class Standing {
     this.ensure(tower);
     const all = this.settled;
     if (all) this.moment(tower); else this.later.add(tower);
-    const now = this.from.now();
+    const now = this.from.now(), was = this.openNow(tower);
     const state = this.towers.state(tower);
     const had = this.states.get(tower);
-    if (!all && had !== undefined && levelNow(state, now) < levelNow(had, now)) return;
+    this.view(tower, all);
+    if (!all && had !== undefined && levelNow(state, now) < levelNow(had, now)) { if (was !== this.openNow(tower)) this.turned(tower); return; }
     /* What was taken back leaves no trace. */
     if (this.asked.touching.has(tower) || this.heard.wins.has(tower) || this.past.towers.has(tower)) this.states.set(tower, state); else this.states.delete(tower);
     for (const g of this.groupsOf(tower) ?? []) { const one = this.knowing.state(g); if (one !== null) this.curves.set(g, one); else this.curves.delete(g); }
     this.looks.tell(tower, now);
+    if (was !== this.openNow(tower)) this.turned(tower);
     this.news = true;
+  }
+
+  /* -- A tower in part (`core/parts.ts`) ----------------------------------------------------------------------- */
+
+  /** Only a part of it is there, or was won: then its whole state does not say how it is shown. */
+  private apart(tower: TowerId): boolean { return this.heard.parts.has(tower) || this.sieve.inPart(tower); }
+  private part(tower: TowerId): PartState {
+    return standPart({
+      tower, all: this.groupsOf(tower) ?? [], there: this.sieve.groupsOf(tower), facts: this.asked.factsOf, spacing: this.spacing,
+      answers: (this.asked.touching.get(tower) ?? []).flatMap((q) => this.heard.answers(q)), wins: (this.heard.parts.get(tower) ?? []).filter((w) => this.counts(w)),
+      seeds: this.past.towers.get(tower)?.seeds
+    });
+  }
+  private view(tower: TowerId, all: boolean): void {
+    if (!this.apart(tower)) { this.views.delete(tower); return; }
+    const part = this.part(tower), owed = this.owed.get(tower), now = this.from.now();
+    /* The same moment may hold because less is chosen now. It is stored too, or it would go when the author replaces the questions it rests on. */
+    if (all) {
+      this.owed.delete(tower);
+      for (const m of part.moments) if (owed?.has(m.at) === true) this.keepWin(m);
+      const one = part.unsaid;
+      if (one !== null && this.sieve.inPart(tower) && levelNow(part.covers, now) >= 1 && one.level > levelNow(this.towers.state(tower), now)) this.keepWin(one);
+    }
+    const view = viewOf(this.towers.state(tower, this.sieve.inPart(tower) ? this.sieve.groupsOf(tower) : undefined, part.any.level >= 1), part), had = this.views.get(tower);
+    /* As for a whole one: as long as not everything is known, nothing is shown lower. */
+    if (!all && had !== undefined && levelNow(view.state, now) < levelNow(had.state, now)) return;
+    this.views.set(tower, view);
+  }
+  /** What an answer brought over the part that is there: the moment, or the round in the arena. To be stored, as every win. */
+  private partWins(tower: TowerId, at: number, round: Round | undefined, free: boolean): Win[] {
+    if (!this.sieve.inPart(tower)) return [];
+    const there = this.sieve.groupsOf(tower), part = this.part(tower);
+    if (!this.settled && free) { const owed = this.owed.get(tower) ?? new Set(); this.owed.set(tower, owed.add(at)); }
+    const out = this.settled ? part.moments.filter((m) => m.at === at) : [];
+    const level = round === undefined ? 0 : arenaLevel(round.went({ id: tower, groups: there }, true));
+    if (level > 0 && level > Math.max(levelNow(part.covers, at), levelNow(this.towers.state(tower), at))) {
+      const carried = there.some((g) => round!.unasked(g) && this.knowing.sown(g).length > 0);
+      out.push({ tower, at, level: level as WinLevel, by: 'arena', holds: part.holds(at, carried), ...(carried ? { carried } : {}), of: there });
+    }
+    return out;
   }
 
   /**
@@ -406,9 +521,10 @@ export class Standing {
     if (win !== null) this.keepWin(win);
   }
   private keepWin(win: Win): void {
-    if (this.heard.wins.get(win.tower)?.some((w) => w.at === win.at && w.level === win.level && w.by === win.by && (w.carried !== true || win.carried === true))) return;
+    const had = win.of === undefined ? this.heard.wins : this.heard.parts;
+    if (had.get(win.tower)?.some((w) => w.at === win.at && w.level === win.level && w.by === win.by && (w.carried !== true || win.carried === true) && w.of?.join() === win.of?.join())) return;
     this.own = true;
-    try { this.heard.win(this.from.learner.win(win).id, win); } finally { this.own = false; }
+    try { this.heard.win(win.of === undefined ? this.from.learner.win(win).id : this.from.learner.part(win), win); } finally { this.own = false; }
   }
 
   /* -- In the background ---------------------------------------------------------------------------------------------------- */
@@ -476,12 +592,92 @@ export class Standing {
 
   /* -- What holds now ----------------------------------------------------------------------------------------------------------- */
 
-  state(tower: TowerId): TowerState { return this.states.get(tower) ?? UNTOUCHED; }
-  level(tower: TowerId): Level {
-    const now = this.from.now();
-    return this.sure.has(tower) ? this.towers.level(tower, now) : levelNow(this.state(tower), now);
+  /** As it is shown: of a tower in part by what is there, of a hidden one nothing. */
+  state(tower: TowerId): TowerState {
+    const whole = this.states.get(tower) ?? UNTOUCHED;
+    if (!this.sieve.there(tower)) return UNTOUCHED;
+    const view = this.views.get(tower);
+    if (view !== undefined) return view.state;
+    if ((whole === UNTOUCHED && !this.heard.parts.has(tower)) || !this.apart(tower)) return whole;
+    /* Not computed yet: the wins alone say it, and no date, for it could be one of something hidden. */
+    const there = this.sieve.groupsOf(tower), wins = (this.heard.parts.get(tower) ?? []).filter((w) => this.counts(w) && there.length > 0 && there.every((g) => w.of!.includes(g)));
+    return { level: Math.max(whole.level, ...wins.map((w) => w.level)) as Level, repeat: null, warn: null, fall: null };
   }
-  touched(tower: TowerId): boolean { return this.states.has(tower) || this.asked.touching.has(tower) || this.past.towers.has(tower); }
+  /** Every tower that is there and was touched, with how it is shown. */
+  *shown(): Iterable<readonly [TowerId, TowerState]> {
+    if (this.sieve.scope === null && this.views.size === 0) { yield* this.states; return; }
+    for (const id of this.states.keys()) if (this.sieve.there(id)) yield [id, this.state(id)];
+  }
+  private viewNow(tower: TowerId): PartView | undefined {
+    if (!this.apart(tower)) return undefined;
+    if (this.isReady && (this.dirty.has(tower) || !this.views.has(tower)) && this.touched(tower)) this.compute(tower);
+    return this.views.get(tower);
+  }
+  private wholeLevel(tower: TowerId, now: number): Level { return this.sure.has(tower) ? this.towers.level(tower, now) : levelNow(this.states.get(tower) ?? UNTOUCHED, now); }
+  /** The level over what is there; of a hidden tower the whole one, for whoever opens it all the same. */
+  level(tower: TowerId): Level {
+    const now = this.from.now(), view = this.sieve.there(tower) ? this.viewNow(tower) : undefined;
+    return view === undefined ? this.wholeLevel(tower, now) : levelNow(view.state, now);
+  }
+  /** Towers of which some win stands. */
+  conquered(): TowerId[] { return [...new Set([...this.states.keys(), ...this.views.keys()])].filter((t) => this.openNow(t)); }
+  /** THE ENTRANCES ONE CAN GO THROUGH, where only a part of the world is chosen: all they need is there and waits for nothing, or is won. None: all of them. */
+  doors(tower: TowerId, opens: (t: TowerId) => boolean = (t) => this.openNow(t)): readonly Entrance[] {
+    const all = this.from.world.towers.get(tower)?.entrances ?? [];
+    if (this.sieve.scope === null || all.length < 2) return all;
+    const open = all.filter((e) => e.needs.every((n) => (this.sieve.there(n) && !this.waiting(n)) || opens(n)));
+    return open.length === 0 ? all : open;
+  }
+  /** Whether what lies above it is open: also when it was won over less than is there now. */
+  opens(tower: TowerId): Level {
+    const now = this.from.now(), view = this.viewNow(tower);
+    return view === undefined ? this.wholeLevel(tower, now) : levelNow(view.opens, now);
+  }
+  /** Some win of it stands, over all of it or a part, from what is computed already: for sums over many towers. */
+  won(tower: TowerId): boolean { return this.openNow(tower); }
+  /** It has grown since it was won: so many of its groups were counted then. `null`: it has not. */
+  grown(tower: TowerId): number | null { const view = this.sieve.there(tower) ? this.views.get(tower) : undefined; return view === undefined ? null : grownAt(view, this.from.now()); }
+  /** It needs something of a higher class that is neither there nor won. `scope`: also for a choice that is only being tried. */
+  waiting(tower: TowerId, scope: Scope | null = this.sieve.scope): boolean { return scope !== null && scope.waits(tower) && !this.freedIn(scope).has(tower); }
+  /** Towers of a choice that need not wait, because what is missing was won some time: also those that stand upon such a one. */
+  private readonly freed = new WeakMap<Scope, { readonly its: Set<TowerId>; wins: number; readonly at: number }>();
+  /** Counts whenever a win comes or goes. */
+  private wins = 0;
+  private freedIn(scope: Scope): ReadonlySet<TowerId> {
+    const now = this.from.now(), had = this.freed.get(scope);
+    if (had !== undefined && had.wins === this.wins && Math.abs(now - had.at) < LOOK_AGAIN) return had.its;
+    const its = new Set<TowerId>();
+    for (const id of scope.waitingOnes()) if (this.goes(id, scope, its)) its.add(id);
+    this.freed.set(scope, { its, wins: this.wins, at: now });
+    return its;
+  }
+  private goes(tower: TowerId, scope: Scope, freed: ReadonlySet<TowerId>): boolean {
+    return (this.from.world.towers.get(tower)?.entrances ?? []).some((e) => e.needs.every((n) => (scope.there(n) && (!scope.waits(n) || freed.has(n))) || this.openNow(n)));
+  }
+  /** A tower was won or lost: what waited for it may be open now, or no more, and so on upwards. */
+  private turned(tower: TowerId): void {
+    const { scope } = this.sieve, had = scope === null ? undefined : this.freed.get(scope), fresh = had?.wins === this.wins;
+    this.wins += 1;
+    if (scope === null || had === undefined || !fresh) return;
+    had.wins = this.wins;
+    const now = this.from.now(), queue = [tower];
+    for (let one = queue.pop(); one !== undefined; one = queue.pop()) for (const above of this.from.world.above.get(one) ?? []) {
+      if (!scope.waits(above) || this.goes(above, scope, had.its) === had.its.has(above)) continue;
+      if (!had.its.delete(above)) had.its.add(above);
+      this.looks.tell(above, now);
+      queue.push(above);
+    }
+  }
+  /** As `opens`, but from what is computed already: for the picture. */
+  private openNow(tower: TowerId): boolean {
+    const now = this.from.now(), view = this.views.get(tower);
+    return levelNow(view?.opens ?? this.states.get(tower) ?? UNTOUCHED, now) >= 1;
+  }
+  touched(tower: TowerId): boolean { return this.states.has(tower) || this.asked.touching.has(tower) || this.past.towers.has(tower) || this.heard.parts.has(tower); }
+  /** Something is known of it. */
+  met(group: GroupId): boolean { return (this.value(group) ?? 0) >= GONE - EPS; }
+  /** It was answered before. */
+  answered(question: QuestionId): boolean { return this.heard.has(question); }
 
   /** 0 to 1; `null`: not known yet. Exact where the tower is ensured, else by the three curves. */
   value(group: GroupId): number | null {
@@ -529,13 +725,15 @@ export class Standing {
       round.answer(known, answer);
       for (const t of round.towers) if (tested.has(t.id)) won(this.towers.arena(round, { id: t.id, groups: this.groupsOf(t.id) ?? [] }, at));
     }
+    if (this.sieve.scope !== null) for (const t of towers) this.partWins(t, at, tested.has(t) && round?.towers.some((x) => x.id === t) === true ? round : undefined, !(place.way === 'path' && place.at === t)).forEach(won);
     for (const t of towers) if (tested.has(t) || this.sight.has(t)) this.compute(t); else this.mark(t);
     this.news = true;
     void this.work();
     this.tell();
+    /* What is hidden keeps counting, but nobody is told. */
     return {
-      answer, won: [...best.values()].map(({ tower, level, by }) => ({ tower, level, by })),
-      groups: ids.flatMap((id, i) => { const after = this.knowing.value(id, at); return Math.abs(after - before[i]!) > 1e-6 ? [{ id, before: before[i]!, after }] : []; })
+      answer, won: [...best.values()].filter((w) => this.sieve.there(w.tower)).map(({ tower, level, by }) => ({ tower, level, by })),
+      groups: ids.flatMap((id, i) => { const after = this.knowing.value(id, at); return Math.abs(after - before[i]!) > 1e-6 && this.sieve.on(id) ? [{ id, before: before[i]!, after }] : []; })
     };
   }
 
@@ -551,7 +749,7 @@ export class Standing {
     const groups = this.curves.size <= GROUPS_KEPT ? this.curves : new Map([...this.curves].slice(-GROUPS_KEPT));
     return {
       stand: this.key, mark: done ? this.from.learner.mark : '', wins: done ? this.heard.winMark : '', at: this.from.now(),
-      ...(this.pastSign === '' ? {} : { past: this.pastSign }), towers: new Map(this.states), groups: new Map(groups), questions: this.asked.packed(open, this.heard), silent: this.asked.allSilent
+      ...(this.pastSign === '' ? {} : { past: this.pastSign }), ...(this.views.size === 0 ? {} : { parts: { sign: this.sieve.sign, views: new Map([...this.views].filter(([t]) => !open.has(t))) } }), towers: new Map(this.states), groups: new Map(groups), questions: this.asked.packed(open, this.heard), silent: this.asked.allSilent
     };
   }
 

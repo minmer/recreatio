@@ -36,7 +36,7 @@ export function planState(stack: Stack, contents: Contents, others?: () => Promi
   };
   const file = reader(contents);
   return {
-    world: world ?? mergeWorld(layers), own: { world: top.world, regions: top.regions, chunks: top.chunks, imports: top.imports }, file, readByAll: readByEverybody,
+    world: world ?? mergeWorld(layers), own: { world: top.world, regions: top.regions, chunks: top.chunks, filters: top.filters, imports: top.imports }, file, readByAll: readByEverybody,
     ...(others === undefined ? {} : {
       above: async (targets) => {
         const more = (await others()).filter((l) => !stack.layers.some((s) => s.library === l.library));

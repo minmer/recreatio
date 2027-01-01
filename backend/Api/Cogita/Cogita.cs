@@ -786,7 +786,7 @@ public static partial class Cogita
     private static async Task ReportAsync(HttpContext ctx, Db db, Guid id, ReportRequest body)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         var area = await LibraryAreaAsync(connection, id, ctx.RequestAborted);
         if (area is null || !await Library.CallerReadsAsync(connection, caller, id, area.Value, ctx.RequestAborted))
@@ -802,7 +802,7 @@ public static partial class Cogita
     private static async Task SeatReportAsync(HttpContext ctx, Db db, string token, Guid id, ReportRequest body)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         var area = seat is null ? null : await LibraryAreaAsync(connection, id, ctx.RequestAborted);
         if (seat is null || area is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, id, area.Value, ctx.RequestAborted))
         {
@@ -858,7 +858,7 @@ public static partial class Cogita
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         if (seat is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma."); return; }
 
         var stored = new List<string>();
@@ -912,7 +912,7 @@ public static partial class Cogita
         Guid? library = Guid.TryParse(libraryId, out var l) ? l : null;
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         if (seat is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma."); return; }
 
         await using var cmd = new SqlCommand($"""
@@ -942,7 +942,7 @@ public static partial class Cogita
             return;
         }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         var area = seat is null ? null : await LibraryAreaAsync(connection, libraryId, ctx.RequestAborted);
         if (seat is null || area is null || !await Library.SeatUsesAsync(connection, seat.Value.Id, libraryId, area.Value, ctx.RequestAborted))
         {

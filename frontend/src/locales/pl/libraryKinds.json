@@ -400,6 +400,10 @@
       "scoreFile": {
         "label": "Plik nut",
         "says": "„id” pliku MusicXML w „files” nut"
+      },
+      "copy": {
+        "label": "Jaki egzemplarz",
+        "says": "Jaki egzemplarz masz: \"print\", \"ebook\", \"web\" albo \"recording\". Od tego zależy, jak przypis podaje, gdzie stoi zdanie."
       }
     },
     "more": {
@@ -432,6 +436,18 @@
       "translation": {
         "label": "Przekład",
         "says": "Przekład cytatu (gdy tekst jest w innym języku)"
+      },
+      "ownTranslation": {
+        "label": "Przekład własny",
+        "says": "\"yes\", gdy to Twoje własne tłumaczenie."
+      },
+      "after": {
+        "label": "Cytowane za",
+        "says": "Dzieło, z którego wziąłeś te słowa, dopóki nie masz w ręku oryginału."
+      },
+      "afterLocator": {
+        "label": "Gdzie stoi w tamtym dziele",
+        "says": "Strona albo rozdział w dziele, za którym cytujesz."
       }
     }
   },
@@ -794,7 +810,8 @@
     "roraty": "Roraty",
     "index": "Indeks (wejście)",
     "musical": "Musical",
-    "songbook": "Śpiewnik albo wieczór"
+    "songbook": "Śpiewnik albo wieczór",
+    "form": "Układ"
   },
   "projectStatus": {
     "planned": "Planowany",
@@ -946,6 +963,10 @@
       "entrance": {
         "label": "Wejście",
         "says": "Indeks: jak prowadzi do archiwum — {list}. Jeden indeks na wejście; nigdy nie jest strukturą kazań, a teksty pod nim zostają tam, gdzie są"
+      },
+      "formOrder": {
+        "label": "Kolejność",
+        "says": "Układ: \"fixed\" (czytany od początku) albo \"date\" (otwiera się na dzisiaj)"
       }
     }
   },
@@ -1326,6 +1347,26 @@
       "number": {
         "label": "Własny numer",
         "says": "W śpiewniku (\"projectType\": \"songbook\"): numer pieśni w tym śpiewniku, jako tekst (\"27\", \"12a\"). Sama pieśń stoi w \"materials\": { \"kind\": \"source\", \"ref\": \"@identyfikator-tekstu-w-Liturgii\", \"locator\": \"1, 3-4\" } — locator podaje zwrotki (bez niego: wszystkie; refren zostaje zawsze); inna wersja pieśni to inny \"ref\". Godzina danego dnia: { \"kind\": \"hour\", \"url\": \"#/workspace/library/<collection>/screen/hour/<RRRR-MM-DD>/<hour>/-/-\" }. Nigdy nie kopiuj słów"
+      },
+      "block": {
+        "label": "Co tu stoi",
+        "says": "Pozycja układu: \"passage\" (dokładne słowa skądinąd, `from`), \"heading\" (nagłówek, \"title\"), \"rubric\" (jak coś robić, `line`), \"words\" (kilka własnych słów, `line`)"
+      },
+      "from": {
+        "label": "Które słowa",
+        "says": "Dokładne słowa, które tu stoją, i skąd pochodzą. Nic nie jest kopiowane"
+      },
+      "division": {
+        "label": "Podział",
+        "says": "Który podział tych słów się pokazuje (jego identyfikator); bez niego pierwszy"
+      },
+      "line": {
+        "label": "Własne słowa",
+        "says": "Wskazówka albo kilka słów między tekstami"
+      },
+      "day": {
+        "label": "Dzień",
+        "says": "W układzie według dat: dzień, do którego to należy (RRRR-MM-DD); bez niego stoi każdego dnia"
       }
     }
   },
@@ -2504,6 +2545,110 @@
     "doubt": {
       "label": "Niepewne",
       "says": "Tylko gdy nie masz pewności: na co autor ma zwrócić uwagę, jednym zdaniem"
+    }
+  },
+  "formOrders": {
+    "fixed": "stała, czytany od początku",
+    "date": "według dat, otwiera się na dniu"
+  },
+  "formBlocks": {
+    "passage": "Fragment",
+    "heading": "Nagłówek",
+    "rubric": "Wskazówka",
+    "words": "Własne słowa"
+  },
+  "figures": {
+    "label": "Rysunki tekstu",
+    "plural": "Rysunki tekstów",
+    "says": "Rysunki tekstu źródła, obok niego w tej samej kolekcji — tworzy je aplikacja przy dodawaniu rysunków. Nigdy nie pisane ręcznie ani przez import.",
+    "fields": {
+      "text": {
+        "label": "Tekst",
+        "says": "Tekst źródła, do którego należą rysunki"
+      },
+      "items": {
+        "label": "Rysunki",
+        "says": "Jeden rysunek na jedno miejsce w tekście"
+      },
+      "part": {
+        "label": "Część",
+        "says": "Część tekstu z tym rysunkiem"
+      },
+      "label": {
+        "label": "Oznaczenie",
+        "says": "Jak w druku („Rys. 6.4”)"
+      },
+      "name": {
+        "label": "Nazwa pliku",
+        "says": "Nazwa pliku, z którym przyszedł"
+      },
+      "file": {
+        "label": "Obraz",
+        "says": "Sam obraz"
+      },
+      "credit": {
+        "label": "Czyj rysunek",
+        "says": "Kto go zrobił — tak, jak ma być podpisany"
+      }
+    }
+  },
+  "rights": {
+    "label": "Prawa",
+    "plural": "Prawa",
+    "says": "Co wiadomo o prawach do źródła, części tekstu lub pliku: wolne czy nie, dlaczego i co z tym wolno.",
+    "fields": {
+      "of": {
+        "label": "Czego dotyczy",
+        "says": "Rzecz, o której mówi."
+      },
+      "item": {
+        "label": "Część",
+        "says": "Jedna część, obraz lub plik; puste: całość."
+      },
+      "state": {
+        "label": "Stan",
+        "says": "free, own, licence, permission, unclear albo protected."
+      },
+      "why": {
+        "label": "Dlaczego",
+        "says": "Powód, w kilku słowach."
+      },
+      "licence": {
+        "label": "Licencja",
+        "says": "Jaka licencja."
+      },
+      "from": {
+        "label": "Od kogo",
+        "says": "Kto udzielił zgody."
+      },
+      "for": {
+        "label": "Na co",
+        "says": "Na co jest zgoda."
+      },
+      "until": {
+        "label": "Do",
+        "says": "Ostatni dzień (2027-06-30)."
+      },
+      "uses": {
+        "label": "Użycie",
+        "says": "read, live, print, class, public, assistant; bez tego: na co pozwala stan."
+      },
+      "by": {
+        "label": "Skąd",
+        "says": "hand, list, table, years albo old."
+      },
+      "on": {
+        "label": "Dzień",
+        "says": "Kiedy zapisano."
+      },
+      "run": {
+        "label": "Krok",
+        "says": "Krok, w którym zapisano, na drogę powrotną."
+      },
+      "undo": {
+        "label": "Jak było",
+        "says": "Wszystko, jak było przed krokiem."
+      }
     }
   }
 }

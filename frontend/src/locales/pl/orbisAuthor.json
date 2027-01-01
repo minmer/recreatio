@@ -126,7 +126,9 @@
     "region": "Region",
     "whichRegion": "Który region?",
     "tower": "Wieża",
-    "whichTower": "Która wieża?"
+    "whichTower": "Która wieża?",
+    "filters": "Filtry",
+    "filtersName": "wszystkie filtry tego świata"
   },
   "choose": "Wybierz …",
   "base": {

@@ -411,10 +411,12 @@ public static partial class Entry
     private static async Task WriteEntryAsync(SqlConnection connection, SqlTransaction tx, Guid group, Guid personPart, State state, Wanted wanted,
         Guid registration, Guid? invitation, Guid? linkRole, bool shows, bool showsName, DateTimeOffset now, CancellationToken ct, Guid? through = null)
     {
-        await using (var cmd = new SqlCommand("""
+        /* 0171 — the link of whoever comes themselves is theirs from the beginning. Of somebody who was entered by hand nobody has seen it: they get one made. */
+        var links = Schema.PersonalLinksKnown;
+        await using (var cmd = new SqlCommand($"""
             INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, seat_key_for_intake, epoch, own_name_sealed, origin, created_by_role_id, created_at,
-                                    link_sealed, invitation_id)
-            SELECT @seat, a.id, @token, @forLink, @forIntake, a.current_epoch, @ownName, @origin, @by, @now, @linkSealed, @invitation
+                                    link_sealed, invitation_id{(links ? ", link_own_at, link_mark" : "")})
+            SELECT @seat, a.id, @token, @forLink, @forIntake, a.current_epoch, @ownName, @origin, @by, @now, @linkSealed, @invitation{(links ? ", CASE WHEN @office = 0 THEN @now END, @token" : "")}
               FROM app.area a WHERE a.id = @part;
 
             /* Whoever has just typed it does not have to look through it once more; what somebody else filled in, they do. */
@@ -446,7 +448,7 @@ public static partial class Entry
             cmd.Parameters.AddBlob("@forLink", wanted.ForLink);
             cmd.Parameters.AddBlob("@forIntake", wanted.ForIntake);
             cmd.Parameters.AddBlob("@ownName", wanted.OwnName);
-            cmd.Parameters.AddBlob("@linkSealed", wanted.LinkSealed);
+            cmd.Parameters.AddBlob("@linkSealed", links ? null : wanted.LinkSealed);
             cmd.Parameters.AddWithValue("@origin", office ? "office" : "self");
             cmd.Parameters.Add("@by", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)wanted.OfficeBy ?? DBNull.Value;
             cmd.Parameters.Add("@invitation", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)invitation ?? DBNull.Value;

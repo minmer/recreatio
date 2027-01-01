@@ -21,6 +21,8 @@ import { openPart, placeFor } from './sourceFind';
 import { findBlocks, labelBlocks, placeOptions, readPart, type SourceBlock, type TextLink } from './sourceText';
 import { checkQuote, type QuoteVerdict } from './quoteCheck';
 import { looksLikeLabel } from './textLabels';
+import { WorkPlace } from './fetch/PlaceOpen';
+import { ClosedText, partArrived } from './rights/ClosedText';
 
 const NO_MACROS: TexMacros = {};
 
@@ -35,7 +37,12 @@ export function readerPath(link: TextLink): string | undefined {
   return viewPath('library', libraryId, link.workId, 'tekst', ...(link.locator === '' ? [] : [link.locator]));
 }
 
+/** The way into the text of the library, and beside it the passage as far as this reader may have it (`fetch/`, behind the switch). */
 export function TextJump({ look, workId, locator }: { look: Lookup | undefined; workId: string; locator: string }) {
+  return <><OwnJump look={look} workId={workId} locator={locator} /><WorkPlace work={look?.get(workId)} locator={locator} /></>;
+}
+
+function OwnJump({ look, workId, locator }: { look: Lookup | undefined; workId: string; locator: string }) {
   const [open, setOpen] = useState(false);
   const t = useT();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -70,6 +77,7 @@ export function Passage({ look, link }: { look: Lookup | undefined; link: TextLi
   }, [look, partId]);
 
   if (blocks === undefined) return <Loading lines={2} label={t('librarySource.reader.opening')} />;
+  if (blocks === null && look !== undefined && !partArrived(partId)) return <ClosedText work={look.get(link.workId)} look={look} locator={link.locator} />;
   if (blocks === null) return <p className="wk-empty">{t('librarySource.jump.failed')}</p>;
   const manifest = link.text!.manifest;
   /* 2026-11-01 — auch ein Label („Twierdzenie 2.3", „(2.4)"): dann die ganze Aussage. */

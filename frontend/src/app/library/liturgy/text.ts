@@ -129,7 +129,7 @@ export const sliceOf = (text: string, u: Unit): string => text.slice(u.at, u.to)
 
 /* -- Zwei Ansichten ------------------------------------------------------------------------------ */
 
-type Mode = 'verse' | 'stanza' | 'prose';
+export type Mode = 'verse' | 'stanza' | 'prose';
 /** Psalmen, Cantica und die Doxologie stehen in Verszeilen; Hymnen in Strophen; alles andere als Prosa mit Zeichen. */
 export const modeOf = (type: ResourceType): Mode => (type === 'psalm' || type === 'canticle' || type === 'doxology' ? 'verse' : type === 'hymn' ? 'stanza' : 'prose');
 
@@ -233,7 +233,7 @@ export function sungOrder(stanzas: readonly Stanza[]): Stanza[] {
   return [...(stanzas[0].refrain ? refrains : []), ...verses.flatMap((s) => [s, refrains[0]])];
 }
 /** The lines of a song, stanza after stanza as it is sung. */
-export function songLines(r: TextResource, units: readonly Unit[], opts: UnitOptions = {}): Line[] {
+export function songLines(r: Pick<TextResource, 'text'>, units: readonly Unit[], opts: UnitOptions = {}): Line[] {
   const order = sungOrder(stanzasOf(units));
   if (order.length === stanzasOf(units).length) return unitLines(r.text, units, 'stanza', opts);
   const at = (where: 'start' | 'end') => (opts.notes ?? []).filter((n) => n.at === where), between = (opts.notes ?? []).filter((n) => n.at !== 'start' && n.at !== 'end');

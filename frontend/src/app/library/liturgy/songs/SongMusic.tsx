@@ -18,10 +18,10 @@ const homeOf = (e: LibEntry): LibraryStore | undefined => storeById((e as Entry)
 const hrefOf = (e: LibEntry): string => viewPath('library', (e as Entry).libraryId, ...(e.kind === 'work' ? [e.id] : ['resource', str(e.data, 'id')]));
 const nothing = () => Promise.resolve(null);
 
-/** Under the text of a song. */
-export function MusicOfSong({ text }: { text: LibEntry }) {
+/** Under the text of a song. `words: false`: the page already lists the other versions of the words. */
+export function MusicOfSong({ text, words = true }: { text: LibEntry; words?: boolean }) {
   const m = musicOfWords(everything(), text);
-  return <Music of={m} besides={text.id} />;
+  return <Music of={words ? m : { ...m, words: [] }} besides={text.id} />;
 }
 
 /** `away`: a page for everybody (`voices/SongPage.tsx`) — its own stores, no way into the workspace, the choice of voices its link carries. */

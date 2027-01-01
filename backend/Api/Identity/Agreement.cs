@@ -42,7 +42,7 @@ internal static class Agreement
     {
         if (await Auth.WhoAsync(ctx, db) is { } who) return new Whose("account", "account_id", [who.AccountId]);
         if (token is not null) return await SeatAsync(connection, token, ctx.RequestAborted) is { } seat ? new Whose("seat", "access_id", [seat]) : null;
-        var links = await HeldLinks.ValidAsync(connection, HeldLinks.Proofs(ctx.Request.Headers[Callers.Header].ToString()), ctx.RequestAborted);
+        var links = await HeldLinks.ValidAsync(connection, HeldLinks.Proofs(ctx.Request.Headers[Callers.Header].ToString()), ctx.RequestAborted, learning: true);
         return links.Count == 0 ? null : new Whose("link", "invitation_id", links.Select(l => l.InvitationId).ToList());
     }
 

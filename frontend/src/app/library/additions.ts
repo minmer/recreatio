@@ -53,6 +53,9 @@ export const ADDABLE: Readonly<Record<string, Addable>> = {
     kept: ['outline', 'status', 'deadline', 'targetWords', 'classes', 'paths', 'roles', 'knowledge', 'latexClass', 'citationStyle', 'audience', 'marks', 'review', 'wordForms', 'passageKinds', 'defaultKind', 'workTemplate', 'knowledgeProblem', 'entrance', 'revises'] },
   work: { fields: ['libraryNumber', 'url'], items: ['files', 'tracks'], places: [], itemPlaces: ['files', 'tracks'] },
   quote: { fields: ['translation'], items: [], places: ['text'], itemPlaces: [] },
+  /* a narrower circle knows one more place where these words stand */
+  wording: { fields: [], items: ['places'], places: [], itemPlaces: [] },
+  passage: { fields: [], items: ['editions'], places: [], itemPlaces: [] },
   person: { fields: ['description', 'url'], items: [], places: ['description'], itemPlaces: [] },
   [LIT.text_resource]: { fields: [], items: [], places: ['text'], itemPlaces: [] }
 };

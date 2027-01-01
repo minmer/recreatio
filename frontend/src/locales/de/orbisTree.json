@@ -11,6 +11,16 @@
   "next": "Weiter: {tower}",
   "change": "Ziele ändern",
   "reached": "Du hast alle deine Ziele erreicht.",
+  "rest": {
+    "hidden": "Ruht, weil es nicht in deiner Auswahl ist.",
+    "waits": "Ruht, weil es auf etwas wartet, das noch nicht in deiner Auswahl ist.",
+    "region": "Ruht, weil nichts von hier in deiner Auswahl ist.",
+    "add": "In meine Auswahl nehmen",
+    "addOne": "In meine Auswahl nehmen: {goal}",
+    "choice": "Meine Auswahl ansehen",
+    "all": { "one": "Hier ist gerade nichts zu tun. {count} Ziel ruht.", "other": "Hier ist gerade nichts zu tun. {count} Ziele ruhen." },
+    "mark": "nicht in deiner Auswahl"
+  },
   "pick": {
     "title": "Was möchtest du erreichen?",
     "says": "Wähle Gebiete oder einzelne Türme. Dann siehst du den Weg dorthin.",

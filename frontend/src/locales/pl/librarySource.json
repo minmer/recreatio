@@ -230,7 +230,13 @@
     "withWorkFile": "dzielo-z-tekstem",
     "withWorkImport": "Importuj dzieło z tekstem",
     "ai": "dostępny dla AI (MCP)",
-    "aiSays": "Wyłączony: tekst zostaje w Bibliotece, ale nie trafia do odpisu dla asystentów AI. Każdy tekst jest zapisywany dla AI osobno — duży nigdy nie zasłania innych — więc wyłączaj tylko ogromne kompendia, których AI nie ma czytać."
+    "aiSays": "Wyłączony: tekst zostaje w Bibliotece, ale nie trafia do odpisu dla asystentów AI. Każdy tekst jest zapisywany dla AI osobno — duży nigdy nie zasłania innych — więc wyłączaj tylko ogromne kompendia, których AI nie ma czytać.",
+    "removePictures": {
+      "one": "Usunięty zostanie też {count} rysunek.",
+      "few": "Usunięte zostaną też {count} rysunki.",
+      "many": "Usuniętych zostanie też {count} rysunków.",
+      "other": "Usunięte zostanie też {count} rysunku."
+    }
   },
   "reader": {
     "noWork": "Tego dzieła nie ma (albo nie masz do niego dostępu).",

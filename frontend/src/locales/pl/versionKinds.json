@@ -1,0 +1,214 @@
+{
+  "wording": {
+    "label": "Wersja",
+    "says": "Jedno brzmienie tekstu: własne słowa albo gdzie stoją",
+    "plural": "Wersje"
+  },
+  "textwork": {
+    "label": "Tekst",
+    "says": "Tekst sam w sobie, bez określonego brzmienia; jego wersje wskazują na niego",
+    "title": {
+      "label": "Tytuł",
+      "says": "Jak nazywa się tekst"
+    },
+    "names": {
+      "label": "Inne nazwy",
+      "says": "Inne nazwy, pierwsze słowa"
+    },
+    "textKind": {
+      "label": "Rodzaj tekstu",
+      "says": "Własnymi słowami: modlitwa, wiersz, psalm …"
+    },
+    "about": {
+      "label": "O tekście",
+      "says": "Co wiadomo o tekście"
+    },
+    "plural": "Teksty i ich wersje"
+  },
+  "title": {
+    "label": "Tytuł",
+    "says": "Tylko gdy ma nazwę; inaczej widać pierwsze słowa"
+  },
+  "of": {
+    "label": "Wersja tekstu",
+    "says": "Tekst, którego jest wersją (\"textwork\")"
+  },
+  "lang": {
+    "label": "Język",
+    "says": "\"pl\", \"la\", \"de\" …"
+  },
+  "text": {
+    "label": "Słowa",
+    "says": "Dokładne słowa. Tylko gdy nie stoją nigdzie indziej; inaczej \"from\""
+  },
+  "from": {
+    "label": "Czytane z",
+    "says": "Gdzie stoją słowa. Wtedy nic nie jest przepisywane",
+    "in": {
+      "label": "Gdzie",
+      "says": "\"source\": książka z tekstem · \"liturgy\": tekst z Liturgii · \"text\": własny tekst · \"quote\" · \"wording\""
+    },
+    "work": {
+      "label": "Książka",
+      "says": "Przy \"source\": która książka (odnośnik)"
+    },
+    "locator": {
+      "label": "Gdzie w niej",
+      "says": "Jak w cytacie: \"J 6,35\", \"s. 23\""
+    },
+    "part": {
+      "label": "Część",
+      "says": "Klucz części, gdy książka nie ma stron ani numerów"
+    },
+    "words": {
+      "label": "Słowa od–do",
+      "says": "Pierwsze i ostatnie słowo w tym miejscu, liczone od 1: [3, 12]"
+    },
+    "entry": {
+      "label": "Wpis",
+      "says": "Przy wszystkim poza \"source\": który wpis (odnośnik)"
+    },
+    "field": {
+      "label": "Które słowa",
+      "says": "Przy \"text\": jak napisano, jak powiedziano albo słowa pieśni"
+    },
+    "units": {
+      "label": "Jednostki",
+      "says": "Tylko te jednostki podziału (ich identyfikatory)"
+    },
+    "from": {
+      "label": "Od sekundy",
+      "says": "Przy nagraniu: gdzie się zaczyna"
+    },
+    "to": {
+      "label": "Do sekundy",
+      "says": "Przy nagraniu: gdzie się kończy"
+    },
+    "rev": {
+      "label": "Znak słów",
+      "says": "Tworzy go aplikacja (\"v…\"); bez niego nie wie, czy słowa się zmieniły"
+    },
+    "key": {
+      "label": "Te same słowa",
+      "says": "Tworzy go aplikacja (\"k…\"), by znaleźć te same słowa"
+    }
+  },
+  "translates": {
+    "label": "Tłumaczenie z",
+    "says": "Z czego jest przetłumaczona (odnośnik)"
+  },
+  "translator": {
+    "label": "Tłumacz",
+    "says": "Nazwisko, jak w druku"
+  },
+  "own": {
+    "label": "Tłumaczenie własne",
+    "says": "\"yes\": powstało tutaj, nigdzie nie wydane"
+  },
+  "ai": {
+    "label": "Z pomocą AI",
+    "says": "\"yes\": pomagała AI"
+  },
+  "readBy": {
+    "label": "Przeczytał(a)",
+    "says": "Kto przeczytał i zatwierdził; puste: jeszcze nikt"
+  },
+  "places": {
+    "label": "Gdzie stoi",
+    "says": "Książki, w których stoją te słowa"
+  },
+  "place": {
+    "id": {
+      "label": "Identyfikator",
+      "says": "Krótka nazwa na tej liście"
+    },
+    "work": {
+      "label": "Książka",
+      "says": "Która książka (odnośnik)"
+    },
+    "locator": {
+      "label": "Gdzie w niej",
+      "says": "\"s. 23\", \"J 6,35\""
+    },
+    "role": {
+      "label": "Czym tam jest",
+      "says": "\"original\" · \"quoted\" (cytuje ją inny autor) · \"printed\" (drukuje ją wydanie)"
+    },
+    "rev": {
+      "label": "Znak słów",
+      "says": "Jakie słowa tam stały, gdy ktoś sprawdzał; tworzy go aplikacja"
+    },
+    "asPrinted": {
+      "label": "Tak wydrukowano",
+      "says": "\"yes\": tam słowa są inne i tak je wydrukowano"
+    },
+    "breaks": {
+      "label": "Inne znaki lub wiersze",
+      "says": "Co jest tam inne, choć słowa są te same"
+    },
+    "note": {
+      "label": "Notatka",
+      "says": "Co jeszcze warto wiedzieć"
+    },
+    "after": {
+      "label": "Cytowane za",
+      "says": "Identyfikator pozycji z tej listy, dzięki której znamy tę"
+    }
+  },
+  "divisions": {
+    "label": "Podziały",
+    "says": "Sposoby podziału tych samych słów; nie muszą do siebie pasować"
+  },
+  "division": {
+    "id": {
+      "label": "Identyfikator",
+      "says": "Krótka nazwa"
+    },
+    "title": {
+      "label": "Nazwa",
+      "says": "„Na dwa chóry”, „Sceny”"
+    },
+    "source": {
+      "label": "Wzięty z",
+      "says": "Wydanie, które tak dzieli"
+    },
+    "on": {
+      "label": "Do tych słów",
+      "says": "Znak słów, dla których powstał; tworzy go aplikacja"
+    },
+    "units": {
+      "label": "Jednostki",
+      "says": "Po kolei: \"text\" z dokładnymi słowami, \"end\" (\"line\", \"mediant\", \"flex\", \"pause\", \"verse\", \"stanza\", \"part\"), a jeśli wiadomo \"verse\", \"label\", \"role\" (\"choir1\", \"choir2\", \"cantor\", \"all\" …), \"kind\" (\"response\": refren). Razem to wszystkie słowa"
+    }
+  },
+  "note": {
+    "label": "Notatka",
+    "says": "Co jeszcze o tej wersji"
+  },
+  "carriers": {
+    "source": "Książka",
+    "liturgy": "Tekst z Liturgii",
+    "text": "Własny tekst",
+    "quote": "Cytat",
+    "wording": "Inna wersja"
+  },
+  "ownFields": {
+    "body": "Jak napisano",
+    "transcript": "Jak powiedziano",
+    "lyrics": "Słowa pieśni",
+    "plan": "Punkty planu"
+  },
+  "roles": {
+    "original": "Oryginał",
+    "quoted": "Cytowane tutaj",
+    "printed": "Wydrukowane tutaj"
+  },
+  "warn": {
+    "words": "{where}: potrzebne są dwa numery słów, pierwszego i ostatniego, na przykład [3, 12]; pominięto.",
+    "from": "{where}: \"from\" nie mówi, o które słowa chodzi (brak \"rev\") albo gdzie stoją; pominięto. Wpisz słowa do \"text\" albo utwórz wersję w aplikacji, zaznaczając je.",
+    "both": "{where}: ma własne słowa, więc \"from\" pominięto.",
+    "empty": "{where}: brak słów (\"text\") i brak informacji, gdzie stoją (\"from\").",
+    "own": "{where}: tłumaczenie własne bez \"translates\": nie widać, z czego je przetłumaczono.",
+    "division": "{where}: podział {n} nie pasuje do słów; pominięto."
+  }
+}

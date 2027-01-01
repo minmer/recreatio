@@ -95,7 +95,10 @@
   "seats": {
     "title": "Meine Plätze",
     "revoked": "Link zurückgezogen",
-    "hint": "Hierher kommst du auch ohne den Link."
+    "hint": "Hierher kommst du auch ohne den Link.",
+    "access": "Link und verbundene Konten",
+    "left": "Dein Konto ist von dem Platz getrennt.",
+    "gone": "{group}: Am {date} hat jemand mit Zugang zu diesem Platz dein Konto weggenommen. Dein Konto öffnet ihn nicht mehr."
   },
   "field": {
     "given_name": "Vorname",
@@ -245,6 +248,18 @@
       "saved": "Gespeicherte Felder: {count}",
       "refreshed": "Aktualisierte Kopien in: {list}",
       "notRefreshed": "Kopien konnten nicht aktualisiert werden in: {list} — teile das Feld dort erneut in „Meine Angaben“."
+    }
+  },
+  "trials": {
+    "title": "In Erprobung",
+    "says": "Das siehst nur du, auf diesem Gerät. Was hier aus ist, wird nirgends gezeigt, ist aber nicht geschützt.",
+    "orbis-filters": {
+      "title": "Orbis: die Auswahl",
+      "says": "Wählen, welchen Teil einer Welt man lernt: Fächer bis zu einer Klasse und Zusätze."
+    },
+    "sources": {
+      "title": "Quellen: Fassungen, Rechte, Stellen",
+      "says": "Eine Seite für jeden Text: seine Fassungen, wo er steht, wer ihn sehen darf und wie man ihn in einem anderen Exemplar findet."
     }
   }
 }

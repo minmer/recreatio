@@ -56,7 +56,7 @@ public static class ChatRules
     /// des Bereichs (<see cref="Audience.PeopleOf"/>).
     /// </summary>
     public static string SeatOfChat =>
-        $"((c.kind = N'seat' AND s.id = c.seat_id) OR (c.kind IN (N'area', N'channel') AND {Audience.PeopleOf("chat", "c.id", "c.area_id")}))";
+        $"((c.kind = N'seat' AND s.id = c.seat_id AND {Audience.Whole("s")}) OR (c.kind IN (N'area', N'channel') AND {Audience.PeopleOf("chat", "c.id", "c.area_id")}))";
 
     public static bool ValidSchedule(DateTimeOffset? at, DateTimeOffset now) =>
         at is null || (at > now && at < now.AddYears(1));

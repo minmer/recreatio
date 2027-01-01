@@ -17,6 +17,7 @@ import { appLang, loadLang, t, withLang, type Lang } from '../../core/i18n';
 import { str, type LibEntry } from '../../library/libraryKinds';
 import { parseMarkup } from '../../library/libraryMarkup';
 import { planOf } from '../sermon';
+import { howNow } from '../../library/cite/how';
 import { blocks, latexEscape, newLatexCtx, planLatex, PREAMBLE, sources, type Ctx } from '../latex';
 import { checkPath, type Finding } from './workChecks';
 import type { WorkKnowledge } from './workKnowledge';
@@ -68,7 +69,6 @@ function build(project: LibEntry, look: MarkLook, knowledge: WorkKnowledge, opti
   const report = checkPath({ model, look, knowledge, occurrences }, path);
   const all = report.register.placed;
   const placed = startNode === undefined ? all : subtreeOf(all, startNode.id);
-  const ctx = newLatexCtx(look, str(project.data, 'citationStyle') === 'authorYear' ? 'authorYear' : 'notes');
   const allowed = bookLike ? BOOK_LEVELS : ARTICLE_LEVELS;
   const findings = new Map<string, Finding[]>();
   for (const f of report.findings) if (f.node !== undefined) findings.set(f.node, [...(findings.get(f.node) ?? []), f]);
@@ -79,8 +79,9 @@ function build(project: LibEntry, look: MarkLook, knowledge: WorkKnowledge, opti
     return allowed.includes(wanted) ? wanted : wanted === 'chapter' ? 'section' : 'subparagraph';
   };
 
-  const body: string[] = [];
-  for (const at of placed) body.push(nodeLatex(model, at, look, ctx, levelCmd(at.node.depth), draft, findings.get(at.node.id) ?? []));
+  const written = (to: Ctx): string[] => placed.map((at) => nodeLatex(model, at, look, to, levelCmd(at.node.depth), draft, findings.get(at.node.id) ?? []));
+  const ctx = newLatexCtx(look, str(project.data, 'citationStyle') === 'authorYear' ? 'authorYear' : 'notes', howNow(project, look), written);
+  const body = written(ctx);
 
   const glossary = glossaryLatex(knowledge, report.register, placed);
   const index = indexLatex(knowledge, report.register, placed, bookLike);

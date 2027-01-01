@@ -1,5 +1,7 @@
 /** ORBIS — LONG WORK IN SMALL PIECES, so that the page never stutters: after a few milliseconds the browser gets its turn. */
 
+import type { Steps } from '../core/filters';
+
 /** Milliseconds of work in a row. */
 export const PIECE = 6;
 
@@ -25,4 +27,18 @@ export async function inPieces<T>(items: Iterable<T>, work: (item: T) => void, w
     if (piece.over) await piece.rest();
   }
   return wanted();
+}
+
+/** Goes through the steps, `first` milliseconds of them at once: what is short is done before this returns, and then it is no promise. `undefined`: no longer wanted. */
+export function inSteps<T>(steps: Steps<T>, wanted: () => boolean = () => true, first = PIECE): T | undefined | Promise<T | undefined> {
+  const from = performance.now();
+  while (performance.now() - from <= first) { const one = steps.next(); if (one.done === true) return one.value; }
+  return (async () => {
+    for (;;) {
+      await breathe();
+      if (!wanted()) return undefined;
+      const piece = new Piece();
+      do { const one = steps.next(); if (one.done === true) return one.value; } while (!piece.over);
+    }
+  })();
 }

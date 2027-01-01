@@ -5,7 +5,8 @@
  *
  *   node --expose-gc scripts/app-orbis-size-check.mjs        (without --expose-gc the memory figures are rough)
  */
-import { anna, check, DAY, HOME, imports, score, seeded, service, signedIn, tidy } from './orbis-session-kit.mjs';
+globalThis.__orbisKitMore = (app) => `export { inSteps } from '${app}orbis/run/pieces';`;
+const { anna, check, DAY, HOME, imports, score, seeded, service, signedIn, tidy } = await import('./orbis-session-kit.mjs');
 
 const REGIONS = 4000, TOWERS = 25, GROUPS = 6;
 const { next: rnd } = seeded(5);
@@ -14,6 +15,16 @@ const ms = (from) => Math.round(performance.now() - from);
 /** What the made-up devices hold, as text. */
 const kept = () => { let n = 0; for (const d of globalThis.__disks.values()) for (const v of d.values()) n += JSON.stringify(v)?.length ?? 0; return Math.round(n / 1e6); };
 const heap = () => { globalThis.gc?.(); return Math.round(process.memoryUsage().heapUsed / 1e6); };
+/** Does it, and says how long the page would have stood still at most: the longest time in which no timer got its turn. */
+const smooth = async (fn) => {
+  let most = 0, last = performance.now(), on = true;
+  const beat = () => { const at = performance.now(); most = Math.max(most, at - last); last = at; if (on) setImmediate(beat); };
+  setImmediate(beat);
+  const out = await fn();
+  await new Promise((done) => { setTimeout(done, 5); });
+  on = false;
+  return [out, Math.round(most)];
+};
 const say = (what, value) => console.log(`     ${what.padEnd(66)} ${value}`);
 
 try {
@@ -248,6 +259,65 @@ try {
   say('the author looks through the large world (computed anew and saved)', `${ms(from)} ms`);
   s = await open(await signedIn('fresh'));
   check('… then all layers hold again', [s.world.firm, s.world.problems.length, await list(roots[0])], [2, 0, [0.6]]);
+  await s.end();
+
+  /* ══ 50 filters over it (ORBIS-FILTERS.md, section 8) ═══════════════════════════════════════════════════════════════════ */
+  service.as = 'anna';
+  const five = (n) => Array.from({ length: 5 }, (_, k) => k + n * 5);
+  const filters = Array.from({ length: 50 }, (_, f) => {
+    const step = f < 40 ? { curriculum: { name: 'pl', title: 'Curriculum' }, subject: { name: `s${f % 5}`, title: `Subject ${f % 5}` }, class: 1 + Math.floor(f / 5) } : {};
+    const regions = Array.from({ length: f < 40 ? 60 : 8 }, (_, k) => `r${tops + mids + 1 + ((f * 97 + k * 41) % REGIONS)}`);
+    return { name: `f${f}`, title: `Filter ${f}`, for: 'Somebody', ...step, regions, towers: five(f).map((n) => `t${2000 + n}`), groups: five(f).map((n) => `t${3000 + n}/g1`) };
+  });
+  from = performance.now();
+  await imports(A, L, [{ format: 'recreatio/orbis-filter', version: 1, part: 'orbis', collection: 'big', filters }]);
+  say('50 FILTERS: read, checked and saved', `${ms(from)} ms`);
+  const reader = await signedIn('fresh');
+  s = await open(reader, { choosing: false });
+  /* The author has looked through the world since: what was answered is computed anew first, with or without a choice. */
+  await s.quiet();
+  const same = s.region(null);
+  await s.end();
+  service.log.length = 0;
+  from = performance.now();
+  const { inSteps } = reader.M, blocks = {};
+  [s, blocks['opened, nothing chosen']] = await smooth(() => open(reader, { choosing: true }));
+  const opening = ms(from);
+  check('… nothing chosen: the world as without them', [s.region(null).towers, s.region(null).won, s.chosen.now], [same.towers, same.won, null]);
+  from = performance.now();
+  let laid = null;
+  [laid, blocks['laid out at the start']] = await smooth(async () => inSteps(s.chosen.starting(2026)));
+  const offered = ms(from), moves = [];
+  let wide = null, block1 = 0;
+  for (let k = 1; k <= 8; k += 1) {
+    const at = performance.now();
+    let block;
+    [wide, block] = await smooth(async () => { const tried = await inSteps(s.chosen.trying({ ...laid, tracks: s.chosen.propose(k, 2026) })); s.chosen.viewTried(tried.scope); tried.sum(s.world.top[0]); return tried; });
+    moves.push(performance.now() - at); block1 = Math.max(block1, block);
+  }
+  blocks['a move of a slider'] = block1;
+  check('… there is a choice of 5 subjects and 10 things more, up to class 8', [s.chosen.offer.tracks.length, s.chosen.offer.extras.length, wide.extent.towers > 40000], [5, 10, true]);
+  from = performance.now();
+  [, blocks['the choice made']] = await smooth(async () => { s.chosen.set({ ...laid, tracks: s.chosen.propose(3, 2026) }); });
+  const set = ms(from);
+  await s.quiet();
+  /* Never tried before: as when it comes from another device. */
+  const { offer } = s.chosen, picked = s.chosen.now;
+  [, blocks['another choice from elsewhere']] = await smooth(async () => { s.chosen.set({ ...picked, extras: offer.extras.slice(0, 7).map((f) => f.id), tracks: s.chosen.propose(6, 2026).map((t, i) => ({ ...t, class: 6 - (i % 3) })) }); await s.quiet(); });
+  s.chosen.set(picked); await s.quiet(); await s.end();
+  [s, blocks['opened with a choice']] = await smooth(() => open(reader, { choosing: true }));
+  await s.quiet();
+  check('… no content is read for any of it', service.log.filter((l) => l.includes('/file')).length, 0);
+  check('… and the map holds exactly what the sentence said', s.region(null).towers + s.region(null).along.towers, s.chosen.try(s.chosen.now).extent.towers);
+  say('… opened with the files of the device, until the first picture', `${opening} ms`);
+  say('… what is laid out at the start: every class tried once', `${offered} ms`);
+  say('… one move of a slider, with its map, reasons and sums: usual and longest', `${Math.round([...moves].sort((a, b) => a - b)[4])} and ${Math.round(Math.max(...moves))} ms`);
+  say('… the choice made', `${set} ms`);
+  say('… memory', `${heap() - empty} MB`);
+  for (const [what, block] of Object.entries(blocks)) say(`… the page stands still at most: ${what}`, `${block} ms`);
+  /* Reading a world of this size when it is opened stands still for longer, with and without a choice; that is not the work of the choice. */
+  check('… choosing never for longer than 200 ms', Object.entries(blocks).filter(([what, n]) => n >= 200 && !what.startsWith('opened')), []);
+  check('… a move of a slider takes less than a third of a second', [...moves].sort((a, b) => a - b)[4] < 330, true);
   await s.end();
 } catch (e) { score.failed += 1; console.error(e); } finally { await tidy(); }
 console.log(`\n${score.passed} ok, ${score.failed} failed`);

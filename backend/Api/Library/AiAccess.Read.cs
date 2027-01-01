@@ -1159,6 +1159,15 @@ public static partial class AiAccess
             if (before is not null) CryptographicOperations.ZeroMemory(before);
         }
 
+        /* 0172 — whatever the copy says: from a library that keeps rights an assistant reads only what somebody opened to it (Library.Rights.cs). */
+        var may = await Library.AssistantReadsAsync(connection, [.. opened.Parts.Select(p => p.LibraryId)], ct);
+        foreach (var part in opened.Parts)
+        {
+            if (!may.TryGetValue(part.LibraryId, out var reads)) continue;
+            part.Items.RemoveAll(i => !reads.Entry(i.Id, i.Kind));
+            part.Texts.RemoveAll(t => !reads.Text(t.Id));
+        }
+
         await using (var used = new SqlCommand("UPDATE app.ai_access SET uses = uses + 1, last_used_at = SYSDATETIMEOFFSET() WHERE id = @id;", connection))
         {
             used.Parameters.AddWithValue("@id", id);

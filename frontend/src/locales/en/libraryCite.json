@@ -11,6 +11,8 @@
   "score": " [score]",
   "recording": "[recording]",
   "album": "[album]",
+  "ebook": " [e-book]",
+  "audiobook": " [audiobook]",
   "in": "in: ",
   "number": "no. {n}",
   "pages": "p. {pages}",

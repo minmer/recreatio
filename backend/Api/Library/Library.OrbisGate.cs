@@ -312,10 +312,13 @@ public static partial class Library
         caller.ByLinks ? OrbisOfLinksAsync(connection, caller.RoleIds, ct) : OrbisOfAccountAsync(connection, caller.RoleIds, ct);
 
     /// <summary>May this caller read the collection? The layers of Orbis they were made for or belong to, everything else by its area.</summary>
-    internal static async Task<bool> CallerReadsAsync(SqlConnection connection, Caller caller, Guid id, Guid areaId, CancellationToken ct) =>
-        await KindOfLibraryAsync(connection, id, ct) == OrbisKind
-            ? (await OrbisOfAsync(connection, caller, ct)).Opens(id, areaId)
-            : await Area.MayAsync(connection, caller, areaId, Capability.Read, ct);
+    /// <param name="byId">0171 — asked for single entries by their ids: a code that is only for learning opens what a world cites, not the whole source.</param>
+    internal static async Task<bool> CallerReadsAsync(SqlConnection connection, Caller caller, Guid id, Guid areaId, CancellationToken ct, bool byId = false)
+    {
+        var kind = await KindOfLibraryAsync(connection, id, ct);
+        if (kind == OrbisKind) return (await OrbisOfAsync(connection, caller, ct)).Opens(id, areaId);
+        return await Area.MayAsync(connection, caller.Whole is { } whole && !LearnsFrom(kind, byId) ? new Caller(null, whole) : caller, areaId, Capability.Read, ct);
+    }
 
     /// <summary>
     /// May an account keep answers to this layer? One it opens, one everybody reads, and for a while one that its class had when it was there already
@@ -370,10 +373,14 @@ public static partial class Library
     }
 
     /// <summary>The same for a place (<see cref="SeatReadsAsync"/> for everything but Orbis).</summary>
-    internal static async Task<bool> SeatOpensAsync(SqlConnection connection, Guid seatId, Guid id, Guid areaId, CancellationToken ct) =>
-        await KindOfLibraryAsync(connection, id, ct) == OrbisKind
+    /// <param name="byId">0171 — asked for single entries by their ids (Library.Learning.cs).</param>
+    internal static async Task<bool> SeatOpensAsync(SqlConnection connection, Guid seatId, Guid id, Guid areaId, CancellationToken ct, bool byId = false)
+    {
+        var kind = await KindOfLibraryAsync(connection, id, ct);
+        return kind == OrbisKind
             ? (await OrbisOfSeatAsync(connection, seatId, ct)).Opens(id, areaId)
-            : await SeatReadsAsync(connection, seatId, areaId, ct);
+            : await SeatReadsAsync(connection, seatId, areaId, ct) && await SeatMayHaveAsync(connection, seatId, kind, byId, ct);
+    }
 
     /// <summary>
     /// May a place learn with this collection (<see cref="SeatUsesAsync(SqlConnection, Guid, Guid, CancellationToken)"/>)? With a layer of Orbis: one it
@@ -381,7 +388,8 @@ public static partial class Library
     /// </summary>
     internal static async Task<bool> SeatUsesAsync(SqlConnection connection, Guid seatId, Guid id, Guid areaId, CancellationToken ct)
     {
-        if (await KindOfLibraryAsync(connection, id, ct) != OrbisKind) return await SeatUsesAsync(connection, seatId, areaId, ct);
+        if (await KindOfLibraryAsync(connection, id, ct) is var kind && kind != OrbisKind)
+            return await SeatUsesAsync(connection, seatId, areaId, ct) && await SeatMayHaveAsync(connection, seatId, kind, byId: false, ct);
         var orbis = await OrbisOfSeatAsync(connection, seatId, ct);
         return orbis.Opens(id, areaId) || await PublicLibraryAsync(connection, id, areaId, ct)
             || await WasThereAsync(connection, orbis, id, [], seatId, ct);
@@ -457,7 +465,8 @@ public static partial class Library
 
     /// <summary>May a place put questions of this collection into a session of a page (Cogita.Temporary.cs)? Its own area counts, except for Orbis.</summary>
     internal static async Task<bool> SeatPlaysAsync(SqlConnection connection, (Guid Id, Guid AreaId) seat, Guid id, Guid areaId, CancellationToken ct) =>
-        (seat.AreaId == areaId && await KindOfLibraryAsync(connection, id, ct) != OrbisKind) || await SeatOpensAsync(connection, seat.Id, id, areaId, ct);
+        (seat.AreaId == areaId && await KindOfLibraryAsync(connection, id, ct) is var kind && kind != OrbisKind && await SeatMayHaveAsync(connection, seat.Id, kind, byId: false, ct))
+        || await SeatOpensAsync(connection, seat.Id, id, areaId, ct);
 
     /* -- Attaching and taking off (Profiles.SetKeysAsync) ------------------------------------------------------------------ */
 

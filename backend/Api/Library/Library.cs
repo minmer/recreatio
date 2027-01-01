@@ -62,6 +62,8 @@ public static partial class Library
         MapOrbis(app);
         /* 2026-12-29 (0168) — the review log of a collection (Library.Review.cs). */
         MapReview(app);
+        /* 2026-12-31 (0172) — a library that keeps rights (Library.Rights.cs). */
+        MapRights(app);
 
         /* 0109 — Fassungen, versiegelte Dateien, Lesen über einen Platz oder Link (Library.Cogita.cs). */
         MapCogita(app);
@@ -152,7 +154,7 @@ public static partial class Library
     private static async Task ListAsync(HttpContext ctx, Db db)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
         var held = await HeldLinks.KeyedAreasAsync(connection, caller.RoleIds, ctx.RequestAborted);
@@ -194,6 +196,13 @@ public static partial class Library
         /* … and nothing of Orbis a link or a pupil was not given. */
         rows.RemoveAll(r => r.Kind == OrbisKind && !orbis.Opens(r.Id, r.AreaId));
 
+        /* 0171 — a code that is only for learning lists worlds, and no other collection unless another link of theirs opens it (Library.Learning.cs). */
+        if (caller.Whole is { } whole)
+        {
+            var other = (await HeldLinks.KeyedAreasAsync(connection, [.. whole.Select(r => r.Id)], ctx.RequestAborted)).ToHashSet();
+            rows.RemoveAll(r => !LearnsFrom(r.Kind, byId: false) && !other.Contains(r.AreaId));
+        }
+
         /* Wo ich schreiben darf — je Bereich einmal gefragt, nicht je Bibliothek. */
         var writes = new Dictionary<Guid, bool>();
         var open = new Dictionary<Guid, bool>();
@@ -201,6 +210,14 @@ public static partial class Library
         {
             writes[area] = await Area.MayAsync(connection, caller, area, Capability.Write, ctx.RequestAborted);
             open[area] = await AreaIsPublicAsync(connection, area, ctx.RequestAborted);
+        }
+
+        /* 0172 — of a library that keeps rights no more is counted than this reader gets, and a changed right is news for them (Library.Rights.cs). */
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (!MayKeepRights(rows[i].Kind) || writes[rows[i].AreaId] && !caller.ByLinks || await GateAsync(connection, rows[i].Id, caller, rows[i].AreaId, ctx.RequestAborted) is not { } gate) continue;
+            var (seen, news) = await SeenAsync(connection, gate, rows[i].Id, ctx.RequestAborted);
+            rows[i] = rows[i] with { Entries = seen, Updated = news ?? rows[i].Updated };
         }
 
         await ctx.Response.WriteAsJsonAsync(new
@@ -436,11 +453,11 @@ public static partial class Library
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
         /* 0109 — lesen darf auch ein Link mit Zugang (der Rufer): wer einen Kurs liest, braucht kein Konto. */
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
-        if (await ReadableAsync(ctx, connection, caller, id) is null) return;
+        if (await ReadableAsync(ctx, connection, caller, id, byId: only is not null) is not { } library) return;
 
-        await WriteEntriesAsync(ctx, connection, id, from, light == "1", only, ofKinds, page);
+        await WriteEntriesAsync(ctx, connection, id, from, light == "1", only, ofKinds, page, await GateAsync(connection, id, caller, library.AreaId, ctx.RequestAborted));
     }
 
     /// <summary>2026-12-10 — der Körper von <c>…/entries/pick</c>: die Kennungen der Einträge, die ganz kommen sollen.</summary>
@@ -456,10 +473,10 @@ public static partial class Library
         var only = ReadPick(body);
         if (only is null) { await Fail(ctx, StatusCodes.Status400BadRequest, $"Podaj od 1 do {MaxPick} identyfikatorów."); return; }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
-        if (await ReadableAsync(ctx, connection, caller, id) is null) return;
-        await WriteEntriesAsync(ctx, connection, id, null, false, only);
+        if (await ReadableAsync(ctx, connection, caller, id, byId: true) is not { } library) return;
+        await WriteEntriesAsync(ctx, connection, id, null, false, only, gate: await GateAsync(connection, id, caller, library.AreaId, ctx.RequestAborted));
     }
 
     /// <summary>Höchstens so viele Kennungen in einem <c>…/entries/pick</c>.</summary>
@@ -518,7 +535,7 @@ public static partial class Library
     private const int MaxHeavyBatch = 50;
     private static readonly string HeavyList = string.Join(", ", HeavyKinds.Select(k => $"N'{k}'"));
 
-    private static async Task WriteEntriesAsync(HttpContext ctx, SqlConnection connection, Guid id, DateTimeOffset? from, bool light = false, List<Guid>? only = null, List<string>? kinds = null, EntryPage? page = null)
+    private static async Task WriteEntriesAsync(HttpContext ctx, SqlConnection connection, Guid id, DateTimeOffset? from, bool light = false, List<Guid>? only = null, List<string>? kinds = null, EntryPage? page = null, Gate? gate = null)
     {
         if (only is not null) page = null;
         var now = DateTimeOffset.UtcNow;
@@ -530,6 +547,14 @@ public static partial class Library
         var sealedColumn = light && only is null ? $"CASE WHEN kind IN ({HeavyList}) THEN NULL ELSE sealed END" : "sealed";
         /* 0130 — ein nach einer Meldung gesperrter Eintrag geht als Grabstein hinaus; wiederhergestellt kommt er zurück. */
         var blocked = Takedowns.Exists("entry", "library_entry.id");
+        /* 0172 — and so does one whose rights do not reach this reader, if they could have had it before; otherwise it is not there (Library.Rights.cs). */
+        if (gate is not null)
+        {
+            var sync = only is null && from is not null;
+            if (sync) where = where.Replace("updated_at >= @since", $"(updated_at >= @since OR {gate.Touched("library_entry.")})");
+            where += $" AND {gate.Shown("library_entry.", sync)}";
+            blocked = $"({blocked} OR NOT ({gate.Passes("library_entry.")}))";
+        }
         await using var cmd = new SqlCommand($"""
             SELECT {page?.Top}id, kind, epoch, CASE WHEN {blocked} THEN NULL ELSE {sealedColumn} END, version, created_at, updated_at,
                    CASE WHEN {blocked} THEN COALESCE(deleted_at, updated_at) ELSE deleted_at END, published_at, published_as,
@@ -539,6 +564,7 @@ public static partial class Library
             ORDER BY updated_at{page?.Order("")};
             """, connection) { CommandTimeout = SaveTimeout };
         page?.Bind(cmd);
+        gate?.Bind(cmd);
         cmd.Parameters.AddWithValue("@id", id);
         if (only is not null) for (var i = 0; i < only.Count; i++) cmd.Parameters.AddWithValue($"@e{i}", only[i]);
         else if (from is not null) cmd.Parameters.AddWithValue("@since", from.Value);
@@ -575,11 +601,14 @@ public static partial class Library
         }
 
         /* 2026-10-22 — was seitdem in einen anderen Bereich zog, ist HIER fort: es kommt als gelöscht. */
-        if (next is null && from is not null && only is null && kinds is null) await MovedAwayAsync(connection, id, from.Value, entries, ctx.RequestAborted);
+        if (next is null && from is not null && only is null && kinds is null) await MovedAwayAsync(connection, id, from.Value, entries, gate, visitor: false, ctx.RequestAborted);
         /* 2026-12-25 (0151) — what was forgotten since that day: a mark without a kind, the other devices drop their copy. */
         if (next is null && from is not null && only is null) await ForgottenSinceAsync(connection, id, from.Value, entries, ctx.RequestAborted);
 
-        await ctx.Response.WriteAsJsonAsync(new { now, next, entries });
+        /* 0172 — does this library keep rights? Also for whoever writes: what they print or show to others follows the records. The rows stay last, the browser
+           reads a long list in pieces and looks for its end there (keptRows.ts). */
+        var keeps = gate is null ? await KeepsRightsAsync(connection, null, id, ctx.RequestAborted) : gate.Keeps;
+        await ctx.Response.WriteAsJsonAsync(new { now, next, keeps = keeps ? true : (bool?)null, entries });
     }
 
     /// <summary><c>Version</c>: der Stand, auf dem der Browser geändert hat — 0 für einen neuen Eintrag.</summary>
@@ -699,6 +728,14 @@ public static partial class Library
             save.Parameters.AddWithValue("@now", now);
             save.Parameters.AddWithValue("@account", who.Value.AccountId);
             await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+        }
+
+        /* 0172 — no whole text into a public group without a word that everybody may read it, where rights are kept, and no other words under an old one. */
+        if (await SettleAsync(connection, tx, id, "SELECT @one", moved: false, marked: false, ctx.RequestAborted, entryId) is { Count: > 0 } unmarked)
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            await FailUnmarkedAsync(ctx, id, unmarked);
+            return;
         }
 
         ServiceFault.MayBeSaved(ctx);

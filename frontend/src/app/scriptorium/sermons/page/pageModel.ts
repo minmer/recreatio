@@ -12,10 +12,10 @@
  * </code>
  */
 
-import { str, type LibEntry } from '../../../library/libraryKinds';
+import { ids, str, type LibEntry } from '../../../library/libraryKinds';
 import { coverageIndex, coverageOf, planOf, secondsOf, type CoverageItem } from '../../sermon';
 import type { FlatPoint } from '../blocks';
-import type { SermonViewKind } from '../modes';
+import { sermonPath, type SermonViewKind } from '../modes';
 import { pointAt, stretchesOf, type Stretch } from '../stretch';
 import { headingAttrs, leadingAttrs } from '../strands';
 import { segmentsOf, type Segment } from '../transcript';
@@ -224,6 +224,12 @@ export function momentOf(raw: string | null | undefined): number | null {
 /** An address with a moment of the recording after it (`?t=372`); `null` seconds: the address as it is. */
 export const withMoment = (href: string, seconds: number | null): string =>
   seconds === null ? href : `${href.split('?')[0]}?${MOMENT_PARAM}=${Math.max(0, Math.floor(seconds))}`;
+
+/** Where a citation of something spoken leads: what was said, at that minute ("0:26"). `null`: nothing spoken, or no minute named. */
+export function spokenHref(entry: LibEntry, locator: string, libraryOf: (textId: string) => string): string | null {
+  const at = momentOf(locator), text = ids(entry.data, 'texts')[0];
+  return entry.kind !== 'delivery' || at === null || text === undefined ? null : withMoment(sermonPath(libraryOf(text), text, 'transkrypt', null, entry.id), at);
+}
 
 /** The moment a hash carries (`#/…?t=372`), or `null`. */
 export function momentInHash(hash: string): number | null {

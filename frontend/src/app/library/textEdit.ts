@@ -32,7 +32,7 @@ import {
 /* -- Stand: ein Fingerabdruck je Teil und je Text --------------------------------------------------- */
 
 /** 64 Bit aus zwei 32-Bit-Mischungen (cyrb53-artig) — synchron, im Browser, in Node und in Jint gleich. */
-function hash64(text: string): string {
+export function hash64(text: string): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let i = 0; i < text.length; i += 1) {

@@ -44,7 +44,7 @@ check('the examples: what is said', lines(first.p), [
 ]);
 const w1 = stateOf([base]).world;
 const T = (name, w = stateOf([base]).world) => [...w.towers.values()].find((t) => t.name === name);
-check('heights, minutes, order', [...w1.towers.values()].map((t) => [t.name, t.height, t.minutes]), [['steady-motion', 0, 4], ['friction', 0, 4], ['inertia', 1, 6]]);
+check('heights, minutes, order', [...w1.towers.values()].map((t) => [t.name, t.height, t.minutes]), [['steady-motion', 0, 5], ['friction', 0, 5], ['inertia', 1, 6]]);
 check('every tower has a place in its region', [...w1.towers.values()].every((t) => w1.regions.get(t.region).land.some((c) => (t.x - c.x) ** 2 + (t.y - c.y) ** 2 < c.r ** 2)));
 check('no problems, state 1, numbers counted on', [w1.problems, base.world.data.state, base.world.data.next.tower >= 6, base.world.data.next.inner > 20], [[], 1, true, true]);
 check('covers through two levels', await (async () => { const s = stateOf([base]); const r = [...base.regions.values()].find((x) => x.data.own.name === 'newton'); const f = await s.file('base', r.data.reach, 'reach'); return Object.values(f.reach).filter((x) => x.length > 0).length; })(), 1);
@@ -93,7 +93,7 @@ await change('a new tower in the middle', [doc('region', { region: { name: 'newt
 }
 await change('needs', [tower({ name: 'friction', entrances: [{ name: 'start', needs: ['steady-motion'] }] })], ['Changed: entrance start · in friction · what is needed'], async (l) => T('friction', stateOf([l]).world).height === 1 && T('inertia', stateOf([l]).world).height === 1);
 await change('a second entrance clears a title', [tower({ name: 'inertia', entrances: [{ name: 'from-motion', title: null }] })], ['Changed: entrance from-motion · in inertia · title']);
-await change('rests, minutes', [tower({ name: 'friction', minutes: 5, rests: [{ on: 'lex:friction' }] })], ['Changed: tower friction (“Friction”) · minutes, what it rests on']);
+await change('rests, minutes', [tower({ name: 'friction', minutes: 6, rests: [{ on: 'lex:friction' }] })], ['Changed: tower friction (“Friction”) · minutes, what it rests on']);
 await change('the world', [doc('world', { world: { viewpoint: 'Other.', shelves: [{ name: 'bib', part: 'bibliotheca', library: 'b' }] } })], ['Changed: world motion (“Motion”) · viewpoint', 'New: shelf bib'], async (l) => l.world.data.shelves.length === 2 && l.world.data.title === 'Motion');
 {
   const at = (l) => l.world.data.spacing, told = ['Changed: world motion (“Motion”) · repetition intervals'];
@@ -247,6 +247,11 @@ await warns('unknownField', [inertia({ entrence: [] })], 'tower.entrence');
 await warns('noCollection', [{ ...inertia({}), collection: undefined }], 'collection');
 await warns('repaired', ['{ "format": "recreatio/orbis-tower", "version": 1, "collection": "motion", "tower": { "name": "inertia", "title": "$\\alpha$" } }'], '');
 await warns('wasMissing', [tower({ ...small('fresh'), was: 'never' }, 'newton')], 'tower.was');
+await warns('minutes', [inertia({ minutes: 4 })], 'tower.minutes');
+{
+  const p = await M.plan([doc('region', { region: { name: 'newton' }, towers: [{ name: 'friction', minutes: 11 }, { name: 'steady-motion', minutes: 10 }, { name: 'inertia', minutes: 2 }] })], stateOf([base]));
+  check('minutes: once for a document, with a list (rule 14: 5 to 10)', p.warnings.map((w) => [w.code, w.path, w.values.list]), [['minutes', 'towers', 'friction (11), inertia (2)']]);
+}
 await warns('nothingToRemove', [inertia({ remove: { slides: ['never'] } })], 'tower.remove.slides[0]');
 await warns('lossDropped', [q({ groups: ['law'] })], 'tower.questions[0].groups');
 await warns('shelfUnknown', [inertia({ slides: [{ name: 'law', text: 'See [[this|bib:entry]] and [[a page|https://example.org]].' }] })], 'tower.slides[0].text');
@@ -456,9 +461,11 @@ for (const [id, d] of [['orbis-world', M.exampleWorld()], ['orbis-region', M.exa
   check('check_import: errors that need no world', bad.messages.map((m) => m.level), ['error', 'error']);
   check('check_import: broken JSON is one error', (await M.checkImport('orbis-region', '{ "format"')).messages.length, 1);
 }
-check('every error was seen', M.ERRORS.filter((c) => !seenCodes.has(c)), ['notReadable', 'stackProblem']);
+/* Those of filters: `app-orbis-filter-import-check.mjs`. */
+const ofFilters = (c) => /^(filter|own|missingQuestion)/.test(c);
+check('every error was seen', M.ERRORS.filter((c) => !seenCodes.has(c) && !ofFilters(c)), ['notReadable', 'stackProblem']);
 seenWarnings.add('shelfOpen');
-check('every warning was seen', M.WARNINGS.filter((c) => !seenWarnings.has(c)), []);
+check('every warning was seen', M.WARNINGS.filter((c) => !seenWarnings.has(c) && !ofFilters(c)), []);
 {
   const broken = new Map(disk.files);
   disk.files.clear();

@@ -37,7 +37,8 @@
     "joined": "Gotowe — jesteś w klasie <b>{name}</b>.",
     "waitTitle": "Nauczyciel nie wybrał jeszcze, czego będziecie się uczyć",
     "waitSays": "Mapa pojawi się tutaj sama, gdy tylko nauczyciel wybierze — możesz zostawić tę stronę otwartą.",
-    "leadEmpty": "Klasa nie widzi jeszcze niczego: uczniowie, którzy dołączą, czekają na pustej stronie, dopóki nie wybierzesz ich części świata."
+    "leadEmpty": "Klasa nie widzi jeszcze niczego: uczniowie, którzy dołączą, czekają na pustej stronie, dopóki nie wybierzesz ich części świata.",
+    "connect": "Połącz z kontem"
   },
   "join": {
     "title": "Dołącz do: {name}",
@@ -64,18 +65,20 @@
     "busyJoin": "Dołączam do klasy…",
     "newGo": "Załóż konto i dołącz",
     "inGo": "Zaloguj się i dołącz",
-    "guestNote": "Bez konta Twoje postępy są związane z osobistym linkiem. Kto zgubi link, traci postępy.",
+    "guestNote": "Bez konta Twoje postępy są związane z osobistym linkiem. Jeśli go zgubisz, nauczyciel może zrobić Ci nowy.",
     "guestGo": "Dołącz",
     "asMe": "Jesteś zalogowany jako {login}.",
     "join": "Dołącz do klasy",
     "joining": "Dołączam…",
     "noPerson": "To konto nie ma osoby, którą można dołączyć. Zaloguj się ponownie.",
     "failed": "Nie udało się dołączyć. Spróbuj za chwilę.",
-    "noController": "Do tej klasy nie można jeszcze dołączyć: nikt nie odpowiada tu za dane osobowe (administrator danych). Nauczyciel musi go najpierw ustawić — wtedy ten sam kod zadziała."
+    "noController": "Do tej klasy nie można jeszcze dołączyć: nikt nie odpowiada tu za dane osobowe (administrator danych). Nauczyciel musi go najpierw ustawić — wtedy ten sam kod zadziała.",
+    "guestLearn": "Tylko do nauki: nie widzisz rozmów, terminów ani listy nazwisk grupy. W zawodach wszyscy widzą imię, które sobie wpiszesz.",
+    "accountMember": "Z kontem zostajesz członkiem grupy: widzisz jej rozmowy, terminy i nazwiska innych, a oni widzą Twoje."
   },
   "keep": {
     "title": "To jest Twój osobisty link",
-    "lede": "To Twój klucz do tej klasy. Zachowaj go — z nim wrócisz na każdym urządzeniu. Bez niego postępy przepadną.",
+    "lede": "To Twój klucz do tej klasy. Zachowaj go: z nim wrócisz na każdym urządzeniu. Zgubisz go? Nauczyciel może zrobić Ci nowy, a postępy zostaną.",
     "shareTitle": "Mój link do klasy",
     "sendToMe": "Wyślij go sobie",
     "how": "Wskazówka: skopiuj go do notatki w telefonie albo wyślij sobie w wiadomości.",
@@ -131,7 +134,9 @@
     "deleteAsk": "Usunąć klasę „{name}”?",
     "deleteSays": "Klasa zostanie usunięta na zawsze: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do jej bazy wiedzy, a wszystko, co jest w klasie, znika razem z nią — także zapisane w klasie odpowiedzi uczniów ({answers}), jej lekcje i sesje. Sama baza wiedzy zostaje, a uczniowie zachowują swoje konta. Tego nie da się cofnąć.",
     "deleteSaysKeeps": "Klasa zostanie usunięta na zawsze: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do jej bazy wiedzy, a jej lekcje i sesje znikają. Uczniowie z kontem zachowują swoje postępy ({kept}) — klasa traci tylko dostęp do nich. Osoby bez konta tracą swój osobisty link i swoje odpowiedzi ({answers}). Sama baza wiedzy zostaje. Tego nie da się cofnąć.",
-    "deleteSaysOld": "Ten serwer nie umie jeszcze usunąć klasy, więc zostanie ona tylko rozebrana: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do tego, co otwierała, a klasa znika z tej listy. Ich odpowiedzi zostają zapisane, ale nie są tu już pokazywane."
+    "deleteSaysOld": "Ten serwer nie umie jeszcze usunąć klasy, więc zostanie ona tylko rozebrana: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do tego, co otwierała, a klasa znika z tej listy. Ich odpowiedzi zostają zapisane, ale nie są tu już pokazywane.",
+    "oldKind": "Ten kod jest starego rodzaju: kto dołączy nim bez konta, może też pisać w grupie i widzieć jej terminy. Nowy kod służy tylko do nauki. Kto już dołączył, zachowuje wszystko.",
+    "onlyLearning": "Kto dołączy tym kodem bez konta, jest tu tylko do nauki: bez rozmów grupy, terminów i listy nazwisk. W zawodach widać imiona, które każdy sam sobie wpisze. Kto dołączy z kontem, jest zwykłym członkiem i widzi rozmowy, terminy i nazwiska w grupie."
   },
   "qr": {
     "label": "Kod QR klasy {name}",
@@ -231,7 +236,12 @@
     "removeSays": "Jej link przestanie działać. Jej dotychczasowe odpowiedzi zostają w postępach klasy.",
     "accountSays": "Ma konto — wchodzi, logując się. Link nie jest potrzebny.",
     "noKey": "Nie mogę otworzyć klucza tej osoby (brak klucza grupy klasy na tym urządzeniu).",
-    "noOldLink": "Tego linku nie da się już odczytać — daj nowy link."
+    "noOldLink": "Tego linku nie da się już odczytać — daj nowy link.",
+    "ledeTheirs": "Wszyscy w klasie. Kto nie ma konta, wchodzi swoim linkiem, którego nie ma nikt inny. Gdy go zgubi, daj nowy: postępy zostają.",
+    "relinkTheirs": "Stary link przestanie działać na każdym urządzeniu, postępy zostają. Nowy zobaczysz tylko ten jeden raz: niech uczeń od razu go zeskanuje albo otworzy. Kto pierwszy go otworzy, dostanie to miejsce.",
+    "onceSays": "Nowy link dla: {name}. Widzisz go tylko teraz. Niech zeskanuje kod albo otworzy link; potem nie zadziała on już dla nikogo innego. Postępy zostały.",
+    "held": "Połączone z kontem: ta osoba wchodzi po zalogowaniu i sama robi nowy link.",
+    "waits": "{date} powstał nowy link i jeszcze nikt go nie otworzył."
   },
   "session": {
     "noKey": "To urządzenie nie może jeszcze otworzyć sesji (brak klucza klasy) — próbuje dalej.",

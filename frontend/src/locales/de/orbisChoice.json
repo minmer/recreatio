@@ -1,0 +1,58 @@
+{
+  "name": { "word": "Auswahl", "step": "{subject}, Klasse {class}", "upTo": "{subject} bis Klasse {class}" },
+  "title": "Was möchtest du lernen?",
+  "lede": "„{world}“ enthält mehr, als man auf einmal braucht. Wähle aus, was dich angeht. Du kannst es jederzeit ändern.",
+  "class": { "ask": "In welcher Klasse bist du?", "one": "Klasse {class}", "none": "Keine" },
+  "subjects": "Fächer",
+  "upTo": "bis Klasse {class}",
+  "off": "nicht dabei",
+  "extras": "Und außerdem?",
+  "only": "Was interessiert dich?",
+  "curriculum": {
+    "and": "{list} und {last}",
+    "now": "{name}.",
+    "who": { "one": "Im Schuljahr {year} lernt Klasse {classes} nach „{name}“.", "other": "Im Schuljahr {year} lernen die Klassen {classes} nach „{name}“." },
+    "later": "Nach „{name}“ lernen die ersten Klassen ab dem Schuljahr {year}.",
+    "change": "Wechseln zu: {name}"
+  },
+  "towers": { "one": "{count} Turm", "other": "{count} Türme" },
+  "sum": {
+    "nothing": "Noch nichts ausgewählt.",
+    "how": "Schieb einen Regler nach rechts oder kreuze etwas an.",
+    "won": "davon hast du schon {count}",
+    "waits": { "one": "{count} Turm wartet auf eine höhere Klasse.", "other": "{count} Türme warten auf eine höhere Klasse." }
+  },
+  "along": { "title": "Kommt mit, weil du es brauchst", "for": "Für {name}:", "forSingle": "Für einen Turm, den du dazugenommen hast:" },
+  "go": "Los geht’s",
+  "keep": "Auswahl übernehmen",
+  "whole": "Die ganze Welt zeigen",
+  "back": "Zurück",
+  "take": "{name} dazunehmen",
+  "grey": {
+    "text": "Hier hast du noch nichts ausgewählt. Das würde etwas hierher bringen:",
+    "nothing": "Für diesen Ort gibt es nichts auszuwählen.",
+    "here": { "one": "{count} Turm hier", "other": "{count} Türme hier" },
+    "take": "Dazunehmen"
+  },
+  "tower": {
+    "hidden": "Dieser Turm gehört nicht zu deiner Auswahl. Du kannst ihn trotzdem erobern. Was er braucht, kommt mit.",
+    "hiddenWon": "Du hast diesen Turm erobert. Er gehört gerade nicht zu deiner Auswahl.",
+    "add": "Diesen Turm dazunehmen",
+    "comesWith": "Kommt mit {subject}, Klasse {class}.",
+    "waits": "Du verpasst nichts, der Turm wartet.",
+    "first": "Zuerst nötig: {tower}.",
+    "to": "Zu „{tower}“",
+    "along": "Gebraucht für „{tower}“. Deshalb ist er dabei.",
+    "grown": "Dieser Turm ist gewachsen. {won} von jetzt {count} Teilen hast du schon erobert. Alles darüber bleibt offen.",
+    "comes": "{on} von {count} Teilen sind da, der Rest kommt in Klasse {class}.",
+    "comesBy": "{on} von {count} Teilen sind da, der Rest kommt bis Klasse {class}.",
+    "still": "Erobern kannst du ihn trotzdem.",
+    "later": { "one": "{count} Frage kommt, sobald du kennst, was sie braucht.", "other": "{count} Fragen kommen, sobald du kennst, was sie brauchen." },
+    "whole": "Der ganze Turm ist da.",
+    "notHere": "Dieser Turm gehört nicht zu deiner Auswahl."
+  },
+  "region": { "along": "Mitgekommen: {won} von {count} erobert", "waits": "Die Türme hier warten auf eine höhere Klasse." },
+  "sign": { "part": "ein Teil davon ist da", "waits": "wartet auf eine höhere Klasse", "along": "kam mit, weil er gebraucht wird", "grown": "ist gewachsen", "grey": "hier ist noch nichts ausgewählt" },
+  "legend": { "part": "Ein Teil ist da, der Rest kommt später", "waits": "Wartet auf eine höhere Klasse", "along": "Kam mit, weil du ihn brauchst", "grown": "Gewachsen, seit du ihn erobert hast", "grey": "Hier ist noch nichts ausgewählt" },
+  "mine": { "lede": "Nur das siehst und wiederholst du.", "whole": "Du siehst die ganze Welt.", "along": "Kam mit", "alongWhy": "weil du es brauchst", "single": "Einzeln dazugenommen", "drop": "Herausnehmen", "dropOne": "{tower} herausnehmen", "change": "Ändern", "choose": "Auswählen", "safe": "Was du auch änderst: Was du gelernt hast, bleibt." }
+}

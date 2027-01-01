@@ -13,7 +13,7 @@
  * angemeldete Zustand nachkommt — es sieht aus, als wäre man hinausgeflogen.
  */
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { PlainFrame, PublicFrame } from './shell/Frame';
 import {
@@ -28,7 +28,7 @@ import { automatic, resetAhead } from './core/ahead';
 import { callFrom, forgetCopies, openCopies } from './core/copies';
 import { knownDevice } from './core/kept';
 import { onReach, reachable } from './core/reach';
-import { heldSeats, keepFromAddress } from './seats/seatKeep';
+import { accountHere, announceSeats, forgetAccountSeats, freshSeat, heldSeats, keepFromAddress, linkToAsk, pathOfHash } from './seats/seatKeep';
 import { heldLinks, keepLinkFromAddress } from './links/linkKeep';
 import { askKeptAhead, keepsKey, knowWho, sessionNow, signOut, type Who } from './core/session';
 import { awayNow, onAway, refreshAway, resumeAway } from './core/away';
@@ -62,10 +62,12 @@ const JoinLink = lazy(() => import('./links/JoinLink').then((m) => ({ default: m
 const JoinWithoutAccount = lazy(() => import('./links/JoinLink').then((m) => ({ default: m.JoinWithoutAccount })));
 /* 0137 — wohin ein persönlicher Link einer Wspólnota führt (ohne Konto). */
 const SongPage = lazy(() => import('./library/voices/SongPage').then((m) => ({ default: m.SongPage })));
+const PassagePage = lazy(() => import('./library/passage/PassagePage').then((m) => ({ default: m.PassagePage })));
 const TogetherPage = lazy(() => import('./library/liturgy/show/TogetherPage').then((m) => ({ default: m.TogetherPage })));
 const ContestJoinPage = lazy(() => import('./cogita/contest/ContestPlay').then((m) => ({ default: m.ContestJoinPage })));
 const GroupSpace = lazy(() => import('./groupspace/GroupSpace').then((m) => ({ default: m.GroupSpace })));
 const SeatPortal = lazy(() => import('./seats/SeatPortal').then((m) => ({ default: m.SeatPortal })));
+const LinkGate = lazy(() => import('./seats/LinkGate'));
 const Verify = lazy(() => import('./seats/Verify').then((m) => ({ default: m.Verify })));
 const AiConnect = lazy(() => import('./aiAccess/AiConnect').then((m) => ({ default: m.AiConnect })));
 const AiUpload = lazy(() => import('./aiAccess/AiUpload').then((m) => ({ default: m.AiUpload })));
@@ -161,6 +163,9 @@ export function App() {
       account.current = next.accountId;
     }
     knowWho(next);
+    /* 0171 — the places an account brought into this browser go with it. */
+    accountHere(next?.accountId ?? null);
+    if (forgetAccountSeats(next?.accountId ?? null)) announceSeats();
     if (next === null) resetAhead();
     keepWho((had) => (had != null && next !== null && sameWho(had, next) ? had : next));
   }, []);
@@ -343,11 +348,31 @@ export function App() {
   }, [who, acting, identity]);
 
   /*
+   * 0171 — A PERSONAL LINK WAS OPENED: what it is, is asked before anything is drawn (`LinkGate.tsx`). `held`: it stopped there (to be taken over, or
+   * closed) and stays until the person goes on, whatever changes behind it.
+   */
+  const [held, setHeld] = useState<{ readonly token: string; readonly path: string } | null>(null);
+  const [passed, setPassed] = useState(0);
+  const pathHere = address.seat === null ? pathOfHash(hash) : '', seatHere = address.seat?.token ?? null, arrived = freshSeat()?.token ?? null;
+  const toAsk = useMemo(() => linkToAsk(pathHere, seatHere), [pathHere, seatHere, arrived, passed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const asked = held !== null && held.path === pathHere ? held : toAsk === null ? null : { token: toAsk, path: pathHere };
+
+  /*
    * EINE EIGENE DOMAIN zeigt genau eine Seite, und welche, sagt das Register.
    * Die Adresszeile gilt hier nicht: wer cogita.pl aufruft, meint cogita.pl und
    * nicht einen Teil des Arbeitsplatzes, der zufällig hinter derselben Raute
    * läge.
    */
+  if (asked !== null) {
+    return (
+      <PlainFrame>
+        <Suspense fallback={<Loading />}>
+          <LinkGate key={asked.token} token={asked.token} path={asked.path} onHold={() => setHeld(asked)} onPass={() => { setHeld(null); setPassed((n) => n + 1); }} />
+        </Suspense>
+      </PlainFrame>
+    );
+  }
+
   const domain = foreignHost();
   if (domain !== null) {
     return <PublicFrame><PublicPage host={domain} local={localPath(hash)} /></PublicFrame>;
@@ -445,6 +470,11 @@ export function App() {
   /* 2026-12-27 — the page of a song: its voices to choose, its words and sheet music, for everybody who may read it. */
   if (address.route === 'piesn') {
     return <PublicFrame><Suspense fallback={<Loading />}><SongPage address={address} /></Suspense></PublicFrame>;
+  }
+
+  /* 2026-12-31 — the lasting address of a passage: where it stands, how to find it, its words for those who may read them. */
+  if (address.route === 'passage') {
+    return <PublicFrame><Suspense fallback={<Loading />}><PassagePage address={address} /></Suspense></PublicFrame>;
   }
 
   /* 2026-12-27 (0164) — how the map loads and moves on people's devices: anonymous numbers, for everybody. */

@@ -36,6 +36,11 @@ namespace Api;
 /// </summary>
 internal sealed record Caller(Guid? AccountId, List<Workspace.RoleRow> Roles)
 {
+    /// <summary>
+    /// 0171 — the roles that do not come from a code that is only for learning. <c>null</c>: there is no such code among the links, all of them count.
+    /// </summary>
+    public List<Workspace.RoleRow>? Whole { get; init; }
+
     /// <summary>Ohne Konto — nur über Links in diesem Browser.</summary>
     public bool ByLinks => AccountId is null;
 
@@ -55,7 +60,8 @@ internal static class Callers
     public const string Header = "X-Recreatio-Links";
 
     /// <summary><c>null</c>: weder eine Sitzung noch ein Link, der gilt.</summary>
-    public static async Task<Caller?> OfAsync(HttpContext ctx, Db db, SqlConnection connection)
+    /// <param name="learning">0171 — also a class code that is only for learning: only where it is about worlds, lessons and results.</param>
+    public static async Task<Caller?> OfAsync(HttpContext ctx, Db db, SqlConnection connection, bool learning = false)
     {
         var who = await Auth.WhoAsync(ctx, db);
 
@@ -70,8 +76,10 @@ internal static class Callers
          * Stufe darunter. 0091: mit allem, was sie hält — gibt der Link eine Rolle
          * („Rada parafialna"), darf er, was die Rolle darf.
          */
-        var links = await HeldLinks.RoleRowsAsync(connection, ctx.Request.Headers[Header].ToString(), ctx.RequestAborted);
-        return links.Count == 0 ? null : new Caller(null, links);
+        var links = await HeldLinks.RoleRowsAsync(connection, ctx.Request.Headers[Header].ToString(), ctx.RequestAborted, learning);
+        if (links.Count == 0) return null;
+        var whole = learning && Schema.PersonalLinksKnown ? await HeldLinks.RoleRowsAsync(connection, ctx.Request.Headers[Header].ToString(), ctx.RequestAborted) : null;
+        return new Caller(null, links) { Whole = whole?.Count < links.Count ? whole : null };
     }
 
     /// <summary>Für Stellen, die ihre Verbindung erst später öffnen: einmal kurz nachsehen, wer ruft.</summary>

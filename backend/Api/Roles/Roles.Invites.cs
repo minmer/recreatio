@@ -62,7 +62,10 @@ public static partial class Roles
         string? Aim = null,
 
         /* §14.2 — „make-link", unterschrieben für die Linkrolle (Roles.Acts.cs). */
-        RoleActProof? Act = null);
+        RoleActProof? Act = null,
+
+        /* 0171 — a class code whose places are only for learning. */
+        bool LearnOnly = false);
 
     public sealed record AimRequest(string? Aim);
 
@@ -217,11 +220,12 @@ public static partial class Roles
         SqlConnection connection, SqlTransaction tx, Guid id, Guid roleId, Guid creator, InviteRequest body,
         DateTimeOffset now, CancellationToken ct)
     {
-        await using var insert = new SqlCommand("""
+        var learn = body.LearnOnly && Schema.PersonalLinksKnown;
+        await using var insert = new SqlCommand($"""
             INSERT INTO app.invitation
                 (id, role_id, token_sha256, sealed_role_key, label, max_uses, used_count,
-                 created_by_role_id, created_at, expires_at, edge_kind, capability, purpose, token_sealed, aim)
-            VALUES (@id, @role, @token, @sealed, @label, @max, 0, @by, @now, @expires, N'holds', @cap, N'area-link', @tokenSealed, @aim);
+                 created_by_role_id, created_at, expires_at, edge_kind, capability, purpose, token_sealed, aim{(learn ? ", learn_only" : "")})
+            VALUES (@id, @role, @token, @sealed, @label, @max, 0, @by, @now, @expires, N'holds', @cap, N'area-link', @tokenSealed, @aim{(learn ? ", 1" : "")});
             """, connection, tx);
         insert.Parameters.Add("@aim", System.Data.SqlDbType.NVarChar, HeldLinks.MaxAim).Value =
             (object?)HeldLinks.NormaliseAim(body.Aim).Aim ?? DBNull.Value;
@@ -307,13 +311,13 @@ public static partial class Roles
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var led = (await LedAsync(connection, who.Value.AccountId, ctx.RequestAborted)).ToList();
-        var rows = new List<(Guid Id, Guid Role, string? Label, int Max, int Used, DateTimeOffset Created, DateTimeOffset Expires, DateTimeOffset? Revoked, string? Capability, byte[]? TokenSealed, string? Aim)>();
+        var rows = new List<(Guid Id, Guid Role, string? Label, int Max, int Used, DateTimeOffset Created, DateTimeOffset Expires, DateTimeOffset? Revoked, string? Capability, byte[]? TokenSealed, string? Aim, bool Learn)>();
 
         if (led.Count > 0)
         {
             var names = string.Join(", ", led.Select((_, i) => $"@r{i}"));
             await using var cmd = new SqlCommand($"""
-                SELECT id, role_id, label, max_uses, used_count, created_at, expires_at, revoked_at, capability, token_sealed, aim
+                SELECT id, role_id, label, max_uses, used_count, created_at, expires_at, revoked_at, capability, token_sealed, aim, {(Schema.PersonalLinksKnown ? "learn_only" : "CAST(0 AS bit)")}
                 FROM app.invitation
                 WHERE purpose = N'area-link' AND created_by_role_id IN ({names})
                 ORDER BY created_at DESC;
@@ -325,7 +329,7 @@ public static partial class Roles
                 rows.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2),
                     reader.GetInt32(3), reader.GetInt32(4), reader.GetDateTimeOffset(5), reader.GetDateTimeOffset(6),
                     reader.IsDBNull(7) ? null : reader.GetDateTimeOffset(7), reader.IsDBNull(8) ? null : reader.GetString(8),
-                    reader.IsDBNull(9) ? null : (byte[])reader[9], reader.IsDBNull(10) ? null : reader.GetString(10)));
+                    reader.IsDBNull(9) ? null : (byte[])reader[9], reader.IsDBNull(10) ? null : reader.GetString(10), reader.GetBoolean(11)));
             }
         }
 
@@ -372,6 +376,8 @@ public static partial class Roles
                 revokedAt = row.Revoked,
                 tokenSealed = row.TokenSealed is null ? null : Base64Url.Encode(row.TokenSealed),
                 aim = row.Aim,
+                /* 0171 — a class code whose places are only for learning. */
+                learnOnly = row.Learn,
                 areas = await AreasOfRoleAsync(connection, row.Role, ctx.RequestAborted),
 
                 /* 0091 — die Rollen, die der Link gibt (ihre Namen öffnet der Browser). Leer: ein Link der alten Art, direkt zu Bereichen. */
@@ -384,7 +390,8 @@ public static partial class Roles
             });
         }
 
-        await ctx.Response.WriteAsJsonAsync(new { invites });
+        /* 0171 — `learnOnly`: codes can be marked as only for learning. */
+        await ctx.Response.WriteAsJsonAsync(new { invites, learnOnly = Schema.PersonalLinksKnown });
     }
 
     private static string? InviteState(int max, int used, DateTimeOffset expires, DateTimeOffset? revoked, DateTimeOffset now) =>
@@ -400,10 +407,11 @@ public static partial class Roles
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        await using var cmd = new SqlCommand("""
+        var learnOnly = false;
+        await using var cmd = new SqlCommand($"""
             SELECT i.id, i.role_id, i.sealed_role_key, i.label, i.max_uses, i.used_count, i.expires_at,
                    CASE WHEN r.revoked_at IS NOT NULL THEN COALESCE(i.revoked_at, r.revoked_at) ELSE i.revoked_at END,
-                   i.capability, i.edge_kind, i.aim
+                   i.capability, i.edge_kind, i.aim, {(Schema.PersonalLinksKnown ? "i.learn_only" : "CAST(0 AS bit)")}
             FROM app.invitation i JOIN app.role r ON r.id = i.role_id
             WHERE i.token_sha256 = @token AND i.purpose = N'area-link';
             """, connection);
@@ -418,6 +426,7 @@ public static partial class Roles
                     reader.GetInt32(4), reader.GetInt32(5), reader.GetDateTimeOffset(6),
                     reader.IsDBNull(7) ? null : reader.GetDateTimeOffset(7), reader.IsDBNull(8) ? null : reader.GetString(8),
                     reader.IsDBNull(9) ? null : reader.GetString(9), reader.IsDBNull(10) ? null : reader.GetString(10));
+                learnOnly = reader.GetBoolean(11);
             }
         }
 
@@ -449,6 +458,8 @@ public static partial class Roles
             expiresAt = r.Expires,
             sealedRoleKey = Base64Url.Encode(r.Sealed),
             aim = r.Aim,
+            /* 0171 — whoever comes in with it without an account gets a place only for learning. */
+            learnOnly,
             learns = await Library.LearnsWithAsync(connection, r.Role, r.Aim, ctx.RequestAborted),
             areas = await AreasOfRoleAsync(connection, r.Role, ctx.RequestAborted, await Entry.WhereTheyAreAsync(connection, [.. held.Select(Guid.Parse)], ctx.RequestAborted)),
             roles = held,
@@ -508,7 +519,7 @@ public static partial class Roles
             .Where(p => p is not null).Select(p => p!).Take(HeldLinks.Max).ToList();
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var held = await HeldLinks.ValidAsync(connection, proofs, ctx.RequestAborted);
+        var held = await HeldLinks.ValidAsync(connection, proofs, ctx.RequestAborted, learning: true);
         var links = new List<object>();
 
         foreach (var link in held)
@@ -563,6 +574,7 @@ public static partial class Roles
                 expiresAt = expires,
                 sealedRoleKey = Base64Url.Encode(sealedKey!),
                 wrapPrivateSealed = wrapPrivate is null ? null : Base64Url.Encode(wrapPrivate),
+                learnOnly = link.LearnOnly,
                 areas = await AreasOfRoleAsync(connection, link.RoleId, ctx.RequestAborted),
                 grants,
 
@@ -571,7 +583,7 @@ public static partial class Roles
                  * hält, ihre Epochen. Aufzumachen mit dem Schlüssel der Linkrolle,
                  * also nur mit T.
                  */
-                bundle = await RoleBundle.BuildAsync(connection, [link.RoleId], ctx.RequestAborted)
+                bundle = await RoleBundle.BuildAsync(connection, [link.RoleId], ctx.RequestAborted, dates: !link.LearnOnly)
             });
         }
 

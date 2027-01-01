@@ -24,11 +24,11 @@
   },
   "delivery": {
     "title": {
-      "one": "{count} Wygłoszenie",
-      "other": "{count} Wygłoszenia"
+      "one": "{count} Vortrag",
+      "other": "{count} Vorträge"
     },
-    "none": "Noch nicht gehalten — kein Wygłoszenie ist eingetragen.",
-    "add": "Wygłoszenie hinzufügen",
+    "none": "Noch nicht gehalten — kein Vortrag ist eingetragen.",
+    "add": "Vortrag hinzufügen",
     "noDate": "ohne Datum",
     "numbered": "{name} ({n})",
     "derived": "{place} (damaliger Dienstort)",
@@ -38,7 +38,7 @@
       "one": "{count} Berichtigung",
       "other": "{count} Berichtigungen"
     },
-    "which": "Welches Wygłoszenie",
+    "which": "Welcher Vortrag",
     "context": {
       "one": "{count} Notiz zum Zusammenhang",
       "other": "{count} Notizen zum Zusammenhang"
@@ -51,19 +51,19 @@
     "artykul": "Artikel",
     "plan": "Plan",
     "says": {
-      "tafla": "Der Plan als Tafel: der Kern in der Mitte, Gruppen darum, die Wege jedes Wygłoszenie.",
+      "tafla": "Der Plan als Tafel: der Kern in der Mitte, Gruppen darum, die Wege jedes Vortrags.",
       "transkrypt": "Was gesagt wurde, mit Zeiten; der gesprochene Punkt ist markiert.",
       "artykul": "Das Kazanie als Lesetext, Absatz für Punkt.",
-      "plan": "Die Punkte und je Wygłoszenie, ob, wann und in welcher Reihenfolge er gesagt wurde."
+      "plan": "Die Punkte und je Vortrag, ob, wann und in welcher Reihenfolge er gesagt wurde."
     }
   },
   "now": {
     "pause": "Pause"
   },
   "plan": {
-    "legend": "▶ spielt genau diesen Punkt in jenem Wygłoszenie · #n seine Stelle in der gesprochenen Reihenfolge · ↺ anderswo gesagt als geplant",
+    "legend": "▶ spielt genau diesen Punkt in jenem Vortrag · #n seine Stelle in der gesprochenen Reihenfolge · ↺ anderswo gesagt als geplant",
     "choose": "Punkt {number} wählen",
-    "cells": "In den Wygłoszenia",
+    "cells": "In den Vorträgen",
     "block": "Baustein",
     "skipped": "ausgelassen",
     "unmarked": "nicht markiert",
@@ -77,7 +77,7 @@
     "emptyPublic": "Dieses Kazanie hat keinen Plan."
   },
   "transcript": {
-    "empty": "Dieses Wygłoszenie hat noch kein Transkript.",
+    "empty": "Dieser Vortrag hat noch kein Transkript.",
     "playFrom": "Ab {time} abspielen",
     "correction": "Berichtigung"
   },

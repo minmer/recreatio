@@ -70,6 +70,15 @@ try {
   {
     const math = (text) => T.texPieces(text).filter((p) => p.t === 'math');
     assert.equal(math('Cena 5$ i 10$.').length, 0, 'prices are no formula');
+    /* 2026-12-31 — an index glued to its word opens a formula, a price never does. */
+    assert.deepEqual(math('koszt k$_{promu.}$ i k$_{łodzi.}$'), [{ t: 'math', tex: '_{promu.}', display: false }, { t: 'math', tex: '_{łodzi.}', display: false }], 'an index right after a letter');
+    assert.deepEqual(T.texPieces('6 krok$^{-3}$.'), [{ t: 'text', v: '6 krok' }, { t: 'math', tex: '^{-3}', display: false }, { t: 'text', v: '.' }], 'an exponent right after a word');
+    assert.deepEqual(math('ω${}^{5}$ oraz 10$^{3}$ i x$_1$'), ['{}^{5}', '^{3}', '_1'].map((tex) => ({ t: 'math', tex, display: false })), 'an empty base, a digit before, an index without braces');
+    assert.equal(math('Kosztuje 10$, a tamto 20$.').length, 0, 'two prices stay prices');
+    assert.equal(math('US$ 5, CAD$ i 7$_tylko_ dziś, potem 8$').length, 0, 'emphasis after a price is no index');
+    assert.equal(math('5$ ^ 6$, 5$^ 6$, 3$^').length, 0, 'an index needs something directly after its sign');
+    assert.equal(math('płacę 10$ za k$_{1}$, razem 20$').length, 1, 'a price and an index in one sentence');
+    assert.deepEqual(S.pieces('p$_{promu.}$ {{page 4}}').map((p) => p.t), ['text', 'math', 'text', 'page'], 'the texts of the Library read it the same');
     assert.equal(math('$20,000 and $30,000').length, 0, 'Pandoc: a closing $ before a digit');
     assert.equal(math('$ x$').length, 0, 'Pandoc: no space after the opening $');
     assert.equal(math('$x $').length, 0, 'Pandoc: no space before the closing $');

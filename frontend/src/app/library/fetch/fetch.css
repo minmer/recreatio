@@ -1,0 +1,33 @@
+/*
+ * 2026-12-31 — A PASSAGE IN ITS VERSIONS (`Ladder.tsx`): beside each other where there is room, below each other on a phone. Tokens only; nothing moves.
+ */
+
+.fch { display: grid; gap: var(--wk-space-3); min-width: 0; margin: var(--wk-space-3) 0; text-align: start; }
+.fch-head { margin: 0; font-size: var(--wk-text-md); font-weight: 600; }
+.fch-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--wk-space-3); align-items: start; min-width: 0; }
+.fch-one { display: grid; gap: var(--wk-space-2); min-width: 0; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.fch-one p, .fch-one h4 { margin: 0; overflow-wrap: anywhere; }
+.fch-one h4 { font-size: var(--wk-text-md); font-weight: 600; }
+.fch-quiet { color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.fch-text { display: grid; gap: var(--wk-space-1); min-width: 0; overflow-wrap: anywhere; unicode-bidi: isolate; }
+.fch-verse { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr); gap: var(--wk-space-1); }
+.fch-verse > span:first-child { color: var(--wk-muted); font-size: var(--wk-text-sm); font-variant-numeric: tabular-nums; }
+.fch-verse > span:last-child { min-width: 0; unicode-bidi: isolate; }
+.fch-verse span > span { display: block; }
+.fch-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); min-width: 0; }
+.fch-acts a { display: inline-flex; align-items: center; min-height: 2.75rem; overflow-wrap: anywhere; }
+.fch-always { display: flex; align-items: center; gap: var(--wk-space-2); min-height: 2.75rem; cursor: pointer; }
+.fch-adm-row { display: grid; gap: var(--wk-space-3); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); min-width: 0; }
+.fch-adm-row :is(h3, h4, p, ul) { margin: 0; overflow-wrap: anywhere; }
+.fch-adm-row textarea, .fch-adm-out textarea { box-sizing: border-box; width: 100%; min-height: 16rem; font-family: var(--wk-mono, ui-monospace, monospace); font-size: var(--wk-text-sm); }
+.fch-adm-uses { display: flex; flex-wrap: wrap; gap: var(--wk-space-2) var(--wk-space-4); border: 0; margin: 0; padding: 0; min-width: 0; }
+.fch-adm-uses label { display: inline-flex; align-items: center; gap: var(--wk-space-2); min-height: 2.75rem; cursor: pointer; }
+.fch-noprinted { display: none; }
+
+@media print {
+  .fch-acts, .fch-always { display: none; }
+  .fch-text[data-print="no"] { display: none; }
+  .fch-noprinted { display: block; }
+}
+.fch-adm-row .fch-acts > ul, .fch-adm-row .fch-acts > p { flex-basis: 100%; margin: 0; }
+.fch-adm-row { margin-top: var(--wk-space-3); }

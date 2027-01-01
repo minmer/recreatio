@@ -23,6 +23,8 @@ export interface SlideLookup {
   readonly openTerm?: (ref: string) => void;
   /** A passage of the Bibliotheca: where it is from, and its words where the slide writes none. */
   readonly quote?: (ref: string, place: string) => { readonly origin: string; readonly text?: string } | undefined;
+  /** Where the quoted words are from, with the way to them. Without it the line under a quotation is only read. */
+  readonly openQuote?: (ref: string, place: string) => void;
 }
 
 export interface SlideFaceProps {
@@ -106,11 +108,12 @@ export function SlideFace({ slide, language, fallback, identity, pictureUrl, loo
             {parts.map((p, i) => {
               const body = <Blocks blocks={blocks[i]!} look={look} notes={notes} prefix={prefix} />;
               if (p.kind === 'text') return <div key={i}>{body}</div>;
-              const origin = [lookup?.quote?.(p.ref, p.place)?.origin ?? t('orbisQuestions.slide.unknownSource'), p.place].filter(Boolean).join(', ');
+              /* the name of a source says its place itself, where the library knows it */
+              const source = lookup?.quote?.(p.ref, p.place)?.origin, origin = [source ?? t('orbisQuestions.slide.unknownSource'), source?.includes(p.place) === true ? '' : p.place].filter(Boolean).join(', ');
               return (
                 <figure key={i} className="orbis-slide-quote">
                   {blocks[i]!.length > 0 && <blockquote>{body}</blockquote>}
-                  <figcaption>— {origin}</figcaption>
+                  <figcaption>— {source === undefined || lookup?.openQuote === undefined ? origin : <button type="button" className="wk-link-btn" onClick={() => lookup.openQuote!(p.ref, p.place)}>{origin}</button>}</figcaption>
                 </figure>
               );
             })}

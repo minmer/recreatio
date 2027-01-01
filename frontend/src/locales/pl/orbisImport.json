@@ -2,7 +2,8 @@
   "doc": {
     "world": "Orbis: świat",
     "region": "Orbis: region z wieżami",
-    "tower": "Orbis: jedna wieża"
+    "tower": "Orbis: jedna wieża",
+    "filter": "Orbis: filtry"
   },
   "refused": "Ten dokument należy do Orbis („{format}”). Otwórz świat Orbis, dla którego powstał, i zaimportuj go tam.",
   "place": {
@@ -29,7 +30,9 @@
     "yesNo": "true albo false",
     "object": "obiekt { … }",
     "list": "lista [ … ]",
-    "language": "kod języka, np. „pl”"
+    "language": "kod języka, np. „pl”",
+    "class": "liczba całkowita od 0 do 99",
+    "year": "rok, na przykład 2023"
   },
   "elsewhere": {
     "covers": "Zapisz „covers” obok „ask”, z procentami: {\"tower/group\": 60}.",
@@ -70,7 +73,7 @@
     "handleTaken": { "says": "Półka „{name}” nazywa się tak jak warstwa tego świata.", "do": "Nadaj półce inną nazwę, inaczej „{name}:…” znaczyłoby dwie rzeczy." },
     "missingRegion": { "says": "Nie ma regionu „{name}”.", "do": "Sprawdź pisownię albo zaimportuj region razem z tym dokumentem." },
     "missingTower": { "says": "Nie ma wieży „{name}”.", "do": "Sprawdź pisownię albo zaimportuj wieżę razem z tym dokumentem." },
-    "missingGroup": { "says": "Nie ma grupy „{name}”.", "do": "Grupę tej wieży zapisuje się „group”, grupę innej wieży „tower/group”. Sprawdź obie nazwy." },
+    "missingGroup": { "says": "Nie ma grupy „{name}”.", "do": "Grupę tej wieży zapisuje się „grupa”, grupę innej „wieża/grupa”; w filtrze zawsze „wieża/grupa”. Sprawdź obie nazwy." },
     "unknownHandle": { "says": "Żadna warstwa tego świata nie nazywa się „{handle}”.", "do": "Znane tutaj: {known}. Bez nazwy przed dwukropkiem chodzi najpierw o ten świat." },
     "noShelf": { "says": "„{on}” nie wskazuje żadnej półki tego świata.", "do": "Zapisz „shelf:entry”. Półki tutaj: {known}. Nowa półka stoi w „shelves” świata." },
     "groupTwice": { "says": "Grupa „{group}” jest przy tym pytaniu wymieniona dwa razy.", "do": "Wymień ją raz." },
@@ -125,22 +128,51 @@
     "rightLongest": { "says": "Dobra możliwość jest najdłuższa ({length} znaków, następna {next}).", "do": "Skróć ją albo wydłuż którąś błędną; wiele osób wybiera po prostu najdłuższą." },
     "noMistake": { "says": "Błędna możliwość „{option}” nie mówi, co ktoś źle zrozumiał.", "do": "Dodaj dla niej wiersz w „mistakes” albo zastąp ją prawdziwym nieporozumieniem." },
     "easyGuess": { "says": "Przy tak małej liczbie możliwości ({choices}) łatwo zgadnąć, a pytanie dużo mówi (grupy: {groups}).", "do": "Daj więcej możliwości albo każ porządkować, łączyć lub liczyć." },
-    "manyTowers": { "says": "Pytanie stoi bezpośrednio w wielu wieżach (liczba: {towers}), więc da się je zadać dopiero, gdy wszystkie będą w zasięgu.", "do": "Zostaw je w jednej lub dwóch, a pozostałe wpisz do „covers”." }
+    "manyTowers": { "says": "Pytanie stoi bezpośrednio w wielu wieżach (liczba: {towers}), więc da się je zadać dopiero, gdy wszystkie będą w zasięgu.", "do": "Zostaw je w jednej lub dwóch, a pozostałe wpisz do „covers”." },
+    "missingQuestion": { "says": "Nie ma pytania „{name}”.", "do": "W filtrze pytanie zapisuje się „wieża/pytanie”. Sprawdź obie nazwy." },
+    "filterBothWays": { "says": "„{name}” jest tu nazwane i jednocześnie wyłączone albo wyjęte.", "do": "Zdecyduj się na jedno z dwojga." },
+    "filterStepTwice": { "says": "„{other}” to już {curriculum}, {subject}, klasa {class}; „{name}” byłby tym samym stopniem po raz drugi.", "do": "Połącz oba w jeden filtr albo daj jednemu inną klasę." },
+    "filterNothing": { "says": "W „{name}” nie można się niczego nauczyć: nic nie nazywa albo żadna grupa nie ma w nim własnego włączonego pytania.", "do": "Nazwij przynajmniej jedną wieżę albo grupę z pytaniem, które sprawdza tylko grupy swojej wieży." },
+    "ownTooMany": { "says": "To więcej, niż przechowuje się dla jednej osoby: najwyżej {filters} własnych filtrów i łącznie {things} nazw.", "do": "Nazwij regiony albo wieże zamiast pojedynczych grup i pytań albo pomiń to, co niepotrzebne." },
+    "ownWithoutClass": { "says": "„{name}” jest własnym filtrem, więc nie należy do żadnej podstawy ani klasy.", "do": "Nic nie trzeba robić; zaznacza się go jak dodatek." },
+    "minutes": { "says": "Wieża powinna trwać od {least} do {most} minut. Tu jest inaczej ({count}): {list}.", "do": "Podziel zbyt długą wieżę albo połącz dwie zbyt krótkie. Ocenia się całą wieżę, także gdy filtr pokazuje tylko jej część." },
+    "filterPartNeeded": { "says": "W „{name}” wieże potrzebne innym są włączone tylko częściowo ({count}): {list}.", "do": "Jeśli inne potrzebują tego, czego brakuje, nazwij brakujące grupy w tej klasie albo w niższej. Jeśli nie, wszystko jest w porządku." },
+    "filterBrings": { "says": "„{name}” potrzebuje wież, których nie nazywa; dochodzą same ({count}): {list}.", "do": "Jeśli należą do tej klasy albo do niższej, nazwij je tam. W innym razie wszystko jest w porządku." },
+    "filterWaits": { "says": "W „{name}” wieże muszą czekać, bo potrzebują czegoś z wyższej klasy ({count}): {list}.", "do": "Przenieś potrzebną wieżę do tej klasy albo niższej, czekającą wyżej, albo daj jej wejście, które się bez tego obejdzie." },
+    "filterMute": { "says": "„{name}” nazywa grupy, o które nikt nie może zapytać, bo żadne ich własne pytanie nie jest włączone ({count}): {list}.", "do": "Nazwij też inne grupy tych pytań, dodaj pytanie tylko o tę grupę albo pomiń ją." },
+    "filterQuestionWaits": { "says": "W „{name}” pytania czekają, bo potrzebują czegoś, co nie jest włączone ({count}): {list}.", "do": "Nikt przez to nie utknie. Jeśli mają być zadawane, nazwij to, czego potrzebują; w innym razie je wyłącz." },
+    "filterAskedAlone": { "says": "W „{name}” zadaje się pytania, choć potrzebują czegoś, co nie jest włączone, bo ich grupa nie ma innego ({count}): {list}.", "do": "Dodaj każdej z tych grup pytanie, które się bez tego obejdzie, albo nazwij to, co potrzebne. Inaczej ktoś zostanie zapytany o coś, czego nigdy nie poznał." },
+    "filterTwoTowers": { "says": "W „{name}” pytania sprawdzają też grupę innej wieży, która nie jest włączona ({count}): {list}. Czekają i nie włączają tamtej wieży.", "do": "Nazwij także tamtą grupę albo wyłącz pytanie." },
+    "filterNoSlide": { "says": "W „{name}” są włączone grupy, do których nie pokazuje się żaden slajd ({count}): {list}.", "do": "Wpisz grupę do „groups” któregoś slajdu albo pomiń „groups” w slajdzie dla wszystkich." },
+    "filterEmptied": { "says": "Po tej zmianie w filtrze „{name}” nie zostaje nic, czego można by się uczyć.", "do": "Nazwij w nim coś albo usuń także ten filtr." }
   },
   "act": { "new": "Nowe", "changed": "Zmienione", "deleted": "Usunięte", "renamed": "Nowa nazwa", "moved": "Przeniesione" },
   "kind": {
-    "world": "świat", "shelf": "półka", "region": "region", "tower": "wieża", "group": "grupa", "question": "pytanie", "entrance": "wejście", "bridge": "most", "slide": "slajd"
+    "world": "świat", "shelf": "półka", "region": "region", "tower": "wieża", "group": "grupa", "question": "pytanie", "entrance": "wejście", "bridge": "most", "slide": "slajd",
+    "filter": "filtr"
   },
   "field": {
     "title": "tytuł", "language": "język", "audience": "odbiorcy", "viewpoint": "punkt widzenia", "spacing": "odstępy powtórek", "part": "część", "library": "zbiór", "question": "pytanie", "order": "kolejność", "minutes": "minuty",
     "rests": "na czym się opiera", "text": "tekst", "drawing": "rysunek", "image": "obraz", "place": "miejsce w wieży", "needs": "co jest potrzebne", "groups": "grupy", "covers": "pokrycia",
-    "ask": "samo pytanie", "mistakes": "błędne odpowiedzi", "to": "dokąd prowadzi", "slides": "kolejność slajdów", "entrances": "kolejność wejść", "questions": "kolejność pytań", "bridges": "kolejność mostów"
+    "ask": "samo pytanie", "mistakes": "błędne odpowiedzi", "to": "dokąd prowadzi", "slides": "kolejność slajdów", "entrances": "kolejność wejść", "questions": "kolejność pytań", "bridges": "kolejność mostów",
+    "for": "dla kogo",
+    "curriculum": "podstawa programowa",
+    "subject": "przedmiot",
+    "class": "klasa",
+    "since": "od kiedy",
+    "theRegions": "regiony",
+    "theTowers": "wieże",
+    "theGroups": "grupy",
+    "theQuestions": "pytania",
+    "except": "co jest wyłączone"
   },
   "count": {
-    "towers": "wieże: {count}", "groups": "grupy: {count}", "questions": "pytania: {count}", "entrances": "wejścia: {count}", "slides": "slajdy: {count}", "bridges": "mosty: {count}"
+    "towers": "wieże: {count}", "groups": "grupy: {count}", "questions": "pytania: {count}", "entrances": "wejścia: {count}", "slides": "slajdy: {count}", "bridges": "mosty: {count}",
+    "regions": "regiony: {count}"
   },
   "change": {
-    "line": "{act}: {thing}{more}", "removes": "usuwa: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} („{title}”)", "within": "w: {within}", "from": "przedtem w: {from}", "was": "przedtem „{from}”", "world": "sam świat"
+    "line": "{act}: {thing}{more}", "removes": "usuwa: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} („{title}”)", "within": "w: {within}", "from": "przedtem w: {from}", "was": "przedtem „{from}”", "world": "sam świat",
+    "adds": "dochodzi: {what} ({list})"
   },
   "what": "{names} ({acts})",
   "confirmed": "Sprawdzono ze zmienioną podstawą",
@@ -158,7 +190,7 @@
     "spacing": { "title": "Odstępy powtórek", "says": "Co autor proponuje wszystkim, którzy się tu uczą. Pominięte: obowiązują odstępy aplikacji (15 minut, potem za każdym razem trzy razy dłużej). Zmiana liczy wszystkie powtórki od nowa z odpowiedzi; żadna odpowiedź nie ginie." },
     "shelf": { "title": "Półka", "says": "Nazwa Lexicon albo biblioteki, dzięki której teksty i wieże mogą wskazywać ich wpisy: „lex:inertia”." },
     "region": { "title": "Region", "says": "Część mapy z jednym pytaniem. Regiony mogą leżeć w regionach. Miejsce na mapie wybiera aplikacja." },
-    "tower": { "title": "Wieża", "says": "Jedna porcja wiedzy, około 4 do 6 minut. Jest zdobyta, gdy opanowane są wszystkie jej grupy. Wysokość i miejsce oblicza aplikacja." },
+    "tower": { "title": "Wieża", "says": "Jedna porcja wiedzy, około 5 do 10 minut. Jest zdobyta, gdy zna się wszystkie jej grupy. Wysokość i miejsce wylicza aplikacja." },
     "slide": { "title": "Slajd", "says": "Wyjaśnia jedną myśl. Slajdy wieży są dla wszystkich, slajdy wejścia tylko dla tych, którzy tamtędy wchodzą. Nazwa slajdu stoi w całej wieży tylko raz." },
     "image": { "title": "Obraz na slajdzie", "says": "Sam obraz dodaje się w aplikacji; tu stoi tylko jego opis." },
     "entrance": { "title": "Wejście", "says": "Droga do wieży. Aby zacząć, wystarczy jedno wejście, którego potrzebne wieże są opanowane. Jego slajdy pasują do tego, co na tej drodze już się wie." },
@@ -170,7 +202,14 @@
     "removeInTower": { "title": "Usuwanie w wieży", "says": "Nazwy tego, co ma zniknąć. Samo pominięcie nigdy niczego nie usuwa." },
     "removeInRegion": { "title": "Usuwanie w regionie", "says": "Nazwy tego, co ma zniknąć. Samo pominięcie nigdy niczego nie usuwa." },
     "removeInWorld": { "title": "Usuwanie w świecie", "says": "Nazwy tego, co ma zniknąć. Samo pominięcie nigdy niczego nie usuwa." },
-    "rules": { "title": "Zasady dla wszystkich trzech dokumentów", "says": "NAZWY składają się z małych liter, cyfr i „-”. Nazwy wież i regionów stoją raz w świecie, pozostałe raz w swojej wieży. Nazwy mogą się zmieniać („was”), stan nauki zostaje przy rzeczy.\nODWOŁANIA: „tower” albo „tower/group”; rzecz z innej warstwy „handle:tower/group”. Krótka nazwa oznacza najpierw ten świat, potem warstwy pod nim, od góry do dołu.\nDOKUMENTY CZĘŚCIOWE: pole albo element, którego nie wymieniono, zostaje. Lista rzeczy z nazwami dodaje i zmienia według nazw. Wymienione zajmują między sobą miejsca, które miały, w kolejności z dokumentu; jedna wymieniona rzecz zostaje tam, gdzie stoi. Nowa staje za tą, którą wymieniono przed nią, albo na końcu; aby wskazać jej miejsce, wymień najpierw sąsiada, wystarczy samo {\"name\": \"…\"}. Listy bez nazw (needs, groups, covers, mistakes, rests) są zastępowane w całości.\nDODATKI DO PODSTAWY: region albo wieża zapisane „handle:name” należą do podstawy. Tam można tylko dodawać: slides, entrances, groups, questions, bridges, rests.\nTEN SAM DOKUMENT DWA RAZY za drugim razem niczego nie zmienia.\nNIGDY NIE ZAPISUJE SIĘ tego, co oblicza aplikacja: height, position, reach.\nTEKSTY mogą być w kilku językach: {\"en\": \"…\", \"de\": \"…\"}." }
+    "rules": { "title": "Zasady dla wszystkich dokumentów", "says": "NAZWY składają się z małych liter, cyfr i „-”. Nazwy wież i regionów stoją raz w świecie, pozostałe raz w swojej wieży. Nazwy mogą się zmieniać („was”), stan nauki zostaje przy rzeczy.\nODWOŁANIA: „tower” albo „tower/group”; rzecz z innej warstwy „handle:tower/group”. Krótka nazwa oznacza najpierw ten świat, potem warstwy pod nim, od góry do dołu.\nDOKUMENTY CZĘŚCIOWE: pole albo element, którego nie wymieniono, zostaje. Lista rzeczy z nazwami dodaje i zmienia według nazw. Wymienione zajmują między sobą miejsca, które miały, w kolejności z dokumentu; jedna wymieniona rzecz zostaje tam, gdzie stoi. Nowa staje za tą, którą wymieniono przed nią, albo na końcu; aby wskazać jej miejsce, wymień najpierw sąsiada, wystarczy samo {\"name\": \"…\"}. Listy bez nazw (needs, groups, covers, mistakes, rests) są zastępowane w całości; tylko listy filtra dodają, a „remove” wyjmuje.\nDODATKI DO PODSTAWY: region albo wieża zapisane „handle:name” należą do podstawy. Tam można tylko dodawać: slides, entrances, groups, questions, bridges, rests.\nTEN SAM DOKUMENT DWA RAZY za drugim razem niczego nie zmienia.\nNIGDY NIE ZAPISUJE SIĘ tego, co oblicza aplikacja: height, position, reach.\nTEKSTY mogą być w kilku językach: {\"en\": \"…\", \"de\": \"…\"}." },
+    "filterDocument": { "title": "ORBIS — FILTRY (JSON)", "says": "Która część świata należy do klasy albo do tematu. Dzięki temu jeden świat służy wielu: każdy wybiera i widzi tylko to, co jest włączone. Dowolnie wiele filtrów w jednym dokumencie; podstawa programowa może przychodzić region po regionie, bo to, co nazwane, dochodzi." },
+    "filter": { "title": "Filtr", "says": "Tylko włącza. Pytanie jest włączone, gdy filtr je nazywa albo nazywa wszystkie grupy jego własnej wieży, które ono bezpośrednio sprawdza. Liczy się węższe słowo: pytanie przed grupą, grupa przed wieżą, wieża przed regionem. Z podstawą programową, przedmiotem i klasą jest stopniem przedmiotu szkolnego; każdy stopień zawiera wszystkie niższe. Bez nich jest dodatkiem do zaznaczenia. Filtry się sumują: kolejny nigdy nie odbiera tego, co wnosi inny. Tego, co filtr nazywa tylko częściowo, sam nie uzupełnia; jeśli tej wieży potrzebuje inny wybrany filtr, jest jedno i drugie razem." },
+    "curriculum": { "title": "Podstawa programowa", "says": "Filtry tej samej podstawy i przedmiotu tworzą jeden szereg, ułożony według klas. Sam tekst jest jej nazwą." },
+    "subject": { "title": "Przedmiot", "says": "Jego tytuł podaje się raz i dotyczy wszystkich filtrów tej podstawy i przedmiotu. Sam tekst jest jego nazwą." },
+    "except": { "title": "Co jest wyłączone", "says": "Wyjątki od tego, co filtr nazywa, w tych samych czterech listach." },
+    "removeInFilter": { "title": "Wyjmowanie z filtra", "says": "Czego filtr ma już ani nie nazywać, ani nie wyłączać. Sama rzecz zostaje w świecie." },
+    "removeInFilters": { "title": "Usuwanie filtrów", "says": "Nazwy filtrów, które mają zniknąć. Wieże, odpowiedzi i zwycięstwa zostają." }
   },
   "format": {
     "common": {
@@ -194,10 +233,10 @@
     "shelf": { "part": "„lexicon” albo „bibliotheca” (wymagane)", "library": "identyfikator Lexicon lub biblioteki; pominięty: wybiera się go w aplikacji" },
     "region": { "in": "region, w którym leży; null: bezpośrednio w świecie", "title": "krótki tytuł (przy nowym regionie wymagany)", "question": "pytanie, na które ten region odpowiada" },
     "tower": {
-      "title": "krótki tytuł (przy nowej wieży wymagany)", "minutes": "ile trwa nauka, około 4 do 6", "slides": "slajdy dla wszystkich, którzy uczą się tej wieży", "entrances": "drogi do środka, co najmniej jedna",
+      "title": "krótki tytuł (przy nowej wieży wymagany)", "minutes": "ile trwa nauka, od 5 do 10, oceniane dla całej wieży", "slides": "slajdy dla wszystkich, którzy uczą się tej wieży", "entrances": "drogi do środka, co najmniej jedna",
       "groups": "grupy pytań, co najmniej jedna", "questions": "pytania", "bridges": "mosty do innych wież", "rests": "wpisy Lexicon albo biblioteki, na których się opiera", "remove": "co ma zniknąć"
     },
-    "slide": { "text": "tekst ze zwykłymi znakami: **pogrubienie**, listy, $wzory$, [[słowo|lex:term]] dla wpisu z półki", "drawing": "rysunek jako JSON; null go usuwa", "image": "opis obrazu; null usuwa obraz" },
+    "slide": { "text": "tekst ze zwykłymi znakami: **pogrubienie**, listy, $wzory$, [[słowo|lex:term]] dla wpisu z półki", "drawing": "rysunek jako JSON; null go usuwa", "image": "opis obrazu; null usuwa obraz", "groups": "grupy, które wyjaśnia; pokazuje się wtedy tylko, gdy któraś z nich jest włączona. Pominięte: dla wszystkich" },
     "image": { "alt": "co widać, dla tych, którzy tego nie widzą" },
     "entrance": { "title": "jak nazywa się ta droga; null usuwa tytuł", "needs": "wieże, które trzeba opanować, żeby tędy wejść; [] przy ziemi", "slides": "slajdy tylko dla tej drogi" },
     "group": { "title": "co ktoś umie albo wie: „Podaje prawo” (przy nowej grupie wymagane)" },
@@ -211,12 +250,21 @@
     "rest": { "on": "„shelf:entry” (wymagane)", "place": "miejsce w nim", "role": "co daje wieży, np. „explains” albo „source”" },
     "removeInTower": { "questions": "pytania", "groups": "grupy; ich stan nauki zostaje zapisany, ale już się nie liczy", "slides": "slajdy, gdziekolwiek w wieży stoją", "entrances": "wejścia", "bridges": "mosty" },
     "removeInRegion": { "towers": "wieże tego regionu" },
-    "removeInWorld": { "regions": "regiony ze wszystkim, co w nich jest", "shelves": "półki" }
+    "removeInWorld": { "regions": "regiony ze wszystkim, co w nich jest", "shelves": "półki" },
+    "filterDocument": { "filters": "filtry", "remove": "co ma zniknąć" },
+    "filter": { "title": "co czyta uczący się, na przykład „Matematyka, klasa 7” (wymagane w nowym filtrze)", "for": "jedno zdanie: dla kogo jest (wymagane w nowym filtrze)", "curriculum": "podstawa programowa, do której należy; null robi z niego dodatek", "subject": "przedmiot", "class": "klasa, liczba całkowita", "since": "pierwszy rok kalendarzowy roku szkolnego, od którego ta klasa idzie tą podstawą", "regions": "całe regiony ze wszystkim, także z tym, co dojdzie później", "towers": "całe wieże", "groups": "pojedyncze grupy, zapis „wieża/grupa”", "questions": "pojedyncze pytania, zapis „wieża/pytanie”", "except": "co jest z tego wyłączone", "remove": "co z powrotem wyjąć z filtra" },
+    "curriculum": { "title": "co się czyta, na przykład „Podstawa programowa 2017”" },
+    "subject": { "title": "co się czyta, na przykład „Matematyka”" },
+    "except": { "regions": "całe regiony", "towers": "całe wieże", "groups": "pojedyncze grupy, „wieża/grupa”", "questions": "pojedyncze pytania, „wieża/pytanie”" },
+    "removeInFilter": { "regions": "nazwy regionów", "towers": "nazwy wież", "groups": "grupy, „wieża/grupa”", "questions": "pytania, „wieża/pytanie”" },
+    "removeInFilters": { "filters": "nazwy filtrów" }
   },
   "sample": {
     "world": "Mały świat",
     "region": "Region z dwiema wieżami",
     "tower": "Pełna wieża",
-    "addition": "Dodatki do podstawy"
-  }
+    "addition": "Dodatki do podstawy",
+    "filter": "Klasa i dodatek"
+  },
+  "info": { "filterHolds": "„{name}” obejmuje wieże: {towers}, minut: {minutes}. Według regionów, z minutami: {list}.", "filterSlides": "W „{name}” te slajdy stoją w wieżach włączonych tylko częściowo i nie nazywają grup, więc widzą je wszyscy (wieże: {count}): {list}.", "filterJoined": "Nowe w „{name}” samo z siebie, bo nazywa on region albo wieżę w całości ({count}): {list}.", "filterNone": "W żadnym filtrze ({count}, całe wieże: {towers}): {list}. To nie jest błąd; kto niczego nie wybiera, widzi to." }
 }

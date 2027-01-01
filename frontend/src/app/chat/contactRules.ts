@@ -202,4 +202,9 @@ export async function liftRules(ids: readonly string[]): Promise<void> {
 }
 
 /* Leaving the account (core/leaving.ts). */
-forgetOnLeaving(() => { era += 1; asking = null; tell(null); });
+forgetOnLeaving(() => {
+  era += 1;
+  asking = null;
+  state = null;
+  tell(null);
+});

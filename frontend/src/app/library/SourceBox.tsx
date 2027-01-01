@@ -16,17 +16,19 @@
  * (`sourceImport.ts`). Ein Dokument trägt einen Teil oder alle (`portions`).
  */
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { WorkspaceError } from '../core/session';
+import { useTrial } from '../core/trials';
 import { t as tApp, useT } from '../core/i18n';
 import { ask, toast } from '../ui/dialogs';
 import { JsonPanel, type JsonPreview } from '../ui/JsonPanel';
+import { later } from '../ui/later';
 import { Modal } from '../ui/Modal';
 import { useTexApi } from '../ui/tex/Tex';
 import { viewPath } from '../routes';
 import { libraryKindOf, type OpenLibrary } from './library';
-import { ids, kindOf, str } from './libraryKinds';
+import { ids, kindOf, str, workTitle } from './libraryKinds';
 import type { Entry, LibraryStore } from './libraryStore';
 import { workScheme } from './locations';
 import { finderOf } from './sourceFind';
@@ -34,6 +36,19 @@ import { keysNeeded, loadParts, planWorkWithText, previewPortions, WORK_WITH_TEX
 import { readManifest, readPart, SOURCE_EXAMPLES, sourceTextPrompt, textsOfWork, type TextManifest } from './sourceText';
 import { exportForChanges, partsNeeded, type StoredPart, type TextHome } from './textEdit';
 import { isObject } from '../core/jsonKit';
+import { COPY_KINDS } from './cite/copyKinds';
+import { blockAddress } from './figures/context';
+import { figuresOf, itemsOfText } from './figures/figures';
+
+/* 2026-12-31 — the pictures of a text (behind the switch): brought in here, or together with the text in one ZIP. */
+const BringPictures = later(() => import('./figures/BringPictures').then((m) => m.BringPictures));
+type Pictures = typeof import('./figures/importPictures');
+function usePictures(): Pictures | null {
+  const on = useTrial('sources');
+  const [module, setModule] = useState<Pictures | null>(null);
+  useEffect(() => { let alive = true; if (on) void import('./figures/importPictures').then((m) => { if (alive) setModule(m); }, () => undefined); return () => { alive = false; }; }, [on]);
+  return on ? module : null;
+}
 
 /** Wohin ein Text gehen kann: Bibliotheken (keine Bazy wiedzy, keine Skryptoria), in die man schreibt. */
 export interface SourceTargets {
@@ -46,7 +61,10 @@ export function SourceBox({ store, library, work, targets }: { store: LibrarySto
   const texts = useMemo(() => textsOfWork(finderOf(store), work.id), [store, store.revision, work.id]);
   const writable = (targets?.libraries ?? [library]).filter((l) => l.writes && libraryKindOf(l) === 'books');
   const [open, setOpen] = useState(false);
+  const pictures = useTrial('sources');
+  const [picturesOf, setPicturesOf] = useState<string | null>(null);
   const t = useT();
+  const trial = useTrial('sources');
   const nameOf = (libraryId: string) => (targets?.libraries ?? [library]).find((l) => l.libraryId === libraryId)?.name ?? t('library.kindList.otherLibrary');
   /* Der Speicher der Bibliothek des Textes, wenn man dort schreibt — sonst `null`. */
   const homeOf = (libraryId: string): LibraryStore | null => {
@@ -70,12 +88,32 @@ export function SourceBox({ store, library, work, targets }: { store: LibrarySto
                   <a className="wk-btn" href={viewPath('library', lib, work.id, 'tekst')}>{t('librarySource.box.read')}</a>{' '}
                   <span>{t('librarySource.box.parts', { count: manifest.parts.length })}, {t('librarySource.preview.words', { count: words })}{formulas > 0 ? `, ${t('librarySource.preview.formulas', { count: formulas })}` : ''}</span>
                   <span className="lib-row-meta"> · {t(lib !== library.libraryId ? 'librarySource.box.inLibraryApart' : 'librarySource.box.inLibrary', { name: nameOf(lib) })}</span>
+                  {pictures && homeOf(lib) !== null && <button type="button" className="wk-btn wk-btn-quiet" data-source-pictures={entry.id} onClick={() => setPicturesOf(entry.id)}>{t('sourceFigures.bring.button')}</button>}
+                  {picturesOf === entry.id && homeOf(lib) !== null && (
+                    <Modal title={t('sourceFigures.bring.title')} wide onClose={() => setPicturesOf(null)}>
+                      <BringPictures book={{ title: workTitle(work.data), isbn: str(work.data, 'isbn') }} store={homeOf(lib)!} textId={entry.id} manifest={manifest} publicArea={writable.find((l) => l.libraryId === lib)?.areaPublic === true}
+                        placeHref={(p) => viewPath('library', lib, work.id, 'tekst', blockAddress(p.part, p.index))} />
+                    </Modal>
+                  )}
                   {/* 2026-11-22 (0145) — wer hier schreibt, nimmt einen (riesigen) Text aus der Abschrift für AI; er bleibt in der Bibliothek. */}
                   {homeOf(lib) !== null && (
                     <label className="lib-row-meta src-ai" title={t('librarySource.box.aiSays')}>
                       <input type="checkbox" checked={manifest.ai !== false} data-source-ai={entry.id}
                         onChange={(e) => { const home = homeOf(lib)!; const on = e.currentTarget.checked; const { ai: _ai, ...rest } = entry.data as Record<string, unknown>; void home.save({ id: entry.id, kind: entry.kind, data: on ? rest : { ...rest, ai: false } }).catch(() => toast(t('common.failed'))); }} />
                       {' '}{t('librarySource.box.ai')}
+                    </label>
+                  )}
+                  {/* 2026-12-31 — which copy it was taken from: the footnotes say it (`cite/copy.ts`). */}
+                  {trial && homeOf(lib) !== null && (
+                    <label className="lib-row-meta src-copy">
+                      {t('cite.copyOf')}{' '}
+                      <select value={manifest.edition.copy ?? ''} data-source-copy={entry.id} onChange={(e) => {
+                        const { copy: _copy, ...rest } = isObject(entry.data.edition) ? entry.data.edition : {}, copy = e.currentTarget.value;
+                        void homeOf(lib)!.save({ id: entry.id, kind: entry.kind, data: { ...entry.data, edition: copy === '' ? rest : { ...rest, copy } } }).catch(() => toast(t('common.failed')));
+                      }}>
+                        <option value="">{t('cite.copyUnsaid')}</option>
+                        {COPY_KINDS.map((k) => <option key={k} value={k}>{t(`cite.copies.${k}`)}</option>)}
+                      </select>
                     </label>
                   )}
                 </li>
@@ -148,6 +186,7 @@ function SourceImport({ store, library, work, writable, storeFor }: {
   /* 2026-11-01 — KaTeX gleich beim Öffnen: bis jemand ein Dokument einfügt, ist es da, und die Vorschau setzt jeden Wzór. */
   const tex = useTexApi()?.checkTex;
   const t = useT();
+  const pictures = usePictures();
 
   /*
    * 2026-12-10 — KORREKTUREN AM GESPEICHERTEN TEXT (`textEdit.ts`) brauchen dessen Teile: die das Dokument nennt, werden
@@ -190,14 +229,18 @@ function SourceImport({ store, library, work, writable, storeFor }: {
     return missing.length;
   };
 
-  const preview = (doc: unknown): JsonPreview | { error: string } => {
+  const preview = (raw: unknown): JsonPreview | { error: string } => {
+    const doc = pictures === null ? raw : pictures.withPictureNames(raw).doc;
     const meta = metaOf(doc, work);
     if (meta.error !== undefined) return { error: meta.error };
     const waiting = ensure(doc);
     if (waiting > 0) return { error: t('librarySource.change.loadingParts', { count: waiting }) };
     const quotes = store.readable().filter((e) => e.kind === 'quote' && ids(e.data, 'work')[0] === work.id)
       .map((e) => ({ title: e.key ?? str(e.data, 'text').slice(0, 40), text: str(e.data, 'text'), locator: str(e.data, 'locator') }));
-    const said = previewPortions(work, manifest, doc, tex, { part: (k) => loaded.get(k), other: otherHome, quotes });
+    const said = previewPortions(work, manifest, doc, tex, {
+      part: (k) => loaded.get(k), other: otherHome, quotes,
+      ...(pictures === null ? {} : { also: (plan) => pictures.pictureLines(raw, plan, manifestEntry === undefined ? [] : itemsOfText(targetStore.all(), manifestEntry.id), target.areaPublic === true, tex) })
+    });
     if ('error' in said) return said;
     return { lines: said.lines, warnings: [...(meta.warning === undefined ? [] : [meta.warning]), ...said.warnings] };
   };
@@ -207,7 +250,9 @@ function SourceImport({ store, library, work, writable, storeFor }: {
     const meta = metaOf(doc, work);
     if (meta.error !== undefined) throw new WorkspaceError(meta.error);
     if (!(await publicOk(target))) return { lines: [t('librarySource.write.nothing')], warnings: [] };
-    return writePortions({ target: targetStore, work, doc, stage, otherText, ...(library.writes ? { workStore: store } : {}), ...(tex === undefined ? {} : { tex }) });
+    const said = await writePortions({ target: targetStore, work, doc: pictures === null ? doc : pictures.withPictureNames(doc).doc, stage, otherText, ...(library.writes ? { workStore: store } : {}), ...(tex === undefined ? {} : { tex }) });
+    const more = pictures === null ? null : await pictures.picturesAfter(targetStore, work.id, doc, target.areaPublic === true, stage);
+    return more === null ? said : { lines: [...said.lines, ...more.lines], warnings: [...said.warnings, ...more.warnings] };
   };
 
   /* 2026-12-10 — der Export ist das Dokument zum Korrigieren: mit dem Stand jedes Teils (`rev`) und des Textes (`base`). */
@@ -224,13 +269,16 @@ function SourceImport({ store, library, work, writable, storeFor }: {
 
   const remove = async () => {
     if (manifestEntry === undefined || manifest === undefined) return;
+    /* 2026-12-31 — its pictures belong to it and go along (their files too): nobody could reach them any more. */
+    const its = figuresOf(targetStore.all(), manifestEntry.id);
+    const count = itemsOfText(targetStore.all(), manifestEntry.id).filter((x) => x.file !== undefined).length;
     if (!(await ask({
       title: t('librarySource.box.removeAsk'),
-      body: t('librarySource.box.removeBody', { name: target.name, parts: t('librarySource.box.parts', { count: manifest.parts.length }) }),
+      body: `${t('librarySource.box.removeBody', { name: target.name, parts: t('librarySource.box.parts', { count: manifest.parts.length }) })}${count === 0 ? '' : ` ${t('librarySource.box.removePictures', { count })}`}`,
       confirm: t('librarySource.box.removeConfirm'),
       danger: true
     }))) return;
-    await targetStore.removeMany([...manifest.parts.map((p) => p.id), manifestEntry.id]);
+    await targetStore.removeMany([...manifest.parts.map((p) => p.id), ...its.map((e) => e.id), manifestEntry.id]);
   };
 
   return (
@@ -246,6 +294,7 @@ function SourceImport({ store, library, work, writable, storeFor }: {
         preview={preview}
         importLabel={t('librarySource.box.importText')}
         onImport={onImport}
+        {...(pictures === null ? {} : { load: { accept: '.zip,application/zip', read: pictures.openTextPack } })}
       />
       {manifest !== undefined && (
         <section className="lib-danger">
@@ -295,14 +344,20 @@ function WorkWithTextImport({ store, library, writable, storeFor }: {
   };
   const tex = useTexApi()?.checkTex;
   const t = useT();
+  const pictures = usePictures();
+  const itemsAt = (workId: string) => { const one = targetStore.ownTexts(workId)[0]; return one === undefined ? [] : itemsOfText(targetStore.all(), one.id); };
 
-  const preview = (doc: unknown): JsonPreview | { error: string } => {
-    const plan = planWorkWithText(doc, store, manifestOf, tex);
+  const preview = (raw: unknown): JsonPreview | { error: string } => {
+    const doc = pictures === null ? raw : pictures.withPictureNames(raw).doc;
+    const plan = planWorkWithText(doc, store, manifestOf, tex, pictures === null ? undefined : (changes) => {
+      const workId = typeof changes.manifest?.work === 'string' ? changes.manifest.work : '';
+      return pictures.pictureLines(raw, changes, itemsAt(workId), target.areaPublic === true, tex);
+    });
     return 'error' in plan ? plan : { lines: [...plan.lines], warnings: [...plan.warnings] };
   };
 
-  const onImport = async (doc: unknown, stage: (what: string) => void): Promise<JsonPreview> => {
-    const plan = planWorkWithText(doc, store, manifestOf, tex);
+  const onImport = async (raw: unknown, stage: (what: string) => void): Promise<JsonPreview> => {
+    const plan = planWorkWithText(pictures === null ? raw : pictures.withPictureNames(raw).doc, store, manifestOf, tex);
     if ('error' in plan) throw new WorkspaceError(plan.error);
     if (plan.doc !== undefined && !(await publicOk(target))) return { lines: [t('librarySource.write.nothing')], warnings: [] };
     /* Erst das Werk und wen es nennt (wie der Import der Bibliothek), dann sein Text. */
@@ -315,9 +370,10 @@ function WorkWithTextImport({ store, library, writable, storeFor }: {
     work ??= store.get(plan.work.id);
     if (work === undefined) throw new WorkspaceError(t('librarySource.box.workElsewhere'));
     const text = plan.doc === undefined ? { lines: [], warnings: [] } : await writePortions({ target: targetStore, work, doc: plan.doc, stage, workStore: store, ...(tex === undefined ? {} : { tex }) });
+    const more = pictures === null || plan.doc === undefined ? { lines: [], warnings: [] } : await pictures.picturesAfter(targetStore, work.id, raw, target.areaPublic === true, stage);
     const opened = work.id;
     window.setTimeout(() => { window.location.hash = viewPath('library', library.libraryId, opened); }, 1200);
-    return { lines: [...plan.lines.slice(0, 1), ...text.lines, t('librarySource.box.opening')], warnings: [...plan.library.warnings, ...text.warnings] };
+    return { lines: [...plan.lines.slice(0, 1), ...text.lines, ...more.lines, t('librarySource.box.opening')], warnings: [...plan.library.warnings, ...text.warnings, ...more.warnings] };
   };
 
   return (
@@ -333,6 +389,7 @@ function WorkWithTextImport({ store, library, writable, storeFor }: {
         preview={preview}
         importLabel={t('librarySource.box.withWorkImport')}
         onImport={onImport}
+        {...(pictures === null ? {} : { load: { accept: '.zip,application/zip', read: pictures.openTextPack } })}
       />
     </div>
   );

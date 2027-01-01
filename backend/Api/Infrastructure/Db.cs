@@ -67,6 +67,10 @@ public sealed class Db(IConfiguration configuration)
         await connection.OpenAsync(ct);
         /* 0170 — some queries are worded by whether groups can describe how one enters: known before the first of them. After the migration this is asked once. */
         if (!Schema.EntriesKnown) await Schema.EntriesAsync(connection, ct);
+        /* 0171 — likewise: which places are only for learning, and whose link is only their own. */
+        if (!Schema.PersonalLinksKnown) await Schema.PersonalLinksAsync(connection, ct);
+        /* 0172 — and whether a library can keep rights: the mark of its copy for an assistant is worded by it (AiAccess.MarkSql). */
+        if (!Schema.RightsKnown) await Schema.RightsAsync(connection, ct);
         return connection;
     }
 }

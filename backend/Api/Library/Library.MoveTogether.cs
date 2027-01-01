@@ -159,6 +159,19 @@ public static partial class Library
         await LockForMoveAsync(connection, tx, libraries, ct);
         if (await AnswerStaleAsync(ctx, connection, tx, read)) return;
 
+        /* 0172 — not to where nobody asks for rights, if more people would read it there than may. */
+        foreach (var way in ways)
+        {
+            if (await LosesGuardAsync(connection, tx, way.From, way.To, areas.Single(), "SELECT m.entry_id FROM #move m WHERE m.to_id = @to AND m.from_id = @from", ct) is not (> 0 and var loses)) continue;
+            await tx.RollbackAsync(ct);
+            await DropStagesAsync(connection, read, ct);
+            await FailLosesGuardAsync(ctx, way.To, loses);
+            return;
+        }
+
+        /* All in one group: the marks were said under the same lead. */
+        foreach (var from in ways.Select(w => w.From).Distinct()) await CarryMarksAsync(connection, tx, from, "SELECT m.entry_id FROM #move m WHERE m.from_id = @from", leads: true, ct);
+
         var now = DateTimeOffset.UtcNow;
         await MoveRowsAsync(connection, tx, moves.Count, now, ct);
         var most = MaxEntriesOf(ctx);
@@ -172,6 +185,14 @@ public static partial class Library
         var after = now.AddTicks(moves.Count + 1);
         var answer = parts.Count == 0 ? [] : await WritePartsAsync(ctx, connection, tx, who.Value.AccountId, parts, after);
         if (answer is null) return;
+        foreach (var to in ways.Select(w => w.To).Distinct())
+        {
+            if (await SettleAsync(connection, tx, to, "SELECT m.entry_id FROM #move m WHERE m.to_id = @library", moved: true, marked: false, ct) is not { Count: > 0 } unmarked) continue;
+            await tx.RollbackAsync(ct);
+            await DropStagesAsync(connection, read, ct);
+            await FailUnmarkedAsync(ctx, to, unmarked);
+            return;
+        }
 
         ServiceFault.MayBeSaved(ctx);
         await tx.CommitAsync(ct);

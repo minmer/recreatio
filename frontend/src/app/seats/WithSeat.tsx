@@ -58,7 +58,7 @@ function OpenAll({ tokens, children }: { tokens: readonly string[]; children: Re
 }
 
 function Opened({ token, children }: { token: string; children: ReactNode }) {
-  const { portal, failed, seat, challenge, reload } = useSeat(token, null);
+  const { portal, failed, seat, challenge, code, reload } = useSeat(token, null);
   const outer = useSeats();
   const outerStates = useSeatStates();
 
@@ -71,8 +71,8 @@ function Opened({ token, children }: { token: string; children: ReactNode }) {
     : seat?.seatKey === null ? 'locked'
     : 'open';
   const states = useMemo(
-    () => [...outerStates, { token, state, failed, challenge, reload }],
-    [outerStates, token, state, failed, challenge, reload]);
+    () => [...outerStates, { token, state, failed, challenge, code, reload }],
+    [outerStates, token, state, failed, challenge, code, reload]);
 
   return (
     <SeatStateContext.Provider value={states}>

@@ -15,9 +15,11 @@
 
 import { appLang, t } from '../core/i18n';
 import { blocksKeyOf, blocksOf, type Cell } from '../library/blocks';
-import { bibliography, citeSegs, newCiteState, originOf, personShort, refLabel, workBehind, type CiteState, type Seg } from '../library/libraryCite';
+import { bibliography, newCiteState, originOf, personShort, refLabel, workBehind, type CiteState, type Seg } from '../library/libraryCite';
+import { cite, cited, listed, references, yearLetters } from '../library/cite/cite';
+import { howNow, type How } from '../library/cite/how';
 import { typeLines } from './textTypes';
-import { ids, isSource, markupsOf, outline, ownTitle, refTarget, str, textTypeName, type LibEntry, type Lookup } from '../library/libraryKinds';
+import { ids, markupsOf, outline, ownTitle, refTarget, str, textTypeName, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { parseInline, parseMarkup, walkBlocks, type Block, type Inline } from '../library/libraryMarkup';
 import { type PlanPoint } from './sermon';
 import { flatPlan } from './sermons/blocks';
@@ -54,6 +56,8 @@ export interface Ctx {
   readonly look: Lookup;
   /** 2026-11-15 — Zitierweise: Fussnoten (Vorgabe) oder „(Autor Jahr, Stelle)" im Satz. */
   readonly style?: 'notes' | 'authorYear';
+  /** 2026-12-31 — the new way of citing, while it is being tried (`library/cite/how.ts`). */
+  readonly how?: How;
   readonly state: CiteState;
   readonly works: LibEntry[];
   /** 2026-10-22 — die Komentarze, in denen wir gerade stehen (gegen Kreise). */
@@ -74,13 +78,13 @@ function inlines(list: readonly Inline[], ctx: Ctx, inNote = false): string {
       case 'link': return `\\href{${hrefEscape(one.href)}}{${inlines(one.c, ctx, inNote)}}`;
       case 'cite': {
         /* 2026-10-22 — Quellen werden Fussnoten; ein eigener Eintrag steht mit seinem Namen im Text (gedruckt gibt es keinen Link). */
-        const own = one.items.filter((item) => !isSource(refTarget(ctx.look, item.key)))
+        const own = one.items.filter((item) => !cited(refTarget(ctx.look, item.key), ctx.look, ctx.how))
           .map((item) => { const e = refTarget(ctx.look, item.key)!; return `\\emph{${latexEscape(ownTitle(e, ctx.look))}}${item.locator === '' ? '' : `, ${latexEscape(item.locator)}`}`; });
-        const parts = one.items.filter((item) => isSource(refTarget(ctx.look, item.key))).map((item) => {
+        const parts = one.items.filter((item) => cited(refTarget(ctx.look, item.key), ctx.look, ctx.how)).map((item) => {
           const target = refTarget(ctx.look, item.key);
-          const work = workBehind(target, ctx.look);
+          const work = listed(target, ctx.look, ctx.how);
           if (work !== undefined) ctx.works.push(work);
-          return ctx.style === 'authorYear' ? latexEscape(authorYear(target, work, item.locator, ctx.look)) : segsLatex(citeSegs(target, item.locator, ctx.look, ctx.state));
+          return ctx.style === 'authorYear' && ctx.how === undefined ? latexEscape(authorYear(target, work, item.locator, ctx.look)) : segsLatex(cite(ctx.style ?? 'notes', target, item.locator, ctx.look, ctx.state, ctx.how));
         });
         if (ctx.style === 'authorYear') return `${own.length === 0 ? '' : t('scriptorium.sermon.seeAlso', { list: own.join('; ') })}${parts.length === 0 ? '' : ` (${parts.join('; ')})`}`;
         return `${own.length === 0 ? '' : t('scriptorium.sermon.seeAlso', { list: own.join('; ') })}${parts.length === 0 ? '' : `\\footnote{${parts.join('; ')}.}`}`;
@@ -333,7 +337,7 @@ function textBody(entry: LibEntry, ctx: Ctx, depth: 0 | 1): string {
 }
 
 export function sources(ctx: Ctx, heading: string): string {
-  const list = bibliography(ctx.works, ctx.look);
+  const list = ctx.how === undefined ? bibliography(ctx.works, ctx.look) : references(ctx.style ?? 'notes', ctx.works, ctx.look, ctx.how);
   if (list.length === 0) return '';
   return [
     heading,
@@ -346,7 +350,7 @@ export function sources(ctx: Ctx, heading: string): string {
 /** EIN TEXT als vollständiges Dokument. */
 export function textToLatex(entry: LibEntry, look: Lookup, options: { author?: string } = {}): string {
   const d = entry.data;
-  const ctx: Ctx = { look, state: newCiteState(), works: [] };
+  const how = howNow(entry, look), ctx = newLatexCtx(look, how?.style ?? 'notes', how, (first) => { textBody(entry, first, 0); });
   const project = look.get(ids(d, 'project')[0] ?? '');
   const body = textBody(entry, ctx, 0);
   /* 2026-12-23 — with a picture of its own or of its series: a cover with it (`coverLatex`). */
@@ -470,5 +474,12 @@ export function missingKeys(entry: LibEntry, look: Lookup): string[] {
 }
 
 /** 2026-11-15 — ein neuer Zustand für einen Druck (Fussnoten zählen über das ganze Dokument). */
-export const newLatexCtx = (look: Lookup, style: 'notes' | 'authorYear' = 'notes'): Ctx => ({ look, state: newCiteState(), works: [], style });
+export function newLatexCtx(look: Lookup, style: 'notes' | 'authorYear' = 'notes', how?: How, body?: (ctx: Ctx) => void): Ctx {
+  const fresh = (now?: How): Ctx => ({ look, state: newCiteState(), works: [], style, ...(now === undefined ? {} : { how: now }) });
+  if (how === undefined || style !== 'authorYear' || body === undefined) return fresh(how);
+  /* 2026-12-31 — "2007a" is known only when every work is: the text is read once before */
+  const first = fresh(how);
+  body(first);
+  return fresh({ ...how, letters: yearLetters(first.works, look) });
+}
 

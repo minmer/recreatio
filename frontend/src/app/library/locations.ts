@@ -24,6 +24,10 @@
  *   outline   Gliederung eines Buches                t. 2, cz. 1, rozdz. 3, § 4, ak. 5
  *   time      Zeit in einem Nagranie (2026-10-26)    1:23 · 1:23–1:45 · 0:45; 2:10–2:30 · 1:02:03
  * </code>
+ * 2026-12-31: a play and a poem have places of their own, below the levels of a book ("akt II, sc. 1, w. 12", "ks. I, w. 12", "zwr. 3");
+ * they are read by `pages` and `outline`. A percentage and the position of an e-book reader ("45%", "loc. 1234") are no place of a work:
+ * they stay in `rest` and are never taken for a page or a paragraph.
+ *
  * Die Zeit gehört wie die Seite einer Ausgabe dem einen Nagranie, nicht dem Utwór: eine andere
  * Aufführung desselben Stücks hat andere Zeiten (`isStructural` sagt darum nein).
  * Was keine Regel liest, bleibt als `rest` erhalten — nichts geht verloren, nur
@@ -34,7 +38,7 @@
  */
 
 import { t } from '../core/i18n';
-import { bibleBooks, bookById, formatBible, parseBible, type BibleSpan } from './bible';
+import { bibleBooks, bookById, formatBible, parseBible, type BibleSpan, type VerseMarks } from './bible';
 
 export type SchemeId = 'pages' | 'bible' | 'numbered' | 'aquinas' | 'decimal' | 'sections' | 'outline' | 'time';
 
@@ -88,6 +92,8 @@ export type Path = readonly (number | null)[];
 export interface Span {
   readonly from: Path;
   readonly to: Path;
+  /** 2026-12-31 — Scripture: what was typed beyond whole verses ("2a", "51(50)"). For writing only; comparing never looks at it. */
+  readonly marks?: VerseMarks;
 }
 
 /** Seiten dieser Ausgabe; römische (Vorspann) liegen vor 1. */
@@ -335,10 +341,10 @@ function takePages(text: string): { pages: PageSpan[]; rest: string } {
 
 /* -- Die Regeln ------------------------------------------------------------------------------ */
 
-function bibleSpans(text: string): { spans: Span[]; rest: string } {
-  const parsed = parseBible(text);
+function bibleSpans(text: string, options: PlaceOptions = {}): { spans: Span[]; rest: string } {
+  const parsed = parseBible(text, options.inText === true ? { inText: true } : {});
   if (parsed.length === 0) return { spans: [], rest: text };
-  return { spans: parsed.map(bibleToSpan), rest: '' };
+  return { spans: parsed.map((s) => ({ ...bibleToSpan(s), ...(s.marks === undefined ? {} : { marks: s.marks }) })), rest: '' };
 }
 
 /** Ein Stück der Schrift im Modell: [Buch (Ordnung des Kanons), Kapitel, Vers]. */
@@ -353,6 +359,7 @@ function bibleToSpan(span: BibleSpan): Span {
 
 /** „nr 24", „nn. 24–26", „KKK 1234", „kan. 915 § 1", „24, 26", „pkt 3". */
 function numberedSpans(text: string): { spans: Span[]; rest: string } {
+  if (OF_A_PLAY.test(text)) return { spans: [], rest: text };
   const t = text.replace(DASH, '-');
   const spans: Span[] = [];
   const sub = /§\s*(\d+)(?:\s*-\s*(\d+))?/.exec(t);
@@ -421,6 +428,7 @@ function decimalSpans(text: string): { spans: Span[]; rest: string } {
 
 /** Untersuchungen: Teil I (die §§) = 1, Teil II (römische Abschnitte) = 2 — [Teil, Nummer]. */
 function sectionsSpans(text: string): { spans: Span[]; rest: string } {
+  if (OF_A_PLAY.test(text)) return { spans: [], rest: text };
   const t = text.replace(DASH, '-').replace(/^\s*(?:PU|PI|PB|Dociekania(?:\s+filozoficzne)?|Philosophische Untersuchungen)\b\.?\s*,?/i, '');
   const second = /(?:cz\.|część|Teil|part|pt\.)\s*(?:II|2)\s*,?\s*([ivxlc]+|\d+)(?:\s*-\s*([ivxlc]+|\d+))?|(?:PPF|PPI)\s*([ivxlc]+|\d+)/i.exec(t);
   if (second !== null) {
@@ -440,8 +448,27 @@ const OUTLINE_LEVELS: readonly { readonly key: string; readonly label: string; r
   { key: 'book', label: 'ks.', words: /^(?:ks|księga|ksiega|lib|liber|book|buch)\.?$/i },
   { key: 'chapter', label: 'rozdz.', words: /^(?:rozdz|rozdział|rozdzial|r|cap|c|caput|ch|chap|chapter|kap|kapitel)\.?$/i },
   { key: 'section', label: '§', words: /^(?:§|sekcja|sect|sectio|section|art|artykuł|artykul)\.?$/i },
-  { key: 'paragraph', label: 'ak.', words: /^(?:ak|akapit|par|para|¶|abs)\.?$/i }
+  { key: 'paragraph', label: 'ak.', words: /^(?:ak|akapit|par|para|¶|abs)\.?$/i },
+  /* 2026-12-31 — plays and poems. They stand last, so that every path without them is what it was. */
+  { key: 'act', label: 'akt', words: /^(?:akt|akty|act|acts|aufzug|actus)\.?$/i },
+  { key: 'scene', label: 'sc.', words: /^(?:sc|scena|sceny|scene|scenes|szene|auftritt)\.?$/i },
+  { key: 'stanza', label: 'zwr.', words: /^(?:zwr|zwrotka|zwrotki|strofa|strofy|stanza|strophe)\.?$/i },
+  { key: 'line', label: 'w.', words: /^(?:wers|wersy|wiersz|wiersze|line|lines|zeile|zeilen)\.?$/i }
 ];
+/** The levels of a book as they were before plays and poems: a path is at least so long. */
+const BOOK_LEVELS = 6;
+const LINE = OUTLINE_LEVELS.length - 1;
+/** "w. 12", "ww. 12–20": a line only with its full stop ("w XIX wieku" is none). */
+const lineWords = (text: string): string => text.replace(/(^|[\s,;(])ww?\.\s*(?=\d)/giu, '$1wers ');
+/** Something only a play or a poem has. A document or a book in paragraphs does not read it, instead of taking the number for its own. */
+const OF_A_PLAY = /(?:^|[\s,;(])(?:(?:akt|act|aufzug|sc|scena|scene|szene|zwr|zwrotka|strofa|stanza|strophe|wers|wersy|line|lines)\.?\s+(?:\d|[ivxlc]+(?![\p{L}]))|ww?\.\s*\d)/iu;
+/** Percent, and the position in an e-book reader: they depend on the device and belong to no edition. */
+const OF_A_DEVICE = /(?:^|[\s,;(])((?:(?:ok|ca|około|circa)\.?\s*|~\s*)?\d{1,3}(?:[.,]\d+)?\s*%|(?:kindle\s+)?(?:locs?|lok|location|lokalizacja|kindle)\.?\s*\d+(?:\s*[-–—]\s*\d+)?)/giu;
+const trimLevels = (path: (number | null)[]): (number | null)[] => {
+  let n = path.length;
+  while (n > BOOK_LEVELS && path[n - 1] === null) n -= 1;
+  return path.slice(0, n);
+};
 
 /**
  * „t. 2, cz. 1, rozdz. 3" → [2, 1, null, 3, null, null]; Ebenen ohne Angabe sind `null`, auch als Bereich am Ende.
@@ -453,8 +480,8 @@ function outlineSpans(text: string): { spans: Span[]; rest: string } {
   const to: (number | null)[] = OUTLINE_LEVELS.map(() => null);
   const unread: string[] = [];
   let found = false;
-  const t = text.replace(DASH, '-').replace(/§\s*/g, '§ ');
-  const tokens = t.split(/[,;]\s*|\s+(?=(?:t|tom|vol|cz|część|ks|księga|lib|rozdz|rozdział|r|cap|c|ch|chap|§|art|ak|akapit|par|¶)\.?\s)/i);
+  const t = lineWords(text.replace(DASH, '-').replace(/§\s*/g, '§ '));
+  const tokens = t.split(/[,;]\s*|\s+(?=(?:t|tom|vol|cz|część|ks|księga|lib|rozdz|rozdział|r|cap|c|ch|chap|§|art|ak|akapit|par|¶|akt|act|aufzug|sc|scena|scene|szene|zwr|zwrotka|strofa|stanza|wers|wersy|line|lines)\.?\s)/i);
   for (const token of tokens) {
     const m = /^\s*(\S+?)\.?\s*([0-9ivxlcdm]+)(?:\s*-\s*([0-9ivxlcdm]+))?\s*$/i.exec(token);
     const level = m === null ? -1 : OUTLINE_LEVELS.findIndex((l) => l.words.test(m[1]!) || l.words.test(`${m[1]}.`));
@@ -474,10 +501,12 @@ function outlineSpans(text: string): { spans: Span[]; rest: string } {
     if (dotted !== null) {
       const bits = dotted[1]!.split('.');
       bits.forEach((b, i) => { const n = /^\d+$/.test(b) ? Number(b) : roman(b); from[3 + i] = n; to[3 + i] = n; });
-      if (from.some((x) => x !== null)) return { spans: [{ from, to }], rest: '' };
+      if (from.some((x) => x !== null)) return { spans: [{ from: trimLevels(from), to: trimLevels(to) }], rest: '' };
     }
   }
-  return found ? { spans: [{ from, to }], rest: unread.join(', ') } : { spans: [], rest: text };
+  if (!found) return { spans: [], rest: text };
+  /* "ks. I, w. 12–20" ends in the same book: a level named once holds for both ends */
+  return { spans: [{ from: trimLevels(from), to: trimLevels(to) }], rest: unread.join(', ') };
 }
 
 /* -- Zeit in einem Nagranie (2026-10-26) ------------------------------------------------------- */
@@ -517,7 +546,7 @@ function timeSpans(text: string): { spans: Span[]; rest: string } {
   return { spans, rest: unread.join(', ') };
 }
 
-const READERS: Readonly<Record<SchemeId, ((text: string) => { spans: Span[]; rest: string }) | null>> = {
+const READERS: Readonly<Record<SchemeId, ((text: string, options?: PlaceOptions) => { spans: Span[]; rest: string }) | null>> = {
   pages: null,
   bible: bibleSpans,
   numbered: numberedSpans,
@@ -533,7 +562,15 @@ const READERS: Readonly<Record<SchemeId, ((text: string) => { spans: Span[]; res
  * Regel des Werks. Bei `pages` ist eine nackte Zahl eine Seite („23" = „s. 23").
  */
 export function parsePlace(text: string, scheme: SchemeId, options: PlaceOptions = {}): Place {
-  const source = closingQuoteAsPrime(ws(text ?? ''));
+  const whole = closingQuoteAsPrime(ws(text ?? ''));
+  /* 2026-12-31 — "45%" and "loc. 1234" come out first: no rule may take them for a page or a paragraph. */
+  const device: string[] = [];
+  const source = scheme === 'time' ? whole
+    : ws(whole.replace(OF_A_DEVICE, (_all, said: string) => { device.push(said.trim()); return ' '; })).replace(/^[,;]\s*|\s*[,;]$/g, '');
+  if (device.length > 0) {
+    const place = source === '' ? { scheme, spans: [], pages: [], rest: '' } : parsePlace(source, scheme, options);
+    return { ...place, rest: [place.rest, ...device].filter((x) => x !== '').join(', ') };
+  }
   if (source === '') return { scheme, spans: [], pages: [], rest: '' };
   /*
     2026-10-25 — MEHRERE STÜCKE, durch „;" getrennt (Anfang, Mitte, Ende): „s. 45–47; 52; 58–60",
@@ -680,10 +717,13 @@ function parseOne(source: string, scheme: SchemeId, options: PlaceOptions): Plac
     }
     /* Auch ein Buch mit Seiten hat oft Kapitel: „rozdz. 3, s. 45" bleibt lesbar. */
     const outline = rest === '' ? { spans: [], rest: '' } : outlineSpans(rest);
+    /* "s. 45, w. 12": the twelfth line of that page, not of the work — it stays beside the page and is not compared. */
+    if (pages.length > 0 && outline.spans.length === 1 && deepestOf(outline.spans[0]!.from) === LINE && outline.spans[0]!.from.every((x, i) => x === null || i === LINE))
+      return { scheme, spans: [], pages, rest };
     return { scheme, spans: outline.spans, pages, rest: outline.rest };
   }
   const read = READERS[scheme]!;
-  const structural = rest === '' ? { spans: [], rest: '' } : read(rest);
+  const structural = rest === '' ? { spans: [], rest: '' } : read(rest, options);
   const spans = scheme === 'bible' && options.psalms === 'greek' ? structural.spans.map(hebrewPsalms) : structural.spans;
   return { scheme, spans, pages, rest: structural.rest };
 }
@@ -697,6 +737,8 @@ export interface PlaceOptions {
   readonly psalms?: 'hebrew' | 'greek';
   /** 2026-10-27 — die Serien der Seiten in der Reihenfolge des Buches (`readSeries`: Muster wie „#*", „i", „A#"): nur zum Ordnen. */
   readonly series?: readonly string[];
+  /** 2026-12-31 — the place stands at a block of a text (nobody asked for it): "Jud 1" can be the heading of the only chapter. */
+  readonly inText?: boolean;
 }
 
 const PSALMS_ORDER = 23;
@@ -719,6 +761,31 @@ function greekToHebrewPsalm(c: number, v: number | null): { c: number; v: number
   return { c: 147, v: v === null ? null : v + 11 };
 }
 
+/** The way back, for one verse. `null`: a whole psalm that is divided or joined there, so no single number says exactly the same. */
+export function hebrewToGreekPsalm(c: number, v: number | null): { c: number; v: number | null } | null {
+  if (c <= 8 || c >= 148) return { c, v };
+  if (![9, 10, 114, 115, 116, 147].includes(c)) return { c: c - 1, v };
+  if (v === null) return null;
+  if (c === 9) return v <= 21 ? { c: 9, v } : null;
+  if (c === 10) return { c: 9, v: v + 21 };
+  if (c === 114) return v <= 8 ? { c: 113, v } : null;
+  if (c === 115) return { c: 113, v: v + 8 };
+  if (c === 116) return v <= 9 ? { c: 114, v } : { c: 115, v: v - 9 };
+  return v <= 11 ? { c: 146, v } : { c: 147, v: v - 11 };
+}
+
+/** The same place as a Bible with the Greek counting prints it (the reading is always Hebrew). `null`: no single number there says exactly the same. */
+export function greekPlace(place: Place): Place | null {
+  const spans = place.spans.map((s): Span | null => {
+    if (s.from[0] !== PSALMS_ORDER || typeof s.from[1] !== 'number' || typeof s.to[1] !== 'number') return s;
+    const from = hebrewToGreekPsalm(s.from[1], s.from[2] ?? null), to = hebrewToGreekPsalm(s.to[1], s.to[2] ?? null);
+    if (from === null || to === null) return null;
+    const { other: _, otherTo: __, ...marks } = s.marks ?? {}, path = (p: Path, at: { c: number; v: number | null }): Path => (p.length > 2 ? [p[0]!, at.c, at.v] : [p[0]!, at.c]);
+    return { from: path(s.from, from), to: path(s.to, to), ...(Object.keys(marks).length === 0 ? {} : { marks }) };
+  });
+  return spans.includes(null) ? null : { ...place, spans: spans as Span[] };
+}
+
 function hebrewPsalms(span: Span): Span {
   if (span.from[0] !== PSALMS_ORDER) return span;
   const map = (p: Path): Path => {
@@ -726,7 +793,11 @@ function hebrewPsalms(span: Span): Span {
     const { c, v } = greekToHebrewPsalm(p[1]!, p.length > 2 ? p[2] ?? null : null);
     return p.length > 2 ? [p[0]!, c, v] : [p[0]!, c];
   };
-  return { from: map(span.from), to: map(span.to) };
+  const from = map(span.from), to = map(span.to);
+  /* "Ps 50(51),3" of a Greek numbering: the two numbers change places with the reading */
+  const { other, otherTo, ...marks } = span.marks ?? {};
+  const said = { ...marks, ...(other !== undefined && other === String(from[1]) ? { other: String(span.from[1]) } : {}), ...(otherTo !== undefined && otherTo === String(to[1]) ? { otherTo: String(span.to[1]) } : {}) };
+  return { from, to, ...(Object.keys(said).length === 0 ? {} : { marks: said }) };
 }
 
 /* -- Vergleichen ----------------------------------------------------------------------------- */
@@ -743,7 +814,7 @@ function compare(a: readonly number[], b: readonly number[]): number {
   return 0;
 }
 
-const DEPTH = 6;
+const DEPTH = 10;
 const lowOf = (p: Path): number[] => Array.from({ length: Math.max(DEPTH, p.length) }, (_, i) => p[i] ?? LOW);
 const highOf = (p: Path): number[] => Array.from({ length: Math.max(DEPTH, p.length) }, (_, i) => p[i] ?? HIGH);
 
@@ -887,31 +958,43 @@ function writeSpan(span: Span, scheme: SchemeId): string {
   }
 }
 
-/** Eine Stelle, einheitlich geschrieben: „J 21,15-17", „nr 24–26", „I-II, q. 90, a. 1, ad 2", „rozdz. 3, s. 45". */
-export function formatPlace(place: Place, original = ''): string {
+/**
+ * Eine Stelle, einheitlich geschrieben: „J 21,15-17", „nr 24–26", „I-II, q. 90, a. 1, ad 2", „rozdz. 3, s. 45".
+ * 2026-12-31 — `plain`: Scripture in whole verses, without the letters and second numbers somebody typed — for whatever compares written places.
+ */
+export function formatPlace(place: Place, original = '', plain = false): string {
   if (place.spans.length === 0 && place.pages.length === 0) return original || place.rest;
   const parts: string[] = [];
   if (place.spans.length > 0) {
-    if (place.scheme === 'bible') parts.push(formatBible(place.spans.map(spanToBible).filter((s): s is BibleSpan => s !== null)));
+    if (place.scheme === 'bible') parts.push(formatBible(place.spans.map((s) => spanToBible(s, plain)).filter((s): s is BibleSpan => s !== null)));
     else parts.push(place.spans.map((s) => writeSpan(s, place.scheme)).join('; '));
   }
   /* 2026-10-25 — was keine Regel las, vor den Seiten (hinter „s. 45" läse man ein „xi" wieder als Seite); übrige Satzzeichen („)") nicht. */
-  if (/[\p{L}\p{N}]/u.test(place.rest)) parts.push(place.rest);
+  const rest = /[\p{L}\p{N}]/u.test(place.rest) ? place.rest : '';
+  /* a line of the page, a percentage: they follow the page they belong to and read like none */
+  const after = place.pages.length > 0 && (/^(?:wers|ww?\.)\s*\d/iu.test(rest) || new RegExp(`^(?:${OF_A_DEVICE.source})$`, 'iu').test(rest));
+  if (rest !== '' && !after) parts.push(rest);
   if (place.pages.length > 0) parts.push(`s. ${place.pages.map((p) => (p.from === p.to ? pageWord(p.from) : `${pageWord(p.from)}–${pageWord(p.to)}`)).join(', ')}`);
+  if (after) parts.push(rest);
   return parts.join(', ');
 }
 
 /** Zurück in die Schreibweise der Schrift (für `formatBible`). */
-function spanToBible(span: Span): BibleSpan | null {
+function spanToBible(span: Span, plain: boolean): BibleSpan | null {
   const book = bibleBooks().find((b) => b.order === span.from[0]);
   if (book === undefined) return null;
   if (span.from.length === 1) return { book: book.id, from: { c: 1, v: null }, to: { c: 150, v: null } };
   return {
     book: book.id,
     from: { c: span.from[1] ?? 1, v: span.from[2] ?? null },
-    to: { c: span.to[1] ?? span.from[1] ?? 1, v: span.to.length > 2 ? span.to[2] ?? null : null }
+    to: { c: span.to[1] ?? span.from[1] ?? 1, v: span.to.length > 2 ? span.to[2] ?? null : null },
+    /* how a book with one chapter was written stays also in the plain form: written places are compared as they stand */
+    ...(span.marks === undefined ? {} : plain ? (span.marks.short === true ? { marks: { short: true as const } } : {}) : { marks: span.marks })
   };
 }
+
+/** Did somebody ask for a part of a verse? A text is divided into whole verses, so whole verses are shown, and it is said. */
+export const partOfVerse = (place: Place): boolean => place.spans.some((s) => s.marks?.a !== undefined || s.marks?.b !== undefined);
 
 /** Gilt die Stelle in jeder Ausgabe (Struktur) oder nur in dieser (Seiten; 2026-10-26: die Zeit eines Nagrania)? */
 export const isStructural = (place: Place): boolean => place.spans.length > 0 && place.scheme !== 'time';

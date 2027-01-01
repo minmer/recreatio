@@ -269,7 +269,8 @@
     "hint": "In a text: <a>[@{key}]</a> or <b>[@{key}, s. 12]</b> — a fixed link is saved, so changing the key breaks nothing.",
     "taken": "Another entry in this library already has this key — a letter will be added.",
     "elsewhere": "An entry in another library you can see already has this key. Writing [@{key}] in this library chooses this entry; texts save a fixed link, so nothing gets mixed up.",
-    "wrong": "Only letters, digits and the signs . _ : -"
+    "wrong": "Not saved yet: a key can hold only letters without accents, digits and the signs . _ : -",
+    "instead": "Use “{key}”"
   },
   "entryJson": {
     "importOnly": "Import from JSON",

@@ -8,11 +8,14 @@ import type { Change } from '../content/change';
 import type { ReachFile } from '../content/content';
 import type { TowerId } from '../core/types';
 import { connectingWarnings } from '../questions/connecting';
+import { mergeRegion, partsOf } from '../world/stack';
 import type { Building } from '../world/uses';
 import { Apply } from './apply';
 import { Changes, type Act, type PlanChange } from './changes';
 import { Contents } from './contents';
-import { Report, type ImportError, type ImportWarning } from './findings';
+import { reviewFilters, type Reviewed } from './filterCheck';
+import { shortList } from './filters';
+import { Report, type ImportError, type ImportInfo, type ImportWarning } from './findings';
 import type { DocKind } from './formats';
 import { recogniseAll } from './recognise';
 import { readDocument, type Doc } from './shape';
@@ -27,6 +30,8 @@ export interface Plan {
   readonly changes: readonly PlanChange[];
   readonly errors: readonly ImportError[];
   readonly warnings: readonly ImportWarning[];
+  /** Good to know, nothing to put right: what each filter holds, what belongs to none. */
+  readonly infos: readonly ImportInfo[];
   /** The documents say only what is there already: nothing would be written, not even `state`. */
   readonly empty: boolean;
   /** For `commit`. `null`: there are errors, or nothing to do. */
@@ -62,7 +67,7 @@ export async function plan(documents: readonly unknown[], state: PlanState, opti
   const unseen = options.alone === true ? new Set<string>() : null;
   const kinds = known.map((k) => ('fault' in k ? null : k.kind));
   const done = (over: Partial<Plan>): Plan => ({
-    documents: kinds, changes: [], errors: report.errors, warnings: report.warnings, empty: false, change: null, since: new Map(), above: [], unseen: [...unseen ?? []].sort(), ...over
+    documents: kinds, changes: [], errors: report.errors, warnings: report.warnings, infos: report.infos, empty: false, change: null, since: new Map(), above: [], unseen: [...unseen ?? []].sort(), ...over
   });
   const L = state.world.id;
   if (state.world.problems.some((p) => p.code === 'base-missing' && p.layer === L)) { report.error(0, '', 'baseMissing'); return done({}); }
@@ -73,16 +78,23 @@ export async function plan(documents: readonly unknown[], state: PlanState, opti
     const a = new Apply(state, docs, report, unseen);
     await a.run();
     await new Contents(a).run();
+    await a.filters.run(docs);
+    minutesOf(a);
     const above = await findUsers(a);
     const changes = new Changes(a);
     await changes.run();
     const empty = !changes.other && changes.touched.size === 0;
-    if (empty) { await aboutQuestions(a, null); return done({ empty: report.errors.length === 0, above }); }
+    if (empty) {
+      await aboutQuestions(a, null);
+      if (a.filters.said.size > 0) await reviewFilters(a, present(state), state.world, changes.touched);
+      return done({ empty: report.errors.length === 0, above });
+    }
 
     const old = state.world.problems.filter((p) => p.layer === L && p.follows !== true);
     const written = await write(a, changes.touched, changes.reordered);
     await stackErrors(a, written);
     await aboutQuestions(a, written);
+    if (written.derived.errors.length === 0) await reviewFilters(a, written, state.world, changes.touched);
     const since = await earlier(state, docs, a, report);
     if (old.some((p) => p.code === 'base-changed')) report.warn(0, '', 'baseChanged');
     const gone = old.filter((p) => p.code !== 'base-changed').length;
@@ -104,7 +116,7 @@ export async function plan(documents: readonly unknown[], state: PlanState, opti
  */
 export async function confirmBase(state: PlanState): Promise<Plan> {
   const report = new Report([]);
-  const done = (over: Partial<Plan>): Plan => ({ documents: [], changes: [], errors: report.errors, warnings: report.warnings, empty: false, change: null, since: new Map(), above: [], unseen: [], ...over });
+  const done = (over: Partial<Plan>): Plan => ({ documents: [], changes: [], errors: report.errors, warnings: report.warnings, infos: report.infos, empty: false, change: null, since: new Map(), above: [], unseen: [], ...over });
   const mine = state.world.problems.filter((p) => p.layer === state.world.id && p.follows !== true);
   if (mine.some((p) => p.code === 'base-missing')) { report.error(0, '', 'baseMissing'); return done({}); }
   if (!mine.some((p) => p.code === 'base-changed')) return done({ empty: true });
@@ -126,9 +138,26 @@ export async function confirmBase(state: PlanState): Promise<Plan> {
 function whatOf(changes: readonly PlanChange[]): string {
   const count = (act: Act): number => changes.filter((c) => c.act === act).length;
   const acts = (['new', 'changed', 'renamed', 'moved', 'deleted'] as const).filter((x) => count(x) > 0).map((x) => `${t(`orbisImport.act.${x}`)}: ${count(x)}`).join(', ');
-  const names = [...new Set(changes.filter((c) => c.kind === 'region' || c.kind === 'tower' || c.kind === 'world').map((c) => c.name).concat(changes.map((c) => c.within).filter((w) => w !== '')))];
+  const names = [...new Set(changes.filter((c) => c.kind === 'region' || c.kind === 'tower' || c.kind === 'filter' || c.kind === 'world').map((c) => c.name).concat(changes.map((c) => c.within).filter((w) => w !== '')))];
   return t('orbisImport.what', { names: names.slice(0, 3).join(', ') + (names.length > 3 ? ' …' : ''), acts });
 }
+
+/** How long a tower should take (order for filters, rule 14), judged for the whole tower, whatever a filter shows of it. */
+export const TOWER_MINUTES = { least: 5, most: 10 };
+function minutesOf({ docs, report }: Apply): void {
+  for (const { doc, d } of docs) {
+    const towers = d.kind === 'region' ? d.towers ?? [] : d.kind === 'tower' && d.tower !== undefined ? [d.tower] : [];
+    const out = towers.filter((t) => t.minutes !== undefined && t.minutes > 0 && (t.minutes < TOWER_MINUTES.least || t.minutes > TOWER_MINUTES.most));
+    if (out.length > 0) report.warn(doc, out.length === 1 ? `${out[0]!.at}.minutes` : d.kind === 'region' ? 'towers' : 'tower', 'minutes', { ...TOWER_MINUTES, count: out.length, list: shortList(out.map((t) => `${t.name} (${t.minutes})`)) });
+  }
+}
+
+/** The world as it stands, for looking its filters through. */
+export const present = (state: PlanState): Reviewed => ({
+  world: state.world,
+  open: async (region) => mergeRegion(state.world, region, await Promise.all(partsOf(state.world, region).map(async ({ layer, entry }) => ({ layer, packs: await Promise.all(entry.packs.map((ref) => state.file(layer, ref, 'pack'))) })))),
+  uses: function* (region) { for (const { entry } of partsOf(state.world, region)) yield* entry.uses; }
+});
 
 async function aboutQuestions(a: Apply, written: Written | null): Promise<void> {
   const { model, places, report, world } = a;
@@ -160,10 +189,11 @@ async function earlier(state: PlanState, docs: readonly { readonly doc: number; 
     if (!by.has(d.state)) by.set(d.state, changedSince(state, d.state));
     const since = await by.get(d.state)!;
     out.set(doc, since);
-    const list = [...since.regions.values(), ...since.towers.values()];
+    const list = [...since.regions.values(), ...since.towers.values(), ...since.filters.values()];
     if (since.complete && list.length === 0 && !since.world) continue;
     report.warn(doc, 'state', since.complete ? 'changedSince' : 'changedSincePartly', { state: d.state, now, count: list.length, list: list.slice(0, 20).join(', ') + (list.length > 20 ? ' …' : '') || '—' });
     for (const [id, said] of a.towers) if (said.doc === doc && since.towers.has(id as TowerId)) report.warn(doc, said.d.at, 'changedHere', { name: said.d.name });
+    for (const [id, said] of a.filters.said) if (said.doc === doc && since.filters.has(id)) report.warn(doc, said.d.at, 'changedHere', { name: said.d.name });
   }
   return out;
 }

@@ -286,4 +286,83 @@ internal static class Schema
         await using var connection = await db.OpenAsync(ct);
         return await EntriesAsync(connection, ct);
     }
+
+    private static volatile bool personalLinks;
+
+    /// <summary>
+    /// 0171 — does a personal link belong to the person, and can a class place be only for learning? All of it or nothing. A no is not kept: until
+    /// the migration has run every link and every place is as it was, and it works right after it.
+    /// </summary>
+    internal static async Task<bool> PersonalLinksAsync(SqlConnection connection, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        if (personalLinks) return true;
+        await using var cmd = new SqlCommand("""
+            SELECT CASE WHEN COL_LENGTH(N'app.access', N'link_own_at') IS NOT NULL
+                         AND COL_LENGTH(N'app.access', N'handed_token_sha256') IS NOT NULL
+                         AND COL_LENGTH(N'app.access', N'handed_key_sealed') IS NOT NULL
+                         AND COL_LENGTH(N'app.access', N'handed_at') IS NOT NULL
+                         AND COL_LENGTH(N'app.access', N'link_mark') IS NOT NULL
+                         AND COL_LENGTH(N'app.access', N'handed_asks') IS NOT NULL
+                         AND COL_LENGTH(N'app.access', N'claimed_at') IS NOT NULL
+                         AND COL_LENGTH(N'app.access_holder', N'link_sealed') IS NOT NULL
+                         AND COL_LENGTH(N'app.access_holder', N'name_sealed') IS NOT NULL
+                         AND COL_LENGTH(N'app.access_holder', N'away_key_sealed') IS NOT NULL
+                         AND COL_LENGTH(N'app.access_holder', N'back_until') IS NOT NULL
+                         AND OBJECT_ID(N'app.access_link_note', N'U') IS NOT NULL
+                         AND COL_LENGTH(N'app.invitation', N'learn_only') IS NOT NULL
+                         AND COL_LENGTH(N'app.access', N'learn_only') IS NOT NULL
+                        THEN 1 ELSE 0 END;
+            """, connection, tx);
+        if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) personalLinks = true;
+        return personalLinks;
+    }
+
+    /// <summary>What <see cref="PersonalLinksAsync"/> said last, for the words of a query (<c>Audience.Whole</c>). <c>Db.OpenAsync</c> has asked by then.</summary>
+    internal static bool PersonalLinksKnown => personalLinks;
+
+    /// <summary>For the checks: ask the catalogue again.</summary>
+    internal static void ForgetPersonalLinks() => personalLinks = false;
+
+    private static volatile bool rights;
+
+    /// <summary>
+    /// 0172, block "rights" — can a library say how far its texts and files go (Library/Library.Rights.cs)? A no is not kept: until the migration has
+    /// run no library keeps rights, and right after it one may.
+    /// </summary>
+    internal static async Task<bool> RightsAsync(SqlConnection connection, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        if (rights) return true;
+        await using var cmd = new SqlCommand("""
+            SELECT CASE WHEN OBJECT_ID(N'app.library_guard', N'U') IS NOT NULL AND OBJECT_ID(N'app.library_reach', N'U') IS NOT NULL THEN 1 ELSE 0 END;
+            """, connection, tx);
+        if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) rights = true;
+        return rights;
+    }
+
+    internal static async Task<bool> RightsAsync(Db db, CancellationToken ct)
+    {
+        if (rights) return true;
+        await using var connection = await db.OpenAsync(ct);
+        return await RightsAsync(connection, ct);
+    }
+
+    /// <summary>What <see cref="RightsAsync(SqlConnection, CancellationToken, SqlTransaction?)"/> said last, for the words of a query (<c>AiAccess</c>).</summary>
+    internal static bool RightsKnown => rights;
+
+    /// <summary>For the checks: ask the catalogue again.</summary>
+    internal static void ForgetRights() => rights = false;
+
+    private static bool fetchSources;
+
+    /// <summary>0172, block "fetching" — are there templates for websites (Library/FetchSources.cs)? A no is not kept.</summary>
+    internal static async Task<bool> FetchSourcesAsync(SqlConnection connection, CancellationToken ct)
+    {
+        if (fetchSources) return true;
+        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'app.fetch_source', N'U') IS NOT NULL THEN 1 ELSE 0 END;", connection);
+        if ((int)(await cmd.ExecuteScalarAsync(ct))! == 1) fetchSources = true;
+        return fetchSources;
+    }
+
+    /// <summary>For the checks: ask the catalogue again.</summary>
+    internal static void ForgetFetchSources() => fetchSources = false;
 }

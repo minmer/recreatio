@@ -30,7 +30,8 @@ import { heldProofs } from '../links/linkAccess';
 import { heldLinks } from '../links/linkKeep';
 import { libraryWhere, loadEntries, loadLibraries, loadOpen, loadPublicKeyAt, loadSeatEntries, loadSeatLibrary, type LibraryRow, type OpenRead } from './library';
 import { seatsToTry, unlockSeat } from '../seats/seatUnlock';
-import { fieldRefs, type LibEntry } from './libraryKinds';
+import { citedSource, followCited } from './citedRead';
+import { fieldRefs, FIGURES_KIND, type LibEntry } from './libraryKinds';
 import { refsOf } from './refIndex';
 import { accountStore, libraryCacheOn, readOnlyStore, type Entry, type LibraryStore } from './libraryStore';
 import { visitorData } from './visitorSees';
@@ -69,6 +70,8 @@ export const pageKey = (areaId: string, epoch: number): Promise<Uint8Array | und
 const opened = new Map<string, Promise<LibraryStore | null>>();
 const ready = new Map<string, LibraryStore>();
 const pagePeers = (): LibraryStore[] => [...ready.values()];
+/** What was opened here without opening the library itself: for a word on a slide, for a page. */
+export const pageStores = (): LibraryStore[] => pagePeers();
 /** Die auf dem öffentlichen Weg gelesenen (jeder liest sie). */
 const openWay = new Set<string>();
 
@@ -118,7 +121,7 @@ async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore
   const mine = store !== null;
 
   /* Der öffentliche Weg: die erste Antwort dient gleich als erster Abgleich. */
-  let unreached: Unreachable | null = null;
+  let unreached: Unreachable | null = null, cited = false;
   const first = mine ? null : await loadOpen(libraryId, null).catch((e: unknown) => { if (e instanceof Unreachable) unreached = e; return null; });
   if (mine) {
     /* schon da */
@@ -146,7 +149,10 @@ async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore
       */
       const seat = await seatRowOf(libraryId);
       if (seat === null) { if (unreached !== null) throw unreached; return null; }
-      store = readOnlyStore(seat.row, (since, ids, kinds) => loadSeatEntries(seat.token, libraryId, since, ids, kinds), keysOf);
+      cited = seat.cited;
+      store = readOnlyStore(seat.row, cited
+        ? citedSource((ids) => loadSeatEntries(seat.token, libraryId, null, ids), () => [...ready.values()].flatMap((one) => one.all()))
+        : (since, ids, kinds) => loadSeatEntries(seat.token, libraryId, since, ids, kinds), keysOf);
     }
   }
 
@@ -157,6 +163,7 @@ async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore
   try {
     if (plan !== undefined && !open) await plan.apply(store);
     await store.ready();
+    if (cited) await followCited(store);
   } catch (e) {
     ready.delete(readyKey);
     if (e instanceof Unreachable) throw e;
@@ -180,11 +187,11 @@ async function memberRow(libraryId: string): Promise<LibraryRow | undefined> {
 }
 
 /** 2026-11-24 — die Zeile einer Bibliothek über einen behaltenen Platz (der dieser Seite zuerst) — `null`: keiner liest sie. */
-async function seatRowOf(libraryId: string): Promise<{ token: string; row: LibraryRow } | null> {
+async function seatRowOf(libraryId: string): Promise<{ token: string; row: LibraryRow; cited: boolean } | null> {
   for (const token of seatsToTry().slice(0, 6)) {
     if (!(await unlockSeat(token))) continue;
     const row = await loadSeatLibrary(token, libraryId).catch(() => null);
-    if (row !== null) return { token, row };
+    if (row !== null) return { token, row, cited: row.cited === true };
   }
   return null;
 }
@@ -202,6 +209,8 @@ export async function peekLibrary(libraryId: string, kinds: readonly string[], s
   else {
     const row = await memberRow(libraryId);
     const seat = row === undefined ? await seatRowOf(libraryId) : null;
+    /* A source only for what is cited: it has nothing to say about itself. */
+    if (seat?.cited === true) return null;
     if (row !== undefined) store = readOnlyStore(row, (since, ids, only) => loadEntries(libraryId, since, ids, only), keysOf, 'aside');
     else if (seat !== null) store = readOnlyStore(seat.row, (since, ids, only) => loadSeatEntries(seat.token, libraryId, since, ids, only), keysOf, 'aside');
     else return null;
@@ -217,7 +226,7 @@ async function reach(store: LibraryStore): Promise<void> {
   const missing = new Set<string>();
   for (const entry of store.all()) {
     /* 2026-10-24 — das Verzeichnis eines Textes zeigt auf sein Werk und seine Teile — nichts, was die Seite dazuholen müsste. */
-    if (TEXT_KINDS.has(entry.kind)) continue;
+    if (TEXT_KINDS.has(entry.kind) || entry.kind === FIGURES_KIND) continue;
     /* 2026-10-22 (Schritt 11) — auch was der Zapis nennt (ein Słowo, ein Widok einer Baza): `refsOf` liest Felder, Zapis, Plan und die Zellen von Bausteinen. */
     for (const ref of [...fieldRefs(entry), ...refsOf(entry, () => undefined).map((r) => r.target)]) {
       if (!asked.has(ref) && store.get(ref) === undefined) missing.add(ref);

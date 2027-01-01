@@ -1,0 +1,101 @@
+{
+ "about": "The hash of a wording (rev: exactly these letters; key: the same words). textVersion in library/liturgy/text.ts, revision.ts in library/versions. A second implementation must give the same.",
+ "vectors": [
+  {
+   "text": "",
+   "rev": "v811c9dc5-60c887d6",
+   "key": ""
+  },
+  {
+   "text": "a",
+   "rev": "ve40c292c06004aa7",
+   "key": "ke40c292c06004aa7"
+  },
+  {
+   "text": "Amen",
+   "rev": "vbab39e24f0bda265",
+   "key": "k3a875204ff3196cb"
+  },
+  {
+   "text": "Amen.",
+   "rev": "vf2c1c9bedf510606",
+   "key": "k3a875204ff3196cb"
+  },
+  {
+   "text": "Droga jest długa",
+   "rev": "vc83561d325b75cc1",
+   "key": "ka9332ff3ce9d4fcf"
+  },
+  {
+   "text": "Droga jest długa.",
+   "rev": "v29094147ab6cc8c0",
+   "key": "ka9332ff3ce9d4fcf"
+  },
+  {
+   "text": "droga, jest\ndługa",
+   "rev": "va2856e4dd77c7315",
+   "key": "ka9332ff3ce9d4fcf"
+  },
+  {
+   "text": "zażółć gęślą jaźń",
+   "rev": "v096095cf30a9c9c2",
+   "key": "k096095cf30a9c9c2"
+  },
+  {
+   "text": "zażółć",
+   "rev": "v3b59c0fa6380a3cd",
+   "key": "k3b59c0fa6380a3cd"
+  },
+  {
+   "text": "Ave María",
+   "rev": "vefaa6fe780889cd3",
+   "key": "kf42c32a72af34b10"
+  },
+  {
+   "text": "ΛΟΓΟΣ λόγος",
+   "rev": "ve666479f66fd6826",
+   "key": "k3e06b394d52e4dc0"
+  },
+  {
+   "text": "בְּרֵאשִׁית",
+   "rev": "v1083e814ae603aa0",
+   "key": "k1083e814ae603aa0"
+  },
+  {
+   "text": "„Bądź” – rzekł.",
+   "rev": "vcbea05489f32a076",
+   "key": "k6ff16b4833400ffc"
+  },
+  {
+   "text": "1. Pierwsza linia\n2. Druga",
+   "rev": "v301f982b2276b7ae",
+   "key": "k4b46df6d9f3c6010"
+  },
+  {
+   "text": "𝒜 𐌰𐌱",
+   "rev": "v48ce22dfe397b016",
+   "key": "k48ce22dfe397b016"
+  },
+  {
+   "text": "biało-czerwony Jezus'a Jezus’a",
+   "rev": "vf46fe9bc229fe03c",
+   "key": "k7631245ed7def5cc"
+  }
+ ],
+ "sameWords": [
+  [
+   "Droga jest długa",
+   "Droga, jest długa.",
+   "„droga jest\nDŁUGA!”",
+   "dro­ga jest długa"
+  ],
+  [
+   "Jezus’a",
+   "jezus'a"
+  ],
+  [
+   "zażółć",
+   "zażółć"
+  ]
+ ]
+}

@@ -48,8 +48,8 @@ export interface Trial { readonly errors: readonly ImportError[]; readonly warni
 /** What the import would say to the draft. Writes nothing and asks nobody. */
 export async function trial(draft: Draft): Promise<Trial> {
   const planned = await planBeside({ ...draft, library: 'new', worldId: 'world' });
-  /* The pictures come along by themselves. */
-  return { errors: planned.errors, warnings: planned.warnings.filter((w) => w.code !== 'pictureMissing') };
+  /* The pictures come along by themselves; and the towers of an earlier world were measured by its rule (4 to 6 minutes), not by ours. */
+  return { errors: planned.errors, warnings: planned.warnings.filter((w) => w.code !== 'pictureMissing' && w.code !== 'minutes') };
 }
 
 /* -- Interrupted attempts ----------------------------------------------------------------------------------------------- */

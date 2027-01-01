@@ -2,7 +2,8 @@
   "doc": {
     "world": "Orbis: the world",
     "region": "Orbis: a region with its towers",
-    "tower": "Orbis: one tower"
+    "tower": "Orbis: one tower",
+    "filter": "Orbis: filters"
   },
   "refused": "This document belongs to Orbis (“{format}”). Open the Orbis world it is meant for and import it there.",
   "place": {
@@ -29,7 +30,9 @@
     "yesNo": "true or false",
     "object": "an object { … }",
     "list": "a list [ … ]",
-    "language": "a language code like “en”"
+    "language": "a language code like “en”",
+    "class": "a whole number from 0 to 99",
+    "year": "a year like 2023"
   },
   "elsewhere": {
     "covers": "Write “covers” beside “ask”, with percent: {\"tower/group\": 60}.",
@@ -70,7 +73,7 @@
     "handleTaken": { "says": "The shelf “{name}” has the name of a layer of this world.", "do": "Give the shelf another name, otherwise “{name}:…” would mean two things." },
     "missingRegion": { "says": "There is no region “{name}”.", "do": "Check how it is written, or import the region together with this document." },
     "missingTower": { "says": "There is no tower “{name}”.", "do": "Check how it is written, or import the tower together with this document." },
-    "missingGroup": { "says": "There is no group “{name}”.", "do": "A group of this tower is written “group”, one of another tower “tower/group”. Check both names." },
+    "missingGroup": { "says": "There is no group “{name}”.", "do": "A group of this tower is written “group”, one of another tower “tower/group”; in a filter always “tower/group”. Check both names." },
     "unknownHandle": { "says": "No layer of this world is called “{handle}”.", "do": "Known here: {known}. Without a name before the colon this world is meant first." },
     "noShelf": { "says": "“{on}” names no shelf of this world.", "do": "Write “shelf:entry”. Shelves here: {known}. A new shelf stands in “shelves” of the world." },
     "groupTwice": { "says": "The group “{group}” is named twice for this question.", "do": "Name it once." },
@@ -125,22 +128,51 @@
     "rightLongest": { "says": "The right option is the longest ({length} characters, the next {next}).", "do": "Shorten it or make a wrong one longer; many people choose the longest." },
     "noMistake": { "says": "The wrong option “{option}” says nothing about what somebody misunderstood.", "do": "Give it a row in “mistakes”, or replace it by a real misconception." },
     "easyGuess": { "says": "With {choices} options this is easily guessed, although it tells about {groups} groups.", "do": "Offer more options, or let people order, match or calculate." },
-    "manyTowers": { "says": "The question stands directly in {towers} towers, so it can be asked only when all of them are known.", "do": "Keep it in one or two and put the others into “covers”." }
+    "manyTowers": { "says": "The question stands directly in {towers} towers, so it can be asked only when all of them are known.", "do": "Keep it in one or two and put the others into “covers”." },
+    "missingQuestion": { "says": "There is no question “{name}”.", "do": "In a filter a question is written “tower/question”. Check both names." },
+    "filterBothWays": { "says": "“{name}” is named here and at the same time left out or taken out.", "do": "Decide for one of the two." },
+    "filterStepTwice": { "says": "“{other}” is already {curriculum}, {subject}, class {class}; “{name}” would be the same step a second time.", "do": "Put both into one filter, or give one of them another class." },
+    "filterNothing": { "says": "In “{name}” nothing can be learned: it names nothing, or no group in it has a question of its own that is on.", "do": "Name at least one tower, or a group with a question that asks only groups of its own tower." },
+    "ownTooMany": { "says": "That is more than can be kept for one person: at most {filters} filters of one's own, with {things} names in all of them.", "do": "Name regions or towers instead of single groups and questions, or leave out what is not needed." },
+    "ownWithoutClass": { "says": "“{name}” is a filter of one's own, so it belongs to no curriculum and no class.", "do": "Nothing to do; it can be ticked like an extra." },
+    "minutes": { "says": "A tower should take {least} to {most} minutes. Not so here ({count}): {list}.", "do": "Divide a tower that is too long, or join two that are too short. Judge the whole tower, also if a filter shows only a part of it." },
+    "filterPartNeeded": { "says": "In “{name}” towers that others need are on only in part ({count}): {list}.", "do": "If the others need what is missing, name the missing groups in this class or in a lower one. If they do not need it, all is well." },
+    "filterBrings": { "says": "“{name}” needs towers it does not name; they come along by themselves ({count}): {list}.", "do": "If they belong to this class or a lower one, name them there. Otherwise all is well." },
+    "filterWaits": { "says": "In “{name}” towers have to wait, because they need something of a higher class ({count}): {list}.", "do": "Move the needed tower into this class or a lower one, move the waiting one up, or give it an entrance that does without." },
+    "filterMute": { "says": "“{name}” names groups that nobody can be asked about, because no question of their own is on ({count}): {list}.", "do": "Name also the other groups those questions ask, add a question that asks only this group, or leave the group out." },
+    "filterQuestionWaits": { "says": "In “{name}” questions wait, because they need something that is not on ({count}): {list}.", "do": "Nobody gets stuck by this. If they are to be asked, name what they need; otherwise leave them out." },
+    "filterAskedAlone": { "says": "In “{name}” questions are asked although they need something that is not on, because their group has no other question ({count}): {list}.", "do": "Add a question to each of these groups that does without, or name what is needed. Otherwise somebody is asked for what they never met." },
+    "filterTwoTowers": { "says": "In “{name}” questions also ask a group of another tower that is not on ({count}): {list}. They wait, and they do not bring that tower in.", "do": "Name the other group too, or leave the question out." },
+    "filterNoSlide": { "says": "In “{name}” groups are on without any slide that is shown ({count}): {list}.", "do": "Name the group in “groups” of a slide, or leave “groups” out of a slide that is for everybody." },
+    "filterEmptied": { "says": "With this change nothing is left in the filter “{name}” that could be learned.", "do": "Name something in it, or remove the filter too." }
   },
   "act": { "new": "New", "changed": "Changed", "deleted": "Deleted", "renamed": "Renamed", "moved": "Moved" },
   "kind": {
-    "world": "world", "shelf": "shelf", "region": "region", "tower": "tower", "group": "group", "question": "question", "entrance": "entrance", "bridge": "bridge", "slide": "slide"
+    "world": "world", "shelf": "shelf", "region": "region", "tower": "tower", "group": "group", "question": "question", "entrance": "entrance", "bridge": "bridge", "slide": "slide",
+    "filter": "filter"
   },
   "field": {
     "title": "title", "language": "language", "audience": "audience", "viewpoint": "viewpoint", "spacing": "repetition intervals", "part": "part", "library": "library", "question": "question", "order": "order", "minutes": "minutes",
     "rests": "what it rests on", "text": "text", "drawing": "drawing", "image": "picture", "place": "place in the tower", "needs": "what is needed", "groups": "groups", "covers": "covers",
-    "ask": "the question itself", "mistakes": "wrong answers", "to": "where it leads", "slides": "order of the slides", "entrances": "order of the entrances", "questions": "order of the questions", "bridges": "order of the bridges"
+    "ask": "the question itself", "mistakes": "wrong answers", "to": "where it leads", "slides": "order of the slides", "entrances": "order of the entrances", "questions": "order of the questions", "bridges": "order of the bridges",
+    "for": "for whom",
+    "curriculum": "curriculum",
+    "subject": "subject",
+    "class": "class",
+    "since": "since when",
+    "theRegions": "regions",
+    "theTowers": "towers",
+    "theGroups": "groups",
+    "theQuestions": "questions",
+    "except": "what is left out"
   },
   "count": {
-    "towers": "towers: {count}", "groups": "groups: {count}", "questions": "questions: {count}", "entrances": "entrances: {count}", "slides": "slides: {count}", "bridges": "bridges: {count}"
+    "towers": "towers: {count}", "groups": "groups: {count}", "questions": "questions: {count}", "entrances": "entrances: {count}", "slides": "slides: {count}", "bridges": "bridges: {count}",
+    "regions": "regions: {count}"
   },
   "change": {
-    "line": "{act}: {thing}{more}", "removes": "removes: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} (“{title}”)", "within": "in {within}", "from": "before in {from}", "was": "before “{from}”", "world": "the world itself"
+    "line": "{act}: {thing}{more}", "removes": "removes: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} (“{title}”)", "within": "in {within}", "from": "before in {from}", "was": "before “{from}”", "world": "the world itself",
+    "adds": "adds: {what} ({list})"
   },
   "what": "{names} ({acts})",
   "confirmed": "Checked against the changed base",
@@ -158,7 +190,7 @@
     "spacing": { "title": "The repetition intervals", "says": "What the author suggests to everybody who learns here. Left out, those of the app hold (15 minutes, then three times longer each time). A change computes all repetitions anew from the answers; no answer is lost." },
     "shelf": { "title": "A shelf", "says": "A name for a Lexicon or a library, so that texts and towers can point to its entries: “lex:inertia”." },
     "region": { "title": "A region", "says": "A part of the map with one question. Regions may lie in regions. Where it lies on the map is chosen by the app." },
-    "tower": { "title": "A tower", "says": "One piece of knowledge, about 4 to 6 minutes. It is conquered when all its groups are known. Its height and place are computed by the app." },
+    "tower": { "title": "A tower", "says": "One piece of knowledge, about 5 to 10 minutes. It is conquered when all its groups are known. Its height and place are computed by the app." },
     "slide": { "title": "A slide", "says": "It explains one thought. Slides of the tower are for everybody, those of an entrance only for whoever comes in there. A slide’s name stands once in the whole tower." },
     "image": { "title": "The picture of a slide", "says": "The picture itself is added in the app; here stands only its description." },
     "entrance": { "title": "An entrance", "says": "One way into the tower. One entrance whose needed towers are known is enough to begin. The slides fit what somebody coming this way already knows." },
@@ -170,7 +202,14 @@
     "removeInTower": { "title": "Removing in a tower", "says": "Names of what is to go. Nothing is ever removed by leaving it out." },
     "removeInRegion": { "title": "Removing in a region", "says": "Names of what is to go. Nothing is ever removed by leaving it out." },
     "removeInWorld": { "title": "Removing in the world", "says": "Names of what is to go. Nothing is ever removed by leaving it out." },
-    "rules": { "title": "Rules for all three documents", "says": "NAMES are lower-case letters, digits and “-”. The names of towers and of regions stand once in the world, the others once in their tower. Names may change (“was”), learning states stay with the thing.\nREFERENCES: “tower” or “tower/group”; a thing of another layer “handle:tower/group”. A short name means this world first, then the layers beneath it from the top down.\nPARTIAL DOCUMENTS: a field or an item that is not named stays. A list of named things adds and changes by name. Those named take the places they had among each other, in the order of the document; one named alone stays where it is. A new one stands behind the one named before it, or at the end; to place it, name its neighbour first, a bare {\"name\": \"…\"} is enough. Lists without names (needs, groups, covers, mistakes, rests) are replaced as a whole.\nADDITIONS TO A BASE: a region or tower written “handle:name” belongs to the base. There you can only add: slides, entrances, groups, questions, bridges, rests.\nTHE SAME DOCUMENT TWICE changes nothing the second time.\nNEVER WRITTEN, because the app computes it: height, position, reach.\nTEXTS may stand in several languages: {\"en\": \"…\", \"de\": \"…\"}." }
+    "rules": { "title": "Rules for all documents", "says": "NAMES are lower-case letters, digits and “-”. The names of towers and of regions stand once in the world, the others once in their tower. Names may change (“was”), learning states stay with the thing.\nREFERENCES: “tower” or “tower/group”; a thing of another layer “handle:tower/group”. A short name means this world first, then the layers beneath it from the top down.\nPARTIAL DOCUMENTS: a field or an item that is not named stays. A list of named things adds and changes by name. Those named take the places they had among each other, in the order of the document; one named alone stays where it is. A new one stands behind the one named before it, or at the end; to place it, name its neighbour first, a bare {\"name\": \"…\"} is enough. Lists without names (needs, groups, covers, mistakes, rests) are replaced as a whole; only the lists of a filter add, and “remove” takes away.\nADDITIONS TO A BASE: a region or tower written “handle:name” belongs to the base. There you can only add: slides, entrances, groups, questions, bridges, rests.\nTHE SAME DOCUMENT TWICE changes nothing the second time.\nNEVER WRITTEN, because the app computes it: height, position, reach.\nTEXTS may stand in several languages: {\"en\": \"…\", \"de\": \"…\"}." },
+    "filterDocument": { "title": "ORBIS — FILTERS (JSON)", "says": "Which part of a world belongs to a class or to a topic. One world then serves many: each learner chooses, and sees only what is on. Any number of filters in one document; a curriculum may come region by region, because what you name is added." },
+    "filter": { "title": "A filter", "says": "It only switches things on. A question is on if a filter names it, or names all the groups of its own tower that it asks directly. The narrower word counts: a question before its group, a group before its tower, a tower before its region. With curriculum, subject and class it is a step of a school subject; each step holds all lower ones. Without them it is an extra that can be ticked. Filters add up: adding one never takes away what another one brings. What a filter names only in part it does not complete by itself; if another chosen filter needs that tower, both together are there." },
+    "curriculum": { "title": "The curriculum", "says": "Filters of the same curriculum and subject form one line, ordered by class. A text alone is its name." },
+    "subject": { "title": "The subject", "says": "Its title is said once and holds for all filters of this curriculum and subject. A text alone is its name." },
+    "except": { "title": "What is left out", "says": "Exceptions from what the filter names, in the same four lists." },
+    "removeInFilter": { "title": "Taking out of a filter", "says": "What the filter shall neither name nor leave out any more. The thing itself stays in the world." },
+    "removeInFilters": { "title": "Removing filters", "says": "Names of filters that are to go. Towers, answers and wins stay." }
   },
   "format": {
     "common": {
@@ -194,10 +233,10 @@
     "shelf": { "part": "“lexicon” or “bibliotheca” (required)", "library": "the id of the Lexicon or library; left out, it is chosen in the app" },
     "region": { "in": "the region it lies in; null: directly in the world", "title": "a short title (required for a new region)", "question": "the question this region answers" },
     "tower": {
-      "title": "a short title (required for a new tower)", "minutes": "how long it takes to learn, about 4 to 6", "slides": "slides for everybody who learns this tower", "entrances": "the ways in, at least one",
+      "title": "a short title (required for a new tower)", "minutes": "how long it takes to learn, from 5 to 10, judged for the whole tower", "slides": "slides for everybody who learns this tower", "entrances": "the ways in, at least one",
       "groups": "the question groups, at least one", "questions": "the questions", "bridges": "bridges to other towers", "rests": "entries of a Lexicon or library on which it rests", "remove": "what is to go"
     },
-    "slide": { "text": "the text, with the usual markup: **bold**, lists, $formulas$, [[word|lex:term]] for an entry of a shelf", "drawing": "a drawing as JSON; null takes it away", "image": "the description of its picture; null takes the picture away" },
+    "slide": { "text": "the text, with the usual markup: **bold**, lists, $formulas$, [[word|lex:term]] for an entry of a shelf", "drawing": "a drawing as JSON; null takes it away", "image": "the description of its picture; null takes the picture away", "groups": "the groups it explains; it is then shown only while one of them is on. Left out: for everybody" },
     "image": { "alt": "what is to be seen, for whoever does not see it" },
     "entrance": { "title": "how this way is called; null takes it away", "needs": "the towers that have to be known to come in here; [] for the ground", "slides": "slides only for this way" },
     "group": { "title": "what somebody can do or knows: “States the law” (required for a new group)" },
@@ -211,12 +250,21 @@
     "rest": { "on": "“shelf:entry” (required)", "place": "the passage in it", "role": "what it does for the tower, like “explains” or “source”" },
     "removeInTower": { "questions": "questions", "groups": "groups; their learning states are kept but no longer count", "slides": "slides, wherever in the tower they stand", "entrances": "entrances", "bridges": "bridges" },
     "removeInRegion": { "towers": "towers of this region" },
-    "removeInWorld": { "regions": "regions, with everything in them", "shelves": "shelves" }
+    "removeInWorld": { "regions": "regions, with everything in them", "shelves": "shelves" },
+    "filterDocument": { "filters": "the filters", "remove": "what is to go" },
+    "filter": { "title": "what the learner reads, like “Mathematics, class 7” (required for a new filter)", "for": "one sentence: for whom it is (required for a new filter)", "curriculum": "the curriculum it belongs to; null makes an extra of it", "subject": "the subject", "class": "the class, a whole number", "since": "the first calendar year of the school year from which on this class follows this curriculum", "regions": "whole regions with everything in them, also what comes later", "towers": "whole towers", "groups": "single groups, written “tower/group”", "questions": "single questions, written “tower/question”", "except": "what is left out of all this", "remove": "what to take out of the filter again" },
+    "curriculum": { "title": "what people read, like “Core curriculum 2017”" },
+    "subject": { "title": "what people read, like “Mathematics”" },
+    "except": { "regions": "whole regions", "towers": "whole towers", "groups": "single groups, “tower/group”", "questions": "single questions, “tower/question”" },
+    "removeInFilter": { "regions": "names of regions", "towers": "names of towers", "groups": "groups, “tower/group”", "questions": "questions, “tower/question”" },
+    "removeInFilters": { "filters": "names of filters" }
   },
   "sample": {
     "world": "A small world",
     "region": "A region with two towers",
     "tower": "A complete tower",
-    "addition": "Additions to a base"
-  }
+    "addition": "Additions to a base",
+    "filter": "A class and an extra"
+  },
+  "info": { "filterHolds": "“{name}” holds {towers} towers with {minutes} minutes. By region, with minutes: {list}.", "filterSlides": "In “{name}” these slides stand in towers that are on only in part, and name no groups, so everybody sees them ({count} towers): {list}.", "filterJoined": "New in “{name}” by itself, because it names the region or the tower as a whole ({count}): {list}.", "filterNone": "In no filter at all ({count}, whole towers: {towers}): {list}. That is no mistake; whoever chooses nothing sees it." }
 }

@@ -13,8 +13,9 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { areaReader, type AreaReader } from '../areas/areaRead';
 import { t } from '../core/i18n';
+import { citedSource, followCited } from '../library/citedRead';
 import { libraryNameWith, loadSeatEntries, loadSeatLibrary, type LibraryRow } from '../library/library';
-import { readOnlyStore, type LibraryStore } from '../library/libraryStore';
+import { readOnlyStore, type Entry, type LibraryStore } from '../library/libraryStore';
 import type { SeatView } from '../seats/seatContext';
 import type { Card } from './cardBasics';
 import { holderOfSeat, useLearner } from './holders';
@@ -36,8 +37,11 @@ interface SeatLibrary {
   readonly sources: SourceState;
 }
 
-/** Was ein Platz von einer Bibliothek liest: ihre Zeile (Bereich, Name) und ihre Hüllen — `null`: nicht lesbar. */
-async function seatStore(token: string, libraryId: string, reader: AreaReader): Promise<{ row: LibraryRow; store: LibraryStore } | null> {
+/**
+ * Was ein Platz von einer Bibliothek liest: ihre Zeile (Bereich, Name) und ihre Hüllen — `null`: nicht lesbar. `from` (0171, R37): was er schon liest —
+ * eine Quelle, aus der er nur Zitiertes bekommt, wird danach gefragt.
+ */
+async function seatStore(token: string, libraryId: string, reader: AreaReader, from: () => readonly Entry[] = () => []): Promise<{ row: LibraryRow; store: LibraryStore } | null> {
   const row = await loadSeatLibrary(token, libraryId).catch(() => null);
   if (row === null) return null;
   const keys = async (area: string, epochs: readonly number[]) => {
@@ -48,6 +52,12 @@ async function seatStore(token: string, libraryId: string, reader: AreaReader): 
     }
     return out;
   };
+  if (row.cited === true) {
+    const cited: LibraryStore = readOnlyStore(row, citedSource((ids) => loadSeatEntries(token, row.libraryId, null, ids), () => [...from(), ...cited.all()]), keys);
+    await cited.sync();
+    await followCited(cited);
+    return { row, store: cited };
+  }
   const store = readOnlyStore(row, (since, ids, kinds) => loadSeatEntries(token, row.libraryId, since, ids, kinds), keys);
   await store.sync();
   return { row, store };
@@ -88,7 +98,7 @@ export function useSeatLibrary(seat: SeatView, libraryId: string): SeatLibrary {
     return () => { alive = false; off(); };
   }, [seat.token, libraryId, reader]);
   /* 0110 — die Quellen über denselben Weg: was dieser Platz nicht liest, fehlt. */
-  const open = useMemo<OpenSource>(() => async (ref) => (await seatStore(seat.token, ref.id, reader))?.store ?? null, [seat.token, reader]);
+  const open = useMemo<OpenSource>(() => async (ref) => (await seatStore(seat.token, ref.id, reader, () => (lib == null ? [] : lib.store.all())))?.store ?? null, [seat.token, reader, lib]);
   const sources = useSources(lib ?? null, open);
   const keyOf = useMemo(() => (epoch: number) => (areaId === null ? Promise.resolve(undefined) : reader.key(areaId, epoch)), [areaId, reader]);
   const keyIn = useMemo(() => (area: string, epoch: number) => reader.key(area, epoch), [reader]);

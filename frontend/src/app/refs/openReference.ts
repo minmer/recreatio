@@ -8,7 +8,7 @@ import { forgetOnLeaving } from '../core/leaving';
 import { appLang, type Lang } from '../core/i18n';
 import { containerPath } from '../library/library';
 import { originOf, refLabel, segText, workSegs } from '../library/libraryCite';
-import { entryTitle, str, type LibEntry, type Lookup } from '../library/libraryKinds';
+import { entryTitle, ids, str, workTitle, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { plainText } from '../library/libraryMarkup';
 import type { LibraryStore } from '../library/libraryStore';
 import type { CogitaLibrary } from '../cogita/store';
@@ -46,6 +46,8 @@ export interface OpenedReference {
   readonly text: string;
   readonly sources: readonly ReferenceSource[];
   readonly href: string;
+  /** A passage of Scripture: its place, how that edition counts the psalms, and what it is called. */
+  readonly passage?: { readonly place: string; readonly psalms: string; readonly quoted: string };
 }
 export interface MissingReference {
   readonly ok: false;
@@ -98,9 +100,11 @@ async function fromLexicon(lib: CogitaLibrary, id: string, ref: string, language
 function fromBooks(entry: LibEntry, library: string, look: Lookup, ref: string, place: string): OpenedReference {
   const quote = entry.kind === 'quote';
   const origin = quote ? originOf(entry, look) : entry.kind === 'work' ? segText(workSegs(entry, look, 'full', place)) : [entryTitle(entry, look), place].filter(Boolean).join(', ');
+  const work = entry.kind === 'work' ? entry : quote ? look.get(ids(entry.data, 'work')[0] ?? '') : undefined, at = quote ? str(entry.data, 'locator') : place;
+  const passage = work?.kind === 'work' && str(work.data, 'workType') === 'bible' && at !== '' ? { place: at, psalms: str(work.data, 'psalms'), quoted: workTitle(work.data) } : undefined;
   return {
     ok: true, ref, part: 'bibliotheca', library, id: entry.id, title: entryTitle(entry, look), definition: '', origin,
-    text: quote ? say(str(entry.data, 'text')) : '', sources: [], href: containerPath(library, entry.id)
+    text: quote ? say(str(entry.data, 'text')) : '', sources: [], href: containerPath(library, entry.id), ...(passage === undefined ? {} : { passage })
   };
 }
 

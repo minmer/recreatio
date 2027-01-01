@@ -27,7 +27,7 @@ import { AlsoReadsWorld } from '../../../aiAccess/AlsoReadsWorld';
 import OrbisImport from '../../../importPage/OrbisImport';
 import { openWorld, saveChange, undo } from '../../../importPage/orbisFlow';
 import type { RegionId, TowerId } from '../../core/types';
-import { exportRegion, exportTower, exportWorld, exportedRegions } from '../../import/export';
+import { exportFilters, exportRegion, exportTower, exportWorld, exportedRegions } from '../../import/export';
 import { findingWords } from '../../import/findings';
 import { confirmBase, type Plan } from '../../import/plan';
 import { ORBIS_JSON } from '../../import/tree';
@@ -360,6 +360,12 @@ function Export({ stack, world }: { readonly stack: Stack; readonly world: World
         <h2 className="wk-h2">{t('orbisAuthor.export.world')}</h2>
         <TakeDocument label={t('orbisAuthor.export.worldName')} fileName={fileNameOf('orbis-world', handle)} make={() => Promise.resolve(exportWorld(state()))} />
       </section>
+      {stack.top.filters.size > 0 && (
+        <section className="wk-box aut-box" aria-label={t('orbisAuthor.export.filters')}>
+          <h2 className="wk-h2">{t('orbisAuthor.export.filters')}</h2>
+          <TakeDocument label={t('orbisAuthor.export.filtersName')} fileName={fileNameOf('orbis-filter', handle)} make={() => exportFilters(state())} />
+        </section>
+      )}
       <section className="wk-box aut-box" aria-label={t('orbisAuthor.export.region')}>
         <h2 className="wk-h2">{t('orbisAuthor.export.region')}</h2>
         <label className="wk-field">
@@ -423,12 +429,12 @@ function Imports({ stack, writes, reload }: { readonly stack: Stack; readonly wr
 function Ai({ stack }: { readonly stack: Stack }) {
   const t = useT();
   const make = async () => {
-    const world = exportWorld(planState(stack, new Contents(stack)));
+    const state = planState(stack, new Contents(stack)), world = exportWorld(state), filters = await exportFilters(state);
     return [
       t('orbisAuthor.ai.prompt'),
-      ...(['world', 'region', 'tower'] as const).map((kind) => describe(ORBIS_JSON[kind])),
+      ...(['world', 'region', 'tower', 'filter'] as const).map((kind) => describe(ORBIS_JSON[kind])),
       t('orbisAuthor.ai.now'),
-      JSON.stringify(world, null, 2)
+      JSON.stringify(world, null, 2), ...(filters === null ? [] : [JSON.stringify(filters, null, 2)])
     ].join('\n\n');
   };
   const [text, setText] = useState<string | null>(null);

@@ -32,7 +32,7 @@ export async function declareMixed(libraryId: string, files: readonly string[], 
 export const withdrawVoices = (singer: string): Promise<{ readonly files: readonly { readonly libraryId: string; readonly fileId: string }[]; readonly hidden?: number }> =>
   call('/workspace/library/voices/withdraw', { method: 'POST', body: JSON.stringify({ singer }) });
 
-async function declared(libraryId: string): Promise<ReadonlySet<string>> {
+export async function declared(libraryId: string): Promise<ReadonlySet<string>> {
   const { voices } = await call<{ voices?: readonly string[] | null }>(base(libraryId));
   return new Set((voices ?? []).map((v) => v.toLowerCase()));
 }

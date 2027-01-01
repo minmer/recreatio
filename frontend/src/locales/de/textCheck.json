@@ -1,0 +1,46 @@
+{
+  "title": "Was in meinen Texten nicht stimmt",
+  "noPages": "Dieser Text hat keine Seitenzahlen. Ein Zitat daraus kann seine Seite nicht nennen.",
+  "opening": "Bibliotheken werden geöffnet",
+  "reading": {
+    "one": "Texte werden durchgesehen: {n} von {count}",
+    "other": "Texte werden durchgesehen: {n} von {count}"
+  },
+  "read": {
+    "one": "Durchgesehen: {n} von {count} Text",
+    "other": "Durchgesehen: {n} von {count} Texten"
+  },
+  "stop": "Anhalten",
+  "goOn": "Weitermachen",
+  "someClosed": "Einige Bibliotheken ließen sich nicht öffnen. Ihre Bücher fehlen in dieser Liste.",
+  "noTex": "Die Formeln ließen sich jetzt nicht prüfen.",
+  "noTexts": "Noch keines deiner Bücher hat einen Text.",
+  "unknownBook": "Ein Buch, das du nicht siehst",
+  "filter": "Nur zeigen",
+  "all": "Alles",
+  "find": "Buch suchen",
+  "good": {
+    "one": "Bei {count} Text ist nichts zu melden.",
+    "other": "Bei {count} Texten ist nichts zu melden."
+  },
+  "more": "Mehr zeigen ({count})",
+  "unread": {
+    "one": "{count} Teil ließ sich nicht öffnen.",
+    "other": "{count} Teile ließen sich nicht öffnen."
+  },
+  "kind": {
+    "picture": "Bild fehlt",
+    "formula": "Formel lässt sich nicht setzen",
+    "dollar": "Einzelnes Dollarzeichen",
+    "ref": "Verweis ins Leere",
+    "pages": "Keine Seitenzahlen",
+    "maybeFormula": "Kleines Bild, vielleicht eine Formel",
+    "loose": "Bild, das seinen Platz verloren hat"
+  },
+  "tex": {
+    "command": "Darin steht ein Befehl, den diese App nicht kennt.",
+    "bracket": "Eine Klammer fehlt, oder es ist eine zu viel.",
+    "end": "Nach einem Zeichen oder am Ende fehlt etwas.",
+    "other": "Sie ist so geschrieben, dass die App sie nicht lesen kann."
+  }
+}

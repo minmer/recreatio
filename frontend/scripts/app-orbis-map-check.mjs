@@ -12,7 +12,7 @@ import { makeSession, makeWorld } from './orbis-map-world.mjs';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-orbis-map-'));
 const app = join(process.cwd(), 'src/app/orbis/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), ['ui/map/camera', 'ui/map/model', 'ui/map/frame', 'ui/map/draw', 'ui/map/palette', 'place/place', '../cogita/worldmap/wmDaylight'].map((f) => `export * from '${app}${f}';\n`).join(''));
+await writeFile(join(workspace, 'entry.ts'), ['ui/map/camera', 'ui/map/model', 'ui/map/frame', 'ui/map/draw', 'ui/map/choiceSigns', 'ui/map/palette', 'place/place', 'run/ways', '../cogita/worldmap/wmDaylight'].map((f) => `export * from '${app}${f}';\n`).join(''));
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error' });
 const M = await import(pathToFileURL(join(workspace, 'entry.js')).href);
 
@@ -22,7 +22,7 @@ const check = (name, fn) => { const at = performance.now(); try { const more = f
 
 const phone = { w: 366, h: 640 };
 const desk = { w: 1280, h: 760 };
-const deps = (session) => ({ region: session.region, look: session.look, words: (w) => (typeof w === 'string' ? w : ''), measure: (t, f) => t.length * M.FONT[f].size * 0.55 });
+const deps = (session) => ({ region: session.region, look: session.look, free: session.free, words: (w) => (typeof w === 'string' ? w : ''), measure: (t, f) => t.length * M.FONT[f].size * 0.55 });
 const crossing = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
 const noOverlap = (frame) => {
   const boxes = [...frame.labels.map((l) => l.box), ...frame.names.map((n) => n.box)];
@@ -105,9 +105,11 @@ check('the chosen entrance is the one with the least missing', () => {
   const two = [...small.towers.values()].find((t) => t.entrances.length === 2);
   if (two === undefined) return 'no such tower here';
   const won = new Set(two.entrances[1].needs);
-  const needs = M.needsOf(smallIndex, two.id, (id) => won.has(id));
+  const open = (id) => won.has(id), needs = M.needsBy(small, two.id, M.fewest(small, two.id, open), open);
   assert.deepEqual(needs.chosen, two.entrances[1].needs);
   assert.equal(needs.missing.length, 0);
+  assert.equal(M.freeOf(small, two.id, open), two.entrances[1].needs.length);
+  assert.equal(M.freeOf(small, two.id, () => false), two.entrances.some((e) => e.needs.length === 0) ? 0 : null);
 });
 
 check('text keeps 4.5 : 1 on its ground, at every hour, light and dark', () => {
@@ -296,6 +298,48 @@ function towerAt(index, region) {
   while (at.regions.length > 0) at = index.regions.get(at.regions[0]);
   return { x: at.x, y: at.y };
 }
+
+/* -- Only a part of the world is chosen (`run/chosen.ts`, `choiceSigns.ts`) ---------------------------------------------------- */
+
+const NO_MARK = { part: false, waits: false, along: false, grown: false, lit: false };
+/** The first continent is there but for one tower, one of it waits; the second is grey. */
+const partOf = (world) => {
+  const inTop = (id, top) => { for (let at = world.towers.get(id).region; at !== null; at = world.regions.get(at).parent) if (at === top) return true; return false; };
+  const mine = [...world.towers.keys()].filter((id) => inTop(id, world.top[0])), hidden = mine[0], waits = mine.find((id) => id !== hidden);
+  const shown = new Set(mine.filter((id) => id !== hidden));
+  const full = new Set(); for (const id of shown) for (let at = world.towers.get(id).region; at !== null; at = world.regions.get(at).parent) full.add(at);
+  return { hidden, waits, shown, part: { there: (id) => shown.has(id), empty: (id) => !full.has(id), mark: (id) => (id === waits ? { ...NO_MARK, waits: true } : null) } };
+};
+check('a choice: only its towers are in the picture, at every zoom; grey land carries its name and no number', () => {
+  const { shown, hidden, waits, part } = partOf(small), own = { ...deps(smallSession), beginWords: 'Begin' };
+  let seen = 0;
+  for (const s of [0.05, 0.12, 0.3, 1]) for (const top of small.top) {
+    const cam = { x: smallIndex.regions.get(top).x, y: smallIndex.regions.get(top).y, s }, frame = M.frameOf(smallIndex, cam, desk, { ...own, part });
+    for (const i of frame.towers) { assert(shown.has(smallIndex.ids[i]), 'a hidden tower is drawn'); seen += 1; }
+    assert(frame.names.every((n) => shown.has(n.id)));
+    assert(!frame.begin.includes(waits), 'one cannot begin with a tower that waits');
+    for (const l of frame.labels.filter((x) => part.empty(x.id))) assert.deepEqual([l.count, l.care, l.question.length], [null, null, 0]);
+    assert(frame.marks.every((m) => !part.empty(m.id)));
+    noOverlap(frame);
+    assert.deepEqual(JSON.stringify(M.frameOf(smallIndex, cam, desk, { ...own, part: null })), JSON.stringify(M.frameOf(smallIndex, cam, desk, own)));
+  }
+  assert(seen > 0);
+  const at = small.towers.get(hidden);
+  assert.equal(M.towerNear(smallIndex, at.x, at.y, 40), hidden);
+  assert.notEqual(M.towerNear(smallIndex, at.x, at.y, 40, part.there), hidden, 'a hidden tower can be pressed');
+});
+check('its signs differ by their shape, near and far, never by colour alone', () => {
+  const drawn = (kind, r) => {
+    const calls = [], ctx = new Proxy({}, { get: (_, name) => (...a) => { calls.push([name, ...a.map((v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : ''))].join(' ')); }, set: () => true });
+    const list = [{ x: 0, y: 0, mark: { ...NO_MARK, [kind]: true } }], c = {};
+    M.behind(ctx, list, r, c); if (kind === 'waits') M.waiting(ctx, list, r, c); M.before(ctx, list, r, c);
+    return calls.join('|');
+  };
+  for (const [r, kinds] of [[12, ['part', 'waits', 'along', 'grown']], [3, ['part', 'waits', 'along']]]) {
+    const all = kinds.map((k) => drawn(k, r));
+    assert(all.every((d) => d !== '') && new Set(all).size === kinds.length);
+  }
+});
 
 await rm(workspace, { recursive: true, force: true });
 console.log(`\n${passed} passed, ${failed} failed`);

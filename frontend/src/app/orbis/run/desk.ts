@@ -10,7 +10,7 @@ import type { QuestionContent } from '../content/content';
 import { towerOf } from '../core/ids';
 import type { Facts } from '../core/knowing';
 import { Outlook } from '../core/outlook';
-import type { Place, Question, QuestionId, Random, Reach, RegionId, Tower, TowerId } from '../core/types';
+import type { GroupId, Place, Question, QuestionId, Random, Reach, RegionId, Tower, TowerId } from '../core/types';
 import type { Round } from '../core/wins';
 import { faultText, passes, type Fault } from '../store/faults';
 import type { World } from '../world/world';
@@ -51,9 +51,15 @@ export class Desk implements DeskIn {
   }
   find(id: TowerId): Tower | undefined {
     const tower = this.world.towers.get(id);
-    return tower === undefined ? undefined : { id, region: tower.region, entrances: tower.entrances, groups: this.standing.groupsOf(id)! };
+    return tower === undefined ? undefined : { id, region: tower.region, entrances: this.standing.doors(id, (n) => this.opens(n) >= 1), groups: this.standing.shownOf(id)! };
   }
+  /** With all groups that can be asked about, whatever is chosen: for a round, because a whole tower can be won by it too. */
+  whole(id: TowerId): Pick<Tower, 'id' | 'groups'> { return { id, groups: this.standing.groupsOf(id) ?? [] }; }
+
+  /** How it is shown and won. */
   readonly levelOf = (id: TowerId) => this.standing.level(id);
+  /** Whether what lies above it is open. The same, unless it has grown since it was won. */
+  readonly opens = (id: TowerId) => this.standing.opens(id);
   readonly heightOf = (id: TowerId): number => this.world.towers.get(id)?.height ?? 0;
 
   /** The region and everything beneath it; `null`: the world. */
@@ -73,6 +79,20 @@ export class Desk implements DeskIn {
     return this.standing.ensureAll([...towers].filter((id) => this.world.towers.has(id)));
   }
 
+  /**
+   * Of the questions of these files those that are on and may be asked now (4f of ORBIS-FILTERS.md); without a choice all of them. `open`: a tower
+   * somebody opened although it is hidden.
+   */
+  async offered(loaded: Loaded, open?: TowerId): Promise<Asked[]> {
+    const asks = this.asksOf(loaded), { standing } = this, { scope } = standing.sieve;
+    if (scope === null) return asks;
+    /* Only whether something is known of a hidden group has to be computed for it. */
+    const hidden = new Set<TowerId>();
+    for (const q of loaded.content.questions.values()) for (const g of [...q.direct, ...q.covers.map((c) => c.group)]) if (!scope.on(g) && standing.touched(towerOf(g))) hidden.add(towerOf(g));
+    await standing.ensureAll(hidden);
+    return standing.sieve.questions(asks, loaded.content.questions, (g) => standing.met(g), (q) => standing.answered(q), open);
+  }
+
   /* -- A turn --------------------------------------------------------------------------------------------------- */
 
   /** The question as its author wrote it. */
@@ -88,15 +108,17 @@ export class Desk implements DeskIn {
   /** `null`: it cannot be shown (a form Orbis does not know, no numbers that fit); then it is left out. */
   async turn(ask: Asked, place: Place, influence?: number): Promise<Turn | null> {
     const { content, loaded } = await this.content(ask.id);
-    const { language } = this.world;
+    const { language } = this.world, { sieve } = this.standing, home = towerOf(ask.id);
+    const told = (g: GroupId): boolean => sieve.on(g) || !sieve.there(home);
+    const shown: Asked = sieve.scope === null || [...ask.direct, ...ask.reach.map((c) => c.group)].every(told) ? ask : { ...ask, direct: ask.direct.filter(told), reach: ask.reach.filter((c) => told(c.group)) };
     for (let tries = 0; tries < 3; tries += 1) {
       const seed = newId();
       let shows = false;
       try { shows = cardOf(content, seed, language) !== null; } catch { /* broken content: left out */ }
       if (!shows) continue;
       const turn: Turn = {
-        question: ask.id, content, seed, place, influence: influence ?? new Outlook(this.standing.knowing, this.now()).influence(ask),
-        groups: [...ask.direct.map((id) => ({ id, tower: towerOf(id), share: 1 })), ...ask.reach.map((c) => ({ id: c.group, tower: towerOf(c.group), share: c.share }))]
+        question: ask.id, content, seed, place, influence: (shown === ask ? influence : undefined) ?? new Outlook(this.standing.knowing, this.now()).influence(shown),
+        groups: [...shown.direct.map((id) => ({ id, tower: towerOf(id), share: 1 })), ...shown.reach.map((c) => ({ id: c.group, tower: towerOf(c.group), share: c.share }))]
       };
       this.facts.set(turn, knownFrom(this.world, this.standing.signs, loaded, ask.id));
       return turn;

@@ -9,16 +9,19 @@
  *   orbis-region   many    one per region, also one per region of a lower layer to which this layer adds something
  *   orbis-chunk    few     where the skeleton of up to CHUNK_TOWERS towers lies
  *   orbis-import   few     what the last imports changed (undo); never sent to visitors
+ *   orbis-filter   few     one per filter: which part of the world somebody can choose (`core/filters.ts`). A program from before the filters
+ *                          does not know the kind: it opens the layer for learning and saves nothing on it
  *
  * Numbers `n` are given once and never again (`World.next`): ids are built from them (`core/ids.ts`), names may change.
  */
 
-import type { LayerId, TowerId } from '../core/types';
+import type { GroupId, LayerId, TowerId } from '../core/types';
 
 export const WORLD_KIND = 'orbis-world';
 export const REGION_KIND = 'orbis-region';
 export const CHUNK_KIND = 'orbis-chunk';
 export const IMPORT_KIND = 'orbis-import';
+export const FILTER_KIND = 'orbis-filter';
 /** Where a layer was taken from: an earlier world (`transfer/keep.ts`). */
 export const ORIGIN_KIND = 'orbis-origin';
 
@@ -107,6 +110,38 @@ export interface Circle { readonly x: number; readonly y: number; readonly r: nu
  */
 export interface ChunkEntry extends FileRef { readonly v: 1; readonly regions: readonly string[]; readonly towers: number }
 
+/** What a filter names, by id. In the entry an id of the layer itself begins with `:` (`store/readFilter.ts`). */
+export interface FilterThings {
+  readonly regions: readonly string[];
+  readonly towers: readonly string[];
+  readonly groups: readonly string[];
+  readonly questions: readonly string[];
+}
+export interface Named { readonly name: string; readonly title: Words }
+/**
+ * A FILTER of this layer. Its id is the id of its entry. The membership stands here and nowhere else.
+ * With `curriculum`, `subject` and `class` it is a step of a track; without them an extra.
+ */
+export interface FilterEntry extends FilterThings {
+  readonly v: 1;
+  readonly name: string;
+  readonly title: Words;
+  /** One sentence: for whom. */
+  readonly for: Words;
+  readonly curriculum?: Named;
+  readonly subject?: Named;
+  readonly class?: number;
+  /** The first calendar year of the school year from which on this class follows this curriculum. */
+  readonly since?: number;
+  readonly except: FilterThings;
+  /**
+   * Computed at import (`core/filters.ts`, `groupsAsked`): groups that are there although not named, because a question of theirs is on; and named
+   * ones of which no independent question is.
+   */
+  readonly more?: readonly string[];
+  readonly less?: readonly string[];
+}
+
 /** Taking an import back: the entries as they stood before (`null`: they did not exist), and the state it led to. */
 export interface ImportEntry {
   readonly v: 1;
@@ -148,6 +183,8 @@ export interface Slide {
   readonly name: string;
   /** Markup of the app (`library/libraryMarkup.ts`). References: `[[word|lex:term]]`, `![quote|bib:entry, place]`. */
   readonly text: Words;
+  /** Groups of its tower it belongs to: where only a part of the tower is chosen it is shown if one of them is there. Left out: to everybody. */
+  readonly groups?: readonly GroupId[];
   readonly drawing?: unknown;
   readonly image?: { readonly file: string; readonly mime: string; readonly alt: Words };
 }

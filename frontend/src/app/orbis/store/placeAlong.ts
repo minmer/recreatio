@@ -1,5 +1,5 @@
 /**
- * ORBIS STORE — A PLACE THAT WAS LINKED WITH AN ACCOUNT: what was learned with it in Orbis comes along, once its person has said "that was me"
+ * ORBIS STORE — A PLACE THAT WAS LINKED WITH AN ACCOUNT: what was learned with it in Orbis and (0171, R35) in the earlier worlds (`cogita/placeBases.ts`) comes along, once its person has said "that was me"
  * (`seats/BindSeat.tsx`, DECISIONS D94). Another device may hold answers of the place that were not sent yet when it was asked; so for whoever said yes it
  * is done again when the place is used the next time: on its page, and when a world is opened on a device that holds its link. The service cannot do it, the
  * answers are sealed for the place; the learner's own browser opens them and seals them for the person. The ids stay, so nothing counts twice, however
@@ -19,6 +19,14 @@ import { notePlace, placeBrought, placesToBring } from './placeNote';
 
 type Person = Extract<Holder, { kind: 'role' }>;
 
+const earlier = () => import('../../cogita/placeBases');
+/** The bases this account may open by itself: the service takes answers for no others. */
+async function opensOf(): Promise<(libraryId: string) => Promise<boolean>> {
+  const { loadLibraries } = await import('../../library/library');
+  const mine = new Set((await loadLibraries('service')).libraries.map((l) => l.libraryId.toLowerCase()));
+  return (libraryId) => Promise.resolve(mine.has(libraryId.toLowerCase()));
+}
+
 /** `came`: something was there and all of it lies with the person. `nothing`: nobody learned there. `later`: not everything yet. */
 export type PlaceCame = 'came' | 'nothing' | 'later';
 
@@ -29,10 +37,12 @@ export async function placeLeft(token: string): Promise<PlaceLeft | null> {
     const seat = await seatHere(token);
     if (seat === null) return null;
     if (seat.holder === null || seat.holder.kind !== 'seat') return { answers: 0, goals: false };
-    const { by, docs, complete } = await atPlace(seat.holder);
+    const place = seat.holder, { by, docs, complete } = await atPlace(place);
     if (!complete) return null;
-    const answers = [...by.values()].reduce((n, one) => n + one.answers.length + one.carried.length, 0);
-    return { answers, goals: answers === 0 && await goalsOf(seat.holder, docs) };
+    const bases = await earlier().then((m) => m.basesAt(place));
+    if (!bases.complete) return null;
+    const answers = [...by.values()].reduce((n, one) => n + one.answers.length + one.carried.length, 0) + [...bases.by.values()].reduce((n, one) => n + one.answers.size, 0);
+    return { answers, goals: answers === 0 && await goalsOf(place, docs) };
   } catch (e) {
     if (e instanceof WorkspaceError) return null;
     throw e;
@@ -47,7 +57,9 @@ export const saidYes = async (seatId: string): Promise<string> => remembered(YES
 /** Not more often than this for one place, as long as the tab stays open. */
 const AGAIN = 10 * 60_000;
 const looked = new Map<string, number>();
-forgetOnLeaving(() => { looked.clear(); });
+forgetOnLeaving(() => {
+  looked.clear();
+});
 /** Somebody of this account opens a world here: what has reached their places since, on the links this device holds. Nothing comes twice. */
 export async function bringAgain(me: Me, now: number = Date.now()): Promise<void> {
   await remembered(YES, '');
@@ -75,9 +87,12 @@ export async function bringPlace(token: string, person: Person): Promise<PlaceCa
     }
     if (seat.holder === null || seat.holder.kind !== 'seat') { placeBrought(token); return 'nothing'; }
     const { layers, whole } = await adoptPlace(seat.holder, person);
-    if (!whole || !await copyDocs(seat.holder, person, layers)) return 'later';
+    const orbis = whole && await copyDocs(seat.holder, person, layers);
+    /* Neither holds up the other: what of the one can go, goes. */
+    const bases = await (await earlier()).adoptBases(seat.holder, person, await opensOf());
+    if (!orbis || !bases.whole) return 'later';
     placeBrought(token);
-    return layers.length === 0 ? 'nothing' : 'came';
+    return layers.length === 0 && bases.bases === 0 ? 'nothing' : 'came';
   } catch (e) {
     if (e instanceof WorkspaceError) return 'later';
     throw e;

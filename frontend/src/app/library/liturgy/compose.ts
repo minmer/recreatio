@@ -47,7 +47,7 @@ interface ComposeOptions { psalmody?: 'current' | 'complementary'; afterInvitato
 
 /** Ein Schluss oder eine andere bezeugte Variante ersetzt die Folge von Einheiten ab `replaces` (dieselbe Art) — als eigener
  *  Text. Eine Variante über mehrere Zeilen (eine andere Doxologie-Strophe) behält ihre Zeilen. */
-function withVariant(r: TextResource, units: readonly Unit[], variant: NonNullable<TextResource['variants']>[number]): { text: string; units: Unit[] } {
+export function withVariant(r: Pick<TextResource, 'text'>, units: readonly Unit[], variant: NonNullable<TextResource['variants']>[number]): { text: string; units: Unit[] } {
   const start = units.findIndex((u) => u.id === variant.replaces);
   if (start < 0) return { text: r.text, units: [...units] };
   let end = start + 1;
@@ -71,7 +71,7 @@ function withVariant(r: TextResource, units: readonly Unit[], variant: NonNullab
 }
 
 /** Teile eines Haupttexts als Strophen (für die Antiphon des Wezwanie nach jeder Strophe). */
-function strophes(units: readonly Unit[]): Unit[][] {
+export function strophes(units: readonly Unit[]): Unit[][] {
   const out: Unit[][] = [[]];
   for (const u of units) { out[out.length - 1].push(u); if (u.end === 'stanza' || u.end === 'part') out.push([]); }
   return out.filter((g) => g.length > 0);

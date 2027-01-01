@@ -23,9 +23,11 @@ import { newId } from '../core/ids';
 import { appLang, localeOf, t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import type { EntryData } from './libraryKinds';
+import type { MarkRow } from './rights/marks';
 import { call, Unreachable, whoNow, WorkspaceError } from '../core/session';
 import { readRowsText } from './keptRows';
 import { viewPath } from '../routes';
+import { rightsRefusal } from './rights/refusal';
 
 /* -- Bibliotheken --------------------------------------------------------------------- */
 
@@ -314,7 +316,7 @@ export async function readPages<R extends { readonly entries: readonly SealedEnt
  * Woher ein Speicher seine Hüllen holt — mit `ids` genau diese, ganz (beliebig viele: die Wege teilen sie auf, `pickEntries`);
  * mit `kinds` nur Einträge dieser Arten (ein älterer Dienst kennt das nicht und schickt alle — wer fragt, prüft es).
  */
-export type EntrySource = (since: string | null, ids?: readonly string[], kinds?: readonly string[]) => Promise<{ now: string; entries: readonly SealedEntry[] }>;
+export type EntrySource = (since: string | null, ids?: readonly string[], kinds?: readonly string[]) => Promise<{ now: string; entries: readonly SealedEntry[]; /** 0172 — the library keeps rights: every whole text in the answer is one this reader may have. */ keeps?: boolean | null }>;
 
 /** Wie viele Kennungen eine Adresse trägt (`ids=`, die Grenze des Dienstes und der Adresse) und wie viele ein `…/entries/pick`. */
 export const IDS_PER_GET = 50;
@@ -323,7 +325,7 @@ export const IDS_PER_PICK = 500;
 /** 2026-12-10 — kennt der Dienst `…/entries/pick`? Ein älterer nicht: dann einmal gemerkt, und es geht in Stücken zu 50. */
 let pickKnown: boolean | null = null;
 
-type EntriesRead = { readonly now: string; readonly entries: readonly SealedEntry[]; readonly next?: string | null };
+type EntriesRead = { readonly now: string; readonly entries: readonly SealedEntry[]; readonly next?: string | null; readonly keeps?: boolean | null };
 
 /**
  * 2026-12-10 — VIELE EINTRÄGE GANZ, NACH KENNUNG (eine Welt in Teilen): in Stücken zu `IDS_PER_PICK` über `POST …/pick`; bei
@@ -378,7 +380,8 @@ export const loadEntries = (libraryId: string, since: string | null, ids?: reado
   readEntries(`/workspace/library/${encodeURIComponent(libraryId)}/entries`, since, ids, kinds);
 
 /** 0109 — dieselben Wege für einen Platz: seine Bibliothek (ihr Bereich, ihr versiegelter Name) und ihre Hüllen. */
-export const loadSeatLibrary = (token: string, libraryId: string): Promise<LibraryRow> =>
+/** `cited` (0171, R37): a place for learning reads only single entries of it, those a world cites (`citedRead.ts`). */
+export const loadSeatLibrary = (token: string, libraryId: string): Promise<LibraryRow & { readonly cited?: boolean }> =>
   call(`/seat/${encodeURIComponent(token)}/library/${encodeURIComponent(libraryId)}`);
 
 export const loadSeatEntries = (token: string, libraryId: string, since: string | null, ids?: readonly string[], kinds?: readonly string[]): Promise<{ now: string; entries: readonly SealedEntry[] }> =>
@@ -428,7 +431,7 @@ export const loadRoom = (libraryId: string): Promise<EntryRoom> => call(`/worksp
 
 /** The library would hold too many entries: said in the language of the app, with the numbers of the service. */
 function fullRefusal(e: unknown): unknown {
-  if (!(e instanceof WorkspaceError) || e.verdict !== 'full') return e;
+  if (!(e instanceof WorkspaceError) || e.verdict !== 'full') return rightsRefusal(e);
   const said = (e.detail ?? {}) as { now?: unknown; after?: unknown; max?: unknown };
   const n = (x: unknown): string => Number(x).toLocaleString(localeOf(appLang()));
   return new WorkspaceError(t('libraryData.store.entriesFull', { now: n(said.now), after: n(said.after), max: n(said.max) }), 'full', e.detail);
@@ -458,6 +461,10 @@ export interface PutEntryRow {
   readonly sealed: string;
   readonly version: number;
 }
+
+/** 0172 — how far one entry or file goes, told in the same save as the record of its rights (`rights/marks.ts`). Only to a service that knows it. */
+export type PutReach = readonly MarkRow[];
+const withReach = (reach: PutReach | undefined): { reach?: PutReach } => (reach === undefined || reach.length === 0 ? {} : { reach });
 
 /**
  * 2026-11-22 (A4) — EIN STÜCK EINES GROSSEN ZAPIS: höchstens so viele Einträge (mit Löschungen) und so viele Zeichen
@@ -496,18 +503,18 @@ export function saveParts(
  * keiner, wie aus einem Guss. `sent`: wie viele Stücke schon beim Dienst liegen.
  */
 export async function putEntries(
-  libraryId: string, entries: readonly PutEntryRow[], remove: readonly PutRemove[] = [], sent?: (done: number, total: number) => void
+  libraryId: string, entries: readonly PutEntryRow[], remove: readonly PutRemove[] = [], sent?: (done: number, total: number) => void, reach?: PutReach
 ): Promise<PutResult> {
   const base = `/workspace/library/${encodeURIComponent(libraryId)}/entries/save`;
   const parts = saveParts(entries, remove);
-  if (parts.length <= 1) return lastCall(() => call(base, { method: 'POST', body: JSON.stringify(remove.length === 0 ? { entries } : { entries, remove }) }));
+  if (parts.length <= 1) return lastCall(() => call(base, { method: 'POST', body: JSON.stringify({ entries, ...(remove.length === 0 ? {} : { remove }), ...withReach(reach) }) }));
   let token: string | undefined;
   for (const [part, one] of parts.entries()) {
     const done = await call<{ token: string }>(`${base}/stage`, { method: 'POST', body: JSON.stringify({ ...(token === undefined ? {} : { token }), part, entries: one.entries, ...(one.remove.length === 0 ? {} : { remove: one.remove }) }) });
     token = done.token;
     sent?.(part + 1, parts.length);
   }
-  return lastCall(() => call(base, { method: 'POST', body: JSON.stringify({ stage: token }) }));
+  return lastCall(() => call(base, { method: 'POST', body: JSON.stringify({ stage: token, ...withReach(reach) }) }));
 }
 
 /** 2026-12-08 — der Teil einer Bibliothek in einem gemeinsamen Zapis (`putTogether`). */
@@ -515,6 +522,7 @@ export interface TogetherPut {
   readonly libraryId: string;
   readonly entries: readonly PutEntryRow[];
   readonly remove: readonly PutRemove[];
+  readonly reach?: PutReach;
 }
 
 /**
@@ -538,7 +546,7 @@ export interface MoveRow { readonly entryId: string; readonly from: string; read
  */
 export async function moveTogether(moves: readonly MoveRow[], parts: readonly TogetherPut[], sent?: (done: number, total: number) => void): Promise<{ readonly moved: number; readonly at: string }> {
   const body = await partsBody(parts, sent);
-  return call('/workspace/library/move-together', { method: 'POST', body: JSON.stringify({ moves, parts: body }) });
+  return call<{ readonly moved: number; readonly at: string }>('/workspace/library/move-together', { method: 'POST', body: JSON.stringify({ moves, parts: body }) }).catch((e: unknown): never => { throw rightsRefusal(e); });
 }
 
 /** The parts as one request takes them: what is too large lies there already, in pieces, and is named by its sign. */
@@ -559,7 +567,7 @@ async function partsBody(parts: readonly TogetherPut[], sent?: (done: number, to
   let pieces = 0;
   const body: Record<string, unknown>[] = [];
   for (const [i, p] of parts.entries()) {
-    if (!staged.has(i)) { body.push({ library: p.libraryId, entries: p.entries, ...(p.remove.length === 0 ? {} : { remove: p.remove }) }); continue; }
+    if (!staged.has(i)) { body.push({ library: p.libraryId, entries: p.entries, ...(p.remove.length === 0 ? {} : { remove: p.remove }), ...withReach(p.reach) }); continue; }
     let token: string | undefined;
     for (const [part, one] of split[i]!.entries()) {
       const done = await call<{ token: string }>(`/workspace/library/${encodeURIComponent(p.libraryId)}/entries/save/stage`, {
@@ -569,7 +577,7 @@ async function partsBody(parts: readonly TogetherPut[], sent?: (done: number, to
       pieces += 1;
       sent?.(pieces, totalPieces);
     }
-    body.push({ library: p.libraryId, stage: token });
+    body.push({ library: p.libraryId, stage: token, ...withReach(p.reach) });
   }
   return body;
 }
@@ -590,9 +598,9 @@ export const forgetEntries = (
 ): Promise<{ forgotten: number; files: number; rewritten: number }> =>
   call(`/workspace/library/${encodeURIComponent(libraryId)}/forget`, { method: 'POST', body: JSON.stringify(body) });
 
-/** 2026-10-22 — einen Eintrag in die Bibliothek eines anderen Bereichs tragen: dieselbe Kennung, neu versiegelt. */
+/** 2026-10-22 — einen Eintrag in die Bibliothek eines anderen Bereichs tragen: dieselbe Kennung, neu versiegelt. `again` (0172): the words are the same. */
 export const moveEntry = (
-  libraryId: string, entryId: string, body: { toLibrary: string; kind: string; epoch: number; sealed: string; version: number }
+  libraryId: string, entryId: string, body: { toLibrary: string; kind: string; epoch: number; sealed: string; version: number; again?: true }
 ): Promise<{ entryId: string; libraryId: string; version: number; updatedAt: string }> =>
   call(`/workspace/library/${encodeURIComponent(libraryId)}/entry/${encodeURIComponent(entryId)}/move`, {
     method: 'POST', body: JSON.stringify(body)
@@ -621,6 +629,8 @@ export interface OpenRead {
   readonly next?: string | null;
   /** 0162 — the files of singers who agreed to be heard by everyone; an older service does not say it (then none are shown). */
   readonly voices?: readonly string[] | null;
+  /** 0172 — it keeps rights. */
+  readonly keeps?: boolean | null;
 }
 
 /** Eine öffentliche Bibliothek lesen — viele Kennungen in Stücken zu 50 (der öffentliche Weg kennt kein `pick`). */

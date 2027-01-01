@@ -92,6 +92,10 @@
     "zip": {
       "says": "Ein ZIP-Paket wird im jeweiligen Bereich eingelesen, mit seinen Bildern und Tönen.",
       "do": "Öffne den Import im Lexicon, Scriptorium oder Cantorium und wähle dort das ZIP."
+    },
+    "zipText": {
+      "says": "Dieses ZIP ließ sich hier nicht öffnen. {detail}",
+      "do": "Ein Paket für das Lexikon, das Scriptorium oder das Cantorium wählst du dort im Import."
     }
   },
   "held": {
@@ -107,6 +111,7 @@
     "orbis-world": "Eine Orbis-Welt mit ihren Regionen",
     "orbis-region": "Eine Orbis-Region mit Türmen",
     "orbis-tower": "Ein Orbis-Turm",
+    "orbis-filter": "Filter einer Orbis-Welt",
     "knowledge-base": "Eine Wissensbasis",
     "knowledge-forms": "Formulare zum Hinzufügen von Wissen",
     "learn-progress": "Lernfortschritt",
@@ -114,6 +119,7 @@
     "work-with-text": "Ein Werk mit Text",
     "source-text": "Der Text eines Werks",
     "quotes": "Zitate aus einem Werk",
+    "rights": "Rechte von Quellen",
     "liturgy": "Liturgische Texte",
     "scriptorium": "Texte des Scriptoriums",
     "text-plan": "Der Plan eines Textes",
@@ -148,6 +154,7 @@
     "work-with-text": "Drücke in den Quellen „Werk mit Text (JSON)“; das Dokument wird eingesetzt.",
     "source-text": "Öffne dort das Werk; im Kasten „Quelltext“ den JSON-Import öffnen, das Dokument wird eingesetzt.",
     "quotes": "Öffne dort das Werk; unter „Zitate aus diesem Buch“ einfügen (dieses Feld füllt sich noch nicht selbst).",
+    "rights": "Öffne „Rechte“ in dieser Bibliothek und füge es dort ein; es kommt als Vorschlag hinein, und nichts gilt, bevor du bestätigst.",
     "liturgy": "Der Import der Liturgie-Bibliothek öffnet sich mit dem Dokument.",
     "scriptorium": "Der Import des Scriptoriums öffnet sich mit dem Dokument.",
     "text-plan": "Öffne dort den Text und den Planimport; das Dokument wird eingesetzt.",
@@ -217,7 +224,8 @@
     "ownWorld": "Nichts: eine eigene Welt",
     "needsBase": "Diese Dokumente ergänzen die Welt „{name}“, die du noch nicht hast. Importiere diese zuerst.",
     "shelf": "Die Texte nennen ein Lexicon oder eine Bibliothek, die noch nicht gewählt ist.",
-    "shelfGo": "Jetzt wählen"
+    "shelfGo": "Jetzt wählen",
+    "infos": "Gut zu wissen: {count}"
   },
   "steps": {
     "title": "In dieser Reihenfolge",

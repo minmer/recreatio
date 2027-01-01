@@ -1,6 +1,6 @@
 /**
  * ORBIS STORE — WHAT A LEARNER SET FOR ONE WORLD, apart from the answers: the goals, the bridges already seen, the place where one was
- * last. One small document per learner and world. At the service it is a `values` batch: of that kind only the newest is kept
+ * last, and which part of the world was chosen (`choice.ts`, which has a second place for it). One small document per learner and world. At the service it is a `values` batch: of that kind only the newest is kept
  * (`Cogita.cs`), so it takes no room. It lies under the opened world, in the learner's own area, sealed for the learner alone.
  *
  *   between devices   every part has its own time; before sending, what the others wrote is fetched and merged
@@ -13,6 +13,7 @@ import { readSpacing } from '../../cogita/spacing';
 import { isObject } from '../../core/jsonKit';
 import { WorkspaceError } from '../../core/session';
 import type { LayerId } from '../core/types';
+import { laterChoice, readChoice, type DocChoice } from './choice';
 import { ownArea } from './learner';
 import { DEVICE, placeOf, type Place } from './place';
 import { finite, text } from './read';
@@ -25,6 +26,8 @@ export interface Doc {
   readonly place: { readonly at: number; readonly text: string } | null;
   /** How far apart repetitions lie in this world; `own: null`: as the author or the app has it. */
   readonly spacing: { readonly at: number; readonly own: Spacing | null };
+  /** Left out: nothing was ever chosen here. */
+  readonly choice?: DocChoice;
 }
 const EMPTY: Doc = { goals: { at: 0, list: [] }, seen: {}, place: null, spacing: { at: 0, own: null } };
 const GOALS_MAX = 200;
@@ -34,11 +37,13 @@ function readDoc(raw: unknown): Doc | null {
   if (!isObject(raw) || raw.orbis !== 1) return null;
   const goals = isObject(raw.goals) && finite(raw.goals.at) && Array.isArray(raw.goals.list) ? raw.goals : null;
   const list = (goals?.list as unknown[] | undefined ?? []).filter((g): g is DocGoal => isObject(g) && (g.kind === 'tower' || g.kind === 'region') && text(g.id) !== '');
+  const choice = readChoice(raw.choice);
   const place = isObject(raw.place) && finite(raw.place.at) && text(raw.place.text) !== '' ? { at: raw.place.at, text: text(raw.place.text) } : null;
   return {
     goals: goals === null ? EMPTY.goals : { at: goals.at as number, list: list.slice(0, GOALS_MAX).map((g) => ({ kind: g.kind, id: g.id })) },
     seen: isObject(raw.seen) ? Object.fromEntries(Object.entries(raw.seen).filter((e): e is [string, number] => finite(e[1]))) : {}, place,
-    spacing: isObject(raw.spacing) && finite(raw.spacing.at) ? { at: raw.spacing.at, own: readSpacing(raw.spacing.own) ?? null } : EMPTY.spacing
+    spacing: isObject(raw.spacing) && finite(raw.spacing.at) ? { at: raw.spacing.at, own: readSpacing(raw.spacing.own) ?? null } : EMPTY.spacing,
+    ...(choice === null ? {} : { choice })
   };
 }
 
@@ -47,9 +52,12 @@ export function mergeDocs(a: Doc, b: Doc): Doc {
   const later = <X extends { readonly at: number }>(x: X, y: X): X => (x.at > y.at || (x.at === y.at && JSON.stringify(x) >= JSON.stringify(y)) ? x : y);
   const seen: Record<string, number> = { ...a.seen };
   for (const [id, at] of Object.entries(b.seen)) seen[id] = Math.min(at, seen[id] ?? Infinity);
-  return { goals: later(a.goals, b.goals), seen, place: a.place === null ? b.place : b.place === null ? a.place : later(a.place, b.place), spacing: later(a.spacing, b.spacing) };
+  const choice = laterChoice(a.choice ?? null, b.choice ?? null);
+  return { goals: later(a.goals, b.goals), seen, place: a.place === null ? b.place : b.place === null ? a.place : later(a.place, b.place), spacing: later(a.spacing, b.spacing), ...(choice === null ? {} : { choice }) };
 }
-const signOf = (d: Doc): string => JSON.stringify([d.goals, Object.entries(d.seen).sort((x, y) => (x[0] < y[0] ? -1 : 1)), d.place, d.spacing]);
+const signOf = (d: Doc): string => JSON.stringify([d.goals, Object.entries(d.seen).sort((x, y) => (x[0] < y[0] ? -1 : 1)), d.place, d.spacing, d.choice ?? null]);
+/** Did somebody set anything there that is worth taking along? The place on the map alone is not. */
+const saysSomething = (d: Doc): boolean => d.goals.list.length > 0 || d.choice !== undefined;
 
 const HERE = 'orbis-doc:';
 const keyOf = (world: LayerId, holder: Holder): string => `${HERE}${world}:${holderKey(holder)}`;
@@ -99,6 +107,13 @@ export class LearnerDoc {
   setGoals(list: readonly DocGoal[], at: number): void { this.change({ ...this.doc, goals: { at, list: list.slice(0, GOALS_MAX).map(({ kind, id }) => ({ kind, id })) } }, SOON); }
   setSeen(bridge: string, at: number): void { if (this.doc.seen[bridge] === undefined) this.change({ ...this.doc, seen: { ...this.doc.seen, [bridge]: at } }, SOON); }
   setSpacing(own: Spacing | null, at: number): void { this.change({ ...this.doc, spacing: { at, own } }, SOON); }
+  setChoice(choice: DocChoice): void { this.change({ ...this.doc, choice }, SOON); }
+  /** From the learner's batches: a program from before the filters may have written the document without it. Then it goes out with this one again. */
+  hearChoice(choice: DocChoice | null): void {
+    if (choice === null || laterChoice(this.doc.choice ?? null, choice) === this.doc.choice) return;
+    this.change({ ...this.doc, choice }, SOON);
+    this.heard();
+  }
   setPlace(place: string, at: number): void {
     if (place.length <= PLACE_MAX && place !== this.doc.place?.text) this.change({ ...this.doc, place: place === '' ? null : { at, text: place } }, PLACE_EVERY);
   }
@@ -154,14 +169,14 @@ export class LearnerDoc {
   }
 }
 
-/** Did somebody without an account choose goals there? */
+/** Did somebody without an account choose goals there, or a part of a world? */
 export async function goalsHere(place: Place): Promise<boolean> {
   for (const key of await place.keys(HERE)) {
     const [, world, sort, id] = key.split(':');
     if (sort !== 'l' || world === undefined || id === undefined) continue;
     const doc = new LearnerDoc(world, { kind: 'local', id });
     await doc.here();
-    if (doc.doc.goals.list.length > 0) return true;
+    if (saysSomething(doc.doc)) return true;
   }
   return false;
 }
@@ -180,13 +195,13 @@ export async function copyDocs(from: Holder, to: Exclude<Holder, { kind: 'local'
   return whole;
 }
 
-/** Did a place choose goals in one of these worlds? */
+/** Did a place choose goals in one of these worlds, or a part of it? */
 export async function goalsOf(seat: Holder, worlds: Iterable<LayerId>): Promise<boolean> {
   for (const world of worlds) {
     const doc = new LearnerDoc(world, seat);
     await doc.here();
     await doc.pull();
-    if (doc.doc.goals.list.length > 0) return true;
+    if (saysSomething(doc.doc)) return true;
   }
   return false;
 }

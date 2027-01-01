@@ -59,7 +59,8 @@ export class Round {
   private readonly groups = new Map<GroupId, InRound>();
   private readonly mistakes: (readonly GroupId[])[] = [];
 
-  constructor(readonly towers: readonly Pick<Tower, 'id' | 'groups'>[], knowing: Knowing, now: number) {
+  /** `asks`: only these groups are open in it; the others are followed if a question tests them too (`filters.ts`). */
+  constructor(readonly towers: readonly Pick<Tower, 'id' | 'groups'>[], knowing: Knowing, now: number, private readonly asks?: (group: GroupId) => boolean) {
     for (const t of towers) for (const g of t.groups) {
       const atStart = knowing.stands(g, now, t.id);
       this.groups.set(g, { atStart, right: atStart, misses: 0 });
@@ -78,11 +79,12 @@ export class Round {
     if (missed.length > 0) this.mistakes.push(missed);
   }
 
-  ids(): Iterable<GroupId> { return this.groups.keys(); }
+  ids(): Iterable<GroupId> { const { asks } = this; return asks === undefined ? this.groups.keys() : [...this.groups.keys()].filter(asks); }
   right(group: GroupId): boolean { return this.groups.get(group)?.right === true; }
   misses(group: GroupId): number { return this.groups.get(group)?.misses ?? 0; }
 
-  went(tower: Pick<Tower, 'id' | 'groups'>): Went {
+  /** `part`: only some groups of the tower are counted, mistakes in the others are none. */
+  went(tower: Pick<Tower, 'id' | 'groups'>, part = false): Went {
     let right = 0;
     let first = 0;
     for (const g of tower.groups) {
@@ -91,7 +93,7 @@ export class Round {
       right += 1;
       if (group.misses === 0) first += 1;
     }
-    const corrections = this.mistakes.filter((m) => m.some((g) => towerOf(g) === tower.id && this.right(g))).length;
+    const corrections = this.mistakes.filter((m) => m.some((g) => (part ? tower.groups.includes(g) : towerOf(g) === tower.id) && this.right(g))).length;
     return { n: tower.groups.length, right, first, corrections };
   }
 
@@ -122,7 +124,7 @@ export const levelNow = (state: Pick<TowerState, 'level' | 'fall'>, now: number)
   state.level >= 1 && state.fall !== null && now > state.fall ? -1 : state.level;
 
 /** Does this answer lower a group of the tower? Then a win made before no longer vouches for it. */
-function lowers(facts: Facts, answer: Answer, tower: TowerId): boolean {
+export function lowers(facts: Facts, answer: Answer, tower: TowerId): boolean {
   if (isRight(answer.right)) return false;
   return facts.reach.some((c) => towerOf(c.group) === tower) || facts.direct.some((g) => towerOf(g) === tower && !isRight(correctnessFor(facts, answer, g)));
 }
@@ -299,21 +301,24 @@ export class Towers {
     return line.level >= 1 && this.down(this.knowing, tower, line, now) ? -1 : line.level;
   }
 
-  state(tower: TowerId): TowerState {
+  /** `shown`: only these groups say when to repeat and to warn (`filters.ts`); when the tower falls is always said by all of them. `part`: a win over a part stands. */
+  state(tower: TowerId, shown?: readonly GroupId[], part = false): TowerState {
+    const only = shown === undefined ? null : new Set(shown);
     const level = this.lines.get(tower)?.level ?? 0;
     let repeat = Infinity;
     let warn = -Infinity;
     let gone = this.lines.get(tower)?.held ?? -Infinity;
     for (const g of this.groupsOf(tower) ?? []) {
       const dates = this.knowing.dates(g);
+      gone = Math.max(gone, dates.gone ?? -Infinity);
+      if (only?.has(g) === false) continue;
       const asked = this.knowing.asked(g);
       /* What was only given by an earlier world was never asked, there neither: it is not due. */
       if (asked !== null || this.knowing.since(g) !== null) repeat = Math.min(repeat, dates.due ?? asked?.at ?? Infinity);
       warn = Math.max(warn, dates.warn ?? -Infinity);
-      gone = Math.max(gone, dates.gone ?? -Infinity);
     }
     /* All groups below 30 percent since their last answers: then the warning counts from there. */
-    if (warn === -Infinity && level >= 1) warn = this.since(tower);
+    if (warn === -Infinity && (level >= 1 || part)) warn = this.since(tower);
     const date = (n: number): number | null => (Number.isFinite(n) ? n : null);
     return { level, repeat: date(repeat), warn: date(warn), fall: level >= 1 && this.groupsOf(tower)?.length !== 0 ? date(gone) : null };
   }

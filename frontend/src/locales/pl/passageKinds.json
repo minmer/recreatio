@@ -1,0 +1,104 @@
+{
+  "label": "Fragment",
+  "plural": "Fragmenty",
+  "says": "Fragment książki, który każdy znajdzie w swoim egzemplarzu: rozdział, akapit, kilka pierwszych słów. Nigdy sam tekst książki.",
+  "fields": {
+    "work": {
+      "label": "Dzieło",
+      "says": "Książka, w której to stoi: \"@klucz\" dzieła."
+    },
+    "locator": {
+      "label": "Gdzie stoi",
+      "says": "Rozdział, werset albo numer, np. \"rozdz. 4\". Strona tylko, gdy to strona tego wydania."
+    },
+    "scene": {
+      "label": "Co się tu dzieje",
+      "says": "Własnymi słowami, jedno lub dwa zdania. Nie przepisuj książki."
+    },
+    "first": {
+      "label": "Pierwsze słowa",
+      "says": "Od czterech do sześciu słów, tak jak są wydrukowane."
+    },
+    "last": {
+      "label": "Ostatnie słowa",
+      "says": "Od czterech do sześciu słów, na których fragment się kończy."
+    },
+    "search": {
+      "label": "Słowa do wyszukania",
+      "says": "Słowa do wpisania w wyszukiwarkę e-booka: stoją jedno po drugim, bez przecinków między nimi."
+    },
+    "around": {
+      "label": "Słowa w pobliżu",
+      "says": "Najwyżej trzy rzadkie słowa, które stoją obok."
+    },
+    "chapter": {
+      "label": "Tytuł rozdziału",
+      "says": "Tak, jak jest wydrukowany. Puste, gdy rozdział ma tylko numer."
+    },
+    "chapterNumber": {
+      "label": "Numer rozdziału",
+      "says": "Liczba. W innym wydaniu może być inna."
+    },
+    "volume": {
+      "label": "Tom lub część",
+      "says": "Liczba, gdy książka ma tomy albo części."
+    },
+    "paragraph": {
+      "label": "Akapit",
+      "says": "Który to akapit w rozdziale, licząc od jego początku."
+    },
+    "percent": {
+      "label": "Jak daleko w rozdziale",
+      "says": "Od 0 do 100: ile procent rozdziału jest przed fragmentem."
+    },
+    "percentTo": {
+      "label": "Do którego miejsca rozdziału",
+      "says": "Od 0 do 100: gdzie fragment się kończy."
+    },
+    "time": {
+      "label": "Czas w nagraniu",
+      "says": "Minuta i sekunda, np. \"14:32\", gdy dziełem jest nagranie."
+    },
+    "lang": {
+      "label": "Język",
+      "says": "Język tej książki: \"pl\", \"de\", \"la\" …"
+    },
+    "note": {
+      "label": "Uwaga",
+      "says": "Co jeszcze pomoże go znaleźć."
+    },
+    "editions": {
+      "label": "Potwierdzone wydania",
+      "says": "Wydania z drukowanymi stronami, w których ktoś naprawdę sprawdził rozdział."
+    },
+    "hand": {
+      "label": "Poprawione ręcznie",
+      "says": "Nazwy pól, które ktoś poprawił. Aplikacja ich nie liczy na nowo."
+    }
+  },
+  "editions": {
+    "name": {
+      "label": "Wydanie",
+      "says": "Wydawnictwo i rok, żeby każdy poznał swój egzemplarz."
+    },
+    "first": {
+      "label": "Pierwsza strona rozdziału",
+      "says": "Numer strony, na której rozdział się zaczyna."
+    },
+    "last": {
+      "label": "Ostatnia strona rozdziału",
+      "says": "Numer strony, na której rozdział się kończy."
+    },
+    "page": {
+      "label": "Strona fragmentu",
+      "says": "Strona, na której ktoś naprawdę go znalazł."
+    }
+  },
+  "warn": {
+    "words": "zostaje najwyżej sześć słów naraz i trzy słowa w pobliżu; reszta odpada, bo to może czytać każdy.",
+    "scene": "opis jest za długi; zostaje {count} znaków.",
+    "percent": "procent musi leżeć między 0 a 100; został pominięty.",
+    "note": "notatka jest za długa; zostaje {count} znaków.",
+    "name": "nazwa rozdziału lub wydania jest za długa; zostaje {count} znaków."
+  }
+}

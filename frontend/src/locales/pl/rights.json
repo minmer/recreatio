@@ -1,0 +1,379 @@
+{
+  "tab": "Prawa",
+  "page": {
+    "title": "Prawa",
+    "lede": "Dla każdego źródła: czy inni mogą je tu czytać? Przeglądasz, zmieniasz pojedyncze wiersze i potwierdzasz raz.",
+    "law": "Tekst jest wolny, gdy autor i tłumacz nie żyją od ponad 70 lat. Często nie ma zapisanego roku śmierci; wtedy jest „do sprawdzenia”. To pomoc w porządkowaniu, nie porada prawna.",
+    "elsewhere": {
+      "one": "{count} biblioteka nie jest jeszcze otwarta, więc ta strona nie wie, co w niej jest.",
+      "few": "{count} biblioteki nie są jeszcze otwarte, więc ta strona nie wie, co w nich jest.",
+      "many": "{count} bibliotek nie jest jeszcze otwartych, więc ta strona nie wie, co w nich jest.",
+      "other": "{count} biblioteki nie są jeszcze otwarte, więc ta strona nie wie, co w nich jest."
+    },
+    "openAll": "Otwórz",
+    "sources": "Źródła",
+    "search": "Szukaj źródła",
+    "show": "Pokaż",
+    "none": "Żadne źródło nie pasuje.",
+    "more": "Pokaż więcej ({count})",
+    "preview": "Zobacz, co zostanie zapisane ({count})",
+    "forget": "Odrzuć wybory",
+    "late": {
+      "one": "{count} tekst lub plik nie stosuje się jeszcze do tego, co tu zapisano.",
+      "few": "{count} teksty i pliki nie stosują się jeszcze do tego, co tu zapisano.",
+      "many": "{count} tekstów i plików nie stosuje się jeszcze do tego, co tu zapisano.",
+      "other": "{count} teksty i pliki nie stosują się jeszcze do tego, co tu zapisano."
+    },
+    "catchUp": "Dostosuj",
+    "readOnly": "Tylko kto pisze w tej bibliotece, może mówić o prawach.",
+    "notServed": "Usługa nie umie jeszcze pilnować praw. Nic nie jest zmienione ani stracone; strona zadziała po odświeżeniu usługi."
+  },
+  "filters": {
+    "all": "Wszystkie",
+    "changes": "Do zapisania",
+    "look": "Do sprawdzenia",
+    "free": "Mogą wyjść",
+    "closed": "Zostają tutaj",
+    "nothing": "Nic nie zapisano"
+  },
+  "states": {
+    "nothing": {
+      "name": "nic nie zapisano"
+    },
+    "free": {
+      "name": "wolne",
+      "says": "Nikt nie ma już praw: każdy może czytać, drukować i używać."
+    },
+    "own": {
+      "name": "moje własne",
+      "says": "To ja napisałem lub nagrałem. Kto czyta, decyduję ja."
+    },
+    "licence": {
+      "name": "wolna licencja",
+      "says": "Autor pozwala każdemu używać, na podanej tu licencji."
+    },
+    "permission": {
+      "name": "za zgodą",
+      "says": "Kto ma prawa, zgodził się: dla kogo i do kiedy, jest zapisane tutaj."
+    },
+    "unclear": {
+      "name": "do sprawdzenia",
+      "says": "Jeszcze nie wiadomo. Do tego czasu zostaje u tych, którzy tu piszą."
+    },
+    "protected": {
+      "name": "chronione",
+      "says": "Ktoś ma jeszcze prawa. Zostaje u tych, którzy tu piszą; krótkie cytaty są w porządku."
+    }
+  },
+  "uses": {
+    "read": "czytać tutaj",
+    "live": "pokazywać na żywo",
+    "print": "drukować i zapisywać",
+    "class": "dać klasie",
+    "public": "pokazać wszystkim",
+    "assistant": "dać asystentowi AI do czytania"
+  },
+  "roles": {
+    "author": "Autor",
+    "translator": "Tłumaczenie",
+    "composer": "Kompozytor",
+    "lyricist": "Słowa",
+    "arranger": "Opracowanie"
+  },
+  "why": {
+    "years": "Według lat śmierci.",
+    "newEdition": "Słowa są wolne według lat śmierci. Nowsze wydanie może mieć chroniony wstęp, przypisy lub obrazy: proszę sprawdzić.",
+    "noYears": "Nie każdy rok śmierci jest znany. To normalne.",
+    "nobody": "Nie podano autora.",
+    "translator": "To tłumaczenie, a nie podano, kto je zrobił.",
+    "recording": "Nagranie ma własne prawa: kto śpiewa, kto gra, kto nagrał.",
+    "table": "Z twojej tabeli.",
+    "against": "Tabela i lata śmierci się nie zgadzają. Tu stoi to ostrzejsze: proszę sprawdzić.",
+    "unread": "Nie udało się odczytać słowa w tabeli.",
+    "incomplete": "Tabela nie mówi, kto się zgodził, na jakiej licencji albo do którego dnia.",
+    "edition": "Tak mówi samo wydanie.",
+    "ownText": "Oznaczone jako własny tekst.",
+    "quotedText": "Oznaczone jako wzięte od kogoś innego.",
+    "nothing": "Nikt jeszcze nic nie zapisał.",
+    "ended": "Zgoda się skończyła."
+  },
+  "line": {
+    "will": "Co dotyczy „{title}”",
+    "leave": "nic nie zapisuj",
+    "keep": "zostaw, jak jest",
+    "away": "usuń, co zapisano",
+    "take": "Przyjmij: {state}",
+    "noYears": "(bez roku śmierci)",
+    "alive": "(bez roku śmierci, urodzony niedawno)",
+    "longDead": "(starożytność)",
+    "died": "(zm. {year})",
+    "why": "Dlaczego",
+    "licence": "Jaka licencja",
+    "from": "Kto się zgodził",
+    "for": "Na co",
+    "until": "Do (ostatni dzień)",
+    "fromOpen": "Tę bibliotekę może czytać każdy, dlatego imię nie jest tu zapisywane. Zachowaj je w prywatnej notatce.",
+    "uses": "Co wolno zrobić z całym tekstem",
+    "never": "Nie dla klasy i nie dla wszystkich, dopóki jest chronione lub do sprawdzenia.",
+    "narrower": "Wolno będzie mniej niż dotąd. Od teraz tekst zostaje tutaj. Tego, co ktoś już przeczytał, zapisał, wydrukował lub przepisał, nie da się cofnąć. Niżej widać, gdzie on jest.",
+    "wider": "Wolno będzie więcej niż dotąd. Czy na pewno?",
+    "stands": "Gdzie jest:",
+    "text": "cały tekst",
+    "nowhere": "Tylko ten opis. Nie ma tu tekstu ani cytatu.",
+    "moreQuotes": {
+      "one": "i jeszcze {count} cytat",
+      "few": "i jeszcze {count} cytaty",
+      "many": "i jeszcze {count} cytatów",
+      "other": "i jeszcze {count} cytaty"
+    },
+    "papers": "W zapiskach o importach i w koszu mogą być jeszcze starsze słowa. Widzą je tylko ci, którzy tu piszą.",
+    "parts": "Części ({count})",
+    "partsHint": "Tylko gdy część jest inna niż całość: chroniony wstęp w wolnej książce.",
+    "part": "Część",
+    "entry": "Otwórz źródło"
+  },
+  "preview": {
+    "nothing": "Wszystko już tak zapisano.",
+    "records": {
+      "one": "Zapisane zostanie {count} źródło lub część.",
+      "few": "Zapisane zostaną {count} źródła i części.",
+      "many": "Zapisanych zostanie {count} źródeł i części.",
+      "other": "Zapisane zostaną {count} źródła i części."
+    },
+    "people": {
+      "one": "{count} osoba dostanie rok śmierci.",
+      "few": "{count} osoby dostaną rok śmierci.",
+      "many": "{count} osób dostanie rok śmierci.",
+      "other": "{count} osoby dostaną rok śmierci."
+    },
+    "closed": {
+      "one": "{count} jest w bibliotece, w której tylko czytasz; zostanie pominięte.",
+      "few": "{count} są w bibliotece, w której tylko czytasz; zostaną pominięte.",
+      "many": "{count} jest w bibliotece, w której tylko czytasz; zostaną pominięte.",
+      "other": "{count} są w bibliotece, w której tylko czytasz; zostaną pominięte."
+    },
+    "notYet": "Nikt jeszcze nie zauważy zmiany: ta biblioteka nie pilnuje praw. Włączysz to niżej, gdy zechcesz.",
+    "back": "Cały krok można potem cofnąć.",
+    "save": "Zapisz",
+    "done": "Zapisano."
+  },
+  "runs": {
+    "title": "Co zapisano i droga powrotna ({count})",
+    "says": "Cofnięcie przywraca wszystko, jak było. Co od tego czasu znów zmieniono, zostaje.",
+    "what": {
+      "one": "{count} źródło",
+      "few": "{count} źródła",
+      "many": "{count} źródeł",
+      "other": "{count} źródła"
+    },
+    "undo": "Cofnij",
+    "back": "Cofnięto: {count}.",
+    "backSome": "Cofnięto: {count}. Zostawiono, bo ktoś je od tego czasu zmienił: {stays}."
+  },
+  "readers": {
+    "members": "Członkowie",
+    "classes": "Klasy",
+    "links": "Osoby z linkiem",
+    "everybody": "Wszyscy"
+  },
+  "guard": {
+    "title": "Ta biblioteka pilnuje praw",
+    "on": "Włączone. Usługa daje cały tekst lub plik tylko tym, do których może trafić. Inni nadal widzą książkę, nazwy i długość jej części oraz to, co z niej zacytowano, ale nie tekst.",
+    "off": "Wyłączone. Kto czyta tę bibliotekę, czyta w niej każdy tekst, jak dotąd.",
+    "honest": {
+      "whole": "Rozdział wychodzi cały albo wcale; krótki fragment idzie jako cytat. Ile z książki ma już klasa, aplikacja nie liczy.",
+      "public": "Tego, co raz było publiczne albo leży już na czyimś urządzeniu, nie da się cofnąć. Otwarty plik może zostać w przeglądarce jeszcze przez dzień.",
+      "whom": "Chroni całe teksty, obrazy i pliki przed tymi, którzy czytają. Nie chroni przed tymi, którzy tu piszą: mogą je otworzyć członkom, skopiować albo przenieść. Prawo pisania daj tylko tym, którym ufasz w sprawie tekstów.",
+      "elsewhere": "Tekstów w Skryptorium, w światach i w Orbis nie da się pilnować.",
+      "words": "Przepisanych słów nikt nie rozpozna, a kto powie „wolne”, temu się wierzy.",
+      "off": "Wyłączenie od razu oddaje wszystko z powrotem. Starsza wersja usługi też."
+    },
+    "leads": "Przełącza to tylko ten, kto prowadzi grupę.",
+    "askOn": "Zobacz, co się zmieni",
+    "askOff": "Wyłącz …",
+    "what": "Po włączeniu:",
+    "nobody": "Dla nikogo nic się nie zmieni.",
+    "lose": {
+      "one": "{who}: nie będzie już {count} tekstu lub pliku.",
+      "few": "{who}: nie będzie już {count} tekstów i plików.",
+      "many": "{who}: nie będzie już {count} tekstów i plików.",
+      "other": "{who}: nie będzie już {count} tekstów i plików."
+    },
+    "get": {
+      "one": "{who}: dojdzie {count} tekst lub plik.",
+      "few": "{who}: dojdą {count} teksty i pliki.",
+      "many": "{who}: dojdzie {count} tekstów i plików.",
+      "other": "{who}: dojdą {count} teksty i pliki."
+    },
+    "which": "Które ({count})",
+    "andMore": "i jeszcze {count}",
+    "file": "plik",
+    "unnamed": "tekst lub plik bez nazwy",
+    "wide": {
+      "one": "Po wyłączeniu znów wyjdzie {count} tekst, plik lub wcześniejsza wersja.",
+      "few": "Po wyłączeniu znów wyjdą {count} teksty, pliki i wcześniejsze wersje.",
+      "many": "Po wyłączeniu znów wyjdzie {count} tekstów, plików i wcześniejszych wersji.",
+      "other": "Po wyłączeniu znów wyjdą {count} teksty, pliki i wcześniejsze wersje."
+    },
+    "turnOn": "Pilnuj praw",
+    "turnOff": "Wyłącz",
+    "isOn": "Ta biblioteka pilnuje teraz praw.",
+    "changed": "W międzyczasie coś się zmieniło. Proszę jeszcze raz spojrzeć na liczby.",
+    "isOff": "Wyłączono.",
+    "public": {
+      "one": "Tego nie można teraz wyłączyć: grupa jest publiczna i każdy od razu zobaczyłby {count} tekst, plik lub wcześniejszą wersję. Najpierw zamknij grupę albo otwórz to osobno.",
+      "few": "Tego nie można teraz wyłączyć: grupa jest publiczna i każdy od razu zobaczyłby {count} teksty, pliki i wcześniejsze wersje. Najpierw zamknij grupę albo otwórz je po kolei.",
+      "many": "Tego nie można teraz wyłączyć: grupa jest publiczna i każdy od razu zobaczyłby {count} tekstów, plików i wcześniejszych wersji. Najpierw zamknij grupę albo otwórz je po kolei.",
+      "other": "Tego nie można teraz wyłączyć: grupa jest publiczna i każdy od razu zobaczyłby {count} teksty, pliki i wcześniejsze wersje. Najpierw zamknij grupę albo otwórz je po kolei."
+    },
+    "wideWho": "Będą mogli je czytać: {list}.",
+    "wideNobody": "Teraz nikt tu nie czyta oprócz tych, którzy piszą; kto dołączy później, będzie mógł."
+  },
+  "outside": {
+    "title": "Już otwarte dla innych",
+    "says": "To, co inni mogą teraz czytać, choć jest chronione lub do sprawdzenia. Tylko pokazane: nic nie jest tu przenoszone ani zmieniane.",
+    "none": "Nic nie znaleziono w otwartych bibliotekach.",
+    "everybody": "Każdy może czytać ({count})",
+    "others": "Inni członkowie mogą czytać ({count})",
+    "something": "coś",
+    "why": {
+      "protected": "chronione",
+      "unclear": "nikt jeszcze nie zapisał, czy jest wolne",
+      "long": "wyjątkowo długi cytat: czy cały jest potrzebny?",
+      "log": "zapisek o imporcie zachowuje wszystkie wczytane słowa",
+      "names": "wymienia coś, co możesz czytać tylko ty: {at}",
+      "points": "wskazuje na coś, co możesz czytać tylko ty: {at}"
+    }
+  },
+  "table": {
+    "title": "Dodaj tabelę (csv) lub JSON",
+    "says": "Jeden wiersz na źródło. Pierwszy wiersz nazywa kolumny: tytuł, autor, rok śmierci, tłumacz, rok śmierci tłumacza, prawa, uwagi. Kolejność dowolna, także po angielsku lub niemiecku.",
+    "file": "Wybierz plik",
+    "sample": "Pokaż przykład",
+    "paste": "Albo wklej tutaj",
+    "noHeading": "Pierwszy wiersz musi nazwać kolumnę ze źródłem, na przykład „tytuł”.",
+    "tooBig": "Plik jest większy niż 5 MB.",
+    "met": "{count} z {all} wierszy pasuje do źródła.",
+    "without": "Dla {count} źródeł nie ma wiersza.",
+    "columns": "Nieużyte: {list}.",
+    "pairs": "Który wiersz pasuje do którego źródła",
+    "none": "Wiersze bez źródła ({count})",
+    "several": "Wiersze pasujące do kilku źródeł lub do takiego, które ma już wiersz ({count})",
+    "by": {
+      "id": "po identyfikatorze",
+      "key": "po skrócie",
+      "isbn": "po ISBN",
+      "title": "po tytule"
+    },
+    "take": "Przenieś do listy",
+    "taken": "Jest na liście poniżej. Nic jeszcze nie zapisano."
+  },
+  "json": {
+    "summary": "Jako JSON",
+    "lead": "Zapisz, co ustalono, albo wczytaj. Najpierw trafia na listę; tam potwierdzasz.",
+    "says": "Prawa źródeł biblioteki. Import jest propozycją: człowiek ją ogląda i potwierdza na stronie „Prawa”.",
+    "format": "To nie jest dokument o prawach ({format}).",
+    "version": "Można czytać tylko wersję {version}.",
+    "list": "Brakuje listy „rights”.",
+    "unknownKey": "Wiersz {n}: „{key}” jest nieznane i zostanie pominięte.",
+    "noThing": "Wiersz {n}: nie podano, które źródło.",
+    "noState": "Wiersz {n}: „{state}” to nie stan. Możliwe: {list}.",
+    "noFrom": "Wiersz {n}: zgoda wymaga „from”.",
+    "noLicence": "Wiersz {n}: licencja wymaga „licence”.",
+    "noDay": "Wiersz {n}: „until” musi być dniem, np. 2027-06-30.",
+    "noUse": "Wiersz {n}: „uses” przyjmuje tylko {list}.",
+    "keys": {
+      "of": "źródło: „@skrót”, identyfikator lub tytuł",
+      "title": "tytuł, tylko do czytania (albo zamiast „of”)",
+      "author": "autor, gdy kilka źródeł ma ten sam tytuł",
+      "part": "identyfikator części tekstu, gdy chodzi tylko o nią",
+      "state": "jeden ze stanów poniżej",
+      "why": "powód, w kilku słowach",
+      "licence": "nazwa licencji",
+      "from": "kto udzielił zgody",
+      "for": "na co jest zgoda",
+      "until": "ostatni dzień, np. 2027-06-30",
+      "uses": "lista; bez niej obowiązuje to, na co pozwala stan"
+    }
+  },
+  "closed": {
+    "title": "Ten tekst nie jest tu otwarty",
+    "says": "Prawa do niego mogą należeć do kogoś. Możesz przeczytać go w samej książce.",
+    "look": "Znajdź w swoim egzemplarzu",
+    "web": "Otwórz stronę"
+  },
+  "out": {
+    "refused": {
+      "one": "Nic nie wydrukowano ani nie zapisano: nie pozwalają na to prawa do {list}.",
+      "few": "Nic nie wydrukowano ani nie zapisano: nie pozwalają na to prawa do tych tekstów: {list}.",
+      "many": "Nic nie wydrukowano ani nie zapisano: nie pozwalają na to prawa do tych tekstów: {list}.",
+      "other": "Nic nie wydrukowano ani nie zapisano: nie pozwalają na to prawa do tych tekstów: {list}."
+    },
+    "notShown": {
+      "one": "Nie pokazano innym: nie pozwalają na to prawa do {list}.",
+      "few": "Nie pokazano innym: nie pozwalają na to prawa do: {list}.",
+      "many": "Nie pokazano innym: nie pozwalają na to prawa do: {list}.",
+      "other": "Nie pokazano innym: nie pozwalają na to prawa do: {list}."
+    },
+    "left": {
+      "one": "Pominięto ze względu na prawa: {list}",
+      "few": "Pominięto ze względu na prawa ({count}): {list}",
+      "many": "Pominięto ze względu na prawa ({count}): {list}",
+      "other": "Pominięto ze względu na prawa ({count}): {list}"
+    },
+    "long": "Ten cytat jest wyjątkowo długi, a tekst nie jest wolny. Czy cały jest potrzebny?"
+  },
+  "translate": {
+    "scripture": "Pisma Świętego nie tłumaczy się tutaj: jego przekłady są sprawą Kościoła.",
+    "protected": "Oryginał jest chroniony. Na tłumaczenie musi się zgodzić ten, kto ma do niego prawa.",
+    "unclear": "Nikt jeszcze nie zapisał, czy oryginał jest wolny. Zapisz to na stronie „Prawa” jego biblioteki, wtedy można go tu tłumaczyć.",
+    "notFor": "Oryginał można tu pokazywać, ale to nie znaczy na pewno, że wolno go tłumaczyć."
+  },
+  "pictures": {
+    "title": {
+      "one": "{count} obraz",
+      "few": "{count} obrazy",
+      "many": "{count} obrazów",
+      "other": "{count} obrazy"
+    },
+    "out": {
+      "one": "{count} może iść do wszystkich",
+      "few": "{count} mogą iść do wszystkich",
+      "many": "{count} może iść do wszystkich",
+      "other": "{count} mogą iść do wszystkich"
+    },
+    "hint": "W wolnej książce może być zdjęcie, które nie jest wolne. Dlatego o każdym obrazie trzeba zapisać osobno; bez tego zostaje u tych, którzy tu piszą.",
+    "all": "Wszystkie obrazy tego tekstu:",
+    "unnamed": "Obraz bez nazwy",
+    "ask": "Tę kolekcję może otworzyć każdy. Jakim prawem te obrazy mogą tu stać?",
+    "askSays": "Odpowiedź zostanie zapisana przy każdym obrazie, który teraz dodasz. Bez odpowiedzi nic nie zostanie wysłane.",
+    "which": "Te obrazy są",
+    "none": "wybierz",
+    "why": "Skąd to wiesz? Przy licencji: jej nazwa",
+    "example": "Rysownik zmarł w 1890 r."
+  },
+  "lines": {
+    "title": "Otwarte, a niewyjaśnione",
+    "protected": "Ten tekst jest chroniony, a inni mogą go tu czytać.",
+    "unclear": "Nikt nie zapisał, czy ten tekst jest wolny, a inni mogą go tu czytać.",
+    "part": "Tylko ta część:",
+    "quotes": "Cytat inny niż w tekście",
+    "differs": "W tekście jest teraz: „{words}”",
+    "none": "Tych słów nie ma w tym miejscu tekstu."
+  },
+  "waits": {
+    "title": {
+      "one": "{count} tekst lub plik może według zapisu iść dalej. Czeka to na osobę, która prowadzi grupę; do tego czasu mają go najwyżej członkowie.",
+      "few": "{count} teksty i pliki mogą według zapisu iść dalej. Czeka to na osobę, która prowadzi grupę; do tego czasu mają je najwyżej członkowie.",
+      "many": "{count} tekstów i plików może według zapisu iść dalej. Czeka to na osobę, która prowadzi grupę; do tego czasu mają je najwyżej członkowie.",
+      "other": "{count} teksty i pliki mogą według zapisu iść dalej. Czeka to na osobę, która prowadzi grupę; do tego czasu mają je najwyżej członkowie."
+    },
+    "leads": {
+      "one": "{count} tekst lub plik czeka na ciebie: według zapisu może iść dalej niż do członków. Najpierw go obejrzyj.",
+      "few": "{count} teksty i pliki czekają na ciebie: według zapisu mogą iść dalej niż do członków. Najpierw je obejrzyj.",
+      "many": "{count} tekstów i plików czeka na ciebie: według zapisu mogą iść dalej niż do członków. Najpierw je obejrzyj.",
+      "other": "{count} teksty i pliki czekają na ciebie: według zapisu mogą iść dalej niż do członków. Najpierw je obejrzyj."
+    },
+    "let": "Puść je dalej"
+  }
+}

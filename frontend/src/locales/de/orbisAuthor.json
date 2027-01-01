@@ -116,7 +116,9 @@
     "region": "Eine Region",
     "whichRegion": "Welche Region?",
     "tower": "Ein Turm",
-    "whichTower": "Welcher Turm?"
+    "whichTower": "Welcher Turm?",
+    "filters": "Die Filter",
+    "filtersName": "alle Filter dieser Welt"
   },
   "choose": "Wählen …",
   "base": {

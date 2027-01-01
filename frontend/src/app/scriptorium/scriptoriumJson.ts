@@ -28,7 +28,7 @@ import { archiveDataGuide } from './archiveDataFormat';
 import { belongsTable } from '../library/belongs';
 import { indexWarnings, repeatsCore, repeatsCoreLine } from './archiveChecks';
 import { mergeOpenPoints } from './openPoints';
-import { readAmount, planLibraryImport, exportLibrary, kindsDoc, LIBRARY_FORMAT, markupDoc, bibleDoc, SCRIPTORIUM_FORMAT, type ExtraField, type FormatSpec, type ImportBase, type LibraryImportPlan } from '../library/libraryJson';
+import { countLines, readAmount, planLibraryImport, exportLibrary, kindsDoc, LIBRARY_FORMAT, markupDoc, bibleDoc, SCRIPTORIUM_FORMAT, type ExtraField, type FormatSpec, type ImportBase, type LibraryImportPlan } from '../library/libraryJson';
 import { t } from '../core/i18n';
 import { isUuid } from '../library/library';
 import { ADDITION, ids, itemsOf, slug, str, WRITING_KINDS, type LibEntry, type Lookup } from '../library/libraryKinds';
@@ -452,6 +452,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     : planLibraryImport(lifted, wide, scriptoriumSpec(lifted, wide, ctx));
   if ('error' in first) return first;
   let planned: LibraryImportPlan = first;
+  const counted = first.lines.length === 0 ? 0 : countLines(first.drafts, first, BASE_SPEC.kinds).length;
   /* 2026-12-23 — `"<field>$": "replace"`: the given list as read, before what is stored is merged in (`importFix.ts`). */
   const incoming = new Map<string, Map<string, Record<string, unknown>[]>>();
   for (const draft of planned.drafts) {
@@ -523,6 +524,8 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   markProposals(keep, base as ImportBase & { backlinks?: (id: string) => readonly LibEntry[] });
   const dropped = planned.drafts.length - keep.length;
   planned = { ...planned, drafts: keep, updated: planned.updated - dropped, unchanged: planned.unchanged + dropped, warnings: [...planned.warnings, ...protectWarnings, ...passageWarnings, ...detachedWarnings(keep, base), ...indexWarnings(keep, (base as ImportBase & { all?: () => readonly LibEntry[] }).all?.() ?? [])] };
+  /* counted anew: what turned out to be as it was is not "changed" */
+  if (counted > 0) planned = { ...planned, lines: [...countLines(keep, planned, BASE_SPEC.kinds), ...planned.lines.slice(counted)] };
   /* 2026-12-25 — where everything will stand, and new texts that look like stored ones (`library/importStand.ts`). */
   {
     const withAll = base as ImportBase & { all?: () => readonly LibEntry[] };

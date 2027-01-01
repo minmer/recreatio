@@ -192,6 +192,37 @@
     "chatReadersShort": {
       "one": "{count} reader",
       "other": "{count} readers"
+    },
+    "theirs": "This link belongs to this person, and nobody else sees it. If they lost it, make a new one: the old one stops working, and everything they entered stays.",
+    "theirsAdmin": "This link belongs to this person, and nobody else sees it. If they lost it, somebody who leads the group can make a new one.",
+    "theirsHeld": "This person connected the place with their account. They get in by signing in and make a new link themselves. Did you give the link to the wrong person? Whoever has the old link opens it and presses “That was not me”. After that you can make a new one here.",
+    "theirsNew": "Make a new link for this person",
+    "theirsAsk": "Make a new link for this person? The one they have stops working at once. You see the new one only this time: send it to them right away. Whoever opens it first gets the place.",
+    "theirsOnce": "You see this link only now. Send it to this person. Once they have opened it, it works for nobody else.",
+    "theirsWaits": "A new link was made on {date} and has not been opened yet.",
+    "many": {
+      "open": {
+        "one": "Link for {count} person who never had one",
+        "other": "Links for {count} people who never had one"
+      },
+      "title": "Links to hand over",
+      "says": {
+        "one": "A link of their own is made for {count} person who was entered by hand. You see it only this one time: print or copy it right away. Whoever opens it first gets the place.",
+        "other": "A link of their own is made for each of {count} people who were entered by hand. You see the links only this one time: print or copy them right away. Whoever opens one first gets the place."
+      },
+      "sent": "If you once sent one of them a link that nobody has opened yet, that one stops working.",
+      "make": {
+        "one": "Make {count} link",
+        "other": "Make {count} links"
+      },
+      "rest": "Make the missing ones",
+      "making": "{done} of {count} made. Please leave this page open.",
+      "once": "You see these links only now.",
+      "missed": "It did not work for these people:",
+      "copy": "Copy all (name and link)",
+      "closeAsk": "The links are neither printed nor copied yet. If you close now, you never see them again. Close anyway?",
+      "paper": "Your personal link. Scan the code and open your place yourself: it works only once. After that you have a link of your own.",
+      "print": "Print all"
     }
   },
   "own": {

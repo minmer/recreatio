@@ -33,6 +33,8 @@ import { keyText, kindOfWord, labelKey, labelMatches, looksLikeLabel, NOT_A_TARG
 import { isObject } from '../core/jsonKit';
 import { fold } from '../shell/search';
 import { partWords } from './words';
+import { readCopyKind, type CopyKind } from './cite/copyKinds';
+import { placesOf } from './figures/figures';
 
 export const SOURCE_FORMAT = 'recreatio/source-text';
 export const SOURCE_VERSION = 1;
@@ -93,6 +95,8 @@ export interface Edition {
   /** Gedruckte Seite = PDF-Seite − dieser Abstand (wo er überall gilt). */
   readonly pdfPageOffset?: number;
   readonly language?: string;
+  /** 2026-12-31 — what kind of copy the text was taken from; it decides how a footnote names the place (`cite/`). */
+  readonly copy?: CopyKind;
   /** Zählung der Psalmen in diesem Text (nur Pismo Święte). */
   readonly psalms?: 'hebrew' | 'greek';
   readonly note?: string;
@@ -171,6 +175,7 @@ export function readManifest(data: EntryData): TextManifest {
       ...(s(edition.language) === '' ? {} : { language: s(edition.language) }),
       ...(edition.psalms === 'greek' || edition.psalms === 'hebrew' ? { psalms: edition.psalms } : {}),
       ...(s(edition.note) === '' ? {} : { note: s(edition.note) }),
+      ...(readCopyKind(edition.copy) === undefined ? {} : { copy: readCopyKind(edition.copy)! }),
       ...macrosOf(edition.macros)
     },
     parts: (Array.isArray(data.parts) ? data.parts : []).filter(isObject).map((p) => ({
@@ -396,13 +401,15 @@ interface Located {
 }
 
 export const placeOptions = (edition: Edition): PlaceOptions => (edition.psalms === undefined ? {} : { psalms: edition.psalms });
+/** 2026-12-31 — the same for a place written AT the text (a block, the ends of a part), not asked for: "Jud 1" can head the only chapter. */
+export const textOptions = (edition: Edition): PlaceOptions => ({ ...placeOptions(edition), inText: true });
 
 /** Die Blöcke mit lesbarer Stelle; ein Block ohne eigene erbt keine (Überschriften, Absätze dazwischen). */
 export function locate(blocks: readonly SourceBlock[], scheme: SchemeId, edition: Edition = {}): Located[] {
   const out: Located[] = [];
   blocks.forEach((b, index) => {
     if (b.loc === undefined || b.loc.trim() === '') return;
-    const place = parsePlace(b.loc, scheme, placeOptions(edition));
+    const place = parsePlace(b.loc, scheme, textOptions(edition));
     if (place.spans.length > 0) out.push({ index, spans: place.spans });
   });
   return out;
@@ -421,7 +428,7 @@ export function findBlocks(blocks: readonly SourceBlock[], place: Place, scheme:
     let current: readonly Span[] = [];
     blocks.forEach((b, i) => {
       if (b.type === 'note' || b.type === 'page') return;
-      if (b.loc !== undefined && b.loc.trim() !== '') current = parsePlace(b.loc, scheme, placeOptions(edition)).spans;
+      if (b.loc !== undefined && b.loc.trim() !== '') current = parsePlace(b.loc, scheme, textOptions(edition)).spans;
       if (current.length > 0) owned.push({ index: i, spans: current });
     });
     /*
@@ -517,8 +524,8 @@ export function placeInManifest(manifest: TextManifest, locator: string): TextPl
   if (place.spans.length > 0) {
     const hits = parts.filter((p) => {
       if (p.first === undefined) return false;
-      const a = parsePlace(p.first, manifest.scheme, placeOptions(manifest.edition)).spans[0];
-      const b = parsePlace(p.last ?? p.first, manifest.scheme, placeOptions(manifest.edition)).spans.slice(-1)[0];
+      const a = parsePlace(p.first, manifest.scheme, textOptions(manifest.edition)).spans[0];
+      const b = parsePlace(p.last ?? p.first, manifest.scheme, textOptions(manifest.edition)).spans.slice(-1)[0];
       if (a === undefined || b === undefined) return false;
       return place.spans.some((want) => overlap({ from: a.from, to: b.to }, want));
     });
@@ -574,7 +581,7 @@ const MAX_DEPTH = 4;
 const SHOWN_WARNINGS = 25;
 
 /** Ein Dollarzeichen, das keinen Wzór beginnt und nicht als `\$` geschrieben ist? */
-function strayDollar(text: string): boolean {
+export function strayDollar(text: string): boolean {
   for (let i = 0; i < text.length; i += 1) {
     if (text[i] === '\\' && text[i + 1] === '$') { i += 1; continue; }
     if (text[i] !== '$') continue;
@@ -662,6 +669,8 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
     ...(prior.language === undefined ? {} : { language: prior.language }),
     ...(prior.psalms === undefined ? {} : { psalms: prior.psalms }),
     ...(prior.note === undefined ? {} : { note: prior.note }),
+    ...(prior.copy === undefined ? {} : { copy: prior.copy }),
+    ...(readCopyKind(ed.copy) === undefined ? {} : { copy: readCopyKind(ed.copy)! }),
     ...(typeof ed.pdfPageOffset === 'number' && Number.isInteger(ed.pdfPageOffset) ? { pdfPageOffset: ed.pdfPageOffset } : {}),
     ...(s(ed.language) === '' ? {} : { language: s(ed.language).slice(0, 20) }),
     ...(ed.psalms === 'greek' || ed.psalms === 'hebrew' ? { psalms: ed.psalms } : {}),
@@ -888,10 +897,12 @@ export function planSourceImport(raw: unknown, ctx: ImportContext): SourcePlan |
   if (doubles.length > SHOWN_WARNINGS) warnings.push(t('librarySource.import.labelTwiceMore', { count: doubles.length - SHOWN_WARNINGS }));
   const others = (ctx.manifest?.parts ?? []).filter((p) => p.key !== key).flatMap((p) => (p.labels ?? []).map(readKeyText)).filter((k): k is LabelKey => k !== null);
   const missing: string[] = [];
+  /* the printed number of a picture often stands beside it, in a paragraph of its own: the reader finds it there (`figures.ts`) */
+  const printed = refs.length === 0 ? [] : placesOf('', blocks).flatMap((p) => p.key ?? []);
   for (const ref of refs) {
     const want = labelKey(ref.label);
     if (want === null) { missing.push(t('librarySource.import.refNoNumber', { label: ref.label, where: ref.where })); continue; }
-    if (!labelsHere.some((l) => labelMatches(want, l.key)) && !others.some((k) => labelMatches(want, k))) missing.push(t('librarySource.import.refAt', { label: ref.label, where: ref.where }));
+    if (!labelsHere.some((l) => labelMatches(want, l.key)) && !printed.some((k) => labelMatches(want, k)) && !others.some((k) => labelMatches(want, k))) missing.push(t('librarySource.import.refAt', { label: ref.label, where: ref.where }));
   }
   if (missing.length > 0) warnings.push(t('librarySource.import.refsMissing', { list: missing.slice(0, 8).join(', ') + (missing.length > 8 ? t('librarySource.import.andOthers', { count: missing.length - 8 }) : '') }));
   /* Fehlende Seiten: eine Lücke zwischen zwei Seiten derselben Zählung (leere Seiten, Bilder — oder Ausgelassenes). */
@@ -1125,9 +1136,9 @@ ${sourceTextDescription(scheme)}`;
 /** 2026-11-01 — was eine KI bei Wzory, Aussagen und Rysunki tun soll, in drei Sätzen (vor der Beschreibung). */
 export const mathAsk = (): string => t('librarySource.describe.mathAsk');
 
-/** Eine Stelle schön (für Kopf und Liste der Teile). */
+/** Eine Stelle einheitlich, in ganzen Versen — die Abschrift für AI wird im Dienst als geschriebener Text verglichen (`AiAccess.PlaceMatches`). */
 export const placeLabel = (loc: string | undefined, scheme: SchemeId, edition: Edition = {}): string =>
-  loc === undefined || loc === '' ? '' : formatPlace(parsePlace(loc, scheme, placeOptions(edition)), loc);
+  loc === undefined || loc === '' ? '' : formatPlace(parsePlace(loc, scheme, placeOptions(edition)), loc, true);
 
 export const pageRangeLabel = (pages: readonly [number, number] | undefined): string => {
   if (pages === undefined) return '';
@@ -1226,7 +1237,7 @@ export interface OverlapFinding {
 
 export function overlapFindings(manifest: TextManifest | undefined, plan: SourcePlan, blocksOf?: (key: string) => readonly SourceBlock[] | undefined): OverlapFinding[] {
   if (manifest === undefined) return [];
-  const opts = placeOptions(plan.edition);
+  const opts = textOptions(plan.edition);
   const range = (first?: string, last?: string): Span | null => {
     if (first === undefined) return null;
     const a = parsePlace(first, plan.scheme, opts).spans[0];
@@ -1320,9 +1331,10 @@ export const samePart = (before: Pick<PartData, 'label' | 'order' | 'blocks'>, p
  * DIE STELLE EINER AUSWAHL — von Block `first` bis Block `last` eines Teils: in der Struktur
  * (von der ersten bis zur letzten Stelle, die die Blöcke tragen oder erben), bei `pages`
  * die Seiten, auf denen sie stehen (sie gelten in genau dieser Ausgabe, deren Zitat es wird).
+ * 2027-01-01 — a Bible with the Greek counting: its psalms by its OWN numbers. Whoever reads the place asks the work how it counts (`placeOptions`).
  */
 export function selectionLocator(blocks: readonly SourceBlock[], first: number, last: number, scheme: SchemeId, edition: Edition = {}): string {
-  const opts = placeOptions(edition);
+  const { psalms: _, ...opts } = placeOptions(edition);
   const lo = Math.min(first, last);
   const hi = Math.max(first, last);
   const spanAt = (i: number): readonly Span[] => {
@@ -1335,7 +1347,10 @@ export function selectionLocator(blocks: readonly SourceBlock[], first: number, 
   const a = spanAt(lo);
   const b = spanAt(hi);
   if (scheme !== 'pages' && a.length > 0 && b.length > 0) {
-    return formatPlace({ scheme, spans: [{ from: a[0]!.from, to: b[b.length - 1]!.to }], pages: [], rest: '' });
+    const first = a[0]!, final = b[b.length - 1]!, one = lo === hi || first === final;
+    /* the letters of the first and of the last verse go along, where the text itself has them ("Est 4,17b") */
+    const marks = { ...(first.marks?.a === undefined ? {} : { a: first.marks.a }), ...(final.marks?.b !== undefined ? { b: final.marks.b } : one || final.marks?.a === undefined ? {} : { b: final.marks.a }), ...(first.marks?.short === true ? { short: true as const } : {}) };
+    return formatPlace({ scheme, spans: [{ from: first.from, to: final.to, ...(Object.keys(marks).length === 0 ? {} : { marks }) }], pages: [], rest: '' });
   }
   const pages = blockPages(blocks).slice(lo, hi + 1).filter((p): p is { from: number; to: number } => p !== null);
   if (pages.length === 0) return '';
@@ -1365,7 +1380,7 @@ export function alignEditions(
   const spansOf = (blocks: readonly SourceBlock[], scheme: SchemeId, edition: Edition = {}) => {
     let current: readonly Span[] = [];
     return blocks.map((block) => {
-      const own = block.loc !== undefined && block.loc.trim() !== '' ? parsePlace(block.loc, scheme, placeOptions(edition)).spans : null;
+      const own = block.loc !== undefined && block.loc.trim() !== '' ? parsePlace(block.loc, scheme, textOptions(edition)).spans : null;
       if (own !== null) current = own;
       return { own, current };
     });

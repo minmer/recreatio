@@ -143,7 +143,10 @@ export const ROUTES = {
   piesn: { slugged: true, needsIdentity: false },
 
   /* 2026-12-27 (0164) — HOW THE MAP LOADS on people's devices: anonymous numbers, for everybody (`telemetry/TelemetryPage.tsx`). */
-  telemetria: { slugged: false, needsIdentity: false }
+  telemetria: { slugged: false, needsIdentity: false },
+
+  /* 2026-12-31 — THE LASTING ADDRESS OF A PASSAGE: `#/passage/<id>/<place>/<words>` (`library/passage/`), without an account. */
+  passage: { slugged: true, needsIdentity: false }
 } as const satisfies Readonly<Record<string, RouteDef>>;
 
 export type Route = keyof typeof ROUTES;

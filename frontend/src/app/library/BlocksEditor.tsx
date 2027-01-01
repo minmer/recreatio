@@ -21,7 +21,7 @@ type BlockType = CommentBlock['type'];
 type RefShown = (ref: string) => { readonly text: string; readonly readable: boolean };
 
 /** Die Wahl eines Verweises — gibt eine Kennung (oder bricht ab). */
-type RefPickerSlot = (props: { readonly onPick: (id: string) => void; readonly onCancel: () => void }) => ReactNode;
+type RefPickerSlot = (props: { readonly onPick: (id: string, locator?: string) => void; readonly onCancel: () => void }) => ReactNode;
 
 /** Was aus einem Baustein wird, wenn man seine Form wechselt — nichts geht verloren. */
 function convert(block: CommentBlock, to: BlockType): CommentBlock {
@@ -181,7 +181,7 @@ function CellEditor({ cell, readOnly, onChange, shown, Picker }: { cell: Cell; r
       {picking && (
         <span className="lib-cm-pick">
           {Picker({
-            onPick: (id) => { onChange([...cell.filter((r) => !('text' in r) || r.text !== ''), { ref: id }]); setPicking(false); },
+            onPick: (id, locator = '') => { onChange([...cell.filter((r) => !('text' in r) || r.text !== ''), { ref: id, ...(locator === '' ? {} : { locator }) }]); setPicking(false); },
             onCancel: () => setPicking(false)
           })}
           <button type="button" className="wk-link-btn" onClick={() => setPicking(false)}>{t('common.cancel')}</button>

@@ -4,8 +4,13 @@
  * place every message is sent from. The service says with each conversation for which of one's own persons that holds.
  */
 
+import { forgetOnLeaving } from '../core/leaving';
+
 const quiet = new Map<string, ReadonlySet<string>>();
 const key = (id: string): string => id.toLowerCase();
+forgetOnLeaving(() => {
+  quiet.clear();
+});
 
 export const noteUnnamed = (chatId: string, ids: readonly string[] | undefined): void => {
   if (ids === undefined || ids.length === 0) quiet.delete(key(chatId));

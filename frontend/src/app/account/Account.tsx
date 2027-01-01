@@ -35,6 +35,7 @@ import { AppVersionLine } from './AppVersionLine';
 import { Choice } from './Choice';
 import { LANGUAGE, LanguagePage } from './LanguagePage';
 import { RulesPage } from './RulesPage';
+import { Trials } from './Trials';
 import { RULES_PAGE, rulesPath } from '../chat/RuleWay';
 import { linesOf, useContactRules } from '../chat/contactRules';
 import { APPEARANCE, AppearancePage } from './AppearancePage';
@@ -43,7 +44,8 @@ import { forget as forgetState } from '../core/prefs';
 import { keysFor } from '../core/ringOf';
 import { myRoleNames } from '../roles/roleNames';
 import { selfOf } from '../roles/roles';
-import { loadMySeats, type MySeat } from '../seats/seat';
+import { returnable } from '../seats/goneHere';
+import { loadMySeats, type GoneSeat, type MySeat } from '../seats/seat';
 import { PasswordInput } from '../ui/PasswordInput';
 import { useCrumbs } from '../shell/crumbTrail';
 import { WorkspaceLook } from '../notify/WorkspaceLook';
@@ -87,6 +89,8 @@ const MoreTools = lazy(() => import('./MoreTools'));
 /** 2026-12-20 — was dieses Gerät behält: Abschriften, Dateien, ganze Welten (`StoragePage.tsx`). */
 const STORAGE = 'urzadzenie';
 const StoragePage = lazy(() => import('./StoragePage'));
+const PlaceAccess = lazy(() => import('../seats/PlaceAccess'));
+const ComeBack = lazy(() => import('../seats/ComeBack').then((m) => ({ default: m.ComeBack })));
 
 /** 0138 — Dostęp dla AI: die MCP-Verbindungen und ihre Bereiche (`aiAccess/AiConnections.tsx`). */
 const AI_ACCESS = 'dostep-ai';
@@ -319,6 +323,8 @@ function AccountPage({ who }: { who: Who }) {
         {rest.map((one) => entry(one, 1))}
         <AppVersionLine />
       </section>
+
+      <Trials />
 
       {/* 2026-12-30 — the terms: what this account agreed to and when, and the pages themselves. */}
       <section aria-label={t('legal.links.label')}>
@@ -580,19 +586,25 @@ function DeleteAccount({ who }: { who: Who }) {
  */
 function MySeats({ ring }: { ring: Ring }) {
   const [seats, setSeats] = useState<readonly MySeat[] | null>(null);
+  /* 0171 (DECISIONS.md R30, R36) — a new link, who else is connected, and letting the place go: `seats/PlaceAccess.tsx`. */
+  const [links, setLinks] = useState(false);
+  const [gone, setGone] = useState<readonly GoneSeat[]>([]);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [left, setLeft] = useState(false);
+  const [round, setRound] = useState(0);
   const t = useT();
 
   useEffect(() => {
     let alive = true;
 
     void loadMySeats(ring)
-      .then(({ seats: found }) => { if (alive) setSeats(found); })
+      .then(({ seats: found, links: theirs, gone: away }) => { if (alive) { setSeats(found); setLinks(theirs); setGone(away); } })
       .catch(() => { if (alive) setSeats([]); });
 
     return () => { alive = false; };
-  }, [ring]);
+  }, [ring, round]);
 
-  if (seats === null || seats.length === 0) return null;
+  if (seats === null || (seats.length === 0 && gone.length === 0 && !left)) return null;
 
   return (
     <>
@@ -606,13 +618,28 @@ function MySeats({ ring }: { ring: Ring }) {
               {seat.recipientName !== null && (
                 <span className="wk-row-side"> · {seat.recipientName}</span>
               )}
+              {seat.status === 'revoked' && <span className="wk-row-side"> · {t('account.seats.revoked')}</span>}
+              {links && (
+                <details className="wk-fold" data-seat-access={seat.seatId}
+                  onToggle={(e) => { if (e.currentTarget.open) setOpen((had) => new Set([...had, seat.seatId])); }}>
+                  <summary>{t('account.seats.access')}</summary>
+                  {open.has(seat.seatId) && (
+                    <Suspense fallback={<Loading />}>
+                      <PlaceAccess seatId={seat.seatId} row={seat} onGone={() => { setLeft(true); setRound((n) => n + 1); }} />
+                    </Suspense>
+                  )}
+                </details>
+              )}
             </span>
-            <span className="wk-row-side">{seat.status === 'revoked' ? t('account.seats.revoked') : ''}</span>
           </li>
         ))}
       </ul>
 
-      <p className="wk-hint">{t('account.seats.hint')}</p>
+      {left && <p className="wk-done" role="status">{t('account.seats.left')}</p>}
+      {gone.map((one) => (returnable(one)
+        ? <Suspense key={one.seatId} fallback={null}><ComeBack gone={one} onBack={() => setRound((n) => n + 1)} /></Suspense>
+        : <p key={one.seatId} data-seat-gone={one.seatId}>{t('account.seats.gone', { group: one.areaName, date: when(one.at, t) })}{one.leads === true ? ` ${t('seats.back.leads')}` : ''}</p>))}
+      {seats.length > 0 && <p className="wk-hint">{t('account.seats.hint')} {t('seats.noWay.you')}</p>}
     </>
   );
 }

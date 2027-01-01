@@ -20,13 +20,37 @@ if (Environment.GetEnvironmentVariable("CHECKS_ONLY") is { Length: > 0 } only)
         Console.WriteLine($"Passed {checks} checks about entering a group{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
         Environment.Exit(failures.Count > 0 ? 1 : 0);
     }
+    if (only == "links")
+    {
+        await PersonalLinkChecks.RunAsync(Check);
+        Console.WriteLine($"Passed {checks} checks about personal links{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
+        Environment.Exit(failures.Count > 0 ? 1 : 0);
+    }
+    if (only == "rights")
+    {
+        await RightsReachChecks.RunAsync(Check);
+        Console.WriteLine($"Passed {checks} checks about libraries that keep rights{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
+        Environment.Exit(failures.Count > 0 ? 1 : 0);
+    }
+    if (only == "pictures")
+    {
+        await SourcePictureChecks.RunAsync(Check);
+        Console.WriteLine($"Passed {checks} checks about the pictures of a text{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
+        Environment.Exit(failures.Count > 0 ? 1 : 0);
+    }
+    if (only == "fetch")
+    {
+        await FetchSourceChecks.RunAsync(Check);
+        Console.WriteLine($"Passed {checks} checks about templates for websites{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
+        Environment.Exit(failures.Count > 0 ? 1 : 0);
+    }
     if (only == "contact")
     {
         await ContactRuleChecks.RunAsync(Check);
         Console.WriteLine($"Passed {checks} checks about rules between people{(failures.Count > 0 ? $", {failures.Count} FAILED" : "")}.");
         Environment.Exit(failures.Count > 0 ? 1 : 0);
     }
-    if (only is not ("pages" or "legal" or "entry" or "orbis")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\", \"legal\", \"entry\", \"enter\", \"groups\", \"kept\", \"orbis\" and \"contact\" are known, not \"{only}\".");
+    if (only is not ("pages" or "legal" or "entry" or "orbis")) throw new InvalidOperationException($"CHECKS_ONLY: only \"pages\", \"legal\", \"entry\", \"enter\", \"groups\", \"kept\", \"orbis\", \"links\", \"rights\", \"pictures\", \"fetch\" and \"contact\" are known, not \"{only}\".");
     foreach (var group in only == "legal" ? [AgreementChecks.RunAsync, AuthorBlockChecks.RunAsync]
                  : only == "entry" ? [GroupEntryChecks.RunAsync, GroupEnterChecks.RunAsync, GroupRightsChecks.RunAsync, GroupCreateChecks.RunAsync, AreaDeletionChecks.RunAsync]
                  : only == "orbis" ? [OrbisChecks.RunAsync, ClassChecks.RunAsync, EntryChecks.RunAsync, SeatKeyChecks.RunAsync, ReviewChecks.RunAsync] : new Func<Action<bool, string>, Task>[]
@@ -210,6 +234,8 @@ await RecordChecks.RunAsync(Check);
 await PageFileSealChecks.RunAsync(Check);
 /* 2026-12-30 — who gets a file of a page: stranger, member, link, seat, and each of them after they were removed. */
 await PageFileAccessChecks.RunAsync(Check);
+/* 2026-12-31 — the pictures of a source text: who gets them, asked of the service. */
+await SourcePictureChecks.RunAsync(Check);
 await PageBinChecks.RunAsync(Check);
 /* 2026-12-30 (0170) — who agreed to the terms before writing. */
 await AgreementChecks.RunAsync(Check);
@@ -233,6 +259,11 @@ await MoveTogetherChecks.RunAsync(Check);
 await MoveTogetherChecks.BigAsync(Check);
 /* 2026-12-29 — 0167: the layers of Orbis worlds — who reads, what a visitor never gets, files, answers, before the migration. */
 await OrbisChecks.RunAsync(Check);
+await PersonalLinkChecks.RunAsync(Check);
+/* 0172 — a library that keeps rights: who gets which text, earlier version, file and picture. */
+await RightsReachChecks.RunAsync(Check);
+/* 0172 — templates for websites: who reads them, who writes them, what is refused. */
+await FetchSourceChecks.RunAsync(Check);
 /* 2026-12-29 (0168) — the review log and Orbis for assistants. */
 await ReviewChecks.RunAsync(Check);
 /* 2026-12-25 — 0153: whom an appointment names; one household by its id. */

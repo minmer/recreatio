@@ -1,0 +1,153 @@
+{
+  "breviary": {
+    "title": "Breviary",
+    "open": "The breviary, new view: open today",
+    "none": "There is no breviary in your libraries yet.",
+    "days": "Day",
+    "before": "The day before",
+    "after": "The day after",
+    "today": "{date} · today",
+    "backToday": "Back to today",
+    "whole": "Whole day",
+    "more": "More",
+    "how": "How do you pray?",
+    "alone": "Alone",
+    "two": "In two choirs",
+    "letters": "Letters",
+    "letter": {
+      "normal": "Normal",
+      "large": "Large",
+      "larger": "Very large"
+    },
+    "collection": "Collection",
+    "picked": "What you chose here holds while this page is open. To keep it, choose it in the present breviary.",
+    "present": "Open this day in the present breviary (also to save it for reading without the internet)",
+    "text": "text",
+    "textOf": "The text and its versions: {place}"
+  },
+  "part": {
+    "changed": "The words were changed while you were reading. Open the page again.",
+    "closed": "This text cannot be read here.",
+    "find": "Where to find it"
+  },
+  "compare": {
+    "title": "Compare with the present breviary",
+    "says": "Every line, sign and title of every hour, on your device. Nothing is stored and nothing is sent.",
+    "fetched": "Pieces read from a website are not compared.",
+    "day": "This day",
+    "month": "31 days from here",
+    "stop": "Stop",
+    "running": "Comparing: {done} of {days} days",
+    "same": "No difference: {days} days, {hours} hours, {lines} lines.",
+    "differs": {
+      "one": "{count} difference in {days} days.",
+      "other": "{count} differences in {days} days."
+    },
+    "present": "Present breviary",
+    "form": "New view",
+    "nothing": "(nothing)",
+    "more": {
+      "one": "and {count} more",
+      "other": "and {count} more"
+    }
+  },
+  "order": {
+    "label": "Order",
+    "fixed": "Read from the beginning",
+    "date": "By date"
+  },
+  "list": {
+    "title": "Arrangements",
+    "name": "Name of the arrangement",
+    "make": "New arrangement"
+  },
+  "page": {
+    "arrange": "Arrange",
+    "songbook": "To the songbook",
+    "asForm": "Read it as one text (new view)",
+    "empty": "There is nothing in here yet.",
+    "emptyMine": "There is nothing in here yet. \"Arrange\" lets you add texts.",
+    "contents": {
+      "one": "Contents: {count} place",
+      "other": "Contents: {count} places"
+    },
+    "find": "Number, title or words of a line",
+    "further": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    },
+    "before": "Before: {date}",
+    "after": "After: {date}",
+    "nothing": "Nothing of its own for this day.",
+    "loose": {
+      "one": "{count} place does not say yet which exact wording it means. Look at it; then settle it.",
+      "other": "{count} places do not say yet which exact wording they mean. Look at them; then settle them."
+    },
+    "settle": "Settle the wording as it is now"
+  },
+  "place": {
+    "gone": "What stood here is not to be found.",
+    "hour": "Open {hour}, {date}"
+  },
+  "arrange": {
+    "read": "Read it",
+    "empty": "Add the first text below.",
+    "everyDay": "every day",
+    "loose": "wording not settled yet",
+    "changed": "the words were corrected: open it",
+    "day": "Day",
+    "dayOr": "Day (empty: every day)",
+    "remove": "Take it out",
+    "removeAsk": "Take \"{title}\" out of this arrangement? The text itself stays.",
+    "numberAsk": "Every text gets a number in the order of the list. The present numbers are replaced.",
+    "findText": "Find a text by its title",
+    "fromReader": "Passages of a book: mark the words while reading and choose \"Put into an arrangement\"."
+  },
+  "add": {
+    "open": "Put into an arrangement",
+    "into": "Into which arrangement",
+    "new": "A new one",
+    "newIn": "A new one in {name}",
+    "put": "Put it in",
+    "nowhere": "Arrangements lie in the Scriptorium. You do not write in any yet.",
+    "done": "It stands now in:"
+  },
+  "in": {
+    "title": "In which arrangements",
+    "also": "Where it also stands",
+    "none": "In no arrangement and no songbook yet.",
+    "same": "these words",
+    "other": "other words"
+  },
+  "json": {
+    "title": "JSON of this arrangement",
+    "lead": "Take the arrangement out as JSON or bring one in. The words of the texts are not in it.",
+    "file": "arrangement"
+  },
+  "guide": {
+    "head": "# Arrangements\n\nA document of the Scriptorium (format \"{format}\", version {version}). An ARRANGEMENT is a project (\"projectType\": \"form\") whose nodes are its places, in the order of \"order\". A place either shows words that stand somewhere else (\"from\"), or it is a heading, an instruction or a few own words. The words of a text are never copied into it.",
+    "rules": "Rules:\n- \"from\" names the text: {\"in\": \"wording\", \"entry\": \"@name\"} a version · {\"in\": \"liturgy\", \"entry\": \"…\"} a text of Liturgia · {\"in\": \"quote\", \"entry\": \"…\"} a quotation · {\"in\": \"text\", \"entry\": \"…\", \"field\": \"body\"} an own text · {\"in\": \"source\", \"work\": \"@book\", \"locator\": \"Ps 23\"} a passage of a book. The text must already be in a library.\n- Do not write \"rev\", \"key\" or \"words\": the app settles the exact wording with the owner after the import.\n- Never put the words of a text into \"line\" or \"title\". \"line\" is only for instructions and a few own words.\n- With \"formOrder\": \"date\" give each place its \"day\"; what stands on every day has none.\n- An existing place is changed by its id; what the document does not name stays.",
+    "example": "A whole example (made up):"
+  },
+  "fetched": {
+    "alwaysSays": "Then the text is read from the website as soon as a missing place comes into view. The website sees that a device asked.",
+    "closed": "The website has this day not open now.",
+    "unknown": "It is not known here which psalms belong to this hour. So nobody can say whether the website prays the same.",
+    "psalms": "The website prays other psalms in this hour. So only the link stands here.",
+    "part": "The website does not mark this part by itself. Please read it there.",
+    "page": "This hour could not be found there for certain. Please open the link.",
+    "look": "The psalms are the same; please see for yourself whether the celebration is too."
+  },
+  "out": {
+    "open": "Show, share, print",
+    "print": "Not on paper:",
+    "screen": "Not on the screen:",
+    "link": "Not by a link:",
+    "why": {
+      "rights": "its rights do not allow it",
+      "edition": "its edition does not allow it",
+      "words": "its words are not here or not settled",
+      "link": "only texts of Liturgia and own texts can be shared"
+    }
+  }
+}

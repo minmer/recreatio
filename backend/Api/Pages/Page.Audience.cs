@@ -62,7 +62,7 @@ public static partial class Page
             WHERE {which}
               AND a.revoked_at IS NULL AND a.status = N'active'
               AND (a.expires_at IS NULL OR a.expires_at > @now)
-              AND (a.verify_hash IS NULL OR a.verified_at IS NOT NULL)
+              AND (a.verify_hash IS NULL OR a.verified_at IS NOT NULL) AND {Audience.Whole("a")}
               AND ({Audience.AtHome("a", "@area")}
                    OR EXISTS (SELECT 1 FROM app.access_grant g WHERE g.access_id = a.id AND g.area_id = @area)
                    OR EXISTS (SELECT 1 FROM app.access_role_area rx WHERE rx.access_id = a.id AND rx.area_id = @area));

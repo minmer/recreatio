@@ -277,7 +277,8 @@
       "one": "Opened {count} message in this round",
       "other": "Opened {count} messages in this round"
     },
-    "clearMarks": "Clear marks"
+    "clearMarks": "Clear marks",
+    "pageOnly": "<code>{link}</code> is the address of the page. Whoever has opened their own link in this browser before, or is signed in, finds their place there. Nobody’s link changes. Somebody lost theirs? Open their entry and make a new one."
   },
   "list": {
     "ungrouping": "Taking out of the folder…",

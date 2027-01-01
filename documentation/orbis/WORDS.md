@@ -20,3 +20,6 @@ Used in the interface (`locales/*/orbis*.json`, `importPage`, `refs`, `lexicon`)
 | Lexicon (the part) | Lexicon | Lexicon (not declined) |
 | Bibliotheca (the part); one "library" in it | Bibliotheca; Bibliothek | Bibliotheca; biblioteka |
 | review log | Prüfprotokoll | dziennik przeglądu |
+| filter (for the author) | Filter | filtr |
+| choice (for the learner: what of the world is on) | Auswahl | zakres |
+| to wait (a tower that needs a higher class) | warten | czekać |

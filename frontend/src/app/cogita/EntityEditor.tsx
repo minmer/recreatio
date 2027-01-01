@@ -40,6 +40,8 @@ import { BlocksEditor } from '../library/BlocksEditor';
 import { blockData, blocksIn, isQuestion, THESIS_LIMIT, thesisOf, thesisProblem } from '../library/blocks';
 import { StatementMarks } from '../library/markupView';
 import { VisualInsert } from '../library/VisualInsert';
+import { PassagePick, PickButton } from '../library/pick/PickButton';
+import { useTrial } from '../core/trials';
 import { TextJump } from '../library/SourceJump';
 import { workLook } from '../library/sourceFind';
 import { blocksField } from './statements';
@@ -348,6 +350,13 @@ function QuantityInput({ field, env, writes, onEnvelope }: { field: FieldDef; en
   );
 }
 
+/** 2026-12-31 — a field that keeps a source and its place takes them from the one picker for passages. */
+const SOURCE_KINDS = ['work', 'quote'];
+function PassageOf({ field, writes, onPick }: { field: FieldDef; writes: boolean; onPick: (id: string, locator: string) => void }) {
+  const kinds = field.to === undefined ? SOURCE_KINDS : SOURCE_KINDS.filter((k) => field.to!.includes(k));
+  return writes && kinds.length > 0 ? <PickButton kinds={kinds} onSource={onPick} /> : null;
+}
+
 /** Ein Wert — in seiner Hülle, wenn das Feld unsicher sein darf (Stand, Quelle, Notiz) oder eine Stelle trägt (Schritt 11). */
 function OneValue({ field, raw, writes, onChange, onOpen }: { field: FieldDef; raw: unknown; writes: boolean; onChange: (v: unknown) => void; onOpen: (id: string) => void }) {
   const t = useT();
@@ -365,10 +374,10 @@ function OneValue({ field, raw, writes, onChange, onOpen }: { field: FieldDef; r
       onChange(typeof next.locator === 'string' && next.locator !== '' ? next : next.value);
     };
     return (
-      <span className="cg-row">
+      <><span className="cg-row">
         <PlainValue field={field} value={env.value} writes={writes} onChange={(v) => set({ value: v })} onOpen={onOpen} />
         <PlaceInput field={field} target={env.value} locator={typeof env.locator === 'string' ? env.locator : ''} writes={writes} onChange={(locator) => set({ locator })} />
-      </span>
+      </span><PassageOf field={field} writes={writes} onPick={(value, locator) => set({ value, locator })} /></>
     );
   }
   if (!field.uncertain) return <PlainValue field={field} value={isEnvelope(raw) ? raw.value : raw} writes={writes} onChange={onChange} onOpen={onOpen} />;
@@ -391,7 +400,7 @@ function OneValue({ field, raw, writes, onChange, onOpen }: { field: FieldDef; r
           {VALUE_STATES.map((s) => <option key={s} value={s}>{VALUE_STATE_LABEL[s]}</option>)}
         </select>
       </div>
-      {field.locator === true && <PlaceInput field={field} target={env.value} locator={typeof env.locator === 'string' ? env.locator : ''} writes={writes} onChange={(locator) => set({ locator })} />}
+      {field.locator === true && <><PlaceInput field={field} target={env.value} locator={typeof env.locator === 'string' ? env.locator : ''} writes={writes} onChange={(locator) => set({ locator })} /><PassageOf field={field} writes={writes} onPick={(value, locator) => set({ value, locator })} /></>}
       <SourceRow source={source} writes={writes} onChange={(s) => set({ source: s })} />
       <input value={typeof env.note === 'string' ? env.note : ''} placeholder={t('cogitaEdit.entity.note')} disabled={!writes} onChange={(e) => set({ note: e.target.value })} />
     </div>
@@ -408,6 +417,7 @@ function SourceRow({ source, writes, onChange }: { source: Record<string, unknow
       {writes ? <EntityPicker lib={lib} kinds={['work']} refs value={work} placeholder={t('cogitaEdit.entity.sourceWork')} onPick={(id) => onChange(id === null ? undefined : { ...source, work: id })} />
         : <span>{work === null ? '—' : <TexText text={entityNameTex(lib, work)} />}</span>}
       {work !== null && <input value={typeof source.locator === 'string' ? source.locator : ''} placeholder={t('cogitaEdit.entity.sourcePlace')} disabled={!writes} onChange={(e) => onChange({ ...source, locator: e.target.value || undefined })} />}
+      {writes && <PickButton kinds={['work']} onSource={(id, locator) => onChange({ ...source, work: id, locator: locator || undefined })} />}
     </div>
   );
 }
@@ -530,11 +540,17 @@ function PlainValue({ field, value, writes, onChange, onOpen }: { field: FieldDe
 function MarkupInput({ value, writes, onChange, onOpen }: { value: string; writes: boolean; onChange: (v: string) => void; onOpen: (id: string) => void }) {
   const t = useT();
   const { lib } = useCtx();
-  const [linking, setLinking] = useState(false);
+  const [linking, setLinking] = useState(false), [passage, setPassage] = useState(false), onePicker = useTrial('sources'), been = useRef(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  /** The words with their place at the mark; behind marked words only the place. */
+  const write = (text: string, block: boolean) => {
+    const at = been.current ? area.current?.selectionEnd ?? value.length : value.length, before = value.slice(0, at), gap = before === '' ? '' : block ? (before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n') : /\s$/.test(before) ? '' : ' ';
+    onChange(`${before}${gap}${text}${block && !value.slice(at).startsWith('\n') && at < value.length ? '\n\n' : ''}${value.slice(at)}`);
+    setPassage(false);
+  };
   return (
     <span className="cg">
-      <textarea ref={area} rows={4} value={value} disabled={!writes} onChange={(e) => onChange(e.target.value)} />
+      <textarea ref={area} rows={4} value={value} disabled={!writes} onFocus={() => { been.current = true; }} onChange={(e) => onChange(e.target.value)} />
       {/* 2026-11-16 — eine Grafik (Diagramm, Funktion, Schema, Baum, Zeitleiste, Tabelle) als Beispiel an der Schreibmarke. */}
       {writes && <VisualInsert value={value} onChange={onChange} area={area} />}
       {writes && (linking
@@ -548,6 +564,9 @@ function MarkupInput({ value, writes, onChange, onOpen }: { value: string; write
             onChange(`${value}${value.endsWith(' ') || value === '' ? '' : ' '}[[${name}|@${id}]]`);
           }} />
         : <button type="button" className="wk-link-btn" onClick={() => setLinking(true)}>{t('cogitaEdit.entity.addLink')}</button>)}
+      {writes && onePicker && (passage
+        ? <PassagePick store={lib.store as never} marked={area.current === null ? '' : value.slice(area.current.selectionStart, area.current.selectionEnd).trim()} onClose={() => setPassage(false)} onMarkup={write} />
+        : <button type="button" className="wk-link-btn" data-pick-open="" onClick={() => setPassage(true)}>{t('passagePick.button')}</button>)}
       {value.trim() !== '' && <div className="cg-card"><Markup text={value} onEntity={onOpen} lib={lib} /></div>}
     </span>
   );
@@ -704,7 +723,7 @@ function BlocksField({ field, raw, writes, onChange, label }: { field: FieldDef;
       <BlocksEditor blocks={blocks} readOnly={!writes}
         onChange={(next) => onChange(next.length === 0 ? undefined : next.map(blockData))}
         shown={(ref) => { const e = lib.entity(ref); return { text: e === undefined ? t('cogitaEdit.entity.linkUnavailable') : entityName(lib, ref), readable: e !== undefined }; }}
-        Picker={({ onPick }) => <EntityPicker lib={lib} refs value={null} placeholder={t('cogitaEdit.entity.searchEntry')} onPick={(id) => { if (id !== null) onPick(id); }} />} />
+        Picker={({ onPick }) => <><EntityPicker lib={lib} refs value={null} placeholder={t('cogitaEdit.entity.searchEntry')} onPick={(id) => { if (id !== null) onPick(id); }} /><PickButton kinds={SOURCE_KINDS} onSource={onPick} /></>} />
       <p className="lib-cm-lede">{t('cogitaEdit.entity.thesis')} {thesis === '' ? '—' : <>„<TexText text={thesis} />”</>}{isQuestion(blocks) ? t('cogitaEdit.entity.thesisQuestion') : ''}</p>
       {problem === 'missing' && blocks.length > 0 && <p className="wk-warn">{t('cogitaEdit.entity.thesisMissing')}</p>}
       {problem === 'long' && <p className="wk-warn">{t('cogitaEdit.entity.thesisLong', { n: THESIS_LIMIT })}</p>}

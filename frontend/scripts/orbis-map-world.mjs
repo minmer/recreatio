@@ -97,6 +97,13 @@ export function makeSession(world, { writes = true, fresh = false } = {}) {
     setSpacing(own) { spacing = { own }; this.revision += 1; for (const one of this.heard) one(); },
     heard: new Set(),
     world, writes, trouble: null, waiting: 0, revision: 1,
+    /* As `run/ways.ts` has it where nothing is chosen. */
+    needs: (id) => {
+      const its = world.towers.get(id)?.entrances ?? [], missing = (e) => e.needs.filter((n) => world.towers.has(n) && looks.get(n).level < 1);
+      const way = [...its].sort((a, b) => missing(a).length - missing(b).length || a.needs.length - b.needs.length)[0];
+      return { chosen: way?.needs ?? [], others: [...new Set(its.flatMap((e) => e.needs))].filter((n) => !way.needs.includes(n)), missing: way === undefined ? [] : missing(way) };
+    },
+    free: (id) => { const its = (world.towers.get(id)?.entrances ?? []).filter((e) => e.needs.every((n) => !world.towers.has(n) || looks.get(n).level >= 1)); return its.length === 0 ? null : Math.min(...its.map((e) => e.needs.length)); },
     tower: (id) => ({ level: looks.get(id).level, repeat: null, warn: null, fall: null }),
     look: (id) => looks.get(id),
     region: sum,

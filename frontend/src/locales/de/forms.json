@@ -192,6 +192,37 @@
     "chatReadersShort": {
       "one": "{count} Leser",
       "other": "{count} Leser"
+    },
+    "theirs": "Dieser Link gehört dieser Person, und sonst sieht ihn niemand. Hat sie ihn verloren, mach einen neuen: Der alte geht dann nicht mehr, und alles, was sie eingetragen hat, bleibt.",
+    "theirsAdmin": "Dieser Link gehört dieser Person, und sonst sieht ihn niemand. Hat sie ihn verloren, macht jemand aus der Leitung der Gruppe einen neuen.",
+    "theirsHeld": "Diese Person hat den Platz mit ihrem Konto verbunden. Sie kommt mit der Anmeldung herein und macht einen neuen Link selbst. Hast du den Link der falschen Person gegeben? Wer den alten Link hat, öffnet ihn und drückt „Das war ich nicht“. Danach kannst du hier einen neuen machen.",
+    "theirsNew": "Neuen Link für diese Person machen",
+    "theirsAsk": "Einen neuen Link für diese Person machen? Der, den sie hat, geht sofort nicht mehr. Du siehst den neuen nur dieses eine Mal: Schick ihn ihr gleich. Wer ihn zuerst öffnet, bekommt den Platz.",
+    "theirsOnce": "Diesen Link siehst du nur jetzt. Schick ihn dieser Person. Hat sie ihn geöffnet, geht er für niemanden sonst mehr.",
+    "theirsWaits": "Am {date} wurde ein neuer Link gemacht; er ist noch nicht geöffnet.",
+    "many": {
+      "open": {
+        "one": "Link für {count} Person, die noch keinen hatte",
+        "other": "Links für {count} Personen, die noch keinen hatten"
+      },
+      "title": "Links zum Übergeben",
+      "says": {
+        "one": "Für {count} Person, die von Hand eingetragen wurde, wird ein eigener Link gemacht. Du siehst ihn nur dieses eine Mal: Druck ihn gleich aus oder kopiere ihn. Wer ihn zuerst öffnet, bekommt den Platz.",
+        "other": "Für {count} Personen, die von Hand eingetragen wurden, wird je ein eigener Link gemacht. Du siehst die Links nur dieses eine Mal: Druck sie gleich aus oder kopiere sie. Wer einen zuerst öffnet, bekommt den Platz."
+      },
+      "sent": "Hast du jemandem davon früher schon einen Link geschickt, den noch niemand geöffnet hat, geht der danach nicht mehr.",
+      "make": {
+        "one": "{count} Link machen",
+        "other": "{count} Links machen"
+      },
+      "rest": "Die fehlenden machen",
+      "making": "{done} von {count} gemacht. Lass die Seite bitte offen.",
+      "once": "Du siehst diese Links nur jetzt.",
+      "missed": "Für diese Personen hat es nicht geklappt:",
+      "copy": "Alle kopieren (Name und Link)",
+      "closeAsk": "Die Links sind noch nicht gedruckt oder kopiert. Schließt du jetzt, siehst du sie nie wieder. Trotzdem schließen?",
+      "paper": "Dein persönlicher Link. Scanne den Code und öffne deinen Platz selbst: Er geht nur einmal. Danach hast du einen eigenen Link.",
+      "print": "Alle drucken"
     }
   },
   "own": {

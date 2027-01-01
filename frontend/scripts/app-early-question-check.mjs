@@ -220,8 +220,10 @@ if (findBrowser() === null || process.env.NO_BROWSER === '1') {
       await api.sleep(150);
       check('5 the next question', await h.q(), 'early-2');
       await api.eval(`(() => { const i = document.querySelector('[data-early-question] input'); i.focus(); window.__input = i; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'map'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      /* A slow device, made on purpose: the layer of the map stays invisible for 2.5 s (otherwise about 0.4 s). The cursor was lost for good then. */
+      await api.eval(`(() => { new MutationObserver((_, o) => { const s = document.querySelector('[data-early-slot]'); if (s === null) return; o.disconnect(); const css = document.createElement('style'); css.textContent = '[data-early-slot], [data-early-slot] * { visibility: hidden !important }'; document.head.append(css); setTimeout(() => css.remove(), 2500); }).observe(document.documentElement, { subtree: true, childList: true }); })()`);
       check('5 the map takes the page: the same field moves into its layer, with what was typed and the cursor', await api.until('document.querySelector("[data-early-slot] [data-early-question]") !== null', 20000)
-        && await api.sleep(1500) === undefined && await api.eval('[document.querySelector("[data-early-question] input") === window.__input, window.__input.value, document.activeElement === window.__input || document.activeElement.outerHTML.slice(0, 200)]'), [true, 'map', true]);
+        && await api.sleep(4000) === undefined && await api.eval('[document.querySelector("[data-early-question] input") === window.__input, window.__input.value, document.activeElement === window.__input || document.activeElement.outerHTML.slice(0, 200)]'), [true, 'map', true]);
       await h.shot('2-over-the-map');
       check('5 not loaded yet: no way in', await api.eval('[document.querySelector("[data-early-ready]").dataset.earlyReady, document.querySelector("[data-early-go]") === null]'), ['0', true]);
       await api.eval('window.__release()');

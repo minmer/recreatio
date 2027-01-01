@@ -25,7 +25,7 @@
 import { t } from '../../core/i18n';
 import type { MediaRef } from '../../cogita/schema';
 import { zipData, zipEntries, ZipError, type ZipEntry } from '../../cogita/media/zipRead';
-import { kindOf, slug, str, type EntryData, type LibEntry } from '../../library/libraryKinds';
+import { isKey, kindOf, slug, str, tidyKey, type EntryData, type LibEntry } from '../../library/libraryKinds';
 import { cuesField } from './passages/cues';
 import { transcriptFrom } from './transcript';
 import { fileLimit } from '../../cogita/media/fileLimit';
@@ -211,7 +211,7 @@ function storedOf(raw: Json, look: StoredLook | undefined): Pick<LibEntry, 'id' 
   if (look === undefined) return undefined;
   const id = typeof raw.id === 'string' ? raw.id.trim() : '';
   const key = typeof raw.key === 'string' ? raw.key.trim().replace(/^@/, '') : '';
-  const hit = (id === '' ? undefined : look.get(id)) ?? (key === '' ? undefined : look.byKey(key));
+  const hit = (id === '' ? undefined : look.get(id)) ?? (key === '' ? undefined : look.byKey(key) ?? look.byKey(tidyKey(key)));
   return hit !== undefined && hit.kind === raw.kind ? hit : undefined;
 }
 
@@ -224,7 +224,7 @@ function storedEntryOf(list: unknown[], slot: FileSlot, look: StoredLook | undef
     const linked = node === undefined ? undefined : (Array.isArray(node.data.text) ? node.data.text[0] : node.data.text);
     const viaNode = typeof linked === 'string' ? look?.get(linked) : undefined;
     const key = typeof raw.key === 'string' ? `${raw.key.trim().replace(/^@/, '')}-text` : '';
-    const hit = viaNode ?? (key === '' ? undefined : look?.byKey(key));
+    const hit = viaNode ?? (key === '' ? undefined : look?.byKey(key) ?? look?.byKey(tidyKey(key)));
     return hit?.kind === 'text' ? hit : undefined;
   }
   return storedOf(raw, look);
@@ -436,14 +436,18 @@ export function attachFiles(doc: unknown, done: ReadonlyMap<FileSlot, MediaRef>,
 /**
  * Every entry of the document that has neither an id nor a key gets an id (`idOf`, by its place in the document), so that it
  * can be found again once it is saved and its files can be attached to it one by one. Pure; returns a new document.
+ *
+ * 2026-12-31 — so does one whose key is not kept as it stands (a kind without keys, such as a delivery; a key with "/"): nothing is
+ * found by it afterwards, and the last import, which attaches the files, saved the entry a second time.
  */
+const keyStays = (raw: Json, key: string): boolean => isKey(key.replace(/^@/, '')) && kindOf(typeof raw.kind === 'string' ? raw.kind : '')?.keyed !== false;
 export function withIds(doc: unknown, idOf: (index: number) => string): unknown {
   const copy: unknown = JSON.parse(JSON.stringify(doc ?? null));
   for (const [i, raw] of entriesOf(copy).entries()) {
     if (!isObj(raw)) continue;
     const id = typeof raw.id === 'string' ? raw.id.trim() : '';
     const key = typeof raw.key === 'string' ? raw.key.trim() : '';
-    if (id === '' && key === '') raw.id = idOf(i);
+    if (id === '' && (key === '' || !keyStays(raw, key))) raw.id = idOf(i);
   }
   return copy;
 }

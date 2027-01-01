@@ -61,11 +61,12 @@ public static partial class Calendar
     {
         if (string.IsNullOrWhiteSpace(seat)) return null;
 
-        await using var find = new SqlCommand("""
+        /* 0171 — a place that is only for learning is told no dates. */
+        await using var find = new SqlCommand($"""
             SELECT id FROM app.access
             WHERE token_sha256 = @token AND revoked_at IS NULL AND status = N'active'
               AND (expires_at IS NULL OR expires_at > @now)
-              AND (verify_hash IS NULL OR verified_at IS NOT NULL);
+              AND (verify_hash IS NULL OR verified_at IS NOT NULL) AND {Audience.Whole("access")};
             """, connection);
 
         find.Parameters.AddWithValue("@token",

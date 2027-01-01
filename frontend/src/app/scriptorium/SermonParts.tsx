@@ -20,6 +20,7 @@ import { Fragment, useMemo, type MutableRefObject } from 'react';
 
 import { useT } from '../core/i18n';
 import { str, type LibEntry, type Lookup } from '../library/libraryKinds';
+import { PlaceOpen } from '../library/fetch/PlaceOpen';
 import { parseMarkup, type Block } from '../library/libraryMarkup';
 import { Blocks, countNotes, NoteList, type Notes } from '../library/markupView';
 import {
@@ -177,6 +178,7 @@ export function DeliveriesSection({ deliveries, chosen, onChoose, plan, look, pr
                   {str(d, 'audio') !== '' && <MediaPlayer url={str(d, 'audio')} kind="audio" media={media} />}
                   {str(d, 'video') !== '' && <MediaPlayer url={str(d, 'video')} kind="video" media={str(d, 'audio') !== '' && mediaFile(str(d, 'audio')) !== null ? undefined : media} />}
                   {str(d, 'readings') !== '' && <p className="lib-readings"><span>{t('scriptorium.article.readings')}</span> {str(d, 'readings')}</p>}
+      {str(d, 'readings') !== '' && <PlaceOpen text={str(d, 'readings')} />}
                   {str(d, 'summary') !== '' && <p className="lib-delivery-summary">{str(d, 'summary')}</p>}
                   {plan.length === 0 && addedOf(d).length > 0 && (
                     <ul className="lib-delivery-added">{addedOf(d).map((item, i) => <li key={i}>{pointLine(item.text, look, 1200)}</li>)}</ul>

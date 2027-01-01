@@ -192,11 +192,11 @@ public static partial class Cogita
 
         /* 2. Die Baza: wer sie nicht lesen darf, stellt aus ihr auch keine Fragen. */
         var areaId = await LibraryAreaAsync(connection, library, ct);
-        var reads = areaId is not null && await Library.ReadableAsync(connection, await Callers.OfAsync(ctx, db, connection), library, areaId.Value, ct);
+        var reads = areaId is not null && await Library.ReadableAsync(connection, await Callers.OfAsync(ctx, db, connection, learning: true), library, areaId.Value, ct);
         if (!reads && areaId is not null && ctx.Request.Headers[SeatHeader].ToString() is { Length: > 0 } token)
         {
             /* Ein Platz (ein Mensch ohne Konto, mit seinem Link) liest die Baza, wie er die Seite liest. */
-            var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ct);
+            var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ct, learning: true);
             reads = seat is not null && await Library.SeatPlaysAsync(connection, seat.Value, library, areaId.Value, ct);
         }
         if (areaId is null || !reads)

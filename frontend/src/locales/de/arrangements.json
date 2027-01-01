@@ -1,0 +1,153 @@
+{
+  "breviary": {
+    "title": "Brevier",
+    "open": "Das Brevier, neue Ansicht: heute öffnen",
+    "none": "In deinen Bibliotheken gibt es noch kein Brevier.",
+    "days": "Tag",
+    "before": "Der Tag davor",
+    "after": "Der Tag danach",
+    "today": "{date} · heute",
+    "backToday": "Zurück zu heute",
+    "whole": "Ganzer Tag",
+    "more": "Mehr",
+    "how": "Wie betest du?",
+    "alone": "Allein",
+    "two": "In zwei Chören",
+    "letters": "Buchstaben",
+    "letter": {
+      "normal": "Normal",
+      "large": "Groß",
+      "larger": "Sehr groß"
+    },
+    "collection": "Sammlung",
+    "picked": "Was du hier gewählt hast, gilt, solange diese Seite offen ist. Soll es bleiben, wähle es im bisherigen Brevier.",
+    "present": "Diesen Tag im bisherigen Brevier öffnen (auch zum Speichern für unterwegs ohne Internet)",
+    "text": "Text",
+    "textOf": "Der Text und seine Fassungen: {place}"
+  },
+  "part": {
+    "changed": "Die Worte wurden geändert, während du gelesen hast. Öffne die Seite noch einmal.",
+    "closed": "Dieser Text ist hier nicht zu lesen.",
+    "find": "Wo er zu finden ist"
+  },
+  "compare": {
+    "title": "Mit dem bisherigen Brevier vergleichen",
+    "says": "Jede Zeile, jedes Zeichen und jede Überschrift aller Horen, auf deinem Gerät. Nichts wird gespeichert, nichts wird verschickt.",
+    "fetched": "Stücke, die von einer Website gelesen werden, werden nicht verglichen.",
+    "day": "Diesen Tag",
+    "month": "31 Tage ab hier",
+    "stop": "Anhalten",
+    "running": "Verglichen: {done} von {days} Tagen",
+    "same": "Kein Unterschied: {days} Tage, {hours} Horen, {lines} Zeilen.",
+    "differs": {
+      "one": "{count} Unterschied in {days} Tagen.",
+      "other": "{count} Unterschiede in {days} Tagen."
+    },
+    "present": "Bisheriges Brevier",
+    "form": "Neue Ansicht",
+    "nothing": "(nichts)",
+    "more": {
+      "one": "und {count} weiterer",
+      "other": "und {count} weitere"
+    }
+  },
+  "order": {
+    "label": "Reihenfolge",
+    "fixed": "Vom Anfang an gelesen",
+    "date": "Nach Datum"
+  },
+  "list": {
+    "title": "Zusammenstellungen",
+    "name": "Name der Zusammenstellung",
+    "make": "Neue Zusammenstellung"
+  },
+  "page": {
+    "arrange": "Zusammenstellen",
+    "songbook": "Zum Liederbuch",
+    "asForm": "Als einen Text lesen (neue Ansicht)",
+    "empty": "Hier steht noch nichts.",
+    "emptyMine": "Hier steht noch nichts. Mit „Zusammenstellen“ kommen Texte hinein.",
+    "contents": {
+      "one": "Inhalt: {count} Eintrag",
+      "other": "Inhalt: {count} Einträge"
+    },
+    "find": "Nummer, Titel oder Worte einer Zeile",
+    "further": {
+      "one": "{count} weiteren zeigen",
+      "other": "{count} weitere zeigen"
+    },
+    "before": "Davor: {date}",
+    "after": "Danach: {date}",
+    "nothing": "Für diesen Tag steht nichts Eigenes da.",
+    "loose": {
+      "one": "Bei {count} Text steht noch nicht fest, welcher Wortlaut gemeint ist. Schau ihn an und lege ihn dann fest.",
+      "other": "Bei {count} Texten steht noch nicht fest, welcher Wortlaut gemeint ist. Schau sie an und lege sie dann fest."
+    },
+    "settle": "Den jetzigen Wortlaut festlegen"
+  },
+  "place": {
+    "gone": "Was hier stand, ist nicht zu finden.",
+    "hour": "{hour} öffnen, {date}"
+  },
+  "arrange": {
+    "read": "Lesen",
+    "empty": "Füge unten den ersten Text hinzu.",
+    "everyDay": "jeden Tag",
+    "loose": "Wortlaut noch nicht festgelegt",
+    "changed": "die Worte wurden verbessert: öffnen",
+    "day": "Tag",
+    "dayOr": "Tag (leer: jeden Tag)",
+    "remove": "Herausnehmen",
+    "removeAsk": "„{title}“ aus dieser Zusammenstellung nehmen? Der Text selbst bleibt.",
+    "numberAsk": "Jeder Text bekommt eine Nummer in der Reihenfolge der Liste. Die jetzigen Nummern werden ersetzt.",
+    "findText": "Einen Text am Titel finden",
+    "fromReader": "Stellen aus einem Buch: beim Lesen die Worte markieren und „In eine Zusammenstellung“ wählen."
+  },
+  "add": {
+    "open": "In eine Zusammenstellung",
+    "into": "In welche Zusammenstellung",
+    "new": "Eine neue",
+    "newIn": "Eine neue in {name}",
+    "put": "Hineinstellen",
+    "nowhere": "Zusammenstellungen liegen im Scriptorium. Du schreibst noch in keinem.",
+    "done": "Es steht jetzt in:"
+  },
+  "in": {
+    "title": "In welchen Zusammenstellungen",
+    "also": "Wo es noch steht",
+    "none": "Noch in keiner Zusammenstellung und keinem Liederbuch.",
+    "same": "diese Worte",
+    "other": "andere Worte"
+  },
+  "json": {
+    "title": "JSON dieser Zusammenstellung",
+    "lead": "Die Zusammenstellung als JSON herausnehmen oder eine hereinholen. Die Worte der Texte stehen nicht darin.",
+    "file": "zusammenstellung"
+  },
+  "guide": {
+    "head": "# Zusammenstellungen\n\nEin Dokument des Scriptorium (Format \"{format}\", Version {version}). Eine ZUSAMMENSTELLUNG ist ein Projekt (\"projectType\": \"form\"), dessen Knoten seine Einträge sind, in der Reihenfolge von \"order\". Ein Eintrag zeigt entweder Worte, die anderswo stehen (\"from\"), oder er ist eine Überschrift, eine Anweisung oder ein paar eigene Worte. Die Worte eines Textes werden nie hineinkopiert.",
+    "rules": "Regeln:\n- \"from\" nennt den Text: {\"in\": \"wording\", \"entry\": \"@name\"} eine Fassung · {\"in\": \"liturgy\", \"entry\": \"…\"} ein Text der Liturgia · {\"in\": \"quote\", \"entry\": \"…\"} ein Zitat · {\"in\": \"text\", \"entry\": \"…\", \"field\": \"body\"} ein eigener Text · {\"in\": \"source\", \"work\": \"@buch\", \"locator\": \"Ps 23\"} eine Stelle in einem Buch. Der Text muss schon in einer Bibliothek sein.\n- Schreibe kein \"rev\", \"key\" oder \"words\": den genauen Wortlaut legt die App nach dem Import mit der Person fest.\n- Schreibe die Worte eines Textes nie in \"line\" oder \"title\". \"line\" ist nur für Anweisungen und ein paar eigene Worte.\n- Bei \"formOrder\": \"date\" bekommt jeder Eintrag seinen \"day\"; was an jedem Tag steht, hat keinen.\n- Ein vorhandener Eintrag wird über seine Kennung geändert; was das Dokument nicht nennt, bleibt.",
+    "example": "Ein ganzes Beispiel (erfunden):"
+  },
+  "fetched": {
+    "alwaysSays": "Dann wird der Text von der Website gelesen, sobald eine fehlende Stelle zu sehen ist. Die Website sieht, dass ein Gerät gefragt hat.",
+    "closed": "Diesen Tag hat die Website jetzt nicht offen.",
+    "unknown": "Hier ist nicht bekannt, welche Psalmen zu dieser Hore gehören. Darum kann niemand sagen, ob die Website dasselbe betet.",
+    "psalms": "Die Website betet in dieser Hore andere Psalmen. Darum steht hier nur der Link.",
+    "part": "Die Website kennzeichnet diesen Teil nicht einzeln. Bitte lies ihn dort.",
+    "page": "Diese Hore war dort nicht sicher zu finden. Bitte öffne den Link.",
+    "look": "Die Psalmen sind dieselben; ob es auch dieselbe Feier ist, schau bitte selbst."
+  },
+  "out": {
+    "open": "Zeigen, teilen, drucken",
+    "print": "Nicht auf Papier:",
+    "screen": "Nicht auf dem Bildschirm:",
+    "link": "Nicht über einen Link:",
+    "why": {
+      "rights": "die Rechte erlauben es nicht",
+      "edition": "die Ausgabe erlaubt es nicht",
+      "words": "die Worte sind nicht hier oder noch nicht festgelegt",
+      "link": "nur Texte der Liturgia und eigene Texte kann man teilen"
+    }
+  }
+}

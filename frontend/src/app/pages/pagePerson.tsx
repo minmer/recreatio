@@ -68,6 +68,8 @@ interface Own { readonly roleId: string; readonly name: string; readonly isMine:
 async function ownPersons(): Promise<readonly Own[]> {
   const who = await whoIsThere();
   if (who === null) return [];
+  /* 0171 — the places this account holds are here as if their link had been opened (`accountSeats.ts`). Nobody waits for it: `SEATS_EVENT` says when. */
+  void import('../seats/accountSeats').then((m) => m.placesOfAccount(who)).catch(() => undefined);
 
   const { graph, ring } = await keysFor(who);
   if (ring === null) return [];

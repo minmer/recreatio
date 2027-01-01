@@ -170,7 +170,7 @@ public static partial class Cogita
         var who = await Auth.WhoAsync(ctx, db);
         if (who is not null)
             return new Caller(who.Value.AccountId, await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted));
-        var held = await HeldLinks.RoleRowsAsync(connection, links, ctx.RequestAborted);
+        var held = await HeldLinks.RoleRowsAsync(connection, links, ctx.RequestAborted, learning: true);
         return held.Count == 0 ? null : new Caller(null, held);
     }
 
@@ -240,7 +240,7 @@ public static partial class Cogita
 
         if (!string.IsNullOrWhiteSpace(cred.Seat))
         {
-            var seat = await Seat.LiveSeatAsync(connection, cred.Seat, gated: true, ct);
+            var seat = await Seat.LiveSeatAsync(connection, cred.Seat, gated: true, ct, learning: true);
             /* 0170 — not whoever only filled in a form of a group that asks before one enters: the same people the lesson is listed for. */
             /* A key of the lesson from before is no way in: whoever left the group has left the lesson too. */
             if (seat is not null && await JoinsInAsync(connection, seat.Value.Id, session.AreaId, ct))
@@ -366,7 +366,12 @@ public static partial class Cogita
         {
             if (joinHash is null) { await Fail(ctx, StatusCodes.Status400BadRequest, "Bez linku nikt nie dołączy."); return; }
             var gate = await TogetherGateAsync(connection, new Caller(who.Value.AccountId, mine), body.Texts, ownPace is not null, ctx.RequestAborted);
-            if (gate.Message is not null) { await Fail(ctx, gate.Status, gate.Message); return; }
+            if (gate.Message is not null)
+            {
+                ctx.Response.StatusCode = gate.Status;
+                await ctx.Response.WriteAsJsonAsync(new { error = gate.Message, verdict = gate.Verdict });
+                return;
+            }
             var most = ownPace is null ? MaxOpenTogether : MaxOpenOwnPace;
             if (await OpenTogetherAsync(connection, host, ownPace is not null, ctx.RequestAborted) >= most) { await Fail(ctx, StatusCodes.Status429TooManyRequests, ownPace is null ? $"Prowadzisz już {most} takich spotkań — zakończ któreś." : $"Masz już {most} otwartych linków — zakończ któryś."); return; }
             maxDevices = Math.Clamp(Math.Min(body.MaxDevices ?? 30, gate.Devices ?? MostDevices), 1, MostDevices);
@@ -476,7 +481,7 @@ public static partial class Cogita
     private static async Task SeatSessionsAsync(HttpContext ctx, Db db, string token)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        var seat = await Seat.LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted, learning: true);
         if (seat is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma."); return; }
 
         var rows = new List<SessionRow>();

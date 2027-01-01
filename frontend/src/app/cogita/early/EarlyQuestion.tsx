@@ -41,6 +41,8 @@ export const SEEN_MS = 1_100;
 const SETTLE_MS = 1_500;
 /** A layer that goes and comes back within this time was handed over, not left. */
 const HANDOVER_MS = 150;
+/** How long the cursor waits for a layer that does not become visible. */
+const HIDDEN_AT_MOST_MS = 30_000;
 
 interface EarlyProps {
   readonly id: string;
@@ -159,14 +161,17 @@ export function EarlyQuestion({ id, on, name, find, onAnswer, children }: EarlyP
     if (node.parentNode === target) return undefined;
     target.appendChild(node);
     /* The stage took the hand when it opened: back to the field one was typing in, as soon as the stage has settled. */
-    const until = Date.now() + SETTLE_MS;
+    let until = Date.now() + SETTLE_MS;
+    const last = Date.now() + HIDDEN_AT_MOST_MS;
     let frame = 0;
     const back = () => {
       const f = field.current;
       const hand = document.activeElement;
       /* Somebody took another control meanwhile: it is theirs. */
       if (f === null || !node.contains(f) || (hand !== f && hand?.matches('input, textarea, select, button, a') === true)) return;
-      if (hand !== f) f.focus({ preventScroll: true });
+      /* The opening layer is invisible at first, longer on a slow device, and nothing invisible holds the cursor: the time counts from when it is seen. */
+      if (Date.now() < last && getComputedStyle(f).visibility === 'hidden') until = Date.now() + SETTLE_MS;
+      else if (hand !== f) f.focus({ preventScroll: true });
       if (Date.now() < until) frame = window.requestAnimationFrame(back);
     };
     back();

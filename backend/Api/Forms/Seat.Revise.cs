@@ -78,7 +78,7 @@ public static partial class Seat
          * Stelle. Getrennt gestellt liessen sie dazwischen Raum fuer die
          * Frage, wessen Einsendung das eigentlich ist.
          */
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = new SqlCommand($"""
             SELECT TOP 1 1
             FROM app.access a
             JOIN app.registration r       ON r.access_id = a.id
@@ -87,6 +87,7 @@ public static partial class Seat
               AND a.revoked_at IS NULL AND a.status = N'active'
               AND (a.expires_at IS NULL OR a.expires_at > @now)
               AND (a.verify_hash IS NULL OR a.verified_at IS NOT NULL)
+              AND {Audience.Whole("a")}
               AND r.id = @reg AND v.field_id = @field;
             """, connection))
         {
@@ -247,7 +248,7 @@ public static partial class Seat
          * Einsendung daran. Zwei hintereinander liessen dazwischen Raum fuer
          * die Frage „wessen Einsendung ist das eigentlich".
          */
-        await using (var cmd = new SqlCommand("""
+        await using (var cmd = new SqlCommand($"""
             SELECT TOP 1 1
             FROM app.access a
             JOIN app.registration r ON r.access_id = a.id
@@ -255,6 +256,7 @@ public static partial class Seat
               AND a.revoked_at IS NULL AND a.status = N'active'
               AND (a.expires_at IS NULL OR a.expires_at > @now)
               AND (a.verify_hash IS NULL OR a.verified_at IS NOT NULL)
+              AND {Audience.Whole("a")}
               AND r.id = @reg;
             """, connection))
         {
@@ -377,7 +379,10 @@ public static partial class Seat
         string TokenSha256, string SeatKeySealed,
 
         /* 0046 — der neue Link unter dem Platzschluessel, und was er beim ersten Oeffnen fragt. */
-        string? LinkSealed = null, string? VerifySha256 = null, IReadOnlyList<string>? VerifyFields = null);
+        string? LinkSealed = null, string? VerifySha256 = null, IReadOnlyList<string>? VerifyFields = null,
+
+        /* 0171 — the name of whoever leads, sealed under the key of the place: "Marek made a new link for you". */
+        string? BySealed = null);
 
     /// <summary>
     /// EINEN NEUEN LINK auf denselben Platz — zum Verschicken per SMS.
@@ -431,6 +436,9 @@ public static partial class Seat
 
         /* 2026-12-23 — Phase 0, A3 (PEOPLE-AND-GROUPS.md §14.3): ein neuer Link nimmt dem Menschen den alten — das tut, wer den Bereich führt. */
         if (!await MayManageLinkAsync(ctx, connection, who.Value.AccountId, id)) return;
+
+        /* 0171 — a link to hand over: the first who opens it makes it theirs (Seat.Links.cs). */
+        if (Schema.PersonalLinksKnown) { await HandOverAsync(ctx, connection, who.Value.AccountId, id, tokenHash, forLink, body); return; }
 
         /*
          * Ein zurueckgezogener Platz bekommt keinen neuen Link. Sonst waere das

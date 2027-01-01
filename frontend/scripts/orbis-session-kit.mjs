@@ -88,6 +88,8 @@ const bundle = (from, to, other) => build({
   entryPoints: [from], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, to),
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: API }) },
   loader: { '.css': 'empty' }, jsx: 'automatic', logLevel: 'error',
+  /* An older program lies in a folder without packages of its own. */
+  nodePaths: [fileURLToPath(new URL('../node_modules', import.meta.url))],
   plugins: [{ name: 'stubs', setup(b) {
     b.onResolve({ filter: /\?real$/ }, (a) => ({ path: real(a.path) }));
     b.onResolve({ filter: /[\\/](idb|linkKeep)$/ }, (a) => ({ path: join(workspace, `${other}${/(\w+)$/.exec(a.path)[1]}.ts`) }));

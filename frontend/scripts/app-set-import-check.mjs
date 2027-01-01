@@ -381,6 +381,8 @@ const home = place();
   await pub.save({ id: text.id, kind: 'text', key: 'quiet', data: { ...text.data, questions: [{ id: 'q1', text: 'Held?', hold: 'yes' }] } });
   const o = V.openingOf(pub.all());
   const row = o.rows.find((r) => r.entry.id === text.id);
+  const counted = V.openingOf([...pub.all(), { id: 'q', kind: 'quote', data: {} }, { id: 'w', kind: 'wording', data: {} }, { id: 't', kind: 'sourcetext', data: {} }, { id: 'f', kind: 'figures', data: { items: [{ file: { file: 'a' }, more: [{ name: 'b', file: { file: 'b' } }] }, { file: { file: 'a' } }] } }]).sources;
+  ok(counted.whole - o.sources.whole === 2 && counted.quotes - o.sources.quotes === 1 && counted.pictures === 2, 'opening: whole texts, quotations and pictures of others are counted, each picture once');
   ok(o.texts === 1 && row.privateCount === 1 && row.proposedCount === 1 && row.held, 'opening: how many texts, what private work and which held point lie there');
   const moved = await H.moveAside(pub, pub.all(), mine);
   ok(moved >= 2 && V.openingOf(pub.all()).rows.every((r) => r.privateCount + r.proposedCount === 0), 'opening: moved into the narrower circle, for all entries at once');

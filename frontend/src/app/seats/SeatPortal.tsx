@@ -20,6 +20,7 @@ import { useMemo } from 'react';
 
 import { pagePath } from '../routes';
 import { BindSeat } from './BindSeat';
+import { LinkCare } from './LinkCare';
 import { MyLink, PersonalSections } from './SeatBar';
 import { FirstOpen } from './FirstOpen';
 import { SeatContext } from './seatContext';
@@ -88,7 +89,8 @@ export function SeatPortal({ token, keyText, under }: {
         <>
           <PersonalSections seat={seat} />
 
-          <p className="wk-note">{rich(t('seats.page.yourPage'), { b: (s, key) => <strong key={key}>{s}</strong> })}</p>
+          {/* 0171 — a place only for learning has no dates and no messages: nothing to promise there. */}
+          {portal.learnOnly !== true && <p className="wk-note">{rich(t('seats.page.yourPage'), { b: (s, key) => <strong key={key}>{s}</strong> })}</p>}
         </>
       )}
 
@@ -99,7 +101,7 @@ export function SeatPortal({ token, keyText, under }: {
         </p>
       )}
 
-      <MyLink token={token} under={under} />
+      {seat !== null && seat.links === true ? <LinkCare seat={seat} under={under} /> : <MyLink token={token} under={under} />}
       {seat !== null && <BindSeat seat={seat} />}
       <LegalLinks />
     </SeatContext.Provider>

@@ -3,15 +3,16 @@
  * the layers beneath from the top down; `handle:tower/group` says which layer. `handle:` may also stand before the group: `inertia/physics:law`.
  */
 
-import { groupId, readInnerId, towerOf } from '../core/ids';
-import type { GroupId, LayerId, RegionId, TowerId } from '../core/types';
+import { groupId, questionId, readInnerId, towerOf } from '../core/ids';
+import type { GroupId, LayerId, QuestionId, RegionId, TowerId } from '../core/types';
 import { partsOf } from '../world/stack';
 import type { Model } from './model';
 
 /** How an export names what is no longer there. The import leaves it as it is. */
 export const GONE = 'gone:';
 
-interface GroupName { readonly name: string; readonly id: GroupId; readonly layer: LayerId }
+interface GroupName { readonly name: string; readonly id: GroupId | QuestionId; readonly layer: LayerId }
+type Inner = 'groups' | 'questions';
 interface Parts { readonly handle: string | null; readonly name: string }
 export const split = (ref: string): Parts => { const at = ref.indexOf(':'); return at < 0 ? { handle: null, name: ref } : { handle: ref.slice(0, at), name: ref.slice(at + 1) }; };
 
@@ -20,7 +21,7 @@ export class Names {
   readonly layers: readonly { readonly id: LayerId; readonly handle: string }[];
   private readonly towers = new Map<LayerId, Map<string, TowerId>>();
   private readonly regions = new Map<LayerId, Map<string, RegionId>>();
-  private readonly lower = new Map<TowerId, Promise<readonly GroupName[]>>();
+  private readonly lower = new Map<TowerId, Promise<Readonly<Record<Inner, readonly GroupName[]>>>>();
 
   constructor(private readonly model: Model) {
     const { world, L } = model;
@@ -53,37 +54,44 @@ export class Names {
   region(ref: string): RegionId | null { return this.find(this.regions, ref); }
 
   /** The groups of a tower, those of the opened layer first, then from the top down. */
-  async groups(tower: TowerId): Promise<readonly GroupName[]> {
+  groups(tower: TowerId): Promise<readonly GroupName[]> { return this.inside(tower, 'groups'); }
+  private async inside(tower: TowerId, what: Inner): Promise<readonly GroupName[]> {
     const { model } = this;
-    const own = !model.home.has(tower) ? [] : (await model.content(tower)).groups.map((g) => ({ name: g.name, id: groupId(tower, g.n, model.L), layer: model.L }));
+    const idOf = what === 'groups' ? groupId : questionId;
+    const own = !model.home.has(tower) ? [] : (await model.content(tower))[what].map((g) => ({ name: g.name, id: idOf(tower, g.n, model.L), layer: model.L }));
     if (model.isOwn(tower)) return own;
     let below = this.lower.get(tower);
     if (below === undefined) this.lower.set(tower, below = this.below(tower));
-    return [...own, ...await below];
+    return [...own, ...(await below)[what]];
   }
-  private async below(tower: TowerId): Promise<readonly GroupName[]> {
+  private async below(tower: TowerId): Promise<Readonly<Record<Inner, readonly GroupName[]>>> {
     const { world, L, state } = this.model;
     const known = world.towers.get(tower);
-    if (known === undefined) return [];
-    const out: GroupName[] = [];
+    const groups: GroupName[] = [], questions: GroupName[] = [];
+    if (known === undefined) return { groups, questions };
     for (const { layer, entry } of partsOf(world, known.region).reverse()) {
       if (layer === L) continue;
       for (const ref of entry.packs) {
         if (!ref.towers.includes(tower)) continue;
-        for (const t of (await state.file(layer, ref, 'pack')).towers) if (t.id === tower) for (const g of t.groups) { const id = groupId(tower, g.n, layer); if (known.groups.includes(id)) out.push({ name: g.name, id, layer }); }
+        for (const t of (await state.file(layer, ref, 'pack')).towers) if (t.id === tower) {
+          for (const g of t.groups) { const id = groupId(tower, g.n, layer); if (known.groups.includes(id)) groups.push({ name: g.name, id, layer }); }
+          for (const q of t.questions) questions.push({ name: q.name, id: questionId(tower, q.n, layer), layer });
+        }
       }
     }
-    return out;
+    return { groups, questions };
   }
   private pick(groups: readonly GroupName[], ref: string): GroupId | null {
     const { handle, name } = split(ref);
     return groups.find((g) => g.name === name && (handle === null || g.layer === this.layer(handle)))?.id ?? null;
   }
   /** `law`: a group of the tower one is in; `inertia/law`: one of another tower. */
-  async group(ref: string, here: TowerId): Promise<GroupId | null> {
+  group(ref: string, here: TowerId): Promise<GroupId | null> { return this.within(ref, here, 'groups'); }
+  question(ref: string, here: TowerId): Promise<QuestionId | null> { return this.within(ref, here, 'questions'); }
+  private async within(ref: string, here: TowerId, what: Inner): Promise<string | null> {
     const at = ref.indexOf('/');
     const tower = at < 0 ? here : this.tower(ref.slice(0, at));
-    return tower === null ? null : this.pick(await this.groups(tower), ref.slice(at + 1));
+    return tower === null || tower === '' ? null : this.pick(await this.inside(tower, what), ref.slice(at + 1));
   }
 
   /* -- The other way round: as short as it is unambiguous -------------------------------------------------- */
@@ -98,10 +106,11 @@ export class Names {
     const r = this.model.isOwn(id) ? this.model.regions.get(id)?.own : this.model.world.regions.get(id);
     return r == null ? `${GONE}${id}` : this.nameOf(id.slice(0, id.lastIndexOf(':')), r.name, this.region(r.name) === id);
   }
-  async groupName(id: GroupId, here: TowerId): Promise<string> {
+  /** A group, or a question. */
+  async groupName(id: GroupId | QuestionId, here: TowerId): Promise<string> {
     const tower = towerOf(id);
     const parts = readInnerId(id);
-    const groups = this.model.home.has(tower) || this.model.world.towers.has(tower) ? await this.groups(tower) : [];
+    const groups = this.model.home.has(tower) || this.model.world.towers.has(tower) ? await this.inside(tower, parts?.kind === 'question' ? 'questions' : 'groups') : [];
     const g = groups.find((x) => x.id === id);
     if (g === undefined || parts === null) return `${GONE}${id}`;
     const name = this.nameOf(g.layer, g.name, this.pick(groups, g.name) === id);

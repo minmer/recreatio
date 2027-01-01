@@ -277,7 +277,8 @@
       "one": "{count} Nachricht in diesem Durchgang geöffnet",
       "other": "{count} Nachrichten in diesem Durchgang geöffnet"
     },
-    "clearMarks": "Markierungen löschen"
+    "clearMarks": "Markierungen löschen",
+    "pageOnly": "<code>{link}</code> ist die Adresse der Seite. Wer dort schon einmal den eigenen Link geöffnet hat oder angemeldet ist, findet dort den eigenen Platz. An den Links ändert sich nichts. Hat jemand seinen verloren? Öffne die Anmeldung dieser Person und mach einen neuen."
   },
   "list": {
     "ungrouping": "Wird aus dem Ordner genommen…",

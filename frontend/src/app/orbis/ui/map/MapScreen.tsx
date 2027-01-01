@@ -12,6 +12,7 @@ import { MenuButton } from '../../../ui/Menu';
 import { PageHeader } from '../../../ui/PageHeader';
 import type { Words } from '../../content/content';
 import type { TowerId } from '../../core/types';
+import type { PartView } from '../../run/chosen';
 import type { Session } from '../../run/session';
 import { ByLink } from '../ByLink';
 import { useKeeping, VisitLines } from '../Visit';
@@ -19,7 +20,7 @@ import { wordsOf } from '../wordsOf';
 import type { Cam, Inset } from './camera';
 import { shortCount } from './frame';
 import { MapCanvas, type MapHandle, type Thing } from './MapCanvas';
-import { mapIndex, needsOf, type MapIndex } from './model';
+import { mapIndex, type MapIndex } from './model';
 import { levelWord, RegionPanel, RepeatButton, Sign, TowerPanel } from './Panel';
 
 /** A phone: the panel comes from below and leaves the map above it. */
@@ -64,6 +65,7 @@ export interface MapScreenProps {
 const Intervals = lazy(() => import('./Intervals'));
 const Carry = lazy(() => import('./Carry'));
 const CarryLine = lazy(() => import('./Carry').then((m) => ({ default: m.CarryLine })));
+const ChoiceLegend = lazy(() => import('../choice/ChoiceLegend'));
 const OlderState = lazy(() => import('../OlderState'));
 
 export function MapScreen({ session, linked, open, mirror, again }: MapScreenProps) {
@@ -143,35 +145,43 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
     return narrow ? { right: 0, bottom: Math.round((screen.current?.clientHeight ?? window.innerHeight) * 0.42) } : { right: 360, bottom: 0 };
   }, [selected, narrow]);
 
+  /* Only a part of the world is chosen: the rest is grey land without its towers. */
+  const part = useMemo<PartView | null>(() => session.chosen?.view() ?? null, [session, session.revision]);
+  const mayChoose = session.chosen !== undefined && !session.chosen.none;
+
   const links = useMemo(() => {
     if (selected?.kind !== 'tower') return { needs: [], others: [], above: [] };
-    const needs = needsOf(index, selected.id, (other) => session.look(other).level >= 1);
-    return { needs: needs.chosen, others: needs.others, above: (index.world.above.get(selected.id) ?? []).filter((o) => index.at.has(o)) };
-  }, [selected, index, session, session.revision]);
+    const needs = session.needs(selected.id);
+    const there = (id: TowerId): boolean => index.at.has(id) && (part === null || part.there(id));
+    return { needs: needs.chosen.filter(there), others: needs.others.filter(there), above: (index.world.above.get(selected.id) ?? []).filter(there) };
+  }, [selected, index, session, session.revision, part]);
 
   const spoken = useCallback((thing: Thing): string => {
     if (thing.kind === 'region') {
       const look = session.region(thing.id);
+      if (part?.empty(thing.id) === true) return `${words(index.world.regions.get(thing.id)?.title)}, ${t('orbisChoice.sign.grey')}`;
       return [words(index.world.regions.get(thing.id)?.title), t('orbisMap.panel.won', { won: look.won, count: look.towers }),
         look.due > 0 ? t('orbisMap.care.due', { count: look.due }) : '', look.warn > 0 ? t('orbisMap.care.warn', { count: look.warn }) : '',
         look.fallen > 0 ? t('orbisMap.care.fallen', { count: look.fallen }) : ''].filter((s) => s !== '').join(', ');
     }
-    const look = session.look(thing.id);
+    const look = session.look(thing.id), mark = part?.mark(thing.id) ?? null;
     return [words(index.world.towers.get(thing.id)?.title), levelWord(look.level, t),
-      look.level === 0 && needsOf(index, thing.id, (other) => session.look(other).level >= 1).missing.length === 0 ? t('orbisMap.canvas.begin') : '',
+      mark?.waits === true ? t('orbisChoice.sign.waits') : '', mark?.along === true ? t('orbisChoice.sign.along') : '', mark?.part === true ? t('orbisChoice.sign.part') : '', mark?.grown === true ? t('orbisChoice.sign.grown') : '',
+      look.level === 0 && mark?.waits !== true && session.free(thing.id) !== null ? t('orbisMap.canvas.begin') : '',
       look.care === 1 ? t('orbisMap.panel.towerDue') : look.care === 2 ? t('orbisMap.panel.towerWarn') : ''].filter((s) => s !== '').join(', ');
-  }, [session, index, words, t]);
+  }, [session, index, words, t, part]);
 
   const title = words(world.title);
   const keeping = useKeeping(session);
   const choose = (value: MapLight) => { keepLight(value); setLight(value); };
   const close = () => { select(null); map.current?.focus(); };
-  const panel = { session, index, words, select, close, open, go: (thing: Thing) => map.current?.go(thing) };
+  const panel = { session, index, words, select, close, open, go: (thing: Thing) => map.current?.go(thing), part };
 
   return (
     <div className="orb-screen" ref={screen}>
       <PageHeader
         title={title}
+        badge={mayChoose ? <button type="button" className="wk-btn wk-btn-line orb-head-choice" data-orb-choice="" onClick={() => open('choice')}>{t('orbisChoice.name.word')}</button> : undefined}
         actions={(
           <>
             {due > 0 && selected === null && <RepeatButton count={due} onClick={() => open('repeat')} />}
@@ -213,8 +223,8 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
       ) : (
         <div className="orb-stage">
           <MapCanvas
-            ref={map} index={index} revision={session.revision} look={(id) => session.look(id)} region={(id) => session.region(id)}
-            words={words} short={short} beginWords={t('orbisMap.canvas.begin')} light={light} label={t('orbisMap.canvas.label', { world: title })} selected={selected}
+            ref={map} index={index} revision={session.revision} look={(id) => session.look(id)} free={(id) => session.free(id)} region={(id) => session.region(id)}
+            part={part} words={words} short={short} beginWords={t('orbisMap.canvas.begin')} light={light} label={t('orbisMap.canvas.label', { world: title })} selected={selected}
             needs={links.needs} others={links.others} above={links.above} inset={inset} start={start}
             onSelect={select} onRest={rest} spoken={spoken} listName={t('orbisMap.canvas.sight')}
           >
@@ -231,6 +241,7 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
                   <li><Sign kind="warn" />{t('orbisMap.legend.warn')}</li>
                   <li><Sign kind="fallen" />{t('orbisMap.legend.fallen')}</li>
                   <li>{t('orbisMap.legend.steps')}</li>
+                  {part !== null && <Suspense fallback={null}><ChoiceLegend light={light} /></Suspense>}
                 </ul>
               </div>
             )}

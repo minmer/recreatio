@@ -36,6 +36,7 @@ import { personRef } from '../people/refs';
 /* 2026-12-26 — nur in der SMS-App des Telefons, und erst, wenn jemand schreibt. */
 const BulkSms = lazy(() => import('./BulkSms'));
 const BulkStrip = lazy(() => import('./BulkStrip'));
+const HandLinks = lazy(() => import('./HandLinks'));
 
 /**
  * Wer sich eingetragen hat — EINE Zeile je Mensch, alles Weitere auf Abruf.
@@ -124,6 +125,8 @@ export function People({
    * ihnen: das Filtern ist der erste Schritt jeder Erinnerung.
    */
   const [stepFilter, setStepFilter] = useState('');
+
+  const [handing, setHanding] = useState(false);
 
   /* 0090 — nur die neuen zeigen. */
   const [onlyNew, setOnlyNew] = useState(false);
@@ -214,7 +217,7 @@ export function People({
 
   /* Was die Kanzlei VOR dem Abarbeiten wissen muss. */
   const withoutSeat = rows.filter((r) => r.s.seatId === null).length;
-  const willRenew = rows.filter((r) => {
+  const willRenew = links.theirs ? 0 : rows.filter((r) => {
     if (r.s.seatId === null) return false;
     const row = links.rows.get(r.s.seatId);
     /* 2026-12-23 (A3) — einen neuen Link stellt nur aus, wer den Bereich führt; für die anderen wird hier nichts erneuert. */
@@ -223,6 +226,12 @@ export function People({
     const wantsQuestion = checkOf(r.values, fields).some((c) => checkText(c.kind, c.value) !== '');
     return row.linkSealed === null || row.locked || (wantsQuestion && !row.asks);
   }).length;
+
+  /* 0171 — whoever was entered by hand and never had a link: one for each of them at once (`HandLinks.tsx`). */
+  const linkless = !links.theirs ? [] : rows.flatMap((r) => {
+    const row = r.s.seatId === null ? undefined : links.rows.get(r.s.seatId);
+    return row?.neverLinked === true && row.revokedAt === null && mayManageLink(row) ? [{ seatId: row.seatId, name: r.name, check: checkOf(r.values, fields) }] : [];
+  }).filter((one, i, all) => all.findIndex((x) => x.seatId === one.seatId) === i);
 
   /* Die Vorschau gilt dem ersten Menschen, den die Liste gerade zeigt — ein Filter kann sie leeren. */
   const first = rows.length > 0 ? rows[0] : undefined;
@@ -263,12 +272,19 @@ export function People({
             setSent(new Set());
 
             /* Die Links, die schon bereitliegen, gleich aufmachen — dann wartet der Tipp auf nichts. */
-            if (on) links.warm(rows.flatMap((r) => (r.s.seatId === null ? [] : [r.s.seatId])));
+            if (on && !links.theirs) links.warm(rows.flatMap((r) => (r.s.seatId === null ? [] : [r.s.seatId])));
           }}
         >
           {smsText === null ? t('formsOffice.people.writeSms') : t('formsOffice.people.endSms')}
         </button>
       </div>
+
+      {(linkless.length > 0 || handing) && (
+        <div className="wk-actions">
+          <button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => setHanding(true)} data-hand-links-open={linkless.length}>{t('forms.links.many.open', { count: linkless.length })}</button>
+        </div>
+      )}
+      {handing && <Suspense fallback={null}><HandLinks people={linkless} hand={links.hand} onDone={() => void links.reload()} onClose={() => setHanding(false)} /></Suspense>}
 
       {smsText !== null && (
         <SmsPanel
@@ -283,6 +299,7 @@ export function People({
           previewName={first?.name ?? ''}
           withoutSeat={withoutSeat}
           willRenew={willRenew}
+          pageOnly={links.theirs}
           sentCount={sent.size}
           onForget={() => setSent(new Set())}
           onError={onError}

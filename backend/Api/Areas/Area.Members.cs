@@ -300,7 +300,7 @@ public static partial class Area
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
         /* Auch die Linkrollen eines Browsers: ihre Hüllen öffnet nur, wer das Geheimnis des Links kennt. */
-        var caller = await Callers.OfAsync(ctx, db, connection);
+        var caller = await Callers.OfAsync(ctx, db, connection, learning: true);
         if (caller is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
         /* 2026-12-30 — or a role of theirs holds the key alone, for a world its class attached (GuestAsync): these are the keys then. */

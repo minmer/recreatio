@@ -1,0 +1,104 @@
+{
+  "title": "Moje dzieła",
+  "line": "napisane, wygłoszone, opublikowane",
+  "lead": "Wszystko twoje, co jest gotowe, i co z tego powstało. Nic nie jest kopiowane: każdy wiersz otwiera tekst tam, gdzie go piszesz.",
+  "find": "Tytuł",
+  "none": "Nic twojego nie jest jeszcze gotowe.",
+  "nothing": "Nie ma nic o takim tytule.",
+  "more": {
+    "one": "Pokaż jeszcze {count}",
+    "few": "Pokaż jeszcze {count}",
+    "many": "Pokaż jeszcze {count}",
+    "other": "Pokaż jeszcze {count}"
+  },
+  "keepIn": "Twoje odpowiedzi są w bibliotece:",
+  "keepSays": "Kto ją czyta, widzi, że jest notatka, ale nie widzi twojego tekstu.",
+  "nowhere": "Nie udało się zapisać: potrzebna jest własna biblioteka, która nie jest publiczna.",
+  "editions": "Napisane, wygłoszone, opublikowane",
+  "words": "Słowa",
+  "open": "Otwórz",
+  "here": "to jest ta",
+  "recorded": "z nagraniem",
+  "spokenOn": "wygłoszone {date}",
+  "spokenTimes": {
+    "one": "wygłoszone {count} raz",
+    "few": "wygłoszone {count} razy",
+    "many": "wygłoszone {count} razy",
+    "other": "wygłoszone {count} razy"
+  },
+  "publishedOn": "opublikowane {date}",
+  "inMine": "W moich tekstach",
+  "sort": {
+    "label": "Które dzieła",
+    "all": "Wszystkie",
+    "text": "Teksty",
+    "block": "Klocki",
+    "project": "Książki i cykle"
+  },
+  "one": {
+    "block": "klocek",
+    "project": "książka albo cykl"
+  },
+  "step": {
+    "written": "napisane",
+    "spoken": "wygłoszone",
+    "published": "opublikowane"
+  },
+  "same": {
+    "title": "Czy to to samo dzieło?",
+    "many": "Może to samo dzieło",
+    "says": "Wyglądają na wydania jednego dzieła. Ty decydujesz; same teksty zostają bez zmian.",
+    "yes": "Tak, to samo",
+    "no": "Nie",
+    "also": "To samo dzieło:",
+    "why": {
+      "words": "w większości te same słowa",
+      "day": "ten sam tytuł, ten sam dzień",
+      "book": "książka o tym tytule"
+    }
+  },
+  "connected": {
+    "title": "Połączone ze źródłami",
+    "none": "Żaden fragment nie jest jeszcze połączony.",
+    "find": "Poszukaj cytatów w tym tekście",
+    "findAll": "Poszukaj cytatów we wszystkich moich tekstach"
+  },
+  "connect": {
+    "title": "Cytaty w moich tekstach",
+    "lead": "Słowa w twoich tekstach, które stoją też w źródle. Gdy się zgodzisz, miejsce zostanie zapisane obok tekstu; sam tekst zostaje bez zmian.",
+    "only": "Tylko w:",
+    "all": "we wszystkich moich tekstach",
+    "things": "Przeglądam cytaty, modlitwy i pieśni …",
+    "books": "Przeglądam książki: {n} z {total} części",
+    "done": {
+      "one": "Znaleziono {count} fragment w cytatach, modlitwach i pieśniach.",
+      "few": "Znaleziono {count} fragmenty w cytatach, modlitwach i pieśniach.",
+      "many": "Znaleziono {count} fragmentów w cytatach, modlitwach i pieśniach.",
+      "other": "Znaleziono {count} fragmenty w cytatach, modlitwach i pieśniach."
+    },
+    "doneAll": {
+      "one": "Znaleziono {count} fragment, także w książkach.",
+      "few": "Znaleziono {count} fragmenty, także w książkach.",
+      "many": "Znaleziono {count} fragmentów, także w książkach.",
+      "other": "Znaleziono {count} fragmenty, także w książkach."
+    },
+    "closed": {
+      "one": "{count} części nie udało się otworzyć.",
+      "few": "{count} części nie udało się otworzyć.",
+      "many": "{count} części nie udało się otworzyć.",
+      "other": "{count} części nie udało się otworzyć."
+    },
+    "stop": "Zatrzymaj",
+    "lookBooks": {
+      "one": "Przejrzyj też cały tekst {count} książki",
+      "few": "Przejrzyj też całe teksty {count} książek",
+      "many": "Przejrzyj też całe teksty {count} książek",
+      "other": "Przejrzyj też całe teksty {count} książek"
+    },
+    "booksSay": "Książki, których nie ma jeszcze na tym urządzeniu, zostaną pobrane. Możesz zatrzymać w każdej chwili.",
+    "stands": "Stoi też w:",
+    "written": "Połączono.",
+    "yes": "Połącz",
+    "no": "Nie, to nie to"
+  }
+}

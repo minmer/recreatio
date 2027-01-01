@@ -705,10 +705,10 @@ internal static class ReviewChecks
         /// <summary>What was added on purpose to what the commit before said: where, and the words. Everything else must be equal.</summary>
         private static readonly (string Tool, string Added)[] Added =
         [
-            ("check_import", "orbis-world, orbis-region, orbis-tower, "),
+            ("check_import", "orbis-world, orbis-region, orbis-tower, orbis-filter, "),
             ("check_import", "; for an Orbis document also which things outside it could not be checked"),
             ("list_import_formats", "an Orbis world with its regions and towers, "),
-            ("get_import_format", "orbis-world, orbis-region, orbis-tower, guide-orbis, ")
+            ("get_import_format", "orbis-world, orbis-region, orbis-tower, orbis-filter, guide-orbis, ")
         ];
 
         /// <summary>Renamed on purpose, 2026-12-29: people read "grupa", never "obszar". Exactly this title of exactly this tool.</summary>

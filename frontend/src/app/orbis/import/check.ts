@@ -7,13 +7,13 @@ import type { RawCheck } from '../../importCheck/check';
 import { t } from '../../core/i18n';
 import { isObject } from '../../core/jsonKit';
 import { changeLine } from './changes';
-import { findingLine } from './findings';
+import { findingLine, infoLine } from './findings';
 import { FORMAT_OF, NAME, type DocKind } from './formats';
 import { plan } from './plan';
 import { recogniseAll } from './recognise';
 import { emptyState } from './state';
 
-/** `kind`: what the caller said it is; a list may hold documents of all three kinds. */
+/** `kind`: what the caller said it is; a list may hold documents of all kinds. */
 export async function checkOrbis(doc: unknown, kind: DocKind): Promise<RawCheck> {
   const docs = recogniseAll(doc);
   const head = docs.map((d) => d.value).filter(isObject);
@@ -29,7 +29,7 @@ export async function checkOrbis(doc: unknown, kind: DocKind): Promise<RawCheck>
     errors: made.errors.map((e) => findingLine(e, count)), warnings: [...other, ...made.warnings.map((w) => findingLine(w, count))],
     note: [
       t('orbisImport.note.alone'), ...(made.unseen.length === 0 ? [] : [t('orbisImport.note.unseen', { list: made.unseen.slice(0, 40).join(', ') + (made.unseen.length > 40 ? ' …' : '') })]),
-      ...(states.length === 0 ? [] : [t('orbisImport.note.newer', { state: Math.min(...states) })])
+      ...made.infos.map((i) => infoLine(i)), ...(states.length === 0 ? [] : [t('orbisImport.note.newer', { state: Math.min(...states) })])
     ].join(' ')
   };
 }

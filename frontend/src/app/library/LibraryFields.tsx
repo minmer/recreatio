@@ -12,6 +12,7 @@ import { TagsInput } from '../ui/TagsInput';
 import { HiddenNote } from '../refs/HiddenNote';
 import { RefPicker } from './LibraryPick';
 import { hasKey, t } from '../core/i18n';
+import { useTrial } from '../core/trials';
 import type { LibraryStore } from './libraryStore';
 
 export function FieldList({ store, kind, data, set, readOnly, skip = [], only, extras = {} }: {
@@ -26,10 +27,10 @@ export function FieldList({ store, kind, data, set, readOnly, skip = [], only, e
   /** Was unter einem Feld steht — Knöpfe, Hinweise (bei der ISBN: scannen, Katalog). */
   extras?: Readonly<Record<string, ReactNode>>;
 }) {
-  const def = kindOf(kind)!;
+  const def = kindOf(kind)!, sources = useTrial('sources');
   return (
     <div className="lib-fields">
-      {def.fields.filter((f) => !skip.includes(f.key) && (only === undefined || only.includes(f.key))
+      {def.fields.filter((f) => f.apart !== true && (f.quiet !== true || sources) && !skip.includes(f.key) && (only === undefined || only.includes(f.key))
         && f.type !== 'outline' && f.type !== 'markup' && f.type !== 'items' && f.type !== 'object' && f.type !== 'json' && (f.when === undefined || f.when(data))).map((field) => (
         <FieldInput key={field.key} store={store} kind={kind} field={field} data={data} set={set} readOnly={readOnly} extra={extras[field.key]} />
       ))}
@@ -82,7 +83,7 @@ function FieldInput({ store, kind, field, data, set, readOnly, extra }: {
   let input: ReactNode;
   if (field.type === 'select') {
     /* 2026-10-26 — Wahlen mit Überschrift (die Rodzaje eines Werks: Texte, Musik). */
-    const options = field.options ?? [];
+    const options = (field.options ?? []).filter((o) => o.apart !== true || o.value === value);
     const groups = [...new Set(options.map((o) => o.group).filter((g): g is string => g !== undefined))];
     input = (
       <select value={value} disabled={readOnly} onChange={(e) => set({ [field.key]: e.target.value })}>

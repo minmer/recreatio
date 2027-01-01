@@ -148,7 +148,7 @@ export function TexText({ text, lines = false }: { text: string; lines?: boolean
 
 const closestTex = (node: Node | null): Element | null => {
   const el = node === null ? null : node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
-  return el?.closest('[data-tex]') ?? null;
+  return el?.closest('[data-says]') ?? el?.closest('[data-tex]') ?? null;
 };
 
 const BLOCKS = new Set(['P', 'DIV', 'LI', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'TR', 'PRE', 'ASIDE', 'FIGURE', 'FIGCAPTION', 'SECTION', 'TABLE', 'UL', 'OL', 'HEADER']);
@@ -160,6 +160,9 @@ function textOf(node: Node): string {
   if (el !== null) {
     const tex = el.getAttribute('data-tex');
     if (tex !== null) return texSource(tex, el.getAttribute('data-display') === '1');
+    /* 2026-12-31 — a picture inside a sentence stands for these words of the text (`library/figures`): a quotation agrees with its source. */
+    const says = el.getAttribute('data-says');
+    if (says !== null) return says;
     if (el.getAttribute('aria-hidden') === 'true') return '';
   }
   let out = '';
@@ -174,7 +177,7 @@ export function selectionHasTex(sel: Selection | null): boolean {
   for (let r = 0; r < sel.rangeCount; r += 1) {
     const range = sel.getRangeAt(r);
     if (closestTex(range.startContainer) !== null || closestTex(range.endContainer) !== null) return true;
-    if (range.cloneContents().querySelector('[data-tex]') !== null) return true;
+    if (range.cloneContents().querySelector('[data-tex], [data-says]') !== null) return true;
   }
   return false;
 }

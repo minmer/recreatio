@@ -26,6 +26,7 @@ import { citedKeys } from './libraryMarkup';
 import { loadedStores, type Entry, type LibraryStore } from './libraryStore';
 import { pagesUsing, type PageUse } from './pageUses';
 import { hitHref, hitTitle, isBooksStore, whereText } from './refLabels';
+import { PlaceOpen } from './fetch/PlaceOpen';
 import { passageHits, referenceIndex, type Hit } from './refIndex';
 import { Missing } from '../ui/Missing';
 import { openStores, storesNotOpen } from './pointsAt';
@@ -197,6 +198,7 @@ export function PassageList({ store, spans, work }: { store: LibraryStore; spans
   if (spans.length === 0) return null;
   return (
     <>
+      <PlaceOpen text={formatBible(spans)} />
       <p className="lib-box-sub">{formatBible(spans)} — {rows.size === 0 ? t('library.rel.nothingPoints') : t('library.list.entries', { count: rows.size })}</p>
       {rows.size > 0 && (
         <ul className="lib-rel">

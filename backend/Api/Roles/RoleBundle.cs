@@ -31,7 +31,7 @@ namespace Api;
 /// </summary>
 internal static class RoleBundle
 {
-    internal static async Task<object> BuildAsync(SqlConnection connection, IReadOnlyCollection<Guid> start, CancellationToken ct)
+    internal static async Task<object> BuildAsync(SqlConnection connection, IReadOnlyCollection<Guid> start, CancellationToken ct, bool dates = true)
     {
         var reach = await Workspace.ClosureAsync(connection, start, ct);
         if (reach.Count == 0) return new { roles = Array.Empty<object>(), roleGrants = Array.Empty<object>(), epochGrants = Array.Empty<object>(), areas = Array.Empty<object>() };
@@ -132,11 +132,11 @@ internal static class RoleBundle
             }
         }
 
-        return new { roles, roleGrants, epochGrants, areas = await AreasAsync(connection, areaIds, ct) };
+        return new { roles, roleGrants, epochGrants, areas = await AreasAsync(connection, areaIds, ct, dates) };
     }
 
     /// <summary>Name und Kalender je Bereich — ohne die Kennung wüsste, wer kein Konto hat, nicht, WAS er öffnen kann.</summary>
-    internal static async Task<List<object>> AreasAsync(SqlConnection connection, IReadOnlyCollection<Guid> areaIds, CancellationToken ct)
+    internal static async Task<List<object>> AreasAsync(SqlConnection connection, IReadOnlyCollection<Guid> areaIds, CancellationToken ct, bool dates = true)
     {
         var out_ = new List<object>();
         if (areaIds.Count == 0) return out_;
@@ -153,8 +153,10 @@ internal static class RoleBundle
             while (await reader.ReadAsync(ct)) areaName[reader.GetGuid(0)] = reader.GetString(1);
         }
 
-        await using (var cmd = new SqlCommand($"SELECT area_id, id, title, time_zone FROM app.calendar WHERE area_id IN ({names});", connection))
+        /* 0171 — not for a place or a link that is only for learning. */
+        if (dates)
         {
+            await using var cmd = new SqlCommand($"SELECT area_id, id, title, time_zone FROM app.calendar WHERE area_id IN ({names});", connection);
             for (var i = 0; i < list.Count; i++) cmd.Parameters.AddWithValue($"@a{i}", list[i]);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))

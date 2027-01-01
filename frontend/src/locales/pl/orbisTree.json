@@ -11,6 +11,16 @@
   "next": "Dalej: {tower}",
   "change": "Zmień cele",
   "reached": "Wszystkie twoje cele są osiągnięte.",
+  "rest": {
+    "hidden": "Odpoczywa, bo nie należy do twojego zakresu.",
+    "waits": "Odpoczywa, bo czeka na coś, czego jeszcze nie ma w twoim zakresie.",
+    "region": "Odpoczywa, bo nic stąd nie należy do twojego zakresu.",
+    "add": "Dodaj do mojego zakresu",
+    "addOne": "Dodaj do mojego zakresu: {goal}",
+    "choice": "Zobacz mój zakres",
+    "all": { "one": "Teraz nie ma tu nic do zrobienia. {count} cel odpoczywa.", "few": "Teraz nie ma tu nic do zrobienia. {count} cele odpoczywają.", "many": "Teraz nie ma tu nic do zrobienia. {count} celów odpoczywa.", "other": "Teraz nie ma tu nic do zrobienia. {count} celu odpoczywa." },
+    "mark": "nie należy do twojego zakresu"
+  },
   "pick": {
     "title": "Co chcesz osiągnąć?",
     "says": "Wybierz dziedziny albo pojedyncze wieże. Zobaczysz drogę do nich.",

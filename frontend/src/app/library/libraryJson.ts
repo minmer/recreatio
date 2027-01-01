@@ -36,7 +36,11 @@ import { mapRefTokens } from './libraryMarkup';
 import { placeWarnings } from './placeCheck';
 import { crossName, crossTokensIn, findName, type MissingLink, type NamePlace, type TwiceLink } from './findName';
 import { mergeAdditions } from './additionImport';
-import { ADDITION, kindOf, LIBRARY_KINDS, outline, slug, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, tagsOf, type Lookup } from './libraryKinds';
+import { ADDITION, kindOf, LIBRARY_KINDS, outline, slug, isKey, tidyKey, uniqueKey, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, tagsOf, type Lookup } from './libraryKinds';
+import { VERSION_KINDS } from './versions/kinds';
+import { PASSAGE, PASSAGE_KIND } from './passage/kinds';
+import { settlePassage } from './passage/entry';
+import { settleWording } from './versions/settle';
 import { record } from '../core/jsonKit';
 
 /** A positive whole number (the piece size and count of a file in pieces). */
@@ -85,8 +89,9 @@ export const LIBRARY_SPEC: FormatSpec = {
   format: LIBRARY_FORMAT,
   version: LIBRARY_VERSION,
   /* 2026-12-25 (order „Circles") — additions to things of a wider circle come with the import too. */
-  kinds: [...LIBRARY_KINDS, ADDITION],
-  saveOrder: ['person', 'work', 'quote', 'addition'],
+  /* 2026-12-31 — texts and their versions (`versions/`): imported and exported here, described on their own page. */
+  kinds: [...LIBRARY_KINDS, ...VERSION_KINDS, PASSAGE, ADDITION],
+  saveOrder: ['person', 'work', 'textwork', 'quote', 'wording', 'passage', 'addition'],
   elsewhere: (kind) => WRITING_KINDS_NAMED[kind] !== undefined
     ? t('libraryData.import.inScriptorium', { kinds: WRITING_KINDS_NAMED[kind]!, format: SCRIPTORIUM_FORMAT })
     : kind === 'comment' ? t('libraryData.import.commentsElsewhere')
@@ -221,12 +226,35 @@ export function mergeObjectField(field: LibField, stored: Record<string, unknown
   return out;
 }
 
+/**
+ * KEYS WITH SIGNS THAT CANNOT STAND IN `[@…]` ("kazanie/pasterz"): the entry gets the nearest key that can, and every place of the document that
+ * names it goes along. `keys`: the wished key → the saved one, for the message.
+ */
+function withTidyKeys(given: readonly unknown[]): { readonly list: unknown[]; readonly keys: ReadonlyMap<string, string> } {
+  const wished = given.flatMap((one) => { const key = record(one).key; return typeof key === 'string' && key.trim() !== '' ? [key.trim().replace(/^@/, '')] : []; }), odd = [...new Set(wished.filter((k) => !isKey(k)))];
+  if (odd.length === 0) return { list: [...given], keys: new Map() };
+  const used = new Set(wished.map((k) => k.toLowerCase())), keys = new Map<string, string>();
+  for (const key of odd) { const next = uniqueKey(tidyKey(key), (k) => used.has(k.toLowerCase())); used.add(next.toLowerCase()); keys.set(key, next); }
+  /* the longest first, and only whole keys: "a/b" is not meant by "@a/b/c" */
+  const names = [...keys].sort((a, b) => b[0].length - a[0].length).map(([key, next]) => [new RegExp(`@${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_/:-]|\\.[\\p{L}\\p{N}])`, 'gu'), `@${next}`] as const);
+  const walk = (value: unknown): unknown => (typeof value === 'string' ? (value.includes('@') ? names.reduce((text, [find, next]) => text.replace(find, next), value) : value)
+    : Array.isArray(value) ? value.map(walk) : value !== null && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v)])) : value);
+  return { keys, list: given.map((one) => { const raw = record(walk(one)), key = typeof raw.key === 'string' ? raw.key.trim().replace(/^@/, '') : '', next = keys.get(key); return typeof one !== 'object' || one === null ? one : next === undefined || kindOf(String(raw.kind))?.keyed !== true ? raw : { ...raw, key: next }; }) };
+}
+
+/** What an import says first: how many are new, changed, as they were, and of which kinds. Whoever takes drafts out afterwards says it anew. */
+export function countLines(drafts: readonly { readonly kind: string }[], counts: { readonly created: number; readonly updated: number; readonly unchanged: number }, kinds: FormatSpec['kinds']): string[] {
+  const byKind = kinds.map((k) => [k.plural, drafts.filter((d) => d.kind === k.kind).length] as const).filter(([, n]) => n > 0);
+  return [t('libraryData.import.counts', { created: counts.created, updated: counts.updated, unchanged: counts.unchanged }), ...(byKind.length === 0 ? [] : [byKind.map(([label, n]) => `${label}: ${n}`).join(' · ')])];
+}
+
 export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSpec = LIBRARY_SPEC): LibraryImportPlan | { error: string } {
   const root = record(doc);
-  const list: unknown[] = Array.isArray(doc) ? doc
+  const given: unknown[] = Array.isArray(doc) ? doc
     : Array.isArray(root.entries) ? root.entries
     : typeof root.kind === 'string' && typeof root.data === 'object' ? [root]
     : [];
+  const { list, keys: otherKeys } = withTidyKeys(given);
   if (root.format === QUOTES_FORMAT) {
     return { error: t('libraryData.import.quotesFormat', { format: QUOTES_FORMAT }) };
   }
@@ -256,6 +284,7 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
   const places = base.places?.();
 
   /* 1. Wer ist wer: bekannt (Kennung oder Schlüssel derselben Art) oder neu. */
+  const otherKey = (key: string): boolean => [...otherKeys.values()].includes(key);
   const placed: { raw: Record<string, unknown>; id: string; kind: string; key?: string; existing: LibEntry | undefined }[] = [];
   const keyToId = new Map<string, string>();
   const usedIds = new Set<string>();
@@ -272,14 +301,16 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
     let existing = isUuid(givenId) ? ownGet(givenId) : undefined;
     if (existing !== undefined && existing.kind !== kind) { warnings.push(t('libraryData.import.idOtherKind', { n: index + 1 })); existing = undefined; }
     if (existing === undefined && givenKey !== undefined) {
-      const byKey = ownKey(givenKey);
+      /* before 2027-01-01 the signs that cannot stand in a key were left out without a word */
+      const was = [...otherKeys].find(([, saved]) => saved === givenKey)?.[0];
+      const byKey = ownKey(givenKey) ?? (was === undefined ? undefined : ownKey(was.replace(/[^a-z0-9_.:-]/gi, '')));
       if (byKey !== undefined && byKey.kind === kind) existing = byKey;
     }
     let id = existing?.id ?? (isUuid(givenId) && base.get(givenId) === undefined ? givenId : newId());
     if (usedIds.has(id)) { warnings.push(t('libraryData.import.repeated', { n: index + 1 })); return; }
     usedIds.add(id);
-    if (givenKey !== undefined) keyToId.set(givenKey.toLowerCase(), id);
-    placed.push({ raw, id, kind, ...(givenKey === undefined ? {} : { key: givenKey }), existing });
+    if (givenKey !== undefined) for (const name of [givenKey, otherKeys.get(givenKey) ?? givenKey]) keyToId.set(name.toLowerCase(), id);
+    placed.push({ raw, id, kind, ...(givenKey === undefined ? {} : { key: otherKey(givenKey) && existing?.key !== undefined ? existing.key : givenKey }), existing });
   });
 
   /* 2. Verweise: Kennung, `@schlüssel` oder blosser Schlüssel. */
@@ -515,8 +546,19 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
     }
     /* 2026-12-26 — what an addition carries is joined with the stored one: nothing answered or accepted there is undone (`additionImport.ts`). */
     if (one.kind === ADDITION.kind) mergeAdditions([{ id: one.id, kind: one.kind, existing: one.existing !== undefined, data }], (id) => base.get(id));
-    const key = one.key ?? one.existing?.key;
-    if (one.existing !== undefined && JSON.stringify(one.existing.data) === JSON.stringify(data) && (one.existing.key ?? '') === (key ?? '')) {
+    if (one.kind === 'wording') {
+      const settled = settleWording(data, (line) => warnings.push(line), `${def.label} „${String(given.title ?? given.text ?? one.key ?? '').slice(0, 40)}”`);
+      for (const name of Object.keys(data)) if (!(name in settled)) delete data[name];
+      Object.assign(data, settled);
+    }
+    if (one.kind === PASSAGE_KIND) {
+      const settled = settlePassage(data, (line) => warnings.push(`${def.label} „${String(given.locator ?? given.first ?? one.key ?? '').slice(0, 40)}”: ${line}`)); // i18n-ignore
+      for (const name of Object.keys(data)) if (!(name in settled)) delete data[name];
+      Object.assign(data, settled);
+    }
+    /* an entry of a kind without keys has none afterwards: in the document it only says who is meant */
+    const key = one.key ?? one.existing?.key, sameKey = kindOf(one.kind)?.keyed !== true || (one.existing?.key ?? '') === (key ?? '');
+    if (one.existing !== undefined && JSON.stringify(one.existing.data) === JSON.stringify(data) && sameKey) {
       unchanged += 1;
       continue;
     }
@@ -530,10 +572,10 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
   }
   drafts.sort((a, b) => spec.saveOrder.indexOf(a.kind) - spec.saveOrder.indexOf(b.kind));
 
-  const byKind = spec.kinds.map((k) => [k.plural, drafts.filter((d) => d.kind === k.kind).length] as const).filter(([, n]) => n > 0);
+  const renamed = [...otherKeys].filter(([, saved]) => drafts.some((d) => d.key === saved && !d.existing && kindOf(d.kind)?.keyed === true));
   const lines = [
-    t('libraryData.import.counts', { created, updated, unchanged }),
-    ...(byKind.length === 0 ? [] : [byKind.map(([label, n]) => `${label}: ${n}`).join(' · ')])
+    ...countLines(drafts, { created, updated, unchanged }, spec.kinds),
+    ...(renamed.length === 0 ? [] : [t('libraryData.import.keyOther', { count: renamed.length, list: `${renamed.slice(0, 5).map(([key, saved]) => `${key} → ${saved}`).join(', ')}${renamed.length > 5 ? ' …' : ''}` })])
   ];
   /* 2026-12-25 — the Library's own import: where everything stands, and music versions side by side (`importStand.ts`). */
   if (spec.format === LIBRARY_FORMAT) {
@@ -610,7 +652,7 @@ export const markupDoc = (): string => t('libraryData.describe.markup', { bible:
 /** Die Arten eines Formats in der Beschreibung — Felder und ein ausgefülltes Beispiel. */
 export function kindsDoc(kinds: readonly LibKind[]): string {
   return kinds.map((def) => {
-    const fields = def.fields.filter((f) => f.old !== true).map((f) => fieldDoc(f, '  ')).join('\n');
+    const fields = def.fields.filter((f) => f.old !== true && f.apart !== true && f.quiet !== true).map((f) => fieldDoc(f, '  ')).join('\n');
     const example = { kind: def.kind, ...(def.example.key === undefined ? {} : { key: def.example.key }), data: def.example.data };
     /* 2026-10-26 — weitere Beispiele (ein Werk der Musik, sein Komponist und Chor). */
     const more = (def.more ?? []).map((one) => `\n${t('libraryData.kindsDoc.exampleOf', { label: one.label })}\n${JSON.stringify({ kind: def.kind, ...(one.key === undefined ? {} : { key: one.key }), data: one.data }, null, 2)}`).join('');

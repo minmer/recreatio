@@ -144,6 +144,11 @@ const fixture = () => archive([
   const again = plan([{ kind: 'delivery', id: D2404, data: { corrections: [{ id: 'p9dcfd', remove: true }] } }], s);
   eq(again.drafts.length, 0, '1: a second import changes nothing');
   ok(has(again.lines, 'already imported') && has(again.lines, 'already removed'), '1: and says so');
+  /* pieces of a work whose materials carry no ids in the document: the second time they are as they were, and counted so */
+  const pieces = [{ kind: 'node', key: 'piece-1', data: { project: P, order: 1, materials: [{ kind: 'note', label: 'As sung' }] } }];
+  run(s, plan(pieces, s));
+  const twiceSaid = plan(pieces, s);
+  ok(twiceSaid.drafts.length === 0 && / 0\D+ 0\D+ 1\D*$/.test(twiceSaid.lines[0]), `1: what is as it was is not counted as changed (${twiceSaid.lines[0]})`);
   /* undo */
   const u = undo(s, id);
   eq(u.conflicts.length, 0, '1: no conflict');

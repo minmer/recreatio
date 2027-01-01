@@ -266,6 +266,16 @@ function dutyItems(digest: Digest | null, inScope: (areaId: string | null | unde
 
   if (!everything) return out;
 
+  for (const one of d.claims ?? []) {
+    out.unshift({ kind, key: `dq${one.seatId}`, label: t('workspace.duty.claim', { area: one.areaName }), count: null, detail: t('workspace.duty.claimOn', { date: new Date(one.at).toLocaleDateString(localeOf(appLang())) }), href: viewPath('account') });
+  }
+  for (const one of d.leaderLinks ?? []) {
+    out.unshift({ kind, key: `dl${one.seatId}`, label: t('workspace.duty.leaderLink', { area: one.areaName }), count: null, detail: t('workspace.duty.leaderLinkOn', { date: new Date(one.at).toLocaleDateString(localeOf(appLang())) }), href: viewPath('account') });
+  }
+  /* 0171 — first of them: the day passes. */
+  for (const one of d.takenAway ?? []) {
+    out.unshift({ kind, key: `da${one.seatId}`, label: t('workspace.duty.takenAway', { area: one.areaName }), count: null, detail: t('workspace.duty.takenAwayUntil', { date: new Date(one.until).toLocaleDateString(localeOf(appLang())) }), href: viewPath('account') });
+  }
   for (const p of d.controllers.pages ?? []) {
     out.push({ kind, key: `dp${p.path}`, label: t('workspace.duty.pageNobody', { page: p.path === '' ? 'recreatio.pl' : p.path }), count: null, detail: t('workspace.duty.pickArea'), href: viewPath('pages', ...pageSteps(p.path)) });
   }
