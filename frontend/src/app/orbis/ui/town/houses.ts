@@ -32,7 +32,8 @@ export function kindOf(f: HouseFacts): Kind {
   if (f.abroad >= 1) return 'trade';
   if (f.groups >= 7) return 'scriptorium';
   if (f.needs >= 4) return 'store';
-  if (f.above === 0 && f.height >= 5) return c < 0.5 ? 'observatory' : 'round';
+  /* High up and nothing on it yet: one in four looks far over the land. */
+  if (f.above === 0 && f.height >= 4 && c < 0.25) return c < 0.12 ? 'observatory' : 'round';
   if (f.minutes >= 8) return 'workshop';
   if (f.above === 0 && f.out > 0.6) return c < 0.3 ? 'mill' : c < 0.7 ? 'garden' : 'dwelling';
   return (['shop', 'dwelling', 'bakery', 'workshop', 'dwelling', 'shop'] as const)[Math.floor(c * 6)]!;
@@ -82,7 +83,7 @@ export function stateOf(look: TowerLook, free: boolean, groups: readonly (number
   return { stage: free ? 'land' : 'meadow', built: 0, panes };
 }
 
-export interface Pretended { readonly id: string; readonly needs: readonly string[]; readonly groups: number; readonly far: number }
+export interface Pretended { readonly id: string; readonly needs: readonly string[]; readonly groups: number; readonly far: number; /** Its region: each gets its share. */ readonly of?: string }
 
 /** What the town would look like with so much known: for trying the view, never kept. Won in the order of needs, near the market first. */
 export function pretend(towers: readonly Pretended[], share: number): Map<string, HouseState> {
@@ -90,7 +91,15 @@ export function pretend(towers: readonly Pretended[], share: number): Map<string
   const want = Math.round(towers.length * share);
   const open = (t: Pretended): boolean => t.needs.every((n) => !here.has(n) || had.has(n));
   const rest = [...towers].sort((a, b) => a.far + chance(a.id) * 60 - b.far - chance(b.id) * 60 || (a.id < b.id ? -1 : 1));
-  while (had.size < want) { const k = rest.findIndex(open); const [t] = rest.splice(k < 0 ? 0 : k, 1); had.add(t!.id); }
+  /* Every quarter grows by itself, as villages do: next is the one that has the least. */
+  const size = new Map<string, number>(), won = new Map<string, number>();
+  for (const t of towers) size.set(t.of ?? '', (size.get(t.of ?? '') ?? 0) + 1);
+  const part = (t: Pretended): number => (won.get(t.of ?? '') ?? 0) / size.get(t.of ?? '')!;
+  while (had.size < want) {
+    let k = -1;
+    rest.forEach((t, i) => { if (open(t) && (k < 0 || part(t) < part(rest[k]!))) k = i; });
+    const [t] = rest.splice(Math.max(0, k), 1); had.add(t!.id); won.set(t!.of ?? '', (won.get(t!.of ?? '') ?? 0) + 1);
+  }
   for (const t of towers) {
     const c = chance(`${t.id}!`), count = Math.max(1, t.groups);
     const panes = (f: (k: number) => Pane): Pane[] => Array.from({ length: count }, (_, k) => f(more(c, k)));

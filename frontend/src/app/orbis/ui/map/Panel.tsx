@@ -77,7 +77,7 @@ function Shell({ label, onClose, children }: { readonly label: string; readonly 
   );
 }
 
-export function RegionPanel({ id, session, index, words, close, open, go, part = null }: Common & { readonly id: RegionId }) {
+export function RegionPanel({ id, session, index, words, close, open, go, part = null, town }: Common & { readonly id: RegionId; /** Shows it as a town (a trial). */ readonly town?: (() => void) | undefined }) {
   const t = useT();
   const region = index.world.regions.get(id);
   const look = session.region(id);
@@ -148,6 +148,7 @@ export function RegionPanel({ id, session, index, words, close, open, go, part =
               { label: t('orbisMap.panel.show'), onSelect: () => go({ kind: 'region', id }) }
             ]}
           />
+          {town !== undefined && <button type="button" className="wk-btn wk-btn-line" data-orb-to-town="" onClick={town}>{t('orbisTown.open')}</button>}
         </div>
       )}
     </Shell>

@@ -66,6 +66,7 @@ export interface MapScreenProps {
 
 /* 3D is loaded only where it is shown. */
 const Map3 = lazy(() => import('../map3/Map3').then((m) => ({ default: m.Map3 })));
+const TownView = lazy(() => import('../town/TownView').then((m) => ({ default: m.TownView })));
 /* On this device: which of the two maps. */
 const FLAT = 'recreatio.orbis.flat';
 const flatKept = (): boolean => { try { return localStorage.getItem(FLAT) === '1'; } catch { return false; } };
@@ -104,6 +105,10 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
   const [lost, setLost] = useState(false);
   const three = trial && !flat && !lost;
   const onLost = useCallback(() => setLost(true), []);
+  /* One region and its neighbours as a town: a third way to look, never a third state. */
+  const townTrial = useTrial('orbis-town');
+  const [town, setTown] = useState<string | null>(null);
+  const asTown = townTrial && town !== null && index.regions.has(town) && !lost;
   const choose3 = (value: boolean) => { setFlat(!value); try { localStorage.setItem(FLAT, value ? '0' : '1'); } catch { /* For now only. */ } };
   const groupTitles = useCallback(async (id: TowerId) => (await session.page(id)).groups.map((g) => words(g.title)), [session, words]);
 
@@ -198,6 +203,8 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
     part, words, short, beginWords: t('orbisMap.canvas.begin'), light, label: t('orbisMap.canvas.label', { world: title }), selected,
     needs: links.needs, others: links.others, above: links.above, inset, onSelect: select, onRest: rest, spoken, listName: t('orbisMap.canvas.sight')
   };
+  const leaveTown = (to: Thing | null) => { setTown(null); if (to !== null) window.setTimeout(() => map.current?.go(to), 400); };
+  const sight = useCallback((ids: readonly TowerId[]) => (session as Session & { sight?: (ids: readonly TowerId[]) => void }).sight?.(ids), [session]);
   const find = (thing: Thing) => { select(thing); map.current?.go(thing); };
   /* Both maps start where the other one was left. */
   const here: Kept = cam.current !== null ? { cam: cam.current } : start;
@@ -271,11 +278,12 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
         </div>
       ) : (
         <div className="orb-stage">
-          {three
+          {asTown && <Suspense fallback={<p className="wk-note orb-wait" role="status">{t('orbisMap.three.wait')}</p>}><TownView ref={map} region={town} index={index} revision={session.revision} look={both.look} free={both.free} group={(id) => session.group(id)} sight={sight} part={part} words={words} light={light} selected={selected} needs={links.needs} inset={inset} onSelect={select} onLeave={leaveTown} onLost={onLost} spoken={spoken}>{tools}</TownView></Suspense>}
+          {!asTown && (three
             ? <Suspense fallback={<p className="wk-note orb-wait" role="status">{t('orbisMap.three.wait')}</p>}><Map3 ref={map} {...both} start={here} group={(id) => session.group(id)} groupTitles={groupTitles} onLost={onLost}>{tools}</Map3></Suspense>
-            : <MapCanvas ref={map} {...both} start={here}>{tools}</MapCanvas>}
-          {lost && trial && !flat && <p className="wk-note orb-lost" role="status">{t('orbisMap.three.lost')}</p>}
-          {selected?.kind === 'region' && <RegionPanel key={selected.id} id={selected.id} {...panel} />}
+            : <MapCanvas ref={map} {...both} start={here}>{tools}</MapCanvas>)}
+          {lost && (trial || townTrial) && !flat && <p className="wk-note orb-lost" role="status">{t('orbisMap.three.lost')}</p>}
+          {selected?.kind === 'region' && <RegionPanel key={selected.id} id={selected.id} {...panel} town={townTrial && !lost && town === null ? () => setTown(selected.id) : undefined} />}
           {selected?.kind === 'tower' && <TowerPanel key={selected.id} id={selected.id} {...panel} />}
         </div>
       )}

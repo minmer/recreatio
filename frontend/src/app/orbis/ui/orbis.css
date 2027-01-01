@@ -167,3 +167,20 @@
 }
 .orb-north { position: absolute; left: var(--wk-space-2); top: 2.5rem; }
 .orb-wait, .orb-lost { position: absolute; left: var(--wk-space-2); top: var(--wk-space-2); margin: 0; }
+
+/* -- A region as a town (trial) ------------------------------------------------------------------------- */
+.orb-town-bar { position: absolute; top: var(--wk-space-2); left: var(--wk-space-2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); max-width: calc(100% - 4.5rem); }
+.orb-stage:has(.orb-panel) .orb-town-bar { max-width: calc(100% - 27rem); }
+.orb-town-bar .wk-btn { min-height: 2.75rem; background: var(--wk-surface); }
+.orb-town-bar .wk-btn[aria-pressed='true'] { border-color: var(--wk-accent); box-shadow: inset 0 0 0 1px var(--wk-accent); }
+.orb-town-bar svg { width: 1.25rem; height: 1.25rem; }
+.orb-town-try { display: inline-flex; align-items: center; gap: var(--wk-space-2); min-height: 2.75rem; padding-inline: var(--wk-space-3) var(--wk-space-2); background: var(--wk-surface); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); }
+.orb-town-try select { min-height: 2.25rem; }
+.orb-town-told { top: auto; bottom: var(--wk-space-2); white-space: normal; }
+@media (max-width: 43.75rem) {
+  .orb-stage:has(.orb-panel) .orb-town-bar { max-width: calc(100% - 4.5rem); }
+  .orb-stage:has(.orb-panel) .orb-town-told { bottom: auto; top: 7rem; }
+  .orb-town-try > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+[data-orb-town] .orb-north { top: 4rem; left: var(--wk-space-2); }
+@media (max-width: 43.75rem) { [data-orb-town] .orb-north { top: 7rem; } }

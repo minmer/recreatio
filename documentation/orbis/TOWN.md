@@ -41,3 +41,56 @@ The earlier world stays as it is. Nothing is imported from `cogita/worldmap`, ex
 | many equal lines between towers | the exact needs are shown only for one chosen house |
 | wider or paved ways through learning | the order forbids it |
 | ownership colours and the orange border on the ground | the houses say it |
+
+## How it is made
+
+| File | Task |
+|---|---|
+| `quarters.ts` | which regions become one town: the one asked for and up to four neighbours |
+| `plan.ts` | quarters, markets, lanes, plots, which tower stands where |
+| `houses.ts` | kind, look and state of a house; `pretend` shows 0, 30, 70, 100 percent for trying out |
+| `land.ts` | ridges, coast, brook, woods; what is painted on the ground (ways, paving, yards, shadows) |
+| `life.ts` | the net of lanes and who is where at a given moment |
+| `camera.ts` | the eye |
+| `gl/` | the picture: houses from a kit, shaders, three.js |
+| `TownView.tsx` | hands, names, signs, the light that leads to the needs of a chosen house |
+
+Rules of movement: gliding is W1, the scaffold that comes down is W6. Residents who walk have no rule of their own in COGITA.md yet; the order for the town asks for them.
+
+## Which tower becomes which house
+
+Only from what the world knows already. The first line that fits counts. Kinds of questions (calculating, words, pictures) are not known before a tower is opened, so they are not used.
+
+| If the tower … | it is |
+|---|---|
+| needs nothing | an inn: here one arrives |
+| carries five towers or more | a guild house with a stepped gable and a small bell tower |
+| needs something from another region | a trading house with an arcade |
+| has seven question groups or more | a scriptorium: slate roof, stair tower, many windows |
+| needs four towers or more | a warehouse with a loading beam |
+| is high up (4 or more) and carries nothing | one in four: an observatory or a round tower |
+| takes eight minutes or more | a workshop |
+| stands at the edge and carries nothing | a mill, a garden house or a dwelling (by its id) |
+| anything else | a shop, a bakery, a workshop or a dwelling (by its id) |
+
+Roof, colours, shutters, sign and small things come from the id. Storeys: 1 to 4, slowly more with the height of the tower.
+
+## What a state looks like
+
+| State | Picture | Sign from far |
+|---|---|---|
+| something is missing | meadow with flowers | none |
+| one can begin | stakes, string, bricks, a pole with a flag | yellow diamond |
+| begun | walls as far up as groups are known, scaffold | none |
+| won | house, light, a resident, a stall on the market | none |
+| to be repeated | house without people, dull windows | clock |
+| fallen | shutters closed | crossed square |
+
+Every question group is one window, seen from the front and from behind: bright from 30 %, dull from 10 %, dark below (the limits `WARN` and `GONE`).
+
+## What holds and what does not yet
+
+- The same input gives the same town on every device. New towers go into gardens (`addTowers`) and nobody moves. As nothing is stored, the view lays the town anew each time: this becomes a promise only when places are stored (step 3). A suburb for a quarter whose gardens are full comes with it.
+- Sets of towers are not drawn as yards yet.
+
+Checks: `node scripts/app-orbis-town-check.mjs`; to look, walk and measure: `node scripts/orbis-town-look.mjs`.

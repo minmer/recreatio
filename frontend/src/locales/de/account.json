@@ -264,6 +264,10 @@
     "orbis-3d": {
       "title": "Orbis: die Welt in 3D",
       "says": "In einer Welt von Orbis von den Kontinenten bis zu einem Turm gehen. Die flache Karte bleibt im Menü der Karte wählbar."
+    },
+    "orbis-town": {
+      "title": "Orbis als Stadt",
+      "says": "Eine Region und ihre Nachbarn als Stadt: Jeder Turm ist ein Haus. Auf der Karte bei einer Region: „Als Stadt ansehen“."
     }
   }
 }

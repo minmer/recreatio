@@ -1,0 +1,20 @@
+{
+  "label": "{region} i sąsiedzi jako miasto.",
+  "open": "Zobacz jako miasto",
+  "back": "Wróć do mapy",
+  "show": "Pokaż",
+  "asIs": "tak jak jest",
+  "share": "{percent} % zdobyte",
+  "evening": "Wieczór",
+  "only": "Tylko na próbę. Nic się nie zmienia.",
+  "list": "Rynki i domy",
+  "windows": "Okna: {bright} jasne, {matt} matowe, {dark} ciemne.",
+  "stage": {
+    "meadow": "Łąka: czegoś tu jeszcze brakuje.",
+    "land": "Działka budowlana: tu można zacząć.",
+    "begun": "Tu powstaje dom.",
+    "won": "Dom stoi i ktoś w nim mieszka.",
+    "quiet": "W domu jest cicho: czas na powtórkę.",
+    "shut": "Okiennice są zamknięte."
+  }
+}

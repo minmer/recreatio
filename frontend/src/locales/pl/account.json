@@ -280,6 +280,10 @@
     "orbis-3d": {
       "title": "Orbis: świat w 3D",
       "says": "Poruszaj się po świecie Orbis od kontynentów aż do jednej wieży. Płaską mapę można nadal wybrać w menu mapy."
+    },
+    "orbis-town": {
+      "title": "Orbis jako miasto",
+      "says": "Region i sąsiedzi jako miasto: każda wieża to dom. Na mapie przy regionie: „Zobacz jako miasto”."
     }
   }
 }

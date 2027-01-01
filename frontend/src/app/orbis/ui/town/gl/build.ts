@@ -203,8 +203,9 @@ export function house(m: Mesh, plot: Plot, z: number, low: number, look: Look, s
 
   box(m, s, -hw - 0.35, hw + 0.35, -hd - 0.35, hd + 0.35, low - z - 2, base, shift(STONE, dull), MAT.stone);
   /* Above the ground floor the old houses lean out a little. */
-  const jut = look.skin === 'timber' && look.storeys > 1 && top > base + storey + 1 ? 0.9 : 0;
-  if (jut > 0) { box(m, s, -hw, hw, -hd, hd, base, base + storey, skin, mat); box(m, s, -hw, hw, -hd, hd + jut, base + storey, top, skin, mat, full ? skin : FRESH); } else box(m, s, -hw, hw, -hd, hd, base, top, skin, mat, full ? skin : FRESH);
+  const jut = full && look.skin === 'timber' && look.storeys > 1 && top > base + storey + 1 ? 0.9 : 0;
+  if (!full) shell(m, s, hw, hd, base, top, skin, mat);
+  else if (jut > 0) { box(m, s, -hw, hw, -hd, hd, base, base + storey, skin, mat); box(m, s, -hw, hw, -hd, hd + jut, base + storey, top, skin, mat); } else box(m, s, -hw, hw, -hd, hd, base, top, skin, mat);
   const sideR: Spot = s.side(), sideL = new Spot(s.x, s.y, s.z, -s.ux, -s.uy), back = new Spot(s.x, s.y, s.z, -s.dx, -s.dy);
   if (look.skin === 'timber' && fine) {
     timber(m, { s, half: hw, off: hd }, base, Math.min(top, base + storey), storey, lot[4]!);
@@ -321,6 +322,15 @@ function site(m: Mesh, s: Spot, a0: number, a1: number, b0: number, b1: number, 
   const p = -k * (a1 - 3), q = b1 - 2;
   beam(m, s, [p, q, -2], [p, q, 21], 0.42, FRESH);
   m.quad(s.p(p + 0.4, q, 20.6), s.p(p + 0.4, q, 14.8), s.p(p + 8.4, q + 0.8, 15.6), s.p(p + 8.4, q + 0.8, 19.8), hex(0xffc23a)); m.quad(s.p(p + 0.4, q, 18.5), s.p(p + 0.4, q, 16.9), s.p(p + 8.4, q + 0.9, 17), s.p(p + 8.4, q + 0.9, 18.4), hex(0x1c7c86));
+}
+
+/** Walls without a roof: one looks in from above, on beams laid across. */
+function shell(m: Mesh, s: Spot, hw: number, hd: number, h0: number, h1: number, c: Rgb, mat: number): void {
+  const t = 1.1, rim = shift(c, 1.08), deep = Math.max(h0, h1 - 5);
+  for (const [a0, a1, b0, b1] of [[-hw, hw, hd - t, hd], [-hw, hw, -hd, -hd + t], [-hw, -hw + t, -hd + t, hd - t], [hw - t, hw, -hd + t, hd - t]] as const) box(m, s, a0, a1, b0, b1, h0, h1, c, mat, rim);
+  m.quad(s.p(-hw, -hd, deep), s.p(hw, -hd, deep), s.p(hw, hd, deep), s.p(-hw, hd, deep), shift(WOOD, 0.5), MAT.boards, [-hw, -hd, hw, -hd, hw, hd, -hw, hd]);
+  const n = Math.max(2, Math.round(hw / 2.6));
+  for (let i = 1; i < n; i += 1) { const a = -hw + (hw * 2 * i) / n; beam(m, s, [a, -hd + 0.3, h1 - 0.7], [a, hd - 0.3, h1 - 0.7], 0.45, FRESH); }
 }
 
 /** Poles, planks and a ladder round walls that are not finished. */

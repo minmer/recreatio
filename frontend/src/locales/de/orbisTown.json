@@ -1,0 +1,20 @@
+{
+  "label": "{region} und die Nachbarn als Stadt.",
+  "open": "Als Stadt ansehen",
+  "back": "Zurück zur Karte",
+  "show": "Zeigen",
+  "asIs": "wie es ist",
+  "share": "{percent} % gewonnen",
+  "evening": "Abend",
+  "only": "Nur zum Ausprobieren gezeigt. Nichts wird geändert.",
+  "list": "Märkte und Häuser",
+  "windows": "Fenster: {bright} hell, {matt} matt, {dark} dunkel.",
+  "stage": {
+    "meadow": "Wiese: Hier fehlt noch etwas.",
+    "land": "Bauland: Hier kann man anfangen.",
+    "begun": "Hier wird ein Haus gebaut.",
+    "won": "Das Haus steht und ist bewohnt.",
+    "quiet": "Das Haus ist still: Zeit zum Wiederholen.",
+    "shut": "Die Läden sind geschlossen."
+  }
+}

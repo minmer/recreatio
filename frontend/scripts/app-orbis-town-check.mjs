@@ -1,0 +1,404 @@
+/**
+ * ORBIS TOWN — THE PURE HALF (`orbis/ui/town/`), without a browser: where everything lies, which house a tower is and how it stands, the land
+ * round the town, who is on the way and which regions become one town. With invented towers, and an invented world (`orbis-map-world.mjs`).
+ */
+import { build } from 'esbuild';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+import { makeWorld } from './orbis-map-world.mjs';
+
+const workspace = await mkdtemp(join(tmpdir(), 'app-orbis-town-'));
+const app = join(process.cwd(), 'src/app/orbis/').replace(/\\/g, '/');
+await writeFile(join(workspace, 'entry.ts'), ['ui/town/plan', 'ui/town/houses', 'ui/town/land', 'ui/town/life', 'ui/town/quarters', 'ui/map/model', 'place/place'].map((f) => `export * from '${app}${f}';\n`).join(''));
+await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'), logLevel: 'error', nodePaths: [join(process.cwd(), 'node_modules')] });
+const M = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+
+let passed = 0;
+let failed = 0;
+const check = (name, fn) => { const at = performance.now(); try { const more = fn(); passed += 1; console.log(`ok   ${name}${more ? ` — ${more}` : ''} (${Math.round(performance.now() - at)} ms)`); } catch (e) { failed += 1; console.log(`FAIL ${name}: ${e.message}`); } };
+/* All that is wrong in one message: how often, and the first few. */
+const none = (bad, what) => assert.equal(bad.length, 0, `${bad.length} ${what}: ${bad.slice(0, 6).join('; ')}`);
+const f1 = (v) => v.toFixed(1);
+
+/* -- Invented towers ------------------------------------------------------------------------------------------------- */
+
+/** The same numbers at every run. */
+const random = (seed) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+
+/** Needs on earlier towers of the quarter, some on the quarter before; the height is the longest chain of needs. */
+function invent(sizes, seed) {
+  const dice = random(seed);
+  const pick = (list) => list[Math.floor(dice() * list.length)];
+  const all = new Map();
+  let n = 1000;
+  let before = [];
+  const quarters = sizes.map((size, q) => {
+    const mine = [];
+    for (let k = 0; k < size; k += 1) {
+      const needs = new Set();
+      if (mine.length > 0 && dice() < 0.85) needs.add(pick(mine.slice(-4)).id);
+      if (mine.length > 2 && dice() < 0.3) needs.add(pick(mine).id);
+      if (before.length > 0 && dice() < 0.12) needs.add(pick(before).id);
+      const t = { id: `w:${(n += 1)}`, needs: [...needs], height: 1 + Math.max(0, ...[...needs].map((id) => all.get(id).height)), above: 0 };
+      for (const id of needs) all.get(id).above += 1;
+      all.set(t.id, t);
+      mine.push(t);
+    }
+    before = mine;
+    const around = [[0, 0], [900, 120], [420, 820], [-700, 500], [-650, -520], [300, -860]];
+    return { id: `w:${q + 1}`, x: around[q][0], y: around[q][1], towers: mine };
+  });
+  return quarters;
+}
+
+const SETS = [
+  ['one quarter of 3', invent([3], 11)],
+  ['one quarter of 50', invent([50], 23)],
+  ['three quarters (22, 17, 26)', invent([22, 17, 26], 37)],
+  ['six small quarters', invent([4, 6, 3, 7, 5, 4], 41)]
+];
+const plans = new Map();
+for (const [name, quarters] of SETS) {
+  const at = performance.now();
+  try { plans.set(name, { quarters, plan: M.layTown(quarters) }); console.log(`     laid ${name} (${Math.round(performance.now() - at)} ms)`); }
+  catch (e) { failed += 1; console.log(`FAIL layTown of ${name}: ${e.stack}`); }
+}
+const planOf = (name) => { const p = plans.get(name); assert.ok(p, `no plan of ${name}`); return p; };
+const each = (f) => { for (const [name, { quarters, plan }] of plans) f(name, quarters, plan); };
+
+/* -- Measures -------------------------------------------------------------------------------------------------------- */
+
+const json = (plan) => JSON.stringify({ ...plan, at: [...plan.at] });
+const toLine = (x, y, a, b) => {
+  const vx = b[0] - a[0], vy = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * vx + (y - a[1]) * vy) / Math.max(1e-9, vx * vx + vy * vy)));
+  return Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t);
+};
+const toLane = (lane, x, y) => { let d = Infinity; for (let i = 1; i < lane.line.length; i += 1) d = Math.min(d, toLine(x, y, lane.line[i - 1], lane.line[i])); return d; };
+/** How deep two four-cornered grounds lie in each other (separating axes); 0 or less: apart. */
+function depth(a, b) {
+  let least = Infinity;
+  for (const p of [a, b]) for (let i = 0; i < 4; i += 1) {
+    const q = p[(i + 1) % 4], l = Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), nx = -(q[1] - p[i][1]) / l, ny = (q[0] - p[i][0]) / l;
+    const pa = a.map(([x, y]) => x * nx + y * ny), pb = b.map(([x, y]) => x * nx + y * ny);
+    least = Math.min(least, Math.min(Math.max(...pa), Math.max(...pb)) - Math.max(Math.min(...pa), Math.min(...pb)));
+    if (least <= 0) return least;
+  }
+  return least;
+}
+/** The nearest distance between two grounds. */
+function apart(a, b) {
+  if (depth(a, b) > 0) return 0;
+  let d = Infinity;
+  for (const [p, q] of [[a, b], [b, a]]) for (const [x, y] of p) for (let i = 0; i < 4; i += 1) d = Math.min(d, toLine(x, y, q[i], q[(i + 1) % 4]));
+  return d;
+}
+const door = (p) => [p.x + p.dx * (p.d / 2 + 1), p.y + p.dy * (p.d / 2 + 1)];
+
+/* -- 1 to 4: the plan ------------------------------------------------------------------------------------------------- */
+
+check('the same input gives exactly the same plan', () => {
+  const bad = [];
+  each((name, quarters, plan) => { if (json(M.layTown(structuredClone(quarters))) !== json(plan)) bad.push(name); });
+  none(bad, 'sets differ at the second time');
+});
+
+check('the same plan after two unrelated entries of the world are put into its maps in the other order', () => {
+  const world = makeWorld(M.placeNew, { towers: 60, continents: 2, subs: 3, rich: true });
+  const swapped = (map) => { const e = [...map]; [e[1], e[e.length - 2]] = [e[e.length - 2], e[1]]; return new Map(e); };
+  const other = { ...world, regions: swapped(world.regions), towers: swapped(world.towers), above: swapped(world.above) };
+  const asked = [...world.regions.values()].find((r) => r.towers.length > 0).id;
+  const a = M.layTown(M.quartersOf(M.mapIndex(world), asked)), b = M.layTown(M.quartersOf(M.mapIndex(other), asked));
+  assert.ok(json(a) === json(b), 'the two plans differ');
+  return `${a.plots.length} plots`;
+});
+
+check('every tower has a plot of its own in its own quarter', () => {
+  const bad = [];
+  each((name, quarters, plan) => {
+    const used = new Map();
+    quarters.forEach((q, i) => q.towers.forEach((t) => {
+      const k = plan.at.get(t.id);
+      if (k === undefined) { bad.push(`${name}: ${t.id} without plot (quarter ${i} has ${plan.plots.filter((p) => p.quarter === i).length} plots for ${q.towers.length})`); return; }
+      if (used.has(k)) bad.push(`${name}: plot ${k} has ${used.get(k)} and ${t.id}`);
+      used.set(k, t.id);
+      if (plan.plots[k].quarter !== i) bad.push(`${name}: ${t.id} of quarter ${i} on plot ${k} of quarter ${plan.plots[k].quarter}`);
+      if (plan.plots[k].tower !== t.id) bad.push(`${name}: plot ${k} says ${plan.plots[k].tower}, at says ${t.id}`);
+    }));
+  });
+  none(bad, 'faults');
+});
+
+check('no two plots overlap (more than 1 unit)', () => {
+  const bad = [];
+  each((name, _q, plan) => {
+    const c = plan.plots.map((p) => M.plotCorners(p));
+    for (let i = 0; i < c.length; i += 1) for (let j = 0; j < i; j += 1) { const d = depth(c[i], c[j]); if (d > 1) bad.push(`${name}: plots ${j}/${i} by ${f1(d)}`); }
+  });
+  none(bad, 'pairs');
+});
+
+check('no plot lies on a market', () => {
+  const bad = [];
+  each((name, _q, plan) => plan.plots.forEach((p, i) => plan.quarters.forEach((q, m) => {
+    const inside = [...M.plotCorners(p), [p.x, p.y]].filter(([x, y]) => M.marketHas(q.market, x, y)).length;
+    if (inside > 0) bad.push(`${name}: plot ${i} has ${inside} of 5 points in market ${m}`);
+  })));
+  none(bad, 'plots');
+});
+
+check('no plot centre lies on a lane', () => {
+  const bad = [];
+  each((name, _q, plan) => plan.plots.forEach((p, i) => plan.lanes.forEach((l, k) => {
+    const d = toLane(l, p.x, p.y);
+    if (!(d > l.half + 4)) bad.push(`${name}: plot ${i} is ${f1(d)} from ${l.kind} ${k} of half ${l.half}`);
+  })));
+  none(bad, 'plot/lane pairs');
+});
+
+check('every house reaches the market of its quarter through the lanes', () => {
+  const bad = [];
+  each((name, _q, plan) => {
+    const net = new M.Net(plan);
+    for (const [id, k] of plan.at) { const p = plan.plots[k]; if (net.way(net.near(...door(p)), net.middle(p.quarter, 0.3)) === null) bad.push(`${name}: ${id} on plot ${k}, quarter ${p.quarter}`); }
+  });
+  none(bad, 'houses cut off');
+});
+
+check('quarters with 15 or more towers have 1.1 to 1.6 plots per tower', () => {
+  const bad = [], said = [];
+  each((name, quarters, plan) => quarters.forEach((q, i) => {
+    if (q.towers.length < 15) return;
+    const r = plan.plots.filter((p) => p.quarter === i).length / q.towers.length;
+    said.push(r.toFixed(2));
+    if (r < 1.1 || r > 1.6) bad.push(`${name}: quarter ${i} (${q.towers.length} towers) ${r.toFixed(2)}`);
+  }));
+  none(bad, 'quarters');
+  return said.join(', ');
+});
+
+/* -- 5 to 7: how the town looks ---------------------------------------------------------------------------------------- */
+
+check('three quarters stand without a gap where they share a street', () => {
+  const { plan } = planOf('three quarters (22, 17, 26)');
+  const pairs = new Set(plan.lanes.filter((l) => l.kind === 'street').flatMap((l) => l.between.flatMap((a) => l.between.filter((b) => b > a).map((b) => `${a}|${b}`))));
+  const said = [], bad = [];
+  for (const pair of pairs) {
+    const [a, b] = pair.split('|').map(Number);
+    let least = Infinity;
+    for (const p of plan.plots) if (p.quarter === a) for (const q of plan.plots) if (q.quarter === b) least = Math.min(least, apart(M.plotCorners(p), M.plotCorners(q)));
+    said.push(`${pair}: ${f1(least)}`);
+    if (!(least < 60)) bad.push(`${pair}: ${f1(least)}`);
+  }
+  assert.ok(pairs.size >= 2, `only ${pairs.size} pairs share a street (${said.join(', ')})`);
+  none(bad, 'pairs 60 or more apart');
+  return said.join(', ');
+});
+
+check('ten new towers go into the gardens and nobody moves', () => {
+  const { quarters, plan } = planOf('one quarter of 50');
+  const grown = (n) => {
+    const own = quarters[0].towers;
+    const added = Array.from({ length: n }, (_, k) => ({ id: `w:${5001 + k}`, needs: [own[(k * 7) % own.length].id], height: own[(k * 7) % own.length].height + 1, above: 0 }));
+    return { added, next: M.addTowers(plan, [{ ...quarters[0], towers: [...own, ...added] }]) };
+  };
+  const gardens = plan.plots.length - plan.at.size;
+  const moved = (next) => [...plan.at].filter(([id, k]) => next.at.get(id) !== k).map(([id, k]) => `${id} ${k}→${next.at.get(id)}`);
+  const ten = grown(10);
+  none(moved(ten.next), 'old towers moved');
+  const places = ten.added.map((t) => ten.next.at.get(t.id));
+  const homeless = ten.added.filter((t, i) => places[i] === undefined).map((t) => t.id);
+  none(homeless, `new towers without a plot (${gardens} gardens)`);
+  const taken = new Set(plan.at.values());
+  none(places.filter((k, i) => taken.has(k) || places.indexOf(k) !== i || !ten.added.some((t) => ten.next.plots[k].tower === t.id)), 'new places not free');
+  const many = grown(gardens + 7);
+  none(moved(many.next), 'old towers moved when more came than there are gardens');
+  assert.equal(many.added.filter((t) => many.next.at.has(t.id)).length, gardens, `of ${gardens + 7} new ones, as many as gardens get a place`);
+  assert.equal(new Set(many.next.at.values()).size, many.next.at.size, 'a plot is given twice');
+  return `${gardens} gardens`;
+});
+
+check('neither a grid nor rings', () => {
+  const { plan } = planOf('one quarter of 50');
+  const houses = plan.plots.filter((p) => p.tower !== null);
+  const bins = new Array(9).fill(0);
+  for (const p of houses) { const a = ((Math.atan2(p.dy, p.dx) * 180) / Math.PI + 360) % 90; bins[Math.min(8, Math.floor(a / 10))] += 1; }
+  const m = plan.quarters[0].market, far = houses.map((p) => Math.hypot(p.x - m.x, p.y - m.y));
+  const mean = far.reduce((a, b) => a + b, 0) / far.length, dev = Math.sqrt(far.reduce((a, b) => a + (b - mean) ** 2, 0) / far.length);
+  assert.ok(Math.max(...bins) <= 0.4 * houses.length, `directions in bins of 10°: ${bins.join(',')} of ${houses.length}`);
+  assert.ok(dev > 0.2 * mean, `distances from the market: mean ${f1(mean)}, deviation ${f1(dev)}`);
+  return `bins ${bins.join(',')}; deviation ${Math.round((dev / mean) * 100)} % of mean`;
+});
+
+/* -- 8: the houses ---------------------------------------------------------------------------------------------------- */
+
+check('pretend: as many won as asked, in the order of needs', () => {
+  const dice = random(5);
+  const towers = invent([22, 17, 26], 37).flatMap((q) => q.towers).map((t) => ({ id: t.id, needs: t.needs, groups: Math.floor(dice() * 7), far: dice() * 300 }));
+  const here = new Set(towers.map((t) => t.id));
+  const had = (s) => s.stage === 'won' || s.stage === 'quiet' || s.stage === 'shut';
+  for (const share of [0, 0.3, 0.7, 1]) {
+    const out = M.pretend(towers, share), got = towers.filter((t) => had(out.get(t.id)));
+    assert.equal(out.size, towers.length, `share ${share}: ${out.size} states for ${towers.length} towers`);
+    assert.equal(got.length, Math.round(towers.length * share), `share ${share}: ${got.length} won, quiet or shut`);
+    if (share === 1) assert.equal(towers.filter((t) => out.get(t.id).stage === 'won').length, towers.length, 'share 1: not all won');
+    none(got.filter((t) => t.needs.some((n) => here.has(n) && !had(out.get(n)))).map((t) => t.id), `share ${share}: won without what they need`);
+    none(towers.filter((t) => out.get(t.id).panes.length < Math.max(1, t.groups)).map((t) => t.id), `share ${share}: fewer panes than groups`);
+    assert.deepEqual([...M.pretend(towers, share)], [...out], `share ${share}: another result the second time`);
+  }
+  return `${towers.length} towers`;
+});
+
+check('stateOf and paneOf say what the session says', () => {
+  const look = (level, care = 0) => ({ level, care });
+  const s = (l, free, groups) => { const r = M.stateOf(l, free, groups); assert.equal(r.panes.length, groups.length, 'panes and groups differ in number'); return r; };
+  assert.equal(s(look(0), false, [null, null, null]).stage, 'meadow');
+  assert.equal(s(look(0), true, [null, null, null]).stage, 'land');
+  const begun = s(look(0), false, [0.5, null, 0.2, 0.05]);
+  assert.equal(begun.stage, 'begun');
+  assert.equal(begun.built, 0.5);
+  assert.equal(s(look(2, 0), false, [1, 1]).stage, 'won');
+  assert.equal(s(look(2, 1), false, [1, 1]).stage, 'quiet');
+  assert.equal(s(look(-1), true, [null]).stage, 'shut');
+  assert.deepEqual([0.05, 0.2, 0.5, null].map(M.paneOf), [0, 1, 2, 0]);
+});
+
+check('kindOf gives at least 9 kinds, always the same', () => {
+  const dice = random(9), int = (n) => Math.floor(dice() * n);
+  const facts = Array.from({ length: 200 }, (_, k) => ({ id: `w:${2000 + k}`, needs: int(7), abroad: dice() < 0.2 ? 1 + int(2) : 0, above: dice() < 0.4 ? 0 : int(8), groups: int(10), height: 1 + int(9), minutes: 3 + int(9), out: dice() }));
+  const kinds = facts.map(M.kindOf);
+  assert.deepEqual(facts.map(M.kindOf), kinds, 'another kind the second time');
+  const n = new Set(kinds).size;
+  assert.ok(n >= 9, `only ${n} kinds`);
+  return `${n} kinds`;
+});
+
+/* -- 9: the land ------------------------------------------------------------------------------------------------------- */
+
+const lands = new Map();
+const landFor = (name) => {
+  if (!lands.has(name)) { const { quarters, plan } = planOf(name); const heights = new Map(quarters.flatMap((q) => q.towers.map((t) => [t.id, t.height]))); lands.set(name, { plan, heights, land: M.landOf(plan, heights) }); }
+  return lands.get(name);
+};
+const eachLand = (f) => { for (const name of plans.keys()) { const l = landFor(name); f(name, l.plan, l.land); } };
+
+check('the land is the same the second time', () => {
+  eachLand((name) => {
+    const { plan, heights, land } = landFor(name), again = M.landOf(plan, heights);
+    for (const k of ['h', 'shore', 'wood']) assert.ok(Buffer.from(land[k].buffer).equals(Buffer.from(again[k].buffer)), `${name}: ${k} differs`);
+    assert.ok(JSON.stringify([land.trees, land.brook]) === JSON.stringify([again.trees, again.brook]), `${name}: trees or brook differ`);
+  });
+});
+
+check('under every plot the ground is dry (above 2) and nearly level (under 16)', () => {
+  const low = [], steep = [];
+  eachLand((name, plan, land) => plan.plots.forEach((p, i) => {
+    const corners = M.plotCorners(p).map(([x, y]) => M.heightAt(land, x, y)), least = Math.min(M.heightAt(land, p.x, p.y), ...corners), diff = Math.max(...corners) - Math.min(...corners);
+    if (!(least > 2)) low.push(`${name}: plot ${i} at ${f1(least)}`);
+    if (!(diff < 16)) steep.push(`${name}: plot ${i} differs by ${f1(diff)}`);
+  }));
+  none([...low, ...steep], `plots (${low.length} low, ${steep.length} steep)`);
+});
+
+check('trees stand on land, off the lanes, markets and the brook', () => {
+  const wet = [], lane = [], market = [], brook = [];
+  let trees = 0;
+  eachLand((name, plan, land) => land.trees.forEach((t) => {
+    trees += 1;
+    const where = `${name}: tree of kind ${t.kind} at ${Math.round(t.x)},${Math.round(t.y)}`, z = M.heightAt(land, t.x, t.y);
+    if (!(z > 0)) wet.push(`${where} height ${f1(z)}`);
+    for (const l of plan.lanes) { const d = toLane(l, t.x, t.y); if (d < l.half) { lane.push(`${where} ${f1(d)} from a ${l.kind} of half ${l.half}`); break; } }
+    if (plan.quarters.some((q) => M.marketHas(q.market, t.x, t.y))) market.push(where);
+    const d = Math.min(...land.brook.line.map(([x, y]) => Math.hypot(x - t.x, y - t.y)));
+    if (d < 6) brook.push(`${where} ${f1(d)} from the middle of the brook`);
+  }));
+  none([...wet, ...lane, ...market, ...brook], `trees of ${trees} (${wet.length} in water, ${lane.length} on lanes, ${market.length} on markets, ${brook.length} in the brook)`);
+  return `${trees} trees`;
+});
+
+check('the brook only runs down', () => {
+  const bad = [];
+  eachLand((name, _plan, land) => {
+    const line = land.brook.line;
+    assert.ok(line.length > 2, `${name}: brook of ${line.length} points`);
+    for (let i = 1; i < line.length; i += 1) if (line[i][2] - line[i - 1][2] > 0.01) bad.push(`${name}: point ${i} of ${line.length} rises by ${(line[i][2] - line[i - 1][2]).toFixed(2)}`);
+  });
+  none(bad, 'rises');
+});
+
+/* -- 10: who is on the way --------------------------------------------------------------------------------------------- */
+
+const livesIn = (quarters, takes, most) => {
+  const needs = new Map(quarters.flatMap((q) => q.towers.map((t) => [t.id, t.needs])));
+  return { homes: new Set(quarters.flatMap((q, i) => q.towers.filter((_, k) => takes(i, k)).map((t) => t.id))), needs: (id) => needs.get(id) ?? [], most };
+};
+/** The markets a walk halts at: where the same place stands twice. */
+const halts = (plan, walk) => walk.line.flatMap((a, i) => { const b = walk.line[i + 1]; if (b === undefined || a[0] !== b[0] || a[1] !== b[1] || b[2] - a[2] < 1) return []; return [plan.quarters.findIndex((q) => Math.hypot(q.market.x - a[0], q.market.y - a[1]) < q.market.r * 1.4)]; });
+
+check('no more walk than allowed, only from homes, and a cart only between homes', () => {
+  let walks = 0, carts = 0;
+  each((name, quarters, plan) => {
+    const net = new M.Net(plan);
+    for (const [what, takes, most] of [['every other house', (_i, k) => k % 2 === 0, 40], ['all, at most 7', () => true, 7], ['first quarter only', (i) => i === 0, 40], ['nobody', () => false, 40]]) {
+      const lives = livesIn(quarters, takes, most), out = M.walksOf(plan, net, lives);
+      walks += out.length;
+      assert.ok(out.length <= most, `${name}, ${what}: ${out.length} walks, most ${most}`);
+      none(out.filter((w) => w.tower !== null && !lives.homes.has(w.tower)).map((w) => w.tower), `${name}, ${what}: walk without a home`);
+      const lived = new Set([...lives.homes].map((id) => plan.plots[plan.at.get(id)]?.quarter));
+      for (const cart of out.filter((w) => w.tower === null)) {
+        carts += 1;
+        const at = halts(plan, cart);
+        assert.ok(at.length >= 2 && at.every((q) => lived.has(q)), `${name}, ${what}: a cart halts at markets ${at.join(',')}, lived quarters ${[...lived].join(',')}`);
+      }
+    }
+  });
+  return `${walks} walks, ${carts} carts`;
+});
+
+check('the same moment, the same place; nobody leaves the ways', () => {
+  const bad = [];
+  let sampled = 0, farthest = 0;
+  each((name, quarters, plan) => {
+    const net = new M.Net(plan), walks = M.walksOf(plan, net, livesIn(quarters, () => true, 60)), dice = random(13);
+    assert.ok(walks.length > 0, `${name}: nobody walks`);
+    const doors = plan.plots.map(door);
+    for (let s = 0; s < 200; s += 1) {
+      const clock = dice() * 1e5;
+      for (const walk of walks) {
+        const a = M.standAt(walk, clock), b = M.standAt(walk, clock);
+        assert.ok(a.x === b.x && a.y === b.y && a.dx === b.dx && a.dy === b.dy && a.gone === b.gone, `${name}: two places at the same moment`);
+        sampled += 1;
+        let d = Infinity;
+        for (const l of plan.lanes) { d = Math.min(d, toLane(l, a.x, a.y)); if (d <= 14) break; }
+        if (d > 14) for (const q of plan.quarters) d = Math.min(d, M.marketFar(q.market, a.x, a.y));
+        if (d > 14) for (const [x, y] of doors) d = Math.min(d, Math.hypot(x - a.x, y - a.y));
+        farthest = Math.max(farthest, d);
+        if (!(d <= 14)) bad.push(`${name}: ${walk.tower ?? 'cart'} at ${Math.round(a.x)},${Math.round(a.y)} is ${f1(d)} away`);
+      }
+    }
+  });
+  none(bad, `of ${sampled} places further than 14 (farthest ${f1(farthest)})`);
+  return `${sampled} places`;
+});
+
+/* -- 11: which regions become one town ------------------------------------------------------------------------------------ */
+
+check('quartersOf: the asked region first, at most 5, always the same; without own towers its sub regions', () => {
+  const world = makeWorld(M.placeNew, { towers: 60, continents: 2, subs: 3, rich: true });
+  const index = M.mapIndex(world);
+  for (const r of world.regions.values()) {
+    const out = M.quartersOf(index, r.id), ids = out.map((q) => q.id);
+    assert.ok(out.length > 0 && out.length <= 5, `${r.id}: ${out.length} quarters`);
+    assert.deepEqual(M.quartersOf(index, r.id), out, `${r.id}: another result the second time`);
+    assert.equal(new Set(ids).size, ids.length, `${r.id}: a quarter twice`);
+    if (r.towers.length > 0) assert.equal(ids[0], r.id, `${r.id}: first is ${ids[0]}`);
+    else assert.deepEqual([...ids.slice(0, r.regions.length)].sort(), [...r.regions].sort(), `${r.id} without own towers: ${ids.join(',')}, its sub regions ${r.regions.join(',')}`);
+  }
+  return `${world.regions.size} regions`;
+});
+
+await rm(workspace, { recursive: true, force: true });
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed > 0 ? 1 : 0);

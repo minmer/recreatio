@@ -1,0 +1,20 @@
+{
+  "label": "{region} and its neighbours as a town.",
+  "open": "As a town",
+  "back": "Back to the map",
+  "show": "Show",
+  "asIs": "as it is",
+  "share": "{percent} % won",
+  "evening": "Evening",
+  "only": "Only shown for trying out. Nothing is changed.",
+  "list": "Markets and houses",
+  "windows": "Windows: {bright} light, {matt} dull, {dark} dark.",
+  "stage": {
+    "meadow": "Meadow: something is still missing here.",
+    "land": "Building land: one can begin here.",
+    "begun": "A house is being built.",
+    "won": "The house stands, and somebody lives in it.",
+    "quiet": "The house is quiet: it is time to review.",
+    "shut": "The shutters are closed."
+  }
+}

@@ -64,7 +64,7 @@ export function makeTown(canvas: HTMLCanvasElement, lost: () => void, phone: boo
   const mats = {
     ground: new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: G, ...(lean === undefined ? {} : { defines: lean }) }),
     sea: new ShaderMaterial({ vertexShader: SEA_VS, fragmentShader: SEA_FS, uniforms: W }),
-    brook: new ShaderMaterial({ vertexShader: BROOK_VS, fragmentShader: BROOK_FS, uniforms: U, side: DoubleSide }),
+    brook: new ShaderMaterial({ vertexShader: BROOK_VS, fragmentShader: BROOK_FS, uniforms: U, side: DoubleSide, transparent: true }),
     house: new ShaderMaterial({ vertexShader: HOUSE_VS, fragmentShader: HOUSE_FS, uniforms: { ...U, uSink: { value: [0, 0] } }, side: DoubleSide }),
     sink: new ShaderMaterial({ vertexShader: HOUSE_VS, fragmentShader: HOUSE_FS, uniforms: sinkU, side: DoubleSide }),
     tree: new ShaderMaterial({ vertexShader: MANY_VS, fragmentShader: MANY_FS, uniforms: U, side: DoubleSide, defines: { SWAY: '1' } }),
@@ -162,7 +162,7 @@ export function makeTown(canvas: HTMLCanvasElement, lost: () => void, phone: boo
       list.forEach((t, i) => {
         const a = t.lot * 6.283, c = Math.cos(a), s = Math.sin(a), w = t.size * (kind === 2 ? 0.95 : 1), h = t.size * (kind === 0 ? 1.15 : kind === 2 ? 1.25 : 1) * (0.88 + 0.24 * ((t.lot * 37) % 1)), z = heightAt(l, t.x, t.y) - 0.4;
         mesh.setMatrixAt(i, m.set(c * w, 0, s * w, t.x, 0, h, 0, z, -s * w, 0, c * w, -t.y, 0, 0, 0, 1));
-        const v = (t.lot * 53) % 1, blossom = kind === 3 && v > 0.86, col = blossom ? mix([206, 170, 168], [214, 190, 172], (t.lot * 17) % 1) : mix(mix(base, [46, 78, 52], v * 0.45), [176, 170, 78], ((t.lot * 91) % 1) * 0.28);
+        const v = (t.lot * 53) % 1, blossom = kind === 3 && v > 0.92, col = blossom ? mix([206, 170, 168], [214, 190, 172], (t.lot * 17) % 1) : mix(mix(base, [46, 78, 52], v * 0.45), [176, 170, 78], ((t.lot * 91) % 1) * 0.28);
         tints.setXYZW(i, col[0] / 255, col[1] / 255, col[2] / 255, 0);
       });
       mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; stage.add(mesh); trees.push(mesh);
@@ -175,11 +175,11 @@ export function makeTown(canvas: HTMLCanvasElement, lost: () => void, phone: boo
     b.line.forEach(([x, y, z], i) => {
       const p = b.line[Math.max(0, i - 1)]!, q = b.line[Math.min(b.line.length - 1, i + 1)]!, d = Math.max(0.01, Math.hypot(q[0] - p[0], q[1] - p[1])), nx = -(q[1] - p[1]) / d, ny = (q[0] - p[0]) / d;
       t += d / 2;
-    const wide = b.half * Math.min(1, 0.3 + i / 34);
-      for (const s of [-1, 1]) { pos.push(x + nx * s * wide, z, -(y + ny * s * wide)); flow.push(s * 0.5 + 0.5, t); }
+      const wide = b.half * Math.min(1, 0.3 + i / 34);
+      for (const s of [-1, 1]) { pos.push(x + nx * s * wide, z, -(y + ny * s * wide)); flow.push(s * 0.5 + 0.5, t, Math.max(0, Math.min(1, (z - 0.2) / 3))); }
       if (i > 0) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
     });
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('aFlow', new BufferAttribute(new Float32Array(flow), 2)); g.setIndex(idx); return g;
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('aFlow', new BufferAttribute(new Float32Array(flow), 3)); g.setIndex(idx); return g;
   };
 
   /* -- What stands ------------------------------------------------------------------------------------------------------- */

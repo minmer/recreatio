@@ -170,9 +170,9 @@ void main() {
 
 /* A brook: the same water, lighter at its banks. */
 export const BROOK_VS = /* glsl */ `
-attribute vec2 aFlow;
+attribute vec3 aFlow;
 varying vec3 vW;
-varying vec2 vFlow;
+varying vec3 vFlow;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vFlow = aFlow; gl_Position = projectionMatrix * viewMatrix * w; }
 `;
 export const BROOK_FS = /* glsl */ `
@@ -180,12 +180,13 @@ ${LIGHT}
 uniform vec3 uWater;
 uniform float uTime;
 varying vec3 vW;
-varying vec2 vFlow;
+varying vec3 vFlow;
 void main() {
   float streak = vnoise(vec2(vFlow.x * 3.5, vFlow.y * 0.09 - uTime * 0.4)) * 0.6 + vnoise(vec2(vFlow.x * 9.0, vFlow.y * 0.2 - uTime * 0.8)) * 0.4;
   vec3 col = mix(uWater * 0.94, uWater * 1.06 + 0.02, streak);
   col = mix(col, vec3(0.9, 0.95, 0.95), sm(0.74, 0.95, streak) * 0.3);
-  gl_FragColor = vec4(fogged(col * (uSkyCol + uSunCol * 0.6), vW), 1.0);
+  /* At its mouth it is lost in the sea. */
+  gl_FragColor = vec4(fogged(col * (uSkyCol + uSunCol * 0.6), vW), vFlow.z);
 }
 `;
 

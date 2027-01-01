@@ -264,6 +264,10 @@
     "orbis-3d": {
       "title": "Orbis: the world in 3D",
       "says": "Move through a world of Orbis from the continents down to one tower. The flat map stays as a choice in the menu of the map."
+    },
+    "orbis-town": {
+      "title": "Orbis as a town",
+      "says": "A region and its neighbours as a town: every tower a house. In a region on the map: \"As a town\"."
     }
   }
 }
