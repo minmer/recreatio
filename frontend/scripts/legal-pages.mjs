@@ -149,6 +149,8 @@ export function legalPages(source = readFileSync(SOURCE, 'utf8'), terms = JSON.p
     if (page.section === null) continue;
     const pl = half(sectionOf(source, `${page.section}.1`).replaceAll('{DATA}', dayIn(from, 'pl')), 1);
     const en = half(sectionOf(source, `${page.section}.2`).replaceAll('{DATE}', dayIn(from, 'en')), 2);
+    /* A part in German, where there is one (C.3). */
+    const de = source.replace(/\r/g, '').includes(`\n### ${page.section}.3 `) ? half(sectionOf(source, `${page.section}.3`), 2) : null;
     pages.set(page.path, `<!doctype html>
 <html lang="pl">
 <head>
@@ -183,7 +185,12 @@ ${en.html}
   <nav class="pages" aria-label="Terms and privacy">
       ${links(page.path, 'en')}
   </nav>
-</section>
+</section>${de === null ? '' : `
+<section id="deutsch" lang="de" aria-labelledby="deutsch-title">
+<h2 id="deutsch-title">${de.title}</h2>
+<p class="meta">${de.meta}</p>
+${de.html}
+</section>`}
 </main>
 </body>
 </html>

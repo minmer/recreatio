@@ -117,6 +117,7 @@ Zobacz też: [Ochrona dzieci](/ochrona-dzieci/).
 - **OpenStreetMap i OpenFreeMap:** obrazy mapy, gdy otworzysz stronę lub pytanie z mapą. Widzą Twój adres IP.
 - **jsDelivr:** program do ćwiczeń z Pythona. Widzi Twój adres IP.
 - **Inne strony:** autor może wstawić obraz, dźwięk lub film z innego adresu. Ta strona widzi wtedy Twój adres IP.
+- **Strony z fragmentami tekstów:** Gdy przy fragmencie naciśniesz „Pokaż tekst”, twoje urządzenie czyta go bezpośrednio ze strony, która jest tam podana. Ta strona widzi wtedy twój adres internetowy, tak jakbyś otwierał(a) ją samodzielnie, a w przeglądarce także to, że zapytanie pochodzi z recreatio.pl. Nie wysyłamy twojego imienia, konta ani adresu strony, na której jesteś, a nasz serwis nie dostaje tego tekstu i go nie przechowuje. Jeśli włączysz „Zawsze pokazuj takie teksty na tym urządzeniu”, dzieje się to od razu po otwarciu fragmentu.
 - **Katalogi książek** (Biblioteka Narodowa, e-ISBN, Open Library): nasza usługa wysyła im tylko numer ISBN, bez Twoich danych.
 - **Asystent AI:** kto prowadzi grupę, może pozwolić asystentowi czytać wybrane jej części, także to, co napisali inni. Podczas pytania usługa na chwilę otwiera te treści, a widzi je też firma, która prowadzi asystenta. Zgodę można cofnąć w każdej chwili.
 
@@ -243,6 +244,7 @@ See also: [Protection of children](/ochrona-dzieci/).
 - **OpenStreetMap and OpenFreeMap:** map images when you open a page or question with a map. They see your IP address.
 - **jsDelivr:** the program for Python exercises. It sees your IP address.
 - **Other websites:** an author can put in a picture, sound or film from another address. That website then sees your IP address.
+- **Websites with passages of texts:** When you tap “Show text” at a passage, your device reads it straight from the website named there. That website then sees your internet address, as if you had opened it yourself, and in a browser also that the request comes from recreatio.pl. We do not send your name, your account or the page you are on, and our service neither receives nor keeps the text. If you switch on “Always show such texts on this device”, this happens as soon as you open a passage.
 - **Book catalogues** (National Library of Poland, e-ISBN, Open Library): our service sends them only the ISBN, no data about you.
 - **AI assistant:** whoever leads a group can let an assistant read chosen parts of it, also what others wrote there. During a question the service opens this content for a moment, and the company that runs the assistant sees it too. The permission can be withdrawn at any time.
 
@@ -279,6 +281,14 @@ You can also complain to the President of the Personal Data Protection Office in
 ## 11. Changes
 
 We announce important changes in the app and on this page before they take effect.
+
+### C.3 Deutsch
+
+# Datenschutz: Texte von anderen Webseiten
+
+*Die ganze Datenschutzerklärung steht oben auf Polnisch und Englisch.*
+
+Wenn du bei einer Textstelle auf „Text zeigen“ tippst, liest dein Gerät sie direkt von der dort genannten Webseite. Diese Webseite sieht dann deine Internetadresse, so als hättest du sie selbst geöffnet, und im Browser auch, dass die Anfrage von recreatio.pl kommt. Deinen Namen, dein Konto oder die Seite, auf der du gerade bist, senden wir nicht, und unser Dienst bekommt und speichert den Text nicht. Wenn du „Solche Texte auf diesem Gerät immer zeigen“ einschaltest, geschieht das, sobald du eine Stelle öffnest.
 
 ---
 
