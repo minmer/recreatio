@@ -29,6 +29,7 @@
 
 import { coarsen, dateKey, dateText, precisionOf, readDate, readNumber, type DatePrecision, type DateValue } from './schema';
 import { findUnit, kindById, kindsText, measures, parseQuantity, siUnitOf, toSI, type QuantityKind } from '../core/quantities';
+import { calculated, readCalculation } from '../core/calculation';
 import { fmtDecimal, t, texts } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 
@@ -331,6 +332,8 @@ interface NumberExpected {
   readonly quantity?: string;
   /** 2026-12-11 (Arkusze, D17) — wie viele gültige Ziffern die getippte Zahl haben darf, [min, max]; fehlt: keine Prüfung. */
   readonly sigFigs?: readonly [number, number];
+  /** 2027-01-01 — without a calculator (`"calculator": false`, mode "mental"): a typed calculation is not worked out. */
+  readonly inHead?: boolean;
 }
 
 /**
@@ -388,7 +391,22 @@ export function toleranceNote(expected: Pick<NumberExpected, 'tolerance' | 'rela
   return near ? t('cogitaData.check.outsideTolerance', { tol }) : undefined;
 }
 
+/** 2027-01-01 — a typed calculation (`750/2500`) counts as its result, and the card says what it came to (`core/calculation.ts`). */
 export function checkNumber(expected: NumberExpected, given: unknown): Outcome {
+  if (typeof given !== 'string') return checkPlainNumber(expected, given);
+  const { text, from } = calculated(given, expected.inHead === true);
+  if (from === null) {
+    return expected.inHead === true && readCalculation(given) !== null
+      ? { correct: false, correctness: 0, answered: true, note: t('cogitaData.check.calcInHead') }
+      : checkPlainNumber(expected, given);
+  }
+  const outcome = checkPlainNumber(expected, text);
+  if (from.result !== undefined) return outcome;
+  const said = t('cogitaData.check.calculated', { calc: from.text, value: fmtDecimal(Number(from.value.toPrecision(10))) });
+  return { ...outcome, note: outcome.note === undefined ? said : `${said} ${outcome.note}` };
+}
+
+function checkPlainNumber(expected: NumberExpected, given: unknown): Outcome {
   const kind = kindById(expected.quantity);
   if (kind !== undefined && typeof given === 'string') return withSigFigs(checkQuantity(expected, kind, given), expected, given);
   const value = readNumber(given);

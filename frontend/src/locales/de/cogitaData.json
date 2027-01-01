@@ -1036,7 +1036,9 @@
     "askMonth": "Gib Monat und Jahr an.",
     "askDay": "Gib Tag, Monat und Jahr an.",
     "withinTolerance": "Dein Wert liegt innerhalb der Ableseunsicherheit (±{tol}).",
-    "outsideTolerance": "Außerhalb des zulässigen Bereichs ±{tol}."
+    "outsideTolerance": "Außerhalb des zulässigen Bereichs ±{tol}.",
+    "calculated": "{calc} = {value}.",
+    "calcInHead": "Schreib hier das Ergebnis: Diese Frage wird ohne Taschenrechner gelöst."
   },
   "logic": {
     "compare": {

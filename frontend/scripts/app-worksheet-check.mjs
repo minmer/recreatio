@@ -26,7 +26,8 @@ const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
 export { readWorksheet, worksheetJson } from '${app}cogita/layers/layers';
 export * from '${app}cogita/worksheet/worksheetModel';
-export { checkNumber, significantFigures, readSigFigs } from '${app}cogita/check';
+export { GAP_RULE, checkNumber, significantFigures, readSigFigs } from '${app}cogita/check';
+export { readCalculation } from '${app}core/calculation';
 export { checkCard } from '${app}cogita/cards';
 export { memoryBase } from '${app}cogita/memoryBase';
 `);
@@ -66,6 +67,20 @@ const ok = (o) => o.correct;
   check('sigFigs: 4,0 and 4,03 pass; 4,0257 is right in value but wrong with a note (half credit); 4 too few',
     [ok(M.checkNumber(sig, '4,0')), ok(M.checkNumber(sig, '4,03 m/s²')), tooMany.correct, tooMany.correctness, tooMany.note?.includes('2–3'), ok(M.checkNumber(sig, '4'))],
     [true, true, false, 0.5, true, false]);
+  /* 2027-01-01 — a typed calculation is worked out */
+  const area = { values: [0.3], tolerance: 0, relative: false, unit: 'm²', quantity: 'Area' };
+  const worked = M.checkNumber(area, '750/2500');
+  check('a calculation counts as its result, and the note says it', [worked.correct, worked.note], [true, '750/2500 = 0,3.']);
+  check('a calculation with a unit, another unit, a wrong one', ['750/2500 m²', '(30·100) cm²', '750/2500 kg', '750/2000'].map((g) => ok(M.checkNumber(area, g))), [true, true, false, false]);
+  check('a calculation without a quantity; its first number alone does not count', [ok(M.checkNumber({ values: [0.3], tolerance: 0, relative: false }, '750 : 2500')), ok(M.checkNumber({ values: [750], tolerance: 0, relative: false }, '750/2500'))], [true, false]);
+  check('calculations read', ['2+3*4', '-2^2', '2*100', '3·(4 + 1,5) m', '√(9+16)', '12 000 / 4', '10³/2', '2(3+4)', '2 x 3', '8-3', '2^-1', '1,5e3/3'].map((g) => M.readCalculation(g)?.value ?? null), [14, -4, 200, 16.5, 5, 3000, 500, 14, 6, 5, 0.5, 500]);
+  check('no calculation', ['12', '-5 N', '27 km/h', '7,6·10⁶ N', '1,5·10^3 Pa', '12 N·m', '5/0', '5/', '(3+', '30 %', '', 'x', '3 4/2'].map((g) => M.readCalculation(g)), Array(13).fill(null));
+  check('a result written behind "=" counts', ['750/2500 = 0,3 m²', '750/2500 = 0,4'].map((g) => ok(M.checkNumber(area, g))), [true, false]);
+  const head = { ...area, inHead: true };
+  const undone = M.checkNumber(head, '750/2500');
+  check('without a calculator: a calculation does not count and the note says why, a fraction in lowest terms does', [undone.correct, undone.note !== undefined, ok(M.checkNumber(head, '3/10')), ok(M.checkNumber(head, '0,3'))], [false, true, true, true]);
+  const gap = (accepted, extra = {}) => ({ key: 'g', answer: { form: 'gap', accepted, rule: M.GAP_RULE }, ...extra });
+  check('a gap that asks for a number works it out; a fraction as the answer stays', [M.checkCard(gap(['0,3']), '750/2500').correct, M.checkCard(gap(['0.3']), '750/2500').correct, M.checkCard(gap(['3/4']), '3/4').correct, M.checkCard(gap(['0,3'], { calculator: false }), '750/2500').correct], [true, true, true, false]);
   check('sigFigs never rescue a wrong value', M.checkNumber(sig, '5,00').correctness, 0);
   check('without sigFigs nothing changes', ok(M.checkNumber({ ...sig, sigFigs: undefined }, '4,0257')), true);
 }

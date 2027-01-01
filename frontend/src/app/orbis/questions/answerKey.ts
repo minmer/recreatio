@@ -21,6 +21,7 @@
 
 import type { Card } from '../../cogita/cardBasics';
 import { questionCard, typedAccepted } from '../../cogita/cards';
+import { calculated } from '../../core/calculation';
 import { checkDate, checkNumber, checkPoint, checkText, choseNone, metres, readDateAnswer, type Outcome, type TextRule } from '../../cogita/check';
 import { readParamsSpec, withParams } from '../../cogita/generator';
 import { choicesOf, pairsOf, rawList } from '../../cogita/questionTypes';
@@ -247,7 +248,7 @@ export function matchMistake(ask: Ask, mistakes: readonly Mistake[], given: unkn
   } else if (a.form === 'number') {
     fits = (kind, value) => {
       if (kind !== 'number' || typeof value !== 'number' || !checkNumber({ ...a, values: [value], sigFigs: undefined }, given).correct) return null;
-      const read = readNumber(given);
+      const read = readNumber(typeof given === 'string' ? calculated(given).text : given);
       return { rank: 1, score: read === null ? 0 : -Math.abs(read - value) };
     };
   } else if (a.form === 'date') {

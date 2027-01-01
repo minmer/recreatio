@@ -1036,7 +1036,9 @@
     "askMonth": "Give the month and year.",
     "askDay": "Give the day, month and year.",
     "withinTolerance": "Your value lies within the reading uncertainty (±{tol}).",
-    "outsideTolerance": "Outside the accepted range ±{tol}."
+    "outsideTolerance": "Outside the accepted range ±{tol}.",
+    "calculated": "{calc} = {value}.",
+    "calcInHead": "Write the result here: this question is solved without a calculator."
   },
   "logic": {
     "compare": {
