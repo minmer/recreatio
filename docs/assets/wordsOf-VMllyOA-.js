@@ -1,0 +1,1 @@
+function u(t,e,f,n){if(typeof t=="string")return n;const r=[e,f,...Object.keys(t)].find(i=>typeof t[i]=="string"&&t[i]!=="")??e;return{...t,[r]:n}}function o(t,e,f){if(t===void 0)return"";if(typeof t=="string")return t;for(const n of[t[e],t[f],...Object.values(t)])if(typeof n=="string"&&n!=="")return n;return""}export{u as renamedWords,o as wordsOf};

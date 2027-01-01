@@ -1,8 +1,0 @@
-import{s as f,t as p}from"./sermon-J-rI-MJl.js";import{e as m}from"./sourceText-CWBgJFaF.js";const o=String.raw`\d{1,3}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?`,i=new RegExp(String.raw`^\s*(?:\[(${o})\]|\((${o})\)|(${o})(?=\s))\s*[-–—:]?\s*`,"u"),d=e=>f(e.replace(/[.,]\d+$/,""));function h(e){const t=[];let l=!1;for(const n of e.replace(/\r\n?/g,`
-`).split(`
-`)){if(n.trim()===""){l=!1;continue}const s=i.exec(n),a=s===null?null:d(s[1]??s[2]??s[3]??"");if(s!==null&&a!==null){t.push({at:a,lines:[n.slice(s[0].length)]}),l=!0;continue}l?t[t.length-1].lines.push(n):(t.push({at:null,lines:[n]}),l=!0)}return t.map(n=>({at:n.at,text:n.lines.join(`
-`).trim()})).filter(n=>n.text!==""||n.at!==null)}const x=e=>{var t;return((t=m(e))==null?void 0:t.map(l=>({at:Math.floor(l.at/1e3),text:l.words})))??null};function g(e){const t=[];for(const l of e){const n=t[t.length-1],s=n===void 0?0:l.at-n.at;n===void 0||s>=90||s>=40&&/[.!?…]["”»)]?$/u.test(n.text)?t.push({...l}):n.text=`${n.text} ${l.text}`}return t}const u=e=>e.map(t=>`${t.at===null?"":`[${p(t.at)}] `}${t.text}`).join(`
-
-`);function w(e){const t=x(e);if(t!==null)return u(g(t));const l=e.replace(/^\uFEFF/,"").replace(/\r\n?/g,`
-`).trim();return l.split(`
-`).some(n=>i.test(n))?u(h(l)):l}const c=e=>e.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l").replace(/[^\p{L}\p{N}]+/gu," ").trim();function M(e,t){const l=c(e.quote);if(l!==""){const s=t.flatMap((a,r)=>` ${c(a.text)} `.includes(` ${l} `)?[r]:[]);if(s.length===1)return s[0];if(s.length>1)return e.at===null?s[0]:s.reduce((a,r)=>Math.abs((t[r].at??0)-e.at)<Math.abs((t[a].at??0)-e.at)?r:a)}if(e.at===null)return null;let n=null;return t.forEach((s,a)=>{s.at!==null&&s.at<=e.at&&(n=a)}),n}export{c as f,M as p,h as s,w as t};
