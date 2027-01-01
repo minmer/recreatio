@@ -32,7 +32,9 @@
     "list": "lista [ … ]",
     "language": "kod języka, np. „pl”",
     "class": "liczba całkowita od 0 do 99",
-    "year": "rok, na przykład 2023"
+    "year": "rok, na przykład 2023",
+
+    "level": "liczba całkowita od 1 do 9"
   },
   "elsewhere": {
     "covers": "Zapisz „covers” obok „ask”, z procentami: {\"tower/group\": 60}.",
@@ -152,7 +154,7 @@
     "filter": "filtr"
   },
   "field": {
-    "title": "tytuł", "language": "język", "audience": "odbiorcy", "viewpoint": "punkt widzenia", "spacing": "odstępy powtórek", "part": "część", "library": "zbiór", "question": "pytanie", "order": "kolejność", "minutes": "minuty",
+    "title": "tytuł", "language": "język", "audience": "odbiorcy", "viewpoint": "punkt widzenia", "spacing": "odstępy powtórek", "cityLevel": "poziom miast", "part": "część", "library": "zbiór", "question": "pytanie", "order": "kolejność", "minutes": "minuty",
     "rests": "na czym się opiera", "text": "tekst", "drawing": "rysunek", "image": "obraz", "place": "miejsce w wieży", "needs": "co jest potrzebne", "groups": "grupy", "covers": "pokrycia",
     "ask": "samo pytanie", "mistakes": "błędne odpowiedzi", "to": "dokąd prowadzi", "slides": "kolejność slajdów", "entrances": "kolejność wejść", "questions": "kolejność pytań", "bridges": "kolejność mostów",
     "for": "dla kogo",
@@ -227,7 +229,7 @@
     "towerDocument": { "region": "region, w którym stoi wieża; przy nowej wieży wymagany, inny niż dotąd przenosi ją", "tower": "wieża (wymagane)" },
     "world": {
       "title": "tytuł", "language": "główny język świata, np. „pl”", "audience": "kto się tu uczy i co już wie", "viewpoint": "z której strony świat patrzy na swój temat",
-      "spacing": "odstępy powtórek proponowane uczącym się; null usuwa propozycję", "shelves": "Lexicon i biblioteki, do których się odwołuje"
+      "spacing": "odstępy powtórek proponowane uczącym się; null usuwa propozycję", "cityLevel": "na jakiej głębokości regionów region jest w widoku miast rysowany jako jedno miasto, od 1 do 9 (1: region leżący bezpośrednio w świecie); null zostawia wybór aplikacji", "shelves": "Lexicon i biblioteki, do których się odwołuje"
     },
     "spacing": { "first": "po ilu minutach pytanie wraca najwcześniej po pierwszej poprawnej odpowiedzi (wymagane)", "growth": "ile razy dłuższy jest każdy następny odstęp, np. 5 (wymagane)", "locked": "true: uczący się nie mogą wybrać dla siebie innych" },
     "shelf": { "part": "„lexicon” albo „bibliotheca” (wymagane)", "library": "identyfikator Lexicon lub biblioteki; pominięty: wybiera się go w aplikacji" },

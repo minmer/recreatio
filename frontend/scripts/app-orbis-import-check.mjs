@@ -105,6 +105,16 @@ await change('the world', [doc('world', { world: { viewpoint: 'Other.', shelves:
   const bad = await M.plan([doc('world', { world: { spacing: { first: 0.5, growth: 0, locked: 'yes' } } }), doc('world', { world: { spacing: { growth: 3 } } })], stateOf([base], async () => []));
   check('… out of bounds: refused with the bounds', bad.errors.map((e) => [e.code, e.path, e.values?.want]), [['wrongType', 'world.spacing.first', 'interval'], ['wrongType', 'world.spacing.growth', 'growth'], ['wrongType', 'world.spacing.locked', 'yesNo'], ['missing', 'world.spacing.first', null]]);
 }
+{
+  const at = (l) => l.world.data.cityLevel ?? null, told = ['Changed: world motion (“Motion”) · city level'];
+  const l = await change('the city level', [doc('world', { world: { cityLevel: 2 } })], told, async (x) => at(x) === 2);
+  const taken = M.exportWorld(stateOf([l]));
+  check('… written out as it was read, and that changes nothing', [taken.world.cityLevel, (await M.plan([JSON.stringify(taken)], stateOf([l], async () => []))).empty], [2, true]);
+  check('… not named it stays, another one replaces it', [at((await importInto([l], [doc('world', { world: { viewpoint: 'O.' } })])).layer), at((await importInto([l], [doc('world', { world: { cityLevel: 1 } })])).layer)], [2, 1]);
+  check('… null takes it away, and then nothing is written out', [at((await importInto([l], [doc('world', { world: { cityLevel: null } })])).layer), 'cityLevel' in M.exportWorld(stateOf([base])).world], [null, false]);
+  const bad = await M.plan([0, 2.5, 'two', 10].map((cityLevel) => doc('world', { world: { cityLevel } })), stateOf([base], async () => []));
+  check('… not a whole number from 1 to 9: refused', bad.errors.map((e) => [e.code, e.path, e.values?.want]), Array(4).fill(['wrongType', 'world.cityLevel', 'level']));
+}
 await change('several languages', [tower({ name: 'friction', title: { en: 'Friction', de: 'Reibung' } })], ['Changed: tower friction (“Friction”) · title']);
 {
   const n = T('friction').id;

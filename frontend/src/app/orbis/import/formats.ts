@@ -27,7 +27,9 @@ export type Sort =
   /** Repetition intervals: the first one in minutes, and how many times longer each next one is. */
   | 'interval' | 'growth'
   /** A class (a whole number from 0 to 99), and the first calendar year of a school year. */
-  | 'class' | 'year';
+  | 'class' | 'year'
+  /** At which depth of the regions a region is one city in the town view: a whole number from 1 to 9. */
+  | 'level';
 
 export interface FieldSpec {
   readonly sort: Sort | NodeSpec;
@@ -74,7 +76,7 @@ export const REGION: NodeSpec = {
 export const SHELF: NodeSpec = { key: 'shelf', fields: { name: { sort: 'name', must: true }, part: { sort: 'part', must: true }, library: { sort: 'text' } } };
 export const SPACING: NodeSpec = { key: 'spacing', fields: { first: { sort: 'interval', must: true }, growth: { sort: 'growth', must: true }, locked: { sort: 'yesNo' } } };
 export const WORLD: NodeSpec = {
-  key: 'world', fields: { title: { sort: 'words' }, language: { sort: 'text' }, audience: { sort: 'text' }, viewpoint: { sort: 'text' }, spacing: { sort: SPACING, clear: true }, shelves: { sort: SHELF, list: true } }
+  key: 'world', fields: { title: { sort: 'words' }, language: { sort: 'text' }, audience: { sort: 'text' }, viewpoint: { sort: 'text' }, spacing: { sort: SPACING, clear: true }, cityLevel: { sort: 'level', clear: true }, shelves: { sort: SHELF, list: true } }
 };
 /** What a filter names; what it leaves out has the same four lists. */
 export const THINGS = ['regions', 'towers', 'groups', 'questions'] as const;

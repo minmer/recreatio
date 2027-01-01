@@ -255,6 +255,13 @@ try {
   const stands = () => api.eval("(async () => { const l = [...globalThis.__mem.libs.values()][0]; return [...l.entries.values()].map((e) => JSON.parse(e.sealed)).filter((d) => d.kind === 'orbis-world').map((d) => [d.data.state, d.data.next.tower, d.data.restored ?? null, d.data.spacing ?? null])[0]; })()");
   check('author-spacing-saved: stored, and locked', (await stands())[3], { first: 86400000, growth: 5, locked: true });
 
+  const level = async () => (await api.eval("(async () => [...[...globalThis.__mem.libs.values()][0].entries.values()].map((e) => JSON.parse(e.sealed)).filter((d) => d.kind === 'orbis-world').map((d) => d.data.cityLevel ?? null)[0])()"));
+  await state('author-city', 'scene=author', has('[data-aut-city]'), ['Cities in the town view', 'Chosen by the app (now: level', 'Level 1', 'for example', 'Only the picture changes'], async () => { await click('[data-aut-city] summary'); await api.sleep(150); });
+  await click('[data-aut-city-choice="1"]'); await api.until(has('[data-aut-city="mine"]'));
+  check('author-city: stored', await level(), 1);
+  await api.eval("document.querySelector('[data-aut-city]').open = true"); await click('[data-aut-city-choice=""]'); await api.until(has('[data-aut-city=""]'));
+  check('author-city: left to the app again', await level(), null);
+
   /* D84: the service has an older state. The question is the browser's here; first no, then yes. */
   await state('author-older', 'scene=author-older', has('[data-orb-older-lost]'), ['The service has an older state of this world', '1 tower', '3 questions', 'Take the newer state out first', 'Nothing can be saved'], async () => { await api.until("!document.querySelector('[data-orb-older-take]').disabled"); });
   check('author-older: nothing else is offered to change it', await api.eval("[...document.querySelectorAll('[data-aut-shelf]')].every((e) => e.disabled)"));

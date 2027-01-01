@@ -50,7 +50,7 @@ export function readWorld(d: Record<string, unknown>, miss: Miss): WorldEntry | 
     ...(base === undefined ? {} : { base }),
     shelves: items(d.shelves, 'shelves', miss, (s) => (text(s.name) !== '' && text(s.library) !== '' && (s.part === 'lexicon' || s.part === 'bibliotheca')
       ? { name: text(s.name), library: text(s.library), part: s.part } : null)),
-    ...(spacing === undefined ? {} : { spacing }), state: count(d.state), next: { tower: count(next.tower, 1), region: count(next.region, 1), inner: count(next.inner, 1) },
+    ...(spacing === undefined ? {} : { spacing }), ...(finite(d.cityLevel) && Number.isInteger(d.cityLevel) && d.cityLevel >= 1 && d.cityLevel <= 9 ? { cityLevel: d.cityLevel } : {}), state: count(d.state), next: { tower: count(next.tower, 1), region: count(next.region, 1), inner: count(next.inner, 1) },
     ...(finite(d.restored) ? { restored: d.restored } : {}), ...(finite(d.lost) ? { lost: d.lost } : {}), ...(text(d.stamp) === '' ? {} : { stamp: text(d.stamp) }),
     ...(came === null ? {} : { came: { ...came, from: text((d.came as Record<string, unknown>).from) } })
   };

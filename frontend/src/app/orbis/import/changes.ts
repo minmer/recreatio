@@ -90,7 +90,7 @@ export class Changes {
   private world(): void {
     const { world, model } = this.a;
     const was = model.state.own.world.data;
-    const fields = (['title', 'language', 'audience', 'viewpoint', 'spacing'] as const).filter((f) => !same(world[f], was[f]));
+    const fields = (['title', 'language', 'audience', 'viewpoint', 'spacing', 'cityLevel'] as const).filter((f) => !same(world[f], was[f]));
     if (fields.length > 0) this.put('changed', 'world', was.handle, { title: said(world.title, world.language), fields });
     const had = new Map(was.shelves.map((s) => [s.name, s]));
     for (const s of world.shelves) {

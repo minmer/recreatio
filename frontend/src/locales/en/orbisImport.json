@@ -32,7 +32,9 @@
     "list": "a list [ … ]",
     "language": "a language code like “en”",
     "class": "a whole number from 0 to 99",
-    "year": "a year like 2023"
+    "year": "a year like 2023",
+
+    "level": "a whole number from 1 to 9"
   },
   "elsewhere": {
     "covers": "Write “covers” beside “ask”, with percent: {\"tower/group\": 60}.",
@@ -152,7 +154,7 @@
     "filter": "filter"
   },
   "field": {
-    "title": "title", "language": "language", "audience": "audience", "viewpoint": "viewpoint", "spacing": "repetition intervals", "part": "part", "library": "library", "question": "question", "order": "order", "minutes": "minutes",
+    "title": "title", "language": "language", "audience": "audience", "viewpoint": "viewpoint", "spacing": "repetition intervals", "cityLevel": "city level", "part": "part", "library": "library", "question": "question", "order": "order", "minutes": "minutes",
     "rests": "what it rests on", "text": "text", "drawing": "drawing", "image": "picture", "place": "place in the tower", "needs": "what is needed", "groups": "groups", "covers": "covers",
     "ask": "the question itself", "mistakes": "wrong answers", "to": "where it leads", "slides": "order of the slides", "entrances": "order of the entrances", "questions": "order of the questions", "bridges": "order of the bridges",
     "for": "for whom",
@@ -227,7 +229,7 @@
     "towerDocument": { "region": "the region in which the tower stands; for a new tower it is required, another one than before moves it", "tower": "the tower (required)" },
     "world": {
       "title": "the title", "language": "the main language of the world, like “en”", "audience": "who learns here and what they already know", "viewpoint": "from which side the world looks at its subject",
-      "spacing": "the repetition intervals suggested to the learners; null takes the suggestion away", "shelves": "the Lexica and libraries it refers to"
+      "spacing": "the repetition intervals suggested to the learners; null takes the suggestion away", "cityLevel": "at which depth of the regions one region is drawn as one city in the town view, 1 to 9 (1: a region directly in the world); null leaves the choice to the app", "shelves": "the Lexica and libraries it refers to"
     },
     "spacing": { "first": "after how many minutes a question comes back at the earliest after the first right answer (required)", "growth": "how many times longer each next interval is, like 5 (required)", "locked": "true: the learners cannot choose others for themselves" },
     "shelf": { "part": "“lexicon” or “bibliotheca” (required)", "library": "the id of the Lexicon or library; left out, it is chosen in the app" },

@@ -83,6 +83,8 @@ export class Apply {
     if (w?.viewpoint !== undefined) world.viewpoint = w.viewpoint;
     if (w?.spacing === null) delete world.spacing;
     else if (w?.spacing !== undefined) world.spacing = { first: Math.round(w.spacing.first * MINUTE), growth: w.spacing.growth, locked: w.spacing.locked ?? world.spacing?.locked ?? false };
+    if (w?.cityLevel === null) delete world.cityLevel;
+    else if (w?.cityLevel !== undefined) world.cityLevel = w.cityLevel;
     const out = new Set(d.remove?.shelves ?? []);
     const had = world.shelves.filter((s) => !out.has(s.name));
     for (const name of out) if (!world.shelves.some((s) => s.name === name)) this.nothing(doc, 'remove.shelves', d.remove!.shelves!.indexOf(name), name);

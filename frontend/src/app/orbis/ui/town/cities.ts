@@ -1,0 +1,215 @@
+/**
+ * ORBIS TOWN — WHICH REGIONS ARE A CITY, AND WHERE THEY LIE (pure). Every world says for itself how deep: `cityLevel` 1 makes each region that lies
+ * directly in the world one city, 2 each region inside those, and so on. Everything below such a region is a quarter of the city, everything above it is
+ * land around cities. A region that ends earlier is a city where it ends; towers that lie directly in a region above the level are a city of their own.
+ *
+ * Places: where the map has the regions, drawn together by one factor for the whole world, because a town needs far less ground than the map gives it;
+ * whoever would still touch is pushed apart. Roads: only where towers need each other; a need between cities far apart goes through the ones between.
+ * Nothing is stored. Same world, same places on every device.
+ */
+
+import type { RegionId, TowerId } from '../../core/types';
+import type { World } from '../../world/world';
+import type { MapIndex } from '../map/model';
+import type { TownQuarter } from './plan';
+
+/** Houses a city may have: what is chosen by itself, and what can be chosen at all. */
+export const GOOD = 300, MOST_HOUSES = 600;
+/** More quarters than this are laid together with the ones beside them. */
+const QUARTERS = 12;
+
+/* -- The level ---------------------------------------------------------------------------------------------------------- */
+
+interface Cut { readonly id: RegionId; readonly depth: number; /** Only the towers directly in it. */ readonly alone: boolean }
+
+function cut(world: World, level: number): Cut[] {
+  const out: Cut[] = [];
+  const walk = (id: RegionId, depth: number): void => {
+    const r = world.regions.get(id); if (r === undefined) return;
+    if (depth >= level || r.regions.length === 0) { out.push({ id, depth, alone: false }); return; }
+    if (r.towers.length > 0) out.push({ id, depth, alone: true });
+    for (const kid of r.regions) walk(kid, depth + 1);
+  };
+  for (const id of world.top) walk(id, 1);
+  return out;
+}
+
+/** How many towers lie in each region with everything beneath it. */
+function counts(world: World): Map<RegionId, number> {
+  const out = new Map<RegionId, number>();
+  const sum = (id: RegionId): number => { const r = world.regions.get(id); if (r === undefined) return 0; let n = r.towers.length; for (const kid of r.regions) n += sum(kid); out.set(id, n); return n; };
+  for (const id of world.top) sum(id);
+  return out;
+}
+
+export interface LevelFacts { readonly level: number; readonly cities: number; /** Houses: in the middle city and in the largest. */ readonly usual: number; readonly largest: number; readonly fits: boolean }
+
+/** Every level this world has, with what it would make of it. */
+export function levelsOf(world: World): LevelFacts[] {
+  const size = counts(world), out: LevelFacts[] = [];
+  let deep = 1;
+  const depth = (id: RegionId, d: number): void => { deep = Math.max(deep, d); for (const kid of world.regions.get(id)?.regions ?? []) depth(kid, d + 1); };
+  for (const id of world.top) depth(id, 1);
+  for (let level = 1; level <= deep; level += 1) {
+    const n = cut(world, level).map((c) => (c.alone ? world.regions.get(c.id)!.towers.length : size.get(c.id)!)).filter((v) => v > 0).sort((a, b) => a - b);
+    const largest = n[n.length - 1] ?? 0;
+    out.push({ level, cities: n.length, usual: n[n.length >> 1] ?? 0, largest, fits: largest <= MOST_HOUSES });
+  }
+  return out;
+}
+
+/** What the world says itself: the highest layer that says something. */
+export const saidLevel = (world: World): number | null => { for (let i = world.layers.length - 1; i >= 0; i -= 1) { const v = world.layers[i]!.world.cityLevel; if (v !== undefined) return v; } return null; };
+
+/** The level that is shown: the one the world says, where its cities are not too large; else the first at which no city has more than `GOOD` houses. */
+export function levelOf(world: World, said: number | null = saidLevel(world), facts: readonly LevelFacts[] = levelsOf(world)): number {
+  const deepest = facts.length;
+  if (said !== null) { const level = Math.min(deepest, Math.max(1, said)); if (facts[level - 1]?.fits === true || level === deepest) return Math.max(1, level); return facts.find((f) => f.level > level && f.fits)?.level ?? deepest; }
+  return facts.find((f) => f.largest <= GOOD)?.level ?? deepest;
+}
+
+/* -- The cities ----------------------------------------------------------------------------------------------------------- */
+
+export interface City {
+  readonly n: number;
+  readonly id: RegionId;
+  /** The region around it, and the one that lies directly in the world. */
+  readonly parent: RegionId | null; readonly top: RegionId;
+  /** `id`s of the regions whose towers stand here. */
+  readonly regions: readonly RegionId[];
+  readonly quarters: readonly TownQuarter[];
+  readonly houses: number;
+  /** Where its middle lies in the town world, and how far what is built may reach. */
+  readonly x: number; readonly y: number; readonly r: number;
+  /** Mean height of its towers. */
+  readonly high: number;
+}
+export interface Road { readonly a: number; readonly b: number; /** How many needs go along it. */ readonly needs: number }
+/** A region above the cities: its name, and the city that is its seat. */
+export interface Around { readonly id: RegionId; readonly depth: number; readonly x: number; readonly y: number; readonly r: number; readonly seat: number; readonly parent: RegionId | null }
+export interface TownWorld {
+  readonly level: number;
+  readonly cities: readonly City[];
+  readonly around: readonly Around[];
+  readonly roads: readonly Road[];
+  readonly cityOf: ReadonlyMap<RegionId, number>;
+  /** Units of the town world for one of the map. */
+  readonly scale: number;
+  /** The city with the town hall. */
+  readonly seat: number;
+  readonly x: number; readonly y: number; readonly r: number;
+}
+
+/** So far what is built reaches, for so many houses (a little more than `layTown` needs). */
+export const reachOf = (houses: number): number => Math.round(34 * Math.sqrt(houses) + 34);
+const gapOf = (a: number, b: number): number => 150 + 0.55 * Math.min(a, b);
+const len = (x: number, y: number): number => Math.sqrt(x * x + y * y);
+
+/** Things in squares. */
+class Squares {
+  private readonly cells = new Map<number, number[]>();
+  constructor(private readonly size: number) {}
+  add(x: number, y: number, n: number): void { const k = (Math.floor(x / this.size) + 50_000) * 100_003 + Math.floor(y / this.size) + 50_000, l = this.cells.get(k); if (l === undefined) this.cells.set(k, [n]); else l.push(n); }
+  each(x: number, y: number, r: number, f: (n: number) => void): void { const s = this.size; for (let i = Math.floor((x - r) / s); i <= Math.floor((x + r) / s); i += 1) for (let j = Math.floor((y - r) / s); j <= Math.floor((y + r) / s); j += 1) for (const n of this.cells.get((i + 50_000) * 100_003 + j + 50_000) ?? []) f(n); }
+}
+
+/** Quarters beside each other laid together until there are few enough: a region takes up the ones in it, the smallest first. */
+function quartersOf(index: MapIndex, regions: readonly RegionId[], home: RegionId): { id: RegionId; of: RegionId[] }[] {
+  const { world } = index, groups = new Map<RegionId, RegionId[]>(regions.map((r) => [r, [r]]));
+  const size = (of: readonly RegionId[]): number => of.reduce((a, r) => a + world.regions.get(r)!.towers.length, 0);
+  while (groups.size > QUARTERS) {
+    /* The parents, the one with the fewest houses first; one that is the city itself only when nothing else is left. */
+    const up = new Map<RegionId, RegionId[]>();
+    for (const id of groups.keys()) { if (id === home) continue; const p = world.regions.get(id)?.parent; if (p !== null && p !== undefined) { const l = up.get(p); if (l === undefined) up.set(p, [id]); else l.push(id); } }
+    const all = [...up].filter(([p, l]) => p !== home && (l.length > 1 || !groups.has(p))).map(([p, l]) => ({ p, l, n: l.reduce((a, id) => a + size(groups.get(id)!), 0) })).sort((a, b) => a.n - b.n || (a.p < b.p ? -1 : 1));
+    if (all.length > 0) { const { p, l } = all[0]!; const of = [...(groups.get(p) ?? []), ...l.flatMap((id) => groups.get(id)!)]; for (const id of l) groups.delete(id); groups.set(p, of); continue; }
+    /* Side by side in the city itself: the smallest joins its nearest neighbour. */
+    const ids = [...groups.keys()].sort((a, b) => size(groups.get(a)!) - size(groups.get(b)!) || (a < b ? -1 : 1)), least = ids[0]!, at = index.regions.get(least)!;
+    let best = ids[1]!, near = Infinity;
+    for (const id of ids.slice(1)) { const o = index.regions.get(id)!, d = len(o.x - at.x, o.y - at.y) + size(groups.get(id)!) * 4; if (d < near) { near = d; best = id; } }
+    groups.set(best, [...groups.get(best)!, ...groups.get(least)!]); groups.delete(least);
+  }
+  return [...groups].map(([id, of]) => ({ id, of }));
+}
+
+export function townWorldOf(index: MapIndex, level: number): TownWorld {
+  const { world } = index, made: { -readonly [K in keyof City]: City[K] }[] = [], cityOf = new Map<RegionId, number>();
+  const under = (id: RegionId): RegionId[] => { const r = world.regions.get(id)!; return [...(r.towers.length > 0 ? [id] : []), ...r.regions.flatMap(under)]; };
+  const topOf = (id: RegionId): RegionId => { let at = id; for (;;) { const p = world.regions.get(at)?.parent ?? null; if (p === null) return at; at = p; } };
+  const raw: { x: number; y: number; r: number }[] = [];
+  for (const c of cut(world, level)) {
+    const regions = c.alone ? [c.id] : under(c.id); if (regions.length === 0) continue;
+    const at = index.regions.get(c.id)!, n = made.length;
+    let houses = 0, high = 0, mx = 0, my = 0;
+    for (const r of regions) for (const t of world.regions.get(r)!.towers) { const o = world.towers.get(t)!; houses += 1; high += o.height; mx += o.x; my += o.y; cityOf.set(r, n); }
+    const quarters: TownQuarter[] = quartersOf(index, regions, c.id).map(({ id, of }) => {
+      const q = index.regions.get(id)!;
+      return { id, x: q.x, y: q.y, towers: of.flatMap((r) => world.regions.get(r)!.towers).map((t) => { const o = world.towers.get(t)!; return { id: t, needs: [...new Set(o.entrances.flatMap((e) => e.needs))].filter((v) => v !== t), height: o.height, above: world.above.get(t)?.length ?? 0 }; }) };
+    });
+    /* A city of the towers above the level stands where they stand. */
+    raw.push(c.alone ? { x: mx / houses, y: my / houses, r: at.r * 0.3 } : { x: at.x, y: at.y, r: at.r });
+    made.push({ n, id: c.id, parent: c.alone ? c.id : world.regions.get(c.id)!.parent, top: topOf(c.id), regions, quarters, houses, x: 0, y: 0, r: reachOf(houses), high: high / houses });
+  }
+  const count = made.length;
+  if (count === 0) return { level, cities: [], around: [], roads: [], cityOf, scale: 1, seat: -1, x: 0, y: 0, r: 400 };
+
+  /* One factor for the whole world: most neighbours then have room between them. */
+  let cell = 1; for (const o of raw) cell = Math.max(cell, o.r); cell *= 0.7;
+  const first = new Squares(cell); raw.forEach((o, i) => first.add(o.x, o.y, i));
+  const want: number[] = [];
+  raw.forEach((o, i) => { let most = 0; for (let reach = cell; most === 0 && reach < cell * 9 && count > 1; reach *= 2) first.each(o.x, o.y, reach, (k) => { if (k !== i) most = Math.max(most, (made[i]!.r + made[k]!.r + gapOf(made[i]!.r, made[k]!.r)) / Math.max(1, len(raw[k]!.x - o.x, raw[k]!.y - o.y))); }); want.push(most > 0 ? most : (made[i]!.r + 260) / Math.max(1, o.r)); });
+  want.sort((a, b) => a - b);
+  const scale = Math.min(1.5, Math.max(0.05, want[Math.floor((count - 1) * 0.8)]!));
+  made.forEach((c, i) => { c.x = raw[i]!.x * scale; c.y = raw[i]!.y * scale; });
+  const big = Math.max(...made.map((c) => c.r));
+  for (let turn = 0; turn < 60; turn += 1) {
+    const at = new Squares(big * 2 + 300); made.forEach((c, i) => at.add(c.x, c.y, i));
+    let moved = false;
+    made.forEach((a, i) => at.each(a.x, a.y, big + a.r + gapOf(a.r, big), (k) => {
+      if (k <= i) return;
+      const b = made[k]!; let dx = b.x - a.x, dy = b.y - a.y, d = len(dx, dy); if (d < 0.01) { dx = 1; dy = 0; d = 1; }
+      const over = a.r + b.r + gapOf(a.r, b.r) - d; if (over <= 1) return;
+      const s = (b.r * b.r) / (a.r * a.r + b.r * b.r); moved = true;
+      a.x -= (dx / d) * over * s * 0.7; a.y -= (dy / d) * over * s * 0.7; b.x += (dx / d) * over * (1 - s) * 0.7; b.y += (dy / d) * over * (1 - s) * 0.7;
+    }));
+    if (!moved) break;
+  }
+  for (const c of made) { c.x = Math.round(c.x); c.y = Math.round(c.y); }
+
+  /* The lands around: in the middle of their cities. */
+  const inside = new Map<RegionId, number[]>();
+  made.forEach((c, i) => { for (let p = c.parent; p !== null; p = world.regions.get(p)?.parent ?? null) { const l = inside.get(p); if (l === undefined) inside.set(p, [i]); else l.push(i); } });
+  const middle = (list: readonly number[]): { x: number; y: number; r: number; seat: number } => {
+    let x = 0, y = 0, w = 0; for (const i of list) { const c = made[i]!; x += c.x * c.houses; y += c.y * c.houses; w += c.houses; } x /= w; y /= w;
+    let r = 0, seat = list[0]!, least = Infinity; for (const i of list) { const c = made[i]!, d = len(c.x - x, c.y - y); r = Math.max(r, d + c.r); const v = d - c.r * 1.5; if (v < least) { least = v; seat = i; } }
+    return { x, y, r, seat };
+  };
+  const around: Around[] = [...inside].map(([id, list]) => ({ id, depth: index.regions.get(id)!.depth, parent: world.regions.get(id)!.parent, ...middle(list) })).sort((a, b) => a.depth - b.depth || (a.id < b.id ? -1 : 1));
+  const whole = middle(made.map((_, i) => i));
+  return { level, cities: made, around, roads: roadsOf(index, made, cityOf), cityOf, scale, seat: whole.seat, x: whole.x, y: whole.y, r: whole.r };
+}
+
+/** Needs between cities go along short ways from neighbour to neighbour; where many go, the road is a trade road. */
+function roadsOf(index: MapIndex, cities: readonly City[], cityOf: ReadonlyMap<RegionId, number>): Road[] {
+  const { world } = index, needs = new Map<number, Map<number, number>>(), home = (t: TowerId): number | undefined => { const r = world.towers.get(t)?.region; return r === undefined ? undefined : cityOf.get(r); };
+  for (const t of world.towers.values()) {
+    const a = home(t.id); if (a === undefined) continue;
+    for (const n of new Set(t.entrances.flatMap((e) => e.needs))) { const b = home(n); if (b === undefined || b === a || cities[a]!.top !== cities[b]!.top) continue; const i = Math.min(a, b), k = Math.max(a, b); let m = needs.get(i); if (m === undefined) needs.set(i, m = new Map()); m.set(k, (m.get(k) ?? 0) + 1); }
+  }
+  if (needs.size === 0) return [];
+  /* Who lies beside whom: nobody nearer to both (on land). */
+  const near = cities.map((a) => cities.filter((b) => b.n !== a.n && b.top === a.top).map((b) => ({ b: b.n, d: len(a.x - b.x, a.y - b.y) })).sort((p, q) => p.d - q.d || p.b - q.b).slice(0, 9));
+  const ties = near.map((list, a) => list.filter(({ b, d }) => !list.some((o) => o.b !== b && o.d < d && len(cities[o.b]!.x - cities[b]!.x, cities[o.b]!.y - cities[b]!.y) < d * 0.98 && o.d + len(cities[o.b]!.x - cities[b]!.x, cities[o.b]!.y - cities[b]!.y) < d * 1.5)).map(({ b, d }) => ({ a, b, d })));
+  const to = cities.map(() => new Map<number, number>()); for (const l of ties) for (const { a, b, d } of l) { to[a]!.set(b, d); to[b]!.set(a, d); }
+  const load = new Map<string, number>();
+  for (const [from, goals] of needs) {
+    const cost = new Map<number, number>([[from, 0]]), back = new Map<number, number>(), open = new Set<number>([from]), left = new Set(goals.keys());
+    while (open.size > 0 && left.size > 0) {
+      let at = -1, least = Infinity; for (const n of open) { const v = cost.get(n)!; if (v < least) { least = v; at = n; } }
+      open.delete(at); left.delete(at);
+      for (const [n, d] of to[at]!) { const v = least + d; if (v < (cost.get(n) ?? Infinity)) { cost.set(n, v); back.set(n, at); open.add(n); } }
+    }
+    for (const [goal, count] of goals) for (let at = goal; back.has(at);) { const b = back.get(at)!, k = at < b ? `${at}|${b}` : `${b}|${at}`; load.set(k, (load.get(k) ?? 0) + count); at = b; }
+  }
+  return [...load].map(([k, n]) => { const [a, b] = k.split('|').map(Number); return { a: a!, b: b!, needs: n }; }).sort((p, q) => p.a - q.a || p.b - q.b);
+}

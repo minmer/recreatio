@@ -60,7 +60,7 @@ export async function changedSince(state: PlanState, from: number): Promise<Sinc
     }
     const said = (r: SkeletonRow | undefined): unknown => (r === undefined ? null : [r.name, r.title, r.minutes, r.ways, r.groups]);
     for (const id of new Set([...then.rows.keys(), ...rows.keys()])) if (layerOf(id) === L && !same(said(then.rows.get(id)), said(rows.get(id)))) towers.set(id, names.get(id) ?? id);
-    const plain = (w: WorldEntry | null): unknown => (w === null ? null : [w.title, w.language, w.audience, w.viewpoint, w.spacing ?? null, w.shelves]);
+    const plain = (w: WorldEntry | null): unknown => (w === null ? null : [w.title, w.language, w.audience, w.viewpoint, w.spacing ?? null, w.cityLevel ?? null, w.shelves]);
     const filters = new Map<string, string>();
     for (const [id, one] of before) {
       const { kind, data } = (one ?? {}) as { readonly kind?: string; readonly data?: Record<string, unknown> };

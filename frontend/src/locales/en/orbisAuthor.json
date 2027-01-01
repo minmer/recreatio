@@ -3,6 +3,18 @@
   "again": "Try again",
   "back": "← Author’s page",
   "backToTowers": "← Regions and towers",
+  "city": {
+    "title": "Cities in the town view",
+    "says": "A region at this depth is drawn as one city: what lies in it are its quarters, what lies above it is land.",
+    "only": "Only the picture changes, nothing of the learners.",
+    "app": "Chosen by the app (now: level {level})",
+    "beneath": "As a layer beneath says (level {level})",
+    "holds": "A layer beneath says level {said}. It holds here until you choose one.",
+    "level": "Level {level} — cities: {cities}; houses in a city: usually {usual}, in the largest {largest}",
+    "example": "for example {names}",
+    "tooLarge": "Not possible: the largest city would have too many houses.",
+    "instead": "Level {said} is chosen, but its largest city would have too many houses; level {level} is shown."
+  },
   "shelves": {
     "title": "Shelves",
     "says": "The Lexicon and the Bibliotheca this world’s texts point to.",

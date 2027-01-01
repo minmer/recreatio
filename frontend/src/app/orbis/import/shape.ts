@@ -33,7 +33,7 @@ export interface DocRegion extends Named { readonly in?: string | null; readonly
 export interface DocShelf extends Named { readonly part: 'lexicon' | 'bibliotheca'; readonly library?: string }
 /** `first` in minutes. */
 export interface DocSpacing extends At { readonly first: number; readonly growth: number; readonly locked?: boolean }
-export interface DocWorld extends At { readonly title?: Words; readonly language?: string; readonly audience?: string; readonly viewpoint?: string; readonly spacing?: DocSpacing | null; readonly shelves?: readonly DocShelf[] }
+export interface DocWorld extends At { readonly title?: Words; readonly language?: string; readonly audience?: string; readonly viewpoint?: string; readonly spacing?: DocSpacing | null; readonly cityLevel?: number | null; readonly shelves?: readonly DocShelf[] }
 
 export type Listed = (typeof THINGS)[number];
 export type DocThings = At & { readonly [K in Listed]?: readonly string[] };
@@ -91,6 +91,7 @@ function value(sort: Sort, v: unknown, path: string, key: string, say: Say): unk
     case 'growth': return within(v, GROWTH_MIN, GROWTH_MAX) ? v : wrong(sort);
     case 'class': return within(v, 0, CLASS_MAX) && Number.isInteger(v) ? v : wrong(sort);
     case 'year': return within(v, 1900, 2999) && Number.isInteger(v) ? v : wrong(sort);
+    case 'level': return within(v, 1, 9) && Number.isInteger(v) ? v : wrong(sort);
     case 'yesNo': return typeof v === 'boolean' ? v : wrong(sort);
     case 'part': return v === 'lexicon' || v === 'bibliotheca' ? v : wrong(sort);
     case 'refs': case 'names': return Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.map((x: string) => x.trim()) : wrong(sort);

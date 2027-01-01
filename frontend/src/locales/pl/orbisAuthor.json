@@ -3,6 +3,18 @@
   "again": "Spróbuj ponownie",
   "back": "← Strona autora",
   "backToTowers": "← Regiony i wieże",
+  "city": {
+    "title": "Miasta w widoku miast",
+    "says": "Region na tej głębokości jest rysowany jako jedno miasto: to, co w nim leży, to jego dzielnice, a to, co leży nad nim, to kraina.",
+    "only": "Zmienia się tylko obraz, nic u uczących się.",
+    "app": "Wybiera aplikacja (teraz: poziom {level})",
+    "beneath": "Jak mówi warstwa poniżej (poziom {level})",
+    "holds": "Warstwa poniżej podaje poziom {said}. Obowiązuje tutaj, dopóki nie wybierzesz innego.",
+    "level": "Poziom {level} — miasta: {cities}; domy w mieście: zwykle {usual}, w największym {largest}",
+    "example": "na przykład {names}",
+    "tooLarge": "Niemożliwe: największe miasto miałoby za dużo domów.",
+    "instead": "Wybrany jest poziom {said}, ale jego największe miasto miałoby za dużo domów; pokazany jest poziom {level}."
+  },
   "shelves": {
     "title": "Półki",
     "says": "Lexicon i Bibliotheca, do których odwołują się teksty tego świata.",

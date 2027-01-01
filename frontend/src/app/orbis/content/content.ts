@@ -57,6 +57,11 @@ export interface WorldEntry {
   readonly shelves: readonly { readonly name: string; readonly library: string; readonly part: 'lexicon' | 'bibliotheca' }[];
   /** How far apart repetitions lie for everybody who learns here; `locked`: the learner cannot choose. Missing: as in the app. */
   readonly spacing?: { readonly first: number; readonly growth: number; readonly locked: boolean };
+  /**
+   * How deep a region is drawn as one city in the town view: 1 a region directly in the world, 2 one inside it, and so on. Missing: the app chooses
+   * (`ui/town/cities.ts`). Only for the picture.
+   */
+  readonly cityLevel?: number;
   /** Counts up with every save of content; the `state` an import document names. */
   readonly state: number;
   /**

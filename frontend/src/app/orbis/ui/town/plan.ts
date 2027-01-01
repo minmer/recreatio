@@ -391,11 +391,14 @@ function plotsOf(net: Net, lanes: readonly Lane[], ends: readonly (readonly [num
     const q = land.of(x, y);
     if (q < 0 && land.of(x + dx * d * 0.5, y + dy * d * 0.5) < 0) return false;
     let clear = true;
-    taken.each(x, y, 50, (n) => { if (clear && overlap(ring, rings[n]!)) clear = false; });
-    if (!clear || markets.some((m) => dist(x, y, m.x, m.y) < m.r * 2.5 + 30 && (overlap(ring, m.ring.slice(0, 4)) || ring.some(([a, b]) => inside(m.ring, a, b)) || m.ring.some(([a, b]) => overlap(ring, [[a - 1, b - 1], [a + 1, b - 1], [a + 1, b + 1], [a - 1, b + 1]]))))) return false;
+    const own = Math.sqrt(w * w + d * d) / 2;
+    taken.each(x, y, 50, (n) => { if (!clear) return; const o = out[n]!; if (dist(x, y, o.x, o.y) < own + Math.sqrt(o.w * o.w + o.d * o.d) / 2 && overlap(ring, rings[n]!)) clear = false; });
+    if (!clear || markets.some((m) => dist(x, y, m.x, m.y) < m.r * 1.4 + 26 && (overlap(ring, m.ring.slice(0, 4)) || ring.some(([a, b]) => inside(m.ring, a, b)) || m.ring.some(([a, b]) => overlap(ring, [[a - 1, b - 1], [a + 1, b - 1], [a + 1, b + 1], [a - 1, b + 1]]))))) return false;
     pieces.each(x, y, 42, (n) => {
       if (!clear) return;
-      const s = segs[n]!, l = Math.max(0.01, dist(s.a[0], s.a[1], s.b[0], s.b[1])), nx = (-(s.b[1] - s.a[1]) / l) * s.half, ny = ((s.b[0] - s.a[0]) / l) * s.half;
+      const s = segs[n]!, l = Math.max(0.01, dist(s.a[0], s.a[1], s.b[0], s.b[1]));
+      if (dist(x, y, (s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2) > own + l / 2 + s.half + 1) return;
+      const nx = (-(s.b[1] - s.a[1]) / l) * s.half, ny = ((s.b[0] - s.a[0]) / l) * s.half;
       if (overlap(ring, [[s.a[0] + nx, s.a[1] + ny], [s.b[0] + nx, s.b[1] + ny], [s.b[0] - nx, s.b[1] - ny], [s.a[0] - nx, s.a[1] - ny]])) clear = false;
     });
     if (!clear) return false;

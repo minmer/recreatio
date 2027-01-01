@@ -32,7 +32,9 @@
     "list": "eine Liste [ … ]",
     "language": "ein Sprachkürzel wie „de“",
     "class": "eine ganze Zahl von 0 bis 99",
-    "year": "ein Jahr wie 2023"
+    "year": "ein Jahr wie 2023",
+
+    "level": "eine ganze Zahl von 1 bis 9"
   },
   "elsewhere": {
     "covers": "Schreibe „covers“ neben „ask“, mit Prozent: {\"tower/group\": 60}.",
@@ -152,7 +154,7 @@
     "filter": "Filter"
   },
   "field": {
-    "title": "Titel", "language": "Sprache", "audience": "Zielgruppe", "viewpoint": "Blickwinkel", "spacing": "Abstände der Wiederholungen", "part": "Teil", "library": "Sammlung", "question": "Frage", "order": "Reihenfolge", "minutes": "Minuten",
+    "title": "Titel", "language": "Sprache", "audience": "Zielgruppe", "viewpoint": "Blickwinkel", "spacing": "Abstände der Wiederholungen", "cityLevel": "Städte-Ebene", "part": "Teil", "library": "Sammlung", "question": "Frage", "order": "Reihenfolge", "minutes": "Minuten",
     "rests": "worauf es ruht", "text": "Text", "drawing": "Zeichnung", "image": "Bild", "place": "Platz im Turm", "needs": "was gebraucht wird", "groups": "Gruppen", "covers": "Abdeckungen",
     "ask": "die Frage selbst", "mistakes": "falsche Antworten", "to": "wohin sie führt", "slides": "Reihenfolge der Folien", "entrances": "Reihenfolge der Eingänge", "questions": "Reihenfolge der Fragen", "bridges": "Reihenfolge der Brücken",
     "for": "für wen",
@@ -227,7 +229,7 @@
     "towerDocument": { "region": "die Region, in der der Turm steht; bei einem neuen Turm nötig, eine andere als bisher verschiebt ihn", "tower": "der Turm (nötig)" },
     "world": {
       "title": "der Titel", "language": "die Hauptsprache der Welt, etwa „de“", "audience": "wer hier lernt und was die Lernenden schon wissen", "viewpoint": "von welcher Seite die Welt auf ihr Thema blickt",
-      "spacing": "die Abstände der Wiederholungen, die den Lernenden vorgeschlagen werden; null nimmt den Vorschlag weg", "shelves": "die Lexika und Bibliotheken, auf die sie verweist"
+      "spacing": "die Abstände der Wiederholungen, die den Lernenden vorgeschlagen werden; null nimmt den Vorschlag weg", "cityLevel": "in welcher Tiefe der Regionen eine Region in der Stadtansicht als eine Stadt gezeichnet wird, 1 bis 9 (1: eine Region direkt in der Welt); null überlässt die Wahl der App", "shelves": "die Lexika und Bibliotheken, auf die sie verweist"
     },
     "spacing": { "first": "nach wie vielen Minuten eine Frage nach der ersten richtigen Antwort frühestens wiederkommt (nötig)", "growth": "wievielmal länger jeder nächste Abstand ist, etwa 5 (nötig)", "locked": "true: Die Lernenden können für sich keine anderen wählen" },
     "shelf": { "part": "„lexicon“ oder „bibliotheca“ (nötig)", "library": "die Kennung des Lexicons oder der Bibliothek; fehlt sie, wird sie in der App gewählt" },

@@ -83,14 +83,14 @@ class Exporter {
 /** The world and all regions this layer has itself, each after the one it lies in. */
 export function exportWorld(state: PlanState): OrbisDocument {
   const x = new Exporter(state);
-  const { title, language, audience, viewpoint, spacing, shelves } = state.own.world.data;
+  const { title, language, audience, viewpoint, spacing, cityLevel, shelves } = state.own.world.data;
   const own = [...x.model.regions.values()].flatMap((r) => (r.own === null ? [] : [{ id: r.id, own: r.own }])).sort((a, b) => a.own.order - b.own.order || a.own.n - b.own.n);
   const regions: Record<string, unknown>[] = [];
   const put = (parent: RegionId | null): void => { for (const r of own) if (r.own.parent === parent) { regions.push(x.region(r.id)); put(r.id); } };
   put(null);
   /* Regions inside one of a base, and any whose parent is gone. */
   for (const r of own) if (r.own.parent !== null && !own.some((o) => o.id === r.own.parent)) { regions.push(x.region(r.id)); put(r.id); }
-  return { ...x.head('world'), world: { title, language, ...(audience === '' ? {} : { audience }), ...(viewpoint === '' ? {} : { viewpoint }), ...(spacing === undefined ? {} : { spacing: { ...spacing, first: spacing.first / MINUTE } }), ...some('shelves', shelves) }, ...some('regions', regions) };
+  return { ...x.head('world'), world: { title, language, ...(audience === '' ? {} : { audience }), ...(viewpoint === '' ? {} : { viewpoint }), ...(spacing === undefined ? {} : { spacing: { ...spacing, first: spacing.first / MINUTE } }), ...(cityLevel === undefined ? {} : { cityLevel }), ...some('shelves', shelves) }, ...some('regions', regions) };
 }
 
 export async function exportRegion(state: PlanState, id: RegionId): Promise<OrbisDocument> {

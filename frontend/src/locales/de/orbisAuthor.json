@@ -3,6 +3,18 @@
   "again": "Erneut versuchen",
   "back": "← Autorenseite",
   "backToTowers": "← Regionen und Türme",
+  "city": {
+    "title": "Städte in der Stadtansicht",
+    "says": "Eine Region in dieser Tiefe wird als eine Stadt gezeichnet: Was in ihr liegt, sind ihre Viertel, was über ihr liegt, ist Land.",
+    "only": "Es ändert sich nur das Bild, nichts bei den Lernenden.",
+    "app": "Von der App gewählt (jetzt: Ebene {level})",
+    "beneath": "Wie eine Schicht darunter es sagt (Ebene {level})",
+    "holds": "Eine Schicht darunter nennt Ebene {said}. Sie gilt hier, bis du eine wählst.",
+    "level": "Ebene {level} – Städte: {cities}; Häuser je Stadt: meist {usual}, in der größten {largest}",
+    "example": "zum Beispiel {names}",
+    "tooLarge": "Nicht möglich: Die größte Stadt hätte zu viele Häuser.",
+    "instead": "Gewählt ist Ebene {said}, aber ihre größte Stadt hätte zu viele Häuser; gezeigt wird Ebene {level}."
+  },
   "shelves": {
     "title": "Regale",
     "says": "Das Lexicon und die Bibliotheca, auf die die Texte dieser Welt verweisen.",
