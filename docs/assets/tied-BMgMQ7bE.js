@@ -1,1 +1,0 @@
-import{b9 as n}from"./routes-DEj35PI6.js";const o=e=>(e.seatId??null)===null&&e.roleId===null,s=e=>o(e)&&((e.notedSeatId??null)!==null||(e.notedRoleId??null)!==null),d=e=>(o(e)?[n("seat",e.notedSeatId),n("person",e.notedRoleId)]:[n("seat",e.seatId),n("person",e.roleId)]).filter(t=>t!==null);export{s as i,o as n,d as r};

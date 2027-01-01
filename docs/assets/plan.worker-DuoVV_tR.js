@@ -1,0 +1,1 @@
+self.addEventListener("message",n=>{const{asked:a,words:t}=n.data,s=globalThis;s.window??(s.window=self),s.__recreatioI18n={...t,loading:{},loader:null,version:0,listeners:new Set},import("./planDraft-5bnTPoO6.js").then(e=>e.planDraft(a)).then(e=>{self.postMessage({planned:e})},e=>{self.postMessage({failed:e instanceof Error?e.message:String(e)})})});

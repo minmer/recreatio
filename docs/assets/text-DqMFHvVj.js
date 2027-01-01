@@ -1,0 +1,2 @@
+import{t as r}from"./i18n-Dg8KC4WU.js";import{BOILING_SCENE as i}from"./presets-Dp_TZnyu.js";import"./vendor-Za3KE53c.js";(globalThis.__recreatioWords=globalThis.__recreatioWords||[]).push("cc20059ce2e6");function o(){return r("lab2d.ai.aiFormat")}function e(){return[r("lab2d.ai.aiPrompt"),"",o(),"",r("lab2d.ai.aiExample"),JSON.stringify(i,null,2)].join(`
+`)}export{o as lab2dDescription,e as lab2dPrompt};
