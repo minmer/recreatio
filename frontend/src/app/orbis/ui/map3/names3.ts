@@ -183,6 +183,15 @@ export function namesOf(index: MapIndex, e: Eye, scene: Scene, d: NameDeps, befo
   }
 
   /* -- Regions: the larger one first, those that stood there before others of their size ----------------------- */
+  const shores = scene.lands.filter((l) => l.region.depth === 0);
+  const onSea = (box: Rect): boolean => {
+    const reach = Math.max(40, 10 / e.cam.s);
+    for (let i = 0; i <= 6; i += 1) for (let k = 0; k <= 3; k += 1) {
+      const [x, y] = groundAt(e, box.x + (box.w * i) / 6, box.y + (box.h * k) / 3);
+      if (shores.some(({ region: o }) => Math.hypot(o.x - x, o.y - y) < o.r + reach && o.land.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < (c.r + reach) ** 2))) return false;
+    }
+    return true;
+  };
   const speaking = (l: LandView): number => {
     /* Until its own regions speak; a land of towers until the towers do. */
     const ends = l.region.regions.length > 0 ? 1 - soft(0.35, 0.6, l.told) : 1 - soft(NAMES_AT * 0.9, NAMES_AT * 1.1, 120 * l.s);
@@ -212,6 +221,7 @@ export function namesOf(index: MapIndex, e: Eye, scene: Scene, d: NameDeps, befo
       { lines: [...one, ...question, ...sum], care, ok: question.length > 0 },
       { lines: [...one, ...sum], care, ok: true },
       { lines: [...two(font), ...sum], care, ok: true },
+      { lines: [{ text: title, font: 'count' as Font, quiet: grey }, ...sum], care, ok: count !== null || care !== null },
       { lines: [{ text: title, font: 'count' as Font, quiet: grey }], care: null, ok: true },
       { lines: two('count'), care: null, ok: true }
     ];
@@ -225,7 +235,7 @@ export function namesOf(index: MapIndex, e: Eye, scene: Scene, d: NameDeps, befo
       const w = Math.max(...form.lines.map((x) => d.measure(x.text, x.font)), form.care === null ? 0 : careWidth(form.care, m('count'), d.short) + 8) + 8;
       const h = form.lines.reduce((a, x) => a + FONT[x.font].size * LINE, 0) + rows + 2;
       if (w > big * 2.4) continue;
-      const margin = was === undefined || full < was.full ? 3 : 1;
+      const margin = was === undefined || full < was.full ? (full >= 4 ? 1.5 : 3) : 1;
       groundOf(region).places.forEach((p, place) => {
         const at = project(e, p[0], p[1], l.top);
         if (at === null) return;
@@ -236,6 +246,26 @@ export function namesOf(index: MapIndex, e: Eye, scene: Scene, d: NameDeps, befo
         if (best !== null && best.score <= score) return;
         if (!liesOn(e, region, l.top, box, margin)) return;
         best = { score, place, full, block: { key, kind: 'region', thing: { kind: 'region', id: region.id }, x: at.x, y, lines: form.lines, care: form.care, box } };
+      });
+    }
+    /* A continent too narrow for its name carries it on the water, right below or above. */
+    if (best === null && region.depth === 0) {
+      let low = -Infinity; let high = Infinity; let mid = 0; let n = 0;
+      for (const c of region.land) {
+        const at = project(e, c.x, c.y, l.top);
+        if (at === null) continue;
+        const r = (c.r + Math.max(34, 6 / e.cam.s)) * at.s;
+        low = Math.max(low, at.y + r); high = Math.min(high, at.y - r); mid += at.x; n += 1;
+      }
+      const lines = [{ text: title, font: 'region' as Font, quiet: grey }, ...sum];
+      const w = Math.max(...lines.map((x) => d.measure(x.text, x.font))) + 8, h = lines.reduce((a, x) => a + FONT[x.font].size * LINE, 0) + 2;
+      const spots = n === 0 ? [] : [0, -12, -26, 12, -40, 26].flatMap((near2) => [0, 0.35, -0.35, 0.7, -0.7, 1, -1].flatMap((side) => [low + 10 + near2, high - h - 10 - near2].map((y) => [mid / n + side * big, y] as const)));
+      spots.forEach(([x, y], k) => {
+        const place = 100 + k;
+        const box = rectOf(x, y, w, h);
+        const score = k - (was?.place === place ? 1000 : 0);
+        if ((best !== null && best.score <= score) || !inside(box) || !taken.free(box) || !onSea(box)) return;
+        best = { score, place, full: 9, block: { key, kind: 'region', thing: { kind: 'region', id: region.id }, x, y, lines, care: null, box } };
       });
     }
     const found = best as { block: Block; place: number; full: number } | null;
