@@ -1,0 +1,299 @@
+/**
+ * ORBIS TOWN — THE SHADERS. Light, grass, rock, sand, hillshade, sea and haze are copied from the earlier world (`map3d/gl/m3Shaders.ts`, `m3Own.ts`) and
+ * trimmed to what a town needs, so that it is the same land in the same light. New: what `land.paint` laid on the ground (ways, paving, yards, shadows) and
+ * the surfaces of the houses (tiles, bricks, plaster, boards, windows). All patterns fade where a pixel is larger than they are (`sm`: smoothstep that may also fall).
+ */
+
+const LIGHT = /* glsl */ `
+uniform vec3 uSun;
+uniform vec3 uSunCol;
+uniform vec3 uSkyCol;
+uniform vec3 uBounce;
+uniform vec3 uFogCol;
+uniform vec2 uFog;
+uniform vec3 uAir;
+uniform float uNight;
+float sm(float a, float b, float x);
+vec3 rimmed(vec3 c, vec3 n, vec3 wp) { float v = 1.0 - abs(dot(n, normalize(cameraPosition - wp))); return c * (1.0 - 0.3 * v * v * v); }
+vec3 shade(vec3 c, vec3 n, float ao, float sun) {
+  float d = max(dot(n, uSun), 0.0) * sun;
+  vec3 hemi = mix(uBounce, uSkyCol, n.y * 0.5 + 0.5);
+  return c * (hemi * ao + uSunCol * d * mix(0.55, 1.0, ao));
+}
+vec3 fogged(vec3 c, vec3 wp) {
+  float dd = distance(wp, cameraPosition);
+  return mix(c, uFogCol, max(sm(uFog.x, uFog.y, dd), sm(uAir.x, uAir.y, dd) * uAir.z));
+}
+float sm(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+
+export const TERRAIN_VS = /* glsl */ `
+attribute vec3 aLand;
+varying vec3 vW;
+varying vec3 vN;
+varying float vShore;
+varying float vWood;
+varying float vAo;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz; vN = normal; vShore = aLand.x; vWood = aLand.y; vAo = aLand.z;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+export const TERRAIN_FS = /* glsl */ `
+${LIGHT}
+uniform sampler2D uGrass;
+uniform sampler2D uCover;
+uniform sampler2D uTint;
+uniform vec4 uBox;
+uniform vec3 uGrassC;
+uniform vec3 uSand;
+uniform vec3 uRock;
+uniform vec3 uEarth;
+uniform vec3 uPave;
+uniform float uHill;
+uniform float uTintK;
+varying vec3 vW;
+varying vec3 vN;
+varying float vShore;
+varying float vWood;
+varying float vAo;
+const float TILE = 52.0;
+vec2 grassAt(vec2 g) {
+  vec2 a = texture2D(uGrass, g / TILE).rg;
+#ifdef LEAN
+  return vec2(a.x / 0.5, a.y);
+#else
+  vec2 b = texture2D(uGrass, mat2(0.819, -0.574, 0.574, 0.819) * g / (TILE * 1.73) + 0.37).rg;
+  vec2 m = mix(a, b, sm(0.35, 0.65, vnoise(mod(g, 4096.0) / 70.0)));
+  return vec2(m.x / 0.5, m.y);
+#endif
+}
+void main() {
+  vec2 g = vec2(vW.x, -vW.z);
+  vec2 q = mod(g, 4096.0);
+  vec2 uv = (g - uBox.xy) / uBox.zw;
+  float inBox = step(0.0, uv.x) * step(0.0, uv.y) * step(uv.x, 1.0) * step(uv.y, 1.0);
+  /* The land of each quarter has a breath of its own colour, as the regions of the earlier world. */
+  vec4 own = texture2D(uTint, uv);
+  float edge = inBox * own.a;
+  float m = 0.65 * vnoise(q / 240.0) + 0.35 * vnoise(mat2(0.8, -0.6, 0.6, 0.8) * q / 90.0 + 17.0);
+  vec3 tint = uGrassC * (1.0 + 0.16 * (m - 0.5)) * (1.0 + 0.05 * clamp(vW.y / 120.0, 0.0, 1.0));
+  tint = mix(tint, own.rgb, edge * uTintK);
+  tint = mix(tint, tint * vec3(0.66, 0.74, 0.62), vWood * 0.8);
+  vec3 fn = normalize(cross(dFdx(vW), dFdy(vW)));
+  if (fn.y < 0.0) fn = -fn;
+  vec3 n = normalize(mix(normalize(vN), fn, sm(0.990, 0.997, fn.y)));
+  float steep = sm(0.24, 0.52, 1.0 - n.y + 0.1 * (vnoise(q / 13.0) - 0.5)) * sm(1.0, 6.0, vShore);
+  vec2 gr = grassAt(g);
+  tint *= mix(1.0, gr.x, 0.44 * (1.0 - steep * 0.7));
+  tint *= mix(vec3(1.0), mix(vec3(0.955, 1.0, 1.015), vec3(1.055, 1.023, 0.923), gr.y), 0.6);
+  vec3 col = tint;
+  /* Rock: layers that run through a cliff. */
+  float layer = vnoise(vec2(vW.y * 0.34 + 2.0 * vnoise(q / 50.0), dot(q, vec2(0.7)) / 90.0)) * 0.6 + vnoise(vec2(vW.y * 1.1 + vnoise(q / 21.0), dot(q, vec2(0.7)) / 40.0)) * 0.4;
+  vec3 rock = uRock * (0.8 + 0.3 * layer) * (0.84 + 0.3 * vnoise(vec2(q.x - q.y, vW.y * 0.6) / 9.0));
+  col = mix(col, rock, steep * 0.86);
+  float sand = (1.0 - sm(0.0, 17.0, vShore + 7.0 * (vnoise(q / 23.0) - 0.5))) * (1.0 - steep * 0.5);
+  col = mix(col, uSand * (0.95 + 0.1 * gr.x * 0.5), sand);
+  col *= mix(1.0, 0.8, 1.0 - sm(-9.0, -1.5, vShore));
+  /* What the people of the town laid on it. The edge of a way is never a clean line. */
+  float shadow = 0.0;
+  if (inBox > 0.5) {
+    vec2 w1 = vec2(vnoise(q / 5.0), vnoise(q / 5.0 + 31.0)) - 0.5;
+    vec4 cv = texture2D(uCover, uv + w1 * 3.4 / uBox.zw);
+    shadow = texture2D(uCover, uv).a;
+    float worn = sm(0.22, 0.8, cv.r * (0.72 + 0.5 * vnoise(q / 9.0)) + 0.1 * (gr.x - 1.0));
+    float px = fwidth(g.x) + fwidth(g.y);
+    vec3 earth = uEarth * (0.9 + 0.2 * vnoise(q / 3.1)) * (0.94 + 0.12 * vnoise(q / 17.0));
+    col = mix(col, earth, worn * 0.92);
+    float pav = sm(0.3, 0.75, cv.b);
+    vec2 cs = vec2(q.x + 0.9 * vnoise(q / 4.0), q.y) / 2.3; float row = floor(cs.y); cs.x += 0.5 * mod(row, 2.0);
+    vec2 cf = fract(cs) - 0.5;
+    float stone = sm(0.5, 0.36, max(abs(cf.x), abs(cf.y)));
+    float one = hash21(vec2(floor(cs.x), row));
+    vec3 pave = uPave * mix(0.98, mix(0.74, 0.92 + 0.2 * one, stone), sm(1.6, 0.5, px)) * (0.93 + 0.14 * vnoise(q / 13.0));
+    col = mix(col, pave, pav);
+    /* Flowers where nothing is built yet. */
+    float fl = cv.g * (1.0 - worn);
+    vec2 fc = floor(q / 1.9); float fh = hash21(fc); vec2 fp = fract(q / 1.9) - vec2(0.3 + 0.4 * hash21(fc + 7.0), 0.3 + 0.4 * hash21(fc + 3.0));
+    float dotF = sm(0.3, 0.16, length(fp)) * step(0.8, fh) * sm(0.25, 0.6, fl) * sm(2.4, 0.8, px);
+    vec3 fcol = fh > 0.94 ? vec3(0.97, 0.95, 0.9) : fh > 0.87 ? vec3(0.96, 0.8, 0.34) : vec3(0.78, 0.5, 0.72);
+    col = mix(col, col * vec3(1.1, 1.06, 0.84), fl * 0.55);
+    col = mix(col, fcol, dotF * 0.85);
+  }
+  vec2 hz = normalize(uSun.xz + vec2(1e-5));
+  vec3 L = vec3(hz.x * 0.866, 0.5, hz.y * 0.866);
+  col *= clamp(1.0 + uHill * (dot(n, L) - L.y), 0.55, 1.16);
+  col *= 1.0 + max(vAo - 1.0, 0.0) * 0.35;
+  vec3 c = shade(col, normalize(n + vec3(0.0, 0.7, 0.0)), min(vAo, 1.0) * (1.0 - 0.24 * shadow), 1.0 - 0.96 * shadow);
+  gl_FragColor = vec4(fogged(c, vW), 1.0);
+}
+`;
+
+export const SEA_VS = /* glsl */ `
+varying vec3 vW;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
+`;
+export const SEA_FS = /* glsl */ `
+${LIGHT}
+uniform sampler2D uShore;
+uniform vec4 uShoreBox;
+uniform vec3 uWater;
+uniform vec3 uSand;
+uniform float uTime;
+varying vec3 vW;
+void main() {
+  vec2 g = vec2(vW.x, -vW.z);
+  vec2 uv = (g - uShoreBox.xy) / uShoreBox.zw;
+  float d = -128.0;
+  if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) d = texture2D(uShore, uv).r * 255.0 - 128.0;
+  float shelf = sm(-122.0, -6.0, d);
+  float shallow = shelf * shelf * (3.0 - 2.0 * shelf);
+  vec3 near = mix(mix(uWater, uSand, 0.42), vec3(0.62, 0.86, 0.84) * (0.55 + 0.45 * dot(uWater, vec3(0.333))), 0.18) * 1.06;
+  vec3 col = mix(mix(uWater * 0.8, uWater * 0.96, sm(0.0, 0.55, shallow)), near, shallow * shallow * shallow);
+  vec3 n = normalize(vec3(sin(g.x * 0.045 + uTime * 0.55) * 0.05 + sin((g.x + g.y) * 0.021 - uTime * 0.33) * 0.04, 1.0, sin(g.y * 0.052 - uTime * 0.42) * 0.05 + sin((g.x - g.y) * 0.017 + uTime * 0.27) * 0.04));
+  vec3 v = normalize(cameraPosition - vW);
+  col = mix(col, uSkyCol * 1.3, pow(1.0 - max(dot(v, n), 0.0), 4.0) * 0.45);
+  col += uSunCol * pow(max(dot(reflect(-v, n), uSun), 0.0), 80.0) * 0.22;
+  float foam = 1.0 - sm(0.0, 3.5, abs(d + 3.0 + 1.5 * vnoise(g / 14.0)));
+  col = mix(col, vec3(1.0), foam * 0.4);
+  gl_FragColor = vec4(fogged(col * (uSkyCol + uSunCol * 0.6), vW), 1.0);
+}
+`;
+
+/* A brook: the same water, lighter at its banks. */
+export const BROOK_VS = /* glsl */ `
+attribute vec2 aFlow;
+varying vec3 vW;
+varying vec2 vFlow;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vFlow = aFlow; gl_Position = projectionMatrix * viewMatrix * w; }
+`;
+export const BROOK_FS = /* glsl */ `
+${LIGHT}
+uniform vec3 uWater;
+uniform float uTime;
+varying vec3 vW;
+varying vec2 vFlow;
+void main() {
+  float streak = vnoise(vec2(vFlow.x * 3.5, vFlow.y * 0.09 - uTime * 0.4)) * 0.6 + vnoise(vec2(vFlow.x * 9.0, vFlow.y * 0.2 - uTime * 0.8)) * 0.4;
+  vec3 col = mix(uWater * 0.94, uWater * 1.06 + 0.02, streak);
+  col = mix(col, vec3(0.9, 0.95, 0.95), sm(0.74, 0.95, streak) * 0.3);
+  gl_FragColor = vec4(fogged(col * (uSkyCol + uSunCol * 0.6), vW), 1.0);
+}
+`;
+
+export const HOUSE_VS = /* glsl */ `
+attribute vec3 aCol;
+attribute vec4 aMat;
+uniform vec2 uSink;
+varying vec3 vN;
+varying vec3 vW;
+varying vec3 vC;
+varying vec4 vM;
+void main() {
+  vec3 p = position;
+  p.y -= uSink.x;
+  vec4 w = modelMatrix * vec4(p, 1.0);
+  vW = w.xyz; vN = mat3(modelMatrix) * normal; vC = aCol; vM = aMat;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+export const HOUSE_FS = /* glsl */ `
+${LIGHT}
+varying vec3 vN;
+varying vec3 vW;
+varying vec3 vC;
+varying vec4 vM;
+void main() {
+  vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  vec3 c = vC;
+  vec2 u = vM.yz;
+  float px = max(fwidth(u.x), fwidth(u.y));
+  float m = floor(vM.x + 0.5);
+  if (m == 1.0) {
+    float fade = sm(1.1, 0.35, px);
+    float row = floor(u.y / 1.5); vec2 f = vec2(fract(u.x / 1.3 + 0.5 * mod(row, 2.0)), fract(u.y / 1.5));
+    float one = hash21(vec2(floor(u.x / 1.3 + 0.5 * mod(row, 2.0)), row));
+    c *= mix(1.0, (0.82 + 0.3 * one) * (0.72 + 0.34 * sm(0.0, 0.35, f.y)) * (0.86 + 0.16 * sm(0.0, 0.16, min(f.x, 1.0 - f.x))), fade);
+    c *= 0.9 + 0.2 * vnoise(u / 6.0);
+  } else if (m == 2.0) {
+    float fade = sm(0.75, 0.25, px);
+    float row = floor(u.y / 0.9); float x = u.x / 2.0 + 0.5 * mod(row, 2.0); vec2 f = vec2(fract(x), fract(u.y / 0.9));
+    float mortar = max(sm(0.1, 0.04, min(f.x, 1.0 - f.x)), sm(0.2, 0.1, min(f.y, 1.0 - f.y)));
+    c = mix(c, mix(c * (0.84 + 0.34 * hash21(vec2(floor(x), row))), vec3(0.78, 0.72, 0.64), mortar * 0.7), fade);
+    c *= 0.93 + 0.14 * vnoise(u / 7.0);
+  } else if (m == 3.0) {
+    c *= 0.93 + 0.12 * vnoise(u / 3.0); c *= mix(0.9, 1.0, sm(0.0, 7.0, u.y));
+  } else if (m == 4.0) {
+    float fade = sm(0.9, 0.3, px); float y = u.y / 1.25; float f = fract(y);
+    c *= mix(1.0, (0.86 + 0.26 * hash21(vec2(floor(y), 3.0))) * (0.68 + 0.34 * sm(0.0, 0.16, f)), fade);
+  } else if (m == 6.0) {
+    float fade = sm(1.2, 0.4, px); float row = floor(u.y / 1.7); float x = u.x / 2.7 + 0.37 * row; vec2 f = vec2(fract(x), fract(u.y / 1.7));
+    float gap = max(sm(0.1, 0.03, min(f.x, 1.0 - f.x)), sm(0.14, 0.05, min(f.y, 1.0 - f.y)));
+    c *= mix(1.0, (0.84 + 0.3 * hash21(vec2(floor(x), row))) * (1.0 - 0.3 * gap), fade);
+  } else if (m == 7.0) {
+    c *= 0.74 + 0.42 * vnoise(vec2(u.x * 2.4, u.y * 0.5));
+  }
+  vec3 lit = rimmed(shade(c, n, 1.0, 1.0), n, vW);
+  if (m == 5.0) {
+    /* A window: a cross of wood before it; lit, it is a light of its own. */
+    float cross_ = max(sm(0.07, 0.04, abs(u.x - 0.5)), sm(0.05, 0.03, abs(u.y - 0.56)));
+    float g = vM.w;
+    vec3 glass = mix(lit + uSkyCol * 0.1 * (1.0 - g), c * mix(0.98, 1.16, uNight), g > 0.5 ? 0.9 : g * 2.2 * uNight);
+    glass = mix(glass, glass * vec3(1.06, 0.9, 0.62), sm(0.75, 0.0, u.y) * step(0.5, g));
+    lit = mix(glass, lit * 0.32, cross_ * sm(0.3, 0.08, px));
+  }
+  gl_FragColor = vec4(fogged(lit, vW), 1.0);
+}
+`;
+
+/* Many of the same: trees, people. */
+export const MANY_VS = /* glsl */ `
+attribute float aPart;
+attribute vec4 aTint;
+uniform float uTime;
+uniform vec3 uTrunk;
+varying vec3 vN;
+varying vec3 vW;
+varying vec3 vC;
+void main() {
+  vec3 p = position;
+#ifdef SWAY
+  float ph = float(gl_InstanceID) * 1.731; float k = max(p.y, 0.0);
+  p.x += sin(uTime * 1.3 + ph) * 0.02 * k * k; p.z += cos(uTime * 1.1 + ph * 0.7) * 0.014 * k * k;
+#endif
+  vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
+  vW = w.xyz; vN = normalize(mat3(instanceMatrix) * normal);
+  vC = aPart < 0.5 ? aTint.rgb * (0.86 + 0.28 * clamp(p.y, 0.0, 1.0)) : aPart < 1.5 ? uTrunk : vec3(0.93, 0.78, 0.62);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+export const MANY_FS = /* glsl */ `
+${LIGHT}
+varying vec3 vN;
+varying vec3 vW;
+varying vec3 vC;
+void main() {
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  gl_FragColor = vec4(fogged(rimmed(shade(vC, n, 1.0, 1.0), n, vW), vW), 1.0);
+}
+`;
+
+/* Light from a door or a window on the ground before it, by night. */
+export const POOL_VS = /* glsl */ `
+varying vec2 vU;
+void main() { vU = position.xz * 2.0; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0); }
+`;
+export const POOL_FS = /* glsl */ `
+uniform float uNight;
+varying vec2 vU;
+void main() { float r = 1.0 - smoothstep(0.0, 1.0, length(vU)); gl_FragColor = vec4(vec3(1.0, 0.72, 0.36) * r * r * 0.55 * uNight, 1.0); }
+`;

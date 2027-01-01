@@ -46,8 +46,8 @@ export interface TownPlan {
   readonly x: number; readonly y: number; readonly r: number;
 }
 
-export const PLOT = { wide: [23, 34], deep: [25, 31], free: 0.25 } as const;
-const STEP = 9, REACH = 150, KILL = 38, APART = 44, LANE = 3.6, STREET = 4.6;
+export const PLOT = { wide: [20, 32], deep: [24, 30], free: 0.25 } as const;
+const STEP = 9, REACH = 150, KILL = 33, APART = 44, LANE = 3.6, STREET = 4.6;
 
 const dist = (ax: number, ay: number, bx: number, by: number): number => Math.sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
 const round = (v: number): number => Math.round(v * 4) / 4;
@@ -85,7 +85,7 @@ interface Site { readonly id: string; x: number; y: number; r: number; readonly 
 
 /** The quarters, from where their regions lie, drawn together until they touch. */
 function settle(quarters: readonly TownQuarter[], grow: readonly number[]): Site[] {
-  const sites = quarters.map((q, i) => ({ id: q.id, x: q.x, y: q.y, n: q.towers.length, r: (Math.sqrt((plotsFor(q.towers.length) * 1750) / 3.14159) + marketR(q.towers.length) * 0.5) * grow[i]! }));
+  const sites = quarters.map((q, i) => ({ id: q.id, x: q.x, y: q.y, n: q.towers.length, r: (Math.sqrt((plotsFor(q.towers.length) * 1300) / 3.14159) + marketR(q.towers.length) * 0.5) * grow[i]! }));
   if (sites.length < 2) { if (sites[0] !== undefined) { sites[0].x = 0; sites[0].y = 0; } return sites; }
   let spread = 0, want = 0;
   for (let i = 0; i < sites.length; i += 1) for (let j = 0; j < i; j += 1) { const a = sites[i]!, b = sites[j]!; spread += dist(a.x, a.y, b.x, b.y); want += a.r + b.r; }
@@ -419,16 +419,17 @@ function plotsOf(net: Net, lanes: readonly Lane[], ends: readonly (readonly [num
         const w = PLOT.wide[0] + (PLOT.wide[1] - PLOT.wide[0]) * luck(1), d = PLOT.deep[0] + (PLOT.deep[1] - PLOT.deep[0]) * luck(2);
         n += 1;
         let placed = false;
-        for (const narrow of [w, PLOT.wide[0]]) {
+        /* A gap between two houses takes a narrow or a shallow one. */
+        for (const [narrow, short] of [[w, d], [PLOT.wide[0], d], [PLOT.wide[0], 20], [16, 20]] as const) {
           if (s + narrow > total + 6) continue;
           const [ax, ay] = at(s), [bx, by] = at(Math.min(total, s + narrow)), l = Math.max(0.01, dist(ax, ay, bx, by));
-          const nx = (-(by - ay) / l) * side, ny = ((bx - ax) / l) * side, back = lane.half + 0.8 + loose * luck(3) * 3.5 + d / 2;
-          if (!place((ax + bx) / 2 + nx * back, (ay + by) / 2 + ny * back, -nx, -ny, narrow, d, way + narrow / 2, i)) continue;
-          s += narrow + 0.3 + loose * loose * luck(4) * 9;
+          const nx = (-(by - ay) / l) * side, ny = ((bx - ax) / l) * side, back = lane.half + 0.8 + loose * luck(3) * 3 + short / 2;
+          if (!place((ax + bx) / 2 + nx * back, (ay + by) / 2 + ny * back, -nx, -ny, narrow, short, way + narrow / 2, i)) continue;
+          s += narrow + 0.3 + loose * loose * luck(4) * 6;
           placed = true;
           break;
         }
-        if (!placed) s += 2;
+        if (!placed) s += 1;
       }
     }
   }
@@ -448,7 +449,7 @@ function plotsOf(net: Net, lanes: readonly Lane[], ends: readonly (readonly [num
 
 /* -- Towers on plots -------------------------------------------------------------------------------------------------------------- */
 
-function assign(quarters: readonly TownQuarter[], spots: readonly Spot[], markets: readonly Market[], held: ReadonlyMap<string, number>): Map<string, number> {
+function assign(quarters: readonly TownQuarter[], spots: readonly Spot[], held: ReadonlyMap<string, number>): Map<string, number> {
   const at = new Map<string, number>(), free = spots.map(() => true), fixed = new Set<string>();
   const known = new Map(quarters.flatMap((q, i) => q.towers.map((t) => [t.id, { t, q: i }] as const)));
   for (const [id, n] of held) if (known.has(id) && free[n] === true) { at.set(id, n); free[n] = false; fixed.add(id); }
@@ -552,16 +553,16 @@ export function layTown(quarters: readonly TownQuarter[]): TownPlan {
   const used = new Set([...keep].map((k) => spots[k]!.lane));
   const tip = (p: readonly [number, number], own: Lane): boolean => !lanes.some((l) => l !== own && [l.line[0]!, l.line[l.line.length - 1]!].some(([x, y]) => x === p[0] && y === p[1]));
   let gone = new Set(lanes.filter((l, i) => l.kind !== 'road' && !used.has(i) && (tip(l.line[0]!, l) || tip(l.line[l.line.length - 1]!, l))));
-  while (gone.size > 0) { const served = lanes.map((l, i) => used.has(i)); const next = lanes.filter((l) => !gone.has(l)); const was = lanes; lanes = next; const serves = new Set(was.filter((_, i) => served[i])); used.clear(); lanes.forEach((l, i) => { if (serves.has(l)) used.add(i); }); gone = new Set(lanes.filter((l, i) => l.kind !== 'road' && !used.has(i) && (tip(l.line[0]!, l) || tip(l.line[l.line.length - 1]!, l)))); }
+  while (gone.size > 0) { const served = lanes.map((_, i) => used.has(i)); const next = lanes.filter((l) => !gone.has(l)); const was = lanes; lanes = next; const serves = new Set(was.filter((_, i) => served[i])); used.clear(); lanes.forEach((l, i) => { if (serves.has(l)) used.add(i); }); gone = new Set(lanes.filter((l, i) => l.kind !== 'road' && !used.has(i) && (tip(l.line[0]!, l) || tip(l.line[l.line.length - 1]!, l)))); }
   spots = spots.filter((_, k) => keep.has(k));
-  const at = assign(quarters, spots, markets, new Map());
+  const at = assign(quarters, spots, new Map());
   return finish(quarters, sites, markets, spots, lanes, at);
 }
 
 /** More towers in a town that stands: they go into the gardens, nobody moves. A tower for which no garden is left gets no place (a suburb comes with storing). */
 export function addTowers(plan: TownPlan, quarters: readonly TownQuarter[]): TownPlan {
   const spots = plan.plots.map((p) => ({ ...p, lane: -1, edge: false }));
-  const at = assign(quarters, spots, plan.quarters.map((q) => q.market), plan.at);
+  const at = assign(quarters, spots, plan.at);
   return { ...plan, at, plots: withTowers(plan.plots, at) };
 }
 
