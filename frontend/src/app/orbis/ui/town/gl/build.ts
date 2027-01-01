@@ -19,7 +19,7 @@ const PLASTER = [0xe9dcc0, 0xe3cfa8, 0xdcc9ae, 0xefe6d2, 0xd9bf95, 0xe4d3bd].map
 const TILES = [0xa5503a, 0xb4623f, 0x8d4636, 0x6d5148, 0xbb7049, 0x7c4a3c].map(hex), THATCH = hex(0xb0955e), SLATE = hex(0x5d6672), COPPER = hex(0x6f9a86);
 export const CLOTH = [0xc4453a, 0x2f6f9f, 0xd9a032, 0x3f8457, 0x8a4f86, 0xd9763a, 0x2f8f8f, 0xb8a040].map(hex);
 const BEAM = hex(0x4d3626), WOOD = hex(0x8b6a45), FRESH = hex(0xd2ab6d), STONE = hex(0xa39a8c), FRAME = hex(0xf1ead9), DARK = hex(0x2c2a2e);
-const PANES: readonly Rgb[] = [hex(0x33363d), hex(0x8b8f8c), hex(0xffe2a0)], SHUTTER = hex(0x5c4a3c);
+const SHUTTER = hex(0x5c4a3c), BLOSSOM = [0xd8453f, 0xe58fb0, 0xf3ecd8, 0xb064a8].map(hex);
 
 /** Everything that stands, as one list of corners. */
 export class Mesh {
@@ -125,16 +125,27 @@ function timber(m: Mesh, f: Face, h0: number, h1: number, storey: number, lot: n
   }
 }
 
-function pane(m: Mesh, f: Face, a: number, y: number, w: number, h: number, state: Pane, shut: boolean, shutters: Rgb | null): void {
+/**
+ * A window says by its shutters how well one knows it, by day as by night: wide open with flowers before it, half closed, closed. Only when it gets dark does
+ * light fall out of the open ones. `shutters`: null for a window that stands for nothing.
+ */
+function pane(m: Mesh, f: Face, a: number, y: number, w: number, h: number, state: Pane, shut: boolean, shutters: Rgb | null, flowers: Rgb | null = null): void {
   const b = f.off + 0.3, s = f.s;
   m.quad(s.p(a - w / 2 - 0.45, b, y - 0.45), s.p(a + w / 2 + 0.45, b, y - 0.45), s.p(a + w / 2 + 0.45, b, y + h + 0.45), s.p(a - w / 2 - 0.45, b, y + h + 0.45), shut ? shift(FRAME, 0.7) : FRAME);
   if (shut) { m.quad(s.p(a - w / 2, b + 0.25, y), s.p(a + w / 2, b + 0.25, y), s.p(a + w / 2, b + 0.25, y + h), s.p(a - w / 2, b + 0.25, y + h), SHUTTER, MAT.boards, [0, 0, 0, w, h, w, h, 0]); return; }
-  m.quad(s.p(a - w / 2, b + 0.12, y), s.p(a + w / 2, b + 0.12, y), s.p(a + w / 2, b + 0.12, y + h), s.p(a - w / 2, b + 0.12, y + h), PANES[state]!, MAT.window, [0, 0, 1, 0, 1, 1, 0, 1], state === 2 ? 1 : state === 1 ? 0.12 : 0);
-  if (shutters !== null) for (const d of [-1, 1]) { const x0 = a + d * (w / 2 + 0.5), x1 = x0 + d * w * 0.45; m.quad(s.p(x0, b + 0.2, y - 0.2), s.p(x1, b + 0.2, y - 0.2), s.p(x1, b + 0.2, y + h + 0.2), s.p(x0, b + 0.2, y + h + 0.2), shutters); }
+  m.quad(s.p(a - w / 2, b + 0.12, y), s.p(a + w / 2, b + 0.12, y), s.p(a + w / 2, b + 0.12, y + h), s.p(a - w / 2, b + 0.12, y + h), FRAME, MAT.window, [0, 0, 1, 0, 1, 1, 0, 1], state === 2 ? 1 : state === 1 ? 0.12 : 0);
+  if (shutters === null) return;
+  const wood = state === 2 ? shutters : state === 1 ? shift(shutters, 0.86) : shift(shutters, 0.7), wing = (x0: number, x1: number, out: number): void => { const l = x1 - x0; m.quad(s.p(x0, b + out, y - 0.2), s.p(x1, b + out, y - 0.2), s.p(x1, b + out, y + h + 0.2), s.p(x0, b + out, y + h + 0.2), wood, MAT.boards, [0, 0, l, 0, l, h, 0, h]); };
+  if (state === 0) { wing(a - w / 2 - 0.1, a - 0.1, 0.4); wing(a + 0.1, a + w / 2 + 0.1, 0.4); return; }
+  if (state === 1) wing(a - w / 2 - 0.1, a + w * 0.12, 0.4); else wing(a - w * 0.95 - 0.5, a - w / 2 - 0.5, 0.25);
+  wing(a + w / 2 + 0.5, a + w * 0.95 + 0.5, 0.25);
+  if (state !== 2 || flowers === null) return;
+  box(m, s, a - w / 2, a + w / 2, b, b + 1, y - 1.3, y - 0.5, [0.45, 0.32, 0.2]);
+  for (let i = 0; i < 4; i += 1) { const x = a - w / 2 + (w * i) / 4; box(m, s, x, x + w / 4, b + 0.1, b + 1.15, y - 0.5, y + (i % 2 === 0 ? 0.5 : 0.15), i % 2 === 0 ? flowers : [0.36, 0.5, 0.25]); }
 }
 
 /** Every question group has its window; many of them are smaller, never fewer. A room goes through the house: the back shows the same windows. */
-function windows(m: Mesh, faces: readonly Face[], panes: readonly Pane[], storeys: number, storey: number, base: number, shut: boolean, shutters: Rgb | null, door: number, top: number): void {
+function windows(m: Mesh, faces: readonly Face[], panes: readonly Pane[], storeys: number, storey: number, base: number, shut: boolean, shutters: Rgb, flowers: Rgb | null, door: number, top: number): void {
   const list = panes.length === 0 ? [0 as Pane] : panes;
   faces.forEach((f, side) => {
     let k = 0;
@@ -146,7 +157,7 @@ function windows(m: Mesh, faces: readonly Face[], panes: readonly Pane[], storey
       const n = Math.ceil(left / (r + 1)), y = base + r * high + high * 0.3;
       for (let i = 0; i < n; i += 1) {
         const room = r === 0 && side === 0 ? door : 0, span = f.half * 2 - room - 1, a = -f.half + room + 0.5 + ((i + 0.5) / n) * span;
-        if (y + h < top) pane(m, f, a, y, w, h, list[k]!, shut, side === 0 && w > 2.6 ? shutters : null);
+        if (y + h < top) pane(m, f, a, y, w, h, list[k]!, shut, shutters, side === 0 && w > 2.2 ? flowers : null);
         k += 1; left -= 1;
       }
     }
@@ -179,7 +190,7 @@ export function house(m: Mesh, plot: Plot, z: number, low: number, look: Look, s
   const roofC = shift(look.kind === 'garden' ? THATCH : look.kind === 'scriptorium' ? SLATE : TILES[look.tiles]!, dull), roofM = look.kind === 'garden' ? MAT.thatch : MAT.tiles;
   const base = 1.6, tall = look.storeys * storey, top = full ? base + tall : base + Math.max(3.5, tall * state.built * 0.96);
   const roundBody = look.kind === 'round' || look.kind === 'observatory' || look.kind === 'mill';
-  const cloth = CLOTH[look.cloth]!, shutters = lot[3]! > 0.35 ? shift(CLOTH[(look.cloth + 3) % 8]!, 0.72) : null;
+  const cloth = CLOTH[look.cloth]!, shutters = shift(CLOTH[(look.cloth + 3) % 8]!, 0.78), flowers = fine ? BLOSSOM[Math.floor(lot[3]! * 4) % 4]! : null;
   const corners = [s.ground(-hw, -hd), s.ground(hw, -hd), s.ground(hw, hd), s.ground(-hw, hd)];
 
   if (roundBody && full) {
@@ -188,7 +199,7 @@ export function house(m: Mesh, plot: Plot, z: number, low: number, look: Look, s
     /* Its windows look to the lane and to both sides. */
     const faces: Face[] = [{ s, half: r * 0.42, off: r * 0.94 }, { s: s.side(), half: r * 0.42, off: r * 0.94 }, { s: new Spot(s.x, s.y, s.z, -s.ux, -s.uy), half: r * 0.42, off: r * 0.94 }];
     const rows = Math.max(1, Math.ceil(state.panes.length / 3)), high = (h - base - 7) / rows;
-    state.panes.forEach((p, i) => pane(m, faces[i % 3]!, 0, base + 6.5 + Math.floor(i / 3) * high, Math.min(3, r * 0.34), Math.min(4.4, high * 0.6), p, shut, null));
+    state.panes.forEach((p, i) => pane(m, faces[i % 3]!, 0, base + 6.5 + Math.floor(i / 3) * high, Math.min(3, r * 0.34), Math.min(4.4, high * 0.6), p, shut, shutters));
     doorOf(m, { s, half: r * 0.4, off: r + 0.1 }, 0, base, shut);
     if (look.kind === 'observatory') {
       round(m, s, 0, 0, r + 1.1, r + 1.1, h, h + 1.2, FRAME); let y = h + 1.2, q = r;
@@ -216,7 +227,7 @@ export function house(m: Mesh, plot: Plot, z: number, low: number, look: Look, s
   const wide = hw > 9;
   doorOf(m, { s, half: hw, off: hd }, wide ? -hw + 4.5 : 0, base, shut);
   /* The lower row lies behind the jutting storey by its depth: nobody sees it. */
-  windows(m, [{ s, half: hw - 0.6, off: hd + jut }, { s: back, half: hw - 0.6, off: hd }], state.panes, look.storeys, storey, base, shut, shutters, wide ? 7 : 0, top);
+  windows(m, [{ s, half: hw - 0.6, off: hd + jut }, { s: back, half: hw - 0.6, off: hd }], state.panes, look.storeys, storey, base, shut, shutters, full ? flowers : null, wide ? 7 : 0, top);
   if (!full) { scaffold(m, s, hw, hd, top, fine, lot); return { corners, high: top, door }; }
 
   const roof = look.roof, pitch = 0.92 + 0.35 * lot[2]!, streetRoof = roof === 'street' || roof === 'steps', half = streetRoof ? hw : hd + jut / 2;

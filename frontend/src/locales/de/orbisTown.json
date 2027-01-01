@@ -10,7 +10,7 @@
   "evening": "Abend",
   "only": "Nur zum Ausprobieren gezeigt. Nichts wird geändert.",
   "list": "Märkte und Häuser",
-  "windows": "Fenster: {bright} hell, {matt} matt, {dark} dunkel.",
+  "windows": "Fenster: {bright} offen, {matt} halb zu, {dark} geschlossen.",
   "stage": {
     "meadow": "Wiese: Hier fehlt noch etwas.",
     "land": "Bauland: Hier kann man anfangen.",

@@ -309,9 +309,11 @@ void main() {
     /* A window: a cross of wood before it; lit, it is a light of its own. */
     float cross_ = max(sm(0.07, 0.04, abs(u.x - 0.5)), sm(0.05, 0.03, abs(u.y - 0.56)));
     float g = vM.w;
-    vec3 glass = mix(lit + uSkyCol * 0.1 * (1.0 - g), c * mix(0.98, 1.16, uNight), g > 0.5 ? 0.9 : g * 2.2 * uNight);
-    glass = mix(glass, glass * vec3(1.06, 0.9, 0.62), sm(0.75, 0.0, u.y) * step(0.5, g));
-    lit = mix(glass, lit * 0.32, cross_ * sm(0.3, 0.08, px));
+    /* By day the sky stands in it; when it gets dark there is light behind it, little in one that is half closed. */
+    vec3 glass = mix(vec3(0.2, 0.25, 0.3), vec3(0.5, 0.6, 0.68), sm(0.1, 1.0, u.y + 0.25 * sin(vW.x + vW.z)) * (g > 0.5 ? 1.0 : 0.45)) * (uSkyCol + uSunCol * 0.35) * 1.25;
+    vec3 warm = vec3(1.0, 0.86, 0.58) * 1.14; warm = mix(warm, warm * vec3(1.06, 0.9, 0.62), sm(0.75, 0.0, u.y));
+    glass = mix(glass, warm, uNight * (g > 0.5 ? 0.95 : g * 3.2));
+    lit = mix(glass, lit * 0.8, cross_ * sm(0.3, 0.08, px));
   }
   gl_FragColor = vec4(mix(mix(vC, uInk, 0.25), fogged(lit, vW), uRise), 1.0);
 }
@@ -418,7 +420,7 @@ void main() {
     vec2 w = vec2(fract(vU.x / 6.0 + 0.5), fract(vU.y / 9.0)); float px = max(fwidth(vU.x) / 6.0, fwidth(vU.y) / 9.0);
     float pane = sm(0.24, 0.17, abs(w.x - 0.5)) * sm(0.25, 0.18, abs(w.y - 0.56)) * step(2.0, vU.y);
     pane = mix(pane, 0.24, sm(0.25, 0.7, px));
-    vec3 glass = lit > 1.5 ? vec3(1.0, 0.86, 0.58) * mix(0.96, 1.18, uNight) : vec3(0.3, 0.31, 0.33) * (uSkyCol + 0.1);
+    vec3 glass = mix(vec3(0.34, 0.39, 0.44) * (uSkyCol + 0.1), vec3(1.0, 0.86, 0.58) * 1.18, lit > 1.5 ? uNight : 0.0);
     o = mix(o, glass, pane * 0.85);
   }
   gl_FragColor = vec4(mix(flat_, fogged(o, vW), uRise), 1.0);

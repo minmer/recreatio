@@ -10,7 +10,7 @@
   "evening": "Wieczór",
   "only": "Tylko na próbę. Nic się nie zmienia.",
   "list": "Rynki i domy",
-  "windows": "Okna: {bright} jasne, {matt} matowe, {dark} ciemne.",
+  "windows": "Okna: {bright} otwarte, {matt} przymknięte, {dark} zamknięte.",
   "stage": {
     "meadow": "Łąka: czegoś tu jeszcze brakuje.",
     "land": "Działka budowlana: tu można zacząć.",

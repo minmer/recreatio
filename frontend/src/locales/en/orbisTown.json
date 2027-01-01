@@ -10,7 +10,7 @@
   "evening": "Evening",
   "only": "Only shown for trying out. Nothing is changed.",
   "list": "Markets and houses",
-  "windows": "Windows: {bright} light, {matt} dull, {dark} dark.",
+  "windows": "Windows: {bright} open, {matt} half closed, {dark} closed.",
   "stage": {
     "meadow": "Meadow: something is still missing here.",
     "land": "Building land: one can begin here.",
