@@ -9,7 +9,7 @@
  */
 
 import { useT } from '../core/i18n';
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { Crumbs } from './Crumbs';
 import { leadsNoPage } from '../workspace/desk';
@@ -21,6 +21,8 @@ import { NowPlayingBar } from '../chat/NowPlayingBar';
 import { PhoneBar } from './PhoneBar';
 import { StudiumItems } from './StudiumItems';
 import { UpdateBar } from './UpdateBar';
+
+const RecoveryWatch = lazy(() => import('../recovery/Watch'));
 import { useUpdateSearch } from './updateSearch';
 import { isPart, partPath, tilesPath, viewPath, type Spot, type View } from '../routes';
 import { HeldBar } from '../importPage/HeldBar';
@@ -279,6 +281,7 @@ export function WorkspaceFrame({ who, spot, onSignOut, cut = false, children }: 
         <main className="wk-main">
           <HeaderSlotContext.Provider value={slot}>
             <UpdateBar />
+            <Suspense fallback={null}><RecoveryWatch who={who} /></Suspense>
             <HeldLinkBar who={who} />
             <HeldBar />
             <Crumbs spot={spot} />

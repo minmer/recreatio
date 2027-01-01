@@ -305,8 +305,8 @@
     }
   },
   "noWay": {
-    "you": "Wichtig: Vergisst du dein Passwort und hast auch den Link nicht mehr, kommt niemand mehr hinein. Auch die Leitung der Gruppe kann dann keinen neuen Link machen.",
-    "lead": "Kommt sie nicht mehr in ihr Konto und hat auch den Link nicht mehr, hilft hier nichts: Dann braucht sie einen neuen Platz.",
+    "you": "Wichtig: Vergisst du dein Passwort und hast auch den Link nicht mehr, können dir nur deine Helfer zusammen wieder hineinhelfen. Ohne Helfer kann es niemand. Wer die Gruppe leitet, kann dann keinen neuen Link machen.",
+    "lead": "Kommen sie nicht mehr in ihr Konto und haben auch den Link nicht mehr, können nur ihre eigenen Helfer helfen. Ohne Helfer brauchen sie einen neuen Platz.",
     "closed": "Warst du das nicht? Einen neuen Link kann nur machen, wer mit dem verbundenen Konto angemeldet ist. Die Leitung der Gruppe kann es nicht."
   },
   "back": {
@@ -333,7 +333,7 @@
   "keep": {
     "print": "Link drucken",
     "title": "Speichere oder drucke jetzt deinen eigenen Link.",
-    "nobody": "Ohne dein Passwort und ohne diesen Link kann dir niemand mehr helfen, auch nicht, wer die Gruppe leitet.",
+    "nobody": "Ohne dein Passwort und ohne diesen Link können dir nur deine Helfer zusammen helfen. Ohne Helfer kann es niemand, auch nicht, wer die Gruppe leitet.",
     "paper": "Das ist dein eigener Link. Bewahre ihn auf wie einen Schlüssel: Wer ihn hat, kann deinen Platz öffnen. Du öffnest ihn mit der Kamera eines Handys."
   }
 }

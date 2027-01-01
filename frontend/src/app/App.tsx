@@ -70,6 +70,7 @@ const SeatPortal = lazy(() => import('./seats/SeatPortal').then((m) => ({ defaul
 const LinkGate = lazy(() => import('./seats/LinkGate'));
 const Verify = lazy(() => import('./seats/Verify').then((m) => ({ default: m.Verify })));
 const AiConnect = lazy(() => import('./aiAccess/AiConnect').then((m) => ({ default: m.AiConnect })));
+const AskedToHelp = lazy(() => import('./recovery/Accept'));
 const AiUpload = lazy(() => import('./aiAccess/AiUpload').then((m) => ({ default: m.AiUpload })));
 const SharedFile = lazy(() => import('./phone/SharedFile').then((m) => ({ default: m.SharedFile })));
 const Widget = lazy(() => import('./pages/Widget').then((m) => ({ default: m.Widget })));
@@ -627,6 +628,16 @@ export function App() {
       <PlainFrame who={acting} onSignOut={signOutNow}>
         <Suspense fallback={<Loading />}>
           <AiConnect grantId={address.slug} who={acting} />
+        </Suspense>
+      </PlainFrame>
+    );
+  }
+
+  if (address.route === 'pomoc') {
+    return (
+      <PlainFrame who={acting} onSignOut={signOutNow}>
+        <Suspense fallback={<Loading />}>
+          <AskedToHelp secret={address.slug} who={acting} />
         </Suspense>
       </PlainFrame>
     );

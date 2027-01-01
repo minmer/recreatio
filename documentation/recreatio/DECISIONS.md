@@ -224,3 +224,16 @@ To take it back: `Forms/Seat.Back.cs` (coming back: `BackDays`), `Forms/Seat.Cla
 Every writing address of the service is asked by such a place in the check, not only the reading ones; an address that is new and answers it differently from a stranger has to be named there.
 A citation by a short key instead of the entry is not found by such a place; what the app writes itself are entries.
 To take it back: `Library.Learning.cs`.
+
+**R41 Getting back into an account with chosen helpers (the owner, 2027-01-01; branch `work/recovery`, not in main).** Nobody stands above an account (CLAUDE.md). What was open and how it was settled, always the safer way:
+- The key that is split is not the master key but a random key that seals it. So changing helpers makes the old parts worthless, and a wrong part is noticed by the seal.
+- The helper who begins has typed the twelve digits of the new device; this counts as their agreement. A second helper types them too. Typing is the comparison: the digits are computed from the key of the device, slowly on purpose.
+- Only an account with keys of its own can help. Whoever signs in the first way gives the service their key each time, and with it their part. Choosing a new password gives an account keys of its own.
+- Choosing, changing and ending helpers asks for the password: a session left open is not enough.
+- The new password always gets own keys, also where the switch `SignIn:OwnKeys` is off. Otherwise the service would learn it.
+- Coming back also ends the connections of assistants, of the phone and of notifications. Everything else of the account stays.
+- Only the person can object, not a helper. A helper who does not trust a request does not agree.
+- The warning above every page hangs on no switch. Choosing helpers does (`core/trials.ts`, "recovery"); changing the password is there for everybody.
+- The record holds numbers and times, no names, and stays when the account is deleted. Whoever owns the database could still remove it; each browser remembers the last line it saw and says so.
+- There is no message to a phone that is closed: the warning shows as soon as the app is opened.
+To take it back: `Identity/Recovery.cs`, `Identity/Recovery.Device.cs`, `frontend/src/app/recovery/`, `Sql/down/0174_recovery_down.sql`.

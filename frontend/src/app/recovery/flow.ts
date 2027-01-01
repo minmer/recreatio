@@ -11,6 +11,7 @@ import {
   aad, derive, deriveRoleReadKey, Field, fromBase64Url, hmacSha256, KEY_SIZE, newSeatPairs, open, openText, sameBytes, seal, sealText, sha256Bytes, signCanonical, toBase64Url,
   unwrapKeyP256, wrapKeyP256, type Aad
 } from '../core/crypto';
+import { I, O, S } from '../core/canonical';
 import { newId } from '../core/ids';
 import { t } from '../core/i18n';
 import { combine, split } from './shamir';
@@ -245,20 +246,31 @@ async function masterFrom(device: NewDevice, said: DeviceState): Promise<Uint8Ar
   throw new WorkspaceError(t('recovery.err.parts'));
 }
 
+/* After coming back: choose helpers again, renew links. Shown until it is put away. */
+const BACK_IN = 'recreatio:recovery-back-in';
+export const cameBackIn = (accountId: string): boolean => { try { return localStorage.getItem(BACK_IN) === accountId; } catch { return false; } };
+export const forgetBackIn = (): void => { try { localStorage.removeItem(BACK_IN); } catch { /* nothing was kept */ } };
+
+/** What the new device signs; the service builds the same from what it stored and from what it was sent (`FinishStatement`). */
+export async function finishStatement(requestId: string, accountId: string, devicePublic: string, body: Awaited<ReturnType<typeof newPasswordFor>>['body']) {
+  const print = async (text: string) => S(hex(await sha256Bytes(fromBase64Url(text))));
+  return O({
+    accountId: S(accountId), device: await print(devicePublic), kind: S('recovery-finish'), master: await print(body.ownMasterSealedBase64Url),
+    requestId: S(requestId), salt: S(hex(fromBase64Url(body.ownSaltBase64Url))), signIn: await print(body.signInKeyBase64Url), v: I(1)
+  });
+}
+
 /** Puts the key together, proves it, sets the new password; afterwards this device is signed in. */
 export async function finishRecovery(device: NewDevice, said: DeviceState, password: string): Promise<Who> {
   const master = await masterFrom(device, said);
   try {
     const signPrivate = await open(await deriveRoleReadKey(master, said.rootRoleId!), aad('kernel', 'role', said.rootRoleId!, Field.RoleSignPrivate, 1), fromBase64Url(said.signPrivateSealed!));
     const fresh = await newPasswordFor(said.accountId!, master, password);
-    const signature = await signCanonical(signPrivate, {
-      accountId: said.accountId!, device: hex(await sha256Bytes(fromBase64Url(device.publicKey))), kind: 'recovery-finish',
-      master: hex(await sha256Bytes(fromBase64Url(fresh.body.ownMasterSealedBase64Url))), requestId: said.requestId!, salt: hex(fromBase64Url(fresh.body.ownSaltBase64Url)),
-      signIn: hex(await sha256Bytes(fromBase64Url(fresh.body.signInKeyBase64Url))), v: 1
-    });
+    const signature = await signCanonical(signPrivate, await finishStatement(said.requestId!, said.accountId!, device.publicKey, fresh.body));
     signPrivate.fill(0);
     const who = await post<Who>('/recovery/device/finish', { number: device.number, secret: device.secret, requestId: said.requestId, ...fresh.body, signature: toBase64Url(signature) });
     forgetDevice();
+    try { localStorage.setItem(BACK_IN, who.accountId); } catch { /* then without the reminder */ }
     return await settleSession(who, fresh.held);
   } finally { master.fill(0); }
 }

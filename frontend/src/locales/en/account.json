@@ -41,7 +41,7 @@
       "browser": "<b>Data is encrypted in the browser.</b> Names, titles, messages and answers reach the service already encrypted.",
       "access": "<b>Access is a key.</b> Whoever has a group's key reads its data; granting access passes on the key, revoking replaces it with a new one.",
       "link": "<b>A link is a key too.</b> A person with a link sees only what the link leads to — and only until you revoke it.",
-      "lost": "<b>The password cannot be recovered.</b> Without it nobody, not even an administrator, can open your keys."
+      "lost": "<b>If you forget your password, only your helpers together can help you back in.</b> Without helpers nobody can, not even an administrator."
     },
     "keyHere": "The key on this device",
     "howLong": "How long the key lives",
@@ -260,6 +260,10 @@
     "sources": {
       "title": "Sources: versions, rights, places",
       "says": "One page for every text: its versions, where it stands, who may see it, and how to find it in another copy."
+    },
+    "recovery": {
+      "title": "Helpers for a forgotten password",
+      "says": "Choose three people you trust. Two of them together can help you back in."
     }
   }
 }

@@ -305,8 +305,8 @@
     }
   },
   "noWay": {
-    "you": "Important: if you forget your password and no longer have the link either, nobody gets in any more. Whoever leads the group cannot make a new link then.",
-    "lead": "If they can no longer get into their account and no longer have the link either, nothing helps here: then they need a new place.",
+    "you": "Important: if you forget your password and no longer have the link either, only your helpers together can get you back in. Without helpers nobody can. Whoever leads the group cannot make a new link then.",
+    "lead": "If they can no longer get into their account and no longer have the link either, only their own helpers can help them. Without helpers they need a new place.",
     "closed": "Was it not you? Only somebody who is signed in with the connected account can make a new link. Whoever leads the group cannot."
   },
   "back": {
@@ -333,7 +333,7 @@
   "keep": {
     "print": "Print the link",
     "title": "Now save or print your own link.",
-    "nobody": "Without your password and without this link nobody can help you any more, not even whoever leads the group.",
+    "nobody": "Without your password and without this link only your helpers together can help you. Without helpers nobody can, not even whoever leads the group.",
     "paper": "This is your own link. Keep it like a key: whoever has it can open your place. Open it with the camera of a phone."
   }
 }

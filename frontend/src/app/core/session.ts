@@ -653,13 +653,13 @@ const remember = (loginId: string, key: HeldKey): void => { held = { loginId, ke
 let fresh: Who | null = null;
 
 /** Die Hülle, die zu dieser Art gehört — aus `who`, aus der letzten Antwort dieses Tabs, oder neu gefragt. */
-async function envelopeOf(who: Who, way: Way): Promise<string | null> {
+async function envelopeOf(who: Who, way: Way, anew = false): Promise<string | null> {
   const pick = (one: Who | null): string | null => {
     if (one === null || one.accountId !== who.accountId) return null;
     const sealed = way === 'own' ? one.ownMasterSealed : one.masterKeySealed;
     return typeof sealed === 'string' && sealed !== '' ? sealed : null;
   };
-  const have = pick(who) ?? pick(fresh);
+  const have = anew ? null : pick(fresh) ?? pick(who);
   if (have !== null) return have;
   const now = await call<Who>('/session').catch(() => null);
   if (now !== null && now.accountId === who.accountId) fresh = now;
@@ -670,7 +670,13 @@ async function envelopeOf(who: Who, way: Way): Promise<string | null> {
 export async function openMasterWith(who: Who, key: HeldKey): Promise<Uint8Array> {
   const sealed = await envelopeOf(who, key.way);
   if (sealed === null) throw new WorkspaceError(t('core.session.noEnvelope'));
-  return key.way === 'own' ? openOwnMaster(who.accountId, key.key, sealed) : openMasterKey(who.accountId, key.key, sealed);
+  const openIt = (envelope: string) => (key.way === 'own' ? openOwnMaster(who.accountId, key.key, envelope) : openMasterKey(who.accountId, key.key, envelope));
+  try { return await openIt(sealed); } catch (e) {
+    /* 0174 — the password was changed in another tab: what this one remembers is the envelope of before. Asked once more, then it is a wrong key. */
+    const now = await envelopeOf(who, key.way, true);
+    if (now === null || now === sealed) throw e;
+    return openIt(now);
+  }
 }
 
 /** Der Hauptschlüssel dieses Kontos — `null`: dieser Tab hat keinen Schlüssel (dann wird nach dem Passwort gefragt). Wirft, wenn er nicht aufgeht. */

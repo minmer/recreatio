@@ -313,8 +313,8 @@
     }
   },
   "noWay": {
-    "you": "Ważne: jeśli zapomnisz hasła i nie będziesz mieć też linku, nikt już tu nie wejdzie. Osoba prowadząca grupę też nie zrobi wtedy nowego linku.",
-    "lead": "Jeśli nie może już wejść na swoje konto i nie ma też linku, nic tu nie pomoże: potrzebne będzie nowe miejsce.",
+    "you": "Ważne: gdy zapomnisz hasła i nie masz już linku, tylko twoi pomocnicy razem mogą ci pomóc wrócić. Bez pomocników nie może tego nikt. Osoba prowadząca grupę nie może wtedy zrobić nowego linku.",
+    "lead": "Jeśli ta osoba nie może już wejść na swoje konto i nie ma linku, mogą jej pomóc tylko jej pomocnicy. Bez pomocników potrzebuje nowego miejsca.",
     "closed": "To nie Ty? Nowy link zrobi tylko ktoś zalogowany na połączone konto. Osoba prowadząca grupę nie może tego zrobić."
   },
   "back": {
@@ -341,7 +341,7 @@
   "keep": {
     "print": "Wydrukuj link",
     "title": "Zapisz teraz albo wydrukuj swój link.",
-    "nobody": "Bez hasła i bez tego linku nikt już nie będzie mógł ci pomóc, także ten, kto prowadzi grupę.",
+    "nobody": "Bez hasła i bez tego linku mogą ci pomóc tylko twoi pomocnicy razem. Bez pomocników nie może tego nikt, także osoba prowadząca grupę.",
     "paper": "To twój własny link. Przechowuj go jak klucz: kto go ma, może otworzyć twoje miejsce. Otworzysz go aparatem telefonu."
   }
 }

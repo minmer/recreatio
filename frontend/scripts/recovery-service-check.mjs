@@ -225,7 +225,7 @@ try {
   check('the operator without the key of the account: a made-up key is refused', (await second.raw('/recovery/device/finish', { ...nothing, number: digits, secret: second.device.secret, requestId: ask.id })).status, 403);
   check('… signed with a key of their own: refused', await second.run(async () => {
     const pair = await second.C.newRolePair();
-    const signature = second.C.toBase64Url(await second.C.signCanonical(pair.signPrivateKey, { accountId: ada.who.accountId, device: '00', kind: 'recovery-finish', master: '00', requestId: ask.id, salt: '00', signIn: '00', v: 1 }));
+    const signature = second.C.toBase64Url(await second.C.signCanonical(pair.signPrivateKey, await second.F.finishStatement(ask.id, ada.who.accountId, second.device.publicKey, nothing)));
     return (await second.raw('/recovery/device/finish', { ...nothing, number: digits, secret: second.device.secret, requestId: ask.id, signature })).status;
   }), 403);
   const stored = sql(`SELECT CONVERT(varchar(1000), h.share_sealed, 2) FROM app.recovery_helper h WHERE h.account_id = '${ada.who.accountId}' AND h.share_sealed IS NOT NULL;`).split(/\s+/);
