@@ -87,12 +87,11 @@ function body(): { pos: Float32Array; nor: Float32Array; part: Float32Array } {
   return { pos: new Float32Array(pos), nor: new Float32Array(nor), part: new Float32Array(part) };
 }
 const BODY = body();
-export interface Roof { readonly at: readonly [number, number, number, number]; readonly size: readonly [number, number, number, number]; readonly wall: readonly number[]; readonly roof: readonly number[]; readonly lit: number; /** Nobody has built here yet: a hut of straw, seen only from afar. */ readonly faint: boolean }
-/** The most important first: from afar only the first ones stand, larger. */
+export interface Roof { readonly at: readonly [number, number, number, number]; readonly size: readonly [number, number, number, number]; readonly wall: readonly number[]; readonly roof: readonly number[]; readonly lit: number; /** How it stands, for the map: 0 won, 1 waits to be repeated, 2 forgotten, 3 begun; 4 can be built, 5 not yet: these two are on the map only. */ readonly as: number }
 export function roofsOf(list: readonly Roof[]): InstancedBufferGeometry {
   const g = new InstancedBufferGeometry(), n = list.length; g.setAttribute('position', new BufferAttribute(BODY.pos, 3)); g.setAttribute('normal', new BufferAttribute(BODY.nor, 3)); g.setAttribute('aPart', new BufferAttribute(BODY.part, 1));
-  const at = new Float32Array(n * 4), size = new Float32Array(n * 4), wall = new Float32Array(n * 4), roof = new Float32Array(n * 4), rank = new Float32Array(n * 2), most = Math.max(1, Math.sqrt(n / 2.6));
-  list.forEach((r, i) => { at.set(r.at, i * 4); size.set(r.size, i * 4); wall.set([...r.wall.slice(0, 3), r.lit], i * 4); roof.set([...r.roof.slice(0, 3), r.faint ? 1 : 0], i * 4); rank.set([i / n, most], i * 2); });
-  for (const [name, a, k] of [['iAt', at, 4], ['iSize', size, 4], ['iWall', wall, 4], ['iRoof', roof, 4], ['iRank', rank, 2]] as const) g.setAttribute(name, new InstancedBufferAttribute(a, k));
+  const at = new Float32Array(n * 4), size = new Float32Array(n * 4), wall = new Float32Array(n * 4), roof = new Float32Array(n * 4);
+  list.forEach((r, i) => { at.set(r.at, i * 4); size.set(r.size, i * 4); wall.set([...r.wall.slice(0, 3), r.lit], i * 4); roof.set([...r.roof.slice(0, 3), r.as], i * 4); });
+  for (const [name, a, k] of [['iAt', at, 4], ['iSize', size, 4], ['iWall', wall, 4], ['iRoof', roof, 4]] as const) g.setAttribute(name, new InstancedBufferAttribute(a, k));
   g.instanceCount = n; return g;
 }

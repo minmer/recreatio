@@ -1,5 +1,5 @@
 /**
- * ORBIS TOWN — THE VIEW: the whole world as towns one can move in (trial `orbis-town`; documentation/orbis/TOWN.md). The same handle as the two maps, so that
+ * ORBIS TOWN — THE VIEW: the whole world as a flat map that becomes a town one can move in once a city fills the picture (trial `orbis-town`; documentation/orbis/TOWN.md). The same handle as the two maps, so that
  * search, tools and panels work as before: a house is a tower, a market is a region, a city is the region at the depth the world says. Where the houses
  * stand is kept with the world once somebody who may change it has said so (`Town.tsx`), and worked out here until then.
  *
@@ -23,10 +23,10 @@ import { careOf, shorten, type Font } from '../map/frame';
 import type { MapHandle, Thing } from '../map/MapCanvas';
 import type { MapIndex } from '../map/model';
 import { orbisPalette } from '../map/palette';
-import { clampCam, eyeOf, farthest, glideAt, groundAt, project, type Eye, type Size, type TownCam } from './camera';
+import { clampCam, eyeOf, farthest, glideAt, groundAt, project, riseAt, roundAt, type Eye, type Size, type TownCam } from './camera';
 import { townWorldOf } from './cities';
 import { countryOf } from './country';
-import { makeWorldPicture, type Standing, type WorldPicture } from './gl/world3';
+import { makeWorldPicture, PLAN, type Standing, type WorldPicture } from './gl/world3';
 import { lookOf, pretend, stateOf, type HouseState, type Look, type Stage } from './houses';
 import { Net, standAt, walksOf, type Walk } from './life';
 import { askFor, type KeptTown } from './kept';
@@ -101,6 +101,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
 
   const { index, kept, level: depth } = props;
   const land = useMemo(() => { const world = townWorldOf(index, depth, kept); return { world, country: countryOf(world), kids: kidsOf(world), needs: new Map(world.cities.flatMap((c) => c.quarters.flatMap((q) => q.towers.map((o) => [o.id, o.needs] as const)))) }; }, [index, depth, kept]);
+  const known = useRef(new Map<number, number>());
   const shownFor = useRef<MapIndex | null>(null);
   const towns = useRef(new Map<number, Town>()), plans = useRef(new Map<number, TownPlan>()), planner = useRef<Planner | null>(null);
   /* Cities whose houses have to be looked at again; where one wants to go as soon as its city is there. */
@@ -120,10 +121,9 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
   /** How the houses of one city stand, as far as one can know it now. */
   const standing = useCallback((n: number): void => {
     const pic = picture.current, p = live.current, c = land.world.cities[n]!, town = towns.current.get(n), { world } = index; if (pic === null) return;
-    if (town === undefined) {
-      let won = 0; if (shareRef.current !== null) won = Math.round(c.houses * shareRef.current * (shareRef.current >= 1 ? 1 : 0.8)); else for (const q of c.quarters) for (const o of q.towers) if (p.look(o.id).level >= 1) won += 1;
-      pic.rough(n, c.houses, won); return;
-    }
+    let won = 0; if (shareRef.current !== null) won = c.houses * shareRef.current; else for (const q of c.quarters) for (const o of q.towers) if (p.look(o.id).level >= 1) won += 1;
+    known.current.set(n, won / c.houses); pic.know(n, won / c.houses);
+    if (town === undefined) return;
     const s = shareRef.current, { plan } = town;
     town.states = s !== null ? pretend(town.ids.map((id) => ({ id, needs: land.needs.get(id) ?? [], groups: world.towers.get(id)!.groups.length, far: plan.plots[plan.at.get(id)!]!.far, of: world.towers.get(id)!.region })), s)
       : new Map(town.ids.map((id) => { const there = p.part === null || p.part.there(id); return [id, stateOf(p.look(id), there && p.free(id) !== null, world.towers.get(id)!.groups.map((g) => p.group(g)))]; }));
@@ -148,17 +148,38 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     /* Which cities are near: their houses are looked at first, and they are planned first. */
     const near = world.cities.map((o) => ({ n: o.n, off: Math.hypot(o.x - e.ex, o.y - e.ey, e.ez) - o.r, big: bigOf(e, o.x, o.y, o.r) })).sort((a, b) => a.off - b.off);
     for (const { n } of near) { if (!stale.current.has(n)) continue; stale.current.delete(n); standing(n); if (performance.now() - begun > 5) break; }
-    planner.current?.ask(near.filter((o) => o.big > 40 && !plans.current.has(o.n)).map((o) => o.n));
-    const alive = motionLevel() === 'full', shown = c.dist < WALKS_TO ? walks.current.list : [], clock = alive ? Date.now() / 1000 % 86400 : 0;
+    planner.current?.ask(near.filter((o) => o.big > 22 && !plans.current.has(o.n)).map((o) => o.n));
+    const alive = motionLevel() === 'full', shown = c.dist < WALKS_TO && e.rise > 0.9 ? walks.current.list : [], clock = alive ? Date.now() / 1000 % 86400 : 0;
     const more = pic.draw(e, alive ? clock % 1000 : 0, shown.map((w) => standAt(w, clock)).map((s) => (alive ? s : { ...s, gone: -1 })), now);
 
     const ctx = at.getContext('2d'); if (ctx === null) return;
     ctx.setTransform(at.width / view.w, 0, 0, at.height / view.h, 0, 0); ctx.clearRect(0, 0, view.w, view.h); ctx.textBaseline = 'middle';
     const spot = (id: TowerId, high: number): { x: number; y: number; far: number } | null => { const q = plotOf(id); if (q !== null) return project(e, q.p.x, q.p.y, heightOf(q.p.x, q.p.y) + high); const o = world.cities[cityOf(id)]; return o === undefined ? null : project(e, o.x, o.y, heightOf(o.x, o.y) + 20); };
     const taken: { x: number; y: number; w: number; h: number }[] = [{ x: view.w - p.inset.right - 60, y: 0, w: 60, h: 232 }, { x: 0, y: 0, w: Math.min(430, view.w), h: 56 }];
-    const room = (x: number, y: number, w: number, h: number): boolean => { const b = { x: x - w / 2, y: y - h / 2, w, h }; if (b.x < 4 || b.y < 4 || b.x + w > view.w - 4 || b.y + h > view.h - 4 || taken.some((o) => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h)) return false; taken.push(b); return true; };
+    /* Signs of cities: a name of a land may lie over them. */
+    const signs: { x: number; y: number; w: number; h: number }[] = [];
+    const room = (x: number, y: number, w: number, h: number, over = false): boolean => { const b = { x: x - w / 2, y: y - h / 2, w, h }; if (b.x < 4 || b.y < 4 || b.x + w > view.w - 4 || b.y + h > view.h - 4 || (over ? taken : signs.length === 0 ? taken : [...taken, ...signs]).some((o) => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h)) return false; taken.push(b); return true; };
     const wide = (text: string, font: Font): number => { const k = `${font}|${text}`; let w = measured.current.get(k); if (w === undefined) { ctx.font = fontOf(font); w = ctx.measureText(text).width; if (measured.current.size > 4000) measured.current.clear(); measured.current.set(k, w); } return w; };
     labels.current = [];
+
+    /* On the flat map: the roads as lines, and a city too small for its plan as a sign that fills with what is known there. */
+    if (e.rise < 1) {
+      const s = e.k / c.dist, step = Math.max(1, Math.round(0.28 / s)), ink = props.light === 'dark' ? '#c9c6c0' : '#7c6a58', line = (w: number, colour: string): void => {
+        ctx.strokeStyle = colour; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        for (const r of land.country.ways) { ctx.lineWidth = w * (r.needs > 8 ? 1.5 : r.needs > 2 ? 1.15 : 0.85); ctx.beginPath(); r.line.forEach(([x, y], i) => { if (i % step !== 0 && i !== r.line.length - 1) return; const o = project(e, x, y, 0); if (o === null) return; if (i === 0) ctx.moveTo(o.x, o.y); else ctx.lineTo(o.x, o.y); }); if (s < PLAN[0]) for (const [n, k] of [[r.a, 0], [r.b, r.line.length - 1]] as const) { const c0 = world.cities[n]!, a = project(e, r.line[k]![0], r.line[k]![1], 0), b = project(e, c0.x, c0.y, 0); if (a !== null && b !== null) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } ctx.stroke(); }
+      };
+      /* Each land and each sign has the strength its size gives it; the town that rises needs neither. */
+      const roads = (1 - e.rise) * Math.min(1, 0.35 + s * 4); ctx.globalAlpha = roads * 0.8; line(3.4, props.light === 'dark' ? '#2c2e34' : '#fffaf0'); ctx.globalAlpha = roads * 0.75; line(1.5, ink); ctx.globalAlpha = 1;
+      for (const o of world.cities) {
+        const fade = plans.current.has(o.n) ? 1 - Math.min(1, Math.max(0, (s - PLAN[0]) / (PLAN[1] - PLAN[0]))) : 1; if (fade <= 0) continue;
+        const q = project(e, o.x, o.y, 0); if (q === null || q.x < -20 || q.y < -20 || q.x > view.w + 20 || q.y > view.h + 20) continue;
+        const r = Math.min(9, 2.6 + Math.sqrt(o.houses) * 0.3) * (s < 0.03 ? 0.8 : 1), part = known.current.get(o.n) ?? 0; ctx.globalAlpha = fade;
+        ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 6.2832); ctx.fillStyle = colours.halo; ctx.fill();
+        if (part > 0) { ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.arc(q.x, q.y, r, -1.5708, -1.5708 + 6.2832 * Math.min(1, Math.max(0.06, part))); ctx.closePath(); ctx.fillStyle = '#e0a021'; ctx.fill(); }
+        ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 6.2832); ctx.strokeStyle = colours.ink; ctx.lineWidth = 1.6; ctx.stroke(); if (o.rank > 0) { ctx.beginPath(); ctx.arc(q.x, q.y, r + 3, 0, 6.2832); ctx.lineWidth = o.rank > 1 ? 2 : 1; ctx.stroke(); }
+        ctx.globalAlpha = 1; signs.push({ x: q.x - r - 3, y: q.y - r - 3, w: r * 2 + 6, h: r * 2 + 6 });
+      }
+    }
 
     /* The needs of the one chosen house: lights that lead to it. */
     const chosen = p.selected?.kind === 'tower' && plotOf(p.selected.id) !== null ? p.selected.id : null;
@@ -188,8 +209,8 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
       if (o.says < 0.3) continue;
       const look = p.region(o.id), grey = p.part?.empty(o.id) === true, font: Font = o.rank === 'land' ? 'continent' : 'region', high = o.rank === 'quarter' ? 26 : 34, name = shorten(p.words(index.world.regions.get(o.id)?.title), phone ? 170 : 260, (s) => wide(s, font)), w = wide(name, font) + 20;
       const care = grey || o.rank === 'quarter' || share !== null ? null : careOf(look); let done = false;
-      for (const dy of o.rank === 'land' ? [0, -30, 30] : [0, -24, 24]) {
-        const y = o.y + dy; if (!room(o.x, y + (care === null ? 0 : 10), w, high + (care === null ? 0 : 20))) continue;
+      for (const dy of o.rank === 'land' ? [0, -30, 30] : e.rise < 1 ? [-8, 12, 30, -30] : [0, -24, 24]) {
+        const y = o.y + dy; if (!room(o.x, y + (care === null ? 0 : 10), w, high + (care === null ? 0 : 20), o.rank === 'land')) continue;
         ctx.globalAlpha = Math.min(1, o.says * 1.6); const is = p.selected?.kind === 'region' && p.selected.id === o.id;
         ctx.beginPath(); ctx.roundRect(o.x - w / 2, y - high / 2, w, high, o.rank === 'quarter' ? 13 : 11); ctx.fillStyle = colours.halo; ctx.fill(); if (is) { ctx.strokeStyle = colours.ink; ctx.lineWidth = 2; ctx.stroke(); }
         ctx.textAlign = 'center'; ctx.font = fontOf(font); ctx.fillStyle = colours.ink; ctx.fillText(name, o.x, y - (o.rank === 'quarter' ? 0 : 4));
@@ -277,7 +298,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
   /* What the panel covers is not the middle. */
   const aside = useCallback((c: TownCam): TownCam => { const { inset } = live.current, v = sizeRef.current, per = (c.dist * 0.62) / Math.max(1, v.h), dx = (inset.right / 2) * per, dy = -(inset.bottom / 2) * per * 1.2; return { ...c, x: c.x + Math.cos(c.turn) * dx + Math.sin(c.turn) * dy, y: c.y - Math.sin(c.turn) * dx + Math.cos(c.turn) * dy }; }, []);
   const camFor = useCallback((thing: Thing): TownCam | null => {
-    const c = cam.current, turn = c?.turn ?? 0, lean = c?.lean ?? 0, v = sizeRef.current, narrow = Math.min(1, ((v.w - live.current.inset.right) / Math.max(1, v.h)) * 0.95), round = (x: number, y: number, r: number): TownCam => aside({ x, y, dist: Math.max(300, (r * 2.5) / narrow), turn, lean });
+    const c = cam.current, turn = c?.turn ?? 0, lean = c?.lean ?? 0, v = sizeRef.current, narrow = Math.min(1, ((v.w - live.current.inset.right) / Math.max(1, v.h)) * 0.95), round = (x: number, y: number, r: number): TownCam => aside({ x, y, dist: Math.max(300, roundAt(r, v, narrow)), turn, lean });
     goal.current = null;
     if (thing.kind === 'tower') {
       const n = cityOf(thing.id); if (n < 0) return null;
@@ -293,7 +314,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     const q = plan.quarters.find((o) => o.id === thing.id); if (q !== undefined) return round(q.market.x, q.market.y, q.r * 0.9);
     const spots = ids.map((id) => plan.plots[plan.at.get(id)!]!), x = spots.reduce((a, o) => a + o.x, 0) / spots.length, y = spots.reduce((a, o) => a + o.y, 0) / spots.length; return round(x, y, Math.max(...spots.map((o) => Math.hypot(o.x - x, o.y - y))) + 30);
   }, [land, index, aside, cityOf, plotOf]);
-  const whole = useCallback((): TownCam => /* What lies near the eye fills more of the picture: one looks a little to the south of the middle. */ aside({ x: bounds.x, y: bounds.y - bounds.r * 0.2, dist: Math.min(farthest(bounds, sizeRef.current), ((bounds.r + 20) * 2.75) / Math.min(1, (sizeRef.current.w - live.current.inset.right) / Math.max(1, sizeRef.current.h) * 0.95)), turn: 0, lean: 0 }), [bounds, aside]);
+  const whole = useCallback((): TownCam => { const v = sizeRef.current, dist = Math.min(farthest(bounds, v), roundAt(bounds.r + 20, v, Math.min(1, ((v.w - live.current.inset.right) / Math.max(1, v.h)) * 0.95))); /* Where one looks along the land, what lies near fills more of the picture: a little to the south of the middle. */ return aside({ x: bounds.x, y: bounds.y - bounds.r * 0.2 * riseAt(dist, v), dist, turn: 0, lean: 0 }); }, [bounds, aside]);
 
   useImperativeHandle(ref, () => ({
     go: (thing) => { const to = camFor(thing); if (to !== null) glide(to); },
@@ -309,7 +330,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     take(); const watch = new ResizeObserver(take); watch.observe(at);
     return () => { watch.disconnect(); window.cancelAnimationFrame(wanted.current); wanted.current = 0; window.clearTimeout(resting.current); };
   }, []);
-  const lightRef = useRef<readonly [MapLight, number]>([light, clockHour]); lightRef.current = [light, clockHour];
+  const lightRef = useRef<readonly [MapLight, number, boolean]>([light, clockHour, props.light === 'dark']); lightRef.current = [light, clockHour, props.light === 'dark'];
   const camForRef = useRef(camFor); camForRef.current = camFor;
   const glideRef = useRef(glide); glideRef.current = glide;
   useEffect(() => {
@@ -332,7 +353,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     return () => { planner.current = null; plan.end(); };
   }, [land, index, kept, phone, again, allStale, rested]);
   useEffect(() => { allStale(); draw(); }, [allStale, draw, share, props.revision, props.part]);
-  useEffect(() => { picture.current?.light(light, clockHour); draw(); }, [light, clockHour, draw]);
+  useEffect(() => { picture.current?.light(...lightRef.current); draw(); }, [light, clockHour, props.light, draw]);
   const started = useRef(props.start);
   useEffect(() => {
     const at = over.current; if (at === null || size.w === 0 || size.h === 0) return;

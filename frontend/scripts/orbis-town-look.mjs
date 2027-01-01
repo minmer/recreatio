@@ -180,7 +180,7 @@ try {
     const list = [
       ['world', DESK, MID, '0.7', false, []], ['world-zero', DESK, MID, '0', false, []], ['world-evening', DESK, MID, '0.7', true, []], ['lands', DESK, MID, '0.7', false, ['+', '+', '+']], ['city', DESK, MID, '0.7', false, ['+', '+', '+', '+', '+', '+']],
       ['large', DESK, BIG, '0.3', false, []], ['large-land', DESK, BIG, '0.3', false, ['in:1', '+']], ['large-cities', DESK, BIG, '0.7', false, ['in:0', '+', '+', 'in:0', '-', '-', '-']], ['large-city', DESK, BIG, '0.7', false, ['in:0', '+', '+', 'in:0']],
-      ['one', DESK, '', '0.7', false, []], ['one-asis', DESK, '', '', false, []], ['one-zero', DESK, '', '0', false, []], ['lanes', DESK, '', '0.7', false, Array(5).fill('+')], ['one-evening', DESK, '', '1', true, ['+']], ['chosen', DESK, '', '', false, ['go:Meadow']], ['dark', DESK, 'mode=dark', '0.7', false, ['+']],
+      ['one', DESK, '', '0.7', false, []], ['one-asis', DESK, '', '', false, []], ['one-zero', DESK, '', '0', false, []], ['lanes', DESK, '', '0.7', false, Array(5).fill('+')], ['one-evening', DESK, '', '1', true, ['+']], ['chosen', DESK, '', '', false, ['go:Meadow']], ['dark', DESK, 'mode=dark', '0.7', false, ['+']], ['world-dark', DESK, 'mode=dark&' + MID, '0.7', false, []], ['rising', DESK, '', '0.7', false, ['-', '-', '+']], ['risen', DESK, MID, '0.7', false, ['in:0', '+']],
       ['phone', PHONE, MID, '0.7', false, []], ['phone-one', PHONE, '', '0.7', false, ['+']], ['phone-chosen', PHONE, '', '', false, ['go:Meadow']]
     ];
     for (const [name, size, query, share, late, steps] of list) {

@@ -4,7 +4,18 @@
  * the surfaces of the houses (tiles, bricks, plaster, boards, windows). All patterns fade where a pixel is larger than they are (`sm`: smoothstep that may also fall).
  */
 
+/* From afar all of it is a flat map: heights count only by uRise, and what lies on the ground lies a hair above it, one sheet over the other. */
+const RISE = /* glsl */ `
+uniform float uRise;
+uniform float uLift;
+float laid(float y, float sheet) { return y * uRise + (1.0 - uRise) * uLift * sheet; }
+`;
+
 const LIGHT = /* glsl */ `
+uniform float uRise;
+uniform vec3 uPaper;
+uniform vec3 uInk;
+uniform float uPx;
 uniform vec3 uSun;
 uniform vec3 uSunCol;
 uniform vec3 uSkyCol;
@@ -37,7 +48,10 @@ export const TERRAIN_VS = /* glsl */ `
 attribute vec3 aLand;
 attribute vec4 aTint;
 attribute vec2 aCoarse;
+attribute vec2 aBent;
 uniform vec2 uMorph;
+${RISE}
+varying vec2 vBent;
 varying vec4 vTint;
 varying vec3 vW;
 varying vec3 vN;
@@ -46,8 +60,8 @@ varying float vWood;
 varying float vAo;
 void main() {
   /* Further away it goes over into the next coarser piece, so nothing jumps when that one takes its place; the seam hangs down (aCoarse.y). */
-  vec3 p = position; p.y = mix(p.y, aCoarse.x, clamp((distance(p, cameraPosition) - uMorph.x) / (uMorph.y - uMorph.x), 0.0, 1.0)) - aCoarse.y;
-  vec4 w = vec4(p, 1.0);
+  vec3 p = position; p.y = mix(p.y, aCoarse.x, clamp((distance(p, cameraPosition) - uMorph.x) / (uMorph.y - uMorph.x), 0.0, 1.0)) - aCoarse.y; p.y = laid(p.y, 1.0);
+  vec4 w = vec4(p, 1.0); vBent = aBent;
   vTint = aTint; vW = w.xyz; vN = normal; vShore = aLand.x; vWood = aLand.y; vAo = aLand.z;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
@@ -67,6 +81,12 @@ uniform vec3 uEarth;
 uniform vec3 uPave;
 uniform float uHill;
 uniform float uTintK;
+/* The map: the cities near this piece (place, reach, land they belong to) with the colour of that land and how much is known there. */
+uniform vec4 uCities[REALMS];
+uniform vec4 uRealm[REALMS];
+uniform int uMany;
+uniform float uPlan;
+varying vec2 vBent;
 varying vec3 vW;
 varying vec3 vN;
 varying float vShore;
@@ -83,8 +103,28 @@ vec2 grassAt(vec2 g) {
   return vec2(m.x / 0.5, m.y);
 #endif
 }
+/** The flat map: every land in its colour, the fuller the more is known; its border as a band, the one between two cities as a hair; slopes only hinted at. */
+vec3 atlas(vec2 uv) {
+  float v1 = 1e9, v2 = 1e9, v3 = 1e9, kin = -1.0, reach = 1.0; vec4 own = vec4(uPaper, 0.0); vec2 d1 = vec2(1.0, 0.0), d2 = -d1, d3 = -d1;
+  for (int i = 0; i < uMany; i++) { vec2 d = uCities[i].xy - vBent; float l = length(d), v = l - uCities[i].z; d /= max(l, 1.0); if (v < v1) { v2 = v1; d2 = d1; v1 = v; d1 = d; own = uRealm[i]; kin = uCities[i].w; reach = uCities[i].z; } else if (v < v2) { v2 = v; d2 = d; } }
+  for (int i = 0; i < uMany; i++) if (uCities[i].w != kin) { vec2 d = uCities[i].xy - vBent; float l = length(d), v = l - uCities[i].z; if (v < v3) { v3 = v; d3 = d / max(l, 1.0); } }
+  /* In pixels, by how fast the difference grows: a line is equally thick everywhere. */
+  float near = (v2 - v1) / (max(length(d2 - d1), 0.3) * uPx), land = (v3 - v1) / (max(length(d3 - d1), 0.3) * uPx), coast = vShore / max(fwidth(vShore), 1e-3);
+  vec3 col = mix(uPaper, own.rgb, 0.16 + 0.5 * own.a);
+  vec3 n = normalize(vec3(vN.x, vN.y * 0.7, vN.z));
+  col *= clamp(1.0 + 0.3 * (dot(n, vec3(-0.5, 0.7, 0.5)) - 0.7), 0.9, 1.06);
+  col *= mix(vec3(1.0), vec3(0.95, 0.98, 0.935), sm(0.1, 0.8, vWood));
+  col = mix(col, own.rgb * 0.92, 0.5 * sm(15.0, 1.0, min(land, coast * 1.2)));
+  col = mix(col, uInk, 0.26 * sm(1.1, 0.3, near)); col = mix(col, uInk, 0.55 * sm(1.7, 0.7, land));
+  /* The ground of a town, and its lanes. */
+  col = mix(col, mix(uPaper, own.rgb, 0.1), 0.8 * sm(-0.14, -0.5, v1 / reach));
+  if (uHas > 0.5) { vec4 cv = texture2D(uCover, uv); col = mix(col, mix(uPaper, vec3(1.0), uPaper.r > 0.5 ? 0.7 : 0.34), 0.9 * uPlan * max(sm(0.2, 0.6, cv.r), sm(0.25, 0.7, cv.b))); }
+  return mix(col, uInk, 0.6 * sm(1.6, 0.5, coast));
+}
 void main() {
   vec2 g = vec2(vW.x, -vW.z);
+  if (uRise < 1.0 && vShore < 0.0) discard;
+  if (uRise <= 0.0) { gl_FragColor = vec4(atlas((g - uBox.xy) / uBox.zw), 1.0); return; }
   vec2 q = abs(mod(g, 8192.0) - 4096.0);
   vec2 uv = (g - uBox.xy) / uBox.zw;
   float inBox = uHas;
@@ -144,7 +184,8 @@ void main() {
   col *= clamp(1.0 + uHill * (dot(n, L) - L.y), 0.55, 1.16);
   col *= 1.0 + max(vAo - 1.0, 0.0) * 0.35;
   vec3 c = shade(col, normalize(n + vec3(0.0, 0.7, 0.0)), min(vAo, 1.0) * (1.0 - 0.24 * shadow), 1.0 - 0.96 * shadow);
-  gl_FragColor = vec4(fogged(c, vW), 1.0);
+  c = fogged(c, vW);
+  gl_FragColor = vec4(uRise < 1.0 ? mix(atlas(uv), c, uRise) : c, 1.0);
 }
 `;
 
@@ -159,9 +200,16 @@ ${LIGHT}
 varying float vShore;
 uniform vec3 uWater;
 uniform vec3 uSand;
+uniform vec3 uAtSea;
 uniform float uTime;
 varying vec3 vW;
+/** On the map: still water, lighter along the coast in two steps. */
+vec3 atlas() {
+  float d = -vShore / uPx;
+  return uAtSea * (1.0 + 0.05 * sm(11.0, 7.0, d));
+}
 void main() {
+  if (uRise <= 0.0) { gl_FragColor = vec4(atlas(), 1.0); return; }
   vec2 g = vec2(vW.x, -vW.z);
   float d = max(vShore, -128.0);
   float shelf = sm(-122.0, -6.0, d);
@@ -173,21 +221,23 @@ void main() {
   col = mix(col, uSkyCol * 1.3, pow(1.0 - max(dot(v, n), 0.0), 4.0) * 0.45);
   col += uSunCol * pow(max(dot(reflect(-v, n), uSun), 0.0), 80.0) * 0.22;
   float foam = (1.0 - sm(0.0, 3.5 + fwidth(d), abs(d + 3.0 + 1.5 * vnoise(g / 14.0)))) / (1.0 + fwidth(d) * 0.12);
-  col = mix(col, vec3(1.0), foam * 0.4);
-  gl_FragColor = vec4(fogged(col * (uSkyCol + uSunCol * 0.6), vW), 1.0);
+  col = mix(col, vec3(1.0), foam * 0.4); col = fogged(col * (uSkyCol + uSunCol * 0.6), vW);
+  gl_FragColor = vec4(uRise < 1.0 ? mix(atlas(), col, uRise) : col, 1.0);
 }
 `;
 
 /* A brook: the same water, lighter at its banks. */
 export const BROOK_VS = /* glsl */ `
 attribute vec3 aFlow;
+${RISE}
 varying vec3 vW;
 varying vec3 vFlow;
-void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vFlow = aFlow; gl_Position = projectionMatrix * viewMatrix * w; /* Coarse land far away never covers it. */ gl_Position.z -= 0.0012 * gl_Position.w; }
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); w.y = laid(w.y, 1.6); vW = w.xyz; vFlow = aFlow; gl_Position = projectionMatrix * viewMatrix * w; /* Coarse land far away never covers it. */ gl_Position.z -= 0.0012 * gl_Position.w; }
 `;
 export const BROOK_FS = /* glsl */ `
 ${LIGHT}
 uniform vec3 uWater;
+uniform vec3 uAtSea;
 uniform float uTime;
 varying vec3 vW;
 varying vec3 vFlow;
@@ -196,7 +246,7 @@ void main() {
   vec3 col = mix(uWater * 0.94, uWater * 1.06 + 0.02, streak);
   col = mix(col, vec3(0.9, 0.95, 0.95), sm(0.74, 0.95, streak) * 0.3);
   /* At its mouth it is lost in the sea. */
-  gl_FragColor = vec4(fogged(col * (uSkyCol + uSunCol * 0.6), vW), vFlow.z);
+  gl_FragColor = vec4(mix(uAtSea * vec3(0.78, 0.88, 0.97), fogged(col * (uSkyCol + uSunCol * 0.6), vW), uRise), vFlow.z);
 }
 `;
 
@@ -204,6 +254,7 @@ export const HOUSE_VS = /* glsl */ `
 attribute vec3 aCol;
 attribute vec4 aMat;
 uniform vec2 uSink;
+${RISE}
 varying vec3 vN;
 varying vec3 vW;
 varying vec3 vC;
@@ -211,7 +262,7 @@ varying vec4 vM;
 void main() {
   vec3 p = position;
   p.y -= uSink.x;
-  vec4 w = modelMatrix * vec4(p, 1.0);
+  vec4 w = modelMatrix * vec4(p, 1.0); w.y = laid(w.y, 3.0);
   vW = w.xyz; vN = mat3(modelMatrix) * normal; vC = aCol; vM = aMat;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
@@ -262,7 +313,7 @@ void main() {
     glass = mix(glass, glass * vec3(1.06, 0.9, 0.62), sm(0.75, 0.0, u.y) * step(0.5, g));
     lit = mix(glass, lit * 0.32, cross_ * sm(0.3, 0.08, px));
   }
-  gl_FragColor = vec4(fogged(lit, vW), 1.0);
+  gl_FragColor = vec4(mix(mix(vC, uInk, 0.25), fogged(lit, vW), uRise), 1.0);
 }
 `;
 
@@ -273,6 +324,7 @@ attribute vec4 aTint;
 uniform float uTime;
 uniform float uTree;
 uniform vec3 uTrunk;
+${RISE}
 varying vec3 vN;
 varying vec3 vW;
 varying vec3 vC;
@@ -284,9 +336,9 @@ void main() {
   /* Further away fewer and larger ones stand for all; the pieces of land take turns where the others have gone already. */
   float far = distance(instanceMatrix[3].xyz, cameraPosition) / uTree;
   float t1 = smoothstep(0.72, 0.98, far), t2 = smoothstep(1.44, 1.96, far), t3 = smoothstep(2.9, 3.9, far);
-  p *= (1.0 - (aTint.w > 0.42 ? t1 : aTint.w > 0.13 ? t2 : t3)) * (1.0 + 0.28 * t1) * (1.0 + 0.4 * t2);
+  p *= (1.0 - (aTint.w > 0.42 ? t1 : aTint.w > 0.13 ? t2 : t3)) * (1.0 + 0.28 * t1) * (1.0 + 0.4 * t2) * uRise;
 #endif
-  vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
+  vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0); w.y = laid(w.y, 4.0);
   vW = w.xyz; vN = normalize(mat3(instanceMatrix) * normal);
   vC = aPart < 0.5 ? aTint.rgb * (0.86 + 0.28 * clamp(p.y, 0.0, 1.0)) : aPart < 1.5 ? uTrunk : vec3(0.93, 0.78, 0.62);
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -314,35 +366,38 @@ varying vec2 vU;
 void main() { float r = 1.0 - smoothstep(0.0, 1.0, length(vU)); gl_FragColor = vec4(vec3(1.0, 0.72, 0.36) * r * r * 0.55 * uNight, 1.0); }
 `;
 
-/* A house seen from further off: one body with a roof, as large and as coloured as the real one. Where a house would be a speck, fewer stand for all, larger. */
+/* A house seen from further off: one body with a roof, as large and as coloured as the real one; on the flat map its ground plan, in the colour of how it stands. */
 export const ROOF_VS = /* glsl */ `
 attribute float aPart;
 attribute vec4 iAt;
 attribute vec4 iSize;
 attribute vec4 iWall;
 attribute vec4 iRoof;
-attribute vec2 iRank;
-uniform vec2 uGrow;
+uniform float uPlan;
+${RISE}
+varying vec3 vPlan;
+/* Won; waits to be repeated; forgotten; begun; can be built; not yet. */
+vec3 plan(float s) { return s < 0.5 ? vec3(0.74, 0.37, 0.27) : s < 1.5 ? vec3(0.88, 0.6, 0.4) : s < 2.5 ? vec3(0.56, 0.53, 0.52) : s < 3.5 ? vec3(0.83, 0.71, 0.5) : s < 4.5 ? vec3(0.98, 0.79, 0.3) : vec3(0.79, 0.79, 0.71); }
 varying vec3 vN;
 varying vec3 vW;
 varying vec3 vC;
 varying vec3 vU;
 void main() {
-  float far = distance(iAt.xyz, cameraPosition);
-  float f = clamp(far * uGrow.x / iSize.x, 1.0, iRank.y);
-  float keep = clamp((1.15 / (f * f) - iRank.x) * 7.0 + step(f, 1.02), 0.0, 1.0) * step(0.001, iSize.y) * mix(1.0, smoothstep(uGrow.y, uGrow.y * 1.9, far), iRoof.a);
+  /* Where nobody has built yet there is a plot on the map and nothing in the town. */
+  float keep = step(0.001, iSize.y) * mix(1.0, 1.0 - uRise, step(3.5, iRoof.a)) * mix(uPlan, 1.0, uRise);
   float c = sin(iAt.w), d = cos(iAt.w);
   vec3 p = position;
   float roof = step(0.5, aPart);
   vec3 q = vec3(p.x * iSize.x, p.y < 0.5 ? -4.0 : p.y < 1.5 ? iSize.y : iSize.y + iSize.w, p.z * iSize.z);
   if (roof > 0.5) { q.x *= 1.1; q.z *= 1.08; }
   vU = vec3(aPart < 0.5 ? (abs(normal.x) > 0.5 ? p.z * iSize.z : p.x * iSize.x) : 0.0, q.y, roof);
-  q *= f * keep;
+  q *= keep;
   vec3 o = vec3(q.x * d + q.z * c, q.y, -q.x * c + q.z * d);
   vec3 n = roof > 0.5 && abs(normal.x) > 0.1 ? normalize(vec3(sign(normal.x) * iSize.w, iSize.x * 0.5, 0.0)) : normal;
   vN = vec3(n.x * d + n.z * c, n.y, -n.x * c + n.z * d);
   vC = roof > 0.5 ? iRoof.rgb : iWall.rgb; vU.z += iWall.a * 2.0;
-  vW = iAt.xyz + o;
+  vPlan = plan(iRoof.a) * (roof > 0.5 ? 1.0 + 0.09 * sign(dot(n, vec3(-0.7, 0.0, 0.7))) : 0.9);
+  vW = iAt.xyz + o; vW.y = laid(vW.y, 2.4 + 0.3 * roof);
   gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
 }
 `;
@@ -352,7 +407,9 @@ varying vec3 vN;
 varying vec3 vW;
 varying vec3 vC;
 varying vec3 vU;
+varying vec3 vPlan;
 void main() {
+  vec3 flat_ = vPlan * mix(0.72, 1.0, step(0.5, uPaper.r)); if (uRise <= 0.0) { gl_FragColor = vec4(flat_, 1.0); return; }
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
   float lit = floor(vU.z * 0.5 + 0.01), roof = step(0.5, vU.z - lit * 2.0);
   vec3 c = vC * (0.94 + 0.12 * vnoise(vW.xz / 7.0));
@@ -364,6 +421,6 @@ void main() {
     vec3 glass = lit > 1.5 ? vec3(1.0, 0.86, 0.58) * mix(0.96, 1.18, uNight) : vec3(0.3, 0.31, 0.33) * (uSkyCol + 0.1);
     o = mix(o, glass, pane * 0.85);
   }
-  gl_FragColor = vec4(fogged(o, vW), 1.0);
+  gl_FragColor = vec4(mix(flat_, fogged(o, vW), uRise), 1.0);
 }
 `;

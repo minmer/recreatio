@@ -15,7 +15,7 @@ export const smooth = (a: number, b: number, v: number): number => { const t = c
 const len = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 
 /** What the ground is like at a point. */
-export interface Here { h: number; /** How far inside the coast; negative: out in the water. */ shore: number; /** How deep in a wood, 0 to 1. */ wood: number; /** To the nearest city (negative: on its ground), and which. */ town: number; city: number; road: number }
+export interface Here { h: number; /** How far inside the coast; negative: out in the water. */ shore: number; /** How deep in a wood, 0 to 1. */ wood: number; /** To the nearest city (negative: on its ground), and which. */ town: number; city: number; road: number; /** The point as the borders between the lands see it: they are bent, never straight. */ bx: number; by: number }
 export interface Brook { readonly line: readonly (readonly [x: number, y: number, h: number])[]; readonly half: number }
 export interface Way { readonly line: readonly (readonly [number, number])[]; readonly half: number; readonly needs: number; readonly a: number; readonly b: number }
 export interface Bridge { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number; readonly z: number; readonly long: number; readonly half: number }
@@ -29,7 +29,7 @@ export interface Country {
   readonly brooks: readonly Brook[]; readonly ways: readonly Way[]; readonly bridges: readonly Bridge[];
   readonly ground: TownWorld;
 }
-export const here = (): Here => ({ h: 0, shore: 0, wood: 0, town: 0, city: -1, road: 1e6 });
+export const here = (): Here => ({ h: 0, shore: 0, wood: 0, town: 0, city: -1, road: 1e6, bx: 0, by: 0 });
 
 const SIGHT = 2600, CELL = 160;
 
@@ -98,7 +98,7 @@ export function countryOf(world: TownWorld): Country {
       s = Math.max(s, 62 - Math.max(0, d1) * 0.5);
       /* Small islands further out. */
       if (isles && s < -60) { const o = Math.min((isle(x, y) - 0.5 - 0.5 * smooth(0.45, -0.1, sea(x, y))) * 260, -130 - s * 0.6, (s + 1100) * 0.5); s = Math.max(s, o < 0 ? o * 4 : o); }
-      out.shore = s; out.town = d1; out.city = a < 0 ? -1 : list[a]!.n; out.road = road;
+      out.shore = s; out.town = d1; out.city = a < 0 ? -1 : list[a]!.n; out.road = road; out.bx = bx; out.by = by;
       if (s <= 0) { out.h = Math.max(-26, s * 0.32); out.wood = 0; }
       else {
         /* Mountains where the lands of two parents meet, lower ones between neighbours, and in the wild. */
@@ -189,17 +189,17 @@ export const SIDE = 33, PAD = 3;
 export interface Piece {
   readonly x0: number; readonly y0: number; readonly size: number; readonly step: number;
   /** Per point: height, the height one step coarser, normal, coast, wood, shade, colour and how much of it. */
-  readonly h: Float32Array; readonly coarse: Float32Array; readonly normal: Float32Array; readonly land: Float32Array; readonly tint: Float32Array; readonly town: Float32Array; readonly road: Float32Array;
+  readonly h: Float32Array; readonly coarse: Float32Array; readonly normal: Float32Array; readonly land: Float32Array; readonly tint: Float32Array; readonly town: Float32Array; readonly road: Float32Array; readonly bent: Float32Array;
   readonly wet: boolean; readonly dry: boolean; readonly low: number; readonly high: number;
 }
 export function pieceOf(country: Country, x0: number, y0: number, size: number, colours: readonly (readonly number[])[]): Piece {
   const step = size / (SIDE - 1), N = SIDE + 2 * PAD, ask = country.near(x0 - PAD * step, y0 - PAD * step, x0 + size + PAD * step, y0 + size + PAD * step, step < 100), H = new Float32Array(N * N), p = here();
-  const n = SIDE * SIDE, out = { h: new Float32Array(n), coarse: new Float32Array(n), normal: new Float32Array(n * 3), land: new Float32Array(n * 3), tint: new Float32Array(n * 4), town: new Float32Array(n), road: new Float32Array(n) };
+  const n = SIDE * SIDE, out = { h: new Float32Array(n), coarse: new Float32Array(n), normal: new Float32Array(n * 3), land: new Float32Array(n * 3), tint: new Float32Array(n * 4), town: new Float32Array(n), road: new Float32Array(n), bent: new Float32Array(n * 2) };
   let wet = false, dry = false, low = 1e6, high = -1e6;
   for (let j = 0; j < N; j += 1) for (let i = 0; i < N; i += 1) {
     ask(x0 + (i - PAD) * step, y0 + (j - PAD) * step, p); H[j * N + i] = p.h;
     const a = i - PAD, b = j - PAD; if (a < 0 || b < 0 || a >= SIDE || b >= SIDE) continue;
-    const k = b * SIDE + a; out.h[k] = p.h; out.land[k * 3] = p.shore; out.land[k * 3 + 1] = p.wood; out.town[k] = p.town; out.road[k] = p.road; low = Math.min(low, p.h); high = Math.max(high, p.h);
+    const k = b * SIDE + a; out.h[k] = p.h; out.land[k * 3] = p.shore; out.land[k * 3 + 1] = p.wood; out.town[k] = p.town; out.road[k] = p.road; out.bent[k * 2] = p.bx; out.bent[k * 2 + 1] = p.by; low = Math.min(low, p.h); high = Math.max(high, p.h);
     if (p.shore < 60) wet = true; if (p.shore > -40) dry = true;
     const c = p.city < 0 ? undefined : colours[p.city], f = 1 - smooth(20, 420, p.town); if (c !== undefined) out.tint.set([c[0]!, c[1]!, c[2]!, f], k * 4);
   }

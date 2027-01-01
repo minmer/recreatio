@@ -1,7 +1,8 @@
 /**
  * ORBIS TOWN — THE LAND IN PIECES (three.js): squares of 33 × 33 points, small ones near the eye and ever larger ones further away. Only what is in sight is
  * made, nearest first, a few milliseconds per picture; until the small pieces are there, the large one stays. Towards its outer edge a piece takes on the
- * shape of the next larger one, so nothing jumps. On a piece with lanes or roads lies a painted picture of them.
+ * shape of the next larger one, so nothing jumps. On a piece with lanes or roads lies a painted picture of them. For the flat map a piece knows the cities
+ * near it, so that the border between two lands is a clean line from any distance.
  */
 
 import { Box3, BufferAttribute, BufferGeometry, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh as Body, RGBAFormat, ShaderMaterial, Sphere, Vector3, type Frustum, type IUniform, type Scene } from 'three';
@@ -11,6 +12,8 @@ import { pieceOf, SIDE, stemsOf, wetNear, type Country, type Piece, type Stem, t
 import { TERRAIN_FS, TERRAIN_VS } from './shaders';
 
 const LEAST = 256, SIGHT = 3000, DEEP = -1000;
+/** What the map has to know about a city: the land it belongs to, the colour of that land, and how much is known there (0 to 1). */
+export interface Realm { readonly land: number; readonly colour: readonly number[]; share: number }
 
 export interface Node3 {
   readonly key: string; readonly x0: number; readonly y0: number; readonly size: number; readonly box: Box3;
@@ -20,6 +23,8 @@ export interface Node3 {
   readonly cities: readonly number[]; readonly ways: readonly Way[];
   /** What is painted on it now, and when it was seen last. */
   cover: number; used: number; far: number;
+  /** The cities whose land may reach into it, and when their colours were set last. */
+  realms: readonly number[]; told: number;
 }
 export interface Job { readonly rank: number; readonly run: () => void }
 
@@ -44,23 +49,26 @@ export class Ground3 {
   readonly laid = new Map<number, Laid>(); private readonly turns = new Map<number, number>();
   shown: Node3[] = [];
   made = 0;
+  private realms: readonly Realm[] = []; private news = 1; private readonly many: number;
   constructor(private readonly stage: Scene, private readonly G: Record<string, IUniform>, private readonly sea: ShaderMaterial, private readonly phone: boolean) {
-    this.fine = phone ? 3 : 5; this.most = phone ? 420 : 900; this.points = phone ? 128 : 256;
+    this.fine = phone ? 3 : 5; this.most = phone ? 420 : 900; this.points = phone ? 128 : 256; this.many = phone ? 24 : 32;
   }
 
-  set(country: Country, colours: readonly (readonly number[])[]): void {
-    this.clear(); this.country = country; this.colours = colours; this.water = wetNear(country);
+  set(country: Country, colours: readonly (readonly number[])[], realms: readonly Realm[]): void {
+    this.clear(); this.country = country; this.colours = colours; this.realms = realms; this.water = wetNear(country);
     const g = country.ground, half = Math.max(6000, g.r * 5); let size = LEAST; while (size < half * 2) size *= 2;
     this.root = this.node(Math.round((g.x - size / 2) / LEAST) * LEAST, Math.round((g.y - size / 2) / LEAST) * LEAST, size, null);
     this.make(this.root);
   }
+  /** So much is known in a city. */
+  know(n: number, share: number): void { const r = this.realms[n]; if (r !== undefined && Math.abs(r.share - share) > 0.004) { r.share = share; this.news += 1; } }
   lay(n: number, laid: Laid): void { this.laid.set(n, laid); this.turns.set(n, (this.turns.get(n) ?? 0) + 1); }
 
   private node(x0: number, y0: number, size: number, from: Node3 | null): Node3 {
     const c = this.country!, x1 = x0 + size, y1 = y0 + size, near = (x: number, y: number): number => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
     const cities = (from === null ? c.ground.cities.map((o) => o.n) : from.cities).filter((n) => { const o = c.ground.cities[n]!; return near(o.x, o.y) < o.r + 110; });
     const ways = (from === null ? c.ways : from.ways).filter((w) => w.line.some(([x, y]) => near(x, y) < 40));
-    const made: Node3 = { key: `${size}:${x0}:${y0}`, x0, y0, size, box: new Box3(new Vector3(x0, -20, -y1), new Vector3(x1, 420, -y0)), kids: null, ready: false, land: null, sea: null, mat: null, piece: null, stems: null, cities, ways, cover: -1, used: 0, far: 0 };
+    const made: Node3 = { key: `${size}:${x0}:${y0}`, x0, y0, size, box: new Box3(new Vector3(x0, -20, -y1), new Vector3(x1, 420, -y0)), kids: null, ready: false, land: null, sea: null, mat: null, piece: null, stems: null, cities, ways, cover: -1, used: 0, far: 0, realms: [], told: 0 };
     this.all.set(made.key, made); return made;
   }
 
@@ -81,6 +89,7 @@ export class Ground3 {
     for (const n of this.shown) { if (n.land !== null) n.land.visible = false; if (n.sea !== null) n.sea.visible = false; }
     for (const n of shown) {
       if (n.land !== null) n.land.visible = true; if (n.sea !== null) n.sea.visible = true;
+      if (n.mat !== null && n.told !== this.news) { n.told = this.news; const to = n.mat.uniforms.uRealm!.value as Float32Array; n.realms.forEach((c, i) => { const r = this.realms[c]!; to.set([r.colour[0]!, r.colour[1]!, r.colour[2]!, r.share], i * 4); }); }
       if (n.land === null || (n.ways.length === 0 && n.cities.length === 0)) continue;
       let want = 0; for (const c of n.cities) want += this.turns.get(c) ?? 0; if (want === 0 && n.ways.length === 0) continue;
       if (n.cover !== want) jobs.push({ rank: 2.5 + n.far / n.size + (n.cover < 0 ? 0 : 3), run: () => this.lie(n, want) });
@@ -97,15 +106,17 @@ export class Ground3 {
     const deep = c.ground.cities.every((o) => near(o) > SIGHT), p = deep ? null : pieceOf(c, n.x0, n.y0, n.size, this.colours), count = SIDE * SIDE, step = n.size / (SIDE - 1);
     const ball = (low: number, high: number): Sphere => new Sphere(new Vector3(n.x0 + n.size / 2, (low + high) / 2, -(n.y0 + n.size / 2)), Math.hypot(n.size * 0.7072, (high - low) / 2 + 30));
     if (p !== null && p.dry) {
-      const total = count + 4 * SIDE, pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), land = new Float32Array(total * 3), tint = new Float32Array(total * 4), coarse = new Float32Array(total * 2);
+      const total = count + 4 * SIDE, pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), land = new Float32Array(total * 3), tint = new Float32Array(total * 4), coarse = new Float32Array(total * 2), bent = new Float32Array(total * 2);
       const put = (to: number, k: number, drop: number): void => {
-        pos[to * 3] = n.x0 + (k % SIDE) * step; pos[to * 3 + 1] = p.h[k]!; pos[to * 3 + 2] = -(n.y0 + Math.floor(k / SIDE) * step); coarse[to * 2] = p.coarse[k]!; coarse[to * 2 + 1] = drop;
+        pos[to * 3] = n.x0 + (k % SIDE) * step; pos[to * 3 + 1] = p.h[k]!; pos[to * 3 + 2] = -(n.y0 + Math.floor(k / SIDE) * step); coarse[to * 2] = p.coarse[k]!; coarse[to * 2 + 1] = drop; bent[to * 2] = p.bent[k * 2]!; bent[to * 2 + 1] = p.bent[k * 2 + 1]!;
         for (let i = 0; i < 3; i += 1) { nor[to * 3 + i] = p.normal[k * 3 + i]!; land[to * 3 + i] = p.land[k * 3 + i]!; } for (let i = 0; i < 4; i += 1) tint[to * 4 + i] = p.tint[k * 4 + i]!;
       };
       for (let k = 0; k < count; k += 1) put(k, k, 0);
       EDGES.forEach((f, e) => { for (let i = 0; i < SIDE; i += 1) put(count + e * SIDE + i, f(i), 4 + n.size * 0.03); });
-      const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('aLand', new BufferAttribute(land, 3)); g.setAttribute('aTint', new BufferAttribute(tint, 4)); g.setAttribute('aCoarse', new BufferAttribute(coarse, 2)); g.setIndex(this.index); g.boundingSphere = ball(p.low, p.high);
-      const to = 2 * n.size * this.fine; n.mat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, side: DoubleSide, uniforms: { ...this.G, uMorph: { value: n.size === this.root?.size ? [1e8, 2e8] : [to * 0.74, to] }, uCover: { value: null }, uHas: { value: 0 }, uBox: { value: [n.x0, n.y0, n.size, n.size] } }, ...(this.phone ? { defines: { LEAN: '1' } } : {}) });
+      const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('aLand', new BufferAttribute(land, 3)); g.setAttribute('aTint', new BufferAttribute(tint, 4)); g.setAttribute('aCoarse', new BufferAttribute(coarse, 2)); g.setAttribute('aBent', new BufferAttribute(bent, 2)); g.setIndex(this.index); g.boundingSphere = ball(p.low, p.high);
+      const mx = n.x0 + n.size / 2, my = n.y0 + n.size / 2, by = c.ground.cities.map((o) => ({ n: o.n, d: Math.hypot(o.x - mx, o.y - my) - o.r })).sort((a, b) => a.d - b.d), last = (by[0]?.d ?? 0) + n.size * 1.5 + 500, cities = new Float32Array(this.many * 4);
+      n.realms = by.filter((o) => o.d < last).slice(0, this.many).map((o) => o.n); n.realms.forEach((k, i) => { const o = c.ground.cities[k]!; cities.set([o.x, o.y, o.r, this.realms[k]!.land], i * 4); }); n.told = 0;
+      const to = 2 * n.size * this.fine; n.mat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, side: DoubleSide, uniforms: { ...this.G, uMorph: { value: n.size === this.root?.size ? [1e8, 2e8] : [to * 0.74, to] }, uCover: { value: null }, uHas: { value: 0 }, uBox: { value: [n.x0, n.y0, n.size, n.size] }, uCities: { value: cities }, uRealm: { value: new Float32Array(this.many * 4) }, uMany: { value: n.realms.length } }, defines: { REALMS: String(this.many), ...(this.phone ? { LEAN: '1' } : {}) } });
       n.land = new Body(g, n.mat); n.land.visible = false; n.land.matrixAutoUpdate = false; this.stage.add(n.land); n.box.min.y = p.low - 10; n.box.max.y = p.high + 10;
     }
     if (p === null || p.wet || !p.dry) {
