@@ -2,6 +2,9 @@
 
 - **Publishing.** Never push, deploy or publish unless the owner explicitly asks for it in the current session.
   Never change `deploy.bat` or publish profiles.
+- **No superior over an account.** No leader, administrator, operator or service can restore a key or enter somebody's account alone, and nobody
+  can do it without the person being told. No master copy, no emergency key. Whoever forgets the password gets back in only through at least two
+  helpers they chose themselves, together, after a waiting time in which the person can object.
 - **Nothing private in the repository.** It is public. Test data, examples and comments never come from the owner's private libraries:
   no titles, sentences, file names, figure numbers or markings, also not in documentation, commit messages and pictures. Invent them, or use
   a text in the public domain.
