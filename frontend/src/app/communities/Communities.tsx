@@ -60,12 +60,14 @@ function List({ who, ring }: { who: Who; ring: Ring }) {
   const [made, setMade] = useState<string | null>(null);
   /* B7 — „derselbe Mensch?" je Paar gleicher Namen: nichts gewählt = zwei Menschen. */
   const [same, setSame] = useState<Readonly<Record<string, MergeChoice['link']>>>({});
+  const [areaNames, setAreaNames] = useState<ReadonlyMap<string, string>>(new Map());
 
   useEffect(() => {
     let alive = true;
     void (async () => {
       try {
         const { areas } = await loadAreas();
+        if (alive) setAreaNames(new Map(areas.map((a) => [a.areaId, a.name])));
         const mine = areas.filter((a) => a.myLevel === 'admin' && a.personal !== true);
         const found: Row[] = [];
         const shut: { areaId: string; name: string }[] = [];
@@ -171,7 +173,7 @@ function List({ who, ring }: { who: Who; ring: Ring }) {
         preview={(value) => {
           const read = readCommunity(value);
           if ('error' in read) return read;
-          return { lines: planLines(read.doc, null, new Map()).map((l) => l.text), warnings: read.warnings };
+          return { lines: planLines(read.doc, null, areaNames).map((l) => l.text), warnings: read.warnings };
         }}
         importLabel={t('communities.list.create')}
         onImport={async (value, stage) => {

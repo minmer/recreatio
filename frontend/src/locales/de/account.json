@@ -260,6 +260,10 @@
     "sources": {
       "title": "Quellen: Fassungen, Rechte, Stellen",
       "says": "Eine Seite für jeden Text: seine Fassungen, wo er steht, wer ihn sehen darf und wie man ihn in einem anderen Exemplar findet."
+    },
+    "orbis-3d": {
+      "title": "Orbis: die Welt in 3D",
+      "says": "In einer Welt von Orbis von den Kontinenten bis zu einem Turm gehen. Die flache Karte bleibt im Menü der Karte wählbar."
     }
   }
 }

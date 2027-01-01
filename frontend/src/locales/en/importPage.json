@@ -179,6 +179,8 @@
     "form-entries": "Open the form; its list import opens with the document in it."
   },
   "orbis": {
+    "newName": "Name of the new world",
+    "needsName": "The new world needs a name before it can be saved.",
     "askGone": {
       "one": "Save this import? It deletes {count} tower or region.",
       "other": "Save this import? It deletes {count} towers or regions."

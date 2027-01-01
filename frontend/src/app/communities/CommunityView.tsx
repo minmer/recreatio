@@ -160,8 +160,8 @@ export function CommunityView({ who, ring, areaId, tab, unitKey }: { who: Who; r
       {tab === 'historia' && <History ring={ring} areaId={areaId} stand={stand} onRestore={(doc) => { setDraft(doc); go('struktura'); }} />}
 
       {planning !== null && (
-        <RunDialog who={who} rootAreaId={areaId} doc={draft} renew={planning.renew}
-          lines={planning.renew ? [{ kind: 'person', text: t('communities.view.renewLine', { name: draft.persons.find((p) => p.key === planning.renew![0])?.name ?? '' }) }, ...planLines(draft, stored, names)] : planLines(draft, stored, names)}
+        <RunDialog who={who} rootAreaId={areaId} doc={draft} renew={planning.renew} byHand
+          lines={planning.renew ? [{ kind: 'person', text: t('communities.view.renewLine', { name: draft.persons.find((p) => p.key === planning.renew![0])?.name ?? '' }) }, ...planLines(draft, stored, names, true)] : planLines(draft, stored, names, true)}
           onClose={() => setPlanning(null)} onDone={() => void reload()} />
       )}
     </div>

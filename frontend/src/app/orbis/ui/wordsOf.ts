@@ -2,6 +2,13 @@
 
 import type { Words } from '../content/content';
 
+export function renamedWords(words: Words, language: string, fallback: string, name: string): Words {
+  if (typeof words === 'string') return name;
+  /* The language that is shown (`wordsOf`) gets the new name; the others stay. */
+  const shown = [language, fallback, ...Object.keys(words)].find((k) => typeof words[k] === 'string' && words[k] !== '') ?? language;
+  return { ...words, [shown]: name };
+}
+
 export function wordsOf(words: Words | undefined, language: string, fallback: string): string {
   if (words === undefined) return '';
   if (typeof words === 'string') return words;

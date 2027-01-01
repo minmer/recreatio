@@ -164,5 +164,14 @@
     "prompt": "You write content for an Orbis world. Answer only with JSON documents in the formats described below, in the language of the world. Never write computed values. Ask only about what a learner needs; make connecting questions that ask for why, consequence, order or comparison, with answers of equal length and one misconception per wrong answer.",
     "now": "This is the world as it is now:"
   },
-  "otherDocuments": "← Other documents"
+  "otherDocuments": "← Other documents",
+  "name": {
+    "title": "Name",
+    "field": "Name of the world",
+    "hint": "The short name stays, and nothing breaks.",
+    "save": "Rename",
+    "done": "The world has its new name.",
+    "listsNot": "The world has its new name. The lists still show the old one; choose “Rename” once more.",
+    "empty": "The world needs a name."
+  }
 }

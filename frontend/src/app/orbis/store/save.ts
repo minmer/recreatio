@@ -17,7 +17,7 @@ import { Unreachable, WorkspaceError } from '../../core/session';
 import { loadFiles } from '../../cogita/files';
 import { putEntries, sealEntry, type PutEntryRow } from '../../library/library';
 import { NEW_FILE as NEW, newFile, type Change } from '../content/change';
-import { CHUNK_KIND, IMPORT_KIND, UNDO_KEPT, WORLD_KIND, type FileRef, type WorldEntry } from '../content/content';
+import { CHUNK_KIND, IMPORT_KIND, UNDO_KEPT, WORLD_KIND, type FileRef, type Words, type WorldEntry } from '../content/content';
 import type { Fault } from './faults';
 import { faultText, several } from './faults';
 import { AT_ONCE, hashOf, readFile, readJson, removeFiles, understand, writeFile } from './files';
@@ -226,6 +226,17 @@ export async function commit(layer: Layer, change: Change, say?: SayStep): Promi
 }
 
 /**
+ * THE OWNER RENAMES THE WORLD BY HAND — the only way a world that has a name gets another one. It is no import: the state stays, nothing is
+ * noted under the imports, so taking the last import back still takes back that import, and the name stays.
+ */
+export async function renameWorld(layer: Layer, title: Words): Promise<Saved> {
+  const refused = refusal(layer, false);
+  if (refused !== null) return refused;
+  const data = { ...layer.raw.get(layer.world.id)!.data, title, stamp: newId() };
+  return store(layer, { write: [{ id: layer.world.id, kind: WORLD_KIND, version: layer.world.version, data }], remove: [], files: new Map(), keep: [] });
+}
+
+/**
  * TAKE THE LAST SAVE BACK: the entries stand as before it. Refused when something newer lies on it, here or (by the version check) from another
  * device. `state` counts on and numbers given out meanwhile are not given again. Afterwards the save before it can be taken back too.
  */
@@ -241,7 +252,9 @@ export async function takeBack(layer: Layer): Promise<Saved> {
     if ('fault' in got) return got.fault.code === 'offline' ? no('offline') : no('refused', faultText(got.fault));
     before = got.value;
   }
-  const world = nextWorld(layer, before.find((b) => b.kind === WORLD_KIND && b.data !== null)?.data as object | undefined);
+  /* The name stays as it is now: taking an import back is never a renaming. */
+  const was = before.find((b) => b.kind === WORLD_KIND && b.data !== null)?.data as object | undefined;
+  const world = nextWorld(layer, was === undefined ? undefined : { ...was, title: layer.world.data.title });
   /* One that was removed has a version of its own at the service: the one it had, and one more for the removal. */
   const rows = before.filter((b) => b.kind !== WORLD_KIND && isObject(b.data))
     .map((b): Row => ({ id: b.id, kind: b.kind, version: layer.raw.get(b.id)?.version ?? (b.version === undefined ? 0 : b.version + 1), data: b.data as Record<string, unknown> }));

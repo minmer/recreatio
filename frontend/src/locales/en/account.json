@@ -260,6 +260,10 @@
     "sources": {
       "title": "Sources: versions, rights, places",
       "says": "One page for every text: its versions, where it stands, who may see it, and how to find it in another copy."
+    },
+    "orbis-3d": {
+      "title": "Orbis: the world in 3D",
+      "says": "Move through a world of Orbis from the continents down to one tower. The flat map stays as a choice in the menu of the map."
     }
   }
 }

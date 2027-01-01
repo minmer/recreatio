@@ -7,6 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 
 import { keepLight, keptLight, type MapLight } from '../../../cogita/worldmap/wmDaylight';
 import { useT } from '../../../core/i18n';
+import { useTrial } from '../../../core/trials';
 import { Icon } from '../../../ui/icons';
 import { MenuButton } from '../../../ui/Menu';
 import { PageHeader } from '../../../ui/PageHeader';
@@ -20,6 +21,7 @@ import { wordsOf } from '../wordsOf';
 import type { Cam, Inset } from './camera';
 import { shortCount } from './frame';
 import { MapCanvas, type MapHandle, type Thing } from './MapCanvas';
+import { MapSearch } from './MapSearch';
 import { mapIndex, type MapIndex } from './model';
 import { levelWord, RegionPanel, RepeatButton, Sign, TowerPanel } from './Panel';
 
@@ -62,6 +64,12 @@ export interface MapScreenProps {
   readonly again?: () => void;
 }
 
+/* 3D is loaded only where it is shown. */
+const Map3 = lazy(() => import('../map3/Map3').then((m) => ({ default: m.Map3 })));
+/* On this device: which of the two maps. */
+const FLAT = 'recreatio.orbis.flat';
+const flatKept = (): boolean => { try { return localStorage.getItem(FLAT) === '1'; } catch { return false; } };
+
 const Intervals = lazy(() => import('./Intervals'));
 const Carry = lazy(() => import('./Carry'));
 const CarryLine = lazy(() => import('./Carry').then((m) => ({ default: m.CarryLine })));
@@ -90,6 +98,14 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
   const screen = useRef<HTMLDivElement | null>(null);
   const cam = useRef<Cam | null>(start.cam ?? null);
   const narrow = useNarrow();
+  const trial = useTrial('orbis-3d');
+  const [flat, setFlat] = useState(flatKept);
+  /* This device gives no 3D: the flat map by itself. */
+  const [lost, setLost] = useState(false);
+  const three = trial && !flat && !lost;
+  const onLost = useCallback(() => setLost(true), []);
+  const choose3 = (value: boolean) => { setFlat(!value); try { localStorage.setItem(FLAT, value ? '0' : '1'); } catch { /* For now only. */ } };
+  const groupTitles = useCallback(async (id: TowerId) => (await session.page(id)).groups.map((g) => words(g.title)), [session, words]);
 
   /* A link followed while the map is open. */
   const linkedKey = linked === null ? '' : `${linked.kind}:${linked.id}`;
@@ -177,6 +193,37 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
   const close = () => { select(null); map.current?.focus(); };
   const panel = { session, index, words, select, close, open, go: (thing: Thing) => map.current?.go(thing), part };
 
+  const both = {
+    index, revision: session.revision, look: (id: TowerId) => session.look(id), free: (id: TowerId) => session.free(id), region: (id: string) => session.region(id),
+    part, words, short, beginWords: t('orbisMap.canvas.begin'), light, label: t('orbisMap.canvas.label', { world: title }), selected,
+    needs: links.needs, others: links.others, above: links.above, inset, onSelect: select, onRest: rest, spoken, listName: t('orbisMap.canvas.sight')
+  };
+  const find = (thing: Thing) => { select(thing); map.current?.go(thing); };
+  /* Both maps start where the other one was left. */
+  const here: Kept = cam.current !== null ? { cam: cam.current } : start;
+  const tools = (
+    <>
+      <div className="orb-tools">
+        <button type="button" className="orb-tool" aria-label={t('orbisMap.canvas.nearer')} title={t('orbisMap.canvas.nearer')} onClick={() => map.current?.zoom(1.6)}><Icon name="plus" /></button>
+        <button type="button" className="orb-tool" aria-label={t('orbisMap.canvas.further')} title={t('orbisMap.canvas.further')} onClick={() => map.current?.zoom(1 / 1.6)}><Icon name="minus" /></button>
+        <button type="button" className="orb-tool" aria-label={t('orbisMap.canvas.whole')} title={t('orbisMap.canvas.whole')} onClick={() => map.current?.whole()}><Icon name="fit" /></button>
+        <MapSearch index={index} words={words} part={part} onGo={find} />
+      </div>
+      {legend && (
+        <div className="orb-legend">
+          <ul>
+            <li><span className="orb-begin" aria-hidden="true" />{t('orbisMap.canvas.begin')}</li>
+            <li><Sign kind="due" />{t('orbisMap.legend.due')}</li>
+            <li><Sign kind="warn" />{t('orbisMap.legend.warn')}</li>
+            <li><Sign kind="fallen" />{t('orbisMap.legend.fallen')}</li>
+            <li>{t('orbisMap.legend.steps')}</li>
+            {part !== null && <Suspense fallback={null}><ChoiceLegend light={light} /></Suspense>}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="orb-screen" ref={screen}>
       <PageHeader
@@ -194,6 +241,8 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
                 { label: t('orbisSpacing.menu'), onSelect: () => setIntervals(true) },
                 session.brought != null && (['offer', 'newer', 'taken'].includes(session.brought.state) || session.brought.notMine > 0) && { label: t('orbisCarry.menu'), onSelect: () => setCarry(true) },
                 { label: t('orbisMap.head.legend'), checked: legend, onSelect: () => setLegend((on) => !on) },
+                trial && { label: t('orbisMap.three.space'), above: t('orbisMap.three.map'), checked: three, disabled: lost, onSelect: () => choose3(true) },
+                trial && { label: t('orbisMap.three.flat'), checked: !three, onSelect: () => choose3(false) },
                 { label: t('orbisMap.head.lightDay'), above: t('orbisMap.head.light'), checked: light === 'day', onSelect: () => choose('day') },
                 { label: t('orbisMap.head.lightLight'), checked: light === 'light', onSelect: () => choose('light') },
                 { label: t('orbisMap.head.lightDark'), checked: light === 'dark', onSelect: () => choose('dark') }
@@ -222,30 +271,10 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
         </div>
       ) : (
         <div className="orb-stage">
-          <MapCanvas
-            ref={map} index={index} revision={session.revision} look={(id) => session.look(id)} free={(id) => session.free(id)} region={(id) => session.region(id)}
-            part={part} words={words} short={short} beginWords={t('orbisMap.canvas.begin')} light={light} label={t('orbisMap.canvas.label', { world: title })} selected={selected}
-            needs={links.needs} others={links.others} above={links.above} inset={inset} start={start}
-            onSelect={select} onRest={rest} spoken={spoken} listName={t('orbisMap.canvas.sight')}
-          >
-            <div className="orb-tools">
-              <button type="button" className="orb-tool" aria-label={t('orbisMap.canvas.nearer')} title={t('orbisMap.canvas.nearer')} onClick={() => map.current?.zoom(1.6)}><Icon name="plus" /></button>
-              <button type="button" className="orb-tool" aria-label={t('orbisMap.canvas.further')} title={t('orbisMap.canvas.further')} onClick={() => map.current?.zoom(1 / 1.6)}><Icon name="minus" /></button>
-              <button type="button" className="orb-tool" aria-label={t('orbisMap.canvas.whole')} title={t('orbisMap.canvas.whole')} onClick={() => map.current?.whole()}><Icon name="fit" /></button>
-            </div>
-            {legend && (
-              <div className="orb-legend">
-                <ul>
-                  <li><span className="orb-begin" aria-hidden="true" />{t('orbisMap.canvas.begin')}</li>
-                  <li><Sign kind="due" />{t('orbisMap.legend.due')}</li>
-                  <li><Sign kind="warn" />{t('orbisMap.legend.warn')}</li>
-                  <li><Sign kind="fallen" />{t('orbisMap.legend.fallen')}</li>
-                  <li>{t('orbisMap.legend.steps')}</li>
-                  {part !== null && <Suspense fallback={null}><ChoiceLegend light={light} /></Suspense>}
-                </ul>
-              </div>
-            )}
-          </MapCanvas>
+          {three
+            ? <Suspense fallback={<p className="wk-note orb-wait" role="status">{t('orbisMap.three.wait')}</p>}><Map3 ref={map} {...both} start={here} group={(id) => session.group(id)} groupTitles={groupTitles} onLost={onLost}>{tools}</Map3></Suspense>
+            : <MapCanvas ref={map} {...both} start={here}>{tools}</MapCanvas>}
+          {lost && trial && !flat && <p className="wk-note orb-lost" role="status">{t('orbisMap.three.lost')}</p>}
           {selected?.kind === 'region' && <RegionPanel key={selected.id} id={selected.id} {...panel} />}
           {selected?.kind === 'tower' && <TowerPanel key={selected.id} id={selected.id} {...panel} />}
         </div>

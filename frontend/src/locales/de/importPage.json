@@ -179,6 +179,8 @@
     "form-entries": "Öffne das Formular; der Import der Liste öffnet sich mit dem Dokument."
   },
   "orbis": {
+    "newName": "Name der neuen Welt",
+    "needsName": "Die neue Welt braucht einen Namen, bevor sie gespeichert werden kann.",
     "askGone": {
       "one": "Diesen Import speichern? Er löscht {count} Turm oder Region.",
       "other": "Diesen Import speichern? Er löscht {count} Türme oder Regionen."

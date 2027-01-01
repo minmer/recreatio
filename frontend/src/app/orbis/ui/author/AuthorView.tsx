@@ -43,6 +43,7 @@ import { wordsOf } from '../wordsOf';
 import { addedTo, attention, baseChanged, lyingOn, problemAt, problemTower, regionName, search, towerName } from './authorModel';
 import { fileNameOf, TakeDocument } from './exporting';
 import OlderState from '../OlderState';
+import { NameSetting } from './NameSetting';
 import { Shelves } from './Shelves';
 import { Suggested } from './Suggested';
 import { TowerRead } from './TowerRead';
@@ -131,7 +132,7 @@ export default function AuthorView({ session, stack: given, trail, go, onImporte
   else if (first === 'ai') body = <Ai stack={stack} />;
   else if (first === 'base') body = <Base stack={stack} world={world} writes={writes} go={go} reload={reload} me={me} />;
   else if (first === 'import') body = writes ? <OrbisDrop id={id} onImported={onImported} onChanged={reload} toMap={toMap} go={go} /> : <p className="wk-note">{t('orbisAuthor.readOnly')}</p>;
-  else body = <Overview stack={stack} world={world} writes={writes} go={go} toMap={toMap} shelves={me === undefined ? null : <><Shelves stack={stack} me={me} writes={writes} reload={reload} /><Suggested stack={stack} me={me} writes={writes} reload={reload} /></>} />;
+  else body = <Overview stack={stack} world={world} writes={writes} go={go} toMap={toMap} shelves={me === undefined ? null : <>{writes && me !== null && <NameSetting stack={stack} me={me} reload={reload} />}<Shelves stack={stack} me={me} writes={writes} reload={reload} /><Suggested stack={stack} me={me} writes={writes} reload={reload} /></>} />;
 
   const title = world === null ? t('orbisAuthor.title') : wordsOf(world.title, t.lang, world.language) || t('orbisAuthor.title');
   return (

@@ -70,6 +70,7 @@ Look at the question `puck`. It asks both groups of the tower directly. It cover
 - **Lists without names are one value** and are replaced as a whole: `needs`, `groups` of a question, `covers`, `mistakes`, `rests`.
 - **Only `remove` deletes.** `was` renames; answers of learners stay with the thing.
 - **`collection` and `state`** come from the export. Leave them as they are: the import then notices the wrong world and says what others changed meanwhile.
+- **The world's `title`** is only a suggestion for something new; a world that exists keeps its name, whatever the document says.
 - **Shelves:** a shelf gets its Lexicon or library in the app. Leave the id of the export as it is, or write the placeholder of the example: a collection chosen already stays.
 - **The same document twice** changes nothing the second time.
 - Check every document before handing it over (`check_import`), and fix every error. Read the warnings too: they say where a question is weak.

@@ -8,7 +8,8 @@ import type { RegionId, TowerId } from '../../core/types';
 import type { PartView } from '../../run/chosen';
 import type { RegionLook, TowerLook } from '../../run/session';
 import type { Words } from '../../content/content';
-import { toScreen, toWorld, viewBox, type Cam, type Size } from './camera';
+import { groundOf } from './ground';
+import { toScreen, toWorld, viewBox, type Box, type Cam, type Size } from './camera';
 import { coastOf, offCoast, regionBox, towersIn, type MapIndex, type MapRegion } from './model';
 
 /** The most towers of one picture. */
@@ -43,6 +44,8 @@ export interface RegionLabel {
   readonly x: number;
   readonly y: number;
   readonly title: string;
+  /** The title on more than one line (`title` is the same words joined). */
+  readonly lines?: readonly string[];
   readonly question: readonly string[];
   /** `null`: nothing to say about care here. */
   readonly care: Care | null;
@@ -138,6 +141,48 @@ export function shorten(text: string, width: number, measure: (t: string) => num
   let cut = text.replace(/…$/, '');
   while (cut.length > 1 && measure(`${cut}…`) > width) cut = cut.slice(0, -1);
   return `${cut.trimEnd()}…`;
+}
+
+/** A name cut short keeps at least so many characters. */
+const LEAST_NAME = 8;
+const readable = (lines: readonly string[], title: string): boolean => {
+  const kept = lines.join(' ').replace(/…/g, '').trim();
+  return kept.length >= Math.min(LEAST_NAME, title.length);
+};
+
+/** The title on `n` lines with every word whole, as narrow as that goes; `null`: not within `most` pixels. */
+function wrapWhole(title: string, n: number, most: number, measure: (t: string) => number): string[] | null {
+  const words = title.split(/\s+/).filter((w) => w !== '');
+  if (words.length < n) return null;
+  const all = words.join(' ');
+  for (let width = Math.max(...words.map(measure), measure(all) / n); width <= most; width *= 1.12) {
+    const lines = wrap(all, width, n, measure);
+    if (lines.join(' ') === all) return lines.length === n ? lines : null;
+  }
+  return null;
+}
+
+/** Every sample point of the box (a grid fine enough for the notches between circles) on the land of this region, as far as its coast surely reaches (`margin` off it). */
+export function onOwnLand(region: MapRegion, box: Box, s: number, margin: number): boolean {
+  const inner = region.land.map((c) => { const { pad, wave } = coastOf(region, c.r, s); return { x: c.x, y: c.y, r: Math.max(0, c.r + pad - wave - margin) }; });
+  /* A pin hole between the circles of a land is no coast. */
+  const { holes, half } = groundOf(region);
+  const nx = Math.max(4, Math.ceil(((box.x1 - box.x0) * s) / 12)); const ny = Math.max(2, Math.ceil(((box.y1 - box.y0) * s) / 8));
+  for (let i = 0; i <= nx; i += 1) for (let k = 0; k <= ny; k += 1) {
+    const x = box.x0 + ((box.x1 - box.x0) * i) / nx; const y = box.y0 + ((box.y1 - box.y0) * k) / ny;
+    if (!inner.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 <= c.r * c.r) && !holes.some(([hx, hy]) => Math.abs(hx - x) <= half && Math.abs(hy - y) <= half)) return false;
+  }
+  return true;
+}
+
+/** The box touches no land at all, not even its coast. */
+export function onWater(regions: readonly MapRegion[], box: Box, s: number, margin: number): boolean {
+  const off = (x: number, y: number): number => Math.hypot(Math.max(box.x0 - x, 0, x - box.x1), Math.max(box.y0 - y, 0, y - box.y1));
+  return regions.every((region) => {
+    const most = coastOf(region, 1e9, s);
+    if (off(region.x, region.y) > region.r + most.pad + most.wave + margin) return true;
+    return region.land.every((c) => { const { pad, wave } = coastOf(region, c.r, s); return off(c.x, c.y) >= c.r + pad + wave + margin; });
+  });
 }
 
 export const careOf = (look: RegionLook): Care | null => (look.due + look.warn + look.fallen > 0 ? { due: look.due, warn: look.warn, fallen: look.fallen } : null);
@@ -328,70 +373,131 @@ export function frameOf(index: MapIndex, cam: Cam, size: Size, deps: FrameDeps):
     const m = (f: Font) => (t: string): number => deps.measure(t, f);
     let placed = false;
     const title = deps.words(of.title);
+    /* Where towers are shown (or inside an opened region) the name looks for a place off the coasts; from afar it lies wholly on its own land. */
+    const inside = quiet || tier !== 'land';
     if (title !== '' && labels.length < MOST_REGION_LABELS && big >= (quiet ? 60 : 24)) {
       const width = Math.min(240, Math.max(110, big * (quiet || tier !== 'land' ? 1.45 : 2.1)), size.w - 24);
       const text = shorten(title, Math.max(width, Math.min(160, deps.measure(title, font))), m(font));
       const count = !quiet && !grey && care === null && look.towers > 0 ? `${short(look.won)} / ${short(look.towers)}` : null;
       const wanted = !quiet && !grey && big >= 58 ? wrap(deps.words(of.question), width, 2, m('question')) : [];
-      /* The whole block, then without the question, then the name alone. */
-      for (const [question, extra] of [[wanted, true], [[] as string[], true], [[] as string[], false]] as const) {
-        if (question.length === 0 && wanted.length === 0 && extra === false && care === null && count === null) continue;
+      const within = (v: number, w: number): number => Math.min(size.w - w / 2 - 6, Math.max(w / 2 + 6, v));
+      const blockOf = (lines: readonly string[], question: readonly string[], extra: boolean) => {
         const second = extra ? (care !== null ? careWidth(care, m('count'), short) : count !== null ? deps.measure(count, 'count') : 0) : 0;
-        const w = Math.max(deps.measure(text, font), second, ...question.map(m('question'))) + 8;
-        const h = FONT[font].size * 1.35 + question.length * FONT.question.size * 1.3 + (second > 0 ? 20 : 0);
-        /* Where towers are shown, the name looks for a free place in its land, from the top down; over the coast it may stand on the water. */
-        const inside = quiet || tier !== 'land';
-        const within = (v: number): number => Math.min(size.w - w / 2 - 6, Math.max(w / 2 + 6, v));
-        const places: [number, number][] = [];
-        if (inside) {
-          /* The top of the land lies above its highest circle. */
-          let top = region.land[0]!;
-          for (const c of region.land) if (c.y - c.r < top.y - top.r) top = c;
-          const { pad, wave } = coastOf(region, top.r, cam.s);
-          const [tx, ty] = toScreen(cam, size, top.x, top.y - top.r - pad - wave);
-          if (quiet && ty - h - 4 >= 2) places.push([within(tx), ty - h - 4]);
-          /* While one is inside the land, the name is held at the top of the picture. */
-          const last = Math.min(size.h - h - 8, sy + big - h);
-          const step = Math.max(6, (last - Math.max(8, ty + 6)) / 30);
-          for (let y = Math.max(8, ty + 6); y <= last; y += step) {
-            for (const x of [tx, sx, sx - big * 0.35, sx + big * 0.35]) places.push([within(x), y]);
-          }
-          /* No room in the land (towers, a narrow screen): just off it, above or below, on the water. */
-          let low = region.land[0]!;
-          for (const c of region.land) if (c.y + c.r > low.y + low.r) low = c;
-          const under = coastOf(region, low.r, cam.s);
-          const [bx, by] = toScreen(cam, size, low.x, low.y + low.r + under.pad + under.wave);
-          /* Far off only the bare name goes, when nothing fuller found room nearby. */
-          const bare = question.length === 0 && !extra && region.depth === 0;
-          for (const gap of bare ? [4, 22, 40] : [4]) for (const x of [tx, sx, sx - big * 0.6, sx + big * 0.6]) places.push([within(x), ty - h - gap]);
-          for (const gap of bare ? [4, 22, 40, 60] : [4]) for (const x of [bx, sx + big, sx, sx - big * 0.6, sx + big * 0.6]) places.push([within(x), by + gap]);
-        } else {
-          const x = within(sx);
-          if (Math.abs(x - sx) <= Math.max(40, big)) for (const shift of [0, -h * 0.8, h * 0.8]) places.push([x, sy - h / 2 + shift]);
-        }
+        const w = Math.max(...lines.map(m(font)), second, ...question.map(m('question'))) + 8;
+        const h = lines.length * FONT[font].size * 1.35 + question.length * FONT.question.size * 1.3 + (second > 0 ? 20 : 0);
+        return { lines, question, extra, w, h };
+      };
+      const worldBox = (r: Rect): Box => {
+        const [x0, y0] = toWorld(cam, size, r.x, r.y);
+        const [x1, y1] = toWorld(cam, size, r.x + r.w, r.y + r.h);
+        return { x0, y0, x1, y1 };
+      };
+      /** The label goes to the first of these places that is in the picture, free and allowed. */
+      const put = (block: ReturnType<typeof blockOf>, places: readonly (readonly [number, number])[], allowed: (r: Rect) => boolean, tries: number): boolean => {
+        const { lines, question, extra, w, h } = block;
         let asked = 0;
         for (const [x, y] of places) {
           const rect = { x: x - w / 2, y, w, h };
           if (y < 2 || y + h > size.h - 2 || !taken.free(rect)) continue;
-          /* A name at the edge of its land never lies across a coastline. */
-          if (inside) {
-            if ((asked += 1) > 40) break;
-            const [x0, y0] = toWorld(cam, size, rect.x, rect.y);
-            const [x1, y1] = toWorld(cam, size, rect.x + w, rect.y + h);
-            if (!offCoast(coasts, { x0, y0, x1, y1 }, cam.s, 3 / cam.s)) continue;
-          }
+          if ((asked += 1) > tries) return false;
+          if (!allowed(rect)) continue;
           taken.take(rect);
-          labels.push({ id: region.id, x, y, title: text, question, care: extra ? care : null, count: extra ? count : null, quiet, box: rect });
-          placed = true;
-          break;
+          labels.push({ id: region.id, x, y, title: lines.join(' '), ...(lines.length > 1 ? { lines } : {}), question, care: extra ? care : null, count: extra ? count : null, quiet, box: rect });
+          return true;
         }
+        return false;
+      };
+      if (!inside) {
+        /* Fullest first: whole block, without the question, the title on two and three lines, the bare name, at last a name cut short. */
+        const most = size.w - 24, full = m(font)(title) <= most ? [title] : null;
+        const two = wrapWhole(title, 2, most, m(font)), three = wrapWhole(title, 3, most, m(font));
+        const whole = [full, two, three].filter((l): l is string[] => l !== null);
+        const cut = [wrap(title, width, 3, m(font)), wrap(title, width, 2, m(font)), [shorten(title, width, m(font))], wrap(title, width * 0.6, 3, m(font)), [shorten(title, width * 0.6, m(font))], [shorten(title, m(font)(`${title.slice(0, LEAST_NAME)}…`), m(font))]]
+          .filter((l) => l.length > 0 && readable(l, title));
+        const blocks = [
+          ...(full !== null && wanted.length > 0 ? [blockOf(full, wanted, true)] : []),
+          ...(care !== null || count !== null ? whole.map((l) => blockOf(l, [], true)) : []),
+          ...whole.map((l) => blockOf(l, [], false)),
+          ...cut.map((l) => blockOf(l, [], false))
+        ];
+        let widest = region.land[0]!, top = widest, low = widest;
+        for (const c of region.land) {
+          if (c.r > widest.r) widest = c;
+          if (c.y - c.r < top.y - top.r) top = c;
+          if (c.y + c.r > low.y + low.r) low = c;
+        }
+        const [cx, cy] = toScreen(cam, size, widest.x, widest.y);
+        const held = (list: [number, number][], w: number): [number, number][] => list.filter(([x]) => Math.abs(x - sx) <= Math.max(40, big * 1.2)).map(([x, y]) => [within(x, w), y]);
+        for (const block of blocks) {
+          const { w, h } = block;
+          const places: [number, number][] = [];
+          for (const shift of [0, -0.8, 0.8, -1.6, 1.6]) places.push([sx, sy - h / 2 + shift * h], [cx, cy - h / 2 + shift * h]);
+          for (const [gx, gy] of groundOf(region).places.slice(0, 10)) { const [x, y] = toScreen(cam, size, gx, gy); places.push([x, y - h / 2]); }
+          placed = put(block, held(places, w), (r) => onOwnLand(region, worldBox(r), cam.s, 1 / cam.s), places.length);
+          if (placed) break;
+        }
+        /* A continent too narrow for its name carries it on the water, just below or above. */
+        if (!placed && region.depth === 0) {
+          const over = coastOf(region, top.r, cam.s), under = coastOf(region, low.r, cam.s);
+          const [tx, ty] = toScreen(cam, size, top.x, top.y - top.r - over.pad - over.wave);
+          const [bx, by] = toScreen(cam, size, low.x, low.y + low.r + under.pad + under.wave);
+          for (const block of blocks) {
+            const { w, h } = block;
+            const places: [number, number][] = [];
+            /* Nearest first: further off the coast, then further to the sides. */
+            for (const gap of [5, 12, 20, 30, 40, 48, 56, 64]) for (const side of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.15, -1.15]) {
+              places.push([side === 0 ? bx : sx + big * side, by + gap], [side === 0 ? tx : sx + big * side, ty - h - gap]);
+            }
+            placed = put(block, held(places, w), (r) => onWater(coasts, worldBox(r), cam.s, 3 / cam.s), places.length);
+            if (placed) break;
+          }
+        }
+      }
+      /* The whole block, then without the question, then the name alone. */
+      else for (const [question, extra] of [[wanted, true], [[] as string[], true], [[] as string[], false]] as const) {
+        if (question.length === 0 && wanted.length === 0 && extra === false && care === null && count === null) continue;
+        const block = blockOf([text], question, extra);
+        const { w, h } = block;
+        /* The name looks for a free place in its land, from the top down; over the coast it may stand on the water. */
+        const places: [number, number][] = [];
+        /* The top of the land lies above its highest circle. */
+        let top = region.land[0]!;
+        for (const c of region.land) if (c.y - c.r < top.y - top.r) top = c;
+        const { pad, wave } = coastOf(region, top.r, cam.s);
+        const [tx, ty] = toScreen(cam, size, top.x, top.y - top.r - pad - wave);
+        if (quiet && ty - h - 4 >= 2) places.push([within(tx, w), ty - h - 4]);
+        /* While one is inside the land, the name is held at the top of the picture. */
+        const last = Math.min(size.h - h - 8, sy + big - h);
+        const step = Math.max(6, (last - Math.max(8, ty + 6)) / 30);
+        for (let y = Math.max(8, ty + 6); y <= last; y += step) {
+          for (const x of [tx, sx, sx - big * 0.35, sx + big * 0.35]) places.push([within(x, w), y]);
+        }
+        /* No room in the land (towers, a narrow screen): just off it, above or below, on the water. */
+        let low = region.land[0]!;
+        for (const c of region.land) if (c.y + c.r > low.y + low.r) low = c;
+        const under = coastOf(region, low.r, cam.s);
+        const [bx, by] = toScreen(cam, size, low.x, low.y + low.r + under.pad + under.wave);
+        /* Far off only the bare name goes, when nothing fuller found room nearby. */
+        const bare = question.length === 0 && !extra && region.depth === 0;
+        for (const gap of bare ? [4, 22, 40] : [4]) for (const x of [tx, sx, sx - big * 0.6, sx + big * 0.6]) places.push([within(x, w), ty - h - gap]);
+        for (const gap of bare ? [4, 22, 40, 60] : [4]) for (const x of [bx, sx + big, sx, sx - big * 0.6, sx + big * 0.6]) places.push([within(x, w), by + gap]);
+        /* A name at the edge of its land never lies across a coastline. */
+        placed = put(block, places, (r) => offCoast(coasts, worldBox(r), cam.s, 3 / cam.s), 40);
         if (placed) break;
       }
     }
     const said = placed && labels[labels.length - 1]!.care !== null;
     if (!said && care !== null && tier === 'land' && big >= 6 && sx > 0 && sx < size.w && sy > 0 && sy < size.h) {
-      const rect = { x: sx - 8, y: sy - 8, w: 16, h: 16 };
-      if (taken.free(rect)) { taken.take(rect); marks.push({ id: region.id, x: sx, y: sy, care }); }
+      /* In its middle; where its own name took that place, right under or over the name. */
+      const own = placed ? labels[labels.length - 1]!.box : null;
+      const spots: [number, number][] = [[sx, sy], ...(own === null ? [] : [[own.x + own.w / 2, own.y + own.h + 9], [own.x + own.w / 2, own.y - 9]] as [number, number][])];
+      for (const [x, y] of spots) {
+        const rect = { x: x - 8, y: y - 8, w: 16, h: 16 };
+        if (!taken.free(rect)) continue;
+        taken.take(rect);
+        marks.push({ id: region.id, x, y, care });
+        break;
+      }
     }
   }
 

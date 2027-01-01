@@ -5,7 +5,7 @@
 
 import { t } from '../../core/i18n';
 import type { Change } from '../content/change';
-import type { ReachFile } from '../content/content';
+import type { ReachFile, Words } from '../content/content';
 import type { TowerId } from '../core/types';
 import { connectingWarnings } from '../questions/connecting';
 import { mergeRegion, partsOf } from '../world/stack';
@@ -44,10 +44,14 @@ export interface Plan {
   readonly gone?: { readonly regions: readonly string[]; readonly towers: readonly string[] };
   /** Checked without the stored world: what the documents name and nobody could see. */
   readonly unseen: readonly string[];
+  /** The world's own title and the titles the documents gave it; it keeps its own. */
+  readonly titles?: { readonly own: Words; readonly files: readonly Words[]; readonly language: string };
 }
 export interface PlanOptions {
   /** There is no stored world to check against: what the documents only name is not an error, but listed in `unseen`. */
   readonly alone?: boolean;
+  /** Titles of worlds the caller knows, by short name: to say which world a wrong "collection" means. */
+  readonly titles?: Readonly<Record<string, string>>;
 }
 
 /** `documents`: each a text or read JSON; a list inside one counts as several. All of them together are ONE import. */
@@ -55,15 +59,25 @@ export async function plan(documents: readonly unknown[], state: PlanState, opti
   const known = documents.flatMap((d) => recogniseAll(d));
   const report = new Report(known.map((k) => k.value));
   const docs: { readonly doc: number; readonly d: Doc }[] = [];
-  const { handle } = state.own.world.data;
+  const { handle, title: ownTitle, language } = state.own.world.data;
+  /* Which world is open and which is meant, by title where one is known. */
+  const titled = (words: Words | undefined, short: string): string => (typeof words === 'string' ? words : words?.[language] ?? Object.values(words ?? {})[0] ?? '').trim() || short;
+  const open = titled(ownTitle, handle);
+  let unnamed: number | null = null;
   known.forEach((k, doc) => {
     if ('fault' in k) { report.error(doc, '', k.fault.code, k.fault.values); return; }
     if (k.repaired > 0) report.warn(doc, '', 'repaired', { count: k.repaired });
     const d = readDocument(k.kind, k.value, { error: (path, code, values) => report.error(doc, path, code, values), warn: (path, code, values) => report.warn(doc, path, code, values) });
-    if (d.collection === undefined || d.collection === '') report.warn(doc, 'collection', 'noCollection', { handle });
-    else if (d.collection !== handle) report.error(doc, 'collection', state.world.layers.some((l) => l.world.handle === d.collection) ? 'belongsToBase' : 'otherWorld', { said: d.collection, handle });
+    if (d.collection === undefined || d.collection === '') unnamed ??= doc;
+    else if (d.collection !== handle) {
+      const below = state.world.layers.find((l) => l.world.handle === d.collection);
+      const meant = below === undefined ? options.titles?.[d.collection] ?? d.collection : titled(below.world.title, d.collection);
+      report.error(doc, 'collection', below === undefined ? 'otherWorld' : 'belongsToBase', { said: d.collection, meant, open, handle });
+    }
     docs.push({ doc, d });
   });
+  /* One note for the whole import, not one for each document. */
+  if (unnamed !== null) report.warn(unnamed, 'collection', 'noCollection', { handle, open });
   const unseen = options.alone === true ? new Set<string>() : null;
   const kinds = known.map((k) => ('fault' in k ? null : k.kind));
   const done = (over: Partial<Plan>): Plan => ({
@@ -83,11 +97,12 @@ export async function plan(documents: readonly unknown[], state: PlanState, opti
     const above = await findUsers(a);
     const changes = new Changes(a);
     await changes.run();
+    const titles = { own: ownTitle, files: a.fileTitles, language };
     const empty = !changes.other && changes.touched.size === 0;
     if (empty) {
       await aboutQuestions(a, null);
       if (a.filters.said.size > 0) await reviewFilters(a, present(state), state.world, changes.touched);
-      return done({ empty: report.errors.length === 0, above });
+      return done({ empty: report.errors.length === 0, above, titles });
     }
 
     const old = state.world.problems.filter((p) => p.layer === L && p.follows !== true);
@@ -101,7 +116,7 @@ export async function plan(documents: readonly unknown[], state: PlanState, opti
     if (gone > 0) report.warn(0, '', 'oldProblems', { count: gone });
     const { write: entries, remove, files } = written;
     return done({
-      changes: changes.list, above, since, gone: { regions: a.targets.filter((x) => x.what === 'region').map((x) => x.id), towers: a.targets.filter((x) => x.what === 'tower').map((x) => x.id) }, change: report.errors.length > 0 || unseen !== null ? null : { what: whatOf(changes.list), write: entries, ...(remove.length === 0 ? {} : { remove }), files }
+      changes: changes.list, above, since, titles, gone: { regions: a.targets.filter((x) => x.what === 'region').map((x) => x.id), towers: a.targets.filter((x) => x.what === 'tower').map((x) => x.id) }, change: report.errors.length > 0 || unseen !== null ? null : { what: whatOf(changes.list), write: entries, ...(remove.length === 0 ? {} : { remove }), files }
     });
   } catch (e) {
     if (!(e instanceof Unread)) throw e;

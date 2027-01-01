@@ -94,5 +94,26 @@
   "along": {
     "text": "W tej przeglądarce jest nauka sprzed zalogowania.",
     "take": "Przenieś do konta"
+  },
+  "find": {
+    "open": "Szukaj po nazwie",
+    "label": "Wieża lub region",
+    "results": "Znalezione",
+    "none": "Nic nie znaleziono.",
+    "more": {
+      "one": "Jeszcze {count} wynik. Dopisz więcej.",
+      "few": "Jeszcze {count} wyniki. Dopisz więcej.",
+      "many": "Jeszcze {count} wyników. Dopisz więcej.",
+      "other": "Jeszcze {count} wyniku. Dopisz więcej."
+    }
+  },
+  "three": {
+    "map": "Mapa",
+    "space": "3D",
+    "flat": "Płaska",
+    "wait": "Świat się rysuje…",
+    "lost": "To urządzenie nie pokazuje 3D. To jest płaska mapa.",
+    "keys": "Q i E obracają, Page Up i Page Down pochylają, N ustawia ją prosto.",
+    "north": "Północ znów u góry"
   }
 }

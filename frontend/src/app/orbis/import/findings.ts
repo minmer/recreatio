@@ -98,7 +98,8 @@ export function findingWords(f: Finding, documents = 1, t: T | typeof say = say)
   };
   const place = f.path === '' ? t('orbisImport.place.whole') : f.thing === '' ? f.path : t('orbisImport.place.named', { path: f.path, thing: f.thing });
   return {
-    place: documents > 1 ? t('orbisImport.place.of', { n: f.document + 1, place }) : place,
+    /* A missing "collection" is said once for the whole import, so it names no document. */
+    place: f.code === 'noCollection' ? t('orbisImport.place.whole') : documents > 1 ? t('orbisImport.place.of', { n: f.document + 1, place }) : place,
     says: t(`orbisImport.finding.${f.code}.says`, values), todo: t(`orbisImport.finding.${f.code}.do`, values)
   };
 }

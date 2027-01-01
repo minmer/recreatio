@@ -3,6 +3,7 @@
 Four documents: the world's data, one region, one tower, and filters (what belongs to a class or a topic). Shares and losses are percent. Names are lower-case letters, digits and `-`,
 unique per layer (towers, regions) or per tower (groups, questions, entrances, slides, bridges). Computed values never appear and are
 refused by name (`height`, `position`, `reach`).
+**The world's `title` is only a suggestion for something new; a world that exists keeps its name** (the owner renames it by hand; the short name stays).
 
 ```jsonc
 { "format": "recreatio/orbis-world", "version": 1, "part": "orbis", "collection": "physics", "state": 12,
