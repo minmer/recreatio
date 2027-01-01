@@ -2,6 +2,13 @@
 
 Order: [RECREATIO-ORDER.md](RECREATIO-ORDER.md). It was carried out after the Orbis order ([../orbis/STATUS.md](../orbis/STATUS.md)).
 
+## Package before going online, and getting back into an account (2027-01-01)
+
+- **Main** holds the sources, the personal links and R38 to R40. Not pushed, not online. Migrations still to run: 0171 and 0172, nothing else (dry run on a test database at 0170).
+- **Getting back in with chosen helpers** (branch `work/recovery`, migration 0174, not in main): **complete, waits for a second look.** The code changed after two reviewers had read it. Proof against a
+  local service with invented people: `frontend/scripts/recovery-service-check.mjs`, 93 checks. Not done: the pages were not played through to the end in the real app
+  (`recovery-look.mjs`), the whole check series did not run on this branch, and a closed phone gets no message. The rule stands in CLAUDE.md, why and how in DECISIONS.md R41 on that branch.
+
 ## Group rules, "no new conversation", legal texts, files of a group, Orbis without signing in (2026-12-31): online
 
 Main is pushed. The service and the website are online from it since 2026-12-31; the owner publishes the app. Why and how to take it back:
