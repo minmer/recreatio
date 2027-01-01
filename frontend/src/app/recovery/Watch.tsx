@@ -50,7 +50,7 @@ export default function Watch({ who }: { readonly who: Who }) {
         <button type="button" className="wk-btn" disabled={busy} data-recovery-object="" onClick={() => { void run(() => objectTo(request.id)).then((ok) => { if (ok) { setStopped(true); setOpen(null); } else look(); }); }}>{t('recovery.watch.object')}</button>
         <a className="wk-btn wk-btn-line" href={helpersPath()}>{t('recovery.watch.look')}</a>
       </div>
-      <p className="wk-hint">{t('recovery.watch.mine')}</p>
+      <p>{t('recovery.watch.mine')}</p>
     </div>
   );
   if ((open?.helping ?? 0) > 0) return <div className="wk-warn" role="status" data-recovery-helping=""><p>{t('recovery.watch.helping')} <a className="wk-link" href={helpersPath()}>{t('recovery.watch.look')}</a></p></div>;

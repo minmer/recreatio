@@ -33,7 +33,7 @@ export async function recordIsWhole(personId: string, lines: readonly RecordLine
       const [sequence, hash] = seen.split('|');
       if (lines[Number(sequence) - 1]?.hash !== hash) return false;
     }
-    const last = lines.at(-1);
+    const last = lines[lines.length - 1];
     if (last !== undefined) localStorage.setItem(slot(personId), `${last.sequence}|${last.hash}`);
   } catch { /* this browser keeps nothing: then only the chain itself is checked */ }
   return true;

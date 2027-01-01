@@ -97,14 +97,14 @@ function Mine({ who, name, all, onDone }: { readonly who: Who; readonly name: st
         <div className="wk-actions"><button type="submit" className="wk-btn wk-btn-line" disabled={busy || fresh.trim() === '' || from.trim() === ''}><Icon name="plus" />{t('recovery.mine.invite')}</button></div>
       </form>
 
-      {chosen.length < HELPERS_AT_LEAST ? <p className="wk-hint">{t('recovery.mine.three')}</p> : (
+      {chosen.length < HELPERS_AT_LEAST ? <p>{t('recovery.mine.three')}</p> : (
         <form data-recovery-choose="" onSubmit={(e) => { e.preventDefault(); if (password !== '' && !busy) void run(async () => { await chooseHelpers(who, chosen, days, from.trim() || name, password); setPassword(''); setOut(new Set()); await onDone(); }); }}>
           {pairs.map(([a, b]) => <p className="wk-warn" key={a + b} data-recovery-same-group="">{t('recovery.mine.sameGroup', { one: nameOf(a), two: nameOf(b) })}</p>)}
           <label className="wk-field"><span>{t('recovery.mine.wait')}</span>
             <select value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 10, 14, 21, 30].map((n) => <option key={n} value={n}>{t('recovery.mine.days', { count: n })}</option>)}</select></label>
-          <p className="wk-hint">{t('recovery.mine.waitSays')}</p>
+          <p>{t('recovery.mine.waitSays')}</p>
           {changed && <><Password label={t('recovery.mine.password')} value={password} onChange={setPassword} />
-            {state.set !== null && <p className="wk-hint">{t('recovery.mine.changes')}</p>}
+            {state.set !== null && <p>{t('recovery.mine.changes')}</p>}
             <div className="wk-actions"><button type="submit" className="wk-btn" disabled={busy || password === ''}>{t('recovery.mine.save', { names: chosen.map((h) => h.name).join(', ') })}</button></div></>}
         </form>
       )}
@@ -127,7 +127,7 @@ function HelpingOne({ who, one, digits, onDone }: { readonly who: Who; readonly 
   return (
     <div className="wk-box" data-recovery-person={row.helperId}>
       <h3 className="wk-h3">{person}</h3>
-      {!row.active ? <p className="wk-hint">{t('recovery.helping.notYet')}</p> : <>
+      {!row.active ? <p>{t('recovery.helping.notYet')}</p> : <>
         {row.request !== null && <p role="status">{t('recovery.helping.open', { name: nameOf(row.request.byHelperId), asked: dayOf(row.request.askedAt), until: dayOf(row.request.effectiveAt), agreed: row.request.agreed.length, needed: row.request.needed })}</p>}
         {agreed ? <p className="wk-done">{t('recovery.helping.agreed')}</p> : (
           <details className="wk-fold" open={digits !== '' || row.request !== null || undefined}>

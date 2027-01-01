@@ -32,7 +32,7 @@ export function NewPasswordFields({ value, again, onValue, onAgain }: { readonly
   return <>
     <Password fresh label={t('recovery.password.new')} value={value} onChange={onValue} />
     <Password fresh label={t('recovery.password.again')} value={again} onChange={onAgain} />
-    {(short || other) && <p className="wk-hint" role="status">{t(short ? 'recovery.password.short' : 'recovery.password.differ')}</p>}
+    {(short || other) && <p role="status">{t(short ? 'recovery.password.short' : 'recovery.password.differ')}</p>}
   </>;
 }
 export const goodPassword = (value: string, again: string): boolean => value.length >= 8 && value === again;
@@ -47,7 +47,7 @@ export function Record({ lines, whole, nameOf }: { readonly lines: readonly Reco
       <ol className="wk-security-how">
         {[...lines].reverse().map((one) => <li key={one.sequence}>{dayOf(one.atMs)}: {t(`recovery.record.${one.kind}`, { name: one.byHelperId === null ? '' : nameOf(one.byHelperId) })}</li>)}
       </ol>
-      <p className="wk-hint">{t('recovery.record.stays')}</p>
+      <p>{t('recovery.record.stays')}</p>
     </details>
   );
 }

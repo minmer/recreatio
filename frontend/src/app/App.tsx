@@ -637,7 +637,7 @@ export function App() {
     return (
       <PlainFrame who={acting} onSignOut={signOutNow}>
         <Suspense fallback={<Loading />}>
-          <AskedToHelp secret={address.slug} who={acting} />
+          <AskedToHelp secret={address.slug ?? ''} who={acting} />
         </Suspense>
       </PlainFrame>
     );

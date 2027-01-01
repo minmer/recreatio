@@ -39,6 +39,7 @@ import { LANGUAGE, LanguagePage } from './LanguagePage';
 import { RulesPage } from './RulesPage';
 import { Trials } from './Trials';
 import { RULES_PAGE, rulesPath } from '../chat/RuleWay';
+import { viewPath } from '../routes';
 import { HELPERS_PAGE, helpersPath } from '../recovery/paths';
 import { linesOf, useContactRules } from '../chat/contactRules';
 import { APPEARANCE, AppearancePage } from './AppearancePage';
@@ -57,7 +58,7 @@ import { toast } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
 import { PageHeader } from '../ui/PageHeader';
 import {
-  deleteAccount, deletionPreview, keepHeldKey, WorkspaceError,
+  call, deleteAccount, deletionPreview, keepHeldKey, WorkspaceError,
   type DeletionPreview, type KeyKeeping, type Who
 } from '../core/session';
 import { Loading } from '../ui/Loading';

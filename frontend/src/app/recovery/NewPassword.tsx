@@ -14,7 +14,7 @@ export function NewPassword({ who }: { readonly who: Who }) {
     <details className="wk-fold" data-new-password="">
       <summary>{t('recovery.password.title')}</summary>
       <form onSubmit={(e) => { e.preventDefault(); if (!busy && old !== '' && goodPassword(next, again)) void go(); }}>
-        <p className="wk-hint">{t('recovery.password.says')}</p>
+        <p>{t('recovery.password.says')}</p>
         <Password label={t('recovery.password.old')} value={old} onChange={(v) => { setOld(v); setDone(false); }} />
         <NewPasswordFields value={next} again={again} onValue={setNext} onAgain={setAgain} />
         <Failed text={failed} />

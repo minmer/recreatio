@@ -184,8 +184,6 @@ export function SignIn({ onDone }: { onDone: (who: Who) => void }) {
         </button>
       </div>
 
-      {mode === 'in' && <p className="wk-swap"><button type="button" className="wk-link-btn" data-signin-lost="" onClick={() => { setMode('lost'); setFailed(null); setTried(false); }}>{t(waitsHere() ? 'recovery.back.linkWaits' : 'recovery.back.link')}</button></p>}
-
       <p className="wk-swap">
         {mode === 'in' ? (
           <>
@@ -203,6 +201,8 @@ export function SignIn({ onDone }: { onDone: (who: Who) => void }) {
           </>
         )}
       </p>
+
+      {mode === 'in' && <p className="wk-swap"><button type="button" className="wk-link-btn" data-signin-lost="" onClick={() => { setMode('lost'); setFailed(null); setTried(false); }}>{t(waitsHere() ? 'recovery.back.linkWaits' : 'recovery.back.link')}</button></p>}
 
       {/* 2026-11-05 — die Sprache vor der Anmeldung; die Wahl lädt die Seite neu. */}
       <p className="wk-swap wk-lang-line">

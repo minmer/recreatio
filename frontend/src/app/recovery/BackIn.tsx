@@ -30,7 +30,7 @@ export default function BackIn({ onDone, onBack }: { readonly onDone: (who: Who)
       {device === null ? <>
         <p className="wk-lede">{t('recovery.back.only')}</p>
         <ol className="wk-security-how">{(['meet', 'second', 'wait', 'then'] as const).map((k) => <li key={k}>{t(`recovery.back.${k}`)}</li>)}</ol>
-        <p className="wk-hint">{t('recovery.back.without')}</p>
+        <p>{t('recovery.back.without')}</p>
         <Failed text={failed} />
         <div className="wk-actions"><button type="button" className="wk-btn" disabled={busy} data-recovery-start="" onClick={() => { void run(async () => setDevice(await makeDevice())); }}>{t(busy ? 'recovery.back.making' : 'recovery.back.start')}</button></div>
       </> : said === null ? (lost === null ? <Loading /> : <Failed text={lost} />) : over ? <p className="wk-warn" role="status">{t(`recovery.back.${state}`)}</p>
@@ -38,7 +38,7 @@ export default function BackIn({ onDone, onBack }: { readonly onDone: (who: Who)
           <form onSubmit={(e) => { e.preventDefault(); if (!busy && goodPassword(next, again)) void run(async () => onDone(await finishRecovery(device, said, next))); }}>
             <p>{t('recovery.back.ready', { login: said.loginId ?? '' })}</p>
             <NewPasswordFields value={next} again={again} onValue={setNext} onAgain={setAgain} />
-            <p className="wk-hint">{t('recovery.back.ends')}</p>
+            <p>{t('recovery.back.ends')}</p>
             <Failed text={failed} />
             <div className="wk-actions"><button type="submit" className="wk-btn" disabled={busy || !goodPassword(next, again)}>{t(busy ? 'recovery.password.busy' : 'recovery.back.go')}</button></div>
           </form>
@@ -49,7 +49,7 @@ export default function BackIn({ onDone, onBack }: { readonly onDone: (who: Who)
             <QrCode value={`${location.origin}${location.pathname}${helpersPath(device.number)}`} size={200} marginSize={2} />
           </>}
           {said.effectiveAt !== undefined && <p role="status">{t('recovery.back.until', { agreed: said.agreed ?? 0, needed: said.needed ?? 2, date: dayOf(said.effectiveAt) })}</p>}
-          <p className="wk-hint">{t('recovery.back.stays')}</p>
+          <p>{t('recovery.back.stays')}</p>
         </>}
       <p className="wk-swap">
         {device !== null && <><button type="button" className="wk-link-btn" disabled={busy} onClick={anew}>{t('recovery.back.anew')}</button> · </>}
