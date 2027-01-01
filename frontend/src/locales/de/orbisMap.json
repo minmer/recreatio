@@ -86,5 +86,24 @@
   "along": {
     "text": "Was du vor dem Anmelden gelernt hast, liegt in diesem Browser.",
     "take": "Ins Konto übernehmen"
+  },
+  "find": {
+    "open": "Nach Namen suchen",
+    "label": "Turm oder Region",
+    "results": "Gefunden",
+    "none": "Nichts gefunden.",
+    "more": {
+      "one": "{count} weiterer Treffer. Schreib mehr.",
+      "other": "{count} weitere Treffer. Schreib mehr."
+    }
+  },
+  "three": {
+    "map": "Karte",
+    "space": "3D",
+    "flat": "Flach",
+    "wait": "Die Welt wird gezeichnet …",
+    "lost": "3D geht auf diesem Gerät nicht. Das ist die flache Karte.",
+    "keys": "Q und E drehen, Bild auf und Bild ab neigen, N richtet sie wieder aus.",
+    "north": "Norden wieder oben"
   }
 }

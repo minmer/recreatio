@@ -149,13 +149,13 @@ export function sign(ctx: CanvasRenderingContext2D, kind: 'due' | 'warn' | 'fall
   }
 }
 
-function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, c: MapColours): void {
+export function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, c: MapColours): void {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, h / 2);
   ctx.fillStyle = c.halo; ctx.fill();
 }
 
-function careRow(ctx: CanvasRenderingContext2D, x: number, y: number, care: Care, c: MapColours, measure: (t: string) => number, short: (n: number) => string): void {
+export function careRow(ctx: CanvasRenderingContext2D, x: number, y: number, care: Care, c: MapColours, measure: (t: string) => number, short: (n: number) => string): void {
   const w = careWidth(care, measure, short);
   pill(ctx, x - w / 2 - 6, y - 10, w + 8, 20, c);
   let at = x - w / 2;
@@ -169,7 +169,7 @@ function careRow(ctx: CanvasRenderingContext2D, x: number, y: number, care: Care
   }
 }
 
-function halo(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, c: MapColours): void {
+export function halo(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, c: MapColours): void {
   ctx.strokeStyle = c.halo; ctx.lineWidth = 4; ctx.lineJoin = 'round';
   ctx.strokeText(text, x, y);
   ctx.fillStyle = fill; ctx.fillText(text, x, y);
@@ -380,7 +380,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, d: Drawing): void {
     const font: Font = region.depth === 0 && !l.quiet ? 'continent' : l.quiet ? 'count' : 'region';
     let y = l.y + FONT[font].size * 0.68;
     ctx.textAlign = 'center'; ctx.font = fontOf(font);
-    halo(ctx, l.title, l.x, y, l.quiet || part?.empty(l.id) === true ? c.soft : c.ink, c);
+    const ink = l.quiet || part?.empty(l.id) === true ? c.soft : c.ink;
+    (l.lines ?? [l.title]).forEach((line, k) => { halo(ctx, line, l.x, y, ink, c); if (k + 1 < (l.lines?.length ?? 1)) y += FONT[font].size * 1.35; });
     y += FONT[font].size * 0.68;
     ctx.font = fontOf('question');
     for (const line of l.question) { halo(ctx, line, l.x, y + FONT.question.size * 0.66, c.soft, c); y += FONT.question.size * 1.3; }

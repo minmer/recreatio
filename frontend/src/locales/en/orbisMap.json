@@ -86,5 +86,24 @@
   "along": {
     "text": "What you learned before you signed in is kept in this browser.",
     "take": "Move to the account"
+  },
+  "find": {
+    "open": "Find by name",
+    "label": "Tower or region",
+    "results": "Found",
+    "none": "Nothing found.",
+    "more": {
+      "one": "{count} more hit. Type more.",
+      "other": "{count} more hits. Type more."
+    }
+  },
+  "three": {
+    "map": "Map",
+    "space": "3D",
+    "flat": "Flat",
+    "wait": "The world is being drawn…",
+    "lost": "3D is not possible on this device. This is the flat map.",
+    "keys": "Q and E turn, Page up and Page down tilt, N sets it upright.",
+    "north": "North up again"
   }
 }

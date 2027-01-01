@@ -7,13 +7,13 @@ Branch `work/orbis-names-3d`, own worktree. Nothing of it is in `main`. What was
 
 | Part | Files | State |
 |---|---|---|
-| 1 An import never renames a container | importers, previews, guides, `orbis/import/`, renaming in the settings | open |
-| 2a Camera, levels, loading (pure) | `orbis/ui/map3/camera3.ts`, `levels.ts`, `names3.ts` | open |
-| 2b The picture | `orbis/ui/map3/scene3.ts`, `land3.ts`, `Map3.tsx` | open |
-| 2c Choosing 3D or flat, switch "In Erprobung" | `MapScreen.tsx`, `core/trials.ts` | open |
-| 2d Names stay in their land on the flat map | `map/frame.ts` | open |
-| 2e Search for a tower | `map/MapSearch.tsx` | open |
-| 2f Measuring with an invented world of 16,003 towers | `scripts/orbis-map3-look.mjs` | open |
+| 1 An import never renames a container | importers, previews, guides, `orbis/import/`, renaming in the settings | being built |
+| 2a Camera, levels, loading (pure) | `orbis/ui/map3/camera3.ts`, `levels.ts`, `names3.ts` | first version, looked at next |
+| 2b The picture | `orbis/ui/map3/scene3.ts`, `land3.ts`, `Map3.tsx` | first version, looked at next |
+| 2c Choosing 3D or flat, switch "In Erprobung" | `MapScreen.tsx`, `core/trials.ts` | first version, looked at next |
+| 2d Names stay in their land on the flat map | `map/frame.ts` | done |
+| 2e Search for a tower | `map/MapSearch.tsx` | done |
+| 2f Measuring with an invented world of 16,003 towers | `scripts/orbis-map3-look.mjs` | being built |
 | 3 Review by somebody who built nothing, pictures, report | | open |
 
 ## How the 3D view works

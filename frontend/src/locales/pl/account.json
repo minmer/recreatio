@@ -276,6 +276,10 @@
     "sources": {
       "title": "Źródła: wersje, prawa, miejsca",
       "says": "Jedna strona dla każdego tekstu: jego wersje, gdzie stoi, kto może go zobaczyć i jak go znaleźć w innym egzemplarzu."
+    },
+    "orbis-3d": {
+      "title": "Orbis: świat w 3D",
+      "says": "Poruszaj się po świecie Orbis od kontynentów aż do jednej wieży. Płaską mapę można nadal wybrać w menu mapy."
     }
   }
 }
