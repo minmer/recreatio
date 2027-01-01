@@ -8,13 +8,13 @@ Branch `work/orbis-names-3d`, own worktree. Nothing of it is in `main`. What was
 | Part | Files | State |
 |---|---|---|
 | 1 An import never renames a container | importers, previews, guides, `orbis/import/`, renaming in the settings | done |
-| 2a Camera, levels, loading (pure) | `orbis/ui/map3/camera3.ts`, `levels.ts`, `names3.ts` | first version, looked at next |
-| 2b The picture | `orbis/ui/map3/scene3.ts`, `land3.ts`, `Map3.tsx` | first version, looked at next |
-| 2c Choosing 3D or flat, switch "In Erprobung" | `MapScreen.tsx`, `core/trials.ts` | first version, looked at next |
+| 2a Camera, levels, loading (pure) | `orbis/ui/map3/camera3.ts`, `levels.ts`, `names3.ts`, `ground.ts` | done |
+| 2b The picture | `orbis/ui/map3/scene3.ts`, `land3.ts`, `Map3.tsx` | done |
+| 2c Choosing 3D or flat, switch "In Erprobung" | `MapScreen.tsx`, `core/trials.ts` | done |
 | 2d Names stay in their land on the flat map | `map/frame.ts` | done |
 | 2e Search for a tower | `map/MapSearch.tsx` | done |
-| 2f Measuring with an invented world of 16,003 towers | `scripts/orbis-map3-look.mjs` | being built |
-| 3 Review by somebody who built nothing, pictures, report | | open |
+| 2f Measuring with an invented world of 16,003 towers | `scripts/orbis-map3-look.mjs` | done |
+| 3 Review by somebody who built nothing, pictures, report | | under way |
 
 ## How the 3D view works
 
@@ -29,3 +29,15 @@ Branch `work/orbis-names-3d`, own worktree. Nothing of it is in `main`. What was
 
 Zoom leads into the levels without snapping or sudden sizes; towers grow and shrink softly; a tap never zooms out; pillars, height by what stands beneath;
 reduced motion; the flat map stays as a choice (`world-map/MAP-USE-ORDER.md`, `cogita-world-concept.md`). About 3D in Orbis nothing was agreed before this.
+
+## Looking at it and measuring
+
+```
+node scripts/app-orbis-map3-check.mjs                     camera, levels, names (pure)
+node scripts/orbis-map3-look.mjs <folder> [only,words]    pictures at five distances, light and dark, desk and phone
+node scripts/orbis-map3-look.mjs walk                     search, flat and back, keys, a tap, 3D taken away
+node scripts/orbis-map3-look.mjs measure [desk|phone]     first picture, pictures per second, memory; phone: the processor slowed four times
+```
+
+The world of these scripts is invented: 8 continents, 3,420 regions, 16,003 towers, six won. A slowed processor is not a real phone: its graphics chip is
+still the one of the computer.

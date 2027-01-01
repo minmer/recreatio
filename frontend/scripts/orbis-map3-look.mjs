@@ -3,6 +3,7 @@
  * invented worlds (`orbis-map-world.mjs`) in a headless browser. Saves pictures, or measures. Not part of `app:check` (needs a browser).
  *
  *   node scripts/orbis-map3-look.mjs [pictures-folder] [only,words]     pictures: <world->distance-<desk|phone>-<light|dark>.png
+ *   node scripts/orbis-map3-look.mjs walk                               by hand: search, flat and back, keys, a tap, 3D taken away
  *   node scripts/orbis-map3-look.mjs measure [desk|phone]               the large world: loading, pictures per second, memory
  *
  * ORBIS_GPU=0: draw in software. ORBIS_CDP: another driver. The large world is made once and kept in the system temp folder.
@@ -18,7 +19,8 @@ import { makeLargeWorld, packWorld } from './orbis-map-world.mjs';
 
 const FE = fileURLToPath(new URL('..', import.meta.url)).replace(/\\/g, '/').replace(/\/$/, '');
 const measuring = process.argv[2] === 'measure';
-const shots = measuring ? null : process.argv[2] ?? join(tmpdir(), 'orbis-map3-look');
+const walking = process.argv[2] === 'walk';
+const shots = measuring || walking ? null : process.argv[2] ?? join(tmpdir(), 'orbis-map3-look');
 const only = (process.argv[3] ?? '').split(',').filter((s) => s !== '');
 if (shots !== null) await mkdir(shots, { recursive: true });
 const dir = await mkdtemp(join(tmpdir(), 'orbis-map3-page-'));
@@ -94,6 +96,8 @@ const places: Record<string, unknown> = {
   /* Far out, but over the tower: where a zoom towards it starts. */
   over: { x: focus.x, y: focus.y, s: 0.0001 }
 };
+(window as any).__session = session;
+(window as any).__focus = { x: focus.x, y: focus.y, title: focus.title, id: focus.id };
 const dist = q.get('dist') || 'veryfar';
 if (places[dist] !== undefined) session.keepPlace(JSON.stringify(places[dist]));
 const whole = box([...world.regions.values()].flatMap((r: any) => r.land));
@@ -102,7 +106,7 @@ const whole = box([...world.regions.values()].flatMap((r: any) => r.land));
 (window as any).__from = performance.now();
 new MutationObserver((_, seen) => { (window as any).__first = performance.now() - (window as any).__from; seen.disconnect(); }).observe(document.getElementById('root')!, { subtree: true, attributeFilter: ['data-ms'] });
 createRoot(document.getElementById('root')!).render(
-  <div className="wk-root wk-app"><aside className="wk-side" /><main className="wk-main"><MapScreen session={session as never} linked={null} open={() => undefined} mirror={() => undefined} /></main></div>
+  <div className="wk-root wk-app"><aside className="wk-side" /><main className="wk-main"><MapScreen session={session as never} linked={q.get('pick') === 'tower' ? { kind: 'tower', id: focus.id } : q.get('pick') === 'region' ? { kind: 'region', id: up[1]?.id ?? up[0].id } : null} open={() => undefined} mirror={() => undefined} /></main></div>
 );
 
 /* -- Moving, for measuring ------------------------------------------------------------------------------------------ */
@@ -176,7 +180,47 @@ try {
   const renderer = await api.eval("(() => { const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return 'no WebGL'; const x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); })()");
   console.log(`WebGL: ${renderer}${/swiftshader|software|basic render/i.test(renderer) ? ' — SOFTWARE, not the graphics card' : ''}; ${cpus()[0].model.trim()}; headless (at most the display's rate)`);
 
-  if (!measuring) {
+  if (walking) {
+    const ok = (what, good, more = '') => { console.log(`${good ? 'ok  ' : 'FAIL'} ${what}${more === '' ? '' : ` — ${more}`}`); if (!good) process.exitCode = 1; };
+    const place = async () => { await api.sleep(1500); return JSON.parse(await api.eval('window.__session.place()')); };
+    const near = (p, to, by = 90) => Math.hypot(p.x - to.x, p.y - to.y) < by;
+    await api.size(DESK[0], DESK[1], false);
+    await api.open('world=large', 100);
+    await api.until(READY, 60000);
+    await api.sleep(800);
+    const to = await api.eval('window.__focus');
+    await api.eval("document.querySelector('.orb-find button').click()");
+    await api.send('Input.insertText', { text: to.title });
+    await api.sleep(400);
+    await api.eval("document.querySelector('.orb-find-row').click()");
+    let p = await place();
+    ok('search leads from the whole world to the tower and chooses it', p.id === to.id && near(p, to, 260), JSON.stringify(p));
+    const three = p;
+    const menu = async (k) => { await api.eval("document.querySelector('.ui-more').click()"); await api.sleep(200); await api.eval(`[...document.querySelectorAll('[role=menuitemradio], [role=menuitemcheckbox], [role=menuitem]')].find((b) => b.textContent.trim() === '${k}').click()`); };
+    await menu('Flat');
+    p = await place();
+    ok('the flat map stands at the same place', await api.eval("!document.querySelector('[data-orb-map3]')") && near(p, three, 30), JSON.stringify(p));
+    await menu('3D');
+    p = await place();
+    ok('and 3D again', await api.eval("!!document.querySelector('[data-orb-map3]')") && near(p, three, 60), JSON.stringify(p));
+    const press = (key) => api.eval(`document.querySelector('.orb-canvas').dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true, cancelable: true }))`);
+    await press('Escape'); await press('q'); await press('ArrowRight'); await press('+');
+    const q2 = await place();
+    ok('keys turn, move and zoom', q2.s > p.s * 1.3 && q2.id === undefined && await api.eval("!!document.querySelector('.orb-north')"), JSON.stringify(q2));
+    await api.eval("document.querySelector('.orb-north').click()");
+    await place();
+    ok('north again', await api.eval("!document.querySelector('.orb-north')"));
+    await press('0');
+    p = await place();
+    const far = p.s;
+    const mid = await api.eval("(() => { const b = document.querySelector('.orb-canvas').getBoundingClientRect(); return { x: b.x + b.width * 0.55, y: b.y + b.height * 0.35, over: document.elementFromPoint(b.x + b.width * 0.55, b.y + b.height * 0.35)?.className }; })()");
+    await api.click(mid.x, mid.y);
+    p = await place();
+    ok('a tap chooses the land and does not move away', p.k === 'region' && p.s >= far * 0.999, JSON.stringify([p, mid]));
+    await api.eval("document.querySelector('.orb-ground').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");
+    await api.sleep(800);
+    ok('3D taken away: the flat map by itself, with a word', await api.eval("!document.querySelector('[data-orb-map3]') && !!document.querySelector('.orb-canvas') && !!document.querySelector('.orb-lost')"));
+  } else if (!measuring) {
     const list = [];
     for (const [device, size] of [['desk', DESK], ['phone', PHONE]]) for (const mode of ['light', 'dark']) {
       for (const dist of FIVE) {
@@ -185,6 +229,7 @@ try {
       }
       for (const towers of [6, 30, 300]) for (const dist of ['veryfar', 'close', 'veryclose']) list.push([`small${towers}-${dist}-${device}-${mode}`, size, `world=${towers}&dist=${dist}&mode=${mode}`]);
     }
+    for (const [device, size] of [['desk', DESK], ['phone', PHONE]]) for (const mode of ['light', 'dark']) for (const pick of ['tower', 'region']) list.push([`chosen-${pick}-${device}-${mode}`, size, `world=large&pick=${pick}&mode=${mode}`]);
     for (const [name, [w, h], query] of list) {
       if (only.length > 0 && !only.some((o) => name.includes(o))) continue;
       const before = api.problems.length;
