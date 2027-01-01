@@ -99,7 +99,7 @@ export function groupSpots(count: number): readonly { readonly x: number; readon
   });
 }
 /** How tall the body of a tower stands now (world units). */
-export const standing = (t: TowerView, height: number, look: TowerLook): number => tallOf(height) * (look.level === -1 ? 0.45 : 1) * t.grow * (1 + (t.wide - 1) * 0.5);
+export const standing = (t: TowerView, height: number, look: TowerLook): number => tallOf(height) * (look.level === -1 ? 0.45 : 1) * t.grow * (1 + (t.wide - 1) * 1.3);
 
 export interface Picture {
   size(size: Size, dpr: number): void;
@@ -129,6 +129,8 @@ export function makePicture(canvas: HTMLCanvasElement, lost: () => void): Pictur
   const lands = new Lands((m) => stage.add(m), (m) => stage.remove(m));
   const stone = (): MeshLambertMaterial => new MeshLambertMaterial();
   const flat = (opacity = 1): MeshBasicMaterial => new MeshBasicMaterial({ side: DoubleSide, transparent: opacity < 1, opacity, depthWrite: false });
+  /* Drawn after the land and before the towers, over everything that is ground. */
+  const painted = (): MeshBasicMaterial => new MeshBasicMaterial({ side: DoubleSide, depthWrite: false, depthTest: false });
   /* One unit high, its foot at 0. */
   const pillar = (sides: number, upper: number, lower: number): CylinderGeometry => { const g = new CylinderGeometry(upper, lower, 1, sides); g.translate(0, 0.5, 0); return g; };
   const lying = <G extends BufferGeometry>(g: G): G => { g.rotateX(-Math.PI / 2); return g; };
@@ -141,20 +143,22 @@ export function makePicture(canvas: HTMLCanvasElement, lost: () => void): Pictur
     return g;
   };
   const shadowMaterial = flat(0.2);
-  const roadMaterial = flat(0.99);
+  const roadMaterial = painted();
   const roads = new Many(lying(new PlaneGeometry(1, 1)), roadMaterial, 9000, 11);
   const heads = new Many(headShape(), roadMaterial, 9000, 12);
   const shadows = new Many(lying(new CircleGeometry(1, 20)), shadowMaterial, 7000, 13);
-  const rings = new Many(lying(new RingGeometry(0.8, 1, 40)), flat(0.999), 64, 14);
+  const rings = new Many(lying(new RingGeometry(0.8, 1, 40)), painted(), 64, 14);
   const plain = new Many(pillar(9, 0.9, 1), stone(), 7000, 20);
   const round = new Many(pillar(28, 0.9, 1), stone(), 1600, 20);
   const feet = new Many(pillar(28, 1.12, 1.22), stone(), 1600, 20);
-  const crowns = new Many(pillar(28, 1.16, 1.02), stone(), 1600, 20);
-  const collars = new Many(pillar(28, 1.1, 1.1), stone(), 4800, 20);
+  const crowns = new Many(pillar(28, 1.1, 1), stone(), 1600, 20);
+  const roofs = new Many(pillar(28, 0, 1), stone(), 1600, 20);
+  const collars = new Many(pillar(28, 1.03, 1.03), stone(), 4800, 20);
+  const lids = new Many(lying(new CircleGeometry(1, 28)), new MeshLambertMaterial(), 1600, 21);
   const doors = new Many(doorShape(), stone(), 1600, 21);
   const stars = new Many(starShape(), stone(), 1600, 20);
   const stubs = new Many(pillar(18, 0.92, 1), stone(), 1200, 20);
-  const many = [roads, heads, shadows, rings, plain, round, feet, crowns, collars, doors, stars, stubs];
+  const many = [roads, heads, shadows, rings, plain, round, feet, crowns, roofs, collars, lids, doors, stars, stubs];
   for (const m of many) stage.add(m.mesh);
 
   const MOST_SIGNS = 3000;
@@ -171,7 +175,7 @@ export function makePicture(canvas: HTMLCanvasElement, lost: () => void): Pictur
   let palette: MapPalette | null = null;
   let bodies: readonly Color[] = [];
   let water: Rgb = [0, 0, 0];
-  const c3 = { pale: new Color(), stone: new Color(), accent: new Color(), goal: new Color(), begin: new Color(), ink: new Color(), road: new Color(), soft: new Color(), dark: new Color(), crown: new Color(), low: new Color(), door: new Color() };
+  const c3 = { pale: new Color(), stone: new Color(), accent: new Color(), goal: new Color(), begin: new Color(), ink: new Color(), road: new Color(), soft: new Color(), dark: new Color(), crown: new Color(), low: new Color(), door: new Color(), hollow: new Color() };
   const tone = new Color();
 
   const paint = (p: MapPalette, c: MapColours): void => {
@@ -184,10 +188,11 @@ export function makePicture(canvas: HTMLCanvasElement, lost: () => void): Pictur
     c3.stone = colour(p.dark ? [150, 146, 138] : [226, 224, 216]);
     c3.accent = new Color(c.accent); c3.goal = new Color(c.above); c3.begin = new Color(c.begin); c3.ink = new Color(c.ink); c3.soft = new Color(c.soft);
     c3.road = colour(mix(p.land, p.ink, p.dark ? 0.5 : 0.42));
-    c3.crown = colour(p.dark ? [250, 247, 238] : [244, 240, 230]);
+    c3.crown = colour(p.dark ? [226, 222, 212] : [232, 228, 216]);
+    c3.hollow = colour(mix(c.bodies[DISC]!, p.dark ? [30, 30, 36] : [12, 14, 26], 0.45));
     c3.low = colour(p.dark ? [96, 96, 92] : [168, 166, 158]);
     c3.door = colour(p.dark ? [40, 40, 48] : [252, 236, 190]);
-    sky.intensity = p.dark ? 1.9 : 2.3; sun.intensity = p.dark ? 1.5 : 2.1;
+    sky.intensity = p.dark ? 1.7 : 2; sun.intensity = p.dark ? 1.3 : 1.35;
     shadowMaterial.color.set(0x000000); shadowMaterial.opacity = p.dark ? 0.34 : 0.17;
     (signMaterial.uniforms.uSigns!.value as CanvasTexture | null)?.dispose();
     signMaterial.uniforms.uSigns!.value = signTexture(c);
@@ -264,14 +269,19 @@ export function makePicture(canvas: HTMLCanvasElement, lost: () => void): Pictur
         /* Everything fine lies inside the body first and grows out of it. */
         const out = 0.86 + 0.14 * detail;
         feet.put(t.x, t.ground, t.y, r * out, 5 * detail, r * out, c3.low);
-        if (look.level !== -1) crowns.put(t.x, t.ground + tall - 1, t.y, r * out, 7 * detail, r * out, waits ? c3.pale : c3.crown);
-        for (let k = 0; k < look.level; k += 1) collars.put(t.x, t.ground + tall * (0.84 - 0.13 * k), t.y, r * out, 3.4, r * out, look.level === 3 ? c3.begin : c3.crown);
-        if (look.level === 3) stars.put(t.x, t.ground + tall + 5, t.y, r * 0.62 * detail, 20 * detail, r * 0.62 * detail, c3.begin);
+        if (look.level !== -1) {
+          crowns.put(t.x, t.ground + tall - 1, t.y, r * out, 5 * detail, r * out, waits ? c3.pale : c3.crown);
+          /* Not won yet: open above, one looks into it. Won: a roof. */
+          if (look.level === 0) lids.put(t.x, t.ground + tall - 1 + 5.3 * detail, t.y, r * 0.84, 1, r * 0.84, waits ? c3.pale : c3.hollow);
+          else roofs.put(t.x, t.ground + tall - 1 + 5 * detail, t.y, r * 1.02, 15 * detail, r * 1.02, tone);
+        }
+        for (let k = 0; k < look.level; k += 1) collars.put(t.x, t.ground + tall * (0.84 - 0.14 * k), t.y, r * out, 3, r * out, look.level === 3 ? c3.begin : c3.crown);
+        if (look.level === 3) stars.put(t.x, t.ground + tall + 12 * detail, t.y, r * 0.4 * detail, 20 * detail, r * 0.4 * detail, c3.begin);
         if (look.level === 0 && !waits) doors.put(t.x, t.ground + 1, t.y + r * 0.8, r * 0.85 * detail, Math.min(24, tall * 0.55), r * 0.5 * detail, c3.door);
       }
       const size = Math.min(26, 15 + px * 0.05);
       const clear = soft(28, 42, px);
-      if (look.care > 0) putSign(t.x, t.ground + tall + 14 + (look.level === 3 ? 20 : 0), t.y, look.care === 1 ? 0 : 1, size, clear);
+      if (look.care > 0) putSign(t.x, t.ground + tall + 30 + (look.level === 3 ? 14 : 0), t.y, look.care === 1 ? 0 : 1, size, clear);
       else if (look.level === -1) putSign(t.x, t.ground + tall + 12, t.y, 2, size, clear);
 
       const close = soft(CLOSE_FROM, CLOSE_TO, px);

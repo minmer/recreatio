@@ -14,17 +14,17 @@ import { onLand, towersIn, type MapIndex, type MapRegion } from '../map/model';
 import { groundAt, groundBox, project, soft, type Eye } from './camera3';
 
 /** Pixels between neighbouring towers: from here towers grow out of the land, and there they are whole. */
-export const GROW_FROM = 11, GROW_TO = 24;
+export const GROW_FROM = 11, GROW_TO = 20;
 /** Steps, door, crown and star appear between these. */
 export const DETAIL_FROM = 34, DETAIL_TO = 60;
 /** The names of all towers, and the group figures round a tower. */
 export const NAMES_AT = 74, CLOSE_FROM = 170, CLOSE_TO = 280;
 /** World units: a tower at its foot, and the sea under the land. */
 export const RADIUS = 26;
-const SEA = 42;
+const SEA = 42, FEW = 400;
 
 /** How high a tower stands (world units) for its height in Orbis: always higher for more, but never out of all proportion. */
-export const tallOf = (height: number): number => 24 + 20 * Math.log2(1 + Math.max(0, height));
+export const tallOf = (height: number): number => 30 + 20 * Math.log2(1 + Math.max(0, height));
 
 export interface LandView {
   readonly region: MapRegion;
@@ -94,7 +94,8 @@ function candidates(index: MapIndex, e: Eye): readonly number[] {
 
 export function sceneOf(index: MapIndex, e: Eye, part: PartView | null = null): Scene {
   const from = openFrom(e.size);
-  const grow0 = growFrom(e.size);
+  /* Few towers: seen from further off, there is nothing to keep apart. */
+  const grow0 = index.ids.length <= FEW ? Math.min(5, growFrom(e.size)) : growFrom(e.size);
   const grow1 = grow0 * (GROW_TO / GROW_FROM);
   const small = index.ids.length <= SMALL_WORLD;
   const ring = quad(e, 40);
@@ -131,8 +132,8 @@ export function sceneOf(index: MapIndex, e: Eye, part: PartView | null = null): 
       if (at === null || at.x < -80 || at.x > e.size.w + 80 || at.y < -40 || at.y > e.size.h + 260 * at.s) continue;
       const grow = small ? 1 : soft(grow0, grow1, GAP * at.s);
       if (grow < 0.02) continue;
-      /* In a small world a tower never becomes a speck: it is drawn wider from afar, as far as its neighbours leave room. */
-      const wide = small ? Math.min(2.1, Math.max(1, 9 / (RADIUS * at.s))) : 1;
+      /* Further off a tower is drawn wider, as far as its neighbours leave room: it never becomes a speck. */
+      const wide = small ? Math.min(2.1, Math.max(1, 9 / (RADIUS * at.s))) : Math.min(1.7, Math.max(1, 7 / (RADIUS * at.s)));
       towers.push({ i, x, y, ground, s: at.s, sx: at.x, sy: at.y, grow, wide });
     }
     const most = mostTowers(e.size);

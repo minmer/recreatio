@@ -160,8 +160,8 @@
 /* -- 3D: the picture below, names and hands above it ------------------------------------------------------- */
 .orb-ground { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .orb-over { position: absolute; inset: 0; background: none; }
-.orb-where {
-  position: absolute; top: var(--wk-space-2); left: var(--wk-space-2); max-width: min(24rem, calc(100% - 5rem)); margin: 0; padding: 0 var(--wk-space-2); pointer-events: none;
+.orb-standing {
+  position: absolute; top: var(--wk-space-2); left: var(--wk-space-2); max-width: min(24rem, calc(100% - 5rem)); margin: 0; padding: 0 var(--wk-space-2); line-height: 1.8; pointer-events: none;
   color: var(--wk-ink); background: color-mix(in srgb, var(--wk-surface) 82%, transparent); border-radius: var(--wk-radius); font-size: var(--wk-text-sm);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }

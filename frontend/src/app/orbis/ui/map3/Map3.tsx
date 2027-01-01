@@ -164,9 +164,7 @@ export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
       f.now = over ? 0 : to > f.now ? Math.min(to, f.now + step) : Math.max(to, f.now - step);
       if (f.now !== to) fading = true;
       if (f.now <= 0 && to === 0) { all.delete(key); continue; }
-      const alpha = f.now * f.block.seen;
-      if (alpha < 0.02) continue;
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = f.now;
       const b = f.block;
       if (b.kind === 'begin' || b.kind === 'need') { pill(ctx, b.box.x, b.box.y, b.box.w, b.box.h, c); ctx.strokeStyle = b.kind === 'begin' ? c.begin : c.accent; ctx.lineWidth = b.kind === 'begin' ? 2 : 1.5; ctx.stroke(); }
       let y = b.y + (b.kind === 'begin' || b.kind === 'need' ? b.box.h / 2 - FONT.tower.size * 0.65 : 1);
@@ -356,7 +354,7 @@ export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
     const s = shown.current, p = live.current;
     if (s === null) return null;
     const within = (b: Block): boolean => x >= b.box.x && x <= b.box.x + b.box.w && y >= b.box.y - 5 && y <= b.box.y + b.box.h + 5;
-    const near = s.blocks.find((b) => b.kind !== 'region' && b.seen > 0.4 && within(b));
+    const near = s.blocks.find((b) => b.kind !== 'region' && within(b));
     if (near?.thing != null) return near.thing;
     /* The whole pillar can be taken; of two behind each other the nearer one. */
     let best: TowerId | null = null; let least = Infinity;
@@ -374,7 +372,7 @@ export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
       if (score < least) { least = score; best = id; }
     }
     if (best !== null) return { kind: 'tower', id: best };
-    const label = s.blocks.find((b) => b.kind === 'region' && b.seen > 0.3 && within(b));
+    const label = s.blocks.find((b) => b.kind === 'region' && within(b));
     if (label?.thing != null) return label.thing;
     const [wx, wy] = groundAt(s.eye, x, y);
     for (let i = s.scene.lands.length - 1; i >= 0; i -= 1) {
@@ -469,7 +467,7 @@ export const Map3 = forwardRef<MapHandle, Map3Props>(function Map3(props, ref) {
         ref={canvas} className="orb-canvas orb-over" tabIndex={0} role="application" aria-label={`${props.label} ${t('orbisMap.three.keys')}`}
         onPointerDown={down} onPointerMove={moved} onPointerUp={up} onPointerCancel={up} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}
       />
-      {where.length > 0 && <p className="orb-where">{where.map((r) => props.words(props.index.world.regions.get(r.id)?.title)).filter((s) => s !== '').join(' › ')}</p>}
+      {where.length > 0 && <p className="orb-standing">{where.map((r) => props.words(props.index.world.regions.get(r.id)?.title)).filter((s) => s !== '').join(' › ')}</p>}
       <ul className="orb-sight" aria-label={props.listName}>
         {rested.map((thing) => (
           <li key={`${thing.kind}:${thing.id}`}>

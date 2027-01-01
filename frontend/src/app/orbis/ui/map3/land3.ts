@@ -8,6 +8,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, ShaderMateria
 
 import type { Rgb } from '../../../cogita/worldmap/wmColors';
 import { coastOf, seedOf, type MapRegion } from '../map/model';
+import { groundOf, reachOf } from './ground';
 import type { LandView } from './levels';
 
 const VERTEX = /* glsl */ `
@@ -15,11 +16,11 @@ attribute vec2 dir; attribute float part;
 uniform float uTop, uBase, uPx, uRim, uPad;
 varying float vPart; varying vec2 vDir; varying float vFar;
 void main() {
-  float wide = part < 0.5 ? 0.0 : part < 3.5 ? uRim : 8.0;
+  float wide = part < 0.5 ? 0.0 : part < 3.5 ? uRim : part < 4.5 ? 8.0 : -1.5;
   vec2 at = position.xy + dir * (uPad + wide * uPx);
-  float h = part < 0.5 ? uTop : part < 2.5 ? uTop - 0.4 * uPx : part < 3.5 ? uBase : uBase + 0.2 * uPx;
+  float h = part < 0.5 ? uTop : part < 2.5 ? uTop - 0.4 * uPx : part < 3.5 ? uBase : part > 4.5 && part < 5.5 ? uTop - 0.4 * uPx : uBase + 0.2 * uPx;
   vec4 eye = viewMatrix * modelMatrix * vec4(at.x, h, at.y, 1.0);
-  vPart = part; vDir = dir; vFar = -eye.z;
+  vPart = part > 5.5 ? 4.0 : part > 4.5 ? 1.0 : part; vDir = dir; vFar = -eye.z;
   gl_Position = projectionMatrix * eye;
 }`;
 const FRAGMENT = /* glsl */ `
@@ -36,51 +37,76 @@ void main() {
 const waveAt = (seed: number, a: number): number =>
   0.55 * Math.sin((3 + Math.floor(seed * 3)) * a + seed * 6.28) + 0.3 * Math.sin((7 + Math.floor((seed * 13) % 4)) * a + seed * 37.7) + 0.15 * Math.sin(17 * a + seed * 91.1);
 
+/** Is this point well inside another circle? Then no coast is to be seen there. */
+function coverOf(region: MapRegion, zoom: number): (x: number, y: number, own: number) => boolean {
+  const cell = Math.max(60, ...region.land.map((c) => c.r)) * 1.2;
+  const grid = new Map<string, number[]>();
+  const less = 3 + 3 / zoom;
+  region.land.forEach((c, k) => {
+    const r = c.r;
+    for (let x = Math.floor((c.x - r) / cell); x <= Math.floor((c.x + r) / cell); x += 1) for (let y = Math.floor((c.y - r) / cell); y <= Math.floor((c.y + r) / cell); y += 1) {
+      const key = `${x}:${y}`;
+      const list = grid.get(key);
+      if (list === undefined) grid.set(key, [k]); else list.push(k);
+    }
+  });
+  const reach = reachOf(region) - less;
+  return (x, y, own) => (grid.get(`${Math.floor(x / cell)}:${Math.floor(y / cell)}`) ?? []).some((k) => {
+    const c = region.land[k]!;
+    const r = c.r + reach;
+    return k !== own && r > 0 && (c.x - x) ** 2 + (c.y - y) ** 2 < r * r;
+  });
+}
+
 /** `zoom`: a power of two; the corners are as many as one can see at it. */
 export function landGeometry(region: MapRegion, zoom: number): BufferGeometry {
-  const sides = region.land.map((c) => Math.max(12, Math.min(168, Math.ceil(3.4 * Math.sqrt(c.r * zoom)))));
-  const shallow = region.depth === 0;
-  /* Per corner: top, rim, cliff above and below, shallow; and a middle for each fan. */
-  const fans = shallow ? 3 : 2;
-  const per = fans + 2;
-  const points = sides.reduce((a, n) => a + n * per + fans, 0);
-  const faces = sides.reduce((a, n) => a + n * (fans + 2), 0);
-  const at = new Float32Array(points * 3), dir = new Float32Array(points * 2), part = new Float32Array(points);
-  const index = new Uint32Array(faces * 3);
-  let p = 0; let f = 0;
+  const at: number[] = [], dir: number[] = [], part: number[] = [], index: number[] = [];
   const put = (x: number, y: number, dx: number, dy: number, which: number): number => {
-    at[p * 3] = x; at[p * 3 + 1] = y; dir[p * 2] = dx; dir[p * 2 + 1] = dy; part[p] = which; p += 1;
-    return p - 1;
+    at.push(x, y, 0); dir.push(dx, dy); part.push(which);
+    return part.length - 1;
   };
-  const face = (a: number, b: number, c: number): void => { index[f] = a; index[f + 1] = b; index[f + 2] = c; f += 3; };
+  const shallow = region.depth === 0;
+  const covered = coverOf(region, zoom);
   region.land.forEach((c, k) => {
-    const n = sides[k]!;
+    const n = Math.max(12, Math.min(220, Math.ceil(4.6 * Math.sqrt(c.r * zoom))));
     const seed = seedOf(`${Math.round(c.x)}:${Math.round(c.y)}:${Math.round(c.r)}`);
     /* What the coast is widened by from afar is given to the shader (`uPad`), so that it grows without steps. */
     const { wave, pad } = coastOf(region, c.r, 1e9);
-    const x = c.x - region.x, y = c.y - region.y;
-    const round = (which: number): number => {
-      const first = p;
-      for (let i = 0; i < n; i += 1) {
-        const a = (i / n) * Math.PI * 2;
-        const r = c.r + pad + wave * waveAt(seed, a);
-        put(x + Math.cos(a) * r, y + Math.sin(a) * r, Math.cos(a), Math.sin(a), which);
-      }
-      return first;
-    };
-    for (const which of shallow ? [0, 1, 4] : [0, 1]) {
-      const first = round(which);
-      const middle = put(x, y, 0, 0, which);
-      for (let i = 0; i < n; i += 1) face(middle, first + i, first + ((i + 1) % n));
+    const corners = Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      const r = c.r + pad + wave * waveAt(seed, a);
+      const x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r;
+      return { x: x - region.x, y: y - region.y, dx: Math.cos(a), dy: Math.sin(a), hidden: covered(x, y, k) };
+    });
+    const middle = put(c.x - region.x, c.y - region.y, 0, 0, 0);
+    const first = part.length;
+    for (const o of corners) put(o.x, o.y, o.dx, o.dy, 0);
+    for (let i = 0; i < n; i += 1) index.push(middle, first + i, first + ((i + 1) % n));
+    /* Rim, cliff and shallow water only where there is a coast: a land of many circles is nearly all inside. */
+    for (let i = 0; i < n; i += 1) {
+      const p = corners[i]!, q = corners[(i + 1) % n]!;
+      if (p.hidden && q.hidden) continue;
+      const strip = (upper: number, lower: number): void => {
+        const a = put(p.x, p.y, p.dx, p.dy, upper), b = put(q.x, q.y, q.dx, q.dy, upper), c2 = put(p.x, p.y, p.dx, p.dy, lower), d = put(q.x, q.y, q.dx, q.dy, lower);
+        index.push(a, b, c2, b, d, c2);
+      };
+      /* 5 and 6: the inner edge of a rim, a little under the land. */
+      strip(5, 1);
+      strip(2, 3);
+      if (shallow) strip(6, 4);
     }
-    const upper = round(2), lower = round(3);
-    for (let i = 0; i < n; i += 1) { const j = (i + 1) % n; face(upper + i, upper + j, lower + i); face(upper + j, lower + j, lower + i); }
   });
+  const { holes, half } = groundOf(region);
+  for (const [x, y] of holes) {
+    const a = put(x - region.x - half, y - region.y - half, 0, 0, 0);
+    put(x - region.x + half, y - region.y - half, 0, 0, 0); put(x - region.x - half, y - region.y + half, 0, 0, 0); put(x - region.x + half, y - region.y + half, 0, 0, 0);
+    index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
   const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(at, 3));
-  g.setAttribute('dir', new BufferAttribute(dir, 2));
-  g.setAttribute('part', new BufferAttribute(part, 1));
-  g.setIndex(new BufferAttribute(index, 1));
+  g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
+  g.setAttribute('dir', new BufferAttribute(new Float32Array(dir), 2));
+  g.setAttribute('part', new BufferAttribute(new Float32Array(part), 1));
+  g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
   return g;
 }
 
