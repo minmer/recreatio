@@ -10,7 +10,7 @@ import type { RegionLook, TowerLook } from '../../run/session';
 import { careOf, careWidth, FONT, shorten, Taken, wrap, type Care, type Font, type Rect } from '../map/frame';
 import type { MapIndex, MapRegion } from '../map/model';
 import { groundAt, project, soft, type Eye } from './camera3';
-import { groundOf, reachOf } from './ground';
+import { groundOf, reachOf } from '../map/ground';
 import { CLOSE_FROM, CLOSE_TO, NAMES_AT, RADIUS, type LandView, type Scene, type TowerView } from './levels';
 import { groupSpots, standing } from './scene3';
 

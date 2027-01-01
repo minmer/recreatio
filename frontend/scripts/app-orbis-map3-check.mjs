@@ -12,7 +12,7 @@ import { makeLargeWorld, makeSession, makeWorld } from './orbis-map-world.mjs';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-orbis-map3-'));
 const app = join(process.cwd(), 'src/app/orbis/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), ['ui/map/camera', 'ui/map/model', 'ui/map/frame', 'ui/map3/camera3', 'ui/map3/levels', 'ui/map3/names3', 'ui/map3/ground', 'place/place'].map((f) => `export * from '${app}${f}';\n`).join(''));
+await writeFile(join(workspace, 'entry.ts'), ['ui/map/camera', 'ui/map/model', 'ui/map/frame', 'ui/map3/camera3', 'ui/map3/levels', 'ui/map3/names3', 'ui/map/ground', 'place/place'].map((f) => `export * from '${app}${f}';\n`).join(''));
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'), logLevel: 'error', nodePaths: [join(process.cwd(), 'node_modules')] });
 const M = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 

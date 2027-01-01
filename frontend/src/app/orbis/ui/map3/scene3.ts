@@ -227,7 +227,7 @@ export function makePicture(canvas: HTMLCanvasElement, lost: () => void): Pictur
     const [ax, ay, ah] = 'i' in from ? [from.x, from.y, from.ground] : from;
     const dx = to.x - ax, dy = to.y - ay;
     const long = Math.hypot(dx, dy);
-    if (long < RADIUS * 2.4) return;
+    if (long < RADIUS * 2.4 || width * to.s < 0.7) return;
     const ux = dx / long, uy = dy / long;
     const gap = RADIUS * 1.35, tip = width * 2.6;
     const body = long - gap * 2 - tip;

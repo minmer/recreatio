@@ -8,7 +8,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, ShaderMateria
 
 import type { Rgb } from '../../../cogita/worldmap/wmColors';
 import { coastOf, seedOf, type MapRegion } from '../map/model';
-import { groundOf, reachOf } from './ground';
+import { groundOf, reachOf } from '../map/ground';
 import type { LandView } from './levels';
 
 const VERTEX = /* glsl */ `

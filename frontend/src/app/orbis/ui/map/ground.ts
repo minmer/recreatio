@@ -1,8 +1,8 @@
 /**
- * ORBIS 3D — A LAND AS A GRID (pure): where it is broadest, so that its name has room, and the pin holes between its circles. Made once per region.
+ * ORBIS MAPS — A LAND AS A GRID (pure): where it is broadest, so that its name has room, and the pin holes between its circles. Made once per region.
  */
 
-import { regionBox, type MapRegion } from '../map/model';
+import { regionBox, type MapRegion } from './model';
 
 export interface Ground {
   /** Places for a name, the roomiest first; they belong to the land, so a name moves with it and never wanders. */

@@ -8,6 +8,7 @@ import type { RegionId, TowerId } from '../../core/types';
 import type { PartView } from '../../run/chosen';
 import type { RegionLook, TowerLook } from '../../run/session';
 import type { Words } from '../../content/content';
+import { groundOf } from './ground';
 import { toScreen, toWorld, viewBox, type Box, type Cam, type Size } from './camera';
 import { coastOf, offCoast, regionBox, towersIn, type MapIndex, type MapRegion } from './model';
 
@@ -164,10 +165,12 @@ function wrapWhole(title: string, n: number, most: number, measure: (t: string) 
 /** Every sample point of the box (a grid fine enough for the notches between circles) on the land of this region, as far as its coast surely reaches (`margin` off it). */
 export function onOwnLand(region: MapRegion, box: Box, s: number, margin: number): boolean {
   const inner = region.land.map((c) => { const { pad, wave } = coastOf(region, c.r, s); return { x: c.x, y: c.y, r: Math.max(0, c.r + pad - wave - margin) }; });
+  /* A pin hole between the circles of a land is no coast. */
+  const { holes, half } = groundOf(region);
   const nx = Math.max(4, Math.ceil(((box.x1 - box.x0) * s) / 12)); const ny = Math.max(2, Math.ceil(((box.y1 - box.y0) * s) / 8));
   for (let i = 0; i <= nx; i += 1) for (let k = 0; k <= ny; k += 1) {
     const x = box.x0 + ((box.x1 - box.x0) * i) / nx; const y = box.y0 + ((box.y1 - box.y0) * k) / ny;
-    if (!inner.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 <= c.r * c.r)) return false;
+    if (!inner.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 <= c.r * c.r) && !holes.some(([hx, hy]) => Math.abs(hx - x) <= half && Math.abs(hy - y) <= half)) return false;
   }
   return true;
 }
@@ -429,6 +432,7 @@ export function frameOf(index: MapIndex, cam: Cam, size: Size, deps: FrameDeps):
           const { w, h } = block;
           const places: [number, number][] = [];
           for (const shift of [0, -0.8, 0.8, -1.6, 1.6]) places.push([sx, sy - h / 2 + shift * h], [cx, cy - h / 2 + shift * h]);
+          for (const [gx, gy] of groundOf(region).places.slice(0, 10)) { const [x, y] = toScreen(cam, size, gx, gy); places.push([x, y - h / 2]); }
           placed = put(block, held(places, w), (r) => onOwnLand(region, worldBox(r), cam.s, 1 / cam.s), places.length);
           if (placed) break;
         }
