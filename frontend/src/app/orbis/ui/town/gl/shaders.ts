@@ -35,20 +35,14 @@ float vnoise(vec2 p) {
 
 export const TERRAIN_VS = /* glsl */ `
 attribute vec3 aLand;
-attribute vec4 aTint;
-attribute vec2 aCoarse;
-uniform vec2 uMorph;
-varying vec4 vTint;
 varying vec3 vW;
 varying vec3 vN;
 varying float vShore;
 varying float vWood;
 varying float vAo;
 void main() {
-  /* Further away it goes over into the next coarser piece, so nothing jumps when that one takes its place; the seam hangs down (aCoarse.y). */
-  vec3 p = position; p.y = mix(p.y, aCoarse.x, clamp((distance(p, cameraPosition) - uMorph.x) / (uMorph.y - uMorph.x), 0.0, 1.0)) - aCoarse.y;
-  vec4 w = vec4(p, 1.0);
-  vTint = aTint; vW = w.xyz; vN = normal; vShore = aLand.x; vWood = aLand.y; vAo = aLand.z;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz; vN = normal; vShore = aLand.x; vWood = aLand.y; vAo = aLand.z;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -57,8 +51,7 @@ export const TERRAIN_FS = /* glsl */ `
 ${LIGHT}
 uniform sampler2D uGrass;
 uniform sampler2D uCover;
-uniform float uHas;
-varying vec4 vTint;
+uniform sampler2D uTint;
 uniform vec4 uBox;
 uniform vec3 uGrassC;
 uniform vec3 uSand;
@@ -79,18 +72,18 @@ vec2 grassAt(vec2 g) {
   return vec2(a.x / 0.5, a.y);
 #else
   vec2 b = texture2D(uGrass, mat2(0.819, -0.574, 0.574, 0.819) * g / (TILE * 1.73) + 0.37).rg;
-  vec2 m = mix(a, b, sm(0.35, 0.65, vnoise(abs(mod(g, 8192.0) - 4096.0) / 70.0)));
+  vec2 m = mix(a, b, sm(0.35, 0.65, vnoise(mod(g, 4096.0) / 70.0)));
   return vec2(m.x / 0.5, m.y);
 #endif
 }
 void main() {
   vec2 g = vec2(vW.x, -vW.z);
-  vec2 q = abs(mod(g, 8192.0) - 4096.0);
+  vec2 q = mod(g, 4096.0);
   vec2 uv = (g - uBox.xy) / uBox.zw;
-  float inBox = uHas;
+  float inBox = step(0.0, uv.x) * step(0.0, uv.y) * step(uv.x, 1.0) * step(uv.y, 1.0);
   /* The land of each quarter has a breath of its own colour, as the regions of the earlier world. */
-  vec4 own = vTint;
-  float edge = own.a;
+  vec4 own = texture2D(uTint, uv);
+  float edge = inBox * own.a;
   float m = 0.65 * vnoise(q / 240.0) + 0.35 * vnoise(mat2(0.8, -0.6, 0.6, 0.8) * q / 90.0 + 17.0);
   vec3 tint = uGrassC * (1.0 + 0.16 * (m - 0.5)) * (1.0 + 0.05 * clamp(vW.y / 120.0, 0.0, 1.0));
   tint = mix(tint, own.rgb, edge * uTintK);
@@ -145,21 +138,22 @@ void main() {
 `;
 
 export const SEA_VS = /* glsl */ `
-attribute float aShore;
-varying float vShore;
 varying vec3 vW;
-void main() { vShore = aShore; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
 `;
 export const SEA_FS = /* glsl */ `
 ${LIGHT}
-varying float vShore;
+uniform sampler2D uShore;
+uniform vec4 uShoreBox;
 uniform vec3 uWater;
 uniform vec3 uSand;
 uniform float uTime;
 varying vec3 vW;
 void main() {
   vec2 g = vec2(vW.x, -vW.z);
-  float d = max(vShore, -128.0);
+  vec2 uv = (g - uShoreBox.xy) / uShoreBox.zw;
+  float d = -128.0;
+  if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) d = texture2D(uShore, uv).r * 255.0 - 128.0;
   float shelf = sm(-122.0, -6.0, d);
   float shallow = shelf * shelf * (3.0 - 2.0 * shelf);
   vec3 near = mix(mix(uWater, uSand, 0.42), vec3(0.62, 0.86, 0.84) * (0.55 + 0.45 * dot(uWater, vec3(0.333))), 0.18) * 1.06;
@@ -168,7 +162,7 @@ void main() {
   vec3 v = normalize(cameraPosition - vW);
   col = mix(col, uSkyCol * 1.3, pow(1.0 - max(dot(v, n), 0.0), 4.0) * 0.45);
   col += uSunCol * pow(max(dot(reflect(-v, n), uSun), 0.0), 80.0) * 0.22;
-  float foam = (1.0 - sm(0.0, 3.5 + fwidth(d), abs(d + 3.0 + 1.5 * vnoise(g / 14.0)))) / (1.0 + fwidth(d) * 0.12);
+  float foam = 1.0 - sm(0.0, 3.5, abs(d + 3.0 + 1.5 * vnoise(g / 14.0)));
   col = mix(col, vec3(1.0), foam * 0.4);
   gl_FragColor = vec4(fogged(col * (uSkyCol + uSunCol * 0.6), vW), 1.0);
 }
@@ -303,58 +297,4 @@ export const POOL_FS = /* glsl */ `
 uniform float uNight;
 varying vec2 vU;
 void main() { float r = 1.0 - smoothstep(0.0, 1.0, length(vU)); gl_FragColor = vec4(vec3(1.0, 0.72, 0.36) * r * r * 0.55 * uNight, 1.0); }
-`;
-
-/* A house seen from further off: one body with a roof, as large and as coloured as the real one. Where a house would be a speck, fewer stand for all, larger. */
-export const ROOF_VS = /* glsl */ `
-attribute float aPart;
-attribute vec4 iAt;
-attribute vec4 iSize;
-attribute vec4 iWall;
-attribute vec4 iRoof;
-attribute vec2 iRank;
-uniform vec2 uGrow;
-varying vec3 vN;
-varying vec3 vW;
-varying vec3 vC;
-varying vec3 vU;
-void main() {
-  float far = distance(iAt.xyz, cameraPosition);
-  float f = clamp(far * uGrow.x / iSize.x, 1.0, iRank.y);
-  float keep = clamp((1.15 / (f * f) - iRank.x) * 7.0 + step(f, 1.02), 0.0, 1.0) * step(0.001, iSize.y);
-  float c = sin(iAt.w), d = cos(iAt.w);
-  vec3 p = position;
-  float roof = step(0.5, aPart);
-  vec3 q = vec3(p.x * iSize.x, p.y < 0.5 ? -4.0 : p.y < 1.5 ? iSize.y : iSize.y + iSize.w, p.z * iSize.z);
-  if (roof > 0.5) { q.x *= 1.1; q.z *= 1.08; }
-  vU = vec3(aPart < 0.5 ? (abs(normal.x) > 0.5 ? p.z * iSize.z : p.x * iSize.x) : 0.0, q.y, roof);
-  q *= f * keep;
-  vec3 o = vec3(q.x * d + q.z * c, q.y, -q.x * c + q.z * d);
-  vec3 n = roof > 0.5 && abs(normal.x) > 0.1 ? normalize(vec3(sign(normal.x) * iSize.w, iSize.x * 0.5, 0.0)) : normal;
-  vN = vec3(n.x * d + n.z * c, n.y, -n.x * c + n.z * d);
-  vC = roof > 0.5 ? iRoof.rgb : iWall.rgb; vU.z += iWall.a * 2.0;
-  vW = iAt.xyz + o;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
-}
-`;
-export const ROOF_FS = /* glsl */ `
-${LIGHT}
-varying vec3 vN;
-varying vec3 vW;
-varying vec3 vC;
-varying vec3 vU;
-void main() {
-  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-  float lit = floor(vU.z * 0.5 + 0.01), roof = step(0.5, vU.z - lit * 2.0);
-  vec3 c = vC * (0.94 + 0.12 * vnoise(vW.xz / 7.0));
-  vec3 o = rimmed(shade(c, n, 1.0, 1.0), n, vW);
-  if (roof < 0.5) {
-    vec2 w = vec2(fract(vU.x / 6.0 + 0.5), fract(vU.y / 9.0)); float px = max(fwidth(vU.x) / 6.0, fwidth(vU.y) / 9.0);
-    float pane = sm(0.24, 0.17, abs(w.x - 0.5)) * sm(0.25, 0.18, abs(w.y - 0.56)) * step(2.0, vU.y);
-    pane = mix(pane, 0.24, sm(0.25, 0.7, px));
-    vec3 glass = lit > 1.5 ? vec3(1.0, 0.86, 0.58) * mix(0.96, 1.18, uNight) : vec3(0.3, 0.31, 0.33) * (uSkyCol + 0.1);
-    o = mix(o, glass, pane * 0.85);
-  }
-  gl_FragColor = vec4(fogged(o, vW), 1.0);
-}
 `;
