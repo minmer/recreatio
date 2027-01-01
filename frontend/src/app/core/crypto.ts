@@ -308,7 +308,15 @@ export const Field = {
   ReviewPart: 'review_part',
 
   /* 0170 — whom I want no new conversation with, as I know the person, under the key of my own person (`chat/contactRules.ts`). */
-  ContactRuleLabel: 'contact_rule'
+  ContactRuleLabel: 'contact_rule',
+
+  /* 0174 — getting back into an account with chosen people (`recovery/flow.ts`): the master key under a random key, a part of that key for one helper, the
+     names for a helper, a name or the link of a helper for the person, the private half a helper opens their part with. */
+  RecoveryBox: 'recovery_box',
+  RecoveryPart: 'recovery_part',
+  RecoveryCard: 'recovery_card',
+  RecoveryLabel: 'recovery_label',
+  RecoveryHelperKey: 'recovery_helper_key'
 } as const;
 
 export type FieldName = (typeof Field)[keyof typeof Field];

@@ -440,6 +440,15 @@ public static class AccountDeletion
                 UPDATE app.access_holder SET name_sealed = NULL, link_sealed = NULL, away_key_sealed = NULL, back_until = NULL WHERE role_id IN (SELECT id FROM #doomed);
                 UPDATE app.access_link_note SET by_sealed = NULL WHERE by_role_id IN (SELECT id FROM #doomed);
                 UPDATE app.access_link_note SET about_sealed = NULL WHERE about_role_id IN (SELECT id FROM #doomed);';
+        -- 0174: the box, the parts and the requests of this account end, and so does helping others. The record stays: it holds only numbers, no name.
+        IF OBJECT_ID('app.recovery_helper', 'U') IS NOT NULL
+            EXEC sp_executesql N'
+                UPDATE c SET for_device = NULL FROM app.recovery_consent c JOIN app.recovery_request r ON r.id = c.request_id WHERE r.account_id = @account;
+                UPDATE app.recovery_request SET ended_at = SYSDATETIMEOFFSET() WHERE account_id = @account AND ended_at IS NULL;
+                UPDATE app.recovery_set SET ended_at = SYSDATETIMEOFFSET(), box_sealed = NULL WHERE account_id = @account AND ended_at IS NULL;
+                UPDATE app.recovery_helper SET ended_at = ISNULL(ended_at, SYSDATETIMEOFFSET()), share_sealed = NULL, card_sealed = NULL, private_sealed = NULL
+                 WHERE account_id = @account OR helper_account_id = @account;',
+                N'@account uniqueidentifier', @account = @account;
         UPDATE app.slug SET claimed_by_account_id = NULL WHERE claimed_by_account_id = @account;
         DELETE FROM app.account WHERE id = @account;
 

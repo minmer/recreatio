@@ -971,6 +971,44 @@ export async function deleteAccount(who: Who, typedLoginId: string, password: st
   if (was !== null) announceForget(was.loginId);
 }
 
+/* -- 0174: a new password, and getting back in with helpers (`recovery/`) ------------------------------------------------------- */
+
+/** The same slow computation for something that is not a password (the twelve digits of a new device). */
+export const argon2idBytes = (text: string, salt: Uint8Array): Promise<Uint8Array> => derivePasswordKey(text, salt);
+
+/** What proves the typed password to the service: never the key of the first way for an account that has keys of its own. */
+export async function passwordProof(who: Who, password: string): Promise<{ readonly signInKeyBase64Url: string } | { readonly passwordKeyBase64Url: string }> {
+  const key = await keyFor(who, password);
+  return key.way === 'own' ? { signInKeyBase64Url: toBase64Url(await signInKeyOf(key.key)) } : { passwordKeyBase64Url: toBase64Url(key.key) };
+}
+
+/** Everything a new password needs: a fresh salt, the key for signing in, the same master key sealed anew. The service can open none of it. */
+export async function newPasswordFor(accountId: string, master: Uint8Array, password: string): Promise<{
+  readonly held: HeldKey; readonly body: { readonly ownSaltBase64Url: string; readonly signInKeyBase64Url: string; readonly ownMasterSealedBase64Url: string };
+}> {
+  const salt = crypto.getRandomValues(new Uint8Array(ARGON.saltBytes)), ownKey = await derivePasswordKey(password, salt);
+  const sealed = await sealOwnMaster(accountId, ownKey, master);
+  return {
+    held: { key: ownKey, way: 'own' },
+    body: { ownSaltBase64Url: toBase64Url(salt), signInKeyBase64Url: toBase64Url(await signInKeyOf(ownKey)), ownMasterSealedBase64Url: sealed }
+  };
+}
+
+export const settleSession = (who: Who, held: HeldKey): Promise<Who> => settle(who, held);
+
+/** With the old password. Every other session ends; the other tabs of this browser ask this one for the new key. */
+export async function changePassword(who: Who, old: string, next: string): Promise<Who> {
+  const had = await keyFor(who, old);
+  const master = await openMasterWith(who, had).catch(() => { throw new WorkspaceError(t('core.session.wrongPassword')); });
+  try {
+    const fresh = await newPasswordFor(who.accountId, master, next);
+    const proof = had.way === 'own' ? { oldSignInKeyBase64Url: toBase64Url(await signInKeyOf(had.key)) } : { oldPasswordKeyBase64Url: toBase64Url(had.key) };
+    const now = await call<Who>('/auth/password', { method: 'POST', body: JSON.stringify({ ...proof, ...fresh.body }) });
+    announceForget(who.loginId);
+    return await settle(now, fresh.held);
+  } finally { master.fill(0); had.key.fill(0); }
+}
+
 export async function signOut(): Promise<void> {
   // Zuerst der Schlüssel, dann der Dienst: scheitert der Aufruf, soll trotzdem
   // nichts mehr im Speicher liegen.

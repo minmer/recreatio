@@ -14,7 +14,7 @@ import { useSyncExternalStore } from 'react';
 import { isObject } from './jsonKit';
 import { whoNow } from './session';
 
-export const TRIALS = ['orbis-filters', 'sources'] as const;
+export const TRIALS = ['orbis-filters', 'sources', 'recovery'] as const;
 export type Trial = (typeof TRIALS)[number];
 
 const slot = (accountId: string): string => `recreatio:trials:${accountId}`;
