@@ -27,7 +27,7 @@ for (const [name, text] of Object.entries(stubs)) {
 }
 const entry = join(workspace, 'entry.ts');
 await writeFile(entry, [
-  ...['importPage/formats', 'importPage/places', 'importPage/documents', 'importPage/orbisFlow', 'importPage/held', 'importPage/saveProgress', 'orbis/store/layer', 'orbis/import/example', 'orbis/ui/author/authorModel', 'orbis/world/stack'].map((m) => `export * from '${app}${m}';`),
+  ...['importPage/formats', 'importPage/places', 'importPage/documents', 'importPage/orbisFlow', 'importPage/held', 'importPage/saveProgress', 'orbis/store/layer', 'orbis/import/example', 'orbis/ui/author/authorModel', 'orbis/world/stack', 'orbis/store/town', 'orbis/store/openStack', 'orbis/ui/town/kept', 'orbis/ui/town/settle', 'orbis/ui/town/cities', 'orbis/ui/town/planner', 'orbis/ui/map/model'].map((m) => `export * from '${app}${m}';`),
   `export { CHECK_FORMATS } from '${app}importCheck/registry';`
 ].join('\n'));
 await build({
@@ -144,6 +144,16 @@ const unsure = await M.saveChange(stale.stack, stale.plan.change, { reopen, plan
 check('the last call is lost: nobody claims that nothing was written', [unsure.kind, unsure.kind === 'failed' && unsure.untouched], ['failed', false]);
 check('offline: the world is as before', (await M.planInto([tower], await reopen())).empty, false);
 
+{ /* Where the places of the houses are kept, an import gives the new ones theirs, and nobody moves; taking it back neither. */
+  const keep = async (stack) => { const index = M.mapIndex(M.mergeWorld(M.layersOf(stack))), town = M.townWorldOf(index, M.levelOf(index.world)); return new M.TownStore(stack).keep({ ...M.pack(M.keptFrom(town, await M.planAll(town, null, 0), 0, M.kindIn(index))), grown: false }); };
+  const places = async (stack) => { const s = new M.TownStore(stack), k = M.unpack(s.head, await s.read(s.head)); return Object.fromEntries([...k.cities.values()].flatMap((c) => [...c.plan.at].map(([t, i]) => [t, [c.plan.plots[i].x, c.plan.plots[i].y, c.plan.plots[i].kind].join()]))); };
+  const one = await reopen(); check('places: kept', await keep(one), null); const before = await places(await reopen());
+  const sampleTower = M.exampleTower(); const three = ['a', 'b', 'c'].map((k) => JSON.stringify({ format: 'recreatio/orbis-tower', version: 1, part: 'orbis', collection: 'motion', region: sampleTower.region, tower: { ...M.exampleTower().tower, name: `new-${k}`, title: `New ${k}` } }));
+  const now = await reopen(), plan3 = await M.planInto(three, now); if (plan3.change === null) throw new Error(JSON.stringify(plan3.errors)); const got = await M.saveChange(now, plan3.change, { reopen, plan: (s) => M.planInto(three, s) }), after = await places(await reopen());
+  check('places: an import gives three new houses a place, no other moves', [plan3.errors, got.kind, Object.keys(after).length - Object.keys(before).length, Object.keys(before).every((k) => after[k] === before[k])], [[], 'saved', 3, true]);
+  check('places: what the import gives back can be worked with at once', (await M.undo(got.layer)).ok, true);
+  const last = await places(await reopen()); check('places: taken back, the houses stand where they stood', Object.keys(before).every((k) => last[k] === before[k]), true);
+}
 const back = await M.undo((await reopen()).top);
 check('taken back', back.ok);
 check('taken back: the other change is gone again', [(await M.planInto([JSON.stringify({ format: 'recreatio/orbis-tower', version: 1, part: 'orbis', collection: 'motion', tower: { name: 'friction', title: 'Friction anew' } })], await reopen())).empty], [false]);

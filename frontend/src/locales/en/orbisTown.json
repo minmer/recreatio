@@ -18,5 +18,28 @@
     "won": "The house stands, and somebody lives in it.",
     "quiet": "The house is quiet: it is time to review.",
     "shut": "The shutters are closed."
+  },
+  "places": {
+    "button": "Places",
+    "title": "Where the houses stand",
+    "none": "The places are not kept yet. They are worked out each time, and houses may move when towers are added.",
+    "kept": "The places are kept: no house moves. New towers go into gardens or a suburb.",
+    "beneath": "The places come from the world this one lies on.",
+    "unread": "The kept places cannot be read now. What you see is worked out.",
+    "level": "They were kept for city level {kept}; the world now says {level}. That takes effect when you lay the town out anew.",
+    "fresh": "Some new houses only have a place for now.",
+    "safe": "What somebody has learned belongs to the tower, not to its place. The other maps stay as they are.",
+    "keep": "Keep these places",
+    "anew": "Lay out anew",
+    "back": "Back to the places before",
+    "preview": "Preview: {moved} of {houses} houses would stand elsewhere.",
+    "same": "Laid out anew, every house would stand where it stands now.",
+    "take": "Keep this arrangement",
+    "other": "Another arrangement",
+    "leave": "Leave it as it was",
+    "working": "Working it out: {done} of {of} cities",
+    "saving": "Saving …",
+    "done": "The places are kept.",
+    "wentBack": "The places before are back."
   }
 }

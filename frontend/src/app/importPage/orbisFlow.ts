@@ -130,7 +130,14 @@ export async function saveChange(
   /* A base of which the service shows an older state: what would be saved here may lean on something it does not have (DECISIONS D84). */
   if (stack.layers.some((l) => l.older)) return { kind: 'failed', message: t('orbisStore.save.olderState'), untouched: true };
   const saved = await commit(stack.top, change, say);
-  if (saved.ok) return { kind: 'saved', layer: saved.layer };
+  if (saved.ok) {
+    /* Where the houses of the town view have kept places, the new ones get theirs now. */
+    if (saved.layer.world.data.town !== undefined) {
+      const all = { ...stack, layers: [...stack.layers.slice(0, -1), saved.layer], top: saved.layer };
+      return { kind: 'saved', layer: await import('../orbis/ui/town/settle').then((m) => m.settleNew(all)).catch(() => saved.layer) };
+    }
+    return { kind: 'saved', layer: saved.layer };
+  }
   if (saved.why !== 'stale') return failedWith(saved);
   const fresh = await again.reopen();
   if (fresh === null) return failedWith(saved);

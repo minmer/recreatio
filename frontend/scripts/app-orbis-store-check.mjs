@@ -674,6 +674,26 @@ try {
     l = must(await M.layer.openLayer(ring, world));
     for (let i = 0; i < 4; i += 1) l = must(await M.save.commit(l, regionChange(M, l, [1, 2], `x${i}`)));
     check('3 three are kept, not more', [l.imports.length, named(M, l)], [3, 0]);
+    /* The places of the houses: no import, the state stays; an import and taking it back leave them alone; one way back. */
+    {
+      const next = (text, grown = false) => ({ head: { level: 2, variant: 0, scale: 0.5, seat: 'w:1' }, parts: [JSON.stringify(text)], grown });
+      const state = l.world.data.state, imports = l.imports.length;
+      l = must(await M.save.keepTown(l, next('first')));
+      const files = l.world.data.town.parts;
+      check('3 places of houses are kept without an import', [l.world.data.state, l.imports.length, files.length, named(M, l)], [state, imports, 1, 0]);
+      l = must(await M.save.commit(l, regionChange(M, l, [1, 2], 'later')));
+      l = must(await M.save.keepTown(l, next('grown', true)));
+      check('3 … grown: the files before are gone, there is no way back to them', [l.world.data.town.was === undefined, named(M, l)], [true, 0]);
+      const grown = l.world.data.town.parts[0].file;
+      l = must(await M.save.takeBack(l));
+      const again = must(await M.layer.openLayer(ring, world));
+      check('3 … an import taken back moves no house', [again.world.data.town.parts[0].file, (await M.files.readFile(again.access, again.world.data.town.parts[0])).text], [grown, '"grown"']);
+      l = must(await M.save.keepTown(again, next('anew')));
+      l = must(await M.save.keepTown(l, 'back'));
+      check('3 … laid anew and back; both stay readable', [(await M.files.readFile(l.access, l.world.data.town.parts[0])).text, (await M.files.readFile(l.access, l.world.data.town.was.parts[0])).text, named(M, l)], ['"grown"', '"anew"', 0]);
+      check('3 … only by whoever may change the world', why(await M.save.keepTown({ ...l, writes: false }, 'back')), 'readOnly');
+      for (let i = 0; i < 2; i += 1) l = must(await M.save.commit(l, regionChange(M, l, [1, 2], `y${i}`)));
+    }
     const alone = { ...l, imports: l.imports.slice(1) };
     check('3 something newer lies on it here: refused', why(await M.save.takeBack(alone)), 'newerOnTop');
   }

@@ -14,6 +14,7 @@ import type { Answer, GroupId, GroupState, LayerId, Level, Place, QuestionId, Re
 import type { Tree } from '../core/tree';
 import type { Spacing } from '../../cogita/knowness';
 import type { Stack } from '../store/openStack';
+import type { TownPlaces } from '../store/town';
 import type { Brought } from './brought';
 import type { Chosen } from './chosen';
 import type { Needs } from './ways';
@@ -122,6 +123,8 @@ export interface Session {
   readonly unread?: Trouble | null;
   /** The service has an older state of a layer than this device: somebody has to decide (`ui/OlderState.tsx`). Left out: no. */
   readonly older?: Stack | null;
+  /** Where the houses stand in the town view (`store/town.ts`). Left out: worked out for the picture. */
+  readonly town?: TownPlaces;
   /**
    * The base has changed since the opened layer was checked against it, or the spacing was changed: the values are being computed anew
    * (`orbisRun.computing`). Until then no tower is shown lower and none is won by the moment.

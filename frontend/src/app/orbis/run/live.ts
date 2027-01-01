@@ -12,6 +12,7 @@ import { holderKey } from '../../cogita/learn';
 import { adoptHere, learnedHere, sendOnLeaving, type OrbisLearner } from '../store/learner';
 import { adoptDocs, type LearnerDoc } from '../store/learnerDoc';
 import { Contents, type Stack } from '../store/openStack';
+import { TownStore } from '../store/town';
 import { suggestedSpacing } from '../world/suggested';
 import type { World } from '../world/world';
 import { Desk, SessionTrouble, troubleOf, type Asked } from './desk';
@@ -63,6 +64,7 @@ export interface LiveIn {
 export class LiveSession implements Session {
   readonly world: World;
   readonly writes: boolean;
+  readonly town: TownStore;
   revision = 0;
   /** Learned on this device without an account and not taken along yet; 0 also when nobody is signed in. */
   here = 0;
@@ -88,6 +90,7 @@ export class LiveSession implements Session {
     const { stack, world, learner, doc, now, random } = from;
     this.world = world;
     this.writes = stack.top.writes;
+    this.town = new TownStore(stack);
     this.learner = learner;
     this.doc = doc;
     const shelf = new Shelf(world, new Contents(stack, undefined, world));

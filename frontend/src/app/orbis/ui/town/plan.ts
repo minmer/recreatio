@@ -17,6 +17,7 @@
  */
 
 import { chance, more } from '../../place/shapes';
+import type { Kind } from './houses';
 
 /* -- What goes in ------------------------------------------------------------------------------------------------ */
 
@@ -32,11 +33,13 @@ export interface Plot {
   /** Ways from the market along the lanes. */
   readonly far: number;
   readonly tower: string | null;
+  /** Which house it is, once that is kept (`kept.ts`): then it stays that one. */
+  readonly kind?: Kind | undefined;
 }
 export interface Market { readonly x: number; readonly y: number; readonly r: number; /** Its corners. */ readonly ring: readonly (readonly [number, number])[] }
 export type LaneKind = 'road' | 'street' | 'lane';
 export interface Lane { readonly kind: LaneKind; readonly half: number; readonly line: readonly (readonly [number, number])[]; /** Towers that need each other across (roads). */ readonly needs: number; readonly between: readonly number[] }
-export interface Quarter { readonly id: string; readonly x: number; readonly y: number; readonly r: number; readonly market: Market; /** Mean height of its towers. */ readonly high: number }
+export interface Quarter { readonly id: string; readonly x: number; readonly y: number; readonly r: number; readonly market: Market; /** Mean height of its towers. */ readonly high: number; /** A suburb: the quarter whose gardens were full. */ readonly home?: number }
 export interface TownPlan {
   readonly quarters: readonly Quarter[];
   readonly plots: readonly Plot[];
@@ -523,8 +526,9 @@ export function needsAcross(quarters: readonly TownQuarter[]): Map<string, numbe
   return out;
 }
 
-export function layTown(quarters: readonly TownQuarter[]): TownPlan {
-  const seed = chance(quarters.map((q) => q.id).join(',')), across = needsAcross(quarters);
+/** `variant`: another arrangement of the same town, for whoever lays it anew and likes the first one less. */
+export function layTown(quarters: readonly TownQuarter[], variant = 0): TownPlan {
+  const other = variant === 0 ? '' : `#${variant}`, seed = chance(quarters.map((q) => q.id).join(',') + other), across = needsAcross(quarters);
   let grow = quarters.map(() => 1);
   let sites: Site[] = [], markets: Market[] = [], spots: Spot[] = [], lanes: Lane[] = [];
   let best: { sites: Site[]; markets: Market[]; spots: Spot[]; lanes: Lane[]; off: number } | null = null;
@@ -532,7 +536,7 @@ export function layTown(quarters: readonly TownQuarter[]): TownPlan {
   for (let turn = 0; turn < 7; turn += 1) {
     sites = settle(quarters, grow);
     const land = landOf(sites, seed);
-    markets = sites.map((s) => marketOf(s, land, chance(s.id)));
+    markets = sites.map((s) => marketOf(s, land, chance(s.id + other)));
     const net = lanesOf(sites, land, markets, across, seed), made = chains(net, across);
     lanes = made.lanes;
     spots = plotsOf(net, lanes, made.ends, land, markets, sites, seed);
@@ -562,11 +566,11 @@ export function layTown(quarters: readonly TownQuarter[]): TownPlan {
   return finish(quarters, sites, markets, spots, lanes, at);
 }
 
-/** More towers in a town that stands: they go into the gardens, nobody moves. A tower for which no garden is left gets no place (a suburb comes with storing). */
+/** More towers in a town that stands: they go into the gardens, nobody moves. A tower for which no garden is left gets no place here (`kept.ts` lays a suburb). */
 export function addTowers(plan: TownPlan, quarters: readonly TownQuarter[]): TownPlan {
   const spots = plan.plots.map((p) => ({ ...p, lane: -1, edge: false }));
   const at = assign(quarters, spots, plan.at);
-  return { ...plan, at, plots: withTowers(plan.plots, at) };
+  return { ...plan, at, plots: withTowers(plan.plots, at).map((p, i) => (plan.plots[i]!.kind === undefined || p.tower !== plan.plots[i]!.tower ? p : { ...p, kind: plan.plots[i]!.kind })) };
 }
 
 const withTowers = (plots: readonly Omit<Plot, 'tower'>[], at: ReadonlyMap<string, number>): Plot[] => {

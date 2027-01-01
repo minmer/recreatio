@@ -136,6 +136,15 @@ try {
     ok('keys move, turn and come nearer', Number((await facts()).dist) < far && await api.eval("!!document.querySelector('.orb-north')"));
     await api.eval("document.querySelector('.orb-town-bar button').click()"); await api.sleep(1500);
     ok('back on the map', await api.eval("!document.querySelector('[data-orb-town]') && !!document.querySelector('.orb-canvas')?.dataset.ms"));
+    /* Where the houses stand: kept, laid out anew, seen before it is kept, and back. */
+    await into('', DESK); await press('0'); await calm();
+    const tap = async (word) => { await api.eval(`[...document.querySelectorAll('.orb-town-places button')].find((b) => b.textContent.includes('${word}'))?.click()`); await api.sleep(300); await api.until("!document.querySelector('.orb-town-acts button[disabled]')", 20000); await api.sleep(200); };
+    const text = () => api.eval("document.querySelector('.orb-town-places')?.textContent ?? ''"), how = () => api.eval("document.querySelector('.orb-town-places')?.dataset.orbPlaces");
+    await api.eval("document.querySelector('[data-orb-places-open]').click()"); await api.sleep(200); const at0 = await how(); await tap('Keep these places'); const at1 = await how(), at1text = await text();
+    ok('places are kept', at0 === 'none' && at1 === 'kept' && at1text.includes('The places are kept'), `${at0}, ${at1}`);
+    await tap('Lay out anew'); const same = await text(); await tap('Another arrangement'); const other = await text(); await calm(); await api.sleep(400);
+    ok('laid out anew: nothing would move; another arrangement says how many', same.includes('where it stands now') && /\d+ of 66 houses/.test(other) && (await facts()).planned === '1', other.slice(0, 70));
+    await tap('Keep this arrangement'); await tap('Back to the places before'); ok('back to the places before', (await text()).includes('places before are back'), await how());
     /* From the whole world into a city, and out again. */
     await into('towers=420&lands=3&subs=5&level=2', DESK);
     const wide = await facts(); ok('the whole world: lands with names, cities by the depth the world says', Number(wide.names) >= 2 && Number(wide.cities) > 10, `${wide.cities} cities, ${wide.names} names`);

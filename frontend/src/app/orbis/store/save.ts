@@ -17,7 +17,7 @@ import { Unreachable, WorkspaceError } from '../../core/session';
 import { loadFiles } from '../../cogita/files';
 import { putEntries, sealEntry, type PutEntryRow } from '../../library/library';
 import { NEW_FILE as NEW, newFile, type Change } from '../content/change';
-import { CHUNK_KIND, IMPORT_KIND, UNDO_KEPT, WORLD_KIND, type FileRef, type Words, type WorldEntry } from '../content/content';
+import { CHUNK_KIND, IMPORT_KIND, UNDO_KEPT, WORLD_KIND, type FileRef, type TownHead, type Words, type WorldEntry } from '../content/content';
 import type { Fault } from './faults';
 import { faultText, several } from './faults';
 import { AT_ONCE, hashOf, readFile, readJson, removeFiles, understand, writeFile } from './files';
@@ -186,7 +186,9 @@ function nextWorld(layer: Layer, data: object | undefined): Row {
      learned there is no less up to date (`older.ts`). */
   const lost = Math.max(now.lost ?? -1, given.lost ?? -1, floor?.state ?? -1);
   const restored = Math.max(now.restored ?? -1, given.restored ?? -1, floor === undefined ? -1 : Math.max(floor.state, now.state));
-  const saved = { ...given, v: 1, state: Math.max(now.state, floor?.state ?? 0) + 1, next, stamp: newId(), ...(restored < 0 ? {} : { restored }), ...(lost < 0 ? {} : { lost }) };
+  /* The places of the houses are no content: an import, or taking one back, leaves them as they are (`town.ts`). */
+  const { town: _was, ...rest } = given, { town } = layer.raw.get(layer.world.id)!.data;
+  const saved = { ...rest, ...(town === undefined ? {} : { town }), v: 1, state: Math.max(now.state, floor?.state ?? 0) + 1, next, stamp: newId(), ...(restored < 0 ? {} : { restored }), ...(lost < 0 ? {} : { lost }) };
   return { id: layer.world.id, kind: WORLD_KIND, version: layer.world.version, data: saved };
 }
 
@@ -234,6 +236,28 @@ export async function renameWorld(layer: Layer, title: Words): Promise<Saved> {
   if (refused !== null) return refused;
   const data = { ...layer.raw.get(layer.world.id)!.data, title, stamp: newId() };
   return store(layer, { write: [{ id: layer.world.id, kind: WORLD_KIND, version: layer.world.version, data }], remove: [], files: new Map(), keep: [] });
+}
+
+/**
+ * THE PLACES OF THE HOUSES in the town view are kept, laid anew or put back. As with the name: no import, the state stays, no answer is concerned.
+ * `grown`: only new houses got a place; the way back to an earlier arrangement stays what it was.
+ */
+export async function keepTown(layer: Layer, next: { readonly head: Omit<TownHead, 'parts' | 'at'>; readonly parts: readonly string[]; readonly grown: boolean } | 'back'): Promise<Saved> {
+  const refused = refusal(layer, false);
+  if (refused !== null) return refused;
+  const had = layer.world.data.town, files = new Map<string, string>();
+  const plain = (h: TownHead): TownHead => ({ level: h.level, variant: h.variant, scale: h.scale, seat: h.seat, at: h.at, parts: h.parts });
+  let town: NonNullable<WorldEntry['town']>;
+  if (next === 'back') {
+    if (had?.was === undefined) return no('nothingToTakeBack');
+    town = { ...had.was, was: plain(had) };
+  } else {
+    next.parts.forEach((text, i) => files.set(`town ${i}`, text));
+    const was = next.grown ? had?.was : had === undefined ? undefined : plain(had);
+    town = { ...next.head, at: new Date().toISOString(), parts: next.parts.map((_, i) => newFile(`town ${i}`)), ...(was === undefined ? {} : { was }) };
+  }
+  const data = { ...layer.raw.get(layer.world.id)!.data, town, stamp: newId() };
+  return store(layer, { write: [{ id: layer.world.id, kind: WORLD_KIND, version: layer.world.version, data }], remove: [], files, keep: [] });
 }
 
 /**

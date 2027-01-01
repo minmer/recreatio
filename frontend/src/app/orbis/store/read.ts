@@ -5,7 +5,7 @@
 
 import { readAreaSpacing } from '../../cogita/spacing';
 import { isObject } from '../../core/jsonKit';
-import type { ChunkEntry, Circle, FileRef, ImportEntry, RegionEntry, Words, WorldEntry } from '../content/content';
+import type { ChunkEntry, Circle, FileRef, ImportEntry, RegionEntry, TownHead, Words, WorldEntry } from '../content/content';
 
 /** Says which part was left out. */
 export type Miss = (part: string) => void;
@@ -38,19 +38,27 @@ export function fileRef(v: unknown): FileRef | null {
 
 const circle = (raw: Record<string, unknown>): Circle | null => (finite(raw.x) && finite(raw.y) && finite(raw.r) && raw.r > 0 ? { x: raw.x, y: raw.y, r: raw.r } : null);
 
+/** Places of houses; half of them would be worse than none. */
+function townHead(v: unknown, miss: Miss): TownHead | null {
+  if (!isObject(v) || !finite(v.level) || !finite(v.scale) || v.scale <= 0) return null;
+  let whole = true; const parts = items(v.parts, 'town', (part) => { whole = false; miss(part); }, fileRef);
+  return whole && parts.length > 0 ? { level: count(v.level, 1), variant: count(v.variant), scale: v.scale, seat: text(v.seat), at: text(v.at), parts } : null;
+}
+
 export function readWorld(d: Record<string, unknown>, miss: Miss): WorldEntry | null {
   if (text(d.handle) === '' || !finite(d.state)) return null;
   const next = isObject(d.next) ? d.next : {};
   if (!finite(next.tower) || !finite(next.region) || !finite(next.inner)) return null;
   const base = isObject(d.base) && text(d.base.library) !== '' ? { library: text(d.base.library), state: count(d.base.state), ...(isObject(d.base.on) ? { on: Object.fromEntries(Object.entries(d.base.on).filter((e): e is [string, number] => finite(e[1]))) } : {}) } : undefined;
   if (d.base != null && base === undefined) return null;
+  const town = d.town == null ? null : townHead(d.town, miss), was = town === null || !isObject(d.town) || d.town.was == null ? null : townHead(d.town.was, miss);
   const spacing = readAreaSpacing(d.spacing), came = isObject(d.came) && text(d.came.from) !== '' ? fileRef(d.came) : null;
   return {
     v: 1, handle: text(d.handle), title: words(d.title), language: text(d.language), audience: text(d.audience), viewpoint: text(d.viewpoint),
     ...(base === undefined ? {} : { base }),
     shelves: items(d.shelves, 'shelves', miss, (s) => (text(s.name) !== '' && text(s.library) !== '' && (s.part === 'lexicon' || s.part === 'bibliotheca')
       ? { name: text(s.name), library: text(s.library), part: s.part } : null)),
-    ...(spacing === undefined ? {} : { spacing }), ...(finite(d.cityLevel) && Number.isInteger(d.cityLevel) && d.cityLevel >= 1 && d.cityLevel <= 9 ? { cityLevel: d.cityLevel } : {}), state: count(d.state), next: { tower: count(next.tower, 1), region: count(next.region, 1), inner: count(next.inner, 1) },
+    ...(spacing === undefined ? {} : { spacing }), ...(finite(d.cityLevel) && Number.isInteger(d.cityLevel) && d.cityLevel >= 1 && d.cityLevel <= 9 ? { cityLevel: d.cityLevel } : {}), ...(town === null ? {} : { town: { ...town, ...(was === null ? {} : { was }) } }), state: count(d.state), next: { tower: count(next.tower, 1), region: count(next.region, 1), inner: count(next.inner, 1) },
     ...(finite(d.restored) ? { restored: d.restored } : {}), ...(finite(d.lost) ? { lost: d.lost } : {}), ...(text(d.stamp) === '' ? {} : { stamp: text(d.stamp) }),
     ...(came === null ? {} : { came: { ...came, from: text((d.came as Record<string, unknown>).from) } })
   };

@@ -66,7 +66,7 @@ export interface MapScreenProps {
 
 /* 3D is loaded only where it is shown. */
 const Map3 = lazy(() => import('../map3/Map3').then((m) => ({ default: m.Map3 })));
-const TownView = lazy(() => import('../town/TownView').then((m) => ({ default: m.TownView })));
+const Town = lazy(() => import('../town/Town').then((m) => ({ default: m.Town })));
 /* On this device: which of the maps. */
 const FLAT = 'recreatio.orbis.flat', TOWN = 'recreatio.orbis.town';
 const kept = (key: string): boolean => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
@@ -281,7 +281,7 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
         </div>
       ) : (
         <div className="orb-stage">
-          {asTown && <Suspense fallback={<p className="wk-note orb-wait" role="status">{t('orbisMap.three.wait')}</p>}><TownView ref={map} start={into.current === null ? here : { thing: into.current }} index={index} revision={session.revision} look={both.look} free={both.free} group={(id) => session.group(id)} region={both.region} part={part} words={words} short={short} light={light} selected={selected} needs={links.needs} inset={inset} due={due} onDue={() => open('repeat')} onSelect={select} onRest={rest} onLeave={() => chooseTown(false)} onLost={onLost} spoken={spoken}>{tools}</TownView></Suspense>}
+          {asTown && <Suspense fallback={<p className="wk-note orb-wait" role="status">{t('orbisMap.three.wait')}</p>}><Town ref={map} places={session.town} writes={session.writes} start={into.current === null ? here : { thing: into.current }} index={index} revision={session.revision} look={both.look} free={both.free} group={(id) => session.group(id)} region={both.region} part={part} words={words} short={short} light={light} selected={selected} needs={links.needs} inset={inset} due={due} onDue={() => open('repeat')} onSelect={select} onRest={rest} onLeave={() => chooseTown(false)} onLost={onLost} spoken={spoken}>{tools}</Town></Suspense>}
           {!asTown && (three
             ? <Suspense fallback={<p className="wk-note orb-wait" role="status">{t('orbisMap.three.wait')}</p>}><Map3 ref={map} {...both} start={here} group={(id) => session.group(id)} groupTitles={groupTitles} onLost={onLost}>{tools}</Map3></Suspense>
             : <MapCanvas ref={map} {...both} start={here}>{tools}</MapCanvas>)}

@@ -1,6 +1,6 @@
 /**
- * ORBIS TOWN — WHICH HOUSE A TOWER IS AND HOW IT STANDS (pure). The kind comes only from what the world knows of the tower (the table stands in
- * documentation/orbis/TOWN.md); where nothing fits, its id decides, always the same. The state comes only from what the session says of it.
+ * ORBIS TOWN — WHICH HOUSE A TOWER IS AND HOW IT STANDS (pure). The kind is chance by its id, always the same, and only
+ * leans a little to what the world knows of the tower (documentation/orbis/TOWN.md). The state comes only from what the session says of it.
  */
 
 import { GONE, WARN } from '../../core/types';
@@ -25,18 +25,26 @@ export interface HouseFacts {
   readonly out: number;
 }
 
+/** How common each kind is where nothing speaks for another. */
+const COMMON: Readonly<Record<Kind, number>> = { inn: 1.5, guild: 0.8, trade: 1.2, store: 1.5, scriptorium: 0.8, round: 0.5, observatory: 0.4, workshop: 3, bakery: 2, shop: 4, dwelling: 5, mill: 0.8, garden: 1.2 };
+/**
+ * Chance by the id, and what is known of the tower only makes a kind more or less likely (owner, 2027-01-01: no house may tell at once what its questions are
+ * like; whoever has walked here for a long time may begin to feel it). Once the place is kept, the kind is kept with it.
+ */
 export function kindOf(f: HouseFacts): Kind {
-  const c = chance(f.id);
-  if (f.needs === 0) return 'inn';
-  if (f.above >= 5) return 'guild';
-  if (f.abroad >= 1) return 'trade';
-  if (f.groups >= 7) return 'scriptorium';
-  if (f.needs >= 4) return 'store';
-  /* High up and nothing on it yet: one in four looks far over the land. */
-  if (f.above === 0 && f.height >= 4 && c < 0.25) return c < 0.12 ? 'observatory' : 'round';
-  if (f.minutes >= 8) return 'workshop';
-  if (f.above === 0 && f.out > 0.6) return c < 0.3 ? 'mill' : c < 0.7 ? 'garden' : 'dwelling';
-  return (['shop', 'dwelling', 'bakery', 'workshop', 'dwelling', 'shop'] as const)[Math.floor(c * 6)]!;
+  const w = { ...COMMON }, free = f.above === 0;
+  if (f.needs === 0) w.inn *= 4;
+  if (f.above >= 5) w.guild *= 5;
+  if (f.abroad >= 1) w.trade *= 3;
+  if (f.groups >= 7) w.scriptorium *= 4;
+  if (f.needs >= 4) w.store *= 3;
+  if (f.minutes >= 8) w.workshop *= 2;
+  if (free && f.height >= 4) { w.observatory *= 4; w.round *= 3; } else if (f.height < 3) w.observatory *= 0.3;
+  /* What needs room stands further out. */
+  if (free && f.out > 0.6) { w.mill *= 4; w.garden *= 2.5; } else if (f.out < 0.3) { w.mill = 0; w.garden *= 0.15; }
+  let at = more(chance(f.id), 0) * KINDS.reduce((a, k) => a + w[k], 0);
+  for (const k of KINDS) { at -= w[k]; if (at < 0) return k; }
+  return 'dwelling';
 }
 
 /** Storeys: more for a higher tower, gently, so that nobody's house stands in the dark of another. */
@@ -60,8 +68,9 @@ const ROOFS: Readonly<Record<Kind, readonly Roof[]>> = {
   bakery: ['street', 'along'], shop: ['street', 'street', 'along'], dwelling: ['street', 'along', 'hip'], mill: ['cone'], garden: ['along', 'hip']
 };
 
-export function lookOf(f: HouseFacts): Look {
-  const kind = kindOf(f), c = chance(f.id), pick = <X,>(l: readonly X[], k: number): X => l[Math.floor(more(c, k) * l.length)]!;
+/** `kept`: the kind it has had since its place is kept. */
+export function lookOf(f: HouseFacts, kept?: Kind): Look {
+  const kind = kept ?? kindOf(f), c = chance(f.id), pick = <X,>(l: readonly X[], k: number): X => l[Math.floor(more(c, k) * l.length)]!;
   return { kind, skin: pick(SKINS[kind], 1), roof: pick(ROOFS[kind], 2), storeys: Math.max(1, storeysOf(f.height, kind)), wall: Math.floor(more(c, 3) * 6), tiles: Math.floor(more(c, 4) * 6), cloth: Math.floor(more(c, 5) * 8), lot: [6, 7, 8, 9, 10, 11].map((k) => more(c, k)) };
 }
 

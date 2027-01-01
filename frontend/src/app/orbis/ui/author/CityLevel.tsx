@@ -8,6 +8,7 @@ import type { RegionId } from '../../core/types';
 import type { Stack } from '../../store/openStack';
 import type { World } from '../../world/world';
 import { levelOf, levelsOf, saidLevel } from '../town/cities';
+import { headOf } from '../town/kept';
 import { regionName } from './authorModel';
 import { saveSetting, type Told } from './saveSetting';
 
@@ -33,6 +34,7 @@ export function CityLevel({ stack, world, me, writes, reload }: { readonly stack
   const beneath = saidLevel({ ...world, layers: world.layers.slice(0, -1) });
   const said_ = mine ?? beneath;
   const shown = levelOf(world, said_, facts);
+  const keeps = headOf(world)?.head.level;
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Told | null>(null);
 
@@ -57,6 +59,7 @@ export function CityLevel({ stack, world, me, writes, reload }: { readonly stack
       <p>{t('orbisAuthor.city.says')}</p>
       {mine === undefined && beneath !== null && <p>{t('orbisAuthor.city.holds', { said: beneath })}</p>}
       {said_ !== null && said_ <= facts.length && said_ !== shown && <p className="wk-note">{t('orbisAuthor.city.instead', { said: said_, level: shown })}</p>}
+      {keeps !== undefined && keeps !== shown && <p className="wk-note">{t('orbisTown.places.level', { kept: keeps, level: shown })}</p>}
       <div className="wk-form orb-intervals">
         {choice(null, beneath === null ? t('orbisAuthor.city.app', { level: levelOf(world, null, facts) }) : t('orbisAuthor.city.beneath', { level: levelOf(world, beneath, facts) }), '', false)}
         {facts.map((f) => {

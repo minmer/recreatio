@@ -100,6 +100,8 @@ export function makeSession(world, { writes = true, fresh = false, groups = fals
     setSpacing(own) { spacing = { own }; this.revision += 1; for (const one of this.heard) one(); },
     heard: new Set(),
     world, writes, trouble: null, waiting: 0, revision: 1,
+    /* Places of the houses, kept as long as the page is open. */
+    town: { head: null, mine: true, back: false, had: null, parts: [], read(head) { return Promise.resolve(head.parts.map((p) => JSON.parse(p))); }, keep(next) { const now = this.head; if (next === 'back') { this.head = this.had; this.had = now; } else { if (!next.grown) this.had = now; this.head = { ...next.head, at: '', parts: next.parts }; } this.back = this.had !== null; return Promise.resolve(null); } },
     /* As `run/ways.ts` has it where nothing is chosen. */
     needs: (id) => {
       const its = world.towers.get(id)?.entrances ?? [], missing = (e) => e.needs.filter((n) => world.towers.has(n) && looks.get(n).level < 1);

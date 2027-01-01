@@ -18,5 +18,28 @@
     "won": "Dom stoi i ktoś w nim mieszka.",
     "quiet": "W domu jest cicho: czas na powtórkę.",
     "shut": "Okiennice są zamknięte."
+  },
+  "places": {
+    "button": "Miejsca",
+    "title": "Gdzie stoją domy",
+    "none": "Miejsca nie są jeszcze zapisane. Są obliczane za każdym razem, a domy mogą się przenieść, gdy przybędzie wież.",
+    "kept": "Miejsca są zapisane: żaden dom się nie przenosi. Nowe wieże trafiają do ogrodów albo na przedmieście.",
+    "beneath": "Miejsca pochodzą ze świata, na którym leży ten świat.",
+    "unread": "Zapisanych miejsc nie da się teraz odczytać. To, co widzisz, jest obliczone.",
+    "level": "Zapisano je dla poziomu miast {kept}; świat mówi teraz {level}. Zacznie to obowiązywać, gdy rozplanujesz miasto od nowa.",
+    "fresh": "Niektóre nowe domy mają na razie tylko tymczasowe miejsce.",
+    "safe": "To, czego ktoś się nauczył, należy do wieży, a nie do jej miejsca. Pozostałe mapy się nie zmieniają.",
+    "keep": "Zapisz te miejsca",
+    "anew": "Rozplanuj od nowa",
+    "back": "Wróć do poprzednich miejsc",
+    "preview": "Podgląd: {moved} z {houses} domów stałoby gdzie indziej.",
+    "same": "Po rozplanowaniu od nowa każdy dom stałby tam, gdzie stoi teraz.",
+    "take": "Zapisz ten układ",
+    "other": "Inny układ",
+    "leave": "Zostaw, jak było",
+    "working": "Obliczanie: {done} z {of} miast",
+    "saving": "Zapisywanie …",
+    "done": "Miejsca są zapisane.",
+    "wentBack": "Poprzednie miejsca wróciły."
   }
 }

@@ -13,7 +13,7 @@ type Point = readonly [number, number];
 
 /** The same plan at its place in the country. */
 export function moved(plan: TownPlan, dx: number, dy: number): TownPlan {
-  const ax = dx - plan.x, ay = dy - plan.y;
+  const ax = Math.round((dx - plan.x) * 4) / 4, ay = Math.round((dy - plan.y) * 4) / 4;
   return {
     ...plan, x: dx, y: dy, plots: plan.plots.map((p) => ({ ...p, x: p.x + ax, y: p.y + ay })), lanes: plan.lanes.map((l) => ({ ...l, line: l.line.map(([x, y]) => [x + ax, y + ay] as const) })),
     quarters: plan.quarters.map((q) => ({ ...q, x: q.x + ax, y: q.y + ay, market: { ...q.market, x: q.market.x + ax, y: q.market.y + ay, ring: q.market.ring.map(([x, y]) => [x + ax, y + ay] as const) } }))

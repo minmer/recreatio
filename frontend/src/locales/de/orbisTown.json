@@ -18,5 +18,28 @@
     "won": "Das Haus steht und ist bewohnt.",
     "quiet": "Das Haus ist still: Zeit zum Wiederholen.",
     "shut": "Die Läden sind geschlossen."
+  },
+  "places": {
+    "button": "Plätze",
+    "title": "Wo die Häuser stehen",
+    "none": "Die Plätze sind noch nicht gespeichert. Sie werden jedes Mal berechnet, und Häuser können umziehen, wenn Türme dazukommen.",
+    "kept": "Die Plätze sind gespeichert: Kein Haus zieht um. Neue Türme kommen in Gärten oder in eine Vorstadt.",
+    "beneath": "Die Plätze kommen aus der Welt, auf der diese liegt.",
+    "unread": "Die gespeicherten Plätze lassen sich gerade nicht lesen. Was du siehst, ist berechnet.",
+    "level": "Sie gelten für die Stadtebene {kept}; die Welt sagt jetzt {level}. Das gilt, sobald du die Stadt neu anlegst.",
+    "fresh": "Einige neue Häuser haben erst einen vorläufigen Platz.",
+    "safe": "Was jemand gelernt hat, gehört zum Turm und nicht zu seinem Platz. Die anderen Karten bleiben, wie sie sind.",
+    "keep": "Diese Plätze speichern",
+    "anew": "Neu anlegen",
+    "back": "Zurück zu den Plätzen davor",
+    "preview": "Vorschau: {moved} von {houses} Häusern stünden woanders.",
+    "same": "Neu angelegt stünde jedes Haus dort, wo es jetzt steht.",
+    "take": "Diese Anordnung speichern",
+    "other": "Andere Anordnung",
+    "leave": "So lassen, wie es war",
+    "working": "Wird berechnet: {done} von {of} Städten",
+    "saving": "Wird gespeichert …",
+    "done": "Die Plätze sind gespeichert.",
+    "wentBack": "Die Plätze davor sind wieder da."
   }
 }

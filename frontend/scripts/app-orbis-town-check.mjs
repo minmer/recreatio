@@ -12,7 +12,7 @@ import { makeWorld } from './orbis-map-world.mjs';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-orbis-town-'));
 const app = join(process.cwd(), 'src/app/orbis/').replace(/\\/g, '/');
-await writeFile(join(workspace, 'entry.ts'), ['ui/town/plan', 'ui/town/houses', 'ui/town/cities', 'ui/town/country', 'ui/town/cover', 'ui/town/life', 'ui/town/camera', 'ui/town/names', 'ui/map/model', 'place/place'].map((f) => `export * from '${app}${f}';\n`).join(''));
+await writeFile(join(workspace, 'entry.ts'), ['ui/town/plan', 'ui/town/houses', 'ui/town/cities', 'ui/town/kept', 'ui/town/country', 'ui/town/cover', 'ui/town/life', 'ui/town/camera', 'ui/town/names', 'ui/map/model', 'place/place'].map((f) => `export * from '${app}${f}';\n`).join(''));
 await build({ entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'), logLevel: 'error', nodePaths: [join(process.cwd(), 'node_modules')] });
 const M = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 
@@ -264,6 +264,17 @@ check('stateOf and paneOf say what the session says', () => {
   assert.deepEqual([0.05, 0.2, 0.5, null].map(M.paneOf), [0, 1, 2, 0]);
 });
 
+check('no house tells at once what its questions are like: every kind of tower lives in many kinds of houses, some a little more often', () => {
+  const plain = { needs: 2, abroad: 0, above: 1, groups: 3, height: 3, minutes: 4, out: 0.45 }, said = [];
+  for (const [what, facts, kind] of [['needs nothing', { needs: 0, height: 1 }, 'inn'], ['carries many', { above: 9 }, 'guild'], ['many groups', { groups: 12 }, 'scriptorium'], ['takes long', { minutes: 14 }, 'workshop'], ['at the edge', { above: 0, out: 0.95 }, 'mill']]) {
+    const share = (f) => { const all = Array.from({ length: 1500 }, (_, k) => M.kindOf({ ...plain, ...f, id: `k:${k}` })), n = {}; for (const k of all) n[k] = (n[k] ?? 0) + 1; return n; };
+    const own = share(facts), usual = share({});
+    assert.ok((own[kind] ?? 0) > (usual[kind] ?? 0) * 1.3, `${what}: ${kind} no more often (${own[kind]} and ${usual[kind]})`);
+    assert.ok(Math.max(...Object.values(own)) < 1500 * 0.45, `${what}: too plain, ${JSON.stringify(own)}`); said.push(`${what} ${Math.round((own[kind] / 1500) * 100)} % ${kind}`);
+  }
+  return said.join(', ');
+});
+
 check('kindOf gives at least 9 kinds, always the same', () => {
   const dice = random(9), int = (n) => Math.floor(dice() * n);
   const facts = Array.from({ length: 200 }, (_, k) => ({ id: `w:${2000 + k}`, needs: int(7), abroad: dice() < 0.2 ? 1 + int(2) : 0, above: dice() < 0.4 ? 0 : int(8), groups: int(10), height: 1 + int(9), minutes: 3 + int(9), out: dice() }));
@@ -375,6 +386,55 @@ check('from afar the lands say their names, nearer the cities, then the quarters
   }
   assert.equal(ranks[0], 'land'); assert.ok(ranks.includes('city'), ranks.join()); assert.equal(ranks.at(-1), towns[0].plan.quarters.length > 1 ? 'quarter' : 'city');
   return ranks.join(', ');
+});
+
+/* -- Places that are kept ------------------------------------------------------------------------------------------------- */
+
+const planned = (index, level, kept = null, variant = 0) => { const town = M.townWorldOf(index, level, kept); return { town, plans: new Map(town.cities.map((c) => [c.n, M.planFor(M.askFor(town, c.n, kept, variant))])) }; };
+const placesOf = (kept) => new Map([...kept.cities.values()].flatMap((c) => [...c.plan.at].map(([id, i]) => [id, [c.plan.plots[i].x, c.plan.plots[i].y].join()])));
+const small = makeWorld(M.placeNew, { towers: 130, continents: 2, subs: 4, rich: true });
+/** More towers in a region: beside others on the map, each on one that is there. */
+const added = (world, region, n, from) => { const towers = new Map(world.towers), regions = new Map(world.regions), r = regions.get(region), model = towers.get([...towers.keys()][0]), ids = Array.from({ length: n }, (_, k) => `w:${from + k}`); for (const [k, id] of ids.entries()) towers.set(id, { ...model, id, region, x: (r.land[0]?.x ?? 0) + k * 9, y: r.land[0]?.y ?? 0, entrances: [{ ...model.entrances[0], needs: r.towers.length > 0 ? [r.towers[k % r.towers.length]] : [] }] }); regions.set(region, { ...r, towers: [...r.towers, ...ids] }); return { ...world, towers, regions }; };
+let kept = null;
+
+check('what is kept comes back from its text just as it was', () => {
+  const { town, plans } = planned(M.mapIndex(small), 2), now = M.keptFrom(town, plans, 0, () => 'shop'), { head, parts } = M.pack(now), back = M.unpack({ ...head, at: '', parts: [] }, parts.map((p) => JSON.parse(p)));
+  assert.ok(back !== null); assert.deepEqual(placesOf(back), placesOf(now)); assert.equal(back.cities.size, now.cities.size);
+  for (const [id, c] of now.cities) { const b = back.cities.get(id); assert.deepEqual(b.plan.plots, c.plan.plots.map(({ kind, ...p }) => (kind === undefined ? p : { ...p, kind }))); assert.deepEqual(b.plan.lanes.map((l) => l.line), c.plan.lanes.map((l) => l.line)); assert.deepEqual(b.of, c.of); }
+  assert.ok(M.complete(small, back, M.townWorldOf(M.mapIndex(small), 2, back))); assert.equal(M.changeOf(now, back).moved, 0); kept = back;
+  assert.equal(M.unpack({ ...head, parts: [] }, [{ v: 1, layers: [], cities: [{ id: 'x' }] }]), null);
+  return `${small.towers.size} houses, ${Math.round(parts.reduce((a, p) => a + p.length, 0) / small.towers.size)} characters each`;
+});
+
+check('a kept town grows: nobody moves, and everybody new gets a place that is free — in gardens, in a suburb, in a new region, in a new city', () => {
+  const first = kept.cities.values().next().value, region = first.of.flat()[0], parent = small.regions.get(region).parent, before = placesOf(kept), gardens = first.plan.plots.filter((p) => p.tower === null).length, said = [];
+  let world = added(small, region, gardens + 12, 7001);
+  /* A new region inside that city, one beside it that is a city of its own. */
+  const like = (id, over) => { const regions = new Map(world.regions), r = regions.get(region); regions.set(id, { ...r, id, regions: [], towers: [], land: r.land.map((c) => ({ ...c, x: c.x + 260 })), ...over }); const p = over.parent ?? null; if (p !== null) regions.set(p, { ...regions.get(p), regions: [...regions.get(p).regions, id] }); world = { ...world, regions }; };
+  like('w:9001', { parent: region }); world = added(world, 'w:9001', 6, 7201); like('w:9002', { parent }); world = added(world, 'w:9002', 9, 7301);
+  const index = M.mapIndex(world), { town, plans } = planned(index, 2, kept), now = M.keptFrom(town, plans, 0, () => 'mill'), after = placesOf(now);
+  none([...before].filter(([id, at]) => after.get(id) !== at).map(([id, at]) => `${id} ${at} → ${after.get(id)}`), 'houses moved');
+  none([...world.towers.keys()].filter((id) => !after.has(id)), 'towers without a place'); assert.equal(new Set(after.values()).size, after.size, 'a place given twice');
+  for (const c of now.cities.values()) {
+    const corners = c.plan.plots.map((p) => M.plotCorners(p)), bad = []; for (let i = 0; i < corners.length; i += 1) for (let k = 0; k < i; k += 1) if (Math.hypot(c.plan.plots[i].x - c.plan.plots[k].x, c.plan.plots[i].y - c.plan.plots[k].y) < 50 && depth(corners[i], corners[k]) > 1.2) bad.push(`${c.id}: ${i} and ${k} by ${f1(depth(corners[i], corners[k]))} of ${corners.length}, before ${kept.cities.get(c.id)?.plan.plots.length}`);
+    none(bad, 'plots over each other'); const net = new M.Net(c.plan); none([...c.plan.at].filter(([, i]) => net.way(net.near(...door(c.plan.plots[i])), net.middle(c.plan.quarters[c.main] === undefined ? 0 : c.main, 0.3)) === null).map(([id]) => id), 'houses without a way to the market');
+    said.push(c.plan.quarters.length);
+  }
+  for (const a of town.cities) for (const b of town.cities) if (b.n > a.n && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r) assert.fail(`${a.id} and ${b.id} lie in each other`);
+  const city = now.cities.get(first.id); assert.ok(city.plan.quarters.some((q) => q.home !== undefined), 'no suburb'); assert.ok(now.cities.has('w:9002'), 'no new city');
+  assert.equal(city.plan.plots.find((p) => p.tower === [...before.keys()][0]).kind, 'shop', 'a house has become another one');
+  /* And once more: the text, then one tower more, then some fewer. */
+  const packed = M.pack(now), again = M.unpack({ ...packed.head, parts: [] }, packed.parts.map((p) => JSON.parse(p))), more = added(world, region, 3, 7401), third = planned(M.mapIndex(more), 2, again), last = placesOf(M.keptFrom(third.town, third.plans, 0, () => 'mill'));
+  none([...after].filter(([id, at]) => last.get(id) !== at).map(([id]) => id), 'houses moved the second time'); assert.equal(last.size, more.towers.size);
+  const less = planned(M.mapIndex(small), 2, again), left = placesOf(M.keptFrom(less.town, less.plans, 0, () => 'mill')); assert.deepEqual([...left].sort(), [...before].sort(), 'after an import is taken back');
+  return `${gardens} gardens, then ${said.join('/')} quarters`;
+});
+
+check('laid out anew: the same again without a change, another arrangement with another number, the cities stay', () => {
+  const index = M.mapIndex(small), of = (v) => { const { town, plans } = planned(index, 2, null, v); return M.keptFrom(town, plans, v, () => 'shop'); }, same = of(0), other = of(1);
+  assert.deepEqual(M.changeOf(kept, same), { houses: small.towers.size, moved: 0 }); const c = M.changeOf(kept, other); assert.ok(c.moved > c.houses * 0.7, `only ${c.moved} of ${c.houses} elsewhere`);
+  for (const [id, a] of same.cities) { const b = other.cities.get(id); assert.deepEqual([a.x, a.y], [b.x, b.y]); assert.equal(b.plan.at.size, a.plan.at.size); }
+  return `${c.moved} of ${c.houses} elsewhere`;
 });
 
 /* -- 10: who is on the way --------------------------------------------------------------------------------------------- */

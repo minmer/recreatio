@@ -62,6 +62,8 @@ export interface WorldEntry {
    * (`ui/town/cities.ts`). Only for the picture.
    */
   readonly cityLevel?: number;
+  /** The places of the houses in the town view, kept by whoever may change the world (`ui/town/kept.ts`, `store/town.ts`). Missing: worked out for the picture. */
+  readonly town?: TownHead & { /** The places before they were laid anew: the way back. */ readonly was?: TownHead };
   /** Counts up with every save of content; the `state` an import document names. */
   readonly state: number;
   /**
@@ -80,6 +82,9 @@ export interface WorldEntry {
   /** Made from an earlier world: the way from there for whoever learned there, ids only (`transfer/origin.ts`, DECISIONS D89). */
   readonly came?: FileRef & { readonly from: LayerId };
 }
+
+/** Places of houses: for which depth of a city, which arrangement, and the files with them. Never part of an import: taking one back moves no house. */
+export interface TownHead { readonly level: number; readonly variant: number; readonly scale: number; readonly seat: string; readonly at: string; readonly parts: readonly FileRef[] }
 
 /** A region of this layer: `<layer>:<n>`. The world itself is no entry; `parent: null` lies directly in it. */
 export interface RegionEntry {

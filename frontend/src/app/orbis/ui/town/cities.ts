@@ -11,6 +11,7 @@
 import type { RegionId, TowerId } from '../../core/types';
 import type { World } from '../../world/world';
 import type { MapIndex } from '../map/model';
+import type { KeptCity, KeptTown } from './kept';
 import type { TownQuarter } from './plan';
 
 /** Houses a city may have: what is chosen by itself, and what can be chosen at all. */
@@ -78,6 +79,8 @@ export interface City {
   /** `id`s of the regions whose towers stand here. */
   readonly regions: readonly RegionId[];
   readonly quarters: readonly TownQuarter[];
+  /** The regions of each quarter, in the same order. */
+  readonly of: readonly (readonly RegionId[])[];
   readonly houses: number;
   /** Where its middle lies in the town world (y to the north; on the map it grows to the south), and how far what is built may reach. */
   readonly x: number; readonly y: number; readonly r: number;
@@ -134,8 +137,9 @@ function quartersOf(index: MapIndex, regions: readonly RegionId[], home: RegionI
   return [...groups].map(([id, of]) => ({ id, of }));
 }
 
-export function townWorldOf(index: MapIndex, level: number): TownWorld {
-  const { world } = index, made: { -readonly [K in keyof City]: City[K] }[] = [], cityOf = new Map<RegionId, number>();
+/** `kept`: cities that have a place stay there, with the quarters they have. */
+export function townWorldOf(index: MapIndex, level: number, kept: KeptTown | null = null): TownWorld {
+  const { world } = index, had: (KeptCity | undefined)[] = [], made: { -readonly [K in keyof City]: City[K] }[] = [], cityOf = new Map<RegionId, number>();
   const under = (id: RegionId): RegionId[] => { const r = world.regions.get(id)!; return [...(r.towers.length > 0 ? [id] : []), ...r.regions.flatMap(under)]; };
   const topOf = (id: RegionId): RegionId => { let at = id; for (;;) { const p = world.regions.get(at)?.parent ?? null; if (p === null) return at; at = p; } };
   const raw: { x: number; y: number; r: number }[] = [];
@@ -144,16 +148,19 @@ export function townWorldOf(index: MapIndex, level: number): TownWorld {
     const at = index.regions.get(c.id)!, n = made.length;
     let houses = 0, high = 0, mx = 0, my = 0;
     for (const r of regions) for (const t of world.regions.get(r)!.towers) { const o = world.towers.get(t)!; houses += 1; high += o.height; mx += o.x; my += o.y; cityOf.set(r, n); }
-    const quarters: TownQuarter[] = quartersOf(index, regions, c.id).map(({ id, of }) => {
-      const q = index.regions.get(id)!;
+    const old = kept?.cities.get(c.id), cut_ = old === undefined ? quartersOf(index, regions, c.id) : stayed(old, regions); had.push(old);
+    const quarters: TownQuarter[] = cut_.map(({ id, of }) => {
+      const q = index.regions.get(id) ?? { x: 0, y: 0 };
       return { id, x: q.x, y: -q.y, towers: of.flatMap((r) => world.regions.get(r)!.towers).map((t) => { const o = world.towers.get(t)!; return { id: t, needs: [...new Set(o.entrances.flatMap((e) => e.needs))].filter((v) => v !== t), height: o.height, above: world.above.get(t)?.length ?? 0 }; }) };
     });
     /* A city of the towers above the level stands where they stand. */
     raw.push(c.alone ? { x: mx / houses, y: -my / houses, r: at.r * 0.3 } : { x: at.x, y: -at.y, r: at.r });
-    made.push({ n, id: c.id, parent: c.alone ? c.id : world.regions.get(c.id)!.parent, top: topOf(c.id), regions, quarters, houses, x: 0, y: 0, r: reachOf(houses), high: high / houses, rank: 0, main: quarters.reduce((a, q, i) => (q.towers.length > quarters[a]!.towers.length ? i : a), 0) });
+    made.push({ n, id: c.id, parent: c.alone ? c.id : world.regions.get(c.id)!.parent, top: topOf(c.id), regions, quarters, of: cut_.map((q) => q.of), houses, x: 0, y: 0, r: Math.max(old?.r ?? 0, reachOf(houses)), high: high / houses, rank: 0, main: old !== undefined ? old.main : quarters.reduce((a, q, i) => (q.towers.length > quarters[a]!.towers.length ? i : a), 0) });
   }
   const count = made.length;
   if (count === 0) return { level, cities: [], around: [], roads: [], cityOf, scale: 1, seat: -1, x: 0, y: 0, r: 400 };
+
+  if (had.some((o) => o !== undefined)) return around_(index, level, made, kept!.scale, cityOf, (made_) => { beside(made_, raw, had, kept!.scale); return made_.findIndex((c) => c.id === kept!.seat); });
 
   /* One factor for the whole world: most neighbours then have room between them. */
   let cell = 1; for (const o of raw) cell = Math.max(cell, o.r); cell *= 0.7;
@@ -178,7 +185,39 @@ export function townWorldOf(index: MapIndex, level: number): TownWorld {
   }
   for (const c of made) { c.x = Math.round(c.x); c.y = Math.round(c.y); }
 
-  /* The lands around: in the middle of their cities. */
+  return around_(index, level, made, scale, cityOf, () => -1);
+}
+
+type Made = { -readonly [K in keyof City]: City[K] }[];
+/** The quarters of a city that stands; a region that is new there is a quarter of its own. */
+function stayed(old: KeptCity, regions: readonly RegionId[]): { id: RegionId; of: RegionId[] }[] {
+  const here = new Set(regions), known = new Set(old.of.flat()), out = old.plan.quarters.map((q, i) => ({ id: q.id, of: (old.of[i] ?? []).filter((r) => here.has(r)) }));
+  return [...out, ...regions.filter((r) => !known.has(r)).map((r) => ({ id: r, of: [r] }))];
+}
+/** Cities that have a place stand there; a new one comes where it lies on the map beside the nearest of them, and looks for room. */
+function beside(made: Made, raw: readonly { readonly x: number; readonly y: number }[], had: readonly (KeptCity | undefined)[], scale: number): void {
+  made.forEach((c, i) => { const o = had[i]; if (o !== undefined) { c.x = o.x; c.y = o.y; } });
+  const fresh = made.filter((c) => had[c.n] === undefined);
+  for (const c of fresh) {
+    let best = -1, least = Infinity; had.forEach((o, i) => { if (o === undefined) return; const d = len(raw[i]!.x - raw[c.n]!.x, raw[i]!.y - raw[c.n]!.y); if (d < least) { least = d; best = i; } });
+    c.x = made[best]!.x + (raw[c.n]!.x - raw[best]!.x) * scale + 1; c.y = made[best]!.y + (raw[c.n]!.y - raw[best]!.y) * scale;
+  }
+  for (let turn = 0; turn < 300; turn += 1) {
+    let moved = false;
+    for (const a of fresh) for (const b of made) {
+      if (a === b) continue; let dx = a.x - b.x, dy = a.y - b.y, d = len(dx, dy); if (d < 0.01) { dx = 1; dy = 0; d = 1; }
+      const over = a.r + b.r + gapOf(a.r, b.r) - d; if (over <= 1) continue; moved = true;
+      /* A little to the side as well, so that it does not go to and fro between two. */
+      const k = had[b.n] === undefined ? 0.4 : 0.8, s = turn > 40 ? 0.3 : 0; a.x += ((dx - dy * s) / d) * over * k; a.y += ((dy + dx * s) / d) * over * k;
+    }
+    if (!moved) break;
+  }
+  for (const c of fresh) { c.x = Math.round(c.x); c.y = Math.round(c.y); }
+}
+
+/** The lands around: in the middle of their cities; and the roads. */
+function around_(index: MapIndex, level: number, made: Made, scale: number, cityOf: Map<RegionId, number>, seated: (made: Made) => number): TownWorld {
+  const { world } = index, held = seated(made);
   const inside = new Map<RegionId, number[]>();
   made.forEach((c, i) => { for (let p = c.parent; p !== null; p = world.regions.get(p)?.parent ?? null) { const l = inside.get(p); if (l === undefined) inside.set(p, [i]); else l.push(i); } });
   const middle = (list: readonly number[]): { x: number; y: number; r: number; seat: number } => {
@@ -190,9 +229,10 @@ export function townWorldOf(index: MapIndex, level: number): TownWorld {
   const whole = middle(made.map((_, i) => i));
   /* The market of a land is larger, that of the world the largest. */
   for (const a of around) made[a.seat]!.rank = 1;
-  made[whole.seat]!.rank = 2;
+  const seat = held >= 0 ? held : whole.seat;
+  made[seat]!.rank = 2;
   for (const c of made) if (c.rank > 0) c.quarters = c.quarters.map((q, i) => (i === c.main ? { ...q, rank: c.rank } : q));
-  return { level, cities: made, around, roads: roadsOf(index, made, cityOf), cityOf, scale, seat: whole.seat, x: whole.x, y: whole.y, r: whole.r };
+  return { level, cities: made, around, roads: roadsOf(index, made, cityOf), cityOf, scale, seat, x: whole.x, y: whole.y, r: whole.r };
 }
 
 /** Needs between cities go along short ways from neighbour to neighbour; where many go, the road is a trade road. */

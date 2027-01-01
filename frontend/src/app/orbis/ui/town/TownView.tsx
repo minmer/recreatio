@@ -1,7 +1,7 @@
 /**
  * ORBIS TOWN — THE VIEW: the whole world as towns one can move in (trial `orbis-town`; documentation/orbis/TOWN.md). The same handle as the two maps, so that
- * search, tools and panels work as before: a house is a tower, a market is a region, a city is the region at the depth the world says. Everything is computed
- * here and now; nothing is kept.
+ * search, tools and panels work as before: a house is a tower, a market is a region, a city is the region at the depth the world says. Where the houses
+ * stand is kept with the world once somebody who may change it has said so (`Town.tsx`), and worked out here until then.
  *
  * Move: drag, arrows. Nearer and further: wheel, pinch, + and −, a second tap. Turn and tilt: right button, two fingers, Q and E, Page up and down.
  * Glide: rule W1. A scaffold comes down when a house is won: rule W6. People walk only with full motion, and only where one could see them.
@@ -24,18 +24,23 @@ import type { MapHandle, Thing } from '../map/MapCanvas';
 import type { MapIndex } from '../map/model';
 import { orbisPalette } from '../map/palette';
 import { clampCam, eyeOf, farthest, glideAt, groundAt, project, type Eye, type Size, type TownCam } from './camera';
-import { levelOf, townWorldOf } from './cities';
+import { townWorldOf } from './cities';
 import { countryOf } from './country';
-import { moved as movedTo } from './cover';
 import { makeWorldPicture, type Standing, type WorldPicture } from './gl/world3';
 import { lookOf, pretend, stateOf, type HouseState, type Look, type Stage } from './houses';
 import { Net, standAt, walksOf, type Walk } from './life';
+import { askFor, type KeptTown } from './kept';
 import { bigOf, kidsOf, namesOf, openAt, type Name } from './names';
 import { marketHas, plotCorners, type TownPlan } from './plan';
 import { Planner } from './planner';
 import { factsOf } from './facts';
 
 export interface TownProps {
+  /** At which depth a region is a city, and the places that are kept (`Town.tsx`). */
+  readonly level: number;
+  readonly kept: KeptTown | null;
+  /** More buttons beside „Back to the map”. */
+  readonly bar?: ReactNode;
   /** Where one starts: at a thing, or where the other map was left. */
   readonly start: { readonly cam?: Cam | undefined; readonly thing?: Thing | undefined };
   readonly index: MapIndex;
@@ -94,8 +99,9 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
   const pace = useRef({ dpr: sharpest, slow: 0 });
   const wanted = useRef(0), flight = useRef<{ from: TownCam; to: TownCam; at: number; ms: number } | null>(null), people = useRef(0), resting = useRef(0);
 
-  const { index } = props;
-  const land = useMemo(() => { const world = townWorldOf(index, levelOf(index.world)); return { world, country: countryOf(world), kids: kidsOf(world) }; }, [index]);
+  const { index, kept, level: depth } = props;
+  const land = useMemo(() => { const world = townWorldOf(index, depth, kept); return { world, country: countryOf(world), kids: kidsOf(world), needs: new Map(world.cities.flatMap((c) => c.quarters.flatMap((q) => q.towers.map((o) => [o.id, o.needs] as const)))) }; }, [index, depth, kept]);
+  const shownFor = useRef<MapIndex | null>(null);
   const towns = useRef(new Map<number, Town>()), plans = useRef(new Map<number, TownPlan>()), planner = useRef<Planner | null>(null);
   /* Cities whose houses have to be looked at again; where one wants to go as soon as its city is there. */
   const stale = useRef(new Set<number>()), goal = useRef<Thing | null>(null), labels = useRef<{ x: number; y: number; w: number; h: number; thing: Thing | 'due' }[]>([]);
@@ -119,7 +125,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
       pic.rough(n, c.houses, won); return;
     }
     const s = shareRef.current, { plan } = town;
-    town.states = s !== null ? pretend(town.ids.map((id) => ({ id, needs: c.quarters[plan.plots[plan.at.get(id)!]!.quarter]!.towers.find((o) => o.id === id)!.needs, groups: world.towers.get(id)!.groups.length, far: plan.plots[plan.at.get(id)!]!.far, of: world.towers.get(id)!.region })), s)
+    town.states = s !== null ? pretend(town.ids.map((id) => ({ id, needs: land.needs.get(id) ?? [], groups: world.towers.get(id)!.groups.length, far: plan.plots[plan.at.get(id)!]!.far, of: world.towers.get(id)!.region })), s)
       : new Map(town.ids.map((id) => { const there = p.part === null || p.part.there(id); return [id, stateOf(p.look(id), there && p.free(id) !== null, world.towers.get(id)!.groups.map((g) => p.group(g)))]; }));
     const list: Standing[] = town.ids.map((id) => ({ plot: plan.at.get(id)!, id, look: town.looks.get(id)!, state: town.states.get(id)! })), done = new Set<TowerId>();
     for (const h of list) { const had = seen.get(h.id); if (had !== undefined && had !== 'won' && had !== 'quiet' && had !== 'shut' && h.state.stage === 'won' && motionLevel() === 'full') done.add(h.id); seen.set(h.id, h.state.stage); }
@@ -257,8 +263,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
       let n = -1, least = Infinity; for (const o of land.world.cities) { const d = Math.hypot(o.x - c.x, o.y - c.y) - o.r; if (d < least) { least = d; n = o.n; } }
       const town = towns.current.get(n); if (town === undefined || walks.current.city === n || town.states.size === 0) return;
       town.net ??= new Net(town.plan);
-      const needs = new Map(land.world.cities[n]!.quarters.flatMap((q) => q.towers.map((o) => [o.id, o.needs] as const)));
-      walks.current = { city: n, list: walksOf(town.plan, town.net, { homes: new Set(town.ids.filter((id) => town.states.get(id)?.stage === 'won')), needs: (id) => needs.get(id) ?? [], most: phone ? 26 : 72 }) };
+      walks.current = { city: n, list: walksOf(town.plan, town.net, { homes: new Set(town.ids.filter((id) => town.states.get(id)?.stage === 'won')), needs: (id) => land.needs.get(id) ?? [], most: phone ? 26 : 72 }) };
       draw();
     }, 220);
   }, [land, toMap, phone, draw]);
@@ -315,17 +320,17 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
   }, [phone]);
   useEffect(() => {
     const { world, country } = land;
-    picture.current?.world(country); towns.current.clear(); plans.current.clear(); walks.current = { city: -1, list: [] }; cam.current = null; allStale();
-    const plan = new Planner((n) => world.cities[n]!.quarters, (n, raw) => {
+    picture.current?.world(country); towns.current.clear(); plans.current.clear(); walks.current = { city: -1, list: [] }; if (shownFor.current !== index) { cam.current = null; shownFor.current = index; } allStale();
+    const plan = new Planner((n) => askFor(world, n, kept, kept?.variant ?? 0), (n, laid) => {
       if (n < 0) { again(); return; }
-      const c = world.cities[n]!, laid = movedTo(raw, c.x, c.y), most = Math.max(1, ...laid.plots.map((o) => o.far)), ids = c.quarters.flatMap((q) => q.towers.map((o) => o.id)).filter((id) => laid.at.has(id));
-      plans.current.set(n, laid); towns.current.set(n, { plan: laid, ids, looks: new Map(ids.map((id) => [id, lookOf(factsOf(index, id, laid.plots[laid.at.get(id)!]!.far / most))])), states: new Map(), net: null });
+      const c = world.cities[n]!, most = Math.max(1, ...laid.plots.map((o) => o.far)), ids = c.quarters.flatMap((q) => q.towers.map((o) => o.id)).filter((id) => laid.at.has(id));
+      plans.current.set(n, laid); towns.current.set(n, { plan: laid, ids, looks: new Map(ids.map((id) => [id, lookOf(factsOf(index, id, laid.plots[laid.at.get(id)!]!.far / most), laid.plots[laid.at.get(id)!]!.kind)])), states: new Map(), net: null });
       picture.current?.town(n, laid); stale.current.add(n); again(); if (flight.current === null) rested();
       const to = goal.current; if (to !== null) { const next = camForRef.current(to); if (goal.current === null && next !== null) glideRef.current(next); }
     }, phone ? 1 : 2);
     planner.current = plan;
     return () => { planner.current = null; plan.end(); };
-  }, [land, index, phone, again, allStale, rested]);
+  }, [land, index, kept, phone, again, allStale, rested]);
   useEffect(() => { allStale(); draw(); }, [allStale, draw, share, props.revision, props.part]);
   useEffect(() => { picture.current?.light(light, clockHour); draw(); }, [light, clockHour, draw]);
   const started = useRef(props.start);
@@ -439,6 +444,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
           </select>
         </label>
         <button type="button" className="wk-btn wk-btn-line" aria-pressed={evening} onClick={() => setEvening((v) => !v)}>{t('orbisTown.evening')}</button>
+        {props.bar}
       </div>
       {told !== undefined && panes !== null
         ? <p className="orb-standing orb-town-told" role="status"><strong>{stageWord(told.stage, t)}</strong>{told.stage !== 'meadow' && told.stage !== 'land' && <> {t('orbisTown.windows', { bright: panes[0]!, matt: panes[1]!, dark: panes[2]! })}</>}</p>

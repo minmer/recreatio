@@ -33,7 +33,7 @@ export function namesOf(e: Eye, world: TownWorld, kids: Kids, plans: ReadonlyMap
       const one = plan !== undefined && plan.quarters.length === 1, k = one ? soft(from * 0.8, from * 1.6, big) : 0, q = plan?.quarters[0]?.market, x = q === undefined ? c.x : c.x + (q.x - c.x) * k, y0 = c.y + Math.cos(e.cam.turn) * c.r * 0.8, y = q === undefined ? y0 : y0 + (q.y - y0) * k, x0 = x + Math.sin(e.cam.turn) * c.r * 0.8 * (1 - k);
       const o = project(e, x0, y, height(x0, y) + 24); if (o !== null && seen(o.x, o.y)) out.push({ id: c.id, city: n, ...o, says: heir * (1 - told), big, rank: 'city' });
     }
-    if (told > 0.03) for (const q of plan!.quarters) { const o = project(e, q.market.x, q.market.y, height(q.market.x, q.market.y) + 24); if (o !== null && seen(o.x, o.y)) out.push({ id: q.id, city: n, ...o, says: heir * told, big: (q.r * e.k) / o.far, rank: 'quarter' }); }
+    if (told > 0.03) for (const q of plan!.quarters) { if (q.home !== undefined) continue; const o = project(e, q.market.x, q.market.y, height(q.market.x, q.market.y) + 24); if (o !== null && seen(o.x, o.y)) out.push({ id: q.id, city: n, ...o, says: heir * told, big: (q.r * e.k) / o.far, rank: 'quarter' }); }
   };
   const land = (i: number, heir: number): void => {
     const a = world.around[i]!, big = bigOf(e, a.x, a.y, a.r); if (big < 6 || heir < 0.03) return;
