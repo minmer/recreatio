@@ -108,6 +108,9 @@ export const ROUTES = {
    */
   'polacz-ai': { slugged: true, needsIdentity: true },
 
+  /** 0174 — `#/pomoc/<secret>`: somebody asks me to help them back into their account if they forget the password. The secret stays behind the #. */
+  pomoc: { slugged: true, needsIdentity: true },
+
   /**
    * 2026-12-10 — Plik dla asystenta AI: `#/ai-plik/<geheimnis>` (MCP `start_upload`). Ohne Konto: der Mensch schickt eine
    * grosse JSON-Datei, die `check_import` prüfen soll, aus seinem Browser (`aiAccess/AiUpload.tsx`).

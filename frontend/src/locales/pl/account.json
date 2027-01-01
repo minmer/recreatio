@@ -43,7 +43,7 @@
       "browser": "<b>Dane są szyfrowane w przeglądarce.</b> Imiona, nazwy, wiadomości i odpowiedzi trafiają do usługi już zaszyfrowane.",
       "access": "<b>Dostęp to klucz.</b> Kto ma klucz grupy, czyta jej dane; nadanie dostępu przekazuje klucz, wycofanie zmienia go na nowy.",
       "link": "<b>Link też jest kluczem.</b> Osoba z linkiem widzi tylko to, do czego link prowadzi — i tylko dopóki go nie wycofasz.",
-      "lost": "<b>Hasła nie da się odzyskać.</b> Bez niego nikt, także administrator, nie otworzy Twoich kluczy."
+      "lost": "<b>Gdy zapomnisz hasła, tylko twoi pomocnicy razem mogą ci pomóc wrócić.</b> Bez pomocników nie może tego nikt, także administrator."
     },
     "keyHere": "Klucz na tym urządzeniu",
     "howLong": "Jak długo żyje klucz",
@@ -284,6 +284,10 @@
     "orbis-town": {
       "title": "Orbis jako miasto",
       "says": "Region i sąsiedzi jako miasto: każda wieża to dom. Na mapie przy regionie: „Zobacz jako miasto”."
+    },
+    "recovery": {
+      "title": "Pomocnicy przy zapomnianym haśle",
+      "says": "Wybierz trzy osoby, którym ufasz. Dwie z nich razem pomogą ci wrócić."
     }
   }
 }

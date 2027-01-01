@@ -560,7 +560,17 @@ public enum Field
     /// <summary>
     /// 0170 — how I call somebody in my list "No new conversations", under the key of my own person. Only the browser seals and opens it.
     /// </summary>
-    ContactRuleLabel
+    ContactRuleLabel,
+
+    /// <summary>
+    /// 0174 — getting back into an account with chosen people (<c>recovery/</c> in the browser): the master key under a random key, a part of that key for
+    /// one helper, the names for a helper, the name of a helper for the person, the private half of a helper. Only the browser seals and opens them.
+    /// </summary>
+    RecoveryBox,
+    RecoveryPart,
+    RecoveryCard,
+    RecoveryLabel,
+    RecoveryHelperKey
 }
 
 /// <summary>
@@ -789,6 +799,11 @@ public readonly record struct Aad
         Field.ReviewNote              => "review_note",
         Field.ReviewPart              => "review_part",
         Field.ContactRuleLabel        => "contact_rule",
+        Field.RecoveryBox           => "recovery_box",
+        Field.RecoveryPart          => "recovery_part",
+        Field.RecoveryCard          => "recovery_card",
+        Field.RecoveryLabel         => "recovery_label",
+        Field.RecoveryHelperKey     => "recovery_helper_key",
         _ => throw new ArgumentOutOfRangeException(nameof(f))
     };
 }

@@ -269,7 +269,18 @@ internal static class AuthorBlockChecks
                 .SelectMany(e => (e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()?.HttpMethods ?? []).Select(m => $"{m} {e.RoutePattern.RawText}")).ToHashSet();
             check(Seat.Written.All(routes.Contains), $"every address that counts as writing exists: {string.Join(", ", Seat.Written.Where(w => !routes.Contains(w)))}");
 
+            /* 0174 — whoever is blocked cannot object: an open request to get into the account ends with the block. */
+            await Sql("""
+                IF OBJECT_ID(N'app.recovery_request', N'U') IS NOT NULL
+                    EXEC sp_executesql N'DECLARE @s uniqueidentifier = NEWID(), @h uniqueidentifier = NEWID();
+                        INSERT INTO app.recovery_set (id, account_id, wait_days, box_sealed, created_at) VALUES (@s, @id, 7, 0x01, SYSDATETIMEOFFSET());
+                        INSERT INTO app.recovery_helper (id, account_id, token_sha256, label_sealed, from_sealed, created_at) VALUES (@h, @id, HASHBYTES(''SHA2_256'', CAST(@h AS varbinary(16))), 0x01, 0x01, SYSDATETIMEOFFSET());
+                        INSERT INTO app.recovery_request (id, account_id, set_id, by_helper_id, device_number, asked_at, effective_at)
+                        VALUES (NEWID(), @id, @s, @h, RIGHT(''0000000000000000'' + CAST(ABS(CHECKSUM(NEWID())) AS varchar(16)), 16), SYSDATETIMEOFFSET(), DATEADD(day, 8, SYSDATETIMEOFFSET()));', N'@id uniqueidentifier', @id = @id;
+                """, ("@id", author.Account));
             (status, json) = await Decide(one, author.Account, "block", secret);
+            check(await Sql("IF OBJECT_ID(N'app.recovery_request', N'U') IS NULL SELECT 0 ELSE EXEC sp_executesql N'SELECT COUNT(*) FROM app.recovery_request WHERE account_id = @id AND ended_at IS NULL;', N'@id uniqueidentifier', @id = @id;", ("@id", author.Account)) is 0,
+                "blocking ends an open request to get into the account");
             check((string)(await Sql("SELECT schedule_state FROM app.chat_message WHERE id = @id;", ("@id", theirs)))! == "failed"
                   && (string)(await Sql("SELECT schedule_state FROM app.chat_message WHERE id = @id;", ("@id", others)))! == "pending", "what they had planned to send stays unsent, what others planned does not");
             check(status == 200 && json.GetProperty("state").GetString() == "blocked" && await Disabled(author.Account) && await State(one) == "blocked", "blocked");

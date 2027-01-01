@@ -30,6 +30,8 @@ import { Avatar } from '../chat/ChatKit';
 import { useHeld } from '../importPage/held';
 import { PERSON_FIELDS } from './person';
 import { PersonsJsonPanel } from './PersonsJsonPanel';
+import { loadMe } from '../core/me';
+import { useTrial } from '../core/trials';
 import { TRANSFER, TransferPage } from './TransferPage';
 import { AppVersionLine } from './AppVersionLine';
 import { Choice } from './Choice';
@@ -37,6 +39,8 @@ import { LANGUAGE, LanguagePage } from './LanguagePage';
 import { RulesPage } from './RulesPage';
 import { Trials } from './Trials';
 import { RULES_PAGE, rulesPath } from '../chat/RuleWay';
+import { viewPath } from '../routes';
+import { HELPERS_PAGE, helpersPath } from '../recovery/paths';
 import { linesOf, useContactRules } from '../chat/contactRules';
 import { APPEARANCE, AppearancePage } from './AppearancePage';
 import { appearance } from '../core/theme';
@@ -54,7 +58,7 @@ import { toast } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
 import { PageHeader } from '../ui/PageHeader';
 import {
-  deleteAccount, deletionPreview, keepHeldKey, WorkspaceError,
+  call, deleteAccount, deletionPreview, keepHeldKey, WorkspaceError,
   type DeletionPreview, type KeyKeeping, type Who
 } from '../core/session';
 import { Loading } from '../ui/Loading';
@@ -75,6 +79,7 @@ export function Account({ who, trail = [] }: { who: Who; trail?: readonly string
   if (trail[0] === 'widok' || trail[0] === 'powiadomienia') return <LookPage who={who} />;
   if (trail[0] === TOOLS) return <Suspense fallback={<Loading />}><MoreTools who={who} /></Suspense>;
   if (trail[0] === SECURITY) return <SecurityPage who={who} />;
+  if (trail[0] === HELPERS_PAGE) return <HelpersOf who={who} digits={/^\d{16}$/.test(trail[1] ?? '') ? trail[1] : ''} />;
   if (trail[0] === TRANSFER) return <TransferPage who={who} />;
   if (trail[0] === LANGUAGE) return <LanguagePage />;
   if (trail[0] === APPEARANCE) return <AppearancePage />;
@@ -89,6 +94,8 @@ const MoreTools = lazy(() => import('./MoreTools'));
 /** 2026-12-20 — was dieses Gerät behält: Abschriften, Dateien, ganze Welten (`StoragePage.tsx`). */
 const STORAGE = 'urzadzenie';
 const StoragePage = lazy(() => import('./StoragePage'));
+const HelpersPage = lazy(() => import('../recovery/Helpers'));
+const NewPassword = lazy(() => import('../recovery/NewPassword').then((m) => ({ default: m.NewPassword })));
 const PlaceAccess = lazy(() => import('../seats/PlaceAccess'));
 const ComeBack = lazy(() => import('../seats/ComeBack').then((m) => ({ default: m.ComeBack })));
 
@@ -343,10 +350,31 @@ function AccountPage({ who }: { who: Who }) {
  * BEZPIECZEŃSTWO I KLUCZE — die eine Seite, die erklärt, wie die Schlüssel
  * arbeiten; dazu die Wahl, wie lange der Schlüssel lebt, und die Geräte.
  */
+/** 0174 — the page "Helpers", with the name people know this person by. */
+function HelpersOf({ who, digits }: { who: Who; digits: string }) {
+  const t = useT();
+  useCrumbs([{ label: t('account.security.title'), href: viewPath('account', SECURITY) }, { label: t('recovery.title'), href: null }]);
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => { void loadMe(who).then((me) => { setName(me === null ? '' : me.names.get(me.person.id) ?? ''); }, () => setName('')); }, [who]);
+  return name === null ? <Loading /> : <Suspense fallback={<Loading />}><HelpersPage key={digits} who={who} name={name} digits={digits} /></Suspense>;
+}
+
+/** Whoever has helpers or helps somebody finds the page without the switch of what is being tried out. */
+function useHasHelpers(who: Who): boolean {
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    let on = true;
+    void call<{ helpers: readonly unknown[]; helping: readonly unknown[] }>('/recovery').then((s) => { if (on) setHas(s.helpers.length + s.helping.length > 0); }, () => undefined);
+    return () => { on = false; };
+  }, [who.accountId]);
+  return has;
+}
+
 function SecurityPage({ who }: { who: Who }) {
   const t = useT();
   useCrumbs([{ label: t('account.security.title'), href: null }]);
   const { mode, devices, here, busy, failed, choose, forget } = useKeeping(who);
+  const trying = useTrial('recovery'), helpersHere = useHasHelpers(who);
 
   /* Geräte ohne Namen: dieses, und die anderen nach dem Tag, an dem sie dazukamen. */
   const ordered = [...devices].sort((a, b) => (a.deviceId === here ? -1 : b.deviceId === here ? 1 : a.createdAt.localeCompare(b.createdAt)));
@@ -377,6 +405,11 @@ function SecurityPage({ who }: { who: Who }) {
           </fieldset>
         )}
         {busy !== null && <p className="wk-hint" role="status">{busy}</p>}
+      </section>
+
+      <section aria-label={t('recovery.entry')}>
+        <Suspense fallback={null}><NewPassword who={who} /></Suspense>
+        {(helpersHere || trying) && <p><a className="wk-link" href={helpersPath()} data-account-entry="helpers">{t('recovery.entry')}: {t('recovery.title')}</a></p>}
       </section>
 
       <section aria-labelledby="sec-devices">

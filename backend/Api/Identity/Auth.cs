@@ -302,7 +302,7 @@ public static partial class Auth
                 return;
             }
 
-            await StartSessionAsync(ctx, connection, accountId);
+            if (!await StartCheckedSessionAsync(ctx, connection, accountId, "login_verifier", verifier!)) return;
             var own = await OwnStateAsync(connection, accountId, ctx.RequestAborted);
             await ctx.Response.WriteAsJsonAsync(WhoReply(accountId, name, masterSealed, own,
                 mayMove: own.Ready && own.Master is null && OwnKeys.SwitchOf(config).Allows(name), keeping));
@@ -381,6 +381,29 @@ public static partial class Auth
     /// Das Geheimnis entsteht im Kernel und wird nur gehasht gespeichert — der
     /// Klartext existiert im Keks des Browsers und sonst nirgends.
     /// </summary>
+    /// <summary>
+    /// Signing in takes long (the password is computed), and the password may change meanwhile. So the session starts only if the verifier that was just
+    /// checked is still the one of the account, with the row of the account held: a session of the old password can never outlive the change.
+    /// </summary>
+    private static async Task<bool> StartCheckedSessionAsync(HttpContext ctx, SqlConnection connection, Guid accountId, string column, byte[] verifier)
+    {
+        var ct = ctx.RequestAborted;
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        await using (var still = new SqlCommand($"SELECT COUNT(*) FROM app.account WITH (UPDLOCK, HOLDLOCK, ROWLOCK) WHERE id = @id AND disabled_at IS NULL AND {column} = @v;", connection, tx))
+        {
+            still.Parameters.AddWithValue("@id", accountId);
+            still.Parameters.Add("@v", System.Data.SqlDbType.VarBinary, -1).Value = verifier;
+            if ((int)(await still.ExecuteScalarAsync(ct))! != 1)
+            {
+                await Fail(ctx, StatusCodes.Status401Unauthorized, "Nazwa konta albo hasło się nie zgadza.");
+                return false;
+            }
+        }
+        await StartSessionAsync(ctx, connection, accountId, tx);
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
     private static async Task StartSessionAsync(
         HttpContext ctx, SqlConnection connection, Guid accountId, SqlTransaction? tx = null)
     {

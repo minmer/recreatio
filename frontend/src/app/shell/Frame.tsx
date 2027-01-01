@@ -33,6 +33,7 @@ import { UiHosts } from '../ui/dialogs';
 import { ViewGuard } from './ViewGuard';
 
 /* Glocke und Konto kommen nur, wenn jemand angemeldet ist — eine öffentliche Seite lädt sie nicht. */
+const RecoveryWatch = lazy(() => import('../recovery/Watch'));
 const PlainAccount = lazy(() => import('./WorkspaceFrame'));
 
 /* -- Ohne Arbeitsplatz ------------------------------------------------------------------------- */
@@ -55,6 +56,7 @@ export function PlainFrame({ who, onSignOut, wide = false, children }: {
         )}
       </header>
       <main className="wk-main">
+        {who !== undefined && <Suspense fallback={null}><RecoveryWatch who={who} /></Suspense>}
         <HeldLinkBar who={who} />
         <ViewGuard>{children}</ViewGuard>
       </main>

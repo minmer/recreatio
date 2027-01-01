@@ -135,6 +135,7 @@ app.MapGet("/health", () =>
 });
 
 Auth.Map(app);
+Auth.MapRecovery(app);
 /* 0154 — eigene Schlüssel: die zweite Hülle der Zuteilungen, und was der Betreiber davon sieht und tut. */
 HeldGrants.Map(app);
 SignInOperator.Map(app);

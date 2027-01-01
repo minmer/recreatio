@@ -28,7 +28,7 @@
  * dann schreiben, wenn er wollte.
  */
 
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { initialLang, langChosen, setAppLang, useT } from '../core/i18n';
 import { LangPick } from '../ui/LangPick';
 
@@ -37,7 +37,11 @@ import { createAccount } from './accountCreate';
 import { PasswordInput } from '../ui/PasswordInput';
 import { LegalLinks } from '../agreement/LegalLinks';
 
-type Mode = 'in' | 'new';
+/* 0174 — forgotten the password: this device becomes the new one that the helpers let in. */
+const BackIn = lazy(() => import('../recovery/BackIn'));
+const waitsHere = (): boolean => { try { return localStorage.getItem('recreatio:recovery-device') !== null; } catch { return false; } };
+
+type Mode = 'in' | 'new' | 'lost';
 
 export function SignIn({ onDone }: { onDone: (who: Who) => void }) {
   const t = useT();
@@ -99,6 +103,8 @@ export function SignIn({ onDone }: { onDone: (who: Who) => void }) {
       setBusy(null);
     }
   };
+
+  if (mode === 'lost') return <Suspense fallback={null}><BackIn onDone={onDone} onBack={() => setMode('in')} /></Suspense>;
 
   return (
     <form
@@ -195,6 +201,8 @@ export function SignIn({ onDone }: { onDone: (who: Who) => void }) {
           </>
         )}
       </p>
+
+      {mode === 'in' && <p className="wk-swap"><button type="button" className="wk-link-btn" data-signin-lost="" onClick={() => { setMode('lost'); setFailed(null); setTried(false); }}>{t(waitsHere() ? 'recovery.back.linkWaits' : 'recovery.back.link')}</button></p>}
 
       {/* 2026-11-05 — die Sprache vor der Anmeldung; die Wahl lädt die Seite neu. */}
       <p className="wk-swap wk-lang-line">

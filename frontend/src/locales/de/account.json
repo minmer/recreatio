@@ -41,7 +41,7 @@
       "browser": "<b>Daten werden im Browser verschlüsselt.</b> Namen, Bezeichnungen, Nachrichten und Antworten kommen schon verschlüsselt beim Dienst an.",
       "access": "<b>Zugang ist ein Schlüssel.</b> Wer den Schlüssel einer Gruppe hat, liest ihre Daten; Zugang geben reicht den Schlüssel weiter, Entziehen ersetzt ihn durch einen neuen.",
       "link": "<b>Auch ein Link ist ein Schlüssel.</b> Wer einen Link hat, sieht nur, wohin er führt — und nur, bis du ihn zurückziehst.",
-      "lost": "<b>Das Passwort lässt sich nicht wiederherstellen.</b> Ohne es öffnet niemand, auch kein Administrator, deine Schlüssel."
+      "lost": "<b>Vergisst du dein Passwort, können dir nur deine Helfer zusammen wieder hineinhelfen.</b> Ohne Helfer kann das niemand, auch kein Administrator."
     },
     "keyHere": "Der Schlüssel auf diesem Gerät",
     "howLong": "Wie lange der Schlüssel lebt",
@@ -268,6 +268,10 @@
     "orbis-town": {
       "title": "Orbis als Stadt",
       "says": "Eine Region und ihre Nachbarn als Stadt: Jeder Turm ist ein Haus. Auf der Karte bei einer Region: „Als Stadt ansehen“."
+    },
+    "recovery": {
+      "title": "Helfer bei vergessenem Passwort",
+      "says": "Wähle drei Menschen, denen du vertraust. Zwei von ihnen helfen dir zusammen wieder hinein."
     }
   }
 }
