@@ -53,6 +53,7 @@ import { ENTERS, readSlide, readSlideValue, remapSlide, slideJson, TRANSITIONS, 
 import { DECK_NAVS, deckJson, DEFAULT_THEMES, LAYER_KINDS, layersJson, readDeck, readLayers, readPalette, type DeckLook, type Look, type Theme } from './slides/slideLook';
 import { importLegacy, legacyPages } from './slides/SlidesImport';
 import { isObject } from '../core/jsonKit';
+import { keepsNameLines, mayTakeName } from '../core/keepsName';
 import { placeWarningsIn } from '../library/placeCheck';
 import { kitLookup, withKitsEverywhere } from './motion/scene/kitRefs';
 
@@ -483,7 +484,7 @@ function planLegacy(doc: unknown, now: PageNow, options: ImportOptions): PagePla
   const lines = [
     t(options.replace ? 'pagesJson.l.legacyReplace' : 'pagesJson.l.legacyAppend', { page: pages[index]?.label ?? '?', count: done.parts.length }),
     ...(theme !== null ? [t(theme.mode === 'dark' ? 'pagesJson.l.legacyDark' : 'pagesJson.l.legacyLight')] : []),
-    ...(now.title === '' && done.title !== null ? [t('pagesJson.l.pageTitle', { title: done.title })] : [])
+    ...(now.title === '' && done.title !== null ? [t('pagesJson.l.pageTitle', { title: done.title })] : keepsNameLines(t, 'page', now.title, [done.title ?? '']))
   ];
   return {
     legacy: true,
@@ -677,10 +678,12 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
   } = {};
   let wantWhole: boolean | null = null;
   if (kind === 'page') {
-    if (typeof root.title === 'string' && root.title.trim() !== '' && root.title.trim() !== now.title) {
-      plan.title = root.title.trim();
+    /* A title is only a suggestion for a page that has none: one with a name keeps it (`core/keepsName.ts`). */
+    const said = typeof root.title === 'string' ? root.title.trim() : '';
+    if (said !== '' && mayTakeName(now.title)) {
+      plan.title = said;
       lines.push(t('pagesJson.l.title', { title: plan.title }));
-    }
+    } else lines.push(...keepsNameLines(t, 'page', now.title, [said]));
     if (has(root, 'lead') && (root.lead === null || typeof root.lead === 'string')) {
       const lead = typeof root.lead === 'string' && root.lead.trim() !== '' ? root.lead.trim() : null;
       if ((lead ?? '') !== now.lead.trim()) { plan.lead = lead; lines.push(t(lead === null ? 'pagesJson.l.leadRemoved' : 'pagesJson.l.leadNew')); }

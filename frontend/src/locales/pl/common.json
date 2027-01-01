@@ -79,5 +79,12 @@
   "days": { "one": "{count} dzień", "few": "{count} dni", "many": "{count} dni", "other": "{count} dnia" },
   "hours": { "one": "{count} godzina", "few": "{count} godziny", "many": "{count} godzin", "other": "{count} godziny" },
   "minutes": { "one": "{count} minuta", "few": "{count} minuty", "many": "{count} minut", "other": "{count} minuty" },
-  "persons": { "one": "{count} osoba", "few": "{count} osoby", "many": "{count} osób", "other": "{count} osoby" }
+  "persons": { "one": "{count} osoba", "few": "{count} osoby", "many": "{count} osób", "other": "{count} osoby" },
+  "keepsName": {
+    "world": "Plik nazywa się „{file}”. Twój świat zachowuje nazwę „{name}”.",
+    "page": "Plik nazywa się „{file}”. Twoja strona zachowuje nazwę „{name}”.",
+    "unit": "Plik nazywa się „{file}”. Twoja jednostka zachowuje nazwę „{name}”.",
+    "council": "Plik nazywa się „{file}”. Twoje grono zachowuje nazwę „{name}”.",
+    "form": "Plik nazywa się „{file}”. Twój formularz zachowuje nazwę „{name}”."
+  }
 }

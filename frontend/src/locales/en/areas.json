@@ -375,5 +375,12 @@
     "formLine": "<b>{name}</b> — from the group <a>{area}</a>, the same for all its forms.",
     "formArea": "of this form",
     "formNone": "The form won't accept entries until the group has a data controller. <a>Set one in the group settings</a>."
+  },
+  "rename": {
+    "title": "Name",
+    "field": "Name of the area",
+    "hint": "Links and imports keep working.",
+    "save": "Rename",
+    "saving": "Renaming…"
   }
 }

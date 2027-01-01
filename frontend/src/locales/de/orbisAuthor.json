@@ -164,5 +164,14 @@
     "prompt": "Du schreibst Inhalte für eine Orbis-Welt. Antworte nur mit JSON-Dokumenten in den unten beschriebenen Formaten, in der Sprache der Welt. Schreibe nie berechnete Werte. Frage nur, was Lernende brauchen; verbindende Fragen verlangen Warum, Folge, Reihenfolge oder Vergleich, mit gleich langen Antworten und je einer Fehlvorstellung pro falscher Antwort.",
     "now": "So sieht die Welt jetzt aus:"
   },
-  "otherDocuments": "← Andere Dokumente"
+  "otherDocuments": "← Andere Dokumente",
+  "name": {
+    "title": "Name",
+    "field": "Name der Welt",
+    "hint": "Der Kurzname bleibt, und nichts geht kaputt.",
+    "save": "Umbenennen",
+    "done": "Die Welt hat ihren neuen Namen.",
+    "listsNot": "Die Welt hat ihren neuen Namen. Die Listen zeigen noch den alten; wähle noch einmal „Umbenennen“.",
+    "empty": "Die Welt braucht einen Namen."
+  }
 }

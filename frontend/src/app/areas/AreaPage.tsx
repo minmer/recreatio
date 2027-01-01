@@ -28,6 +28,7 @@ import { type AreaRow, type Member, type MemberGuest, PUBLIC_LEVELS, type Public
 import { AreaControllerSettings } from './AreaController';
 import { AreaDelete } from './AreaDelete';
 import { AreaKindPanel, AreaKindSetting } from './AreaKindPanel';
+import { AreaName } from './AreaName';
 import { CONTROLLER_EVENT } from './controllers';
 import { kindLabel, loadProfile, type Profile, type ProfileState } from './profile';
 import { daysLeft, memberUntil, noteRenewal, RENEW_BEFORE_DAYS, renewalFailure, renewArea, WARN_BEFORE_DAYS } from './renew';
@@ -348,6 +349,9 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
             <h2 className="wk-h2" id="area-controller-h">{t('areas.page.controller')}</h2>
             <AreaControllerSettings areaId={area.areaId} areaName={area.name} editable={area.myLevel === 'admin'} ring={ring} />
           </section>
+
+          {/* The name is changed here and nowhere else by itself: no import renames what exists. */}
+          {area.personal !== true && mine && <AreaName key={area.areaId} area={area} busy={busy} onAct={onAct} />}
 
           {/* 0133 — die Art des Bereichs: Zwykły obszar, Wydarzenie, Grupa, Parafia, Kurs (ersetzt die Marke „Wydarzenie" von 0131). */}
           {area.personal !== true && (

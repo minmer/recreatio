@@ -23,6 +23,7 @@ import { carriesForm, formWishPreview, readModuleWish, type ModuleWish } from '.
 import { documentKind, exportModule, replacing } from '../pages/pageJson';
 import { moduleFormat } from '../pages/pageJsonText';
 import { partLabel } from '../pages/parts/registry';
+import { keepName, keepsNameLines, mayTakeName } from '../core/keepsName';
 import { asRecord, asText } from '../pages/event/kit';
 import type { Who } from '../core/session';
 import { t as tApp, useT } from '../core/i18n';
@@ -89,7 +90,9 @@ export function ModuleJson({ row, who, onDone }: { row: ModuleRow; who: Who; onD
     if ('error' in content) return content;
     const lines: string[] = [];
     const warnings: string[] = [];
-    if (content.name !== undefined && content.name !== row.name) lines.push(t('modules.imp.named', { name: content.name }));
+    /* The opened module keeps its name (`core/keepsName.ts`). */
+    if (content.name !== undefined && content.name !== row.name && mayTakeName(row.name)) lines.push(t('modules.imp.named', { name: content.name }));
+    const kept = keepsNameLines(t, 'form', row.name, [content.name ?? '']);
     if (content.config !== undefined) {
       const have = readConfig(row.config);
       const patch = replacing(have, wantedConfig(row.kind, have, content.config));
@@ -109,13 +112,13 @@ export function ModuleJson({ row, who, onDone }: { row: ModuleRow; who: Who; onD
       warnings.push(t('modules.json.otherModule'));
     }
     if (lines.length === 0) lines.push(t('account.json.plan.nothing'));
-    return { lines, warnings };
+    return { lines: [...lines, ...kept], warnings };
   };
 
   const run = async (doc: unknown, stage: (what: string) => void): Promise<JsonPreview> => {
     const content = contentOf(doc, row.kind);
     if ('error' in content) throw new Error(content.error);
-    const done = await applyModuleWish(who, row, content, { replace, answersTo: answersTo === '' ? null : answersTo, stage });
+    const done = await applyModuleWish(who, row, keepName(content, row.name), { replace, answersTo: answersTo === '' ? null : answersTo, stage });
     await onDone();
     return { lines: done.lines.length === 0 ? [t('modules.json.nothingChanged')] : done.lines, warnings: done.warnings };
   };

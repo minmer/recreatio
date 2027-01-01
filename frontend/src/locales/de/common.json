@@ -79,5 +79,12 @@
   "days": { "one": "{count} Tag", "other": "{count} Tage" },
   "hours": { "one": "{count} Stunde", "other": "{count} Stunden" },
   "minutes": { "one": "{count} Minute", "other": "{count} Minuten" },
-  "persons": { "one": "{count} Person", "other": "{count} Personen" }
+  "persons": { "one": "{count} Person", "other": "{count} Personen" },
+  "keepsName": {
+    "world": "Die Datei heißt „{file}“. Deine Welt behält ihren Namen „{name}“.",
+    "page": "Die Datei heißt „{file}“. Deine Seite behält ihren Namen „{name}“.",
+    "unit": "Die Datei heißt „{file}“. Deine Einheit behält ihren Namen „{name}“.",
+    "council": "Die Datei heißt „{file}“. Dein Gremium behält seinen Namen „{name}“.",
+    "form": "Die Datei heißt „{file}“. Dein Formular behält seinen Namen „{name}“."
+  }
 }

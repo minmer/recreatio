@@ -375,5 +375,12 @@
     "formLine": "<b>{name}</b> — aus der Gruppe <a>{area}</a>, derselbe für alle ihre Formulare.",
     "formArea": "dieses Formulars",
     "formNone": "Das Formular nimmt keine Anmeldungen an, solange die Gruppe keinen Verantwortlichen hat. <a>Leg ihn in den Einstellungen der Gruppe fest</a>."
+  },
+  "rename": {
+    "title": "Name",
+    "field": "Name des Bereichs",
+    "hint": "Links und Importe funktionieren weiter.",
+    "save": "Umbenennen",
+    "saving": "Wird umbenannt…"
   }
 }

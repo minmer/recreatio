@@ -8,6 +8,7 @@
 import { AREA_FORMAT } from '../areas/areaJson';
 import { DEFAULT_ENTRY } from '../calendar/appointmentsJson';
 import { t } from '../core/i18n';
+import { keepsNameLines, mayTakeName } from '../core/keepsName';
 import { termsFor } from '../links/shareRules';
 import {
   councilOf, DAY_NAMES, DAY_VALUES, flatten, kindOf, levelOf, pagesByOf, pagesOwner, positionsOf, rankOf, slug, unitsOf, valueOf,
@@ -338,8 +339,39 @@ export function linkLabel(doc: CommunityDoc, personKey: string): string {
 export interface PlanLine { readonly kind: 'unit' | 'person' | 'access' | 'area' | 'warn'; readonly text: string }
 
 /** Was ein Import ändern würde — aus dem Dokument und dem, was die Wspólnota schon weiss. */
-export function planLines(doc: CommunityDoc, before: Extract<Stored, { kind: 'community' }> | null, areaNames: ReadonlyMap<string, string>): PlanLine[] {
+/**
+ * The document with the names that exist: a unit whose area is there keeps that area's name (`core/keepsName.ts`). `byHand`: the units
+ * whose name the owner has just changed in the app; those keep the new one.
+ */
+export function keptUnitNames(
+  doc: CommunityDoc, unitAreas: Readonly<Record<string, string>>, areaNames: ReadonlyMap<string, string>, byHand: ReadonlySet<string> = new Set()
+): { readonly doc: CommunityDoc; readonly kept: readonly { readonly key: string; readonly own: string; readonly file: string }[] } {
+  const kept: { key: string; own: string; file: string }[] = [];
+  const walk = (unit: Unit): Unit => {
+    const area = unitAreas[unit.key] ?? unit.area;
+    const own = area === undefined || byHand.has(unit.key) ? undefined : areaNames.get(area);
+    const keeps = own !== undefined && !mayTakeName(own) && own !== unit.name;
+    if (keeps) kept.push({ key: unit.key, own, file: unit.name });
+    return { ...unit, ...(keeps ? { name: own } : {}), ...(unit.units === undefined ? {} : { units: unit.units.map(walk) }) };
+  };
+  return { doc: { ...doc, unit: walk(doc.unit) }, kept };
+}
+
+/** Units whose name differs from the one stored before: what the owner typed over in the app. */
+export function renamedByHand(before: CommunityDoc | null, doc: CommunityDoc): ReadonlySet<string> {
+  const was = new Map(before === null ? [] : flatten(before.unit).map((f) => [f.unit.key, f.unit.name] as const));
+  return new Set(flatten(doc.unit).filter((f) => was.has(f.unit.key) && was.get(f.unit.key) !== f.unit.name).map((f) => f.unit.key));
+}
+
+/** `byHand`: the plan of what the owner changed in the app; otherwise of an import, which renames nothing that exists. */
+export function planLines(
+  given: CommunityDoc, before: Extract<Stored, { kind: 'community' }> | null, areaNames: ReadonlyMap<string, string>, byHand = false
+): PlanLine[] {
   const out: PlanLine[] = [];
+  const typed = byHand ? renamedByHand(before?.doc ?? null, given) : new Set<string>();
+  const { doc, kept } = keptUnitNames(given, before?.state.units ?? {}, areaNames, typed);
+  /* An import says the one quiet line; in the app nothing is said of a name nobody touched. */
+  if (!byHand) for (const k of kept) for (const text of keepsNameLines(t, 'unit', k.own, [k.file])) out.push({ kind: 'unit', text });
   if (before === null) {
     out.push({ kind: 'warn', text: t('communities.plan.claimAddress', { address: addressOf(doc, doc.unit.key) }) });
     out.push({ kind: 'warn', text: t('communities.plan.needController') });
@@ -362,6 +394,13 @@ export function planLines(doc: CommunityDoc, before: Extract<Stored, { kind: 'co
       if (now !== undefined && now !== u.name) out.push({ kind: 'unit', text: t('communities.plan.renamed', { from: now, to: u.name }) });
     }
     const c = councilOf(doc, u);
+    const councilArea = c === undefined ? undefined : state?.councils[c.key];
+    const councilNow = councilArea === undefined ? undefined : areaNames.get(councilArea);
+    if (c !== undefined && councilNow !== undefined && councilNow !== c.name) {
+      const wasCouncil = was === undefined || before === null ? undefined : councilOf(before.doc, was.unit)?.name;
+      if (byHand && wasCouncil !== undefined && wasCouncil !== c.name) out.push({ kind: 'unit', text: t('communities.plan.renamed', { from: councilNow, to: c.name }) });
+      else if (!byHand) for (const text of keepsNameLines(t, 'council', councilNow, [c.name])) out.push({ kind: 'unit', text });
+    }
     if (c !== undefined && state?.councils[c.key] === undefined) out.push({ kind: 'unit', text: t('communities.plan.council', { name: c.name, unit: u.name }) });
     for (const p of positionsOf(doc, u)) if (state?.roles[roleKey(u.key, p.key)] === undefined) out.push({ kind: 'access', text: t(`communities.plan.role.${levelOf(p.rights)}`, { name: roleName(p, u) }) });
     const compiled = compileUnit(doc, f, new Date(), state?.roles ?? {});

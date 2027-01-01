@@ -6,6 +6,7 @@
 
 import { Filters } from '../core/filters';
 import type { FilterEntry } from '../content/content';
+import { wordsOf } from '../ui/wordsOf';
 import { OWN_IDS_MAX, OWN_MAX, sizeOf, type OwnFilter } from '../store/choice';
 import { filtersOf } from '../world/stack';
 import { Apply } from './apply';
@@ -43,7 +44,7 @@ export async function readOwnFilters(documents: readonly unknown[], state: PlanS
     const d = readDocument('filter', k.value, { error: (path, code, values) => report.error(doc, path, code, values), warn: (path, code, values) => report.warn(doc, path, code, values) });
     if (d.kind !== 'filter') return;
     const { handle } = state.own.world.data;
-    if (d.collection !== undefined && d.collection !== '' && d.collection !== handle) report.error(doc, 'collection', 'otherWorld', { said: d.collection, handle });
+    if (d.collection !== undefined && d.collection !== '' && d.collection !== handle) report.error(doc, 'collection', 'otherWorld', { said: d.collection, meant: d.collection, open: wordsOf(state.own.world.data.title, '', state.own.world.data.language) || handle, handle });
     const filters = (d.filters ?? []).map((f) => {
       const { curriculum, subject, class: at, since, ...rest } = f;
       if (curriculum != null || subject !== undefined || at !== undefined || since != null) report.warn(doc, f.at, 'ownWithoutClass', { name: f.name });

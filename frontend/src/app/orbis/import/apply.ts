@@ -41,6 +41,8 @@ export class Apply {
   /** Shelves whose collection is refused already: what names them is not said again. */
   readonly hiddenShelves = new Set<string>();
   readonly filters: FilterDocs;
+  /** Titles the documents give a world that has one already: it keeps its own (`core/keepsName.ts`), the preview says so. */
+  readonly fileTitles: Words[] = [];
 
   constructor(state: PlanState, readonly docs: readonly { readonly doc: number; readonly d: Doc }[], readonly report: Report, readonly unseen: Unseen | null) {
     this.model = new Model(state);
@@ -70,7 +72,12 @@ export class Apply {
   private worldData(doc: number, d: Doc & { readonly kind: 'world' }): void {
     const { world } = this;
     const w = d.world;
-    if (w?.title !== undefined) { if (empty(w.title)) this.report.error(doc, 'world.title', 'missing', { field: 'title' }); else world.title = w.title; }
+    /* A title is only a suggestion for something new: a world that has a name keeps it, also one without towers. */
+    if (w?.title !== undefined) {
+      if (empty(w.title)) this.report.error(doc, 'world.title', 'missing', { field: 'title' });
+      else if (empty(this.model.state.own.world.data.title)) world.title = w.title;
+      else this.fileTitles.push(w.title);
+    }
     if (w?.language !== undefined) { if (/^[a-z]{2}(-[A-Z]{2})?$/.test(w.language)) world.language = w.language; else this.report.error(doc, 'world.language', 'wrongType', { field: 'language', want: 'language' }); }
     if (w?.audience !== undefined) world.audience = w.audience;
     if (w?.viewpoint !== undefined) world.viewpoint = w.viewpoint;

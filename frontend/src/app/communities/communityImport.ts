@@ -31,8 +31,8 @@ import { WorkspaceError, type Who } from '../core/session';
 import { createLink, issuerIn, loadLinks, revokeLink } from '../links/linkAccess';
 import { ownTerms, termsBody, type LinkTerms } from '../links/shareRules';
 import { addHolder } from '../roles/roles';
-import { councilOf, flatten, positionsOf, rankOf, withAutoSubgroups, type CommunityDoc, type Person, type Unit } from './community';
-import { addressOf, compileCouncil, compileUnit, desiredAccess, joinMark, linkLabel, personRoles, roleKey, unitView } from './communityCompile';
+import { councilOf, findUnit, flatten, positionsOf, rankOf, withAutoSubgroups, type CommunityDoc, type Person, type Unit } from './community';
+import { addressOf, compileCouncil, compileUnit, desiredAccess, joinMark, keptUnitNames, linkLabel, personRoles, renamedByHand, roleKey, unitView } from './communityCompile';
 import { mergePersons } from './communityEdit';
 import { EMPTY_STATE, type LinkMark, type StoredCommunity } from './communityJson';
 import { secureRoot, type Compared } from './communitySecure';
@@ -93,6 +93,8 @@ export async function runCommunityImport(input: {
   readonly seed?: Pick<StoredCommunity, 'doc' | 'state'> | null;
   /** Diese Personen bekommen einen neuen Link, auch wenn ihre Rollen gleich bleiben (der alte war weitergegeben, verloren …). */
   readonly renew?: readonly string[];
+  /** The owner saves what they typed in the app: only then does a unit that exists get another name. An import leaves it out. */
+  readonly byHand?: boolean;
   /** Wie lange und für wie viele die neuen Links gelten (`links/shareRules.ts`); fehlt es: `ownTerms`. */
   readonly terms?: LinkTerms;
   readonly stage: (what: string) => void;
@@ -148,7 +150,13 @@ export async function runCommunityImport(input: {
     version = row.version;
     sealed = row.form === 'sealed' || (row.form === 'none' && row.keeps);
   }
-  const doc = carryOver(before?.doc ?? null, input.doc);
+  /* 2027-01-01 — names that exist stay, also in what is stored (`core/keepsName.ts`). */
+  const typed = input.byHand === true ? renamedByHand(before?.doc ?? null, input.doc) : new Set<string>();
+  const doc = keptUnitNames(
+    carryOver(before?.doc ?? null, input.doc),
+    { ...(before?.state.units ?? {}), ...(input.rootAreaId === null || before?.state.units[input.doc.unit.key] !== undefined ? {} : { [input.doc.unit.key]: input.rootAreaId }) },
+    new Map((await loadAreas()).areas.map((a) => [a.areaId, a.name] as const)), typed
+  ).doc;
   const full = activePlaces(withAutoSubgroups(doc));
   const s = {
     units: { ...(before?.state.units ?? EMPTY_STATE.units) } as Record<string, string>,
@@ -165,6 +173,10 @@ export async function runCommunityImport(input: {
   let areas: readonly AreaRow[] = (await loadAreas()).areas;
   const areaOf = (id: string | undefined) => (id === undefined ? undefined : areas.find((a) => a.areaId.toLowerCase() === id.toLowerCase()));
   let made = 0, moved = 0;
+  const councilBefore = (unitKey: string): string | undefined => {
+    const was = before === null ? undefined : findUnit(before.doc, unitKey);
+    return was === undefined ? undefined : councilOf(before!.doc, was.unit)?.name;
+  };
   for (const f of flatten(full.unit)) {
     const u = f.unit;
     if (u.remove === true) continue;
@@ -192,7 +204,8 @@ export async function runCommunityImport(input: {
       if (council !== undefined) {
         const cid = s.councils[council.key];
         if (cid === undefined || areaOf(cid) === undefined) s.councils[council.key] = (await createArea(ring, person, council.name, id)).areaId;
-        else if (areaOf(cid)!.name !== council.name) await renameArea(cid, council.name);
+        /* A council that exists is renamed only when its name was typed over in the app. */
+        else if (input.byHand === true && areaOf(cid)!.name !== council.name && councilBefore(u.key) !== undefined && councilBefore(u.key) !== council.name) await renameArea(cid, council.name);
       }
     } catch (e) {
       warnings.push(t('communities.run.unitSkipped', { name: u.name, why: failure(e) }));
@@ -250,7 +263,7 @@ export async function runCommunityImport(input: {
     const council = councilOf(full, u);
     const cid = council === undefined ? undefined : s.councils[council.key];
     if (council !== undefined && cid !== undefined) {
-      try { await run(cid, council.name, compileCouncil(council.name), '', t('communities.run.quoted', { name: council.name })); } catch (e) { warnings.push(t('communities.run.failedFor', { name: council.name, why: failure(e) })); }
+      try { await run(cid, areaOf(cid)?.name ?? council.name, compileCouncil(council.name), '', t('communities.run.quoted', { name: council.name })); } catch (e) { warnings.push(t('communities.run.failedFor', { name: council.name, why: failure(e) })); }
     }
   }
   try { await remember(); } catch (e) { warnings.push(t('communities.run.stateNotSaved', { why: failure(e) })); }

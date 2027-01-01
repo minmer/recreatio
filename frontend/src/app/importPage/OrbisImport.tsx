@@ -9,6 +9,7 @@ import { AreaPick } from '../areas/AreaPick';
 import { loadAreas, type AreaRow } from '../areas/area';
 import { ensurePrivateArea } from '../calendar/agenda';
 import { fmtNumber, useT } from '../core/i18n';
+import { keepsNameLines } from '../core/keepsName';
 import { useMe, useWho, type Me } from '../core/me';
 import { deleteLibrary } from '../library/library';
 import { changeLine } from '../orbis/import/changes';
@@ -20,7 +21,7 @@ import { createLayer, myLayers, openLayer, type Layer } from '../orbis/store/lay
 import { baseRefused, openArea } from '../orbis/store/openness';
 import type { Stack } from '../orbis/store/openStack';
 import { handleOf } from '../orbis/ui/OrbisHome';
-import { wordsOf } from '../orbis/ui/wordsOf';
+import { renamedWords, wordsOf } from '../orbis/ui/wordsOf';
 import { askBeforeGone } from '../refs/BuildsOnThis';
 import { AfterImport } from '../review/AfterImport';
 import { partPath } from '../routes';
@@ -72,6 +73,11 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
   const [areas, setAreas] = useState<readonly AreaRow[]>([]);
   const [choice, setChoice] = useState<string | null>(null);
   const [areaId, setAreaId] = useState('');
+  /* The name of a new world: the file's title is only the suggestion. */
+  const suggested = said.world === null ? '' : wordsOf(said.world.titles, t.lang, said.world.language) || said.world.title;
+  const [typed, setTyped] = useState<{ readonly said: Said; readonly name: string } | null>(null);
+  const newName = typed !== null && typed.said === said ? typed.name : suggested;
+  const unnamed = choice === NEW && newName.trim() === '';
   /* What a new layer lies on; `''`: a world of its own. */
   const [underId, setUnderId] = useState('');
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -141,7 +147,7 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
       }
       const opened = await openWorld(me.ring, choice);
       if ('fault' in opened) { if (alive) setTrouble(opened.fault); return; }
-      const made = await planInto(texts, opened.stack, othersOf(me.ring, worlds.map((w) => w.id), choice));
+      const made = await planInto(texts, opened.stack, othersOf(me.ring, worlds.map((w) => w.id), choice), Object.fromEntries(worlds.map((w) => [w.handle, w.title])));
       if (alive) { planned.current = opened.stack; setPlan(made); }
     })().catch((e: unknown) => { if (alive) setTrouble(e instanceof Error ? e.message : String(e)); });
     return () => { alive = false; };
@@ -158,7 +164,7 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
   };
 
   const save = async () => {
-    if (plan === null || choice === null || choice === '' || worlds === null) return;
+    if (plan === null || choice === null || choice === '' || worlds === null || unnamed) return;
     /* Whole towers or regions go with it: what builds on them, in every part, is named once more. */
     const going = (plan.gone?.regions.length ?? 0) + (plan.gone?.towers.length ?? 0);
     if (going > 0 && !(await askBeforeGone(t('importPage.orbis.askGone', { count: going }), plan.gone!))) return;
@@ -173,6 +179,7 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
       if (made) {
         const w = said.world!;
         const handle = said.handle ?? handleOf(w.title);
+        const title = newName.trim() === suggested.trim() && suggested !== '' ? w.titles : renamedWords(w.titles, t.lang, w.language, newName.trim());
         const area = areaId === '' ? await ensurePrivateArea(me.ring, me.person, areas) : areaId;
         let base: { library: string; state: number } | undefined;
         if (underId !== '') {
@@ -182,17 +189,18 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
           if (no !== null) throw new Error(no);
           base = { library: underId, state: under.stack.top.world.data.state };
         }
-        id = await createLayer(me.ring, area, { handle, title: w.title || handle, language: w.language, audience: w.audience, viewpoint: w.viewpoint, ...(base === undefined ? {} : { base }) });
+        id = await createLayer(me.ring, area, { handle, title, language: w.language, audience: w.audience, viewpoint: w.viewpoint, ...(base === undefined ? {} : { base }) });
       }
       const others = othersOf(me.ring, worlds.map((w) => w.id), id);
       const reopen = async () => { const got = await openWorld(me.ring, id); return 'fault' in got ? null : got.stack; };
       /* A world made just now is read and planned here; otherwise what was previewed is saved. */
       const stack = made ? await reopen() : planned.current;
       if (stack === null) throw new Error(t('importPage.orbis.worldsFailed'));
-      const now = made ? await planInto(texts, stack, others) : plan;
+      const titles = Object.fromEntries(worlds.map((x) => [x.handle, x.title]));
+      const now = made ? await planInto(texts, stack, others, titles) : plan;
       const target = stack;
       if (now.change === null) { if (made) await deleteLibrary(id); setPlan(now); setWork(WORK_READY); return; }
-      const result = await saveChange(target, now.change, { reopen, plan: (s) => planInto(texts, s, others) }, untilSaved(setSaving));
+      const result = await saveChange(target, now.change, { reopen, plan: (s) => planInto(texts, s, others, titles) }, untilSaved(setSaving));
       if (result.kind === 'saved') {
         rememberWorld(said.handle, id);
         setDone({ layer: result.layer, made, takenBack: false, names: now.changes.filter((c) => c.act !== 'deleted').map((c) => c.name) });
@@ -284,6 +292,12 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
       ))}
       {choice === NEW && !missing && (
         <label className="wk-field">
+          <span>{t('importPage.orbis.newName')}</span>
+          <input value={newName} maxLength={200} onChange={(e) => setTyped({ said, name: e.target.value })} data-imp-name="" />
+        </label>
+      )}
+      {choice === NEW && !missing && (
+        <label className="wk-field">
           <span>{t('importPage.orbis.whoFor')}</span>
           <AreaPick label={t('importPage.orbis.whoFor')} value={areaId || personal?.areaId || ''} onChange={setAreaId} areas={areas} only={writable} extras={personal === undefined ? [{ value: '', label: t('importPage.orbis.onlyMe') }] : []} />
         </label>
@@ -301,7 +315,8 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
       {nothing && next !== undefined && <button type="button" className="wk-btn imp-main" onClick={next.run} data-imp-next="">{next.label}</button>}
       {plan !== null && !nothing && plan.errors.length === 0 && (
         <div className="wk-actions" title={t('importPage.orbis.allOrNothing')}>
-          <WorkButton label={t('importPage.orbis.save')} busyLabel={t('importPage.orbis.saving')} state={work.kind === 'running' && saving?.step === 'files' ? { ...work, done: saving.done, total: saving.total } : work} onRun={() => void save()} attrs={{ 'data-imp-save': '' }} />
+          {unnamed && <p className="wk-note">{t('importPage.orbis.needsName')}</p>}
+          <WorkButton disabled={unnamed} label={t('importPage.orbis.save')} busyLabel={t('importPage.orbis.saving')} state={work.kind === 'running' && saving?.step === 'files' ? { ...work, done: saving.done, total: saving.total } : work} onRun={() => void save()} attrs={{ 'data-imp-save': '' }} />
           {work.kind === 'running' && saving !== null && <Saving at={saving} />}
         </div>
       )}
@@ -339,6 +354,8 @@ export function Preview({ plan, documents, nameOf }: { readonly plan: Plan; read
           {plan.errors.length > 30 && <p>{t('importPage.more.count', { count: plan.errors.length - 30 })}</p>}
         </section>
       )}
+      {plan.titles !== undefined && keepsNameLines(t, 'world', wordsOf(plan.titles.own, t.lang, plan.titles.language), plan.titles.files.map((f) => wordsOf(f, t.lang, plan.titles!.language)))
+        .map((line) => <p key={line} className="wk-note" data-imp-keeps-name="">{line}</p>)}
       {plan.empty && <p className="wk-note" role="status">{t('importPage.orbis.nothing')}</p>}
       {summary.length > 0 && (
         <section aria-label={t('importPage.orbis.what')} data-imp-summary="">

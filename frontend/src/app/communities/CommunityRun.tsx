@@ -58,13 +58,15 @@ function PlanLines({ lines }: { lines: readonly PlanLine[] }) {
 }
 
 /** Der Dialog: Plan → Zapisz → Ergebnis. */
-export function RunDialog({ who, rootAreaId, doc, seed, lines, renew, title, onClose, onDone }: {
+export function RunDialog({ who, rootAreaId, doc, seed, lines, renew, byHand, title, onClose, onDone }: {
   who: Who;
   rootAreaId: string | null;
   doc: CommunityDoc;
   seed?: Pick<StoredCommunity, 'doc' | 'state'> | null;
   lines: readonly PlanLine[];
   renew?: readonly string[];
+  /** The owner saves what they changed in the app (`runCommunityImport`). */
+  byHand?: boolean;
   title?: string;
   onClose: () => void;
   onDone: (result: RunResult) => void;
@@ -80,7 +82,7 @@ export function RunDialog({ who, rootAreaId, doc, seed, lines, renew, title, onC
     setFailed(null);
     setStage(t('communities.result.starting'));
     try {
-      const r = await runCommunityImport({ who, rootAreaId, doc, seed: seed ?? null, renew, terms, stage: setStage });
+      const r = await runCommunityImport({ who, rootAreaId, doc, seed: seed ?? null, renew, byHand, terms, stage: setStage });
       setResult(r);
       onDone(r);
     } catch (e) {

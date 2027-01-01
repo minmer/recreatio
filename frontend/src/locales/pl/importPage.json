@@ -191,6 +191,8 @@
     "form-entries": "Otwórz formularz; import listy otworzy się z dokumentem."
   },
   "orbis": {
+    "newName": "Nazwa nowego świata",
+    "needsName": "Nowy świat potrzebuje nazwy, zanim będzie można go zapisać.",
     "askGone": {
       "one": "Zapisać ten import? Usuwa {count} wieżę lub region.",
       "few": "Zapisać ten import? Usuwa {count} wieże lub regiony.",

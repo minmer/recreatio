@@ -7,7 +7,7 @@ Branch `work/orbis-names-3d`, own worktree. Nothing of it is in `main`. What was
 
 | Part | Files | State |
 |---|---|---|
-| 1 An import never renames a container | importers, previews, guides, `orbis/import/`, renaming in the settings | being built |
+| 1 An import never renames a container | importers, previews, guides, `orbis/import/`, renaming in the settings | done |
 | 2a Camera, levels, loading (pure) | `orbis/ui/map3/camera3.ts`, `levels.ts`, `names3.ts` | first version, looked at next |
 | 2b The picture | `orbis/ui/map3/scene3.ts`, `land3.ts`, `Map3.tsx` | first version, looked at next |
 | 2c Choosing 3D or flat, switch "In Erprobung" | `MapScreen.tsx`, `core/trials.ts` | first version, looked at next |

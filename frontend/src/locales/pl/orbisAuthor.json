@@ -174,5 +174,14 @@
     "prompt": "Piszesz treści dla świata Orbis. Odpowiadaj tylko dokumentami JSON w formatach opisanych poniżej, w języku świata. Nigdy nie wpisuj wartości obliczanych. Pytaj tylko o to, czego uczący się potrzebuje; pytania łączące pytają dlaczego, o skutek, kolejność lub porównanie, mają odpowiedzi tej samej długości i jedno błędne rozumienie na każdą złą odpowiedź.",
     "now": "Tak wygląda świat teraz:"
   },
-  "otherDocuments": "← Inne dokumenty"
+  "otherDocuments": "← Inne dokumenty",
+  "name": {
+    "title": "Nazwa",
+    "field": "Nazwa świata",
+    "hint": "Krótka nazwa zostaje i nic się nie psuje.",
+    "save": "Zmień nazwę",
+    "done": "Świat ma nową nazwę.",
+    "listsNot": "Świat ma nową nazwę. Na listach widać jeszcze starą; wybierz „Zmień nazwę” jeszcze raz.",
+    "empty": "Świat potrzebuje nazwy."
+  }
 }

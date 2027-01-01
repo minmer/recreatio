@@ -23,6 +23,7 @@ export const libraryKindOf = (row) => row.kind;
 export const libraryNameWith = async (_key, row) => lib(row.libraryId)?.name ?? '';
 export const createLibraryAs = async (_ring, areaId, id, name, kind) => { mem.libs.set(id.toLowerCase(), { libraryId: id.toLowerCase(), areaId, name, kind, writes: true, entries: new Map() }); };
 export const deleteLibrary = async (id) => { mem.libs.delete(String(id).toLowerCase()); };
+export const renameLibrary = async (_ring, row, name) => { lib(row.libraryId).name = name; };
 export const putEntries = async (id, rows, removed = []) => {
   const { WorkspaceError } = await import('@app/core/session');
   /* As the real one: when the answer to a save does not come, nobody knows, and the verdict is 'unsure'. */

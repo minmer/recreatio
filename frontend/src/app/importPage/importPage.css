@@ -7,6 +7,7 @@
 .imp-drop.is-over { outline: 3px dashed var(--wk-accent); outline-offset: -6px; }
 .imp textarea { width: 100%; box-sizing: border-box; }
 .imp select { max-width: 100%; min-height: 2.75rem; }
+.imp-orbis input[data-imp-name] { max-width: 100%; min-height: 2.75rem; }
 .imp .wk-btn { min-height: 2.75rem; }
 .imp summary { display: list-item; box-sizing: border-box; min-height: 2.75rem; padding-block: 0.65rem; cursor: pointer; }
 .imp-tap { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; }

@@ -228,7 +228,9 @@ try {
   assert.equal(changed.parts[0].config.body, 'Raz\nDwa\nTrzy');
   assert.equal(JSON.parse(changed.parts[1].config.json).note, 'Nowa uwaga');
   assert.equal(changed.configs.get(ids[1]).json, changed.parts[1].config.json, 'a shared module gets its content after saving');
-  assert.equal(changed.title, 'Nowy tytuł');
+  /* 2027-01-01 — a page that has a title keeps it; a file's title is only a suggestion for something new. */
+  assert.equal(changed.title, undefined);
+  assert.ok(changed.lines.some((l) => l.includes('Nowy tytuł')), 'and the preview says it quietly');
   ok('a changed document changes the page in place');
 
   /* -- 4: Neues — neue Kennungen, freier Platz, die Karte folgt ------------------------ */

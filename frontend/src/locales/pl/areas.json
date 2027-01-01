@@ -385,5 +385,12 @@
     "formLine": "<b>{name}</b> — z grupy <a>{area}</a>, ten sam dla wszystkich jej formularzy.",
     "formArea": "tego formularza",
     "formNone": "Formularz nie przyjmie zgłoszeń, dopóki grupa nie ma administratora danych. <a>Wskaż go w ustawieniach grupy</a>."
+  },
+  "rename": {
+    "title": "Nazwa",
+    "field": "Nazwa obszaru",
+    "hint": "Linki i importy działają dalej.",
+    "save": "Zmień nazwę",
+    "saving": "Zmiana nazwy…"
   }
 }

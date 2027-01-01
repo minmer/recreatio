@@ -7,6 +7,7 @@ import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 import type { Ring } from '../core/keys';
 import type { Change } from '../orbis/content/change';
+import type { Words } from '../orbis/content/content';
 import type { LayerId } from '../orbis/core/types';
 import { NAME } from '../orbis/import/formats';
 import { plan, type Plan } from '../orbis/import/plan';
@@ -26,7 +27,7 @@ export interface Said {
   /** The collection they name; `null`: none does. */
   readonly handle: string | null;
   /** From an `orbis-world` document: enough to make the world. */
-  readonly world: { readonly title: string; readonly language: string; readonly audience: string; readonly viewpoint: string } | null;
+  readonly world: { readonly title: string; /** The title as written, every language of it. */ readonly titles: Words; readonly language: string; readonly audience: string; readonly viewpoint: string } | null;
   /** The world they add to (`daylight:light`): these documents belong to a layer on it. */
   readonly base: string | null;
 }
@@ -42,7 +43,7 @@ export function saidBy(texts: readonly string[]): Said {
   const world = docs.map((d) => (d.format === 'recreatio/orbis-world' && isObject(d.world) ? d.world : null)).find((w) => w !== null) ?? null;
   return {
     handle, base,
-    world: world === null ? null : { title: words(world.title), language: typeof world.language === 'string' ? world.language : 'en', audience: words(world.audience), viewpoint: words(world.viewpoint) }
+    world: world === null ? null : { title: words(world.title), titles: typeof world.title === 'string' || isObject(world.title) ? world.title as Words : '', language: typeof world.language === 'string' ? world.language : 'en', audience: words(world.audience), viewpoint: words(world.viewpoint) }
   };
 }
 
@@ -94,8 +95,8 @@ export async function openWorld(ring: Ring | null, id: LayerId): Promise<Opened 
   return 'fault' in got ? { fault: faultText(got.fault) } : { stack: got.stack };
 }
 
-export const planInto = (texts: readonly string[], stack: Stack, others?: () => Promise<readonly Layer[]>): Promise<Plan> =>
-  plan(texts, planState(stack, new Contents(stack), others));
+export const planInto = (texts: readonly string[], stack: Stack, others?: () => Promise<readonly Layer[]>, titles?: Readonly<Record<string, string>>): Promise<Plan> =>
+  plan(texts, planState(stack, new Contents(stack), others), titles === undefined ? {} : { titles });
 
 /** A layer that does not exist yet on a stack that does: only for looking. */
 function draftOn(under: Stack, said: Said): Stack {
